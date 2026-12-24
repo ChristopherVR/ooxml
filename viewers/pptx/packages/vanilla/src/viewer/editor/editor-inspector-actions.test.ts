@@ -52,7 +52,7 @@ function slideWith(element: PptxElement): PptxSlide {
 	return { id: 's1', rId: 'rId-s1', slideNumber: 1, elements: [element] };
 }
 
-function buildActions(element: PptxElement) {
+function buildActions(element: PptxElement, theme?: Record<string, string>) {
 	const store = createStore({
 		...createInitialViewerState(),
 		slides: [slideWith(element)],
@@ -62,7 +62,7 @@ function buildActions(element: PptxElement) {
 	});
 	const ops = createEditorOps({ store, getHandler: () => null, onHistoryChange: vi.fn() });
 	const applyToSelected = createApplyToSelected(store, ops);
-	const actions = createInspectorActions(applyToSelected);
+	const actions = createInspectorActions(applyToSelected, () => theme);
 	return { store, ops, actions };
 }
 
@@ -440,6 +440,12 @@ describe('createInspectorActions smartArt reflow', () => {
 		const shapes = smartArtData(store)?.drawingShapes ?? [];
 		expect(shapes).toHaveLength(2);
 		expect(shapes[0]?.id).toBe('reflow-cycle-n1');
+	});
+
+	it("gives a diagram made here the deck's light colour on a layout switch", () => {
+		const { store, actions } = buildActions(smartArtElement(), { lt1: '#1E1E1E' });
+		actions.setSmartArtLayout('cycle');
+		expect(smartArtData(store)?.themeLightColor).toBe('#1E1E1E');
 	});
 
 	it('leaves an intact cached drawing alone on a text edit', () => {

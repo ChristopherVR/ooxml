@@ -12,6 +12,7 @@ import {
 	insertTableElementColumn,
 	removeTableElementColumn,
 	getCellText,
+	planTextCommandFanOut,
 	setCellText,
 	resolveTableCellEditEnd,
 	tableCellsChangeCasePatch,
@@ -35,6 +36,7 @@ import type { UseTableOperationsInput, TableStructHandlers } from './table-opera
 export function createTableStructHandlers(input: UseTableOperationsInput): TableStructHandlers {
 	const {
 		selectedElement,
+		selectedElements = [],
 		tableEditorState: ts,
 		elementLookup,
 		setTableEditorState,
@@ -138,7 +140,12 @@ export function createTableStructHandlers(input: UseTableOperationsInput): Table
 		if (Object.keys(patch).length === 0) {
 			return;
 		}
-		ops.updateElementById(selectedElement.id, patch);
+		const others = planTextCommandFanOut(selectedElement, styleUpdates, selectedElements);
+		if (others.length > 0) {
+			ops.updateElementsById([{ id: selectedElement.id, patch }, ...others]);
+		} else {
+			ops.updateElementById(selectedElement.id, patch);
+		}
 		history.markDirty();
 	};
 

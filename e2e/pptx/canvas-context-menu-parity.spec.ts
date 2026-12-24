@@ -28,6 +28,7 @@ import { loadDeckAt, SAMPLE_DECK, slideStage } from './support/deck';
 import { emptyCanvasPoint } from './support/empty-canvas';
 import { byBinding, inspect } from './support/menu-report';
 import { acrossFrameworks, splitReference } from './support/parity';
+import { withoutSystemClipboard } from './support/system-clipboard';
 
 const VIEWPORT = { width: 1440, height: 900 };
 
@@ -117,33 +118,39 @@ test.describe('cross-binding empty-canvas context menu', () => {
 		},
 	);
 
-	test(
-		'Paste is greyed out with an empty clipboard',
-		{ tag: '@cross-binding' },
-		async ({ browser }, testInfo) => {
-			const results = await acrossFrameworks(
-				browser,
-				testInfo,
-				async (page, origin) => {
-					await openDeck(page, origin);
-					return openMenuAt(page, await emptyCanvasPoint(page));
-				},
-				{ viewport: VIEWPORT },
-			);
+	// The viewer cannot know what the system clipboard holds before it asks, so Paste is only
+	// greyed out where the browser does not let a page read that clipboard.
+	for (const readable of [false, true])
+		test(
+			`Paste with an empty clipboard is ${readable ? 'offered where the system one can be read' : 'greyed out where the system one cannot be read'}`,
+			{ tag: '@cross-binding' },
+			async ({ browser }, testInfo) => {
+				const results = await acrossFrameworks(
+					browser,
+					testInfo,
+					async (page, origin) => {
+						if (!readable) await withoutSystemClipboard(page);
+						await openDeck(page, origin);
+						return openMenuAt(page, await emptyCanvasPoint(page));
+					},
+					{ viewport: VIEWPORT },
+				);
 
-			const problems = byBinding(results).flatMap(({ name, value }) =>
-				inspect(name, value, (snapshot) => {
-					const paste = commandNamed(snapshot, 'paste');
-					if (!paste) {
-						return ['does not offer "paste"'];
-					}
-					return paste.disabled ? [] : ['offers "paste" enabled with an empty clipboard'];
-				}),
-			);
+				const problems = byBinding(results).flatMap(({ name, value }) =>
+					inspect(name, value, (snapshot) => {
+						const paste = commandNamed(snapshot, 'paste');
+						if (!paste) {
+							return ['does not offer "paste"'];
+						}
+						return Boolean(paste.disabled) === readable
+							? [`offers "paste" ${readable ? 'greyed out' : 'enabled'}`]
+							: [];
+					}),
+				);
 
-			expect(problems.join('\n')).toBe('');
-		},
-	);
+				expect(problems.join('\n')).toBe('');
+			},
+		);
 
 	test(
 		'Escape and an outside click both dismiss the menu',

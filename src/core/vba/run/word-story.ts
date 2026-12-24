@@ -19,8 +19,25 @@ interface ParagraphProperties {
 	readonly align: 'left' | 'center' | 'right' | 'justify' | 'start' | 'end';
 	readonly beforePt: number;
 	readonly afterPt: number;
+	/** `multiple` is any other distance in lines. */
+	readonly lineRule: 'single' | 'oneAndHalf' | 'double' | 'atLeast' | 'exactly' | 'multiple';
+	/** The line distance in points, 12 for each line when the rule counts lines. */
+	readonly linePt: number;
+	readonly leftPt: number;
+	readonly rightPt: number;
+	/** Negative for a hanging indent. */
+	readonly firstLinePt: number;
+	readonly keepNext: boolean;
+	readonly keepLines: boolean;
+	readonly pageBreakBefore: boolean;
+	readonly widowControl: boolean;
 }
-type ParagraphState = { [K in keyof ParagraphProperties]: ParagraphProperties[K] | null };
+type ParagraphState = {
+	[K in 'align' | 'beforePt' | 'afterPt']: ParagraphProperties[K] | null;
+} & {
+	/** Left out when the host cannot tell, as for an indent that comes from a list. */
+	[K in keyof ParagraphProperties]?: ParagraphProperties[K] | null;
+};
 
 export type WordTableEdit =
 	| { readonly kind: 'merge'; readonly source: number; readonly destination: number }
@@ -31,6 +48,24 @@ export type WordTableEdit =
 			readonly columns: number;
 			readonly keepParagraphsInFirstCell?: boolean;
 	  };
+
+/** A legacy form field of the story, from its begin mark to its end mark. */
+export interface WordFormField extends Span {
+	readonly kind: 'text' | 'checkbox' | 'dropDown';
+	readonly name: string;
+	readonly enabled: boolean;
+	/** The text it shows; `1` or `0` for a check box. */
+	readonly result: string;
+	readonly checked?: boolean;
+	readonly entries?: readonly string[];
+	/** Zero-based index of the entry shown. */
+	readonly selected?: number;
+}
+
+export type WordFormFieldChange =
+	| { readonly result: string }
+	| { readonly checked: boolean }
+	| { readonly selected: number };
 
 export interface WordStoryPort {
 	readonly text: () => string;
@@ -54,6 +89,9 @@ export interface WordStoryPort {
 	readonly bookmarks?: () => readonly (Span & { name: string })[];
 	readonly setBookmark?: (name: string, span: Span) => void;
 	readonly deleteBookmark?: (name: string) => void;
+	/** In document order. The main story's own fields only. */
+	readonly formFields?: () => readonly WordFormField[];
+	readonly setFormField?: (field: WordFormField, change: WordFormFieldChange) => void;
 	/** Identity of the currently accepted document, including changes with the same text. */
 	readonly revision?: () => object | undefined;
 	readonly replaceText?: (range: Span, value: string, typing?: boolean) => number;
@@ -138,6 +176,30 @@ export class TextSpanHistory {
 		this.#changes[this.#count++ % 1024] = { start: span.start, end: span.end, next, structural };
 	}
 
+	/**
+	 * Accept an edit of `span` that may also change text elsewhere (a calculated form field): live
+	 * ranges follow the first, and those the second could have moved are refused.
+	 */
+	editWithin(span: Span, change: () => void): void {
+		this.#refresh();
+		const before = this.port.text();
+		change();
+		const after = this.port.text();
+		if (before === after) {
+			this.#revision = this.#version();
+			return;
+		}
+		const limit = Math.min(before.length, after.length);
+		let start = 0;
+		while (start < limit && before[start] === after[start]) start++;
+		let tail = 0;
+		while (tail < limit - start && before.at(-1 - tail) === after.at(-1 - tail)) tail++;
+		const end = before.length - tail;
+		const next = after.length - tail;
+		if (start >= span.start && end <= span.end) this.accept({ start, end }, next);
+		else this.accept({ start: 0, end: before.length }, after.length, true);
+	}
+
 	metadata(change: () => void): void {
 		this.#refresh();
 		const before = this.port.text();
@@ -163,6 +225,10 @@ export class WordStory {
 
 	metadata(change: () => void): void {
 		this.history.metadata(change);
+	}
+
+	editWithin(span: Span, change: () => void): void {
+		this.history.editWithin(span, change);
 	}
 
 	editTable(table: Span, edit: WordTableEdit): void {

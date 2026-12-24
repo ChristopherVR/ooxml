@@ -289,8 +289,8 @@ Excel options, interactions or visual details in that area are implemented.
     OpenDocument import and export support `.ods` and flat `.fods`. Use `saveFlatOds` from
     `ooxml-core/xlsx/ods` or `saveWorkbook(book, 'fods')` to produce one XML file.
     File > Save As offers flat XML as a separate copy. Both writers cover selected
-    validation rules, conditional formats, charts, pictures,
-    basic shapes (turned ones too), straight and elbow connectors,
+    validation rules, conditional formats, charts, pictures (turned, mirrored and cropped ones too),
+    basic shapes (turned ones too), straight and elbow connectors with arrowheads and dashes,
     pivot reports, filters, groups, protection and print settings. The ODS path keeps
     Excel-compatible repeated print rows and columns as sheet-scoped print titles.
     Passwords from other formats, VBA projects,

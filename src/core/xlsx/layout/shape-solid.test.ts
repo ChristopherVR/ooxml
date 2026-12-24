@@ -2,12 +2,14 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import JSZip from 'jszip';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { NS, parseXml } from '../../xml/index';
 import { flattenSvgPath } from '../../geometry/svg-path-flatten';
 import { prepareXlsxGeometryEngine } from '../geometry-engine';
 import type { UnsupportedDrawingObject, Workbook } from '../model';
 import type { ShapeNode } from '../model-shapes';
 import { exportXlsxPdf } from '../pdf-export/index';
 import { loadXlsx } from '../read/index';
+import { readShapeNode } from '../read/shape';
 import { saveXlsx } from '../write/index';
 import { loadXlsxShapePaintEngine } from './shape-paint-engine';
 import { shapeSvg } from './shape-view';
@@ -129,5 +131,42 @@ describe('3-D worksheet shapes', () => {
 		expect(report.notes.join(' ')).toContain('Bevel profiles');
 		const saved = await JSZip.loadAsync(await saveXlsx(edited));
 		expect(await saved.file(name)!.async('string')).toContain(scene);
+	});
+});
+
+describe('the camera of a group of worksheet shapes', () => {
+	const group = (
+		scene3d?: ShapeNode['scene3d'],
+		children: ShapeNode[] = [box, box],
+	): ShapeNode => ({
+		kind: 'group',
+		geometry: 'group',
+		frame: box.frame,
+		childFrame: box.frame,
+		children,
+		...(scene3d && { scene3d }),
+	});
+	const cameras = (node: ShapeNode) => shapeSvg(node, 100, 50).match(/matrix\([^)]*\)/g) ?? [];
+	const isometric = { cameraPreset: 'isometricTopUp' };
+
+	it('turns the group once around its centre, like a shape of its size', () => {
+		const [camera, ...more] = cameras(group(isometric));
+		expect(more).toEqual([]);
+		expect([camera]).toEqual(cameras({ ...box, scene3d: isometric }));
+	});
+
+	it('leaves a group seen from the front alone and turns a group in a group', () => {
+		expect(cameras(group({ cameraPreset: 'orthographicFront' }))).toEqual([]);
+		expect(cameras(group())).toEqual([]);
+		expect(cameras(group(undefined, [group(isometric)]))).toHaveLength(1);
+		expect(cameras(group(isometric, [group(isometric)]))).toHaveLength(2);
+	});
+
+	it('is read from the properties of the group', () => {
+		const xml = `<xdr:grpSp xmlns:xdr="${NS.xdr}" xmlns:a="${NS.a}"><xdr:grpSpPr><a:scene3d><a:camera prst="isometricTopUp"/><a:lightRig rig="threePt" dir="t"/></a:scene3d></xdr:grpSpPr></xdr:grpSp>`;
+		expect(readShapeNode(parseXml(xml).documentElement)).toMatchObject({
+			kind: 'group',
+			scene3d: isometric,
+		});
 	});
 });

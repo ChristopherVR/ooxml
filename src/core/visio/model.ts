@@ -8,6 +8,7 @@ import type {
 	VisioTabStop,
 	VisioUserCell,
 } from './shape-sections-types';
+import type { VisioDocumentProtection } from './document-protection';
 import type { VisioSnapGlue } from './snap-glue';
 import type { ChartViewModel } from '../chart/index';
 import type { VisioForeignVector } from './foreign-vector';
@@ -345,6 +346,15 @@ export interface VisioShapeVisibility {
 	 */
 	nonPrinting?: boolean;
 }
+/** The texts Visio's Shape Name dialog keeps with a shape. */
+export interface VisioShapeSpecial {
+	data1?: string;
+	data2?: string;
+	data3?: string;
+	/** The help file and topic (HelpTopic). */
+	help?: string;
+	copyright?: string;
+}
 export interface VisioShape {
 	id: string;
 	name: string;
@@ -413,6 +423,8 @@ export interface VisioShape {
 	 * placeable when a dynamic connector is glued to it; right-angle connectors avoid these only.
 	 */
 	placeable?: boolean;
+	/** The texts of Visio's Shape Name dialog, inherited ones included; absent when none is set. */
+	special?: VisioShapeSpecial;
 	/** The locks of Visio's Protection dialog that are set, inherited ones included; absent when none. */
 	locks?: VisioShapeLocks;
 }
@@ -632,6 +644,8 @@ export interface VisioDocument {
 	dataRecordsets?: VisioDataRecordset[];
 	/** Stored Snap & Glue settings; `visioSnapGlue(document)` adds Visio's defaults. */
 	snapGlue?: Partial<VisioSnapGlue>;
+	/** What Protect Document covers; absent when nothing is protected. */
+	protection?: VisioDocumentProtection;
 	pages: VisioPage[];
 	diagnostics: VisioDiagnostic[];
 	/** Review comments (visio/comments.xml) and read-only Visio 2010 annotations. */

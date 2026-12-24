@@ -106,6 +106,7 @@ export const BASELINE_TOGGLES: Array<[string, number]> = [
 
 interface AdvancedTextFormattingProps {
 	element: PptxElement;
+	/** What the character fields show. */
 	ts: TextStyle | undefined;
 	canEdit: boolean;
 	onUpdateTextStyle: (updates: Partial<TextStyle>) => void;
@@ -272,7 +273,7 @@ export function AdvancedTextFormatting({
 					<div className='grid grid-cols-2 gap-2'>
 						<InspectorFields
 							sections={TEXT_BOX_SECTIONS}
-							target={ts}
+							target={textStyleTarget(element)}
 							read={textStyleTarget}
 							onPatch={onUpdateTextStyle}
 							disabled={!canEdit}

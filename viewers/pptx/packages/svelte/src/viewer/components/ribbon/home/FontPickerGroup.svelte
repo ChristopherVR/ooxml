@@ -4,7 +4,7 @@
 	 * `pptx-ui-ribbon-home-font-picker` element. The element renders the group
 	 * wrapper, caption and both `pptx-ui-select` fields; this adapter supplies
 	 * the deck's font lists and the current values and applies picked values
-	 * through `EditorState.patchSelected`.
+	 * through `EditorState.patchSelectedText`.
 	 */
 	import { hasTextProperties } from 'pptx-viewer-core';
 	import {
@@ -72,16 +72,16 @@
 						? { fontSize: size }
 						: undefined;
 			if (update) {
-				editor.patchSelected((current) => tableTextFormatPatch(editor, current, () => update) ?? {});
+				editor.patchSelectedText((current) => tableTextFormatPatch(editor, current, () => update) ?? {});
 			}
 			return;
 		}
 		if (id === 'home.font.fontFamily') {
-			editor.patchSelected((current) => setFontFamilyPatch(current, String(value)));
+			editor.patchSelectedText((current) => setFontFamilyPatch(current, String(value)));
 		} else if (id === 'home.font.fontSize') {
 			const next = Number(value);
 			if (Number.isFinite(next) && next > 0) {
-				editor.patchSelected((current) => setFontSizePatch(current, next));
+				editor.patchSelectedText((current) => setFontSizePatch(current, next));
 			}
 		}
 	}

@@ -1,7 +1,7 @@
 import type { VisioEdit } from '../edit-commands';
 import type { VisioFormatRange, VisioTextFormatEdit } from '../edit-formatting-commands';
 import { textExtraCharacterKeys } from '../edit-formatting-text-commands';
-import type { VisioShape } from '../model';
+import type { VisioShape, VisioTextRun } from '../model';
 import {
 	visioTextDialogValues,
 	type VisioTextDialogPatch,
@@ -44,6 +44,82 @@ export function visioTextRangeShape(shape: VisioShape, start: number, end: numbe
 		...shape,
 		text: { ...shape.text, runs, ...(paragraphs ? { paragraphs } : {}) },
 	};
+}
+
+/** Displayed characters that take a character format of their own. */
+export interface VisioFormattedSpan {
+	start: number;
+	end: number;
+	patch: Pick<
+		VisioTextFormatEdit,
+		| 'bold'
+		| 'italic'
+		| 'underline'
+		| 'strikethrough'
+		| 'fontFamily'
+		| 'fontSize'
+		| 'fontColor'
+		| 'fontColorTheme'
+	>;
+}
+
+const formattedRun = (run: VisioTextRun, patch: VisioFormattedSpan['patch']): VisioTextRun => {
+	const { fontSize, fontColor, fontColorTheme: _, ...same } = patch;
+	return {
+		...run,
+		...same,
+		...(fontSize !== undefined && { fontSize: fontSize / 72 }),
+		...(fontColor !== undefined && { color: fontColor }),
+	};
+};
+
+/** The shape as the spans' formats leave its runs, before they are stored. */
+export function visioFormattedSpansShape(
+	shape: VisioShape,
+	spans: readonly VisioFormattedSpan[],
+): VisioShape {
+	let runs = shape.text.runs;
+	for (const { start, end, patch } of spans) {
+		let at = 0;
+		runs = runs.flatMap((run) => {
+			const { text } = run;
+			const from = Math.max(0, Math.min(text.length, start - at));
+			const to = Math.max(from, Math.min(text.length, end - at));
+			at += text.length;
+			if (from === to) return [run];
+			return [
+				{ ...run, text: text.slice(0, from) },
+				formattedRun({ ...run, text: text.slice(from, to) }, patch),
+				{ ...run, text: text.slice(to) },
+			].filter((part) => part.text);
+		});
+	}
+	return runs === shape.text.runs ? shape : { ...shape, text: { ...shape.text, runs } };
+}
+
+/**
+ * The shape as if its one run were the character typed next at `caret`: formatted as the character
+ * before it, or the first one at the start of the text, and by `patch`.
+ */
+export function visioCaretShape(
+	shape: VisioShape,
+	caret: number,
+	patch: VisioFormattedSpan['patch'] = {},
+): VisioShape {
+	const paragraph = visioTextRangeShape(shape, caret, caret);
+	const at = Math.max(1, caret);
+	const { fontFamily, fontSize, color, bold, italic, underline, strikethrough } = shape.text;
+	const run = visioTextRangeShape(shape, at - 1, at).text.runs[0] ?? {
+		text: '',
+		fontFamily,
+		fontSize,
+		color,
+		bold: !!bold,
+		italic: !!italic,
+		underline: !!underline,
+		...(strikethrough !== undefined && { strikethrough }),
+	};
+	return { ...paragraph, text: { ...paragraph.text, runs: [formattedRun(run, patch)] } };
 }
 
 const CHARACTER_KEYS: ReadonlySet<string> = new Set([
@@ -106,7 +182,11 @@ export function visioTextRangeEdits(
  * The shape as `edit`, the edit that stores `draft` as its text, leaves it: a command that formats
  * part of the draft can then follow in the same transaction.
  */
-export function visioDraftShape(shape: VisioShape, edit: VisioEdit, draft: string): VisioShape {
+export function visioDraftShape(
+	shape: VisioShape,
+	edit: Pick<VisioEdit, 'type'>,
+	draft: string,
+): VisioShape {
 	const { plainText, runs, fields, paragraphs } = shape.text;
 	const whole = edit.type === 'replace-plain-text';
 	const limit = Math.min(plainText.length, draft.length);

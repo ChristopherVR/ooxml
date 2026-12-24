@@ -63,7 +63,11 @@ const WORD_KEYS: Record<string, string> = {
 };
 
 const nameOf = (el: HTMLElement) =>
-	el.dataset.localearialabel ?? el.getAttribute('aria-label') ?? el.dataset.keytipName ?? '';
+	el.dataset.localearialabel ??
+	el.getAttribute('aria-label') ??
+	el.dataset.keytipName ??
+	(el.dataset.addInCommand ? el.getAttribute('label') : undefined) ??
+	'';
 
 /** The control a badge belongs on, and how to operate it. */
 function targetOf(el: HTMLElement): KeyTipTarget | null {
@@ -80,7 +84,7 @@ function targetOf(el: HTMLElement): KeyTipTarget | null {
 				// Some browsers only allow showPicker from a pointer gesture; focus is enough then.
 			}
 		} else if (el instanceof HTMLInputElement) el.focus();
-		else wrapper.click();
+		else (el.shadowRoot?.querySelector('button') ?? wrapper).click();
 	};
 	return { key: WORD_KEYS[label] ?? '', element: wrapper, activate };
 }
@@ -93,7 +97,7 @@ export function collectKeyTips(panel: HTMLElement): KeyTipTarget[] {
 	const seen = new Set<HTMLElement>();
 	const targets: KeyTipTarget[] = [];
 	const controls = panel.querySelectorAll<HTMLElement>(
-		'button[aria-label]:not(.ribbon-launcher):not([data-split-caret]):not(.ribbon-combo-caret):not(.style-tile), select[aria-label], .ribbon-combo input[aria-label], button.ribbon-overflow-button, .ribbon-custom-command',
+		'button[aria-label]:not(.ribbon-launcher):not([data-split-caret]):not(.ribbon-combo-caret):not(.style-tile), select[aria-label], .ribbon-combo input[aria-label], button.ribbon-overflow-button, .ribbon-custom-command, [data-add-in-command]:not(office-ui-menu-item)',
 	);
 	for (const control of controls) {
 		const target = targetOf(control);

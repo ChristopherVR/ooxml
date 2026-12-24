@@ -64,7 +64,7 @@ export interface ViewerToolbarSectionProps {
 	onNewPresentation?: () => void;
 	/** Opens File > New as a file of its own, while the open deck has no package to reuse. */
 	onOpenNewPresentation?: ((templateId: string, swap: () => void) => void) | undefined;
-	onImportSlides?: (source: ArrayBuffer, indexes: readonly number[]) => Promise<void>;
+	onImportSlides?: import('ooxml-ui/pptx').ImportReusedSlides;
 	canEdit: boolean;
 	loadPicture?: (path: string) => Promise<string | undefined>;
 	state: {

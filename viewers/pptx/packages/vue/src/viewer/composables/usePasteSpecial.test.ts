@@ -1,8 +1,10 @@
 // oxlint-disable react-hooks/rules-of-hooks
 import { mount } from '@vue/test-utils';
+import { buildElementClipboardPayload, replaceElementsById } from 'ooxml-ui/pptx';
+import type { ElementClipboardPayload } from 'ooxml-ui/pptx';
 import type { PptxElement, ShapePptxElement } from 'pptx-viewer-core';
 import { describe, expect, it } from 'vitest';
-import { defineComponent, h, ref, shallowRef } from 'vue';
+import { defineComponent, h, shallowRef } from 'vue';
 
 import type { EditorOperations } from './useEditorOperations';
 import { usePasteSpecial } from './usePasteSpecial';
@@ -26,18 +28,17 @@ interface Harness {
 	elements: { value: PptxElement[] };
 }
 
-function setup(): Harness {
+function setup(copied: PptxElement[] = [SHAPE]): Harness {
 	const elements: { value: PptxElement[] } = { value: [] };
-	const clipboard = shallowRef<PptxElement | null>(SHAPE);
-	const selectedElementIds = ref<string[]>([]);
+	const clipboard = shallowRef<ElementClipboardPayload | null>(
+		buildElementClipboardPayload(copied, false),
+	);
 	const ops = {
-		addElement: (element: PptxElement) => {
-			elements.value = [...elements.value, element];
+		addElements: (added: readonly PptxElement[]) => {
+			elements.value = [...elements.value, ...added];
 		},
-		updateElement: (id: string, updates: Partial<PptxElement>) => {
-			elements.value = elements.value.map((el) =>
-				el.id === id ? ({ ...el, ...updates } as PptxElement) : el,
-			);
+		replaceElements: (next: readonly PptxElement[]) => {
+			elements.value = replaceElementsById(elements.value, next);
 		},
 	} as unknown as EditorOperations;
 
@@ -45,7 +46,7 @@ function setup(): Harness {
 	mount(
 		defineComponent({
 			setup() {
-				result = usePasteSpecial({ clipboard, ops, selectedElementIds });
+				result = usePasteSpecial({ clipboard, ops });
 				return () => h('div');
 			},
 		}),
@@ -55,8 +56,7 @@ function setup(): Harness {
 
 describe('usePasteSpecial dialog', () => {
 	it('opens only when the clipboard holds an element', () => {
-		const clipboard = shallowRef<PptxElement | null>(null);
-		const selectedElementIds = ref<string[]>([]);
+		const clipboard = shallowRef<ElementClipboardPayload | null>(null);
 		let result: UsePasteSpecialResult | null = null;
 		mount(
 			defineComponent({
@@ -64,7 +64,6 @@ describe('usePasteSpecial dialog', () => {
 					result = usePasteSpecial({
 						clipboard,
 						ops: {} as EditorOperations,
-						selectedElementIds,
 					});
 					return () => h('div');
 				},
@@ -74,7 +73,7 @@ describe('usePasteSpecial dialog', () => {
 		pasteSpecial.openPasteSpecialDialog();
 		expect(pasteSpecial.isPasteSpecialDialogOpen.value).toBeFalsy();
 
-		clipboard.value = SHAPE;
+		clipboard.value = buildElementClipboardPayload(SHAPE, false);
 		pasteSpecial.openPasteSpecialDialog();
 		expect(pasteSpecial.isPasteSpecialDialogOpen.value).toBeTruthy();
 		pasteSpecial.closePasteSpecialDialog();
@@ -91,7 +90,7 @@ describe('usePasteSpecial pasteWithFormat', () => {
 		expect(pasted.id).not.toBe(SHAPE.id);
 		expect(pasted.shapeStyle?.fillColor).toBeUndefined();
 		expect(pasteSpecial.isPasteSpecialDialogOpen.value).toBeFalsy();
-		expect(pasteSpecial.pasteOptionsToolbar.value?.elementId).toBe(pasted.id);
+		expect(pasteSpecial.pasteOptionsToolbar.value?.map(({ id }) => id)).toEqual([pasted.id]);
 	});
 
 	it('inserts a bare text box for keep-text-only', async () => {
@@ -108,16 +107,16 @@ describe('usePasteSpecial pasteWithFormat', () => {
 	});
 });
 
-describe('usePasteSpecial reformatPastedElement (Paste Options toolbar)', () => {
+describe('usePasteSpecial reformatPastedElements (Paste Options toolbar)', () => {
 	it('re-derives every choice from the frozen source clone, never cumulatively', async () => {
 		const { pasteSpecial, elements } = setup();
 		await pasteSpecial.pasteWithFormat('keep-source-formatting');
-		const pastedId = pasteSpecial.pasteOptionsToolbar.value?.elementId;
+		const pastedId = pasteSpecial.pasteOptionsToolbar.value?.[0]?.id;
 
-		await pasteSpecial.reformatPastedElement('keep-text-only');
+		await pasteSpecial.reformatPastedElements('keep-text-only');
 		expect(elements.value?.find((el) => el.id === pastedId)?.type).toBe('text');
 
-		await pasteSpecial.reformatPastedElement('use-destination-theme');
+		await pasteSpecial.reformatPastedElements('use-destination-theme');
 		const reformatted = elements.value?.find((el) => el.id === pastedId) as ShapePptxElement;
 		expect(reformatted.type).toBe('shape');
 		expect(reformatted.shapeStyle?.fillColor).toBeUndefined();
@@ -128,7 +127,15 @@ describe('usePasteSpecial reformatPastedElement (Paste Options toolbar)', () => 
 		await pasteSpecial.pasteWithFormat('keep-source-formatting');
 		const before = JSON.stringify(elements.value);
 		pasteSpecial.dismissPasteOptionsToolbar();
-		await pasteSpecial.reformatPastedElement('keep-text-only');
+		await pasteSpecial.reformatPastedElements('keep-text-only');
 		expect(JSON.stringify(elements.value)).toBe(before);
+	});
+
+	it('reformats everything that was pasted', async () => {
+		const { pasteSpecial, elements } = setup([SHAPE, { ...SHAPE, id: 'shape-2' }]);
+		await pasteSpecial.pasteWithFormat('keep-source-formatting');
+		expect(elements.value).toHaveLength(2);
+		await pasteSpecial.reformatPastedElements('keep-text-only');
+		expect(elements.value.map(({ type }) => type)).toEqual(['text', 'text']);
 	});
 });

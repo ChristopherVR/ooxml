@@ -5,6 +5,7 @@ import {
 } from 'ooxml-core/pptx/editor/render/slide-operations';
 import { showOfficeServiceDialog } from '../../dialog/office-service-dialog';
 import type { Translator } from '../i18n/translator';
+import { loadForCommand, loadOnDemand } from '../on-demand-loader';
 import { generateElementId } from '../render/element-clipboard';
 import type { RibbonControlId } from '../render/customization';
 import { slideHasCameo } from '../render/ribbon-insert-state';
@@ -14,7 +15,6 @@ import {
 	type RecordTarget,
 } from '../render/ribbon-record-commands';
 import { createCameoElement } from './cameo-insert';
-import { recordCameraClip } from './record-camera-clip';
 
 /** Handled by the shared Record tab from every binding. */
 export function runRecordRibbonAction(
@@ -117,12 +117,22 @@ export function runRecordRibbonAction(
 		const record = doc.createElement('button');
 		record.type = 'button';
 		record.textContent = t('pptx.record.cameraClip');
-		record.addEventListener('click', () => {
+		record.addEventListener('click', async () => {
 			if (busy) return;
-			const live = target();
 			dialog.close();
-			if (live?.slides === initial.slides && live.slideIndex === initial.slideIndex) {
-				recordCameraClip(host, live, target, t);
+			const code = await loadForCommand(loadOnDemand, {
+				host,
+				title: t('pptx.record.cameraClip'),
+				translate: t,
+			});
+			const live = target();
+			if (
+				code &&
+				host.isConnected &&
+				live?.slides === initial.slides &&
+				live.slideIndex === initial.slideIndex
+			) {
+				code.recordCameraClip(host, live, target, t);
 			}
 		});
 		dialog.append(record);

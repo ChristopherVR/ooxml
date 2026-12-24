@@ -39,6 +39,7 @@ import {
 	deferWhileComposing,
 	sizePositionSections,
 	elementLockTogglePatch,
+	elementAtLiveSelection,
 	formatEditPatch,
 	formatLiveText,
 	liveTextFormatPatch,
@@ -95,11 +96,12 @@ import {
 	isItalic,
 	isUnderline,
 	strokeColorOf,
+	textColorAtHeldSelection,
 	textColorOf,
 } from './inspector-helpers';
 import { IsMobileService } from './is-mobile';
 import { LineFormatPanelComponent } from './line-format-panel.component';
-import { FormatSelectionService } from './live-paragraph-style';
+import { FormatSelectionService, injectLiveCharacterStyle } from './live-paragraph-style';
 import { LoadContentService } from './load-content.service';
 import { MediaPropertiesPanelComponent } from './media-properties-panel.component';
 import { injectMixedControls, MixedControlDirective } from './mixed-control.directive';
@@ -200,7 +202,7 @@ import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 										class="pptx-ng-inspector__color"
 										type="color"
 										pptxMixed="textColor"
-										[value]="seed().textColor"
+										[value]="characterSeed().textColor"
 										(input)="onLiveColor(textColorInput, $event)"
 										(change)="onLiveColor(textColorInput, $event)"
 										(blur)="onLiveColor(textColorInput, $event)"
@@ -215,7 +217,7 @@ import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 										inputmode="decimal"
 										min="1"
 										step="any"
-										[value]="seed().fontSize"
+										[value]="characterSeed().fontSize"
 										(change)="onFontSizeChange($event)"
 									/>
 								</div>
@@ -267,8 +269,8 @@ import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 
 					@if (el().type !== 'table') {
 						<pptx-text-warp-gallery [element]="el()" (patch)="onPatch($event)" />
-						<pptx-text-effects-panel [element]="el()" (patch)="onPatch($event)" />
-						<pptx-text-3d-panel [element]="el()" (patch)="onPatch($event)" />
+						<pptx-text-effects-panel [element]="characterElement()" (patch)="onPatch($event)" />
+						<pptx-text-3d-panel [element]="characterElement()" (patch)="onPatch($event)" />
 					}
 				</ng-template>
 				<ng-template pptxFormatSection="paragraph">
@@ -1050,6 +1052,26 @@ export class InspectorPanelComponent {
 		};
 	});
 
+	/** The style of the words that were selected when the user came to the pane, or of the box. */
+	private readonly characterStyle = injectLiveCharacterStyle(() => this.el());
+	/** The element with that style in front, for the character controls to read. */
+	protected readonly characterElement = computed<PptxElement>(() => {
+		const cur = this.el();
+		const textStyle = this.characterStyle();
+		return hasTextProperties(cur) && textStyle !== cur.textStyle ? { ...cur, textStyle } : cur;
+	});
+	/** The element with those words alone; what a toggle starts from. */
+	private readonly characters = computed(() =>
+		this.characterElement() === this.el() ? this.el() : elementAtLiveSelection(this.el()),
+	);
+	/** {@link seed} for the character fields, which show those words as they are now. */
+	protected readonly characterSeed = computed(() => {
+		const cur = this.characterElement();
+		return cur === this.el()
+			? this.seed()
+			: { textColor: textColorOf(cur), fontSize: fontSizeOf(cur) };
+	});
+
 	/**
 	 * Whether the element carries a lock that stops a canvas gesture, resolved by
 	 * the SHARED predicate so all five bindings agree on what "locked" means
@@ -1082,17 +1104,16 @@ export class InspectorPanelComponent {
 	protected readonly hasText = computed(() => hasTextProperties(this.el()));
 
 	/** LIVE text colour + ref (see {@link liveFillColor}'s doc for why not `seed()`). */
-	protected readonly liveTextColor = computed(() => textColorOf(this.el()));
-	protected readonly textColorRef = computed<PptxThemeColorRef | undefined>(() => {
-		const cur = this.el();
-		return hasTextProperties(cur) ? cur.textStyle?.colorRef : undefined;
-	});
+	protected readonly liveTextColor = computed(() => textColorOf(this.characterElement()));
+	protected readonly textColorRef = computed<PptxThemeColorRef | undefined>(
+		() => this.characterStyle()?.colorRef,
+	);
 
 	// -- Computed display values (toggles only: buttons, no caret risk) -------
 
-	protected readonly currentBold = computed(() => isBold(this.el()));
-	protected readonly currentItalic = computed(() => isItalic(this.el()));
-	protected readonly currentUnderline = computed(() => isUnderline(this.el()));
+	protected readonly currentBold = computed(() => isBold(this.characters()));
+	protected readonly currentItalic = computed(() => isItalic(this.characters()));
+	protected readonly currentUnderline = computed(() => isUnderline(this.characters()));
 
 	protected readonly tableText = TABLE_TEXT_SECTIONS;
 	/** The selected cells its spacing and indents are about; undefined for every cell. */
@@ -1381,7 +1402,7 @@ export class InspectorPanelComponent {
 	protected readonly strokeColorInput = this.liveColorInput(strokeColorOf, (cur, hex) =>
 		formatEditPatch(cur, { stroke: { color: hex } }),
 	);
-	protected readonly textColorInput = this.liveColorInput(textColorOf, (cur, hex) =>
+	protected readonly textColorInput = this.liveColorInput(textColorAtHeldSelection, (cur, hex) =>
 		formatEditPatch(cur, { textStyle: { color: hex, colorRef: undefined } }),
 	);
 

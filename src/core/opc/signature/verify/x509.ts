@@ -234,6 +234,36 @@ export function readCertificate(der: Uint8Array): CertificateFields | undefined 
 	}
 }
 
+/** The bytes an OCSP `CertID` (RFC 6960, 4.1.1) is made of, as a certificate encodes them. */
+export interface CertificateIdBytes {
+	/** The content of the serial number INTEGER. */
+	serialNumber: Uint8Array;
+	/** The whole DER of the issuer name. */
+	issuer: Uint8Array;
+	/** The subject's public key bits, without the count of unused bits. */
+	publicKey: Uint8Array;
+}
+
+/** Reads those bytes from a DER certificate, whatever the algorithm of its key. */
+export function readCertificateIdBytes(der: Uint8Array): CertificateIdBytes | undefined {
+	try {
+		const [tbs] = children(der, expectTag(readTlv(der, 0), SEQUENCE));
+		const fields = children(der, expectTag(tbs, SEQUENCE));
+		const [serial, algorithm, issuer, , , spki] = fields.slice(fields[0]?.tag === 0xa0 ? 1 : 0);
+		const [, key] = children(der, expectTag(spki, SEQUENCE));
+		const bits = expectTag(key, BIT_STRING);
+		if (der[bits.start] !== 0) return undefined;
+		return {
+			serialNumber: der.subarray(expectTag(serial, INTEGER).start, serial!.end),
+			issuer: der.subarray(expectTag(algorithm, SEQUENCE).end, expectTag(issuer, SEQUENCE).end),
+			publicKey: der.subarray(bits.start + 1, bits.end),
+		};
+	} catch (error) {
+		if (error instanceof DerError) return undefined;
+		throw error;
+	}
+}
+
 /** {@link readCertificate} of a Base64 DER certificate. */
 export function readCertificateBase64(base64: string): CertificateFields | undefined {
 	const der = decodeBase64(base64);

@@ -15,18 +15,23 @@ function outline(picture: ImageObject, w: number, h: number, offset = 0) {
 		: `<rect x="${-offset}" y="${-offset}" width="${width}" height="${height}"/>`;
 }
 
-function border(picture: ImageObject, w: number, h: number, pen: ShapeStroke) {
-	if (pen.stroke === 'none') return '';
+/** The bands of a styled picture's border: how wide each is and how far outside the picture. */
+export function pictureBorderStrands(pen: ShapeStroke): { width: number; offset: number }[] {
 	const widths = getCompoundLineWidths(pen.compound, pen.width);
 	const offsets = getCompoundLineOffsets(pen.compound, pen.width);
 	// Excel 16 places its compound picture frames entirely outside the image.
 	// The outermost band is first. Gaps expose the background, not a white pen.
 	const centre = ((pen.alignment === 'in' ? -1 : 1) * pen.width) / 2;
+	return widths.map((width, i) => ({ width, offset: centre - offsets[i]! }));
+}
+
+function border(picture: ImageObject, w: number, h: number, pen: ShapeStroke) {
+	if (pen.stroke === 'none') return '';
 	const dash = pen.dash ? ` stroke-dasharray="${escapeSvg(pen.dash)}"` : '';
-	return widths
+	return pictureBorderStrands(pen)
 		.map(
-			(width, i) =>
-				`<g fill="none" stroke="${escapeSvg(pen.stroke)}" stroke-width="${width}"${dash}>${outline(picture, w, h, centre - offsets[i]!)}</g>`,
+			({ width, offset }) =>
+				`<g fill="none" stroke="${escapeSvg(pen.stroke)}" stroke-width="${width}"${dash}>${outline(picture, w, h, offset)}</g>`,
 		)
 		.join('');
 }

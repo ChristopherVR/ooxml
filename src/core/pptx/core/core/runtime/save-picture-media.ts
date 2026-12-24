@@ -12,15 +12,21 @@ import {
 import { elements, parseXml, type XmlElement } from '../../../../xml';
 import type { PptxElement, PptxSlide, XmlObject } from '../../types';
 
-/** Per part, the relationships of the pictures it showed before a save of this session wrote it. */
+/**
+ * Per part, the relationships of the pictures, sounds and videos it named before a save of this
+ * session wrote it. A clip has two, for Office 2007 and for 2010, to the same part.
+ */
 export type ShownPictures = Map<string, Set<string>>;
 
 const PICTURE_RELATIONSHIP = /\/(?:image|hdphoto)$/iu;
+const MEDIA_RELATIONSHIP = /\/(?:image|hdphoto|audio|video|media)$/iu;
 const PICTURE_PART = /^ppt\/media\/[^/]+\.(?:png|jpe?g|gif|webp|bmp|tiff?|emf|wmf|svg|wdp)$/iu;
+/** A clip can have any extension; its relationship says what it is. */
+const CLIP_PART = /^ppt\/media\/[^/]+$/iu;
 const REFERENCES = ['embed', 'link', 'id', 'pict'] as const;
 
 /**
- * Note the pictures that `part` shows as `markup` has it, before a save writes it again: one that
+ * Note the pictures and clips that `part` shows as `markup` has it, before a save writes it again: one that
  * it no longer shows afterwards was deleted here, or its insertion was undone.
  */
 export function noteShownPictures(
@@ -32,7 +38,7 @@ export function noteShownPictures(
 	if (!markup) return;
 	for (const relationship of relationships) {
 		const id = String(relationship['@_Id'] ?? '');
-		if (!id || !PICTURE_RELATIONSHIP.test(String(relationship['@_Type'] ?? ''))) continue;
+		if (!id || !MEDIA_RELATIONSHIP.test(String(relationship['@_Type'] ?? ''))) continue;
 		if (!REFERENCES.some((name) => markup.includes(`:${name}="${id}"`))) continue;
 		const ids = shown.get(part) ?? new Set();
 		shown.set(part, ids.add(id));
@@ -62,16 +68,15 @@ function targetPart(source: string, relationship: Relationship): string | undefi
 	return relationship.mode === 'Internal' && target ? resolvePartPath(source, target) : undefined;
 }
 
-/** The picture that a relationship of `owner` names, when it is a part that names no other. */
-function picturePart(zip: JSZip, owner: string, relationship: Relationship): string | undefined {
-	if (!PICTURE_RELATIONSHIP.test(relationship.type)) return undefined;
+/** The picture or clip a relationship of `owner` names, when it is a part that names no other. */
+function mediaPart(zip: JSZip, owner: string, relationship: Relationship): string | undefined {
+	if (!MEDIA_RELATIONSHIP.test(relationship.type)) return undefined;
+	const kind = PICTURE_RELATIONSHIP.test(relationship.type) ? PICTURE_PART : CLIP_PART;
 	const part = targetPart(owner, relationship);
-	return part && PICTURE_PART.test(part) && !zip.file(relationshipsPartFor(part))
-		? part
-		: undefined;
+	return part && kind.test(part) && !zip.file(relationshipsPartFor(part)) ? part : undefined;
 }
 
-/** Which pictures this session can have left without a use, apart from replaced ones. */
+/** Which pictures and clips this session can have left without a use, apart from replaced ones. */
 export interface DetachedPictures {
 	readonly shown: ReadonlyMap<string, ReadonlySet<string>>;
 	/** The relationships of the slides that were deleted. */
@@ -79,7 +84,7 @@ export interface DetachedPictures {
 }
 
 /**
- * Remove detached picture parts from the export: those a slide with a replaced picture does not
+ * Remove detached picture, sound and video parts from the export: those a slide with a replaced picture does not
  * show, and those of `detached` that nothing names any more. Keep the editor's archive and source
  * relationships intact because its undo history can still refer to the original blips.
  */
@@ -91,7 +96,7 @@ export async function archiveWithEditedPictures(
 	const candidates = new Map<string, string>();
 	for (const [owner, entry] of detached?.removed ?? [])
 		for (const rel of parseRelationships(await entry.async('string')).values()) {
-			const part = picturePart(zip, owner, rel);
+			const part = mediaPart(zip, owner, rel);
 			if (part) candidates.set(partNameKey(part), part);
 		}
 	const shown = detached?.shown ?? new Map<string, ReadonlySet<string>>();
@@ -110,7 +115,7 @@ export async function archiveWithEditedPictures(
 		let changed = false;
 		for (const [id, rel] of rels) {
 			if (values.has(id) || (before && !before.has(id))) continue;
-			const part = picturePart(zip, owner, rel);
+			const part = mediaPart(zip, owner, rel);
 			if (!part) continue;
 			candidates.set(partNameKey(part), part);
 			rels.delete(id);

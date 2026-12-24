@@ -176,7 +176,8 @@ export function drawingPictureShadow(
 	theme?: ThemeCatalog,
 ): DrawingSvgShadow | undefined {
 	const effect = image.effects?.effects.find((effect) => effect.kind === 'outerShadow');
-	if (!effect) return undefined;
+	// Only the image of a linked picture is drawn.
+	if (!effect || image.linkedPicture) return undefined;
 	// Skewed shadows and the placement of scaled shadows on rotated or flipped pictures are separate effects.
 	const { transform } = image;
 	const rectangle =

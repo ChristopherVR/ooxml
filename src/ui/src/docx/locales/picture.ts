@@ -27,6 +27,7 @@ const WORD_LABELS = [
 	'The picture is too large to use.',
 	'The clipboard has no picture.',
 	'A picture could not be pasted: copy it again.',
+	'A drawing could not be pasted: this editor cannot make a complete copy of it.',
 	'Brightness',
 	'Contrast',
 ] as const;

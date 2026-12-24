@@ -22,7 +22,8 @@ import type { EditorView } from 'prosemirror-view';
 import { bakePicture, openPicture, type BakedPicture } from '../picture-look-bake';
 import type { PictureChangeHost } from './picture-change';
 import type { PrintedPages } from './print-picture-preview';
-import { pictureSize, rasterizeSvg, readBytes } from './picture-commands';
+import { rasterizeSvg } from '../picture-svg';
+import { pictureSize, readBytes } from './picture-commands';
 import { applyPicture, pictureOf, selectedPicturePos } from './picture-format-commands';
 import {
 	canReplaceImage,

@@ -24,6 +24,7 @@ import {
 	loadXlsxGeometryEngine,
 	loadXlsxShapePaintEngine,
 	currentXlsxShapePaintKit,
+	pictureNeedsStyleSvg,
 	pixelBoxToAnchor,
 	CHART_FILL_PARTS,
 	controlPreviewDataUrl,
@@ -48,12 +49,7 @@ import { loadChartPainter, loadedChartPainter, type ChartPainter } from './chart
 import { selectionOfPeriods } from 'ooxml-core/xlsx';
 import { applyDragDelta, applyResize, type ResizeHandleId } from 'ooxml-core/geometry';
 import { trackPointerGesture } from '../../pointer-gesture';
-import {
-	paintPictureFrame,
-	pictureArt,
-	pictureNeedsStyleSvg,
-	pictureStyleMarkup,
-} from './picture-frame';
+import { paintPictureFrame, pictureArt, pictureStyleMarkup } from './picture-frame';
 import { paintInk } from './ink';
 import { paintPivotChartButtons } from './pivot-chart-buttons';
 import { unsharedReport } from '../commands/pivot-availability';

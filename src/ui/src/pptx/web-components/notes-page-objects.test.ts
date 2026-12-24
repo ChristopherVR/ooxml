@@ -195,3 +195,138 @@ it('lets the editor undo when the focus is on an object, not in the text', async
 	expect(heard).toHaveBeenCalledOnce();
 	document.removeEventListener('keydown', heard);
 });
+
+/** A text box as the loader reads it from a file. */
+const run = (text: string, style = {}) => ({ text, style });
+const fileBox = (paragraph: object, runs: object[], text: string) => ({
+	...box,
+	id: 'notes-shape-40',
+	text,
+	textSegments: runs,
+	locks: { txBox: true },
+	rawXml: { 'p:txBody': { 'a:p': paragraph } },
+});
+const plainBox = () =>
+	fileBox(
+		{ 'a:r': [{ 'a:rPr': { '@_b': '1' }, 'a:t': 'Bold' }, { 'a:t': ' text' }] },
+		[run('Bold', { bold: true, fontSize: 40 }), run(' text')],
+		'Bold text',
+	);
+
+it('changes the text of a box that came with the file and keeps its look', async () => {
+	const { kind, shape, events, settle } = mount([plainBox()]);
+	await settle();
+	press(kind('object'), 'Enter');
+	const field = kind('object').querySelector('textarea')!;
+	expect(field.value).toBe('Bold text');
+	expect(field.style.fontSize).toBe('40px');
+	field.value = 'Bolder text\nmore';
+	field.blur();
+	await settle();
+	expect(events).toEqual(['objects']);
+	expect(shape('notes-shape-40')).toMatchObject({
+		text: 'Bolder text\nmore',
+		textSegments: [
+			run('Bold', { bold: true, fontSize: 40 }),
+			run('er', { bold: true, fontSize: 40 }),
+			run(' text'),
+			{ text: '\n', isParagraphBreak: true },
+			run('more'),
+		],
+	});
+});
+
+it('keeps the look between two paragraphs changed at once', async () => {
+	const lines = [run('One'), run('\n'), run('Red', { color: '#ff0000' }), run('\n'), run('Two')];
+	const { kind, shape, settle } = mount([
+		fileBox([{ 'a:r': { 'a:t': 'One' } }], lines, 'One\nRed\nTwo'),
+	]);
+	await settle();
+	press(kind('object'), 'Enter');
+	const field = kind('object').querySelector('textarea')!;
+	field.value = 'Ones\nRed\nTwos\nThree';
+	field.blur();
+	await settle();
+	const { textSegments } = shape('notes-shape-40') as { textSegments: { text: string }[] };
+	expect(textSegments.map(({ text }) => text).join('')).toBe('Ones\nRed\nTwos\nThree');
+	expect(textSegments).toContainEqual(run('Red', { color: '#ff0000' }));
+});
+
+it.each(['One', 'Red\nTwo', 'New\nOne\nRed\nTwo', 'One\nTwo', '\nRed', 'One\n\nRed\nTwo'])(
+	'has the same text in its runs after %j',
+	async (text) => {
+		const lines = [run('One'), run('\n'), run('Red', { bold: true }), run('\n'), run('Two')];
+		const { kind, shape, settle } = mount([
+			fileBox([{ 'a:r': { 'a:t': 'One' } }], lines, 'One\nRed\nTwo'),
+		]);
+		await settle();
+		press(kind('object'), 'Enter');
+		const field = kind('object').querySelector('textarea')!;
+		field.value = text;
+		field.blur();
+		await settle();
+		const { textSegments } = shape('notes-shape-40') as {
+			textSegments: { text: string; style: object }[];
+		};
+		expect(textSegments.map((item) => item.text).join('')).toBe(text);
+		expect(textSegments.filter((item) => 'bold' in item.style).map((item) => item.text)).toEqual(
+			text.includes('Red') ? ['Red'] : [],
+		);
+	},
+);
+
+it('leaves an empty box of the file where it is when nothing is typed', async () => {
+	const { kind, shape, events, settle } = mount([fileBox({}, [], '')]);
+	await settle();
+	press(kind('object'), 'Enter');
+	kind('object').querySelector('textarea')!.blur();
+	await settle();
+	expect(events).toEqual([]);
+	expect(shape('notes-shape-40')).toBeDefined();
+});
+
+it('says why the text of a box with more than plain text cannot be changed', async () => {
+	const { kind, root, settle } = mount([fileBox({ 'a:fld': { 'a:t': '1' } }, [run('1')], '1')]);
+	await settle();
+	expect(kind('object').title).toContain('plain text');
+	press(kind('object'), 'Enter');
+	expect(kind('object').querySelector('textarea')).toBeNull();
+	expect(root.querySelector('[role=status]')!.textContent).toContain('plain text');
+});
+
+it('zooms with the buttons and Ctrl and the wheel, and moves by page pixels at any zoom', async () => {
+	const { root, kind, shape, settle } = mount();
+	Object.defineProperties(root.querySelector('.viewport')!, {
+		offsetWidth: { value: 720 + 32 },
+		offsetHeight: { value: 960 + 32 },
+	});
+	const click = (action: string) =>
+		root.querySelector<HTMLElement>(`[data-action=${action}]`)!.click();
+	const zoom = () => root.querySelector('.zoom')!.textContent;
+	click('zoom-fit');
+	expect(zoom()).toBe('100%');
+	click('zoom-in');
+	expect(zoom()).toBe('125%');
+	click('zoom-out');
+	expect(zoom()).toBe('100%');
+	const wheel = (deltaY: number, ctrlKey: boolean) => {
+		const event = new WheelEvent('wheel', { deltaY, ctrlKey, bubbles: true, cancelable: true });
+		root.querySelector('.sheet')!.dispatchEvent(event);
+		return event.defaultPrevented;
+	};
+	expect(wheel(-100, false)).toBe(false);
+	expect(zoom()).toBe('100%');
+	expect(wheel(-100, true)).toBe(true);
+	expect(zoom()).toBe('125%');
+	for (let press = 0; press < 20; press++) click('zoom-in');
+	expect(zoom()).toBe('400%');
+	await settle();
+	const node = kind('object');
+	pointer(node, 'pointerdown', 0, 0);
+	pointer(node, 'pointermove', 40, 80);
+	pointer(node, 'pointerup', 40, 80);
+	await settle();
+	expect(shape('box')).toMatchObject({ x: 110, y: 720 });
+	click('zoom-fit');
+	expect(zoom()).toBe('100%');
+});

@@ -11,6 +11,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { injectRecentColors } from '../../composables/recent-colors-context';
+import { injectThemeColorMap } from '../../composables/theme-color-map-context';
 import { SMARTART_STYLE_OPTIONS, useSmartArtEditing } from '../../composables/useSmartArtEditing';
 import SmartArtLayoutSwitcher from './SmartArtLayoutSwitcher.vue';
 
@@ -61,6 +62,7 @@ const editing = useSmartArtEditing({
 	apply: (patch) => emit('update', patch),
 	elementId: props.element.id,
 	box,
+	themeColorMap: injectThemeColorMap(),
 });
 
 const colors = computed(() =>

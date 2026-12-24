@@ -12,6 +12,7 @@
 }
 .viewer-dialog-body input[type='text'],
 .viewer-dialog-body input[type='number'],
+.viewer-dialog-body textarea,
 .viewer-dialog-body select {
 	box-sizing: border-box;
 	width: 100%;

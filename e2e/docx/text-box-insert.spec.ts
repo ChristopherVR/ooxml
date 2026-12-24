@@ -253,3 +253,31 @@ test('inserts a captured screenshot as a native Word picture', async ({ page }) 
 		expect.arrayContaining([expect.stringMatching(/^word[/]media[/].+[.]png$/u)]),
 	);
 });
+
+test('pasting a copied text box at once gives a second one', async ({ page }) => {
+	await page.goto('/?framework=vanilla');
+	await newDocument(page);
+	const editor = page.locator('docx-editor');
+	await editor.locator('.ProseMirror').click();
+	await editor.getByRole('tab', { name: 'Insert', exact: true }).click();
+	const insertTextBox = editor.getByRole('button', { name: 'Text box', exact: true });
+	await reveal(editor, insertTextBox);
+	await insertTextBox.click();
+	const dialog = dialogByHeading(editor, 'Text box');
+	await dialog.getByRole('textbox', { name: 'Text', exact: true }).fill('Copied');
+	await dialog.getByRole('button', { name: 'OK', exact: true }).click();
+	const box = editor.locator('.ProseMirror .dve-shape');
+	await box.click();
+	// The code that reads the copy loads with it: the paste waits for that, and is not lost.
+	await page.keyboard.press('ControlOrMeta+c');
+	await page.keyboard.press('ArrowRight');
+	await page.keyboard.press('ControlOrMeta+v');
+	await expect(box).toHaveCount(2);
+	await expect(box.locator('.dve-text-box-content p')).toHaveText(['Copied', 'Copied']);
+	const downloadPromise = page.waitForEvent('download');
+	await saveButton(page).click();
+	const zip = await JSZip.loadAsync(await readFile((await (await downloadPromise).path())!));
+	const xml = await zip.file('word/document.xml')!.async('string');
+	expect(xml.match(/<wp:inline/g)).toHaveLength(2);
+	expect(xml.match(/<w:t>Copied<\/w:t>/g)!.length).toBeGreaterThanOrEqual(2);
+});

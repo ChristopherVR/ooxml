@@ -91,6 +91,8 @@ export interface ShapeSpec {
 	groupCanUngroup?: boolean;
 	/** A source-backed DrawingML locked canvas, kept read-only. */
 	lockedCanvas?: true;
+	/** The group's XML holds something that this model leaves out: it is only kept as it was read. */
+	sourceOnly?: true;
 	/** Group child coordinate space (`a:xfrm/a:chOff`, `a:chExt`) in CSS pixels. */
 	groupExtent?: { xPx: number; yPx: number; widthPx: number; heightPx: number };
 	/** `a:avLst` guide values by name (Word's yellow handles), in the guide's own units. */
@@ -120,6 +122,11 @@ export interface ShapeSpec {
 	textColor?: string;
 	/** The shape's spPr holds only what this model writes, so fill, outline, size, geometry and wrap can change. */
 	editable?: boolean;
+	/**
+	 * For a text box read from a file, which is never `editable`: whether its spPr holds only what
+	 * this model writes, so that a copy of the box can be written with the same frame.
+	 */
+	textBoxFrame?: boolean;
 	/** The shape's text is plain paragraphs of plain runs, so it can be edited. */
 	textEditable?: boolean;
 	/** Counterclockwise-free `a:xfrm/@rot` in degrees, read and kept; drawn rotated. */

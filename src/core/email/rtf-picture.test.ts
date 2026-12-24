@@ -4,6 +4,9 @@ import { exportEmailHtml } from './html-export';
 import { parseMsg } from './msg';
 import { exportEmailPdf } from './pdf-export';
 import { rtfBody } from './rtf-body';
+import { htmlMessage } from './test-support/pdf-print';
+import { WMF } from './test-support/metafiles';
+import { bitmapEmf } from '../drawingml/test-support/bitmap-emf';
 import { buildMsg, compressRtfLiterals, type MsgProp } from './test-support/msg-builder';
 
 const PNG = encodePng(1, 1, Uint8Array.of(255, 0, 0));
@@ -24,8 +27,31 @@ describe('pictures in an RTF body', () => {
 		expect(omitted).toBeUndefined();
 	});
 
-	it('puts a note where a metafile or a damaged picture is', () => {
-		for (const picture of ['\\wmetafile8 0102', '\\pngblip 0102', '\\pngblip zz', '']) {
+	it('keeps a metafile for the PDF export, described by the note', async () => {
+		const header = hex(bitmapEmf(2, 2));
+		for (const [picture, type] of [
+			[`\\emfblip ${header}`, 'x-emf'],
+			[`\\wmetafile8 ${hex(WMF)}`, 'x-wmf'],
+		]) {
+			const { html, omitted } = read(`a{\\pict\\picwgoal1440\\pichgoal720${picture}}b\\par`);
+			expect(html).toContain(`<img src="data:image/${type};base64,`);
+			expect(html).toContain('alt="A picture that cannot be shown" style="width:72pt;height:36pt"');
+			expect(omitted).toBeUndefined();
+			const exported = await exportEmailHtml(htmlMessage(html!));
+			expect(exported.html).toContain('>[A picture that cannot be shown]</span>');
+			expect(exported.html).not.toContain('x-emf');
+			expect(exported.report.omitted.map(({ kind }) => kind)).toEqual(['picture']);
+		}
+	});
+
+	it('puts a note where a bitmap or a damaged picture is', () => {
+		for (const picture of [
+			'\\dibitmap0 0102',
+			'\\wmetafile8 0102',
+			'\\pngblip 0102',
+			'\\pngblip zz',
+			'',
+		]) {
 			const { html, omitted } = read(`a{\\pict${picture}}b\\par`);
 			expect(html).toContain('a<i>[A picture that cannot be shown]</i>b');
 			expect(omitted).toHaveLength(1);

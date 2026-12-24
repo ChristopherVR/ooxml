@@ -8,6 +8,15 @@ const isVisioElement = (node: ChildNode): node is Element =>
 	node.nodeType === 1 &&
 	((node as Element).namespaceURI === VISIO_NS ||
 		(node as Element).namespaceURI === VISIO_LEGACY_NS);
+/** What follows the sections of a shape, the Data texts included, in either order Visio files have. */
+const AFTER_SECTIONS = ['Text', 'Data1', 'Data2', 'Data3', 'ForeignData', 'Shapes'];
+
+/** Where a new last section of a shape goes: before its texts and members. */
+export const afterSections = (shape: Element): Element | null =>
+	(Array.from(shape.childNodes).find(
+		(node) => node.nodeType === 1 && AFTER_SECTIONS.includes((node as Element).localName),
+	) as Element | undefined) ?? null;
+
 export function children(node: Element | undefined, name: string): Element[] {
 	if (!node) return [];
 	const result: Element[] = [];
@@ -59,6 +68,8 @@ export interface RawShape extends Sheet {
 	id: string;
 	attributes: Map<string, string>;
 	text?: Element;
+	/** The Data1, Data2 and Data3 texts by their number. */
+	data?: Readonly<Record<string, string>>;
 	children: RawShape[];
 	foreign: boolean;
 	foreignData?: Element;
@@ -154,6 +165,7 @@ function readShapesFromContainer(container: Element): RawShape[] {
 		let text: Element | undefined;
 		let foreignData: Element | undefined;
 		let childShapesContainer: Element | undefined;
+		let data: Record<string, string> | undefined;
 		for (const sCur of cur.childNodes) {
 			if (!isVisioElement(sCur)) continue;
 			const local = sCur.localName;
@@ -164,6 +176,8 @@ function readShapesFromContainer(container: Element): RawShape[] {
 				sections.set(key, value);
 			} else if (local === 'Text' && text === undefined) {
 				text = sCur;
+			} else if (local === 'Data1' || local === 'Data2' || local === 'Data3') {
+				(data ??= {})[local[4]!] ??= sCur.textContent ?? '';
 			} else if (local === 'ForeignData' && foreignData === undefined) {
 				foreignData = sCur;
 			} else if (local === 'Shapes' && childShapesContainer === undefined) {
@@ -176,6 +190,7 @@ function readShapesFromContainer(container: Element): RawShape[] {
 			id: metadata(attribute(cur, 'ID') ?? '', 256, 'Shape ID'),
 			attributes: metadataAttributes(cur),
 			...(text ? { text } : {}),
+			...(data ? { data } : {}),
 			children: childShapesContainer ? readShapesFromContainer(childShapesContainer) : [],
 			foreign: !!foreignData,
 			...(foreignData ? { foreignData } : {}),

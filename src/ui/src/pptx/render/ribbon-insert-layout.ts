@@ -405,7 +405,12 @@ export const INSERT_GROUPS: readonly InsertGroupSpec[] = [
 				large: true,
 				menu: [
 					entry('audioOnMyPc', 'pptx.insert.audioOnMyPc', 'Audio on My PC...', command('media')),
-					entry('recordAudio', 'pptx.insert.recordAudio', 'Record Audio...'),
+					entry(
+						'recordAudio',
+						'pptx.insert.recordAudio',
+						'Record Audio...',
+						workflow('recordAudio'),
+					),
 				],
 			},
 			control(

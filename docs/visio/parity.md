@@ -69,13 +69,24 @@ Adding sections or rows, formula tracing and style or master sheets remain open.
 
 **Developer > Shape Name** changes the name of the selected shape. Formulas
 name shapes by their id, so none changes; a name another shape on the page has is refused, and so is a rename while
-a link names the shape. **Developer > Protection** shows the check boxes of
+a link names the shape. The dialog also keeps the **Help**, **Copyright** and **Data 1** to **Data 3**
+texts, written as Visio 16 saves them (recorded 2026-12-24): an emptied Data text is removed, so a
+stencil shape shows its master's again, and a copyright cannot be changed once it is set. A Data text
+that a field of the shape shows is refused, and the language is not offered.
+**Developer > Protection** shows the check boxes of
 [Visio's Protection dialog](https://support.microsoft.com/en-us/visio/protection-dialog-box) and
 writes the `Lock` cells of every selected shape in one undo step. A box the shapes do not agree on
 stays undecided and is left alone. A lock its own formula guards or works out is refused with the
 reason. The editing commands here follow the locks on size, position, rotation, text, format and
-deletion. **From selection** is only stored: Visio applies it once Protect Document covers shapes,
-which this editor cannot set (`edit-shape-design.test.ts`, `viewer-shape-design.test.ts`).
+deletion. **From selection** takes effect once **Developer > Protect Document** covers shapes
+(`edit-shape-design.test.ts`, `viewer-shape-design.test.ts`).
+
+**Protect Document** stores the four settings Visio keeps with the drawing. With **Shapes**, a shape
+protected from selection cannot be selected with the pointer, the keyboard, Select All or the host's
+`selectShape`. With **Backgrounds**, commands that change or delete a background page are refused;
+with **Master shapes**, so is Edit Master. **Styles** is stored for Visio, as there are no commands
+here that change a style. The setting has no password and encrypts nothing: anyone can turn it off,
+and `editVsdx` and the automation tools do not follow it (`edit-document-protection.test.ts`).
 
 ## Edit Master in grouped shapes
 
@@ -713,15 +724,16 @@ in an Image section; the viewer draws them with an SVG colour transfer. Crop to 
 Crop write `Width`, `Height`, `PinX/Y`, `ImgOffsetX/Y` and `ImgWidth/Height` (inches) and keep the
 picture's scale. Free-drag cropping is not offered.
 
-For an embedded PNG or JPEG, **Auto Balance** measures the visible crop's luminance, weighting
+For an embedded PNG, JPEG, GIF or TIFF, **Auto Balance** measures the visible crop's luminance, weighting
 pixels by opacity. It fits the 1st to 99th percentile range to the viewer's brightness and contrast
 controls and writes both cells. The original image remains available for manual adjustments.
 This approximation has no independent measurement against Visio's Auto Balance.
 
 **Compression** offers 330, 220, 150 and 96 ppi at the picture's full displayed size, accounting
-for drawing scale. It keeps the original format, PNG transparency and cropped areas. It declines
-shared media parts and replacements that would not reduce the image size. Other picture formats
-are outside these two commands. `edit-picture-raster.test.ts` checks package changes and
+for drawing scale. It keeps the format of a PNG or JPEG, transparency and cropped areas; a GIF of one
+frame or a TIFF becomes a PNG, and the part it replaces is removed. A picture other shapes use gets a
+part of its own. It declines an animated GIF and replacements that would not reduce the image size.
+Other picture formats are outside these two commands. `edit-picture-raster.test.ts` checks package changes and
 `e2e/visio/picture-adjustments.spec.ts` checks both commands through undo, redo and reopening in
 all six demos.
 
@@ -906,7 +918,7 @@ test saves and reopens the settings.
   with `sh` inside the fill's clip). A matching greyscale shading in a luminosity mask
   preserves per-stop transparency, including the gradient transform (`viewer-pdf.test.ts`).
   A supported blurred shadow is a soft-masked image. Since 2026-12-22 (`pdf-svg-effects.test.ts`) a
-  gradient outline is a shading pattern along the stroke, with one averaged opacity, a glow is a
+  gradient outline is a shading pattern along the stroke, seen through a mask when its stops differ in opacity, a glow is a
   blurred image of the widened shape, a reflection fades out through a luminosity mask (its blur is
   a picture), and soft edges are a blurred mask over the vector shape. A blurred reflection of a
   shape with a hatch fill is drawn sharp and reported.
@@ -1046,7 +1058,9 @@ test saves and reopens the settings.
   level, siblings keep their order).
 - **Import.** Org Chart > Import Org Chart (also on the Data tab) reads a CSV or Excel sheet through
   the Data tab's reader: Name, Title and Reports To columns (the manager's name, or ID when there is
-  an ID column), optional Department, Telephone, E-Mail and Type (Assistant). Tops are Executive
+  an ID column), optional Department, Telephone, E-Mail and Type (Assistant). When the headings of
+  the first three are not known (another language, say), a dialog asks which columns hold what;
+  Title is optional there (`viewer-org-import.test.ts`). Tops are Executive
   Belts, people with subordinates Manager Belts, the rest Position Belts; the chart goes to the
   right of what the page holds, the page grows when nothing is glued on it, one undo step.
 - **Text and data.** The text of a position is its Name, then its Title; the Define Shape Data
@@ -1058,7 +1072,7 @@ test saves and reopens the settings.
   joining the bottom of the manager to the top of the subordinate; a group master's photo no longer
   blocks moving the group; masters with pictures are imported; page edits in a drop batch run first.
 - **Not done.** Resizing a position (the master's text-height formula is not evaluated), the type
-  change when a position gains subordinates, directory import, the wizard's options; Visio's own
+  change when a position gains subordinates, directory import, the wizard's other options; Visio's own
   re-routing is not run: its connectors glue to Top and Bottom connection points where ours glue to
   the whole shape, so Visio re-routes them when a position moves.
 
@@ -1362,7 +1376,7 @@ Still disabled, with one plain sentence each:
   text was not recorded, so there is no honest Alt Text edit to pair it with),
   the Text dialog's Tabs tab, Data Graphics Position, Configure and Auto Space,
   Data Graphic Fields, Advanced Data Graphics and Link Data.
-- No bundled data or codec: Review > Thesaurus and CAD Drawing.
+- No bundled data or codec: Review > Thesaurus (needs a service of the host) and CAD Drawing.
 - Not possible in a browser editor: SharePoint Workflow, New Window, Arrange
   All, Cascade, Switch Windows, Add-Ons and Ink.
 
@@ -2411,7 +2425,11 @@ or a custom character) tabs. Only changed fields are written, as one undoable
 `format-text` edit over every selected shape's whole text; while text is
 edited on a shape they apply to the selected characters, and the paragraph
 fields and tab stops to the paragraphs the selection or the insertion point is
-in (`viewer-text-dialog-range.test.ts`). The Tabs tab writes the stops (see the
+in (`viewer-text-dialog-range.test.ts`). With no text selected, Bold, Italic,
+Underline, Strikethrough, font, size and colour on the ribbon (and Ctrl+B, Ctrl+I
+and Ctrl+U) wait for the text typed next: the buttons show them at the insertion
+point, moving it drops them, and they are saved with the text as one undo step
+(`viewer-inline-text.test.ts`). The Tabs tab writes the stops (see the
 tab stops section above). Character scale and position offsets, double
 underline/strikethrough and the bullet font are not offered. The renderer now draws letter
 spacing, all/initial/small caps and super/subscript (Visio's default 2/3 size
@@ -2445,8 +2463,12 @@ Review > Spelling (F7) selects the selected or first text shape on the page and
 opens the shape text editor with the browser's native spell checking
 (`spellcheck`); no dictionary is bundled and other shapes are not walked
 automatically. Review > Language marks the selected shapes' text with a
-proofing language (Char.LangID). Thesaurus stays disabled: no thesaurus is
-bundled.
+proofing language (Char.LangID). Review > Thesaurus (Shift+F7) opens the shared
+dialog when the host passes `customization.proofing.thesaurus`: it looks up the
+selected text or the word at the insertion point while text is edited on a shape,
+otherwise the first word of the selected shape (text fields are passed over), and
+puts the chosen synonym in its place (`viewer-thesaurus.test.ts`). No thesaurus is
+bundled, so without a service the command is disabled with that reason.
 
 ## Rich-text replacement and fixed page-size core, 2026-10-09
 

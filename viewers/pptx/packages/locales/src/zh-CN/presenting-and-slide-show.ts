@@ -80,6 +80,11 @@ export const translations = {
 	'pptx.record.includeMic': '包括麦克风',
 	'pptx.record.stopAndInsert': '停止并插入',
 	'pptx.record.cameraClipFailed': '无法录制摄像头片段。',
+	'pptx.record.audioLimit': '录音最长可达 {{minutes}} 分钟，之后会自动插入。',
+	'pptx.record.microphoneFailed':
+		'无法使用麦克风。请检查麦克风是否已连接，以及浏览器是否允许在此使用。',
+	'pptx.record.audioFailed': '无法录制音频。',
+	'pptx.record.recordedSound': '录制的声音',
 	'pptx.record.learnMore': '了解更多',
 	'pptx.record.resetToCameo': '重置摄像头画面',
 	'pptx.transition.label': '切换',

@@ -187,6 +187,8 @@ export function computedFields(
 		numberPicture?: NumberPictureFormat;
 		/** FILENAME's result: the name the host gives the file, if any. */
 		fileName?: string;
+		/** USERNAME's result: the name of the person at the editor, if any. */
+		userName?: string;
 		/** The table references of formulas (`formulaTableReferences`), read only for `errors`. */
 		tableReferences?: (
 			blocks: readonly Block[],
@@ -237,6 +239,7 @@ export function computedFields(
 							? options.pages?.at(paragraph.id, sourceOffset(paragraph, field.from))?.section
 							: undefined,
 					fileName: options.fileName,
+					userName: options.userName,
 					numberPicture: options.numberPicture,
 				});
 				return text === undefined ? undefined : { text };

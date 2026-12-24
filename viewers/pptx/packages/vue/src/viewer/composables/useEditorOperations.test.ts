@@ -83,6 +83,29 @@ describe('useEditorOperations - CRUD', () => {
 		expect(slides.value[0].elements[0].x).toBe(42);
 	});
 
+	it('adds, replaces and removes lists as one undo step each', () => {
+		const { ops, ids, history, slides } = setup([shapeEl('a')]);
+		ops.addElements([shapeEl('b'), shapeEl('c')]);
+		expect(ids()).toStrictEqual(['a', 'b', 'c']);
+		expect(ops.selectedElementIds.value).toStrictEqual(['b', 'c']);
+		ops.replaceElements([textEl('b', 'B'), textEl('gone', 'x')]);
+		expect(slides.value[0].elements.map(({ type }) => type)).toStrictEqual([
+			'shape',
+			'text',
+			'shape',
+		]);
+		ops.replaceElements([textEl('gone', 'x')]);
+		ops.removeElements(['a', 'b']);
+		expect(ids()).toStrictEqual(['c']);
+		expect(ops.selectedElementIds.value).toStrictEqual(['c']);
+		history.undo();
+		expect(ids()).toStrictEqual(['a', 'b', 'c']);
+		history.undo();
+		history.undo();
+		expect(ids()).toStrictEqual(['a']);
+		expect(history.canUndo.value).toBeFalsy();
+	});
+
 	it('removeElement deletes and deselects', () => {
 		const { ops, ids } = setup([shapeEl('a'), shapeEl('b')]);
 		ops.selectedElementIds.value = ['b'];

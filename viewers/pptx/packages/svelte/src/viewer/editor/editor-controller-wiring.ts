@@ -6,10 +6,8 @@ import {
 	cycleSelectableElement,
 	editSlideObjectText,
 	filterInteractableIds,
-	fontSizeOf,
 	parentSelection,
 	rerouteConnectorsForMovedElements,
-	stepFontSizePt,
 } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
 
@@ -17,7 +15,7 @@ import { createAdjustGestureController, withShapeAdjustments } from './editor-ad
 import type { AdjustGestureController } from './editor-adjust-gesture';
 import type { EditorControllerDeps } from './editor-controller-deps';
 import { elementInteractionBox, siblingBoxes } from './editor-controller-geometry';
-import { setFontSizePatch } from './editor-format-mutations';
+import { stepFontSizePatch } from './editor-format-mutations';
 import { createInkGestureController } from './editor-ink-gesture';
 import type { InkGestureController } from './editor-ink-gesture';
 import { createEditorKeydownHandler } from './editor-keyboard';
@@ -219,11 +217,9 @@ export function createEditorKeydown(host: EditorControllerHost): (event: Keyboar
 		closeShortcuts: () => deps.closeShortcuts?.() ?? false,
 		toggleFind: () => deps.toggleFind?.(),
 		toggleFindReplace: () => deps.toggleFindReplace?.(),
-		setTextAlign: (align) => editor.patchSelected((current) => setAlignPatch(current, align)),
+		setTextAlign: (align) => editor.patchSelectedText((current) => setAlignPatch(current, align)),
 		stepFontSize: (direction) =>
-			editor.patchSelected((current) =>
-				setFontSizePatch(current, stepFontSizePt(fontSizeOf(current), direction)),
-			),
+			editor.patchSelectedText((current) => stepFontSizePatch(current, direction)),
 		copyFormat: () => editor.formatPainter.toggle(),
 		pasteFormat: () => {
 			const id = editor.selectedElementId;
@@ -233,7 +229,7 @@ export function createEditorKeydown(host: EditorControllerHost): (event: Keyboar
 		},
 		newSlide: () => deps.newSlide?.(),
 		openHyperlink: () => host.openHyperlink(),
-		clearFormatting: () => editor.patchSelected((current) => clearFormattingPatch(current)),
+		clearFormatting: () => editor.patchSelectedText((current) => clearFormattingPatch(current)),
 		cycleSelection: (direction) => {
 			const ids = host.currentElements().map((element) => element.id);
 			const nextId = cycleSelectableElement(ids, editor.selectedElementId, direction);

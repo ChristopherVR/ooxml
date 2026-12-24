@@ -3,6 +3,7 @@ import type { ImagePptxElement, TextPptxElement } from 'ooxml-core/pptx';
 import type { CanvasSize } from '../types';
 import { createImageElementFromFile } from './image-file-insertion';
 import { clipboardTextBox } from './canvas-text-paste';
+import { registerCanvasPaste } from './system-clipboard-paste';
 import { clipboardRtf } from '../../files/clipboard-rtf';
 
 /** A currently editable slide. Return null while loading or outside canvas editing. */
@@ -178,6 +179,7 @@ export function attachEditorImagePaste(
 			return undefined;
 		});
 	};
+	const unregister = registerCanvasPaste(root, options);
 	root.addEventListener('keydown', onKeyDown, true);
 	root.addEventListener('paste', onPaste);
 	root.addEventListener('pointerdown', onPointerDown, true);
@@ -187,6 +189,7 @@ export function attachEditorImagePaste(
 			return;
 		}
 		disposed = true;
+		unregister();
 		root.removeEventListener('keydown', onKeyDown, true);
 		root.removeEventListener('paste', onPaste);
 		root.removeEventListener('pointerdown', onPointerDown, true);

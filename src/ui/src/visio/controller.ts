@@ -89,6 +89,7 @@ import {
 	type ViewerTextReplacementInput,
 } from './replacement-token';
 import {
+	visioProtectionRefusal,
 	visioTextOccurrenceSelection,
 	type VisioTextOccurrence,
 	type VisioTextReplacePlan,
@@ -764,7 +765,8 @@ export class ViewerController {
 			this.#destroyed ||
 			state.loading ||
 			state.edit.busy ||
-			state.document?.format !== 'vsdx'
+			state.document?.format !== 'vsdx' ||
+			visioProtectionRefusal(state.document, commands)
 		)
 			return sink(undefined);
 		// Its own worker editor (so a preview never cancels a real edit), with the same host fonts.
@@ -1439,6 +1441,8 @@ export class ViewerController {
 			throw new Error('Open a .vsdx file before editing.');
 		if (this.#state.loading || this.#state.edit.busy)
 			throw new Error('Another document operation is in progress.');
+		const refused = commands && visioProtectionRefusal(this.#state.document, commands);
+		if (refused) throw new Error(refused);
 		const target =
 			kind === 'undo' ? history.undoTarget : kind === 'redo' ? history.redoTarget : undefined;
 		if ((kind === 'undo' || kind === 'redo') && !target) return;

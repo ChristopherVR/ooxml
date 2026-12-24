@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ChangeCaseMode } from 'ooxml-ui/pptx';
-import { elementAtLiveSelection, textFontSizePtToPx } from 'ooxml-ui/pptx';
+import { describeFontSizeStep, elementAtLiveSelection, textFontSizePtToPx } from 'ooxml-ui/pptx';
 /** Vue's Home character-formatting controls and thin editor wiring. */
 import { hasTextProperties } from 'pptx-viewer-core';
 import type { PptxElement, PptxThemeColorRef, TextStyle } from 'pptx-viewer-core';
@@ -116,7 +116,7 @@ function handleIncreaseFontSize(): void {
 	}
 	const current = selectedTs()?.fontSize ?? (isTextEl.value ? textFontSizePtToPx(18) : 18);
 	const delta = isTextEl.value ? textFontSizePtToPx(2) : 2;
-	props.onUpdateTextStyle({ fontSize: current + delta });
+	props.onUpdateTextStyle(describeFontSizeStep({ fontSize: current + delta }, (pt) => pt + 2));
 }
 
 function handleDecreaseFontSize(): void {
@@ -126,7 +126,9 @@ function handleDecreaseFontSize(): void {
 	const current = selectedTs()?.fontSize ?? (isTextEl.value ? textFontSizePtToPx(18) : 18);
 	const delta = isTextEl.value ? textFontSizePtToPx(2) : 2;
 	const minimum = isTextEl.value ? textFontSizePtToPx(1) : 1;
-	props.onUpdateTextStyle({ fontSize: Math.max(minimum, current - delta) });
+	props.onUpdateTextStyle(
+		describeFontSizeStep({ fontSize: Math.max(minimum, current - delta) }, (pt) => pt - 2),
+	);
 }
 
 function handleClearFormatting(): void {

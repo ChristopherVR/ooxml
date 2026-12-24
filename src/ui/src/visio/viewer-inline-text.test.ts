@@ -1,7 +1,7 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { pointerViewer } from './__fixtures__/pointer-viewer';
 import { ViewerFormatting } from './viewer-formatting';
-import { ViewerInlineText } from './viewer-inline-text';
+import { TYPED_FORMAT_MESSAGE, TYPED_FORMAT_REFUSED, ViewerInlineText } from './viewer-inline-text';
 
 afterEach(() => {
 	document.body.replaceChildren();
@@ -219,7 +219,7 @@ it('formats the selected characters while the editor stays open', async () => {
 	]);
 	expect(view.editor.editing).toBe(true);
 	expect([input.selectionStart, input.selectionEnd]).toEqual([0, 5]);
-	// Without a selection the key leaves the shape alone.
+	// Without a selection the key waits for the text typed next, and moving on forgets it.
 	input.setSelectionRange(2, 2);
 	view.key({ key: 'i', ctrlKey: true });
 	expect(view.ui.edits).toHaveLength(1);
@@ -236,4 +236,173 @@ it('formats the selected characters while the editor stays open', async () => {
 	await view.ui.controller.undo();
 	expect(view.text()).toBe('Moved now');
 	view.end();
+});
+
+describe('a character format at the insertion point', () => {
+	async function formatted(controls = '') {
+		const view = await setup();
+		const root = document.createElement('div').attachShadow({ mode: 'open' });
+		root.innerHTML = controls;
+		const formatting = new ViewerFormatting(
+			root,
+			view.ui.controller,
+			(run) => void run().catch(() => {}),
+			() => view.editor,
+		);
+		view.editor.onFormat = (property) => formatting.run({ type: 'text-toggle', property });
+		view.editor.onCaret = () => formatting.render(view.ui.controller.state);
+		view.ui.select(['1']);
+		const { input } = view.editor;
+		const replace = (start: number, end: number, text: string) => {
+			input.value = input.value.slice(0, start) + text + input.value.slice(end);
+			input.setSelectionRange(start + text.length, start + text.length);
+			input.dispatchEvent(new Event('input'));
+		};
+		return {
+			...view,
+			root,
+			replace,
+			formatting,
+			input,
+			ctrl: (key: string) => view.key({ key, ctrlKey: true }),
+			type(text: string) {
+				for (const character of text) {
+					replace(input.selectionStart, input.selectionEnd, character);
+				}
+			},
+			caret(at: number, end = at) {
+				input.setSelectionRange(at, end);
+				input.dispatchEvent(new KeyboardEvent('keyup'));
+			},
+			runs: () =>
+				view.ui.controller.state.document!.pages[0]!.shapes[0]!.text.runs.map(
+					(run) =>
+						run.text +
+						(run.bold ? ' b' : '') +
+						(run.italic ? ' i' : '') +
+						(run.underline ? ' u' : ''),
+				),
+		};
+	}
+
+	it('goes to the text typed next, in one undo step with it', async () => {
+		const view = await formatted();
+		view.editor.start();
+		view.type(' as ');
+		view.ctrl('b');
+		expect(view.ui.edits).toEqual([]);
+		expect(view.messages.at(-1)).toBe(TYPED_FORMAT_MESSAGE);
+		view.type('bol');
+		view.ctrl('i');
+		view.type('d');
+		view.ctrl('b');
+		view.ctrl('i');
+		view.type(' now');
+		expect(await view.editor.commitDraft()).toMatchObject({ status: 'committed' });
+		expect(view.runs()).toEqual(['Movable as ', 'bol b', 'd b i', ' now']);
+		await view.ui.controller.undo();
+		expect(view.ui.controller.exportVsdx().bytes).toEqual(view.ui.bytes);
+		view.end();
+	});
+
+	it('shows on the ribbon and is forgotten when the insertion point moves', async () => {
+		const view = await formatted('<button command="bold"></button><p data-combo="font-size"></p>');
+		const pressed = () => view.root.querySelector('[command="bold"]')!.getAttribute('pressed');
+		view.editor.start();
+		expect(pressed()).toBe('false');
+		view.ctrl('b');
+		expect(pressed()).toBe('true');
+		view.formatting.run({ type: 'font-size', value: 24 });
+		expect(view.editor.caretFormat).toEqual({ bold: true, fontSize: 24 });
+		expect(view.root.querySelector<HTMLSelectElement>('[data-combo]')!.value).toBe('24');
+		view.caret(2);
+		expect(pressed()).toBe('false');
+		view.caret(7);
+		view.type('!');
+		await view.editor.commitDraft();
+		expect(view.runs()).toEqual(['Movable!']);
+		view.end();
+	});
+
+	it('keeps to its characters while the text around them changes', async () => {
+		const view = await formatted();
+		view.editor.autoCorrect = { commonTypos: true, symbols: true };
+		view.editor.start();
+		view.ctrl('u');
+		view.type('ee');
+		view.caret(0);
+		view.type('adn ');
+		view.caret(13);
+		view.type(' (c)');
+		view.replace(5, 6, '');
+		await view.editor.commitDraft();
+		// What follows the underlined characters takes their format, as the character before does.
+		expect(view.runs()).toEqual(['and Mvable', 'ee © u']);
+		view.end();
+	});
+
+	it('formats text typed into a shape without any', async () => {
+		const view = await formatted();
+		view.editor.start();
+		view.input.value = '';
+		await view.editor.commitDraft();
+		expect(view.text()).toBe('');
+		view.editor.start();
+		view.ctrl('b');
+		view.type('New');
+		await view.editor.commitDraft();
+		expect(view.runs()).toEqual(['New b']);
+		view.end();
+	});
+
+	it('goes with a command for selected text, and counts when the text itself is the same', async () => {
+		const view = await formatted();
+		view.editor.start();
+		view.replace(6, 7, '');
+		view.ctrl('b');
+		view.type('e');
+		expect(view.input.value).toBe('Movable');
+		view.caret(0, 3);
+		view.ctrl('i');
+		await vi.waitFor(() => expect(view.runs()).toEqual(['Mov i', 'abl', 'e b']));
+		await view.ui.done();
+		expect(view.ui.edits).toHaveLength(1);
+		expect(view.editor.selection?.saved).toBe(true);
+		// The stored bold character is read back: the command takes it off again.
+		view.caret(6, 7);
+		view.ctrl('b');
+		await vi.waitFor(() => expect(view.runs()).toEqual(['Mov i', 'abl', 'e']));
+		view.end();
+	});
+
+	it('survives another edit to the drawing', async () => {
+		const view = await formatted();
+		view.editor.start();
+		view.ctrl('b');
+		view.type('X');
+		await view.ui.controller.applyEdits([
+			{ type: 'move-shape', pageId: '1', shapeId: '1', x: 4.5, y: 7 },
+		]);
+		view.type('Y');
+		await view.editor.commitDraft();
+		expect(view.runs()).toEqual(['Movable', 'XY b']);
+		view.end();
+	});
+
+	it('keeps the text when the shape refuses the format', async () => {
+		const view = await formatted();
+		const apply = view.ui.controller.applyEdits.bind(view.ui.controller);
+		vi.spyOn(view.ui.controller, 'applyEdits').mockImplementation((edits) =>
+			edits.some((edit) => edit.type === 'format-text')
+				? Promise.reject(new Error('This text is formatted by a numbered row of its style.'))
+				: apply(edits),
+		);
+		view.editor.start();
+		view.ctrl('b');
+		view.type('!');
+		expect(await view.editor.commitDraft()).toMatchObject({ status: 'committed' });
+		expect(view.runs()).toEqual(['Movable!']);
+		expect(view.messages.at(-1)).toBe(TYPED_FORMAT_REFUSED);
+		view.end();
+	});
 });

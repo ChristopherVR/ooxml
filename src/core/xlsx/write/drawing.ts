@@ -19,6 +19,7 @@ import type {
 } from '../model';
 import { anchorToPixelBox } from '../layout/anchors';
 import { createGridMetrics } from '../layout/metrics';
+import { turnedBox } from '../layout/turned-box';
 import { CONTENT_TYPES } from '../read/package';
 import { sameModel } from './snapshot';
 import { RelationshipSet, type PackageWriter } from './package-writer';
@@ -286,14 +287,17 @@ export function writeDrawing(
 					);
 		}
 		if (object.kind === 'unsupported' && object.shape && !object.sourceXml) {
-			// A group's frame is its box on the sheet, so moving or resizing the anchor moves and
+			// A group's frame is its box before it is turned, so moving or resizing the anchor moves and
 			// scales the children, which stay in their own child space.
 			const box =
 				context && object.shape.kind === 'group'
-					? anchorToPixelBox(
-							context.sheet,
-							object.anchor,
-							createGridMetrics(context.sheet, { zoom: 100 }),
+					? turnedBox(
+							anchorToPixelBox(
+								context.sheet,
+								object.anchor,
+								createGridMetrics(context.sheet, { zoom: 100 }),
+							),
+							object.shape.rotation,
 						)
 					: undefined;
 			const shape = box

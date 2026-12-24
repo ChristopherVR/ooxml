@@ -49,6 +49,25 @@ function readSubBlocks(data: Uint8Array, pos: number): { bytes: Uint8Array; next
 	return { bytes, next: cursor };
 }
 
+/** Whether a GIF has more than one frame. Its structure must have been inspected before. */
+export function isAnimatedGif(data: Uint8Array): boolean {
+	const table = (flags: number) => (flags & 0x80 ? 3 * (2 << (flags & 0x07)) : 0);
+	let pos = 13 + table(data[10]!);
+	let frames = 0;
+	while (pos < data.length) {
+		const marker = data[pos];
+		if (marker === 0x21) pos += 2;
+		else if (marker === 0x2c) {
+			if (++frames > 1) return true;
+			// The descriptor, its colour table and the LZW code size.
+			pos += 11 + table(data[pos + 9]!);
+		} else return false;
+		while (data[pos]) pos += data[pos]! + 1;
+		pos++;
+	}
+	return false;
+}
+
 /** Decode a GIF LZW code stream into `pixelCount` colour indices. */
 function lzwDecode(stream: Uint8Array, minCodeSize: number, pixelCount: number): Uint8Array {
 	const out = new Uint8Array(pixelCount);

@@ -1,6 +1,8 @@
 import {
+	loadModule,
 	visioOrgAddPosition,
 	visioOrgChangeType,
+	visioOrgColumns,
 	visioOrgDeletePosition,
 	visioOrgHierarchy,
 	visioOrgImportEdits,
@@ -12,6 +14,7 @@ import {
 import { canEditDiagram, type ViewerController, type ViewerState } from './controller';
 import type { VisioOrgChartAction } from './ribbon-action';
 import type { RibbonCommand } from './ribbon-parts';
+import type { OrgColumnsDialog } from './org-chart-columns-dialog';
 import { DataFilePicker, readTable, readWorkbook } from './viewer-data-import';
 
 /** How the core refuses another page size, or to work out what follows from it. */
@@ -46,6 +49,7 @@ export function orgChartDeleteSelection(
 /** The Org Chart tab's controller: one edit batch per command, so undo steps back one command. */
 export class ViewerOrgChart {
 	#picker: DataFilePicker | undefined;
+	#columns: OrgColumnsDialog | undefined;
 	constructor(
 		private readonly root: ShadowRoot,
 		private readonly controller: ViewerController,
@@ -62,7 +66,10 @@ export class ViewerOrgChart {
 			return 'The top position has no manager to add a coworker under.';
 		return undefined;
 	}
-	/** Org Chart > Import: a CSV or Excel sheet with Name, Title and Reports To columns. */
+	/**
+	 * Org Chart > Import: a CSV or Excel sheet with Name, Title and Reports To columns. When their
+	 * headings are not known, the user says which columns those are.
+	 */
 	#import(): void {
 		this.#picker ??= (() => {
 			const picker = new DataFilePicker(this.root);
@@ -80,10 +87,25 @@ export class ViewerOrgChart {
 				range: '',
 				header: true,
 			});
-			const people = visioOrgPeople(table);
+			const { name, title, reportsTo } = visioOrgColumns(table);
+			let people = [name, title, reportsTo].includes(-1) ? undefined : visioOrgPeople(table);
+			let pageId: string | undefined;
+			if (!people) {
+				const { OrgColumnsDialog: Columns } = await loadModule(
+					() => import('./org-chart-columns-dialog'),
+				);
+				if (this.controller.destroyed) return;
+				pageId = this.#page()?.id;
+				this.#columns?.close();
+				this.#columns = new Columns(this.root, this.controller, table);
+				people = await this.#columns.people;
+				if (!people) return;
+			}
 			if (typeof people === 'string') throw new Error(people);
 			const state = this.controller.state;
-			const page = state.document?.pages[state.pageIndex];
+			const page = this.#page();
+			// The columns were chosen for the page that was open then.
+			if (pageId !== undefined && page?.id !== pageId) return;
 			if (!page || this.reason(state, 'import') !== undefined) return;
 			const plan = visioOrgImportEdits(page, people);
 			if (typeof plan === 'string') throw new Error(plan);
@@ -99,6 +121,13 @@ export class ViewerOrgChart {
 			}
 			this.controller.selectShapes([{ id: plan.firstId, name: '', pageId: page.id }]);
 		}, 'Imported the org chart.');
+	}
+	#page() {
+		const { document, pageIndex } = this.controller.state;
+		return document?.pages[pageIndex];
+	}
+	dispose(): void {
+		this.#columns?.close();
 	}
 	run(action: VisioOrgChartAction): void {
 		const state = this.controller.state;
@@ -137,6 +166,7 @@ export class ViewerOrgChart {
 		}
 	}
 	render(state: ViewerState): void {
+		this.#columns?.render();
 		// The menu is found by its id: its own button carries no command.
 		const types = this.root.querySelector<RibbonCommand>('[data-menu="org-type"]');
 		if (types) {

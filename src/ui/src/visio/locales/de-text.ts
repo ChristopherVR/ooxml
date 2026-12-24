@@ -149,4 +149,18 @@ export const deText: Readonly<Record<string, string>> = {
 	'Edit rejected': 'Bearbeitung abgelehnt',
 	'A part of the app could not be loaded. Check the connection and try again, or save your work and reload the page.':
 		'Ein Teil der App konnte nicht geladen werden. Überprüfen Sie die Verbindung, und versuchen Sie es erneut, oder speichern Sie Ihre Arbeit, und laden Sie die Seite neu.',
+	'The text you type next takes this format.':
+		'Der als Nächstes eingegebene Text erhält dieses Format.',
+	'The text was saved without the format chosen while typing.':
+		'Der Text wurde ohne das bei der Eingabe gewählte Format gespeichert.',
+	'Select one shape.': 'Wählen Sie ein Shape aus.',
+	'The shape has no text.': 'Das Shape enthält keinen Text.',
+	'Protect Document protects the masters of this drawing.':
+		'Der Dokumentschutz schützt die Master-Shapes dieser Zeichnung.',
+	'Protect Document protects the background pages of this drawing.':
+		'Der Dokumentschutz schützt die Hintergrundseiten dieser Zeichnung.',
+	'Protect Document keeps this shape from being selected.':
+		'Der Dokumentschutz verhindert, dass dieses Shape markiert wird.',
+	'The shape works this formatting out by formula, so it was not changed.':
+		'Das Shape berechnet diese Formatierung mit einer Formel, daher wurde sie nicht geändert.',
 };

@@ -32,13 +32,16 @@ export function createMediaSection(
 	preview.preload = 'metadata';
 	preview.className = 'pptxv-media-preview';
 	preview.addEventListener('loadedmetadata', () => {
-		handlers.setMediaProperties({
-			metadata: {
+		// A fact about the clip, not an edit: selecting a clip must leave no undo step.
+		if (currentMedia && currentMedia.metadata?.duration === undefined) {
+			currentMedia.metadata = {
+				...currentMedia.metadata,
 				duration: Number.isFinite(preview.duration) ? preview.duration : undefined,
 				videoWidth: preview.videoWidth || undefined,
 				videoHeight: preview.videoHeight || undefined,
-			},
-		});
+			};
+		}
+		paintMetadata();
 		paintTimeline();
 		paintTrim();
 	});
@@ -111,6 +114,13 @@ export function createMediaSection(
 	);
 	const metadata = doc.createElement('output');
 	metadata.className = 'pptxv-media-metadata';
+	const paintMetadata = (): void => {
+		const facts = currentMedia?.metadata;
+		const type = currentMedia?.mediaMimeType ?? '';
+		metadata.textContent = facts
+			? `${facts.duration ?? 0}s, ${facts.videoWidth ?? 0} x ${facts.videoHeight ?? 0}, ${facts.codecInfo ?? type}`
+			: type;
+	};
 
 	// Scrub bar with draggable trim handles + bookmark ticks (React's
 	// `TrimTimeline`). It reads the live `<video>` for duration/playhead, so it
@@ -176,9 +186,7 @@ export function createMediaSection(
 			captions.control.value = (media?.captionTracks ?? [])
 				.map(({ language, label, kind, src }) => `${language} | ${label} | ${kind} | ${src ?? ''}`)
 				.join('\n');
-			metadata.textContent = media?.metadata
-				? `${media.metadata.duration ?? 0}s, ${media.metadata.videoWidth ?? 0} x ${media.metadata.videoHeight ?? 0}, ${media.metadata.codecInfo ?? media.mediaMimeType ?? ''}`
-				: (media?.mediaMimeType ?? '');
+			paintMetadata();
 			resetTrim.hidden = !state.isMedia || !mediaTrimResetState(media, true).visible;
 			bookmarks.control.disabled = !state.isMedia;
 			captions.control.disabled = !state.isMedia;

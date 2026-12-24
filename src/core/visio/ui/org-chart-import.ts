@@ -42,22 +42,33 @@ const COLUMN_NAMES = {
 	type: ['type', 'shape type', 'kind'],
 } as const;
 
+/** The column of a sheet that holds each part of an org chart; -1 for a part it does not have. */
+export type VisioOrgColumns = Record<keyof typeof COLUMN_NAMES, number>;
+
+/** The columns whose headings name a part of an org chart. */
+export function visioOrgColumns(table: VisioDataTable): VisioOrgColumns {
+	const find = (names: readonly string[]) =>
+		table.columns.findIndex((column) => names.includes(column.name.trim().toLowerCase()));
+	return Object.fromEntries(
+		Object.entries(COLUMN_NAMES).map(([key, names]) => [key, find(names)]),
+	) as VisioOrgColumns;
+}
+
 /**
  * The people of an imported sheet. Columns are found by their headings: Name, Title and Reports To
  * are required (Reports To holds the manager's Name, or their ID when the sheet has an ID column);
  * Department, Telephone, E-Mail and a Type column (a value of "Assistant" makes the row an
- * assistant) are used when present. Returns an error sentence when the sheet cannot be read.
+ * assistant) are used when present. With `columns` chosen by the user, Title is optional too.
+ * Returns an error sentence when the sheet cannot be read.
  */
-export function visioOrgPeople(table: VisioDataTable): VisioOrgPerson[] | string {
-	const find = (names: readonly string[]) =>
-		table.columns.findIndex((column) => names.includes(column.name.trim().toLowerCase()));
-	const at = Object.fromEntries(
-		(Object.keys(COLUMN_NAMES) as (keyof typeof COLUMN_NAMES)[]).map((key) => [
-			key,
-			find(COLUMN_NAMES[key]),
-		]),
-	) as Record<keyof typeof COLUMN_NAMES, number>;
-	const missing = (['name', 'title', 'reportsTo'] as const).filter((key) => at[key] < 0);
+export function visioOrgPeople(
+	table: VisioDataTable,
+	columns?: VisioOrgColumns,
+): VisioOrgPerson[] | string {
+	const at = columns ?? visioOrgColumns(table);
+	const missing = (['name', 'title', 'reportsTo'] as const).filter(
+		(key) => at[key] < 0 && !(columns && key === 'title'),
+	);
 	if (missing.length)
 		return `The sheet needs ${missing
 			.map((key) => ({ name: 'a Name', title: 'a Title', reportsTo: 'a Reports To' })[key])

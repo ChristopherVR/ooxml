@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { syncRibbonAddIns } from '../ribbon/add-in-tabs';
 import { createRibbon, setRibbonLocale } from './ribbon';
 import { tabKeyTips } from './ribbon-behavior';
 import { collectKeyTips } from './ribbon-keytips';
@@ -41,7 +42,7 @@ describe('tab KeyTips', () => {
 		const ribbon = mount();
 		await ribbonTab(ribbon, 'home');
 		ribbon.dispatchEvent(new CustomEvent('dve-keytips'));
-		expect(await badges(ribbon)).toEqual(['H', 'N', 'G', 'P', 'S', 'M', 'R', 'W', 'Y']);
+		expect(await badges(ribbon)).toEqual(['H', 'N', 'D', 'G', 'P', 'S', 'M', 'R', 'W', 'Y']);
 		expect((await ribbonFile(ribbon)).querySelector('.dve-keytip')?.textContent).toBe('F');
 		ribbon.dispatchEvent(new KeyboardEvent('keydown', { key: 'n' }));
 		expect((await ribbonTab(ribbon, 'insert')).getAttribute('aria-selected')).toBe('true');
@@ -88,12 +89,82 @@ describe('tab KeyTips', () => {
 			['custom-tab-2', 'O'],
 			['custom-tab-3', 'E'],
 			['home', 'H'],
+			['constructor', 'B'],
+			['reports', 'C'],
 		]);
 		const many = tabKeyTips(
 			Array.from({ length: 60 }, (_, index) => ({ key: `custom-tab-${index}`, label: 'New Tab' })),
 		);
-		expect(many.size).toBe(22);
-		expect(new Set(many.values()).size).toBe(22);
+		expect(many.size).toBe(21);
+		expect(new Set(many.values()).size).toBe(21);
+	});
+
+	it('gives host tabs the letter they ask for when it is free, and never Draw’s', () => {
+		const tips = tabKeyTips([
+			{ key: 'shape-format', label: 'Shape Format', contextual: true },
+			{ key: 'data', label: 'Data' },
+			{ key: 'pdf', label: 'PDF', keytip: 'b' },
+			{ key: 'archive', label: 'Archive', keytip: 'H' },
+			{ key: 'draw', label: 'Draw' },
+		]);
+		expect(Object.fromEntries(tips)).toEqual({
+			data: 'A',
+			pdf: 'B',
+			archive: 'C',
+			draw: 'D',
+			'shape-format': 'E',
+		});
+	});
+
+	it('opens a host tab by its letter and shows tips over its commands', async () => {
+		const ribbon = mount();
+		const run = vi.fn();
+		syncRibbonAddIns(ribbon, [
+			{
+				id: 'pdf',
+				label: 'PDF',
+				groups: [{ label: 'Create', commands: [{ id: 'create', label: 'Create PDF', run }] }],
+			},
+		]);
+		await ribbonTab(ribbon, 'pdf');
+		const button = panelOf(ribbon, 'pdf')!.querySelector<HTMLElement>('office-ui-button')!;
+		await (button as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+		button.getClientRects = () => [{}] as unknown as DOMRectList;
+		ribbon.dispatchEvent(new CustomEvent('dve-keytips'));
+		const tip = (await ribbonTab(ribbon, 'pdf')).querySelector('.dve-keytip')!.textContent!;
+		ribbon.dispatchEvent(new KeyboardEvent('keydown', { key: tip }));
+		expect((await ribbonTab(ribbon, 'pdf')).getAttribute('aria-selected')).toBe('true');
+		expect(ribbon.querySelector('.dve-keytip-command')?.textContent).toBe('CR');
+		for (const key of ['c', 'r']) ribbon.dispatchEvent(new KeyboardEvent('keydown', { key }));
+		expect(run).toHaveBeenCalledOnce();
+	});
+
+	it('waits for the commands of a tab that builds them when first selected', async () => {
+		const ribbon = mount();
+		await ribbonTab(ribbon, 'draw');
+		const panel = panelOf(ribbon, 'draw')!;
+		panel.replaceChildren();
+		const fill = () => {
+			const button = document.createElement('button');
+			button.setAttribute('aria-label', 'Eraser');
+			button.getClientRects = () => [{}] as unknown as DOMRectList;
+			panel.replaceChildren(button);
+		};
+		const open = () => {
+			ribbon.dispatchEvent(new CustomEvent('dve-keytips'));
+			ribbon.dispatchEvent(new KeyboardEvent('keydown', { key: 'd' }));
+		};
+		open();
+		fill();
+		await vi.waitFor(() => expect(ribbon.querySelector('.dve-keytip-command')).not.toBeNull());
+		ribbon.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+		panel.replaceChildren();
+		open();
+		// The user went on typing before the commands came.
+		ribbon.dispatchEvent(new KeyboardEvent('keydown', { key: 'x' }));
+		fill();
+		await Promise.resolve();
+		expect(ribbon.querySelector('.dve-keytip-command')).toBeNull();
 	});
 
 	it('hides the badges on an unmatched key or Escape without changing tabs', async () => {

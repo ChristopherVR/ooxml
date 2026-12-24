@@ -3,6 +3,7 @@ import {
 	announceSlideObject,
 	editSlideObjectText,
 	cycleSelectableElement,
+	describeFontSizeStep,
 	elementAtLiveSelection,
 	parentSelection,
 	stepFontSizePt,
@@ -213,7 +214,11 @@ function stepSelectedFontSize(
 		(selected && hasTextProperties(selected) ? selected.textStyle?.fontSize : undefined) ??
 		textFontSizePtToPx(18);
 	const nextPt = stepFontSizePt(textFontSizePxToPt(currentPx), direction);
-	ops.updateSelectedTextStyle({ fontSize: textFontSizePtToPx(nextPt) });
+	ops.updateSelectedTextStyle(
+		describeFontSizeStep({ fontSize: textFontSizePtToPx(nextPt) }, (pt) =>
+			stepFontSizePt(pt, direction),
+		),
+	);
 }
 
 /** Tab/Shift+Tab: move the selection to the next/previous element in slide order. */

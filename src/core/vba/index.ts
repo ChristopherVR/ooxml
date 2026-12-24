@@ -5,6 +5,10 @@
 // runs nothing: running macros is `ooxml-core/vba/run` (the page) and `ooxml-core/vba/worker`.
 export { VbaModelError, type VbaModelErrorCode } from './errors';
 export { readOpenDocumentBasicModule, type BasicDocumentKind } from './basic-source';
+/** @internal What `ooxml-core/vba/run` loads from this entry on demand. */
+export { groupBasicModules, listBasicLibraries, readBasicLibraries } from './basic-library';
+/** @internal */
+export { openBasicPackage } from './basic-source';
 export type { ExcelMacroOptions, ProcedureEdit } from './excel-options';
 export type { VbaWorksheetModule } from './worksheet-modules';
 export { DEFAULT_VBA_MODEL_LIMITS, resolveVbaModelLimits, type VbaModelLimits } from './limits';

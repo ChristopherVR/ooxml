@@ -2,6 +2,7 @@ import {
 	CHARACTER_SPACING_SECTIONS,
 	PARAGRAPH_SPACING_SECTIONS,
 	TEXT_BOX_SECTIONS,
+	createLiveCharacters,
 	createLiveParagraphs,
 	isControlMixed,
 	paragraphStyleAtLiveSelection,
@@ -112,29 +113,45 @@ export function createTextSection(
 	};
 	const effects = createTextEffectsControls(doc, t, handlers);
 	el.appendChild(effects.el);
+	// The words that were selected when the user came to the pane, or all of the text.
+	const liveCharacters = createLiveCharacters();
+	let stopCharacters: (() => void) | undefined;
+	const updateCharacters = (): void => {
+		stopCharacters?.();
+		stopCharacters = liveCharacters.subscribe(updateCharacters, el);
+		if (!latest) {
+			return;
+		}
+		const textStyle = liveCharacters.style(latest.selectedElement) ?? latest.textStyle;
+		const selection = latest.selection ?? [];
+		const mixed = isControlMixed(selection, 'textColor');
+		color.setValue(textStyle?.color);
+		color.setMixed(mixed, t('pptx.formatPane.mixed'));
+		colorTheme.setSelected(
+			mixed ? undefined : textStyle?.colorRef,
+			mixed ? undefined : textStyle?.color,
+		);
+		characterSpacing.update(
+			selectionTarget(textStyle, selection, textStyleTarget),
+			!latest.canText,
+		);
+		effects.update({ ...latest, textStyle });
+	};
 
 	return {
 		el,
 		update(state) {
 			el.hidden = !state.hasSelection || !state.canText;
 			paragraphEl.hidden = el.hidden;
-			const mixed = isControlMixed(state.selection ?? [], 'textColor');
-			color.setValue(state.textStyle?.color);
-			color.setMixed(mixed, t('pptx.formatPane.mixed'));
 			colorTheme.setThemeColorMap(state.themeColorMap);
-			colorTheme.setSelected(
-				mixed ? undefined : state.textStyle?.colorRef,
-				mixed ? undefined : state.textStyle?.color,
-			);
 			colorTheme.setDisabled(!state.canText);
 			colorRecent.setColors(state.recentColors ?? []);
 			colorRecent.setDisabled(!state.canText);
 			const target = selectionTarget(state.textStyle, state.selection ?? [], textStyleTarget);
 			textBox.update(target, !state.canText);
-			characterSpacing.update(target, !state.canText);
 			latest = state;
 			updateParagraphs();
-			effects.update(state);
+			updateCharacters();
 			color.setDisabled(!state.canText);
 		},
 	};

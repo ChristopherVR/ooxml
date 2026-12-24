@@ -62,6 +62,7 @@ export interface UseEditorOperationsInput {
 	zoom: {
 		editorScale: number;
 		canvasStageRef: React.RefObject<HTMLDivElement | null>;
+		canvasViewportRef?: React.RefObject<HTMLDivElement | null>;
 	};
 	mode: ViewerMode;
 	canEdit: boolean;
@@ -186,6 +187,7 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 		activeSlideIndex,
 		selectedElement,
 		selectedElementId,
+		selectedElements: state.selectedElements,
 		editTemplateMode: state.editTemplateMode,
 		templateElements: state.templateElements,
 		masterView,
@@ -346,8 +348,8 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 						layer: pasteLayer(masterView.target, state.editTemplateMode),
 					}
 				: undefined,
-		pasteElsewhere: (slideId, element) => {
-			ops.updateSlides((current) => withElementsOnSlide(current, slideId, [element]));
+		pasteElsewhere: (slideId, elements) => {
+			ops.updateSlides((current) => withElementsOnSlide(current, slideId, elements));
 			history.markDirty();
 		},
 	};
@@ -386,7 +388,8 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 			}
 		},
 		onSaveElementAsPicture: handleSaveElementAsPicture,
-		onPasted: pasteSpecial.notePastedElement,
+		onPasted: pasteSpecial.notePastedElements,
+		viewportRef: zoom.canvasViewportRef,
 	});
 
 	const slideOps = useSlideManagement({
@@ -404,6 +407,7 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 
 	const tableOps = useTableOperations({
 		selectedElement,
+		selectedElements: state.selectedElements,
 		elementLookup: state.elementLookup,
 		tableEditorState: state.tableEditorState,
 		setTableEditorState: state.setTableEditorState,

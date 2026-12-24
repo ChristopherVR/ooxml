@@ -144,6 +144,7 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		getListConversionScope: () => options.getListConversionScope?.(),
 		getHandler: () => loader.handler,
 		onNotice: (toast) => editorUi.compatToasts.notify(toast),
+		getPasteRoot: () => options.getRootEl(),
 		setHandler: (handler, keepPrevious, data) => loader.adoptHandler(handler, keepPrevious, data),
 		// Design > Slide Size. The EMU state wins wherever it still agrees with
 		// the pixel canvas (a pixel round-trip would cost Ledger its preset

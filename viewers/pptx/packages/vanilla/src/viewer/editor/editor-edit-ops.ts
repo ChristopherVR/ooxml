@@ -22,7 +22,12 @@ import type {
    (many independent short-lived `const`s per action); merging them isn't a
    style choice here. */
 import type { PptxElement, PptxHandler, SmartArtLayout } from 'pptx-viewer-core';
-import { isImageLikeElement, MIN_ELEMENT_SIZE, replacePicturePatch } from 'pptx-viewer-core';
+import {
+	buildThemeColorMap,
+	isImageLikeElement,
+	MIN_ELEMENT_SIZE,
+	replacePicturePatch,
+} from 'pptx-viewer-core';
 
 import type { Translator } from '../i18n';
 import type { Store, ViewerState } from '../state';
@@ -185,6 +190,8 @@ export interface EditActions
 }
 
 export interface EditActionsDeps {
+	/** The element whose paste events the slide listens to. */
+	getPasteRoot?: () => HTMLElement | null;
 	doc: Document;
 	/** Live getter: a `setLocale` switch must reach the master-view CRUD actions. */
 	getTranslator(): Translator;
@@ -242,12 +249,20 @@ export function createEditActions(deps: EditActionsDeps): EditActions {
 		},
 		...createTextActions(store, applyToSelected, deps.getListConversionScope),
 		...createArrangeActions({ store, ops, applyToSelected }),
-		...createClipboardActions({ store, ops, getHandler: deps.getHandler }),
+		...createClipboardActions({
+			store,
+			ops,
+			getHandler: deps.getHandler,
+			getPasteRoot: deps.getPasteRoot,
+		}),
 		...createSlideActions({ store, ops, getHandler: deps.getHandler }),
 		...createSlideBackgroundActions({ store, ops }),
 		...createTransitionActions({ store, ops }),
 		...createAnimationActions({ store, ops }),
-		...createInspectorActions(applyToSelected),
+		...createInspectorActions(applyToSelected, () => {
+			const { colorScheme } = store.get();
+			return colorScheme && buildThemeColorMap(colorScheme);
+		}),
 		...createLiveColorActions({ store, ops, applyToSelected }),
 		...createInkActions({ store, ops }),
 		...deckActions,

@@ -1,7 +1,8 @@
 /**
  * Loads the code of commands few people use (Convert to SmartArt, Draw Table and Eraser, Table
- * Effects, the Notes Page, PDF Options, Zoom, Photo Album, Reuse Slides, 3D Models, Object) the first time one runs. They share one module, so the
- * second of them needs no further download. A failed download is never silent: the reader is told,
+ * Effects, the Notes Page, PDF Options, Zoom, Photo Album, Reuse Slides, 3D Models, Object, and
+ * recording the screen, the camera or the microphone) the first time one runs. They share one
+ * module, so the second of them needs no further download. A failed download is never silent: the reader is told,
  * and Retry loads it again.
  *
  * @module on-demand-loader

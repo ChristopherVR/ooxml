@@ -879,6 +879,12 @@ export const translationsEn: Record<string, string> = {
 	'pptx.record.includeMic': 'Include microphone',
 	'pptx.record.stopAndInsert': 'Stop and insert',
 	'pptx.record.cameraClipFailed': 'Could not record the camera clip.',
+	'pptx.record.audioLimit':
+		'A recording can last {{minutes}} minutes. It is then inserted by itself.',
+	'pptx.record.microphoneFailed':
+		'The microphone could not be used. Check that one is connected and that the browser allows it here.',
+	'pptx.record.audioFailed': 'Could not record the audio.',
+	'pptx.record.recordedSound': 'Recorded sound',
 	'pptx.record.learnMore': 'Learn More',
 	'pptx.record.resetToCameo': 'Reset to Cameo',
 
@@ -1061,11 +1067,12 @@ export const translationsEn: Record<string, string> = {
 	'pptx.pictureFormat.unavailable': 'Select an editable picture.',
 	'pptx.pictureFormat.processing': 'Processing picture…',
 	'pptx.pictureFormat.rasterOnly':
-		'Requires a local PNG or JPEG and browser support for picture processing.',
+		'Requires a local PNG, JPEG, GIF, WebP or BMP picture and browser support for picture processing.',
 	'pptx.pictureFormat.originalUnavailable': 'The original picture is unavailable.',
 	'pptx.pictureFormat.failed': 'This picture could not be processed.',
 	'pptx.pictureFormat.chooseRaster': 'Choose a PNG or JPEG',
-	'pptx.pictureFormat.choosePicture': 'Choose a PNG, JPEG, GIF, WebP or BMP picture',
+	'pptx.pictureFormat.choosePicture': 'Choose a PNG, JPEG, GIF, WebP, BMP or SVG picture',
+	'pptx.pictureFormat.animatedPicture': 'Removing the background would stop this animated picture.',
 	'pptx.pictureFormat.borderColor': 'Color',
 	'pptx.pictureFormat.borderWeight': 'Weight (pt)',
 	'pptx.pictureFormat.resolution': 'Resolution (pixels per inch)',
@@ -3108,6 +3115,8 @@ export const translationsEn: Record<string, string> = {
 	'pptx.view.normal': 'Normal',
 	'pptx.view.presentationViews': 'Presentation Views',
 	'pptx.view.notesPage': 'Notes Page',
+	'pptx.notes.fixedTextBox':
+		'This text box has more than plain text (such as a link, field, bullet or equation), so its text cannot be changed here.',
 	'pptx.view.notesPageTooltip': 'Notes Page view: each slide above its notes',
 	'pptx.view.outlineView': 'Outline View',
 	'pptx.view.outlineViewTooltip': 'Outline view: edit the deck as indented text',
@@ -4508,6 +4517,13 @@ export const translationsEn: Record<string, string> = {
 		'The slide or master you pasted on is no longer open, so nothing was pasted.',
 	'pptx.paste.stopped':
 		'The presentation was closed or can no longer be edited, so nothing was pasted.',
+	'pptx.paste.textClosed':
+		'The text box was closed or changed before the content arrived, so nothing was pasted.',
+	'pptx.paste.clipboardDenied':
+		'The browser did not let the presentation read the clipboard. Press Ctrl+V (⌘V on a Mac) to paste.',
+	'pptx.paste.clipboardEmpty': 'There is no text or picture on the clipboard to paste.',
+	'pptx.paste.clipboardNotHere':
+		'Text and pictures from other applications can be pasted onto a slide in the normal view, with no drawing tool active.',
 	'pptx.compatibility.saveCarriedPartLeftOut':
 		'Part of an element pasted from another file could not be saved.',
 	'pptx.compatibility.exportBackendUnavailable':

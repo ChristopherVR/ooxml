@@ -1,10 +1,11 @@
+import { pictureEffectBakeSpec } from '../../drawingml/picture-bake';
 import { pngChunks } from '../../drawingml/raster-decode';
 import { rotateDelta } from '../../geometry/element-transform';
 import {
 	collectSvgImages,
 	drawSvgSubtree,
 	optimizePdfPicture,
-	parseColor,
+	pathOperators,
 	parseSvgMarkup,
 	pdfDataPictureResource,
 	PdfFallback,
@@ -15,11 +16,13 @@ import {
 	type PdfImageResource,
 	type PdfOptimizeOptions,
 } from '../../pdf/write';
+import { bakePictureSamples, rawPictureSamples } from '../../pdf/picture-samples';
 import type { PixelBox } from '../layout/anchors';
-import { shapeStroke } from '../layout/shape-paint';
-import type { DrawingObject, ThemePalette } from '../model';
+import { shapeResolvedColor } from '../layout/shape-color';
+import type { DrawingObject, ImageObject, ThemePalette } from '../model';
 import { CALC_PRINT_UNIT } from './calc-print';
 import type { WorksheetDrawing } from './paint-drawing';
+import { worksheetPictureLook } from './picture-look';
 
 function calcPngSize(bytes: Uint8Array, image: PdfImageResource) {
 	if (bytes[0] !== 0x89 || bytes[1] !== 0x50 || bytes[2] !== 0x4e || bytes[3] !== 0x47)
@@ -39,17 +42,40 @@ function calcPngSize(bytes: Uint8Array, image: PdfImageResource) {
 	return { width: Math.round(naturalWidth), height: Math.round(naturalHeight) };
 }
 
-/** The solid, single, rectangular outline of a picture; anything richer is reported instead. */
-function pictureOutline(
-	drawing: Extract<DrawingObject, { kind: 'image' }>,
+/** Whether what lies under the picture shows through it. */
+function seeThrough(image: PdfImageResource | undefined, opacity: number): boolean {
+	const alpha = image?.alpha;
+	return opacity < 1 || (!!alpha && (!!alpha.filter || alpha.data.some((value) => value < 255)));
+}
+
+/**
+ * The picture with its colour adjustments in its pixels and how opaque it is; `left` when some of
+ * them cannot be drawn. The pixels of a cached artistic effect are the picture's own.
+ */
+async function adjustedPicture(
+	image: PdfImageResource | undefined,
+	effects: ImageObject['effects'],
 	theme: ThemePalette | undefined,
-) {
-	if (!drawing.line || (drawing.geometry && drawing.geometry !== 'rect')) return undefined;
-	if (drawing.line.fill?.kind === 'none') return undefined;
-	const { stroke, width, dash, compound } = shapeStroke(drawing, 1, theme);
-	const ink = parseColor(stroke);
-	if (!ink || ink.a < 1 || dash || (compound && compound !== 'sng')) return undefined;
-	return { ink, width };
+	expand: boolean,
+): Promise<{ image: PdfImageResource | undefined; opacity: number; left: boolean }> {
+	let opacity = 1;
+	let recolors = false;
+	for (const effect of effects ?? []) {
+		if (effect.kind === 'alphaModFix') opacity *= effect.amount;
+		else if (
+			!(effect.kind === 'artistic' && effect.baked) &&
+			!(effect.kind === 'unsupported' && effect.name === 'extLst')
+		)
+			recolors = true;
+	}
+	opacity = Math.min(1, Math.max(0, opacity));
+	if (!recolors) return { image, opacity, left: opacity < 1 && !image };
+	const spec = pictureEffectBakeSpec(effects, (color) => shapeResolvedColor(color, theme)?.hex);
+	const raw = spec && image && (await rawPictureSamples(image));
+	if (!raw) return { image, opacity, left: true };
+	const baked = bakePictureSamples(raw, spec);
+	// Only RGB samples are made smaller when the file is optimised for size.
+	return { image: (expand && (await rawPictureSamples(baked))) || baked, opacity, left: false };
 }
 
 export async function prepareWorksheetPicture(
@@ -90,6 +116,18 @@ export async function prepareWorksheetPicture(
 	// Calc stores PNG crop edges in whole hundredths of a millimetre of the source image.
 	const naturalSize =
 		calcPrint && crop && bytes && image && !svg ? calcPngSize(bytes, image) : undefined;
+	// A vector picture is painted as it is, and the Calc profile leaves the adjustments out.
+	const adjusted =
+		calcPrint || svg
+			? { image, opacity: 1, left: !!drawing.effects?.length }
+			: await adjustedPicture(
+					image,
+					drawing.effects,
+					theme,
+					optimize.optimizeFor === 'minimumSize',
+				);
+	image = adjusted.image;
+	const { opacity } = adjusted;
 	let downsampled = false;
 	if (image && optimize.optimizeFor === 'minimumSize') {
 		const optimized = await optimizePdfPicture(image, box.w, box.h, optimize);
@@ -106,17 +144,14 @@ export async function prepareWorksheetPicture(
 	const bottom = quantize(crop?.cropBottom, naturalSize?.height);
 	const width = box.w / Math.max(0.01, 1 - left - right);
 	const height = box.h / Math.max(0.01, 1 - top - bottom);
-	// A plain outline of a rectangular picture prints inside its edges, as the grid paints it.
-	const outline = calcPrint ? undefined : pictureOutline(drawing, theme);
-	const shaped = !!drawing.geometry && drawing.geometry !== 'rect';
+	const look = calcPrint
+		? undefined
+		: worksheetPictureLook(drawing, box, theme, !!svg || seeThrough(image, opacity));
+	const incomplete =
+		adjusted.left ||
+		(look ? look.left : !!drawing.shadow || (!!drawing.line && drawing.line.fill?.kind !== 'none'));
 	return (page, x, y, warn) => {
-		if (
-			drawing.effects?.length ||
-			drawing.shadow ||
-			(drawing.line && drawing.line.fill?.kind !== 'none' && !outline) ||
-			(!calcPrint && (drawing.frameEffects?.length || shaped))
-		)
-			warn('Some worksheet picture effects were left out.');
+		if (incomplete) warn('Some worksheet picture effects were left out.');
 		page.save();
 		if (drawing.rotation || drawing.flipH || drawing.flipV) {
 			const { x: cos, y: sin } = rotateDelta(1, 0, -(drawing.rotation ?? 0));
@@ -133,18 +168,25 @@ export async function prepareWorksheetPicture(
 			x = -box.w / 2;
 			y = -box.h / 2;
 		}
-		// Drawn after the picture, outside its clip and scale but inside its rotation.
-		const paintOutline = () => {
-			if (!outline) return;
-			const { ink, width: line } = outline;
-			page.strokeColor(ink.r, ink.g, ink.b);
-			page.lineStyle(line, 0, 0);
-			page.rect(x + line / 2, y + line / 2, Math.max(0, box.w - line), Math.max(0, box.h - line));
-			page.op('S');
+		// Outside the picture's clip and scale but inside its rotation.
+		const paintLook = (part: 'under' | 'over') => {
+			if (!look) return;
+			page.save();
+			page.concat([1, 0, 0, 1, x, y]);
+			look[part](page);
+			page.restore();
 		};
+		paintLook('under');
 		page.save();
-		page.rect(x, y, box.w, box.h);
-		page.op('W n');
+		if (look?.clip) {
+			page.concat([1, 0, 0, 1, x, y]);
+			for (const operator of pathOperators(look.clip)) page.op(operator);
+			page.op('W n');
+			page.concat([1, 0, 0, 1, -x, -y]);
+		} else {
+			page.rect(x, y, box.w, box.h);
+			page.op('W n');
+		}
 		if (svg) {
 			try {
 				page.paint(() => {
@@ -155,7 +197,7 @@ export async function prepareWorksheetPicture(
 					page.restore();
 				});
 				page.restore();
-				paintOutline();
+				paintLook('over');
 				page.restore();
 				return;
 			} catch (error) {
@@ -165,6 +207,7 @@ export async function prepareWorksheetPicture(
 		}
 		if (image) {
 			page.concat([width, 0, 0, -height, x - left * width, y - top * height + height]);
+			if (opacity < 1) page.alpha(opacity);
 			page.drawImage(image);
 			if (downsampled) {
 				onDownsampled?.();
@@ -172,7 +215,7 @@ export async function prepareWorksheetPicture(
 			}
 		}
 		page.restore();
-		paintOutline();
+		paintLook('over');
 		page.restore();
 	};
 }

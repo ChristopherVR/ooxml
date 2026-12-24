@@ -1,6 +1,5 @@
 import type { InspectorSectionAnchor, RasterStrategyOptions } from 'ooxml-ui/pptx';
 import {
-	buildRasterPictureElement,
 	elementPictureFilename,
 	findCanvasElementNode,
 	rasterizeElementToDataUrl,
@@ -17,7 +16,6 @@ import {
  *
  * @module ui/context-menu-format-actions
  */
-import type { PptxElement } from 'pptx-viewer-core';
 
 import { findActiveElement } from '../editor/editor-active-elements';
 import { renderToCanvas } from '../export/render-to-canvas';
@@ -89,20 +87,16 @@ export function saveElementAsPictureById(
 
 /**
  * Paste Special / Paste Options's "Picture" format: rasterise the already-
- * mounted node for `elementId` and build the resulting picture element, or
+ * mounted node for `elementId` to a PNG data URL, or
  * `null` when the node is not on screen (e.g. the toolbar outlived a slide
  * change). Shares the same rasterize pipeline `saveElementAsPictureById` uses.
  */
-export async function rasterizePastedElementAsPicture(
+export async function rasterizeMountedElement(
 	doc: Document,
 	elementId: string,
-	sourceClone: PptxElement,
-): Promise<PptxElement | null> {
+): Promise<string | null> {
 	const node = findElementNode(doc, elementId);
-	if (!node) {
-		return null;
-	}
-	return buildRasterPictureElement(sourceClone, await rasterizeElementNode(doc, node));
+	return node ? rasterizeElementNode(doc, node) : null;
 }
 
 /** A mounted element node as a PNG data URL (the "Save as Picture" pipeline). */

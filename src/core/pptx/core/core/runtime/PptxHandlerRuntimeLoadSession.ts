@@ -28,6 +28,7 @@ import {
 } from '../../services/PptxSlideLoaderService';
 import { rememberSlideBackgroundOrigin } from './authored-slide-background';
 import { enrichBulletPictureImages } from './bullet-picture-image-enrichment';
+import { enrichTextPictureFills } from './text-picture-image-enrichment';
 import { forgetTemplateShapeOrder } from './template-sp-tree-order';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeEmbeddedFonts';
 import { selectSlidePositions } from './slide-selection';
@@ -535,7 +536,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 	}
 
-	/** Thin instance-bound wrapper; see `enrichBulletPictureImages` for the logic. */
+	/** Thin instance-bound wrapper: the pictures of bullets, and those that fill text when wanted. */
 	protected async enrichBulletPictureElementsWithEmbeddedData(
 		elements: PptxElement[],
 		slidePath: string,
@@ -546,6 +547,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			resolveImagePath: (path, target) => this.resolveImagePath(path, target),
 			getImageData: (imagePath) => this.getImageData(imagePath),
 		});
+		if (this.eagerDecodeImages)
+			await enrichTextPictureFills(elements, (imagePath) => this.getImageData(imagePath));
 	}
 
 	protected async loadSlidesForPresentation(

@@ -1,6 +1,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { TextSelection } from 'prosemirror-state';
 import { closeHistory } from 'prosemirror-history';
+import { isFormsProtected } from 'ooxml-core/docx/ui';
 import { VbaHostError, wordVbaHost, writerVbaHost } from 'ooxml-core/vba/run';
 import { DEFAULT_FILE_NAME } from './editor-attributes';
 import type { EditorCore } from './editor-core';
@@ -9,6 +10,7 @@ import { editDocumentTable } from './vba-table-edit';
 import { documentParagraphFormat } from './vba-paragraph-format';
 import { documentFont } from './vba-font';
 import { MACRO_EDIT_META } from './form-field-macros';
+import { documentFormFields } from './vba-form-fields';
 import { replaceTargets } from './search-document';
 import {
 	bookmarkNameProblem,
@@ -121,19 +123,20 @@ export function documentVbaHost(
 			throw new VbaHostError(424);
 		return view;
 	};
-	const writableMetadata = () => {
+	const writable = (allowed: boolean) => {
 		const view = live();
 		if (
+			!allowed ||
 			!view.editable ||
 			core.readOnly ||
 			!core.canEditBody() ||
 			core.collab.active ||
-			core.recordsChanges() ||
-			core.model.protection?.enforced
+			core.recordsChanges()
 		)
 			throw new VbaHostError(70);
 		return view;
 	};
+	const writableMetadata = () => writable(!core.model.protection?.enforced);
 	let selected:
 		| { selection: TextSelection; doc: ProseMirrorNode; start: number; end: number }
 		| undefined;
@@ -195,6 +198,11 @@ export function documentVbaHost(
 			);
 			selected = { selection, doc, start, end };
 		},
+		...documentFormFields(live, story, () => {
+			const { protection } = core.model;
+			// A form protected for filling in still takes the values of its fields.
+			return writable(!protection?.enforced || isFormsProtected(protection));
+		}),
 		bookmarks: () => story(live().state.doc).bookmarks(),
 		setBookmark: (name, { start, end }) => {
 			const view = writableMetadata();

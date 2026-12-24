@@ -7,6 +7,7 @@ import type {
 	CompatibilityWarningToast,
 	CropSession,
 	ElementClipboardPayload,
+	PastedElement,
 	FindResult,
 	FreeformToolKind,
 	InlineTextSelection,
@@ -312,7 +313,7 @@ export interface ViewerState {
 	/** In-memory clipboard payload from the last copy/cut, or null. */
 	clipboardPayload: ElementClipboardPayload | null;
 	/** The Paste Options toolbar's target: the elements a normal paste just inserted. */
-	pasteOptionsToolbar: { id: string; sourceClone: PptxElement }[] | null;
+	pasteOptionsToolbar: PastedElement[] | null;
 	/** Active Draw ribbon tool; `'select'` disables the ink-drawing gesture controller. */
 	drawTool: DrawTool;
 	/** The shape in Edit Points mode (right-click > Edit Points), or null. */

@@ -218,6 +218,17 @@ export function attachPrintFloatSelection(host: PrintFloatHost): PrintFloats {
 		return located;
 	}
 
+	/** Selects the object that a menu opens on, unless it is one of those selected. */
+	function selectForMenu(event: PointerEvent, element: HTMLElement): void {
+		const view = host.view();
+		const { blockId, floatIndex } = element.dataset;
+		const located = view && blockId && locateFloat(view.state.doc, blockId, Number(floatIndex));
+		if (!located) return;
+		closeText?.();
+		if (!drawingPositions(view.state).includes(located.pos)) select(element);
+		event.stopImmediatePropagation();
+	}
+
 	function drag(
 		event: PointerEvent,
 		located: Located,
@@ -263,12 +274,16 @@ export function attachPrintFloatSelection(host: PrintFloatHost): PrintFloats {
 	host.pages.addEventListener(
 		'pointerdown',
 		(event) => {
-			if (!host.printActive() || event.button !== 0 || !(event.target instanceof Element)) return;
+			// The right button selects for the menu that it opens.
+			const menu = event.button === 2;
+			if (!host.printActive() || (event.button !== 0 && !menu)) return;
+			if (!(event.target instanceof Element)) return;
 			if (host.pages.classList.contains('dve-print-story-editing')) return;
 			if (event.target.closest('.dve-text-box-editor, .office-warp-handle')) return;
 			const grip = event.target.closest<HTMLElement>('[data-float-handle]');
 			const element = grip ? frameFor : floatAt(event.clientX, event.clientY);
 			if (!element) return;
+			if (menu) return selectForMenu(event, element);
 			closeText?.();
 			const view = host.view();
 			const before = view && selectedFloat(view.state);

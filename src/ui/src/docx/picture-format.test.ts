@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import JSZip from 'jszip';
 import { loadDocx } from 'ooxml-core/docx';
 import { NodeSelection } from 'prosemirror-state';
@@ -48,6 +48,8 @@ describe('Format picture', () => {
 		view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, imagePos)));
 		expect(format.disabled).toBe(false);
 		format.click();
+		// Loaded with its first use.
+		await vi.waitFor(() => expect(root.querySelector('.dve-picture-dialog')).not.toBeNull());
 		const dialog = root.querySelector<HTMLElement>('.dve-picture-dialog')!;
 		expect(dialog.hidden).toBe(false);
 		const width = dialog.querySelector<HTMLInputElement>('[aria-label="Width"]')!;

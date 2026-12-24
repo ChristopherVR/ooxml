@@ -3,6 +3,7 @@
 // `PptxHandlerRuntimeBakedBackgroundPicture`). Loaded on demand: only such a picture needs a
 // decoder.
 import { decodeInspectedJpeg } from '../../../drawingml/jpeg-raster';
+import { decodeLegacyRaster } from '../../../drawingml/legacy-raster';
 import { decodeInspectedPng, type DecodedRaster } from '../../../drawingml/raster-decode';
 import { encodePng } from '../../../drawingml/raster-encode';
 import { inspectRasterImageStructure, RASTER_IMAGE_LIMITS } from '../../../drawingml/raster-image';
@@ -18,13 +19,14 @@ async function decodeRaster(bytes: Uint8Array): Promise<DecodedRaster | undefine
 		if (info.mimeType === 'image/png') return decodeInspectedPng(bytes, info);
 		if (info.mimeType === 'image/jpeg') return await decodeInspectedJpeg(bytes, info);
 	} catch {
-		// Malformed, unsupported or over the raster limits.
+		// Malformed, over the raster limits, or a format the inspection does not know.
 	}
-	return undefined;
+	// An animated GIF gives its first frame: a recoloured one stands still.
+	return decodeLegacyRaster(bytes);
 }
 
 /**
- * The PNG bytes of a PNG or JPEG picture with the colour effects of `effects` applied to its
+ * The PNG bytes of a PNG, JPEG, GIF, BMP or TIFF picture with the colour effects of `effects` applied to its
  * pixels (`a:alphaModFix` is not a colour effect and stays with the caller), or `undefined` when
  * the picture cannot be decoded or an effect cannot be baked.
  */

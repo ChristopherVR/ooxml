@@ -13,6 +13,7 @@ import { setVisioPageSize } from './edit-page-size';
 import { setVisioPageProperties, setVisioPageSetup } from './edit-page-setup';
 import { setVisioPageLayout } from './edit-page-layout';
 import { setVisioPageAltText } from './edit-page-alt-text';
+import { setVisioDocumentProtection } from './edit-document-protection';
 import { setVisioSnapGlue } from './edit-snap-glue';
 import { loadOnDemand } from './load-on-demand';
 import { setVisioPageDecoration } from './edit-page-decoration';
@@ -87,11 +88,15 @@ export async function editVsdxPages(
 			await setVisioPageSetup(pkg, pagesPart, pages, pagePaths, dirty, command, check);
 			continue;
 		}
-		if (command.type === 'set-snap-glue') {
+		if (command.type === 'set-snap-glue' || command.type === 'set-document-protection') {
 			// Document settings live in the document part, saved with the same transaction.
 			const document =
 				dirty.get(documentPart) ?? copy(await visioXml(pkg, documentPart, 'VisioDocument'));
-			if (setVisioSnapGlue(document, command)) dirty.set(documentPart, document);
+			const changed =
+				command.type === 'set-snap-glue'
+					? setVisioSnapGlue(document, command)
+					: setVisioDocumentProtection(document, command);
+			if (changed) dirty.set(documentPart, document);
 			continue;
 		}
 		if (command.type === 'set-page-layout') {
@@ -203,7 +208,8 @@ export async function editVsdxPages(
 				command.type !== 'set-page-layout' &&
 				command.type !== 'set-page-cell' &&
 				command.type !== 'set-page-alt-text' &&
-				command.type !== 'set-snap-glue',
+				command.type !== 'set-snap-glue' &&
+				command.type !== 'set-document-protection',
 		)
 	) {
 		await updatePageAppProperties(pkg, pages, priorCount, dirty, limits, check);

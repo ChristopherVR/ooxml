@@ -137,4 +137,15 @@ export const zhCNText: Readonly<Record<string, string>> = {
 	'Edit rejected': '编辑被拒绝',
 	'A part of the app could not be loaded. Check the connection and try again, or save your work and reload the page.':
 		'无法加载应用的一部分。请检查网络连接，然后重试，或保存您的工作并重新加载页面。',
+	'The text you type next takes this format.': '接下来键入的文本将采用此格式。',
+	'The text was saved without the format chosen while typing.':
+		'文本已保存，但未应用键入时选择的格式。',
+	'Select one shape.': '请选择一个形状。',
+	'The shape has no text.': '该形状没有文本。',
+	'Protect Document protects the masters of this drawing.': '“保护文档”保护此绘图的主控形状。',
+	'Protect Document protects the background pages of this drawing.':
+		'“保护文档”保护此绘图的背景页。',
+	'Protect Document keeps this shape from being selected.': '“保护文档”阻止选取此形状。',
+	'The shape works this formatting out by formula, so it was not changed.':
+		'此形状用公式计算该格式，因此未更改。',
 };

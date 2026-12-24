@@ -26,7 +26,7 @@ function child(parent: XmlElement, ns: string, name: string, attrs: Record<strin
 	return node;
 }
 
-/** `w:drawing` holding an inline chart frame for relationship `relId`. */
+/** `w:drawing` holding a chart frame for relationship `relId`, inline or where the chart floats. */
 export function buildChartDrawing(
 	doc: XmlDocument,
 	image: InlineImage,
@@ -56,6 +56,7 @@ export function buildChartDrawing(
 	});
 	const chart = extended ? child(data, CX_NS, 'cx:chart') : child(data, C_NS, 'c:chart');
 	chart.setAttributeNS(REL_NS, 'r:id', relId);
+	patchDrawingWrap(drawing, doc, image);
 	return drawing;
 }
 

@@ -2,7 +2,7 @@
  * ribbon-font-table.ts: the Home tab's Font group on a selected table. Every
  * run of the selected cells (the Shift+click range, else the active cell; the
  * whole table when no cell of it is selected) takes the format, through the
- * shared `tableCellsTextStylePatch`; the toggles read the first selected cell.
+ * shared `tableCellsCommandPatch`; the toggles read the first selected cell.
  * Pure (no DI), so it is testable without TestBed.
  */
 import type {
@@ -12,10 +12,11 @@ import type {
 	TableCellsTextFormat,
 } from 'ooxml-ui/pptx';
 import {
+	describeFontSizeStep,
 	stepFontSizePt,
 	tableCellsChangeCasePatch,
+	tableCellsCommandPatch,
 	tableCellsTextFormat,
-	tableCellsTextStylePatch,
 	tableTextShadowUpdate,
 } from 'ooxml-ui/pptx';
 import type { PptxElement, TablePptxElement, TextStyle } from 'pptx-viewer-core';
@@ -74,7 +75,9 @@ function tableUpdate(
 	}
 	if (action?.kind === 'step') {
 		const step = action.direction === 1 ? 'increase' : 'decrease';
-		return size(stepFontSizePt(current.fontSize ?? 18, step));
+		return describeFontSizeStep(size(stepFontSizePt(current.fontSize ?? 18, step)), (pt) =>
+			stepFontSizePt(pt, step),
+		);
 	}
 	if (action?.kind === 'clear') {
 		return {
@@ -122,5 +125,5 @@ export function tableFontRequestPatch(
 		return tableCellsChangeCasePatch(element, cells, value as ChangeCaseMode);
 	}
 	const update = tableUpdate(id, value, tableCellsTextFormat(element, cells));
-	return update ? tableCellsTextStylePatch(element, cells, update) : undefined;
+	return update ? tableCellsCommandPatch(element, cells, update) : undefined;
 }

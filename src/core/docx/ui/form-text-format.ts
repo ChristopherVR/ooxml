@@ -9,13 +9,15 @@ import {
 import { formatTypedFormText } from '../form-fill-values';
 import { storedAnchors } from '../text-anchors';
 import {
+	FORM_FIELD_EDIT_META,
 	formFieldLocked,
 	formFieldOfNode,
 	formTextResults,
 	type FormTextResult,
 } from './form-field-commands';
+import { isBlankFormText } from './form-text-blank';
 import { inlineRunProperties } from './inline-run-properties';
-import { inlineNodeRun } from './run-adapter';
+import { inlineNodeRun, runToInlineNodes } from './run-adapter';
 
 export const FORM_BLUR = 'dve-form-field-blur';
 const FORM_FORMAT = 'dve-form-field-format';
@@ -79,6 +81,40 @@ function plainResult(state: EditorState, result: FormTextResult) {
 	const run = inlineNodeRun(node);
 	if (properties.fieldFlags?.locked || run?.fieldFlags?.locked || run?.revision) return;
 	return { text: node.text!, locale: run?.language ?? properties.language };
+}
+
+/** What Word writes in a text field without text, which keeps the field visible. */
+const BLANK = '\u2002'.repeat(5);
+
+/**
+ * `text` as the whole value of a text form field, in the formatting its value has; undefined for a
+ * value that is more than text in one format. An empty text leaves Word's blank.
+ */
+export function replaceFormText(
+	state: EditorState,
+	result: FormTextResult,
+	text: string,
+): Transaction | undefined {
+	const { begin, from, to } = result;
+	const { doc, schema } = state;
+	const marker = inlineRunProperties(doc.nodeAt(begin)!);
+	const vacant = from === to || isBlankFormText(doc, result);
+	if (
+		formFieldLocked(state, begin) ||
+		marker.fieldFlags?.locked ||
+		marker.revision ||
+		(!vacant && !plainResult(state, result))
+	)
+		return;
+	// An empty value takes its formatting from the field's begin mark, without its field data.
+	const { formField: _field, fieldFlags: _flags, ...format } = marker;
+	const marks =
+		from === to
+			? runToInlineNodes({ ...format, text: BLANK }, schema)[0]!.marks
+			: doc.nodeAt(from)!.marks;
+	return state.tr
+		.replaceWith(from, to, schema.text(text || BLANK, marks))
+		.setMeta(FORM_FIELD_EDIT_META, true);
 }
 
 /** The text a calculation reads: a result in several formats is one value, but it is only read,

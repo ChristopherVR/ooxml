@@ -112,6 +112,29 @@ describe('NUMWORDS, NUMCHARS, SECTION, EDITTIME and FILENAME', () => {
 		expect(fields.result({ from: 0, instr: 'FILENAME' }, m.blocks[5] as Paragraph)).toBeUndefined();
 	});
 
+	it('compute TEMPLATE, USERNAME and USERINITIALS from what is known', () => {
+		const m = model([paragraph('p')], {
+			packageProperties: { core: {}, app: { template: 'Letter.dotx' }, custom: [] },
+		} as Partial<DocumentModel>);
+		const result = (instr: string, options: Parameters<typeof computedFields>[1]) =>
+			computedFields(m, options).result({ from: 0, instr }, m.blocks[0] as Paragraph)?.text;
+		const known = { errors: true, userName: 'Ada Lovelace' };
+		expect(result('TEMPLATE', known)).toBe('Letter.dotx');
+		expect(result('TEMPLATE \\* Upper', known)).toBe('LETTER.DOTX');
+		expect(result('TEMPLATE \\p', known)).toBeUndefined();
+		expect(result('USERNAME', known)).toBe('Ada Lovelace');
+		expect(result('USERNAME \\* Upper \\* MERGEFORMAT', known)).toBe('ADA LOVELACE');
+		expect(result('USERNAME "Grace Hopper"', known)).toBe('Grace Hopper');
+		expect(result('USERNAME', { errors: true })).toBeUndefined();
+		expect(result('USERNAME "Grace"', { errors: true })).toBe('Grace');
+		// A name does not give the initials of Word's own setting.
+		expect(result('USERINITIALS', known)).toBeUndefined();
+		expect(result('USERINITIALS "GH" \\* Lower', known)).toBe('gh');
+		// The layout and a save leave the saved results.
+		for (const instr of ['TEMPLATE', 'USERNAME', 'USERINITIALS "GH"'])
+			expect(result(instr, { userName: 'Ada Lovelace' })).toBeUndefined();
+	});
+
 	it('keep FILENAME without a file name from the host', () => {
 		const m = doc();
 		const fields = computedFields(m, { errors: true });

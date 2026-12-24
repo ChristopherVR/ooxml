@@ -1,4 +1,4 @@
-import { applyPasteSpecialFormat, cloneElementForPaste, pasteCopiedElements } from 'ooxml-ui/pptx';
+import { pasteCopiedElements, pasteCopies, withClipboardElements } from 'ooxml-ui/pptx';
 import type {
 	CompatibilityWarningToast,
 	ElementClipboardPayload,
@@ -20,48 +20,47 @@ export interface CopiedElementsPasteInput {
 	slides?: readonly PptxSlide[] | undefined;
 	/** What is edited now, while the file can be. */
 	pasteTarget?: PasteTarget | undefined;
-	/** Add an element to a slide that is not shown (any more). */
-	pasteElsewhere?: ((slideId: string, element: PptxElement) => void) | undefined;
+	/** Add elements to a slide that is not shown (any more). */
+	pasteElsewhere?: ((slideId: string, elements: readonly PptxElement[]) => void) | undefined;
 }
 
 /**
- * Paste the clipboard through the shared `pasteCopiedElements`: `insert` gets the copied element at
- * once, or, when it is from another file, after it has become part of this one. That can take a
+ * Paste the clipboard through the shared `pasteCopiedElements`: `insert` gets the copied elements
+ * at once, or, when they are from another file, after they have become part of this one. That can take a
  * while: when another slide is shown by then, the paste goes to its own slide in `format`, without
  * `insert`.
  */
 export function useCopiedElementsPaste(
 	input: CopiedElementsPasteInput,
-): (insert: (element: PptxElement) => void, format: PasteSpecialFormat) => Promise<void> {
+): (
+	insert: (elements: readonly PptxElement[]) => void,
+	format: PasteSpecialFormat,
+) => Promise<void> {
 	const latest = useRef(input);
 	latest.current = input;
 	return useCallback(
 		(insert, format) =>
 			pasteCopiedElements({
-				elements: () => {
-					const { clipboardPayload } = latest.current;
-					return clipboardPayload ? [clipboardPayload.element] : [];
-				},
+				elements: () => latest.current.clipboardPayload?.elements ?? [],
 				deck: () => latest.current.handlerRef?.current,
 				slides: () => latest.current.slides ?? [],
 				target: () => latest.current.pasteTarget,
-				replace: ([element]) => {
+				replace: (elements) => {
 					const { clipboardPayload, setClipboardPayload } = latest.current;
-					if (!element || !clipboardPayload) {
+					if (!clipboardPayload) {
 						return;
 					}
-					const payload = { ...clipboardPayload, element };
-					// A paste that waits for the same element looks before the next render.
+					const payload = withClipboardElements(clipboardPayload, elements);
+					// A paste that waits for the same elements looks before the next render.
 					latest.current = { ...latest.current, clipboardPayload: payload };
 					setClipboardPayload?.(payload);
 				},
 				notify: (toast) => latest.current.onNotice?.(toast),
-				paste: ([element], elsewhere) => {
-					if (element && elsewhere === undefined) {
-						insert(element);
-					} else if (element && elsewhere !== undefined) {
-						const pasted = applyPasteSpecialFormat(cloneElementForPaste(element), format);
-						latest.current.pasteElsewhere?.(elsewhere, pasted);
+				paste: (elements, elsewhere) => {
+					if (elsewhere === undefined) {
+						insert(elements);
+					} else {
+						latest.current.pasteElsewhere?.(elsewhere, pasteCopies(elements, format).inserted);
 					}
 				},
 			}),

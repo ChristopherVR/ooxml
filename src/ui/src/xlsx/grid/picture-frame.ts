@@ -3,6 +3,7 @@ import {
 	drawingSchemeColors,
 	currentXlsxShapePaintKit,
 	pictureFramePath,
+	pictureNeedsStyleSvg,
 	shapeShadow,
 	shapeStroke,
 	type ImageObject,
@@ -12,17 +13,6 @@ import { h, svgNode } from './dom';
 import { pictureSvg } from '../../picture-view';
 
 let serial = 0;
-
-/** An authored empty effect list overrides the theme. Ordinary pictures stay on
- * the lightweight image path, without downloading the SVG paint engine. */
-export function pictureNeedsStyleSvg(picture: ImageObject): boolean {
-	return !!(
-		picture.frameEffects?.some((effect) => effect.kind !== 'outerShadow') ||
-		(picture.line?.compound && picture.line.compound !== 'sng') ||
-		(!picture.line?.compound && picture.style?.line?.idx) ||
-		(!picture.hasExplicitEffects && picture.style?.effect?.idx)
-	);
-}
 
 export function pictureStyleMarkup(
 	picture: ImageObject,

@@ -30,7 +30,7 @@ import {
 	createDrawCanvasPort,
 	notifyDrawCanvas,
 	applyPreferenceToOptions,
-	buildRasterPictureElement,
+	pastedPictures,
 	createBackstagePresentation,
 	clearClosedAutosaveSnapshot,
 	deleteAutosaveSnapshot,
@@ -109,6 +109,7 @@ import type {
 	DeckViewPreferences,
 	MasterViewCrudActionId,
 	MasterViewTarget,
+	PastedElement,
 	PasteSpecialFormat,
 	PowerPointViewerAPI,
 	PptxSaveAcknowledgement,
@@ -385,6 +386,7 @@ const noopClose = (): void => undefined;
 			#viewerRoot
 			class="pptx-ng-viewer"
 			data-pptx-theme-root
+			[attr.data-office-language]="displayLanguage()"
 			data-pptx-editor-chrome
 			tabindex="0"
 			[ngClass]="rootClasses()"
@@ -2396,6 +2398,8 @@ export class PowerPointViewerComponent
 	 * {@link selectLocale}.
 	 */
 	protected readonly localeCode = signal<string>('en');
+	/** The language the texts are shown in, for the interface fonts; a host can switch it, too. */
+	protected readonly displayLanguage = computed(() => this.translateService.currentLang());
 	/** Theme catalog offered to the Settings dialog's Appearance tab. */
 	protected readonly resolvedThemes = computed<readonly ThemeCatalogEntry[]>(
 		() => this.availableThemes() ?? THEME_CATALOG,
@@ -2968,8 +2972,13 @@ export class PowerPointViewerComponent
 				.catch(() => undefined);
 		});
 
-		this.editor.importSlides.set((source, indexes) =>
-			this.slidePackageClipboard.importSlides(this.activeSlideIndex() + 1, source, indexes),
+		this.editor.importSlides.set((source, indexes, options) =>
+			this.slidePackageClipboard.importSlides(
+				this.activeSlideIndex() + 1,
+				source,
+				indexes,
+				options,
+			),
 		);
 		this.commentsPanel.attach({
 			activeSlideIndex: () => this.activeSlideIndex(),
@@ -3470,6 +3479,7 @@ export class PowerPointViewerComponent
 			notify: (toast) => this.loadNotices.notify(toast),
 			canEdit: () => this.canEdit(),
 			slideIndex: () => this.activeSlideIndex(),
+			root: () => this.viewerRoot()?.nativeElement,
 		});
 
 		// Hand the custom-shows controller the active-slide-index accessor (so a
@@ -3538,7 +3548,8 @@ export class PowerPointViewerComponent
 			// chords need to know when the caret is inside a text box so they can
 			// survive mapEditorKey's typing gate the way Ctrl+F already does.
 			isEditingText: () => this.canvasEditing.editingId() !== null,
-			selectedElement: () => this.selectedElement(),
+			// The primary of several: a text command goes from it to the rest of the selection.
+			selectedElement: () => this.primarySelectedElement(),
 		});
 
 		// Attach multi-touch gestures (pinch-zoom / swipe-nav / long-press menu)
@@ -4512,9 +4523,7 @@ export class PowerPointViewerComponent
 				return;
 			}
 			requestAnimationFrame(() => {
-				for (const { id, sourceClone } of entries) {
-					void this.rasterizePastedNodeAsPicture(id, sourceClone);
-				}
+				void this.replaceWithPictures(entries);
 			});
 		});
 	}
@@ -4526,29 +4535,19 @@ export class PowerPointViewerComponent
 			return;
 		}
 		if (format === 'picture') {
-			for (const { id, sourceClone } of entries) {
-				void this.rasterizePastedNodeAsPicture(id, sourceClone);
-			}
+			void this.replaceWithPictures(entries);
 			return;
 		}
 		this.editor.reformatPasted(this.activeSlideIndex(), entries, format);
 	}
 
-	/** Rasterise the mounted node for `elementId` and replace it with a picture, or no-op if unmounted. */
-	private async rasterizePastedNodeAsPicture(
-		elementId: string,
-		sourceClone: PptxElement,
-	): Promise<void> {
-		const node = findCanvasElementNode(document, elementId);
-		if (!node) {
-			return;
-		}
-		const dataUrl = await renderElementPngDataUrl(node, 2);
-		this.editor.updateElement(
-			this.activeSlideIndex(),
-			elementId,
-			buildRasterPictureElement(sourceClone, dataUrl),
-		);
+	/** Replace the pasted elements that are mounted with pictures of them. */
+	private async replaceWithPictures(pasted: readonly PastedElement[]): Promise<void> {
+		const pictures = await pastedPictures(pasted, async (id) => {
+			const node = findCanvasElementNode(document, id);
+			return node ? renderElementPngDataUrl(node, 2) : null;
+		});
+		this.editor.replaceElements(this.activeSlideIndex(), pictures);
 	}
 
 	/** Canvas marker click: bring the comments panel on screen (same as above). */

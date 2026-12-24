@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EditorState, TextSelection, AllSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { schema } from './schema';
-import { copyOrCut, pasteClipboard, readClipboardContents } from './context-menu-actions';
+import { readClipboardContents } from '../files/clipboard-read';
+import { copyOrCut, pasteClipboard } from './context-menu-actions';
 
 const views: EditorView[] = [];
 const makeView = (doc = schema.nodes.doc.create(null, schema.nodes.paragraph.create())) => {

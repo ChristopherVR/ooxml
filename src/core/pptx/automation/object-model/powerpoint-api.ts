@@ -12,8 +12,7 @@ export interface PowerPointHost {
 
 /**
  * The highest `PowerPointApi` set that is covered in full. All members of 1.2 to 1.4 exist, but
- * `insertSlidesFromBase64` (1.2) refuses decks of another slide size, with embedded fonts or with
- * custom table styles, and sets build on each other. Raise this with the tests that prove it.
+ * `insertSlidesFromBase64` (1.2) refuses decks with embedded fonts or custom table styles, and sets build on each other. Raise this with the tests that prove it.
  */
 const HIGHEST_SET = 1;
 

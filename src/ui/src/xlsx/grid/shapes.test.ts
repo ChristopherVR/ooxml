@@ -104,3 +104,35 @@ it('opens the drop-down list and writes the chosen item', async () => {
 	layer.destroy();
 	view.destroy();
 });
+
+it('draws a quarter-turned shape in its own box, centred in the box of its anchor', async () => {
+	const { wb, ctx, container, layer, view } = await mount();
+	const sheet = wb.sheets[0]!;
+	const index = sheet.drawings.findIndex((d) => d.kind === 'unsupported' && d.shape);
+	const session = ctx.session()!;
+	session.setDrawingAnchor(0, index, {
+		from: { row: 2, col: 2, rowOffset: 0, colOffset: 0 },
+		ext: { cx: 120 * 9525, cy: 40 * 9525 },
+	});
+	const paint = () => {
+		layer.invalidate();
+		layer.render();
+		const node = container.querySelector<HTMLElement>(`.xg-shape[data-index="${index}"]`)!;
+		return { node, svg: node.querySelector('svg')! };
+	};
+	const before = paint();
+	expect(before.svg.style.position).toBe('');
+	const size = ['width', 'height'].map((key) => before.svg.getAttribute(key));
+	session.rotateDrawing(0, index, 90);
+	const { node, svg } = paint();
+	// The node, and with it the selection and its grips, has the sides the shape seems to have.
+	expect([parseFloat(node.style.width), parseFloat(node.style.height)]).toEqual([40, 120]);
+	expect(['width', 'height'].map((key) => svg.getAttribute(key))).toEqual(size);
+	expect(size.map(Number)).toEqual([120, 40]);
+	expect(parseFloat(svg.style.width)).toBeCloseTo(300);
+	expect(parseFloat(svg.style.left)).toBeCloseTo(-100);
+	expect(parseFloat(svg.style.height)).toBeCloseTo(100 / 3);
+	expect(parseFloat(svg.style.top)).toBeCloseTo(100 / 3);
+	layer.destroy();
+	view.destroy();
+});

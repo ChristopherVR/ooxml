@@ -8,7 +8,7 @@ import { assertShapeLocks } from './edit-style-admission';
 import { MASTER_TEXT_ALIGNMENTS, type VisioMasterFormat } from './master-format-snapshot';
 import { fail } from './package-common';
 import { decodeVisioPlainText, encodeVisioPlainText } from './plain-text';
-import { attribute, child, children } from './sheet';
+import { afterSections, attribute, child, children } from './sheet';
 export { snapshotVisioMasterFormat, type VisioMasterFormat } from './master-format-snapshot';
 
 /** One cell Edit Master wrote: a shape cell, or a cell of a Character or Paragraph row. */
@@ -43,7 +43,7 @@ function textRows(shape: Element, name: 'Character' | 'Paragraph'): Element[] {
 	if (!section) {
 		section = shape.ownerDocument!.createElementNS(shape.namespaceURI, 'Section');
 		section.setAttribute('N', name);
-		const before = children(shape, 'Section')[0] ?? child(shape, 'Text') ?? null;
+		const before = children(shape, 'Section')[0] ?? afterSections(shape);
 		shape.insertBefore(section, before);
 	}
 	const rows = children(section, 'Row');

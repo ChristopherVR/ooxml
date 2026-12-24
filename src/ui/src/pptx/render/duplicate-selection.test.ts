@@ -2,7 +2,7 @@ import type { PptxElement } from 'ooxml-core/pptx';
 import { PptxHandler } from 'ooxml-core/pptx';
 import { describe, expect, it } from 'vitest';
 
-import { duplicateSelection } from './duplicate-selection';
+import { duplicateSelection, elementsToCopy } from './duplicate-selection';
 import { cloneElementsForPaste } from './element-clipboard';
 
 const box = (id: string, x: number, more: object = {}): PptxElement =>
@@ -139,6 +139,20 @@ describe('duplicateSelection', () => {
 			handler.dispose();
 			reader.dispose();
 		}
+	});
+});
+
+describe('elementsToCopy', () => {
+	it('gives the selection in paint order, and a member of a group as it is shown', () => {
+		const inner = box('inner', 5);
+		const elements = [
+			box('a', 10),
+			{ ...box('g', 100), type: 'group', children: [inner] } as unknown as PptxElement,
+			box('b', 0),
+		];
+		const copied = elementsToCopy(elements, ['b', 'inner', 'gone', 'b']);
+		expect(copied.map(({ id }) => id)).toStrictEqual(['inner', 'b']);
+		expect(copied[0].x).toBe(105);
 	});
 });
 

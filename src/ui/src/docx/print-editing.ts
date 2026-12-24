@@ -3,7 +3,7 @@ import { followLinkAt } from './link-commands';
 import { createPrintDragScroll } from './print-drag-scroll';
 import { MatchSelection } from './match-selection';
 import { PrintEditingIndex } from './print-editing-index';
-import { selectInlineObject } from './print-inline-object';
+import { inlineObjectAt, selectInlineObject } from './print-inline-object';
 import { glyphRect, caretRect } from './print-editing-geometry';
 import { affinityOnLine, lineForCaret, type CaretAffinity } from './print-caret-affinity';
 import type { EditorView } from 'prosemirror-view';
@@ -316,14 +316,24 @@ export function createPrintEditingBridge(
 		return select(target.blockId, target.offset, false, sideOf(line, target));
 	}
 
-	/** A right click moves the caret there, as Word does, unless it lands inside the selection. */
+	/**
+	 * A right click moves the caret there, or selects the picture there, as Word does, unless it
+	 * lands inside the selection.
+	 */
 	function placeForMenu(event: PointerEvent) {
 		if (event.target instanceof Element && event.target.closest('[data-read-only="true"]')) return;
-		const target = hit(event);
 		const view = getView();
-		if (!target || !view || view.isDestroyed) return;
-		const at = position(target.blockId, target.offset);
+		if (!view || view.isDestroyed) return;
 		const { from, to, empty } = view.state.selection;
+		const object = inlineObjectAt(view, event.target, position);
+		if (object !== undefined) {
+			if (empty || object < from || object >= to) selectInlineObject(view, event.target, position);
+			refresh();
+			return;
+		}
+		const target = hit(event);
+		if (!target) return;
+		const at = position(target.blockId, target.offset);
 		if (at === undefined || (!empty && at >= from && at <= to)) return;
 		select(target.blockId, target.offset, false, target.affinity);
 	}

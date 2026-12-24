@@ -34,6 +34,7 @@ import {
 	type Workbook,
 	type Worksheet,
 } from '..';
+import { turnedBox } from '../layout/turned-box';
 import { isFormControl } from '../read/form-control';
 import { calcFormControlSvg } from '../layout/form-control-view';
 import { chartPictureDataUrl } from '../../chart/picture-parts';
@@ -68,11 +69,7 @@ function shapePlacement(
 	rotation: number | undefined,
 	calcPrint: boolean,
 ): PixelBox {
-	const angle = (((rotation ?? 0) % 180) + 180) % 180;
-	const { x, y, w, h } = anchor;
-	// Excel writes anchor extents in quarter-turned axes in this angle range.
-	const box =
-		angle >= 45 && angle < 135 ? { x: x + (w - h) / 2, y: y + (h - w) / 2, w: h, h: w } : anchor;
+	const box = turnedBox(anchor, rotation);
 	if (!calcPrint) return box;
 	const snap = calcDrawingCoordinate;
 	if (!rotation) return { x: snap(box.x), y: snap(box.y), w: snap(box.w), h: snap(box.h) };

@@ -378,6 +378,13 @@ export const translations = {
 		'La diapositiva o el patrón donde pegó ya no está abierto, por lo que no se pegó nada.',
 	'pptx.paste.stopped':
 		'La presentación se cerró o ya no se puede editar, por lo que no se pegó nada.',
+	'pptx.paste.textClosed':
+		'El cuadro de texto se cerró o cambió antes de que llegara el contenido, por lo que no se pegó nada.',
+	'pptx.paste.clipboardDenied':
+		'El navegador no permitió leer el portapapeles. Presione Ctrl+V (⌘V en Mac) para pegar.',
+	'pptx.paste.clipboardEmpty': 'El portapapeles no contiene texto ni imágenes que pegar.',
+	'pptx.paste.clipboardNotHere':
+		'El texto y las imágenes de otras aplicaciones se pueden pegar en una diapositiva en la vista normal, sin ninguna herramienta de dibujo activa.',
 	'pptx.compatibility.saveCarriedPartLeftOut':
 		'No se pudo guardar una parte de un elemento pegado desde otro archivo.',
 	'pptx.compatibility.exportBackendUnavailable':

@@ -157,6 +157,14 @@ const formatStrings = {
 		'図を貼り付けられませんでした。もう一度コピーしてください。',
 		'그림을 붙여넣을 수 없습니다. 다시 복사하세요.',
 	],
+	'A drawing could not be pasted: this editor cannot make a complete copy of it.': [
+		'Un dessin n’a pas pu être collé : cet éditeur ne peut pas en faire une copie complète.',
+		'Eine Zeichnung konnte nicht eingefügt werden: Dieser Editor kann sie nicht vollständig kopieren.',
+		'No se pudo pegar un dibujo: este editor no puede hacer una copia completa de él.',
+		'无法粘贴绘图：此编辑器无法为其创建完整副本。',
+		'図形を貼り付けられませんでした。このエディターでは完全なコピーを作成できません。',
+		'그리기 개체를 붙여넣을 수 없습니다. 이 편집기에서는 완전한 복사본을 만들 수 없습니다.',
+	],
 	Brightness: ['Luminosité', 'Helligkeit', 'Brillo', '亮度', '明るさ', '밝기'],
 	Contrast: ['Contraste', 'Kontrast', 'Contraste', '对比度', 'コントラスト', '대비'],
 } as const satisfies Record<PictureFormatLabel, Row>;

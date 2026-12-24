@@ -189,7 +189,9 @@ such a model itself uses the `LoadedDocument` that the session opened, not one o
 meanwhile: there the same list can have another number, and saving refuses a model that changes a
 definition of its file.
 
-Everybody in a room opens the same file, or is given the same `documentModel`. The lists it has
+Everybody in a room opens the same file, or is given the same `documentModel`. A file saved during
+the session is not the same file: it lacks the pictures deleted by then, and if one comes back with
+Undo, whoever opened that file to join cannot save. The lists it has
 then are not sent, and keep their numbers. A list the creator of the room made since goes to
 the others. Whoever joins a room takes its lists: a list made before joining that is not in the
 opened document is left out, as is the text it was made for. A building block made from such text

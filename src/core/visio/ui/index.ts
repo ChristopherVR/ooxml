@@ -37,6 +37,13 @@ export * from './formatting';
 export * from './shape-arrange';
 
 export * from './selection';
+export { FORMATTING_COMPUTED } from '../edit-formatting-commands';
+export {
+	PROTECTED_BACKGROUNDS,
+	PROTECTED_MASTERS,
+	visioProtectionRefusal,
+	visioSelectionLocked,
+} from '../document-protection';
 export * from './shape-clipboard';
 export * from './shape-move';
 export * from './size-position';

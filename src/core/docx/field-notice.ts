@@ -4,6 +4,7 @@
 // an update here does not recalculate as Word's would.
 import { COMPUTED_FIELD_NAMES } from './computed-fields';
 import { OUTSIDE } from './field-from-outside';
+import { parseFieldInstruction } from './field-format';
 import { fieldName } from './field-runs';
 import { formulaFieldResult } from './formula-field';
 import type { Block, Paragraph } from './model';
@@ -11,7 +12,8 @@ import { PAGE_FIELD_NAMES } from './page-field-result';
 
 /** Fields an update recalculates here (Update Field, Print Layout, PDF export). */
 const UPDATED: ReadonlySet<string> = new Set([
-	...COMPUTED_FIELD_NAMES,
+	// Without initials of its own the field keeps its result (`listedName`).
+	...[...COMPUTED_FIELD_NAMES].filter((name) => name !== 'USERINITIALS'),
 	...PAGE_FIELD_NAMES,
 	'DATE',
 	'TIME',
@@ -82,9 +84,13 @@ const FORMULA_UNREAD = '= (formulas the editor cannot evaluate)';
 /** Stands in for table cells and bookmarks, to tell which formulas an update evaluates. */
 const anyReference = () => [1];
 
-/** The name a field is listed under: `=` formulas by whether this package evaluates them. */
+/**
+ * The name a field is listed under: `=` formulas by whether this package evaluates them, and none
+ * for USERINITIALS that gives the initials itself.
+ */
 function listedName(instr: string): string {
 	const name = fieldName(instr);
+	if (name === 'USERINITIALS' && parseFieldInstruction(instr)?.args[0]) return '';
 	if (!name.startsWith('=')) return name;
 	return formulaFieldResult(instr, anyReference, String) === undefined ? FORMULA_UNREAD : '=';
 }

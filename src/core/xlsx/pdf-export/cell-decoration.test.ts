@@ -109,7 +109,7 @@ it('places each IMAGE sizing as the grid does', () => {
 	});
 });
 
-it('prints a plain picture outline and reports a dashed one', async () => {
+it('prints a plain and a dashed picture outline', async () => {
 	for (const dash of [undefined, 'dash'] as const) {
 		const workbook = createWorkbook();
 		const edit = createEditSession(workbook);
@@ -124,7 +124,6 @@ it('prints a plain picture outline and reports a dashed one', async () => {
 		};
 		const { report } = await exported(workbook);
 		const notes = report.notes.join('\n');
-		if (dash) expect(notes).toContain('Some worksheet picture effects were left out.');
-		else expect(notes).not.toContain('picture effects');
+		expect(notes).not.toContain('picture effects');
 	}
 });

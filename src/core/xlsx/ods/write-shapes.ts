@@ -2,17 +2,19 @@
 // rectangles, ellipses, straight lines, text boxes, and straight and elbow connectors, turned or
 // not. Every other shape is reported as lost.
 import { resolveThemeFillStyle, resolveThemeLineStyle } from '../../drawingml/format-scheme';
-import type { DrawingColor, DrawingFill } from '../../drawingml/types';
+import type { DrawingColor, DrawingFill, DrawingTextSpacing } from '../../drawingml/types';
 import { EMU_PER_PIXEL, EMU_PER_POINT } from '../../units/constants';
 import { MIN_TWO_CELL_PIXELS } from '../layout/anchors';
 import { shapeResolvedColor } from '../layout/shape-color';
+import { turnedBox } from '../layout/turned-box';
 import { fontFamilyName } from '../layout/style-view';
 import type { DrawingObject, ThemePalette, UnsupportedDrawingObject } from '../model';
 import type { ShapeNode } from '../model-shapes';
 import { officeFormatScheme } from '../office-format-scheme';
 import { elbowPath, elbowSegments } from './connectors';
+import { LineStyles, hasLineEnd } from './write-line-ends';
 import { esc } from './odf';
-import { normalTurn, turnPoint, type OdsBox } from './transform';
+import { emuPoints as pt, normalTurn, placeXml, turnPoint, type OdsBox } from './transform';
 import { inline } from './write-text';
 
 const LINES = new Set(['line', 'straightConnector1']);
@@ -24,7 +26,7 @@ const DETACHED = 'Connectors are saved in .ods without their link to the shapes 
 const TEXT_FORMATTING = 'Some text formatting in shapes is not saved in .ods.';
 /** Saved run and paragraph properties the shape model does not hold. */
 const KEPT_TEXT =
-	/<a:(?:bu(?:Char|AutoNum|Blip)|highlight|hlinkClick)\b|\b(?:strike="(?!noStrike)|cap="(?!none)|baseline="(?!0"))/;
+	/<a:(?:bu(?:Char|AutoNum|Blip)|highlight|hlinkClick)\b|\b(?:strike="dblStrike|cap="(?!none)|baseline="(?!0"))/;
 const ALIGN: Readonly<Record<string, string>> = {
 	l: 'start',
 	ctr: 'center',
@@ -56,26 +58,15 @@ export function isWritableShape(drawing: DrawingObject): drawing is WritableShap
 /** The grid gives a level or upright line this much height or width, so it can be selected. */
 const WIDENED = MIN_TWO_CELL_PIXELS * EMU_PER_PIXEL;
 
-/**
- * Where a shape lies before it is turned, from the box of its anchor. Excel saves the anchor of a
- * shape turned near a quarter with the sides swapped about the centre; the size in the shape's own
- * transform (`frame`) tells such an anchor from one written here.
- */
+/** Where a shape lies before it is turned, from the box of its anchor. */
 export function shapeBox({ geometry, rotation, frame }: ShapeNode, anchor: OdsBox): OdsBox {
-	let { x, y, w, h } = anchor;
-	const turn = normalTurn(rotation ?? 0) % 180;
-	const off = (width: number, height: number) =>
-		Math.abs(frame.width - width) + Math.abs(frame.height - height);
-	if (turn >= 45 && turn < 135 && off(h, w) < off(w, h))
-		[x, y, w, h] = [x + (w - h) / 2, y + (h - w) / 2, h, w];
+	let { x, y, w, h } = turnedBox(anchor, rotation);
 	if (isLine(geometry)) {
 		if (w <= WIDENED) w = Math.min(w, frame.width);
 		if (h <= WIDENED) h = Math.min(h, frame.height);
 	}
 	return { x, y, w, h };
 }
-
-const pt = (emu: number) => `${Number((emu / EMU_PER_POINT).toFixed(6))}pt`;
 
 /** An elbow connector's path in hundredths of a millimetre, in a view box where they are places. */
 function pathXml(corners: readonly { x: number; y: number }[]): string {
@@ -87,11 +78,15 @@ function pathXml(corners: readonly { x: number; y: number }[]): string {
 	return ` svg:d="M${all.map((point) => point.join(' ')).join('L')}" svg:viewBox="${left} ${top} ${size(xs, left)} ${size(ys, top)}"`;
 }
 
+const spacing = ({ unit, value }: DrawingTextSpacing) =>
+	unit === 'points' ? `${Number(value.toFixed(3))}pt` : `${Number((value * 100).toFixed(3))}%`;
+
 /** Writes shapes and collects the graphic styles they use. */
 export class ShapeWriter {
 	private readonly styles = new Map<string, string>();
 	private readonly paragraphs = new Map<string, string>();
 	private readonly runs = new Map<string, string>();
+	private readonly lines = new LineStyles();
 
 	/** `placement` holds the end cell attributes; the box is in EMU, relative to the anchor cell. */
 	xml(
@@ -122,13 +117,7 @@ export class ShapeWriter {
 			const path = elbow ? pathXml(corners) : '';
 			return `<draw:connector${head} draw:type="${elbow ? 'standard' : 'line'}"${ends}${path}>${desc}</draw:connector>`;
 		}
-		const size = ` svg:width="${pt(w)}" svg:height="${pt(h)}"`;
-		// Turned about the box's corner at the origin (counterclockwise), then moved to its place.
-		const corner = turnPoint(box, turn, { x, y });
-		const radians = Number(((-turn * Math.PI) / 180).toFixed(9));
-		const at = turn
-			? `${head}${size} draw:transform="rotate(${radians}) translate(${pt(corner.x)} ${pt(corner.y)})"`
-			: `${head} svg:x="${pt(x)}" svg:y="${pt(y)}"${size}`;
+		const at = head + placeXml(box, turn);
 		const text = shape.text?.text ?? '';
 		const body = text ? this.text(shape, theme, loss) : '';
 		if (text && sourceXml && KEPT_TEXT.test(sourceXml)) loss.add(TEXT_FORMATTING);
@@ -147,15 +136,18 @@ export class ShapeWriter {
 	private text(shape: ShapeNode, theme: ThemePalette | undefined, loss: Set<string>): string {
 		return shape
 			.text!.paragraphs.map((p) => {
-				if (p.lineSpacing || p.spaceBefore || p.spaceAfter) loss.add(TEXT_FORMATTING);
 				const align = p.align && Object.hasOwn(ALIGN, p.align) ? ALIGN[p.align] : undefined;
 				if (p.align && !align) loss.add(TEXT_FORMATTING);
-				const style = align
-					? ` text:style-name="${this.name(
-							this.paragraphs,
-							'GP',
-							`<style:paragraph-properties fo:text-align="${align}"/>`,
-						)}"`
+				// A margin in percent is one of the parent style, not of the line, as in DrawingML.
+				if (p.spaceBefore?.unit === 'percent' || p.spaceAfter?.unit === 'percent')
+					loss.add(TEXT_FORMATTING);
+				const layout =
+					(align ? ` fo:text-align="${align}"` : '') +
+					(p.lineSpacing ? ` fo:line-height="${spacing(p.lineSpacing)}"` : '') +
+					(p.spaceBefore?.unit === 'points' ? ` fo:margin-top="${spacing(p.spaceBefore)}"` : '') +
+					(p.spaceAfter?.unit === 'points' ? ` fo:margin-bottom="${spacing(p.spaceAfter)}"` : '');
+				const style = layout
+					? ` text:style-name="${this.name(this.paragraphs, 'GP', `<style:paragraph-properties${layout}/>`)}"`
 					: '';
 				const runs = p.runs.map((own) => {
 					const run = { ...p.defaultProperties, ...own };
@@ -171,6 +163,7 @@ export class ShapeWriter {
 						(run.bold ? ' fo:font-weight="bold"' : '') +
 						(run.italic ? ' fo:font-style="italic"' : '') +
 						(run.underline ? ' style:text-underline-style="solid"' : '') +
+						(run.strike ? ' style:text-line-through-style="solid"' : '') +
 						(color ? ` fo:color="${color.hex}"` : '');
 					// Excel's line break inside a paragraph is a run of its own.
 					const body = inline(run.text.replace(/\r\n?/g, '\n'));
@@ -187,6 +180,11 @@ export class ShapeWriter {
 		let name = styles.get(props);
 		if (!name) styles.set(props, (name = `${prefix}${styles.size + 1}`));
 		return name;
+	}
+
+	/** The markers and dashes of the lines written so far, which stand with the named styles. */
+	get named(): string {
+		return this.lines.named;
 	}
 
 	/** The automatic styles of the shapes written so far. */
@@ -226,17 +224,20 @@ export class ShapeWriter {
 		};
 		const inside = shapeResolvedColor(paint(fill), theme);
 		const stroke = shapeResolvedColor(paint(line.fill), theme);
+		const width = line.widthEmu ?? 12_700;
+		const open = isLine(shape.geometry);
+		const dash = stroke && this.lines.dash(line);
+		const ends = stroke && open ? this.lines.ends(line, width / EMU_PER_POINT) : '';
 		if (
+			(stroke && (dash === undefined || ends === undefined)) ||
 			shape.shadow ||
 			shape.effects?.length ||
 			shape.effectDag ||
 			shape.scene3d ||
 			shape.shape3d ||
 			(effect && effect.idx > 0 && !shape.hasExplicitEffects) ||
-			(line.dash && line.dash !== 'solid') ||
-			line.customDash ||
 			(line.compound && line.compound !== 'sng') ||
-			[line.headEnd, line.tailEnd].some((end) => end?.type && end.type !== 'none')
+			(!open && (hasLineEnd(line.headEnd) || hasLineEnd(line.tailEnd)))
 		)
 			loss.add(FORMATTING);
 		const at = shape.text?.text ? (shape.text.anchor ?? '') : '';
@@ -247,9 +248,14 @@ export class ShapeWriter {
 				? ` draw:fill="solid" draw:fill-color="${inside.hex}"${inside.alpha < 1 ? ` draw:opacity="${percent(inside.alpha)}"` : ''}`
 				: ' draw:fill="none"') +
 			(stroke
-				? ` draw:stroke="solid" svg:stroke-color="${stroke.hex}" svg:stroke-width="${pt(line.widthEmu ?? 12_700)}"${stroke.alpha < 1 ? ` svg:stroke-opacity="${percent(stroke.alpha)}"` : ''}`
+				? `${dash ?? ' draw:stroke="solid"'} svg:stroke-color="${stroke.hex}" svg:stroke-width="${pt(width)}"${ends ?? ''}${stroke.alpha < 1 ? ` svg:stroke-opacity="${percent(stroke.alpha)}"` : ''}`
 				: ' draw:stroke="none"') +
 			(anchor && !isLine(shape.geometry) ? ` draw:textarea-vertical-align="${anchor}"` : '');
+		return this.graphic(props);
+	}
+
+	/** The graphic style that holds `props`. */
+	graphic(props: string): string {
 		let name = this.styles.get(props);
 		if (!name) this.styles.set(props, (name = `gr${this.styles.size + 1}`));
 		return name;

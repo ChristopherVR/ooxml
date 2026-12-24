@@ -19,7 +19,7 @@ import {
 } from '../render/ribbon-insert-state';
 import { createInsertDialogFrame } from '../../dialog/insert-dialog-frame';
 import { loadForCommand, loadOnDemand } from '../on-demand-loader';
-import { pickScreenshot, pickScreenRecording } from './ribbon-capture';
+import { pickScreenshot } from './ribbon-capture';
 import { createCameoElement } from './cameo-insert';
 import css from './ribbon-graphic-insert.css?raw';
 
@@ -50,9 +50,10 @@ export function createGraphicInsert(
 		const current = () => {
 			const liveState = readState();
 			const live = liveState.getGraphicTarget?.();
-			return host.isConnected && liveState.editable && live?.slides[live.slideIndex] === slide
-				? live
-				: undefined;
+			const shown = live?.slides[live.slideIndex];
+			// A recording lasts, and in a shared session others may edit the slide meanwhile.
+			const same = shown === slide || (intent.value === 'recordAudio' && shown?.id === slide.id);
+			return host.isConnected && liveState.editable && same ? live : undefined;
 		};
 		const picked =
 			intent.kind === 'workflow'
@@ -98,7 +99,7 @@ export function createGraphicInsert(
 	};
 }
 
-/** The pickers of 3D Models, Object, Zoom, Photo Album and Reuse Slides, which load when one is first opened. */
+/** The pickers of 3D Models, Object, Zoom, Photo Album, Reuse Slides and the recorders, which load when one is first opened. */
 const loadPickers = (host: HTMLElement, title: string, text: InsertText) =>
 	loadForCommand(loadOnDemand, { host, title, translate: (key) => text(key, key) });
 
@@ -124,7 +125,18 @@ async function runInsertWorkflow(
 		case 'screenClipping':
 			return pickScreenshot(host, target.canvasSize, workflow === 'screenClipping', text);
 		case 'screenRecording':
-			return pickScreenRecording(host, target.canvasSize, text);
+			return loadPickers(host, text('pptx.insert.screenRecording', 'Screen Recording'), text).then(
+				(code) => code?.pickScreenRecording(host, target.canvasSize, text),
+			);
+		case 'recordAudio': {
+			const code = await loadPickers(host, text('pptx.insert.audio', 'Audio'), text);
+			return code?.recordAudioClip(
+				host,
+				target.canvasSize,
+				() => current() !== undefined,
+				(key, params) => text(key, key, params),
+			);
+		}
 		case 'photoAlbum': {
 			const code = await loadPickers(host, text('pptx.insert.photoAlbum', 'Photo Album'), text);
 			const options = await code?.pickPhotoAlbum(host, text);
@@ -138,7 +150,7 @@ async function runInsertWorkflow(
 			const picked = await code?.pickReuseSlides(host, text);
 			const live = current();
 			if (!picked || !live?.importSlides) return undefined;
-			await live.importSlides(picked.source, picked.indexes);
+			await live.importSlides(picked.source, picked.indexes, picked.options);
 			onInserted?.();
 			return undefined;
 		}

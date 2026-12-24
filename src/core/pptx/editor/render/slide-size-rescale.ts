@@ -20,6 +20,7 @@ import type { PptxElement, PptxSlide, TextSegment } from 'ooxml-core/pptx';
 import { hasTextProperties } from 'ooxml-core/pptx';
 
 import { EMU_PER_PX } from '../../core/constants';
+import { fitSlideSize } from '../../core/utils/slide-size-fit';
 
 export type SlideSizeRescaleMode = 'maximize' | 'ensureFit';
 
@@ -50,19 +51,12 @@ export function resolveSlideSizeRescaleTransform(
 	newSize: RescaleSlideSize,
 	mode: SlideSizeRescaleMode,
 ): SlideSizeRescaleTransform {
-	if (oldSize.widthEmu <= 0 || oldSize.heightEmu <= 0) {
-		return { scale: 1, offsetX: 0, offsetY: 0 };
-	}
-	const ratioX = newSize.widthEmu / oldSize.widthEmu;
-	const ratioY = newSize.heightEmu / oldSize.heightEmu;
-	const scale = mode === 'maximize' ? Math.max(ratioX, ratioY) : Math.min(ratioX, ratioY);
-	const scaledWidth = oldSize.widthEmu * scale;
-	const scaledHeight = oldSize.heightEmu * scale;
-	return {
-		scale,
-		offsetX: (newSize.widthEmu - scaledWidth) / (2 * EMU_PER_PX),
-		offsetY: (newSize.heightEmu - scaledHeight) / (2 * EMU_PER_PX),
-	};
+	const { scale, offsetX, offsetY } = fitSlideSize(
+		{ width: oldSize.widthEmu, height: oldSize.heightEmu },
+		{ width: newSize.widthEmu, height: newSize.heightEmu },
+		mode,
+	);
+	return { scale, offsetX: offsetX / EMU_PER_PX, offsetY: offsetY / EMU_PER_PX };
 }
 
 /** Scale every font size an element's own text style carries, in place on a shallow copy. */

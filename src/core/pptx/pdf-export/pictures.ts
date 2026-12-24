@@ -1,7 +1,7 @@
 import { pdfDataPictureResource, pdfPictureResource, type PdfImageResource } from '../../pdf/write';
 import { decodeBase64 } from '../../digest';
-import { decodeGifFirstFrame } from '../../drawingml/gif-decode';
-import { inspectRasterImageStructure, RASTER_IMAGE_LIMITS } from '../../drawingml/raster-image';
+import { decodeLegacyRaster } from '../../drawingml/legacy-raster';
+import { RASTER_IMAGE_LIMITS } from '../../drawingml/raster-image';
 import { safeZipPath } from '../../opc/zip-headers';
 import type { PptxElement, PptxImageEffects, PptxSlide } from '../core/types';
 import {
@@ -27,64 +27,18 @@ async function decodePptxPictureBytes(bytes: Uint8Array): Promise<PdfImageResour
 	if (direct) return direct;
 	if (bytes.length > RASTER_IMAGE_LIMITS.maxImageBytes) return undefined;
 	if (bytes[0] === 0x42 && bytes[1] === 0x4d) {
-		const { bmpEncodedImage, decodeBmp } = await import('../../drawingml/bmp-inspection');
+		const { bmpEncodedImage } = await import('../../drawingml/bmp-inspection');
 		const embedded = bmpEncodedImage(bytes);
 		if (embedded) {
 			const resource = pdfPictureResource(embedded.bytes);
 			if (resource?.width === embedded.width && resource.height === embedded.height)
 				return resource;
 		}
-		const raster = decodeBmp(bytes, RASTER_IMAGE_LIMITS);
-		if (raster) {
-			const { width, height, rgb, alpha } = raster;
-			return { width, height, data: rgb, ...(alpha ? { alpha: { data: alpha } } : {}) };
-		}
-	} else if (bytes[0] === bytes[1] && (bytes[0] === 0x49 || bytes[0] === 0x4d)) {
-		try {
-			const [{ hasTiffSignature, inspectTiff }, { decodeTiffPicture }] = await Promise.all([
-				import('../../drawingml/tiff-picture'),
-				import('../../drawingml/tiff-decode'),
-			]);
-			const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-			if (hasTiffSignature(view)) {
-				const { width, height, rgb, alpha } = await decodeTiffPicture(
-					inspectTiff(view, RASTER_IMAGE_LIMITS, { firstImageOnly: true }),
-				);
-				return { width, height, data: rgb, ...(alpha ? { alpha: { data: alpha } } : {}) };
-			}
-		} catch {
-			// Unsupported or invalid TIFF.
-		}
-	} else if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) {
-		try {
-			if (inspectRasterImageStructure(bytes, RASTER_IMAGE_LIMITS).mimeType === 'image/gif') {
-				const gif = decodeGifFirstFrame(bytes);
-				if (gif) {
-					const pixels = gif.width * gif.height;
-					const rgb = new Uint8Array(pixels * 3);
-					const alpha = new Uint8Array(pixels);
-					let hasAlpha = false;
-					for (let i = 0; i < pixels; i++) {
-						rgb[i * 3] = gif.rgba[i * 4]!;
-						rgb[i * 3 + 1] = gif.rgba[i * 4 + 1]!;
-						rgb[i * 3 + 2] = gif.rgba[i * 4 + 2]!;
-						const a = gif.rgba[i * 4 + 3]!;
-						alpha[i] = a;
-						if (a !== 255) hasAlpha = true;
-					}
-					return {
-						width: gif.width,
-						height: gif.height,
-						data: rgb,
-						...(hasAlpha ? { alpha: { data: alpha } } : {}),
-					};
-				}
-			}
-		} catch {
-			// Invalid or oversized GIF.
-		}
 	}
-	return undefined;
+	const raster = await decodeLegacyRaster(bytes);
+	if (!raster) return undefined;
+	const { width, height, rgb, alpha } = raster;
+	return { width, height, data: rgb, ...(alpha ? { alpha: { data: alpha } } : {}) };
 }
 
 /** Fonts and the drawings of the EMF and WMF pictures that stay vectors, by their href. */

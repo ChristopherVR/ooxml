@@ -14,7 +14,7 @@ import {
 	validateCertificateChain,
 } from './certificate-utils';
 import { getSignatureValidationPolicy, loadEnterpriseTrustRoots } from './environment';
-import { evaluateCertificateRevocation } from './ocsp';
+import { evaluateCertificateRevocation, hasRsaKeys } from './ocsp';
 import {
 	certFingerprintSha256,
 	certPemFromBase64,
@@ -25,19 +25,26 @@ async function evaluateSigner(
 	signerCertificate: string,
 	certificates: string[],
 	trustRootsPem: string[],
-	checkRevocation: boolean,
+	checkRevocation: boolean | undefined,
 ): Promise<SignerTrust> {
 	const chain = orderCertificateChain(signerCertificate, certificates);
 	const trust = validateCertificateChain(chain, trustRootsPem);
 	const [leafCert, issuerCert] = chain;
 	const leafCertPem = leafCert !== undefined ? certPemFromBase64(leafCert) : undefined;
-	const issuerCertPem = issuerCert !== undefined ? certPemFromBase64(issuerCert) : leafCertPem;
+	// Without the issuer's certificate no request can name its key; one that signed itself is its own.
+	const leaf = leafCert !== undefined ? certificateInfoFromBase64(leafCert) : undefined;
+	const issuerCertPem =
+		issuerCert !== undefined
+			? certPemFromBase64(issuerCert)
+			: leaf?.subject !== undefined && leaf.subject === leaf.issuer
+				? leafCertPem
+				: undefined;
 	const revocation =
-		leafCertPem && checkRevocation
+		leafCertPem && (checkRevocation ?? hasRsaKeys(leafCertPem, issuerCertPem))
 			? await evaluateCertificateRevocation(leafCertPem, issuerCertPem)
 			: { status: 'not-checked' as const, error: undefined };
 	return {
-		certificate: leafCert !== undefined ? certificateInfoFromBase64(leafCert) : undefined,
+		certificate: leaf,
 		certificateTrustStatus: trust.status,
 		certificateTrustError: trust.error,
 		certificateRevocationStatus: revocation.status,
@@ -49,8 +56,9 @@ async function evaluateSigner(
 /** Options of {@link inspectPptxDigitalSignatures}. */
 export interface InspectPptxSignatureOptions {
 	/**
-	 * Ask the OCSP responder named in each signing certificate for its revocation status. Default
-	 * true; with false no request is made and the status is `not-checked`.
+	 * Ask the OCSP responder named in each signing certificate for its revocation status. With true
+	 * certificates of every key type are asked about; by default only RSA ones issued with an RSA
+	 * key. With false no request is made. The status is `not-checked` without a request.
 	 */
 	checkRevocation?: boolean;
 }
@@ -87,11 +95,10 @@ export async function inspectPptxDigitalSignatures(
 		};
 	}
 	const trustRootsPem = await loadEnterpriseTrustRoots();
-	const checkRevocation = options.checkRevocation !== false;
 	return verifyPackageSignatures(zip, {
 		policy: getSignatureValidationPolicy(),
 		evaluateTimestamp: evaluateTimestampAuthority,
 		evaluateSigner: (signer, certificates) =>
-			evaluateSigner(signer, certificates, trustRootsPem, checkRevocation),
+			evaluateSigner(signer, certificates, trustRootsPem, options.checkRevocation),
 	});
 }

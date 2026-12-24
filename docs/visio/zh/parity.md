@@ -1673,7 +1673,7 @@ Date/Time（当前、创建、最后保存、最后编辑、打印）、Document
 围绕它们的编辑会保存为范围编辑，触及字段的编辑会被拒绝并给出原因。在原生 Visio 中重新打开这些 Field 行（Type、格式图片、缺失的 UI 类别单元格）尚未验证。
 
 Review > Spelling（F7）会选中页面上所选的或第一个文本形状，并打开启用了浏览器原生拼写检查（`spellcheck`）的形状文本编辑器；不捆绑词典，也不会自动遍历其他形状。
-Review > Language 用校对语言（Char.LangID）标记所选形状的文本。Thesaurus 保持禁用：没有捆绑同义词库。
+Review > Language 用校对语言（Char.LangID）标记所选形状的文本。宿主应用提供 `customization.proofing.thesaurus` 时，Review > Thesaurus 会显示同义词；否则该命令保持禁用，因为没有捆绑同义词库。
 
 ## 富文本替换与固定页面大小核心，2026-10-09 {#rich-text-replacement-and-fixed-page-size-core-2026-10-09}
 

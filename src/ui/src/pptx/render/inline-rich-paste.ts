@@ -33,6 +33,8 @@ import {
 } from './html-text-paste';
 import { remapTextToSegments } from './remap-text';
 import { remapParagraphIndents } from './remap-text-indents';
+import { registerInlinePaste } from './system-clipboard-paste';
+import type { ClipboardText } from './system-clipboard-paste';
 import { clipboardRtf } from '../../files/clipboard-rtf';
 
 /** The body after a rich paste, and where the caret goes. */
@@ -195,30 +197,26 @@ export function attachInlineRichPaste(
 			event.key.toLowerCase() === 'v' &&
 			editorFromEvent(event) !== null;
 	};
-	const onPaste = async (event: ClipboardEvent): Promise<void> => {
-		const editor = editorFromEvent(event);
-		if (!editor || event.defaultPrevented || !root.contains(editor)) {
-			return;
-		}
-		event.preventDefault();
-		const plain = plainNext;
-		plainNext = false;
-		const data = event.clipboardData;
+	/** Answers false when the content came later and the editor or its selection had changed. */
+	const pasteInto = async (
+		editor: HTMLElement,
+		format: TextPasteFormat,
+		content: ClipboardText | Promise<ClipboardText | undefined>,
+	): Promise<boolean> => {
 		const element = options.getEditingElement();
-		const format = plain ? 'keep-text-only' : (options.getFormat?.() ?? 'keep-source-formatting');
 		const request = ++generation;
-		let html = data?.getData('text/html') ?? '';
-		let text = data?.getData('text/plain') ?? '';
-		const rtf = clipboardRtf(data, html, text, format === 'keep-text-only');
-		if (rtf) {
+		let pasted: ClipboardText | undefined;
+		if (!('then' in content)) {
+			pasted = content;
+		} else {
 			const selection = editor.ownerDocument.defaultView?.getSelection();
 			const anchor = selection?.anchorNode;
 			const focus = selection?.focusNode;
 			const start = selection?.anchorOffset;
 			const end = selection?.focusOffset;
 			const before = readEditableText(editor);
-			({ html, text } = await rtf);
-			// A slow converter must never paste into a later selection.
+			pasted = await content;
+			// A slow converter or a question of the browser must never paste into a later selection.
 			if (
 				request !== generation ||
 				!editor.isConnected ||
@@ -232,8 +230,9 @@ export function attachInlineRichPaste(
 				selection.focusOffset !== end ||
 				readEditableText(editor) !== before
 			)
-				return;
+				return false;
 		}
+		const { html, text } = pasted ?? { html: '', text: '' };
 		const result = resolveInlineRichPaste(editor, element, html, format);
 		if (result) {
 			// Leave the editor the ordinary way first: its blur commits the draft (which the
@@ -252,16 +251,37 @@ export function attachInlineRichPaste(
 			};
 			// The binding's own state settles (editor unmounted, model written) before it reopens.
 			setTimeout(reopen, 0);
-			return;
+			return true;
 		}
 		if (text) {
 			insertInlineEditorText(editor.ownerDocument, text.replace(/\r\n?/g, '\n'));
 		}
+		return true;
 	};
+	const pasteFormat = (): TextPasteFormat => options.getFormat?.() ?? 'keep-source-formatting';
+	const onPaste = (event: ClipboardEvent): void => {
+		const editor = editorFromEvent(event);
+		if (!editor || event.defaultPrevented || !root.contains(editor)) {
+			return;
+		}
+		event.preventDefault();
+		const format = plainNext ? 'keep-text-only' : pasteFormat();
+		plainNext = false;
+		const data = event.clipboardData;
+		const html = data?.getData('text/html') ?? '';
+		const text = data?.getData('text/plain') ?? '';
+		const rtf = clipboardRtf(data, html, text, format === 'keep-text-only');
+		void pasteInto(editor, format, rtf ?? { html, text });
+	};
+	const unregister = registerInlinePaste(root, (content) => {
+		const editor = editorOf(root.ownerDocument.activeElement);
+		return editor && root.contains(editor) ? pasteInto(editor, pasteFormat(), content) : undefined;
+	});
 	root.addEventListener('keydown', onKeyDown, true);
 	root.addEventListener('paste', onPaste);
 	return () => {
 		++generation;
+		unregister();
 		root.removeEventListener('keydown', onKeyDown, true);
 		root.removeEventListener('paste', onPaste);
 	};

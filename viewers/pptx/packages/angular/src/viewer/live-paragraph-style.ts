@@ -1,6 +1,6 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import type { Signal } from '@angular/core';
-import { createLiveFont, createLiveParagraphs } from 'ooxml-ui/pptx';
+import { createLiveCharacters, createLiveFont, createLiveParagraphs } from 'ooxml-ui/pptx';
 import type { HomeFont, HomeFontSubject } from 'ooxml-ui/pptx';
 import type { PptxElement, TextStyle } from 'pptx-viewer-core';
 
@@ -14,6 +14,19 @@ export function injectLiveParagraphStyle(
 	return computed(() => {
 		moved();
 		return paragraphs.style(element());
+	});
+}
+
+/** The format of the words that were selected in `element` when the user went to the Format pane, or of all of it. */
+export function injectLiveCharacterStyle(
+	element: () => PptxElement | null | undefined,
+): Signal<TextStyle | undefined> {
+	const characters = createLiveCharacters();
+	const moved = signal(0);
+	inject(DestroyRef).onDestroy(characters.subscribe(() => moved.update((count) => count + 1)));
+	return computed(() => {
+		moved();
+		return characters.style(element());
 	});
 }
 

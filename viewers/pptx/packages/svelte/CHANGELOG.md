@@ -6,6 +6,26 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [5.22.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-svelte-viewer@5.22.0) - 2026-12-24
+
+### Features
+
+- **pdf:** Embed CID-keyed CFF fonts as the glyphs used ([6344c89](https://github.com/ChristopherVR/ooxml/commit/6344c895b06e8c709408ca58345145ab55503dbe))
+- **pdf:** Cut shapes, outlines and pictures by any clipping path ([742e9b1](https://github.com/ChristopherVR/ooxml/commit/742e9b13ad1edc34ac2f94fcb6290e80e013b2a0))
+- **opc:** List merge overlaps in word and powerpoint files ([cfb09d2](https://github.com/ChristopherVR/ooxml/commit/cfb09d2a8324677c333be047e4048a7f92dbaf08))
+- **drawingml:** Convert OBJ, STL, PLY and 3MF models to GLB ([4205534](https://github.com/ChristopherVR/ooxml/commit/420553405e4a62007eda6a5021f07327755fc31e))
+- **ui:** Insert OBJ, STL, PLY and 3MF models in the Office editors ([7cbe9f3](https://github.com/ChristopherVR/ooxml/commit/7cbe9f35e52ea2cf89a5bc8ec0cd0c15629a54df))
+
+### Bug Fixes
+
+- **geometry:** Keep every part of a cut region and bound its cost ([36479a6](https://github.com/ChristopherVR/ooxml/commit/36479a616551fe657a8654d6612979a4fc5520da))
+- **opc:** Keep whole-file recovery where a version moved content ([f354a52](https://github.com/ChristopherVR/ooxml/commit/f354a522fdb2e82683fadfe3b5f1cb0bb3d9b7bf))
+- **drawingml:** Bound and correct the import of 3D models ([f5ed9f1](https://github.com/ChristopherVR/ooxml/commit/f5ed9f188bfe68c19ffbc58645b5bfc901fb815e))
+
+### Testing
+
+- **pdf:** Read whole pictures from the crop the PDF reader gives ([4d9eebe](https://github.com/ChristopherVR/ooxml/commit/4d9eebefc902f187003c979cc2b342a2b3ea5f06))
+
 ## [5.21.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-svelte-viewer@5.21.0) - 2026-12-23
 
 ### Features

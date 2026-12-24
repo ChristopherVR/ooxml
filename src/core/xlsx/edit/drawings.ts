@@ -1,6 +1,7 @@
 import { patchPictureEffects, type PictureEffectPatch } from '../../drawingml/picture-effects';
 import { anchorToPixelBox, pixelSizeToExtent } from '../layout/anchors';
 import { createGridMetrics } from '../layout/metrics';
+import { turnedBox } from '../layout/turned-box';
 import type { DrawingAnchor, DrawingObject } from '../model';
 import { removeSlicers } from '../slicer/book';
 import { buttonAssignment } from '../read/form-button';
@@ -123,7 +124,8 @@ export function editWordArt(ctx: EditContext, s: number, index: number, value: W
 
 /**
  * Moves or resizes a picture, chart or shape (one undo step). The saved drawing part is
- * regenerated from the model, so the new anchor is what Excel shows.
+ * regenerated from the model, so the new anchor is what Excel shows. The anchor of a turned shape
+ * has the sides it seems to have (`layout/turned-box.ts`).
  */
 export function setDrawingAnchor(
 	ctx: EditContext,
@@ -161,9 +163,9 @@ export function setDrawingAnchor(
 		const metrics = createGridMetrics(sheet, { zoom: 100 });
 		const before = anchorToPixelBox(sheet, drawing.anchor, metrics);
 		const after = anchorToPixelBox(sheet, anchor, metrics);
-		return before.w !== after.w || before.h !== after.h
-			? pixelSizeToExtent(after.w, after.h)
-			: undefined;
+		if (before.w === after.w && before.h === after.h) return undefined;
+		const own = turnedBox(after, shape?.rotation);
+		return pixelSizeToExtent(own.w, own.h);
 	}
 }
 

@@ -36,7 +36,7 @@
 
 	function setLayout(layout: SmartArtLayoutType): void {
 		if (data && layout !== data.resolvedLayoutType) {
-			applyData(switchSmartArtLayoutData(data, layout));
+			applyData(switchSmartArtLayoutData(data, layout, editor.themeColorMap));
 		}
 	}
 

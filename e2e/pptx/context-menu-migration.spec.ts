@@ -15,6 +15,7 @@ import type { Locator, Page } from '@playwright/test';
 import { stageElements } from './support/context-menu';
 import { loadDeck, slideStage } from './support/deck';
 import { emptyCanvasPoint } from './support/empty-canvas';
+import { withoutSystemClipboard } from './support/system-clipboard';
 
 // Tall enough that the tallest menu opens where it was asked, not flipped under the pointer
 // (hovering a row focuses it, like a native menu).
@@ -54,12 +55,13 @@ test('the element menu is one shared element with menu semantics, markers and a 
 test('arrow keys, Home, End and type-ahead move focus, skipping disabled rows', async ({
 	page,
 }) => {
+	await withoutSystemClipboard(page);
 	await openDeck(page);
 	await rightClickShape(page);
 	await expect(row(page, 'Copy')).toBeFocused();
 	await page.keyboard.press('ArrowDown');
 	await expect(row(page, 'Cut')).toBeFocused();
-	// Paste is offered but greyed on an empty clipboard: the arrows step over it.
+	// Paste is greyed when there is nothing the viewer can paste: the arrows step over it.
 	await page.keyboard.press('ArrowDown');
 	await expect(row(page, 'Duplicate')).toBeFocused();
 	await page.keyboard.press('End');

@@ -45,6 +45,7 @@ import type { PptxSmartArtData, SmartArtLayoutType, SmartArtStyle } from 'pptx-v
 
 import { isSelectControl } from './control-event-targets';
 import { SWITCHABLE_LAYOUT_TYPES } from './editor-insert';
+import { LoadContentService } from './load-content.service';
 import { RecentColorsService } from './recent-colors.service';
 import { homeLanguage, ngxTranslate } from './ribbon-home-lang';
 import { smartArtLayoutLabelKey, smartArtStyleLabelKey } from './schema-token-labels';
@@ -234,6 +235,7 @@ export class SmartArtPropertiesComponent {
 
 	/** Optional: absent in a standalone unit test with no viewer-level DI tree. */
 	private readonly recentColors = inject(RecentColorsService, { optional: true });
+	private readonly loader = inject(LoadContentService, { optional: true });
 	private readonly translate = inject(TranslateService, { optional: true });
 	/** Read so a language switch re-labels the text pane. */
 	private readonly language = homeLanguage(this.translate);
@@ -268,7 +270,7 @@ export class SmartArtPropertiesComponent {
 
 	// ── Event handlers (each emits a fresh data model) ───────────────────────
 	protected onLayout(layout: SmartArtLayoutType): void {
-		this.commit(setLayout(this.smartArtData(), layout));
+		this.commit(setLayout(this.smartArtData(), layout, this.loader?.themeColorMap()));
 	}
 
 	protected onColorScheme(event: Event): void {

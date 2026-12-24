@@ -25,7 +25,8 @@ async function linked(
 		floating = false,
 		both = false,
 		crop = '',
-	}: { floating?: boolean; both?: boolean; crop?: string } = {},
+		look = '',
+	}: { floating?: boolean; both?: boolean; crop?: string; look?: string } = {},
 ) {
 	const model = createDocument();
 	const image: InlineImage = {
@@ -60,11 +61,18 @@ async function linked(
 	const relationship = `<Relationship Id="rIdLink" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="${target}" TargetMode="External"/>`;
 	zip.file(
 		DOCUMENT,
-		xml.replace(/r:embed="[^"]+"/u, link).replace('<a:stretch>', `${crop}<a:stretch>`),
+		xml
+			.replace(/r:embed="[^"]+"/u, link)
+			.replace('<a:stretch>', `${crop}<a:stretch>`)
+			.replace(/<a:prstGeom.*?<\/a:prstGeom>/u, (rectangle) => look || rectangle),
 	);
 	zip.file(RELS, rels.replace('</Relationships>', `${relationship}</Relationships>`));
 	return zip.generateAsync({ type: 'uint8array' });
 }
+
+/** An outline shape, a border and a shadow, in the order a file has them. */
+const LOOK =
+	'<a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="EEEEEE"/></a:solidFill><a:ln w="38100"><a:solidFill><a:srgbClr val="AA0000"/></a:solidFill></a:ln><a:effectLst><a:outerShdw blurRad="50800"><a:srgbClr val="000000"/></a:outerShdw></a:effectLst>';
 
 const imageOf = (model: Awaited<ReturnType<typeof loadDocx>>['model']) =>
 	must(expectParagraph(model.blocks[0]).runs.find((run) => run.image)?.image);
@@ -121,7 +129,9 @@ describe('a picture linked to a web address', () => {
 
 	it.each([false, true])('keeps its link in another paragraph (floating: %s)', async (floating) => {
 		const crop = '<a:srcRect l="25000"/>';
-		const loaded = await loadDocx(await linked(`${URL_}?a=1&amp;b=2`, { floating, crop }));
+		const loaded = await loadDocx(
+			await linked(`${URL_}?a=1&amp;b=2`, { floating, crop, look: LOOK }),
+		);
 		const model = structuredClone(loaded.model);
 		const first = expectParagraph(model.blocks[0]);
 		// What Enter before the picture makes of the paragraph.
@@ -131,6 +141,10 @@ describe('a picture linked to a web address', () => {
 		expect(picture?.image).toMatchObject({
 			widthPx: 80,
 			linkedPicture: { url: `${URL_}?a=1&b=2`, crop: { cropLeft: 0.25 } },
+			geometry: { preset: 'ellipse' },
+			frameFill: { kind: 'solid' },
+			outline: { widthEmu: 38100, fill: { color: { value: 'AA0000' } } },
+			effects: { effects: [{ kind: 'outerShadow', blurRadiusEmu: 50800 }] },
 		});
 		expect(Boolean(picture?.image?.anchored)).toBe(floating);
 	});
@@ -148,7 +162,7 @@ describe('a picture linked to a web address', () => {
 	});
 
 	it.each([false, true])('stays the same through the editor (floating: %s)', async (floating) => {
-		const { model } = await loadDocx(await linked(URL_, { floating }));
+		const { model } = await loadDocx(await linked(URL_, { floating, look: LOOK }));
 		const schema = new Schema({
 			nodes: { doc: { content: 'inline*' }, text: { group: 'inline' }, image: imageNodeSpec },
 			marks: markSpecs,
@@ -160,7 +174,7 @@ describe('a picture linked to a web address', () => {
 	});
 
 	it.each([false, true])('has its place on the page (floating: %s)', async (floating) => {
-		const { model } = await loadDocx(await linked(URL_, { floating }));
+		const { model } = await loadDocx(await linked(URL_, { floating, look: LOOK }));
 		const [page] = layoutDocumentModel(model, createFakeMeasurer()).pages;
 		const block = must(page).columns[0]!.blocks[0]!;
 		const objects = floating
@@ -170,6 +184,8 @@ describe('a picture linked to a web address', () => {
 				: [];
 		expect(objects).toHaveLength(1);
 		expect(objects[0]).toMatchObject({ linkedPicture: { url: URL_ }, widthPx: 80, heightPx: 40 });
+		// Its frame is kept, not drawn.
+		for (const name of ['look', 'frameSvg', 'shadow']) expect(objects[0]).not.toHaveProperty(name);
 	});
 
 	it('is never requested by the PDF export, which says that it is left out', async () => {

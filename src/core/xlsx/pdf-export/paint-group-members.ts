@@ -15,6 +15,7 @@ import type { PixelBox } from '../layout/anchors';
 import type { ChartObject, ImageObject } from '../model';
 import type { ShapeNode } from '../model-shapes';
 import type { WorksheetDrawing } from './paint-drawing';
+import { turnsCamera } from './picture-look';
 
 type Paint = WorksheetDrawing['paint'];
 type Omit = (kind: string, reason: string) => void;
@@ -64,7 +65,10 @@ export async function svgPainter(
 }
 
 const turns = (node: ShapeNode): boolean =>
-	!!((node.rotation ?? 0) % 360) || !!node.flipH || !!node.flipV;
+	!!((node.rotation ?? 0) % 360) ||
+	!!node.flipH ||
+	!!node.flipV ||
+	(node.kind === 'group' && turnsCamera(node.scene3d));
 
 export class GroupMembers {
 	readonly #slots: { node: ShapeNode; box: PixelBox }[] = [];

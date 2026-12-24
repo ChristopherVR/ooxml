@@ -6,13 +6,13 @@ export interface ObjectModelLimits {
 	textLength: number;
 	/** Characters of all string arguments of one batch, apart from Base64 presentations. */
 	batchTextLength: number;
-	/** Characters of a Base64 presentation passed to `insertSlidesFromBase64`. */
+	/** Characters of a Base64 presentation passed to `insertSlidesFromBase64` or made by `exportAsBase64`. */
 	packageLength: number;
-	/** Characters of all Base64 presentations of one batch. */
+	/** Characters of all Base64 presentations passed in by one batch, and of all it exports. */
 	batchPackageLength: number;
 	/** Table cells one batch creates. */
 	createdCells: number;
-	/** Times one batch saves the working file, as reading the id of a new slide or inserting slides does. */
+	/** Times one batch saves a file, as the id of a new slide, inserting slides and an export do. */
 	saves: number;
 	/** Property values read by one batch; each cell of a table's `values` is one. */
 	loadedValues: number;

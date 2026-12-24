@@ -53,7 +53,7 @@ export const validGlueSettings = (value: unknown): value is number =>
 	((value as number) & ~VISIO_GLUE_MASK) === 0;
 
 /** The text of a DocumentSettings child as a non-negative integer, when it is one. */
-function setting(settings: Element | undefined, name: string): number | undefined {
+export function documentSetting(settings: Element | undefined, name: string): number | undefined {
 	const node = settings && children(settings, name)[0];
 	const text = node?.textContent?.trim() ?? attribute(node, 'V');
 	if (!text || !/^\d{1,9}$/.test(text)) return undefined;
@@ -68,11 +68,11 @@ function setting(settings: Element | undefined, name: string): number | undefine
 export function readVisioSnapGlue(document: Element): Partial<VisioSnapGlue> | undefined {
 	const settings = children(document, 'DocumentSettings')[0];
 	const result: Partial<VisioSnapGlue> = {};
-	const snap = setting(settings, 'SnapSettings');
+	const snap = documentSetting(settings, 'SnapSettings');
 	if (snap !== undefined) result.snapSettings = snap & VISIO_SNAP_MASK;
-	const glue = setting(settings, 'GlueSettings');
+	const glue = documentSetting(settings, 'GlueSettings');
 	if (glue !== undefined) result.glueSettings = glue & VISIO_GLUE_MASK;
-	const dynamic = setting(settings, 'DynamicGridEnabled');
+	const dynamic = documentSetting(settings, 'DynamicGridEnabled');
 	if (dynamic !== undefined) result.dynamicGrid = dynamic !== 0;
 	return Object.keys(result).length ? result : undefined;
 }

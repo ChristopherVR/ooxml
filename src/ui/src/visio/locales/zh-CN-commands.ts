@@ -20,6 +20,7 @@ export const zhCNCommands: Readonly<Record<string, string>> = {
 	'ShapeSheet of Document': '文档的 ShapeSheet',
 	'Shape Name': '形状名称',
 	Protection: '保护',
+	'Protect Document': '保护文档',
 	Ribbon: '功能区',
 	Clipboard: '剪贴板',
 	Paste: '粘贴',
@@ -402,7 +403,8 @@ export const zhCNCommands: Readonly<Record<string, string>> = {
 	'Web (150 ppi)': '网页 (150 ppi)',
 	'Email (96 ppi)': '电子邮件 (96 ppi)',
 	'Compressed the picture.': '已压缩图片。',
-	'Select an embedded PNG or JPEG picture.': '请选择嵌入的 PNG 或 JPEG 图片。',
+	'Select an embedded PNG, JPEG, GIF or TIFF picture.':
+		'请选择嵌入的 PNG、JPEG、GIF 或 TIFF 图片。',
 	'Compression requires a picture used only once.': '只能压缩使用一次的图片。',
 	'No automatic adjustment is needed for this picture.': '此图片无需自动调整。',
 	'The picture is already compressed at this resolution.': '此图片已按此分辨率压缩。',

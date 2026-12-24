@@ -10,6 +10,7 @@ import { readDataValidations } from './data-validations';
 import { readValidationExtensions } from '../validation-extensions';
 import { readConditionalExtensions } from '../conditional-extensions';
 import { parseDrawing } from './drawing';
+import { repairTurnedAnchors } from '../layout/turned-box';
 import { readEmbeddedDeclarations } from './local-object';
 import { attachFormControls } from './form-control';
 import { readNamedSheetViews } from './named-sheet-views';
@@ -292,6 +293,7 @@ function readWorksheet(
 				? readEmbeddedDeclarations(ctx.source, partName, oleObjects)
 				: undefined;
 			sheet.drawings = parseDrawing(ctx.source, target, (m) => ctx.warn(m), embedded);
+			repairTurnedAnchors(sheet);
 			if (oleObjects && embedded?.read.size) {
 				for (const item of embedded.read) oleObjects.removeChild(item.node);
 				if (elements(oleObjects).length)

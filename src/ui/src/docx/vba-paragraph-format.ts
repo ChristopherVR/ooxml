@@ -1,7 +1,7 @@
 import { closeHistory } from 'prosemirror-history';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
-import { alignFromJustification, type DocumentModel } from 'ooxml-core/docx';
+import { alignFromJustification, resolveStyleNumbering, type DocumentModel } from 'ooxml-core/docx';
 import { VbaHostError, type wordVbaHost } from 'ooxml-core/vba/run';
 import { paragraphAttrChanges, paragraphFormatOf, resolvedAttrs } from './paragraph-format';
 import { tableStyleAt } from './styled-paragraphs';
@@ -12,6 +12,7 @@ type Port = Required<
 >;
 type Span = Parameters<Port['paragraphFormat']>[0];
 type Patch = Parameters<Port['formatParagraph']>[1];
+type State = ReturnType<Port['paragraphFormat']>;
 type Body = ReturnType<typeof bodyStory>;
 
 function targets(doc: ProseMirrorNode, body: Body, { start, end }: Span, model: DocumentModel) {
@@ -52,14 +53,88 @@ function targets(doc: ProseMirrorNode, body: Body, { start, end }: Span, model: 
 
 type Entry = ReturnType<typeof targets>['entries'][number];
 
-function changes({ node, attrs }: Entry, patch: Patch) {
-	const { align, ...spacing } = patch;
+const twips = (points: number) => Math.round(points * 20);
+
+/** The indents in points. One that a list, `w:leftChars` or a right-to-left paragraph decides is
+ * left out, so that a macro meets an error and not a wrong number. */
+function indents({ node, attrs }: Entry, model: DocumentModel) {
+	if (attrs.direction === 'rtl' || byCharacters(node)) return {};
+	const own = node.attrs;
+	const numId =
+		own.numId ??
+		(model.paragraphStyles &&
+			resolveStyleNumbering(own.style ?? undefined, model.paragraphStyles)?.numId);
+	const { leftInches, rightInches, special, specialInches } = paragraphFormatOf(attrs);
+	const points = (inches: number) => Math.round(inches * 1440) / 20;
+	return {
+		rightPt: points(rightInches),
+		...((!numId || (own.indentStartTwips ?? own.indentLeftTwips) != null) && {
+			leftPt: points(leftInches),
+		}),
+		...((!numId || (own.firstLineTwips ?? own.hangingTwips) != null) && {
+			firstLinePt: points(special === 'hanging' ? -specialInches : specialInches),
+		}),
+	};
+}
+
+/** Indents counted in characters win over the ones in points. */
+function byCharacters(node: ProseMirrorNode) {
+	return /\b(?:left|right|start|end|firstLine|hanging)Chars\s*=/u.test(
+		String(node.attrs.sourceParagraphPropertiesXml ?? ''),
+	);
+}
+
+/** The attributes the Paragraph dialog cannot set: negative indents and a line rule alone. */
+function lineAndIndents({ node, attrs }: Entry, patch: Patch) {
+	const { lineRule, linePt, leftPt, rightPt, firstLinePt } = patch;
+	const out: Record<string, unknown> = {};
+	if (lineRule !== undefined || linePt !== undefined) {
+		// A distance and its rule are one setting: write the inherited half too.
+		out.lineSpacingRule =
+			lineRule === undefined
+				? (attrs.lineSpacingRule ?? 'auto')
+				: lineRule === 'exactly'
+					? 'exact'
+					: lineRule === 'atLeast'
+						? 'atLeast'
+						: 'auto';
+		out.lineSpacingTwips = linePt === undefined ? attrs.lineSpacingTwips || 240 : twips(linePt);
+	}
+	if (leftPt === undefined && rightPt === undefined && firstLinePt === undefined) return out;
+	if (attrs.direction === 'rtl' || byCharacters(node)) throw new VbaHostError(4605);
+	// An inherited logical indent would win over a physical one.
+	if (leftPt !== undefined)
+		out[attrs.indentStartTwips != null ? 'indentStartTwips' : 'indentLeftTwips'] = twips(leftPt);
+	if (rightPt !== undefined)
+		out[attrs.indentEndTwips != null ? 'indentEndTwips' : 'indentRightTwips'] = twips(rightPt);
+	if (firstLinePt !== undefined) {
+		// 0 is written, because it also ends the indent of a style or list.
+		out.firstLineTwips = firstLinePt < 0 ? null : twips(firstLinePt);
+		out.hangingTwips = firstLinePt < 0 ? twips(-firstLinePt) : null;
+	}
+	return out;
+}
+
+function changes(entry: Entry, patch: Patch) {
+	const { node, attrs } = entry;
+	const { align, beforePt, afterPt, keepNext, keepLines, pageBreakBefore, widowControl } = patch;
 	if (align === 'start' || align === 'end')
 		return {
 			align: alignFromJustification(align, attrs.direction === 'rtl'),
 			justification: align,
 		};
-	const out = paragraphAttrChanges(node, align ? { align } : spacing);
+	const out = {
+		...paragraphAttrChanges(node, {
+			...(align && { align }),
+			...(beforePt !== undefined && { beforePt }),
+			...(afterPt !== undefined && { afterPt }),
+			...(keepNext !== undefined && { keepNext }),
+			...(keepLines !== undefined && { keepLines }),
+			...(pageBreakBefore !== undefined && { pageBreakBefore }),
+			...(widowControl !== undefined && { widowControl }),
+		}),
+		...lineAndIndents(entry, patch),
+	};
 	if (align === 'justify') out.justification = 'both';
 	return out;
 }
@@ -75,16 +150,27 @@ export function documentParagraphFormat(
 		paragraphFormat(span, logical) {
 			const { doc } = live().state;
 			const { entries } = targets(doc, story(doc), span, model());
-			const values = entries.map(({ attrs }) => {
-				const { align, beforePt, afterPt } = paragraphFormatOf(attrs);
+			const values = entries.map((entry): State => {
+				const { attrs } = entry;
+				const format = paragraphFormatOf(attrs);
+				const { align, beforePt, afterPt, keepNext, keepLines, pageBreakBefore, widowControl } =
+					format;
 				const jc = attrs.justification;
 				const relative = jc === 'start' || jc === 'end' ? jc : !attrs.align ? 'start' : undefined;
-				return { align: logical && relative ? relative : align, beforePt, afterPt } as const;
+				return {
+					align: logical && relative ? relative : align,
+					...{ beforePt, afterPt, keepNext, keepLines, pageBreakBefore, widowControl },
+					lineRule: format.lineRule,
+					linePt: (Number(attrs.lineSpacingTwips) || 240) / 20,
+					...indents(entry, model()),
+				};
 			});
-			const first = values[0]!;
-			const common = <K extends keyof typeof first>(field: K) =>
-				values.every((v) => v[field] === first[field]) ? first[field] : null;
-			return { align: common('align'), beforePt: common('beforePt'), afterPt: common('afterPt') };
+			// Null where the paragraphs differ, and nothing where one of them cannot tell.
+			const common: Partial<Record<keyof State, unknown>> = {};
+			for (const key of Object.keys(values[0]!) as (keyof State)[])
+				if (values.every((v) => key in v))
+					common[key] = values.every((v) => v[key] === values[0]![key]) ? values[0]![key] : null;
+			return common as State;
 		},
 		formatParagraph(span, patch) {
 			const view = writable();

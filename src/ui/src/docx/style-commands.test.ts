@@ -3,7 +3,7 @@ import { createDocument, loadDocx, saveDocx, type DocumentModel } from 'ooxml-co
 import { redo, undo } from 'prosemirror-history';
 import { TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { DocxEditorElement, registerDocxEditor } from './index';
 import { commitStyleEdit, selectionStyle } from './style-commands';
 import { must, paragraphAt, tableAt } from './test-support';
@@ -140,7 +140,7 @@ it('creates a table style for the current table and restores its previous refere
 	expect(reopened.model.tableStyles?.styles.ReportTable?.paragraphFormatting?.align).toBe('center');
 });
 
-it('offers style creation from the gallery and modification from the Styles pane', () => {
+it('offers style creation from the gallery and modification from the Styles pane', async () => {
 	const { editor, current } = mount(textDocument());
 	const root = must(editor.shadowRoot);
 	const button = (parent: ParentNode, title: string) =>
@@ -150,7 +150,9 @@ it('offers style creation from the gallery and modification from the Styles pane
 					candidate.textContent?.trim() === title || candidate.getAttribute('aria-label') === title,
 			),
 		);
-	const dialog = () => must(root.querySelector('office-ui-dialog.dve-style-dialog'));
+	// Loaded with its first use.
+	const dialog = () =>
+		vi.waitFor(() => must(root.querySelector('office-ui-dialog.dve-style-dialog')));
 	const name = (element: ParentNode) =>
 		must(element.querySelector<HTMLInputElement>('[aria-label="Style name"]'));
 	button(root, 'More styles').click();
@@ -158,7 +160,7 @@ it('offers style creation from the gallery and modification from the Styles pane
 		root.querySelector('.styles-popover') ?? document.querySelector('.styles-popover'),
 	);
 	button(gallery, 'Create a Style').click();
-	const create = dialog();
+	const create = await dialog();
 	name(create).value = 'Callout';
 	button(create, 'OK').click();
 	expect(current().paragraphStyles?.styles.Callout?.name).toBe('Callout');
@@ -167,7 +169,7 @@ it('offers style creation from the gallery and modification from the Styles pane
 	const modifyButton = button(must(root.querySelector('.dve-styles-pane')), 'Modify Style');
 	modifyButton.focus();
 	modifyButton.click();
-	const modify = dialog();
+	const modify = await dialog();
 	expect(name(modify).value).toBe('Callout');
 	name(modify).value = 'Notice';
 	button(modify, 'OK').click();

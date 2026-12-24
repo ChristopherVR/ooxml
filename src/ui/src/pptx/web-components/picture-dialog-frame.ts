@@ -80,6 +80,17 @@ export function commitPicture(
 	return true;
 }
 
+/** The SVG that a picture is shown from. */
+export async function pictureSvgSource(
+	context: PictureDialogContext,
+	picture: PptxImageLikeElement,
+): Promise<Blob> {
+	const source =
+		picture.svgData || (picture.svgPath && (await context.state()?.loadImage?.(picture.svgPath)));
+	if (!source) throw new Error('Picture source is unavailable');
+	return localPictureBlob(source, context.signal, true);
+}
+
 export async function pictureSource(
 	context: PictureDialogContext,
 	picture: PptxImageLikeElement,

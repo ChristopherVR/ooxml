@@ -173,7 +173,11 @@ describe('powerPointViewer inside PptxI18nProvider', () => {
 		const general = () => dialog.categories.find((entry) => entry.id === 'general')?.label;
 		expect(general()).toBe('Allgemein');
 		active = 'fr';
+		const viewerRoot = container.querySelector<HTMLElement>('[data-pptx-theme-root]')!;
+		// The interface fonts follow the language (the theme's rule for CJK languages).
+		expect(viewerRoot.dataset.officeLanguage).toBe('de');
 		await rerender({ translate: catalogTranslate, locale: 'fr' });
+		expect(viewerRoot.dataset.officeLanguage).toBe('fr');
 		await act(async () => {
 			await dialog.updateComplete;
 		});

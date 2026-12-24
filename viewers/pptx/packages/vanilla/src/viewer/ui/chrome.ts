@@ -248,6 +248,8 @@ export function buildViewerChrome(
 	const regions = options.regions ?? NO_REGIONS;
 	const root = createEl(doc, 'div', 'pptxv');
 	root.setAttribute('data-pptx-theme-root', '');
+	// The interface fonts of the display language (the theme's CJK rule), not those of the slides.
+	root.dataset.officeLanguage = options.locale ?? 'en';
 	root.dataset.pptxEditorChrome = '';
 	root.tabIndex = 0;
 	root.setAttribute('role', 'region');

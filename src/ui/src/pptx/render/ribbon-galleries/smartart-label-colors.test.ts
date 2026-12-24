@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { loadOnDemand } from '../../on-demand-loader';
 import { preloadSmartArtBuiltinLayouts } from '../smartart-builtin-layouts';
 import { applyRibbonGalleryItem, buildRibbonGallery } from './gallery-registry';
+import { switchSmartArtLayoutData } from './smartart-gallery-patch';
 
 const themeColorMap = { accent4: '#AA5500', lt1: '#1E1E1E', dk1: '#F0F0F0', tx1: '#F0F0F0' };
 const frame = { x: 0, y: 0, width: 640, height: 360 };
@@ -54,6 +55,15 @@ beforeAll(async () => {
 describe('SmartArt panels in a deck whose light colour is dark', () => {
 	it('are in that colour after a layout pick', () => {
 		expect(panel(pick('smartArtLayouts', boxList, inserted))?.fillColor).toBe('#1E1E1E');
+	});
+
+	it('know that colour after a layout switch in the Format pane, and keep one of their own', () => {
+		const { smartArtData } = inserted as { smartArtData: PptxSmartArtData };
+		const light = (data: PptxSmartArtData, theme?: Record<string, string>) =>
+			switchSmartArtLayoutData(data, 'cycle', theme).themeLightColor;
+		expect(light(smartArtData, themeColorMap)).toBe('#1E1E1E');
+		expect(light({ ...smartArtData, themeLightColor: '#ABCDEF' }, themeColorMap)).toBe('#ABCDEF');
+		expect(light(smartArtData)).toBeUndefined();
 	});
 
 	it('are in that colour after text is converted', () => {

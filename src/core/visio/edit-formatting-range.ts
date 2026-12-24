@@ -5,7 +5,7 @@ import { effectiveFormattingRows } from './edit-style-admission';
 import { textRangeBoundary } from './edit-text-range-commands';
 import { fail } from './package-common';
 import { decodeVisioPlainText } from './plain-text';
-import { attribute, children } from './sheet';
+import { afterSections, attribute, children } from './sheet';
 
 type Section = 'Character' | 'Paragraph' | 'Tabs';
 const MARKER: Record<Section, 'cp' | 'pp' | 'tp'> = {
@@ -120,7 +120,7 @@ function splitSection(
 		if (!parent) {
 			parent = doc.createElementNS(shape.namespaceURI, 'Section');
 			parent.setAttribute('N', section);
-			shape.insertBefore(parent, text);
+			shape.insertBefore(parent, afterSections(shape));
 		}
 		const row = (local.get(index)?.cloneNode(true) ??
 			doc.createElementNS(shape.namespaceURI, 'Row')) as Element;

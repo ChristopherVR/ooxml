@@ -1,15 +1,23 @@
 import { correctEditedText, type TextReplacementOptions } from 'ooxml-core/text';
 import { canEditDiagram } from './controller';
 import { visioFontStack } from './font-stack';
-import type { VisioPage, VisioShape } from 'ooxml-core/visio';
+import type { VisioEdit, VisioPage, VisioShape } from 'ooxml-core/visio';
 import {
 	editErrorMessage,
 	isEditCancellation,
+	visioDraftShape,
+	visioFormatRange,
+	visioFormattedSpansShape,
+	type VisioFormattedSpan,
 	visioTextDraftEdit,
 	visioTextShape,
 } from 'ooxml-core/visio/ui';
 import type { ViewerController, ViewerState } from './controller';
 import type { TextEditOutcome } from './text-edit-outcome';
+import { TypedTextFormat, type TypedPatch } from './typed-text-format';
+
+export const TYPED_FORMAT_MESSAGE = 'The text you type next takes this format.';
+export const TYPED_FORMAT_REFUSED = 'The text was saved without the format chosen while typing.';
 
 export interface InlineTextSelection {
 	shapeId: string;
@@ -23,6 +31,9 @@ const FORMAT_KEYS: Readonly<Record<string, 'bold' | 'italic' | 'underline'>> = {
 	u: 'underline',
 };
 
+/** A local shape with several formatting runs keeps them when its text is edited. */
+const keepsRuns = (shape: VisioShape) => shape.masterId === undefined && shape.text.runs.length > 1;
+
 interface Session {
 	pageId: string;
 	shapeId: string;
@@ -31,6 +42,8 @@ interface Session {
 	generation: number;
 	document: ViewerState['document'];
 	group: SVGGElement | null;
+	/** Set while the edits that store the typed formats run, to the text they were made for. */
+	storing?: string;
 }
 
 /**
@@ -39,12 +52,14 @@ interface Session {
  * or selecting something else saves the change as one undoable edit (as in Visio, Esc keeps what
  * you typed); Enter starts a new line. Ribbon commands leave the editor open, and the draft
  * survives other edits to the same drawing. Character and paragraph commands format the selected
- * text. The editor is a plain textarea (`#edit-text`), so Insert Symbol, Field and Spelling work on
- * it, and it shows all of the text in one style until the edit ends.
+ * text, and a character command at the insertion point the text typed next. The editor is a plain
+ * textarea (`#edit-text`), so Insert Symbol, Field and Spelling work on it, and it shows all of
+ * the text in one style until the edit ends.
  */
 export class ViewerInlineText {
 	readonly input: HTMLTextAreaElement;
 	#session: Session | undefined;
+	#format: TypedTextFormat;
 	#request = 0;
 	#inflight: Promise<TextEditOutcome> | undefined;
 	/**
@@ -64,6 +79,7 @@ export class ViewerInlineText {
 		this.input.spellcheck = true;
 		this.input.hidden = true;
 		this.input.setAttribute('aria-label', 'Shape text');
+		this.#format = new TypedTextFormat(this.input);
 	}
 	/** The browser's spell checker underlines mistakes while editing (Options > Proofing). */
 	set spellcheck(value: boolean) {
@@ -79,6 +95,10 @@ export class ViewerInlineText {
 	onSelection: ((at: { x: number; y: number } | undefined) => void) | undefined;
 	/** Ctrl+B, Ctrl+I and Ctrl+U while typing. */
 	onFormat: ((property: 'bold' | 'italic' | 'underline') => void) | undefined;
+	/** Shift+F7 while typing. */
+	onThesaurus: (() => void) | undefined;
+	/** The format of the text typed next may have changed: the insertion point moved, or a command. */
+	onCaret: (() => void) | undefined;
 	get editing(): boolean {
 		return !!this.#session;
 	}
@@ -90,37 +110,131 @@ export class ViewerInlineText {
 				shapeId: session.shapeId,
 				start: this.input.selectionStart,
 				end: this.input.selectionEnd,
-				saved: this.input.value === session.initial,
+				saved: !this.#dirty(session),
 			}
 		);
 	}
-	/** The edit that stores what was typed so far, corrected, while the editor stays open. */
-	takeDraft(page: VisioPage) {
+	#dirty(session: Session): boolean {
+		return this.input.value !== session.initial || this.#format.waiting;
+	}
+	/** The character format chosen for the text typed next, over that of the character before it. */
+	get caretFormat(): TypedPatch | undefined {
+		return this.#session && this.#format.caret;
+	}
+	/** Give the text typed next a character format, and go back to typing. */
+	formatCaret(patch: TypedPatch): void {
+		if (!this.#session) return;
+		this.#format.choose(patch);
+		this.input.focus({ preventScroll: true });
+		this.announce(TYPED_FORMAT_MESSAGE);
+		this.onCaret?.();
+	}
+	/** `stored`, the shape being edited, with what was typed so far and its formats. */
+	draftShape(stored: VisioShape): VisioShape {
+		return this.#draftShape(stored, this.input.value, this.#format.spans);
+	}
+	#draftShape(stored: VisioShape, draft: string, spans: readonly VisioFormattedSpan[]) {
+		const ranges = !!stored.text.fields?.length || keepsRuns(stored);
+		const typed =
+			draft === stored.text.plainText
+				? stored
+				: visioDraftShape(
+						stored,
+						{ type: ranges ? 'replace-text-ranges' : 'replace-plain-text' },
+						draft,
+					);
+		return visioFormattedSpansShape(typed, spans);
+	}
+	/** The edits that store what was typed so far, corrected, while the editor stays open. */
+	takeDraft(page: VisioPage): VisioEdit[] | undefined {
 		const { input } = this;
 		const session = this.#session;
-		if (!session || input.value === session.initial) return undefined;
-		const at = [input.selectionStart, input.selectionEnd];
-		const text = correctEditedText(input.value, session.initial, this.autoCorrect, at);
+		if (!session || !this.#dirty(session)) return undefined;
+		const { text, spans, at } = this.#corrected(session, input.value, this.#format.spans, [
+			input.selectionStart,
+			input.selectionEnd,
+		]);
 		if (text !== input.value) {
 			input.value = text;
 			input.setSelectionRange(at[0]!, at[1]!);
+			this.#format.replace(spans);
 		}
-		return this.#draftEdit(page, session.shapeId, text);
+		const edits = this.#draftEdits(page, session.shapeId, text, spans);
+		session.storing = text;
+		return edits.length ? edits : undefined;
+	}
+	/** What was typed after AutoCorrect, with the formatted spans and `offsets` moved along. */
+	#corrected(
+		session: Session,
+		draft: string,
+		spans: readonly VisioFormattedSpan[],
+		offsets: number[] = [],
+	) {
+		const at = [...offsets, ...spans.flatMap(({ start, end }) => [start, end])];
+		const text = correctEditedText(draft, session.initial, this.autoCorrect, at);
+		const moved = spans.map(({ patch }, index) => ({
+			start: at[offsets.length + index * 2]!,
+			end: at[offsets.length + index * 2 + 1]!,
+			patch,
+		}));
+		return { text, at, spans: moved.filter(({ start, end }) => end > start) };
+	}
+	#draftEdits(
+		page: VisioPage,
+		shapeId: string,
+		draft: string,
+		spans: readonly VisioFormattedSpan[],
+	): VisioEdit[] {
+		const typed = this.#draftEdit(page, shapeId, draft);
+		const edits: VisioEdit[] = typed ? [typed] : [];
+		const stored = spans.length ? visioTextShape(page, shapeId) : undefined;
+		if (!stored) return edits;
+		const shape = this.#draftShape(stored, draft, []);
+		for (const { start, end, patch } of spans)
+			edits.push({
+				type: 'format-text',
+				pageId: page.id,
+				shapeId,
+				...patch,
+				range: visioFormatRange(shape, start, end),
+			});
+		return edits;
 	}
 	/** A local shape with several formatting runs keeps them: only the changed span is replaced.
 	 * Typing over a stencil shape's inherited text replaces it whole, as in Visio. */
 	#draftEdit(page: VisioPage, shapeId: string, draft: string) {
 		const shape = visioTextShape(page, shapeId);
-		const rich = !!shape && shape.masterId === undefined && shape.text.runs.length > 1;
-		return visioTextDraftEdit(page, shapeId, draft, rich ? { ranges: true } : {});
+		return visioTextDraftEdit(
+			page,
+			shapeId,
+			draft,
+			shape && keepsRuns(shape) ? { ranges: true } : {},
+		);
 	}
 	wire(): () => void {
 		const Abort = this.viewport.ownerDocument.defaultView?.AbortController ?? AbortController;
 		const events = new Abort();
 		const options = { signal: events.signal };
 		const input = this.input;
-		input.addEventListener('input', () => this.#layout(), options);
+		input.addEventListener(
+			'input',
+			() => {
+				this.#format.follow();
+				caret = input.selectionStart;
+				this.#layout();
+			},
+			options,
+		);
+		/** Where the insertion point was last seen; typing moves it without changing its format. */
+		let caret = -1;
 		const selection = () => {
+			if (this.#session && input.selectionStart === input.selectionEnd) {
+				this.#format.follow();
+				if (caret !== input.selectionStart) {
+					caret = input.selectionStart;
+					this.onCaret?.();
+				}
+			}
 			if (!this.onSelection) return;
 			if (input.selectionStart === input.selectionEnd) return this.onSelection(undefined);
 			const rect = input.getBoundingClientRect();
@@ -141,7 +255,10 @@ export class ViewerInlineText {
 					const property = FORMAT_KEYS[event.key.toLowerCase()];
 					if (!property || !this.onFormat) return;
 					event.preventDefault();
-					if (input.selectionStart !== input.selectionEnd) this.onFormat(property);
+					this.onFormat(property);
+				} else if (event.key === 'F7' && event.shiftKey && this.onThesaurus) {
+					event.preventDefault();
+					this.onThesaurus();
 				}
 			},
 			options,
@@ -206,12 +323,14 @@ export class ViewerInlineText {
 		this.viewport.dataset.textEditing = '';
 		this.#style(shape, state.zoom || 1);
 		this.input.value = typed ?? initial;
+		this.#format.reset();
 		this.input.hidden = false;
 		this.viewport.append(this.input);
 		this.#layout();
 		this.input.focus({ preventScroll: true });
 		const end = this.input.value.length;
 		this.input.setSelectionRange(end, end);
+		this.onCaret?.();
 		return true;
 	}
 	/** Save the draft as one edit; `focusCanvas` returns keyboard focus to the drawing. */
@@ -273,6 +392,8 @@ export class ViewerInlineText {
 	async #commit(focusCanvas: boolean): Promise<TextEditOutcome> {
 		const session = this.#session!;
 		const draft = this.input.value;
+		const unchanged = !this.#dirty(session);
+		const formats = this.#format.spans;
 		if (!this.controller.canEdit) {
 			this.#close();
 			return this.#outcome(
@@ -287,14 +408,13 @@ export class ViewerInlineText {
 		const page = state.document?.pages.find((item) => item.id === session.pageId);
 		if (!page || this.controller.sourceGeneration !== session.generation)
 			return this.#outcome('cancelled', { reason: 'stale-document', text: draft }, session);
-		if (draft === session.initial)
-			return this.#outcome('unchanged', { reason: 'same-text' }, session);
+		if (unchanged) return this.#outcome('unchanged', { reason: 'same-text' }, session);
 		const request = ++this.#request;
 		try {
-			const corrected = correctEditedText(draft, session.initial, this.autoCorrect);
-			const edit = this.#draftEdit(page, session.shapeId, corrected);
-			if (!edit) return this.#outcome('unchanged', { reason: 'same-text' }, session);
-			await this.controller.applyEdits([edit]);
+			const { text: corrected, spans } = this.#corrected(session, draft, formats);
+			const edits = this.#draftEdits(page, session.shapeId, corrected, spans);
+			if (!edits.length) return this.#outcome('unchanged', { reason: 'same-text' }, session);
+			await this.#store(edits, session);
 			// Another source took over while the edit ran: report it as the old document's.
 			if (this.controller.sourceGeneration !== session.generation)
 				return this.#outcome('cancelled', { reason: 'stale-document', text: draft }, session);
@@ -307,6 +427,23 @@ export class ViewerInlineText {
 			const message = editErrorMessage(error);
 			if (request === this.#request) this.announce(message);
 			return this.#outcome('refused', { reason: 'rejected', message, text: draft }, session);
+		}
+	}
+	/** Store the text with its formats, or alone where the shape refuses formats of its own. */
+	async #store(edits: VisioEdit[], session: Session): Promise<void> {
+		try {
+			await this.controller.applyEdits(edits);
+		} catch (error) {
+			const text = edits.filter((edit) => edit.type !== 'format-text');
+			if (
+				isEditCancellation(error) ||
+				!text.length ||
+				text.length === edits.length ||
+				this.controller.sourceGeneration !== session.generation
+			)
+				throw error;
+			await this.controller.applyEdits(text);
+			this.announce(TYPED_FORMAT_REFUSED);
 		}
 	}
 	/**
@@ -338,10 +475,15 @@ export class ViewerInlineText {
 			return;
 		}
 		if (state.document !== session.document) {
-			const dirty = this.input.value !== session.initial;
+			const typed = this.input.value;
+			const stored = session.storing === typed && shape.text.plainText === typed;
+			const dirty = !stored && this.#dirty(session);
 			session.document = state.document;
-			session.initial = shape.text?.plainText ?? '';
-			if (!dirty) this.input.value = session.initial;
+			session.initial = shape.text.plainText;
+			if (!dirty && session.initial !== typed) {
+				this.input.value = session.initial;
+				this.#format.reset();
+			} else if (!dirty) this.#format.replace([]);
 			session.group = this.viewport.querySelector<SVGGElement>(
 				`svg.paper [data-shape-id="${CSS.escape(shape.id)}"]`,
 			);
@@ -354,6 +496,8 @@ export class ViewerInlineText {
 			);
 			session.group?.setAttribute('data-editing-text', '');
 		}
+		// Edits that were refused left the typed formats waiting.
+		if (!state.edit.busy) delete session.storing;
 		// Redrawing the page replaces the canvas content, the editor with it: put it back as it was.
 		if (!this.input.isConnected) {
 			const { selectionStart, selectionEnd } = this.input;
@@ -366,8 +510,7 @@ export class ViewerInlineText {
 	}
 	/** Remember a typed draft that is being dropped so the next commit can hand its text back. */
 	#keepDraft(session: Session, reason: 'stale-document' | 'read-only'): void {
-		if (this.input.value !== session.initial)
-			this.#stale = { session, text: this.input.value, reason };
+		if (this.#dirty(session)) this.#stale = { session, text: this.input.value, reason };
 	}
 	#close(): void {
 		const session = this.#session;
@@ -377,7 +520,9 @@ export class ViewerInlineText {
 		delete this.viewport.dataset.textEditing;
 		this.input.hidden = true;
 		this.input.remove();
-		if (session && selected && !this.controller.destroyed) this.onSelection?.(undefined);
+		if (!session || this.controller.destroyed) return;
+		if (selected) this.onSelection?.(undefined);
+		this.onCaret?.();
 	}
 	/** Match the shape's text: family, size at this zoom, colour and alignment. */
 	#style(shape: VisioShape, zoom: number): void {

@@ -5,9 +5,10 @@
  *
  * @module render/notes/notes-page-objects
  */
-import { notesStandInLooseShape } from 'ooxml-core/pptx';
-import type { PageFrame, PptxElement, PptxSlide } from 'ooxml-core/pptx';
+import { isNotesTextBox, notesStandInLooseShape, notesTextBoxText } from 'ooxml-core/pptx';
+import type { PageFrame, PptxElement, PptxSlide, TextSegment } from 'ooxml-core/pptx';
 
+import { segmentsBodyText, spliceTextSegments, styleAtOffset } from '../html-text-paste';
 import type { NotesPageLayout } from './notes-page';
 
 export interface NotesPageObject {
@@ -16,8 +17,12 @@ export interface NotesPageObject {
 	/** Its text or alternative text, to tell it from the others. */
 	label: string;
 	frame: PageFrame;
-	/** A text box made in this view, whose text can still be typed. */
+	/** The text of a text box, where it can be typed. */
 	text?: string | undefined;
+	/** The size of that text in page pixels, when it has one of its own. */
+	fontSize?: number | undefined;
+	/** A text box with more than plain text in it, which typing would lose. */
+	isFixedText?: boolean | undefined;
 }
 
 /** `ooxml-core` writes an object with such an id into the file as a new one. */
@@ -27,6 +32,14 @@ const MIN_SIZE = 8;
 
 const roleOf = (element: PptxElement) => element.placeholderType?.toLowerCase();
 const textOf = (element: PptxElement) => ('text' in element && element.text) || '';
+
+function fontSizeOf(element: PptxElement): number | undefined {
+	if (!('textSegments' in element)) return undefined;
+	const size =
+		element.textSegments?.find(({ style }) => style.fontSize)?.style.fontSize ??
+		element.textStyle?.fontSize;
+	return size && Number.isFinite(size) && size > 0 ? size : undefined;
+}
 
 function placeholder(id: string, role: 'sldimg' | 'body'): PptxElement {
 	return {
@@ -64,7 +77,7 @@ export function notesPageObjects(slide: PptxSlide, layout: NotesPageLayout): Not
 		const shape = byId.get(element.id);
 		if (!shape) return [];
 		const { id, x, y, width, height } = element;
-		const text = id.startsWith(ADDED) && !roleOf(shape) ? textOf(shape) : undefined;
+		const text = id.startsWith(ADDED) && !roleOf(shape) ? textOf(shape) : notesTextBoxText(shape);
 		const alt = 'altText' in element ? element.altText : undefined;
 		return [
 			{
@@ -73,6 +86,8 @@ export function notesPageObjects(slide: PptxSlide, layout: NotesPageLayout): Not
 				label: alt || textOf(element) || id,
 				frame: { x, y, width, height },
 				text,
+				fontSize: text === undefined ? undefined : fontSizeOf(shape),
+				isFixedText: text === undefined && isNotesTextBox(shape),
 			},
 		];
 	});
@@ -136,9 +151,80 @@ export function addNotesPageTextBox(
 	return { shapes: [...shapes, box], id };
 }
 
-/** `slide.notesShapes` with the text of a box {@link addNotesPageTextBox} made. */
+/** Runs whose text from `start` on is `before`, with `text` there: what stays keeps its look. */
+function retypedRuns(
+	runs: readonly TextSegment[],
+	start: number,
+	before: string,
+	text: string,
+): TextSegment[] {
+	if (before === text) return [...runs];
+	const most = Math.min(before.length, text.length);
+	let head = 0;
+	while (head < most && before[head] === text[head]) head++;
+	let tail = 0;
+	while (head + tail < most && before.at(-1 - tail) === text.at(-1 - tail)) tail++;
+	const style = styleAtOffset(runs, start + head);
+	const added = text
+		.slice(head, text.length - tail)
+		.split('\n')
+		.flatMap((line, index): TextSegment[] => [
+			...(index > 0 ? [{ text: '\n', isParagraphBreak: true, style: { ...style } }] : []),
+			...(line ? [{ text: line, style: { ...style } }] : []),
+		]);
+	return spliceTextSegments(runs, start + head, start + before.length - tail, added);
+}
+
+/**
+ * The runs of a box with another text, paragraph by paragraph as the file is written: two words
+ * changed far apart leave the look of what stands between them.
+ */
+function runsWithText(
+	runs: readonly TextSegment[],
+	before: string,
+	text: string,
+): TextSegment[] | undefined {
+	if (segmentsBodyText(runs) !== before) return undefined;
+	const old = before.split('\n');
+	const lines = text.split('\n');
+	const most = Math.min(old.length, lines.length);
+	let head = 0;
+	while (head < most && old[head] === lines[head]) head++;
+	let tail = 0;
+	while (head + tail < most && old.at(-1 - tail) === lines.at(-1 - tail)) tail++;
+	const was = old.slice(head, old.length - tail);
+	const now = lines.slice(head, lines.length - tail);
+	const pairs = Math.min(was.length, now.length);
+	/** Where the paragraph `index` starts. */
+	const startOf = (index: number) =>
+		old.slice(0, index).reduce((sum, line) => sum + line.length + 1, 0);
+	const joined = (added: string[]) => added.map((line) => `\n${line}`).join('');
+	// From the end, so the places before stay where they are. First what is not one for one.
+	const end = head + pairs;
+	let next =
+		end > 0
+			? retypedRuns(runs, startOf(end) - 1, joined(was.slice(pairs)), joined(now.slice(pairs)))
+			: retypedRuns(
+					runs,
+					0,
+					was.map((line) => `${line}\n`).join(''),
+					now.map((line) => `${line}\n`).join(''),
+				);
+	for (let index = pairs - 1; index >= 0; index--) {
+		next = retypedRuns(next, startOf(head + index), was[index]!, now[index]!);
+	}
+	return next;
+}
+
+/** `slide.notesShapes` with the text of a box that {@link NotesPageObject.text} offers. */
 export function setNotesPageText(slide: PptxSlide, id: string, text: string): PptxElement[] {
-	return ownShapes(slide).map((shape) =>
-		shape.id === id ? ({ ...shape, text, textSegments: undefined } as PptxElement) : shape,
-	);
+	return ownShapes(slide).map((shape) => {
+		if (shape.id !== id) return shape;
+		const runs = 'textSegments' in shape ? shape.textSegments : undefined;
+		return {
+			...shape,
+			text,
+			textSegments: runs && runsWithText(runs, textOf(shape), text),
+		} as PptxElement;
+	});
 }

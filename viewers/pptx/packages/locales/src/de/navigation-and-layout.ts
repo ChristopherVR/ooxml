@@ -169,6 +169,8 @@ export const translations = {
 	'pptx.view.normal': 'Normal',
 	'pptx.view.presentationViews': 'Präsentationsansichten',
 	'pptx.view.notesPage': 'Notizenseite',
+	'pptx.notes.fixedTextBox':
+		'Dieses Textfeld enthält mehr als reinen Text (etwa einen Link, ein Feld, ein Aufzählungszeichen oder eine Formel). Der Text kann hier deshalb nicht geändert werden.',
 	'pptx.view.notesPageTooltip': 'Notizenseitenansicht: jede Folie über ihren Notizen',
 	'pptx.view.outlineView': 'Gliederungsansicht',
 	'pptx.view.outlineViewTooltip':

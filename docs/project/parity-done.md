@@ -1040,6 +1040,16 @@ An item here works within the scope it describes. It is not a claim of Office pa
       partly crosses, and move, resize or remove one that the band covers, as measured in Excel 16
       (`src/core/xlsx/edit/shift-hyperlinks.test.ts`).
 
+- [x] **P2** Worksheet shapes, text boxes, connectors and groups turned by 45 to 135 or 225 to 315
+      degrees keep their proportions. Excel saves their anchor with the width and height swapped
+      about the centre; the grid, moving, resizing, the size fields, grouping, the PDF export and
+      `.ods` follow that rule (`xlsx/layout/turned-box.ts`), and Arrange > Rotate, Ungroup, Ink to
+      Shape and opening an `.ods` write such anchors. A file an earlier release saved unswapped is
+      recognised by the size in the shape's own transform and corrected when it is read, unless
+      resized cells leave that in doubt. Pictures are not treated so, because no Excel measurement
+      of theirs is recorded. Tests: `xlsx/layout/turned-box.test.ts`,
+      `ui/src/xlsx/grid/shapes.test.ts`.
+
 ### Calculation
 
 - [x] **P2** A slow recalculation after an edit no longer holds the page: past 100 ms the engine
@@ -2814,6 +2824,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
       so 22 such tabs have one. The buttons of a group the user made show the KeyTip of their
       command. Which letter Word itself picks is not measured. Evidence:
       `src/ui/src/docx/ribbon-behavior.test.ts`.
+
+- [x] **P3** Every ribbon tab of Word has a KeyTip: Draw opens on D (Word's own key has two letters),
+      a tab the host adds (`ribbonAddIns`) on the letter it asks for or a free one of its name, with
+      KeyTips on its commands, and the contextual tabs without a letter of Word's on a free one
+      (`src/ui/src/docx/ribbon-behavior.test.ts`, 2026-12-24).
 
 - [x] **P2** File > Options > Quick Access Toolbar saves command selection and order, visibility,
       labels and placement above or below the ribbon on this device.

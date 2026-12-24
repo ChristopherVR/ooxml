@@ -7,6 +7,9 @@
  *   removes it; Ctrl+Shift+V pastes the text alone;
  * - a rich paste into a text box being edited is one Undo step, also after typing in the box
  *   (the typing stays as its own step, as in PowerPoint);
+ * - the ribbon's Paste button does the same while nothing was copied in the viewer, also into the
+ *   text box being edited, and says so when the browser refuses;
+ * - Cut and Paste take the whole selection, one Undo step each;
  * - copying a slide offers a picture of it (`image/png`) to other applications beside the
  *   package, rendered by the shared slide exporter in every binding.
  *
@@ -173,6 +176,60 @@ test('typing then a rich paste undoes the paste first and the typing next', asyn
 	await expect.poll(async () => (await modelOf(page, 'TARGET'))?.text).toBe('TARGETXY');
 	await pressShortcut(page, 'ControlOrMeta+z');
 	await expect.poll(async () => (await modelOf(page, 'TARGET'))?.text).toBe('TARGET');
+});
+
+const pasteButton = (page: Page) => page.locator('[data-ribbon-control="home.clipboard.paste"]');
+
+test('the Paste button pastes what another application copied', async ({ page }) => {
+	await loadDeck(page, TWO_SHAPES);
+	await writeHtmlClipboard(page, RICH_HTML, RICH_TEXT);
+	await pasteButton(page).click();
+	await expect(slideElements(page)).toHaveCount(3);
+	const model = await modelOf(page, 'Dot item');
+	expect(model?.runs.find((run) => run.text === 'Pasted')?.bold).toBe(true);
+
+	await elementWithText(page, 'TARGET').dblclick();
+	const editor = page.locator('[data-inline-editor]').first();
+	await expect(editor).toBeVisible();
+	await editor.press('ControlOrMeta+End');
+	await writeHtmlClipboard(page, 'plain', ' again');
+	await pasteButton(page).click();
+	await expect(editor).toContainText('TARGET again');
+	await editor.press('Escape');
+	await expect(slideElements(page)).toHaveCount(3);
+});
+
+test('the Paste button says so when the browser refuses the clipboard', async ({ page }) => {
+	await page.addInitScript(() => {
+		Object.defineProperty(Clipboard.prototype, 'read', {
+			value: () => Promise.reject(new DOMException('no', 'NotAllowedError')),
+		});
+	});
+	await loadDeck(page, TWO_SHAPES);
+	await pasteButton(page).click();
+	await expect(page.getByText(/did not let the presentation read the clipboard/u)).toBeVisible();
+	await expect(slideElements(page)).toHaveCount(2);
+});
+
+test('Cut and Paste take the whole selection, one Undo step each', async ({ page }) => {
+	await loadDeck(page, TWO_SHAPES);
+	await selectElement(page, elementWithText(page, 'SOURCE'));
+	await pressShortcut(page, 'ControlOrMeta+a');
+	await pressShortcut(page, 'ControlOrMeta+x');
+	await expect(slideElements(page)).toHaveCount(0);
+	await pressShortcut(page, 'ControlOrMeta+z');
+	await expect(slideElements(page)).toHaveCount(2);
+	await pressShortcut(page, 'ControlOrMeta+v');
+	await expect(slideElements(page)).toHaveCount(4);
+	for (const text of ['SOURCE', 'TARGET']) {
+		await expect(slideElements(page).filter({ hasText: text })).toHaveCount(2);
+	}
+	// Both copies are selected: Delete removes them and leaves the originals.
+	await pressShortcut(page, 'Delete');
+	await expect(slideElements(page)).toHaveCount(2);
+	await pressShortcut(page, 'ControlOrMeta+z');
+	await pressShortcut(page, 'ControlOrMeta+z');
+	await expect(slideElements(page)).toHaveCount(2);
 });
 
 test('copying a slide offers a picture of it to other applications', async ({ page }) => {

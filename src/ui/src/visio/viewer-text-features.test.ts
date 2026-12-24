@@ -204,7 +204,7 @@ it('inserts page and geometry fields that render as evaluated text and stay undo
 	view.dispose();
 });
 
-it('marks the proofing language, keeps Thesaurus disabled and starts Spelling in the editor', async () => {
+it('marks the proofing language, keeps Thesaurus disabled without a service and starts Spelling in the editor', async () => {
 	const view = await setup();
 	expect(view.button('thesaurus').disabled).toBe(true);
 	expect(view.button('thesaurus').title).toMatch(/No thesaurus dictionary/);

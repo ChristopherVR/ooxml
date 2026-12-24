@@ -5,7 +5,7 @@
 	 * their library galleries, indent, alignment, line spacing, text direction and
 	 * columns. List state comes from semantic paragraph bullets; the rest shows the
 	 * paragraphs being edited, or all of them. Every edit goes through
-	 * `EditorState.patchSelected`; gallery picks go through the ribbon gallery host.
+	 * `EditorState.patchSelectedText` (a list button formats the primary element only); gallery picks go through the ribbon gallery host.
 	 */
 	import type { TextStyle } from 'pptx-viewer-core';
 	import { hasTextProperties } from 'pptx-viewer-core';
@@ -66,7 +66,7 @@
 			return;
 		}
 		const apply = (patch: Parameters<EditorState['patchSelected']>[0]): void =>
-			editor.patchSelected(patch);
+			editor.patchSelectedText(patch);
 		switch (id) {
 			case 'home.paragraph.bullets':
 			case 'home.paragraph.numbering': {
@@ -79,7 +79,7 @@
 					return;
 				}
 				const kind = id === 'home.paragraph.bullets' ? 'bullet' : 'numbered';
-				apply((current, snapshot) =>
+				editor.patchSelected((current, snapshot) =>
 					toggleListTypePatch(current, kind, snapshot, {
 						listConversionScope: editor.listConversionScope,
 					}),

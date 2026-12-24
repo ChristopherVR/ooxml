@@ -83,7 +83,8 @@ describe('inspector panel theme colour swatch grid (W3-G2)', () => {
 
 describe('inspector panel text effects', () => {
 	it('mounts Text Effects in the Font section before 3-D text; text options go to Paragraph', () => {
-		const mount = '<pptx-text-effects-panel [element]="el()" (patch)="onPatch($event)" />';
+		const mount =
+			'<pptx-text-effects-panel [element]="characterElement()" (patch)="onPatch($event)" />';
 		expect(source).toContain(mount);
 		expect(source).toContain('TextEffectsPanelComponent,');
 		const font = source.indexOf('pptxFormatSection="font"');

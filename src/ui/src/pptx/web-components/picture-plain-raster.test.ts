@@ -1,8 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { canProcessPictureRaster } from './picture-ribbon-state';
-import { usablePicture } from './picture-plain-raster';
+import {
+	AnimatedPictureError,
+	stillPicture,
+	svgPictureSize,
+	usablePicture,
+} from './picture-plain-raster';
 
+const rasterizeSvg = vi.hoisted(() => vi.fn());
+vi.mock('../../picture-svg', () => ({ rasterizeSvg }));
 vi.mock('./picture-worker-client', () => ({
 	pictureDataUrl: async (blob: Blob) => `data:${blob.type}`,
 }));
@@ -56,6 +63,30 @@ describe('usablePicture', () => {
 		expect(await usablePicture(new Blob([bytes]), false, signal)).toHaveProperty('png');
 	});
 
+	it('takes an SVG together with a PNG of it, also one that its type does not name', async () => {
+		rasterizeSvg.mockResolvedValue({ png: new Uint8Array([1, 2]), width: 30, height: 20 });
+		const text = '<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg"/>';
+		for (const type of ['image/svg+xml', '']) {
+			const usable = await usablePicture(new Blob([text], { type }), false, signal);
+			expect(usable).toMatchObject({ svg: 'data:image/svg+xml' });
+			expect('png' in usable && [usable.png.type, usable.png.size]).toEqual(['image/png', 2]);
+		}
+		expect(await svgPictureSize(new Blob([text]))).toEqual({ width: 30, height: 20 });
+		rasterizeSvg.mockRejectedValue(new Error('damaged'));
+		await expect(usablePicture(new Blob(['<html/>']), false, signal)).rejects.toThrow(/damaged/u);
+	});
+
+	it('turns a still GIF of the slide into a PNG, and refuses to stop a moving one', async () => {
+		decoder(4, 4);
+		const frame = [0x2c, 0, 0, 0, 0, 4, 0, 4, 0, 0, 2, 1, 0, 0];
+		const picture = (...frames: number[][]) =>
+			new Blob([
+				new Uint8Array([71, 73, 70, 56, 57, 97, 4, 0, 4, 0, 0, 0, 0, ...frames.flat(), 0x3b, 0, 0]),
+			]);
+		expect((await stillPicture(picture(frame), signal)).type).toBe('image/png');
+		await expect(stillPicture(picture(frame, frame), signal)).rejects.toThrow(AnimatedPictureError);
+	});
+
 	it('leaves other files to the picture worker', async () => {
 		const file = new Blob([new Uint8Array(40)]);
 		expect(await usablePicture(file, false, signal)).toEqual({ png: file });
@@ -63,15 +94,29 @@ describe('usablePicture', () => {
 });
 
 describe('canProcessPictureRaster', () => {
-	it('measures a GIF but does not process it, also one chosen in this session', () => {
+	it('processes a GIF, also one chosen in this session', () => {
 		const base = { id: 'p', type: 'picture' as const, x: 0, y: 0, width: 1, height: 1 };
 		const loaded = { ...base, imagePath: 'ppt/media/image1.gif' };
 		const chosen = { ...base, imageDataEdited: true, imageData: 'data:image/gif;base64,AAAA' };
 		for (const picture of [loaded, chosen]) {
+			expect(canProcessPictureRaster(picture)).toBe(true);
+		}
+		expect(canProcessPictureRaster({ ...base, imagePath: 'ppt/media/image1.emf' }, true)).toBe(
+			false,
+		);
+	});
+
+	it('only measures an SVG, and only one of the file or chosen here', () => {
+		const base = { id: 'p', type: 'picture' as const, x: 0, y: 0, width: 1, height: 1 };
+		const png = { ...base, imagePath: 'ppt/media/image1.png' };
+		for (const picture of [
+			{ ...png, svgPath: 'ppt/media/image1.svg' },
+			{ ...png, svgData: 'data:image/svg+xml;base64,AAAA' },
+		]) {
 			expect(canProcessPictureRaster(picture)).toBe(false);
 			expect(canProcessPictureRaster(picture, true)).toBe(true);
 		}
-		expect(canProcessPictureRaster({ ...base, imagePath: 'ppt/media/image1.emf' }, true)).toBe(
+		expect(canProcessPictureRaster({ ...png, svgPath: 'https://example.com/a.svg' }, true)).toBe(
 			false,
 		);
 	});

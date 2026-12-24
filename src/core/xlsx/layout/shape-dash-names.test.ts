@@ -12,6 +12,12 @@ describe('xlsx shape stroke dash names', () => {
 		expect(strokeOf('dash').dash).toBeTypeOf('string');
 	});
 
+	it('draws the dashes and spaces the shape gives itself', () => {
+		const customDash = [{ dash: 500_000, space: 200_000 }];
+		const custom = shapeStroke({ line: { widthEmu: 19_050, customDash } } as never, 1);
+		expect(custom.dash).toBe('10 4');
+	});
+
 	for (const name of PROTOTYPE_NAMES) {
 		it(`reads ${name} like an unknown dash name`, () => {
 			expect(strokeOf(name)).toEqual(strokeOf('notADash'));

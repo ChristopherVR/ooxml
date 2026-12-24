@@ -8,7 +8,7 @@ import {
 	COMMENT_PICTURE as PICTURE,
 	commentText as text,
 } from './test-support/comment-content-fixture';
-import { editCommentText } from './ui/comment-commands';
+import { editCommentText, replyToComment } from './ui/comment-commands';
 import { checkedComments } from './ui/comment-history';
 
 const LINKS = { rId7: 'https://example.com/a', rId8: 'javascript:alert(1)' };
@@ -120,6 +120,34 @@ describe('formatting in a comment', () => {
 		const [first, second] = (await loadDocx(saved)).model.comments!;
 		expect(first).toMatchObject({ text: 'old', resolved: true });
 		expect(second).toMatchObject({ parentId: first!.id, displayRuns: reply.displayRuns });
+	});
+
+	it('is written for a new reply with a link, and only when it is that of its text', async () => {
+		const loaded = await loadDocx(await docx(`<w:p>${text('old')}</w:p>`));
+		const comments = loaded.model.comments!;
+		const runs = [
+			{ text: 'see ' },
+			{ text: 'this', link: 'https://example.com/b', italic: true, onclick: 'x' },
+			{ text: '\nand', bold: true },
+		];
+		const answered = replyToComment(
+			comments,
+			comments[0]!.id,
+			'Ada',
+			'see this\nand',
+			undefined,
+			runs,
+		);
+		const [, reply] = (await loadDocx(await loaded.save({ ...loaded.model, comments: answered })))
+			.model.comments!;
+		expect(reply!.text).toBe('see this\nand');
+		expect(plain(reply!.displayRuns)).toEqual([
+			{ text: 'see ' },
+			expect.objectContaining({ text: 'this', link: 'https://example.com/b', italic: true }),
+			{ text: 'and', bold: true },
+		]);
+		const other = replyToComment(comments, comments[0]!.id, 'Ada', 'other', undefined, runs);
+		expect(other[1]).not.toHaveProperty('displayRuns');
 	});
 });
 

@@ -1902,8 +1902,9 @@ Review > Spelling (F7) sélectionne la première forme de texte de la page (ou c
 ouvre l'éditeur de texte de la forme avec la vérification orthographique native du navigateur
 (`spellcheck`) ; aucun dictionnaire n'est intégré et les autres formes ne sont pas parcourues
 automatiquement. Review > Language marque le texte des formes sélectionnées avec une
-langue de vérification (Char.LangID). Thesaurus reste désactivé : aucun dictionnaire de synonymes n'est
-intégré.
+langue de vérification (Char.LangID). Review > Thesaurus propose des synonymes lorsque l'application
+hôte fournit `customization.proofing.thesaurus` ; sinon la commande reste désactivée, car aucun
+dictionnaire de synonymes n'est intégré.
 
 ## Remplacement de texte riche et noyau de taille de page fixe, 2026-10-09 {#rich-text-replacement-and-fixed-page-size-core-2026-10-09}
 

@@ -24,7 +24,12 @@ import {
 	visioOrgDeletePosition,
 	visioOrgDropPosition,
 } from './org-chart-edit';
-import { visioOrgImportEdits, visioOrgPeople, type VisioOrgPerson } from './org-chart-import';
+import {
+	visioOrgColumns,
+	visioOrgImportEdits,
+	visioOrgPeople,
+	type VisioOrgPerson,
+} from './org-chart-import';
 import { planOrgLayout, visioOrgReLayout } from './org-chart-layout';
 import { createTemplateVsdx } from './templates';
 let templateBytes: Promise<Uint8Array> | undefined;
@@ -305,6 +310,28 @@ describe('org chart', () => {
 			rows: [],
 		});
 		expect(none).toBe('The sheet has no people.');
+	});
+
+	it('reads people from columns the user chose, with or without a title', () => {
+		const table = {
+			columns: ['Nom', 'Responsable', 'Poste', 'Type'].map((name) => ({
+				name,
+				label: name,
+				type: 'string' as const,
+			})),
+			rows: [
+				['Ada', '', 'PDG', ''],
+				['Bo', 'Ada', 'DAF', 'Assistant'],
+			],
+		};
+		const guess = visioOrgColumns(table);
+		expect(guess).toMatchObject({ name: -1, title: -1, reportsTo: -1, type: 3 });
+		expect(visioOrgPeople(table)).toMatch(/^The sheet needs a Name, a Title, a Reports To/);
+		expect(visioOrgPeople(table, { ...guess, name: 0, reportsTo: 1 })).toEqual([
+			{ name: 'Ada', title: '', reportsTo: '' },
+			{ name: 'Bo', title: '', reportsTo: 'Ada', assistant: true },
+		]);
+		expect(visioOrgPeople(table, { ...guess, name: 0 })).toMatch(/a Reports To column/);
 	});
 
 	it('imports a manager cycle without hanging and keeps every person', async () => {

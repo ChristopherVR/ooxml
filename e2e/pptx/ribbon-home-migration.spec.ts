@@ -43,6 +43,12 @@ test.describe('Home clipboard', () => {
 	});
 
 	test('gates actions on the selection and the clipboard', async ({ page }) => {
+		// A browser that lets a page read the clipboard always offers Paste.
+		await page.addInitScript(() => {
+			for (const name of ['read', 'readText']) {
+				Object.defineProperty(Clipboard.prototype, name, { value: undefined });
+			}
+		});
 		await openHome(page);
 		await expect(control(page, 'home.clipboard.copy')).toBeDisabled();
 		await expect(control(page, 'home.clipboard.cut')).toBeDisabled();

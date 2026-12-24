@@ -4,6 +4,7 @@ import { metadata } from './metadata';
 import { shapeMetadata, type VisioMetadataBudget } from './shape-metadata';
 import { visioShapeStructure } from './shape-structure';
 import { shapeLayers, type LayerBudget } from './layers';
+import { VISIO_METADATA_TEXT_LIMIT } from './edit-metadata-commands';
 import { VISIO_LOCK_CELLS, VISIO_LOCKS } from './shape-locks';
 import { layerPaintSheet } from './layer-paint';
 import type { VisioLayer, VisioShape } from './model';
@@ -116,6 +117,7 @@ function mergeShape(base: RawShape, local: RawShape, context: ShapeContext): Raw
 		...mergeSheets(base, local),
 		attributes: new Map([...base.attributes, ...local.attributes]),
 		...((local.text ?? base.text) ? { text: local.text ?? base.text } : {}),
+		...(base.data || local.data ? { data: { ...base.data, ...local.data } } : {}),
 		children: inherited,
 		foreign: local.foreign || base.foreign,
 	};
@@ -370,6 +372,7 @@ export function normalizeShapes(
 				},
 				layerIds: membership.layerIds,
 				...shapeLocks(sheet),
+				...specialOf(sheet, shape.data),
 				children: normalizeShapes(shape.children, context, depth + 1, stack, toPage),
 				...(masterId === undefined ? {} : { masterId }),
 				...(shape.foreignVector
@@ -438,6 +441,22 @@ function pictureAdjustment(sheet: Parameters<typeof visioShapeStructure>[0], rep
 function structureOf(sheet: Parameters<typeof visioShapeStructure>[0]) {
 	const structure = visioShapeStructure(sheet);
 	return structure ? { structure } : {};
+}
+
+/** The texts of the Shape Name dialog. One too long to edit there is left out. */
+function specialOf(sheet: Sheet, data: RawShape['data']): Pick<VisioShape, 'special'> {
+	const cell = (name: string) => {
+		const found = sheet.cells.get(name);
+		return found?.error === undefined ? found?.value : undefined;
+	};
+	const texts = [
+		['data1', data?.[1]],
+		['data2', data?.[2]],
+		['data3', data?.[3]],
+		['help', cell('HelpTopic')],
+		['copyright', cell('Copyright')],
+	].filter(([, value]) => value && value.length <= VISIO_METADATA_TEXT_LIMIT);
+	return texts.length ? { special: Object.fromEntries(texts) } : {};
 }
 
 function shapeLocks(sheet: Parameters<typeof visioShapeStructure>[0]) {

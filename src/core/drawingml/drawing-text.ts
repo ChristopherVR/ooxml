@@ -22,7 +22,10 @@ function parseSpacing(parent: XmlElement | undefined): DrawingTextSpacing | unde
 	return undefined;
 }
 
-function parseProperties(properties: XmlElement | undefined): Omit<DrawingTextRun, 'text'> {
+function parseProperties(
+	properties: XmlElement | undefined,
+	strikes: boolean,
+): Omit<DrawingTextRun, 'text'> {
 	const parsed: Omit<DrawingTextRun, 'text'> = {};
 	const size = Number.parseInt(properties?.getAttribute('sz') ?? '', 10);
 	if (Number.isFinite(size)) parsed.sizePt = size / 100;
@@ -36,6 +39,8 @@ function parseProperties(properties: XmlElement | undefined): Omit<DrawingTextRu
 	if (italic !== undefined) parsed.italic = italic;
 	const underline = properties?.getAttribute('u');
 	if (underline) parsed.underline = underline !== 'none';
+	const strike = strikes ? properties?.getAttribute('strike') : undefined;
+	if (strike) parsed.strike = strike !== 'noStrike';
 	const color = parseDrawingColorIn(first(properties, 'solidFill', NS.a));
 	if (color) parsed.color = color;
 	const typeface = first(properties, 'latin', NS.a)?.getAttribute('typeface');
@@ -43,22 +48,22 @@ function parseProperties(properties: XmlElement | undefined): Omit<DrawingTextRu
 	return parsed;
 }
 
-function parseRun(run: XmlElement): DrawingTextRun {
+function parseRun(run: XmlElement, strikes: boolean): DrawingTextRun {
 	return {
 		text: run.localName === 'br' ? '\n' : (first(run, 't', NS.a)?.textContent ?? ''),
-		...parseProperties(first(run, 'rPr', NS.a)),
+		...parseProperties(first(run, 'rPr', NS.a), strikes),
 	};
 }
 
-function parseParagraph(paragraph: XmlElement): DrawingTextParagraph {
+function parseParagraph(paragraph: XmlElement, strikes: boolean): DrawingTextParagraph {
 	const runs: DrawingTextRun[] = [];
 	// Fields show cached text in their original position, and breaks retain their line boundary.
 	for (const child of elements(paragraph))
 		if (child.namespaceURI === NS.a && ['r', 'fld', 'br'].includes(child.localName))
-			runs.push(parseRun(child));
+			runs.push(parseRun(child, strikes));
 	const properties = first(paragraph, 'pPr', NS.a);
 	const align = properties?.getAttribute('algn');
-	const defaults = parseProperties(first(properties, 'defRPr', NS.a));
+	const defaults = parseProperties(first(properties, 'defRPr', NS.a), strikes);
 	const lineSpacing = parseSpacing(first(properties, 'lnSpc', NS.a));
 	const spaceBefore = parseSpacing(first(properties, 'spcBef', NS.a));
 	const spaceAfter = parseSpacing(first(properties, 'spcAft', NS.a));
@@ -72,11 +77,17 @@ function parseParagraph(paragraph: XmlElement): DrawingTextParagraph {
 	};
 }
 
-/** Reads a text body: anchor, insets and the runs of every paragraph. */
-export function parseDrawingTextBody(body: XmlElement | undefined): DrawingTextBody | undefined {
+/**
+ * Reads a text body: anchor, insets and the runs of every paragraph. `strikes` asks for struck text
+ * too, which the chart and diagram models do not hold.
+ */
+export function parseDrawingTextBody(
+	body: XmlElement | undefined,
+	strikes = false,
+): DrawingTextBody | undefined {
 	if (!body) return undefined;
 	const properties = first(body, 'bodyPr', NS.a);
-	const paragraphs = children(body, 'p', NS.a).map(parseParagraph);
+	const paragraphs = children(body, 'p', NS.a).map((p) => parseParagraph(p, strikes));
 	const result: DrawingTextBody = {
 		paragraphs,
 		text: paragraphs.map((paragraph) => paragraph.runs.map((run) => run.text).join('')).join('\n'),

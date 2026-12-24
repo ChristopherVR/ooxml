@@ -21,9 +21,9 @@ describe('Vue copy writes the system clipboard', () => {
 			['b', box('b', 'Beta')],
 		]);
 		const clipboard = useElementClipboard({
-			findSlideElement: (id) => elements.get(id),
-			addElement: vi.fn(),
-			removeElement: vi.fn(),
+			getSlideElements: () => [...elements.values()],
+			addElements: vi.fn(),
+			removeElements: vi.fn(),
 			selectedElementIds: ref(['a', 'b']),
 			rasterize: vi.fn(async () => null),
 		});

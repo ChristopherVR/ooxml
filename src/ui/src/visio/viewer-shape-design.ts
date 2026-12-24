@@ -18,7 +18,7 @@ export function shapeDesignTargets(state: ViewerState): VisioShape[] {
 	return shapes.some((shape) => !shape) ? [] : (shapes as VisioShape[]);
 }
 
-/** Developer > Shape Name and Protection. The dialogs and their wording load when first opened. */
+/** Developer > Shape Name, Protection and Protect Document. The dialogs and their wording load when first opened. */
 export class ViewerShapeDesign {
 	#dialogs: ShapeDesignDialogs | undefined;
 	#closed = 0;
@@ -45,6 +45,7 @@ export class ViewerShapeDesign {
 	}
 	#available(state: ViewerState, kind: VisioShapeDesignKind): boolean {
 		if (!canEditDiagram(state) || state.loading || state.edit.busy) return false;
+		if (kind === 'document') return true;
 		const count = shapeDesignTargets(state).length;
 		return kind === 'name' ? count === 1 : count > 0;
 	}
@@ -53,6 +54,7 @@ export class ViewerShapeDesign {
 		for (const [id, kind] of [
 			['shape-name', 'name'],
 			['shape-protection', 'protection'],
+			['document-protection', 'document'],
 		] as const) {
 			const button = this.root.querySelector<RibbonCommand>(`[command="${id}"]`);
 			if (button) button.disabled = !this.#available(state, kind);

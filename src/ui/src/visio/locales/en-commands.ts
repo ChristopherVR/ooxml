@@ -20,6 +20,7 @@ export const enCommands: Readonly<Record<string, string>> = {
 	'ShapeSheet of Document': 'ShapeSheet of Document',
 	'Shape Name': 'Shape Name',
 	Protection: 'Protection',
+	'Protect Document': 'Protect Document',
 	Ribbon: 'Ribbon',
 	Clipboard: 'Clipboard',
 	Paste: 'Paste',
@@ -403,7 +404,8 @@ export const enCommands: Readonly<Record<string, string>> = {
 	'Web (150 ppi)': 'Web (150 ppi)',
 	'Email (96 ppi)': 'Email (96 ppi)',
 	'Compressed the picture.': 'Compressed the picture.',
-	'Select an embedded PNG or JPEG picture.': 'Select an embedded PNG or JPEG picture.',
+	'Select an embedded PNG, JPEG, GIF or TIFF picture.':
+		'Select an embedded PNG, JPEG, GIF or TIFF picture.',
 	'Compression requires a picture used only once.':
 		'Compression requires a picture used only once.',
 	'No automatic adjustment is needed for this picture.':

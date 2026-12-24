@@ -11,6 +11,8 @@ export interface PlainRasterHeader {
 	type: 'image/gif' | 'image/bmp' | 'image/webp';
 	width: number;
 	height: number;
+	/** The picture has more than one frame. */
+	animated?: true;
 }
 
 const FOUR = (text: string): number =>
@@ -33,15 +35,36 @@ function webpSize(bytes: DataView): [number, number] | undefined {
 	}
 }
 
+/** Whether a GIF has a second frame; a file cut short counts as the frames before the cut. */
+function gifMoves(bytes: DataView): boolean {
+	const byte = (at: number) => (at < bytes.byteLength ? bytes.getUint8(at) : 0);
+	const colorTable = (flags: number) => (flags & 0x80 ? 6 << (flags & 7) : 0);
+	let at = 13 + colorTable(byte(10));
+	let frames = 0;
+	while (at < bytes.byteLength) {
+		const block = byte(at);
+		if (block === 0x2c) {
+			if (++frames > 1) return true;
+			at += 11 + colorTable(byte(at + 9));
+		} else if (block === 0x21) at += 2;
+		else break;
+		while (byte(at)) at += byte(at) + 1;
+		at++;
+	}
+	return false;
+}
+
 /** `undefined` for another format, and for a picture over the limits of the picture commands. */
 export function readPlainRasterHeader(buffer: ArrayBuffer): PlainRasterHeader | undefined {
 	if (buffer.byteLength < 30 || buffer.byteLength > MAX_PICTURE_EDIT_BYTES) return undefined;
 	const bytes = new DataView(buffer);
 	let type: PlainRasterHeader['type'];
 	let size: [number, number] | undefined;
+	let animated = false;
 	if (bytes.getUint32(0) === FOUR('GIF8')) {
 		type = 'image/gif';
 		size = [bytes.getUint16(6, true), bytes.getUint16(8, true)];
+		animated = gifMoves(bytes);
 	} else if (bytes.getUint16(0) === 0x424d) {
 		type = 'image/bmp';
 		size =
@@ -52,10 +75,11 @@ export function readPlainRasterHeader(buffer: ArrayBuffer): PlainRasterHeader | 
 	} else if (bytes.getUint32(0) === FOUR('RIFF') && bytes.getUint32(8) === FOUR('WEBP')) {
 		type = 'image/webp';
 		size = webpSize(bytes);
+		animated = bytes.getUint32(12) === FOUR('VP8X') && (bytes.getUint8(20) & 2) !== 0;
 	} else {
 		return undefined;
 	}
 	return size && canEditRasterDimensions(...size)
-		? { type, width: size[0], height: size[1] }
+		? { type, width: size[0], height: size[1], ...(animated && { animated }) }
 		: undefined;
 }

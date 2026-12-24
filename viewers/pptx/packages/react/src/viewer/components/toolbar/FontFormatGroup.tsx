@@ -1,4 +1,9 @@
-import { fontHomeControls, nextToggleValue, textFontSizePtToPx } from 'ooxml-ui/pptx';
+import {
+	describeFontSizeStep,
+	fontHomeControls,
+	nextToggleValue,
+	textFontSizePtToPx,
+} from 'ooxml-ui/pptx';
 import type { RibbonHomeIntent } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxThemeColorRef, TextStyle } from 'pptx-viewer-core';
 import React, { useCallback, useMemo } from 'react';
@@ -127,12 +132,15 @@ export function FontFormatGroup(p: FontFormatGroupProps): React.ReactElement {
 					onUpdateTextStyle(shadow ? TEXT_SHADOW_OFF : TEXT_SHADOW_ON);
 					break;
 				case 'home.font.increaseFontSize':
-					onUpdateTextStyle({ fontSize: current + delta });
+					onUpdateTextStyle(describeFontSizeStep({ fontSize: current + delta }, (pt) => pt + 2));
 					break;
 				case 'home.font.decreaseFontSize':
-					onUpdateTextStyle({
-						fontSize: Math.max(textual ? textFontSizePtToPx(1) : 1, current - delta),
-					});
+					onUpdateTextStyle(
+						describeFontSizeStep(
+							{ fontSize: Math.max(textual ? textFontSizePtToPx(1) : 1, current - delta) },
+							(pt) => pt - 2,
+						),
+					);
 					break;
 				case 'home.font.clearFormatting':
 					onUpdateTextStyle({

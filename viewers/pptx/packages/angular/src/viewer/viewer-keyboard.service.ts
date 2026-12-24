@@ -68,7 +68,7 @@ interface KeyboardHost {
 	 * the other four bindings, instead of only ever firing off a selection.
 	 */
 	readonly isEditingText?: () => boolean;
-	/** The single selected element, the target of every text/format command. */
+	/** The primary selected element, where a text command starts; the rest of the selection follows. */
 	readonly selectedElement?: () => PptxElement | null;
 }
 

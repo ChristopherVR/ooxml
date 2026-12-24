@@ -1,4 +1,4 @@
-import { createLiveFont, createLiveParagraphs } from 'ooxml-ui/pptx';
+import { createLiveCharacters, createLiveFont, createLiveParagraphs } from 'ooxml-ui/pptx';
 import type { HomeFont, HomeFontSubject } from 'ooxml-ui/pptx';
 import type { PptxElement, TextStyle } from 'pptx-viewer-core';
 import { getContext, setContext } from 'svelte';
@@ -16,6 +16,18 @@ export function liveParagraphStyle(): (
 	return (element) => {
 		track();
 		return paragraphs.style(element);
+	};
+}
+
+/** Reads the format of the words that were selected when the user went to the Format pane, or of all. */
+export function liveCharacterStyle(): (
+	element: PptxElement | null | undefined,
+) => TextStyle | undefined {
+	const characters = createLiveCharacters();
+	const track = createSubscriber((update) => characters.subscribe(update));
+	return (element) => {
+		track();
+		return characters.style(element);
 	};
 }
 

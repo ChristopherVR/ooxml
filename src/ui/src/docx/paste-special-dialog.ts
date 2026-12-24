@@ -1,6 +1,6 @@
 // Home > Paste > Paste Special (Ctrl+Alt+V): choose which of the clipboard's formats to paste.
 import type { EditorView } from 'prosemirror-view';
-import { readClipboardContents, type ClipboardContents } from './context-menu-actions';
+import { readClipboardContents, type ClipboardContents } from '../files/clipboard-read';
 import { dialogButton, labelled } from './dialog-fields';
 import {
 	createDialogShell,

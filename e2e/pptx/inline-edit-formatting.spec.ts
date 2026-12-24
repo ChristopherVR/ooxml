@@ -269,6 +269,42 @@ for (const list of [true, false]) {
 			await expect.poll(() => runs(page, id, 'color')).toEqual([['Item typed more', '#ff00ff']]);
 		});
 
+		test('the Format pane changes the words that were selected, one change after another', async ({
+			page,
+		}) => {
+			const id = await typeIntoBox(page, list);
+			const color = await openFontThenType(page, 'Item typed', ' more');
+			await selectLast(page, 5);
+			// Real presses, which end the edit in all but one binding, unlike a pick set on the colour box.
+			const swatches = inspector(page).locator(
+				'[data-pptx-format-section="font"] pptx-ui-color-grid button.swatch',
+			);
+			await swatches.nth(4).click();
+			await expect
+				.poll(async () => (await runs(page, id, 'color')).map(([text]) => text))
+				.toEqual(['Item typed', ' more']);
+			const [, first] = await runs(page, id, 'color');
+			await expect(color).toHaveValue(String(first![1]).toLowerCase());
+			await swatches.nth(5).click();
+			await expect.poll(async () => (await runs(page, id, 'color')).at(-1)![1]).not.toBe(first![1]);
+			expect((await runs(page, id, 'color')).map(([text]) => text)).toEqual([
+				'Item typed',
+				' more',
+			]);
+			await undo(page);
+			await expect.poll(async () => (await runs(page, id, 'color')).at(-1)).toEqual(first);
+
+			// Back on the slide, the pane is about the whole box again.
+			if (await editor(page).isVisible()) {
+				await editor(page).focus();
+				await leave(page);
+				await expect(editor(page)).toBeHidden();
+			}
+			await selectElement(page, elementWithText(page, 'Item typed more'));
+			await swatches.nth(5).click();
+			await expect.poll(async () => (await runs(page, id, 'color')).length).toBe(1);
+		});
+
 		test('Escape after a format keeps the text and the format, and leaves the box selected', async ({
 			page,
 		}) => {

@@ -1647,7 +1647,11 @@ export * from './theme-editor-presets';
 // string codec (binary-safe) for round-tripping elements through the system
 // clipboard. Each binding's cut/copy/paste handlers are thin wrappers on this.
 export * from './element-clipboard';
-export { duplicateSelection, type DuplicatedSelection } from './duplicate-selection';
+export {
+	duplicateSelection,
+	elementsToCopy,
+	type DuplicatedSelection,
+} from './duplicate-selection';
 export {
 	noteCopySource,
 	pasteCopiedElements,
@@ -1660,6 +1664,7 @@ export {
 export * from './element-insertion';
 export * from './image-file-insertion';
 export * from './editor-image-paste';
+export { pasteFromSystemClipboard } from './system-clipboard-paste';
 export * from './html-text-paste';
 export * from './inline-rich-paste';
 export * from './inline-caret-offset';
@@ -2044,6 +2049,8 @@ export {
 export type { LiveParagraphs } from './live-paragraph-state';
 export { newDrawnTable } from './drawn-table';
 export { areHeldParagraphsLost, heldParagraphs } from './held-paragraphs';
+export { createLiveCharacters, textColorAtHeldSelection } from './live-character-state';
+export type { LiveCharacters } from './live-character-state';
 export { createLiveFont, homeFontAtLiveSelection } from './live-font-state';
 export type { HomeFont, HomeFontSubject } from './live-font-state';
 export type { LiveReading } from './live-reading';

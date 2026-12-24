@@ -1,6 +1,6 @@
 import type { VisioPackage } from './package';
 import type { VisioFormatEdit } from './edit-formatting-commands';
-import { attribute, children } from './sheet';
+import { afterSections, attribute, children } from './sheet';
 import { fail, VisioPackageError } from './package-common';
 import { visioFormulaCachedValue } from './formula';
 import { formatsCharacters, formatsParagraphs, textFormattingWrites } from './edit-formatting-text';
@@ -70,13 +70,25 @@ export async function applyFormattingEdit(
 	document: Element,
 	edit: VisioFormatEdit,
 	check: () => void,
+	/** Told of the cells of a group: kept is a protected one with another value than the asked one. */
+	cellSeen?: (name: string, kept: boolean) => void,
 ): Promise<boolean> {
 	const root = roots.get(edit.pageId);
 	if (!root) fail('EDIT_TARGET_NOT_FOUND', 'Page does not exist.');
 	// A stencil instance is planned on its effective sheet and saved as local overrides.
 	const instances = await formattingInstances(root, edit.shapeId, masterTemplate(pkg));
 	const format = (instance: FormattingInstance | undefined, lenient: boolean) =>
-		formatTarget(pkg, pagePaths, roots, document, edit, check, instance, root, lenient);
+		formatTarget(
+			pkg,
+			pagePaths,
+			roots,
+			document,
+			edit,
+			check,
+			instance,
+			root,
+			lenient ? (cellSeen ?? (() => {})) : undefined,
+		);
 	if (!instances || instances.length === 1) return format(instances?.[0], false);
 	if (edit.type === 'format-text' && edit.range)
 		fail('UNSUPPORTED_TEXT_RANGE', 'Select one part of the stencil group to format its text.');
@@ -114,7 +126,7 @@ async function formatTarget(
 	instance: FormattingInstance | undefined,
 	root: Element,
 	/** A member of a group: a protected cell is passed over instead of refusing the command. */
-	lenient: boolean,
+	cellSeen: ((name: string, kept: boolean) => void) | undefined,
 ): Promise<boolean> {
 	const shape = instance?.view ?? targetShape(root, edit.shapeId);
 	if (
@@ -167,9 +179,14 @@ async function formatTarget(
 		try {
 			assertEditableFormattingCell(effective);
 		} catch (error) {
-			if (lenient && error instanceof VisioPackageError && error.code === 'EDIT_PROTECTED_CELL')
-				continue;
-			throw error;
+			if (
+				!cellSeen ||
+				!(error instanceof VisioPackageError) ||
+				error.code !== 'EDIT_PROTECTED_CELL'
+			)
+				throw error;
+			cellSeen(write.name, attribute(effective, 'V') !== write.value);
+			continue;
 		}
 		if (
 			/^(ConLineJump(?:Code|Style|DirX|DirY)|LinePattern|FillPattern|FillGradientEnabled|LineGradientEnabled|LineColorTrans|FillForegndTrans|FillBkgndTrans|FillBkgnd|ShdwPattern|ShdwForegndTrans|ShapeShdwType|GlowColorTrans|ReflectionTrans|ReflectionSize|QuickStyle[A-Za-z]+)$/.test(
@@ -201,8 +218,10 @@ async function formatTarget(
 			attribute(local, 'V') === write.value &&
 			(!write.formula || attribute(local, 'F') === write.formula) &&
 			(!write.dropUnit || !local.hasAttribute('U'))
-		)
+		) {
+			cellSeen?.(write.name, false);
 			continue;
+		}
 		changed.set(write.name, local);
 	}
 	if (!changed.size) {
@@ -237,7 +256,7 @@ async function formatTarget(
 				if (!section) {
 					section = shape.ownerDocument!.createElementNS(shape.namespaceURI, 'Section');
 					section.setAttribute('N', sectionName!);
-					shape.insertBefore(section, children(shape, 'Text')[0] ?? null);
+					shape.insertBefore(section, afterSections(shape));
 				}
 				row = shape.ownerDocument!.createElementNS(shape.namespaceURI, 'Row');
 				row.setAttribute(sectionName === 'User' ? 'N' : 'IX', index!);

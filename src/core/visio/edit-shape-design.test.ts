@@ -55,6 +55,51 @@ const refusal = async (edit: VisioEdit, bytes?: Uint8Array) =>
 		(error: { code?: string }) => error.code,
 	);
 
+describe('formatting a group with a protected member', () => {
+	it('is no refusal when the other members already have it', async () => {
+		const members =
+			shape('6', box) + shape('7', box + c('FillForegnd', '#00ff00', 'GUARD(RGB(0,255,0))'));
+		const bytes = await fixture({
+			masters: [
+				{ id: '2', shapes: shape('5', `${box}<Shapes>${members}</Shapes>`, 'Type="Group"') },
+			],
+			pages: [
+				{
+					id: '0',
+					contents: `<Shapes><Shape ID="1" Type="Group" Master="2">${c('PinX', 5)}<Shapes><Shape ID="2" Type="Shape" MasterShape="6"/><Shape ID="3" Type="Shape" MasterShape="7"/></Shapes></Shape></Shapes>`,
+				},
+			],
+		});
+		const red: VisioEdit = {
+			type: 'format-shape',
+			pageId: '0',
+			shapeId: '1',
+			fillColor: '#ff0000',
+		};
+		const { bytes: first } = await editVsdx(bytes, [red]);
+		expect((await page(first)).toLowerCase()).toContain('#ff0000');
+		expect(await refusal(red, first)).toBeUndefined();
+	});
+});
+
+describe('a new section of a shape with Data texts', () => {
+	it('is written before them, as Visio orders a shape', async () => {
+		const bytes = await fixture({
+			pages: [{ id: '0', contents: `<Shapes>${shape('1', `${box}<Text>Pump</Text>`)}</Shapes>` }],
+		});
+		const { bytes: named } = await editVsdx(bytes, [
+			{ type: 'set-shape-special', pageId: '0', shapeId: '1', data1: 'x' } as VisioEdit,
+		]);
+		const { bytes: saved } = await editVsdx(named, [
+			{ type: 'format-text', pageId: '0', shapeId: '1', bold: true },
+		]);
+		const xml = await page(saved);
+		expect(xml).toContain('<Data1>x</Data1>');
+		expect(xml.indexOf('<Section N="Character">')).toBeGreaterThan(0);
+		expect(xml.indexOf('<Section N="Character">')).toBeLessThan(xml.indexOf('<Data1>'));
+	});
+});
+
 describe('set-shape-protection', () => {
 	it('sets and clears locks of several shapes in one edit, over the master', async () => {
 		const saved = await editVsdx(await source(), [
@@ -134,5 +179,69 @@ describe('set-shape-name', () => {
 		]);
 		expect(await refusal(rename('1', 'New'), linked.bytes)).toBe('EDIT_UNSUPPORTED_DEPENDENCY');
 		expect(await refusal(rename('4', 'New'), linked.bytes)).toBeUndefined();
+	});
+});
+
+describe('set-shape-special', () => {
+	const special = (shapeId: string, texts: object) =>
+		({ type: 'set-shape-special', pageId: '0', shapeId, ...texts }) as VisioEdit;
+	const withMaster = () =>
+		fixture({
+			masters: [
+				{
+					id: '2',
+					shapes: shape(
+						'6',
+						`${box}${c('HelpTopic', 'help.chm!#5')}<Data1>from master</Data1><Text>T</Text>`,
+						'Type="Shape"',
+					),
+				},
+			],
+			pages: [
+				{
+					id: '0',
+					contents: `<Shapes>${shape('1', `${box}<Text>Pump</Text>`)}<Shape ID="3" Type="Shape" Master="2">${c('PinX', 5)}</Shape><Shape ID="4" Type="Shape">${box}<Section N="Field"><Row IX="0">${c('Value', 'x', 'DATA2()')}</Row></Section></Shape></Shapes>`,
+				},
+			],
+		});
+
+	it('stores the texts where Visio 16 does and reads them back', async () => {
+		const texts = {
+			data1: 'one & <a>',
+			data2: 'two\nlines',
+			data3: 'three',
+			help: 'help.chm!#5',
+			copyright: '(c) me',
+		};
+		const first = await editVsdx(await withMaster(), [special('1', { data3: 'three' })]);
+		const saved = await editVsdx(first.bytes, [special('1', texts)]);
+		expect(await page(saved.bytes)).toMatch(
+			/<Cell N="HelpTopic" V="help\.chm!#5"\/><Cell N="Copyright" V="\(c\) me"\/><Data1>one &amp; &lt;a&gt;<\/Data1><Data2>two\nlines<\/Data2><Data3>three<\/Data3><Text>/,
+		);
+		expect((await shapes(saved.bytes))[0]!.special).toEqual(texts);
+		expect((await editVsdx(saved.bytes, [special('1', texts)])).changedParts).toEqual([]);
+		const cleared = await editVsdx(saved.bytes, [
+			special('1', { data1: '', data2: '', data3: '', help: '' }),
+		]);
+		expect(await page(cleared.bytes)).not.toContain('<Data');
+		expect((await shapes(cleared.bytes))[0]!.special).toEqual({ copyright: '(c) me' });
+	});
+
+	it('puts its own texts over those of the master, which show again when emptied', async () => {
+		const saved = await editVsdx(await withMaster(), [special('3', { data1: 'own', help: '' })]);
+		expect((await shapes(saved.bytes))[1]!.special).toEqual({ data1: 'own' });
+		const emptied = await editVsdx(saved.bytes, [special('3', { data1: '' })]);
+		expect((await shapes(emptied.bytes))[1]!.special).toEqual({ data1: 'from master' });
+	});
+
+	it('refuses a second copyright, a text a field shows and texts that cannot be stored', async () => {
+		const saved = (await editVsdx(await withMaster(), [special('1', { copyright: 'A' })])).bytes;
+		expect(await refusal(special('1', { copyright: 'B' }), saved)).toBe('EDIT_PROTECTED_CELL');
+		expect(await refusal(special('4', { data2: 'new' }), saved)).toBe(
+			'EDIT_UNSUPPORTED_DEPENDENCY',
+		);
+		expect(await refusal(special('4', { data1: 'new' }), saved)).toBeUndefined();
+		for (const bad of [{}, { data1: 5 }, { data1: 'x'.repeat(5000) }, { help: 'a\nb' }])
+			expect(() => snapshotShapeDesignEdit(special('1', bad) as never)).toThrow();
 	});
 });

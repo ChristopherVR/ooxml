@@ -19,10 +19,13 @@ import { TranslateService } from '@ngx-translate/core';
 import {
 	insertSlidePaste,
 	applySlidePasteTemplates,
-	applyPasteSpecialFormat,
 	applyReroutedConnectors,
 	buildSlideTemplateSlide,
-	cloneElementsForPaste,
+	elementsToCopy,
+	pasteCopies,
+	pasteFromSystemClipboard,
+	reformatPasted,
+	replaceElementsById,
 	copyElementsToSystemClipboard,
 	createEditorHistoryController,
 	createRoomLayoutArtwork,
@@ -46,6 +49,7 @@ import {
 import type {
 	CollaborationHistory,
 	CompatibilityWarningToast,
+	PastedElement,
 	PasteSpecialFormat,
 	ProgressiveAssets,
 	ProgressiveRewrite,
@@ -106,13 +110,13 @@ export interface EditorPasteHost {
 	canEdit(): boolean;
 	/** The slide that is shown. */
 	slideIndex(): number;
+	/** The element whose paste events the slide listens to, if it does. */
+	root?(): HTMLElement | undefined;
 }
 
 @Injectable()
 export class EditorStateService {
-	readonly importSlides = signal<
-		((source: ArrayBuffer, indexes: readonly number[]) => Promise<void>) | undefined
-	>(undefined);
+	readonly importSlides = signal<import('ooxml-ui/pptx').ImportReusedSlides | undefined>(undefined);
 	private readonly loader: LoadContentService | null = (() => {
 		try {
 			return inject(LoadContentService);
@@ -916,17 +920,16 @@ export class EditorStateService {
 	/** Ctrl/Cmd+Alt+V dialog visibility. */
 	readonly isPasteSpecialDialogOpen = signal(false);
 	/** The Paste Options toolbar's target: the elements a normal paste just inserted. */
-	readonly pasteOptionsToolbar = signal<{ id: string; sourceClone: PptxElement }[] | null>(null);
+	readonly pasteOptionsToolbar = signal<PastedElement[] | null>(null);
 
 	/** Copy the selected elements to the in-memory clipboard. */
 	copySelected(slideIndex: number): void {
-		const ids = new Set(this.selectedIds());
 		const slide = this.slides()[slideIndex];
 		if (!slide) {
 			return;
 		}
 		const active = this.editTemplateMode() ? this.templatesForSlide(slide.id) : slide.elements;
-		const picked = active.filter((el) => ids.has(el.id));
+		const picked = elementsToCopy(active, this.selectedIds());
 		if (picked.length === 0) {
 			return;
 		}
@@ -946,8 +949,17 @@ export class EditorStateService {
 		this.deleteSelected(slideIndex);
 	}
 
-	/** Paste clipboard elements onto a slide (offset + fresh ids) and select them. */
+	/**
+	 * Paste clipboard elements onto a slide (offset + fresh ids) and select them. With nothing copied
+	 * in the viewer, the system clipboard is read and pasted.
+	 */
 	paste(slideIndex: number): void {
+		const viewer = this.pasteHost;
+		if (viewer?.canEdit() && !this.hasClipboard()) {
+			// Only the buttons come here: the keyboard's paste event brings the content itself.
+			void pasteFromSystemClipboard(viewer.root?.(), (toast) => viewer.notify(toast));
+			return;
+		}
 		this.pasteWithFormat(slideIndex, 'keep-source-formatting');
 	}
 
@@ -963,13 +975,13 @@ export class EditorStateService {
 	pasteWithFormat(
 		slideIndex: number,
 		format: PasteSpecialFormat,
-		done?: (entries: { id: string; sourceClone: PptxElement }[]) => void,
-	): { id: string; sourceClone: PptxElement }[] {
+		done?: (entries: PastedElement[]) => void,
+	): PastedElement[] {
 		const slideId = this.slides()[slideIndex]?.id;
 		if (slideId === undefined) {
 			return [];
 		}
-		let entries: { id: string; sourceClone: PptxElement }[] = [];
+		let entries: PastedElement[] = [];
 		const viewer = this.pasteHost;
 		const layer = (): string | undefined => pasteLayer(null, this.editTemplateMode());
 		void pasteCopiedElements(
@@ -1003,15 +1015,16 @@ export class EditorStateService {
 		elements: readonly PptxElement[],
 		format: PasteSpecialFormat,
 		isShown: boolean,
-	): { id: string; sourceClone: PptxElement }[] {
+	): PastedElement[] {
 		const slideIndex = this.slides().findIndex(({ id }) => id === slideId);
 		if (slideIndex < 0) {
 			return [];
 		}
 		const intoTemplate = this.editTemplateMode();
-		const sourceClones = cloneElementsForPaste(elements, { intoTemplate });
 		// A picture is rasterized from the mounted clone by the caller.
-		const additions = sourceClones.map((clone) => applyPasteSpecialFormat(clone, format));
+		const { inserted: additions, pasted: entries } = pasteCopies(elements, format, {
+			intoTemplate,
+		});
 		const landed = this.commit(this.t('pptx.undoAction.paste'), slideIndex, (elements) => [
 			...elements,
 			...additions,
@@ -1019,7 +1032,6 @@ export class EditorStateService {
 		if (!landed) {
 			return [];
 		}
-		const entries = sourceClones.map((sourceClone, i) => ({ id: additions[i].id, sourceClone }));
 		if (isShown) {
 			this.selectedIds.set(additions.map((el) => el.id));
 			this.pasteOptionsToolbar.set(entries);
@@ -1032,32 +1044,25 @@ export class EditorStateService {
 	 * own pristine source clones. Non-cumulative: every choice starts over from
 	 * the clone `pasteWithFormat` returned, matching PowerPoint's own toolbar.
 	 * "Picture" is handled by the caller (it needs a DOM rasterize step this
-	 * service does not perform) via a plain `updateElement` call instead.
+	 * service does not perform) via `replaceElements`.
 	 */
 	reformatPasted(
 		slideIndex: number,
-		entries: readonly { id: string; sourceClone: PptxElement }[],
+		entries: readonly PastedElement[],
 		format: Exclude<PasteSpecialFormat, 'picture'>,
 	): void {
-		const slides = this.slides();
-		const slide = slides[slideIndex];
-		if (!slide) {
-			return;
-		}
-		const byId = new Map(
-			entries.map((e) => [e.id, applyPasteSpecialFormat(e.sourceClone, format)]),
-		);
-		this.slides.set(
-			slides.map((s, i) =>
-				i === slideIndex ? { ...s, elements: s.elements.map((el) => byId.get(el.id) ?? el) } : s,
-			),
-		);
-		if (entries.some(({ id }) => isTemplateElementId(id)))
-			this.writeTemplatesForSlide(
-				slide.id,
-				this.templatesForSlide(slide.id).map((el) => byId.get(el.id) ?? el),
+		this.replaceElements(slideIndex, reformatPasted(entries, format));
+	}
+
+	/** Replace elements by id in one undo step, e.g. after rasterizing them to pictures. */
+	replaceElements(slideIndex: number, next: readonly PptxElement[]): void {
+		const slide = this.slides()[slideIndex];
+		const current = slide ? [...this.templatesForSlide(slide.id), ...slide.elements] : [];
+		if (current.some(({ id }) => next.some((element) => element.id === id))) {
+			this.commit(this.t('pptx.undoAction.paste'), slideIndex, (els) =>
+				replaceElementsById([...els], next),
 			);
-		this.dirty.set(true);
+		}
 	}
 
 	// ── Element insertion ────────────────────────────────────────────────────

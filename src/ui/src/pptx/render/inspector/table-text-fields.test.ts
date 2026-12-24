@@ -1,7 +1,7 @@
 import type { PptxElement, TablePptxElement, TextStyle } from 'ooxml-core/pptx';
 import { describe, expect, it } from 'vitest';
 
-import { planFormatFanOut } from './format-fan-out';
+import { formatEditPatch, planFormatFanOut } from './format-fan-out';
 import { inspectorFieldPatch, resolveInspectorSections } from './inspector-field-model';
 import { selectionTarget } from './mixed-target';
 import {
@@ -31,7 +31,7 @@ function typed(
 	element: TablePptxElement,
 	cells: typeof SECOND | undefined,
 	field: string,
-	value: number,
+	value: number | boolean,
 ) {
 	const change = inspectorFieldPatch(
 		tableParagraphSections(cells),
@@ -113,14 +113,30 @@ describe('spacing and indents of a table', () => {
 		expect(indent.fields.find((field) => field.id === 'indent')).toMatchObject({ mixed: true });
 	});
 
-	it('has no direction switch', () => {
-		expect(shown(table([{ text: 'a' }])).fields.map((field) => field.testId)).toEqual([
-			'table-paragraph-marginLeft',
-			'table-paragraph-indent',
-			'table-paragraph-spaceBefore',
-			'table-paragraph-spaceAfter',
-			'table-paragraph-lineSpacing',
-			'table-paragraph-lineSpacingExact',
+	it('switches the direction of the selected cells, and of a table selected with a text box', () => {
+		const element = table([{ text: 'a' }, { text: 'b' }]);
+		const patch = typed(element, SECOND, 'rtl', true);
+		expect(layouts(patch)).toEqual([undefined, [{ rtl: true }]]);
+		const next = { ...element, ...patch } as TablePptxElement;
+		const field = (cells?: typeof SECOND) =>
+			shown(next, cells).fields.find((item) => item.testId === 'table-paragraph-rtl')!;
+		expect(field()).toMatchObject({ kind: 'toggle', mixed: true });
+		expect(field(SECOND)).toMatchObject({ value: true });
+		expect(field(SECOND).mixed).toBeFalsy();
+		expect(layouts(typed(next, undefined, 'rtl', false))).toEqual([
+			[{ rtl: false }],
+			[{ rtl: false }],
 		]);
+
+		const text = {
+			...box,
+			id: 's',
+			type: 'text',
+			text: 'c',
+			textStyle: {},
+		} as unknown as PptxElement;
+		const change = formatEditPatch(text, { textStyle: { rtl: true } });
+		const plan = planFormatFanOut(text, change, [text, element]);
+		expect(layouts(plan[0]!.patch)).toEqual([[{ rtl: true }], [{ rtl: true }]]);
 	});
 });

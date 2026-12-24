@@ -56,6 +56,7 @@ export const pptxEditorEntries = {
 	'pptx/editor/render/find-replace': 'pptx/editor/render/find-replace.ts',
 	'pptx/editor/render/group-drill': 'pptx/editor/render/group-drill.ts',
 	'pptx/editor/render/group-ops': 'pptx/editor/render/group-ops.ts',
+	'pptx/editor/render/held-text-range': 'pptx/editor/render/held-text-range.ts',
 	'pptx/editor/render/inline-list-body': 'pptx/editor/render/inline-list-body.ts',
 	'pptx/editor/render/paragraph-geometry-overrides':
 		'pptx/editor/render/paragraph-geometry-overrides.ts',
@@ -63,6 +64,7 @@ export const pptxEditorEntries = {
 	'pptx/editor/render/remap-paragraph-sources': 'pptx/editor/render/remap-paragraph-sources.ts',
 	'pptx/editor/render/remap-text-bullets': 'pptx/editor/render/remap-text-bullets.ts',
 	'pptx/editor/render/remap-text': 'pptx/editor/render/remap-text.ts',
+	'pptx/editor/render/remap-text-indents': 'pptx/editor/render/remap-text-indents.ts',
 	'pptx/editor/render/schema-label-keys': 'pptx/editor/render/schema-label-keys.ts',
 	'pptx/editor/render/custom-show-operations': 'pptx/editor/render/custom-show-operations.ts',
 	'pptx/editor/render/section-operations': 'pptx/editor/render/section-operations.ts',

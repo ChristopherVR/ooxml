@@ -1,5 +1,6 @@
-// Formatting in the comments pane's edit box: the text is typed in a plain box, its formatting is
-// kept beside it as runs. Loaded with the first comment that is edited in a product that offers it.
+// Formatting in the boxes of the comments pane: the text is typed in a plain box, its formatting is
+// kept beside it as runs, with the undo steps of both. Loaded with the first box that is used in a
+// product that offers it.
 import { html, nothing, type TemplateResult } from 'lit';
 import { ref } from 'lit/directives/ref.js';
 import { diffText } from 'ooxml-core/text';
@@ -63,10 +64,26 @@ interface LinkDraft {
 	opened?: boolean;
 }
 
-/** The formatted text of one edit box. */
+/** Runs, and what is selected in the box with them. */
+interface DraftState {
+	runs: OfficeCommentRun[];
+	from: number;
+	to: number;
+}
+/** One change of a draft; `typing` when what is typed next can still join it. */
+interface DraftStep {
+	before: DraftState;
+	after: DraftState;
+	typing: boolean;
+}
+const MAX_STEPS = 200;
+
+/** The formatted text of one box. */
 export class CommentFormatEdit {
 	#runs: OfficeCommentRun[];
 	readonly #before: string;
+	readonly #done: DraftStep[] = [];
+	#undone: DraftStep[] = [];
 	link: LinkDraft | undefined;
 	/** What the next typed text takes, chosen at a caret; it lapses when the caret moves. */
 	#typing: { at: number; on: Partial<Record<OfficeCommentFormat, boolean>> } | undefined;
@@ -84,8 +101,59 @@ export class CommentFormatEdit {
 		return JSON.stringify(this.#runs) !== this.#before;
 	}
 
-	/** Follows an edit of the box, which left its caret at `caret`. */
-	retype(text: string, caret: number): void {
+	/** The runs of the text without the space around it, when any of it is formatted. */
+	get trimmed(): OfficeCommentRun[] | undefined {
+		if (!this.#runs.some((run) => Object.keys(run).length > 1)) return undefined;
+		const text = textOf(this.#runs);
+		const start = text.length - text.trimStart().length;
+		return slice(this.#runs, start, start + text.trim().length);
+	}
+
+	/** Undoes or redoes the last change; the text and selection the box has then. */
+	travel(back: boolean): { text: string; from: number; to: number } | undefined {
+		const step = back ? this.#done.pop() : this.#undone.pop();
+		if (!step) return undefined;
+		step.typing = false;
+		(back ? this.#undone : this.#done).push(step);
+		const { runs, from, to } = back ? step.before : step.after;
+		this.#runs = runs;
+		this.#typing = undefined;
+		this.link = undefined;
+		return { text: textOf(runs), from, to };
+	}
+
+	/** Remembers a change from `before` to the runs there are now, with `from` to `to` selected. */
+	#record(before: DraftState, from: number, to: number, typing = false, composing = false): void {
+		if (JSON.stringify(before.runs) === JSON.stringify(this.#runs)) return;
+		const last = this.#done.at(-1);
+		const after = { runs: this.#runs, from, to };
+		this.#undone = [];
+		if (last?.typing && typing && (composing || this.#continues(last, before, to))) {
+			last.after = after;
+			return;
+		}
+		this.#done.push({ before, after, typing });
+		if (this.#done.length > MAX_STEPS) this.#done.shift();
+	}
+
+	/** Ends the step that typing goes on with, as the end of a word of an input method does. */
+	settle(): void {
+		const last = this.#done.at(-1);
+		if (last) last.typing = false;
+	}
+
+	/** Whether one letter more, or one less, goes on with the word that `last` typed or deleted. */
+	#continues(last: DraftStep, before: DraftState, caret: number): boolean {
+		const text = textOf(this.#runs);
+		const change = text.length - textOf(before.runs).length;
+		const typed = last.after.to - last.before.from;
+		if (change === -1) return typed <= 0 && last.after.to - caret <= 1 && caret <= last.after.to;
+		const startsWord = /\s\S$/u.test(text.slice(Math.max(0, caret - 2), caret));
+		return change === 1 && typed > 0 && caret === last.after.to + 1 && !startsWord;
+	}
+
+	/** Follows an edit of the box, which left its caret at `caret`; `composing` by an input method. */
+	retype(text: string, caret: number, composing = false): void {
 		const old = textOf(this.#runs);
 		if (text === old) return;
 		// What is after the caret was not typed: equal characters on both sides leave no doubt then.
@@ -98,13 +166,21 @@ export class CommentFormatEdit {
 		let start = 0;
 		const most = Math.min(text.length, old.length) - after;
 		while (start < most && text[start] === old[start]) start++;
-		this.#replace(start, old.length - after, text.slice(start, text.length - after));
+		const end = old.length - after;
+		// Backspace had nothing selected.
+		const from = end - start === 1 && text.length < old.length ? end : start;
+		const before = { runs: this.#runs, from, to: end };
+		this.#replace(start, end, text.slice(start, text.length - after));
+		this.#record(before, text.length - after, text.length - after, true, composing);
 	}
 
 	/** Follows all that was typed before this module was there, in however many places. */
 	catchUp(text: string): void {
+		const { length } = textOf(this.#runs);
+		const before = { runs: this.#runs, from: length, to: length };
 		for (const change of diffText(textOf(this.#runs), text).reverse())
 			this.#replace(change.fromStart, change.fromEnd, text.slice(change.toStart, change.toEnd));
+		this.#record(before, text.length, text.length);
 	}
 
 	#replace(start: number, end: number, typed: string): void {
@@ -161,6 +237,7 @@ export class CommentFormatEdit {
 	/** Puts the text from `from` to `to` in a link to `href`, or in none. */
 	setLink(from: number, to: number, href: string | undefined): void {
 		this.#typing = undefined;
+		const before = { runs: this.#runs, from, to };
 		this.#runs = joined([
 			...slice(this.#runs, 0, from),
 			...slice(this.#runs, from, to).map(({ link: _link, ...run }) => ({
@@ -169,6 +246,7 @@ export class CommentFormatEdit {
 			})),
 			...slice(this.#runs, to, textOf(this.#runs).length),
 		]);
+		this.#record(before, from, to);
 	}
 
 	/** Opens or closes the fields for a link on a selection, or on the whole link at a caret. */
@@ -193,11 +271,13 @@ export class CommentFormatEdit {
 			return;
 		}
 		const { length } = textOf(this.#runs);
+		const before = { runs: this.#runs, from, to };
 		this.#runs = joined([
 			...slice(this.#runs, 0, from),
 			...slice(this.#runs, from, to).map((run) => withFormat(run, format, on)),
 			...slice(this.#runs, to, length),
 		]);
+		this.#record(before, from, to);
 	}
 }
 
@@ -206,6 +286,14 @@ export const formatOfKey = (event: KeyboardEvent): OfficeCommentFormat | undefin
 	(event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && !event.isComposing
 		? KEYS[event.key.toLowerCase()]
 		: undefined;
+
+/** Whether the key undoes (`true`) or redoes (`false`) a change, or does neither. */
+export function undoOfKey(event: KeyboardEvent): boolean | undefined {
+	if (!(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing) return undefined;
+	const key = event.key.toLowerCase();
+	if (key === 'z') return !event.shiftKey;
+	return key === 'y' && !event.shiftKey ? false : undefined;
+}
 
 /** The address of a link and its buttons, under the format buttons. */
 function linkFields(
@@ -262,7 +350,7 @@ function linkFields(
 	>`;
 }
 
-/** The buttons over the edit box, and below it how formatted text will look. */
+/** The buttons over a box, and below it how formatted text will look. */
 export function formatControls(
 	edit: CommentFormatEdit,
 	labels: OfficeCommentFormatLabels,

@@ -10,6 +10,7 @@ import {
 	liveTextFormatPatch,
 	notesSlideIndex,
 	planFormatFanOut,
+	planTextPatchFanOut,
 	replaceElementInList,
 	updateSlideNotes,
 	updateElementInTree,
@@ -132,12 +133,12 @@ export class EditorElementController {
 	 * changed on `id` also reach the rest of the selection that supports them,
 	 * in the same undo step.
 	 */
-	applyFormatPatch(id: string, patch: Partial<PptxElement>): void {
+	applyFormatPatch(id: string, patch: Partial<PptxElement>, plan = planFormatFanOut): void {
 		const primary = this.#editor.elementById(id);
 		if (!this.#editor.editable || !primary) {
 			return;
 		}
-		const others = planFormatFanOut(primary, patch, this.#editor.selectedElements);
+		const others = plan(primary, patch, this.#editor.selectedElements);
 		this.#editor.pushHistory();
 		this.#editor.replaceActiveElements(this.#patched(id, patch));
 		for (const other of others) {
@@ -153,7 +154,7 @@ export class EditorElementController {
 					element: PptxElement,
 					snapshot?: import('ooxml-ui/pptx').InlineTextEditSnapshot,
 			  ) => Partial<PptxElement>),
-		scope: 'primary' | 'selection' = 'primary',
+		scope: 'primary' | 'selection' | 'text' = 'primary',
 	): void {
 		const target = () => this.#editor.selectedElementId;
 		if (deferWhileComposing(target, () => this.patchSelected(build, scope))) {
@@ -213,6 +214,8 @@ export class EditorElementController {
 		}
 		if (scope === 'selection') {
 			this.applyFormatPatch(id, patch);
+		} else if (scope === 'text') {
+			this.applyFormatPatch(id, patch, planTextPatchFanOut);
 		} else {
 			this.applyElementPatch(id, patch);
 		}

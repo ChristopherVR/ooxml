@@ -790,6 +790,7 @@ export {
 	type PageFrame,
 } from './print-page-frames';
 export { notesStandInLooseShape, printPageElements } from './print-page-elements';
+export { isNotesTextBox, notesTextBoxText } from './notes-text-box';
 export { markSlideOrigin, slideOrigin } from './slide-part-mark';
 export { withFiniteGeometry, withNumberFields } from './number-fields';
 export { withCheckedPaints } from './checked-paints';

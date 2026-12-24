@@ -14,7 +14,7 @@ import {
 	modalFocusableElements,
 } from '../controls';
 import { vbaUiStrings } from './strings/index';
-import { formControl, syncLists } from './user-form-controls';
+import { formControl, syncLists, typeInto } from './user-form-controls';
 import { keepsRows } from './user-form-rows';
 import css from './user-form.css?raw';
 
@@ -144,13 +144,45 @@ export class OfficeUiVbaUserForm extends OfficeElement {
 		return true;
 	}
 
+	/** Enter and Tab that belong to the text of a multi-line text box. */
+	#typeKey(event: KeyboardEvent): boolean {
+		const box = event.target;
+		if (!(box instanceof HTMLTextAreaElement)) return false;
+		const item = this.model?.controls[Number(box.dataset.control)];
+		const { key, ctrlKey, shiftKey, altKey, metaKey } = event;
+		if (key === 'Enter') {
+			// The browser itself adds the line, except with Ctrl.
+			if (!ctrlKey) return !!item?.enterKeyBehavior;
+			typeInto(box, '\n');
+		} else {
+			// Shift+Tab always leaves the box, so that the keyboard is never caught in it.
+			if (!item?.tabKeyBehavior || ctrlKey || shiftKey || altKey || metaKey) return false;
+			typeInto(box, '\t');
+		}
+		event.preventDefault();
+		return true;
+	}
+
+	/** Enter moves on from a text box when no Default button takes it. */
+	#leaveText(event: KeyboardEvent) {
+		const box = event.target as HTMLElement;
+		if (this.design?.controls[Number(box.dataset.control ?? -1)]?.kind !== 'TextBox') return;
+		event.preventDefault();
+		if (event.ctrlKey) return;
+		const stops = tabStops(this.renderRoot.querySelector<HTMLElement>('.body')!);
+		stops[(stops.indexOf(box) + 1) % stops.length]?.focus();
+	}
+
 	#onKey(event: KeyboardEvent) {
 		// Keep the document's shortcuts out of text fields. A modeless
 		// form deliberately lets Tab continue back to the document.
 		event.stopPropagation();
 		if (event.isComposing || event.defaultPrevented) return;
 		if (event.key === 'Escape' && !this.#press('cancel', event)) this.#dismiss(event);
-		if (event.key === 'Enter') this.#press('default', event);
+		if (event.key === 'Enter' || event.key === 'Tab') {
+			if (this.#typeKey(event)) return;
+			if (event.key === 'Enter' && !this.#press('default', event)) this.#leaveText(event);
+		}
 		if (event.key !== 'Tab' || !this.model?.modal) return;
 		const stops = tabStops(event.currentTarget as HTMLElement);
 		const active = modalActiveElement(this.ownerDocument);

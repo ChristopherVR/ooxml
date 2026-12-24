@@ -18,6 +18,7 @@ async function setup() {
 	const view = await setupFormattingViewer();
 	await view.controller.load(
 		await fixture({
+			document: '<DocumentSettings/>',
 			pages: [
 				{
 					id: '0',
@@ -106,9 +107,95 @@ it('renames the selected shape and keeps the dialog open for a name that is refu
 	expect(view.dialog('name')).toBeNull();
 });
 
+it('saves the texts of the Shape Name dialog with the name in one undo step', async () => {
+	const view = await setup();
+	view.controller.selectShapes([one]);
+	await view.show('name');
+	const field = (name: string) =>
+		view.root.querySelector<HTMLInputElement>(`.shape-name-dialog [name="shape-${name}"]`)!;
+	field('name').value = 'Pump';
+	field('data1').value = 'first\nsecond';
+	field('copyright').value = '(c) me';
+	expect(field('copyright').readOnly).toBe(false);
+	view.press('name', 'ok');
+	await vi.waitFor(() => expect(view.feedback.at(-1)).toBe('Renamed the shape.'));
+	const shape = () => view.controller.state.document!.pages[0]!.shapes[0]!;
+	expect(shape()).toMatchObject({
+		name: 'Pump',
+		special: { data1: 'first\nsecond', copyright: '(c) me' },
+	});
+	await view.show('name');
+	expect(field('data1').value).toBe('first\nsecond');
+	expect(field('copyright').readOnly).toBe(true);
+	field('data1').value = '';
+	view.press('name', 'ok');
+	await vi.waitFor(() => expect(view.feedback.at(-1)).toBe('Updated the shape information.'));
+	expect(shape().special).toEqual({ copyright: '(c) me' });
+	await view.controller.undo();
+	await view.controller.undo();
+	expect(shape().special).toBeUndefined();
+	view.dispose();
+});
+
 it('has every text in every language', () => {
 	const keys = Object.keys(SHAPE_DESIGN_STRINGS.de).sort();
 	for (const label of Object.values(VISIO_LOCK_LABELS)) expect(keys).toContain(label);
 	for (const strings of Object.values(SHAPE_DESIGN_STRINGS))
 		expect(Object.keys(strings).sort()).toEqual(keys);
+});
+
+it('protects the drawing so that a shape locked against selection cannot be selected', async () => {
+	const view = await setup();
+	view.controller.selectShapes([one]);
+	await view.controller.applyEdits([
+		{ type: 'set-shape-protection', pageId: '0', shapeId: '1', locks: { select: true } },
+	]);
+	view.controller.selectShapes([one]);
+	expect(view.controller.state.selectedShapes).toHaveLength(1);
+	expect(view.button('document-protection').disabled).toBe(false);
+	view.commands.run({ type: 'shape-design', dialog: 'document' });
+	const dialog = () =>
+		view.root.querySelector<HTMLElement & { open: boolean }>('.document-protection-dialog');
+	await vi.waitFor(() => expect(dialog()?.open).toBe(true));
+	view.root.querySelector<HTMLInputElement>('input[name="protect-shapes"]')!.click();
+	view.root
+		.querySelector('[command="document-protection-dialog-ok"]')!
+		.dispatchEvent(new CustomEvent('office-command'));
+	await vi.waitFor(() => expect(view.feedback.at(-1)).toBe('Protection changed.'));
+	expect(view.controller.state.document!.protection).toEqual({ shapes: true });
+	expect(view.controller.state.selectedShapes).toEqual([]);
+	view.controller.selectShapes([one]);
+	expect(view.controller.state.selectedShapes).toEqual([]);
+	view.controller.selectAll();
+	expect(view.controller.state.selectedShapes.map((shape) => shape.id)).toEqual(['2']);
+	await view.controller.undo();
+	view.controller.selectAll();
+	expect(view.controller.state.selectedShapes.map((shape) => shape.id)).toEqual(['1', '2']);
+	view.dispose();
+});
+
+it('refuses to change a protected background page and says so', async () => {
+	const view = await setup();
+	await view.controller.load(
+		await fixture({
+			document: '<DocumentSettings/>',
+			pages: [
+				{ id: '0', contents: `<Shapes>${shape('1', cells(2))}</Shapes>` },
+				{
+					id: '5',
+					attributes: 'Background="1"',
+					contents: `<Shapes>${shape('1', cells(2))}</Shapes>`,
+				},
+			],
+		}),
+	);
+	const background = view.controller.state.document!.pages.find((page) => page.isBackground)!;
+	await view.controller.applyEdits([{ type: 'set-document-protection', backgrounds: true }]);
+	const remove = { type: 'delete-shape', shapeId: '1' } as const;
+	await expect(view.controller.applyEdits([{ ...remove, pageId: background.id }])).rejects.toThrow(
+		'Protect Document protects the background pages of this drawing.',
+	);
+	await view.controller.applyEdits([{ ...remove, pageId: '0' }]);
+	expect(view.controller.state.document!.pages[0]!.shapes).toEqual([]);
+	view.dispose();
 });

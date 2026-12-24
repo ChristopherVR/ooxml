@@ -4,7 +4,7 @@ import { assertLoadSize, createWorkerParser } from './worker-parser';
 import { createWorkerEditor } from './worker-editor';
 import { ViewerController, type ViewerState } from './controller';
 import { selectedShape } from './shape-inspector';
-import { wireViewerInputs } from './viewer-input';
+import { PROTECTED_SHAPE_MESSAGE, wireViewerInputs } from './viewer-input';
 import { viewerStyles } from './styles';
 import { canvasAndRibbonStyles, visioThemeAliases } from './styles/index';
 import { releaseDetachedStyles } from '../detached-styles';
@@ -108,7 +108,11 @@ import { attachVisioShare, type VisioShareUi } from './viewer-share-ui';
 import type { VisioCollaborationOptions, VisioCollaborationState } from './collaboration-types';
 import { wireStencil } from './viewer-stencil';
 import { createRulers, type Rulers } from './viewer-ruler';
-import type { ViewerInlineText } from './viewer-inline-text';
+import {
+	TYPED_FORMAT_MESSAGE,
+	TYPED_FORMAT_REFUSED,
+	type ViewerInlineText,
+} from './viewer-inline-text';
 import { createCanvasEditing } from './canvas-editing';
 import { ViewerChrome, viewerChromeTemplate } from './viewer-chrome';
 import { ViewerCanvas } from './viewer-canvas';
@@ -118,7 +122,14 @@ import type { ViewerLineEndpoints } from './viewer-line-endpoints';
 import type { ViewerControlHandles } from './viewer-control-handles';
 import type { ViewerRotationHandle } from './viewer-rotation-handle';
 import type { ViewerResizeHandles } from './viewer-resize-handles';
-import { MODULE_LOAD_MESSAGE, editErrorMessage, editSizeLimit } from 'ooxml-core/visio/ui';
+import {
+	FORMATTING_COMPUTED,
+	MODULE_LOAD_MESSAGE,
+	PROTECTED_BACKGROUNDS,
+	PROTECTED_MASTERS,
+	editErrorMessage,
+	editSizeLimit,
+} from 'ooxml-core/visio/ui';
 import { registerViewerControls } from './office-ui';
 import { exportPageSvg, type SvgExportOptions, type SvgExportResult } from './export-svg';
 import { exportPagePng } from './viewer-export';
@@ -132,6 +143,16 @@ import {
 	type PrintSnapshot,
 } from './print-snapshot';
 
+/** Announcements the dictionaries translate as they are; the others are in English. */
+const TRANSLATED_MESSAGES: ReadonlySet<string> = new Set([
+	MODULE_LOAD_MESSAGE,
+	TYPED_FORMAT_MESSAGE,
+	TYPED_FORMAT_REFUSED,
+	FORMATTING_COMPUTED,
+	PROTECTED_SHAPE_MESSAGE,
+	PROTECTED_BACKGROUNDS,
+	PROTECTED_MASTERS,
+]);
 const BaseElement = (
 	typeof HTMLElement === 'undefined' ? class {} : HTMLElement
 ) as typeof HTMLElement;
@@ -174,6 +195,8 @@ export class VisioViewerElement extends BaseElement {
 			quickAccessShown(this.#behaviour, this.#custom.resolved),
 			this.#saveLabel,
 		);
+		// Commands that need a host service follow it.
+		this.#commands.render(this.controller.state);
 	}
 	readonly #custom = new ViewerCustomizationState();
 	/** The progress text of a save to host storage, shown in the title bar while it runs. */
@@ -556,6 +579,9 @@ export class VisioViewerElement extends BaseElement {
 			selected = next;
 			this.#commands.textSelectionChanged();
 		};
+		this.#edit.onCaret = () => this.#commands.textSelectionChanged();
+		this.#edit.onThesaurus = () =>
+			this.#commands.run({ type: 'text-feature', feature: 'thesaurus' });
 		this.#edit.onFormat = (property) => this.#commands.run({ type: 'text-toggle', property });
 		this.#notes = this.#root.querySelector('.backstage-notes ul')!;
 		this.#canvas = new ViewerCanvas(
@@ -593,6 +619,7 @@ export class VisioViewerElement extends BaseElement {
 			macros: () => void this.#vba.open('macros'),
 			blocked: (action) => visioActionBlocked(this.#custom.resolved, action),
 			commandHidden: (id) => this.#custom.resolved.commands.has(id),
+			proofing: () => this.#custom.resolved.proofing,
 			root: this.#root,
 			viewport: this.#viewport,
 			controller: this.controller,
@@ -1393,10 +1420,9 @@ export class VisioViewerElement extends BaseElement {
 	}
 	/** Commands word their messages in English; this one comes from any of them. */
 	#announce(message: string): void {
-		this.#announcement =
-			message === MODULE_LOAD_MESSAGE
-				? translateRibbonText(normalizeVisioLocale(this.#locale()), message)
-				: message;
+		this.#announcement = TRANSLATED_MESSAGES.has(message)
+			? translateRibbonText(normalizeVisioLocale(this.#locale()), message)
+			: message;
 		this.#status.textContent = this.#announcement;
 	}
 	/**

@@ -114,6 +114,10 @@ function parseGroupNode(
 	const ext = childNS(xfrm, A_NS, 'ext');
 	const groupChildren: GroupShapeChild[] = canvas ? canvasFrame(wgp, canvasExtent) : [];
 	let groupCanUngroup = groupNs === WPG_NS && !canvas;
+	// Fills and effects of the group itself, and members that are not read, are only in its XML.
+	let sourceOnly = Boolean(
+		grpSpPr && Array.from(grpSpPr.childNodes).some((node) => isElement(node) && node !== xfrm),
+	);
 	let sourceIndex = -1;
 	for (const node of Array.from(wgp.childNodes)) {
 		if (!isElement(node)) continue;
@@ -123,6 +127,11 @@ function parseGroupNode(
 		const tag = () => {
 			if (groupChildren.length > before)
 				groupChildren[groupChildren.length - 1]!.sourceIndex = sourceIndex;
+			else if (
+				node.namespaceURI !== WPG_NS ||
+				!['cNvPr', 'cNvGrpSpPr', 'grpSpPr'].includes(node.localName)
+			)
+				sourceOnly = true;
 		};
 		try {
 			readGroupChild(node);
@@ -238,6 +247,7 @@ function parseGroupNode(
 		...(lockedCanvas ? { lockedCanvas: true } : {}),
 		groupChildren,
 		...(groupCanUngroup ? { groupCanUngroup: true } : {}),
+		...(sourceOnly ? { sourceOnly: true } : {}),
 		groupExtent: {
 			xPx: chX,
 			yPx: chY,

@@ -2,6 +2,7 @@
 import { ribbonFile } from './test-support';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createDocument, sectionsOf, type TextRun } from 'ooxml-core/docx';
+import { undo } from 'prosemirror-history';
 import type { EditorView } from 'prosemirror-view';
 import { DocxEditorElement, registerDocxEditor } from './index';
 
@@ -80,6 +81,25 @@ it('keeps host clock pictures in sync across the page without changing the saved
 	await expect.poll(stories).toEqual(['4:05 PM', '4:05 PM']);
 	expect(text(editor)).toBe('cached fixed');
 	expect(editor.dirty).toBe(false);
+});
+
+it('updates USERNAME to the review author, not to the placeholder name', async () => {
+	const editor = mount();
+	const { core } = editor as unknown as {
+		core: { inserts: { updateFields(view: EditorView): Promise<void> } };
+	};
+	const model = createDocument();
+	model.blocks[0] = { type: 'paragraph', id: 'p1', runs: field('USERNAME', 'Saved name') };
+	editor.documentModel = model;
+	const current = () => (editor as unknown as { view: EditorView }).view;
+	await core.inserts.updateFields(current());
+	expect(text(editor)).toBe('Saved name');
+	editor.reviewAuthor = 'Ada Lovelace';
+	expect(text(editor)).toBe('Saved name');
+	await core.inserts.updateFields(current());
+	expect(text(editor)).toBe('Ada Lovelace');
+	undo(current().state, current().dispatch);
+	expect(text(editor)).toBe('Saved name');
 });
 
 describe('File > Options > Display: Update fields before printing', () => {

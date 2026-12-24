@@ -46,10 +46,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       speakers. The suite's language list and `SUPPORTED_OFFICE_LOCALES` offer them, and Word,
       Excel, Visio, Teams, the SmartArt and equation strings, the shared options, the Share dialog and
       the ChartEx options have both. The interface fonts follow the page's `lang` or the editor's own
-      language (`locale`; Visio's File > Options choice through `data-office-language`). Still open:
-      the native review (Excel's PivotTable captions, Word's built-in style names and the salutations
-      of a mail merge are written into or shown for documents, so check them first), and PowerPoint
-      takes its CJK interface fonts only from the `lang` the host sets.
+      language (`locale`; Visio's File > Options choice and PowerPoint's display language through
+      `data-office-language`). Still open: the native review (Excel's PivotTable captions, Word's
+      built-in style names and the salutations of a mail merge are written into or shown for
+      documents, so check them first), and a PowerPoint dialog that a binding mounts outside the
+      viewer's root still takes its CJK fonts from the page's `lang`.
 
 - [ ] **P2** PowerPoint's Japanese and Korean animation names, newer SmartArt layout names, and
       bevel, material and 3-D camera presets still need review by native speakers.
@@ -110,10 +111,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       or captions refreshes from the report, its captionless series paired in index order
       (`pivot-chart-combo.test.ts`). Series that share a caption now match
       in index order, and a horizontal category axis draws a row of labels per category level
-      (`chart-svg-category-levels.test.ts`). Horizontal bars, date axes,
-      data tables and the print layouts still join the levels into one label, the row spacing is
-      ours, not measured, and the separators Office draws between parents are missing. The
-      worksheet does not reproduce combinations with horizontal bars, radar, pie or doughnut
+      or, beside horizontal bars, a column per level
+      (`chart-svg-category-levels.test.ts`). Date axes,
+      data tables and the print layouts still join the levels into one label, the row and column
+      spacing and the upright text of the columns are ours, not measured, and the separators
+      Office draws between parents are missing. The worksheet does not reproduce combinations with horizontal bars, radar, pie or doughnut
       plots faithfully: Office's placement of those plots needs a measurement
       (`src/core/xlsx/pivot/chart-binding.ts`, `src/core/chart/render/summary-from-space.ts`).
 
@@ -141,7 +143,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       leaves out runs marked Do not check (`w:noProof`). The shared dialogs are covered by
       `src/ui/src/proofing/proofing.test.ts`. Open: a
       built-in grammar engine, dictionaries of our own (none ship, by choice), marking a provider's
-      findings in the text, and Visio's Thesaurus.
+      findings in the text, and Spelling and Translate with a provider in Visio (its Thesaurus uses
+      one, `viewer-thesaurus.test.ts`).
 
 - [ ] **P2** The Word, Excel, PowerPoint and e-mail PDF exports embed only fonts with TrueType
       outlines. The shared writer also embeds OpenType fonts with CFF outlines, CID-keyed ones
@@ -155,15 +158,16 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       rows and simple `<style>` rules (#702; 2026-12-17 evidence:
       `email/pdf-layout-css.test.ts`, `email/pdf-layout-float.test.ts`), with right-to-left text and
       joined Arabic letters (#1141), inline `<svg>` drawings (#1143; `<use>` of an element of the
-      same drawing, with bounded depth and copies, a symbol's view box not applied) and `<noscript>`
+      same drawing, with bounded depth and copies, a symbol scaled to its view box) and `<noscript>`
       content (#1142; 2026-12-18 evidence: `email/pdf-layout-rtl.test.ts`, `email/pdf-svg.test.ts`).
       Still open: Arabic mark positioning, SVG filters, masks and patterns, grid (printed
       as blocks), text wrapping inside a
-      decorated box beside a float (the box is narrowed whole) and pictures other than PNG, JPEG
-      and GIF (web pictures are never fetched). An ordinary RTF `.msg` body keeps its paragraph and
-      character formatting, PNG and JPEG pictures and its tables with cell borders and merged cells
-      (2026-12-22 evidence: `email/rtf-body.test.ts`, `email/rtf-picture.test.ts`);
-      nested tables' columns and metafile pictures stay open. Invitations and
+      decorated box beside a float (the box is narrowed whole) and pictures other than PNG, JPEG,
+      GIF, EMF and WMF (web pictures are never fetched). An ordinary RTF `.msg` body keeps its paragraph and
+      character formatting, PNG, JPEG, EMF and WMF pictures and its tables with cell borders and
+      merged cells (evidence: `email/rtf-body.test.ts`, `email/rtf-picture.test.ts`,
+      `email/email-metafiles.test.ts`); nested tables' columns and bitmap (`\dibitmap`) pictures
+      stay open. Invitations and
       Outlook items print When, Where, Repeats (common rules in words, any other as written and
       marked), Organizer and Attendees with role and answer (`email/calendar.test.ts`,
       `email/msg-calendar.test.ts`); a series' changed, added and
@@ -226,16 +230,20 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       pattern color, color index, theme color and tint) of a range and clear formats.
       `Range.Characters(start, length).Font` reads and writes the runs of a text cell
       (mixed values read as Null; start and length clip as in Excel, checked through COM);
-      gradient fills, `Characters` on several cells and the mixed value of `Range.Font` over
-      a rich-text cell remain open.
+      `Range.Font` reads and changes the runs of rich text too (`vba/run/excel/characters.test.ts`).
+      Gradient fills and `Characters` on several cells remain open, and the ribbon's font commands
+      leave the runs of a rich-text cell as they are, where Excel changes them.
       Worker tests cover named ByRef writes and binary strings in dictionary keys,
       arrays and host calls. Calc supports used-area cursors and selection.
       Calc macros can set cell background, font and wrapping on cells, ranges
       and cursors. ODS preserves automatic and explicit black text colors.
       Word exposes main-body ranges, paragraphs, literal Find and Replace and inline text edits.
       Word and Writer macros can change font name, size, bold and italic on text.
-      Paragraph alignment and spacing support undo and saving. Automatic and
-      line-based spacing remain open. Word formats runs and paragraphs in plain
+      Paragraph alignment, spacing, line spacing, indents and flow options (keep with next,
+      keep together, page break before, widow control) support undo and saving
+      (`ui/src/docx/vba-font.test.ts`). Automatic spacing, spacing before and after in lines,
+      reading an indent that a list decides, and the indents of right-to-left paragraphs or
+      in characters remain open. Word formats runs and paragraphs in plain
       table, row and partial-cell ranges. End markers alone are unsupported.
       Word supports typing properties at the active insertion point and ignores
       font changes on detached, collapsed ranges. Writer formats word interiors
@@ -272,10 +280,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P2** UserForms with nested frames do not open: `readVbaUserForm` in `ole2` returns no
       design for a form with a container site or a nested storage, so the reader must
-      support them there first. Multi-line text boxes, three-state check boxes and toggle
+      support them there first. Three-state check boxes and toggle
       buttons, multicolumn lists, MultiPage, TabStrip and Image controls, control events with
       arguments (KeyDown, BeforeUpdate, DblClick) and a designer also remain open. The order
-      of option and spin button events is not compared with Office.
+      of option and spin button events, and how `MaxLength` counts a line break in a multi-line
+      text box, are not compared with Office.
 
 - [ ] **P2** Calling `UserForm_Initialize` from code through a variable that holds the form, through
       `CallByName` or from the Immediate window does not run the handler again on a loaded form
@@ -284,10 +293,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       when the call names it and the form is loaded, instead of returning at once
       ([UserForms](../shared/vba.md#userforms)).
 
-- [ ] **P2** UserForm list boxes with `MultiSelect` set to `fmMultiSelectMulti` follow `MatchEntry`
-      when a letter is typed, which was not compared with Office
-      (`src/ui/src/vba/user-form.test.ts`). Lists that select one row or extend a selection, and
-      combo boxes, keep the browser's type-ahead whatever `MatchEntry` says ([form
+- [ ] **P2** UserForm list boxes and drop-down lists follow `MatchEntry` when a letter is typed, in
+      every selection mode, which was not compared with Office (`src/ui/src/vba/user-form.test.ts`).
+      Combo boxes with a text field keep the browser's suggestions whatever `MatchEntry` says, a
+      design set to `fmMatchEntryNone` is read as `fmMatchEntryFirstLetter` (the file leaves the
+      default out and `ole2` fills in the wrong one), and an opened drop-down was not tried in each browser ([form
       controls](../shared/vba.md#form-controls)).
 
 - [ ] **P2** Hosts can load selected VBA-compatible Basic modules across local libraries
@@ -317,8 +327,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] Desktop window thumbnails, selecting an area directly on the desktop, reliable pointer
       control on every browser surface, a recording dock that follows other apps, and in-place
-      Photo Album editing are open. Reuse Slides still needs destination-theme formatting and import
-      between different slide sizes or OOXML conformance classes.
+      Photo Album editing are open. Reuse Slides brings slides of any size and conformance class,
+      with their own masters or (Keep Source Formatting off) with the deck's layouts, matched by
+      name, then type. A slide of another size is scaled by one factor and centred, the Ensure Fit
+      rule of Design > Slide Size. PowerPoint's own placement and its mapping of placeholders were
+      not compared; lines with a width from the theme and chart text without a size keep theirs,
+      and animation formulas and guides are not converted. Decks with embedded fonts, custom table
+      styles or comments on the chosen slides are still refused. Paste between decks always keeps
+      the source formatting.
 
 ### Insert Icons
 
@@ -343,10 +359,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Headless worksheet PDF output still places wrapped and multi-line cells up to
       4 pt from Excel's baselines and leaves out some drawing effects. Icon sets, sparklines and
       in-cell pictures inside the printed range print where the grid shows them (a sparkline
-      beyond it is reported as left out), and plain outlines of rectangular
-      pictures print too (`src/core/xlsx/pdf-export/cell-decoration.test.ts`), none of them
-      measured against Excel's PDF; other picture frames, shadows and image adjustments, and
-      charts inside a turned or flipped group, are reported as left out.
+      beyond it is reported as left out). Picture outlines (dashed, compound, see-through),
+      preset shapes, outer shadows and glow print as the grid places them, and brightness,
+      contrast, grey scale, black and white, duotone, Set Transparent Color and transparency of
+      raster pictures print in the pixels, also inside groups
+      (`src/core/xlsx/pdf-export/cell-decoration.test.ts`, `paint-picture.test.ts`), none of them
+      measured against Excel's PDF. Still reported as left out: soft edges, reflections, inner
+      shadows, scaled or skewed shadows and 3-D of pictures, the shadow or glow of a picture that
+      can be seen through or is an SVG, adjustments of SVG pictures, and charts inside a turned or
+      flipped group.
       The Calc print profile omits header and footer pictures. Excel printer-dependent
       pagination across additional printer settings, right-to-left layout, and remaining visual
       differences with Excel and Calc still need parity work.
@@ -373,6 +394,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ### File format and preservation
 
+- [ ] **P3** Turning a worksheet shape by a quarter at the top or left edge of the sheet moves it for
+      good: its swapped box cannot start before the first cell, and turning it back starts from there
+      (`xlsx/layout/turned-box.ts`). What Excel does was not measured.
 - [ ] **P2** Linked pictures (`a:blip r:link` to a web address) are drawn only when the host sets
       `customization.allowExternalContent: true`, with their crop, rotation, flips, outline, frame
       shape and outer shadow (`src/core/xlsx/read/linked-picture.test.ts`,
@@ -402,25 +426,22 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P1** OpenDocument reads and writes packaged `.ods` and flat `.fods`. Both include supported
       validations, conditional formats, charts, pictures, pivot reports, filters, groups and
       print settings. Rectangles (with rounded corners), ellipses, straight lines and text boxes
-      transfer with solid fills, outlines and text (font, size, bold, italic, underline, colour,
-      paragraph and vertical alignment); a sheet password transfers between
+      transfer with solid fills, outlines (dashes, and the arrowheads of lines and connectors:
+      `xlsx/ods/line-ends.test.ts`) and text (font, size, bold, italic, underline, strikethrough,
+      colour, paragraph and vertical alignment, line spacing, points before and after); a sheet password transfers between
       OpenDocument files (`table:protection-key`, SHA-1 or SHA-256; `xlsx/ods/shapes.test.ts`).
       In a shared workbook, an editor released before this password was read does not know it and
       unprotects such a sheet without asking. One that unfreezes panes and freezes as many rows
       and columns from A1 leaves the start of the earlier pane, which then applies again.
+      Pictures keep their turn, mirroring and crop (`xlsx/ods/pictures.test.ts`; not opened in
+      another application), but not their borders, shapes, effects and colour adjustments.
       Custom shapes, paths, curved connectors, the link between a connector and the shapes it
-      joins, arrowheads, groups, turned pictures, spacing, lists and effects of text in shapes, custom
+      joins, groups, character spacing, lists and effects of text in shapes, custom
       ribbon data and VBA do not transfer. ODF 1.3 has no named sheet views and no per-action
       sheet permissions, and its unsalted digest cannot be made from Excel's password hash, so
       those are reported as lost, as are sparklines, comment replies, note formatting, scenarios,
       custom views, sheet backgrounds, editable ranges and data connections. Broader conversion and native comparisons for both
       formats are open ([format coverage](../xlsx/dev/parity-status.md)).
-
-- [ ] **P2** A worksheet shape turned by 45 to 135 or 225 to 315 degrees. Excel saves its anchor with
-      the width and height swapped about the centre. The PDF export and a save to `.ods` allow for
-      that, but the grid draws the shape in the box of the anchor as it is, so such a shape from
-      Excel has the wrong proportions there. Arrange > Rotate and opening an `.ods` write the
-      unswapped box, which the PDF export then swaps. How Excel shows such a file is not measured.
 
 - [ ] **P1** Power Query (M) queries are carried verbatim and never run; query tables and
       connections are listed, their properties edited and refreshed only with data a host
@@ -506,7 +527,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       once a co-author added another one after it. Open: here No Cell Icon holds back an icon rule
       below it, which is an assumption: it is not documented and needs a measurement in Excel; a
       rule of the older sets that is in the extension for another reason (a threshold on another
-      sheet) is kept but not drawn; an `.xlsb` file's rules of a PivotTable are not read; an earlier
+      sheet) is drawn, printed, sorted and filtered by, but stays as read too: it is not listed,
+      edited, cleared or seen by others in a room; an `.xlsb` file's rules of a PivotTable are not read; an earlier
       release in a room shows the icons of the plain set and would save those. None of what is
       written has been opened in Excel. In a room that an older release started, the list of rules
       has none of the `x14` rules, and it replaces the one of a newcomer.
@@ -583,7 +605,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P2** That 3-D is an approximation: a perspective camera is one affine fit without
       convergence, sides are one flat shade without the light rig, contours and back bevels are not
-      drawn, a camera on a whole group is not applied, and PDF export draws no bevel (it says so in
+      drawn, a camera on a whole group turns it as one flat face (the depth of its shapes does not
+      follow it, and its selection frame stays upright), and PDF export draws no bevel (it says so in
       its notes). None of it has been compared with Excel's own rendering of these shapes.
 
 - [ ] **P2** Printing goes through the browser, so native printer metrics (the printable area and
@@ -778,9 +801,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `customization.allowExternalContent: true`, with their size, crop, rotation, flips and place.
       Left out: their outline, frame shape and effects, pictures inside a group, linked pictures of
       older markup (`v:imagedata r:href`), pictures in comments, and the PDF export (it never
-      requests one). Picture Format does not change them, one that moves to another paragraph is
-      saved without its outline and frame shape, and one that is cut or copied is pasted as an empty
-      frame. Word downloads them on open, the Word packages do not by default
+      requests one). Picture Format does not change them, and one copied to an editor on another
+      page is left out, with a message. Word downloads them on open, the Word packages do not by default
       ([external-content.md](../shared/external-content.md), observed 2026-11-19).
 
 - [ ] **P1** Legacy `.doc` writes back only paragraph text edits: `save()` keeps the binary format
@@ -793,9 +815,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       document protection, table-style definitions, hyperlink and field flags, `PICT` and
       Symbol-font character runs.
 
-- [ ] **P2** Fields an update leaves as saved: LINK, DATABASE, FILESIZE, TEMPLATE, USERNAME and the other sources outside the document, FILENAME `\p` and
-      FILENAME of an unnamed document, DOCVARIABLE with unsupported switches and other fields this
-      editor does not compute. An explicit update shows a formula naming a missing bookmark as
+- [ ] **P2** Fields an update leaves as saved: LINK, DATABASE, FILESIZE, USERADDRESS, INFO,
+      USERINITIALS without initials of its own (the editor has no such setting), FILENAME and
+      TEMPLATE `\p`, FILENAME of an unnamed document, USERNAME without a review author,
+      DOCVARIABLE with unsupported switches and other fields this editor does not compute. An explicit update shows a formula naming a missing bookmark as
       Word's bold `!Undefined Bookmark, NAME`, and a result without a `\#` picture takes the dollar
       sign and digit grouping of the cells it reads (`$1,010.00`; `docx/formula-table.test.ts`,
       Word 16.0.20625). INCLUDETEXT and INCLUDEPICTURE update when the host sets
@@ -823,9 +846,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       macro session: only after macros are enabled, and only procedures of the document's project
       (`ui/src/docx/form-field-macros.ts`). They do not run in a shared session, where a co-author
       can still write a macro name that runs later, outside the room, once macros are enabled.
-      Nested fields, rewriting a result in several formats, `ActiveDocument.FormFields` for macros
-      and native checks (whether Word runs these macros outside a protected form) remain open
-      (`docx/parse-warnings.ts`).
+      `ActiveDocument.FormFields` reads and sets the fields of the body from a macro, in a protected
+      form and in a disabled field too (`vba/run/word-form-fields.ts`,
+      `ui/src/docx/vba-form-fields.ts`). Open: nested fields, rewriting a result in several formats,
+      `FormFields.Add`, `FormField.Select` and the other field settings for macros, the fields of
+      headers, footers and text boxes, and native checks (whether Word runs these macros outside a
+      protected form) (`docx/parse-warnings.ts`).
 
 - [ ] **P2** Check the default DATE padding on a single-digit day and month in Word.
       Current pictures infer it from SAVEDATE. The long date shown by TIME for zh-HK
@@ -885,6 +911,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Mincho or SimSun. In 834 Word 16 samples the guide widths were within 0.24 pt,
       but a Latin reading could start up to 2.89 pt away from Word's position.
 
+- [ ] **P3** While a form is protected, Undo can also bring back the value a disabled field had before
+      the protection started (`docx/ui/form-field-guard.ts`): it lets every undo of a field through, for
+      the fields a macro sets.
 - [ ] **P2** Restrict Editing leftovers: an exception for a person or a group opens only when the
       host says who is editing (`customization.protectionUser`; the editor has no accounts of its
       own), and Word's `none` and `current` groups are not interpreted. The pane divides an exception
@@ -946,17 +975,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Pictures, embedded objects with a picture and tables in comments show in the Comments
       pane, and the text around them can be edited; a deleted line leaves its paragraph blank, and
       paragraphs cannot be joined (`docx/comment-content.ts`, `docx/comment-paragraphs.ts`,
-      `docx/comment-content.test.ts`). Editing a comment can make its text bold, italic, underlined
-      or struck through, and text in links can be edited, the links staying
-      (`docx/comment-format.test.ts`, `src/ui/src/comments/format-edit.test.ts`). At most 200
+      `docx/comment-content.test.ts`). Its text can be made bold, italic, underlined or struck
+      through and given links while it is written or edited, with undo of its own, and text in
+      links can be edited, the links staying (`docx/comment-format.test.ts`, `src/ui/src/comments/format-edit.test.ts`). At most 200
       drawings (charts, SmartArt, shapes) in a file are drawn. All of an edited text is saved, also
       when a co-author's record lacks the place of its paragraphs. A comment with fields, tracked
       changes or content controls shows the same way but stays read only, and one with a text box
       shows its plain text. Still open: pictures inside a drawn shape or group, SmartArt saved
-      without a drawing (named unless the SmartArt tools are loaded), pictures and tables in the PDF
-      balloons, authoring them, undoing a format or link button in the edit box with Ctrl+Z (press
-      it again), and formatting while a new comment or reply is written (it can be edited
-      afterwards).
+      without a drawing (named unless the SmartArt tools are loaded), and pictures and tables in
+      the PDF balloons and authoring them.
 
 - [ ] **P2** `altChunk` content (Word documents, RTF, HTML, web archives and plain text) is shown in
       place, read only: in the body and its table cells in the editor, Print Layout and PDF; in
@@ -1079,17 +1106,21 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       SVG picture. Open: local picture references without clipboard bytes cannot be recovered, and
       the formats a browser does not expose (OLE objects, metafiles, Paste Link).
 
-- [ ] **P2** A shape, text box, SmartArt graphic or chart that is copied or cut in the Word editor is
-      not pasted as itself: a shape or text box comes back as an empty picture, a chart as the words
-      and numbers of its drawing and without its comment (seen with a script over the editor's
-      clipboard code, SmartArt read from that code only, none in a browser). An equation that holds
-      a tracked change, a field or a link is left out of the paste.
+- [ ] **P2** A shape, group, text box or chart that is copied or cut in the Word editor is pasted as
+      itself, with its text, pictures and comment, here or in another editor on the same page
+      (`docx/drawing-copy.ts`, `src/ui/src/docx/drawing-copy.ts`, `drawing-paste.test.ts`; no
+      browser test and not compared with Word). Open: what saving cannot write anew is left out of
+      the paste with a message (SmartArt, legacy VML shapes, floating WordArt, drawing canvases,
+      groups that hold a picture or a chart, shapes with their own gradient, picture fill or effects,
+      charts with drawn shapes, picture fills or more points than were read); a pasted chart gets a
+      new workbook with its data alone; paste between browser tabs or after a reload. An equation
+      that holds a tracked change, a field or a link is left out of the paste.
 
 - [ ] **P1** Pictures: Picture Format > Crop with Word's crop handles (drag a side or corner,
       drag the picture under the crop, Enter, Escape or a click elsewhere applies it as one undo
       step), Crop to Shape, Aspect Ratio, crop by percent and by length in Format Picture, and all
-      seven Wrap Text choices (Picture Format tab and right-click menu, inline and floating
-      converted both ways), plus dropping or pasting picture files at the pointer
+      seven Wrap Text choices (Picture Format tab and right-click menu, in Print Layout
+      too, inline and floating converted both ways), plus dropping or pasting picture files at the pointer
       (`docx/picture-crop-edit.ts`, `docx/drawing-wrap.ts`, `src/ui/src/docx/picture-crop-mode.ts`,
       `e2e/docx/picture-drop-wrap.spec.ts`). Pictures draw their crop (negative crop as padding),
       `a:fillRect`, rotation, flips, border (outside the picture as Word strokes it, with the
@@ -1104,12 +1135,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       bevel profiles (`drawingml/bevel-shading.ts`) and warps a turned picture through PowerPoint's
       measured camera homography (`drawingml/camera-homography.ts`), its box within 1.5 pt of Word
       16's (`docx/pdf-export/pdf-picture-3d.ts`). Open: the bevel's lighting is approximate and a
-      turned picture is not lit, crop handles on Print Layout pages (Crop opens the crop
-      fields there), wrap polygon editing (Tight and Through follow the authored polygon), wrap
-      and crop for header, footer, note and VML pictures (absolute VML pictures float and save
+      turned picture is not lit, crop handles for a rotated or flipped picture on Print Layout pages
+      (Crop opens the crop fields for it), wrap polygon editing (Tight and Through follow the
+      authored polygon), wrap and crop for header, footer, note and VML pictures (absolute VML pictures float and save
       size, position, wrap and stacking edits since #345; crop, inline conversion, rotation, flips
-      and alt text are disabled for them with a reason), and the right-click menu on Print Layout
-      pages.
+      and alt text are disabled for them with a reason).
 
 - [ ] **P2** Note conversion leftovers: a note of the opened file moves as written, with its
       charts, shapes, text boxes, embedded objects, floating pictures and `altChunk` content
@@ -1194,9 +1224,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       that hold the ribbon's plain buttons (`e2e/docx/ribbon-customize.spec.ts`,
       `e2e/pptx/options-customize-ribbon.spec.ts`). Still open: commands that are not plain ribbon
       buttons (menus, galleries, and commands the ribbon does not have) cannot be added to a group,
-      Draw and the tabs a host adds (`ribbonAddIns`) have no KeyTip in Word, and the
-      groups of PowerPoint (drawn by each binding) and Visio (drawn when their tab first opens) stay
-      on their tab. The file is our own format, not Office's `.exportedUI`. PowerPoint's Slide Show
+      and the groups of PowerPoint (drawn by each binding) and Visio (drawn when their tab first
+      opens) stay on their tab. The file is our own format, not Office's `.exportedUI`. PowerPoint's Slide Show
       tab stays when a host hides every group of it, since its show options have no id to hide.
 
 ### Layout and rendering
@@ -1487,10 +1516,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       inside the old frame) is a guess: no Microsoft statement of Word's rule was found and it was
       not measured in Word. Also open: a picture whose colour profile does not fit the result
       (CMYK, gray, damaged) is skipped by Compress; a turned photo is stored upright when its
-      cropped areas are deleted; accepting a tracked Change Picture leaves the old image part in
-      the package, as deleting any picture does; and a picture copied to another document brings
-      its image along only between editors on one page (between tabs it is left out, with a
-      message).
+      cropped areas are deleted; a deleted chart, diagram or embedded object leaves its parts in
+      the package (a deleted picture does not, `docx/deleted-picture-media.test.ts`); and a picture
+      copied to another document brings its image along only between editors on one page (between
+      tabs it is left out, with a message).
 
 - [ ] **P2** Word and Excel WordArt: the WordArt dialog edits a linear gradient of up to ten stops
       (position, angle, plain and theme colours with their lighter and darker variants, saved as
@@ -1515,9 +1544,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Signing: no `ValidSigLnImg`/`InvalidSigLnImg` pictures (unverified how Word draws the signed
       line), no XAdES-T timestamps, ECDSA keys on P-256 and P-384 only, and the suite has no
       certificate import of its own. The signer's name is drawn over a signed line in the body, not
-      over one in a header or footer preview. The Node verifier asks no OCSP responder about an
-      ECDSA certificate (`pptx/signature-node/ocsp.ts` builds the request with RSA certificates
-      only).
+      over one in a header or footer preview. The Node verifier asks an OCSP responder about an
+      ECDSA certificate only with `{ checkRevocation: true }`, and no real responder has been asked.
 
 - [ ] **P1** Insert still needs stock models, interactive 3D controls, Create New and link-to-file.
       The model formats left are under PowerPoint's Insert line.
@@ -1557,6 +1585,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P3** A connector inside a group stays attached to the original's shapes when an application copies
       the group itself and keeps the ids of its members; `duplicateElement` gives the copy ids of its own.
+
+- [ ] **P1** Opening a Strict Open XML deck loses more than it should on screen (its parts are kept
+      on save): the theme's colours and fonts fall back to the Office defaults and charts are not
+      drawn, because the theme and chart readers compare the Transitional namespaces only. Some
+      percentages (`50%`, where Transitional writes `50000`) are also read as thousandths, such as
+      `a:gs/@pos`. Slides of a Strict deck brought into a Transitional one with Reuse Slides or paste
+      are converted first (`match-conformance.ts`) and show both.
 
 - [ ] **P2** Blocked linked content differs from PowerPoint
       ([powerpoint-external-content.md](../shared/external-content.md)): intranet hosts are
@@ -1630,10 +1665,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       after a save can leave an unused chart part in the file;
       a layout or master shape pasted in Slide Master view with a `layout-` / `master-` id.
 
-- [ ] **P2** The sound or video of a deleted clip stays in the saved file as a part that nothing
-      plays; PowerPoint leaves it out (`save-picture-media.ts` cleans up pictures only). A file
-      saved while the deck is shared also keeps the pictures of deleted objects and slides: a room
-      names its pictures by part, so a colleague who opens that file needs them for an undo.
+- [ ] **P2** A file saved while the deck is shared keeps the pictures, sounds and videos of deleted
+      objects and slides: a room names its media by part, so a colleague who opens that file needs
+      them for an undo. Other saves leave them out (`save-picture-media.ts`), except the caption
+      tracks of a deleted video.
 
 - [ ] **P1** Collaboration still relies on the base package for source parts. A client missing
       an original chart or embedded object cannot reconstruct it from a peer's part name and
@@ -1727,7 +1762,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       other element from their own values): position, size, rotation, flips and opacity; shape style
       (a solid fill replaces a gradient or theme link, an outline colour turns a line on where there
       is none); text style including the runs (with one element selected, and from the Home tab,
-      too); picture crop, effects and their resets (pictures only); shape adjustments from the pane
+      too); the text commands of the Home tab and their shortcuts on boxes, shapes and tables alike
+      (`text-command-fan-out.ts`; size and indent steps go from each element's own value, and text
+      being typed is formatted alone); picture crop, effects and their resets (pictures only); shape adjustments from the pane
       (same preset only); shape type (shapes only); connector arrowheads; native colour drags settle
       on all of them. A locked primary is still edited, a locked other element is skipped, and a
       picture replacement, relationship id or media path never fans out. Each section lists the
@@ -1735,7 +1772,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       adjustments, colour effects and crop, shape type, size, rotation, flips), each with Apply to
       all, which gives the value the pane shows to every selected element as one edit
       (`render/inspector/format-mixed-fields.ts`). A table has Font and Paragraph
-      sections that format every cell (spacing and indents: the selected cells, if any), and a text change made on a text box or a table reaches the
+      sections that format every cell (spacing, indents and direction: the selected cells, if any), and a text change made on a text box or a table reaches the
       other kind too (`table-text-fields.ts`). A picture effect colour drag in React previews and is
       one undo step. Number boxes and drop-downs are empty where the selection, or the paragraphs of
       a text box, disagree, and an empty one changes nothing (`render/inspector/mixed-target.ts`); a
@@ -1744,12 +1781,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `mixed-target.test.ts`). A checkbox, slider or colour box marks a disagreement
       (`render/inspector/mixed-control.ts`). Open: gradient stops and the boxes a binding draws by
       itself (highlight, outline width, text size and underline style of the Text section, 3-D depth
-      and bevels) show the primary's value; the Home tab's commands format the primary element of a
-      selection only, so its boxes stand for that one; a picture fill, a bevel and the size of a
+      and bevels) show the primary's value; on the Home tab, lists and Change Case still change the
+      primary element of a selection only, its boxes show that one and it decides which commands are
+      available; a picture fill, a bevel and the size of a
       group, table, SmartArt or connector have no Apply to all; position is empty but not listed
       (Align places objects); canvas gestures (crop and adjustment handles) and table structure,
       chart, media and Alt Text edits still change the primary only; the table's Paragraph section
-      has no right-to-left switch, and shows 0 for spacing that a cell takes from the table's own
+      says nothing of an empty cell that came with the file (its own layout is kept, and typed text
+      takes it) and shows 0 for spacing that a cell takes from the table's own
       list style or the presentation defaults; section reordering is visual only (tab order
       unchanged).
 
@@ -1796,8 +1835,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       ...) are baked
       into the picture when the deck loads, for a picture the slide, layout or master sets itself
       (`p:bgPr`) and a theme picture reached through `p:bgRef` alike, so every binding and the PDF
-      draw it recoloured and a save writes the original picture and effects. Still drawn
-      recoloured only by React: a picture the part sets itself that is not a PNG or JPEG, or whose
+      draw it recoloured and a save writes the original picture and effects. PNG, JPEG, GIF, BMP
+      and TIFF pictures are; a recoloured animated GIF stands still on its first frame. Still drawn
+      recoloured only by React: a picture the part sets itself in another format, or whose
       effects include one that cannot be baked (an artistic effect, for one); such a theme
       picture paints the flat `bgRef` colour everywhere.
 
@@ -1834,10 +1874,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P1** Headless SVG export still leaves open: exact WordArt outlines (envelope glyphs are
       transformed text slices) and shaping across glyphs in them, 3-D, effect overlays, stacked and
-      East Asian vertical text, phonetic guides, picture text fills, scaled and skewed shadows,
+      East Asian vertical text, phonetic guides, scaled and skewed shadows,
       turned, stretched or skewed reflections, the effects of objects other than shapes, text,
       pictures and lines, table rows that grow for sideways text or by one line in a font without
-      measured widths, and EMF, WMF and TIFF pictures. Glow, soft edges, blur, inner shadows,
+      measured widths, and JPEG XR pictures; EMF and WMF pictures are drawn as pixels, not as
+      vectors. Pictures that fill text are drawn, stretched over the line of text (not compared with
+      PowerPoint) or tiled; the text of a table cell in a file has only its plain colours there, as
+      in the editors, because the loader reads no gradient, pattern or picture fill of a cell's
+      runs (`table-cell-runs.ts`; a save keeps them). Glow, soft edges, blur, inner shadows,
       upright reflections, shadows of lines and text, compound lines, text columns, picture bullets
       and pattern text fills are drawn (`svg-effects.ts`), and an export stops at a time limit
       (`timeLimitMs`, five minutes by default) that is looked at between objects and inside long
@@ -1866,12 +1910,18 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Chromium SVG rasterizations matched solid interior probes on scaled, offset, mirrored PNG test
       slides, with and without a source crop.
 
+- [ ] **P1** Deleting a slide and saving leaves the notes and charts of that slide in the file as
+      parts nothing refers to, so what they say can still be read there, and a link to it from
+      another slide keeps a relationship to a part that is gone. A single slide exported with
+      `exportAsBase64` is clean (`single-slide-package.ts`); a normal save is not.
+
 - [ ] **P2** A headless object model shaped after the public PowerPoint JavaScript API
       (`RequestContext`/`load`/`sync`) covers slides, layouts, shapes, text ranges, table cells with
       borders and margins, adjustments, tags and custom XML, one undoable step per sync
       (`docs/pptx/packages/object-model.md`), and `pptxTools` has the matching tools. Its tests are
-      `object-model.test.ts` and `object-model-identity.test.ts`. Still open: selection, events,
-      images and exports, links in table cells and on hover, border transparency, and the
+      `object-model.test.ts`, `object-model-identity.test.ts` and `object-model-export.test.ts`
+      (`exportAsBase64` of one slide). Still open: selection, events, images of slides and shapes,
+      exports of several slides, links in table cells and on hover, border transparency, and the
       connection to add-ins in the editor.
 
 - [ ] **P2** Customization hides single ribbon controls by id (`ribbon.hiddenButtons`) and puts host
@@ -1887,8 +1937,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       relationship to a PNG original), so the removal is not editable there; HD Photo originals
       are not re-edited.
 
-- [ ] **P1** Slide-show narration, recording directly into a styled Cameo, native PowerPoint
-      recording interoperability and Insert > Record Audio remain open.
+- [ ] **P3** Insert > Audio > Record Audio: a clip that is too large for a shared session without media
+      storage of its host (16 MiB in all, about six minutes; far less from browser to browser) stays with
+      its author, and a recording that cannot be converted or inserted is lost
+      (`web-components/clip-recorder.ts`).
+- [ ] **P3** An SVG pasted with the Paste button has a transparent picture as its fallback, so an
+      application that reads no SVG shows nothing (`drawingml` svgBlip; Change Picture makes a real one).
+- [ ] **P1** Slide-show narration, recording directly into a styled Cameo and native PowerPoint
+      recording interoperability remain open. A sound recorded with Insert > Audio > Record Audio is
+      an ordinary embedded WAV file, up to ten minutes long; it was not played in desktop PowerPoint.
 
 - [ ] **P2** Start changes stay refused, with the reason in the Start field, for On Click and
       for the first effect of a triggered (interactive) sequence, for interactive sequences with
@@ -1920,10 +1977,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       are not snapped.
 
 - [ ] **P3** Notes Page view moves, sizes and deletes the pictures and shapes of one slide's notes
-      page, places the slide picture and the notes, and adds text boxes; each is one undo step and is
-      saved. The text of a box that came with the file, or that was saved and opened again, cannot be
-      changed there, and tables, groups and charts are neither shown nor selectable. Pictures cannot
-      be added, and the view has no zoom of its own. In a shared session the objects merge one by
+      page, places the slide picture and the notes, adds text boxes and changes the text of a text
+      box that holds plain text (`notes-text-box.ts`; each paragraph and run keeps its format), and
+      has a zoom of its own; each edit is one undo step and is saved. The text of a box with a link,
+      field, equation, bullet or line break stays as it is (the view says so), as does text in
+      other shapes, and text typed there takes the format it stands in (the view has no formatting
+      of its own). Tables, groups and charts are neither shown nor selectable. Pictures cannot
+      be added. In a shared session the objects merge one by
       one, like those of a slide. When the notes part is not as this session last read it (another
       step of a save changed it), an object that was removed can stay in the file; a save warning
       says so (`SAVE_NOTES_OBJECTS_INCOMPLETE`). Of two objects with one id in a file, only the first
@@ -2040,9 +2100,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       from (`remap-text.ts`). When a deletion runs from the start of one paragraph to the start of a
       later one, the later paragraph keeps its own format (`inline-list-deletion.ts`; "inline first
       paragraph deletion" in `e2e/pptx/desktop-manipulation.spec.ts`, all five bindings). A click
-      into the Format pane ends the text edit (its paragraph fields keep the edited paragraphs,
-      `held-paragraphs.ts`). Open: its character fields change the whole box then, not the words
-      that were selected. Dragging a whole paragraph to another place in the same box adds a block
+      into the Format pane ends the text edit; its paragraph fields keep the edited paragraphs and
+      its character fields the selected words (`held-paragraphs.ts`, `live-character-state.ts`).
+      Open: dragging the text colour box of the pane shows no shades on those words until the pick
+      settles. Dragging a whole paragraph to another place in the same box adds a block
       the list editor does not know: from reading the code, paragraph formats then stop being drawn
       until the edit ends, and in a shared deck the edit is cancelled (not tried yet).
 
@@ -2086,14 +2147,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       original parts of an element over about 12 MiB, the custom table styles and the theme of the
       other file, and the click sound, which plays after the next open. In a shared session what
       does not fit the room's file budget stays behind too, and a person on version 3.0.0 cannot
-      save while a pasted picture, chart or object is on a slide. The Paste button of the ribbon
-      reads only the viewer's own clipboard. Slides copied inside the slide sorter are forgotten
+      save while a pasted picture, chart or object is on a slide. The Paste button reads what
+      another application copied only while nothing was copied in the viewer, as Ctrl+V does, so an
+      older copy made here wins over a newer one made elsewhere. Slides copied inside the slide sorter are forgotten
       when another file is opened.
 
 - [ ] **P3** Saving copies and undone edits (`element-save-source.ts`, `copied-element-ids.ts`).
       Open: shapes of the layout or master, other than tables, are still written into the markup
-      they were read with; and Copy keeps only the primary object of a selection for a paste in the
-      editor, except in Angular.
+      they were read with.
 
 - [ ] **P3** In a shared PowerPoint session, saving a changed shape that the file keeps in
       `mc:AlternateContent` drops the envelope with its fallback. In any session, a colour chosen for
@@ -2119,11 +2180,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       layouts in the shared SmartArt picker, saved with the built-in layout definition and the
       pictures in its placeholders (`picture-layout.ts`, `picture-layout-dialog.ts`, lazy with the
       layout library, 2026-11-27). Change Picture also takes GIF (kept, so
-      it still moves), WebP and BMP (saved as PNG; an animated WebP becomes its first frame), and
-      Reset Picture & Size measures them (`drawingml/plain-raster-header.ts`,
-      `picture-plain-raster.ts`). Open: SVG, EMF, WMF and TIFF for Change Picture and Reset Picture
-      & Size, formats other than PNG and JPEG for Compress and Remove Background; Picture Layout has no live hover preview on the slide and picks the
-      layout in a dialog rather than a ribbon dropdown.
+      it still moves), WebP and BMP (saved as PNG; an animated WebP becomes its first frame) and
+      SVG (saved beside a PNG of it), and Reset Picture & Size measures them
+      (`drawingml/plain-raster-header.ts`, `picture-plain-raster.ts`). Compress and Remove
+      Background take still GIF, WebP and BMP pictures too. Open: EMF, WMF and TIFF for all of
+      them, SVG for Compress and Remove Background, and an animated GIF or WebP, which both leave
+      alone so that it keeps moving; Picture Layout has no live hover preview on the slide and
+      picks the layout in a dialog rather than a ribbon dropdown.
 
 - [ ] **P3** Table drawing and effects still missing: inner and perspective shadows in Table Design > Effects (one that a file has is kept but not drawn), and a table's reflection in Firefox,
       which has no `-webkit-box-reflect`. Erasing an edge whose two cells do not form a rectangle
@@ -2182,8 +2245,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** SmartArt text boxes that Office leaves unfilled, such as Upward Arrow's
       (`src/core/diagram/engine/label-paint.ts`): the older family interpreter, which draws the
       layouts outside `engine-first-allowlist.ts`, still fills them; how far one sees through a
-      panel is the default definition's; a diagram inserted in this session gets white panels when
-      its layout is changed in the format pane rather than the ribbon; and a deck that swaps its
+      panel is the default definition's; and a deck that swaps its
       light and dark colours in the slide master's colour map is not compared with Office.
 
 - [ ] **P3** Convert to SmartArt keeps the words' own bold, italic, underline, strikethrough,
@@ -2329,14 +2391,16 @@ installed Visio 16 build is used to check that saved files open without repair.
 - [ ] **P2** Org chart remainders: a Manager Belt that loses its last subordinate does not turn back
       into a Position Belt, and a shape glued under a Position Belt does not promote it (neither
       could be observed through COM, where Visio's org chart add-in does not run; the Belt masters
-      only show `User.ShapeType` and `msvReplaceClass`), no import from a directory, the
-      Organization Chart Wizard's options or Compare/Update, an assistant's line still glues to the
+      only show `User.ShapeType` and `msvReplaceClass`), no import from a directory, no Compare/Update
+      and, of the Organization Chart Wizard's options, only the choice of columns (asked for when the
+      headings are not known), an assistant's line still glues to the
       whole shape (it enters the assistant's side), the masters' theme-driven colours and line
       patterns are reported as warnings, and formatting leaves what the Belt masters compute by
-      formula: the font colour, style and size of a position are passed over without a message, and
-      its fill is refused. A page that already holds connectors now grows for an imported chart too,
-      unless its formulas read the page size in a way that cannot be recalculated
-      (`edit-page-dependencies.ts`).
+      formula: a command that asks only for the font colour, style or size of a position changes
+      nothing and says so (`org-chart-belt.test.ts`), one that also changes something else passes
+      them over without a message, and its fill is refused. A page that already holds connectors now
+      grows for an imported chart too, unless its formulas read the page size in a way that cannot be
+      recalculated (`edit-page-dependencies.ts`).
 
 - [ ] **P1** A group drawn here is deleted with its members and the glue between them unless a
       member (by its master too) or its layer is locked. Comments, with their replies, and data
@@ -2399,10 +2463,11 @@ installed Visio 16 build is used to check that saved files open without repair.
 
 - [ ] **P1** PDF export still needs a host font for text outside WinAnsi to stay selectable.
       OpenType fonts with CFF outlines are embedded whole (`text/truetype/cff.ts`,
-      `pdf-embedded-font.ts`), gradient outlines are painted along the stroke, a glow, soft
-      edges and a blurred, fading reflection are drawn (`pdf-svg-effects.test.ts`). Fonts
+      `pdf-embedded-font.ts`), gradient outlines are painted along the stroke with the opacity of
+      each stop, a glow, soft edges and a blurred, fading reflection are drawn
+      (`pdf-svg-effects.test.ts`). Fonts
       whose licence forbids embedding are refused and reported. Region gradients still require a
-      picture page. A gradient outline has one averaged opacity (reported). In a PDF/A
+      picture page. In a PDF/A
       export a page whose text no supplied font covers is a picture without selectable text, and the
       file has not been run through a PDF/A validator. XPS remains open.
 
@@ -2414,17 +2479,21 @@ installed Visio 16 build is used to check that saved files open without repair.
       shapes keep their own, the placement and geometry of the shapes in a group, guarded cells,
       placement and geometry of connectors and containers, or a formula that reads another sheet; it
       adds no sections or rows, and formula tracing, the style sheets and master sheets are missing. The Developer tab
-      has no Code, Controls, Behavior or Operations commands. Shape Name does not edit the Help,
-      Language, Copyright and Data fields, and there is no Protect Document, so a lock against
-      selection is only kept for Visio.
+      has no Code, Controls, Behavior or Operations commands. Shape Name does not edit the Language
+      field. Protect Document (Developer) stops selection of the shapes locked against it and changes
+      to background pages and masters in the viewer; there are no commands that change styles for it
+      to stop, and a program that edits the file is not stopped (`edit-document-protection.test.ts`,
+      `viewer-shape-design.test.ts`).
 
 - [ ] **P2** While text is edited on a shape, the ribbon, the Mini Toolbar and Ctrl+B, Ctrl+I and Ctrl+U
       format the selected characters, and alignment, indents and bullets the paragraphs they are in
-      (`edit-formatting-range.test.ts`). The editor itself is still a
-      plain text area, so different formatting inside one text shows once the edit ends. A character
-      command with no selected characters formats the whole shape instead of the text typed next, and
-      text that a numbered row of a style formats, or a stencil part whose formatting comes from
-      another part, is refused.
+      (`edit-formatting-range.test.ts`); with no selected characters a character command formats the
+      text typed next (`viewer-inline-text.test.ts`). The editor itself is still a
+      plain text area, so different formatting inside one text shows once the edit ends. Text that a
+      numbered row of a style formats, or a stencil part whose formatting comes from
+      another part, is refused (typed text is then saved without its format, and says so). Editing
+      the text of a stencil shape again replaces all of it in the format of its first characters.
+      The Text dialog at an insertion point still gives character properties to the whole text.
 
 ### Ribbon
 
@@ -2433,7 +2502,8 @@ installed Visio 16 build is used to check that saved files open without repair.
 
 - [ ] **P1** Compression creates a private PNG or JPEG part when other shapes use the original.
       It still skips results no smaller than the source; a private part can increase the file size
-      because the other shapes retain the original. Other image formats and comparison with
+      because the other shapes retain the original. A GIF of one frame and a TIFF are saved as PNG
+      (`edit-picture-raster.test.ts`); an animated GIF is not compressed. BMP and comparison with
       Visio's own Auto Balance algorithm are open.
       The de/es/fr/zh-CN strings of the Picture and Container Format tabs are
       new and need a native review. A terminology pass (2026-10-31) aligned the command names with

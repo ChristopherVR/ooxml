@@ -37,14 +37,14 @@ export class UseExpander {
 	}
 
 	/**
-	 * The group that stands for `use` (holding a copy of what it refers to) and the id it refers to,
-	 * (`scaled` when a symbol's view box is not applied), or `undefined` when there is nothing to
-	 * draw. `via` holds the ids already being copied.
+	 * The group that stands for `use` (holding a copy of what it refers to), the id it refers to and
+	 * the symbol whose children the group holds, or `undefined` when there is nothing to draw. `via`
+	 * holds the ids already being copied.
 	 */
 	expand(
 		use: Element,
 		via: readonly string[],
-	): { group: Element; id: string; scaled: boolean } | undefined {
+	): { group: Element; id: string; symbol: Element | undefined } | undefined {
 		const href = use.getAttribute('href') ?? '';
 		const id = href.startsWith('#') ? href.slice(1) : '';
 		if (!id || via.length >= USE_LIMITS.depth || via.includes(id)) return undefined;
@@ -52,7 +52,8 @@ export class UseExpander {
 		const target = this.#ids.get(id);
 		if (!target) return undefined;
 		for (let up = use.parentNode; up; up = up.parentNode) if (up === target) return undefined;
-		const sources = target.localName === 'symbol' ? children(target) : [target];
+		const symbol = target.localName === 'symbol' ? target : undefined;
+		const sources = symbol ? children(symbol) : [target];
 		let count = 0;
 		const stack = [...sources];
 		for (let next = stack.pop(); next; next = stack.pop()) {
@@ -71,6 +72,6 @@ export class UseExpander {
 			}
 			group.appendChild(copy);
 		}
-		return { group, id, scaled: sources[0] !== target && target.hasAttribute('viewBox') };
+		return { group, id, symbol };
 	}
 }

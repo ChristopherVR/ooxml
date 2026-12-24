@@ -67,7 +67,7 @@ export function tableTextStyleOf(element: PptxElement): Partial<TextStyle> | und
 	};
 }
 
-/** The spacing and indents of a paragraph: what of its style a table cell's paragraph can have. */
+/** The spacing, indents and direction of a paragraph: what of its style a table cell's paragraph can have. */
 export function tableParagraphLayout(style: Partial<TextStyle>): TableCellParagraphLayout {
 	return Object.fromEntries(
 		TABLE_CELL_LAYOUT_KEYS.filter((key) => key in style).map((key) => [key, style[key]]),

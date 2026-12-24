@@ -1,4 +1,4 @@
-import { attribute, children, VISIO_NS } from './sheet';
+import { afterSections, attribute, children, VISIO_NS } from './sheet';
 import { evaluateVisioFormula, parseVisioFormula, visioFormulaCachedValue } from './formula';
 import type { VisioFormulaReference, VisioFormulaValue } from './formula';
 
@@ -284,8 +284,7 @@ function ensureCell(inst: Element, master: Element): Element {
 				if (masterSection.hasAttribute(name))
 					section.setAttribute(name, attribute(masterSection, name)!);
 			const after = children(inst, 'Section').find((item) => rank(item) > rank(section!));
-			const anchor = after ?? children(inst, 'Text')[0] ?? children(inst, 'Shapes')[0] ?? null;
-			inst.insertBefore(section, anchor);
+			inst.insertBefore(section, after ?? afterSections(inst));
 		}
 		holder = section;
 		if (row.localName === 'Row') {

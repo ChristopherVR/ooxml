@@ -3,6 +3,7 @@
 // its tables, boxes and backgrounds, scaled to the page width when it is wider.
 
 import type { AppendBudget } from './append-files';
+import { prepareEmailMetafiles } from './email-metafiles';
 import {
 	DEFAULT_LABELS,
 	describeNotices,
@@ -86,6 +87,11 @@ export async function renderEmailPdf(
 		body = 'text';
 	}
 	const pictures = new PictureResolver(writer, message.attachments, omitted);
+	await prepareEmailMetafiles(
+		blocks,
+		pictures,
+		(options.fonts ?? []).map(({ data }) => data),
+	);
 	const drawings = sheet && (await readEmailDrawings(blocks, { writer, pictures, sheet }));
 	const required = requiredWidth(blocks);
 	const scale =
@@ -130,7 +136,7 @@ export async function renderEmailPdf(
 	if (drawings?.simplified || flow.simplifiedDrawing)
 		omitted.set(
 			'drawing',
-			'Parts of an SVG drawing that cannot be printed (filters, masks, patterns, reused symbols) are left out.',
+			'Parts of an SVG drawing that cannot be printed (filters, masks, patterns, some reused elements) are left out.',
 		);
 	if (flow.missingGlyphs)
 		omitted.set(

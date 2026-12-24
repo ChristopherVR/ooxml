@@ -278,6 +278,13 @@ export const translations = {
 		'붙여넣은 슬라이드나 마스터가 더 이상 열려 있지 않아 아무것도 붙여넣지 않았습니다.',
 	'pptx.paste.stopped':
 		'프레젠테이션이 닫혔거나 더 이상 편집할 수 없어 아무것도 붙여넣지 않았습니다.',
+	'pptx.paste.textClosed':
+		'내용이 도착하기 전에 텍스트 상자가 닫히거나 변경되어 아무것도 붙여넣지 않았습니다.',
+	'pptx.paste.clipboardDenied':
+		'브라우저가 클립보드 읽기를 허용하지 않았습니다. 붙여넣으려면 Ctrl+V(Mac에서는 ⌘V)를 누르세요.',
+	'pptx.paste.clipboardEmpty': '클립보드에 붙여넣을 텍스트나 그림이 없습니다.',
+	'pptx.paste.clipboardNotHere':
+		'다른 응용 프로그램의 텍스트와 그림은 기본 보기에서 그리기 도구를 사용하지 않을 때 슬라이드에 붙여넣을 수 있습니다.',
 	'pptx.compatibility.saveCarriedPartLeftOut':
 		'다른 파일에서 붙여넣은 요소의 일부를 저장할 수 없습니다.',
 	'pptx.compatibility.exportBackendUnavailable': '현재 환경에서는 이 형식으로 내보낼 수 없습니다.',

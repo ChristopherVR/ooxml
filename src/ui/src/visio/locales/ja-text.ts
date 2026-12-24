@@ -149,4 +149,17 @@ export const jaText: Readonly<Record<string, string>> = {
 	'Edit rejected': '編集は拒否されました',
 	'A part of the app could not be loaded. Check the connection and try again, or save your work and reload the page.':
 		'アプリの一部を読み込めませんでした。接続を確認してもう一度試すか、作業内容を保存してページを再読み込みしてください。',
+	'The text you type next takes this format.': '次に入力する文字にこの書式が適用されます。',
+	'The text was saved without the format chosen while typing.':
+		'入力中に選んだ書式を除いてテキストを保存しました。',
+	'Select one shape.': '図形を 1 つ選択してください。',
+	'The shape has no text.': '図形にテキストがありません。',
+	'Protect Document protects the masters of this drawing.':
+		'「ドキュメントの保護」により、この図面のマスター シェイプは保護されています。',
+	'Protect Document protects the background pages of this drawing.':
+		'「ドキュメントの保護」により、この図面の背景ページは保護されています。',
+	'Protect Document keeps this shape from being selected.':
+		'「ドキュメントの保護」により、この図形は選択できません。',
+	'The shape works this formatting out by formula, so it was not changed.':
+		'この書式は図形の数式で決まるため、変更されませんでした。',
 };

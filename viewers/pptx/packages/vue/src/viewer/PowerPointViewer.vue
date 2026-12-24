@@ -40,6 +40,7 @@ import {
 	loadPresenterSessionDeck,
 } from 'ooxml-ui/pptx';
 import {
+	pasteFromSystemClipboard,
 	applyAutoCorrectToEdit,
 	buildSaveSlides,
 	attachViewerHyperlinks,
@@ -1033,9 +1034,9 @@ const slideOps = useSlideOperations({
 });
 
 const clipboard = useElementClipboard({
-	findSlideElement: (id) => activeSlide.value?.elements.find((e) => e.id === id),
-	addElement: (element) => ops.addElement(element),
-	removeElement: (id) => ops.removeElement(id),
+	getSlideElements: () => activeSlide.value?.elements ?? [],
+	addElements: (elements) => ops.addElements(elements),
+	removeElements: (ids) => ops.removeElements(ids),
 	selectedElementIds,
 	rasterize: (_node, id) => rasterizePastedNode(id).catch(() => null),
 	getHandler: () => handler.value,
@@ -1045,8 +1046,8 @@ const clipboard = useElementClipboard({
 		const slide = activeSlide.value;
 		return slide && canEditEffective.value ? { slideId: slide.id } : undefined;
 	},
-	addElementElsewhere: (slideId, element) => {
-		commitDeck(withElementsOnSlide(slides.value, slideId, [element]));
+	addElementsElsewhere: (slideId, elements) => {
+		commitDeck(withElementsOnSlide(slides.value, slideId, elements));
 	},
 });
 
@@ -1055,11 +1056,15 @@ const pasteSpecial = usePasteSpecial({
 	clipboard: clipboard.clipboard,
 	pasteClipboard: clipboard.pasteClipboard,
 	ops,
-	selectedElementIds,
 });
 /** An ordinary paste, plus recording the result for the Paste Options toolbar. */
 function pasteElementAndNoteForToolbar(): void {
-	clipboard.pasteElement(pasteSpecial.notePastedElement);
+	if (clipboard.hasClipboard.value) {
+		clipboard.pasteElement(pasteSpecial.notePastedElements);
+	} else {
+		// Only the buttons come here: the keyboard's paste event brings the content itself.
+		void pasteFromSystemClipboard(viewerRootRef.value, compatToasts.notify);
+	}
 }
 
 // -- Presentation (slideshow) mode -------------------------------------
@@ -2335,8 +2340,8 @@ const baseRibbonProps = useViewerRibbonProps({
 		insertTextBox: insertion.addText,
 		commitSlides: commitDeck,
 		sections: sections.value,
-		importSlides: (source, indexes) =>
-			slidePackageClipboard.importSlides(activeSlideIndex.value + 1, source, indexes),
+		importSlides: (source, indexes, options) =>
+			slidePackageClipboard.importSlides(activeSlideIndex.value + 1, source, indexes, options),
 		insertSummary: (mutation) => {
 			history.pushHistory();
 			sections.value = mutation.sections;
@@ -2650,6 +2655,7 @@ onBeforeUnmount(() => slidePackageClipboard.dispose());
 		ref="viewerRootRef"
 		class="pptx-vue-viewer"
 		data-pptx-theme-root
+		:data-office-language="locale"
 		data-pptx-scope
 		data-pptx-editor-chrome
 		:class="[props.class, { 'pptx-vue-reduced-motion': reducedMotion }, ...optionRootClasses]"

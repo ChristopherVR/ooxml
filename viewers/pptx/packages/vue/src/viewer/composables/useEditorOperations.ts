@@ -4,6 +4,7 @@ import {
 	duplicateSelection,
 	isGroupMember,
 	isTemplateElementId,
+	replaceElementsById,
 	sendBackward as sharedSendBackward,
 	sendToBack as sharedSendToBack,
 	updateElementInTree,
@@ -84,6 +85,10 @@ export interface EditorOperations {
 
 	/** Append an element to the active slide and select it. */
 	addElement: (element: PptxElement) => void;
+	/** {@link addElement} for a list: one undo step, and all of them are selected. */
+	addElements: (elements: readonly PptxElement[]) => void;
+	/** Put each element in the place of the one with its id, as one undo step. */
+	replaceElements: (elements: readonly PptxElement[]) => void;
 	/** Shallow-merge `updates` into the element with `elementId` on the active slide. */
 	updateElement: (elementId: string, updates: Partial<PptxElement>) => void;
 	/**
@@ -94,6 +99,8 @@ export interface EditorOperations {
 	previewElement: (elementId: string, updates: Partial<PptxElement>) => void;
 	/** Remove an element from the active slide and drop it from the selection. */
 	removeElement: (elementId: string) => void;
+	/** {@link removeElement} for a list, as one undo step. */
+	removeElements: (elementIds: readonly string[]) => void;
 	/** Patch an element's geometry (x/y/width/height/rotation). */
 	transformElement: (elementId: string, transform: ElementTransform) => void;
 	/** Alias of {@link transformElement}: mirrors the React "move" semantics. */
@@ -228,11 +235,35 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 
 	// -- CRUD --------------------------------------------------------------
 
-	const addElement = (element: PptxElement): void => {
-		const cloned = cloneElement(element);
-		if (commitElements((elements) => [...elements, cloned])) {
-			selectedElementIds.value = [cloned.id];
+	const addElements = (added: readonly PptxElement[]): void => {
+		const cloned = added.map(cloneElement);
+		if (cloned.length > 0 && commitElements((elements) => [...elements, ...cloned])) {
+			selectedElementIds.value = cloned.map(({ id }) => id);
 		}
+	};
+	const addElement = (element: PptxElement): void => addElements([element]);
+
+	/** {@link commitForId} for what is in either store, or in both, as one undo step. */
+	const commitForIds = (
+		ids: readonly string[],
+		mapElements: (elements: PptxElement[]) => PptxElement[],
+	): void => {
+		const inherited = ids.find((id) => templateMap !== undefined && isTemplateElementId(id));
+		const own = ids.find((id) => templateMap === undefined || !isTemplateElementId(id));
+		if (own !== undefined) {
+			commitForId(own, mapElements);
+		}
+		if (inherited !== undefined) {
+			commitForId(inherited, mapElements, own === undefined);
+		}
+	};
+
+	const replaceElements = (next: readonly PptxElement[]): void => {
+		const present = next.filter(({ id }) => elementsForId(id).some((el) => el.id === id));
+		commitForIds(
+			present.map(({ id }) => id),
+			(elements) => replaceElementsById(elements, present),
+		);
 	};
 
 	const mergeInto =
@@ -254,12 +285,14 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 		commitForId(elementId, mergeInto(elementId, updates), false);
 	};
 
-	const removeElement = (elementId: string): void => {
-		commitForId(elementId, (elements) => elements.filter((el) => el.id !== elementId));
-		if (selectedElementIds.value.includes(elementId)) {
-			selectedElementIds.value = selectedElementIds.value.filter((id) => id !== elementId);
+	const removeElements = (elementIds: readonly string[]): void => {
+		const removed = new Set(elementIds);
+		commitForIds(elementIds, (elements) => elements.filter((el) => !removed.has(el.id)));
+		if (selectedElementIds.value.some((id) => removed.has(id))) {
+			selectedElementIds.value = selectedElementIds.value.filter((id) => !removed.has(id));
 		}
 	};
+	const removeElement = (elementId: string): void => removeElements([elementId]);
 
 	// -- Transform ---------------------------------------------------------
 
@@ -386,9 +419,12 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 		activeSlide,
 		selectedElementIds,
 		addElement,
+		addElements,
+		replaceElements,
 		updateElement,
 		previewElement,
 		removeElement,
+		removeElements,
 		transformElement,
 		moveElement: transformElement,
 		duplicateElements,

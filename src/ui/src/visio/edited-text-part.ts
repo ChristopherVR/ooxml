@@ -1,5 +1,4 @@
 import type { VisioEdit, VisioPage, VisioShape } from 'ooxml-core/visio';
-import { visioDraftShape } from 'ooxml-core/visio/ui';
 import type { InlineTextSelection, ViewerInlineText } from './viewer-inline-text';
 
 /** The selected part of the text being edited on a shape, as a command that formats it needs it. */
@@ -8,8 +7,8 @@ export interface EditedTextPart {
 	shape: VisioShape;
 	start: number;
 	end: number;
-	/** The edit that stores what was typed; it goes first, in the same transaction. */
-	typed?: VisioEdit;
+	/** The edits that store what was typed and its formats; they go first, in one transaction. */
+	typed?: VisioEdit[];
 }
 
 /** Where the on-shape editor has its selection, when it is open on the one shape of `shapes`. */
@@ -37,6 +36,6 @@ export function editedTextPart(
 	const typed = text.takeDraft(page);
 	const { start, end } = text.selection ?? now;
 	return typed
-		? { shape: visioDraftShape(stored, typed, text.input.value), start, end, typed }
+		? { shape: text.draftShape(stored), start, end, typed }
 		: { shape: stored, start, end };
 }

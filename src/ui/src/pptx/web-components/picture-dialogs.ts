@@ -6,9 +6,15 @@ import {
 } from 'ooxml-core/pptx';
 import { defineSelect, type OfficeUiSelect } from '../../form/select';
 import { STROKE_DASH_OPTIONS } from '../render/stroke-dash-options';
-import { commitPicture, pictureDialog, pictureField, pictureSource } from './picture-dialog-frame';
+import {
+	commitPicture,
+	pictureDialog,
+	pictureField,
+	pictureSource,
+	pictureSvgSource,
+} from './picture-dialog-frame';
 import type { PictureDialogCommand, PictureDialogContext } from './picture-ribbon';
-import { plainRasterSize, usablePicture } from './picture-plain-raster';
+import { plainRasterSize, svgPictureSize, usablePicture } from './picture-plain-raster';
 import { createPictureWorker, pictureDataUrl } from './picture-worker-client';
 import { MAX_PICTURE_MARKS } from './picture-segmentation';
 
@@ -50,7 +56,7 @@ function changePicture(context: PictureDialogContext): void {
 	const input = host.ownerDocument.createElement('input');
 	input.type = 'file';
 	input.accept =
-		'image/png,image/jpeg,image/gif,image/webp,image/bmp,.png,.jpg,.jpeg,.gif,.webp,.bmp';
+		'image/png,image/jpeg,image/gif,image/webp,image/bmp,image/svg+xml,.png,.jpg,.jpeg,.gif,.webp,.bmp,.svg';
 	const dialog = pictureDialog(
 		context,
 		text('pptx.pictureFormat.changePicture', 'Change Picture'),
@@ -70,6 +76,8 @@ function changePicture(context: PictureDialogContext): void {
 							? usable.data
 							: await pictureDataUrl((await worker.open(usable.png)).source);
 					const patch = replacePicturePatch(data);
+					// Removing the background needs the pixels, so that shows the PNG.
+					if ('svg' in usable && usable.svg && !removal) patch.svgData = usable.svg;
 					if (picture.imageEffects) {
 						patch.imageEffects = { ...picture.imageEffects };
 						delete patch.imageEffects.artisticPrerenderedEffect;
@@ -109,7 +117,7 @@ function changePicture(context: PictureDialogContext): void {
 	dialog.body.prepend(
 		pictureField(
 			input,
-			text('pptx.pictureFormat.choosePicture', 'Choose a PNG, JPEG, GIF, WebP or BMP picture'),
+			text('pptx.pictureFormat.choosePicture', 'Choose a PNG, JPEG, GIF, WebP, BMP or SVG picture'),
 		),
 	);
 	dialog.show();
@@ -125,9 +133,16 @@ async function resetPicture(context: PictureDialogContext, resize: boolean): Pro
 	dialog.show();
 	try {
 		const hasOriginal = Boolean(picture.imageEffects?.backgroundRemoval);
-		const source = await pictureSource(context, picture, hasOriginal);
+		const svg = !hasOriginal && Boolean(picture.svgData || picture.svgPath);
+		const source = svg
+			? await pictureSvgSource(context, picture)
+			: await pictureSource(context, picture, hasOriginal);
 		signal.throwIfAborted();
-		const size = hasOriginal ? undefined : await plainRasterSize(source);
+		const size = svg
+			? await svgPictureSize(source)
+			: hasOriginal
+				? undefined
+				: await plainRasterSize(source);
 		if (size) {
 			if (commitPicture(context, resetPicturePatch(picture, resize ? { size } : {})))
 				dialog.close();

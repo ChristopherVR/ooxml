@@ -65,7 +65,7 @@ export class TextDialogTargets {
 		// What was typed and its format are one edit, and one undo step.
 		return (
 			part && [
-				...(part.typed ? [part.typed] : []),
+				...(part.typed ?? []),
 				...visioTextRangeEdits(page.id, part.shape, part.start, part.end, patch),
 			]
 		);

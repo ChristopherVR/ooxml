@@ -81,6 +81,12 @@ export const translations = {
 	'pptx.record.includeMic': '마이크 포함',
 	'pptx.record.stopAndInsert': '중지하고 삽입',
 	'pptx.record.cameraClipFailed': '카메라 클립을 녹화하지 못했습니다.',
+	'pptx.record.audioLimit':
+		'녹음은 최대 {{minutes}}분까지 가능하며, 그 후에는 자동으로 삽입됩니다.',
+	'pptx.record.microphoneFailed':
+		'마이크를 사용할 수 없습니다. 마이크가 연결되어 있고 브라우저에서 허용되는지 확인하세요.',
+	'pptx.record.audioFailed': '오디오를 녹음하지 못했습니다.',
+	'pptx.record.recordedSound': '녹음된 소리',
 	'pptx.record.learnMore': '자세한 정보',
 	'pptx.record.resetToCameo': '카메오로 다시 설정',
 	'pptx.transition.label': '전환',

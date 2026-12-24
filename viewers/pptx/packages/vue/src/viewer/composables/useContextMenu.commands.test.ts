@@ -1,7 +1,7 @@
 // oxlint-disable react-hooks/rules-of-hooks
 import { mount } from '@vue/test-utils';
 import type { PptxElement, TablePptxElement } from 'pptx-viewer-core';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { computed, defineComponent, h, ref } from 'vue';
 
 import { useContextMenu } from './useContextMenu';
@@ -202,6 +202,8 @@ describe('useContextMenu command set', () => {
 	});
 
 	it('greys Paste out when the clipboard is empty', () => {
+		const clipboard = vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue(undefined!);
+		onTestFinished(() => clipboard.mockRestore());
 		const menu = setup({ hasClipboard: computed(() => false) });
 		expect(menu.contextItems.value.find((item) => item.id === 'paste')?.disabled).toBeTruthy();
 	});

@@ -1,4 +1,4 @@
-import { checkedCommentRuns, editedCommentRuns } from '../comment-runs';
+import { checkedCommentRuns, editedCommentRuns, newCommentFormat } from '../comment-runs';
 import type { Comment, CommentDisplayRun } from '../model';
 import { withCommentParagraphs } from '../comment-paragraphs';
 import type { EditorView } from 'prosemirror-view';
@@ -19,13 +19,17 @@ function nextCommentId(idGenerator?: (kind: string) => string): string {
 		: `dve-comment-${Date.now().toString(36)}-${++commentSerial}`;
 }
 
-/** Anchors a new comment to a selection, the word at the caret, or a textless point. */
+/**
+ * Anchors a new comment to a selection, the word at the caret, or a textless point. `runs` are its
+ * text with the formatting it has.
+ */
 export function addComment(
 	view: EditorView,
 	author: string,
 	text: string,
 	idGenerator?: (kind: string) => string,
 	inlineElements = true,
+	runs?: readonly CommentDisplayRun[],
 ): Comment | null {
 	if (!view.editable || !view.state.schema.marks.comment) return null;
 	const { from, to } = commentTargetRange(view.state.doc, view.state.selection);
@@ -33,7 +37,13 @@ export function addComment(
 	const { tr } = view.state;
 	anchorComment(tr, from, to, id, inlineElements);
 	if (!tr.docChanged) return null;
-	const comment: Comment = { id, author, text, resolved: false };
+	const comment: Comment = {
+		id,
+		author,
+		text,
+		...newCommentFormat(text, runs),
+		resolved: false,
+	};
 	const threads = commentThreadsFromDoc(view.state.doc);
 	if (inlineElements && threads) setCommentThreads(tr, [...threads, comment]);
 	view.dispatch(closeHistory(tr));
@@ -173,9 +183,10 @@ export function replyToComment(
 	author: string,
 	text: string,
 	idGenerator?: (kind: string) => string,
+	runs?: readonly CommentDisplayRun[],
 ): Comment[] {
 	const id = nextCommentId(idGenerator);
-	return [...comments, { id, author, text, parentId }];
+	return [...comments, { id, author, text, ...newCommentFormat(text, runs), parentId }];
 }
 
 /** Edit one author's own text, without replacing the thread, anchor or identity. `runs` are the

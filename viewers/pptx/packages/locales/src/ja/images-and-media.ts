@@ -15,11 +15,13 @@ export const translations = {
 	'pptx.pictureFormat.unavailable': '編集可能な画像を選択してください。',
 	'pptx.pictureFormat.processing': '画像を処理しています…',
 	'pptx.pictureFormat.rasterOnly':
-		'ローカルの PNG または JPEG と、画像処理に対応したブラウザーが必要です。',
+		'ローカルの PNG、JPEG、GIF、WebP、BMP の画像と、画像処理に対応したブラウザーが必要です。',
 	'pptx.pictureFormat.originalUnavailable': '元の画像を利用できません。',
 	'pptx.pictureFormat.failed': 'この画像を処理できませんでした。',
 	'pptx.pictureFormat.chooseRaster': 'PNG または JPEG を選択',
-	'pptx.pictureFormat.choosePicture': 'PNG、JPEG、GIF、WebP、BMP の画像を選択',
+	'pptx.pictureFormat.choosePicture': 'PNG、JPEG、GIF、WebP、BMP、SVG の画像を選択',
+	'pptx.pictureFormat.animatedPicture':
+		'背景を削除すると、このアニメーション画像は動かなくなります。',
 	'pptx.pictureFormat.borderColor': '色',
 	'pptx.pictureFormat.borderWeight': '太さ (pt)',
 	'pptx.pictureFormat.resolution': '解像度 (ピクセル/インチ)',

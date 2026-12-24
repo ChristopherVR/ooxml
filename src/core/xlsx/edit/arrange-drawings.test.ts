@@ -6,6 +6,7 @@ import {
 	loadXlsx,
 	pictureAnchorAt,
 	saveXlsx,
+	turnedBox,
 } from '../index';
 import type { DrawingObject } from '../model';
 
@@ -57,7 +58,9 @@ it('round-trips stacking, alignment, native groups, rotation and ungrouping', as
 	const sheet = reopened.sheets[0]!;
 	expect(sheet.drawings.map((item) => shapeOf(item)?.name)).toEqual(['Second', 'First']);
 	expect(shapeOf(sheet.drawings[0])?.rotation).toBe(90);
-	const x = sheet.drawings.map((item) => anchorToPixelBox(sheet, item.anchor).x);
+	const x = sheet.drawings.map(
+		(item) => turnedBox(anchorToPixelBox(sheet, item.anchor), shapeOf(item)?.rotation).x,
+	);
 	expect(x[0]).toBe(x[1]);
 	const groupEdit = createEditSession(reopened);
 	expect(groupEdit.groupDrawings(0, [0, 1], 'Group')).toBe(0);

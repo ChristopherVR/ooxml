@@ -8,7 +8,7 @@ import { registerPptxWebControls } from 'ooxml-ui/pptx';
 import React, { act, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { ClipboardGroup } from './ClipboardGroup';
 import type { ClipboardGroupProps } from './ClipboardGroup';
@@ -59,6 +59,8 @@ describe('clipboard group', () => {
 	});
 
 	it('gates Cut/Copy on the selection and Paste on the clipboard and edit rights', () => {
+		const clipboard = vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue(undefined!);
+		onTestFinished(() => clipboard.mockRestore());
 		const p = props({ hasSelection: false, canPaste: false });
 		act(() => root.render(<ClipboardGroup {...p} />));
 		expect(button('paste').disabled).toBeTruthy();

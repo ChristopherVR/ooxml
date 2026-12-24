@@ -44,14 +44,15 @@ function markerPoint(metrics: GridMetrics, marker: Marker, f: number): { x: numb
 
 /**
  * The plane rectangle of an anchor. Two-cell anchors span their markers (at least
- * `MIN_TWO_CELL_PIXELS` per edge); one-cell and absolute anchors start at their marker and take
+ * `minEdge` pixels per edge); one-cell and absolute anchors start at their marker and take
  * their extent (`DEFAULT_ANCHOR_EXTENT_EMU` when missing). `metrics` defaults to the sheet's grid
- * at its own zoom.
+ * at its own zoom. For a turned shape see `turned-box.ts`.
  */
 export function anchorToPixelBox(
 	sheet: Worksheet,
 	anchor: DrawingAnchor,
 	metrics: GridMetrics = createGridMetrics(sheet),
+	minEdge = MIN_TWO_CELL_PIXELS,
 ): PixelBox {
 	const f = zoomFactor(metrics);
 	const from = markerPoint(metrics, anchor.from, f);
@@ -60,8 +61,8 @@ export function anchorToPixelBox(
 		return {
 			x: from.x,
 			y: from.y,
-			w: Math.max(MIN_TWO_CELL_PIXELS, to.x - from.x),
-			h: Math.max(MIN_TWO_CELL_PIXELS, to.y - from.y),
+			w: Math.max(minEdge, to.x - from.x),
+			h: Math.max(minEdge, to.y - from.y),
 		};
 	}
 	return {

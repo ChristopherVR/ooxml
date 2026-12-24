@@ -378,6 +378,13 @@ export const translations = {
 		'Die Folie oder der Master, auf dem Sie eingefügt haben, ist nicht mehr geöffnet, daher wurde nichts eingefügt.',
 	'pptx.paste.stopped':
 		'Die Präsentation wurde geschlossen oder kann nicht mehr bearbeitet werden, daher wurde nichts eingefügt.',
+	'pptx.paste.textClosed':
+		'Das Textfeld wurde geschlossen oder geändert, bevor der Inhalt ankam, daher wurde nichts eingefügt.',
+	'pptx.paste.clipboardDenied':
+		'Der Browser hat den Zugriff auf die Zwischenablage nicht erlaubt. Drücken Sie Strg+V (⌘V auf dem Mac), um einzufügen.',
+	'pptx.paste.clipboardEmpty': 'Die Zwischenablage enthält weder Text noch ein Bild zum Einfügen.',
+	'pptx.paste.clipboardNotHere':
+		'Text und Bilder aus anderen Anwendungen lassen sich in der Normalansicht auf einer Folie einfügen, solange kein Zeichenwerkzeug aktiv ist.',
 	'pptx.compatibility.saveCarriedPartLeftOut':
 		'Ein Teil eines aus einer anderen Datei eingefügten Elements konnte nicht gespeichert werden.',
 	'pptx.compatibility.exportBackendUnavailable':

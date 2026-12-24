@@ -2,6 +2,7 @@ import { isEastAsianChar } from '../../text/east-asian';
 import type { PptxElement } from '../core/types/elements';
 import type { ShapeStyle } from '../core/types/shape-style';
 import type { TextSegment, TextStyle } from '../core/types/text';
+import { hasTextPicture } from './svg-text-picture';
 
 /**
  * `missing`: content the file lacks, shows as a stand-in or cannot be read as authored.
@@ -43,10 +44,13 @@ function outerEffects(style: ShapeStyle): (string | false | undefined)[] {
 	];
 }
 
-function textEffects(style: TextStyle): (string | false | undefined)[] {
+function textEffects(style: TextStyle, painted = true): (string | false | undefined)[] {
 	return [
 		style.text3d && '3-D text is drawn flat.',
-		style.textFillBlipXml && 'Picture text fills are drawn as a plain colour.',
+		painted &&
+			(style.textFillBlipXml || style.textFillBlipUrl) &&
+			!hasTextPicture(style) &&
+			'Some picture text fills are drawn as a plain colour.',
 		(drawn(style.textAlphaModFix) ||
 			drawn(style.textAlphaMod) ||
 			drawn(style.textHslHue) ||
@@ -96,7 +100,8 @@ export function unpaintedFormatting(
 				VERTICAL_EAST_ASIAN,
 			body?.textDirection === 'mongolianVert' && VERTICAL_MONGOLIAN,
 			body?.textDirection?.startsWith('wordArtVert') && STACKED,
-			...(body ? textEffects(body) : []),
+			// The fill of the text is on its runs when it has any.
+			...(body ? textEffects(body, !element.textSegments?.length) : []),
 			...segmentEffects(element.textSegments),
 		);
 	}

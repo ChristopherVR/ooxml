@@ -7,8 +7,9 @@ import { declaredEntrySize } from '../../opc/zip-limits';
 import { EMU_PER_PIXEL, EMU_PER_POINT } from '../../units/constants';
 import type { CellAddress } from '../address';
 import { IMAGE_EXTENSIONS } from '../media-part';
-import { anchorToPixelBox, pixelBoxToAnchor } from '../layout/anchors';
+import { anchorToPixelBox } from '../layout/anchors';
 import { createGridMetrics, type GridMetrics } from '../layout/metrics';
+import { turnedBoxToAnchor } from '../layout/turned-box';
 import type {
 	ChartObject,
 	DrawingAnchor,
@@ -21,12 +22,21 @@ import { isWorkbookTooLargeError, parseReadOnlyDataXml } from '../read/limits';
 import { readChart } from './read-chart';
 import { cellPictureInfo } from '../rich-values';
 import { NS, attr, child, is, kids, lengthToPoints } from './odf';
+import { readPictureLook } from './picture-look';
 import { readTableRange } from './ranges';
 import { type OdsShape, readShape } from './shapes';
 import type { OdsStyleBook } from './styles-read';
+import { readTransform, transformBox, type OdsBox } from './transform';
 
 const maxBytes = RASTER_IMAGE_LIMITS.maxImageBytes;
+const APPROXIMATE = 'Some drawing effects or transforms may differ.';
 const missing = 'Some drawings, charts or pictures could not be imported.';
+const scaleBox = ({ x, y, w, h }: OdsBox, by: number): OdsBox => ({
+	x: x * by,
+	y: y * by,
+	w: w * by,
+	h: h * by,
+});
 interface Frame {
 	sheet: Worksheet;
 	frame: Element;
@@ -152,10 +162,28 @@ export class PictureReader {
 		}
 		this.anchor(
 			item,
-			{ kind: 'image', contentType: info.mimeType, partName },
+			{
+				kind: 'image',
+				contentType: info.mimeType,
+				partName,
+				...readPictureLook(
+					this.styles.graphic(attr(item.frame, NS.draw, 'style-name')),
+					info,
+					bytes,
+					() => this.warn(APPROXIMATE),
+				),
+			},
 			info.pixelWidth,
 			info.pixelHeight,
 		);
+	}
+
+	/** A box in pixels after a `draw:transform`, or undefined when a picture cannot follow it. */
+	private turn(raw: string, box: OdsBox) {
+		const transform = readTransform(raw);
+		const points = EMU_PER_PIXEL / EMU_PER_POINT;
+		const placed = transform && transformBox(transform, scaleBox(box, points));
+		return placed && { ...placed, box: scaleBox(placed.box, 1 / points) };
 	}
 
 	private anchor(
@@ -173,24 +201,38 @@ export class PictureReader {
 				? (pt * EMU_PER_POINT) / EMU_PER_PIXEL
 				: fallback;
 		};
-		const pixels = (pt: number) => (pt * EMU_PER_POINT) / EMU_PER_PIXEL;
-		const x = shape ? pixels(shape.box.x) : length(NS.svg, 'x');
-		const y = shape ? pixels(shape.box.y) : length(NS.svg, 'y');
 		// A straight line may have no width or height.
-		const w = shape ? pixels(shape.box.w) : Math.max(1, length(NS.svg, 'width', width));
-		const h = shape ? pixels(shape.box.h) : Math.max(1, length(NS.svg, 'height', height));
+		let box = shape
+			? scaleBox(shape.box, EMU_PER_POINT / EMU_PER_PIXEL)
+			: {
+					x: length(NS.svg, 'x'),
+					y: length(NS.svg, 'y'),
+					w: Math.max(1, length(NS.svg, 'width', width)),
+					h: Math.max(1, length(NS.svg, 'height', height)),
+				};
+		const raw = shape ? undefined : attr(frame, NS.draw, 'transform');
+		const placed = raw && content.kind === 'image' ? this.turn(raw, box) : undefined;
+		if (placed && content.kind === 'image') {
+			box = placed.box;
+			if (placed.rotation) content.rotation = placed.rotation;
+			if (placed.flipV) {
+				if (content.flipV) delete content.flipV;
+				else content.flipV = true;
+			}
+		}
+		const { x, y, w, h } = box;
 		let anchor: DrawingAnchor;
 		const grid = () => {
 			let found = this.metrics.get(sheet);
 			if (!found) this.metrics.set(sheet, (found = createGridMetrics(sheet, { zoom: 100 })));
 			return found;
 		};
-		if (at && shape?.turned) {
-			// The box of a turned shape can start before the cell that holds the shape.
+		if (at && (shape?.turned || placed)) {
+			// The box of a turned drawing can start before the cell that holds it.
 			const cell = { ...at, colOffset: 0, rowOffset: 0 };
 			const origin = anchorToPixelBox(sheet, { from: cell }, grid());
-			const box = { x: Math.max(0, origin.x + x), y: Math.max(0, origin.y + y), w, h };
-			anchor = pixelBoxToAnchor(sheet, box, grid());
+			const on = { x: origin.x + x, y: origin.y + y, w, h };
+			anchor = turnedBoxToAnchor(sheet, on, shape?.node.rotation, grid());
 		} else if (at) {
 			const from = {
 				...at,
@@ -210,7 +252,7 @@ export class PictureReader {
 						}
 					: { from, ext: { cx: Math.round(w * EMU_PER_PIXEL), cy: Math.round(h * EMU_PER_PIXEL) } };
 		} else {
-			anchor = pixelBoxToAnchor(sheet, { x, y, w, h }, grid());
+			anchor = turnedBoxToAnchor(sheet, { x, y, w, h }, shape?.node.rotation, grid());
 		}
 		const drawing = { ...content, anchor };
 		if (drawing.kind === 'unsupported') {
@@ -221,8 +263,9 @@ export class PictureReader {
 		const description = child(frame, NS.svg, 'desc')?.textContent;
 		if (name) drawing.name = name;
 		if (description) drawing.description = description;
-		if (attr(frame, NS.draw, 'transform') || attr(frame, NS.draw, 'style-name'))
-			this.warn('Some drawing effects or transforms may differ.');
+		// The style of a picture has been read (`readPictureLook`).
+		if ((raw && !placed) || (drawing.kind === 'chart' && attr(frame, NS.draw, 'style-name')))
+			this.warn(APPROXIMATE);
 		sheet.drawings.push(drawing);
 	}
 }

@@ -20,6 +20,7 @@ export const koCommands: Readonly<Record<string, string>> = {
 	'ShapeSheet of Document': '문서의 ShapeSheet',
 	'Shape Name': '셰이프 이름',
 	Protection: '보호',
+	'Protect Document': '문서 보호',
 	Ribbon: '리본 메뉴',
 	Clipboard: '클립보드',
 	Paste: '붙여넣기',
@@ -403,7 +404,8 @@ export const koCommands: Readonly<Record<string, string>> = {
 	'Web (150 ppi)': '웹(150ppi)',
 	'Email (96 ppi)': '전자 메일(96ppi)',
 	'Compressed the picture.': '그림을 압축했습니다.',
-	'Select an embedded PNG or JPEG picture.': '포함된 PNG 또는 JPEG 그림을 선택하세요.',
+	'Select an embedded PNG, JPEG, GIF or TIFF picture.':
+		'포함된 PNG, JPEG, GIF 또는 TIFF 그림을 선택하세요.',
 	'Compression requires a picture used only once.': '압축하려면 한 번만 사용된 그림이어야 합니다.',
 	'No automatic adjustment is needed for this picture.':
 		'이 그림에는 자동 조정이 필요하지 않습니다.',

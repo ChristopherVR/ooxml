@@ -1,6 +1,5 @@
 import { reapplyRibbonVisibility } from './ribbon-visibility';
 import { commitStyleEdit, selectionStyle } from './style-commands';
-import { createStyleDialog } from './style-dialog';
 import {
 	allowedCharacterStyles,
 	allowedParagraphStyles,
@@ -155,8 +154,14 @@ function currentData(
 	const { view, model, locale } = latest;
 	const definitions = allowedParagraphStyles(model);
 	const normal = definitions.find((style) => style.isDefault);
-	const author = (modify: boolean) => {
-		if (!latest.canAuthor || !latest.view.editable || openDialogs.get(group)?.isConnected) return;
+	const mayAuthor = () =>
+		latest.canAuthor && latest.view.editable && !openDialogs.get(group)?.isConnected;
+	const author = async (modify: boolean) => {
+		if (!mayAuthor()) return;
+		const asked = latest.view;
+		const { createStyleDialog } = await import('./style-dialog');
+		// The document, the right to edit or the open dialog may have changed while it loaded.
+		if (!mayAuthor() || latest.view !== asked || !group.isConnected) return;
 		const { model, view, locale } = latest;
 		const dialog = createStyleDialog({
 			model,
@@ -198,7 +203,10 @@ function currentData(
 			definitions.length > 0 ||
 			characters.length > 0 ||
 			Object.keys(model.tableStyles?.styles ?? {}).length > 0,
-		author,
+		author: (modify) =>
+			void author(modify).catch((error) =>
+				emit(group, 'document-error', error instanceof Error ? error : new Error(String(error))),
+			),
 		chooseParagraph: applyParagraph,
 		chooseCharacter: (value) => emit(group, 'ribbon-action', { type: 'characterStyle', value }),
 		clearFormatting: () => emit(group, 'ribbon-action', { type: 'clear' }),

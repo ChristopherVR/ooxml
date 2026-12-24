@@ -1,4 +1,5 @@
 import {
+	pastedPictures,
 	createRemoteValueNotifier,
 	applySlidePasteTemplates,
 	buildDeckSaveOptions,
@@ -186,7 +187,7 @@ import type {
 } from './types';
 import { mountCanvasContextMenu } from './ui/canvas-context-menu';
 import type { CanvasContextMenu } from './ui/canvas-context-menu';
-import { rasterizePastedElementAsPicture } from './ui/context-menu-format-actions';
+import { rasterizeMountedElement } from './ui/context-menu-format-actions';
 import { openDigitalSignaturesDialog } from './ui/digital-signatures-dialog';
 import { openDocumentPropertiesDialog } from './ui/document-properties-dialog';
 import type { ElementContextMenu } from './ui/element-context-menu';
@@ -246,8 +247,17 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	private readonly loading: LoadingController;
 	private readonly vba: ReturnType<typeof mountPowerPointVba>;
 	private readonly slidePackageClipboard: SlidePackageClipboard;
-	importSlides = (source: ArrayBuffer, indexes: readonly number[]): Promise<void> =>
-		this.slidePackageClipboard.importSlides(this.store.get().currentSlide + 1, source, indexes);
+	importSlides = (
+		source: ArrayBuffer,
+		indexes: readonly number[],
+		options: import('ooxml-ui/pptx').ReuseSlidesOptions = { useDestinationTheme: false },
+	): Promise<void> =>
+		this.slidePackageClipboard.importSlides(
+			this.store.get().currentSlide + 1,
+			source,
+			indexes,
+			options,
+		);
 	private readonly registry: ElementRendererRegistry;
 	private readonly sessions: SessionControllers;
 	private readonly controls: ViewerControls;
@@ -857,23 +867,18 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			store: this.store,
 			getTranslator: () => this.t,
 			onChoose: (format) => {
-				const entry = this.store.get().pasteOptionsToolbar?.[0];
+				const pasted = this.store.get().pasteOptionsToolbar;
 				this.store.set({ pasteOptionsToolbar: null });
-				if (!entry) {
+				if (!pasted) {
 					return;
 				}
 				if (format === 'picture') {
-					void rasterizePastedElementAsPicture(this.doc, entry.id, entry.sourceClone).then(
-						(picture) => {
-							if (picture) {
-								this.editor.getEditActions().replaceElement(entry.id, picture);
-							}
-							return undefined;
-						},
+					void pastedPictures(pasted, (id) => rasterizeMountedElement(this.doc, id)).then(
+						(pictures) => this.editor.getEditActions().replaceElements(pictures),
 					);
 					return;
 				}
-				this.editor.getEditActions().reformatPasted(entry.id, entry.sourceClone, format);
+				this.editor.getEditActions().reformatPasted(pasted, format);
 			},
 		});
 		if (this.effectiveEditable()) {

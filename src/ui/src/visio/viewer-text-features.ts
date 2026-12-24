@@ -1,12 +1,15 @@
 import { canEditDiagram } from './controller';
+import type { ProofingProviders } from 'ooxml-core/embedding';
 import type { VisioPage, VisioShape } from 'ooxml-core/visio';
 import {
 	VISIO_TEXT_LANGUAGES,
 	editErrorMessage,
 	isEditCancellation,
+	loadModule,
 	visioFormattingShape,
 	visioSelectionIsOnPage,
 	visioTextDialogPatch,
+	visioTextShape,
 	type VisioTextDialogPatch,
 	type VisioTextDialogValues,
 } from 'ooxml-core/visio/ui';
@@ -23,6 +26,7 @@ import { InsertDialog } from './viewer-insert-dialog';
 
 type Edit = (run: () => Promise<void>, success: string) => void;
 const EDITOR = '#edit-text';
+const NO_THESAURUS = 'No thesaurus dictionary is bundled with this editor.';
 
 /**
  * Text features: the Text dialog (Font and Paragraph launchers), the Text Block tool, Insert
@@ -42,10 +46,15 @@ export class ViewerTextFeatures {
 		private readonly viewport: HTMLElement,
 		private readonly controller: ViewerController,
 		private readonly announce: (message: string) => void,
-		edit: Edit,
+		private readonly edit: Edit,
 		private readonly reveal: (panel: 'edit', focus: boolean) => void,
 		/** The on-shape text editor: while it is open the dialogs format what is selected in it. */
-		text: () => ViewerInlineText | undefined = () => undefined,
+		private readonly text: () => ViewerInlineText | undefined = () => undefined,
+		/** The host's proofing services and the display language they get. */
+		private readonly proofing: { providers(): ProofingProviders; locale(): string } = {
+			providers: () => ({}),
+			locale: () => 'en',
+		},
 	) {
 		this.#targets = new TextDialogTargets(controller, text);
 		this.#dialog = createTextDialog(root, (button) => void this.#applyDialog(button));
@@ -97,6 +106,10 @@ export class ViewerTextFeatures {
 		}
 		if (!editing || !page) return;
 		if (feature === 'spelling') return this.#spelling(page);
+		if (feature === 'thesaurus') {
+			const reason = this.#thesaurusReason();
+			return reason ? this.announce(reason) : void this.#thesaurus();
+		}
 		if (feature === 'text-dialog' || feature === 'paragraph-dialog' || feature === 'language') {
 			if (!formattable) {
 				this.announce('Select shapes with local text to format.');
@@ -125,6 +138,40 @@ export class ViewerTextFeatures {
 			shapeId: state.selectedShape.id,
 			...(editor ? { editor } : {}),
 		});
+	}
+	/** The one selected shape's text, or why Thesaurus cannot run. */
+	#thesaurusReason(): string {
+		if (!this.proofing.providers().thesaurus) return NO_THESAURUS;
+		const { editing, single, shape } = this.#thesaurusShape();
+		if (!editing) return 'Open a .vsdx file to edit text.';
+		if (!single) return 'Select one shape.';
+		return shape?.text.plainText.trim() || this.text()?.editing ? '' : 'The shape has no text.';
+	}
+	#thesaurusShape() {
+		const { state, page, editing, single } = this.#state();
+		const id = state.selectedShape?.id;
+		return { page, editing, single, shape: page && id ? visioTextShape(page, id) : undefined };
+	}
+	async #thesaurus(): Promise<void> {
+		try {
+			const { openVisioThesaurus } = await loadModule(() => import('./viewer-thesaurus'));
+			// The selection can have changed while the dialog was loading.
+			if (this.controller.destroyed || this.#thesaurusReason()) return;
+			const { page, shape } = this.#thesaurusShape();
+			if (!page || !shape) return;
+			openVisioThesaurus({
+				root: this.root,
+				controller: this.controller,
+				providers: this.proofing.providers(),
+				locale: this.proofing.locale(),
+				shape,
+				pageId: page.id,
+				text: this.text(),
+				edit: this.edit,
+			});
+		} catch (error) {
+			this.announce(editErrorMessage(error));
+		}
 	}
 	#openLanguage(current: number): void {
 		const select = this.#language.fields.get('language') as HTMLSelectElement;
@@ -281,6 +328,7 @@ export class ViewerTextFeatures {
 			reason || (!page || !hasText(page.shapes) ? 'This page has no shape text.' : ''),
 			'Spelling (F7): browser spell checker',
 		);
+		set(button('thesaurus'), this.#thesaurusReason(), 'Thesaurus (Shift+F7)');
 		set(button('language'), select, 'Language');
 	}
 }

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createDocument, loadDocx, type DocumentModel } from 'ooxml-core/docx';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DocxEditorElement, registerDocxEditor } from './index';
 
 registerDocxEditor();
@@ -67,6 +67,28 @@ describe('editing an existing comment in the Word comments pane', () => {
 		expect(reopened.blocks[0]).toMatchObject({
 			runs: [{ text: "Ann's note" }, { text: ' plain ' }, { text: "Ben's note" }],
 		});
+	});
+
+	it('saves a new comment and a reply with the formatting they were written with', async () => {
+		const editor = mount();
+		const root = pane(editor);
+		for (const name of ['new', 'reply-box']) {
+			const box = root.querySelector<HTMLTextAreaElement>(`textarea.${name}`)!;
+			box.focus();
+			box.value = `${name} bold`;
+			box.dispatchEvent(new InputEvent('input'));
+			await vi.waitFor(() =>
+				expect(box.parentElement!.querySelector('[data-format="bold"]')).toBeTruthy(),
+			);
+			box.setSelectionRange(name.length + 1, box.value.length);
+			box.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', ctrlKey: true }));
+			box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true }));
+		}
+		const reopened = (await loadDocx(await editor.saveBytes())).model;
+		for (const name of ['new', 'reply-box'])
+			expect(reopened.comments!.find(({ text }) => text === `${name} bold`)).toMatchObject({
+				displayRuns: [{ text: `${name} ` }, { text: 'bold', bold: true }],
+			});
 	});
 
 	it('leaves the comment unchanged when the edit is cancelled', () => {

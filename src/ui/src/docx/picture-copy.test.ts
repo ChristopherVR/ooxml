@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { PendingMediaPart } from 'ooxml-core/docx';
+import { createDocument, type PendingMediaPart } from 'ooxml-core/docx';
 import { EditorState, NodeSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, expect, it } from 'vitest';
@@ -17,6 +17,8 @@ it('gives a picture copied from imported content a part of its own', () => {
 		newMediaPartName: () => 'word/media/new.png',
 		stageMedia: () => {},
 		pendingMedia,
+		source: () => bytes,
+		model: () => createDocument(),
 		locale: () => 'en',
 		reportError: (error) => {
 			throw error;
@@ -37,5 +39,29 @@ it('gives a picture copied from imported content a part of its own', () => {
 	});
 	expect(parts).toEqual(['word/media/new.png']);
 	expect(pendingMedia.get('word/media/new.png')?.bytes).toEqual(bytes);
+	view.destroy();
+});
+
+it('takes no paste of a drawing in a document that cannot be edited', () => {
+	const doc = schema.node('doc', null, [schema.node('paragraph')]);
+	const plugin = pictureCopyPlugin({
+		media: () => undefined,
+		newMediaPartName: () => 'word/media/new.png',
+		stageMedia: () => {},
+		pendingMedia: new Map(),
+		source: () => new Uint8Array(),
+		model: () => createDocument(),
+		locale: () => 'en',
+		reportError: () => {},
+	});
+	const view = new EditorView(document.body.appendChild(document.createElement('div')), {
+		state: EditorState.create({ doc, plugins: [plugin] }),
+		editable: () => false,
+	});
+	const event = Object.assign(new Event('paste', { bubbles: true, cancelable: true }), {
+		clipboardData: { getData: () => '<img data-rel-id="drawing#1">' },
+	});
+	view.dom.dispatchEvent(event);
+	expect(event.defaultPrevented).toBe(false);
 	view.destroy();
 });

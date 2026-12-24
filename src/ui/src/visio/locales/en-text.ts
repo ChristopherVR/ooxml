@@ -143,4 +143,17 @@ export const enText: Readonly<Record<string, string>> = {
 	'Edit rejected': 'Edit rejected',
 	'A part of the app could not be loaded. Check the connection and try again, or save your work and reload the page.':
 		'A part of the app could not be loaded. Check the connection and try again, or save your work and reload the page.',
+	'The text you type next takes this format.': 'The text you type next takes this format.',
+	'The text was saved without the format chosen while typing.':
+		'The text was saved without the format chosen while typing.',
+	'Select one shape.': 'Select one shape.',
+	'The shape has no text.': 'The shape has no text.',
+	'Protect Document protects the masters of this drawing.':
+		'Protect Document protects the masters of this drawing.',
+	'Protect Document protects the background pages of this drawing.':
+		'Protect Document protects the background pages of this drawing.',
+	'Protect Document keeps this shape from being selected.':
+		'Protect Document keeps this shape from being selected.',
+	'The shape works this formatting out by formula, so it was not changed.':
+		'The shape works this formatting out by formula, so it was not changed.',
 };

@@ -5,6 +5,7 @@ import type {
 	ElementBoxPatch,
 	CompatibilityWarningToast,
 	ElementClipboardPayload,
+	PastedElement,
 	FontEmbeddingDescriptor,
 	HeldDeck,
 	TableStyleSaveOptions,
@@ -143,6 +144,8 @@ export interface EditorStateDeps {
 	onChange?: () => void;
 	/** Shows what a paste from another file left out. */
 	onNotice?: (toast: CompatibilityWarningToast) => void;
+	/** The element whose paste events the slide listens to. */
+	getPasteRoot?: () => HTMLElement | null | undefined;
 	/** The slides to install when an edit asks for `next` (`PresentationLoader.acceptSlides`). */
 	acceptSlides?: (current: PptxSlide[], next: PptxSlide[]) => PptxSlide[];
 	/** What a save waits for first (`PresentationLoader.whenDeckLoaded`). */
@@ -162,9 +165,7 @@ export interface EditorStateDeps {
 }
 
 export class EditorState {
-	importSlides = $state.raw<
-		((source: ArrayBuffer, indexes: readonly number[]) => Promise<void>) | undefined
-	>(undefined);
+	importSlides = $state.raw<import('ooxml-ui/pptx').ImportReusedSlides | undefined>(undefined);
 	/** Mounted UI reader only; not persisted or included in editor history. */
 	readPendingInlineTextEdit?: () => PendingInlineTextEdit | undefined;
 	/** Whether the deck is open in a shared session; the viewer's collaboration wiring sets it. */
@@ -313,7 +314,7 @@ export class EditorState {
 	/** Shared theme editor stays mounted across ribbon/mobile layout changes. */
 	themeEditorOpen = $state(false);
 	/** The Paste Options toolbar's target: the elements a normal paste just inserted. */
-	pasteOptionsToolbar = $state.raw<{ id: string; sourceClone: PptxElement }[] | null>(null);
+	pasteOptionsToolbar = $state.raw<PastedElement[] | null>(null);
 	/**
 	 * File ▸ Info ▸ Protect Presentation state. Deliberately NOT part of
 	 * {@link EditorSnapshot}: the secret is session state, not document content,
@@ -473,6 +474,11 @@ export class EditorState {
 
 	notify(toast: CompatibilityWarningToast): void {
 		this.#deps.onNotice?.(toast);
+	}
+
+	/** Where the slide listens to paste events. */
+	pasteRoot(): HTMLElement | null | undefined {
+		return this.#deps.getPasteRoot?.();
 	}
 
 	/** Hand a rebuilt handler to the loader (see `EditorStateDeps.setHandler`). */
@@ -693,6 +699,12 @@ export class EditorState {
 			| Partial<PptxElement>
 			| ((element: PptxElement, snapshot?: InlineTextEditSnapshot) => Partial<PptxElement>),
 	): void => this.elementOps.patchSelected(patch, 'selection');
+	/** {@link patchSelected} for a text command: the whole selection, or the text being typed. */
+	patchSelectedText = (
+		patch:
+			| Partial<PptxElement>
+			| ((element: PptxElement, snapshot?: InlineTextEditSnapshot) => Partial<PptxElement>),
+	): void => this.elementOps.patchSelected(patch, 'text');
 	patchSelected = (
 		patch:
 			| Partial<PptxElement>

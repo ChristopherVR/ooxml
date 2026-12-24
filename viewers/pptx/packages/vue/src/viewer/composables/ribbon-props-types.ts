@@ -5,7 +5,7 @@ import type {
 	InsertChartOptions,
 	SlideTemplateId,
 } from 'ooxml-ui/pptx';
-import type { ReviewCommentsHost } from 'ooxml-ui/pptx';
+import type { ElementClipboardPayload, ReviewCommentsHost } from 'ooxml-ui/pptx';
 import type {
 	PptxComment,
 	MasterViewTab,
@@ -58,7 +58,7 @@ export interface UseRibbonPropsStateInput {
 	activeTool: Ref<DrawingTool>;
 	drawingColor: Ref<string>;
 	drawingWidth: Ref<number>;
-	clipboard: Ref<PptxElement | null>;
+	clipboard: Ref<ElementClipboardPayload | null>;
 	spellCheckEnabled: Ref<boolean>;
 	showGrid: Ref<boolean>;
 	showRulers: Ref<boolean>;

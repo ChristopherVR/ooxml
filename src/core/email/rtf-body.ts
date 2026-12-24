@@ -249,7 +249,7 @@ export function readRtfBody(bytes: Uint8Array, attached: readonly RtfPlacedFile[
 	const omitted: string[] = [];
 	if (writer.pictures.omitted)
 		omitted.push(
-			'Pictures in the RTF body that are not PNG or JPEG, or are too large, are not shown.',
+			'Pictures in the RTF body that are not PNG, JPEG, EMF or WMF, or are too large, are not shown.',
 		);
 	if (writer.drawings)
 		omitted.push(

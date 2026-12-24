@@ -440,8 +440,9 @@ export function snapshotVisioEdits(
 		return value;
 	};
 	return Array.from(edits, (edit) => {
-		// Snap & Glue belongs to the drawing, not to a page.
-		if (edit?.type === 'set-snap-glue') return snapshotPageSetupEdit(edit);
+		// Snap & Glue and Protect Document belong to the drawing, not to a page.
+		if (edit?.type === 'set-snap-glue' || edit?.type === 'set-document-protection')
+			return snapshotPageSetupEdit(edit);
 		// Check Diagram's rule sets and issues belong to the drawing.
 		if (edit && isVisioValidationEdit(edit)) return snapshotValidationEdit(edit);
 		// Edit Master changes a master of the drawing, not a page.

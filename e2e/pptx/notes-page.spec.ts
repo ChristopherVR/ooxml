@@ -104,3 +104,50 @@ test('edits the notes and handout masters of a deck that has none', async ({ pag
 	await masterTab(page, 'Handout').click();
 	await expect(page.getByLabel('Master background color')).toHaveValue('#dbeafe');
 });
+
+test('zooms the notes page and changes the text of a box that came with the file', async ({
+	page,
+}, info) => {
+	await loadDeck(page, fixture('sample-deck.pptx'));
+	await openView(page, 'view.presentationViews.notesPage');
+	const view = notesPage(page);
+	await view.locator('[data-action="add-text-box"]').click();
+	// Angular takes the new box over in its next change detection.
+	await expect(view.locator('textarea')).toBeFocused();
+	await page.keyboard.type('From the file');
+	await page.keyboard.press('Escape');
+	await view.locator('[data-action="close"]').click();
+	await reopen(page, info);
+
+	await openView(page, 'view.presentationViews.notesPage');
+	const box = view.getByRole('group', { name: 'From the file' });
+	const before = (await box.boundingBox())!;
+	const [x, y] = [before.x + before.width / 2, before.y + before.height / 2];
+	await page.mouse.move(x, y);
+	await page.keyboard.down('Control');
+	for (let turn = 0; turn < 4; turn++) await page.mouse.wheel(0, -100);
+	await page.keyboard.up('Control');
+	await expect
+		.poll(async () => (await box.boundingBox())!.width / before.width)
+		.toBeGreaterThan(2.3);
+	// The point under the pointer stays under it.
+	const large = (await box.boundingBox())!;
+	expect(Math.abs(large.x + large.width / 2 - x)).toBeLessThan(3);
+	expect(Math.abs(large.y + large.height / 2 - y)).toBeLessThan(3);
+
+	await box.dblclick();
+	await expect(view.locator('textarea')).toHaveValue('From the file');
+	await page.keyboard.press('ControlOrMeta+A');
+	await page.keyboard.type('Changed here');
+	await page.keyboard.press('Escape');
+	const changed = view.getByRole('group', { name: 'Changed here' });
+	await expect(changed).toBeVisible();
+	await view.locator('[data-action="zoom-fit"]').click();
+	await expect
+		.poll(async () => Math.abs((await changed.boundingBox())!.width - before.width))
+		.toBeLessThan(1);
+	await view.locator('[data-action="close"]').click();
+	await reopen(page, info);
+	await openView(page, 'view.presentationViews.notesPage');
+	await expect(changed).toBeVisible();
+});

@@ -6,29 +6,13 @@ import { paragraphFloats } from 'ooxml-core/docx/layout';
 import { inlineNodeRun } from 'ooxml-core/docx/ui';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { PreviewedPicture } from './picture-paint';
-import { boxOf, floatAtPosition, floatElements, place } from './print-float-locate';
+import { boxOf, drawnPictures, place } from './print-float-locate';
 import { pictureElement, type PictureUrl } from './print-picture';
 
 export interface PrintedPages {
 	element: HTMLElement;
 	pictureUrl: PictureUrl;
 	theme: ThemeCatalog | undefined;
-}
-
-/** The elements the picture at `pos` is drawn in; a repeated table header draws it more than once. */
-function drawnPictures(pages: HTMLElement, doc: ProseMirrorNode, pos: number): HTMLElement[] {
-	const float = floatAtPosition(doc, pos);
-	if (float) return floatElements(pages, float.blockId, float.index);
-	const $pos = doc.resolve(pos);
-	let { depth } = $pos;
-	while (depth > 0 && $pos.node(depth).type.name !== 'paragraph') depth--;
-	const start = String(pos - $pos.start(depth));
-	const block = String($pos.node(depth).attrs.id);
-	return [...pages.querySelectorAll<HTMLElement>('.dve-print-picture[data-source-start]')].filter(
-		(picture) =>
-			picture.dataset.sourceStart === start &&
-			picture.closest<HTMLElement>('.dve-print-line')?.dataset.blockId === block,
-	);
 }
 
 /** Shows `preview` where the pages show the picture; each step that takes it away goes to `undo`. */

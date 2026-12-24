@@ -166,13 +166,21 @@ export interface OdsStyleBook {
 	differential(name: string): DifferentialStyle | undefined;
 	conditionalMaps(name: string): readonly Element[];
 	textFont(name: string, base: Font): Font;
-	/** The text alignment and explicit font of a paragraph style. */
-	paragraph(name: string): { align?: string; font: Font };
+	/** The text alignment, spacing and explicit font of a paragraph style. */
+	paragraph(name: string): {
+		align?: string;
+		lineHeight?: string;
+		before?: string;
+		after?: string;
+		font: Font;
+	};
 	columnWidth(name: string | undefined): { width?: number; hidden?: boolean };
 	rowHeight(name: string | undefined): { height?: number; custom?: boolean };
 	table(name: string | undefined): { visible: boolean; tabColor?: string; rtl: boolean };
 	/** The `style:graphic-properties` of a drawing style, by local name after `graphic:`. */
 	graphic(name: string | undefined): ReadonlyMap<string, string>;
+	/** A `draw:marker` or `draw:stroke-dash` by its name. */
+	drawing(kind: 'marker' | 'stroke-dash', name: string | undefined): Element | undefined;
 }
 
 /** Reads the styles of `roots` (the styles part, then the content part) into `workbook`. */
@@ -180,6 +188,7 @@ export function createStyleBook(workbook: Workbook, roots: readonly Element[]): 
 	const named = new Map<string, Element>();
 	const defaults = new Map<string, Element>();
 	const faces = new Map<string, string>();
+	const drawings = new Map<string, Element>();
 	for (const root of roots)
 		for (const container of kids(root)) {
 			for (const el of kids(container)) {
@@ -187,6 +196,8 @@ export function createStyleBook(workbook: Workbook, roots: readonly Element[]): 
 					const name = attr(el, NS.style, 'name');
 					const family = attr(el, NS.svg, 'font-family');
 					if (name && family) faces.set(name, family.replace(/^['"]|['"]$/g, ''));
+				} else if (is(el, NS.draw, 'marker') || is(el, NS.draw, 'stroke-dash')) {
+					drawings.set(`${el.localName}:${attr(el, NS.draw, 'name') ?? ''}`, el);
 				} else if (is(el, NS.style, 'default-style')) {
 					defaults.set(attr(el, NS.style, 'family') ?? '', el);
 				} else if (is(el, NS.style, 'style')) {
@@ -305,7 +316,16 @@ export function createStyleBook(workbook: Workbook, roots: readonly Element[]): 
 		paragraph(name) {
 			const { props } = flatten('paragraph', name);
 			const align = props.get('para:text-align');
-			return { ...(align ? { align } : {}), font: applyFont({}, props, faces) };
+			const lineHeight = props.get('para:line-height');
+			const before = props.get('para:margin-top');
+			const after = props.get('para:margin-bottom');
+			return {
+				...(align ? { align } : {}),
+				...(lineHeight ? { lineHeight } : {}),
+				...(before ? { before } : {}),
+				...(after ? { after } : {}),
+				font: applyFont({}, props, faces),
+			};
 		},
 		cellStyle(name) {
 			if (!name) return 0;
@@ -334,6 +354,7 @@ export function createStyleBook(workbook: Workbook, roots: readonly Element[]): 
 			};
 		},
 		graphic: (name) => flatten('graphic', name).props,
+		drawing: (kind, name) => (name ? drawings.get(`${kind}:${name}`) : undefined),
 		table(name) {
 			const { props } = flatten('table', name);
 			const tab = rgb(props.get('table:tab-color'));

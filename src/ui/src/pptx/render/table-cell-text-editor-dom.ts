@@ -17,7 +17,7 @@ import { cellRunsFromSegments } from 'ooxml-core/pptx/editor/render/table-cell-r
 import type { TableCellCss } from './table-style';
 import { fillEditorSmallCaps } from './small-caps-editor';
 import { cellRunStyle } from './table-style';
-import { cssTextAlign } from './text-paragraph-style';
+import { resolveCssTextAlign } from './text-paragraph-style';
 
 const LINE_BREAK = 'data-cell-line-break';
 
@@ -198,7 +198,8 @@ export function renderCellEditorSegments(
 	const open = (layout: TextSegment['paragraphProperties']): void => {
 		paragraph = doc.createElement('div');
 		paragraph.setAttribute('data-cell-paragraph', '');
-		paragraph.style.textAlign = cssTextAlign(layout?.align) ?? '';
+		paragraph.style.textAlign = resolveCssTextAlign(layout?.align, layout?.rtl === true) ?? '';
+		if (typeof layout?.rtl === 'boolean') paragraph.dir = layout.rtl ? 'rtl' : 'ltr';
 		root.appendChild(paragraph);
 		hasContent = false;
 	};

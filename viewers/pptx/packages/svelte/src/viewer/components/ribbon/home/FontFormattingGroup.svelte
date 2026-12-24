@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { hasTextProperties } from 'pptx-viewer-core';
 	import {
+		describeFontSizeStep,
 		fontHomeControls,
 		homeSnapshotTranslator,
 		tableTextShadowUpdate,
@@ -34,7 +35,7 @@
 	 * The whole Home Font strip is the shared `pptx-ui-ribbon-home-font` element:
 	 * character toggles, Text Shadow, size steps, Clear Formatting, Character
 	 * Spacing, Change Case and the font and highlight colour popovers. Every
-	 * edit still goes through `EditorState.patchSelected`.
+	 * edit still goes through `EditorState.patchSelectedText`.
 	 */
 	const { editor }: { editor: EditorState } = $props();
 	const t = useTranslator();
@@ -100,9 +101,9 @@
 						...tableTextShadowUpdate(true),
 					};
 				case 'increaseFontSize':
-					return size((current.fontSize ?? 18) + 2);
+					return describeFontSizeStep(size((current.fontSize ?? 18) + 2), (pt) => pt + 2);
 				case 'decreaseFontSize':
-					return size((current.fontSize ?? 18) - 2);
+					return describeFontSizeStep(size((current.fontSize ?? 18) - 2), (pt) => pt - 2);
 				case 'fontColor':
 					return { color: String(value) };
 				case 'highlightColor':
@@ -116,7 +117,7 @@
 		if (build(table) === undefined) {
 			return false;
 		}
-		editor.patchSelected((current) => tableTextFormatPatch(editor, current, (now) => build(now) ?? {}) ?? {});
+		editor.patchSelectedText((current) => tableTextFormatPatch(editor, current, (now) => build(now) ?? {}) ?? {});
 		if (name === 'fontColor' || name === 'highlightColor') {
 			editor.recordRecentColor(String(value));
 		}
@@ -133,26 +134,26 @@
 			case 'italic':
 			case 'underline': {
 				const flag = id.replace('home.font.', '') as 'bold' | 'italic' | 'underline';
-				editor.patchSelected((current) => toggleTextFlagPatch(current, flag));
+				editor.patchSelectedText((current) => toggleTextFlagPatch(current, flag));
 				break;
 			}
 			case 'strikethrough':
-				editor.patchSelected((current) => toggleStrikethroughPatch(current));
+				editor.patchSelectedText((current) => toggleStrikethroughPatch(current));
 				break;
 			case 'shadow':
-				editor.patchSelected((current) => toggleTextShadowPatch(current));
+				editor.patchSelectedText((current) => toggleTextShadowPatch(current));
 				break;
 			case 'increaseFontSize':
-				editor.patchSelected((current) => adjustFontSizePatch(current, 2));
+				editor.patchSelectedText((current) => adjustFontSizePatch(current, 2));
 				break;
 			case 'decreaseFontSize':
-				editor.patchSelected((current) => adjustFontSizePatch(current, -2));
+				editor.patchSelectedText((current) => adjustFontSizePatch(current, -2));
 				break;
 			case 'clearFormatting':
-				editor.patchSelected((current) => clearFormattingPatch(current));
+				editor.patchSelectedText((current) => clearFormattingPatch(current));
 				break;
 			case 'characterSpacing':
-				editor.patchSelected((current) => setCharacterSpacingPatch(current, Number(value)));
+				editor.patchSelectedText((current) => setCharacterSpacingPatch(current, Number(value)));
 				break;
 			case 'changeCase': {
 				const mode = value as Parameters<typeof changeCasePatch>[1];
@@ -164,11 +165,11 @@
 				break;
 			}
 			case 'fontColor':
-				editor.patchSelected((current) => setTextColorPatch(current, String(value), ref));
+				editor.patchSelectedText((current) => setTextColorPatch(current, String(value), ref));
 				editor.recordRecentColor(String(value));
 				break;
 			case 'highlightColor':
-				editor.patchSelected((current) => setHighlightColorPatch(current, String(value)));
+				editor.patchSelectedText((current) => setHighlightColorPatch(current, String(value)));
 				editor.recordRecentColor(String(value));
 		}
 	}

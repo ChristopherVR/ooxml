@@ -99,6 +99,34 @@ describe('a floating shape selected on a Print Layout page', () => {
 		});
 	});
 
+	it('is selected by the right button, without a drag, and a selection of it stays', () => {
+		const { view, pages } = setup();
+		const select = (at: number) =>
+			view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at)));
+		const element = pages.querySelector<HTMLElement>('.dve-print-float')!;
+		element.getBoundingClientRect = () => new DOMRect(10, 5, 100, 50);
+		const press = () => {
+			const event = new PointerEvent('pointerdown', {
+				bubbles: true,
+				cancelable: true,
+				button: 2,
+				clientX: 40,
+				clientY: 30,
+			});
+			element.dispatchEvent(event);
+			window.dispatchEvent(new PointerEvent('pointermove', { clientX: 90, clientY: 30 }));
+			window.dispatchEvent(new PointerEvent('pointerup', { clientX: 90, clientY: 30 }));
+			return event.defaultPrevented;
+		};
+		select(3);
+		expect(press()).toBe(false);
+		expect(selectedShape(view.state)).toMatchObject({ widthPx: 100 });
+		const { selection, doc } = view.state;
+		press();
+		expect(view.state.selection).toBe(selection);
+		expect(view.state.doc).toBe(doc);
+	});
+
 	it('draws its handles again when the page window mounts its page again', async () => {
 		const { pages } = setup();
 		const root = pages.firstElementChild as HTMLElement;

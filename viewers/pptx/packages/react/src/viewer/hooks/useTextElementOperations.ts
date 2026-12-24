@@ -13,6 +13,7 @@ import {
 	heldParagraphs,
 	inlineListBodyText,
 	liveTextFormatPatch,
+	planTextCommandFanOut,
 	readLiveTextSelection,
 	showLiveText,
 	transformInlineListCase,
@@ -28,7 +29,7 @@ import { setPendingSelectionRestore } from '../utils/inline-selection-utils';
 import type { InlineTextSelection } from '../utils/inline-selection-utils';
 import { applyCaseTransformToSegments, transformTextCase } from '../utils/text-case-transform';
 import type { ChangeCaseMode } from '../utils/text-case-transform';
-import type { UseElementOperationsInput } from './useElementOperations';
+import type { ElementOperations, UseElementOperationsInput } from './useElementOperations';
 
 type TextOperationsInput = Pick<
 	UseElementOperationsInput,
@@ -38,7 +39,11 @@ type TextOperationsInput = Pick<
 	| 'inlineEditingSnapshotRef'
 	| 'setInlineEditingElementId'
 	| 'listConversionScope'
-> & { updateSelectedElement: (updates: Partial<PptxElement>) => void };
+	| 'selectedElements'
+> & {
+	updateSelectedElement: (updates: Partial<PptxElement>) => void;
+	updateElementsById?: ElementOperations['updateElementsById'];
+};
 
 /** Show runs whose characters a command changed, and tell the editor's owner the new text. */
 function showRewrittenText(element: PptxElement, selection: InlineTextSelection | null): void {
@@ -57,6 +62,8 @@ export function useTextElementOperations(input: TextOperationsInput) {
 		inlineEditingSnapshotRef,
 		setInlineEditingElementId,
 		updateSelectedElement,
+		updateElementsById,
+		selectedElements,
 		listConversionScope,
 	} = input;
 
@@ -89,6 +96,22 @@ export function useTextElementOperations(input: TextOperationsInput) {
 			selectedElement.textStyle,
 		);
 	}, [selectedElement, inlineEditingElementId, inlineEditingText, inlineEditingSnapshotRef]);
+
+	/**
+	 * Write a command's patch of the primary element together with what the command does to the rest
+	 * of the selection: one write, so a master or layout keeps all of it, and one undo step.
+	 */
+	const updateSelection = useCallback(
+		(patch: Partial<PptxElement>, updates: Partial<TextStyle>) => {
+			const others = planTextCommandFanOut(selectedElement, updates, selectedElements ?? []);
+			if (!selectedElement || !updateElementsById || others.length === 0) {
+				updateSelectedElement(patch);
+				return;
+			}
+			updateElementsById([{ id: selectedElement.id, patch }, ...others]);
+		},
+		[selectedElement, selectedElements, updateElementsById, updateSelectedElement],
+	);
 
 	const latestStyleUpdate = useRef<((updates: Partial<TextStyle>) => void) | undefined>(undefined);
 	const latestBulletToggle = useRef<((kind: 'bullet' | 'numbered') => void) | undefined>(undefined);
@@ -133,7 +156,7 @@ export function useTextElementOperations(input: TextOperationsInput) {
 				if (live !== whole) {
 					// Empty when the paragraphs it was for are gone.
 					if (Object.keys(live).length > 0) {
-						updateSelectedElement(live);
+						updateSelection(live, updates);
 					}
 					return;
 				}
@@ -183,14 +206,18 @@ export function useTextElementOperations(input: TextOperationsInput) {
 			if (newSelection) {
 				setPendingSelectionRestore(newSelection);
 			}
-			updateSelectedElement({
-				...patch,
-				...(isLiveEditing ? { text: inlineEditingText } : {}),
-			} as Partial<PptxElement>);
+			updateSelection(
+				{
+					...patch,
+					...(isLiveEditing ? { text: inlineEditingText } : {}),
+				} as Partial<PptxElement>,
+				updates,
+			);
 		},
 		[
 			selectedElement,
 			updateSelectedElement,
+			updateSelection,
 			inlineEditingElementId,
 			inlineEditingText,
 			liveTextSegments,

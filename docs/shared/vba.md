@@ -461,8 +461,9 @@ Numeric collection indexes start at one.
   runs (the limit of the collaboration codec, which drops the runs of a cell above it) and 32,767
   characters. A span never splits a surrogate pair: it widens to the whole pair, because the shared
   text of a collaboration session turns a lone half into U+FFFD and the runs no longer fit it. The write is one undo step; the runs save and reload with the
-  other runs of the cell kept. `Range.Font` over a rich-text cell still reads the cell's own font
-  where Excel reports `Null` for a mixed one.
+  other runs of the cell kept. `Range.Font` reads the fonts of the runs of
+  a rich-text cell, `Null` where they differ, and a change to it reaches every run, which keeps its
+  other properties.
 - Word range positions are zero-based and cover the main body. Paragraph text includes its
   ending mark. Ranges track edits made through the host. Use `Selection.TypeText` and
   `Selection.TypeParagraph` to type at the insertion point. `Options.ReplaceSelection` applies
@@ -491,7 +492,19 @@ Numeric collection indexes start at one.
   A Word range ending at the next paragraph's start excludes that paragraph.
   In a plain Word table, format text and paragraphs across a row, an entire
   table or part of a cell range. Formatting a cell end marker by itself,
-  automatic spacing and line-based spacing remain unsupported.
+  automatic spacing and spacing before or after counted in lines remain unsupported.
+- `ParagraphFormat` and `Paragraph` also read and set `LineSpacingRule`, `LineSpacing`,
+  `LeftIndent`, `RightIndent`, `FirstLineIndent` (negative for a hanging indent), `KeepWithNext`,
+  `KeepTogether`, `PageBreakBefore` and `WidowControl`. `LineSpacing` is in points, 12 for a line.
+  Setting it under `wdLineSpaceSingle`, `wdLineSpace1pt5` or `wdLineSpaceDouble` gives that many
+  lines, and changing only the rule keeps the distance; Microsoft's pages leave both open and they
+  were not compared with Word. An indent that a list decides cannot be read, though it can be set.
+  Indents counted in characters and those of right-to-left paragraphs can be neither. Each case
+  raises error 4605.
+- `InchesToPoints`, `CentimetersToPoints`, `MillimetersToPoints` and `LinesToPoints` work with and
+  without `Application`.
+- Use `ActiveDocument.FormFields("Name").Result` for a legacy text or drop-down form field of the
+  body, and `.CheckBox.Value` for a check box. They can be set in a form protected for filling in.
 - Use `ActiveDocument.Tables(1).Cell(1, 2).Range.Text` for a Word table cell.
   Row and column indexes start at one. A cell's text ends in a carriage return
   and character 7. Together these count as one position in the main story.
@@ -644,7 +657,7 @@ Hosts can use `form.initialize(runner, loaded, { defer: true })` to defer
 initialization on a Worker advertising `loaded.lazyUserForms`. Earlier Workers
 initialize immediately. A host can call `form.hide()` to dismiss the window.
 Only the default instance of a form is bound. The built-in editors run forms with every control
-the reader supports, except multi-line text boxes and check boxes or toggle buttons whose
+the reader supports, except check boxes or toggle buttons whose
 `TripleState` is set. Those forms remain available for inspection and preservation. So does a form
 with frames or other containers: the reader reports no design for it. The editor cannot change the
 design or reproduce custom styling or third-party controls.
@@ -660,7 +673,7 @@ rather than from the Immediate window, where its first event would initialize it
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
 | Label                    | `Caption`                                                                                                                                 |                                |
 | Command button           | `Caption`, `Value` (True presses it)                                                                                                      | `Click`                        |
-| Text box                 | `Text`, `Value`, `MaxLength`                                                                                                              | `Change`                       |
+| Text box                 | `Text`, `Value`, `MaxLength`, `MultiLine`, `WordWrap`, `EnterKeyBehavior`, `TabKeyBehavior`                                               | `Change`                       |
 | Check box, toggle button | `Caption`, `Value` (True, False or Null)                                                                                                  | `Change`, `Click`              |
 | Option button            | `Caption`, `Value`, `GroupName`                                                                                                           | `Change`, `Click`              |
 | List box                 | `AddItem`, `RemoveItem`, `Clear`, `List`, `ListCount`, `ListIndex`, `Selected`, `MatchEntry`, `MultiSelect`, `Text`, `Value`              | `Change`, `Click`              |
@@ -688,13 +701,24 @@ and [Scroll](https://learn.microsoft.com/en-us/office/vba/language/reference/use
 - With [`MultiSelect`](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/multiselect-property-microsoft-forms)
   `fmMultiSelectMulti` a click or Space turns one row on or off and the arrow keys only move. With
   `fmMultiSelectExtended` Shift and Ctrl extend the selection.
-  Typing in a `fmMultiSelectMulti` list moves to a row, by the
+  Typing in a list, or in a combo box whose user may only choose, moves to a row by the
   [`MatchEntry`](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/matchentry-property)
   of the design or a macro: to the next row that starts with the letter, to the first that starts
-  with all that was typed within a second, or not at all. It selects nothing. The other lists are the
-  browser's own and always use the browser's type-ahead, whatever their `MatchEntry` says.
+  with all that was typed within a second, or not at all. That row
+  becomes the selection, except in a `fmMultiSelectMulti` list, where typing selects nothing. A
+  design that leaves `MatchEntry` out means `fmMatchEntryNone` but is read as
+  `fmMatchEntryFirstLetter`. Combo boxes with a text field suggest rows as the browser does, whatever
+  their `MatchEntry` says.
 
-These parts were not compared with desktop Office: the order of events where the pages give none
+- In a text box with `MultiLine`, [`EnterKeyBehavior`](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/enterkeybehavior-property)
+  gives Enter to the text and [`TabKeyBehavior`](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/tabkeybehavior-property)
+  gives Tab to it; Ctrl+Enter always starts a line and Shift+Tab always leaves the box. Browsers
+  keep Ctrl+Tab for themselves. What a user types reaches the macro with `vbCrLf` between the
+  lines, and each counts as two characters of `MaxLength`; what does not fit is cut. Text a macro
+  sets keeps its own line breaks until the user edits it.
+
+These parts were not compared with desktop Office: how `MaxLength` counts a line break, that the
+Default button comes before the next control when Enter leaves a multi-line text box, the order of events where the pages give none
 (an option losing its value comes first, `Change` comes before `SpinUp`), what stays selected when
 a selected row is removed (nothing), that a list keeps each item as text, and that
 `List` of an empty list is Null. Nor were changes a macro makes to the settings of a control:
@@ -709,8 +733,8 @@ stops at the run's event and call depth limits.
 
 A form can be used from the keyboard alone. Tab follows the design's tab order and skips a control
 whose `TabStop` is False. An option group is one stop, and the arrow keys choose within it. Enter
-presses the form's Default button unless a command button or drop-down list has the focus, and
-Escape presses its Cancel button, or hides a form without one. Screen readers announce a field by
+presses the form's Default button unless a command button or drop-down list has the focus, moves on
+from a text box when the form has no such button, and Escape presses its Cancel button, or hides a form without one. Screen readers announce a field by
 the label that comes before it in the tab order, then by its `ControlTipText` or its name.
 `MatchRequired` marks unmatched text as invalid but does not hold the focus in the box.
 

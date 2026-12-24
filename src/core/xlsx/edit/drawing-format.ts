@@ -22,6 +22,7 @@ import { wordArtRgb } from '../../drawingml/word-art';
 import { NS, buildXml, elements, parseXml } from '../../xml/index';
 import { anchorToPixelBox, pixelBoxToAnchor, pixelSizeToExtent } from '../layout/anchors';
 import { createGridMetrics } from '../layout/metrics';
+import { swapsAnchorSides } from '../layout/turned-box';
 import type { DrawingEffect } from '../../drawingml/effect-model';
 import type { ImageObject } from '../model';
 import type { ShapeNode } from '../model-shapes';
@@ -220,9 +221,10 @@ export function formatDrawing(
 		const ws = sheetAt(ctx.workbook, sheet);
 		const metrics = createGridMetrics(ws, { zoom: 100 });
 		const box = anchorToPixelBox(ws, drawing.anchor, metrics);
+		const [w, h] = swapsAnchorSides(shape?.rotation) ? [height, width] : [width, height];
 		const anchor = drawing.anchor.to
-			? pixelBoxToAnchor(ws, { ...box, w: width, h: height }, metrics, drawing.anchor)
-			: { from: drawing.anchor.from, ext: pixelSizeToExtent(width, height) };
+			? pixelBoxToAnchor(ws, { ...box, w, h }, metrics, drawing.anchor)
+			: { from: drawing.anchor.from, ext: pixelSizeToExtent(w, h) };
 		setDrawingAnchor(ctx, sheet, index, anchor);
 		return true;
 	}

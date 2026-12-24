@@ -65,6 +65,7 @@ h2 {
 }
 button,
 input,
+textarea,
 select,
 .rows,
 .spin {
@@ -76,10 +77,15 @@ select,
 	border-radius: var(--office-radius-md);
 }
 input[type='text'],
+textarea,
 .rows,
 select {
 	background: var(--office-background);
 	padding-inline: var(--office-space-2);
+}
+textarea {
+	resize: none;
+	overflow: auto;
 }
 label {
 	display: flex;
@@ -159,7 +165,7 @@ button:hover:enabled {
 	opacity: 0.65;
 	cursor: default;
 }
-:is(button, input, select, .rows, .spin):focus-visible {
+:is(button, input, textarea, select, .rows, .spin):focus-visible {
 	outline: var(--office-focus-width) solid var(--office-ring);
 	outline-offset: var(--office-focus-offset);
 }

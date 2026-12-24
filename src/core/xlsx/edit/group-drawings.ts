@@ -2,32 +2,19 @@
 // charts and groups (a group grouped with other drawings is a nested `xdr:grpSp`). The group's
 // children are in the sheet's own coordinates (`chOff`/`chExt` equal `off`/`ext`) as Excel writes
 // them, and Excel measures the group's bounds from the children's boxes, swapped about their centre
-// when a child is turned within 45 degrees of a quarter turn.
+// when a child is turned within 45 degrees of a quarter turn (`layout/turned-box.ts`).
 import type { DrawingAnchor, DrawingObject, ImageObject, Workbook, Worksheet } from '../model';
 import { EMU_PER_PIXEL } from '../../units/constants';
 import type { ShapeNode } from '../model-shapes';
 import { anchorToPixelBox, pixelBoxToAnchor, type PixelBox } from '../layout/anchors';
 import { createGridMetrics, type GridMetrics } from '../layout/metrics';
+import { turnedBox, turnedBoxToAnchor } from '../layout/turned-box';
 import { type EditContext, sheetAt } from './context';
 import { editDrawings, isWorksheetShape } from './native-shapes';
 import { drawingTree, emuFrame, groupChildren, groupable, liftedChartXml } from './group-tree';
 
 const unique = (indices: readonly number[]) => [...new Set(indices)].sort((a, b) => a - b);
 const normalDegrees = (degrees: number) => ((degrees % 360) + 360) % 360;
-
-export function drawingRotation(drawing: DrawingObject | undefined): number {
-	if (drawing?.kind === 'image') return drawing.rotation ?? 0;
-	return isWorksheetShape(drawing) ? (drawing.shape.rotation ?? 0) : 0;
-}
-
-/** The box Excel counts for a turned drawing: width and height swap near a quarter turn. */
-export function groupingBox(box: PixelBox, degrees: number): PixelBox {
-	const turn = normalDegrees(degrees);
-	if (!((turn >= 45 && turn < 135) || (turn >= 225 && turn < 315))) return box;
-	const cx = box.x + box.w / 2;
-	const cy = box.y + box.h / 2;
-	return { x: cx - box.h / 2, y: cy - box.w / 2, w: box.h, h: box.w };
-}
 
 export function canGroupDrawings(sheet: Worksheet, indices: readonly number[]): boolean {
 	const sorted = unique(indices);
@@ -71,9 +58,12 @@ export function groupDrawings(
 	const items = sorted.flatMap((index) => {
 		const drawing = sheet.drawings[index];
 		if (!drawing) return [];
-		const box = anchorToPixelBox(sheet, drawing.anchor, metrics);
-		const shape = drawingTree(drawing, box);
-		return shape ? [{ shape, box: groupingBox(box, drawingRotation(drawing)) }] : [];
+		const at = anchorToPixelBox(sheet, drawing.anchor, metrics);
+		// The anchor of a shape already has the sides Excel counts, that of a picture has its own.
+		const own = isWorksheetShape(drawing) ? turnedBox(at, drawing.shape.rotation) : at;
+		const shape = drawingTree(drawing, own);
+		const box = drawing.kind === 'image' ? turnedBox(at, drawing.rotation) : at;
+		return shape ? [{ shape, box }] : [];
 	});
 	if (items.length !== sorted.length) return undefined;
 	const x = Math.min(...items.map(({ box }) => box.x));
@@ -142,7 +132,7 @@ export function placeChild(
 	const mirrored = parent.flipH !== parent.flipV;
 	const half = parent.flipH && parent.flipV ? 180 : 0;
 	return {
-		box: { x: Math.max(0, cx - w / 2), y: Math.max(0, cy - h / 2), w, h },
+		box: { x: cx - w / 2, y: cy - h / 2, w, h },
 		rotation: normalDegrees(parent.rotation + half + (mirrored ? -1 : 1) * (child.rotation ?? 0)),
 		flipH: parent.flipH && !parent.flipV ? !child.flipH : !!child.flipH,
 		flipV: parent.flipV && !parent.flipH ? !child.flipV : !!child.flipV,
@@ -156,8 +146,9 @@ function liftedDrawing(
 	at: Placement,
 	like: DrawingAnchor,
 ): DrawingObject | undefined {
-	const anchor = pixelBoxToAnchor(sheet, at.box, metrics, like);
 	const { rotation, flipH, flipV } = at;
+	const framed = child.kind === 'picture' || child.kind === 'graphicFrame';
+	const anchor = turnedBoxToAnchor(sheet, at.box, framed ? 0 : rotation, metrics, like);
 	if (child.kind === 'picture' && child.member?.kind === 'image') {
 		const image: ImageObject = {
 			...structuredClone(child.member),
@@ -181,7 +172,7 @@ function liftedDrawing(
 		if (child.name !== undefined) chart.name = child.name;
 		return chart;
 	}
-	if (child.kind === 'picture' || child.kind === 'graphicFrame') return undefined;
+	if (framed) return undefined;
 	return {
 		kind: 'unsupported',
 		description: child.kind === 'group' ? 'group' : child.textBox ? 'text box' : 'shape',
@@ -215,7 +206,7 @@ export function ungroupDrawing(ctx: EditContext, s: number, index: number): numb
 	const { shape } = drawing;
 	const childFrame = shape.childFrame!;
 	const metrics = createGridMetrics(sheet, { zoom: 100 });
-	const box = anchorToPixelBox(sheet, drawing.anchor, metrics);
+	const box = turnedBox(anchorToPixelBox(sheet, drawing.anchor, metrics), shape.rotation);
 	const parent = {
 		rotation: shape.rotation ?? 0,
 		flipH: !!shape.flipH,

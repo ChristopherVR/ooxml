@@ -446,8 +446,12 @@ describe('createPptxViewer', () => {
 		expect(viewer.getSlideCount()).toBe(0);
 		expect(container.querySelector('.pptxv-empty')?.textContent).toBe('Aucune diapositive');
 
+		const language = () => container.querySelector<HTMLElement>('.pptxv')?.dataset.officeLanguage;
+		expect(language()).toBe('fr-FR');
+
 		viewer.setLocale('en');
 		expect(container.querySelector('.pptxv-empty')?.textContent).toBe('No slides');
+		expect(language()).toBe('en');
 	});
 
 	it('clamps setZoom and reports the effective scale', () => {

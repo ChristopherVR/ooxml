@@ -1,8 +1,10 @@
+import { encodeBase64 } from '../../digest/base64';
 import { blobUrlToDataUrl } from '../core/core/runtime/blob-url-to-data-url';
 import type { PptxElement } from '../core/types/elements';
 import type { PptxSlide } from '../core/types/presentation';
 import type { PptxTableCell } from '../core/types/table';
 import type { TextSegment } from '../core/types/text';
+import { parseDataUrlToBytes } from '../core/utils/data-url-utils';
 
 /** Turns a picture address of the model into one a file can carry; `undefined` leaves it out. */
 export type PictureInliner = (url: string, quiet?: boolean) => Promise<string | undefined>;
@@ -19,11 +21,39 @@ const PICTURE_FIELDS = [
 const UNDRAWABLE = /^data:image\/(?:x-)?(?:emf|wmf|tiff?|vnd\.ms-photo|jxr|wdp)\b/iu;
 
 /**
- * Keeps the pictures the file carries itself. A `blob:` address only resolves in this process, so
- * it is rewritten as data; any other address (a linked picture) is dropped, never written out.
+ * The PNG of a picture a browser does not draw. Without a canvas (the command line, a server) the
+ * loader keeps a TIFF as it is, and an address set by a program can hold an EMF or WMF.
+ */
+async function drawablePicture(url: string): Promise<string | undefined> {
+	try {
+		const bytes = parseDataUrlToBytes(url)?.bytes;
+		if (!bytes) return undefined;
+		if (/^data:image\/(?:x-)?[ew]mf\b/iu.test(url)) {
+			const { convertMetafilePreview } = await import('../core/utils/metafile-convert');
+			return (await convertMetafilePreview(new Uint8Array(bytes).buffer)) ?? undefined;
+		}
+		const [{ decodeLegacyRaster }, { encodePng }] = await Promise.all([
+			import('../../drawingml/legacy-raster'),
+			import('../../drawingml/raster-encode'),
+		]);
+		const raster = await decodeLegacyRaster(bytes);
+		if (!raster) return undefined;
+		const png = encodePng(raster.width, raster.height, raster.rgb, raster.alpha);
+		return `data:image/png;base64,${encodeBase64(png)}`;
+	} catch {
+		return undefined;
+	}
+}
+
+/**
+ * Keeps the pictures the file carries itself, those a browser cannot draw as PNG. A `blob:` address
+ * only resolves in this process, so it is rewritten as data; any other address (a linked picture)
+ * is dropped, never written out.
  */
 export function deckPictureInliner(onDropped: (reason: string) => void): PictureInliner {
 	const seen = new Map<string, Promise<string>>();
+	// By content: a picture that several slides show is converted once.
+	const converted = new Map<string, Promise<string | undefined>>();
 	const inline = async (source: Promise<string> | string, quiet: boolean) => {
 		const data = await source;
 		const dropped = quiet ? () => {} : onDropped;
@@ -31,11 +61,15 @@ export function deckPictureInliner(onDropped: (reason: string) => void): Picture
 			dropped('A picture outside the presentation file was left out.');
 			return undefined;
 		}
-		if (UNDRAWABLE.test(data)) {
-			dropped('A picture in a format browsers do not draw (EMF, WMF or TIFF) was left out.');
-			return undefined;
-		}
-		return data;
+		if (!UNDRAWABLE.test(data)) return data;
+		const known = converted.get(data) ?? drawablePicture(data);
+		converted.set(data, known);
+		const picture = await known;
+		if (!picture)
+			dropped(
+				'A picture in a format browsers do not draw could not be converted and was left out.',
+			);
+		return picture;
 	};
 	return (url, quiet = false) => {
 		// A data address is its own content: only an address that has to be read is remembered.
@@ -46,9 +80,11 @@ export function deckPictureInliner(onDropped: (reason: string) => void): Picture
 	};
 }
 
+const segmentHasPicture = ({ bulletInfo, style }: TextSegment): boolean =>
+	!!(bulletInfo?.imageDataUrl || style?.textFillBlipUrl);
+
 const hasPicture = ({ style, textSegments }: PptxTableCell): boolean =>
-	!!style?.backgroundImageFillData ||
-	!!textSegments?.some(({ bulletInfo }) => bulletInfo?.imageDataUrl);
+	!!style?.backgroundImageFillData || !!textSegments?.some(segmentHasPicture);
 
 /** A copy of the slide whose picture addresses all went through `inline`. The deck is unchanged. */
 export async function inlineSlidePictures(
@@ -61,18 +97,25 @@ export async function inlineSlidePictures(
 		const data = await inline(url, quiet);
 		return data === url ? owner : { ...owner, [key]: data };
 	};
-	const bullets = async <T extends { textSegments?: TextSegment[] | undefined }>(
+	/** The picture bullets and picture fills of the runs. A fill left out has a warning of its own. */
+	const runs = async <T extends { textSegments?: TextSegment[] | undefined }>(
 		owner: T,
 	): Promise<T> =>
-		owner.textSegments?.some(({ bulletInfo }) => bulletInfo?.imageDataUrl)
+		owner.textSegments?.some(segmentHasPicture)
 			? {
 					...owner,
 					textSegments: await Promise.all(
-						owner.textSegments.map(async (segment) =>
-							segment.bulletInfo?.imageDataUrl
-								? { ...segment, bulletInfo: await field(segment.bulletInfo, 'imageDataUrl') }
-								: segment,
-						),
+						owner.textSegments.map(async (segment) => {
+							if (!segmentHasPicture(segment)) return segment;
+							const { bulletInfo, style } = segment;
+							return {
+								...segment,
+								...(bulletInfo && { bulletInfo: await field(bulletInfo, 'imageDataUrl') }),
+								...(style && {
+									style: await field(style, 'textFillBlipUrl', !!style.textFillBlipXml),
+								}),
+							};
+						}),
 					),
 				}
 			: owner;
@@ -95,7 +138,18 @@ export async function inlineSlidePictures(
 			element = { ...element, imageData: element.svgData };
 		if ('shapeStyle' in element && element.shapeStyle?.fillImageUrl)
 			element = { ...element, shapeStyle: await field(element.shapeStyle, 'fillImageUrl') };
-		if (element.type === 'shape' || element.type === 'text') element = await bullets(element);
+		if (element.type === 'shape' || element.type === 'text') {
+			element = await runs(element);
+			if (element.textStyle?.textFillBlipUrl && !element.textSegments?.length)
+				element = {
+					...element,
+					textStyle: await field(
+						element.textStyle,
+						'textFillBlipUrl',
+						!!element.textStyle.textFillBlipXml,
+					),
+				};
+		}
 		if (element.type === 'group')
 			return { ...element, children: await Promise.all(element.children.map(visit)) };
 		if (element.type === 'smartArt' && element.smartArtData?.drawingShapes) {
@@ -112,7 +166,7 @@ export async function inlineSlidePictures(
 						? Promise.all(
 								row.cells.map(async (source) => {
 									if (!hasPicture(source)) return source;
-									const cell = await bullets(source);
+									const cell = await runs(source);
 									return cell.style?.backgroundImageFillData
 										? { ...cell, style: await field(cell.style, 'backgroundImageFillData') }
 										: cell;

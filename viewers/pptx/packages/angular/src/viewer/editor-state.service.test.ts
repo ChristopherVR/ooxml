@@ -822,6 +822,47 @@ describe('editorStateService', () => {
 		expect(svc.selectedIds()).toStrictEqual([pasted.id]);
 	});
 
+	it('asks the browser for the clipboard when nothing was copied here', async () => {
+		const read = vi.fn(async () => []);
+		vi.stubGlobal('navigator', { clipboard: { read } });
+		try {
+			const svc = deck();
+			const notify = vi.fn();
+			let editable = false;
+			svc.bindPasteHost({
+				notify,
+				canEdit: () => editable,
+				slideIndex: () => 0,
+				root: () => document.body,
+			});
+			svc.paste(0);
+			expect(read).not.toHaveBeenCalled();
+			editable = true;
+			svc.paste(0);
+			expect(read).toHaveBeenCalledOnce();
+			// No slide canvas listens to paste events here.
+			await vi.waitFor(() => expect(notify).toHaveBeenCalledOnce());
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
+	it('copies a selected member of a group, and undoes a reformat of the paste', () => {
+		const svc = new EditorStateService();
+		const member = { ...element('member'), text: 'Hi' } as PptxElement;
+		svc.setSlides([slide('s1', [group('g', [member])])]);
+		svc.select(['member']);
+		svc.copySelected(0);
+		const entries = svc.pasteWithFormat(0, 'keep-source-formatting');
+		expect(entries).toHaveLength(1);
+		svc.reformatPasted(0, entries, 'keep-text-only');
+		expect(svc.slides()[0].elements[1].type).toBe('text');
+		svc.undo();
+		expect(svc.slides()[0].elements[1].type).toBe('shape');
+		svc.undo();
+		expect(svc.slides()[0].elements).toHaveLength(1);
+	});
+
 	it('re-ids every descendant of a pasted group, not just the root', () => {
 		const svc = new EditorStateService();
 		svc.setSlides([slide('s1', [group('g', [element('child-1'), element('child-2')])])]);

@@ -5,6 +5,14 @@ import type { VisioPictureAction } from './ribbon-action';
 import type { RibbonCommand } from './ribbon-parts';
 import { selectedShape } from './shape-inspector';
 
+/** The formats Compress Pictures and Auto Balance read. */
+const RASTERS: ReadonlySet<string> = new Set([
+	'image/png',
+	'image/jpeg',
+	'image/gif',
+	'image/tiff',
+]);
+
 /** The picture a single selection names, when it is a picture on the current page. */
 export function selectedPicture(
 	state: ViewerState,
@@ -34,8 +42,8 @@ export class ViewerPictureFormat {
 	private rasterReason(state: ViewerState): string | undefined {
 		const shape = selectedShape(state.document, state.selectedShape, state.pageIndex);
 		const mime = shape?.image?.sourceMimeType ?? shape?.image?.mimeType;
-		if (shape?.oleObject || (mime !== 'image/png' && mime !== 'image/jpeg'))
-			return 'Select an embedded PNG or JPEG picture.';
+		if (shape?.oleObject || !mime || !RASTERS.has(mime))
+			return 'Select an embedded PNG, JPEG, GIF or TIFF picture.';
 		return undefined;
 	}
 	run(action: VisioPictureAction): void {

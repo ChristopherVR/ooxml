@@ -54,8 +54,8 @@ destination above, even when no document content is sent.
 
 ## Proofing providers and Excel's host links
 
-Review > Spelling, Thesaurus and Translate in Word, Excel and PowerPoint make no request by
-default. They work through providers a host passes in `customization.proofing`
+Review > Spelling, Thesaurus and Translate in Word, Excel and PowerPoint, and Thesaurus in Visio,
+make no request by default. They work through providers a host passes in `customization.proofing`
 (`SpellingProvider`, `ThesaurusProvider`, `TranslationProvider`); without one Thesaurus and
 Translate are disabled, and Spelling is the browser's checker in Word and PowerPoint and disabled
 in Excel. Only after the user starts a command does the editor give the provider the words of the
@@ -195,6 +195,11 @@ Microphone access requires selecting Include microphone. Recording happens local
 clip becomes embedded video in the presentation if the user selects Stop and insert. Closing
 the dialog stops capture and discards the unsaved clip. Once inserted, the video follows the
 same save, share and collaboration behavior as other embedded media.
+
+Insert > Audio > Record Audio requests microphone access when the user selects Record. The recording
+is made and converted locally and becomes embedded audio in the presentation when the user selects
+Stop and insert, or after ten minutes; closing the dialog discards it.
+
 Reset to Cameo removes editor-recorded clips from the slide. The package writer can retain
 the unused media parts when saving an existing file.
 
@@ -394,7 +399,9 @@ of each certificate that verified a signature value, by sending an OCSP request 
 serial number and issuer hashes) to the responder URL written in that certificate. A signature
 that fails verification causes no request. The URL comes from the file, so the request goes only
 to globally routable addresses, and the connection is made to the address that was checked. Pass
-`{ checkRevocation: false }` to make no request; the revocation status is then `not-checked`.
+`{ checkRevocation: false }` to make no request; the revocation status is then `not-checked`. By
+default it asks only about RSA certificates issued with an RSA key; pass `{ checkRevocation: true }`
+to ask about ECDSA and other certificates too.
 
 ## Word, Excel and Visio
 
@@ -443,6 +450,10 @@ state. Omit the collaboration configuration or leave the room to keep future edi
   formatting rule. These requests send the asset URL and standard browser metadata. Drawings and
   workbooks without those features skip the requests. If the assets are unavailable offline, the
   drawing reports an unsupported preview or the formula returns an error. File contents stay local.
+- Saving an e-mail as PDF loads the bundled metafile decoder from the app's own origin when the
+  message holds an EMF or WMF picture. The request sends the asset URL and standard browser
+  metadata; the message stays local. A message without such pictures skips it. If the decoder is
+  unavailable offline, the PDF shows the description of the picture.
 - The first Visio edit in a worker loads its editing module from the application's own origin.
   Rendering an admitted metafile after the edit can load the bundled decoder described above.
   Both requests carry only application asset URLs and standard browser metadata. A read-only

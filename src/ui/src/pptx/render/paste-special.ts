@@ -13,9 +13,14 @@
  * so this module only builds the resulting element once the binding hands it
  * a rendered data URL (see {@link buildRasterPictureElement}).
  *
+ * A paste is a list: everything that was copied, in one undo step ({@link pasteCopies}).
+ *
  * @module render/paste-special
  */
 import type { PptxElement } from 'ooxml-core/pptx';
+
+import { cloneElementsForPaste } from './element-clipboard';
+import type { PasteCloneOptions } from './element-clipboard';
 
 /** The four paste formats PowerPoint's Paste Options / Paste Special offer. */
 export type PasteSpecialFormat =
@@ -152,4 +157,61 @@ export function buildRasterPictureElement(element: PptxElement, dataUrl: string)
 		rotation: element.rotation,
 		imageData: dataUrl,
 	};
+}
+
+/** A pasted object and its pristine "Keep Source Formatting" clone: every later choice starts there. */
+export interface PastedElement {
+	id: string;
+	sourceClone: PptxElement;
+}
+
+/**
+ * What one paste of `elements` in `format` inserts, connectors joined to the shapes pasted along.
+ * "Picture" inserts the plain clones: there is nothing to draw before they are mounted, so the
+ * binding draws them afterwards ({@link pastedPictures}).
+ */
+export function pasteCopies(
+	elements: readonly PptxElement[],
+	format: PasteSpecialFormat,
+	options: PasteCloneOptions = {},
+): { inserted: PptxElement[]; pasted: PastedElement[] } {
+	const clones = cloneElementsForPaste(elements, options);
+	return {
+		inserted: clones.map((clone) => applyPasteSpecialFormat(clone, format)),
+		pasted: clones.map((sourceClone) => ({ id: sourceClone.id, sourceClone })),
+	};
+}
+
+/** The pasted objects as pictures; one that `rasterize` cannot draw is left out. */
+export async function pastedPictures(
+	pasted: readonly PastedElement[],
+	rasterize: (elementId: string) => Promise<string | null | undefined>,
+): Promise<PptxElement[]> {
+	const pictures = await Promise.all(
+		pasted.map(async ({ id, sourceClone }) => {
+			const dataUrl = await rasterize(id).catch(() => null);
+			return dataUrl ? [buildRasterPictureElement(sourceClone, dataUrl)] : [];
+		}),
+	);
+	return pictures.flat();
+}
+
+/**
+ * The pasted objects in another `format`, for the Paste Options toolbar: made from the pristine
+ * clones, so that choices never add up. {@link pastedPictures} makes the pictures.
+ */
+export const reformatPasted = (
+	pasted: readonly PastedElement[],
+	format: Exclude<PasteSpecialFormat, 'picture'>,
+): PptxElement[] => pasted.map(({ sourceClone }) => applyPasteSpecialFormat(sourceClone, format));
+
+/** `elements` with each of `next` in the place of the one with its id; the same array if none is there. */
+export function replaceElementsById(
+	elements: PptxElement[],
+	next: readonly PptxElement[],
+): PptxElement[] {
+	const byId = new Map(next.map((element) => [element.id, element]));
+	return elements.some(({ id }) => byId.has(id))
+		? elements.map((element) => byId.get(element.id) ?? element)
+		: elements;
 }

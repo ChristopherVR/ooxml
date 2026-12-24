@@ -1,19 +1,20 @@
-import type { PasteSpecialFormat } from 'ooxml-ui/pptx';
+import type { PastedElement, PasteSpecialFormat } from 'ooxml-ui/pptx';
 import {
-	applyPasteSpecialFormat,
+	buildElementClipboardPayload,
 	copyElementsToSystemClipboard,
+	elementsToCopy,
 	noteCopySource,
 	pasteCopiedElements,
+	pasteCopies,
+	pasteFromSystemClipboard,
 	pasteLayer,
+	reformatPasted,
+	replaceElementsById,
+	withClipboardElements,
 	withElementsOnSlide,
 } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
 
-import {
-	copyElementToClipboard,
-	pasteClipboardElementWithFormat,
-	replaceSlideElement,
-} from './editor-clipboard';
 import type { EditorState } from './editor-state.svelte';
 
 /**
@@ -29,33 +30,26 @@ export class EditorClipboardController {
 		this.#editor = editor;
 	}
 
-	/** Copy the primary selected element to the clipboard (works read-only, like React). */
+	/** Copy the selected elements to the clipboard (works read-only, like React). */
 	copySelected(): void {
-		const id = this.#editor.selectedElementId;
-		if (!id) {
+		const elements = elementsToCopy(this.#editor.activeElements, this.#editor.selection.ids);
+		if (elements.length === 0) {
 			return;
 		}
-		const payload = copyElementToClipboard(
-			[{ id: 'active', elements: this.#editor.activeElements } as EditorState['slides'][number]],
-			0,
-			id,
-		);
-		if (payload) {
-			noteCopySource([payload.element], this.#editor.getHandler());
-			this.#editor.clipboard = payload;
-			// Other applications get a picture of the selection and its text (best effort).
-			const selected = this.#editor.selectedElements;
-			void copyElementsToSystemClipboard({
-				elements: selected.length ? selected : [payload.element],
-				rasterize: async (_node, elementId) =>
-					(await import('../export/rasterize-picture'))
-						.rasterizeCanvasElementDataUrl(elementId)
-						.catch(() => null),
-			});
-		}
+		const payload = buildElementClipboardPayload(elements, false);
+		noteCopySource(payload.elements, this.#editor.getHandler());
+		this.#editor.clipboard = payload;
+		// Other applications get a picture of the selection and its text (best effort).
+		void copyElementsToSystemClipboard({
+			elements,
+			rasterize: async (_node, elementId) =>
+				(await import('../export/rasterize-picture'))
+					.rasterizeCanvasElementDataUrl(elementId)
+					.catch(() => null),
+		});
 	}
 
-	/** Copy the primary selected element then delete it (with history). */
+	/** Copy the selected elements then delete them (with history). */
 	cutSelected(): void {
 		if (!this.#editor.editable) {
 			return;
@@ -65,32 +59,38 @@ export class EditorClipboardController {
 	}
 
 	/**
-	 * Paste the clipboard payload onto the current slide (fresh id, offset, selects it). A plain
+	 * Paste the clipboard payload onto the current slide (fresh ids, offset, selects them). A plain
 	 * paste IS "Keep Source Formatting": the clone is its own pristine source, so the Paste Options
 	 * toolbar's later choices always re-derive from it, never from an already-transformed element.
+	 * With nothing copied in the viewer, the system clipboard is read and pasted.
 	 */
 	pasteClipboard(): string | null {
+		const editor = this.#editor;
+		if (editor.editable && !editor.clipboard) {
+			// Only the buttons come here: the keyboard's paste event brings the content itself.
+			void pasteFromSystemClipboard(editor.pasteRoot(), (toast) => editor.notify(toast));
+			return null;
+		}
 		return this.pasteWithFormat('keep-source-formatting');
 	}
 
 	/**
 	 * Paste Special (Ctrl+Alt+V) / the dialog's OK: paste the clipboard with `format` already
-	 * applied. Returns the id of the inserted element. One that was copied in another file has to
+	 * applied. Returns the id of the first inserted element. What was copied in another file has to
 	 * become part of this one first (shared `pasteCopiedElements`): it returns null then, and only
-	 * `done` tells the id, with the pristine clone.
+	 * `done` tells the ids, with the pristine clones.
 	 */
 	pasteWithFormat(
 		format: PasteSpecialFormat,
-		done?: (pasted: { id: string; sourceClone: PptxElement }) => void,
+		done?: (pasted: PastedElement[]) => void,
 	): string | null {
 		const editor = this.#editor;
-		const copied = editor.clipboard;
-		if (!editor.editable || !copied) {
+		if (!editor.editable || !editor.clipboard) {
 			return null;
 		}
 		let newId: string | null = null;
 		void pasteCopiedElements({
-			elements: () => (editor.clipboard ? [editor.clipboard.element] : []),
+			elements: () => editor.clipboard?.elements ?? [],
 			deck: () => editor.getHandler(),
 			slides: () => editor.slides,
 			target: () => {
@@ -102,37 +102,24 @@ export class EditorClipboardController {
 						}
 					: undefined;
 			},
-			replace: ([element]) => {
-				if (element && editor.clipboard) {
-					editor.clipboard = { ...editor.clipboard, element };
+			replace: (elements) => {
+				if (editor.clipboard) {
+					editor.clipboard = withClipboardElements(editor.clipboard, elements);
 				}
 			},
 			notify: (toast) => editor.notify(toast),
-			paste: ([element], elsewhere) => {
-				if (!element) {
-					return;
-				}
-				const elements = elsewhere === undefined ? editor.activeElements : [];
-				const result = pasteClipboardElementWithFormat(
-					[{ id: 'active', elements } as unknown as EditorState['slides'][number]],
-					0,
-					{ ...copied, element },
-					format,
-					elsewhere === undefined && editor.editTemplateMode,
-				);
-				if (!result) {
-					return;
-				}
+			paste: (elements, elsewhere) => {
+				const { inserted, pasted } = pasteCopies(elements, format, {
+					intoTemplate: elsewhere === undefined && editor.editTemplateMode,
+				});
 				if (elsewhere !== undefined) {
-					const pasted = result.slides[0].elements;
-					editor.commitSlides(withElementsOnSlide(editor.slides, elsewhere, pasted));
+					editor.commitSlides(withElementsOnSlide(editor.slides, elsewhere, inserted));
 					return;
 				}
-				editor.commitActiveElements(result.slides[0].elements);
-				editor.selection.set(result.id);
-				const pasted = { id: result.id, sourceClone: result.sourceClone };
-				editor.pasteOptionsToolbar = [pasted];
-				newId = result.id;
+				editor.commitActiveElements([...editor.activeElements, ...inserted]);
+				editor.selection.setAll(pasted.map(({ id }) => id));
+				editor.pasteOptionsToolbar = pasted;
+				newId = pasted[0]?.id ?? null;
 				done?.(pasted);
 			},
 		});
@@ -140,29 +127,25 @@ export class EditorClipboardController {
 	}
 
 	/**
-	 * Re-derive an already-pasted element (the Paste Options toolbar) from its
-	 * own pristine source clone. Non-cumulative: every choice starts over from
-	 * the clone `pasteClipboard`/`pasteWithFormat` recorded, matching
+	 * Re-derive already-pasted elements (the Paste Options toolbar) from their
+	 * own pristine source clones. Non-cumulative: every choice starts over from
+	 * the clones `pasteClipboard`/`pasteWithFormat` recorded, matching
 	 * PowerPoint's own toolbar. "Picture" is handled by the caller (it needs a
-	 * DOM rasterize step this controller does not perform) via `replaceElement`.
+	 * DOM rasterize step this controller does not perform) via `replaceElements`.
 	 */
-	reformatPasted(elementId: string, sourceClone: PptxElement, format: PasteSpecialFormat): void {
-		if (format === 'picture') {
-			return;
-		}
-		const next = applyPasteSpecialFormat(sourceClone, format);
-		this.replaceElement(elementId, next);
+	reformatPasted(
+		pasted: readonly PastedElement[],
+		format: Exclude<PasteSpecialFormat, 'picture'>,
+	): void {
+		this.replaceElements(reformatPasted(pasted, format));
 	}
 
-	/** Replace one element by id, e.g. after rasterizing it to a picture. */
-	replaceElement(elementId: string, next: PptxElement): void {
-		this.#editor.commitActiveElements(
-			replaceSlideElement(
-				[{ id: 'active', elements: this.#editor.activeElements } as EditorState['slides'][number]],
-				0,
-				elementId,
-				next,
-			)[0].elements,
-		);
+	/** Replace elements by id in one undo step, e.g. after rasterizing them to pictures. */
+	replaceElements(next: readonly PptxElement[]): void {
+		const current = this.#editor.activeElements;
+		const elements = replaceElementsById(current, next);
+		if (elements !== current) {
+			this.#editor.commitActiveElements(elements);
+		}
 	}
 }

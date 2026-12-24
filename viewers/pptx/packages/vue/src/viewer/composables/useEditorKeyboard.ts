@@ -1,6 +1,7 @@
 import {
 	announceSlideObject,
 	cycleSelectableElement,
+	describeFontSizeStep,
 	elementAtLiveSelection,
 	isFeatureEnabled,
 	stepFontSizePt,
@@ -89,9 +90,9 @@ export interface UseEditorKeyboardResult {
 	showShortcuts: Ref<boolean>;
 	shortcuts: UseKeyboardShortcutsResult;
 	onEditorKeydown: (event: KeyboardEvent) => void;
-	/** Copy the first selected element to the in-memory clipboard (also used by the ribbon). */
+	/** Copy the selected elements to the in-memory clipboard (also used by the ribbon). */
 	copySelected: () => void;
-	/** Cut the first selected element to the in-memory clipboard (also used by the ribbon). */
+	/** Cut the selected elements to the in-memory clipboard (also used by the ribbon). */
 	cutSelected: () => void;
 	/** Select every element on the active slide (Ctrl+A, and Home > Editing > Select All). */
 	selectAllElements: () => void;
@@ -150,14 +151,14 @@ export function useEditorKeyboard(input: UseEditorKeyboardInput): UseEditorKeybo
 	function selectAllElements(): void {
 		selectedElementIds.value = (activeSlide.value?.elements ?? []).map((e) => e.id);
 	}
-	/** Copy the first selected element to the in-memory clipboard. */
+	/** Copy the selected elements to the in-memory clipboard. */
 	function copySelected(): void {
 		const id = selectedElementIds.value[0];
 		if (id) {
 			copyElement(id);
 		}
 	}
-	/** Cut the first selected element to the in-memory clipboard. */
+	/** Cut the selected elements to the in-memory clipboard. */
 	function cutSelected(): void {
 		const id = selectedElementIds.value[0];
 		if (id) {
@@ -180,7 +181,11 @@ export function useEditorKeyboard(input: UseEditorKeyboardInput): UseEditorKeybo
 		const currentPx =
 			(el && hasTextProperties(el) ? el.textStyle?.fontSize : undefined) ?? textFontSizePtToPx(18);
 		const steppedPt = stepFontSizePt(textFontSizePxToPt(currentPx), direction);
-		ribbonUpdateTextStyle({ fontSize: textFontSizePtToPx(steppedPt) });
+		ribbonUpdateTextStyle(
+			describeFontSizeStep({ fontSize: textFontSizePtToPx(steppedPt) }, (pt) =>
+				stepFontSizePt(pt, direction),
+			),
+		);
 	}
 
 	/** Apply the copied format to every selected element, then disarm the painter. */

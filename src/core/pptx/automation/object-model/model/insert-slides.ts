@@ -2,10 +2,6 @@
 import { decodeBase64 } from '../../../../digest/base64';
 import { openZip } from '../../../../opc/zip-limits';
 import { importSlidePackage } from '../../../core/builders/sdk/import-slide-package';
-import { deleteSlideMaster } from '../../../core/builders/sdk/master-layout-crud-master';
-import { PptxHandler } from '../../../core/PptxHandler';
-import type { PptxData, PptxSlideLayout } from '../../../index';
-import { arrayBufferOf } from '../../execution';
 import { readSlideParts } from '../../package/part-owner';
 import { PowerPointApiError, invalid, unsupported } from '../errors';
 import type { DeckTransaction } from '../runtime/deck-transaction';
@@ -67,59 +63,12 @@ export async function insertSlides(
 	if (options.targetSlideId !== undefined && target < 0) throw slideNotFound(options.targetSlideId);
 	if (slideIndices.length === 0) return;
 
-	const mastersBefore = mastersOf(await transaction.deck());
 	transaction.countSave();
-	const imported = await importSlidePackage(bytes, source, { slideIndices, insertAt: target + 1 });
+	const imported = await importSlidePackage(bytes, source, {
+		slideIndices,
+		insertAt: target + 1,
+		useDestinationTheme: options.formatting === 'UseDestinationTheme',
+	});
 	transaction.insertedSlides(imported.bytes, target + 1, slideIndices.length);
 	transaction.markChanged();
-	if (options.formatting === 'UseDestinationTheme')
-		await useDestinationTheme(transaction, target, slideIndices.length, mastersBefore);
-}
-
-const mastersOf = (data: PptxData) => new Set(data.slideMasters?.map(({ path }) => path));
-
-/** Moves the inserted slides to layouts the presentation had, and drops the masters they brought. */
-async function useDestinationTheme(
-	transaction: DeckTransaction,
-	target: number,
-	count: number,
-	mastersBefore: ReadonlySet<string>,
-): Promise<void> {
-	const data = await transaction.edit();
-	const layouts = (data.slideMasters ?? []).flatMap((master) =>
-		(master.layouts ?? []).map((layout) => ({ master: master.path, layout })),
-	);
-	const own = layouts.filter(({ master }) => mastersBefore.has(master));
-	const neighbour = data.slides[target]?.layoutPath;
-	const home =
-		own.find(({ layout }) => layout.path === neighbour)?.master ?? own[0]?.master ?? undefined;
-	const candidates = own.filter(({ master }) => master === home).map(({ layout }) => layout);
-	if (!candidates[0]) throw new Error('The presentation has no layout to use');
-	for (const slide of data.slides.slice(target + 1, target + 1 + count)) {
-		const from = layouts.find(({ layout }) => layout.path === slide.layoutPath)?.layout;
-		const layout: PptxSlideLayout =
-			candidates.find((candidate) => from?.name !== undefined && candidate.name === from.name) ??
-			candidates[0];
-		slide.layoutPath = layout.path;
-		if (layout.name !== undefined) slide.layoutName = layout.name;
-	}
-	transaction.replaceBytes(await withoutMasters(await transaction.flush(), mastersBefore));
-}
-
-async function withoutMasters(bytes: Uint8Array, keep: ReadonlySet<string>): Promise<Uint8Array> {
-	let handler = new PptxHandler();
-	try {
-		let data = await handler.load(arrayBufferOf(bytes));
-		let removed = false;
-		for (const path of [...mastersOf(data)].filter((candidate) => !keep.has(candidate))) {
-			const result = await deleteSlideMaster(handler, data, path);
-			if (!result.ok) throw new Error('An inserted slide still uses its own slide master');
-			if (result.handler !== handler) handler.dispose();
-			({ handler, data } = result);
-			removed = true;
-		}
-		return removed ? await handler.save(data.slides) : bytes;
-	} finally {
-		handler.dispose();
-	}
 }

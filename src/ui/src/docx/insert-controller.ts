@@ -1,6 +1,5 @@
 import { groupMemberPlugin } from './group-member-plugin';
 import { pageAnchorPlugin } from './page-anchor-plugin';
-import { endCropMode, isCropping, startCropMode } from './picture-crop-mode';
 import { openShapePicker } from './shape-picker';
 import { closeRibbonPopover, openListPopover } from './ribbon-popover';
 import { applyParagraphFormat } from './paragraph-format';
@@ -21,7 +20,7 @@ import type {
 } from 'ooxml-core/docx';
 import { applyCharacterStyle } from './character-style-picker';
 import { createLinkDialog, type LinkDialog } from './link-dialog';
-import { createPictureDialog, type PictureDialog } from './picture-dialog';
+import type { PictureDialog } from './picture-dialog';
 import { NodeSelection } from 'prosemirror-state';
 import { followLinkAt } from './link-commands';
 import { insertContentControl, type EditorField } from 'ooxml-core/docx/ui';
@@ -118,6 +117,8 @@ export interface InsertControllerHost {
 	relayout?(): void;
 	/** The file's name as the host gave it, for FILENAME; undefined for an unnamed document. */
 	fileName?(): string | undefined;
+	/** The review author for USERNAME; undefined for the placeholder name. */
+	userName?(): string | undefined;
 	clockDefaults?(): ClockFieldDefaults | undefined;
 	/** Opens the files that INCLUDETEXT and INCLUDEPICTURE name, when the application can. */
 	fieldFileSource?(): WordFieldFileSource | undefined;
@@ -133,6 +134,10 @@ export interface InsertControllerHost {
 	/** The whole document, for a command that also reaches headers, footers, notes and text boxes. */
 	stories?: NonNullable<PictureCompressHost['document']>;
 }
+
+/** Crop's handles, loaded with the first Crop. */
+let cropMode: typeof import('./picture-crop-mode') | undefined;
+const endCropMode = () => cropMode?.endCropMode();
 
 /** Picture, link, character style and hidden-text commands shared by every editor instance. */
 export class InsertController {
@@ -150,6 +155,8 @@ export class InsertController {
 	readonly bulletInput: HTMLInputElement;
 	/** Bytes for pictures inserted since the document was loaded; passed to save. */
 	readonly pendingMedia = new Map<string, PendingMediaPart>();
+	/** Stands for the open document, for what is copied from it. */
+	private openDocument = {};
 	/** The shape Insert > Shapes armed for the next drag on the page. */
 	readonly shapeTool = new ShapeTool();
 	/** Insert > SmartArt, SmartArt Design and the SmartArt text pane (loaded on first use). */
@@ -173,7 +180,13 @@ export class InsertController {
 			getView: () => host.view(),
 			onError: (error) => host.reportError(error),
 		});
-		this.pictureDialog = createPictureDialog(() => host.view());
+		this.pictureDialog = lazyDialog(
+			() =>
+				import('./picture-dialog').then(({ createPictureDialog }) =>
+					createPictureDialog(() => host.view()),
+				),
+			(error) => host.reportError(error),
+		);
 		this.pictureInput = document.createElement('input');
 		this.pictureInput.type = 'file';
 		this.pictureInput.accept = [...Object.keys(PICTURE_TYPES), 'image/svg+xml'].join(',');
@@ -374,8 +387,11 @@ export class InsertController {
 			if (!view || !editable || pos === undefined) return true;
 			if (action.key === 'crop') {
 				// Crop toggles Word's crop handles; with no frame on screen it opens the crop fields.
-				if (isCropping(pos)) endCropMode();
-				else if (!startCropMode(view, pos)) this.pictureDialog.open(pos, 'crop');
+				if (cropMode?.isCropping(pos)) endCropMode();
+				else
+					void this.startCropping(view, pos).catch((error) =>
+						this.host.reportError(error instanceof Error ? error : new Error(String(error))),
+					);
 			} else if (action.key === 'cropToShape') {
 				endCropMode();
 				const anchor = this.host
@@ -449,8 +465,14 @@ export class InsertController {
 	}
 
 	/** Copied pictures carry their image: for the editor and for the read-only views inside it. */
-	pictureCopy(): Plugin {
-		return pictureCopyPlugin(this.pictureLookHost());
+	pictureCopy(imported = false): Plugin {
+		// The lists of imported content are not those of the document around it.
+		const other = {};
+		return pictureCopyPlugin({
+			...this.pictureLookHost(),
+			model: () => this.host.model(),
+			source: () => (imported ? other : this.openDocument),
+		});
 	}
 
 	/** Ctrl+K opens the link dialog; Ctrl/Cmd+Click follows a link like Word. */
@@ -518,10 +540,24 @@ export class InsertController {
 		return this.pendingMedia.get(partName)?.bytes ?? loaded?.get(partName);
 	}
 
+	private async startCropping(view: EditorView, pos: number): Promise<void> {
+		const node = view.state.doc.nodeAt(pos);
+		cropMode ??= await import('./picture-crop-mode');
+		if (view.isDestroyed || view.state.doc.nodeAt(pos) !== node) return;
+		if (!cropMode.startCropMode(view, pos, this.pagesOf(view)))
+			this.pictureDialog.open(pos, 'crop');
+	}
+
+	/** The Print Layout pages that show what `view` edits: a header or note is edited over them. */
+	private pagesOf(view: EditorView): HTMLElement | undefined {
+		return view === this.host.bodyView?.() ? this.host.printedPages?.()?.element : undefined;
+	}
+
 	reset(): void {
 		this.shapeTool.disarm();
 		endCropMode();
 		this.pendingMedia.clear();
+		this.openDocument = {};
 		this.smartArt.reset();
 		this.equations.reset();
 		if (this.linkDialog.isOpen) this.linkDialog.close();

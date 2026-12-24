@@ -2,6 +2,7 @@ import JSZip from 'jszip';
 import { expect, it } from 'vitest';
 import { anchorToPixelBox, pixelBoxToAnchor } from '../layout/anchors';
 import { createGridMetrics } from '../layout/metrics';
+import { turnedBox } from '../layout/turned-box';
 import type { DrawingObject, Workbook } from '../model';
 import type { ShapeNode } from '../model-shapes';
 import { loadXlsx } from '../read/index';
@@ -28,9 +29,13 @@ type Edit = ReturnType<typeof createEditSession>;
 const reopen = async (workbook: Workbook) => loadXlsx(await saveXlsx(workbook));
 const shapeOf = (drawing: DrawingObject | undefined) =>
 	drawing?.kind === 'unsupported' ? drawing.shape : undefined;
+/** Left, Top, Width and Height as Excel reports them: a shape's box before it is turned. */
 const boxOf = (workbook: Workbook, drawing: DrawingObject | undefined) => {
 	const sheet = workbook.sheets[0]!;
-	const box = anchorToPixelBox(sheet, drawing!.anchor, createGridMetrics(sheet, { zoom: 100 }));
+	const box = turnedBox(
+		anchorToPixelBox(sheet, drawing!.anchor, createGridMetrics(sheet, { zoom: 100 })),
+		shapeOf(drawing)?.rotation,
+	);
 	return {
 		x: Math.round((box.x / PT) * 10) / 10,
 		y: Math.round((box.y / PT) * 10) / 10,

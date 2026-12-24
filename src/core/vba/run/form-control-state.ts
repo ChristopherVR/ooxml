@@ -19,6 +19,13 @@ export interface VbaUserFormControl {
 	readonly tabStop?: boolean;
 	/** Most characters a user may type; 0 sets no limit of its own. */
 	readonly maxLength?: number;
+	/** A text box of several lines. The next three have an effect only in one. */
+	readonly multiLine?: boolean;
+	readonly wordWrap?: boolean;
+	/** Enter starts a new line instead of leaving the text box. */
+	readonly enterKeyBehavior?: boolean;
+	/** Tab types a tab instead of leaving the text box. */
+	readonly tabKeyBehavior?: boolean;
 	/** Option buttons with one group name exclude each other. */
 	readonly groupName?: string;
 	/** The first rows of a list box or combo box; macros usually fill them with AddItem. */
@@ -77,7 +84,15 @@ const range = [long('Value'), long('Min'), long('Max'), long('SmallChange'), lon
 export const CONTROL_MEMBERS: Readonly<Record<VbaUserFormControlKind, readonly VbaHostMember[]>> = {
 	Label: [text('Caption')],
 	CommandButton: button,
-	TextBox: [text('Text'), text('Value'), long('MaxLength')],
+	TextBox: [
+		text('Text'),
+		text('Value'),
+		long('MaxLength'),
+		flag('MultiLine'),
+		flag('WordWrap'),
+		flag('EnterKeyBehavior'),
+		flag('TabKeyBehavior'),
+	],
 	CheckBox: button,
 	ToggleButton: button,
 	OptionButton: [...button, text('GroupName')],
@@ -199,6 +214,10 @@ export function validateControls(
 			controlTipText: formString(c.controlTipText ?? ''),
 			tabStop: c.tabStop ?? true,
 			maxLength,
+			multiLine: c.multiLine ?? false,
+			wordWrap: c.wordWrap ?? true,
+			enterKeyBehavior: c.enterKeyBehavior ?? false,
+			tabKeyBehavior: c.tabKeyBehavior ?? false,
 			groupName: formString(c.groupName ?? '', 255),
 			list: rows,
 			listIndex: c.kind === 'ComboBox' ? rows.indexOf(String(value)) : -1,

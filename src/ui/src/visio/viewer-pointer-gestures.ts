@@ -6,6 +6,7 @@ import {
 	visioPageDragDelta,
 	visioMarqueeBox,
 	visioSelectionIsOnPage,
+	visioSelectionLocked,
 	editErrorMessage,
 	isEditCancellation,
 	type VisioPagePoint,
@@ -153,6 +154,12 @@ export class ViewerPointerGestures {
 		if (!group && touch) {
 			group = nearbyShape(this.viewport, svg, event, state.selectedShapes);
 			nearby = !!group;
+		}
+		// A shape Protect Document keeps from being selected drags like the paper behind it.
+		const pressed = page.shapes.find((shape) => shape.id === group?.dataset.shapeId);
+		if (pressed && visioSelectionLocked(state.document, pressed)) {
+			group = null;
+			nearby = false;
 		}
 		// A finger on empty paper pans; shape bodies keep their editing gesture.
 		if (!group && touch) {

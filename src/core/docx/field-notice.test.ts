@@ -38,6 +38,14 @@ describe('fieldNotice', () => {
 		);
 	});
 
+	it('names USERINITIALS only when the field does not give the initials itself', () => {
+		const known = [...complex('TEMPLATE'), ...complex('USERNAME'), ...complex('USERINITIALS "AL"')];
+		expect(fieldNotice([story(...known)])).toBeUndefined();
+		expect(fieldNotice([story(...known, ...complex('USERINITIALS'))])).toContain(
+			'updated: USERINITIALS (their source is outside the document).',
+		);
+	});
+
 	it('reads the name of a field spanning paragraphs and of a nested field', () => {
 		const blocks: Block[] = [
 			{

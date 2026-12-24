@@ -1,6 +1,8 @@
 import { decodeInspectedJpeg } from '../drawingml/jpeg-raster';
 import { decodeInspectedPng, type DecodedRaster } from '../drawingml/raster-decode';
 import { encodePng } from '../drawingml/raster-encode';
+import { hasTiffSignature } from '../drawingml/tiff-picture';
+import { inspectPicture } from './picture-inspection';
 import { inspectRasterImageStructure, RASTER_IMAGE_LIMITS } from '../drawingml/raster-image';
 import { encodeJpeg, resampleRaster } from '../drawingml/raster-resample';
 import { RELATIONSHIP_TYPES } from '../opc/relationship-types';
@@ -21,16 +23,51 @@ import type { VisioPackage } from './package';
 import { visioPageGeometryScale } from './page-scale';
 import { children, readSheet } from './sheet';
 
-const UNSUPPORTED = 'Select an embedded PNG or JPEG picture.';
+const UNSUPPORTED = 'Select an embedded PNG, JPEG, GIF or TIFF picture.';
 
-async function decode(bytes: Uint8Array) {
+interface Decoded {
+	raster: DecodedRaster;
+	format: 'jpeg' | 'png' | 'gif' | 'tiff';
+	animated?: boolean;
+}
+
+async function decodeGif(bytes: Uint8Array): Promise<Decoded | undefined> {
+	const { decodeGifFirstFrame, isAnimatedGif } = await import('../drawingml/gif-decode');
+	const gif = decodeGifFirstFrame(bytes);
+	if (!gif) return undefined;
+	const { width, height, rgba } = gif;
+	const rgb = new Uint8Array(width * height * 3);
+	const alpha = new Uint8Array(width * height);
+	for (let i = 0; i < alpha.length; i++) {
+		rgb.set(rgba.subarray(i * 4, i * 4 + 3), i * 3);
+		alpha[i] = rgba[i * 4 + 3]!;
+	}
+	return {
+		raster: { width, height, rgb, ...(alpha.includes(0) ? { alpha } : {}) },
+		format: 'gif',
+		animated: isAnimatedGif(bytes),
+	};
+}
+
+async function decode(bytes: Uint8Array): Promise<Decoded> {
 	try {
+		if (hasTiffSignature(new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength))) {
+			const info = inspectPicture(bytes, RASTER_IMAGE_LIMITS, false);
+			if (info.mimeType !== 'image/tiff') return fail('INVALID_PICTURE', UNSUPPORTED);
+			const { decodeTiffPicture } = await import('../drawingml/tiff-decode');
+			return { raster: await decodeTiffPicture(info.tiff), format: 'tiff' };
+		}
 		const info = inspectRasterImageStructure(bytes, RASTER_IMAGE_LIMITS);
-		const raster =
-			info.mimeType === 'image/jpeg'
+		if (info.mimeType === 'image/gif') {
+			const gif = await decodeGif(bytes);
+			if (gif) return gif;
+		} else {
+			const jpeg = info.mimeType === 'image/jpeg';
+			const raster = jpeg
 				? await decodeInspectedJpeg(bytes, info)
 				: decodeInspectedPng(bytes, info);
-		if (raster) return { raster, jpeg: info.mimeType === 'image/jpeg' };
+			if (raster) return { raster, format: jpeg ? 'jpeg' : 'png' };
+		}
 	} catch {
 		// The bounded decoders can reject malformed images or unsupported encodings.
 	}
@@ -67,7 +104,11 @@ async function isShared(
 	return links !== 1;
 }
 
-/** Create a private picture without changing the relationships of other shapes or pages. */
+/**
+ * Create a private picture without changing the relationships of other shapes or pages. With
+ * `replaced`, a part nothing else uses, the picture takes its place: a new format needs a part of
+ * another name and type.
+ */
 async function rebindCompressedPicture(
 	pkg: VisioPackage,
 	parts: Map<string, Uint8Array>,
@@ -77,10 +118,11 @@ async function rebindCompressedPicture(
 	ref: Element,
 	bytes: Uint8Array,
 	jpeg: boolean,
+	replaced: { id: string; media: string } | undefined,
 	limits: VisioPackageLimits,
 	check: () => void,
 ): Promise<string> {
-	if (parts.size >= limits.maxEntries)
+	if (!replaced && parts.size >= limits.maxEntries)
 		fail('LIMIT_ENTRIES', 'Compression exceeds the package entry limit.');
 	const typesPath = '[Content_Types].xml';
 	const relsPath = relationshipsPartFor(page);
@@ -94,7 +136,16 @@ async function rebindCompressedPicture(
 		jpeg ? 'image/jpeg' : 'image/png',
 		check,
 	);
+	if (replaced) {
+		for (const rel of elements(rels))
+			if (rel.getAttribute('Id') === replaced.id) rel.parentNode!.removeChild(rel);
+		for (const type of elements(types))
+			if (type.getAttribute('PartName')?.toLowerCase() === `/${replaced.media}`.toLowerCase())
+				type.parentNode!.removeChild(type);
+		parts.delete(replaced.media);
+	}
 	ref.setAttributeNS(NS.r, 'r:id', relId);
+	(ref.parentNode as Element).setAttribute('CompressionType', jpeg ? 'JPEG' : 'PNG');
 	dirty.set(page, root);
 	dirty.set(relsPath, rels);
 	dirty.set(typesPath, types);
@@ -200,7 +251,7 @@ export async function editPictureRaster(
 		fail('INVALID_PICTURE', UNSUPPORTED);
 	const frame = imageFrame(shape);
 	check();
-	const { raster, jpeg } = await decode(bytes);
+	const { raster, format, animated } = await decode(bytes);
 	check();
 	if (edit.type === 'auto-balance-picture') {
 		const local = cells(shape);
@@ -208,6 +259,8 @@ export async function editPictureRaster(
 		editableCell(local.get('Contrast'));
 		return { ...edit, type: 'set-picture-adjust', ...balance(raster, frame, check) };
 	}
+	if (animated)
+		fail('INVALID_PICTURE', 'An animated GIF would lose its frames, so it is not compressed.');
 
 	const sheet = visioRecalculationContext(roots)?.pageSheets.get(edit.pageId);
 	const ratio = visioPageGeometryScale(readSheet(sheet).cells, () =>
@@ -220,13 +273,16 @@ export async function editPictureRaster(
 		frame.imageHeight * ratio * edit.targetPpi,
 	).raster;
 	check();
+	const jpeg = format === 'jpeg';
 	const replacement = jpeg
 		? await encodeJpeg(width, height, rgb)
 		: encodePng(width, height, rgb, alpha);
 	check();
 	if (replacement.byteLength >= bytes.byteLength)
 		fail('PICTURE_NOT_SMALLER', 'The picture is already compressed at this resolution.');
-	if (await isShared(pkg, root, id, media, check))
+	// A GIF or TIFF picture becomes a PNG, which no other use of the part may see either.
+	const shared = await isShared(pkg, root, id, media, check);
+	if (shared || format === 'gif' || format === 'tiff')
 		return rebindCompressedPicture(
 			pkg,
 			parts,
@@ -236,6 +292,7 @@ export async function editPictureRaster(
 			ref,
 			replacement,
 			jpeg,
+			shared ? undefined : { id, media },
 			limits,
 			check,
 		);

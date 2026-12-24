@@ -3,11 +3,13 @@ import type { PptxSlide, PptxSlideLayout, PptxSlideMaster } from '../../../index
 import { applyLayoutToSlide } from '../../tools/layout-tools';
 import { addSlide, deleteSlides, reorderSlides } from '../../tools/slide-tools';
 import { PowerPointApiError, invalid, notFound, unsupported } from '../errors';
+import { exportSlide } from '../model/export-slide';
 import { slideNumberOf } from '../model/insert-slides';
 import { shapesOf, type ShapeOwner } from '../model/shapes';
 import type { DataOwner } from '../runtime/attached-data';
 import { ClientObject } from '../runtime/client-object';
-import { argumentModel, queueCall } from '../runtime/calls';
+import { argumentModel, queueCall, queueResult } from '../runtime/calls';
+import type { ClientResult } from '../runtime/client-result';
 import type { NavigationMember, ObjectMembers } from '../runtime/object-types';
 import { ClientCollection } from '../runtime/collection';
 import type { DeckTransaction } from '../runtime/deck-transaction';
@@ -189,6 +191,13 @@ export class Slide extends ClientObject {
 			await transaction.prepareShapes(data, shapesOf({ data, slide }));
 			await addPlaceholders(slide, layout, transaction);
 		});
+	}
+
+	/** A presentation with this slide alone, as Base64. Changes queued before are in it. */
+	exportAsBase64(): ClientResult<string> {
+		return queueResult<PptxSlide, string>(this, 'exportAsBase64', [], (slide, _args, transaction) =>
+			exportSlide(slide, transaction),
+		);
 	}
 
 	/** Removes the slide. Nothing happens when it is gone already; the last one has to stay. */

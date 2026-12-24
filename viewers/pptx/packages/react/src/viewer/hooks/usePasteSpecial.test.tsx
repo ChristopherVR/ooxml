@@ -1,4 +1,5 @@
-import type { PasteSpecialFormat } from 'ooxml-ui/pptx';
+import { buildElementClipboardPayload } from 'ooxml-ui/pptx';
+import type { ElementClipboardPayload, PasteSpecialFormat } from 'ooxml-ui/pptx';
 // @vitest-environment happy-dom
 import type { PptxElement, ShapePptxElement } from 'pptx-viewer-core';
 import React, { act } from 'react';
@@ -29,9 +30,7 @@ let root: Root;
 let latest: UsePasteSpecialResult;
 let elements: PptxElement[];
 
-function Harness(props: {
-	clipboardPayload: { element: PptxElement; isTemplate: boolean } | null;
-}) {
+function Harness(props: { clipboardPayload: ElementClipboardPayload | null }) {
 	const ops: ElementOperations = {
 		updateActiveElements: (updater) => {
 			elements = updater(elements);
@@ -47,7 +46,7 @@ function Harness(props: {
 	return null;
 }
 
-function render(clipboardPayload: { element: PptxElement; isTemplate: boolean } | null): void {
+function render(clipboardPayload: ElementClipboardPayload | null): void {
 	act(() => {
 		root.render(<Harness clipboardPayload={clipboardPayload} />);
 	});
@@ -76,7 +75,7 @@ describe('usePasteSpecial dialog', () => {
 	});
 
 	it('opens when the clipboard holds an element', () => {
-		render({ element: SHAPE, isTemplate: false });
+		render(buildElementClipboardPayload(SHAPE, false));
 		act(() => latest.openPasteSpecialDialog());
 		expect(latest.isPasteSpecialDialogOpen).toBeTruthy();
 		act(() => latest.closePasteSpecialDialog());
@@ -86,7 +85,7 @@ describe('usePasteSpecial dialog', () => {
 
 describe('usePasteSpecial pasteWithFormat', () => {
 	it('inserts a theme-stripped clone for use-destination-theme', async () => {
-		render({ element: SHAPE, isTemplate: false });
+		render(buildElementClipboardPayload(SHAPE, false));
 		await act(async () => {
 			await latest.pasteWithFormat('use-destination-theme');
 		});
@@ -95,11 +94,11 @@ describe('usePasteSpecial pasteWithFormat', () => {
 		expect(pasted.id).not.toBe(SHAPE.id);
 		expect(pasted.shapeStyle?.fillColor).toBeUndefined();
 		expect(latest.isPasteSpecialDialogOpen).toBeFalsy();
-		expect(latest.pasteOptionsToolbar?.elementId).toBe(pasted.id);
+		expect(latest.pasteOptionsToolbar?.map(({ id }) => id)).toStrictEqual([pasted.id]);
 	});
 
 	it('inserts a bare text box for keep-text-only', async () => {
-		render({ element: SHAPE, isTemplate: false });
+		render(buildElementClipboardPayload(SHAPE, false));
 		await act(async () => {
 			await latest.pasteWithFormat('keep-text-only');
 		});
@@ -109,7 +108,7 @@ describe('usePasteSpecial pasteWithFormat', () => {
 
 	it('inserts the plain clone for picture when the pasted node is not mounted (degrades gracefully)', async () => {
 		const rasterSpy = vi.spyOn(exportHelpers, 'renderElementToRasterDataUrl');
-		render({ element: SHAPE, isTemplate: false });
+		render(buildElementClipboardPayload(SHAPE, false));
 		await act(async () => {
 			await latest.pasteWithFormat('picture');
 		});
@@ -124,7 +123,7 @@ describe('usePasteSpecial pasteWithFormat', () => {
 		vi.spyOn(exportHelpers, 'renderElementToRasterDataUrl').mockResolvedValue(
 			'data:image/png;base64,abc',
 		);
-		render({ element: SHAPE, isTemplate: false });
+		render(buildElementClipboardPayload(SHAPE, false));
 		// The real component tree mounts the pasted element under its own id
 		// before the next frame; simulate that by tagging it once inserted.
 		const originalRaf = globalThis.requestAnimationFrame;
@@ -151,41 +150,53 @@ describe('usePasteSpecial pasteWithFormat', () => {
 	});
 });
 
-describe('usePasteSpecial reformatPastedElement (Paste Options toolbar)', () => {
+describe('usePasteSpecial reformatPastedElements (Paste Options toolbar)', () => {
 	/**
 	 * PowerPoint's toolbar re-derives from the pristine source clone on every
 	 * click, so repeated choices never compound: picking Keep Text Only then
 	 * Use Destination Theme must produce a themed SHAPE, not a themed text box.
 	 */
 	it('re-derives every choice from the frozen source clone, never cumulatively', async () => {
-		render({ element: SHAPE, isTemplate: false });
+		render(buildElementClipboardPayload(SHAPE, false));
 		await act(async () => {
 			await latest.pasteWithFormat('keep-source-formatting');
 		});
-		const pastedId = latest.pasteOptionsToolbar?.elementId;
+		const pastedId = latest.pasteOptionsToolbar?.[0]?.id;
 
 		await act(async () => {
-			await latest.reformatPastedElement('keep-text-only');
+			await latest.reformatPastedElements('keep-text-only');
 		});
 		expect(elements.find((el) => el.id === pastedId)?.type).toBe('text');
 
 		await act(async () => {
-			await latest.reformatPastedElement('use-destination-theme');
+			await latest.reformatPastedElements('use-destination-theme');
 		});
 		const reformatted = elements.find((el) => el.id === pastedId) as ShapePptxElement;
 		expect(reformatted.type).toBe('shape');
 		expect(reformatted.shapeStyle?.fillColor).toBeUndefined();
 	});
 
+	it('reformats everything that was pasted', async () => {
+		render(buildElementClipboardPayload([SHAPE, { ...SHAPE, id: 'shape-2' }], false));
+		await act(async () => {
+			await latest.pasteWithFormat('keep-source-formatting');
+		});
+		expect(elements).toHaveLength(2);
+		await act(async () => {
+			await latest.reformatPastedElements('keep-text-only');
+		});
+		expect(elements.map(({ type }) => type)).toStrictEqual(['text', 'text']);
+	});
+
 	it('is a no-op once the toolbar has been dismissed', async () => {
-		render({ element: SHAPE, isTemplate: false });
+		render(buildElementClipboardPayload(SHAPE, false));
 		await act(async () => {
 			await latest.pasteWithFormat('keep-source-formatting');
 		});
 		const before = [...elements];
 		act(() => latest.dismissPasteOptionsToolbar());
 		await act(async () => {
-			await latest.reformatPastedElement('keep-text-only' as PasteSpecialFormat);
+			await latest.reformatPastedElements('keep-text-only' as PasteSpecialFormat);
 		});
 		expect(elements).toStrictEqual(before);
 	});

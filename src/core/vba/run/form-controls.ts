@@ -137,6 +137,10 @@ function assignMember(
 		case 'Visible':
 		case 'TabStop':
 		case 'MatchRequired':
+		case 'MultiLine':
+		case 'WordWrap':
+		case 'EnterKeyBehavior':
+		case 'TabKeyBehavior':
 			Object.assign(c, { [plain(c, member)]: formFlag(value) });
 			return [];
 		case 'Tag':

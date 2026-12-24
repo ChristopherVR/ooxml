@@ -11,6 +11,7 @@ import {
 	hiddenRibbonTabs,
 	isCapabilityEnabled,
 	type CapabilityActionMap,
+	type ProofingProviders,
 } from 'ooxml-core/embedding';
 import {
 	VISIO_CAPABILITY_BACKSTAGE_PAGES,
@@ -39,6 +40,8 @@ export interface ResolvedVisioCustomization {
 	readonly hiddenTabs: ReadonlySet<string>;
 	/** True when `file` is hidden: the File tab and its backstage are gone. */
 	readonly fileHidden: boolean;
+	/** The host's proofing services (`proofing`): Thesaurus needs one. */
+	readonly proofing: ProofingProviders;
 }
 
 /** Resolves a host customisation (none: everything on, nothing added). */
@@ -59,6 +62,7 @@ export function resolveVisioCustomization(
 		menuCommands: customization?.contextMenu?.extraCommands ?? [],
 		hiddenTabs,
 		fileHidden: hiddenTabs.has(FILE_RIBBON_TAB),
+		proofing: customization?.proofing ?? {},
 	};
 }
 

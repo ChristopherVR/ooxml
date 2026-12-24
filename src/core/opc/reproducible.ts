@@ -90,7 +90,7 @@ export interface SaveEnvironment {
 	 */
 	minorFont?: string;
 	/**
-	 * What a picture stopped using in this save (Change Picture): media parts by name, and other
+	 * What this save stopped using (Change Picture, a deleted picture): media parts by name, and other
 	 * relationships (a linked file) as docx's `describeRelationship` writes them. The save drops
 	 * each one, with its relationships, once nothing in the package refers to it any more.
 	 */

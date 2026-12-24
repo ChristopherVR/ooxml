@@ -98,6 +98,11 @@ it('leaves out hidden members, and reports a chart in a flipped group', async ()
 		'group: A chart inside a turned or flipped group is not drawn in PDF export.',
 	]);
 	delete group.flipH;
+	// A camera of the whole group turns the chart too; one from the front does not.
+	group.scene3d = { cameraPreset: 'isometricTopUp' };
+	expect((await print(book)).omitted).toEqual(flipped.omitted);
+	group.scene3d = { cameraPreset: 'orthographicFront' };
+	expect((await print(book)).title).toBeDefined();
 	for (const child of group.children!) if (child.member) child.hidden = true;
 	const hidden = await print(book);
 	expect(hidden.pictures).toHaveLength(0);

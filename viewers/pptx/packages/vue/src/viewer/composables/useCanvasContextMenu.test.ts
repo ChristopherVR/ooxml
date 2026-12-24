@@ -1,6 +1,6 @@
 // oxlint-disable react-hooks/rules-of-hooks
 import { mount } from '@vue/test-utils';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
 
 import { useCanvasContextMenu } from './useCanvasContextMenu';
@@ -45,6 +45,8 @@ describe('useCanvasContextMenu', () => {
 	});
 
 	it('offers the shared six-command set, greying Paste with an empty clipboard', () => {
+		const clipboard = vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue(undefined!);
+		onTestFinished(() => clipboard.mockRestore());
 		const menu = setup({ hasClipboard: ref(false) });
 		const ids = menu.canvasContextItems.value.filter((i) => !i.separator).map((i) => i.id);
 		expect(ids).toStrictEqual([

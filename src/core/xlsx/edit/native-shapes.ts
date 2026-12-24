@@ -1,6 +1,7 @@
 import { isPresetShapeName } from '../../geometry/preset-shape-names';
 import { anchorToPixelBox, pixelSizeToExtent } from '../layout/anchors';
 import { createGridMetrics } from '../layout/metrics';
+import { reanchorTurned } from '../layout/turned-box';
 import type { DrawingAnchor, DrawingObject, UnsupportedDrawingObject } from '../model';
 import type { ShapeNode } from '../model-shapes';
 import { type EditContext, sheetAt, sheetDrawingAt } from './context';
@@ -23,6 +24,7 @@ export type NewDrawingShape =
 			flipV?: boolean;
 	  };
 
+/** `anchor` is the shape's box before `value.rotation` turns it. */
 export function addShape(
 	ctx: EditContext,
 	s: number,
@@ -86,7 +88,7 @@ export function addShape(
 			sheet.drawings.push({
 				kind: 'unsupported',
 				description: textBox ? 'text box' : 'shape',
-				anchor: structuredClone(anchor),
+				anchor: structuredClone(reanchorTurned(sheet, anchor, 0, shape.rotation)),
 				shape,
 			}) - 1,
 	);

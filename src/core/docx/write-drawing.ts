@@ -430,7 +430,14 @@ function writeImageRun(
 		node.appendChild(next);
 		return node;
 	}
-	if (!base && (image.shape?.editable || image.shape?.groupChildren) && !image.partName) {
+	if (
+		!base &&
+		(image.shape?.editable ||
+			image.shape?.groupChildren ||
+			// WordArt has a writer of its own.
+			(image.shape?.textBoxFrame && !image.textBoxContent?.wordArt)) &&
+		!image.partName
+	) {
 		if (!allocator) throw new Error('Cannot insert a shape without an id allocator.');
 		const id = allocator.docPrIds.next(image.drawingId);
 		clearNonProperties(node);

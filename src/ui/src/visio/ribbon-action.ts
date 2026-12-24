@@ -57,6 +57,7 @@ export type VisioTextFeature =
 	| 'symbol'
 	| 'field'
 	| 'spelling'
+	| 'thesaurus'
 	| 'language';
 /**
  * Insert-tab items that act on the page or the selected shape; `chart-data` and `chart-format`
@@ -94,7 +95,7 @@ export type VisioReviewCommand =
 /** Developer > Show ShapeSheet: whose sheet the window opens on. */
 export type VisioShapeSheetKind = 'shape' | 'page' | 'document';
 /** Developer > Shape Name and Protection. */
-export type VisioShapeDesignKind = 'name' | 'protection';
+export type VisioShapeDesignKind = 'name' | 'protection' | 'document';
 /** Insert > Diagram Parts: a container or callout in one of its styles. */
 export type VisioDiagramPartAction =
 	| { type: 'diagram-part'; part: 'container'; style: VisioContainerStyle }

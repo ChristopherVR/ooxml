@@ -12,6 +12,55 @@ export const alignmentConstants = {
 	wdAlignParagraphRight: 2,
 	wdAlignParagraphJustify: 3,
 };
+export const lineSpacingConstants = {
+	wdLineSpaceSingle: 0,
+	wdLineSpace1pt5: 1,
+	wdLineSpaceDouble: 2,
+	wdLineSpaceAtLeast: 3,
+	wdLineSpaceExactly: 4,
+	wdLineSpaceMultiple: 5,
+};
+/** In the order of the constants. */
+const lineRules = ['single', 'oneAndHalf', 'double', 'atLeast', 'exactly', 'multiple'] as const;
+/** The points of the first three rules, at 12 for a line. */
+const ruleLinePt = [12, 18, 24];
+const measures = {
+	SpaceBefore: 'beforePt',
+	SpaceAfter: 'afterPt',
+	LineSpacing: 'linePt',
+	LeftIndent: 'leftPt',
+	RightIndent: 'rightPt',
+	FirstLineIndent: 'firstLinePt',
+} as const;
+const flags = {
+	KeepWithNext: 'keepNext',
+	KeepTogether: 'keepLines',
+	PageBreakBefore: 'pageBreakBefore',
+	WidowControl: 'widowControl',
+} as const;
+/** The argument of each `…ToPoints` function and the points in one of its units. */
+const pointUnits: Readonly<Record<string, readonly [argument: string, points: number]>> = {
+	CentimetersToPoints: ['Centimeters', 72 / 2.54],
+	InchesToPoints: ['Inches', 72],
+	LinesToPoints: ['Lines', 12],
+	MillimetersToPoints: ['Millimeters', 72 / 25.4],
+};
+export const pointMembers = Object.entries(pointUnits).map(([name, [argument]]) => ({
+	name,
+	get: true,
+	params: [argument],
+	required: 1,
+}));
+
+export const pointGetters = Object.fromEntries(
+	Object.entries(pointUnits).map(([name, [, points]]) => [
+		name,
+		([value]: readonly VbaWireValue[]): VbaWireValue => ({
+			t: 'single',
+			v: officeNumeric(value) * points,
+		}),
+	]),
+);
 const wordAlign = ['left', 'center', 'right', 'justify'] as const;
 const writerAlign = {
 	left: paragraphAdjust.LEFT,
@@ -59,11 +108,12 @@ function paragraphAccess(
 	};
 }
 
-const fields = ['Alignment', 'SpaceBefore', 'SpaceAfter'].map((name) => ({
-	name,
-	get: true,
-	let: true,
-}));
+const fields = [
+	'Alignment',
+	'LineSpacingRule',
+	...Object.keys(measures),
+	...Object.keys(flags),
+].map((name) => ({ name, get: true, let: true }));
 export const paragraphFormatMembers = [...fields, { name: 'Format', get: true }];
 
 export function wordParagraphFormat(
@@ -74,28 +124,64 @@ export function wordParagraphFormat(
 	objects.defineClass({ name: 'ParagraphFormat', members: fields });
 	return (target: () => Span) => {
 		const { read, write } = paragraphAccess(input, story, target, false);
-		const spacing = (n: number | null): VbaWireValue => ({ t: 'single', v: n ?? wdUndefined });
-		const getters = {
+		/** A member's value, Null for one that differs; an error for one the host cannot tell. */
+		const field = <K extends keyof ReturnType<typeof read>>(key: K) => {
+			const value = read()[key];
+			if (value === undefined) throw new VbaHostError(4605);
+			return value;
+		};
+		const getters: Record<string, () => VbaWireValue> = {
 			Alignment() {
 				const { align } = read();
 				if (align === null) return officeLong(wdUndefined);
 				if (align === 'start' || align === 'end') throw new VbaHostError(4605);
 				return officeLong(wordAlign.indexOf(align));
 			},
-			SpaceBefore: () => spacing(read().beforePt),
-			SpaceAfter: () => spacing(read().afterPt),
+			LineSpacingRule() {
+				const rule = field('lineRule');
+				return officeLong(rule === null ? wdUndefined : lineRules.indexOf(rule));
+			},
 		};
+		for (const [name, key] of Object.entries(measures))
+			getters[name] = () => ({ t: 'single', v: field(key) ?? wdUndefined });
+		for (const [name, key] of Object.entries(flags))
+			getters[name] = () => {
+				const on = field(key);
+				return officeLong(on === null ? wdUndefined : on ? -1 : 0);
+			};
 		const set = (member: string, _args: readonly VbaWireValue[], value: VbaWireValue) => {
-			const n = member === 'Alignment' ? officeIndex(value) : officeNumeric(value);
+			const measure = Object.hasOwn(measures, member)
+				? measures[member as keyof typeof measures]
+				: undefined;
+			const n = measure
+				? officeNumeric(value)
+				: value.t === 'boolean'
+					? Number(value.v)
+					: officeIndex(value);
 			if (n === wdUndefined) return;
+			if (Object.hasOwn(flags, member))
+				return write({ [flags[member as keyof typeof flags]]: n !== 0 });
+			if (member === 'LineSpacingRule') {
+				const lineRule = lineRules[n];
+				if (!lineRule) throw new VbaHostError(5);
+				const linePt = ruleLinePt[n];
+				return write({ lineRule, ...(linePt !== undefined && { linePt }) });
+			}
 			if (member === 'Alignment') {
 				const align = wordAlign[n];
 				if (!align) throw new VbaHostError(n < 0 || n > 9 ? 5148 : 4605);
 				return write({ align });
 			}
-			if (n < 0 || n > maxPoints) throw new VbaHostError(5149);
+			if (!measure) throw new VbaHostError(438);
 			const points = Math.round(n * TWIPS_PER_POINT) / TWIPS_PER_POINT;
-			write(member === 'SpaceBefore' ? { beforePt: points } : { afterPt: points });
+			const least =
+				measure === 'linePt'
+					? 1 / TWIPS_PER_POINT
+					: measure === 'beforePt' || measure === 'afterPt'
+						? 0
+						: -maxPoints;
+			if (points < least || n > maxPoints) throw new VbaHostError(5149);
+			write({ [measure]: points });
 		};
 		const format = () => objects.add('ParagraphFormat', { get: officeGetters(getters), let: set });
 		return { getters: { ...getters, Format: format }, set, format };

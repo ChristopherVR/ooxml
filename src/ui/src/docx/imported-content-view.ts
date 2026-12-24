@@ -91,7 +91,7 @@ function contentElement(core: EditorCore, content: ImportedContent): HTMLElement
 					filterTransaction: (transaction) => !transaction.docChanged,
 					props: { transformCopied: (slice) => copiedImportedContent(slice, core.model) },
 				}),
-				core.inserts.pictureCopy(),
+				core.inserts.pictureCopy(true),
 				runStylesPlugin(() => model),
 				paragraphStylesPlugin(
 					() => model,

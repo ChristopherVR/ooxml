@@ -54,7 +54,15 @@ const ORDER = [
 	'AttachedToolbars',
 ];
 
-function write(settings: Element, name: string, value: number): void {
+/** The drawing's one DocumentSettings element. */
+export function documentSettings(document: Element): Element {
+	const all = children(document, 'DocumentSettings');
+	if (all.length !== 1)
+		fail('EDIT_UNSUPPORTED_DOCUMENT', 'One DocumentSettings element is required.');
+	return all[0]!;
+}
+
+export function writeDocumentSetting(settings: Element, name: string, value: number): void {
 	let node = children(settings, name)[0];
 	if (!node) {
 		node = settings.ownerDocument!.createElementNS(settings.namespaceURI, name);
@@ -72,10 +80,7 @@ function write(settings: Element, name: string, value: number): void {
  * this model does not know. Returns whether anything changed.
  */
 export function setVisioSnapGlue(document: Element, command: VisioSnapGlueEdit): boolean {
-	const all = children(document, 'DocumentSettings');
-	if (all.length !== 1)
-		fail('EDIT_UNSUPPORTED_DOCUMENT', 'One DocumentSettings element is required.');
-	const settings = all[0]!;
+	const settings = documentSettings(document);
 	const current = { ...VISIO_SNAP_GLUE_DEFAULTS, ...readVisioSnapGlue(document) };
 	let changed = false;
 	for (const [key, name, mask] of [
@@ -86,11 +91,11 @@ export function setVisioSnapGlue(document: Element, command: VisioSnapGlueEdit):
 		if (value === undefined || value === current[key]) continue;
 		const stored = Number(children(settings, name)[0]?.textContent?.trim() ?? 0);
 		const unknown = Number.isSafeInteger(stored) && stored > 0 ? stored & ~mask : 0;
-		write(settings, name, value | unknown);
+		writeDocumentSetting(settings, name, value | unknown);
 		changed = true;
 	}
 	if (command.dynamicGrid !== undefined && command.dynamicGrid !== current.dynamicGrid) {
-		write(settings, 'DynamicGridEnabled', command.dynamicGrid ? 1 : 0);
+		writeDocumentSetting(settings, 'DynamicGridEnabled', command.dynamicGrid ? 1 : 0);
 		changed = true;
 	}
 	return changed;

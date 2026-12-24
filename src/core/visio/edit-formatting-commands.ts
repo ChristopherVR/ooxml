@@ -19,6 +19,10 @@ import {
 	type VisioTextFormatExtras,
 } from './edit-formatting-text-commands';
 
+/** The answer to formatting that changed nothing because the shape's own formulas hold it. */
+export const FORMATTING_COMPUTED =
+	'The shape works this formatting out by formula, so it was not changed.';
+
 interface Target {
 	pageId: string;
 	shapeId: string;

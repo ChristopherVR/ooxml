@@ -146,4 +146,18 @@ export const esText: Readonly<Record<string, string>> = {
 	'Edit rejected': 'Edición rechazada',
 	'A part of the app could not be loaded. Check the connection and try again, or save your work and reload the page.':
 		'No se pudo cargar una parte de la aplicación. Compruebe la conexión e inténtelo de nuevo, o guarde su trabajo y vuelva a cargar la página.',
+	'The text you type next takes this format.':
+		'El texto que escriba a continuación tendrá este formato.',
+	'The text was saved without the format chosen while typing.':
+		'El texto se guardó sin el formato elegido al escribir.',
+	'Select one shape.': 'Seleccione una forma.',
+	'The shape has no text.': 'La forma no tiene texto.',
+	'Protect Document protects the masters of this drawing.':
+		'Proteger documento protege los patrones de este dibujo.',
+	'Protect Document protects the background pages of this drawing.':
+		'Proteger documento protege las páginas de fondo de este dibujo.',
+	'Protect Document keeps this shape from being selected.':
+		'Proteger documento impide seleccionar esta forma.',
+	'The shape works this formatting out by formula, so it was not changed.':
+		'La forma calcula este formato con una fórmula, por lo que no se cambió.',
 };

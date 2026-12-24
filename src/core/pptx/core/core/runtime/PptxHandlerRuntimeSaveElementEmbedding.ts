@@ -35,8 +35,9 @@ import { isSameRelationshipType } from '../builders/PptxSlideRelationshipRegistr
 import type { GroupChildSpaceOwner } from './group-xfrm-preservation';
 import { childByLocalName } from './image-a14-xml';
 import { mergeMediaP14Extensions } from './media-p14-extension-write';
-import { addSvgBlipExtension, TRANSPARENT_PNG_DATA_URL } from './picture-svg-blip';
+import { TRANSPARENT_PNG_DATA_URL } from './picture-svg-blip';
 import {
+	addSvgBlipExtension,
 	embeddedSvgBlip,
 	pictureBlipFill as readPictureBlipFill,
 	rebindPictureBlip,
@@ -341,8 +342,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			if (el.imageDataEdited) {
 				const relationshipId = this.embedEditedPictureBytes(parsedImage, ctx);
 				const edited = shape && rebindPictureBlip(shape, relationshipId);
-				if (edited) return edited;
+				if (edited) {
+					this.embedNewSvgVariant(el, edited, ctx);
+					return edited;
+				}
 				const picture = this.createPictureXml(el, relationshipId);
+				this.embedNewSvgVariant(el, picture, ctx);
 				const blipFill = readPictureBlipFill(picture);
 				if (blipFill) applyNewPictureLayout(blipFill, el, this.pictureFillSaveContext(el, ctx));
 				return picture;
@@ -455,7 +460,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	}
 
 	/**
-	 * For a new SVG picture (`svgData` without a part yet), write the SVG part
+	 * For a new or changed SVG picture (`svgData` without a part yet), write the SVG part
 	 * and point the blip's `asvg:svgBlip` extension at it; the blip itself
 	 * embeds the raster (`imageData`).
 	 */

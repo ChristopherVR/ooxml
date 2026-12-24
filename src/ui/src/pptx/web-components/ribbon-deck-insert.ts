@@ -4,6 +4,7 @@ import { downloadBlob } from '../export/download-helpers';
 import { createImageElementFromFile } from '../render/image-file-insertion';
 import { collectElementText } from '../render/slide-search';
 import { createInsertDialogFrame } from '../../dialog/insert-dialog-frame';
+import type { ReuseSlidesOptions } from '../render/ribbon-insert-state';
 import type { InsertText } from './ribbon-graphic-insert';
 import type { OfficeUiCheckbox } from '../../form/checkbox';
 import { definePptxCheckbox, definePptxSelect } from './office-aliases';
@@ -30,8 +31,17 @@ export function pickReuseSlides(host: HTMLElement, text: InsertText) {
 	status.setAttribute('role', 'status');
 	const list = doc.createElement('fieldset');
 	list.style.cssText = 'max-height:45vh;overflow:auto';
-	body.append(file, status, list);
-	return new Promise<{ source: ArrayBuffer; indexes: number[] } | undefined>((resolve) => {
+	const keep = doc.createElement('pptx-ui-checkbox') as OfficeUiCheckbox;
+	const keepLabel = doc.createElement('label');
+	const keepName = text('pptx.pasteSpecial.keepSourceFormatting', 'Keep Source Formatting');
+	keep.checked = true;
+	keep.setAttribute('aria-label', keepName);
+	keepLabel.style.cssText = 'display:block;margin-top:8px';
+	keepLabel.append(keep, ' ', keepName);
+	body.append(file, status, list, keepLabel);
+	return new Promise<
+		{ source: ArrayBuffer; indexes: number[]; options: ReuseSlidesOptions } | undefined
+	>((resolve) => {
 		let source: ArrayBuffer | undefined;
 		let request = 0;
 		const frame = createInsertDialogFrame(
@@ -40,7 +50,7 @@ export function pickReuseSlides(host: HTMLElement, text: InsertText) {
 			() => {
 				const indexes = chosen();
 				if (!source || !indexes.length) return;
-				resolve({ source, indexes });
+				resolve({ source, indexes, options: { useDestinationTheme: !keep.checked } });
 				frame.dialog.close();
 			},
 			() => {

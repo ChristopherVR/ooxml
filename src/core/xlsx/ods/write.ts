@@ -156,7 +156,7 @@ export async function saveOds(
 	const defaultStyle = `<style:style style:name="Default" style:family="table-cell"><style:text-properties style:font-name="${esc(font)}" fo:font-size="${size}pt" ${foreground}/></style:style>`;
 	const protection = workbook.structureLocked ? ' table:structure-protected="true"' : '';
 	const faces = `<office:font-face-decls>${fontFaces}</office:font-face-decls>`;
-	const named = `<office:styles>${defaultStyle}${styles.named.join('')}</office:styles>`;
+	const named = `<office:styles>${defaultStyle}${styles.named.join('')}${ctx.pictures.named}</office:styles>`;
 	const automatic = styles.xml.join('') + ctx.auto.join('') + ctx.pictures.styles;
 	const layouts = print.layouts.join('');
 	const masters = `<office:master-styles>${print.masters.join('')}</office:master-styles>`;

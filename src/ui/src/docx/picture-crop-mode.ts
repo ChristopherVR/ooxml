@@ -1,13 +1,16 @@
 // Picture Format > Crop on the editing surface, as Word does it: black crop handles on the
 // picture's sides and corners, the cropped-away part of the picture shown faded around them, and
 // dragging the picture itself moving it under the crop. Enter, Escape, a click elsewhere or Crop
-// again ends the mode and applies the crop as one undo step, keeping the picture's scale.
+// again ends the mode and applies the crop as one undo step, keeping the picture's scale. On a Print
+// Layout page the handles are over the picture as the page draws it.
 import type { EditorView } from 'prosemirror-view';
 import { isValidPictureCrop, pictureCropOf, uncroppedPictureSize } from 'ooxml-core/docx';
+import { drawingField } from 'ooxml-core/docx/ui';
 import type { CropInsets } from 'ooxml-core/geometry';
 import { cssPictureUrl } from 'ooxml-core/opc';
 import { focusView } from './focus-view';
 import { isPictureNode, pictureOf, setPictureCropAt } from './picture-format-commands';
+import { drawnPictures } from './print-float-locate';
 
 type Side = 'l' | 't' | 'r' | 'b';
 const HANDLES: ReadonlyArray<readonly Side[]> = [
@@ -56,7 +59,7 @@ export function dragCrop(
 
 /** The picture's image source, for the faded uncropped copy. */
 function sourceOf(frame: HTMLElement): string | undefined {
-	const img = frame.querySelector('img');
+	const img = frame instanceof HTMLImageElement ? frame : frame.querySelector('img');
 	if (img?.src) return img.src;
 	const image = frame.querySelector('image');
 	return image?.getAttribute('href') ?? image?.getAttribute('xlink:href') ?? undefined;
@@ -74,23 +77,40 @@ export function endCropMode(): void {
 	active?.end(true);
 }
 
+/** The picture at `pos` as `pages` draws it, the one on screen where a table header repeats it. */
+function onPages(pages: HTMLElement, view: EditorView, pos: number): HTMLElement | undefined {
+	const drawn = drawnPictures(pages, view.state.doc, pos);
+	const height = pages.ownerDocument.defaultView?.innerHeight ?? 0;
+	return (
+		drawn.find((element) => {
+			const { top, bottom } = element.getBoundingClientRect();
+			return bottom > 0 && top < height;
+		}) ?? drawn[0]
+	);
+}
+
 /**
- * Starts crop mode on the picture at `pos`. Returns false (nothing starts) when it is not a
- * croppable picture shown on the editing surface.
+ * Starts crop mode on the picture at `pos`, on `pages` when Print Layout shows them. Returns false
+ * (nothing starts) when it is not a croppable picture that is shown there: the caller opens the
+ * crop fields instead.
  */
-export function startCropMode(view: EditorView, pos: number): boolean {
+export function startCropMode(view: EditorView, pos: number, pages?: HTMLElement): boolean {
 	endCropMode();
 	const node = view.state.doc.nodeAt(pos);
-	const frame = view.nodeDOM(pos);
+	const frame = pages ? onPages(pages, view, pos) : view.nodeDOM(pos);
 	if (
 		!isPictureNode(node) ||
 		(node.attrs.vmlFloat && !node.attrs.vmlPicture) ||
 		!(frame instanceof HTMLElement)
 	)
 		return false;
-	// Print Layout draws its own copy of the page: there the caller opens the crop fields instead.
-	if (frame.closest('[data-print-view]')) return false;
+	// A header's or note's own surface over a Print Layout page.
+	if (!pages && frame.closest('[data-print-view]')) return false;
 	const picture = pictureOf(node);
+	const { rotation, flipH, flipV } = drawingField(node.attrs, 'transform') ?? {};
+	// The box of a turned picture on a page is not that of its sides.
+	if (pages && (rotation || flipH || flipV)) return false;
+	let shownAs: HTMLElement = frame;
 	const start = pictureCropOf(picture);
 	const whole = uncroppedPictureSize(picture);
 	let crop = start;
@@ -106,7 +126,7 @@ export function startCropMode(view: EditorView, pos: number): boolean {
 	const shown = doc.createElement('div');
 	shown.className = 'dve-crop-shown';
 	cropWindow.append(shown);
-	const paint = cssPictureUrl(sourceOf(frame));
+	const paint = cssPictureUrl(sourceOf(shownAs));
 	for (const layer of [ghost, shown]) if (paint) layer.style.backgroundImage = paint;
 	overlay.append(ghost, cropWindow);
 	const handles = HANDLES.map((sides) => {
@@ -117,12 +137,14 @@ export function startCropMode(view: EditorView, pos: number): boolean {
 		return handle;
 	});
 	// Inside the editor's shadow root, so its styles apply; fixed, so no ancestor clips it.
-	const root = frame.getRootNode();
+	const root = shownAs.getRootNode();
 	(root instanceof ShadowRoot ? root : doc.body).append(overlay);
+	pages?.classList.add('dve-print-cropping');
 
-	const zoomOf = () => frame.getBoundingClientRect().width / Math.max(1, frame.offsetWidth) || 1;
+	const zoomOf = () =>
+		shownAs.getBoundingClientRect().width / Math.max(1, shownAs.offsetWidth) || 1;
 	const layout = () => {
-		const box = frame.getBoundingClientRect();
+		const box = shownAs.getBoundingClientRect();
 		const zoom = zoomOf();
 		// The frame still shows the starting crop; the overlay shows the one being dragged.
 		const originX = box.left - start.cropLeft * whole.widthPx * zoom;
@@ -192,10 +214,23 @@ export function startCropMode(view: EditorView, pos: number): boolean {
 		event.stopPropagation();
 		end(true);
 	};
+	// A page is drawn again after a change of the document, and emptied when it is scrolled away.
+	const drawnAgain =
+		pages &&
+		new MutationObserver(() => {
+			if (shownAs.isConnected) return;
+			const next = view.state.doc.nodeAt(pos) === node ? onPages(pages, view, pos) : undefined;
+			if (!next) return end(true);
+			shownAs = next;
+			layout();
+		});
+	drawnAgain?.observe(pages!, { childList: true, subtree: true });
 	const end = (apply: boolean) => {
 		if (active?.end !== end) return;
 		active = undefined;
 		overlay.remove();
+		drawnAgain?.disconnect();
+		pages?.classList.remove('dve-print-cropping');
 		doc.removeEventListener('pointerdown', outside, true);
 		doc.removeEventListener('keydown', keys, true);
 		doc.defaultView?.removeEventListener('scroll', layout, true);

@@ -81,12 +81,15 @@ const PERCENT_OF: readonly [string, 0 | 1 | 2][] = [
 ];
 
 type Properties = Record<string, string | undefined>;
+/** Width, height and mean side of the view box that percentages are of. */
+type Box = readonly [number, number, number];
 
 interface Visit {
 	element: Element;
 	inherited: Properties;
 	/** Inside a clip path or marker. */
 	reused: boolean;
+	box: Box;
 	/** The ids of the `<use>` targets this element is a copy inside of. */
 	via?: readonly string[];
 }
@@ -97,11 +100,29 @@ const pixels = (value: string, size: number): string => {
 	return points === undefined ? value : `${Math.round((points / 0.75) * 1000) / 1000}`;
 };
 
+const viewBox = (width: number, height: number): Box => [
+	width,
+	height,
+	Math.sqrt((width * width + height * height) / 2),
+];
+
+/** The size of an element's view box, when it has a valid one. */
+function viewSize(element: Element): Box | undefined {
+	const view = (element.getAttribute('viewBox') ?? '')
+		.trim()
+		.split(/[\s,]+/)
+		.map(Number);
+	const valid = view.length === 4 && view.every(Number.isFinite) && view[2]! > 0 && view[3]! > 0;
+	return valid ? viewBox(view[2]!, view[3]!) : undefined;
+}
+
 class Preparation {
 	readonly images = new Map<string, PdfImageResource>();
 	#stops = 0;
 	#reused = 0;
-	readonly #box: readonly [number, number, number];
+	readonly #box: Box;
+	/** The style of a symbol, for the element that stands for it: no rule names that one. */
+	readonly #symbols = new Map<Element, Properties>();
 	readonly #uses: UseExpander;
 	constructor(
 		readonly root: Element,
@@ -109,18 +130,12 @@ class Preparation {
 		width: number,
 		height: number,
 	) {
-		const view = (root.getAttribute('viewBox') ?? '')
-			.trim()
-			.split(/[\s,]+/)
-			.map(Number);
-		const sized = view.length === 4 && view[2]! > 0 && view[3]! > 0;
-		const [w, h] = sized ? [view[2]!, view[3]!] : [width, height];
-		this.#box = [w, h, Math.sqrt((w * w + h * h) / 2)];
+		this.#box = viewSize(root) ?? viewBox(width, height);
 		this.#uses = new UseExpander(root);
 	}
 
 	run(inherited: Properties): void {
-		const stack: Visit[] = [{ element: this.root, inherited, reused: false }];
+		const stack: Visit[] = [{ element: this.root, inherited, reused: false, box: this.#box }];
 		for (let visit = stack.pop(); visit; visit = stack.pop()) {
 			const next = this.#element(visit);
 			for (let index = next.length - 1; index >= 0; index--) stack.push(next[index]!);
@@ -154,7 +169,8 @@ class Preparation {
 			if (++this.#reused > MAX_REUSED_CHILDREN || length > MAX_REUSED_PATH)
 				return this.#drop(element);
 		}
-		const own = this.#declared(element);
+		const symbol = this.#symbols.get(element);
+		const own = symbol ?? this.#declared(element);
 		if (own.display === 'none') return this.#drop(element, false);
 		const values: Properties = { ...inherited };
 		for (const property of INHERITED) if (own[property]) values[property] = own[property];
@@ -168,20 +184,21 @@ class Preparation {
 		for (const property of OWN)
 			if (own[property] && property !== 'mask' && property !== 'filter')
 				element.setAttribute(property, own[property]);
-		if (styled) this.#inherit(element, values, reused);
-		if (name === 'image') return this.#image(element);
+		if (styled) this.#inherit(element, values, visit);
+		if (name === 'image') return this.#image(element, visit.box);
 		if (TEXT.has(name)) this.#text(element);
 		const inside = reused || name === 'clipPath' || name === 'marker';
 		return this.context.writer.childElements(element).map((child) => ({
 			element: child,
 			inherited: values,
 			reused: inside,
+			box: (symbol && viewSize(element)) ?? visit.box,
 			...(visit.via && { via: visit.via }),
 		}));
 	}
 
 	/** Writes the inherited properties on a shape or text, and its percentages as numbers. */
-	#inherit(element: Element, values: Properties, reused: boolean): void {
+	#inherit(element: Element, values: Properties, { reused, box }: Visit): void {
 		const size = Number.parseFloat(values['font-size'] ?? '') || 16;
 		for (const property of INHERITED) {
 			const value = values[property];
@@ -191,7 +208,7 @@ class Preparation {
 			const length = property === 'stroke-width' || property === 'letter-spacing';
 			element.setAttribute(property, length ? pixels(value, size) : value);
 		}
-		this.#percentages(element);
+		this.#percentages(element, box);
 	}
 
 	/** Presentation attributes, then style rules, then the `style` attribute. */
@@ -230,11 +247,11 @@ class Preparation {
 		}
 	}
 
-	#percentages(element: Element): void {
+	#percentages(element: Element, box: Box): void {
 		for (const [name, side] of PERCENT_OF) {
 			const value = element.getAttribute(name);
 			const percent = value && /^\s*(-?\d+(?:\.\d+)?)%\s*$/.exec(value);
-			if (percent) element.setAttribute(name, `${(this.#box[side] * Number(percent[1])) / 100}`);
+			if (percent) element.setAttribute(name, `${(box[side] * Number(percent[1])) / 100}`);
 		}
 	}
 
@@ -253,31 +270,61 @@ class Preparation {
 		return [{ ...visit, element: group }];
 	}
 
-	/** A `<use>` of an element of this drawing draws a copy of it, moved by `x` and `y`. */
+	/**
+	 * A `<use>` of an element of this drawing draws a copy of it, moved by `x` and `y`. A symbol with
+	 * a view box is scaled to the size of the `<use>`, else its own, else that of the view around it.
+	 */
 	#use(visit: Visit): Visit[] {
 		const { element } = visit;
 		const parent = element.parentNode;
 		const expanded = parent && this.#uses.expand(element, visit.via ?? []);
 		if (!expanded) return this.#drop(element);
-		const { group, id, scaled } = expanded;
+		const { group, id, symbol } = expanded;
+		const size = Number.parseFloat(visit.inherited['font-size'] ?? '') || 16;
+		const length = (raw: string | null, side: 0 | 1): number | undefined => {
+			const text = raw?.trim();
+			if (!text || /^auto$/i.test(text)) return undefined;
+			const percent = /^(-?\d+(?:\.\d+)?)%$/.exec(text);
+			const value = percent
+				? (visit.box[side] * Number(percent[1])) / 100
+				: Number(pixels(text, size));
+			if (Number.isFinite(value)) return value;
+			this.context.simplified = true;
+			return undefined;
+		};
 		for (const name of ['class', 'style', ...PROPERTIES]) {
 			const value = element.getAttribute(name);
 			if (value) group.setAttribute(name, value);
 		}
-		const offset = (name: string) => {
-			const value = Number.parseFloat(element.getAttribute(name) ?? '');
-			return Number.isFinite(value) ? value : 0;
-		};
-		const move = `translate(${offset('x')} ${offset('y')})`;
+		const x = length(element.getAttribute('x'), 0) ?? 0;
+		const y = length(element.getAttribute('y'), 1) ?? 0;
+		const move = `translate(${x} ${y})`;
 		group.setAttribute('transform', `${element.getAttribute('transform') ?? ''} ${move}`.trim());
-		// A symbol's own view box would scale it to the use's size; that is not applied.
-		if (scaled) this.context.simplified = true;
+		if (symbol) {
+			const view = this.#create(viewSize(symbol) ? 'svg' : 'g');
+			// The copy is drawn, whatever hides the symbol itself.
+			this.#symbols.set(view, { ...this.#declared(symbol), display: undefined });
+			while (group.firstChild) view.appendChild(group.firstChild);
+			group.appendChild(view);
+			if (view.localName === 'svg') {
+				for (const [side, name] of (['width', 'height'] as const).entries()) {
+					const at = side as 0 | 1;
+					const given =
+						length(element.getAttribute(name), at) ?? length(symbol.getAttribute(name), at);
+					view.setAttribute(name, `${given ?? visit.box[at]}`);
+				}
+				for (const name of ['viewBox', 'preserveAspectRatio', 'overflow']) {
+					const value = symbol.getAttribute(name);
+					if (value) view.setAttribute(name, value);
+				}
+			}
+		}
 		parent.replaceChild(group, element);
 		return [{ ...visit, element: group, via: [...(visit.via ?? []), id] }];
 	}
 
-	#image(element: Element): Visit[] {
-		this.#percentages(element);
+	#image(element: Element, box: Box): Visit[] {
+		this.#percentages(element, box);
 		const src = element.getAttribute('href') ?? '';
 		// A picture on the web is reported by the resolver, never fetched.
 		const resource = /^(?:cid|data|https?):/i.test(src)

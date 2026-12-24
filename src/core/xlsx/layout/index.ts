@@ -48,6 +48,7 @@ export {
 	type AnchorKind,
 	type PixelBox,
 } from './anchors';
+export { turnedBox } from './turned-box';
 export { applyTint, hls240ToRgb, parseHex, rgbToHls240, toHexColor, type Hls } from './tint';
 export { INDEXED_COLORS, THEME_SLOTS, mixColors, resolveColor, themeColor } from './colors';
 export type {
@@ -212,5 +213,5 @@ export {
 	type ControlCell,
 } from './form-control-link';
 
-export { pictureFramePath } from './picture-frame';
+export { pictureFramePath, pictureNeedsStyleSvg } from './picture-frame';
 export { inkObjectSvg } from './ink';

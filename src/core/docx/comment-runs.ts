@@ -2,7 +2,7 @@
 // can say, and the check of runs that another editor wrote.
 import { editedTextRuns } from './edit-text-runs';
 import { isWordNavigableHref } from './hyperlink';
-import type { CommentDisplayRun } from './model';
+import type { Comment, CommentDisplayRun } from './model';
 
 const FLAGS = ['bold', 'italic', 'underline', 'strike'] as const;
 const UNDERLINES: readonly unknown[] = ['double', 'dotted', 'dashed', 'wavy'];
@@ -28,6 +28,20 @@ export function checkedCommentRuns(value: unknown): CommentDisplayRun[] | undefi
 	if (!Array.isArray(value) || value.length > MAX_RUNS) return undefined;
 	const runs = value.map(checkedRun);
 	return runs.every((run) => run !== undefined) ? runs : undefined;
+}
+
+/** What a new comment with `text` keeps of `runs`: nothing when they are not that text, formatted. */
+export function newCommentFormat(
+	text: string,
+	runs: readonly CommentDisplayRun[] | undefined,
+): Pick<Comment, 'displayRuns' | 'linksEdited'> {
+	const displayRuns = runs && checkedCommentRuns(runs);
+	if (!displayRuns || commentRunsText(displayRuns) !== text) return {};
+	if (!displayRuns.some((run) => Object.keys(run).length > 1)) return {};
+	return {
+		displayRuns,
+		...(displayRuns.some((run) => run.link) && { linksEdited: true as const }),
+	};
 }
 
 /** The part of `runs` from `start` to `end`, in characters of all their text. */

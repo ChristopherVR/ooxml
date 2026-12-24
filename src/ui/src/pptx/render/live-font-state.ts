@@ -16,7 +16,11 @@ import { getActiveInlineListSelection } from './inline-list-controller';
 import type { InlineTextSelection } from './inline-selection-utils';
 import { createLiveReading } from './live-reading';
 import type { LiveReading } from './live-reading';
-import { readLivePlainText, selectionFromTextRange } from './live-text-format';
+import {
+	elementAtLiveSelection,
+	readLivePlainText,
+	selectionFromTextRange,
+} from './live-text-format';
 import { contentSegmentsInSelection } from './selection-format-state';
 import { tableCellsTextFormat } from './table-cells-format';
 import { textFontSizePxToPt } from './text-format-presets';
@@ -61,7 +65,12 @@ function editedRuns(element: PptxElement): TextSegment[] | null {
 			: null;
 	}
 	const live = readLivePlainText(element);
-	if (!live || live.caret === undefined) {
+	if (!live) {
+		// The words that were selected when the user went to the Format pane.
+		const held = elementAtLiveSelection(element);
+		return held !== element && hasTextProperties(held) ? (held.textSegments ?? null) : null;
+	}
+	if (live.caret === undefined) {
 		return null;
 	}
 	const { textSegments } = live.element;

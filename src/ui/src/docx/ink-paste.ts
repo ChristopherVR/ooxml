@@ -1,11 +1,15 @@
-// Pasted ink: the pasted drawing ends up selected, as a pasted floating object is, and a copy of
-// floating ink that would land exactly on a drawing already there is moved down and right a
-// little, so it is seen as a copy and can be dragged off.
+// Pasted ink, shapes, text boxes and charts: a pasted floating drawing ends up selected, and one
+// that would land exactly on a drawing already there is moved down and right a little, so it is
+// seen as a copy and can be dragged off.
 import { Fragment, Slice, type Node as ProseMirrorNode } from 'prosemirror-model';
 import { NodeSelection, Plugin } from 'prosemirror-state';
 
 /** How far a copy that would cover its original moves (CSS pixels). */
 const PASTE_OFFSET = 12;
+
+/** Whether `node` is a drawing of its own and not a picture of the package. */
+const isDrawing = ({ attrs }: ProseMirrorNode): boolean =>
+	Boolean(attrs.ink || attrs.shape || attrs.chart || attrs.linkedPicture);
 
 const placementOf = (node: ProseMirrorNode): Record<string, unknown> | undefined => {
 	try {
@@ -32,10 +36,10 @@ function floatingSpots(doc: ProseMirrorNode): Set<string> {
 const spotOf = (placement: Record<string, unknown>) =>
 	`${String(placement.offsetXPx)},${String(placement.offsetYPx)},${String(placement.relativeFrom)},${String(placement.relativeFromV)}`;
 
-function offsetInk(fragment: Fragment, taken: Set<string>): Fragment {
+function offsetDrawings(fragment: Fragment, taken: Set<string>): Fragment {
 	const nodes: ProseMirrorNode[] = [];
 	fragment.forEach((node) => {
-		if (node.type.name === 'image' && node.attrs.ink && node.attrs.anchored) {
+		if (node.type.name === 'image' && isDrawing(node) && node.attrs.anchored) {
 			const placement = placementOf(node);
 			if (placement && taken.has(spotOf(placement)) && typeof placement.offsetXPx === 'number') {
 				const moved = {
@@ -50,7 +54,7 @@ function offsetInk(fragment: Fragment, taken: Set<string>): Fragment {
 				return;
 			}
 		}
-		nodes.push(node.isLeaf ? node : node.copy(offsetInk(node.content, taken)));
+		nodes.push(node.isLeaf ? node : node.copy(offsetDrawings(node.content, taken)));
 	});
 	return Fragment.from(nodes);
 }
@@ -59,14 +63,14 @@ export function inkPastePlugin(): Plugin {
 	return new Plugin({
 		props: {
 			transformPasted(slice, view) {
-				let ink = false;
+				let drawing = false;
 				slice.content.descendants((node) => {
-					ink ||= Boolean(node.attrs.ink);
-					return !ink;
+					drawing ||= isDrawing(node);
+					return !drawing;
 				});
-				if (!ink) return slice;
+				if (!drawing) return slice;
 				return new Slice(
-					offsetInk(slice.content, floatingSpots(view.state.doc)),
+					offsetDrawings(slice.content, floatingSpots(view.state.doc)),
 					slice.openStart,
 					slice.openEnd,
 				);
@@ -75,7 +79,8 @@ export function inkPastePlugin(): Plugin {
 		appendTransaction(transactions, _old, state) {
 			const paste = transactions.find((tr) => tr.getMeta('uiEvent') === 'paste' && tr.docChanged);
 			if (!paste) return null;
-			// The ink the paste inserted: the last one between the paste's start and the caret.
+			// The drawing the paste inserted: the last one between the paste's start and the caret.
+			// One that came with text is part of the text, unless it is ink.
 			const end = state.selection.from;
 			let start = end;
 			paste.mapping.maps.forEach((map) =>
@@ -84,8 +89,9 @@ export function inkPastePlugin(): Plugin {
 				}),
 			);
 			let last: number | undefined;
+			const alone = !state.doc.textBetween(Math.max(0, start), end);
 			state.doc.nodesBetween(Math.max(0, start), end, (node, pos) => {
-				if (node.type.name === 'image' && node.attrs.ink) last = pos;
+				if (node.attrs.ink || (alone && node.attrs.anchored && isDrawing(node))) last = pos;
 				return true;
 			});
 			return last === undefined

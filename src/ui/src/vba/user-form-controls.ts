@@ -52,7 +52,7 @@ export function formControl(view: FormControlView): TemplateResult {
 				>${item.caption}</span
 			>`;
 		case 'TextBox':
-			return textInput(view);
+			return item.multiLine ? textArea(view) : textInput(view);
 		case 'CommandButton':
 		case 'ToggleButton': {
 			const pressed = item.kind === 'ToggleButton' ? String(item.value ?? 'mixed') : nothing;
@@ -117,6 +117,52 @@ function textInput({ site, item, index, disabled, label, pending, type }: FormCo
 	/>`;
 }
 
+/** The length a macro sees: a line break is `vbCrLf`, two characters. */
+const macroLength = (text: string) => text.replace(/\r\n?|\n/g, '\r\n').length;
+
+function textArea({ site, item, index, disabled, label, pending, current, type }: FormControlView) {
+	const input = (event: Event) => {
+		const box = event.currentTarget as HTMLTextAreaElement;
+		const now = current();
+		const limit = Math.max(
+			now.item.maxLength || 32767,
+			macroLength(now.pending ?? String(now.item.value)),
+		);
+		if (macroLength(box.value) > limit) {
+			// Text that is still being composed cannot be cut; `compositionend` follows.
+			if ((event as InputEvent).isComposing) return;
+			// `maxlength` would count a line break once. What was added last ends at the caret.
+			const { value, selectionEnd: end } = box;
+			let start = end;
+			for (let excess = macroLength(value) - limit; start > 0 && excess > 0; start--)
+				excess -= value[start - 1] === '\n' ? 2 : 1;
+			box.setRangeText('', start, end, 'end');
+		}
+		type(box.value);
+	};
+	return html`<textarea
+		data-control=${index}
+		aria-label=${label}
+		style=${bounds(site)}
+		title=${item.controlTipText || nothing}
+		tabindex=${item.tabStop ? nothing : '-1'}
+		wrap=${item.wordWrap ? 'soft' : 'off'}
+		?disabled=${disabled}
+		autocomplete="off"
+		spellcheck="false"
+		.value=${live((pending ?? String(item.value)).replace(/\r\n?/g, '\n'))}
+		@input=${input}
+		@compositionend=${input}
+	></textarea>`;
+}
+
+/** Types into a text box as the keyboard would, so that the browser can undo it. */
+export function typeInto(box: HTMLTextAreaElement, text: string): void {
+	if (box.ownerDocument.execCommand?.('insertText', false, text)) return;
+	box.setRangeText(text, box.selectionStart, box.selectionEnd, 'end');
+	box.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
 function suggestions({ item, index }: FormControlView) {
 	return html`<datalist id=${`rows-${index}`}
 		>${guard([item.list], () => item.list.map((row) => html`<option value=${row}></option>`))}</datalist
@@ -124,12 +170,25 @@ function suggestions({ item, index }: FormControlView) {
 }
 
 /** A list box, or a combo box whose user may only choose. `syncLists` sets the selected rows. */
-function listBox({ site, item, index, disabled, label, pick }: FormControlView) {
+function listBox({ site, item, index, disabled, label, current, pick }: FormControlView) {
 	const combo = item.kind === 'ComboBox';
 	const choose = (event: Event) => {
 		const { selectedOptions } = event.currentTarget as HTMLSelectElement;
 		const rows = Array.from(selectedOptions, (option) => option.index - Number(combo));
 		pick(rows.filter((row) => row >= 0));
+	};
+	/** `MatchEntry` decides what a typed character does; the browser's own type-ahead does not. */
+	const key = (event: KeyboardEvent) => {
+		const { list, listIndex, matchEntry, multiSelect, selected } = current().item;
+		if (!types(event)) return;
+		// Space opens a drop-down and selects a row, unless it is part of what is being typed.
+		if (event.key === ' ' && (multiSelect || matchEntry !== 1 || !recent(event))) return;
+		event.preventDefault();
+		const row = typedRow(event, { list, listIndex }, matchEntry);
+		if (row === undefined) return;
+		if (!multiSelect) {
+			if (row !== listIndex) pick([row]);
+		} else if (row !== listIndex || selected.length !== 1 || selected[0] !== row) pick([row], row);
 	};
 	return html`<select
 		data-control=${index}
@@ -141,6 +200,7 @@ function listBox({ site, item, index, disabled, label, pick }: FormControlView) 
 		?multiple=${item.multiSelect !== 0}
 		?disabled=${disabled}
 		@change=${choose}
+		@keydown=${key}
 		>${
 			// What a closed combo box shows while no row is selected.
 			combo ? html`<option hidden>${item.value}</option>` : nothing
@@ -153,6 +213,17 @@ const TYPING_MS = 1000;
 /** What was typed last in a list that matches all of it, and when. */
 const typing = new WeakMap<EventTarget, { text: string; at: number }>();
 
+/** The search that a character typed now continues. */
+function recent({ currentTarget, timeStamp }: KeyboardEvent): string | undefined {
+	const prior = typing.get(currentTarget!);
+	return prior && timeStamp - prior.at < TYPING_MS ? prior.text : undefined;
+}
+
+/** Whether a key types a character. A named key, such as Enter, is longer than one. */
+const types = (event: KeyboardEvent) =>
+	!(event.ctrlKey || event.altKey || event.metaKey || event.isComposing) &&
+	Array.from(event.key).length === 1;
+
 /**
  * The row a typed character moves to, by the list's `MatchEntry`: the next one that starts with it
  * (`fmMatchEntryFirstLetter`, 0), the first one that starts with all that was typed
@@ -164,15 +235,11 @@ function typedRow(
 	matchEntry: 0 | 1 | 2,
 ): number | undefined {
 	const { key, currentTarget, timeStamp } = event;
-	if (matchEntry === 2 || event.ctrlKey || event.altKey || event.metaKey || event.isComposing)
-		return undefined;
-	// A named key, such as Enter, is longer than its one character.
-	if (Array.from(key).length !== 1) return undefined;
+	if (matchEntry === 2 || !types(event)) return undefined;
 	let text = key;
 	let start = listIndex + 1;
 	if (matchEntry === 1) {
-		const prior = typing.get(currentTarget!);
-		if (prior && timeStamp - prior.at < TYPING_MS) text = prior.text + key;
+		text = (recent(event) ?? '') + key;
 		typing.set(currentTarget!, { text, at: timeStamp });
 		start = 0;
 	}

@@ -79,6 +79,27 @@ describe('slide package system clipboard controller', () => {
 		current.handler.dispose();
 		source.handler.dispose();
 	});
+	it.each([
+		[false, 2],
+		[true, 1],
+	])('brings the masters of reused slides or not: %s', async (useDestinationTheme, masters) => {
+		transport();
+		const source = await deck('Source');
+		const bytes = (await source.handler.save([...source.slides])).slice().buffer as ArrayBuffer;
+		source.handler.dispose();
+		let current = await deck('Destination');
+		const commit = vi.fn((result) => {
+			current = { ...current, ...result };
+		});
+		const controller = createSlidePackageClipboard({ getSnapshot: () => current, commit });
+		await controller.importSlides(1, bytes, [0], { useDestinationTheme });
+		expect(commit.mock.calls[0]![0].data.slideMasters).toHaveLength(masters);
+		expect(
+			current.slides.map(({ elements }) => 'text' in elements[0]! && elements[0].text),
+		).toEqual(['Destination', 'Source']);
+		controller.dispose();
+		current.handler.dispose();
+	});
 	it('keeps a slide deleted before the paste for an undo', async () => {
 		transport();
 		const source = await deck('Source');

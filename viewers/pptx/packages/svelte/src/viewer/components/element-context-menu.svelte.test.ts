@@ -1,6 +1,6 @@
 import type { PptxElement, PptxTableData } from 'pptx-viewer-core';
 import { flushSync, mount, unmount } from 'svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import type { ContextMenuCellTarget } from '../editor/context-menu-dispatch';
 import type { EditorState } from '../editor/editor-state.svelte';
@@ -165,6 +165,8 @@ describe('elementContextMenu', () => {
 
 	/** Paste is offered but unusable with nothing copied, not silently inert. */
 	it('greys Paste out while the editor clipboard is empty', () => {
+		const clipboard = vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue(undefined!);
+		onTestFinished(() => clipboard.mockRestore());
 		const target = mountMenu(createEditor({ hasClipboard: false }));
 
 		expect(itemsOf(target)[2].disabled).toBeTruthy();

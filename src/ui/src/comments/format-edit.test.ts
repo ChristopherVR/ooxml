@@ -58,6 +58,51 @@ describe('the formatted text of an edit box', () => {
 		edit.retype('aXb', 2);
 		expect(edit.runs).toEqual([{ text: 'a' }, { text: 'X', italic: true }, { text: 'b' }]);
 	});
+
+	it('undoes and redoes words, formats and links, each as one step', () => {
+		const edit = new CommentFormatEdit('');
+		for (const text of ['o', 'on', 'one', 'one ', 'one t', 'one tw'])
+			edit.retype(text, text.length);
+		edit.toggle('bold', 0, 3);
+		edit.setLink(4, 6, 'https://example.com');
+		const done = edit.runs;
+		expect(edit.travel(true)).toEqual({ text: 'one tw', from: 4, to: 6 });
+		expect(edit.runs).toEqual([{ text: 'one', bold: true }, { text: ' tw' }]);
+		expect(edit.travel(true)).toEqual({ text: 'one tw', from: 0, to: 3 });
+		expect(edit.runs).toEqual([{ text: 'one tw' }]);
+		expect(edit.travel(true)).toEqual({ text: 'one ', from: 4, to: 4 });
+		expect(edit.travel(true)).toEqual({ text: '', from: 0, to: 0 });
+		expect(edit.travel(true)).toBeUndefined();
+		for (let step = 0; step < 4; step++) expect(edit.travel(false)).toBeDefined();
+		expect(edit.runs).toEqual(done);
+		edit.travel(true);
+		edit.retype('one twX', 7);
+		expect(edit.travel(false)).toBeUndefined();
+	});
+
+	it('undoes letters taken away together, and not with those typed before', () => {
+		const edit = new CommentFormatEdit('');
+		for (const text of ['a', 'ab', 'abc', 'ab', 'a']) edit.retype(text, text.length);
+		expect(edit.travel(true)).toEqual({ text: 'abc', from: 3, to: 3 });
+		expect(edit.travel(true)).toEqual({ text: '', from: 0, to: 0 });
+	});
+
+	it('undoes what an input method wrote as one step for each word', () => {
+		const edit = new CommentFormatEdit('');
+		for (const text of ['k', 'か', 'かn', '漢']) edit.retype(text, text.length, true);
+		edit.settle();
+		for (const text of ['漢j', '漢字']) edit.retype(text, text.length, true);
+		expect(edit.travel(true)!.text).toBe('漢');
+		expect(edit.travel(true)!.text).toBe('');
+	});
+
+	it('gives a new text without the space around it, and only when it is formatted', () => {
+		const edit = new CommentFormatEdit('');
+		edit.retype('  ab \n', 6);
+		expect(edit.trimmed).toBeUndefined();
+		edit.toggle('bold', 0, 3);
+		expect(edit.trimmed).toEqual([{ text: 'a', bold: true }, { text: 'b' }]);
+	});
 });
 
 const LABELS = {
@@ -238,5 +283,82 @@ describe('the edit box of the comments pane', () => {
 		await pane.updateComplete;
 		const shown = root.querySelector('a')!;
 		expect([shown.href, shown.rel]).toEqual(['https://example.com/', 'noopener noreferrer']);
+	});
+});
+
+describe('the boxes of a new comment and a reply', () => {
+	const write = async (pane: OfficeUiCommentsPane, name: string, text: string) => {
+		const box = pane.shadowRoot!.querySelector<HTMLTextAreaElement>(`textarea.${name}`)!;
+		box.focus();
+		box.value = text;
+		box.dispatchEvent(new InputEvent('input'));
+		await vi.waitFor(() =>
+			expect(box.parentElement!.querySelector('[data-format="bold"]')).toBeTruthy(),
+		);
+		return box;
+	};
+	const press = (box: HTMLElement, key: string, init: KeyboardEventInit = {}) => {
+		const event = new KeyboardEvent('keydown', { key, ctrlKey: true, cancelable: true, ...init });
+		box.dispatchEvent(event);
+		return event.defaultPrevented;
+	};
+
+	it.each([
+		['new', 'comment-add', {}],
+		['reply-box', 'comment-reply', { threadId: 't' }],
+	])('%s is sent with its formatting', async (name, type, extra) => {
+		const { pane, root } = await editing({}, LABELS);
+		root.querySelector<HTMLButtonElement>('[data-action="cancel"]')!.click();
+		await pane.updateComplete;
+		const sent = vi.fn();
+		pane.addEventListener(type, (event) => sent((event as CustomEvent).detail));
+		const box = await write(pane, name, ' one two ');
+		box.setSelectionRange(1, 4);
+		expect(press(box, 'b')).toBe(true);
+		await pane.updateComplete;
+		expect(box.parentElement!.querySelector('.preview strong')!.textContent).toBe('one');
+		press(box, 'Enter');
+		const runs = [{ text: 'one', bold: true }, { text: ' two' }];
+		expect(sent).toHaveBeenCalledWith({ ...extra, text: 'one two', runs });
+		expect(box.value).toBe('');
+		// The box is still written in: it starts anew, with its buttons and without a format.
+		await write(pane, name, 'plain');
+		press(box, 'Enter');
+		expect(sent).toHaveBeenLastCalledWith({ ...extra, text: 'plain' });
+	});
+
+	it('undo and redo by key and by menu, and leave the host its own', async () => {
+		const { pane } = await editing({}, LABELS);
+		const host = vi.fn();
+		document.body.addEventListener('keydown', host, { once: true });
+		const box = await write(pane, 'new', 'one');
+		box.setSelectionRange(0, 3);
+		press(box, 'b');
+		expect(press(box, 'z')).toBe(true);
+		await pane.updateComplete;
+		const strong = () => box.parentElement!.querySelector('.preview strong');
+		expect([box.value, strong()]).toEqual(['one', null]);
+		expect(press(box, 'z', { shiftKey: true })).toBe(true);
+		await pane.updateComplete;
+		expect(strong()).toBeTruthy();
+		const undo = new InputEvent('beforeinput', { inputType: 'historyUndo', cancelable: true });
+		box.dispatchEvent(undo);
+		press(box, 'z');
+		expect([undo.defaultPrevented, box.value]).toEqual([true, '']);
+		press(box, 'y');
+		expect(box.value).toBe('one');
+		expect(host).not.toHaveBeenCalled();
+	});
+
+	it('have no buttons before they are used, or where the product has none', async () => {
+		const { pane, root } = await editing({}, LABELS);
+		root.querySelector<HTMLButtonElement>('[data-action="cancel"]')!.click();
+		await pane.updateComplete;
+		expect(root.querySelector('[data-format]')).toBeNull();
+		pane.labels = {};
+		await pane.updateComplete;
+		root.querySelector<HTMLTextAreaElement>('textarea.new')!.focus();
+		await new Promise((done) => setTimeout(done));
+		expect(root.querySelector('[data-format]')).toBeNull();
 	});
 });
