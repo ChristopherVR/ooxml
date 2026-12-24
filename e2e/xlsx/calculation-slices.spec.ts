@@ -13,7 +13,7 @@ import {
 } from './helpers';
 
 const ROWS = 400;
-const TERMS = 12_000;
+const TERMS = 40_000;
 
 /** Each formula adds A1 up `TERMS` times, some milliseconds of work. */
 async function slowWorkbook(): Promise<Buffer> {
@@ -42,19 +42,27 @@ test('stays usable while slow formulas calculate and saves final values', async 
 		.filter({ has: page.getByRole('rowheader', { name: '1', exact: true }) })
 		.locator('[role=gridcell][aria-colindex="2"]');
 	const progress = statusBar(page).locator('[data-item="calculating"]');
+	// The progress goes when the calculation ends, so look more often than an assertion on it would.
+	const showsProgress = () =>
+		expect
+			.poll(async () => (await progress.allTextContents()).join(), {
+				intervals: [50],
+				timeout: 15_000,
+			})
+			.toMatch(/^Calculating: \d+%$/);
 	await goToCell(page, 'A1');
 	await expect(progress).toHaveCount(0);
 
 	await grid(page).focus();
 	await page.keyboard.type('1');
 	await page.keyboard.press('Enter');
-	await expect(progress).toHaveText(/^Calculating: \d+%$/);
+	await showsProgress();
 
 	// The page answers meanwhile, and another edit joins the calculation.
 	await page.keyboard.type('typed');
 	await page.keyboard.press('Enter');
-	await expect(progress).toHaveText(/^Calculating: \d+%$/);
-	await expect(first).toHaveText(String(TERMS));
+	await showsProgress();
+	await expect(first).toHaveText(String(TERMS), { timeout: 30_000 });
 
 	const bytes = await editor(page).evaluate(async (node) =>
 		Array.from(await (node as unknown as { saveBytes(): Promise<Uint8Array> }).saveBytes()),
@@ -67,7 +75,7 @@ test('stays usable while slow formulas calculate and saves final values', async 
 	// Undone and left to settle by itself.
 	await page.keyboard.press('Control+Z');
 	await page.keyboard.press('Control+Z');
-	await expect(progress).toHaveCount(1);
+	await showsProgress();
 	await expect(progress).toHaveCount(0, { timeout: 60_000 });
 	await expect(first).toHaveText('0');
 	expect(errors).toEqual([]);
