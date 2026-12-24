@@ -61,6 +61,10 @@ async function openFile(page: Page, name: string, via: 'folder' | 'recent'): Pro
 		)
 		.toBe(name);
 	await expect(viewer.locator('svg.paper text')).toContainText('Cloud drawing');
+	// Only File > Save is meant to store here; live-changes.spec.ts covers AutoSave.
+	await page.evaluate(() =>
+		(document.querySelector('visio-viewer') as VisioViewerElement).setLiveEnabled(false),
+	);
 }
 
 const edit = (page: Page) =>

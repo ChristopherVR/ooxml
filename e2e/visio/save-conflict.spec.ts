@@ -68,6 +68,10 @@ async function openPlan(page: Page, path: string): Promise<OneDriveGraphDouble> 
 	await viewer.getByRole('option', { name: /Plan\.vsdx/u }).click();
 	await expect(paper(page)).toContainText('Cloud drawing', { timeout: 30_000 });
 	await expect(paper(page)).toContainText('Second shape');
+	// Only File > Save is meant to store here; live-changes.spec.ts covers AutoSave.
+	await page.evaluate(() =>
+		(document.querySelector('visio-viewer') as VisioViewerElement).setLiveEnabled(false),
+	);
 	return cloud;
 }
 
@@ -111,7 +115,7 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 		await expect(conflict.overlaps).toHaveCount(1);
 		await conflict.overlaps.locator('input[value="mine"]').check();
 		await conflict.apply.click();
-		await expect.poll(() => editState(page)).toEqual({ dirty: false, canUndo: false });
+		await expect.poll(() => editState(page)).toEqual({ dirty: false, canUndo: true });
 		expect(cloud.writes).toStrictEqual(['mine']);
 		await expect(paper(page)).toContainText('My text');
 		await expect(paper(page)).toContainText('Their second shape');
@@ -119,6 +123,13 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 		const xml = await pageXml(cloud.items.get('mine')!.bytes);
 		expect(xml).toContain('My text');
 		expect(xml).toContain('Their second shape');
+
+		// The undo steps are still there, and they are about the own edits alone.
+		await page.evaluate(() =>
+			(document.querySelector('visio-viewer') as VisioViewerElement).controller.undo(),
+		);
+		await expect(paper(page)).toContainText('Cloud drawing');
+		await expect(paper(page)).toContainText('Their second shape');
 
 		// The next save is an ordinary one, from the combined drawing.
 		await edit(page, 'My later text');

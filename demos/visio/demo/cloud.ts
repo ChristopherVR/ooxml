@@ -4,7 +4,8 @@ import { createDemoOneDriveProvider } from 'ooxml-demo-onedrive';
 
 /**
  * The demos' File > Open places: OneDrive, signed in through the shared demo dialog. A real host
- * passes its own `fileProviders`. Concurrent edits to a drawing are combined by the Visio merger.
+ * passes its own `fileProviders`. Concurrent edits to a drawing are combined by the Visio merger,
+ * and an open drawing follows what others store.
  */
 export function createDemoFileProviders(): readonly CloudFileProvider[] {
 	return [

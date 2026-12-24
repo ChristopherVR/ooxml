@@ -34,6 +34,10 @@ export interface OneDriveGraphDouble {
 	readonly writes: string[];
 	/** Make every upload session fail with this HTTP status (0 restores normal uploads). */
 	failUploads(status: number): void;
+	/** Another app has the files open: uploads are refused with 423 until it closes them. */
+	lock(isLocked: boolean): void;
+	/** Somebody else stores a new version of an item. */
+	changeByOthers(id: string, change: (bytes: Buffer) => Promise<Buffer>): Promise<void>;
 }
 
 export async function routeOneDriveGraph(
@@ -57,6 +61,7 @@ export async function routeOneDriveGraph(
 	const writes: string[] = [];
 	const uploads = new Map<string, { item: CloudItem; chunks: Buffer[] }>();
 	let failStatus = 0;
+	let isLocked = false;
 	const describe = (item: CloudItem) => ({
 		id: item.id,
 		name: item.name,
@@ -104,6 +109,8 @@ export async function routeOneDriveGraph(
 		}
 		if (request.method() === 'GET' && rest === '') return route.fulfill({ json: describe(item) });
 		if (rest === '/createUploadSession') {
+			if (isLocked)
+				return route.fulfill({ status: 423, json: { error: { code: 'resourceLocked' } } });
 			if (failStatus) return route.fulfill({ status: failStatus, json: {} });
 			if (request.headers()['if-match'] !== describe(item).eTag) {
 				return route.fulfill({ status: 412, json: {} });
@@ -140,6 +147,14 @@ export async function routeOneDriveGraph(
 		writes,
 		failUploads(status) {
 			failStatus = status;
+		},
+		lock(locked) {
+			isLocked = locked;
+		},
+		async changeByOthers(id, change) {
+			const item = items.get(id)!;
+			item.bytes = await change(item.bytes);
+			item.revision += 1;
 		},
 	};
 }
