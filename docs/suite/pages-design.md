@@ -204,6 +204,13 @@ and release posts use `site/releases/releases.css` and `releases.js`.
   and focus. Icon buttons are 30 px and muted until hovered. Nothing is added inside an editor:
   Word's and Excel's own title bars are hidden through their `title-bar` part while the bar
   stands in for them.
+- **The cards look** (`data-office-look="cards"`, set with Simple view and removed with the ribbon
+  layout): every region of an editor floats on the workspace colour with 12 px between the cards.
+  Panes, canvas and grid have 14 px corners; the ribbon, formula bar, page tabs and menus 12 px.
+  Excel's sheet tabs are the foot of the grid's card, and a status bar lies on the workspace with
+  no fill or rule. In PowerPoint's Format pane every row has its caption in the first 40% and its
+  controls, 32 px high, in the rest. The look changes shape, elevation and density, never a
+  colour; forced colours get a 1 px edge for each card, and below 768 px the chrome is flat.
 - **Documentation hub** (`site/docs/`): one page in three columns. A 272 px sidebar on the rail
   colour holds the brand, a search field (`/` focuses it; it searches every guide the page links
   to), three shortcuts and every manual grouped under sentence-case captions; the active item has

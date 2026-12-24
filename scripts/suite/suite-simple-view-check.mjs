@@ -2,7 +2,8 @@
  * Simple view, the suite's default layout: a document opens under one short command bar with
  * its app's ribbon held back, the file commands sit in the More menu, PowerPoint's slide
  * navigation and undo work from the bar, the ribbon comes back without reloading the deck, and
- * PowerPoint's own Ribbon Display Options are remembered by the suite.
+ * PowerPoint's own Ribbon Display Options are remembered by the suite. Word, Excel and Visio
+ * take the same cards look with it, and lose it with the ribbon layout.
  *
  * Run against a served build: bun run build:suite, bun run preview:suite, then
  * SUITE_URL=http://localhost:8123 node scripts/suite/suite-simple-view-check.mjs
@@ -127,6 +128,38 @@ try {
 	await ribbon().waitFor();
 	assert.equal(await ribbon().getAttribute('data-ribbon-display'), 'tabs');
 	console.log('PowerPoint ribbon options are remembered; full-screen mode is Simple view');
+
+	// The other editors float the same cards with the same gaps, in Simple view only.
+	await page.click('#layout-toggle');
+	await page.waitForFunction(() => document.body.dataset.layout === 'simple');
+	const samples = [
+		['Word', 'docx/technical-report.docx', '.dve-canvas'],
+		['Excel', 'xlsx/sales-analysis.xlsx', '.xve-grid-host'],
+		['Visio', 'visio/order-to-delivery-flowchart.vsdx', '.canvas-area'],
+	];
+	for (const [app, file, surface] of samples) {
+		await page.setInputFiles(
+			'#file-input',
+			decodeURIComponent(new URL(`../../samples/${file}`, import.meta.url).pathname).replace(
+				/^\/(\w:)/u,
+				'$1',
+			),
+		);
+		const card = page.locator(`.document-host:not([hidden]) ${surface}`).first();
+		await card.waitFor();
+		await ready();
+		const shape = () =>
+			card.evaluate((el) => {
+				const style = getComputedStyle(el);
+				return [style.borderTopLeftRadius, style.boxShadow !== 'none'];
+			});
+		assert.equal(await look(), 'cards');
+		assert.deepEqual(await shape(), ['14px', true], `${app} is not in the cards look`);
+		await page.click('#layout-toggle');
+		assert.deepEqual(await shape(), ['0px', false], `${app} keeps cards in the ribbon layout`);
+		await page.click('#layout-toggle');
+	}
+	console.log('Word, Excel and Visio share the cards look in Simple view');
 
 	assert.deepEqual(errors, []);
 } finally {
