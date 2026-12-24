@@ -7,8 +7,8 @@
  * collide at element granularity (last writer wins). This module instead
  * applies a minimal edit script to the existing Y.Text:
  *
- *  - plain-text diff via common prefix/suffix (surrogate-pair safe): one
- *    delete + attributed inserts for the changed middle span. A change that
+ *  - separate edits inside a paragraph keep the intervening Y.Text items,
+ *    including the identities a peer may have edited. A change that
  *    crosses a paragraph break is found paragraph by paragraph instead
  *    (collaboration-paragraphs.ts), so that it takes out or puts in whole
  *    paragraphs and two peers' changes cannot tear one apart
@@ -24,6 +24,7 @@ import type { DeltaOp, YTextLike } from './collaboration-text-codec';
 import { isYTextLike } from './collaboration-text-codec';
 import { matchParagraphs, MAX_MERGED_LENGTH } from './collaboration-paragraphs';
 import { at } from '../../../geometry/indexed';
+import { diffText } from '../../../text/text-diff';
 
 /** Y.Text surface needed for in-place edits (delete/format on top of insert). */
 export interface YTextEditableLike extends YTextLike {
@@ -110,7 +111,9 @@ function changedSpan(from: string, to: string, offset = 0, toOffset = 0): Span {
 
 /** The changes from one text to the other, whole paragraphs or inside one, in order. */
 function changedSpans(from: string[], to: string[]): Span[] {
-	const whole = changedSpan(from.join('\n'), to.join('\n'));
+	const before = from.join('\n');
+	const after = to.join('\n');
+	const whole = changedSpan(before, after);
 	const startsOf = (paragraphs: readonly string[]): number[] => {
 		const starts = [0];
 		for (const text of paragraphs) {
@@ -121,13 +124,33 @@ function changedSpans(from: string[], to: string[]): Span[] {
 	const [starts, toStarts] = [startsOf(from), startsOf(to)];
 	const inside = (offsets: readonly number[], start: number, end: number): boolean =>
 		!offsets.some((offset) => offset > start && offset <= end);
-	if (
-		starts.at(-1)! + toStarts.at(-1)! > MAX_MERGED_LENGTH ||
-		(inside(starts, whole.at, whole.end) && inside(toStarts, whole.toAt, whole.toEnd))
-	) {
+	if (starts.at(-1)! + toStarts.at(-1)! > MAX_MERGED_LENGTH) {
 		return [whole];
 	}
 	const spans: Span[] = [];
+	// Bound the extra Y.Text operations across the entire shape, not per paragraph.
+	let remaining = 200;
+	const addChanges = (span: Span): void => {
+		const { at, end, toAt, toEnd } = span;
+		if (remaining < 2 || end === at || toEnd === toAt) {
+			spans.push(span);
+			return;
+		}
+		const edits = diffText(before.slice(at, end), after.slice(toAt, toEnd), remaining);
+		remaining -= edits.length;
+		for (const edit of edits) {
+			spans.push({
+				at: at + edit.fromStart,
+				end: at + edit.fromEnd,
+				toAt: toAt + edit.toStart,
+				toEnd: toAt + edit.toEnd,
+			});
+		}
+	};
+	if (inside(starts, whole.at, whole.end) && inside(toStarts, whole.toAt, whole.toEnd)) {
+		addChanges(whole);
+		return spans;
+	}
 	let [place, toPlace] = [0, 0];
 	for (const match of matchParagraphs(from, to)) {
 		// Each paragraph goes, or comes, with the break after it.
@@ -137,14 +160,17 @@ function changedSpans(from: string[], to: string[]): Span[] {
 			toAt: toStarts[toPlace]!,
 			toEnd: toStarts[match.to]!,
 		});
-		spans.push(
-			changedSpan(
-				from.slice(match.from, match.fromEnd).join('\n'),
-				to.slice(match.to, match.toEnd).join('\n'),
-				starts[match.from],
-				toStarts[match.to],
-			),
+		const span = changedSpan(
+			from.slice(match.from, match.fromEnd).join('\n'),
+			to.slice(match.to, match.toEnd).join('\n'),
+			starts[match.from],
+			toStarts[match.to],
 		);
+		if (match.fromEnd === match.from + 1 && match.toEnd === match.to + 1) {
+			addChanges(span);
+		} else {
+			spans.push(span);
+		}
 		[place, toPlace] = [match.fromEnd, match.toEnd];
 	}
 	// The last ones have no break after them, so they take the one before.
