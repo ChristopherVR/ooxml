@@ -6,6 +6,51 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.4.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@3.4.0) - 2026-12-24
+
+### Features
+
+- **text:** Let a merge offer larger units where small ones fail ([3e12e35](https://github.com/ChristopherVR/ooxml/commit/3e12e3528b8fa000ad78bb9cc7e1c63b6b5e9243))
+- **visio:** Offer a version for every overlap of two saved drawings ([a29e7d0](https://github.com/ChristopherVR/ooxml/commit/a29e7d069fdd8b475e546f1fa0f3a05a4c86d405))
+- **xlsx:** Offer a choice for every overlap of two saves ([d5b637e](https://github.com/ChristopherVR/ooxml/commit/d5b637e0f6b2d0716109ecf63040d8e4fa5a687a))
+- **opc:** Decide on macros and a custom ribbon as one unit ([8e24468](https://github.com/ChristopherVR/ooxml/commit/8e24468b3fba3ecda14e4809138ec37fe57677b8))
+- **xlsx:** Choose macros and a ribbon with the other overlaps ([9ce039f](https://github.com/ChristopherVR/ooxml/commit/9ce039fa38ca9ce575de35d09b0129a60dda841c))
+- **opc:** Merge saved Word and PowerPoint files part by part ([83d146d](https://github.com/ChristopherVR/ooxml/commit/83d146de841ee6240808b919635e3660d101eef4))
+- **automation:** Let an editor resolve storage conflicts ([f4ad856](https://github.com/ChristopherVR/ooxml/commit/f4ad8561d6b9ba98e983d864dc20942f85a695fe))
+- **automation:** Name a storage and recognise its conflicts ([61ab803](https://github.com/ChristopherVR/ooxml/commit/61ab80354dcfabef48c979c83efeeb0995d6c8f4))
+
+### Bug Fixes
+
+- **docx:** Write mail merge blocks in Japanese and Korean order ([318e46f](https://github.com/ChristopherVR/ooxml/commit/318e46f181f53bd1847eb2529071db71b4498431))
+- **i18n:** Use the published Japanese and Korean terms in the core ([6193a3b](https://github.com/ChristopherVR/ooxml/commit/6193a3b6e6f30175d105b4c994868248bacd95d9))
+- **xlsx:** Read the namespaces of an unknown extension as markup ([d8159bc](https://github.com/ChristopherVR/ooxml/commit/d8159bcf0977bbf5a8517c9540698514b3636a4e))
+- **opc:** Keep untouched parts as saved and ask about a title alone ([9abb98f](https://github.com/ChristopherVR/ooxml/commit/9abb98ff80167067a28fb989ae544661058259d0))
+- **automation:** Take merged bytes from another window ([252941a](https://github.com/ChristopherVR/ooxml/commit/252941a1d3a21f534f65c74afce2ed08f77ea9e4))
+- **visio:** Keep name patterns of the merge linear ([16ab7e5](https://github.com/ChristopherVR/ooxml/commit/16ab7e5678d41bef9cf9e5ffe8304744febb8865))
+- **docx:** Ask about a style that both versions added differently ([574120f](https://github.com/ChristopherVR/ooxml/commit/574120f7f28b6fe094641880a75e54bfd88ed09f))
+- **xml:** Connect the places between which a merge moved an item ([424e656](https://github.com/ChristopherVR/ooxml/commit/424e6566ddb23ff8f99183998ce63afc11f030fb))
+- **docx:** Name the paragraph of a choice inside a content control ([b12a417](https://github.com/ChristopherVR/ooxml/commit/b12a41706c204e6daf7a2ccc5646d9b4234ba40f))
+- **opc:** Read each part once when a merge compares linked parts ([1a0c728](https://github.com/ChristopherVR/ooxml/commit/1a0c7287f7b277fdf559a331bb1a73772e5e3c0d))
+- **visio:** Do not ask about a page that got its first connector ([91f76c7](https://github.com/ChristopherVR/ooxml/commit/91f76c78be3e47f962c489febba97f4f26e3f72c))
+- **docx:** Merge files with many lists, styles or links in linear time ([5607104](https://github.com/ChristopherVR/ooxml/commit/560710466aedfcb51fb9edf8b99103a87c649a07))
+- **visio:** Read numbers at the end of merged names in linear time ([97e20f7](https://github.com/ChristopherVR/ooxml/commit/97e20f76abf367b970a634c8efac93d2d0b44d51))
+- **pptx:** Keep merged slide ids in the range PowerPoint accepts ([d30ed46](https://github.com/ChristopherVR/ooxml/commit/d30ed467fd2e59cefdfe8c9a46fdae5e63a61338))
+
+### Performance
+
+- **opc:** Keep the merge code out of the small entry points ([2381466](https://github.com/ChristopherVR/ooxml/commit/2381466c0cdc990bc14ce821f1c274b878cd4150))
+- **automation:** Load what a save conflict needs with the conflict ([d62ffd3](https://github.com/ChristopherVR/ooxml/commit/d62ffd3bb8815eae66bd8ea27380a5d1b78c6e06))
+
+### Refactor
+
+- **visio:** Export the pieces a saved merge shares with rooms ([5bcb5c7](https://github.com/ChristopherVR/ooxml/commit/5bcb5c70095ee96e979303019e20aa4e3089c8cf))
+
+### Testing
+
+- **xlsx:** Cover save merges with cases and random edits ([87669bd](https://github.com/ChristopherVR/ooxml/commit/87669bd148c9d7dd5df8ea23d3ddcae6773df59e))
+- **docx:** Cover notes that are missing before or after a merge ([c32c270](https://github.com/ChristopherVR/ooxml/commit/c32c270284b59e2444de0967b9eff40d3db429dd))
+- **xlsx:** Open merge fixtures through the guarded opener ([d74141b](https://github.com/ChristopherVR/ooxml/commit/d74141bae1f9727fde035583082b137d2f36e4ca))
+
 ## [3.3.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@3.3.0) - 2026-12-24
 
 ### Features

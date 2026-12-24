@@ -9,10 +9,14 @@ released that day; the full history of each package is in its own `CHANGELOG.md`
 
 ## 2026-12-24
 
-_Releases: pptx-viewer-core@5.1.2, pptx-react-viewer@5.23.0, pptx-react-viewer@5.22.0, pptx-vue-viewer@5.23.0, pptx-vue-viewer@5.22.0, pptx-angular-viewer@5.23.0, pptx-angular-viewer@5.22.0, pptx-svelte-viewer@5.23.0, pptx-svelte-viewer@5.22.0, pptx-vanilla-viewer@4.23.0, pptx-vanilla-viewer@4.22.0_
+_Releases: pptx-viewer-core@5.1.2, pptx-react-viewer@5.24.0, pptx-react-viewer@5.23.0, pptx-react-viewer@5.22.0, pptx-vue-viewer@5.24.0, pptx-vue-viewer@5.23.0, pptx-vue-viewer@5.22.0, pptx-angular-viewer@5.24.0, pptx-angular-viewer@5.23.0, pptx-angular-viewer@5.22.0, pptx-svelte-viewer@5.24.0, pptx-svelte-viewer@5.23.0, pptx-svelte-viewer@5.22.0, pptx-vanilla-viewer@4.24.0, pptx-vanilla-viewer@4.23.0, pptx-vanilla-viewer@4.22.0_
 
 ### Features
 
+- **text:** Let a merge offer larger units where small ones fail ([3e12e35](https://github.com/ChristopherVR/ooxml/commit/3e12e3528b8fa000ad78bb9cc7e1c63b6b5e9243))
+- **opc:** Decide on macros and a custom ribbon as one unit ([8e24468](https://github.com/ChristopherVR/ooxml/commit/8e24468b3fba3ecda14e4809138ec37fe57677b8))
+- **opc:** Merge saved Word and PowerPoint files part by part ([83d146d](https://github.com/ChristopherVR/ooxml/commit/83d146de841ee6240808b919635e3660d101eef4))
+- **pptx:** Resolve save conflicts in all five bindings ([4da120a](https://github.com/ChristopherVR/ooxml/commit/4da120a554a7acf11810471bd602849d680cfcff))
 - **pptx:** Bring slides between Strict and Transitional decks ([58051fb](https://github.com/ChristopherVR/ooxml/commit/58051fb84e2de50df22e6a15615cabe8f390e9aa))
 - **pptx:** Bring slides of another slide size into a deck ([97e0b94](https://github.com/ChristopherVR/ooxml/commit/97e0b94054b431ba0c65d7121baff4c1205a9066))
 - **pptx:** Let reused slides take the theme of the deck ([d9b5d0e](https://github.com/ChristopherVR/ooxml/commit/d9b5d0e2e92a3e5e6e66cfaf80ea251b02dd33e4))
@@ -42,6 +46,15 @@ _Releases: pptx-viewer-core@5.1.2, pptx-react-viewer@5.23.0, pptx-react-viewer@5
 
 - **drawingml:** Keep a chart when the EMF converter loads slowly ([327cd48](https://github.com/ChristopherVR/ooxml/commit/327cd4875a5aa55b6c48af6422f8551e0a91820b))
 - **opc:** Ask OCSP responders about certificates correctly ([b29baf1](https://github.com/ChristopherVR/ooxml/commit/b29baf1218aaaa4144d08dbacb5bf5f3c927eccd))
+- **pptx:** Make the presenter timer count, pause and reset ([9ff3c51](https://github.com/ChristopherVR/ooxml/commit/9ff3c510c49a4c369fa2cfab84808505e0936fe7))
+- **pptx:** Keep the display language in dialogs outside the viewer ([4641873](https://github.com/ChristopherVR/ooxml/commit/46418734970b16cdca185efcd8f84be1c1b6589d))
+- **i18n:** Use the published Japanese and Korean terms in the core ([6193a3b](https://github.com/ChristopherVR/ooxml/commit/6193a3b6e6f30175d105b4c994868248bacd95d9))
+- **pptx:** Use the published Japanese and Korean terms ([40bb668](https://github.com/ChristopherVR/ooxml/commit/40bb66807ab0bd6cfffdc66a92d5034ca262e801))
+- **opc:** Keep untouched parts as saved and ask about a title alone ([9abb98f](https://github.com/ChristopherVR/ooxml/commit/9abb98ff80167067a28fb989ae544661058259d0))
+- **xml:** Connect the places between which a merge moved an item ([424e656](https://github.com/ChristopherVR/ooxml/commit/424e6566ddb23ff8f99183998ce63afc11f030fb))
+- **opc:** Read each part once when a merge compares linked parts ([1a0c728](https://github.com/ChristopherVR/ooxml/commit/1a0c7287f7b277fdf559a331bb1a73772e5e3c0d))
+- **docx:** Merge files with many lists, styles or links in linear time ([5607104](https://github.com/ChristopherVR/ooxml/commit/560710466aedfcb51fb9edf8b99103a87c649a07))
+- **pptx:** Keep merged slide ids in the range PowerPoint accepts ([d30ed46](https://github.com/ChristopherVR/ooxml/commit/d30ed467fd2e59cefdfe8c9a46fdae5e63a61338))
 - **pptx:** Leave the sound or video of a deleted clip out of the file ([e399298](https://github.com/ChristopherVR/ooxml/commit/e3992988d7b46c5be816aef94a7481d732a94e60))
 - **pptx:** Recolour GIF, BMP and TIFF slide backgrounds everywhere ([235f1dc](https://github.com/ChristopherVR/ooxml/commit/235f1dc5453a97cd849b59dea3e4158585643b09))
 - **pptx:** Keep format pane character fields to the selected words ([cfaee98](https://github.com/ChristopherVR/ooxml/commit/cfaee9846e4a88afd047e0847985fc0bc6858fe3))
@@ -55,10 +68,12 @@ _Releases: pptx-viewer-core@5.1.2, pptx-react-viewer@5.23.0, pptx-react-viewer@5
 - **geometry:** Keep every part of a cut region and bound its cost ([36479a6](https://github.com/ChristopherVR/ooxml/commit/36479a616551fe657a8654d6612979a4fc5520da))
 - **opc:** Keep whole-file recovery where a version moved content ([f354a52](https://github.com/ChristopherVR/ooxml/commit/f354a522fdb2e82683fadfe3b5f1cb0bb3d9b7bf))
 - **drawingml:** Bound and correct the import of 3D models ([f5ed9f1](https://github.com/ChristopherVR/ooxml/commit/f5ed9f188bfe68c19ffbc58645b5bfc901fb815e))
+- **pptx:** Keep the notes of read-only decks read-only on phones ([af226f3](https://github.com/ChristopherVR/ooxml/commit/af226f328edf8ad85422346bd8a71d5dbdbf094b))
 - **pptx:** Keep selecting a clip in vanilla out of the undo history ([df62403](https://github.com/ChristopherVR/ooxml/commit/df624034708b16bf5144c924a0af8f5bcc908fa1))
 
 ### Performance
 
+- **opc:** Keep the merge code out of the small entry points ([2381466](https://github.com/ChristopherVR/ooxml/commit/2381466c0cdc990bc14ce821f1c274b878cd4150))
 - Load the code of rare edits only when they need it ([c632fd0](https://github.com/ChristopherVR/ooxml/commit/c632fd04b115f2a1dea048680a4c396688154344))
 
 ### Refactor
@@ -67,6 +82,7 @@ _Releases: pptx-viewer-core@5.1.2, pptx-react-viewer@5.23.0, pptx-react-viewer@5
 
 ### Testing
 
+- **pptx:** Wait for the save notice, which loads on demand ([1c14240](https://github.com/ChristopherVR/ooxml/commit/1c14240d4d7240b64f1976ec879e2f8881de8093))
 - **pptx:** Give the text section of the locale test an element ([60dc936](https://github.com/ChristopherVR/ooxml/commit/60dc936a1ae85d6e430cf315aae62d397b880d31))
 - **pdf:** Read whole pictures from the crop the PDF reader gives ([4d9eebe](https://github.com/ChristopherVR/ooxml/commit/4d9eebefc902f187003c979cc2b342a2b3ea5f06))
 

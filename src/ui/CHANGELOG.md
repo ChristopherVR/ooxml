@@ -6,6 +6,49 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.4.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@3.4.0) - 2026-12-24
+
+### Features
+
+- **pptx:** Line up every Format pane row in the cards look ([d015aba](https://github.com/ChristopherVR/ooxml/commit/d015aba4ab3a23d4c1aebcfe63319af0cee2bb96))
+- **ui:** Give Word, Excel and Visio the cards look ([b2d9fb7](https://github.com/ChristopherVR/ooxml/commit/b2d9fb7b2af39fcc1b7b171d070d7f2911abd002))
+- **ui:** Add one dialog for save conflicts ([783c49e](https://github.com/ChristopherVR/ooxml/commit/783c49e9dbaabcba1d5a1f9d7eeb55f2e293982d))
+- **docx:** Resolve save conflicts in the Word editor ([fb0b7ba](https://github.com/ChristopherVR/ooxml/commit/fb0b7ba660242eba43e5f7886c9f2f8180b4a73b))
+- **xlsx:** Resolve save conflicts in the Excel editor ([23abca8](https://github.com/ChristopherVR/ooxml/commit/23abca8cb4182701ff314cdd9ecf25527c7edd6e))
+- **visio:** Resolve save conflicts in the drawing editor ([b723d15](https://github.com/ChristopherVR/ooxml/commit/b723d1566cd0187dc778f8bd6f40bc1c9761beca))
+- **pptx:** Resolve save conflicts in all five bindings ([4da120a](https://github.com/ChristopherVR/ooxml/commit/4da120a554a7acf11810471bd602849d680cfcff))
+- **ui:** Translate setting and object names in save conflicts ([73e9f85](https://github.com/ChristopherVR/ooxml/commit/73e9f850dc85309435c4116e8ee40c6f2e1661cf))
+- **ui:** Use the final names of Excel places in save conflicts ([ead4621](https://github.com/ChristopherVR/ooxml/commit/ead46216d18b7cb1950fe7f0e78630e4e4d2a900))
+
+### Bug Fixes
+
+- **pptx:** Make the presenter timer count, pause and reset ([9ff3c51](https://github.com/ChristopherVR/ooxml/commit/9ff3c510c49a4c369fa2cfab84808505e0936fe7))
+- **pptx:** Keep the notes of read-only decks read-only on phones ([af226f3](https://github.com/ChristopherVR/ooxml/commit/af226f328edf8ad85422346bd8a71d5dbdbf094b))
+- **docx:** Offer double-click to edit only where it edits ([145623d](https://github.com/ChristopherVR/ooxml/commit/145623db92328828ce87cf7fd0598f5e3bf6532f))
+- **xlsx:** Do not ask for data in a read-only Page Layout ([de2950b](https://github.com/ChristopherVR/ooxml/commit/de2950b659cf1008db74229257e1e97f5360edf1))
+- **ui:** Keep quick presses of step buttons from selecting text ([3499206](https://github.com/ChristopherVR/ooxml/commit/3499206d8c1ee4bd43c9cab048a7cd470aa83ba2))
+- **pptx:** Hide notes page editing placeholder on read-only decks ([5bb493e](https://github.com/ChristopherVR/ooxml/commit/5bb493e318c2f81f5987590a910a4d2163d47c6c))
+- **pptx:** Keep the display language in dialogs outside the viewer ([4641873](https://github.com/ChristopherVR/ooxml/commit/46418734970b16cdca185efcd8f84be1c1b6589d))
+- **docx:** Write mail merge blocks in Japanese and Korean order ([318e46f](https://github.com/ChristopherVR/ooxml/commit/318e46f181f53bd1847eb2529071db71b4498431))
+- **ui:** Use the published Japanese and Korean terms ([2b635db](https://github.com/ChristopherVR/ooxml/commit/2b635db8d30152b7ae8292560fbeb8362bcd7657))
+- **ui:** Clear the save notice directly under a shadow root ([523716b](https://github.com/ChristopherVR/ooxml/commit/523716b28e09dc9014438f74b8311b4383762735))
+- **ui:** Keep the save notice when it follows an earlier one ([dbf077a](https://github.com/ChristopherVR/ooxml/commit/dbf077a6078be68a2ce87fd4561f787d3304f662))
+- **ui:** Name parts and properties in save conflicts in plain words ([e00e087](https://github.com/ChristopherVR/ooxml/commit/e00e0879bf8a85eddc8dc5f6e6322086640f6fca))
+
+### Performance
+
+- **ui:** Keep the save conflict code out of the shared chunks ([0144989](https://github.com/ChristopherVR/ooxml/commit/0144989e3a2c4613ba9bd43d70c27eb53946ed67))
+- **automation:** Load what a save conflict needs with the conflict ([d62ffd3](https://github.com/ChristopherVR/ooxml/commit/d62ffd3bb8815eae66bd8ea27380a5d1b78c6e06))
+
+### Refactor
+
+- **site:** Use the shared save conflict dialog in the suite ([0d8a947](https://github.com/ChristopherVR/ooxml/commit/0d8a947407603021cde8229d95243cdb13cd246d))
+
+### Testing
+
+- **visio:** Read the plain text of the saved shapes ([6d329e9](https://github.com/ChristopherVR/ooxml/commit/6d329e9d0616ba7c4236d7f66cfc0ac8476fbe5c))
+- **pptx:** Wait for the save notice, which loads on demand ([1c14240](https://github.com/ChristopherVR/ooxml/commit/1c14240d4d7240b64f1976ec879e2f8881de8093))
+
 ## [3.3.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@3.3.0) - 2026-12-24
 
 ### Features

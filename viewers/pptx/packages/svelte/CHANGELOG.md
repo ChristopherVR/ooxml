@@ -6,6 +6,36 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [5.24.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-svelte-viewer@5.24.0) - 2026-12-24
+
+### Features
+
+- **text:** Let a merge offer larger units where small ones fail ([3e12e35](https://github.com/ChristopherVR/ooxml/commit/3e12e3528b8fa000ad78bb9cc7e1c63b6b5e9243))
+- **opc:** Decide on macros and a custom ribbon as one unit ([8e24468](https://github.com/ChristopherVR/ooxml/commit/8e24468b3fba3ecda14e4809138ec37fe57677b8))
+- **opc:** Merge saved Word and PowerPoint files part by part ([83d146d](https://github.com/ChristopherVR/ooxml/commit/83d146de841ee6240808b919635e3660d101eef4))
+- **pptx:** Resolve save conflicts in all five bindings ([4da120a](https://github.com/ChristopherVR/ooxml/commit/4da120a554a7acf11810471bd602849d680cfcff))
+
+### Bug Fixes
+
+- **pptx:** Make the presenter timer count, pause and reset ([9ff3c51](https://github.com/ChristopherVR/ooxml/commit/9ff3c510c49a4c369fa2cfab84808505e0936fe7))
+- **pptx:** Keep the notes of read-only decks read-only on phones ([af226f3](https://github.com/ChristopherVR/ooxml/commit/af226f328edf8ad85422346bd8a71d5dbdbf094b))
+- **pptx:** Keep the display language in dialogs outside the viewer ([4641873](https://github.com/ChristopherVR/ooxml/commit/46418734970b16cdca185efcd8f84be1c1b6589d))
+- **i18n:** Use the published Japanese and Korean terms in the core ([6193a3b](https://github.com/ChristopherVR/ooxml/commit/6193a3b6e6f30175d105b4c994868248bacd95d9))
+- **pptx:** Use the published Japanese and Korean terms ([40bb668](https://github.com/ChristopherVR/ooxml/commit/40bb66807ab0bd6cfffdc66a92d5034ca262e801))
+- **opc:** Keep untouched parts as saved and ask about a title alone ([9abb98f](https://github.com/ChristopherVR/ooxml/commit/9abb98ff80167067a28fb989ae544661058259d0))
+- **xml:** Connect the places between which a merge moved an item ([424e656](https://github.com/ChristopherVR/ooxml/commit/424e6566ddb23ff8f99183998ce63afc11f030fb))
+- **opc:** Read each part once when a merge compares linked parts ([1a0c728](https://github.com/ChristopherVR/ooxml/commit/1a0c7287f7b277fdf559a331bb1a73772e5e3c0d))
+- **docx:** Merge files with many lists, styles or links in linear time ([5607104](https://github.com/ChristopherVR/ooxml/commit/560710466aedfcb51fb9edf8b99103a87c649a07))
+- **pptx:** Keep merged slide ids in the range PowerPoint accepts ([d30ed46](https://github.com/ChristopherVR/ooxml/commit/d30ed467fd2e59cefdfe8c9a46fdae5e63a61338))
+
+### Performance
+
+- **opc:** Keep the merge code out of the small entry points ([2381466](https://github.com/ChristopherVR/ooxml/commit/2381466c0cdc990bc14ce821f1c274b878cd4150))
+
+### Testing
+
+- **pptx:** Wait for the save notice, which loads on demand ([1c14240](https://github.com/ChristopherVR/ooxml/commit/1c14240d4d7240b64f1976ec879e2f8881de8093))
+
 ## [5.23.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-svelte-viewer@5.23.0) - 2026-12-24
 
 ### Features
