@@ -101,6 +101,7 @@ export function toViewerStateOptions(
 			const storage = view().storage;
 			return storage ? saveProgress.wrap(storage) : storage;
 		},
+		getLiveStorage: () => view().storage,
 		getHostStorage: () => getProps().storage,
 		getHostDocumentName: () => ({
 			fileName: getProps().fileName,
@@ -184,6 +185,9 @@ export function toViewerStateOptions(
 		},
 		get onautosaverecovery() {
 			return getProps().onautosaverecovery;
+		},
+		get onlivestatus() {
+			return getProps().onlivestatus;
 		},
 		get onpropertieschange() {
 			return getProps().onpropertieschange;

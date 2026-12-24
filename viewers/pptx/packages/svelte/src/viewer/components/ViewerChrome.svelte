@@ -121,6 +121,7 @@
 	isDirty={editor.dirty}
 	autosaveEnabled={vm.autosaveEnabled}
 	autosaveToggleAvailable={vm.autosaveToggleAvailable}
+	live={vm.liveView}
 	{autosaveStatus}
 	autosaveDisabledReason={vm.autosaveDisabledReason}
 	canUndo={editor.canUndo}

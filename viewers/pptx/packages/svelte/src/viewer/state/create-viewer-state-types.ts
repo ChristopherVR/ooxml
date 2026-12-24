@@ -13,11 +13,13 @@ import type {
 	FieldSubstitutionContext,
 	GoogleFontsOption,
 	ListConversionScope,
+	LiveStatus,
 	PptxHostFonts,
 	MobileSheetKey,
 	PptxLoadLimits,
 	PptxPresenterSessionOptions,
 	ResolvedCustomization,
+	TitleBarLiveView,
 	VectorPdfExportResult,
 	ViewerAutosaveStatus,
 	ViewerMode,
@@ -81,6 +83,8 @@ export interface CreateViewerStateOptions {
 	 * methods. The host `storage` prop, or the open cloud file's own (see `cloudDocument`).
 	 */
 	getStorage?: () => DocumentStorage | undefined;
+	/** The same storage as the host or the cloud place gave it: what live changes follow. */
+	getLiveStorage?: () => DocumentStorage | undefined;
 	/**
 	 * The host `storage` prop itself, which File > Open > Recent and the recovery-cache
 	 * maintenance keep using while a cloud file is open. Defaults to {@link getStorage}.
@@ -158,6 +162,7 @@ export interface CreateViewerStateOptions {
 	onautosavetoggle?: (enabled: boolean) => void;
 	onautosavestatus?: (status: ViewerAutosaveStatus) => void;
 	onautosaverecovery?: (record: AutosaveRecord) => void;
+	onlivestatus?: (status: LiveStatus) => void;
 	onpropertieschange?: (updates: Partial<PptxCoreProperties>) => void;
 	onpresentationchange?: (presenting: boolean) => void;
 	oncollaborationstatus?: (status: ConnectionStatus) => void;
@@ -275,6 +280,10 @@ export interface ViewerStateBag {
 	/** Why autosave is not running, for a host that wants to explain it. */
 	readonly autosaveDisabledReason: AutosaveDisabledReason | undefined;
 	setAutosaveEnabled(enabled: boolean): void;
+	/** The live changes of the open file as the title bar shows them; `undefined` without any. */
+	readonly liveView: TitleBarLiveView | undefined;
+	/** Turns the live changes of the open file on or off, as the AutoSave switch does. */
+	setLiveEnabled(enabled: boolean): void;
 	presenterMode: boolean;
 	stageContextMenu: StageContextMenu | null;
 	stageCanvasContextMenu: StageCanvasContextMenu | null;

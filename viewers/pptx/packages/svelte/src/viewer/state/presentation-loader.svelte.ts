@@ -4,6 +4,7 @@ import type {
 	DeckWebfontProgress,
 	GoogleFontsOption,
 	IncompleteDeckCopy,
+	LiveDeckUpdate,
 	LoadLimitTranslate,
 	ProgressiveAssets,
 	ProgressiveDeckController,
@@ -558,6 +559,41 @@ export class PresentationLoader {
 			this.themeOptions = data.themeOptions ?? [];
 			this.notesMaster = data.notesMaster;
 		}
+	}
+
+	/**
+	 * Take over the package of a newer version of the open file, and what this loader keeps of its
+	 * deck; `slides` still have the shapes of their layouts and masters. The handler that was open
+	 * is freed by the live changes, and its Blob URLs stay valid for undo until the deck closes.
+	 */
+	adoptVersion(update: LiveDeckUpdate, slides: PptxSlide[]): void {
+		const { fields } = update;
+		this.handler = update.handler;
+		this.#activeBlobUrls.push(...update.blobUrls);
+		if (update.mediaUrls.size > 0) {
+			this.mediaDataUrls = new Map([...this.mediaDataUrls, ...update.mediaUrls]);
+		}
+		this.slides = slides;
+		if (fields.embeddedFonts !== this.embeddedFonts) {
+			this.embeddedFonts = fields.embeddedFonts;
+			this.#outlineFonts.set(fields.embeddedFonts);
+		}
+		this.slideMasters = fields.slideMasters;
+		this.notesMaster = fields.notesMaster;
+		this.handoutMaster = fields.handoutMaster;
+		this.firstSlideNumber = fields.firstSlideNumber;
+		this.viewProperties = fields.viewProperties;
+		this.modifyVerifier = fields.modifyVerifier;
+		this.signatures = fields.signatures;
+		this.hasMacros = fields.hasMacros;
+		this.canvasSize = fields.canvasSize;
+		this.slideSize = fields.slideSize as SlideSizeEmu | undefined;
+		this.notesCanvasSize = fields.notesCanvasSize;
+		this.themeOptions = fields.themeOptions;
+		this.presentationTheme = fields.theme;
+		this.colorScheme = fields.theme?.colorScheme;
+		this.tableStyleMap = fields.tableStyleMap;
+		this.tableStylesDefaultId = fields.tableStylesDefaultId;
 	}
 
 	/** Cancel in-flight loads, revoke Blob URLs, dispose the handler. */

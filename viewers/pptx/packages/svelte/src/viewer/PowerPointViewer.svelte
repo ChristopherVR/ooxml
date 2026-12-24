@@ -368,6 +368,7 @@
 	export const getSaveRevision = vm.editingApi.getSaveRevision;
 	export const getSaveSnapshot = vm.editingApi.getSaveSnapshot;
 	export const acknowledgeSave = vm.editingApi.acknowledgeSave;
+	export const setLiveEnabled = vm.setLiveEnabled;
 	export const exportSlidePng = vm.exportingApi.exportSlidePng;
 	export const copySlideAsImage = vm.exportingApi.copySlideAsImage;
 	export const exportPdf = vm.exportingApi.exportPdf;
@@ -425,6 +426,7 @@
 		getSaveRevision,
 		getSaveSnapshot,
 		acknowledgeSave,
+		setLiveEnabled,
 		exportSlidePng,
 		copySlideAsImage,
 		exportPdf,

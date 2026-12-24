@@ -5,7 +5,7 @@
 	 * typed events to the callbacks; command dispatch and document mutation stay in
 	 * the viewer host.
 	 */
-	import type { TitleBarEventDetails, ToolbarActionId } from 'ooxml-ui/pptx';
+	import type { TitleBarEventDetails, TitleBarLiveView, ToolbarActionId } from 'ooxml-ui/pptx';
 	import type { Snippet } from 'svelte';
 
 	import { useTranslator } from '../../i18n/context';
@@ -34,6 +34,7 @@
 		onquickcommand,
 		hiddenActions,
 		autosaveToggleAvailable = true,
+		live,
 		collaborationSlot,
 		accountSlot,
 	}: {
@@ -58,6 +59,8 @@
 		hiddenActions?: readonly ToolbarActionId[];
 		/** False when the host policy forbids autosave (the switch renders inert). */
 		autosaveToggleAvailable?: boolean;
+		/** The live changes of the open file, which the switch governs too. */
+		live?: TitleBarLiveView;
 		/** Why autosave is off while `autosaveStatus` is 'disabled'. */
 		autosaveDisabledReason?: string;
 		/** Pending-action descriptions for the Undo/Redo tooltips. */
@@ -78,6 +81,7 @@
 			autosaveEnabled,
 			autosaveStatus,
 			autosaveReason: autosaveDisabledReason,
+			live,
 			canUndo,
 			canRedo,
 			undoLabel,
@@ -92,7 +96,7 @@
 	});
 	const viewState = $derived({
 		...state,
-		autosave: { ...state.autosave, toggleAvailable: autosaveToggleAvailable },
+		autosave: { ...state.autosave, toggleAvailable: autosaveToggleAvailable || live !== undefined },
 	});
 	const detail = <K extends keyof TitleBarEventDetails>(event: Event) =>
 		(event as CustomEvent<TitleBarEventDetails[K]>).detail;

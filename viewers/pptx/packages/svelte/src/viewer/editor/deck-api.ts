@@ -29,6 +29,7 @@ export type DeckApi = Omit<
 	| 'getSaveRevision'
 	| 'getSaveSnapshot'
 	| 'acknowledgeSave'
+	| 'setLiveEnabled'
 >;
 
 /** Live viewer accessors the deck API closes over (all read from viewer runes). */

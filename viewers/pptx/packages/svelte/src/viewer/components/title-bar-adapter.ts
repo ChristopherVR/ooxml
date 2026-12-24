@@ -1,6 +1,7 @@
 import { buildTitleBarState } from 'ooxml-ui/pptx';
 import type {
 	TitleBarAutosaveState,
+	TitleBarLiveView,
 	TitleBarSearchDetail,
 	TitleBarViewState,
 	ToolbarActionId,
@@ -15,6 +16,8 @@ export interface TitleBarAdapterInput {
 	autosaveStatus?: TitleBarAutosaveState;
 	/** Why autosave is off while the status is 'disabled' (host policy, no file path, ...). */
 	autosaveReason?: string;
+	/** The live changes of the open file, which the switch governs too. */
+	live?: TitleBarLiveView;
 	canUndo: boolean;
 	canRedo: boolean;
 	/** Pending-action descriptions for the Undo/Redo tooltips; empty means none. */
@@ -39,6 +42,7 @@ export function titleBarViewState(input: TitleBarAdapterInput): TitleBarViewStat
 		autosaveState: input.autosaveStatus,
 		autosaveReason: input.autosaveReason,
 		autosaveEnabled: input.autosaveEnabled,
+		live: input.live,
 		canUndo: input.canUndo,
 		canRedo: input.canRedo,
 		undoLabel: input.undoLabel || undefined,

@@ -91,6 +91,12 @@ export interface LiveDeckStep {
 	notesMaster?: PptxNotesMaster | undefined;
 	handoutMaster?: PptxHandoutMaster | undefined;
 	headerFooter?: PptxHeaderFooter | undefined;
+	presentationProperties?: PptxPresentationProperties | undefined;
+	customShows?: PptxCustomShow[] | undefined;
+	coreProperties?: PptxCoreProperties | undefined;
+	appProperties?: PptxAppProperties | undefined;
+	customProperties?: PptxCustomProperty[] | undefined;
+	tagCollections?: PptxTagCollection[] | undefined;
 	canvasSize?: PixelSize | undefined;
 }
 
@@ -190,7 +196,18 @@ export function versionFields(
 	};
 	// The steps share these values, or hold equal copies of them; each is brought along once.
 	const known = new Map<string, WeakMap<object, unknown>>();
+	const unchanged = new Map<string, boolean>();
+	const isUnchanged = (key: string, before: unknown, next: unknown): boolean => {
+		let result = unchanged.get(key);
+		if (result === undefined) {
+			const asked = {};
+			result = rewrite.value<unknown>(before, next, asked, asked) === asked;
+			unchanged.set(key, result);
+		}
+		return result;
+	};
 	const bring = <T>(key: string, before: T, next: T, own: T, current: T): T => {
+		if (isUnchanged(key, before, next)) return current;
 		if (typeof current !== 'object' || current === null)
 			return rewrite.value(before, next, own, current);
 		let results = known.get(key);
@@ -238,6 +255,12 @@ export function versionFields(
 				'notesMaster',
 				'handoutMaster',
 				'headerFooter',
+				'presentationProperties',
+				'customShows',
+				'coreProperties',
+				'appProperties',
+				'customProperties',
+				'tagCollections',
 				'canvasSize',
 			] as const) {
 				if (!(key in step)) continue;

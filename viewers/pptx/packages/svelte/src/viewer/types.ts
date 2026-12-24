@@ -1,6 +1,7 @@
 import type {
 	AccountAuthConfig,
 	AutosaveRecord,
+	LiveStatus,
 	CanvasSize,
 	CloudFileProvider,
 	CollaborationConfig,
@@ -458,6 +459,13 @@ export interface PowerPointViewerProps extends ViewportFitOptions {
 	 * built-in recovery prompt is shown as well.
 	 */
 	onautosaverecovery?: (record: AutosaveRecord) => void;
+	/**
+	 * Fired when the state of live changes changes: whether the open file is followed (`idle`,
+	 * `connecting`, `live`, `saving`, `offline`, `blocked`), whether there are unsaved edits, and
+	 * how many people have the file open where the storage tells. Only a storage with `live` starts
+	 * them; see `setLiveEnabled` on the instance.
+	 */
+	onlivestatus?: (status: LiveStatus) => void;
 	/** Fired with the changed fields when the user edits the document properties. */
 	onpropertieschange?: (updates: Partial<PptxCoreProperties>) => void;
 	/** Fired when presentation (slide show) mode is entered (`true`) or left (`false`). */

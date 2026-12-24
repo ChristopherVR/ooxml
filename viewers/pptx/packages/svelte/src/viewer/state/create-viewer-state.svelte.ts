@@ -46,6 +46,7 @@ import { ExternalContentState } from './external-content.svelte';
 import { provideFieldContext } from './field-context';
 import { createInspectorDeckActions, provideInspectorDeck } from './inspector-deck';
 import { provideLinkedContent } from './linked-content';
+import { useLiveDocument } from './live-document.svelte';
 import { createNewPresentation, createOpenFile, createOpenRecentFile } from './open-file';
 import { PresentationLoader } from './presentation-loader.svelte';
 import { runQuickAccessCommand } from './quick-access-commands';
@@ -435,7 +436,51 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 	const cloudDocument = options.cloudDocument ?? createCloudDocumentController();
 	const saveProgress = options.saveProgress ?? createSaveProgressController();
 	// File > New, Open, Recent and the cloud places: whether to ask, and what still applies.
+	// What others store in the open file is shown as it arrives, when its storage has `live`.
+	// oxlint-disable-next-line react-hooks/rules-of-hooks
+	const live = useLiveDocument({
+		loader,
+		editor,
+		viewer,
+		root: () => options.getRootEl() ?? null,
+		view: () => ({
+			storage: options.getLiveStorage?.(),
+			fileName: options.getFileName?.(),
+			isNew: cloudDocument.getSnapshot().created !== undefined,
+			isShared: Boolean(options.collaboration) || collabCluster.collab.active,
+			isProtected: editor.passwordProtected,
+			canEdit: collabCluster.shellState.canEdit && !editorUi.readOnlyRec.locked,
+			isEnabled: collabCluster.autosavePreference,
+		}),
+		saved: () => {
+			editor.dirty = false;
+			collabCluster.autosaveCtl.markSaved();
+			discardRecovery();
+		},
+		isBusy: () =>
+			editor.interactionActive ||
+			editor.deckStyleHeld ||
+			editor.cropOps.active ||
+			editorUi.controller.editingId !== null ||
+			editorUi.controller.hasActivePointerInteraction() ||
+			viewer.isFullscreen,
+		documents: cloudDocument,
+		translate: (key) => options.t(key),
+		notify: (toast) => editorUi.compatToasts.notify(toast),
+		onStatus: (status) => options.onlivestatus?.(status),
+	});
+	/** The AutoSave switch: with a live file it turns its live changes on and off, too. */
+	function setAutosaveEnabled(enabled: boolean): void {
+		if (live.controller.isLive() && !collabCluster.autosaveToggleAvailable) {
+			// The host allows no recovery copies, which says nothing about live changes.
+			collabCluster.setAutosaveFlag(enabled);
+			options.onautosavetoggle?.(enabled);
+			return;
+		}
+		collabCluster.setAutosaveEnabled(enabled);
+	}
 	const replacement = createDeckReplacement({
+		live: live.controller,
 		isDirty: () => editor.dirty,
 		saves: saveProgress,
 		dialog: () => ({ t: options.t, host: options.getRootEl() }),
@@ -475,18 +520,19 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		const source = options.getSource();
 		untrack(() => cloudDocument.hostContent(source));
 	});
+	function discardRecovery(): void {
+		const filePath = options.getFilePath();
+		if (filePath && editorUi.optionsState.shouldDiscardAutosaveOnSave) {
+			void deleteAutosaveSnapshot(filePath, options.getStorage?.(), 'owned').catch(() => {
+				// The save succeeded; recovery cleanup is best-effort here.
+			});
+		}
+	}
 	const rawEditingApi = createEditingApi(
 		editor,
 		() => options.getStorage?.(),
 		() => collabCluster.autosaveCtl.markSaved(),
-		() => {
-			const filePath = options.getFilePath();
-			if (filePath && editorUi.optionsState.shouldDiscardAutosaveOnSave) {
-				void deleteAutosaveSnapshot(filePath, options.getStorage?.(), 'owned').catch(() => {
-					// The host save succeeded; recovery cleanup is best-effort here.
-				});
-			}
-		},
+		discardRecovery,
 		() => options.getFileName?.() ?? options.getFilePath() ?? undefined,
 		(format) => afterSuccessfulSave(format),
 		(toast) => editorUi.compatToasts.notify(toast),
@@ -500,11 +546,8 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 	// file on disk already has the work).
 	const afterSuccessfulSave = (format: PptxSaveFormat): void => {
 		editorUi.optionsState.playFeedback();
-		const filePath = options.getFilePath();
-		if (format === 'pptx' && filePath && editorUi.optionsState.shouldDiscardAutosaveOnSave) {
-			void deleteAutosaveSnapshot(filePath, options.getStorage?.(), 'owned').catch(() => {
-				// Saving succeeded; recovery cleanup is best-effort here.
-			});
+		if (format === 'pptx') {
+			discardRecovery();
 		}
 	};
 	const reportSaveFailure = (format: PptxSaveFormat, error: unknown): void => {
@@ -659,7 +702,7 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 			return collabCluster.autosaveActive;
 		},
 		get autosaveEnabled() {
-			return collabCluster.autosaveEnabled;
+			return live.view ? collabCluster.autosavePreference : collabCluster.autosaveEnabled;
 		},
 		get autosaveToggleAvailable() {
 			return collabCluster.autosaveToggleAvailable;
@@ -667,7 +710,16 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		get autosaveDisabledReason() {
 			return collabCluster.autosaveDisabledReason;
 		},
-		setAutosaveEnabled: collabCluster.setAutosaveEnabled,
+		setAutosaveEnabled,
+		/** The live changes of the open file as the title bar shows them. */
+		get liveView() {
+			return live.view;
+		},
+		setLiveEnabled(enabled: boolean): void {
+			if (live.controller.isLive() && enabled !== collabCluster.autosavePreference) {
+				setAutosaveEnabled(enabled);
+			}
+		},
 		get presenterMode() {
 			return presenter.presenterMode;
 		},
