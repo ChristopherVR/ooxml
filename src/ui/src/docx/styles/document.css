@@ -180,7 +180,8 @@
 	box-sizing: border-box;
 	outline: 1px dashed var(--blue);
 }
-.dve-table-draw-status {
+.dve-table-draw-status,
+.dve-live-announcer {
 	position: absolute;
 	width: 1px;
 	height: 1px;

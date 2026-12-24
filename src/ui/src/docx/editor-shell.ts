@@ -53,7 +53,12 @@ import { showWordCount } from './word-count-panel';
 export interface ShellApi {
 	setReadOnly(readOnly: boolean): void;
 	setDocumentModel(model: DocumentModel | null): void;
-	load(bytes: Uint8Array | ArrayBuffer, fileName: string, cloud?: OpenedCloudFile): Promise<void>;
+	load(
+		bytes: Uint8Array | ArrayBuffer,
+		fileName: string,
+		cloud?: OpenedCloudFile,
+		isPicked?: boolean,
+	): Promise<void>;
 	replaceContent(bytes: Uint8Array): Promise<void>;
 	saveBytes(kind?: 'document' | 'template' | 'doc' | 'copy'): Promise<Uint8Array>;
 	exportPdf(options?: EditorPdfOptions): Promise<{ bytes: Uint8Array }>;
@@ -100,7 +105,7 @@ function createChrome(core: EditorCore, api: ShellApi): EditorChrome {
 			core.room.stop();
 			api.setDocumentModel(null);
 		},
-		load: (bytes, name, cloud) => api.load(bytes, name, cloud),
+		load: (bytes, name, cloud, isPicked) => api.load(bytes, name, cloud, isPicked),
 		replaceContent: (bytes) => api.replaceContent(bytes),
 		reopen: async (bytes, name) => {
 			assertReplaceable({
@@ -115,9 +120,11 @@ function createChrome(core: EditorCore, api: ShellApi): EditorChrome {
 		exportPdf: (options) => api.exportPdf(options),
 		pdfContext: () => editorPdfContext(core),
 		storage: () => core.cloudFile?.storage ?? core.storage,
+		live: () => core.live,
 		fileProviders: () => core.fileProviders,
 		saveStateChanged: (state) => {
 			if (state !== 'saving') core.dirtyState.set(state === 'dirty');
+			core.live?.refresh();
 		},
 		print: () => {
 			core.mailings?.stopPreview();
@@ -378,6 +385,8 @@ export function buildShell(core: EditorCore, api: ShellApi): void {
 	frame.append(toolbar, vbaNotices, shell.searchPanel.element, body);
 	const chrome = createChrome(core, api);
 	shell.chrome = chrome;
+	// A room has the changes of others already; the file is followed again after it.
+	element.addEventListener('collaboration-change', () => core.live?.sync());
 	chrome.mount(frame, toolbar);
 	frame.append(
 		core.inserts.linkDialog.element,

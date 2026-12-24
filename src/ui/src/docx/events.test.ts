@@ -69,6 +69,7 @@ describe('typed event contract', () => {
 			'field-select': true,
 			'selection-change': true,
 			'document-load': true,
+			'live-status': true,
 			'zoom-change': true,
 			'mode-change': true,
 		};

@@ -1,3 +1,4 @@
+import type { LiveChanges } from './live-changes';
 import type { FileRecovery } from '../files/file-recovery';
 import { syncDesignControls } from './design-ribbon-controls';
 import { DEFAULT_FILE_NAME, modifiedStamp } from './editor-attributes';
@@ -25,6 +26,7 @@ import {
 import type { SurfaceHostActions } from './building-blocks-actions';
 import type { RibbonAddInTab } from '../ribbon/add-in-tabs';
 import { FormatDialogs } from './format-dialogs';
+import { isHistoryTransaction } from 'prosemirror-history';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { ClockFieldDefaults, DocumentModel, DocxLoadLimits } from 'ooxml-core/docx';
@@ -131,6 +133,7 @@ export interface ShellParts {
 export class EditorCore {
 	readonly vba: ProductVba;
 	recovery?: FileRecovery;
+	live?: LiveChanges;
 	model: DocumentModel = createDocument();
 	/** Tabs the host added after Word's own (`ribbonAddIns` of the element). */
 	ribbonAddIns: readonly RibbonAddInTab[] = [];
@@ -703,7 +706,16 @@ export class EditorCore {
 
 	notifyChange(): void {
 		this.revision++;
+		this.live?.edited();
 		this.dirtyState.set(true);
+		emit(this.element, 'document-change', outgoingModel(this, this.model));
+	}
+
+	/** What is shown now is a stored version of the open file; `dirty`: with edits left to save. */
+	notifyStored(state: 'saved' | 'dirty'): void {
+		this.revision++;
+		this.shell.chrome?.setSaveState(state);
+		if (state === 'saved') this.keep();
 		emit(this.element, 'document-change', outgoingModel(this, this.model));
 	}
 
@@ -741,7 +753,8 @@ export class EditorCore {
 	private leftOutSeen = Infinity;
 	private leftOutReported: unknown;
 
-	applyTransaction(transaction: Transaction, remote = false): void {
+	/** `stored`: what is shown is a version of the open file, and whether edits are left to save. */
+	applyTransaction(transaction: Transaction, remote = false, stored?: 'saved' | 'dirty'): void {
 		const view = this.view;
 		if (!view || view.isDestroyed) return;
 		remote ||= Boolean(this.collab.yjs && isWordYjsRemoteTransaction(transaction));
@@ -780,6 +793,9 @@ export class EditorCore {
 							},
 						)
 					: assignMissingParagraphIds(applied, result.transactions);
+		// After an undo it belongs to that: an edit of its own would take away what is left to redo.
+		if (repaired && isHistoryTransaction(transaction))
+			repaired.setMeta('appendedTransaction', transaction);
 		const next = repaired ? applied.apply(repaired) : applied;
 		// Filter the edit against the mounted protection rules, then retain the incoming model's
 		// non-body parts as the basis for conversion.
@@ -814,7 +830,7 @@ export class EditorCore {
 			this.pages.refreshPageStyles();
 			this.pages.relayout();
 			if (stylesChanged || themeChanged) this.parts.refreshReviewDisplay();
-			if (!transaction.getMeta(WORD_DESIGN_DEFAULT)) {
+			if (!stored && !transaction.getMeta(WORD_DESIGN_DEFAULT)) {
 				this.shell.chrome?.setSaveState('dirty');
 				this.notifyChange();
 			}
@@ -826,6 +842,7 @@ export class EditorCore {
 				if (remote) this.parts.showChanges(this.shell.canvas, this.shell.paper);
 				else this.parts.render(this.shell.canvas, this.shell.paper, true);
 		}
+		if (stored) this.notifyStored(stored);
 		this.refreshControls();
 		if (remote && leftOut.count > this.leftOutSeen && this.leftOutReported !== this.collab.ids) {
 			this.leftOutReported = this.collab.ids;

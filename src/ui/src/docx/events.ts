@@ -1,6 +1,7 @@
 import type { DocumentModel } from 'ooxml-core/docx';
 import type { RibbonAddInCommandDetail } from 'ooxml-core/ribbon';
 import type { DocxSelectionRange, FieldSelection, StepBatch } from 'ooxml-core/docx/ui';
+import type { LiveStatus } from '../files/live-document';
 import type { DocxCollaborationState } from './collaboration-types';
 import type { FileCommandDetail } from './file-commands';
 import type { PageChangeDetail } from './page-sync';
@@ -82,6 +83,8 @@ export interface DocxEditorEventMap {
 	'selection-change': CustomEvent<DocxSelectionRange | null>;
 	/** A document is shown and ready: loaded from bytes or a cloud place, or assigned as a model. */
 	'document-load': CustomEvent<DocxDocumentLoadDetail>;
+	/** Live changes of the open file (`DocumentStorage.live`) started, or their state changed. */
+	'live-status': CustomEvent<LiveStatus>;
 	/** The zoom changed, in percent (the slider, the ribbon, a pinch, the automatic fit or `setZoom`). */
 	'zoom-change': CustomEvent<number>;
 	/** The editing mode (`edit` or `view`) or the document view (Print Layout, Draft...) changed. */
@@ -111,6 +114,7 @@ export const DOCX_EDITOR_EVENTS = [
 	'field-select',
 	'selection-change',
 	'document-load',
+	'live-status',
 	'zoom-change',
 	'mode-change',
 ] as const satisfies readonly DocxEditorEventName[];

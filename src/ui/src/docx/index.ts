@@ -61,6 +61,7 @@ export type {
 	DocxPdfReport,
 	DocxPdfResult,
 } from 'ooxml-core/docx/pdf-export';
+export type { LiveState, LiveStatus } from '../files/live-document';
 export type { EditorPdfOptions } from './pdf/editor-pdf';
 export type {
 	DocxDocumentLoadDetail,

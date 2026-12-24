@@ -35,6 +35,7 @@ import { normalizeEditorLocale } from './localization';
 import { clearSaveNotice } from '../files/save-conflicts';
 import type { OpenedCloudFile } from './editor-chrome';
 import { FileRecovery } from '../files/file-recovery';
+import { LiveChanges } from './live-changes';
 import type { RecoveryEntry } from '../files/recovery-store';
 import type { ContentReplacement } from './replace-content';
 import { alertDialog } from '../dialog/message-dialogs';
@@ -210,6 +211,12 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		locale: () => this.locale,
 		t: (text) => optionText(this.core.locale, text),
 	}));
+	private readonly live = (this.core.live = new LiveChanges(this.core, {
+		save: () => this.saveBytes(),
+		snapshot: () => this.serializeDocument(true),
+		replace: (bytes, state) => this.showContent(bytes, state),
+		limits: () => this.limits,
+	}));
 	private readonly shellApi: ShellApi = {
 		setReadOnly: (readOnly) => {
 			this.readOnly = readOnly;
@@ -217,7 +224,8 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		setDocumentModel: (model) => {
 			this.documentModel = model;
 		},
-		load: (bytes, name, cloud) => this.openBytes(bytes, name, cloud),
+		load: (bytes, name, cloud, isPicked) =>
+			this.openBytes(bytes, name, cloud, undefined, undefined, false, isPicked),
 		replaceContent: (bytes) => this.replaceContent(bytes),
 		saveBytes: (kind) => (kind ? this.serializeDocument(false, kind) : this.saveBytes()),
 		exportPdf: (options) => this.exportPdf(options),
@@ -303,6 +311,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		core.parts.render(canvas, paper);
 		review?.setLocale(core.locale);
 		chrome?.setLocale(core.locale);
+		this.live.refresh();
 		core.inserts.setLocale(core.locale);
 		core.formatDialogs.setLocale(core.locale);
 		applyShellLabels(this, paper, core.locale);
@@ -420,9 +429,11 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		// SmartArt without a saved drawing is drawn on pages once its layout engine has loaded.
 		this.stopDiagramPreview ??= onDocxDiagramPreview(() => this.core.pages.relayout());
 		this.core.room.resume();
+		this.live.sync();
 	}
 
 	disconnectedCallback() {
+		this.live.stop();
 		this.passwordPrompt?.abort();
 		this.recovery.disconnect();
 		this.stopAddIns?.();
@@ -484,12 +495,22 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 	 * scroll position stay, and the document is left dirty. The undo history starts afresh.
 	 */
 	async replaceContent(bytes: Uint8Array | ArrayBuffer): Promise<void> {
+		await this.showContent(bytes);
+	}
+
+	private async showContent(
+		bytes: Uint8Array | ArrayBuffer,
+		stored?: 'saved' | 'dirty',
+	): Promise<void> {
 		const { core } = this;
 		const { revision, loadGeneration } = core;
 		// Loaded on first use: it stays out of the editor's start-up code.
 		const { replaceWordContent } = await import('./replace-content');
-		await replaceWordContent(core, { revision, loadGeneration }, (replacement) =>
-			this.openBytes(bytes, undefined, undefined, undefined, replacement),
+		await replaceWordContent(
+			core,
+			{ revision, loadGeneration },
+			(replacement) => this.openBytes(bytes, undefined, undefined, undefined, replacement),
+			stored,
 		);
 	}
 
@@ -510,6 +531,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		restored?: RecoveryEntry,
 		replacement?: ContentReplacement,
 		signed = false,
+		isPicked = signed && this.live.isPicked,
 	): Promise<void> {
 		const { core } = this;
 		this.assertDocumentReplaceable();
@@ -572,6 +594,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 			const { chrome } = core.shell;
 			const startedNew = chrome?.startedNew;
 			this.replaceDocument(session.model, session, false, !!replacement);
+			if (!replacement) this.live.isPicked = isPicked;
 			if (signed) {
 				if (chrome && startedNew) chrome.startedNew = true;
 				core.cloudFile = cloudFile;
@@ -606,6 +629,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 			}
 		}
 		if (generation !== core.loadGeneration) return;
+		this.live.sync();
 		if (shown) this.reportLoaded(cloud ? 'cloud' : 'file');
 		if (!fileName) return;
 		this.recovery.opened(
@@ -638,6 +662,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		if (this.isConnected) renderDocument(this.core);
 		void refreshDocxWebfonts(this.core);
 		this.core.room.resume();
+		this.live.sync();
 		this.reportLoaded('model');
 	}
 
@@ -654,6 +679,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		core.fileGeneration++;
 		core.detachedState = undefined;
 		renderDocument(core);
+		this.live.sync();
 	}
 
 	getPendingCollaboration(): StepBatch | null {
@@ -678,6 +704,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 			);
 		core.room.stop();
 		leaveYjs(core);
+		this.live.sync();
 	}
 
 	/** `document-load`: the document now shown is ready for the host. */
@@ -742,6 +769,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		core.formatDialogs.closeAll();
 		core.shell.printLayout?.reset();
 		if (!sameFile) {
+			this.live.closed();
 			core.keep();
 			core.dirtyState.set(false);
 		}

@@ -27,6 +27,7 @@ import {
 import { documentStats, mergeDocxSnapshots, plainText } from 'ooxml-core/docx';
 import { localizeElement, translate, translateUiText, type EditorLocale } from './localization';
 import { createRibbonActions, type RibbonActions } from './ribbon-actions';
+import type { LiveChanges } from './live-changes';
 import { createStatusBar, type StatusBar } from './status-bar';
 import type { ResolvedWordCustomization, WordRegionContext } from './customization';
 import { confirmDialog } from '../dialog/message-dialogs';
@@ -66,7 +67,13 @@ export interface ChromeHost {
 	readOnly(): boolean;
 	setReadOnly(readOnly: boolean): void;
 	newDocument(): void;
-	load(bytes: Uint8Array, fileName: string, cloud?: OpenedCloudFile): Promise<void>;
+	/** `isPicked`: a file of this device, which the host's storage does not have. */
+	load(
+		bytes: Uint8Array,
+		fileName: string,
+		cloud?: OpenedCloudFile,
+		isPicked?: boolean,
+	): Promise<void>;
 	/** Shows the stored version of the open file in place of its content (see `replaceContent`). */
 	replaceContent?(bytes: Uint8Array): Promise<void>;
 	/** Opens the open file again from the storage it came from. */
@@ -78,6 +85,8 @@ export interface ChromeHost {
 	pdfContext?(): PdfOptionsContext;
 	/** Host-owned storage for Save and Open, when the host set one. */
 	storage?(): DocumentStorage | undefined;
+	/** Live changes of the open file, and its edits as they count them. */
+	live?(): LiveChanges | undefined;
 	/** Cloud places File > Open offers next to this device. */
 	fileProviders?(): readonly CloudFileProvider[];
 	/** A save failed after its bytes were made: what was said of them has to be said again. */
@@ -120,7 +129,7 @@ export type OpenedCloudFile = Pick<CloudOpenedFile, 'storage' | 'canEdit'>;
 export const DEFAULT_FILE_NAME = 'Document1.docx';
 
 /** Combines this document with a newer stored version of it; the engine loads on first use. */
-const mergeWordFiles = createLazyMerger(async () => mergeDocxSnapshots);
+export const mergeWordFiles = createLazyMerger(async () => mergeDocxSnapshots);
 
 type DiscardQuestion =
 	| 'Discard unsaved changes and open another document?'
@@ -144,7 +153,8 @@ export class EditorChrome {
 	private ribbon: RibbonElement | undefined;
 	private shareDialog: ShareDialogController | undefined;
 	private _fileName = DEFAULT_FILE_NAME;
-	private sourceName = DEFAULT_FILE_NAME;
+	/** The name the file has, with the extension it was opened with. */
+	sourceName = DEFAULT_FILE_NAME;
 	private state: SaveState = 'saved';
 
 	constructor(private readonly host: ChromeHost) {
@@ -157,6 +167,7 @@ export class EditorChrome {
 			{
 				fileCommand: (command) => void this.run(command),
 				history: (key) => host.history(key),
+				autosave: (isEnabled) => host.live?.()?.setEnabled(isEnabled),
 				ribbon: () => host.ribbon(),
 			},
 			quickAccess,
@@ -198,6 +209,7 @@ export class EditorChrome {
 				else delete next[key];
 				if (Object.keys(next).length) model.properties = next;
 				else delete model.properties;
+				host.live?.()?.edited();
 				this.setSaveState('dirty');
 			},
 			ribbon: () => host.ribbon(),
@@ -333,7 +345,13 @@ export class EditorChrome {
 		// A command a host capability removed never runs, whichever entry point reached it.
 		if (this.host.customization().fileCommands.has(command)) return;
 		// One save of a document at a time: Save or Save As meanwhile is ignored, not queued.
-		if ((command === 'save' || command === 'saveAs') && this.saving) return;
+		if ((command === 'save' || command === 'saveAs') && this.saving) {
+			// The editor's own save is no answer to the user's: that one follows it.
+			const { quiet } = this.pendingSave!;
+			const file = this.host.openedFile?.();
+			await quiet;
+			if (!quiet || this.saving || this.host.openedFile?.() !== file) return;
+		}
 		const binary = command === 'saveAs' && /\.doc$/i.test(fileName?.trim() ?? '');
 		if (command === 'saveAs' && fileName?.trim() && !binary) {
 			const current = this.host.wordExtension?.() ?? 'docx';
@@ -419,19 +437,24 @@ export class EditorChrome {
 	}
 
 	/** The file (`openedFile`) of the latest save that has not ended. */
-	private pendingSave: { readonly file: number | undefined } | undefined;
+	private pendingSave:
+		| { readonly file: number | undefined; readonly quiet: Promise<void> | undefined }
+		| undefined;
 
 	/** True while the document shown is being saved; the save of one that was replaced is not it. */
 	get saving(): boolean {
 		return !!this.pendingSave && this.pendingSave.file === this.host.openedFile?.();
 	}
 
-	/** Marks the document shown as being saved until the returned function runs. */
-	private beginSave(): () => void {
-		const save = { file: this.host.openedFile?.() };
+	/** Marks the document shown as being saved, by itself or not, until the returned function runs. */
+	beginSave(isQuiet = false): () => void {
+		let ended = () => {};
+		const quiet = isQuiet ? new Promise<void>((resolve) => (ended = resolve)) : undefined;
+		const save = { file: this.host.openedFile?.(), quiet };
 		this.pendingSave = save;
 		return () => {
 			if (this.pendingSave === save) this.pendingSave = undefined;
+			ended();
 		};
 	}
 
@@ -466,7 +489,10 @@ export class EditorChrome {
 		let changes = false;
 		const changed = () => (changes = true);
 		// A room joined meanwhile may show other content than the bytes saved.
-		const edited = () => changes || this.host.fileGeneration?.() !== generation;
+		const live = this.host.live?.();
+		let edits = live?.edits;
+		const edited = () =>
+			changes || live?.edits !== edits || this.host.fileGeneration?.() !== generation;
 		const endSave = this.beginSave();
 		this.setSaveState('saving');
 		element.addEventListener('document-change', changed);
@@ -501,8 +527,9 @@ export class EditorChrome {
 					locale: () => this.host.locale(),
 					isEdited: () => !current() || edited(),
 					showCombined: async (version) => {
-						await this.host.replaceContent!(version.bytes);
+						if (!(await live?.showStored(version))) await this.host.replaceContent!(version.bytes);
 						changes = false;
+						edits = live?.edits;
 					},
 					openLatest: (version) => this.host.reopen!(version.bytes, version.fileName),
 					noticeAfter: () => this.signatures.notice,
@@ -521,7 +548,10 @@ export class EditorChrome {
 			}
 			if (!current()) return;
 			this.fileName = name;
-			if (storage) this.startedNew = false;
+			if (storage) {
+				this.startedNew = false;
+				live?.stored(edited());
+			}
 			this.setSaveState(edited() ? 'dirty' : storage ? 'saved' : 'saved-local');
 			if (!edited()) acknowledge?.(this.fileName);
 		} catch (error) {
@@ -627,7 +657,7 @@ export class EditorChrome {
 		try {
 			const bytes = new Uint8Array(await file.arrayBuffer());
 			if (mayOpen && !(await mayOpen())) return;
-			await this.host.load(bytes, file.name);
+			await this.host.load(bytes, file.name, undefined, true);
 			this.setSaveState('saved');
 		} catch (cause) {
 			this.host.reportError(cause instanceof Error ? cause : new Error(String(cause)));

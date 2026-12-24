@@ -25,6 +25,7 @@ import { formFieldViewPlugin } from './form-field-view';
 import { editableRegionViewPlugin } from './editable-region-view';
 import { tabStopsPlugin } from './tab-stops-view';
 import { noteNumberingPlugin } from './note-commands';
+import { othersChangesPlugin } from './others-changes';
 import { paragraphStylesPlugin } from './paragraph-styles';
 import { reviewDisplayPlugin, type ReviewDisplayMode } from './review-display';
 import { runStylesPlugin } from './run-styles';
@@ -107,7 +108,7 @@ export interface BodyPluginHost {
 /** The main body editor's plugins: history, structure guards, style decorations, review and keys. */
 export function bodyPlugins(host: BodyPluginHost): Plugin[] {
 	return [
-		...(host.yjs ? [] : [history()]),
+		...(host.yjs ? [] : [history(), othersChangesPlugin()]),
 		// Comments are deleted with their text and copied with it, in the room's threads in Yjs.
 		commentLifecyclePlugin(host.commentThreads),
 		keyboardCaretPlugin(),

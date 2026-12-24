@@ -18,11 +18,13 @@ export async function replaceWordContent(
 	core: EditorCore,
 	opened: Opened,
 	open: (replacement: ContentReplacement) => Promise<void>,
+	/** The content is a stored version of the file, and whether edits are left to save. */
+	stored?: 'saved' | 'dirty',
 ): Promise<void> {
 	const check = () =>
 		assertReplaceable({
 			open: core.element.isConnected && !!core.view,
-			readOnly: core.readOnly,
+			readOnly: core.readOnly && !stored,
 			// A room still being joined would replace the content just as well.
 			shared: core.collab.active || core.room.busy || !!core.room.wanted,
 			changed: core.revision !== opened.revision,
@@ -43,8 +45,11 @@ export async function replaceWordContent(
 	} finally {
 		// Also after a failure to draw it: the new content is the document from `begin` on.
 		if (restoreView) {
-			core.shell.chrome?.setSaveState('dirty');
-			core.notifyChange();
+			if (stored) core.notifyStored(stored);
+			else {
+				core.shell.chrome?.setSaveState('dirty');
+				core.notifyChange();
+			}
 			restoreView();
 		}
 	}

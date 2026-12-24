@@ -32,6 +32,8 @@ export interface PrintEditingBridge {
 	selectNearest(clientX: number, clientY: number): boolean;
 	/** Scrolls the range `from..to` into view and highlights it a moment; false when no page shows it. */
 	reveal(from: number, to: number): boolean;
+	/** The document changed without this user: the next drawing does not scroll to the caret. */
+	settled(): void;
 }
 
 /** Keep native ProseMirror input, composition, clipboard and history behind the page projection. */
@@ -482,6 +484,10 @@ export function createPrintEditingBridge(
 		refresh,
 		select,
 		selectNearest,
+		settled() {
+			previousDoc = getView()?.state.doc;
+			previousHead = getView()?.state.selection.head ?? -1;
+		},
 		reveal(from, to) {
 			const view = getView();
 			if (destroyed || !active || !view || view.isDestroyed) return false;

@@ -118,6 +118,7 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 	}
 	set storage(value: DocumentStorage | null | undefined) {
 		this.core.storage = value ?? undefined;
+		this.core.live?.sync();
 	}
 	/**
 	 * Cloud places for File > Open (OneDrive and the like). When non-empty, Open lists "This
@@ -412,6 +413,15 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 	 */
 	async openCloudFile(file: CloudOpenedFile): Promise<void> {
 		await this.core.shell.chrome?.openCloudFile(file);
+	}
+
+	/**
+	 * Turns AutoSave and live changes of the open file on or off, as the switch in the title bar
+	 * does. They are on for each file opened from a storage that has `live` (`DocumentStorage`), and
+	 * `live-status` reports them. Without such a file this does nothing.
+	 */
+	setLiveEnabled(isEnabled: boolean): void {
+		this.core.live?.setEnabled(Boolean(isEnabled));
 	}
 
 	/** The body text selection, or null before a document is shown; `focusText` puts it back. */

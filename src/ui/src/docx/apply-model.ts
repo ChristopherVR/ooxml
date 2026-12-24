@@ -19,7 +19,7 @@ export const modelForAcceptedEdit = (transaction: Transaction): DocumentModel | 
 	incomingModels.get(transaction);
 
 /** Whether two document attributes hold the same value (objects of the same members are). */
-function sameAttr(left: unknown, right: unknown): boolean {
+export function sameAttr(left: unknown, right: unknown): boolean {
 	if (left === right) return true;
 	if (!left || !right || typeof left !== 'object' || typeof right !== 'object')
 		return sameJson(left, right);
