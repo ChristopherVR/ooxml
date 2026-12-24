@@ -69,6 +69,13 @@
 	border-bottom: 1px solid var(--pptx-border, rgba(255, 255, 255, 0.12));
 }
 
+/* The slide fits itself into this box, so the box takes its height from the slide's shape. Sized by
+   its content instead, the two kept shrinking each other, frame after frame. */
+.pptx-ng-presenter-next-stage {
+	display: flex;
+	overflow: hidden;
+}
+
 .pptx-ng-presenter-header {
 	display: flex;
 	align-items: center;

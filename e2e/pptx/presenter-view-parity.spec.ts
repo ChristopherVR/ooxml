@@ -35,7 +35,7 @@ import {
 	PRESENTER_RAIL_CONTROLS,
 } from '../../src/ui/src/pptx/render/presenter-chrome';
 import { MOBILE_PRESENTER_MAIN_PADDING } from '../../src/ui/src/pptx/render/presenter-mobile';
-import { fixture, loadDeckAt } from './support/deck';
+import { fixture, loadDeckAt, SAMPLE_DECK } from './support/deck';
 import { acrossFrameworks, splitReference } from './support/parity';
 import { nextPaint } from './support/render-ready';
 import { inFullscreen, presenterKeepsFullscreen, waitForShowSettled } from './support/show';
@@ -540,3 +540,21 @@ for (const exit of ['browser fullscreen', 'End Show'] as const) {
 		}
 	});
 }
+
+test('the next slide preview holds its size', async ({ page, baseURL }) => {
+	// A preview that fits the slide into a box sized by the slide shrinks both with every frame.
+	await openPresenterView(page, baseURL!, SAMPLE_DECK);
+	const preview = page.locator('[data-pptx-presenter-next-preview]').first();
+	await expect(preview).toBeVisible();
+	await expect(async () => {
+		const heights = await preview.evaluate(async (element) => {
+			const seen: number[] = [];
+			for (let frame = 0; frame < 20; frame++) {
+				await new Promise(requestAnimationFrame);
+				seen.push(Math.round(element.getBoundingClientRect().height));
+			}
+			return [...new Set(seen)];
+		});
+		expect(heights).toHaveLength(1);
+	}).toPass({ timeout: 5_000 });
+});

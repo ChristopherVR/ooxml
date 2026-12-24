@@ -131,13 +131,18 @@
 					{{ 'pptx.presenter.nextSlidePreview' | translate }}
 				</div>
 				@if (nextPreviewSlide(); as next) {
-					<pptx-slide-canvas
-						[slide]="next"
-						[canvasSize]="canvasSize()"
-						[mediaDataUrls]="mediaDataUrls()"
-						[zoom]="1"
-						[interactive]="false"
-					/>
+					<div
+						class="pptx-ng-presenter-next-stage"
+						[style.aspect-ratio]="canvasSize().width / canvasSize().height"
+					>
+						<pptx-slide-canvas
+							[slide]="next"
+							[canvasSize]="canvasSize()"
+							[mediaDataUrls]="mediaDataUrls()"
+							[zoom]="1"
+							[interactive]="false"
+						/>
+					</div>
 				} @else {
 					<div class="pptx-ng-presenter-next-empty">
 						{{ 'pptx.presenter.endOfPresentation' | translate }}
