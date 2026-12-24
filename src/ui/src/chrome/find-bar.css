@@ -83,6 +83,8 @@ button {
 	border: var(--office-border-width) solid var(--office-border);
 	border-radius: var(--office-radius-sm);
 	background: var(--office-background);
+	-webkit-user-select: none;
+	user-select: none;
 }
 button:disabled {
 	opacity: 0.5;

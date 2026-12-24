@@ -45,6 +45,8 @@
 	font: 12px/1.4 var(--office-font-family, 'Segoe UI', system-ui, sans-serif);
 	opacity: 0.35;
 	transition: opacity 0.2s;
+	-webkit-user-select: none;
+	user-select: none;
 }
 .presentation-bar:hover,
 .presentation-bar:focus-within {

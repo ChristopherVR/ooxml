@@ -24,6 +24,8 @@
 	justify-content: center;
 	gap: var(--office-space-2);
 	margin-top: var(--office-space-2);
+	-webkit-user-select: none;
+	user-select: none;
 }
 .nav[hidden] {
 	display: none;
