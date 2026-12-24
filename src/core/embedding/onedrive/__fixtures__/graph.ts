@@ -9,6 +9,8 @@ export function createTestDrive(options: { bytes: Uint8Array; name?: string; omi
 	let sequence = 0;
 	let omitted = 0;
 	let access: 'read' | 'write' = 'write';
+	let locked = false;
+	let failure: Response | undefined;
 	const shareUrl = 'https://1drv.ms/p/test-fixture';
 	const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
 	const metadata = (item: Item) => ({ id: item.id, name: item.name, eTag: `"v${item.revision}"`, cTag: `"c${item.content ?? 0}"`,
@@ -18,6 +20,9 @@ export function createTestDrive(options: { bytes: Uint8Array; name?: string; omi
 	const fetch: typeof globalThis.fetch = async (input, init) => {
 		init?.signal?.throwIfAborted();
 		const url = String(input); requests.push({ url, init });
+		if (failure) return failure.clone();
+		if (url.endsWith('/root/subscriptions/socketIo'))
+			return json({ id: 'subscription', notificationUrl: 'https://notify.test/abc/callback?key=1' });
 		// Graph can leave the download URL out of a response; the first `omitDownloadUrl` do.
 		const shaped = (item: Item) => {
 			const value: Record<string, unknown> = metadata(item);
@@ -35,6 +40,7 @@ export function createTestDrive(options: { bytes: Uint8Array; name?: string; omi
 		if (url.endsWith('/createLink')) return json({ link: { webUrl: shareUrl } });
 		if (url.endsWith('/createUploadSession')) {
 			if (access !== 'write') return json({}, 403);
+			if (locked) return json({}, 423);
 			let item = found;
 			if (/\/items\/[^/]+:\//u.test(url)) {
 				const name = decodeURIComponent(/:\/([^/]+):\/createUploadSession$/u.exec(url)![1]!);
@@ -69,6 +75,10 @@ export function createTestDrive(options: { bytes: Uint8Array; name?: string; omi
 		changeRemotely(bytes = first.bytes) { first.bytes = bytes.slice(); first.revision++; first.content = (first.content ?? 0) + 1; },
 		/** Like OneDrive after an upload: a new eTag, the same content (cTag). */
 		touch() { first.revision++; },
+		/** Like a file that Office has open. */
+		setLocked(value: boolean) { locked = value; },
+		/** Every request is answered with this, until it is undefined again. */
+		failWith(response: Response | undefined) { failure = response; },
 		setAccess(value: 'read' | 'write') { access = value; },
 		getBytes(id = first.id) { return items.get(id)!.bytes.slice(); },
 	};

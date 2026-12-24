@@ -14,6 +14,7 @@ import { createOneDriveSession } from './session';
 import { OneDriveError } from './types';
 import type {
 	OneDriveClientOptions,
+	OneDriveLiveOptions,
 	OneDriveMergeInput,
 	OneDriveMergeResult,
 	OneDriveOpened,
@@ -44,6 +45,8 @@ export interface OneDriveFileProviderOptions extends OneDriveClientOptions {
 	merge?: OneDriveMerger | false;
 	/** Maximum fresh-remote rebases per save when a merge applies. Default 3, maximum 10. */
 	maxMergeAttempts?: number;
+	/** Live changes of the files it opens (`OneDriveSessionOptions.live`). Default false. */
+	live?: boolean | OneDriveLiveOptions;
 }
 
 /** Lists, searches and opens a user's OneDrive files for File > Open (see `CloudFileProvider`). */
@@ -77,6 +80,7 @@ export function createOneDriveFileProvider(
 			...(options.maxMergeAttempts === undefined
 				? {}
 				: { maxMergeAttempts: options.maxMergeAttempts }),
+			...(options.live ? { live: options.live } : {}),
 		});
 		return {
 			entry,

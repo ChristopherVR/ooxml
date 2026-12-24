@@ -1,3 +1,4 @@
+import { createLiveSource } from './storage-live';
 import { runStorageMerge } from './storage-merge';
 import { documentSaveReason } from './storage';
 import type { DocumentStoredVersion } from './storage';
@@ -206,6 +207,24 @@ export function createStorageSession<F extends VersionedFile>(
 		fileName: value.file.name,
 		shown: () => void enqueue(async () => adopt(value)),
 	});
+	const live =
+		settings.live && client.watch && client.latest && client.sameContent
+			? createLiveSource<F>({
+					client,
+					enqueue,
+					clone,
+					equal,
+					state: () => ({ base, acknowledged: acknowledgedLocal }),
+					refresh: (file) => (base = { ...base, file: cloneFile(file) }),
+					adopt,
+					merge(value, editorMerge, signal) {
+						const merge = settings.merge === false ? undefined : (settings.merge ?? editorMerge);
+						if (!merge) throw conflictError(value);
+						return mergeConflict(merge, value, signal ? { signal } : {});
+					},
+					conflictError,
+				})
+			: undefined;
 	const session: StorageSession<F> = {
 		getSnapshot: () => ({
 			file: cloneFile(base.file),
@@ -254,6 +273,7 @@ export function createStorageSession<F extends VersionedFile>(
 				});
 			},
 			reload: () => enqueue(async () => storedVersion(await client.read(base.file))),
+			...(live ? { live } : {}),
 		},
 	};
 	return session;

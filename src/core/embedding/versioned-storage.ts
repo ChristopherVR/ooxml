@@ -1,5 +1,10 @@
 import type { MergeChoices, MergeOverlap } from '../text/merge-overlap';
-import type { DocumentSaveMeta, DocumentSaveProgress, DocumentStorage } from './storage';
+import type {
+	DocumentLiveConnection,
+	DocumentSaveMeta,
+	DocumentSaveProgress,
+	DocumentStorage,
+} from './storage';
 
 export type {
 	MergeChoices,
@@ -49,6 +54,17 @@ export interface VersionedStorageProvider<F extends VersionedFile> {
 		name?: string,
 		options?: StorageRequestOptions,
 	): Promise<StoredDocument<F>>;
+	/** Optional: follows the file for {@link StorageSessionOptions.live}. Returns how to stop. */
+	watch?(file: F, watcher: StorageWatcher): () => void;
+}
+/** What a provider's `watch` drives. */
+export interface StorageWatcher {
+	/**
+	 * Call whenever the file may have changed: the session then compares revisions. It rejects when
+	 * the service could not be asked, so the provider can wait longer before the next time.
+	 */
+	check(): Promise<void>;
+	connection(connection: DocumentLiveConnection): void;
 }
 export interface StorageConflict<F extends VersionedFile = VersionedFile> {
 	base: StoredDocument<F>;
@@ -99,6 +115,11 @@ export interface StorageSessionOptions<F extends VersionedFile> {
 	conflictError?: (conflict: StorageConflict<F>) => Error;
 	/** Reject a format conversion or other invalid editor save before any provider write. */
 	validateSave?: (meta: DocumentSaveMeta, file: Readonly<F>) => void;
+	/**
+	 * Offer the changes of others while the file is open (`storage.live`), with a provider that has
+	 * `watch`, `latest` and `sameContent`. Default false: it sends requests of its own.
+	 */
+	live?: boolean;
 	/** Override when file metadata contains nested mutable values. Defaults to structuredClone. */
 	cloneFile?: (file: F) => F;
 }

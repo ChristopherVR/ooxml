@@ -1,0 +1,271 @@
+import type { DocumentLiveVersion, StorageMerger } from 'ooxml-core/embedding';
+import { sharedFile } from './__fixtures__/shared-file';
+import { createLiveDocument, type LiveDocumentHost, type LiveStatus } from './live-document';
+import { liveText } from './live-text';
+
+type Values = Record<string, number>;
+const encode = (value: Values) => new TextEncoder().encode(JSON.stringify(value));
+const decode = (value: Uint8Array) => JSON.parse(new TextDecoder().decode(value)) as Values;
+const merge: StorageMerger = ({ base, local, remote }) => {
+	const [from, mine, theirs] = [decode(base.bytes), decode(local), decode(remote.bytes)];
+	const result: Values = {};
+	for (const key of new Set([...Object.keys(mine), ...Object.keys(theirs)])) {
+		if (mine[key] !== from[key] && theirs[key] !== from[key] && mine[key] !== theirs[key])
+			return { status: 'unresolved', issues: [key] };
+		result[key] = mine[key] === from[key] ? theirs[key]! : mine[key]!;
+	}
+	return { status: 'merged', bytes: encode(result) };
+};
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+
+/** A tiny editor of a JSON file that others can change. */
+function setup(more: Partial<LiveDocumentHost> = {}) {
+	const start = { a: 0, b: 0 };
+	const file = sharedFile('Report.docx', 'docx', encode(start));
+	const shared = sharedFile('Report.docx', 'docx', encode(start), { isLive: true });
+	expect(file.opened.storage.live).toBeUndefined();
+	const { storage } = shared.opened;
+	const editor = { content: start as Values, dirty: false, revision: 0, busy: false };
+	const states: LiveStatus['state'][] = [];
+	const shown: DocumentLiveVersion[] = [];
+	const host: LiveDocumentHost = {
+		live: storage.live!,
+		merge,
+		isDirty: () => editor.dirty,
+		isBusy: () => editor.busy,
+		canSave: () => true,
+		revision: () => editor.revision,
+		snapshot: async () => encode(editor.content),
+		async show(version) {
+			shown.push(version);
+			editor.content = decode(version.bytes);
+			editor.dirty = version.hasUnsaved;
+			editor.revision++;
+		},
+		async save() {
+			const { revision } = editor;
+			const result = await storage.save(encode(editor.content), {
+				fileName: 'Report.docx',
+				mimeType: '',
+				reason: 'save',
+				merge,
+			});
+			if (editor.revision !== revision) return;
+			editor.dirty = false;
+			if (result?.stored) {
+				editor.content = decode(result.stored.bytes);
+				editor.revision++;
+				result.stored.shown();
+			}
+		},
+		changed: ({ state }) => void states.push(state),
+		...more,
+	};
+	const document = createLiveDocument(host);
+	return {
+		shared,
+		editor,
+		states,
+		shown,
+		document,
+		edit(change: Values) {
+			editor.content = { ...editor.content, ...change };
+			editor.dirty = true;
+			editor.revision++;
+			document.edited();
+		},
+		stored: () => decode(shared.stored()),
+	};
+}
+const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+
+it('shows what others store in a document that is only read', async () => {
+	const { shared, editor, document, shown } = setup();
+	shared.changeRemotely(encode({ a: 0, b: 4 }));
+	await pass(1_000);
+	expect(editor.content).toEqual({ a: 0, b: 4 });
+	expect(shown[0]!.hasUnsaved).toBe(false);
+	expect(shared.saves()).toBe(0);
+	expect(document.status).toEqual({ state: 'live', connection: 'push', received: 1 });
+});
+
+it('saves after a pause, and at the latest after a while of steady typing', async () => {
+	const { shared, edit, stored, document } = setup();
+	edit({ a: 1 });
+	expect(document.status.state).toBe('pending');
+	await pass(1_900);
+	expect(shared.saves()).toBe(0);
+	await pass(200);
+	expect(stored()).toEqual({ a: 1, b: 0 });
+	expect(document.status.state).toBe('live');
+	for (let index = 0; index < 32; index++) {
+		edit({ a: index });
+		await pass(500);
+	}
+	expect(shared.saves()).toBe(2);
+});
+
+it('brings two people together without either losing an edit', async () => {
+	const { shared, edit, editor, stored } = setup();
+	edit({ a: 1 });
+	shared.changeRemotely(encode({ a: 0, b: 2 }));
+	await pass(900);
+	// Shown before the save, with the own edit still in it.
+	expect(editor).toMatchObject({ content: { a: 1, b: 2 }, dirty: true });
+	await pass(2_000);
+	expect(stored()).toEqual({ a: 1, b: 2 });
+	expect(editor.dirty).toBe(false);
+});
+
+it('never touches the document while the user types or is busy', async () => {
+	const { shared, edit, editor, shown } = setup();
+	shared.changeRemotely(encode({ a: 0, b: 2 }));
+	for (let index = 0; index < 10; index++) {
+		edit({ a: index });
+		await pass(500);
+	}
+	expect(shown).toHaveLength(0);
+	editor.busy = true;
+	await pass(30_000);
+	expect(shown).toHaveLength(0);
+	expect(shared.saves()).toBe(0);
+	editor.busy = false;
+	await pass(3_000);
+	expect(editor.content).toEqual({ a: 9, b: 2 });
+});
+
+it('asks for the version again when an edit came while it was read', async () => {
+	const live = setup();
+	const { shared, edit, editor, shown } = live;
+	const pull = vi.spyOn(shared.opened.storage.live!, 'pull');
+	pull.mockImplementationOnce(async (bytes, options) => {
+		pull.mockRestore();
+		const version = await shared.opened.storage.live!.pull(bytes, options);
+		edit({ a: 8 });
+		return version;
+	});
+	shared.changeRemotely(encode({ a: 0, b: 2 }));
+	await pass(700);
+	expect(shown).toHaveLength(0);
+	await pass(5_000);
+	expect(editor.content).toEqual({ a: 8, b: 2 });
+	expect(live.stored()).toEqual({ a: 8, b: 2 });
+});
+
+it('keeps receiving while Office locks the file, and saves once it is free', async () => {
+	const { shared, edit, editor, document, stored } = setup();
+	shared.lock(true);
+	edit({ a: 1 });
+	await pass(2_500);
+	expect(document.status.state).toBe('locked');
+	shared.changeRemotely(encode({ a: 0, b: 2 }));
+	await pass(1_000);
+	expect(editor).toMatchObject({ content: { a: 1, b: 2 }, dirty: true });
+	expect(document.status.state).toBe('locked');
+	expect(stored()).toEqual({ a: 0, b: 2 });
+	shared.lock(false);
+	await pass(120_000);
+	expect(stored()).toEqual({ a: 1, b: 2 });
+	expect(document.status.state).toBe('live');
+});
+
+it('tells of a conflict once, and goes on after it is settled', async () => {
+	const { shared, edit, editor, document, states } = setup();
+	edit({ a: 1 });
+	shared.changeRemotely(encode({ a: 5, b: 0 }));
+	await pass(60_000);
+	expect(document.status.state).toBe('conflict');
+	expect(states.filter((state) => state === 'conflict')).toHaveLength(1);
+	expect(editor.content).toEqual({ a: 1, b: 0 });
+	expect(shared.saves()).toBe(0);
+	// The user takes the edit back: the other version can be shown after all.
+	edit({ a: 0 });
+	await pass(12_000);
+	expect(editor.content).toEqual({ a: 5, b: 0 });
+	expect(document.status.state).toBe('live');
+});
+
+it('goes on after File > Save settled a conflict', async () => {
+	const { shared, edit, editor, document } = setup();
+	edit({ a: 1 });
+	shared.changeRemotely(encode({ a: 5, b: 0 }));
+	await pass(5_000);
+	expect(document.status.state).toBe('conflict');
+	editor.dirty = false;
+	document.saved();
+	expect(document.status.state).toBe('live');
+});
+
+it('does not store a document over and over that stays unsaved', async () => {
+	const save = vi.fn(async () => {});
+	const { edit } = setup({ save });
+	edit({ a: 1 });
+	await pass(300_000);
+	expect(save).toHaveBeenCalledTimes(1);
+	edit({ a: 2 });
+	await pass(3_000);
+	expect(save).toHaveBeenCalledTimes(2);
+});
+
+it('waits longer after each failed save, and keeps the edits', async () => {
+	const save = vi.fn(async () => {
+		throw new Error('unreachable');
+	});
+	const { edit, editor, document } = setup({ save });
+	edit({ a: 1 });
+	await pass(2_100);
+	expect(document.status.state).toBe('offline');
+	await pass(60_000);
+	expect(save.mock.calls.length).toBeLessThanOrEqual(5);
+	expect(editor).toMatchObject({ content: { a: 1 }, dirty: true });
+});
+
+it('never saves a read-only document but goes on showing changes', async () => {
+	const { shared, edit, editor } = setup({ canSave: () => false });
+	edit({ a: 1 });
+	shared.changeRemotely(encode({ a: 0, b: 2 }));
+	await pass(60_000);
+	expect(shared.saves()).toBe(0);
+	expect(editor.content).toEqual({ a: 1, b: 2 });
+});
+
+it('AutoSave off stops both ways, and on catches up', async () => {
+	const { shared, edit, editor, document } = setup();
+	document.setEnabled(false);
+	expect(document.status.state).toBe('off');
+	expect(shared.followers()).toBe(0);
+	shared.changeRemotely(encode({ a: 0, b: 2 }));
+	edit({ a: 1 });
+	await pass(60_000);
+	expect(shared.saves()).toBe(0);
+	expect(editor.content).toEqual({ a: 1, b: 0 });
+	document.setEnabled(true);
+	await pass(5_000);
+	expect(shared.followers()).toBe(1);
+	expect(editor).toMatchObject({ content: { a: 1, b: 2 }, dirty: false });
+});
+
+it('does nothing after it was stopped', async () => {
+	const { shared, edit, editor, document, states } = setup();
+	edit({ a: 1 });
+	document.stop();
+	const { length } = states;
+	shared.changeRemotely(encode({ a: 0, b: 2 }));
+	await pass(60_000);
+	expect(shared.saves()).toBe(0);
+	expect(shared.followers()).toBe(0);
+	expect(editor.content).toEqual({ a: 1, b: 0 });
+	expect(states).toHaveLength(length);
+});
+
+it('speaks every language of the editors', () => {
+	for (const locale of ['en', 'fr', 'es', 'de', 'zh-CN', 'ja', 'ko']) {
+		const text = liveText(locale, 'Contoso');
+		expect(text.lang).toBe(locale);
+		expect(text.t('live')).toContain('Contoso');
+		expect(text.notice({ state: 'locked', connection: 'push', received: 0 })).toContain('Contoso');
+		expect(text.notice({ state: 'live', connection: 'push', received: 0 })).toBeUndefined();
+	}
+});

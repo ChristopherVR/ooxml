@@ -1,6 +1,11 @@
 import type { CloudListing } from '../cloud-files';
 import type { DocumentStorage } from '../storage';
-import type { MergeChoices, MergeOverlap, StorageSaveOptions } from '../versioned-storage';
+import type {
+	MergeChoices,
+	MergeOverlap,
+	StorageSaveOptions,
+	StorageWatcher,
+} from '../versioned-storage';
 
 export type OneDriveKind = 'docx' | 'xlsx' | 'pptx' | 'vsdx';
 /** Safe persisted identity. Never contains access tokens or temporary transfer URLs. */
@@ -69,6 +74,32 @@ export interface OneDriveClient {
 		link: OneDriveShareOptions,
 		options?: OneDriveRequestOptions,
 	): Promise<string>;
+	/**
+	 * Follows the drive of a file for live changes: Microsoft Graph's socket.io notifications where
+	 * they work, otherwise `check` at an interval. Returns how to stop. A client without it (your
+	 * own, or a test's) has no live changes.
+	 */
+	watch?(file: OneDriveItemRef, watcher: StorageWatcher, options?: OneDriveLiveOptions): () => void;
+}
+/** How a OneDrive file is followed while it is open. */
+export interface OneDriveLiveOptions {
+	/**
+	 * Connect to the notification service that Microsoft Graph names for the drive (a WebSocket to a
+	 * Microsoft host). Default true. `false`: only ask Graph for the file's revision regularly.
+	 */
+	notifications?: boolean;
+	/** Between two questions without notifications, in milliseconds. Default 15000, minimum 5000. */
+	pollMs?: number;
+	/** The WebSocket to use where the platform has none or a host wraps it. */
+	WebSocket?: new (url: string) => OneDriveSocket;
+}
+/** The part of `WebSocket` the notifications use. */
+export interface OneDriveSocket {
+	send(data: string): void;
+	close(): void;
+	onclose: ((event: never) => void) | null;
+	onerror: ((event: never) => void) | null;
+	onmessage: ((event: { data: unknown }) => void) | null;
 }
 export interface OneDriveClientOptions {
 	getAccessToken: () => Promise<string>;
@@ -99,6 +130,8 @@ export class OneDriveError extends Error {
 		public readonly code: OneDriveErrorCode,
 		message: string,
 		public readonly status?: number,
+		/** How long the service asked to be left alone (`Retry-After`), in milliseconds. */
+		public readonly retryAfterMs?: number,
 	) {
 		super(message);
 		this.name = 'OneDriveError';
@@ -148,6 +181,11 @@ export interface OneDriveSessionOptions {
 		| false;
 	/** Maximum fresh-remote rebases per save when merge is supplied. Default 3, maximum 10. */
 	maxMergeAttempts?: number;
+	/**
+	 * Live changes: while the file is open, the editor shows what others store and saves its own
+	 * edits by itself. Default false. It sends requests of its own (see `PRIVACY.md`).
+	 */
+	live?: boolean | OneDriveLiveOptions;
 }
 export interface OneDriveSessionSnapshot {
 	file: OneDriveFile;

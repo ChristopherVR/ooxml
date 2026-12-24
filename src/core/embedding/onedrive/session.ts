@@ -1,8 +1,10 @@
 import { createStorageSession } from '../storage-session';
+import type { StorageWatcher } from '../versioned-storage';
 import { officeKind } from './metadata';
 import { OneDriveConflictError, OneDriveError } from './types';
 import type {
 	OneDriveClient,
+	OneDriveFile,
 	OneDriveOpened,
 	OneDriveSession,
 	OneDriveSessionOptions,
@@ -14,6 +16,8 @@ export function createOneDriveSession(
 	opened: OneDriveOpened,
 	settings: OneDriveSessionOptions = {},
 ): OneDriveSession {
+	const { live, ...rest } = settings;
+	const watch = live ? client.watch?.bind(client) : undefined;
 	return createStorageSession(
 		{
 			read: (file, options) =>
@@ -45,11 +49,18 @@ export function createOneDriveSession(
 			// cTag changes only with the content, so an equal one means only metadata moved.
 			sameContent: (known, current) => Boolean(known.cTag) && known.cTag === current.cTag,
 			saveCopy: (file, bytes, name, options) => client.saveCopy(file, bytes, name, options),
+			...(watch
+				? {
+						watch: (file: OneDriveFile, watcher: StorageWatcher) =>
+							watch(file, watcher, live === true ? {} : live || {}),
+					}
+				: {}),
 			isConflict: (error) => error instanceof OneDriveError && error.code === 'conflict',
 		},
 		opened,
 		{
-			...settings,
+			...rest,
+			live: !!watch,
 			conflictError: (value) => new OneDriveConflictError(value),
 			validateSave(meta, file) {
 				if (officeKind(meta.fileName) !== file.kind)

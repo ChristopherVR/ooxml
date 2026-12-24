@@ -50,7 +50,19 @@ export function checkResponse(response: Response): Response {
 			'The OneDrive file is locked. Keep your edits and try again later.',
 			status,
 		);
-	throw new OneDriveError('network', 'The OneDrive request failed. Try again.', status);
+	throw new OneDriveError(
+		'network',
+		'The OneDrive request failed. Try again.',
+		status,
+		retryAfterMs(response.headers.get('Retry-After')),
+	);
+}
+
+/** `Retry-After` is a number of seconds or a date. At most an hour is believed. */
+function retryAfterMs(value: string | null): number | undefined {
+	if (!value) return undefined;
+	const wait = /^\d+$/u.test(value.trim()) ? Number(value) * 1000 : Date.parse(value) - Date.now();
+	return Number.isFinite(wait) ? Math.min(Math.max(wait, 0), 3_600_000) : undefined;
 }
 
 /**

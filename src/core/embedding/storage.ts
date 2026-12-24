@@ -127,6 +127,47 @@ export interface DocumentStoredVersion {
 	shown(): void;
 }
 
+/** What {@link DocumentLiveSource.watch} reports. */
+export type DocumentLiveEvent =
+	/** Someone stored a newer version: ask for it with {@link DocumentLiveSource.pull}. */
+	| { type: 'changed' }
+	/**
+	 * How changes are noticed now: told by the service at once, by asking it regularly, or not at
+	 * all because it cannot be reached (it is asked again by itself).
+	 */
+	| { type: 'connection'; connection: DocumentLiveConnection };
+export type DocumentLiveConnection = 'push' | 'poll' | 'offline';
+
+/** The newest stored version, combined with the editor's unsaved edits. It is stored nowhere. */
+export interface DocumentLiveVersion extends DocumentStoredVersion {
+	/** `bytes` hold edits that the stored file does not have: the document still has to be saved. */
+	readonly hasUnsaved: boolean;
+}
+
+/**
+ * The versions others store while the document is open. A storage has it when its host turned live
+ * changes on; an editor then shows them as they arrive and saves its own edits without being asked.
+ */
+export interface DocumentLiveSource {
+	/** Follows the open file until the returned function is called. */
+	watch(listener: (event: DocumentLiveEvent) => void): () => void;
+	/**
+	 * Reads the newest version. `bytes` is the document with its unsaved edits, or undefined when it
+	 * has none. Resolves with undefined when the editor already has everything. Rejects with a
+	 * conflict, like a save, when the versions cannot be combined. Nothing is written, so this works
+	 * while the service refuses saves, for example because the file is open in Office.
+	 */
+	pull(
+		bytes: Uint8Array | undefined,
+		options?: { merge?: StorageMerger; signal?: AbortSignal },
+	): Promise<DocumentLiveVersion | undefined>;
+}
+
+/** Whether a failed save only has to wait: the file is locked, as it is while Office has it open. */
+export function isStorageLocked(error: unknown): boolean {
+	return (error as { code?: unknown } | null | undefined)?.code === 'locked';
+}
+
 /** A document the host opened for the editor. */
 export interface DocumentOpenResult {
 	bytes: Uint8Array;
@@ -177,6 +218,8 @@ export interface DocumentStorage {
 	 * offers this only when the storage has it.
 	 */
 	reload?(): Promise<DocumentStoredVersion>;
+	/** Changes by others while the file is open. Absent when the host did not turn them on. */
+	readonly live?: DocumentLiveSource;
 	/** File > Open: resolve with the document to open, or undefined when the user canceled. */
 	open?(): Promise<DocumentOpenResult | undefined>;
 	/** The recovery copy kept under `id`, if any. */

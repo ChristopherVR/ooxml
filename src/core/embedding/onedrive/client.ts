@@ -220,6 +220,30 @@ export function createOneDriveClient(options: OneDriveClientOptions): OneDriveCl
 				return { file: await access(updated), bytes: snapshot };
 			});
 		},
+		watch(file, watcher, live = {}) {
+			let stop: (() => void) | undefined;
+			let isStopped = false;
+			const path = `/drives/${encodeURIComponent(file.driveId)}/root/subscriptions/socketIo`;
+			// Loaded on demand: most hosts never turn live changes on.
+			void import('./watch').then(
+				({ watchDrive }) => {
+					if (isStopped) return;
+					stop = watchDrive({
+						...live,
+						...watcher,
+						subscribe: () =>
+							operation(undefined, async (signal) =>
+								secureTransferUrl((await readJson(await graph(path, signal))).notificationUrl),
+							),
+					});
+				},
+				() => watcher.connection('offline'),
+			);
+			return () => {
+				isStopped = true;
+				stop?.();
+			};
+		},
 		share(file, link, input) {
 			const target = { ...file };
 			const requested = { ...link };

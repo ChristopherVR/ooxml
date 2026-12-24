@@ -8,6 +8,8 @@ export type { OneDriveFileProviderOptions, OneDriveMerger } from './provider';
 export type {
 	OneDriveItemRef,
 	OneDriveListOptions,
+	OneDriveLiveOptions,
+	OneDriveSocket,
 	OneDriveOpenOptions,
 	OneDriveClient,
 	OneDriveClientOptions,
