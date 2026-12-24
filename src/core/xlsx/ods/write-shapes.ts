@@ -12,7 +12,7 @@ import type { DrawingObject, ThemePalette, UnsupportedDrawingObject } from '../m
 import type { ShapeNode } from '../model-shapes';
 import { officeFormatScheme } from '../office-format-scheme';
 import { elbowPath, elbowSegments } from './connectors';
-import { LineStyles, hasLineEnd } from './line-ends';
+import { LineStyles, hasLineEnd } from './write-line-ends';
 import { esc } from './odf';
 import { emuPoints as pt, normalTurn, placeXml, turnPoint, type OdsBox } from './transform';
 import { inline } from './write-text';

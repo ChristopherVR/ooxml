@@ -10,7 +10,7 @@
 import type JSZip from 'jszip';
 import { buildXml, elements, NS, parseXml, type XmlElement } from '../../../../xml/index';
 import { normalizeNamespaceUri } from '../../../../xml/strict-namespace-map';
-import type { SlideSizeFit } from '../../utils/slide-size-fit';
+import { fitSlideSize, type SlideSizeFit } from '../../utils/slide-size-fit';
 
 const PARAGRAPH = ['marL', 'marR', 'indent', 'defTabSz'];
 const RUN = ['sz', 'spc', 'kern'];
@@ -215,7 +215,7 @@ function writeDefaults(root: XmlElement, defaults: XmlElement | undefined): void
 	}
 }
 
-export interface RescaleSlidePartsOptions {
+interface Rescale {
 	readonly fit: SlideSizeFit;
 	/** How a fraction of the old slide's width and height reads on the new one. */
 	readonly fractionX: number;
@@ -225,7 +225,7 @@ export interface RescaleSlidePartsOptions {
 }
 
 /** Whether the markup under `root` was changed. Notes, themes and other parts never are. */
-function rescale(root: XmlElement, options: RescaleSlidePartsOptions): boolean {
+function rescale(root: XmlElement, options: Rescale): boolean {
 	const { fit } = options;
 	switch (root.localName) {
 		case 'sld':
@@ -258,12 +258,31 @@ function rescale(root: XmlElement, options: RescaleSlidePartsOptions): boolean {
 	}
 }
 
-/** Rescales the slides, layouts, masters, charts and SmartArt among `parts` of `zip`. */
+/** A slide size in EMU. */
+export interface SlideSize {
+	readonly width: number;
+	readonly height: number;
+}
+
+/**
+ * Rescales the slides, layouts, masters, charts and SmartArt among `parts` of `zip` from a slide
+ * of one size to another: by one factor, and centred. `defaultTextStyle` is the
+ * `p:defaultTextStyle` of the deck the parts come from.
+ */
 export async function rescaleSlideParts(
 	zip: JSZip,
 	parts: Iterable<string>,
-	options: RescaleSlidePartsOptions,
+	from: SlideSize,
+	to: SlideSize,
+	defaultTextStyle?: XmlElement,
 ): Promise<void> {
+	const fit = fitSlideSize(from, to, 'ensureFit');
+	const options: Rescale = {
+		fit,
+		fractionX: (from.width * fit.scale) / to.width,
+		fractionY: (from.height * fit.scale) / to.height,
+		defaultTextStyle,
+	};
 	for (const part of new Set(parts)) {
 		if (!/\.xml$/i.test(part)) continue;
 		const xml = await zip.file(part)?.async('string');

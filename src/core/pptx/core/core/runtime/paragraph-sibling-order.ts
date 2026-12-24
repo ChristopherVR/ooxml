@@ -204,6 +204,16 @@ export function copyParagraphOrder(original: XmlObject, copy: XmlObject): void {
 	else if (groupedParagraphs.has(original)) groupedParagraphs.add(copy);
 }
 
+/** Each tag of `order` with the child of `paragraph` that has that place. */
+function childrenInOrder(paragraph: XmlObject, order: readonly string[]): Array<[string, unknown]> {
+	const consumed = new Map<string, number>();
+	return order.map((tag) => {
+		const index = consumed.get(tag) ?? 0;
+		consumed.set(tag, index + 1);
+		return [tag, ensureItems(paragraph[tag])[index]];
+	});
+}
+
 /** `[tag, item]` pairs for a paragraph's content children. */
 export interface ParagraphContentEntries {
 	/** The paragraph's content children, in the order they should be consumed. */
@@ -239,19 +249,9 @@ export function paragraphContentEntries(
 		return { entries, authored: groupedParagraphs.has(paragraph) };
 	}
 
-	const consumed = new Map<string, number>();
-	const entries: Array<[string, unknown]> = [];
-	for (const tag of order) {
-		const index = consumed.get(tag) ?? 0;
-		consumed.set(tag, index + 1);
-		if (!contentTags.has(tag)) {
-			continue;
-		}
-		const item = ensureItems(paragraph[tag])[index];
-		if (item !== undefined) {
-			entries.push([tag, item]);
-		}
-	}
+	const entries = childrenInOrder(paragraph, order).filter(
+		([tag, item]) => contentTags.has(tag) && item !== undefined,
+	);
 	return { entries, authored: true };
 }
 
@@ -261,14 +261,9 @@ function orderedParagraph(paragraph: XmlObject, order: readonly string[]): XmlOb
 	for (const [key, value] of Object.entries(paragraph)) {
 		if (key.startsWith('@_') || key === '#text') setOwnXmlProperty(copy, key, value);
 	}
-	const consumed = new Map<string, number>();
 	assignOrderedXmlChildren(
 		copy,
-		order.map((tag) => {
-			const index = consumed.get(tag) ?? 0;
-			consumed.set(tag, index + 1);
-			return { tag, node: ensureItems(paragraph[tag])[index] };
-		}),
+		childrenInOrder(paragraph, order).map(([tag, node]) => ({ tag, node })),
 	);
 	return copy;
 }

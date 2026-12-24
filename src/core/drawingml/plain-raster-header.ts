@@ -38,7 +38,7 @@ function webpSize(bytes: DataView): [number, number] | undefined {
 /** Whether a GIF has a second frame; a file cut short counts as the frames before the cut. */
 function gifMoves(bytes: DataView): boolean {
 	const byte = (at: number) => (at < bytes.byteLength ? bytes.getUint8(at) : 0);
-	const colorTable = (flags: number) => (flags & 0x80 ? 3 * 2 ** ((flags & 7) + 1) : 0);
+	const colorTable = (flags: number) => (flags & 0x80 ? 6 << (flags & 7) : 0);
 	let at = 13 + colorTable(byte(10));
 	let frames = 0;
 	while (at < bytes.byteLength) {
@@ -46,11 +46,8 @@ function gifMoves(bytes: DataView): boolean {
 		if (block === 0x2c) {
 			if (++frames > 1) return true;
 			at += 11 + colorTable(byte(at + 9));
-		} else if (block === 0x21) {
-			at += 2;
-		} else {
-			return false;
-		}
+		} else if (block === 0x21) at += 2;
+		else break;
 		while (byte(at)) at += byte(at) + 1;
 		at++;
 	}

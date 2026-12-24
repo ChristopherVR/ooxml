@@ -2,7 +2,6 @@ import JSZip from 'jszip';
 import { openPptxZip } from '../../utils/zip-open';
 import { buildBlankPresentationArchive } from './PresentationBuilder';
 import { PptxHandler } from '../../PptxHandler';
-import { fitSlideSize } from '../../utils/slide-size-fit';
 import { clonePartGraph, relativePartTarget } from '../../../../opc/clone-part-graph';
 import { inspectVbaPackage, zipPackageReader } from '../../../../opc/vba-part';
 import { requireSameMacroRelationships } from '../../../../opc/vba-edit-apply';
@@ -208,16 +207,11 @@ export async function importSlidePackage(
 	}
 	if (sourceSize.width !== size.width || sourceSize.height !== size.height) {
 		const { rescaleSlideParts } = await import('./rescale-slide-parts');
-		const fit = fitSlideSize(sourceSize, size, 'ensureFit');
 		// The parts of this deck that stand in for others have its size.
 		const own = new Set(standIns?.values());
 		const copied = [...copies.values()].filter((part) => !own.has(part));
-		await rescaleSlideParts(zip, copied, {
-			fit,
-			fractionX: (sourceSize.width * fit.scale) / size.width,
-			fractionY: (sourceSize.height * fit.scale) / size.height,
-			defaultTextStyle: first(sourceRoot, 'defaultTextStyle', ns),
-		});
+		const textStyle = first(sourceRoot, 'defaultTextStyle', ns);
+		await rescaleSlideParts(zip, copied, sourceSize, size, textStyle);
 	}
 	const slideList = first(root, 'sldIdLst', ns) ?? destinationDoc.createElementNS(ns, 'p:sldIdLst');
 	if (!slideList.parentNode) root.insertBefore(slideList, first(root, 'sldSz', ns) ?? null);

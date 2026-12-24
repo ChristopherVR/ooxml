@@ -65,15 +65,21 @@ export function notesTextBoxText(element: PptxElement): string | undefined {
 	return element.text ?? '';
 }
 
+/** How much two texts, or two lists of lines, share at their start and then at their end. */
+function commonEnds(a: ArrayLike<string>, b: ArrayLike<string>): { head: number; tail: number } {
+	const most = Math.min(a.length, b.length);
+	let head = 0;
+	while (head < most && a[head] === b[head]) head++;
+	let tail = 0;
+	while (head + tail < most && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++;
+	return { head, tail };
+}
+
 /** The runs of `paragraph` with `text`: each keeps its characters; what is new joins the run before it. */
 function runsWithText(paragraph: XmlObject | undefined, text: string): XmlObject[] {
 	const runs = runsOf(paragraph);
 	const before = lineOf(paragraph);
-	const most = Math.min(before.length, text.length);
-	let head = 0;
-	while (head < most && before[head] === text[head]) head++;
-	let tail = 0;
-	while (head + tail < most && before.at(-1 - tail) === text.at(-1 - tail)) tail++;
+	const { head, tail } = commonEnds(before, text);
 	const added = text.slice(head, text.length - tail);
 	const tailStart = before.length - tail;
 	let start = 0;
@@ -101,14 +107,12 @@ function runsWithText(paragraph: XmlObject | undefined, text: string): XmlObject
 function paragraphWithText(paragraph: unknown, text: string): XmlObject | string {
 	const own = asObject(paragraph);
 	const properties = own?.['a:pPr'];
-	const mark = own?.['a:endParaRPr'] ?? runsOf(own)[0]?.['a:rPr'];
 	const runs = text ? runsWithText(own, text) : [];
+	const mark = own?.['a:endParaRPr'] ?? (runs.length ? undefined : runsOf(own)[0]?.['a:rPr']);
 	const next: XmlObject = {
 		...(properties === undefined ? {} : { 'a:pPr': properties }),
 		...(runs.length > 0 ? { 'a:r': runs } : {}),
-		...((runs.length > 0 ? own?.['a:endParaRPr'] : mark) === undefined
-			? {}
-			: { 'a:endParaRPr': runs.length > 0 ? own!['a:endParaRPr'] : mark }),
+		...(mark === undefined ? {} : { 'a:endParaRPr': mark }),
 	};
 	return Object.keys(next).length > 0 ? next : '';
 }
@@ -124,11 +128,7 @@ export function notesTextBoxBody(element: PptxElement): XmlObject | undefined {
 	const own = listOf(body['a:p']);
 	const old = own.map(lineOf);
 	const lines = text.split('\n');
-	const most = Math.min(old.length, lines.length);
-	let head = 0;
-	while (head < most && old[head] === lines[head]) head++;
-	let tail = 0;
-	while (head + tail < most && old.at(-1 - tail) === lines.at(-1 - tail)) tail++;
+	const { head, tail } = commonEnds(old, lines);
 	const paragraphs = lines.map((line, index) => {
 		if (index < head) return own[index];
 		if (index >= lines.length - tail) return own[index - lines.length + own.length];

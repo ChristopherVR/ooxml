@@ -19,7 +19,7 @@ import type { PptxElement, PptxSlide, XmlObject } from '../../types';
 export type ShownPictures = Map<string, Set<string>>;
 
 const PICTURE_RELATIONSHIP = /\/(?:image|hdphoto)$/iu;
-const CLIP_RELATIONSHIP = /\/(?:audio|video|media)$/iu;
+const MEDIA_RELATIONSHIP = /\/(?:image|hdphoto|audio|video|media)$/iu;
 const PICTURE_PART = /^ppt\/media\/[^/]+\.(?:png|jpe?g|gif|webp|bmp|tiff?|emf|wmf|svg|wdp)$/iu;
 /** A clip can have any extension; its relationship says what it is. */
 const CLIP_PART = /^ppt\/media\/[^/]+$/iu;
@@ -38,8 +38,7 @@ export function noteShownPictures(
 	if (!markup) return;
 	for (const relationship of relationships) {
 		const id = String(relationship['@_Id'] ?? '');
-		const type = String(relationship['@_Type'] ?? '');
-		if (!id || !(PICTURE_RELATIONSHIP.test(type) || CLIP_RELATIONSHIP.test(type))) continue;
+		if (!id || !MEDIA_RELATIONSHIP.test(String(relationship['@_Type'] ?? ''))) continue;
 		if (!REFERENCES.some((name) => markup.includes(`:${name}="${id}"`))) continue;
 		const ids = shown.get(part) ?? new Set();
 		shown.set(part, ids.add(id));
@@ -71,10 +70,8 @@ function targetPart(source: string, relationship: Relationship): string | undefi
 
 /** The picture or clip a relationship of `owner` names, when it is a part that names no other. */
 function mediaPart(zip: JSZip, owner: string, relationship: Relationship): string | undefined {
-	const kind = CLIP_RELATIONSHIP.test(relationship.type)
-		? CLIP_PART
-		: PICTURE_RELATIONSHIP.test(relationship.type) && PICTURE_PART;
-	if (!kind) return undefined;
+	if (!MEDIA_RELATIONSHIP.test(relationship.type)) return undefined;
+	const kind = PICTURE_RELATIONSHIP.test(relationship.type) ? PICTURE_PART : CLIP_PART;
 	const part = targetPart(owner, relationship);
 	return part && kind.test(part) && !zip.file(relationshipsPartFor(part)) ? part : undefined;
 }

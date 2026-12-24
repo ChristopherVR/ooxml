@@ -7,7 +7,6 @@ import { crc32 } from 'ooxml-core/digest';
 import {
 	withoutPictureImageLayer,
 	type DocumentModel,
-	type InlineImage,
 	type PendingMediaPart,
 } from 'ooxml-core/docx';
 import { isImportedName } from 'ooxml-core/docx/layout';
@@ -21,6 +20,7 @@ import {
 import { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import {
+	copiedDrawing,
 	copyDrawing,
 	DRAWING,
 	drawingPaste,
@@ -120,23 +120,6 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 				})
 			: undefined;
 	};
-	/** {@link adopt} for a picture inside a pasted text box. */
-	const adoptInside = (image: InlineImage, mark: string | undefined): InlineImage | undefined => {
-		const { sourcePartName: _source, svgPartName: _svg, payload, pictureFill, ...picture } = image;
-		const { partName, contentType } = image;
-		// Ink has no part; the others need the parts they name.
-		if (!partName) return image.ink ? { ...image, relId: '' } : undefined;
-		if (has(partName, mark)) return { ...image, relId: '' };
-		const next = mark && !payload ? bring(partName, contentType, mark) : undefined;
-		return next === undefined
-			? undefined
-			: {
-					...picture,
-					relId: '',
-					partName: next,
-					...(pictureFill && { pictureFill: withoutPictureImageLayer(pictureFill) }),
-				};
-	};
 	const adoptAll = (
 		fragment: Fragment,
 		view: EditorView,
@@ -146,11 +129,12 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 		fragment.forEach((node) => {
 			const id = node.type === schema.nodes.image ? String(node.attrs.relId) : '';
 			const next = id.startsWith(`${DRAWING}#`)
-				? (drawingPaste()?.pastedDrawing(node, {
+				? (drawingPaste()?.pastedDrawing(node, copiedDrawing(node), {
 						view,
 						model: host.model(),
 						source: host.source(),
-						picture: adoptInside,
+						has,
+						bring,
 					}) ?? 'unknown')
 				: id.includes('#')
 					? (adopt(node) ?? 'unknown')

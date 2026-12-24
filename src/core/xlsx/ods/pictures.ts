@@ -31,6 +31,12 @@ import { readTransform, transformBox, type OdsBox } from './transform';
 const maxBytes = RASTER_IMAGE_LIMITS.maxImageBytes;
 const APPROXIMATE = 'Some drawing effects or transforms may differ.';
 const missing = 'Some drawings, charts or pictures could not be imported.';
+const scaleBox = ({ x, y, w, h }: OdsBox, by: number): OdsBox => ({
+	x: x * by,
+	y: y * by,
+	w: w * by,
+	h: h * by,
+});
 interface Frame {
 	sheet: Worksheet;
 	frame: Element;
@@ -173,18 +179,11 @@ export class PictureReader {
 	}
 
 	/** A box in pixels after a `draw:transform`, or undefined when a picture cannot follow it. */
-	private turn(raw: string, { x, y, w, h }: OdsBox) {
+	private turn(raw: string, box: OdsBox) {
 		const transform = readTransform(raw);
-		const scale = EMU_PER_PIXEL / EMU_PER_POINT;
-		const placed =
-			transform &&
-			transformBox(transform, { x: x * scale, y: y * scale, w: w * scale, h: h * scale });
-		if (!placed) return undefined;
-		const { box } = placed;
-		return {
-			...placed,
-			box: { x: box.x / scale, y: box.y / scale, w: box.w / scale, h: box.h / scale },
-		};
+		const points = EMU_PER_PIXEL / EMU_PER_POINT;
+		const placed = transform && transformBox(transform, scaleBox(box, points));
+		return placed && { ...placed, box: scaleBox(placed.box, 1 / points) };
 	}
 
 	private anchor(
@@ -202,15 +201,9 @@ export class PictureReader {
 				? (pt * EMU_PER_POINT) / EMU_PER_PIXEL
 				: fallback;
 		};
-		const pixels = (pt: number) => (pt * EMU_PER_POINT) / EMU_PER_PIXEL;
 		// A straight line may have no width or height.
 		let box = shape
-			? {
-					x: pixels(shape.box.x),
-					y: pixels(shape.box.y),
-					w: pixels(shape.box.w),
-					h: pixels(shape.box.h),
-				}
+			? scaleBox(shape.box, EMU_PER_POINT / EMU_PER_PIXEL)
 			: {
 					x: length(NS.svg, 'x'),
 					y: length(NS.svg, 'y'),

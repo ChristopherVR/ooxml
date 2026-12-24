@@ -131,7 +131,7 @@ export class DeckTransaction {
 		const { packageLength, batchPackageLength } = this.limits;
 		if (characters > packageLength || this.#exported > batchPackageLength)
 			throw limitExceeded(
-				`An exported presentation may have ${packageLength} characters, those of one batch ${batchPackageLength}`,
+				`One batch may export presentations of ${packageLength} characters, ${batchPackageLength} in all`,
 			);
 	}
 

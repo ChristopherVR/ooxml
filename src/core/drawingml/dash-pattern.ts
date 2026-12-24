@@ -59,6 +59,9 @@ export interface DashSegmentInput {
 /** `a:ds` lengths are 1000ths of a percent: 100000 is one pen width. */
 const CUSTOM_DASH_UNIT = 100000;
 
+/** The names of the preset dashes. */
+export const DASH_PRESETS: readonly string[] = Object.keys(PRESET_PATTERNS);
+
 /** Used when a `custDash` carries no usable segment (PowerPoint's own default). */
 const FALLBACK_CUSTOM_PATTERN: readonly number[] = [3, 2];
 

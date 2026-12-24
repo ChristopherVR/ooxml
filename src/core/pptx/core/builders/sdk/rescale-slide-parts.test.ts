@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import type { PptxData } from '../../../index';
 import { NS } from '../../../../xml/index';
 import { PptxHandler } from '../../PptxHandler';
-import { fitSlideSize } from '../../utils/slide-size-fit';
 import { importSlidePackage } from './import-slide-package';
 import { PresentationBuilder } from './PresentationBuilder';
 import { rescaleSlideParts } from './rescale-slide-parts';
@@ -39,12 +38,7 @@ async function fitted(root: string, body: string, from = WIDE, to = STANDARD): P
 	const zip = new JSZip();
 	const declarations = `xmlns:p="${NS.p}" xmlns:a="${NS.a}" xmlns:r="${NS.r}" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:dsp="http://schemas.microsoft.com/office/drawing/2008/diagram" xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"`;
 	zip.file('ppt/part.xml', `<${root} ${declarations}>${body}</${root}>`);
-	const fit = fitSlideSize(from, to, 'ensureFit');
-	await rescaleSlideParts(zip, ['ppt/part.xml'], {
-		fit,
-		fractionX: (from.width * fit.scale) / to.width,
-		fractionY: (from.height * fit.scale) / to.height,
-	});
+	await rescaleSlideParts(zip, ['ppt/part.xml'], from, to);
 	return zip.file('ppt/part.xml')!.async('string');
 }
 const tree = (body: string) => `<p:cSld><p:spTree>${body}</p:spTree></p:cSld>`;

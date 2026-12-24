@@ -9,7 +9,7 @@ import type { ImageObject, Workbook, Worksheet } from '../model';
 import { cellPictureInfo } from '../rich-values';
 import { sheetRef } from './formula-write';
 import { esc } from './odf';
-import { pictureLookXml } from './picture-look';
+import { pictureLookXml } from './write-picture-look';
 import { emuPoints as points, normalTurn, placeXml } from './transform';
 import { ChartWriter } from './write-chart';
 import { ShapeWriter, isWritableShape, shapeBox } from './write-shapes';
