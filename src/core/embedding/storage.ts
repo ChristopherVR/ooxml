@@ -78,6 +78,11 @@ export interface DocumentSaveMeta {
 	/** A Save As export that leaves the open file and its revision as the next Save target. */
 	keepOriginal?: boolean;
 	/**
+	 * The editor saves by itself, because live changes are on: ask the user nothing, and reject with
+	 * the conflict or the error instead. The editor goes on by itself, or tells the user.
+	 */
+	isAutomatic?: boolean;
+	/**
 	 * Set by an editor that shows save progress: a storage that uploads reports each step here, so
 	 * a long upload is never silent. Optional on both sides.
 	 */
