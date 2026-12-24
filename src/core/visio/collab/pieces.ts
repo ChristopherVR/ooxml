@@ -42,9 +42,12 @@ export const openTagOf = (text: string, span: ElementSpan): string => {
 };
 export const closeTagOf = (open: string): string => `</${tagName(open)}>`;
 
-/** Splits the element `xml` (a `Shape`) into its opening tag, pieces and nested shapes. */
-export function splitShape(xml: string): SplitShape | undefined {
-	const box = scanContainer(xml, 'Shape');
+/**
+ * Splits the element `xml` into its opening tag, pieces and nested shapes. The sheet of a page, of
+ * a style and of the document has the same cells and sections as a `Shape`, under another `name`.
+ */
+export function splitShape(xml: string, name = 'Shape'): SplitShape | undefined {
+	const box = scanContainer(xml, name);
 	if (!box) return undefined;
 	const used = new Set<string>();
 	const unique = (path: string): string => {

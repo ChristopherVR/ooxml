@@ -61,7 +61,7 @@ export function syncEntry<T extends { pos?: number; b?: string }>(
 }
 
 /** Positions for `keys` grouped by `group`, keeping each group's existing increasing order. */
-function groupPositions(
+export function groupPositions(
 	items: readonly { key: string; group: string }[],
 	current: (key: string) => number | undefined,
 	rank: (key: string) => number | undefined,

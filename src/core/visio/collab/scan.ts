@@ -139,6 +139,10 @@ export function scanContainer(xml: string, parent: string): Container | undefine
 	return undefined;
 }
 
+/** The opening tag of an element: its attributes are read from that alone, never from its text. */
+export const openOf = (xml: string): string =>
+	/^<(?:"[^"]*"|'[^']*'|[^>"'])*>/.exec(xml)?.[0] ?? '';
+
 /** The value of attribute `name` in the opening tag text `tag`, or undefined. */
 export function attrOf(tag: string, name: string): string | undefined {
 	const match = new RegExp(String.raw`\s${name}\s*=\s*(?:"([^"]*)"|'([^']*)')`).exec(tag);

@@ -55,7 +55,7 @@ export interface ComposeOptions {
 const DEFAULT_CONTENT_TYPES =
 	'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"></Types>';
 
-function connectXml(item: ResolvedPage['connects'][number]): string {
+function connectXml(item: Pick<ResolvedPage['connects'][number], 'entry' | 'from' | 'to'>): string {
 	const attrs: [string, string][] = [
 		['FromSheet', item.from],
 		['FromCell', item.entry.fc],
@@ -71,12 +71,12 @@ function connectXml(item: ResolvedPage['connects'][number]): string {
 }
 
 /** A content part (`PageContents`, `MasterContents`) with its shapes and connects filled in. */
-function contentsXml(
+export function contentsXml(
 	shell: string,
 	root: string,
 	shapesXml: string,
 	hasShapes: boolean,
-	connects: ResolvedPage['connects'],
+	connects: readonly Pick<ResolvedPage['connects'][number], 'entry' | 'from' | 'to'>[],
 ): string {
 	if (hasShapes || connects.length) shell = openRoot(shell);
 	const outer = scanContainer(shell, root);

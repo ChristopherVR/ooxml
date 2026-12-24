@@ -25,7 +25,7 @@ import type { ResolvedDrawing } from './read';
 import { compare } from './read-ids';
 import { setAttr } from './read-shapes';
 import { hashTexts } from './read-util';
-import { attrOf, openRoot, scanContainer } from './scan';
+import { attrOf, openOf, openRoot, scanContainer } from './scan';
 import { type SharedDrawing, isRecord, sameRecord, setIfChanged, str } from './schema';
 
 /** As many as a drawing may have (../comments.ts). */
@@ -33,7 +33,7 @@ const MAX_COMMENTS = 10_000;
 const TYPE = 'application/vnd.ms-visio.comments+xml';
 const RELATIONSHIP = 'http://schemas.microsoft.com/visio/2010/relationships/comments';
 
-interface Comment {
+export interface Comment {
 	/** The `CommentEntry` and the `AuthorEntry` it names ('' when there is none). */
 	x: string;
 	a: string;
@@ -41,17 +41,15 @@ interface Comment {
 	p?: string;
 	s?: string;
 }
-type Find = (pageId: string, shapeId: string | undefined) => Pick<Comment, 'p' | 's'>;
+export type Find = (pageId: string, shapeId: string | undefined) => Pick<Comment, 'p' | 's'>;
 type Pages = readonly { key: string; id: string; shapes: readonly { key: string; id: string }[] }[];
 
 const entriesOf = (xml: string, list: string): string[] =>
 	(scanContainer(xml, list)?.children ?? []).map((span) => xml.slice(span.start, span.end));
-/** Attributes are read from the opening tag alone, never from the text of a comment. */
-const openOf = (entry: string): string => /^<(?:"[^"]*"|'[^']*'|[^>"'])*>/.exec(entry)?.[0] ?? '';
 const nameOf = (author: string): string => setAttr(author, 'ID', '');
 
 /** The comments of a part, by a name that lasts: when and by whom each was made. */
-function commentsOf(xml: string, find: Find): Map<string, Comment> {
+export function commentsOf(xml: string, find: Find): Map<string, Comment> {
 	const authors = new Map(entriesOf(xml, 'AuthorList').map((a) => [attrOf(openOf(a), 'ID'), a]));
 	const comments = new Map<string, Comment>();
 	const counts = new Map<string, number>();
@@ -71,7 +69,7 @@ function commentsOf(xml: string, find: Find): Map<string, Comment> {
 	return comments;
 }
 
-const findLocal =
+export const findLocal =
 	(keys: DrawingKeys): Find =>
 	(pageId, shapeId) => {
 		const p = keys.findPage(pageId);
