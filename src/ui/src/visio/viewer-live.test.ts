@@ -1,84 +1,29 @@
 // @vitest-environment jsdom
 // A drawing that is open while others store changes of it, with the real merger and storage session.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createVsdx, editVsdx, parseVsdx, type VisioEdit } from 'ooxml-core/visio';
+import { describe, expect, it, vi } from 'vitest';
+import { createVsdx, parseVsdx, type VisioEdit } from 'ooxml-core/visio';
 import type { DocumentSaveMeta } from 'ooxml-core/embedding';
 import type { ViewerEvents } from 'ooxml-core/visio/ui';
 import { conflictDialog, sharedFile } from '../files/__fixtures__/shared-file';
 import type { LiveStatus } from '../files/live-document';
-import { mountViewer } from './binding';
+import {
+	type Shapes,
+	box,
+	change,
+	holdClock,
+	mount,
+	move,
+	page,
+	pagesIn,
+	pause,
+	remove,
+	shown,
+	texts,
+	until,
+	write,
+} from './__fixtures__/live-viewer';
 
-const realTimeout = setTimeout;
-/** Lets `ms` go by quickly; the work that is started meanwhile takes the time it takes. */
-async function pause(ms: number): Promise<void> {
-	for (let gone = 0; gone < ms; gone += 100) {
-		await vi.advanceTimersByTimeAsync(100);
-		await new Promise((resolve) => realTimeout(resolve, 5));
-	}
-}
-async function until(check: () => unknown): Promise<void> {
-	for (let tries = 0; ; tries++) {
-		try {
-			await check();
-			return;
-		} catch (error) {
-			if (tries > 800) throw error;
-			await pause(100);
-		}
-	}
-}
-const box = (shapeId: string, text: string, x = 2, pageId = '0'): VisioEdit => ({
-	type: 'create-rectangle',
-	pageId,
-	shapeId,
-	x,
-	y: Number(shapeId),
-	width: 1,
-	height: 1,
-	text,
-});
-const write = (shapeId: string, text: string): VisioEdit => ({
-	type: 'replace-plain-text',
-	pageId: '0',
-	shapeId,
-	text,
-});
-const move = (shapeId: string, x: number): VisioEdit => ({
-	type: 'move-shape',
-	pageId: '0',
-	shapeId,
-	x,
-	y: 3,
-});
-const remove = (shapeId: string): VisioEdit => ({ type: 'delete-shape', pageId: '0', shapeId });
-const page = (name: string): VisioEdit => ({
-	type: 'insert-page',
-	pageId: '1',
-	afterPageId: '0',
-	name,
-});
-type Shapes = { shapes: { id: string; text?: { plainText: string } }[] };
-const shown = (document: unknown) =>
-	(document as { pages: Shapes[] }).pages[0]!.shapes.map(({ text }) => text?.plainText);
-const pagesIn = ({ pages }: Awaited<ReturnType<typeof parseVsdx>>) =>
-	pages.map(({ name, shapes }) => `${name}: ${shapes.map((s) => s.text.plainText.trim()).join()}`);
-const texts = async (bytes: Uint8Array) => shown(await parseVsdx(bytes));
-const change = async (bytes: Uint8Array, ...edits: VisioEdit[]) =>
-	(await editVsdx(bytes, edits)).bytes;
-
-/** What the element makes by itself is parsed and edited here: the test has no workers. */
-function mount() {
-	const viewer = mountViewer(document.body.appendChild(document.createElement('div')));
-	vi.spyOn(viewer.controller, 'parser').mockImplementation(parseVsdx);
-	type Edit = (bytes: Uint8Array, commands: Parameters<typeof editVsdx>[1]) => Promise<unknown>;
-	vi.spyOn(viewer.controller as unknown as { editor: Edit }, 'editor').mockImplementation(
-		async (bytes, commands) => {
-			const result = await editVsdx(bytes, commands);
-			return { ...result, document: await parseVsdx(result.bytes) };
-		},
-	);
-	return viewer;
-}
+holdClock();
 
 async function open({
 	canEdit = true,
@@ -136,17 +81,6 @@ async function open({
 		until,
 	};
 }
-
-beforeEach(() => {
-	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-	vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-});
-afterEach(() => {
-	for (const element of document.querySelectorAll('visio-viewer')) element.destroy();
-	document.body.replaceChildren();
-	vi.restoreAllMocks();
-	vi.useRealTimers();
-});
 
 describe('<visio-viewer> with live changes', () => {
 	it('shows what others store and keeps the selection, page, zoom and focus', async () => {

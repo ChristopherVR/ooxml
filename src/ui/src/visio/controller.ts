@@ -289,6 +289,9 @@ export class ViewerController {
 		this.#fileReadOnly = locked;
 		this.#applyEditPermission();
 	}
+	get fileReadOnly(): boolean {
+		return this.#fileReadOnly;
+	}
 	#fileReadOnly = false;
 	#hostCanEdit = true;
 	#hostReadOnly = false;

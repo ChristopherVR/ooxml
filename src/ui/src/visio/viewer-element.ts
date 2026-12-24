@@ -365,10 +365,18 @@ export class VisioViewerElement extends BaseElement {
 	#backstage: ViewerBackstage;
 	#live: ViewerLive;
 	#liveNotice: HTMLElement | undefined;
-	/** A stored drawing loads, whose storage is only known once it is open. */
-	#opening = false;
+	/** The load of a stored drawing, whose storage is only set once it is open. */
+	#opening: number | undefined;
 	/** The storage has a file of the open drawing. A new one, or one of this device, has none yet. */
 	#hasFile = false;
+	/** The file of the open drawing while another drawing loads, which may yet fail. */
+	#left:
+		| {
+				storage: DocumentStorage | undefined;
+				followed: DocumentStorage | undefined;
+				readOnly: boolean;
+		  }
+		| undefined;
 	#pointer: ViewerPointerGestures;
 	#sizePosition: ViewerSizePosition;
 	#inlineSize: ViewerInlineSize;
@@ -719,7 +727,9 @@ export class VisioViewerElement extends BaseElement {
 			viewport: this.#viewport,
 			fileName: () => this.#fileName,
 			locale: () => this.#locale(),
-			load: (source, isStored) => this.#load(source, undefined, isStored),
+			load: async (source, isStored) => {
+				await this.#load(source, undefined, isStored);
+			},
 			startNew: async (template) => {
 				// First: an open room would take the new drawing, and peers save it over their file.
 				this.#share.stop();
@@ -847,7 +857,7 @@ export class VisioViewerElement extends BaseElement {
 			hasFile: () =>
 				this.isConnected &&
 				!this.#suspended &&
-				!this.#opening &&
+				this.#opening === undefined &&
 				this.#hasFile &&
 				!this.collaboration &&
 				!this.#share.active,
@@ -1029,12 +1039,14 @@ export class VisioViewerElement extends BaseElement {
 	 * (a host such as the Office suite opens stored bytes); without either the drawing is Drawing1.
 	 */
 	async load(source: VsdxSource, fileName?: string): Promise<void> {
-		return this.#load(source, fileName);
+		await this.#load(source, fileName);
 	}
-	async #load(source: VsdxSource, fileName?: string, isStored = true): Promise<void> {
+	/** False when the drawing that was open stays. */
+	async #load(source: VsdxSource, fileName?: string, isStored = true): Promise<boolean> {
 		this.#assertAlive();
 		const token = ++this.#loadToken;
-		this.#forgetOpenedFile();
+		const generation = this.controller.sourceGeneration;
+		this.#leaveFile();
 		this.#creating = undefined;
 		try {
 			if (source instanceof Blob) {
@@ -1045,13 +1057,20 @@ export class VisioViewerElement extends BaseElement {
 				});
 			} else await this.controller.load(source);
 		} catch (error) {
+			if (token === this.#loadToken) this.#returnToFile();
 			// A host shows the refusal as the viewer does: in the viewer's language.
 			const message = error instanceof Error ? error.message : '';
 			const shown = translateRibbonText(normalizeVisioLocale(this.#locale()), message);
 			throw shown === message ? error : new Error(shown, { cause: error });
 		}
 		// A destroyed or superseded viewer keeps no name from a late load.
-		if (this.#disposed || token !== this.#loadToken) return;
+		if (this.#disposed || token !== this.#loadToken) return false;
+		if (generation === this.controller.sourceGeneration) {
+			// Cancelled, as when the viewer left the page: the name and file are those of what is open.
+			this.#returnToFile();
+			return false;
+		}
+		this.#left = undefined;
 		this.#fileName =
 			typeof File !== 'undefined' && source instanceof File ? source.name : (fileName ?? '');
 		this.#recoveredCopy = false;
@@ -1068,6 +1087,7 @@ export class VisioViewerElement extends BaseElement {
 		this.#live.sync();
 		// Now the drawing has its name: offer back a copy kept from an earlier, unsaved session.
 		this.#recover.opened();
+		return true;
 	}
 	/**
 	 * Shows `bytes`, an edited copy of the open drawing, as a change of it (see
@@ -1161,7 +1181,32 @@ export class VisioViewerElement extends BaseElement {
 		this.#canvas.invalidate();
 		this.#render(this.controller.state);
 	}
+	/**
+	 * Another drawing is on its way. Until it is here, nothing of the open one may be stored: not in
+	 * the new file, and its own is only its file again if the other does not open.
+	 */
+	#leaveFile(): void {
+		const left = this.#left ?? {
+			storage: this.#openedStorage,
+			followed: this.#live.followed,
+			readOnly: this.controller.fileReadOnly,
+		};
+		this.#forgetOpenedFile();
+		this.#left = left;
+	}
+	/** The other drawing did not open. */
+	#returnToFile(): void {
+		const left = this.#left;
+		this.#left = undefined;
+		if (!left || this.#disposed) return;
+		this.#openedStorage = left.storage;
+		// The host may have set the storage of the drawing that failed already.
+		if (left.followed && left.followed === (left.storage ?? this.#storage)) this.#hasFile = true;
+		this.controller.setFileReadOnly(left.readOnly);
+		this.#live.sync();
+	}
 	#forgetOpenedFile(): void {
+		this.#left = undefined;
 		this.#live.stop();
 		this.#hasFile = false;
 		this.#openedStorage = undefined;
@@ -1182,14 +1227,17 @@ export class VisioViewerElement extends BaseElement {
 		this.#assertAlive();
 		const FileType = this.ownerDocument.defaultView?.File ?? File;
 		const expected = this.#loadToken + 1;
-		this.#opening = true;
+		this.#opening = expected;
+		let isOpen = false;
 		try {
-			await this.load(new FileType([new Uint8Array(file.bytes)], file.fileName));
+			isOpen = await this.#load(new FileType([new Uint8Array(file.bytes)], file.fileName));
 		} finally {
-			this.#opening = false;
+			if (this.#opening === expected) this.#opening = undefined;
+			// What was open stays, with its live changes.
+			if (!isOpen) this.#live.sync();
 		}
 		// A destroyed viewer or a newer load owns the drawing now; this file is no longer open.
-		if (this.#disposed || this.#loadToken !== expected) return;
+		if (!isOpen || this.#disposed || this.#loadToken !== expected) return;
 		this.#openedStorage = file.storage;
 		this.controller.setFileReadOnly(!file.canEdit);
 		this.#live.sync();
@@ -1212,9 +1260,18 @@ export class VisioViewerElement extends BaseElement {
 	async #createDrawing(create: () => Promise<void>): Promise<void> {
 		this.#assertAlive();
 		const token = ++this.#loadToken;
-		this.#forgetOpenedFile();
+		this.#leaveFile();
 		const generation = this.controller.documentGeneration;
-		await create();
+		const source = this.controller.sourceGeneration;
+		try {
+			await create();
+		} finally {
+			if (token === this.#loadToken && !this.#disposed) {
+				if (source === this.controller.sourceGeneration) this.#returnToFile();
+				// A save of the drawing that was open may have ended meanwhile.
+				else this.#forgetOpenedFile();
+			}
+		}
 		if (
 			this.#disposed ||
 			token !== this.#loadToken ||

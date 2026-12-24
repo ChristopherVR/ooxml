@@ -122,6 +122,10 @@ export class ViewerLive {
 		this.stop();
 		this.sync();
 	}
+	/** The storage whose file the open drawing is known to be. */
+	get followed(): DocumentStorage | undefined {
+		return this.#drawing && this.#storage;
+	}
 	/** Undefined while the open drawing has no live changes. */
 	get drawing(): LiveDrawing | undefined {
 		return this.#drawing;
