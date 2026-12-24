@@ -397,6 +397,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ### File format and preservation
 
+- [ ] **P3** Turning a worksheet shape by a quarter at the top or left edge of the sheet moves it for
+      good: its swapped box cannot start before the first cell, and turning it back starts from there
+      (`xlsx/layout/turned-box.ts`). What Excel does was not measured.
 - [ ] **P2** Linked pictures (`a:blip r:link` to a web address) are drawn only when the host sets
       `customization.allowExternalContent: true`, with their crop, rotation, flips, outline, frame
       shape and outer shadow (`src/core/xlsx/read/linked-picture.test.ts`,
@@ -911,6 +914,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Mincho or SimSun. In 834 Word 16 samples the guide widths were within 0.24 pt,
       but a Latin reading could start up to 2.89 pt away from Word's position.
 
+- [ ] **P3** While a form is protected, Undo can also bring back the value a disabled field had before
+      the protection started (`docx/ui/form-field-guard.ts`): it lets every undo of a field through, for
+      the fields a macro sets.
 - [ ] **P2** Restrict Editing leftovers: an exception for a person or a group opens only when the
       host says who is editing (`customization.protectionUser`; the editor has no accounts of its
       own), and Word's `none` and `current` groups are not interpreted. The pane divides an exception
@@ -1934,6 +1940,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       relationship to a PNG original), so the removal is not editable there; HD Photo originals
       are not re-edited.
 
+- [ ] **P3** Insert > Audio > Record Audio: a clip that is too large for a shared session without media
+      storage of its host (16 MiB in all, about six minutes; far less from browser to browser) stays with
+      its author, and a recording that cannot be converted or inserted is lost
+      (`web-components/clip-recorder.ts`).
+- [ ] **P3** An SVG pasted with the Paste button has a transparent picture as its fallback, so an
+      application that reads no SVG shows nothing (`drawingml` svgBlip; Change Picture makes a real one).
 - [ ] **P1** Slide-show narration, recording directly into a styled Cameo and native PowerPoint
       recording interoperability remain open. A sound recorded with Insert > Audio > Record Audio is
       an ordinary embedded WAV file, up to ten minutes long; it was not played in desktop PowerPoint.
