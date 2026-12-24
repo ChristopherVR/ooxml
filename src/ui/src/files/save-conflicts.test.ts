@@ -7,7 +7,8 @@ import {
 	type MergeOverlap,
 	type StorageConflict,
 } from 'ooxml-core/embedding';
-import { askOfficeSaveConflict, isSaveCancelled, saveResolvingConflicts } from './save-conflicts';
+import { askOfficeSaveConflict } from './ask-save-conflict';
+import { isSaveCancelled, saveResolvingConflicts } from './save-conflicts';
 import type { ConflictAwareSave } from './save-conflicts';
 
 const bytes = (value: string) => new TextEncoder().encode(value);

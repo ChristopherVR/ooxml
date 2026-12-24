@@ -20,14 +20,8 @@ import {
 import { loadConflictText, type ConflictText } from './conflict-text';
 import { nameWithNote } from './conflict-versions';
 import { downloadFile } from './download';
-import { showNoticeBar } from '../notices/notice-bar';
-import {
-	clearSaveNotice,
-	SAVE_NOTICE,
-	SaveCancelledError,
-	type ConflictAwareResult,
-	type ConflictAwareSave,
-} from './save-conflicts';
+// Types only: with its code this chunk would split the message bar from the editors' controls.
+import type { ConflictAwareSave, ConflictOutcome } from './save-conflicts';
 
 /** Shows `<office-ui-save-conflict>` and resolves with the user's answer. */
 export function askSaveConflict(
@@ -62,10 +56,11 @@ export function problemAfterChoices(
 
 const reasonOf = (error: unknown) => (error instanceof Error ? error.message : undefined);
 
+/** Asks until the save is settled. Undefined when the user keeps editing. */
 export async function resolveSaveConflict(
 	save: ConflictAwareSave,
 	failure: unknown,
-): Promise<ConflictAwareResult> {
+): Promise<ConflictOutcome | undefined> {
 	const { storage, bytes, meta, host } = save;
 	const text = await loadConflictText(save.locale(), storage.label);
 	let conflict = storageConflictOf(failure)!;
@@ -90,7 +85,7 @@ export async function resolveSaveConflict(
 			host,
 		);
 		problem = undefined;
-		if (answer.action === 'cancel') throw new SaveCancelledError(failure);
+		if (answer.action === 'cancel') return undefined;
 		if (answer.action === 'latest') {
 			// Edits made since are in no version that was kept: they must not go with the others.
 			if (save.isEdited()) {
@@ -148,7 +143,7 @@ export async function settleStored(
 	done: Omit<StoredSaveResult, 'stored'>,
 	stored: DocumentStoredVersion,
 	text?: ConflictText,
-): Promise<ConflictAwareResult> {
+): Promise<ConflictOutcome> {
 	const { t, lang } = text ?? (await loadConflictText(save.locale(), save.storage.label));
 	let isCombined = false;
 	if (!save.isEdited())
@@ -159,15 +154,6 @@ export async function settleStored(
 		} catch {
 			// Read-only, shared in a room, or edited while it was read: the document stays as it is.
 		}
-	const anchor = save.noticeAfter?.();
-	if (anchor) {
-		const slot = anchor.ownerDocument.createElement('div');
-		slot.setAttribute(SAVE_NOTICE, '');
-		slot.lang = lang;
-		// The anchor may itself be the notice of an earlier save.
-		anchor.after(slot);
-		clearSaveNotice(anchor, slot);
-		showNoticeBar(slot, t(isCombined ? 'shown' : 'notShown'), t('close'));
-	}
-	return { ...done, isCombined };
+	const message = t(isCombined ? 'shown' : 'notShown');
+	return { ...done, isCombined, notice: { lang, message, closeLabel: t('close') } };
 }

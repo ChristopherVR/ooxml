@@ -6,45 +6,10 @@ import {
 	type DocumentSaveMeta,
 	type DocumentStorage,
 	type DocumentStoredVersion,
-	type StorageConflict,
 	type StoredSaveResult,
 } from 'ooxml-core/embedding';
 
-import type { SaveConflictAnswer, SaveConflictRequest } from './conflict-dialog';
-
-export type { SaveConflictAnswer, SaveConflictRequest } from './conflict-dialog';
-
-/** Registers `<office-ui-save-conflict>`, which otherwise happens when a dialog opens. */
-export const defineOfficeSaveConflict = async (): Promise<void> =>
-	(await import('./conflict-dialog')).defineSaveConflict();
-
-export interface OfficeSaveConflictOptions {
-	/** An element of the app the dialog belongs to; it opens there, in its theme. */
-	host?: Node;
-	locale?: string;
-	/** The storage's name in the texts, such as `OneDrive`. */
-	provider?: string;
-	/** The conflict that `request.choices` answered, to say why the user is asked again. */
-	previous?: StorageConflict;
-}
-
-/** The conflict dialog alone, for a host that runs its own storage session. */
-export async function askOfficeSaveConflict(
-	request: SaveConflictRequest,
-	{ host, locale, provider, previous }: OfficeSaveConflictOptions = {},
-): Promise<SaveConflictAnswer> {
-	const [{ askSaveConflict, problemAfterChoices }, { loadConflictText }] = await Promise.all([
-		import('./conflict-resolution'),
-		import('./conflict-text'),
-	]);
-	const { choices, conflict } = request;
-	const problem = previous && choices && { key: problemAfterChoices(previous, conflict, choices) };
-	return askSaveConflict(
-		{ ...(problem ? { problem } : {}), ...request },
-		await loadConflictText(locale, provider),
-		host,
-	);
-}
+import { showNoticeBar } from '../notices/notice-bar';
 
 export interface ConflictAwareSave {
 	storage: DocumentStorage;
@@ -68,11 +33,26 @@ export interface ConflictAwareSave {
 	noticeAfter?(): Element | null | undefined;
 }
 
-export const SAVE_NOTICE = 'data-save-notice';
+const SAVE_NOTICE = 'data-save-notice';
 /** Takes away what the last save said, with the next one or with the document it was about. */
 export function clearSaveNotice(anchor: Element | null | undefined, kept?: Element): void {
 	for (const sibling of [...(anchor?.parentNode?.children ?? [])])
 		if (sibling !== kept && sibling.hasAttribute(SAVE_NOTICE)) sibling.remove();
+}
+
+interface SaveNotice {
+	lang: string;
+	message: string;
+	closeLabel: string;
+}
+function showSaveNotice(anchor: Element, { lang, message, closeLabel }: SaveNotice): void {
+	const slot = anchor.ownerDocument.createElement('div');
+	slot.setAttribute(SAVE_NOTICE, '');
+	slot.lang = lang;
+	// The anchor may itself be the notice of an earlier save.
+	anchor.after(slot);
+	clearSaveNotice(anchor, slot);
+	showNoticeBar(slot, message, closeLabel);
 }
 
 export interface ConflictAwareResult extends Omit<StoredSaveResult, 'stored'> {
@@ -80,6 +60,11 @@ export interface ConflictAwareResult extends Omit<StoredSaveResult, 'stored'> {
 	isCombined?: boolean;
 	/** The user gave up their edits; the latest version is open and nothing was saved. */
 	isReopened?: boolean;
+}
+
+/** The result, with what to tell the user about it. */
+export interface ConflictOutcome extends ConflictAwareResult {
+	notice?: SaveNotice;
 }
 
 /** The user chose to keep editing. Nothing was saved, and there is no failure to report. */
@@ -90,6 +75,15 @@ export class SaveCancelledError extends Error {
 	}
 }
 export const isSaveCancelled = (error: unknown): boolean => error instanceof SaveCancelledError;
+
+function announce(
+	save: ConflictAwareSave,
+	{ notice, ...result }: ConflictOutcome,
+): ConflictAwareResult {
+	const anchor = notice && save.noticeAfter?.();
+	if (anchor) showSaveNotice(anchor, notice);
+	return result;
+}
 
 /**
  * Saves, and settles what a newer stored version leads to: shows the combined file, or asks what to
@@ -108,11 +102,13 @@ export async function saveResolvingConflicts(
 		if (!storageConflictOf(error)) throw error;
 		const resolution = await import('./conflict-resolution').catch(() => undefined);
 		if (!resolution) throw error;
-		return resolution.resolveSaveConflict(save, error);
+		const outcome = await resolution.resolveSaveConflict(save, error);
+		if (!outcome) throw new SaveCancelledError(error);
+		return announce(save, outcome);
 	}
 	const { stored, ...done } = result;
 	if (!stored) return done;
 	// Without the module the document stays as it is, and the next save combines again.
 	const resolution = await import('./conflict-resolution').catch(() => undefined);
-	return resolution ? resolution.settleStored(save, done, stored) : done;
+	return resolution ? announce(save, await resolution.settleStored(save, done, stored)) : done;
 }

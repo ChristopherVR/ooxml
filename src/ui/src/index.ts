@@ -14,15 +14,10 @@ export { defineOfficeAddInsDialog } from './ribbon/add-in-dialog';
 export {
 	askOfficeSaveConflict,
 	defineOfficeSaveConflict,
-	isSaveCancelled,
-	SaveCancelledError,
-	saveResolvingConflicts,
-	type ConflictAwareResult,
-	type ConflictAwareSave,
 	type OfficeSaveConflictOptions,
 	type SaveConflictAnswer,
 	type SaveConflictRequest,
-} from './files/save-conflicts';
+} from './files/ask-save-conflict';
 export { defineOfficeRibbonCustomizer } from './ribbon/customize/define';
 export { defineOfficeProofingDialog } from './proofing/define';
 export {

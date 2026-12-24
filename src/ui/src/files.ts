@@ -26,4 +26,4 @@ export {
 	saveProgressLabel,
 	saveProgressStepChanged,
 } from './files/save-progress-label';
-export { askOfficeSaveConflict } from './files/save-conflicts';
+export { askOfficeSaveConflict } from './files/ask-save-conflict';
