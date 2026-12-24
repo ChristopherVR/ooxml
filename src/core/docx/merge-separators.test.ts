@@ -132,6 +132,10 @@ async function notesOf(result: SnapshotMergeResult, kind: Note = 'footnote') {
 	const notes = named(file.doc(`word/${kind}s.xml`), kind);
 	const ids = notes.map((note) => attr(note, 'id'));
 	expect(new Set(ids).size).toBe(ids.length);
+	// Every prefix is declared.
+	const settingsXml = await file.zip.file('word/settings.xml')!.async('string');
+	for (const [, prefix] of settingsXml.matchAll(/[\s<](\w+):\w+[\s=/>]/gu))
+		expect(prefix === 'xmlns' || settingsXml.includes(`xmlns:${prefix}=`), prefix).toBe(true);
 	const byId = new Map(notes.map((note) => [attr(note, 'id'), note]));
 	const settings = named(file.doc('word/settings.xml'), `${kind}Pr`);
 	expect(settings).toHaveLength(1);
@@ -316,5 +320,27 @@ describe('the separators of footnotes and endnotes', () => {
 				}
 			},
 		);
+	});
+
+	it('are named in settings that declare the main namespace as the default one', async () => {
+		const zip = await JSZip.loadAsync(await docx());
+		zip.file('word/settings.xml', `<settings xmlns="${NS.w}"><compat/></settings>`);
+		const base = await zip.generateAsync({ type: 'uint8array' });
+		zip.file(
+			'word/settings.xml',
+			`<settings xmlns="${NS.w}"><trackRevisions/><compat/></settings>`,
+		);
+		const theirs = await zip.generateAsync({ type: 'uint8array' });
+		await bothWays([base, await docx({ footnotes: { 1: 'One' } }), theirs], async (result) => {
+			if (result.status !== 'merged') return expect(result.overlaps?.length).toBeGreaterThan(0);
+			expect(await notesOf(result)).toMatchObject({ separators: TWO, named: TWO });
+		});
+		const noted = await JSZip.loadAsync(await docx({ footnotes: { 1: 'One' } }));
+		noted.file('word/settings.xml', `<settings xmlns="${NS.w}"><compat/></settings>`);
+		const bare = await noted.generateAsync({ type: 'uint8array' });
+		await bothWays([base, bare, await docx({ footnotes: { 2: 'Two' } })], async (result) => {
+			if (result.status !== 'merged') return expect(result.overlaps?.length).toBeGreaterThan(0);
+			expect(await notesOf(result)).toMatchObject({ separators: TWO, named: TWO });
+		});
 	});
 });
