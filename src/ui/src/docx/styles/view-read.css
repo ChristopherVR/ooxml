@@ -60,6 +60,8 @@
 	justify-content: center;
 	gap: 0.5rem;
 	padding: 0.5rem;
+	-webkit-user-select: none;
+	user-select: none;
 }
 .dve-reader-controls button {
 	padding: 0.25rem 0.6rem;

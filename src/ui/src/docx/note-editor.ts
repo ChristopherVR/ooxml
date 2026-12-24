@@ -1,7 +1,6 @@
 import type { Block, Note, Paragraph, TextRun } from 'ooxml-core/docx';
 import { anchorsCurrent, paragraphAnchors, type TextAnchor } from 'ooxml-core/docx/ui';
-import { translateUiText } from './localization';
-import { openBlocksEditor, type InlineEditorOptions } from './header-footer-editor';
+import { hintEditing, openBlocksEditor, type InlineEditorOptions } from './header-footer-editor';
 import type { NoteKind } from './note-commands';
 
 export interface NoteEditingOptions {
@@ -72,7 +71,11 @@ export function attachNoteEditing(root: HTMLElement, options: NoteEditingOptions
 		if (kind !== 'footnote' && kind !== 'endnote') continue;
 		const body = item.querySelector<HTMLElement>('.dve-note-body');
 		if (!body) continue;
-		item.title = translateUiText(root, 'Double-click to edit');
+		const canEdit = () => {
+			const note = options.note(kind, id);
+			return !!note && options.editable(note.blocks);
+		};
+		hintEditing(root, item, canEdit);
 		item.addEventListener('dblclick', () => {
 			if (item.classList.contains('dve-header-footer-editing')) return;
 			const note = options.note(kind, id);

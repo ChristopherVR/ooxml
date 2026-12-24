@@ -61,6 +61,19 @@ export interface HeaderFooterEditingOptions {
 }
 
 /**
+ * Offers the double-click in a tooltip only while it edits. Viewing mode and protection can change
+ * without a new preview, so it is decided again whenever the pointer arrives.
+ */
+export function hintEditing(root: HTMLElement, element: HTMLElement, canEdit: () => boolean): void {
+	const update = () => {
+		if (canEdit()) element.title = translateUiText(root, 'Double-click to edit');
+		else element.removeAttribute('title');
+	};
+	update();
+	element.addEventListener('pointerenter', update);
+}
+
+/**
  * Word-style header/footer editing on the continuous surface: double-click a header or footer
  * slot to edit it in place; Escape or moving focus elsewhere returns to the read-only preview.
  */
@@ -72,7 +85,10 @@ export function attachHeaderFooterEditing(
 		const name = slot.dataset.slot as HeaderFooterSlotName | undefined;
 		const body = slot.querySelector<HTMLElement>('.dve-header-footer-body');
 		if (!name || !body) continue;
-		slot.title = translateUiText(root, 'Double-click to edit');
+		hintEditing(root, slot, () => {
+			const content = options.content(name);
+			return !!content && options.editable(content.blocks);
+		});
 		slot.addEventListener('dblclick', () => {
 			if (slot.classList.contains('dve-header-footer-editing')) return;
 			const content = options.content(name);
