@@ -78,6 +78,7 @@ export class ArrayAreas {
 			before.kind === 'sheet' ||
 			before.kind === 'workbook' ||
 			before.kind === 'shift' ||
+			before.kind === 'insert' ||
 			before.kind === 'refs' ||
 			before.kind === 'sheetList'
 		)

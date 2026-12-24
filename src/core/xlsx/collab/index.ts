@@ -31,3 +31,9 @@ export { sharedStyleKey } from './styles';
 export type { WriteScope } from './write';
 export { mergeWorkbookSnapshots } from './merge-lazy';
 export { WORKBOOK_PLACE_NAMES, type WorkbookPlaceName } from './merge-place-names';
+export {
+	loadWorkbookAdopter,
+	type AdoptOptions,
+	type SheetShifts,
+	type WorkbookAdopter,
+} from './live-lazy';

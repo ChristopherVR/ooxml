@@ -91,6 +91,12 @@ export class SheetSelections {
 		}
 	}
 
+	/** The cells of `sheet` moved: `move` tells where what it remembers is now. */
+	follow(sheet: Worksheet, move: (selection: Selection) => Selection): void {
+		const saved = this.saved.get(sheet);
+		if (saved) this.remember(sheet, move(saved));
+	}
+
 	/** The remembered selection of a sheet, else the one saved in the file, else A1. */
 	restore(index: number, workbook: Workbook | undefined): Selection {
 		const sheet = workbook?.sheets[index];

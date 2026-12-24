@@ -743,7 +743,8 @@ export function createEditSession(
 					const change = changeDefaultViews(ctx, apply, () => {
 						moved = true;
 					});
-					if (change) history.afterExternal(change.structural ? undefined : change.cells);
+					if (change?.follow) history.follow(change.follow);
+					else if (change) history.afterExternal(change.structural ? undefined : change.cells);
 					return change;
 				} catch (error) {
 					// A host can report failure after it already applied part of a patch.
