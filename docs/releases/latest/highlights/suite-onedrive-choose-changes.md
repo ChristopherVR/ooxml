@@ -1,15 +1,17 @@
 ---
-title: Settle OneDrive conflicts one change at a time
+title: Choose a version when two people change the same thing
 product: suite
-date: 2026-12-24
+date: 2026-12-25
 ---
 
-When you and someone else change the same thing in a file on OneDrive, Save no longer makes you pick
-one whole file. **Choose for each change** lists every paragraph, cell or object that both of you
-changed, shows it before and after, and lets you take your version of one and theirs of the next.
-Everything else you both did is kept.
+When someone else saved the OneDrive file you have open, Word, Excel, PowerPoint and Visio combine
+both sets of changes and show you the result. If you both changed the same thing, a dialog shows both
+versions side by side and you pick one for each: a paragraph, a table, a chart, a sheet or the rows
+somebody moved, a slide, a shape or a whole page. Everything else you both did is kept, and nothing is
+written until you decide. You can also save a copy, open the latest version or keep editing.
 
-![The list of overlapping changes with Mine or Theirs for each](../assets/onedrive-choose-changes.webp)
+![A paragraph both versions changed, with the text before, my changes and changes by others](../assets/onedrive-choose-changes.webp)
 
-It works for Word, Excel and PowerPoint files, and for the text of Visio shapes. When a change cannot
-be separated safely, the choices for the whole file are still there.
+The dialog is the same in the Office app and in the standalone editors of every framework, in English,
+French, Spanish, German, Chinese, Japanese and Korean. A signed file, or one that was saved in another
+format in the meantime, can still only be taken as a whole.
