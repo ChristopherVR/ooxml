@@ -349,7 +349,9 @@ one without a choice, checks that nothing in the result leads nowhere.
 
 Each slide stays in one section of a presentation. If both versions moved slides between sections in a
 way that does not fit together, such as two neighbouring slides across one boundary in opposite
-directions, the merge asks whose sections to take.
+directions, the merge asks whose sections to take. It names every section that the choice changes, and
+shows the slides of each by the numbers they had in the opened file, so that a changed order is seen.
+Everything outside these sections keeps the changes of both versions.
 
 Excel compares the workbook entry by
 entry: cells, notes, tables, rules, names and settings, and each drawing layer, PivotTable, slicer or
@@ -363,12 +365,14 @@ masters, styles and layers that both added get numbers and names of their own, a
 added alike is kept once. The value and the formula of a cell go together. Window settings,
 thumbnails, view positions and statistics are not edits: one version's are taken without asking. An
 ID that one version freed and gave to another shape is recognised by its name, kind and place; a new
-shape that has all of these in common with the deleted one counts as an edit of it. A page is recognised
-by its name and shapes, a master by its base ID and a style by its name: if one version replaced a page
-that the other drew on, the merge asks whether to keep the old page beside the new one, and a page
-that was only renamed stays the same page. After the merge,
-connectors are laid out again when the two versions moved different shapes they are glued to; one
-that the editor cannot lay out keeps the path of one version until a shape of it is moved.
+shape that has all of these in common with the deleted one counts as an edit of it. A page is
+recognised by its name and shapes, a master by its base ID and a style by its name: if one version
+replaced a page that the other drew on, the merge asks whether to keep the old page beside the new
+one, and a page that was only renamed stays the same page. If two pages, masters or styles end up
+with one name, the added one gets a number after its name (one of the two when both versions renamed
+or added one), and the formulas and links that name it follow. After the merge, connectors are laid
+out again when the two versions moved different shapes they are glued to; one that the editor cannot
+lay out keeps the path of one version until a shape of it is moved.
 
 These files are snapshots, so no merge reconstructs a missing real-time CRDT operation history.
 

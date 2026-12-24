@@ -69,23 +69,33 @@ An item here works within the scope it describes. It is not a claim of Office pa
       merged by the final code (every case with one side, the other and mixed choices) opened in Word,
       Excel, PowerPoint and Visio on 2026-12-25 without an error or a repair.
 
-- [x] **P3** Rare cases of a combined OneDrive save. PowerPoint: when both versions move slides across
-      one section boundary, sections that fit the merged order of the slides are combined, and otherwise
-      the merge asks and names the sections. Visio: a page, master or style that has the ID of a deleted
-      one counts as a new one, so what the other version drew on the old page never lands on it; the
-      merge asks whether to keep the old page. A rename stays a rename. Word: when both versions add the
-      first footnote or endnote, the file has one set of separators, which the settings name; two
-      versions of a separator that someone formatted are a question. Excel: drawing relationships and the
-      parts behind them are matched by what they lead to and what uses them, so numbering them anew, or
-      sharing one relationship or picture, is no change. Limits: a new Visio page counts as the deleted
-      one when it has the same name, or when it is empty and the old page was empty with an automatic
-      name; only the highest freed page IDs are checked. An Excel drawing whose XML another program wrote
-      in another form still counts as changed. Evidence: `src/core/pptx/__tests__/merge-sections.test.ts`,
+- [x] **P3** Rare cases of a combined OneDrive save. PowerPoint: when both versions move
+      slides across one section boundary, sections that fit the merged order of the slides are
+      combined, and otherwise the merge asks and names every section that the choice changes; the
+      other sections keep what both versions did. Visio: a page, master or style that has the ID of
+      a deleted one counts as a new one, so what the other version drew on the old page never lands
+      on it; the merge asks whether to keep the old page. A rename stays a rename. Two pages,
+      masters or styles never get one name: the added one is numbered (one of them, when both
+      versions renamed or added one), and formulas and links that name it follow. Word: when both
+      versions add the first footnote or endnote, the file has one set of separators, which the
+      settings name; two versions of a separator that someone formatted are a question. Notes that
+      Word numbered anew are paired by their paragraph and text. Excel: drawing relationships and
+      the parts behind them are matched by what they lead to and what uses them, so numbering them
+      anew, or sharing one relationship or picture, is no change. Limits: a new Visio page counts as
+      the deleted one when it has the same name, or when it is empty and the old page was empty with
+      an automatic name, so a blank page added under the name and ID of a deleted one is dropped
+      without a question when the other version deleted that page too; only the highest freed page
+      IDs are checked. A page name that a field shows in the text of a shape is the old one until
+      the field is updated. Word notes with the same text, without paragraph ids, whose order does
+      not tell them apart count as new ones, so the merge may ask about the text that refers to
+      them. An Excel drawing whose XML another program wrote in another form still counts as
+      changed. Evidence: `src/core/pptx/__tests__/merge-sections.test.ts`,
       `src/core/visio/collab/merge-pages.test.ts`, `src/core/docx/merge-separators.test.ts`,
       `src/core/xlsx/collab/merge-drawings.test.ts` (both sides swapped); two merges of files with
-      footnotes that Word saved, two of a deck with sections and six of workbooks with drawings opened in
-      Word, PowerPoint and Excel on 2026-12-25 without an error, with the expected notes, sections and
-      number of objects. No merged Visio file was opened in Visio for this.
+      footnotes that Word saved, two of a deck with sections and six of workbooks with drawings
+      opened in Word, PowerPoint and Excel on 2026-12-25 without an error, with the expected notes,
+      sections and number of objects. That was before the last changes to names, sections and
+      separators, which only the tests cover. No merged Visio file was opened in Visio for this.
 
 - [x] **P2** The opt-in cards look (`data-office-look="cards"`, the suite's Simple view) is even across
       the four editors. In PowerPoint every Format pane row shares two columns and one field size in all
