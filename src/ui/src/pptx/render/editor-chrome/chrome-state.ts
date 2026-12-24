@@ -9,8 +9,12 @@
  * names the wrappers instead (`data-pptx-body-slot`, `data-pptx-task-pane` and friends) and the
  * sheet selects on those attributes, which a DOM change below them does not invalidate.
  *
+ * It also names the side pane's field rows (`field-rows.ts`), which each binding writes its own way.
+ *
  * Every binding mounts the observer next to its copy of the chrome sheet (`EditorChromeStyle`).
  */
+
+import { nameFieldRows } from './field-rows';
 
 const EDITOR = '[data-pptx-editor-chrome]';
 const BODY = '[data-pptx-chrome="body"]';
@@ -21,6 +25,8 @@ const PANE_CONTENT = `${COMMENTS}, ${SELECTION}, ${ADD_IN}`;
 const INSPECTOR = '[data-pptx-inspector], [data-pptx-chrome="inspector"]';
 const CHROME_INSPECTOR = '[data-pptx-chrome="inspector"]';
 const VIEWPORT = '[data-pptx-viewport]';
+const NOTES = '[data-pptx-chrome="notes"]';
+const STATUS_BAR = 'pptx-ui-status-bar';
 const RIBBON = '[data-pptx-chrome="ribbon"]';
 const RIBBON_CONTENT = '[data-pptx-chrome="ribbon-content"]';
 const MANIFEST_TAB = 'pptx-ui-ribbon-tabs[data-manifest-tab-active]';
@@ -43,6 +49,8 @@ export const BODY_SLOT_ATTRIBUTE = 'data-pptx-body-slot';
 export const TASK_PANE_ATTRIBUTE = 'data-pptx-task-pane';
 /** On an element inside the body whose direct child is the slide viewport. */
 export const VIEWPORT_HOST_ATTRIBUTE = 'data-pptx-viewport-host';
+/** On the notes, or the body without notes, when no status bar follows (a host can hide it). */
+export const LAST_REGION_ATTRIBUTE = 'data-pptx-last-region';
 /** On the ribbon while an add-in's own tab is selected. */
 export const MANIFEST_TAB_ATTRIBUTE = 'data-pptx-manifest-tab-active';
 /** On a ribbon content row that holds the Home tab's Font group. */
@@ -148,6 +156,13 @@ function syncBody(body: Element, writer: AttributeWriter): void {
 /** Recompute every chrome state attribute under `root`. */
 function syncEditorChromeState(root: Element, writer: AttributeWriter): void {
 	for (const body of root.querySelectorAll(BODY)) syncBody(body, writer);
+	if (!root.querySelector(STATUS_BAR)) {
+		const last = root.querySelector(NOTES) ?? root.querySelector(BODY);
+		if (last) writer.set(last, LAST_REGION_ATTRIBUTE, 'true');
+	}
+	for (const inspector of root.querySelectorAll(CHROME_INSPECTOR)) {
+		nameFieldRows(inspector, (element, name, value) => writer.set(element, name, value));
+	}
 	for (const ribbon of root.querySelectorAll(RIBBON)) {
 		if (ribbon.querySelector(MANIFEST_TAB)) writer.set(ribbon, MANIFEST_TAB_ATTRIBUTE, 'true');
 	}

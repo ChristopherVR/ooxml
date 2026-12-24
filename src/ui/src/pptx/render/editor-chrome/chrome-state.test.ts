@@ -53,6 +53,32 @@ describe('editor chrome state attributes', () => {
 		expect($('[data-pptx-chrome="body"]').hasAttribute('data-pptx-task-pane')).toBe(false);
 	});
 
+	it('names the last region while no status bar follows it', async () => {
+		const { host, $ } = mount(SHELL);
+		const last = () =>
+			host.querySelector('[data-pptx-last-region]')?.getAttribute('data-pptx-chrome');
+		expect(last()).toBe('body');
+		$('[data-pptx-chrome="body"]').insertAdjacentHTML(
+			'afterend',
+			'<div data-pptx-chrome="notes"></div>',
+		);
+		await flush();
+		expect(last()).toBe('notes');
+		host.append(document.createElement('pptx-ui-status-bar'));
+		await flush();
+		expect(last()).toBeUndefined();
+	});
+
+	it('names the field rows of the side pane as they come and go', async () => {
+		const { $ } = mount(SHELL);
+		$('#inspector').innerHTML = '<div><label id="size"><span>Size</span><input></label></div>';
+		await flush();
+		expect($('#size').getAttribute('data-pptx-field-row')).toBe('field');
+		$('#size input').remove();
+		await flush();
+		expect($('#size').hasAttribute('data-pptx-field-row')).toBe(false);
+	});
+
 	it('hides the inspector and its splitter while a task pane is open, and restores them', async () => {
 		const { $, display } = mount(SHELL);
 		expect(display($('#inspector'))).toBeUndefined();

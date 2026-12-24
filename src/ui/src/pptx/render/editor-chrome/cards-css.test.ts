@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { EDITOR_CHROME_CSS } from './index';
 import { EDITOR_CARDS_CSS } from './cards-css';
+import { nameFieldRows } from './field-rows';
 
 afterEach(() => {
 	document.body.replaceChildren();
@@ -83,20 +84,25 @@ describe('cards look stylesheet', () => {
 		expect(value('#button', 'background')).toBeUndefined();
 	});
 
-	it('lines the controls of caption rows up in a second column', () => {
+	it('lays every named field row out in the same two columns', () => {
 		const { host, value } = mount('self');
 		host.querySelector('[data-pptx-chrome="inspector"]')!.insertAdjacentHTML(
 			'beforeend',
-			`<label class="flex items-center gap-2"><span>A</span><input id="vue" type="text"></label>
-			<label class="pptxv-field pptxv-field-select"><span class="pptxv-field-label">B</span><pptx-ui-select id="vanilla"></pptx-ui-select></label>
-			<label class="flex items-center gap-2"><span>C</span><input id="check" type="checkbox"></label>
-			<div class="flex items-center gap-2"><span>D</span><input id="pair" type="number"><input type="number"></div>
-			<label class="flex flex-col"><span>E</span><input id="stacked" type="text"></label>`,
+			`<div id="rows"><label id="well"><span>A</span><input id="color" type="color"></label>
+			<div id="pair"><span>B</span><input id="first" type="text"><input id="second" type="number"></div>
+			<label id="check"><input type="checkbox">C</label></div>`,
 		);
-		for (const control of ['#vue', '#vanilla'])
-			expect(value(control, 'margin-inline-start')).toBe('auto');
-		for (const control of ['#check', '#pair', '#stacked'])
-			expect(value(control, 'margin-inline-start')).toBeUndefined();
+		expect(value('#well', 'grid-template-columns')).toBeUndefined();
+		nameFieldRows(host.querySelector('[data-pptx-chrome="inspector"]')!, (element, name, set) =>
+			element.setAttribute(name, set),
+		);
+		const columns = value('#well', 'grid-template-columns');
+		expect(columns).toMatch(/^40% minmax\(0(px)?, 1fr\)/);
+		expect(value('#pair', 'grid-template-columns')).toBe(columns);
+		expect(value('#check', 'grid-template-columns')).toBeUndefined();
+		expect(value('#color', 'height')).toBe('var(--office-pane-field-height, 32px)');
+		expect(value('#first', 'grid-column')).toBe(value('#color', 'grid-column'));
+		expect(value('#second', 'grid-column')).toBeUndefined();
 	});
 
 	it('keeps the palette: no literal colours outside the shadow fallback', () => {
