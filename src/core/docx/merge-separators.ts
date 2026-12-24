@@ -5,7 +5,7 @@
 import { VERSIONS, allElements, type PartGraph, type Version } from '../opc/merge-refs';
 import { writeRoot } from '../opc/merge-write';
 import { buildXml, elements } from '../xml/xml';
-import { SESSION, word } from './merge-options';
+import { SESSION, WORD_2010, word } from './merge-options';
 import { insertSetting } from './settings';
 
 const SETTINGS = 'word/settings.xml';
@@ -45,9 +45,32 @@ function contentOf(entry: Element): string {
 	return buildXml(copy);
 }
 const PLAIN = new Set(['p', 'pPr', 'spacing', 'r', 'separator', 'continuationSeparator']);
+/** The spacing that programs give a separator. */
+const SPACING: Readonly<Record<string, string>> = { after: '0', line: '240', lineRule: 'auto' };
+const LINES = new Set(['separator', 'continuationSeparator']);
 /** Whether a separator is as a program writes it, not as someone has changed it. */
-const isPlain = (note: Element) =>
-	elements(note).every((child) => allElements(child).every((node) => PLAIN.has(node.localName)));
+function isPlain(note: Element): boolean {
+	const nodes = elements(note).flatMap((child) => allElements(child));
+	const names = (list: ReadonlySet<string>) =>
+		nodes.map((node) => node.localName).filter((name) => list.has(name));
+	const type = separatorType(note) ?? '';
+	return (
+		names(new Set(['p'])).length === 1 &&
+		names(LINES).join() === (LINES.has(type) ? type : '') &&
+		nodes.every(
+			(node) =>
+				word(node) &&
+				PLAIN.has(node.localName) &&
+				Array.from(node.attributes).every(
+					({ localName, name, value }) =>
+						name.startsWith('xmlns') ||
+						SESSION.test(localName) ||
+						localName === 'paraId' ||
+						(node.localName === 'spacing' && SPACING[localName] === value),
+				),
+		)
+	);
+}
 
 /** Gives entries that differ only in who saved them, or in which program wrote them, one content. */
 function align(
@@ -78,6 +101,24 @@ function align(
 		if (buildXml(a) === buildXml(b)) return 'same';
 		return contentOf(a) === contentOf(b) ? 'alike' : undefined;
 	};
+	// Word gives the paragraph of a separator another id whenever it saves: it is still that one.
+	const paragraphs = (entry: Element) =>
+		elements(entry).filter((node) => word(node) && node.localName === 'p');
+	const alignParagraph = (version: 1 | 2, entry: Element, other: Element) => {
+		const [[own, ...more], [first, ...others]] = [paragraphs(entry), paragraphs(other)];
+		if (!own || !first || more.length || others.length) return;
+		const id = first.getAttributeNodeNS(WORD_2010, 'paraId');
+		if (own.getAttributeNS(WORD_2010, 'paraId') === (id?.value ?? '')) return;
+		if (id) own.setAttributeNS(WORD_2010, id.name, id.value);
+		else own.removeAttributeNS(WORD_2010, 'paraId');
+		graph.versions[version].changed.add(graph.path(version, part)!);
+	};
+	if (isOurs)
+		for (const version of [1, 2] as const)
+			for (const [id, entry] of lists[version]!) {
+				const other = base.get(id) ?? (version === 2 ? mine!.get(id) : undefined);
+				if (other) alignParagraph(version, entry, other);
+			}
 	for (const version of [1, 2] as const)
 		for (const [id, entry] of lists[version]!) {
 			const old = base.get(id);

@@ -5,12 +5,12 @@
 import { digestText } from '../opc/merge-package';
 import { VERSIONS, allElements, type PartGraph, type Version } from '../opc/merge-refs';
 import type { MergeRun } from '../opc/merge-graph';
-import { MERGED, STATE } from '../xml/merge-overlap-content';
+import { STATE } from '../xml/merge-overlap-content';
 import { buildXml, elements } from '../xml/xml';
-import { word } from './merge-options';
+import { WORD_2010, entryState, word } from './merge-options';
+import { type EntryList, SEPARATOR, newIds } from './merge-entry-ids';
+import type { TextRefs } from './merge-pairs';
 import { alignEntries, separatorIds, separatorType, settleSettings } from './merge-separators';
-
-const WORD_2010 = 'http://schemas.microsoft.com/office/word/2010/wordml';
 
 interface EntryKind {
 	part: string;
@@ -83,9 +83,6 @@ const named = (root: Element, names: readonly string[]) =>
 const entriesOf = (root: Element, kind: EntryKind) =>
 	elements(root).filter((node) => word(node) && node.localName === kind.entry);
 
-/** Starts the identity of a separator: a part has one of each type, whatever its id. */
-const SEPARATOR = 'separator ';
-
 /** What tells that two entries are one although their ids differ. */
 function identity(entry: Element, kind: EntryKind): string {
 	const type = kind.isText && separatorType(entry);
@@ -97,57 +94,59 @@ function identity(entry: Element, kind: EntryKind): string {
 	return buildXml(copy);
 }
 
-/** The new ids of the entries of one version: those of the base, and unused ones for new entries. */
-function newIds(
-	kind: EntryKind,
-	base: ReadonlyMap<string, string>,
-	own: ReadonlyMap<string, string>,
-	taken: Map<string, string>,
-): Map<string, string> {
-	const ids = new Map<string, string>();
-	const left = new Set(base.keys());
-	const pair = (id: string, to: string | undefined) => {
-		if (to === undefined || !left.has(to)) return;
-		ids.set(id, to);
-		left.delete(to);
-	};
-	for (const [id, key] of own) if (base.get(id) === key) pair(id, id);
-	const byKey = new Map<string, string[]>();
-	for (const id of [...left].reverse()) {
-		const list = byKey.get(base.get(id)!);
-		if (list) list.push(id);
-		else byKey.set(base.get(id)!, [id]);
-	}
-	for (const [id, key] of own) if (!ids.has(id)) pair(id, byKey.get(key)?.pop());
-	// The same id with other content: edited, unless it says that it is something else.
-	const isKnown = (key: string) =>
-		kind.isText && (key.startsWith('paragraph ') || key.startsWith(SEPARATOR));
-	for (const [id, key] of own)
-		if (!ids.has(id) && !isKnown(key) && !base.get(id)?.startsWith(SEPARATOR)) pair(id, id);
-	// A separator that the other version added too.
-	const given = new Set(ids.values());
-	const added = new Map([...taken].filter(([id]) => !base.has(id)).map(([id, key]) => [key, id]));
-	for (const [id, key] of own) {
-		const other = !ids.has(id) && key.startsWith(SEPARATOR) ? added.get(key) : undefined;
-		if (other === undefined || given.has(other)) continue;
-		ids.set(id, other);
-		given.add(other);
-	}
-	let next = Math.max(0, ...[...taken.keys(), ...own.keys()].map(Number).filter(Number.isFinite));
-	for (const [id, key] of own) {
-		if (ids.has(id)) continue;
-		const free = taken.has(id) && taken.get(id) !== key ? String(++next) : id;
-		ids.set(id, free);
-		taken.set(free, key);
-	}
-	return ids;
-}
-
 const docsOf = (graph: PartGraph, version: Version) =>
 	graph
 		.merged()
 		.flatMap((logical) => (logical.startsWith('word/') ? [graph.path(version, logical)] : []))
 		.filter((path) => path !== undefined);
+
+/** The entries that the text of a version refers to, each with the paragraph that first does. */
+function textRefs(graph: PartGraph, version: Version, kind: EntryKind): Omit<EntryList, 'entries'> {
+	const order = new Map<string, string>();
+	const unique = new Set<string>();
+	const spots = new Map<string, string>();
+	for (const logical of graph.merged()) {
+		const path = STORY.test(logical) ? graph.path(version, logical) : undefined;
+		if (path === undefined || !graph.versions[version].has(path)) continue;
+		const root = graph.versions[version].doc(path).documentElement;
+		const paragraphs = named(root, ['p']);
+		const counts = new Map<string, number>();
+		for (const { textContent: text } of paragraphs)
+			counts.set(text ?? '', (counts.get(text ?? '') ?? 0) + 1);
+		for (const paragraph of paragraphs) {
+			const text = paragraph.textContent ?? '';
+			const place = text.trim() && counts.get(text) === 1 ? `${logical} ${text}` : '';
+			if (place) unique.add(place);
+			let offset = 0;
+			const refs: [id: string, at: number][] = [];
+			for (const node of allElements(paragraph)) {
+				if (node.localName === 't') offset += node.textContent?.length ?? 0;
+				if (!word(node) || node.localName !== kind.refs[0]) continue;
+				const id = get(node, kind.refId);
+				if (id !== undefined) refs.push([id, offset]);
+			}
+			const places = refs.map(([, at]) => at).join();
+			for (const [index, [id]] of refs.entries()) {
+				if (order.has(id)) continue;
+				order.set(id, place);
+				if (place) spots.set(id, `\n${place}\n${places} ${index}`);
+			}
+		}
+	}
+	return { text: { order, paragraphs: unique }, spots };
+}
+/** The definitions of lists in the order in which the text uses them. */
+function definitionRefs(graph: PartGraph, version: Version, lists: Element): TextRefs {
+	const order = new Map<string, string>();
+	const nums = new Map(entriesOf(lists, NUM).map((node) => [get(node, NUM.id), node]));
+	const { text } = textRefs(graph, version, NUM);
+	for (const [id, place] of text.order) {
+		const used = nums.get(id) && named(nums.get(id)!, ABSTRACT.refs)[0];
+		const definition = used && get(used, ABSTRACT.refId);
+		if (definition !== undefined && !order.has(definition)) order.set(definition, place);
+	}
+	return { order, paragraphs: text.paragraphs };
+}
 
 /** Gives equal notes, comments and lists one id in all versions, and different ones never one. */
 export function settleEntryIds(graph: PartGraph): void {
@@ -156,14 +155,17 @@ export function settleEntryIds(graph: PartGraph): void {
 		const lists = VERSIONS.map((version) => {
 			const path = graph.path(version, pathOf(kind.part));
 			const root = path && graph.versions[version].doc(path).documentElement;
-			return new Map(
+			const entries = new Map(
 				(root ? entriesOf(root, kind) : []).map((entry) => [
 					get(entry, kind.id) ?? '',
 					identity(entry, kind),
 				]),
 			);
+			return kind === ABSTRACT && root
+				? { entries, text: definitionRefs(graph, version, root), spots: new Map() }
+				: { entries, ...textRefs(graph, version, kind) };
 		});
-		const taken = new Map(lists[0]);
+		const taken = new Map(lists[0]!.entries);
 		for (const version of [1, 2] as const) {
 			const ids = newIds(kind, lists[0]!, lists[version]!, taken);
 			if ([...ids].every(([from, to]) => from === to)) continue;
@@ -198,10 +200,10 @@ export function markEntries(graph: PartGraph): void {
 			const path = graph.path(version, pathOf(kind.part));
 			if (!path) continue;
 			const states = new Map(
-				entriesOf(graph.versions[version].doc(path).documentElement, kind).map((entry) => [
-					get(entry, kind.id),
-					`${MERGED}${digestText(buildXml(entry))}`,
-				]),
+				entriesOf(graph.versions[version].doc(path).documentElement, kind).map((entry) => {
+					const id = get(entry, kind.id);
+					return [id, entryState(id ?? '', digestText(buildXml(entry)))];
+				}),
 			);
 			for (const story of docsOf(graph, version))
 				for (const node of named(graph.versions[version].doc(story).documentElement, [

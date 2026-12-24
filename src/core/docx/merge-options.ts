@@ -1,6 +1,6 @@
 // How the XML of a Word part is merged: what has an identity, which lists and property groups there
 // are, and in which order the schema wants them.
-import { mergeState } from '../xml/merge-overlap-content';
+import { MERGED, STATE, mergeState } from '../xml/merge-overlap-content';
 import { guardItems } from '../xml/merge-items';
 import type { XmlMergeOptions } from '../xml/merge-three-way';
 import { NS } from '../xml/namespaces';
@@ -9,7 +9,7 @@ import { RPR_ORDER, SECTPR_ORDER } from './element-order';
 import { PPR_ORDER } from './tab-stops';
 import { CELL_BORDER_ORDER, CELL_ORDER, ROW_ORDER, TABLE_ORDER } from './write-table-properties';
 
-const WORD_2010 = 'http://schemas.microsoft.com/office/word/2010/wordml';
+export const WORD_2010 = 'http://schemas.microsoft.com/office/word/2010/wordml';
 const POSITIONAL = new Set([
 	'body',
 	'p',
@@ -151,6 +151,15 @@ function separateIds(root: Element): void {
 /** Attributes that say which editing session wrote something; the version stored last wins. */
 export const SESSION = /^(?:rsid\w*|textId)$/u;
 
+/** The state of a reference to a note or comment: which one it is, and a digest of its text. */
+export const entryState = (id: string, digest: string): string =>
+	`${MERGED}${encodeURIComponent(id)}.${digest}`;
+/** A note that both versions changed is merged by itself, unless one put another in its place. */
+function stateOf(values: readonly (string | undefined)[]): string | undefined {
+	const [local, remote] = values.map((value) => value && /^m:([^.]*)\./u.exec(value)?.[1]);
+	return local === remote ? mergeState(STATE, values) : undefined;
+}
+
 export const wordMergeOptions: XmlMergeOptions = {
 	keyElement,
 	uniqueNames,
@@ -166,5 +175,5 @@ export const wordMergeOptions: XmlMergeOptions = {
 		(word(element) || normalizeNamespaceUri(element.namespaceURI ?? '') === NS.a) &&
 		element.localName === 't',
 	resolveAttribute: (name, [, local, remote]) =>
-		SESSION.test(name) ? (remote ?? local) : mergeState(name, [local, remote]),
+		SESSION.test(name) ? (remote ?? local) : name === STATE ? stateOf([local, remote]) : undefined,
 };

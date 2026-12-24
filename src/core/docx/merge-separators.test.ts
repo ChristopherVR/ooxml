@@ -283,6 +283,25 @@ describe('the separators of footnotes and endnotes', () => {
 		}
 	});
 
+	it('are one when both changed them and Word gave their paragraphs other ids', async () => {
+		const path = 'word/footnotes.xml';
+		const session = '00AA0001';
+		const line = '<w:jc w:val="right"/>';
+		const zip = await JSZip.loadAsync(await docx({ session, footnotes: { 1: 'One' } }));
+		const plain = await zip.file(path)!.async('string');
+		zip.file(path, plain.replace('<w:r><w:separator/></w:r>', ''));
+		const none = await zip.generateAsync({ type: 'uint8array' });
+		const base = await docx({ session: '00CC0003', hasParts: true });
+		await bothWays([base, none, await docx({ session, line, hasParts: true })], async (result) => {
+			if (result.status !== 'merged') return expect(result.overlaps?.length).toBeGreaterThan(0);
+			const { file } = await notesOf(result);
+			const [separator] = named(file.doc(path), 'footnote');
+			expect(named(separator!, 'p')).toHaveLength(1);
+			expect(named(separator!, 'jc')).toHaveLength(1);
+			expect(named(separator!, 'separator')).toHaveLength(0);
+		});
+	});
+
 	it('stay when one version removed its notes with their part', async () => {
 		await bothWays(
 			[
@@ -342,5 +361,86 @@ describe('the separators of footnotes and endnotes', () => {
 			if (result.status !== 'merged') return expect(result.overlaps?.length).toBeGreaterThan(0);
 			expect(await notesOf(result)).toMatchObject({ separators: TWO, named: TWO });
 		});
+	});
+
+	it.each([
+		['its space', (xml: string) => xml.replace('w:after="0"', 'w:after="400"'), 'w:after="400"'],
+		['no line', (xml: string) => xml.replace('<w:r><w:separator/></w:r>', ''), undefined],
+		['another line', (xml: string) => xml.replace(/<w:p><w:pPr>/u, '<w:p/>$&'), '<w:p/>'],
+	] as const)('are as one version changed them: %s', async (_name, change, mark) => {
+		const path = 'word/footnotes.xml';
+		const zip = await JSZip.loadAsync(await docx({ footnotes: { 1: 'One' } }));
+		const plain = await zip.file(path)!.async('string');
+		zip.file(path, change(plain));
+		expect(await zip.file(path)!.async('string')).not.toBe(plain);
+		const mine = await zip.generateAsync({ type: 'uint8array' });
+		const theirs = await docx({ session: '00BB0002', footnotes: { 2: 'Two' } });
+		await bothWays([await docx(), mine, theirs], async (result) => {
+			const { file, separators } = await notesOf(result);
+			expect(separators).toEqual(TWO);
+			const xml = await file.zip.file(path)!.async('string');
+			if (mark) expect(xml).toContain(mark);
+			else expect(xml).not.toContain('<w:separator/>');
+		});
+	});
+});
+
+describe('notes that say the same', () => {
+	/** The notes after each paragraph, or that the merge asks. */
+	const both = async (base: Version, one: Version, other: Version, kind: Note) => {
+		const found: (string[] | 'asks')[] = [];
+		await bothWays([await docx(base), await docx(one), await docx(other)], async (result) => {
+			found.push(result.status === 'merged' ? (await notesOf(result, kind)).texts : 'asks');
+			if (result.status !== 'merged') expect(result.overlaps?.length).toBeGreaterThan(0);
+		});
+		expect(found[0]).toEqual(found[1]);
+		return found[0];
+	};
+	const kinds = ['footnote', 'endnote'] as const;
+
+	it.each(kinds)(
+		'keep an edit of one when the other goes and the %ss are renumbered',
+		async (kind) => {
+			const notes = (texts: Record<number, string>) => ({ [`${kind}s`]: texts });
+			// In both versions the second is gone.
+			expect(
+				await both(
+					notes({ 1: 'Ibid.', 3: 'Ibid.' }),
+					notes({ 1: 'Edited' }),
+					{ separators: [0, 1], ...notes({ 1: 'Ibid.' }) },
+					kind,
+				),
+			).toEqual(['Edited', '', '']);
+			// The first is gone, and the second has its number now.
+			expect(
+				await both(
+					notes({ 1: 'Ibid.', 3: 'Ibid.' }),
+					notes({ 1: 'Ibid.', 3: 'Edited' }),
+					notes({ 3: 'Ibid.' }),
+					kind,
+				),
+			).toEqual(['', '', 'Edited']);
+			// Each deleted what the other changed.
+			expect(
+				await both(
+					notes({ 1: 'Ibid.', 2: 'Ibid.', 3: 'Ibid.' }),
+					notes({ 1: 'Edited', 3: 'Ibid.' }),
+					notes({ 2: 'Ibid.', 3: 'Ibid.' }),
+					kind,
+				),
+			).toBe('asks');
+		},
+	);
+
+	it.each(kinds)('are two when both add an %s with one text and one number', async (kind) => {
+		const notes = (texts: Record<number, string>) => ({ [`${kind}s`]: texts });
+		expect(
+			await both(
+				notes({ 2: 'Ibid.' }),
+				notes({ 1: 'Ibid.', 2: 'Ibid.' }),
+				notes({ 2: 'Ibid.', 3: 'Ibid.' }),
+				kind,
+			),
+		).toEqual(['Ibid.', 'Ibid.', 'Ibid.']);
 	});
 });
