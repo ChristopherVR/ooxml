@@ -2,7 +2,9 @@ import { XmlObject } from '../../types';
 import type { PptxThemePartSchemes } from '../../types';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeThemeRefResolution';
 import { parseTheme } from '../../../../drawingml/theme';
+import { normalizeStrictMarkup } from '../../../../opc/strict-markup';
 import { NS, parseXml, type XmlElement } from '../../../../xml/index';
+import { decimalPercentages } from '../../builders/sdk/match-conformance';
 import type { DrawingTheme } from '../../../../drawingml/theme-model';
 import {
 	colorSchemeFromMap,
@@ -106,7 +108,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	 */
 	protected readDrawingThemeRoot(themeXml: string): XmlElement | undefined {
 		try {
-			const root = parseXml(themeXml, { label: 'PPTX theme' }).documentElement;
+			const source = themeXml.includes('/ooxml/')
+				? decimalPercentages(normalizeStrictMarkup(themeXml))
+				: themeXml;
+			const root = parseXml(source, { label: 'PPTX theme' }).documentElement;
 			if (root.localName === 'theme' && root.namespaceURI === NS.a) return root;
 		} catch {
 			// Fall through to the empty theme.

@@ -9,6 +9,7 @@
  * @module chart-part-repair
  */
 import { parseXml, type XmlElement } from '../../../xml/index';
+import { normalizeStrictMarkup } from '../../../opc/strict-markup';
 import {
 	parseChartSpace,
 	type ChartParseIssue,
@@ -16,6 +17,7 @@ import {
 	type ChartSpace,
 } from '../../../chart/index';
 import { readChartXmlSource, type ChartXmlSource } from '../../../chart/keep-source';
+import { decimalPercentages } from '../builders/sdk/match-conformance';
 
 /** The standard namespaces of the Office chart prefixes the repair may declare. */
 export const OFFICE_CHART_PREFIXES: Readonly<Record<string, string>> = {
@@ -90,7 +92,10 @@ export interface ChartPartModel {
 
 export function readOriginalChartPart(text: string): ChartXmlSource | undefined {
 	try {
-		return readChartXmlSource(text);
+		const source = text.includes('/ooxml/')
+			? decimalPercentages(normalizeStrictMarkup(text))
+			: text;
+		return readChartXmlSource(source);
 	} catch {
 		return undefined;
 	}

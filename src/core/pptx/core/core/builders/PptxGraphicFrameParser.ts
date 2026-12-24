@@ -732,7 +732,11 @@ export class PptxGraphicFrameParser implements IPptxGraphicFrameParser {
 		}
 
 		const uri = String(graphicData['@_uri'] || '').toLowerCase();
-		if (graphicData['a:tbl'] || uri.includes('/drawingml/2006/table')) {
+		if (
+			graphicData['a:tbl'] ||
+			uri.includes('/drawingml/2006/table') ||
+			uri.includes('/drawingml/table')
+		) {
 			return 'table';
 		}
 		// A ChartEx frame (waterfall, funnel, treemap, sunburst, histogram,
@@ -745,17 +749,24 @@ export class PptxGraphicFrameParser implements IPptxGraphicFrameParser {
 		if (
 			graphicData['c:chart'] ||
 			uri.includes('/drawingml/2006/chart') ||
+			uri.includes('/drawingml/chart') ||
 			uri.includes('/2014/chartex') ||
 			hasChartExPayload(graphicData)
 		) {
 			return 'chart';
 		}
-		if (graphicData['dgm:relIds'] || uri.includes('/drawingml/2006/diagram')) {
+		if (
+			graphicData['dgm:relIds'] ||
+			uri.includes('/drawingml/2006/diagram') ||
+			uri.includes('/drawingml/diagram')
+		) {
 			return 'smartArt';
 		}
 		if (
 			uri.includes('/presentationml/2006/ole') ||
+			uri.includes('/presentationml/ole') ||
 			uri.includes('/drawingml/2006/ole') ||
+			uri.includes('/drawingml/ole') ||
 			findOleObjPayload(graphicData)
 		) {
 			return 'ole';
@@ -766,7 +777,8 @@ export class PptxGraphicFrameParser implements IPptxGraphicFrameParser {
 			graphicData['a:wavAudioFile'] ||
 			graphicData['a:quickTimeFile'] ||
 			graphicData['a:audioCd'] ||
-			uri.includes('/drawingml/2006/media')
+			uri.includes('/drawingml/2006/media') ||
+			uri.includes('/drawingml/media')
 		) {
 			return 'media';
 		}

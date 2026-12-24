@@ -288,4 +288,79 @@ describe('strict conformance: load and re-save round-trip', () => {
 		expect(presXml).toContain('http://schemas.openxmlformats.org/presentationml/2006/main');
 		expect(presXml).not.toContain('http://purl.oclc.org/ooxml/presentationml/main');
 	});
+
+	it('reads custom theme colours, theme fonts, charts and percentage attributes from a Strict deck', async () => {
+		const { handler, data, createSlide } = await PresentationBuilder.create({
+			theme: {
+				name: 'StrictCustom',
+				colors: { accent1: '#123456', accent2: '#654321' },
+				fonts: { majorFont: 'Georgia', minorFont: 'Verdana' },
+			},
+		});
+		data.slides.push(
+			createSlide('Blank')
+				.addShape('rect', {
+					x: 40,
+					y: 40,
+					width: 240,
+					height: 120,
+					fill: {
+						type: 'gradient',
+						angle: 90,
+						stops: [
+							{ color: '#112233', position: 0 },
+							{ color: '#445566', position: 50 },
+							{ color: '#778899', position: 100 },
+						],
+					},
+				})
+				.addChart('bar', {
+					x: 300,
+					y: 40,
+					width: 360,
+					height: 220,
+					categories: ['Q1', 'Q2'],
+					series: [{ name: 'Sales', values: [12, 24] }],
+				})
+				.build(),
+		);
+		const strictBytes = await handler.save(data.slides, { conformance: 'strict' });
+		// Rewrite gradient stop positions to Strict percent form (`50%`) as Office writes them.
+		const zip = await JSZip.loadAsync(strictBytes);
+		const slide1 = (await zip.file('ppt/slides/slide1.xml')!.async('string'))
+			.replace('pos="50000"', 'pos="50%"')
+			.replace('pos="100000"', 'pos="100%"');
+		expect(slide1).toContain('pos="50%"');
+		zip.file('ppt/slides/slide1.xml', slide1);
+		const modifiedStrict = await zip.generateAsync({ type: 'uint8array' });
+
+		const reopened = new PptxHandler();
+		const loaded = await reopened.load(
+			modifiedStrict.buffer.slice(
+				modifiedStrict.byteOffset,
+				modifiedStrict.byteOffset + modifiedStrict.byteLength,
+			),
+		);
+
+		// Theme colours and fonts come from the Strict theme part, not Office defaults.
+		expect(loaded.theme?.colorScheme?.accent1?.toUpperCase()).toBe('#123456');
+		expect(loaded.theme?.colorScheme?.accent2?.toUpperCase()).toBe('#654321');
+		expect(loaded.theme?.fontScheme?.majorFont?.latin).toBe('Georgia');
+		expect(loaded.theme?.fontScheme?.minorFont?.latin).toBe('Verdana');
+
+		// Strict gradient stop percentage `50%` reads as 50 (not 0.05).
+		const shape = loaded.slides[0]!.elements.find((e) => e.type === 'shape');
+		expect(shape?.type).toBe('shape');
+		const stops = shape && 'shapeStyle' in shape ? shape.shapeStyle?.fillGradientStops : undefined;
+		expect(stops?.map((s) => s.position)).toEqual([0, 50, 100]);
+
+		// Strict chart part is recognised and parsed with its series and values.
+		const chart = loaded.slides[0]!.elements.find((e) => e.type === 'chart');
+		expect(chart?.type).toBe('chart');
+		if (chart?.type === 'chart') {
+			expect(chart.chartData?.categories).toEqual(['Q1', 'Q2']);
+			expect(chart.chartData?.series[0]?.name).toBe('Sales');
+			expect(chart.chartData?.series[0]?.values).toEqual([12, 24]);
+		}
+	});
 });

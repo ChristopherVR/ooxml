@@ -18,6 +18,7 @@
 
 import { XMLBuilder, XMLParser } from 'fast-xml-parser';
 import JSZip from 'jszip';
+import { decimalPercentages } from '../../builders/sdk/match-conformance';
 import type { ZipSaveSnapshot } from '../../../../opc/zip-save';
 import type { VbaDescriptor } from '../../../../opc/vba-part';
 import type { PptxVbaState } from './vba-project-state';
@@ -740,7 +741,11 @@ export class PptxHandlerRuntime {
 				get(target, prop, receiver) {
 					if (prop === 'parse') {
 						return function (xmlData: string, validationOption?: boolean) {
-							const result = target.parse(xmlData, validationOption ?? false);
+							const source =
+								typeof xmlData === 'string' && xmlData.includes('%')
+									? decimalPercentages(xmlData)
+									: xmlData;
+							const result = target.parse(source, validationOption ?? false);
 							if (typeof result === 'object' && result !== null) {
 								normalizeStrictXml(result as Record<string, unknown>);
 							}
