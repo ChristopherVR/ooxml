@@ -47,7 +47,7 @@
 		"package/ooxml-core/pdf": 44032,
 		"package/ooxml-core/pdf/write": 247808,
 		"package/ooxml-core/pptx": 1931264,
-		"package/ooxml-core/pptx/automation": 2092032,
+		"package/ooxml-core/pptx/automation": 2155520,
 		"package/ooxml-core/pptx/automation/object-model": 2073600,
 		"package/ooxml-core/pptx/automation/schemas": 136192,
 		"package/ooxml-core/pptx/cli": 1769472,
