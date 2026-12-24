@@ -118,6 +118,7 @@ export class ShapeSheetWindow {
 	/** Follows the drawing: another drawing closes the window, an edit reads the sheet again. */
 	render(state: ViewerState): void {
 		if (this.host.hidden || state.loading || state.edit.busy) return;
+		if (!this.#follow()) return this.close();
 		const locale = this.#ribbonLocale();
 		const editable = this.#canEdit(state);
 		if (!state.document || !state.edit.sourceAvailable || this.#replaced()) return this.close();
@@ -127,6 +128,14 @@ export class ShapeSheetWindow {
 			this.#locale = locale;
 			this.#draw();
 		}
+	}
+	/** Follows the shape to its new number in a version with the changes of others. */
+	#follow(): boolean {
+		const { renames } = this.controller;
+		if (!renames || !this.#target || !('pageId' in this.#target)) return true;
+		const now = renames(this.#target);
+		if (now) this.#target = { ...this.#target, ...now };
+		return !!now;
 	}
 	/** What a collaborator cannot give to another shape, unlike the shape's id. */
 	#key(): string | undefined {

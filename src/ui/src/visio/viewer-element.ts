@@ -37,6 +37,7 @@ import { applyKeyTips } from './ribbon-keytips';
 import { attachKeyTips } from '../controls-chrome';
 import { createPageTabs, createStatusBar, statusLanguage } from './status-bar';
 import { clearSaveNotice } from '../files/save-conflicts';
+import { deepActiveElement } from '../composed';
 import { clearNoticeBar, showNoticeBar } from '../notices/notice-bar';
 import { createSignatureChrome, type SignatureChrome } from '../notices/signature-chrome';
 import { createTitleBar, renderTitleBar } from './title-bar';
@@ -92,8 +93,14 @@ import {
 	normalizeVisioLocale,
 	translateRibbonText,
 } from './ribbon-locale';
-import type { CloudFileProvider, CloudOpenedFile, DocumentStorage } from 'ooxml-core/embedding';
-import { announceFileCommand } from './viewer-file-commands';
+import {
+	documentSaveReason,
+	type CloudFileProvider,
+	type CloudOpenedFile,
+	type DocumentStorage,
+} from 'ooxml-core/embedding';
+import { announceFileCommand, drawingSaveMeta, storageFileName } from './viewer-file-commands';
+import { ViewerLive } from './viewer-live';
 import { RecoverDialog } from '../files/recover-dialog';
 import { assertReplaceable } from '../files/content-replacement';
 import { wireTellMe } from './viewer-tell-me';
@@ -188,14 +195,7 @@ export class VisioViewerElement extends BaseElement {
 		this.#applyTabs();
 		this.#signatures.setActivatable(!this.#custom.resolved.fileHidden);
 		this.#backstage.refreshCustomization();
-		renderTitleBar(
-			this.#titleBar,
-			this.controller.state,
-			this.#fileName,
-			this.#profile.profile,
-			quickAccessShown(this.#behaviour, this.#custom.resolved),
-			this.#saveLabel,
-		);
+		this.#renderTitle();
 		// Commands that need a host service follow it.
 		this.#commands.render(this.controller.state);
 	}
@@ -234,6 +234,17 @@ export class VisioViewerElement extends BaseElement {
 	}
 	set storage(value: DocumentStorage | null | undefined) {
 		this.#storage = value ?? undefined;
+		this.#live.sync();
+	}
+	/**
+	 * AutoSave: whether the changes others store are shown while the drawing is open, and its own are
+	 * saved by themselves. Does what the switch in the title bar does, for a drawing whose storage
+	 * offers it (`storage.live`), and is remembered while that still loads. The next drawing starts
+	 * with it on. `live-status` tells how it goes.
+	 */
+	setLiveEnabled(isEnabled: boolean): void {
+		this.#assertAlive();
+		this.#live.setEnabled(isEnabled);
 	}
 	/**
 	 * Cloud places for File > Open (`ooxml-core/embedding` `CloudFileProvider`, for example
@@ -353,6 +364,12 @@ export class VisioViewerElement extends BaseElement {
 	#share: ViewerShare;
 	#shareUi: VisioShareUi;
 	#backstage: ViewerBackstage;
+	#live: ViewerLive;
+	#liveNotice: HTMLElement | undefined;
+	/** A stored drawing loads, whose storage is only known once it is open. */
+	#opening = false;
+	/** The storage has a file of the open drawing. A new one, or one of this device, has none yet. */
+	#hasFile = false;
 	#pointer: ViewerPointerGestures;
 	#sizePosition: ViewerSizePosition;
 	#inlineSize: ViewerInlineSize;
@@ -461,6 +478,7 @@ export class VisioViewerElement extends BaseElement {
 						onChange: () => {
 							this.#vbaRevision++;
 							this.#vbaDirty = true;
+							this.#live.drawing?.edited();
 							this.dispatchEvent(
 								new CustomEvent('document-change', {
 									detail: { document: this.document, dirty: true, kind: 'vba' },
@@ -652,15 +670,7 @@ export class VisioViewerElement extends BaseElement {
 				this.#announce(message);
 			},
 		});
-		const profileChanged = (): void =>
-			renderTitleBar(
-				this.#titleBar,
-				this.controller.state,
-				this.#fileName,
-				this.#profile.profile,
-				quickAccessShown(this.#behaviour, this.#custom.resolved),
-				this.#saveLabel,
-			);
+		const profileChanged = (): void => this.#renderTitle();
 		this.#profile = new ViewerProfile(
 			this.#root,
 			profileChanged,
@@ -680,6 +690,7 @@ export class VisioViewerElement extends BaseElement {
 		);
 		this.#share = new ViewerShare(this.#root, this.controller, () => this.#profile.profile);
 		this.#share.onChange = (detail) => {
+			this.#live.sync();
 			this.#shareUi?.refresh();
 			this.dispatchEvent(
 				new CustomEvent('collaboration-change', { detail, bubbles: true, composed: true }),
@@ -709,7 +720,7 @@ export class VisioViewerElement extends BaseElement {
 			viewport: this.#viewport,
 			fileName: () => this.#fileName,
 			locale: () => this.#locale(),
-			load: (source) => this.load(source),
+			load: (source, isStored) => this.#load(source, undefined, isStored),
 			startNew: async (template) => {
 				// First: an open room would take the new drawing, and peers save it over their file.
 				this.#share.stop();
@@ -785,16 +796,14 @@ export class VisioViewerElement extends BaseElement {
 					? this.controller.commitTextEdit().then(({ status }) => status !== 'refused')
 					: undefined,
 			savedToStorage: (name, revision) => {
-				const { state } = this.controller;
-				// The host stored it: the drawing is saved, unless it was edited while the save ran.
-				// Then it stays dirty and keeps its AutoRecover copy, which may hold the newer edits.
-				if (this.#saveRevision() === revision && !state.edit.busy && !state.loading)
-					this.markClean();
-				this.#stored();
-				this.#fileName = name;
-				this.#render(this.controller.state);
+				const isSameFile = this.#fileName === name;
+				this.#savedToStorage(name, revision);
+				if (isSameFile) this.#live.drawing?.saved();
+				else this.#live.restart();
 			},
-			showStored: ({ bytes }) => this.#replaceContent(bytes, true),
+			showStored: (version) =>
+				this.#live.drawing?.showStored(version) ?? this.#replaceContent(version.bytes, true),
+			merger: () => this.#live.drawing?.merge,
 			reopen: async ({ bytes, fileName }) => {
 				assertReplaceable({ open: this.isConnected, shared: !!this.collaboration });
 				const storage = this.#openedStorage;
@@ -831,6 +840,63 @@ export class VisioViewerElement extends BaseElement {
 				pageCount: this.controller.state.document?.pages.length ?? 0,
 				close: () => this.#backstage.hide(),
 			}),
+		});
+		this.#live = new ViewerLive({
+			controller: this.controller,
+			root: this.#root,
+			storage: () => this.#openedStorage ?? this.#storage,
+			hasFile: () =>
+				this.isConnected &&
+				!this.#suspended &&
+				!this.#opening &&
+				this.#hasFile &&
+				!this.collaboration &&
+				!this.#share.active,
+			locale: () => this.#locale(),
+			revision: () => this.#saveRevision(),
+			isDirty: () => this.controller.state.edit.dirty || this.#vbaDirty,
+			// Pending macro edits belong to the project that is open: they wait for File > Save.
+			isBusy: () => {
+				const { loading, edit } = this.controller.state;
+				const isEditing = this.#edit.editing || this.#replace.pending || this.#vbaDirty;
+				return loading || edit.busy || isEditing || this.presenting || this.#backstage.saving;
+			},
+			canSave: () =>
+				this.canEdit &&
+				!this.#custom.resolved.commands.has('download') &&
+				!this.requiresSignatureCopy &&
+				!this.requiresMacroCopy &&
+				!this.requiresRecoveryCopy &&
+				documentSaveReason(this.#fileName, storageFileName(this.#fileName)) === 'save',
+			exportDrawing: () => this.#saveDrawing(),
+			saveMeta: (bytes, keepOriginal) => drawingSaveMeta(bytes, this.#fileName, { keepOriginal }),
+			stored: (name, revision) => this.#savedToStorage(name, revision),
+			shown: ({ bytes, fileName }, project) => {
+				if (this.#disposed) return;
+				if (project) this.#loadProject(bytes);
+				else this.#signedSource = !!this.document?.signatures;
+				if (fileName) this.#fileName = fileName;
+				if (!this.controller.state.edit.dirty) this.#recover.saved();
+				this.#render(this.controller.state);
+			},
+			announce: (message) => this.#announce(message),
+			notice: (message) => {
+				this.#liveNotice?.remove();
+				if (message === undefined) return;
+				this.#liveNotice = this.ownerDocument.createElement('div');
+				this.#shareNotices.after(this.#liveNotice);
+				const close = translateRibbonText(normalizeVisioLocale(this.#locale()), 'Close');
+				showNoticeBar(this.#liveNotice, message, close);
+			},
+			createParser: createWorkerParser,
+			focused: () => deepActiveElement(this.#root),
+			changed: (detail) => {
+				this.#renderTitle();
+				this.dispatchEvent(
+					new CustomEvent('live-status', { detail, bubbles: true, composed: true }),
+				);
+			},
+			stopped: () => this.#renderTitle(),
 		});
 		this.#disposeInputs = this.#wireInputs();
 		// The first show of a loaded drawing waits (bounded) for its webfonts, so text is laid out
@@ -965,6 +1031,9 @@ export class VisioViewerElement extends BaseElement {
 	 * (a host such as the Office suite opens stored bytes); without either the drawing is Drawing1.
 	 */
 	async load(source: VsdxSource, fileName?: string): Promise<void> {
+		return this.#load(source, fileName);
+	}
+	async #load(source: VsdxSource, fileName?: string, isStored = true): Promise<void> {
 		this.#assertAlive();
 		const token = ++this.#loadToken;
 		this.#forgetOpenedFile();
@@ -996,7 +1065,9 @@ export class VisioViewerElement extends BaseElement {
 				normalizeVisioLocale(this.#locale()),
 				`${tooLarge} It opens read-only.`,
 			);
+		this.#hasFile = isStored;
 		this.#render(this.controller.state);
+		this.#live.sync();
 		// Now the drawing has its name: offer back a copy kept from an earlier, unsaved session.
 		this.#recover.opened();
 	}
@@ -1039,6 +1110,28 @@ export class VisioViewerElement extends BaseElement {
 		this.#recoveredCopy ||= hadProject && !vba?.hasProject;
 		this.#render(this.controller.state);
 	}
+	/** The host stored what was exported at `revision`. */
+	#savedToStorage(name: string, revision: unknown): void {
+		const { edit, loading } = this.controller.state;
+		// The host stored it: the drawing is saved, unless it was edited while the save ran.
+		// Then it stays dirty and keeps its AutoRecover copy, which may hold the newer edits.
+		if (this.#saveRevision() === revision && !edit.busy && !loading) this.markClean();
+		this.#stored();
+		this.#fileName = name;
+		this.#render(this.controller.state);
+	}
+	#renderTitle(state: ViewerState = this.controller.state): void {
+		if (this.#disposed) return;
+		renderTitleBar(
+			this.#titleBar,
+			state,
+			this.#fileName,
+			this.#profile.profile,
+			quickAccessShown(this.#behaviour, this.#custom.resolved),
+			this.#saveLabel,
+			this.#live?.drawing?.title(state),
+		);
+	}
 	#saveRevision(): string {
 		return `${this.controller.documentGeneration}/${this.#vbaRevision}`;
 	}
@@ -1071,6 +1164,8 @@ export class VisioViewerElement extends BaseElement {
 		this.#render(this.controller.state);
 	}
 	#forgetOpenedFile(): void {
+		this.#live.stop();
+		this.#hasFile = false;
 		this.#openedStorage = undefined;
 		clearNoticeBar(this.#shareNotices);
 		clearSaveNotice(this.#shareNotices);
@@ -1089,11 +1184,17 @@ export class VisioViewerElement extends BaseElement {
 		this.#assertAlive();
 		const FileType = this.ownerDocument.defaultView?.File ?? File;
 		const expected = this.#loadToken + 1;
-		await this.load(new FileType([new Uint8Array(file.bytes)], file.fileName));
+		this.#opening = true;
+		try {
+			await this.load(new FileType([new Uint8Array(file.bytes)], file.fileName));
+		} finally {
+			this.#opening = false;
+		}
 		// A destroyed viewer or a newer load owns the drawing now; this file is no longer open.
 		if (this.#disposed || this.#loadToken !== expected) return;
 		this.#openedStorage = file.storage;
 		this.controller.setFileReadOnly(!file.canEdit);
+		this.#live.sync();
 		if (!file.canEdit) {
 			const message = translateRibbonText(
 				normalizeVisioLocale(this.#locale()),
@@ -1302,6 +1403,8 @@ export class VisioViewerElement extends BaseElement {
 	#stored(): void {
 		this.#newSource = undefined;
 		this.#creating = undefined;
+		this.#hasFile = true;
+		this.#live.sync();
 	}
 	/** Start Visio's Presentation Mode on the current foreground page (F5). */
 	startPresentation(): void {
@@ -1364,6 +1467,7 @@ export class VisioViewerElement extends BaseElement {
 	destroy(): void {
 		this.#vba.destroy();
 		if (this.#disposed) return;
+		this.#live.stop();
 		this.#disposed = true;
 		this.#share.stop();
 		this.#shareUi.destroy();
@@ -1414,15 +1518,7 @@ export class VisioViewerElement extends BaseElement {
 		this.#applyTabs();
 		this.#localizeRibbon();
 		// The title bar is built before the profile exists; it redraws with the first render.
-		if (this.#profile)
-			renderTitleBar(
-				this.#titleBar,
-				this.controller.state,
-				this.#fileName,
-				this.#profile.profile,
-				quickAccessShown(behaviour, this.#custom.resolved),
-				this.#saveLabel,
-			);
+		if (this.#profile) this.#renderTitle();
 	}
 	/** Hides the tabs the user unticked; a hidden tab cannot stay the open one. */
 	#applyTabs(): void {
@@ -1509,9 +1605,11 @@ export class VisioViewerElement extends BaseElement {
 		this.#stopChartPainter = onVisioChartPainter(this.#chartPainterLoaded);
 		this.#hostFonts.connect();
 		this.#render(this.controller.state);
+		this.#live.sync();
 	}
 	disconnectedCallback(): void {
 		if (!this.#disposed) {
+			this.#live.stop();
 			this.#vba.dispose();
 			this.#suspended = true;
 			this.#disposeInputs();
@@ -1571,6 +1669,11 @@ export class VisioViewerElement extends BaseElement {
 			else if (id === 'undo' || id === 'redo') this.#commands.run({ type: 'history', key: id });
 		};
 		this.#titleBar.addEventListener('office-command', quickAccess);
+		const autosave = (event: Event): void => {
+			event.stopPropagation();
+			this.#live.setEnabled(!this.#live.isEnabled);
+		};
+		this.#titleBar.addEventListener('office-autosave-toggle', autosave);
 		const disposeShare = this.#share.wire();
 		const disposeRulers = this.#rulers.wire();
 		const disposeStencil = wireStencil(
@@ -1629,6 +1732,7 @@ export class VisioViewerElement extends BaseElement {
 			disposeInlineSize();
 			disposeProfile();
 			this.#titleBar.removeEventListener('office-command', quickAccess);
+			this.#titleBar.removeEventListener('office-autosave-toggle', autosave);
 			disposeShare();
 			disposeRulers();
 			disposeStencil();
@@ -1695,6 +1799,7 @@ export class VisioViewerElement extends BaseElement {
 		if (this.#preview && this.#preview.base !== state.document) this.#preview = undefined;
 		const changed = this.#canvas.render(
 			this.#preview ? { ...state, document: this.#preview.document } : state,
+			this.controller.renames,
 		);
 		const previous = this.#handleState;
 		this.#handleState = state;
@@ -1725,14 +1830,7 @@ export class VisioViewerElement extends BaseElement {
 		this.#zoomSlider.disabled = !page;
 		this.#renderStatus(state);
 		this.#signatures.update(state.document?.signatures, this.#locale());
-		renderTitleBar(
-			this.#titleBar,
-			state,
-			this.#fileName,
-			this.#profile.profile,
-			quickAccessShown(this.#behaviour, this.#custom.resolved),
-			this.#saveLabel,
-		);
+		this.#renderTitle(state);
 		for (const button of this.#root.querySelectorAll<HTMLButtonElement>('[data-action]'))
 			button.disabled = !page;
 		renderFindBar(this.#findBar, state);

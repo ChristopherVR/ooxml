@@ -2,7 +2,8 @@ import {
 	DocumentHistory,
 	EMPTY_EDIT_STATE,
 	type ViewerEditState,
-	type SourceSnapshot,
+	type HistoryStep,
+	type ReplayedMove,
 	type VsdxExportResult,
 	snapshotVisioGeometryExpectation,
 	assertVisioGeometryExpectation,
@@ -97,6 +98,7 @@ import {
 import type { TextEditCommitter, TextEditOutcome } from './text-edit-outcome';
 import { markValidatedDocument } from './render-svg';
 import { prepareVisioCharts } from './chart-painter';
+import type { PlaceInVersion, ReceivedVersion } from './received-version';
 
 export interface ViewerState {
 	/** Host permission, independent of source-format editing support. */
@@ -123,7 +125,7 @@ export function canEditDiagram(state: Pick<ViewerState, 'canEdit' | 'edit'>): bo
 	return state.canEdit !== false && state.edit.sourceAvailable;
 }
 
-interface SelectionHistory {
+export interface SelectionHistory {
 	readonly pageId: string;
 	readonly beforePageId?: string;
 	readonly afterPageId?: string;
@@ -186,7 +188,7 @@ export class ViewerController {
 	#searchIndex: DocumentTextIndex | null = null;
 	#history: DocumentHistory | null = null;
 	#undoLevels: number | undefined;
-	#selectionHistory = new WeakMap<SourceSnapshot, SelectionHistory>();
+	#selectionHistory = new WeakMap<HistoryStep, SelectionHistory>();
 	#selectionIntent = 0;
 	#viewIntent = 0;
 	#creation = new ViewerCreationTokens(() => this.#creationContext());
@@ -1183,9 +1185,10 @@ export class ViewerController {
 	async #parseRemote(
 		bytes: Uint8Array,
 		change: RemoteSourceChange | undefined,
+		parser: Parser = this.parser,
 	): Promise<VisioDocument> {
 		const previous = this.#state.document;
-		const pages = this.parser.pages;
+		const pages = parser.pages;
 		if (change && pages && previous?.format === 'vsdx') {
 			try {
 				const partial = await pages(Uint8Array.from(bytes), change.pages);
@@ -1196,7 +1199,65 @@ export class ViewerController {
 				if (cause instanceof DOMException && cause.name === 'AbortError') throw cause;
 			}
 		}
-		return this.parser(Uint8Array.from(bytes));
+		return parser(Uint8Array.from(bytes));
+	}
+	#renames: PlaceInVersion | undefined;
+	/** While a version with the changes of others is shown: where a page or shape is in it. */
+	get renames(): PlaceInVersion | undefined {
+		return this.#renames;
+	}
+	/**
+	 * Shows a version with the changes of others in place of the open drawing, also a read-only one.
+	 * The page, zoom, layers and selection stay, and so do the undo steps, which take back the
+	 * user's own changes only. Editing goes on while it is read: an edit made meanwhile, or
+	 * `mayShow`, stops it with an `AbortError` and the drawing as it was. Emits `document-change`
+	 * with kind `remote`.
+	 */
+	async showVersion(version: ReceivedVersion): Promise<void> {
+		const history = this.#history;
+		const generation = this.#documentGeneration;
+		const loadId = this.#loadId;
+		const assertCurrent = () => {
+			if (
+				this.#destroyed ||
+				loadId !== this.#loadId ||
+				generation !== this.#documentGeneration ||
+				this.#state.loading ||
+				this.#state.edit.busy ||
+				this.#sharedHistory ||
+				!version.mayShow()
+			)
+				throw new DOMException('The drawing changed while a version was read.', 'AbortError');
+		};
+		assertCurrent();
+		if (!history || this.#sourceFormat !== 'vsdx' || this.#state.document?.format !== 'vsdx')
+			throw new Error('Open a .vsdx file before showing a version of it.');
+		const place = await version.read(async (pages, parser) => {
+			const document = await this.#parseRemote(version.bytes, pages && { pages }, parser);
+			assertViewableDocument(document);
+			markValidatedDocument(document);
+			if (document.format !== 'vsdx') throw new Error('A version cannot change the source format.');
+			void prepareVisioCharts(document)?.catch(() => undefined);
+			return document;
+		});
+		assertCurrent();
+		const before = this.#state;
+		const { visible, searchIndex, next } = place(before, documentVisibility);
+		version.record(history);
+		this.#visible = visible;
+		this.#searchIndex = searchIndex;
+		const now = ++this.#documentGeneration;
+		this.#renames = version.where;
+		let isShown: boolean;
+		try {
+			isShown = this.#change({ ...next, edit: history.state, error: null });
+		} finally {
+			this.#renames = undefined;
+		}
+		const { document, pageIndex } = next;
+		if (isShown && pageIndex !== before.pageIndex) this.#emit('page-change', pageIndex);
+		if (isShown && now === this.#documentGeneration)
+			this.#emit('document-change', { document, dirty: history.state.dirty, kind: 'remote' });
 	}
 	async redo(): Promise<void> {
 		if (this.#sharedHistory) {
@@ -1445,18 +1506,11 @@ export class ViewerController {
 			throw new Error('Another document operation is in progress.');
 		const refused = commands && visioProtectionRefusal(this.#state.document, commands);
 		if (refused) throw new Error(refused);
-		const target =
-			kind === 'undo' ? history.undoTarget : kind === 'redo' ? history.redoTarget : undefined;
-		if ((kind === 'undo' || kind === 'redo') && !target) return;
-		const beforeSource = history.current;
+		const move = kind === 'undo' || kind === 'redo' ? history.plan(kind) : undefined;
+		if ((kind === 'undo' || kind === 'redo') && !move) return;
 		const selectionIntent = this.#selectionIntent;
 		const clipboardPageIndex = this.#state.pageIndex;
-		const restored =
-			kind === 'undo'
-				? this.#selectionHistory.get(beforeSource)
-				: kind === 'redo' && target
-					? this.#selectionHistory.get(target)
-					: undefined;
+		let recorded = move && this.#selectionHistory.get(move.step);
 		const id = ++this.#editId;
 		// Set ownership before publishing busy: host subscribers may cancel and start another edit.
 		this.#replacementOperation = replacement
@@ -1484,6 +1538,7 @@ export class ViewerController {
 		try {
 			let document: VisioDocument;
 			let edited: Awaited<ReturnType<CancellableEditor>> | undefined;
+			let replayed: ReplayedMove | undefined;
 			if (kind === 'edit') {
 				edited = await this.editor(Uint8Array.from(history.current.bytes), commands!);
 				assertCurrent();
@@ -1494,8 +1549,17 @@ export class ViewerController {
 				if (remote!.byteLength > MAX_INPUT_BYTES)
 					throw new Error('The shared VSDX exceeds 32 MiB.');
 				document = await this.#parseRemote(remote!, remoteChange);
-			} else document = await this.parser(Uint8Array.from(target!.bytes));
+			} else {
+				if (move!.replay) {
+					// Others changed the drawing since: only the step itself is undone or done again in it.
+					const { replayStep } = await import('./replay-step');
+					[replayed, recorded] = await replayStep(move!, recorded);
+					assertCurrent();
+				}
+				document = await this.parser(Uint8Array.from(replayed?.bytes ?? move!.target.bytes));
+			}
 			assertCurrent();
+			const restored = recorded;
 			assertViewableDocument(document);
 			markValidatedDocument(document);
 			if (document.format !== 'vsdx')
@@ -1601,9 +1665,10 @@ export class ViewerController {
 				(selectionIntent !== this.#selectionIntent || clipboardPageIndex !== this.#state.pageIndex)
 			)
 				throw new DOMException('The selection edit was superseded or cancelled.', 'AbortError');
-			if (edited) history.append(edited.bytes, edited.diagnostics);
+			let step = move?.step;
+			if (edited) step = history.append(edited.bytes, edited.diagnostics);
 			else if (kind === 'remote') {
-				history.append(remote!, []);
+				step = history.append(remote!, []);
 				if (
 					typeof operation !== 'string' &&
 					(operation.fresh ||
@@ -1613,7 +1678,10 @@ export class ViewerController {
 						this.#state.document?.vba?.suspicious)
 				)
 					history.startRecoveryHistory();
-			} else history.move(target!);
+			} else {
+				history.accept(move!, replayed);
+				if (replayed && restored) this.#selectionHistory.set(step!, restored);
+			}
 			if (
 				(edited || kind === 'remote') &&
 				foundPageIndex >= 0 &&
@@ -1622,7 +1690,7 @@ export class ViewerController {
 				// Pruning and explicit post-edit selection form history edges; other edits keep selection.
 				// Weak keys follow the bounded source history; each edge retains at most 1M characters.
 				if (characters <= 1_000_000)
-					this.#selectionHistory.set(history.current, {
+					this.#selectionHistory.set(step!, {
 						pageId: currentPageId!,
 						...(replacement ? { beforePageId: currentPageId!, afterPageId: requestedPageId! } : {}),
 						before: beforeSelection,

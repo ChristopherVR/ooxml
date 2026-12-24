@@ -5,6 +5,12 @@ import type { TextSearchResult } from 'ooxml-core/visio/ui';
 import { renderValidatedPage } from './render-svg';
 import { selectedShape, shapeDetails } from './shape-inspector';
 import { selectionKey } from 'ooxml-core/visio/ui';
+import type { PlaceInVersion } from './received-version';
+
+interface ShapePlace {
+	shapeId: string;
+	pageId: string;
+}
 
 /**
  * The drawing window: renders the current page, owns its resources, lists compatibility notes
@@ -88,20 +94,24 @@ export class ViewerCanvas {
 		}
 	}
 	/** The shape holding keyboard focus, so a redraw can hand focus to its replacement. */
-	#focusedShape(): { id: string; pageId: string | undefined } | null {
+	#focusedShape(): ShapePlace | null {
 		const root = this.viewport.getRootNode() as Document | ShadowRoot;
 		const active = root.activeElement;
 		const shape =
 			active instanceof SVGElement && this.viewport.contains(active)
 				? active.closest<SVGGElement>('[data-shape-id]')
 				: null;
-		return shape ? { id: shape.dataset.shapeId!, pageId: shape.dataset.pageId } : null;
+		return shape ? { shapeId: shape.dataset.shapeId!, pageId: shape.dataset.pageId ?? '' } : null;
 	}
 	/** Focus the redrawn shape, or the canvas when the shape is gone, so the keyboard stays here. */
-	#restoreFocus(focused: { id: string; pageId: string | undefined }): void {
-		const shape = this.#allShapes.find(
-			(node) => node.dataset.shapeId === focused.id && node.dataset.pageId === focused.pageId,
-		);
+	#restoreFocus(focused: ReturnType<PlaceInVersion>): void {
+		const shape =
+			focused &&
+			this.#allShapes.find(
+				(node) =>
+					node.dataset.shapeId === focused.shapeId &&
+					(node.dataset.pageId ?? '') === focused.pageId,
+			);
 		if (shape) {
 			shape.setAttribute('tabindex', '0');
 			this.#tabStops.add(shape);
@@ -128,8 +138,11 @@ export class ViewerCanvas {
 				shapes.get(id)?.setAttribute('aria-description', this.connectorText(from, to));
 		}
 	}
-	/** Returns true when the page itself was re-rendered. */
-	render(state: ViewerState): boolean {
+	/**
+	 * Returns true when the page itself was re-rendered. `moved` says where a shape is now when the
+	 * drawing is a version with the changes of others, which can have given it another number.
+	 */
+	render(state: ViewerState, moved?: PlaceInVersion): boolean {
 		const page = state.document?.pages[state.pageIndex];
 		const doc = this.viewport.ownerDocument;
 		const documentChanged = this.#document !== state.document;
@@ -194,7 +207,7 @@ export class ViewerCanvas {
 			svg.style.setProperty('--vv-hairline', String(1 / (96 * state.zoom)));
 		}
 		this.#mark(state, changed);
-		if (focused) this.#restoreFocus(focused);
+		if (focused) this.#restoreFocus(moved ? moved(focused) : focused);
 		return changed;
 	}
 	#mark(state: ViewerState, changed: boolean): void {

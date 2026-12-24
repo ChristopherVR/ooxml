@@ -19,6 +19,8 @@ export interface MountedViewer {
 	createFromTemplate(template: VisioTemplateId): Promise<void>;
 	/** Opens a file from a `CloudFileProvider`, as File > Open > OneDrive does (storage, read-only). */
 	openCloudFile(file: CloudOpenedFile): Promise<void>;
+	/** Turns AutoSave on or off for the open drawing, as the switch in the title bar does. */
+	setLiveEnabled(isEnabled: boolean): void;
 	applyEdits(edits: readonly VisioEdit[]): Promise<void>;
 	selectShapes(shapes: readonly VisioShapeSelection[]): void;
 	selectAll(): void;
@@ -117,6 +119,10 @@ export function mountViewer(container: HTMLElement, initial: ViewerOptions = {})
 		async openCloudFile(file) {
 			assertAlive();
 			await element.openCloudFile(file);
+		},
+		setLiveEnabled(isEnabled) {
+			assertAlive();
+			element.setLiveEnabled(isEnabled);
 		},
 		async createFromTemplate(template) {
 			assertAlive();

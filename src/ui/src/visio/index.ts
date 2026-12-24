@@ -28,6 +28,7 @@ export type { CreateVsdxOptions, VisioPackageLimits } from 'ooxml-core/visio';
 export type { ViewerClipboardState, ViewerClipboardToken } from './clipboard-capture';
 export { mountViewer, type MountedViewer } from './binding';
 export type { VisioCollaborationOptions, VisioCollaborationState } from './collaboration-types';
+export type { LiveState, LiveStatus } from '../files/live-document';
 export { VisioViewerElement, registerVisioViewer } from './viewer-element';
 export { VISIO_CAPABILITY_IDS } from 'ooxml-core/visio/ui';
 export type {

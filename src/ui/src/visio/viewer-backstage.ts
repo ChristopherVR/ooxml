@@ -8,6 +8,7 @@ import type {
 	DocumentSaveProgress,
 	DocumentStorage,
 	DocumentStoredVersion,
+	StorageMerger,
 	VisioFileCommand,
 } from 'ooxml-core/embedding';
 import { CloudPlaces } from './viewer-cloud-places';
@@ -47,7 +48,8 @@ export interface BackstageHost {
 	fileName(): string;
 	/** The display language (`locale`, else the Options language, else the page's): see the translator. */
 	locale(): string;
-	load(source: VsdxSource): Promise<void>;
+	/** `isStored`: it comes from the host's storage, not from this device. */
+	load(source: VsdxSource, isStored?: boolean): Promise<void>;
 	/** File > New: a drawing without a file, outside the room the old one was shared in. */
 	startNew(template?: VisioTemplateId): Promise<void>;
 	/** File > New started the drawing and host storage has not stored it yet. */
@@ -93,6 +95,8 @@ export interface BackstageHost {
 	showStored(version: DocumentStoredVersion): Promise<void>;
 	/** Opens the open file again from the storage it came from. */
 	reopen(version: DocumentStoredVersion): Promise<void>;
+	/** Combines the drawing with a newer stored version; the usual merger without one. */
+	merger?(): StorageMerger | undefined;
 	/** The element under which to tell what a save did. */
 	noticeAfter?(): Element;
 	/** The progress of a host save as status text (undefined when it ends); `announce` for a live region. */
@@ -351,19 +355,19 @@ export class ViewerBackstage {
 		}
 		try {
 			const file = await openFromStorage(storage, this.host.root.ownerDocument);
-			if (file) await this.#load(file, mayOpen);
+			if (file) await this.#load(file, mayOpen, true);
 		} catch (error) {
 			this.host.announce(error instanceof Error ? error.message : String(error));
 		}
 	}
 	/** Opens a chosen file unless `mayOpen` finds newer changes that the user keeps. */
-	async #load(file: File, mayOpen?: () => Promise<boolean>): Promise<void> {
+	async #load(file: File, mayOpen?: () => Promise<boolean>, isStored = false): Promise<void> {
 		try {
 			const typed = mayOpen && this.host.commitText?.();
 			if (typed && !(await typed)) return;
 			if (mayOpen && !(await mayOpen())) return;
 			this.hide();
-			await this.host.load(file);
+			await this.host.load(file, isStored);
 		} catch (error) {
 			this.host.announce(error instanceof Error ? error.message : String(error));
 		}
@@ -597,10 +601,11 @@ export class ViewerBackstage {
 					);
 				},
 			});
+			const merge = this.host.merger?.();
 			const result = await saveResolvingConflicts({
 				storage,
 				bytes,
-				meta,
+				meta: merge ? { ...meta, merge } : meta,
 				host: this.host.root,
 				locale: () => this.host.locale(),
 				isEdited: () =>

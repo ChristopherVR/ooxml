@@ -38,6 +38,10 @@ export class ViewerReplace {
 		bar.matchCaseDisabled = true;
 		bar.replacementMaxlength = VISIO_TEXT_REPLACE_LIMITS.replacement;
 	}
+	/** A replacement waits for the drawing to change. */
+	get pending(): boolean {
+		return !!this.#pending;
+	}
 	wire(): () => void {
 		this.#active = true;
 		const Abort = this.bar.ownerDocument.defaultView?.AbortController ?? AbortController;

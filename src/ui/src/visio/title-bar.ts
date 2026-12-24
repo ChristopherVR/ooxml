@@ -1,5 +1,6 @@
 import type { OfficeProfile, OfficeTitleBarState } from '../controls';
 import type { ViewerState } from './controller';
+import type { LiveTitle } from './viewer-live';
 import type { QuickAccessCommand } from './viewer-behaviour';
 
 type TitleBarElement = HTMLElement & { state: OfficeTitleBarState };
@@ -57,13 +58,16 @@ export function renderTitleBar(
 	shown: Readonly<Partial<Record<`qat-${QuickAccessCommand}`, boolean>>> = {},
 	/** The progress of a save to host storage; replaces the status while it runs. */
 	saveLabel?: string,
+	/** The AutoSave switch and the state of live changes, for a drawing that has them. */
+	live?: LiveTitle,
 ): void {
 	const busy = state.loading || state.edit.busy;
 	(bar as TitleBarElement).state = {
 		appMark: 'V',
 		fileName: fileName || (state.document ? 'Drawing1' : 'Visio'),
-		status: saveLabel ?? status(state),
-		tone: state.loading || saveLabel ? 'saving' : 'idle',
+		status: saveLabel ?? ((!state.loading && live?.status) || status(state)),
+		tone: state.loading || saveLabel || live?.isWorking ? 'saving' : 'idle',
+		autosave: live?.autosave,
 		quickAccess: {
 			label: 'Quick Access Toolbar',
 			items: [
