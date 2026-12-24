@@ -237,6 +237,8 @@ function keepNeeded(
 	for (const id of needed) {
 		// What a version changed is seen as its change; what both lost comes from the base.
 		const [base, ...others] = roots.map((root) => root && find(root, id));
+		// Both added one: they may differ, so the base must not get either of them.
+		if (!base && others.every((entry) => entry)) continue;
 		const source = base ?? others.find((entry) => entry);
 		if (!source || (namespace && source.namespaceURI !== namespace)) continue;
 		for (const root of present)

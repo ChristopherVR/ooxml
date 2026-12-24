@@ -12,6 +12,7 @@ import {
 	texts,
 } from '../test-support/merge-files';
 import type { SnapshotMergeResult } from '../opc/merge-snapshots';
+import { NS } from '../xml/namespaces';
 import { mergeDocxSnapshots } from './merge-snapshots';
 
 const DOC = 'word/document.xml';
@@ -145,4 +146,49 @@ describe('what the text of a Word file names by an id', () => {
 		const file = await merged(result);
 		expect(entryOf(file, 'footnote', 'Six environmental')).not.toBe('');
 	});
+
+	it.each(['mine', 'theirs'] as const)(
+		'asks about a style that both versions added with other formatting: %s',
+		async (side) => {
+			const add = (start: string, size: string) =>
+				editFile(base, (file) => {
+					const last = named(file.doc('word/styles.xml'), 'style').at(-1)!;
+					const own = last.cloneNode(false) as Element;
+					setAttr(own, 'styleId', 'New');
+					setAttr(own, 'type', 'character');
+					const element = (parent: Element, name: string, value?: string) => {
+						const node = parent.ownerDocument.createElementNS(NS.w, `w:${name}`);
+						if (value) node.setAttributeNS(NS.w, 'w:val', value);
+						return parent.appendChild(node);
+					};
+					element(own, 'name', 'New');
+					element(element(own, 'rPr'), 'sz', size);
+					insertAfter(last, own);
+					const run = named(paragraph(file, start), 'r')[0]!;
+					for (const old of named(run, 'rPr')) remove(old);
+					const properties = element(run, 'rPr');
+					element(properties, 'rStyle', 'New');
+					run.insertBefore(properties, run.firstChild);
+				});
+			const files = [
+				base,
+				await add('The Greywharf tidal', '40'),
+				await add('Six environmental', '50'),
+			] as const;
+			const open = await mergeDocxSnapshots(...files);
+			const overlaps = open.status === 'unresolved' ? open.overlaps! : [];
+			expect(overlaps.map(({ where }) => where)).toEqual(['Style New']);
+			const choices = { [overlaps[0]!.id]: side };
+			const file = await merged(await mergeDocxSnapshots(...files, { choices }));
+			const own = named(file.doc('word/styles.xml'), 'style').filter(
+				(node) => attr(node, 'styleId') === 'New',
+			);
+			expect(own.map((node) => attr(named(node, 'sz')[0]!, 'val'))).toEqual([
+				side === 'mine' ? '40' : '50',
+			]);
+			expect(named(file.doc(DOC), 'rStyle').filter((n) => attr(n, 'val') === 'New')).toHaveLength(
+				2,
+			);
+		},
+	);
 });
