@@ -114,6 +114,8 @@ export interface LeafRules {
 	text: (element: Element) => string;
 	/** What an element is known by wherever it is, such as a bookmark's name or a picture. */
 	names: (element: Element) => readonly string[];
+	/** The identity of an item of the list, such as a slide that has no text there. */
+	key: (item: Element) => string | undefined;
 }
 /** What a version took out of a region or added to it. */
 interface Delta {
@@ -162,6 +164,8 @@ export function moveFinder(roots: readonly Element[], rules: LeafRules) {
 		const leaves = rules.isParagraph(item) ? [leaf(item)] : paragraphs.map(leaf);
 		if (!leaves.length) leaves.push(leaf(item));
 		else leaves.push({ ...leaf(item), text: '', words: new Set() });
+		const key = rules.key(item);
+		if (key) leaves.push({ element: item, text: '', words: new Set(), names: [key] });
 		known.set(item, leaves);
 		return leaves;
 	};

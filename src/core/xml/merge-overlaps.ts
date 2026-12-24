@@ -47,11 +47,6 @@ export function overlapNamer(
 			return state?.startsWith(OPAQUE) ? [...names, state] : names;
 		};
 		const moves = textMoves(roots, textOf, namesOf);
-		const finder = moveFinder(roots, {
-			isParagraph: rules.isParagraph,
-			text: textOf,
-			names: namesOf,
-		});
 		const hidden = new Set<Element>();
 		const parentOf = (element: Element) =>
 			element.parentNode?.nodeType === 1 ? (element.parentNode as Element) : undefined;
@@ -63,6 +58,12 @@ export function overlapNamer(
 			const parent = parentOf(element);
 			return parent && options.keyElement?.(element, parent);
 		};
+		const finder = moveFinder(roots, {
+			isParagraph: rules.isParagraph,
+			text: textOf,
+			names: namesOf,
+			key: keyOf,
+		});
 		// The two versions of alternate content say the same: a choice for one of them splits them.
 		const isAlternate = (element: Element) => {
 			for (let up = parentOf(element); up; up = parentOf(up))

@@ -4,6 +4,7 @@ import {
 	auditPackage,
 	editFile,
 	EditedFile,
+	insertAfter,
 	named,
 	remove,
 	repositoryFile,
@@ -11,6 +12,7 @@ import {
 } from '../../test-support/merge-files';
 import type { MergeSide } from '../../text/merge-overlap';
 import { NS } from '../../xml/namespaces';
+import { buildXml } from '../../xml/xml';
 import { mergePptxSnapshots } from '../merge-snapshots';
 
 const SHOW = 'ppt/presentation.xml';
@@ -62,6 +64,36 @@ describe('merging whole presentations', () => {
 		expect(entries(file)).toHaveLength(12);
 		expect(title(file, 3).textContent).toBe('Their title');
 	});
+
+	it.each(['mine', 'theirs'] as const)(
+		'has every slide once when one version moved a slide past a new one: %s',
+		async (side) => {
+			const mine = await editFile(deck, (file) => {
+				const [entry, from] = [entries(file)[1]!, pathOf(file, entries(file)[1]!)];
+				const slide = file.doc(from).cloneNode(true) as Document;
+				for (const node of ['pic', 'graphicFrame', 'extLst'].flatMap((name) => named(slide, name)))
+					remove(node);
+				file.set('ppt/slides/slide99.xml', buildXml(slide));
+				file.set('ppt/slides/_rels/slide99.xml.rels', `<Relationships xmlns="${NS.rels}"/>`);
+				const layout = file.links(from, 'slideLayout')[0]!.path;
+				file.addLink('ppt/slides/slide99.xml', 'rId1', `${NS.r}/slideLayout`, `/${layout}`);
+				file.addType(
+					'ppt/slides/slide99.xml',
+					'application/vnd.openxmlformats-officedocument.presentationml.slide+xml',
+				);
+				file.addLink(SHOW, 'rId900', `${NS.r}/slide`, 'slides/slide99.xml');
+				const own = insertAfter(entry, entry.cloneNode(true) as Element);
+				own.setAttribute('id', '9000');
+				own.setAttributeNS(NS.r, 'r:id', 'rId900');
+			});
+			const theirs = await editFile(deck, (file) => {
+				insertAfter(entries(file)[2]!, entries(file)[1]!);
+			});
+			const ids = (file: EditedFile) => entries(file).map((node) => node.getAttribute('id'));
+			const result = await settle([deck, mine, theirs], side);
+			expect(ids(result)).toEqual(ids(await EditedFile.open(side === 'mine' ? mine : theirs)));
+		},
+	);
 
 	it('takes a removed slide out of a custom show the other version made', async () => {
 		const mine = await editFile(deck, (file) => removeSlide(file, 1));
