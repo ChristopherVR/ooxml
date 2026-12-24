@@ -54,7 +54,7 @@ Import `tryRebaseSlides` from `ooxml-core/pptx/editor/render/collaboration-recon
 
 - `status: 'merged'` gives `slides`, including for a no-op. Separate fields can change independently. Within one text run with unchanged formatting, independent word edits can also merge.
 - `status: 'conflict'` names the first `slideId`, optional `elementId` and `field` to review. Nested fields and changes to multiple rich text runs are checked as whole fields, so even compatible changes can require review.
-- `status: 'unsupported'` means the slide or top-level element IDs or order do not match, an element changed type, or the inputs could not be read.
+- `status: 'unsupported'` means identity or order is ambiguous, an element changed type, or the inputs could not be read. Editor IDs can be reused by position after a reload. Each slide must also have a unique native `slideId`, and each top-level shape a unique native `shapeId` within its slide. Both sets of IDs must match in order across all three snapshots. If new objects lack native IDs, save and reopen before taking the base snapshot.
 
 This checks slide data, not package parts or Yjs history. Use snapshots of the same deck. Before writing, check that the room has not changed since the read; if it has, rerun the check with the newer room. The function neither locks nor writes the room.
 

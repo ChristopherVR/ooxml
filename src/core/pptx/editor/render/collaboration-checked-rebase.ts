@@ -1,5 +1,6 @@
 import { deepEqual } from '../../../opc/model-equality';
 import { byPlace, diffWords, withEdits, wordClashes } from '../../../text/words';
+import { parseShapeId } from '../../core/utils/shape-ids';
 import type { PptxSlide, TextSegment } from '../../index';
 import { MAX_MERGED_LENGTH } from './collaboration-paragraphs';
 import { rebaseSlides } from './collaboration-rebase';
@@ -12,19 +13,38 @@ export type SlideRebaseResult =
 
 type Fields = Record<string, unknown>;
 
-/** The checked path only accepts existing items, matched one to one in the same order. */
-function sameIds(lists: readonly (readonly { id: string }[])[]): boolean {
+/** Editor IDs can name a different shape at the same position after a package reload. */
+function sameIds<T extends { id: string }>(
+	lists: readonly (readonly T[])[],
+	nativeId: (item: T) => string | undefined,
+): boolean {
 	const first = lists[0]!;
-	return (
-		new Set(first.map((item) => item.id)).size === first.length &&
-		lists.every(
-			(items) =>
-				items.length === first.length &&
-				items.every(
-					(item, i) => typeof item.id === 'string' && item.id !== '' && item.id === first[i]!.id,
-				),
-		)
-	);
+	if (lists.some((items) => items.length !== first.length)) return false;
+	const editorIds = new Set<string>();
+	const nativeIds = new Set<number>();
+	for (const [i, item] of first.entries()) {
+		const id = nativeId(item);
+		const number = parseShapeId(id, true);
+		if (typeof item.id !== 'string' || !item.id || editorIds.has(item.id)) return false;
+		if (typeof id !== 'string' || number === undefined || nativeIds.has(number)) return false;
+		if (lists.some((items) => items[i]!.id !== item.id || nativeId(items[i]!) !== id)) return false;
+		editorIds.add(item.id);
+		nativeIds.add(number);
+	}
+	return true;
+}
+
+function sameStructure(decks: readonly (readonly PptxSlide[])[]): boolean {
+	if (!sameIds(decks, (slide) => slide.slideId)) return false;
+	return decks[0]!.every((slide, index) => {
+		const id = Number(slide.slideId);
+		if (id < 256 || id > 0x7fffffff) return false;
+		const lists = decks.map((deck) => deck[index]!.elements);
+		return (
+			sameIds(lists, (shape) => shape.shapeId) &&
+			slide.elements.every((shape, i) => lists.every((items) => items[i]!.type === shape.type))
+		);
+	});
 }
 
 /** Verify the result against both sets of edits, not just the winner chosen by the editor. */
@@ -78,6 +98,7 @@ function keepsField([base, local, room, result]: unknown[]): boolean {
 /**
  * Rebase edits to existing slides and shapes without accepting a silent winner. Returns the first
  * conflicting field, or unsupported for structural changes, ambiguous identities or failed reads.
+ * Requires matching editor and native IDs for slides and top-level shapes in the same deck.
  * Nested fields are checked as a whole. Use rebaseSlides for the editor's best-effort policy.
  */
 export function tryRebaseSlides(
@@ -86,18 +107,15 @@ export function tryRebaseSlides(
 	room: PptxSlide[],
 ): SlideRebaseResult {
 	try {
-		const inputs = [base, local, room];
-		if (!sameIds(inputs)) return { status: 'unsupported' };
+		if (!sameStructure([base, local, room])) return { status: 'unsupported' };
 		const slides = rebaseSlides(base, local, room);
-		if (!sameIds([room, slides])) return { status: 'unsupported' };
+		if (!sameStructure([base, slides])) return { status: 'unsupported' };
 		for (const [index, slide] of slides.entries()) {
 			const versions = [base[index]!, local[index]!, room[index]!, slide];
-			if (!sameIds(versions.map((version) => version.elements))) return { status: 'unsupported' };
 			const slideId = slide.id;
 			// Report the shape that caused a warning before checking the slide's warnings.
 			for (const [i, element] of slide.elements.entries()) {
 				const shapes = versions.map((version) => version.elements[i]!);
-				if (shapes.some((shape) => shape.type !== element.type)) return { status: 'unsupported' };
 				const key = conflictField(shapes, false);
 				if (key !== undefined)
 					return { status: 'conflict', slideId, elementId: element.id, field: key };
