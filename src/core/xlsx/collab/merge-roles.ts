@@ -6,7 +6,7 @@ import { overlapId } from '../../text/merge-overlap';
 import { xmlTagAttributes, xmlTagSpans } from '../../xml/tags';
 import { RELATIONSHIP_TYPES } from '../../opc/relationship-types';
 import type { Relationship } from '../../opc/relationships';
-import { RIBBONS } from '../../opc/ribbon-types';
+import { ATTACHED_TOOLBARS, RIBBONS } from '../../opc/ribbon-types';
 import { RICH_PARTS } from '../rich-values';
 import type { Worksheet } from '../model';
 import { SLICER_RELATIONSHIPS } from '../slicer/read';
@@ -170,6 +170,7 @@ export function bookRoles(own: MergePackage): Map<string, Role> {
 		[types.externalLink]: 'links',
 		[types.connections]: 'connections',
 		[types.vbaProject]: 'macros',
+		[ATTACHED_TOOLBARS]: 'macros',
 		[SLICER_RELATIONSHIPS.slicerCache]: 'slicers',
 		[SLICER_RELATIONSHIPS.timelineCache]: 'slicers',
 	};

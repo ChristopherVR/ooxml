@@ -1,5 +1,6 @@
 // Entries that only make sense together: a slicer with the cache it filters, a PivotTable with its
 // cache and its cells, a filter with the rows it hides.
+import type { MergeOverlap } from '../../text/merge-overlap';
 import { parseAddress, rangeContains } from '../address';
 import { isRecord } from './schema';
 import { parseKey, sheetKey, type VersionEntries } from './merge-entries';
@@ -30,6 +31,8 @@ export interface MergeContext {
 	bySheet: ReadonlyMap<string, readonly string[]>;
 	mentions: MentionIndex;
 	sheetIds: readonly string[];
+	/** The decision on the macros and the custom ribbon, where the versions conflict. */
+	macros?: MergeOverlap;
 }
 
 function sheetBundles(context: MergeContext, id: string): Bundle[] {

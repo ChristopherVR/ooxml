@@ -2,7 +2,6 @@
 // than anyone would go through, and what still needs a decision about the file.
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
-import { OTHER_PROJECT, SYNTHETIC_PROJECT } from '../../opc/__fixtures__/vba-packages';
 import { mapStrictPackageParts } from '../../opc/strict-markup';
 import type { MergeOverlap, MergeSide } from '../../text/merge-overlap';
 import { getCell, putCell } from '../cells';
@@ -196,24 +195,5 @@ describe('names of things that JavaScript objects have', () => {
 		]);
 		const book = await loadXlsx(await take(files, 'mine'));
 		expect(book.definedNames).toMatchObject([{ name, formula: 'Sheet1!$A$1' }]);
-	});
-});
-
-describe('macros that both versions changed', () => {
-	it('are still a decision about the whole file', async () => {
-		const macros = (vbaProject: Uint8Array) => async (bytes: Uint8Array) =>
-			zipped(bytes, (zip) => zip.file('xl/vbaProject.bin', vbaProject));
-		const base = await saveXlsx(createWorkbook(), { vbaProject: SYNTHETIC_PROJECT });
-		const other = OTHER_PROJECT.slice();
-		other[other.length - 1]! ^= 1;
-		const result = await mergeWorkbookSnapshots(
-			base,
-			await macros(OTHER_PROJECT)(base),
-			await macros(other)(base),
-		);
-		expect(result).toEqual({
-			status: 'unresolved',
-			issues: ['Unmapped package part changed concurrently: xl/vbaProject.bin.'],
-		});
 	});
 });

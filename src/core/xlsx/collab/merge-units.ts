@@ -9,6 +9,7 @@ import { clustered, rangeOf } from './merge-cluster';
 import { parseKey, sheetName } from './merge-entries';
 import { arrayAround, changedCells, clashesOf, mergeAround, tableAround } from './merge-geometry';
 import { type Claim, Groups, RANK, type Rank } from './merge-groups';
+import { isMacroKey, macroClaim } from './merge-macros';
 import { contentOf, type Moves } from './merge-moves';
 import {
 	brokenNames,
@@ -23,6 +24,7 @@ import {
 	wholeId,
 } from './merge-needs';
 import { ORDER } from './merge-order';
+import { PLACE } from './merge-place-names';
 import { belongsTo } from './merge-refs';
 import { cellStep, placeOf } from './merge-show';
 import { isReshaped, tableKeys } from './merge-tables';
@@ -34,8 +36,9 @@ export interface Unit {
 	issues: string[];
 }
 
-/** An entry of the workbook itself, or a name of the whole workbook. */
-const isGlobal = (key: string) => key.startsWith('book/') || key.startsWith('name//');
+/** An entry of the workbook itself, or a name of the whole workbook; macros stay apart. */
+const isGlobal = (key: string) =>
+	(key.startsWith('book/') && !isMacroKey(key)) || key.startsWith('name//');
 
 class UnitBuilder {
 	readonly groups = new Groups();
@@ -147,6 +150,7 @@ class UnitBuilder {
 		const { context } = this;
 		const { changes } = context;
 		for (const [key, change] of changes) {
+			if (isMacroKey(key)) continue;
 			const values = this.values(key);
 			if (change === 'both') {
 				const result = mergeEntry(key, ...values);
@@ -166,6 +170,8 @@ class UnitBuilder {
 			if (own.has('both') || (own.has('mine') && own.has('theirs')))
 				this.claim(keys, RANK.group, this.place(keys[0]!));
 		}
+		const macros = macroClaim(context);
+		if (macros) this.claim(macros.keys, RANK.group, macros.place, macros.issue);
 		for (const id of context.sheetIds) this.collectSheet(id);
 		for (const moved of this.moves.blocks) {
 			const name = sheetName(context.versions, moved.sheet);
@@ -316,11 +322,15 @@ class UnitBuilder {
 			.map(({ keys, claims }) => {
 				const best = claims.reduce((a, b) => (b.rank > a.rank ? b : a));
 				const sheets = keys.flatMap((key) => wholeId(key) ?? []);
+				const macros = keys.some(isMacroKey)
+					? [this.context.macros?.place[0] ?? { kind: 'macros' as const }]
+					: [];
 				const place: MergeOverlapStep[] = sheets.length
 					? [
+							...macros,
 							...sheets.map((id) => ({ kind: 'sheet' as const, name: sheetName(versions, id) })),
 							...(claims.some(({ rank }) => rank === RANK.settings) ||
-							keys.some((key) => key.startsWith('book/'))
+							keys.some((key) => key.startsWith('book/') && !isMacroKey(key))
 								? [{ kind: 'settings' as const }]
 								: []),
 						]
@@ -352,7 +362,7 @@ export function unitsOf(
 	if (isOrderOpen)
 		units.push({
 			keys: [ORDER],
-			place: [{ kind: 'settings', name: 'sheet order' }],
+			place: [{ kind: 'settings', name: PLACE.order }],
 			issues: ['Both versions moved sheets to other places.'],
 		});
 	return units;

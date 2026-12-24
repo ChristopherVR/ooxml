@@ -4,6 +4,7 @@ import {
 	type SnapshotMergeOptions,
 	type SnapshotMergeResult,
 } from '../../opc/merge-snapshots';
+import { type MacroDecision, mergeMacros, withMacrosOf } from '../../opc/merge-macros';
 import { macroMergeIssue } from '../../opc/vba-merge';
 import { readShownVba } from '../../opc/vba-sign';
 import {
@@ -29,8 +30,10 @@ import { type Entries, parseKey, readEntries, type StyleTable } from './merge-en
 import { restoreStoredResults } from './merge-formulas';
 import { movedBlocks, type Moves } from './merge-moves';
 import { isOrderOpen, mergeOrder, ORDER } from './merge-order';
+import { isMacroKey, MACRO_KEYS, projectVersion } from './merge-macros';
 import type { MergePackage, Three } from './merge-package';
 import { type NameConflict, prepareVersions, SignedPackageError } from './merge-prepare';
+import { PLACE } from './merge-place-names';
 import { MentionIndex } from './merge-refs';
 import { showEntries } from './merge-show';
 import { type Unit, unitsOf } from './merge-units';
@@ -40,14 +43,16 @@ const detached = 'The merge would detach Excel macro content.';
 const UNREADABLE = 'The XLSX snapshots could not be safely parsed or combined.';
 const LEVELS: readonly OverlapLevel[] = ['fine', 'block', 'part'];
 
-/** Even when there are no concurrent edits, unchanged VBA bytes can have lost
- * their host sheet. Check the revision against the original module bindings. */
-async function checkBindings(base: Uint8Array, revision: Uint8Array): Promise<string | undefined> {
-	const [original, changed] = await Promise.all([loadXlsx(base), loadXlsx(revision)]);
+/** Whether macros of `changed` have lost what they belong to in `original`. */
+function bindingIssue(original: Workbook, changed: Workbook): string | undefined {
 	if (requiresMacroCopy(original) || requiresMacroCopy(changed)) return detached;
 	copyProjectBindings(original, changed);
 	return requiresMacroCopy(changed) ? detached : undefined;
 }
+/** Even when there are no concurrent edits, unchanged VBA bytes can have lost
+ * their host sheet. Check the revision against the original module bindings. */
+const checkBindings = async (base: Uint8Array, revision: Uint8Array) =>
+	bindingIssue(await loadXlsx(base), await loadXlsx(revision));
 
 /** The three versions made comparable, with everything in which they differ. */
 interface Prepared {
@@ -67,7 +72,7 @@ const nameOverlap = ({ sheetId, names }: NameConflict): MergeOverlap =>
 		path: 'name',
 		place: [
 			{ kind: 'sheet', name: names[0] },
-			{ kind: 'settings', name: 'name' },
+			{ kind: 'settings', name: PLACE.name },
 		],
 		content: names.map((text) => ({ text, properties: [] })),
 		source: names,
@@ -83,6 +88,12 @@ class WorkbookMerge {
 	private readonly prepared = new Map<string, Promise<Prepared>>();
 
 	constructor(private readonly files: Three<Uint8Array>) {}
+
+	private decision: Promise<MacroDecision> | undefined;
+	/** What the versions have as macros and custom ribbon; a choice for them is that of their unit. */
+	private macros(): Promise<MacroDecision> {
+		return (this.decision ??= mergeMacros(this.files));
+	}
 
 	private prepare(choices: MergeChoices | undefined): Promise<Prepared> {
 		// The sides of the sheet names decide how both files are read.
@@ -119,6 +130,7 @@ class WorkbookMerge {
 			if (list) list.push(key);
 			else bySheet.set(sheet, [key]);
 		}
+		const { overlap: macros } = await this.macros();
 		const context: MergeContext = {
 			versions,
 			entries,
@@ -126,6 +138,7 @@ class WorkbookMerge {
 			bySheet,
 			mentions: new MentionIndex(versions),
 			sheetIds: [...new Set(versions.flatMap(({ order }) => order))],
+			...(macros && { macros }),
 		};
 		return {
 			context,
@@ -149,6 +162,10 @@ class WorkbookMerge {
 				own.order.map((id) => own.sheets.get(id)!.sheet.name);
 			const isOrder = unit.keys[0] === ORDER;
 			const [first] = unit.keys;
+			const macros = unit.keys.some(isMacroKey) ? context.macros : undefined;
+			if (macros && unit.keys.every(isMacroKey))
+				return { unit, overlap: { ...macros, id: overlapId(level, macros.id) } };
+			const shown = [macros?.base, macros?.mine, macros?.theirs];
 			return {
 				unit,
 				overlap: describeOverlap({
@@ -157,7 +174,15 @@ class WorkbookMerge {
 					place: unit.place,
 					content: isOrder
 						? versions.map((own) => ({ text: names(own).join(', '), properties: [] }))
-						: versions.map((own) => showEntries(own, unit.keys, styles)),
+						: versions.map((own, at) => {
+								const entry = showEntries(own, unit.keys, styles);
+								const macro = shown[at];
+								if (!macro) return entry;
+								return {
+									text: [entry?.text, macro.text].filter(Boolean).join('\n'),
+									properties: [...(entry?.properties ?? []), ...(macro.details ?? [])],
+								};
+							}),
 					source: isOrder
 						? versions.map(names)
 						: entries.map((own) => overlapId(...unit.keys.flatMap((key) => [key, own.get(key)]))),
@@ -203,12 +228,19 @@ class WorkbookMerge {
 					overlaps: [overlap],
 				};
 			const bytes = side === 'mine' ? mine : theirs;
-			const issue = await macroMergeIssue(base, mine, theirs, bytes, checkBindings);
+			// The version is taken as it is, so its macros are on the sheets that they were saved with.
+			const issue =
+				(await macroMergeIssue(base, mine, theirs, bytes, undefined, bytes)) ??
+				(requiresMacroCopy(await loadXlsx(bytes)) ? detached : undefined);
 			return issue ? unresolved([issue]) : { status: 'merged', bytes: Uint8Array.from(bytes) };
 		}
+		const macros = await this.macros();
+		if (macros.issue) return unresolved([macros.issue]);
 		const prepared = await this.prepare(choices);
 		const { context, entries } = prepared;
 		const units = this.unitsAt(prepared, level);
+		if (macros.overlap && !units.some(({ unit }) => unit.keys.some(isMacroKey)))
+			return unresolved(['The macros of both versions cannot be compared.']);
 		const issues: string[] = [];
 		const decided = new Map<string, MergeSide>();
 		for (const { conflict, overlap } of prepared.names)
@@ -227,13 +259,15 @@ class WorkbookMerge {
 			};
 		const { merged, issues: open } = mergeEntries(entries, context.changes, decided);
 		if (open.length) return unresolved(open);
-		return this.write(prepared, merged, decided.get(ORDER));
+		const [macroSide] = MACRO_KEYS.flatMap((key) => decided.get(key) ?? []);
+		return this.write(prepared, merged, decided.get(ORDER), macroSide);
 	}
 
 	private async write(
-		{ versions, styles }: Prepared,
+		{ context, versions, styles }: Prepared,
 		merged: Entries,
 		orderSide: MergeSide | undefined,
+		macroSide: MergeSide | undefined,
 	): Promise<SnapshotMergeResult> {
 		const kept = new Set(
 			[...merged.keys()].flatMap((key) => {
@@ -253,7 +287,9 @@ class WorkbookMerge {
 		const assembly = new PackageAssembly(versions, merged);
 		const own = assembly.build(order.map((id, at) => ({ id, name: workbook.sheets[at]!.name })));
 		if (assembly.clashes.length) return unresolved(assembly.clashes);
-		await this.attach(workbook, own, books);
+		// A chosen project goes with the sheets of its version, an unchanged one with the first.
+		const host = books[macroSide ? projectVersion(context, merged) : 0]!;
+		await this.attach(workbook, own, books, host);
 		const issues: string[] = [];
 		if (workbook.sheets.some(hasFormula)) {
 			restoreStoredResults(workbook, books, issues);
@@ -262,22 +298,37 @@ class WorkbookMerge {
 			workbook.fullCalcOnLoad = true;
 		}
 		if (requiresMacroCopy(workbook)) return unresolved([detached]);
-		const bytes = await saveXlsx(workbook);
 		const [base, mine, theirs] = this.files;
-		const issue = await macroMergeIssue(base, mine, theirs, bytes, checkBindings);
+		const chosen = macroSide && (macroSide === 'mine' ? mine : theirs);
+		const source = chosen ?? (await this.macros()).source;
+		const saved = await saveXlsx(workbook);
+		const bytes = source ? await withMacrosOf(saved, source) : saved;
+		const issue = await macroMergeIssue(
+			base,
+			mine,
+			theirs,
+			bytes,
+			async (_base, result) => bindingIssue(host, await loadXlsx(result)),
+			chosen,
+		);
 		return issue ? unresolved([issue]) : { status: 'merged', bytes };
 	}
 
 	/** Connects the model to the package it is saved with. */
-	private async attach(workbook: Workbook, own: MergePackage, books: readonly Workbook[]) {
+	private async attach(
+		workbook: Workbook,
+		own: MergePackage,
+		books: readonly Workbook[],
+		host: Workbook,
+	) {
 		const { parts, source } = own;
 		workbook.source = { parts };
 		const reserved = new Set(books.flatMap((book) => book.source?.preservedSlicerCacheIds ?? []));
 		if (reserved.size) workbook.source.preservedSlicerCacheIds = [...reserved];
-		copyProjectBindings(books[0]!, workbook);
+		copyProjectBindings(host, workbook);
 		// The macros are described from the merged package, whose parts the save writes; and a project
-		// is trusted only when the first version trusted it too, so a merge never makes runnable what
-		// neither side declared.
+		// is trusted only when the first version, or the chosen one, trusted it too, so a merge never makes
+		// runnable what neither side declared.
 		const { vba } = await readShownVba(
 			{
 				mainPart: own.main,
@@ -293,27 +344,8 @@ class WorkbookMerge {
 			(opc) => opc.mapPackageReader(parts),
 			'workbook',
 		);
-		if (vba)
-			workbook.vba = vba.trusted && books[0]!.vba?.trusted ? vba : { ...vba, trusted: false };
+		if (vba) workbook.vba = vba.trusted && host.vba?.trusted ? vba : { ...vba, trusted: false };
 		rememberProjectSource(workbook, source);
-	}
-
-	/**
-	 * SEAM (macros and custom ribbon): what both versions changed there differently has no choice yet.
-	 * The shared unit choice of `opc/merge-snapshots` belongs here; the entries are `book/macros` and
-	 * `book/ribbon`, and `unitsOf` would offer them like any other group of parts once this returns
-	 * nothing.
-	 */
-	async macroConflict(): Promise<string | undefined> {
-		const { context, versions } = await this.prepare(undefined);
-		for (const key of ['book/macros', 'book/ribbon']) {
-			if (context.changes.get(key) !== 'both') continue;
-			const [part] = versions.flatMap(({ bookRoles }) => [
-				...(bookRoles.get(key.slice('book/'.length))?.parts ?? []),
-			]);
-			return `Unmapped package part changed concurrently: ${part ?? key}.`;
-		}
-		return undefined;
 	}
 }
 
@@ -340,13 +372,14 @@ export async function mergeWorkbookSnapshots(
 ): Promise<SnapshotMergeResult> {
 	try {
 		const existing = await unchangedBranch(base, local, remote, checkBindings);
-		if (existing) return existing;
+		// One version alone can have lost its macros, which is a decision like any other.
+		if (existing?.status === 'merged') return existing;
 		const merge = new WorkbookMerge([base, local, remote]);
-		// Damaged macro relationships, another file format and signatures concern the file as a whole.
+		// Damaged macro relationships, another file format, a signed package and a signature left on
+		// other code concern the file as a whole.
 		const issue =
-			(await macroMergeIssue(base, remote, remote, remote)) ??
-			(await macroMergeIssue(base, local, local, local)) ??
-			(await merge.macroConflict());
+			(await macroMergeIssue(base, remote, remote, remote, undefined, remote)) ??
+			(await macroMergeIssue(base, local, local, local, undefined, local));
 		if (issue) return unresolved([issue]);
 		return await offerChoices(
 			(own, level) => merge.run(own, level).catch(() => unresolved([UNREADABLE])),

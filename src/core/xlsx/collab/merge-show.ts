@@ -4,6 +4,7 @@ import type { MergeOverlapStep, OverlapContent } from '../../text/merge-overlap'
 import { quoteSheetName } from '../address';
 import type { DrawingObject } from '../model';
 import { parseKey, sheetName, type StyleTable, type VersionEntries } from './merge-entries';
+import { PLACE, propertyName, settingName } from './merge-place-names';
 import { type ThreeEntries, valuesAt } from './merge-walk';
 import { isRecord } from './schema';
 
@@ -16,41 +17,6 @@ const PROPERTY_KIND: Record<string, Step['kind']> = {
 	conditionalFormats: 'conditionalFormatting',
 	dataValidations: 'validation',
 };
-const PROPERTY_NAME: Record<string, string> = {
-	pageSetup: 'page setup',
-	printOptions: 'page setup',
-	'source:pageMargins': 'page setup',
-	'source:pageSetup': 'page setup',
-	'source:headerFooter': 'page setup',
-	rowBreaks: 'page breaks',
-	colBreaks: 'page breaks',
-	protection: 'protection',
-	'source:sheetProtection': 'protection',
-	protectedRanges: 'protection',
-	state: 'visibility',
-	tabColor: 'tab color',
-	'source:sheetPr': 'tab color',
-	defaultRowHeight: 'default size',
-	defaultColWidth: 'default size',
-	format: 'default size',
-	'source:sheetFormatPr': 'default size',
-	view: 'view',
-	customViews: 'custom views',
-	scenarios: 'scenarios',
-	dataTables: 'data tables',
-	structureLocked: 'protection',
-	workbookPasswordHash: 'protection',
-	workbookModernHash: 'protection',
-	'xml:workbookProtection': 'protection',
-	calcMode: 'calculation',
-	iterate: 'calculation',
-	'xml:calcPr': 'calculation',
-	date1904: 'date system',
-	order: 'sheet order',
-	theme: 'theme',
-	'styles:colors': 'colors',
-};
-
 const DRAWING_KIND: Partial<Record<DrawingObject['kind'], Step['kind']>> = {
 	chart: 'chart',
 	image: 'picture',
@@ -82,7 +48,7 @@ export function placeOf(
 	const { scope, id, kind, name } = parseKey(key);
 	const sheet = sheetName(versions, id);
 	const inSheet = (step: Step): Step[] => [{ kind: 'sheet', name: sheet }, step];
-	const text = PROPERTY_NAME[name];
+	const text = settingName(name);
 	if (scope === 'name')
 		return id ? inSheet({ kind: 'definedName', name }) : [{ kind: 'definedName', name }];
 	if (scope === 'book') {
@@ -90,14 +56,14 @@ export function placeOf(
 		if (name === 'defaultStyle') return [{ kind: 'style', name: 'Normal' }];
 		if (name.startsWith('tableStyle:')) return [{ kind: 'style', name: name.slice(11) }];
 		if (name === 'links' || name === 'connections') return [{ kind: 'connection' }];
-		if (name === 'slicers') return [{ kind: 'object', name: 'Slicers' }];
-		if (name.startsWith('pivotCache:')) return [{ kind: 'object', name: 'PivotTables' }];
+		if (name === 'slicers') return [{ kind: 'object', name: PLACE.slicers }];
+		if (name.startsWith('pivotCache:')) return [{ kind: 'object', name: PLACE.pivots }];
 		if (name === 'rich' || name.startsWith('part:')) return [{ kind: 'data' }];
 		return [
 			{
 				kind: 'settings',
 				...(name.startsWith('properties.')
-					? { name: name.slice('properties.'.length) }
+					? { name: propertyName(name.slice('properties.'.length)) }
 					: text && { name: text }),
 			},
 		];
@@ -124,24 +90,25 @@ export function placeOf(
 			return inSheet({ kind: 'table', name: String(table?.displayName ?? name) });
 		}
 		case 'links':
-			return [cellStep('cell', sheet, name.split('#')[0]!), { kind: 'object', name: 'link' }];
+			return [cellStep('cell', sheet, name.split('#')[0]!), { kind: 'object', name: PLACE.link }];
 		case 'ext': {
 			const xml = valuesAt(entries, key).join('');
 			if (xml.includes('conditionalFormattings')) return inSheet({ kind: 'conditionalFormatting' });
 			if (xml.includes('dataValidations')) return inSheet({ kind: 'validation' });
-			if (xml.includes('sparklineGroups')) return inSheet({ kind: 'chart', name: 'Sparklines' });
+			if (xml.includes('sparklineGroups'))
+				return inSheet({ kind: 'chart', name: PLACE.sparklines });
 			return inSheet({ kind: 'settings' });
 		}
 		case 'role': {
-			if (name === 'print') return inSheet({ kind: 'settings', name: 'page setup' });
+			if (name === 'print') return inSheet({ kind: 'settings', name: PLACE.pageSetup });
 			if (name === 'drawing') return inSheet({ kind: drawingKind(versions, id) });
 			const states = versions.flatMap(({ sheets }) => sheets.get(id) ?? []);
 			if (states.some(({ roles }) => roles.hasPivots)) {
 				const pivot = states.flatMap((state) => state.sheet.pivotTables ?? [])[0]?.name;
-				return inSheet({ kind: 'object', name: pivot ?? 'PivotTables' });
+				return inSheet({ kind: 'object', name: pivot ?? PLACE.pivots });
 			}
 			if (states.some(({ roles }) => roles.hasSlicers))
-				return inSheet({ kind: 'object', name: 'Slicers' });
+				return inSheet({ kind: 'object', name: PLACE.slicers });
 			return inSheet({ kind: 'object' });
 		}
 	}
