@@ -3,6 +3,7 @@ import { masterScope } from './baseline';
 import { findLocal } from './comments';
 import type { DrawingKeys } from './keys';
 import { type Entries, type Side, keyOf } from './merge-model';
+import type { ScopeNames } from './merge-names';
 import { PartReader, type PartStore } from './merge-parts';
 import { readDocument } from './merge-read-document';
 import { VersionReader } from './merge-reader';
@@ -12,18 +13,17 @@ import { attrOf, openOf, scanContainer } from './scan';
 import { type DrawingSnapshot, type Layout, readLayout, readZip, zipText } from './snapshot';
 import { groupPositions } from './write-shapes';
 
-/** The names of what the other version added, which this one may not give to something else. */
-export interface Taken {
-	/** Name of each page, master and style, by node. */
-	names: ReadonlyMap<string, string>;
+/** What the other version added, which this one may have added as well. */
+interface Added {
 	/** Text of each style (without its number) that was added, by node. */
 	styles: ReadonlyMap<string, string>;
 	/** Layers added to each page or master: row by name. */
 	layers: ReadonlyMap<string, ReadonlyMap<string, string>>;
 }
 
-export interface Version extends Taken {
+export interface Version extends Added {
 	side: Side;
+	names: ScopeNames;
 	entries: Entries;
 	snapshot: DrawingSnapshot;
 	keys: DrawingKeys;
@@ -39,7 +39,7 @@ export interface Version extends Taken {
 	known: Map<string, string>;
 }
 
-/** Reads `snapshot`. `other` is the version whose additions keep their names and numbers. */
+/** Reads `snapshot`. `other` is the version whose additions keep their numbers. */
 export async function readVersion(
 	side: Side,
 	bytes: Uint8Array,
@@ -76,11 +76,11 @@ export async function readVersion(
 		const id = attrOf(open, 'ID');
 		if (id === undefined) continue;
 		const text = setAttr(document.slice(span.start, span.end), 'ID', '');
-		reader.reserve(reader.addStyle(id, text), open);
+		reader.addStyle(id, text);
 	}
-	for (const page of snapshot.pages) reader.reserve(page.key, openOf(page.xml));
+	for (const page of snapshot.pages) reader.names.add(page.key, openOf(page.xml));
 	for (const master of snapshot.masters)
-		reader.reserve(masterScope(master.key), openOf(master.xml));
+		reader.names.add(masterScope(master.key), openOf(master.xml));
 	placeList(
 		reader,
 		snapshot.pages.map((page) => page.key),

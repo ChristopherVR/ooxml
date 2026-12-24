@@ -40,7 +40,7 @@ export const inOrder = (nodes: Nodes, list: readonly string[]): string[] =>
 	[...list].sort((a, b) => posOf(nodes.get(a)!) - posOf(nodes.get(b)!) || compare(a, b));
 
 /** Added here, not in the opened file or in the stored version. */
-const isMine = (node: string): boolean => /(?:^|[/:~])mine\./.test(node);
+export const isMine = (node: string): boolean => /(?:^|[/:~])mine\./.test(node);
 
 /** The final number of every page, master, shape, style and recordset. */
 export function numbersOf(nodes: Nodes): Map<string, string> {
@@ -70,27 +70,4 @@ export function numbersOf(nodes: Nodes): Map<string, string> {
 		}
 	}
 	return ids;
-}
-
-/** Gives pages, masters and styles that ended up with one name another. */
-export function separateNames(nodes: Nodes): void {
-	const kinds = new Map<string, Set<string>>();
-	const scopes = [...nodes.keys()].filter((node) => isScope(node) || node.startsWith('style:'));
-	for (const node of scopes.sort((a, b) => Number(isMine(a)) - Number(isMine(b)))) {
-		const value = nodes.get(node)!.get('@Name');
-		if (typeof value !== 'string') continue;
-		const kind = node.startsWith('style:') ? 'style' : isMaster(node) ? 'master' : 'page';
-		const names = JSON.parse(value) as [string, string][];
-		for (const pair of names) {
-			if (pair[0] !== 'Name' && pair[0] !== 'NameU') continue;
-			const used = kinds.get(kind + pair[0]) ?? new Set<string>();
-			kinds.set(kind + pair[0], used);
-			let name = pair[1];
-			// Only what was added: a file may well hold two of one name.
-			if (isMine(node)) for (let n = 2; used.has(name); n++) name = `${pair[1]}.${n}`;
-			used.add(name);
-			pair[1] = name;
-		}
-		nodes.get(node)!.set('@Name', JSON.stringify(names));
-	}
 }

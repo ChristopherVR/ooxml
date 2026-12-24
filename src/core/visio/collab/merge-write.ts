@@ -11,7 +11,8 @@ import {
 	scopeOf,
 	valueIn,
 } from './merge-model';
-import { type Nodes, inOrder, nodesOf, numbersOf, separateNames } from './merge-numbers';
+import { type Nodes, inOrder, nodesOf, numbersOf } from './merge-numbers';
+import { fillNames, separateNames } from './merge-names';
 import type { PartStore } from './merge-parts';
 import type { Version } from './merge-read';
 import { PartLinks, PartWriter } from './merge-write-parts';
@@ -61,6 +62,8 @@ export class DrawingWriter {
 	readonly ids: Map<string, string>;
 	readonly parts: PartWriter;
 	readonly #byScope = new Map<string, string[]>();
+	/** The names that pages and masters have in the end. */
+	readonly #names: ReturnType<typeof separateNames>;
 	/** Number of each layer row, by the entry of the row. */
 	readonly #layers = new Map<string, string>();
 
@@ -71,7 +74,7 @@ export class DrawingWriter {
 		store: PartStore,
 	) {
 		this.nodes = nodesOf(entries);
-		separateNames(this.nodes);
+		this.#names = separateNames(this.nodes, versions);
 		this.ids = numbersOf(this.nodes);
 		this.parts = new PartWriter(store, versions);
 		for (const node of this.nodes.keys()) {
@@ -125,6 +128,7 @@ export class DrawingWriter {
 				const id = this.number(target);
 				return id === undefined ? '' : setAttr(tag, 'ID', id);
 			});
+		text = fillNames(text, this.#names);
 		return links ? links.fill(text) : text;
 	}
 

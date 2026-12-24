@@ -48,7 +48,7 @@ export async function faultsIn(bytes: Uint8Array): Promise<string[]> {
 		if (!reached.has(path) && !path.startsWith('custom/')) faults.push(`nothing refers to ${path}`);
 		if (!/\.xml$/.test(path)) continue;
 		const xml = await text(path);
-		if (/["';]@(?!["';])|@rel:|<!--@/.test(xml))
+		if (/["';]@(?!["';])|@rel:|@nameU?:|<!--@/.test(xml))
 			faults.push(`${path} holds an unresolved reference`);
 		const root = parse(xml, path, faults);
 		const ids = new Set(parseRelationships(await text(relsPathOf(path))).map((rel) => rel.id));
@@ -74,7 +74,11 @@ export async function faultsIn(bytes: Uint8Array): Promise<string[]> {
 		if (name === 'Page' && !items.some((item) => item.getAttribute('Background') !== '1'))
 			faults.push('no page in front');
 		for (const id of twice(itemIds)) faults.push(`${name} ${id} twice`);
-		for (const same of twice(items.map((item) => item.getAttribute('NameU') ?? '').filter(Boolean)))
+		const namesOf = (item: Element) => {
+			const names = ['Name', 'NameU'].map((key) => item.getAttribute(key)?.toLowerCase());
+			return name === 'Page' ? [...new Set(names)] : names.slice(1);
+		};
+		for (const same of twice(items.flatMap(namesOf).filter((item) => item !== undefined)))
 			faults.push(`${name} ${same} is there twice`);
 		for (const item of items) {
 			const at = `${name} ${item.getAttribute('ID')}`;

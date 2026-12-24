@@ -3,16 +3,20 @@ const MAX_PAGE_NAME = 256;
 
 const isSpace = (code: number) => code === 32 || code === 9 || code === 10 || code === 13;
 
+/** The collections of a drawing that a formula names an item of. */
+export type QualifiedList = 'Pages' | 'Masters';
+
 /**
- * Reads `Pages[name]!` at `start`: the name may be bare, or quoted with ' or " (a doubled quote
+ * Reads `Pages[name]!` (or `Masters[name]!`) at `start`: the name may be bare, or quoted with ' or " (a doubled quote
  * stands for one). Linear in the text read; `end` is just after the `!` and the spaces that follow.
  */
 export function readPageQualifier(
 	text: string,
 	start: number,
+	list: QualifiedList = 'Pages',
 ): { name: string; end: number } | undefined {
-	if (text.slice(start, start + 5).toLowerCase() !== 'pages') return undefined;
-	let i = start + 5;
+	let i = start + list.length;
+	if (text.slice(start, i).toLowerCase() !== list.toLowerCase()) return undefined;
 	while (isSpace(text.charCodeAt(i))) i++;
 	if (text.charCodeAt(i++) !== 91) return undefined;
 	while (isSpace(text.charCodeAt(i))) i++;
@@ -54,8 +58,9 @@ export function readPageQualifier(
 export function mapPageQualifiers(
 	formula: string,
 	map: (name: string, source: string) => string,
+	list: QualifiedList = 'Pages',
 ): string {
-	const tokens = /"|\bPages\b/gi;
+	const tokens = list === 'Pages' ? /"|\bPages\b/gi : /"|\bMasters\b/gi;
 	let start = 0;
 	const parts: string[] = [];
 	for (let match = tokens.exec(formula); match; match = tokens.exec(formula)) {
@@ -66,7 +71,7 @@ export function mapPageQualifiers(
 			tokens.lastIndex = end + 1;
 			continue;
 		}
-		const qualifier = readPageQualifier(formula, match.index);
+		const qualifier = readPageQualifier(formula, match.index, list);
 		if (!qualifier) continue;
 		const raw = formula.slice(match.index, qualifier.end);
 		const next = map(qualifier.name, raw);

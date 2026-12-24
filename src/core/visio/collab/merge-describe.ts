@@ -15,6 +15,7 @@ import {
 	textOf,
 	valueIn,
 } from './merge-model';
+import { plainNames } from './merge-names';
 import { readToken } from './merge-parts';
 import type { MergeUnit } from './merge-plan';
 import type { Version } from './merge-read';
@@ -103,7 +104,7 @@ function contentIn(
 	const properties: string[] = [];
 	for (const key of present) {
 		const [node, path] = [nodeOf(key), pathOf(key)];
-		const value = entries.get(key)!;
+		const value = plainNames(entries.get(key)!, version.names);
 		if (path === 'x/Text#0') text.push(labelText(textOf(value)));
 		else if (path.startsWith('x/ForeignData#')) text.push('\uFFFC');
 		else if (node.startsWith('comment:'))

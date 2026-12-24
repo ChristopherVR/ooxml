@@ -13,7 +13,8 @@ import {
 	refTo,
 	valueIn,
 } from './merge-model';
-import { type Links, NO_LINKS, type PartReader, relToken, trailingNumber } from './merge-parts';
+import { ScopeNames, isPageLink } from './merge-names';
+import { type Links, NO_LINKS, type PartReader, relToken } from './merge-parts';
 import type { Version } from './merge-read';
 import { MASTER_TYPE } from './package';
 import { type Piece, splitShape } from './pieces';
@@ -22,9 +23,6 @@ import { attrOf, openOf, scanContainer } from './scan';
 import { CONNECTS_MARK, REL_MARK, SHAPES_MARK } from './schema';
 import type { DrawingSnapshot, Layout, PageSnapshot, ShapeSnapshot } from './snapshot';
 import { groupPositions } from './write-shapes';
-
-const kindOf = (node: string): string =>
-	node.startsWith('style:') ? 'style' : node.startsWith('m~') ? 'master' : 'page';
 
 const NAMES = ['Name', 'NameU', 'IsCustomName', 'IsCustomNameU'];
 /** The attributes that name a style. */
@@ -48,14 +46,12 @@ const withoutLists = (shell: string): string =>
 
 export class VersionReader {
 	readonly entries: Entries = new Map();
-	readonly names = new Map<string, string>();
+	/** The names of the pages and masters, which a formula or a link can use. */
+	readonly names: ScopeNames;
 	readonly styles = new Map<string, string>();
 	readonly layers = new Map<string, Map<string, string>>();
 	readonly frames = new Map<string, string>();
 	readonly known = new Map<string, string>();
-	/** Old and new names of what was added here under a name that the other version gave as well. */
-	readonly #renamed = new Map<string, string>();
-	readonly #renamedNodes = new Set<string>();
 	readonly #styleNodes = new Map<string, string>();
 	readonly #masters: ReadonlyMap<string, string>;
 
@@ -68,6 +64,7 @@ export class VersionReader {
 		readonly base: Version | undefined,
 		readonly other: Version | undefined,
 	) {
+		this.names = new ScopeNames(base?.names);
 		this.#masters = new Map(snapshot.masters.map(({ id, key }) => [id, masterScope(key)]));
 	}
 
@@ -101,29 +98,6 @@ export class VersionReader {
 		return name !== undefined && was.has('NameU') && name !== was.get('NameU');
 	}
 
-	/** Reads names first: a formula or a link can name a page that is renamed here. */
-	reserve(node: string, open: string): void {
-		const name = attrOf(open, 'Name') ?? attrOf(open, 'NameU');
-		if (name === undefined) return;
-		const isNew = this.base && !this.base.entries.has(presenceOf(node));
-		const kind = kindOf(node);
-		const isTaken = (wanted: string) =>
-			[...(this.other?.names ?? []), ...this.names].some(
-				([by, given]) => by !== node && kindOf(by) === kind && given === wanted,
-			);
-		let next = name;
-		if (isNew && this.other && isTaken(name)) {
-			const number = trailingNumber(name);
-			let n = number ? Number(number) : 1;
-			const start = number ? name.slice(0, -number.length) : `${name}.`;
-			do next = `${start}${++n}`;
-			while (isTaken(next));
-			this.#renamed.set(name, next);
-			this.#renamedNodes.add(node);
-		}
-		this.names.set(node, next);
-	}
-
 	/** Text of a cell or another element, with numbers and names replaced by what they mean. */
 	text(xml: string, scope: string, links: Links): string {
 		let text = this.parts.inline(xml, links);
@@ -137,10 +111,6 @@ export class VersionReader {
 				const node = page ?? (shape === undefined ? undefined : `${scope}/${shape}`);
 				return node === undefined ? tag : setAttr(tag, 'ID', refTo(node));
 			});
-		for (const [name, next] of this.#renamed) {
-			text = text.replaceAll(`Pages[${name}]`, `Pages[${next}]`);
-			text = text.replaceAll(`Masters[${name}]`, `Masters[${next}]`);
-		}
 		return text;
 	}
 
@@ -151,9 +121,7 @@ export class VersionReader {
 		for (const [name, value] of attributesOf(tag)) {
 			if (name === 'ID' || name === 'BackPage') continue;
 			if (NAMES.includes(name)) {
-				const isName = name === 'Name' || name === 'NameU';
-				const isRenamed = isName && !prefix && this.#renamedNodes.has(node);
-				names.push([name, (isRenamed && this.#renamed.get(value)) || value]);
+				names.push([name, value]);
 				continue;
 			}
 			const style = STYLE_ATTRIBUTES.includes(name) ? this.style(value) : undefined;
@@ -182,18 +150,13 @@ export class VersionReader {
 		for (const { path, kind, text, refs } of pieces) {
 			let xml = this.text(text, scope, links);
 			if (path === 'c/LayerMember') xml = this.#layerMembers(xml, scope);
-			if (/^s\/Hyperlink\/.*\/c\/SubAddress$/.test(path)) xml = this.#linkedPage(xml);
+			if (path.includes('c/')) xml = this.names.replace(xml, scope, isPageLink(path, pieces));
 			this.set(node, prefix + path, {
 				pos: places.get(path)!,
 				...(kind === 'leaf' ? { xml } : { open: xml }),
 				...(refs?.length ? { r: refs } : {}),
 			});
 		}
-	}
-	#linkedPage(xml: string): string {
-		const [page, ...rest] = (attrOf(openOf(xml), 'V') ?? '').split('/');
-		const next = this.#renamed.get(page!);
-		return next === undefined ? xml : setAttr(xml, 'V', [next, ...rest].join('/'));
 	}
 	/** Layers by row (see merge-layers.ts) instead of by number. */
 	#layerMembers(xml: string, scope: string): string {
