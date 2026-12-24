@@ -23,8 +23,9 @@ An item here works within the scope it describes. It is not a claim of Office pa
       How Office words its own choices is compared with ours from public documentation
       ([OneDrive](../suite/onedrive-integration.md#choose-a-version-for-each-overlap)). Evidence:
       `docx/merge-*.test.ts`, `pptx/__tests__/merge-*.test.ts`, `xlsx/collab/merge-*.test.ts`,
-      `visio/collab/merge-*.test.ts` (named cases and random edits), and 437 generated files opened in
-      Word, Excel, PowerPoint and Visio on 2026-12-24 without an error or a repair.
+      `visio/collab/merge-*.test.ts` (named cases and random edits), and 261 files
+      merged by the final code (every case with one side, the other and mixed choices) opened in Word,
+      Excel, PowerPoint and Visio on 2026-12-25 without an error or a repair.
 
 - [x] **P2** The opt-in cards look (`data-office-look="cards"`, the suite's Simple view) is even across
       the four editors. In PowerPoint every Format pane row shares two columns and one field size in all
