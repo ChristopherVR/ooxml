@@ -6,6 +6,13 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.4.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@3.4.1) - 2026-12-24
+
+### Bug Fixes
+
+- **docx:** Align ruler with wide landscape sections in Print Layout ([344c561](https://github.com/ChristopherVR/ooxml/commit/344c561f8f713b9c391407ae2a85efbf426a4692))
+- **docx:** Read section marginLeftTwips and marginRightTwips in ruler sync ([1417d6c](https://github.com/ChristopherVR/ooxml/commit/1417d6c2a962311d3f5aee157c18273c503e5ed6))
+
 ## [3.4.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@3.4.0) - 2026-12-24
 
 ### Features

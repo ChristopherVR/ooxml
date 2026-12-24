@@ -9,7 +9,7 @@ released that day; the full history of each package is in its own `CHANGELOG.md`
 
 ## 2026-12-24
 
-_Releases: pptx-viewer-core@5.1.2, pptx-react-viewer@5.24.0, pptx-react-viewer@5.23.0, pptx-react-viewer@5.22.0, pptx-vue-viewer@5.24.0, pptx-vue-viewer@5.23.0, pptx-vue-viewer@5.22.0, pptx-angular-viewer@5.24.0, pptx-angular-viewer@5.23.0, pptx-angular-viewer@5.22.0, pptx-svelte-viewer@5.24.0, pptx-svelte-viewer@5.23.0, pptx-svelte-viewer@5.22.0, pptx-vanilla-viewer@4.24.0, pptx-vanilla-viewer@4.23.0, pptx-vanilla-viewer@4.22.0_
+_Releases: pptx-viewer-core@5.1.2, pptx-react-viewer@5.24.1, pptx-react-viewer@5.24.0, pptx-react-viewer@5.23.0, pptx-react-viewer@5.22.0, pptx-vue-viewer@5.24.1, pptx-vue-viewer@5.24.0, pptx-vue-viewer@5.23.0, pptx-vue-viewer@5.22.0, pptx-angular-viewer@5.24.1, pptx-angular-viewer@5.24.0, pptx-angular-viewer@5.23.0, pptx-angular-viewer@5.22.0, pptx-svelte-viewer@5.24.1, pptx-svelte-viewer@5.24.0, pptx-svelte-viewer@5.23.0, pptx-svelte-viewer@5.22.0, pptx-vanilla-viewer@4.24.1, pptx-vanilla-viewer@4.24.0, pptx-vanilla-viewer@4.23.0, pptx-vanilla-viewer@4.22.0_
 
 ### Features
 
@@ -46,6 +46,12 @@ _Releases: pptx-viewer-core@5.1.2, pptx-react-viewer@5.24.0, pptx-react-viewer@5
 
 - **drawingml:** Keep a chart when the EMF converter loads slowly ([327cd48](https://github.com/ChristopherVR/ooxml/commit/327cd4875a5aa55b6c48af6422f8551e0a91820b))
 - **opc:** Ask OCSP responders about certificates correctly ([b29baf1](https://github.com/ChristopherVR/ooxml/commit/b29baf1218aaaa4144d08dbacb5bf5f3c927eccd))
+- **pptx:** Preserve slide shape fills in forced colours mode ([ff40028](https://github.com/ChristopherVR/ooxml/commit/ff400283ae1789dac583d520793c982099ef92bd))
+- **pptx:** Read Strict Open XML themes, charts and percentage attributes ([5ff566c](https://github.com/ChristopherVR/ooxml/commit/5ff566caaa119ba24be5bf18a7ff7ebb8377a5de))
+- **pptx:** Rebind connectors inside groups copied with member ids ([4039b8a](https://github.com/ChristopherVR/ooxml/commit/4039b8a49781e842c41d8b8a621160946bfbde68))
+- **pptx:** Save explicit box textStyle edits on hand-formatted uniform runs ([20167c3](https://github.com/ChristopherVR/ooxml/commit/20167c31254c47d7339d73af4e12d331a6106e69))
+- **pptx:** Prune orphaned notes, charts and slide links on deleted slides ([26daacf](https://github.com/ChristopherVR/ooxml/commit/26daacfed799e74a588d8d8d2f3a09bad51267bd))
+- **docx:** Read section marginLeftTwips and marginRightTwips in ruler sync ([1417d6c](https://github.com/ChristopherVR/ooxml/commit/1417d6c2a962311d3f5aee157c18273c503e5ed6))
 - **pptx:** Make the presenter timer count, pause and reset ([9ff3c51](https://github.com/ChristopherVR/ooxml/commit/9ff3c510c49a4c369fa2cfab84808505e0936fe7))
 - **pptx:** Keep the display language in dialogs outside the viewer ([4641873](https://github.com/ChristopherVR/ooxml/commit/46418734970b16cdca185efcd8f84be1c1b6589d))
 - **i18n:** Use the published Japanese and Korean terms in the core ([6193a3b](https://github.com/ChristopherVR/ooxml/commit/6193a3b6e6f30175d105b4c994868248bacd95d9))

@@ -6,6 +6,18 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.4.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@3.4.1) - 2026-12-24
+
+### Bug Fixes
+
+- **pptx:** Read Strict Open XML themes, charts and percentage attributes ([5ff566c](https://github.com/ChristopherVR/ooxml/commit/5ff566caaa119ba24be5bf18a7ff7ebb8377a5de))
+- **pptx:** Rebind connectors inside groups copied with member ids ([4039b8a](https://github.com/ChristopherVR/ooxml/commit/4039b8a49781e842c41d8b8a621160946bfbde68))
+- **pptx:** Save explicit box textStyle edits on hand-formatted uniform runs ([20167c3](https://github.com/ChristopherVR/ooxml/commit/20167c31254c47d7339d73af4e12d331a6106e69))
+- **docx:** Share separator notes when both versions add the first footnote ([d59beb4](https://github.com/ChristopherVR/ooxml/commit/d59beb4abdb4a6ee0ea611b3b9d7355d959885db))
+- **xlsx:** Ignore renumbered drawing relationship ids during merge ([ce0c1c2](https://github.com/ChristopherVR/ooxml/commit/ce0c1c2aef27135cf989ff120386e82695fe1a59))
+- **pptx:** Prune orphaned notes, charts and slide links on deleted slides ([26daacf](https://github.com/ChristopherVR/ooxml/commit/26daacfed799e74a588d8d8d2f3a09bad51267bd))
+- **docx:** Read section marginLeftTwips and marginRightTwips in ruler sync ([1417d6c](https://github.com/ChristopherVR/ooxml/commit/1417d6c2a962311d3f5aee157c18273c503e5ed6))
+
 ## [3.4.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@3.4.0) - 2026-12-24
 
 ### Features
