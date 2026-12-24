@@ -41,6 +41,8 @@ export function sharedFile(
 			watch(_file, watcher) {
 				watchers.add(watcher);
 				watcher.connection('push');
+				// As a service's: it may have changed before anybody listened.
+				void watcher.check();
 				return () => watchers.delete(watcher);
 			},
 			saveCopy: async (file, data, copyName) => {
@@ -82,6 +84,12 @@ export function sharedFile(
 		followers: () => watchers.size,
 	};
 }
+
+// The code of live changes loads when it is first used. Loaded here, it is there in time for tests
+// that hold the clock.
+await sharedFile('Load.docx', 'docx', new Uint8Array(), { isLive: true }).opened.storage.live!.pull(
+	undefined,
+);
 
 /** Waits for the conflict dialog of `host`; returns ways to use it. */
 export async function conflictDialog(host: ParentNode | null | undefined) {
