@@ -6,6 +6,34 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.2.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@3.2.0) - 2026-12-24
+
+### Features
+
+- **pdf:** Embed CID-keyed CFF fonts as the glyphs used ([6344c89](https://github.com/ChristopherVR/ooxml/commit/6344c895b06e8c709408ca58345145ab55503dbe))
+- **pdf:** Cut shapes, outlines and pictures by any clipping path ([742e9b1](https://github.com/ChristopherVR/ooxml/commit/742e9b13ad1edc34ac2f94fcb6290e80e013b2a0))
+- **pdf:** Read mesh shadings of triangles and patches ([32ea74b](https://github.com/ChristopherVR/ooxml/commit/32ea74b94194c3ece4f7b5592de51c67be3a6a27))
+- **opc:** List merge overlaps in word and powerpoint files ([cfb09d2](https://github.com/ChristopherVR/ooxml/commit/cfb09d2a8324677c333be047e4048a7f92dbaf08))
+- **xlsx:** List merge overlaps in workbooks and visio shape text ([9e37856](https://github.com/ChristopherVR/ooxml/commit/9e37856c913d3191583da0940a16047b3b125b07))
+- **collab:** Save a chosen version for each storage conflict overlap ([30b1121](https://github.com/ChristopherVR/ooxml/commit/30b1121bfff11f0ca42df115117fa30e2de3031b))
+- **drawingml:** Convert OBJ, STL, PLY and 3MF models to GLB ([4205534](https://github.com/ChristopherVR/ooxml/commit/420553405e4a62007eda6a5021f07327755fc31e))
+- **ui:** Insert OBJ, STL, PLY and 3MF models in the Office editors ([7cbe9f3](https://github.com/ChristopherVR/ooxml/commit/7cbe9f35e52ea2cf89a5bc8ec0cd0c15629a54df))
+- **xlsx:** Let a recalculation pause and resume ([c3d3deb](https://github.com/ChristopherVR/ooxml/commit/c3d3deb4fbf020dfeafdcd66b96ae70f9d6144f4))
+
+### Bug Fixes
+
+- **geometry:** Keep every part of a cut region and bound its cost ([36479a6](https://github.com/ChristopherVR/ooxml/commit/36479a616551fe657a8654d6612979a4fc5520da))
+- **pdf:** Keep small holes of clips in page-sized shapes and pictures ([6041c03](https://github.com/ChristopherVR/ooxml/commit/6041c03a3d092a3e8349cfcf2862f24ae32e8274))
+- **pdf:** Bound the memory of meshes and report oversized ones ([474a25d](https://github.com/ChristopherVR/ooxml/commit/474a25df150f08f8c1f17bbf90a2ec348d1d9129))
+- **opc:** Keep whole-file recovery where a version moved content ([f354a52](https://github.com/ChristopherVR/ooxml/commit/f354a522fdb2e82683fadfe3b5f1cb0bb3d9b7bf))
+- **drawingml:** Bound and correct the import of 3D models ([f5ed9f1](https://github.com/ChristopherVR/ooxml/commit/f5ed9f188bfe68c19ffbc58645b5bfc901fb815e))
+- **xlsx:** Finish paused results for binary saves and new sessions ([ad7ef93](https://github.com/ChristopherVR/ooxml/commit/ad7ef93e20cff70180841dabcef12ecd9bfb7fe8))
+- **xlsx:** Never merge an edit onto a row or column that moved ([882b573](https://github.com/ChristopherVR/ooxml/commit/882b5737c5f9b87b90edb39adaaf8d7a1cd91090))
+
+### Testing
+
+- **pdf:** Read whole pictures from the crop the PDF reader gives ([4d9eebe](https://github.com/ChristopherVR/ooxml/commit/4d9eebefc902f187003c979cc2b342a2b3ea5f06))
+
 ## [3.1.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@3.1.0) - 2026-12-23
 
 ### Features

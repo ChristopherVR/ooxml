@@ -6,6 +6,23 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.2.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@3.2.0) - 2026-12-24
+
+### Features
+
+- **pdf:** Embed CID-keyed CFF fonts as the glyphs used ([6344c89](https://github.com/ChristopherVR/ooxml/commit/6344c895b06e8c709408ca58345145ab55503dbe))
+- **ui:** Insert OBJ, STL, PLY and 3MF models in the Office editors ([7cbe9f3](https://github.com/ChristopherVR/ooxml/commit/7cbe9f35e52ea2cf89a5bc8ec0cd0c15629a54df))
+- **ui:** Keep the spreadsheet usable while it calculates ([002b886](https://github.com/ChristopherVR/ooxml/commit/002b8865ce431654a8cc97cf0e7c8b06b6d99f0e))
+
+### Bug Fixes
+
+- **pptx:** Read the 3D scene of a model in metres ([8ea5761](https://github.com/ChristopherVR/ooxml/commit/8ea576147d694e426180f17f507f29c24f472f53))
+- **ui:** Print and filter with final spreadsheet results ([13378cb](https://github.com/ChristopherVR/ooxml/commit/13378cb29714bf6dbcbe9d2723447c54a6c6b08c))
+
+### Testing
+
+- **docx:** Give the bookmark test its own range rectangles ([cb142bb](https://github.com/ChristopherVR/ooxml/commit/cb142bb943085775000f4ad2327eea09d14b2d74))
+
 ## [3.1.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@3.1.0) - 2026-12-23
 
 ### Features
