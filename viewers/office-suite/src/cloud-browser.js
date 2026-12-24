@@ -11,7 +11,7 @@ export function mountCloudBrowser({ cloud, options, open, refresh }) {
 	let element;
 	const render = async () => {
 		if (element) return;
-		host.innerHTML = `<div class="cloud-view-head"><h1>${escape(options.label)}</h1><p>Browse your ${escape(options.label)} files and open them in Word, Excel, PowerPoint or Visio. Save updates the same file. Live Microsoft coauthoring is not enabled.</p></div>`;
+		host.innerHTML = `<div class="cloud-view-head"><h1>${escape(options.label)}</h1><p>Browse your ${escape(options.label)} files and open them in Word, Excel, PowerPoint or Visio. ${options.live ? 'Edits save as you work.' : 'Save updates the same file.'}</p></div>`;
 		// The element and its Lit runtime load on first use, not with the shell.
 		const { defineCloudFiles } = await import('ooxml-ui/files');
 		defineCloudFiles();
