@@ -36,6 +36,11 @@ export interface AdoptOptions {
 }
 
 export { movePlace, moveSelection } from './live-places';
+/**
+ * A page with an open workbook has the reader already. Naming it here keeps the bundler from cutting
+ * the reader into more files, by what this module uses of them.
+ */
+export { loadXlsx } from '../read/load';
 
 type Fields = Record<string, unknown>;
 const fields = (value: object) => value as Fields;
