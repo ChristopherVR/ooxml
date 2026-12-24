@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** What others store arrives in the open presentation, and the edits made here are stored. */
-import { createPresentationFromOutline } from 'ooxml-core/pptx';
+import { createPresentationFromOutline, mergePptxSnapshots } from 'ooxml-core/pptx';
 import type { PptxElement } from 'ooxml-core/pptx';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -20,8 +20,12 @@ import {
 type Editor = Awaited<ReturnType<typeof liveEditor>>;
 let open: Editor[] = [];
 
-// It loads on demand, which takes real time.
-beforeAll(() => import('./live-session'));
+// Both load on demand, which takes real time.
+beforeAll(async () => {
+	await import('./live-session');
+	const bytes = new Uint8Array();
+	await mergePptxSnapshots(bytes, bytes, bytes).catch(() => undefined);
+});
 beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }));
 afterEach(() => {
 	for (const editor of open) editor.close();

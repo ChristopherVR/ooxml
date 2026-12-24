@@ -5,4 +5,4 @@
  */
 import { createDemoOneDriveProvider } from 'ooxml-demo-onedrive';
 
-export const demoFileProviders = [createDemoOneDriveProvider({ live: true })];
+export const demoFileProviders = [createDemoOneDriveProvider()];
