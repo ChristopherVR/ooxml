@@ -14,9 +14,8 @@ import { pivotChartSource } from '../pivot/chart-binding';
 import { loadXlsx } from '../read/load';
 import { readZipPackage } from '../read/package';
 import { saveXlsx } from '../write/save';
+import { alignIds, alignParts } from './merge-align';
 import {
-	alignIds,
-	alignParts,
 	MergePackage,
 	patchPart,
 	pivotCaches,

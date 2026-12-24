@@ -1,17 +1,12 @@
 // The packages of the three versions of a workbook as parts in memory, with the edits that make
 // them comparable: names of parts, ids of relationships and indexes into the style part mean
 // something in one file only, so each program that saves may number the same things differently.
-import { buildContentTypesXml, contentTypeForPart } from '../../opc/content-types';
-import { partNameKey } from '../../opc/part-names';
+import { buildContentTypesXml } from '../../opc/content-types';
 import {
 	buildRelationshipsXml,
 	isRelationshipsItem,
 	type Relationship,
-	relationshipSource,
-	relationshipsPartFor,
 } from '../../opc/relationships';
-import { allocatePartName, relativePartTarget } from '../../opc/clone-part-graph';
-import { sameBytes } from '../../opc/diff-packages';
 import { RELATIONSHIP_TYPES } from '../../opc/relationship-types';
 import { decodeXmlPartText } from '../../xml/decode';
 import { xmlTagAttributes, xmlTagSpans } from '../../xml/tags';
@@ -23,7 +18,8 @@ export type Three<T> = readonly [base: T, mine: T, theirs: T];
 const encoder = new TextEncoder();
 export const encode = (text: string): Uint8Array => encoder.encode(text);
 
-const isPart = (name: string) => !isRelationshipsItem(name) && name !== '[Content_Types].xml';
+export const isPart = (name: string) =>
+	!isRelationshipsItem(name) && name !== '[Content_Types].xml';
 
 export const relationshipsXml = (rels: readonly Relationship[]): string =>
 	buildRelationshipsXml(new Map(rels.map((rel) => [rel.id, rel])));
@@ -47,7 +43,11 @@ export class MergePackage {
 		return bytes && decodeXmlPartText(bytes, true).replace(/^\uFEFF/u, '');
 	}
 	set(name: string, content: string | Uint8Array): void {
-		this.parts.set(name, typeof content === 'string' ? encode(content) : content);
+		this.setAll([[name, content]]);
+	}
+	setAll(contents: Iterable<readonly [name: string, content: string | Uint8Array]>): void {
+		for (const [name, content] of contents)
+			this.parts.set(name, typeof content === 'string' ? encode(content) : content);
 		this.index = undefined;
 	}
 	/** The parts that a part names, with their relationships. */
@@ -128,106 +128,6 @@ function tableId(own: MergePackage, part: string): string {
 	return '';
 }
 
-/** Parts that a workbook has once: added by both versions, they are the same thing. */
-const SINGLE = new Set<string>([
-	RELATIONSHIP_TYPES.styles,
-	RELATIONSHIP_TYPES.sharedStrings,
-	RELATIONSHIP_TYPES.theme,
-	RELATIONSHIP_TYPES.person,
-	RELATIONSHIP_TYPES.sheetMetadata,
-	RELATIONSHIP_TYPES.connections,
-	RELATIONSHIP_TYPES.vbaProject,
-	RELATIONSHIP_TYPES.officeDocument,
-	RELATIONSHIP_TYPES.coreProperties,
-	RELATIONSHIP_TYPES.extendedProperties,
-	RELATIONSHIP_TYPES.customProperties,
-]);
-
-/** The name that each part of `own` has in `known`, found along the relationships of both. */
-function matchParts(known: MergePackage, own: MergePackage, isSingleOnly: boolean) {
-	const names = new Map<string, string>();
-	const claimed = new Set<string>();
-	const identities = [known, own].map((version) => {
-		const ids = new Map<string, string>();
-		for (const { id, part } of version.sheets()) if (part) ids.set(part, `sheet ${id}`);
-		for (const { id, part } of version.tables()) ids.set(part, `table ${id}`);
-		return ids;
-	});
-	const queue: [string, string][] = [['', '']];
-	for (const [there, here] of queue) {
-		const [left, right] = [[...known.targets(there)], [...own.targets(here)]];
-		const pair = (accept: (a: (typeof left)[number], b: (typeof left)[number]) => boolean) => {
-			for (const b of right) {
-				if (names.has(b.part)) continue;
-				const a = left.find(
-					(item) =>
-						item.rel.type === b.rel.type &&
-						!claimed.has(item.part) &&
-						identities[0]!.get(item.part) === identities[1]!.get(b.part) &&
-						accept(item, b),
-				);
-				if (!a) continue;
-				names.set(b.part, a.part);
-				claimed.add(a.part);
-				queue.push([a.part, b.part]);
-			}
-		};
-		const isSame = (a: { part: string }, b: { part: string }) =>
-			sameBytes(known.parts.get(a.part)!, own.parts.get(b.part)!);
-		// A picture with other bytes is another picture, whatever its name says.
-		const isMarkup = ({ part }: { part: string }) => /\.(?:xml|vml)$/iu.test(part);
-		if (isSingleOnly) {
-			pair((a) => SINGLE.has(a.rel.type));
-			continue;
-		}
-		pair((a, b) => a.part === b.part && isSame(a, b));
-		pair(isSame);
-		pair((a, b) => a.part === b.part && a.rel.type !== RELATIONSHIP_TYPES.image);
-		pair((a, b) => (isMarkup(a) && isMarkup(b)) || SINGLE.has(a.rel.type));
-	}
-	return names;
-}
-
-/** `own` with other part names; every relationship and content type follows. */
-function withNames(own: MergePackage, names: ReadonlyMap<string, string>): MergePackage {
-	const nameOf = (part: string) => names.get(part) ?? part;
-	const parts: Parts = new Map();
-	for (const [name, bytes] of own.parts) {
-		if (name === '[Content_Types].xml') continue;
-		const owner = isRelationshipsItem(name) ? relationshipSource(name) : undefined;
-		if (owner === undefined) {
-			parts.set(nameOf(name), bytes);
-			continue;
-		}
-		const actual = own.source.actual(owner);
-		const rels = [...own.source.rels(actual).values()].map((rel) => {
-			const target = own.source.target(actual, rel);
-			if (!target || (nameOf(target) === target && nameOf(actual) === actual)) return rel;
-			const hash = rel.target.indexOf('#');
-			return {
-				...rel,
-				target:
-					relativePartTarget(nameOf(actual), nameOf(target)) +
-					(hash < 0 ? '' : rel.target.slice(hash)),
-			};
-		});
-		const item = actual === '' ? '_rels/.rels' : relationshipsPartFor(nameOf(actual));
-		parts.set(item, encode(relationshipsXml(rels)));
-	}
-	parts.set(
-		'[Content_Types].xml',
-		contentTypes(parts.keys(), (name) => typeOf(own, names, name)),
-	);
-	return new MergePackage(parts);
-}
-
-const reversed = new WeakMap<ReadonlyMap<string, string>, Map<string, string>>();
-function typeOf(own: MergePackage, names: ReadonlyMap<string, string>, name: string) {
-	let back = reversed.get(names);
-	if (!back) reversed.set(names, (back = new Map([...names].map(([from, to]) => [to, from]))));
-	return contentTypeForPart(own.source.contentTypes, back.get(name) ?? name);
-}
-
 /** A content types part that names every part on its own. */
 export function contentTypes(
 	names: Iterable<string>,
@@ -243,79 +143,6 @@ export function contentTypes(
 		if (type) overrides.set(`/${name}`, type);
 	}
 	return encode(buildContentTypesXml({ defaults, overrides }));
-}
-
-/** Gives the parts of `mine` and `theirs` the names their counterparts have in `base`. */
-export function alignParts([base, mine, theirs]: Three<MergePackage>): Three<MergePackage> {
-	const align = (own: MergePackage, before: readonly MergePackage[]) => {
-		const names = matchParts(base, own, false);
-		for (const other of before)
-			for (const [from, to] of matchParts(other, own, true))
-				if (!names.has(from) && !base.parts.has(to)) names.set(from, to);
-		const used = new Set([...names.values()].map(partNameKey));
-		const known = [base, ...before].flatMap(({ parts }) => [...parts.keys()]).map(partNameKey);
-		const reserved = new Set([...known, ...used, ...[...own.parts.keys()].map(partNameKey)]);
-		const taken = new Set([...known, ...used]);
-		for (const name of own.parts.keys())
-			if (isPart(name) && !names.has(name) && taken.has(partNameKey(name)))
-				names.set(name, allocatePartName(reserved, name, partNameKey));
-		return [...names].every(([from, to]) => from === to) ? own : withNames(own, names);
-	};
-	const left = align(mine, []);
-	return [base, left, align(theirs, [left])];
-}
-
-const RELATIONSHIPS =
-	/\bxmlns:([\w.-]+)\s*=\s*["'][^"']*\/officeDocument(?:\/2006)?\/relationships["']/gu;
-
-/** Replaces relationship ids in the markup of a part. */
-function patchIds(own: MergePackage, part: string, ids: ReadonlyMap<string, string>): void {
-	const xml = own.raw(part) ?? '';
-	const prefixes = new Set([...xml.matchAll(RELATIONSHIPS)].map(([, prefix]) => prefix));
-	patchPart(own, part, (_tag, name, value) => {
-		const colon = name.indexOf(':');
-		return colon > 0 && prefixes.has(name.slice(0, colon)) ? ids.get(value) : undefined;
-	});
-}
-
-/**
- * Gives each relationship of the workbook and of its sheets the same id in every version that has
- * it, and another id to every other one, so that the relationships of several versions can be put
- * together in one part.
- */
-export function alignIds(versions: Three<MergePackage>): void {
-	const owners = new Set(
-		versions.flatMap((own) => [own.main, ...own.sheets().flatMap(({ part }) => part ?? [])]),
-	);
-	for (const owner of ['', ...owners]) {
-		const bySignature = new Map<string, string>();
-		const used = new Set<string>();
-		let next = 1;
-		for (const own of versions) {
-			if (owner && !own.parts.has(owner)) continue;
-			const seen = new Map<string, number>();
-			const ids = new Map<string, string>();
-			const rels = [...own.source.rels(owner).values()].map((rel) => {
-				const target = own.source.target(owner, rel) ?? rel.target;
-				const place = JSON.stringify([rel.type, rel.mode ?? '', target]);
-				const count = seen.get(place) ?? 0;
-				seen.set(place, count + 1);
-				const signature = `${count} ${place}`;
-				let id = bySignature.get(signature);
-				if (id === undefined) {
-					id = rel.id;
-					while (used.has(id)) id = `rId${next++}`;
-					used.add(id);
-					bySignature.set(signature, id);
-				}
-				if (id !== rel.id) ids.set(rel.id, id);
-				return { ...rel, id };
-			});
-			if (!ids.size) continue;
-			if (owner) patchIds(own, owner, ids);
-			own.set(owner ? relationshipsPartFor(owner) : '_rels/.rels', relationshipsXml(rels));
-		}
-	}
 }
 
 /** The PivotTable caches that the workbook lists, with their parts. */

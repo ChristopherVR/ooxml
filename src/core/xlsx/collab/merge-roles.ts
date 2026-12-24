@@ -39,7 +39,7 @@ function addToRole(own: MergePackage, role: Role, owner: string, rel: Relationsh
 const digests = new WeakMap<Uint8Array, string>();
 
 /** The saved values of a chart follow from its cells and are not an edit. */
-function withoutCaches(xml: string): string {
+export function withoutCaches(xml: string): string {
 	let out = '';
 	let copied = 0;
 	for (const { tag, start } of xmlTagSpans(xml)) {
@@ -50,62 +50,27 @@ function withoutCaches(xml: string): string {
 	return out + xml.slice(copied);
 }
 
-const describeRelTarget = (
-	own: MergePackage,
-	owner: string,
-	{ id, type, mode, target }: Relationship,
-) => [type, mode ?? '', own.source.target(owner, { id, type, mode, target }) ?? target].join(' ');
-
-const REL_ATTR =
-	/\b((?:[A-Za-z_][\w.-]*:)?(?:id|embed|link|dm|lo|qs|cs|blip)\s*=\s*)(?:"([^"]*)"|'([^']*)')/gu;
-
-/** Replaces relationship id references in `xml` with canonical target descriptions so renumbering rIds alone never triggers a conflict. */
-function normalizeRelIds(own: MergePackage, part: string, xml: string): string {
-	const rels = own.source.rels(part);
-	if (rels.size === 0) return xml;
-	let out = '';
-	let copied = 0;
-	for (const { tag, start, end } of xmlTagSpans(xml)) {
-		if (tag.closing) continue;
-		const slice = xml.slice(start, end);
-		const replaced = slice.replace(
-			REL_ATTR,
-			(match, prefix: string, dq: string | undefined, sq: string | undefined) => {
-				const rawId = dq ?? sq ?? '';
-				const rel = rels.get(rawId);
-				if (!rel) return match;
-				const quote = dq !== undefined ? '"' : "'";
-				return `${prefix}${quote}${describeRelTarget(own, part, rel)}${quote}`;
-			},
-		);
-		if (replaced !== slice) {
-			out += xml.slice(copied, start) + replaced;
-			copied = end;
-		}
-	}
-	return out + xml.slice(copied);
+export const isChart = (own: MergePackage, part: string): boolean =>
+	/drawingml\.chart\+xml$/u.test(own.source.contentType(part) ?? '');
+const hashes = new WeakMap<Uint8Array, string>();
+export function bytesDigest(bytes: Uint8Array): string {
+	let hash = hashes.get(bytes);
+	if (hash === undefined) hashes.set(bytes, (hash = overlapId(...sha256(bytes))));
+	return hash;
 }
 
 function digestOf(own: MergePackage, part: string): string {
 	const bytes = own.parts.get(part)!;
 	let digest = digests.get(bytes);
 	if (digest === undefined) {
-		const isChart = /drawingml\.chart\+xml$/u.test(own.source.contentType(part) ?? '');
-		if (isChart) {
-			digest = overlapId(normalizeRelIds(own, part, withoutCaches(own.raw(part)!)));
-		} else if (/\.(?:xml|vml)$/iu.test(part) && own.source.rels(part).size > 0) {
-			digest = overlapId(normalizeRelIds(own, part, own.raw(part)!));
-		} else {
-			digest = bytesDigest(bytes);
-		}
+		digest = isChart(own, part) ? overlapId(withoutCaches(own.raw(part)!)) : bytesDigest(bytes);
 		digests.set(bytes, digest);
 	}
 	return digest;
 }
-const bytesDigest = (bytes: Uint8Array) => overlapId(...sha256(bytes));
 
-const describeRel = (own: MergePackage, owner: string, rel: Relationship) =>
-	describeRelTarget(own, owner, rel);
+const describeRel = (own: MergePackage, owner: string, { id, type, mode, target }: Relationship) =>
+	[id, type, mode ?? '', own.source.target(owner, { id, type, mode, target }) ?? target].join(' ');
 
 /** The same for two versions when the group and all it relates to are the same. */
 export function roleDigest(

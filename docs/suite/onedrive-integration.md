@@ -343,20 +343,30 @@ Word file or a presentation by what they are: slides, layouts and masters by the
 footers by their content and the sections that use them, everything else by what leads to it. Notes,
 comments, lists, slides, layouts and masters that both versions added are all kept, with ids of their
 own. A footnote, comment, list or style that the merged text names stays, even if one version removed
-it, and a note or comment goes with the last text that refers to it. Every merge, also one without a
-choice, checks that nothing in the result leads nowhere.
+it, and a note or comment goes with the last text that refers to it. The separators above the notes are
+there once, also when both versions added the first note, and the settings name them. Every merge, also
+one without a choice, checks that nothing in the result leads nowhere.
+
+Each slide stays in one section of a presentation. If both versions moved slides between sections in a
+way that does not fit together, such as two neighbouring slides across one boundary in opposite
+directions, the merge asks whose sections to take.
 
 Excel compares the workbook entry by
 entry: cells, notes, tables, rules, names and settings, and each drawing layer, PivotTable, slicer or
 other group of parts with everything it relates to. Part names, relationship ids, and sheet, table and
-format numbers may differ between the versions, as they do when Excel saved one of them.
+format numbers may differ between the versions, as they do when Excel saved one of them. Inside a
+drawing, charts, pictures and links are matched by what a relationship leads to and what uses it, so
+a program that numbers them anew, or uses one relationship for equal ones, has not changed the drawing.
 
 Visio drawings are compared cell by cell. A shape keeps its ID in both versions; shapes, pages,
 masters, styles and layers that both added get numbers and names of their own, and one that both
 added alike is kept once. The value and the formula of a cell go together. Window settings,
 thumbnails, view positions and statistics are not edits: one version's are taken without asking. An
 ID that one version freed and gave to another shape is recognised by its name, kind and place; a new
-shape that has all of these in common with the deleted one counts as an edit of it. After the merge,
+shape that has all of these in common with the deleted one counts as an edit of it. A page is recognised
+by its name and shapes, a master by its base ID and a style by its name: if one version replaced a page
+that the other drew on, the merge asks whether to keep the old page beside the new one, and a page
+that was only renamed stays the same page. After the merge,
 connectors are laid out again when the two versions moved different shapes they are glued to; one
 that the editor cannot lay out keeps the path of one version until a shape of it is moved.
 
