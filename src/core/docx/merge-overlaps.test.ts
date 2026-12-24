@@ -360,4 +360,12 @@ describe('choosing a version for each overlap of a Word file', () => {
 			names.map((i) => `${i < 6 ? 'mine' : 'theirs'}${i}`),
 		);
 	});
+
+	it('names the paragraph of a content control that both filled in', async () => {
+		const body = (name: string) =>
+			`${plain('First')}<w:p>${run('Name: ')}<w:sdt><w:sdtContent>${run(name)}</w:sdtContent></w:sdt></w:p>`;
+		const files = [await docx(body('here')), await docx(body('Ann')), await docx(body('Bo'))];
+		const overlaps = overlapsOf(await mergeDocxSnapshots(files[0]!, files[1]!, files[2]!));
+		expect(overlaps.map(({ where }) => where)).toEqual(['Paragraph 2']);
+	});
 });

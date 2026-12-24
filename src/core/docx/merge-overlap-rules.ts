@@ -113,6 +113,9 @@ export function wordOverlapRules(path: string, run: MergeRun, logical: string): 
 			return [...(paragraph ? place(paragraph) : steps), objectStep(element)];
 		}
 		const table = name === 'tbl' ? element : above(element, 'tbl');
+		// A part of a paragraph, such as the content of an inline control.
+		const paragraph = above(element, 'p');
+		if (paragraph && above(paragraph, 'tbl') === table) return place(paragraph);
 		if (!table) return steps.length ? steps : [partStep(path)];
 		const at: MergeOverlapStep[] = [
 			...steps,
