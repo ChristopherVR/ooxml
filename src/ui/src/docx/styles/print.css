@@ -550,6 +550,12 @@ a.dve-link[data-anchor^='_Toc'] {
 	background: currentColor;
 	animation: dve-print-caret-blink 1s step-end infinite;
 }
+/* A forced colours mode repaints every background that is not a system colour as the page. */
+@media (forced-colors: active) {
+	.dve-print-caret {
+		background: CanvasText;
+	}
+}
 .dve-print-selection {
 	background: Highlight;
 	opacity: 0.3;
