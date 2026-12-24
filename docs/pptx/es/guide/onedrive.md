@@ -19,19 +19,15 @@ Pase `fileProviders` (una lista de `CloudFileProvider`, por ejemplo desde `creat
 <PowerPointViewer content={bytes} canEdit fileProviders={[oneDriveProvider]} />
 ```
 
-Para combinar las ediciones que otra persona guardó entretanto, dé al proveedor un fusionador de PowerPoint. Sin uno, una versión más nueva de OneDrive siempre abre las opciones de conflicto; `merge: false` pregunta de la misma forma para todos los formatos, y `maxMergeAttempts` (3 por defecto cuando aplica una fusión) limita los reintentos:
+Las ediciones que otra persona guardó entretanto se combinan con las suyas al guardar, sin ninguna opción (consulte [Cuando otra persona ha cambiado el archivo](#save-conflicts)). `maxMergeAttempts` (3 por defecto) limita los reintentos:
 
 ```ts
 import { createOneDriveFileProvider } from 'ooxml-core/embedding/onedrive';
-import { mergePptxSnapshots } from 'ooxml-core/pptx';
 
 const oneDriveProvider = createOneDriveFileProvider({
 	getAccessToken,
 	canWrite,
 	signIn,
-	mergers: {
-		pptx: ({ base, local, remote }) => mergePptxSnapshots(base.bytes, local, remote.bytes),
-	},
 });
 ```
 
@@ -73,8 +69,14 @@ El visualizador marca la presentación como guardada solo después de que `stora
 
 ## Conflictos y uso compartido {#conflicts-and-sharing}
 
-Un cambio que solo afecta a la revisión puede reintentarse una vez cuando los bytes descargados de la nube siguen siendo iguales a la base cargada. Un conflicto real de contenido conserva las versiones base, local y remota en `OneDriveConflictError`. Ofrezca **Guardar mis cambios como copia de OneDrive**, **Conservar la copia local y abrir la más reciente**, **Descargar mis cambios** y **Seguir editando**. No sobrescriba ni recargue en silencio. Registre `mergePptxSnapshots` como el callback `merge` de la sesión para combinar automáticamente las ediciones independientes de diapositivas compatibles. La suite lo hace por defecto. Los solapamientos no compatibles siguen necesitando recuperación; la sesión no bloquea el archivo hasta la confirmación final de la subida.
+Un cambio que solo afecta a la revisión puede reintentarse una vez cuando los bytes descargados de la nube siguen siendo iguales a la base cargada. Un conflicto real de contenido conserva las versiones base, local y remota en `OneDriveConflictError`. El visor muestra el [cuadro de diálogo de conflictos](#save-conflicts). Un host que llama a `session.save` por su cuenta ofrece las opciones, no sobrescribe ni recarga en silencio y registra `mergePptxSnapshots` (con `choices`) como callback `merge` de la sesión. La sesión no bloquea el archivo hasta la confirmación final de la subida.
 
 Guardar como a un PPTX nativo compatible crea una copia separada en la nube mediante el almacenamiento de la sesión. Las exportaciones a PPT/PPTM/PPSX u otro formato no deben reemplazar el PPTX original; manténgalas como un flujo de exportación separado y explícito. Una operación de Compartir crea un enlace solo después de que el usuario elija su rol de vista o edición y su alcance. Compartir un enlace de OneDrive no conecta una sala de colaboración de PowerPoint con la coautoría de Microsoft PowerPoint.
 
 Consulte [pruebas de integración](/es/guide/onedrive-testing) y las [limitaciones de formato](/es/guide/limitations) existentes.
+
+## Cuando otra persona ha cambiado el archivo {#save-conflicts}
+
+Al guardar, el editor lee la versión más reciente y combina ambos conjuntos de cambios con el fusionador propio de PowerPoint; no hace falta registrar uno para un archivo abierto desde una ubicación ni para `session.storage`. Después muestra el archivo combinado, con un nuevo historial de deshacer, y lo indica. Si ambas versiones cambiaron lo mismo, todavía no se guarda nada y un cuadro de diálogo ofrece: **Elegir para cada cambio**, **Guardar una copia**, **Descartar mis cambios y abrir la versión más reciente** (antes se descarga su versión), descargas de las versiones completas o **Seguir editando**, que deja el archivo sin guardar.
+
+Use sus propios `mergers` o `merge` para sustituir el fusionador (pásele `choices`; de lo contrario, una elección no puede aplicarse) o `merge: false` para preguntar siempre. Consulte [el cuadro de diálogo de conflictos](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#the-conflict-dialog).

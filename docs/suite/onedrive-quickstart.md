@@ -146,30 +146,18 @@ with folders, search, and a field to paste a sharing link. Supported files are `
 
 ```ts
 // onedrive.ts, continued
-import { createOneDriveFileProvider, type OneDriveMerger } from 'ooxml-core/embedding/onedrive';
-import { mergeDocxSnapshots } from 'ooxml-core/docx';
-import { mergePptxSnapshots } from 'ooxml-core/pptx';
-import { mergeWorkbookSnapshots } from 'ooxml-core/xlsx/collab';
-import { mergeDrawingSnapshots } from 'ooxml-core/visio/collab';
-
-// Combines edits someone else saved meanwhile with yours, per format (see "Configure" below).
-const merge = (
-	format: (base: Uint8Array, local: Uint8Array, remote: Uint8Array) => Promise<unknown>,
-) => (({ base, local, remote }) => format(base.bytes, local, remote.bytes)) as OneDriveMerger;
+import { createOneDriveFileProvider } from 'ooxml-core/embedding/onedrive';
 
 export const oneDrive = createOneDriveFileProvider({
 	getAccessToken,
 	canWrite,
 	signIn: async () => ({ name: (await signIn()).username }),
 	signOut: () => msal.logoutPopup(),
-	mergers: {
-		docx: merge(mergeDocxSnapshots),
-		pptx: merge(mergePptxSnapshots),
-		xlsx: merge(mergeWorkbookSnapshots),
-		vsdx: merge(mergeDrawingSnapshots),
-	},
 });
 ```
+
+Edits that someone else saved meanwhile are combined with yours on Save, and the editor asks where both
+changed the same thing (see "Configure" below).
 
 Pass it as `fileProviders` to Word (`<docx-editor>`), Excel (`<xlsx-editor>`), Visio
 (`<visio-viewer>`) or any PowerPoint binding:
@@ -247,16 +235,13 @@ createRoot(document.getElementById('root')!).render(<OneDriveApp drive={drive} /
 
 ```tsx
 // OneDrivePowerPoint.tsx
-import { useMemo, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { PowerPointViewer } from 'pptx-react-viewer';
-import type { DocumentStorage } from 'ooxml-core/embedding';
 import {
 	createOneDriveSession,
-	OneDriveConflictError,
 	type OneDriveClient,
 	type OneDriveOpened,
 } from 'ooxml-core/embedding/onedrive';
-import { mergePptxSnapshots } from 'ooxml-core/pptx';
 
 /** The whole page: a link box until a file is open, then the editor. */
 export function OneDriveApp({ drive }: { drive: OneDriveClient }) {
@@ -307,9 +292,6 @@ export function OpenFromOneDrive({
 	);
 }
 
-const sameBytes = (a: Uint8Array, b: Uint8Array) =>
-	a.length === b.length && a.every((value, index) => value === b[index]);
-
 /** The editor, connected to one OneDrive file. File > Save uploads to that file. */
 export function OneDrivePowerPoint({
 	drive,
@@ -318,84 +300,25 @@ export function OneDrivePowerPoint({
 	drive: OneDriveClient;
 	opened: OneDriveOpened;
 }) {
-	// One session per opened file; `merge` combines independent edits made by someone else.
-	const [session] = useState(() =>
-		createOneDriveSession(drive, opened, {
-			merge: ({ base, local, remote }) => mergePptxSnapshots(base.bytes, local, remote.bytes),
-		}),
-	);
-	// Set once. Replacing `content` reloads the editor and clears undo, so only do it on purpose.
-	const [content, setContent] = useState(opened.bytes);
-	const [fileName, setFileName] = useState(opened.file.name);
-	const [status, setStatus] = useState('Opened from OneDrive');
-	const [conflict, setConflict] = useState<OneDriveConflictError | null>(null);
+	// One session per opened file. Its storage is what the editor's own Save (button, File > Save,
+	// Ctrl+S) uses; the editor combines edits of others and asks where they conflict.
+	const [session] = useState(() => createOneDriveSession(drive, opened));
+	const [problem, setProblem] = useState('');
 	const canEdit = opened.file.access === 'write';
-
-	// The editor's own Save (button, File > Save, Ctrl+S) calls this. A rejection is reported as
-	// a failed save, so a failed upload is never shown as saved.
-	const storage = useMemo<DocumentStorage>(
-		() => ({
-			async save(bytes, meta) {
-				setStatus('Saving to OneDrive...');
-				try {
-					const result = await session.storage.save(bytes, meta);
-					const saved = session.getSnapshot().baseBytes;
-					// Someone else's edits were merged in: show the combined deck.
-					if (!sameBytes(saved, bytes)) setContent(saved);
-					setFileName(session.getSnapshot().file.name);
-					setStatus('Saved to OneDrive');
-					return result;
-				} catch (error) {
-					if (error instanceof OneDriveConflictError) {
-						setConflict(error);
-						setStatus('Someone else changed the same content');
-					} else {
-						setStatus(`Not saved: ${error instanceof Error ? error.message : String(error)}`);
-					}
-					throw error;
-				}
-			},
-		}),
-		[session],
-	);
-
-	async function saveMyCopy() {
-		if (!conflict) return;
-		const copy = await session.saveCopy(
-			conflict.conflict.local,
-			fileName.replace(/\.pptx$/iu, ' (my edits).pptx'),
-		);
-		setFileName(copy.file.name); // later saves go to the copy; the original is unchanged
-		setConflict(null);
-		setStatus(`Saved your edits as ${copy.file.name}`);
-	}
-
-	async function openLatest() {
-		const latest = await session.reload();
-		setContent(latest.bytes); // discards your unsaved edits
-		setConflict(null);
-		setStatus('Opened the latest OneDrive version');
-	}
 
 	return (
 		<div className="onedrive-editor">
 			<header>
-				<strong>{fileName}</strong>
+				<strong>{opened.file.name}</strong>
 				{!canEdit && <span className="badge">Read-only</span>}
-				<span role="status">{status}</span>
-				{conflict && (
-					<>
-						<button onClick={saveMyCopy}>Save my edits as a copy</button>
-						<button onClick={openLatest}>Discard mine and open latest</button>
-					</>
-				)}
+				{problem && <span role="alert">{problem}</span>}
 			</header>
 			<PowerPointViewer
-				content={content}
-				fileName={fileName}
+				content={opened.bytes}
+				fileName={opened.file.name}
 				canEdit={canEdit}
-				storage={storage}
-				onError={setStatus}
+				storage={session.storage}
+				onError={setProblem}
 			/>
 		</div>
 	);
@@ -413,16 +336,14 @@ What the example does:
   which uploads to the same OneDrive file. There is no separate Save button to build.
 - **Read-only files.** `canEdit` comes from `opened.file.access`, which your `canWrite` policy
   decides.
-- **Someone else saved first.** The session reads the newer version and, with
-  `mergePptxSnapshots`, combines edits that do not overlap. The combined deck is loaded back into
-  the editor (this resets undo history). When edits overlap, saving fails with
-  `OneDriveConflictError`, nothing is overwritten, and the user chooses between saving their edits
-  as a copy and opening the latest version.
-- **Reloading on purpose only.** Change `content` only on first load, after a merge or on "open
-  latest". Setting it after every save would reload the editor and lose undo history.
+- **Someone else saved first.** Save reads the newer version and combines edits that do not overlap.
+  The combined deck is shown at the same slide, with a new undo history. When edits overlap, nothing is
+  written and the conflict dialog asks: a version for each change, a copy, or the latest version.
+- **Reloading on purpose only.** Leave `content` as it is after a save. Setting it again would reload the
+  editor and lose undo history.
 
-The integrated Office app offers the same choices, plus downloads of both versions and, where the
-overlaps can be named, [a version for each of them](onedrive-integration.md#choose-a-version-for-each-overlap):
+The integrated Office app and the other editors show the same dialog, with
+[a version for each overlap](onedrive-integration.md#choose-a-version-for-each-overlap) where they can be named:
 
 ![The conflict dialog with save-a-copy, open-latest and download choices](images/onedrive/suite-conflict.png)
 

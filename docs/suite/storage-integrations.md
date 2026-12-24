@@ -103,9 +103,10 @@ either, and never grants access automatically.
 
 ## Customize merge policy
 
-Each handler receives `{ kind, base, local, remote, signal }`. Each version includes
+Each handler receives `{ kind, base, local, remote, choices, signal }`. Each version includes
 its host-owned metadata; `local` is the exported byte array. Return
-`{ status: 'merged', bytes }` or `{ status: 'unresolved', issues }`.
+`{ status: 'merged', bytes }` or `{ status: 'unresolved', issues, overlaps }`; `overlaps` is optional,
+and a handler that returns it must pass `choices` on, or a user's choice can never apply.
 Use the existing semantic mergers or replace individual handlers:
 
 | Kind   | Export                   | Import                    |
@@ -121,7 +122,9 @@ kind even when a fallback is present. No Office engines are imported by the rout
 or session; handlers can dynamically import them or call an authorized backend merger.
 The registry is copied on creation; create another router to change policy.
 
-Omit `merge` to disable automatic content merging. `maxMergeAttempts` is an integer
+Without `merge`, a session that is an editor's `storage` uses that editor's own merger, which the
+editor passes with each save (`DocumentSaveMeta.merge`); a direct `session.save` then merges nothing.
+Set `merge: false` to disable automatic content merging. `maxMergeAttempts` is an integer
 from 1 to 10, default 3 with a merger and 1 without. It bounds fresh remote rebases,
 not network retry counts. Same-content revision refresh still works without a merger.
 `conflictError` customizes the reported error; `getSnapshot().conflict` retains the
@@ -138,9 +141,25 @@ versions, diagnostics and, when each overlap can be settled on its own, `conflic
 After every save, adopt `session.getSnapshot().baseBytes`: they may include remote
 changes absent from the submitted snapshot. Lock editing through export/save/adoption,
 or track the editor revision and rebase newer local edits before replacing its content.
-A bare `DocumentStorage.save` result cannot reload an editor. Wrap native Save or handle
-the editor's cancelable file command so this adoption happens before marking it clean.
-The suite already locks and adopts the merged result.
+The editors do this themselves when `session.storage` is their `storage`, and the suite locks and
+adopts the merged result; it is up to you only when you call `session.save`.
+
+## Conflicts in your own DocumentStorage
+
+A storage that writes its own `save` can use the editors' [conflict dialog](onedrive-integration.md#the-conflict-dialog)
+and have a combined file shown. Everything here is optional; a storage without it works as before.
+
+| Member                             | Meaning                                                                                                                                               |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `label`                            | The storage's name in the dialog, such as `OneDrive`                                                                                                  |
+| reject with `StorageConflictError` | Its `conflict` has `base`, `local`, `remote`, `issues` and `overlaps`. The editor shows the dialog instead of a failure                               |
+| `meta.choices`                     | On the save after that: `mine` or `theirs` for each overlap `id`. Reject the same way again if more is needed                                         |
+| `meta.merge`                       | The editor's three-way merger for its format, to call when you find a newer version                                                                   |
+| return `stored`                    | `{ bytes, fileName, shown() }` when the stored file has more than was saved. The editor shows it and calls `shown()`; until then treat it as not seen |
+| `reload()`                         | Resolves with the latest version in the same form. Without it the dialog does not offer to open the latest                                            |
+
+**Save a copy** calls `save` with the reason `saveAs` and a name such as `Report (copy).docx`.
+A user who keeps editing leaves the document marked as changed, and no error is reported.
 
 This is snapshot merging during Save. Live collaboration can use the separate
 `ooxml-core/collab` transport and product mappings; neither a storage provider nor a
@@ -163,10 +182,12 @@ fetch, timeout and size options plus these host extensions:
 | `resolveConflict`  | Async host dialog returning `copy`, `latest`, `cancel` or `{ choices }`                            |
 | `shareChoices`     | Explicit `{ label, options }` entries passed to `client.share`; an empty array disables submission |
 
-The conflict callback receives `{ doc, conflict, choices }`; display it in the host's UI.
+Without `resolveConflict` the suite shows the shared dialog. The callback receives
+`{ doc, conflict, choices, previous }`; display it in the host's UI.
 `conflict.overlaps`, when present, lists what needs a decision: return `{ choices }` with `mine` or
 `theirs` for each overlap `id` to save a combined file. The callback runs again, with those
-`choices`, if the stored file changed meanwhile or the choices could not be combined.
+`choices` and the conflict they answered as `previous`, if the stored file changed meanwhile or the
+choices could not be combined.
 Returning `latest` preserves a local copy before reloading; `copy` requires provider
 copy support. Returning `cancel` retains pending edits. Sharing choices are explicit
 permission grants, so use understandable labels and enforce them on the backend.

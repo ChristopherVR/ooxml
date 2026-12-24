@@ -62,3 +62,9 @@ Registre `mergeDrawingSnapshots` de `ooxml-core/visio/collab` como callback `mer
 ## Abra un archivo de la nube desde su propia interfaz {#open-a-cloud-file-from-your-own-ui}
 
 Archivo > Abrir solo es accesible cuando ya hay un documento abierto. Para abrir un archivo desde una página de inicio o desde su propio selector, obtenga un `CloudOpenedFile` de cualquier `CloudFileProvider` (el explorador `<office-ui-cloud-files>` compartido lo emite en `office-cloud-file-open`) y páselo a `viewer.openCloudFile(file)` en `<visio-viewer>` (el handle de cada enlace también lo expone). Sigue la misma ruta que Archivo > Abrir > OneDrive: el nombre del archivo, solo lectura cuando `canEdit` es false, y Guardar dirigido al almacenamiento propio del archivo hasta que se cargue otro documento. A diferencia de Archivo > Abrir, la llamada no pregunta por los cambios sin guardar del dibujo abierto, así que pregunte antes de hacerla.
+
+## Cuando otra persona ha cambiado el archivo {#save-conflicts}
+
+Al guardar, el editor lee la versión más reciente y combina ambos conjuntos de cambios con el fusionador propio de Visio; no hace falta registrar uno para un archivo abierto desde una ubicación ni para `session.storage`. Después muestra el archivo combinado, con un nuevo historial de deshacer, y lo indica. Si ambas versiones cambiaron lo mismo, todavía no se guarda nada y un cuadro de diálogo ofrece: **Elegir para cada cambio**, **Guardar una copia**, **Descartar mis cambios y abrir la versión más reciente** (antes se descarga su versión), descargas de las versiones completas o **Seguir editando**, que deja el archivo sin guardar.
+
+Use sus propios `mergers` o `merge` para sustituir el fusionador (pásele `choices`; de lo contrario, una elección no puede aplicarse) o `merge: false` para preguntar siempre. Consulte [el cuadro de diálogo de conflictos](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#the-conflict-dialog).

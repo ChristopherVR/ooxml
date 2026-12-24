@@ -59,3 +59,9 @@ await editor.load(opened.bytes, opened.file.name);
 ## 从自己的界面打开云端文件 {#open-a-cloud-file-from-your-own-ui}
 
 只有打开文档之后，才能访问“文件 > 打开”。若要从起始页或自己的选择器打开文件，请从任意 `CloudFileProvider` 获取 `CloudOpenedFile`（共享的 `<office-ui-cloud-files>` 浏览器会在 `office-cloud-file-open` 中发出它），然后在 `<xlsx-editor>` 上将其传给 `editor.openCloudFile(file)`（每个绑定的句柄也都提供此方法）。它的运行路径与“文件 > 打开 > OneDrive”相同：使用文件名；当 `canEdit` 为 false 时以只读方式打开；在另一份文档加载之前，“保存”会路由到该文件自身的存储。
+
+## 当其他人更改了文件时 {#save-conflicts}
+
+保存时，编辑器会读取较新的版本，并使用 Excel 自带的合并器合并双方的更改；对于从某个位置打开的文件或 `session.storage`，无需注册合并器。随后编辑器会显示合并后的文件（撤消历史记录重新开始）并给出提示。如果两个版本更改了同一处，则暂不保存任何内容，而是在对话框中询问：**逐项选择更改**、**保存副本**、**放弃我的更改并打开最新版本**（会先下载你的版本）、下载完整版本，或**继续编辑**（文件保持未保存状态）。
+
+传入自己的 `mergers` 或 `merge` 可替换合并器（请将 `choices` 传给它，否则选择无法生效）；`merge: false` 则始终询问。请参阅[冲突对话框](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#the-conflict-dialog)。

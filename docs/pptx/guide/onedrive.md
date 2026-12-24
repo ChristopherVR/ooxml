@@ -30,22 +30,16 @@ Svelte, vanilla option) and `:file-providers` (Vue).
 <PowerPointViewer content={bytes} canEdit fileProviders={[oneDriveProvider]} />
 ```
 
-To combine edits someone else saved meanwhile, give the provider a PowerPoint merger. Without one,
-a newer OneDrive version always opens the conflict choices; `merge: false` asks the same way for
-every format, and `maxMergeAttempts` (default 3 when a merge applies) bounds the retries:
+Edits someone else saved meanwhile are combined with yours on Save, without any option (see
+[When someone else changed the file](#save-conflicts)). `maxMergeAttempts` (default 3) bounds the retries:
 
 ```ts
 import { createOneDriveFileProvider } from 'ooxml-core/embedding/onedrive';
-import { mergePptxSnapshots } from 'ooxml-core/pptx';
 
 const oneDriveProvider = createOneDriveFileProvider({
 	getAccessToken,
 	canWrite,
 	signIn,
-	mergers: {
-		pptx: ({ base, local, remote, choices }) =>
-			mergePptxSnapshots(base.bytes, local, remote.bytes, { choices }),
-	},
 });
 ```
 
@@ -112,13 +106,10 @@ report failures through `onError` and the notice stack. See [host-owned storage]
 
 A revision-only change can be retried once when the downloaded cloud bytes still equal the
 loaded baseline. A genuine content conflict retains baseline, local and remote versions in
-`OneDriveConflictError`. Offer **Save my edits as a OneDrive copy**, **Keep local copy and open
-latest**, **Download my edits**, and **Keep editing**. Do not silently overwrite or reload.
-Register `mergePptxSnapshots` as the session's `merge` callback to combine supported independent
-slide edits automatically. The suite does this by default. Changes to the same thing are listed in
-`error.conflict.overlaps`, from a paragraph up to a whole slide, to
-[choose a version for each](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#choose-a-version-for-each-overlap).
-The session does not lock the file through the final upload commit.
+`OneDriveConflictError`. The viewer shows the
+[conflict dialog](#save-conflicts); a host that calls `session.save` itself offers the choices, never
+overwrites or reloads silently, and registers `mergePptxSnapshots` as the session's `merge` callback
+(with `choices`). The session does not lock the file through the final upload commit.
 
 Save As to a compatible native PPTX creates a separate cloud copy through session storage.
 Exports to PPT/PPTM/PPSX or another format must not replace the original PPTX; keep them as an
@@ -127,3 +118,15 @@ its view/edit role and scope. Sharing a OneDrive link does not connect a PowerPo
 room to Microsoft PowerPoint coauthoring.
 
 See [integration testing](/guide/onedrive-testing) and the existing [format limitations](/guide/limitations).
+
+## When someone else changed the file {#save-conflicts}
+
+Save reads the newer version and combines both sets of changes with PowerPoint's own merger; you do not have to
+register one for a file opened from a place or for `session.storage`. The editor then shows the combined
+file with a new undo history and says so. Where both versions changed the same thing, nothing is saved yet
+and a dialog asks: **Choose for each change**, **Save a copy**, **Discard my changes and open the latest version** (your version is downloaded first),
+downloads of the whole versions, or **Keep editing**, which leaves the file unsaved.
+
+Pass your own `mergers` or `merge` to the provider to replace the merger (hand `choices` on to it, or a
+choice cannot apply), or `merge: false` to always ask. See
+[the conflict dialog](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#the-conflict-dialog).

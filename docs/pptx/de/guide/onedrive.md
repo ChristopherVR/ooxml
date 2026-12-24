@@ -19,19 +19,15 @@ Eine Schritt-für-Schritt-Einrichtung mit Screenshots (App-Registrierung, Anmeld
 <PowerPointViewer content={bytes} canEdit fileProviders={[oneDriveProvider]} />
 ```
 
-Um Änderungen zusammenzuführen, die jemand anderes inzwischen gespeichert hat, geben Sie dem Provider einen PowerPoint-Merger. Ohne einen Merger öffnet eine neuere OneDrive-Version immer die Auswahl für Konflikte. Mit `merge: false` wird für jedes Format ebenso nachgefragt. `maxMergeAttempts` (Standard 3, wenn ein Merge greift) begrenzt die Wiederholungen:
+Änderungen, die jemand anderes inzwischen gespeichert hat, werden beim Speichern ohne weitere Option mit Ihren zusammengeführt (siehe [Wenn jemand anderes die Datei geändert hat](#save-conflicts)). `maxMergeAttempts` (Standard 3) begrenzt die Wiederholungen:
 
 ```ts
 import { createOneDriveFileProvider } from 'ooxml-core/embedding/onedrive';
-import { mergePptxSnapshots } from 'ooxml-core/pptx';
 
 const oneDriveProvider = createOneDriveFileProvider({
 	getAccessToken,
 	canWrite,
 	signIn,
-	mergers: {
-		pptx: ({ base, local, remote }) => mergePptxSnapshots(base.bytes, local, remote.bytes),
-	},
 });
 ```
 
@@ -73,8 +69,14 @@ Der Viewer markiert das Dokument erst als gespeichert, nachdem `storage.save` au
 
 ## Konflikte und Freigabe {#conflicts-and-sharing}
 
-Eine Änderung, die nur die Revision betrifft, kann einmal wiederholt werden, sofern die heruntergeladenen Cloud-Bytes weiterhin der geladenen Ausgangsbasis entsprechen. Ein echter inhaltlicher Konflikt bewahrt Ausgangsbasis, lokale Version und entfernte Version in `OneDriveConflictError`. Bieten Sie die Optionen „Save my edits as a OneDrive copy“ (Meine Änderungen als OneDrive-Kopie speichern), „Keep local copy and open latest“ (Lokale Kopie behalten und neueste öffnen), „Download my edits“ (Meine Änderungen herunterladen) und „Keep editing“ (Weiter bearbeiten) an. Überschreiben Sie nichts stillschweigend und laden Sie nicht neu. Registrieren Sie `mergePptxSnapshots` als Callback `merge` der Sitzung, um unabhängige Folienbearbeitungen automatisch zusammenzuführen, soweit sie unterstützt werden. Die Suite macht das standardmäßig. Nicht unterstützte Überschneidungen erfordern weiterhin eine Wiederherstellung. Die Sitzung sperrt die Datei nicht bis zum letzten Hochladen.
+Eine Änderung, die nur die Revision betrifft, kann einmal wiederholt werden, sofern die heruntergeladenen Cloud-Bytes weiterhin der geladenen Ausgangsbasis entsprechen. Ein echter inhaltlicher Konflikt bewahrt Ausgangsbasis, lokale Version und entfernte Version in `OneDriveConflictError`. Der Viewer zeigt das [Dialogfeld für Konflikte](#save-conflicts) an. Ein Host, der `session.save` selbst aufruft, bietet die Auswahl an, überschreibt nichts stillschweigend und registriert `mergePptxSnapshots` (mit `choices`) als Callback `merge` der Sitzung. Die Sitzung sperrt die Datei nicht bis zum letzten Hochladen.
 
 Speichern unter in eine kompatible native PPTX erzeugt eine eigene Cloud-Kopie über den Speicher der Sitzung. Exporte nach PPT, PPTM, PPSX oder in ein anderes Format dürfen das Original-PPTX nicht ersetzen. Behandeln Sie sie als ausdrücklich getrennten Exportablauf. Eine Aktion Teilen erstellt erst dann einen Link, wenn der Benutzer eine Rolle (Anzeigen oder Bearbeiten) und einen Geltungsbereich gewählt hat. Die Freigabe eines OneDrive-Links verbindet einen PowerPoint-Zusammenarbeitsraum nicht mit der gleichzeitigen Bearbeitung in Microsoft PowerPoint.
 
 Siehe [Integrationstests](/de/guide/onedrive-testing) und die bestehenden [Formateinschränkungen](/de/guide/limitations).
+
+## Wenn jemand anderes die Datei geändert hat {#save-conflicts}
+
+Beim Speichern liest der Editor die neuere Version und führt beide Änderungen mit dem eigenen Merger von PowerPoint zusammen; für eine Datei aus einem Speicherort oder für `session.storage` müssen Sie keinen registrieren. Danach zeigt der Editor die zusammengeführte Datei mit einem neuen Rückgängig-Verlauf an und weist darauf hin. Haben beide Versionen dieselbe Stelle geändert, wird noch nichts gespeichert, und ein Dialogfeld bietet an: **Für jede Änderung auswählen**, **Kopie speichern**, **Meine Änderungen verwerfen und neueste Version öffnen** (Ihre Version wird vorher heruntergeladen), Downloads der ganzen Versionen oder **Weiter bearbeiten**; dann bleibt die Datei ungespeichert.
+
+Mit eigenen `mergers` oder `merge` ersetzen Sie den Merger (geben Sie `choices` an ihn weiter, sonst kann eine Auswahl nicht wirken); mit `merge: false` wird immer gefragt. Siehe [das Dialogfeld für Konflikte](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#the-conflict-dialog).

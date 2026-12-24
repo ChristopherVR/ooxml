@@ -19,19 +19,15 @@ Passez `fileProviders` (une liste de `CloudFileProvider`, par exemple issue de `
 <PowerPointViewer content={bytes} canEdit fileProviders={[oneDriveProvider]} />
 ```
 
-Pour combiner les modifications qu'une autre personne a enregistrées entre-temps, donnez au fournisseur un fusionneur PowerPoint. Sans lui, une version plus récente sur OneDrive ouvre toujours les choix de conflit ; `merge: false` demande la même chose pour chaque format, et `maxMergeAttempts` (3 par défaut lorsqu'une fusion s'applique) borne le nombre de nouvelles tentatives :
+Les modifications qu'une autre personne a enregistrées entre-temps sont combinées avec les vôtres à l'enregistrement, sans aucune option (voir [Lorsqu'une autre personne a modifié le fichier](#save-conflicts)). `maxMergeAttempts` (3 par défaut) borne le nombre de nouvelles tentatives :
 
 ```ts
 import { createOneDriveFileProvider } from 'ooxml-core/embedding/onedrive';
-import { mergePptxSnapshots } from 'ooxml-core/pptx';
 
 const oneDriveProvider = createOneDriveFileProvider({
 	getAccessToken,
 	canWrite,
 	signIn,
-	mergers: {
-		pptx: ({ base, local, remote }) => mergePptxSnapshots(base.bytes, local, remote.bytes),
-	},
 });
 ```
 
@@ -73,8 +69,14 @@ La visionneuse ne marque la présentation comme enregistrée qu'après la résol
 
 ## Conflits et partage {#conflicts-and-sharing}
 
-Une modification de révision seule peut être retentée une fois lorsque les octets téléchargés depuis le cloud sont toujours égaux à la référence chargée. Un véritable conflit de contenu conserve les versions de référence, locale et distante dans `OneDriveConflictError`. Proposez **Enregistrer mes modifications comme copie OneDrive**, **Garder la copie locale et ouvrir la dernière version**, **Télécharger mes modifications** et **Continuer la modification**. N'écrasez jamais silencieusement et ne rechargez jamais sans avertir. Enregistrez `mergePptxSnapshots` comme callback `merge` de la session pour combiner automatiquement les modifications indépendantes et prises en charge des diapositives. La suite le fait par défaut. Les chevauchements non pris en charge exigent toujours une récupération ; la session ne verrouille pas le fichier jusqu'à la validation finale de l'envoi.
+Une modification de révision seule peut être retentée une fois lorsque les octets téléchargés depuis le cloud sont toujours égaux à la référence chargée. Un véritable conflit de contenu conserve les versions de référence, locale et distante dans `OneDriveConflictError`. La visionneuse affiche la [boîte de dialogue de conflit](#save-conflicts). Un hôte qui appelle lui-même `session.save` propose les choix, n'écrase et ne recharge jamais sans avertir, et enregistre `mergePptxSnapshots` (avec `choices`) comme callback `merge` de la session. La session ne verrouille pas le fichier jusqu'à la validation finale de l'envoi.
 
 Enregistrer sous vers un PPTX natif compatible crée une copie cloud distincte via le stockage de la session. Les exports vers PPT/PPTM/PPSX ou un autre format ne doivent jamais remplacer l'original PPTX : conservez-les comme un flux d'export distinct et explicite. Une opération de partage ne crée un lien qu'après que l'utilisateur a choisi son rôle d'affichage ou de modification et sa portée. Partager un lien OneDrive ne connecte pas une salle de collaboration PowerPoint à la coédition Microsoft PowerPoint.
 
 Voir [tests d'intégration](/fr/guide/onedrive-testing) et les [limites de format](/fr/guide/limitations) existantes.
+
+## Lorsqu'une autre personne a modifié le fichier {#save-conflicts}
+
+À l'enregistrement, l'éditeur lit la version la plus récente et combine les deux séries de modifications avec le fusionneur propre à PowerPoint ; il n'est pas nécessaire d'en enregistrer un pour un fichier ouvert depuis un emplacement ni pour `session.storage`. L'éditeur affiche ensuite le fichier combiné, avec un nouvel historique d'annulation, et le signale. Si les deux versions ont modifié la même chose, rien n'est encore enregistré et une boîte de dialogue propose : **Choisir pour chaque modification**, **Enregistrer une copie**, **Ignorer mes modifications et ouvrir la dernière version** (votre version est d'abord téléchargée), le téléchargement des versions entières ou **Continuer les modifications**, qui laisse le fichier non enregistré.
+
+Passez vos propres `mergers` ou `merge` pour remplacer le fusionneur (transmettez-lui `choices`, sinon un choix ne peut pas s'appliquer), ou `merge: false` pour toujours demander. Voir [la boîte de dialogue de conflit](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#the-conflict-dialog).

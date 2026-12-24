@@ -51,3 +51,9 @@ Dieselben `fileProviders` füllen außerdem die Seite **Konto** der Backstage-An
 ## Eine Cloud-Datei aus der eigenen Oberfläche öffnen {#open-a-cloud-file-from-your-own-ui}
 
 Datei > Öffnen ist erst erreichbar, wenn bereits ein Dokument geöffnet ist. Um eine Datei von einer Startseite oder aus Ihrer eigenen Auswahl zu öffnen, holen Sie sich ein `CloudOpenedFile` von einem beliebigen `CloudFileProvider` (der gemeinsame Browser `<office-ui-cloud-files>` sendet es im Ereignis `office-cloud-file-open`) und übergeben Sie es an `editor.openCloudFile(file)` auf `<xlsx-editor>` (das Handle jedes Bindings stellt es ebenfalls bereit). Dabei läuft derselbe Weg wie bei Datei > Öffnen > OneDrive: der Name der Datei, schreibgeschützt, wenn `canEdit` false ist, und Speichern wird an den eigenen Speicher der Datei geleitet, bis ein anderes Dokument geladen wird.
+
+## Wenn jemand anderes die Datei geändert hat {#save-conflicts}
+
+Beim Speichern liest der Editor die neuere Version und führt beide Änderungen mit dem eigenen Merger von Excel zusammen; für eine Datei aus einem Speicherort oder für `session.storage` müssen Sie keinen registrieren. Danach zeigt der Editor die zusammengeführte Datei mit einem neuen Rückgängig-Verlauf an und weist darauf hin. Haben beide Versionen dieselbe Stelle geändert, wird noch nichts gespeichert, und ein Dialogfeld bietet an: **Für jede Änderung auswählen**, **Kopie speichern**, **Meine Änderungen verwerfen und neueste Version öffnen** (Ihre Version wird vorher heruntergeladen), Downloads der ganzen Versionen oder **Weiter bearbeiten**; dann bleibt die Datei ungespeichert.
+
+Mit eigenen `mergers` oder `merge` ersetzen Sie den Merger (geben Sie `choices` an ihn weiter, sonst kann eine Auswahl nicht wirken); mit `merge: false` wird immer gefragt. Siehe [das Dialogfeld für Konflikte](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#the-conflict-dialog).

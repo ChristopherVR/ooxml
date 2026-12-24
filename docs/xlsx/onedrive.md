@@ -86,3 +86,15 @@ picker, get a `CloudOpenedFile` from any `CloudFileProvider` (the shared `<offic
 browser emits it in `office-cloud-file-open`) and pass it to `editor.openCloudFile(file)` on `<xlsx-editor>` (every binding's handle exposes it too). It runs the
 same path as File > Open > OneDrive: the file's name, read-only when `canEdit` is false, and Save routed
 to the file's own storage until another document loads.
+
+## When someone else changed the file {#save-conflicts}
+
+Save reads the newer version and combines both sets of changes with Excel's own merger; you do not have to
+register one for a file opened from a place or for `session.storage`. The editor then shows the combined
+file with a new undo history and says so. Where both versions changed the same thing, nothing is saved yet
+and a dialog asks: **Choose for each change**, **Save a copy**, **Discard my changes and open the latest version** (your version is downloaded first),
+downloads of the whole versions, or **Keep editing**, which leaves the file unsaved.
+
+Pass your own `mergers` or `merge` to the provider to replace the merger (hand `choices` on to it, or a
+choice cannot apply), or `merge: false` to always ask. See
+[the conflict dialog](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#the-conflict-dialog).

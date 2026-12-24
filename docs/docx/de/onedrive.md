@@ -22,16 +22,12 @@ Setzen Sie `fileProviders` (eine Eigenschaft des Elements und eine Prop jedes Bi
 
 ```ts
 import { createOneDriveFileProvider } from 'ooxml-core/embedding/onedrive';
-import { mergeDocxSnapshots } from 'ooxml-core/docx';
 
 editor.fileProviders = [
 	createOneDriveFileProvider({
 		getAccessToken, // your Microsoft authentication
 		signIn, // opens your sign-in UI and resolves with the account
 		canWrite: async (file) => file.driveId === (await myDriveId()),
-		mergers: {
-			docx: ({ base, local, remote }) => mergeDocxSnapshots(base.bytes, local, remote.bytes),
-		},
 	}),
 ];
 ```
@@ -44,7 +40,7 @@ Das gilt für `docx-react-viewer`, `docx-vue-viewer`, `docx-angular-viewer`, `do
 
 Die [Referenz zu Office und OneDrive](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#word-docx) enthält die Paketübersicht, die Einrichtung der Authentifizierung, die Freigabebereiche und die umsetzbare Wiederherstellung bei Konflikten. Der [Testleitfaden](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#testing) trennt testlokale Übertragungen von echten Abnahmetests mit Microsoft. Es wird weder eine Simulationsoberfläche noch ein Dienst mitgeliefert.
 
-Registrieren Sie `mergeDocxSnapshots` aus `ooxml-core/docx` als Callback `merge` der Sitzung, um unabhängige Text- und Eigenschaftsänderungen beim Speichern zusammenzuführen. Die Suite aktiviert dies automatisch. Mehrdeutige Strukturen oder unvereinbare Ersetzungen behalten beide Fassungen zur Wiederherstellung. Dies verbindet die Word-Kollaborationsräume nicht mit der gemeinsamen Bearbeitung von Microsoft Office. Die bestehenden [Erhaltungsgrenzen](/de/preservation) gelten weiterhin.
+Das Speichern in OneDrive verbindet die Word-Kollaborationsräume nicht mit der gemeinsamen Bearbeitung von Microsoft Office. Die bestehenden [Erhaltungsgrenzen](/de/preservation) gelten weiterhin.
 
 ## Konto > Verbundene Dienste {#account-connected-services}
 
@@ -53,3 +49,9 @@ Dieselben `fileProviders` füllen außerdem die Seite **Konto** der Dateiansicht
 ## Eine Cloud-Datei aus Ihrer eigenen Oberfläche öffnen {#open-a-cloud-file-from-your-own-ui}
 
 Datei > Öffnen ist erst erreichbar, wenn ein Dokument geöffnet ist. Um eine Datei aus einer Startseite oder Ihrer eigenen Auswahl zu öffnen, holen Sie sich eine `CloudOpenedFile` von einem beliebigen `CloudFileProvider` (der gemeinsame Browser `<office-ui-cloud-files>` sendet sie im Ereignis `office-cloud-file-open`) und übergeben sie an `editor.openCloudFile(file)` auf `<docx-editor>` (jedes Binding-Handle stellt sie ebenfalls bereit). Das folgt demselben Weg wie Datei > Öffnen > OneDrive: der Dateiname, Schreibschutz, wenn `canEdit` false ist, und Speichern, das bis zum Laden eines anderen Dokuments an den eigenen Speicher der Datei geht.
+
+## Wenn jemand anderes die Datei geändert hat {#save-conflicts}
+
+Beim Speichern liest der Editor die neuere Version und führt beide Änderungen mit dem eigenen Merger von Word zusammen; für eine Datei aus einem Speicherort oder für `session.storage` müssen Sie keinen registrieren. Danach zeigt der Editor die zusammengeführte Datei mit einem neuen Rückgängig-Verlauf an und weist darauf hin. Haben beide Versionen dieselbe Stelle geändert, wird noch nichts gespeichert, und ein Dialogfeld bietet an: **Für jede Änderung auswählen**, **Kopie speichern**, **Meine Änderungen verwerfen und neueste Version öffnen** (Ihre Version wird vorher heruntergeladen), Downloads der ganzen Versionen oder **Weiter bearbeiten**; dann bleibt die Datei ungespeichert.
+
+Mit eigenen `mergers` oder `merge` ersetzen Sie den Merger (geben Sie `choices` an ihn weiter, sonst kann eine Auswahl nicht wirken); mit `merge: false` wird immer gefragt. Siehe [das Dialogfeld für Konflikte](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#the-conflict-dialog).

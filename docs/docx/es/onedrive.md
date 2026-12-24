@@ -36,16 +36,12 @@ los diccionarios de Word en todos los idiomas de visualización.
 
 ```ts
 import { createOneDriveFileProvider } from 'ooxml-core/embedding/onedrive';
-import { mergeDocxSnapshots } from 'ooxml-core/docx';
 
 editor.fileProviders = [
 	createOneDriveFileProvider({
 		getAccessToken, // your Microsoft authentication
 		signIn, // opens your sign-in UI and resolves with the account
 		canWrite: async (file) => file.driveId === (await myDriveId()),
-		mergers: {
-			docx: ({ base, local, remote }) => mergeDocxSnapshots(base.bytes, local, remote.bytes),
-		},
 	}),
 ];
 ```
@@ -77,11 +73,8 @@ recuperación de conflictos. La [guía de pruebas](https://github.com/Christophe
 separa los transportes locales de prueba de la aceptación en vivo con Microsoft. No se incluye ninguna
 interfaz ni servicio de simulación.
 
-Registre `mergeDocxSnapshots` de `ooxml-core/docx` como callback `merge` de la sesión para combinar ediciones
-independientes de texto y de propiedades durante el guardado. La suite lo activa automáticamente. Las
-estructuras ambiguas o las sustituciones incompatibles conservan ambas versiones para su recuperación. Esto no
-conecta las salas de colaboración de Word con la coautoría de Microsoft Office. Los [límites de conservación](/es/preservation)
-existentes siguen aplicándose.
+Guardar en OneDrive no conecta las salas de colaboración de Word con la coautoría de Microsoft Office. Los
+[límites de conservación](/es/preservation) existentes siguen aplicándose.
 
 ## Cuenta > Servicios conectados {#account-connected-services}
 
@@ -100,3 +93,9 @@ o su propio selector, obtenga un `CloudOpenedFile` de cualquier `CloudFileProvid
 `<docx-editor>` (el manejador de cada binding también lo expone). Sigue la misma ruta que Archivo > Abrir >
 OneDrive: el nombre del archivo, solo lectura cuando `canEdit` es false, y Guardar dirigido al almacenamiento
 propio del archivo hasta que se cargue otro documento.
+
+## Cuando otra persona ha cambiado el archivo {#save-conflicts}
+
+Al guardar, el editor lee la versión más reciente y combina ambos conjuntos de cambios con el fusionador propio de Word; no hace falta registrar uno para un archivo abierto desde una ubicación ni para `session.storage`. Después muestra el archivo combinado, con un nuevo historial de deshacer, y lo indica. Si ambas versiones cambiaron lo mismo, todavía no se guarda nada y un cuadro de diálogo ofrece: **Elegir para cada cambio**, **Guardar una copia**, **Descartar mis cambios y abrir la versión más reciente** (antes se descarga su versión), descargas de las versiones completas o **Seguir editando**, que deja el archivo sin guardar.
+
+Use sus propios `mergers` o `merge` para sustituir el fusionador (pásele `choices`; de lo contrario, una elección no puede aplicarse) o `merge: false` para preguntar siempre. Consulte [el cuadro de diálogo de conflictos](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#the-conflict-dialog).

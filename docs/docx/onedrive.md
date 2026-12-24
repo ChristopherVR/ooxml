@@ -36,17 +36,12 @@ display language.
 
 ```ts
 import { createOneDriveFileProvider } from 'ooxml-core/embedding/onedrive';
-import { mergeDocxSnapshots } from 'ooxml-core/docx';
 
 editor.fileProviders = [
 	createOneDriveFileProvider({
 		getAccessToken, // your Microsoft authentication
 		signIn, // opens your sign-in UI and resolves with the account
 		canWrite: async (file) => file.driveId === (await myDriveId()),
-		mergers: {
-			docx: ({ base, local, remote, choices }) =>
-				mergeDocxSnapshots(base.bytes, local, remote.bytes, { choices }),
-		},
 	}),
 ];
 ```
@@ -75,11 +70,8 @@ contains the package matrix, auth setup, sharing scopes and actionable conflict 
 [testing guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#testing) separates
 test-local transports from live Microsoft acceptance. No simulation UI or service is shipped.
 
-Register `mergeDocxSnapshots` from `ooxml-core/docx` as the session's `merge` callback to combine
-independent text and property edits during Save. The suite enables this automatically. Changes to
-the same thing are listed in `error.conflict.overlaps`, from a paragraph up to the whole document,
-to choose a version for each. This does not connect
-Word collaboration rooms to Microsoft Office coauthoring. Existing [preservation limits](/preservation) still apply.
+Saving to OneDrive does not connect Word collaboration rooms to Microsoft Office coauthoring.
+Existing [preservation limits](/preservation) still apply.
 
 ## Account > Connected services
 
@@ -97,3 +89,15 @@ picker, get a `CloudOpenedFile` from any `CloudFileProvider` (the shared `<offic
 browser emits it in `office-cloud-file-open`) and pass it to `editor.openCloudFile(file)` on `<docx-editor>` (every binding's handle exposes it too). It runs the
 same path as File > Open > OneDrive: the file's name, read-only when `canEdit` is false, and Save routed
 to the file's own storage until another document loads.
+
+## When someone else changed the file {#save-conflicts}
+
+Save reads the newer version and combines both sets of changes with Word's own merger; you do not have to
+register one for a file opened from a place or for `session.storage`. The editor then shows the combined
+file with a new undo history and says so. Where both versions changed the same thing, nothing is saved yet
+and a dialog asks: **Choose for each change**, **Save a copy**, **Discard my changes and open the latest version** (your version is downloaded first),
+downloads of the whole versions, or **Keep editing**, which leaves the file unsaved.
+
+Pass your own `mergers` or `merge` to the provider to replace the merger (hand `choices` on to it, or a
+choice cannot apply), or `merge: false` to always ask. See
+[the conflict dialog](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#the-conflict-dialog).

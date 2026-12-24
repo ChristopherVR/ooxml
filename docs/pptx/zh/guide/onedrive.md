@@ -19,19 +19,15 @@ PowerPoint 与 Word、Excel 和 Visio 使用相同的可选连接 `ooxml-core/em
 <PowerPointViewer content={bytes} canEdit fileProviders={[oneDriveProvider]} />
 ```
 
-若要合并其他人在此期间保存的编辑，请为提供程序提供 PowerPoint 合并器。没有合并器时，较新的 OneDrive 版本总会打开冲突选项；`merge: false` 对所有格式都会以同样的方式询问；`maxMergeAttempts`（适用合并时默认为 3）限制重试次数：
+其他人在此期间保存的编辑会在保存时与你的编辑合并，无需任何选项（请参阅[当其他人更改了文件时](#save-conflicts)）。`maxMergeAttempts`（默认为 3）限制重试次数：
 
 ```ts
 import { createOneDriveFileProvider } from 'ooxml-core/embedding/onedrive';
-import { mergePptxSnapshots } from 'ooxml-core/pptx';
 
 const oneDriveProvider = createOneDriveFileProvider({
 	getAccessToken,
 	canWrite,
 	signIn,
-	mergers: {
-		pptx: ({ base, local, remote }) => mergePptxSnapshots(base.bytes, local, remote.bytes),
-	},
 });
 ```
 
@@ -73,8 +69,14 @@ const session = createOneDriveSession(drive, opened);
 
 ## 冲突与共享 {#conflicts-and-sharing}
 
-仅修订号发生变化时，如果下载的云端字节仍与已加载的基线相同，可以自动重试一次。真正的内容冲突会在 `OneDriveConflictError` 中保留基线、本地和远程版本。系统会提供**将我的编辑另存为 OneDrive 副本**（Save my edits as a OneDrive copy）、**保留本地副本并打开最新版本**（Keep local copy and open latest）、**下载我的编辑**（Download my edits）和**继续编辑**（Keep editing）选项。请勿静默覆盖或重新加载。将 `mergePptxSnapshots` 注册为会话的 `merge` 回调，即可自动合并受支持的独立幻灯片编辑。套件默认会这样做。不受支持的重叠编辑仍需要恢复操作；会话不会在最终上传提交之前锁定文件。
+仅修订号发生变化时，如果下载的云端字节仍与已加载的基线相同，可以自动重试一次。真正的内容冲突会在 `OneDriveConflictError` 中保留基线、本地和远程版本。查看器会显示[冲突对话框](#save-conflicts)。自行调用 `session.save` 的宿主应提供这些选项，不得静默覆盖或重新加载，并将 `mergePptxSnapshots`（连同 `choices`）注册为会话的 `merge` 回调。会话不会在最终上传提交之前锁定文件。
 
 将文件另存为兼容的原生 PPTX 时，会通过会话存储创建单独的云端副本。导出为 PPT、PPTM、PPSX 或其他格式时，不得替换原始 PPTX，应作为单独的显式导出流程保留。只有在用户选择了查看/编辑角色和范围后，“共享”操作才会创建链接。共享 OneDrive 链接并不会将 PowerPoint 协作室连接到 Microsoft PowerPoint 联合编辑。
 
 另请参阅[集成测试](/zh/guide/onedrive-testing)和现有的[功能限制](/zh/guide/limitations)。
+
+## 当其他人更改了文件时 {#save-conflicts}
+
+保存时，编辑器会读取较新的版本，并使用 PowerPoint 自带的合并器合并双方的更改；对于从某个位置打开的文件或 `session.storage`，无需注册合并器。随后编辑器会显示合并后的文件（撤消历史记录重新开始）并给出提示。如果两个版本更改了同一处，则暂不保存任何内容，而是在对话框中询问：**逐项选择更改**、**保存副本**、**放弃我的更改并打开最新版本**（会先下载你的版本）、下载完整版本，或**继续编辑**（文件保持未保存状态）。
+
+传入自己的 `mergers` 或 `merge` 可替换合并器（请将 `choices` 传给它，否则选择无法生效）；`merge: false` 则始终询问。请参阅[冲突对话框](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#the-conflict-dialog)。

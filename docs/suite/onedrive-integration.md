@@ -263,8 +263,9 @@ const session = createOneDriveSession(drive, opened, {
 });
 ```
 
-The file provider takes the same choice, so File > Open in every product combines edits the way
-you decide:
+A file opened through File > Open needs none of this. Each editor hands its own format's merger to
+the storage with every save (`DocumentSaveMeta.merge`), and it is used when the host set no merger.
+The storage client itself imports no Office engine. A host's own merger, or `merge: false`, wins:
 
 ```ts
 import type { OneDriveMerger } from 'ooxml-core/embedding/onedrive';
@@ -280,7 +281,7 @@ const slidesMerge: OneDriveMerger = ({ base, local, remote, choices }) =>
 createOneDriveFileProvider({
 	getAccessToken,
 	signIn,
-	mergers: { docx: wordMerge, pptx: slidesMerge }, // per format; a format without one asks
+	mergers: { docx: wordMerge, pptx: slidesMerge }, // optional, per format: in place of the editor's
 	// merge: myMerge, // your own merge for every format, in place of `mergers`
 	// merge: false, // never merge: a newer OneDrive version always opens the conflict choices
 	maxMergeAttempts: 3, // default 3 when a merge applies, otherwise 1
@@ -310,8 +311,15 @@ After success, `session.getSnapshot().baseBytes` contains the actual saved docum
 remote edits. An embedding host must adopt those bytes, rather than leave its older local
 snapshot visible. Reload only if the editor has no edits newer than the exported snapshot;
 otherwise rebase those newer edits too. The suite locks the editor during Save and reloads the
-combined result before enabling edits. A bare `session.storage` has no access to the editor:
-hosts using native Save must wrap its save callback to adopt the acknowledged bytes safely.
+combined result before enabling edits.
+
+With `session.storage` (or a file provider) as the editor's `storage`, the editor does this itself. A
+save that included edits of others resolves with `stored`: the bytes, the file name and `shown()`.
+The editor shows that version, starts a new undo history (an undo must not take back what others
+wrote), calls `shown()` and says under the ribbon that changes by others were combined. If you
+edited on while it was saving, or the document cannot be replaced now, it keeps your document. The
+session then still compares the next save with what the editor really shows, so that save combines
+both again. A host that calls `session.save` itself must do the same with `getSnapshot().baseBytes`.
 
 Word and PowerPoint combine independent source text/property edits and stable identified nodes;
 same-position text insertions retain both strings in a deterministic order. One version may also
@@ -420,7 +428,8 @@ const choices = Object.fromEntries(
 await session.save(local, { choices });
 ```
 
-The Office app offers this as **Choose for each change**. Apply stays off until every overlap has
+Every editor and the Office app offer this as **Choose for each change** (see
+[the conflict dialog](#the-conflict-dialog)). Apply stays off until every overlap has
 a version. The merge then runs again with the choices, under the same checks as an automatic one,
 and is written against the latest revision. An `id` depends on what all three versions have at that
 place. If OneDrive changes once more, the merge starts again from the opened file, choices for
@@ -465,6 +474,50 @@ Do not clear dirty state on a failed save, remove `If-Match`, or retry an unmerg
 against a newer revision. Unsupported or overlapping edits require explicit recovery; the format
 mergers do not claim that arbitrary independently changed Office files always merge safely.
 
+### The conflict dialog
+
+When a save meets changes it cannot combine, Word, Excel, PowerPoint (all five bindings), Visio and the
+Office app show the same dialog, `<office-ui-save-conflict>` from `ooxml-ui`, in the editor's display
+language (English, French, Spanish, German, Chinese, Japanese or Korean). It offers, in this order:
+
+1. **Choose for each change**, when the merger could name every overlap: a list of the conflicts, each
+   with the place, the text before, **My changes** and **Changes by others**. **Use my changes for the
+   remaining conflicts** (or the other side) fills in the rest, and **Next conflict to resolve** goes
+   to the next open one.
+2. **Save a copy**: your version becomes a new file and the document goes on as that copy.
+3. **Discard my changes and open the latest version**: your version is downloaded first (the Office app
+   keeps it in its library instead).
+4. Downloads of your version, the latest version, or all versions in one `.zip`.
+5. **Keep editing**, also with Escape: nothing is saved and the document stays marked as changed.
+
+Nothing is written to the storage before **Apply and save**. If the file changes again meanwhile, the
+dialog opens again with the choices that still apply. No option is needed: it works for any
+`DocumentStorage` whose `save` rejects with a `StorageConflictError` (or an error with the same
+`conflict`). A storage that rejects with anything else behaves as before. A host with its own session can show the dialog with
+`askOfficeSaveConflict` from `ooxml-ui`.
+
+### Compared with Microsoft Office
+
+What Microsoft documents publicly, read in December 2026:
+
+| Application | What Office does                                                                                                                                                                                                                                                                                   | Source                                                                                                                                                                                                                                                                              |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Word        | An error bar offers **Save a Copy** and **Discard Changes**, or **Resolve**: the conflicts are then shown like tracked changes, to accept or reject one after the other with **Next** on the **Conflicts** tab. Word may also keep them in the document as tracked changes ("Recovered Conflicts") | [Troubleshoot common coauthoring errors](https://support.microsoft.com/en-us/word/troubleshoot-common-coauthoring-errors)                                                                                                                                                           |
+| PowerPoint  | Changes that do not conflict are merged on save. **Resolve Conflict** shows both versions of each slide, with **My Changes** or **Changes by Others**, **Next**, **Previous**, **Do this for remaining conflicts** and **Done**                                                                    | [Work together on PowerPoint presentations](https://support.microsoft.com/en-US/PowerPoint/work-together-on-powerpoint-presentations)                                                                                                                                               |
+| Excel       | No support page was found. Users quote **Save a Copy** and **Discard My Changes**. The older shared workbook asks per cell, or lets one side win                                                                                                                                                   | [Question 5159248](https://learn.microsoft.com/en-us/answers/questions/5159248), [question 4982120](https://learn.microsoft.com/en-us/answers/questions/4982120), [Workbook.ConflictResolution](https://learn.microsoft.com/en-us/office/vba/api/excel.workbook.conflictresolution) |
+
+The title (**Resolve conflicts**), the names of the two sides, the choice for the remaining conflicts,
+and the order (resolve, then a copy, then discard) follow these pages. This is based on the
+documentation, not on a comparison with the running applications, and only the English wording was
+compared. It differs on purpose:
+
+- **One list for all four products** instead of a screen per conflict or tracked changes. The versions
+  are shown as text, with a list of formatting differences, not as pictures of the slide.
+- **Nothing is written until every conflict has a choice.** Word can save with conflicts left in the
+  document as tracked changes; that is not offered here.
+- **Discarding keeps your version** as a download or a library file.
+- **Whole versions can be downloaded**, also when a choice for each change is not possible.
+
 The revision condition is checked when Graph creates the upload session. It is not an exclusive
 lock through final commit, and a lost response can leave the outcome uncertain. Check the latest
 file before deliberately retrying an interrupted upload. The current adapter does not resume
@@ -482,13 +535,13 @@ const provider = createOneDriveFileProvider({
 	signIn: async () => ({ name, email }), // show your sign-in UI; resolve when getAccessToken works
 	signOut, // optional
 	account, // optional: already signed in
-	mergers: { docx: wordMerge, pptx: slidesMerge }, // optional, by kind: OneDriveMerger wrappers as above
+	mergers: { docx: wordMerge }, // optional, by kind: your own OneDriveMerger in place of the editor's
 });
 ```
 
 - `list(folderId?)`, `recent()` and `search(query)` return `CloudListing` pages; `next` is a Graph `@odata.nextLink` that the client accepts only if it is an `https://graph.microsoft.com/` URL (the bearer token goes nowhere else). Requests use `$select` and `$top` (default 100, maximum 200).
 - Entry ids are `${driveId}!${itemId}` with any `!` inside a part percent-encoded, so SharePoint drive ids and personal item ids round-trip. Recent items that arrive as `remoteItem` resolve to the target's drive and item id. OneNote packages and non-Office files are listed without a `kind`.
-- `open(entry)` makes one metadata request and one download (no sharing link); `openLink(link)` keeps the sharing-link flow. Both return a `storage` backed by a `createOneDriveSession`, so Save, Save As and conflict merging behave as before. `canEdit` is true only when `canWrite` approved the file. A kind without a merger reports conflicts instead of merging; core never imports a format to supply one.
+- `open(entry)` makes one metadata request and one download (no sharing link); `openLink(link)` keeps the sharing-link flow. Both return a `storage` backed by a `createOneDriveSession`, so Save, Save As and conflict merging behave as before. `canEdit` is true only when `canWrite` approved the file. Without `mergers` the editor's own merger is used; core never imports a format to supply one.
 - While signed out, every call rejects with `OneDriveError('authentication')`. `subscribe` notifies on sign-in and sign-out.
 - Tokens, download URLs and sharing links are never logged or stored by the provider.
 
@@ -583,8 +636,8 @@ OneDrive save pending**. Local document commits derive pending state from conten
 cloud baseline, including edits from assistant operations and version restoration. Changed cloud
 content cannot be committed as editable content while its host permission is read-only.
 
-The conflict dialog's **Details** section, computed when first expanded, lists the merge issues
-and which package parts changed in OneDrive and on this device since the file was opened
+The [conflict dialog](#the-conflict-dialog) is the editors' own. Its **Details** section, computed
+when first expanded, lists the merge issues and which package parts changed in OneDrive and on this device since the file was opened
 (`diffOpcPackages` from `ooxml-core/opc`). **Share in OneDrive** never saves first: it creates or
 copies the link of the OneDrive file as it is, and says so when the latest edits are only on this
 device. Reopening a document with edits that never reached OneDrive compares the stored eTag with
@@ -658,7 +711,9 @@ bun run test:suite:onedrive
 
 `test:suite:onedrive` defaults to `http://127.0.0.1:8146`; set `SUITE_URL` for another preview.
 Its network fixtures are test-only. Root `bun run verify` selects checks from the changed paths;
-add `--browser` when verifying editor wiring. The meaningful cases: file identities and MIME
+add `--browser` when verifying editor wiring. The editors' own conflict dialog is checked in a browser by
+`save-conflict.spec.ts` in `e2e/docx`, `e2e/xlsx`, `e2e/visio` and `e2e/pptx` (all five bindings), with a
+storage inside the page. The meaningful cases: file identities and MIME
 admission for all four formats; token boundaries on Graph and preauthenticated transfers; serialized
 saves; revision-only conflicts; true concurrent changes; a version chosen for each overlap; cloud-copy recovery leaving the original
 unchanged; pending-cloud persistence; read-only restrictions; auth errors; cancellation; and sharing

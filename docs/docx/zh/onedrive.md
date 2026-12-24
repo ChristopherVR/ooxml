@@ -22,16 +22,12 @@ await editor.load(opened.bytes);
 
 ```ts
 import { createOneDriveFileProvider } from 'ooxml-core/embedding/onedrive';
-import { mergeDocxSnapshots } from 'ooxml-core/docx';
 
 editor.fileProviders = [
 	createOneDriveFileProvider({
 		getAccessToken, // your Microsoft authentication
 		signIn, // opens your sign-in UI and resolves with the account
 		canWrite: async (file) => file.driveId === (await myDriveId()),
-		mergers: {
-			docx: ({ base, local, remote }) => mergeDocxSnapshots(base.bytes, local, remote.bytes),
-		},
 	}),
 ];
 ```
@@ -44,7 +40,7 @@ Word 演示默认传入 `demos/onedrive` 中的 `createDemoOneDriveProvider`。�
 
 [Office OneDrive 参考文档](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#word-docx)包含包矩阵、身份验证设置、共享范围以及可操作的冲突恢复方法。[测试指南](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#testing)区分了测试专用的传输与真实的 Microsoft 验收测试。本项目不提供模拟界面或模拟服务。
 
-将 `ooxml-core/docx` 中的 `mergeDocxSnapshots` 注册为会话的 `merge` 回调，以便在保存时合并相互独立的文本和属性编辑。套件会自动启用此功能。结构不明确或替换内容不兼容时，会同时保留两个版本以便恢复。这并不会将 Word 协作房间连接到 Microsoft Office 共同创作。现有的[保留限制](/zh/preservation)仍然适用。
+保存到 OneDrive 并不会将 Word 协作房间连接到 Microsoft Office 共同创作。现有的[保留限制](/zh/preservation)仍然适用。
 
 ## 账户 > 已连接的服务 {#account-connected-services}
 
@@ -53,3 +49,9 @@ Word 演示默认传入 `demos/onedrive` 中的 `createDemoOneDriveProvider`。�
 ## 从你自己的界面打开云端文件 {#open-a-cloud-file-from-your-own-ui}
 
 只有在文档打开之后，才能使用“文件 > 打开”。要从起始页或你自己的选择器中打开文件，请从任意 `CloudFileProvider` 获取一个 `CloudOpenedFile`（共享的 `<office-ui-cloud-files>` 浏览器会在 `office-cloud-file-open` 中发出它），然后将其传给 `<docx-editor>` 上的 `editor.openCloudFile(file)`（每个绑定的句柄也都暴露了该方法）。它与“文件 > 打开 > OneDrive”走相同的路径：使用该文件的名称；当 `canEdit` 为 false 时为只读；在加载另一个文档之前，保存会路由到该文件自身的存储。
+
+## 当其他人更改了文件时 {#save-conflicts}
+
+保存时，编辑器会读取较新的版本，并使用 Word 自带的合并器合并双方的更改；对于从某个位置打开的文件或 `session.storage`，无需注册合并器。随后编辑器会显示合并后的文件（撤消历史记录重新开始）并给出提示。如果两个版本更改了同一处，则暂不保存任何内容，而是在对话框中询问：**逐项选择更改**、**保存副本**、**放弃我的更改并打开最新版本**（会先下载你的版本）、下载完整版本，或**继续编辑**（文件保持未保存状态）。
+
+传入自己的 `mergers` 或 `merge` 可替换合并器（请将 `choices` 传给它，否则选择无法生效）；`merge: false` 则始终询问。请参阅[冲突对话框](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#the-conflict-dialog)。

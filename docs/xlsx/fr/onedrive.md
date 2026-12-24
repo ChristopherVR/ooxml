@@ -86,3 +86,9 @@ sélecteur, obtenez un `CloudOpenedFile` depuis n’importe quel `CloudFileProvi
 l’émet dans `office-cloud-file-open`) et passez-le à `editor.openCloudFile(file)` sur `<xlsx-editor>` (la poignée de chaque liaison l’expose aussi). Il suit le
 même chemin que Fichier > Ouvrir > OneDrive : le nom du fichier, la lecture seule lorsque `canEdit` vaut false, et Enregistrer
 dirigé vers le stockage propre au fichier jusqu’au chargement d’un autre document.
+
+## Lorsqu'une autre personne a modifié le fichier {#save-conflicts}
+
+À l'enregistrement, l'éditeur lit la version la plus récente et combine les deux séries de modifications avec le fusionneur propre à Excel ; il n'est pas nécessaire d'en enregistrer un pour un fichier ouvert depuis un emplacement ni pour `session.storage`. L'éditeur affiche ensuite le fichier combiné, avec un nouvel historique d'annulation, et le signale. Si les deux versions ont modifié la même chose, rien n'est encore enregistré et une boîte de dialogue propose : **Choisir pour chaque modification**, **Enregistrer une copie**, **Ignorer mes modifications et ouvrir la dernière version** (votre version est d'abord téléchargée), le téléchargement des versions entières ou **Continuer les modifications**, qui laisse le fichier non enregistré.
+
+Passez vos propres `mergers` ou `merge` pour remplacer le fusionneur (transmettez-lui `choices`, sinon un choix ne peut pas s'appliquer), ou `merge: false` pour toujours demander. Voir [la boîte de dialogue de conflit](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#the-conflict-dialog).
