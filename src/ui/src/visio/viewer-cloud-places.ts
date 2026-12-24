@@ -1,7 +1,6 @@
 import type { CloudFileProvider, CloudOpenedFile } from 'ooxml-core/embedding';
 import { defineOpenPlaces } from '../controls-chrome';
 import type { OfficeUiOpenPlaces } from '../files/open-places';
-import { VISIO_CLOUD_FILES_LABELS } from './locales/cloud-files';
 import { translateRibbonText, type VisioLocale } from './ribbon-locale';
 
 /**
@@ -13,6 +12,7 @@ import { translateRibbonText, type VisioLocale } from './ribbon-locale';
 export class CloudPlaces {
 	readonly #element: OfficeUiOpenPlaces;
 	#providers: readonly CloudFileProvider[] = [];
+	#locale: VisioLocale = 'en';
 
 	constructor(
 		section: HTMLElement,
@@ -41,14 +41,29 @@ export class CloudPlaces {
 	setProviders(providers: readonly CloudFileProvider[] | null | undefined): void {
 		this.#providers = [...(providers ?? [])];
 		this.#element.providers = this.#providers;
+		this.#label();
 	}
 
 	setLocale(locale: VisioLocale): void {
 		this.#element.locale = locale;
-		this.#element.labels = {
-			...VISIO_CLOUD_FILES_LABELS[locale],
+		this.#locale = locale;
+		this.#label();
+	}
+	/** The words of the file browser load with the first provider: without one it is never shown. */
+	#label(): void {
+		const locale = this.#locale;
+		const own = {
 			thisDevice: translateRibbonText(locale, 'This device'),
 			places: translateRibbonText(locale, 'Places'),
 		};
+		this.#element.labels = { ...this.#element.labels, ...own };
+		if (!this.#providers.length) return;
+		void import('./locales/cloud-files').then(
+			({ VISIO_CLOUD_FILES_LABELS }) => {
+				if (locale === this.#locale)
+					this.#element.labels = { ...VISIO_CLOUD_FILES_LABELS[locale], ...own };
+			},
+			() => undefined,
+		);
 	}
 }

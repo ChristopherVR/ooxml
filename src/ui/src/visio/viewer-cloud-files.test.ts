@@ -126,7 +126,7 @@ describe('File > Open with cloud file providers', () => {
 		const browser = switcher(root).shadowRoot.querySelector<
 			HTMLElement & { labels: { signIn: string } }
 		>('office-ui-cloud-files')!;
-		expect(browser.labels.signIn).toBe('Anmelden');
+		await vi.waitFor(() => expect(browser.labels.signIn).toBe('Anmelden'));
 		viewer.destroy();
 	});
 
