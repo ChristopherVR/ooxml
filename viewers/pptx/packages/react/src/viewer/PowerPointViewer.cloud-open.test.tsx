@@ -263,7 +263,8 @@ describe('PowerPointViewer opening from a cloud place', () => {
 		await until('the save to end', () => shown.mock.calls.length > 0);
 		expect(viewer().isDirty()).toBe(false);
 		expect(viewer().canUndo()).toBe(false);
-		expect(container.querySelector('[data-save-notice]')).not.toBeNull();
+		// The notice loads on demand, so it can come just after the file.
+		await vi.waitFor(() => expect(container.querySelector('[data-save-notice]')).not.toBeNull());
 	});
 
 	it('stays unsaved when the cloud save fails', async () => {

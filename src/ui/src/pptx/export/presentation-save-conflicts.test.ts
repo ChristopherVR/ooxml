@@ -138,7 +138,7 @@ it.each([
 	expect(await at.save(() => during(at))).toMatchObject({ isCombined: false });
 	expect(at.deck.text).toMatch(/^mine\|.*\|three$/u);
 	expect(at.deck.dirty).toBe(dirty);
-	expect(at.notice()).not.toBeNull();
+	await vi.waitFor(() => expect(at.notice()).not.toBeNull());
 });
 
 it('asks, and stays unsaved when the user keeps editing', async () => {

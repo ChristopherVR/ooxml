@@ -149,7 +149,8 @@ describe('PptxViewer opening from a cloud place', () => {
 		expect(shown).toHaveBeenCalledOnce();
 		expect(viewer.isDirty()).toBe(false);
 		expect(viewer.canUndo()).toBe(false);
-		expect(root.querySelector('[data-save-notice]')).not.toBeNull();
+		// The notice loads on demand, so it can come just after the file.
+		await vi.waitFor(() => expect(root.querySelector('[data-save-notice]')).not.toBeNull());
 	});
 
 	it('keeps the File footer in sync when changing documents', async () => {

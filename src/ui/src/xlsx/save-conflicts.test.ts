@@ -58,7 +58,9 @@ describe('<xlsx-editor> saving over a newer version', () => {
 		expect(chrome.setSaveState).toHaveBeenLastCalledWith('saved');
 		expect(core.session!.canUndo()).toBe(false);
 		expect(core.fileName).toBe('Plan.xlsx');
-		expect(host.shadowRoot!.querySelector('[data-save-notice]')).not.toBeNull();
+		await vi.waitFor(() =>
+			expect(host.shadowRoot!.querySelector('[data-save-notice]')).not.toBeNull(),
+		);
 		write(core, 2, 'agreed');
 		await save();
 		expect(await storedCells(file.stored())).toEqual(['mine', 'two', 'agreed']);

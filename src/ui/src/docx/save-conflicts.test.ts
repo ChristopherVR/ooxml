@@ -92,7 +92,9 @@ describe('<docx-editor> saving over a newer version', () => {
 		storage.save = store;
 		expect(text(editor)).toBe('First. Mine.|Middle. Later.|Last.');
 		expect(editor.dirty).toBe(true);
-		expect(editor.shadowRoot!.querySelector('[data-save-notice]')).not.toBeNull();
+		await vi.waitFor(() =>
+			expect(editor.shadowRoot!.querySelector('[data-save-notice]')).not.toBeNull(),
+		);
 		await save(editor);
 		expect(text(editor)).toBe('First. Mine.|Middle. Later.|Last. Theirs.');
 		expect(editor.dirty).toBe(false);

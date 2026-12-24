@@ -84,7 +84,7 @@ describe('<visio-viewer> saving over a newer version', () => {
 		expect(at.read()).toEqual(['mine', 'two', 'theirs']);
 		expect(at.canUndo()).toBe(false);
 		expect(at.element.fileName).toBe('Plan.vsdx');
-		expect(at.notice()).not.toBeNull();
+		await vi.waitFor(() => expect(at.notice()).not.toBeNull());
 		await at.edit('3', 'agreed');
 		await at.save(() => expect(at.dirty()).toBe(false));
 		expect(await texts(file.stored())).toEqual(['mine', 'two', 'agreed']);
