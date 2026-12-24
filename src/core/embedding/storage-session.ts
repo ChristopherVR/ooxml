@@ -1,10 +1,12 @@
 import { runStorageMerge } from './storage-merge';
 import { documentSaveReason } from './storage';
+import type { DocumentStoredVersion } from './storage';
 import { StorageConflictError } from './versioned-storage';
 import type {
 	VersionedFile,
 	StoredDocument,
 	StorageConflict,
+	StorageMerger,
 	StorageRequestOptions,
 	StorageSaveOptions,
 	VersionedStorageProvider,
@@ -35,9 +37,12 @@ export function createStorageSession<F extends VersionedFile>(
 		...(value.overlaps ? { overlaps: structuredClone(value.overlaps) } : {}),
 	});
 
-	const merge = settings.merge;
-	const maxRebases = settings.maxMergeAttempts ?? (merge ? 3 : 1);
-	if (!Number.isInteger(maxRebases) || maxRebases < 1 || maxRebases > 10)
+	const conflictError = (value: StorageConflict<F>) =>
+		settings.conflictError?.(cloneConflict(value)) ??
+		new StorageConflictError(cloneConflict(value));
+
+	const attempts = settings.maxMergeAttempts ?? 1;
+	if (!Number.isInteger(attempts) || attempts < 1 || attempts > 10)
 		throw new RangeError('Storage merge attempts must be an integer from 1 to 10.');
 	let base = clone(opened);
 	let acknowledgedLocal = opened.bytes.slice();
@@ -55,13 +60,19 @@ export function createStorageSession<F extends VersionedFile>(
 		local = next.bytes.slice();
 		conflict = null;
 	}
-	async function save(snapshot: Uint8Array, options?: StorageSaveOptions): Promise<F> {
+	async function save(
+		snapshot: Uint8Array,
+		options?: StorageSaveOptions,
+		editorMerge?: StorageMerger,
+	): Promise<F> {
+		const merge = settings.merge === false ? undefined : (settings.merge ?? editorMerge);
+		const maxRebases = settings.maxMergeAttempts ?? (merge ? 3 : 1);
 		local = snapshot.slice();
 		conflict = null;
 		let ancestor = clone(base);
 		let candidate = snapshot.slice();
 		let rebases = 0;
-		if (merge && !equal(acknowledgedLocal, base.bytes)) {
+		if (!equal(acknowledgedLocal, base.bytes)) {
 			// A queued editor snapshot may predate our previous successful remote merge. Rebase its
 			// local changes on the actual acknowledged bytes before writing with their fresh eTag.
 			conflict = {
@@ -69,7 +80,8 @@ export function createStorageSession<F extends VersionedFile>(
 				local: candidate.slice(),
 				remote: clone(base),
 			};
-			candidate = await mergeConflict(conflict, options);
+			if (!merge) throw conflictError(conflict);
+			candidate = await mergeConflict(merge, conflict, options);
 			local = candidate.slice();
 		}
 		// Choices are for the edits of this snapshot, not for a merge of them with an older remote.
@@ -99,9 +111,7 @@ export function createStorageSession<F extends VersionedFile>(
 							remote: clone(ancestor),
 							issues: ['remote-keeps-changing'],
 						};
-						throw (settings.conflictError ?? ((value) => new StorageConflictError(value)))(
-							cloneConflict(conflict),
-						);
+						throw conflictError(conflict);
 					}
 					rebases++;
 					ancestor = { file: cloneFile(current), bytes: ancestor.bytes.slice() };
@@ -119,9 +129,7 @@ export function createStorageSession<F extends VersionedFile>(
 					remote: clone(remote),
 					issues: ['file-format-changed'],
 				};
-				throw (settings.conflictError ?? ((value) => new StorageConflictError(value)))(
-					cloneConflict(conflict),
-				);
+				throw conflictError(conflict);
 			}
 			if (equal(candidate, remote.bytes)) {
 				adopt(remote, snapshot);
@@ -133,27 +141,26 @@ export function createStorageSession<F extends VersionedFile>(
 			};
 			if (rebases >= maxRebases) {
 				conflict.issues = ['remote-keeps-changing'];
-				throw (settings.conflictError ?? ((value) => new StorageConflictError(value)))(
-					cloneConflict(conflict),
-				);
+				throw conflictError(conflict);
 			}
 			rebases++;
 			if (!equal(ancestor.bytes, remote.bytes)) {
-				if (!merge)
-					throw (settings.conflictError ?? ((value) => new StorageConflictError(value)))(
-						cloneConflict(conflict),
-					);
+				if (!merge) throw conflictError(conflict);
 				options?.onSaveProgress?.({ phase: 'merging' });
-				candidate = await mergeConflict(conflict, options);
+				candidate = await mergeConflict(merge, conflict, options);
 				local = candidate.slice();
 			}
 			ancestor = clone(remote);
 		}
 	}
-	async function mergeConflict(value: StorageConflict<F>, options?: StorageSaveOptions) {
+	async function mergeConflict(
+		merge: StorageMerger<F>,
+		value: StorageConflict<F>,
+		options?: StorageSaveOptions,
+	) {
 		let result;
 		try {
-			result = await runStorageMerge(merge!, {
+			result = await runStorageMerge(merge, {
 				...cloneConflict(value),
 				kind: value.base.file.kind,
 				...(options?.choices ? { choices: { ...options.choices } } : {}),
@@ -162,9 +169,7 @@ export function createStorageSession<F extends VersionedFile>(
 		} catch {
 			options?.signal?.throwIfAborted();
 			value.issues = ['merge-failed'];
-			throw (settings.conflictError ?? ((value) => new StorageConflictError(value)))(
-				cloneConflict(value),
-			);
+			throw conflictError(value);
 		}
 		options?.signal?.throwIfAborted();
 		if (
@@ -179,9 +184,7 @@ export function createStorageSession<F extends VersionedFile>(
 					: ['invalid-merge-result'];
 			if (result?.status === 'unresolved' && result.overlaps?.length)
 				value.overlaps = result.overlaps;
-			throw (settings.conflictError ?? ((value) => new StorageConflictError(value)))(
-				cloneConflict(value),
-			);
+			throw conflictError(value);
 		}
 		return result.bytes.slice();
 	}
@@ -196,6 +199,12 @@ export function createStorageSession<F extends VersionedFile>(
 		if (!keepOriginal) adopt(next);
 		return clone(next);
 	}
+	/** A stored version for the editor. It becomes the open one, in turn, once the editor shows it. */
+	const storedVersion = (value: StoredDocument<F>): DocumentStoredVersion => ({
+		bytes: value.bytes.slice(),
+		fileName: value.file.name,
+		shown: () => void enqueue(async () => adopt(value)),
+	});
 	const session: StorageSession<F> = {
 		getSnapshot: () => ({
 			file: cloneFile(base.file),
@@ -227,14 +236,23 @@ export function createStorageSession<F extends VersionedFile>(
 						? 'saveAs'
 						: documentSaveReason(base.file.name, request.fileName, request.reason);
 					settings.validateSave?.({ ...request, reason }, cloneFile(base.file));
-					const options = request.onProgress ? { onSaveProgress: request.onProgress } : undefined;
-					const file =
-						reason === 'saveAs'
-							? (await writeCopy(snapshot, request.fileName, options, request.keepOriginal)).file
-							: await save(snapshot, options);
-					return { fileName: file.name };
+					const options = {
+						...(request.onProgress ? { onSaveProgress: request.onProgress } : {}),
+						...(request.choices ? { choices: request.choices } : {}),
+					};
+					if (reason === 'saveAs') {
+						const { fileName, keepOriginal } = request;
+						const copy = await writeCopy(snapshot, fileName, options, keepOriginal);
+						return { fileName: copy.file.name };
+					}
+					const file = await save(snapshot, options, request.merge);
+					return {
+						fileName: file.name,
+						...(equal(base.bytes, snapshot) ? {} : { stored: storedVersion(clone(base)) }),
+					};
 				});
 			},
+			reload: () => enqueue(async () => storedVersion(await client.read(base.file))),
 		},
 	};
 	return session;

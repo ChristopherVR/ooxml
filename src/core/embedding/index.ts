@@ -14,4 +14,5 @@ export * from './people';
 export * from './regions';
 export * from './versioned-storage';
 export { createStorageSession } from './storage-session';
-export { createStorageMerger } from './storage-merge';
+export { createLazyMerger, createStorageMerger } from './storage-merge';
+export type { SnapshotMerger } from './storage-merge';

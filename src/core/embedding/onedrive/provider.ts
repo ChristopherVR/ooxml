@@ -33,7 +33,8 @@ export interface OneDriveFileProviderOptions extends OneDriveClientOptions {
 	signOut?: () => Promise<void>;
 	/**
 	 * Format-aware three-way mergers by kind (for example `mergeDocxSnapshots`), so concurrent
-	 * edits to a file are combined on save. A kind without one reports a conflict instead.
+	 * edits to a file are combined on save. A kind without one uses the merger of the editor that
+	 * saves: each editor brings its own (`DocumentSaveMeta.merge`), so most hosts need none here.
 	 */
 	mergers?: Partial<Record<CloudFileKind, OneDriveMerger>>;
 	/**
@@ -69,10 +70,9 @@ export function createOneDriveFileProvider(
 		}
 	};
 	const sessionFor = (opened: OneDriveOpened, entry: CloudEntry): CloudOpenedFile => {
-		const merger =
-			options.merge === false ? undefined : (options.merge ?? options.mergers?.[opened.file.kind]);
+		const merger = options.merge ?? options.mergers?.[opened.file.kind];
 		const session = createOneDriveSession(client, opened, {
-			...(merger ? { merge: merger } : {}),
+			...(merger === undefined ? {} : { merge: merger }),
 			...(options.maxMergeAttempts === undefined
 				? {}
 				: { maxMergeAttempts: options.maxMergeAttempts }),

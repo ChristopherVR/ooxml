@@ -87,8 +87,26 @@ export class StorageConflictError<F extends VersionedFile = VersionedFile> exten
 		this.name = 'StorageConflictError';
 	}
 }
+/**
+ * The conflict of a rejected save, or undefined for any other failure. It is recognised by shape,
+ * so a host's own error class (or another copy of this library) works too.
+ */
+export function storageConflictOf(error: unknown): StorageConflict | undefined {
+	const conflict = (error as { conflict?: Partial<StorageConflict> } | null | undefined)?.conflict;
+	const isStored = (value?: Partial<StoredDocument>) =>
+		value?.bytes instanceof Uint8Array && typeof value.file?.name === 'string';
+	return isStored(conflict?.base) &&
+		isStored(conflict?.remote) &&
+		conflict?.local instanceof Uint8Array
+		? (conflict as StorageConflict)
+		: undefined;
+}
 export interface StorageSessionOptions<F extends VersionedFile> {
-	merge?: StorageMerger<F>;
+	/**
+	 * Without one, a save through `storage` uses the merger of the editor that saves
+	 * (`DocumentSaveMeta.merge`). `false`: never merge, every newer version is a conflict.
+	 */
+	merge?: StorageMerger<F> | false;
 	/** Default 3 with a merger, 1 without. Integer from 1 to 10. */
 	maxMergeAttempts?: number;
 	/** Override for host-specific error types. The snapshot remains available on the session. */

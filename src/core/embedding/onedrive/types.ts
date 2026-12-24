@@ -139,8 +139,13 @@ export type OneDriveMergeResult =
 			overlaps?: readonly MergeOverlap[];
 	  };
 export interface OneDriveSessionOptions {
-	/** A format-aware three-way merger. No generic ZIP or last-writer fallback is provided. */
-	merge?: (input: OneDriveMergeInput) => OneDriveMergeResult | Promise<OneDriveMergeResult>;
+	/**
+	 * A format-aware three-way merger. Without one, the editor that saves through `storage` may bring
+	 * its own; `false` never merges. No generic ZIP or last-writer fallback is provided.
+	 */
+	merge?:
+		| ((input: OneDriveMergeInput) => OneDriveMergeResult | Promise<OneDriveMergeResult>)
+		| false;
 	/** Maximum fresh-remote rebases per save when merge is supplied. Default 3, maximum 10. */
 	maxMergeAttempts?: number;
 }

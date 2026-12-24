@@ -1,11 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createOneDriveFileProvider } from './index';
 import type { OneDriveFileProviderOptions } from './index';
+import type { DocumentSaveMeta } from '../storage';
 import { createTestDrive } from './__fixtures__/graph';
 
 const merged = new Uint8Array([9]);
 
-async function saveOverRemoteChange(options: Partial<OneDriveFileProviderOptions>) {
+async function saveOverRemoteChange(
+	options: Partial<OneDriveFileProviderOptions>,
+	editor: Pick<DocumentSaveMeta, 'merge'> = {},
+) {
 	const drive = createTestDrive({ bytes: new Uint8Array([1]), name: 'Deck.pptx' });
 	const provider = createOneDriveFileProvider({
 		fetch: drive.fetch,
@@ -21,6 +25,7 @@ async function saveOverRemoteChange(options: Partial<OneDriveFileProviderOptions
 		fileName: 'Deck.pptx',
 		mimeType: 'application/octet-stream',
 		reason: 'save',
+		...editor,
 	});
 	return { drive, saved };
 }
@@ -45,5 +50,15 @@ describe('OneDrive file provider merge configuration', () => {
 		await expect(saved).rejects.toMatchObject({ name: 'OneDriveConflictError' });
 		expect(perKind).not.toHaveBeenCalled();
 		expect(drive.getBytes()).toEqual(new Uint8Array([2]));
+	});
+
+	it('uses the merger of the editor for a kind without one, unless merge is false', async () => {
+		const merge = vi.fn(() => ({ status: 'merged' as const, bytes: merged }));
+		const plain = await saveOverRemoteChange({}, { merge });
+		await expect(plain.saved).resolves.toMatchObject({ stored: { bytes: merged } });
+		expect(plain.drive.getBytes()).toEqual(merged);
+		const off = await saveOverRemoteChange({ merge: false }, { merge });
+		await expect(off.saved).rejects.toMatchObject({ name: 'OneDriveConflictError' });
+		expect(merge).toHaveBeenCalledOnce();
 	});
 });

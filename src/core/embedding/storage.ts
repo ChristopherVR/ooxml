@@ -14,6 +14,8 @@
  * DOM-free and format-neutral: the editors only pass bytes, a file name and a reason.
  */
 
+import type { MergeChoices, StorageMerger } from './versioned-storage';
+
 /**
  * A command of the File backstage, title bar or a shortcut, announced as the cancelable
  * `file-command` event before the editor runs its default. Each product raises the subset it has
@@ -80,6 +82,17 @@ export interface DocumentSaveMeta {
 	 * a long upload is never silent. Optional on both sides.
 	 */
 	onProgress?: (progress: DocumentSaveProgress) => void;
+	/**
+	 * Saving again after a conflict: the version to take at each overlap that the rejected save
+	 * reported (`conflict.overlaps`, see `storageConflictOf`), by its id. A storage that never
+	 * reports overlaps never gets them.
+	 */
+	choices?: MergeChoices;
+	/**
+	 * The editor's own three-way merger for its format, loaded on first use. A storage that finds a
+	 * newer version uses it when its host configured no merger; `merge: false` there still wins.
+	 */
+	merge?: StorageMerger;
 }
 
 /**
@@ -99,6 +112,19 @@ export interface DocumentSaveResult {
 	fileName?: string;
 	/** The host delivered a separate copy and kept the current file open. */
 	keepOriginal?: boolean;
+	/** The file now stored, when it also holds somebody else's edits: the editor should show it. */
+	stored?: DocumentStoredVersion;
+}
+
+/** A stored version of the open file that the editor does not show yet. */
+export interface DocumentStoredVersion {
+	readonly bytes: Uint8Array;
+	readonly fileName: string;
+	/**
+	 * The editor calls this once it shows `bytes`, before it saves again. Until then the storage
+	 * keeps treating the next save as an edit of what the editor had, so nothing is overwritten.
+	 */
+	shown(): void;
 }
 
 /** A document the host opened for the editor. */
@@ -143,6 +169,12 @@ export interface DocumentStorage {
 	 * save with the reason `save` means that file.
 	 */
 	save(bytes: Uint8Array, meta: DocumentSaveMeta): Promise<DocumentSaveResult | void>;
+	/**
+	 * The latest stored version of the open file, for a user who gives up their own edits after a
+	 * conflict. Reading it changes nothing until {@link DocumentStoredVersion.shown}. An editor
+	 * offers this only when the storage has it.
+	 */
+	reload?(): Promise<DocumentStoredVersion>;
 	/** File > Open: resolve with the document to open, or undefined when the user canceled. */
 	open?(): Promise<DocumentOpenResult | undefined>;
 	/** The recovery copy kept under `id`, if any. */
@@ -258,16 +290,21 @@ export async function saveToStorage(
 	return (await saveToStorageResult(storage, bytes, meta)).fileName;
 }
 
+/** What a save did, with the name and the kind of save settled. */
+export type StoredSaveResult = Required<Omit<DocumentSaveResult, 'stored'>> &
+	Pick<DocumentSaveResult, 'stored'>;
+
 /** Editors that can export copies also need to know whether to acknowledge the open document. */
 export async function saveToStorageResult(
 	storage: DocumentStorage,
 	bytes: Uint8Array,
 	meta: DocumentSaveMeta,
-): Promise<Required<DocumentSaveResult>> {
+): Promise<StoredSaveResult> {
 	const result = await storage.save(bytes, meta);
 	const name = result?.fileName?.trim();
 	return {
 		fileName: name || meta.fileName,
 		keepOriginal: !!(meta.keepOriginal || result?.keepOriginal),
+		...(result?.stored ? { stored: result.stored } : {}),
 	};
 }
