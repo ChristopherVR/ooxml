@@ -1,12 +1,13 @@
 // Pairs of edits to a macro workbook that Excel saved. The projects are changed with the VBA model,
 // so Excel can open every file.
 import { readFileSync } from 'node:fs';
-import JSZip from 'jszip';
+import type JSZip from 'jszip';
 import {
 	OTHER_PROJECT,
 	vbaPackageParts,
 	type SignatureKind,
 } from '../../opc/__fixtures__/vba-packages';
+import { openZip } from '../../opc/zip-limits';
 import type { MergeOverlapStep } from '../../text/merge-overlap';
 import { readVbaProject, saveVbaProject } from '../../vba/index';
 import { createEditSession } from '../edit/session';
@@ -46,7 +47,7 @@ const inBook =
 const zipped =
 	(edit: (zip: JSZip) => unknown): Edit =>
 	async (bytes) => {
-		const zip = await JSZip.loadAsync(bytes);
+		const zip = await openZip(bytes);
 		await edit(zip);
 		return zip.generateAsync({ type: 'uint8array' });
 	};

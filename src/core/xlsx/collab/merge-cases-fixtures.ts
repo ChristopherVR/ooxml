@@ -1,7 +1,7 @@
 // Pairs of edits that need a decision, one for each kind of content of a workbook. They start from
 // files that Excel saved. The tests settle each of them both ways.
 import { readFileSync } from 'node:fs';
-import JSZip from 'jszip';
+import { openZip } from '../../opc/zip-limits';
 import type { MergeOverlapStep } from '../../text/merge-overlap';
 import type { CellRange } from '../address';
 import { parseRange } from '../address';
@@ -415,7 +415,7 @@ export async function caseFiles({ file, start, mine, theirs, extra, part }: Merg
 	/** The file with the text that a version has in the part. */
 	const patched = async (bytes: Uint8Array, side: 'mine' | 'theirs') => {
 		if (!part) return bytes;
-		const zip = await JSZip.loadAsync(bytes);
+		const zip = await openZip(bytes);
 		const xml = await zip.file(part.name)!.async('string');
 		zip.file(part.name, xml.replace(part.find, part[side]));
 		return zip.generateAsync({ type: 'uint8array' });
