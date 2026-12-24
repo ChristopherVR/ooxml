@@ -21,6 +21,7 @@ import {
 	type FieldSelection,
 	type FileCommandDetail,
 	type HostFontsOption,
+	type LiveStatus,
 	type PageChangeDetail,
 	type ReadAloudOptions,
 	type ReviewDisplayMode,
@@ -204,6 +205,8 @@ export interface EditorEventOptions {
 	 * `documentModel`): the handle's page count, zoom and selection now describe it.
 	 */
 	onDocumentLoad?: ((detail: DocxDocumentLoadDetail) => void) | undefined;
+	/** Live changes of the open file (`DocumentStorage.live`) started, or their state changed. */
+	onLiveStatus?: ((status: LiveStatus) => void) | undefined;
 	/** The zoom changed, in percent. */
 	onZoomChange?: ((percent: number) => void) | undefined;
 	/** The editing mode (`edit` or `view`) or the document view (Print Layout, Draft...) changed. */
@@ -238,6 +241,11 @@ export interface EditorHandle {
 	 * unsaved changes; `load` never asks.
 	 */
 	openCloudFile(file: CloudOpenedFile): Promise<void>;
+	/**
+	 * Turns AutoSave and live changes of the open file on or off, as the switch in the title bar does.
+	 * They are on for each file whose storage has `live`; for any other this does nothing.
+	 */
+	setLiveEnabled(isEnabled: boolean): void;
 	readonly dirty: boolean;
 	/** The page Print Layout shows (from 1); 1 in a view without pages. */
 	getPage(): number;
@@ -324,6 +332,7 @@ export const EDITOR_EVENT_NAMES = [
 	'field-select',
 	'selection-change',
 	'document-load',
+	'live-status',
 	'zoom-change',
 	'mode-change',
 ] as const satisfies readonly DocxEditorEventName[];
@@ -452,6 +461,7 @@ export const EDITOR_CONTRACT: BindingContract<
 		'field-select': { option: 'onFieldSelect' },
 		'selection-change': { option: 'onSelectionChange' },
 		'document-load': { option: 'onDocumentLoad' },
+		'live-status': { option: 'onLiveStatus' },
 		'zoom-change': { option: 'onZoomChange' },
 		'mode-change': { option: 'onModeChange' },
 	},
@@ -462,6 +472,7 @@ export const EDITOR_CONTRACT: BindingContract<
 		download: 'async',
 		markClean: 'optional-call',
 		openCloudFile: 'async',
+		setLiveEnabled: 'call',
 		dirty: { fallback: false },
 		getPage: 'call',
 		getPageCount: 'call',
@@ -532,6 +543,7 @@ export const EDITOR_HANDLE_KEYS = [
 	'download',
 	'markClean',
 	'openCloudFile',
+	'setLiveEnabled',
 	'dirty',
 	'getPage',
 	'getPageCount',

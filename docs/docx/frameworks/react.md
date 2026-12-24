@@ -88,6 +88,7 @@ Every prop is optional.
 | `onDocumentError`       | `Error`                                          | A load, save, print or edit failed.                                   |
 | `onDocumentWarning`     | `string`                                         | A non-fatal notice.                                                   |
 | `onDocumentLoad`        | `{ model, fileName, source }`                    | A document is shown and ready (`source`: `file`, `cloud` or `model`). |
+| `onLiveStatus`          | `{ state, connection, received }`                | Live changes started, or their state changed (AutoSave).              |
 | `onDirtyChange`         | `boolean`                                        | Unsaved changes appeared or were cleared.                             |
 | `onPageChange`          | `{ page, pageCount }`                            | Print Layout page or page count changed.                              |
 | `onZoomChange`          | `number`                                         | The zoom changed, in percent.                                         |
@@ -126,6 +127,7 @@ const canUndo = editor.current?.canUndo() ?? false;
 | `download(fileName?)`                                    | `Promise<void>`              | Saves, downloads and marks clean.                                |
 | `markClean()`                                            | `void`                       | Declares the content saved.                                      |
 | `openCloudFile(file)`                                    | `Promise<void>`              | Opens a file from a `CloudFileProvider`.                         |
+| `setLiveEnabled(isEnabled)`                              | `void`                       | Turns AutoSave and live changes on or off.                       |
 | `dirty`                                                  | `boolean`                    | Unsaved changes (read it again on `dirty-change`).               |
 | `getPage()`, `getPageCount()`                            | `number`                     | Print Layout page and page count; `1` without pages.             |
 | `goToPage(page)`, `nextPage()`, `previousPage()`         | `boolean`                    | Page navigation; `false` when there is nowhere to go.            |

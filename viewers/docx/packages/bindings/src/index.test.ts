@@ -111,6 +111,7 @@ describe('shared option keys', () => {
 			'field-select': undefined,
 			'selection-change': undefined,
 			'document-load': undefined,
+			'live-status': undefined,
 			'zoom-change': undefined,
 			'mode-change': undefined,
 		});

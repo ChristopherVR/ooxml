@@ -28,6 +28,7 @@ import type {
 	DocxEditorElement,
 	DocxFieldShading,
 	DocxModeChangeDetail,
+	LiveStatus,
 	DocxSelectionRange,
 	EditorTheme,
 	EditorThemeMode,
@@ -131,6 +132,8 @@ export class WordEditorSignalsComponent implements AfterViewInit, OnDestroy {
 	@SignalOutput() readonly selectionChange = output<DocxSelectionRange | null>();
 	/** A document is shown and ready: loaded, opened from a cloud place or assigned as a model. */
 	@SignalOutput() readonly documentLoad = output<DocxDocumentLoadDetail>();
+	/** Live changes of the open file started, or their state changed. */
+	@SignalOutput() readonly liveStatus = output<LiveStatus>();
 	/** The zoom changed, in percent. */
 	@SignalOutput() readonly zoomChange = output<number>();
 	/** The editing mode or the document view changed. */

@@ -94,6 +94,12 @@ o su propio selector, obtenga un `CloudOpenedFile` de cualquier `CloudFileProvid
 OneDrive: el nombre del archivo, solo lectura cuando `canEdit` es false, y Guardar dirigido al almacenamiento
 propio del archivo hasta que se cargue otro documento.
 
+## Cambios en vivo {#live-changes}
+
+Con `live: true` en las opciones del proveedor de OneDrive (o con cualquier almacenamiento que tenga `DocumentStorage.live`), el editor sigue el archivo abierto. Lo que guardan otras personas aparece en el documento: solo cambia lo que difiere, el cursor se queda con su texto y Deshacer solo retira sus propios cambios. Sus cambios se guardan solos tras una pausa. La barra de título tiene para ello el interruptor **Autoguardado**.
+
+`live-status` informa de cada cambio de `{ state, connection, received }`, y `setLiveEnabled(false)` lo desactiva para el archivo abierto. Un guardado automático llama a `storage.save` con `isAutomatic: true` y no emite `file-command`.
+
 ## Cuando otra persona ha cambiado el archivo {#save-conflicts}
 
 Al guardar, el editor lee la versión más reciente y combina ambos conjuntos de cambios con el fusionador propio de Word; no hace falta registrar uno para un archivo abierto desde una ubicación ni para `session.storage`. Después muestra el archivo combinado, con un nuevo historial de deshacer, y lo indica. Si ambas versiones cambiaron lo mismo, todavía no se guarda nada y un cuadro de diálogo ofrece: **Elegir para cada cambio**, **Guardar una copia**, **Descartar mis cambios y abrir la versión más reciente** (antes se descarga su versión), descargas de las versiones completas o **Seguir editando**, que deja el archivo sin guardar.

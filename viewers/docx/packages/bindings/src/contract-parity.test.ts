@@ -62,6 +62,7 @@ describe('EDITOR_CONTRACT', () => {
 				'load',
 				'markClean',
 				'openCloudFile',
+				'setLiveEnabled',
 				'save',
 				'getPage',
 				'getPageCount',

@@ -75,7 +75,14 @@ export function createWordAssistant(options?: EditorAssistantOptions): EditorAss
 /** The handle members that read or drive the element's pages, zoom, history and mode. */
 export type EditorLifecycleKey = Exclude<
 	EditorHandleKey,
-	'element' | 'load' | 'save' | 'download' | 'markClean' | 'openCloudFile' | 'dirty'
+	| 'element'
+	| 'load'
+	| 'save'
+	| 'download'
+	| 'markClean'
+	| 'openCloudFile'
+	| 'setLiveEnabled'
+	| 'dirty'
 >;
 /** Those members, each calling the element at call time. */
 export function elementLifecycle(
@@ -160,6 +167,7 @@ export function mountEditorBinding(
 		download: (fileName) => element.download(fileName),
 		markClean: () => element.markClean(),
 		openCloudFile: (file) => element.openCloudFile(file),
+		setLiveEnabled: (isEnabled) => element.setLiveEnabled(isEnabled),
 		get dirty() {
 			return element.dirty;
 		},

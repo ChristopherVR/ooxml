@@ -82,6 +82,7 @@ Todas las propiedades son opcionales.
 | `onDocumentError`       | `Error`                                          | Falló una carga, un guardado, una impresión o una edición.                  |
 | `onDocumentWarning`     | `string`                                         | Un aviso no fatal.                                                          |
 | `onDocumentLoad`        | `{ model, fileName, source }`                    | Se muestra un documento y está listo (`source`: `file`, `cloud` o `model`). |
+| `onLiveStatus`          | `{ state, connection, received }`                | Han empezado los cambios en vivo, o ha cambiado su estado.                  |
 | `onDirtyChange`         | `boolean`                                        | Aparecieron o se borraron los cambios sin guardar.                          |
 | `onPageChange`          | `{ page, pageCount }`                            | Cambió la página o el número de páginas del Diseño de impresión.            |
 | `onZoomChange`          | `number`                                         | Cambió el zoom, en porcentaje.                                              |
@@ -119,6 +120,7 @@ if (editor.canUndo()) editor.undo();
 | `download(fileName?)`                                    | `Promise<void>`              | Guarda, descarga y marca como limpio.                                             |
 | `markClean()`                                            | `void`                       | Declara guardado el contenido.                                                    |
 | `openCloudFile(file)`                                    | `Promise<void>`              | Abre un archivo de un `CloudFileProvider`.                                        |
+| `setLiveEnabled(isEnabled)`                              | `void`                       | Activa o desactiva el autoguardado y los cambios en vivo.                         |
 | `dirty`                                                  | `boolean`                    | Cambios sin guardar (vuelva a leerlo en `dirty-change`).                          |
 | `getPage()`, `getPageCount()`                            | `number`                     | Página y número de páginas del Diseño de impresión; `1` sin páginas.              |
 | `goToPage(page)`, `nextPage()`, `previousPage()`         | `boolean`                    | Navegación por páginas; `false` cuando no hay adónde ir.                          |

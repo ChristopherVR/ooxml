@@ -24,13 +24,14 @@
     onfieldselect?: EditorEventHandlers['field-select'];
     onselectionchange?: EditorEventHandlers['selection-change'];
     ondocumentload?: EditorEventHandlers['document-load'];
+    onlivestatus?: EditorEventHandlers['live-status'];
     onzoomchange?: EditorEventHandlers['zoom-change'];
     onmodechange?: EditorEventHandlers['mode-change'];
     onready?: EditorLifecycleOptions['onReady'];
     onload?: EditorLifecycleOptions['onLoad'];
     onerror?: EditorLifecycleOptions['onError'];
   };
-  let { documentModel, fileName, reviewAuthor, reviewDisplay, themeColors, readOnly = false, locale, theme, showThumbnails = false, atomicFields = false, highlightEditableControls = false, contentLockAllowsFormatting = false, fieldShading = 'never', decorations = [], readAloud, showToolbar = true, hiddenActions = [], ribbonAddIns, collaboration, customization, storage, fileProviders, onlineVideoHosts, onlineVideoSearch, buildingBlocksStore, fieldFileSource, documentSigner, fonts, clockDefaults, limits, ondocumentchange, ondocumenterror, ondocumentwarning, onpagechange, ondirtychange, onfilecommand, onreadonlychange, onribbonaction, onribboncustomize, onribbonaddin, oncollaborationchange, onfieldselect, onselectionchange, ondocumentload, onzoomchange, onmodechange, onready, onload, onerror }: Props = $props();
+  let { documentModel, fileName, reviewAuthor, reviewDisplay, themeColors, readOnly = false, locale, theme, showThumbnails = false, atomicFields = false, highlightEditableControls = false, contentLockAllowsFormatting = false, fieldShading = 'never', decorations = [], readAloud, showToolbar = true, hiddenActions = [], ribbonAddIns, collaboration, customization, storage, fileProviders, onlineVideoHosts, onlineVideoSearch, buildingBlocksStore, fieldFileSource, documentSigner, fonts, clockDefaults, limits, ondocumentchange, ondocumenterror, ondocumentwarning, onpagechange, ondirtychange, onfilecommand, onreadonlychange, onribbonaction, onribboncustomize, onribbonaddin, oncollaborationchange, onfieldselect, onselectionchange, ondocumentload, onlivestatus, onzoomchange, onmodechange, onready, onload, onerror }: Props = $props();
   // The page's defaults; a prop the host sets wins over them.
   const defaults = getOfficeDefaults();
   // One controller for the component's life: the handle, the state store and `onready`.
@@ -55,6 +56,7 @@
   export function save() { return handle.save(); }
   export function download(fileName?: string) { return handle.download(fileName); }
   export function openCloudFile(file: CloudOpenedFile) { return handle.openCloudFile(file); }
+  export function setLiveEnabled(isEnabled: boolean) { handle.setLiveEnabled(isEnabled); }
   export function markClean() { handle.markClean(); dirtyState = handle.dirty; }
   export function getPage() { return handle.getPage(); }
   export function getPageCount() { return handle.getPageCount(); }
@@ -80,4 +82,4 @@
   export function isDirty() { return handle.dirty; }
   export { element, dirty };
 </script>
-<div use:attach={resolveDefaults({ documentModel, fileName, reviewAuthor, reviewDisplay, themeColors, readOnly, locale, theme, showThumbnails, atomicFields, highlightEditableControls, contentLockAllowsFormatting, fieldShading, decorations, readAloud, showToolbar, hiddenActions, ribbonAddIns, collaboration, customization, storage, fileProviders, onlineVideoHosts, onlineVideoSearch, buildingBlocksStore, fieldFileSource, documentSigner, fonts, clockDefaults, limits, ondocumentchange, ondocumenterror, ondocumentwarning, onpagechange, ondirtychange, onfilecommand, onreadonlychange, onribbonaction, onribboncustomize, onribbonaddin, oncollaborationchange, onfieldselect, onselectionchange, ondocumentload, onzoomchange, onmodechange, onready, onload, onerror }, defaults())}></div>
+<div use:attach={resolveDefaults({ documentModel, fileName, reviewAuthor, reviewDisplay, themeColors, readOnly, locale, theme, showThumbnails, atomicFields, highlightEditableControls, contentLockAllowsFormatting, fieldShading, decorations, readAloud, showToolbar, hiddenActions, ribbonAddIns, collaboration, customization, storage, fileProviders, onlineVideoHosts, onlineVideoSearch, buildingBlocksStore, fieldFileSource, documentSigner, fonts, clockDefaults, limits, ondocumentchange, ondocumenterror, ondocumentwarning, onpagechange, ondirtychange, onfilecommand, onreadonlychange, onribbonaction, onribboncustomize, onribbonaddin, oncollaborationchange, onfieldselect, onselectionchange, ondocumentload, onlivestatus, onzoomchange, onmodechange, onready, onload, onerror }, defaults())}></div>

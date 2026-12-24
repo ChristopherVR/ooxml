@@ -85,6 +85,7 @@ const zoom = ref(100);
 | `@document-error`       | `Error`                                          | 加载、保存、打印或编辑失败。                                 |
 | `@document-warning`     | `string`                                         | 非致命的提示。                                               |
 | `@document-load`        | `{ model, fileName, source }`                    | 文档已显示并就绪（`source` 为 `file`、`cloud` 或 `model`）。 |
+| `@live-status`          | `{ state, connection, received }`                | 实时更改已开始，或其状态已改变（自动保存）。                 |
 | `@dirty-change`         | `boolean`                                        | 出现或清除了未保存的更改。                                   |
 | `@page-change`          | `{ page, pageCount }`                            | 打印版式的页码或总页数发生变化。                             |
 | `@zoom-change`          | `number`                                         | 缩放比例（百分比）发生变化。                                 |
@@ -122,6 +123,7 @@ onMounted(() => editor.value?.setView('print'));
 | `download(fileName?)`                                    | `Promise<void>`              | 保存、下载并标记为已保存。                                 |
 | `markClean()`                                            | `void`                       | 声明内容已保存。                                           |
 | `openCloudFile(file)`                                    | `Promise<void>`              | 从 `CloudFileProvider` 打开文件。                          |
+| `setLiveEnabled(isEnabled)`                              | `void`                       | 打开或关闭自动保存和实时更改。                             |
 | `dirty`                                                  | `boolean`                    | 未保存的更改（在 `dirty-change` 时重新读取）。             |
 | `getPage()`, `getPageCount()`                            | `number`                     | 打印版式的页码与总页数；没有页面时为 `1`。                 |
 | `goToPage(page)`, `nextPage()`, `previousPage()`         | `boolean`                    | 页面导航；无处可去时为 `false`。                           |

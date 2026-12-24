@@ -90,11 +90,26 @@ browser emits it in `office-cloud-file-open`) and pass it to `editor.openCloudFi
 same path as File > Open > OneDrive: the file's name, read-only when `canEdit` is false, and Save routed
 to the file's own storage until another document loads.
 
+## Live changes {#live-changes}
+
+With `live: true` in the options of the OneDrive provider (any storage with `DocumentStorage.live` works the
+same way), an open file is followed. What others store appears in the document as it arrives: only what
+differs changes, the caret and the scroll position stay with their text, and undo takes back your own edits,
+never those of others. Your edits are saved by themselves after a pause. The title bar has an **AutoSave**
+switch and says whether the file is saved; a notice tells when it is locked by another app or when both of you
+changed the same place, which File > Save then settles.
+
+`live-status` reports each change of `{ state, connection, received }`, and `setLiveEnabled(false)` turns it off
+for the open file. An automatic save goes straight to `storage.save` with `isAutomatic: true` and does not fire
+`file-command`. New, read-only, signed, password-protected and converted files are never saved by themselves,
+and password-protected and converted ones are not followed. Undo starts afresh where an earlier step speaks of
+something the new version numbers differently (a comment, a note, a chart), and when the macros changed.
+
 ## When someone else changed the file {#save-conflicts}
 
 Save reads the newer version and combines both sets of changes with Word's own merger; you do not have to
 register one for a file opened from a place or for `session.storage`. The editor then shows the combined
-file with a new undo history and says so. Where both versions changed the same thing, nothing is saved yet
+file with a new undo history (with [live changes](#live-changes) the history stays) and says so. Where both versions changed the same thing, nothing is saved yet
 and a dialog asks: **Choose for each change**, **Save a copy**, **Discard my changes and open the latest version** (your version is downloaded first),
 downloads of the whole versions, or **Keep editing**, which leaves the file unsaved.
 

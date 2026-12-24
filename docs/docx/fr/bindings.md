@@ -11,7 +11,7 @@ import { WordEditor } from 'docx-react-viewer';
 <WordEditor documentModel={model} readOnly={false} onDocumentChange={setModel} />;
 ```
 
-`ref` expose le [handle impératif](#the-imperative-handle) : `element`, `load(bytes)`, `save()`, `download()`, `markClean()`, `openCloudFile()`, `dirty`, ainsi que les membres de page, de zoom, d'historique et de mode.
+`ref` expose le [handle impératif](#the-imperative-handle) : `element`, `load(bytes)`, `save()`, `download()`, `markClean()`, `openCloudFile()`, `setLiveEnabled()`, `dirty`, ainsi que les membres de page, de zoom, d'historique et de mode.
 
 Vue :
 
@@ -168,6 +168,7 @@ Les autres propriétés sont transmises sous leur propre nom, de la même façon
 | `ribbon-action`        | `onRibbonAction(detail)`            | `ribbon-action`        | `ribbonAction`        | `onribbonaction`        |
 | `ribbon-customize`     | `onRibbonCustomize(ids)`            | `ribbon-customize`     | `ribbonCustomize`     | `onribboncustomize`     |
 | `document-load`        | `onDocumentLoad(detail)`            | `document-load`        | `documentLoad`        | `ondocumentload`        |
+| `live-status`          | `onLiveStatus(detail)`              | `live-status`          | `liveStatus`          | `onlivestatus`          |
 | `zoom-change`          | `onZoomChange(percent)`             | `zoom-change`          | `zoomChange`          | `onzoomchange`          |
 | `mode-change`          | `onModeChange(detail)`              | `mode-change`          | `modeChange`          | `onmodechange`          |
 
@@ -185,6 +186,7 @@ Chaque adaptateur expose un handle unique, avec les mêmes membres (`EDITOR_HAND
 | `download(fileName?)`                                    | `Promise<void>`              | Enregistre, télécharge et marque le document comme propre.                                                                      |
 | `markClean()`                                            | `void`                       | Déclare le contenu enregistré.                                                                                                  |
 | `openCloudFile(file)`                                    | `Promise<void>`              | Ouvre un fichier d’un `CloudFileProvider`, comme le fait Fichier > Ouvrir.                                                      |
+| `setLiveEnabled(isEnabled)`                              | `void`                       | Active ou non l'enregistrement automatique et le direct.                                                                        |
 | `dirty`                                                  | `boolean`                    | Modifications non enregistrées. Simple getter : utilisez `onDirtyChange` (ou le `dirty` des blocs de construction) pour réagir. |
 | `getPage()`, `getPageCount()`                            | `number`                     | Page et nombre de pages de la mise en page Impression (pagination approximative) ; `1` sans pages.                              |
 | `goToPage(page)`, `nextPage()`, `previousPage()`         | `boolean`                    | Se déplace entre les pages de la mise en page Impression ; `false` quand il n’y a nulle part où aller.                          |

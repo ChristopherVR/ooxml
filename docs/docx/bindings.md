@@ -11,7 +11,7 @@ import { WordEditor } from 'docx-react-viewer';
 <WordEditor documentModel={model} readOnly={false} onDocumentChange={setModel} />;
 ```
 
-`ref` exposes the [imperative handle](#the-imperative-handle): `element`, `load(bytes)`, `save()`, `download()`, `markClean()`, `openCloudFile()`, `dirty`, and the page, zoom, history and mode members.
+`ref` exposes the [imperative handle](#the-imperative-handle): `element`, `load(bytes)`, `save()`, `download()`, `markClean()`, `openCloudFile()`, `setLiveEnabled()`, `dirty`, and the page, zoom, history and mode members.
 
 Vue:
 
@@ -204,6 +204,7 @@ The other props are forwarded under their own names, the same in every binding: 
 | `ribbon-action`        | `onRibbonAction(detail)`            | `ribbon-action`        | `ribbonAction`        | `onribbonaction`        |
 | `ribbon-customize`     | `onRibbonCustomize(ids)`            | `ribbon-customize`     | `ribbonCustomize`     | `onribboncustomize`     |
 | `document-load`        | `onDocumentLoad(detail)`            | `document-load`        | `documentLoad`        | `ondocumentload`        |
+| `live-status`          | `onLiveStatus(detail)`              | `live-status`          | `liveStatus`          | `onlivestatus`          |
 | `zoom-change`          | `onZoomChange(percent)`             | `zoom-change`          | `zoomChange`          | `onzoomchange`          |
 | `mode-change`          | `onModeChange(detail)`              | `mode-change`          | `modeChange`          | `onmodechange`          |
 
@@ -227,6 +228,7 @@ Solid's `editorRef` callback, the Svelte component's exports (`bind:this`) and t
 | `download(fileName?)`                                    | `Promise<void>`              | Saves, downloads and marks the document clean.                                                   |
 | `markClean()`                                            | `void`                       | Declares the content saved.                                                                      |
 | `openCloudFile(file)`                                    | `Promise<void>`              | Opens a file from a `CloudFileProvider`, as File > Open does.                                    |
+| `setLiveEnabled(isEnabled)`                              | `void`                       | Turns AutoSave and live changes on or off.                                                       |
 | `dirty`                                                  | `boolean`                    | Unsaved changes. A plain getter: use `onDirtyChange` (or the building blocks' `dirty`) to react. |
 | `getPage()`, `getPageCount()`                            | `number`                     | Print Layout's page and page count (approximate pagination); `1` without pages.                  |
 | `goToPage(page)`, `nextPage()`, `previousPage()`         | `boolean`                    | Moves through Print Layout's pages; `false` when there is nowhere to go.                         |

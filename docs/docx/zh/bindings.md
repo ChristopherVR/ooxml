@@ -168,6 +168,7 @@ const tabs = [
 | `ribbon-action`        | `onRibbonAction(detail)`            | `ribbon-action`        | `ribbonAction`        | `onribbonaction`        |
 | `ribbon-customize`     | `onRibbonCustomize(ids)`            | `ribbon-customize`     | `ribbonCustomize`     | `onribboncustomize`     |
 | `document-load`        | `onDocumentLoad(detail)`            | `document-load`        | `documentLoad`        | `ondocumentload`        |
+| `live-status`          | `onLiveStatus(detail)`              | `live-status`          | `liveStatus`          | `onlivestatus`          |
 | `zoom-change`          | `onZoomChange(percent)`             | `zoom-change`          | `zoomChange`          | `onzoomchange`          |
 | `mode-change`          | `onModeChange(detail)`              | `mode-change`          | `modeChange`          | `onmodechange`          |
 
@@ -185,6 +186,7 @@ const tabs = [
 | `download(fileName?)`                                    | `Promise<void>`              | 保存、下载，并将文档标记为已保存。                                                                |
 | `markClean()`                                            | `void`                       | 声明内容已保存。                                                                                  |
 | `openCloudFile(file)`                                    | `Promise<void>`              | 从 `CloudFileProvider` 打开文件，与“文件 > 打开”的行为相同。                                      |
+| `setLiveEnabled(isEnabled)`                              | `void`                       | 打开或关闭自动保存和实时更改。                                                                    |
 | `dirty`                                                  | `boolean`                    | 未保存的更改。这是一个普通的 getter：如需响应变化，请使用 `onDirtyChange`（或构建块的 `dirty`）。 |
 | `getPage()`, `getPageCount()`                            | `number`                     | 打印版式中的页码与总页数（分页为近似值）；没有页面时为 `1`。                                      |
 | `goToPage(page)`, `nextPage()`, `previousPage()`         | `boolean`                    | 在打印版式的页面之间移动；无处可去时返回 `false`。                                                |

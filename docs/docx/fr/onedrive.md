@@ -50,6 +50,12 @@ Les mêmes `fileProviders` alimentent aussi la page **Compte** de la vue Fichier
 
 Fichier > Ouvrir n'est accessible qu'une fois un document ouvert. Pour ouvrir un fichier depuis une page d'accueil ou votre propre sélecteur, obtenez un `CloudOpenedFile` auprès de n'importe quel `CloudFileProvider` (le navigateur partagé `<office-ui-cloud-files>` l'émet dans `office-cloud-file-open`), puis passez-le à `editor.openCloudFile(file)` sur `<docx-editor>` (le handle de chaque adaptateur l'expose aussi). Cela suit le même chemin que Fichier > Ouvrir > OneDrive : le nom du fichier, la lecture seule lorsque `canEdit` vaut faux, et l'enregistrement routé vers le stockage propre au fichier jusqu'au chargement d'un autre document.
 
+## Modifications en direct {#live-changes}
+
+Avec `live: true` dans les options du fournisseur OneDrive (ou avec tout stockage qui a `DocumentStorage.live`), l'éditeur suit le fichier ouvert. Ce que d'autres enregistrent apparaît dans le document : seul ce qui diffère change, le curseur reste avec son texte et Annuler ne retire que vos propres modifications. Celles-ci sont enregistrées d'elles-mêmes après une pause. La barre de titre a pour cela le bouton **Enregistrement automatique**.
+
+`live-status` signale chaque changement de `{ state, connection, received }`, et `setLiveEnabled(false)` l'arrête pour le fichier ouvert. Un enregistrement automatique appelle `storage.save` avec `isAutomatic: true` et n'émet pas `file-command`.
+
 ## Lorsqu'une autre personne a modifié le fichier {#save-conflicts}
 
 À l'enregistrement, l'éditeur lit la version la plus récente et combine les deux séries de modifications avec le fusionneur propre à Word ; il n'est pas nécessaire d'en enregistrer un pour un fichier ouvert depuis un emplacement ni pour `session.storage`. L'éditeur affiche ensuite le fichier combiné, avec un nouvel historique d'annulation, et le signale. Si les deux versions ont modifié la même chose, rien n'est encore enregistré et une boîte de dialogue propose : **Choisir pour chaque modification**, **Enregistrer une copie**, **Ignorer mes modifications et ouvrir la dernière version** (votre version est d'abord téléchargée), le téléchargement des versions entières ou **Continuer les modifications**, qui laisse le fichier non enregistré.

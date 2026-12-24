@@ -23,6 +23,7 @@ import type {
 	DocxDocumentLoadDetail,
 	DocxEditorElement,
 	DocxModeChangeDetail,
+	LiveStatus,
 	DocxFieldShading,
 	EditorTheme,
 	EditorThemeMode,
@@ -132,6 +133,8 @@ export class WordEditorComponent implements AfterViewInit, OnChanges, OnDestroy 
 	@Output() selectionChange = new EventEmitter<DocxSelectionRange | null>();
 	/** A document is shown and ready: loaded, opened from a cloud place or assigned as a model. */
 	@Output() documentLoad = new EventEmitter<DocxDocumentLoadDetail>();
+	/** Live changes of the open file started, or their state changed. */
+	@Output() liveStatus = new EventEmitter<LiveStatus>();
 	/** The zoom changed, in percent. */
 	@Output() zoomChange = new EventEmitter<number>();
 	/** The editing mode or the document view changed. */

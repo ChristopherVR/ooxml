@@ -50,6 +50,12 @@ Word 演示默认传入 `demos/onedrive` 中的 `createDemoOneDriveProvider`。�
 
 只有在文档打开之后，才能使用“文件 > 打开”。要从起始页或你自己的选择器中打开文件，请从任意 `CloudFileProvider` 获取一个 `CloudOpenedFile`（共享的 `<office-ui-cloud-files>` 浏览器会在 `office-cloud-file-open` 中发出它），然后将其传给 `<docx-editor>` 上的 `editor.openCloudFile(file)`（每个绑定的句柄也都暴露了该方法）。它与“文件 > 打开 > OneDrive”走相同的路径：使用该文件的名称；当 `canEdit` 为 false 时为只读；在加载另一个文档之前，保存会路由到该文件自身的存储。
 
+## 实时更改 {#live-changes}
+
+在 OneDrive 提供程序的选项中设置 `live: true`（任何带有 `DocumentStorage.live` 的存储同样适用）后，编辑器会跟踪已打开的文件。其他人保存的内容会出现在文档中：只更改有差异的部分，光标保持在原来的文本处，撤消只会撤回您自己的编辑。您的编辑会在停顿后自动保存。标题栏中有对应的**自动保存**开关。
+
+`live-status` 报告 `{ state, connection, received }` 的每次变化；`setLiveEnabled(false)` 可为已打开的文件关闭此功能。自动保存会以 `isAutomatic: true` 调用 `storage.save`，且不会触发 `file-command`。
+
 ## 当其他人更改了文件时 {#save-conflicts}
 
 保存时，编辑器会读取较新的版本，并使用 Word 自带的合并器合并双方的更改；对于从某个位置打开的文件或 `session.storage`，无需注册合并器。随后编辑器会显示合并后的文件（撤消历史记录重新开始）并给出提示。如果两个版本更改了同一处，则暂不保存任何内容，而是在对话框中询问：**逐项选择更改**、**保存副本**、**放弃我的更改并打开最新版本**（会先下载你的版本）、下载完整版本，或**继续编辑**（文件保持未保存状态）。

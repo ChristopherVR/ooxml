@@ -50,6 +50,12 @@ Dieselben `fileProviders` füllen außerdem die Seite **Konto** der Dateiansicht
 
 Datei > Öffnen ist erst erreichbar, wenn ein Dokument geöffnet ist. Um eine Datei aus einer Startseite oder Ihrer eigenen Auswahl zu öffnen, holen Sie sich eine `CloudOpenedFile` von einem beliebigen `CloudFileProvider` (der gemeinsame Browser `<office-ui-cloud-files>` sendet sie im Ereignis `office-cloud-file-open`) und übergeben sie an `editor.openCloudFile(file)` auf `<docx-editor>` (jedes Binding-Handle stellt sie ebenfalls bereit). Das folgt demselben Weg wie Datei > Öffnen > OneDrive: der Dateiname, Schreibschutz, wenn `canEdit` false ist, und Speichern, das bis zum Laden eines anderen Dokuments an den eigenen Speicher der Datei geht.
 
+## Live-Änderungen {#live-changes}
+
+Mit `live: true` in den Optionen des OneDrive-Anbieters (ebenso mit jedem Speicher, der `DocumentStorage.live` hat) folgt der Editor der geöffneten Datei. Was andere speichern, erscheint im Dokument: Es ändert sich nur, was abweicht, die Einfügemarke bleibt bei ihrem Text, und Rückgängig nimmt nur Ihre eigenen Änderungen zurück. Ihre Änderungen werden nach einer Pause von selbst gespeichert. Die Titelleiste hat dafür den Schalter **Automatisches Speichern**.
+
+`live-status` meldet jede Änderung von `{ state, connection, received }`; `setLiveEnabled(false)` schaltet dies für die geöffnete Datei aus. Automatische Speichervorgänge rufen `storage.save` mit `isAutomatic: true` auf und lösen kein `file-command` aus.
+
 ## Wenn jemand anderes die Datei geändert hat {#save-conflicts}
 
 Beim Speichern liest der Editor die neuere Version und führt beide Änderungen mit dem eigenen Merger von Word zusammen; für eine Datei aus einem Speicherort oder für `session.storage` müssen Sie keinen registrieren. Danach zeigt der Editor die zusammengeführte Datei mit einem neuen Rückgängig-Verlauf an und weist darauf hin. Haben beide Versionen dieselbe Stelle geändert, wird noch nichts gespeichert, und ein Dialogfeld bietet an: **Für jede Änderung auswählen**, **Kopie speichern**, **Meine Änderungen verwerfen und neueste Version öffnen** (Ihre Version wird vorher heruntergeladen), Downloads der ganzen Versionen oder **Weiter bearbeiten**; dann bleibt die Datei ungespeichert.

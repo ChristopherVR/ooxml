@@ -90,6 +90,7 @@ Chaque propriété est facultative.
 | `(documentError)`       | `Error`                                          | Un chargement, un enregistrement, une impression ou une modification a échoué.           |
 | `(documentWarning)`     | `string`                                         | Un avis non bloquant.                                                                    |
 | `(documentLoad)`        | `{ model, fileName, source }`                    | Un document est affiché et prêt (`source` : `file`, `cloud` ou `model`).                 |
+| `(liveStatus)`          | `{ state, connection, received }`                | Les modifications en direct ont commencé, ou leur état a changé.                         |
 | `(dirtyChange)`         | `boolean`                                        | Des modifications non enregistrées sont apparues ou ont été effacées.                    |
 | `(pageChange)`          | `{ page, pageCount }`                            | La page ou le nombre de pages en mise en page Impression a changé.                       |
 | `(zoomChange)`          | `number`                                         | Le zoom a changé, en pourcentage.                                                        |
@@ -126,6 +127,7 @@ const page = this.editor().getPage();
 | `download(fileName?)`                                    | `Promise<void>`              | Enregistre, télécharge et marque comme propre.                                           |
 | `markClean()`                                            | `void`                       | Déclare le contenu enregistré.                                                           |
 | `openCloudFile(file)`                                    | `Promise<void>`              | Ouvre un fichier d’un `CloudFileProvider`.                                               |
+| `setLiveEnabled(isEnabled)`                              | `void`                       | Active ou non l'enregistrement automatique et le direct.                                 |
 | `dirty`                                                  | `boolean`                    | Modifications non enregistrées (relisez-le à `dirty-change`).                            |
 | `getPage()`, `getPageCount()`                            | `number`                     | Page et nombre de pages en mise en page Impression ; `1` sans pages.                     |
 | `goToPage(page)`, `nextPage()`, `previousPage()`         | `boolean`                    | Navigation entre les pages ; `false` s’il n’y a nulle part où aller.                     |

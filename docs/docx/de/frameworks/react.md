@@ -88,6 +88,7 @@ Jede Prop ist optional.
 | `onDocumentError`       | `Error`                                          | Laden, Speichern, Drucken oder eine Bearbeitung ist fehlgeschlagen.                                |
 | `onDocumentWarning`     | `string`                                         | Ein nicht schwerwiegender Hinweis.                                                                 |
 | `onDocumentLoad`        | `{ model, fileName, source }`                    | Ein Dokument wird angezeigt und ist bereit (`source`: `file`, `cloud` oder `model`).               |
+| `onLiveStatus`          | `{ state, connection, received }`                | Live-Änderungen haben begonnen oder ihr Zustand hat sich geändert.                                 |
 | `onDirtyChange`         | `boolean`                                        | Nicht gespeicherte Änderungen sind entstanden oder wurden gelöscht.                                |
 | `onPageChange`          | `{ page, pageCount }`                            | Seite oder Seitenanzahl im Drucklayout hat sich geändert.                                          |
 | `onZoomChange`          | `number`                                         | Der Zoom hat sich geändert, in Prozent.                                                            |
@@ -126,6 +127,7 @@ const canUndo = editor.current?.canUndo() ?? false;
 | `download(fileName?)`                                    | `Promise<void>`              | Speichert, lädt herunter und markiert als unverändert.                         |
 | `markClean()`                                            | `void`                       | Erklärt den Inhalt für gespeichert.                                            |
 | `openCloudFile(file)`                                    | `Promise<void>`              | Öffnet eine Datei aus einem `CloudFileProvider`.                               |
+| `setLiveEnabled(isEnabled)`                              | `void`                       | Schaltet automatisches Speichern und Live-Änderungen um.                       |
 | `dirty`                                                  | `boolean`                    | Nicht gespeicherte Änderungen (lesen Sie den Wert bei `dirty-change` erneut).  |
 | `getPage()`, `getPageCount()`                            | `number`                     | Seite und Seitenanzahl im Drucklayout; `1` ohne Seiten.                        |
 | `goToPage(page)`, `nextPage()`, `previousPage()`         | `boolean`                    | Seitennavigation; `false`, wenn es nirgendwohin geht.                          |
