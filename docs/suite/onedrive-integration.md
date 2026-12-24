@@ -713,7 +713,7 @@ bun run test:suite:onedrive
 Its network fixtures are test-only. Root `bun run verify` selects checks from the changed paths;
 add `--browser` when verifying editor wiring. The editors' own conflict dialog is checked in a browser by
 `save-conflict.spec.ts` in `e2e/docx`, `e2e/xlsx`, `e2e/visio` and `e2e/pptx` (all five bindings), with a
-storage inside the page. The meaningful cases: file identities and MIME
+test-only stand-in for Microsoft Graph behind the demos' real client. The meaningful cases: file identities and MIME
 admission for all four formats; token boundaries on Graph and preauthenticated transfers; serialized
 saves; revision-only conflicts; true concurrent changes; a version chosen for each overlap; cloud-copy recovery leaving the original
 unchanged; pending-cloud persistence; read-only restrictions; auth errors; cancellation; and sharing
