@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { createDocument } from 'ooxml-core/docx';
+import { signedTwips, twips } from 'ooxml-core/units';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -106,17 +107,27 @@ describe('ruler sync', () => {
 		model.sections = [
 			{
 				type: 'nextPage',
-				pageWidthTwips: 12240,
-				pageHeightTwips: 15840,
-				margins: { topTwips: 1440, rightTwips: 1440, bottomTwips: 1440, leftTwips: 1440 },
+				orientation: 'portrait',
+				pageWidthTwips: twips(12240),
+				pageHeightTwips: twips(15840),
+				marginTopTwips: signedTwips(1440),
+				marginRightTwips: twips(1440),
+				marginBottomTwips: signedTwips(1440),
+				marginLeftTwips: twips(1440),
+				columns: { count: 1, equalWidth: true },
 				endsAtBlockId: 'p1',
 			},
 			{
 				type: 'nextPage',
-				pageWidthTwips: 15840,
-				pageHeightTwips: 12240,
 				orientation: 'landscape',
-				margins: { topTwips: 1440, rightTwips: 720, bottomTwips: 1440, leftTwips: 720 },
+				pageWidthTwips: twips(15840),
+				pageHeightTwips: twips(12240),
+				marginTopTwips: signedTwips(1440),
+				marginRightTwips: twips(720),
+				marginBottomTwips: signedTwips(1440),
+				marginLeftTwips: twips(720),
+				columns: { count: 1, equalWidth: true },
+				endsAtBlockId: 'p2',
 			},
 		];
 		const state = EditorState.create({ doc, schema });

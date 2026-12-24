@@ -26,8 +26,8 @@ export function rulerGeometry(view: EditorView, model: DocumentModel): RulerGeom
 	const hanging = px(paragraph.hangingTwips);
 	return {
 		pageWidth: section ? px(section.pageWidthTwips) || 816 : Number(attrs.pageWidth) || 816,
-		marginLeft: section ? px(section.margins?.leftTwips) : Number(attrs.marginLeft) || 0,
-		marginRight: section ? px(section.margins?.rightTwips) : Number(attrs.marginRight) || 0,
+		marginLeft: section ? px(section.marginLeftTwips) : Number(attrs.marginLeft) || 0,
+		marginRight: section ? px(section.marginRightTwips) : Number(attrs.marginRight) || 0,
 		indentLeft: px(paragraph.indentStartTwips ?? paragraph.indentLeftTwips),
 		indentRight: px(paragraph.indentEndTwips ?? paragraph.indentRightTwips),
 		firstLine: hanging ? -hanging : px(paragraph.firstLineTwips),

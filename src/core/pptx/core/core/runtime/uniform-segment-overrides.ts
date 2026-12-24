@@ -41,16 +41,11 @@ export function computeUniformSegmentOverrides(
 		// Use the existing authored/inherited split to recognize actual edits;
 		// SDK-built styles without a baseline retain the legacy override behavior.
 		const baseline = textStyle?.inheritedRunStyle;
-		const editedBoxProperty =
-			baseline !== undefined &&
-			nextValue !== (textStyle?.authoredRunStyle?.[styleKey] ?? baseline[styleKey]);
-		if (baseline && !editedBoxProperty) {
+		if (baseline && nextValue === (textStyle?.authoredRunStyle?.[styleKey] ?? baseline[styleKey])) {
 			return;
 		}
-		// Whatever the box was given, a run that was formatted itself is shown, and saved, that way,
-		// unless the box itself was explicitly given a new value after load.
+		// Whatever the box was given, a run that was formatted itself is shown, and saved, that way.
 		if (
-			!editedBoxProperty &&
 			styleKey !== 'align' &&
 			styleKey !== 'rtl' &&
 			textSegments.some((segment) => isOwnRunProperty(segment, styleKey))

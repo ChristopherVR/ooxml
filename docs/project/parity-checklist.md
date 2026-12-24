@@ -1540,6 +1540,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ### File format and preservation
 
+- [ ] **P3** A text box whose runs look alike, where some were formatted by hand, does not save a format
+      that a host gives to the box alone (`textStyle`, without its runs). Read in the code, not
+      reproduced (`authored-run-style.ts`).
+
 - [ ] **P2** Blocked linked content differs from PowerPoint
       ([powerpoint-external-content.md](../shared/external-content.md)): intranet hosts are
       blocked too (PowerPoint downloads them), and after Enable Content an online video's frame
