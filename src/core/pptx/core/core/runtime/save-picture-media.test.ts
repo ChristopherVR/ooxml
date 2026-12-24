@@ -2,6 +2,7 @@ import JSZip from 'jszip';
 import { expect, it } from 'vitest';
 
 import type { PptxSlide } from '../../types';
+import { PresentationBuilder, PptxHandler } from '../../../index';
 import { archiveWithEditedPictures, noteShownPictures } from './save-picture-media';
 
 const TYPE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image';
@@ -135,4 +136,74 @@ it('notes only the pictures and clips the markup names', () => {
 	]);
 	noteShownPictures(shown, 'b.xml', undefined, [relationship('rId1')]);
 	expect([...shown]).toEqual([['a.xml', new Set(['rId1', 'rId3'])]]);
+});
+
+it('removes orphaned notes, charts and dangling slide links when a slide is deleted on save', async () => {
+	const { handler, data, createSlide } = await PresentationBuilder.create();
+	data.slides.push(
+		createSlide('Blank')
+			.addText('Keep me', { x: 20, y: 20, width: 200, height: 40 })
+			.setNotes('Surviving speaker notes')
+			.build(),
+		createSlide('Blank')
+			.addText('Delete me', { x: 20, y: 20, width: 200, height: 40 })
+			.addChart('bar', {
+				categories: ['A', 'B'],
+				series: [{ name: 'Secret', values: [1, 2] }],
+			})
+			.setNotes('Confidential deleted notes')
+			.build(),
+	);
+	const initialBytes = await handler.save(data.slides);
+
+	// Add a slide-jump hyperlink on slide 1 pointing to slide 2.
+	const seededZip = await JSZip.loadAsync(initialBytes);
+	const slide1Xml = await seededZip.file('ppt/slides/slide1.xml')!.async('string');
+	seededZip.file(
+		'ppt/slides/slide1.xml',
+		slide1Xml.replace(
+			'</a:rPr>',
+			'<a:hlinkClick r:id="rIdJump2" action="ppaction://hlinksldjump"/></a:rPr>',
+		),
+	);
+	const slide1Rels = await seededZip.file('ppt/slides/_rels/slide1.xml.rels')!.async('string');
+	seededZip.file(
+		'ppt/slides/_rels/slide1.xml.rels',
+		slide1Rels.replace(
+			'</Relationships>',
+			'<Relationship Id="rIdJump2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slide2.xml"/></Relationships>',
+		),
+	);
+	const withLink = await seededZip.generateAsync({ type: 'uint8array' });
+
+	// Open, delete slide 2, and save.
+	const reopened = new PptxHandler();
+	const loaded = await reopened.load(Uint8Array.from(withLink).buffer);
+	expect(loaded.slides).toHaveLength(2);
+	const afterDelete = await reopened.save([loaded.slides[0]!]);
+	const outZip = await JSZip.loadAsync(afterDelete);
+
+	// Deleted slide's notes and chart parts are gone from the saved file.
+	const partNames = Object.keys(outZip.files);
+	expect(partNames.filter((n) => /^ppt\/charts\/chart\d+\.xml$/iu.test(n))).toEqual([]);
+	expect(partNames.filter((n) => /^ppt\/embeddings\//iu.test(n))).toEqual([]);
+	const notesFiles = partNames.filter((n) => /^ppt\/notesSlides\/notesSlide\d+\.xml$/iu.test(n));
+	expect(notesFiles).toHaveLength(1);
+	const remainingNotes = await outZip.file(notesFiles[0]!)!.async('string');
+	expect(remainingNotes).toContain('Surviving speaker notes');
+	expect(remainingNotes).not.toContain('Confidential deleted notes');
+
+	// Dangling link on slide 1 to deleted slide 2 is stripped from both rels and XML.
+	const outSlide1Rels = await outZip.file('ppt/slides/_rels/slide1.xml.rels')!.async('string');
+	expect(outSlide1Rels).not.toContain('rIdJump2');
+	expect(outSlide1Rels).not.toContain('slide2.xml');
+	const outSlide1Xml = await outZip.file('ppt/slides/slide1.xml')!.async('string');
+	expect(outSlide1Xml).not.toContain('rIdJump2');
+
+	// Undo (re-saving with both slides) still works because the live handler archive stayed intact.
+	const restored = await reopened.save(loaded.slides);
+	const restoredZip = await JSZip.loadAsync(restored);
+	expect(
+		Object.keys(restoredZip.files).filter((n) => /^ppt\/charts\/chart\d+\.xml$/iu.test(n)),
+	).toHaveLength(1);
 });

@@ -1857,11 +1857,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Chromium SVG rasterizations matched solid interior probes on scaled, offset, mirrored PNG test
       slides, with and without a source crop.
 
-- [ ] **P1** Deleting a slide and saving leaves the notes and charts of that slide in the file as
-      parts nothing refers to, so what they say can still be read there, and a link to it from
-      another slide keeps a relationship to a part that is gone. A single slide exported with
-      `exportAsBase64` is clean (`single-slide-package.ts`); a normal save is not.
-
 - [ ] **P2** A headless object model shaped after the public PowerPoint JavaScript API
       (`RequestContext`/`load`/`sync`) covers slides, layouts, shapes, text ranges, table cells with
       borders and margins, adjustments, tags and custom XML, one undoable step per sync

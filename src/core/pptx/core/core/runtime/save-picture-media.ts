@@ -1,5 +1,6 @@
 import type JSZip from 'jszip';
 import { exportArchive } from './export-archive';
+import { pruneDeletedSlideArtifacts } from './prune-deleted-slides';
 import { removeContentTypeOverride } from '../../../../opc/package';
 import { partNameKey } from '../../../../opc/part-names';
 import {
@@ -123,25 +124,31 @@ export async function archiveWithEditedPictures(
 		}
 		if (changed) replacements.set(path, rels);
 	}
-	if (!candidates.size) return zip;
+	if (!candidates.size && !detached?.removed?.size) return zip;
 	// Every remaining relationship counts, even ones from masters or unknown part types.
-	for (const part of zip.file(/\.rels$/iu)) {
-		const match = /^(?:(.*)\/)?_rels\/([^/]+)\.rels$/iu.exec(part.name);
-		if (!match && part.name !== '_rels/.rels') continue;
-		const owner = match?.[1] ? match[1] + '/' + match[2] : (match?.[2] ?? '');
-		const rels = replacements.get(part.name) ?? parseRelationships(await part.async('string'));
-		for (const rel of rels.values()) {
-			const target = targetPart(owner, rel);
-			if (target) candidates.delete(partNameKey(target));
+	if (candidates.size) {
+		for (const part of zip.file(/\.rels$/iu)) {
+			const match = /^(?:(.*)\/)?_rels\/([^/]+)\.rels$/iu.exec(part.name);
+			if (!match && part.name !== '_rels/.rels') continue;
+			const owner = match?.[1] ? match[1] + '/' + match[2] : (match?.[2] ?? '');
+			const rels = replacements.get(part.name) ?? parseRelationships(await part.async('string'));
+			for (const rel of rels.values()) {
+				const target = targetPart(owner, rel);
+				if (target) candidates.delete(partNameKey(target));
+			}
+			if (!candidates.size) break;
 		}
-		if (!candidates.size) break;
 	}
+	if (!candidates.size && !replacements.size && !detached?.removed?.size) return zip;
 	const output = exportArchive(zip);
 	for (const [path, rels] of replacements)
 		output.file(path, buildRelationshipsXml(rels), { createFolders: false });
 	for (const name of candidates.values()) {
 		output.remove(name);
 		await removeContentTypeOverride(output, name);
+	}
+	if (detached?.removed?.size) {
+		await pruneDeletedSlideArtifacts(output, detached.removed);
 	}
 	return output;
 }

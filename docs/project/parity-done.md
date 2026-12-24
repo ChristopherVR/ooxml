@@ -4073,6 +4073,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Editing and slide show
 
+- [x] **P1** Deleting a slide and saving now removes orphaned notes, charts (with their owned
+      styles, colour styles, user shapes, embedded workbooks and media) and dangling slide-jump
+      hyperlinks on surviving slides (`prune-deleted-slides.ts`, `save-picture-media.ts`), while
+      leaving the live handler archive intact for undo. Evidence:
+      `src/core/pptx/core/core/runtime/save-picture-media.test.ts`.
+
 - [x] **P2** Small caps (`a:rPr/@cap="small"`) draw each lowercase letter as its capital at a
       plain 0.8 of the run's size and everything else (spaces, digits, punctuation, capitals) at
       full size, with the authored character spacing scaled the same way and no reduction in a
