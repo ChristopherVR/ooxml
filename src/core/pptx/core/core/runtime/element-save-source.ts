@@ -23,6 +23,7 @@ interface Given {
 	readonly elements: Set<PptxElement>;
 	/** Markup that an element before this one has. */
 	readonly taken: Set<XmlObject>;
+	readonly elementIds: Set<string>;
 	readonly shapeIds: Set<string>;
 	readonly creationIds: Set<string>;
 	readonly envelopes: EnvelopeCopies;
@@ -71,8 +72,75 @@ function creationIdOfCopy(original: string, seen: ReadonlySet<string>): string {
 	return id;
 }
 
+function mintUniqueId(base: string, seen: ReadonlySet<string>): string {
+	let n = 1;
+	let candidate = `${base}_copy_${n}`;
+	while (seen.has(candidate)) {
+		n += 1;
+		candidate = `${base}_copy_${n}`;
+	}
+	return candidate;
+}
+
+/**
+ * Renews duplicated member ids inside a copied group whose children still carry the original
+ * group's ids, and points connectors inside that copied group at the copied members instead of
+ * the original group's shapes.
+ */
+function renewCopiedGroupMembers(children: readonly PptxElement[], given: Given): PptxElement[] {
+	const idMap = new Map<string, string>();
+	const shapeIdMap = new Map<string, string>();
+	const cloneAndRenew = (items: readonly PptxElement[]): PptxElement[] =>
+		items.map((child) => {
+			const copy = { ...child } as PptxElement;
+			const oldId = copy.id;
+			if (given.elements.has(child) || given.elementIds.has(oldId)) {
+				const freshId = mintUniqueId(oldId, given.elementIds);
+				idMap.set(oldId, freshId);
+				if (copy.shapeId !== undefined) {
+					shapeIdMap.set(copy.shapeId, freshId);
+					delete copy.shapeId;
+				}
+				copy.id = freshId;
+			}
+			if (copy.type === 'group') {
+				copy.children = cloneAndRenew(copy.children);
+			}
+			return copy;
+		});
+	const renewed = cloneAndRenew(children);
+	if (idMap.size === 0) return renewed;
+	const resolveTarget = (id: string) => idMap.get(id) ?? shapeIdMap.get(id);
+	const rebind = (items: readonly PptxElement[]): void => {
+		for (const item of items) {
+			if (item.type === 'connector' && item.shapeStyle) {
+				const start = item.shapeStyle.connectorStartConnection;
+				const end = item.shapeStyle.connectorEndConnection;
+				const nextStart = start?.shapeId ? resolveTarget(start.shapeId) : undefined;
+				const nextEnd = end?.shapeId ? resolveTarget(end.shapeId) : undefined;
+				if (nextStart !== undefined || nextEnd !== undefined) {
+					item.shapeStyle = {
+						...item.shapeStyle,
+						...(nextStart !== undefined && start
+							? { connectorStartConnection: { ...start, shapeId: nextStart } }
+							: {}),
+						...(nextEnd !== undefined && end
+							? { connectorEndConnection: { ...end, shapeId: nextEnd } }
+							: {}),
+					};
+				}
+			} else if (item.type === 'group') {
+				rebind(item.children);
+			}
+		}
+	};
+	rebind(renewed);
+	return renewed;
+}
+
 function giveMarkup(element: PptxElement, given: Given, byNode: boolean): void {
 	given.elements.add(element);
+	given.elementIds.add(element.id);
 	const original = element.rawXml as XmlObject | undefined;
 	if (original) {
 		const shared = given.taken.has(original);
@@ -97,9 +165,19 @@ function giveMarkup(element: PptxElement, given: Given, byNode: boolean): void {
 			if (target.rawXml) target.rawXml = packageSaveCopy(target.rawXml);
 	}
 	if (element.type === 'group') {
-		// A group that was copied without its members (`{ ...group, id }`) still has the original's.
-		if (element.children.some((child) => given.elements.has(child)))
-			element.children = element.children.map((child) => ({ ...child }));
+		// A group copied without renewing its members (`{ ...group, id }` or structuredClone)
+		// still carries the original members' ids: give the copied members fresh ids and rebind
+		// any connector inside the copied group to its own copied shapes.
+		const hasRepeatedMembers = (items: readonly PptxElement[]): boolean =>
+			items.some(
+				(child) =>
+					given.elements.has(child) ||
+					given.elementIds.has(child.id) ||
+					(child.type === 'group' && hasRepeatedMembers(child.children)),
+			);
+		if (hasRepeatedMembers(element.children)) {
+			element.children = renewCopiedGroupMembers(element.children, given);
+		}
 		for (const child of element.children) giveMarkup(child, given, false);
 	}
 }
@@ -114,6 +192,7 @@ export function giveElementsOwnMarkup(elements: readonly PptxElement[], byNode =
 	const given: Given = {
 		elements: new Set(),
 		taken: new Set(),
+		elementIds: new Set(),
 		shapeIds: new Set(),
 		creationIds: new Set(),
 		envelopes: new Map(),

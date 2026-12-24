@@ -298,3 +298,40 @@ describe('a duplicated slide', () => {
 		expect(second.shapes[0]?.at[1]).toBe(400);
 	});
 });
+
+describe('a group copied directly while keeping member ids', () => {
+	it('attaches the copied group connector to the copied group shapes, not the original', async () => {
+		const { handler, slides } = await open(await linkedShapesDeck());
+		const originalGroup = slides[0]!.elements.find((e) => e.type === 'group');
+		expect(originalGroup?.type).toBe('group');
+		if (originalGroup?.type !== 'group') return;
+
+		// Simulate an application copying the group itself (`{ ...group, id }`) without renewing member ids.
+		const copiedGroup = {
+			...originalGroup,
+			id: 'copied-group-direct',
+			x: originalGroup.x + 40,
+			y: originalGroup.y + 40,
+		};
+		const saved = await handler.save(
+			withElements(slides, (elements) => [...elements, copiedGroup]),
+		);
+		const { shapes } = await savedShapes(saved);
+		const connectors = shapes.filter((s) => s.ends !== undefined);
+		const inGroup = shapes.filter((s) => s.name === 'GA' || s.name === 'GB');
+		// Both original and copied groups have their own GA/GB shapes and connectors.
+		expect(inGroup).toHaveLength(4);
+		expect(connectors).toHaveLength(3); // 1 top-level + 2 inside the two groups
+		const groupConnectors = connectors.filter((c) => c.name === 'GLink');
+		expect(groupConnectors).toHaveLength(2);
+		const [firstConn, secondConn] = groupConnectors;
+		// Each group's connector connects its own two shapes, with distinct shape ids.
+		expect(firstConn!.ends![0]).not.toBe(secondConn!.ends![0]);
+		expect(firstConn!.ends![1]).not.toBe(secondConn!.ends![1]);
+		const ids = new Set(inGroup.map((s) => s.id));
+		expect(ids.has(firstConn!.ends![0])).toBe(true);
+		expect(ids.has(firstConn!.ends![1])).toBe(true);
+		expect(ids.has(secondConn!.ends![0])).toBe(true);
+		expect(ids.has(secondConn!.ends![1])).toBe(true);
+	});
+});
