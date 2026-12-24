@@ -3,8 +3,11 @@
 // rows, columns and sheets. The first step that cannot follow goes with every older one, since
 // those build on its state.
 import type { CellRange } from '../address';
+import { putCell } from '../cells';
 import type { Cell, Workbook, Worksheet } from '../model';
 import { shiftFormula } from '../edit/deps';
+import { cloneCell } from '../edit/clone-cell';
+import type { AxisShift } from '../edit/range-math';
 import { applyAxisShift } from '../edit/structure';
 import type { EditContext } from '../edit/context';
 import {
@@ -94,6 +97,50 @@ class Lost extends Error {}
 
 type Cells = [number, number, Cell][];
 type Kind<K extends Snapshot['kind']> = Extract<Snapshot, { kind: K }>;
+
+interface Insertion {
+	sheet: number;
+	shift: AxisShift;
+	cells: Cells;
+}
+
+/**
+ * Rows or columns the user inserted: they are taken back by deleting the lines, not by putting old
+ * metadata back.
+ */
+class CarriedInsertion implements Kind<'carried'> {
+	readonly kind = 'carried';
+	constructor(
+		readonly inserted: Insertion,
+		readonly isUndo: boolean,
+	) {}
+	restore(workbook: Workbook): void {
+		const { sheet: index, shift, cells } = this.inserted;
+		const sheet = workbook.sheets[index];
+		if (!sheet) return;
+		applyAxisShift({ workbook } as EditContext, sheet, this.isUndo ? inverse(shift) : shift);
+		if (this.isUndo) return;
+		for (const [row, col, cell] of cells) putCell(sheet, row, col, cloneCell(cell));
+	}
+}
+
+/** Workbook settings: those the step did not change stay as others have set them since. */
+class CarriedMeta implements Kind<'carried'> {
+	readonly kind = 'carried';
+	constructor(
+		readonly meta: Kind<'meta'>,
+		readonly keys: readonly (keyof Workbook)[],
+	) {}
+	restore(workbook: Workbook): void {
+		const { definedNames, activeSheet, settings } = this.meta;
+		workbook.activeSheet = activeSheet;
+		const values: Partial<Workbook> = { ...settings, definedNames: structuredClone(definedNames) };
+		const target = workbook as unknown as Record<string, unknown>;
+		for (const key of this.keys)
+			if (values[key] === undefined) delete target[key];
+			else target[key] = values[key];
+	}
+}
 
 class Carrier {
 	#work = 0;
@@ -227,31 +274,34 @@ class Carrier {
 
 	#metaEntry(before: Kind<'meta'>, after: Kind<'meta'>): HistoryEntry | undefined {
 		const { version } = this;
-		const skip = new Set<string>();
-		if (alike(before.definedNames, after.definedNames)) skip.add('definedNames');
-		else if (
-			version.settings.has('definedNames') ||
-			version.shifts.length ||
-			version.renames.length ||
-			version.isNamingLost ||
-			version.names.some((_, index) => version.indexOf(index) !== index)
+		const changed: (keyof Workbook)[] = SETTING_KEYS.filter(
+			(key) => !alike(before.settings?.[key], after.settings?.[key]),
+		);
+		if (
+			changed.some(
+				(key) => version.settings.has(key) || key === 'slicers' || key.startsWith('data'),
+			)
 		)
 			throw new Lost();
-		for (const key of SETTING_KEYS)
-			if (alike(before.settings?.[key], after.settings?.[key])) skip.add(key);
-			else if (version.settings.has(key) || key === 'slicers' || key.startsWith('data'))
+		if (!alike(before.definedNames, after.definedNames)) {
+			if (
+				version.settings.has('definedNames') ||
+				version.shifts.length ||
+				version.renames.length ||
+				version.isNamingLost ||
+				version.names.some((_, index) => version.indexOf(index) !== index)
+			)
 				throw new Lost();
-		if (skip.size > SETTING_KEYS.length) return undefined;
-		const keep = (snapshot: Kind<'meta'>): Snapshot => ({
-			...snapshot,
-			skip,
-			activeSheet: version.indexOf(snapshot.activeSheet) ?? 0,
-		});
+			changed.push('definedNames');
+		}
+		if (!changed.length) return undefined;
+		const keep = (meta: Kind<'meta'>): Snapshot =>
+			new CarriedMeta({ ...meta, activeSheet: version.indexOf(meta.activeSheet) ?? 0 }, changed);
 		return { before: keep(before), after: keep(after) };
 	}
 
 	/** Taking lines away must leave alone what others wrote about them. */
-	#requireWithout(index: number, shift: Kind<'insert'>['shift']): void {
+	#requireWithout(index: number, shift: AxisShift): void {
 		const { version } = this;
 		const isBeside = (part: SheetPart) =>
 			BESIDE_LINES.has(part) || (part === 'columns' && shift.axis === 'row');
@@ -267,15 +317,7 @@ class Carrier {
 	}
 
 	/** The user inserted rows or columns: undoing it deletes them wherever they are now. */
-	#insertion({
-		sheet: index,
-		shift,
-		cells,
-	}: {
-		sheet: number;
-		shift: Kind<'insert'>['shift'];
-		cells: Cells;
-	}): HistoryEntry {
+	#insertion({ sheet: index, shift, cells }: Insertion): HistoryEntry {
 		const { version, frame } = this;
 		if (this.isUndone || shift.count < 0 || version.hasSlicers) throw new Lost();
 		const sheet = this.#sheet(index);
@@ -295,12 +337,10 @@ class Carrier {
 		this.#requireWithout(index, now);
 		const created = this.#cells(index, cells);
 		frame.push({ sheet: index, shift }, now);
-		const apply: Kind<'insert'>['apply'] = (workbook: Workbook, target, change) =>
-			applyAxisShift({ workbook } as EditContext, target, change);
-		const base = { kind: 'insert', sheet, shift: now, apply } as const;
+		const inserted = { sheet, shift: now, cells: created };
 		return {
-			before: { ...base, phase: 'before', cells: [] },
-			after: { ...base, phase: 'after', cells: created },
+			before: new CarriedInsertion(inserted, true),
+			after: new CarriedInsertion(inserted, false),
 		};
 	}
 
@@ -309,7 +349,9 @@ class Carrier {
 		if (before.kind === 'rowInfo' && after.kind === 'rowInfo') return this.#rowEntry(before, after);
 		if (before.kind === 'parts' && after.kind === 'parts') return this.#partEntry(before, after);
 		if (before.kind === 'meta' && after.kind === 'meta') return this.#metaEntry(before, after);
-		if (before.kind === 'insert' && after.kind === 'insert') return this.#insertion(after);
+		if (before instanceof CarriedMeta && after instanceof CarriedMeta)
+			return this.#metaEntry(before.meta, after.meta);
+		if (after instanceof CarriedInsertion) return this.#insertion(after.inserted);
 		if (after.kind === 'shift' && !after.spec.band)
 			return this.#insertion({ ...after.spec, cells: after.cells });
 		throw new Lost();
@@ -317,7 +359,7 @@ class Carrier {
 
 	step(step: HistoryStep): HistoryEntry[] {
 		const isInsertion = step.entries.some(
-			({ after }) => after.kind === 'shift' || after.kind === 'insert',
+			({ after }) => after.kind === 'shift' || after instanceof CarriedInsertion,
 		);
 		if (isInsertion && step.entries.length > 1) throw new Lost();
 		return step.entries.flatMap((entry) => this.entry(entry) ?? []);

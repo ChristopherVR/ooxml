@@ -13,7 +13,6 @@ import {
 import { cloneCell } from './clone-cell';
 import { type RowInfoEntries, captureRowInfo, restoreRowInfo } from './history-rows';
 import { movePanes, type PaneMove } from '../freeze';
-import type { AxisShift } from './range-math';
 
 /** Worksheet properties a `parts` scope can record (everything but the cells). */
 export type SheetPart = Exclude<keyof Worksheet, 'rows'>;
@@ -45,18 +44,8 @@ export type Snapshot =
 	| { kind: 'sheet'; sheet: number; data: Worksheet }
 	| { kind: 'refs'; data: RefsData; activeSheet: number }
 	| { kind: 'panes'; moves: readonly PaneMove[]; to: 'before' | 'after' }
-	/**
-	 * An insertion of rows or columns by the user that lives on after others changed the workbook:
-	 * it is taken back as a deletion of the lines, not by putting old metadata back.
-	 */
-	| {
-			kind: 'insert';
-			sheet: number;
-			shift: AxisShift;
-			phase: 'before' | 'after';
-			cells: [number, number, Cell][];
-			apply: (workbook: Workbook, sheet: Worksheet, shift: AxisShift) => void;
-	  }
+	/** A step that lives on after others changed the workbook (`collab/live-history.ts`). */
+	| { kind: 'carried'; restore: (workbook: Workbook) => void }
 	| {
 			kind: 'shift';
 			spec: ShiftSpec;
@@ -65,14 +54,7 @@ export type Snapshot =
 			data: RefsData;
 			activeSheet: number;
 	  }
-	| {
-			kind: 'meta';
-			definedNames: DefinedName[];
-			activeSheet: number;
-			settings?: BookSettings;
-			/** What the step did not change, so it stays as others have set it since. */
-			skip?: ReadonlySet<string>;
-	  }
+	| { kind: 'meta'; definedNames: DefinedName[]; activeSheet: number; settings?: BookSettings }
 	| {
 			kind: 'sheetList';
 			sheets: Worksheet[];
@@ -134,15 +116,10 @@ function captureSettings(workbook: Workbook): BookSettings {
 	return out as BookSettings;
 }
 
-function restoreSettings(
-	workbook: Workbook,
-	settings: BookSettings | undefined,
-	skip?: ReadonlySet<string>,
-): void {
+function restoreSettings(workbook: Workbook, settings: BookSettings | undefined): void {
 	if (!settings) return;
 	const target = workbook as unknown as Record<string, unknown>;
 	for (const key of SETTING_KEYS) {
-		if (skip?.has(key)) continue;
 		if (settings[key] === undefined) delete target[key];
 		else target[key] = settings[key];
 	}
@@ -301,10 +278,9 @@ export function restoreSnapshot(workbook: Workbook, snapshot: Snapshot): void {
 		return;
 	}
 	if (snapshot.kind === 'meta') {
-		const { skip } = snapshot;
-		if (!skip?.has('definedNames')) workbook.definedNames = structuredClone(snapshot.definedNames);
+		workbook.definedNames = structuredClone(snapshot.definedNames);
 		workbook.activeSheet = snapshot.activeSheet;
-		restoreSettings(workbook, snapshot.settings, skip);
+		restoreSettings(workbook, snapshot.settings);
 		return;
 	}
 	if (snapshot.kind === 'sheetList') {
@@ -328,15 +304,10 @@ export function restoreSnapshot(workbook: Workbook, snapshot: Snapshot): void {
 		restoreSettings(workbook, snapshot.settings);
 		return;
 	}
+	if (snapshot.kind === 'carried') return snapshot.restore(workbook);
 	if (snapshot.kind === 'panes') return movePanes(snapshot.moves, snapshot.to);
 	const sheet = workbook.sheets[snapshot.sheet];
 	if (!sheet) return;
-	if (snapshot.kind === 'insert') {
-		const { shift, phase } = snapshot;
-		snapshot.apply(workbook, sheet, phase === 'after' ? shift : { ...shift, count: -shift.count });
-		for (const [row, col, cell] of snapshot.cells) putCell(sheet, row, col, cloneCell(cell));
-		return;
-	}
 	if (snapshot.kind === 'rowInfo') return restoreRowInfo(sheet, snapshot.rows);
 	if (snapshot.kind === 'parts') {
 		const target = sheet as unknown as Record<string, unknown>;
