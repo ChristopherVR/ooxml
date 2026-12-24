@@ -1,4 +1,4 @@
-import { attribute, children } from './sheet';
+import { afterSections, attribute, children } from './sheet';
 import { cells, numeric, setCell } from './edit-geometry-cells';
 import {
 	applyShapeCreationStyles,
@@ -36,8 +36,7 @@ export function setUserRow(shape: Element, name: string, value: string, unit = '
 	let section = children(shape, 'Section').find((item) => attribute(item, 'N') === 'User');
 	if (!section) {
 		section = userSection(shape, []);
-		const before = children(shape, 'Text')[0];
-		shape.insertBefore(section, before ?? null);
+		shape.insertBefore(section, afterSections(shape));
 	}
 	let row = children(section, 'Row').find((item) => attribute(item, 'N') === name);
 	if (!row) {

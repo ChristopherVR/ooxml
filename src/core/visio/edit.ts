@@ -949,7 +949,9 @@ async function runTransaction(
 			await orderTargetsAreStructural(roots, commands, masterTemplate(pkg)),
 		);
 	let formatChanged = false;
-	let formatPassedOver = false;
+	/** Cells of a group that kept their value, being protected, and those that have the asked one. */
+	const formatKept = new Set<string>();
+	const formatSettled = new Set<string>();
 	let orderChanged = false;
 	let duplicateChanged = false;
 	let pasteChanged = false;
@@ -1015,7 +1017,7 @@ async function runTransaction(
 				document!,
 				command,
 				check,
-				() => (formatPassedOver = true),
+				(name, kept) => (kept ? formatKept : formatSettled).add(name),
 			);
 			if (changed) {
 				dirty.set(path, root);
@@ -1232,7 +1234,11 @@ async function runTransaction(
 		}
 	}
 	// Saying nothing would look like the formatting had been applied.
-	if (formatPassedOver && !formatChanged && commands.every(isVisioFormatEdit))
+	if (
+		!formatChanged &&
+		[...formatKept].some((name) => !formatSettled.has(name)) &&
+		commands.every(isVisioFormatEdit)
+	)
 		fail('EDIT_PROTECTED_CELL', FORMATTING_COMPUTED);
 	// Cells that measure text kept their caches while geometry was recalculated.
 	for (const [pageId, root] of roots)

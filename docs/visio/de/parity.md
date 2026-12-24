@@ -2057,8 +2057,9 @@ verifiziert.
 öffnet den Formtext-Editor mit der nativen Rechtschreibprüfung des Browsers
 (`spellcheck`); es wird kein Wörterbuch mitgeliefert, und andere Formen werden nicht
 automatisch durchlaufen. Überprüfen > Sprache kennzeichnet den Text der ausgewählten Formen mit einer
-Korrektursprache (Char.LangID). Thesaurus bleibt deaktiviert: Es wird kein Thesaurus
-mitgeliefert.
+Korrektursprache (Char.LangID). Überprüfen > Thesaurus zeigt Synonyme, wenn die Host-Anwendung
+`customization.proofing.thesaurus` übergibt; sonst ist der Befehl deaktiviert, denn es wird kein
+Thesaurus mitgeliefert.
 
 ## Rich-Text-Ersetzung und Core für feste Seitengrößen, 2026-10-09 {#rich-text-replacement-and-fixed-page-size-core-2026-10-09}
 

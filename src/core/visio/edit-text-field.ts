@@ -3,7 +3,7 @@ import type {
 	VisioTextFieldInsertEdit,
 	VisioTextFieldUpdateEdit,
 } from './edit-text-field-commands';
-import { attribute, children, readCells, yes } from './sheet';
+import { afterSections, attribute, children, readCells, yes } from './sheet';
 import { assertEditableFieldRow, assertEditableFieldShape } from './text-field-editability';
 import { textFieldSourceKey } from './text-field-source';
 import { fail } from './package-common';
@@ -219,7 +219,7 @@ export async function insertVisioTextField(
 	if (!section) {
 		section = owner.createElementNS(ns, 'Section');
 		section.setAttribute('N', 'Field');
-		shape.insertBefore(section, texts[0] ?? null);
+		shape.insertBefore(section, afterSections(shape));
 	}
 	const row = existing ?? owner.createElementNS(ns, 'Row');
 	if (!existing) row.setAttribute('IX', index);

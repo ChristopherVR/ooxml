@@ -55,6 +55,51 @@ const refusal = async (edit: VisioEdit, bytes?: Uint8Array) =>
 		(error: { code?: string }) => error.code,
 	);
 
+describe('formatting a group with a protected member', () => {
+	it('is no refusal when the other members already have it', async () => {
+		const members =
+			shape('6', box) + shape('7', box + c('FillForegnd', '#00ff00', 'GUARD(RGB(0,255,0))'));
+		const bytes = await fixture({
+			masters: [
+				{ id: '2', shapes: shape('5', `${box}<Shapes>${members}</Shapes>`, 'Type="Group"') },
+			],
+			pages: [
+				{
+					id: '0',
+					contents: `<Shapes><Shape ID="1" Type="Group" Master="2">${c('PinX', 5)}<Shapes><Shape ID="2" Type="Shape" MasterShape="6"/><Shape ID="3" Type="Shape" MasterShape="7"/></Shapes></Shape></Shapes>`,
+				},
+			],
+		});
+		const red: VisioEdit = {
+			type: 'format-shape',
+			pageId: '0',
+			shapeId: '1',
+			fillColor: '#ff0000',
+		};
+		const { bytes: first } = await editVsdx(bytes, [red]);
+		expect((await page(first)).toLowerCase()).toContain('#ff0000');
+		expect(await refusal(red, first)).toBeUndefined();
+	});
+});
+
+describe('a new section of a shape with Data texts', () => {
+	it('is written before them, as Visio orders a shape', async () => {
+		const bytes = await fixture({
+			pages: [{ id: '0', contents: `<Shapes>${shape('1', `${box}<Text>Pump</Text>`)}</Shapes>` }],
+		});
+		const { bytes: named } = await editVsdx(bytes, [
+			{ type: 'set-shape-special', pageId: '0', shapeId: '1', data1: 'x' } as VisioEdit,
+		]);
+		const { bytes: saved } = await editVsdx(named, [
+			{ type: 'format-text', pageId: '0', shapeId: '1', bold: true },
+		]);
+		const xml = await page(saved);
+		expect(xml).toContain('<Data1>x</Data1>');
+		expect(xml.indexOf('<Section N="Character">')).toBeGreaterThan(0);
+		expect(xml.indexOf('<Section N="Character">')).toBeLessThan(xml.indexOf('<Data1>'));
+	});
+});
+
 describe('set-shape-protection', () => {
 	it('sets and clears locks of several shapes in one edit, over the master', async () => {
 		const saved = await editVsdx(await source(), [

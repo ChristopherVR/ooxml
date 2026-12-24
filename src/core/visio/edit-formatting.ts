@@ -1,6 +1,6 @@
 import type { VisioPackage } from './package';
 import type { VisioFormatEdit } from './edit-formatting-commands';
-import { attribute, children } from './sheet';
+import { afterSections, attribute, children } from './sheet';
 import { fail, VisioPackageError } from './package-common';
 import { visioFormulaCachedValue } from './formula';
 import { formatsCharacters, formatsParagraphs, textFormattingWrites } from './edit-formatting-text';
@@ -70,8 +70,8 @@ export async function applyFormattingEdit(
 	document: Element,
 	edit: VisioFormatEdit,
 	check: () => void,
-	/** Told of a cell of a group that keeps another value than the asked one, being protected. */
-	passedOver?: () => void,
+	/** Told of the cells of a group: kept is a protected one with another value than the asked one. */
+	cellSeen?: (name: string, kept: boolean) => void,
 ): Promise<boolean> {
 	const root = roots.get(edit.pageId);
 	if (!root) fail('EDIT_TARGET_NOT_FOUND', 'Page does not exist.');
@@ -87,7 +87,7 @@ export async function applyFormattingEdit(
 			check,
 			instance,
 			root,
-			lenient ? (passedOver ?? (() => {})) : undefined,
+			lenient ? (cellSeen ?? (() => {})) : undefined,
 		);
 	if (!instances || instances.length === 1) return format(instances?.[0], false);
 	if (edit.type === 'format-text' && edit.range)
@@ -126,7 +126,7 @@ async function formatTarget(
 	instance: FormattingInstance | undefined,
 	root: Element,
 	/** A member of a group: a protected cell is passed over instead of refusing the command. */
-	passedOver: (() => void) | undefined,
+	cellSeen: ((name: string, kept: boolean) => void) | undefined,
 ): Promise<boolean> {
 	const shape = instance?.view ?? targetShape(root, edit.shapeId);
 	if (
@@ -180,12 +180,12 @@ async function formatTarget(
 			assertEditableFormattingCell(effective);
 		} catch (error) {
 			if (
-				!passedOver ||
+				!cellSeen ||
 				!(error instanceof VisioPackageError) ||
 				error.code !== 'EDIT_PROTECTED_CELL'
 			)
 				throw error;
-			if (attribute(effective, 'V') !== write.value) passedOver();
+			cellSeen(write.name, attribute(effective, 'V') !== write.value);
 			continue;
 		}
 		if (
@@ -218,8 +218,10 @@ async function formatTarget(
 			attribute(local, 'V') === write.value &&
 			(!write.formula || attribute(local, 'F') === write.formula) &&
 			(!write.dropUnit || !local.hasAttribute('U'))
-		)
+		) {
+			cellSeen?.(write.name, false);
 			continue;
+		}
 		changed.set(write.name, local);
 	}
 	if (!changed.size) {
@@ -254,7 +256,7 @@ async function formatTarget(
 				if (!section) {
 					section = shape.ownerDocument!.createElementNS(shape.namespaceURI, 'Section');
 					section.setAttribute('N', sectionName!);
-					shape.insertBefore(section, children(shape, 'Text')[0] ?? null);
+					shape.insertBefore(section, afterSections(shape));
 				}
 				row = shape.ownerDocument!.createElementNS(shape.namespaceURI, 'Row');
 				row.setAttribute(sectionName === 'User' ? 'N' : 'IX', index!);

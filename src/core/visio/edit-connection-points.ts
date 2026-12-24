@@ -1,4 +1,4 @@
-import { attribute, children } from './sheet';
+import { afterSections, attribute, children } from './sheet';
 import { fail } from './package-common';
 import { cells, numeric, setCell } from './edit-geometry-cells';
 import { isLineSheet } from './edit-geometry-admission';
@@ -69,10 +69,7 @@ export function addConnectionPoint(root: Element, edit: AddPoint): readonly stri
 		section = doc.createElementNS(root.namespaceURI, 'Section');
 		section.setAttribute('N', 'Connection');
 		const geometry = children(shape, 'Section').find((node) => attribute(node, 'N') === 'Geometry');
-		shape.insertBefore(
-			section,
-			geometry ?? children(shape, 'Shapes')[0] ?? children(shape, 'Text')[0] ?? null,
-		);
+		shape.insertBefore(section, geometry ?? afterSections(shape));
 	}
 	const used = children(section, 'Row').map((row) => Number(attribute(row, 'IX') ?? '0'));
 	appendRelativeConnectionPoint(

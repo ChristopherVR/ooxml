@@ -1910,8 +1910,9 @@ Review > Spelling (F7) selecciona la forma de texto seleccionada o la primera de
 abre el editor de texto de la forma con la revisión ortográfica nativa del navegador
 (`spellcheck`); no se incluye ningún diccionario y no se recorren automáticamente otras formas.
 Review > Language marca el texto de las formas seleccionadas con un
-idioma de revisión (Char.LangID). Thesaurus sigue deshabilitado: no se incluye ningún
-diccionario de sinónimos.
+idioma de revisión (Char.LangID). Review > Thesaurus muestra sinónimos cuando la aplicación
+anfitriona pasa `customization.proofing.thesaurus`; si no, sigue deshabilitado, porque no se incluye
+ningún diccionario de sinónimos.
 
 ## Sustitución de texto enriquecido y núcleo de tamaño de página fijo, 2026-10-09 {#rich-text-replacement-and-fixed-page-size-core-2026-10-09}
 

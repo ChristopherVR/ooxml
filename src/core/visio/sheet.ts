@@ -8,6 +8,15 @@ const isVisioElement = (node: ChildNode): node is Element =>
 	node.nodeType === 1 &&
 	((node as Element).namespaceURI === VISIO_NS ||
 		(node as Element).namespaceURI === VISIO_LEGACY_NS);
+/** What follows the sections of a shape, the Data texts included, in either order Visio files have. */
+const AFTER_SECTIONS = ['Text', 'Data1', 'Data2', 'Data3', 'ForeignData', 'Shapes'];
+
+/** Where a new last section of a shape goes: before its texts and members. */
+export const afterSections = (shape: Element): Element | null =>
+	(Array.from(shape.childNodes).find(
+		(node) => node.nodeType === 1 && AFTER_SECTIONS.includes((node as Element).localName),
+	) as Element | undefined) ?? null;
+
 export function children(node: Element | undefined, name: string): Element[] {
 	if (!node) return [];
 	const result: Element[] = [];
