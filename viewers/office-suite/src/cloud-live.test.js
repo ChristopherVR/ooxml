@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createStorageSession } from 'ooxml-core/embedding';
 import { SuiteCloudStorage, cloudSaveLabel } from './cloud-files.js';
-import { liveStorage } from './cloud-live.js';
+import { liveLabel, liveStorage } from './cloud-live.js';
 
 const encode = (value) => new TextEncoder().encode(JSON.stringify(value));
 const decode = (value) => JSON.parse(new TextDecoder().decode(value));
@@ -249,11 +249,10 @@ test('nothing is saved while an embedded document of the file is open, or as ano
 
 test('the status says what live changes do', () => {
 	const doc = { cloud: { providerLabel: 'OneDrive', pending: true } };
-	assert.match(cloudSaveLabel(doc, true, { state: 'locked' }), /waiting to save to OneDrive/u);
-	assert.equal(cloudSaveLabel(doc, true, { state: 'pending' }), 'Unsaved changes');
-	assert.equal(
-		cloudSaveLabel({ cloud: { pending: false } }, false, { state: 'live' }),
-		'Saved to OneDrive',
-	);
-	assert.equal(cloudSaveLabel({}, false, { state: 'conflict' }), 'Saved to this device');
+	const label = (value, edited, state) =>
+		cloudSaveLabel(value, edited, liveLabel(value, { state }));
+	assert.match(label(doc, true, 'locked'), /waiting to save to OneDrive/u);
+	assert.equal(label(doc, true, 'pending'), 'Unsaved changes');
+	assert.equal(label({ cloud: { pending: false } }, false, 'live'), 'Saved to OneDrive');
+	assert.equal(cloudSaveLabel({}, false, 'x'), 'Saved to this device');
 });

@@ -1,5 +1,4 @@
 import { SuiteOneDrive } from './cloud-files.js';
-import { liveStorage } from './cloud-live.js';
 import { mountCloudBrowser } from './cloud-browser.js';
 import { resolveCloudOptions } from './cloud-options.js';
 import { takeLaunchLink } from './launch-link.js';
@@ -102,7 +101,13 @@ export function mountOneDrive({ store, sessions, open, refresh, showView, isActi
 					() => 'cancel',
 				)),
 	});
-	cloud.liveStorage = (sessions, session) => liveStorage(cloud, sessions, session);
+	// Without its code (offline, or a new version of the app) the file opens as it does without it.
+	if (options.live)
+		cloud.liveStorage = (sessions, session) =>
+			import('./cloud-live.js').then(
+				({ liveStorage }) => liveStorage(cloud, sessions, session),
+				() => ({}),
+			);
 	cloud.showOpen = ({ link = '' } = {}) => {
 		const content = document.createElement('form');
 		content.id = 'onedrive-open-form';

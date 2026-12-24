@@ -58,6 +58,10 @@ const common = {
 				replacement: fileURLToPath(new URL('./docx/section-binding.ts', import.meta.url)),
 			},
 			{
+				find: /^#live-runtime$/,
+				replacement: fileURLToPath(new URL('./embedding/live-runtime.ts', import.meta.url)),
+			},
+			{
 				find: /^#inkml-runtime$/,
 				replacement: fileURLToPath(new URL('./drawingml/inkml/runtime.ts', import.meta.url)),
 			},

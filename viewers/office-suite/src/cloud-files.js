@@ -9,17 +9,9 @@ export function cloudIdentity(file) {
 
 export const cloudReadOnly = (doc) => Boolean(doc.cloud && doc.cloud.file.access !== 'write');
 export const cloudProviderLabel = (doc) => doc?.cloud?.providerLabel ?? 'OneDrive';
-/** What live changes are doing, where that is more than being saved or not. */
-const LIVE_LABELS = {
-	receiving: (label) => `Getting changes from ${label}…`,
-	saving: (label) => `Saving to ${label}…`,
-	locked: (label) => `Kept on this device; waiting to save to ${label} while the file is in use`,
-	conflict: () => 'You and someone else changed the same place. Save to choose a version',
-	offline: (label) => `${label} cannot be reached; trying again`,
-};
-export const cloudSaveLabel = (doc, edited = false, live = undefined) =>
-	doc?.cloud && LIVE_LABELS[live?.state]
-		? LIVE_LABELS[live.state](cloudProviderLabel(doc))
+export const cloudSaveLabel = (doc, edited = false, live = '') =>
+	doc?.cloud && live
+		? live
 		: edited
 			? 'Unsaved changes'
 			: doc?.cloud?.pending

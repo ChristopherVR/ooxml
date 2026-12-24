@@ -1,7 +1,6 @@
 import type { StorageWatcher } from '../versioned-storage';
 import { connectNotifications } from './notifications';
-import { OneDriveError } from './types';
-import type { OneDriveLiveOptions } from './types';
+import type { OneDriveError, OneDriveLiveOptions } from './types';
 
 export interface DriveWatch extends OneDriveLiveOptions, StorageWatcher {
 	/** Asks Graph for a fresh notification address of the drive. */
@@ -86,8 +85,8 @@ export function watchDrive(watch: DriveWatch): () => void {
 		else next();
 	}
 	function rest(error: unknown): void {
-		if (error instanceof OneDriveError && error.retryAfterMs)
-			quietUntil = Math.max(quietUntil, Date.now() + error.retryAfterMs);
+		const wait = (error as OneDriveError | undefined)?.retryAfterMs;
+		if (wait) quietUntil = Math.max(quietUntil, Date.now() + wait);
 	}
 
 	async function subscribe(): Promise<void> {

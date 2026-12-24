@@ -11,7 +11,7 @@ export function lazyLiveSource<F extends VersionedFile>(
 ): DocumentLiveSource {
 	let loading: Promise<DocumentLiveSource> | undefined;
 	const load = () =>
-		(loading ??= import('./storage-live').then(
+		(loading ??= import('#live-runtime').then(
 			({ createLiveSource }) => createLiveSource(session),
 			(error: unknown) => {
 				loading = undefined;

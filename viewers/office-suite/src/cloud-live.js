@@ -1,5 +1,16 @@
-import { cloudReadOnly } from './cloud-files.js';
+import { cloudProviderLabel, cloudReadOnly } from './cloud-files.js';
 import { LIVE_REASONS } from './versions.js';
+
+/** What live changes are doing, where that is more than being saved or not. */
+const LIVE_LABELS = {
+	receiving: (label) => `Getting changes from ${label}…`,
+	saving: (label) => `Saving to ${label}…`,
+	locked: (label) => `Kept on this device; waiting to save to ${label} while the file is in use`,
+	conflict: () => 'You and someone else changed the same place. Save to choose a version',
+	offline: (label) => `${label} cannot be reached; trying again`,
+};
+/** Empty where the usual text says it. */
+export const liveLabel = (doc, { state }) => LIVE_LABELS[state]?.(cloudProviderLabel(doc)) ?? '';
 
 const extension = (name) => name.split('.').pop().toLowerCase();
 
@@ -100,7 +111,7 @@ export function liveStorage(cloud, sessions, session) {
 					);
 				}),
 		},
-		liveStatus: (status) => sessions.liveChanged(session, status),
+		liveStatus: (status) => sessions.liveChanged(session, status, liveLabel(session.doc, status)),
 		/** A save the editor makes by itself. It asks nothing: the editor tells what went wrong. */
 		saveLive: (bytes, meta) =>
 			sessions.queue(session, async () => {

@@ -84,7 +84,8 @@ export class SuiteSessions {
 		const session = { doc, node, version: 0, saved: 0, loading: true, pending: Promise.resolve() };
 		this.sessions.set(doc.id, session);
 		const recovery = this.store.recovery(doc.id, () => session.doc.revision);
-		const mount = (editable) =>
+		const live = this.remote?.liveStorage?.(this, session);
+		const mount = async (editable) =>
 			mountEditor(
 				node,
 				doc,
@@ -114,7 +115,7 @@ export class SuiteSessions {
 						replaceRecovery: async (key, expected, next) =>
 							!session.preview && recovery.replaceRecovery(key, expected, next),
 					}),
-					...this.remote?.liveStorage?.(this, session),
+					...(await live),
 				},
 				editable,
 			);
@@ -346,8 +347,8 @@ export class SuiteSessions {
 		return savedName(session, bytes);
 	}
 	/** Live changes of a document moved on (see cloud-live.js). */
-	liveChanged(session, status) {
-		session.live = status;
+	liveChanged(session, status, label) {
+		session.liveLabel = label;
 		// The editor has nothing that is not stored; any edit since would have made it `pending`.
 		if (status.state === 'live') session.saved = session.version;
 		this.update();

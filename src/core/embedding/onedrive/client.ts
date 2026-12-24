@@ -225,7 +225,7 @@ export function createOneDriveClient(options: OneDriveClientOptions): OneDriveCl
 			let isStopped = false;
 			const path = `/drives/${encodeURIComponent(file.driveId)}/root/subscriptions/socketIo`;
 			// Loaded on demand: most hosts never turn live changes on.
-			void import('./watch').then(
+			void import('#live-runtime').then(
 				({ watchDrive }) => {
 					if (isStopped) return;
 					stop = watchDrive({

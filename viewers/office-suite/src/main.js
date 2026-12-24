@@ -225,7 +225,7 @@ function renderTabs() {
 		? `${cloudProviderLabel(activeDoc)}: read-only`
 		: activeSession?.incomplete
 			? incompleteState
-			: cloudSaveLabel(activeDoc, active && sessions.isEdited(active), activeSession?.live);
+			: cloudSaveLabel(activeDoc, active && sessions.isEdited(active), activeSession?.liveLabel);
 	$('share').textContent = activeDoc?.cloud
 		? `Share in ${cloudProviderLabel(activeDoc)}`
 		: 'Share in Teams';
