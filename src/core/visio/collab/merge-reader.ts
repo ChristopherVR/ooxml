@@ -19,7 +19,7 @@ import { MASTER_TYPE } from './package';
 import { type Piece, splitShape } from './pieces';
 import { setAttr } from './read-shapes';
 import { attrOf, openOf, scanContainer } from './scan';
-import { REL_MARK } from './schema';
+import { CONNECTS_MARK, REL_MARK, SHAPES_MARK } from './schema';
 import type { DrawingSnapshot, Layout, PageSnapshot, ShapeSnapshot } from './snapshot';
 import { groupPositions } from './write-shapes';
 
@@ -37,6 +37,14 @@ const STYLE_ATTRIBUTES = [
 	'DefaultTextStyle',
 	'DefaultGuideStyle',
 ];
+
+const LISTS = [
+	new RegExp(`(?<=<(?:Page|Master)Contents\\b[^>]*>)<Shapes>${SHAPES_MARK}</Shapes>`),
+	new RegExp(`<Connects>${CONNECTS_MARK}</Connects>(?=</(?:Page|Master)Contents>\\s*$)`),
+];
+/** `shell` without the lists where they are put anyway: having the first or no entry is no change. */
+const withoutLists = (shell: string): string =>
+	LISTS.reduce((text, list) => text.replace(list, ''), shell);
 
 export class VersionReader {
 	readonly entries: Entries = new Map();
@@ -245,7 +253,7 @@ export class VersionReader {
 			this.set(scope, `x/${child.name}#${n}`, { pos: n, xml: text });
 		}
 		this.#shapes(scope, item, links);
-		this.set(scope, '#shell', this.parts.inline(item.shell, links));
+		this.set(scope, '#shell', this.parts.inline(withoutLists(item.shell), links));
 		// What no element names. The masters that shapes use are related when the part is written.
 		for (const rel of rels)
 			if (!links.used.has(rel.id) && rel.type !== MASTER_TYPE)

@@ -48,6 +48,30 @@ describe('saved drawing merge', () => {
 		expect(shapes).toHaveLength(3);
 		expect(new Set(shapes.map((shape) => shape.id)).size).toBe(3);
 	});
+	it('says nothing about a page that got its first connector while the other person drew', async () => {
+		// Visio quotes with ', so both saves write the page around its shapes anew.
+		const base = await patchPart(await baseline(), 'visio/pages/page1.xml', (xml) =>
+			xml.replace(/(<PageContents\b[^>]*>)/, (tag) => tag.replaceAll('"', "'")),
+		);
+		const line = {
+			type: 'create-line',
+			pageId: '0',
+			shapeId: '3',
+			beginX: 1,
+			beginY: 1,
+			endX: 3,
+			endY: 2,
+			connect: { begin: '1', end: '2' },
+		} as const;
+		const local = (await editVsdx(base, [line])).bytes;
+		const remote = (await editVsdx(base, [rect('3', 7)])).bytes;
+		const result = await mergeDrawingSnapshots(base, local, remote);
+		if (result.status !== 'merged') throw new Error(result.issues.join());
+		expect(await faultsIn(result.bytes)).toEqual([]);
+		const zip = await JSZip.loadAsync(result.bytes);
+		const xml = await zip.file('visio/pages/page1.xml')!.async('string');
+		expect([xml.split('<Connect ').length - 1, xml.split('<Shape ').length - 1]).toEqual([2, 4]);
+	});
 	it('leaves overlapping shape text and delete-versus-edit unresolved', async () => {
 		const base = await baseline();
 		const text = async (value: string) =>
