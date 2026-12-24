@@ -11,6 +11,7 @@ const SESSION = new Set(['modified', 'lastModifiedBy', 'revision', 'lastPrinted'
 
 const step = (name: string): MergeOverlapStep[] => [{ kind: 'settings', name }];
 const rules: OverlapRules = {
+	hasSeparateValues: true,
 	unit: () => true,
 	isList: () => false,
 	isFixed: () => false,

@@ -117,9 +117,11 @@ export function overlapNamer(
 				(isItem(sample) || (parent && rules.isList(parent) && !rules.isFixed(sample)))
 			)
 				return undefined;
-			if (base && !(local && remote) && moves.isElsewhere(base, local ? 2 : 1, isItem(base)))
-				return undefined;
-			if (base && local && remote && moves.isShared(base, [local, remote])) return undefined;
+			if (base && !rules.hasSeparateValues) {
+				if (local && remote) {
+					if (moves.isShared(base, [local, remote])) return undefined;
+				} else if (moves.isElsewhere(base, local ? 2 : 1, isItem(base))) return undefined;
+			}
 			return add(one(versions), path, known, rules.place(sampleOf(versions)));
 		};
 		const copy = (element: Element) => roots[2]!.ownerDocument.importNode(element, true) as Element;

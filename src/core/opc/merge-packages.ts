@@ -155,8 +155,7 @@ export async function mergePackages(
 			};
 		}
 		return await wholeFile();
-	} catch (error) {
-		console.error('CAUGHT', error);
+	} catch {
 		return { status: 'unresolved', issues: ['Invalid or oversized Office package'] };
 	}
 }

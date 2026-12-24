@@ -16,6 +16,7 @@ import { mergeXmlThreeWay } from '../xml/merge-three-way';
 import { buildXml, parseXml } from '../xml/xml';
 import { allocatePartName } from './clone-part-graph';
 import { partNameKey } from './part-names';
+import { sameBytes } from './diff-packages';
 import { describePart, type MergeFormat } from './merge-formats';
 import { linkKind, type PartLink } from './merge-package';
 import {
@@ -379,6 +380,18 @@ export class MergeRun {
 		this.roots.set(logical, root);
 		this.#combined.add(logical);
 		part.bytes = writeRoot(root);
+		// Often only something a part names has changed: then the part itself stays as it was saved.
+		for (const at of [2, 1] as const) {
+			const path = paths[at]!;
+			if (
+				packs[at].changed.has(path) ||
+				!sameBytes(part.bytes, writeRoot(sources[at]!.documentElement))
+			)
+				continue;
+			delete part.bytes;
+			part.from = [at, path];
+			break;
+		}
 	}
 
 	/** Merges the relationships that the XML of a part does not name. */

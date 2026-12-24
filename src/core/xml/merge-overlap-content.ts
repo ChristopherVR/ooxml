@@ -5,6 +5,8 @@ import { wordsOf } from '../text/words';
 import { elements } from './xml';
 
 export interface OverlapRules {
+	/** The elements are separate values, such as a title: equal words in two of them are no move. */
+	hasSeparateValues?: boolean;
 	/** Whether an element can be taken whole from either version. */
 	unit: (element: Element) => boolean;
 	/** Whether runs of an element's children can be taken from either version. */

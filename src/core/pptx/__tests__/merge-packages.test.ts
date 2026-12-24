@@ -102,4 +102,40 @@ describe('merging whole presentations', () => {
 			'445566',
 		);
 	});
+
+	it('leaves every part that nobody changed exactly as it was saved', async () => {
+		const edit = (slide: number) =>
+			editFile(deck, (file) => {
+				texts(file.doc(`ppt/slides/slide${slide}.xml`))[0]!.textContent = `Slide ${slide}`;
+			});
+		const [mine, theirs] = [await edit(2), await edit(3)];
+		const file = await merged(await mergePptxSnapshots(deck, mine, theirs));
+		const saved = await EditedFile.open(theirs);
+		expect(file.names.sort()).toEqual(saved.names.sort());
+		for (const name of file.names)
+			if (name !== 'ppt/slides/slide2.xml')
+				expect(await file.zip.file(name)!.async('uint8array'), name).toEqual(
+					await saved.zip.file(name)!.async('uint8array'),
+				);
+	});
+
+	it('asks about the title alone, also when the subject has the same words', async () => {
+		const launch = repositoryFile('samples/pptx/product-launch-keynote.pptx');
+		const name = (title: string, author?: string) =>
+			editFile(launch, (file) => {
+				const core = file.doc('docProps/core.xml');
+				named(core, 'title')[0]!.textContent = title;
+				if (author) named(core, 'creator')[0]!.textContent = author;
+			});
+		const files = [launch, await name('My title'), await name('Their title', 'Someone')] as const;
+		const result = await mergePptxSnapshots(...files);
+		expect(result).toMatchObject({
+			status: 'unresolved',
+			issues: [expect.stringMatching(/\|title.+overlapping text changes/u)],
+			overlaps: [{ where: 'Settings title' }],
+		});
+		const core = (await settle(files, 'mine')).doc('docProps/core.xml');
+		expect(named(core, 'title')[0]!.textContent).toBe('My title');
+		expect(named(core, 'creator')[0]!.textContent).toBe('Someone');
+	});
 });
