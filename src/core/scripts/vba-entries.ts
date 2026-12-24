@@ -52,13 +52,14 @@ export const vbaOpcEntry: EsbuildPlugin = {
 };
 
 /**
- * Reading the procedures of OpenDocument Basic needs the VBA parser, which the model's entry holds.
+ * Reading the libraries of OpenDocument Basic and their procedures needs the package and XML readers
+ * and the VBA parser, which the model's entry holds.
  * The run entry loads it from there on demand rather than carry a second copy for every document.
  */
 export const vbaMacrosEntry: EsbuildPlugin = {
 	name: 'vba-macros-entry',
 	setup(build) {
-		build.onResolve({ filter: /^\.\.\/macros$/ }, ({ kind }) =>
+		build.onResolve({ filter: /^\.\.\/(?:macros|basic-library|basic-source)$/ }, ({ kind }) =>
 			kind === 'dynamic-import' ? { path: 'ooxml-core/vba', external: true } : undefined,
 		);
 	},
