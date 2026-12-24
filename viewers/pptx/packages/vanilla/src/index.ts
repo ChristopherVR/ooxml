@@ -1,4 +1,6 @@
 export type { ElementUpdate, ElementUpdateOptions } from 'ooxml-ui/pptx';
+// What `onLiveStatus` reports.
+export type { LiveState, LiveStatus } from 'ooxml-ui/pptx';
 /**
  * pptx-vanilla-viewer: a zero-framework PowerPoint viewer.
  *

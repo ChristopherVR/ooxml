@@ -10,6 +10,7 @@ import type {
 	AnimationApplyGroup,
 	FreeformToolKind,
 	RibbonDisplayController,
+	TitleBarLiveView,
 	ToolbarActionId,
 } from 'ooxml-ui/pptx';
 import type {
@@ -201,6 +202,8 @@ export interface ViewerToolbarSectionProps {
 	autosaveEnabled?: boolean;
 	/** False when the host forbade autosave: the title-bar switch renders inert. */
 	autosaveToggleAvailable?: boolean;
+	/** The live changes of the open file, for the title bar. */
+	live?: TitleBarLiveView;
 	onToggleAutosave?: () => void;
 	/** Host-supplied list of toolbar buttons/ribbon tabs to hide. */
 	hiddenActions?: ToolbarActionId[];
@@ -280,6 +283,7 @@ export function ViewerToolbarSection(props: ViewerToolbarSectionProps) {
 		autosaveStatus,
 		autosaveEnabled = true,
 		autosaveToggleAvailable,
+		live,
 		onToggleAutosave,
 		hiddenActions,
 		recentPresentationsCount,
@@ -576,6 +580,7 @@ export function ViewerToolbarSection(props: ViewerToolbarSectionProps) {
 						autosaveStatus={autosaveStatus}
 						autosaveEnabled={autosaveEnabled}
 						autosaveToggleAvailable={autosaveToggleAvailable}
+						live={live}
 						onToggleAutosave={onToggleAutosave ?? (() => {})}
 						canUndo={history.canUndo}
 						canRedo={history.canRedo}

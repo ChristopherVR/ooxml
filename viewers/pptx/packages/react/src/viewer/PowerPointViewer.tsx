@@ -183,6 +183,7 @@ import { useEditorOperations } from './hooks/useEditorOperations';
 import { useExternalContentConsent } from './hooks/useExternalContentConsent';
 import { useIsMobile } from './hooks/useIsMobile';
 import { useLayoutSwitching } from './hooks/useLayoutSwitching';
+import { useLiveDocument, useLiveDocumentController } from './hooks/useLiveDocument';
 import { useLoadNotifications } from './hooks/useLoadNotifications';
 import { useMasterViewCrud } from './hooks/useMasterViewCrud';
 import { usePresentationSetup } from './hooks/usePresentationSetup';
@@ -294,6 +295,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			onAutosave,
 			onAutosaveToggle,
 			onAutosaveStatus,
+			onLiveStatus,
 			onAutosaveRecovery,
 			onChange,
 			onPropertiesChange,
@@ -424,9 +426,11 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 		});
 		const replacementHostRef = useRef({ t, onError, onNewFile, refusesNew: (): boolean => false });
 		replacementHostRef.current = { ...replacementHostRef.current, t, onError, onNewFile };
+		const [liveDocument, liveHostRef] = useLiveDocumentController();
 		const deckReplacement = useMemo(
 			() =>
 				createDeckReplacement({
+					live: liveDocument,
 					isDirty: () => replacedDeckRef.current.isDirty,
 					saves: saveProgress,
 					dialog: () => ({
@@ -445,7 +449,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 						documents: cloudDocument,
 					},
 				}),
-			[saveProgress, cloudDocument],
+			[saveProgress, cloudDocument, liveDocument],
 		);
 		useEffect(() => deckReplacement.loadStarted(), [content, deckReplacement]);
 		// Re-sync when the parent provides a new content buffer (e.g. file reload).
@@ -650,6 +654,13 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			canEdit,
 			filePath,
 		});
+
+		const setAutosavePreference = (isEnabled: boolean): void => {
+			if (isEnabled === autosaveEnabledRef.current) return;
+			autosaveEnabledRef.current = isEnabled;
+			setAutosaveEnabled(isEnabled);
+			onAutosaveToggle?.(isEnabled);
+		};
 
 		// ── Share dialog ────────────────────────────────────────────
 		const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
@@ -1295,6 +1306,11 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			() => trackCollaborationSave(cloudDocument.track, () => externalSession?.doc),
 			[cloudDocument, externalSession],
 		);
+		// Crop mode itself is no gesture: it can stay open for as long as the user likes.
+		const hasHeldEdit = (): boolean =>
+			hasActivePointerGesture() ||
+			state.cropDraggingRef.current ||
+			Boolean(state.deckStyleHeldRef.current);
 		// ── Integration (pointers, lifecycle, I/O, annotations, etc.) ─
 		const {
 			exportHandlers: rawExportHandlers,
@@ -1310,6 +1326,8 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			autosaveStatus,
 			releaseDocument,
 			getChangeSources,
+			adoptVersion,
+			serializeSlides,
 			whenDeckLoaded,
 			recovery,
 			isEncryptedDialogOpen,
@@ -1338,6 +1356,9 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			cloudDocument,
 			ownFileName: cloudFile || documentKey ? fileName : undefined,
 			trackOutput,
+			setLiveEnabled: (isEnabled) => {
+				if (liveDocument.isLive()) setAutosavePreference(isEnabled);
+			},
 			// The host persisted the current revision: its work is in the file, so the recovery
 			// copy goes unless Options > Save asks to keep the last AutoRecover version.
 			discardRecoveryOnHostSave: () => {
@@ -1363,11 +1384,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			initialSlide,
 			earlyOpen: {
 				allowed: () => !collaboration,
-				// Crop mode itself is no gesture: it can stay open for as long as the user likes.
-				isBusy: () =>
-					hasActivePointerGesture() ||
-					state.cropDraggingRef.current ||
-					Boolean(state.deckStyleHeldRef.current),
+				isBusy: hasHeldEdit,
 				incomplete: (message) => onError?.(message),
 				onPartialLoad: (state) => onPartialLoad?.(state),
 			},
@@ -1570,6 +1587,40 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 		changeSourcesRef.current = getChangeSources;
 		const markSavedRef = useRef(history.markSaved);
 		markSavedRef.current = history.markSaved;
+		const liveView = useLiveDocument({
+			controller: liveDocument,
+			hostRef: liveHostRef,
+			view: {
+				storage: viewerStorage,
+				fileName,
+				isNew: Boolean(createdDocument),
+				isShared: Boolean(collaboration),
+				isProtected: Boolean(dialogs.presentationPassword),
+				canEdit,
+				isEnabled: autosaveEnabled,
+			},
+			state,
+			history,
+			handlerRef,
+			adoptVersion,
+			getChangeSources,
+			serialize: serializeSlides,
+			saved: () => {
+				history.markSaved();
+				setIsDirty(false);
+				if (filePath && shouldDiscardAutosaveOnSuccessfulSave(viewerOptions)) {
+					void deleteAutosaveSnapshot(filePath, storage, 'owned').catch(() => {
+						// Saving succeeded; recovery cleanup is best-effort here.
+					});
+				}
+			},
+			isBusy: () => mode === 'present' || hasHeldEdit(),
+			limits,
+			documents: cloudDocument,
+			translate: t,
+			notify: compatToastsState.notify,
+			onLiveStatus,
+		});
 		const exportHandlers = useMemo(() => {
 			const afterSuccessfulSave = (format: PptxSaveFormat): void => {
 				playFeedbackSound(viewerOptions);
@@ -1902,12 +1953,13 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 											autosaveStatus={autosaveStatus}
 											autosaveEnabled={autosaveActivation.active}
 											autosaveToggleAvailable={autosaveActivation.toggleAvailable}
+											live={liveView}
 											onToggleAutosave={() => {
 												// Inert when the host passed `autosave={false}`: a preference
-												// cannot exceed the policy, so the switch must not move.
-												if (autosaveActivation.toggleAvailable) {
-													setAutosaveEnabled(!autosaveEnabled);
-													onAutosaveToggle?.(!autosaveEnabled);
+												// cannot exceed the policy, so the switch must not move. Live
+												// changes are not recovery: their switch always works.
+												if (liveView || autosaveActivation.toggleAvailable) {
+													setAutosavePreference(!autosaveEnabled);
 												}
 											}}
 											hiddenActions={hiddenActions}

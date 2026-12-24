@@ -1,4 +1,4 @@
-import type { ToolbarActionId } from 'ooxml-ui/pptx';
+import type { TitleBarLiveView, ToolbarActionId } from 'ooxml-ui/pptx';
 import React, { useMemo } from 'react';
 
 import type { AutosaveStatus } from '../../hooks/useAutosave';
@@ -15,6 +15,8 @@ export interface TitleBarProps {
 	autosaveEnabled: boolean;
 	/** Default true. False renders the AutoSave switch inert (host policy). */
 	autosaveToggleAvailable?: boolean;
+	/** The live changes of the open file, which take over the switch and the saved state. */
+	live?: TitleBarLiveView;
 	onToggleAutosave: () => void;
 	canUndo: boolean;
 	canRedo: boolean;
@@ -55,6 +57,7 @@ export function TitleBar(p: TitleBarProps): React.ReactElement {
 			autosaveReason: p.autosaveStatus?.state === 'disabled' ? p.autosaveStatus.reason : undefined,
 			autosaveEnabled: p.autosaveEnabled,
 			autosaveToggleAvailable: p.autosaveToggleAvailable,
+			live: p.live,
 			canUndo: p.canUndo,
 			canRedo: p.canRedo,
 			undoLabel: p.undoLabel,
@@ -70,6 +73,7 @@ export function TitleBar(p: TitleBarProps): React.ReactElement {
 			p.autosaveStatus,
 			p.autosaveEnabled,
 			p.autosaveToggleAvailable,
+			p.live,
 			p.canUndo,
 			p.canRedo,
 			p.undoLabel,

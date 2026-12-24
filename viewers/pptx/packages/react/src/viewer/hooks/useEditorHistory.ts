@@ -18,7 +18,7 @@ import type {
 } from 'pptx-viewer-core';
 import { useRef, useState, useCallback, useEffect } from 'react';
 
-import type { CanvasSize, EditorHistorySnapshot } from '../types';
+import type { CanvasSize, EditorHistorySnapshot, HistoryAuxiliaryMasters } from '../types';
 import { cloneHistorySnapshot, cloneSlide, cloneTemplateElementsBySlideId } from '../utils/clone';
 import { HistoryChangeTracker } from './history-change-tracker';
 import type { RenderedDocument } from './history-change-tracker';
@@ -104,6 +104,17 @@ export interface EditorHistoryInput {
 	setHeaderFooter: (hf: PptxHeaderFooter) => void;
 }
 
+/** The document that `adoptVersion` puts on screen, as far as an undo state records it. */
+export interface AdoptedDocument {
+	slides: PptxSlide[];
+	templateElementsBySlideId: Record<string, PptxElement[]>;
+	sections: PptxSection[];
+	canvasSize: CanvasSize;
+	theme: PptxTheme | undefined;
+	slideMasters: readonly PptxSlideMaster[];
+	auxiliaryMasters: HistoryAuxiliaryMasters;
+}
+
 export interface EditorHistoryResult {
 	/**
 	 * Commit `slides` as one undo step. Pass `nextSlideMasters` when the same commit replaces the
@@ -146,6 +157,19 @@ export interface EditorHistoryResult {
 		map: (snapshot: EditorHistorySnapshot) => EditorHistorySnapshot,
 		install: () => void,
 	) => void;
+	/** Maps every undo state, after recording what is still waiting to be recorded. */
+	rewriteHistory: (map: (snapshot: EditorHistorySnapshot) => EditorHistorySnapshot) => void;
+	/**
+	 * Others changed the document: bring every undo state along with `map` and run `install`, which
+	 * puts `live` on screen. Neither a step nor an edit.
+	 */
+	adoptVersion: (
+		map: (snapshot: EditorHistorySnapshot) => EditorHistorySnapshot,
+		live: AdoptedDocument,
+		install: () => void,
+	) => void;
+	/** How many edits were announced so far, also before a render shows them. */
+	getEditNonce: () => number;
 	/** Route Undo and Redo through a room's history while attached (returns the detach). */
 	attachCollaboration: EditorHistoryController<EditorHistorySnapshot>['attachCollaboration'];
 	/**
@@ -488,6 +512,39 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 		[history, nextEditNonce, slidesRef, tracker],
 	);
 
+	const rewriteHistory = useCallback(
+		(map: (snapshot: EditorHistorySnapshot) => EditorHistorySnapshot): void => {
+			const { document, untracked: blocked } = renderedRef.current;
+			if (!blocked && !trackingHeldRef.current) {
+				tracker.settle(document, slidesRef?.current, editNonceRef.current);
+			}
+			history.rewrite(map);
+		},
+		[history, slidesRef, tracker],
+	);
+	const adoptVersion = useCallback<EditorHistoryResult['adoptVersion']>(
+		(map, live, install): void => {
+			rewriteHistory(map);
+			const recorded = historyTheme(live.theme, live.slideMasters);
+			tracker.adopt(
+				{
+					...live.canvasSize,
+					activeSlideIndex: renderedRef.current.document.activeSlideIndex,
+					slides: live.slides,
+					sections: live.sections,
+					templateElementsBySlideId: live.templateElementsBySlideId,
+					...(recorded ? { theme: recorded } : {}),
+					auxiliaryMasters: live.auxiliaryMasters,
+					slideMasters: live.slideMasters,
+				},
+				nextEditNonce(),
+			);
+			install();
+		},
+		[nextEditNonce, rewriteHistory, tracker],
+	);
+	const getEditNonce = useCallback(() => editNonceRef.current, []);
+
 	const recordSlidesCommit = (
 		nextSlides: PptxSlide[],
 		label?: string,
@@ -534,6 +591,9 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 
 	return {
 		absorbArrival,
+		rewriteHistory,
+		adoptVersion,
+		getEditNonce,
 		commitSlides,
 		recordSlidesCommit,
 		holdTracking,

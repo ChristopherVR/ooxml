@@ -40,7 +40,7 @@ import type {
  * I/O, annotations, recovery, imperative handle, parent callbacks,
  * and keyboard shortcuts into the viewer orchestrator.
  */
-import { useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type { Dispatch, ForwardedRef, RefObject, SetStateAction } from 'react';
 
 import type { PowerPointViewerHandle } from '../types';
@@ -56,6 +56,7 @@ import { useHostFonts } from './useHostFonts';
 import type { IOHandlersResult } from './useIOHandlers';
 import { useIOHandlers } from './useIOHandlers';
 import { useKeyboardShortcutWiring } from './useKeyboardShortcutWiring';
+import type { UseLoadContentResult } from './useLoadContent';
 import { usePointerHandlers } from './usePointerHandlers';
 import { usePowerPointVba } from './usePowerPointVba';
 import type { PresentationSetupResult } from './usePresentationSetup';
@@ -184,6 +185,8 @@ export interface UseViewerIntegrationInput {
 	onSlideCountChange: ((count: number) => void) | undefined;
 	/** The host's `onAutosave`: bytes of each recovery snapshot written. */
 	onAutosave?: ((content: Uint8Array) => void) | undefined;
+	/** What the AutoSave switch does to the live changes of the open file. */
+	setLiveEnabled?: (isEnabled: boolean) => void;
 	/** The host's `onAutosaveStatus`: every autosave lifecycle transition. */
 	onAutosaveStatus?: ((status: ViewerAutosaveStatus) => void) | undefined;
 	/** The host's `onAutosaveRecovery`: a recovery snapshot was offered. */
@@ -238,6 +241,9 @@ export interface ViewerIntegrationResult {
 	 * slides when a local load lands mid-session (see useYjsDocumentSync).
 	 */
 	loadVersion: number;
+	/** See `useLoadContent`: the open deck goes on with a newer version of its file. */
+	adoptVersion: UseLoadContentResult['adoptVersion'];
+	serializeSlides: () => Promise<Uint8Array | null>;
 	/**
 	 * Bumped each time a deck comes on screen. A long deck opens before its load has finished, so
 	 * what starts over with another deck, and must survive the rest of the load, follows this one.
@@ -346,8 +352,10 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 	const [isEncryptedDialogOpen, setIsEncryptedDialogOpen] = useState(false);
 	const [loadVersion, setLoadVersion] = useState(0);
 	const [shownVersion, setShownVersion] = useState(0);
+	const [adoptedVersions, setAdoptedVersions] = useState(0);
 	const {
 		handlerRef,
+		adoptVersion: adoptPackage,
 		serializeSlides,
 		autosaveStatus,
 		releaseDocument,
@@ -392,12 +400,21 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 		// oxlint-disable-next-line react/exhaustive-effect-dependencies -- `loadVersion` is the trigger
 	}, [loadVersion, progressiveDeckRef]);
 
+	const adoptVersion = useCallback<UseLoadContentResult['adoptVersion']>(
+		(version) => {
+			adoptPackage(version);
+			actionSoundHandlerRef.current = version.handler;
+			setAdoptedVersions((count) => count + 1);
+		},
+		[adoptPackage, actionSoundHandlerRef],
+	);
+
 	// ── I/O handlers (export, print, theme, properties) ───────────
 	// Observe another VBA edit even while the dirty flag is already set.
 	const [, refreshVba] = useState(0);
 	const updateElements = useElementUpdateBatch(input);
 	const deckReady = !state.loading && !state.deckLoading && !state.error;
-	usePowerPointVba(state.containerRef, handlerRef, deckReady, loadVersion, {
+	usePowerPointVba(state.containerRef, handlerRef, deckReady, loadVersion + adoptedVersions, {
 		name: () => input.fileName ?? filePath,
 		locale: () => state.containerRef.current?.closest<HTMLElement>('[lang]')?.lang || 'en',
 		readOnly: () => !canEdit,
@@ -508,6 +525,9 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 			(latestHandleRef.current as unknown as Record<PropertyKey, unknown> | null)?.[key],
 	});
 
+	const setLiveEnabledRef = useRef(input.setLiveEnabled);
+	setLiveEnabledRef.current = input.setLiveEnabled;
+
 	// ── Imperative handle ─────────────────────────────────────────
 	useImperativeHandle(
 		ref,
@@ -584,6 +604,7 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 					getSaveRevision: () => saveRevision.getRevision(),
 					getSaveSnapshot: () => saveRevision.snapshot(),
 					acknowledgeSave: (revision: number) => saveRevision.acknowledge(revision),
+					setLiveEnabled: (isEnabled: boolean) => setLiveEnabledRef.current?.(isEnabled),
 					getSelectedElementIds() {
 						return state.effectiveSelectedIds;
 					},
@@ -779,6 +800,8 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 		autosaveStatus,
 		releaseDocument,
 		getChangeSources,
+		adoptVersion,
+		serializeSlides,
 		whenDeckLoaded,
 		recovery,
 		isEncryptedDialogOpen,

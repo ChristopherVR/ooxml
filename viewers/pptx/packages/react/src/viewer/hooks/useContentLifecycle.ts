@@ -22,7 +22,7 @@ import type { ElementOperations } from './useElementOperations';
 import { useFontInjection } from './useFontInjection';
 import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
 import { useLoadContent } from './useLoadContent';
-import type { UseLoadContentInput } from './useLoadContent';
+import type { UseLoadContentInput, UseLoadContentResult } from './useLoadContent';
 import { useSerialize } from './useSerialize';
 import type { SerializeSlides, UseSerializeInput } from './useSerialize';
 import type { ViewerState } from './useViewerState';
@@ -97,6 +97,7 @@ export interface UseContentLifecycleInput {
 
 export interface ContentLifecycleResult {
 	handlerRef: React.RefObject<PptxHandler | null>;
+	adoptVersion: UseLoadContentResult['adoptVersion'];
 	/**
 	 * Serialise for the user: honours "Encrypt with Password". Takes the
 	 * optional output container (`ppsx`/`pptm`/...) so Save As shares it.
@@ -153,7 +154,7 @@ export function useContentLifecycle(input: UseContentLifecycleInput): ContentLif
 	} = input;
 
 	const { progressiveDeckRef, deckLoading } = state;
-	const { handlerRef } = useLoadContent({
+	const { handlerRef, adoptVersion } = useLoadContent({
 		content,
 		earlyOpen: input.earlyOpen && {
 			...input.earlyOpen,
@@ -360,6 +361,7 @@ export function useContentLifecycle(input: UseContentLifecycleInput): ContentLif
 
 	return {
 		handlerRef,
+		adoptVersion,
 		serializeSlides,
 		serializeForRecovery,
 		autosaveStatus,

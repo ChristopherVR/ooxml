@@ -5,6 +5,8 @@ export type {
 	PresenterSessionDeckContext,
 } from 'ooxml-ui/pptx';
 export type { ElementUpdate, ElementUpdateOptions } from 'ooxml-ui/pptx';
+// What `onlivestatus` reports.
+export type { LiveState, LiveStatus } from 'ooxml-ui/pptx';
 export type {
 	ExternalCollaborationSession,
 	ExternalCollaborationSnapshot,

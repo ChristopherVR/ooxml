@@ -8,6 +8,8 @@ export type {
 	PresenterSessionDeckContext,
 } from 'ooxml-ui/pptx';
 export type { ElementUpdate, ElementUpdateOptions } from 'ooxml-ui/pptx';
+// What `onLiveStatus` reports.
+export type { LiveState, LiveStatus } from 'ooxml-ui/pptx';
 // ── React-based PowerPoint viewer/editor ──
 export { PowerPointViewer, getAnimationInitialStyle } from './viewer/PowerPointViewer';
 export type { PowerPointViewerProps, PowerPointViewerHandle } from './viewer/PowerPointViewer';

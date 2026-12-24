@@ -19,6 +19,7 @@ import type {
 	ThemeCatalogEntry,
 	RibbonAddInTab,
 	ToolbarActionId,
+	LiveStatus,
 	ViewerAutosaveStatus,
 	ViewerCustomization,
 	ViewerCustomizationApi,
@@ -416,6 +417,13 @@ export interface PowerPointViewerProps extends ViewportFitOptions {
 	onAutosaveToggle?: (enabled: boolean) => void;
 	/** Fired on every autosave lifecycle transition (`idle`, `saving`, `saved`, `error`). */
 	onAutosaveStatus?: (status: ViewerAutosaveStatus) => void;
+	/**
+	 * Fired as the live changes of the open presentation start, save, receive or stop. A `storage`
+	 * (or a file opened from `fileProviders`) with `live` has them: what others store appears in
+	 * the open presentation, and its edits save themselves, while the title-bar AutoSave switch is
+	 * on. They do not depend on `autosave`.
+	 */
+	onLiveStatus?: (status: LiveStatus) => void;
 	/**
 	 * Fired when a recovery snapshot left by a previous session is found for this deck. The
 	 * built-in recovery prompt is shown as well.

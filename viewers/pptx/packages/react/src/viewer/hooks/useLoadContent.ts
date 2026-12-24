@@ -3,6 +3,7 @@ import type {
 	DeckWebfontProgress,
 	GoogleFontsOption,
 	IncompleteDeckCopy,
+	LiveDeckUpdate,
 	ProgressiveAssets,
 	ProgressiveDeckController,
 	PartialLoadState,
@@ -64,7 +65,7 @@ import { PptxHandler, EncryptedFileError } from 'pptx-viewer-core';
  * Extracts the heavy loading useEffect from PowerPointViewer so the
  * orchestrator stays lean.
  */
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
 import { DEFAULT_CANVAS_HEIGHT, DEFAULT_CANVAS_WIDTH } from '../constants';
 import { useTranslation } from '../i18n/use-translation';
@@ -209,7 +210,13 @@ export interface UseLoadContentInput {
 
 export interface UseLoadContentResult {
 	handlerRef: React.MutableRefObject<PptxHandler | null>;
+	/** The open deck goes on with a newer version of its file, whose package this is. */
+	adoptVersion: (version: AdoptedPackage) => void;
 }
+
+type AdoptedPackage = Pick<LiveDeckUpdate, 'handler' | 'mediaUrls' | 'blobUrls'> & {
+	fields: Pick<LiveDeckUpdate['fields'], 'embeddedFonts'>;
+};
 
 /* ------------------------------------------------------------------ */
 /*  Hook                                                              */
@@ -291,6 +298,7 @@ export function useLoadContent({
 	const renderTokenRef = useRef(0);
 	const contentRef = useRef(content);
 	contentRef.current = content;
+	const adoptVersionRef = useRef<UseLoadContentResult['adoptVersion']>(() => undefined);
 	/** Closes a load whose `content` went away while its deck was already open. */
 	const closeLoadRef = useRef<(() => void) | undefined>(undefined);
 
@@ -484,6 +492,16 @@ export function useLoadContent({
 		});
 		// Releases this deck's embedded fonts from the glyph-outline cache.
 		let releaseOutlineFonts: (() => void) | undefined;
+
+		adoptVersionRef.current = (version) => {
+			handlerRef.current = version.handler;
+			addMedia(version.mediaUrls);
+			loadBlobUrls.push(...version.blobUrls);
+			releaseOutlineFonts?.();
+			releaseOutlineFonts = glyphOutlineFontCache.registerEmbeddedFonts(
+				version.fields.embeddedFonts,
+			);
+		};
 
 		(async () => {
 			try {
@@ -753,5 +771,9 @@ export function useLoadContent({
 	// Declared after the load effect, so it runs after its cleanup on unmount.
 	useEffect(() => () => closeLoadRef.current?.(), []);
 
-	return { handlerRef };
+	const adoptVersion = useCallback(
+		(version: AdoptedPackage) => adoptVersionRef.current(version),
+		[],
+	);
+	return { handlerRef, adoptVersion };
 }
