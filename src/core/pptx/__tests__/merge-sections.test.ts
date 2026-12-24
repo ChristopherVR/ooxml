@@ -9,7 +9,7 @@ import {
 	seededRandom,
 	type EditedFile,
 } from '../../test-support/merge-files';
-import type { MergeSide } from '../../text/merge-overlap';
+import type { MergeOverlap, MergeSide } from '../../text/merge-overlap';
 import { NS } from '../../xml/namespaces';
 import { elements, parseXml } from '../../xml/xml';
 import { PptxHandler } from '../core/PptxHandler';
@@ -88,6 +88,13 @@ const bytesOf = (result: SnapshotMergeResult) => {
 	if (result.status !== 'merged') throw new Error(result.issues.join('\n'));
 	return result.bytes;
 };
+/** The text of every part of a file. */
+async function partsOf(bytes: Uint8Array): Promise<string[][]> {
+	const zip = await JSZip.loadAsync(bytes);
+	return Promise.all(
+		Object.values(zip.files).map(async (file) => [file.name, await file.async('string')]),
+	);
+}
 /** The overlaps of a merge, and what taking one version at all of them gives. */
 async function ask(shows: Shows, side: MergeSide) {
 	const files = await open(shows);
@@ -241,6 +248,91 @@ describe('sections of a merged presentation', () => {
 		}
 	});
 
+	it.each([
+		[
+			'an order of slides',
+			'Intro 1 2 | Body 3 4 | End 5 6',
+			'Intro 1 | Body 2 3 4 | End 5 6',
+			'Intro 2 1 | Body 3 4 | End 6 5',
+			'Section Intro, section Body',
+			'Intro 1 | Body 2 3 4 | End 6 5',
+			'Intro 2 1 | Body 3 4 | End 6 5',
+		],
+		[
+			'an order of sections',
+			'Intro 1 2 | Body 3 | C 5 6 | D 7',
+			'Intro 1 | Body 2 3 | C 5 6 | D 7',
+			'Intro 1 | New 2 | Body 3 | D 7 | C 5 6',
+			'Section New, section Body',
+			'Intro 1 | Body 2 3 | D 7 | C 5 6',
+			'Intro 1 | New 2 | Body 3 | D 7 | C 5 6',
+		],
+		[
+			'a slide in another section',
+			'Intro 1 2 | Body 3 4 | C 5 6 | D 7',
+			'Intro 1 | Body 2 3 4 | C 5 6 | D 7',
+			'Intro 1 2 3 | Body 4 | C 5 | D 6 7',
+			'Section Intro, section Body',
+			'Intro 1 | Body 2 3 4 | C 5 | D 6 7',
+			'Intro 1 2 3 | Body 4 | C 5 | D 6 7',
+		],
+	] as const)(
+		'keeps %s that the question does not name',
+		async (_name, base, one, other, place, first, second) => {
+			// Where only one version has an order that the shows do not say by themselves.
+			const files = [base, one, other].map((own) => [own, own.match(/\d+/gu)!.join(' ')] as const);
+			for (const [shows, sides] of [
+				[files, ['mine', 'theirs']],
+				[
+					[files[0]!, files[2]!, files[1]!],
+					['theirs', 'mine'],
+				],
+			] as const)
+				for (const [side, expected] of [
+					[sides[0]!, first],
+					[sides[1]!, second],
+				] as const) {
+					const { where, sections } = await ask(shows, side as MergeSide);
+					expect(where).toEqual([place]);
+					expect(sections).toBe(expected);
+				}
+		},
+	);
+
+	it('shows a slide that moved by the number it had', async () => {
+		const files = await open([
+			'Intro 1 2 | Body 3 4',
+			'Intro 1 | Body 2 3 4',
+			['Intro 2 1 | Body 3 4', '2 1 3 4'],
+		]);
+		const { overlaps } = (await mergePptxSnapshots(...files)) as { overlaps: MergeOverlap[] };
+		expect(overlaps).toMatchObject([
+			{
+				mine: { text: 'Intro: 1\nBody: 2-4' },
+				theirs: { text: 'Intro: 2, 1\nBody: 3-4' },
+			},
+		]);
+	});
+
+	it('puts a slide that a choice keeps back in its section', async () => {
+		const base = await deck(BASE);
+		const mine = await deck('Intro 1 2 | Body 4');
+		const theirs = await editFile(base, (file) =>
+			named(file.doc('ppt/slides/slide3.xml'), 'cSld')[0]!.setAttribute('name', 'edited'),
+		);
+		for (const [one, other, side] of [
+			[mine, theirs, 'theirs'],
+			[theirs, mine, 'mine'],
+		] as const) {
+			const first = await mergePptxSnapshots(base, one, other);
+			const overlaps = first.status === 'unresolved' ? first.overlaps! : [];
+			expect(overlaps.map(({ where }) => where)).toEqual(['Slide 3']);
+			const choices = { [overlaps[0]!.id]: side };
+			const result = await mergePptxSnapshots(base, one, other, { choices });
+			expect(await sectionsOf(bytesOf(result))).toBe(BASE);
+		}
+	});
+
 	it('takes no sections where the chosen version has none', async () => {
 		const shows = [[undefined, '1 2 3'], 'Intro 1 | Body 2 3', [undefined, '2 1 3']] as const;
 		expect((await ask(shows, 'theirs')).sections).toBe('2 1 3');
@@ -283,7 +375,10 @@ describe('sections of a merged presentation', () => {
 			const files = await open(shows);
 			const first = await mergePptxSnapshots(...files);
 			const again = await mergePptxSnapshots(...files);
-			expect(again).toEqual(first);
+			// The bytes have the time of the merge.
+			expect(again.status).toBe(first.status);
+			if (first.status !== 'merged') expect(again).toEqual(first);
+			else expect(await partsOf(bytesOf(again))).toEqual(await partsOf(first.bytes));
 			if (first.status === 'merged') {
 				const found = await sectionsOf(first.bytes);
 				// Every slide is where the version that moved it has it.

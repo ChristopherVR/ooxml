@@ -2,66 +2,22 @@
 // of the show in one section, in the order of the show. Two versions can each move the border between
 // two sections in a way that does not fit the other: then the merge asks whose sections to take.
 import type { MergeRun } from '../opc/merge-graph';
-import { VERSIONS, allElements, type PartGraph, type Version } from '../opc/merge-refs';
-import { describeOverlap, type MergeOverlapStep } from '../text/merge-overlap';
-import { gather } from '../xml/merge-sequence';
+import { VERSIONS, type PartGraph } from '../opc/merge-refs';
+import { describeOverlap } from '../text/merge-overlap';
 import { elements } from '../xml/xml';
 import { MAIN } from './merge-ids';
-
-interface Section {
-	id: string;
-	name: string;
-	element: Element;
-	slides: string[];
-}
-interface Layout {
-	/** The slides of the show by their ids. */
-	show: string[];
-	sections: Section[];
-	list: Element | undefined;
-}
-/** Slides with the place of a section for each; there is none for a slide that no section names. */
-type Places = ReadonlyMap<string, number>;
-
-const MAX_NAMES = 3;
-/** Stands before the first item of a list; no id has a space. */
-const START = ' ';
-const idOf = (element: Element) => element.getAttribute('id') ?? '';
-const child = (parent: Element | undefined, name: string) =>
-	parent && elements(parent).find(({ localName }) => localName === name);
-
-function readLayout(root: Element): Layout {
-	const list = allElements(root).find(({ localName }) => localName === 'sectionLst');
-	const slides = child(root, 'sldIdLst');
-	return {
-		list,
-		show: (slides ? elements(slides) : []).map(idOf),
-		sections: (list ? elements(list) : [])
-			.filter(({ localName }) => localName === 'section')
-			.map((element) => {
-				const own = child(element, 'sldIdLst');
-				return {
-					element,
-					id: idOf(element),
-					name: element.getAttribute('name') ?? '',
-					slides: (own ? elements(own) : []).map(idOf),
-				};
-			}),
-	};
-}
-const layoutOf = (graph: PartGraph, version: Version): Layout => {
-	const path = graph.path(version, MAIN);
-	return path && graph.versions[version].has(path)
-		? readLayout(graph.versions[version].doc(path).documentElement)
-		: { show: [], sections: [], list: undefined };
-};
-const placesOf = (sections: readonly Pick<Section, 'slides'>[]): Map<string, number> => {
-	const places = new Map<string, number>();
-	sections.forEach(({ slides }, at) => {
-		for (const id of slides) if (!places.has(id)) places.set(id, at);
-	});
-	return places;
-};
+import { arrange, contestedSlides, namedSections, preview } from './merge-section-choice';
+import {
+	type Layout,
+	type Places,
+	type Section,
+	child,
+	idOf,
+	layoutOf,
+	placesOf,
+	readLayout,
+	withOthers,
+} from './merge-section-layout';
 
 /** Whether the sections come in the order of the show; slides without one do not matter. */
 function isInOrder(show: readonly string[], places: Places): boolean {
@@ -164,16 +120,6 @@ function isSameOrder(
 		return before.filter((id) => own.has(id)).join() === next.filter((id) => own.has(id)).join();
 	});
 }
-/** `list` with the items it lacks of `other`, each after the one it follows there. */
-function withOthers(list: readonly string[], other: readonly string[]): string[] {
-	const known = new Set(list);
-	const added = new Map<string, string[]>();
-	let after = START;
-	for (const id of new Set(other))
-		if (known.has(id)) after = id;
-		else gather(added, after, id);
-	return [...(added.get(START) ?? []), ...list.flatMap((id) => [id, ...(added.get(id) ?? [])])];
-}
 const placesIn = (order: readonly string[], sections: readonly Section[]) => {
 	const at = new Map(order.map((id, place) => [id, place]));
 	return new Map(
@@ -182,45 +128,6 @@ const placesIn = (order: readonly string[], sections: readonly Section[]) => {
 		),
 	);
 };
-
-/** The slides of each section by their numbers in the show, such as `Intro: 1-3, 5`. */
-function preview({ show, sections }: Layout): string {
-	const numbers = new Map(show.map((id, at) => [id, at + 1]));
-	return sections
-		.map(({ name, slides }) => {
-			const runs: [number, number][] = [];
-			for (const id of slides) {
-				const number = numbers.get(id);
-				const last = runs.at(-1);
-				if (number === undefined) continue;
-				if (last && last[1] + 1 === number) last[1] = number;
-				else runs.push([number, number]);
-			}
-			const shown = runs.map(([from, to]) => (from === to ? `${from}` : `${from}-${to}`));
-			return `${name}: ${shown.join(', ')}`.trim();
-		})
-		.join('\n');
-}
-
-/** The sections with a slide whose place does not fit that of a slide before it. */
-function placeOf(sections: readonly Section[], show: readonly string[]): MergeOverlapStep[] {
-	const found = new Set<number>();
-	const all = new Map<string, number[]>();
-	sections.forEach(({ slides }, at) => {
-		for (const id of slides) gather(all, id, at);
-	});
-	let last = 0;
-	for (const id of show) {
-		const own = all.get(id) ?? [];
-		if (own.length > 1) for (const at of own) found.add(at);
-		if (own[0] !== undefined && own[0] < last) found.add(own[0]).add(last);
-		last = Math.max(last, ...own);
-	}
-	return [...found]
-		.sort((a, b) => a - b)
-		.slice(0, MAX_NAMES)
-		.map((at) => ({ kind: 'section', name: sections[at]!.name }));
-}
 
 /** Removes the sections with the extension that holds them. */
 function removeList(list: Element): void {
@@ -248,11 +155,16 @@ export function settleSections(root: Element, run: MergeRun): void {
 	const shows = [mine.show, theirs.show];
 
 	const shown = new Set(show);
-	const named = sections.flatMap(({ slides }) => slides.filter((id) => shown.has(id)));
-	const isOnce = new Set(named).size === named.length;
+	const listed = sections.flatMap(({ slides }) => slides.filter((id) => shown.has(id)));
+	const isOnce = new Set(listed).size === listed.length;
 	const places = placesOf(sections);
-	const settle = (order: readonly string[], elementsOf: readonly Element[], own: Places) =>
-		write(root, elementsOf, fit(order, own, new Map()), order);
+	// A slide that came back with a choice about it goes where the version that has it, has it.
+	const homes = homesOf(versions, sections);
+	const settle = (order: readonly string[], elementsOf: readonly Element[], own: Places) => {
+		const at = new Map(elementsOf.map((element, index) => [idOf(element), index]));
+		const wanted = new Map([...homes].map(([id, section]) => [id, at.get(section)!]));
+		write(root, elementsOf, fit(order, own, wanted), order);
+	};
 	const inFile = sections.map(({ element }) => element);
 	if (isOnce) {
 		if (isInOrder(show, places)) return settle(show, inFile, places);
@@ -284,14 +196,15 @@ export function settleSections(root: Element, run: MergeRun): void {
 		}
 	}
 
-	const place = placeOf(sections, show);
+	const contested = contestedSlides(merged);
+	const named = namedSections(merged, [mine, theirs], contested);
 	const side = run.choose(
 		describeOverlap({
 			part: run.shownPath(MAIN),
 			path: 'sections',
-			place,
+			place: [...named.values()].map((name) => ({ kind: 'section', name })),
 			content: versions.map((version) =>
-				version.list ? { text: preview(version), properties: [] } : undefined,
+				version.list ? { text: preview(version, versions[0]!, show), properties: [] } : undefined,
 			),
 			source: versions.map((version) => [
 				version.show,
@@ -303,31 +216,34 @@ export function settleSections(root: Element, run: MergeRun): void {
 	if (!side) return;
 	const [own, other] = side === 'mine' ? [mine, theirs] : [theirs, mine];
 	if (!own.list || !own.sections.length) return removeList(list);
-	// The sections of the chosen version, and what the other added beside them.
 	const byId = new Map(sections.map(({ id, element }) => [id, element]));
-	for (const { id, element } of own.sections)
-		if (!byId.has(id)) byId.set(id, root.ownerDocument.importNode(element, true) as Element);
-	const ids = own.sections.map(({ id }) => id);
-	const order = withOthers(
-		ids,
-		sections.map(({ id }) => id),
-	);
-	const fixed = new Map([...placesIn(order, own.sections)].filter(([id]) => shown.has(id)));
-	const next = isInOrder(show, fixed)
-		? show
-		: withOthers(
-				own.show.filter((id) => shown.has(id)),
-				show,
-			);
-	const found = fit(next, fixed, placesIn(order, other.sections));
-	setShow(next);
-	const ordered = order.map((id) => byId.get(id)!);
-	for (const element of ordered) list.appendChild(element);
-	write(root, ordered, found, next);
-	// A section that only the other version has goes with the slides it had there.
-	const filled = new Set(found.values());
-	order.forEach((id, at) => {
+	for (const { element } of sections) list.removeChild(element);
+	const next: string[] = [];
+	const fixed = new Map<string, number>();
+	const ordered: Element[] = [];
+	for (const { id, slides } of arrange(merged, own, contested, new Set(named.keys()), homes)) {
+		const known = own.sections.find((section) => section.id === id);
+		// A section that only the other version has goes with the slides it had there.
 		const isLeft = other.sections.some((section) => section.id === id && section.slides.length);
-		if (!filled.has(at) && !ids.includes(id) && isLeft) list.removeChild(byId.get(id)!);
-	});
+		if (!slides.length && !(byId.has(id) && (known || !isLeft))) continue;
+		for (const slide of slides) fixed.set(slide, ordered.length);
+		next.push(...slides);
+		const element =
+			byId.get(id) ?? (root.ownerDocument.importNode(known!.element, true) as Element);
+		ordered.push(list.appendChild(element));
+	}
+	setShow(next);
+	write(root, ordered, fixed, next);
+}
+
+/** For the slides that no merged section has: the section, of those left, where a version has each. */
+function homesOf(versions: readonly Layout[], sections: readonly Section[]): Map<string, string> {
+	const [base, mine, theirs] = versions;
+	const places = placesOf(sections);
+	const left = new Set(sections.map(({ id }) => id));
+	const homes = new Map<string, string>();
+	for (const version of [base!, theirs!, mine!])
+		for (const { id, slides } of version.sections)
+			if (left.has(id)) for (const slide of slides) if (!places.has(slide)) homes.set(slide, id);
+	return homes;
 }
