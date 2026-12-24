@@ -26,6 +26,8 @@ import {
 } from './print-layout';
 import { createPageDecorator } from './print-header-footer';
 import { suppressedLineNumberParagraphs } from './print-line-numbers';
+import type { PrintedPageLookup } from './ruler-sync';
+import { printedRulerPage } from './ruler-page';
 
 const RELAYOUT_DELAY_MS = 32;
 
@@ -53,6 +55,8 @@ export interface PrintLayoutController {
 	pageElements(): HTMLElement[];
 	pageSnapshot(index: number): HTMLElement | undefined;
 	ensureBlock(id: string, offset: number): void;
+	/** The page that holds a paragraph, or the page whose header, footer or note is being edited. */
+	pageOf: PrintedPageLookup;
 	revealDrawing(drawing: PrintDrawing): void;
 	/** Increments on every layout pass so dependants (the page navigator) know when to rebuild. */
 	layoutVersion(): number;
@@ -394,6 +398,13 @@ export function createPrintLayoutController(
 		ensureBlock(id, offset) {
 			pinnedPage = pageForBlock?.(id, offset);
 			handle?.showPages(currentPage - 1, pins());
+		},
+		pageOf(id, offset, section) {
+			const index =
+				editorPage ?? (id === undefined ? 0 : (pageForBlock?.(id, offset) ?? pageForBlock?.(id)));
+			const page = index === undefined ? undefined : result?.pages[index];
+			const element = index === undefined ? undefined : pageSheets[index];
+			return page && element && { element, ...printedRulerPage(page, section) };
 		},
 		revealDrawing(drawing) {
 			const { blockId } = drawing;

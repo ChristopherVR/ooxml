@@ -408,26 +408,28 @@
 	font-size: 12px;
 }
 
-/* View > Ruler: placement only; the shared office-ui-ruler draws ticks, margins and markers. */
+/* View > Ruler: placement only (ruler-sync.ts sets the inline margins, over the caret's page); the
+   shared office-ui-ruler draws ticks, margins and markers. The edge is an outline: a border would
+   move the ticks and margins off the page's by its width. */
 .dve-canvas > .dve-ruler {
-	box-sizing: border-box;
 	position: sticky;
 	top: -30px;
 	z-index: 6;
 	flex: none;
 	height: 22px;
 	margin: -30px auto 8px;
-	border: 1px solid var(--line);
+	border: 0;
+	outline: 1px solid var(--line);
+	outline-offset: -1px;
 	pointer-events: none;
 }
-/* In Print Layout a landscape section can be wider than the canvas; centre the ruler inside the
- * same widest-page track as `.dve-print-pages` so it stays aligned with every page. */
-.dve-canvas[data-print-view] > .dve-ruler {
-	margin-left: max(
-		0px,
-		calc((max(100%, var(--dve-max-page-width, 0px)) - var(--dve-ruler-width, 100%)) / 2)
-	);
-	margin-right: 0;
+/* The narrow canvas has less room above the page (document.css). */
+@media (max-width: 650px) {
+	.dve-canvas > .dve-ruler {
+		top: -18px;
+		margin-top: -18px;
+		margin-bottom: 4px;
+	}
 }
 
 /* Forced colours: selected, current and pressed states keep a system highlight. */

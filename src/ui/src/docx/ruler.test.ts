@@ -3,7 +3,7 @@ import { createDocument } from 'ooxml-core/docx';
 import { signedTwips, twips } from 'ooxml-core/units';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createRibbon } from './ribbon';
 import {
 	createRuler,
@@ -12,11 +12,13 @@ import {
 	updateRuler,
 	type RulerGeometry,
 } from './ruler';
+import { printedRulerPage } from './ruler-page';
 import { rulerGeometry, syncRuler } from './ruler-sync';
 import { schema } from './schema';
 import { registerOfficeUi } from '../index';
 
 beforeAll(() => registerOfficeUi());
+afterEach(() => vi.restoreAllMocks());
 
 const geometry = (over: Partial<RulerGeometry> = {}): RulerGeometry => ({
 	pageWidth: 816,
@@ -82,16 +84,89 @@ describe('ruler sync', () => {
 		});
 	});
 
-	it('updates a ruler in the frame and does nothing when there is none', () => {
-		const frame = document.createElement('div');
-		const ribbon = createRibbon();
-		frame.append(ribbon);
-		const view = editor({ indentLeftTwips: 720 });
-		syncRuler(ribbon, view, createDocument());
+	const rect = (element: HTMLElement, left: number, width: number) =>
+		vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(new DOMRect(left, 0, width, 100));
+
+	function surface() {
+		const canvas = document.createElement('main');
+		const paper = document.createElement('div');
 		const ruler = createRuler();
-		frame.append(ruler);
-		syncRuler(ribbon, view, createDocument());
+		canvas.append(ruler, paper);
+		document.body.append(canvas);
+		Object.defineProperty(canvas, 'clientWidth', { value: 700 });
+		canvas.style.paddingLeft = canvas.style.paddingRight = '50px';
+		rect(canvas, 20, 700);
+		return { canvas, paper, ruler, model: createDocument() };
+	}
+
+	it('draws the document page of the continuous surface', () => {
+		const { canvas, paper, ruler, model } = surface();
+		syncRuler({ ruler, paper, view: editor({ indentLeftTwips: 720 }), model });
 		expect(marker(ruler, 'left').style.left).toBe('144px');
+		expect(ruler.style.width).toBe('816px');
+		canvas.remove();
+	});
+
+	it("lies over the caret's printed page, wherever the canvas put and scrolled it", () => {
+		const { canvas, paper, ruler, model } = surface();
+		const element = canvas.appendChild(document.createElement('div'));
+		// A landscape page at half size, 40px left of the canvas's content after scrolling by 90.
+		rect(element, 30, 528);
+		canvas.scrollLeft = 90;
+		paper.style.setProperty('--dve-zoom', '0.5');
+		const page = { element, pageWidth: 1056, marginLeft: 192, marginRight: 48 };
+		const asked: unknown[] = [];
+		let found: typeof page | undefined = page;
+		const sync = () =>
+			syncRuler({
+				ruler,
+				paper,
+				view: editor({}),
+				model,
+				printed: {
+					pageOf: (id, offset, section) => (asked.push([id, offset, section]), found),
+					section: 1,
+				},
+			});
+		sync();
+		expect(asked).toEqual([['p', 0, 1]]);
+		expect(ruler.style.width).toBe('1056px');
+		expect(marker(ruler, 'left').style.left).toBe('192px');
+		expect(marker(ruler, 'right').style.left).toBe('1008px');
+		// (30 - 20 - 50 + 90) / 0.5, and the rest of the 600px content width.
+		expect(ruler.style.marginLeft).toBe('100px');
+		expect(ruler.style.marginRight).toBe('44px');
+		// A paragraph typed a moment ago is not laid out yet: the ruler stays where it is.
+		found = undefined;
+		sync();
+		expect(ruler.style.width).toBe('1056px');
+		canvas.remove();
+	});
+
+	it('uses the margins of a continuous section that shares its page', () => {
+		const column = (xPx: number, widthPx: number, sectionIndex?: number) => ({
+			xPx,
+			widthPx,
+			blocks: [],
+			...(sectionIndex !== undefined && { sectionIndex }),
+		});
+		const page = {
+			index: 0,
+			sectionIndex: 0,
+			pageInSection: 0,
+			widthPx: 816,
+			heightPx: 1056,
+			marginTopPx: 96,
+			marginRightPx: 96,
+			marginBottomPx: 96,
+			marginLeftPx: 96,
+			columns: [column(0, 624, 0), column(-48, 300, 1), column(300, 276, 1)],
+		};
+		const own = { pageWidth: 816, marginLeft: 96, marginRight: 96 };
+		expect(printedRulerPage(page)).toEqual(own);
+		expect(printedRulerPage(page, 0)).toEqual(own);
+		expect(printedRulerPage(page, 1)).toEqual({ pageWidth: 816, marginLeft: 48, marginRight: 144 });
+		expect(printedRulerPage(page, 2)).toEqual(own);
 	});
 
 	it('uses the current section page width and margins and tracks the widest section in Print Layout', () => {

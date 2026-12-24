@@ -966,6 +966,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ### Editing and behaviour
 
+- [ ] **P2** Word's horizontal ruler has no column or table cell bounds, tab stops or draggable margins,
+      and there is no vertical ruler in Print Layout (`src/ui/src/docx/ruler.ts`; the shared
+      `chrome/ruler.ts` can draw a vertical one).
+
 - [ ] **P1** Mail merge: the headless engine (`ooxml-core/docx/mail-merge`,
       `docs/docx/dev/mail-merge.md`) reads CSV, TSV, `.xlsx` and host-supplied recipients, filters
       and sorts them, evaluates MERGEFIELD, NEXT, NEXTIF, SKIPIF, MERGEREC, MERGESEQ, ASK, FILLIN

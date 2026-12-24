@@ -43,6 +43,8 @@ export interface PageControllerHost extends EditorHost {
 	configureRibbon?(): void;
 	refreshEditable?(): void;
 	refreshControls(): void;
+	/** The pages were drawn at another zoom. */
+	zoomed?(): void;
 	/** The author tracked changes are recorded under (Outline's tracked moves). */
 	reviewAuthor?(): string;
 	/** True while a collaboration session shares the body. */
@@ -412,6 +414,7 @@ export class PageController {
 		this.zoom = percent / 100;
 		this.host.paper()?.parentElement?.toggleAttribute('data-multipage', sideBySide);
 		this.refreshPageStyles();
+		this.host.zoomed?.();
 		const toolbar = this.host.toolbar();
 		const select = toolbar && findLocalizedControl<HTMLSelectElement>(toolbar, 'Zoom');
 		if (select && [...select.options].some((option) => option.value === String(percent)))

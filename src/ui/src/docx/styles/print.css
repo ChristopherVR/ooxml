@@ -3,6 +3,8 @@
 	flex-direction: column;
 	align-items: center;
 	gap: 24px;
+	/* As wide as the widest page, so one that is wider than the canvas scrolls into view from its
+	   left edge and narrower pages share its centre line. */
 	width: max-content;
 	min-width: 100%;
 	margin: 0 auto;
@@ -11,6 +13,7 @@
 /* The view wraps the layout's own pages container; zoom the pair once, not twice. */
 .dve-print-pages > .dve-print-pages {
 	zoom: 1;
+	min-width: 0;
 }
 .dve-print-pages[hidden] {
 	display: none;
@@ -251,6 +254,7 @@
 	[data-quick-access-row],
 	.dve-left-out,
 	.dve-ribbon,
+	.dve-ruler,
 	.dve-status,
 	.dve-paste-options,
 	.dve-repeating-add,
@@ -267,6 +271,8 @@
 	.dve-print-pages {
 		gap: 0 !important;
 		zoom: 1 !important;
+		/* Every page starts at the edge of its paper: a wider one must not push the others in. */
+		align-items: flex-start;
 	}
 	.dve-print-page {
 		/* Like Word, page colours are not printed unless asked for. */
@@ -474,7 +480,8 @@ a.dve-link[data-anchor^='_Toc'] {
 	flex-direction: row;
 	flex-wrap: wrap;
 	align-items: flex-start;
-	justify-content: center;
+	justify-content: safe center;
+	width: auto;
 }
 
 /* Layout > Line Numbers: numbers in the left margin, one per printed line. */

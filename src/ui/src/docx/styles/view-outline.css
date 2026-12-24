@@ -2,6 +2,10 @@
 	background: var(--_dve-look-card, var(--surface));
 	padding: clamp(0.75rem, 3vw, 2rem);
 }
+/* Outline has no page to measure, so no ruler, as in Word. */
+[data-document-view='outline'] > .dve-ruler {
+	display: none;
+}
 [data-document-view='outline'] > .dve-paper {
 	width: calc(100% / var(--dve-zoom, 1)) !important;
 	min-height: 0 !important;

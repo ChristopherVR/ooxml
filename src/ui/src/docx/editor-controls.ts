@@ -20,7 +20,6 @@ import { syncShapeFormat } from './shape-format-ribbon';
 import { syncPictureFormat } from './picture-format-ribbon';
 import { syncChartDesign } from './chart-design-ribbon';
 import { tablePropertiesContext } from './table-properties';
-import { syncRuler } from './ruler-sync';
 import { changeAtCursor, hasAnyChange } from './review-commands';
 import { revisionPolicyAllows, type ResolvedWordRevisionPolicy } from './revision-policy';
 import { commentIdsAtSelection, hasCommentAnchors } from './comment-commands';
@@ -150,7 +149,6 @@ export function refreshEditorControls(
 		syncPictureFormat(toolbar, state, view.editable && !readOnly, locale);
 		syncArrange(toolbar, state, view.editable && !readOnly, locale, printLayout);
 		syncChartDesign(toolbar, state, view.editable && !readOnly, model.theme);
-		syncRuler(toolbar, view, model);
 		const trackButton = findLocalizedControl<HTMLButtonElement>(toolbar, 'Track changes');
 		trackButton?.setAttribute('aria-pressed', String(Boolean(model.trackChanges)));
 		const commentsButton = findLocalizedControl<HTMLButtonElement>(toolbar, 'Comments');

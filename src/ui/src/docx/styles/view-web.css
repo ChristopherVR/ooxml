@@ -1,6 +1,11 @@
 .dve-canvas[data-document-view='web'] {
 	padding: 0;
 }
+/* The canvas has no padding here to lift the ruler into. */
+.dve-canvas[data-document-view='web'] > .dve-ruler {
+	top: 0;
+	margin-block: 0;
+}
 [data-document-view='web'] > .dve-paper {
 	width: calc(100% / var(--dve-zoom, 1)) !important;
 	min-height: calc(100% / var(--dve-zoom, 1)) !important;

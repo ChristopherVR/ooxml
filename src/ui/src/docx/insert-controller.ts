@@ -4,7 +4,7 @@ import { openShapePicker } from './shape-picker';
 import { closeRibbonPopover, openListPopover } from './ribbon-popover';
 import { applyParagraphFormat } from './paragraph-format';
 import { createRuler } from './ruler';
-import { syncRuler } from './ruler-sync';
+import { syncRuler, watchRulerSurface, type PrintedPageLookup } from './ruler-sync';
 import { keymap } from 'prosemirror-keymap';
 import { INSERT_LINK_BINDING } from './binding-labels';
 import type { Plugin } from 'prosemirror-state';
@@ -129,6 +129,8 @@ export interface InsertControllerHost {
 	stageMedia?(partName: string, part: PendingMediaPart): void;
 	/** The Print Layout pages, while they are what is on screen, for a picture's preview. */
 	printedPages?(): PrintedPages | undefined;
+	/** Where Print Layout drew a paragraph, while its pages are what is on screen, for the ruler. */
+	printedPage?(): { pageOf: PrintedPageLookup; section?: number } | undefined;
 	/** The bytes of a media part of the document, in this session or loaded (Compress Pictures). */
 	mediaBytes?(partName: string): Uint8Array | undefined;
 	/** The whole document, for a command that also reaches headers, footers, notes and text boxes. */
@@ -168,6 +170,7 @@ export class InsertController {
 	private showMarks = false;
 	private showGridlines = false;
 	private showRuler = false;
+	private unwatchRuler: (() => void) | undefined;
 	private showBookmarks = false;
 	/** File > Options > Enable Live Preview: gallery entries of a picture show on it at once. */
 	livePreview = true;
@@ -619,28 +622,45 @@ export class InsertController {
 	/** The ruler sits above the page in the canvas while View > Ruler is on. */
 	private syncRulerElement(paper: HTMLElement): void {
 		const canvas = paper.parentElement;
-		const existing = canvas?.querySelector('.dve-ruler');
-		if (this.showRuler && canvas && !existing)
+		if (this.showRuler && canvas && !canvas.querySelector('.dve-ruler')) {
 			canvas.insertBefore(
 				createRuler((change) => this.applyRulerChange(change)),
 				paper,
 			);
-		else if (!this.showRuler) existing?.remove();
+			this.unwatchRuler?.();
+			this.unwatchRuler = watchRulerSurface(canvas, () => this.syncRuler());
+		} else if (!this.showRuler) {
+			this.unwatchRuler?.();
+			this.unwatchRuler = undefined;
+			canvas?.querySelector('.dve-ruler')?.remove();
+		}
 		const frame = this.host.toolbar()?.parentElement;
 		const button = frame?.querySelector('[aria-label="Ruler"], [data-localearialabel="Ruler"]');
 		button?.setAttribute('aria-pressed', String(this.showRuler));
+		this.syncRuler();
+	}
+
+	/** Draws the ruler, if View has it on, over the page that holds the caret. */
+	syncRuler(): void {
+		const paper = this.host.paper();
+		const ruler = paper?.parentElement?.querySelector<HTMLElement>('.dve-ruler');
 		const view = this.host.view();
-		const toolbar = this.host.toolbar();
-		if (this.showRuler && view && toolbar) syncRuler(toolbar, view, this.host.model());
+		if (!paper || !ruler || !view) return;
+		syncRuler({
+			ruler,
+			paper,
+			view,
+			model: this.host.model(),
+			printed: this.host.printedPage?.(),
+		});
 	}
 
 	private applyRulerChange(
 		change: Parameters<NonNullable<Parameters<typeof createRuler>[0]>>[0],
 	): void {
 		const view = this.host.view();
-		const toolbar = this.host.toolbar();
 		if (view && Object.keys(change).length) applyParagraphFormat(view, change);
-		if (view && toolbar) syncRuler(toolbar, view, this.host.model());
+		this.syncRuler();
 		focusView(view);
 	}
 

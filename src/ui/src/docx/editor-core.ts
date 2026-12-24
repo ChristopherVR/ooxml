@@ -386,6 +386,15 @@ export class EditorCore {
 						}
 					: undefined;
 			},
+			printedPage: () => {
+				const { printLayout } = this.shell;
+				if (!printLayout || this.pages.viewMode !== 'print') return undefined;
+				const body = this.targetView() === this.view ? this.view : undefined;
+				return {
+					pageOf: printLayout.pageOf,
+					...(body && { section: currentSectionIndex(body, this.model) }),
+				};
+			},
 			stories: {
 				view: () => this.view,
 				model: () => this.model,
@@ -557,6 +566,7 @@ export class EditorCore {
 			configureRibbon: () => applyViewOptions(this),
 			refreshEditable: () => this.view?.setProps({ editable: () => this.canEditBody() }),
 			refreshControls: () => this.refreshControls(),
+			zoomed: () => this.inserts.syncRuler(),
 			reviewAuthor: () => this.reviewAuthor,
 			collaborating: () => this.collab.active,
 			revisionIds: () => this.collab.ids,
@@ -905,6 +915,7 @@ export class EditorCore {
 			this.pages.viewMode === 'print',
 			{ policy: this.viewOptions.customization.revisions, author: this.reviewAuthor },
 		);
+		this.inserts.syncRuler();
 		if (toolbar) syncProofingButtons(toolbar, this.viewOptions.customization.proofing, this.locale);
 		syncInkButton(this);
 		if (toolbar) syncDesignControls(this, toolbar);
