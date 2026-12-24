@@ -3,7 +3,7 @@
 	display: block;
 	flex: none;
 	min-width: 0;
-	border-top: 1px solid var(--line);
+	border-top: 1px solid var(--_office-look-clear, var(--line));
 }
 
 @media (max-width: 760px) {

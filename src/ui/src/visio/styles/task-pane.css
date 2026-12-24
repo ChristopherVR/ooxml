@@ -1,9 +1,9 @@
 /* The right task pane (Shape Data, Layers): the shared office-ui-task-pane, one view at a time. */
 .inspector-pane {
-	flex: 0 0 288px;
-	width: 288px;
+	flex: 0 0 var(--_office-look-pane-width, 288px);
+	width: var(--_office-look-pane-width, 288px);
 	overflow: hidden;
-	border-left: 1px solid var(--_vv-border);
+	border-left: var(--_office-look-card-edge, 1px solid var(--_vv-border));
 	background: var(--_vv-surface);
 	--office-background: var(--_vv-surface);
 	--office-surface: var(--_vv-secondary);
@@ -49,6 +49,7 @@
 /* Status bar: Visio's Page, Width, Height, Angle and language; messages are for screen readers. */
 office-ui-status-bar.status {
 	gap: 18px;
+	border-top-color: var(--_office-look-clear, var(--_vv-border));
 	/* A host may recolour the bar: see the status aliases in theme.ts. */
 	background: var(--_vv-status-bg);
 	color: var(--_vv-status-ink);
@@ -157,10 +158,11 @@ office-ui-status-bar.status .zoom-controls {
 @container visio-workspace (max-width: 760px) {
 	.inspector-pane {
 		position: absolute;
-		inset: 0 0 0 auto;
+		inset: var(--_office-look-gap, 0);
+		left: auto;
 		z-index: 4;
 		width: min(320px, 100%);
-		box-shadow: -8px 0 24px #0002;
+		box-shadow: var(--_office-look-menu-shadow, -8px 0 24px #0002);
 	}
 }
 

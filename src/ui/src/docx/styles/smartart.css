@@ -89,7 +89,7 @@
 	align-self: flex-start;
 	width: 260px;
 	max-width: 40%;
-	margin: 12px 12px 0 0;
+	margin: var(--_office-look-flush, 12px 12px 0 0);
 }
 .dve-smartart-text-pane[hidden] {
 	display: none;

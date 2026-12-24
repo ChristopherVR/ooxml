@@ -155,8 +155,8 @@ office-ui-menu-button[data-active]::part(button) {
 	flex: none;
 	align-items: stretch;
 	min-width: 0;
-	border-top: 1px solid var(--_vv-border);
-	background: var(--_vv-secondary);
+	border-top: var(--_office-look-card-edge, 1px solid var(--_vv-border));
+	background: var(--_vv-look-card, var(--_vv-secondary));
 }
 .page-bar office-ui-menu-button {
 	--office-target-size: 28px;
@@ -173,7 +173,7 @@ office-ui-menu-button[data-active]::part(button) {
 office-ui-status-bar.status {
 	gap: 16px;
 	min-height: 29px;
-	padding: 0 8px 0 12px;
+	padding: 0 var(--_office-look-bar-inset, 8px) 0 var(--_office-look-bar-inset, 12px);
 	font-size: 11px;
 	background: var(--_vv-surface);
 	color: var(--_vv-ink);

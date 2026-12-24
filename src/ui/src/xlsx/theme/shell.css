@@ -31,7 +31,7 @@
 	min-width: 0;
 	flex-direction: column;
 	overflow: hidden;
-	background: var(--surface);
+	background: var(--_xve-look-workspace, var(--surface));
 }
 :focus-visible {
 	outline: 2px solid var(--xve-ring, var(--office-ring));
@@ -75,13 +75,13 @@
 	min-height: 0;
 	min-width: 0;
 	flex-direction: column;
-	background: var(--xve-sheet-bg, var(--office-paper));
+	background: var(--_office-look-clear, var(--xve-sheet-bg, var(--office-paper)));
 }
 .xve-formula-row {
 	flex: none;
 	min-width: 0;
-	border-bottom: 1px solid var(--line);
-	background: var(--surface);
+	border-bottom: var(--_office-look-card-edge, 1px solid var(--line));
+	background: var(--_xve-look-card, var(--surface));
 }
 .xve-grid-host {
 	position: relative;
@@ -114,13 +114,13 @@
 	overflow: auto;
 	box-sizing: border-box;
 	padding: 10px;
-	border-left: 1px solid var(--line);
-	background: var(--surface);
+	border-left: var(--_office-look-card-edge, 1px solid var(--line));
+	background: var(--_xve-look-card, var(--surface));
 }
 .xve-comments-pane,
 .xve-connections-pane,
 .xve-a11y-pane {
-	width: 300px;
+	width: var(--_office-look-pane-width, 300px);
 }
 .xve-connections-pane header,
 .xve-a11y-pane header {
@@ -195,7 +195,7 @@
 	margin-block: 8px;
 }
 .xve-pivot-pane {
-	width: 280px;
+	width: var(--_office-look-pane-width, 280px);
 	display: flex;
 	flex-direction: column;
 	gap: 6px;
@@ -367,7 +367,7 @@
 	display: block;
 	flex: none;
 	min-width: 0;
-	border-top: 1px solid var(--line);
+	border-top: 1px solid var(--_office-look-clear, var(--line));
 }
 .xve-status-stats {
 	margin-inline-end: 10px;

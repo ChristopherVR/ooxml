@@ -5,8 +5,11 @@
 	min-width: 0;
 	box-sizing: border-box;
 	padding: 10px;
-	border-inline-start: var(--office-border-width) solid var(--office-border);
-	background: var(--office-surface);
+	border-inline-start: var(
+		--_office-look-card-edge,
+		var(--office-border-width) solid var(--office-border)
+	);
+	background: var(--_dve-look-card, var(--office-surface));
 	color: var(--office-foreground, var(--ink));
 }
 

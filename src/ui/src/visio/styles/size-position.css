@@ -2,8 +2,8 @@
    strip and rows of label, value and unit. */
 .size-position {
 	position: absolute;
-	left: 16px;
-	bottom: 16px;
+	left: calc(16px + var(--_office-look-gap, 0px));
+	bottom: calc(16px + var(--_office-look-gap, 0px));
 	z-index: 8;
 	display: flex;
 	width: 236px;
@@ -12,8 +12,8 @@
 	overflow: auto;
 	background: var(--_vv-surface);
 	color: var(--_vv-ink);
-	border: 1px solid var(--_vv-border);
-	box-shadow: 0 2px 8px #0002;
+	border: var(--_office-look-card-edge, 1px solid var(--_vv-border));
+	box-shadow: var(--_office-look-menu-shadow, 0 2px 8px #0002);
 	font-size: 12px;
 }
 .size-position[hidden] {
@@ -21,10 +21,10 @@
 }
 /* Anchored to the drawing window, so it clears the Shapes window or its minimised strip. */
 .shapes-pane:not([hidden]) ~ .size-position {
-	left: 248px;
+	left: calc(248px + 2 * var(--_office-look-gap, 0px));
 }
 .shapes-strip:not([hidden]) ~ .size-position {
-	left: 44px;
+	left: calc(44px + 2 * var(--_office-look-gap, 0px));
 }
 @media (max-width: 760px) {
 	.shapes-pane:not([hidden]) ~ .size-position {

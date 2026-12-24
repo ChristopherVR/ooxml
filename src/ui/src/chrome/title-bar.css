@@ -16,8 +16,9 @@
 	width: 100%;
 	height: var(--office-title-bar-height);
 	padding: 0 var(--office-space-2);
-	border-bottom: var(--office-border-width) solid var(--office-title-bar-border);
-	background: var(--office-title-bar-background);
+	border-bottom: var(--office-border-width) solid
+		var(--_office-look-clear, var(--office-title-bar-border));
+	background: var(--_office-look-clear, var(--office-title-bar-background));
 	color: var(--office-title-bar-foreground);
 	font: var(--office-font-size-xs)/var(--office-line-height-tight) var(--office-font);
 	-webkit-user-select: none;
@@ -176,10 +177,10 @@ svg {
 	max-height: var(--office-title-bar-results-max-height);
 	overflow-y: auto;
 	border: var(--office-border-width) solid var(--office-border);
-	border-radius: var(--office-radius-lg);
+	border-radius: var(--_office-look-menu-radius, var(--office-radius-lg));
 	background: var(--office-popover);
 	color: var(--office-popover-foreground);
-	box-shadow: var(--office-shadow-lg);
+	box-shadow: var(--_office-look-menu-shadow, var(--office-shadow-lg));
 }
 .heading {
 	padding: var(--office-space-1-5) var(--office-space-3);

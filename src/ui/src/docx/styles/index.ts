@@ -1,6 +1,7 @@
 import { legacyThemeAliases, legacyThemeBridge } from '../../theme';
 import aliases from './aliases.css?raw';
 import base from './base.css?raw';
+import cards from './cards.css?raw';
 import ribbon from './ribbon.css?raw';
 import ribbonButtons from './ribbon-buttons.css?raw';
 import ribbonGallery from './ribbon-gallery.css?raw';
@@ -36,6 +37,7 @@ export const themeTokenText =
 export const editorStyleText = [
 	themeTokenText,
 	aliases,
+	cards,
 	// Private aliases resolve on the host; legacy compatibility only remaps the inner chrome.
 	legacyThemeBridge('.dve-frame', '--_dve-'),
 	base,

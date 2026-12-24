@@ -202,8 +202,8 @@
 	background: var(--office-popover);
 	color: var(--office-popover-foreground);
 	border: var(--office-border-width) solid var(--office-border);
-	border-radius: var(--office-radius-md);
-	box-shadow: var(--office-shadow);
+	border-radius: var(--_office-look-menu-radius, var(--office-radius-md));
+	box-shadow: var(--_office-look-menu-shadow, var(--office-shadow));
 }
 
 @media (forced-colors: active) {

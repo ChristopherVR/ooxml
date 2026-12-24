@@ -3,8 +3,8 @@
 	flex: none;
 	min-width: 0;
 	flex-direction: column;
-	background: var(--surface);
-	border-bottom: 1px solid var(--line);
+	background: var(--_dve-look-card, var(--surface));
+	border-bottom: var(--_office-look-card-edge, 1px solid var(--line));
 }
 /* The tab row is drawn by the shared office-ui-ribbon; these colour and size it. */
 .dve-ribbon {
@@ -226,7 +226,7 @@
 	max-height: none;
 	overflow: auto;
 	padding: 30px clamp(16px, 5vw, 70px) 60px;
-	background: var(--canvas);
+	background: var(--_dve-look-card, var(--canvas));
 	overscroll-behavior: contain;
 }
 

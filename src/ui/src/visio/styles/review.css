@@ -1,18 +1,24 @@
 /* Review and Process: the Comments pane, the Issues window, Shape Reports and canvas markers. */
 .review-pane {
 	display: flex;
-	flex: 0 0 300px;
+	flex: 0 0 var(--_office-look-pane-width, 300px);
 	flex-direction: column;
-	width: 300px;
+	width: var(--_office-look-pane-width, 300px);
 	min-width: 0;
 	overflow: auto;
-	border-left: 1px solid var(--_vv-border);
-	background: var(--_vv-secondary);
+	border-left: var(--_office-look-card-edge, 1px solid var(--_vv-border));
+	background: var(--_vv-look-card, var(--_vv-secondary));
 }
 .review-pane[hidden] {
 	display: none;
 }
 .comments-pane-host office-ui-comments-pane {
+	/* Flat under the cards look, where its host is the card. */
+	width: var(--_office-look-fill, var(--office-comments-pane-width));
+	border-width: 0;
+	border-inline-start-width: var(--_office-look-flush, var(--office-border-width));
+	border-radius: 0;
+	box-shadow: none;
 	flex: 1;
 	min-height: 0;
 }

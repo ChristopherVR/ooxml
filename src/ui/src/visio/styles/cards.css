@@ -1,0 +1,59 @@
+/* The cards look (look.ts): the ribbon, Shapes window, drawing window, page tabs and task panes
+   float as cards on a workspace background. The look reaches this shadow root as --_office-look-*
+   properties; outside it every value here is the property's initial value, so nothing changes.
+   First in the sheet: each part keeps its own default edge and fill where it is styled. */
+:host {
+	--_vv-look-workspace: var(--_office-look-cards)
+		color-mix(in oklab, var(--_vv-secondary) 55%, var(--_vv-surface));
+	--_vv-look-card: var(--_office-look-cards) var(--_vv-surface);
+}
+.toolbar,
+.shapes-pane,
+.shapes-strip,
+.inspector-pane,
+.review-pane,
+.page-bar,
+.pan-zoom,
+.size-position,
+.external-data,
+.graphic-fields {
+	border: var(--_office-look-card-edge, 0);
+	border-radius: var(--_office-look-surface-radius, 0);
+}
+.toolbar,
+.shapes-pane,
+.shapes-strip,
+.inspector-pane,
+.review-pane,
+.page-bar {
+	box-shadow: var(--_office-look-card-shadow, none);
+}
+.toolbar,
+.page-bar {
+	border-radius: var(--_office-look-toolbar-radius, 0);
+	margin-inline: var(--_office-look-gap, 0);
+}
+.workspace {
+	gap: var(--_office-look-gap, normal);
+	padding: var(--_office-look-gap, 0);
+}
+/* The rulers and the drawing are one card. The drawing measures its own box, so the card's edge is
+   a shadow and never takes a pixel from the page. */
+.canvas-area {
+	overflow: var(--_office-look-clip, visible);
+	border-radius: var(--_office-look-surface-radius, 0);
+	box-shadow: var(--_office-look-canvas-shadow, none);
+	outline: var(--_office-look-canvas-outline, none);
+}
+.page-bar,
+.pan-zoom,
+.external-data,
+.graphic-fields {
+	overflow: var(--_office-look-clip, visible);
+}
+.viewport[tabindex]:focus-visible {
+	outline-offset: var(--_office-look-focus-inset, 2px);
+}
+office-ui-status-bar.status {
+	margin-top: var(--_office-look-status-gap, 0);
+}

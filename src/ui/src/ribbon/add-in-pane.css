@@ -5,6 +5,10 @@
 	min-inline-size: 0;
 	min-block-size: 0;
 	box-sizing: border-box;
+	overflow: var(--_office-look-clip, visible);
+	border: var(--_office-look-card-edge, 0);
+	border-radius: var(--_office-look-surface-radius, 0);
+	box-shadow: var(--_office-look-card-shadow, none);
 }
 .resize {
 	flex: 0 0 8px;

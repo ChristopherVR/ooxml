@@ -6,7 +6,7 @@
 	width: 232px;
 	min-width: 0;
 	overflow: hidden;
-	border-right: 1px solid var(--_vv-border);
+	border-right: var(--_office-look-card-edge, 1px solid var(--_vv-border));
 	background: var(--_vv-surface);
 }
 .shapes-pane .pane-heading {
@@ -194,9 +194,9 @@
 	width: 28px;
 	min-width: 28px;
 	padding: 8px 0;
-	border: 0;
-	border-right: 1px solid var(--_vv-border);
-	border-radius: 0;
+	border: var(--_office-look-card-edge, 0);
+	border-right: var(--_office-look-card-edge, 1px solid var(--_vv-border));
+	border-radius: var(--_office-look-toolbar-radius, 0);
 	background: var(--_vv-secondary);
 	color: var(--_vv-accent-text);
 	font-size: 16px;
@@ -212,13 +212,13 @@
 /* Visio's floating Pan & Zoom window. */
 .pan-zoom {
 	position: absolute;
-	right: 16px;
-	bottom: 16px;
+	right: calc(16px + var(--_office-look-gap, 0px));
+	bottom: calc(16px + var(--_office-look-gap, 0px));
 	z-index: 5;
 	width: 240px;
-	border: 1px solid var(--_vv-border);
+	border: var(--_office-look-card-edge, 1px solid var(--_vv-border));
 	background: var(--_vv-surface);
-	box-shadow: 0 6px 20px rgb(0 0 0 / 18%);
+	box-shadow: var(--_office-look-menu-shadow, 0 6px 20px rgb(0 0 0 / 18%));
 }
 .pan-zoom[hidden] {
 	display: none;

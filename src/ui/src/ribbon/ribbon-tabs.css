@@ -188,6 +188,7 @@ slot[name='actions'] {
 	z-index: 60;
 	border-bottom: var(--office-border-width) solid var(--office-border);
 	background: var(--office-background);
+	border-radius: 0 0 var(--_office-look-toolbar-radius, 0) var(--_office-look-toolbar-radius, 0);
 	box-shadow: var(--office-shadow);
 }
 

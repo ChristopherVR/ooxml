@@ -6,12 +6,12 @@
 }
 .xve-chart-series-pane {
 	box-sizing: border-box;
-	width: 300px;
+	width: var(--_office-look-pane-width, 300px);
 	max-width: 45%;
 	flex: none;
 	overflow: auto;
-	border-left: 1px solid var(--line);
-	background: var(--surface);
+	border-left: var(--_office-look-card-edge, 1px solid var(--line));
+	background: var(--_xve-look-card, var(--surface));
 }
 .xve-chart-series-pane .xve-field {
 	display: grid;
@@ -83,7 +83,7 @@
 	align-self: flex-start;
 	width: 260px;
 	max-width: 40%;
-	margin: 8px;
+	margin: var(--_office-look-flush, 8px);
 }
 .xve-smartart-text-pane[hidden] {
 	display: none;

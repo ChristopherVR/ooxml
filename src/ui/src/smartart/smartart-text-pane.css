@@ -2,13 +2,14 @@
 	display: flex;
 	flex-direction: column;
 	min-width: calc(var(--office-space-6) * 8);
-	border: var(--office-border-width) solid var(--office-border);
-	border-radius: var(--office-radius);
+	border: var(--_office-look-card-edge, var(--office-border-width) solid var(--office-border));
+	border-radius: var(--_office-look-surface-radius, var(--office-radius));
+	overflow: var(--_office-look-clip, visible);
 	background: var(--office-background);
 	color: var(--office-foreground);
 	font-family: var(--office-font);
 	font-size: var(--office-font-size);
-	box-shadow: var(--office-shadow);
+	box-shadow: var(--_office-look-card-shadow, var(--office-shadow));
 }
 [hidden] {
 	display: none !important;

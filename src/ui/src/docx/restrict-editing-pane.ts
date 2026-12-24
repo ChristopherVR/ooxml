@@ -41,7 +41,7 @@ const TYPES = [
 	['forms', 'Filling in forms'],
 ] as const;
 
-const STYLE = `.dve-restrict-pane{flex:0 0 300px;min-width:0;max-width:40vw;display:flex;flex-direction:column;overflow:auto;background:var(--surface,#fff);border-left:1px solid var(--line,#ddd);font:13px/1.4 'Segoe UI',sans-serif;color:var(--ink,#222)}
+const STYLE = `.dve-restrict-pane{flex:0 0 var(--_office-look-pane-width,300px);min-width:0;max-width:40vw;display:flex;flex-direction:column;overflow:auto;background:var(--_dve-look-card,var(--surface,#fff));border-left:var(--_office-look-card-edge,1px solid var(--line,#ddd));font:13px/1.4 'Segoe UI',sans-serif;color:var(--ink,#222)}
 .dve-restrict-pane[hidden]{display:none}.dve-restrict-head{display:flex;justify-content:space-between;align-items:center;padding:12px}.dve-restrict-head button{border:0;background:none;color:inherit;font-size:20px;cursor:pointer}.dve-restrict-body{padding:0 12px 12px;display:flex;flex-direction:column;gap:8px}.dve-restrict-body fieldset{border:0;border-top:1px solid var(--line,#ddd);margin:0;padding:8px 0;display:flex;flex-direction:column;gap:6px}.dve-restrict-body legend{font-weight:600;padding:0 4px 0 0}.dve-restrict-body label{display:flex;flex-direction:column;gap:2px}.dve-restrict-body label.dve-dialog-check{flex-direction:row;align-items:center;gap:6px}.dve-restrict-body p{margin:0;color:var(--muted,#666)}.dve-restrict-people{display:flex;flex-direction:column;gap:6px;max-height:180px;overflow:auto;overflow-wrap:anywhere}.dve-restrict-actions{display:flex;gap:8px;flex-wrap:wrap}`;
 
 const EVERYONE: ExceptionFor = { group: 'everyone' };

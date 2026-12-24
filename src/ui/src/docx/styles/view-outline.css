@@ -1,5 +1,5 @@
 .dve-canvas[data-document-view='outline'] {
-	background: var(--surface);
+	background: var(--_dve-look-card, var(--surface));
 	padding: clamp(0.75rem, 3vw, 2rem);
 }
 [data-document-view='outline'] > .dve-paper {

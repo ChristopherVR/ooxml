@@ -1,0 +1,53 @@
+/* The cards look (look.ts): the ribbon, Find bar, navigation panes, page area and task panes float
+   as cards on a workspace background. The look reaches this shadow root as --_office-look-*
+   properties; outside it every value here is the property's initial value, so nothing changes.
+   First in the sheet: each part keeps its own default edge and fill where it is styled. */
+:host {
+	--_dve-look-card: var(--_office-look-cards) var(--chrome);
+	--_dve-look-workspace: var(--_office-look-cards)
+		color-mix(in oklab, var(--canvas) 55%, var(--chrome));
+}
+.dve-ribbon,
+.dve-search-panel,
+.dve-pages-rail,
+.dve-heading-rail,
+.dve-styles-pane,
+.dve-selection-pane,
+.dve-chart-format-pane,
+.dve-restrict-pane {
+	border: var(--_office-look-card-edge, 0);
+	border-radius: var(--_office-look-surface-radius, 0);
+	box-shadow: var(--_office-look-card-shadow, none);
+}
+.dve-ribbon,
+.dve-search-panel {
+	border-radius: var(--_office-look-toolbar-radius, 0);
+	margin-inline: var(--_office-look-gap, 0);
+}
+.dve-search-panel {
+	margin-top: var(--_office-look-gap, 0);
+}
+/* Rails that scroll inside themselves clip their head and list to the card's corners. */
+.dve-pages-rail,
+.dve-heading-rail {
+	overflow: var(--_office-look-clip, visible);
+}
+.dve-body {
+	gap: var(--_office-look-gap, normal);
+	padding: var(--_office-look-gap, 0) var(--_office-look-gap, 0) 0;
+}
+.dve-canvas {
+	border-radius: var(--_office-look-surface-radius, 0);
+	box-shadow: var(--_office-look-canvas-shadow, none);
+	outline: var(--_office-look-canvas-outline, none);
+}
+.dve-status {
+	margin-top: var(--_office-look-status-gap, 0);
+}
+/* Full screen and Read Mode show the document alone: no cards around it. */
+.dve-frame[data-focus-view],
+.dve-frame:has([data-document-view='read']) {
+	--_office-look-gap: 0px;
+	--_office-look-surface-radius: 0px;
+	--_office-look-canvas-shadow: none;
+}

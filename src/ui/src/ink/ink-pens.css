@@ -89,10 +89,10 @@
 	overflow: auto;
 	padding: 8px;
 	border: var(--office-border-width) solid var(--office-border);
-	border-radius: var(--office-radius-md);
+	border-radius: var(--_office-look-menu-radius, var(--office-radius-md));
 	background: var(--office-popover);
 	color: var(--office-popover-foreground);
-	box-shadow: var(--office-shadow-lg);
+	box-shadow: var(--_office-look-menu-shadow, var(--office-shadow-lg));
 }
 .menu[hidden] {
 	display: none;

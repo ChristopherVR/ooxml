@@ -1,0 +1,54 @@
+/* The cards look (look.ts): the ribbon, formula bar, grid with its sheet tabs, and task panes float
+   as cards on a workspace background. The look reaches this shadow root as --_office-look-*
+   properties; outside it every value here is the property's initial value, so nothing changes.
+   First in the sheet: each part keeps its own default edge and fill where it is styled. */
+:host {
+	--_xve-look-card: var(--_office-look-cards) var(--chrome);
+	--_xve-look-workspace: var(--_office-look-cards)
+		color-mix(in oklab, var(--xve-secondary, var(--office-surface)) 55%, var(--chrome));
+}
+.xve-ribbon,
+.xve-formula-row,
+.xve-comments-pane,
+.xve-pivot-pane,
+.xve-selection-pane,
+.xve-connections-pane,
+.xve-a11y-pane,
+.xve-chart-series-pane {
+	border: var(--_office-look-card-edge, 0);
+	border-radius: var(--_office-look-surface-radius, 0);
+	box-shadow: var(--_office-look-card-shadow, none);
+}
+.xve-ribbon,
+.xve-formula-row {
+	border-radius: var(--_office-look-toolbar-radius, 0);
+}
+.xve-ribbon {
+	margin-inline: var(--_office-look-gap, 0);
+}
+.xve-formula-row {
+	margin-bottom: var(--_office-look-gap, 0);
+}
+.xve-canvas-row {
+	gap: var(--_office-look-gap, normal);
+	padding: var(--_office-look-gap, 0) var(--_office-look-gap, 0) 0;
+}
+/* The grid and its sheet tabs are one card. The grid measures its own box, so its edge is a shadow
+   and never takes a pixel from the cells. */
+.xve-grid-host {
+	border-radius: var(--_office-look-surface-radius, 0) var(--_office-look-surface-radius, 0) 0 0;
+	box-shadow: var(--_office-look-canvas-shadow, none);
+	outline: var(--_office-look-canvas-outline, none);
+}
+.xve-tabs-row {
+	overflow: var(--_office-look-clip, visible);
+	border-radius: 0 0 var(--_office-look-surface-radius, 0) var(--_office-look-surface-radius, 0);
+	box-shadow: var(--_office-look-canvas-shadow, none);
+	outline: var(--_office-look-canvas-outline, none);
+}
+.xve-empty {
+	border-radius: var(--_office-look-surface-radius, 0);
+}
+.xve-status {
+	margin-top: var(--_office-look-status-gap, 0);
+}

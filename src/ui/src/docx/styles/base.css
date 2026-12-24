@@ -18,7 +18,7 @@
 	flex-direction: column;
 	overflow: hidden;
 	border: 1px solid var(--line);
-	background: var(--surface);
+	background: var(--_dve-look-workspace, var(--surface));
 	box-shadow: 0 2px 8px #20212420;
 }
 /* Keyboard focus ring for every interactive part of the chrome. */

@@ -5,9 +5,9 @@
 	box-sizing: border-box;
 	padding: 4px;
 	border: 1px solid var(--line);
-	border-radius: 6px;
+	border-radius: var(--_office-look-menu-radius, 6px);
 	background: var(--xve-popover, var(--office-popover));
-	box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
+	box-shadow: var(--_office-look-menu-shadow, 0 6px 20px rgb(0 0 0 / 0.18));
 	color: var(--xve-popover-foreground, var(--office-popover-foreground));
 	font: var(--office-font-size-sm, 12px)/var(--office-line-height, 1.4)
 		var(--xve-font, var(--office-font, system-ui, sans-serif));

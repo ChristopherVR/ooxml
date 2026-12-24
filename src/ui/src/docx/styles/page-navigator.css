@@ -10,8 +10,8 @@
 	width: min(156px, 25%);
 	container: page-thumbnails / inline-size;
 	min-height: 0;
-	border-right: 1px solid var(--line);
-	background: var(--surface);
+	border-right: var(--_office-look-card-edge, 1px solid var(--line));
+	background: var(--_dve-look-card, var(--surface));
 	color: var(--ink);
 }
 .dve-pages-rail[hidden] {
@@ -76,7 +76,7 @@
 	gap: 3px;
 	padding: 4px;
 	border: 2px solid transparent;
-	border-radius: var(--dve-radius, var(--office-radius, 4px));
+	border-radius: var(--_office-look-control-radius, var(--dve-radius, var(--office-radius, 4px)));
 	cursor: pointer;
 }
 .dve-page-thumb:hover {

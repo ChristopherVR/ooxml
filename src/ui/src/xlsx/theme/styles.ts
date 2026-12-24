@@ -1,4 +1,5 @@
 import { legacyThemeAliases, legacyThemeBridge } from '../../theme-bridge';
+import cards from './cards.css?raw';
 import shell from './shell.css?raw';
 import ribbon from './ribbon.css?raw';
 import ribbonParity from './ribbon-parity.css?raw';
@@ -21,6 +22,7 @@ export const editorStyleText = withTokens(
 	[
 		themeTokenText,
 		legacyThemeBridge('.xve-frame', '--xlsx-theme-'),
+		cards,
 		shell,
 		ribbon,
 		ribbonParity,

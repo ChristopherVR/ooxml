@@ -40,7 +40,7 @@ export interface SearchPanelHandle {
 }
 
 const styleText = `
-	.dve-search-panel{display:flex;align-items:end;flex-wrap:wrap;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line,#ddd);background:var(--surface,#fff);color:var(--ink,#222);font:12px/1.35 'Segoe UI',Arial,sans-serif}
+	.dve-search-panel{display:flex;align-items:end;flex-wrap:wrap;gap:8px;padding:9px 12px;border-bottom:var(--_office-look-card-edge,1px solid var(--line,#ddd));background:var(--_dve-look-card,var(--surface,#fff));color:var(--ink,#222);font:12px/1.35 'Segoe UI',Arial,sans-serif}
 	.dve-search-panel[hidden]{display:none}
 	.dve-search-panel label{display:flex;flex-direction:column;gap:3px;color:var(--muted,#666)}
 	.dve-search-panel label[hidden]{display:none}
