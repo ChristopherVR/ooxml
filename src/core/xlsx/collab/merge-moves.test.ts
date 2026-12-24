@@ -63,7 +63,13 @@ const width =
 		sheetOf(book).columns.push({ min: col, max: col, width: size, customWidth: true });
 
 /** Merges both ways round, which must agree, and gives the merged workbook or none. */
-async function merge(start: Edit, mine: Edit, theirs: Edit): Promise<Workbook | undefined> {
+async function merge(
+	start: Edit,
+	mine: Edit,
+	theirs: Edit,
+	/** Cells that one version filled after everything else, which stay whatever is chosen. */
+	appended: readonly string[] = [],
+): Promise<Workbook | undefined> {
 	const book = createWorkbook();
 	start(book);
 	const base = await saveXlsx(book);
@@ -81,8 +87,50 @@ async function merge(start: Edit, mine: Edit, theirs: Edit): Promise<Workbook | 
 	expect(results[1]!.status).toBe(results[0]!.status);
 	const [result] = results;
 	if (result!.status === 'merged') return loadXlsx(result!.bytes);
-	expect(result).not.toHaveProperty('overlaps');
+	await expectChoices([base, a!, b!], appended);
 	return undefined;
+}
+
+/** Every value and formula, note, row height, link and name of the first sheet, by its place. */
+function contents(book: Workbook): string[] {
+	const sheet = sheetOf(book);
+	const out: string[] = [];
+	for (const [row, cells] of sheet.rows)
+		for (const [col, cell] of cells)
+			if (cell.formula !== undefined || cell.value !== null)
+				out.push(`${row},${col}: ${cell.formula ?? String(cell.value)}`);
+	for (const { address, text } of sheet.comments)
+		out.push(`${address.row},${address.col}! ${text}`);
+	for (const { range } of sheet.hyperlinks) out.push(`link ${JSON.stringify(range)}`);
+	for (const range of sheet.merges) out.push(`merge ${JSON.stringify(range)}`);
+	for (const { name, formula } of book.definedNames) out.push(`${name}=${formula}`);
+	for (const other of book.sheets.slice(1))
+		for (const [row, cells] of other.rows)
+			for (const [col, cell] of cells)
+				out.push(`${other.name} ${row},${col}: ${cell.formula ?? ''}`);
+	return out.sort();
+}
+
+/**
+ * Each side of the overlaps leads to a file. The moved lines with all that depends on them are one
+ * decision, so with nothing else in the versions the result is that version as it was.
+ */
+async function expectChoices(
+	files: readonly [Uint8Array, Uint8Array, Uint8Array],
+	appended: readonly string[],
+) {
+	const result = await mergeWorkbookSnapshots(...files);
+	const overlaps = result.status === 'unresolved' ? result.overlaps : undefined;
+	expect(overlaps, JSON.stringify(result)).toBeDefined();
+	expect(overlaps!.map(({ place }) => place.at(-1)!.kind)).not.toContain('document');
+	for (const [at, side] of (['mine', 'theirs'] as const).entries()) {
+		const choices = Object.fromEntries(overlaps!.map(({ id }) => [id, side]));
+		const chosen = await mergeWorkbookSnapshots(...files, { choices });
+		if (chosen.status !== 'merged') throw new Error(JSON.stringify(chosen));
+		expect(contents(await loadXlsx(chosen.bytes)), side).toEqual(
+			[...new Set([...contents(await loadXlsx(files[at + 1]!)), ...appended])].sort(),
+		);
+	}
 }
 const values = (book: Workbook | undefined, row: number, cols = 4) => {
 	expect(book, 'merged').toBeDefined();
@@ -251,8 +299,9 @@ describe('merging a change to rows and columns that the other version moved', ()
 			},
 			type(1, 1, 'for the tall row'),
 		],
-	])('asks when %s', async (_what, start, move, edit) => {
-		expect(await merge(start, move, edit)).toBeUndefined();
+	])('asks when %s', async (what, start, move, edit) => {
+		const appended = what === 'only sizes show the shift' ? ['4,0: 1'] : [];
+		expect(await merge(start, move, edit, appended)).toBeUndefined();
 	});
 
 	it('asks when a formula of another sheet or a defined name refers to a moved row', async () => {

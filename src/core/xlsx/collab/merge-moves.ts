@@ -1,23 +1,22 @@
 // Changes of one saved version to content that the other version moved. The merge goes by address, so
 // a value, format, note, size or reference for a row that is elsewhere now would land at another item.
 import { snapshotEqual } from '../../collab/merge-values';
-import { formatAddress, parseAddress, quoteSheetName } from '../address';
+import { parseAddress } from '../address';
 import type { Worksheet } from '../model';
 import { parseRowKey, parseSpanKey } from './lines';
+import { parseKey, type VersionEntries } from './merge-entries';
 import { type LineValue, movedSpan, replacedLines, type Span } from './merge-lines';
-import { contentOf, type WorkbookVersion } from './merge-overlaps';
 import { differences, placesIn, references, type Touch } from './merge-places';
-import { childMap, isRecord, sharedWorkbook } from './schema';
-import { sheetEntries } from './sheets';
+import { isRecord } from './schema';
 
 type Lines = Map<number, unknown>;
+type Versions = readonly [VersionEntries, VersionEntries, VersionEntries];
 interface SheetVersion {
 	name: string;
 	sheet: Worksheet;
-	/** What each address has: its cell, its note and what the shared maps do not hold of it. */
+	/** What each address has: its cell and its note. */
 	cells: Map<string, unknown>;
 	notes: Map<string, unknown>;
-	extras: Map<string, unknown>;
 	rows: Lines;
 	cols: Lines;
 }
@@ -44,33 +43,37 @@ const NOT_PLACES = new Set([
 	'windowViews',
 ]);
 
-function readSheets({ book, doc, residual }: WorkbookVersion): Map<string, SheetVersion> {
-	const byId = new Map(book.sheets.map((sheet) => [sheet.sheetId, sheet]));
+/** What a cell holds without its format, or the text of a note, to look for it elsewhere. */
+export function contentOf(entry: unknown): string | undefined {
+	if (!isRecord(entry)) return undefined;
+	if (typeof entry.f === 'string') return `=${entry.f}`;
+	const value = entry.v ?? entry.text;
+	return value === undefined || value === null || value === ''
+		? undefined
+		: `${typeof value} ${String(value)}`;
+}
+
+function readSheets({ sheets, entries }: VersionEntries): Map<string, SheetVersion> {
 	const out = new Map<string, SheetVersion>();
-	for (const { key, name, map, sheetId } of sheetEntries(sharedWorkbook(doc).sheets)) {
-		const sheet = byId.get(sheetId);
-		if (!sheet) continue;
-		const cols: Lines = new Map();
-		for (const [span, entry] of childMap(map, 'cols') ?? []) {
-			const [min, max] = parseSpanKey(span) ?? [0, -1];
-			for (let col = min; col <= max; col++) cols.set(col, entry);
-		}
-		const rows: Lines = new Map();
-		for (const [row, entry] of childMap(map, 'rows') ?? []) rows.set(parseRowKey(row) ?? -1, entry);
-		out.set(key, {
-			name,
+	for (const [id, { sheet }] of sheets)
+		out.set(id, {
+			name: sheet.name,
 			sheet,
-			cells: new Map(childMap(map, 'cells') ?? []),
-			notes: new Map(sheet.comments.map((note) => [formatAddress(note.address), note])),
-			extras: new Map(
-				Object.entries(residual.sheets[key]?.cells ?? {}).map(([at, extra]) => {
-					const [row = 0, col = 0] = at.split(',').map(Number);
-					return [formatAddress({ row, col }), extra];
-				}),
-			),
-			rows,
-			cols,
+			cells: new Map(),
+			notes: new Map(),
+			rows: new Map(),
+			cols: new Map(),
 		});
+	for (const [key, entry] of entries) {
+		const { id, kind, name } = parseKey(key);
+		const own = out.get(id);
+		if (!own) continue;
+		if (kind === 'cells' || kind === 'notes') own[kind].set(name, entry);
+		else if (kind === 'rows') own.rows.set(parseRowKey(name) ?? -1, entry);
+		else if (kind === 'cols') {
+			const [min, max] = parseSpanKey(name) ?? [0, -1];
+			for (let col = min; col <= max; col++) own.cols.set(col, entry);
+		}
 	}
 	return out;
 }
@@ -79,7 +82,7 @@ const union = <K>(...maps: ReadonlyMap<K, unknown>[]) =>
 	new Set(maps.flatMap((m) => [...m.keys()]));
 
 /** The rows and columns of a sheet that `own` moved. */
-function movesOf(base: SheetVersion, own: SheetVersion, defaultStyle: unknown): SheetMoves {
+function movesOf(base: SheetVersion, own: SheetVersion): SheetMoves {
 	const found: Record<'rows' | 'cols', LineValue[]> = { rows: [], cols: [] };
 	const add = (
 		row: number,
@@ -94,7 +97,7 @@ function movesOf(base: SheetVersion, own: SheetVersion, defaultStyle: unknown): 
 	};
 	const styleOf = (entry: unknown) => {
 		const style = isRecord(entry) ? entry.s : undefined;
-		return typeof style === 'string' && style !== defaultStyle ? style : undefined;
+		return typeof style === 'string' ? style : undefined;
 	};
 	const places = [...union(base.cells, own.cells, base.notes, own.notes)]
 		.flatMap((key) => {
@@ -142,7 +145,7 @@ function isHit(touch: Touch, axis: 'rows' | 'cols', moves: SheetMoves, own: Shee
 
 /** Everything in the workbook that a version changed. */
 function touches(
-	versions: readonly [WorkbookVersion, WorkbookVersion, WorkbookVersion],
+	versions: Versions,
 	sheets: readonly Map<string, SheetVersion>[],
 	ownIndex: 1 | 2,
 ): Touch[] {
@@ -154,7 +157,7 @@ function touches(
 		const { name } = now;
 		const [old, theirs] = [before.get(key), other.get(key)];
 		const compare = <K>(
-			kind: 'cells' | 'notes' | 'extras' | 'rows' | 'cols',
+			kind: 'cells' | 'notes' | 'rows' | 'cols',
 			found: (key: K, value: unknown, how: Pick<Touch, 'isShared' | 'isSame'>) => void,
 		) => {
 			const [a, b, c] = [old, now, theirs].map(
@@ -169,7 +172,7 @@ function touches(
 					});
 			}
 		};
-		for (const kind of ['cells', 'notes', 'extras'] as const)
+		for (const kind of ['cells', 'notes'] as const)
 			compare<string>(kind, (address, entry, how) => {
 				const at = parseAddress(address);
 				if (!at) return;
@@ -201,23 +204,43 @@ function touches(
 	return out;
 }
 
-/** An issue for each sheet where one version changed something at a row or column the other moved. */
-export function movedChanges(
-	versions: readonly [WorkbookVersion, WorkbookVersion, WorkbookVersion],
-): string[] {
+/** The rows or columns that hold other items in one version, where the other changed some. */
+export interface MovedBlock {
+	sheet: string;
+	rows?: Span;
+	cols?: Span;
+}
+
+const joined = (a: Span | undefined, b: Span): Span =>
+	a ? [Math.min(a[0], b[0]), Math.max(a[1], b[1])] : b;
+const wholeSpan = ({ span, replaced }: LineMoves): Span | undefined => {
+	let whole = span;
+	for (const line of replaced) whole = joined(whole, [line, line]);
+	return whole;
+};
+
+export interface Moves {
+	/** Where a merge by address would put a change at another item. */
+	blocks: MovedBlock[];
+	/** Every sheet in which a version moved something. */
+	sheets: ReadonlySet<string>;
+}
+
+export function movedBlocks(versions: Versions): Moves {
 	const sheets = versions.map(readSheets);
-	const defaultStyle = sharedWorkbook(versions[0].doc).meta.get('defaultStyle');
-	const issues = new Set<string>();
+	const blocks = new Map<string, MovedBlock>();
+	const moved = new Set<string>();
 	const found = ([1, 2] as const).map((index) => {
 		const moves = new Map<string, SheetMoves>();
 		for (const [key, own] of sheets[index]!) {
 			const base = sheets[0]!.get(key);
-			if (base) moves.set(key, movesOf(base, own, defaultStyle));
+			if (base) moves.set(key, movesOf(base, own));
 		}
 		return moves;
 	});
 	for (const [index, moves] of found.entries()) {
 		const isMoved = ({ span, replaced }: LineMoves) => !!span || replaced.size > 0;
+		for (const [key, { rows, cols }] of moves) if (isMoved(rows) || isMoved(cols)) moved.add(key);
 		if (![...moves.values()].some(({ rows, cols }) => isMoved(rows) || isMoved(cols))) continue;
 		const other = index === 0 ? 2 : 1;
 		const changes = new Map<string, Touch[]>();
@@ -228,17 +251,26 @@ export function movedChanges(
 			else changes.set(name, [touch]);
 		}
 		for (const [key, own] of moves) {
-			// A reference names the sheet as its own version does.
 			const name = sheets[other]!.get(key)?.name;
 			const theirs = found[1 - index]!.get(key);
 			if (name === undefined || !theirs) continue;
-			const isWrong = (touch: Touch) =>
-				isHit(touch, 'rows', own, theirs) || isHit(touch, 'cols', own, theirs);
-			if (changes.get(name.toLowerCase())?.some(isWrong))
-				issues.add(
-					`One version changed content that the other version moved in ${quoteSheetName(name)}.`,
-				);
+			const list = changes.get(name.toLowerCase()) ?? [];
+			for (const axis of ['rows', 'cols'] as const) {
+				const span = wholeSpan(own[axis]);
+				if (!span || !list.some((touch) => isHit(touch, axis, own, theirs))) continue;
+				const block = blocks.get(key) ?? { sheet: key };
+				block[axis] = joined(block[axis], span);
+				blocks.set(key, block);
+			}
 		}
 	}
-	return [...issues];
+	// Lines that the other version moved too go with the same decision.
+	for (const block of blocks.values())
+		for (const axis of ['rows', 'cols'] as const)
+			for (const moves of block[axis] ? found : []) {
+				const own = moves.get(block.sheet);
+				const span = own && wholeSpan(own[axis]);
+				if (span) block[axis] = joined(block[axis], span);
+			}
+	return { blocks: [...blocks.values()], sheets: moved };
 }

@@ -1,34 +1,44 @@
-import * as Y from 'yjs';
-import { LEFT_OUT_MESSAGE } from '../../collab/refusal';
-import { decodeXmlPartText } from '../../xml/decode';
-import { mergeXmlThreeWay } from '../../xml/merge-three-way';
-import type { PartMergeInput, PartMergeResult } from '../../opc/merge-snapshots';
-import { mergeSnapshotMaps, mergeSnapshotValue, snapshotEqual } from '../../collab/merge-values';
+import { sha256 } from '../../digest/sha256';
 import {
-	mergeOpcSnapshots,
 	unchangedBranch,
 	type SnapshotMergeOptions,
 	type SnapshotMergeResult,
 } from '../../opc/merge-snapshots';
+import { macroMergeIssue } from '../../opc/vba-merge';
 import { readShownVba } from '../../opc/vba-sign';
-import { offerChoices, type MergeChoices } from '../../text/merge-overlap';
-import { copyProjectBindings, requiresMacroCopy } from '../document-modules';
-import { rememberProjectSource } from '../vba-source';
-import { loadXlsx } from '../read/load';
-import { readZipPackage, SourceIndex } from '../read/package';
-import { saveXlsx } from '../write/save';
-import { readSharedWorkbook, writeSharedWorkbook } from './adapter';
-import { movedChanges } from './merge-moves';
-import { workbookOverlaps } from './merge-overlaps';
 import {
-	applyWorkbookResidual,
-	stripFormulaCaches,
-	unsupportedSourceChanges,
-	workbookResidual,
-} from './merge-residual';
-import { BOOK } from './schema';
+	chosenSide,
+	describeOverlap,
+	type MergeChoices,
+	type MergeOverlap,
+	type MergeSide,
+	offerChoices,
+	overlapId,
+	type OverlapLevel,
+} from '../../text/merge-overlap';
+import { copyProjectBindings, requiresMacroCopy } from '../document-modules';
+import type { Workbook } from '../model';
+import { loadXlsx } from '../read/load';
+import { saveXlsx } from '../write/save';
+import { rememberProjectSource } from '../vba-source';
+import { PackageAssembly, type VersionList } from './merge-assemble';
+import { buildWorkbook } from './merge-build';
+import type { MergeContext } from './merge-bundles';
+import { newProblems } from './merge-checks';
+import { type Entries, parseKey, readEntries, type StyleTable } from './merge-entries';
+import { restoreStoredResults } from './merge-formulas';
+import { movedBlocks, type Moves } from './merge-moves';
+import { isOrderOpen, mergeOrder, ORDER } from './merge-order';
+import type { MergePackage, Three } from './merge-package';
+import { type NameConflict, prepareVersions, SignedPackageError } from './merge-prepare';
+import { MentionIndex } from './merge-refs';
+import { showEntries } from './merge-show';
+import { type Unit, unitsOf } from './merge-units';
+import { changedEntries, mergeEntries, type ThreeEntries } from './merge-walk';
 
 const detached = 'The merge would detach Excel macro content.';
+const UNREADABLE = 'The XLSX snapshots could not be safely parsed or combined.';
+const LEVELS: readonly OverlapLevel[] = ['fine', 'block', 'part'];
 
 /** Even when there are no concurrent edits, unchanged VBA bytes can have lost
  * their host sheet. Check the revision against the original module bindings. */
@@ -39,208 +49,315 @@ async function checkBindings(base: Uint8Array, revision: Uint8Array): Promise<st
 	return requiresMacroCopy(changed) ? detached : undefined;
 }
 
-/** Preserve the workbook XML used as the writer's template. Window and revision settings
- * live only there, and choosing one branch for the entire part loses independent changes. */
-function mergeWorkbookPart(part: PartMergeInput): PartMergeResult {
-	if (!part.base || !part.local || !part.remote)
-		return { status: 'unresolved', issues: ['The workbook part was removed or replaced.'] };
-	const result = mergeXmlThreeWay(
-		decodeXmlPartText(part.base, true),
-		decodeXmlPartText(part.local, true),
-		decodeXmlPartText(part.remote, true),
-		{
-			keyElement(element, parent) {
-				if (parent.localName === 'sheets' && element.localName === 'sheet')
-					return element.getAttribute('sheetId') ?? undefined;
-				if (parent.localName === 'definedNames' && element.localName === 'definedName')
-					return JSON.stringify([
-						element.getAttribute('localSheetId'),
-						element.getAttribute('name'),
-					]);
-				if (element.localName === 'ext') return element.getAttribute('uri') ?? undefined;
-				return undefined;
-			},
-			allowPositional: (parent) => parent.localName === 'bookViews',
-		},
-	);
-	return result.status === 'merged'
-		? { status: 'merged', bytes: new TextEncoder().encode(result.xml) }
-		: result;
+/** The three versions made comparable, with everything in which they differ. */
+interface Prepared {
+	context: MergeContext;
+	entries: ThreeEntries;
+	versions: VersionList;
+	styles: StyleTable;
+	moves: Moves;
+	isOrderOpen: boolean;
+	names: { conflict: NameConflict; overlap: MergeOverlap }[];
+	units: Map<OverlapLevel, { unit: Unit; overlap: MergeOverlap }[]>;
 }
 
-/**
- * Reconciles saved XLSX files by logical sheet/cell/style identity using a common Yjs baseline.
- * This is a three-way merge of snapshots, not recovery of missing collaboration operations.
- * Cells are matched by address, so a change to content that the other version moved (inserted, deleted
- * or sorted rows or columns) is unresolved, never applied to what is at that address now.
- * Arrays outside the stable mapping and changes to the same field remain unresolved. When cells,
- * notes, rows and columns are all that overlaps, the result lists them; pass `choices` for all of
- * them to settle it.
- */
-export function mergeWorkbookSnapshots(
-	base: Uint8Array,
-	local: Uint8Array,
-	remote: Uint8Array,
-	options: SnapshotMergeOptions = {},
-): Promise<SnapshotMergeResult> {
-	return offerChoices((choices) => mergeOnce(base, local, remote, choices), options.choices);
-}
+const nameOverlap = ({ sheetId, names }: NameConflict): MergeOverlap =>
+	describeOverlap({
+		part: `sheet/${sheetId}/name`,
+		path: 'name',
+		place: [
+			{ kind: 'sheet', name: names[0] },
+			{ kind: 'settings', name: 'name' },
+		],
+		content: names.map((text) => ({ text, properties: [] })),
+		source: names,
+	});
 
-async function mergeOnce(
-	base: Uint8Array,
-	local: Uint8Array,
-	remote: Uint8Array,
-	choices: MergeChoices | undefined,
-): Promise<SnapshotMergeResult> {
-	const docs: Y.Doc[] = [];
-	try {
-		const existing = await unchangedBranch(base, local, remote, checkBindings);
-		if (existing) return existing;
-		const books = await Promise.all([base, local, remote].map((bytes) => loadXlsx(bytes)));
-		const baseline = books[0]!,
-			left = books[1]!,
-			right = books[2]!;
-		const issues = unsupportedSourceChanges(books);
-		if (
-			!snapshotEqual(baseline.styles[0], left.styles[0]) ||
-			!snapshotEqual(baseline.styles[0], right.styles[0])
-		)
-			issues.push('Changing the default workbook style cannot be reconciled from saved snapshots.');
-		const seed = new Y.Doc();
-		docs.push(seed);
-		writeSharedWorkbook(seed, baseline);
-		const localDoc = new Y.Doc(),
-			remoteDoc = new Y.Doc();
-		docs.push(localDoc, remoteDoc);
-		for (const doc of [localDoc, remoteDoc]) Y.applyUpdate(doc, Y.encodeStateAsUpdate(seed));
-		writeSharedWorkbook(localDoc, left);
-		writeSharedWorkbook(remoteDoc, right);
-		const versions = [
-			{ book: baseline, doc: seed, residual: workbookResidual(baseline, seed) },
-			{ book: left, doc: localDoc, residual: workbookResidual(left, localDoc) },
-			{ book: right, doc: remoteDoc, residual: workbookResidual(right, remoteDoc) },
-		] as const;
-		const { overlaps, cells, notes } = workbookOverlaps(versions, choices);
-		const residue = mergeSnapshotValue(
-			versions[0].residual,
-			versions[1].residual,
-			versions[2].residual,
-			'workbook',
-			issues,
-			notes,
-		) as ReturnType<typeof workbookResidual>;
-		const formulas = [seed, localDoc, remoteDoc].map(stripFormulaCaches).some(Boolean);
-		issues.push(...movedChanges(versions));
-		// Workbook settings are reconciled with the residual, where save stamps are not edits.
-		const maps = [...seed.share.keys()].filter((key) => key !== BOOK);
-		const merged = mergeSnapshotMaps(seed, localDoc, remoteDoc, maps, cells);
-		docs.push(merged.doc);
-		issues.push(...merged.issues);
-		if (issues.length) return overlaps.unresolved(issues);
-		const mainParts = new Set<string>();
-		const stringParts = new Set<string>();
-		const paths = new Set(
-			books.flatMap((book) => {
-				const source = book.source && new SourceIndex(book.source.parts);
-				const main = source?.workbookPart();
-				if (main) mainParts.add(main);
-				return [...(source?.parts.keys() ?? [])].filter((path) => {
-					const type = source?.contentType(path) ?? '';
-					if (type.endsWith('.sharedStrings+xml')) stringParts.add(path);
-					return (
-						path === main ||
-						/spreadsheetml\.(?:worksheet|styles|sharedStrings|comments|table|drawing|chart)\+xml$/u.test(
-							type,
-						)
-					);
-				});
-			}),
-		);
-		if (mainParts.size !== 1)
-			return { status: 'unresolved', issues: ['The workbook main part changed location.'] };
-		const opaque = await mergeOpcSnapshots(base, local, remote, {
-			mergePart(part) {
-				if (mainParts.has(part.path)) return mergeWorkbookPart(part);
-				if (paths.has(part.path) && part.local && part.remote)
-					return { status: 'merged', bytes: part.remote };
-				// A version that cleared its last text has no string table. The save writes the texts of
-				// the chosen cells into a new one.
-				if (choices && stringParts.has(part.path)) return { status: 'merged', bytes: undefined };
+const unresolved = (issues: readonly string[]): SnapshotMergeResult => ({
+	status: 'unresolved',
+	issues,
+});
+
+/** One merge of three files. A choice runs it again, so what the files hold is read once. */
+class WorkbookMerge {
+	private readonly prepared = new Map<string, Promise<Prepared>>();
+
+	constructor(private readonly files: Three<Uint8Array>) {}
+
+	private prepare(choices: MergeChoices | undefined): Promise<Prepared> {
+		// The sides of the sheet names decide how both files are read.
+		const known = this.prepared.get(this.nameKey(choices));
+		if (known) return known;
+		const next = this.read(choices);
+		// The names in conflict are the same whatever is chosen, so the key can follow from them.
+		return next.then((prepared) => {
+			this.conflicts ??= prepared.names.map(({ overlap }) => overlap.id);
+			this.prepared.set(this.nameKey(choices), Promise.resolve(prepared));
+			return prepared;
+		});
+	}
+
+	private conflicts: string[] | undefined;
+	private nameKey(choices: MergeChoices | undefined): string {
+		if (!this.conflicts) return 'unknown';
+		return this.conflicts.map((id) => chosenSide(choices, id) ?? 'theirs').join();
+	}
+
+	private async read(choices: MergeChoices | undefined): Promise<Prepared> {
+		const { versions: read, conflicts } = await prepareVersions(this.files, (conflict) => {
+			const side = chosenSide(choices, nameOverlap(conflict).id);
+			return conflict.names[side === 'mine' ? 1 : 2];
+		});
+		const { versions, styles } = readEntries(read);
+		const entries = versions.map((own) => own.entries) as unknown as ThreeEntries;
+		const changes = changedEntries(entries);
+		const bySheet = new Map<string, string[]>();
+		for (const key of changes.keys()) {
+			const { scope, id } = parseKey(key);
+			const sheet = scope === 'book' ? '' : id;
+			const list = bySheet.get(sheet);
+			if (list) list.push(key);
+			else bySheet.set(sheet, [key]);
+		}
+		const context: MergeContext = {
+			versions,
+			entries,
+			changes,
+			bySheet,
+			mentions: new MentionIndex(versions),
+			sheetIds: [...new Set(versions.flatMap(({ order }) => order))],
+		};
+		return {
+			context,
+			entries,
+			versions,
+			styles,
+			moves: movedBlocks(versions),
+			isOrderOpen: isOrderOpen(ordersOf(versions)),
+			names: conflicts.map((conflict) => ({ conflict, overlap: nameOverlap(conflict) })),
+			units: new Map(),
+		};
+	}
+
+	/** The units of a level with their overlaps. */
+	private unitsAt(prepared: Prepared, level: OverlapLevel) {
+		const known = prepared.units.get(level);
+		if (known) return known;
+		const { context, entries, versions, styles, moves } = prepared;
+		const units = unitsOf(context, moves, level, prepared.isOrderOpen).map((unit) => {
+			const names = (own: (typeof versions)[number]) =>
+				own.order.map((id) => own.sheets.get(id)!.sheet.name);
+			const isOrder = unit.keys[0] === ORDER;
+			const [first] = unit.keys;
+			return {
+				unit,
+				overlap: describeOverlap({
+					part: first ?? '',
+					path: `${level} ${unit.keys.length}`,
+					place: unit.place,
+					content: isOrder
+						? versions.map((own) => ({ text: names(own).join(', '), properties: [] }))
+						: versions.map((own) => showEntries(own, unit.keys, styles)),
+					source: isOrder
+						? versions.map(names)
+						: entries.map((own) => overlapId(...unit.keys.flatMap((key) => [key, own.get(key)]))),
+				}),
+			};
+		});
+		prepared.units.set(level, units);
+		return units;
+	}
+
+	/** Only the smallest level that the choices are for and larger ones: smaller units were refused. */
+	async levels(choices: MergeChoices | undefined): Promise<readonly OverlapLevel[]> {
+		if (!choices || !Object.keys(choices).length) return LEVELS;
+		if (chosenSide(choices, this.document().id)) return ['part'];
+		const prepared = await this.prepare(choices);
+		const isBlock =
+			!this.unitsAt(prepared, 'fine').some(({ overlap }) => chosenSide(choices, overlap.id)) &&
+			this.unitsAt(prepared, 'block').some(({ overlap }) => chosenSide(choices, overlap.id));
+		return isBlock ? LEVELS.slice(1) : LEVELS;
+	}
+
+	private whole: MergeOverlap | undefined;
+	/** The whole file, for what no smaller choice settles. */
+	private document(): MergeOverlap {
+		return (this.whole ??= describeOverlap({
+			part: '',
+			path: 'document',
+			place: [{ kind: 'document' }],
+			content: this.files.map(() => ({ text: '', properties: [] })),
+			source: this.files.map((bytes) => overlapId(...sha256(bytes))),
+		}));
+	}
+
+	async run(choices: MergeChoices | undefined, level: OverlapLevel): Promise<SnapshotMergeResult> {
+		const [base, mine, theirs] = this.files;
+		if (level === 'part') {
+			const overlap = this.document();
+			const side = chosenSide(choices, overlap.id);
+			if (!side)
 				return {
 					status: 'unresolved',
-					issues: [`Unmapped package part changed concurrently: ${part.path}.`],
+					issues: ['The changes of both versions cannot be combined.'],
+					overlaps: [overlap],
 				};
-			},
-		});
-		if (opaque.status === 'unresolved') return opaque;
-		const workbook = readSharedWorkbook(merged.doc, baseline);
-		if (workbook.warnings.includes(LEFT_OUT_MESSAGE))
-			return { status: 'unresolved', issues: ['Some workbook edits could not be represented.'] };
-		applyWorkbookResidual(workbook, merged.doc, residue);
-		for (const key of ['modified', 'lastModifiedBy'] as const) {
-			const value = right.properties[key];
-			if (value === undefined) delete workbook.properties[key];
-			else workbook.properties[key] = value;
+			const bytes = side === 'mine' ? mine : theirs;
+			const issue = await macroMergeIssue(base, mine, theirs, bytes, checkBindings);
+			return issue ? unresolved([issue]) : { status: 'merged', bytes: Uint8Array.from(bytes) };
 		}
-		const { parts, archive } = await readZipPackage(opaque.bytes);
-		workbook.source = archive ? { parts, archive } : { parts };
-		const reserved = new Set(books.flatMap((book) => book.source?.preservedSlicerCacheIds ?? []));
-		if (reserved.size) workbook.source.preservedSlicerCacheIds = [...reserved];
-		// The macros are described from the merged package, whose parts the save writes, never from
-		// the snapshot the model's residual came from; and a project is trusted only when that
-		// snapshot trusted it too, so a merge never makes runnable what neither side declared.
-		const source = new SourceIndex(parts);
-		const book = source.workbookPart();
-		const { vba } = book
-			? await readShownVba(
-					{
-						mainPart: book,
-						mainType: source.contentType(book),
-						declaredTypes: [
-							...source.contentTypes.defaults.values(),
-							...source.contentTypes.overrides.values(),
-						],
-						relationships: source.rels(book).values(),
-						root: source.rels('').values(),
-						names: parts.keys(),
-					},
-					(opc) => opc.mapPackageReader(parts),
-					'workbook',
-				)
-			: {};
-		if (!vba) delete workbook.vba;
-		else if (!vba.trusted || !workbook.vba?.trusted) workbook.vba = { ...vba, trusted: false };
-		else workbook.vba = vba;
-		rememberProjectSource(workbook, source);
-		if (formulas) {
-			const { restoreStoredResults } = await import('./merge-formulas');
-			restoreStoredResults(
-				workbook,
-				merged.doc,
-				[
-					[baseline, seed],
-					[left, localDoc],
-					[right, remoteDoc],
-				],
-				issues,
-			);
-			if (issues.length) return { status: 'unresolved', issues };
+		const prepared = await this.prepare(choices);
+		const { context, entries } = prepared;
+		const units = this.unitsAt(prepared, level);
+		const issues: string[] = [];
+		const decided = new Map<string, MergeSide>();
+		for (const { conflict, overlap } of prepared.names)
+			if (!chosenSide(choices, overlap.id))
+				issues.push(`Both versions renamed the sheet ${conflict.names[0]}.`);
+		for (const { unit, overlap } of units) {
+			const side = chosenSide(choices, overlap.id);
+			if (side) for (const key of unit.keys) decided.set(key, side);
+			else issues.push(...unit.issues);
+		}
+		if (issues.length)
+			return {
+				status: 'unresolved',
+				issues: [...new Set(issues)],
+				overlaps: [...prepared.names, ...units].map(({ overlap }) => overlap),
+			};
+		const { merged, issues: open } = mergeEntries(entries, context.changes, decided);
+		if (open.length) return unresolved(open);
+		return this.write(prepared, merged, decided.get(ORDER));
+	}
+
+	private async write(
+		{ versions, styles }: Prepared,
+		merged: Entries,
+		orderSide: MergeSide | undefined,
+	): Promise<SnapshotMergeResult> {
+		const kept = new Set(
+			[...merged.keys()].flatMap((key) => {
+				const { scope, id, kind } = parseKey(key);
+				return scope === 'sheet' && kind === 'self' ? [id] : [];
+			}),
+		);
+		for (const key of [...merged.keys()]) {
+			const { scope, id } = parseKey(key);
+			if (scope !== 'book' && id && !kept.has(id)) merged.delete(key);
+		}
+		const order = mergeOrder(ordersOf(versions), orderSide, kept);
+		const workbook = buildWorkbook(versions, merged, order, styles);
+		const books = versions.map(({ book }) => book);
+		const problems = newProblems(workbook, books);
+		if (problems.length) return unresolved(problems);
+		const assembly = new PackageAssembly(versions, merged);
+		const own = assembly.build(order.map((id, at) => ({ id, name: workbook.sheets[at]!.name })));
+		if (assembly.clashes.length) return unresolved(assembly.clashes);
+		await this.attach(workbook, own, books);
+		const issues: string[] = [];
+		if (workbook.sheets.some(hasFormula)) {
+			restoreStoredResults(workbook, books, issues);
+			if (issues.length) return unresolved(issues);
 			workbook.valuesStale = true;
 			workbook.fullCalcOnLoad = true;
 		}
-		if (requiresMacroCopy(workbook)) return { status: 'unresolved', issues: [detached] };
+		if (requiresMacroCopy(workbook)) return unresolved([detached]);
 		const bytes = await saveXlsx(workbook);
-		if (books.some((book) => book.vba || book.hasCustomRibbon || book.format !== 'xlsx')) {
-			const { preservedOfficeExtension } = await import('../../opc/vba-edit-apply');
-			await preservedOfficeExtension(opaque.bytes, bytes);
+		const [base, mine, theirs] = this.files;
+		const issue = await macroMergeIssue(base, mine, theirs, bytes, checkBindings);
+		return issue ? unresolved([issue]) : { status: 'merged', bytes };
+	}
+
+	/** Connects the model to the package it is saved with. */
+	private async attach(workbook: Workbook, own: MergePackage, books: readonly Workbook[]) {
+		const { parts, source } = own;
+		workbook.source = { parts };
+		const reserved = new Set(books.flatMap((book) => book.source?.preservedSlicerCacheIds ?? []));
+		if (reserved.size) workbook.source.preservedSlicerCacheIds = [...reserved];
+		copyProjectBindings(books[0]!, workbook);
+		// The macros are described from the merged package, whose parts the save writes; and a project
+		// is trusted only when the first version trusted it too, so a merge never makes runnable what
+		// neither side declared.
+		const { vba } = await readShownVba(
+			{
+				mainPart: own.main,
+				mainType: source.contentType(own.main),
+				declaredTypes: [
+					...source.contentTypes.defaults.values(),
+					...source.contentTypes.overrides.values(),
+				],
+				relationships: source.rels(own.main).values(),
+				root: source.rels('').values(),
+				names: parts.keys(),
+			},
+			(opc) => opc.mapPackageReader(parts),
+			'workbook',
+		);
+		if (vba)
+			workbook.vba = vba.trusted && books[0]!.vba?.trusted ? vba : { ...vba, trusted: false };
+		rememberProjectSource(workbook, source);
+	}
+
+	/**
+	 * SEAM (macros and custom ribbon): what both versions changed there differently has no choice yet.
+	 * The shared unit choice of `opc/merge-snapshots` belongs here; the entries are `book/macros` and
+	 * `book/ribbon`, and `unitsOf` would offer them like any other group of parts once this returns
+	 * nothing.
+	 */
+	async macroConflict(): Promise<string | undefined> {
+		const { context, versions } = await this.prepare(undefined);
+		for (const key of ['book/macros', 'book/ribbon']) {
+			if (context.changes.get(key) !== 'both') continue;
+			const [part] = versions.flatMap(({ bookRoles }) => [
+				...(bookRoles.get(key.slice('book/'.length))?.parts ?? []),
+			]);
+			return `Unmapped package part changed concurrently: ${part ?? key}.`;
 		}
-		return { status: 'merged', bytes };
-	} catch {
-		return {
-			status: 'unresolved',
-			issues: ['The XLSX snapshots could not be safely parsed or combined.'],
-		};
-	} finally {
-		for (const doc of docs) doc.destroy();
+		return undefined;
+	}
+}
+
+const ordersOf = (versions: VersionList) =>
+	versions.map(({ order }) => order) as unknown as Parameters<typeof isOrderOpen>[0];
+const hasFormula = ({ rows }: Workbook['sheets'][number]) =>
+	[...rows.values()].some((cells) =>
+		[...cells.values()].some(({ formula }) => formula !== undefined),
+	);
+
+/**
+ * Reconciles saved XLSX files entry by entry: cells, rules, names, tables, and drawings, PivotTables
+ * and other groups of parts. This is a three-way merge of snapshots, not recovery of missing
+ * collaboration operations. Cells are matched by address, so a change to content that the other
+ * version moved (inserted, deleted or sorted rows or columns) is never applied to what is at that
+ * address now. Everything that needs a decision is in the `overlaps` of the result, in the
+ * smallest units that are safe together; pass `choices` for all of them to settle it.
+ */
+export async function mergeWorkbookSnapshots(
+	base: Uint8Array,
+	local: Uint8Array,
+	remote: Uint8Array,
+	{ choices }: SnapshotMergeOptions = {},
+): Promise<SnapshotMergeResult> {
+	try {
+		const existing = await unchangedBranch(base, local, remote, checkBindings);
+		if (existing) return existing;
+		const merge = new WorkbookMerge([base, local, remote]);
+		// Damaged macro relationships, another file format and signatures concern the file as a whole.
+		const issue =
+			(await macroMergeIssue(base, remote, remote, remote)) ??
+			(await macroMergeIssue(base, local, local, local)) ??
+			(await merge.macroConflict());
+		if (issue) return unresolved([issue]);
+		return await offerChoices(
+			(own, level) => merge.run(own, level).catch(() => unresolved([UNREADABLE])),
+			choices,
+			await merge.levels(choices),
+		);
+	} catch (error) {
+		return unresolved([
+			error instanceof SignedPackageError
+				? 'Signed packages require explicit signature handling before merging.'
+				: UNREADABLE,
+		]);
 	}
 }
