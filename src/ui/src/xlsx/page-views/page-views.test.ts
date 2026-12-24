@@ -160,6 +160,15 @@ describe('Page Layout view', () => {
 		expect(empty.ctx.root.querySelector('.xpl-blank')!.textContent).toBe('Click to add data');
 	});
 
+	it('does not ask for data on an empty sheet of a read-only workbook', async () => {
+		const { ctx } = setup(createWorkbook());
+		ctx.setReadOnly(true);
+		setViewMode(ctx, 'pageLayout');
+		await frame();
+		expect(ctx.root.querySelector('.xpl-page')).not.toBeNull();
+		expect(ctx.root.querySelector('.xpl-blank')).toBeNull();
+	});
+
 	it('saves the cell or the header being edited when the view is left', async () => {
 		const wb = filled();
 		const { ctx } = setup(wb);

@@ -110,7 +110,7 @@ export function createPageLayoutView(
 		if (!node || !workbook || !layout || filled.has(page.number)) return;
 		filled.add(page.number);
 		const content = node.querySelector<HTMLElement>('.xpl-content')!;
-		if (page.blank) {
+		if (page.blank && !ctx.readOnly()) {
 			const blank = el(doc, 'div', 'xpl-blank');
 			blank.textContent = ctx.t('Click to add data');
 			content.append(blank);

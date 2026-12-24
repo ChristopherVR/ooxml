@@ -38,7 +38,8 @@ export function openPrintPreview(ctx: EditorContext): Promise<undefined> {
 		count: layout.pages.length,
 	});
 	const controls = ctx.host.ownerDocument.createElement('div');
-	controls.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap';
+	controls.style.cssText =
+		'display:flex;align-items:center;gap:8px;flex-wrap:wrap;-webkit-user-select:none;user-select:none';
 	controls.append(previous, next, count, zoom);
 	const update = () => {
 		previous.disabled = page <= 1;
