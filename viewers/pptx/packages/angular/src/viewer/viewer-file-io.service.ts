@@ -38,6 +38,7 @@ import {
 	createSaveRevisionController,
 	resolveCloudDocumentView,
 	deliverPresentationResult,
+	isSaveCancelled,
 	isCleanAfterSave,
 	savedPresentationRevision,
 	exportDeckJson,
@@ -112,6 +113,11 @@ interface FileIOHost {
 	readonly dialog?: DeckReplacementOptions['dialog'];
 	/** File > New or Open could not read or create the presentation. */
 	readonly onOpenError?: (message: string) => void;
+	/** The slide on screen, and how to show one. */
+	readonly activeSlide?: () => number;
+	readonly goToSlide?: (index: number) => void;
+	/** Whether a collaboration room owns the slides. */
+	readonly isShared?: () => boolean;
 }
 
 @Injectable()
@@ -137,6 +143,16 @@ export class ViewerFileIOService {
 		},
 		dialog: () => this.host?.dialog?.() ?? { t: (key) => key },
 		onError: (message) => this.host?.onOpenError?.(message),
+		stored: {
+			load: (bytes) => this.contentOverride.set(bytes),
+			slide: () => this.host?.activeSlide?.() ?? 0,
+			goTo: (index) => this.host?.goToSlide?.(index),
+			isShared: () => this.host?.isShared?.() ?? false,
+			documents: {
+				savedAs: (fileName) => this.cloudDocument.savedAs(fileName),
+				track: (serialize) => this.cloudDocument.track(serialize),
+			},
+		},
 	});
 
 	/** The last presentation File > New opened like a file: nothing for Protected View to protect. */
@@ -340,6 +356,7 @@ export class ViewerFileIOService {
 		try {
 			await this.writeSave(format, reason);
 		} catch (error) {
+			if (isSaveCancelled(error)) return;
 			console.error(`[PowerPointViewer] Save as .${format} failed:`, error);
 			this.requireHost().onSaveError?.(error);
 		}
@@ -360,7 +377,9 @@ export class ViewerFileIOService {
 			: await this.loader.saveSlides(this.loader.slides(), targetFormat, undefined, intent);
 		const savedFormat = presentationSavedFormat(bytes, format);
 		const fileName = savedPresentationFileName(sourceName, savedFormat);
-		const result = await deliverPresentationResult({
+		const isEdited = () =>
+			!!host.changeSources && !isCleanAfterSave(revision, host.changeSources());
+		await deliverPresentationResult({
 			storage,
 			bytes,
 			format: savedFormat,
@@ -369,16 +388,18 @@ export class ViewerFileIOService {
 			reason,
 			notify: host.onSaveNotice,
 			download: (name, kind) => this.exportSvc.savePresentation(bytes, name, kind),
+			open: {
+				deck: this.replacement,
+				isEdited,
+				saved: (stored) => {
+					host.emitContentChange(stored);
+					// The host may have edited in its handler.
+					if (isEdited()) return;
+					if (host.changeSources) host.markSaved?.();
+					host.afterSuccessfulSave(savedFormat);
+				},
+			},
 		});
-		if (
-			result.keepOriginal ||
-			(host.changeSources && !isCleanAfterSave(revision, host.changeSources()))
-		)
-			return;
-		host.emitContentChange(bytes);
-		if (host.changeSources && !isCleanAfterSave(revision, host.changeSources())) return;
-		if (host.changeSources) host.markSaved?.();
-		host.afterSuccessfulSave(savedFormat);
 	}
 
 	async saveAsPptx(): Promise<void> {

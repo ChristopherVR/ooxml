@@ -50,6 +50,7 @@ import {
 	resolveImageResolutionScale,
 	resolvePdfExportSettings,
 	resolveSlideSizeSelection,
+	isSaveCancelled,
 	saveFailureMessage,
 	shouldClearAutosaveCacheOnClose,
 	shouldCommitSmartArtNodeText,
@@ -643,6 +644,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			getScale: () => this.renderer.effectiveScale(),
 			getStorage: () => this.documentView().storage,
 			getSourceName: () => this.getFileName(),
+			deck: this.replacement,
 			afterSave: (format) => this.afterSuccessfulSave(format),
 			onSaveNotice: (toast) =>
 				this.store.set({
@@ -1286,6 +1288,21 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		saves: this.saveProgress,
 		dialog: () => ({ t: this.t, host: this.lifecycle?.chrome.root }),
 		onError: (message, error) => this.options.onError?.(message, error),
+		stored: {
+			load: (bytes) => this.loadDocument(bytes),
+			slide: () => this.getActiveSlideIndex(),
+			goTo: (index) => this.goToSlide(index),
+			isShared: () =>
+				Boolean(this.options.collaboration) || this.getCollaborationStatus() !== 'disconnected',
+			documents: {
+				track: (serialize) => this.cloudDocument.track(serialize),
+				savedAs: (fileName) => {
+					const before = this.cloudDocument.getSnapshot().file;
+					this.cloudDocument.savedAs(fileName);
+					if (this.cloudDocument.getSnapshot().file !== before) this.applyCloudDocument();
+				},
+			},
+		},
 	});
 
 	/** A cloud place picked on the File page: asks first, which {@link openCloudFile} never does. */
@@ -2616,6 +2633,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 
 	/** A failed Save / Save As: the host's `onError`, and the save-failed notice for the user. */
 	private reportSaveFailure(format: PptxSaveFormat, error: unknown): void {
+		if (isSaveCancelled(error)) return;
 		console.error(`[PptxViewer] Save as .${format} failed:`, error);
 		this.options.onError?.(saveFailureMessage(error), error);
 		this.store.set({ compatToasts: withSaveFailureToast(this.store.get().compatToasts) });

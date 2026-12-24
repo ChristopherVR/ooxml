@@ -176,6 +176,30 @@ describe('powerPointViewer opening from a cloud place', () => {
 		expect(viewer.isDirty()).toBe(false);
 	});
 
+	it('shows what was stored when others had edited the file too, saved, on the same slide', async () => {
+		const combined = await cloudFile({ save: vi.fn() }, true, 6);
+		const shown = vi.fn();
+		const cloudSave = vi.fn(async () => ({
+			fileName: 'Cloud.pptx',
+			stored: { bytes: combined.bytes, fileName: 'Cloud.pptx', shown },
+		}));
+		const viewer = await mountViewer({ save: vi.fn(async () => undefined) });
+		await openFromCloud(await cloudFile({ save: cloudSave }, true, 4));
+		await settle(() => viewer.getSlideCount() === 4, 100);
+		viewer.addSlide(0);
+		viewer.setActiveSlideIndex(2);
+		await flushPromises();
+		saveButton().click();
+		await settle(() => viewer.getSlideCount() === 6 && viewer.getActiveSlideIndex() === 2, 200);
+		await settle(() => shown.mock.calls.length > 0, 100);
+		expect(viewer.getSlideCount()).toBe(6);
+		expect(viewer.getActiveSlideIndex()).toBe(2);
+		expect(shown).toHaveBeenCalledOnce();
+		expect(viewer.isDirty()).toBe(false);
+		expect(viewer.canUndo()).toBe(false);
+		expect(document.querySelector('[data-save-notice]')).not.toBeNull();
+	});
+
 	it('stays unsaved when the cloud save fails', async () => {
 		vi.spyOn(console, 'error').mockImplementation(() => {});
 		const cloudSave = vi.fn(() => Promise.reject(new Error('offline')));

@@ -15,6 +15,7 @@ import {
 	resolvePdfExportSettings,
 	resolveSlideSizeSelection,
 	SAVE_FAILED_TOAST,
+	isSaveCancelled,
 	saveFailureMessage,
 	tableStyleSaveOptions,
 	masterViewPageSize,
@@ -439,6 +440,13 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		saves: saveProgress,
 		dialog: () => ({ t: options.t, host: options.getRootEl() }),
 		onError: (message) => options.onerror?.(message),
+		stored: {
+			load: (bytes) => loader.load(bytes),
+			slide: () => viewer.current,
+			goTo: (index) => viewer.goTo(index),
+			isShared: () => collabCluster.collab.active,
+			documents: cloudDocument,
+		},
 	});
 	loader.onLoadStarted = replacement.loadStarted;
 	loader.onLoaded = replacement.loaded;
@@ -483,6 +491,7 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		(format) => afterSuccessfulSave(format),
 		(toast) => editorUi.compatToasts.notify(toast),
 		cloudDocument,
+		replacement,
 	);
 	// Options > Accessibility > "feedback with sound", and Options > Save >
 	// "keep the last AutoRecover version": once a `.pptx` Save/Save-As download
@@ -499,6 +508,7 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		}
 	};
 	const reportSaveFailure = (format: PptxSaveFormat, error: unknown): void => {
+		if (isSaveCancelled(error)) return;
 		console.error(`[PowerPointViewer] Save as .${format} failed:`, error);
 		options.onerror?.(saveFailureMessage(error));
 		editorUi.compatToasts.notify(SAVE_FAILED_TOAST);

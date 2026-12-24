@@ -8,10 +8,18 @@ import {
 	documentSaveMeta,
 	documentSaveReason,
 	saveToStorageResult,
+	createLazyMerger,
 	type DocumentSaveReason,
 	type DocumentStorage,
 } from 'ooxml-core/embedding';
 
+import { mergePptxSnapshots } from 'ooxml-core/pptx';
+
+import {
+	isSaveCancelled,
+	saveResolvingConflicts,
+	type ConflictAwareResult,
+} from '../../files/save-conflicts';
 import {
 	autosaveSnapshotMark,
 	autosaveSourcesChanged,
@@ -21,6 +29,8 @@ import {
 	takeSaveWarningToasts,
 	type CompatibilityWarningToast,
 } from '../render/compatibility-warning-toasts';
+import type { DeckReplacement } from '../render/deck-replacement';
+import { INLINE_EDITOR_SELECTOR } from '../render/context-menu-target';
 import { presentationOutputFormats, presentationCopies } from '../render/vba-save';
 import {
 	savedPresentationFileName,
@@ -48,6 +58,8 @@ export function presentationSavedFormat(
 	return presentationOutputFormats.get(bytes) ?? requested;
 }
 
+export { isSaveCancelled };
+
 export interface DeliverSavedPresentationInput {
 	/** The host's storage; undefined (or null) downloads the file. */
 	storage?: DocumentStorage | null | undefined;
@@ -63,7 +75,24 @@ export interface DeliverSavedPresentationInput {
 	reason: DocumentSaveReason;
 	/** Shows what the delivered file lost, in the binding's compatibility toast stack. */
 	notify?: ((toast: CompatibilityWarningToast) => void) | undefined;
+	/** The open presentation, when it is what is saved. */
+	open?: SavedOpenPresentation | undefined;
 }
+
+export interface SavedOpenPresentation {
+	/**
+	 * Its {@link DeckReplacement}: where a conflict is asked about and the stored version shown.
+	 * Without it a conflict is only an error.
+	 */
+	deck?: Pick<DeckReplacement, 'dialog' | 'noticeAfter' | 'savedAs' | 'showStored'> | undefined;
+	/** Whether it was edited since the saved bytes were made. */
+	isEdited: () => boolean;
+	/** `bytes` are in the file and the presentation has nothing newer: it has no unsaved changes. */
+	saved: (bytes: Uint8Array) => void;
+}
+
+/** Combines the presentation with a newer stored version of it. */
+const mergePowerPointFiles = createLazyMerger(async () => mergePptxSnapshots);
 
 /**
  * Hands the saved bytes to `storage.save()` when the viewer has a storage, else starts a browser
@@ -78,13 +107,18 @@ export async function deliverSavedPresentation(
 
 /** Only an adopted save may clear the open deck's dirty state and recovery snapshot. */
 export async function deliverPresentationResult(input: DeliverSavedPresentationInput) {
-	const result = await deliver(input);
+	const result: ConflictAwareResult = await deliver(input);
+	const { open } = input;
+	if (open && !result.keepOriginal && !result.isReopened) {
+		if (!result.isCombined && !open.isEdited()) open.saved(input.bytes);
+		if (input.storage) open.deck?.savedAs(result.fileName);
+	}
 	if (input.notify) takeSaveWarningToasts(input.bytes).forEach(input.notify);
 	return result;
 }
 
-async function deliver(input: DeliverSavedPresentationInput) {
-	const { storage, bytes } = input;
+async function deliver(input: DeliverSavedPresentationInput): Promise<ConflictAwareResult> {
+	const { storage, bytes, open } = input;
 	const format = presentationSavedFormat(bytes, input.format);
 	let fileName =
 		format === input.format ? input.fileName : savedPresentationFileName(input.fileName, format);
@@ -95,9 +129,28 @@ async function deliver(input: DeliverSavedPresentationInput) {
 	const mimeType = presentationSaveMimeType(format);
 	if (storage) {
 		const reason = keepOriginal ? 'saveAs' : documentSaveReason(source, fileName, input.reason);
-		return saveToStorageResult(storage, bytes, {
+		const meta = {
 			...documentSaveMeta(fileName, reason, mimeType),
 			...(keepOriginal ? { keepOriginal: true } : {}),
+		};
+		if (!open?.deck) {
+			const { stored: _, ...done } = await saveToStorageResult(storage, bytes, meta);
+			return done;
+		}
+		const { deck } = open;
+		const { host, t } = deck.dialog();
+		return saveResolvingConflicts({
+			storage,
+			bytes,
+			meta: { ...meta, merge: mergePowerPointFiles },
+			host: host ?? document.body,
+			locale: () => t('pptx.common.languageTag'),
+			isEdited: () =>
+				// Text being typed is in no saved bytes yet.
+				open.isEdited() || !!(host as Element | undefined)?.querySelector(INLINE_EDITOR_SELECTOR),
+			showCombined: (version) => deck.showStored(version, () => open.saved(version.bytes)),
+			openLatest: (version) => deck.showStored(version),
+			noticeAfter: deck.noticeAfter,
 		});
 	}
 	if (input.download) input.download(fileName, format);

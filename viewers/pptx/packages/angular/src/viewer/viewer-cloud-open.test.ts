@@ -55,6 +55,8 @@ function harness(hostStorage: DocumentStorage, hostCanEdit = true, edited = fals
 			filePath: 'host/Host.pptx',
 		});
 	let dirty = true;
+	const emitted: Uint8Array[] = [];
+	const goToSlide = vi.fn();
 	const onSaveError = vi.fn();
 	fileIO.bind({
 		canEdit: () => view().canEdit,
@@ -63,7 +65,9 @@ function harness(hostStorage: DocumentStorage, hostCanEdit = true, edited = fals
 		slides: () => loader.slides(),
 		sections: () => [],
 		templateElementsBySlideId: () => ({}),
-		emitContentChange: () => {},
+		emitContentChange: (bytes) => emitted.push(bytes),
+		activeSlide: () => 2,
+		goToSlide,
 		saveIntent: () => ({}),
 		afterSuccessfulSave: () => {},
 		onSaveError,
@@ -81,7 +85,7 @@ function harness(hostStorage: DocumentStorage, hostCanEdit = true, edited = fals
 		const content = fileIO.activeContent();
 		await loader.load(content);
 	};
-	return { loader, fileIO, view, load, onSaveError, isDirty: () => dirty };
+	return { loader, fileIO, view, load, onSaveError, isDirty: () => dirty, emitted, goToSlide };
 }
 
 describe('ViewerFileIOService opening from a cloud place', () => {
@@ -107,6 +111,29 @@ describe('ViewerFileIOService opening from a cloud place', () => {
 		expect(hostSave).not.toHaveBeenCalled();
 		expect(isDirty()).toBe(false);
 	}, 60_000);
+
+	it('shows what was stored when others had edited the file too, saved, on the same slide', async () => {
+		const stored = { bytes: await deck(6), fileName: 'Cloud.pptx', shown: vi.fn() };
+		const cloudSave = vi.fn(async () => ({ fileName: 'Cloud.pptx', stored }));
+		const { loader, fileIO, load, isDirty, emitted, goToSlide } = harness({ save: vi.fn() });
+		fileIO.openCloudFile(await cloudFile({ save: cloudSave }));
+		await load();
+		const saving = fileIO.save();
+		await vi.waitFor(() => expect(fileIO.contentOverride()).toBe(stored.bytes));
+		expect(isDirty()).toBe(false);
+		// The host gets the file as it is stored, and may hand it back without another load.
+		expect(emitted).toEqual([stored.bytes]);
+		fileIO.hostContent(stored.bytes);
+		expect(fileIO.cloudFile()?.fileName).toBe('Cloud.pptx');
+		fileIO.contentOverride.set(stored.bytes);
+		fileIO.replacement.loadStarted();
+		await load();
+		fileIO.replacement.loaded();
+		await saving;
+		expect(loader.slides()).toHaveLength(6);
+		expect(goToSlide).toHaveBeenCalledExactlyOnceWith(2);
+		expect(stored.shown).toHaveBeenCalledOnce();
+	});
 
 	it('stays unsaved when the cloud save fails', async () => {
 		vi.spyOn(console, 'error').mockImplementation(() => {});

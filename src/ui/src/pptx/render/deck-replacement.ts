@@ -1,7 +1,10 @@
-import type { DocumentStorage } from 'ooxml-core/embedding';
+import type { DocumentStorage, DocumentStoredVersion } from 'ooxml-core/embedding';
 
+import { assertReplaceable } from '../../files/content-replacement';
+import { clearSaveNotice } from '../../files/save-conflicts';
 import { forgetFailedRecovery } from './autosave-recovery';
 import { backstagePresentationBytes, readBackstageRecentFile } from './backstage';
+import type { CloudDocumentController } from './cloud-open';
 import type { SaveProgressController } from './controller/save-progress-controller';
 import { isThenable } from './is-thenable';
 import { openPptxFile } from './open-file-picker';
@@ -27,6 +30,19 @@ export interface DeckReplacementOptions {
 	dialog: () => ViewerDialogContext;
 	/** Reading or creating the other presentation failed. */
 	onError: (message: string, error: unknown) => void;
+	/** How the open presentation takes the version its storage holds; none in a view that never saves. */
+	stored?: StoredDeckHost;
+}
+
+export interface StoredDeckHost {
+	/** Loads the bytes and nothing else: the presentation keeps its file, name and storage. */
+	load: (bytes: Uint8Array) => unknown;
+	/** The slide on screen, and how to show one (clamped); the new version opens at the same one. */
+	slide: () => number;
+	goTo: (index: number) => void;
+	/** Whether a room owns the slides, so that no other version may take their place. */
+	isShared: () => boolean;
+	documents: Pick<CloudDocumentController, 'savedAs' | 'track'>;
 }
 
 export interface OpenReplacement<T> {
@@ -66,6 +82,17 @@ export interface DeckReplacement {
 	) => Promise<boolean>;
 	/** Version History: a version that is not loaded after all stays on offer. */
 	restoreVersion: (bytes: Uint8Array, load: (bytes: Uint8Array) => unknown) => Promise<void>;
+	/**
+	 * Shows the version its storage holds in place of the open presentation. `adopt` runs just
+	 * before. Rejects, with the presentation as it was, when it may not be replaced. Resolves once
+	 * the version is on screen, so never when its load fails or another one takes over.
+	 */
+	showStored: (version: DocumentStoredVersion, adopt?: () => void) => Promise<void>;
+	/** A save of the open presentation went to `fileName`. */
+	savedAs: (fileName: string) => void;
+	dialog: () => ViewerDialogContext;
+	/** The element under which to tell what a save did. */
+	noticeAfter: () => Element | null;
 	/** File > New. */
 	create: (request: NewReplacement) => Promise<void>;
 	/** Every load calls this as it starts, whoever asked for it. */
@@ -80,6 +107,17 @@ export function createDeckReplacement(options: DeckReplacementOptions): DeckRepl
 	/** The tab's deck after a refresh: of the load asked for here, then of the one that runs. */
 	let requested: (() => void) | undefined;
 	let loading: (() => void) | undefined;
+	/** The load that starts next is one of {@link DeckReplacement.showStored}. */
+	let isStored = false;
+	const noticeAfter = (): Element | null => {
+		const root = options.dialog().host;
+		const find = (selector: string) => (root as Element | undefined)?.querySelector(selector);
+		return (
+			find('[data-pptx-chrome="body"]')?.previousElementSibling ??
+			find('[data-pptx-chrome="ribbon"]') ??
+			null
+		);
+	};
 
 	/** Whether the request may go on. Without a question this answers in the same task. */
 	const mayReplace = (kind: 'new' | 'open'): true | Promise<boolean> => {
@@ -139,6 +177,9 @@ export function createDeckReplacement(options: DeckReplacementOptions): DeckRepl
 			loading = requested;
 			requested = undefined;
 			options.saves.documentChanged();
+			// What the last save did is about the presentation that goes, not about its stored version.
+			if (!isStored) clearSaveNotice(noticeAfter());
+			isStored = false;
 		},
 		loaded() {
 			loading?.();
@@ -161,6 +202,29 @@ export function createDeckReplacement(options: DeckReplacementOptions): DeckRepl
 			if (!(await open({ read: () => bytes, load }))) {
 				forgetFailedRecovery(bytes);
 			}
+		},
+		dialog: options.dialog,
+		noticeAfter,
+		savedAs: (fileName) => options.stored?.documents.savedAs(fileName),
+		async showStored({ bytes, fileName }, adopt) {
+			const { stored } = options;
+			assertReplaceable({ open: !!stored, shared: stored?.isShared() });
+			const slide = stored!.slide();
+			// The host may hand these bytes back as its content: they are this presentation.
+			await stored!.documents.track(async () => bytes);
+			adopt?.();
+			stored!.documents.savedAs(fileName);
+			loads += 1;
+			isStored = true;
+			// A binding may rebuild its whole view for a load, and only then has a place for a notice.
+			const shown = new Promise<void>((resolve) => {
+				requested = () => {
+					stored!.goTo(slide);
+					resolve();
+				};
+			});
+			await stored!.load(bytes);
+			await shown;
 		},
 		create: ({ templateId, opensAsFile, undoable, swap, load }) =>
 			run(async () => {

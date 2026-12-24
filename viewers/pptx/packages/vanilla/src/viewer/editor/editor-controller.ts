@@ -103,6 +103,8 @@ export interface EditorControllerDeps {
 	getStorage?(): import('ooxml-ui/pptx').DocumentStorage | undefined;
 	getSourceName?(): string | undefined;
 	afterSave?(format: PptxSaveFormat): void;
+	/** Where a save that met a newer version asks, and shows what was stored. */
+	deck?: import('ooxml-ui/pptx').DeckReplacement;
 	/** Shows what a delivered save lost. */
 	onSaveNotice?: (toast: import('ooxml-ui/pptx').CompatibilityWarningToast) => void;
 	/** The host acknowledged the current save revision: drop the crash-recovery copy. */
@@ -813,7 +815,12 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 		// Without a name it is the open document's.
 		const fileName = savedPresentationFileName(requestedName || sourceName, format);
 		const bytes = await ops.serialize(reason === 'save' ? undefined : format);
-		const result = await deliverPresentationResult({
+		const isEdited = () => !isCleanAfterSave(revision, saveChangeSources());
+		const saved = () => {
+			store.set({ dirty: false });
+			deps.afterSave?.(format);
+		};
+		await deliverPresentationResult({
 			storage,
 			sourceName,
 			bytes,
@@ -821,11 +828,8 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 			fileName,
 			reason,
 			notify: deps.onSaveNotice,
+			open: { deck: deps.deck, isEdited, saved },
 		});
-		if (!result.keepOriginal && isCleanAfterSave(revision, saveChangeSources())) {
-			store.set({ dirty: false });
-			deps.afterSave?.(format);
-		}
 	};
 
 	return {

@@ -595,6 +595,8 @@ export const translationsEn: Record<string, string> = {
 	// Common (shared verb/label vocabulary reused across dialogs and panels).
 	// The rest of this vocabulary lives with the other `pptx.common.*` entries
 	// further down; these three had no `pptx.`-prefixed twin.
+	// The language of this dictionary, for the shared dialogs that carry their own texts.
+	'pptx.common.languageTag': 'en',
 	'pptx.common.apply': 'Apply',
 	'pptx.common.loading': 'Loading…',
 	'pptx.common.remove': 'Remove',

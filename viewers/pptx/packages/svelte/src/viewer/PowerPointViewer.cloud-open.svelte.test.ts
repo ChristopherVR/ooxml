@@ -28,6 +28,9 @@ type ViewerInstance = Pick<
 	| 'getSlideCount'
 	| 'addSlide'
 	| 'isDirty'
+	| 'canUndo'
+	| 'setActiveSlideIndex'
+	| 'getActiveSlideIndex'
 	| 'addElement'
 	| 'updateElement'
 	| 'deleteElements'
@@ -172,6 +175,27 @@ describe('PowerPointViewer opening from a cloud place', () => {
 		await vi.waitFor(() => expect(cloudSave).toHaveBeenCalledOnce(), { timeout: 15000 });
 		expect(hostSave).not.toHaveBeenCalled();
 		await vi.waitFor(() => expect(instance.isDirty()).toBe(false));
+	});
+
+	it('shows what was stored when others had edited the file too, saved, on the same slide', async () => {
+		const combined = await cloudFile({ save: vi.fn() }, true, 6);
+		const shown = vi.fn();
+		const cloudSave = vi.fn(async () => ({
+			fileName: 'Cloud.pptx',
+			stored: { bytes: combined.bytes, fileName: 'Cloud.pptx', shown },
+		}));
+		const { target, instance } = await mountViewer({ save: vi.fn(async () => undefined) });
+		await openFromCloud(target, instance, await cloudFile({ save: cloudSave }, true, 4), 4);
+		instance.addSlide(0);
+		instance.setActiveSlideIndex(2);
+		flushSync();
+		saveButton(target).click();
+		await vi.waitFor(() => expect(instance.getSlideCount()).toBe(6), { timeout: 15000 });
+		await vi.waitFor(() => expect(instance.getActiveSlideIndex()).toBe(2));
+		await vi.waitFor(() => expect(shown).toHaveBeenCalledOnce());
+		expect(instance.isDirty()).toBe(false);
+		expect(instance.canUndo()).toBe(false);
+		expect(target.querySelector('[data-save-notice]')).not.toBeNull();
 	});
 
 	it('stays unsaved when the cloud save fails', async () => {

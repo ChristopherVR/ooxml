@@ -1,6 +1,7 @@
 import type {
 	CanvasSize,
 	CompatibilityWarningToast,
+	DeckReplacement,
 	PdfExportDialogTranslate,
 	VectorPdfExportResult,
 	DocumentSaveReason,
@@ -16,6 +17,7 @@ import {
 	copyPngToClipboard,
 	deleteAutosaveSnapshot,
 	deliverPresentationResult,
+	isSaveCancelled,
 	exportDeckJson,
 	isCleanAfterSave,
 	playFeedbackSound,
@@ -46,6 +48,8 @@ export interface UseExportWiringInput {
 	activeSlideIndex: Ref<number>;
 	saveAs: (format?: PptxSaveFormat) => Promise<Uint8Array>;
 	fileName?: () => string | undefined;
+	/** Where a save that met a newer version asks, and shows what was stored. */
+	deck?: DeckReplacement;
 	/** Snapshot the live deck (slides + presentation-level state) for JSON export. */
 	getDeckData: () => PptxData;
 	/**
@@ -247,7 +251,26 @@ export function useExportWiring(input: UseExportWiringInput): UseExportWiringRes
 			await input.whenDeckLoaded?.();
 			const revision = savedPresentationRevision(input.changeSources?.() ?? []);
 			const bytes = await saveAs(reason === 'save' ? undefined : format);
-			const result = await deliverPresentationResult({
+			const isEdited = () =>
+				Boolean(input.changeSources) && !isCleanAfterSave(revision, input.changeSources!());
+			const saved = () => {
+				if (input.changeSources) input.onSavedClean?.();
+				// Options > Accessibility > "feedback with sound", and Options > Save >
+				// "keep the last AutoRecover version": once a `.pptx` save lands, the
+				// crash-recovery snapshot for this file is stale (the real file already
+				// has the work), so it's discarded unless the user asked to keep it.
+				const options = input.getOptions?.();
+				if (options) {
+					playFeedbackSound(options);
+					const filePath = input.filePath?.();
+					if (format === 'pptx' && filePath && shouldDiscardAutosaveOnSuccessfulSave(options)) {
+						void deleteAutosaveSnapshot(filePath, storage, 'owned').catch(() => {
+							// Saving succeeded; recovery cleanup is best-effort here.
+						});
+					}
+				}
+			};
+			await deliverPresentationResult({
 				storage,
 				bytes,
 				format,
@@ -255,28 +278,10 @@ export function useExportWiring(input: UseExportWiringInput): UseExportWiringRes
 				sourceName,
 				reason,
 				notify: input.onSaveNotice,
+				open: { deck: input.deck, isEdited, saved },
 			});
-			if (
-				result.keepOriginal ||
-				(input.changeSources && !isCleanAfterSave(revision, input.changeSources()))
-			)
-				return;
-			if (input.changeSources) input.onSavedClean?.();
-			// Options > Accessibility > "feedback with sound", and Options > Save >
-			// "keep the last AutoRecover version": once a `.pptx` save lands, the
-			// crash-recovery snapshot for this file is stale (the real file already
-			// has the work), so it's discarded unless the user asked to keep it.
-			const options = input.getOptions?.();
-			if (options) {
-				playFeedbackSound(options);
-				const filePath = input.filePath?.();
-				if (format === 'pptx' && filePath && shouldDiscardAutosaveOnSuccessfulSave(options)) {
-					void deleteAutosaveSnapshot(filePath, storage, 'owned').catch(() => {
-						// Saving succeeded; recovery cleanup is best-effort here.
-					});
-				}
-			}
 		} catch (err) {
+			if (isSaveCancelled(err)) return;
 			console.error(`[PowerPointViewer] Save as .${format} failed:`, err);
 			input.onSaveError?.(err);
 		}

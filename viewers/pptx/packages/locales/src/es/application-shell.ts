@@ -106,6 +106,7 @@ export const translations = {
 		'Inicia sesión para sincronizar tus presentaciones y configuraciones en todos los dispositivos.',
 	'pptx.account.signIn.button': 'Iniciar sesión',
 	'pptx.account.signIn.signedInAs': 'Iniciado sesión como {{name}}',
+	'pptx.common.languageTag': 'es',
 	'pptx.common.apply': 'Aplicar',
 	'pptx.common.loading': 'Cargando...',
 	'pptx.common.remove': 'Quitar',

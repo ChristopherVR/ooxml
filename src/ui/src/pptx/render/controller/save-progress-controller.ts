@@ -168,5 +168,9 @@ export function withSaveProgress<S extends DocumentStorage>(
 				),
 			enumerable: true,
 		},
+		...(storage.reload && {
+			// Called on the storage itself: a class with private fields accepts no other `this`.
+			reload: { value: storage.reload.bind(storage), enumerable: true },
+		}),
 	}) as S;
 }

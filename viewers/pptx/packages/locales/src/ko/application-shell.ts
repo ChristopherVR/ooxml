@@ -104,6 +104,7 @@ export const translations = {
 	'pptx.account.signIn.description': '로그인하여 여러 장치에서 프레젠테이션과 설정을 동기화하세요.',
 	'pptx.account.signIn.button': '로그인',
 	'pptx.account.signIn.signedInAs': '{{name}}(으)로 로그인됨',
+	'pptx.common.languageTag': 'ko',
 	'pptx.common.apply': '적용',
 	'pptx.common.loading': '로드하는 중…',
 	'pptx.common.remove': '제거',

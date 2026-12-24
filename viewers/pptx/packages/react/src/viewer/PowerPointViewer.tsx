@@ -418,6 +418,9 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			newOpensAsFile: false,
 			discardEdits: (): void => undefined,
 			root: (): HTMLElement | null => null,
+			slide: 0,
+			goTo: (_index: number): void => undefined,
+			isShared: false,
 		});
 		const replacementHostRef = useRef({ t, onError, onNewFile, refusesNew: (): boolean => false });
 		replacementHostRef.current = { ...replacementHostRef.current, t, onError, onNewFile };
@@ -431,8 +434,18 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 						host: replacedDeckRef.current.root(),
 					}),
 					onError: (message) => replacementHostRef.current.onError?.(message),
+					stored: {
+						load: (bytes) => {
+							setLoadOrigin('user');
+							setContent(bytes);
+						},
+						slide: () => replacedDeckRef.current.slide,
+						goTo: (index) => replacedDeckRef.current.goTo(index),
+						isShared: () => replacedDeckRef.current.isShared,
+						documents: cloudDocument,
+					},
 				}),
-			[saveProgress],
+			[saveProgress, cloudDocument],
 		);
 		useEffect(() => deckReplacement.loadStarted(), [content, deckReplacement]);
 		// Re-sync when the parent provides a new content buffer (e.g. file reload).
@@ -703,6 +716,10 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			newOpensAsFile: deckLoading || isProtectedView || hasNamedSaveTarget(documentView),
 			discardEdits: replacedDeckRef.current.discardEdits,
 			root: () => containerRef.current,
+			slide: state.activeSlideIndex,
+			goTo: (index) =>
+				state.setActiveSlideIndex(Math.max(0, Math.min(index, state.slides.length - 1))),
+			isShared: Boolean(collaboration),
 		};
 		// Commands that need the whole deck are left out until it has parsed.
 		const { setDeckLoading } = custom;
@@ -1574,17 +1591,17 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 				}
 				const revision = savedPresentationRevision(changeSourcesRef.current());
 				// A failed save (or host storage rejection) must not discard the recovery copy, and
-				// leaves the document unsaved.
-				if ((await rawExportHandlers.handleSaveAsFormat(format, reason)) === false) {
-					return false;
-				}
-				// Clean only when nothing was edited while the save was in flight.
-				if (isCleanAfterSave(revision, changeSourcesRef.current())) {
-					markSavedRef.current();
-					setIsDirty(false);
-				}
-				afterSuccessfulSave(format);
-				return true;
+				// leaves the document unsaved. So does an edit while the save was in flight.
+				const isSaved = await rawExportHandlers.handleSaveAsFormat(format, reason, {
+					deck: deckReplacement,
+					isEdited: () => !isCleanAfterSave(revision, changeSourcesRef.current()),
+					saved: () => {
+						markSavedRef.current();
+						setIsDirty(false);
+						afterSuccessfulSave(format);
+					},
+				});
+				return isSaved !== false;
 			};
 			return {
 				...rawExportHandlers,
@@ -1594,7 +1611,15 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 				handleSaveAsPpsx: () => void handleSaveAsFormat('ppsx'),
 				handleSaveAsPptm: () => void handleSaveAsFormat('pptm'),
 			};
-		}, [rawExportHandlers, viewerOptions, filePath, storage, setIsDirty, whenDeckLoaded]);
+		}, [
+			rawExportHandlers,
+			viewerOptions,
+			filePath,
+			storage,
+			setIsDirty,
+			whenDeckLoaded,
+			deckReplacement,
+		]);
 
 		// Route keyboard/end-of-show exits (Escape, the timed advance past the
 		// last slide) through the same keep/discard-ink-annotations dialog as the

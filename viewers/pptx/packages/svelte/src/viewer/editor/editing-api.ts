@@ -12,6 +12,7 @@ import type {
 	DocumentStorage,
 	PptxSaveAcknowledgement,
 	PptxSaveSnapshot,
+	SavedOpenPresentation,
 } from 'ooxml-ui/pptx';
 import type { PptxSaveFormat } from 'pptx-viewer-core';
 
@@ -69,6 +70,8 @@ export function createEditingApi(
 	notify?: (toast: CompatibilityWarningToast) => void,
 	/** Tells whether File > New started the open document and it has no file yet. */
 	cloudDocument?: CloudDocumentController,
+	/** Where a save that met a newer version asks, and shows what was stored. */
+	deck?: SavedOpenPresentation['deck'],
 ): EditingApi {
 	const saveRevision = createSaveRevisionController({
 		getSources: () => saveChangeSources(editor),
@@ -98,7 +101,13 @@ export function createEditingApi(
 		const sourceName = getSourceName();
 		const fileName = savedPresentationFileName(requestedName || sourceName, format);
 		const bytes = await editor.serialize(reason === 'save' ? undefined : format);
-		const result = await deliverPresentationResult({
+		const isEdited = () => !isCleanAfterSave(revision, saveChangeSources(editor));
+		const saved = () => {
+			editor.dirty = false;
+			onSavedClean();
+			afterSave?.(format);
+		};
+		await deliverPresentationResult({
 			storage,
 			bytes,
 			format,
@@ -106,12 +115,8 @@ export function createEditingApi(
 			sourceName,
 			reason,
 			notify,
+			open: { deck, isEdited, saved },
 		});
-		if (!result.keepOriginal && isCleanAfterSave(revision, saveChangeSources(editor))) {
-			editor.dirty = false;
-			onSavedClean();
-			afterSave?.(format);
-		}
 	};
 	return {
 		undo: () => editor.undo(),

@@ -131,6 +131,27 @@ describe('PptxViewer opening from a cloud place', () => {
 		expect(viewer.isDirty()).toBe(false);
 	});
 
+	it('shows what was stored when others had edited the file too, saved, on the same slide', async () => {
+		const combined = await cloudFile({ save: vi.fn() }, true, 6);
+		const shown = vi.fn();
+		const cloudSave = vi.fn(async () => ({
+			fileName: 'Cloud.pptx',
+			stored: { bytes: combined.bytes, fileName: 'Cloud.pptx', shown },
+		}));
+		const { viewer, root } = await mount({ save: vi.fn(async () => undefined) });
+		await openFromCloud(viewer, root, await cloudFile({ save: cloudSave }, true, 4), 4);
+		viewer.addSlide(0);
+		viewer.goToSlide(2);
+		await viewer.downloadPptx();
+
+		expect(viewer.getSlideCount()).toBe(6);
+		expect(viewer.getActiveSlideIndex()).toBe(2);
+		expect(shown).toHaveBeenCalledOnce();
+		expect(viewer.isDirty()).toBe(false);
+		expect(viewer.canUndo()).toBe(false);
+		expect(root.querySelector('[data-save-notice]')).not.toBeNull();
+	});
+
 	it('keeps the File footer in sync when changing documents', async () => {
 		const { viewer, root } = await mount({ save: vi.fn(async () => undefined) });
 		const footerName = () => {

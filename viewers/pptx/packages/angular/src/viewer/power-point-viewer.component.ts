@@ -3684,6 +3684,9 @@ export class PowerPointViewerComponent
 				host: this.viewerRoot()?.nativeElement,
 			}),
 			onOpenError: (message) => this.error.emit(message),
+			activeSlide: () => this.activeSlideIndex(),
+			goToSlide: (index) => this.goTo(index),
+			isShared: () => this.collab.active(),
 			discardRecovery: () => {
 				const filePath = this.filePath();
 				if (filePath && this.viewerOpts.shouldDiscardAutosaveOnSave()) {

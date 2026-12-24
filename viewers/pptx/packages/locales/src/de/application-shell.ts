@@ -105,6 +105,7 @@ export const translations = {
 		'Melden Sie sich an, um Ihre Präsentationen und Einstellungen geräteübergreifend zu synchronisieren.',
 	'pptx.account.signIn.button': 'anmelden',
 	'pptx.account.signIn.signedInAs': 'Angemeldet als {{name}}',
+	'pptx.common.languageTag': 'de',
 	'pptx.common.apply': 'Übernehmen',
 	'pptx.common.loading': 'Wird geladen...',
 	'pptx.common.remove': 'Entfernen',

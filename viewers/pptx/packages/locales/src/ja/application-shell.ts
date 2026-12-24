@@ -105,6 +105,7 @@ export const translations = {
 		'サインインすると、プレゼンテーションと設定をデバイス間で同期できます。',
 	'pptx.account.signIn.button': 'サインイン',
 	'pptx.account.signIn.signedInAs': '{{name}} としてサインイン中',
+	'pptx.common.languageTag': 'ja',
 	'pptx.common.apply': '適用',
 	'pptx.common.loading': '読み込んでいます…',
 	'pptx.common.remove': '削除',

@@ -105,6 +105,7 @@ export const translations = {
 		'Connectez-vous pour synchroniser vos présentations et paramètres sur tous les appareils.',
 	'pptx.account.signIn.button': 'Se connecter',
 	'pptx.account.signIn.signedInAs': 'Connecté en tant que {{name}}',
+	'pptx.common.languageTag': 'fr',
 	'pptx.common.apply': 'Appliquer',
 	'pptx.common.loading': 'Chargement...',
 	'pptx.common.remove': 'Supprimer',

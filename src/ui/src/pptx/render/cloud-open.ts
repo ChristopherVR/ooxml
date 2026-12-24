@@ -108,6 +108,11 @@ export interface CloudDocumentController extends PptxController<CloudDocumentSta
 	 * to the old one and no longer apply. Pass the host's own values.
 	 */
 	startNew(host: Pick<CloudDocumentHostValues, 'fileName' | 'filePath'>): void;
+	/**
+	 * A save went to `fileName`. Under another name that is another file: the open document is that
+	 * one from now on, with a recovery copy of its own. Nothing for a document without a cloud file.
+	 */
+	savedAs(fileName: string): void;
 	/** Another document was loaded (device or recent). */
 	clear(): void;
 	/**
@@ -215,6 +220,13 @@ export function createCloudDocumentController(): CloudDocumentController {
 				},
 			});
 		},
+		savedAs: (fileName) => {
+			const { file } = store.getSnapshot();
+			if (file && file.fileName !== fileName) {
+				const entry = { ...file.entry, id: `${file.entry.id}/${fileName}`, name: fileName };
+				store.set({ file: { ...file, entry, fileName } });
+			}
+		},
 		clear,
 		hostContent: (content) => {
 			if (content && outputs?.has(content)) return true;
@@ -263,6 +275,7 @@ const newDocumentStorages = new WeakMap<
 
 const OTHER_STORAGE_METHODS = [
 	'open',
+	'reload',
 	'readRecovery',
 	'writeRecovery',
 	'clearRecovery',

@@ -2,11 +2,13 @@ import type {
 	CompatibilityWarningToast,
 	DocumentSaveReason,
 	DocumentStorage,
+	SavedOpenPresentation,
 	SlideSizeEmu,
 } from 'ooxml-ui/pptx';
 import {
 	deliverPresentationResult,
 	exportDeckJson,
+	isSaveCancelled,
 	resolveSlideSizeSelection,
 	savedPresentationFileName,
 } from 'ooxml-ui/pptx';
@@ -81,6 +83,8 @@ export interface ExportSaveAsResult {
 	handleSaveAsFormat: (
 		format: PptxSaveFormat,
 		reason?: DocumentSaveReason,
+		/** The open presentation, told when the save took it. */
+		open?: SavedOpenPresentation,
 	) => Promise<boolean | void>;
 	/** File > Save: `.pptx`, reported to host storage as `save`. */
 	handleSave: () => void;
@@ -117,6 +121,7 @@ export function useExportSaveAs(input: UseExportSaveAsInput): ExportSaveAsResult
 	const handleSaveAsFormat = async (
 		format: PptxSaveFormat,
 		reason: DocumentSaveReason = 'saveAs',
+		open?: SavedOpenPresentation,
 	): Promise<boolean> => {
 		// One shared decision for "what should the saved copy be called": the
 		// source stem plus the extension of the format actually being written.
@@ -138,9 +143,11 @@ export function useExportSaveAs(input: UseExportSaveAsInput): ExportSaveAsResult
 				sourceName: filePath,
 				reason,
 				notify: onSaveNotice,
+				open,
 			});
 			return !result.keepOriginal;
 		} catch (err) {
+			if (isSaveCancelled(err)) return false;
 			console.error(`[PowerPointViewer] Save as .${format} failed:`, err);
 			onSaveError?.(err);
 			return false;

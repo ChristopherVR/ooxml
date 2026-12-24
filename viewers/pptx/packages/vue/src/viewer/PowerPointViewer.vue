@@ -353,6 +353,15 @@ const replacement = createDeckReplacement({
 	saves: saveProgress,
 	dialog: () => ({ t, host: viewerRootRef.value }),
 	onError: (message) => emit('error', message),
+	stored: {
+		load: (bytes) => source.openBytes(bytes),
+		slide: () => activeSlideIndex.value,
+		goTo: (index) => {
+			activeSlideIndex.value = Math.max(0, Math.min(index, slides.value.length - 1));
+		},
+		isShared: () => Boolean(collaboration.activeCollaboration.value),
+		documents: cloudDocument,
+	},
 });
 const source = useContentSource({
 	replacement,
@@ -1156,6 +1165,7 @@ const exporter = useExportWiring({
 	canvasSize,
 	activeSlideIndex,
 	saveAs: deck.saveAs,
+	deck: replacement,
 	fileName: () => cloudView.value.fileName,
 	getDeckData: () => readDeckData(deck),
 	// `viewerOptions` is declared further down (see file-level forward-reference

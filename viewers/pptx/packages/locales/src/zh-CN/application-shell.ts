@@ -104,6 +104,7 @@ export const translations = {
 	'pptx.account.signIn.description': '登录以跨设备同步您的演示文稿和设置。',
 	'pptx.account.signIn.button': '登录',
 	'pptx.account.signIn.signedInAs': '以 {{name}} 身份登录',
+	'pptx.common.languageTag': 'zh-CN',
 	'pptx.common.apply': '应用',
 	'pptx.common.loading': '加载中…',
 	'pptx.common.remove': '移除',

@@ -73,6 +73,7 @@ describe('ViewerFileIOService host storage', () => {
 			fileName: 'Quarterly.pptx',
 			mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 			reason: 'saveAs',
+			merge: expect.any(Function),
 		});
 		expect(savePresentation).not.toHaveBeenCalled();
 		expect(afterSuccessfulSave).toHaveBeenCalledWith('pptx');

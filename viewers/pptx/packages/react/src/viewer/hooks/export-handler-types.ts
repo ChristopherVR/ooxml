@@ -5,6 +5,7 @@ import type {
 	DocumentStorage,
 	PdfExportSettings,
 	PptxHostFonts,
+	SavedOpenPresentation,
 	SlideSizeEmu,
 } from 'ooxml-ui/pptx';
 import type {
@@ -116,6 +117,8 @@ export interface ExportHandlersResult {
 	handleSaveAsFormat: (
 		format: PptxSaveFormat,
 		reason?: DocumentSaveReason,
+		/** The open presentation, told when the save took it. */
+		open?: SavedOpenPresentation,
 	) => Promise<boolean | void>;
 	/** File > Save: writes `.pptx`, reported to host storage as `save`. */
 	handleSave: () => void;
