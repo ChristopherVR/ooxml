@@ -436,6 +436,9 @@ const A11Y_REACH =
  */
 const SAMPLE_GENERATOR_CORE = /^src\/core\/(docx|xlsx|pptx|visio|drawingml|chart|diagram|opc)\//;
 
+/** Files that hold interface strings in every language or in Japanese or Korean. */
+const LOCALE_STRINGS =
+	/^(viewers\/pptx\/packages\/locales\/src\/|src\/(core|ui)\/.*(\/i18n\/|locale|strings|translations|-names\.|[/-](ja|ko)[/.-]))/;
 /**
  * What the byte budgets measure (scripts/perf/perf-budgets.mjs): the built core and ooxml-ui, and the
  * suite site, its shell and the bundle with the PowerPoint viewer sources it compiles in. The
@@ -695,11 +698,15 @@ export function plan(changed, { full = false, testFiles, reference = false, reac
 	const src = live.filter((file) => file.startsWith('src/core/'));
 	const ui = live.some((file) => file.startsWith('src/ui/'));
 	// `docs/releases/<name>/notes/` is checked by major-notes.test.mjs, so a note runs the script
-	// tests; so do the samples and the core areas their generators import, which samples.test.mjs checks.
+	// tests; so do the samples and the core areas their generators import, which samples.test.mjs
+	// checks, and the translated strings, which japanese-korean-terms.test.mjs holds to its table.
 	const scripts =
 		files.some((file) => CHANGELOG.test(file) || /^docs\/releases\/[^/]+\/notes\//.test(file)) ||
 		live.some((file) => /^(scripts|\.github|site|samples)\//.test(file)) ||
-		live.some((file) => SAMPLE_GENERATOR_CORE.test(file) && !isTestFile(file));
+		live.some(
+			(file) =>
+				(SAMPLE_GENERATOR_CORE.test(file) || LOCALE_STRINGS.test(file)) && !isTestFile(file),
+		);
 	const mcp = live.some(
 		(file) => file.startsWith('mcp/') || file.startsWith('src/core/automation/'),
 	);

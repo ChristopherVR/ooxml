@@ -1,0 +1,1379 @@
+{
+	"checked": "2026-12-24",
+	"groups": [
+		{
+			"id": "smartart-layouts",
+			"note": "SmartArt layout names",
+			"source": {
+				"ja": "https://support.microsoft.com/ja-jp/office/graphics-visuals/all-smartart-graphics-described",
+				"ko": "https://support.microsoft.com/ko-kr/office/graphics-visuals/all-smartart-graphics-described"
+			},
+			"published": {
+				"smartart.layout.basicBlockList": ["カード型リスト", "기본 블록 목록형"],
+				"smartart.layout.stackedList": ["積み上げリスト", "누적 목록형"],
+				"smartart.layout.horizontalBulletList": ["横方向箇条書きリスト", "가로 글머리 기호 목록형"],
+				"smartart.layout.tableList": ["表型リスト", "표 목록형"],
+				"smartart.layout.basicChevronProcess": ["プロセス", "기본 갈매기형 수장 프로세스형"],
+				"smartart.layout.segmentedProcess": ["分割ステップ", "세그먼트 프로세스형"],
+				"smartart.layout.continuousBlockProcess": [
+					"矢印と長方形のプロセス",
+					"연속 블록 프로세스형"
+				],
+				"smartart.layout.upwardArrow": ["上向き矢印", "상향 화살표형"],
+				"smartart.layout.basicCycle": ["基本サイクル", null],
+				"smartart.layout.basicRadial": ["基本放射", "기본 방사형"],
+				"smartart.layout.basicPie": ["円グラフ", "기본 원형"],
+				"smartart.layout.convergingRadial": ["集中", "수렴 방사형"],
+				"smartart.layout.hierarchy": ["階層構造", "계층 구조형"],
+				"smartart.layout.basicVenn": ["基本ベン図", null],
+				"smartart.layout.linearVenn": ["横方向ベン図", null],
+				"smartart.layout.alternatingHexagons": [
+					"左右交替積み上げ六角形リスト",
+					"교대 육각형 목록형"
+				],
+				"smartart.layout.trapezoidList": ["台形リスト", "사다리꼴 목록형"],
+				"smartart.layout.pictureAccentList": ["画像付き横方向リスト", "그림 강조 목록형"],
+				"smartart.layout.verticalBlockList": ["縦方向ボックス リスト", "세로 블록 목록형"],
+				"smartart.layout.groupedList": ["グループ リスト", "그룹화된 목록형"],
+				"smartart.layout.horizontalPictureList": ["横方向画像リスト", "가로 그림 목록형"],
+				"smartart.layout.verticalChevronList": ["縦方向プロセス", "세로 갈매기형 수장 목록형"],
+				"smartart.layout.pyramidList": ["ピラミッド リスト", null],
+				"smartart.layout.stepDownProcess": ["ステップ ダウン プロセス", "단계 하락 프로세스형"],
+				"smartart.layout.alternatingFlow": ["別のフロー", "교대 흐름형"],
+				"smartart.layout.descendingProcess": ["降順プロセス", "내림차순 프로세스형"],
+				"smartart.layout.accentProcess": ["アクセント付きプロセス", "강조 프로세스형"],
+				"smartart.layout.basicTimeline": ["基本タイムライン", "기본 타임라인형"],
+				"smartart.layout.bendingProcess": ["基本蛇行ステップ", "기본 벤딩 프로세스형"],
+				"smartart.layout.basicTarget": ["ターゲット", "기본 과녁형"],
+				"smartart.layout.interlockingGears": ["歯車", "톱니 바퀴형"],
+				"smartart.layout.basicMatrix": ["基本マトリックス", "기본 행렬"],
+				"smartart.layout.basicPyramid": ["基本ピラミッド", "기본 피라미드형"],
+				"smartart.layout.invertedPyramid": ["逆ピラミッド", "역피라미드형"],
+				"smartart.layout.basicFunnel": ["フィルター", "깔때기형"],
+				"pptx.gallery.smartArtLayouts.name.varyingWidthList": ["可変幅リスト", null],
+				"pptx.gallery.smartArtLayouts.name.architectureLayout": [
+					"アーキテクチャ レイアウト",
+					"아키텍처 레이아웃형"
+				],
+				"pptx.gallery.smartArtLayouts.name.divergingArrows": ["左右逆方向矢印", "분기 화살표형"],
+				"pptx.gallery.smartArtLayouts.name.upwardArrow": ["上向き矢印", "상향 화살표형"],
+				"pptx.gallery.smartArtLayouts.name.counterbalanceArrows": [
+					"対立とバランスの矢印",
+					"평형 화살표"
+				],
+				"pptx.gallery.smartArtLayouts.name.opposingArrows": ["上下逆方向矢印", "양방향 화살표"],
+				"pptx.gallery.smartArtLayouts.name.convergingArrows": ["内向き矢印", "수렴 화살표형"],
+				"pptx.gallery.smartArtLayouts.name.arrowRibbon": ["リボン状の矢印", "화살표 리본형"],
+				"pptx.gallery.smartArtLayouts.name.balance": ["バランス", "밸런스"],
+				"pptx.gallery.smartArtLayouts.name.bendingPictureAccentList": [
+					"画像付きカード型リスト",
+					null
+				],
+				"pptx.gallery.smartArtLayouts.name.circularBendingProcess": [
+					"円形蛇行ステップ",
+					"순환식 벤딩 프로세스형"
+				],
+				"pptx.gallery.smartArtLayouts.name.repeatingBendingProcess": [
+					"改行型蛇行ステップ",
+					"반복 벤딩 프로세스형"
+				],
+				"pptx.gallery.smartArtLayouts.name.verticalBendingProcess": [
+					"縦型蛇行ステップ",
+					"세로 벤딩 프로세스형"
+				],
+				"pptx.gallery.smartArtLayouts.name.basicPie": ["円グラフ", "기본 원형"],
+				"pptx.gallery.smartArtLayouts.name.basicChevronProcess": [
+					"プロセス",
+					"기본 갈매기형 수장 프로세스형"
+				],
+				"pptx.gallery.smartArtLayouts.name.verticalChevronList": [
+					"縦方向プロセス",
+					"세로 갈매기형 수장 목록형"
+				],
+				"pptx.gallery.smartArtLayouts.name.chevronAccentProcess": [
+					null,
+					"갈매기형 수장 강조 프로세스형"
+				],
+				"pptx.gallery.smartArtLayouts.name.textCycle": ["テキスト循環", null],
+				"pptx.gallery.smartArtLayouts.name.basicCycle": ["基本サイクル", null],
+				"pptx.gallery.smartArtLayouts.name.continuousCycle": ["連続サイクル", null],
+				"pptx.gallery.smartArtLayouts.name.cycleMatrix": ["循環マトリックス", "주기형 행렬"],
+				"pptx.gallery.smartArtLayouts.name.blockCycle": ["ブロック サイクル", null],
+				"pptx.gallery.smartArtLayouts.name.nondirectionalCycle": ["矢印なし循環", "무지향 주기형"],
+				"pptx.gallery.smartArtLayouts.name.multidirectionalCycle": ["多方向サイクル", null],
+				"pptx.gallery.smartArtLayouts.name.segmentedCycle": ["セグメント化されたサイクル", null],
+				"pptx.gallery.smartArtLayouts.name.basicBlockList": ["カード型リスト", "기본 블록 목록형"],
+				"pptx.gallery.smartArtLayouts.name.equation": ["数式", "수식"],
+				"pptx.gallery.smartArtLayouts.name.verticalEquation": ["縦型の数式", "세로 수식형"],
+				"pptx.gallery.smartArtLayouts.name.funnel": ["フィルター", "깔때기형"],
+				"pptx.gallery.smartArtLayouts.name.gear": ["歯車", "톱니 바퀴형"],
+				"pptx.gallery.smartArtLayouts.name.closedChevronProcess": [
+					null,
+					"닫힌 갈매기형 수장 프로세스형"
+				],
+				"pptx.gallery.smartArtLayouts.name.hierarchy": ["階層構造", "계층 구조형"],
+				"pptx.gallery.smartArtLayouts.name.horizontalHierarchy": ["横方向階層", "가로 계층 구조형"],
+				"pptx.gallery.smartArtLayouts.name.hierarchyList": ["階層リスト", "계층 구조 목록형"],
+				"pptx.gallery.smartArtLayouts.name.tableHierarchy": ["積み木型の階層", "표 계층 구조형"],
+				"pptx.gallery.smartArtLayouts.name.horizontalLabeledHierarchy": [
+					"ラベル付き横方向階層",
+					"가로 레이블 계층 구조형"
+				],
+				"pptx.gallery.smartArtLayouts.name.labeledHierarchy": [
+					"ラベル付き階層構造",
+					"레이블 계층 구조형"
+				],
+				"pptx.gallery.smartArtLayouts.name.horizontalBulletList": [
+					"横方向箇条書きリスト",
+					"가로 글머리 기호 목록형"
+				],
+				"pptx.gallery.smartArtLayouts.name.pictureAccentList": [
+					"画像付き横方向リスト",
+					"그림 강조 목록형"
+				],
+				"pptx.gallery.smartArtLayouts.name.tableList": ["表型リスト", "표 목록형"],
+				"pptx.gallery.smartArtLayouts.name.trapezoidList": ["台形リスト", "사다리꼴 목록형"],
+				"pptx.gallery.smartArtLayouts.name.continuousPictureList": [
+					"矢印付き画像リスト",
+					"연속 그림 목록형"
+				],
+				"pptx.gallery.smartArtLayouts.name.stackedList": ["積み上げリスト", "누적 목록형"],
+				"pptx.gallery.smartArtLayouts.name.pictureAccentProcess": [
+					"画像付きプロセス",
+					"그림 강조 프로세스형"
+				],
+				"pptx.gallery.smartArtLayouts.name.basicTimeline": ["基本タイムライン", "기본 타임라인형"],
+				"pptx.gallery.smartArtLayouts.name.continuousArrowProcess": [
+					"大きな矢印のプロセス",
+					"연속 화살표 프로세스형"
+				],
+				"pptx.gallery.smartArtLayouts.name.alternatingFlow": ["別のフロー", "교대 흐름형"],
+				"pptx.gallery.smartArtLayouts.name.processArrows": ["矢印型ステップ", "프로세스 화살표형"],
+				"pptx.gallery.smartArtLayouts.name.detailedProcess": ["詳述プロセス", "세부 프로세스형"],
+				"pptx.gallery.smartArtLayouts.name.continuousBlockProcess": [
+					"矢印と長方形のプロセス",
+					"연속 블록 프로세스형"
+				],
+				"pptx.gallery.smartArtLayouts.name.verticalBoxList": ["縦方向リスト", "세로 상자 목록형"],
+				"pptx.gallery.smartArtLayouts.name.processList": ["ステップ リスト", "프로세스 목록형"],
+				"pptx.gallery.smartArtLayouts.name.groupedList": ["グループ リスト", "그룹화된 목록형"],
+				"pptx.gallery.smartArtLayouts.name.chevronList": [
+					"プロセス リスト",
+					"갈매기형 수장 목록형"
+				],
+				"pptx.gallery.smartArtLayouts.name.titledMatrix": [
+					"タイトル付きマトリックス",
+					"제목이 있는 행렬"
+				],
+				"pptx.gallery.smartArtLayouts.name.gridMatrix": ["グリッド マトリックス", "그리드 행렬"],
+				"pptx.gallery.smartArtLayouts.name.basicMatrix": ["基本マトリックス", "기본 행렬"],
+				"pptx.gallery.smartArtLayouts.name.organizationChart": ["組織図", "조직도"],
+				"pptx.gallery.smartArtLayouts.name.pictureOrganizationChart": [
+					"図付き組織図",
+					"그림 조직도형"
+				],
+				"pptx.gallery.smartArtLayouts.name.pictureCaptionList": ["画像リスト", "그림 설명 목록형"],
+				"pptx.gallery.smartArtLayouts.name.horizontalPictureList": [
+					"横方向画像リスト",
+					"가로 그림 목록형"
+				],
+				"pptx.gallery.smartArtLayouts.name.basicProcess": ["基本ステップ", "기본 프로세스형"],
+				"pptx.gallery.smartArtLayouts.name.verticalProcess": ["縦方向ステップ", "세로 프로세스형"],
+				"pptx.gallery.smartArtLayouts.name.accentProcess": [
+					"アクセント付きプロセス",
+					"강조 프로세스형"
+				],
+				"pptx.gallery.smartArtLayouts.name.segmentedProcess": [
+					"分割ステップ",
+					"세그먼트 프로세스형"
+				],
+				"pptx.gallery.smartArtLayouts.name.basicBendingProcess": [
+					"基本蛇行ステップ",
+					"기본 벤딩 프로세스형"
+				],
+				"pptx.gallery.smartArtLayouts.name.basicPyramid": ["基本ピラミッド", "기본 피라미드형"],
+				"pptx.gallery.smartArtLayouts.name.pyramidList": ["ピラミッド リスト", null],
+				"pptx.gallery.smartArtLayouts.name.invertedPyramid": ["逆ピラミッド", "역피라미드형"],
+				"pptx.gallery.smartArtLayouts.name.segmentedPyramid": ["分割ピラミッド", null],
+				"pptx.gallery.smartArtLayouts.name.basicRadial": ["基本放射", "기본 방사형"],
+				"pptx.gallery.smartArtLayouts.name.radialList": ["放射リスト", null],
+				"pptx.gallery.smartArtLayouts.name.radialVenn": ["放射型ベン図", null],
+				"pptx.gallery.smartArtLayouts.name.convergingRadial": ["集中", "수렴 방사형"],
+				"pptx.gallery.smartArtLayouts.name.divergingRadial": ["矢印付き放射", "분기 방사형"],
+				"pptx.gallery.smartArtLayouts.name.radialCycle": ["中心付き循環", null],
+				"pptx.gallery.smartArtLayouts.name.stepDownProcess": [
+					"ステップ ダウン プロセス",
+					"단계 하락 프로세스형"
+				],
+				"pptx.gallery.smartArtLayouts.name.basicTarget": ["ターゲット", "기본 과녁형"],
+				"pptx.gallery.smartArtLayouts.name.nestedTarget": ["包含", "중첩 과녁형"],
+				"pptx.gallery.smartArtLayouts.name.targetList": ["ターゲット リスト", "과녁형 목록"],
+				"pptx.gallery.smartArtLayouts.name.basicVenn": ["基本ベン図", null],
+				"pptx.gallery.smartArtLayouts.name.stackedVenn": ["包含型ベン図", null],
+				"pptx.gallery.smartArtLayouts.name.linearVenn": ["横方向ベン図", null],
+				"pptx.gallery.smartArtLayouts.name.verticalBulletList": [
+					"縦方向箇条書きリスト",
+					"세로 글머리 기호 목록형"
+				],
+				"pptx.gallery.smartArtLayouts.name.verticalPictureAccentList": [
+					"縦方向円形画像リスト",
+					"세로 그림 강조 목록형"
+				],
+				"pptx.gallery.smartArtLayouts.name.verticalPictureList": [
+					"縦方向画像リスト",
+					"세로 그림 목록형"
+				],
+				"pptx.gallery.smartArtLayouts.name.verticalBlockList": [
+					"縦方向ボックス リスト",
+					"세로 블록 목록형"
+				],
+				"pptx.gallery.smartArtLayouts.name.verticalArrowList": [
+					"縦方向矢印リスト",
+					"세로 화살표 목록형"
+				],
+				"pptx.gallery.smartArtLayouts.name.staggeredProcess": [
+					"段違いステップ",
+					"지그재그 프로세스형"
+				],
+				"pptx.gallery.smartArtLayouts.name.accentedPicture": ["アクセント付き画像", null],
+				"pptx.gallery.smartArtLayouts.name.alternatingHexagons": [
+					"左右交替積み上げ六角形リスト",
+					"교대 육각형 목록형"
+				],
+				"pptx.gallery.smartArtLayouts.name.ascendingPictureAccentProcess": [
+					"アクセント画像付き上昇ステップ",
+					"오름차순 그림 강조 프로세스형"
+				],
+				"pptx.gallery.smartArtLayouts.name.bubblePictureList": [null, "거품형 그림 목록"],
+				"pptx.gallery.smartArtLayouts.name.circleAccentTimeline": [
+					"円形組み合わせタイムライン",
+					"원 강조 타임라인형"
+				],
+				"pptx.gallery.smartArtLayouts.name.circularPictureCallout": [null, "원형 그림 설명선"],
+				"pptx.gallery.smartArtLayouts.name.halfCircleOrganizationChart": [
+					"半円組織図",
+					"반원 조직도"
+				],
+				"pptx.gallery.smartArtLayouts.name.horizontalMultiLevelHierarchy": [
+					"水平マルチレベル階層",
+					"수평 다수준 계층 구조"
+				],
+				"pptx.gallery.smartArtLayouts.name.increasingCircleProcess": [
+					"増大円形プロセス",
+					"오름차순 원형 프로세스형"
+				],
+				"pptx.gallery.smartArtLayouts.name.linedList": ["線区切りリスト", "선이 그어진 목록형"],
+				"pptx.gallery.smartArtLayouts.name.nameAndTitleOrganizationChart": [
+					null,
+					"이름 및 직위 조직도"
+				],
+				"pptx.gallery.smartArtLayouts.name.pictureStrips": [null, "그림 스트립"],
+				"pptx.gallery.smartArtLayouts.name.radialCluster": ["放射ブロック", "방사형 클러스터형"],
+				"pptx.gallery.smartArtLayouts.name.squareAccentList": [
+					"箇条書き記号アクセント リスト",
+					"사각형 강조 목록형"
+				],
+				"pptx.gallery.smartArtLayouts.name.verticalAccentList": [
+					"縦方向アクセント リスト",
+					"세로 강조 목록형"
+				],
+				"pptx.gallery.smartArtLayouts.name.verticalCircleList": [
+					"縦方向円リスト",
+					"세로 원 목록형"
+				],
+				"pptx.gallery.smartArtLayouts.name.verticalCurvedList": [
+					"縦方向カーブ リスト",
+					"세로 곡선 목록형"
+				],
+				"pptx.gallery.smartArtLayouts.name.descendingBlockList": [
+					"ブロックの降順リスト",
+					"내림차순 블록 목록형"
+				],
+				"pptx.gallery.smartArtLayouts.name.circleRelationship": ["円の関連付け", "원형 관계형"],
+				"pptx.gallery.smartArtLayouts.name.descendingProcess": [
+					"降順プロセス",
+					"내림차순 프로세스형"
+				],
+				"pptx.gallery.smartArtLayouts.name.horizontalOrganizationChart": [
+					"横組織図",
+					"가로 조직도"
+				],
+				"pptx.gallery.smartArtLayouts.name.increasingArrowsProcess": [
+					"増加矢印のプロセス",
+					"오름차순 화살표 프로세스형"
+				],
+				"pptx.gallery.smartArtLayouts.name.opposingIdeas": ["反対のアイデア", "반대 아이디어"],
+				"pptx.gallery.smartArtLayouts.name.phasedProcess": ["フェーズ プロセス", "단계 프로세스형"],
+				"pptx.gallery.smartArtLayouts.name.pieProcess": ["円グラフ プロセス", "원형 프로세스형"],
+				"pptx.gallery.smartArtLayouts.name.plusAndMinus": ["長所と短所", "플러스 및 마이너스형"],
+				"pptx.gallery.smartArtLayouts.name.randomToResultProcess": [
+					"複数案をまとめるステップ",
+					"무작위 결과 프로세스형"
+				],
+				"pptx.gallery.smartArtLayouts.name.spiralPicture": [null, "나선형 그림"],
+				"pptx.gallery.smartArtLayouts.name.stepUpProcess": [
+					"ステップ アップ プロセス",
+					"단계 상승 프로세스형"
+				],
+				"pptx.gallery.smartArtLayouts.name.subStepProcess": [
+					"サブステップ プロセス",
+					"하위 단계 프로세스형"
+				],
+				"pptx.gallery.smartArtLayouts.name.circleArrowProcess": [
+					"円形矢印プロセス",
+					"원형 화살표 프로세스형"
+				],
+				"pptx.gallery.smartArtLayouts.name.reverseList": ["逆順リスト", "거꾸로 목록형"],
+				"pptx.gallery.smartArtLayouts.name.circleProcess": ["巡回プロセス", "원형 프로세스형"],
+				"pptx.gallery.smartArtLayouts.name.convergingText": ["テキストの集結", "수렴 텍스트형"],
+				"pptx.gallery.smartArtLayouts.name.hexagonRadial": [
+					"放射状に並んだ六角形",
+					"육각형 방사형"
+				],
+				"pptx.gallery.smartArtLayouts.name.interconnectedBlockProcess": [
+					"相互に関連したブロックのプロセス",
+					"연결식 블록 프로세스형"
+				],
+				"pptx.gallery.smartArtLayouts.name.pictureFrame": ["図枠", "그림 프레임형"],
+				"pptx.gallery.smartArtLayouts.name.radialPictureList": [
+					"放射状の図のリスト",
+					"방사형 그림 목록형"
+				],
+				"pptx.gallery.smartArtLayouts.name.tabList": ["タブ リスト", "탭 목록형"],
+				"pptx.gallery.smartArtLayouts.name.themePictureAccent": [
+					"テーマの図 (アクセント)",
+					"테마 그림 강조형"
+				],
+				"pptx.gallery.smartArtLayouts.name.themePictureAlternatingAccent": [
+					"テーマの図 (別のアクセント)",
+					"테마 그림 교대 강조형"
+				],
+				"pptx.gallery.smartArtLayouts.name.themePictureGrid": [
+					"テーマの図のグリッド",
+					"테마 그림 눈금형"
+				],
+				"pptx.smartart.preset.basicBlockList": ["カード型リスト", "기본 블록 목록형"],
+				"pptx.smartart.preset.stackedList": ["積み上げリスト", "누적 목록형"],
+				"pptx.smartart.preset.horizontalBulletList": [
+					"横方向箇条書きリスト",
+					"가로 글머리 기호 목록형"
+				],
+				"pptx.smartart.preset.tableList": ["表型リスト", "표 목록형"],
+				"pptx.smartart.preset.basicChevronProcess": ["プロセス", "기본 갈매기형 수장 프로세스형"],
+				"pptx.smartart.preset.segmentedProcess": ["分割ステップ", "세그먼트 프로세스형"],
+				"pptx.smartart.preset.continuousBlockProcess": [
+					"矢印と長方形のプロセス",
+					"연속 블록 프로세스형"
+				],
+				"pptx.smartart.preset.upwardArrow": ["上向き矢印", "상향 화살표형"],
+				"pptx.smartart.preset.basicCycle": ["基本サイクル", null],
+				"pptx.smartart.preset.basicRadial": ["基本放射", "기본 방사형"],
+				"pptx.smartart.preset.basicPie": ["円グラフ", "기본 원형"],
+				"pptx.smartart.preset.convergingRadial": ["集中", "수렴 방사형"],
+				"pptx.smartart.preset.hierarchy": ["階層構造", "계층 구조형"],
+				"pptx.smartart.preset.basicVenn": ["基本ベン図", null],
+				"pptx.smartart.preset.linearVenn": ["横方向ベン図", null],
+				"pptx.smartart.preset.alternatingHexagons": [
+					"左右交替積み上げ六角形リスト",
+					"교대 육각형 목록형"
+				],
+				"pptx.smartart.preset.trapezoidList": ["台形リスト", "사다리꼴 목록형"],
+				"pptx.smartart.preset.pictureAccentList": ["画像付き横方向リスト", "그림 강조 목록형"],
+				"pptx.smartart.preset.verticalBlockList": ["縦方向ボックス リスト", "세로 블록 목록형"],
+				"pptx.smartart.preset.groupedList": ["グループ リスト", "그룹화된 목록형"],
+				"pptx.smartart.preset.horizontalPictureList": ["横方向画像リスト", "가로 그림 목록형"],
+				"pptx.smartart.preset.verticalChevronList": ["縦方向プロセス", "세로 갈매기형 수장 목록형"],
+				"pptx.smartart.preset.pyramidList": ["ピラミッド リスト", null],
+				"pptx.smartart.preset.stepDownProcess": [
+					"ステップ ダウン プロセス",
+					"단계 하락 프로세스형"
+				],
+				"pptx.smartart.preset.alternatingFlow": ["別のフロー", "교대 흐름형"],
+				"pptx.smartart.preset.descendingProcess": ["降順プロセス", "내림차순 프로세스형"],
+				"pptx.smartart.preset.accentProcess": ["アクセント付きプロセス", "강조 프로세스형"],
+				"pptx.smartart.preset.basicTimeline": ["基本タイムライン", "기본 타임라인형"],
+				"pptx.smartart.preset.bendingProcess": ["基本蛇行ステップ", "기본 벤딩 프로세스형"],
+				"pptx.smartart.preset.basicTarget": ["ターゲット", "기본 과녁형"],
+				"pptx.smartart.preset.interlockingGears": ["歯車", "톱니 바퀴형"],
+				"pptx.smartart.preset.basicMatrix": ["基本マトリックス", "기본 행렬"],
+				"pptx.smartart.preset.basicPyramid": ["基本ピラミッド", "기본 피라미드형"],
+				"pptx.smartart.preset.invertedPyramid": ["逆ピラミッド", "역피라미드형"],
+				"pptx.smartart.preset.basicFunnel": ["フィルター", "깔때기형"]
+			},
+			"chosen": {
+				"smartart.layout.basicCycle": [null, "기본 주기형"],
+				"smartart.layout.basicVenn": [null, "기본 벤형"],
+				"smartart.layout.linearVenn": [null, "선형 벤형"],
+				"smartart.layout.pyramidList": [null, "피라미드 목록형"],
+				"pptx.gallery.smartArtLayouts.name.verticalBracketList": [
+					"縦方向ブラケット リスト",
+					"세로 괄호 목록"
+				],
+				"pptx.gallery.smartArtLayouts.name.tabbedArc": ["タブ付き円弧", "탭 원호"],
+				"pptx.gallery.smartArtLayouts.name.varyingWidthList": [null, "가로 조정 목록형"],
+				"pptx.gallery.smartArtLayouts.name.bendingPictureAccentList": [
+					null,
+					"그림 강조 벤딩형 목록형"
+				],
+				"pptx.gallery.smartArtLayouts.name.chevronAccentProcess": ["アクセント ステップ", null],
+				"pptx.gallery.smartArtLayouts.name.textCycle": [null, "텍스트 주기형"],
+				"pptx.gallery.smartArtLayouts.name.basicCycle": [null, "기본 주기형"],
+				"pptx.gallery.smartArtLayouts.name.continuousCycle": [null, "연속 주기형"],
+				"pptx.gallery.smartArtLayouts.name.blockCycle": [null, "블록 주기형"],
+				"pptx.gallery.smartArtLayouts.name.multidirectionalCycle": [null, "다방향 주기형"],
+				"pptx.gallery.smartArtLayouts.name.segmentedCycle": [null, "세그먼트 주기형"],
+				"pptx.gallery.smartArtLayouts.name.closedChevronProcess": ["開始点強調型プロセス", null],
+				"pptx.gallery.smartArtLayouts.name.pyramidList": [null, "피라미드 목록형"],
+				"pptx.gallery.smartArtLayouts.name.segmentedPyramid": [null, "세그먼트 피라미드형"],
+				"pptx.gallery.smartArtLayouts.name.radialList": [null, "방사형 목록형"],
+				"pptx.gallery.smartArtLayouts.name.radialVenn": [null, "방사형 벤형"],
+				"pptx.gallery.smartArtLayouts.name.radialCycle": [null, "방사형 주기형"],
+				"pptx.gallery.smartArtLayouts.name.interconnectedRings": ["連結リング", "연결된 고리"],
+				"pptx.gallery.smartArtLayouts.name.basicVenn": [null, "기본 벤형"],
+				"pptx.gallery.smartArtLayouts.name.stackedVenn": [null, "누적 벤형"],
+				"pptx.gallery.smartArtLayouts.name.linearVenn": [null, "선형 벤형"],
+				"pptx.gallery.smartArtLayouts.name.accentedPicture": [null, "강조된 그림"],
+				"pptx.gallery.smartArtLayouts.name.alternatingPictureBlocks": [
+					"交互画像ブロック",
+					"교대 그림 블록"
+				],
+				"pptx.gallery.smartArtLayouts.name.alternatingPictureCircles": [
+					"交互画像円",
+					"교대 그림 원"
+				],
+				"pptx.gallery.smartArtLayouts.name.bendingPictureBlocks": [
+					"蛇行画像ブロック",
+					"벤딩 그림 블록"
+				],
+				"pptx.gallery.smartArtLayouts.name.bendingPictureCaption": [
+					"蛇行画像キャプション",
+					"벤딩 그림 캡션"
+				],
+				"pptx.gallery.smartArtLayouts.name.bendingPictureCaptionList": [
+					"蛇行画像キャプション リスト",
+					"벤딩 그림 캡션 목록"
+				],
+				"pptx.gallery.smartArtLayouts.name.bendingPictureSemiTransparentText": [
+					"蛇行画像半透明テキスト",
+					"벤딩 그림 반투명 텍스트"
+				],
+				"pptx.gallery.smartArtLayouts.name.bubblePictureList": ["バブル画像リスト", null],
+				"pptx.gallery.smartArtLayouts.name.captionedPictures": [
+					"キャプション付き画像",
+					"캡션 있는 그림"
+				],
+				"pptx.gallery.smartArtLayouts.name.circularPictureCallout": ["円形画像吹き出し", null],
+				"pptx.gallery.smartArtLayouts.name.hexagonCluster": ["六角形クラスター", "육각형 클러스터"],
+				"pptx.gallery.smartArtLayouts.name.nameAndTitleOrganizationChart": [
+					"氏名/役職名付き組織図",
+					null
+				],
+				"pptx.gallery.smartArtLayouts.name.pictureAccentBlocks": [
+					"画像付きアクセント ブロック",
+					"그림 강조 블록"
+				],
+				"pptx.gallery.smartArtLayouts.name.titledPictureAccentList": [
+					"タイトル付き画像アクセント リスト",
+					"제목 그림 강조 목록"
+				],
+				"pptx.gallery.smartArtLayouts.name.pictureGrid": ["画像グリッド", "그림 눈금"],
+				"pptx.gallery.smartArtLayouts.name.pictureLineup": ["画像ラインアップ", "그림 정렬"],
+				"pptx.gallery.smartArtLayouts.name.pictureStrips": ["画像ストリップ", null],
+				"pptx.gallery.smartArtLayouts.name.titledPictureBlocks": [
+					"タイトル付き画像ブロック",
+					"제목 그림 블록"
+				],
+				"pptx.gallery.smartArtLayouts.name.titlePictureLineup": [
+					"タイトル画像ラインアップ",
+					"제목 그림 정렬"
+				],
+				"pptx.gallery.smartArtLayouts.name.framedTextPicture": [
+					"枠付きテキスト画像",
+					"테두리 텍스트 그림"
+				],
+				"pptx.gallery.smartArtLayouts.name.snapshotPictureList": [
+					"スナップショット画像リスト",
+					"스냅숏 그림 목록"
+				],
+				"pptx.gallery.smartArtLayouts.name.spiralPicture": ["らせん画像", null],
+				"pptx.gallery.smartArtLayouts.name.circlePictureHierarchy": [
+					"円形画像階層",
+					"원형 그림 계층 구조"
+				],
+				"pptx.gallery.smartArtLayouts.name.alternatingCircleProcess": [
+					"交互円ステップ",
+					"교대 원 프로세스"
+				],
+				"pptx.gallery.smartArtLayouts.name.bulletTimeline": [
+					"箇条書きタイムライン",
+					"글머리 기호 타임라인"
+				],
+				"pptx.gallery.smartArtLayouts.name.bulletTimelineInverted": [
+					"箇条書きタイムライン (反転)",
+					"반전된 글머리 기호 타임라인"
+				],
+				"pptx.gallery.smartArtLayouts.name.horizontalActionList": [
+					"横方向アクション リスト",
+					"가로 작업 목록"
+				],
+				"pptx.gallery.smartArtLayouts.name.iconCircleLabelList": [
+					"アイコン円ラベル リスト",
+					"아이콘 원 레이블 목록"
+				],
+				"pptx.gallery.smartArtLayouts.name.meetTheTeam": ["チーム紹介", "팀 소개"],
+				"pptx.gallery.smartArtLayouts.name.meetTheTeamCard": ["チーム紹介カード", "팀 소개 카드"],
+				"pptx.gallery.smartArtLayouts.name.meetTheTeamCardVertical": [
+					"チーム紹介カード (縦)",
+					"팀 소개 카드 세로"
+				],
+				"pptx.gallery.smartArtLayouts.name.meetTheTeamOval": ["チーム紹介 (楕円)", "팀 소개 타원"],
+				"pptx.gallery.smartArtLayouts.name.numberedLinearArrowProcess": [
+					"番号付き直線矢印ステップ",
+					"번호 매기기 선형 화살표 프로세스"
+				],
+				"pptx.gallery.smartArtLayouts.name.numberedCardList": [
+					"番号付きカード リスト",
+					"번호 매기기 카드 목록"
+				],
+				"pptx.gallery.smartArtLayouts.name.numberedTitleList": [
+					"番号付きタイトル リスト",
+					"번호 매기기 제목 목록"
+				],
+				"pptx.gallery.smartArtLayouts.name.verticalActionList": [
+					"縦方向アクション リスト",
+					"세로 작업 목록"
+				],
+				"pptx.gallery.smartArtLayouts.name.numberedDotsHorizontal": [
+					"番号付きドット (横)",
+					"번호 매기기 점 가로"
+				],
+				"pptx.gallery.smartArtLayouts.name.numberedDotsVertical": [
+					"番号付きドット (縦)",
+					"번호 매기기 점 세로"
+				],
+				"pptx.gallery.smartArtLayouts.name.smallDotsHorizontal": [
+					"小さいドット (横)",
+					"작은 점 가로"
+				],
+				"pptx.gallery.smartArtLayouts.name.smallDotsVertical": [
+					"小さいドット (縦)",
+					"작은 점 세로"
+				],
+				"pptx.gallery.smartArtLayouts.name.textCardShortLine": [
+					"テキスト カード (短い線)",
+					"텍스트 카드 짧은 선"
+				],
+				"pptx.gallery.smartArtLayouts.name.textCardShortLineNumber": [
+					"テキスト カード (短い線、番号)",
+					"텍스트 카드 짧은 선 번호"
+				],
+				"pptx.gallery.smartArtLayouts.name.textCardShortLineQuote": [
+					"テキスト カード (短い線、引用)",
+					"텍스트 카드 짧은 선 인용"
+				],
+				"pptx.gallery.smartArtLayouts.name.textCardShortLineWide": [
+					"テキスト カード (短い線、ワイド)",
+					"텍스트 카드 짧은 선 넓게"
+				],
+				"pptx.gallery.smartArtLayouts.name.textCardSideLineIcon": [
+					"テキスト カード (サイド線、アイコン)",
+					"텍스트 카드 측면 선 아이콘"
+				],
+				"pptx.gallery.smartArtLayouts.name.textCardSideLineNumbered": [
+					"テキスト カード (サイド線、番号付き)",
+					"텍스트 카드 측면 선 번호 매기기"
+				],
+				"pptx.gallery.smartArtLayouts.name.textCardSideLineQuote": [
+					"テキスト カード (サイド線、引用)",
+					"텍스트 카드 측면 선 인용"
+				],
+				"pptx.gallery.smartArtLayouts.name.textCardSideLineWideImage": [
+					"テキスト カード (サイド線、ワイド画像)",
+					"텍스트 카드 측면 선 넓은 이미지"
+				],
+				"pptx.smartart.preset.basicCycle": [null, "기본 주기형"],
+				"pptx.smartart.preset.basicVenn": [null, "기본 벤형"],
+				"pptx.smartart.preset.linearVenn": [null, "선형 벤형"],
+				"pptx.smartart.preset.pyramidList": [null, "피라미드 목록형"]
+			}
+		},
+		{
+			"id": "smartart-categories",
+			"note": "SmartArt categories",
+			"source": {
+				"ja": "https://support.microsoft.com/ja-jp/office/graphics-visuals/choose-a-smartart-graphic",
+				"ko": "https://support.microsoft.com/ko-kr/office/graphics-visuals/choose-a-smartart-graphic"
+			},
+			"published": {
+				"smartart.category.list": ["リスト", "목록형"],
+				"smartart.category.process": ["手順", "프로세스형"],
+				"smartart.category.cycle": ["循環", "주기형"],
+				"smartart.category.hierarchy": ["階層構造", "계층 구조형"],
+				"smartart.category.relationship": ["集合関係", "관계형"],
+				"pptx.smartart.category.list": ["リスト", "목록형"],
+				"pptx.smartart.category.process": ["手順", "프로세스형"],
+				"pptx.smartart.category.cycle": ["循環", "주기형"],
+				"pptx.smartart.category.hierarchy": ["階層構造", "계층 구조형"],
+				"pptx.smartart.category.relationship": ["集合関係", "관계형"],
+				"pptx.smartart.category.matrix": ["マトリックス", "행렬형"],
+				"pptx.smartart.category.pyramid": ["ピラミッド", "피라미드형"],
+				"pptx.smartart.category.picture": ["図", "그림"]
+			},
+			"chosen": {}
+		},
+		{
+			"id": "bevels",
+			"note": "Bevel shapes (MsoBevelType; the Korean page is not translated)",
+			"source": {
+				"ja": "https://learn.microsoft.com/ja-jp/office/vba/api/office.msobeveltype"
+			},
+			"published": {
+				"chartFormat.bevel.circle": ["円形", null],
+				"chartFormat.bevel.relaxedInset": ["額縁風", null],
+				"chartFormat.bevel.cross": ["十字形", null],
+				"chartFormat.bevel.coolSlant": ["クール スラント", null],
+				"chartFormat.bevel.angle": ["角度", null],
+				"chartFormat.bevel.softRound": ["ソフト ラウンド", null],
+				"chartFormat.bevel.convex": ["浮き上がり", null],
+				"chartFormat.bevel.slope": ["スロープ", null],
+				"chartFormat.bevel.divot": ["切り込み", null],
+				"chartFormat.bevel.riblet": ["スケール", null],
+				"chartFormat.bevel.hardEdge": ["ハード エッジ", null],
+				"chartFormat.bevel.artDeco": ["アール デコ", null],
+				"bevel_circle": ["円形", null],
+				"bevel_relaxedInset": ["額縁風", null],
+				"bevel_cross": ["十字形", null],
+				"bevel_coolSlant": ["クール スラント", null],
+				"bevel_angle": ["角度", null],
+				"bevel_softRound": ["ソフト ラウンド", null],
+				"bevel_convex": ["浮き上がり", null],
+				"bevel_slope": ["スロープ", null],
+				"bevel_divot": ["切り込み", null],
+				"bevel_riblet": ["スケール", null],
+				"bevel_hardEdge": ["ハード エッジ", null],
+				"bevel_artDeco": ["アール デコ", null],
+				"pptx.bevelTypes.angle": ["角度", null],
+				"pptx.bevelTypes.artDeco": ["アール デコ", null],
+				"pptx.bevelTypes.circle": ["円形", null],
+				"pptx.bevelTypes.convex": ["浮き上がり", null],
+				"pptx.bevelTypes.coolSlant": ["クール スラント", null],
+				"pptx.bevelTypes.cross": ["十字形", null],
+				"pptx.bevelTypes.divot": ["切り込み", null],
+				"pptx.bevelTypes.hardEdge": ["ハード エッジ", null],
+				"pptx.bevelTypes.relaxedInset": ["額縁風", null],
+				"pptx.bevelTypes.riblet": ["スケール", null],
+				"pptx.bevelTypes.slope": ["スロープ", null],
+				"pptx.bevelTypes.softRound": ["ソフト ラウンド", null],
+				"pptx.gallery.shapeEffects.bevel.circle": ["円形", null],
+				"pptx.gallery.shapeEffects.bevel.relaxedInset": ["額縁風", null],
+				"pptx.gallery.shapeEffects.bevel.cross": ["十字形", null],
+				"pptx.gallery.shapeEffects.bevel.coolSlant": ["クール スラント", null],
+				"pptx.gallery.shapeEffects.bevel.angle": ["角度", null],
+				"pptx.gallery.shapeEffects.bevel.softRound": ["ソフト ラウンド", null],
+				"pptx.gallery.shapeEffects.bevel.convex": ["浮き上がり", null],
+				"pptx.gallery.shapeEffects.bevel.slope": ["スロープ", null],
+				"pptx.gallery.shapeEffects.bevel.divot": ["切り込み", null],
+				"pptx.gallery.shapeEffects.bevel.riblet": ["スケール", null],
+				"pptx.gallery.shapeEffects.bevel.hardEdge": ["ハード エッジ", null],
+				"pptx.gallery.shapeEffects.bevel.artDeco": ["アール デコ", null]
+			},
+			"chosen": {
+				"chartFormat.bevel.circle": [null, "원형"],
+				"chartFormat.bevel.relaxedInset": [null, "약간 오목하게"],
+				"chartFormat.bevel.cross": [null, "십자형"],
+				"chartFormat.bevel.coolSlant": [null, "급경사"],
+				"chartFormat.bevel.angle": [null, "각지게"],
+				"chartFormat.bevel.softRound": [null, "부드럽게 둥글리기"],
+				"chartFormat.bevel.convex": [null, "볼록하게"],
+				"chartFormat.bevel.slope": [null, "경사"],
+				"chartFormat.bevel.divot": [null, "디보트"],
+				"chartFormat.bevel.riblet": [null, "리블렛"],
+				"chartFormat.bevel.hardEdge": [null, "딱딱한 가장자리"],
+				"chartFormat.bevel.artDeco": [null, "아트 데코"],
+				"bevel_circle": [null, "원형"],
+				"bevel_relaxedInset": [null, "약간 오목하게"],
+				"bevel_cross": [null, "십자형"],
+				"bevel_coolSlant": [null, "급경사"],
+				"bevel_angle": [null, "각지게"],
+				"bevel_softRound": [null, "부드럽게 둥글리기"],
+				"bevel_convex": [null, "볼록하게"],
+				"bevel_slope": [null, "경사"],
+				"bevel_divot": [null, "디보트"],
+				"bevel_riblet": [null, "리블렛"],
+				"bevel_hardEdge": [null, "딱딱한 가장자리"],
+				"bevel_artDeco": [null, "아트 데코"],
+				"pptx.bevelTypes.angle": [null, "각지게"],
+				"pptx.bevelTypes.artDeco": [null, "아트 데코"],
+				"pptx.bevelTypes.circle": [null, "원형"],
+				"pptx.bevelTypes.convex": [null, "볼록하게"],
+				"pptx.bevelTypes.coolSlant": [null, "급경사"],
+				"pptx.bevelTypes.cross": [null, "십자형"],
+				"pptx.bevelTypes.divot": [null, "디보트"],
+				"pptx.bevelTypes.hardEdge": [null, "딱딱한 가장자리"],
+				"pptx.bevelTypes.relaxedInset": [null, "약간 오목하게"],
+				"pptx.bevelTypes.riblet": [null, "리블렛"],
+				"pptx.bevelTypes.slope": [null, "경사"],
+				"pptx.bevelTypes.softRound": [null, "부드럽게 둥글리기"],
+				"pptx.gallery.shapeEffects.bevel.circle": [null, "원형"],
+				"pptx.gallery.shapeEffects.bevel.relaxedInset": [null, "약간 오목하게"],
+				"pptx.gallery.shapeEffects.bevel.cross": [null, "십자형"],
+				"pptx.gallery.shapeEffects.bevel.coolSlant": [null, "급경사"],
+				"pptx.gallery.shapeEffects.bevel.angle": [null, "각지게"],
+				"pptx.gallery.shapeEffects.bevel.softRound": [null, "부드럽게 둥글리기"],
+				"pptx.gallery.shapeEffects.bevel.convex": [null, "볼록하게"],
+				"pptx.gallery.shapeEffects.bevel.slope": [null, "경사"],
+				"pptx.gallery.shapeEffects.bevel.divot": [null, "디보트"],
+				"pptx.gallery.shapeEffects.bevel.riblet": [null, "리블렛"],
+				"pptx.gallery.shapeEffects.bevel.hardEdge": [null, "딱딱한 가장자리"],
+				"pptx.gallery.shapeEffects.bevel.artDeco": [null, "아트 데코"],
+				"pptx.bevelTypes.none": ["なし", "없음"]
+			}
+		},
+		{
+			"id": "materials",
+			"note": "3-D materials (MsoPresetMaterial; the Korean page is not translated)",
+			"source": {
+				"ja": "https://learn.microsoft.com/ja-jp/office/vba/api/office.msopresetmaterial"
+			},
+			"published": {
+				"chartFormat.material.warmMatte": ["つや消し (明るめ)", null],
+				"chartFormat.material.matte": ["つや消し", null],
+				"chartFormat.material.plastic": ["プラスチック", null],
+				"chartFormat.material.metal": ["メタル", null],
+				"chartFormat.material.softEdge": ["ぼかし", null],
+				"chartFormat.material.flat": ["フラット", null],
+				"chartFormat.material.softmetal": ["ソフト メタル", null],
+				"chartFormat.material.clear": ["透明", null],
+				"chartFormat.material.powder": ["パウダー", null],
+				"chartFormat.material.translucentPowder": ["透明パウダー", null],
+				"pptx.material.matte": ["つや消し", null],
+				"pptx.material.warmMatte": ["つや消し (明るめ)", null],
+				"pptx.material.plastic": ["プラスチック", null],
+				"pptx.material.metal": ["メタル", null],
+				"pptx.material.softEdge": ["ぼかし", null],
+				"pptx.material.flat": ["フラット", null],
+				"pptx.material.softmetal": ["ソフト メタル", null],
+				"pptx.material.clear": ["透明", null],
+				"pptx.material.powder": ["パウダー", null],
+				"pptx.material.translucentPowder": ["透明パウダー", null]
+			},
+			"chosen": {
+				"chartFormat.material.warmMatte": [null, "따뜻한 무광택"],
+				"chartFormat.material.matte": [null, "무광택"],
+				"chartFormat.material.plastic": [null, "플라스틱"],
+				"chartFormat.material.metal": [null, "금속"],
+				"chartFormat.material.dkEdge": ["ダーク エッジ", "어두운 가장자리"],
+				"chartFormat.material.softEdge": [null, "부드러운 가장자리"],
+				"chartFormat.material.flat": [null, "평면"],
+				"chartFormat.material.softmetal": [null, "부드러운 금속"],
+				"chartFormat.material.clear": [null, "투명"],
+				"chartFormat.material.powder": [null, "파우더"],
+				"chartFormat.material.translucentPowder": [null, "반투명 파우더"],
+				"pptx.material.none": ["なし", "없음"],
+				"pptx.material.matte": [null, "무광택"],
+				"pptx.material.warmMatte": [null, "따뜻한 무광택"],
+				"pptx.material.plastic": [null, "플라스틱"],
+				"pptx.material.metal": [null, "금속"],
+				"pptx.material.dkEdge": ["ダーク エッジ", "어두운 가장자리"],
+				"pptx.material.softEdge": [null, "부드러운 가장자리"],
+				"pptx.material.flat": [null, "평면"],
+				"pptx.material.softmetal": [null, "부드러운 금속"],
+				"pptx.material.clear": [null, "투명"],
+				"pptx.material.powder": [null, "파우더"],
+				"pptx.material.translucentPowder": [null, "반투명 파우더"]
+			}
+		},
+		{
+			"id": "animations",
+			"note": "Animation effects (MsoAnimEffect, and the effect list of PowerPoint for the web)",
+			"source": {
+				"ja": "https://learn.microsoft.com/ja-jp/office/vba/api/powerpoint.msoanimeffect",
+				"ko": "https://support.microsoft.com/ko-kr/powerpoint/animation-effects-available-in-powerpoint-for-the-web"
+			},
+			"published": {
+				"pptx.animation.catalogPreset.emph38": ["塗りつぶしの色", "채우기 색"],
+				"pptx.animation.catalogPreset.emph39": ["線の色", "선 색"],
+				"pptx.animations.preset.appear": ["アピール", null],
+				"pptx.animations.preset.fadeIn": ["フェードイン", null],
+				"pptx.animations.preset.flyIn": ["スライドイン", "날아오기"],
+				"pptx.animations.preset.spin": ["スピン", "회전"],
+				"pptx.animations.preset.disappear": ["クリア", "사라지기"],
+				"pptx.animations.preset.fadeOut": ["フェード (終了)", null],
+				"pptx.animation.preset.appear": ["アピール", null],
+				"pptx.animation.preset.fadeIn": ["フェードイン", null],
+				"pptx.animation.preset.flyIn": ["スライドイン", "날아오기"],
+				"pptx.animation.preset.zoomIn": ["ズーム (開始)", "확대/축소 나타내기"],
+				"pptx.animation.preset.wipeIn": ["ワイプ (開始)", "닦아내기"],
+				"pptx.animation.preset.splitIn": ["スプリット (開始)", "나누기"],
+				"pptx.animation.preset.growTurnIn": ["グローとターン", "확장/회전"],
+				"pptx.animation.preset.fadeOut": ["フェード (終了)", null],
+				"pptx.animation.preset.flyOut": ["スライドアウト", "날아가기"],
+				"pptx.animation.preset.zoomOut": ["ズーム (終了)", "확대/축소 끝내기"],
+				"pptx.animation.preset.wipeOut": ["ワイプ (終了)", null],
+				"pptx.animation.preset.disappear": ["クリア", "사라지기"],
+				"pptx.animation.preset.spin": ["スピン", "회전"],
+				"pptx.animation.preset.colorWave": ["カラー ウェーブ", null],
+				"pptx.animation.preset.bounce": ["バウンド", null],
+				"pptx.animation.preset.flash": ["フラッシュ", null],
+				"pptx.animation.preset.growShrink": ["拡大/収縮", "확장/축소"],
+				"pptx.animation.preset.teeter": ["シーソー", null],
+				"pptx.animation.preset.wave": ["ウェーブ", null],
+				"pptx.animation.preset.blindsIn": ["ブラインド (開始)", "블라인드 나타내기"],
+				"pptx.animation.preset.boxIn": ["ボックス (開始)", "상자 나타내기"],
+				"pptx.animation.preset.riseUp": ["ライズ アップ", "상승"],
+				"pptx.animation.preset.swivel": ["ターン", "회전"],
+				"pptx.animation.preset.peekIn": ["ピークイン", "안으로 내밀기"],
+				"pptx.animation.preset.randomBarsIn": [null, "실선 무늬 나타내기"],
+				"pptx.animation.preset.transparency": ["透過性", "투명도"],
+				"pptx.animation.catalogPreset.entr1": ["アピール", null],
+				"pptx.animation.catalogPreset.entr2": ["スライドイン", "날아오기"],
+				"pptx.animation.catalogPreset.entr3": ["ブラインド", "블라인드"],
+				"pptx.animation.catalogPreset.entr4": ["ボックス", "상자"],
+				"pptx.animation.catalogPreset.entr5": ["チェッカーボード", "바둑판 무늬 상자"],
+				"pptx.animation.catalogPreset.entr6": ["サークル", null],
+				"pptx.animation.catalogPreset.entr8": ["ひし形", null],
+				"pptx.animation.catalogPreset.entr10": ["フェード", null],
+				"pptx.animation.catalogPreset.entr11": ["フラッシュ", null],
+				"pptx.animation.catalogPreset.entr12": ["ピークイン", "안으로 내밀기"],
+				"pptx.animation.catalogPreset.entr13": ["プラス", null],
+				"pptx.animation.catalogPreset.entr14": ["ランダム ストライプ", "실선 무늬"],
+				"pptx.animation.catalogPreset.entr16": ["スプリット", "나누기"],
+				"pptx.animation.catalogPreset.entr17": ["ストレッチ", "늘이기"],
+				"pptx.animation.catalogPreset.entr18": ["ストリップ", "계단 모양"],
+				"pptx.animation.catalogPreset.entr19": ["ターン", "회전"],
+				"pptx.animation.catalogPreset.entr20": ["くさび形", null],
+				"pptx.animation.catalogPreset.entr21": ["ホイール", null],
+				"pptx.animation.catalogPreset.entr22": ["ワイプ", "닦아내기"],
+				"pptx.animation.catalogPreset.entr23": ["ズーム", "확대/축소"],
+				"pptx.animation.catalogPreset.entr24": ["ランダム", null],
+				"pptx.animation.catalogPreset.entr25": ["ブーメラン", null],
+				"pptx.animation.catalogPreset.entr26": ["バウンド", null],
+				"pptx.animation.catalogPreset.entr28": ["クレジット", null],
+				"pptx.animation.catalogPreset.entr29": ["イーズイン", null],
+				"pptx.animation.catalogPreset.entr31": ["グローとターン", "확장/회전"],
+				"pptx.animation.catalogPreset.entr34": ["ライト スピード", null],
+				"pptx.animation.catalogPreset.entr35": ["ピンウィール", null],
+				"pptx.animation.catalogPreset.entr37": ["ライズ アップ", "상승"],
+				"pptx.animation.catalogPreset.entr38": ["スイッシュ", null],
+				"pptx.animation.catalogPreset.entr39": ["細線", null],
+				"pptx.animation.catalogPreset.entr40": ["アンフォールド", null],
+				"pptx.animation.catalogPreset.entr41": ["ホイップ", null],
+				"pptx.animation.catalogPreset.entr42": ["アップ", null],
+				"pptx.animation.catalogPreset.entr43": ["リボルブ", null],
+				"pptx.animation.catalogPreset.entr45": ["フェードとターン", null],
+				"pptx.animation.catalogPreset.entr47": ["ダウン", null],
+				"pptx.animation.catalogPreset.entr48": ["スリング", null],
+				"pptx.animation.catalogPreset.entr49": ["スピナー", null],
+				"pptx.animation.catalogPreset.entr52": ["アーチ (上)", null],
+				"pptx.animation.catalogPreset.entr53": ["フェードとズーム", null],
+				"pptx.animation.catalogPreset.entr54": ["グライダー", null],
+				"pptx.animation.catalogPreset.entr55": ["エクスパンド", "확장"],
+				"pptx.animation.catalogPreset.entr56": ["フリップ", null],
+				"pptx.animation.catalogPreset.entr58": ["フォールド", null],
+				"pptx.animation.catalogPreset.exit1": ["クリア", "사라지기"],
+				"pptx.animation.catalogPreset.exit2": ["スライドアウト", "날아가기"],
+				"pptx.animation.catalogPreset.exit3": ["ブラインド", "블라인드"],
+				"pptx.animation.catalogPreset.exit4": ["ボックス", "상자"],
+				"pptx.animation.catalogPreset.exit5": ["チェッカーボード", "바둑판 무늬 상자"],
+				"pptx.animation.catalogPreset.exit6": ["サークル", null],
+				"pptx.animation.catalogPreset.exit8": ["ひし形", null],
+				"pptx.animation.catalogPreset.exit10": ["フェード", null],
+				"pptx.animation.catalogPreset.exit11": ["フラッシュ", null],
+				"pptx.animation.catalogPreset.exit12": ["ピークアウト", "밖으로 내밀기"],
+				"pptx.animation.catalogPreset.exit13": ["プラス", null],
+				"pptx.animation.catalogPreset.exit14": ["ランダム ストライプ", "실선 무늬"],
+				"pptx.animation.catalogPreset.exit16": ["スプリット", "나누기"],
+				"pptx.animation.catalogPreset.exit18": ["ストリップ", "계단 모양"],
+				"pptx.animation.catalogPreset.exit19": ["ターン", "회전"],
+				"pptx.animation.catalogPreset.exit20": ["くさび形", null],
+				"pptx.animation.catalogPreset.exit21": ["ホイール", null],
+				"pptx.animation.catalogPreset.exit22": ["ワイプ", "닦아내기"],
+				"pptx.animation.catalogPreset.exit23": ["ズーム", "확대/축소"],
+				"pptx.animation.catalogPreset.exit24": ["ランダム", null],
+				"pptx.animation.catalogPreset.exit25": ["ブーメラン", null],
+				"pptx.animation.catalogPreset.exit26": ["バウンド", null],
+				"pptx.animation.catalogPreset.exit28": ["クレジット", null],
+				"pptx.animation.catalogPreset.exit34": ["ライト スピード", null],
+				"pptx.animation.catalogPreset.exit35": ["ピンウィール", null],
+				"pptx.animation.catalogPreset.exit38": ["スイッシュ", null],
+				"pptx.animation.catalogPreset.exit39": ["細線", null],
+				"pptx.animation.catalogPreset.exit40": ["アンフォールド", null],
+				"pptx.animation.catalogPreset.exit41": ["ホイップ", null],
+				"pptx.animation.catalogPreset.exit42": ["アップ", null],
+				"pptx.animation.catalogPreset.exit43": ["リボルブ", null],
+				"pptx.animation.catalogPreset.exit45": ["フェードとターン", null],
+				"pptx.animation.catalogPreset.exit47": ["ダウン", null],
+				"pptx.animation.catalogPreset.exit48": ["スリング", null],
+				"pptx.animation.catalogPreset.exit49": ["スピナー", null],
+				"pptx.animation.catalogPreset.exit50": ["ゴム", "늘이기"],
+				"pptx.animation.catalogPreset.exit52": ["アーチ (上)", null],
+				"pptx.animation.catalogPreset.exit53": ["フェードとズーム", null],
+				"pptx.animation.catalogPreset.exit54": ["グライダー", null],
+				"pptx.animation.catalogPreset.exit56": ["フリップ", null],
+				"pptx.animation.catalogPreset.exit58": ["フォールド", null],
+				"pptx.animation.catalogPreset.emph2": ["カラー ウェーブ", null],
+				"pptx.animation.catalogPreset.emph4": ["下線ブラシ", null],
+				"pptx.animation.catalogPreset.emph5": ["フォントの変更", null],
+				"pptx.animation.catalogPreset.emph6": ["拡大/収縮", "확장/축소"],
+				"pptx.animation.catalogPreset.emph7": ["フォントの色の変更", null],
+				"pptx.animation.catalogPreset.emph8": ["スピン", "회전"],
+				"pptx.animation.catalogPreset.emph9": ["透過性", "투명도"],
+				"pptx.animation.catalogPreset.emph10": ["フォント サイズの変更", null],
+				"pptx.animation.catalogPreset.emph13": ["薄くする", null],
+				"pptx.animation.catalogPreset.emph14": ["シーソー", null],
+				"pptx.animation.catalogPreset.emph16": ["ウェーブ", null],
+				"pptx.animation.catalogPreset.emph17": ["爆破", null],
+				"pptx.animation.catalogPreset.emph18": ["太字表示", null],
+				"pptx.animation.catalogPreset.emph20": ["シマー", null],
+				"pptx.animation.catalogPreset.emph21": ["明滅", null],
+				"pptx.animation.catalogPreset.emph23": ["明るくする", null],
+				"pptx.animation.catalogPreset.emph24": ["暗くする", null],
+				"pptx.animation.catalogPreset.emph28": ["カラー ブレンド", null],
+				"pptx.animation.catalogPreset.emph29": ["補色", null],
+				"pptx.animation.catalogPreset.emph30": ["補色 2", null],
+				"pptx.animation.catalogPreset.emph31": ["カラー コントラスト", null]
+			},
+			"chosen": {
+				"pptx.animation.catalogPreset.emph33": ["下線", "밑줄"],
+				"pptx.animation.catalogPreset.emph34": [
+					"ボールド フラッシュ (バリエーション)",
+					"굵게 번쩍이기(변형)"
+				],
+				"pptx.animation.catalogPreset.emph35": ["シーソー (バリエーション)", "흔들기(변형)"],
+				"pptx.animation.catalogPreset.emph36": ["ウェーブ (バリエーション)", "물결(변형)"],
+				"pptx.animation.catalogPreset.emph37": ["オブジェクト カラー", "개체 색"],
+				"pptx.animation.catalogPreset.emph40": ["カラー ブラシ (継続)", "브러시 색(유지)"],
+				"pptx.animation.catalogPreset.emph41": ["カラー ウェーブ (継続)", "색 물결(유지)"],
+				"pptx.animations.preset.appear": [null, "나타내기"],
+				"pptx.animations.preset.fadeIn": [null, "밝기 변화"],
+				"pptx.animations.preset.pulse": ["パルス", "펄스"],
+				"pptx.animations.preset.fadeOut": [null, "밝기 변화(끝내기)"],
+				"pptx.animation.preset.appear": [null, "나타내기"],
+				"pptx.animation.preset.fadeIn": [null, "밝기 변화"],
+				"pptx.animation.preset.bounceIn": ["バウンド (開始)", "바운드"],
+				"pptx.animation.preset.dissolveIn": ["ディゾルブ イン", "디졸브 나타내기"],
+				"pptx.animation.preset.floatIn": ["フロートイン", "떠오르기"],
+				"pptx.animation.preset.fadeOut": [null, "밝기 변화(끝내기)"],
+				"pptx.animation.preset.bounceOut": ["バウンド (終了)", "바운드(끝내기)"],
+				"pptx.animation.preset.wipeOut": [null, "닦아내기(끝내기)"],
+				"pptx.animation.preset.shrinkOut": ["縮小 (終了)", "축소하며 사라지기"],
+				"pptx.animation.preset.dissolveOut": ["ディゾルブ アウト", "디졸브 사라지기"],
+				"pptx.animation.preset.pulse": ["パルス", "펄스"],
+				"pptx.animation.preset.colorWave": [null, "색 물결"],
+				"pptx.animation.preset.bounce": [null, "바운드"],
+				"pptx.animation.preset.flash": [null, "번쩍이기"],
+				"pptx.animation.preset.teeter": [null, "흔들기"],
+				"pptx.animation.preset.wave": [null, "물결"],
+				"pptx.animation.preset.boldFlash": ["ボールド フラッシュ", "굵게 번쩍이기"],
+				"pptx.animation.preset.wheelIn": ["ホイール (開始)", "바퀴 나타내기"],
+				"pptx.animation.preset.expandIn": ["エクスパンド (開始)", "확장 나타내기"],
+				"pptx.animation.preset.checkerboardIn": [
+					"チェッカーボード (開始)",
+					"바둑판 무늬 상자 나타내기"
+				],
+				"pptx.animation.preset.flashIn": ["フラッシュ (開始)", "번쩍이며 나타내기"],
+				"pptx.animation.preset.randomBarsIn": ["ランダム ストライプ (開始)", null],
+				"pptx.animation.preset.spinnerIn": ["スピナー (開始)", "스피너 나타내기"],
+				"pptx.animation.catalogPreset.entr1": [null, "나타내기"],
+				"pptx.animation.catalogPreset.entr6": [null, "원"],
+				"pptx.animation.catalogPreset.entr7": ["クロール イン", "기어 들어오기"],
+				"pptx.animation.catalogPreset.entr8": [null, "다이아몬드"],
+				"pptx.animation.catalogPreset.entr9": ["ディゾルブ イン", "디졸브 나타내기"],
+				"pptx.animation.catalogPreset.entr10": [null, "밝기 변화"],
+				"pptx.animation.catalogPreset.entr11": [null, "한 번 번쩍이기"],
+				"pptx.animation.catalogPreset.entr13": [null, "더하기 기호"],
+				"pptx.animation.catalogPreset.entr15": ["スパイラル イン", "나선형으로 나타내기"],
+				"pptx.animation.catalogPreset.entr20": [null, "부채꼴"],
+				"pptx.animation.catalogPreset.entr21": [null, "바퀴"],
+				"pptx.animation.catalogPreset.entr24": [null, "임의 효과"],
+				"pptx.animation.catalogPreset.entr25": [null, "부메랑"],
+				"pptx.animation.catalogPreset.entr26": [null, "바운드"],
+				"pptx.animation.catalogPreset.entr27": ["タイプライター (カラー)", "컬러 타자기"],
+				"pptx.animation.catalogPreset.entr28": [null, "크레딧"],
+				"pptx.animation.catalogPreset.entr29": [null, "천천히 시작"],
+				"pptx.animation.catalogPreset.entr30": ["フロート", "떠오르기"],
+				"pptx.animation.catalogPreset.entr34": [null, "광속"],
+				"pptx.animation.catalogPreset.entr35": [null, "바람개비"],
+				"pptx.animation.catalogPreset.entr38": [null, "휙 날기"],
+				"pptx.animation.catalogPreset.entr39": [null, "가는 선"],
+				"pptx.animation.catalogPreset.entr40": [null, "펼치기"],
+				"pptx.animation.catalogPreset.entr41": [null, "채찍질"],
+				"pptx.animation.catalogPreset.entr42": [null, "위로 이동"],
+				"pptx.animation.catalogPreset.entr43": [null, "가운데 회전"],
+				"pptx.animation.catalogPreset.entr45": [null, "밝기 변화 및 회전"],
+				"pptx.animation.catalogPreset.entr47": [null, "아래로 이동"],
+				"pptx.animation.catalogPreset.entr48": [null, "던지기"],
+				"pptx.animation.catalogPreset.entr49": [null, "스피너"],
+				"pptx.animation.catalogPreset.entr50": ["コンプレス", "압축"],
+				"pptx.animation.catalogPreset.entr51": ["ジップ", "지퍼"],
+				"pptx.animation.catalogPreset.entr52": [null, "위로 호"],
+				"pptx.animation.catalogPreset.entr53": [null, "밝기 변화 및 확대/축소"],
+				"pptx.animation.catalogPreset.entr54": [null, "미끄러지기"],
+				"pptx.animation.catalogPreset.entr56": [null, "뒤집기"],
+				"pptx.animation.catalogPreset.entr58": [null, "접기"],
+				"pptx.animation.catalogPreset.exit6": [null, "원"],
+				"pptx.animation.catalogPreset.exit7": ["クロール アウト", "기어 나가기"],
+				"pptx.animation.catalogPreset.exit8": [null, "다이아몬드"],
+				"pptx.animation.catalogPreset.exit9": ["ディゾルブ アウト", "디졸브 사라지기"],
+				"pptx.animation.catalogPreset.exit10": [null, "밝기 변화"],
+				"pptx.animation.catalogPreset.exit11": [null, "한 번 번쩍이기"],
+				"pptx.animation.catalogPreset.exit13": [null, "더하기 기호"],
+				"pptx.animation.catalogPreset.exit15": ["スパイラル アウト", "나선형으로 사라지기"],
+				"pptx.animation.catalogPreset.exit17": ["コラプス", "축소"],
+				"pptx.animation.catalogPreset.exit20": [null, "부채꼴"],
+				"pptx.animation.catalogPreset.exit21": [null, "바퀴"],
+				"pptx.animation.catalogPreset.exit24": [null, "임의 효과"],
+				"pptx.animation.catalogPreset.exit25": [null, "부메랑"],
+				"pptx.animation.catalogPreset.exit26": [null, "바운드"],
+				"pptx.animation.catalogPreset.exit27": ["タイプライター (カラー)", "컬러 타자기"],
+				"pptx.animation.catalogPreset.exit28": [null, "크레딧"],
+				"pptx.animation.catalogPreset.exit29": ["イーズアウト", "천천히 종료"],
+				"pptx.animation.catalogPreset.exit30": ["フロート", "떠오르기"],
+				"pptx.animation.catalogPreset.exit31": ["シュリンクとターン", "축소/회전"],
+				"pptx.animation.catalogPreset.exit34": [null, "광속"],
+				"pptx.animation.catalogPreset.exit35": [null, "바람개비"],
+				"pptx.animation.catalogPreset.exit37": ["シンク ダウン", "가라앉기"],
+				"pptx.animation.catalogPreset.exit38": [null, "휙 날기"],
+				"pptx.animation.catalogPreset.exit39": [null, "가는 선"],
+				"pptx.animation.catalogPreset.exit40": [null, "펼치기"],
+				"pptx.animation.catalogPreset.exit41": [null, "채찍질"],
+				"pptx.animation.catalogPreset.exit42": [null, "위로 이동"],
+				"pptx.animation.catalogPreset.exit43": [null, "가운데 회전"],
+				"pptx.animation.catalogPreset.exit45": [null, "밝기 변화 및 회전"],
+				"pptx.animation.catalogPreset.exit47": [null, "아래로 이동"],
+				"pptx.animation.catalogPreset.exit48": [null, "던지기"],
+				"pptx.animation.catalogPreset.exit49": [null, "스피너"],
+				"pptx.animation.catalogPreset.exit51": ["ジップ", "지퍼"],
+				"pptx.animation.catalogPreset.exit52": [null, "위로 호"],
+				"pptx.animation.catalogPreset.exit53": [null, "밝기 변화 및 확대/축소"],
+				"pptx.animation.catalogPreset.exit54": [null, "미끄러지기"],
+				"pptx.animation.catalogPreset.exit55": ["コントラクト", "줄이기"],
+				"pptx.animation.catalogPreset.exit56": [null, "뒤집기"],
+				"pptx.animation.catalogPreset.exit58": [null, "접기"],
+				"pptx.animation.catalogPreset.emph1": ["ボールド フラッシュ", "굵게 번쩍이기"],
+				"pptx.animation.catalogPreset.emph2": [null, "색 물결"],
+				"pptx.animation.catalogPreset.emph3": ["カラー ブラシ", "브러시 색"],
+				"pptx.animation.catalogPreset.emph4": [null, "브러시 밑줄"],
+				"pptx.animation.catalogPreset.emph5": [null, "글꼴 변경"],
+				"pptx.animation.catalogPreset.emph7": [null, "글꼴 색 변경"],
+				"pptx.animation.catalogPreset.emph10": [null, "글꼴 크기 변경"],
+				"pptx.animation.catalogPreset.emph11": ["フォント スタイルの変更", "글꼴 스타일 변경"],
+				"pptx.animation.catalogPreset.emph12": ["カラーで拡大", "색으로 확대"],
+				"pptx.animation.catalogPreset.emph13": [null, "채도 낮추기"],
+				"pptx.animation.catalogPreset.emph14": [null, "흔들기"],
+				"pptx.animation.catalogPreset.emph15": ["垂直ハイライト", "세로 강조"],
+				"pptx.animation.catalogPreset.emph16": [null, "물결"],
+				"pptx.animation.catalogPreset.emph17": [null, "폭발"],
+				"pptx.animation.catalogPreset.emph18": [null, "굵게 나타내기"],
+				"pptx.animation.catalogPreset.emph19": ["ウォッシュアウト", "흐리게"],
+				"pptx.animation.catalogPreset.emph20": [null, "반짝임"],
+				"pptx.animation.catalogPreset.emph21": [null, "깜박임"],
+				"pptx.animation.catalogPreset.emph22": ["カラーで拡大 (継続)", "색으로 확대(유지)"],
+				"pptx.animation.catalogPreset.emph23": [null, "밝게"],
+				"pptx.animation.catalogPreset.emph24": [null, "어둡게"],
+				"pptx.animation.catalogPreset.emph25": ["スタイルの強調", "스타일 강조"],
+				"pptx.animation.catalogPreset.emph26": ["パルス", "펄스"],
+				"pptx.animation.catalogPreset.emph27": ["カラー パルス", "색 펄스"],
+				"pptx.animation.catalogPreset.emph28": [null, "색 혼합"],
+				"pptx.animation.catalogPreset.emph29": [null, "보색"],
+				"pptx.animation.catalogPreset.emph30": [null, "보색 2"],
+				"pptx.animation.catalogPreset.emph31": [null, "대비 색"],
+				"pptx.animation.catalogPreset.emph32": ["パルス (1 回)", "한 번 펄스"]
+			}
+		}
+	],
+	"interface": {
+		"note": "Interface terms; each page was read in Japanese (ja-jp) and Korean (ko-kr).",
+		"terms": {
+			"Row Labels": ["行ラベル", "행 레이블"],
+			"Column Labels": ["列ラベル", "열 레이블"],
+			"Grand Total": ["総計", "총합계"],
+			"Values": ["値", "값"],
+			"Conditional Formatting": ["条件付き書式", "조건부 서식"],
+			"Fill Color": ["塗りつぶしの色", "채우기 색"],
+			"Font Color": ["フォントの色", "글꼴 색"],
+			"Format Cells": ["セルの書式設定", "셀 서식"],
+			"Data Validation": ["データの入力規則", "데이터 유효성 검사"],
+			"Goal Seek": ["ゴール シーク", "목표값 찾기"],
+			"Scenario Manager": ["シナリオの登録と管理", "시나리오 관리자"],
+			"Data Table": ["データ テーブル", "데이터 표"],
+			"What-If Analysis": ["What-If 分析", "가상 분석"],
+			"Error Checking": ["エラー チェック", "오류 검사"],
+			"Name Manager": ["名前の管理", "이름 관리자"],
+			"PivotTable": ["ピボットテーブル", "피벗 테이블"],
+			"PivotChart": ["ピボットグラフ", "피벗 차트"],
+			"Slicer": ["スライサー", "슬라이서"],
+			"Timeline": ["タイムライン", "시간 표시 막대"],
+			"Sparklines": ["スパークライン", "스파크라인"],
+			"Print Area": ["印刷範囲", "인쇄 영역"],
+			"Print Titles": ["印刷タイトル", "인쇄 제목"],
+			"Page Layout": ["ページ レイアウト", "페이지 레이아웃"],
+			"Margins": ["余白", "여백"],
+			"Portrait": ["縦", "세로"],
+			"Landscape": ["横", "가로"],
+			"Header": ["ヘッダー", "머리글"],
+			"Footer": ["フッター", "바닥글"],
+			"Workbook": ["ブック", "통합 문서"],
+			"Protect Sheet": ["シートの保護", "시트 보호"],
+			"Trendline": ["近似曲線", "추세선"],
+			"Error Bars": ["誤差範囲", "오차 막대"],
+			"Legend": ["凡例", "범례"],
+			"Data Labels": ["データ ラベル", "데이터 레이블"],
+			"Axis Titles": ["軸ラベル", "축 제목"],
+			"Chart Title": ["グラフ タイトル", "차트 제목"],
+			"Waterfall": ["ウォーターフォール", "폭포"],
+			"Histogram": ["ヒストグラム", "히스토그램"],
+			"Funnel": ["じょうご", "깔때기형"],
+			"Treemap": ["ツリーマップ", "트리맵"],
+			"Standard Deviation": ["標準偏差", "표준 편차"],
+			"Average": ["平均", "평균"],
+			"Hyperlink": ["ハイパーリンク", "하이퍼링크"],
+			"Find and Replace": ["検索と置換", "찾기 및 바꾸기"],
+			"Replace All": ["すべて置換", "모두 바꾸기"],
+			"Spelling": ["スペル チェック", "맞춤법 검사"],
+			"Comments": ["コメント", "메모"],
+			"Add-ins": ["アドイン", "추가 기능"],
+			"Customize the Ribbon": ["リボンのユーザー設定", "리본 메뉴 사용자 지정"],
+			"Quick Access Toolbar": ["クイック アクセス ツール バー", "빠른 실행 도구 모음"],
+			"Slide Show": ["スライド ショー", "슬라이드 쇼"],
+			"Transitions": ["画面切り替え", "전환"],
+			"Animations": ["アニメーション", "애니메이션"],
+			"Entrance": ["開始", "나타내기"],
+			"Emphasis": ["強調", "강조"],
+			"Exit": ["終了", "끝내기"],
+			"Motion Paths": ["アニメーションの軌跡", "이동 경로"],
+			"Animation Pane": ["アニメーション ウィンドウ", "애니메이션 창"],
+			"Handouts": ["配布資料", "유인물"],
+			"Custom Show": ["目的別スライド ショー", "재구성한 쇼"],
+			"Photo Album": ["フォト アルバム", "사진 앨범"],
+			"Shape Fill": ["図形の塗りつぶし", "도형 채우기"],
+			"Shape Outline": ["図形の枠線", "도형 윤곽선"],
+			"Shape Effects": ["図形の効果", "도형 효과"],
+			"Picture Styles": ["図のスタイル", "그림 스타일"],
+			"Artistic Effects": ["アート効果", "꾸밈 효과"],
+			"Shadow": ["影", "그림자"],
+			"Reflection": ["反射", "반사"],
+			"Glow": ["光彩", "네온"],
+			"Soft Edges": ["ぼかし", "부드러운 가장자리"],
+			"Bevel": ["面取り", "입체 효과"],
+			"3-D Rotation": ["3-D 回転", "3차원 회전"],
+			"Brightness": ["明るさ", "밝기"],
+			"Contrast": ["コントラスト", "대비"],
+			"Transparency": ["透明度", "투명도"],
+			"Crop": ["トリミング", "자르기"],
+			"Text Box": ["テキスト ボックス", "텍스트 상자"],
+			"Table of Contents": ["目次", "목차"],
+			"Page Number": ["ページ番号", "페이지 번호"],
+			"Digital Signature": ["デジタル署名", "디지털 서명"],
+			"Meeting": ["会議", "모임"],
+			"Connector": ["コネクタ", "연결선"],
+			"Stencil": ["ステンシル", "스텐실"],
+			"Assistant": ["アシスタント", "보조자"],
+			"Organization Chart": ["組織図", "조직도"],
+			"Undo": ["元に戻す", "실행 취소"],
+			"Cancel": ["キャンセル", "취소"],
+			"Bold": ["太字", "굵게"],
+			"Italic": ["斜体", "기울임꼴"],
+			"Underline": ["下線", "밑줄"],
+			"Cut": ["切り取り", "잘라내기"],
+			"Copy": ["コピー", "복사"],
+			"Paste": ["貼り付け", "붙여넣기"]
+		},
+		"sources": {
+			"https://support.microsoft.com/{lang}/excel/pivot-data-in-a-pivottable-or-pivotchart": [
+				"Row Labels",
+				"Column Labels"
+			],
+			"https://support.microsoft.com/{lang}/excel/calculate-values-in-a-pivottable": [
+				"Grand Total",
+				"PivotTable",
+				"PivotChart",
+				"Standard Deviation"
+			],
+			"https://support.microsoft.com/{lang}/excel/advanced-options": [
+				"Values",
+				"Workbook",
+				"Comments",
+				"Text Box",
+				"Cut",
+				"Copy",
+				"Paste"
+			],
+			"https://support.microsoft.com/{lang}/excel/protect-a-worksheet": [
+				"Conditional Formatting",
+				"Format Cells",
+				"Protect Sheet"
+			],
+			"https://support.microsoft.com/{lang}/office/graphics-visuals/add-or-delete-a-fill-outline-or-effect-for-text-or-wordart": [
+				"Fill Color",
+				"Shadow",
+				"Reflection",
+				"Glow"
+			],
+			"https://support.microsoft.com/{lang}/powerpoint/animation-effects-available-in-powerpoint-for-the-web": [
+				"Font Color",
+				"Entrance",
+				"Exit"
+			],
+			"https://support.microsoft.com/{lang}/excel/get-started/apply-data-validation-to-cells": [
+				"Data Validation",
+				"Meeting"
+			],
+			"https://support.microsoft.com/{lang}/excel/use-goal-seek-to-find-the-result-you-want-by-adjusting-an-input-value": [
+				"Goal Seek"
+			],
+			"https://support.microsoft.com/{lang}/excel/switch-between-various-sets-of-values-by-using-scenarios": [
+				"Scenario Manager"
+			],
+			"https://support.microsoft.com/{lang}/excel/calculate-multiple-results-by-using-a-data-table": [
+				"Data Table",
+				"What-If Analysis"
+			],
+			"https://support.microsoft.com/{lang}/excel/misleading-formats-error": ["Error Checking"],
+			"https://support.microsoft.com/{lang}/excel/names-in-formulas": [
+				"Name Manager",
+				"Print Area",
+				"Cancel"
+			],
+			"https://support.microsoft.com/{lang}/excel/create-and-share-a-dashboard-with-excel-and-microsoft-groups": [
+				"Slicer"
+			],
+			"https://support.microsoft.com/{lang}/office/graphics-visuals/choose-a-smartart-graphic": [
+				"Timeline"
+			],
+			"https://support.microsoft.com/{lang}/excel/analyze-trends-in-data-using-sparklines": [
+				"Sparklines"
+			],
+			"https://support.microsoft.com/{lang}/excel/pivottable-options": ["Print Titles"],
+			"https://support.microsoft.com/{lang}/excel/change-the-appearance-of-your-worksheet": [
+				"Page Layout"
+			],
+			"https://support.microsoft.com/{lang}/excel/page-setup": [
+				"Margins",
+				"Header",
+				"Footer",
+				"Page Number"
+			],
+			"https://support.microsoft.com/{lang}/powerpoint/change-the-size-of-your-powerpoint-slides": [
+				"Portrait",
+				"Landscape"
+			],
+			"https://support.microsoft.com/{lang}/office/graphics-visuals/change-the-shape-fill-outline-or-effects-of-chart-elements": [
+				"Trendline",
+				"Legend",
+				"Data Labels",
+				"Shape Fill",
+				"Shape Outline",
+				"Shape Effects",
+				"Bevel",
+				"Undo"
+			],
+			"https://support.microsoft.com/{lang}/office/add-change-or-remove-error-bars-in-a-chart": [
+				"Error Bars"
+			],
+			"https://support.microsoft.com/{lang}/excel/accessibility/video-create-more-accessible-charts-in-excel": [
+				"Axis Titles"
+			],
+			"https://support.microsoft.com/{lang}/office/collab-files/remove-hidden-data-and-personal-information-by-inspecting-documents-presentations-or-workbooks": [
+				"Chart Title",
+				"Stencil"
+			],
+			"https://support.microsoft.com/{lang}/excel/available-chart-types-in-office": [
+				"Waterfall",
+				"Histogram",
+				"Funnel",
+				"Treemap",
+				"Average"
+			],
+			"https://support.microsoft.com/{lang}/powerpoint/create-and-present-a-custom-show": [
+				"Hyperlink",
+				"Slide Show",
+				"Custom Show",
+				"Table of Contents"
+			],
+			"https://support.microsoft.com/{lang}/powerpoint/find-and-replace-text": [
+				"Find and Replace",
+				"Replace All"
+			],
+			"https://support.microsoft.com/{lang}/excel/check-spelling-in-a-worksheet": ["Spelling"],
+			"https://support.microsoft.com/{lang}/office/collab-files/what-is-protected-view": [
+				"Add-ins"
+			],
+			"https://support.microsoft.com/{lang}/office/foundations-experiences/customize-the-ribbon-in-office": [
+				"Customize the Ribbon"
+			],
+			"https://support.microsoft.com/{lang}/office/customize-the-quick-access-toolbar": [
+				"Quick Access Toolbar"
+			],
+			"https://support.microsoft.com/{lang}/powerpoint/change-remove-or-turn-off-animation-effects-in-powerpoint": [
+				"Transitions"
+			],
+			"https://support.microsoft.com/{lang}/office/graphics-visuals/learn-more-about-smartart-graphics": [
+				"Animations",
+				"Soft Edges",
+				"Underline"
+			],
+			"https://support.microsoft.com/{lang}/office/graphics-visuals/all-smartart-graphics-described": [
+				"Emphasis",
+				"Organization Chart"
+			],
+			"https://support.microsoft.com/{lang}/powerpoint/add-a-motion-path-animation-effect": [
+				"Motion Paths"
+			],
+			"https://support.microsoft.com/{lang}/powerpoint/animate-your-smartart-graphic": [
+				"Animation Pane"
+			],
+			"https://support.microsoft.com/{lang}/powerpoint/print-your-handouts-notes-or-slides": [
+				"Handouts"
+			],
+			"https://support.microsoft.com/{lang}/powerpoint/create-and-share-a-photo-album": [
+				"Photo Album"
+			],
+			"https://support.microsoft.com/{lang}/office/graphics-visuals/make-a-picture-look-3-d": [
+				"Picture Styles"
+			],
+			"https://support.microsoft.com/{lang}/office/graphics-visuals/format-picture-artistic-effects-pane": [
+				"Artistic Effects"
+			],
+			"https://support.microsoft.com/{lang}/office/change-the-display-of-a-3-d-chart": [
+				"3-D Rotation",
+				"Transparency"
+			],
+			"https://support.microsoft.com/{lang}/office/graphics-visuals/change-the-brightness-contrast-or-sharpness-of-a-picture": [
+				"Brightness",
+				"Contrast"
+			],
+			"https://support.microsoft.com/{lang}/office/graphics-visuals/crop-a-picture-in-office": [
+				"Crop"
+			],
+			"https://support.microsoft.com/{lang}/office/security-privacy/add-or-remove-a-digital-signature-for-microsoft-365-files": [
+				"Digital Signature"
+			],
+			"https://support.microsoft.com/{lang}/excel/create-a-waterfall-chart": ["Connector"],
+			"https://support.microsoft.com/{lang}/office/graphics-visuals/create-an-organization-chart-in-office-by-using-smartart": [
+				"Assistant"
+			],
+			"https://support.microsoft.com/{lang}/office/languages/add-phonetic-guides-to-east-asian-text": [
+				"Bold"
+			],
+			"https://support.microsoft.com/{lang}/excel/use-furigana-phonetic-guides-with-japanese-text": [
+				"Italic"
+			]
+		}
+	},
+	"avoid": {
+		"既に": ["すでに", "既に"],
+		"他の": ["ほかの", "他の"],
+		"ボックス spacing": ["テキストボックス", "テキスト ボックス"],
+		"access token": ["アクセストークン", "アクセス トークン"],
+		"load": ["불러오|불러올|불러와", "로드"],
+		"device": ["디바이스", "장치"],
+		"copy": ["(?<!복)사본", "복사본"],
+		"video": ["동영상", "비디오"],
+		"minimum": ["최솟값", "최소값"],
+		"maximum": ["최댓값", "최대값"],
+		"pane": ["작업창", "작업 창"],
+		"application": ["애플리케이션", "응용 프로그램"],
+		"half-width brackets": ["[（）]", "( )"]
+	}
+}

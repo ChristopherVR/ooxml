@@ -53,6 +53,7 @@ notes kept out of the build (`srcExclude`).
   - [`mcp.md`](shared/mcp.md): MCP ownership and release order.
   - [`agent-edit-review.md`](shared/agent-edit-review.md): agent edits as a reviewable diff.
   - [`font-loading.md`](shared/font-loading.md): how the products choose and load fonts.
+  - [`japanese-korean-terms.md`](shared/japanese-korean-terms.md): the Japanese and Korean terms, their sources and how to correct one.
   - [`pdf-export.md`](shared/pdf-export.md): PDF export for Word, Excel and PowerPoint.
   - [`email.md`](shared/email.md): e-mail import and PDF export.
   - [`reproducible-saves.md`](shared/reproducible-saves.md): reproducible saves and default theme fonts.

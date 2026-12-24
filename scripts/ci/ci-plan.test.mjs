@@ -869,6 +869,16 @@ test('a sample or its generator runs the script tests that check the samples', (
 	}
 });
 
+test('translated strings run the script test that holds them to the published terms', () => {
+	for (const file of [
+		'src/core/xlsx/ui/commands/i18n/rules.ts',
+		'src/core/diagram/strings/ja.ts',
+		'src/ui/src/docx/builtin-style-names.ts',
+		'viewers/pptx/packages/locales/src/ko/ribbon.ts',
+	])
+		assert.equal(plan([file]).scripts, true, file);
+});
+
 test('a core area the sample generators import runs the script tests, its tests do not', () => {
 	for (const file of [
 		'src/core/docx/save.ts',
