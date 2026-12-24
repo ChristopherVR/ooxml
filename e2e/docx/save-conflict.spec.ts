@@ -31,11 +31,10 @@ async function changed(bytes: Buffer, replacements: Record<string, string>): Pro
 	zip.file('word/document.xml', xml);
 	return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
 }
-const storedText = async (bytes: Buffer) =>
-	(await (await JSZip.loadAsync(bytes)).file('word/document.xml')!.async('string')).replace(
-		/<[^>]*>/gu,
-		'',
-	);
+async function storedText(bytes: Buffer): Promise<string> {
+	const xml = await (await JSZip.loadAsync(bytes)).file('word/document.xml')!.async('string');
+	return [...xml.matchAll(/<w:t(?: [^>]*)?>([^<]*)</gu)].map(([, run]) => run).join('');
+}
 
 async function changeRemotely(graph: OneDriveGraphDouble, replacements: Record<string, string>) {
 	const file = graph.files.get('mine')!;
