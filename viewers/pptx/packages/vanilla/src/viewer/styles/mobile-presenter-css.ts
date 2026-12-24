@@ -101,6 +101,8 @@ export const MOBILE_PRESENTER_CSS = `
 .pptxv-mpresenter-ctl {
 	justify-content: space-between;
 	border-top: 1px solid var(--pptx-border);
+	-webkit-user-select: none;
+	user-select: none;
 }
 .pptxv-mpresenter-ctl button { flex: 1; }
 `;

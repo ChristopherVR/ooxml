@@ -1,4 +1,5 @@
-import { dirname } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { presenterNextDisabled, presenterPrevDisabled } from 'ooxml-ui/pptx';
@@ -51,5 +52,29 @@ describe('the phone presenter console', () => {
 		expect(presenterNextDisabled()).toBeFalsy();
 		expect(presenterPrevDisabled(0)).toBeTruthy();
 		expect(presenterPrevDisabled(1)).toBeFalsy();
+	});
+});
+
+describe('the elapsed time and navigation of both consoles', () => {
+	const folder = dirname(fileURLToPath(import.meta.url));
+
+	it('reads the session timer, which Pause and Reset drive', () => {
+		for (const name of ['mobile-presenter-view.component.ts', 'presenter-view.component.ts']) {
+			expect(componentSource(folder, name)).toContain(
+				'presenterElapsed(this.presenterWindow.timer(), this.now())',
+			);
+		}
+		expect(componentSource(folder, 'power-point-viewer.component.ts')).not.toContain(
+			'[presentationStartTime]',
+		);
+	});
+
+	it('keeps the navigation rows unselectable for quick presses', () => {
+		expect(readFileSync(join(folder, 'presenter-view.component.css'), 'utf-8')).toMatch(
+			/\.pptx-ng-presenter-nav \{[^}]*user-select: none/u,
+		);
+		expect(readFileSync(join(folder, 'mobile-presenter-view.component.css'), 'utf-8')).toMatch(
+			/\.pptx-ng-mpresenter-ctl \{[^}]*user-select: none/u,
+		);
 	});
 });

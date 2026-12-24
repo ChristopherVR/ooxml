@@ -13,10 +13,12 @@
  * presenter's own working surface and follows the viewer theme.
  */
 export const PRESENTER_VIEW_CSS = `
-/* The show toolbar stands down while the console is up: the console carries its
-   own navigation, annotation tools and End control, and the bar sits at a
-   higher stacking order, so leaving it up drew a second set of them on top. */
-.pptxv.pptxv-presenter-open .pptxv-present-toolbar-wrap { display: none; }
+/* The show toolbar and the touch buttons stand down while the console is up: the
+   console carries its own navigation, annotation tools and End control, and both
+   sit at a higher stacking order, so leaving them up drew a second set on top
+   (over the clock and the timer on a PC with a touch screen). */
+.pptxv.pptxv-presenter-open .pptxv-present-toolbar-wrap,
+.pptxv.pptxv-presenter-open .pptxv-presentation-touch-controls { display: none; }
 .pptxv-presenter {
 	position: absolute;
 	inset: 0;
@@ -89,6 +91,8 @@ export const PRESENTER_VIEW_CSS = `
 	justify-content: space-between;
 	padding: 8px 16px;
 	border-bottom: 1px solid var(--pptx-border);
+	-webkit-user-select: none;
+	user-select: none;
 }
 .pptxv-presenter-nav-btn {
 	display: inline-flex;

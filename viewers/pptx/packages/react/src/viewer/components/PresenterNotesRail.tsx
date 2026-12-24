@@ -95,7 +95,7 @@ export function PresenterNotesRail({
 				</div>
 			</header>
 
-			<nav className='flex items-center justify-between border-b border-border/60 px-4 py-2'>
+			<nav className='flex items-center justify-between border-b border-border/60 px-4 py-2 select-none'>
 				<button
 					type='button'
 					onClick={() => onMove(-1)}

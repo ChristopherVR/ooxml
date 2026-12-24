@@ -15,14 +15,12 @@
 	 * then inherits them. This is the same seam `PresentationToolbar.svelte`
 	 * already uses for `presentToolbarStyleAttr()`.
 	 *
-	 * The timer is driven by the shared `presenter-console` state helpers rather
-	 * than by subtracting `startedAt` from the clock, so Pause actually pauses;
-	 * each change is mirrored into the snapshot so an audience display agrees.
+	 * The timer belongs to the presenter session, so it outlives this console;
+	 * Pause and Reset are snapshot patches the session applies to it.
 	 */
 	import type { PptxSlide } from 'pptx-viewer-core';
 	import {
 		clampPresenterZoom,
-		createPresenterTimer,
 		formatElapsed,
 		NOTES_FONT_SIZE_DEFAULT,
 		presenterConsoleStyleAttr,
@@ -30,14 +28,13 @@
 		presenterPaneAdvancesOnClick,
 		PRESENTER_RAIL_LABEL_KEYS,
 		presenterTimerProgress,
-		resetPresenterTimer,
 		stepPresenterZoom,
-		togglePresenterTimer,
 	} from 'ooxml-ui/pptx';
 	import type {
 		AuthoredSlideRange,
 		CanvasSize,
 		PresentationSnapshot,
+		PresenterTimerState,
 		ShowOrderCustomShow,
 	} from 'ooxml-ui/pptx';
 
@@ -53,7 +50,7 @@
 		current,
 		canvasSize,
 		mediaDataUrls,
-		startedAt,
+		timer,
 		audienceOpen,
 		activeCustomShow,
 		authoredRange,
@@ -69,7 +66,7 @@
 		current: number;
 		canvasSize: CanvasSize;
 		mediaDataUrls: Map<string, string>;
-		startedAt: number;
+		timer: PresenterTimerState;
 		audienceOpen: boolean;
 		/** The custom show playback is restricted to; drives the next-slide preview. */
 		activeCustomShow?: ShowOrderCustomShow | null;
@@ -90,11 +87,6 @@
 	const metricVars = presenterConsoleStyleAttr();
 
 	let now = $state(Date.now());
-	// Seeded once, deliberately: the console is mounted fresh each time presenter
-	// view opens (`{#if vm.presenterMode}`), and after that the timer is the
-	// presenter's to pause and reset, not something a prop may overwrite.
-	// svelte-ignore state_referenced_locally
-	let timer = $state(createPresenterTimer(startedAt));
 	let notesSize = $state(NOTES_FONT_SIZE_DEFAULT);
 	let showSlides = $state(false);
 
@@ -136,16 +128,10 @@
 	/** Dispatch a strip control id onto the console's behaviour. */
 	function onControl(id: string): void {
 		switch (id) {
-			case 'timer-toggle': {
-				// `Date.now()`, not the once-a-second clock tick: pausing must freeze
-				// the timer at the instant of the press, not at the last tick.
-				const at = Date.now();
-				timer = togglePresenterTimer(timer, at);
-				onupdate({ paused: timer.paused, elapsedMs: presenterElapsed(timer, at) });
+			case 'timer-toggle':
+				onupdate({ paused: !timer.paused });
 				break;
-			}
 			case 'timer-reset':
-				timer = resetPresenterTimer(Date.now());
 				onupdate({ paused: false, elapsedMs: 0 });
 				break;
 			case 'all-slides':

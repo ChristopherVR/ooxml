@@ -23,13 +23,13 @@
 	import {
 		createPresenterInkPointerHandlers,
 		formatMobileElapsed,
-		mobileElapsedSince,
 		mobilePresenterInkRequest,
 		mobilePresenterInkViewState,
 		mobilePresenterLayout,
 		mobileSlideCounter,
 		nextPresentedSlide,
 		PRESENTER_RAIL_LABEL_KEYS,
+		presenterElapsed,
 		presenterNextDisabled,
 		presenterPrevDisabled,
 	} from 'ooxml-ui/pptx';
@@ -39,6 +39,7 @@
 		PresentationSnapshot,
 		PresenterConsoleRequestEvent,
 		PresenterConsoleViewState,
+		PresenterTimerState,
 		ShowOrderCustomShow,
 		ViewportClientSize,
 	} from 'ooxml-ui/pptx';
@@ -55,7 +56,7 @@
 		current,
 		canvasSize,
 		mediaDataUrls,
-		startedAt,
+		timer,
 		activeCustomShow,
 		authoredRange,
 		onmove,
@@ -67,8 +68,8 @@
 		current: number;
 		canvasSize: CanvasSize;
 		mediaDataUrls: Map<string, string>;
-		/** Epoch ms the show started, for the elapsed timer. */
-		startedAt: number | null;
+		/** The presenter session timer behind the elapsed time. */
+		timer: PresenterTimerState;
 		/** The custom show playback is restricted to; drives the next-slide preview. */
 		activeCustomShow?: ShowOrderCustomShow | null;
 		/** `p:showPr/p:sldRg`; drives the next-slide preview alongside `activeCustomShow`. */
@@ -88,7 +89,7 @@
 		const tick = setInterval(() => (now = Date.now()), 1000);
 		return () => clearInterval(tick);
 	});
-	const elapsedText = $derived(formatMobileElapsed(mobileElapsedSince(startedAt, now)));
+	const elapsedText = $derived(formatMobileElapsed(presenterElapsed(timer, now)));
 
 	const slide = $derived(slides[current]);
 	// The slide the next advance really lands on (hidden slides, custom show, range).

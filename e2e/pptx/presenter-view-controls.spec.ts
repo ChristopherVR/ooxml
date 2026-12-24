@@ -1,0 +1,93 @@
+/* oxlint-disable vitest/prefer-importing-vitest-globals -- Playwright owns test and expect */
+/**
+ * The presenter console in use, run identically against every framework demo: its timer counts and
+ * obeys Pause and Reset (issue #1175), the touch buttons of the show stay away from it on a PC with
+ * a touch screen (#1176), and quick presses of Previous and Next select no text (#1178).
+ */
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+
+import { fixture, loadDeck } from './support/deck';
+import { waitForShowSettled } from './support/show';
+
+// A mouse and a touch screen: `any-pointer: coarse` matches, the layout stays the desktop one.
+test.use({ viewport: { width: 1440, height: 900 }, hasTouch: true });
+
+const control = (page: Page, id: string) =>
+	page.locator(`[data-pptx-presenter-control="${id}"]`).first();
+
+async function openPresenterView(page: Page): Promise<void> {
+	await loadDeck(page, fixture('sample-deck.pptx'));
+	await page
+		.getByRole('button', { name: /^present$|slide show/iu })
+		.first()
+		.click({ force: true });
+	await waitForShowSettled(page);
+	await page.mouse.move(720, 860);
+	await page.mouse.move(721, 858);
+	const toggle = page.locator('[data-pptx-present-control="presenter-view"]').first();
+	await toggle.waitFor();
+	await waitForShowSettled(page);
+	await toggle.click({ force: true });
+	await control(page, 'timer-toggle').waitFor();
+}
+
+/** The console's elapsed reading in seconds: the clock beside the label "Elapsed". */
+async function elapsedSeconds(page: Page): Promise<number> {
+	return page.evaluate(() => {
+		const label = [...document.querySelectorAll('*')].find(
+			(node) => node.childElementCount === 0 && /^elapsed$/iu.test((node.textContent ?? '').trim()),
+		);
+		const reading = /(\d+):(\d\d)/u.exec(label?.parentElement?.textContent ?? '');
+		return reading ? Number(reading[1]) * 60 + Number(reading[2]) : -1;
+	});
+}
+
+test('the elapsed time counts, pauses, resumes and resets', async ({ page }) => {
+	await openPresenterView(page);
+	await expect.poll(() => elapsedSeconds(page)).toBeGreaterThanOrEqual(2);
+
+	await control(page, 'timer-toggle').click();
+	// The readout may still move to the second the press fell in.
+	await page.waitForTimeout(1_100);
+	const paused = await elapsedSeconds(page);
+	await page.waitForTimeout(2_200);
+	expect(await elapsedSeconds(page)).toBe(paused);
+
+	await control(page, 'timer-toggle').click();
+	await expect.poll(() => elapsedSeconds(page)).toBeGreaterThan(paused);
+	// The time spent paused is not counted.
+	expect(await elapsedSeconds(page)).toBeLessThanOrEqual(paused + 2);
+
+	await expect.poll(() => elapsedSeconds(page)).toBeGreaterThanOrEqual(paused + 3);
+	await control(page, 'timer-reset').click();
+	await expect.poll(() => elapsedSeconds(page), { intervals: [100] }).toBeLessThanOrEqual(1);
+});
+
+test('the touch buttons of the show stay away from the console', async ({ page }) => {
+	await openPresenterView(page);
+	expect(await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches)).toBe(true);
+	const covering = await page.evaluate(() => {
+		const { innerWidth: width, innerHeight: height } = window;
+		const spots: [string, number, number][] = [
+			['top right', width - 30, 30],
+			['left edge', 30, height / 2],
+			['right edge', width - 30, height / 2],
+		];
+		return spots
+			.filter(([, x, y]) => {
+				const button = document.elementFromPoint(x, y)?.closest('button');
+				return button && getComputedStyle(button).position === 'fixed';
+			})
+			.map(([name]) => name);
+	});
+	expect(covering).toEqual([]);
+});
+
+test('quick presses of Previous and Next select no text', async ({ page }) => {
+	await openPresenterView(page);
+	for (const id of ['next', 'prev', 'prev']) {
+		await control(page, id).dblclick({ force: true });
+		expect(await page.evaluate(() => getSelection()?.type), id).not.toBe('Range');
+	}
+});

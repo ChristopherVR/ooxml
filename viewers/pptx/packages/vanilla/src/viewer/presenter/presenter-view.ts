@@ -249,6 +249,8 @@ export function mountPresenterView(options: PresenterViewOptions): PresenterView
 		syncSnapshot: () => {
 			strip.sync();
 			applyZoom();
+			// Pause and Reset show at once, not on the next tick.
+			syncClock();
 		},
 		showAllSlides: () => openNavigator(),
 		dispose: () => {

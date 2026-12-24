@@ -53,6 +53,14 @@ function navButton(wrapper: ReturnType<typeof mountConsole>, id: string) {
 }
 
 describe('the phone presenter console', () => {
+	it('shows the session timer, which stands still while paused', async () => {
+		const wrapper = mountConsole([makeSlide('a')], 0);
+		await wrapper.setProps({
+			timer: { elapsedMs: 65_000, paused: true, lastStartedAt: Date.now() - 30_000 },
+		});
+		expect(wrapper.text()).toContain('01:05');
+	});
+
 	it('disables Previous only on the first slide', () => {
 		expect(
 			navButton(mountConsole([makeSlide('a'), makeSlide('b')], 0), 'prev').attributes(),

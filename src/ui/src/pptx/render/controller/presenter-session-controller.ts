@@ -16,13 +16,21 @@
  *    `onHandoffError` (a {@link PresenterSessionHandoffError}), never silently;
  *  - "audience ready" is answered with the current snapshot, never one captured at open;
  *  - a popup the user closes is noticed within a second and the session ended;
+ *  - the console's timer lives here, so Pause and Reset (`updateSnapshot` with `paused` or
+ *    `elapsedMs`) stop and restart the elapsed time itself, and it survives closing the console
+ *    or swapping it for the phone layout; a host calls `startTimer` when a show begins;
  *  - the stored deck is cleared on close, on page unload and when the audience receives the
  *    exit message.
  *
  * @module render/controller/presenter-session-controller
  */
 
-import { mergePresentationSnapshot } from '../presenter-console';
+import {
+	createPresenterTimer,
+	mergePresentationSnapshot,
+	patchPresenterTimer,
+} from '../presenter-console';
+import type { PresenterTimerState } from '../presenter-console';
 import {
 	buildPresentationAudienceUrl,
 	clearPresentationDeck,
@@ -59,6 +67,8 @@ export interface PresenterSessionState {
 	readonly sessionId: string;
 	/** The state both windows share. */
 	readonly snapshot: PresentationSnapshot;
+	/** The console's elapsed-time timer; read it with `presenterElapsed(timer, now)`. */
+	readonly timer: PresenterTimerState;
 }
 
 /** The part of `BroadcastChannel` the controller uses. */
@@ -117,7 +127,9 @@ export interface PresenterSessionController extends PptxController<PresenterSess
 	openAudience(): boolean;
 	/** Presenter: tell the audience the session ended and close its window. */
 	closeAudience(): void;
-	/** Merge `patch` into the shared snapshot and publish it. */
+	/** A show begins: the elapsed time restarts from zero, running. */
+	startTimer(): void;
+	/** Merge `patch` into the shared snapshot and publish it; `paused` and `elapsedMs` drive the timer. */
 	updateSnapshot(patch: Partial<PresentationSnapshot>): void;
 	/** Replace the shared snapshot (a binding that owns the snapshot elsewhere) and publish it. */
 	setSnapshot(snapshot: PresentationSnapshot): void;
@@ -158,6 +170,7 @@ export function createPresenterSessionController(
 		audienceOpen: false,
 		sessionId: audienceSessionId ?? '',
 		snapshot: createInitialPresentationSnapshot(deps.initialSlideIndex ?? 0),
+		timer: createPresenterTimer(),
 	});
 
 	let channel: PresenterSessionChannel | null | undefined;
@@ -258,6 +271,22 @@ export function createPresenterSessionController(
 		}
 	};
 
+	const updateSnapshot = (patch: Partial<PresentationSnapshot>): void => {
+		const state = store.getSnapshot();
+		const timer = patchPresenterTimer(state.timer, patch);
+		const snapshot = mergePresentationSnapshot(
+			state.snapshot,
+			timer === state.timer ? patch : { ...patch, elapsedMs: timer.elapsedMs },
+		);
+		if (snapshot === state.snapshot && timer === state.timer) {
+			return;
+		}
+		store.set({ ...state, snapshot, timer });
+		if (snapshot !== state.snapshot) {
+			publish();
+		}
+	};
+
 	return {
 		getSnapshot: store.getSnapshot,
 		subscribe: store.subscribe,
@@ -334,14 +363,8 @@ export function createPresenterSessionController(
 			return true;
 		},
 		closeAudience: () => endSession(true),
-		updateSnapshot(patch) {
-			const state = store.getSnapshot();
-			const snapshot = mergePresentationSnapshot(state.snapshot, patch);
-			if (snapshot !== state.snapshot) {
-				store.set({ ...state, snapshot });
-				publish();
-			}
-		},
+		startTimer: () => updateSnapshot({ paused: false, elapsedMs: 0 }),
+		updateSnapshot,
 		setSnapshot(snapshot) {
 			const state = store.getSnapshot();
 			if (snapshot !== state.snapshot) {

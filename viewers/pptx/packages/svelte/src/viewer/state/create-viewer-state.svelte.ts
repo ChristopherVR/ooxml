@@ -664,9 +664,6 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		set presenterMode(next: boolean) {
 			presenter.presenterMode = next;
 		},
-		get presenterStartedAt() {
-			return presenter.presenterStartedAt;
-		},
 		get stageContextMenu() {
 			return editorUi.stageContextMenu;
 		},

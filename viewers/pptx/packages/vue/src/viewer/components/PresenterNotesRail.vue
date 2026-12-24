@@ -158,7 +158,7 @@ const previewFrameStyle = computed(() => ({
 		     show, so disabling it stranded the presenter with no way to finish
 		     and left the audience display open. -->
 		<div
-			class="pptx-vue-presenter-nav flex items-center justify-between border-b border-border/60 px-4 py-2"
+			class="pptx-vue-presenter-nav flex items-center justify-between border-b border-border/60 px-4 py-2 select-none"
 		>
 			<button
 				type="button"

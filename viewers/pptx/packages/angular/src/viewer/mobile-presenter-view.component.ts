@@ -33,6 +33,7 @@ import {
 	mobilePresenterLayout,
 	mobileSlideCounter,
 	observeViewportClientSize,
+	presenterElapsed,
 	presenterNextDisabled,
 	presenterPrevDisabled,
 	visibleTemplateElements as filterVisibleTemplateElements,
@@ -120,6 +121,10 @@ export class MobilePresenterViewComponent {
 	readonly canvasSize = input.required<CanvasSize>();
 	readonly templateElements = input<readonly PptxElement[]>([]);
 	readonly mediaDataUrls = input<Map<string, string>>(new Map());
+	/**
+	 * Epoch ms the show started, for a host that keeps its own time. Left out, the elapsed time
+	 * is the presenter session's timer, which Pause and Reset drive.
+	 */
 	readonly presentationStartTime = input<number | null>(null);
 
 	// ------------------------------------------------------------------
@@ -237,7 +242,11 @@ export class MobilePresenterViewComponent {
 	protected readonly notes = computed(() => resolvePresenterNotes(this.currentSlide()));
 
 	protected readonly elapsedLabel = computed<string>(() =>
-		formatMobileElapsed(mobileElapsedSince(this.presentationStartTime(), this.now())),
+		formatMobileElapsed(
+			this.presentationStartTime() === null
+				? presenterElapsed(this.presenterWindow.timer(), this.now())
+				: mobileElapsedSince(this.presentationStartTime(), this.now()),
+		),
 	);
 
 	protected readonly counterLabel = computed<string>(() =>

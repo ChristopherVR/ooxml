@@ -19,6 +19,7 @@ import type {
 	PresentationSnapshot,
 	PresenterSessionController,
 	PresenterSessionHandoffError,
+	PresenterTimerState,
 } from 'ooxml-ui/pptx';
 
 import { controllerSignal } from './controller-signal';
@@ -96,6 +97,16 @@ export class PresenterWindowService {
 	/** The snapshot both windows share (reactive). */
 	snapshot(): PresentationSnapshot {
 		return this.state().snapshot;
+	}
+
+	/** The console's elapsed-time timer, which Pause and Reset drive (reactive). */
+	timer(): PresenterTimerState {
+		return this.state().timer;
+	}
+
+	/** A show begins: its elapsed time restarts from zero, running. */
+	startTimer(): void {
+		this.session.startTimer();
 	}
 
 	/** Whether the audience window is open (reactive). */

@@ -64,6 +64,7 @@ import {
 	writeStoredViewerPrefs,
 	confirmExternalHyperlinkDialog,
 	createPresenterSessionController,
+	presenterElapsed,
 	presenterSessionHostDeps,
 	installSvgIdScope,
 	createRibbonDisplayController,
@@ -2003,7 +2004,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			getCustomization: () => this.getResolvedCustomization(),
 			getSlides: () => this.store.get().slides,
 			getCurrent: () => this.getCurrentSlide(),
-			getElapsedMs: () => this.presenterSnapshot.elapsedMs ?? 0,
+			getElapsedMs: () => presenterElapsed(this.presenterSession.getSnapshot().timer),
 			canvasSize: () => this.store.get().canvasSize,
 			// Resolved on every read so a show selected (or deleted) mid session is
 			// honoured; the same rule `viewer-controls`' `showOrder` uses.
@@ -2718,6 +2719,11 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		// `firstShowSlideIndex()` before calling this, which this leaves alone
 		// (it is by definition already in the show).
 		this.controls.goToSlide(this.controls.presentationEntryIndex());
+		if (!this.store.get().presenting) {
+			this.presenterSession.startTimer();
+			// A console opened from the editor has already painted the last show's time.
+			this.presenterView?.syncSnapshot();
+		}
 		await this.lifecycle.presentation.enter();
 	}
 

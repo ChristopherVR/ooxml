@@ -5,7 +5,7 @@ import {
 	hostAudienceDeckSession,
 	loadPresenterSessionDeck,
 } from 'ooxml-ui/pptx';
-import { onDestroy, onMount } from 'svelte';
+import { onDestroy, onMount, untrack } from 'svelte';
 
 import { PresenterSession } from '../presentation';
 import type { CreateViewerStateOptions } from './create-viewer-state-types';
@@ -29,8 +29,6 @@ export interface PresenterCluster {
 	presenterSession: PresenterSession;
 	/** Whether the presenter view (notes + next-slide preview) is up. */
 	presenterMode: boolean;
-	/** `Date.now()` of the last {@link enterPresenterView}; the elapsed-time display. */
-	readonly presenterStartedAt: number;
 	enterPresenterView(): void;
 	endPresenterShow(): void;
 	togglePresenterAudience(): void;
@@ -49,7 +47,6 @@ export function usePresenterCluster(deps: PresenterClusterDeps): PresenterCluste
 	const { viewer, options } = deps;
 
 	let presenterMode = $state(false);
-	let presenterStartedAt = $state(Date.now());
 	const showGuard = createPresenterShowGuard();
 	// An audience tab can hear the presenter's slide before its own copy of the deck has parsed:
 	// the shared rule keeps it until the deck has that slide.
@@ -97,6 +94,13 @@ export function usePresenterCluster(deps: PresenterClusterDeps): PresenterCluste
 	$effect(() => {
 		presenterSession.sync(viewer.current);
 	});
+	// A show begins when full screen does, unless the console is already up: it can drop out of
+	// full screen and come back (an audience window opened) in the middle of a show.
+	$effect(() => {
+		if (viewer.isFullscreen && !untrack(() => presenterMode)) {
+			untrack(() => presenterSession.startTimer());
+		}
+	});
 	$effect(() => {
 		if (presenterSession.isAudience) {
 			followPresenter(presenterSession.snapshot.slideIndex);
@@ -111,11 +115,10 @@ export function usePresenterCluster(deps: PresenterClusterDeps): PresenterCluste
 		set presenterMode(next: boolean) {
 			presenterMode = next;
 		},
-		get presenterStartedAt() {
-			return presenterStartedAt;
-		},
 		enterPresenterView(): void {
-			presenterStartedAt = Date.now();
+			if (!viewer.isFullscreen && !presenterMode) {
+				presenterSession.startTimer();
+			}
 			presenterMode = true;
 		},
 		endPresenterShow(): void {

@@ -154,6 +154,8 @@
 	.pptx-svelte-mpresenter-ctl {
 		justify-content: space-between;
 		border-top: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+		-webkit-user-select: none;
+		user-select: none;
 	}
 
 	button {

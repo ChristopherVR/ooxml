@@ -63,7 +63,7 @@ function mountConsole(
 			current: 0,
 			canvasSize: { width: 960, height: 540 },
 			mediaDataUrls: new Map<string, string>(),
-			startedAt: Date.now(),
+			timer: { elapsedMs: 65_000, paused: true, lastStartedAt: Date.now() },
 			onmove,
 			onexit: vi.fn(),
 			snapshot,
@@ -183,5 +183,10 @@ describe('svelte phone presenter console', () => {
 		});
 		expect(stage.querySelector('[data-pptx-ink-mirror] path')).not.toBeNull();
 		expect(stage.querySelector('[data-pptx-laser]')).not.toBeNull();
+	});
+
+	it('shows the session timer, which stands still while paused', () => {
+		const { target } = mountConsole({ width: 390, height: 844 }, { width: 390, height: 300 });
+		expect(target.textContent).toContain('01:05');
 	});
 });

@@ -40,6 +40,27 @@ export function resetPresenterTimer(now = Date.now()): PresenterTimerState {
 	return createPresenterTimer(now);
 }
 
+/**
+ * The timer after a snapshot patch. `paused` stops or resumes it at `now` and `elapsedMs` sets its
+ * reading, so the patches every console already sends (`{ paused }` for Pause and Resume,
+ * `{ paused: false, elapsedMs: 0 }` for Reset) drive the clock itself. Any other patch returns
+ * `timer` unchanged.
+ */
+export function patchPresenterTimer(
+	timer: PresenterTimerState,
+	patch: Partial<PresentationSnapshot>,
+	now = Date.now(),
+): PresenterTimerState {
+	if (patch.paused === undefined && patch.elapsedMs === undefined) {
+		return timer;
+	}
+	return {
+		elapsedMs: patch.elapsedMs ?? presenterElapsed(timer, now),
+		paused: patch.paused ?? timer.paused,
+		lastStartedAt: now,
+	};
+}
+
 export function clampPresenterZoom(zoom: Partial<PresentationZoomState>): PresentationZoomState {
 	return {
 		scale: Math.min(PRESENTER_ZOOM_MAX, Math.max(PRESENTER_ZOOM_MIN, zoom.scale ?? 1)),

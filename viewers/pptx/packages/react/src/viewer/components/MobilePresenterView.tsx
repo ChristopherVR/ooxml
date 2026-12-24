@@ -102,7 +102,8 @@ export function MobilePresenterView({
 		const interval = window.setInterval(() => setNow(Date.now()), 1000);
 		return () => window.clearInterval(interval);
 	}, []);
-	const elapsed = mobileElapsedSince(presentationStartTime, now);
+	// The session snapshot carries the console timer, which Pause and Reset drive.
+	const elapsed = snapshotProp?.elapsedMs ?? mobileElapsedSince(presentationStartTime, now);
 
 	// -- Slide data ----------------------------------------------------------
 	const currentSlide = slides[currentSlideIndex];
@@ -245,7 +246,7 @@ export function MobilePresenterView({
 
 			{/* Prev / Next controls */}
 			<div
-				className='flex items-center justify-between gap-3 px-4 py-2 border-t border-border/60'
+				className='flex items-center justify-between gap-3 px-4 py-2 border-t border-border/60 select-none'
 				style={layout.controls}
 			>
 				<button

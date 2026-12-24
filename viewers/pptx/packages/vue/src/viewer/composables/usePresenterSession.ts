@@ -79,6 +79,9 @@ export function usePresenterSession(options: PresenterSessionOptions) {
 		isAudience,
 		audienceOpen: computed(() => state.value.audienceOpen),
 		snapshot: computed<PresentationSnapshot>(() => state.value.snapshot),
+		/** The console's elapsed-time timer, which Pause and Reset drive. */
+		timer: computed(() => state.value.timer),
+		startTimer: session.startTimer,
 		updateSnapshot: session.updateSnapshot,
 		openAudience: session.openAudience,
 		closeAudience: session.closeAudience,

@@ -90,6 +90,18 @@ function navButton(id: string): HTMLButtonElement | null {
 }
 
 describe('the phone presenter console', () => {
+	it('shows the session timer, so a pause or reset on the desktop console holds here', () => {
+		renderConsole([slide('a')], 0, {
+			snapshot: { ...createInitialPresentationSnapshot(), paused: true, elapsedMs: 65_000 },
+		});
+		expect(container.textContent).toContain('01:05');
+	});
+
+	it('keeps the navigation row unselectable for quick presses', () => {
+		renderConsole([slide('a')], 0);
+		expect(navButton('next')?.parentElement?.classList.contains('select-none')).toBeTruthy();
+	});
+
 	it('disables Previous only on the first slide', () => {
 		renderConsole([slide('a'), slide('b')], 0);
 		expect(navButton('prev')?.disabled).toBeTruthy();

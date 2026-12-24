@@ -5,6 +5,7 @@ import type {
 	PresenterSessionHandoffError,
 	PresenterSessionController,
 	PresenterSessionState,
+	PresenterTimerState,
 } from 'ooxml-ui/pptx';
 
 import { controllerState } from '../state/controller-state';
@@ -47,6 +48,16 @@ export class PresenterSession {
 	}
 	get snapshot(): PresentationSnapshot {
 		return this.#state.current.snapshot;
+	}
+	/** The console's elapsed-time timer, which Pause and Reset drive. */
+	get timer(): PresenterTimerState {
+		return this.#state.current.timer;
+	}
+	/** A show begins: its elapsed time restarts from zero, running. */
+	startTimer(): void {
+		if (!this.isAudience) {
+			this.controller.startTimer();
+		}
 	}
 	connect(): void {
 		this.controller.connect();

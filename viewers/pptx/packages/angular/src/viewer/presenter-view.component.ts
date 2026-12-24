@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
+	presenterElapsed,
 	presenterNextDisabled,
 	presenterPaneAdvancesOnClick,
 	presenterPrevDisabled,
@@ -61,7 +62,7 @@ const CLOCK_TICK_MS = 1000;
  *   - `canvasSize`            (required): logical slide dimensions (px)
  *   - `templateElements`     : master/layout elements behind every slide
  *   - `mediaDataUrls`        : data-URL map for media assets
- *   - `presentationStartTime`: epoch ms when the presentation began (or null)
+ *   - `presentationStartTime`: epoch ms when the presentation began, or null for the session timer
  *   - `isAudienceWindowOpen` : whether a separate audience window is open
  *
  * Outputs:
@@ -112,6 +113,10 @@ export class PresenterViewComponent {
 	readonly canvasSize = input.required<CanvasSize>();
 	readonly templateElements = input<readonly PptxElement[]>([]);
 	readonly mediaDataUrls = input<Map<string, string>>(new Map());
+	/**
+	 * Epoch ms the show started, for a host that keeps its own time. Left out, the elapsed time
+	 * is the presenter session's timer, which Pause and Reset drive.
+	 */
 	readonly presentationStartTime = input<number | null>(null);
 	readonly isAudienceWindowOpen = input<boolean>(false);
 
@@ -175,7 +180,9 @@ export class PresenterViewComponent {
 	protected readonly clockLabel = computed<string>(() => formatTime(new Date(this.now())));
 
 	protected readonly elapsedMs = computed<number>(() =>
-		elapsedSince(this.presentationStartTime(), this.now()),
+		this.presentationStartTime() === null
+			? presenterElapsed(this.presenterWindow.timer(), this.now())
+			: elapsedSince(this.presentationStartTime(), this.now()),
 	);
 
 	protected readonly elapsedLabel = computed<string>(() => formatElapsed(this.elapsedMs()));

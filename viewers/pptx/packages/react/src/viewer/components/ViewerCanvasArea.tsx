@@ -666,8 +666,9 @@ export function ViewerCanvasArea(props: ViewerCanvasAreaProps) {
 
 			{/* Always-visible touch controls (close + prev/next) for slideshow on
 			    touch devices: the mouse toolbar below is hidden without a pointer
-			    move, leaving no way to exit or navigate on mobile. */}
-			{mode === 'present' && showChrome.touchControls && (
+			    move, leaving no way to exit or navigate on mobile. Not over the
+			    presenter console, which has its own navigation and End. */}
+			{mode === 'present' && !presentation.presenterMode && showChrome.touchControls && (
 				<PresentationTouchControls
 					currentSlideIndex={presentation.presentationSlideIndex}
 					totalSlides={slides.length}

@@ -366,6 +366,9 @@ function onDiscardAnnotations(): void {
 const presentationStartTime = ref<number | null>(null);
 onMounted(() => {
 	presentationStartTime.value = Date.now();
+	if (!presenterSession.isAudience) {
+		presenterSession.startTimer();
+	}
 });
 // A transition sound flagged "Loop Until Next Sound" (`soundLoop`) plays on
 // the shared per-effect singleton across the whole show, independent of any
@@ -827,6 +830,7 @@ useTouchGestures({
 				:canvas-size="canvasSize"
 				:media-data-urls="mediaDataUrls"
 				:presentation-start-time="presentationStartTime"
+				:timer="presenterSession.timer.value"
 				:active-custom-show="activeCustomShow"
 				:authored-range="authoredRange"
 				:snapshot="presenterSession.snapshot.value"
@@ -842,6 +846,7 @@ useTouchGestures({
 				:canvas-size="canvasSize"
 				:media-data-urls="mediaDataUrls"
 				:presentation-start-time="presentationStartTime"
+				:timer="presenterSession.timer.value"
 				:audience-open="presenterSession.audienceOpen.value"
 				:snapshot="presenterSession.snapshot.value"
 				:active-custom-show="activeCustomShow"
@@ -881,9 +886,10 @@ useTouchGestures({
 			     (e.g. `getByRole('button', { name: /next slide/i }).first()`) resolve
 			     to this always-interactive control rather than the toolbar's copy,
 			     which is genuinely non-interactive (`pointer-events: none`) while
-			     hidden. -->
+			     hidden. Not over the presenter console, which has its own navigation
+			     and End. -->
 			<PresentationTouchControls
-				v-if="showChrome.touchControls"
+				v-if="showChrome.touchControls && !presenterMode"
 				:current-slide-index="nav.currentIndex.value"
 				:total-slides="slides.length"
 				@move="onToolbarMove"

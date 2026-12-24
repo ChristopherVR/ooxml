@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { presenterElapsed } from '../presenter-console';
 import { createPresenterSessionController } from './presenter-session-controller';
 import type { PresenterSessionChannel } from './presenter-session-controller';
 
@@ -249,5 +250,37 @@ describe('createPresenterSessionController', () => {
 	it('swapDisplays is false with no audience window', async () => {
 		const presenter = createPresenterSessionController({ window: fakeWindow().win });
 		await expect(presenter.swapDisplays()).resolves.toBe(false);
+	});
+
+	it('keeps the elapsed time, which Pause, Resume, Reset and a new show drive', () => {
+		vi.useFakeTimers({ now: 10_000 });
+		const presenter = createPresenterSessionController({ window: fakeWindow().win });
+		const elapsed = () => presenterElapsed(presenter.getSnapshot().timer);
+		presenter.startTimer();
+		vi.advanceTimersByTime(3_000);
+		expect(elapsed()).toBe(3_000);
+
+		presenter.updateSnapshot({ paused: true });
+		expect(presenter.getSnapshot().snapshot).toMatchObject({ paused: true, elapsedMs: 3_000 });
+		vi.advanceTimersByTime(5_000);
+		presenter.updateSnapshot({ slideIndex: 1 });
+		expect(elapsed()).toBe(3_000);
+
+		presenter.updateSnapshot({ paused: false });
+		vi.advanceTimersByTime(1_000);
+		expect(elapsed()).toBe(4_000);
+		presenter.updateSnapshot({ paused: false, elapsedMs: 0 });
+		expect(elapsed()).toBe(0);
+
+		// Reset again: the shared snapshot already reads zero, the timer still restarts.
+		vi.advanceTimersByTime(2_000);
+		presenter.updateSnapshot({ paused: false, elapsedMs: 0 });
+		expect(elapsed()).toBe(0);
+
+		presenter.updateSnapshot({ paused: true });
+		presenter.startTimer();
+		vi.advanceTimersByTime(1_000);
+		expect(elapsed()).toBe(1_000);
+		expect(presenter.getSnapshot().snapshot.paused).toBe(false);
 	});
 });

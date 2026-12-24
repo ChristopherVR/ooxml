@@ -226,6 +226,8 @@
 		gap: 8px;
 		padding: 12px;
 		border-bottom: 1px solid var(--pptx-border, var(--office-border, #d1d5db));
+		-webkit-user-select: none;
+		user-select: none;
 	}
 
 	header div {

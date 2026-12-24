@@ -70,6 +70,16 @@ describe('presenterView', () => {
 		expect(bar.attributes('title')).toMatch(/\(segment 1\)$/u);
 	});
 
+	it('shows the session timer, which stands still while paused', () => {
+		const timer = { elapsedMs: 65_000, paused: true, lastStartedAt: Date.now() - 30_000 };
+		const wrapper = mountView({ presentationStartTime: Date.now() - 600_000, timer });
+		expect(wrapper.find('[role="progressbar"]').attributes('title')).toContain('01:05');
+	});
+
+	it('keeps the navigation row unselectable for quick presses', () => {
+		expect(mountView().get('.pptx-vue-presenter-nav').classes()).toContain('select-none');
+	});
+
 	it('shows plain speaker notes', () => {
 		const wrapper = mountView();
 		expect(wrapper.find('.pptx-vue-presenter-notes').text()).toContain('Speaker notes here');

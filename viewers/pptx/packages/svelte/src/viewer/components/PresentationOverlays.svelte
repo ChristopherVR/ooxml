@@ -141,13 +141,16 @@
 </script>
 
 {#if viewer.isFullscreen && showChrome.toolbar}
-	<PresentationTouchControls
-		current={viewer.current}
-		total={viewer.slideCount}
-		onprev={() => move(-1)}
-		onnext={() => move(1)}
-		onexit={vm.onFullscreenToggle}
-	/>
+	<!-- Not over the presenter console, which has its own navigation and End. -->
+	{#if !vm.presenterMode}
+		<PresentationTouchControls
+			current={viewer.current}
+			total={viewer.slideCount}
+			onprev={() => move(-1)}
+			onnext={() => move(1)}
+			onexit={vm.onFullscreenToggle}
+		/>
+	{/if}
 	<PresentationToolbar
 		annotations={parityUi.annotations}
 		chrome={parityUi.showChrome}
@@ -230,7 +233,7 @@
 		current={viewer.current}
 		canvasSize={loader.canvasSize}
 		mediaDataUrls={loader.mediaDataUrls}
-		startedAt={vm.presenterStartedAt}
+		timer={presenterSession.timer}
 		{activeCustomShow}
 		{authoredRange}
 		onmove={move}
@@ -244,7 +247,7 @@
 		current={viewer.current}
 		canvasSize={loader.canvasSize}
 		mediaDataUrls={loader.mediaDataUrls}
-		startedAt={vm.presenterStartedAt}
+		timer={presenterSession.timer}
 		audienceOpen={presenterSession.audienceOpen}
 		{activeCustomShow}
 		{authoredRange}

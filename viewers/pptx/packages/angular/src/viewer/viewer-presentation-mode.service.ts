@@ -1,7 +1,7 @@
 /**
  * viewer-presentation-mode.service.ts: Viewer-scoped state + logic for the
  * fullscreen slideshow and presenter (speaker) view overlays: their visibility
- * flags, the presenter-view elapsed-timer start time, opening/closing a
+ * flags, starting the presenter timer with each show, opening/closing a
  * separate audience window, mapping a (possibly custom-show-filtered)
  * presentation-overlay index back to the full-deck active slide, and the
  * keep/discard-annotations prompt shown when a slideshow with ink on it exits.
@@ -65,8 +65,6 @@ export class ViewerPresentationModeService {
 	readonly presenting = signal(false);
 	/** Presenter-view (speaker) overlay visibility. */
 	readonly presentingPresenter = signal(false);
-	/** Epoch ms when presenter view started (drives the elapsed timer). */
-	readonly presenterStartTime = signal<number | null>(null);
 	/** Rehearse Timings: the shared controller, read as a signal. */
 	readonly rehearsal = createPresentationRehearsalController();
 	private readonly rehearsalState = controllerSignal(this.rehearsal);
@@ -109,6 +107,7 @@ export class ViewerPresentationModeService {
 			// input: that input is live, and a value permanently pinned to a fixed
 			// slide re-adopted itself over every advance the show made.
 			host.setActiveSlideIndex(startIndex);
+			this.presenterWindow.startTimer();
 			this.presenting.set(true);
 		}
 	}
@@ -215,7 +214,7 @@ export class ViewerPresentationModeService {
 	presentPresenter(): void {
 		const host = this.requireHost();
 		if (host.slideCount() > 0) {
-			this.presenterStartTime.set(Date.now());
+			this.presenterWindow.startTimer();
 			this.presentingPresenter.set(true);
 		}
 	}
@@ -236,9 +235,6 @@ export class ViewerPresentationModeService {
 			this.presentingPresenter.set(false);
 			this.presenting.set(true);
 			return;
-		}
-		if (this.presenterStartTime() === null) {
-			this.presenterStartTime.set(Date.now());
 		}
 		this.presentingPresenter.set(true);
 		this.presenting.set(false);

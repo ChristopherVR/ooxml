@@ -1,6 +1,7 @@
-import type { AuthoredSlideRange } from 'ooxml-ui/pptx';
+import type { AuthoredSlideRange, PresenterTimerState } from 'ooxml-ui/pptx';
 import {
 	createInitialPresentationSnapshot,
+	createPresenterTimer,
 	NOTES_FONT_SIZE_DEFAULT,
 	NOTES_FONT_SIZE_MIN,
 	NOTES_FONT_SIZE_STEP,
@@ -51,7 +52,7 @@ function textSlide(index: number, text: string, overrides: Partial<PptxSlide> = 
 
 interface MountOptions {
 	current?: number;
-	startedAt?: number;
+	timer?: PresenterTimerState;
 	authoredRange?: AuthoredSlideRange | null;
 }
 
@@ -73,7 +74,7 @@ function mountConsole(slides: PptxSlide[], options: MountOptions = {}) {
 			current: options.current ?? 0,
 			canvasSize: { width: 960, height: 540 },
 			mediaDataUrls: new Map<string, string>(),
-			startedAt: options.startedAt ?? Date.now(),
+			timer: options.timer ?? createPresenterTimer(),
 			audienceOpen: false,
 			authoredRange: options.authoredRange ?? null,
 			snapshot: createInitialPresentationSnapshot(options.current ?? 0),
@@ -285,8 +286,8 @@ describe('presenterView speaker notes', () => {
 
 describe('presenterView timer progress bar', () => {
 	it('reports the elapsed segment as a labelled progressbar', () => {
-		const startedAt = Date.now() - PRESENTER_TIMER_SEGMENT_MS / 2;
-		const { target } = mountConsole([textSlide(1, 'one')], { startedAt });
+		const timer = createPresenterTimer(Date.now() - PRESENTER_TIMER_SEGMENT_MS / 2);
+		const { target } = mountConsole([textSlide(1, 'one')], { timer });
 		const bar = target.querySelector<HTMLElement>('[role="progressbar"]');
 
 		expect(bar).not.toBeNull();
@@ -295,5 +296,16 @@ describe('presenterView timer progress bar', () => {
 		expect(Number(bar?.getAttribute('aria-valuenow'))).toBeCloseTo(50, 0);
 		expect(bar?.getAttribute('aria-label')).toBe(translate('en', 'pptx.presenter.timerProgress'));
 		expect(bar?.getAttribute('title')).toContain('segment 1');
+	});
+
+	it('shows a paused timer standing still, and leaves pausing to the session', () => {
+		const timer = { elapsedMs: 65_000, paused: true, lastStartedAt: Date.now() - 30_000 };
+		const { target, onupdate } = mountConsole([textSlide(1, 'one')], { timer });
+		expect(target.querySelector('[role="progressbar"]')?.getAttribute('title')).toContain('01:05');
+		target
+			.querySelector('[data-pptx-presenter-strip]')
+			?.shadowRoot?.querySelector<HTMLButtonElement>('[data-pptx-presenter-control="timer-toggle"]')
+			?.click();
+		expect(onupdate).toHaveBeenCalledExactlyOnceWith({ paused: false });
 	});
 });

@@ -5,6 +5,7 @@ import {
 	clampPresenterZoom,
 	createPresenterTimer,
 	erasePresentationInkAt,
+	patchPresenterTimer,
 	presenterElapsed,
 	resetPresenterTimer,
 	stepPresenterZoom,
@@ -23,6 +24,17 @@ describe('presenter console', () => {
 			paused: false,
 			lastStartedAt: 2000,
 		});
+	});
+
+	it('drives the timer from snapshot patches', () => {
+		const timer = createPresenterTimer(100);
+		expect(patchPresenterTimer(timer, { slideIndex: 2 }, 900)).toBe(timer);
+		const paused = patchPresenterTimer(timer, { paused: true }, 600);
+		expect(presenterElapsed(paused, 5000)).toBe(500);
+		const resumed = patchPresenterTimer(paused, { paused: false }, 5000);
+		expect(presenterElapsed(resumed, 5250)).toBe(750);
+		const reset = patchPresenterTimer(paused, { paused: false, elapsedMs: 0 }, 6000);
+		expect(presenterElapsed(reset, 6100)).toBe(100);
 	});
 
 	it('clamps and steps slide zoom', () => {

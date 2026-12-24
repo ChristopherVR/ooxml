@@ -10,6 +10,7 @@ import type {
 	AuthoredSlideRange,
 	PresentationPointerTool,
 	PresentationSnapshot,
+	PresenterTimerState,
 } from 'ooxml-ui/pptx';
 /**
  * PresenterView - PowerPoint's presenter console: the control strip across the
@@ -44,6 +45,8 @@ const props = withDefaults(
 		mediaDataUrls: Map<string, string>;
 		/** Timestamp (ms) the presentation started, or `null`. */
 		presentationStartTime: number | null;
+		/** The session's timer, which Pause and Reset drive; it wins over the start time. */
+		timer?: PresenterTimerState | undefined;
 		audienceOpen?: boolean;
 		snapshot?: PresentationSnapshot;
 		/** Membership of the running custom show, for the next-slide preview. */
@@ -86,7 +89,10 @@ watch(
 	{ immediate: true },
 );
 
-const { clockText, elapsedText, progress } = usePresenterClock(() => props.presentationStartTime);
+const { clockText, elapsedText, progress } = usePresenterClock(
+	() => props.presentationStartTime,
+	() => props.timer,
+);
 
 /**
  * Clicking the current-slide pane advances the show, the way PowerPoint's

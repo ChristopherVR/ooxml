@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, X } from '@lucide/vue';
 import type {
 	AuthoredSlideRange,
 	PresentationSnapshot,
+	PresenterTimerState,
 	PresenterConsoleRequestEvent,
 } from 'ooxml-ui/pptx';
 import {
@@ -14,6 +15,7 @@ import {
 	mobilePresenterInkViewState,
 	mobileSlideCounter,
 	nextPresentedSlide,
+	presenterElapsed,
 	presenterNextDisabled,
 	presenterPrevDisabled,
 } from 'ooxml-ui/pptx';
@@ -56,6 +58,8 @@ const props = withDefaults(
 		mediaDataUrls: Map<string, string>;
 		/** Timestamp (ms) the presentation started, or `null`. */
 		presentationStartTime: number | null;
+		/** The session's timer, which Pause and Reset drive; it wins over the start time. */
+		timer?: PresenterTimerState | undefined;
 		/** Membership of the running custom show, when one is playing. */
 		activeCustomShow?: { slideRIds: string[] } | null;
 		/** `p:showPr/p:sldRg`, resolved to deck indexes; `null`/`undefined` for no range. */
@@ -92,7 +96,11 @@ onBeforeUnmount(() => {
 });
 
 const elapsedText = computed(() =>
-	formatMobileElapsed(mobileElapsedSince(props.presentationStartTime, now.value)),
+	formatMobileElapsed(
+		props.timer
+			? presenterElapsed(props.timer, now.value)
+			: mobileElapsedSince(props.presentationStartTime, now.value),
+	),
 );
 
 // -- Slide data -------------------------------------------------------------
@@ -275,7 +283,7 @@ const thumbFrameStyle = computed(() => ({
 
 		<!-- Prev / Next controls -->
 		<div
-			class="pptx-vue-mpresenter-ctl flex items-center justify-between gap-3 border-t border-border/60 px-4 py-2"
+			class="pptx-vue-mpresenter-ctl flex items-center justify-between gap-3 border-t border-border/60 px-4 py-2 select-none"
 			:style="layout.controls"
 		>
 			<button

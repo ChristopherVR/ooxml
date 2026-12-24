@@ -22,3 +22,10 @@ test('passes the any-slide ink flag to the show toolbar', () => {
 test('enables Erase All Ink on Slide from the current slide only', () => {
 	expect(source).toContain('hasSlideAnnotations={annotations.annotationStrokes.length > 0}');
 });
+
+/** Issue #1176: they covered the console's clock and Next on a PC with a touch screen. */
+test('leaves the touch buttons out while the presenter console is up', () => {
+	expect(source).toContain(
+		"{mode === 'present' && !presentation.presenterMode && showChrome.touchControls && (",
+	);
+});

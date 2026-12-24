@@ -276,8 +276,6 @@ export interface ViewerStateBag {
 	readonly autosaveDisabledReason: AutosaveDisabledReason | undefined;
 	setAutosaveEnabled(enabled: boolean): void;
 	presenterMode: boolean;
-	/** `Date.now()` timestamp of the last `enterPresenterView()` call; the presenter view's elapsed-time display. */
-	readonly presenterStartedAt: number;
 	stageContextMenu: StageContextMenu | null;
 	stageCanvasContextMenu: StageCanvasContextMenu | null;
 	readonly activeMobileSheet: MobileSheetKey;

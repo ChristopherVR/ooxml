@@ -12,9 +12,10 @@
  * authored `p:showPr/p:sldRg` range the host hands it through `bind()`.
  */
 import { Injector, runInInjectionContext } from '@angular/core';
+import { presenterElapsed } from 'ooxml-ui/pptx';
 import type { AuthoredSlideRange } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { LoadContentService } from './load-content.service';
 import { PresenterWindowService } from './presenter-window.service';
@@ -39,6 +40,7 @@ function harness(
 ): {
 	presentationMode: ViewerPresentationModeService;
 	activeSlideIndex: () => number;
+	presenterWindow: PresenterWindowService;
 } {
 	const injector = Injector.create({
 		providers: [
@@ -72,7 +74,11 @@ function harness(
 	});
 	loader.slides.set(DECK);
 
-	return { presentationMode, activeSlideIndex: () => activeIndex };
+	return {
+		presentationMode,
+		activeSlideIndex: () => activeIndex,
+		presenterWindow: injector.get(PresenterWindowService),
+	};
 }
 
 describe('viewerPresentationModeService entry index (no custom show)', () => {
@@ -105,5 +111,31 @@ describe('viewerPresentationModeService entry index (no custom show)', () => {
 		expect(presentationMode.presenting()).toBeFalsy();
 		presentationMode.present();
 		expect(presentationMode.presenting()).toBeTruthy();
+	});
+});
+
+describe('viewerPresentationModeService presenter timer', () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it('starts with the show, survives the console swap and pauses', () => {
+		vi.useFakeTimers({ now: 10_000 });
+		const { presentationMode, presenterWindow } = harness(0, null);
+		const elapsed = () => presenterElapsed(presenterWindow.timer());
+		vi.advanceTimersByTime(60_000);
+		presentationMode.present();
+		vi.advanceTimersByTime(3_000);
+		presentationMode.togglePresenterView();
+		expect(elapsed()).toBe(3_000);
+		presenterWindow.updateSnapshot({ paused: true });
+		vi.advanceTimersByTime(5_000);
+		expect(elapsed()).toBe(3_000);
+
+		presentationMode.exitPresenter();
+		presentationMode.presentPresenter();
+		vi.advanceTimersByTime(1_000);
+		expect(elapsed()).toBe(1_000);
+		expect(presenterWindow.snapshot().paused).toBeFalsy();
 	});
 });
