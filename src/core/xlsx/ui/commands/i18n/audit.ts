@@ -181,7 +181,7 @@ export const AUDIT_STRINGS: Translations = {
 		'Die Formel in dieser Zelle bezieht sich auf einen Bereich, an den weitere Zahlen angrenzen.',
 		'La fórmula de esta celda hace referencia a un rango que tiene números adicionales adyacentes.',
 		'此单元格中的公式引用了一个区域,而该区域相邻位置还有其他数字。',
-		'このセルの数式は、隣接する位置にほかの数値がある範囲を参照しています。',
+		'このセルの数式は、隣接する位置に他の数値がある範囲を参照しています。',
 		'이 셀의 수식은 인접한 위치에 다른 숫자가 있는 범위를 참조합니다.',
 	],
 	'Unlocked cell containing formula': [

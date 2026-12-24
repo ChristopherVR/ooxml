@@ -1,6 +1,7 @@
 // The Japanese and Korean strings of the shared SmartArt UI (see ./index.ts), apart from the other
 // locales' so only `ooxml-core/i18n/japanese-korean` and Excel's own dictionaries carry them.
-// Not reviewed by a native speaker.
+// Terms checked against Microsoft's published Japanese and Korean terms, 2026-12-24
+// (docs/shared/japanese-korean-terms.md); not read by a native speaker.
 import type { DiagramUiStrings as UiStrings } from './en';
 import type { GalleryStrings } from './gallery';
 import { galleryStrings } from './gallery-templates';

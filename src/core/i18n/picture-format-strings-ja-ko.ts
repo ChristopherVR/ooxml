@@ -2,7 +2,9 @@ import type { pictureFormatStrings } from './picture-format-strings';
 
 /**
  * `pictureFormatStrings` in Japanese and Korean, apart from the other locales' so only
- * `ooxml-core/i18n/japanese-korean` carries them. Not reviewed by a native speaker.
+ * `ooxml-core/i18n/japanese-korean` carries them. Terms checked against Microsoft's
+ * published Japanese and Korean terms, 2026-12-24 (docs/shared/japanese-korean-terms.md); not
+ * read by a native speaker.
  */
 export const pictureFormatStringsJaKo = {
 	Adjust: ['調整', '조정'],

@@ -136,7 +136,7 @@ export const WHAT_IF_STRINGS: Translations = {
 		'중복 항목 집계:',
 	],
 	CountA: ['NbVal', 'AnzahlA', 'ContarA', '计数 A', 'CountA', '데이터 개수(CountA)'],
-	Median: ['Médiane', 'Median', 'Mediana', '中位数', 'メディアン', '중앙값'],
+	Median: ['Médiane', 'Median', 'Mediana', '中位数', '中央値', '중앙값'],
 	'Include forecast statistics': [
 		'Inclure les statistiques de prévision',
 		'Prognosestatistiken einschließen',

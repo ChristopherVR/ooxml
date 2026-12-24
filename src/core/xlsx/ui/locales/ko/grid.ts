@@ -77,7 +77,7 @@ export const grid: Record<string, string> = {
 		'{total}개 값 중 처음 {shown}개를 표시합니다. 검색하여 목록 범위를 좁히세요.',
 	'Sort A to Z': '텍스트 오름차순 정렬',
 	'Sort Z to A': '텍스트 내림차순 정렬',
-	'Spreadsheet grid': '스프레드시트 눈금',
+	'Spreadsheet grid': '스프레드시트 그리드',
 	'Tab Color': '탭 색',
 	'That name is already taken.': '이미 사용 중인 이름입니다.',
 	"The browser didn't allow access to the clipboard. Use Ctrl+V to paste.":

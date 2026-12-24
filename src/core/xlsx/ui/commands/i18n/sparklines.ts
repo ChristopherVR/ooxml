@@ -177,7 +177,7 @@ export const SPARKLINE_STRINGS: Translations = {
 		'Eje mínimo:',
 		'最小坐标轴：',
 		'縦軸の最小値:',
-		'축 최솟값:',
+		'축 최소값:',
 	],
 	'Maximum Axis:': [
 		'Axe maximum :',
@@ -185,7 +185,7 @@ export const SPARKLINE_STRINGS: Translations = {
 		'Eje máximo:',
 		'最大坐标轴：',
 		'縦軸の最大値:',
-		'축 최댓값:',
+		'축 최대값:',
 	],
 	'Minimum Value:': [
 		'Valeur minimum :',
@@ -193,7 +193,7 @@ export const SPARKLINE_STRINGS: Translations = {
 		'Valor mínimo:',
 		'最小值：',
 		'最小値:',
-		'최솟값:',
+		'최소값:',
 	],
 	'Maximum Value:': [
 		'Valeur maximum :',
@@ -201,7 +201,7 @@ export const SPARKLINE_STRINGS: Translations = {
 		'Valor máximo:',
 		'最大值：',
 		'最大値:',
-		'최댓값:',
+		'최대값:',
 	],
 	Individual: [
 		'Individuel',

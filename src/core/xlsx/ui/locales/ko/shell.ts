@@ -91,7 +91,7 @@ export const shell: Record<string, string> = {
 	Zoom: '확대/축소',
 	'Keyboard shortcuts': '바로 가기 키',
 	'Grid keys (arrows, Enter, Tab, F2) work while a cell is selected.':
-		'셀이 선택되어 있으면 눈금 키(화살표, Enter, Tab, F2)를 사용할 수 있습니다.',
+		'셀이 선택되어 있으면 그리드 키(화살표, Enter, Tab, F2)를 사용할 수 있습니다.',
 	Action: '실행',
 	Keys: '키',
 	'New workbook': '새 통합 문서',
@@ -139,7 +139,7 @@ export const shell: Record<string, string> = {
 	'Back to workbook': '통합 문서로 돌아가기',
 	New: '새로 만들기',
 	Export: '내보내기',
-	'Customize Ribbon': '리본 사용자 지정',
+	'Customize Ribbon': '리본 메뉴 사용자 지정',
 	'Inspect Workbook': '통합 문서 검사',
 	'Compatibility notes': '호환성 참고',
 	'No compatibility notes for this workbook.': '이 통합 문서에는 호환성 참고 사항이 없습니다.',

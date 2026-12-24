@@ -523,7 +523,7 @@ export const RIBBON_TAB_STRINGS: Translations = {
 		'Gebänderter Rand',
 		'Borde con bandas',
 		'条纹边缘',
-		'縁取り',
+		'帯状の縁',
 		'줄무늬 가장자리',
 	],
 	'Smokey Glass': [
@@ -531,7 +531,7 @@ export const RIBBON_TAB_STRINGS: Translations = {
 		'Rauchglas',
 		'Vidrio ahumado',
 		'烟色玻璃',
-		'すりガラス (灰色)',
+		'スモーク ガラス',
 		'스모키 유리',
 	],
 	'Glow Edge': [
@@ -539,7 +539,7 @@ export const RIBBON_TAB_STRINGS: Translations = {
 		'Leuchtender Rand',
 		'Borde luminoso',
 		'发光边缘',
-		'光沢の縁取り',
+		'光彩の縁',
 		'네온 가장자리',
 	],
 	'Frosted Glass': [
@@ -576,7 +576,7 @@ export const RIBBON_TAB_STRINGS: Translations = {
 		'Sombra extrema',
 		'极深阴影',
 		'極端な影',
-		'진한 그림자',
+		'강한 그림자',
 	],
 	'Page Setup': [
 		'Mise en page',
@@ -662,7 +662,7 @@ export const RIBBON_TAB_STRINGS: Translations = {
 		'Gitternetzlinien anzeigen',
 		'Ver líneas de cuadrícula',
 		'查看网格线',
-		'グリッド線の表示',
+		'枠線の表示',
 		'눈금선 보기',
 	],
 	'Print Gridlines': [

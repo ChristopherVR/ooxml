@@ -103,7 +103,7 @@ export const FUNCTION_FINANCIAL_STRINGS: Translations = {
 		'La amortización por el método de amortización acelerada fija.',
 		'使用固定余额递减法计算的折旧。',
 		'定率法による減価償却費を返します。',
-		'정율법을 사용한 감가 상각액을 반환합니다.',
+		'정률법을 사용한 감가 상각액을 반환합니다.',
 	],
 	'Double-declining balance depreciation.': [
 		"L'amortissement selon la méthode de l'amortissement dégressif à taux double.",

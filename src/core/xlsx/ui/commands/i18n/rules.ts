@@ -854,7 +854,7 @@ export const RULES_STRINGS: Translations = {
 		'Valor más bajo',
 		'最低值',
 		'最小値',
-		'최솟값',
+		'최소값',
 	],
 	'Highest Value': [
 		'Valeur supérieure',
@@ -862,7 +862,7 @@ export const RULES_STRINGS: Translations = {
 		'Valor más alto',
 		'最高值',
 		'最大値',
-		'최댓값',
+		'최대값',
 	],
 	Number: ['Nombre', 'Zahl', 'Número', '数字', '数値', '숫자'],
 	Percent: ['Pourcentage', 'Prozent', 'Porcentual', '百分比', 'パーセント', '백분율'],
@@ -874,7 +874,7 @@ export const RULES_STRINGS: Translations = {
 		'Tipo de mínimo',
 		'最小值类型',
 		'最小値の種類',
-		'최솟값 종류',
+		'최소값 종류',
 	],
 	'Minimum value': [
 		'Valeur du minimum',
@@ -882,7 +882,7 @@ export const RULES_STRINGS: Translations = {
 		'Valor mínimo',
 		'最小值',
 		'最小値',
-		'최솟값',
+		'최소값',
 	],
 	'Minimum color': [
 		'Couleur du minimum',
@@ -890,7 +890,7 @@ export const RULES_STRINGS: Translations = {
 		'Color de mínimo',
 		'最小值颜色',
 		'最小値の色',
-		'최솟값 색',
+		'최소값 색',
 	],
 	'Midpoint type': [
 		'Type du point central',
@@ -922,7 +922,7 @@ export const RULES_STRINGS: Translations = {
 		'Tipo de máximo',
 		'最大值类型',
 		'最大値の種類',
-		'최댓값 종류',
+		'최대값 종류',
 	],
 	'Maximum value': [
 		'Valeur du maximum',
@@ -930,7 +930,7 @@ export const RULES_STRINGS: Translations = {
 		'Valor máximo',
 		'最大值',
 		'最大値',
-		'최댓값',
+		'최대값',
 	],
 	'Maximum color': [
 		'Couleur du maximum',
@@ -938,7 +938,7 @@ export const RULES_STRINGS: Translations = {
 		'Color de máximo',
 		'最大值颜色',
 		'最大値の色',
-		'최댓값 색',
+		'최대값 색',
 	],
 	'Icon 2 type': [
 		'Type de l’icône 2',
@@ -1434,8 +1434,8 @@ export const RULES_STRINGS: Translations = {
 		'사용자 지정',
 	],
 	'Data:': ['Données :', 'Daten:', 'Datos:', '数据:', 'データ:', '제한 방법:'],
-	'Minimum:': ['Minimum :', 'Minimum:', 'Mínimo:', '最小值:', '最小値:', '최솟값:'],
-	'Maximum:': ['Maximum :', 'Maximum:', 'Máximo:', '最大值:', '最大値:', '최댓값:'],
+	'Minimum:': ['Minimum :', 'Minimum:', 'Mínimo:', '最小值:', '最小値:', '최소값:'],
+	'Maximum:': ['Maximum :', 'Maximum:', 'Máximo:', '最大值:', '最大値:', '최대값:'],
 	'Value:': ['Valeur :', 'Wert:', 'Valor:', '数值:', '値:', '값:'],
 	'Source:': ['Source :', 'Quelle:', 'Origen:', '来源:', '元の値:', '원본:'],
 	'Ignore blank': [

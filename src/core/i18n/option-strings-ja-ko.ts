@@ -1,5 +1,7 @@
 // The Japanese and Korean File > Options strings (see ./option-strings-en.ts), apart from the other
-// locales' so only `ooxml-core/i18n/japanese-korean` carries them. Not reviewed by a native speaker.
+// locales' so only `ooxml-core/i18n/japanese-korean` carries them. Terms checked against
+// Microsoft's published Japanese and Korean terms, 2026-12-24
+// (docs/shared/japanese-korean-terms.md); not read by a native speaker.
 import type { OptionStrings } from './option-strings-en';
 
 export const jaOptionStrings: OptionStrings = {
@@ -125,7 +127,7 @@ export const koOptionStrings: OptionStrings = {
 	Language: '언어',
 	Accessibility: '접근성',
 	Advanced: '고급',
-	'Customize Ribbon': '리본 사용자 지정',
+	'Customize Ribbon': '리본 메뉴 사용자 지정',
 	'Quick Access Toolbar': '빠른 실행 도구 모음',
 	'Add-ins': '추가 기능',
 	'Trust Center': '보안 센터',
