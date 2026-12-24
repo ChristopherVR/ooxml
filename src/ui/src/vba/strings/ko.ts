@@ -74,7 +74,7 @@ export const vbaStringsKo: VbaUiStrings = {
 	localValue: '값',
 	notAvailable: '범위 밖',
 	pauseToInspect: '매크로를 일시 중지하여 변수를 확인하세요.',
-	inspectorMissing: '변수를 불러올 수 없습니다. 탭을 다시 선택하세요.',
+	inspectorMissing: '변수를 로드할 수 없습니다. 탭을 다시 선택하세요.',
 	noWatches: '식을 입력하거나 지역 변수에서 조사할 변수를 선택하세요.',
 	watchExpression: '식',
 	watchPlaceholder: '예: count > 10',
@@ -126,9 +126,9 @@ export const vbaStringsKo: VbaUiStrings = {
 	kindDocument: '문서',
 	kindForm: '사용자 정의 폼',
 	basicTitle: 'Basic 모듈 선택',
-	basicCopyTitle: 'ODS 사본 저장',
+	basicCopyTitle: 'ODS 복사본 저장',
 	basicCopyIntro:
-		'유지할 Basic 모듈을 선택하세요. 신뢰할 수 있는 코드만 포함하세요. 다른 스크립트, 이벤트 연결 및 대화 상자는 사본에서 제외됩니다. 통합 문서의 일부 기능이 손실될 수 있습니다. 원본은 열린 상태로 유지됩니다.',
+		'유지할 Basic 모듈을 선택하세요. 신뢰할 수 있는 코드만 포함하세요. 다른 스크립트, 이벤트 연결 및 대화 상자는 복사본에서 제외됩니다. 통합 문서의 일부 기능이 손실될 수 있습니다. 원본은 열린 상태로 유지됩니다.',
 	basicCopyNone: '매크로 없이 저장',
 	basicCopySelected: '선택한 매크로와 함께 저장',
 	basicIntro:
@@ -196,7 +196,7 @@ export const vbaStringsKo: VbaUiStrings = {
 	compileError: '컴파일 오류:\n\n{description}',
 	runStopped: '매크로가 중지되었습니다: {message}',
 	formsMissing:
-		'양식을 불러올 수 없어 매크로가 양식 없이 실행됩니다. 다시 시도하려면 페이지를 새로 고치세요.',
+		'양식을 로드할 수 없어 매크로가 양식 없이 실행됩니다. 다시 시도하려면 페이지를 새로 고치세요.',
 	editFailed: '변경할 수 없습니다: {message}',
 	groupObjectsExcel: 'Microsoft Excel 개체',
 	groupObjectsWord: 'Microsoft Word 개체',

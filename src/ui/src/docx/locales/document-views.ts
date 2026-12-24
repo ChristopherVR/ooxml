@@ -181,7 +181,7 @@ export const viewsStrings = {
 		'outline.reason.trackedMoveContent':
 			'このブランチの移動は変更履歴に記録できません: 表、図、フィールド、区切りが含まれています',
 		'outline.reason.trackedMoveRevisions':
-			'このブランチの移動は変更履歴に記録できません: すでに変更履歴があります',
+			'このブランチの移動は変更履歴に記録できません: 既に変更履歴があります',
 		'outline.reason.trackedMoveBoundary':
 			'ここではこの移動を変更履歴に記録できません: 移動元と移動先の両方の後に段落が必要です',
 		'outline.reason.sharedStyle': '新しい見出しスタイルは他の編集者と共有できません',
@@ -214,7 +214,7 @@ export const viewsStrings = {
 		'Show First Line Only': '첫 줄만 표시',
 		'Close Outline View': '개요 보기 닫기',
 		'Exit Read Mode': '읽기 모드 끝내기',
-		'Exit Focus': '집중 모드 끝내기',
+		'Exit Focus': '포커스 모드 끝내기',
 		'Unavailable for the current selection': '현재 선택 영역에서는 사용할 수 없습니다',
 		'outline.reason.trackedMoveContent':
 			'이 분기의 이동은 추적할 수 없습니다. 표, 그림, 필드 또는 나누기가 포함되어 있습니다',

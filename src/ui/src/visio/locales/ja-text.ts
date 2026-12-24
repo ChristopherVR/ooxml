@@ -1,4 +1,8 @@
-/** Visio ribbon strings for the ja locale (text), keyed by the English text. Not reviewed by a native speaker. */
+/**
+ * Visio ribbon strings for the ja locale (text),
+ * keyed by the English text. Terms checked against Microsoft's published
+ * Japanese terms, 2026-12-24 (docs/shared/japanese-korean-terms.md); not read by a native speaker.
+ */
 export const jaText: Readonly<Record<string, string>> = {
 	'Insert a picture from this device (up to 8 MB).':
 		'このデバイスから画像を挿入します (最大 8 MB)。',
@@ -155,11 +159,11 @@ export const jaText: Readonly<Record<string, string>> = {
 	'Select one shape.': '図形を 1 つ選択してください。',
 	'The shape has no text.': '図形にテキストがありません。',
 	'Protect Document protects the masters of this drawing.':
-		'「ドキュメントの保護」により、この図面のマスター シェイプは保護されています。',
+		'[ドキュメントの保護] により、この図面のマスター シェイプは保護されています。',
 	'Protect Document protects the background pages of this drawing.':
-		'「ドキュメントの保護」により、この図面の背景ページは保護されています。',
+		'[ドキュメントの保護] により、この図面の背景ページは保護されています。',
 	'Protect Document keeps this shape from being selected.':
-		'「ドキュメントの保護」により、この図形は選択できません。',
+		'[ドキュメントの保護] により、この図形は選択できません。',
 	'The shape works this formatting out by formula, so it was not changed.':
 		'この書式は図形の数式で決まるため、変更されませんでした。',
 };

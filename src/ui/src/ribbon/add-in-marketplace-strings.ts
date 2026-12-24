@@ -13,7 +13,7 @@ export const ADD_IN_MARKETPLACE_STRINGS = {
 		'Este editor no puede agregar comandos a las pestañas integradas de la cinta.',
 		'此编辑器无法将命令添加到内置功能区选项卡。',
 		'このエディターでは組み込みのリボン タブにコマンドを追加できません。',
-		'이 편집기는 기본 리본 탭에 명령을 추가할 수 없습니다.',
+		'이 편집기는 기본 리본 메뉴 탭에 명령을 추가할 수 없습니다.',
 	],
 	'Function commands': [
 		'Commandes de fonction',
@@ -29,7 +29,7 @@ export const ADD_IN_MARKETPLACE_STRINGS = {
 		'Ubicación en pestañas integradas de la cinta',
 		'内置功能区选项卡布局',
 		'組み込みのリボン タブへの配置',
-		'기본 리본 탭 배치',
+		'기본 리본 메뉴 탭 배치',
 	],
 	'Automatic task panes': [
 		'Volets automatiques',
@@ -37,7 +37,7 @@ export const ADD_IN_MARKETPLACE_STRINGS = {
 		'Paneles de tareas automáticos',
 		'自动任务窗格',
 		'自動作業ウィンドウ',
-		'자동 작업창',
+		'자동 작업 창',
 	],
 	'Microsoft sign-in': [
 		'Connexion à Microsoft',
@@ -85,7 +85,7 @@ export const ADD_IN_MARKETPLACE_STRINGS = {
 		'Comandos dinámicos de la cinta',
 		'动态功能区命令',
 		'動的なリボン コマンド',
-		'동적 리본 명령',
+		'동적 리본 메뉴 명령',
 	],
 	'Manifest version overrides': [
 		'Remplacements de version du manifeste',
@@ -165,7 +165,7 @@ export const ADD_IN_MARKETPLACE_STRINGS = {
 		'No se pudieron cargar los complementos guardados.',
 		'无法加载已保存的加载项。',
 		'保存済みのアドインを読み込めませんでした。',
-		'저장된 추가 기능을 불러오지 못했습니다.',
+		'저장된 추가 기능을 로드할 수 없습니다.',
 	],
 	'Add-in details': [
 		'Détails du complément',
@@ -181,7 +181,7 @@ export const ADD_IN_MARKETPLACE_STRINGS = {
 		'Abra el panel de tareas con su comando en la cinta.',
 		'请通过功能区中的命令打开任务窗格。',
 		'リボンのコマンドから作業ウィンドウを開いてください。',
-		'리본 명령을 사용하여 작업창을 여세요.',
+		'리본 메뉴 명령을 사용하여 작업 창을 여세요.',
 	],
 	'This add-in has no compatible task pane.': [
 		'Ce complément ne fournit aucun volet compatible.',
@@ -189,14 +189,14 @@ export const ADD_IN_MARKETPLACE_STRINGS = {
 		'Este complemento no tiene un panel de tareas compatible.',
 		'此加载项没有兼容的任务窗格。',
 		'このアドインに対応する作業ウィンドウはありません。',
-		'이 추가 기능에는 호환되는 작업창이 없습니다.',
+		'이 추가 기능에는 호환되는 작업 창이 없습니다.',
 	],
 	'Microsoft sign-in and access tokens are unavailable.': [
 		'La connexion à Microsoft et les jetons d’accès sont indisponibles.',
 		'Microsoft-Anmeldung und Zugriffstoken sind nicht verfügbar.',
 		'El inicio de sesión de Microsoft y los tokens de acceso no están disponibles.',
 		'Microsoft 登录和访问令牌不可用。',
-		'Microsoft サインインとアクセストークンは利用できません。',
+		'Microsoft サインインとアクセス トークンは利用できません。',
 		'Microsoft 로그인과 액세스 토큰을 사용할 수 없습니다.',
 	],
 	'The host has not approved this task pane origin.': [
@@ -205,7 +205,7 @@ export const ADD_IN_MARKETPLACE_STRINGS = {
 		'El anfitrión no ha aprobado el origen de este panel de tareas.',
 		'宿主尚未批准此任务窗格的来源。',
 		'ホストはこの作業ウィンドウのオリジンを承認していません。',
-		'호스트에서 이 작업창의 원본을 승인하지 않았습니다.',
+		'호스트에서 이 작업 창의 원본을 승인하지 않았습니다.',
 	],
 	'The add-in did not connect to this editor.': [
 		'Le complément ne s’est pas connecté à cet éditeur.',

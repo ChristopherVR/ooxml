@@ -1,6 +1,7 @@
 // The Share dialog's captions in the display languages other than English, which
-// `share-dialog-locales.ts` loads on first use. Japanese and Korean are not reviewed by a native
-// speaker.
+// `share-dialog-locales.ts` loads on first use. Japanese and Korean terms were checked against
+// Microsoft's published ones, 2026-12-24 (docs/shared/japanese-korean-terms.md); not read by a
+// native speaker.
 import type { OfficeShareDialogLabels } from './share-dialog-locales';
 
 const fr: OfficeShareDialogLabels = {

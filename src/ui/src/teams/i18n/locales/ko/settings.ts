@@ -100,7 +100,7 @@ export const koSettings: Record<keyof typeof enSettings, string> = {
 	'duration.1h': '1시간',
 	'duration.2h': '2시간',
 	'duration.30m': '30분',
-	'duration.never': '다시 시작 안 함',
+	'duration.never': '지우지 않음',
 	'duration.today': '오늘',
 	'duration.week': '이번 주',
 
@@ -119,8 +119,8 @@ export const koSettings: Record<keyof typeof enSettings, string> = {
 	'profile.statusMessage': '상태 메시지',
 	'profile.until': '{time}까지',
 	'profile.untilDayTime': '{day} {time}까지',
-	'profile.untilEndDay': '{day}이 끝날 때까지',
-	'profile.untilEndToday': '오늘이 끝날 때까지',
+	'profile.untilEndDay': '{day} 끝까지',
+	'profile.untilEndToday': '오늘 끝까지',
 	'profile.workspaceServer': '작업 영역 서버',
 	'profile.yours': '내 프로필',
 

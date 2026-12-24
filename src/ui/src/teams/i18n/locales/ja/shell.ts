@@ -127,7 +127,7 @@ export const jaShell: Record<keyof typeof enShell, string> = {
 
 	'people.label': 'ユーザー',
 	'people.noMatch': '検索に一致するユーザーはいません。',
-	'people.nobodyElse': 'このワークスペースにはまだほかのユーザーが参加していません。',
+	'people.nobodyElse': 'このワークスペースにはまだ他のユーザーが参加していません。',
 	'people.remove': '{name} を削除',
 	'people.search': 'ユーザーの検索',
 	'people.selected': '選択したユーザー',

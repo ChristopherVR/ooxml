@@ -130,7 +130,7 @@ export const vbaStringsJa: VbaUiStrings = {
 	basicTitle: 'Basic モジュールの選択',
 	basicCopyTitle: 'ODS のコピーを保存',
 	basicCopyIntro:
-		'残す Basic モジュールを選択してください。信頼できるコードのみを含めてください。ほかのスクリプト、イベントの割り当て、ダイアログは除外されます。ブックの一部の機能が失われる場合があります。元のファイルは開いたままになります。',
+		'残す Basic モジュールを選択してください。信頼できるコードのみを含めてください。他のスクリプト、イベントの割り当て、ダイアログは除外されます。ブックの一部の機能が失われる場合があります。元のファイルは開いたままになります。',
 	basicCopyNone: 'マクロなしで保存',
 	basicCopySelected: '選択したマクロを含めて保存',
 	basicIntro:
@@ -138,10 +138,10 @@ export const vbaStringsJa: VbaUiStrings = {
 	basicNext: '続行',
 	basicEmpty: 'このドキュメントに対応する Basic モジュールがありません。',
 	basicUnavailable:
-		'選択した Basic モジュールを開けませんでした。名前が重複しないローカルモジュールのみを選択してください。',
+		'選択した Basic モジュールを開けませんでした。名前が重複しないローカル モジュールのみを選択してください。',
 	basicReadOnly:
 		'インポートした Basic コードは読み取り専用です。ドキュメントを変更しても元のマクロは変更されません。',
-	basicTrust: '選択したモジュール（{modules}）を信頼できる場合にのみ有効にしてください。',
+	basicTrust: '選択したモジュール ({modules}) を信頼できる場合にのみ有効にしてください。',
 	findWhat: '検索する文字列:',
 	replaceWith: '置換後の文字列:',
 	findNext: '次を検索',

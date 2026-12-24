@@ -117,7 +117,7 @@ const STRINGS = {
 		'Einmal ignorieren',
 		'Omitir una vez',
 		'忽略一次',
-		'無視',
+		'1 回無視',
 		'한 번 건너뛰기',
 	],
 	'Ignore All': [

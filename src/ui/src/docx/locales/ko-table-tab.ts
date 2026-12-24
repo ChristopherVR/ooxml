@@ -77,7 +77,7 @@ export const koTableTab = {
 	Descending: '내림차순',
 	Number: '숫자',
 	'Normal Table': '표준 표',
-	'Table Grid': '표 눈금',
+	'Table Grid': '표 구분선',
 	'Light Shading': '옅은 음영',
 	'Light List': '옅은 목록',
 	'Light Grid': '옅은 눈금',

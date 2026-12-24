@@ -170,7 +170,7 @@ export const koShell: Record<keyof typeof enShell, string> = {
 	'app.tabNamePrompt': '탭 이름',
 	'app.tabOptions': '탭 옵션',
 	'app.tabRemoved':
-		'이 탭은 채널에서 제거되었습니다. 열려 있는 사본은 닫을 때까지 여기에 남아 있습니다.',
+		'이 탭은 채널에서 제거되었습니다. 열려 있는 복사본은 닫을 때까지 여기에 남아 있습니다.',
 	'app.upcoming': '예정된 모임',
 	'app.view': '보기',
 };

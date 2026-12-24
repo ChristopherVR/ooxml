@@ -21,7 +21,7 @@ const LOAD_ERRORS = {
 	es: 'No se pudieron cargar los complementos.',
 	'zh-CN': '无法加载加载项。',
 	ja: 'アドインを読み込めませんでした。',
-	ko: '추가 기능을 불러오지 못했습니다.',
+	ko: '추가 기능을 로드할 수 없습니다.',
 };
 const LOAD_ERROR_LOCALES = Object.keys(LOAD_ERRORS) as (keyof typeof LOAD_ERRORS)[];
 

@@ -153,7 +153,11 @@ supported language (`fr-CA`, `de-DE`, `es-MX`, `zh-Hans`, `zh-SG`); unsupported
 locales, including Traditional Chinese (`zh-TW`, `zh-Hant`), fall back to English.
 `EDITOR_LOCALES` lists the codes and `normalizeEditorLocale()` maps any tag to one.
 Every locale defines every string key (checked at compile time and by tests). The German,
-Spanish, Simplified Chinese, Japanese and Korean strings have not been reviewed by native speakers. Changing the interface language preserves
+Spanish and Simplified Chinese strings have not been reviewed by native speakers. The Japanese and
+Korean strings were read in full and their terms checked against Microsoft's published ones
+(2026-12-24), but no native speaker has read them; see
+[Japanese and Korean terms](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/japanese-korean-terms.md).
+Changing the interface language preserves
 the current document, selection, undo history and document-language metadata.
 
 ## Create and modify styles

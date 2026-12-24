@@ -48,7 +48,7 @@ const messages = new Map<string, readonly [string, string, string, string, strin
 			'Orígenes desde los que este complemento puede cargar contenido',
 			'此加载项可能从以下来源加载内容',
 			'このアドインが読み込む可能性のあるオリジン',
-			'이 추가 기능이 콘텐츠를 불러올 수 있는 원본',
+			'이 추가 기능이 콘텐츠를 로드할 수 있는 원본',
 		],
 	],
 	[
@@ -103,7 +103,7 @@ const messages = new Map<string, readonly [string, string, string, string, strin
 			'Leer y obtener una copia completa de este documento',
 			'读取并获取此文档的完整副本',
 			'この文書を読み取り、完全なコピーを取得する',
-			'이 문서를 읽고 전체 사본 가져오기',
+			'이 문서를 읽고 전체 복사본 가져오기',
 		],
 	],
 	[
@@ -135,7 +135,7 @@ const messages = new Map<string, readonly [string, string, string, string, strin
 			'Eine nicht unterstützte Berechtigung anfordern ({permission})',
 			'Solicitar un permiso no compatible ({permission})',
 			'请求不受支持的权限（{permission}）',
-			'未対応のアクセス許可（{permission}）を要求する',
+			'未対応のアクセス許可 ({permission}) を要求する',
 			'지원되지 않는 권한 요청({permission})',
 		],
 	],
@@ -147,7 +147,7 @@ const messages = new Map<string, readonly [string, string, string, string, strin
 			'Actualizar este complemento y mantener la versión {version}',
 			'更新此加载项并保留版本 {version}',
 			'バージョン {version} のままこのアドインを更新',
-			'버전 {version}을 유지하면서 이 추가 기능 업데이트',
+			'{version} 버전을 유지하면서 이 추가 기능 업데이트',
 		],
 	],
 	[

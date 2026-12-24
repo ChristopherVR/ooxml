@@ -5,7 +5,9 @@ const INTRO =
 
 /**
  * Wording of the org chart import's column dialog, keyed by the English text; it loads with it.
- * Not reviewed by native speakers.
+ * Not reviewed by native speakers; the Japanese and
+ * Korean terms were checked against Microsoft's published ones, 2026-12-24
+ * (docs/shared/japanese-korean-terms.md).
  */
 export const ORG_COLUMNS_STRINGS: Readonly<
 	Record<Exclude<VisioLocale, 'en'>, Readonly<Record<string, string>>>

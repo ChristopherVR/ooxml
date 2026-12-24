@@ -2,7 +2,9 @@ import type { VisioLocale } from '../ribbon-locale';
 
 /**
  * Wording of the Issues window and Check Diagram, keyed by the English text. Loaded for another
- * language when the window is first open. Not reviewed by native speakers.
+ * language when the window is first open. Not reviewed by native speakers; the Japanese and
+ * Korean terms were checked against Microsoft's published ones, 2026-12-24
+ * (docs/shared/japanese-korean-terms.md).
  */
 const en = {
 	Issues: 'Issues',

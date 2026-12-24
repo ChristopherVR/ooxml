@@ -2,7 +2,9 @@
  * Japanese strings. Provenance: ribbon and common-UI terms (tab names, Bold/Italic, Save, Print,
  * Comments, Cancel, ...) were cross-checked against pptx-viewer's packages/locales/src/ja and
  * reused where that wording matches Microsoft Word's Japanese terminology; the rest, and every
- * word-processing term, follows Word's Japanese UI. Not reviewed by a native speaker.
+ * word-processing term, follows Word's Japanese UI. Terms checked
+ * against Microsoft's published Japanese terms, 2026-12-24
+ * (docs/shared/japanese-korean-terms.md); not read by a native speaker.
  */
 import type { RibbonStrings } from './en';
 

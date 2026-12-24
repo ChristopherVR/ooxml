@@ -802,17 +802,17 @@ export const lookStrings = {
 		'{size} ポイント',
 		'{size}포인트',
 	],
-	bevel_circle: ['Circle', 'Cercle', 'Kreis', 'Círculo', '圆', '丸', '원형'],
+	bevel_circle: ['Circle', 'Cercle', 'Kreis', 'Círculo', '圆', '円形', '원형'],
 	bevel_relaxedInset: [
 		'Relaxed Inset',
 		'Encastrement doux',
 		'Weiche Einbettung',
 		'Bajorrelieve suave',
 		'松散嵌入',
-		'緩やかな傾斜',
+		'額縁風',
 		'약간 오목하게',
 	],
-	bevel_cross: ['Cross', 'Croix', 'Kreuz', 'Cruz', '十字形', '十字', '십자형'],
+	bevel_cross: ['Cross', 'Croix', 'Kreuz', 'Cruz', '十字形', '十字形', '십자형'],
 	bevel_coolSlant: [
 		'Cool Slant',
 		'Inclinaison douce',
@@ -822,7 +822,7 @@ export const lookStrings = {
 		'クール スラント',
 		'급경사',
 	],
-	bevel_angle: ['Angle', 'Angle', 'Winkel', 'Ángulo', '角度', '角度', '각도'],
+	bevel_angle: ['Angle', 'Angle', 'Winkel', 'Ángulo', '角度', '角度', '각지게'],
 	bevel_softRound: [
 		'Soft Round',
 		'Arrondi doux',
@@ -832,10 +832,10 @@ export const lookStrings = {
 		'ソフト ラウンド',
 		'부드럽게 둥글리기',
 	],
-	bevel_convex: ['Convex', 'Convexe', 'Konvex', 'Convexo', '凸起', '額縁風', '볼록하게'],
+	bevel_convex: ['Convex', 'Convexe', 'Konvex', 'Convexo', '凸起', '浮き上がり', '볼록하게'],
 	bevel_slope: ['Slope', 'Pente', 'Neigung', 'Pendiente', '斜坡', 'スロープ', '경사'],
-	bevel_divot: ['Divot', 'Renfoncement', 'Kerbe', 'Hendidura', '草皮', 'ディボット', '디보트'],
-	bevel_riblet: ['Riblet', 'Nervure', 'Rippe', 'Nervadura', '鸡蛋型', 'リブレット', '골'],
+	bevel_divot: ['Divot', 'Renfoncement', 'Kerbe', 'Hendidura', '草皮', '切り込み', '디보트'],
+	bevel_riblet: ['Riblet', 'Nervure', 'Rippe', 'Nervadura', '鸡蛋型', 'スケール', '리블렛'],
 	bevel_hardEdge: [
 		'Hard Edge',
 		'Bord dur',
@@ -896,7 +896,7 @@ export const lookStrings = {
 		'Außerhalb der Achse 1: links',
 		'Fuera del eje 1: izquierda',
 		'离轴 1: 左',
-		'軸外 1: 左',
+		'不等角投影 1: 左',
 		'축 이동 1: 왼쪽',
 	],
 	camera_isometricOffAxis1Right: [
@@ -905,7 +905,7 @@ export const lookStrings = {
 		'Außerhalb der Achse 1: rechts',
 		'Fuera del eje 1: derecha',
 		'离轴 1: 右',
-		'軸外 1: 右',
+		'不等角投影 1: 右',
 		'축 이동 1: 오른쪽',
 	],
 	camera_isometricOffAxis1Top: [
@@ -914,7 +914,7 @@ export const lookStrings = {
 		'Außerhalb der Achse 1: oben',
 		'Fuera del eje 1: arriba',
 		'离轴 1: 上',
-		'軸外 1: 上',
+		'不等角投影 1: 上',
 		'축 이동 1: 위쪽',
 	],
 	camera_isometricOffAxis2Left: [
@@ -923,7 +923,7 @@ export const lookStrings = {
 		'Außerhalb der Achse 2: links',
 		'Fuera del eje 2: izquierda',
 		'离轴 2: 左',
-		'軸外 2: 左',
+		'不等角投影 2: 左',
 		'축 이동 2: 왼쪽',
 	],
 	camera_isometricOffAxis2Right: [
@@ -932,7 +932,7 @@ export const lookStrings = {
 		'Außerhalb der Achse 2: rechts',
 		'Fuera del eje 2: derecha',
 		'离轴 2: 右',
-		'軸外 2: 右',
+		'不等角投影 2: 右',
 		'축 이동 2: 오른쪽',
 	],
 	camera_isometricOffAxis2Top: [
@@ -941,7 +941,7 @@ export const lookStrings = {
 		'Außerhalb der Achse 2: oben',
 		'Fuera del eje 2: arriba',
 		'离轴 2: 上',
-		'軸外 2: 上',
+		'不等角投影 2: 上',
 		'축 이동 2: 위쪽',
 	],
 	camera_perspectiveFront: [
@@ -995,7 +995,7 @@ export const lookStrings = {
 		'Perspektive: oben, nach links',
 		'Perspectiva: arriba, mirando a la izquierda',
 		'透视: 上, 面向左',
-		'透視投影: 上、左向き',
+		'透視投影: 左上前面',
 		'원근감: 위, 왼쪽 방향',
 	],
 	camera_perspectiveAboveRightFacing: [
@@ -1004,7 +1004,7 @@ export const lookStrings = {
 		'Perspektive: oben, nach rechts',
 		'Perspectiva: arriba, mirando a la derecha',
 		'透视: 上, 面向右',
-		'透視投影: 上、右向き',
+		'透視投影: 右上前面',
 		'원근감: 위, 오른쪽 방향',
 	],
 	camera_perspectiveContrastingLeftFacing: [
@@ -1013,7 +1013,7 @@ export const lookStrings = {
 		'Perspektive: kontrastierend links',
 		'Perspectiva: contraste a la izquierda',
 		'透视: 对比左',
-		'透視投影: 左向き (対照)',
+		'透視投影: コントラスト (左前面)',
 		'원근감: 대비, 왼쪽',
 	],
 	camera_perspectiveContrastingRightFacing: [
@@ -1022,7 +1022,7 @@ export const lookStrings = {
 		'Perspektive: kontrastierend rechts',
 		'Perspectiva: contraste a la derecha',
 		'透视: 对比右',
-		'透視投影: 右向き (対照)',
+		'透視投影: コントラスト (右前面)',
 		'원근감: 대비, 오른쪽',
 	],
 	camera_perspectiveHeroicExtremeLeftFacing: [
@@ -1031,7 +1031,7 @@ export const lookStrings = {
 		'Perspektive: extrem links',
 		'Perspectiva: extrema a la izquierda',
 		'透视: 极左极大',
-		'透視投影: 左向き (極端)',
+		'透視投影: 強調 (左前面)',
 		'원근감: 극단적 왼쪽',
 	],
 	camera_perspectiveHeroicExtremeRightFacing: [
@@ -1040,7 +1040,7 @@ export const lookStrings = {
 		'Perspektive: extrem rechts',
 		'Perspectiva: extrema a la derecha',
 		'透视: 极右极大',
-		'透視投影: 右向き (極端)',
+		'透視投影: 強調 (右前面)',
 		'원근감: 극단적 오른쪽',
 	],
 	camera_perspectiveRelaxed: [
@@ -1049,7 +1049,7 @@ export const lookStrings = {
 		'Perspektive: entspannt',
 		'Perspectiva: relajada',
 		'透视: 宽松',
-		'透視投影: 緩やか',
+		'透視投影: 緩い傾斜',
 		'원근감: 완화',
 	],
 	camera_perspectiveRelaxedModerately: [
@@ -1058,7 +1058,7 @@ export const lookStrings = {
 		'Perspektive: mäßig entspannt',
 		'Perspectiva: moderadamente relajada',
 		'透视: 适度宽松',
-		'透視投影: やや緩やか',
+		'透視投影: 中程度の傾斜',
 		'원근감: 보통 완화',
 	],
 	camera_obliqueTopLeft: [

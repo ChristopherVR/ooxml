@@ -70,7 +70,8 @@ const en = [
 	'Map outlines here are approximate. Office draws a new map only after it adds map data through its online service.',
 ] as const;
 type Key = (typeof en)[number];
-// Japanese and Korean are not reviewed by a native speaker.
+// Japanese and Korean: terms checked against Microsoft's published ones, 2026-12-24
+// (docs/shared/japanese-korean-terms.md); not read by a native speaker.
 const dictionaries = {
 	en,
 	de: [

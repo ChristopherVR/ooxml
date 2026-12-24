@@ -13,6 +13,13 @@ describe('Teams dictionaries', () => {
 		expect([...TEAMS_LOCALES].sort()).toEqual(['de', 'en', 'es', 'fr', 'ja', 'ko', 'zh-CN']);
 	});
 
+	it('says that a meeting series does not end and a status is not cleared', () => {
+		expect(TEAMS_MESSAGES.ja['meeting.endsNever']).toBe('終了しない');
+		expect(TEAMS_MESSAGES.ja['duration.never']).toBe('クリアしない');
+		expect(TEAMS_MESSAGES.ko['meeting.endsNever']).toBe('종료 안 함');
+		expect(TEAMS_MESSAGES.ko['duration.never']).toBe('지우지 않음');
+	});
+
 	it.each(others)('%s defines every English key and nothing else', (locale) => {
 		const dictionary = TEAMS_MESSAGES[locale];
 		expect(missingMessageKeys(english, dictionary)).toEqual([]);

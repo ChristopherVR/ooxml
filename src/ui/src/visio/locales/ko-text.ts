@@ -1,4 +1,8 @@
-/** Visio ribbon strings for the ko locale (text), keyed by the English text. Not reviewed by a native speaker. */
+/**
+ * Visio ribbon strings for the ko locale (text),
+ * keyed by the English text. Terms checked against Microsoft's published
+ * Korean terms, 2026-12-24 (docs/shared/japanese-korean-terms.md); not read by a native speaker.
+ */
 export const koText: Readonly<Record<string, string>> = {
 	'Insert a picture from this device (up to 8 MB).': '이 장치에서 그림을 삽입합니다(최대 8MB).',
 	'{file} cannot be inserted. {reason}': '{file}을(를) 삽입할 수 없습니다. {reason}',
@@ -147,8 +151,8 @@ export const koText: Readonly<Record<string, string>> = {
 	'The text you type next takes this format.': '다음에 입력하는 텍스트에 이 서식이 적용됩니다.',
 	'The text was saved without the format chosen while typing.':
 		'입력 중에 선택한 서식 없이 텍스트를 저장했습니다.',
-	'Select one shape.': '도형을 하나 선택하세요.',
-	'The shape has no text.': '도형에 텍스트가 없습니다.',
+	'Select one shape.': '셰이프를 하나 선택하세요.',
+	'The shape has no text.': '셰이프에 텍스트가 없습니다.',
 	'Protect Document protects the masters of this drawing.':
 		'문서 보호가 이 드로잉의 마스터 셰이프를 보호합니다.',
 	'Protect Document protects the background pages of this drawing.':

@@ -102,7 +102,7 @@ export const jaSettings: Record<keyof typeof enSettings, string> = {
 	'duration.1h': '1 時間',
 	'duration.2h': '2 時間',
 	'duration.30m': '30 分',
-	'duration.never': '振り直さない',
+	'duration.never': 'クリアしない',
 	'duration.today': '今日',
 	'duration.week': '今週',
 

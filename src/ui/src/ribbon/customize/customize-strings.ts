@@ -9,7 +9,7 @@ export const CUSTOMIZE_STRINGS = {
 		'Elija las pestañas, los grupos y los comandos que muestra la cinta y su orden.',
 		'选择功能区显示的选项卡、组和命令及其顺序。',
 		'リボンに表示するタブ、グループ、コマンドとその順序を選択します。',
-		'리본에 표시할 탭, 그룹, 명령과 순서를 선택합니다.',
+		'리본 메뉴에 표시할 탭, 그룹, 명령과 순서를 선택합니다.',
 	],
 	'Choose the tabs the ribbon shows, their names and their order.': [
 		'Choisissez les onglets affichés par le ruban, leur nom et leur ordre.',
@@ -17,7 +17,7 @@ export const CUSTOMIZE_STRINGS = {
 		'Elija las pestañas que muestra la cinta, sus nombres y su orden.',
 		'选择功能区显示的选项卡、其名称和顺序。',
 		'リボンに表示するタブとその名前、順序を選択します。',
-		'리본에 표시할 탭, 이름, 순서를 선택합니다.',
+		'리본 메뉴에 표시할 탭, 이름, 순서를 선택합니다.',
 	],
 	...CUSTOM_NAMES,
 	'New Group in {name}': [
@@ -130,7 +130,7 @@ export const CUSTOMIZE_STRINGS = {
 		'El archivo no es un diseño de cinta; no se ha cambiado nada.',
 		'该文件不是功能区布局，未作任何更改。',
 		'ファイルはリボン レイアウトではないため、何も変更されていません。',
-		'파일이 리본 레이아웃이 아니므로 변경된 내용이 없습니다.',
+		'파일이 리본 메뉴 레이아웃이 아니므로 변경된 내용이 없습니다.',
 	],
 	'The layout was exported by another app, so nothing changed.': [
 		'La disposition provient d’une autre application ; rien n’a été modifié.',

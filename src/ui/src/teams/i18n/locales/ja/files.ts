@@ -65,9 +65,9 @@ export const jaFiles: Record<keyof typeof enFiles, string> = {
 	'preview.discardEdits': '保存していないブックの編集内容を破棄しますか?',
 	'preview.downloadStarted': 'ブックのダウンロードを開始しました。変更内容はローカルに残ります。',
 	'preview.editsLocal':
-		'編集内容はローカルに保持されます。残すにはコピーをダウンロードしてください。ほかのユーザーはそれぞれのコピーを開いたままです。',
+		'編集内容はローカルに保持されます。残すにはコピーをダウンロードしてください。他のユーザーはそれぞれのコピーを開いたままです。',
 	'preview.editsLocalShare':
-		'編集内容はローカルに保持されます。残すには、コピーをダウンロードするかチャネルに保存してください。ほかのユーザーはそれぞれのコピーを開いたままです。',
+		'編集内容はローカルに保持されます。残すには、コピーをダウンロードするかチャネルに保存してください。他のユーザーはそれぞれのコピーを開いたままです。',
 	'preview.failed': 'コンテンツをプレビューできませんでした',
 	'preview.finishEditLeave': '終了する前に、現在のセルの編集を完了するかキャンセルしてください。',
 	'preview.finishEditSave': '保存する前に、現在のセルの編集を完了するかキャンセルしてください。',
@@ -143,7 +143,7 @@ export const jaFiles: Record<keyof typeof enFiles, string> = {
 	'channel.closeCreate': 'チャネルの作成を閉じる',
 	'channel.create': 'チャネルを作成',
 	'channel.description': '説明 (省略可)',
-	'channel.descriptionPlaceholder': 'このチャネルの目的をほかの人に伝えましょう',
+	'channel.descriptionPlaceholder': 'このチャネルの目的を他の人に伝えましょう',
 	'channel.enterName': 'チャネル名を入力してください。',
 	'channel.maxChars': '最大 {count} 文字です。',
 	'channel.name': 'チャネル名',

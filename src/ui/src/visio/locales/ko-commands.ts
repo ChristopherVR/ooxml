@@ -1,4 +1,8 @@
-/** Visio ribbon strings for the ko locale (commands), keyed by the English text. Not reviewed by a native speaker. */
+/**
+ * Visio ribbon strings for the ko locale (commands),
+ * keyed by the English text. Terms checked against Microsoft's published
+ * Korean terms, 2026-12-24 (docs/shared/japanese-korean-terms.md); not read by a native speaker.
+ */
 export const koCommands: Readonly<Record<string, string>> = {
 	'Add-ins': '추가 기능',
 	'Get Add-ins': '추가 기능 가져오기',
@@ -98,12 +102,12 @@ export const koCommands: Readonly<Record<string, string>> = {
 	'Relaxed Inset': '약간 오목하게',
 	Cross: '십자형',
 	'Cool Slant': '급경사',
-	Angle: '각도',
+	Angle: '각지게',
 	'Soft Round': '부드럽게 둥글리기',
-	Convex: '볼록',
+	Convex: '볼록하게',
 	Slope: '경사',
 	Divot: '디보트',
-	Riblet: '골',
+	Riblet: '리블렛',
 	'Hard Edge': '딱딱한 가장자리',
 	'Art Deco': '아트 데코',
 	'No Bevel': '입체 효과 없음',
@@ -364,7 +368,7 @@ export const koCommands: Readonly<Record<string, string>> = {
 	'Insert Swimlane Before': '앞에 스윔레인 삽입',
 	'Insert Swimlane After': '뒤에 스윔레인 삽입',
 	'Delete Swimlane': '스윔레인 삭제',
-	Separator: '구분 기호',
+	Separator: '구분선',
 	Direction: '방향',
 	'Rotate Lane Labels': '레인 레이블 회전',
 	Style: '스타일',

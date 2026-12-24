@@ -326,7 +326,7 @@ export const VISIO_SHAPES_STRINGS = {
 		'Add to Quick Shapes': 'クイック図形に追加',
 		'Remove from Quick Shapes': 'クイック図形から削除',
 		'Showing the first {limit} masters; {omitted} more are not listed.':
-			'先頭の {limit} 個のマスター シェイプを表示しています。ほかの {omitted} 個は一覧にありません。',
+			'先頭の {limit} 個のマスター シェイプを表示しています。他の {omitted} 個は一覧にありません。',
 		'This stencil file is not available here. Its shapes already used in the drawing are in the Document Stencil.':
 			'このステンシル ファイルはここでは使用できません。図面で使用済みの図形はドキュメント ステンシルにあります。',
 		'The master has no shapes to drop.': 'マスター シェイプにドロップする図形がありません。',

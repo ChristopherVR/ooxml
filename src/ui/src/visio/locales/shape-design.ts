@@ -36,7 +36,9 @@ export type ShapeDesignTranslate = (text: string, values?: Record<string, string
 
 /**
  * Wording of the Shape Name and Protection dialogs, keyed by the English text; it loads with them.
- * Not reviewed by native speakers.
+ * Not reviewed by native speakers; the Japanese and
+ * Korean terms were checked against Microsoft's published ones, 2026-12-24
+ * (docs/shared/japanese-korean-terms.md).
  */
 export const SHAPE_DESIGN_STRINGS: Readonly<
 	Record<Exclude<VisioLocale, 'en'>, Readonly<Record<string, string>>>
@@ -342,14 +344,14 @@ export const SHAPE_DESIGN_STRINGS: Readonly<
 		'Renamed the shape.': '図形の名前を変更しました。',
 		'Protection changed.': '保護を変更しました。',
 		'From selection takes effect once Protect Document also covers shapes.':
-			'「選択不可にする」は、「ドキュメントの保護」で図形も対象にすると有効になります。',
+			'[選択不可にする] は、[ドキュメントの保護] で図形も対象にすると有効になります。',
 		'Protect Document': 'ドキュメントの保護',
 		Styles: 'スタイル',
 		Shapes: '図形',
 		Backgrounds: '背景',
 		'Master shapes': 'マスター シェイプ',
 		'Shapes keeps shapes that are protected from selection from being selected. Protection has no password and does not encrypt the file.':
-			'「図形」を選ぶと、選択不可に設定された図形は選択できません。この保護にはパスワードがなく、ファイルは暗号化されません。',
+			'[図形] を選ぶと、選択不可に設定された図形は選択できません。この保護にはパスワードがなく、ファイルは暗号化されません。',
 		'Type a name for the shape.': '図形の名前を入力してください。',
 		'A shape name can have up to 31 characters.': '図形の名前は 31 文字以内で指定してください。',
 		'A shape name cannot start with {.': '図形の名前の先頭に { は使用できません。',
@@ -409,14 +411,14 @@ export const SHAPE_DESIGN_STRINGS: Readonly<
 		'Renamed the shape.': '셰이프 이름을 바꿨습니다.',
 		'Protection changed.': '보호를 변경했습니다.',
 		'From selection takes effect once Protect Document also covers shapes.':
-			'‘선택 금지’는 ‘문서 보호’에 셰이프도 포함되어야 적용됩니다.',
+			'[선택 금지]는 [문서 보호]에 셰이프도 포함되어야 적용됩니다.',
 		'Protect Document': '문서 보호',
 		Styles: '스타일',
 		Shapes: '셰이프',
 		Backgrounds: '배경',
 		'Master shapes': '마스터 셰이프',
 		'Shapes keeps shapes that are protected from selection from being selected. Protection has no password and does not encrypt the file.':
-			'‘셰이프’는 선택 금지로 보호된 셰이프를 선택할 수 없게 합니다. 이 보호에는 암호가 없으며 파일을 암호화하지 않습니다.',
+			'[셰이프]는 선택 금지로 보호된 셰이프를 선택할 수 없게 합니다. 이 보호에는 암호가 없으며 파일을 암호화하지 않습니다.',
 		'Type a name for the shape.': '셰이프의 이름을 입력하세요.',
 		'A shape name can have up to 31 characters.': '셰이프 이름은 31자까지 사용할 수 있습니다.',
 		'A shape name cannot start with {.': '셰이프 이름은 {(으)로 시작할 수 없습니다.',

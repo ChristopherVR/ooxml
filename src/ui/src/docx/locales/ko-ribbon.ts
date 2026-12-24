@@ -2,7 +2,9 @@
  * Korean strings. Provenance: ribbon and common-UI terms (tab names, Bold/Italic, Save, Print,
  * Comments, Cancel, ...) were cross-checked against pptx-viewer's packages/locales/src/ko and
  * reused where that wording matches Microsoft Word's Korean terminology; the rest, and every
- * word-processing term, follows Word's Korean UI. Not reviewed by a native speaker.
+ * word-processing term, follows Word's Korean UI. Terms checked
+ * against Microsoft's published Korean terms, 2026-12-24
+ * (docs/shared/japanese-korean-terms.md); not read by a native speaker.
  */
 import type { RibbonStrings } from './en';
 
@@ -166,12 +168,12 @@ export const koRibbon: RibbonStrings = {
 	'Next Section': '다음 구역',
 	'Close Header and Footer': '머리글/바닥글 닫기',
 	'Blank even pages': '빈 짝수 페이지',
-	'Top left - Page X of Y': '왼쪽 위 - Y쪽 중 X쪽',
-	'Top center - Page X of Y': '가운데 위 - Y쪽 중 X쪽',
-	'Top right - Page X of Y': '오른쪽 위 - Y쪽 중 X쪽',
-	'Bottom left - Page X of Y': '왼쪽 아래 - Y쪽 중 X쪽',
-	'Bottom center - Page X of Y': '가운데 아래 - Y쪽 중 X쪽',
-	'Bottom right - Page X of Y': '오른쪽 아래 - Y쪽 중 X쪽',
+	'Top left - Page X of Y': '왼쪽 위 - X/Y 페이지',
+	'Top center - Page X of Y': '가운데 위 - X/Y 페이지',
+	'Top right - Page X of Y': '오른쪽 위 - X/Y 페이지',
+	'Bottom left - Page X of Y': '왼쪽 아래 - X/Y 페이지',
+	'Bottom center - Page X of Y': '가운데 아래 - X/Y 페이지',
+	'Bottom right - Page X of Y': '오른쪽 아래 - X/Y 페이지',
 	'Page size': '용지 크기',
 	Moderate: '중간',
 	'Font settings': '글꼴 설정',

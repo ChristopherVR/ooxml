@@ -86,7 +86,7 @@ export const ADD_IN_DIALOG_STRINGS = {
 		'Cargando complementos…',
 		'正在加载加载项…',
 		'アドインを読み込んでいます…',
-		'추가 기능을 불러오는 중…',
+		'추가 기능을 로드하는 중…',
 	],
 	'Close dialog': [
 		'Fermer la boîte de dialogue',
@@ -106,7 +106,7 @@ export const ADD_IN_DIALOG_STRINGS = {
 		'Meine Add-Ins',
 		'Mis complementos',
 		'我的加载项',
-		'マイ アドイン',
+		'個人用アドイン',
 		'내 추가 기능',
 	],
 } satisfies Record<string, readonly [string, string, string, string, string, string]>;

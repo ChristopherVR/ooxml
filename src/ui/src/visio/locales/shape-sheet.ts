@@ -8,7 +8,9 @@ export type ShapeSheetTranslate = (
 
 /**
  * Wording of the ShapeSheet window, keyed by the English text; it loads with the window. Cell
- * names are not translated: a formula names them. Not reviewed by native speakers.
+ * names are not translated: a formula names them. Not reviewed by native speakers; the Japanese and
+ * Korean terms were checked against Microsoft's published ones, 2026-12-24
+ * (docs/shared/japanese-korean-terms.md).
  */
 export const SHAPE_SHEET_STRINGS: Readonly<
 	Record<Exclude<VisioLocale, 'en'>, Readonly<Record<string, string>>>

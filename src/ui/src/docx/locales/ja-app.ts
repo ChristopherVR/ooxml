@@ -2,7 +2,9 @@
  * Japanese strings. Provenance: ribbon and common-UI terms (tab names, Bold/Italic, Save, Print,
  * Comments, Cancel, ...) were cross-checked against pptx-viewer's packages/locales/src/ja and
  * reused where that wording matches Microsoft Word's Japanese terminology; the rest, and every
- * word-processing term, follows Word's Japanese UI. Not reviewed by a native speaker.
+ * word-processing term, follows Word's Japanese UI. Terms checked
+ * against Microsoft's published Japanese terms, 2026-12-24
+ * (docs/shared/japanese-korean-terms.md); not read by a native speaker.
  */
 import type { AppStrings } from './en';
 
@@ -43,7 +45,7 @@ export const jaApp: AppStrings = {
 	'Tracked changes': '変更履歴',
 	Characters: '文字数',
 	Sections: 'セクション',
-	Custom: 'カスタム',
+	Custom: 'ユーザー設定',
 	'Save As': '名前を付けて保存',
 	'Save a copy of this document to your device.': 'この文書のコピーをデバイスに保存します。',
 	'Word Document (*.docx)': 'Word 文書 (*.docx)',

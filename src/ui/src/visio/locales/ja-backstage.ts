@@ -1,4 +1,8 @@
-/** Visio File backstage strings for the ja locale (pages, tiles, PDF options and reports), keyed by the English text. Not reviewed by a native speaker. */
+/**
+ * Visio File backstage strings for the ja locale (pages, tiles, PDF options and reports),
+ * keyed by the English text. Terms checked against Microsoft's published
+ * Japanese terms, 2026-12-24 (docs/shared/japanese-korean-terms.md); not read by a native speaker.
+ */
 export const jaBackstage: Readonly<Record<string, string>> = {
 	Info: '情報',
 	New: '新規',
@@ -121,7 +125,7 @@ export const jaBackstage: Readonly<Record<string, string>> = {
 	'PDF export requested. {count} page(s) lost something; see the report on the Export page.':
 		'PDF のエクスポートを要求しました。{count} ページで一部の内容が失われました。[エクスポート] ページのレポートを参照してください。',
 	'Enter whole page numbers within the drawing, with From no greater than To.':
-		'図面内の整数のページ番号を、「開始」が「終了」以下になるように入力してください。',
+		'図面内の整数のページ番号を、[開始] が [終了] 以下になるように入力してください。',
 	'PDF options': 'PDF オプション',
 	'All pages': 'すべてのページ',
 	'Page range': 'ページ指定',

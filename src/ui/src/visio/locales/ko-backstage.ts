@@ -1,4 +1,8 @@
-/** Visio File backstage strings for the ko locale (pages, tiles, PDF options and reports), keyed by the English text. Not reviewed by a native speaker. */
+/**
+ * Visio File backstage strings for the ko locale (pages, tiles, PDF options and reports),
+ * keyed by the English text. Terms checked against Microsoft's published
+ * Korean terms, 2026-12-24 (docs/shared/japanese-korean-terms.md); not read by a native speaker.
+ */
 export const koBackstage: Readonly<Record<string, string>> = {
 	Info: '정보',
 	New: '새로 만들기',
@@ -38,12 +42,12 @@ export const koBackstage: Readonly<Record<string, string>> = {
 	Browse: '찾아보기',
 	'Open a Visio drawing or preview a .vsd, .vst or .vdx file from this device.':
 		'이 장치에서 Visio 드로잉을 열거나 .vsd, .vst 또는 .vdx 파일을 미리 봅니다.',
-	'Download a copy': '사본 다운로드',
-	'Replace text in a .vsd copy': '.vsd 사본의 텍스트 바꾸기',
+	'Download a copy': '복사본 다운로드',
+	'Replace text in a .vsd copy': '.vsd 복사본의 텍스트 바꾸기',
 	'Select shapes with identical plain text. The replacement must have the same length.':
 		'일반 텍스트가 동일한 셰이프를 선택하세요. 바꿀 텍스트는 길이가 같아야 합니다.',
 	'Only the downloaded copy changes. Some compressed records cannot fit the new text.':
-		'다운로드한 사본만 변경됩니다. 일부 압축 레코드에는 새 텍스트가 들어갈 수 없습니다.',
+		'다운로드한 복사본만 변경됩니다. 일부 압축 레코드에는 새 텍스트가 들어갈 수 없습니다.',
 	'Save the drawing, with your edits, as a .vsdx file.':
 		'편집 내용을 포함하여 드로잉을 .vsdx 파일로 저장합니다.',
 	'Export the current page as SVG': '현재 페이지를 SVG로 내보내기',
@@ -61,7 +65,7 @@ export const koBackstage: Readonly<Record<string, string>> = {
 		'선택한 전경 페이지마다 페이지 크기 그대로 한 페이지씩 만들며 텍스트를 선택할 수 있는 벡터 PDF입니다. 그라데이션은 벡터로 유지되고 그림자, 네온, 부드러운 가장자리, 반사의 흐린 부분만 그림이 됩니다. 호스트가 포함할 글꼴을 제공하지 않으면 텍스트에 표준 글꼴을 사용합니다. 벡터로 그릴 수 없는 페이지는 그림이 되며 아래 보고서에 해당 페이지가 표시됩니다. XPS는 제공되지 않습니다.',
 	'Change File Type': '파일 형식 변경',
 	'Visio Drawing (*.vsdx)': 'Visio 드로잉(*.vsdx)',
-	'A copy of the drawing with your edits.': '편집 내용이 포함된 드로잉 사본입니다.',
+	'A copy of the drawing with your edits.': '편집 내용이 포함된 드로잉 복사본입니다.',
 	'SVG (*.svg)': 'SVG(*.svg)',
 	'The current page as an approximate vector picture.': '현재 페이지의 근사 벡터 그림입니다.',
 	'PDF (*.pdf)': 'PDF(*.pdf)',
@@ -86,7 +90,7 @@ export const koBackstage: Readonly<Record<string, string>> = {
 	'Legacy VSD preview (read only)': '이전 형식 VSD 미리 보기(읽기 전용)',
 	'Legacy VDX preview (read only)': '이전 형식 VDX 미리 보기(읽기 전용)',
 	'Preview (read-only)': '미리 보기(읽기 전용)',
-	'Edited copy (not saved)': '편집한 사본(저장 안 됨)',
+	'Edited copy (not saved)': '편집한 복사본(저장 안 됨)',
 	Original: '원본',
 	Saved: '저장됨',
 	'{width} × {height} in': '{width} × {height}인치',
@@ -99,9 +103,9 @@ export const koBackstage: Readonly<Record<string, string>> = {
 	'Wait for the current document operation.': '현재 문서 작업이 끝날 때까지 기다리세요.',
 	'Legacy VSD drawings are read only here.': '이전 형식 VSD 드로잉은 여기에서 읽기 전용입니다.',
 	'Legacy VDX drawings are read only here.': '이전 형식 VDX 드로잉은 여기에서 읽기 전용입니다.',
-	'Open a .vsdx file to save a copy.': '사본을 저장하려면 .vsdx 파일을 여세요.',
+	'Open a .vsdx file to save a copy.': '복사본을 저장하려면 .vsdx 파일을 여세요.',
 	'Open a .vsdx file to change the page setup.': '페이지 설정을 변경하려면 .vsdx 파일을 여세요.',
-	'Downloaded a copy of the drawing.': '드로잉 사본을 다운로드했습니다.',
+	'Downloaded a copy of the drawing.': '드로잉 복사본을 다운로드했습니다.',
 	'Saved the drawing.': '드로잉을 저장했습니다.',
 	'Saving…': '저장하는 중…',
 	'Saving… {percent}%': '저장하는 중… {percent}%',

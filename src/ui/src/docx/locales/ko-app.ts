@@ -2,7 +2,9 @@
  * Korean strings. Provenance: ribbon and common-UI terms (tab names, Bold/Italic, Save, Print,
  * Comments, Cancel, ...) were cross-checked against pptx-viewer's packages/locales/src/ko and
  * reused where that wording matches Microsoft Word's Korean terminology; the rest, and every
- * word-processing term, follows Word's Korean UI. Not reviewed by a native speaker.
+ * word-processing term, follows Word's Korean UI. Terms checked
+ * against Microsoft's published Korean terms, 2026-12-24
+ * (docs/shared/japanese-korean-terms.md); not read by a native speaker.
  */
 import type { AppStrings } from './en';
 
@@ -31,7 +33,7 @@ export const koApp: AppStrings = {
 	Info: '정보',
 	New: '새로 만들기',
 	Open: '열기',
-	'Save a copy as DOCX': 'DOCX 사본 저장',
+	'Save a copy as DOCX': 'DOCX 복사본 저장',
 	'Blank document': '새 문서',
 	'table.size': '{columns} × {rows} 표',
 	'Inspect document': '문서 검사',
@@ -45,16 +47,16 @@ export const koApp: AppStrings = {
 	Sections: '구역',
 	Custom: '사용자 지정',
 	'Save As': '다른 이름으로 저장',
-	'Save a copy of this document to your device.': '이 문서의 사본을 장치에 저장합니다.',
+	'Save a copy of this document to your device.': '이 문서의 복사본을 장치에 저장합니다.',
 	'Word Document (*.docx)': 'Word 문서 (*.docx)',
 	'Word Macro-Enabled Document (*.docm)': 'Word 매크로 사용 문서 (*.docm)',
 	'Word Template (*.dotx)': 'Word 서식 파일 (*.dotx)',
 	'Word Macro-Enabled Template (*.dotm)': 'Word 매크로 사용 서식 파일 (*.dotm)',
 	'Enter the password to open this document. Word will use it to protect saved copies while the document is open.':
-		'이 문서를 열려면 암호를 입력하세요. 문서가 열려 있는 동안 Word에서 이 암호를 사용하여 저장하는 사본을 보호합니다.',
+		'이 문서를 열려면 암호를 입력하세요. 문서가 열려 있는 동안 Word에서 이 암호를 사용하여 저장하는 복사본을 보호합니다.',
 	'Word 97-2003 Document (*.doc)': 'Word 97-2003 문서 (*.doc)',
 	'Downloads a separate .doc copy with supported text, formatting and VBA edits. Keep the original file.':
-		'지원되는 텍스트, 서식 및 VBA 편집 내용이 있는 별도의 .doc 사본을 다운로드합니다. 원본 파일은 보관하세요.',
+		'지원되는 텍스트, 서식 및 VBA 편집 내용이 있는 별도의 .doc 복사본을 다운로드합니다. 원본 파일은 보관하세요.',
 	'Paper size': '용지 크기',
 	'Printing uses the browser print dialog. Page breaks come from Print Layout, which approximates Word.':
 		'인쇄에는 브라우저의 인쇄 대화 상자를 사용합니다. 페이지 나누기는 인쇄 모양을 따르며 Word에 근사합니다.',
@@ -267,7 +269,7 @@ export const koApp: AppStrings = {
 	'Gold, Accent 4': '황금색, 강조색 4',
 	'Blue, Accent 5': '파랑, 강조색 5',
 	'Green, Accent 6': '녹색, 강조색 6',
-	'Customize Ribbon': '리본 사용자 지정',
+	'Customize Ribbon': '리본 메뉴 사용자 지정',
 	'Zoom to': '확대/축소 비율',
 	Percent: '백분율',
 	'Percent:': '백분율:',
