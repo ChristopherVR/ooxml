@@ -37,7 +37,7 @@ export const translations = {
 	'pptx.field.header': '머리글',
 	'pptx.field.footer': '바닥글',
 	'pptx.layoutGallery.current': '현재 레이아웃',
-	'pptx.layoutGallery.loading': '레이아웃을 불러오는 중',
+	'pptx.layoutGallery.loading': '레이아웃을 로드하는 중',
 	'pptx.layoutGallery.empty': '사용할 수 있는 레이아웃이 없습니다',
 	'pptx.selectionPane.title': '선택 창',
 	'pptx.selectionPane.empty': '요소 없음',

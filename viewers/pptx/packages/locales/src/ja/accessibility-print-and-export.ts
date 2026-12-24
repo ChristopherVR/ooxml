@@ -3,7 +3,7 @@ export const translations = {
 	'pptx.accessibility.issueCount': '{{count}} 件の問題',
 	'pptx.accessibility.closePanel': 'アクセシビリティ パネルを閉じる',
 	'pptx.accessibility.close': '閉じる',
-	'pptx.accessibility.reduceMotion': '視差効果を減らす',
+	'pptx.accessibility.reduceMotion': '動きを減らす',
 	'pptx.accessibility.issuesList': 'アクセシビリティの問題',
 	'pptx.accessibility.noIssues': 'アクセシビリティの問題は見つかりませんでした。',
 	'pptx.accessibility.error': 'エラー: ',

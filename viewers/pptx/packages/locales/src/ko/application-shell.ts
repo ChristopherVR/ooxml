@@ -22,7 +22,7 @@ export const translations = {
 	'pptx.autosave.disabled': '자동 저장을 사용할 수 없음',
 	'pptx.autosave.disabledNoFilePath': '자동 저장 사용 안 함: 파일 경로가 제공되지 않았습니다',
 	'pptx.autosave.disabledToggleOff': '자동 저장 끔',
-	'pptx.autosave.disabledByHost': '이 애플리케이션에서 자동 저장을 껐습니다',
+	'pptx.autosave.disabledByHost': '이 응용 프로그램에서 자동 저장을 껐습니다',
 	'pptx.autosave.disabledReadOnly': '자동 저장 사용 안 함: 이 프레젠테이션은 읽기 전용입니다',
 	'pptx.autosave.justNow': '방금',
 	'pptx.autosave.oneMinAgo': '1분 전',
@@ -109,7 +109,7 @@ export const translations = {
 	'pptx.common.remove': '제거',
 	'pptx.common.cancel': '취소',
 	'pptx.common.loadFailed':
-		'편집기의 이 부분을 불러오지 못했습니다. 네트워크 연결을 확인한 후 다시 시도하세요.',
+		'편집기의 이 부분을 로드하지 못했습니다. 네트워크 연결을 확인한 후 다시 시도하세요.',
 	'pptx.common.insert': '삽입',
 	'pptx.toolbar.present': '발표',
 	'pptx.toolbar.save': '저장',
@@ -259,9 +259,9 @@ export const translations = {
 	'pptx.compatibility.collaborationEditDropped':
 		'다른 사용자가 같은 항목을 변경했습니다. 내 변경 내용을 유지할 수 없었습니다.',
 	'pptx.compatibility.collaborationMediaUnreadable':
-		'공동 작업자가 공유한 그림이나 동영상을 저장 위치에서 읽을 수 없어 표시되지 않습니다.',
+		'공동 작업자가 공유한 그림이나 비디오를 저장 위치에서 읽을 수 없어 표시되지 않습니다.',
 	'pptx.compatibility.collaborationMediaWithheld':
-		'공동 작업자가 공유한 그림이나 동영상이 세션의 모든 사람에게 보내기에는 너무 커서 표시되지 않습니다.',
+		'공동 작업자가 공유한 그림이나 비디오가 세션의 모든 사람에게 보내기에는 너무 커서 표시되지 않습니다.',
 	'pptx.compatibility.collaborationMediaUnsent':
 		'이 슬라이드의 파일이 세션의 모든 사람에게 보내기에는 너무 큽니다. 내 화면에는 유지되지만 다른 참가자에게는 표시되지 않습니다.',
 	'pptx.compatibility.collaborationValueRejected':

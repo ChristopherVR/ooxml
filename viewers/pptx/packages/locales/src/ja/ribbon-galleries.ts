@@ -182,7 +182,7 @@ export const translations = {
 	'pptx.forms.Forms': 'フォーム',
 	'pptx.forms.Open form': 'フォームを開く',
 	'pptx.forms.Insert link': 'リンクを挿入',
-	'pptx.forms.load': 'Microsoft フォームを読み込む',
+	'pptx.forms.load': 'Microsoft Forms を読み込む',
 	'pptx.cameo.existing': 'このスライドには既にカメオがあります。',
 	'pptx.forms.openInBrowser': 'ブラウザーで開く',
 	'pptx.forms.Create or manage a form': 'フォームを作成または管理',

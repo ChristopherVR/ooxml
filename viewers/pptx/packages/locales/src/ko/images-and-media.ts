@@ -145,7 +145,7 @@ export const translations = {
 	'pptx.ole.editDialog.unsupported':
 		'이 개체의 내용은 여기에서 직접 편집할 수 없습니다. 업데이트하려면 파일 바꾸기를 사용하세요.',
 	'pptx.ole.editDialog.cellEditLabel': '셀 값',
-	'pptx.ole.editDialog.loading': '내용을 불러오는 중...',
+	'pptx.ole.editDialog.loading': '내용을 로드하는 중...',
 	'pptx.ole.editDialog.saveError': '변경 내용을 저장할 수 없습니다.',
 	'pptx.effects.glow': '네온',
 	'pptx.effects.reflection': '반사',
@@ -260,7 +260,7 @@ export const translations = {
 	'pptx.mediaRibbon.rewind': '재생 후 되감기',
 	'pptx.mediaRibbon.currentFrame': '현재 프레임',
 	'pptx.mediaRibbon.fromFile': '파일에서 그림 선택',
-	'pptx.mediaRibbon.resetPoster': '포스터 프레임 재설정',
+	'pptx.mediaRibbon.resetPoster': '포스터 프레임 다시 설정',
 	'pptx.mediaRibbon.cropToShape': '도형에 맞춰 자르기',
 	'pptx.mediaRibbon.changeShape': '도형 변경',
 	'pptx.mediaRibbon.sourceUnavailable': '미디어 미리 보기 또는 그림을 사용할 수 없습니다.',

@@ -59,7 +59,7 @@ export const translations = {
 	'pptx.gallery.shapeEffects.bevel.convex': '볼록하게',
 	'pptx.gallery.shapeEffects.bevel.slope': '경사',
 	'pptx.gallery.shapeEffects.bevel.divot': '디보트',
-	'pptx.gallery.shapeEffects.bevel.riblet': '골',
+	'pptx.gallery.shapeEffects.bevel.riblet': '리블렛',
 	'pptx.gallery.shapeEffects.bevel.hardEdge': '딱딱한 가장자리',
 	'pptx.gallery.shapeEffects.bevel.artDeco': '아트 데코',
 	'pptx.gallery.shapeEffects.section.rotation': '3차원 회전',

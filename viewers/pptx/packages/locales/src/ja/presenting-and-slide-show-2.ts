@@ -39,7 +39,7 @@ export const translations = {
 	'pptx.transitionPresets.pull': 'プル',
 	'pptx.transitionPresets.random': 'ランダム',
 	'pptx.transitionPresets.randomBars': 'ランダム ストライプ',
-	'pptx.transitionPresets.strips': 'ストリップス',
+	'pptx.transitionPresets.strips': 'ストリップ',
 	'pptx.transitionPresets.wedge': 'くさび形',
 	'pptx.transitionPresets.wheel': 'ホイール',
 	'pptx.transitionPresets.zoom': 'ズーム',

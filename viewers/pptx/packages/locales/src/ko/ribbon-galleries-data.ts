@@ -82,7 +82,7 @@ export const translations = {
 	'pptx.gallery.themeColors.name.violet-ii': '보라 II',
 	'pptx.gallery.themeColors.name.median': '중앙값',
 	'pptx.gallery.themeColors.name.paper': '종이',
-	'pptx.gallery.themeColors.name.marquee': '선택 영역',
+	'pptx.gallery.themeColors.name.marquee': '마퀴',
 	'pptx.gallery.themeColors.name.slipstream': '슬립스트림',
 	'pptx.gallery.themeColors.name.aspect': '가로 세로 비율',
 	'pptx.gallery.themeFonts.name.office': 'Office',

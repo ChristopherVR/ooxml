@@ -19,13 +19,13 @@ export const translations = {
 	'pptx.collaboration.newWhileShared':
 		'이 프레젠테이션은 공유 중이므로 새 프레젠테이션으로 바꿀 수 없습니다. 먼저 공유를 중지하세요.',
 	'pptx.collaboration.refused.tooLarge':
-		'공유 세션의 변경 내용이 너무 커서 여기에 적용할 수 없으므로 공유가 중지되었습니다. 사용자의 사본은 변경되지 않았습니다.',
+		'공유 세션의 변경 내용이 너무 커서 여기에 적용할 수 없으므로 공유가 중지되었습니다. 사용자의 복사본은 변경되지 않았습니다.',
 	'pptx.collaboration.refused.malformed':
-		'공유 세션의 변경 내용을 읽을 수 없으므로 공유가 중지되었습니다. 사용자의 사본은 변경되지 않았습니다.',
+		'공유 세션의 변경 내용을 읽을 수 없으므로 공유가 중지되었습니다. 사용자의 복사본은 변경되지 않았습니다.',
 	'pptx.collaboration.refused.serverRejected':
-		'서버가 최근 변경 내용을 거부했으므로 공유가 중지되었습니다. 사용자의 사본에는 변경 내용이 남아 있습니다.',
+		'서버가 최근 변경 내용을 거부했으므로 공유가 중지되었습니다. 사용자의 복사본에는 변경 내용이 남아 있습니다.',
 	'pptx.collaboration.refused.serverFull':
-		'공유 문서가 서버의 크기 제한에 도달했으므로 공유가 중지되었습니다. 사용자의 사본에는 최근 변경 내용이 남아 있습니다.',
+		'공유 문서가 서버의 크기 제한에 도달했으므로 공유가 중지되었습니다. 사용자의 복사본에는 최근 변경 내용이 남아 있습니다.',
 	'pptx.collaboration.statusAriaLabel': '공동 작업: {{status}}',
 	'pptx.collaboration.userCount': '사용자 {{count}}명',
 	'pptx.collaboration.youLabel': '{{name}}(나)',
@@ -44,7 +44,7 @@ export const translations = {
 	'pptx.collaboration.failure.insecurePage':
 		'피어 투 피어 세션에는 보안 페이지가 필요합니다. 이 페이지를 https:// (또는 localhost)로 열고 다시 시도하세요.',
 	'pptx.collaboration.failure.moduleUnavailable':
-		'공동 작업 구성 요소를 불러올 수 없습니다. 네트워크 연결을 확인한 다음 다시 시도하세요.',
+		'공동 작업 구성 요소를 로드할 수 없습니다. 네트워크 연결을 확인한 다음 다시 시도하세요.',
 	'pptx.collaboration.failure.insecureServer':
 		'https:// 페이지에서는 안전하지 않은 ws:// 서버에 연결할 수 없습니다. 보안 wss:// 서버 URL을 사용하세요.',
 	'pptx.collaboration.failure.serverUnreachable':

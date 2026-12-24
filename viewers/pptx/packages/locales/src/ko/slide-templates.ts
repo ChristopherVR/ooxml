@@ -1,5 +1,5 @@
 export const translations = {
-	'pptx.slideTemplates.galleryTitle': '슬라이드 템플릿',
+	'pptx.slideTemplates.galleryTitle': '슬라이드 서식 파일',
 	'pptx.slideTemplates.galleryDescription':
 		'시작 슬라이드를 선택하세요. 프레젠테이션 테마가 적용됩니다.',
 	'pptx.slideTemplates.gallery': '슬라이드 서식 파일 갤러리',

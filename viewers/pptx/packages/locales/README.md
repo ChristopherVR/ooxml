@@ -11,7 +11,7 @@ import { translationsZhCN } from 'pptx-vue-viewer/i18n/zh-CN';
 
 Every viewer (`pptx-react-viewer`, `pptx-vue-viewer`, `pptx-angular-viewer`, `pptx-svelte-viewer`, `pptx-vanilla-viewer`) has the `i18n/fr`, `/es`, `/de`, `/zh-CN`, `/ja` and `/ko` subpaths. Inside the workspace, the demos import them by package name (`pptx-viewer-locales/de`, `translationsDe`, and so on). The English source is `src/ui/src/pptx/i18n/translations-en.ts` at the repository root; the [localisation guide](../../../../docs/pptx/guide/localization.md) explains how each binding registers a dictionary.
 
-Each dictionary has every English key; the tests check exact key parity and the `{{placeholder}}` tokens. The translations began as machine-assisted drafts, so native-speaker review is welcome.
+Each dictionary has every English key; the tests check exact key parity and the `{{placeholder}}` tokens. The translations began as machine-assisted drafts, so native-speaker review is welcome. The Japanese and Korean terms were checked against Microsoft's published ones on 2026-12-24, but no native speaker has read them; the sources, the glossary and the open terms are in [Japanese and Korean terms](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/japanese-korean-terms.md).
 
 ## Reviewing a translation
 

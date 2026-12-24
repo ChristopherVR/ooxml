@@ -26,7 +26,7 @@ export const translations = {
 	'pptx.ai.proposalNeedsApproval': '승인 필요',
 	'pptx.ai.pendingChanges': '제안된 변경 내용({{count}})',
 	'pptx.ai.proposalsDiscarded':
-		'다른 프레젠테이션을 불러왔거나 슬라이드가 바뀌어 제안된 변경 내용이 삭제되었습니다.',
+		'다른 프레젠테이션을 로드했거나 슬라이드가 바뀌어 제안된 변경 내용이 삭제되었습니다.',
 	'pptx.ai.moreChanges': '+{{count}}개 더',
 	'pptx.ai.askAboutElement': '이 항목에 대해 AI에게 질문',
 	'pptx.ai.fixElement': 'AI로 수정',

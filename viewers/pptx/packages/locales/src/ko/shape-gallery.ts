@@ -194,7 +194,7 @@ export const translations = {
 	'pptx.shapes.name.actionButtonHome': '실행 단추: 홈으로 이동',
 	'pptx.shapes.name.actionButtonInformation': '실행 단추: 정보',
 	'pptx.shapes.name.actionButtonReturn': '실행 단추: 돌아가기',
-	'pptx.shapes.name.actionButtonMovie': '실행 단추: 동영상',
+	'pptx.shapes.name.actionButtonMovie': '실행 단추: 비디오',
 	'pptx.shapes.name.actionButtonDocument': '실행 단추: 문서',
 	'pptx.shapes.name.actionButtonSound': '실행 단추: 소리',
 	'pptx.shapes.name.actionButtonHelp': '실행 단추: 도움말',

@@ -178,7 +178,7 @@ export const translations = {
 	'pptx.readOnly.markedFinal':
 		'このプレゼンテーションは作成者によって最終版として設定されています。編集を防ぐため読み取り専用で開いています。',
 	'pptx.compatibility.odpTextOnlyImport':
-		'テキストボックスのみを読み込みました。PowerPoint 形式でコピーを保存してください。書式、ノート、効果、Basic モジュールを残すには、元の ODP ファイルを保管してください。',
+		'テキスト ボックスのみを読み込みました。PowerPoint 形式でコピーを保存してください。書式、ノート、効果、Basic モジュールを残すには、元の ODP ファイルを保管してください。',
 	'pptx.compatibility.generic':
 		'このプレゼンテーションには、完全にはサポートされていない可能性のある機能が含まれています ({{code}})。',
 	'pptx.compatibility.unmodelledPresentationMarkup':

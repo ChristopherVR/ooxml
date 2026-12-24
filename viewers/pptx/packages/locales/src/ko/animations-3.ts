@@ -1,5 +1,5 @@
 export const translations = {
-	'pptx.animation.preset.growShrink': '크게/작게',
+	'pptx.animation.preset.growShrink': '확장/축소',
 	'pptx.animation.preset.teeter': '흔들기',
 	'pptx.animation.preset.wave': '물결',
 	'pptx.animation.preset.boldFlash': '굵게 번쩍이기',

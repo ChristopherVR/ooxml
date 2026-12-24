@@ -37,7 +37,7 @@ export const translations = {
 	'pptx.chart.errorBarCustom': 'ユーザー設定',
 	'pptx.chart.errorBarDirectionX': '横方向 (X)',
 	'pptx.chart.errorBarDirectionY': '縦方向 (Y)',
-	'pptx.chart.bar3DShapeBox': '集合',
+	'pptx.chart.bar3DShapeBox': '直方体',
 	'pptx.chart.bar3DShapeCylinder': '円柱',
 	'pptx.chart.bar3DShapeFullPyramid': 'ピラミッド',
 	'pptx.chart.bar3DShapePartialPyramid': '部分ピラミッド',

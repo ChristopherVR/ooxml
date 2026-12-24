@@ -2,7 +2,7 @@ export const translations = {
 	'pptx.animation.preset.growShrink': '拡大/収縮',
 	'pptx.animation.preset.teeter': 'シーソー',
 	'pptx.animation.preset.wave': 'ウェーブ',
-	'pptx.animation.preset.boldFlash': '太字フラッシュ',
+	'pptx.animation.preset.boldFlash': 'ボールド フラッシュ',
 	'pptx.animation.trigger.onShapeClick': '図形のクリック時',
 	'pptx.animation.trigger.onHover': 'ポイント時',
 	'pptx.animation.timingCurve.ease': 'イーズ',

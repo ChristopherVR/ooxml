@@ -182,7 +182,7 @@ export const translations = {
 	'pptx.transition.pattern': '패턴',
 	'pptx.transition.pattern.diamond': '다이아몬드',
 	'pptx.transition.pattern.hexagon': '육각형',
-	'pptx.transition.pattern.strip': '계단식',
+	'pptx.transition.pattern.strip': '계단 모양',
 	'pptx.transition.pattern.rectangle': '사각형',
 	'pptx.transition.thruBlk': '검은 화면을 통해',
 	'pptx.keepAnnotations.title': '잉크 주석을 유지하시겠습니까?',
