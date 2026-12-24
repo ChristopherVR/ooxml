@@ -75,7 +75,7 @@ describe('conflict dialog texts', () => {
 		expect(place([sheet, { kind: 'settings', name: 'page setup' }])).toBe(
 			'page setup, Seite einrichten',
 		);
-		expect(place([{ kind: 'settings', name: 'creator' }])).toBe('Autor');
+		expect(place([{ kind: 'settings', name: 'author' }])).toBe('Autor');
 		expect(place([sheet, { kind: 'object', name: 'Slicers' }])).toBe('page setup, Datenschnitte');
 		expect(place([sheet, { kind: 'chart', name: 'Sparklines' }])).toBe('page setup, Sparklines');
 	});

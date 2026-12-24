@@ -134,7 +134,7 @@ export const places: PlaceStrings = {
 /**
  * The names a place can have that are terms of the application, not text of the document: what a
  * merger calls a workbook setting, a kind of object, or a document property. Any other name is
- * shown as it is.
+ * shown as it is. The keys are the `WORKBOOK_PLACE_NAMES` of `ooxml-core/xlsx/collab`.
  */
 export const terms = {
 	'page setup': 'Page setup',
@@ -149,26 +149,27 @@ export const terms = {
 	'data tables': 'Data tables',
 	calculation: 'Calculation',
 	'date system': 'Date system',
-	'sheet order': 'Sheet order',
 	theme: 'Theme',
 	colors: 'Colors',
+	title: 'Title',
+	subject: 'Subject',
+	author: 'Author',
+	tags: 'Tags',
+	comments: 'Comments',
+	category: 'Category',
+	status: 'Status',
+	language: 'Language',
+	company: 'Company',
+	manager: 'Manager',
+	'hyperlink base': 'Hyperlink base',
+	'custom properties': 'Custom properties',
+	name: 'Name',
+	'sheet order': 'Sheet order',
+	link: 'Hyperlink',
 	Slicers: 'Slicers',
 	PivotTables: 'PivotTables',
 	Sparklines: 'Sparklines',
-	link: 'Hyperlink',
-	title: 'Title',
-	subject: 'Subject',
-	creator: 'Author',
-	keywords: 'Tags',
-	description: 'Comments',
-	category: 'Categories',
-	contentStatus: 'Status',
-	lastModifiedBy: 'Last modified by',
-	created: 'Created',
-	modified: 'Last modified',
-	company: 'Company',
-	manager: 'Manager',
-	custom: 'Custom properties',
+	properties: 'Properties',
 } as const;
 
 export type TermStrings = Readonly<Record<keyof typeof terms, string>>;
