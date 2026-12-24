@@ -132,8 +132,11 @@ async function readTextures(
 ): Promise<{ materials: SourceMaterial[]; textures: SourceTexture[] }> {
 	const textures: SourceTexture[] = [];
 	const indices: (number | undefined)[] = [];
+	const pictures = new Map<string, Uint8Array | undefined>();
 	for (const reference of resources.textures) {
-		const bytes = await source.bytes(resolvePartPath('', reference.path));
+		const path = asciiLowerCase(resolvePartPath('', reference.path));
+		if (!pictures.has(path)) pictures.set(path, await source.bytes(path));
+		const bytes = pictures.get(path);
 		const { wrapU, wrapV } = reference;
 		const texture = readTexture(bytes, losses, { wrapU, wrapV });
 		indices.push(texture && textures.push(texture) - 1);

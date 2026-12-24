@@ -45,6 +45,8 @@ export const MODEL_IMPORT_LIMITS = {
 	lineLength: 1024 * 1024,
 	/** Uncompressed bytes of a 3MF package. */
 	packageBytes: 256 * 1024 * 1024,
+	/** Objects, components, build items and property groups a 3MF declares, used or not. */
+	declarations: 65_536,
 	/** Components inside components of a 3MF. */
 	componentDepth: 32,
 	/** Objects placed by a 3MF build, components included. */

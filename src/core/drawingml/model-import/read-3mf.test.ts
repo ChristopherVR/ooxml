@@ -151,3 +151,38 @@ it('refuses packages that are damaged, or that multiply without end', async () =
 	).toBe('unsupported');
 	expect(await failure('<model')).toBe('damaged');
 });
+
+it('stores a picture once for all the textures that name it', async () => {
+	const textures = Array.from(
+		{ length: 3 },
+		(_, i) =>
+			`<m:texture2d id="${i + 10}" path="/3D/a.png" contenttype="image/png"/>` +
+			`<m:texture2dgroup id="${i + 20}" texid="${i + 10}"><m:tex2coord u="0" v="0"/></m:texture2dgroup>` +
+			object(i + 1, TRIANGLE_MESH(`pid="${i + 20}" p1="0"`)),
+	);
+	const items = [1, 2, 3].map((id) => `<item objectid="${id}"/>`).join('');
+	const { json } = await convert(
+		await threeMf(model(textures.join(''), items), {
+			'3D/a.png': encodePng(1, 1, Uint8Array.of(255, 0, 0)),
+		}),
+	);
+	expect(json.textures).toHaveLength(3);
+	expect(json.images).toHaveLength(1);
+});
+
+it('bounds how many objects, components, items and property groups a part declares', async () => {
+	const many = 120_000;
+	const ids = (tag: (id: number) => string) =>
+		Array.from({ length: many }, (_, i) => tag(i + 2)).join('');
+	const item = '<item objectid="1"/>';
+	for (const xml of [
+		model(object(1) + ids((id) => `<object id="${id}"><mesh/></object>`), item),
+		model(object(1) + ids((id) => `<m:colorgroup id="${id}"/>`), item),
+		model(
+			object(1) + object(2, `<components>${'<component objectid="1"/>'.repeat(many)}</components>`),
+			item,
+		),
+		model(object(1), item.repeat(many)),
+	])
+		await expect(convert(await threeMf(xml))).rejects.toMatchObject({ code: 'too-large' });
+}, 60_000);

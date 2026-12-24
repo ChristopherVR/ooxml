@@ -1,5 +1,17 @@
-import { inspectRasterImage } from '../raster-image';
-import type { ImportLosses, ModelFile, SourceTexture } from './source-model';
+import { inspectRasterImageStructure } from '../raster-image';
+import {
+	MODEL_IMPORT_LIMITS,
+	type ImportLosses,
+	type ModelFile,
+	type SourceTexture,
+} from './source-model';
+
+/** Textures of 4096 and 8192 pixels a side are common, and nothing decodes them here. */
+const TEXTURE_LIMITS = {
+	maxImageBytes: MODEL_IMPORT_LIMITS.bytes,
+	maxPixels: 8192 * 8192,
+	maxDimension: 16384,
+};
 
 /** The last part of a path written with either slash, in lower case. */
 export const baseName = (path: string): string =>
@@ -16,7 +28,7 @@ export function readTexture(
 ): SourceTexture | undefined {
 	if (bytes)
 		try {
-			const { mimeType } = inspectRasterImage(bytes);
+			const { mimeType } = inspectRasterImageStructure(bytes, TEXTURE_LIMITS);
 			if (mimeType !== 'image/gif') return { bytes, mimeType, ...wrap };
 		} catch {
 			// Reported below: the part keeps its plain colour.

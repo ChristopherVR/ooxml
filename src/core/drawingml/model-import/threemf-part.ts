@@ -82,12 +82,15 @@ export function readThreeMfPart(
 				else if ((mesh || parent.local === 'resources') && !UNDERSTOOD.has(namespace))
 					losses.geometry = true;
 			} else if (local === 'object') {
+				resources.declare();
 				const id = element.attribute('id') ?? damaged('A 3MF object has no id.');
 				object = { type: element.attribute('type') ?? 'model', components: [] };
 				objects.set(id, object);
 				mesh = new MeshReader(element, properties, resources, losses);
-			} else if (local === 'component') object?.components.push(reference(element));
-			else if (local === 'item') items.push(reference(element));
+			} else if (local === 'component' || local === 'item') {
+				resources.declare();
+				(local === 'item' ? items : object?.components)?.push(reference(element));
+			}
 		},
 		(element) => {
 			if (element.namespace !== CORE_NS) return;

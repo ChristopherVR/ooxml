@@ -2,6 +2,9 @@ import { tooLarge } from './source-model';
 
 type NumberArray = Float64Array | Float32Array | Uint32Array | Int32Array;
 
+/** Small, since a crafted 3MF can hold many thousands of nearly empty meshes. */
+const FIRST_SIZE = 16;
+
 /** A typed array that doubles as it fills, up to `limit` values. */
 export class GrowingArray<T extends NumberArray> {
 	#values: T;
@@ -12,7 +15,7 @@ export class GrowingArray<T extends NumberArray> {
 		private readonly limit: number,
 		private readonly what: string,
 	) {
-		this.#values = make(Math.min(1024, limit));
+		this.#values = make(Math.min(FIRST_SIZE, limit));
 	}
 
 	push(value: number): void {

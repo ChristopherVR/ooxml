@@ -44,13 +44,18 @@ export function writeGlb(
 	const materials: object[] = [];
 	const textureIndex = new Map<number, number>();
 	const images: object[] = [];
+	/** The image of each picture: several textures may show one. */
+	const imageIndex = new Map<Uint8Array, number>();
 	const textures: object[] = [];
 	const samplers: object[] = [];
 	let size = 0;
 
 	const total =
 		primitives.reduce((sum, primitive) => sum + primitive.byteLength, 0) +
-		model.textures.reduce((sum, texture) => sum + texture.bytes.length, 0);
+		[...new Set(model.textures.map(({ bytes }) => bytes))].reduce(
+			(sum, bytes) => sum + bytes.length,
+			0,
+		);
 	if (total > MODEL_IMPORT_LIMITS.bytes) tooLarge('The converted model is too large.');
 
 	const addView = (array: ArrayBufferView, target?: number): number => {
@@ -69,9 +74,13 @@ export function writeGlb(
 		const known = textureIndex.get(source);
 		if (known !== undefined) return known;
 		const { bytes, mimeType, wrapU, wrapV } = model.textures[source]!;
-		images.push({ bufferView: addView(bytes), mimeType });
+		let image = imageIndex.get(bytes);
+		if (image === undefined) {
+			image = images.push({ bufferView: addView(bytes), mimeType }) - 1;
+			imageIndex.set(bytes, image);
+		}
 		samplers.push({ magFilter: 9729, minFilter: 9987, wrapS: wrapU, wrapT: wrapV });
-		textures.push({ source: images.length - 1, sampler: samplers.length - 1 });
+		textures.push({ source: image, sampler: samplers.length - 1 });
 		textureIndex.set(source, textures.length - 1);
 		return textures.length - 1;
 	};

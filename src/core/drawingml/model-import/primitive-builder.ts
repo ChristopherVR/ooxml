@@ -18,7 +18,7 @@ export class PrimitiveBuilder {
 	readonly indices = growingUint32(MODEL_IMPORT_LIMITS.triangles * 3, 'triangles');
 	readonly #bits: Uint32Array;
 	readonly #vertices;
-	#slots = new Int32Array(2048);
+	#slots = new Int32Array(64);
 	#count = 0;
 
 	constructor(

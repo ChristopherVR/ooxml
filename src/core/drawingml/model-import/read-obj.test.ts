@@ -127,3 +127,22 @@ it('takes one model, and companions only with an OBJ', async () => {
 	])
 		await expect(convert(...files)).rejects.toMatchObject({ code: 'unsupported' });
 });
+
+it('keeps a 4096 by 4096 picture', async () => {
+	const { losses, json } = await convert(
+		file('a.obj', `mtllib a.mtl\n${SQUARE}usemtl Paint\nf 1/1 2/2 3/3\n`),
+		file('a.mtl', 'newmtl Paint\nmap_Kd a.png\n'),
+		file('a.png', encodePng(4096, 4096, new Uint8Array(4096 * 4096 * 3))),
+	);
+	expect(losses.materials).toBe(false);
+	expect(json.images).toHaveLength(1);
+}, 30_000);
+
+it('takes comments after the data of a line, and smoothing that is only turned on', async () => {
+	const plain = 'v 0 0 0\nv 1 0 0\nv 0 1 0\ns 1\nf 1 2 3\n';
+	const commented =
+		'v 0 0 0 # one more corner\nv 1 0 0 # b\nv 0 1 0 #c\ns on\nf 1 2 3 # the face\n';
+	expect((await convert(file('a.obj', commented))).glb).toEqual(
+		(await convert(file('a.obj', plain))).glb,
+	);
+});

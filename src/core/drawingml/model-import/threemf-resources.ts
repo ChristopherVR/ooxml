@@ -37,6 +37,14 @@ export class ThreeMfResources {
 	/** Read from the package once every part is parsed. */
 	readonly textures: TextureReference[] = [];
 
+	#declarations = 0;
+
+	/** Counts something kept for the whole import that costs a few bytes to declare. */
+	declare(): void {
+		if (++this.#declarations > MODEL_IMPORT_LIMITS.declarations)
+			tooLarge('The 3MF declares too many objects.');
+	}
+
 	addMaterial(material: SourceMaterial): number {
 		if (this.materials.length >= MODEL_IMPORT_LIMITS.materials)
 			tooLarge('The model has too many materials.');
@@ -101,6 +109,7 @@ export class PartProperties {
 
 	#start(element: OpenElement, kind: PropertyGroup['kind'], first: number, material = -1): void {
 		const id = element.attribute('id') ?? damaged('A 3MF resource has no id.');
+		this.shared.declare();
 		this.#open = { kind, first, count: 0, material };
 		this.#groups.set(id, this.#open);
 	}

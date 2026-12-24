@@ -80,7 +80,9 @@ class ObjReader {
 		private readonly losses: ImportLosses,
 	) {}
 
-	line(keyword: string, words: readonly string[], line: string): void {
+	line(keyword: string, allWords: readonly string[], line: string): void {
+		const comment = line.includes('#') ? allWords.findIndex((word) => word.startsWith('#')) : -1;
+		const words = comment < 0 ? allWords : allWords.slice(0, comment);
 		switch (keyword) {
 			case 'v':
 				return this.#vertex(words);
@@ -96,7 +98,9 @@ class ObjReader {
 				return this.#face(words);
 			case 's': {
 				const group = words[1]?.toLowerCase();
-				this.#smoothing = !group || group === 'off' ? 0 : wholeNumber(group) | 0;
+				if (!group || group === 'off') this.#smoothing = 0;
+				// Some programs only turn it on.
+				else this.#smoothing = group === 'on' ? 1 : wholeNumber(group) | 0;
 				return;
 			}
 			case 'usemtl': {

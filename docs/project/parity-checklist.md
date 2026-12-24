@@ -2055,7 +2055,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `map_Kd` and the colours some programs add to an STL. The picker says something is missing,
       except for `map_Ka` and for STL colours written without a `COLOR=` header, which it does not
       detect. A GLB whose scene is not centred on its origin is scaled to the camera but not moved
-      to it (`preTrans` stays 0). How desktop Office shows a converted model, and its own choice of
+      to it (`preTrans` stays 0). A GLB whose mesh is placed by joints (a rigged figure) is not
+      scaled either. How desktop Office shows a converted model, and its own choice of
       unit and up axis for OBJ, STL and PLY, which name neither, are not measured.
 
 - [ ] **P1** Native embedded Forms objects and signed-in Forms management in PowerPoint, and
