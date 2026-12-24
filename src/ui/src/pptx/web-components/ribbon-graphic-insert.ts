@@ -19,7 +19,7 @@ import {
 } from '../render/ribbon-insert-state';
 import { createInsertDialogFrame } from '../../dialog/insert-dialog-frame';
 import { loadForCommand, loadOnDemand } from '../on-demand-loader';
-import { pickScreenshot, pickScreenRecording } from './ribbon-capture';
+import { pickScreenshot } from './ribbon-capture';
 import { createCameoElement } from './cameo-insert';
 import css from './ribbon-graphic-insert.css?raw';
 
@@ -99,7 +99,7 @@ export function createGraphicInsert(
 	};
 }
 
-/** The pickers of 3D Models, Object, Zoom, Photo Album, Reuse Slides and Record Audio, which load when one is first opened. */
+/** The pickers of 3D Models, Object, Zoom, Photo Album, Reuse Slides and the recorders, which load when one is first opened. */
 const loadPickers = (host: HTMLElement, title: string, text: InsertText) =>
 	loadForCommand(loadOnDemand, { host, title, translate: (key) => text(key, key) });
 
@@ -125,7 +125,9 @@ async function runInsertWorkflow(
 		case 'screenClipping':
 			return pickScreenshot(host, target.canvasSize, workflow === 'screenClipping', text);
 		case 'screenRecording':
-			return pickScreenRecording(host, target.canvasSize, text);
+			return loadPickers(host, text('pptx.insert.screenRecording', 'Screen Recording'), text).then(
+				(code) => code?.pickScreenRecording(host, target.canvasSize, text),
+			);
 		case 'recordAudio': {
 			const code = await loadPickers(host, text('pptx.insert.audio', 'Audio'), text);
 			return code?.recordAudioClip(

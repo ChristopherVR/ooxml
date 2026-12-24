@@ -15,6 +15,8 @@ export {
 	pickPhotoAlbum,
 	pickReuseSlides,
 } from './web-components/ribbon-deck-insert';
+export { recordCameraClip } from './web-components/record-camera-clip';
+export { pickScreenRecording } from './web-components/ribbon-screen-recording';
 export { recordAudioClip } from './web-components/record-audio-clip';
 export { pickLocalObject } from './web-components/ribbon-local-object';
 export { pickRibbonZoom } from './web-components/ribbon-zoom-picker';
