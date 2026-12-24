@@ -14,6 +14,8 @@ const coreRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
  */
 const LAZY_ENTRIES: ReadonlyMap<string, string> = new Map([
 	[join(coreRoot, 'opc', 'vba'), 'ooxml-core/opc/vba'],
+	// The editor, which lays connectors out again in a merged drawing.
+	[join(coreRoot, 'visio', 'index'), 'ooxml-core/visio'],
 ]);
 
 /**
