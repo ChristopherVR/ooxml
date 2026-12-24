@@ -188,13 +188,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       shortcuts. Step Into opens the editor after consent. Native reopen remains open
       (`src/ui/src/vba/session/`).
 
-- [ ] **P2** The debugger still needs object expansion and editing suspended variables. Both wait
-      for `vba-interpreter`: 0.2.104 passes `InterpreterDebugger.onPause` a frozen copy of the
-      scalar locals and accepts only a command. Needed on the pause it hands over:
-      `assign(frame, name, value)`, which converts as `Let` and reports the VBA error;
-      `expand(frame, path, start, count)`, a page of array elements, record fields or class
-      variables that never runs a `Property Get`, with object and array locals listed by type and
-      bounds; and `evaluate(frame, expression, limits)`, which does not queue behind the paused run
+- [ ] **P2** The debugger still needs object expansion and editing suspended variables.
+      `vba-interpreter` hands `onPause` an inspector for both since 0.2.106 (`variables`,
+      `evaluate` and `assign` in a paused frame), which the Worker does not use yet: the protocol
+      needs messages for them, and the editor a way to expand and edit a value
       ([what is missing](../shared/vba.md#what-the-debugger-cannot-do)).
       Expression watches and breakpoint conditions read copies of the selected frame's scalar
       variables and the project's constants. Watching module variables, objects, arrays,

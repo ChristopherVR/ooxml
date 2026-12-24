@@ -568,7 +568,7 @@
         "tsup": "^9.0.0",
         "typescript": "^7.0.2",
         "unrun": "^0.3.1",
-        "vba-interpreter": "0.2.104",
+        "vba-interpreter": "0.2.131",
         "vitest": "^5.1.2",
         "xml-crypto": "^6.4.0",
         "zod": "^4.6.7",
@@ -4026,7 +4026,7 @@
 
     "vary": ["vary@1.1.2", "", {}, "sha512-BNGbWLfd0eUPabhkXUVm0j8uuvREyTh5ovRa/dyow/BqAbZJyC+5fU+IzQOzmAKzYqYRAISoRhdQr3eIZ/PXqg=="],
 
-    "vba-interpreter": ["vba-interpreter@0.2.104", "", {}, "sha512-m83LZwhHkRWA29QnSp7TpQ7ve0wRTmlAkbJbpkT9tvltvl8l4QsdwjQ4qvPWMqJv63TnTWeAGT7ObFdJfuV3Og=="],
+    "vba-interpreter": ["vba-interpreter@0.2.131", "", {}, "sha512-NBbdHJLd2KdhUnqTABK8v/RHHeC606qHLavBKAujDJkd3Vng3nyAL/L0oO4snYt0B/1VoeSkRrfjYK+/9j+Q2w=="],
 
     "verkit": ["verkit@0.5.0", "", {}, "sha512-u4J1hr6Y+C/hit34GwL3eIcUf3wngT8TlYUjK7tk0jxydKLAq3sYvifjdTDA6U3KCKRcQCQDGf/srjxfZF3l7g=="],
 

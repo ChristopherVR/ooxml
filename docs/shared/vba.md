@@ -144,20 +144,21 @@ Worker. The answer is undefined once the run goes on.
 
 #### What the debugger cannot do
 
-`vba-interpreter` 0.2.104 hands `onPause` a frozen copy of each frame's scalar variables and takes
-back only a command. Object, array and record variables, module variables and `Me` are left out of
-that copy, and a call into the program made during a pause waits for the paused run to end. So the
-Worker can neither change a variable nor look inside an object or array. Three additions to its
-`InterpreterDebugger` would allow it:
+The Worker answers from a frozen copy of each frame's scalar variables. Object, array and record
+variables, module variables and `Me` are left out of that copy, and a call into the program made
+during a pause waits for the paused run to end. So the debugger can neither change a variable nor
+look inside an object or array.
 
-- Assign during a pause: a function that takes a frame of the stack (or a module), a variable name
-  and a scalar value, converts the value as `Let` does and reports the VBA error if it cannot.
-- Expand during a pause: a function that takes a frame (or a module) and a path such as a name,
-  indexes and members, and returns a limited page of array elements, record fields or class
-  variables. The snapshot would list object and array variables with their type and bounds. It must
-  not call a `Property Get`, which can have side effects.
-- Evaluate during a pause: run an expression in the paused frame without queueing behind the run,
-  under limits of its own. Watches could then read module variables, objects and arrays.
+Since 0.2.106 `vba-interpreter` also hands `onPause` an inspector of the paused run, which the
+Worker does not use yet:
+
+- `variables(frame)` lists every variable of a frame with the first members of its containers. It
+  runs no code.
+- `evaluate(expression, frame)` reads an expression in the scope of the frame. It can call the
+  program and the host, a `Property Get` included, within the limits of the paused run. Watches
+  could then read module variables, objects and arrays.
+- `assign(statement, frame)` runs one assignment in the scope of the frame and reports the VBA
+  error if it fails.
 
 ### The protocol
 
