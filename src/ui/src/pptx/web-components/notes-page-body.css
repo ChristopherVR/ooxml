@@ -133,7 +133,7 @@ svg {
 	color: #000 !important;
 }
 
-.notes[data-empty]::before {
+.notes[data-empty][data-placeholder]::before {
 	content: attr(data-placeholder);
 	position: absolute;
 	color: #595959;
