@@ -13,6 +13,7 @@ import { colorWithOpacity, cssPaint } from 'ooxml-core/color';
 import { cssDrawingUrl, cssPictureUrl } from 'ooxml-core/opc';
 import type { PptxImageProperties, PptxSlide } from 'ooxml-core/pptx';
 
+import { authorColorsStyle } from './author-colors';
 import { resolveShadeToTitleBackgroundImage } from './background-shade-to-title';
 import type { ShadeToTitleSource } from './background-shade-to-title';
 import type { CssStyleMap } from './element-style-transform';
@@ -86,15 +87,18 @@ function picturePaint(
 
 /**
  * Build the background portion of the slide stage style from a slide's
- * resolved background fields. Returns only `background-*` properties, and the
+ * resolved background fields. Returns only `background-*` properties, the
  * `--pptx-slide-bg-*` custom properties a background-filled shape paints
- * with, so the caller can spread it into the rest of the stage style.
+ * with, and what keeps both in a forced colours mode ({@link authorColorsStyle}), so the caller can spread it into the rest of the stage style.
  */
 export function getSlideBackgroundStyle(
 	slide: SlideBackgroundSource | undefined,
 	slideSize?: SlideBackgroundSize,
 ): CssStyleMap {
-	const style: CssStyleMap = {};
+	const style: CssStyleMap = {
+		// Kebab-case like the rest of this map: some surfaces write it with `setProperty`.
+		'forced-color-adjust': authorColorsStyle.forcedColorAdjust,
+	};
 	const address = cssPictureUrl(slide?.backgroundImage);
 	const gradient = cssPaint(slide?.backgroundGradient);
 	const crop = address

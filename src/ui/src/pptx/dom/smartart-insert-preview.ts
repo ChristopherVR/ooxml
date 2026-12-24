@@ -1,5 +1,6 @@
 import type { PptxSlide, SmartArtLayout } from 'ooxml-core/pptx';
 
+import { authorColorsStyle } from '../render/author-colors';
 import {
 	buildSmartArtPreviewElement,
 	SMARTART_PREVIEW_ELEMENT_HEIGHT,
@@ -35,6 +36,7 @@ export function buildSmartArtInsertPreview(
 		overflow: 'hidden',
 		pointerEvents: 'none',
 		position: 'relative',
+		...authorColorsStyle,
 	});
 	box.setAttribute('aria-hidden', 'true');
 	const stage = createEl(doc, 'div', undefined, {

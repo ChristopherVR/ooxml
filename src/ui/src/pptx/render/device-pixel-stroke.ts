@@ -35,6 +35,7 @@
  * @module render/device-pixel-stroke
  */
 
+import { authorColorsStyle } from './author-colors';
 import type { DeviceBox } from './device-pixel-exact';
 
 /** One device pixel in the enclosing stage's unscaled slide pixels. */
@@ -271,7 +272,8 @@ export function watchDevicePixelRatio(
 /**
  * The custom property a slide stage scaled by `scale` publishes so the strokes
  * inside it can resolve one device pixel (see the module comment). Also makes
- * sure the root carries the live device-pixel ratio.
+ * sure the root carries the live device-pixel ratio, and keeps the slide's own
+ * colours in a forced colours mode ({@link authorColorsStyle}).
  *
  * Returns an empty map for a non-positive or non-finite scale, which leaves
  * authored widths in place.
@@ -282,6 +284,7 @@ export function deviceStrokeStageStyle(scale: number): Record<string, string> {
 	}
 	watchDevicePixelRatio();
 	return {
+		...authorColorsStyle,
 		[DEVICE_PX_VAR]: `calc(1px / (${Number(scale.toFixed(6))} * var(${DEVICE_PIXEL_RATIO_VAR}, 1)))`,
 	};
 }

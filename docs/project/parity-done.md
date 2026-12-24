@@ -8,11 +8,20 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ## Shared layer and every product
 
-- [x] **P2** PowerPoint slide stages preserve authored shape fills in forced colours mode
-      (`forced-color-adjust: none` on the slide stage in all five bindings: React, Vue, Svelte,
-      Angular and Vanilla). Evidence: `viewers/pptx/packages/{react,vue,angular}/src/styles/forced-colors.test.ts`,
-      `viewers/pptx/packages/svelte/src/viewer/components/ViewerGlobalStyles.test.ts` and
-      `viewers/pptx/packages/vanilla/src/viewer/styles/forced-states.test.ts`.
+- [x] **P2** A PowerPoint slide keeps its colours in a forced colours mode (a Windows contrast theme),
+      while the editor around it follows the theme, in all five bindings. That covers the background,
+      fills, text and its highlight, tables, charts and SmartArt on the canvas, in the thumbnails,
+      slide sorter, slide show, presenter view, Reading View, Notes Page, the master views and the
+      layout and slide template galleries, in text while it is edited, and in the document a print
+      opens. Limits: marks drawn over a slide (selection, guides) keep their usual colours in React, Vue
+      and Angular and take the theme's in vanilla and Svelte; the Print dialog's page previews are
+      numbered outlines and follow the theme; it was checked in Chromium's emulation of forced colours,
+      not under a Windows contrast theme or side by side with PowerPoint. Visio drawings keep their
+      colours without a change, as SVG. Word's page and Excel's cells still follow the theme, so text
+      colours, highlight, shading and cell fills are not shown there: that is on purpose for Excel's
+      grid, and was not compared with Word or Excel. Evidence:
+      `src/ui/src/pptx/render/author-colors.test.ts`, `e2e/pptx/forced-colors-slides.spec.ts`,
+      `e2e/pptx/layout-gallery-backgrounds.spec.ts`.
 
 - [x] **P2** Word's ruler lies over the page that holds the caret, with the width and margins of that
       page's section, in documents that mix portrait and landscape sections. It holds for pages

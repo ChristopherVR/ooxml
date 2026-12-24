@@ -1,4 +1,5 @@
 import {
+	authorColorsStyle,
 	canInteractWithElement,
 	attachInlineListController,
 	attachCollaborationInlineEditor,
@@ -122,6 +123,8 @@ export function openInlineEditor(options: OpenInlineEditorOptions): InlineEditor
 		height: `${box.height}px`,
 		transform: `scale(${scale})`,
 		transformOrigin: 'top left',
+		// The overlay is outside the stage, whose text keeps its colours in a forced colours mode.
+		...authorColorsStyle,
 	});
 	surface.contentEditable = 'true';
 	surface.spellcheck = options.spellCheck ?? false;

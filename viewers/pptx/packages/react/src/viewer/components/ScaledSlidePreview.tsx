@@ -5,6 +5,7 @@
  * Used by PresenterView for current-slide and next-slide previews.
  */
 import {
+	authorColorsStyle,
 	cssPaint,
 	deviceStrokeStageStyle,
 	isSafeImageSrc,
@@ -75,7 +76,7 @@ function ScaledSlidePreviewImpl({
 		<div
 			ref={containerRef}
 			className={`relative w-full overflow-hidden rounded border border-border bg-white ${className ?? ''}`}
-			style={{ height: previewHeight }}
+			style={{ height: previewHeight, ...authorColorsStyle }}
 		>
 			{slide.backgroundColor && slide.backgroundColor !== 'transparent' && (
 				<div

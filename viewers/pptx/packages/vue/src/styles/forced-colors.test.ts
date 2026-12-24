@@ -19,12 +19,12 @@ describe('vue theme.css in forced colours', () => {
 		expect(rule).toContain('color: HighlightText !important;');
 	});
 
-	it('preserves authored shape fills on the slide stage in forced colours', () => {
-		const forced = css.slice(css.indexOf('@media (forced-colors: active)'));
-		const rule =
-			/:where\(\.pptx-vue-viewer\)\s*:is\(\[aria-roledescription='slide'\], \[data-pptx-slide-frame\], \.pptx-vue-slide-stage\) \{([^}]*)\}/u.exec(
-				forced,
-			)?.[1];
-		expect(rule).toContain('forced-color-adjust: none;');
+	it('leaves the text of a slide inside a selected tile its own colours', () => {
+		const selector = /[^{}]*(?=\{\s*color: inherit !important;)/u
+			.exec(css.slice(css.indexOf('@media (forced-colors: active)')))?.[0]
+			.replace(/\s+/gu, ' ');
+		expect(selector).toContain(
+			"*:not([style*='forced-color-adjust'], [style*='forced-color-adjust'] *)",
+		);
 	});
 });

@@ -528,7 +528,7 @@ export function buildPrintHtmlDocument(options: PrintHtmlDocumentOptions): strin
     <meta charset="utf-8" />
     <title>${escapeHtml(title)}</title>
     <style>
-      :root { color-scheme: light; }
+      :root { color-scheme: light; forced-color-adjust: none; }
       * { box-sizing: border-box; }
       body { margin: 0; background: #ffffff; color: #111827; font: 12px/1.4 "Segoe UI", Arial, sans-serif; ${escapeHtml(colorFilter)} }
       .page { page-break-after: always; padding: 10mm; width: 100%; }

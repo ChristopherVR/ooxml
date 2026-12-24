@@ -1,5 +1,6 @@
 import type { SlideBackgroundSize, SlideBackgroundSource } from 'ooxml-ui/pptx';
 import {
+	authorColorsStyle,
 	combinedBackgroundStretch,
 	getSlideBackgroundStyle,
 	stretchedBackgroundCombinedOutsets,
@@ -42,6 +43,7 @@ export function getReactSlideBackgroundStyle(
 		Object.entries(style).filter(([key]) => key.startsWith('--')),
 	) as CSSProperties;
 	return {
+		...authorColorsStyle,
 		...variables,
 		backgroundColor: style['background-color'] as CSSProperties['backgroundColor'],
 		backgroundImage:

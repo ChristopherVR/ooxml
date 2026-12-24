@@ -347,7 +347,7 @@ export function assemblePrintDocument(
   <meta charset="utf-8" />
   <title>${escapeXml(title)}</title>
   <style>
-    :root { color-scheme: light; }
+    :root { color-scheme: light; forced-color-adjust: none; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       background: #fff;

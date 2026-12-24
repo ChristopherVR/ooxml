@@ -111,7 +111,8 @@
 			background: Highlight !important;
 			color: HighlightText !important;
 		}
-		:global(.pptx-svelte-viewer :is([aria-pressed='true'], [aria-selected='true']) *) {
+		/* Text inside takes that colour as well, except on a slide in a selected tile (author-colors.ts). */
+		:global(.pptx-svelte-viewer :is([aria-pressed='true'], [aria-selected='true']) *:not([style*='forced-color-adjust'], [style*='forced-color-adjust'] *)) {
 			color: inherit !important;
 		}
 		/* An icon on the accent has no text background of its own, so it needs the matching pair. */
@@ -123,10 +124,6 @@
 		:global(.pptx-svelte-viewer [aria-current]:not([aria-current='false'])) {
 			outline: 2px solid Highlight !important;
 			outline-offset: -2px;
-		}
-		/* Slide artwork keeps its authored fills in contrast themes instead of being flattened to Canvas. */
-		:global(.pptx-svelte-viewer :is([aria-roledescription='slide'], [data-pptx-slide-frame], .pptx-svelte-stage)) {
-			forced-color-adjust: none;
 		}
 	}
 

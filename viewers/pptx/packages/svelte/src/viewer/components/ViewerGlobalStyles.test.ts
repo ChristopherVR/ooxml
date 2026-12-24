@@ -28,12 +28,12 @@ describe('svelte viewer styles in forced colours', () => {
 		expect(body).toContain('color: HighlightText !important;');
 	});
 
-	it('preserves authored shape fills on the slide stage in forced colours', () => {
-		const forced = source.slice(source.indexOf('@media (forced-colors: active)'));
-		const rule =
-			/:global\(\.pptx-svelte-viewer :is\(\[aria-roledescription='slide'\], \[data-pptx-slide-frame\], \.pptx-svelte-stage\)\) \{([^}]*)\}/u.exec(
-				forced,
-			)?.[1];
-		expect(rule).toContain('forced-color-adjust: none;');
+	it('leaves the text of a slide inside a selected tile its own colours', () => {
+		const selector = /[^{}]*(?=\{\s*color: inherit !important;)/u
+			.exec(source.slice(source.indexOf('@media (forced-colors: active)')))?.[0]
+			.replace(/\s+/gu, ' ');
+		expect(selector).toContain(
+			"*:not([style*='forced-color-adjust'], [style*='forced-color-adjust'] *)",
+		);
 	});
 });

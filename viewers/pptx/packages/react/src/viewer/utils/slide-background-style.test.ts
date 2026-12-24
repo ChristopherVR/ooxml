@@ -15,6 +15,7 @@ describe('getReactSlideBackgroundStyle', () => {
 		});
 
 		expect(style).toStrictEqual({
+			forcedColorAdjust: 'none',
 			backgroundColor: '#123456',
 			backgroundImage: undefined,
 			backgroundSize: '100% 100%',

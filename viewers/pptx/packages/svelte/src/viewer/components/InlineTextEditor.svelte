@@ -10,6 +10,7 @@
 	 * survive the round trip.
 	 */
 	import {
+		authorColorsStyle,
 		attachCollaborationInlineEditor,
 		attachInlineListController,
 		buildInlineTextCommitPatch,
@@ -131,6 +132,8 @@
 			height: `${box.height}px`,
 			transform: `scale(${scale})`,
 			transformOrigin: 'top left',
+			// The overlay is outside the stage, whose text keeps its colours in a forced colours mode.
+			...authorColorsStyle,
 		}),
 	);
 

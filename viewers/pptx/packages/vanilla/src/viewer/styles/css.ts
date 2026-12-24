@@ -99,7 +99,8 @@ const CHROME_CSS = `
 		background: Highlight !important;
 		color: HighlightText !important;
 	}
-	.pptxv :is([aria-pressed='true'], [aria-selected='true']) * { color: inherit !important; }
+	/* Text inside takes that colour as well, except on a slide in a selected tile (author-colors.ts). */
+	.pptxv :is([aria-pressed='true'], [aria-selected='true']) *:not([style*='forced-color-adjust'], [style*='forced-color-adjust'] *) { color: inherit !important; }
 	/* An icon on the accent has no text background of its own, so it needs the matching pair. */
 	.pptxv :is(.pptxv-ai-send, .pptxv-ai-focus-btn.is-active, .pptxv-ai-focus-merge, .pptxv-ai-focus-pick-done, .pptxv-ai-history-new, .pptxv-ai-proposal-btn.is-accept, .pptxv-ai-proposal-btn.is-accept-all, .pptxv-mobile-share, .pptxv-bs-card > b) {
 		forced-color-adjust: none;
@@ -107,8 +108,6 @@ const CHROME_CSS = `
 		color: HighlightText !important;
 	}
 	.pptxv [aria-current]:not([aria-current='false']) { outline: 2px solid Highlight !important; outline-offset: -2px; }
-	/* Slide artwork keeps its authored fills in contrast themes instead of being flattened to Canvas. */
-	.pptxv :is([aria-roledescription='slide'], .pptxv-stage) { forced-color-adjust: none; }
 }
 
 /* Ribbon shell layout (primary row + nav row + tab bar + groups) lives in

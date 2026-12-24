@@ -54,7 +54,7 @@ describe('screenStrokeWidth', () => {
 
 describe('deviceStrokeStageStyle', () => {
 	it('publishes one device pixel in unscaled slide px, against the live ratio', () => {
-		expect(deviceStrokeStageStyle(0.5)).toEqual({
+		expect(deviceStrokeStageStyle(0.5)).toMatchObject({
 			[DEVICE_PX_VAR]: `calc(1px / (0.5 * var(${DEVICE_PIXEL_RATIO_VAR}, 1)))`,
 		});
 	});

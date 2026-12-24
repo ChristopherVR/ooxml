@@ -41,6 +41,7 @@ interface TemplatePreviewContent {
 			class="pptx-tpl-preview"
 			aria-hidden="true"
 			[style.background-color]="content().backgroundColor"
+			[style.forced-color-adjust]="'none'"
 		>
 			<div class="pptx-tpl-preview__stage">
 				@for (element of content().elements; track element.id; let i = $index) {

@@ -1,4 +1,4 @@
-import { buildSlideTemplateContent } from 'ooxml-ui/pptx';
+import { authorColorsStyle, buildSlideTemplateContent } from 'ooxml-ui/pptx';
 import type { SlideTemplateId } from 'ooxml-ui/pptx';
 /**
  * SlideTemplatePreview: live-rendered miniature of a slide template.
@@ -59,6 +59,7 @@ export function SlideTemplatePreview({
 				width: PREVIEW_TILE_WIDTH,
 				height: PREVIEW_TILE_HEIGHT,
 				backgroundColor: previewSlide.backgroundColor ?? '#FFFFFF',
+				...authorColorsStyle,
 			}}
 		>
 			<div

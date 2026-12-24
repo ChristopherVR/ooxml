@@ -1,4 +1,5 @@
 import {
+	authorColorsStyle,
 	cssPaint,
 	deviceStrokeStageStyle,
 	READING_VIEW_STAGE_ATTR,
@@ -54,7 +55,7 @@ export function ReadingViewStage({
 			{...{ [READING_VIEW_STAGE_ATTR]: 'true' }}
 			aria-roledescription='slide'
 			className='relative overflow-hidden bg-white shadow-2xl'
-			style={{ width: width * scale, height: height * scale }}
+			style={{ width: width * scale, height: height * scale, ...authorColorsStyle }}
 		>
 			{slide.backgroundColor && slide.backgroundColor !== 'transparent' && (
 				<div

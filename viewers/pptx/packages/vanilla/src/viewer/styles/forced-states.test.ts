@@ -80,11 +80,11 @@ describe('selected states in forced colours', () => {
 		expect(forcedPaint(idlePick!).join()).not.toContain('Highlight !important');
 	});
 
-	it('preserves authored shape fills on the slide stage in forced colours', () => {
-		const stage = document.createElement('div');
-		stage.className = 'pptxv-stage';
-		stage.setAttribute('aria-roledescription', 'slide');
-		root.append(stage);
-		expect(forcedPaint(stage)).toContain('forced-color-adjust: none');
+	it('leaves the text of a slide inside a selected tile its own colours', () => {
+		// The test DOM does not match a complex selector inside :not(), so read the rule itself.
+		const rule = forcedRules().find(({ body }) => body.includes('color: inherit !important'));
+		expect(rule?.selector).toContain(
+			"*:not([style*='forced-color-adjust'], [style*='forced-color-adjust'] *)",
+		);
 	});
 });
