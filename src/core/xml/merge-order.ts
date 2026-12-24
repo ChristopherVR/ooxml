@@ -1,17 +1,17 @@
 import { bump, sameList, tag } from './merge-sequence';
 import type { XmlMergeOptions } from './merge-three-way';
-import { elements } from './xml';
 
-/** The children of an element by their identity. */
+/** The children of an element by their identity; `children` are those that take part in the merge. */
 export function childrenByKey(
 	parent: Element,
+	children: readonly Element[],
 	options: XmlMergeOptions,
 	repeated: Set<string>,
 	positions: ReadonlyMap<Element, string>,
 ): Map<string, Element> {
 	const result = new Map<string, Element>();
 	const counts = new Map<string, number>();
-	for (const child of elements(parent)) {
+	for (const child of children) {
 		const name = tag(child),
 			explicit = options.keyElement?.(child, parent);
 		const index = counts.get(name) ?? 0;

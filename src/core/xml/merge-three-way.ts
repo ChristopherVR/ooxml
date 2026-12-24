@@ -35,13 +35,21 @@ export interface ItemGuard extends AlignmentGuard {
 }
 
 type ChildMap = ReadonlyMap<string, Element>;
+/** An element in the base, mine and theirs. */
+export type ElementVersions = readonly [
+	base: Element | undefined,
+	local: Element | undefined,
+	remote: Element | undefined,
+];
 /** What `nameOverlaps` returns for one merge. */
 export interface OverlapNamer {
+	/** Children that `merge` leaves out, while the namer merges them by itself. */
+	hidden: ReadonlySet<Element>;
 	/** Merges an element with `merge`, or takes the chosen one where that adds issues. */
 	settle: (
-		versions: readonly [Element | undefined, Element | undefined, Element | undefined],
+		versions: ElementVersions,
 		path: string,
-		merge: () => Element | undefined,
+		merge: (versions: ElementVersions, path: string) => Element | undefined,
 	) => Element | undefined;
 	/** The order of a list to which both versions added at one place, by the items to use. */
 	order: (
@@ -66,6 +74,8 @@ export interface XmlMergeOptions {
 	propertyGroup?: (element: Element) => boolean;
 	allowText?: (element: Element) => boolean;
 	resolveText?: (base: Element, local: Element, remote: Element) => string | undefined;
+	/** The value of an attribute that both versions changed, when it says nothing a reader sees. */
+	resolveAttribute?: (name: string, values: readonly (string | undefined)[]) => string | undefined;
 	/** Names the element must have for itself in the part, such as a bookmark's id and name. */
 	uniqueNames?: (element: Element) => readonly string[];
 	/**
@@ -122,12 +132,7 @@ export function mergeXmlThreeWay(
 		const fail = (path: string, problem: string): undefined => {
 			issues.push(`${path}: ${problem}`);
 		};
-		function merge(
-			b: Element | undefined,
-			l: Element | undefined,
-			r: Element | undefined,
-			path: string,
-		): Element | undefined {
+		function merge([b, l, r]: ElementVersions, path: string): Element | undefined {
 			const bx = xml(b),
 				lx = xml(l),
 				rx = xml(r);
@@ -158,13 +163,24 @@ export function mergeXmlThreeWay(
 			const owned = parents.map(attrs);
 			for (const key of new Set(owned.flatMap((map) => [...map.keys()]))) {
 				const [old, left, right] = owned.map((map) => map.get(key));
-				const value = pick(old?.value, left?.value, right?.value);
+				let value = pick(old?.value, left?.value, right?.value);
+				if (value === CONFLICT)
+					value =
+						options.resolveAttribute?.(key.slice(key.indexOf('|') + 1), [
+							old?.value,
+							left?.value,
+							right?.value,
+						]) ?? value;
 				const source = (right ?? left ?? old)!;
 				if (value === CONFLICT) fail(path, `overlapping attribute ${key}`);
 				else if (value !== undefined) out.setAttributeNS(source.namespaceURI, source.name, value);
 			}
-			const lists = parents.map(elements);
-			if (lists.every((list) => list.length === 0)) {
+			const full = parents.map(elements);
+			const hidden = namer?.hidden;
+			const lists = hidden?.size
+				? full.map((list) => list.filter((child) => !hidden.has(child)))
+				: full;
+			if (full.every((list) => list.length === 0)) {
 				if (anyChild(parents, (child) => child.nodeType !== 3 && child.nodeType !== 4))
 					return fail(path, 'non-text leaf content requires explicit preservation');
 				const texts = parents.map((node) => node.textContent ?? '') as [string, string, string];
@@ -213,7 +229,9 @@ export function mergeXmlThreeWay(
 			}
 			let maps: Map<string, Element>[];
 			try {
-				maps = parents.map((parent) => childrenByKey(parent, options, repeated, positions));
+				maps = parents.map((parent, at) =>
+					childrenByKey(parent, lists[at]!, options, repeated, positions),
+				);
 			} catch {
 				return fail(path, 'ambiguous element identities');
 			}
@@ -222,8 +240,7 @@ export function mergeXmlThreeWay(
 			for (const key of new Set(maps.flatMap((map) => [...map.keys()]))) {
 				const [was, left, right] = maps.map((map) => map.get(key));
 				const place = `${path}/${key}`;
-				const inner = () => merge(was, left, right, place);
-				const node = namer ? namer.settle([was, left, right], place, inner) : inner();
+				const node = settle([was, left, right], place);
 				if (node) merged.set(key, node);
 			}
 			const [first, second, third] = maps.map(
@@ -242,7 +259,12 @@ export function mergeXmlThreeWay(
 			if (guard?.hasNewWord(parents, out)) return fail(path, 'overlapping text changes');
 			return out;
 		}
-		const root = merge(base.documentElement, local.documentElement, remote.documentElement, 'root');
+		const settle = (versions: ElementVersions, path: string) =>
+			namer ? namer.settle(versions, path, merge) : merge(versions, path);
+		const root = settle(
+			[base.documentElement, local.documentElement, remote.documentElement],
+			'root',
+		);
 		if (!root || issues.length) return { status: 'unresolved', issues, ...namer?.report() };
 		options.settle?.(root);
 		if (guard?.isDoubled(root))

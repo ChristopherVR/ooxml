@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest';
+import {
+	attr,
+	auditPackage,
+	editFile,
+	EditedFile,
+	insertAfter,
+	named,
+	remove,
+	repositoryFile,
+	setAttr,
+	texts,
+} from '../test-support/merge-files';
+import type { SnapshotMergeResult } from '../opc/merge-snapshots';
+import { mergeDocxSnapshots } from './merge-snapshots';
+
+const DOC = 'word/document.xml';
+const base = repositoryFile('samples/docx/technical-report.docx');
+const paragraph = (file: EditedFile, start: string) =>
+	named(file.doc(DOC), 'p').find((p) => p.textContent!.startsWith(start))!;
+const merged = async (result: SnapshotMergeResult) => {
+	if (result.status !== 'merged') throw new Error(result.issues.join('\n'));
+	expect(await auditPackage(result.bytes)).toEqual([]);
+	return EditedFile.open(result.bytes);
+};
+
+/** Adds a note or comment with the next free id, as each program does by itself. */
+function addEntry(file: EditedFile, kind: 'footnote' | 'comment', start: string, text: string) {
+	const part = `word/${kind}s.xml`;
+	const entries = named(file.doc(part), kind);
+	const id = String(Math.max(...entries.map((node) => Number(attr(node, 'id')))) + 1);
+	const own = entries.at(-1)!.cloneNode(true) as Element;
+	setAttr(own, 'id', id);
+	for (const p of named(own, 'p'))
+		for (const old of Array.from(p.attributes))
+			if (old.localName === 'paraId') p.removeAttributeNode(old);
+	texts(own).forEach((node, at) => (node.textContent = at ? '' : text));
+	insertAfter(entries.at(-1)!, own);
+	const run = named(file.doc(DOC), `${kind}Reference`)[0]!.parentNode!.cloneNode(true) as Element;
+	const [reference, ...others] = named(run, `${kind}Reference`);
+	setAttr(reference!, 'id', id);
+	for (const other of others) remove(other);
+	paragraph(file, start).appendChild(run);
+}
+/** The text of the entry that a paragraph refers to. */
+function entryOf(file: EditedFile, kind: 'footnote' | 'comment', start: string) {
+	const reference = named(paragraph(file, start), `${kind}Reference`).at(-1)!;
+	const id = attr(reference, 'id');
+	const entry = named(file.doc(`word/${kind}s.xml`), kind).find((node) => attr(node, 'id') === id)!;
+	return entry.textContent!.trim();
+}
+
+describe('what the text of a Word file names by an id', () => {
+	it.each(['footnote', 'comment'] as const)(
+		'keeps the new %s of each version, although both have one id',
+		async (kind) => {
+			const result = await merged(
+				await mergeDocxSnapshots(
+					base,
+					await editFile(base, (file) => addEntry(file, kind, 'The Greywharf tidal', 'My entry')),
+					await editFile(base, (file) => addEntry(file, kind, 'Six environmental', 'Their entry')),
+				),
+			);
+			expect(entryOf(result, kind, 'The Greywharf tidal')).toBe('My entry');
+			expect(entryOf(result, kind, 'Six environmental')).toBe('Their entry');
+		},
+	);
+
+	it('keeps both changes when each version numbered headers and relationships anew', async () => {
+		const mine = await editFile(base, (file) => {
+			texts(file.doc('word/header2.xml'))[0]!.textContent = 'My header';
+			file.rename(/^word\/header\d+\.xml$/u, ['word/header2.xml', 'word/header3.xml']);
+			file.renumber(DOC, 40);
+		});
+		const theirs = await editFile(base, (file) => {
+			texts(file.doc('word/footer1.xml'))[0]!.textContent = 'Their footer';
+			file.rename(/^word\/footer\d+\.xml$/u, ['word/footer4.xml', 'word/footer1.xml']);
+			file.renumber(DOC, 7);
+		});
+		const file = await merged(await mergeDocxSnapshots(base, mine, theirs));
+		const uses = (kind: string, from: EditedFile) => {
+			const parts = new Map(file === from ? file.links(DOC, kind).map((l) => [l.id, l.path]) : []);
+			return named(from.doc(DOC), `${kind}Reference`).map(
+				(node) =>
+					from.doc(parts.get(node.getAttributeNS(node.lookupNamespaceURI('r'), 'id')!)!)
+						.documentElement.textContent!,
+			);
+		};
+		expect(uses('header', file).filter((text) => text.startsWith('My header'))).toHaveLength(1);
+		expect(uses('footer', file).filter((text) => text.startsWith('Their footer'))).not.toEqual([]);
+	});
+
+	it('removes a note with its reference, also one that the other version never touched', async () => {
+		const mine = await editFile(base, (file) => {
+			const reference = named(file.doc(DOC), 'footnoteReference')[1]!;
+			const id = attr(reference, 'id');
+			remove(reference.parentNode as Element);
+			for (const node of named(file.doc('word/footnotes.xml'), 'footnote'))
+				if (attr(node, 'id') === id) remove(node);
+		});
+		const theirs = await editFile(base, (file) =>
+			addEntry(file, 'footnote', 'Six environmental', 'New'),
+		);
+		const file = await merged(await mergeDocxSnapshots(base, mine, theirs));
+		const used = named(file.doc(DOC), 'footnoteReference').map((node) => attr(node, 'id'));
+		const notes = named(file.doc('word/footnotes.xml'), 'footnote')
+			.filter((node) => !attr(node, 'type'))
+			.map((node) => attr(node, 'id'));
+		expect(notes.sort()).toEqual(used.sort());
+		expect(used).toHaveLength(5);
+	});
+});

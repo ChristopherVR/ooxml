@@ -10,136 +10,230 @@ import {
 	type MergeOverlapStep,
 	type MergeSide,
 } from '../text/merge-overlap';
-import { MOVED, sameList } from './merge-sequence';
-import type { OverlapNamer, XmlMergeOptions } from './merge-three-way';
+import {
+	OPAQUE,
+	STATE,
+	isAlike,
+	isTail,
+	placeOf,
+	placeOfRuns,
+	read,
+	readAll,
+	type OverlapRules,
+} from './merge-overlap-content';
+import { moveFinder, splitRegions, type Region } from './merge-regions';
+import { sameList, tag } from './merge-sequence';
 import { textMoves } from './merge-text-moves';
+import type { ElementVersions, OverlapNamer, XmlMergeOptions } from './merge-three-way';
 import { NS } from './namespaces';
 import { buildXml, elements } from './xml';
 
-export interface OverlapRules {
-	/**
-	 * `whole` for an item that can be taken whole from either version, `presence` for one that can
-	 * only be kept or left out: what differs inside it is not offered at its level.
-	 */
-	unit: (element: Element) => 'whole' | 'presence' | undefined;
-	/** Where an element is. */
-	place: (element: Element) => MergeOverlapStep[];
-	/** The characters of an element without children; undefined when it is formatting. */
-	text: (element: Element) => string | undefined;
-	/** Whether an element is a picture or another object, shown as one character. */
-	isObject: (element: Element) => boolean;
-}
+/** The most overlaps named in one part before the whole part is one; more are shown in groups. */
+const MAX_NAMED = 4 * MAX_OVERLAPS;
 
-/** Attributes that say which editing session wrote something, not what a reader sees. */
-const BOOKKEEPING = /^(?:rsid|paraId$|textId$)/u;
-
-/** The text of an element, and its other markup as readable entries. */
-function read(root: Element, rules: OverlapRules) {
-	const properties: string[] = [];
-	const bookkeeping: string[] = [];
-	const visit = (node: Element, parent: string): string => {
-		const name = node.localName ?? node.tagName;
-		const children = elements(node);
-		const own = children.length ? undefined : rules.text(node);
-		if (own !== undefined) return own;
-		const attributes = Array.from(node.attributes).filter(
-			({ name: full }) => full !== 'xmlns' && !full.startsWith('xmlns:') && full !== 'xml:space',
-		);
-		// A field code or deleted text, for example: not what the reader sees, but part of the item.
-		const hidden = children.length ? '' : (node.textContent ?? '');
-		const shown = attributes.filter((entry) => !BOOKKEEPING.test(entry.localName ?? entry.name));
-		const label = parent ? `${parent}/${name}` : name;
-		const only = shown.length === 1 && shown[0]!.localName === 'val' ? shown[0]!.value : undefined;
-		if (shown.length || !children.length) {
-			const values = shown.map((entry) => `${entry.localName}=${entry.value}`);
-			const facts = only === undefined ? [label, ...values].join(' ') : `${label}: ${only}`;
-			properties.push(hidden ? `${facts}: ${hidden}` : facts);
-		}
-		for (const entry of attributes)
-			if (!shown.includes(entry)) bookkeeping.push(`${label} ${entry.localName}=${entry.value}`);
-		const text = children.map((child) => visit(child, name)).join('');
-		return `${rules.isObject(node) ? '\uFFFC' : ''}${text}${name === 'p' && node !== root ? '\n' : ''}`;
-	};
-	return { text: visit(root, '').replace(/\n+$/u, ''), properties, bookkeeping };
-}
-
-function readAll(versions: readonly (readonly Element[] | undefined)[], rules: OverlapRules) {
-	const parts = versions.map((version) => version?.map((element) => read(element, rules)));
-	const content = (all: boolean) =>
-		parts.map(
-			(part) =>
-				part && {
-					text: part.map(({ text }) => text).join('\n'),
-					properties: part.flatMap(({ properties, bookkeeping }) =>
-						all ? [...properties, ...bookkeeping] : properties,
-					),
-				},
-		);
-	const seen = content(false);
-	const present = seen.filter((part) => part !== undefined);
-	// Versions that look the same differ in something: show at least that.
-	return new Set(present.map((part) => JSON.stringify(part))).size > 1 ? seen : content(true);
-}
-
-/** `nameOverlaps` of {@link XmlMergeOptions} for one part. */
+/** `nameOverlaps` of {@link XmlMergeOptions} for one part; with `isWhole`, it is one overlap. */
 export function overlapNamer(
 	part: string,
 	rules: OverlapRules,
 	choices?: MergeChoices,
+	isWhole = false,
 ): NonNullable<XmlMergeOptions['nameOverlaps']> {
 	return (roots, options, issues): OverlapNamer => {
 		const list: MergeOverlap[] = [];
-		const moves = textMoves(roots, (element) => read(element, rules).text);
-		const isItem = (element: Element) =>
-			element.parentNode?.nodeType === 1 &&
-			options.allowResize?.(element.parentNode as Element, element) === true;
+		const textOf = (element: Element) => read(element, rules).text;
+		const namesOf = (element: Element) => {
+			const state = element.getAttribute(STATE);
+			const names = options.uniqueNames?.(element) ?? [];
+			return state?.startsWith(OPAQUE) ? [...names, state] : names;
+		};
+		const moves = textMoves(roots, textOf, namesOf);
+		const finder = moveFinder(roots, {
+			isParagraph: rules.isParagraph,
+			text: textOf,
+			names: namesOf,
+		});
+		const hidden = new Set<Element>();
+		const parentOf = (element: Element) =>
+			element.parentNode?.nodeType === 1 ? (element.parentNode as Element) : undefined;
+		const isItem = (element: Element) => {
+			const parent = parentOf(element);
+			return Boolean(parent && options.allowResize?.(parent, element));
+		};
+		const keyOf = (element: Element) => {
+			const parent = parentOf(element);
+			return parent && options.keyElement?.(element, parent);
+		};
 		// The two versions of alternate content say the same: a choice for one of them splits them.
-		const unitOf = (element: Element) => {
-			for (let up = element.parentNode; up?.nodeType === 1; up = up.parentNode)
-				if ((up as Element).namespaceURI === NS.mc) return undefined;
-			return rules.unit(element);
+		const isAlternate = (element: Element) => {
+			for (let up = parentOf(element); up; up = parentOf(up))
+				if (up.namespaceURI === NS.mc) return true;
+			return false;
+		};
+		const isUnit = (element: Element) => !isAlternate(element) && rules.unit(element);
+		/** The issues that a choice can settle. */
+		const named = new Set<string>();
+		const isSettled = (from: number) => issues.slice(from).every((issue) => named.has(issue));
+		/** Forgets the issues and overlaps from an attempt; the result brings them back. */
+		const undo = (before: number, known: number) => {
+			const [own, shown] = [issues.splice(before), list.splice(known)];
+			const names = own.filter((issue) => named.delete(issue));
+			return () => {
+				issues.push(...own);
+				list.push(...shown);
+				for (const issue of names) named.add(issue);
+			};
 		};
 		const add = (
 			versions: readonly (readonly Element[] | undefined)[],
 			path: string,
 			known: number,
+			place: MergeOverlapStep[],
 		): MergeSide | 'open' => {
-			const sample = (versions[1] ?? versions[0] ?? versions[2])![0]!;
 			const overlap = describeOverlap({
 				part,
 				path,
-				place: rules.place(sample),
+				place,
 				content: readAll(versions, rules),
 				source: versions.map((version) => version?.map(buildXml)),
 			});
 			list.splice(known, list.length, overlap);
 			return chosenSide(choices, overlap.id) ?? 'open';
 		};
+		const sampleOf = (versions: ElementVersions) => (versions[1] ?? versions[0] ?? versions[2])!;
+		const one = (versions: ElementVersions) => versions.map((element) => element && [element]);
 		/**
 		 * Names the overlap at an element in place of all named after the first `known`. Returns the
 		 * chosen version, `open` without a choice, and undefined where the element cannot be chosen.
 		 */
-		const name = (
-			[base, local, remote]: Parameters<OverlapNamer['settle']>[0],
-			path: string,
-			known: number,
-		) => {
+		const name = (versions: ElementVersions, path: string, known: number) => {
+			const [base, local, remote] = versions;
 			const sample = (base ?? local ?? remote)!;
-			const unit = unitOf(sample);
-			const isKeyed =
-				sample.parentNode?.nodeType === 1 &&
-				options.keyElement?.(sample, sample.parentNode as Element) !== undefined;
-			if (!unit || (unit === 'presence' && base && local && remote)) return undefined;
-			if (!base && !isKeyed && (unit === 'presence' || isItem(sample))) return undefined;
-			if (known >= MAX_OVERLAPS) return undefined;
+			const parent = parentOf(sample);
+			if (!isUnit(sample) || known >= MAX_NAMED) return undefined;
+			// Without an identity, two new items are not two versions of one.
+			if (
+				!base &&
+				keyOf(sample) === undefined &&
+				(isItem(sample) || (parent && rules.isList(parent) && !rules.isFixed(sample)))
+			)
+				return undefined;
 			if (base && !(local && remote) && moves.isElsewhere(base, local ? 2 : 1, isItem(base)))
 				return undefined;
 			if (base && local && remote && moves.isShared(base, [local, remote])) return undefined;
-			return add(
-				[base, local, remote].map((element) => element && [element]),
-				path,
-				known,
-			);
+			return add(one(versions), path, known, rules.place(sampleOf(versions)));
+		};
+		const copy = (element: Element) => roots[2]!.ownerDocument.importNode(element, true) as Element;
+		type Merge = Parameters<OverlapNamer['settle']>[2];
+		/**
+		 * Merges a list by regions between certain items: a region that one version changed is taken
+		 * from it, one that both changed is an overlap, with all regions something moved between.
+		 */
+		const mergeRegions = (versions: ElementVersions, path: string, merge: Merge) => {
+			const parents = versions as readonly [Element, Element, Element];
+			if (isAlternate(parents[0]) || rules.canSplit?.(parents) === false) return undefined;
+			const rows = parents.map((parent) =>
+				elements(parent).filter((child) => !rules.isFixed(child)),
+			) as [Element[], Element[], Element[]];
+			const [before, known] = [issues.length, list.length];
+			for (const item of rows.flat()) hidden.add(item);
+			const out = merge(versions, path);
+			for (const item of rows.flat()) hidden.delete(item);
+			if (!out || !isSettled(before)) return undefined;
+			const regions = splitRegions(rows, (item) => keyOf(item));
+			const groups = finder.connect(regions);
+			const taken = new Map<number, readonly Element[]>();
+			/** One choice for all of `group`; false where something of it may be outside of the list. */
+			const ask = (group: readonly number[]): boolean => {
+				const own = group.map((at) => regions[at]!);
+				if (list.length >= MAX_NAMED || finder.isOutside(own, parents)) return false;
+				const slices = [0, 1, 2].map((version) => own.map(({ slices }) => slices[version]!));
+				const runs = [slices[1]!, slices[0]!, slices[2]!].map((all) =>
+					all.filter((run) => run.length),
+				);
+				const side = add(
+					slices.map((all) => (all.some((run) => run.length) ? all.flat() : undefined)),
+					`${path}/${own.map(({ at, slices: [was] }) => `${at[0]}+${was.length}`).join()}`,
+					list.length,
+					placeOfRuns(
+						runs.find((run) => run.length)!,
+						rules,
+					),
+				);
+				if (side === 'open') {
+					const issue = `${path}: overlapping changes of a list`;
+					issues.push(issue);
+					named.add(issue);
+				}
+				for (const at of group) taken.set(at, regions[at]!.slices[side === 'theirs' ? 2 : 1]);
+				return true;
+			};
+			for (const group of groups) {
+				const own = group.map((at) => regions[at]!);
+				const by = [0, 1].map((version) => own.some(({ changed }) => changed[version]));
+				if (!by[0] || !by[1] || own.every(({ isSame }) => isSame)) {
+					for (const at of group) taken.set(at, regions[at]!.slices[by[0] ? 1 : 2]);
+					continue;
+				}
+				const [first] = own;
+				const items = first!.slices.map(([item]) => item) as unknown as ElementVersions;
+				if (own.length === 1 && isOneItem(first!, items)) {
+					const [asked, listed] = [issues.length, list.length];
+					const node = settle(items, `${path}/${first!.at[0]}`, merge);
+					if (isSettled(asked)) {
+						taken.set(group[0]!, node ? [node] : []);
+						continue;
+					}
+					undo(asked, listed);
+				}
+				if (!ask(group)) return undefined;
+			}
+			// What stopped the merge is somewhere in the changes, although none of them overlap.
+			if (list.length === known && groups.length && !ask(groups.flat().sort((a, b) => a - b)))
+				return undefined;
+			const end = elements(out).find((child) => !rules.isFixed(child) || isTail(child));
+			regions.forEach(({ slices }, at) => {
+				for (const item of taken.get(at) ?? slices[1])
+					out.insertBefore(item.parentNode ? copy(item) : item, end ?? null);
+			});
+			return out;
+		};
+		/** Whether a region is one item in each version that is certain, or likely, to be the same. */
+		const isOneItem = ({ slices }: Region, items: ElementVersions) => {
+			if (slices.some((slice) => slice.length !== 1)) return false;
+			const [base, local, remote] = items as readonly [Element, Element, Element];
+			if (tag(base) !== tag(local) || tag(base) !== tag(remote)) return false;
+			const key = keyOf(base);
+			return key === undefined
+				? [local, remote].every((item) => isAlike(textOf(base), textOf(item)))
+				: key === keyOf(local) && key === keyOf(remote);
+		};
+		const settle: OverlapNamer['settle'] = (versions, path, merge) => {
+			const [before, known] = [issues.length, list.length];
+			const isRoot = path === 'root';
+			const take = (side: MergeSide | 'open') => {
+				if (side === 'open') for (const issue of issues.slice(before)) named.add(issue);
+				else undo(before, list.length);
+				const [, mine, theirs] = versions;
+				const taken = side === 'mine' ? mine : side === 'theirs' ? theirs : (mine ?? theirs);
+				return taken && copy(taken);
+			};
+			const whole = () => {
+				issues.push(`${path}: overlapping changes of the part`);
+				return take(add(one(versions), path, known, rules.whole()));
+			};
+			if (isRoot && isWhole) return whole();
+			const out = merge(versions, path);
+			if (isSettled(before)) return out;
+			if (versions.every((element) => element && rules.isList(element))) {
+				const restore = undo(before, known);
+				const merged = mergeRegions(versions, path, merge);
+				if (merged && isSettled(before)) return merged;
+				undo(before, known);
+				restore();
+			}
+			if (isRoot) return whole();
+			const side = name(versions, path, known);
+			return side ? take(side) : out;
 		};
 		/** Names what both versions added at one place of a list, and tells which items to leave out. */
 		const additions = (
@@ -169,11 +263,11 @@ export function overlapNamer(
 				if (!own.length || !other.length) continue;
 				const items = [own.map((key) => local.get(key)!), other.map((key) => remote.get(key)!)];
 				if ([...own, ...other].every(isKeyed)) continue;
-				if (list.length >= MAX_OVERLAPS) return undefined;
+				if (list.length >= MAX_NAMED) return undefined;
 				if (
 					items.some((row, branch) =>
 						row.some(
-							(item) => !unitOf(item) || !isItem(item) || moves.isFromBase(item, branch + 1),
+							(item) => !isUnit(item) || !isItem(item) || moves.isFromBase(item, branch + 1),
 						),
 					)
 				)
@@ -182,31 +276,17 @@ export function overlapNamer(
 					[undefined, ...items],
 					`${path}/after ${shared[at - 1] ?? ''}`,
 					list.length,
+					placeOf(items[0]!, rules),
 				);
 				if (side === 'open') isOpen = true;
 				for (const key of side === 'theirs' ? own : other) left.add(key);
 			}
 			return left.size ? { left, isOpen } : undefined;
 		};
-		/** The issues that a choice can settle. */
-		const named = new Set<string>();
 		return {
-			report: () =>
-				!list.length ? {} : issues.every((issue) => named.has(issue)) ? { overlaps: list } : {},
-			settle(versions, path, merge) {
-				const [before, known] = [issues.length, list.length];
-				const out = merge();
-				const own = issues.slice(before);
-				if (own.every((issue) => named.has(issue)) || own.some((issue) => issue.endsWith(MOVED)))
-					return out;
-				const side = name(versions, path, known);
-				if (!side) return out;
-				if (side === 'open') for (const issue of own) named.add(issue);
-				else issues.length = before;
-				const [, mine, theirs] = versions;
-				const taken = side === 'mine' ? mine : side === 'theirs' ? theirs : (mine ?? theirs);
-				return taken && (roots[2]!.ownerDocument.importNode(taken, true) as Element);
-			},
+			hidden,
+			report: () => (list.length && isSettled(0) ? { overlaps: list } : {}),
+			settle,
 			order(local, remote, isKeyed, path, orderOf) {
 				const added = additions(local, remote, isKeyed, path);
 				if (!added) return undefined;

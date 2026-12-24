@@ -43,11 +43,22 @@ const choose = async (files: Files, ...sides: MergeSide[]) => {
 		choices: Object.fromEntries(overlaps.map(({ id }, at) => [id, sides[at]!])),
 	});
 };
+/** Takes one version at every overlap that is shown, also at those shown after that. */
+async function settle(files: Files, side: MergeSide) {
+	const choices: Record<string, MergeSide> = {};
+	for (let round = 0; round < 5; round++) {
+		const result = await mergeDocxSnapshots(...files, { choices });
+		if (result.status === 'merged') return result;
+		for (const { id } of overlapsOf(result)) choices[id] = side;
+	}
+	throw new Error('Never settled');
+}
 async function xmlOf(result: SnapshotMergeResult) {
 	if (result.status !== 'merged') throw new Error(result.issues.join('\n'));
 	const zip = await JSZip.loadAsync(result.bytes);
 	return zip.file('word/document.xml')!.async('string');
 }
+const textsOf = async (bytes: Uint8Array) => texts(await xmlOf({ status: 'merged', bytes }));
 const texts = (xml: string) => [...xml.matchAll(/<w:t>([^<]*)/gu)].map(([, text]) => text);
 
 describe('choosing a version for each overlap of a Word file', () => {
@@ -167,29 +178,39 @@ describe('choosing a version for each overlap of a Word file', () => {
 		expect(mine!.truncated).toBe(true);
 	});
 
-	it('offers whole files only when something else cannot be chosen', async () => {
+	it('offers a part it cannot read next to the paragraphs', async () => {
 		const changed = async (text: string, byte: number) =>
 			docx(p('1', text), { 'word/media/opaque.bin': new Uint8Array([byte]) });
-		const result = await mergeDocxSnapshots(
+		const files: Files = [
 			await changed('First', 0),
 			await changed('Mine', 1),
 			await changed('Theirs', 2),
-		);
-		expect(result).toMatchObject({ status: 'unresolved' });
-		expect(result).not.toHaveProperty('overlaps');
+		];
+		expect(overlapsOf(await mergeDocxSnapshots(...files)).map(({ where }) => where)).toEqual([
+			'Paragraph 1',
+			'Picture opaque.bin',
+		]);
+		const result = await choose(files, 'mine', 'theirs');
+		expect(texts(await xmlOf(result))).toEqual(['Mine']);
+		const zip = await JSZip.loadAsync(result.status === 'merged' ? result.bytes : '');
+		expect(await zip.file('word/media/opaque.bin')!.async('array')).toEqual([2]);
 	});
 
-	it('does not offer a paragraph that one version may have moved', async () => {
+	it('offers a paragraph that one version moved with the place it moved to', async () => {
 		const base = await docx(plain('Moved text here', 'Two', 'Three'));
-		const local = await docx(plain('Two', 'Three', 'Moved text here'));
-		const remote = await docx(plain('Moved text here edited', 'Two', 'Three'));
-		for (const result of [
-			await mergeDocxSnapshots(base, local, remote),
-			await mergeDocxSnapshots(base, remote, local),
-			await mergeDocxSnapshots(base, await docx(plain('Two', 'Three', 'Moved text there')), remote),
-		]) {
-			expect(result.status).toBe('unresolved');
-			expect(result).not.toHaveProperty('overlaps');
+		const moved = await docx(plain('Two', 'Three', 'Moved text here'));
+		const reworded = await docx(plain('Two', 'Three', 'Moved text there'));
+		const edited = await docx(plain('Moved text here edited', 'Two', 'Three'));
+		for (const files of [
+			[base, moved, edited],
+			[base, edited, moved],
+			[base, reworded, edited],
+		] as const) {
+			expect(overlapsOf(await mergeDocxSnapshots(...files))).toHaveLength(1);
+			for (const side of ['mine', 'theirs'] as const)
+				expect(texts(await xmlOf(await settle(files, side)))).toEqual(
+					await textsOf(files[side === 'mine' ? 1 : 2]),
+				);
 		}
 	});
 
@@ -215,7 +236,7 @@ describe('choosing a version for each overlap of a Word file', () => {
 		expect(texts(await xmlOf(await choose(files, 'mine')))).toEqual(['Mine', 'Mine']);
 	});
 
-	it('refuses a choice that names a footnote the other version removed', async () => {
+	it('keeps the footnote that a chosen text names although the other version removed it', async () => {
 		const note = (id: number, text: string) =>
 			`<w:footnote w:id="${id}">${p(`F${id}`, text)}</w:footnote>`;
 		const parts = (...notes: string[]) => ({
@@ -229,12 +250,11 @@ describe('choosing a version for each overlap of a Word file', () => {
 			await docx(p('1', 'Theirs'), parts(note(1, 'one'))),
 		];
 		expect(texts(await xmlOf(await choose(files, 'theirs')))).toEqual(['Theirs']);
-		const refused = await choose(files, 'mine');
-		expect(refused).toMatchObject({ status: 'unresolved' });
-		expect(refused).not.toHaveProperty('overlaps');
-		expect(refused.status === 'unresolved' && refused.issues.join()).toContain(
-			'footnote 2 is missing',
-		);
+		// The kept text brings its footnote back.
+		const kept = await choose(files, 'mine');
+		expect(texts(await xmlOf(kept))).toEqual(['Mine']);
+		const zip = await JSZip.loadAsync(kept.status === 'merged' ? kept.bytes : '');
+		expect(texts(await zip.file('word/footnotes.xml')!.async('string'))).toEqual(['one', 'two']);
 	});
 
 	it('names changes of a style, a header and a table by their place', async () => {
@@ -270,15 +290,19 @@ describe('choosing a version for each overlap of a Word file', () => {
 			p('1', 'Alpha beta changed over many other words here Budget approved') + p('3', 'End'),
 			p('1', 'Alpha beta delta') + p('2', 'Budget approved') + p('3', 'End'),
 		],
-	])('does not offer a paragraph that one version %s', async (_what, base, local, remote) => {
+	])('offers a paragraph that one version %s', async (_what, base, local, remote) => {
 		const [first, mine, theirs] = await Promise.all([docx(base), docx(local), docx(remote)]);
 		for (const files of [
 			[first, mine, theirs],
 			[first, theirs, mine],
 		] as const) {
-			const result = await mergeDocxSnapshots(...files);
-			expect(result.status).toBe('unresolved');
-			expect(result).not.toHaveProperty('overlaps');
+			const overlaps = overlapsOf(await mergeDocxSnapshots(...files));
+			expect(overlaps).toHaveLength(1);
+			expect(overlaps[0]!.where).toMatch(/^Paragraph 1/u);
+			for (const side of ['mine', 'theirs'] as const)
+				expect(texts(await xmlOf(await settle(files, side)))).toEqual(
+					await textsOf(files[side === 'mine' ? 1 : 2]),
+				);
 		}
 	});
 
@@ -299,7 +323,7 @@ describe('choosing a version for each overlap of a Word file', () => {
 			);
 	});
 
-	it('refuses to remove a style that a header of the other version uses', async () => {
+	it('keeps a style that a header of the other version uses', async () => {
 		const parts = (style: string, header: string) => ({
 			'word/styles.xml': `<w:styles ${roots}>${style}</w:styles>`,
 			'word/header1.xml': `<w:hdr ${roots}><w:p w14:paraId="8">${header}${run('Head')}</w:p></w:hdr>`,
@@ -311,22 +335,29 @@ describe('choosing a version for each overlap of a Word file', () => {
 			await docx(p('1', 'Text'), parts('', '')),
 			await docx(p('1', 'Text'), parts(style(30), '<w:pPr><w:pStyle w:val="Big"/></w:pPr>')),
 		];
-		const refused = await choose(files, 'mine');
-		expect(refused.status === 'unresolved' && refused.issues.join()).toContain(
-			'style Big is missing',
-		);
-		expect((await choose(files, 'theirs')).status).toBe('merged');
+		// Nothing overlaps in what a reader sees: the style that the header needs stays, as edited.
+		const result = await mergeDocxSnapshots(...files);
+		const zip = await JSZip.loadAsync(result.status === 'merged' ? result.bytes : '');
+		expect(await zip.file('word/styles.xml')!.async('string')).toContain('w:val="30"');
+		expect(await zip.file('word/header1.xml')!.async('string')).toContain('w:val="Big"');
 	});
 
-	it('offers whole files only for more overlaps than anyone would go through', async () => {
-		const body = (name: string) =>
-			Array.from({ length: 501 }, (_, i) => p(`A${i}`, `${name}${i}`)).join('');
-		const result = await mergeDocxSnapshots(
+	it('groups more overlaps than anyone would go through', async () => {
+		const names = Array.from({ length: 501 }, (_, i) => i);
+		const body = (name: string) => names.map((i) => p(`A${i}`, `${name}${i}`)).join('');
+		const files: Files = [
 			await docx(body('base')),
 			await docx(body('mine')),
 			await docx(body('theirs')),
+		];
+		const overlaps = overlapsOf(await mergeDocxSnapshots(...files));
+		expect(overlaps.length).toBeLessThan(120);
+		expect(overlaps[0]!.where).toBe('Paragraph 1 to 6');
+		const choices = Object.fromEntries(
+			overlaps.map(({ id }, at): [string, MergeSide] => [id, at ? 'theirs' : 'mine']),
 		);
-		expect(result.status).toBe('unresolved');
-		expect(result).not.toHaveProperty('overlaps');
+		expect(texts(await xmlOf(await mergeDocxSnapshots(...files, { choices })))).toEqual(
+			names.map((i) => `${i < 6 ? 'mine' : 'theirs'}${i}`),
+		);
 	});
 });

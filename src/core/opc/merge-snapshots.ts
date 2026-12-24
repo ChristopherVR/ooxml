@@ -1,7 +1,7 @@
 import { mergeXmlThreeWay } from '../xml/merge-three-way';
 import { decodeXmlPartText } from '../xml/decode';
 import type { MergeChoices, MergeOverlap } from '../text/merge-overlap';
-import type JSZip from 'jszip';
+import { coreProperties } from './merge-core-properties';
 import { openZip } from './zip-limits';
 import { isSignaturePart } from './signature/detection';
 import { parseRelationships, resolvePartPath } from './relationships';
@@ -39,26 +39,30 @@ export type PartMergeResult =
 			issues: readonly string[];
 			overlaps?: readonly MergeOverlap[];
 	  };
-/** The three packages a merge read and, last, the combined one. */
-export type MergedPackages = readonly [JSZip, JSZip, JSZip, JSZip];
 export interface OpcMergeOptions {
 	mergePart?: (input: PartMergeInput) => PartMergeResult | Promise<PartMergeResult>;
-	/**
-	 * Checks a package in which a version was chosen in some parts: what that version refers to may
-	 * be gone, because the other one removed it.
-	 */
-	checkChosen?: (packages: MergedPackages, paths: readonly string[]) => Promise<readonly string[]>;
 }
 const equal = (a: Uint8Array | undefined, b: Uint8Array | undefined) =>
 	a === b ||
 	Boolean(a && b && a.length === b.length && a.every((value, index) => value === b[index]));
-const CORE_PROPERTIES = 'http://schemas.openxmlformats.org/package/2006/metadata/core-properties';
 const encoder = new TextEncoder();
+
+function manifestKey(element: Element): string | undefined {
+	const attribute =
+		element.localName === 'Relationship'
+			? 'Id'
+			: element.localName === 'Override'
+				? 'PartName'
+				: element.localName === 'Default'
+					? 'Extension'
+					: undefined;
+	return attribute ? (element.getAttribute(attribute) ?? undefined) : undefined;
+}
 
 function mergeManifest(input: PartMergeInput): PartMergeResult | undefined {
 	const { path, base, local, remote } = input;
 	if (!base || !local || !remote) return undefined;
-	if (!path.endsWith('.rels') && path !== '[Content_Types].xml' && path !== 'docProps/core.xml')
+	if (!path.endsWith('.rels') && path !== '[Content_Types].xml' && path !== coreProperties.path)
 		return undefined;
 	try {
 		const result = mergeXmlThreeWay(
@@ -66,31 +70,7 @@ function mergeManifest(input: PartMergeInput): PartMergeResult | undefined {
 			decodeXmlPartText(local, true),
 			decodeXmlPartText(remote, true),
 			{
-				keyElement: (element, parent) => {
-					// Core properties are an unordered set of singletons (xsd:all), so each is keyed by
-					// its name and concurrent additions of different properties can merge in any order.
-					if (
-						path === 'docProps/core.xml' &&
-						parent.namespaceURI === CORE_PROPERTIES &&
-						parent.localName === 'coreProperties'
-					)
-						return `${element.namespaceURI ?? ''}|${element.localName}`;
-					const attribute =
-						element.localName === 'Relationship'
-							? 'Id'
-							: element.localName === 'Override'
-								? 'PartName'
-								: element.localName === 'Default'
-									? 'Extension'
-									: undefined;
-					return attribute ? (element.getAttribute(attribute) ?? undefined) : undefined;
-				},
-				resolveText: (_b, _l, r) =>
-					path === 'docProps/core.xml' &&
-					((r.namespaceURI === 'http://purl.org/dc/terms/' && r.localName === 'modified') ||
-						(r.namespaceURI === CORE_PROPERTIES && r.localName === 'lastModifiedBy'))
-						? (r.textContent ?? '')
-						: undefined,
+				...(path === coreProperties.path ? coreProperties.options : { keyElement: manifestKey }),
 			},
 		);
 		return result.status === 'merged'
@@ -149,7 +129,6 @@ export async function mergeOpcSnapshots(
 			};
 		const issues: string[] = [];
 		const overlaps: MergeOverlap[] = [];
-		const chosenParts: string[] = [];
 		let isWhole = false;
 		for (const path of paths) {
 			const [b, l, r] = await Promise.all(
@@ -173,10 +152,7 @@ export async function mergeOpcSnapshots(
 					continue;
 				}
 				// Settled ones too: while another part still needs a choice, all are asked for again.
-				if (result.overlaps) {
-					overlaps.push(...result.overlaps);
-					chosenParts.push(path);
-				}
+				if (result.overlaps) overlaps.push(...result.overlaps);
 				chosen = result.bytes;
 			}
 			if (chosen) remote.file(path, chosen);
@@ -194,11 +170,6 @@ export async function mergeOpcSnapshots(
 				if (!remote.file(target) && !remote.file(decodeURIComponent(target)))
 					issues.push(`${path}: merged relationship target is missing`);
 			}
-		}
-		if (chosenParts.length && options.checkChosen) {
-			// The merge wrote into the remote package, so read what that version was again.
-			const theirs = await openZip(remoteBytes, { label: 'Merge' });
-			issues.push(...(await options.checkChosen([base, local, theirs, remote], chosenParts)));
 		}
 		if (issues.length) return { status: 'unresolved', issues };
 		const bytes = await remote.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });

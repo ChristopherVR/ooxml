@@ -108,7 +108,7 @@ describe('choosing a version for each overlap of a presentation', () => {
 		expect(xml).not.toContain('Box');
 	});
 
-	it('refuses to remove a shape that a new animation needs', async () => {
+	it('asks about the slide when a removed shape has a new animation', async () => {
 		const rest = shape(3, 'Body', 'Body');
 		const files: Files = [
 			await pptx(shape(2, 'Title 1', 'Title') + rest),
@@ -116,14 +116,22 @@ describe('choosing a version for each overlap of a presentation', () => {
 			await pptx(rest),
 		];
 		expect(await xmlOf(await choose(files, 'mine'))).toContain('spid="2"');
-		const refused = await choose(files, 'theirs');
-		expect(refused.status === 'unresolved' && refused.issues.join()).toContain(
-			'shape 2 is missing',
+		// Without the shape there is nothing to animate: the slide is then one choice.
+		const next = await choose(files, 'theirs');
+		const [first] = overlapsOf(await mergePptxSnapshots(...files));
+		const [slide, ...rest2] = overlapsOf(next);
+		expect(rest2).toEqual([]);
+		expect(slide!.where).toBe('Slide 2');
+		const xml = await xmlOf(
+			await mergePptxSnapshots(...files, {
+				choices: { [first!.id]: 'theirs', [slide!.id]: 'theirs' },
+			}),
 		);
-		expect(refused).not.toHaveProperty('overlaps');
+		expect(xml).not.toContain('spTgt');
+		expect(xml).not.toContain('id="2"');
 	});
 
-	it('offers whole files only when two changes of the presentation part collide', async () => {
+	it('offers the properties of the presentation next to the slides', async () => {
 		const files = await Promise.all(
 			(['Title', 'Mine', 'Theirs'] as const).map(async (text, at) => {
 				const zip = await JSZip.loadAsync(await pptx(shape(2, 'Title 1', text)));
@@ -131,19 +139,29 @@ describe('choosing a version for each overlap of a presentation', () => {
 				return zip.generateAsync({ type: 'uint8array' });
 			}),
 		);
-		const result = await mergePptxSnapshots(...(files as unknown as Files));
-		expect(result.status).toBe('unresolved');
-		expect(result).not.toHaveProperty('overlaps');
+		expect(
+			overlapsOf(await mergePptxSnapshots(...(files as unknown as Files))).map(
+				({ where }) => where,
+			),
+		).toEqual(['Slide 2, Title 1, paragraph 1', 'Settings presProps']);
+		const merged = await choose(files as unknown as Files, 'mine', 'theirs');
+		expect(await xmlOf(merged)).toContain('Mine');
+		const zip = await JSZip.loadAsync(merged.status === 'merged' ? merged.bytes : '');
+		expect(await zip.file('ppt/presProps.xml')!.async('string')).toContain('at="2"');
 	});
 
-	it('does not offer a removed shape whose text is in a new one', async () => {
+	it('offers a removed shape together with the new one that has its text', async () => {
 		const rest = shape(3, 'Body', 'Body');
-		const result = await mergePptxSnapshots(
+		const files: Files = [
 			await pptx(shape(2, 'Title 1', 'Quarterly results') + rest),
 			await pptx(rest + shape(9, 'Title 8', 'Quarterly results')),
 			await pptx(shape(2, 'Title 1', 'Quarterly results edited') + rest),
-		);
-		expect(result.status).toBe('unresolved');
-		expect(result).not.toHaveProperty('overlaps');
+		];
+		const mine = await xmlOf(await choose(files, 'mine'));
+		expect(mine.match(/Quarterly/gu)).toHaveLength(1);
+		expect(mine).toContain('Title 8');
+		const theirs = await xmlOf(await choose(files, 'theirs'));
+		expect(theirs.match(/Quarterly/gu)).toHaveLength(1);
+		expect(theirs).toContain('results edited');
 	});
 });

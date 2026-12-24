@@ -20,7 +20,14 @@ const resembles = (a: ReadonlySet<string>, b: ReadonlySet<string>) => {
 };
 
 /** The moves of text between the places of a part, for the roots of the base and both versions. */
-export function textMoves(roots: readonly Element[], read: (element: Element) => string) {
+export function textMoves(
+	roots: readonly Element[],
+	read: (element: Element) => string,
+	namesOf: (element: Element) => readonly string[] = () => [],
+) {
+	const allNames = (root: Element) =>
+		new Set([root, ...Array.from(root.getElementsByTagName('*'))].flatMap(namesOf));
+	const names = new Map<number, ReadonlySet<string>>();
 	const lists = new Map<string, Items>();
 	/** The texts of the items of one kind in a version. */
 	const itemsOf = (version: number, name: string): Items => {
@@ -67,6 +74,9 @@ export function textMoves(roots: readonly Element[], read: (element: Element) =>
 	return {
 		/** Whether an item of the base that `version` left out may be elsewhere in that version. */
 		isElsewhere(item: Element, version: number, isUnnamed: boolean): boolean {
+			const known = names.get(version) ?? allNames(roots[version]!);
+			names.set(version, known);
+			if ([...allNames(item)].some((name) => known.has(name))) return true;
 			const text = read(item).trim();
 			const words = wordSet(text);
 			// Without words, only its identity can tell that it is really gone.
