@@ -79,6 +79,7 @@ function setup({ pending, live = true, parentOpen = false } = {}) {
 		update() {},
 		liveChanged() {},
 		nameToSave: async () => fileName,
+		readOnly: async (doc) => doc.cloud.file.access !== 'write',
 		queue(target, work) {
 			const result = target.pending.then(work);
 			target.pending = result.catch(() => {});
@@ -250,7 +251,7 @@ test('nothing is saved while an embedded document of the file is open, or as ano
 test('the status says what live changes do', () => {
 	const doc = { cloud: { providerLabel: 'OneDrive', pending: true } };
 	const label = (value, edited, state) =>
-		cloudSaveLabel(value, edited, liveLabel(value, { state }));
+		cloudSaveLabel(value, edited, liveLabel('OneDrive', { state }));
 	assert.match(label(doc, true, 'locked'), /waiting to save to OneDrive/u);
 	assert.equal(label(doc, true, 'pending'), 'Unsaved changes');
 	assert.equal(label({ cloud: { pending: false } }, false, 'live'), 'Saved to OneDrive');

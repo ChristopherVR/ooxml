@@ -12,7 +12,6 @@ const LIMIT = 30;
  * would soon push out every version the user saved.
  */
 const LIVE_INTERVAL = 10 * 60_000;
-export const LIVE_REASONS = Object.freeze({ saved: 'AutoSaved', received: 'Changes by others' });
 const databases = new Map();
 
 function database() {
@@ -54,8 +53,8 @@ export const versions = {
 	},
 	get: (id) => run('readonly', (s) => s.get(id)),
 	/** Keeps `doc` as it is now, labelled with what is about to replace it. */
-	async keep(doc, reason) {
-		if (Object.values(LIVE_REASONS).includes(reason)) {
+	async keep(doc, reason, isLive = false) {
+		if (isLive) {
 			const [newest] = await this.list(doc.id);
 			if (newest && Date.now() - newest.created < LIVE_INTERVAL) return newest.id;
 		}
@@ -84,14 +83,14 @@ export const versions = {
  */
 export function withVersions(store, enabled = () => true) {
 	const commit = store.commit.bind(store);
-	store.commit = async (changes, reason = 'Saved') => {
+	store.commit = async (changes, reason = 'Saved', isLive = false) => {
 		if (enabled())
 			for (const { document, expected } of changes) {
 				if (!expected) continue; // A new file has no previous version.
 				try {
 					const current = await store.get(document.id);
 					if (current.revision === expected && !same(current.bytes, document.bytes))
-						await versions.keep(current, reason);
+						await versions.keep(current, reason, isLive);
 				} catch (error) {
 					throw new VersionHistorySaveError(error);
 				}

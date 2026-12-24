@@ -1,6 +1,3 @@
-import { cloudProviderLabel, cloudReadOnly } from './cloud-files.js';
-import { LIVE_REASONS } from './versions.js';
-
 /** What live changes are doing, where that is more than being saved or not. */
 const LIVE_LABELS = {
 	receiving: (label) => `Getting changes from ${label}…`,
@@ -10,7 +7,7 @@ const LIVE_LABELS = {
 	offline: (label) => `${label} cannot be reached; trying again`,
 };
 /** Empty where the usual text says it. */
-export const liveLabel = (doc, { state }) => LIVE_LABELS[state]?.(cloudProviderLabel(doc)) ?? '';
+export const liveLabel = (label, { state }) => LIVE_LABELS[state]?.(label) ?? '';
 
 const extension = (name) => name.split('.').pop().toLowerCase();
 
@@ -20,6 +17,9 @@ const extension = (name) => name.split('.').pop().toLowerCase();
  * in step. The library holds a file's bytes, the cloud version they are based on and that version's
  * revision. These three always change in one commit: bytes of before beside a newer version would
  * read, after a crash, as if the user had taken back what others wrote.
+ *
+ * Loaded only where live changes are on. It imports nothing: a module it shares with the app's
+ * start-up code would become a file of its own there, which every page then downloads.
  */
 export function liveStorage(cloud, sessions, session) {
 	if (!cloud.live || !session.doc.cloud) return {};
@@ -57,7 +57,7 @@ export function liveStorage(cloud, sessions, session) {
 		const doc = session.doc;
 		const revision = changes.bytes ? doc.revision + 1 : doc.revision;
 		const next = { ...doc, ...changes, revision, modified: Date.now() };
-		await cloud.store.commit([{ document: next, expected: doc.revision }], reason);
+		await cloud.store.commit([{ document: next, expected: doc.revision }], reason, true);
 		session.doc = next;
 	}
 	/** The editor shows `bytes`, which are based on the version that `from` has now. */
@@ -80,7 +80,7 @@ export function liveStorage(cloud, sessions, session) {
 							pending: isPending,
 						},
 					},
-					LIVE_REASONS.received,
+					'Changes by others',
 				);
 				basis = file.eTag;
 				sessions.update();
@@ -111,22 +111,20 @@ export function liveStorage(cloud, sessions, session) {
 					);
 				}),
 		},
-		liveStatus: (status) => sessions.liveChanged(session, status, liveLabel(session.doc, status)),
+		liveStatus: (status) => sessions.liveChanged(session, status, liveLabel(cloud.label, status)),
 		/** A save the editor makes by itself. It asks nothing: the editor tells what went wrong. */
 		saveLive: (bytes, meta) =>
 			sessions.queue(session, async () => {
 				requireOpen();
-				if (cloudReadOnly(session.doc)) throw new Error('This connected document is read-only.');
+				if (await sessions.readOnly(session.doc))
+					throw new Error('This connected document is read-only.');
 				const name = await sessions.nameToSave(session, bytes);
 				requireOpen();
 				// A file is replaced by its id, so its type must not change. Save explains that.
 				if (extension(name) !== extension(session.doc.cloud.file.name))
 					throw new Error('The file format changed.');
 				// On this device first, so a failed upload or a closed tab loses nothing.
-				await commit(
-					{ name, bytes, cloud: { ...session.doc.cloud, pending: true } },
-					LIVE_REASONS.saved,
-				);
+				await commit({ name, bytes, cloud: { ...session.doc.cloud, pending: true } }, 'AutoSaved');
 				const from = connect();
 				const result = await from.storage.save(bytes, { ...meta, fileName: name });
 				if (result?.stored)
