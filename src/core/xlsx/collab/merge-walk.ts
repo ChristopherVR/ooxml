@@ -9,6 +9,7 @@ import type { MergeSide } from '../../text/merge-overlap';
 import { mergeCell } from './merge-cell';
 import { type Entries, parseKey } from './merge-entries';
 import { mergeNote } from './merge-notes';
+import { xmlTagAttributes, xmlTagSpans } from '../../xml/tags';
 import { isRecord } from './schema';
 
 /** Which versions changed an entry. */
@@ -18,14 +19,18 @@ export type Change = 'mine' | 'theirs' | 'same' | 'both';
 const NO_EDIT =
 	/^book\/(?:properties\.(?:modified|lastModifiedBy|application|appVersion|totalTime|revision|lastPrinted)|xml:(?:fileVersion|bookViews)|root:docProps\/thumbnail\b.*)$|^sheet\/[^/]+\/(?:props\/windowViews|kept\/source:sheetViews)$/u;
 
+const OFFICE = 'http://schemas.microsoft.com/office/';
+const isOfficeMarkup = (xml: string) =>
+	[...xmlTagSpans(xml)].some(({ tag }) =>
+		[...(xmlTagAttributes(tag.attributes) ?? [])].some(
+			([name, value]) => /^xmlns(?::|$)/u.test(name) && value.startsWith(OFFICE),
+		),
+	);
+
 /** An extension whose content is not from Office can mean anything, also for what others changed. */
 export function isUnknownExtension(key: string, values: readonly unknown[]): boolean {
 	if (!/^(?:sheet\/[^/]+\/ext\/|book\/ext:)/u.test(key)) return false;
-	return values.some(
-		(xml) =>
-			typeof xml === 'string' &&
-			!/xmlns(?::[\w.-]+)?\s*=\s*["']http:\/\/schemas\.microsoft\.com\/office\//u.test(xml),
-	);
+	return values.some((xml) => typeof xml === 'string' && !isOfficeMarkup(xml));
 }
 
 const POSITION = new Set(['selection', 'topLeft']);
