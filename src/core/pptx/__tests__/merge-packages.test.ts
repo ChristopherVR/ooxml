@@ -52,6 +52,26 @@ const settle = async (files: Files, side: MergeSide) => {
 	return merged(result);
 };
 
+/** Adds a copy of the text of the second slide after it, with the id 9000. */
+function addSlide(file: EditedFile): void {
+	const [entry, from] = [entries(file)[1]!, pathOf(file, entries(file)[1]!)];
+	const slide = file.doc(from).cloneNode(true) as Document;
+	for (const node of ['pic', 'graphicFrame', 'extLst'].flatMap((name) => named(slide, name)))
+		remove(node);
+	file.set('ppt/slides/slide99.xml', buildXml(slide));
+	file.set('ppt/slides/_rels/slide99.xml.rels', `<Relationships xmlns="${NS.rels}"/>`);
+	const layout = file.links(from, 'slideLayout')[0]!.path;
+	file.addLink('ppt/slides/slide99.xml', 'rId1', `${NS.r}/slideLayout`, `/${layout}`);
+	file.addType(
+		'ppt/slides/slide99.xml',
+		'application/vnd.openxmlformats-officedocument.presentationml.slide+xml',
+	);
+	file.addLink(SHOW, 'rId900', `${NS.r}/slide`, 'slides/slide99.xml');
+	const own = insertAfter(entry, entry.cloneNode(true) as Element);
+	own.setAttribute('id', '9000');
+	own.setAttributeNS(NS.r, 'r:id', 'rId900');
+}
+
 describe('merging whole presentations', () => {
 	it('keeps the right slides when removing one gave the others new part names', async () => {
 		const title = (file: EditedFile, at: number) =>
@@ -68,24 +88,7 @@ describe('merging whole presentations', () => {
 	it.each(['mine', 'theirs'] as const)(
 		'has every slide once when one version moved a slide past a new one: %s',
 		async (side) => {
-			const mine = await editFile(deck, (file) => {
-				const [entry, from] = [entries(file)[1]!, pathOf(file, entries(file)[1]!)];
-				const slide = file.doc(from).cloneNode(true) as Document;
-				for (const node of ['pic', 'graphicFrame', 'extLst'].flatMap((name) => named(slide, name)))
-					remove(node);
-				file.set('ppt/slides/slide99.xml', buildXml(slide));
-				file.set('ppt/slides/_rels/slide99.xml.rels', `<Relationships xmlns="${NS.rels}"/>`);
-				const layout = file.links(from, 'slideLayout')[0]!.path;
-				file.addLink('ppt/slides/slide99.xml', 'rId1', `${NS.r}/slideLayout`, `/${layout}`);
-				file.addType(
-					'ppt/slides/slide99.xml',
-					'application/vnd.openxmlformats-officedocument.presentationml.slide+xml',
-				);
-				file.addLink(SHOW, 'rId900', `${NS.r}/slide`, 'slides/slide99.xml');
-				const own = insertAfter(entry, entry.cloneNode(true) as Element);
-				own.setAttribute('id', '9000');
-				own.setAttributeNS(NS.r, 'r:id', 'rId900');
-			});
+			const mine = await editFile(deck, (file) => addSlide(file));
 			const theirs = await editFile(deck, (file) => {
 				insertAfter(entries(file)[2]!, entries(file)[1]!);
 			});
@@ -94,6 +97,23 @@ describe('merging whole presentations', () => {
 			expect(ids(result)).toEqual(ids(await EditedFile.open(side === 'mine' ? mine : theirs)));
 		},
 	);
+
+	it('gives a new slide an id that PowerPoint accepts when the last one is taken', async () => {
+		const base = await editFile(deck, (file) => {
+			for (const node of named(file.doc(SHOW), 'sldId'))
+				if (node.getAttribute('id') === '256') node.setAttribute('id', '2147483647');
+		});
+		const add = (text: string) =>
+			editFile(base, (file) => {
+				addSlide(file);
+				texts(file.doc('ppt/slides/slide99.xml'))[0]!.textContent = text;
+			});
+		const result = await settle([base, await add('mine'), await add('theirs')], 'mine');
+		const ids = entries(result).map((node) => Number(node.getAttribute('id')));
+		expect(ids).toHaveLength(entries(await EditedFile.open(base)).length + 2);
+		expect(new Set(ids).size).toBe(ids.length);
+		expect(Math.max(...ids)).toBe(2147483647);
+	});
 
 	it('takes a removed slide out of a custom show the other version made', async () => {
 		const mine = await editFile(deck, (file) => removeSlide(file, 1));

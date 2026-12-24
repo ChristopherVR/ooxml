@@ -92,13 +92,20 @@ export function settleSlideIds(graph: PartGraph): void {
 			}),
 		);
 		const taken = new Map([...entries[0]!, ...entries[1]!].map(({ id, logical }) => [id, logical]));
-		let next = Math.max(
-			isSlide ? FIRST_SLIDE : FIRST_MASTER,
-			...entries.flat().map(({ id }) => Number(id) || 0),
-		);
+		const first = isSlide ? FIRST_SLIDE : FIRST_MASTER;
+		const used = new Set(entries.flat().map(({ id }) => id));
+		let next = entries.flat().reduce((max, { id }) => Math.max(max, Number(id) || 0), first);
+		const free = () => {
+			// Slides have the lower half of the numbers and masters the upper one; a deck can use the last.
+			if (next >= (isSlide ? FIRST_MASTER : 2 * FIRST_MASTER) - 1) next = first;
+			do next++;
+			while (used.has(String(next)));
+			used.add(String(next));
+			return String(next);
+		};
 		const ids = new Map<string, string>();
 		for (const { id, logical } of entries[2]!)
-			if (taken.has(id) && taken.get(id) !== logical) ids.set(id, String(++next));
+			if (taken.has(id) && taken.get(id) !== logical) ids.set(id, free());
 		if (!ids.size) continue;
 		changeEach(graph, (element) => {
 			// A section, a zoom and a comment say which slide they are for by its id too.
