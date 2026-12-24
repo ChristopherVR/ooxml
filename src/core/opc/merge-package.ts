@@ -120,27 +120,32 @@ export class MergePackage {
 		this.#texts.set(path, text);
 		return text;
 	}
-	/** A digest of a part with everything only it leads to; `isShared` parts count by their name. */
-	digest(path: string, isShared: (path: string) => boolean, above: readonly string[] = []): string {
+	/**
+	 * A digest of a part with everything only it leads to; `isShared` parts count by their name. Each
+	 * part is read once, however many ways lead to it.
+	 */
+	digest(path: string, isShared: (path: string) => boolean): string {
 		const known = this.#known.get(path);
 		if (known) return known;
-		const own = this.#digests.of(this.bytes(path));
-		const links = this.links(path);
-		const digest = links.length
-			? digestText(
-					JSON.stringify([
-						own,
-						links.map((link) => [
-							link.id,
-							normalizeNamespaceUri(link.type),
-							link.path === undefined || isShared(link.path) || above.includes(link.path)
-								? link.target
-								: this.digest(link.path, isShared, [...above, path]),
-						]),
-					]),
-				)
-			: own;
-		if (!above.length) this.#known.set(path, digest);
+		const found = [path];
+		const places = new Map([[path, 0]]);
+		const placeOf = (link: PartLink): string | number => {
+			if (link.path === undefined || isShared(link.path)) return link.target;
+			if (!this.links(link.path).length) return this.#digests.of(this.bytes(link.path));
+			const place = places.get(link.path) ?? found.push(link.path) - 1;
+			places.set(link.path, place);
+			return place;
+		};
+		const facts: unknown[] = [];
+		for (const part of found)
+			facts.push([
+				this.#digests.of(this.bytes(part)),
+				this.links(part).map((link) => [link.id, normalizeNamespaceUri(link.type), placeOf(link)]),
+			]);
+		const digest = this.links(path).length
+			? digestText(JSON.stringify(facts))
+			: this.#digests.of(this.bytes(path));
+		this.#known.set(path, digest);
 		return digest;
 	}
 }
