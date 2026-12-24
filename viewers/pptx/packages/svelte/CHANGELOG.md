@@ -6,6 +6,52 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [5.23.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-svelte-viewer@5.23.0) - 2026-12-24
+
+### Features
+
+- **pptx:** Bring slides between Strict and Transitional decks ([58051fb](https://github.com/ChristopherVR/ooxml/commit/58051fb84e2de50df22e6a15615cabe8f390e9aa))
+- **pptx:** Bring slides of another slide size into a deck ([97e0b94](https://github.com/ChristopherVR/ooxml/commit/97e0b94054b431ba0c65d7121baff4c1205a9066))
+- **pptx:** Let reused slides take the theme of the deck ([d9b5d0e](https://github.com/ChristopherVR/ooxml/commit/d9b5d0e2e92a3e5e6e66cfaf80ea251b02dd33e4))
+- **pptx:** Draw TIFF pictures in SVG files made without a browser ([66bb39a](https://github.com/ChristopherVR/ooxml/commit/66bb39aee1e408765cff5e929255ccf9207c6777))
+- **pptx:** Draw pictures that fill text in SVG files ([1947690](https://github.com/ChristopherVR/ooxml/commit/19476908a98e2b084d88441fec55d8decade0398))
+- **pptx:** Export one slide as a presentation from the object model ([5530524](https://github.com/ChristopherVR/ooxml/commit/55305249922efc596f4291556cfa570c3500c3e9))
+- **pptx:** Format the whole selection from the home tab ([13ca067](https://github.com/ChristopherVR/ooxml/commit/13ca0679ec538f14c5c469e2138d41f54beb18c5))
+- **pptx:** Change text and zoom in notes page view ([8cb5dda](https://github.com/ChristopherVR/ooxml/commit/8cb5dda36d156f9fa9e3c7075a2842e028f42d8e))
+- **pptx:** Switch the text direction of table cells ([b2a21d5](https://github.com/ChristopherVR/ooxml/commit/b2a21d5c9792192a53bb25a8aec2c071f879dcb6))
+- **pptx:** Use the interface fonts of the viewer's own language ([b098e28](https://github.com/ChristopherVR/ooxml/commit/b098e28cd03efa9b9a2f90f77db74e6fdfcdc68d))
+- **pptx:** Copy, cut and paste the whole selection in every binding ([8c24d87](https://github.com/ChristopherVR/ooxml/commit/8c24d872a88f03a1d020100fd4d34bfc46722373))
+- **pptx:** Let the Paste button read what another application copied ([d7d7b7e](https://github.com/ChristopherVR/ooxml/commit/d7d7b7eb661591a7d15050530f1b21a07ed5971a))
+- **pptx:** Change a picture to an SVG, compress still GIF, WebP and BMP ([7ca0d1d](https://github.com/ChristopherVR/ooxml/commit/7ca0d1deefe568401726dd593eaa8c3c4452bf28))
+- **pptx:** Record audio from the microphone onto a slide ([4df88f9](https://github.com/ChristopherVR/ooxml/commit/4df88f9307420114cf8345b3428981db07c19a04))
+- **xlsx:** Keep turned, mirrored and cropped pictures in ods files ([5a9d75b](https://github.com/ChristopherVR/ooxml/commit/5a9d75b1a912ee7c70e364e0978ae91691fcc97e))
+- **xlsx:** Keep arrowheads, dashes and text spacing in ods files ([049b353](https://github.com/ChristopherVR/ooxml/commit/049b3531518711f5b896ceb9a89406a87823ec11))
+- **visio:** Compress and balance GIF and TIFF pictures ([9708a37](https://github.com/ChristopherVR/ooxml/commit/9708a37b896923bc4190dd7b88c1150601513890))
+- **chart:** Draw category levels in columns beside horizontal bars ([9ae8112](https://github.com/ChristopherVR/ooxml/commit/9ae81126bbc534ec7ce7e81672b300793b5d84cb))
+- **pptx:** Report conflicts when rebasing edits to existing shapes ([542c4b6](https://github.com/ChristopherVR/ooxml/commit/542c4b61711b80b177ffbf7ef5ec6d53fe543bed))
+
+### Bug Fixes
+
+- **pptx:** Leave the sound or video of a deleted clip out of the file ([e399298](https://github.com/ChristopherVR/ooxml/commit/e3992988d7b46c5be816aef94a7481d732a94e60))
+- **pptx:** Recolour GIF, BMP and TIFF slide backgrounds everywhere ([235f1dc](https://github.com/ChristopherVR/ooxml/commit/235f1dc5453a97cd849b59dea3e4158585643b09))
+- **pptx:** Keep format pane character fields to the selected words ([cfaee98](https://github.com/ChristopherVR/ooxml/commit/cfaee9846e4a88afd047e0847985fc0bc6858fe3))
+- **pptx:** Use the deck's light colour for diagrams in the Format pane ([7e82737](https://github.com/ChristopherVR/ooxml/commit/7e82737ea95df21481d6f9fc9171d1c97607edda))
+- **docx:** Leave deleted pictures out of the saved file ([62720a1](https://github.com/ChristopherVR/ooxml/commit/62720a197ffa0575e504bd942277de69b2b3f04d))
+- **opc:** Ask OCSP responders about certificates correctly ([b29baf1](https://github.com/ChristopherVR/ooxml/commit/b29baf1218aaaa4144d08dbacb5bf5f3c927eccd))
+- **opc:** Ask no responder without the certificate of the issuer ([8b967a7](https://github.com/ChristopherVR/ooxml/commit/8b967a7855f8938ca65545d0e611e84511c1a411))
+- **pptx:** Drop the slide links of SmartArt from an exported slide ([b15f0e2](https://github.com/ChristopherVR/ooxml/commit/b15f0e268dd9f22449060a89540d07c0f6715520))
+- **pptx:** Preserve peer edits between changes in a paragraph ([19a6cd6](https://github.com/ChristopherVR/ooxml/commit/19a6cd6b1d1268d5ac8dcef76ab7faff8b7f8ec4))
+- **pptx:** Verify native slide and shape IDs before checked rebases ([d85dacf](https://github.com/ChristopherVR/ooxml/commit/d85dacf9bc1c762d69ef99bdfbec9af0e0635e96))
+- **pptx:** Keep a rewritten sentence whole when a peer edits it ([a3a1652](https://github.com/ChristopherVR/ooxml/commit/a3a165271bd0fb8b98c237bf77913c4ff9449e3b))
+
+### Performance
+
+- Load the code of rare edits only when they need it ([c632fd0](https://github.com/ChristopherVR/ooxml/commit/c632fd04b115f2a1dea048680a4c396688154344))
+
+### Refactor
+
+- **pptx:** Move two text edit rules from the ui to the core ([0ee4186](https://github.com/ChristopherVR/ooxml/commit/0ee4186c5921e990e9ed203b9d6745039fc2e141))
+
 ## [5.22.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-svelte-viewer@5.22.0) - 2026-12-24
 
 ### Features

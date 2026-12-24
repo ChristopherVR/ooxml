@@ -6,6 +6,78 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.3.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@3.3.0) - 2026-12-24
+
+### Features
+
+- **pptx:** Bring slides between Strict and Transitional decks ([58051fb](https://github.com/ChristopherVR/ooxml/commit/58051fb84e2de50df22e6a15615cabe8f390e9aa))
+- **pptx:** Bring slides of another slide size into a deck ([97e0b94](https://github.com/ChristopherVR/ooxml/commit/97e0b94054b431ba0c65d7121baff4c1205a9066))
+- **pptx:** Let reused slides take the theme of the deck ([d9b5d0e](https://github.com/ChristopherVR/ooxml/commit/d9b5d0e2e92a3e5e6e66cfaf80ea251b02dd33e4))
+- **pptx:** Draw TIFF pictures in SVG files made without a browser ([66bb39a](https://github.com/ChristopherVR/ooxml/commit/66bb39aee1e408765cff5e929255ccf9207c6777))
+- **pptx:** Draw pictures that fill text in SVG files ([1947690](https://github.com/ChristopherVR/ooxml/commit/19476908a98e2b084d88441fec55d8decade0398))
+- **pptx:** Export one slide as a presentation from the object model ([5530524](https://github.com/ChristopherVR/ooxml/commit/55305249922efc596f4291556cfa570c3500c3e9))
+- **pptx:** Change text and zoom in notes page view ([8cb5dda](https://github.com/ChristopherVR/ooxml/commit/8cb5dda36d156f9fa9e3c7075a2842e028f42d8e))
+- **pptx:** Switch the text direction of table cells ([b2a21d5](https://github.com/ChristopherVR/ooxml/commit/b2a21d5c9792192a53bb25a8aec2c071f879dcb6))
+- **pptx:** Change a picture to an SVG, compress still GIF, WebP and BMP ([7ca0d1d](https://github.com/ChristopherVR/ooxml/commit/7ca0d1deefe568401726dd593eaa8c3c4452bf28))
+- **xlsx:** Print picture colour adjustments in the worksheet pdf ([d6e330c](https://github.com/ChristopherVR/ooxml/commit/d6e330c118e92089077961c057c802eade160a65))
+- **xlsx:** Print picture shapes, borders, shadows and glow in the pdf ([059d8cd](https://github.com/ChristopherVR/ooxml/commit/059d8cdfeb253a3bf79696e7b4358fed42719235))
+- **xlsx:** Keep turned, mirrored and cropped pictures in ods files ([5a9d75b](https://github.com/ChristopherVR/ooxml/commit/5a9d75b1a912ee7c70e364e0978ae91691fcc97e))
+- **xlsx:** Keep arrowheads, dashes and text spacing in ods files ([049b353](https://github.com/ChristopherVR/ooxml/commit/049b3531518711f5b896ceb9a89406a87823ec11))
+- **xlsx:** Apply the 3-d camera of a whole group of shapes ([d771902](https://github.com/ChristopherVR/ooxml/commit/d771902196c538afb95f81c2076b62b8d0479318))
+- **docx:** Paste copied shapes, text boxes and charts as themselves ([dbf24c5](https://github.com/ChristopherVR/ooxml/commit/dbf24c5a9d059e84cb946cbbcb001d5fcfd54c69))
+- **docx:** Format new comments and replies, with undo in the box ([40605c1](https://github.com/ChristopherVR/ooxml/commit/40605c1f635cee5d49a2c119a0c7b63ed0480822))
+- **docx:** Read and set legacy form fields from Word macros ([0c73356](https://github.com/ChristopherVR/ooxml/commit/0c7335684a4ffbfbe48e33f3375609587144c143))
+- **docx:** Update USERNAME, USERINITIALS and TEMPLATE fields ([25c97fe](https://github.com/ChristopherVR/ooxml/commit/25c97fe85d2406f811e27bf0415b127adf2812ce))
+- **visio:** Format the text typed next at the insertion point ([60f7468](https://github.com/ChristopherVR/ooxml/commit/60f74683a5a69e14d2ce5483d8ed79902f5cd3e1))
+- **visio:** Choose the columns when importing an org chart ([f9afec0](https://github.com/ChristopherVR/ooxml/commit/f9afec02bfccb1b9d01b8d6d2293a34729d98fd9))
+- **visio:** Protect the drawing with Protect Document ([302beda](https://github.com/ChristopherVR/ooxml/commit/302bedab3e4e004fddce163f9a9ef6683caa4c9d))
+- **pdf:** Fade gradient outlines by the opacity of each stop ([d37a2c1](https://github.com/ChristopherVR/ooxml/commit/d37a2c1c708850305f40241cebddb403d9b09c51))
+- **visio:** Compress and balance GIF and TIFF pictures ([9708a37](https://github.com/ChristopherVR/ooxml/commit/9708a37b896923bc4190dd7b88c1150601513890))
+- **visio:** Edit help, copyright and data texts in Shape Name ([567a425](https://github.com/ChristopherVR/ooxml/commit/567a42578af12c363eb5159b014efd36dcbfd2f3))
+- **ui:** Run UserForms with multi-line text boxes ([aa60bf6](https://github.com/ChristopherVR/ooxml/commit/aa60bf60b0b88c7248da2a075ecb49f0f2784c2a))
+- **docx:** Set line spacing, indents and flow options from macros ([3a0aeec](https://github.com/ChristopherVR/ooxml/commit/3a0aeec5da7228ce38e4f8763b78ad6835300640))
+- **chart:** Draw category levels in columns beside horizontal bars ([9ae8112](https://github.com/ChristopherVR/ooxml/commit/9ae81126bbc534ec7ce7e81672b300793b5d84cb))
+- **email:** Print EMF and WMF pictures of a message ([b419fae](https://github.com/ChristopherVR/ooxml/commit/b419faea138d03dd315e0cb71537ae2e03d09000))
+- **xlsx:** Let Range.Font read and change the runs of rich text ([41e2f45](https://github.com/ChristopherVR/ooxml/commit/41e2f45aa0fabeb82f4fbfa8781ba47d6ad19cf3))
+- **email:** Scale a reused SVG symbol to its view box ([ca20077](https://github.com/ChristopherVR/ooxml/commit/ca20077446c260c789df3c92e2c22f56cc1290fb))
+- **pptx:** Report conflicts when rebasing edits to existing shapes ([542c4b6](https://github.com/ChristopherVR/ooxml/commit/542c4b61711b80b177ffbf7ef5ec6d53fe543bed))
+
+### Bug Fixes
+
+- **pptx:** Leave the sound or video of a deleted clip out of the file ([e399298](https://github.com/ChristopherVR/ooxml/commit/e3992988d7b46c5be816aef94a7481d732a94e60))
+- **pptx:** Recolour GIF, BMP and TIFF slide backgrounds everywhere ([235f1dc](https://github.com/ChristopherVR/ooxml/commit/235f1dc5453a97cd849b59dea3e4158585643b09))
+- **xlsx:** Keep the proportions of quarter-turned worksheet shapes ([fdac2f0](https://github.com/ChristopherVR/ooxml/commit/fdac2f0c1491df1a5c0ac1fa53ef20a29c116912))
+- **xlsx:** Draw icon rules with a threshold on another sheet ([9f79bfa](https://github.com/ChristopherVR/ooxml/commit/9f79bfa783692310198f1146d33155445f89445d))
+- **docx:** Leave deleted pictures out of the saved file ([62720a1](https://github.com/ChristopherVR/ooxml/commit/62720a197ffa0575e504bd942277de69b2b3f04d))
+- **docx:** Keep linked pictures through cut, copy and move ([f75ae63](https://github.com/ChristopherVR/ooxml/commit/f75ae63a7867709b50a0fda1b2cbf0247c789141))
+- **opc:** Ask OCSP responders about certificates correctly ([b29baf1](https://github.com/ChristopherVR/ooxml/commit/b29baf1218aaaa4144d08dbacb5bf5f3c927eccd))
+- **visio:** Say when formulas keep formatting from changing ([273eeb9](https://github.com/ChristopherVR/ooxml/commit/273eeb94e3f9a7b757b8b60b57fc8a32fffb512d))
+- **visio:** Write new sections before the Data texts of a shape ([1415fc2](https://github.com/ChristopherVR/ooxml/commit/1415fc2090b0e587578be4806d101c09b1f5d7ad))
+- **docx:** Do not paste a drawing into a locked document ([7f2b179](https://github.com/ChristopherVR/ooxml/commit/7f2b1791721d75d06bed51c2b31036bdf81d8b8f))
+- **opc:** Ask no responder without the certificate of the issuer ([8b967a7](https://github.com/ChristopherVR/ooxml/commit/8b967a7855f8938ca65545d0e611e84511c1a411))
+- **pptx:** Drop the slide links of SmartArt from an exported slide ([b15f0e2](https://github.com/ChristopherVR/ooxml/commit/b15f0e268dd9f22449060a89540d07c0f6715520))
+- **vba:** Update the interpreter to 0.2.131 and close forms on Reset ([#1174](https://github.com/ChristopherVR/ooxml/issues/1174)) ([058fc82](https://github.com/ChristopherVR/ooxml/commit/058fc8208b8e460153e92f71ac7c2194f31feade))
+- **pptx:** Preserve peer edits between changes in a paragraph ([19a6cd6](https://github.com/ChristopherVR/ooxml/commit/19a6cd6b1d1268d5ac8dcef76ab7faff8b7f8ec4))
+- **pptx:** Verify native slide and shape IDs before checked rebases ([d85dacf](https://github.com/ChristopherVR/ooxml/commit/d85dacf9bc1c762d69ef99bdfbec9af0e0635e96))
+- **pptx:** Keep a rewritten sentence whole when a peer edits it ([a3a1652](https://github.com/ChristopherVR/ooxml/commit/a3a165271bd0fb8b98c237bf77913c4ff9449e3b))
+- **docx:** Draw nothing for hidden legacy shapes ([5b57442](https://github.com/ChristopherVR/ooxml/commit/5b57442704a1a3152a9719e4a40b91e6dbbeda3d))
+- **docx:** Break pages between the rows of a turned merged cell ([5a4ea1d](https://github.com/ChristopherVR/ooxml/commit/5a4ea1d7d91cf7fa3c5c9a13e814cd684e9e76ba))
+
+### Performance
+
+- **docx:** Load picture, crop, style and paste dialogs on demand ([0867311](https://github.com/ChristopherVR/ooxml/commit/0867311393bc124b35eecd93acb7d19b29103cfc))
+- **core:** Load the Basic library reader of macro runs on demand ([905ed07](https://github.com/ChristopherVR/ooxml/commit/905ed0754a9428afab97e53b6adccd9c98734efa))
+- Load the code of rare edits only when they need it ([c632fd0](https://github.com/ChristopherVR/ooxml/commit/c632fd04b115f2a1dea048680a4c396688154344))
+
+### Refactor
+
+- **pptx:** Move two text edit rules from the ui to the core ([0ee4186](https://github.com/ChristopherVR/ooxml/commit/0ee4186c5921e990e9ed203b9d6745039fc2e141))
+
+### Testing
+
+- **visio:** Record the protection parts in the public surface ([8b1794c](https://github.com/ChristopherVR/ooxml/commit/8b1794cc48cb11f0e37909ff137aebb0bafb7f38))
+- **xlsx:** List the new exports for turned shapes and pictures ([48b761e](https://github.com/ChristopherVR/ooxml/commit/48b761e92e51d0dc9733522f1907d993304eb267))
+
 ## [3.2.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@3.2.0) - 2026-12-24
 
 ### Features
