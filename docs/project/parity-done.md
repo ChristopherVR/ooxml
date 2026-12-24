@@ -8,6 +8,40 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ## Shared layer and every product
 
+- [x] **P1** Every overlap in a OneDrive save can be settled by choosing a version for it, in the Office
+      app and in the standalone Word, Excel, PowerPoint (all five bindings) and Visio editors. That
+      covers what used to leave only whole files: paragraphs one version split, joined or moved;
+      charts with their workbook, SmartArt, pictures and other objects; Excel tables, array formulas,
+      threaded comments, names, filters, rules, sheets, and inserted, deleted or sorted rows; every
+      part of a Visio drawing; slides, sheets, pages and shapes that one version removed; macros with
+      their signatures and ribbon, never mixed from two versions. Where small units do not fit
+      together, or there are more than 500, the merge offers larger ones, at last the whole document.
+      Every Word and PowerPoint merge, also an automatic one, checks that nothing refers to something
+      that is gone. Limits: only whole files can be chosen for a signed package, a file whose format
+      changed, a file that cannot be read, and an edited macro project that still carries the
+      signature of other code. A saved file does not record moves, so the merge recognises them by content.
+      How Office words its own choices is compared with ours from public documentation
+      ([OneDrive](../suite/onedrive-integration.md#choose-a-version-for-each-overlap)). Evidence:
+      `docx/merge-*.test.ts`, `pptx/__tests__/merge-*.test.ts`, `xlsx/collab/merge-*.test.ts`,
+      `visio/collab/merge-*.test.ts` (named cases and random edits), and 437 generated files opened in
+      Word, Excel, PowerPoint and Visio on 2026-12-24 without an error or a repair.
+
+- [x] **P2** The opt-in cards look (`data-office-look="cards"`, the suite's Simple view) is even across
+      the four editors. In PowerPoint every Format pane row shares two columns and one field size in all
+      five bindings. Word, Excel and Visio float their ribbon, panes, canvas or grid, formula bar and
+      tabs as the same cards. The default chrome is unchanged; the look is flat below 768px and keeps its
+      edges in forced colours. Evidence: `src/ui/src/look-editors.test.ts`, `cards-css.test.ts`,
+      `e2e/{pptx,docx,xlsx,visio}/cards-look.spec.ts`, `scripts/suite/suite-simple-view-check.mjs`.
+
+- [x] **P2** Japanese and Korean, in every product and in PowerPoint's animation, SmartArt layout, bevel,
+      material and camera names: every string was read and compared with the terms Microsoft publishes
+      (2026-12-24), and about 680 were corrected. A table of terms with their source pages is checked in
+      CI. Mail merge address and greeting blocks follow Japanese and Korean order, and PowerPoint dialogs
+      mounted outside the viewer keep the display language's fonts in all five bindings. Limit: no native
+      speaker has read the strings, and some names have no public source; both are recorded, with how to
+      suggest a correction, in [Japanese and Korean terms](../shared/japanese-korean-terms.md). Evidence:
+      `scripts/checks/japanese-korean-terms.test.mjs`.
+
 - [x] **P2** Home file search ignores surrounding whitespace, preserves spaces inside a filename, and
       returns to the full library for a whitespace-only query without rewriting the search box.
       Chromium: `e2e/a11y/office-file-search.spec.ts`.

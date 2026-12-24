@@ -32,50 +32,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ## Shared layer and every product
 
-- [ ] **P2** The opt-in cards look (`data-office-look="cards"`, the suite Simple view default) is
-      uneven. Since 2026-12-22 PowerPoint's side pane draws the inner cards of Vanilla and Vue
-      without a border, and rows of one caption and one text, number or list control line up in two
-      columns
-      (`cards-css.test.ts`, `e2e/pptx/cards-look.spec.ts`). Rows with a colour well, several
-      controls or a
-      stacked caption, and Angular's own row styles, keep their layout. (The lists of selects, the font picker and submenus take the look's menu
-      radius and shadow since 2026-12-22.) In Simple view Word, Excel and Visio also pick up the pill
-      status groups and 12px menus.
+- [ ] **P2** Word's ruler (`src/ui/src/docx`) is out of line with the page when a document has a
+      landscape section wider than the canvas.
 
-- [ ] **P2** Japanese and Korean outside PowerPoint: implemented and tested, not reviewed by native
-      speakers. The suite's language list and `SUPPORTED_OFFICE_LOCALES` offer them, and Word,
-      Excel, Visio, Teams, the SmartArt and equation strings, the shared options, the Share dialog and
-      the ChartEx options have both. The interface fonts follow the page's `lang` or the editor's own
-      language (`locale`; Visio's File > Options choice and PowerPoint's display language through
-      `data-office-language`). Still open: the native review (Excel's PivotTable captions, Word's
-      built-in style names and the salutations of a mail merge are written into or shown for
-      documents, so check them first), and a PowerPoint dialog that a binding mounts outside the
-      viewer's root still takes its CJK fonts from the page's `lang`.
-
-- [ ] **P2** PowerPoint's Japanese and Korean animation names, newer SmartArt layout names, and
-      bevel, material and 3-D camera presets still need review by native speakers.
-
-- [ ] **P1** Overlaps in OneDrive saves that cannot be decided safely (both versions changed the same
-      text or property, one removed what the other changed, both added at one place, or equal
-      items match in more than one way) go to the recovery dialog, which keeps both versions: save
-      a copy, keep mine as a file and open the latest, download either or all, or choose a version
-      for each overlap where all of them can be named
-      ([which ones](../suite/onedrive-integration.md#choose-a-version-for-each-overlap)). Still
-      whole-file only: every Visio overlap other than a shape's text; Excel tables, array formulas,
-      threaded comments, sheet and defined names, filters and conditional formats; changes inside a
-      SmartArt, chart or other opaque part; cells one version moved (inserted, deleted or sorted
-      rows) and paragraphs it split, joined or moved; more than 500 overlaps; and any file that mixes
-      one of these with the rest. The
-      File > Open connection of the standalone editors does not offer the choice yet, and how Office
-      words and orders its own conflict choices is unmeasured. A Word or
-      PowerPoint version that edits, adds, removes and moves unidentified paragraphs or runs at
-      once now combines with changes elsewhere (`src/core/xml/merge-sequence.ts`,
-      `xml/merge-three-way.test.ts`). An automatic merge does not look for references that lead
-      nowhere, such as a copied picture whose relationship the other version removed; a merge with
-      choices does. The built-in mergers keep custom ribbons, local ribbon
-      images and VBA changes together. Conflicting changes to these parts still require
-      version selection. Cross-application reopen and conflict recovery checks are pending.
-      See [concurrent save merging](../suite/onedrive-integration.md#automatically-combine-concurrent-edits-during-save).
+- [ ] **P2** In a forced colours mode the shapes on a PowerPoint slide lose their fill.
 
 - [ ] **P1** OneDrive collaboration with Microsoft Office lacks a live operation stream.
       [Concurrent save merging](../suite/onedrive-integration.md#automatically-combine-concurrent-edits-during-save)
