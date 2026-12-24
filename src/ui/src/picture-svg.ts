@@ -1,6 +1,7 @@
 /** An SVG picture beside its raster: Office keeps a PNG for the readers that draw no SVG. */
 
-const MAX_SIDE = 4096;
+/** A square of it is still within the pixels the picture editor takes (16 million). */
+const MAX_SIDE = 4000;
 
 /** `png` is drawn smaller for an SVG of a huge size; `width` and `height` are the SVG's own. */
 export async function rasterizeSvg(

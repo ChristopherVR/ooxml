@@ -98,6 +98,10 @@ function trimLinks(root: XmlElement, gone: ReadonlySet<string>): boolean {
 	return changed;
 }
 
+/** Parts that can hold a link to a slide or a custom show, SmartArt and drawings in charts included. */
+const LINKING_PART =
+	/^ppt\/(?:slides|slideLayouts|slideMasters|notesSlides|handoutMasters|diagrams|drawings)\/[^/]+\.xml$|\/presProps\.xml$/iu;
+
 /**
  * A copy of a presentation with one of its slides, for handing that slide on. Its masters, theme,
  * notes, comments, media, embedded fonts and table styles stay. Nothing of the other slides is left
@@ -177,8 +181,7 @@ export async function singleSlidePackage(
 		);
 		for (const id of gone) relationships.delete(id);
 		// A slide show of some slides, and a link or a zoom on any slide, layout or master.
-		if (/^ppt\/(?:slides|slideLayouts|slideMasters|notesSlides)\/|\/presProps\.xml$/iu.test(part))
-			await trimPart(zip, part, gone);
+		if (gone.size > 0 || LINKING_PART.test(part)) await trimPart(zip, part, gone);
 		if (relationships.size > 0) write(relationshipsPart, relationships);
 		reach(part, relationships.values());
 	}

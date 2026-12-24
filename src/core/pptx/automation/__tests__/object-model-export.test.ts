@@ -147,6 +147,32 @@ describe('singleSlidePackage', () => {
 		expect(await loose()).toEqual({ missing: [], unused: [] });
 	});
 
+	it('drops the links of SmartArt to other slides', async () => {
+		const zip = await JSZip.loadAsync(await richDeck());
+		const relsPart = 'ppt/slides/_rels/slide2.xml.rels';
+		const base = 'http://schemas.openxmlformats.org';
+		const rels = await zip.file(relsPart)!.async('string');
+		zip.file(
+			relsPart,
+			rels.replace(
+				'</Relationships>',
+				`<Relationship Id="rId90" Type="${base}/officeDocument/2006/relationships/diagramData" Target="../diagrams/data1.xml"/></Relationships>`,
+			),
+		);
+		zip.file(
+			'ppt/diagrams/data1.xml',
+			`<dgm:dataModel xmlns:dgm="${base}/drawingml/2006/diagram" xmlns:a="${base}/drawingml/2006/main" xmlns:r="${base}/officeDocument/2006/relationships"><a:hlinkClick r:id="rId1" action="ppaction://hlinksldjump"/></dgm:dataModel>`,
+		);
+		zip.file(
+			'ppt/diagrams/_rels/data1.xml.rels',
+			`<Relationships xmlns="${base}/package/2006/relationships"><Relationship Id="rId1" Type="${base}/officeDocument/2006/relationships/slide" Target="../slides/slide1.xml"/></Relationships>`,
+		);
+		const deck = await zip.generateAsync({ type: 'uint8array' });
+		const { names, text } = await open(await singleSlidePackage(deck, 1));
+		expect(await text('ppt/diagrams/data1.xml')).not.toContain('hlinkClick');
+		expect(names).not.toContain('ppt/slides/slide1.xml');
+	});
+
 	it('leaves sections, macros, ribbons, the show range and zooms out', async () => {
 		const { zip, text } = await open(await createTestPptxBytes(2));
 		const change = async (name: string, from: string | RegExp, to: string) => {
