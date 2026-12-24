@@ -1,6 +1,7 @@
 import { buildTitleBarState, registerPptxWebControls, resolveTitleBarStrip } from 'ooxml-ui/pptx';
 import type {
 	PptxUiTitleBarElement,
+	TitleBarLiveView,
 	TitleBarCommandSearchEvent,
 	TitleBarEvent,
 	ToolbarActionId,
@@ -40,6 +41,8 @@ export interface TitleBarDeps {
 	 * `pptx-viewer-shared/render/autosave-policy`.
 	 */
 	autosaveToggleAvailable?: boolean;
+	/** The live changes of the open file, which the switch governs too. */
+	getLive?(): TitleBarLiveView | undefined;
 	/** Flip autosave; returns the new enabled state the switch reflects. */
 	onToggleAutosave(): boolean;
 	save(): void;
@@ -76,6 +79,8 @@ export interface TitleBar {
 	setAutosaveEnabled(enabled: boolean): void;
 	/** Show another document's name (a file opened from a File > Open cloud place, or back). */
 	setFileName(fileName: string | undefined): void;
+	/** The live changes of the open file have another state. */
+	refreshLive(): void;
 	/** Re-render the Quick Access strip from the current options state. */
 	refreshQuickAccess(): void;
 	/**
@@ -129,6 +134,7 @@ export function createTitleBar(doc: Document, t: Translator, deps: TitleBarDeps)
 			autosaveState,
 			autosaveEnabled,
 			autosaveToggleAvailable: deps.autosaveToggleAvailable ?? true,
+			live: deps.getLive?.(),
 			canUndo: edit.canUndo,
 			canRedo: edit.canRedo,
 			undoLabel: edit.undoLabel,
@@ -195,6 +201,7 @@ export function createTitleBar(doc: Document, t: Translator, deps: TitleBarDeps)
 			fileName = next;
 			sync();
 		},
+		refreshLive: sync,
 		refreshQuickAccess: sync,
 		getQuickAccessElement: () => strip,
 		dockQuickAccessElement() {

@@ -175,6 +175,13 @@ export interface EditorOps {
 		assets: ProgressiveAssets,
 		parts?: LoadedParts & Partial<ViewerState>,
 	): void;
+	/** Bring every undo and redo step to another state of the file; no step of its own. */
+	rewriteHistory(map: (step: EditorSnapshot) => EditorSnapshot): void;
+	/**
+	 * Others changed the open file: show it, with this person's own edits. No undo step, and the
+	 * undo steps come along, so none of them takes back what others wrote.
+	 */
+	adoptVersion(version: AdoptedVersion): void;
 	/** Serialise and mark the document clean (`getContent`). */
 	save(format?: PptxSaveFormat): Promise<Uint8Array>;
 	/** Serialise without touching the dirty flag: File > Save decides once the bytes are stored. */
@@ -197,6 +204,15 @@ export interface EditorSnapshot {
 	customShows: PptxCustomShow[];
 	/** The theme's colour scheme, font scheme and name, so Undo takes a theme pick back too. */
 	theme?: HistoryTheme;
+}
+
+/** What a newer version of the open file changes in the store. */
+export interface AdoptedVersion {
+	state: Partial<ViewerState>;
+	step(snapshot: EditorSnapshot): EditorSnapshot;
+	/** Where the slide on screen is now. */
+	currentSlide: number;
+	hasElement(id: string): boolean;
 }
 
 /** The deck-wide store fields of an undo step that only the finished load delivers. */
@@ -671,6 +687,33 @@ export function createEditorOps(deps: EditorOpsDeps): EditorOps {
 				slides: rewrite(state.slides),
 				templateElementsBySlideId: { ...state.templateElementsBySlideId, ...assets.templates },
 			});
+		},
+
+		rewriteHistory(map) {
+			history.rewrite(map);
+			// The next snapshot must not reuse one from before.
+			lastSnapshotSource = undefined;
+			lastSnapshot = undefined;
+		},
+
+		adoptVersion({ state: patch, step, currentSlide, hasElement }) {
+			ops.rewriteHistory(step);
+			const state = store.get();
+			const ids = state.selectedElementIds.filter(hasElement);
+			const { selectedElementId } = state;
+			const primary =
+				selectedElementId !== null && hasElement(selectedElementId)
+					? selectedElementId
+					: (ids.at(-1) ?? null);
+			const selection =
+				primary === selectedElementId && ids.length === state.selectedElementIds.length
+					? {}
+					: selectionState(primary, ids);
+			store.set({ ...patch, ...selection, currentSlide });
+			// Another slide drops the selection, but this is the same slide at another place.
+			if (currentSlide !== state.currentSlide && primary !== null) {
+				select(primary, ids);
+			}
 		},
 
 		async serialize(format?: PptxSaveFormat) {

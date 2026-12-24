@@ -189,6 +189,16 @@ describe('saving', () => {
 		expect(editor.file.saves()).toBe(1);
 	});
 
+	it('stores an Undo, too', async () => {
+		const editor = await start();
+		const own = shapeText(editor.slides[0]!.elements[0]);
+		editor.edit(write(0, 0, 'Mine'));
+		await until(() => !editor.state.dirty);
+		editor.undo();
+		await until(() => !editor.state.dirty);
+		expect(texts(await readSlides(editor.file.stored()))[0]![0]).toBe(own);
+	});
+
 	it('keeps edits of a locked file, says so, and stores them later', async () => {
 		const editor = await start();
 		editor.file.lock(true);

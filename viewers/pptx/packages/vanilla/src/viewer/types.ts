@@ -24,7 +24,12 @@ import type {
 	RibbonAddInTab,
 	RibbonDisplayMode,
 } from 'ooxml-ui/pptx';
-import type { GoogleFontsOption, ListConversionScope, PptxLoadLimits } from 'ooxml-ui/pptx';
+import type {
+	GoogleFontsOption,
+	ListConversionScope,
+	LiveStatus,
+	PptxLoadLimits,
+} from 'ooxml-ui/pptx';
 import type { PptxAiConfig } from 'ooxml-ui/pptx/ai';
 import type { PptxAiAssistant } from 'ooxml-ui/pptx/ai/host';
 import type { LocaleCatalogEntry } from 'ooxml-ui/pptx/i18n';
@@ -121,6 +126,13 @@ export interface PptxViewerCallbacks {
 	 * decides whether to restore it, e.g. `viewer.loadFile(record.data)`.
 	 */
 	onAutosaveRecovery?: (record: AutosaveRecord) => void;
+	/**
+	 * Fired when the state of live changes changes: whether the open file is followed (`idle`,
+	 * `connecting`, `live`, `saving`, `offline`, `blocked`), whether there are unsaved edits, and
+	 * how many people have the file open where the storage tells. Only a storage with `live` starts
+	 * them; see {@link PptxViewerInstance.setLiveEnabled}.
+	 */
+	onLiveStatus?: (status: LiveStatus) => void;
 	/** Fired on every collaboration connection-status transition. */
 	onCollaborationStatus?: (status: ConnectionStatus) => void;
 	/** Fired with the serialised `.pptx` bytes after each recovery autosave snapshot is written. */

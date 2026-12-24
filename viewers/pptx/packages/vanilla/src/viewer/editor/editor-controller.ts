@@ -156,6 +156,12 @@ export interface EditorController {
 	hasActivePointerInteraction(): boolean;
 	/** See {@link EditorOps.absorbArrival}. */
 	absorbArrival: EditorOps['absorbArrival'];
+	/** See {@link EditorOps.adoptVersion}. */
+	adoptVersion: EditorOps['adoptVersion'];
+	/** See {@link EditorOps.rewriteHistory}. */
+	rewriteHistory: EditorOps['rewriteHistory'];
+	/** The deck as File > Save writes it; the document stays as unsaved as it is. */
+	serialize(): Promise<Uint8Array>;
 	/** (Re)wire listeners + overlay into the current chrome (after mount). */
 	attachChrome(): void;
 	detachChrome(): void;
@@ -909,6 +915,9 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 			}
 		},
 		absorbArrival: (rewrite, assets, parts) => ops.absorbArrival(rewrite, assets, parts),
+		adoptVersion: (version) => ops.adoptVersion(version),
+		rewriteHistory: (map) => ops.rewriteHistory(map),
+		serialize: () => ops.serialize(),
 		hasActivePointerInteraction: () =>
 			interactions.hasActivePointerInteraction() ||
 			drawMode.isActive() ||

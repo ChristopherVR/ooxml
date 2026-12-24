@@ -62,6 +62,8 @@ export interface AutosaveSessionDeps {
 	getDocument?: () => { filePath: string; fileName: string | undefined };
 	/** Host `storage` option: recovery snapshots go to its recovery methods when it has them. */
 	getStorage?: () => DocumentStorage | undefined;
+	/** Whether the storage of the open document has live changes, which the switch governs too. */
+	isLive?: () => boolean;
 	/** Protect-Presentation state, forwarded to the shared save decision. */
 	getSaveIntent(): DeckSaveIntent;
 	onStatus(status: AutosaveStatus): void;
@@ -84,12 +86,15 @@ export interface AutosaveSession {
 	isEnabled(): boolean;
 	/** The user's AutoSave preference, i.e. what the title-bar switch shows. */
 	isPreferred(): boolean;
+	/** The preference itself, whatever the host permits; it also governs live changes. */
+	getPreference(): boolean;
 	/** The full shared verdict (`active` / `toggleAvailable` / `reason`). */
 	getActivation(): AutosaveActivation;
 	/**
-	 * Apply the user's toggle. Returns whether it was applied: `false` when the
-	 * host forbade autosave (the switch is inert then, because a preference can
-	 * never exceed the policy) or when nothing changed.
+	 * Apply the user's toggle. Returns whether it did anything: `false` when nothing
+	 * changed, or when the host forbade autosave and the open file has no live
+	 * changes (the switch is inert then, because a preference can never exceed the
+	 * policy).
 	 */
 	setEnabled(enabled: boolean): boolean;
 	/** File > Options > Save AutoRecover cadence in ms (`undefined` = unset). */
@@ -98,9 +103,9 @@ export interface AutosaveSession {
 }
 
 export function createAutosaveSession(deps: AutosaveSessionDeps): AutosaveSession {
-	// The preference starts ON wherever the host permits autosave: crash
-	// recovery that is off by default is crash recovery nobody has.
-	let userEnabled = deps.hostAutosave ?? true;
+	// The preference starts ON: crash recovery that is off by default is crash
+	// recovery nobody has. The host's `autosave: false` is a ceiling over it.
+	let userEnabled = true;
 	let optionsIntervalSeconds: number | undefined;
 
 	const activation = (): AutosaveActivation =>
@@ -210,12 +215,17 @@ export function createAutosaveSession(deps: AutosaveSessionDeps): AutosaveSessio
 		noteInlineDraft: (draft) => controller.noteInlineDraft(draft),
 		isEnabled: () => controller.isEnabled(),
 		isPreferred: () => activation().toggleAvailable && userEnabled,
+		getPreference: () => userEnabled,
 		getActivation: activation,
 		setEnabled(enabled) {
-			if (!activation().toggleAvailable || userEnabled === enabled) {
+			if (userEnabled === enabled) {
 				return false;
 			}
 			userEnabled = enabled;
+			// Kept for live changes; no recovery copy depends on it while the host forbids those.
+			if (!activation().toggleAvailable) {
+				return deps.isLive?.() ?? false;
+			}
 			controller.refresh();
 			return true;
 		},

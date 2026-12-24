@@ -26,6 +26,7 @@ import type {
 	ResolvedCustomization,
 	RunProgramNotice,
 	ShowSlideArrival,
+	TitleBarLiveView,
 	ViewerOptionsStore,
 	ViewerQuickAccessOptions,
 	ViewerTheme,
@@ -120,6 +121,8 @@ export interface MountChromeDeps extends ChromeCallbackDeps {
 	 * back to the ceiling itself, which is on unless the host said `false`.
 	 */
 	isAutosaveSwitchOn?(): boolean;
+	/** The live changes of the open file as the title bar shows them. */
+	getLiveView?(): TitleBarLiveView | undefined;
 	/** Whether that switch can change anything (`autosave: false` makes it inert). */
 	isAutosaveToggleAvailable?(): boolean;
 	goToFirstSlide(): void;
@@ -261,6 +264,7 @@ export function mountChrome(deps: MountChromeDeps): ChromeLifecycle {
 			// forces the switch off (and inert) when it is explicitly `false`.
 			autosaveEnabled: deps.isAutosaveSwitchOn?.() ?? options.autosave !== false,
 			autosaveToggleAvailable: deps.isAutosaveToggleAvailable?.() ?? options.autosave !== false,
+			getLive: () => deps.getLiveView?.(),
 			onToggleAutosave: () => deps.toggleAutosave(),
 			save: () => deps.save(),
 			undo: () => deps.undo(),
@@ -943,6 +947,7 @@ export interface ChromeHost {
 	toggleAutosave(): boolean;
 	/** The AutoSave switch's state (the user preference within the host ceiling). */
 	isAutosaveSwitchOn(): boolean;
+	getLiveView(): TitleBarLiveView | undefined;
 	/** Whether the host permits that switch to change anything. */
 	isAutosaveToggleAvailable(): boolean;
 	downloadPptx(): Promise<void>;
@@ -1095,6 +1100,7 @@ export function buildMountChromeDeps(host: ChromeHost): MountChromeDeps {
 		redo: () => host.redo(),
 		toggleAutosave: () => host.toggleAutosave(),
 		isAutosaveSwitchOn: () => host.isAutosaveSwitchOn(),
+		getLiveView: () => host.getLiveView(),
 		isAutosaveToggleAvailable: () => host.isAutosaveToggleAvailable(),
 		startPresentationFromBeginning: () => {
 			host.goToSlide(host.firstShowSlideIndex());

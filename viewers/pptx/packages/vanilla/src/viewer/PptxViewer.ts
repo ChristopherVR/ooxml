@@ -58,6 +58,7 @@ import {
 	shouldDiscardAutosaveOnSuccessfulSave,
 	slideSpaceElement,
 	stepPresenterZoom,
+	titleBarLiveView,
 	subtitleSettingsFromOptions,
 	THEME_CATALOG,
 	withSaveFailureToast,
@@ -97,6 +98,7 @@ import type {
 	RibbonDisplayMode,
 	RunProgramNotice,
 	ThemeCatalogEntry,
+	TitleBarLiveView,
 	ViewerMode,
 	ViewerQuickAccessOptions,
 	ViewerTheme,
@@ -141,6 +143,7 @@ import { glyphOutlineFontCache } from './glyph-outline-cache';
 import { createViewerHostFonts } from './host-fonts';
 import type { Translator } from './i18n';
 import { createTranslator } from './i18n';
+import { createVanillaLiveDocument } from './live-document';
 import type { PptxViewerSource } from './load/source';
 import type { LoadingController, LoadOptions } from './loading-controller';
 import { createLoadingController } from './loading-controller';
@@ -241,6 +244,40 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	/** The progress of a save to the open document's storage, shown by the status bar. */
 	private readonly saveProgress = createSaveProgressController();
 	private unsubscribeSaveProgress: (() => void) | undefined;
+	/** What others store in the open file is shown as it arrives, when its storage has `live`. */
+	private readonly live = createVanillaLiveDocument({
+		getStore: () => this.store,
+		getEditor: () => this.editor,
+		getLoading: () => this.loading,
+		getLimits: () => this.options.limits,
+		root: () => this.lifecycle?.chrome.root ?? null,
+		view: () => {
+			const { created } = this.cloudDocument.getSnapshot();
+			const { storage, fileName } = this.openDocument();
+			const state = this.store.get();
+			return {
+				storage,
+				fileName,
+				isNew: created !== undefined,
+				isShared:
+					Boolean(this.options.collaboration) || this.getCollaborationStatus() !== 'disconnected',
+				isProtected: state.presentationPassword !== null || state.isPasswordProtected,
+				canEdit: state.editable,
+				isEnabled: this.sessions.getAutosavePreference(),
+			};
+		},
+		saved: () => {
+			this.store.set({ dirty: false });
+			this.discardRecoveryAfterHostSave();
+		},
+		isBusy: () => Boolean(this.presenterView),
+		documents: {
+			track: (serialize) => this.cloudDocument.track(serialize),
+			savedAs: (fileName) => this.documentSavedAs(fileName),
+		},
+		translate: (key) => this.t(key),
+		onStatus: (status) => this.options.onLiveStatus?.(status),
+	});
 	/** Repaints the charts drawn before the chart engine had loaded. */
 	private unsubscribeChartEngine: (() => void) | undefined;
 	lifecycle!: ChromeLifecycle;
@@ -634,7 +671,11 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		this.lifecycle.chrome.ribbon?.syncRibbonDisplay();
 		// The macro-format rows (File > Save As, the overflow menu) follow the open deck.
 		this.lifecycle.chrome.ribbon?.setHasMacros(this.store.get().hasMacros);
-		this.cloudDocument.subscribe(() => this.showSavedName());
+		this.cloudDocument.subscribe(() => {
+			this.showSavedName();
+			this.syncLive();
+		});
+		this.live.subscribe(() => this.lifecycle.chrome.titleBar?.refreshLive());
 		this.editor = createEditorController({
 			doc: this.doc,
 			store: this.store,
@@ -742,7 +783,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 				// The options model stores the user's PREFERENCE, so it is compared
 				// against the preference, not against what the host ceiling and the
 				// read-only gate currently allow to actually run.
-				isAutosaveEnabled: () => this.sessions?.isAutosavePreferred() ?? true,
+				isAutosaveEnabled: () => this.sessions?.getAutosavePreference() ?? true,
 				setAutosaveEnabled: (enabled) => this.setAutosaveEnabled(enabled),
 				// Re-read every time the debounce timer is armed, so an AutoRecover
 				// cadence change applies without rebuilding the viewer.
@@ -768,11 +809,11 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 					),
 				renderStage: () => this.renderer.renderStage(),
 			},
-			// Seed the AutoSave preference from the constructor option so persisted
-			// values (if any) override it. The default is ON: the host option is a
-			// policy CEILING, not the preference, so only `autosave: false` turns
-			// recovery snapshots off (see `render/autosave-policy` in shared).
-			{ initial: { save: { autoSave: options.autosave ?? true } } },
+			// The AutoSave preference starts ON, and persisted values override it. The
+			// host's `autosave` option is a policy CEILING, not the preference: `false`
+			// turns recovery snapshots off (see `render/autosave-policy` in shared) but
+			// not the live changes of the open file, which the preference governs too.
+			{ initial: { save: { autoSave: true } } },
 		);
 		this.slidePackageClipboard = createSlidePackageClipboard({
 			getCollaborationDoc: () => this.sessions.getExternalSessionDoc(),
@@ -1006,6 +1047,8 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			getTranslator: () => this.t,
 			getScale: () => this.renderer.effectiveScale(),
 			setEditable: (editable) => this.setEditable(editable),
+			isLive: () => this.live.isLive(),
+			onCollaborationStateChange: () => this.syncLive(),
 			onCollaborationReadOnlyChange: () => this.applyEditable(this.effectiveEditable()),
 			goToSlide: (index) => this.controls.goToSlide(index),
 			// Restoring a crash-recovery snapshot re-enters the normal load path,
@@ -1030,6 +1073,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			getHiddenActions: () => this.getChromeOptions().hiddenActions,
 			isShareAvailable: () => this.customization.isDialogAvailable('share'),
 		});
+		this.store.subscribe(() => this.syncLive());
 		// Host locks/defaults reach the options store before its first apply; a
 		// later customisation change rebuilds the chrome the way `setLocale` does.
 		this.customization.bind(this.optionsController.optionsStore, () => {
@@ -1284,6 +1328,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 
 	/** File > New, Open, Recent and the cloud places: whether to ask, and what still applies. */
 	private readonly replacement = createDeckReplacement({
+		live: this.live,
 		isDirty: () => this.store.get().dirty,
 		saves: this.saveProgress,
 		dialog: () => ({ t: this.t, host: this.lifecycle?.chrome.root }),
@@ -1296,14 +1341,17 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 				Boolean(this.options.collaboration) || this.getCollaborationStatus() !== 'disconnected',
 			documents: {
 				track: (serialize) => this.cloudDocument.track(serialize),
-				savedAs: (fileName) => {
-					const before = this.cloudDocument.getSnapshot().file;
-					this.cloudDocument.savedAs(fileName);
-					if (this.cloudDocument.getSnapshot().file !== before) this.applyCloudDocument();
-				},
+				savedAs: (fileName) => this.documentSavedAs(fileName),
 			},
 		},
 	});
+
+	/** The open file has this name now. */
+	private documentSavedAs(fileName: string): void {
+		const before = this.cloudDocument.getSnapshot().file;
+		this.cloudDocument.savedAs(fileName);
+		if (this.cloudDocument.getSnapshot().file !== before) this.applyCloudDocument();
+	}
 
 	/** A cloud place picked on the File page: asks first, which {@link openCloudFile} never does. */
 	private async openPickedCloudFile(file: CloudOpenedFile): Promise<void> {
@@ -1347,14 +1395,19 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 
 	/** The storage, edit right, name and recovery key of the open document (host's or cloud file's). */
 	private documentView(): CloudDocumentView {
+		const view = this.openDocument();
+		// Saves through it report their steps (upload, merge) to the status bar.
+		return view.storage ? { ...view, storage: this.saveProgress.wrap(view.storage) } : view;
+	}
+
+	/** The same with the storage as the host or the cloud place gave it: what live changes follow. */
+	private openDocument(): CloudDocumentView {
 		const { file, created } = this.cloudDocument.getSnapshot();
-		const view = resolveCloudDocumentView(
+		return resolveCloudDocumentView(
 			file,
 			{ storage: this.options.storage, canEdit: true, ...this.hostDocumentName() },
 			created,
 		);
-		// Saves through it report their steps (upload, merge) to the status bar.
-		return view.storage ? { ...view, storage: this.saveProgress.wrap(view.storage) } : view;
 	}
 
 	/** The open document's name, for the title bar (chrome rebuilds read it again). */
@@ -2515,7 +2568,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	 * exceed that policy, so the toggle is inert and the switch snaps back off.
 	 */
 	toggleAutosave(): boolean {
-		this.setAutosaveEnabled(!this.sessions.isAutosavePreferred());
+		this.setAutosaveEnabled(!this.isAutosaveSwitchOn());
 		return this.isAutosaveSwitchOn();
 	}
 
@@ -2535,7 +2588,20 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	 * still being constructed (the chrome mounts before them).
 	 */
 	isAutosaveSwitchOn = (): boolean =>
-		this.sessions?.isAutosavePreferred() ?? this.isAutosaveToggleAvailable();
+		(this.sessions && this.getLiveView()
+			? this.sessions.getAutosavePreference()
+			: this.sessions?.isAutosavePreferred()) ?? this.isAutosaveToggleAvailable();
+
+	/** The live changes of the open file as the title bar shows them; `undefined` without any. */
+	getLiveView = (): TitleBarLiveView | undefined =>
+		titleBarLiveView(this.live.getSnapshot(), this.store.get().dirty);
+
+	/** The state, the document or the room changed: start, stop or feed the live changes. */
+	private syncLive(): void {
+		if (this.sessions && !this.destroyed) {
+			this.live.sync();
+		}
+	}
 
 	/**
 	 * Live Quick Access Toolbar options for the title-bar strip.
@@ -2772,11 +2838,23 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 
 	setAutosaveEnabled(enabled: boolean): void {
 		this.sessions.setAutosaveEnabled(enabled);
+		if (this.live.isLive()) {
+			// Remembered like the other File > Options choices, which are applied again later.
+			this.optionsController?.notifyAutosaveEnabled(enabled);
+			this.syncLive();
+		}
 		// Reflect what the session actually accepted, not what was asked for.
 		this.lifecycle.chrome.titleBar?.setAutosaveEnabled(this.isAutosaveSwitchOn());
 	}
 
 	isAutosaveEnabled = (): boolean => this.sessions.isAutosaveEnabled();
+
+	/** Turns the live changes of the open file on or off, as the AutoSave switch does. */
+	setLiveEnabled = (isEnabled: boolean): void => {
+		if (this.live.isLive()) {
+			this.setAutosaveEnabled(isEnabled);
+		}
+	};
 
 	openBroadcast(): void {
 		if (this.customization.isDialogAvailable('broadcast')) {
@@ -2798,6 +2876,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		this.destroyed = true;
 		clearTimeout(this.chromeRebuildTimer);
 		this.stageRedraw.destroy();
+		this.live.dispose();
 		this.unsubscribeSaveProgress?.();
 		this.unsubscribeChartEngine?.();
 		this.slidePackageClipboard.dispose();

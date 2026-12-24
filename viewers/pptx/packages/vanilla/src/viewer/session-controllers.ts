@@ -45,6 +45,10 @@ export interface SessionControllersDeps {
 	getTranslator: () => Translator;
 	getScale: () => number;
 	setEditable: (editable: boolean) => void;
+	/** Whether the storage of the open document has live changes. */
+	isLive?: () => boolean;
+	/** A session started, stopped or changed its connection. */
+	onCollaborationStateChange?: () => void;
 	onCollaborationReadOnlyChange?: (readOnly: boolean) => void;
 	/** The viewer's dialog regions (host-replaced Share and Broadcast bodies). */
 	getRegions?: () => RegionSet | undefined;
@@ -125,6 +129,8 @@ export interface SessionControllers {
 	isAutosaveEnabled(): boolean;
 	/** The user's AutoSave preference, i.e. what the title-bar switch shows. */
 	isAutosavePreferred(): boolean;
+	/** The preference itself, whatever the host permits; it also governs live changes. */
+	getAutosavePreference(): boolean;
 	/** The full shared activation verdict (drives the title-bar switch state). */
 	getAutosaveActivation(): AutosaveActivation;
 	/** File > Options > Save > AutoRecover cadence, in milliseconds. */
@@ -194,6 +200,7 @@ export function createSessionControllers(deps: SessionControllersDeps): SessionC
 		getStorage: () => (deps.getDocument ? deps.getDocument().storage : options.storage),
 		// Threaded through only so the snapshot uses the shared save decision;
 		// a recovery snapshot stays plaintext whatever the protection state is.
+		...(deps.isLive ? { isLive: deps.isLive } : {}),
 		getSaveIntent: () => ({
 			password: deps.store.get().presentationPassword,
 			passwordProtected: deps.store.get().isPasswordProtected,
@@ -224,7 +231,10 @@ export function createSessionControllers(deps: SessionControllersDeps): SessionC
 			options.onCollaborationStatus?.(status);
 			notifyCollabUi?.(status);
 		},
-		onStateChange: (state) => options.onCollaborationChange?.(state),
+		onStateChange: (state) => {
+			options.onCollaborationChange?.(state);
+			deps.onCollaborationStateChange?.();
+		},
 	});
 
 	const startCollaboration = (config: CollaborationInput): Promise<void> =>
@@ -307,6 +317,7 @@ export function createSessionControllers(deps: SessionControllersDeps): SessionC
 		},
 		isAutosaveEnabled: () => autosave.isEnabled(),
 		isAutosavePreferred: () => autosave.isPreferred(),
+		getAutosavePreference: () => autosave.getPreference(),
 		getAutosaveActivation: () => autosave.getActivation(),
 		setAutosaveIntervalMs: (ms) => autosave.setOptionsIntervalMs(ms),
 		openBroadcast: () => collabUi.openBroadcast(),

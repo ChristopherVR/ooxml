@@ -179,6 +179,7 @@ export function createLiveDocumentController(host: LiveDocumentHost): LiveDocume
 	};
 
 	let seen = 0;
+	let wasDirty = false;
 	const controller: LiveDocumentController = {
 		getSnapshot: store.getSnapshot,
 		subscribe: store.subscribe,
@@ -195,6 +196,7 @@ export function createLiveDocumentController(host: LiveDocumentHost): LiveDocume
 			if (current && (current.live !== live || current.fileName !== view.fileName)) stop();
 			if (!current) {
 				seen = at;
+				wasDirty = isDirty;
 				return start(view, view.storage as LiveSessionOptions['storage']);
 			}
 			const { session } = current;
@@ -203,10 +205,11 @@ export function createLiveDocumentController(host: LiveDocumentHost): LiveDocume
 				current.isEnabled = view.isEnabled;
 				session.setEnabled(view.isEnabled);
 			}
-			if (at !== seen) {
-				seen = at;
-				if (isDirty) session.edited();
-			}
+			// A viewer may tell of the edit first and of the unsaved state after it.
+			const isEdit = isDirty && (at !== seen || !wasDirty);
+			seen = at;
+			wasDirty = isDirty;
+			if (isEdit) session.edited();
 		},
 		isLive: () => !!host.view().storage?.live,
 		attach(next) {

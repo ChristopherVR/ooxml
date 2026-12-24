@@ -20,6 +20,7 @@ import {
 import type {
 	CollabLoadOrigin,
 	IncompleteDeckCopy,
+	LiveDeckUpdate,
 	ProgressiveAssets,
 	ProgressiveDeckController,
 	ProgressiveRewrite,
@@ -133,6 +134,11 @@ export interface LoadingController {
 	 * token and the deck load alone, since this is not a new document.
 	 */
 	setHandler(next: PptxHandler, keepPrevious?: boolean): void;
+	/**
+	 * Take over the package of a newer version of the open file. The handler that was open is freed
+	 * by the live changes, and its Blob URLs stay valid for undo until the deck closes.
+	 */
+	adoptVersion(version: Pick<LiveDeckUpdate, 'handler' | 'blobUrls'>): void;
 	/** Invalidate any in-flight load so it discards its result on resolution. */
 	invalidate(): void;
 }
@@ -601,6 +607,12 @@ export function createLoadingController(deps: LoadingControllerDeps): LoadingCon
 				handler?.dispose();
 			}
 			handler = next;
+		},
+		adoptVersion(version) {
+			handler = version.handler;
+			blobUrls.push(...version.blobUrls);
+			// The bytes this deck was loaded from no longer describe it.
+			installedSource = undefined;
 		},
 		invalidate: () => {
 			loadToken++;

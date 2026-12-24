@@ -189,6 +189,8 @@ export async function liveEditor(bytes: Uint8Array, options: LiveEditorOptions =
 			templates: templates as Record<string, PptxElement[]>,
 			...(sections && { sections }),
 		};
+		// Some viewers tell of the edit first, and of the unsaved state after it.
+		live.sync();
 		state.dirty = true;
 		live.sync();
 	};
