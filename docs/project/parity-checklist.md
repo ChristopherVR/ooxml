@@ -32,13 +32,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ## Shared layer and every product
 
-- [ ] **P3** Rare cases of a combined OneDrive save (`src/core/{pptx,visio,docx,xlsx}`). Two are settled
+- [ ] **P3** Rare cases of a combined OneDrive save (`src/core/{pptx,visio}`). Two are settled
       without a question: when both versions move neighbouring slides across one PowerPoint section
       boundary in opposite directions, one of the section changes is dropped (the slides and their order
       stay right); when one version deletes an empty Visio page and its number goes to a new page, what the
-      other drew on the old page lands on the new one. Two only leave something extra: unused separator
-      notes when both add a Word document's first footnote, and a needless question when a program numbers
-      the relationships inside an Excel drawing anew.
+      other drew on the old page lands on the new one.
 
 - [ ] **P1** OneDrive collaboration with Microsoft Office lacks a live operation stream.
       [Concurrent save merging](../suite/onedrive-integration.md#automatically-combine-concurrent-edits-during-save)

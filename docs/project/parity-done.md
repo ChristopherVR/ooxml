@@ -8,6 +8,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ## Shared layer and every product
 
+- [x] **P3** Combined OneDrive saves no longer leave duplicate separator notes when both versions
+      add a Word document's first footnote (`src/core/docx/merge-entries.ts`), and no longer raise a
+      needless conflict when a program only renumbers relationships inside an Excel drawing
+      (`src/core/xlsx/collab/merge-roles.ts`). Evidence: `src/core/docx/merge-snapshots.test.ts` and
+      `src/core/xlsx/collab/merge-snapshots.test.ts`.
+
 - [x] **P2** Word's ruler (`src/ui/src/docx/ruler-sync.ts`, `styles/chrome-document.css`,
       `styles/print.css`) tracks the active section's page width and margins and centres inside the
       widest-page track in Print Layout so it stays aligned when a document has a landscape section

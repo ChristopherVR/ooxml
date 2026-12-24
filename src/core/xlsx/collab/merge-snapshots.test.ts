@@ -267,4 +267,70 @@ describe('saved workbook merge', () => {
 			(await mergeWorkbookSnapshots(base, await saveXlsx(local), await saveXlsx(remote))).status,
 		).toBe('unresolved');
 	});
+
+	it('does not raise a conflict when a version only renumbers relationships inside a drawing', async () => {
+		const { local: initial } = await branches();
+		const baseBytes = await saveXlsx(initial);
+		const zip = await JSZip.loadAsync(baseBytes);
+		// Attach a minimal drawing with a picture relationship to sheet1.
+		const sheet1 = await zip.file('xl/worksheets/sheet1.xml')!.async('string');
+		const withR = sheet1.includes('xmlns:r=')
+			? sheet1
+			: sheet1.replace(
+					'<worksheet ',
+					'<worksheet xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ',
+				);
+		zip.file(
+			'xl/worksheets/sheet1.xml',
+			withR.replace('</worksheet>', '<drawing r:id="rIdDraw1"/></worksheet>'),
+		);
+		zip.file(
+			'xl/worksheets/_rels/sheet1.xml.rels',
+			'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+				'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+				'<Relationship Id="rIdDraw1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/>' +
+				'</Relationships>',
+		);
+		const drawingXml = (relId: string) =>
+			'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+			'<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+			`<xdr:twoCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>` +
+			`<xdr:to><xdr:col>2</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>2</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>` +
+			`<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="Pic"/><xdr:cNvPicPr/></xdr:nvPicPr>` +
+			`<xdr:blipFill><a:blip r:embed="${relId}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>` +
+			`<xdr:spPr/></xdr:pic><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>`;
+		const drawingRels = (relId: string) =>
+			'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+			'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+			`<Relationship Id="${relId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image1.png"/>` +
+			'</Relationships>';
+		zip.file('xl/drawings/drawing1.xml', drawingXml('rId1'));
+		zip.file('xl/drawings/_rels/drawing1.xml.rels', drawingRels('rId1'));
+		zip.file('xl/media/image1.png', new Uint8Array([137, 80, 78, 71]));
+		const ct = await zip.file('[Content_Types].xml')!.async('string');
+		zip.file(
+			'[Content_Types].xml',
+			ct.replace(
+				'</Types>',
+				'<Default Extension="png" ContentType="image/png"/>' +
+					'<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/></Types>',
+			),
+		);
+		const base = await zip.generateAsync({ type: 'uint8array' });
+
+		// Local renumbers the drawing relationship rId1 -> rId9 without changing the picture.
+		const localZip = await JSZip.loadAsync(base);
+		localZip.file('xl/drawings/drawing1.xml', drawingXml('rId9'));
+		localZip.file('xl/drawings/_rels/drawing1.xml.rels', drawingRels('rId9'));
+		const localBytes = await localZip.generateAsync({ type: 'uint8array' });
+
+		// Remote renumbers the drawing relationship rId1 -> rId4 and edits a cell.
+		const remoteZip = await JSZip.loadAsync(base);
+		remoteZip.file('xl/drawings/drawing1.xml', drawingXml('rId4'));
+		remoteZip.file('xl/drawings/_rels/drawing1.xml.rels', drawingRels('rId4'));
+		const remoteBytes = await remoteZip.generateAsync({ type: 'uint8array' });
+
+		const result = await mergeWorkbookSnapshots(base, localBytes, remoteBytes);
+		expect(result.status).toBe('merged');
+	});
 });
