@@ -65,8 +65,12 @@ it('prints a merge across pages with one picture, not one per page', async () =>
 	expect(report.pages).toBeGreaterThan(1);
 	const pdf = await openPdf(bytes);
 	const heights = [];
-	for (let i = 0; i < report.pages; i++)
-		heights.push((await pdf.page(i, { images: true })).images?.[0]?.height ?? 0);
+	for (let i = 0; i < report.pages; i++) {
+		const image = (await pdf.page(i, { images: true })).images[0]!;
+		// The box is what the page's clip shows; `crop` says how much of the picture that is.
+		const { top, bottom } = image.crop ?? { top: 0, bottom: 0 };
+		heights.push(image.height / (1 - top - bottom));
+	}
 	// Every page places the same whole picture and clips it to its own part.
 	expect(new Set(heights.map(Math.round)).size).toBe(1);
 	expect(heights[0]).toBeGreaterThan(1000);

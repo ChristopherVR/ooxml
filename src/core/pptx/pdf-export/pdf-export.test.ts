@@ -149,17 +149,24 @@ it('maps the cropped source into the original picture frame', async () => {
 	expect(report.omitted).toEqual([]);
 	expect(page.images).toHaveLength(1);
 	const image = page.images[0]!;
-	expect(image).toMatchObject({ pixelWidth: 200, pixelHeight: 120 });
-	expect(image.x).toBeCloseTo(-60);
-	expect(image.y).toBeCloseTo(63.75);
-	expect(image.width).toBeCloseTo(1000);
-	expect(image.height).toBeCloseTo(281.25);
+	// The reader gives what the round frame leaves, in whole pixels of the source (5 pt wide here).
+	expect(Math.abs(image.x - 40)).toBeLessThanOrEqual(5.001);
+	expect(Math.abs(image.x + image.width - 440)).toBeLessThanOrEqual(5.001);
 
 	const document = await PdfDocument.open(bytes);
 	const stream = await document.resolve(document.pages[0]?.dict.get('Contents'));
 	if (!(stream instanceof PdfStream)) throw new Error('Expected the exported page content stream');
 	const content = new TextDecoder().decode(await document.streamBytes(stream));
 	expect(content).toContain('0 0 533.333333 300 re\nW n');
+	// The file holds the whole source, placed at x -60 pt and 1000 pt wide behind the frame.
+	expect(content).toContain(
+		'2.5 0 0 1.25 -133.333333 -75 cm\nq\n533.333333 0 0 -300 0 300 cm\n/Im0 Do',
+	);
+	const resources = await document.dict(document.pages[0]?.dict.get('Resources'));
+	const pictures = await document.dict(resources?.get('XObject'));
+	const source = await document.resolve(pictures?.get('Im0'));
+	if (!(source instanceof PdfStream)) throw new Error('Expected the exported picture');
+	expect([source.dict.get('Width'), source.dict.get('Height')]).toEqual([200, 120]);
 	expect(content).toMatch(/ c\n[^]*?W n\n/);
 });
 

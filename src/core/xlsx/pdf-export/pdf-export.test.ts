@@ -438,7 +438,8 @@ it('uses the embedded PNG resolution for Calc picture cropping', async () => {
 		expect(images).toHaveLength(1);
 		// The 81-unit image has 17 units cropped at left and 24 at right.
 		const fullWidth = printProfile === 'calc' ? (2116 * 72 * 81) / (2540 * 40) : 60 / 0.49;
-		expect(images[0]?.width).toBeCloseTo(fullWidth, 3);
+		const { left, right } = images[0]!.crop!;
+		expect(images[0]!.width / (1 - left - right)).toBeCloseTo(fullWidth, 3);
 	}
 });
 
