@@ -27,9 +27,9 @@ async function until(check: () => unknown): Promise<void> {
 		}
 	}
 }
-const box = (shapeId: string, text: string, x = 2): VisioEdit => ({
+const box = (shapeId: string, text: string, x = 2, pageId = '0'): VisioEdit => ({
 	type: 'create-rectangle',
-	pageId: '0',
+	pageId,
 	shapeId,
 	x,
 	y: Number(shapeId),
@@ -51,9 +51,17 @@ const move = (shapeId: string, x: number): VisioEdit => ({
 	y: 3,
 });
 const remove = (shapeId: string): VisioEdit => ({ type: 'delete-shape', pageId: '0', shapeId });
+const page = (name: string): VisioEdit => ({
+	type: 'insert-page',
+	pageId: '1',
+	afterPageId: '0',
+	name,
+});
 type Shapes = { shapes: { id: string; text?: { plainText: string } }[] };
 const shown = (document: unknown) =>
 	(document as { pages: Shapes[] }).pages[0]!.shapes.map(({ text }) => text?.plainText);
+const pagesIn = ({ pages }: Awaited<ReturnType<typeof parseVsdx>>) =>
+	pages.map(({ name, shapes }) => `${name}: ${shapes.map((s) => s.text.plainText.trim()).join()}`);
 const texts = async (bytes: Uint8Array) => shown(await parseVsdx(bytes));
 const change = async (bytes: Uint8Array, ...edits: VisioEdit[]) =>
 	(await editVsdx(bytes, edits)).bytes;
@@ -72,13 +80,13 @@ function mount() {
 	return viewer;
 }
 
-async function open({ canEdit = true, isLive = true, isTold = true } = {}) {
-	const base = await change(
-		await createVsdx(),
-		box('1', 'one'),
-		box('2', 'two'),
-		box('3', 'three'),
-	);
+async function open({
+	canEdit = true,
+	isLive = true,
+	isTold = true,
+	base = undefined as Uint8Array | undefined,
+} = {}) {
+	base ??= await change(await createVsdx(), box('1', 'one'), box('2', 'two'), box('3', 'three'));
 	const file = sharedFile('Plan.vsdx', 'vsdx', base, { isLive });
 	const metas: DocumentSaveMeta[] = [];
 	const { storage } = file.opened;
@@ -120,6 +128,7 @@ async function open({ canEdit = true, isLive = true, isTold = true } = {}) {
 		base,
 		edit: (...edits: VisioEdit[]) => controller.applyEdits(edits),
 		read: () => shown(element.document),
+		pages: () => pagesIn(controller.state.document!),
 		selected: () => controller.state.selectedShapes.map(({ id }) => id),
 		dirty: () => controller.state.edit.dirty,
 		remote: async (...edits: VisioEdit[]) =>
@@ -202,6 +211,51 @@ describe('<visio-viewer> with live changes', () => {
 		await at.controller.undo();
 		expect(at.read()).toEqual(['one', 'two', 'three', 'theirs']);
 		expect(at.selected()).toEqual([]);
+	});
+
+	it('stays on its own page when the version has another one with its number and name', async () => {
+		const at = await open();
+		await at.edit(page('Plan'));
+		at.controller.setPage(1);
+		await at.edit(box('1', 'mine', 2, '1'));
+		at.controller.selectShapes([{ id: '1', name: '', pageId: '1' }]);
+		const theirs = await change(at.file.stored(), page('Plan'));
+		at.file.changeRemotely(await change(theirs, box('1', 'theirs', 2, '1')));
+		await at.until(() =>
+			expect(at.pages()).toEqual(['Page-1: one,two,three', 'Plan.2: mine', 'Plan: theirs']),
+		);
+		const { document, pageIndex, selectedShapes } = at.controller.state;
+		expect(document!.pages[pageIndex]).toMatchObject({ id: '2', name: 'Plan.2' });
+		expect(selectedShapes).toMatchObject([{ id: '1', pageId: '2' }]);
+		await at.controller.undo();
+		expect(at.pages()).toEqual(['Page-1: one,two,three', 'Plan.2: ', 'Plan: theirs']);
+		await at.controller.undo();
+		expect(at.pages()).toEqual(['Page-1: one,two,three', 'Plan: theirs']);
+		await at.controller.redo();
+		await at.controller.redo();
+		expect(at.pages().sort()).toEqual(['Page-1: one,two,three', 'Plan.2: mine', 'Plan: theirs']);
+		await at.until(() => expect(at.dirty()).toBe(false));
+		expect(pagesIn(await parseVsdx(at.file.stored())).sort()).toEqual(at.pages().sort());
+	});
+
+	it('does not take a new page for the deleted one whose number it has', async () => {
+		const start = await change(
+			await change(await createVsdx(), page('Plan')),
+			box('1', 'old', 2, '1'),
+		);
+		const at = await open({ base: await change(start, box('1', 'one')) });
+		await at.edit(write('1', 'mine'));
+		at.controller.setPage(1);
+		at.controller.selectShapes([{ id: '1', name: '', pageId: '1' }]);
+		let theirs = await change(at.file.stored(), { type: 'delete-page', pageId: '1' });
+		theirs = await change(theirs, page('Costs'));
+		at.file.changeRemotely(await change(theirs, box('1', 'new', 5, '1')));
+		await at.until(() => expect(at.pages()).toEqual(['Page-1: mine', 'Costs: new']));
+		expect(at.selected()).toEqual([]);
+		await at.controller.undo();
+		expect(at.pages()).toEqual(['Page-1: one', 'Costs: new']);
+		await at.controller.redo();
+		expect(at.pages()).toEqual(['Page-1: mine', 'Costs: new']);
 	});
 
 	it('loses no edit that is made while a version is on its way', async () => {
