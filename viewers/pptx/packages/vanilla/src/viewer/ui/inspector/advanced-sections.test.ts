@@ -30,6 +30,25 @@ describe('advanced inspector sections', () => {
 		expect(changes.at(-1)?.series[0].color).toBe('#ff0000');
 	});
 
+	it('reads the length of a clip without making an edit', () => {
+		const setMediaProperties = vi.fn();
+		const section = createMediaSection(
+			document,
+			createTranslator(),
+			() => document.createElement('div'),
+			{ setMediaProperties } as unknown as InspectorHandlers,
+		);
+		const media = { type: 'media', id: 'm1', mediaType: 'audio' } as MediaPptxElement;
+		section.update({ isMedia: true, media } as InspectorState);
+		const preview = section.el.querySelector('video')!;
+		Object.defineProperty(preview, 'duration', { value: 3 });
+		preview.dispatchEvent(new Event('loadedmetadata'));
+
+		expect(setMediaProperties).not.toHaveBeenCalled();
+		expect(media.metadata?.duration).toBe(3);
+		expect(section.el.querySelector('output')?.textContent).toContain('3s');
+	});
+
 	it('authors media bookmarks and captions', () => {
 		const setMediaProperties = vi.fn();
 		const handlers = { setMediaProperties } as unknown as InspectorHandlers;

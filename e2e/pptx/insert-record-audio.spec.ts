@@ -2,6 +2,7 @@
 import { expect, test } from '@playwright/test';
 
 import { loadDeck, ribbonTab, slideElements } from './support/deck';
+import { pressShortcut } from './support/keyboard';
 
 test.use({ viewport: { width: 1600, height: 900 } });
 
@@ -53,6 +54,6 @@ test('records the microphone into an audio object, one Undo step', async ({ page
 	expect(sound!.seconds).toBeLessThan(20);
 	expect(sound!.loudest).toBeGreaterThan(0.1);
 
-	await page.keyboard.press('ControlOrMeta+z');
+	await pressShortcut(page, 'ControlOrMeta+z');
 	await expect(slideElements(page)).toHaveCount(before);
 });
