@@ -5,6 +5,7 @@ import {
 	type OfficeMessageDialogResult,
 	type OfficeMessageDialogTone,
 } from './message-dialog';
+import { displayLanguageFor, setDisplayLanguage } from '../language-scope';
 
 /**
  * Where to mount a dialog so it inherits the host's tokens: an element (the dialog goes into its own
@@ -109,6 +110,8 @@ function show<R>(request: QueuedMessageDialog<R>, settle: (value: R) => void): v
 	const dialog = createDialog(parent, request.tag);
 	if (!dialog) return settle(request.fallback);
 	request.configure(dialog);
+	// The dialog may be outside the editor that asks, so it names the language its fonts follow.
+	setDisplayLanguage(displayLanguageFor(request.host, dialog.ownerDocument), dialog);
 	const { resultEvent } = dialog.constructor as typeof OfficeUiMessageDialog;
 	const close = (value: R): void => {
 		dialog.removeEventListener(resultEvent, onResult);

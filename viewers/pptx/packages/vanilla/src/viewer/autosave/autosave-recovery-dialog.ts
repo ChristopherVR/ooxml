@@ -2,6 +2,7 @@ import type { AutosaveRecoveryPrompt } from 'ooxml-ui/pptx';
 
 import type { Translator } from '../i18n';
 import { appendDialogFooter } from '../ui/dialog-footer';
+import { mountPortal } from '../ui/portal';
 
 /**
  * The crash-recovery prompt.
@@ -116,7 +117,7 @@ export function openAutosaveRecoveryDialog(
 
 		dialog.append(header, body, footer);
 		backdrop.append(dialog);
-		doc.body.append(backdrop);
+		mountPortal(doc, t, backdrop);
 		queueMicrotask(() => actions.focusAction('restore'));
 	});
 }

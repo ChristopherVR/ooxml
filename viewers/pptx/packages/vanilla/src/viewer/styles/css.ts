@@ -77,6 +77,10 @@ const CHROME_CSS = `
 	 * below whatever the host page stacks above the viewer (a drawer, a dialog). */
 	isolation: isolate;
 }
+.pptxv-parity-backdrop, .pptxv-parity-dialog, .pptxv-modal-backdrop, .pptxv-info-overlay {
+	/* These hang off the page, so they take the viewer's interface font themselves. */
+	font-family: var(--_pptx-font, system-ui, sans-serif);
+}
 .pptxv *, .pptxv *::before, .pptxv *::after { box-sizing: border-box; }
 .pptxv:focus { outline: none; }
 .pptxv:focus-visible { outline: 2px solid var(--pptx-ring); outline-offset: -2px; }
@@ -883,6 +887,6 @@ ${EDITOR_CHROME_CSS}`;
 	// one of its exports in the bundle.
 	return withOfficeThemeCss(
 		css,
-		'.pptxv, .pptxv-inspector, .pptxv-parity-backdrop, .pptxv-parity-dialog, .pptxv-modal-backdrop',
+		'.pptxv, .pptxv-inspector, .pptxv-parity-backdrop, .pptxv-parity-dialog, .pptxv-modal-backdrop, .pptxv-info-overlay',
 	);
 }

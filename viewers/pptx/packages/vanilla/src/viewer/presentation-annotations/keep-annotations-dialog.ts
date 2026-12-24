@@ -1,5 +1,6 @@
 import type { Translator } from '../i18n';
 import { appendDialogFooter } from '../ui/dialog-footer';
+import { mountPortal } from '../ui/portal';
 
 export type KeepAnnotationsChoice = 'keep' | 'discard';
 
@@ -49,7 +50,7 @@ export function promptKeepAnnotations(
 		);
 		dialog.append(title, body, footer);
 		backdrop.append(dialog);
-		doc.body.append(backdrop);
+		mountPortal(doc, t, backdrop);
 		queueMicrotask(() => actions.focusAction('keep'));
 	});
 }

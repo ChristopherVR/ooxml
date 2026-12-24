@@ -12,6 +12,7 @@ import { createEl } from '../render';
 import { appendDialogFooter } from './dialog-footer';
 import { ownOverlay } from './overlay-owner';
 import type { OverlayOwner } from './overlay-owner';
+import { mountPortal } from './portal';
 
 export interface DocumentPropertiesDialogOptions {
 	slides: readonly PptxSlide[];
@@ -262,6 +263,6 @@ export function openDocumentPropertiesDialog(
 	dialog.append(header, tabs, body, footer);
 	overlay.append(scrim, dialog);
 	render();
-	doc.body.appendChild(overlay);
+	mountPortal(doc, t, overlay);
 	return overlay;
 }

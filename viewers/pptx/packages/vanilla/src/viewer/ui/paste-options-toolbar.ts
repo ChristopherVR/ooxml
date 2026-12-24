@@ -18,6 +18,7 @@ import type {
 
 import type { Translator } from '../i18n';
 import type { Store, ViewerState } from '../state';
+import { mountPortal } from './portal';
 
 export interface PasteOptionsToolbarDeps {
 	doc: Document;
@@ -77,7 +78,7 @@ export function mountPasteOptionsToolbar(deps: PasteOptionsToolbarDeps): PasteOp
 			onChoose((event as PasteOptionsRequestEvent).detail.format),
 		);
 		el.addEventListener('paste-options-dismiss', dismiss);
-		doc.body.appendChild(el);
+		mountPortal(doc, getTranslator(), el);
 		toolbar = el;
 	}
 

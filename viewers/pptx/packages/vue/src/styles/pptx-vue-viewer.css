@@ -78,6 +78,12 @@
 	font-family: var(--pptx-font, var(--office-font, system-ui, sans-serif));
 }
 
+/* The roots teleported to the page (dialogs, menus, the slide show) take the same interface font;
+ * `data-office-language` on them picks the Japanese, Korean or Chinese faces. */
+[data-pptx-scope][data-office-language] {
+	font-family: var(--pptx-font, var(--office-font, system-ui, sans-serif));
+}
+
 /* ── States ─────────────────────────────────────────────────────────── */
 .pptx-vue-state {
 	display: flex;

@@ -33,6 +33,9 @@ export interface ContextMenuItem {
 import { CONTEXT_MENU_PRESENTATION_LAYER } from 'ooxml-ui/pptx';
 import type { ContextMenuViewItem, ContextMenuViewState } from 'ooxml-ui/pptx';
 import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
+
+const { locale } = useI18n();
 
 const props = defineProps<{
 	open: boolean;
@@ -119,7 +122,12 @@ function onRequest(event: Event): void {
 			the page takes the viewer's base text, which would override the typography the menu's
 			own `:host` styles set.
 		-->
-		<div v-if="open && rows.length > 0" class="contents" data-pptx-scope>
+		<div
+			v-if="open && rows.length > 0"
+			class="contents"
+			data-pptx-scope
+			:data-office-language="locale"
+		>
 			<pptx-ui-context-menu
 				:state.prop="state"
 				@menu-request="onRequest"

@@ -15,6 +15,7 @@ import {
 	optionsBlockSlot,
 	optionsPaneSlot,
 	registerPptxWebControls,
+	setDisplayLanguage,
 } from 'ooxml-ui/pptx';
 import type { PptxAiChatStore } from 'ooxml-ui/pptx/ai';
 import type { LocaleCatalogEntry } from 'ooxml-ui/pptx/i18n';
@@ -233,7 +234,9 @@ export function openSettingsDialog(
 		},
 		category,
 	);
-	const sync = (): void =>
+	const sync = (): void => {
+		// The dialog is on the page, not in the viewer, and the language can change in it.
+		setDisplayLanguage(selectedLocaleCode, dialog);
 		binding.sync({
 			options: store.getOptions(),
 			t,
@@ -242,6 +245,7 @@ export function openSettingsDialog(
 			aiEnabled: deps.aiEnabled === true,
 			regionContext: support?.buildContext('dialog.options', close) ?? null,
 		});
+	};
 	// Live re-render on any store commit (a control edit, reset, or an external change).
 	const unsubscribe = store.subscribe(() => {
 		if (!dialog.isConnected) {

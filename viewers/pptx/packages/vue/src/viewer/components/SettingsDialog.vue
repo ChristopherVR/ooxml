@@ -151,7 +151,7 @@ function resetQuickAccess(): void {
 <template>
 	<Teleport to="body">
 		<!-- The scope marker sits on a box-less wrapper, not on the shared dialog (see ContextMenu). -->
-		<div v-if="open" class="contents" data-pptx-scope>
+		<div v-if="open" class="contents" data-pptx-scope :data-office-language="locale">
 			<pptx-ui-options-dialog ref="dialog">
 				<template v-if="category === 'general'">
 					<div :slot="optionsBlockSlot('themePicker')" class="mt-2">

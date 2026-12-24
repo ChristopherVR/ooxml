@@ -3,6 +3,7 @@ import type { DialogFooterAction } from 'ooxml-ui/pptx';
 import type { Translator } from '../../i18n';
 import { createEl } from '../../render';
 import { appendDialogFooter } from '../../ui/dialog-footer';
+import { mountPortal } from '../../ui/portal';
 import type { RegionSet } from '../../ui/region-set';
 import type { BroadcastConfig, BroadcastDefaults } from '../broadcast-helpers';
 import {
@@ -58,7 +59,7 @@ export function createBroadcastDialog(
 		themeHost,
 		...(getRegions && { region: { regions: getRegions, id: 'dialog.broadcast' as const } }),
 	});
-	doc.body.appendChild(modal.el);
+	mountPortal(doc, t, modal.el);
 
 	const idleView = createEl(doc, 'div', 'pptxv-modal-section');
 	const idleDesc = createEl(doc, 'p', 'pptxv-modal-desc');

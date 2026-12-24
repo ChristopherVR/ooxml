@@ -16,7 +16,11 @@ import { keyToLabel, translationsEn } from './translations-en';
  */
 
 /** Translate a dotted `pptx.*` key with optional `{{param}}` interpolation. */
-export type Translator = (key: string, params?: Record<string, string | number>) => string;
+export interface Translator {
+	(key: string, params?: Record<string, string | number>): string;
+	/** The display language it translates to, for overlays mounted outside the viewer. */
+	readonly language?: string;
+}
 
 /** Locale to flat `key: message` dictionary map supplied by the host. */
 export type TranslationMessages = Record<string, Record<string, string>>;
@@ -29,9 +33,13 @@ export function createTranslator(locale = 'en', messages?: TranslationMessages):
 	const active = messages?.[locale]
 		? locale
 		: normalizeLocale(locale, Object.keys(messages ?? {}), 'en');
-	return createMessageTranslator(
+	const translate = createMessageTranslator(
 		messages?.[active],
 		[active !== 'en' ? messages?.en : undefined, translationsEn],
 		{ placeholder: 'double', missing: keyToLabel },
+	);
+	return Object.assign(
+		(key: string, params?: Record<string, string | number>) => translate(key, params),
+		{ language: locale },
 	);
 }

@@ -58,7 +58,7 @@ const emit = defineEmits<{
 	(e: 'close'): void;
 }>();
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const region = useRegion(() => props.region);
 const regionContext = computed(() => region.context(requestClose));
@@ -137,6 +137,7 @@ onMounted(() => document.addEventListener('keydown', onDocumentKeydown));
 		<div
 			v-if="open"
 			data-pptx-scope
+			:data-office-language="locale"
 			class="pptx-vue-modal-backdrop fixed inset-0 z-[1000] flex items-center justify-center bg-black/50"
 			@click="onBackdropClick"
 		>

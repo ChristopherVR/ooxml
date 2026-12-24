@@ -13,7 +13,9 @@ import path from 'node:path';
 
 import { mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
+import { nextTick } from 'vue';
 
+import { pageOverlaysIn } from '../../../../../scripts/page-overlays.mjs';
 import {
 	findScopedCustomElements,
 	scopedCustomElementsIn,
@@ -82,6 +84,40 @@ describe('teleported viewer surfaces keep the scoped reset', () => {
 		for (const { file, tag } of roots) {
 			expect(`${file}: ${tag}`).toContain('data-pptx-scope');
 		}
+	});
+
+	it('names the display language on every teleported root, for the interface fonts', () => {
+		const files = vueFiles(viewerDir).map((file) => ({ file, text: readFileSync(file, 'utf8') }));
+		const roots = files.flatMap(({ text }) => teleportedRoots(text));
+		expect(roots.length).toBeGreaterThanOrEqual(6);
+		for (const tag of roots) {
+			expect(tag).toContain(':data-office-language="locale"');
+		}
+		const css = readFileSync(path.join(viewerDir, '../styles/pptx-vue-viewer.css'), 'utf8');
+		expect(css).toMatch(
+			/\[data-pptx-scope\]\[data-office-language\] \{\s*font-family: var\(--pptx-font, var\(--office-font/u,
+		);
+		// A Teleport is the only way out of the viewer root.
+		expect(
+			pageOverlaysIn(path.resolve(viewerDir, '..')).filter(
+				(entry) => !entry.endsWith('.vue: body'),
+			),
+		).toStrictEqual([]);
+	});
+
+	it('follows a language change in an open modal dialog', async () => {
+		const wrapper = mount(ModalDialog, {
+			props: { open: true, title: 'x' },
+			attachTo: document.body,
+		});
+		const root = () => document.body.querySelector<HTMLElement>('.pptx-vue-modal-backdrop');
+		const i18n = (wrapper.vm as unknown as { $i18n: { locale: string } }).$i18n;
+		i18n.locale = 'ja';
+		await nextTick();
+		expect(root()?.dataset.officeLanguage).toBe('ja');
+		i18n.locale = 'en';
+		await nextTick();
+		expect(root()?.dataset.officeLanguage).toBe('en');
 	});
 
 	it('replaces the global Tailwind preflight with the viewer-scoped one', () => {

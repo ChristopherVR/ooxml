@@ -20,7 +20,7 @@ import { useI18n } from 'vue-i18n';
 import { GALLERY_THEME_PRESETS } from './theme-gallery-presets';
 import ThemeThumbnail from './ThemeThumbnail.vue';
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const props = withDefaults(
 	defineProps<{ open: boolean; activeName?: string; canEdit?: boolean }>(),
@@ -58,13 +58,18 @@ function handleApply(): void {
 			<button
 				type="button"
 				data-pptx-scope
+				:data-office-language="locale"
 				class="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm"
 				:aria-label="t('pptx.common.close')"
 				@click="emit('close')"
 			/>
 
 			<!-- Modal -->
-			<div data-pptx-scope class="fixed inset-0 z-[101] flex items-center justify-center p-4">
+			<div
+				data-pptx-scope
+				:data-office-language="locale"
+				class="fixed inset-0 z-[101] flex items-center justify-center p-4"
+			>
 				<div
 					class="bg-background border border-border rounded-xl shadow-2xl max-w-5xl w-full max-h-[90vh] flex flex-col"
 					role="dialog"

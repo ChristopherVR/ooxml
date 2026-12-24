@@ -10,10 +10,28 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { findPageOverlays, pageOverlaysIn } from '../../../../scripts/page-overlays.mjs';
 import {
 	findScopedCustomElements,
 	scopedCustomElementsIn,
 } from '../../../../scripts/scope-marker-tags.mjs';
+
+describe('react overlays', () => {
+	it('mount every overlay inside the viewer root, which names the display language', () => {
+		// Outside it a dialog would lose `data-office-language`, and with it the fonts of
+		// Japanese, Korean and Chinese (`CJK_UI_FONTS` in ooxml-ui).
+		expect(pageOverlaysIn(path.resolve(import.meta.dirname, '..'))).toStrictEqual([]);
+	});
+
+	it('are found when they are mounted on the page', () => {
+		expect(
+			findPageOverlays('createPortal(<Panel t={t} />, document.body); doc.body.append(menu);'),
+		).toStrictEqual(['menu', 'document.body']);
+		expect(
+			findPageOverlays('/* document.body.append(x) */ createPortal(<A />, tile)'),
+		).toStrictEqual([]);
+	});
+});
 
 describe('react scope markers', () => {
 	it('never sit on a custom element', () => {

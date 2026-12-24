@@ -17,6 +17,7 @@ import {
 import type { Translator } from '../../i18n';
 import { createEl } from '../../render';
 import { appendDialogFooter } from '../../ui/dialog-footer';
+import { mountPortal } from '../../ui/portal';
 import type { RegionSet } from '../../ui/region-set';
 import type { ShareDefaults, ShareFormFields } from '../share-helpers';
 import {
@@ -98,7 +99,7 @@ export function createShareDialog(
 		themeHost,
 		...(getRegions && { region: { regions: getRegions, id: 'dialog.share' as const } }),
 	});
-	doc.body.appendChild(modal.el);
+	mountPortal(doc, t, modal.el);
 
 	const form = createEl(doc, 'div', 'pptxv-modal-section');
 	const desc = createEl(doc, 'p', 'pptxv-modal-desc');

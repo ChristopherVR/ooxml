@@ -12,6 +12,7 @@ import type { Translator } from '../i18n';
 import type { Store, ViewerState } from '../state';
 import { mountContextMenuSurface } from '../ui/context-menu-surface';
 import type { ContextMenuSurface } from '../ui/context-menu-surface';
+import { markPortalLanguage } from '../ui/portal';
 import type { AiFocusController } from './ai-panel-controller';
 
 export interface AiContextMenuDeps {
@@ -89,6 +90,7 @@ export function mountAiContextMenu(deps: AiContextMenuDeps): AiContextMenu {
 			},
 			onClose: close,
 		});
+		markPortalLanguage(doc, t, menu.element);
 	};
 
 	viewport.addEventListener('contextmenu', onContextMenu);

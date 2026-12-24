@@ -147,7 +147,7 @@ const overlayRef = ref<HTMLDivElement | null>(null);
 useTouchPress(overlayRef);
 const frameRef = ref<HTMLDivElement | null>(null);
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 // Absent when this overlay is mounted without a `PowerPointViewer` ancestor
 // (e.g. an isolated test fixture): the Trust Center default then applies.
 const viewerOptions = inject(ViewerOptionsKey, undefined);
@@ -740,6 +740,7 @@ useTouchGestures({
 			ref="overlayRef"
 			class="pptx-vue-presentation"
 			data-pptx-scope
+			:data-office-language="locale"
 			v-bind="showChrome.rootAttributes"
 			:class="[showChrome.rootClass, { 'pptx-vue-reduced-motion': reducedMotion }]"
 			@click="onOverlayClick"

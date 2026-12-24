@@ -18,6 +18,11 @@
 import { registerPptxWebControls } from './web-components';
 
 export * from './theme';
+export {
+	displayLanguageFor,
+	OFFICE_LANGUAGE_ATTRIBUTE,
+	setDisplayLanguage,
+} from '../language-scope';
 export * from './loader';
 export { createProgressiveSlidePreview } from './loader/progressive-slide-preview';
 export type { PartialLoadState } from './loader/progressive-slide-preview';

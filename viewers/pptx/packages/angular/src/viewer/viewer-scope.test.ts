@@ -12,6 +12,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { pageOverlaysIn } from '../../../../scripts/page-overlays.mjs';
 import {
 	findScopedCustomElements,
 	scopedCustomElementsIn,
@@ -37,6 +38,14 @@ describe('angular viewer roots carry the scoped reset attribute', () => {
 		expect(source).not.toContain('ViewEncapsulation.ShadowDom');
 	});
 
+	it('mounts every overlay inside the viewer root, which names the display language', () => {
+		// Outside it a dialog would lose `data-office-language`, and with it the fonts of
+		// Japanese, Korean and Chinese (`CJK_UI_FONTS` in ooxml-ui).
+		expect(pageOverlaysIn(path.resolve(import.meta.dirname, '..'))).toStrictEqual([
+			// The hidden file input of Insert > Picture shows no text.
+			'viewer/ribbon-insert-file-picker.ts: fileInput',
+		]);
+	});
 	it('never puts a scope marker on a custom element in a template', () => {
 		// A shared shadow-DOM control (`pptx-ui-context-menu`, ...) sets its own typography in
 		// `:host`, which an outermost scope's base text would override: the marker goes on an

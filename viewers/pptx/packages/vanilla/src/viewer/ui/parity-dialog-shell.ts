@@ -6,6 +6,7 @@ import { createEl } from '../render';
 import { copyPortalTheme } from '../theme-apply';
 import { createInspectorCheckbox, createInspectorRadio } from './inspector/controls-extra';
 import { ownOverlay } from './overlay-owner';
+import { mountPortal } from './portal';
 import type { RegionHandle, RegionSet } from './region-set';
 
 export interface DialogShell {
@@ -61,7 +62,7 @@ export function createParityDialogShell(
 	const footer = createEl(doc, 'footer', 'pptxv-parity-footer');
 	dialog.append(header, body, footer);
 	copyPortalTheme(binding?.regions.themeHost?.(), backdrop, dialog);
-	doc.body.append(backdrop, dialog);
+	mountPortal(doc, t, backdrop, dialog);
 	let region: RegionHandle | null = null;
 	let releaseFocus = (): void => {};
 	const close = ownOverlay(binding?.regions, (): void => {

@@ -3,6 +3,7 @@ import { createEl } from '../render';
 import { appendDialogActions } from './dialog-footer';
 import { ownOverlay } from './overlay-owner';
 import type { OverlayOwner } from './overlay-owner';
+import { mountPortal } from './portal';
 
 export interface FileInfoDialogShell {
 	overlay: HTMLElement;
@@ -43,7 +44,7 @@ export function openFileInfoDialogShell(
 	const footer = createEl(doc, 'footer');
 	dialog.append(header, body, footer);
 	overlay.append(scrim, dialog);
-	doc.body.appendChild(overlay);
+	mountPortal(doc, t, overlay);
 	return { overlay, body, footer, close };
 }
 
