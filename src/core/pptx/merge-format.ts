@@ -14,7 +14,6 @@ import {
 	isMany,
 	pairParts,
 	settleComments,
-	settleSections,
 	settleSlideIds,
 	slideNumbers,
 } from './merge-ids';
@@ -25,6 +24,7 @@ import {
 	slideFaults,
 	slideOverlapRules,
 } from './merge-overlap-rules';
+import { prepareSections, settleSections } from './merge-sections';
 
 const MERGED =
 	/^ppt\/(?:presentation|tableStyles|commentAuthors|authors|(?:slides\/slide|notesSlides\/notesSlide|slideMasters\/slideMaster|slideLayouts\/slideLayout|notesMasters\/notesMaster|handoutMasters\/handoutMaster)\d*|comments\/[^/]+)\.xml$/u;
@@ -122,6 +122,7 @@ export const presentationFormat: MergeFormat = {
 	prepare(graph) {
 		settleSlideIds(graph);
 		settleComments(graph);
+		prepareSections(graph);
 	},
 	annotate: markTargets,
 	options: (logical) => (logical === coreProperties.path ? coreProperties.options : options),
@@ -133,8 +134,8 @@ export const presentationFormat: MergeFormat = {
 		presentationPlace(path, owner && run.shownPath(owner), numbersOf(run.graph).get(owner)),
 	order: (kind) => (kind === 'notesSlide' ? 1 : 0),
 	settled: (path, bytes) => (SESSION.test(path) ? 2 : settleProperties(path, bytes)),
-	finish(logical, root) {
-		if (logical === MAIN) settleSections(root);
+	finish(logical, root, run) {
+		if (logical === MAIN) settleSections(root, run);
 		else mendConnectors(root);
 	},
 	faults: (logical, root) =>

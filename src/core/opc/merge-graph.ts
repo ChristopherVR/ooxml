@@ -8,6 +8,7 @@ import {
 	type MergeChoices,
 	type MergeOverlap,
 	type MergeOverlapStep,
+	type MergeSide,
 } from '../text/merge-overlap';
 import { decodeXmlPartText } from '../xml/decode';
 import { STATE } from '../xml/merge-overlap-content';
@@ -211,6 +212,14 @@ export class MergeRun {
 		// A theme that two parts name is one choice.
 		for (const overlap of overlaps)
 			if (!this.overlaps.some(({ id }) => id === overlap.id)) this.overlaps.push(overlap);
+	}
+
+	/** Asks about something that `finish` cannot settle; undefined until there is a choice for it. */
+	choose(overlap: MergeOverlap, issue: string): MergeSide | undefined {
+		this.#ask([overlap]);
+		const side = chosenSide(this.choices, overlap.id);
+		if (!side) this.issues.push(issue);
+		return side;
 	}
 
 	#entry(version: Version, path: string | undefined): Entry {

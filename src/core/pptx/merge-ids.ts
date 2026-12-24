@@ -222,36 +222,3 @@ export function slideNumbers(graph: PartGraph): ReadonlyMap<string, number> {
 	}
 	return numbers;
 }
-
-/** Puts every slide of the merged show in one section, and in none twice, in the order of the show. */
-export function settleSections(root: Element): void {
-	const all = allElements(root);
-	const inShow = (node: Element) =>
-		node.localName === 'sldId' && node.parentNode?.parentNode === root;
-	const sections = all.filter((node) => node.localName === 'section');
-	const lists = sections.map((node) =>
-		elements(node).find((child) => child.localName === 'sldIdLst'),
-	);
-	if (!sections.length || lists.some((list) => !list)) return;
-	const entries = lists.map((list) => elements(list!));
-	const sectionOf = new Map<string, number>();
-	entries.forEach((own, at) => {
-		for (const entry of own) {
-			const id = entry.getAttribute('id') ?? '';
-			if (!sectionOf.has(id)) sectionOf.set(id, at);
-		}
-	});
-	const sample = entries.flat()[0];
-	if (!sample) return;
-	const template = sample.cloneNode(false) as Element;
-	for (const [at, list] of lists.entries())
-		for (const entry of entries[at]!) list!.removeChild(entry);
-	let current = 0;
-	for (const slide of all.filter(inShow)) {
-		const id = slide.getAttribute('id') ?? '';
-		current = Math.max(current, sectionOf.get(id) ?? current);
-		const entry = template.cloneNode(false) as Element;
-		entry.setAttribute('id', id);
-		lists[current]!.appendChild(entry);
-	}
-}
