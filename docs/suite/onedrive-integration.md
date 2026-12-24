@@ -437,14 +437,17 @@ without its sheet or name, ranges over each other or a slicer without its table,
 units instead: whole sheets, one choice for the settings of the workbook, and at last the whole document.
 More than 500 overlaps are offered as ranges, then as sheets.
 
+Macros, their signatures and a custom ribbon are one choice in Excel, also when only one version removed
+them. They come from one version as they are, with the sheets that were added or removed together with
+their modules. A merge never trusts a project that its version did not trust.
+
 For Word, PowerPoint and Visio, a result has `overlaps` only if a choice for all of them leads to a valid file. One change that
 cannot be named (an item that may have moved, a paragraph that one version split or joined, a cell
 whose content one version moved, as inserting, deleting or sorting rows does, equal items that match
 in more than one way,
 conflicting pictures or other opaque parts, relationships, ribbons and macros) leaves only the
-whole-file choices above. So do more than 500 overlaps. In Excel this remains for macros or a custom
-ribbon that both versions changed or that a choice would detach from their sheet, signed packages, a
-file whose format changed and a file that cannot be read.
+whole-file choices above. So do more than 500 overlaps. In Excel this remains for signed packages, a
+project that kept the signature of other code, a file whose format changed and a file that cannot be read.
 
 Visio always has a choice for each change, except for signed drawings, a file whose format changed and
 packages that cannot be read. What cannot be separated is one choice: a removed group with its

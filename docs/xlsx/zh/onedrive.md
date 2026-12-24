@@ -50,7 +50,7 @@ await editor.load(opened.bytes, opened.file.name);
 [Office OneDrive 软件包参考](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#excel-xlsx)。
 [测试指南](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#testing)说明了无需凭据的测试夹具和真实账户验收测试；本项目不提供任何模拟界面或服务。
 
-将 `ooxml-core/xlsx/collab` 中的 `mergeWorkbookSnapshots` 注册为会话的 `merge` 回调，即可在保存时合并受支持的独立工作簿编辑。套件会自动启用它；但重叠的单元格编辑和不受支持的更改仍需要恢复。这并不会将工作簿协作会话连接到 Microsoft Excel 的共同创作，也不会刷新外部数据，或更改[功能限制](/zh/features)。
+将 `ooxml-core/xlsx/collab` 中的 `mergeWorkbookSnapshots` 注册为会话的 `merge` 回调，即可在保存时合并受支持的独立工作簿编辑。套件会自动启用它；如果编辑发生重叠，它会询问在该处保留哪个版本。这并不会将工作簿协作会话连接到 Microsoft Excel 的共同创作，也不会刷新外部数据，或更改[功能限制](/zh/features)。
 
 ## 账户 > 已连接的服务 {#account-connected-services}
 

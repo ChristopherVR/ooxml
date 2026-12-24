@@ -66,7 +66,7 @@ validation sur un compte réel ; aucune interface ni aucun service de simulation
 
 Enregistrez `mergeWorkbookSnapshots` de `ooxml-core/xlsx/collab` comme rappel `merge` de la session
 pour combiner, lors de l’enregistrement, les modifications indépendantes et prises en charge d’un classeur. La suite l’active
-automatiquement ; les modifications de cellules qui se chevauchent et les changements non pris en charge exigent toujours une récupération. Cela ne connecte pas
+automatiquement ; là où des modifications se chevauchent, elle demande quelle version conserver. Cela ne connecte pas
 les sessions de collaboration sur classeur à la coédition de Microsoft Excel, n’actualise pas les données externes et ne modifie pas les
 [limites fonctionnelles](/fr/features).
 

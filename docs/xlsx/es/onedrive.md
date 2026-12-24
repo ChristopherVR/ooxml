@@ -56,7 +56,7 @@ los accesorios de prueba sin credenciales y la aceptación con una cuenta real; 
 
 Registre `mergeWorkbookSnapshots` de `ooxml-core/xlsx/collab` como callback `merge` de la sesión
 para combinar las ediciones independientes admitidas del libro durante Guardar. La suite lo activa
-automáticamente; las ediciones de celdas que se solapan y los cambios no admitidos siguen necesitando recuperación. Esto no conecta
+automáticamente; donde las ediciones se solapan, pregunta qué versión conservar. Esto no conecta
 las sesiones de colaboración del libro con la coedición de Microsoft Excel, no actualiza datos externos ni cambia
 las [limitaciones de funciones](/es/features).
 
