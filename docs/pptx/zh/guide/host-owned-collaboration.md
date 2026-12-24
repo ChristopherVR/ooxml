@@ -37,6 +37,16 @@ npm install yjs
 
 不使用协作的普通查看和编辑不需要此 peer 依赖。宿主还需自行安装所选的 provider 和 awareness 实现。如果依赖树中存在多个 Yjs 版本，请进行去重：来自不同运行时副本的类型无法安全地混用。
 
+## 保存前检查未发布的编辑 {#checking-unpublished-edits-before-saving}
+
+从 `ooxml-core/pptx/editor/render/collaboration-reconcile` 导入 `tryRebaseSlides`，依次传入最初读取的幻灯片、编辑后的副本和房间当前的幻灯片。与 `rebaseSlides` 不同，如果无法确认双方的修改都得到保留，此函数不会返回演示文稿。
+
+- `status: 'merged'` 返回 `slides`，也包括没有变化的情况。不同字段可以独立修改。对于格式不变的单个文本片段，也可以合并互不影响的词语修改。
+- `status: 'conflict'` 给出首个需要检查的 `slideId`、可选的 `elementId` 和 `field`。嵌套字段和包含多个富文本片段的修改按整个字段检查，因此即使修改兼容，也可能需要复核。
+- `status: 'unsupported'` 表示无法确认对象身份或顺序、元素类型改变，或输入无法读取。重新加载后，编辑器可能按位置重用 ID。因此，每张幻灯片还必须有唯一的原生 `slideId`，每个顶层形状也必须有在该幻灯片内唯一的原生 `shapeId`。三个快照中的编辑器 ID 和原生 ID 均须按顺序一一对应。如果新对象尚无原生 ID，请先保存并重新打开文件，再获取基准快照。
+
+此函数只检查幻灯片数据，不检查文件包中的其他部分或 Yjs 历史。请使用同一演示文稿的快照。写入前应确认房间自读取后未发生变化；如有变化，请用最新的房间内容重新检查。此函数不会锁定或写入房间。
+
 ## 将原始图片保留在 PPTX 中 {#keeping-original-pictures-in-the-pptx}
 
 如果所有参与者都有对应的 PPTX 文件，可以从 `ooxml-core/pptx/editor/render/collaboration-sync` 导入 `createPackageCollaboration`。每次加载后，使用加载这些字节的处理程序调用 `createPackageCollaboration(fileBytes, path => handler.getImageData(path))`。此方式无需不可变基础文档，也不必把原始位图上传到协作房间。

@@ -65,6 +65,7 @@ export { createRoomBaseline, type RoomBaseline } from './collaboration-baseline'
 export { noteLiveText } from './collaboration-live-text';
 export { awaitedValues, type EditStep, notedEdits, roomEdits } from './collaboration-edits';
 export { rebaseSlides } from './collaboration-rebase';
+export { tryRebaseSlides, type SlideRebaseResult } from './collaboration-checked-rebase';
 export { rebaseTextSegments } from './collaboration-rebase-text';
 
 /** Transaction origin used for local reconcile writes. */
