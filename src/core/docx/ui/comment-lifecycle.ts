@@ -6,6 +6,7 @@
 import type { Node } from 'prosemirror-model';
 import { Plugin, PluginKey, type EditorState, type Transaction } from 'prosemirror-state';
 import { isHistoryTransaction } from 'prosemirror-history';
+import { CARRIES_ANCHORS_META } from './anchor-mapping';
 import { commentIdsFromNode } from './comment-anchors';
 import { hasInlineRunAttributes } from './inline-formatting';
 import { commentThreadsFromDoc, setCommentThreads } from './comment-history';
@@ -217,7 +218,12 @@ export function commentLifecyclePlugin(store?: CommentThreadStore): Plugin {
 		appendTransaction(transactions, oldState, newState) {
 			if (
 				!transactions.some((tr) => tr.docChanged) ||
-				transactions.some((tr) => isHistoryTransaction(tr) || fromRoom(tr))
+				transactions.some(
+					(tr) =>
+						isHistoryTransaction(tr) ||
+						fromRoom(tr) ||
+						tr.getMeta(CARRIES_ANCHORS_META) !== undefined,
+				)
 			)
 				return null;
 			const threads = threadsOf(newState);

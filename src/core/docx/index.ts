@@ -60,6 +60,8 @@ export {
 export { loadDocx } from './parse';
 export { DEFAULT_DOCX_LOAD_LIMITS, type DocxLoadLimits } from './package-limits';
 export { cellSourceBlocks } from './cell-blocks';
+export { forEachBlock, renameBlocks } from './block-names';
+export { deepEqual } from './deep-equal';
 export {
 	DIAGRAM_GRAPHIC_URI,
 	type DocxDiagram,
