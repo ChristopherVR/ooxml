@@ -42,6 +42,7 @@ export function completeDemoSignInPopup(): boolean {
 /**
  * The demo's OneDrive place for File > Open. The editors combine concurrent edits with
  * their own merger; pass `mergers` or `merge` to replace it, or `merge: false` to always ask.
+ * Open files are followed: what others store is shown as it arrives, and edits save by themselves.
  */
 export function createDemoOneDriveProvider(
 	options: Pick<
@@ -50,5 +51,5 @@ export function createDemoOneDriveProvider(
 	> = {},
 ): CloudFileProvider {
 	const { account, ...signIn } = createDemoOneDriveSignIn();
-	return createOneDriveFileProvider({ ...options, ...signIn, account: account() });
+	return createOneDriveFileProvider({ live: true, ...options, ...signIn, account: account() });
 }

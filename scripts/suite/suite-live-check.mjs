@@ -88,7 +88,7 @@ async function edit(kind, value) {
 }
 /** What the open document says, as far as `changeRemotely` and `edit` change it. */
 const shown = {
-	docx: () => host.locator('docx-editor').innerText(),
+	docx: () => host.locator('docx-editor [contenteditable=true]').first().innerText(),
 	xlsx: () =>
 		host.locator('xlsx-editor').evaluate((editor) => {
 			const row = editor.workbook.sheets[0].rows.get(0);

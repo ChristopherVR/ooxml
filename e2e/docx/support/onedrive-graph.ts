@@ -25,6 +25,8 @@ export interface OneDriveGraphDouble {
 	readonly writes: string[];
 	/** Make every upload fail with this HTTP status (0 restores normal uploads). */
 	failUploads(status: number): void;
+	/** Somebody else stores `bytes` as the next version of the item. */
+	changeRemotely(id: string, bytes: Uint8Array): void;
 }
 
 export interface DoubleFile {
@@ -137,6 +139,11 @@ export async function routeOneDriveGraph(
 		writes,
 		failUploads(status) {
 			failStatus = status;
+		},
+		changeRemotely(id, bytes) {
+			const file = files.get(id)!;
+			file.bytes = Buffer.from(bytes);
+			file.revision += 1;
 		},
 	};
 }

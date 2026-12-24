@@ -96,7 +96,7 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 		await expect(conflict.apply).toBeDisabled();
 		await conflict.overlaps.locator('input[value="mine"]').check();
 		await conflict.apply.click();
-		await expect(saveStateLabel(page)).toHaveText('Saved', { timeout: 30_000 });
+		await expect(saveStateLabel(page)).toHaveText('Saved to OneDrive', { timeout: 30_000 });
 		expect(graph.writes).toStrictEqual(['mine']);
 		await expect(text(page)).toContainText('Clarity is a kindness to the writer.');
 		await expect(text(page)).toContainText('A plan by a colleague');
@@ -109,7 +109,7 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 		// The next save is an ordinary one, from the combined file.
 		await typeAfter(page, 'A plan by a colleague', ' and me');
 		await saveButton(page).click();
-		await expect(saveStateLabel(page)).toHaveText('Saved', { timeout: 30_000 });
+		await expect(saveStateLabel(page)).toHaveText('Saved to OneDrive', { timeout: 30_000 });
 		expect(graph.writes).toStrictEqual(['mine', 'mine']);
 		await expect(combinedNotice(page)).toHaveCount(0);
 		expect(await storedText(graph.files.get('mine')!.bytes)).toContain(
@@ -124,12 +124,13 @@ test('separate changes are combined and shown without a question', async ({ page
 	await saveButton(page).click();
 	await expect(text(page)).toContainText('A plan by a colleague', { timeout: 30_000 });
 	await expect(text(page)).toContainText(`${QUOTE} Always.`);
-	await expect(saveStateLabel(page)).toHaveText('Saved');
+	await expect(saveStateLabel(page)).toHaveText('Saved to OneDrive');
 	await expect(saveConflict(page).dialog).toHaveCount(0);
 	// An undo must not take back what the colleague wrote.
 	await text(page).press('ControlOrMeta+z');
+	await expect(text(page)).not.toContainText(`${QUOTE} Always.`);
 	await expect(text(page)).toContainText('A plan by a colleague');
-	await expect(text(page)).toContainText(`${QUOTE} Always.`);
+	await expect(text(page)).toContainText(QUOTE);
 });
 
 test('keeping on editing saves nothing and leaves the document unsaved', async ({ page }) => {
@@ -159,7 +160,7 @@ test('opening the latest version downloads the own one first', async ({ page }) 
 	expect(download.suggestedFilename()).toBe('Plan (My changes).docx');
 	expect(await storedText(await readFile(await download.path()))).toContain('Mine.');
 	await expect(text(page)).toContainText('Theirs.', { timeout: 30_000 });
-	await expect(saveStateLabel(page)).toHaveText('Saved');
+	await expect(saveStateLabel(page)).toHaveText('Saved to OneDrive');
 	expect(graph.writes).toStrictEqual([]);
 });
 

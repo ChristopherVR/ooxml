@@ -67,13 +67,13 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 		});
 		await openFromRecent(page, 'Plan.docx');
 		await expect(editor(page).locator('.ProseMirror')).toContainText('Document title');
-		await expect(saveStateLabel(page)).toHaveText('Saved');
+		await expect(saveStateLabel(page)).toHaveText('Saved to OneDrive');
 		await clickInEditor(editor(page).locator('.ProseMirror p').last());
 		await page.keyboard.press('End');
 		await page.keyboard.type(' Edited in the cloud.');
 		await expect(saveStateLabel(page)).toHaveText('Unsaved changes');
 		await saveButton(page).click();
-		await expect(saveStateLabel(page)).toHaveText('Saved', { timeout: 30_000 });
+		await expect(saveStateLabel(page)).toHaveText('Saved to OneDrive', { timeout: 30_000 });
 		expect(graph.writes).toStrictEqual(['mine']);
 		expect(graph.files.get('mine')!.bytes.equals(original)).toBe(false);
 	});
@@ -105,7 +105,7 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 		await page.keyboard.press('End');
 		await page.keyboard.type(' Edited from the start page.');
 		await saveButton(page).click();
-		await expect(saveStateLabel(page)).toHaveText('Saved', { timeout: 30_000 });
+		await expect(saveStateLabel(page)).toHaveText('Saved to OneDrive', { timeout: 30_000 });
 		expect(graph.writes).toStrictEqual(['mine']);
 		expect(graph.files.get('mine')!.bytes.equals(original)).toBe(false);
 	});
