@@ -17,7 +17,8 @@ const oneDrive = createOneDriveFileProvider({
 	signIn, // opens the host's sign-in UI and resolves with the account
 	canWrite: async (file) => file.driveId === (await myDriveId()),
 	mergers: {
-		vsdx: ({ base, local, remote }) => mergeDrawingSnapshots(base.bytes, local, remote.bytes),
+		vsdx: ({ base, local, remote, choices }) =>
+			mergeDrawingSnapshots(base.bytes, local, remote.bytes, { choices }),
 	},
 });
 // <VisioViewer fileProviders={[oneDrive]} /> (React); [fileProviders] in Angular; :file-providers in Vue.
@@ -54,7 +55,7 @@ Dies gilt für das Element `ooxml-ui/visio` sowie für `visio-react-viewer`, `vi
 
 Die Referenz zu OneDrive für Office enthält die Paketverdrahtung, die Authentifizierung, die berechtigungsbewusste Freigabe und die Konfliktwiederherstellung, die beide Versionen erhält: [OneDrive-Integration für Office](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#visio-vsdx). Für Tests mit lokalen Transporten und Abnahmetests mit dem Live-Dienst siehe [Tests](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#testing). Es werden weder eine Simulationsoberfläche noch ein Dienst ausgeliefert.
 
-Registrieren Sie `mergeDrawingSnapshots` aus `ooxml-core/visio/collab` als Callback `merge` der Sitzung, um beim Speichern unabhängige Änderungen an Formen und Eigenschaften zusammenzuführen, sofern sie unterstützt werden. Die Suite macht dies automatisch. Überlappende oder mehrdeutige Änderungen erfordern weiterhin eine Wiederherstellung. Dies ist keine gleichzeitige Bearbeitung durch Microsoft und keine Dateisperre. Die vorhandenen [Grenzen von Visio](/de/parity) und die Diagnosen des Exports gelten weiterhin.
+Registrieren Sie `mergeDrawingSnapshots` aus `ooxml-core/visio/collab` als Callback `merge` der Sitzung, um beim Speichern unabhängige Änderungen an Formen und Eigenschaften zusammenzuführen, sofern sie unterstützt werden. Die Suite macht dies automatisch. Wo beide Versionen dasselbe geändert haben, führt das Ergebnis jede Stelle auf, und `choices` übernimmt dort eine der Versionen. Dies ist keine gleichzeitige Bearbeitung durch Microsoft und keine Dateisperre. Die vorhandenen [Grenzen von Visio](/de/parity) und die Diagnosen des Exports gelten weiterhin.
 
 ## Eine Cloud-Datei aus der eigenen Oberfläche öffnen {#open-a-cloud-file-from-your-own-ui}
 

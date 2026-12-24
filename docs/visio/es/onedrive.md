@@ -19,7 +19,8 @@ const oneDrive = createOneDriveFileProvider({
 	signIn, // opens the host's sign-in UI and resolves with the account
 	canWrite: async (file) => file.driveId === (await myDriveId()),
 	mergers: {
-		vsdx: ({ base, local, remote }) => mergeDrawingSnapshots(base.bytes, local, remote.bytes),
+		vsdx: ({ base, local, remote, choices }) =>
+			mergeDrawingSnapshots(base.bytes, local, remote.bytes, { choices }),
 	},
 });
 // <VisioViewer fileProviders={[oneDrive]} /> (React); [fileProviders] in Angular; :file-providers in Vue.
@@ -56,7 +57,7 @@ Esto se aplica al elemento `ooxml-ui/visio` y a `visio-react-viewer`, `visio-vue
 
 Consulte la [referencia de OneDrive de Office](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#visio-vsdx) para la conexión de paquetes, la autenticación, el uso compartido con control de permisos y la recuperación de conflictos que conserva ambas versiones. Consulte las [pruebas](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#testing) para los transportes locales de prueba y la aceptación con el servicio real. No se incluye ninguna interfaz ni servicio de simulación.
 
-Registre `mergeDrawingSnapshots` de `ooxml-core/visio/collab` como callback `merge` de la sesión para combinar, al guardar, las ediciones independientes de formas y propiedades que se admiten. La suite lo hace automáticamente. Los cambios solapados o ambiguos siguen requiriendo recuperación. Esto no es la coautoría de Microsoft ni un bloqueo de archivo. Siguen aplicándose los [límites de Visio](/es/parity) existentes y los diagnósticos de exportación.
+Registre `mergeDrawingSnapshots` de `ooxml-core/visio/collab` como callback `merge` de la sesión para combinar, al guardar, las ediciones independientes de formas y propiedades que se admiten. La suite lo hace automáticamente. Donde ambas versiones cambiaron lo mismo, el resultado enumera cada lugar y `choices` toma allí una de las versiones. Esto no es la coautoría de Microsoft ni un bloqueo de archivo. Siguen aplicándose los [límites de Visio](/es/parity) existentes y los diagnósticos de exportación.
 
 ## Abra un archivo de la nube desde su propia interfaz {#open-a-cloud-file-from-your-own-ui}
 

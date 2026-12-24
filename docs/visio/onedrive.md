@@ -25,7 +25,8 @@ const oneDrive = createOneDriveFileProvider({
 	signIn, // opens the host's sign-in UI and resolves with the account
 	canWrite: async (file) => file.driveId === (await myDriveId()),
 	mergers: {
-		vsdx: ({ base, local, remote }) => mergeDrawingSnapshots(base.bytes, local, remote.bytes),
+		vsdx: ({ base, local, remote, choices }) =>
+			mergeDrawingSnapshots(base.bytes, local, remote.bytes, { choices }),
 	},
 });
 // <VisioViewer fileProviders={[oneDrive]} /> (React); [fileProviders] in Angular; :file-providers in Vue.
@@ -91,7 +92,8 @@ for test-local transports and live service acceptance. No simulation UI or servi
 
 Register `mergeDrawingSnapshots` from `ooxml-core/visio/collab` as the session's `merge` callback
 to combine supported independent shape and property edits during Save. The suite does so automatically.
-Overlapping or ambiguous changes still require recovery. This is not Microsoft coauthoring or a file lock.
+Where both versions changed the same thing, the result lists each place, and `choices` takes one version
+there (see [Choose a version for each overlap](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#choose-a-version-for-each-overlap)). This is not Microsoft coauthoring or a file lock.
 Existing [Visio limits](/parity) and export diagnostics remain applicable.
 
 ## Open a cloud file from your own UI

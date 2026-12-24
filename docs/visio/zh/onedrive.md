@@ -17,7 +17,8 @@ const oneDrive = createOneDriveFileProvider({
 	signIn, // opens the host's sign-in UI and resolves with the account
 	canWrite: async (file) => file.driveId === (await myDriveId()),
 	mergers: {
-		vsdx: ({ base, local, remote }) => mergeDrawingSnapshots(base.bytes, local, remote.bytes),
+		vsdx: ({ base, local, remote, choices }) =>
+			mergeDrawingSnapshots(base.bytes, local, remote.bytes, { choices }),
 	},
 });
 // <VisioViewer fileProviders={[oneDrive]} /> (React); [fileProviders] in Angular; :file-providers in Vue.
@@ -54,7 +55,7 @@ await viewer.load(opened.bytes);
 
 软件包的连接方式、身份验证、考虑权限的共享以及保留两个版本的冲突恢复，请参阅 [Office OneDrive 参考](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#visio-vsdx)。测试本地传输和实时服务验收，请参阅[测试](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#testing)。本项目不附带任何模拟界面或服务。
 
-将 `ooxml-core/visio/collab` 中的 `mergeDrawingSnapshots` 注册为会话的 `merge` 回调，即可在保存时合并受支持的、相互独立的形状和属性编辑。套件会自动这样做。重叠或含糊不清的更改仍需要恢复。这并非 Microsoft 的多人协作或文件锁定。[Visio 的限制](/zh/parity)和导出诊断同样适用。
+将 `ooxml-core/visio/collab` 中的 `mergeDrawingSnapshots` 注册为会话的 `merge` 回调，即可在保存时合并受支持的、相互独立的形状和属性编辑。套件会自动这样做。如果两个版本更改了同一处，结果会列出每个位置，`choices` 会在该处采用其中一个版本。这并非 Microsoft 的多人协作或文件锁定。[Visio 的限制](/zh/parity)和导出诊断同样适用。
 
 ## 从你自己的界面打开云端文件 {#open-a-cloud-file-from-your-own-ui}
 

@@ -18,7 +18,8 @@ const oneDrive = createOneDriveFileProvider({
 	signIn, // opens the host's sign-in UI and resolves with the account
 	canWrite: async (file) => file.driveId === (await myDriveId()),
 	mergers: {
-		vsdx: ({ base, local, remote }) => mergeDrawingSnapshots(base.bytes, local, remote.bytes),
+		vsdx: ({ base, local, remote, choices }) =>
+			mergeDrawingSnapshots(base.bytes, local, remote.bytes, { choices }),
 	},
 });
 // <VisioViewer fileProviders={[oneDrive]} /> (React); [fileProviders] in Angular; :file-providers in Vue.
@@ -55,7 +56,7 @@ Cela s'applique à l'élément `ooxml-ui/visio` ainsi qu'à `visio-react-viewer`
 
 Voir la [référence Office OneDrive](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#visio-vsdx) pour le câblage des paquets, l'authentification, le partage tenant compte des autorisations et la récupération en cas de conflit qui conserve les deux versions. Voir les [tests](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#testing) pour les transports locaux aux tests et la validation sur le service réel. Aucune interface de simulation ni aucun service n'est livré.
 
-Enregistrez `mergeDrawingSnapshots` de `ooxml-core/visio/collab` comme rappel `merge` de la session pour combiner, lors de l'enregistrement, les modifications indépendantes prises en charge sur les formes et les propriétés. La suite le fait automatiquement. Les modifications qui se chevauchent ou sont ambiguës exigent toujours une récupération. Il ne s'agit ni de la coédition Microsoft ni d'un verrou de fichier. Les [limites de Visio](/fr/parity) existantes et les diagnostics d'export restent applicables.
+Enregistrez `mergeDrawingSnapshots` de `ooxml-core/visio/collab` comme rappel `merge` de la session pour combiner, lors de l'enregistrement, les modifications indépendantes prises en charge sur les formes et les propriétés. La suite le fait automatiquement. Là où les deux versions ont modifié la même chose, le résultat énumère chaque endroit et `choices` y retient l'une des versions. Il ne s'agit ni de la coédition Microsoft ni d'un verrou de fichier. Les [limites de Visio](/fr/parity) existantes et les diagnostics d'export restent applicables.
 
 ## Ouvrir un fichier cloud depuis votre propre interface {#open-a-cloud-file-from-your-own-ui}
 

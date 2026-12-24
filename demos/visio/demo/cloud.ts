@@ -10,7 +10,8 @@ export function createDemoFileProviders(): readonly CloudFileProvider[] {
 	return [
 		createDemoOneDriveProvider({
 			mergers: {
-				vsdx: ({ base, local, remote }) => mergeDrawingSnapshots(base.bytes, local, remote.bytes),
+				vsdx: ({ base, local, remote, choices }) =>
+					mergeDrawingSnapshots(base.bytes, local, remote.bytes, { choices }),
 			},
 		}),
 	];

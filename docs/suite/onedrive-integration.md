@@ -329,9 +329,18 @@ place of another one counts as an edit of that one: text the other version added
 place stays there. Tracked
 changes, bookmarks and other ranges both versions numbered alike get ids of their own. A long
 document with many equal paragraphs, or with thousands of changed ones, therefore often asks. Incompatible replacements, colliding new relationship
-IDs and conflicting opaque parts stay unresolved too. Excel and Visio reuse their collaboration mappings, with additional
+IDs and conflicting opaque parts stay unresolved too. Excel reuses its collaboration mapping, with additional
 three-way checks for overlapping fields and unsupported content. These files contain snapshots,
 so this process does not reconstruct a missing real-time CRDT operation history.
+
+Visio drawings are compared cell by cell. A shape keeps its ID in both versions; shapes, pages,
+masters, styles and layers that both added get numbers and names of their own, and one that both
+added alike is kept once. The value and the formula of a cell go together. Window settings,
+thumbnails, view positions and statistics are not edits: one version's are taken without asking. An
+ID that one version freed and gave to another shape is recognised by its name, kind and place; a new
+shape that has all of these in common with the deleted one counts as an edit of it. After the merge,
+connectors are laid out again when the two versions moved different shapes they are glued to; one
+that the editor cannot lay out keeps the path of one version until a shape of it is moved.
 
 Excel cells are matched by address. When one version inserted, deleted or sorted rows or columns, or
 replaced most of a row, and the other changed something there (a value, format, note, row height or
@@ -407,12 +416,12 @@ choices along with the new ones when it asks again.
 A chosen version is taken as a whole there: choosing yours for a paragraph drops the other version's
 edits to that same paragraph. Everything else of both versions is kept.
 
-| Product    | Can be chosen one by one                                                                                                                                                                           |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Word       | Paragraphs (also in tables, headers, footers, notes and comments), styles, section, table, row and cell formatting; a table, footnote, endnote or comment that one version removed                 |
-| Excel      | Cells (value, formula and format together), notes, the size and format of rows and columns. Not array formulas, cells hidden in a merged range, or the first and last row of a table               |
-| PowerPoint | Paragraphs and text bodies, a shape's position and size, fill, line and other formatting, table cell formatting; a shape, picture, connector, group, chart or table frame that one version removed |
-| Visio      | The text of a shape, when both versions use the same character and paragraph formatting rows                                                                                                       |
+| Product    | Can be chosen one by one                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Word       | Paragraphs (also in tables, headers, footers, notes and comments), styles, section, table, row and cell formatting; a table, footnote, endnote or comment that one version removed                                                                                                                                                                                                                                                       |
+| Excel      | Cells (value, formula and format together), notes, the size and format of rows and columns. Not array formulas, cells hidden in a merged range, or the first and last row of a table                                                                                                                                                                                                                                                     |
+| PowerPoint | Paragraphs and text bodies, a shape's position and size, fill, line and other formatting, table cell formatting; a shape, picture, connector, group, chart or table frame that one version removed                                                                                                                                                                                                                                       |
+| Visio      | Everything in a drawing: a shape's text with its formatting, position and size, fill, line, other formatting, picture, shape data, links, layers and protection; a connector's ends and path; the order of shapes and pages; page names, settings and backgrounds; masters, styles, comments, data recordsets, theme, properties and document settings; a shape, group, page or master that one version removed, with what depends on it |
 
 A result has `overlaps` only if a choice for all of them leads to a valid file. One change that
 cannot be named (an item that may have moved, a paragraph that one version split or joined, a cell
@@ -421,6 +430,11 @@ in more than one way,
 conflicting pictures or other opaque parts, relationships, ribbons and macros, threaded comments in
 Excel, sheet names, defined names) leaves only the whole-file choices above. So do more than 500
 overlaps.
+
+Visio always has a choice for each change, except for signed drawings, a file whose format changed and
+packages that cannot be read. What cannot be separated is one choice: a removed group with its
+members and connectors, for example, or two groups that share a shape. With more than 500 overlaps
+it offers whole shapes, then whole pages, masters and the document's settings.
 
 Do not clear dirty state on a failed save, remove `If-Match`, or retry an unmerged local snapshot
 against a newer revision. Unsupported or overlapping edits require explicit recovery; the format
