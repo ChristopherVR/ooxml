@@ -399,7 +399,9 @@ of each certificate that verified a signature value, by sending an OCSP request 
 serial number and issuer hashes) to the responder URL written in that certificate. A signature
 that fails verification causes no request. The URL comes from the file, so the request goes only
 to globally routable addresses, and the connection is made to the address that was checked. Pass
-`{ checkRevocation: false }` to make no request; the revocation status is then `not-checked`.
+`{ checkRevocation: false }` to make no request; the revocation status is then `not-checked`. By
+default it asks only about RSA certificates issued with an RSA key; pass `{ checkRevocation: true }`
+to ask about ECDSA and other certificates too.
 
 ## Word, Excel and Visio
 

@@ -92,7 +92,7 @@ See the [limitations page](https://christophervr.github.io/ooxml/pptx/guide/limi
 Parsing, editing and saving happen locally and never upload the file. Nothing collects analytics or telemetry.
 
 - Linked (external) pictures and media keep their addresses but are not fetched unless you pass `allowExternalImages: true` to `load`.
-- Node signature inspection sends an OCSP request to the responder named in each certificate that verified a signature value; pass `{ checkRevocation: false }` to make no request.
+- Node signature inspection sends an OCSP request to the responder named in each certificate that verified a signature value; pass `{ checkRevocation: false }` to make no request, or `true` to ask about ECDSA certificates too.
 
 See [PRIVACY.md](https://github.com/ChristopherVR/ooxml/blob/main/PRIVACY.md#digital-signature-inspection-node-only).
 

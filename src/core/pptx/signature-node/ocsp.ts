@@ -9,6 +9,7 @@ import crypto from 'node:crypto';
 
 import forge from 'node-forge';
 
+import { readCertificateIdBytes } from '../../opc/signature/verify/x509';
 import { httpPost, type OcspNetworkOptions } from './ocsp-network';
 import type { CertificateRevocationStatus } from '../core/utils/signature-types';
 
@@ -54,23 +55,19 @@ export function extractOcspUrls(certPem: string): string[] {
 
 const SHA1_OID = '1.3.14.3.2.26';
 
+/**
+ * The OCSP request (RFC 6960) for the certificate `leafPem`, issued by `issuerPem`, with keys of
+ * any algorithm; undefined when either is not a certificate.
+ */
 export function buildOcspRequestDer(leafPem: string, issuerPem: string): Buffer | undefined {
 	try {
-		const leaf = forge.pki.certificateFromPem(leafPem);
-		const issuer = forge.pki.certificateFromPem(issuerPem);
-
-		const issuerNameDer = forge.asn1
-			.toDer(forge.pki.distinguishedNameToAsn1(issuer.subject))
-			.getBytes();
-		const issuerNameHash = forge.md.sha1.create().update(issuerNameDer).digest().getBytes();
-
-		const pubKeyDer = forge.asn1.toDer(forge.pki.publicKeyToAsn1(issuer.publicKey)).getBytes();
-		const pubKeyAsn1 = forge.asn1.fromDer(pubKeyDer);
-		const bitString = asn1Child(pubKeyAsn1, 1);
-		const rawKey = bitString ? asn1Bytes(bitString).substring(1) : '';
-		const issuerKeyHash = forge.md.sha1.create().update(rawKey).digest().getBytes();
-
-		const serialBytes = forge.util.hexToBytes(leaf.serialNumber);
+		const leaf = readCertificateIdBytes(new crypto.X509Certificate(leafPem).raw);
+		const issuer = readCertificateIdBytes(new crypto.X509Certificate(issuerPem).raw);
+		if (!leaf || !issuer) return undefined;
+		const sha1 = (bytes: Uint8Array) => crypto.createHash('sha1').update(bytes).digest('latin1');
+		const issuerNameHash = sha1(leaf.issuer);
+		const issuerKeyHash = sha1(issuer.publicKey);
+		const serialBytes = Buffer.from(leaf.serialNumber).toString('latin1');
 
 		const request = forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SEQUENCE, true, [
 			forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SEQUENCE, true, [
@@ -177,6 +174,18 @@ export function parseOcspResponseStatus(data: Buffer): CertificateRevocationStat
 // ---------------------------------------------------------------------------
 // Public: certificate revocation check
 // ---------------------------------------------------------------------------
+
+/** Whether both certificates hold RSA keys: the ones inspection asks about unless told otherwise. */
+export function hasRsaKeys(...pems: (string | undefined)[]): boolean {
+	try {
+		return pems.every(
+			(pem) =>
+				pem !== undefined && new crypto.X509Certificate(pem).publicKey.asymmetricKeyType === 'rsa',
+		);
+	} catch {
+		return false;
+	}
+}
 
 export async function evaluateCertificateRevocation(
 	leafCertPem: string,
