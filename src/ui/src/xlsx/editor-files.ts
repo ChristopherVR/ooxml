@@ -4,10 +4,11 @@
  */
 import {
 	documentSaveMeta,
+	createLazyMerger,
 	documentSaveReason,
-	saveToStorageResult,
 	type CloudOpenedFile,
 	type DocumentSaveReason,
+	type DocumentStoredVersion,
 } from 'ooxml-core/embedding';
 import {
 	addedWorksheetModules,
@@ -24,6 +25,7 @@ import { contentNotes, createTemplateWorkbook, formatNotes, type TemplateId } fr
 import type { EditorCore } from './editor-core';
 import type { RecoveryEntry } from '../files/recovery-store';
 import { assertReplaceable, isReplacementRefusal } from '../files/content-replacement';
+import { isSaveCancelled, saveResolvingConflicts } from '../files/save-conflicts';
 import { DEFAULT_FILE_NAME } from './editor-attributes';
 import { emit, type FileCommand } from './events';
 import {
@@ -62,6 +64,12 @@ export interface FileChrome {
 	setSaveState(state: SaveState, detail?: string): void;
 	fileNameChanged(): void;
 }
+
+/** Combines this workbook with a newer stored version of it; the engine loads on first use. */
+const mergeExcelFiles = createLazyMerger(async () => {
+	const { mergeWorkbookSnapshots } = await import('ooxml-core/xlsx/collab');
+	return mergeWorkbookSnapshots;
+});
 
 const toError = (cause: unknown) => (cause instanceof Error ? cause : new Error(String(cause)));
 
@@ -103,7 +111,7 @@ export async function loadInto(
 	bytes: Uint8Array | ArrayBuffer,
 	fileName: string | undefined,
 	chrome?: FileChrome,
-	cloud?: CloudOpenedFile,
+	cloud?: Pick<CloudOpenedFile, 'storage' | 'canEdit'>,
 	restored?: RecoveryEntry,
 	/** Shows the workbook in place of `showWorkbook`, as a change of the open file. */
 	replace?: (workbook: Workbook, calculate: boolean) => boolean,
@@ -278,6 +286,23 @@ export async function replaceInto(
 	});
 	// Another load took over while this one was read.
 	assertReplaceable({ open: shown });
+}
+
+/** Opens the stored version of the open workbook afresh; rejects when it did not open. */
+async function reopenStored(
+	core: EditorCore,
+	{ bytes, fileName }: DocumentStoredVersion,
+	chrome?: FileChrome,
+): Promise<void> {
+	assertReplaceable({
+		open: core.host.isConnected,
+		shared: core.collab.busy || !!core.collab.wanted,
+	});
+	const { fileGeneration, fileStorage } = core;
+	const cloud = fileStorage && { storage: fileStorage, canEdit: true };
+	await loadInto(core, bytes, fileName, chrome, cloud);
+	// A password prompt that was cancelled, or another load that took over.
+	assertReplaceable({ open: core.fileGeneration !== fileGeneration });
 }
 
 function showReplacement(
@@ -896,17 +921,37 @@ async function saveDownload(
 				? 'saveAs'
 				: documentSaveReason(core.fileName, name, reason);
 		if (storage) {
-			const result = await saveToStorageResult(storage, bytes, {
-				...documentSaveMeta(name, writeReason, workbookMime(name)),
-				...(copyOnly ? { keepOriginal: true } : {}),
-				onProgress: (progress) => {
-					if (!sameFile()) return;
-					chrome?.setSaveState(
-						'saving',
-						saveProgressLabel(progress, (text) => core.ctx.t(text)),
-					);
+			const result = await saveResolvingConflicts({
+				storage,
+				bytes,
+				meta: {
+					...documentSaveMeta(name, writeReason, workbookMime(name)),
+					...(copyOnly ? { keepOriginal: true } : {}),
+					merge: mergeExcelFiles,
+					onProgress: (progress) => {
+						if (!sameFile()) return;
+						chrome?.setSaveState(
+							'saving',
+							saveProgressLabel(progress, (text) => core.ctx.t(text)),
+						);
+					},
 				},
+				host: core.host,
+				locale: () => core.locale,
+				isEdited: () => !sameFile() || edited || !!core.ctx.grid()?.isEditing(),
+				showCombined: async (version) => {
+					// The macros of the workbook that was saved run after that save, not after the swap.
+					const finish = finishSave;
+					finishSave = undefined;
+					await finish?.(true);
+					assertReplaceable({ open: sameFile(), changed: edited });
+					await replaceInto(core, version.bytes, chrome);
+					edited = false;
+				},
+				openLatest: (version) => reopenStored(core, version, chrome),
+				noticeAfter: () => core.vbaNotices,
 			});
+			if (result.isReopened) return;
 			name = result.fileName;
 			copyOnly ||= result.keepOriginal;
 		} else downloadBytes(core.host.ownerDocument, bytes, name);
@@ -1063,6 +1108,6 @@ export async function runFileCommand(
 				);
 		}
 	} catch (cause) {
-		reportError(core, cause);
+		if (!isSaveCancelled(cause)) reportError(core, cause);
 	}
 }

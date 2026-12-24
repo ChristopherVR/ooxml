@@ -52,6 +52,7 @@ describe('<xlsx-editor> host-owned storage', () => {
 			fileName: 'Book1.xlsx',
 			mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 			reason: 'save',
+			merge: expect.any(Function),
 			onProgress: expect.any(Function),
 		});
 		expect(core.dirty.dirty).toBe(false);

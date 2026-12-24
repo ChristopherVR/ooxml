@@ -1,4 +1,5 @@
 import type { FileRecovery } from '../files/file-recovery';
+import { clearSaveNotice } from '../files/save-conflicts';
 import type { CloudFileProvider, DocumentStorage } from 'ooxml-core/embedding';
 /**
  * The editor's state and the `EditorContext` every UI module receives: the workbook and its edit
@@ -452,6 +453,7 @@ export class EditorCore {
 			this.openedEncrypted = false;
 			this.fileStorage = undefined;
 			this.setFileReadOnly(false);
+			clearSaveNotice(this.vbaNotices);
 		}
 		this.stopSession?.();
 		this.stopSession = undefined;
