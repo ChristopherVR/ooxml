@@ -70,6 +70,7 @@ Datei > Öffnen ist erst erreichbar, wenn ein Dokument geöffnet ist. Um eine Da
 - Während Sie Text in ein Shape eingeben, ziehen, präsentieren oder ein Dialog oder Menü geöffnet ist, ändert sich nichts.
 - Haben beide dasselbe geändert oder sperrt eine andere App die Datei, bleibt die Zeichnung ungespeichert, und eine Leiste weist darauf hin. Im ersten Fall fragt **Datei > Speichern** wie unten beschrieben.
 - Auch eine schreibgeschützte Zeichnung empfängt Änderungen; sie speichert nie.
+- Bei einem eigenen `storage` bleiben neue und von diesem Gerät geöffnete Zeichnungen unberührt, bis **Datei > Speichern** sie dort abgelegt hat. Setzen Sie den Speicher einer anderen Datei im selben Schritt, in dem Sie die Datei laden: Ab dann gilt er für die geöffnete Zeichnung.
 - Der Rückgängig-Verlauf beginnt neu, wenn eine der Versionen signiert ist, andere die Makros geändert haben oder sich die Versionen nicht vergleichen lassen. Nicht gespeicherte Makroänderungen halten Live-Änderungen an, bis Sie sie speichern.
 
 Es geht um ganze gespeicherte Versionen, nicht um einzelne Tastenanschläge. Teilen Sie die Zeichnung dafür in einem [Raum](/de/collaboration); solange dieser aktiv ist, pausieren Live-Änderungen. Das Ereignis `live-status` meldet den Zustand, und `setLiveEnabled(false)` schaltet die Funktion für die geöffnete Zeichnung aus.

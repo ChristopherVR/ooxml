@@ -72,6 +72,7 @@ Pase `live: true` a `createOneDriveFileProvider` (o a la sesión) para mantener 
 - Nada cambia mientras escribe en una forma, arrastra, presenta o tiene abierto un cuadro de diálogo o un menú.
 - Si ambos cambiaron lo mismo, o si otra aplicación bloquea el archivo, el dibujo queda sin guardar y una barra lo indica. En el primer caso, **Archivo > Guardar** pregunta como se describe más abajo.
 - Un dibujo de solo lectura también recibe cambios y nunca guarda.
+- Con un `storage` propio, los dibujos nuevos y los abiertos desde este dispositivo no se siguen hasta que **Archivo > Guardar** los haya almacenado allí. Asigne el almacenamiento de otro archivo en el mismo paso en que lo carga: desde ese momento es el del dibujo abierto.
 - El historial de deshacer empieza de nuevo si una de las versiones está firmada, si otras personas cambiaron las macros o si las versiones no se pueden comparar. Las ediciones de macros sin guardar detienen los cambios en directo hasta que las guarde.
 
 Funciona con versiones guardadas completas, no con cada pulsación. Para eso, comparta el dibujo en una [sala](/es/collaboration); mientras esté activa, los cambios en directo se detienen. El evento `live-status` informa del estado y `setLiveEnabled(false)` los desactiva para el dibujo abierto.

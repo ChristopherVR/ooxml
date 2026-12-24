@@ -119,6 +119,9 @@ The title bar then has an **AutoSave** switch, on by default for each drawing:
 - When both changed the same thing, or the file is locked by another app, the drawing stays unsaved and a bar
   says so. For the first, **File > Save** asks as described below.
 - A read-only drawing receives changes too and never saves.
+- With a `storage` of your own, a new drawing and one that the user opened from this device are left alone until
+  File > Save has stored them there. Set the storage of another file in the same step as you load the file: from
+  then on it is the storage of the open drawing.
 - A version is shown with a new undo history when one of the two is signed, when others changed its macros, or
   when the versions cannot be compared. Unsaved macro edits hold live changes until you save them.
 
