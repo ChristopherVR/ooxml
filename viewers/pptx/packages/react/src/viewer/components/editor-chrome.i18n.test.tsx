@@ -146,7 +146,12 @@ describe('editor chrome localization', () => {
 							onDeleteActiveCustomShow={vi.fn()}
 							onToggleCurrentSlideInActiveShow={vi.fn()}
 						/>
-						<AdvancedTextFormatting ts={{}} canEdit onUpdateTextStyle={update} />
+						<AdvancedTextFormatting
+							element={{ type: 'text', id: 't', x: 0, y: 0, width: 10, height: 10 }}
+							ts={{}}
+							canEdit
+							onUpdateTextStyle={update}
+						/>
 						<TextEffectsPanel
 							ts={{ textShadowColor: '#000000', textGlowColor: '#ffffff', textReflection: true }}
 							onUpdateTextStyle={update}
