@@ -37,8 +37,6 @@ export interface LiveViewer {
 	notice(message: string | undefined): void;
 	/** A parser of its own: the reads of one cancel each other. */
 	createParser(): CancellableParser;
-	/** The element with the keyboard, inside the shadow roots as well. */
-	focused(): Element | null;
 	/** The state changed: raises `live-status` and draws the title bar. */
 	changed(status: LiveStatus): void;
 	/** The drawing has no live changes any more. */

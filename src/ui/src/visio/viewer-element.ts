@@ -37,7 +37,6 @@ import { applyKeyTips } from './ribbon-keytips';
 import { attachKeyTips } from '../controls-chrome';
 import { createPageTabs, createStatusBar, statusLanguage } from './status-bar';
 import { clearSaveNotice } from '../files/save-conflicts';
-import { deepActiveElement } from '../composed';
 import { clearNoticeBar, showNoticeBar } from '../notices/notice-bar';
 import { createSignatureChrome, type SignatureChrome } from '../notices/signature-chrome';
 import { createTitleBar, renderTitleBar } from './title-bar';
@@ -889,7 +888,6 @@ export class VisioViewerElement extends BaseElement {
 				showNoticeBar(this.#liveNotice, message, close);
 			},
 			createParser: createWorkerParser,
-			focused: () => deepActiveElement(this.#root),
 			changed: (detail) => {
 				this.#renderTitle();
 				this.dispatchEvent(

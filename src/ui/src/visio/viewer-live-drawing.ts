@@ -1,8 +1,8 @@
 // Live changes of the open drawing: shows what others store as a change of it, and saves the
 // user's own edits by themselves. Loads for a drawing whose storage offers it (viewer-live.ts); when
-// to do what is decided by `createLiveDocument`, the same for every editor. What the editor has
-// loaded already is handed over in `LiveViewer`: an import would take it out of the first download
-// into a file of its own.
+// to do what is decided by `createLiveDocument`, the same for every editor. What only this editor
+// has loaded already is handed over in `LiveViewer`: an import would take it out of the first
+// download into a file of its own.
 import { readVisioVbaProject } from 'ooxml-core/visio';
 import {
 	createLazyMerger,
@@ -32,7 +32,7 @@ export function followDrawing(
 	const { controller } = viewer;
 	const linked = createLinkedMerger();
 	const merge = createLazyMerger(async () => (await linked).merge);
-	const activity = watchActivity(viewer.root, viewer.focused);
+	const activity = watchActivity(viewer.root);
 	const parser = viewer.createParser();
 	let isStopped = false;
 	/** The viewer tells the state itself once it has this. */

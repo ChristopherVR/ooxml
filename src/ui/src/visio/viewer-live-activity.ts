@@ -1,3 +1,5 @@
+import { deepActiveElement } from '../composed';
+
 /** What opens over the drawing and holds a choice that is about the drawing as it is. */
 const OPEN = 'office-ui-dialog[open], office-ui-context-menu[data-open]';
 const IN_MENU = '[role="menu"], [role="listbox"], [role="dialog"]';
@@ -32,10 +34,7 @@ function hasDialog(scope: ParentNode, elements: Iterable<Element>): boolean {
  * or drawing gesture), something dragged from a pane, text typed into a field and not entered yet,
  * composed text, an open dialog or menu.
  */
-export function watchActivity(
-	root: ShadowRoot,
-	focused: () => Element | null,
-): { isActive(): boolean; stop(): void } {
+export function watchActivity(root: ShadowRoot): { isActive(): boolean; stop(): void } {
 	const doc = root.ownerDocument;
 	const view = doc.defaultView;
 	const events = new (view?.AbortController ?? AbortController)();
@@ -77,7 +76,7 @@ export function watchActivity(
 		isActive() {
 			if (pointers.size || isDragging || isComposing) return true;
 			if (typed?.field.isConnected && Date.now() - typed.at < TYPING_MS) return true;
-			for (const element of outwards(focused()))
+			for (const element of outwards(deepActiveElement(root)))
 				if (element.matches(IN_MENU) && !isFileView(element)) return true;
 			return hasDialog(root, root.querySelectorAll('*')) || hasDialog(doc, doc.body.children);
 		},

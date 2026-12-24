@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { deepActiveElement } from '../composed';
 import { watchActivity } from './viewer-live-activity';
 
 let root: ShadowRoot;
@@ -18,7 +17,7 @@ const send = (target: EventTarget, name: string, init: object = {}) =>
 beforeEach(() => {
 	const host = document.body.appendChild(document.createElement('div'));
 	root = host.attachShadow({ mode: 'open' });
-	activity = watchActivity(root, () => deepActiveElement(root));
+	activity = watchActivity(root);
 });
 afterEach(() => {
 	activity.stop();
