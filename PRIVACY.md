@@ -32,6 +32,7 @@ network request must update this file in the same commit.
 | Suite: AI assistant                                | The provider the user or policy selects                                                                                                                            | No (offline by default)                                                               | `ai-config.json`                                                                                                                       |
 | Suite: shared AI chat credentials                  | The policy's `collaboration.credentialsUrl`                                                                                                                        | No (host must configure it)                                                           | Leave `collaboration.credentialsUrl` empty                                                                                             |
 | Suite: OneDrive                                    | `graph.microsoft.com`, Microsoft sign-in                                                                                                                           | No (host must enable it)                                                              | Do not configure it                                                                                                                    |
+| OneDrive: live changes of an open file             | `graph.microsoft.com`, and a WebSocket to the Microsoft host that Graph names for the drive                                                                        | No (host must set `live`)                                                             | Leave `live` out; `live: { notifications: false }` for no WebSocket; the AutoSave switch                                               |
 | Suite: app updates                                 | The suite's own origin (`sw.js`)                                                                                                                                   | Yes                                                                                   | Not applicable (same origin)                                                                                                           |
 | Any product: hyperlinks, help links                | The link target, in a new tab                                                                                                                                      | Only when clicked                                                                     | Not applicable                                                                                                                         |
 | Office Add-ins: Microsoft handoff                  | `marketplace.microsoft.com` or the host's configured HTTPS destination                                                                                             | No. Requires host opt-in and a click on the Marketplace link.                         | Set the storefront to `'off'`                                                                                                          |
@@ -663,6 +664,20 @@ The suite uses the editors above, so their sections apply. In addition:
   [docs/suite/ai-config.md](docs/suite/ai-config.md).
 - **OneDrive:** off unless the host configures it. Files and the access token then go to
   Microsoft Graph. See [docs/suite/onedrive-integration.md](docs/suite/onedrive-integration.md).
+- **OneDrive live changes** (the suite and the standalone Word, Excel, PowerPoint and Visio editors):
+  off unless the host sets `live` on its OneDrive connection. While a file is open the editor then
+  - asks Microsoft Graph for a notification address of the file's drive and opens a WebSocket to
+    the Microsoft host in that address. It sends only what keeps the connection alive; the answer
+    says that something in the drive changed. The address is a secret of the signed-in user and is
+    not stored. `live: { notifications: false }` leaves this connection out;
+  - asks Microsoft Graph for the file's revision, after a notification or about every 15 seconds
+    without one (`pollMs`; less often in a hidden tab), and downloads the file when its content changed;
+  - **saves your edits to the file by itself**, shortly after you make them.
+
+  The AutoSave switch in the editor stops all of this for the open document. Offline, the editor
+  keeps the edits and tries again. The suite's library on this device then also keeps the versions
+  that arrive, at most one in ten minutes in Version history.
+
 - **Shared AI chats:** sync over the configured collaboration or Teams server, otherwise stay in
   this browser. The room, and so the sync server, receives each request's text, each reply's
   text as shown (which can quote attached files), the model's label, the names and kinds of

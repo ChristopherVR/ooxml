@@ -5,10 +5,12 @@ Word, Excel, PowerPoint and Visio use one optional OneDrive connection from
 and saves edited native Office bytes to the same drive item. OpenTeams can share a link to that
 item; it is not another Office document editor.
 
-This is explicit file storage and sharing. It does not connect Microsoft Office coauthoring to
-the viewers' collaboration rooms or continuously refresh an open document when another person saves
-it. On Save it can combine independent edits to a package when a format's merger is configured
+By default this is explicit file storage and sharing. On Save it can combine independent edits to a
+package when a format's merger is configured
 (see [Automatically combine concurrent edits during Save](#automatically-combine-concurrent-edits-during-save)).
+A host can also turn on [live changes](#live-changes): an open document then shows what others
+store, and saves its own edits by itself. Neither uses Microsoft Office's own coauthoring protocol or
+connects it to the viewers' collaboration rooms.
 
 New to this? The [OneDrive quick start](onedrive-quickstart.md) walks through app registration,
 sign-in, choosing a file and a complete React PowerPoint example, with screenshots.
@@ -523,6 +525,59 @@ lock through final commit, and a lost response can leave the outcome uncertain. 
 file before deliberately retrying an interrupted upload. The current adapter does not resume
 abandoned upload sessions. These limits follow the implemented request flow, not a guarantee of
 Microsoft Office coauthoring. See the [upload-session reference](https://learn.microsoft.com/en-us/graph/api/driveitem-createuploadsession?view=graph-rest-1.0).
+
+## Live changes
+
+With `live`, an open document follows its OneDrive file. When somebody saves the file, in Microsoft
+Office or here, the editor combines that version with the unsaved edits and applies the difference as
+edits, so the caret, the selection and undo stay. Your own edits are saved a moment after you
+stop typing.
+
+```ts
+const session = createOneDriveSession(client, opened, { merge, live: true });
+// The same option on createOneDriveFileProvider, and in ooxmlOneDriveOptions for the Office app.
+editor.storage = session.storage;
+```
+
+It is **off by default**, because it sends requests by itself and saves without being asked. An
+**AutoSave** switch in the editor turns it off for the open document. `live` also takes an object:
+
+| Option          | Default | Behavior                                                                                                     |
+| --------------- | ------- | ------------------------------------------------------------------------------------------------------------ |
+| `notifications` | `true`  | Connect to the notification service Graph names for the drive. `false` only asks Graph for the file revision |
+| `pollMs`        | `15000` | Time between two questions while there are no notifications; at least `5000`                                 |
+| `WebSocket`     | global  | The WebSocket to use where the platform has none, or a wrapped one                                           |
+
+How a change is noticed: Graph's
+[`subscriptions/socketIo`](https://learn.microsoft.com/en-us/graph/api/subscriptions-socketio)
+returns an address that reports that something in the drive changed, not what. The editor then asks
+for the file's revision and downloads the file only when its content changed. Without that address
+(or when the connection is refused) it asks at the interval above, less often in a hidden tab, and it
+waits as long as Graph's `Retry-After` says.
+
+What happens in the special cases:
+
+| Case                                                | Result                                                                                                                                  |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Both changed the same place                         | Nothing is overwritten and saving by itself pauses. **Save** opens the [dialog to choose a version](#choose-a-version-for-each-overlap) |
+| The file is locked, for example by Microsoft Office | Changes by others still arrive. Your edits stay in the editor and are saved when the lock is gone                                       |
+| OneDrive cannot be reached                          | You go on editing; the editor tries again, less and less often                                                                          |
+| The file became another format                      | It is not applied. **Save** explains it                                                                                                 |
+
+Your own `VersionedStorageProvider` has live changes when it implements `watch` beside `latest` and
+`sameContent`, and the session is created with `live: true`.
+
+Limits:
+
+- **Changes come per stored version, not per keystroke.** People in Microsoft Office are seen when
+  their app stores the file (with its AutoSave on, this happens by itself). Their cursors and names
+  are not shown.
+- **Microsoft Office can keep the file locked while it is open there.** Then your edits reach the others
+  only after the lock is gone. Graph has no documented way to ask how long that is.
+- **It was tested against a simulated Graph service and a real socket.io server, not against live
+  OneDrive** or together with a running Microsoft Office.
+- For simultaneous typing with cursors, use the editors' own collaboration (`ooxml-core/collab`);
+  everybody then works in these editors.
 
 ## Browse files
 

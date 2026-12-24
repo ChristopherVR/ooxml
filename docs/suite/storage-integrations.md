@@ -161,9 +161,14 @@ and have a combined file shown. Everything here is optional; a storage without i
 **Save a copy** calls `save` with the reason `saveAs` and a name such as `Report (copy).docx`.
 A user who keeps editing leaves the document marked as changed, and no error is reported.
 
-This is snapshot merging during Save. Live collaboration can use the separate
-`ooxml-core/collab` transport and product mappings; neither a storage provider nor a
-sharing URL supplies Microsoft Office's live coauthoring protocol.
+This is snapshot merging during Save. A storage can also have `live`: `watch` tells the editor that
+the stored file changed, and `pull` returns it combined with the unsaved edits without writing
+anything (see [Live changes](onedrive-integration.md#live-changes)). `createStorageSession` supplies
+it with `live: true` when the provider implements `watch`, `latest` and `sameContent`. Saves the
+editor then makes by itself have `meta.isAutomatic`: reject those instead of asking the user.
+
+Collaboration with cursors uses the separate `ooxml-core/collab` transport and product mappings;
+neither a storage provider nor a sharing URL supplies Microsoft Office's coauthoring protocol.
 
 ## Integrated suite configuration
 
@@ -179,6 +184,7 @@ fetch, timeout and size options plus these host extensions:
 | `maxMergeAttempts` | Bound remote rebases                                                                               |
 | `createSession`    | Supply a compatible custom session implementation                                                  |
 | `sessionOptions`   | Additional session options; top-level merge policy takes precedence                                |
+| `live`             | [Live changes](onedrive-integration.md#live-changes) of open files: `true` or options. Default off |
 | `resolveConflict`  | Async host dialog returning `copy`, `latest`, `cancel` or `{ choices }`                            |
 | `shareChoices`     | Explicit `{ label, options }` entries passed to `client.share`; an empty array disables submission |
 

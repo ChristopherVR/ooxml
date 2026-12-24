@@ -185,6 +185,7 @@ External font references are not fetched.
 
 - a source URL you pass instead of bytes;
 - collaboration or Teams servers you configure, and OneDrive when you set it up (an active Word collaboration session also shares inserted pictures, 3D models and Office objects with the room);
+- with `live` set on a OneDrive connection (off by default), an open file is followed: Microsoft Graph is asked for its revision, a WebSocket to the Microsoft host Graph names reports changes (`live: { notifications: false }` leaves it out), and the editor saves edits by itself;
 - Excel `IMAGE` and `WEBSERVICE` formulas, only through a provider you supply (for example `createFetchImageProvider({ fetch, allowedOrigins })` as `providers.image`, or `createFetchWebserviceProvider` as `providers.webservice`); without one `IMAGE` returns `#BLOCKED!` and `WEBSERVICE` `#NAME?`, and the Excel editor passes no `WEBSERVICE` provider;
 - in Node, the OCSP responder a signing certificate names, during `inspectPptxDigitalSignatures`; pass `{ checkRevocation: false }` to make no request, or `true` to ask about ECDSA certificates too.
 
