@@ -308,9 +308,9 @@ export interface VisioImage {
 	mimeType: 'image/png' | 'image/jpeg' | 'image/gif' | 'image/bmp' | 'image/svg+xml';
 	/**
 	 * The format of the picture the shape stores, when what is drawn differs: a converted TIFF or
-	 * BMP, or the SVG original kept beside the PNG that desktop Visio shows.
+	 * BMP, a metafile, or the SVG original kept beside the PNG that desktop Visio shows.
 	 */
-	sourceMimeType?: 'image/tiff' | 'image/bmp' | 'image/png';
+	sourceMimeType?: 'image/tiff' | 'image/bmp' | 'image/png' | 'image/x-emf';
 	/** Validated browser-renderable bytes shared between instances. Consumers must not modify them. */
 	bytes: Uint8Array;
 	pixelWidth: number;

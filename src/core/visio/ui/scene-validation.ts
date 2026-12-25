@@ -1,4 +1,5 @@
 import { assertVisioFillGradient } from './gradient-details';
+import { inspectMetafileImage } from '../metafile-image';
 import { inspectVisioRasterImage, inspectVisioPicture, VISIO_RASTER_IMAGE_LIMITS } from '../media';
 import { VISIO_COMMENT_LIMIT, VISIO_COMMENT_TEXT_LIMIT } from '../comments';
 import type { VisioDocument, VisioShape, VisioImage } from '../model';
@@ -456,7 +457,13 @@ export function assertViewableDocument(model: VisioDocument): void {
 	// browser decoding/export. Validate each shared resource once per pass, after cheap
 	// aggregate checks. Never cache by byte identity across calls: typed arrays can mutate.
 	for (const image of imageResources.values()) {
-		const actual = inspectVisioPicture(image.bytes);
+		const drawn =
+			image.sourceMimeType === 'image/x-emf' && image.mimeType === 'image/svg+xml'
+				? inspectMetafileImage(image.bytes)
+				: undefined;
+		const actual: ReturnType<typeof inspectVisioPicture> = drawn
+			? { ...drawn, mimeType: 'image/svg+xml' }
+			: inspectVisioPicture(image.bytes);
 		if (
 			actual.decode ||
 			actual.mimeType !== image.mimeType ||

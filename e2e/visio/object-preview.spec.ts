@@ -55,8 +55,9 @@ test('the metafile preview of an embedded object is drawn in the browser', async
 			type: document!.pages[0]!.shapes[0]!.image?.mimeType,
 		};
 	});
-	expect(state.type).toBe('image/png');
-	expect(state.codes).toContain('ole-object-preview-pixels');
+	expect(state.type).toBe('image/svg+xml');
+	expect(state.codes).toContain('emf-picture-rendering');
+	expect(state.codes).not.toContain('ole-object-preview-pixels');
 	expect(state.codes).not.toContain('ole-object-wmf-preview');
 	expect(errors).toEqual([]);
 });

@@ -85,7 +85,12 @@ try {
 		const emf = metafileResult.document.pages[0].shapes.find((candidate) => candidate.id === 'emf');
 		if (unsupported) {
 			assert.equal(emf.foreignVector, undefined);
-			assert.ok(metafileResult.document.diagnostics.some((note) => note.code === 'emf-emf-plus'));
+			const codes = metafileResult.document.diagnostics.map((note) => note.code);
+			if (!registryRuntime || emf.image) {
+				// Records outside the vector subset are kept as a picture.
+				assert.equal(emf.image.mimeType, 'image/svg+xml');
+				assert.ok(codes.includes('emf-picture-rendering'));
+			} else assert.ok(codes.includes('emf-emf-plus'));
 		} else if (!registryRuntime || emf.foreignVector) {
 			// The registry compatibility gate can consume a runtime predating balanced DC state.
 			assert.ok(emf.foreignVector.vector.items.length > 0);
@@ -96,7 +101,7 @@ try {
 		}
 	}
 	console.log(
-		'Production parser worker passes binary VSD and VSDX import, bounded EMF conversion, rejection and structured-error smoke checks.',
+		'Production parser worker passes binary VSD and VSDX import, bounded EMF conversion, metafile pictures and structured-error smoke checks.',
 	);
 } finally {
 	clearTimeout(timeout);
