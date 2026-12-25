@@ -131,6 +131,8 @@ export interface InsertControllerHost {
 	printedPages?(): PrintedPages | undefined;
 	/** Where Print Layout drew a paragraph, while its pages are what is on screen, for the ruler. */
 	printedPage?(): { pageOf: PrintedPageLookup; section?: number } | undefined;
+	/** Applies horizontal margin changes dragged on the ruler to the current section. */
+	applyMargins?(margins: { leftInches?: number; rightInches?: number }): void;
 	/** The bytes of a media part of the document, in this session or loaded (Compress Pictures). */
 	mediaBytes?(partName: string): Uint8Array | undefined;
 	/** The whole document, for a command that also reaches headers, footers, notes and text boxes. */
@@ -659,7 +661,15 @@ export class InsertController {
 		change: Parameters<NonNullable<Parameters<typeof createRuler>[0]>>[0],
 	): void {
 		const view = this.host.view();
-		if (view && Object.keys(change).length) applyParagraphFormat(view, change);
+		const { marginLeftInches, marginRightInches, ...paragraphChange } = change;
+		if (marginLeftInches !== undefined || marginRightInches !== undefined) {
+			this.host.applyMargins?.({
+				...(marginLeftInches !== undefined && { leftInches: marginLeftInches }),
+				...(marginRightInches !== undefined && { rightInches: marginRightInches }),
+			});
+		} else if (view && Object.keys(paragraphChange).length) {
+			applyParagraphFormat(view, paragraphChange);
+		}
 		this.syncRuler();
 		focusView(view);
 	}

@@ -3,6 +3,7 @@ import type { DocumentView } from './document-views';
 import type { DocumentModel, SectionProperties, ThemeColorReference } from 'ooxml-core/docx';
 import { closeHistory } from 'prosemirror-history';
 import { applyPageSetup, type PageSetupValues } from 'ooxml-core/docx';
+import { twips } from 'ooxml-core/units';
 import { emit } from './events';
 import type { EditorHost } from './editor-host';
 import { findLocalizedControl } from './localization';
@@ -140,6 +141,24 @@ export class PageController {
 		if (!view?.editable || !this.host.canEditOutsideBody()) return;
 		const model = this.host.model();
 		this.dispatchSections(applyPageSetup(model, currentSectionIndex(view, model), values));
+	}
+
+	/** Applies horizontal ruler margin drags to the current section as one undoable step. */
+	applyMargins(margins: { leftInches?: number; rightInches?: number }): void {
+		const view = this.host.view();
+		if (!view?.editable || !this.host.canEditOutsideBody()) return;
+		const model = this.host.model();
+		this.dispatchSections(
+			withSection(model, currentSectionIndex(view, model), (section) => ({
+				...section,
+				...(margins.leftInches !== undefined && {
+					marginLeftTwips: twips(Math.round(margins.leftInches * 1440)),
+				}),
+				...(margins.rightInches !== undefined && {
+					marginRightTwips: twips(Math.round(margins.rightInches * 1440)),
+				}),
+			})),
+		);
 	}
 
 	/** Layout > More Columns, recorded as one undoable section edit. */

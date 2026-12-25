@@ -213,4 +213,36 @@ describe('ruler dragging', () => {
 		expect(changes).toEqual([{ leftInches: 0.5 }]);
 		ruler.remove();
 	});
+
+	it('turns dragged margin handles into margin changes snapped to sixteenths and clamped to minimum body width', () => {
+		expect(markerChange('margin-left', 144, geometry())).toEqual({ marginLeftInches: 1.5 });
+		expect(markerChange('margin-left', -20, geometry())).toEqual({ marginLeftInches: 0 });
+		// Cannot push left margin closer than 0.5 in (48 px) from the right margin (720 px).
+		expect(markerChange('margin-left', 750, geometry())).toEqual({ marginLeftInches: 7 });
+		expect(markerChange('margin-right', 816 - 144, geometry())).toEqual({
+			marginRightInches: 1.5,
+		});
+		expect(markerChange('margin-right', 900, geometry())).toEqual({ marginRightInches: 0 });
+		expect(markerChange('margin-right', 100, geometry())).toEqual({ marginRightInches: 7 });
+	});
+
+	it('previews margin bands and indent markers while dragging a margin edge and commits once', () => {
+		const changes: unknown[] = [];
+		const ruler = createRuler((change) => changes.push(change));
+		document.body.append(ruler);
+		updateRuler(ruler, geometry({ indentLeft: 24 }), 1);
+		const handle = marker(ruler, 'margin-left');
+		expect(handle.classList.contains('margin-edge')).toBe(true);
+		const fire = (type: string, clientX: number) =>
+			handle.dispatchEvent(new MouseEvent(type, { clientX, bubbles: true, button: 0 }));
+		fire('pointerdown', 96);
+		fire('pointermove', 144);
+		const startBand = ruler.shadowRoot!.querySelector<HTMLElement>('[data-margin="start"]')!;
+		expect(startBand.style.width).toBe('144px');
+		expect(marker(ruler, 'left').style.left).toBe('168px');
+		expect(changes).toEqual([]);
+		fire('pointerup', 144);
+		expect(changes).toEqual([{ marginLeftInches: 1.5 }]);
+		ruler.remove();
+	});
 });

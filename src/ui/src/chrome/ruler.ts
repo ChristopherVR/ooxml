@@ -15,8 +15,8 @@ export interface RulerMarker {
 	name: string;
 	/** CSS pixels from the ruler's start edge, at 100% zoom. */
 	position: number;
-	/** Which side of the ruler the pointer sits on; defaults to `bottom`. */
-	edge?: 'top' | 'bottom';
+	/** Which side of the ruler the pointer sits on; `'margin'` draws a full-height boundary drag zone behind indent pointers. Defaults to `'bottom'`. */
+	edge?: 'top' | 'bottom' | 'margin';
 	/** Accessible name of the marker. */
 	label?: string;
 }
@@ -266,7 +266,7 @@ export class OfficeUiRuler extends OfficeElement {
 			></canvas>${this.markers.map(
 				(marker) =>
 					html`<div
-						class="marker ${marker.edge === 'top' ? 'top' : 'bottom'}"
+						class="marker ${marker.edge === 'top' ? 'top' : marker.edge === 'margin' ? 'margin-edge' : 'bottom'}"
 						data-marker=${marker.name}
 						style="${vertical ? 'top' : 'left'}:${marker.position}px"
 						aria-label=${marker.label ?? nothing}

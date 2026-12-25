@@ -29,16 +29,31 @@ export function markerPositions(geometry: RulerGeometry): {
 	};
 }
 
-export type RulerMarker = 'first-line' | 'left' | 'right';
+export type RulerMarker = 'first-line' | 'left' | 'right' | 'margin-left' | 'margin-right';
 
-/** The paragraph fields a marker dragged to `x` (px from the page's left edge) changes. */
-export function markerChange(
-	marker: RulerMarker,
-	x: number,
-	geometry: RulerGeometry,
-): Partial<Pick<ParagraphFormat, 'leftInches' | 'rightInches' | 'special' | 'specialInches'>> {
+export type RulerChange = Partial<
+	Pick<ParagraphFormat, 'leftInches' | 'rightInches' | 'special' | 'specialInches'>
+> & {
+	marginLeftInches?: number;
+	marginRightInches?: number;
+};
+
+const MIN_BODY_WIDTH = PX_PER_INCH / 2;
+
+/** The paragraph or margin fields a marker dragged to `x` (px from the page's left edge) changes. */
+export function markerChange(marker: RulerMarker, x: number, geometry: RulerGeometry): RulerChange {
 	const snap = (px: number) => Math.round(px / SNAP_PX) * SNAP_PX;
 	const inches = (px: number) => Math.round((px / PX_PER_INCH) * 1000) / 1000;
+	if (marker === 'margin-left') {
+		const max = Math.max(0, geometry.pageWidth - geometry.marginRight - MIN_BODY_WIDTH);
+		const margin = Math.min(Math.max(snap(x), 0), max);
+		return { marginLeftInches: inches(margin) };
+	}
+	if (marker === 'margin-right') {
+		const max = Math.max(0, geometry.pageWidth - geometry.marginLeft - MIN_BODY_WIDTH);
+		const margin = Math.min(Math.max(snap(geometry.pageWidth - x), 0), max);
+		return { marginRightInches: inches(margin) };
+	}
 	const positions = markerPositions(geometry);
 	if (marker === 'right') {
 		const edge = geometry.pageWidth - geometry.marginRight;
@@ -64,12 +79,15 @@ export function markerChange(
 
 const SNAP_PX = PX_PER_INCH / 16;
 const geometries = new WeakMap<HTMLElement, RulerGeometry>();
-type RulerChange = ReturnType<typeof markerChange>;
 
 /** The geometry a marker dragged to `x` would produce, for the live preview. */
 function previewGeometry(marker: RulerMarker, x: number, geometry: RulerGeometry): RulerGeometry {
 	const preview = markerChange(marker, x, geometry);
 	const shifted = { ...geometry };
+	if (preview.marginLeftInches !== undefined)
+		shifted.marginLeft = preview.marginLeftInches * PX_PER_INCH;
+	if (preview.marginRightInches !== undefined)
+		shifted.marginRight = preview.marginRightInches * PX_PER_INCH;
 	if (preview.leftInches !== undefined) shifted.indentLeft = preview.leftInches * PX_PER_INCH;
 	if (preview.rightInches !== undefined) shifted.indentRight = preview.rightInches * PX_PER_INCH;
 	if (preview.special)
@@ -94,6 +112,12 @@ type RulerElement = HTMLElement &
 function paintMarkers(ruler: RulerElement, geometry: RulerGeometry): void {
 	const positions = markerPositions(geometry);
 	ruler.markers = [
+		{ name: 'margin-left', position: geometry.marginLeft, edge: 'margin' },
+		{
+			name: 'margin-right',
+			position: geometry.pageWidth - geometry.marginRight,
+			edge: 'margin',
+		},
 		{ name: 'first-line', position: positions.firstLine, edge: 'top' },
 		{ name: 'left', position: positions.left },
 		{ name: 'right', position: positions.right },
@@ -102,9 +126,10 @@ function paintMarkers(ruler: RulerElement, geometry: RulerGeometry): void {
 
 /**
  * Word's horizontal ruler above the page, on the shared `office-ui-ruler`: inch ticks counted
- * from the left margin, the margins shaded, and draggable markers for the current paragraph's
- * first-line, left and right indents. Dragging snaps to sixteenths of an inch and applies as one
- * undoable step on release (`onChange`). Margin edges and tab stops are not draggable.
+ * from the left margin, the margins shaded, and draggable markers for the page's left and right
+ * margins as well as the current paragraph's first-line, left and right indents. Dragging snaps
+ * to sixteenths of an inch and applies as one undoable step on release (`onChange`). Tab stops
+ * are not draggable.
  */
 export function createRuler(onChange?: (change: RulerChange) => void): HTMLElement {
 	// Register the element here, like every other shared element the editor creates: without it the
@@ -118,8 +143,12 @@ export function createRuler(onChange?: (change: RulerChange) => void): HTMLEleme
 	const marker = (event: Event) => detail(event).name as RulerMarker;
 	ruler.addEventListener('ruler-marker-move', (event) => {
 		const geometry = geometries.get(ruler);
-		if (geometry)
-			paintMarkers(ruler, previewGeometry(marker(event), detail(event).position, geometry));
+		if (!geometry) return;
+		const preview = previewGeometry(marker(event), detail(event).position, geometry);
+		ruler.origin = preview.marginLeft;
+		ruler.marginStart = preview.marginLeft;
+		ruler.marginEnd = preview.marginRight;
+		paintMarkers(ruler, preview);
 	});
 	ruler.addEventListener('ruler-marker-commit', (event) => {
 		const geometry = geometries.get(ruler);

@@ -398,6 +398,7 @@ export class EditorCore {
 					...(body && { section: currentSectionIndex(body, this.model) }),
 				};
 			},
+			applyMargins: (margins) => this.pages.applyMargins(margins),
 			stories: {
 				view: () => this.view,
 				model: () => this.model,
