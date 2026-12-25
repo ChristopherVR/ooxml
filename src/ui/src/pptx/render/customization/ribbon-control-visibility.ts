@@ -92,11 +92,8 @@ export function isRibbonControlVisible(
 	return !resolved.hiddenRibbonGroups.has(group);
 }
 
-/**
- * Tabs that also hold commands without a catalogue id, so a host cannot hide everything in them:
- * Slide Show's show options (narrations, timings, media controls).
- */
-const TABS_WITH_OTHER_COMMANDS: ReadonlySet<string> = new Set(['slideShow']);
+/** Tabs that also hold commands without a catalogue id, so a host cannot hide everything in them. */
+const TABS_WITH_OTHER_COMMANDS: ReadonlySet<string> = new Set();
 
 /** The Arrange group of a contextual tab also draws Home's Arrange commands, under Home's ids. */
 const drawsHomeArrange = (id: RibbonGroupId): boolean =>

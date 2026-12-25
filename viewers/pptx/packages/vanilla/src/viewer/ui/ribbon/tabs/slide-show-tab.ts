@@ -72,6 +72,7 @@ export function createSlideShowTab(
 	}
 	const optionsGroup = doc.createElement('pptx-ui-ribbon-group');
 	optionsGroup.setAttribute('label', t('pptx.slideShow.options'));
+	optionsGroup.setAttribute('data-ribbon-group', 'slideShow.options');
 	const options = doc.createElement('pptx-ui-slide-show-options') as PptxUiSlideShowOptionsElement;
 	options.labels = Object.fromEntries(
 		SLIDE_SHOW_OPTIONS.map((option) => [option.id, t(option.labelKey)]),

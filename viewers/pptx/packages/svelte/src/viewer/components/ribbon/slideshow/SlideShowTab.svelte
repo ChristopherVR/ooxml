@@ -75,7 +75,7 @@
             {/each}
         </pptx-ui-ribbon-group>
     {/each}
-    <pptx-ui-ribbon-group label={t('pptx.slideShow.options')}>
+    <pptx-ui-ribbon-group label={t('pptx.slideShow.options')} data-ribbon-group="slideShow.options">
         <pptx-ui-slide-show-options presentationProperties={editor?.presentationProperties} labels={optionLabels}
             disabled={!editor?.editable} onshow-options-change={commitOptions}>
             <div class="captions" data-ribbon-group="slideShow.captions">

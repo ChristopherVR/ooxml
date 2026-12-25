@@ -58,7 +58,7 @@ import { toolbarVisibility } from './toolbar-visibility';
 				}
 			</pptx-ui-ribbon-group>
 		}
-		<pptx-ui-ribbon-group [attr.label]="'pptx.slideShow.options' | translate">
+		<pptx-ui-ribbon-group [attr.label]="'pptx.slideShow.options' | translate" data-ribbon-group="slideShow.options">
 			<pptx-ui-slide-show-options
 				[presentationProperties]="loader.presentationProperties()"
 				[labels]="optionLabels()"

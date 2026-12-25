@@ -210,8 +210,8 @@ describe('ribbon tabs without a command', () => {
 		expect(isActionHidden('record', hidden)).toBe(false);
 	});
 
-	it('keeps Slide Show, whose show options a host cannot hide', () => {
-		expect(rowTabs({ hiddenGroups: groupsOf('slideShow').map((group) => group.id) })).toContain(
+	it('hides Slide Show when a host hides every group of it, Show Options included', () => {
+		expect(rowTabs({ hiddenGroups: groupsOf('slideShow').map((group) => group.id) })).not.toContain(
 			'slideShow',
 		);
 	});

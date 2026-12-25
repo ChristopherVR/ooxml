@@ -72,6 +72,14 @@ export const RIBBON_CATALOG_TAIL_TABS = {
 			label: 'Captions & Subtitles',
 			controls: { subtitles: 'Always Use Subtitles', subtitleSettings: 'Subtitle Settings' },
 		},
+		options: {
+			label: 'Show Options',
+			controls: {
+				playNarrations: 'Play Narrations',
+				useTimings: 'Use Timings',
+				showMediaControls: 'Show Media Controls',
+			},
+		},
 	},
 	record: {
 		camera: { label: 'Camera', controls: { cameo: 'Cameo' } },

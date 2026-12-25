@@ -85,7 +85,7 @@ export function SlideShowSection(p: SlideShowSectionProps): React.ReactElement {
 						})}
 				</WebRibbonGroup>
 			))}
-			<WebRibbonGroup label={t('pptx.slideShow.options')}>
+			<WebRibbonGroup label={t('pptx.slideShow.options')} data-ribbon-group="slideShow.options">
 				<SlideShowOptions
 					presentationProperties={p.presentationProperties}
 					onChange={p.onPresentationPropertiesChange}

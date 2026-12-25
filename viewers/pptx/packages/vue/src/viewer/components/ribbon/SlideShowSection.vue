@@ -60,7 +60,7 @@ function requestCommand(event: Event): void {
 			/>
 		</template>
 	</pptx-ui-ribbon-group>
-	<pptx-ui-ribbon-group :label="t('pptx.slideShow.options')">
+	<pptx-ui-ribbon-group :label="t('pptx.slideShow.options')" data-ribbon-group="slideShow.options">
 		<pptx-ui-slide-show-options
 			:presentationProperties.prop="props.presentationProperties"
 			:labels.prop="optionLabels()"
