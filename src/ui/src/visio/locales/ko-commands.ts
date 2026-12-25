@@ -289,6 +289,7 @@ export const koCommands: Readonly<Record<string, string>> = {
 	Proofing: '언어 교정',
 	Spelling: '맞춤법 검사',
 	Thesaurus: '동의어 사전',
+	Translate: '번역',
 	Accessibility: '접근성',
 	'Check Accessibility': '접근성 검사',
 	'Alt Text': '대체 텍스트',

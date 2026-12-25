@@ -286,6 +286,7 @@ export const deCommands: Readonly<Record<string, string>> = {
 	Proofing: 'Dokumentprüfung',
 	Spelling: 'Rechtschreibung',
 	Thesaurus: 'Thesaurus',
+	Translate: 'Übersetzen',
 	Accessibility: 'Barrierefreiheit',
 	'Check Accessibility': 'Barrierefreiheit überprüfen',
 	'Alt Text': 'Alternativtext',

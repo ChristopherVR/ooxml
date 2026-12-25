@@ -285,6 +285,7 @@ export const zhCNCommands: Readonly<Record<string, string>> = {
 	Proofing: '校对',
 	Spelling: '拼写检查',
 	Thesaurus: '同义词库',
+	Translate: '翻译',
 	Accessibility: '辅助功能',
 	'Check Accessibility': '检查辅助功能',
 	'Alt Text': '替换文字',

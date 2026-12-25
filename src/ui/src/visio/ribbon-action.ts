@@ -58,6 +58,7 @@ export type VisioTextFeature =
 	| 'field'
 	| 'spelling'
 	| 'thesaurus'
+	| 'translate'
 	| 'language';
 /**
  * Insert-tab items that act on the page or the selected shape; `chart-data` and `chart-format`

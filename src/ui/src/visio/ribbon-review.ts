@@ -132,6 +132,12 @@ export function buildReviewPanel(doc: Document, panel: HTMLElement): void {
 			]),
 			group(doc, 'Language', [
 				command(doc, {
+					id: 'translate',
+					label: 'Translate',
+					icon: 'message',
+					action: { type: 'text-feature', feature: 'translate' },
+				}),
+				command(doc, {
 					id: 'language',
 					label: 'Language',
 					icon: 'message',

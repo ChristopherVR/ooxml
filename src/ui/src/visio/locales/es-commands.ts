@@ -285,6 +285,7 @@ export const esCommands: Readonly<Record<string, string>> = {
 	Proofing: 'Revisión',
 	Spelling: 'Ortografía',
 	Thesaurus: 'Sinónimos',
+	Translate: 'Traducir',
 	Accessibility: 'Accesibilidad',
 	'Check Accessibility': 'Comprobar accesibilidad',
 	'Alt Text': 'Texto alternativo',

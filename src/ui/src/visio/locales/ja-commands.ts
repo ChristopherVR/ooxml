@@ -290,6 +290,7 @@ export const jaCommands: Readonly<Record<string, string>> = {
 	Proofing: '文章校正',
 	Spelling: 'スペル チェック',
 	Thesaurus: '類義語辞典',
+	Translate: '翻訳',
 	Accessibility: 'アクセシビリティ',
 	'Check Accessibility': 'アクセシビリティ チェック',
 	'Alt Text': '代替テキスト',

@@ -188,3 +188,79 @@ it('follows the customization of the viewer', () => {
 	expect(button.title).toMatch(/No thesaurus dictionary/);
 	viewer.destroy();
 });
+
+it('translates shape text with a host translation provider in one undo step', async () => {
+	const translate = vi.fn(async () => 'SCHNELL schnelles Auto');
+	const view = await setup('<Text>START fast car</Text>', {
+		translation: {
+			languages: [{ code: 'de', name: 'German' }],
+			translate,
+		},
+		language: 'en-GB',
+	});
+	const translateBtn = document.createElement('button');
+	translateBtn.setAttribute('command', 'translate');
+	view.button.parentNode!.append(translateBtn);
+	view.select();
+	view.features.render(view.controller.state, true);
+	expect(translateBtn.disabled).toBe(false);
+
+	view.features.run('translate');
+	await vi.waitFor(() =>
+		expect(view.button.getRootNode().querySelector('office-ui-proofing-dialog')).toBeTruthy(),
+	);
+	const dialog = view.button
+		.getRootNode()
+		.querySelector<OfficeUiProofingDialog>('office-ui-proofing-dialog')!;
+	for (let turn = 0; turn < 5; turn++) await Promise.resolve();
+	await dialog.updateComplete;
+	const runBtn = [...dialog.shadowRoot!.querySelectorAll('button')].find((b) =>
+		/Übersetzen|Translate/i.test(b.textContent ?? ''),
+	);
+	expect(runBtn).toBeTruthy();
+	runBtn!.click();
+	await vi.waitFor(() => expect(translate).toHaveBeenCalled());
+	const insertBtn = () =>
+		[...dialog.shadowRoot!.querySelectorAll('button')].find((b) =>
+			/^(?:Ersetzen|Replace)$/i.test((b.textContent ?? '').trim()),
+		);
+	await vi.waitFor(() => {
+		expect(insertBtn()).toBeTruthy();
+		expect(insertBtn()!.disabled).toBe(false);
+	});
+	insertBtn()!.click();
+	await vi.waitFor(() => expect(view.text().plainText).toBe('SCHNELL schnelles Auto'));
+	await view.controller.undo();
+	expect(view.text().plainText).toBe('START fast car');
+	view.dispose();
+});
+
+it('checks and replaces misspelled words across page shapes with a host spelling provider', async () => {
+	const check = vi.fn(async (words: readonly string[]) =>
+		words.includes('teh') ? { teh: ['the'] } : {},
+	);
+	const view = await setup('<Text>START teh car</Text>', {
+		spelling: { check },
+		language: 'en-GB',
+	});
+	view.select();
+	view.features.run('spelling');
+	await vi.waitFor(() =>
+		expect(view.button.getRootNode().querySelector('office-ui-proofing-dialog')).toBeTruthy(),
+	);
+	const dialog = view.button
+		.getRootNode()
+		.querySelector<OfficeUiProofingDialog>('office-ui-proofing-dialog')!;
+	await vi.waitFor(() => expect(check).toHaveBeenCalled());
+	for (let turn = 0; turn < 5; turn++) await Promise.resolve();
+	await dialog.updateComplete;
+	const changeBtn = [...dialog.shadowRoot!.querySelectorAll('button')].find((b) =>
+		/Ändern|Change/i.test(b.textContent ?? ''),
+	);
+	expect(changeBtn).toBeTruthy();
+	changeBtn!.click();
+	await vi.waitFor(() => expect(view.text().plainText).toBe('START the car'));
+	await view.controller.undo();
+	expect(view.text().plainText).toBe('START teh car');
+	view.dispose();
+});

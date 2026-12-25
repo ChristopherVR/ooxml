@@ -27,6 +27,7 @@ import { InsertDialog } from './viewer-insert-dialog';
 type Edit = (run: () => Promise<void>, success: string) => void;
 const EDITOR = '#edit-text';
 const NO_THESAURUS = 'No thesaurus dictionary is bundled with this editor.';
+const NO_TRANSLATION = 'No translation service is configured.';
 
 /**
  * Text features: the Text dialog (Font and Paragraph launchers), the Text Block tool, Insert
@@ -110,6 +111,10 @@ export class ViewerTextFeatures {
 			const reason = this.#thesaurusReason();
 			return reason ? this.announce(reason) : void this.#thesaurus();
 		}
+		if (feature === 'translate') {
+			const reason = this.#translateReason();
+			return reason ? this.announce(reason) : void this.#translate();
+		}
 		if (feature === 'text-dialog' || feature === 'paragraph-dialog' || feature === 'language') {
 			if (!formattable) {
 				this.announce('Select shapes with local text to format.');
@@ -167,6 +172,50 @@ export class ViewerTextFeatures {
 				shape,
 				pageId: page.id,
 				text: this.text(),
+				edit: this.edit,
+			});
+		} catch (error) {
+			this.announce(editErrorMessage(error));
+		}
+	}
+	/** The one selected shape's text, or why Translate cannot run. */
+	#translateReason(): string {
+		if (!this.proofing.providers().translation) return NO_TRANSLATION;
+		const { editing, single, shape } = this.#thesaurusShape();
+		if (!editing) return 'Open a .vsdx file to edit text.';
+		if (!single) return 'Select one shape.';
+		return shape?.text.plainText.trim() || this.text()?.editing ? '' : 'The shape has no text.';
+	}
+	async #translate(): Promise<void> {
+		try {
+			const { openVisioTranslate } = await loadModule(() => import('./viewer-thesaurus'));
+			if (this.controller.destroyed || this.#translateReason()) return;
+			const { page, shape } = this.#thesaurusShape();
+			if (!page || !shape) return;
+			openVisioTranslate({
+				root: this.root,
+				controller: this.controller,
+				providers: this.proofing.providers(),
+				locale: this.proofing.locale(),
+				shape,
+				pageId: page.id,
+				text: this.text(),
+				edit: this.edit,
+			});
+		} catch (error) {
+			this.announce(editErrorMessage(error));
+		}
+	}
+	async #spellingWithProvider(page: VisioPage): Promise<void> {
+		try {
+			const { openVisioSpelling } = await loadModule(() => import('./viewer-thesaurus'));
+			if (this.controller.destroyed || !this.proofing.providers().spelling) return;
+			openVisioSpelling({
+				root: this.root,
+				controller: this.controller,
+				providers: this.proofing.providers(),
+				locale: this.proofing.locale(),
+				pageId: page.id,
 				edit: this.edit,
 			});
 		} catch (error) {
@@ -256,6 +305,10 @@ export class ViewerTextFeatures {
 			this.announce('This page has no shape text to check.');
 			return;
 		}
+		if (this.proofing.providers().spelling) {
+			void this.#spellingWithProvider(page);
+			return;
+		}
 		if (shape.id !== selected?.id || state.selectedShapes.length !== 1)
 			this.controller.selectShape({ id: shape.id, name: shape.name, pageId: page.id });
 		this.reveal('edit', true);
@@ -326,9 +379,10 @@ export class ViewerTextFeatures {
 		set(
 			button('spelling'),
 			reason || (!page || !hasText(page.shapes) ? 'This page has no shape text.' : ''),
-			'Spelling (F7): browser spell checker',
+			this.proofing.providers().spelling ? 'Spelling (F7)' : 'Spelling (F7): browser spell checker',
 		);
 		set(button('thesaurus'), this.#thesaurusReason(), 'Thesaurus (Shift+F7)');
+		set(button('translate'), this.#translateReason(), 'Translate');
 		set(button('language'), select, 'Language');
 	}
 }

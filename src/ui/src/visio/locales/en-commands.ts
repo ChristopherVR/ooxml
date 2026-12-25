@@ -285,6 +285,7 @@ export const enCommands: Readonly<Record<string, string>> = {
 	Proofing: 'Proofing',
 	Spelling: 'Spelling',
 	Thesaurus: 'Thesaurus',
+	Translate: 'Translate',
 	Accessibility: 'Accessibility',
 	'Check Accessibility': 'Check Accessibility',
 	'Alt Text': 'Alt Text',
