@@ -13,9 +13,18 @@ export function slidePartMark(slide: PptxSlide): string | undefined {
 	return (slide as MarkedSlide)[PART];
 }
 
-/** Marks `slide`, or leaves it alone when there is nothing to mark it with. */
-export function markSlidePart<T extends PptxSlide>(slide: T, part: string | undefined): T {
-	return part === undefined ? slide : Object.assign(slide, { [PART]: part });
+/** Marks the editor's own `slide`; a copy is marked with {@link withSlidePartOf}. */
+export function markSlidePart(slide: PptxSlide, part: string): void {
+	(slide as MarkedSlide)[PART] = part;
+}
+
+/**
+ * `copy` with the mark of `slide`, which it was copied from. A new object, so that nothing is written
+ * to one that was looked up by an index from outside.
+ */
+export function withSlidePartOf<T extends PptxSlide>(copy: T, slide: PptxSlide): T {
+	const part = slidePartMark(slide);
+	return part === undefined ? copy : { ...copy, [PART]: part };
 }
 
 /** `slide`, a copy, is no longer the slide of any part. */

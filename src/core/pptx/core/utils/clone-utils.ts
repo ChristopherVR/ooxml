@@ -47,7 +47,7 @@
  *
  * @module clone-utils
  */
-import { markSlidePart, slidePartMark } from './slide-part-mark';
+import { withSlidePartOf } from './slide-part-mark';
 import { copyTextMediaSources } from './text-media-provenance';
 import type { PptxElement, PptxSlide, TextStyle, ShapeStyle, XmlObject } from '../types';
 
@@ -178,7 +178,7 @@ export function cloneElement(element: PptxElement): PptxElement {
  * @returns A fully independent copy of the slide.
  */
 export function cloneSlide(slide: PptxSlide): PptxSlide {
-	return markSlidePart(deepCloneData(slide), slidePartMark(slide));
+	return withSlidePartOf(deepCloneData(slide), slide);
 }
 
 /**
