@@ -47,19 +47,23 @@ NESTED = re.compile(EVAL + r"[\s(\"'$&@{]{0,12}(?:(?:\[[\w.]{1,60}\]|new-object|
 PIPED = re.compile(FETCH + r"[\s(\"'$]{1,8}[^\s|][^|\r\n]{0,400}\|\s{0,8}(?:%\s{0,4}\{\s{0,4}|foreach-object\s{0,4}\{\s{0,4})?[&.]?\s{0,4}" + EVAL, re.I)
 STORED = re.compile(r"\$(\w{1,40})\s{0,8}=[^\r\n;]{0,200}?" + FETCH, re.I)
 EVAL_VARIABLE = re.compile(EVAL + r"[\s(\"'&]{0,8}\$(\w{1,40})|\$(\w{1,40})\s{0,8}\|\s{0,8}" + EVAL, re.I)
-SHELL = r"(?:sudo\s+(?:-\w+\s+){0,3})?(?:/[\w/]{1,30}/)?(?:env\s+)?(?:(?:ba|z|da|k|fi)?sh\b|osascript\b|(?:python[\d.]{0,4}|perl|ruby|node)\b(?!\s+-m\b))"
+# An interpreter runs its input only when it has no script of its own: `| python3 -c "..."` just reads data.
+SHELL = (r"(?:sudo\s+(?:-\w+\s+){0,3})?(?:/[\w/]{1,30}/)?(?:env\s+)?(?:(?:ba|z|da|k|fi)?sh\b|osascript\b"
+         r"|(?:python[\d.]{0,4}|perl|ruby|node)(?:[ \t]{1,4}-[uBEIsS]{0,4}){0,3}[ \t]{0,8}(?=[\r\n;&|`\"')]|$))")
 UNIX_REMOTE = re.compile(
     r"\b(?:curl|wget)\b[^\r\n|]{1,400}\|\s{0,8}" + SHELL
     + r"|\b(?:(?:ba|z|da|k)?sh|eval|source)\s{1,8}(?:-\w{1,6}\s{1,8})?[\"']?(?:<\(|\$\(|`)\s{0,8}(?:curl|wget)\b", re.I)
 UNIX_DECODED = re.compile(r"\b(?:base64\s{1,8}(?:-d|--decode)|xxd\s{1,8}-r\S{0,4}(?:\s{1,4}-p)?|rev)\b[^\r\n|]{0,100}\|\s{0,8}" + SHELL, re.I)
 SCRIPT_REMOTE = re.compile(r"\b(?:exec|eval)\s{0,4}\(\s{0,4}(?:requests\.get|urllib|__import__|(?:\(?await\s{0,4}\(?){1,3}fetch)\b", re.I)
 ENCODED_PAYLOAD = re.compile(r"\b(?:powershell|pwsh)(?:\.exe)?\b[^\r\n]{0,240}\s[-/](?:e|ec|en|enc\w{0,12})[\s:]{1,4}[\"']?[A-Za-z0-9+/=]{24}", re.I)
+WEB_SHARE = r"\\\\[\w.-]{1,120}@(?:ssl|\d{2,5})(?:@\d{2,5})?\\"
 NATIVE_REMOTE = re.compile(
     r"\bmshta(?:\.exe)?\s{1,8}[\"']?(?:https?:|javascript:|vbscript:|[\w-]{1,63}(?:\.[\w-]{1,63}){1,5}/)"
     r"|\bregsvr32(?:\.exe)?\b[^\r\n]{0,120}/i:[\"']?https?:"
     r"|\brundll32(?:\.exe)?\b[^\r\n]{0,120}(?:javascript:|https?:|\\\\[\w.-]{1,120}@)"
-    r"|\\\\[\w.-]{1,120}@(?:ssl|\d{2,5})(?:@\d{2,5})?\\", re.I)
-NATIVE_INSTALL = re.compile(r"\bmsiexec(?:\.exe)?\b[^\r\n]{0,120}\bhttps?:", re.I)
+    r"|" + WEB_SHARE + r"[^\r\n\"'<>|]{0,200}\.(?:exe|dll|scr|com|cmd|bat|ps1|vbs|js|jse|wsf|hta|lnk|msi)\b", re.I)
+# Reported only: installers from a website, and web shares, which is also how Windows shows a SharePoint folder.
+NATIVE_INSTALL = re.compile(r"\bmsiexec(?:\.exe)?\b[^\r\n]{0,120}\bhttps?:|" + WEB_SHARE, re.I)
 
 # ---- Ways to hide what a command does ----
 FORMATTED = re.compile(r"([\"'])([^\"'\r\n]{1,300})\1\s{0,8}-f\s{0,8}((?:[\"'][^\"'\r\n]{0,100}[\"']\s{0,4}(?:,\s{0,4})?){1,20})", re.I)
@@ -77,25 +81,29 @@ OPEN_SHELL = re.compile(
     r"\bwin(?:dows)?(?:\s{0,2}key)?\s{0,3}\+\s{0,3}[rx]\b"
     r"|\b(?:open|launch|start|run|use)\b[^\r\n.]{0,40}\b(?:powershell|terminal|cmd|command prompt|run (?:dialog|box))\b", re.I)
 PASTE = re.compile(r"\bpast(?:e|ing)\b|\bctrl\s{0,3}\+\s{0,3}v\b|\bcopy\b[^\r\n.]{0,30}\b(?:run|execute|enter)\b", re.I)
+LURE_SPREAD = 200  # between "open a terminal" and "paste"
+LURE_REACH = 400  # between those words and the command
 FENCE = re.compile(r"[ >]{0,6}(?:```|~~~)")
 STOCK_PASSWORD = re.compile(r"\bpass(?:word|code)?\s{0,4}[:=]\s{0,4}[`*\"']{0,3}(\S{3,40})", re.I)
 
 # Published installers. A command that only fetches from these is reported, never removed.
 # Shared hosts are listed with the owner's path, since anyone can publish there.
 KNOWN_INSTALLERS = (
-    "astral.sh/", "bun.sh/", "bun.com/", "claude.ai/", "community.chocolatey.org/", "deno.land/",
+    "astral.sh/", "bun.sh/", "bun.com/", "claude.ai/", "community.chocolatey.org/", "deb.nodesource.com/", "deno.land/",
     "fnm.vercel.app/", "get.docker.com/", "get.pnpm.io/", "get.scoop.sh/", "install.python-poetry.org/",
     "mise.run/", "sh.rustup.rs/", "static.rust-lang.org/", "win.rustup.rs/", "volta.sh/",
     "github.com/christophervr/", "raw.githubusercontent.com/christophervr/", "christophervr.github.io/",
     "raw.githubusercontent.com/homebrew/", "raw.githubusercontent.com/nvm-sh/",
     "raw.githubusercontent.com/scoopinstaller/",
 )
+# GitHub serves the commits of every fork under the parent's address, so these can be anyone's code.
+FORK_CONTENT = re.compile(r"/pull/|/[0-9a-f]{7,40}(?=[/.]|$)")
 TARGET = re.compile(FETCH + r"(?:[\s(]{1,8}-{1,2}[\w-]{1,30}(?:\s{1,4}\d{1,5})?(?=[\s(\"']))*[\s(\"']{0,8}(?:https://)?"
                     r"((?:[a-z0-9-]{1,63}\.){1,6}[a-z]{2,20}(?:/[^\s\"'|;)<>]{0,300})?)(?=[\s\"'|;)<>`]|$)", re.I)
 
 def unfold(value):
     """Undo cheap disguises as plain text. Returns (text, whether a word was disguised)."""
-    text = html.unescape(unicodedata.normalize("NFKC", value))
+    text = unicodedata.normalize("NFKC", html.unescape(value))
     text = text.translate({0x201C: '"', 0x201D: '"', 0x2018: "'", 0x2019: "'", 0x2013: "-", 0x2014: "-", 0x2212: "-"})
     visible = "".join(c for c in text if unicodedata.category(c) != "Cf")
     disguised = False
@@ -115,26 +123,43 @@ def unfold(value):
         disguised = True
     return text[:4 * MAX_TEXT], disguised
 
-def code_blocks(lines):
-    """Fenced code, one string per block. A command there can span several lines."""
-    blocks, current = [], None
+def units(lines):
+    """Every line, and every fenced block whole, since a command there can span several lines.
+    Each comes with its position in the joined lines."""
+    found, current, start, position = [], None, 0, 0
     for line in lines:
+        found.append((position, line))
+        position += len(line) + 1
         if FENCE.match(line):
             if current:
-                blocks.append("\n".join(current))
-            current = [] if current is None else None
+                found.append((start, "\n".join(current)[:8000]))
+            current, start = ([] if current is None else None), position
         elif current is not None:
             current.append(line)
     if current:
-        blocks.append("\n".join(current))
-    return [block[:8000] for block in blocks]
+        found.append((start, "\n".join(current)[:8000]))
+    return found
+
+def lure_spans(text):
+    """Where a reader is told to open a shell and paste. The two words can also be far apart in an
+    ordinary report ("Ctrl+V does nothing"), so they count only close together."""
+    spans = []
+    for match in OPEN_SHELL.finditer(text):
+        if PASTE.search(text[max(0, match.start() - LURE_SPREAD):match.end() + LURE_SPREAD]):
+            start, end = match.start() - LURE_REACH, match.end() + LURE_REACH
+            if spans and start <= spans[-1][1]:
+                spans[-1][1] = end
+            else:
+                spans.append([start, end])
+    return spans
 
 def known_installer(unit):
     """Whether everything this command fetches comes from a published installer."""
     fetches = len(re.findall(FETCH, unit, re.I))
     targets = [t.lower() + ("" if "/" in t else "/") for t in TARGET.findall(unit)]
     return bool(targets) and len(targets) == fetches and all(
-        ".." not in t and "%" not in t and t.startswith(KNOWN_INSTALLERS) for t in targets)
+        ".." not in t and "%" not in t and not FORK_CONTENT.search(t) and t.startswith(KNOWN_INSTALLERS)
+        for t in targets)
 
 def runs_remote_code(unit):
     if NESTED.search(unit) or PIPED.search(unit):
@@ -159,10 +184,8 @@ def analyse(value):
         if ENCODED_SHELL.search(line) or (NETWORK_URI.search(line) and NATIVE_TRANSFER.search(line)):
             flags.add("M05")
 
-    # A command can span several lines of a code block, so check those whole as well.
-    lure = bool(OPEN_SHELL.search(value) and PASTE.search(value))
-    fetched = False
-    for unit in [*lines, *code_blocks(lines)]:
+    lures = lure_spans("\n".join(lines))
+    for position, unit in units(lines):
         known = known_installer(unit)
         found = set()
         if runs_remote_code(unit):
@@ -188,11 +211,10 @@ def analyse(value):
             found.add("M09")
             certain.add("M09")
         flags |= found
-        fetched |= bool(found) and not known
-    if lure and flags & {"M01", "M04", "M05", "M06", "M07", "M09"}:
-        flags.add("M08")
-        if fetched:
-            certain.add("M08")
+        if found and any(start < position + len(unit) and position < end for start, end in lures):
+            flags.add("M08")
+            if not known:
+                certain.add("M08")
 
     for hit in EXTERNAL.finditer(value):
         start, end = hit.span()
