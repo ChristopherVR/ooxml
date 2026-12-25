@@ -129,6 +129,7 @@ const AREAS = {
 	pptx: {
 		resolve: {
 			alias: [
+				{ find: /^#live-runtime$/, replacement: `${coreSource}/embedding/live-runtime.ts` },
 				{ find: /^ooxml-core\/(.+)$/, replacement: `${coreSource}/$1` },
 				// The viewer's locale dictionaries import the chart format pane strings by package name;
 				// resolve them to source so the tests never depend on a build of this package.
