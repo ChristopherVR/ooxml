@@ -33,19 +33,60 @@ describe('the storage of the open file', () => {
 		const host = new HostStorage();
 		const [first, next] = [storage(live()), storage(live())];
 		host.opened(undefined);
-		host.set(first, () => false);
+		host.set(first);
 		await task();
-		host.set(next, () => false);
+		host.set(next);
 		await task();
 		expect([host.has(first), host.has(next)]).toEqual([true, false]);
+	});
+
+	it('is the one of its load, not one set for the next file since', async () => {
+		const host = new HostStorage();
+		const [first, next] = [storage(live()), storage(live())];
+		host.loading({ storage: first });
+		await task();
+		host.set(next);
+		host.opened(next);
+		expect([host.has(first), host.has(next)]).toEqual([true, false]);
+		// A second load takes over from the first, and a save of the open file ends neither.
+		host.loading({ storage: first });
+		host.loading({ storage: next });
+		await task();
+		host.stored(first);
+		expect(host.has(first)).toBe(true);
+		host.opened(next);
+		expect(host.has(next)).toBe(true);
 	});
 
 	it('stays that one while none is set, and when another file does not open', () => {
 		const host = new HostStorage();
 		const [first, next] = [storage(live()), storage(live())];
 		host.opened(first);
-		host.set(undefined, () => false);
-		host.kept();
+		host.set(undefined);
+		host.loading({ storage: next });
 		expect([host.has(first), host.has(next)]).toEqual([true, false]);
+	});
+
+	it('is unknown when the first one was set for a file that did not open', async () => {
+		const host = new HostStorage();
+		const next = storage(live());
+		host.opened(undefined);
+		host.set(next);
+		host.loading({ storage: next });
+		await task();
+		host.set(next);
+		await task();
+		expect(host.has(next)).toBe(false);
+	});
+
+	it('is not the one of a load that failed when a file opens without a load', async () => {
+		const host = new HostStorage();
+		const [failed, next] = [storage(live()), storage(live())];
+		host.loading({ storage: failed });
+		await task();
+		host.loading();
+		await task();
+		host.opened(next);
+		expect([host.has(failed), host.has(next)]).toEqual([false, true]);
 	});
 });

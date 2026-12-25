@@ -122,6 +122,7 @@ export async function loadInto(
 	const restoring = !!restored;
 	const generation = ++core.loadGeneration;
 	const { fileGeneration } = core;
+	if (!replace) core.live.host.loading(core);
 	const limits = core.limits && { ...core.limits };
 	const protectOriginal =
 		restoring &&
@@ -238,7 +239,7 @@ export async function loadInto(
 	} finally {
 		if (generation === core.loadGeneration) {
 			core.loading = false;
-			if (!replace && core.fileGeneration === fileGeneration) core.live.kept();
+			if (!replace && core.fileGeneration === fileGeneration) core.live.host.loading();
 			core.requestRender();
 			// canRecover excludes an open in progress. Offer only after the successful load,
 			// and never create an unencrypted recovery copy of an encrypted original.
@@ -963,7 +964,8 @@ async function saveDownload(
 				openLatest: (version) => reopenStored(core, version, chrome),
 				noticeAfter: () => core.vbaNotices,
 			});
-			if (result.isReopened) return;
+			// Its own file, whatever the host set for the next one meanwhile.
+			if (result.isReopened) return core.live.saved(false, storage);
 			name = result.fileName;
 			copyOnly ||= result.keepOriginal;
 		} else downloadBytes(core.host.ownerDocument, bytes, name);

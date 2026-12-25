@@ -13,9 +13,11 @@ import { showVersion } from './live-show';
 
 export function startLiveSession(
 	core: EditorCore,
-	storage: DocumentStorage,
+	/** A host may make a new one for the same file. */
+	current: () => DocumentStorage,
 	isEnabledFirst: boolean,
 ): LiveSession {
+	const storage = current();
 	let isEnabled = isEnabledFirst;
 	let isStopped = false;
 	let status: LiveStatus | undefined;
@@ -71,7 +73,7 @@ export function startLiveSession(
 			return isNew;
 		},
 		save() {
-			const save = saveByItself(core, storage, showStored);
+			const save = saveByItself(core, current(), showStored);
 			const end = () => {
 				saving = undefined;
 			};
@@ -85,15 +87,16 @@ export function startLiveSession(
 
 	return {
 		get view(): LiveView {
-			const { t, state: describe } = text();
+			// Not `t`: these words are in the table of live changes, not in the one of the editor.
+			const { t: liveWord, state: describe } = text();
 			const now = document.status;
 			return {
 				autosave: {
 					enabled: isEnabled,
-					label: t('autosave'),
-					stateLabel: t(isEnabled ? 'on' : 'off'),
-					toggleLabel: t('autosave'),
-					title: t('hint'),
+					label: liveWord('autosave'),
+					stateLabel: liveWord(isEnabled ? 'on' : 'off'),
+					toggleLabel: liveWord('autosave'),
+					title: liveWord('hint'),
 				},
 				...(isEnabled ? { status: describe(now) } : {}),
 				tone:

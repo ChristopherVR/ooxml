@@ -545,6 +545,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 				!!core.model?.signatures);
 		const generation = ++core.loadGeneration;
 		let shown = false;
+		if (!replacement) this.live.host.loading(core);
 		this.passwordPrompt?.abort();
 		core.loading = true;
 		core.readAloud.stop();
@@ -624,7 +625,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		} finally {
 			if (generation === core.loadGeneration) {
 				core.loading = false;
-				if (!shown && !replacement) this.live.kept();
+				if (!shown && !replacement) this.live.host.loading();
 				core.refreshControls();
 				core.room.resume();
 			}

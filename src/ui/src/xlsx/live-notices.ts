@@ -40,14 +40,14 @@ export function createLiveNotices(
 			else clearNoticeBar(slot);
 		},
 		/** Politely, and once for several versions in a row. */
-		announce(text: LiveText): void {
+		announce({ lang, t: liveWord }: LiveText): void {
 			spoken.textContent = '';
-			spoken.lang = text.lang;
+			spoken.lang = lang;
 			timer ??= setTimeout(
 				() => {
 					timer = undefined;
 					last = Date.now();
-					spoken.textContent = text.t('updated');
+					spoken.textContent = liveWord('updated');
 				},
 				Math.max(REFILL_MS, last + ANNOUNCE_MS - Date.now()),
 			);

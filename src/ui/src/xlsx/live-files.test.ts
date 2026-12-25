@@ -201,22 +201,166 @@ describe('a restored recovery copy', () => {
 	}, 60_000);
 });
 
+describe('a storage that takes the place of another one', () => {
+	const other = 'a storage that the host sets first';
+	async function opened() {
+		const at = await setup();
+		await ways[other]!(at, at.first);
+		await vi.waitFor(() => expect(at.first.followers()).toBe(1), SLOW);
+		return at;
+	}
+	const stored = async (at: Editor) => [
+		await textIn(at.first.stored()),
+		await textIn(at.next.stored()),
+	];
+
+	it('gets nothing before its workbook is here', async () => {
+		const at = await opened();
+		at.element.storage = at.next.opened.storage;
+		at.edit('unsaved');
+		await pause(5_000);
+		expect([at.first.followers(), at.next.followers()]).toEqual([0, 0]);
+		expect(await stored(at)).toEqual(['first', 'next']);
+		expect(at.element.dirty).toBe(true);
+		await at.element.load(at.next.opened.bytes, 'next.xlsx');
+		await vi.waitFor(() => expect(at.next.followers()).toBe(1), SLOW);
+		at.edit('mine');
+		await vi.waitFor(async () => expect(await stored(at)).toEqual(['first', 'mine']), SLOW);
+	}, 40_000);
+
+	it('is followed once the user has saved the workbook there', async () => {
+		const at = await opened();
+		at.element.storage = at.next.opened.storage;
+		at.edit('mine');
+		await runFileCommand(at.core, 'save', undefined);
+		expect(await stored(at)).toEqual(['first', 'mine']);
+		await vi.waitFor(() => expect(at.next.followers()).toBe(1), SLOW);
+	}, 40_000);
+
+	it('is no other one when only the object is new', async () => {
+		const at = await opened();
+		const { session } = at.core.live;
+		const save = vi.fn(at.first.opened.storage.save);
+		at.element.storage = { ...at.first.opened.storage, save };
+		await pause(50);
+		expect(at.core.live.session).toBe(session);
+		at.edit('mine');
+		await vi.waitFor(async () => expect(await stored(at)).toEqual(['mine', 'next']), SLOW);
+		expect(save).toHaveBeenCalledTimes(1);
+	}, 40_000);
+
+	it('is not followed after a load that failed, though it is the first', async () => {
+		const at = await setup();
+		await at.element.load(at.first.opened.bytes, 'first.xlsx');
+		at.element.storage = at.next.opened.storage;
+		at.slowly()(new Error('Not a workbook.'));
+		await at.element.load(at.next.opened.bytes, 'next.xlsx').catch(() => {});
+		expect(at.shown()).toBe('first');
+		at.edit('unsaved');
+		await pause(LONG_MS);
+		expect([at.next.followers(), at.next.saves()]).toEqual([0, 0]);
+	}, 40_000);
+
+	it('is followed when the host sets it after the load', async () => {
+		const at = await setup();
+		await at.element.load(at.first.opened.bytes, 'first.xlsx');
+		await pause(20);
+		at.element.storage = at.first.opened.storage;
+		await vi.waitFor(() => expect(at.first.followers()).toBe(1), SLOW);
+	}, 40_000);
+
+	it('does not take a workbook that shows while the next one is fetched', async () => {
+		const at = await setup();
+		const go = at.slowly();
+		const loading = ways[other]!(at, at.first);
+		await vi.waitFor(() => expect(at.core.webfonts.prepare).toHaveBeenCalled(), SLOW);
+		at.element.storage = at.next.opened.storage;
+		go();
+		await loading;
+		at.edit('unsaved');
+		await pause(LONG_MS);
+		expect(await stored(at)).toEqual(['first', 'next']);
+	}, 40_000);
+});
+
+/** The user saves the first workbook, which takes long, and `show` puts another one in its place. */
+async function saveSlowly(at: Editor, show: () => Promise<unknown>) {
+	let go!: () => void;
+	const gate = new Promise<void>((resolve) => (go = resolve));
+	const { storage } = at.first.opened;
+	const { save } = storage;
+	const slow = vi.fn(async (...input: Parameters<typeof save>) => {
+		await gate;
+		const result = await save(...input);
+		return { ...(result as object), fileName: 'Renamed.xlsx' };
+	});
+	storage.save = slow;
+	await at.element.openCloudFile(at.first.opened);
+	await vi.waitFor(() => expect(at.first.followers()).toBe(1), SLOW);
+	at.element.setLiveEnabled(false);
+	at.edit('mine');
+	const saving = runFileCommand(at.core, 'save', undefined);
+	await vi.waitFor(() => expect(slow).toHaveBeenCalled(), SLOW);
+	await show();
+	at.edit('other');
+	go();
+	await saving;
+	await pause(LONG_MS);
+	expect(await textIn(at.first.stored())).toBe('mine');
+	expect(at.shown()).toBe('other');
+	expect(at.first.followers()).toBe(0);
+	expect(at.element.fileName).not.toBe('Renamed.xlsx');
+}
+
+describe('a save of the user that lands late', () => {
+	it('says nothing of the workbook opened meanwhile', async () => {
+		const at = await setup();
+		await saveSlowly(at, async () => {
+			at.element.storage = at.next.opened.storage;
+			await at.element.load(at.next.opened.bytes, 'next.xlsx');
+		});
+		expect(at.element.fileName).toBe('next.xlsx');
+		expect(await textIn(at.next.stored())).toBe('other');
+	}, 40_000);
+
+	it('says nothing of the workbook picked meanwhile', async () => {
+		const at = await setup();
+		at.element.storage = at.next.opened.storage;
+		await saveSlowly(at, () => choose(at));
+		expect(at.element.dirty).toBe(true);
+		expect([at.next.followers(), at.next.saves()]).toEqual([0, 0]);
+	}, 40_000);
+});
+
+/** Picks a workbook of this device in File > Open. */
+async function choose(at: Editor) {
+	const { click } = HTMLInputElement.prototype;
+	const picked = await bytesOf('local');
+	vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function (
+		this: HTMLInputElement,
+	) {
+		if (this.type !== 'file') return click.call(this);
+		const file = new File([(picked as Uint8Array<ArrayBuffer>).slice()], 'Local.xlsx');
+		Object.defineProperty(this, 'files', { configurable: true, value: [file] });
+		this.dispatchEvent(new Event('change'));
+	});
+	const opening = runFileCommand(at.core, 'open', undefined);
+	// A save under way would be lost too, so it asks.
+	if (at.element.dirty)
+		await vi.waitFor(() => {
+			const dialog = document.querySelector('office-ui-message-dialog');
+			const inner = at.element.shadowRoot!.querySelector('office-ui-message-dialog');
+			(inner ?? dialog)!.shadowRoot!.querySelector<HTMLElement>('.danger, .confirm')!.click();
+		}, SLOW);
+	await opening;
+	await vi.waitFor(() => expect(at.shown()).toBe('local'), SLOW);
+}
+
 describe('a workbook of this device', () => {
 	async function pick() {
 		const at = await setup();
 		at.element.storage = at.first.opened.storage;
-		const { click } = HTMLInputElement.prototype;
-		vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function (
-			this: HTMLInputElement,
-		) {
-			if (this.type !== 'file') return click.call(this);
-			const file = new File([(picked as Uint8Array<ArrayBuffer>).slice()], 'Local.xlsx');
-			Object.defineProperty(this, 'files', { configurable: true, value: [file] });
-			this.dispatchEvent(new Event('change'));
-		});
-		const picked = await bytesOf('local');
-		await runFileCommand(at.core, 'open', undefined);
-		await vi.waitFor(() => expect(at.shown()).toBe('local'), SLOW);
+		await choose(at);
 		return at;
 	}
 

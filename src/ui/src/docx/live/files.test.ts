@@ -157,6 +157,21 @@ describe('the storage of the next document, before that document is there', () =
 		expect(at.first.saves()).toBe(0);
 	}, 40_000);
 
+	it('gets nothing of a document that shows while the next one is fetched', async () => {
+		const at = await setup();
+		const go = at.slowly();
+		const loading = ways['a storage that the host sets first']!(at, at.first);
+		await soon(() => expect(at.core.webfonts.prepare).toHaveBeenCalled());
+		at.editor.storage = at.next.opened.storage;
+		go();
+		await loading;
+		at.edit('mine ');
+		await pause(LONG_MS);
+		expect([at.next.followers(), at.next.saves()]).toEqual([0, 0]);
+		at.editor.storage = at.first.opened.storage;
+		await soon(async () => expect(await textIn(at.first.stored())).toBe('mine first'));
+	}, 40_000);
+
 	it('gets nothing when it is set while the user saves the open one', async () => {
 		const at = await setup();
 		await ways['a storage that the host sets first']!(at, at.first);

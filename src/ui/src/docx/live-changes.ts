@@ -24,7 +24,7 @@ export class LiveChanges {
 	isUnstored = false;
 	/** The user picked the open file from this device: the host's storage has another one. */
 	isPicked = false;
-	readonly #host = new HostStorage();
+	readonly host = new HostStorage();
 	#isEnabled = true;
 	#session: LiveSession | undefined;
 	#following: { storage: DocumentStorage; file: number } | undefined;
@@ -41,24 +41,32 @@ export class LiveChanges {
 	/** The storage to follow, if the open document is the file it holds. */
 	#wanted(): DocumentStorage | undefined {
 		const { core } = this;
-		const isOutside = this.isPicked || !this.#host.has(core.storage);
+		const isOutside = this.isPicked || !this.host.has(core.storage);
 		const storage = core.cloudFile?.storage ?? (isOutside ? undefined : core.storage);
 		const { loaded, room } = core;
 		const isShared = core.collab.active || room.busy || !!room.wanted;
-		// A restored copy may be older than the file: only the user's own save puts it there.
-		if (core.recovery?.isRestored) return undefined;
-		// Another format or a password is lost when versions are combined.
-		if (!loaded || loaded.requiresConversionCopy || loaded.binarySource || loaded.encryptedSource)
-			return undefined;
 		const { chrome } = core.shell;
-		if (!storage?.live || isShared || !chrome || chrome.startedNew) return undefined;
-		return core.element.isConnected && core.view ? storage : undefined;
+		return !storage?.live ||
+			isShared ||
+			// A restored copy may be older than the file: only the user's own save puts it there.
+			core.recovery?.isRestored ||
+			!loaded ||
+			// Another format or a password is lost when versions are combined.
+			loaded.requiresConversionCopy ||
+			loaded.binarySource ||
+			loaded.encryptedSource ||
+			!chrome ||
+			chrome.startedNew ||
+			!core.element.isConnected ||
+			!core.view
+			? undefined
+			: storage;
 	}
 
 	/** Starts or stops as the open document asks for. */
 	sync(): void {
 		const { core } = this;
-		this.#host.set(core.storage, () => core.loading);
+		this.host.set(core.storage);
 		const storage = this.#wanted();
 		const file = core.openedFile;
 		const now = this.#following;
@@ -93,13 +101,7 @@ export class LiveChanges {
 		this.stop();
 		this.isUnstored = this.isPicked = false;
 		this.#isEnabled = true;
-		this.#host.opened(this.core.storage);
-	}
-
-	/** Another file did not open: the document of before stays. */
-	kept(): void {
-		this.#host.kept();
-		this.sync();
+		this.host.opened(this.core.storage);
 	}
 
 	edited(): void {
@@ -113,7 +115,7 @@ export class LiveChanges {
 		this.isUnstored = isEdited;
 		this.isPicked = false;
 		// Not what the host set since: that is the storage of its next file.
-		this.#host.opened(storage);
+		this.host.stored(storage);
 		this.#session?.saved();
 		this.sync();
 	}
