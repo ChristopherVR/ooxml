@@ -10,6 +10,7 @@ import {
 	staleTextblocks,
 	trackChangesPluginKey,
 } from 'ooxml-core/docx/ui';
+import { DocAttrStep, type Step } from 'prosemirror-transform';
 import { recordIncomingModel, sameAttr } from '../apply-model';
 import { BOOKMARK_ANCHORS } from '../bookmark-anchors';
 import type { EditorCore, LoadedDocument } from '../editor-core';
@@ -47,8 +48,13 @@ export interface ShowOptions {
 	replace(): Promise<void>;
 }
 
-/** How it was shown: by steps, by steps with no undo of what was before, or by replacing it. */
-export type Shown = 'steps' | 'restarted' | 'replaced';
+/**
+ * How it was shown: by steps, by steps with no undo of what was before, or by replacing it.
+ * `unchanged`: it says nothing new, at most the document properties differ.
+ */
+export type Shown = 'steps' | 'restarted' | 'replaced' | 'unchanged';
+/** Nobody sees these change in the document. */
+const PROPERTIES = new Set(['properties', 'packageProperties', 'packageInformation']);
 
 let serial = 0;
 
@@ -161,7 +167,19 @@ function apply(
 	if (view.state.doc.eq(next)) core.model = model;
 	if (kept.isRepaintNeeded) core.imageMedia.refresh();
 	core.refreshControls();
-	return isStale ? 'restarted' : 'steps';
+	if (isStale) return 'restarted';
+	const isInformation = (step: Step) =>
+		step instanceof DocAttrStep && step.attr === 'documentInformation';
+	const isUnchanged = tr.steps.every(isInformation) && isAlike(before.model, model);
+	return isUnchanged && !kept.isRepaintNeeded ? 'unchanged' : 'steps';
+}
+
+/** Whether two models differ in the document properties at most. */
+function isAlike(a: DocumentModel, b: DocumentModel): boolean {
+	const [one, other] = [a, b].map((model) =>
+		Object.fromEntries(Object.entries(model).filter(([name]) => !PROPERTIES.has(name))),
+	);
+	return deepEqual(one, other);
 }
 
 /** Values that are equal but not the same object, which `eq` tells apart in a document's attributes. */

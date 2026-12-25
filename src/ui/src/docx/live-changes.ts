@@ -2,6 +2,7 @@
 // is always there. What shows the changes of others and saves by itself (`live/session.ts`) loads
 // with the first such file.
 import type { DocumentStorage, DocumentStoredVersion } from 'ooxml-core/embedding';
+import { HostStorage } from '../files/host-storage';
 import type { EditorCore } from './editor-core';
 import type { LiveSession } from './live/session';
 
@@ -23,6 +24,7 @@ export class LiveChanges {
 	isUnstored = false;
 	/** The user picked the open file from this device: the host's storage has another one. */
 	isPicked = false;
+	readonly #host = new HostStorage();
 	#isEnabled = true;
 	#session: LiveSession | undefined;
 	#following: { storage: DocumentStorage; file: number } | undefined;
@@ -39,7 +41,8 @@ export class LiveChanges {
 	/** The storage to follow, if the open document is the file it holds. */
 	#wanted(): DocumentStorage | undefined {
 		const { core } = this;
-		const storage = core.cloudFile?.storage ?? (this.isPicked ? undefined : core.storage);
+		const isOutside = this.isPicked || !this.#host.has(core.storage);
+		const storage = core.cloudFile?.storage ?? (isOutside ? undefined : core.storage);
 		const { loaded, room } = core;
 		const isShared = core.collab.active || room.busy || !!room.wanted;
 		// Another format or a password is lost when versions are combined.
@@ -52,8 +55,10 @@ export class LiveChanges {
 
 	/** Starts or stops as the open document asks for. */
 	sync(): void {
+		const { core } = this;
+		this.#host.set(core.storage, () => core.loading);
 		const storage = this.#wanted();
-		const file = this.core.openedFile;
+		const file = core.openedFile;
 		if (storage && this.#following?.storage === storage && this.#following.file === file) return;
 		this.stop();
 		if (!storage) return;
@@ -81,6 +86,13 @@ export class LiveChanges {
 		this.stop();
 		this.isUnstored = this.isPicked = false;
 		this.#isEnabled = true;
+		this.#host.opened(this.core.storage);
+	}
+
+	/** Another file did not open: the document of before stays. */
+	kept(): void {
+		this.#host.kept();
+		this.sync();
 	}
 
 	edited(): void {
@@ -93,6 +105,7 @@ export class LiveChanges {
 	stored(isEdited: boolean): void {
 		this.isUnstored = isEdited;
 		this.isPicked = false;
+		this.#host.opened(this.core.storage);
 		this.#session?.saved();
 		this.sync();
 	}

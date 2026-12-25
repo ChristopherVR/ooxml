@@ -624,6 +624,7 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 		} finally {
 			if (generation === core.loadGeneration) {
 				core.loading = false;
+				if (!shown && !replacement) this.live.kept();
 				core.refreshControls();
 				core.room.resume();
 			}

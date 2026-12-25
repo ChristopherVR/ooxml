@@ -1,0 +1,133 @@
+// @vitest-environment jsdom
+// Which file live changes of the Word editor save into while documents come and go: never one that
+// the open document is not.
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { loadDocument } from 'ooxml-core/docx/load';
+import { sharedFile } from '../../files/__fixtures__/shared-file';
+import { registerDocxEditor, type DocxEditorElement } from '../index';
+import { coreOf, fileOf, textsOf, type, viewOf } from './test-editor';
+
+registerDocxEditor();
+
+/** Long enough for an edit to be saved by itself. */
+const LONG_MS = 2_600;
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const soon = <T>(check: () => T | Promise<T>) =>
+	vi.waitFor(check, { timeout: 12_000, interval: 50 });
+const textIn = async (bytes: Uint8Array) => textsOf((await loadDocument(bytes)).model).join('|');
+
+async function setup() {
+	const editor = document.createElement('docx-editor') as DocxEditorElement;
+	document.body.append(editor);
+	const core = coreOf(editor);
+	const file = async (name: string) =>
+		sharedFile(`${name}.docx`, 'docx', await fileOf(name), { isLive: true });
+	return {
+		editor,
+		core,
+		first: await file('first'),
+		next: await file('next'),
+		edit: (text: string) => type(viewOf(editor), '', text),
+		shown: () => textsOf(core.model).join('|'),
+		/** The next document shows once `go` runs, or does not open if it gets an error. */
+		slowly() {
+			let go!: (error?: Error) => void;
+			const gate = new Promise<void>((resolve, reject) => {
+				go = (error) => (error ? reject(error) : resolve());
+			});
+			vi.spyOn(core.webfonts, 'prepare').mockImplementationOnce(() => gate as never);
+			return go;
+		},
+	};
+}
+type Editor = Awaited<ReturnType<typeof setup>>;
+
+const ways: Record<string, (at: Editor, file: Editor['first']) => Promise<void>> = {
+	'a cloud place': ({ editor }, { opened }) => editor.openCloudFile(opened),
+	'a storage that the host sets first': ({ editor }, { opened }) => {
+		editor.storage = opened.storage;
+		return editor.load(opened.bytes, opened.fileName);
+	},
+};
+
+afterEach(() => {
+	document.body.replaceChildren();
+	vi.restoreAllMocks();
+});
+
+describe.each(Object.entries(ways))('another document through %s', (_name, open) => {
+	/** The first document is open, and is edited while the next one loads. */
+	async function leave() {
+		const at = await setup();
+		await open(at, at.first);
+		await soon(() => expect(at.first.followers()).toBe(1));
+		const go = at.slowly();
+		const loading = open(at, at.next).catch(() => {});
+		await soon(() => expect(at.core.webfonts.prepare).toHaveBeenCalled());
+		at.edit('unsaved ');
+		await pause(LONG_MS);
+		expect(at.next.saves()).toBe(0);
+		return { ...at, go, loading };
+	}
+
+	it('gets nothing of the open one, and is followed once it shows', async () => {
+		const at = await leave();
+		at.go();
+		await at.loading;
+		await soon(() => expect(at.next.followers()).toBe(1));
+		await pause(LONG_MS);
+		expect([at.shown(), at.next.saves(), at.first.followers()]).toEqual(['next', 0, 0]);
+		at.edit('mine ');
+		await soon(async () => expect(await textIn(at.next.stored())).toBe('mine next'));
+		expect(await textIn(at.first.stored())).not.toContain('next');
+	}, 40_000);
+
+	it('gets nothing of the one that stays because it does not open', async () => {
+		const at = await leave();
+		at.go(new Error('Not a document.'));
+		await at.loading;
+		at.edit('more ');
+		await pause(LONG_MS);
+		expect(at.shown()).toBe('more unsaved first');
+		expect(at.next.saves()).toBe(0);
+		expect(await textIn(at.next.stored())).toBe('next');
+		// Its own file goes on, where the editor still knows that.
+		if (open === ways['a cloud place'])
+			await soon(async () => expect(await textIn(at.first.stored())).toBe('more unsaved first'));
+		// The host can go back to it.
+		at.editor.storage = at.first.opened.storage;
+		at.edit('again ');
+		await soon(async () =>
+			expect(await textIn(at.first.stored())).toBe('again more unsaved first'),
+		);
+	}, 40_000);
+
+	it('gets nothing when the editor is off the page meanwhile', async () => {
+		const at = await leave();
+		at.editor.remove();
+		await pause(20);
+		at.go(new Error('Not a document.'));
+		await at.loading;
+		document.body.append(at.editor);
+		await pause(LONG_MS);
+		expect([at.shown(), at.next.saves()]).toEqual(['unsaved first', 0]);
+	}, 40_000);
+});
+
+it('follows a picked file once the user has saved it to the storage of the host', async () => {
+	const at = await setup();
+	at.editor.storage = at.first.opened.storage;
+	const input = coreOf(at.editor).shell.chrome!.fileInput;
+	const picked = new File([(await fileOf('local')).slice().buffer as ArrayBuffer], 'Local.docx');
+	Object.defineProperty(input, 'files', { configurable: true, value: [picked] });
+	input.dispatchEvent(new Event('change'));
+	await soon(() => expect(at.shown()).toBe('local'));
+	at.edit('mine ');
+	await pause(LONG_MS);
+	expect([at.first.followers(), at.first.saves()]).toEqual([0, 0]);
+	await coreOf(at.editor).shell.chrome!.run('save');
+	expect(await textIn(at.first.stored())).toBe('mine local');
+	await soon(() => expect(at.first.followers()).toBe(1));
+	at.edit('more ');
+	await soon(async () => expect(await textIn(at.first.stored())).toBe('more mine local'));
+}, 40_000);

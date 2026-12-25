@@ -35,7 +35,7 @@ export async function saveQuietly(
 	core: EditorCore,
 	live: LiveChanges,
 	storage: DocumentStorage,
-	show: (version: ShownVersion) => Promise<void>,
+	show: (version: ShownVersion) => Promise<unknown>,
 ): Promise<void> {
 	const chrome = core.shell.chrome!;
 	const { openedFile, fileGeneration } = core;

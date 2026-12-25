@@ -32,7 +32,7 @@ export class LiveStatusView {
 		return liveText(this.core.locale, this.provider);
 	}
 
-	update(status: LiveStatus, isUnstored: boolean): void {
+	update(status: LiveStatus): void {
 		const { titleBar } = this.core.shell.chrome!;
 		const text = this.#text();
 		const isOn = status.state !== 'off';
@@ -45,12 +45,9 @@ export class LiveStatusView {
 				toggleLabel: text.t('autosave'),
 				title: text.t('hint'),
 			},
-			// Off, the bar says of the file what it says of any other. Edits that cannot be saved by
-			// themselves (a document switched to Viewing) are not "saved" either.
+			// Off, the bar says of the file what it says of any other.
 			...(isOn && {
-				status: text.state(
-					state === 'live' && isUnstored ? { ...status, state: 'pending' } : status,
-				),
+				status: text.state(status),
 				isWorking: state === 'saving' || state === 'receiving',
 			}),
 		});

@@ -288,4 +288,16 @@ describe('live changes of a stored document', () => {
 		expect(file.saves()).toBe(2);
 		expect(editor.dirty).toBe(false);
 	}, 30_000);
+
+	it('does not announce a version with nothing new to see', async () => {
+		const { file, editor } = await open('One', 'Two');
+		file.changeRemotely(
+			await changedBySomebody(file.stored(), (model) => {
+				model.properties = { ...model.properties, keywords: 'budget' };
+			}),
+		);
+		await soon(() => expect(coreOf(editor).model.properties?.keywords).toBe('budget'));
+		await soon(() => expect(statuses.at(-1)?.state).toBe('live'));
+		expect(editor.shadowRoot!.querySelector('.dve-live-announcer')?.textContent ?? '').toBe('');
+	}, 30_000);
 });

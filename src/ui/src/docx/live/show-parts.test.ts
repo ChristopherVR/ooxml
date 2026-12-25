@@ -104,7 +104,7 @@ describe('showVersion outside the body', () => {
 		const stored = await changedBySomebody(file, (model) => {
 			model.properties = { title: 'Theirs' };
 		});
-		expect(await show(editor, stored)).toBe('steps');
+		expect(await show(editor, stored)).toBe('unchanged');
 		expect(modelOf(editor).properties?.title).toBe('Theirs');
 		expect(await editor.saveBytes()).toEqual(stored);
 	});

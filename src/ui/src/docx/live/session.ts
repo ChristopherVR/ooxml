@@ -64,11 +64,11 @@ export class LiveSession {
 
 	/**
 	 * How it came: from others, with a save by itself (`stored`), or with the user's own (`asked`),
-	 * where an open menu or page does not hold it up.
+	 * where an open menu or page does not hold it up. False when the version says nothing new.
 	 */
-	async show(version: ShownVersion, by: 'arrived' | 'stored' | 'asked'): Promise<void> {
+	async show(version: ShownVersion, by: 'arrived' | 'stored' | 'asked'): Promise<boolean> {
 		const revision = this.#revision;
-		await showVersion({
+		const shown = await showVersion({
 			core: this.core,
 			version,
 			mine: () => this.#mine(),
@@ -89,13 +89,15 @@ export class LiveSession {
 		});
 		this.#snapshot = undefined;
 		this.live.isUnstored = version.hasUnsaved;
+		if (shown === 'unchanged') return false;
 		this.#view.announce();
+		return true;
 	}
 
 	#changed(status: LiveStatus): void {
 		if (this.#isStopped || status === this.#told) return;
 		this.#told = status;
-		this.#view.update(status, this.#isDirty);
+		this.#view.update(status);
 		emit(this.core.element, 'live-status', status);
 	}
 
@@ -112,7 +114,9 @@ export class LiveSession {
 	}
 
 	refresh(): void {
-		if (!this.#isStopped) this.#view.update(this.#document.status, this.#isDirty);
+		if (this.#isStopped) return;
+		this.#document.refresh();
+		this.#view.update(this.#document.status);
 	}
 
 	stop(): void {
