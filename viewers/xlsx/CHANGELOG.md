@@ -7,6 +7,14 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-25
+
+_Releases: @christophervr/xlsx-react-viewer@2.6.0, xlsx-vue-viewer@2.6.0, xlsx-angular-viewer@2.6.0, xlsx-svelte-viewer@2.6.0, xlsx-solid-viewer@2.6.0, xlsx-vanilla-viewer@2.6.0_
+
+### Features
+
+- **ui:** Show and store live changes in the excel editor ([da1071e](https://github.com/ChristopherVR/ooxml/commit/da1071e90bb662f20d66473b647d59e6128e426a))
+
 ## 2026-12-23
 
 _Releases: xlsx-viewer-mcp@2.2.2, @christophervr/xlsx-core@2.2.1, @christophervr/xlsx-react-viewer@2.5.0, xlsx-vue-viewer@2.5.0, xlsx-angular-viewer@2.5.0, xlsx-svelte-viewer@2.5.0, xlsx-solid-viewer@2.5.0, xlsx-vanilla-viewer@2.5.0_

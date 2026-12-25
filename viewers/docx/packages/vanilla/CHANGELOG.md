@@ -6,6 +6,16 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.13.0](https://github.com/ChristopherVR/ooxml/releases/tag/docx-vanilla-viewer@2.13.0) - 2026-12-25
+
+### Features
+
+- **docx:** Expose live changes through every binding ([7ebc56e](https://github.com/ChristopherVR/ooxml/commit/7ebc56e799acef09ee6fb3c75dca894b74fc7761))
+
+### Bug Fixes
+
+- **ui:** Follow no storage set for the next file in word and excel ([6338e53](https://github.com/ChristopherVR/ooxml/commit/6338e5328608b8adbb34e4b429c5a290fc6ebd26))
+
 ## [2.12.0](https://github.com/ChristopherVR/ooxml/releases/tag/docx-vanilla-viewer@2.12.0) - 2026-12-23
 
 ### Features

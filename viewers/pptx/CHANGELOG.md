@@ -7,6 +7,40 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-25
+
+_Releases: pptx-react-viewer@5.25.0, pptx-vue-viewer@5.25.0, pptx-angular-viewer@5.25.0, pptx-svelte-viewer@5.25.0, pptx-vanilla-viewer@4.25.0_
+
+### Features
+
+- **pptx:** Compare a newer version of a file with the open deck ([310ee59](https://github.com/ChristopherVR/ooxml/commit/310ee59f9ec3e519e38f2d445922b6e6140c9d14))
+- **pptx:** Follow the file of the open deck while others change it ([5b17e30](https://github.com/ChristopherVR/ooxml/commit/5b17e30a44aad25b22b2a43b8ded5cad9791eee1))
+- **pptx:** Show live changes of the open file in React ([2aabe40](https://github.com/ChristopherVR/ooxml/commit/2aabe4055709bc15114bb1ba8d1cc76b763dff0e))
+- **pptx:** Show live changes of the open file in Vue ([e7ca959](https://github.com/ChristopherVR/ooxml/commit/e7ca9597ab16efcd12040c7811eade4e68f04aab))
+- **pptx:** Show live changes of the open file in Angular ([a779271](https://github.com/ChristopherVR/ooxml/commit/a779271585d302c34cf043ea42dedd7aa70b9109))
+- **pptx:** Show live changes of the open file in Svelte ([54248e5](https://github.com/ChristopherVR/ooxml/commit/54248e530367ba93efaad53e2aaf6993e1bd1053))
+- **pptx:** Show live changes of the open file in vanilla ([69818ec](https://github.com/ChristopherVR/ooxml/commit/69818ec9898a12ea0cb49769a1cf82746da58c33))
+
+### Bug Fixes
+
+- **pptx:** Ask when both versions move slides across one section border ([a11593f](https://github.com/ChristopherVR/ooxml/commit/a11593f108079829d72862652ccdfd3003479539))
+- **docx:** Keep one set of note separators in a combined save ([d6208cd](https://github.com/ChristopherVR/ooxml/commit/d6208cdf687870065e285d218c1c3a9ff32c2cc1))
+- **pptx:** Keep the colours of a slide in forced colours ([3a96ab8](https://github.com/ChristopherVR/ooxml/commit/3a96ab8ea34d0d9a3eb481c879480d58c3a935c3))
+- **pptx:** Change only the named sections with a merge choice ([43a296f](https://github.com/ChristopherVR/ooxml/commit/43a296f15e67fc1a93d90661437af384735b30b0))
+- **pptx:** Never store a picked file over the host's live file ([d96a2a5](https://github.com/ChristopherVR/ooxml/commit/d96a2a5acf38ed04d0bfe8b334577dcadc771467))
+- **pptx:** Undo a live deck without losing notes or others work ([1a70374](https://github.com/ChristopherVR/ooxml/commit/1a70374e28a9ad64ba76e74950f618fb5a53929d))
+- **pptx:** Keep the open deck out of the next live file ([150a829](https://github.com/ChristopherVR/ooxml/commit/150a8291e40bf29a54ba604fd0f534150e012f66))
+- **pptx:** Hold the size of the next slide preview in angular ([cc79419](https://github.com/ChristopherVR/ooxml/commit/cc79419a55a60d70623416e341ae93a6043e224f))
+- **pptx:** Never store the outgoing deck in the file being opened ([2f859e1](https://github.com/ChristopherVR/ooxml/commit/2f859e1f7ada4d89dac90730d2290e710923988b))
+
+### Performance
+
+- **pptx:** Load the merge of two versions on demand ([7d0ce45](https://github.com/ChristopherVR/ooxml/commit/7d0ce45319eaed935a7198a3fe27047286c48be4))
+
+### Refactor
+
+- **pptx:** State the raw XML field test of live changes once ([e0f6b0f](https://github.com/ChristopherVR/ooxml/commit/e0f6b0f2b2836379b6ef80b0a19793d069d0113d))
+
 ## 2026-12-24
 
 _Releases: pptx-viewer-core@5.1.2, pptx-react-viewer@5.24.1, pptx-react-viewer@5.24.0, pptx-react-viewer@5.23.0, pptx-react-viewer@5.22.0, pptx-vue-viewer@5.24.1, pptx-vue-viewer@5.24.0, pptx-vue-viewer@5.23.0, pptx-vue-viewer@5.22.0, pptx-angular-viewer@5.24.1, pptx-angular-viewer@5.24.0, pptx-angular-viewer@5.23.0, pptx-angular-viewer@5.22.0, pptx-svelte-viewer@5.24.1, pptx-svelte-viewer@5.24.0, pptx-svelte-viewer@5.23.0, pptx-svelte-viewer@5.22.0, pptx-vanilla-viewer@4.24.1, pptx-vanilla-viewer@4.24.0, pptx-vanilla-viewer@4.23.0, pptx-vanilla-viewer@4.22.0_

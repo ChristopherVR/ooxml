@@ -6,6 +6,12 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.6.0](https://github.com/ChristopherVR/ooxml/releases/tag/xlsx-angular-viewer@2.6.0) - 2026-12-25
+
+### Features
+
+- **ui:** Show and store live changes in the excel editor ([da1071e](https://github.com/ChristopherVR/ooxml/commit/da1071e90bb662f20d66473b647d59e6128e426a))
+
 ## [2.5.0](https://github.com/ChristopherVR/ooxml/releases/tag/xlsx-angular-viewer@2.5.0) - 2026-12-23
 
 ### Features

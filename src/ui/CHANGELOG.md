@@ -6,6 +6,60 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.5.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@3.5.0) - 2026-12-25
+
+### Features
+
+- **ui:** Follow a stored document while it is open ([3dfc137](https://github.com/ChristopherVR/ooxml/commit/3dfc137901105cb825c37c64725f299c3725f9bd))
+- **site:** Follow onedrive files while they are open ([d5cc530](https://github.com/ChristopherVR/ooxml/commit/d5cc530a6bf2a56758bd98b60a0c2e2ec22de938))
+- **ui:** Show and store live changes in the excel editor ([da1071e](https://github.com/ChristopherVR/ooxml/commit/da1071e90bb662f20d66473b647d59e6128e426a))
+- **ui:** Show what others store in an open word document ([3882b13](https://github.com/ChristopherVR/ooxml/commit/3882b132ab8365a9d1cad5c4e20abdf42fa5e125))
+- **pptx:** Follow the file of the open deck while others change it ([5b17e30](https://github.com/ChristopherVR/ooxml/commit/5b17e30a44aad25b22b2a43b8ded5cad9791eee1))
+- **pptx:** Show live changes of the open file in Vue ([e7ca959](https://github.com/ChristopherVR/ooxml/commit/e7ca9597ab16efcd12040c7811eade4e68f04aab))
+- **pptx:** Show live changes of the open file in Svelte ([54248e5](https://github.com/ChristopherVR/ooxml/commit/54248e530367ba93efaad53e2aaf6993e1bd1053))
+- **pptx:** Show live changes of the open file in vanilla ([69818ec](https://github.com/ChristopherVR/ooxml/commit/69818ec9898a12ea0cb49769a1cf82746da58c33))
+- **ui:** Show live changes of an open visio drawing ([485224b](https://github.com/ChristopherVR/ooxml/commit/485224b0a4d2854955e42c901a96123e2c4cbe8f))
+
+### Bug Fixes
+
+- **docx:** Keep the ruler over the page that holds the caret ([0ce5d5a](https://github.com/ChristopherVR/ooxml/commit/0ce5d5ac89bc3da5deea6c0bfe6061c77df6824e))
+- **docx:** Show the print layout caret in forced colours ([a2a1052](https://github.com/ChristopherVR/ooxml/commit/a2a1052375f950ba9d94e71e29d3b4ff223417e1))
+- **pptx:** Keep the colours of a slide in forced colours ([3a96ab8](https://github.com/ChristopherVR/ooxml/commit/3a96ab8ea34d0d9a3eb481c879480d58c3a935c3))
+- **pptx:** Never store the outgoing deck in the file being opened ([2f859e1](https://github.com/ChristopherVR/ooxml/commit/2f859e1f7ada4d89dac90730d2290e710923988b))
+- **ui:** Keep the open visio drawing when another one does not load ([f697604](https://github.com/ChristopherVR/ooxml/commit/f697604f84aba33da7a9af715d1dc54e218adb88))
+- **pptx:** Never store a picked file over the host's live file ([d96a2a5](https://github.com/ChristopherVR/ooxml/commit/d96a2a5acf38ed04d0bfe8b334577dcadc771467))
+- **ui:** Never store an open visio drawing in the next file ([a8cad4d](https://github.com/ChristopherVR/ooxml/commit/a8cad4d708955b2ed04e2d90ba9fc4450e87bc7b))
+- **ui:** Never report a document with unsaved edits as live ([cd09af7](https://github.com/ChristopherVR/ooxml/commit/cd09af7a983c45808d08c8dd7f75f2159610eb76))
+- **ui:** Save no excel workbook to a storage that does not hold it ([99703f8](https://github.com/ChristopherVR/ooxml/commit/99703f8757721fb2c4739fe0c135b7d153d71c42))
+- **ui:** Save no word document to a storage that does not hold it ([cfb5e0d](https://github.com/ChristopherVR/ooxml/commit/cfb5e0d8a40c3f698b534b53226a0730e62466d1))
+- **ui:** Follow no storage set for the next file in word and excel ([6338e53](https://github.com/ChristopherVR/ooxml/commit/6338e5328608b8adbb34e4b429c5a290fc6ebd26))
+- **ui:** Combine a restored recovery copy with the newer file ([5b9e3a3](https://github.com/ChristopherVR/ooxml/commit/5b9e3a33618e05285ff45749966c2d3fd6424e9a))
+- **pptx:** Forget a pointer that was released outside the page ([894711f](https://github.com/ChristopherVR/ooxml/commit/894711fd966d4fe0cf7d40b10befcfa0ebdd4f93))
+- **pptx:** Keep the open deck out of the next live file ([150a829](https://github.com/ChristopherVR/ooxml/commit/150a8291e40bf29a54ba604fd0f534150e012f66))
+- **ui:** Take no file for the one of a storage set while it loads ([44608e5](https://github.com/ChristopherVR/ooxml/commit/44608e5f989bcfb936bd7399d2432790de0dccca))
+
+### Performance
+
+- **ui:** Build live changes as an entry of their own ([5dda793](https://github.com/ChristopherVR/ooxml/commit/5dda793e620cab6537030dd9afe16611ebd2b658))
+- **ui:** Load visio's file browser words with the first provider ([85db0c0](https://github.com/ChristopherVR/ooxml/commit/85db0c03135221e970e434f50e43f4fda4cf7c13))
+- Keep visio's live changes out of the suite's start file ([88506b4](https://github.com/ChristopherVR/ooxml/commit/88506b48c7cc7683293a7176a18e7534f4e0917d))
+
+### Refactor
+
+- **ui:** Find visio's focused element where it is needed ([1ea8312](https://github.com/ChristopherVR/ooxml/commit/1ea83121aefbb034f94f68a755ea87dadc04c1c7))
+
+### Testing
+
+- **ui:** Follow the copy of a live workbook after save as ([6d939cd](https://github.com/ChristopherVR/ooxml/commit/6d939cdab25cb9025faa686aad66def813205e99))
+- **docx:** Drop the check of the former ruler placement ([d9361c2](https://github.com/ChristopherVR/ooxml/commit/d9361c2ab458e8bcb86e532b71549fbceae66ca5))
+- **ui:** Announce earlier changes to a new follower ([7fd57a1](https://github.com/ChristopherVR/ooxml/commit/7fd57a119d0035cd2c4fcaef3f978b44d79d1fbe))
+- **pptx:** Load the live code before the clock is faked ([c30317f](https://github.com/ChristopherVR/ooxml/commit/c30317f37abfe547b427a42e724b8edfe41d9954))
+- **ui:** Cover renumbered pages in an open visio drawing ([928bf9c](https://github.com/ChristopherVR/ooxml/commit/928bf9cc9623e3ae16b43dc2e7de2402264d6833))
+- **pptx:** Let a save bring the changes of others ([8a366cb](https://github.com/ChristopherVR/ooxml/commit/8a366cb018d8663bb343ff2221c02efb2b250cb8))
+- **ui:** Read the live code from source in the pptx projects ([2c86cd9](https://github.com/ChristopherVR/ooxml/commit/2c86cd9e47b8894371af0a35c93457e2cfb2bc9c))
+- **pptx:** Load the merge code before a live test holds the clock ([0af8d5c](https://github.com/ChristopherVR/ooxml/commit/0af8d5c0cc7b039fe96d3cfea718ab351cc1fca1))
+- **pptx:** Wait for the pictures code in the notes page tests ([90cfad7](https://github.com/ChristopherVR/ooxml/commit/90cfad76284a780ec9fcec78a67fb57cd5fee7ef))
+
 ## [3.4.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@3.4.1) - 2026-12-24
 
 ### Bug Fixes

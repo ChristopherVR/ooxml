@@ -6,6 +6,58 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.5.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@3.5.0) - 2026-12-25
+
+### Features
+
+- **ui:** Follow a stored document while it is open ([3dfc137](https://github.com/ChristopherVR/ooxml/commit/3dfc137901105cb825c37c64725f299c3725f9bd))
+- **ui:** Tell a storage which saves the editor makes by itself ([681a50b](https://github.com/ChristopherVR/ooxml/commit/681a50b9e43d00657cd4a73588c2cd37c698da2b))
+- **site:** Follow onedrive files while they are open ([d5cc530](https://github.com/ChristopherVR/ooxml/commit/d5cc530a6bf2a56758bd98b60a0c2e2ec22de938))
+- **xlsx:** Take over a newer version of an open workbook in place ([68cc177](https://github.com/ChristopherVR/ooxml/commit/68cc177598cabb34c1ebcd0be573b4ae2cf96f3d))
+- **docx:** Give the blocks of a newer version the ids of an open one ([4ce51d2](https://github.com/ChristopherVR/ooxml/commit/4ce51d2a5b9f4f7b0eb20a5d481cfc4837449ead))
+- **pptx:** Compare a newer version of a file with the open deck ([310ee59](https://github.com/ChristopherVR/ooxml/commit/310ee59f9ec3e519e38f2d445922b6e6140c9d14))
+- **pptx:** Follow the file of the open deck while others change it ([5b17e30](https://github.com/ChristopherVR/ooxml/commit/5b17e30a44aad25b22b2a43b8ded5cad9791eee1))
+- **visio:** Follow a drawing through versions that others store ([85bc7c0](https://github.com/ChristopherVR/ooxml/commit/85bc7c0d53fd895a6b5c5b86f055b0a856a6dcf5))
+
+### Bug Fixes
+
+- **pptx:** Ask when both versions move slides across one section border ([a11593f](https://github.com/ChristopherVR/ooxml/commit/a11593f108079829d72862652ccdfd3003479539))
+- **visio:** Tell a new page from the deleted one whose id it has ([9d27bd4](https://github.com/ChristopherVR/ooxml/commit/9d27bd47506b1af6db41c0023ab4f6440ef1b6be))
+- **docx:** Keep one set of note separators in a combined save ([d6208cd](https://github.com/ChristopherVR/ooxml/commit/d6208cdf687870065e285d218c1c3a9ff32c2cc1))
+- **xlsx:** Match drawing relationships by what they lead to ([4d7e681](https://github.com/ChristopherVR/ooxml/commit/4d7e6810de0a26938f929d3b41f58ad184043804))
+- **docx:** Keep edited separators and equal notes in a merge ([a1d4f25](https://github.com/ChristopherVR/ooxml/commit/a1d4f25737e780c14481ef50f358b09e6e6310da))
+- **pptx:** Change only the named sections with a merge choice ([43a296f](https://github.com/ChristopherVR/ooxml/commit/43a296f15e67fc1a93d90661437af384735b30b0))
+- **visio:** Give merged pages and masters names of their own ([5623743](https://github.com/ChristopherVR/ooxml/commit/5623743e3d8af74bc6e428119d32e97fe2b484bc))
+- **pptx:** Never store a picked file over the host's live file ([d96a2a5](https://github.com/ChristopherVR/ooxml/commit/d96a2a5acf38ed04d0bfe8b334577dcadc771467))
+- **visio:** Remember what a joined link dropped ([3276a2d](https://github.com/ChristopherVR/ooxml/commit/3276a2d5a9ebc97f07e36d4b946710c3d9b9dd27))
+- **embedding:** Recognise a save that was stored without an answer ([af1228e](https://github.com/ChristopherVR/ooxml/commit/af1228e841b383e4f7a23785d2d08043c04c924e))
+- **xlsx:** Drop undo steps that a remote change makes ambiguous ([b2ca280](https://github.com/ChristopherVR/ooxml/commit/b2ca28067edad3aff987e5a0ee9dcf14b33dee5c))
+- **pptx:** Undo a live deck without losing notes or others work ([1a70374](https://github.com/ChristopherVR/ooxml/commit/1a70374e28a9ad64ba76e74950f618fb5a53929d))
+
+### Performance
+
+- **xlsx:** Keep the reader in one piece beside live changes ([048f043](https://github.com/ChristopherVR/ooxml/commit/048f04300f2642da8137484b527736b588f87e63))
+- **ui:** Load live changes only where they are on ([7c3ffe2](https://github.com/ChristopherVR/ooxml/commit/7c3ffe2afa818ed3cbaba09b0b33743b7280bbc5))
+- **ui:** Build live changes as an entry of their own ([5dda793](https://github.com/ChristopherVR/ooxml/commit/5dda793e620cab6537030dd9afe16611ebd2b658))
+- **pptx:** Load the merge of two versions on demand ([7d0ce45](https://github.com/ChristopherVR/ooxml/commit/7d0ce45319eaed935a7198a3fe27047286c48be4))
+- Keep visio's live changes out of the suite's start file ([88506b4](https://github.com/ChristopherVR/ooxml/commit/88506b48c7cc7683293a7176a18e7534f4e0917d))
+- **embedding:** Load the merge of unanswered saves on demand ([ca6e3f1](https://github.com/ChristopherVR/ooxml/commit/ca6e3f1804f92edc4259d1bc7b3d9660cc36a48a))
+
+### Refactor
+
+- **xlsx:** Keep carried undo steps out of the start-up code ([dfeef81](https://github.com/ChristopherVR/ooxml/commit/dfeef819a9128cbad10eee5623f6862454e6c58b))
+- **pptx:** State the raw XML field test of live changes once ([e0f6b0f](https://github.com/ChristopherVR/ooxml/commit/e0f6b0f2b2836379b6ef80b0a19793d069d0113d))
+
+### Documentation
+
+- Describe live changes of onedrive files ([0390deb](https://github.com/ChristopherVR/ooxml/commit/0390deb11341dba2f75278811e74bf662facf614))
+
+### Testing
+
+- **docx:** Cover separators named in settings without a prefix ([a3030b7](https://github.com/ChristopherVR/ooxml/commit/a3030b71c890dc9dbbcb6f4d15d4120b64c71ad2))
+- **pptx:** Load the live code before the clock is faked ([c30317f](https://github.com/ChristopherVR/ooxml/commit/c30317f37abfe547b427a42e724b8edfe41d9954))
+- **docx:** List the block helpers that live changes export ([8e19209](https://github.com/ChristopherVR/ooxml/commit/8e1920960c5c45a84dc62a6bc91cbf2801695cee))
+
 ## [3.4.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@3.4.1) - 2026-12-24
 
 ### Bug Fixes

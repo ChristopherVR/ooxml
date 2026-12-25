@@ -7,6 +7,18 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-25
+
+_Releases: docx-viewer-mcp@2.5.0, docx-core@2.5.0, docx-react-viewer@2.13.0, docx-vue-viewer@2.13.0, docx-angular-viewer@2.13.0, docx-svelte-viewer@2.13.0, docx-solid-viewer@2.13.0, docx-vanilla-viewer@2.13.0_
+
+### Features
+
+- **docx:** Expose live changes through every binding ([7ebc56e](https://github.com/ChristopherVR/ooxml/commit/7ebc56e799acef09ee6fb3c75dca894b74fc7761))
+
+### Bug Fixes
+
+- **ui:** Follow no storage set for the next file in word and excel ([6338e53](https://github.com/ChristopherVR/ooxml/commit/6338e5328608b8adbb34e4b429c5a290fc6ebd26))
+
 ## 2026-12-23
 
 _Releases: docx-viewer-mcp@2.4.2, docx-core@2.4.0, docx-core@2.3.1, docx-react-viewer@2.12.0, docx-react-viewer@2.11.0, docx-vue-viewer@2.12.0, docx-vue-viewer@2.11.0, docx-angular-viewer@2.12.0, docx-angular-viewer@2.11.0, docx-svelte-viewer@2.12.0, docx-svelte-viewer@2.11.0, docx-solid-viewer@2.12.0, docx-solid-viewer@2.11.0, docx-vanilla-viewer@2.12.0, docx-vanilla-viewer@2.11.0_

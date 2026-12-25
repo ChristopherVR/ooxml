@@ -6,6 +6,12 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.6.0](https://github.com/ChristopherVR/ooxml/releases/tag/visio-svelte-viewer@2.6.0) - 2026-12-25
+
+### Features
+
+- **visio:** Expose live changes in every binding ([dcc075b](https://github.com/ChristopherVR/ooxml/commit/dcc075becf05dd541a5cc98391c30a124d9e6ce8))
+
 ## [2.5.1](https://github.com/ChristopherVR/ooxml/releases/tag/visio-svelte-viewer@2.5.1) - 2026-12-23
 
 ### Bug Fixes
