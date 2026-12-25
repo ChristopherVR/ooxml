@@ -96,12 +96,13 @@ export class XlsxLiveChanges {
 		this.sync();
 	}
 
-	/** After a save the user asked for; `isMoved` when the workbook is another file now. */
-	saved(isMoved: boolean): void {
+	/** After a save the user asked for; `isMoved` when the workbook is another file in `storage` now. */
+	saved(isMoved: boolean, storage: DocumentStorage): void {
 		const before = this.#storage;
 		// The storage has the workbook now, wherever it came from.
 		this.isPicked = false;
-		this.#host.opened(this.core.storage);
+		// Not what the host set since: that is the storage of its next file.
+		this.#host.opened(storage);
 		this.sync();
 		if (isMoved && before && before === this.#storage) this.#follow(before);
 		else this.session?.saved();

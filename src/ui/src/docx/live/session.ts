@@ -24,8 +24,10 @@ export class LiveSession {
 	constructor(
 		private readonly core: EditorCore,
 		private readonly live: LiveChanges,
-		storage: DocumentStorage,
+		/** Its `storage` may be replaced by another object for the same file. */
+		file: { storage: DocumentStorage },
 	) {
+		const { storage } = file;
 		this.#attention = new Attention(core);
 		this.#view = new LiveStatusView(core, storage.label);
 		this.#document = createLiveDocument({
@@ -37,7 +39,7 @@ export class LiveSession {
 			revision: () => this.#revision,
 			snapshot: () => this.#mine(),
 			show: (version) => this.show(version, 'arrived'),
-			save: () => saveQuietly(core, live, storage, (version) => this.show(version, 'stored')),
+			save: () => saveQuietly(core, live, file.storage, (version) => this.show(version, 'stored')),
 			changed: (status) => this.#changed(status),
 		});
 		if (this.#isDirty) this.#document.edited();

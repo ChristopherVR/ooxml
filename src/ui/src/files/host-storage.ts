@@ -1,8 +1,14 @@
 import type { DocumentStorage } from 'ooxml-core/embedding';
 
+/** The same `live` in a new object, as a host's render makes one, is the same file. */
+export const isSameStorage = (
+	a: DocumentStorage | undefined,
+	b: DocumentStorage | undefined,
+): boolean => a === b || (!!a?.live && a.live === b?.live);
+
 /**
- * Whether the storage a host set is that of the open file. A host sets the storage of the next file
- * and loads that file; when it does not open, the file of before stays, and nothing of it may be
+ * Whether the storage a host set is that of the open file. A host sets the storage of the next file,
+ * maybe long before that file is there, and it may not open at all: nothing of the open file may be
  * stored by itself in the place of the other one.
  */
 export class HostStorage {
@@ -30,6 +36,6 @@ export class HostStorage {
 	}
 
 	has(storage: DocumentStorage | undefined): boolean {
-		return !this.#isDoubtful || storage === this.#own;
+		return this.#own ? isSameStorage(storage, this.#own) : !this.#isDoubtful;
 	}
 }

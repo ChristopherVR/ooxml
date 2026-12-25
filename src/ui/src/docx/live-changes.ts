@@ -2,7 +2,7 @@
 // is always there. What shows the changes of others and saves by itself (`live/session.ts`) loads
 // with the first such file.
 import type { DocumentStorage, DocumentStoredVersion } from 'ooxml-core/embedding';
-import { HostStorage } from '../files/host-storage';
+import { HostStorage, isSameStorage } from '../files/host-storage';
 import type { EditorCore } from './editor-core';
 import type { LiveSession } from './live/session';
 
@@ -59,14 +59,19 @@ export class LiveChanges {
 		this.#host.set(core.storage, () => core.loading);
 		const storage = this.#wanted();
 		const file = core.openedFile;
-		if (storage && this.#following?.storage === storage && this.#following.file === file) return;
+		const now = this.#following;
+		if (storage && now?.file === file && isSameStorage(now.storage, storage)) {
+			// The host may have made a new object for it, with a `save` of its own.
+			now.storage = storage;
+			return;
+		}
 		this.stop();
 		if (!storage) return;
 		const following = (this.#following = { storage, file });
 		void import('./live/session').then(
 			({ LiveSession }) => {
 				if (this.#following === following)
-					this.#session = new LiveSession(this.core, this, storage);
+					this.#session = new LiveSession(this.core, this, following);
 			},
 			() => {
 				// Without the module the file is saved as ever; the next one asks for it again.
@@ -101,11 +106,12 @@ export class LiveChanges {
 		this.#session?.edited();
 	}
 
-	/** The storage has the document now, but for edits made meanwhile. */
-	stored(isEdited: boolean): void {
+	/** `storage` has the document now, but for edits made meanwhile. */
+	stored(isEdited: boolean, storage: DocumentStorage): void {
 		this.isUnstored = isEdited;
 		this.isPicked = false;
-		this.#host.opened(this.core.storage);
+		// Not what the host set since: that is the storage of its next file.
+		this.#host.opened(storage);
 		this.#session?.saved();
 		this.sync();
 	}

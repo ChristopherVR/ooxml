@@ -122,6 +122,23 @@ describe.each(Object.entries(ways))('another workbook through %s', (_name, open)
 	}, 40_000);
 });
 
+it('saves nothing of the open workbook to the storage of the next one before that is there', async () => {
+	const at = await setup();
+	await ways['a storage that the host sets first']!(at, at.first);
+	await vi.waitFor(() => expect(at.first.followers()).toBe(1), SLOW);
+	at.edit('mine');
+	at.element.storage = at.next.opened.storage;
+	await pause(LONG_MS);
+	at.edit('more');
+	await pause(LONG_MS);
+	expect([at.next.followers(), at.next.saves(), at.first.saves()]).toEqual([0, 0, 0]);
+	expect(at.element.dirty).toBe(true);
+	await at.element.load(at.next.opened.bytes, at.next.opened.fileName);
+	await vi.waitFor(() => expect(at.next.followers()).toBe(1), SLOW);
+	at.edit('new');
+	await vi.waitFor(async () => expect(await textIn(at.next.stored())).toBe('new'), SLOW);
+}, 40_000);
+
 describe('a workbook of this device', () => {
 	async function pick() {
 		const at = await setup();

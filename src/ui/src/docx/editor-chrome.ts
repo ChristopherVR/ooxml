@@ -550,7 +550,7 @@ export class EditorChrome {
 			this.fileName = name;
 			if (storage) {
 				this.startedNew = false;
-				live?.stored(edited());
+				live?.stored(edited(), storage);
 			}
 			this.setSaveState(edited() ? 'dirty' : storage ? 'saved' : 'saved-local');
 			if (!edited()) acknowledge?.(this.fileName);

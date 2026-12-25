@@ -968,7 +968,7 @@ async function saveDownload(
 			copyOnly ||= result.keepOriginal;
 		} else downloadBytes(core.host.ownerDocument, bytes, name);
 		persisted = true;
-		if (storage && sameFile() && !copyOnly) core.live.saved(writeReason === 'saveAs');
+		if (storage && sameFile() && !copyOnly) core.live.saved(writeReason === 'saveAs', storage);
 		const shown = sameFile() && !copyOnly ? core.workbook : undefined;
 		if (shown && storage) core.startedNew = false;
 		if (shown && !directDownload) rememberSaveFormat(shown, format);

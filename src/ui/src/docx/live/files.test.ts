@@ -114,6 +114,75 @@ describe.each(Object.entries(ways))('another document through %s', (_name, open)
 	}, 40_000);
 });
 
+describe('the storage of the next document, before that document is there', () => {
+	async function replaced() {
+		const at = await setup();
+		await ways['a storage that the host sets first']!(at, at.first);
+		await soon(() => expect(at.first.followers()).toBe(1));
+		at.edit('mine ');
+		at.editor.storage = at.next.opened.storage;
+		await pause(LONG_MS);
+		return at;
+	}
+
+	it('gets nothing of the open one, however long the next one takes', async () => {
+		const at = await replaced();
+		at.edit('more ');
+		await pause(LONG_MS);
+		expect([at.next.followers(), at.next.saves(), at.first.saves()]).toEqual([0, 0, 0]);
+		expect(at.first.followers()).toBe(0);
+		expect(at.editor.dirty).toBe(true);
+		await at.editor.load(at.next.opened.bytes, at.next.opened.fileName);
+		await soon(() => expect(at.next.followers()).toBe(1));
+		at.edit('new ');
+		await soon(async () => expect(await textIn(at.next.stored())).toBe('new next'));
+	}, 40_000);
+
+	it('leaves the open one to the storage it came from when that is set again', async () => {
+		const at = await replaced();
+		at.editor.storage = at.first.opened.storage;
+		await soon(async () => expect(await textIn(at.first.stored())).toBe('mine first'));
+		expect(at.next.saves()).toBe(0);
+	}, 40_000);
+
+	it('is followed once the user has saved the open one there', async () => {
+		const at = await replaced();
+		await at.core.shell.chrome!.run('save');
+		expect(await textIn(at.next.stored())).toBe('mine first');
+		at.edit('more ');
+		await soon(async () => expect(await textIn(at.next.stored())).toBe('more mine first'));
+		expect(at.first.saves()).toBe(0);
+	}, 40_000);
+
+	it('gets nothing when it is set while the user saves the open one', async () => {
+		const at = await setup();
+		await ways['a storage that the host sets first']!(at, at.first);
+		await soon(() => expect(at.first.followers()).toBe(1));
+		at.edit('mine ');
+		const saving = at.core.shell.chrome!.run('save');
+		at.editor.storage = at.next.opened.storage;
+		await saving;
+		expect(await textIn(at.first.stored())).toBe('mine first');
+		at.edit('more ');
+		await pause(LONG_MS);
+		expect([at.next.followers(), at.next.saves()]).toEqual([0, 0]);
+	}, 40_000);
+});
+
+it('goes on when the host makes a new storage object for the same file', async () => {
+	const at = await setup();
+	await ways['a storage that the host sets first']!(at, at.first);
+	await soon(() => expect(at.first.followers()).toBe(1));
+	const watch = vi.spyOn(at.first.opened.storage.live!, 'watch');
+	const { storage } = at.first.opened;
+	const save = vi.fn(storage.save.bind(storage));
+	at.editor.storage = { ...storage, save };
+	at.edit('mine ');
+	await soon(async () => expect(await textIn(at.first.stored())).toBe('mine first'));
+	expect(watch).not.toHaveBeenCalled();
+	expect(save).toHaveBeenCalled();
+}, 40_000);
+
 it('follows a picked file once the user has saved it to the storage of the host', async () => {
 	const at = await setup();
 	at.editor.storage = at.first.opened.storage;

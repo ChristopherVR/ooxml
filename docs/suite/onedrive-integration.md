@@ -583,6 +583,7 @@ What happens in the special cases:
 | Two tabs of the Office app have the file open       | They share one library entry. A tab waits while the other has edits it could not send yet, then goes on from what that one stored       |
 | The file is one of this device (picked or dropped)  | It is not followed and not saved by itself until you save it to the storage yourself                                                    |
 | A file could not be opened                          | The document that stays open is never saved to the storage that was set for the other one                                               |
+| You set the `storage` of the next file first        | The open document is not followed and not saved by itself until the next file is open, or you save it there or set its storage again    |
 
 Your own `VersionedStorageProvider` has live changes when it implements `watch` beside `latest` and
 `sameContent`, and the session is created with `live: true`. Two fields of an error tell the editor
