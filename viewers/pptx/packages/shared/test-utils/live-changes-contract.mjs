@@ -4,7 +4,10 @@
  * only ever takes back the own ones. How versions are compared is tested in `ooxml-core` and
  * `ooxml-ui`; this checks that a binding hands its whole deck over and takes it back.
  */
+import { translationsEn } from 'ooxml-ui/pptx/i18n';
+
 import { sharedFile } from '../../../../../src/ui/src/files/__fixtures__/shared-file';
+import { ribbonTabButtons } from '../../../../../src/ui/src/pptx/web-components/ribbon-tabs';
 
 const PICTURE =
 	'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
@@ -20,11 +23,11 @@ const shape = (id, text, y) => ({
 	height: 60,
 });
 
-async function deck(Handler) {
-	const { handler, data } = await Handler.create({ initialSlideCount: 3 });
+async function deck(Handler, slideCount = 3, title = 'Title') {
+	const { handler, data } = await Handler.create({ initialSlideCount: slideCount });
 	data.slides.forEach((slide, index) => {
 		slide.elements = [
-			shape(`title-${index}`, `Title ${index + 1}`, 40),
+			shape(`title-${index}`, `${title} ${index + 1}`, 40),
 			shape(`body-${index}`, `Body ${index + 1}`, 200),
 		];
 		slide.isDirty = true;
@@ -70,6 +73,24 @@ function titleBar(root) {
 	return { text: bar?.shadowRoot?.textContent ?? '', bar };
 }
 
+/** The first control whose text is, or for a template has, that of `key`; a key shows as itself. */
+function control(root, selector, key) {
+	const found = [...root.querySelectorAll(selector)].find(({ textContent }) =>
+		[translationsEn[key], key].some((text) => textContent.includes(text)),
+	);
+	if (!found) throw new Error(`No control for ${key}`);
+	return found;
+}
+
+/** The next file picker gives `bytes`. */
+function pickNext(bytes) {
+	const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function () {
+		click.mockRestore();
+		Object.defineProperty(this, 'files', { value: [new File([bytes], 'Picked.pptx')] });
+		this.dispatchEvent(new Event('change'));
+	});
+}
+
 export function describeLiveChanges({ mount, settle, Handler }) {
 	let open;
 	let last;
@@ -103,6 +124,27 @@ export function describeLiveChanges({ mount, settle, Handler }) {
 		if (isLive) await until(() => statuses.at(-1)?.state === 'live', 'the live changes');
 		return { file, statuses, received: () => statuses.at(-1)?.received ?? 0 };
 	}
+	/** File > Open > this device. */
+	const openDevice = async (bytes) => {
+		pickNext(bytes);
+		ribbonTabButtons(open.root)[0].click();
+		await settle();
+		control(open.root, '[data-pptx-backstage-nav-item]', 'pptx.backstage.nav.open').click();
+		await settle();
+		control(open.root, 'button', 'pptx.backstage.browseDevice').click();
+	};
+	const createNew = async () => {
+		ribbonTabButtons(open.root)[0].click();
+		await settle();
+		control(open.root, 'button', 'pptx.backstage.template.blank.name').click();
+	};
+	const save = () => titleBar(open.root).bar.dispatchEvent(new CustomEvent('save'));
+	/** Longer than live changes wait before they save. */
+	const pause = async () => {
+		const end = Date.now() + 3_000;
+		while (Date.now() < end) await settle();
+	};
+	const move = (x) => act((api) => api.updateElement(api.getElements(0)[0].id, { x }));
 	/** Runs where React wants its updates announced. */
 	const remotely = async (file, change) => {
 		file.changeRemotely(await changedBy(Handler, file.stored(), change));
@@ -206,6 +248,53 @@ export function describeLiveChanges({ mount, settle, Handler }) {
 			await until(() => statuses.at(-1).state === 'off', 'the switch in the title bar');
 		});
 
+		it('leaves the stored file alone while a file of this device is open, until File > Save', async () => {
+			const { file, received } = await start();
+			const stored = file.stored();
+			await openDevice(await deck(Handler, 2, 'Picked'));
+			await until(() => open.api().getSlideCount() === 2, 'the picked file');
+			await settle();
+			expect(file.followers()).toBe(0);
+			await move(111);
+			await pause();
+			expect(open.api().isDirty()).toBe(true);
+			expect(file.stored()).toBe(stored);
+			expect(titleBar(open.root).bar.state.autosave).toMatchObject({
+				enabled: false,
+				toggleAvailable: false,
+			});
+
+			save();
+			await until(() => file.saves() === 1, 'File > Save');
+			await until(() => file.followers() === 1, 'the live changes of the stored file');
+			await move(222);
+			await until(() => file.saves() === 2, 'the save of the next edit');
+			await remotely(file, write(1, 0, 'Theirs'));
+			await until(() => received() > 0, 'their version');
+			expect(texts(open.api().getSlides())).toEqual([
+				['Picked 1', 'Body 1'],
+				['Theirs', 'Body 2'],
+			]);
+		}, 40_000);
+
+		it('leaves the stored file alone while a new presentation is open, until File > Save', async () => {
+			const { file } = await start();
+			const stored = file.stored();
+			await createNew();
+			await until(() => file.followers() === 0, 'the new presentation');
+			await act((api) => api.addSlide());
+			await pause();
+			expect(file.stored()).toBe(stored);
+
+			save();
+			await until(() => file.copies.length === 1, 'File > Save');
+			await until(() => file.followers() === 1, 'the live changes of the stored file');
+			expect(file.saves()).toBe(0);
+			await act((api) => api.addSlide());
+			await until(() => file.saves() === 1, 'the save of the next edit');
+			expect(await storedTexts(Handler, file.stored())).toHaveLength(open.api().getSlideCount());
+		}, 40_000);
+
 		it('stops with the viewer, and never starts for a storage without live changes', async () => {
 			const { file } = await start();
 			await until(() => file.followers() === 1, 'the start');
@@ -214,10 +303,16 @@ export function describeLiveChanges({ mount, settle, Handler }) {
 			expect(file.followers()).toBe(0);
 
 			const plain = await start({ isLive: false });
+			const autosave = () => titleBar(open.root).bar.state.autosave;
+			const shown = autosave();
+			expect(shown).toMatchObject({ enabled: false, toggleAvailable: false });
 			await act((api) => api.setLiveEnabled(true));
+			titleBar(open.root).bar.dispatchEvent(new CustomEvent('toggle-autosave'));
 			for (let round = 0; round < 10; round += 1) await settle();
 			expect(plain.statuses).toEqual([]);
 			expect(plain.file.followers()).toBe(0);
+			// The switch of a host that allows no recovery copies stays as it is without live changes.
+			expect(autosave()).toEqual(shown);
 			await act((api) => api.updateElement(api.getElements(0)[0].id, { x: 5 }));
 			expect(open.api().isDirty()).toBe(true);
 		});

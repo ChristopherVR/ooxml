@@ -252,18 +252,17 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		getLimits: () => this.options.limits,
 		root: () => this.lifecycle?.chrome.root ?? null,
 		view: () => {
-			const { created } = this.cloudDocument.getSnapshot();
-			const { storage, fileName } = this.openDocument();
+			const { storage, fileName, newDocument } = this.openDocument();
 			const state = this.store.get();
 			return {
 				storage,
 				fileName,
-				isNew: created !== undefined,
+				isNew: newDocument !== undefined,
 				isShared:
 					Boolean(this.options.collaboration) || this.getCollaborationStatus() !== 'disconnected',
 				isProtected: state.presentationPassword !== null || state.isPasswordProtected,
 				canEdit: state.editable,
-				isEnabled: this.sessions.getAutosavePreference(),
+				isEnabled: this.sessions.isLiveEnabled(),
 			};
 		},
 		saved: () => {
@@ -272,6 +271,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		},
 		isBusy: () => Boolean(this.presenterView),
 		documents: {
+			isPicked: () => this.cloudDocument.isPicked(),
 			track: (serialize) => this.cloudDocument.track(serialize),
 			savedAs: (fileName) => this.documentSavedAs(fileName),
 		},
@@ -783,7 +783,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 				// The options model stores the user's PREFERENCE, so it is compared
 				// against the preference, not against what the host ceiling and the
 				// read-only gate currently allow to actually run.
-				isAutosaveEnabled: () => this.sessions?.getAutosavePreference() ?? true,
+				isAutosaveEnabled: () => this.sessions?.isAutosavePreferred() ?? true,
 				setAutosaveEnabled: (enabled) => this.setAutosaveEnabled(enabled),
 				// Re-read every time the debounce timer is armed, so an AutoRecover
 				// cadence change applies without rebuilding the viewer.
@@ -809,11 +809,11 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 					),
 				renderStage: () => this.renderer.renderStage(),
 			},
-			// The AutoSave preference starts ON, and persisted values override it. The
-			// host's `autosave` option is a policy CEILING, not the preference: `false`
-			// turns recovery snapshots off (see `render/autosave-policy` in shared) but
-			// not the live changes of the open file, which the preference governs too.
-			{ initial: { save: { autoSave: true } } },
+			// Seed the AutoSave preference from the constructor option so persisted
+			// values (if any) override it. The default is ON: the host option is a
+			// policy CEILING, not the preference, so only `autosave: false` turns
+			// recovery snapshots off (see `render/autosave-policy` in shared).
+			{ initial: { save: { autoSave: options.autosave ?? true } } },
 		);
 		this.slidePackageClipboard = createSlidePackageClipboard({
 			getCollaborationDoc: () => this.sessions.getExternalSessionDoc(),
@@ -1047,7 +1047,6 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			getTranslator: () => this.t,
 			getScale: () => this.renderer.effectiveScale(),
 			setEditable: (editable) => this.setEditable(editable),
-			isLive: () => this.live.isLive(),
 			onCollaborationStateChange: () => this.syncLive(),
 			onCollaborationReadOnlyChange: () => this.applyEditable(this.effectiveEditable()),
 			goToSlide: (index) => this.controls.goToSlide(index),
@@ -1300,11 +1299,13 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			await this.loading.load(source, 'bootstrap', options);
 			return;
 		}
-		await this.loadLocalDocument(source, { ...options, hostSource: true });
+		// No document of the user's: what the host shows is the file of its storage.
+		this.closeDocument(() => this.cloudDocument.hostContent(null));
+		await this.loadDocument(source, { ...options, hostSource: true });
 	}
 
 	private async loadLocalDocument(source: PptxViewerSource, options?: LoadOptions): Promise<void> {
-		this.clearCloudFile();
+		this.closeDocument(this.cloudDocument.clear);
 		await this.loadDocument(source, options);
 	}
 
@@ -1362,12 +1363,10 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	}
 
 	/** Another document replaces the cloud file: the host's storage, name and edit right return. */
-	private clearCloudFile(): void {
-		const { file, created } = this.cloudDocument.getSnapshot();
-		if (file || created) {
-			this.cloudDocument.clear();
-			this.applyCloudDocument();
-		}
+	private closeDocument(close: () => void): void {
+		const before = this.cloudDocument.getSnapshot();
+		close();
+		if (this.cloudDocument.getSnapshot() !== before) this.applyCloudDocument();
 	}
 
 	/** A Save As gave a new presentation its file: the title bar shows that name. */
@@ -2568,7 +2567,8 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	 * exceed that policy, so the toggle is inert and the switch snaps back off.
 	 */
 	toggleAutosave(): boolean {
-		this.setAutosaveEnabled(!this.isAutosaveSwitchOn());
+		if (this.live.isLive()) this.setLiveEnabled(!this.isAutosaveSwitchOn());
+		else this.setAutosaveEnabled(!this.sessions.isAutosavePreferred());
 		return this.isAutosaveSwitchOn();
 	}
 
@@ -2589,7 +2589,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	 */
 	isAutosaveSwitchOn = (): boolean =>
 		(this.sessions && this.getLiveView()
-			? this.sessions.getAutosavePreference()
+			? this.sessions.isLiveEnabled()
 			: this.sessions?.isAutosavePreferred()) ?? this.isAutosaveToggleAvailable();
 
 	/** The live changes of the open file as the title bar shows them; `undefined` without any. */
@@ -2838,7 +2838,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 
 	setAutosaveEnabled(enabled: boolean): void {
 		this.sessions.setAutosaveEnabled(enabled);
-		if (this.live.isLive()) {
+		if (this.live.isLive() && this.isAutosaveToggleAvailable()) {
 			// Remembered like the other File > Options choices, which are applied again later.
 			this.optionsController?.notifyAutosaveEnabled(enabled);
 			this.syncLive();
@@ -2851,9 +2851,12 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 
 	/** Turns the live changes of the open file on or off, as the AutoSave switch does. */
 	setLiveEnabled = (isEnabled: boolean): void => {
-		if (this.live.isLive()) {
-			this.setAutosaveEnabled(isEnabled);
-		}
+		if (!this.live.isLive()) return;
+		if (this.isAutosaveToggleAvailable()) return this.setAutosaveEnabled(isEnabled);
+		// The host allows no recovery copies, which says nothing about live changes.
+		this.sessions.setLiveEnabled(isEnabled);
+		this.syncLive();
+		this.lifecycle.chrome.titleBar?.setAutosaveEnabled(this.isAutosaveSwitchOn());
 	};
 
 	openBroadcast(): void {

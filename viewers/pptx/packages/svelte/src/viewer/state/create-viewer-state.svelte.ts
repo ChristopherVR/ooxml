@@ -9,6 +9,7 @@ import {
 	createSaveProgressController,
 	clearClosedAutosaveSnapshot,
 	deleteAutosaveSnapshot,
+	documentWithoutFile,
 	isFeatureEnabled,
 	resolve3DRenderingFlags,
 	resolveImageResolutionScale,
@@ -446,7 +447,7 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		view: () => ({
 			storage: options.getLiveStorage?.(),
 			fileName: options.getFileName?.(),
-			isNew: cloudDocument.getSnapshot().created !== undefined,
+			isNew: documentWithoutFile(cloudDocument.getSnapshot()) !== undefined,
 			isShared: Boolean(options.collaboration) || collabCluster.collab.active,
 			isProtected: editor.passwordProtected,
 			canEdit: collabCluster.shellState.canEdit && !editorUi.readOnlyRec.locked,

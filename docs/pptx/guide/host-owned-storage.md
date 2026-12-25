@@ -101,8 +101,12 @@ has it with `createOneDriveFileProvider({ live: true })`; your own storage can i
   bar under the ribbon says so and File > Save lets the user choose. When the file is locked, the edits
   stay in the viewer, unsaved, and are stored later.
 - A read-only presentation, a signed one and one that would be saved in another format (`.ppt`) show the
-  changes of others but are not stored by themselves. A new, a password-protected or a shared
-  presentation (a collaboration session) has no live changes.
+  changes of others but are not stored by themselves. A password-protected or a shared presentation (a
+  collaboration session) has no live changes.
+- Your `storage` holds the presentation you passed. A new one, and one the user picks with File > Open
+  from the device or from Recent, is another presentation: it has no live changes and is never stored by
+  itself until the user's own File > Save has put it in your storage. A recovery copy has none either;
+  File > Save stores it as a separate copy.
 - The AutoSave switch of the title bar turns them on and off together with recovery copies. It is one
   preference of the user, on by default. `autosave: false` only forbids recovery copies: live changes
   still run and the switch still works. `setLiveEnabled(isEnabled)` on the viewer does the same as the

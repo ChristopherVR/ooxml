@@ -10,6 +10,7 @@ import {
 
 import { sharedFile } from '../../../files/__fixtures__/shared-file';
 import { deliverPresentationResult } from '../../export/presentation-save';
+import { isRecoveredPresentation } from '../../render/autosave-recovery';
 import { createCloudDocumentController, resolveCloudDocumentView } from '../../render/cloud-open';
 import { createEditorHistoryController } from '../../render/controller/history-controller';
 import {
@@ -68,10 +69,12 @@ export interface LiveEditorOptions {
 	canEdit?: boolean;
 	isLive?: boolean;
 	name?: string;
+	/** The file is the host's own, given as `storage`, and not one opened from a cloud place. */
+	isHosts?: boolean;
 }
 
 export async function liveEditor(bytes: Uint8Array, options: LiveEditorOptions = {}) {
-	const { canEdit = true, isLive = true, name = 'Deck.pptx' } = options;
+	const { canEdit = true, isLive = true, name = 'Deck.pptx', isHosts = false } = options;
 	const file = sharedFile(name, 'pptx', bytes, { isLive });
 	const root = document.createElement('div');
 	root.innerHTML = '<div data-pptx-chrome="ribbon"></div><div data-pptx-chrome="body"></div>';
@@ -96,7 +99,12 @@ export async function liveEditor(bytes: Uint8Array, options: LiveEditorOptions =
 	};
 	const view = () => {
 		const { file: open, created } = cloud.getSnapshot();
-		const host = { storage: undefined, canEdit, fileName: undefined, filePath: undefined };
+		const host = {
+			storage: isHosts ? file.opened.storage : undefined,
+			canEdit,
+			fileName: isHosts ? name : undefined,
+			filePath: undefined,
+		};
 		return resolveCloudDocumentView(open, host, created);
 	};
 	const serialize = () =>
@@ -143,7 +151,9 @@ export async function liveEditor(bytes: Uint8Array, options: LiveEditorOptions =
 		replacement.loadStarted();
 		live.sync();
 		const next = new PptxHandler();
-		const data = await next.load(content.slice().buffer);
+		const data = await next.load(content.slice().buffer, {
+			recoveryCopy: isRecoveredPresentation(content),
+		});
 		const partition = partitionTemplateElements(data.slides);
 		handler?.dispose();
 		handler = next;
@@ -173,7 +183,7 @@ export async function liveEditor(bytes: Uint8Array, options: LiveEditorOptions =
 		live,
 	});
 	cloud.subscribe(live.sync);
-	cloud.open(file.opened);
+	if (!isHosts) cloud.open(file.opened);
 	await load(bytes);
 
 	const step = (): LiveDeckStep => ({
@@ -238,7 +248,7 @@ export async function liveEditor(bytes: Uint8Array, options: LiveEditorOptions =
 				storage,
 				bytes: await serialize(),
 				format: 'pptx',
-				fileName: fileName!,
+				fileName: fileName ?? 'presentation.pptx',
 				sourceName: fileName,
 				reason: 'save',
 				open: { deck: replacement, isEdited: () => fields !== saving, saved },

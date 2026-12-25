@@ -359,7 +359,7 @@ const liveDocument = useLiveDocument(() => ({
 	view: () => ({
 		storage: documentView.value.storage,
 		fileName: documentView.value.fileName,
-		isNew: cloudState.value.created !== undefined,
+		isNew: documentView.value.newDocument !== undefined,
 		isShared: Boolean(props.collaboration) || collaboration.collabActive.value,
 		isProtected: password.isPasswordProtected.value,
 		canEdit: canEditEffective.value,

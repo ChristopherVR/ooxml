@@ -82,6 +82,7 @@ export class LiveDocumentService {
 				this.loader.getHandler() !== undefined,
 		}),
 		documents: {
+			isPicked: () => this.host?.documents.isPicked() ?? false,
 			savedAs: (fileName) => this.host?.documents.savedAs(fileName),
 			track: (write) => (this.host ? this.host.documents.track(write) : write()),
 		},

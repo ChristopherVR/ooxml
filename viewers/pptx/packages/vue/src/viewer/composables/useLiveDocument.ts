@@ -132,6 +132,7 @@ export function useLiveDocument(input: () => UseLiveDocumentInput): UseLiveDocum
 			};
 		},
 		documents: {
+			isPicked: () => host().documents.isPicked(),
 			savedAs: (fileName) => host().documents.savedAs(fileName),
 			track: (write) => host().documents.track(write),
 		},

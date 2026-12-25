@@ -356,6 +356,27 @@ describe('cloud document', () => {
 			expect(controller.getSnapshot().created).toBeUndefined();
 		});
 
+		it('keeps a picked document picked for its own bytes, until it is saved', async () => {
+			const controller = createCloudDocumentController();
+			expect(controller.isPicked()).toBe(false);
+			controller.clear();
+			expect(controller.isPicked()).toBe(true);
+			const bytes = await controller.track(async () => output());
+			expect(controller.hostContent(bytes)).toBe(true);
+			expect(controller.isPicked()).toBe(true);
+			controller.savedAs('Host.pptx');
+			expect(controller.isPicked()).toBe(false);
+
+			controller.clear();
+			expect(controller.hostContent(output())).toBe(false);
+			expect(controller.isPicked()).toBe(false);
+			for (const replace of [() => controller.open(file(true)), () => controller.startNew(host)]) {
+				controller.clear();
+				replace();
+				expect(controller.isPicked()).toBe(false);
+			}
+		});
+
 		it('takes no content as no document', () => {
 			const controller = createCloudDocumentController();
 			controller.startNew(host);

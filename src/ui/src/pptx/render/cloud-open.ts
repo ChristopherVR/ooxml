@@ -110,11 +110,17 @@ export interface CloudDocumentController extends PptxController<CloudDocumentSta
 	startNew(host: Pick<CloudDocumentHostValues, 'fileName' | 'filePath'>): void;
 	/**
 	 * A save went to `fileName`. Under another name that is another file: the open document is that
-	 * one from now on, with a recovery copy of its own. Nothing for a document without a cloud file.
+	 * one from now on, with a recovery copy of its own. A document without a cloud file only stops
+	 * being {@link isPicked}.
 	 */
 	savedAs(fileName: string): void;
 	/** Another document was loaded (device or recent). */
 	clear(): void;
+	/**
+	 * The user picked the open document from this device or from Recent, and no save has put it in
+	 * the host's storage since: what that holds is another document.
+	 */
+	isPicked(): boolean;
 	/**
 	 * The host passed content. That is another document, unless the host only hands back what the
 	 * viewer gave it: `onContentChange={setContent}` must not turn a new presentation, or a cloud
@@ -185,9 +191,11 @@ export function createCloudDocumentController(): CloudDocumentController {
 	const store = createControllerStore<CloudDocumentState>({ file: null });
 	// Of the open document; the host's own needs none, its content always replaces it.
 	let outputs: ReturnType<typeof createOutputMemory> | undefined;
-	const clear = (): void => {
+	let isPicked = false;
+	const close = (picked: boolean): void => {
 		const { file, created } = store.getSnapshot();
-		outputs = undefined;
+		isPicked = picked;
+		outputs = picked ? createOutputMemory() : undefined;
 		if (file || created) {
 			store.set({ file: null });
 		}
@@ -196,12 +204,14 @@ export function createCloudDocumentController(): CloudDocumentController {
 		getSnapshot: store.getSnapshot,
 		subscribe: store.subscribe,
 		open: (file) => {
+			isPicked = false;
 			outputs = createOutputMemory();
 			store.set({ file });
 		},
 		startNew: (host) => {
 			const { file, created } = store.getSnapshot();
 			const key = createdDocumentKey();
+			isPicked = false;
 			outputs = createOutputMemory();
 			store.set({
 				file: null,
@@ -221,16 +231,18 @@ export function createCloudDocumentController(): CloudDocumentController {
 			});
 		},
 		savedAs: (fileName) => {
+			isPicked = false;
 			const { file } = store.getSnapshot();
 			if (file && file.fileName !== fileName) {
 				const entry = { ...file.entry, id: `${file.entry.id}/${fileName}`, name: fileName };
 				store.set({ file: { ...file, entry, fileName } });
 			}
 		},
-		clear,
+		clear: () => close(true),
+		isPicked: () => isPicked,
 		hostContent: (content) => {
 			if (content && outputs?.has(content)) return true;
-			clear();
+			close(false);
 			return false;
 		},
 		track: async (serialize) => {

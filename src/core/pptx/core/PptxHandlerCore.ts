@@ -258,6 +258,11 @@ export class PptxHandlerCore {
 		return this.legacySource || this.signedSource || this.recoveryCopy || !!this.sourceWarning;
 	}
 
+	/** Loaded with `recoveryCopy`: not the file that is stored, whatever it is named. */
+	public isRecoveryCopy(): boolean {
+		return this.recoveryCopy;
+	}
+
 	/** The original ODP package for explicit Basic module selection. Never
 	 * attached to slides, serialized with the deck or included in a saved copy. */
 	public getBasicSource(): Uint8Array | undefined {

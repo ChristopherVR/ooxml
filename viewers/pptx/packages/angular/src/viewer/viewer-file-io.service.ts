@@ -189,7 +189,8 @@ export class ViewerFileIOService {
 	private readonly cloudDocument = createCloudDocumentController();
 	readonly cloudFile = signal<CloudOpenedFile | null>(null);
 	/** Keeps the file of the open document while its own bytes are written. */
-	readonly documents: Pick<CloudDocumentController, 'savedAs' | 'track'> = this.cloudDocument;
+	readonly documents: Pick<CloudDocumentController, 'isPicked' | 'savedAs' | 'track'> =
+		this.cloudDocument;
 	/** Set while the open document was started with File > New and has no file of its own. */
 	readonly createdDocument = signal<CreatedDocument | undefined>(undefined);
 

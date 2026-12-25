@@ -5,6 +5,7 @@ import type { PptxElement } from 'ooxml-core/pptx';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { conflictDialog, sharedFile } from '../../files/__fixtures__/shared-file';
+import { takeAutosaveRecovery } from '../render/autosave-recovery';
 import { titleBarLiveView } from '../render/controller/live-document-controller';
 import {
 	edit,
@@ -327,6 +328,55 @@ describe('start and stop', () => {
 		await until(() => !editor.state.dirty);
 		const stored = texts(await readSlides(other.stored()));
 		expect(stored.map(([title]) => title)).toEqual(['Other', 'Mine', 'Three']);
+	});
+
+	it('never stores a picked file over the one of the host, until File > Save did', async () => {
+		const editor = await start(await deck(), { isHosts: true });
+		const stored = editor.file.stored();
+		await editor.replacement.open({
+			read: async () => remotely(await deck(), write(0, 0, 'Picked')),
+			load(bytes) {
+				editor.cloud.clear();
+				return editor.load(bytes);
+			},
+		});
+		editor.edit(write(1, 0, 'Mine'));
+		await pass(20_000);
+		expect(editor.file.followers()).toBe(0);
+		expect(editor.file.stored()).toBe(stored);
+
+		const saving = editor.save();
+		editor.edit(write(2, 0, 'Meanwhile'));
+		await until(() => editor.file.saves() === 1);
+		await saving;
+		await until(() => !editor.state.dirty);
+		const titles = texts(await readSlides(editor.file.stored())).map(([title]) => title);
+		expect(titles).toEqual(['Picked', 'Mine', 'Meanwhile']);
+	});
+
+	it('neither changes nor stores a recovery copy, which File > Save keeps apart', async () => {
+		const editor = await start(await deck(), { isHosts: true });
+		const data = await remotely(await deck(), write(0, 0, 'Recovered'));
+		await editor.load(takeAutosaveRecovery({ key: 'Deck.pptx', timestamp: 1, data }));
+		const theirs = await remotely(editor.file.stored(), write(1, 0, 'Theirs'));
+		editor.file.changeRemotely(theirs);
+		editor.edit(write(2, 0, 'Mine'));
+		await pass(20_000);
+		expect(texts(editor.slides).map(([title]) => title)).toEqual(['Recovered', 'Two', 'Mine']);
+		expect(editor.file.saves()).toBe(0);
+		expect(editor.file.followers()).toBe(0);
+	});
+
+	it('follows a new presentation once File > Save gave it its file', async () => {
+		const editor = await start(await deck(), { isHosts: true });
+		editor.cloud.startNew({ fileName: 'Deck.pptx', filePath: undefined });
+		editor.edit(write(0, 0, 'New'));
+		await pass(20_000);
+		expect(editor.file.saves() + editor.file.copies.length).toBe(0);
+		await editor.save();
+		await until(() => editor.file.followers() === 1);
+		editor.edit(write(1, 0, 'Newer'));
+		await until(() => editor.file.saves() === 1);
 	});
 
 	it('stops for File > New and when the viewer goes', async () => {

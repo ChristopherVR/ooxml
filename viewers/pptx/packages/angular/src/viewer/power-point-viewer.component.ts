@@ -3665,7 +3665,7 @@ export class PowerPointViewerComponent
 			view: () => ({
 				storage: this.documentView().storage,
 				fileName: this.fileName(),
-				isNew: this.fileIO.createdDocument() !== undefined,
+				isNew: this.documentView().newDocument !== undefined,
 				isShared: Boolean(this.collaboration()) || this.collab.active(),
 				isProtected: this.dialogs.isPasswordProtected(),
 				canEdit: this.canEdit(),

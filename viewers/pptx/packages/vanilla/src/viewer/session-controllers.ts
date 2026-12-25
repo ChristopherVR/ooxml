@@ -45,8 +45,6 @@ export interface SessionControllersDeps {
 	getTranslator: () => Translator;
 	getScale: () => number;
 	setEditable: (editable: boolean) => void;
-	/** Whether the storage of the open document has live changes. */
-	isLive?: () => boolean;
 	/** A session started, stopped or changed its connection. */
 	onCollaborationStateChange?: () => void;
 	onCollaborationReadOnlyChange?: (readOnly: boolean) => void;
@@ -129,8 +127,10 @@ export interface SessionControllers {
 	isAutosaveEnabled(): boolean;
 	/** The user's AutoSave preference, i.e. what the title-bar switch shows. */
 	isAutosavePreferred(): boolean;
-	/** The preference itself, whatever the host permits; it also governs live changes. */
-	getAutosavePreference(): boolean;
+	/** Whether the switch leaves live changes on, whatever the host permits otherwise. */
+	isLiveEnabled(): boolean;
+	/** The AutoSave switch where the host forbids recovery copies: for live changes alone. */
+	setLiveEnabled(enabled: boolean): void;
 	/** The full shared activation verdict (drives the title-bar switch state). */
 	getAutosaveActivation(): AutosaveActivation;
 	/** File > Options > Save > AutoRecover cadence, in milliseconds. */
@@ -200,7 +200,6 @@ export function createSessionControllers(deps: SessionControllersDeps): SessionC
 		getStorage: () => (deps.getDocument ? deps.getDocument().storage : options.storage),
 		// Threaded through only so the snapshot uses the shared save decision;
 		// a recovery snapshot stays plaintext whatever the protection state is.
-		...(deps.isLive ? { isLive: deps.isLive } : {}),
 		getSaveIntent: () => ({
 			password: deps.store.get().presentationPassword,
 			passwordProtected: deps.store.get().isPasswordProtected,
@@ -317,7 +316,10 @@ export function createSessionControllers(deps: SessionControllersDeps): SessionC
 		},
 		isAutosaveEnabled: () => autosave.isEnabled(),
 		isAutosavePreferred: () => autosave.isPreferred(),
-		getAutosavePreference: () => autosave.getPreference(),
+		isLiveEnabled: () => autosave.isLiveEnabled(),
+		setLiveEnabled(enabled) {
+			if (autosave.setLiveEnabled(enabled)) options.onToggleAutosave?.(enabled);
+		},
 		getAutosaveActivation: () => autosave.getActivation(),
 		setAutosaveIntervalMs: (ms) => autosave.setOptionsIntervalMs(ms),
 		openBroadcast: () => collabUi.openBroadcast(),

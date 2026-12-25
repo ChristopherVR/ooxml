@@ -60,7 +60,7 @@ export interface LiveDocumentView {
 
 export interface LiveDocumentHost extends LiveDeckHost {
 	view(): LiveDocumentView;
-	documents: Pick<CloudDocumentController, 'savedAs' | 'track'>;
+	documents: Pick<CloudDocumentController, 'isPicked' | 'savedAs' | 'track'>;
 	/** The host's `onLiveStatus`. */
 	onStatus(status: LiveStatus): void;
 }
@@ -77,7 +77,7 @@ export interface LiveDocumentController extends PptxController<LiveDocumentState
 	 * a reactive scope that calls it runs again for whatever it depends on.
 	 */
 	sync(): void;
-	/** Whether the storage of the open presentation has live changes, running or not yet. */
+	/** Whether the open presentation has live changes, running or not yet. */
 	isLive(): boolean;
 	/** The one that takes over when a version cannot be shown as changes. */
 	attach(replacement: Pick<DeckReplacement, 'showStored' | 'noticeAfter'>): void;
@@ -135,6 +135,14 @@ export function createLiveDocumentController(host: LiveDocumentHost): LiveDocume
 		return revision;
 	};
 
+	/**
+	 * Whether the storage holds the open presentation at all. A new one, one picked from this device
+	 * and a recovery copy are not what it holds, and must never be stored over that by themselves:
+	 * only the user's own save makes them its file.
+	 */
+	const isStored = ({ isNew }: LiveDocumentView): boolean =>
+		!isNew && !host.documents.isPicked() && !host.handler()?.isRecoveryCopy?.();
+
 	const stop = (): void => {
 		if (!current) return;
 		current.session?.stop();
@@ -186,6 +194,9 @@ export function createLiveDocumentController(host: LiveDocumentHost): LiveDocume
 		);
 	};
 
+	/** Not in this task: a viewer may tell from a reactive scope, which must not depend on the deck. */
+	const syncSoon = (): void => void Promise.resolve().then(() => controller.sync());
+
 	let seen = 0;
 	let wasDirty = false;
 	const controller: LiveDocumentController = {
@@ -202,7 +213,7 @@ export function createLiveDocumentController(host: LiveDocumentHost): LiveDocume
 			// In a room, a load may only bring the package of the slides that are open.
 			if (view.isShared) isLoading = false;
 			const canRun =
-				!isLoading && view.isLoaded && !view.isNew && !view.isShared && !view.isProtected;
+				!isLoading && view.isLoaded && isStored(view) && !view.isShared && !view.isProtected;
 			if (!canRun) return stop();
 			if (current?.renamed !== undefined && current.renamed === view.fileName)
 				current.fileName = view.fileName;
@@ -224,7 +235,10 @@ export function createLiveDocumentController(host: LiveDocumentHost): LiveDocume
 			wasDirty = isDirty;
 			if (isEdit) session.edited();
 		},
-		isLive: () => !!host.view().storage?.live,
+		isLive() {
+			const view = host.view();
+			return !!view.storage?.live && isStored(view);
+		},
 		attach(next) {
 			replacement = next;
 		},
@@ -234,10 +248,13 @@ export function createLiveDocumentController(host: LiveDocumentHost): LiveDocume
 		},
 		loaded() {
 			isLoading = false;
-			// Not in this task: a viewer may tell it from a reactive scope, which must not depend on the deck.
-			void Promise.resolve().then(controller.sync);
+			syncSoon();
 		},
-		saved: () => current?.session?.saved(),
+		saved() {
+			// It may be the file of the storage only from now on.
+			if (current) current.session?.saved();
+			else syncSoon();
+		},
 		async show(version) {
 			const session = current?.session;
 			// Switched off, a save shows what it combined as with any other storage.

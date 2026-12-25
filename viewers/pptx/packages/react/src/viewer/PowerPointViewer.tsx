@@ -1593,7 +1593,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			view: {
 				storage: viewerStorage,
 				fileName,
-				isNew: Boolean(createdDocument),
+				isNew: documentView.newDocument !== undefined,
 				isShared: Boolean(collaboration),
 				isProtected: Boolean(dialogs.presentationPassword),
 				canEdit,
