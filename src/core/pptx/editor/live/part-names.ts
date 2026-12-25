@@ -7,7 +7,8 @@ import { elementRelationshipIds } from '../../core/core/runtime/element-relation
 import type { PptxElement } from '../../index';
 
 const NAMES_PART = /(?:path|target)$/iu;
-const isRaw = (key: string): boolean => /^raw|xml$/iu.test(key);
+/** Whether a field holds XML as it was read, which the parser owns. */
+export const isRaw = (key: string): boolean => /^raw/iu.test(key) || /xml$/iu.test(key);
 
 function addPartNames(value: unknown, isPart: (name: string) => boolean, names: Set<string>): void {
 	if (typeof value !== 'object' || value === null || ArrayBuffer.isView(value)) return;

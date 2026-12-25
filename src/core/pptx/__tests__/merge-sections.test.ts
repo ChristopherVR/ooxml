@@ -158,7 +158,7 @@ describe('sections of a merged presentation', () => {
 				).toBe(true);
 				const chosen = side === 'mine' ? local : remote;
 				// A new slide of the other version stays, in the section where it is now.
-				const without = sections.replace(chosen.includes('5') ? /^$/u : / 5/u, '');
+				const without = chosen.includes('5') ? sections : sections.replace(/ 5/u, '');
 				expect(without).toBe(chosen);
 			}
 		});

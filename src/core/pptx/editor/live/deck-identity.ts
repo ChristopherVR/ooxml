@@ -11,6 +11,7 @@
 import type { PptxElement, PptxSlide } from '../../index';
 import { isTemplateElementId } from '../render/element';
 import { partitionTemplateElements, type TemplateElementMap } from '../render/template-editing';
+import { isRaw } from './part-names';
 
 /** A read version of the deck, under the ids of the editor. */
 export interface IdentifiedDeck {
@@ -96,8 +97,6 @@ function forgetFingerprints(value: unknown, seen: WeakSet<object>): void {
 	for (const [key, child] of Object.entries(value))
 		if (!isRaw(key)) forgetFingerprints(child, seen);
 }
-
-const isRaw = (key: string): boolean => /^raw|xml$/iu.test(key);
 
 /** Replaces every value that is an id of `ids`, wherever a slide names one of its shapes. */
 function renameIds(value: unknown, ids: ReadonlyMap<string, string>, seen: WeakSet<object>): void {

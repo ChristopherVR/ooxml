@@ -15,8 +15,7 @@ export function slidePartMark(slide: PptxSlide): string | undefined {
 
 /** Marks `slide`, or leaves it alone when there is nothing to mark it with. */
 export function markSlidePart<T extends PptxSlide>(slide: T, part: string | undefined): T {
-	if (part !== undefined) (slide as MarkedSlide)[PART] = part;
-	return slide;
+	return part === undefined ? slide : Object.assign(slide, { [PART]: part });
 }
 
 /** `slide`, a copy, is no longer the slide of any part. */
