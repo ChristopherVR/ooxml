@@ -415,9 +415,9 @@ describe('a character format at the insertion point', () => {
 		const shape = page.shapes[0]!;
 		const targets = new TextDialogTargets(view.ui.controller, () => view.editor);
 		targets.take(page, [shape]);
-		const { caret, rest } = targets.splitCaretPatch({ bold: true, align: 'center' });
+		const { caret, rest } = targets.splitCaretPatch({ bold: true, spaceBefore: 6 });
 		expect(caret).toEqual({ bold: true });
-		expect(rest).toEqual({ align: 'center' });
+		expect(rest).toEqual({ spaceBefore: 6 });
 		view.editor.formatCaret(caret!);
 		view.type('!');
 		await view.editor.commitDraft();
