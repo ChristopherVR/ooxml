@@ -479,13 +479,14 @@ export class EditorChrome {
 		const current = () => this.host.openedFile?.() === file;
 		const generation = this.host.fileGeneration?.();
 		const storage = useStorage ? this.host.storage?.() : undefined;
+		const { recovery } = this.host;
 		const source = this.sourceName;
 		const template = /\.dot[xm]$/i.test(target);
 		const converting =
 			reason === 'saveAs' && template !== (this.host.wordExtension?.() ?? 'docx').startsWith('dot');
 		const copyOnly = converting || this.host.saveCopyOnly?.() === true;
 		const previous = this.state;
-		const acknowledge = this.host.recovery?.saveAcknowledgement();
+		const acknowledge = recovery?.saveAcknowledgement();
 		let changes = false;
 		const changed = () => (changes = true);
 		// A room joined meanwhile may show other content than the bytes saved.
@@ -506,7 +507,7 @@ export class EditorChrome {
 			if (copyOnly) name = wordCopyName(name, source);
 			if (storage) {
 				const result = await saveResolvingConflicts({
-					storage,
+					storage: (await recovery?.savingTo(storage)) ?? storage,
 					bytes,
 					meta: {
 						...documentSaveMeta(
@@ -550,6 +551,7 @@ export class EditorChrome {
 			this.fileName = name;
 			if (storage) {
 				this.startedNew = false;
+				recovery?.stored(bytes);
 				live?.stored(edited(), storage);
 			}
 			this.setSaveState(edited() ? 'dirty' : storage ? 'saved' : 'saved-local');

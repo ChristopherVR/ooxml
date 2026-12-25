@@ -643,6 +643,8 @@ export class DocxEditorElement extends DocxEditorLifecycle {
 			restored,
 		);
 		if (restoring) {
+			// Not followed any more, now that it is known for a restored copy.
+			this.live.sync();
 			core.shell.chrome?.setSaveState('dirty');
 			core.notifyChange();
 			core.kept = undefined;

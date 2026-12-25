@@ -791,7 +791,8 @@ Nothing below is sent anywhere by this code. Clearing the site's data removes it
   (`ooxml.docx.recoveryOptions` and `ooxml.xlsx.recoveryOptions`). Visio uses `ooxml-visio-options`.
   An open named file with unsaved edits is copied at that interval and when the page is hidden.
   In standalone editors, IndexedDB stores the Office file bytes, the file name, the time
-  and whether the original must be kept separately
+  and whether the original must be kept separately; for Word and Excel also the file as it was opened
+  or last saved, so that a restored copy can be combined with a newer version
   (`ooxml-docx-recovery` and `ooxml-xlsx-recovery`, store `files`, or `ooxml-visio-recovery`, store
   `drawings`). Reopening the file offers the copy back. Saving or discarding it deletes it.
   Turning off the setting stops new copies. Excel skips password-protected workbooks. A host can

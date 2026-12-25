@@ -82,6 +82,7 @@ export async function saveByItself(
 		// An edit made meanwhile is not in these bytes: the next save combines both.
 		if (core.fileGeneration !== fileGeneration || keepOriginal || core.revision !== revision)
 			return;
+		core.recovery?.stored(bytes);
 		if (fileName !== name) core.fileName = fileName;
 		acknowledge?.(core.fileName);
 		core.dirty.set(false);

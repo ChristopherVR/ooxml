@@ -2,9 +2,10 @@
 // Which file live changes of the Excel editor save into while workbooks come and go: never one that
 // the open workbook is not.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createEditSession, createWorkbook } from 'ooxml-core/xlsx';
+import { createEditSession, createWorkbook, type Workbook } from 'ooxml-core/xlsx';
 import { loadWorkbook, saveWorkbook } from 'ooxml-core/xlsx/load';
-import { sharedFile } from '../files/__fixtures__/shared-file';
+import { conflictDialog, sharedFile } from '../files/__fixtures__/shared-file';
+import { keepCopy, useRecoveryStore } from '../files/__fixtures__/recovery-copy';
 import { defineXlsxEditor, type XlsxEditorElement } from './component';
 import type { EditorCore } from './editor-core';
 import { runFileCommand } from './editor-files';
@@ -63,6 +64,8 @@ beforeEach(() => defineXlsxEditor());
 afterEach(() => {
 	document.body.replaceChildren();
 	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
+	localStorage.clear();
 });
 
 describe.each(Object.entries(ways))('another workbook through %s', (_name, open) => {
@@ -138,6 +141,65 @@ it('saves nothing of the open workbook to the storage of the next one before tha
 	at.edit('new');
 	await vi.waitFor(async () => expect(await textIn(at.next.stored())).toBe('new'), SLOW);
 }, 40_000);
+
+describe('a restored recovery copy', () => {
+	const cells = async (...texts: string[]) => {
+		const workbook = createWorkbook({ sheets: ['Plan'] });
+		const session = createEditSession(workbook);
+		texts.forEach((text, row) => session.setCellInput(0, row, 0, text));
+		return saveWorkbook(workbook, 'xlsx');
+	};
+	const read = (workbook: Workbook) =>
+		[0, 1].map((row) => workbook.sheets[0]!.rows.get(row)?.get(0)?.value);
+	/** The user made `one` into `mine`; then others stored `theirs`. */
+	async function restored(...theirs: string[]) {
+		useRecoveryStore('xlsx');
+		const open = async (bytes: Uint8Array) => {
+			const at = await setup();
+			const file = sharedFile('Plan.xlsx', 'xlsx', bytes, { isLive: true });
+			at.element.storage = file.opened.storage;
+			await at.element.load(bytes, 'Plan.xlsx');
+			return { ...at, file };
+		};
+		const before = await open(await cells('one', 'two'));
+		before.file.lock(true);
+		before.edit('mine');
+		await keepCopy(before.element);
+		const at = await open(await cells(...theirs));
+		const restore = await vi.waitFor(() => {
+			const dialog = at.element.shadowRoot!.querySelector('.recover-dialog[open]')!;
+			return dialog.querySelector<HTMLElement>('[command="recover-restore"]')!;
+		}, SLOW);
+		restore.dispatchEvent(new CustomEvent('office-command'));
+		await vi.waitFor(() => expect(at.shown()).toBe('mine'), SLOW);
+		await pause(LONG_MS);
+		expect([at.file.followers(), at.file.saves()]).toEqual([0, 0]);
+		return at;
+	}
+
+	it('is not saved by itself, and joins what others stored once the user saves it', async () => {
+		const at = await restored('one', 'theirs');
+		await runFileCommand(at.core, 'save', undefined);
+		expect(read(await loadWorkbook(at.file.stored()))).toEqual(['mine', 'theirs']);
+		expect(read(at.core.workbook!)).toEqual(['mine', 'theirs']);
+		await vi.waitFor(() => expect(at.file.followers()).toBe(1), SLOW);
+		at.edit('more');
+		await vi.waitFor(
+			async () => expect(read(await loadWorkbook(at.file.stored()))).toEqual(['more', 'theirs']),
+			SLOW,
+		);
+	}, 60_000);
+
+	it('asks where others changed the same cell', async () => {
+		const at = await restored('theirs', 'two');
+		const saving = runFileCommand(at.core, 'save', undefined);
+		const dialog = await conflictDialog(at.element.shadowRoot);
+		expect(at.file.saves()).toBe(0);
+		dialog.choose('theirs');
+		await saving;
+		expect(read(await loadWorkbook(at.file.stored()))).toEqual(['theirs', 'two']);
+	}, 60_000);
+});
 
 describe('a workbook of this device', () => {
 	async function pick() {

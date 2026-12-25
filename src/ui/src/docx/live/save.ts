@@ -57,6 +57,7 @@ export async function saveQuietly(
 			merge: mergeWordFiles,
 		});
 		if (!isCurrent() || keepOriginal) return;
+		core.recovery?.stored(bytes);
 		if (stored && !isEdited())
 			try {
 				await show({ bytes: stored.bytes, hasUnsaved: false });

@@ -3,10 +3,11 @@ import { createRecoveryScheduler } from '../recovery-scheduler';
 import type { OfficeOptionValues } from '../dialog/options-dialog';
 import { RecoverDialog } from './recover-dialog';
 import { DEFAULT_RECOVERY_OPTIONS, recoverMinutes } from './recovery-options';
+import type { RestoredCopy } from './restored-save';
 import {
-	indexedDbRecoveryStore,
 	type RecoveryEntry,
 	RecoverySlot,
+	type RecoveryStore,
 	replaceRecovery,
 	storageRecoveryStore,
 } from './recovery-store';
@@ -39,22 +40,24 @@ const sameBytes = (a: Uint8Array, b: Uint8Array): boolean =>
 /** Keeps one recovery copy of an open file, independently of the user's normal saves. */
 export class FileRecovery {
 	readonly #key: string;
-	readonly #browserStore;
+	#browserStore: Promise<RecoveryStore | undefined> | undefined;
 	readonly #scheduler = createRecoveryScheduler({ tick: () => this.#tick() });
 	#options: RecoveryOptions;
 	#connected = false;
 	#file: Omit<OpenedFile, 'original'> | undefined;
 	#protected = false;
 	#original: Uint8Array | undefined;
+	#copy: RestoredCopy = {};
+	/** The file for which the user restores a copy now. */
+	#offered: Uint8Array | undefined;
 	#dialog: RecoverDialog | undefined;
 	#lookup = 0;
 	#slot = new RecoverySlot();
 	constructor(
-		product: Product,
+		private readonly product: Product,
 		private readonly host: RecoveryHost,
 	) {
 		this.#key = `ooxml.${product}.recoveryOptions`;
-		this.#browserStore = indexedDbRecoveryStore(`ooxml-${product}-recovery`, 'files');
 		this.#options = this.#readOptions();
 	}
 	get options(): RecoveryOptions {
@@ -62,6 +65,19 @@ export class FileRecovery {
 	}
 	get requiresCopy(): boolean {
 		return this.#protected || this.#file?.protectOriginal === true;
+	}
+	/** A restored copy is open that the user has not saved yet: the file may be newer. */
+	get isRestored(): boolean {
+		return !!this.#copy.file;
+	}
+	/** Where the user saves: a restored copy is combined with what the file in `storage` has by now. */
+	async savingTo(storage: DocumentStorage): Promise<DocumentStorage> {
+		if (!this.isRestored) return storage;
+		return (await import('./restored-save')).restoredStorage(storage, this.#copy);
+	}
+	/** `bytes`, made from the open document, are in the file now. */
+	stored(bytes: Uint8Array): void {
+		if (this.#options.autoRecover || this.isRestored) this.#copy.base = bytes;
 	}
 	/** The content now open cannot stand in for the original file: keep it, until another opens. */
 	protect(): void {
@@ -113,18 +129,23 @@ export class FileRecovery {
 		this.#protected = false;
 		this.#file = undefined;
 		this.#original = undefined;
+		this.#copy = {};
 		++this.#lookup;
 		this.#dialog?.close();
 	}
 	opened({ original, ...file }: OpenedFile, restored?: RecoveryEntry): void {
+		const offered = this.#offered;
+		this.#offered = undefined;
 		this.reset();
 		this.#file = file;
 		if (restored) {
+			this.#copy = { base: restored.base, file: offered };
 			if (restored.requiresCopy) file.protectOriginal = true;
 			this.#slot.accept(restored);
 			return;
 		}
 		this.#original = original;
+		this.stored(original);
 		this.#check();
 	}
 	saved(): void {
@@ -143,7 +164,11 @@ export class FileRecovery {
 				this.#file = { ...file, name };
 				this.#slot = new RecoverySlot();
 			}
-			if (store) void this.#scheduler.run(() => slot.replace(store, file.name)).catch(() => {});
+			const clear = async () => {
+				const kept = await store;
+				if (kept) await slot.replace(kept, file.name);
+			};
+			void this.#scheduler.run(clear).catch(() => {});
 		};
 	}
 	#readOptions(): RecoveryOptions {
@@ -183,8 +208,16 @@ export class FileRecovery {
 	#storageChanged = (event: StorageEvent): void => {
 		if (event.key === null || event.key === this.#key) this.#setOptions(this.#readOptions());
 	};
-	#store() {
-		return storageRecoveryStore(this.host.storage()) ?? this.#browserStore;
+	/** The store of the host as it is now, or that of this browser, which loads for the first file. */
+	async #store(): Promise<RecoveryStore | undefined> {
+		const store = storageRecoveryStore(this.host.storage());
+		if (store) return store;
+		this.#browserStore ??= import('./indexed-db-recovery').then(
+			({ indexedDbRecoveryStore }) =>
+				indexedDbRecoveryStore(`ooxml-${this.product}-recovery`, 'files'),
+			() => (this.#browserStore = undefined),
+		);
+		return this.#browserStore;
 	}
 	#hidden = (): void => {
 		if (this.host.element.ownerDocument.visibilityState === 'hidden') void this.#write();
@@ -205,8 +238,8 @@ export class FileRecovery {
 		try {
 			await this.#scheduler.run(async () => {
 				const file = this.#file;
-				const store = this.#store();
 				const lookup = this.#lookup;
+				const store = await this.#store();
 				if (!file || !store || !ready()) return;
 				const bytes = await this.host.snapshot();
 				if (bytes && lookup === this.#lookup && ready())
@@ -214,6 +247,7 @@ export class FileRecovery {
 						name: file.name,
 						bytes,
 						savedAt: Date.now(),
+						...(this.#copy.base ? { base: this.#copy.base } : {}),
 						...(this.requiresCopy || this.host.requiresCopy?.() ? { requiresCopy: true } : {}),
 					});
 			});
@@ -228,10 +262,10 @@ export class FileRecovery {
 		void this.#offer(this.#file, original).catch(() => {});
 	}
 	async #offer(file: Omit<OpenedFile, 'original'>, original: Uint8Array): Promise<void> {
-		const store = this.#store();
 		const lookup = ++this.#lookup;
+		const store = await this.#store();
 		const current = () => lookup === this.#lookup && this.host.canRecover() && !this.host.dirty();
-		if (!store || !this.host.canRecover()) return;
+		if (!store || lookup !== this.#lookup || !this.host.canRecover()) return;
 		const entry = await this.#scheduler.run(() => store.get(file.name));
 		const root = this.host.element.shadowRoot;
 		if (!entry || lookup !== this.#lookup) return;
@@ -254,6 +288,7 @@ export class FileRecovery {
 			restore: async () => {
 				if (!current())
 					throw new Error(this.host.t('Reopen the file to restore the recovery copy.'));
+				this.#offered = original;
 				await file.restore(entry.bytes, entry);
 			},
 			discard: async () => {

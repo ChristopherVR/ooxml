@@ -53,7 +53,12 @@ export class XlsxLiveChanges {
 		// A room owns the content, and another reader could not open what a password protects.
 		const isShared = collab.busy || !!collab.wanted;
 		const isEncrypted = core.openedEncrypted || core.savePassword !== undefined;
-		return isShared || isEncrypted || core.startedNew || isUnsavedNew(workbook)
+		// A restored copy may be older than the file: only the user's own save puts it there.
+		return core.recovery?.isRestored ||
+			isShared ||
+			isEncrypted ||
+			core.startedNew ||
+			isUnsavedNew(workbook)
 			? undefined
 			: storage;
 	}

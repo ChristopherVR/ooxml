@@ -584,6 +584,7 @@ What happens in the special cases:
 | The file is one of this device (picked or dropped)  | It is not followed and not saved by itself until you save it to the storage yourself                                                    |
 | A file could not be opened                          | The document that stays open is never saved to the storage that was set for the other one                                               |
 | You set the `storage` of the next file first        | The open document is not followed and not saved by itself until the next file is open, or you save it there or set its storage again    |
+| A recovery copy was restored                        | It is not followed and not saved by itself. In Word and Excel, **Save** combines it with what others stored since, or asks              |
 
 Your own `VersionedStorageProvider` has live changes when it implements `watch` beside `latest` and
 `sameContent`, and the session is created with `live: true`. Two fields of an error tell the editor

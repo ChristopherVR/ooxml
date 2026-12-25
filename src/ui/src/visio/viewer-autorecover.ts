@@ -1,8 +1,8 @@
 import type { RecoveryOffer } from '../files/recover-dialog';
 export type { RecoveryOffer } from '../files/recover-dialog';
 import { createRecoveryScheduler } from '../recovery-scheduler';
+import { indexedDbRecoveryStore as openRecoveryStore } from '../files/indexed-db-recovery';
 import {
-	indexedDbRecoveryStore as openRecoveryStore,
 	RecoverySlot,
 	replaceRecovery,
 	type RecoveryEntry,

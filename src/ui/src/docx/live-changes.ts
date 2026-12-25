@@ -45,6 +45,8 @@ export class LiveChanges {
 		const storage = core.cloudFile?.storage ?? (isOutside ? undefined : core.storage);
 		const { loaded, room } = core;
 		const isShared = core.collab.active || room.busy || !!room.wanted;
+		// A restored copy may be older than the file: only the user's own save puts it there.
+		if (core.recovery?.isRestored) return undefined;
 		// Another format or a password is lost when versions are combined.
 		if (!loaded || loaded.requiresConversionCopy || loaded.binarySource || loaded.encryptedSource)
 			return undefined;

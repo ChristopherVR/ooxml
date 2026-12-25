@@ -3,7 +3,8 @@
 // the open document is not.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadDocument } from 'ooxml-core/docx/load';
-import { sharedFile } from '../../files/__fixtures__/shared-file';
+import { conflictDialog, sharedFile } from '../../files/__fixtures__/shared-file';
+import { keepCopy, useRecoveryStore } from '../../files/__fixtures__/recovery-copy';
 import { registerDocxEditor, type DocxEditorElement } from '../index';
 import { coreOf, fileOf, textsOf, type, viewOf } from './test-editor';
 
@@ -53,6 +54,8 @@ const ways: Record<string, (at: Editor, file: Editor['first']) => Promise<void>>
 afterEach(() => {
 	document.body.replaceChildren();
 	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
+	localStorage.clear();
 });
 
 describe.each(Object.entries(ways))('another document through %s', (_name, open) => {
@@ -182,6 +185,108 @@ it('goes on when the host makes a new storage object for the same file', async (
 	expect(watch).not.toHaveBeenCalled();
 	expect(save).toHaveBeenCalled();
 }, 40_000);
+
+describe('a restored recovery copy', () => {
+	const open = async (bytes: Uint8Array) => {
+		const at = await setup();
+		const file = sharedFile('Plan.docx', 'docx', bytes, { isLive: true });
+		at.editor.storage = file.opened.storage;
+		await at.editor.load(bytes, 'Plan.docx');
+		return { ...at, file };
+	};
+	async function restoreOffered({ editor }: Editor) {
+		const restore = await soon(() => {
+			const dialog = editor.shadowRoot!.querySelector('.recover-dialog[open]')!;
+			return dialog.querySelector<HTMLElement>('[command="recover-restore"]')!;
+		});
+		restore.dispatchEvent(new CustomEvent('office-command'));
+	}
+	/** The user edited `One|Two`, which others changed before the copy is restored. */
+	async function restored(theirs: string[], isRewritten = false) {
+		useRecoveryStore('docx');
+		const before = await open(await fileOf('One', 'Two'));
+		before.file.lock(true);
+		const view = viewOf(before.editor);
+		const { tr } = view.state;
+		view.dispatch(isRewritten ? tr.insertText('Mine', 1, 4) : tr.insertText('mine ', 1));
+		await keepCopy(before.editor);
+		const at = await open(await fileOf(...theirs));
+		await restoreOffered(at);
+		await soon(() => expect(at.shown()).toBe(isRewritten ? 'Mine|Two' : 'mine One|Two'));
+		return at;
+	}
+
+	it('is not followed or saved by itself, and joins what others stored once it is saved', async () => {
+		const at = await restored(['One', 'Two theirs']);
+		at.edit('more ');
+		await pause(2 * LONG_MS);
+		expect([at.file.followers(), at.file.saves()]).toEqual([0, 0]);
+		expect(at.editor.dirty).toBe(true);
+		await at.core.shell.chrome!.run('save');
+		expect(await textIn(at.file.stored())).toBe('more mine One|Two theirs');
+		expect(at.shown()).toBe('more mine One|Two theirs');
+		expect(at.editor.dirty).toBe(false);
+		await soon(() => expect(at.file.followers()).toBe(1));
+		at.edit('again ');
+		await soon(async () =>
+			expect(await textIn(at.file.stored())).toBe('again more mine One|Two theirs'),
+		);
+	}, 60_000);
+
+	it('asks where others changed the same place', async () => {
+		const at = await restored(['Uno', 'Two'], true);
+		const saving = at.core.shell.chrome!.run('save');
+		const dialog = await conflictDialog(at.editor.shadowRoot);
+		expect(at.file.saves()).toBe(0);
+		dialog.choose('theirs');
+		await saving;
+		expect(await textIn(at.file.stored())).toBe('Uno|Two');
+		expect(at.shown()).toBe('Uno|Two');
+	}, 60_000);
+
+	it('stays unsaved, and is not followed, when the user goes on editing instead', async () => {
+		const at = await restored(['Uno', 'Two'], true);
+		const saving = at.core.shell.chrome!.run('save').catch(() => {});
+		(await conflictDialog(at.editor.shadowRoot)).click('.cancel');
+		await saving;
+		await pause(LONG_MS);
+		expect([at.file.followers(), at.file.saves()]).toEqual([0, 0]);
+		expect(at.editor.dirty).toBe(true);
+	}, 60_000);
+
+	it('from the store of a host, which has no word of what it was made from, asks as well', async () => {
+		const at = await setup();
+		const bytes = await fileOf('One', 'Two theirs');
+		const file = sharedFile('Plan.docx', 'docx', bytes, { isLive: true });
+		const kept = { id: 'Plan.docx', savedAt: 1, bytes: await fileOf('mine One', 'Two') };
+		at.editor.storage = {
+			...file.opened.storage,
+			readRecovery: async () => kept,
+			writeRecovery: async () => {},
+			clearRecovery: async () => {},
+		};
+		await at.editor.load(bytes, 'Plan.docx');
+		await restoreOffered(at);
+		await soon(() => expect(at.shown()).toBe('mine One|Two'));
+		at.edit('more ');
+		await pause(LONG_MS);
+		expect([file.followers(), file.saves()]).toEqual([0, 0]);
+		const saving = at.core.shell.chrome!.run('save');
+		const dialog = await conflictDialog(at.editor.shadowRoot);
+		expect(file.stored()).toEqual(bytes);
+		dialog.choose('mine');
+		await saving;
+		expect(await textIn(file.stored())).toBe('more mine One|Two');
+		await soon(() => expect(file.followers()).toBe(1));
+	}, 60_000);
+
+	it('is saved without a question when nobody changed the file', async () => {
+		const at = await restored(['One', 'Two']);
+		await at.core.shell.chrome!.run('save');
+		expect(await textIn(at.file.stored())).toBe('mine One|Two');
+		await soon(() => expect(at.file.followers()).toBe(1));
+	}, 60_000);
+});
 
 it('follows a picked file once the user has saved it to the storage of the host', async () => {
 	const at = await setup();
