@@ -1,18 +1,10 @@
 // A version of the open drawing with the changes of others, as `controller.showVersion` takes it:
 // what of the view goes on in it. Only live changes load this.
 import type { VisioDocument } from 'ooxml-core/visio';
-import type { DrawingChanges } from 'ooxml-core/visio/collab';
-import {
-	type DocumentHistory,
-	type DocumentTextIndex,
-	EMPTY_TEXT_SEARCH,
-	indexDocumentText,
-	searchDocumentText,
-	snapshotSelection,
-} from 'ooxml-core/visio/ui';
-import type { ViewerState } from './controller';
+import type { DrawingChanges, LinkedMerger } from 'ooxml-core/visio/collab';
+import type { DocumentHistory, snapshotSelection } from 'ooxml-core/visio/ui';
+import type { ShownOf, ViewerState } from './controller';
 import { followOverrides, followPage, followSelection, followShape } from './received-view';
-import type { documentVisibility } from './viewer-layers';
 import type { CancellableParser } from './worker-parser';
 
 /** Where a page, or a shape on it, is in the version; undefined when it is gone. */
@@ -29,7 +21,10 @@ export interface ReceivedVersion {
 	readonly bytes: Uint8Array;
 	/** Asked in the task that shows it. */
 	readonly mayShow: () => boolean;
-	/** Reads it and tells what is shown of it in place of a state of the open drawing. */
+	/**
+	 * Reads it and tells what is shown of it in place of a state of the open drawing. What the
+	 * editor has loaded is handed over: an import would make a file of its own of it.
+	 */
 	read(
 		parse: (
 			pages: readonly string[] | undefined,
@@ -38,10 +33,9 @@ export interface ReceivedVersion {
 	): Promise<
 		(
 			open: ViewerState,
-			visibility: typeof documentVisibility,
-		) => {
-			visible: ReturnType<typeof documentVisibility>;
-			searchIndex: DocumentTextIndex | null;
+			shownOf: ShownOf,
+			select: typeof snapshotSelection,
+		) => Omit<ReturnType<ShownOf>, 'search'> & {
 			next: ShownState & { document: VisioDocument };
 		}
 	>;
@@ -57,6 +51,7 @@ export function receivedVersion(options: {
 	changes: DrawingChanges | undefined;
 	/** The undo steps cannot go on from it, so they are dropped. */
 	isNewHistory: boolean;
+	join: LinkedMerger['join'];
 	/** Reads it: not the parser of the drawing, whose reads cancel each other. */
 	parser: CancellableParser;
 	mayShow(): boolean;
@@ -68,7 +63,7 @@ export function receivedVersion(options: {
 		mayShow: () => options.mayShow(),
 		record(history) {
 			if (isNewHistory) history.restart(bytes, isUnsaved);
-			else history.receive(bytes, link, isUnsaved);
+			else history.receive(bytes, link, isUnsaved, options.join);
 		},
 		where:
 			link &&
@@ -79,7 +74,7 @@ export function receivedVersion(options: {
 			}),
 		async read(parse) {
 			const document = await parse(isNewHistory ? undefined : changes?.pages, parser);
-			return (open, visibility) => {
+			return (open, shownOf, select) => {
 				const oldPageId = open.document?.pages[open.pageIndex]?.id;
 				const pageId = oldPageId === undefined ? undefined : followPage(link, oldPageId);
 				const found = document.pages.findIndex((page) => page.id === pageId);
@@ -91,16 +86,15 @@ export function receivedVersion(options: {
 					document,
 					open.layerVisibilityOverrides,
 				);
-				const visible = visibility(document, layerVisibilityOverrides);
-				const { query } = open.search;
-				const searchIndex = query
-					? indexDocumentText(document, (shape) => visible.get(shape) === true)
-					: null;
-				const search = searchIndex ? searchDocumentText(searchIndex, query) : EMPTY_TEXT_SEARCH;
+				const { visible, searchIndex, search } = shownOf(
+					document,
+					layerVisibilityOverrides,
+					open.search.query,
+				);
 				const selectedShapes =
 					found < 0
 						? []
-						: snapshotSelection(
+						: select(
 								document,
 								pageIndex,
 								followSelection(link, oldPageId, open.selectedShapes),

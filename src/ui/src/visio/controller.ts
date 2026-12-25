@@ -125,6 +125,21 @@ export function canEditDiagram(state: Pick<ViewerState, 'canEdit' | 'edit'>): bo
 	return state.canEdit !== false && state.edit.sourceAvailable;
 }
 
+/** What shows of a drawing with these layers, and what the search finds in it. */
+function shownOf(
+	document: VisioDocument | null,
+	overrides: readonly LayerVisibilityOverride[],
+	query: string,
+) {
+	const visible = documentVisibility(document, overrides);
+	const searchIndex = query
+		? indexDocumentText(document, (shape) => visible.get(shape) === true)
+		: null;
+	const search = searchIndex ? searchDocumentText(searchIndex, query) : EMPTY_TEXT_SEARCH;
+	return { visible, searchIndex, search };
+}
+export type ShownOf = typeof shownOf;
+
 export interface SelectionHistory {
 	readonly pageId: string;
 	readonly beforePageId?: string;
@@ -471,13 +486,11 @@ export class ViewerController {
 		if (next.length !== previous.length) this.#setLayerOverrides(next);
 	}
 	#setLayerOverrides(layerVisibilityOverrides: readonly LayerVisibilityOverride[]): void {
-		const visible = documentVisibility(this.#state.document, layerVisibilityOverrides);
-		const searchIndex = this.#state.search.query
-			? indexDocumentText(this.#state.document, (shape) => visible.get(shape) === true)
-			: null;
-		const search = searchIndex
-			? searchDocumentText(searchIndex, this.#state.search.query)
-			: EMPTY_TEXT_SEARCH;
+		const { visible, searchIndex, search } = shownOf(
+			this.#state.document,
+			layerVisibilityOverrides,
+			this.#state.search.query,
+		);
 		const selectedShapes = snapshotSelection(
 			this.#state.document,
 			this.#state.pageIndex,
@@ -1245,7 +1258,7 @@ export class ViewerController {
 		});
 		assertCurrent();
 		const before = this.#state;
-		const { visible, searchIndex, next } = place(before, documentVisibility);
+		const { visible, searchIndex, next } = place(before, shownOf, snapshotSelection);
 		version.record(history);
 		this.#visible = visible;
 		this.#searchIndex = searchIndex;
@@ -1590,15 +1603,13 @@ export class ViewerController {
 				document,
 				this.#state.layerVisibilityOverrides,
 			);
-			const visible = documentVisibility(document, layerVisibilityOverrides);
+			const { visible, searchIndex, search } = shownOf(
+				document,
+				layerVisibilityOverrides,
+				this.#state.search.query,
+			);
 			// Charts new to the drawing draw as frames until their painter has loaded.
 			if (kind === 'remote') void prepareVisioCharts(document)?.catch(() => undefined);
-			const searchIndex = this.#state.search.query
-				? indexDocumentText(document, (shape) => visible.get(shape) === true)
-				: null;
-			const search = searchIndex
-				? searchDocumentText(searchIndex, this.#state.search.query)
-				: EMPTY_TEXT_SEARCH;
 			const oldPageIndex = this.#state.pageIndex;
 			const currentPageId = this.#state.document?.pages[oldPageIndex]?.id;
 			assertCurrent();

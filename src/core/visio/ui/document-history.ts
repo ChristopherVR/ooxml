@@ -1,4 +1,4 @@
-import { type DrawingLink, joinLinks } from '../collab/drawing-link';
+import type { DrawingLink, joinLinks } from '../collab/drawing-link';
 
 /** Source snapshots only. No document model is serialized by the viewer. */
 export interface EditDiagnostic {
@@ -99,6 +99,8 @@ export class DocumentHistory {
 	/** From `after` of the next step to undo, and from `before` of the next to redo, to now. */
 	#undoLink: DrawingLink | undefined;
 	#redoLink: DrawingLink | undefined;
+	/** Comes with the first received version: without one there are no links. */
+	#join: typeof joinLinks | undefined;
 	#truncated = false;
 	#maxEntries: number = EDIT_HISTORY_LIMITS.maxEntries;
 	readonly #maxBytes: number;
@@ -171,14 +173,20 @@ export class DocumentHistory {
 	}
 	/**
 	 * Shows a version with the changes of others, which is no step: undo does not take it back.
-	 * `link` says where what the current snapshot has is in it. Without `isUnsaved` it is what is
-	 * stored.
+	 * `link` says where what the current snapshot has is in it, and `join` puts links together (only
+	 * live changes load it). Without `isUnsaved` it is what is stored.
 	 */
-	receive(bytes: Uint8Array, link: DrawingLink | undefined, isUnsaved: boolean): void {
+	receive(
+		bytes: Uint8Array,
+		link: DrawingLink | undefined,
+		isUnsaved: boolean,
+		join: typeof joinLinks,
+	): void {
+		this.#join = join;
 		this.#current = { bytes: bytes.slice(), diagnostics: this.#current.diagnostics };
 		this.#baseline = isUnsaved ? NEVER_SAVED : this.#current;
-		this.#undoLink = joinLinks(this.#undoLink, link);
-		this.#redoLink = joinLinks(this.#redoLink, link);
+		this.#undoLink = join(this.#undoLink, link);
+		this.#redoLink = join(this.#redoLink, link);
 		while (this.#steps.length && this.#retainedBytes() > this.#maxBytes)
 			if (this.#index > 0) this.#dropFirst();
 			else this.#dropLast();
@@ -274,7 +282,7 @@ export class DocumentHistory {
 		this.#current = next;
 	}
 	#passed(joint: number, replayed: ReplayedMove | undefined): DrawingLink | undefined {
-		return joinLinks(this.#joints[joint], replayed?.link);
+		return this.#join?.(this.#joints[joint], replayed?.link);
 	}
 	move(target: SourceSnapshot): void {
 		const move = [this.plan('undo'), this.plan('redo')].find(

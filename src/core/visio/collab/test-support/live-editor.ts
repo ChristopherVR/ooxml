@@ -1,6 +1,6 @@
 import { editVsdx, type VisioEdit } from '../../index';
 import { DocumentHistory } from '../../ui/document-history';
-import type { DrawingLink } from '../drawing-link';
+import { type DrawingLink, joinLinks } from '../drawing-link';
 import { type LinkedMerger, createLinkedMerger, replayChanges } from '../index';
 
 export const edit = async (bytes: Uint8Array, ...edits: readonly VisioEdit[]) =>
@@ -39,7 +39,7 @@ export class Editor {
 		const bytes = await this.combine(remote, side);
 		const { link } = await this.#merger!.compare(this.history.current.bytes, bytes);
 		this.link = link;
-		this.history.receive(bytes, link, this.history.state.dirty);
+		this.history.receive(bytes, link, this.history.state.dirty, joinLinks);
 		this.stored = remote;
 	}
 	async step(kind: 'undo' | 'redo') {

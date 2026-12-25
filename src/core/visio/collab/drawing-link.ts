@@ -1,6 +1,6 @@
 // What a page, master or shape of one saved drawing is called in another one that came from it. A
 // merge gives numbers again when two people added something under the same one, so a number alone
-// does not say which shape is meant. Small and without imports: the editor's history loads it.
+// does not say which shape is meant.
 
 /**
  * The names in a later drawing of everything an earlier one has: `p/<page>`, `p/<page>/<shape>`,

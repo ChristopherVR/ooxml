@@ -27,6 +27,8 @@ export interface LinkedMerger {
 	): Promise<SnapshotMergeResult>;
 	/** What an editor that shows `open` needs to show `newer`, a version that came from it. */
 	compare(open: Uint8Array, newer: Uint8Array): Promise<DrawingChanges>;
+	/** For the editor's history (`DocumentHistory.receive`). */
+	readonly join: typeof joinLinks;
 }
 
 export function createLinkedMerger(): LinkedMerger {
@@ -47,6 +49,7 @@ export function createLinkedMerger(): LinkedMerger {
 	}
 
 	return {
+		join: joinLinks,
 		async merge(base, local, remote, options) {
 			const theirs = await known(base, remote).catch(() => undefined);
 			const result = await combineDrawings(base, local, remote, {

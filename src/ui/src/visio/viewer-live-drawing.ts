@@ -3,7 +3,6 @@
 // to do what is decided by `createLiveDocument`, the same for every editor. What only this editor
 // has loaded already is handed over in `LiveViewer`: an import would take it out of the first
 // download into a file of its own.
-import { readVisioVbaProject } from 'ooxml-core/visio';
 import {
 	createLazyMerger,
 	saveToStorageResult,
@@ -72,7 +71,8 @@ export function followDrawing(
 		const revision = viewer.revision();
 		const open = controller.exportVsdx().bytes;
 		// A version that cannot be compared is shown all the same, only without the undo steps.
-		const changes = await (await linked).compare(open, bytes).catch(() => undefined);
+		const { compare, join } = await linked;
+		const changes = await compare(open, bytes).catch(() => undefined);
 		const project = await projectChange(open, bytes, controller.state);
 		isShowing = true;
 		try {
@@ -81,6 +81,7 @@ export function followDrawing(
 					bytes,
 					isUnsaved,
 					changes,
+					join,
 					isNewHistory: !changes || project || !!changes.isSigned,
 					parser,
 					mayShow: () => !isStopped && revision === viewer.revision() && mayShow(),
@@ -206,6 +207,8 @@ async function projectChange(
 	{ document }: ViewerState,
 ): Promise<boolean> {
 	try {
+		// A static import would cut the reader of packages out of the first download.
+		const { readVisioVbaProject } = await import('ooxml-core/visio');
 		const [before, after] = await Promise.all([
 			document?.vba ? readVisioVbaProject(open) : undefined,
 			readVisioVbaProject(newer),
