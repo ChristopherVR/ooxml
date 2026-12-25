@@ -6,11 +6,14 @@
 	max-width: 100%;
 	min-height: 1.2em;
 	line-height: normal;
-	font-family: 'Cambria Math', math, serif;
 }
 .dve-equation math {
 	display: inline math;
 	font-size: inherit;
+	font-family: 'Cambria Math', math, serif;
+}
+.dve-equation math [mathvariant='normal'] {
+	font-family: var(--dve-equation-text-font, sans-serif);
 }
 .dve-equation-display {
 	display: block;

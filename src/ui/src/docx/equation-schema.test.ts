@@ -54,4 +54,20 @@ describe('read-only Word equations', () => {
 		expect(dom.querySelector('img')).toBeNull();
 		await vi.waitFor(() => expect(dom.textContent).toContain('<img'));
 	});
+
+	it('renders normal text (m:nor) in the inherited paragraph font or its own w:rFonts', async () => {
+		const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+		const paragraph = document.createElement('p');
+		paragraph.style.fontFamily = 'Calibri, sans-serif';
+		document.body.append(paragraph);
+		const omml = `<m:oMath xmlns:m="${M}" xmlns:w="${W}"><m:r><m:rPr><m:nor/></m:rPr><m:t>if</m:t></m:r><m:r><m:rPr><m:nor/></m:rPr><w:rPr><w:rFonts w:ascii="Georgia"/></w:rPr><m:t>+</m:t></m:r><m:r><m:t>x</m:t></m:r></m:oMath>`;
+		const dom = equationDom(omml, false);
+		paragraph.append(dom);
+		await vi.waitFor(() => expect(dom.querySelector('math')).not.toBeNull());
+		expect(dom.style.getPropertyValue('--dve-equation-text-font')).toContain('Calibri');
+		const op = dom.querySelector('mo');
+		expect(op?.getAttribute('mathvariant')).toBe('normal');
+		expect(op?.getAttribute('style')).toContain('Georgia');
+		paragraph.remove();
+	});
 });

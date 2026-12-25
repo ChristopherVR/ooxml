@@ -21,6 +21,27 @@ const ownEntry = (table: Readonly<Record<string, string>>, key: string): string 
 
 // ── Element converters ──────────────────────────────────────────────────────
 
+/** Normal-text font from a run's `w:rPr/w:rFonts`, omitting the math font itself. */
+function normalRunFontStyle(node: OmmlNode): string {
+	const rFonts = child(child(node, 'w:rPr'), 'w:rFonts');
+	for (const attr of [
+		'@_w:ascii',
+		'@_ascii',
+		'@_w:hAnsi',
+		'@_hAnsi',
+		'@_w:eastAsia',
+		'@_eastAsia',
+	]) {
+		const raw = rFonts[attr];
+		if (typeof raw !== 'string') continue;
+		const family = raw.trim();
+		if (!family || /^cambria math$/iu.test(family)) continue;
+		const safe = family.replace(/["\\;{}<>]/g, '');
+		if (safe) return ` style="font-family: '${escapeXml(safe)}'"`;
+	}
+	return '';
+}
+
 /** m:r : text run: classify as identifier, number, or operator. */
 export function convertRun(node: OmmlNode): string {
 	const text = readText(node);
@@ -34,9 +55,10 @@ export function convertRun(node: OmmlNode): string {
 	// `<m:nor/>` without a value is on, as Word writes it.
 	const norVal = val(child(rPr, 'm:nor'));
 	const isNormal = rPr['m:nor'] !== undefined && !['0', 'off', 'false'].includes(norVal);
+	const normalAttrs = isNormal ? ` mathvariant="normal"${normalRunFontStyle(node)}` : '';
 
 	if (isNumeric(text)) {
-		return `<mn>${escaped}</mn>`;
+		return `<mn${normalAttrs}>${escaped}</mn>`;
 	}
 	// Word keeps a stretch of maths in one run (`a+b`): it is drawn token by token, each letter a
 	// variable, each number a number and the rest operators. A styled run (a function name) stays whole.
@@ -52,10 +74,10 @@ export function convertRun(node: OmmlNode): string {
 			.join('');
 	}
 	if (isOperator(text)) {
-		return `<mo>${escaped}</mo>`;
+		return `<mo${normalAttrs}>${escaped}</mo>`;
 	}
 	if (isNormal) {
-		return `<mi mathvariant="normal">${escaped}</mi>`;
+		return `<mi${normalAttrs}>${escaped}</mi>`;
 	}
 	return `<mi>${escaped}</mi>`;
 }

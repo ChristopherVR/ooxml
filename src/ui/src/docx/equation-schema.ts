@@ -20,8 +20,14 @@ export function equationDom(omml: string, display: boolean): HTMLElement {
 	void import('../math/equation-render').then(({ equationPreview, renderEquation }) => {
 		const preview = equationPreview(omml, true);
 		const math = preview && renderEquation(span.ownerDocument, preview, display, 'Equation');
-		if (math) span.append(math);
-		else unavailable();
+		if (math) {
+			if (math.querySelector('[mathvariant="normal"]')) {
+				const inherited = span.isConnected ? getComputedStyle(span).fontFamily : '';
+				if (inherited && !/^['"]?cambria math['"]?/iu.test(inherited))
+					span.style.setProperty('--dve-equation-text-font', inherited);
+			}
+			span.append(math);
+		} else unavailable();
 	}, unavailable);
 	return span;
 }
