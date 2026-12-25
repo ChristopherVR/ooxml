@@ -21,6 +21,16 @@ export interface RulerMarker {
 	label?: string;
 }
 
+/** A shaded band on the ruler (a multi-column gutter or table cell boundary). */
+export interface RulerBand {
+	/** CSS pixels from the ruler's start edge, at 100% zoom. */
+	start: number;
+	/** Width (or height when vertical) in CSS pixels at 100% zoom. */
+	width: number;
+	/** Visual style of the band; defaults to `'gutter'`. */
+	kind?: 'gutter' | 'cell';
+}
+
 /** Detail of `ruler-marker-move`, `ruler-marker-commit` and `ruler-marker-cancel`. */
 export interface RulerMarkerEventDetail {
 	name: string;
@@ -60,6 +70,7 @@ export class OfficeUiRuler extends OfficeElement {
 		labelsWithinMargins: { type: Boolean },
 		label: { type: String },
 		markers: { attribute: false },
+		bands: { attribute: false },
 	};
 	declare orientation: string;
 	declare origin: number;
@@ -73,6 +84,7 @@ export class OfficeUiRuler extends OfficeElement {
 	declare labelsWithinMargins: boolean;
 	declare label: string;
 	declare markers: readonly RulerMarker[];
+	declare bands: readonly RulerBand[];
 	private frame = 0;
 	private zoomApplied = false;
 	private observer: ResizeObserver | undefined;
@@ -91,6 +103,7 @@ export class OfficeUiRuler extends OfficeElement {
 		this.labelsWithinMargins = false;
 		this.label = '';
 		this.markers = [];
+		this.bands = [];
 	}
 
 	override connectedCallback(): void {
@@ -262,8 +275,14 @@ export class OfficeUiRuler extends OfficeElement {
 						style="${side === 'start' ? (vertical ? 'top' : 'left') : vertical ? 'bottom' : 'right'}:0;${vertical ? 'height' : 'width'}:${size}px"
 					></div>`
 				: nothing;
-		return html`${band('start', this.marginStart)}${band('end', this.marginEnd)}<canvas
-			></canvas>${this.markers.map(
+		return html`${band('start', this.marginStart)}${band('end', this.marginEnd)}${this.bands.map(
+				(item) =>
+					html`<div
+						class="band ${item.kind ?? 'gutter'}"
+						data-band=${item.kind ?? 'gutter'}
+						style="${vertical ? 'top' : 'left'}:${item.start}px;${vertical ? 'height' : 'width'}:${item.width}px"
+					></div>`,
+			)}<canvas></canvas>${this.markers.map(
 				(marker) =>
 					html`<div
 						class="marker ${marker.edge === 'top' ? 'top' : marker.edge === 'margin' ? 'margin-edge' : marker.edge === 'tab' ? 'tab' : 'bottom'}"

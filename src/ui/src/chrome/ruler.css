@@ -28,6 +28,18 @@ canvas {
 	bottom: 0;
 	background: var(--office-selected);
 }
+.band {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	pointer-events: none;
+}
+.band.gutter {
+	background: var(--office-selected);
+}
+.band.cell {
+	background: var(--office-border);
+}
 :host([orientation='vertical']) .margin {
 	top: auto;
 	bottom: auto;

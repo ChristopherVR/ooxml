@@ -1,4 +1,9 @@
-import { defineRuler, type OfficeUiRuler, type RulerMarkerEventDetail } from '../chrome/ruler';
+import {
+	defineRuler,
+	type OfficeUiRuler,
+	type RulerBand,
+	type RulerMarkerEventDetail,
+} from '../chrome/ruler';
 import type { ParagraphFormat } from './paragraph-format';
 
 /** A paragraph tab stop shown on the horizontal ruler, measured from the left margin in CSS px. */
@@ -19,6 +24,8 @@ export interface RulerGeometry {
 	firstLine: number;
 	/** Current paragraph's resolved tab stops, measured from the left margin. */
 	tabStops?: readonly RulerTabStop[];
+	/** Multi-column gutters and table cell boundaries drawn on the horizontal ruler. */
+	bands?: readonly RulerBand[];
 }
 
 export const PX_PER_INCH = 96;
@@ -135,6 +142,7 @@ type RulerElement = HTMLElement &
 		| 'label'
 		| 'labelsWithinMargins'
 		| 'markers'
+		| 'bands'
 	>;
 
 function paintMarkers(ruler: RulerElement, geometry: RulerGeometry): void {
@@ -304,5 +312,6 @@ export function updateRuler(ruler: HTMLElement, geometry: RulerGeometry, zoom: n
 	element.origin = geometry.marginLeft;
 	element.marginStart = geometry.marginLeft;
 	element.marginEnd = geometry.marginRight;
+	element.bands = geometry.bands ?? [];
 	paintMarkers(element, geometry);
 }

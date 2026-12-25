@@ -181,6 +181,7 @@ describe('ruler sync', () => {
 			pageHeight: 1056,
 			marginTop: 96,
 			marginBottom: 96,
+			bands: [{ start: 348, width: 48, kind: 'gutter' }],
 		});
 		expect(printedRulerPage(page, 2)).toEqual(own);
 	});
@@ -320,6 +321,46 @@ describe('ruler dragging', () => {
 		expect(changes).toEqual([]);
 		fire('pointerup', 240);
 		expect(changes).toEqual([{ tabStop: { index: 0, positionInches: 1.5 } }]);
+		ruler.remove();
+	});
+
+	it('renders multi-column gutters and table cell bounds on the horizontal ruler', () => {
+		const twoColPage = {
+			index: 0,
+			sectionIndex: 0,
+			pageInSection: 0,
+			widthPx: 816,
+			heightPx: 1056,
+			marginTopPx: 96,
+			marginRightPx: 96,
+			marginBottomPx: 96,
+			marginLeftPx: 96,
+			columns: [
+				{ xPx: 0, widthPx: 288, blocks: [] },
+				{ xPx: 336, widthPx: 288, blocks: [] },
+			],
+		};
+		const pageMetrics = printedRulerPage(twoColPage);
+		expect(pageMetrics.bands).toEqual([{ start: 384, width: 48, kind: 'gutter' }]);
+
+		const ruler = createRuler();
+		document.body.append(ruler);
+		updateRuler(
+			ruler,
+			geometry({
+				bands: [
+					{ start: 384, width: 48, kind: 'gutter' },
+					{ start: 298, width: 4, kind: 'cell' },
+				],
+			}),
+			1,
+		);
+		const gutter = ruler.shadowRoot!.querySelector<HTMLElement>('[data-band="gutter"]')!;
+		const cell = ruler.shadowRoot!.querySelector<HTMLElement>('[data-band="cell"]')!;
+		expect(gutter.style.left).toBe('384px');
+		expect(gutter.style.width).toBe('48px');
+		expect(cell.style.left).toBe('298px');
+		expect(cell.style.width).toBe('4px');
 		ruler.remove();
 	});
 });

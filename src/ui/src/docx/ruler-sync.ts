@@ -1,6 +1,7 @@
 import type { DocumentModel } from 'ooxml-core/docx';
 import type { ResolvedPos } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
+import type { RulerBand } from '../chrome/ruler';
 import { resolvedAttrs } from './paragraph-format';
 import { resolvedNodeTabStops } from './resolved-tab-stops';
 import {
@@ -14,10 +15,10 @@ import { tableStyleAt } from './styled-paragraphs';
 const px = (twips: unknown) =>
 	typeof twips === 'number' && Number.isFinite(twips) ? twips / 15 : 0;
 
-/** The page the rulers lie over: its element, dimensions and margins in CSS pixels at 100%. */
+/** The page the rulers lie over: its element, dimensions, margins and column gutters in CSS pixels at 100%. */
 export interface RulerPage
 	extends
-		Pick<RulerGeometry, 'pageWidth' | 'marginLeft' | 'marginRight'>,
+		Pick<RulerGeometry, 'pageWidth' | 'marginLeft' | 'marginRight' | 'bands'>,
 		Partial<VerticalRulerGeometry> {
 	element: HTMLElement;
 }
@@ -41,6 +42,39 @@ function caretParagraph($from: ResolvedPos): { id?: string; offset: number } {
 	return { ...(id !== undefined && { id }), offset: 0 };
 }
 
+/** Table cell divider bands for the row enclosing `$from`, if the caret is inside a table. */
+function tableCellBands($from: ResolvedPos, marginLeft: number, bodyWidth: number): RulerBand[] {
+	for (let depth = $from.depth; depth > 0; depth--) {
+		const row = $from.node(depth);
+		if (row.type.name !== 'table_row' || row.childCount < 2) continue;
+		const widths: number[] = [];
+		let explicitTotal = 0;
+		let missing = 0;
+		for (let i = 0; i < row.childCount; i++) {
+			const cell = row.child(i);
+			const raw = cell.attrs.colwidth as number[] | null | undefined;
+			const w =
+				Array.isArray(raw) && raw.length
+					? raw.reduce((sum, v) => sum + (Number.isFinite(v) && v > 0 ? v : 0), 0)
+					: Number(cell.attrs.widthTwips) > 0
+						? Number(cell.attrs.widthTwips) / 15
+						: 0;
+			widths.push(w);
+			if (w > 0) explicitTotal += w;
+			else missing += 1;
+		}
+		const fallback = missing > 0 ? Math.max(0, bodyWidth - explicitTotal) / missing : 0;
+		const bands: RulerBand[] = [];
+		let x = marginLeft;
+		for (let i = 0; i < widths.length - 1; i++) {
+			x += widths[i]! > 0 ? widths[i]! : fallback;
+			bands.push({ start: Math.round(x) - 2, width: 4, kind: 'cell' });
+		}
+		return bands;
+	}
+	return [];
+}
+
 /**
  * The ruler geometry for the paragraph holding the selection, on `page` or else on the continuous
  * surface, whose one sheet has the document's page attributes.
@@ -48,7 +82,7 @@ function caretParagraph($from: ResolvedPos): { id?: string; offset: number } {
 export function rulerGeometry(
 	view: EditorView,
 	model: DocumentModel,
-	page?: Pick<RulerGeometry, 'pageWidth' | 'marginLeft' | 'marginRight'>,
+	page?: Pick<RulerGeometry, 'pageWidth' | 'marginLeft' | 'marginRight' | 'bands'>,
 ): RulerGeometry {
 	const {
 		doc,
@@ -65,14 +99,22 @@ export function rulerGeometry(
 		position: px(stop.posTwips),
 		align: stop.align,
 	}));
+	const pageWidth = page?.pageWidth ?? (Number(attrs.pageWidth) || 816);
+	const marginLeft = page?.marginLeft ?? (Number(attrs.marginLeft) || 0);
+	const marginRight = page?.marginRight ?? (Number(attrs.marginRight) || 0);
+	const bands = [
+		...(page?.bands ?? []),
+		...tableCellBands($from, marginLeft, Math.max(0, pageWidth - marginLeft - marginRight)),
+	];
 	return {
-		pageWidth: page?.pageWidth ?? (Number(attrs.pageWidth) || 816),
-		marginLeft: page?.marginLeft ?? (Number(attrs.marginLeft) || 0),
-		marginRight: page?.marginRight ?? (Number(attrs.marginRight) || 0),
+		pageWidth,
+		marginLeft,
+		marginRight,
 		indentLeft: px(paragraph.indentStartTwips ?? paragraph.indentLeftTwips),
 		indentRight: px(paragraph.indentEndTwips ?? paragraph.indentRightTwips),
 		firstLine: hanging ? -hanging : px(paragraph.firstLineTwips),
 		...(stops.length ? { tabStops: stops } : {}),
+		...(bands.length ? { bands } : {}),
 	};
 }
 
