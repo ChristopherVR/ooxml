@@ -17,10 +17,12 @@ export function selectedFontScheme(cells: Cells, resources: ThemeResources): num
 	return selected === undefined || selected === 0 || selected >= 65534 ? undefined : selected;
 }
 
-/** The body font of the one theme part carrying the selected font scheme ID. */
+/**
+ * The body font of the theme part carrying the selected font scheme ID. When several parts carry it,
+ * Visio uses the last, as it does for colours (`theme-resolve.ts`).
+ */
 export function themeFontFamily(cells: Cells, resources: ThemeResources): string | undefined {
 	const id = selectedFontScheme(cells, resources);
 	if (id === undefined) return undefined;
-	const matches = (resources.themes ?? []).filter((theme) => theme.fontId === id);
-	return matches.length === 1 ? matches[0]!.minorFont : undefined;
+	return (resources.themes ?? []).filter((theme) => theme.fontId === id).at(-1)?.minorFont;
 }
