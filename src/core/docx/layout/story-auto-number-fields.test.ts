@@ -74,6 +74,62 @@ describe('number fields outside the main document (Word 16.0.20625)', () => {
 		expect(noteTexts(at(pages, 0))).toEqual(['1)1 N1-a', '2)2 N2-a']);
 	});
 
+	it('computes LISTNUM and AUTONUM across endnotes as one story in reference order', () => {
+		const endnoteParagraph = (id: string, instr: string, text: string): Paragraph => ({
+			type: 'paragraph',
+			id,
+			runs: [
+				{ text: '', fieldChar: 'begin' },
+				{ text: '', fieldCode: instr },
+				{ text: '', fieldChar: 'end' },
+				{ text },
+			],
+		});
+		const model = {
+			blocks: [
+				{
+					type: 'paragraph',
+					id: 'body-1',
+					runs: [
+						{ text: 'Body' },
+						{ text: '', noteReference: { kind: 'endnote', id: '2' } },
+						{ text: ' and' },
+						{ text: '', noteReference: { kind: 'endnote', id: '1' } },
+					],
+				},
+			],
+			endnotes: [
+				{
+					id: '1',
+					blocks: [
+						endnoteParagraph('en-1', ' LISTNUM ', ' second-ref'),
+						endnoteParagraph('en-1b', ' AUTONUM ', ' after-auto'),
+					],
+				},
+				{
+					id: '2',
+					blocks: [endnoteParagraph('en-2', ' LISTNUM ', ' first-ref')],
+				},
+			],
+			page: {
+				width: 816,
+				height: 1056,
+				marginTop: 96,
+				marginRight: 96,
+				marginBottom: 96,
+				marginLeft: 96,
+			},
+			warnings: [],
+		} as DocumentModel;
+		const { pages } = layoutDocumentModel(model, measurer);
+		const texts = pages.flatMap((page) =>
+			page.columns.flatMap((column) => lineTexts(column.blocks)),
+		);
+		expect(texts).toContain('1) first-ref');
+		expect(texts).toContain('2) second-ref');
+		expect(texts).toContain('Main Document Only. after-auto');
+	});
+
 	it.each(['AUTONUM', 'AUTONUMLGL \\e', 'AUTONUMOUT'])(
 		'shows %s as an error in a text box, a note or a header',
 		(code) => {

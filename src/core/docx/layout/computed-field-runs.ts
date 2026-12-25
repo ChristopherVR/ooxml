@@ -172,22 +172,26 @@ function hasAnyField(blocks: readonly DocumentModel['blocks'][number][]): boolea
 	return false;
 }
 
-/** The footnote story of a document, to compute the fields of its notes together. */
-interface FootnoteFields {
+/** A footnote or endnote story of a document, to compute the fields of its notes together. */
+interface NoteStoryFields {
 	fields: ReturnType<typeof computedFields>;
 	model: DocumentModel;
 	paragraphs: Map<string, Paragraph>;
 }
 
 /**
- * The fields of a document's footnotes as one story, in the order the notes are referenced, as
- * Word counts them: LISTNUM runs on from note to note and AUTONUM shows "Main Document Only."
+ * The fields of a document's footnotes or endnotes as one story, in the order the notes are
+ * referenced, as Word counts them: LISTNUM runs on from note to note and AUTONUM shows
+ * "Main Document Only."
  */
-function footnoteFields(model: DocumentModel): FootnoteFields | undefined {
-	const notes = model.footnotes;
+function noteStoryFields(
+	model: DocumentModel,
+	kind: 'footnote' | 'endnote',
+): NoteStoryFields | undefined {
+	const notes = kind === 'footnote' ? model.footnotes : model.endnotes;
 	if (!notes?.length) return undefined;
 	const byId = new Map(notes.map((note) => [note.id, note.blocks]));
-	const order = [...noteReferencesInOrder(model.blocks, 'footnote').keys()];
+	const order = [...noteReferencesInOrder(model.blocks, kind).keys()];
 	const blocks = order.flatMap((id) => byId.get(id) ?? []);
 	if (!hasAnyField(blocks)) return undefined;
 	const story = { ...model, blocks };
@@ -201,7 +205,7 @@ function footnoteFields(model: DocumentModel): FootnoteFields | undefined {
 /** `note` with the results of its paragraphs' computed fields. */
 function withNoteResults(
 	note: LayoutNote,
-	story: FootnoteFields,
+	story: NoteStoryFields,
 	now: Date,
 	clockDefaults: ClockFieldDefaults | undefined,
 ): LayoutNote {
@@ -235,8 +239,9 @@ export function withComputedFieldRuns(
 	story = false,
 	listNumbers?: ListNumberResults,
 ): LayoutDocumentInput {
-	const noteFields = story ? undefined : footnoteFields(model);
-	if (!hasAnyField(model.blocks) && !noteFields) return input;
+	const noteFields = story ? undefined : noteStoryFields(model, 'footnote');
+	const endFields = story ? undefined : noteStoryFields(model, 'endnote');
+	if (!hasAnyField(model.blocks) && !noteFields && !endFields) return input;
 	const fields = computedFields(model, {
 		...(story && { story }),
 		...(listNumbers && { listNumbers }),
@@ -248,14 +253,18 @@ export function withComputedFieldRuns(
 	const paragraphs = new Map(documentParagraphs(model.blocks).map((item) => [item.id, item]));
 	const block = (item: LayoutBlock): LayoutBlock => {
 		if (item.kind === 'paragraph') {
-			const own = paragraphWithResults(
-				item,
-				paragraphs.get(item.id),
-				fields,
-				model,
-				now,
-				clockDefaults,
-			);
+			const bodyParagraph = paragraphs.get(item.id);
+			const endnoteParagraph = bodyParagraph ? undefined : endFields?.paragraphs.get(item.id);
+			const own = endnoteParagraph
+				? paragraphWithResults(
+						item,
+						endnoteParagraph,
+						endFields!.fields,
+						endFields!.model,
+						now,
+						clockDefaults,
+					)
+				: paragraphWithResults(item, bodyParagraph, fields, model, now, clockDefaults);
 			return noteFields && own.footnotes?.length
 				? {
 						...own,
