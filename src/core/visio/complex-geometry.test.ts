@@ -97,7 +97,7 @@ describe('bounded literal Visio complex geometry', () => {
 		expect(run('NURBSTo', quadratic, { values: { X: hostile } }).path).toBeUndefined();
 	});
 	it('enforces a separate bounded point count on short numeric input', () => {
-		const result = run('PolyLineTo', `POLYLINE(1,1,${Array(257).fill('0,0').join(',')})`);
+		const result = run('PolyLineTo', `POLYLINE(1,1,${Array(4097).fill('0,0').join(',')})`);
 		expect(result.path).toBeUndefined();
 		expect(result.consumed).toBe(0);
 	});

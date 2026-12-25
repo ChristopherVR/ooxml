@@ -7,6 +7,8 @@ import { number, type Report, type Row } from './sheet';
 // https://learn.microsoft.com/en-us/office/vba/api/visio.page.drawnurbs
 const MAX_TEXT = 65_536;
 const MAX_POINTS = 256;
+/** A polyline costs one segment per vertex, which the caller's budget already bounds. */
+const MAX_VERTICES = 4096;
 // Keep digit runs separated by a required decimal point to avoid quadratic backtracking.
 const numeric = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
 type Point = { x: number; y: number };
@@ -18,7 +20,9 @@ const command = (p: Point) => `L ${p.x === 0 ? 0 : p.x} ${p.y === 0 ? 0 : p.y}`;
 function literalData(row: Row, report: Report): number[] | undefined {
 	const polyline = row.type === 'PolylineTo' || row.type === 'PolyLineTo';
 	const cell = row.cells.get(polyline ? 'A' : 'E');
-	const text = cell?.formula ?? cell?.value;
+	// `Inh` marks a cell inherited from the master: its value then carries the function text.
+	const inherited = cell?.formula?.trim().toLowerCase() === 'inh';
+	const text = inherited ? cell?.value : (cell?.formula ?? cell?.value);
 	if (!text || text.length > MAX_TEXT) {
 		report(
 			'invalid-geometry',
@@ -39,7 +43,7 @@ function literalData(row: Row, report: Report): number[] | undefined {
 	}
 	// The text bound applies before regex/split allocation; limit arguments as well.
 	const tokens = match[1]!.split(',');
-	if (tokens.length > 4 + MAX_POINTS * 4) {
+	if (tokens.length > (polyline ? 2 + MAX_VERTICES * 2 : 4 + MAX_POINTS * 4)) {
 		report(
 			'geometry-limit',
 			'Literal geometry exceeds the bounded control-point count; its geometry section was omitted.',
@@ -100,7 +104,7 @@ export function geometryRow(
 	if (values.length < offset + stride || (values.length - offset) % stride)
 		return invalid('Malformed literal geometry argument count');
 	const count = (values.length - offset) / stride;
-	if (count + (polyline ? 0 : 2) > MAX_POINTS)
+	if (!polyline && count + 2 > MAX_POINTS)
 		return invalid('Literal geometry exceeds 256 control points');
 	const xType = values[offset - 2]!,
 		yType = values[offset - 1]!;
@@ -119,7 +123,8 @@ export function geometryRow(
 		// The row's cached X/Y is the final vertex; formula vertices precede it.
 		if (points[points.length - 1]!.x !== end.x || points[points.length - 1]!.y !== end.y)
 			points.push(end);
-		if (points.length > MAX_POINTS) return invalid('Literal geometry exceeds 256 vertices');
+		if (points.length > MAX_VERTICES)
+			return invalid(`Literal geometry exceeds ${MAX_VERTICES} vertices`);
 		return points
 			.map((p) => {
 				consume();
