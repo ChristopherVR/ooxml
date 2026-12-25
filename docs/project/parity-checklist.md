@@ -680,10 +680,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Match the remaining VML path coordinate precision, wide-stroke bounds, and the
       vertical alignment tie in the A4 freeform probe.
 
-- [ ] **P2** Fonts within equations: the editing view still draws normal text (`m:nor`) in the math
-      font (Print Layout and the PDF export use its own font, `docx/layout/equation-text-font.ts`),
-      and a font named on a mathematical run is not used, since what Word does with one is not
-      measured (`math/omml-mathml-converters.ts`).
+- [ ] **P2** Fonts within equations: normal text (`m:nor`) uses its own `w:rFonts` or the inherited
+      paragraph font in the editing view (`omml-mathml-converters.ts`, `equation-schema.ts`),
+      Print Layout and PDF export (`docx/layout/equation-text-font.ts`); a font named on a
+      mathematical run is still not used, since what Word does with one is not measured.
 
 - [ ] **P2** Match Word's page flow on the corrected A4 paper size in the fractional page
       settings fixtures. Three of the five still differ in page count.
@@ -958,10 +958,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ### Editing and behaviour
 
-- [ ] **P2** Word's horizontal ruler has no column or table cell bounds or tab stops, and there is
-      no vertical ruler in Print Layout (`src/ui/src/docx/ruler.ts`; left and right page margins are
-      draggable on the horizontal ruler, and the shared `chrome/ruler.ts` can draw a vertical one).
-
 - [ ] **P1** Mail merge: the headless engine (`ooxml-core/docx/mail-merge`,
       `docs/docx/dev/mail-merge.md`) reads CSV, TSV, `.xlsx` and host-supplied recipients, filters
       and sorts them, evaluates MERGEFIELD, NEXT, NEXTIF, SKIPIF, MERGEREC, MERGESEQ, ASK, FILLIN
@@ -1176,8 +1172,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `e2e/pptx/options-customize-ribbon.spec.ts`). Still open: commands that are not plain ribbon
       buttons (menus, galleries, and commands the ribbon does not have) cannot be added to a group,
       and the groups of PowerPoint (drawn by each binding) and Visio (drawn when their tab first
-      opens) stay on their tab. The file is our own format, not Office's `.exportedUI`. PowerPoint's Slide Show
-      tab stays when a host hides every group of it, since its show options have no id to hide.
+      opens) stay on their tab. The file is our own format, not Office's `.exportedUI`.
 
 ### Layout and rendering
 
@@ -1224,7 +1219,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       show Word's bold "Main Document Only." in headers, footers, footnotes and text boxes in Print
       Layout and PDF (`docx/layout/story-auto-number-fields.test.ts`, Word 16.0.20625); LISTNUM
       counts a page's header and footer together, all text boxes of a story together (`3)F-a`,
-      `2)B2-a`) and the footnotes as one story, as Word does; the endnotes are not computed; LISTNUM resolves
+      `2)B2-a`), the footnotes as one story and the endnotes as one story, as Word does; LISTNUM resolves
       only NumberDefault, OutlineDefault and LegalDefault by name (a list template's own name keeps
       the saved result); DOCPROPERTY shows the current value
       where Word keeps the stale result until F9.
@@ -1561,8 +1556,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P3** The common behaviour attributes (`additive`, `accumulate`, `xfrmType`, `override`) and
       `calcmode` of an imported effect can be set from code (`editNativeBehaviorAttributes`,
       `animation-behavior-attributes-edit.test.ts`), but have no control in the Animations pane, and
-      the slide show plays
-      neither `accumulate` nor `xfrmType` nor `override`. The values of `xfrmType` are the schema's
+      the slide show plays `accumulate="always"` on repeated behaviours (`animation-behavior-accumulate.ts`)
+      but neither `xfrmType` nor `override`. The values of `xfrmType` are the schema's
       `pt` and `img`: the type `cBhvrXfrmType` said `point` before, which no valid file holds. A whole-diagram `p:bldDgm`, a theme's
       `a:extraClrSchemeLst` and a layout's `a:themeOverride` are kept but cannot be edited;
       `coherent3DOff` can only be cleared, and a video's reference cannot be retargeted or linked to
@@ -1676,10 +1671,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       made offline to one of these values while somebody else edits it are not merged: one side
       stays, the other person gets a notice. Undo leaves an edit to such a value that somebody
       changed again, or after which a released client or more than 64 further edits wrote it.
-
-- [ ] **P3** The file an owner writes back in a shared session is made from the room and has what
-      was just typed in the notes field only once the field reports it (other saves and recovery
-      snapshots take it along, `render/notes/pending-notes.ts`).
 
 - [ ] **P2** A person's change to a shared table or chart that is unshared, or made at the same
       moment as another's, is dropped, with a notice, when
@@ -2106,9 +2097,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       they were read with.
 
 - [ ] **P3** In a shared PowerPoint session, saving a changed shape that the file keeps in
-      `mc:AlternateContent` drops the envelope with its fallback. In any session, a colour chosen for
-      a slide whose background is a linked picture is not saved when it is the very colour the
-      layout already shows there: the model cannot tell the two apart.
+      `mc:AlternateContent` drops the envelope with its fallback.
 
 - [ ] **P3** A PowerPoint element copied in one browser window or tab and pasted in another arrives
       as its text or its picture. Bringing the element itself needs: an option for the host that
@@ -2443,7 +2432,6 @@ installed Visio 16 build is used to check that saved files open without repair.
       numbered row of a style formats, or a stencil part whose formatting comes from
       another part, is refused (typed text is then saved without its format, and says so). Editing
       the text of a stencil shape again replaces all of it in the format of its first characters.
-      The Text dialog at an insertion point still gives character properties to the whole text.
 
 ### Ribbon
 

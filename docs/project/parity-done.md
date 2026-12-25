@@ -2995,9 +2995,21 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 - [x] **P2** Word's horizontal ruler supports dragging the left and right page margin boundaries
       with live shaded-band and indent preview, snapped to sixteenths of an inch and committed to
-      the current section as one undoable step (`src/ui/src/chrome/ruler.ts`,
-      `src/ui/src/docx/ruler.ts`, `src/ui/src/docx/page-controller.ts`). Evidence:
-      `src/ui/src/docx/ruler.test.ts`.
+      the current section as one undoable step; displays and drags paragraph tab stops; renders
+      multi-column gutters and table cell bounds; and Print Layout displays a vertical ruler with
+      draggable top and bottom page margins (`src/ui/src/chrome/ruler.ts`,
+      `src/ui/src/docx/ruler.ts`, `src/ui/src/docx/ruler-page.ts`, `src/ui/src/docx/ruler-sync.ts`,
+      `src/ui/src/docx/page-controller.ts`). Evidence: `src/ui/src/docx/ruler.test.ts`.
+
+- [x] **P2** Word computes `LISTNUM` and `AUTONUM` ("Main Document Only.") fields across endnotes
+      as one story in first-reference order, matching footnotes (`src/core/docx/layout/computed-field-runs.ts`).
+      Evidence: `src/core/docx/layout/story-auto-number-fields.test.ts`.
+
+- [x] **P2** Word's editing view renders normal text (`m:nor`) inside equations in its own
+      `w:rFonts` or the inherited paragraph font instead of the math font, matching Print Layout
+      and PDF export (`src/core/math/omml-mathml-converters.ts`, `src/ui/src/docx/equation-schema.ts`,
+      `src/ui/src/docx/styles/chrome-document.css`). Evidence: `src/core/math/omml-to-mathml.test.ts`,
+      `src/ui/src/docx/equation-schema.test.ts`.
 
 ### Layout and rendering
 
@@ -4156,6 +4168,30 @@ An item here works within the scope it describes. It is not a claim of Office pa
       without SVG support render the picture instead of a transparent 1x1 placeholder
       (`src/ui/src/pptx/render/image-file-insertion.ts`). Evidence:
       `src/ui/src/pptx/render/image-file-insertion.test.ts`.
+
+- [x] **P3** Shared-session owner write-back in PowerPoint includes speaker notes still being typed
+      in the notes field without leaking across viewers (`src/ui/src/pptx/render/notes/pending-notes.ts`,
+      `src/ui/src/pptx/render/collaboration-sync.ts`,
+      `src/ui/src/pptx/render/collaboration-slide-publisher.ts`). Evidence:
+      `src/ui/src/pptx/render/notes/notes-field-session.test.ts`.
+
+- [x] **P3** PowerPoint animation playback honours `accumulate="always"` on repeated behaviours
+      (`animRot`, `animScale`, `animMotion`, `anim`) and resets each repeat when `none`
+      (`src/ui/src/pptx/render/animation-behavior-timing.ts`,
+      `src/ui/src/pptx/render/animation-behavior-accumulate.ts`). Evidence:
+      `src/ui/src/pptx/render/animation-behavior-player.test.ts`.
+
+- [x] **P3** PowerPoint saves an explicitly chosen solid background colour (`backgroundStyleRef.kind === 'solid'`)
+      over a slide whose background is an unseen linked picture even when it matches the layout's
+      colour (`src/core/pptx/core/types/background-style.ts`,
+      `src/core/pptx/core/core/builders/PptxSlideBackgroundBuilder.ts`). Evidence:
+      `src/core/pptx/core/core/builders/PptxSlideBackgroundBuilder.test.ts`.
+
+- [x] **P3** PowerPoint's Slide Show options group is catalogued as `slideShow.options` across all
+      five bindings so hiding every group of the Slide Show tab hides the tab
+      (`src/ui/src/pptx/render/customization/ribbon-control-catalog-tail.ts`,
+      `src/ui/src/pptx/render/customization/ribbon-control-visibility.ts`). Evidence:
+      `src/ui/src/pptx/render/customization/ribbon-control-visibility.test.ts`.
 
 - [x] **P2** Small caps (`a:rPr/@cap="small"`) draw each lowercase letter as its capital at a
       plain 0.8 of the run's size and everything else (spaces, digits, punctuation, capitals) at
@@ -5319,6 +5355,13 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 - [x] **P1** Insert > Get Add-ins opens the shared Office Add-ins dialog; the Marketplace handoff
       is available when the host enables it (2026-11-27).
+
+- [x] **P2** Visio's Text dialog at a collapsed insertion point applies character properties to the
+      text typed next (while paragraph and text-block properties still apply to the paragraph/shape)
+      instead of overwriting the whole shape's existing characters
+      (`src/core/visio/ui/text-range-format.ts`, `src/ui/src/visio/text-dialog-targets.ts`,
+      `src/ui/src/visio/viewer-text-features.ts`). Evidence:
+      `src/ui/src/visio/viewer-inline-text.test.ts`.
 
 ## Review history
 
