@@ -1,0 +1,42 @@
+{
+	"alpha": {
+		"corner": "transparent",
+		"ring": [
+			230,
+			120,
+			30,
+			128
+		],
+		"centre": [
+			30,
+			120,
+			230,
+			255
+		]
+	},
+	"masks": {
+		"corner": [
+			0,
+			0,
+			0,
+			255
+		],
+		"ring": [
+			230,
+			120,
+			30,
+			255
+		],
+		"centre": [
+			30,
+			120,
+			230,
+			255
+		]
+	},
+	"zero alpha": {
+		"corner": "transparent",
+		"ring": "transparent",
+		"centre": "transparent"
+	}
+}

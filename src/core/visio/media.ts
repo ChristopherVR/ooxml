@@ -24,6 +24,8 @@ export type { RasterImageErrorCode as VisioImageErrorCode } from '../drawingml/r
 type ImageLimits = Required<VisioImageOptions>;
 const IMAGE = `${NS.r}/image`;
 export const VISIO_RASTER_IMAGE_LIMITS = RASTER_IMAGE_LIMITS;
+/** Sixteen million pixels, the raster limit, take 64 MB in the uncompressed bitmaps Visio stores. */
+export const VISIO_BITMAP_MAX_BYTES = 64 * 1024 * 1024;
 export class VisioImageError extends Error {
 	constructor(
 		public readonly code: VisioImageErrorCode,
@@ -124,10 +126,15 @@ export async function readVisioImagePart(
 		report(code, message, { part: sourcePart });
 		return undefined;
 	};
-	if (pkg.getPartByteLength(target) > limits.maxImageBytes)
+	// Uncompressed bitmaps are kept as PNG, so only that has to fit the limit.
+	const maxBytes =
+		options.maxImageBytes === undefined && target.toLowerCase().endsWith('.bmp')
+			? VISIO_BITMAP_MAX_BYTES
+			: limits.maxImageBytes;
+	if (pkg.getPartByteLength(target) > maxBytes)
 		return omit('image-limit', 'Raster image bytes exceed the configured limit before inflation.');
 	const bytes = await pkg.readBytes(target);
-	if (bytes.length > limits.maxImageBytes)
+	if (bytes.length > maxBytes)
 		return omit('image-limit', 'Raster image bytes exceed the configured limit.');
 	let cache = validationCache.get(pkg);
 	if (!cache) {
@@ -162,6 +169,20 @@ async function prepareImage(
 	cache: ImageCache,
 	target: string,
 ): Promise<VisioImage> {
+	if (bytes[0] === 0x42 && bytes[1] === 0x4d) {
+		// The converter loads with the first bitmap; a drawing without one never downloads it.
+		const { visioBitmapToPng } = await import('./bitmap-picture');
+		const png = visioBitmapToPng(bytes);
+		if (
+			png &&
+			png.bytes.length <= limits.maxImageBytes &&
+			png.pixelWidth * png.pixelHeight <= limits.maxPixels &&
+			Math.max(png.pixelWidth, png.pixelHeight) <= limits.maxDimension
+		)
+			return { ...png, sourceMimeType: 'image/bmp' };
+		if (bytes.length > limits.maxImageBytes)
+			throw new RasterImageError('image-limit', 'Raster image bytes exceed the configured limit.');
+	}
 	const info = inspectPicture(bytes, limits, false);
 	const { pixelWidth, pixelHeight } = info;
 	if (info.mimeType === 'image/svg+xml') {
