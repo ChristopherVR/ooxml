@@ -153,6 +153,7 @@ export class ViewerFileIOService {
 			goTo: (index) => this.host?.goToSlide?.(index),
 			isShared: () => this.host?.isShared?.() ?? false,
 			documents: {
+				identity: () => this.cloudDocument.identity(),
 				savedAs: (fileName) => this.cloudDocument.savedAs(fileName),
 				track: (serialize) => this.cloudDocument.track(serialize),
 			},
@@ -373,6 +374,7 @@ export class ViewerFileIOService {
 		const host = this.requireHost();
 		// Slides that arrive while the save waits are no later edit.
 		await this.wholeDeck();
+		const deck = this.replacement.saveStarted();
 		const revision = savedPresentationRevision(host.changeSources?.() ?? []);
 		const sourceName = host.fileName?.();
 		const storage = host.storage?.();
@@ -396,7 +398,7 @@ export class ViewerFileIOService {
 			notify: host.onSaveNotice,
 			download: (name, kind) => this.exportSvc.savePresentation(bytes, name, kind),
 			open: {
-				deck: this.replacement,
+				deck,
 				isEdited,
 				saved: (stored) => {
 					host.emitContentChange(stored);

@@ -354,6 +354,29 @@ describe('start and stop', () => {
 		expect(titles).toEqual(['Picked', 'Mine', 'Meanwhile']);
 	});
 
+	it.each([
+		['is stored', false],
+		['is combined', true],
+	])('leaves a file alone that is picked while a save %s', async (_name, isChanged) => {
+		const editor = await start(await deck(), { isHosts: true });
+		editor.edit(write(0, 0, 'Mine'));
+		if (isChanged)
+			editor.file.changeRemotely(await remotely(editor.file.stored(), write(1, 0, 'Theirs')));
+		await editor.save(async () => {
+			editor.cloud.clear();
+			await editor.load(await remotely(await deck(), write(0, 0, 'Picked')));
+		});
+		const stored = editor.file.stored();
+		expect(texts(await readSlides(stored))[0]![0]).toBe('Mine');
+		editor.edit(write(2, 0, 'Later'));
+		await pass(20_000);
+		expect(texts(editor.slides).map(([title]) => title)).toEqual(['Picked', 'Two', 'Later']);
+		expect(editor.state.dirty).toBe(true);
+		expect(editor.cloud.isPicked()).toBe(true);
+		expect(editor.file.stored()).toBe(stored);
+		expect(editor.file.followers()).toBe(0);
+	});
+
 	it('neither changes nor stores a recovery copy, which File > Save keeps apart', async () => {
 		const editor = await start(await deck(), { isHosts: true });
 		const data = await remotely(await deck(), write(0, 0, 'Recovered'));
@@ -390,6 +413,115 @@ describe('start and stop', () => {
 		await pass(1_000);
 		expect(vi.getTimerCount()).toBe(0);
 	});
+});
+
+describe('a host that sets the storage of the next file before its content', () => {
+	async function replaced() {
+		const editor = await start(await deck(), { isHosts: true });
+		const bytes = await remotely(await deck(), write(0, 0, 'Next'));
+		const next = sharedFile('Next.pptx', 'pptx', bytes, { isLive: true });
+		const mine = { storage: editor.file.opened.storage, fileName: 'Deck.pptx' };
+		const theirs = { storage: next.opened.storage, fileName: 'Next.pptx' };
+		editor.edit(write(1, 0, 'Mine'));
+		editor.setHost(theirs);
+		await pass(20_000);
+		expect(next.saves() + editor.file.saves()).toBe(0);
+		expect(next.followers() + editor.file.followers()).toBe(0);
+		expect(editor.live.isLive()).toBe(false);
+		expect(editor.live.getSnapshot()).toEqual({});
+		expect(editor.state.dirty).toBe(true);
+		return { editor, next, mine, bytes };
+	}
+	const titlesOf = async (file: { stored(): Uint8Array }) =>
+		texts(await readSlides(file.stored())).map(([title]) => title);
+
+	it('follows that file once its content is open', async () => {
+		const { editor, next, bytes } = await replaced();
+		await editor.load(bytes);
+		await until(() => next.followers() === 1);
+		editor.edit(write(2, 0, 'Mine, there'));
+		await until(() => !editor.state.dirty);
+		expect(await titlesOf(next)).toEqual(['Next', 'Two', 'Mine, there']);
+		expect(editor.file.saves()).toBe(0);
+	});
+
+	it('follows that file once File > Save has stored the presentation there', async () => {
+		const { editor, next } = await replaced();
+		await editor.save();
+		expect(await titlesOf(next)).toEqual(['One', 'Mine', 'Three']);
+		await until(() => next.followers() === 1);
+		editor.edit(write(2, 0, 'Later'));
+		await until(() => next.saves() === 2);
+		expect(editor.file.saves()).toBe(0);
+	});
+
+	it('goes on with the former file when that is set again', async () => {
+		const { editor, next, mine } = await replaced();
+		editor.setHost(mine);
+		await until(() => !editor.state.dirty);
+		expect(await titlesOf(editor.file)).toEqual(['One', 'Mine', 'Three']);
+		expect(next.saves()).toBe(0);
+	});
+
+	it('stores nothing after the content could not be loaded', async () => {
+		const { editor, next } = await replaced();
+		editor.replacement.loadStarted();
+		editor.edit(write(0, 0, 'Still mine'));
+		await pass(20_000);
+		expect(next.saves() + editor.file.saves()).toBe(0);
+	});
+
+	it('is not misled by a save to the former file that lands later', async () => {
+		const { editor, next, mine } = await replaced();
+		editor.setHost(mine);
+		await until(() => !editor.state.dirty);
+		editor.edit(write(1, 0, 'Again'));
+		await editor.save(() =>
+			editor.setHost({ storage: next.opened.storage, fileName: 'Next.pptx' }),
+		);
+		editor.edit(write(1, 0, 'And again'));
+		await pass(20_000);
+		expect(next.saves() + next.followers()).toBe(0);
+	});
+
+	it('goes on when only the object of the storage is another', async () => {
+		const editor = await start(await deck(), { isHosts: true });
+		const count = editor.statuses.length;
+		editor.setHost({ storage: { ...editor.file.opened.storage }, fileName: 'Deck.pptx' });
+		await pass(1_000);
+		expect(editor.file.followers()).toBe(1);
+		expect(editor.statuses).toHaveLength(count);
+	});
+
+	it('follows the first storage of an open presentation', async () => {
+		const editor = await liveEditor(await deck(), { isHosts: true });
+		open.push(editor);
+		const { storage } = editor.file.opened;
+		editor.setHost({});
+		await editor.load(await deck());
+		await pass(1_000);
+		expect(editor.file.followers()).toBe(0);
+		editor.setHost({ storage, fileName: 'Deck.pptx' });
+		await until(() => editor.file.followers() === 1);
+	});
+});
+
+it('takes the first notes of a slide back out of the file, for everybody', async () => {
+	const editor = await start();
+	const { slides } = editor;
+	editor.edit((all) =>
+		all.map((slide, index) =>
+			index === 0
+				? { ...slide, notes: 'Secret', notesSegments: [{ text: 'Secret', style: {} }] }
+				: slide,
+		),
+	);
+	await until(() => !editor.state.dirty);
+	expect((await readSlides(editor.file.stored()))[0]!.notes).toBe('Secret');
+	editor.undo();
+	expect(editor.slides[0]!.notes).toBe(slides[0]!.notes);
+	await until(() => !editor.state.dirty);
+	expect((await readSlides(editor.file.stored()))[0]!.notes ?? '').toBe('');
 });
 
 it('tells screen readers at most once in five seconds', async () => {

@@ -1,10 +1,11 @@
-/** Live changes of the open file, through the real `PowerPointViewerComponent`. */
 import { ViewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { provideTranslateService } from '@ngx-translate/core';
-import { PptxHandler } from 'pptx-viewer-core';
+/** Live changes of the open file, through the real `PowerPointViewerComponent`. */
+import JSZip from 'jszip';
+import { createModifyVerifier, PptxHandler } from 'pptx-viewer-core';
 import { afterEach, beforeAll } from 'vitest';
 
 import { describeLiveChanges } from '../../../shared/test-utils/live-changes-contract.mjs';
@@ -32,6 +33,8 @@ afterEach(() => {
 
 describeLiveChanges({
 	Handler: PptxHandler,
+	JSZip,
+	createModifyVerifier,
 	async settle() {
 		fixture?.detectChanges();
 		await fixture?.whenStable();
@@ -61,6 +64,11 @@ describeLiveChanges({
 		return {
 			api: () => created.componentInstance,
 			root,
+			update({ content: next, fileName: name, storage: target }) {
+				if (target) created.componentRef.setInput('hostStorage', target);
+				if (name) created.componentRef.setInput('hostFileName', name);
+				if (next) created.componentRef.setInput('content', next);
+			},
 			unmount() {
 				created.destroy();
 				root.remove();

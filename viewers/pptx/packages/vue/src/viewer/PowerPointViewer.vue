@@ -379,7 +379,7 @@ const liveDocument = useLiveDocument(() => ({
 			});
 		}
 	},
-	isBusy: () => presentation.presenting.value || isHoldingEdit(),
+	isBusy: () => presentation.presenting.value || mergeCrop.cropActive.value || isHoldingEdit(),
 	documents: cloudDocument,
 	translate: (key) => t(key),
 	notify: (toast) => compatToasts.notify(toast),
@@ -593,6 +593,7 @@ const {
 	coreProperties,
 	customProperties,
 	modifyVerifier,
+	hasMacros,
 	compatibilityWarnings,
 	appProperties,
 	tagCollections,
@@ -2335,6 +2336,7 @@ const baseRibbonProps = useViewerRibbonProps({
 	showSettings,
 	deck,
 	embeddedFontFamilies: fontEmbedding.embeddedFontNames,
+	hasMacros,
 	customFontFamilies: pickerFontFamilies,
 	ui: ribbonUi,
 	selection,

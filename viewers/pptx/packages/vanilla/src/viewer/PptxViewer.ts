@@ -1341,6 +1341,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			isShared: () =>
 				Boolean(this.options.collaboration) || this.getCollaborationStatus() !== 'disconnected',
 			documents: {
+				identity: () => this.cloudDocument.identity(),
 				track: (serialize) => this.cloudDocument.track(serialize),
 				savedAs: (fileName) => this.documentSavedAs(fileName),
 			},

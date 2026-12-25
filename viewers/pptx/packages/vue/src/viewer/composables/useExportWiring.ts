@@ -244,11 +244,12 @@ export function useExportWiring(input: UseExportWiringInput): UseExportWiringRes
 		format: PptxSaveFormat,
 		reason: DocumentSaveReason = 'saveAs',
 	): Promise<void> {
-		const storage = input.storage?.();
-		const sourceName = input.fileName?.() ?? input.filePath?.();
 		try {
 			// Before the revision is read: slides that arrive while the save waits are no later edit.
 			await input.whenDeckLoaded?.();
+			const storage = input.storage?.();
+			const sourceName = input.fileName?.() ?? input.filePath?.();
+			const deck = input.deck?.saveStarted();
 			const revision = savedPresentationRevision(input.changeSources?.() ?? []);
 			const bytes = await saveAs(reason === 'save' ? undefined : format);
 			const isEdited = () =>
@@ -278,7 +279,7 @@ export function useExportWiring(input: UseExportWiringInput): UseExportWiringRes
 				sourceName,
 				reason,
 				notify: input.onSaveNotice,
-				open: { deck: input.deck, isEdited, saved },
+				open: { deck, isEdited, saved },
 			});
 		} catch (err) {
 			if (isSaveCancelled(err)) return;

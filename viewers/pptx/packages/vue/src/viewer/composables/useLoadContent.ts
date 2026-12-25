@@ -223,6 +223,8 @@ export interface UseLoadContentResult {
 	 * banner uses to default a password-protected deck open read-only.
 	 */
 	modifyVerifier: ShallowRef<PptxModifyVerifier | undefined>;
+	/** Whether the package has a VBA project, so that Save As offers `.pptm`. */
+	hasMacros: Ref<boolean>;
 	/**
 	 * `handler.getCompatibilityWarnings()` right after this load: every
 	 * warning the parse reported, deck-scoped and slide-scoped alike (the
@@ -345,6 +347,7 @@ export function useLoadContent(
 	const coreProperties = shallowRef<PptxCoreProperties | undefined>(undefined);
 	const customProperties = shallowRef<PptxCustomProperty[]>([]);
 	const modifyVerifier = shallowRef<PptxModifyVerifier | undefined>(undefined);
+	const hasMacros = ref(false);
 	const compatibilityWarnings = shallowRef<PptxCompatibilityWarning[]>([]);
 	const appProperties = shallowRef<PptxAppProperties | undefined>(undefined);
 	const tagCollections = shallowRef<PptxTagCollection[]>([]);
@@ -431,6 +434,7 @@ export function useLoadContent(
 		slideMasters.value = parsed.slideMasters ?? [];
 		layoutOptions.value = parsed.layoutOptions ?? [];
 		modifyVerifier.value = parsed.modifyVerifier;
+		hasMacros.value = parsed.hasMacros === true;
 		tagCollections.value = parsed.tags ?? [];
 		embeddedFonts.value = parsed.embeddedFonts ?? [];
 		tableStyleMap.value = nextTableStyleMap;
@@ -876,6 +880,7 @@ export function useLoadContent(
 		coreProperties,
 		customProperties,
 		modifyVerifier,
+		hasMacros,
 		compatibilityWarnings,
 		appProperties,
 		tagCollections,

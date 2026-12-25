@@ -12,7 +12,7 @@ import type {
 	DocumentStorage,
 	PptxSaveAcknowledgement,
 	PptxSaveSnapshot,
-	SavedOpenPresentation,
+	DeckReplacement,
 } from 'ooxml-ui/pptx';
 import type { PptxSaveFormat } from 'pptx-viewer-core';
 
@@ -71,7 +71,7 @@ export function createEditingApi(
 	/** Tells whether File > New started the open document and it has no file yet. */
 	cloudDocument?: CloudDocumentController,
 	/** Where a save that met a newer version asks, and shows what was stored. */
-	deck?: SavedOpenPresentation['deck'],
+	deck?: Pick<DeckReplacement, 'saveStarted'>,
 ): EditingApi {
 	const saveRevision = createSaveRevisionController({
 		getSources: () => saveChangeSources(editor),
@@ -96,6 +96,7 @@ export function createEditingApi(
 		if (waiting) {
 			await waiting;
 		}
+		const saving = deck?.saveStarted();
 		const revision = savedPresentationRevision(saveChangeSources(editor));
 		const storage = getStorage();
 		const sourceName = getSourceName();
@@ -115,7 +116,7 @@ export function createEditingApi(
 			sourceName,
 			reason,
 			notify,
-			open: { deck, isEdited, saved },
+			open: { deck: saving, isEdited, saved },
 		});
 	};
 	return {

@@ -70,6 +70,7 @@ export interface UseRibbonPropsStateInput {
 	layoutOptions: Ref<PptxLayoutOption[]>;
 	/** Families the deck embeds, offered as their own font-dropdown group. */
 	embeddedFontFamilies: Ref<string[]> | ComputedRef<string[]>;
+	hasMacros: Ref<boolean>;
 	/** Families registered this session via File > Options > Fonts. */
 	customFontFamilies: Ref<string[]>;
 	/** Loaded deck theme; template gallery previews resolve scheme colours against it. */

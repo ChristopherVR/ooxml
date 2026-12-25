@@ -982,6 +982,8 @@ export class LoadContentService {
 					tags: fields.tagCollections,
 					tableStyleMap: fields.tableStyleMap,
 					embeddedFonts: fields.embeddedFonts,
+					hasMacros: fields.hasMacros,
+					modifyVerifier: fields.modifyVerifier,
 				},
 		);
 		this.adoptedVersions.update((version) => version + 1);

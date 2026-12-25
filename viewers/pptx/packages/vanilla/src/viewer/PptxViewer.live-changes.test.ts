@@ -1,5 +1,6 @@
 /** Live changes of the open file, through the real viewer. */
-import { PptxHandler } from 'pptx-viewer-core';
+import JSZip from 'jszip';
+import { createModifyVerifier, PptxHandler } from 'pptx-viewer-core';
 import { expect, it, vi } from 'vitest';
 
 import { describeLiveChanges } from '../../../shared/test-utils/live-changes-contract.mjs';
@@ -8,6 +9,8 @@ import type { PptxViewer } from './PptxViewer';
 
 describeLiveChanges({
 	Handler: PptxHandler,
+	JSZip,
+	createModifyVerifier,
 	settle: () =>
 		new Promise((resolve) => {
 			setTimeout(resolve, 10);
@@ -15,15 +18,16 @@ describeLiveChanges({
 	async mount({ content, canEdit, ...options }) {
 		const root = document.createElement('div');
 		document.body.append(root);
-		const viewer = createPptxViewer(root, {
-			...options,
-			source: content,
-			editable: canEdit,
-			googleFonts: false,
-		});
+		// The viewer reads the host's own object, so what the host changes in it applies.
+		const own = { ...options, source: content, editable: canEdit, googleFonts: false as const };
+		const viewer = createPptxViewer(root, own);
 		return {
 			api: () => viewer,
 			root,
+			async update({ content: next, ...changed }) {
+				Object.assign(own, changed);
+				if (next) await viewer.loadFile(next);
+			},
 			unmount() {
 				viewer.destroy();
 				root.remove();

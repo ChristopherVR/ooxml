@@ -815,6 +815,7 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 		if (waiting) {
 			await waiting;
 		}
+		const deck = deps.deck?.saveStarted();
 		const revision = savedPresentationRevision(saveChangeSources());
 		const storage = deps.getStorage?.();
 		const sourceName = deps.getSourceName?.();
@@ -834,7 +835,7 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 			fileName,
 			reason,
 			notify: deps.onSaveNotice,
-			open: { deck: deps.deck, isEdited, saved },
+			open: { deck, isEdited, saved },
 		});
 	};
 

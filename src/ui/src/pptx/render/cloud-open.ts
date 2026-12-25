@@ -127,6 +127,8 @@ export interface CloudDocumentController extends PptxController<CloudDocumentSta
 	 * file, into the host's own file. Tells whether the open document stays.
 	 */
 	hostContent(content: ArrayBuffer | Uint8Array | null | undefined): boolean;
+	/** The same value for as long as the same document is open. */
+	identity(): object;
 	/** Remembers what `serialize` gives as bytes of the document that is open now. */
 	track<T extends Uint8Array | null>(serialize: () => Promise<T>): Promise<T>;
 }
@@ -192,9 +194,11 @@ export function createCloudDocumentController(): CloudDocumentController {
 	// Of the open document; the host's own needs none, its content always replaces it.
 	let outputs: ReturnType<typeof createOutputMemory> | undefined;
 	let isPicked = false;
+	let identity = {};
 	const close = (picked: boolean): void => {
 		const { file, created } = store.getSnapshot();
 		isPicked = picked;
+		identity = {};
 		outputs = picked ? createOutputMemory() : undefined;
 		if (file || created) {
 			store.set({ file: null });
@@ -205,6 +209,7 @@ export function createCloudDocumentController(): CloudDocumentController {
 		subscribe: store.subscribe,
 		open: (file) => {
 			isPicked = false;
+			identity = {};
 			outputs = createOutputMemory();
 			store.set({ file });
 		},
@@ -212,6 +217,7 @@ export function createCloudDocumentController(): CloudDocumentController {
 			const { file, created } = store.getSnapshot();
 			const key = createdDocumentKey();
 			isPicked = false;
+			identity = {};
 			outputs = createOutputMemory();
 			store.set({
 				file: null,
@@ -240,6 +246,7 @@ export function createCloudDocumentController(): CloudDocumentController {
 		},
 		clear: () => close(true),
 		isPicked: () => isPicked,
+		identity: () => identity,
 		hostContent: (content) => {
 			if (content && outputs?.has(content)) return true;
 			close(false);

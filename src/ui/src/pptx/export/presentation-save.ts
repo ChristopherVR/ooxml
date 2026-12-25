@@ -29,7 +29,7 @@ import {
 	takeSaveWarningToasts,
 	type CompatibilityWarningToast,
 } from '../render/compatibility-warning-toasts';
-import type { DeckReplacement } from '../render/deck-replacement';
+import type { SavingDeck } from '../render/deck-replacement';
 import { INLINE_EDITOR_SELECTOR } from '../render/context-menu-target';
 import { presentationOutputFormats, presentationCopies } from '../render/vba-save';
 import {
@@ -81,10 +81,10 @@ export interface DeliverSavedPresentationInput {
 
 export interface SavedOpenPresentation {
 	/**
-	 * Its {@link DeckReplacement}: where a conflict is asked about and the stored version shown.
-	 * Without it a conflict is only an error.
+	 * What `DeckReplacement.saveStarted` gave when the save started: where a conflict is asked about
+	 * and the stored version shown. Without it a conflict is only an error.
 	 */
-	deck?: Pick<DeckReplacement, 'dialog' | 'noticeAfter' | 'savedAs' | 'showStored'> | undefined;
+	deck?: SavingDeck | undefined;
 	/** Whether it was edited since the saved bytes were made. */
 	isEdited: () => boolean;
 	/** `bytes` are in the file and the presentation has nothing newer: it has no unsaved changes. */
@@ -108,10 +108,11 @@ export async function deliverSavedPresentation(
 /** Only an adopted save may clear the open deck's dirty state and recovery snapshot. */
 export async function deliverPresentationResult(input: DeliverSavedPresentationInput) {
 	const result: ConflictAwareResult = await deliver(input);
-	const { open } = input;
-	if (open && !result.keepOriginal && !result.isReopened) {
+	const { open, storage } = input;
+	// A slow save may land after another presentation was opened: nothing it did is about that one.
+	if (open && !result.keepOriginal && !result.isReopened && (open.deck?.isOpen() ?? true)) {
 		if (!result.isCombined && !open.isEdited()) open.saved(input.bytes);
-		if (input.storage) open.deck?.savedAs(result.fileName);
+		if (storage) open.deck?.savedAs(result.fileName, storage);
 	}
 	if (input.notify) takeSaveWarningToasts(input.bytes).forEach(input.notify);
 	return result;
@@ -181,6 +182,10 @@ async function deliver(input: DeliverSavedPresentationInput): Promise<ConflictAw
 		}
 		const { deck } = open;
 		const { host, t } = deck.dialog();
+		const show: SavingDeck['showStored'] = async (version, adopt) => {
+			if (!deck.isOpen()) throw new Error('Another presentation was opened');
+			await deck.showStored(version, adopt);
+		};
 		return saveResolvingConflicts({
 			storage,
 			bytes,
@@ -188,11 +193,13 @@ async function deliver(input: DeliverSavedPresentationInput): Promise<ConflictAw
 			host: host ?? document.body,
 			locale: () => t('pptx.common.languageTag'),
 			isEdited: () =>
+				!deck.isOpen() ||
 				// Text being typed is in no saved bytes yet.
-				open.isEdited() || !!(host as Element | undefined)?.querySelector(INLINE_EDITOR_SELECTOR),
-			showCombined: (version) => deck.showStored(version, () => open.saved(version.bytes)),
-			openLatest: (version) => deck.showStored(version),
-			noticeAfter: deck.noticeAfter,
+				open.isEdited() ||
+				!!(host as Element | undefined)?.querySelector(INLINE_EDITOR_SELECTOR),
+			showCombined: (version) => show(version, () => open.saved(version.bytes)),
+			openLatest: (version) => show(version),
+			noticeAfter: () => (deck.isOpen() ? deck.noticeAfter() : null),
 		});
 	}
 	if (input.download) input.download(fileName, format);

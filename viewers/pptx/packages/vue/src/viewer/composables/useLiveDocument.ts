@@ -64,7 +64,9 @@ const refsOf = (deck: UseLoadContentResult): DeckRefs => ({
 	tableStyleMap: deck.tableStyleMap,
 	tableStylesDefaultId: deck.tableStylesDefaultId,
 	embeddedFonts: deck.embeddedFonts,
+	hasMacros: deck.hasMacros,
 	signatures: deck.signatures,
+	modifyVerifier: deck.modifyVerifier,
 	commentAuthors: deck.commentAuthors,
 	modernCommentAuthors: deck.modernCommentAuthors,
 });

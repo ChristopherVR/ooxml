@@ -133,6 +133,7 @@ export class LiveDocumentService {
 			embeddedFonts: loader.embeddedFonts(),
 			hasMacros: loader.hasMacros(),
 			signatures: loader.signatureSummary(),
+			modifyVerifier: loader.parsedData()?.modifyVerifier,
 			modernCommentAuthors: loader.modernCommentAuthors(),
 		};
 	}

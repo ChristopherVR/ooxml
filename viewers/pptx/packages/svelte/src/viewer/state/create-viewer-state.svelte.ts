@@ -517,8 +517,9 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 	);
 	// A host content change replaces the cloud document (the first read is a no-op clear), unless
 	// the host only hands back what `oncontentchange` gave it.
+	const hostSource = $derived(options.getSource());
 	$effect(() => {
-		const source = options.getSource();
+		const source = hostSource;
 		untrack(() => cloudDocument.hostContent(source));
 	});
 	function discardRecovery(): void {

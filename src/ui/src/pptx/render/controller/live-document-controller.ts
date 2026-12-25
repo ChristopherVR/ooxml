@@ -88,8 +88,8 @@ export interface LiveDocumentController extends PptxController<LiveDocumentState
 	loading(): void;
 	/** The whole presentation is there. */
 	loaded(): void;
-	/** A save the user asked for succeeded. */
-	saved(): void;
+	/** A save the user asked for succeeded: `storage` holds the open presentation. */
+	saved(storage: DocumentStorage): void;
 	/** Shows the version as changes; `false` when it has to be opened instead. */
 	show(version: DocumentStoredVersion): Promise<boolean>;
 	/** Stops what runs, until the next {@link sync}. */
@@ -105,6 +105,11 @@ export function createLiveDocumentController(host: LiveDocumentHost): LiveDocume
 	let mark: AutosaveSnapshotMark | undefined;
 	let isDisposed = false;
 	let isLoading = false;
+	/**
+	 * The changes of the file that holds the open presentation, once known. A host may set the next
+	 * file before its content: what is still open then must not be stored in that.
+	 */
+	let home: object | undefined;
 	/** What the session runs for, or is loading for. */
 	let current:
 		| {
@@ -142,6 +147,8 @@ export function createLiveDocumentController(host: LiveDocumentHost): LiveDocume
 	 */
 	const isStored = ({ isNew }: LiveDocumentView): boolean =>
 		!isNew && !host.documents.isPicked() && !host.handler()?.isRecoveryCopy?.();
+
+	const isHome = (live: object): boolean => home === undefined || home === live;
 
 	const stop = (): void => {
 		if (!current) return;
@@ -212,8 +219,9 @@ export function createLiveDocumentController(host: LiveDocumentHost): LiveDocume
 			const isDirty = host.isDirty();
 			// In a room, a load may only bring the package of the slides that are open.
 			if (view.isShared) isLoading = false;
-			const canRun =
-				!isLoading && view.isLoaded && isStored(view) && !view.isShared && !view.isProtected;
+			if (isLoading || !view.isLoaded) return stop();
+			home ??= live;
+			const canRun = isHome(live) && isStored(view) && !view.isShared && !view.isProtected;
 			if (!canRun) return stop();
 			if (current?.renamed !== undefined && current.renamed === view.fileName)
 				current.fileName = view.fileName;
@@ -237,7 +245,8 @@ export function createLiveDocumentController(host: LiveDocumentHost): LiveDocume
 		},
 		isLive() {
 			const view = host.view();
-			return !!view.storage?.live && isStored(view);
+			const live = view.storage?.live;
+			return !!live && isHome(live) && isStored(view);
 		},
 		attach(next) {
 			replacement = next;
@@ -248,11 +257,15 @@ export function createLiveDocumentController(host: LiveDocumentHost): LiveDocume
 		},
 		loaded() {
 			isLoading = false;
+			home = undefined;
 			syncSoon();
 		},
-		saved() {
+		saved({ live }) {
+			// Of a storage that was replaced meanwhile this says nothing new.
+			if (!live || live !== host.view().storage?.live) return;
 			// It may be the file of the storage only from now on.
-			if (current) current.session?.saved();
+			home = live;
+			if (current?.live === live) current.session?.saved();
 			else syncSoon();
 		},
 		async show(version) {

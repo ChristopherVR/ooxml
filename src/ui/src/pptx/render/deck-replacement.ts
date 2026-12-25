@@ -45,7 +45,7 @@ export interface StoredDeckHost {
 	goTo: (index: number) => void;
 	/** Whether a room owns the slides, so that no other version may take their place. */
 	isShared: () => boolean;
-	documents: Pick<CloudDocumentController, 'savedAs' | 'track'>;
+	documents: Pick<CloudDocumentController, 'identity' | 'savedAs' | 'track'>;
 }
 
 export interface OpenReplacement<T> {
@@ -91,8 +91,10 @@ export interface DeckReplacement {
 	 * the version is on screen, so never when its load fails or another one takes over.
 	 */
 	showStored: (version: DocumentStoredVersion, adopt?: () => void) => Promise<void>;
-	/** A save of the open presentation went to `fileName`. */
-	savedAs: (fileName: string) => void;
+	/** A save of the open presentation went to `fileName` in `storage`. */
+	savedAs: (fileName: string, storage: DocumentStorage) => void;
+	/** Call when a save of the open presentation starts, and pass on what it gives. */
+	saveStarted: () => SavingDeck;
 	dialog: () => ViewerDialogContext;
 	/** The element under which to tell what a save did. */
 	noticeAfter: () => Element | null;
@@ -102,6 +104,15 @@ export interface DeckReplacement {
 	loadStarted: () => void;
 	/** Every load calls this when the whole presentation is there, never after a failure. */
 	loaded: () => void;
+}
+
+/** The presentation that a save writes. The save may outlast it. */
+export interface SavingDeck extends Pick<
+	DeckReplacement,
+	'dialog' | 'noticeAfter' | 'savedAs' | 'showStored'
+> {
+	/** Whether it still is the open one, so that what became of the save is about that. */
+	isOpen: () => boolean;
 }
 
 export function createDeckReplacement(options: DeckReplacementOptions): DeckReplacement {
@@ -211,9 +222,15 @@ export function createDeckReplacement(options: DeckReplacementOptions): DeckRepl
 		},
 		dialog: options.dialog,
 		noticeAfter,
-		savedAs(fileName) {
+		savedAs(fileName, storage) {
 			options.stored?.documents.savedAs(fileName);
-			options.live?.saved();
+			options.live?.saved(storage);
+		},
+		saveStarted() {
+			const { dialog, savedAs, showStored } = replacement;
+			const identity = () => options.stored?.documents.identity();
+			const saving = identity();
+			return { dialog, noticeAfter, savedAs, showStored, isOpen: () => identity() === saving };
 		},
 		async showStored(version, adopt) {
 			const { bytes, fileName } = version;

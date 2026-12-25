@@ -1614,9 +1614,10 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 					});
 				}
 			},
-			isBusy: () => mode === 'present' || hasHeldEdit(),
+			isBusy: () => mode === 'present' || Boolean(state.cropSessionRef.current) || hasHeldEdit(),
 			limits,
 			documents: cloudDocument,
+			readOnly: readOnlyRec,
 			translate: t,
 			notify: compatToastsState.notify,
 			onLiveStatus,
@@ -1634,17 +1635,19 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 				format: PptxSaveFormat,
 				reason: DocumentSaveReason = 'saveAs',
 			): Promise<boolean> => {
+				const deck = deckReplacement.saveStarted();
 				try {
 					await whenDeckLoaded();
 				} catch (loadError) {
 					onSaveErrorRef.current(loadError);
 					return false;
 				}
+				if (!deck.isOpen()) return false;
 				const revision = savedPresentationRevision(changeSourcesRef.current());
 				// A failed save (or host storage rejection) must not discard the recovery copy, and
 				// leaves the document unsaved. So does an edit while the save was in flight.
 				const isSaved = await rawExportHandlers.handleSaveAsFormat(format, reason, {
-					deck: deckReplacement,
+					deck,
 					isEdited: () => !isCleanAfterSave(revision, changeSourcesRef.current()),
 					saved: () => {
 						markSavedRef.current();

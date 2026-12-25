@@ -1,5 +1,5 @@
 import type { DocumentStorage, LiveStatus, PowerPointViewerAPI } from 'ooxml-ui/pptx';
-import type { PptxHandler } from 'pptx-viewer-core';
+import type { createModifyVerifier, PptxHandler } from 'pptx-viewer-core';
 
 export interface LiveChangesMountOptions {
 	content: Uint8Array;
@@ -15,6 +15,8 @@ export interface LiveChangesViewer {
 	api(): PowerPointViewerAPI | null | undefined;
 	/** The element that holds the viewer. */
 	root: ParentNode;
+	/** The host passes these from now on. */
+	update(options: Partial<LiveChangesMountOptions>): void | Promise<void>;
 	unmount(): void | Promise<void>;
 }
 
@@ -24,4 +26,6 @@ export function describeLiveChanges(input: {
 	/** A turn of the event loop, with what the framework has to do in it. */
 	settle(): Promise<void>;
 	Handler: typeof PptxHandler;
+	JSZip: { loadAsync(bytes: Uint8Array): Promise<unknown> };
+	createModifyVerifier: typeof createModifyVerifier;
 }): void;

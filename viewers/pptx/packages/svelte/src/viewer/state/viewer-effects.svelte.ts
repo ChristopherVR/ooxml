@@ -99,8 +99,11 @@ export function useViewerEffects(deps: ViewerEffectsDeps): void {
 		}
 	});
 
+	// Another prop of the host's state object (its `storage`) is no new source: a derived value
+	// only tells of another one, so the deck is not read again and its edits stay.
+	const source = $derived(deps.getSource());
 	$effect(() => {
-		const raw = deps.getSource();
+		const raw = source;
 		if (raw) {
 			// untrack: load()'s synchronous prefix reads loader state (e.g. the
 			// previous handler); without this the effect would re-run, and

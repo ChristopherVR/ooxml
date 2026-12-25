@@ -75,8 +75,10 @@ function titleBar(root) {
 
 /** The first control whose text is, or for a template has, that of `key`; a key shows as itself. */
 function control(root, selector, key) {
-	const found = [...root.querySelectorAll(selector)].find(({ textContent }) =>
-		[translationsEn[key], key].some((text) => textContent.includes(text)),
+	const found = [...root.querySelectorAll(selector)].find((element) =>
+		[translationsEn[key], key].some(
+			(text) => element.textContent.includes(text) || element.getAttribute('aria-label') === text,
+		),
 	);
 	if (!found) throw new Error(`No control for ${key}`);
 	return found;
@@ -91,7 +93,7 @@ function pickNext(bytes) {
 	});
 }
 
-export function describeLiveChanges({ mount, settle, Handler }) {
+export function describeLiveChanges({ mount, settle, Handler, JSZip, createModifyVerifier }) {
 	let open;
 	let last;
 	const until = async (check, what) => {
@@ -106,8 +108,8 @@ export function describeLiveChanges({ mount, settle, Handler }) {
 		await run(open.api());
 		await settle();
 	};
-	async function start({ isLive = true, canEdit = true } = {}) {
-		const bytes = await deck(Handler);
+	async function start({ isLive = true, canEdit = true, change = (bytes) => bytes, slow } = {}) {
+		const bytes = await change(await deck(Handler));
 		const file = sharedFile('Deck.pptx', 'pptx', bytes, { isLive });
 		const statuses = [];
 		last = undefined;
@@ -117,7 +119,16 @@ export function describeLiveChanges({ mount, settle, Handler }) {
 			// The host keeps no recovery copies; live changes do not depend on them.
 			autosave: false,
 			canEdit,
-			storage: file.opened.storage,
+			storage: slow
+				? {
+						...file.opened.storage,
+						async save(...args) {
+							const result = await file.opened.storage.save(...args);
+							await slow;
+							return result;
+						},
+					}
+				: file.opened.storage,
 			onLiveStatus: (status) => statuses.push((last = status)),
 		});
 		await until(() => open.api()?.getSlideCount() === 3, 'the deck');
@@ -132,6 +143,17 @@ export function describeLiveChanges({ mount, settle, Handler }) {
 		control(open.root, '[data-pptx-backstage-nav-item]', 'pptx.backstage.nav.open').click();
 		await settle();
 		control(open.root, 'button', 'pptx.backstage.browseDevice').click();
+	};
+	/** Whether Save As offers a macro-enabled presentation. */
+	const offersMacros = async () => {
+		ribbonTabButtons(open.root)[0].click();
+		await settle();
+		control(open.root, '[data-pptx-backstage-nav-item]', 'pptx.backstage.nav.saveAs').click();
+		await settle();
+		const isOffered = /pptm/iu.test(open.root.textContent);
+		control(open.root, 'button', 'pptx.backstage.back').click();
+		await settle();
+		return isOffered;
 	};
 	const createNew = async () => {
 		ribbonTabButtons(open.root)[0].click();
@@ -275,6 +297,135 @@ export function describeLiveChanges({ mount, settle, Handler }) {
 				['Picked 1', 'Body 1'],
 				['Theirs', 'Body 2'],
 			]);
+		}, 40_000);
+
+		it('says nothing of a slow save to the file that was picked since', async () => {
+			let finish;
+			const { file } = await start({ slow: new Promise((resolve) => (finish = resolve)) });
+			await move(50);
+			save();
+			await until(() => file.saves() === 1, 'File > Save');
+			const stored = file.stored();
+			await openDevice(await deck(Handler, 2, 'Picked'));
+			await until(() => document.querySelector('office-ui-message-dialog'), 'the question');
+			document
+				.querySelector('office-ui-message-dialog')
+				.shadowRoot.querySelector('.actions button:not(.cancel)')
+				.click();
+			await until(() => open.api().getSlideCount() === 2, 'the picked file');
+			finish();
+			await settle();
+			await move(111);
+			await pause();
+			expect(open.api().isDirty()).toBe(true);
+			expect(file.stored()).toBe(stored);
+			expect(file.followers()).toBe(0);
+		}, 40_000);
+
+		it('never stores the open file in the next one, set before its content', async () => {
+			const { file } = await start();
+			const bytes = await deck(Handler, 2, 'Next');
+			const next = sharedFile('Next.pptx', 'pptx', bytes, { isLive: true });
+			await act(() => open.update({ storage: next.opened.storage, fileName: 'Next.pptx' }));
+			await move(111);
+			await pause();
+			expect(open.api().isDirty()).toBe(true);
+			expect([file.saves(), next.saves()]).toEqual([0, 0]);
+			expect([file.followers(), next.followers()]).toEqual([0, 0]);
+
+			await act(() => open.update({ content: bytes }));
+			await until(() => open.api().getSlideCount() === 2, 'the next file');
+			await until(() => next.followers() === 1, 'the live changes of the next file');
+			await move(222);
+			await until(() => next.saves() === 1, 'the save of the next file');
+			expect(await storedTexts(Handler, next.stored())).toEqual([
+				['Next 1', 'Body 1'],
+				['Next 2', 'Body 2'],
+			]);
+			expect(file.saves()).toBe(0);
+		}, 40_000);
+
+		it('takes over the macros and the write protection of their version', async () => {
+			const protect = async (bytes, password) => {
+				const handler = new Handler();
+				const { slides } = await handler.load(bytes.slice().buffer);
+				const modifyVerifier = await createModifyVerifier(password, { spinCount: 10 });
+				const next = await handler.save(slides, { modifyVerifier });
+				handler.dispose();
+				return next;
+			};
+			const { file, received } = await start({ change: (bytes) => protect(bytes, 'old') });
+			expect(await offersMacros()).toBe(false);
+			const zip = await JSZip.loadAsync(await protect(file.stored(), 'new'));
+			const rels = 'ppt/_rels/presentation.xml.rels';
+			const macros =
+				'<Relationship Id="rIdMacros" Type="http://schemas.microsoft.com/office/2006/relationships/vbaProject" Target="vbaProject.bin"/>';
+			const relationships = await zip.file(rels).async('string');
+			zip.file(rels, relationships.replace('</Relationships>', `${macros}</Relationships>`));
+			const types = await zip.file('[Content_Types].xml').async('string');
+			zip.file(
+				'[Content_Types].xml',
+				types
+					.replace(
+						'application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml',
+						'application/vnd.ms-powerpoint.presentation.macroEnabled.main+xml',
+					)
+					.replace(
+						'</Types>',
+						'<Override PartName="/ppt/vbaProject.bin" ContentType="application/vnd.ms-office.vbaProject"/></Types>',
+					),
+			);
+			zip.file('ppt/vbaProject.bin', new Uint8Array([1, 2, 3]));
+			file.changeRemotely(await zip.generateAsync({ type: 'uint8array' }));
+			await until(() => received() === 1, 'their version');
+			expect(await offersMacros()).toBe(true);
+			const banner = () => open.root.querySelector('pptx-ui-read-only-banner');
+			const ask = (detail) =>
+				banner().dispatchEvent(new CustomEvent('read-only-request', { detail }));
+			ask({ id: 'editAnyway' });
+			await settle();
+			ask({ id: 'submitPassword', password: 'old' });
+			await pause();
+			expect(banner()?.hidden).toBe(false);
+			ask({ id: 'submitPassword', password: 'new' });
+			await until(() => !banner() || banner().hidden, 'the new password');
+		}, 40_000);
+
+		it('waits while a picture is cropped', async () => {
+			const { file, received } = await start({
+				change: (bytes) =>
+					changedBy(Handler, bytes, (slides) => {
+						slides[0].elements.push({
+							id: 'picture',
+							type: 'image',
+							x: 500,
+							y: 100,
+							width: 80,
+							height: 80,
+							imageData: PICTURE,
+						});
+						return slides;
+					}),
+			});
+			const tab = () =>
+				ribbonTabButtons(open.root).find((button) =>
+					button.matches('[data-ribbon-contextual-tab="pictureFormat"]'),
+				);
+			const crop = () => open.root.querySelector('[data-pptx-ribbon-control="crop"]');
+			await act((api) => api.selectElements([api.getElements(0)[2].id]));
+			await until(tab, 'the tab');
+			tab().click();
+			await until(crop, 'the command');
+			crop().click();
+			const overlay = () => open.root.querySelector('[data-pptx-crop-overlay="true"]');
+			await until(overlay, 'the crop');
+			await remotely(file, write(1, 0, 'Theirs'));
+			await pause();
+			expect(received()).toBe(0);
+			expect(overlay()).not.toBeNull();
+			overlay().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+			await until(() => received() === 1, 'their version');
+			expect(texts(open.api().getSlides())[1][0]).toBe('Theirs');
 		}, 40_000);
 
 		it('leaves the stored file alone while a new presentation is open, until File > Save', async () => {

@@ -1,5 +1,6 @@
 // Test-only: the smallest binding there can be, on the shared controllers, with a file that others
 // can change.
+import type { DocumentStorage } from 'ooxml-core/embedding';
 import { PptxHandler } from 'ooxml-core/pptx';
 import type { PptxElement, PptxSlide } from 'ooxml-core/pptx';
 import { cloneSlide, cloneTemplateElementsBySlideId } from 'ooxml-core/pptx/editor/render/clone';
@@ -97,15 +98,18 @@ export async function liveEditor(bytes: Uint8Array, options: LiveEditorOptions =
 		loads: 0,
 		installs: 0,
 	};
+	/** What the host passes. */
+	let host: { storage?: DocumentStorage | undefined; fileName?: string | undefined } = isHosts
+		? { storage: file.opened.storage, fileName: name }
+		: {};
 	const view = () => {
 		const { file: open, created } = cloud.getSnapshot();
-		const host = {
-			storage: isHosts ? file.opened.storage : undefined,
-			canEdit,
-			fileName: isHosts ? name : undefined,
-			filePath: undefined,
-		};
-		return resolveCloudDocumentView(open, host, created);
+		const { storage, fileName } = host;
+		return resolveCloudDocumentView(
+			open,
+			{ storage, canEdit, fileName, filePath: undefined },
+			created,
+		);
 	};
 	const serialize = () =>
 		handler!.save(buildSaveSlides(fields.slides, fields.templates as Record<string, PptxElement[]>));
@@ -240,18 +244,34 @@ export async function liveEditor(bytes: Uint8Array, options: LiveEditorOptions =
 			Object.assign(state, next);
 			live.sync();
 		},
-		/** File > Save. */
-		async save() {
+		setHost(next: typeof host) {
+			host = next;
+			live.sync();
+		},
+		/** File > Save; `during` runs when the file is stored, and nobody knows of it yet. */
+		async save(during?: () => unknown) {
 			const { storage, fileName } = view();
 			const saving = fields;
+			const deck = replacement.saveStarted();
 			return deliverPresentationResult({
-				storage,
+				storage:
+					storage && during
+						? Object.create(storage, {
+								save: {
+									value: async (...args: Parameters<DocumentStorage['save']>) => {
+										const result = await storage.save(...args);
+										await during();
+										return result;
+									},
+								},
+							})
+						: storage,
 				bytes: await serialize(),
 				format: 'pptx',
 				fileName: fileName ?? 'presentation.pptx',
 				sourceName: fileName,
 				reason: 'save',
-				open: { deck: replacement, isEdited: () => fields !== saving, saved },
+				open: { deck, isEdited: () => fields !== saving, saved },
 			});
 		},
 		close() {

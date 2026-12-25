@@ -61,7 +61,7 @@ export function buildRibbonPropsState(input: UseRibbonPropsInput) {
 		customShows: input.customShows.value,
 		activeCustomShowId: input.activeCustomShowId.value,
 		isCurrentSlideInActiveShow: input.isCurrentSlideInActiveShow.value,
-		hasMacros: false,
+		hasMacros: input.hasMacros.value,
 		isThemeEditorOpen: input.themeEditorOpen.value,
 		isThemeGalleryOpen: input.themeGalleryOpen.value,
 		isCommentsPanelOpen: input.showComments.value,

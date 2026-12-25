@@ -89,6 +89,7 @@ function setup() {
 	return {
 		file,
 		deck,
+		documents,
 		saved,
 		view,
 		edit,
@@ -106,7 +107,7 @@ function setup() {
 				fileName: fileName!,
 				sourceName: fileName,
 				reason: 'save',
-				open: { deck: replacement, isEdited: () => deck.text !== text, saved },
+				open: { deck: replacement.saveStarted(), isEdited: () => deck.text !== text, saved },
 			});
 		},
 	};
@@ -124,6 +125,53 @@ it('shows the edits of others at the same slide, saved', async () => {
 	await save();
 	expect(decode(file.stored())).toBe('mine|two|agreed');
 	expect(notice()).toBeNull();
+});
+
+/** File > Open > this device, with the user's leave, while the save is still on its way. */
+const pick = ({ documents, deck }: ReturnType<typeof setup>) => {
+	documents.clear();
+	Object.assign(deck, { text: 'picked', dirty: false });
+};
+it.each([
+	['a stored file', 'one|two|three', 'mine|two|three'],
+	['a combined file', 'one|two|theirs', 'mine|two|theirs'],
+])('says nothing of %s to a presentation opened since', async (_, remote, stored) => {
+	const at = setup();
+	at.edit('mine|two|three');
+	at.file.changeRemotely(encode(remote));
+	expect(await at.save(() => pick(at))).toMatchObject({ fileName: 'Deck.pptx' });
+	expect(decode(at.file.stored())).toBe(stored);
+	expect(at.deck).toMatchObject({ text: 'picked', slide: 2 });
+	expect(at.documents.isPicked()).toBe(true);
+	expect(at.saved).not.toHaveBeenCalled();
+	expect(at.notice()).toBeNull();
+});
+
+it('never opens the latest version of a file in place of another', async () => {
+	const at = setup();
+	at.edit('one|mine|three');
+	at.file.changeRemotely(encode('one|theirs|three'));
+	const saving = at.save(() => pick(at)).catch((error: unknown) => error);
+	const first = await conflictDialog(document);
+	first.click('[data-action="latest"]');
+	await vi.waitFor(async () => {
+		const { root: again } = await conflictDialog(document);
+		expect(again.querySelector('[role="alert"]')!.textContent).not.toBe('');
+	});
+	(await conflictDialog(document)).click('.cancel');
+	expect(isSaveCancelled(await saving)).toBe(true);
+	expect(at.deck.text).toBe('picked');
+	expect(at.documents.isPicked()).toBe(true);
+});
+
+it('leaves the name of a cloud file opened since', async () => {
+	const at = setup();
+	at.edit('mine|two|three');
+	const other = sharedFile('Other.pptx', 'pptx', encode('a|b|c'));
+	await at.save(() => at.documents.open(other.opened));
+	expect(at.view()).toMatchObject({ fileName: 'Other.pptx' });
+	expect(at.view().storage).toBe(other.opened.storage);
+	expect(at.saved).not.toHaveBeenCalled();
 });
 
 it.each([

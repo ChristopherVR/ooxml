@@ -25,6 +25,7 @@ import { useController } from './useController';
 import type { EditorHistoryResult } from './useEditorHistory';
 import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
 import type { UseLoadContentResult } from './useLoadContent';
+import type { UseReadOnlyRecommendationStateResult } from './useReadOnlyRecommendationState';
 import type { ViewerState } from './useViewerState';
 
 type HostRef = RefObject<LiveDocumentHost | null>;
@@ -91,12 +92,16 @@ export interface UseLiveDocumentInput {
 	isBusy: () => boolean;
 	limits: PptxLoadLimits | undefined;
 	documents: CloudDocumentController;
+	readOnly: Pick<UseReadOnlyRecommendationStateResult, 'modifyVerifier' | 'setModifyVerifier'>;
 	translate: (key: string) => string;
 	notify: LiveDocumentHost['notify'];
 	onLiveStatus: ((status: LiveStatus) => void) | undefined;
 }
 
-function openFields(state: ViewerState): OpenDeckFields {
+function openFields({
+	state,
+	readOnly,
+}: Pick<UseLiveDocumentInput, 'readOnly' | 'state'>): OpenDeckFields {
 	return {
 		// Ahead of the render while an edit waits for it.
 		slides: state.slidesRef.current,
@@ -125,6 +130,7 @@ function openFields(state: ViewerState): OpenDeckFields {
 		embeddedFonts: state.embeddedFonts,
 		hasMacros: state.hasMacros,
 		signatures: state.signatures,
+		modifyVerifier: readOnly.modifyVerifier,
 		modernCommentAuthors: state.modernCommentAuthors,
 	};
 }
@@ -178,7 +184,7 @@ export function useLiveDocument(input: UseLiveDocumentInput): TitleBarLiveView |
 		hostRef.current = {
 			root: () => state.containerRef.current,
 			handler: () => handlerRef.current,
-			fields: () => openFields(state),
+			fields: () => openFields(input),
 			sources: () => [...input.getChangeSources(), state.slideSizeEmu, history.getEditNonce()],
 			mediaUrls: () => state.mediaDataUrls,
 			rewriteHistory: (map) =>
@@ -205,7 +211,10 @@ export function useLiveDocument(input: UseLiveDocumentInput): TitleBarLiveView |
 								handoutMaster: fields.handoutMaster,
 							},
 						},
-						() => installFields(state, update),
+						() => {
+							installFields(state, update);
+							input.readOnly.setModifyVerifier(fields.modifyVerifier);
+						},
 					),
 				);
 			},

@@ -126,6 +126,7 @@ export interface UseViewerRibbonPropsOptions {
 	deck: RibbonDeckInput;
 	/** Families the deck embeds, offered as their own font-dropdown group. */
 	embeddedFontFamilies: ComputedRef<string[]>;
+	hasMacros: Ref<boolean>;
 	/** Families registered this session via File > Options > Fonts. */
 	customFontFamilies: Ref<string[]>;
 	ui: UseRibbonUiStateResult;
@@ -199,6 +200,7 @@ export function useViewerRibbonProps(o: UseViewerRibbonPropsOptions): ComputedRe
 		overflowOpen: o.ui.overflowOpen,
 		layoutOptions: o.deck.layoutOptions,
 		embeddedFontFamilies: o.embeddedFontFamilies,
+		hasMacros: o.hasMacros,
 		customFontFamilies: o.customFontFamilies,
 		theme: o.deck.theme,
 		customShows: o.deck.customShows,
