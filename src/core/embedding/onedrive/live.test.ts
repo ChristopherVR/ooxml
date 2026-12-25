@@ -206,7 +206,7 @@ describe('noticing changes', () => {
 		socket.accept();
 		expect(socket.sent).toEqual(['40/abc/callback,']);
 		expect(file.connection()).toBe('push');
-		await settle(1_000);
+		await settle(2_500);
 		file.drive.changeRemotely(encode({ a: 0, b: 1 }));
 		// A save makes several; more of them must not put the question off.
 		for (let index = 0; index < 5; index++) {
@@ -222,6 +222,38 @@ describe('noticing changes', () => {
 		expect(file.asked() - asked).toBeLessThanOrEqual(1);
 		stop();
 		expect(socket.isClosed).toBe(true);
+	});
+
+	it('never asks more than once in two seconds, however often it is notified', async () => {
+		const file = await open();
+		await file.watch();
+		await vi.waitFor(() => expect(sockets).toHaveLength(1));
+		sockets[0]!.accept();
+		await settle(2_500);
+		const asked = file.asked();
+		for (let index = 0; index < 150; index++) {
+			if (index % 100 === 0) sockets[0]!.say('2');
+			sockets[0]!.notify();
+			await settle(200);
+		}
+		expect(file.asked() - asked).toBeGreaterThan(10);
+		expect(file.asked() - asked).toBeLessThanOrEqual(16);
+	});
+
+	it('loses no notification that comes while it asks', async () => {
+		const file = await open();
+		await file.watch();
+		await vi.waitFor(() => expect(sockets).toHaveLength(1));
+		sockets[0]!.accept();
+		await settle(2_500);
+		file.drive.setDelay(500);
+		const asked = file.asked();
+		sockets[0]!.notify();
+		await vi.waitFor(() => expect(file.asked()).toBe(asked + 1));
+		file.drive.changeRemotely(encode({ a: 0, b: 1 }));
+		sockets[0]!.notify();
+		await settle(3_500);
+		expect(file.news()).toBe(1);
 	});
 
 	it('sends no token and no document content to the notification service', async () => {

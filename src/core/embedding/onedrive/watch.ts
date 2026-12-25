@@ -16,6 +16,8 @@ const HIDDEN_MS = 120_000;
 const MAX_WAIT_MS = 300_000;
 /** Several notifications come for one save. */
 const SETTLE_MS = 400;
+/** The least time between two checks, however often a busy drive tells of changes. */
+const MIN_GAP_MS = 2_000;
 /** After this many connections that never worked, the drive is only asked. */
 const MAX_REFUSALS = 4;
 
@@ -41,6 +43,7 @@ export function watchDrive(watch: DriveWatch): () => void {
 	let refusals = 0;
 	/** Graph asked to be left alone until then. */
 	let quietUntil = 0;
+	let lastCheck = 0;
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let subscribeTimer: ReturnType<typeof setTimeout> | undefined;
 	let disconnect: (() => void) | undefined;
@@ -54,12 +57,17 @@ export function watchDrive(watch: DriveWatch): () => void {
 		isSoon = false;
 		const usual = isPushed ? SAFEGUARD_MS : isHidden() ? HIDDEN_MS : interval;
 		const wait = delay ?? (failures ? backOff(failures) : usual * (0.9 + Math.random() * 0.2));
-		timer = setTimeout(() => void check(), Math.max(wait, quietUntil - Date.now()));
+		timer = setTimeout(
+			() => void check(),
+			Math.max(wait, Math.max(quietUntil, lastCheck + MIN_GAP_MS) - Date.now()),
+		);
 	}
-	function soon(): void {
-		if (isSoon) return;
+	function again(): void {
 		next(SETTLE_MS);
 		isSoon = true;
+	}
+	function soon(): void {
+		if (!isSoon) again();
 	}
 	async function check(): Promise<void> {
 		isSoon = false;
@@ -69,6 +77,7 @@ export function watchDrive(watch: DriveWatch): () => void {
 		}
 		isChecking = true;
 		isDue = false;
+		lastCheck = Date.now();
 		const before = failures;
 		try {
 			await watch.check();
@@ -81,7 +90,8 @@ export function watchDrive(watch: DriveWatch): () => void {
 		}
 		if (isStopped) return;
 		if (!before !== !failures) report();
-		if (isDue && !failures) soon();
+		// Something changed meanwhile, which this check may not have seen.
+		if ((isDue || isSoon) && !failures) again();
 		else next();
 	}
 	function rest(error: unknown): void {

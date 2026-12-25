@@ -21,6 +21,10 @@ export interface LiveSession<F extends VersionedFile> {
 	refresh(file: F): void;
 	/** `next` is what the editor's content is based on from now on. */
 	adopt(next: StoredDocument<F>): void;
+	/** Takes `remote` as the base when it is a save of this session that was never answered. */
+	recall(remote: StoredDocument<F>): boolean;
+	/** A save was never answered, so a newer version may have it and more. */
+	isUnsure(): boolean;
 	merge(
 		value: StorageConflict<F>,
 		merge: StorageMerger | undefined,
@@ -59,6 +63,7 @@ export function createLiveSource<F extends VersionedFile>(
 	): Promise<DocumentLiveVersion | undefined> {
 		const remote = clone(await newest(signal));
 		signal?.throwIfAborted();
+		session.recall(remote);
 		const { base, acknowledged } = session.state();
 		const local = bytes ?? acknowledged;
 		const conflict: StorageConflict<F> = {
@@ -77,7 +82,7 @@ export function createLiveSource<F extends VersionedFile>(
 			return undefined;
 		}
 		const combined =
-			equal(local, acknowledged) || equal(local, remote.bytes)
+			(equal(local, acknowledged) && !session.isUnsure()) || equal(local, remote.bytes)
 				? remote.bytes.slice()
 				: await session.merge(conflict, merge, signal);
 		return {

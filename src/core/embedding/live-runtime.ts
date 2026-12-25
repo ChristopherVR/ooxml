@@ -4,4 +4,5 @@
  * their fields here, not with `instanceof`.
  */
 export { createLiveSource } from './storage-live';
+export { mergeUnanswered } from './unanswered-saves';
 export { watchDrive } from './onedrive/watch';

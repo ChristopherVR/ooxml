@@ -120,6 +120,11 @@ export interface StorageSessionOptions<F extends VersionedFile> {
 	 * `watch`, `latest` and `sameContent`. Default false: it sends requests of its own.
 	 */
 	live?: boolean;
+	/**
+	 * What an earlier session tried to save without hearing back: when the newest version turns out
+	 * to be these bytes, it is that save and not the edit of somebody else.
+	 */
+	unanswered?: Uint8Array;
 	/** Override when file metadata contains nested mutable values. Defaults to structuredClone. */
 	cloneFile?: (file: F) => F;
 }

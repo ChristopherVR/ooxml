@@ -17,7 +17,13 @@ export function createTestDrive(options: { bytes: Uint8Array; name?: string; omi
 		parentReference: { driveId: 'drive', id: 'parent' }, file: {}, webUrl: shareUrl,
 		'@microsoft.graph.downloadUrl': `https://transfer.test/download/${item.id}` });
 	const requests: Array<{ url: string; init: RequestInit | undefined }> = [];
+	let delay = 0;
 	const fetch: typeof globalThis.fetch = async (input, init) => {
+		const response = await answer(input, init);
+		if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+		return response;
+	};
+	const answer: typeof globalThis.fetch = async (input, init) => {
 		init?.signal?.throwIfAborted();
 		const url = String(input); requests.push({ url, init });
 		if (failure) return failure.clone();
@@ -79,6 +85,8 @@ export function createTestDrive(options: { bytes: Uint8Array; name?: string; omi
 		setLocked(value: boolean) { locked = value; },
 		/** Every request is answered with this, until it is undefined again. */
 		failWith(response: Response | undefined) { failure = response; },
+		/** Answers arrive this much later, with what was true when they were asked. */
+		setDelay(ms: number) { delay = ms; },
 		setAccess(value: 'read' | 'write') { access = value; },
 		getBytes(id = first.id) { return items.get(id)!.bytes.slice(); },
 	};

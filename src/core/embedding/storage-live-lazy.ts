@@ -5,13 +5,15 @@ import type { VersionedFile } from './versioned-storage';
 /** Until live changes are asked for again when their code could not be loaded. */
 const RETRY_MS = 30_000;
 
+export const loadLiveRuntime = () => import('#live-runtime');
+
 /** Live changes are off for most hosts, so their code loads when they are first used. */
 export function lazyLiveSource<F extends VersionedFile>(
 	session: LiveSession<F>,
 ): DocumentLiveSource {
 	let loading: Promise<DocumentLiveSource> | undefined;
 	const load = () =>
-		(loading ??= import('#live-runtime').then(
+		(loading ??= loadLiveRuntime().then(
 			({ createLiveSource }) => createLiveSource(session),
 			(error: unknown) => {
 				loading = undefined;
