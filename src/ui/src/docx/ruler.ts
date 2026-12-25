@@ -158,6 +158,109 @@ export function createRuler(onChange?: (change: RulerChange) => void): HTMLEleme
 	return ruler;
 }
 
+/** Everything the vertical ruler draws, in CSS pixels at 100% zoom (96 per inch). */
+export interface VerticalRulerGeometry {
+	pageHeight: number;
+	marginTop: number;
+	marginBottom: number;
+}
+
+export type VerticalRulerMarker = 'margin-top' | 'margin-bottom';
+
+export interface VerticalRulerChange {
+	marginTopInches?: number;
+	marginBottomInches?: number;
+}
+
+/** The top or bottom page margin a vertical marker dragged to `y` (px from page top) changes. */
+export function verticalMarkerChange(
+	marker: VerticalRulerMarker,
+	y: number,
+	geometry: VerticalRulerGeometry,
+): VerticalRulerChange {
+	const snap = (px: number) => Math.round(px / SNAP_PX) * SNAP_PX;
+	const inches = (px: number) => Math.round((px / PX_PER_INCH) * 1000) / 1000;
+	if (marker === 'margin-top') {
+		const max = Math.max(0, geometry.pageHeight - geometry.marginBottom - MIN_BODY_WIDTH);
+		const margin = Math.min(Math.max(snap(y), 0), max);
+		return { marginTopInches: inches(margin) };
+	}
+	const max = Math.max(0, geometry.pageHeight - geometry.marginTop - MIN_BODY_WIDTH);
+	const margin = Math.min(Math.max(snap(geometry.pageHeight - y), 0), max);
+	return { marginBottomInches: inches(margin) };
+}
+
+const verticalGeometries = new WeakMap<HTMLElement, VerticalRulerGeometry>();
+
+function paintVerticalMarkers(ruler: RulerElement, geometry: VerticalRulerGeometry): void {
+	ruler.markers = [
+		{ name: 'margin-top', position: geometry.marginTop, edge: 'margin' },
+		{
+			name: 'margin-bottom',
+			position: geometry.pageHeight - geometry.marginBottom,
+			edge: 'margin',
+		},
+	];
+}
+
+/**
+ * Word's vertical ruler in Print Layout, on the shared `office-ui-ruler` (`orientation="vertical"`):
+ * inch ticks counted from the top margin, top and bottom margins shaded, and draggable top and
+ * bottom margin edges snapped to sixteenths of an inch.
+ */
+export function createVerticalRuler(onChange?: (change: VerticalRulerChange) => void): HTMLElement {
+	defineRuler();
+	const ruler = document.createElement('office-ui-ruler') as RulerElement & { orientation: string };
+	ruler.orientation = 'vertical';
+	ruler.className = 'dve-vertical-ruler';
+	ruler.label = 'Vertical ruler';
+	ruler.labelsWithinMargins = true;
+	const detail = (event: Event) => (event as CustomEvent<RulerMarkerEventDetail>).detail;
+	const marker = (event: Event) => detail(event).name as VerticalRulerMarker;
+	ruler.addEventListener('ruler-marker-move', (event) => {
+		const geometry = verticalGeometries.get(ruler);
+		if (!geometry) return;
+		const preview = verticalMarkerChange(marker(event), detail(event).position, geometry);
+		const next: VerticalRulerGeometry = {
+			pageHeight: geometry.pageHeight,
+			marginTop:
+				preview.marginTopInches !== undefined
+					? preview.marginTopInches * PX_PER_INCH
+					: geometry.marginTop,
+			marginBottom:
+				preview.marginBottomInches !== undefined
+					? preview.marginBottomInches * PX_PER_INCH
+					: geometry.marginBottom,
+		};
+		ruler.origin = next.marginTop;
+		ruler.marginStart = next.marginTop;
+		ruler.marginEnd = next.marginBottom;
+		paintVerticalMarkers(ruler, next);
+	});
+	ruler.addEventListener('ruler-marker-commit', (event) => {
+		const geometry = verticalGeometries.get(ruler);
+		if (geometry) onChange?.(verticalMarkerChange(marker(event), detail(event).position, geometry));
+	});
+	ruler.addEventListener('ruler-marker-cancel', () => onChange?.({}));
+	return ruler;
+}
+
+/** Positions the vertical ruler's parts for `geometry`; `zoom` matches the page's CSS zoom. */
+export function updateVerticalRuler(
+	ruler: HTMLElement,
+	geometry: VerticalRulerGeometry,
+	zoom: number,
+): void {
+	const element = ruler as RulerElement;
+	verticalGeometries.set(ruler, geometry);
+	element.extent = geometry.pageHeight;
+	element.zoom = zoom;
+	element.origin = geometry.marginTop;
+	element.marginStart = geometry.marginTop;
+	element.marginEnd = geometry.marginBottom;
+	paintVerticalMarkers(element, geometry);
+}
+
 /** Positions the ruler's parts for `geometry`; `zoom` matches the page's CSS zoom. */
 export function updateRuler(ruler: HTMLElement, geometry: RulerGeometry, zoom: number): void {
 	const element = ruler as RulerElement;

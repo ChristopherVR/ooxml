@@ -3,7 +3,7 @@ import { pageAnchorPlugin } from './page-anchor-plugin';
 import { openShapePicker } from './shape-picker';
 import { closeRibbonPopover, openListPopover } from './ribbon-popover';
 import { applyParagraphFormat } from './paragraph-format';
-import { createRuler } from './ruler';
+import { createRuler, createVerticalRuler } from './ruler';
 import { syncRuler, watchRulerSurface, type PrintedPageLookup } from './ruler-sync';
 import { keymap } from 'prosemirror-keymap';
 import { INSERT_LINK_BINDING } from './binding-labels';
@@ -131,8 +131,13 @@ export interface InsertControllerHost {
 	printedPages?(): PrintedPages | undefined;
 	/** Where Print Layout drew a paragraph, while its pages are what is on screen, for the ruler. */
 	printedPage?(): { pageOf: PrintedPageLookup; section?: number } | undefined;
-	/** Applies horizontal margin changes dragged on the ruler to the current section. */
-	applyMargins?(margins: { leftInches?: number; rightInches?: number }): void;
+	/** Applies margin changes dragged on the horizontal or vertical ruler to the current section. */
+	applyMargins?(margins: {
+		leftInches?: number;
+		rightInches?: number;
+		topInches?: number;
+		bottomInches?: number;
+	}): void;
 	/** The bytes of a media part of the document, in this session or loaded (Compress Pictures). */
 	mediaBytes?(partName: string): Uint8Array | undefined;
 	/** The whole document, for a command that also reaches headers, footers, notes and text boxes. */
@@ -621,7 +626,7 @@ export class InsertController {
 			?.setAttribute('aria-pressed', String(this.showHidden));
 	}
 
-	/** The ruler sits above the page in the canvas while View > Ruler is on. */
+	/** The ruler sits above the page (and a vertical ruler beside Print Layout pages) while View > Ruler is on. */
 	private syncRulerElement(paper: HTMLElement): void {
 		const canvas = paper.parentElement;
 		if (this.showRuler && canvas && !canvas.querySelector('.dve-ruler')) {
@@ -629,12 +634,16 @@ export class InsertController {
 				createRuler((change) => this.applyRulerChange(change)),
 				paper,
 			);
+			const vertical = createVerticalRuler((change) => this.applyVerticalRulerChange(change));
+			vertical.hidden = true;
+			canvas.insertBefore(vertical, paper);
 			this.unwatchRuler?.();
 			this.unwatchRuler = watchRulerSurface(canvas, () => this.syncRuler());
 		} else if (!this.showRuler) {
 			this.unwatchRuler?.();
 			this.unwatchRuler = undefined;
 			canvas?.querySelector('.dve-ruler')?.remove();
+			canvas?.querySelector('.dve-vertical-ruler')?.remove();
 		}
 		const frame = this.host.toolbar()?.parentElement;
 		const button = frame?.querySelector('[aria-label="Ruler"], [data-localearialabel="Ruler"]');
@@ -642,19 +651,35 @@ export class InsertController {
 		this.syncRuler();
 	}
 
-	/** Draws the ruler, if View has it on, over the page that holds the caret. */
+	/** Draws the ruler(s), if View has it on, over the page that holds the caret. */
 	syncRuler(): void {
 		const paper = this.host.paper();
 		const ruler = paper?.parentElement?.querySelector<HTMLElement>('.dve-ruler');
+		const verticalRuler =
+			paper?.parentElement?.querySelector<HTMLElement>('.dve-vertical-ruler') ?? undefined;
 		const view = this.host.view();
 		if (!paper || !ruler || !view) return;
 		syncRuler({
 			ruler,
+			verticalRuler,
 			paper,
 			view,
 			model: this.host.model(),
 			printed: this.host.printedPage?.(),
 		});
+	}
+
+	private applyVerticalRulerChange(
+		change: Parameters<NonNullable<Parameters<typeof createVerticalRuler>[0]>>[0],
+	): void {
+		if (change.marginTopInches !== undefined || change.marginBottomInches !== undefined) {
+			this.host.applyMargins?.({
+				...(change.marginTopInches !== undefined && { topInches: change.marginTopInches }),
+				...(change.marginBottomInches !== undefined && { bottomInches: change.marginBottomInches }),
+			});
+		}
+		this.syncRuler();
+		focusView(this.host.view());
 	}
 
 	private applyRulerChange(

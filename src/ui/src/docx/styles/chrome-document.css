@@ -426,6 +426,19 @@
 	outline-offset: -1px;
 	pointer-events: none;
 }
+.dve-canvas > .dve-vertical-ruler {
+	position: absolute;
+	left: 0;
+	z-index: 5;
+	width: 22px;
+	border: 0;
+	outline: 1px solid var(--line);
+	outline-offset: -1px;
+	pointer-events: none;
+}
+.dve-canvas > .dve-vertical-ruler[hidden] {
+	display: none;
+}
 /* The narrow canvas has less room above the page (document.css). */
 @media (max-width: 650px) {
 	.dve-canvas > .dve-ruler {

@@ -2,14 +2,22 @@ import type { DocumentModel } from 'ooxml-core/docx';
 import type { ResolvedPos } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import { resolvedAttrs } from './paragraph-format';
-import { updateRuler, type RulerGeometry } from './ruler';
+import {
+	updateRuler,
+	updateVerticalRuler,
+	type RulerGeometry,
+	type VerticalRulerGeometry,
+} from './ruler';
 import { tableStyleAt } from './styled-paragraphs';
 
 const px = (twips: unknown) =>
 	typeof twips === 'number' && Number.isFinite(twips) ? twips / 15 : 0;
 
-/** The page the ruler lies over: its element, and its width and margins in CSS pixels at 100%. */
-export interface RulerPage extends Pick<RulerGeometry, 'pageWidth' | 'marginLeft' | 'marginRight'> {
+/** The page the rulers lie over: its element, dimensions and margins in CSS pixels at 100%. */
+export interface RulerPage
+	extends
+		Pick<RulerGeometry, 'pageWidth' | 'marginLeft' | 'marginRight'>,
+		Partial<VerticalRulerGeometry> {
 	element: HTMLElement;
 }
 
@@ -95,11 +103,20 @@ function placeRuler(ruler: HTMLElement, page: HTMLElement, zoom: number): void {
 	[ruler.style.marginLeft, ruler.style.marginRight] = margins as [string, string];
 }
 
+function placeVerticalRuler(ruler: HTMLElement, page: HTMLElement, zoom: number): void {
+	const canvas = ruler.parentElement;
+	const box = page.getBoundingClientRect();
+	if (!canvas || !box.height) return;
+	const top = box.top - canvas.getBoundingClientRect().top - canvas.clientTop + canvas.scrollTop;
+	ruler.style.top = `${Math.round((top / zoom) * 1000) / 1000}px`;
+}
+
 /** The page each ruler lies over, kept while the layout is a moment behind the caret's paragraph. */
 const pages = new WeakMap<HTMLElement, RulerPage>();
 
 export interface RulerSource {
 	ruler: HTMLElement;
+	verticalRuler?: HTMLElement | undefined;
 	paper: HTMLElement;
 	view: EditorView;
 	model: DocumentModel;
@@ -107,8 +124,15 @@ export interface RulerSource {
 	printed?: { pageOf: PrintedPageLookup; section?: number } | undefined;
 }
 
-/** Redraws the ruler for the current selection, page and zoom. */
-export function syncRuler({ ruler, paper, view, model, printed }: RulerSource): void {
+/** Redraws the ruler(s) for the current selection, page and zoom. */
+export function syncRuler({
+	ruler,
+	verticalRuler,
+	paper,
+	view,
+	model,
+	printed,
+}: RulerSource): void {
 	const { id, offset } = caretParagraph(view.state.selection.$from);
 	const last = pages.get(ruler);
 	const page = printed
@@ -120,6 +144,23 @@ export function syncRuler({ ruler, paper, view, model, printed }: RulerSource): 
 	const zoom = Number(paper.style.getPropertyValue('--dve-zoom')) || 1;
 	updateRuler(ruler, rulerGeometry(view, model, page), zoom);
 	placeRuler(ruler, page?.element ?? paper, zoom);
+	if (verticalRuler) {
+		if (printed && page?.pageHeight) {
+			verticalRuler.hidden = false;
+			updateVerticalRuler(
+				verticalRuler,
+				{
+					pageHeight: page.pageHeight,
+					marginTop: page.marginTop ?? 0,
+					marginBottom: page.marginBottom ?? 0,
+				},
+				zoom,
+			);
+			placeVerticalRuler(verticalRuler, page.element, zoom);
+		} else {
+			verticalRuler.hidden = true;
+		}
+	}
 }
 
 /**

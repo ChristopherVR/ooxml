@@ -6,9 +6,12 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createRibbon } from './ribbon';
 import {
 	createRuler,
+	createVerticalRuler,
 	markerChange,
 	markerPositions,
 	updateRuler,
+	updateVerticalRuler,
+	verticalMarkerChange,
 	type RulerGeometry,
 } from './ruler';
 import { printedRulerPage } from './ruler-page';
@@ -161,10 +164,24 @@ describe('ruler sync', () => {
 			marginLeftPx: 96,
 			columns: [column(0, 624, 0), column(-48, 300, 1), column(300, 276, 1)],
 		};
-		const own = { pageWidth: 816, marginLeft: 96, marginRight: 96 };
+		const own = {
+			pageWidth: 816,
+			marginLeft: 96,
+			marginRight: 96,
+			pageHeight: 1056,
+			marginTop: 96,
+			marginBottom: 96,
+		};
 		expect(printedRulerPage(page)).toEqual(own);
 		expect(printedRulerPage(page, 0)).toEqual(own);
-		expect(printedRulerPage(page, 1)).toEqual({ pageWidth: 816, marginLeft: 48, marginRight: 144 });
+		expect(printedRulerPage(page, 1)).toEqual({
+			pageWidth: 816,
+			marginLeft: 48,
+			marginRight: 144,
+			pageHeight: 1056,
+			marginTop: 96,
+			marginBottom: 96,
+		});
 		expect(printedRulerPage(page, 2)).toEqual(own);
 	});
 
@@ -244,5 +261,33 @@ describe('ruler dragging', () => {
 		fire('pointerup', 144);
 		expect(changes).toEqual([{ marginLeftInches: 1.5 }]);
 		ruler.remove();
+	});
+
+	it('draws a vertical ruler in Print Layout and drags top and bottom margins', () => {
+		const vGeometry = { pageHeight: 1056, marginTop: 96, marginBottom: 96 };
+		expect(verticalMarkerChange('margin-top', 144, vGeometry)).toEqual({ marginTopInches: 1.5 });
+		expect(verticalMarkerChange('margin-top', -10, vGeometry)).toEqual({ marginTopInches: 0 });
+		expect(verticalMarkerChange('margin-top', 1000, vGeometry)).toEqual({ marginTopInches: 9.5 });
+		expect(verticalMarkerChange('margin-bottom', 1056 - 144, vGeometry)).toEqual({
+			marginBottomInches: 1.5,
+		});
+
+		const changes: unknown[] = [];
+		const vRuler = createVerticalRuler((change) => changes.push(change));
+		document.body.append(vRuler);
+		updateVerticalRuler(vRuler, vGeometry, 1);
+		expect(vRuler.getAttribute('orientation')).toBe('vertical');
+		expect(vRuler.style.height).toBe('1056px');
+		const handle = marker(vRuler, 'margin-top');
+		const fire = (type: string, clientY: number) =>
+			handle.dispatchEvent(new MouseEvent(type, { clientY, bubbles: true, button: 0 }));
+		fire('pointerdown', 96);
+		fire('pointermove', 144);
+		const startBand = vRuler.shadowRoot!.querySelector<HTMLElement>('[data-margin="start"]')!;
+		expect(startBand.style.height).toBe('144px');
+		expect(changes).toEqual([]);
+		fire('pointerup', 144);
+		expect(changes).toEqual([{ marginTopInches: 1.5 }]);
+		vRuler.remove();
 	});
 });

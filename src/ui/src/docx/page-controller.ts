@@ -143,8 +143,13 @@ export class PageController {
 		this.dispatchSections(applyPageSetup(model, currentSectionIndex(view, model), values));
 	}
 
-	/** Applies horizontal ruler margin drags to the current section as one undoable step. */
-	applyMargins(margins: { leftInches?: number; rightInches?: number }): void {
+	/** Applies ruler margin drags to the current section as one undoable step. */
+	applyMargins(margins: {
+		leftInches?: number;
+		rightInches?: number;
+		topInches?: number;
+		bottomInches?: number;
+	}): void {
 		const view = this.host.view();
 		if (!view?.editable || !this.host.canEditOutsideBody()) return;
 		const model = this.host.model();
@@ -156,6 +161,12 @@ export class PageController {
 				}),
 				...(margins.rightInches !== undefined && {
 					marginRightTwips: twips(Math.round(margins.rightInches * 1440)),
+				}),
+				...(margins.topInches !== undefined && {
+					marginTopTwips: twips(Math.round(margins.topInches * 1440)),
+				}),
+				...(margins.bottomInches !== undefined && {
+					marginBottomTwips: twips(Math.round(margins.bottomInches * 1440)),
 				}),
 			})),
 		);
