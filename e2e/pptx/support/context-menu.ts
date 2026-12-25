@@ -203,6 +203,18 @@ export async function selectTableCell(page: Page, cell: Locator): Promise<void> 
 	}
 }
 
+type Box = NonNullable<Awaited<ReturnType<Locator['boundingBox']>>>;
+
+/** The boxes of `locators`. An element that is drawn again just then has none for a moment. */
+async function laidOut(page: Page, locators: [Locator, ...Locator[]]): Promise<[Box, ...Box[]]> {
+	for (let tries = 0; tries < 50; tries += 1) {
+		const boxes = await Promise.all(locators.map((locator) => locator.boundingBox()));
+		if (boxes.every((box) => box !== null)) return boxes as [Box, ...Box[]];
+		await page.waitForTimeout(100);
+	}
+	throw new Error('cannot rubber-band across elements that are not laid out');
+}
+
 /**
  * Rubber-band a selection across `targets` by dragging over them.
  *
@@ -214,12 +226,7 @@ export async function selectTableCell(page: Page, cell: Locator): Promise<void> 
  * shape starts a move instead of a band.
  */
 export async function marqueeAcross(page: Page, stage: Locator, targets: Locator[]): Promise<void> {
-	const boxes = await Promise.all(targets.map((target) => target.boundingBox()));
-	const stageBox = await stage.boundingBox();
-	const rects = boxes.flatMap((box) => (box ? [box] : []));
-	if (!stageBox || rects.length !== targets.length) {
-		throw new Error('cannot rubber-band across elements that are not laid out');
-	}
+	const [stageBox, ...rects] = await laidOut(page, [stage, ...targets]);
 	const left = Math.min(...rects.map((rect) => rect.x));
 	const top = Math.min(...rects.map((rect) => rect.y));
 	const right = Math.max(...rects.map((rect) => rect.x + rect.width));
