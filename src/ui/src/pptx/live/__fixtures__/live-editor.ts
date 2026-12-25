@@ -281,3 +281,7 @@ export async function liveEditor(bytes: Uint8Array, options: LiveEditorOptions =
 		},
 	};
 }
+
+// The code that combines two versions loads on first use. Loaded here, a slow machine cannot
+// still be loading it when a test that holds the clock has given up waiting.
+await Promise.all([import('ooxml-core/opc/merge-packages'), import('ooxml-core/pptx/merge-format')]);
