@@ -66,6 +66,7 @@ function setup(more: Partial<LiveDocumentHost> = {}) {
 	const document = createLiveDocument(host);
 	return {
 		shared,
+		host,
 		editor,
 		states,
 		shown,
@@ -258,6 +259,97 @@ it('does nothing after it was stopped', async () => {
 	expect(shared.followers()).toBe(0);
 	expect(editor.content).toEqual({ a: 1, b: 0 });
 	expect(states).toHaveLength(length);
+});
+
+it('is never up to date while there are unsaved edits, even where only the user can save', async () => {
+	const { shared, edit, editor, document, states } = setup({ canSave: () => false });
+	edit({ a: 1 });
+	states.length = 0;
+	shared.changeRemotely(encode({ a: 0, b: 2 }));
+	await pass(5_000);
+	expect(editor).toMatchObject({ content: { a: 1, b: 2 }, dirty: true });
+	expect(states).not.toContain('live');
+	expect(document.status.state).toBe('pending');
+	// The user saved, and the editor says so.
+	editor.dirty = false;
+	document.refresh();
+	expect(document.status.state).toBe('live');
+});
+
+it('saves for somebody who types on while every version comes too late', async () => {
+	const { shared, edit, host, stored } = setup();
+	const { pull } = host.live;
+	vi.spyOn(host.live, 'pull').mockImplementation(async (...input) => {
+		await new Promise((resolve) => setTimeout(resolve, 900));
+		return pull(...input);
+	});
+	const pulls = () => vi.mocked(host.live.pull).mock.calls.length;
+	for (let index = 0; index < 100; index++) {
+		if (index % 10 === 0) shared.changeRemotely(encode({ ...stored(), b: index }));
+		edit({ a: index });
+		await pass(1_200);
+	}
+	expect(shared.saves()).toBeGreaterThanOrEqual(5);
+	expect(pulls()).toBeLessThan(60);
+});
+
+it('leaves the storage alone for as long as it asks, for saving and for receiving', async () => {
+	const save = vi.fn(async () => {
+		throw Object.assign(new Error('busy'), { retryAfterMs: 600_000 });
+	});
+	const { shared, edit, document, host } = setup({ save });
+	const pull = vi.spyOn(host.live, 'pull');
+	edit({ a: 1 });
+	await pass(2_100);
+	expect(save).toHaveBeenCalledTimes(1);
+	shared.changeRemotely(encode({ a: 0, b: 2 }));
+	edit({ a: 2 });
+	await pass(590_000);
+	expect(save).toHaveBeenCalledTimes(1);
+	expect(pull).not.toHaveBeenCalled();
+	await pass(20_000);
+	expect(pull).toHaveBeenCalled();
+	// A save of the user that worked ends the wait.
+	document.saved();
+	await pass(2_100);
+	expect(save.mock.calls.length).toBeGreaterThan(1);
+});
+
+it('waits without a word when the host cannot do it now', async () => {
+	let isReady = false;
+	const { shared, edit, states, host } = setup();
+	const { save } = host;
+	host.save = async () => {
+		if (!isReady) throw Object.assign(new Error('not now'), { code: 'busy' });
+		await save();
+	};
+	edit({ a: 1 });
+	await pass(10_000);
+	expect(states).not.toContain('offline');
+	isReady = true;
+	await pass(20_000);
+	expect(shared.saves()).toBe(1);
+});
+
+it('is not locked any more once the edits of a locked file are gone', async () => {
+	const { shared, edit, editor, document } = setup();
+	shared.lock(true);
+	edit({ a: 1 });
+	await pass(2_100);
+	expect(document.status.state).toBe('locked');
+	shared.lock(false);
+	// Somebody else stored the same.
+	shared.changeRemotely(encode({ a: 1, b: 0 }));
+	await pass(5_000);
+	expect(editor.dirty).toBe(false);
+	expect(document.status.state).toBe('live');
+});
+
+it('does not count a version that says nothing new', async () => {
+	const { shared, document } = setup({ show: async () => false });
+	shared.changeRemotely(encode({ a: 0, b: 2 }));
+	await pass(2_000);
+	expect(document.status).toMatchObject({ state: 'live', received: 0 });
 });
 
 it('speaks every language of the editors', () => {

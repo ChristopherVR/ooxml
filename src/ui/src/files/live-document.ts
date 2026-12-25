@@ -32,17 +32,18 @@ export interface LiveDocumentHost {
 	 * steps of the user stay as far as they can, and no undo takes back what others wrote. The
 	 * document is unsaved afterwards exactly when `version.hasUnsaved`. Must check in the same task
 	 * that shows it that nothing was edited meanwhile, and reject with the document as it was if not.
+	 * May resolve with false when the version says nothing new: it is then not told as an update.
 	 */
-	show(version: DocumentLiveVersion): Promise<void>;
+	show(version: DocumentLiveVersion): Promise<boolean | void>;
 	/** File > Save without questions: rejects with the storage's error, a conflict included. */
 	save(): Promise<void>;
 	changed(status: LiveStatus): void;
 }
 
 export type LiveState =
-	/** Everything is stored and shown, as far as is known. */
+	/** Everything is stored and shown, as far as is known. Never while the document is unsaved. */
 	| 'live'
-	/** Edits wait for a pause in typing. */
+	/** Edits wait for a pause in typing, or for File > Save where only the user can save. */
 	| 'pending'
 	| 'receiving'
 	| 'saving'
@@ -67,6 +68,11 @@ export interface LiveDocument {
 	edited(): void;
 	/** A save the user asked for succeeded, so nothing is in conflict any more. */
 	saved(): void;
+	/**
+	 * The unsaved state changed in another way: the host stored the document and said so, or the
+	 * user took back all edits.
+	 */
+	refresh(): void;
 	/** AutoSave: off stops receiving as well as saving. */
 	setEnabled(isEnabled: boolean): void;
 	readonly status: LiveStatus;
@@ -82,28 +88,50 @@ const SAVE_MS = 2_000;
 const MAX_UNSAVED_MS = 15_000;
 /** Between two tries while the editor is busy. */
 const BUSY_MS = 400;
+/** The same, once several versions came too late for a user who types on. */
+const MAX_BUSY_MS = 10_000;
 /** After an edit that may have settled a conflict. */
 const CONFLICT_MS = 10_000;
 const RETRY_MS = 5_000;
 const MAX_RETRY_MS = 120_000;
 
+/** Longer than this no storage is left alone, whatever it asked for. */
+const MAX_QUIET_MS = 3_600_000;
+
 /** Waits longer after each failure in a row. */
 class BackOff {
-	#failures = 0;
+	#tries = 0;
+	/** The storage failed, rather than the editor or the host having no time. */
+	isFailing = false;
 	/** Nothing is asked before then. */
 	until = 0;
 	failed(): void {
-		this.until = Date.now() + Math.min(MAX_RETRY_MS, RETRY_MS * 2 ** Math.min(this.#failures, 8));
-		this.#failures += 1;
+		this.later(RETRY_MS, MAX_RETRY_MS);
+		this.isFailing = true;
+	}
+	later(first: number, longest: number): void {
+		this.until = Date.now() + Math.min(longest, first * 2 ** Math.min(this.#tries, 9));
+		this.#tries += 1;
+		this.isFailing = false;
 	}
 	reset(): void {
-		this.#failures = 0;
+		this.#tries = 0;
+		this.isFailing = false;
 		this.until = 0;
 	}
-	get isFailing(): boolean {
-		return this.#failures > 0;
+	/** The last try did not work out. */
+	get isLate(): boolean {
+		return this.#tries > 0;
 	}
 }
+
+/** How long the storage asked to be left alone (`Retry-After`), as far as an error says so. */
+function quietMs(error: unknown): number {
+	const wait = Number((error as { retryAfterMs?: unknown } | null)?.retryAfterMs);
+	return wait > 0 ? Math.min(wait, MAX_QUIET_MS) : 0;
+}
+/** The host cannot do it now, for a reason of its own that is not worth telling. */
+const isNotNow = (error: unknown) => (error as { code?: unknown } | null)?.code === 'busy';
 
 /** The editor could not take the version now. Nothing was lost: it is asked for again. */
 const LATER = Symbol('later');
@@ -124,11 +152,15 @@ export function createLiveDocument(host: LiveDocumentHost): LiveDocument {
 	let stored: { revision: unknown } | undefined;
 	const receiving = new BackOff();
 	const saving = new BackOff();
+	/** The storage asked to be left alone until then. */
+	let quietUntil = 0;
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let unwatch: (() => void) | undefined;
 
 	const update = (next: Partial<LiveStatus>) => {
 		const merged = { ...status, ...next };
+		// An edit can come before anything else here hears of it.
+		if (merged.state === 'live' && host.isDirty()) merged.state = 'pending';
 		if (
 			merged.state === status.state &&
 			merged.connection === status.connection &&
@@ -150,51 +182,64 @@ export function createLiveDocument(host: LiveDocumentHost): LiveDocument {
 		if (isLocked) return 'locked';
 		if (receiving.isFailing || saving.isFailing || status.connection === 'offline')
 			return 'offline';
-		return wantsSave() ? 'pending' : 'live';
+		return host.isDirty() ? 'pending' : 'live';
+	};
+
+	/** When the next version may be asked for, and when the edits may be saved. */
+	const receiveAt = () =>
+		hasNews ? Math.max(lastEdit + PAUSE_MS, receiving.until, quietUntil) : Infinity;
+	const saveAt = () => {
+		if (!wantsSave()) return Infinity;
+		firstEdit ||= Date.now();
+		const wanted = Math.min(lastEdit + SAVE_MS, firstEdit + MAX_UNSAVED_MS);
+		return Math.max(wanted, saving.until, quietUntil);
 	};
 
 	/** Arms the timer for whatever is due next, or rests. */
 	function plan(least = 0): void {
 		if (isStopped || isRunning) return;
 		clearTimeout(timer);
+		if (!host.isDirty()) {
+			// Nothing is left that could not be saved.
+			firstEdit = 0;
+			isLocked &&= receiving.isFailing;
+			saving.reset();
+		}
 		update({ state: resting() });
 		if (!isEnabled) return;
-		const now = Date.now();
-		const due: number[] = [];
-		if (hasNews) due.push(Math.max(lastEdit + PAUSE_MS, receiving.until));
-		if (wantsSave()) {
-			firstEdit ||= now;
-			due.push(Math.max(Math.min(lastEdit + SAVE_MS, firstEdit + MAX_UNSAVED_MS), saving.until));
-		}
-		if (due.length) timer = setTimeout(() => void run(), Math.max(least, Math.min(...due) - now));
+		const due = Math.min(receiveAt(), saveAt());
+		if (due < Infinity) timer = setTimeout(() => void run(), Math.max(least, due - Date.now()));
 	}
 
 	async function run(): Promise<void> {
 		if (isRunning || isStopped || !isEnabled) return;
 		if (host.isBusy()) return plan(BUSY_MS);
 		const now = Date.now();
-		// Receiving comes first: a save then has less to combine.
-		const isReceiving = hasNews && receiving.until <= now;
-		if (!isReceiving && !(wantsSave() && saving.until <= now)) return plan(BUSY_MS);
+		const isSaveDue = saveAt() <= now;
+		// Receiving comes first: a save then has less to combine. But for somebody who types on, each
+		// version comes too late, and the edits must not wait for that.
+		const isReceiving =
+			receiveAt() <= now &&
+			!(isSaveDue && !saving.isFailing && (receiving.isLate || firstEdit + MAX_UNSAVED_MS <= now));
+		if (!isReceiving && !isSaveDue) return plan(BUSY_MS);
 		isRunning = true;
-		let least = 0;
 		try {
-			if (isReceiving) {
-				if ((await receive()) === LATER) least = BUSY_MS;
-				receiving.reset();
-				// Still locked for saving, if that was refused.
-				isLocked &&= saving.isFailing;
-			} else {
+			if (!isReceiving) {
 				await store();
 				saving.reset();
 				isLocked = false;
+			} else if ((await receive()) === LATER) receiving.later(BUSY_MS, MAX_BUSY_MS);
+			else {
+				receiving.reset();
+				// Still locked for saving, if that was refused.
+				isLocked &&= saving.isFailing;
 			}
 		} catch (error) {
 			failed(error, isReceiving ? receiving : saving);
 		} finally {
 			isRunning = false;
 		}
-		plan(least);
+		plan();
 	}
 
 	async function receive(): Promise<typeof LATER | undefined> {
@@ -206,30 +251,43 @@ export function createLiveDocument(host: LiveDocumentHost): LiveDocument {
 		if (cannotTakeIt()) return LATER;
 		// A version stored from here on is told again.
 		hasNews = false;
+		let version: DocumentLiveVersion | undefined;
 		try {
-			const version = await host.live.pull(bytes, { merge: host.merge });
-			hasConflict = false;
-			if (!version) return undefined;
-			if (cannotTakeIt()) {
-				hasNews = true;
-				return LATER;
-			}
-			await host.show(version);
-			version.shown();
-			update({ received: status.received + 1 });
-			return undefined;
+			version = await host.live.pull(bytes, { merge: host.merge });
 		} catch (error) {
 			hasNews = true;
-			if (!storageConflictOf(error) && cannotTakeIt()) return LATER;
 			throw error;
 		}
+		hasConflict = false;
+		if (!version) return undefined;
+		if (cannotTakeIt()) {
+			hasNews = true;
+			return LATER;
+		}
+		let isNew: boolean;
+		try {
+			isNew = (await host.show(version)) !== false;
+		} catch (error) {
+			hasNews = true;
+			if (cannotTakeIt()) return LATER;
+			throw error;
+		}
+		version.shown();
+		if (isNew) update({ received: status.received + 1 });
+		return undefined;
 	}
 
 	async function store(): Promise<void> {
 		update({ state: 'saving' });
 		const revision = host.revision();
+		const oldest = firstEdit;
 		firstEdit = 0;
-		await host.save();
+		try {
+			await host.save();
+		} catch (error) {
+			firstEdit = oldest;
+			throw error;
+		}
 		stored = { revision };
 	}
 
@@ -241,6 +299,8 @@ export function createLiveDocument(host: LiveDocumentHost): LiveDocument {
 			backOff.reset();
 			return;
 		}
+		if (isNotNow(error)) return backOff.later(BUSY_MS, MAX_RETRY_MS);
+		quietUntil = Math.max(quietUntil, Date.now() + quietMs(error));
 		isLocked = isStorageLocked(error);
 		backOff.failed();
 	}
@@ -276,8 +336,14 @@ export function createLiveDocument(host: LiveDocumentHost): LiveDocument {
 			hasConflict = false;
 			isLocked = false;
 			firstEdit = 0;
+			quietUntil = 0;
 			receiving.reset();
 			saving.reset();
+			plan();
+		},
+		refresh() {
+			// What was in conflict is stored, or given up: the next answer of the storage tells.
+			if (hasConflict && !host.isDirty()) hasNews = true;
 			plan();
 		},
 		setEnabled(value) {
