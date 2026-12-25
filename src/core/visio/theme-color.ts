@@ -154,7 +154,7 @@ function resolvePaint(
 	const resolved = resolveDrawingColor(
 		{ kind: 'srgb', value: rgb.replace(/^#/, ''), transforms },
 		undefined,
-		{ transformOrder: 'document' },
+		{ transformOrder: 'document', clampEachTransform: true },
 	);
 	if (!resolved) return undefined;
 	return {

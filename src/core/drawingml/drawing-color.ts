@@ -191,6 +191,8 @@ export function resolveDrawingColor(
 	options?: {
 		hslRounding?: 'nearest' | 'halfDown';
 		transformOrder?: 'legacy' | 'document';
+		/** With document order, clamp the channels after every transform (measured in Visio). */
+		clampEachTransform?: boolean;
 		/** Resolve sequential shades and tints with LibreOffice's fixed-point gamma. */
 		libreOfficeGamma?: boolean;
 	},
@@ -205,7 +207,12 @@ export function resolveDrawingColor(
 	const rgb = hexToRgbChannels(base);
 	if (!rgb) return undefined;
 	if (options?.transformOrder === 'document' || options?.libreOfficeGamma) {
-		const value = orderedColorTransforms(rgb, color.transforms, options.libreOfficeGamma);
+		const value = orderedColorTransforms(
+			rgb,
+			color.transforms,
+			options.libreOfficeGamma,
+			options.clampEachTransform,
+		);
 		const round =
 			options.hslRounding === 'halfDown'
 				? (channel: number) => Math.ceil(channel - 0.5)
