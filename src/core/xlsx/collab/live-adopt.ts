@@ -14,10 +14,10 @@ import { internStyle } from '../styles';
 import { copyProjectBindings, copyProjectSource } from '../vba-source-state';
 import { alike, lookOf } from './live-alike';
 import { updateCells } from './live-cells';
-import type { SheetRename, SheetShift } from './live-frames';
+import type { SheetRename, SheetShift, SheetUnclear } from './live-frames';
 import { carrySteps } from './live-history';
 import { moveViews } from './live-places';
-import { detectShifts } from './live-shifts';
+import { detectShifts, type UnclearLines } from './live-shifts';
 import { TouchedSheet } from './live-touched';
 
 /** What moved on a sheet that was open before, for its selections and scroll positions. */
@@ -148,6 +148,7 @@ const MAX_FOLLOWED = 300_000;
 class Adoption {
 	readonly touched = new Map<Worksheet, TouchedSheet>();
 	readonly shifts = new Map<Worksheet, AxisShift[]>();
+	readonly unclear: { sheet: Worksheet; lines: UnclearLines }[] = [];
 	readonly renames: SheetRename[] = [];
 	readonly settings = new Set<string>();
 	readonly changed: { sheet: Worksheet; row: number; col: number }[] = [];
@@ -222,7 +223,8 @@ class Adoption {
 	findShifts(sheet: Worksheet, next: Worksheet): void {
 		const found: AxisShift[] = [];
 		const move = (axis: 'row' | 'col') => {
-			const shifts = detectShifts(sheet, next, axis);
+			const { shifts, unclear } = detectShifts(sheet, next, axis);
+			for (const lines of unclear) this.unclear.push({ sheet, lines });
 			for (const shift of shifts) {
 				moveCellsRaw(sheet, shift);
 				found.push(shift);
@@ -353,6 +355,16 @@ class Adoption {
 		else delete entry.styleId;
 	}
 
+	/** Whether a user could notice anything of it. */
+	get isNew(): boolean {
+		return (
+			this.structural ||
+			this.changed.length > 0 ||
+			[...this.touched.values()].some(({ rows, parts }) => rows.size + parts.size > 0) ||
+			[...this.settings].some((key) => key !== 'properties')
+		);
+	}
+
 	/** What others wrote, or with rows they moved: every formula, since each can read another range. */
 	writtenFormulas(): { sheet: string; formula: string }[] {
 		const { definedNames, sheets } = this.open;
@@ -391,7 +403,7 @@ const shiftList = (shifts: ReadonlyMap<Worksheet, readonly AxisShift[]>, before:
 
 /**
  * Makes the workbook of `session` the newer version `next` of its file, which is used up by it.
- * False when nothing differed. Throws when it cannot (`canAdopt`), before anything changed.
+ * False when it says nothing new: at most the document properties differ. Throws when it cannot (`canAdopt`), before anything changed.
  */
 export function adoptWorkbook(
 	session: EditSession,
@@ -403,7 +415,8 @@ export function adoptWorkbook(
 	const isPersonal = workbook.sheets.some((sheet) => sheet.activeNamedView);
 	if (!canAdopt(workbook, next)) throw new Error('This version needs a session of its own.');
 	if (isCombined) delete next.fullCalcOnLoad;
-	return session.applyExternal(() => {
+	let isNew = false;
+	session.applyExternal(() => {
 		const adoption = new Adoption(workbook, next);
 		const before = [...workbook.sheets];
 		const names = before.map(({ name }) => name);
@@ -440,6 +453,10 @@ export function adoptWorkbook(
 		const none = new TouchedSheet();
 		const version = {
 			shifts: shiftList(adoption.shifts, before),
+			unclear: adoption.unclear.map(({ sheet, lines }): SheetUnclear => ({
+				sheet: before.indexOf(sheet),
+				lines,
+			})),
 			names,
 			renames: adoption.renames,
 			indexOf: (index: number) => {
@@ -453,6 +470,7 @@ export function adoptWorkbook(
 			hasSlicers: !!workbook.slicers,
 		};
 		const isStructural = adoption.structural || !!next.fullCalcOnLoad;
+		isNew = adoption.isNew;
 		return {
 			label,
 			structural: isStructural,
@@ -471,4 +489,5 @@ export function adoptWorkbook(
 			},
 		};
 	});
+	return isNew;
 }

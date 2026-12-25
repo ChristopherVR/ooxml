@@ -376,4 +376,36 @@ describe('adoptWorkbook', () => {
 		expect(() => adoptWorkbook(session, next)).toThrow();
 		expect(text(session.workbook, 'A1')).toBe('Name');
 	});
+
+	it('offers no undo that could reach a cell it was not made in', async () => {
+		const names = ['alpha', 'beta', 'gamma', '', 'delta', 'echo'];
+		const workbook = createWorkbook({ sheets: ['Plan'] });
+		const start = createEditSession(workbook);
+		names.forEach((name, i) => name && type(start, `A${i + 1}`, name));
+		type(start, 'B4', 'note');
+		const { session } = await together(
+			await saveXlsx(workbook),
+			(mine) => type(mine, 'B4', ''),
+			(theirs) => {
+				type(theirs, 'B3', 'theirs');
+				theirs.insertRows(0, 4, 1);
+			},
+		);
+		// Row 4 is empty now, and so is the row inserted beside it: nobody can tell them apart.
+		while (session.undo());
+		expect(text(session.workbook, 'B5')).toBe('');
+		expect(text(session.workbook, 'B3')).toBe('theirs');
+	});
+
+	it('tells whether there is anything new to see', async () => {
+		const base = await file();
+		const session = await open(base);
+		const titled = await edited(base, (theirs) =>
+			theirs.setDocumentProperties({ keywords: 'budget' }),
+		);
+		expect(adoptWorkbook(session, await loadXlsx(titled))).toBe(false);
+		expect(session.workbook.properties.keywords).toBe('budget');
+		const typed = await edited(titled, (theirs) => type(theirs, 'B2', '7'));
+		expect(adoptWorkbook(session, await loadXlsx(typed))).toBe(true);
+	});
 });

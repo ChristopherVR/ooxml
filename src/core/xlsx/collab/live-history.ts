@@ -24,11 +24,13 @@ import {
 	StepFrame,
 	type SheetRename,
 	type SheetShift,
+	type SheetUnclear,
 } from './live-frames';
 import type { TouchedSheet } from './live-touched';
 
 export interface AdoptedVersion {
 	readonly shifts: readonly SheetShift[];
+	readonly unclear: readonly SheetUnclear[];
 	/** The names the sheets had. */
 	readonly names: readonly string[];
 	readonly renames: readonly SheetRename[];
@@ -166,9 +168,15 @@ class Carrier {
 		return now;
 	}
 
+	/** The range on screen now. Lost where it may as well be on the lines beside it. */
+	#shown(sheet: number, range: CellRange): CellRange | undefined {
+		if (this.frame.isUnclear(sheet, range)) throw new Lost();
+		return this.frame.shown(sheet, range);
+	}
+
 	/** The range where it is now, untouched by others; undefined when they deleted it. */
 	#range(sheet: number, range: CellRange): CellRange | undefined {
-		const shown = this.frame.shown(sheet, range);
+		const shown = this.#shown(sheet, range);
 		if (!shown) return undefined;
 		if (this.version.touched(sheet).overlaps(shown, this.spend)) throw new Lost();
 		return this.frame.stored(sheet, shown);
@@ -199,7 +207,7 @@ class Carrier {
 		this.spend(20 * this.version.shifts.length);
 		if (formula !== undefined) next.formula = this.frame.formula(formula, sheet);
 		if (arrayRange) {
-			const shown = this.frame.shown(sheet, arrayRange);
+			const shown = this.#shown(sheet, arrayRange);
 			const moved = shown && this.frame.stored(sheet, shown);
 			if (!moved) throw new Lost();
 			next.arrayRange = moved;
@@ -229,7 +237,7 @@ class Carrier {
 		const move = (rows: typeof before.rows): typeof before.rows => {
 			this.spend(rows.length);
 			return rows.flatMap(([row, info]) => {
-				const shown = this.frame.shown(index, {
+				const shown = this.#shown(index, {
 					start: { row, col: 0 },
 					end: { row, col: 0 },
 				});
@@ -322,7 +330,7 @@ class Carrier {
 		if (this.isUndone || shift.count < 0 || version.hasSlicers) throw new Lost();
 		const sheet = this.#sheet(index);
 		const lines = insertedLines(shift);
-		const shown = frame.shown(index, lines);
+		const shown = this.#shown(index, lines);
 		const touched = version.touched(index);
 		if (!shown || touched.overlaps(shown, this.spend)) throw new Lost();
 		if (shift.axis === 'row')
@@ -368,7 +376,7 @@ class Carrier {
 
 /** Rewrites `steps` (the oldest first) in place. */
 export function carrySteps(steps: HistoryStep[], isUndone: boolean, version: AdoptedVersion): void {
-	const frame = new StepFrame(version.shifts, version.names, version.renames);
+	const frame = new StepFrame(version.shifts, version.names, version.renames, version.unclear);
 	const carrier = new Carrier(version, frame, isUndone);
 	const kept: HistoryStep[] = [];
 	for (const step of [...steps].reverse()) {

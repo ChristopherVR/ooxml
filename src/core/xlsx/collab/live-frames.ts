@@ -2,11 +2,18 @@
 import { MAX_COL, MAX_ROW, type CellRange } from '../address';
 import { renameSheetInFormula, shiftFormula } from '../edit/deps';
 import { type AxisShift, shiftIndex, shiftRange } from '../edit/range-math';
+import type { UnclearLines } from './live-shifts';
 
 export interface SheetShift {
 	/** The sheet's index before the version was adopted. */
 	readonly sheet: number;
 	readonly shift: AxisShift;
+}
+
+/** Lines of a sheet that may be elsewhere than its shifts say. */
+export interface SheetUnclear {
+	readonly sheet: number;
+	readonly lines: UnclearLines;
 }
 
 export interface SheetRename {
@@ -36,6 +43,7 @@ export class StepFrame {
 		readonly remote: readonly SheetShift[],
 		readonly names: readonly string[],
 		readonly renames: readonly SheetRename[],
+		readonly unclear: readonly SheetUnclear[] = [],
 	) {}
 
 	/** Everything below this step in the stack was before this insertion. */
@@ -43,15 +51,17 @@ export class StepFrame {
 		this.#own.push({ before, after });
 	}
 
+	/** From this step to the state others changed. */
+	#mine(sheet: number): AxisShift[] {
+		return this.#own
+			.filter(({ before }) => before.sheet === sheet)
+			.map(({ before }) => before.shift)
+			.reverse();
+	}
+
 	#up(sheet: number): AxisShift[] {
-		return [
-			...this.#own
-				.map(({ before }) => before)
-				.reverse()
-				.concat(this.remote),
-		]
-			.filter((entry) => entry.sheet === sheet)
-			.map(({ shift }) => shift);
+		const theirs = this.remote.filter((entry) => entry.sheet === sheet);
+		return [...this.#mine(sheet), ...theirs.map(({ shift }) => shift)];
 	}
 
 	#down(sheet: number): AxisShift[] {
@@ -63,6 +73,18 @@ export class StepFrame {
 	/** Whether places on `sheet` move at all. */
 	moves(sheet: number): boolean {
 		return this.remote.some((entry) => entry.sheet === sheet);
+	}
+
+	/** Whether it is not certain where all of `range` went when others moved lines. */
+	isUnclear(sheet: number, range: CellRange): boolean {
+		const near = this.unclear.filter((entry) => entry.sheet === sheet);
+		if (!near.length) return false;
+		let own: CellRange | undefined = range;
+		for (const shift of this.#mine(sheet)) own = own && shiftRange(own, shift);
+		return near.some(
+			({ lines: { axis, first, last } }) =>
+				!!own && own.start[axis] <= last && own.end[axis] >= first,
+		);
 	}
 
 	/** The range as it is on screen now; undefined when others deleted all of it. */
