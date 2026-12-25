@@ -49,6 +49,11 @@ export function followEditor(root: () => HTMLElement | null): EditorActivity {
 		},
 		pointerup: (event) => held.delete((event as PointerEvent).pointerId),
 		pointercancel: (event) => held.delete((event as PointerEvent).pointerId),
+		// Released where the page was not told of it, outside the window.
+		pointermove: (event) => {
+			const { buttons, pointerId } = event as PointerEvent;
+			if (!buttons) held.delete(pointerId);
+		},
 		compositionstart: (event) => {
 			isComposing = isInside(event);
 		},
