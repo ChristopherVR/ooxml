@@ -290,10 +290,11 @@ function drawShape(
 	};
 	context.drawn.set(shape, { paths: [], shown });
 	const before = spentSoFar(context);
-	const mode = shape.kind === 'group' ? shape.groupDisplayMode : undefined;
-	if (mode === 0 || mode === 2) children();
+	// A group without its own DisplayMode takes Visio's default, 2: its shape and text go in front.
+	const mode = shape.kind === 'group' ? (shape.groupDisplayMode ?? 2) : 1;
+	if (mode !== 1) children();
 	if (mode !== 0) own();
-	if (mode !== 0 && mode !== 2) children();
+	if (mode === 1) children();
 	// Visio paints nothing at all of a group with an effect and DisplayMode 0; its members stay here.
 	const whole = shown && mode !== 0;
 	if (whole) renderGroupGlow(shape, group, world, context, childScene(shape, world, scene));
