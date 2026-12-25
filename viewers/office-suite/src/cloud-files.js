@@ -21,46 +21,19 @@ export const cloudSaveLabel = (doc, edited = false, live = '') =>
 					: 'Saved to this device';
 
 export class SuiteCloudStorage {
-	constructor({
-		store,
-		client,
-		createSession,
-		merge,
-		conflict,
-		adopted,
-		changed,
-		dirty,
-		withLocalEdits,
-		stale,
-		notice,
-		progress,
-		id = 'onedrive',
-		label = 'OneDrive',
-		serializeFile = cloudIdentity,
-		keyOf = (file) => JSON.stringify([file.driveId, file.itemId]),
-		sessionOptions = {},
-		live = false,
-	}) {
-		Object.assign(this, {
-			store,
-			client,
-			createSession,
-			merge,
-			conflict,
-			adopted,
-			changed,
-			dirty,
-			withLocalEdits,
-			stale,
-			notice,
-			progress,
-			id,
-			label,
-			serializeFile,
-			keyOf,
-			sessionOptions,
-			live,
-		});
+	/** What each save goes through, by its `cloud.file`: a save without an answer is remembered. */
+	connections = new WeakMap();
+	constructor(options) {
+		Object.assign(
+			this,
+			{
+				id: 'onedrive',
+				label: 'OneDrive',
+				serializeFile: cloudIdentity,
+				keyOf: (file) => JSON.stringify([file.driveId, file.itemId]),
+			},
+			options,
+		);
 	}
 	configured() {
 		return Boolean(this.client);
@@ -179,15 +152,16 @@ export class SuiteCloudStorage {
 		this.changed?.(next);
 		return next;
 	}
-	async save(doc) {
+	/** `connection`: that of the open document, when it has one. */
+	async save(doc, connection) {
 		if (!doc.cloud?.pending) return doc;
 		try {
-			return await this.upload(doc);
+			return await this.upload(doc, connection);
 		} finally {
 			this.progress?.(doc, null);
 		}
 	}
-	async upload(doc, choices, previous) {
+	async upload(doc, connection, choices, previous) {
 		// The versioned provider writes by item ID and cannot rename the
 		// original to match a new package type during an in-place update.
 		const original = doc.cloud.file.name;
@@ -198,7 +172,9 @@ export class SuiteCloudStorage {
 			throw this.error(
 				'The file format changed. Your edits are saved on this device. Download a separate copy to keep the original cloud file intact.',
 			);
-		const connection = this.connection(doc);
+		const { file } = doc.cloud;
+		connection ??= this.connections.get(file) ?? this.connection(doc);
+		this.connections.set(file, connection);
 		// Each step of the upload (and of a merge) for the host's status; null when it ends.
 		const onSaveProgress = (step) => this.progress?.(doc, step);
 		try {
@@ -232,8 +208,9 @@ export class SuiteCloudStorage {
 			// A version for each overlap: merge again, against what the provider has by now.
 			// Earlier choices stay: a merge in two steps asks for those of one step at a time.
 			if (action?.choices)
-				return this.upload(doc, { ...choices, ...action.choices }, error.conflict);
-			if (action === 'copy') return this.persist(doc, await connection.saveCopy(doc.bytes));
+				return this.upload(doc, connection, { ...choices, ...action.choices }, error.conflict);
+			if (action === 'copy')
+				return this.persist(doc, await this.connection(doc).saveCopy(doc.bytes));
 			if (action === 'latest') {
 				if (error.conflict.remote.file.kind !== doc.kind)
 					// oxlint-disable-next-line eslint/preserve-caught-error -- Conflict causes include private document bytes.
@@ -242,7 +219,7 @@ export class SuiteCloudStorage {
 					);
 				// Keep an independent library copy before replacing the working document.
 				await this.store.create(doc.name.replace(/(\.[^.]+)$/u, ' (local edits)$1'), doc.bytes);
-				return this.persist(doc, await connection.reload(), true);
+				return this.persist(doc, await this.connection(doc).reload(), true);
 			}
 			// oxlint-disable-next-line eslint/preserve-caught-error -- Conflict details remain in the recovery flow.
 			throw this.error(

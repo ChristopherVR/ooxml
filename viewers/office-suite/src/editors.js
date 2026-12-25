@@ -208,7 +208,7 @@ export async function mountEditor(
 			},
 			onChange: changed,
 			onSlideChange: () => moved(),
-			onLiveStatus: (status) => recovery?.liveStatus?.(status),
+			onLiveStatus: (status) => recovery?.liveStatus?.(status, !viewer.isDirty()),
 			// The suite remembers PowerPoint's Ribbon Display Options for every deck. Full-screen
 			// mode is the exception: in the suite that is Simple view, which has the command bar.
 			onRibbonDisplayChange: (mode) => {
@@ -392,7 +392,9 @@ export async function mountEditor(
 		});
 	});
 	fit();
-	element.addEventListener('live-status', (event) => recovery?.liveStatus?.(event.detail));
+	element.addEventListener('live-status', (event) =>
+		recovery?.liveStatus?.(event.detail, !element.dirty),
+	);
 	for (const name of ['document-change', 'workbook-change'])
 		element.addEventListener(name, (event) => {
 			// Visio reports its own save (`markClean`, called after the suite saves) as a change.

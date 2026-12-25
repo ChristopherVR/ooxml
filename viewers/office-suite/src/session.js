@@ -139,6 +139,7 @@ export class SuiteSessions {
 			if (s.preview) throw previewRefusal(s.doc.name);
 			if (s.incomplete) throw incompleteRefusal(s.doc.name);
 			await s.editor.flush?.();
+			await s.settle?.();
 			const version = s.version;
 			const source = s.doc;
 			// A queued save can outlive its tab, an assistant review or a reload.
@@ -347,10 +348,10 @@ export class SuiteSessions {
 		return savedName(session, bytes);
 	}
 	/** Live changes of a document moved on (see cloud-live.js). */
-	liveChanged(session, status, label) {
+	liveChanged(session, status, label, isClean) {
 		session.liveLabel = label;
 		// The editor has nothing that is not stored; any edit since would have made it `pending`.
-		if (status.state === 'live') session.saved = session.version;
+		if (isClean && status.state === 'live') session.saved = session.version;
 		this.update();
 	}
 	isEdited(id) {
@@ -373,8 +374,8 @@ export class SuiteSessions {
 			throw new Error('Cloud storage is not configured. Changes are kept on this device.');
 		const unlock = this.lock([doc.id]);
 		try {
-			const next = await this.remote.save(doc);
 			const session = this.sessions.get(doc.id);
+			const next = await this.remote.save(doc, session?.connection?.());
 			if (session) session.doc = next;
 			this.update();
 			return next;
@@ -436,6 +437,8 @@ export class SuiteSessions {
 			const place = focusPlace(s.node);
 			const back = s.editor.keep?.();
 			s.loading = true;
+			// What was asked for with the content of before is refused (cloud-live.js).
+			s.loads = (s.loads ?? 0) + 1;
 			await s.editor.load(doc.bytes);
 			back?.(Boolean(place));
 			if (place && !returnFocus(s.node, place)) s.editor.focus?.();
