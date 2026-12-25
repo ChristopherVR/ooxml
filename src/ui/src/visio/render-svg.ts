@@ -355,6 +355,28 @@ function drawOwn(
 	const drawing = context.drawn.get(shape)!;
 	const arrows = new Map<SVGPathElement, readonly ArrowGlyph[]>();
 	const jumps = context.jumps.get(shape);
+	const pathData = (geometry: VisioShape['geometry'][number], index: number) =>
+		(solid && projectPathData(geometry.path, solid.projection)) ||
+		(geometry.pattern?.path ?? jumps?.[index] ?? geometry.path);
+	// Visio fills all geometry sections of a shape as one area: where they overlap they cut holes.
+	// The area is painted first and every section keeps its own stroke.
+	const filled = shape.geometry.flatMap((geometry, index) =>
+		geometry.fill ? [pathData(geometry, index)] : [],
+	);
+	const compound =
+		fill !== 'none' &&
+		filled.length > 1 &&
+		!shape.geometry.some((geometry) => geometry.pattern?.fill);
+	if (compound) {
+		context.nodes++;
+		const area = outlinePath(filled.join(' '), shape.style, fill, 'none', context);
+		area.setAttribute('fill-rule', 'evenodd');
+		if (context.interactive) area.dataset.geometry = '';
+		group.append(area);
+		paths.push(area);
+		outlines.push(area);
+		drawing.paths.push(area);
+	}
 	for (const [index, geometry] of shape.geometry.entries()) {
 		if (++context.nodes > 50_000) {
 			warnings.add(
@@ -364,14 +386,14 @@ function drawOwn(
 		}
 		const stroked = geometry.stroke && shape.style.linePattern !== 0;
 		const path = outlinePath(
-			(solid && projectPathData(geometry.path, solid.projection)) ||
-				(geometry.pattern?.path ?? jumps?.[index] ?? geometry.path),
+			pathData(geometry, index),
 			shape.style,
-			geometry.fill ? fill : 'none',
+			geometry.fill && !compound ? fill : 'none',
 			stroked ? stroke : 'none',
 			context,
 			!!geometry.pattern,
 		);
+		if (geometry.fill && !compound) path.setAttribute('fill-rule', 'evenodd');
 		if (context.interactive) {
 			path.dataset.geometry = '';
 			if (jumps) path.dataset.lineJumps = '';
