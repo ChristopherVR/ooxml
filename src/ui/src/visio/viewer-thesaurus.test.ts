@@ -205,13 +205,10 @@ it('translates shape text with a host translation provider in one undo step', as
 	view.features.render(view.controller.state, true);
 	expect(translateBtn.disabled).toBe(false);
 
+	const root = view.button.getRootNode() as ShadowRoot;
 	view.features.run('translate');
-	await vi.waitFor(() =>
-		expect(view.button.getRootNode().querySelector('office-ui-proofing-dialog')).toBeTruthy(),
-	);
-	const dialog = view.button
-		.getRootNode()
-		.querySelector<OfficeUiProofingDialog>('office-ui-proofing-dialog')!;
+	await vi.waitFor(() => expect(root.querySelector('office-ui-proofing-dialog')).toBeTruthy());
+	const dialog = root.querySelector<OfficeUiProofingDialog>('office-ui-proofing-dialog')!;
 	for (let turn = 0; turn < 5; turn++) await Promise.resolve();
 	await dialog.updateComplete;
 	const runBtn = [...dialog.shadowRoot!.querySelectorAll('button')].find((b) =>
@@ -244,13 +241,10 @@ it('checks and replaces misspelled words across page shapes with a host spelling
 		language: 'en-GB',
 	});
 	view.select();
+	const root = view.button.getRootNode() as ShadowRoot;
 	view.features.run('spelling');
-	await vi.waitFor(() =>
-		expect(view.button.getRootNode().querySelector('office-ui-proofing-dialog')).toBeTruthy(),
-	);
-	const dialog = view.button
-		.getRootNode()
-		.querySelector<OfficeUiProofingDialog>('office-ui-proofing-dialog')!;
+	await vi.waitFor(() => expect(root.querySelector('office-ui-proofing-dialog')).toBeTruthy());
+	const dialog = root.querySelector<OfficeUiProofingDialog>('office-ui-proofing-dialog')!;
 	await vi.waitFor(() => expect(check).toHaveBeenCalled());
 	for (let turn = 0; turn < 5; turn++) await Promise.resolve();
 	await dialog.updateComplete;
