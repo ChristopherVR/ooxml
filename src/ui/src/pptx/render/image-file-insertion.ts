@@ -4,6 +4,36 @@ import type { ImagePptxElement } from 'ooxml-core/pptx';
 import type { CanvasSize } from '../types';
 
 const isPositiveFinite = (value: number): boolean => Number.isFinite(value) && value > 0;
+const MAX_SVG_FALLBACK_PX = 1600;
+
+/**
+ * Rasterize a loaded SVG `HTMLImageElement` onto an offscreen `<canvas>` so older
+ * Office readers that do not understand `asvg:svgBlip` see a real PNG instead of
+ * a 1×1 transparent placeholder. Returns `undefined` when canvas rendering is
+ * unavailable (for example, in non-canvas test environments).
+ */
+function rasterizeSvgFallback(
+	image: HTMLImageElement,
+	naturalWidth: number,
+	naturalHeight: number,
+): string | undefined {
+	if (typeof document === 'undefined') return undefined;
+	try {
+		const scale = Math.min(1, MAX_SVG_FALLBACK_PX / Math.max(naturalWidth, naturalHeight));
+		const width = Math.max(1, Math.round(naturalWidth * scale));
+		const height = Math.max(1, Math.round(naturalHeight * scale));
+		const canvas = document.createElement('canvas');
+		canvas.width = width;
+		canvas.height = height;
+		const ctx = canvas.getContext('2d');
+		if (!ctx) return undefined;
+		ctx.drawImage(image, 0, 0, width, height);
+		const png = canvas.toDataURL('image/png');
+		return png.startsWith('data:image/png;base64,') ? png : undefined;
+	} catch {
+		return undefined;
+	}
+}
 
 /**
  * Decode a local image File/Blob into a centred element, fitting the slide
@@ -83,12 +113,16 @@ export function createImageElementFromFile(
 							finish(null);
 							return;
 						}
+						const svgFallback = /^data:image\/svg\+xml\b/i.test(dataUrl)
+							? rasterizeSvgFallback(image!, naturalWidth, naturalHeight)
+							: undefined;
 						finish(
 							createImageElement(dataUrl, {
 								x: (canvasWidth - width) / 2,
 								y: (canvasHeight - height) / 2,
 								width,
 								height,
+								...(svgFallback ? { svgFallback } : {}),
 							}),
 						);
 					};

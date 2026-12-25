@@ -267,6 +267,68 @@ describe('createImageElementFromFile', () => {
 		expect((await first)?.id).not.toBe((await second)?.id);
 	});
 
+	it('rasterizes an SVG onto a canvas for the PNG fallback alongside svgData', async () => {
+		const svgUrl =
+			'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=';
+		const rasterPng = 'data:image/png;base64,R0lGODlhAQABAAAAACw=';
+		const drawImage = vi.fn();
+		const toDataURL = vi.fn(() => rasterPng);
+		const mockCanvas = {
+			width: 0,
+			height: 0,
+			getContext: vi.fn(() => ({ drawImage })),
+			toDataURL,
+		};
+		const createElement = vi.fn(() => mockCanvas);
+		vi.stubGlobal('document', { createElement });
+
+		const result = createImageElementFromFile(
+			new Blob(['<svg/>'], { type: 'image/svg+xml' }),
+			canvas,
+		);
+		Reader.instances[0].complete(svgUrl);
+		ImageProbe.instances[0].complete(3200, 1600);
+
+		const image = await result;
+		expect(createElement).toHaveBeenCalledWith('canvas');
+		expect(mockCanvas.width).toBe(1600);
+		expect(mockCanvas.height).toBe(800);
+		expect(drawImage).toHaveBeenCalledWith(ImageProbe.instances[0], 0, 0, 1600, 800);
+		expect(toDataURL).toHaveBeenCalledWith('image/png');
+		expect(image).toMatchObject({
+			type: 'image',
+			svgData: svgUrl,
+			imageData: rasterPng,
+		});
+	});
+
+	it('still inserts an SVG when canvas rasterization is unavailable', async () => {
+		const svgUrl =
+			'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=';
+		vi.stubGlobal('document', {
+			createElement: vi.fn(() => ({
+				width: 0,
+				height: 0,
+				getContext: () => null,
+				toDataURL: () => 'data:,',
+			})),
+		});
+
+		const result = createImageElementFromFile(
+			new Blob(['<svg/>'], { type: 'image/svg+xml' }),
+			canvas,
+		);
+		Reader.instances[0].complete(svgUrl);
+		ImageProbe.instances[0].complete(200, 100);
+
+		const image = await result;
+		expect(image).toMatchObject({
+			type: 'image',
+			svgData: svgUrl,
+		});
+		expect(image?.imageData).toMatch(/^data:image\/png;base64,/);
+	});
+
 	it('can be imported and called without browser globals', async () => {
 		vi.stubGlobal('FileReader', undefined);
 		vi.stubGlobal('Image', undefined);
