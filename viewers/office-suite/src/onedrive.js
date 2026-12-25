@@ -69,29 +69,10 @@ export function mountOneDrive({ store, sessions, open, refresh, showView, isActi
 		// Reopening a file whose edits on this device never reached OneDrive, while OneDrive has a
 		// newer version: the user chooses; nothing is replaced silently.
 		stale: ({ doc }) =>
-			new Promise((resolve) => {
-				const content = document.createElement('div');
-				content.id = 'onedrive-stale';
-				content.innerHTML =
-					html(`<p><strong>${escape(doc.name)}</strong> has edits on this device that were never saved to OneDrive, and OneDrive now has a newer version.</p>
-				<p>Keep your edits to go on where you left off (Save combines them with the newer version where possible), or open the OneDrive version; your edits are then kept as a separate file in your library.</p>
-				<div class="cloud-recovery-actions"><button data-stale="keep" class="primary">Keep my edits</button><button data-stale="latest">Open the OneDrive version</button></div>`);
-				const dialog = choose(message('Edits on this device'), content);
-				let done = false;
-				const finish = (choice) => {
-					if (done) return;
-					done = true;
-					dialog.removeEventListener('close', closed);
-					dialog.close();
-					resolve(choice);
-				};
-				const closed = () => finish('keep');
-				dialog.addEventListener('close', closed);
-				content.addEventListener('click', (event) => {
-					const choice = event.target.closest('[data-stale]')?.dataset.stale;
-					if (choice) finish(choice);
-				});
-			}),
+			import('./onedrive-stale.js').then(
+				({ askStale }) => askStale(doc, message, html),
+				() => 'keep',
+			),
 		conflict:
 			options.resolveConflict ??
 			((request) =>

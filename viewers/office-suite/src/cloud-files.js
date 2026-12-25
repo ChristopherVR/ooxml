@@ -107,48 +107,41 @@ export class SuiteCloudStorage {
 				existing.bytes,
 			);
 		}
-		const cloud = {
-			providerId: this.id,
-			providerLabel: this.label,
-			file: this.serializeFile(opened.file),
-			// The store commits a structured clone, so baseline and bytes may share one download.
-			baseline: opened.bytes,
-			pending: false,
+		if (existing) return this.stored(existing, opened, true);
+		const { name, bytes, cloud } = this.record(opened);
+		return this.store.create(name, bytes, { cloud });
+	}
+	record({ file, bytes }) {
+		return {
+			name: file.name,
+			bytes,
+			cloud: {
+				providerId: this.id,
+				providerLabel: this.label,
+				file: this.serializeFile(file),
+				// The store commits a structured clone, so baseline and bytes may share one download.
+				baseline: bytes,
+				pending: false,
+			},
 		};
-		if (!existing) return this.store.create(opened.file.name, opened.bytes, { cloud });
+	}
+	/** Cloud acknowledgement changes metadata, not package content or embedding revisions. */
+	async stored(doc, opened, isNew) {
 		const next = {
-			...existing,
-			name: opened.file.name,
-			bytes: opened.bytes,
-			cloud,
-			revision: existing.revision + 1,
+			...doc,
+			...this.record(opened),
+			revision: doc.revision + (isNew ? 1 : 0),
 			modified: Date.now(),
 		};
-		await this.store.commit([{ document: next, expected: existing.revision }]);
-		await this.adopted?.(next);
+		await this.store.commit([{ document: next, expected: doc.revision }]);
+		if (isNew) await this.adopted?.(next);
 		return next;
 	}
 	async persist(doc, opened, reload = false) {
 		const latest = await this.store.get(doc.id);
 		if (latest.revision !== doc.revision)
 			throw this.error('The local document changed while saving. Your local copy is kept.');
-		const next = {
-			...doc,
-			name: opened.file.name,
-			bytes: opened.bytes,
-			cloud: {
-				providerId: this.id,
-				providerLabel: this.label,
-				file: this.serializeFile(opened.file),
-				baseline: opened.bytes,
-				pending: false,
-			},
-			// Cloud acknowledgement changes metadata, not package content or embedding revisions.
-			revision: reload ? doc.revision + 1 : doc.revision,
-			modified: Date.now(),
-		};
-		await this.store.commit([{ document: next, expected: doc.revision }]);
-		if (reload) await this.adopted?.(next);
+		const next = await this.stored(doc, opened, reload);
 		this.changed?.(next);
 		return next;
 	}
