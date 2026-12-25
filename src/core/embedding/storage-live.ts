@@ -1,5 +1,6 @@
 import { documentSaveReason } from './storage';
 import type { DocumentLiveEvent, DocumentLiveSource, DocumentLiveVersion } from './storage';
+import type { SentSave } from './unanswered-saves';
 import type {
 	StorageConflict,
 	StorageMerger,
@@ -16,15 +17,18 @@ export interface LiveSession<F extends VersionedFile> {
 	clone(value: StoredDocument<F>): StoredDocument<F>;
 	equal(a: Uint8Array, b: Uint8Array): boolean;
 	/** The stored version the next save builds on, and what the editor had when it was stored. */
-	state(): { base: StoredDocument<F>; acknowledged: Uint8Array };
+	state(): {
+		base: StoredDocument<F>;
+		acknowledged: Uint8Array;
+		/** Saves without an answer: a newer version may have one of them, and more. */
+		sent: readonly SentSave[];
+	};
 	/** Only the revision moved. */
 	refresh(file: F): void;
 	/** `next` is what the editor's content is based on from now on. */
 	adopt(next: StoredDocument<F>): void;
 	/** Takes `remote` as the base when it is a save of this session that was never answered. */
 	recall(remote: StoredDocument<F>): boolean;
-	/** A save was never answered, so a newer version may have it and more. */
-	isUnsure(): boolean;
 	merge(
 		value: StorageConflict<F>,
 		merge: StorageMerger | undefined,
@@ -64,7 +68,7 @@ export function createLiveSource<F extends VersionedFile>(
 		const remote = clone(await newest(signal));
 		signal?.throwIfAborted();
 		session.recall(remote);
-		const { base, acknowledged } = session.state();
+		const { base, acknowledged, sent } = session.state();
 		const local = bytes ?? acknowledged;
 		const conflict: StorageConflict<F> = {
 			base: { file: base.file, bytes: acknowledged },
@@ -82,7 +86,7 @@ export function createLiveSource<F extends VersionedFile>(
 			return undefined;
 		}
 		const combined =
-			(equal(local, acknowledged) && !session.isUnsure()) || equal(local, remote.bytes)
+			(equal(local, acknowledged) && !sent.length) || equal(local, remote.bytes)
 				? remote.bytes.slice()
 				: await session.merge(conflict, merge, signal);
 		return {

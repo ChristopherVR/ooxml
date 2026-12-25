@@ -1,7 +1,8 @@
-import { lazyLiveSource, loadLiveRuntime } from './storage-live-lazy';
+import { lazyLiveSource } from './storage-live-lazy';
 import { runStorageMerge } from './storage-merge';
 import { documentSaveReason } from './storage';
 import type { DocumentStoredVersion } from './storage';
+import type { SentSave } from './unanswered-saves';
 import { StorageConflictError } from './versioned-storage';
 import type {
 	VersionedFile,
@@ -45,14 +46,16 @@ export function createStorageSession<F extends VersionedFile>(
 
 	const attempts = settings.maxMergeAttempts ?? 1;
 	if (!Number.isInteger(attempts) || attempts < 1 || attempts > 10)
-		throw new RangeError('Storage merge attempts must be an integer from 1 to 10.');
+		throw new RangeError('Storage merge attempts must be 1 to 10.');
 	let base = clone(opened);
 	let acknowledgedLocal = opened.bytes.slice();
 	let local = opened.bytes.slice();
 	let conflict: StorageConflict<F> | null = null;
-	/** Saves without an answer. One may be stored all the same: a version like it is our own. */
-	let sent: { bytes: Uint8Array; submitted: Uint8Array }[] = [];
-	if (settings.unanswered) sent = [{ bytes: settings.unanswered, submitted: settings.unanswered }];
+	/**
+	 * Saves without an answer, newest first: what was sent, and what the editor had. One may be
+	 * stored all the same: a version like it is our own.
+	 */
+	let sent: SentSave[] = settings.unanswered ? [[settings.unanswered]] : [];
 	let pending: Promise<unknown> = Promise.resolve();
 	function enqueue<T>(run: () => Promise<T>): Promise<T> {
 		const result = pending.then(run);
@@ -65,13 +68,11 @@ export function createStorageSession<F extends VersionedFile>(
 		local = next.bytes.slice();
 		conflict = null;
 		sent = [];
+		return true;
 	}
 	/** Goes on from `remote` when it is a save of ours that was never answered. */
-	function recall(remote: StoredDocument<F>): boolean {
-		const own = sent.find(({ bytes }) => equal(bytes, remote.bytes));
-		if (own) adopt(remote, own.submitted);
-		return !!own;
-	}
+	const recall = (remote: StoredDocument<F>) =>
+		sent.some(([bytes, submitted]) => equal(bytes, remote.bytes) && adopt(remote, submitted));
 	async function save(
 		snapshot: Uint8Array,
 		options?: StorageSaveOptions,
@@ -84,13 +85,11 @@ export function createStorageSession<F extends VersionedFile>(
 		let ancestor = clone(base);
 		let candidate: Uint8Array = snapshot.slice();
 		let rebases = 0;
-		/** Until it is combined with a newer version. */
-		let own: Uint8Array | undefined = snapshot;
 		if (!equal(acknowledgedLocal, base.bytes)) {
 			// A queued editor snapshot may predate our previous successful remote merge. Rebase its
 			// local changes on the actual acknowledged bytes before writing with their fresh eTag.
 			conflict = {
-				base: { file: cloneFile(base.file), bytes: acknowledgedLocal.slice() },
+				base: clone({ file: base.file, bytes: acknowledgedLocal }),
 				local: candidate.slice(),
 				remote: clone(base),
 			};
@@ -110,7 +109,7 @@ export function createStorageSession<F extends VersionedFile>(
 				return cloneFile(file);
 			} catch (error) {
 				if (!client.isConflict(error)) {
-					sent = [{ bytes: candidate, submitted: snapshot }, ...sent.slice(0, 3)];
+					sent = [[candidate, snapshot] as const, ...sent].slice(0, 4);
 					throw error;
 				}
 			}
@@ -133,7 +132,7 @@ export function createStorageSession<F extends VersionedFile>(
 						throw conflictError(conflict);
 					}
 					rebases++;
-					ancestor = { file: cloneFile(current), bytes: ancestor.bytes.slice() };
+					ancestor = clone({ ...ancestor, file: current });
 					continue;
 				}
 			}
@@ -167,14 +166,13 @@ export function createStorageSession<F extends VersionedFile>(
 			if (!equal(ancestor.bytes, remote.bytes)) {
 				if (!merge) throw conflictError(conflict);
 				options?.onSaveProgress?.({ phase: 'merging' });
-				candidate = await mergeConflict(merge, conflict, options, own);
-				own = origin && own;
+				candidate = await mergeConflict(merge, conflict, options, snapshot);
 				local = candidate.slice();
 			}
 			ancestor = clone(remote);
 		}
 	}
-	/** `own`: what the editor has, if saves without an answer may be part of the newer version. */
+	/** `own`: what the editor has, as saves without an answer may be part of the newer version. */
 	async function mergeConflict(
 		merge: StorageMerger<F>,
 		value: StorageConflict<F>,
@@ -182,11 +180,11 @@ export function createStorageSession<F extends VersionedFile>(
 		own?: Uint8Array,
 	): Promise<Uint8Array> {
 		if (own && sent.length)
-			return (await loadLiveRuntime()).mergeUnanswered(
-				sent,
-				own,
+			return (await import('#live-runtime')).combine(
 				mergeConflict,
 				conflictError,
+				sent,
+				own,
 				merge,
 				value,
 				options,
@@ -205,12 +203,7 @@ export function createStorageSession<F extends VersionedFile>(
 			throw conflictError(value);
 		}
 		options?.signal?.throwIfAborted();
-		if (
-			!result ||
-			result.status !== 'merged' ||
-			!ArrayBuffer.isView(result.bytes) ||
-			!result.bytes.length
-		) {
+		if (result?.status !== 'merged' || !ArrayBuffer.isView(result.bytes) || !result.bytes.length) {
 			value.issues =
 				result?.status === 'unresolved' && Array.isArray(result.issues)
 					? result.issues.filter((issue): issue is string => typeof issue === 'string')
@@ -245,11 +238,10 @@ export function createStorageSession<F extends VersionedFile>(
 					enqueue,
 					clone,
 					equal,
-					state: () => ({ base, acknowledged: acknowledgedLocal }),
+					state: () => ({ base, acknowledged: acknowledgedLocal, sent }),
 					refresh: (file) => (base = { ...base, file: cloneFile(file) }),
 					adopt,
 					recall,
-					isUnsure: () => sent.length > 0,
 					merge(value, editorMerge, signal) {
 						const merge = settings.merge === false ? undefined : (settings.merge ?? editorMerge);
 						if (!merge) throw conflictError(value);
@@ -263,7 +255,7 @@ export function createStorageSession<F extends VersionedFile>(
 		getSnapshot: () => ({
 			file: cloneFile(base.file),
 			baseBytes: base.bytes.slice(),
-			conflict: conflict ? cloneConflict(conflict) : null,
+			conflict: conflict && cloneConflict(conflict),
 		}),
 		save(bytes, options) {
 			const snapshot = bytes.slice();
@@ -307,7 +299,7 @@ export function createStorageSession<F extends VersionedFile>(
 				});
 			},
 			reload: () => enqueue(async () => storedVersion(await client.read(base.file))),
-			...(live ? { live } : {}),
+			...(live && { live }),
 		},
 	};
 	return session;

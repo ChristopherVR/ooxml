@@ -5,6 +5,9 @@ import type {
 	VersionedFile,
 } from './versioned-storage';
 
+/** What was sent, and what the editor had when that is something else. */
+export type SentSave = readonly [bytes: Uint8Array, submitted?: Uint8Array];
+
 /** The merge of a storage session. A conflict is noted in `value` and thrown. */
 export type SessionMerge<F extends VersionedFile> = (
 	merge: StorageMerger<F>,
@@ -17,16 +20,16 @@ export type SessionMerge<F extends VersionedFile> = (
  * Others may have built on such a save, and what the user took back since then looks untouched. So
  * the edits since each of them are applied as well, which changes nothing when it was not stored.
  */
-export async function mergeUnanswered<F extends VersionedFile>(
-	sent: readonly { submitted: Uint8Array }[],
-	own: Uint8Array,
+export async function combine<F extends VersionedFile>(
 	mergeConflict: SessionMerge<F>,
 	conflictError: (value: StorageConflict<F>) => Error,
+	sent: readonly SentSave[],
+	own: Uint8Array,
 	...[merge, value, options]: Parameters<SessionMerge<F>>
 ): Promise<Uint8Array> {
 	const { signal, choices } = options ?? {};
 	let bytes = await mergeConflict(merge, value, options);
-	for (const { submitted } of sent) {
+	for (const [saved, submitted = saved] of sent) {
 		const step: StorageConflict<F> = {
 			base: { file: value.base.file, bytes: submitted },
 			local: own,
