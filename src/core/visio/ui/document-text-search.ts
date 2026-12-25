@@ -1,5 +1,6 @@
 import type { VisioDocument, VisioShape } from '../index';
 import { visioHidesMembers } from '../visibility';
+import { VISIO_MAX_SHAPES } from '../scene-limits';
 
 /** UTF-16 character bounds, applied before copying or case conversion. */
 export const TEXT_SEARCH_LIMITS = Object.freeze({
@@ -8,7 +9,7 @@ export const TEXT_SEARCH_LIMITS = Object.freeze({
 	indexedCharacters: 2_000_000,
 	shapeCharacters: 32_768,
 	previewCharacters: 160,
-	shapes: 25_000,
+	shapes: VISIO_MAX_SHAPES,
 	depth: 64,
 });
 export interface TextSearchResult {

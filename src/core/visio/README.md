@@ -186,7 +186,7 @@ Affected master caches, container membership changes and general connector routi
 
 ## Bounded processing
 
-Default package limits: 32 MiB input, 2,048 entries, 16 MiB per inflated entry, 128 MiB total inflated bytes, a 200:1 compression ratio, 16 MiB of XML characters, nesting depth 128, 1,500,000 XML nodes per part and two million across the package, a memory budget, and a ten-second cooperative deadline (`maxRuntimeMs`).
+Default package limits: 32 MiB input, 2,048 entries, 64 MiB per inflated entry, 128 MiB total inflated bytes, a 500:1 compression ratio, 64 MiB of XML characters, nesting depth 128, 4,500,000 XML nodes per part and six million across the package, a memory budget, and a ten-second cooperative deadline (`maxRuntimeMs`).
 
 **Memory.** One read (`parseVsdx`) or edit (`editVsdx`) has one budget, shared by every package it opens (an edit reads its own output again, and some edits re-read the drawing for text sizes or Auto Size) and by the model a read builds. Each XML part is costed while it is scanned, before its DOM exists, at the heap the shared XML parser was measured to keep (800 bytes an element, 240 an attribute, 140 any other node, one a character); an edit charges each part twice. The model costs 3 KB a shape, 16 bytes a geometry command, 200 bytes a text run or paragraph and 2 bytes a character. A settled step gives back what it charged, except the model a read returns. A refusal reports `LIMIT_XML_MEMORY` with the memory needed.
 

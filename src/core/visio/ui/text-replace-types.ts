@@ -1,4 +1,5 @@
 import type { VisioTextEdit, VisioTextRange, VisioTextRangesEdit } from '../edit-commands';
+import { VISIO_MAX_SHAPES } from '../scene-limits';
 
 export type VisioTextReplaceEdit = VisioTextEdit | VisioTextRangesEdit;
 export type VisioTextReplacePlanEdit =
@@ -16,7 +17,7 @@ export const VISIO_TEXT_REPLACE_LIMITS = Object.freeze({
 	output: 1_000_000,
 	matches: 10000,
 	commands: 1000,
-	shapes: 25000,
+	shapes: VISIO_MAX_SHAPES,
 	pages: 256,
 	depth: 64,
 });

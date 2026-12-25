@@ -33,6 +33,7 @@ import { readDataRecordsets, type VisioDataRecordset } from './data-recordsets';
 import { VisioPackage, VisioPackageError, type VisioPackageLimits } from './package';
 import { editCellCount, editSizeRefusal, MODEL_HEAP, withOperationMemory } from './memory-budget';
 import { DEFAULTS } from './package-common';
+import { VISIO_MAX_SHAPES } from './scene-limits';
 import { normalizeShapes, type ShapeContext } from './shapes';
 import { normalizeVisioPageGeometry, visioPageGeometryScale } from './page-scale';
 import { readVisioPageSetup } from './page-setup';
@@ -138,7 +139,7 @@ export async function parseVsdxWithSheets(
 		if (Date.now() >= deadline)
 			throw new VisioPackageError('LIMIT_RUNTIME', 'Visio parsing deadline exceeded.');
 	};
-	const maxShapes = option(options.maxShapes, 25_000),
+	const maxShapes = option(options.maxShapes, VISIO_MAX_SHAPES),
 		maxShapeDepth = option(options.maxShapeDepth, 64);
 	const maxCurveWork = option(options.maxCurveWork, 20_000_000);
 	let curveWork = 0;

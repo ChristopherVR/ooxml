@@ -6,6 +6,7 @@ import { legacyGeometry, legacyTree } from './legacy-geometry';
 import { normalizeVisioPageGeometry } from './page-scale';
 import { diagnosticCollector } from './diagnostics';
 import { VisioPackageError } from './package';
+import { VISIO_MAX_SHAPES } from './scene-limits';
 import type { ParseVsdxOptions } from './parser';
 import type { VisioDocument, VisioShape, VisioText } from './model';
 
@@ -34,7 +35,7 @@ function normalizeLegacyVsd(
 	check: () => void,
 	options: ParseLegacyVsdOptions = {},
 ): VisioDocument {
-	const maxShapes = limit(options.maxShapes, 25_000);
+	const maxShapes = limit(options.maxShapes, VISIO_MAX_SHAPES);
 	const maxDepth = limit(options.maxShapeDepth, 64);
 	const maxGeometry = limit(options.maxGeometryCommands, 500_000);
 	const maxText = limit(options.maxTextCharacters, 5_000_000);
