@@ -3,7 +3,9 @@ import { pageAnchorPlugin } from './page-anchor-plugin';
 import { openShapePicker } from './shape-picker';
 import { closeRibbonPopover, openListPopover } from './ribbon-popover';
 import { applyParagraphFormat } from './paragraph-format';
+import { resolvedNodeTabStops } from './resolved-tab-stops';
 import { createRuler, createVerticalRuler } from './ruler';
+import { twips } from 'ooxml-core/units';
 import { syncRuler, watchRulerSurface, type PrintedPageLookup } from './ruler-sync';
 import { keymap } from 'prosemirror-keymap';
 import { INSERT_LINK_BINDING } from './binding-labels';
@@ -686,12 +688,32 @@ export class InsertController {
 		change: Parameters<NonNullable<Parameters<typeof createRuler>[0]>>[0],
 	): void {
 		const view = this.host.view();
-		const { marginLeftInches, marginRightInches, ...paragraphChange } = change;
+		const { marginLeftInches, marginRightInches, tabStop, ...paragraphChange } = change;
 		if (marginLeftInches !== undefined || marginRightInches !== undefined) {
 			this.host.applyMargins?.({
 				...(marginLeftInches !== undefined && { leftInches: marginLeftInches }),
 				...(marginRightInches !== undefined && { rightInches: marginRightInches }),
 			});
+		} else if (tabStop && view?.editable) {
+			const { $from } = view.state.selection;
+			if ($from.parent.isTextblock && $from.depth >= 1) {
+				const stops = resolvedNodeTabStops($from.parent.attrs, this.host.model());
+				if (stops[tabStop.index]) {
+					const next = stops
+						.map((stop, idx) =>
+							idx === tabStop.index
+								? { ...stop, posTwips: twips(Math.round(tabStop.positionInches * 1440)) }
+								: stop,
+						)
+						.sort((a, b) => Number(a.posTwips) - Number(b.posTwips));
+					view.dispatch(
+						view.state.tr.setNodeMarkup($from.before($from.depth), undefined, {
+							...$from.parent.attrs,
+							tabStops: next,
+						}),
+					);
+				}
+			}
 		} else if (view && Object.keys(paragraphChange).length) {
 			applyParagraphFormat(view, paragraphChange);
 		}

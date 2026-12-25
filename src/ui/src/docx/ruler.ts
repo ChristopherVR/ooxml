@@ -1,6 +1,12 @@
 import { defineRuler, type OfficeUiRuler, type RulerMarkerEventDetail } from '../chrome/ruler';
 import type { ParagraphFormat } from './paragraph-format';
 
+/** A paragraph tab stop shown on the horizontal ruler, measured from the left margin in CSS px. */
+export interface RulerTabStop {
+	position: number;
+	align: string;
+}
+
 /** Everything the ruler draws, in CSS pixels at 100% zoom (96 per inch). */
 export interface RulerGeometry {
 	pageWidth: number;
@@ -11,6 +17,8 @@ export interface RulerGeometry {
 	indentRight: number;
 	/** Extra first-line offset from the left indent: positive first line, negative hanging. */
 	firstLine: number;
+	/** Current paragraph's resolved tab stops, measured from the left margin. */
+	tabStops?: readonly RulerTabStop[];
 }
 
 export const PX_PER_INCH = 96;
@@ -29,21 +37,34 @@ export function markerPositions(geometry: RulerGeometry): {
 	};
 }
 
-export type RulerMarker = 'first-line' | 'left' | 'right' | 'margin-left' | 'margin-right';
+export type RulerMarker =
+	| 'first-line'
+	| 'left'
+	| 'right'
+	| 'margin-left'
+	| 'margin-right'
+	| `tab-${number}`;
 
 export type RulerChange = Partial<
 	Pick<ParagraphFormat, 'leftInches' | 'rightInches' | 'special' | 'specialInches'>
 > & {
 	marginLeftInches?: number;
 	marginRightInches?: number;
+	tabStop?: { index: number; positionInches: number };
 };
 
 const MIN_BODY_WIDTH = PX_PER_INCH / 2;
 
-/** The paragraph or margin fields a marker dragged to `x` (px from the page's left edge) changes. */
+/** The paragraph, tab-stop or margin fields a marker dragged to `x` (px from the page's left edge) changes. */
 export function markerChange(marker: RulerMarker, x: number, geometry: RulerGeometry): RulerChange {
 	const snap = (px: number) => Math.round(px / SNAP_PX) * SNAP_PX;
 	const inches = (px: number) => Math.round((px / PX_PER_INCH) * 1000) / 1000;
+	if (marker.startsWith('tab-')) {
+		const index = Number(marker.slice(4));
+		const max = Math.max(0, geometry.pageWidth - geometry.marginLeft - geometry.marginRight);
+		const pos = Math.min(Math.max(snap(x - geometry.marginLeft), 0), max);
+		return { tabStop: { index, positionInches: inches(pos) } };
+	}
 	if (marker === 'margin-left') {
 		const max = Math.max(0, geometry.pageWidth - geometry.marginRight - MIN_BODY_WIDTH);
 		const margin = Math.min(Math.max(snap(x), 0), max);
@@ -88,6 +109,13 @@ function previewGeometry(marker: RulerMarker, x: number, geometry: RulerGeometry
 		shifted.marginLeft = preview.marginLeftInches * PX_PER_INCH;
 	if (preview.marginRightInches !== undefined)
 		shifted.marginRight = preview.marginRightInches * PX_PER_INCH;
+	if (preview.tabStop && geometry.tabStops) {
+		shifted.tabStops = geometry.tabStops.map((stop, idx) =>
+			idx === preview.tabStop!.index
+				? { ...stop, position: preview.tabStop!.positionInches * PX_PER_INCH }
+				: stop,
+		);
+	}
 	if (preview.leftInches !== undefined) shifted.indentLeft = preview.leftInches * PX_PER_INCH;
 	if (preview.rightInches !== undefined) shifted.indentRight = preview.rightInches * PX_PER_INCH;
 	if (preview.special)
@@ -111,6 +139,11 @@ type RulerElement = HTMLElement &
 
 function paintMarkers(ruler: RulerElement, geometry: RulerGeometry): void {
 	const positions = markerPositions(geometry);
+	const tabs = (geometry.tabStops ?? []).map((stop, index) => ({
+		name: `tab-${index}`,
+		position: geometry.marginLeft + stop.position,
+		edge: 'tab' as const,
+	}));
 	ruler.markers = [
 		{ name: 'margin-left', position: geometry.marginLeft, edge: 'margin' },
 		{
@@ -118,6 +151,7 @@ function paintMarkers(ruler: RulerElement, geometry: RulerGeometry): void {
 			position: geometry.pageWidth - geometry.marginRight,
 			edge: 'margin',
 		},
+		...tabs,
 		{ name: 'first-line', position: positions.firstLine, edge: 'top' },
 		{ name: 'left', position: positions.left },
 		{ name: 'right', position: positions.right },

@@ -290,4 +290,36 @@ describe('ruler dragging', () => {
 		expect(changes).toEqual([{ marginTopInches: 1.5 }]);
 		vRuler.remove();
 	});
+
+	it('displays and drags paragraph tab stops on the horizontal ruler', () => {
+		const tabGeometry = geometry({
+			tabStops: [
+				{ position: 96, align: 'left' },
+				{ position: 288, align: 'right' },
+			],
+		});
+		expect(markerChange('tab-0', 96 + 144, tabGeometry)).toEqual({
+			tabStop: { index: 0, positionInches: 1.5 },
+		});
+		expect(markerChange('tab-1', 0, tabGeometry)).toEqual({
+			tabStop: { index: 1, positionInches: 0 },
+		});
+
+		const changes: unknown[] = [];
+		const ruler = createRuler((change) => changes.push(change));
+		document.body.append(ruler);
+		updateRuler(ruler, tabGeometry, 1);
+		const tabHandle = marker(ruler, 'tab-0');
+		expect(tabHandle.classList.contains('tab')).toBe(true);
+		expect(tabHandle.style.left).toBe('192px');
+		const fire = (type: string, clientX: number) =>
+			tabHandle.dispatchEvent(new MouseEvent(type, { clientX, bubbles: true, button: 0 }));
+		fire('pointerdown', 192);
+		fire('pointermove', 240);
+		expect(marker(ruler, 'tab-0').style.left).toBe('240px');
+		expect(changes).toEqual([]);
+		fire('pointerup', 240);
+		expect(changes).toEqual([{ tabStop: { index: 0, positionInches: 1.5 } }]);
+		ruler.remove();
+	});
 });

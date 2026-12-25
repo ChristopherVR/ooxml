@@ -83,6 +83,16 @@ canvas {
 	bottom: var(--office-space-px);
 	border-bottom: var(--office-space-1-5) solid var(--office-accent);
 }
+.marker.tab {
+	bottom: var(--office-space-px);
+	width: 5px;
+	height: 6px;
+	margin-left: -1px;
+	border: 0;
+	border-left: 2px solid var(--office-foreground, currentColor);
+	border-bottom: 2px solid var(--office-foreground, currentColor);
+	box-sizing: border-box;
+}
 :host([orientation='vertical']) .marker {
 	margin-top: calc(var(--office-space-1) * -1);
 	margin-left: 0;

@@ -2,6 +2,7 @@ import type { DocumentModel } from 'ooxml-core/docx';
 import type { ResolvedPos } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import { resolvedAttrs } from './paragraph-format';
+import { resolvedNodeTabStops } from './resolved-tab-stops';
 import {
 	updateRuler,
 	updateVerticalRuler,
@@ -60,6 +61,10 @@ export function rulerGeometry(
 		tableStyleAt(doc, $from.pos, model)?.paragraph,
 	);
 	const hanging = px(paragraph.hangingTwips);
+	const stops = resolvedNodeTabStops($from.parent.attrs, model).map((stop) => ({
+		position: px(stop.posTwips),
+		align: stop.align,
+	}));
 	return {
 		pageWidth: page?.pageWidth ?? (Number(attrs.pageWidth) || 816),
 		marginLeft: page?.marginLeft ?? (Number(attrs.marginLeft) || 0),
@@ -67,6 +72,7 @@ export function rulerGeometry(
 		indentLeft: px(paragraph.indentStartTwips ?? paragraph.indentLeftTwips),
 		indentRight: px(paragraph.indentEndTwips ?? paragraph.indentRightTwips),
 		firstLine: hanging ? -hanging : px(paragraph.firstLineTwips),
+		...(stops.length ? { tabStops: stops } : {}),
 	};
 }
 
