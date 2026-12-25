@@ -1536,6 +1536,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       not shown, and our edits wait while Office locks the file. Revision checking at upload-session
       creation is not a lock through final commit.
 
+- [ ] **P2** Live changes of a OneDrive file ([Live changes](../suite/onedrive-integration.md#live-changes)):
+      a recovery copy restored from a host's own recovery store, the Office app's included, asks once
+      for the whole document (yours or theirs) instead of combining, because `DocumentRecoveryEntry` does
+      not hold the version the edits were made to. When two people make the very same edit (ungroup the
+      same Visio group, clear the same Excel cell), undoing one's own takes back both. One person
+      inserting an Excel row while another edits a cell below it is a question, not a merge.
+
 ### File format and preservation
 
 - [ ] **P3** A text box whose runs look alike, where some were formatted by hand, does not save a format
