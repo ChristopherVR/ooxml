@@ -71,12 +71,25 @@ export class PptxSlideBackgroundBuilder implements IPptxSlideBackgroundBuilder {
 
 		const cSld = (init.slideNode['p:cSld'] || {}) as XmlObject;
 
-		// A theme background style (Design > Background Styles) the slide still shows: write the
-		// reference itself, or no `p:bg` for "follow master", never a literal copy of its colour.
+		// A theme background style (Design > Background Styles) or an explicitly chosen solid colour
+		// the slide still shows: write the reference itself, no `p:bg` for "follow master", or the
+		// literal solid fill even when its colour matches the layout behind an unseen linked picture.
 		const styleRef = init.slide.backgroundStyleRef;
 		if (styleRef && backgroundStyleRefIsCurrent(styleRef, init.slide)) {
 			if (styleRef.kind === 'inherit') {
 				delete cSld['p:bg'];
+				init.slideNode['p:cSld'] = cSld;
+				return;
+			}
+			if (styleRef.kind === 'solid' && hasBackgroundColor) {
+				const hex = init.slide.backgroundColor!.replace('#', '').toUpperCase();
+				cSld['p:bg'] = {
+					'p:bgPr': {
+						'a:solidFill': { 'a:srgbClr': { '@_val': hex } },
+						'a:effectLst': {},
+					},
+				};
+				this.reorderCSldBgFirst(cSld, cSld['p:bg'] as XmlObject);
 				init.slideNode['p:cSld'] = cSld;
 				return;
 			}

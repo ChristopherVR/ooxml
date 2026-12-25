@@ -84,15 +84,16 @@ export function isDarkColorMap(map: Readonly<Record<string, string>> | null | un
 }
 
 /**
- * A slide's theme background style, as the editor applied it or the loader read it.
+ * A slide's explicit background style choice, as the editor applied it or the loader read it.
  *
  * `kind: 'preset'` is `<p:bg><p:bgRef idx scheme/></p:bg>`; `kind: 'inherit'` is no `p:bg` at all
- * ("Follow master background"). The resolved values pin the reference to the flat
- * `backgroundColor`/`backgroundGradient` it produced: when a later edit (Format Background) moves
- * them the reference is stale and ignored on save.
+ * ("Follow master background"); `kind: 'solid'` marks a deliberately chosen solid colour so it is
+ * written even when it matches the layout colour shown behind an unseen linked picture. The
+ * resolved values pin the reference to the flat `backgroundColor`/`backgroundGradient` it
+ * produced: when a later edit moves them the reference is stale and ignored on save.
  */
 export interface PptxSlideBackgroundStyleRef {
-	kind: 'preset' | 'inherit';
+	kind: 'preset' | 'inherit' | 'solid';
 	/** `bgRef idx` (preset only). */
 	idx?: number;
 	/** `bgRef` scheme colour (preset only). */

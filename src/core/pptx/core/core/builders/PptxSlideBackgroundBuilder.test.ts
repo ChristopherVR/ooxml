@@ -682,4 +682,39 @@ describe('pptxSlideBackgroundBuilder', () => {
 		const keys = Object.keys(cSld).filter((k) => !k.startsWith('@_'));
 		expect(keys.indexOf('p:bg')).toBeLessThan(keys.indexOf('p:spTree'));
 	});
+
+	it('saves an explicitly chosen solid colour over a linked picture even when it matches the layout colour', async () => {
+		const linkedBgPr: XmlObject = {
+			'a:blipFill': {
+				'a:blip': { '@_r:link': 'rIdLink1' },
+				'a:stretch': { 'a:fillRect': {} },
+			},
+			'a:effectLst': {},
+		};
+		const slideNode: XmlObject = {
+			'p:cSld': {
+				'p:bg': { 'p:bgPr': linkedBgPr },
+				'p:spTree': { 'p:sp': [] },
+			},
+		};
+		const input = createInput(
+			{
+				backgroundColor: '#FFFFFF',
+				backgroundStyleRef: { kind: 'solid', resolvedColor: '#FFFFFF' },
+			},
+			slideNode,
+		);
+		input.authoredBackground = {
+			authored: false,
+			color: '#FFFFFF',
+			rawBgPr: structuredClone(linkedBgPr),
+		};
+
+		await builder.applyBackground(input);
+
+		const cSld = slideNode['p:cSld'] as XmlObject;
+		const bgPr = (cSld['p:bg'] as XmlObject)['p:bgPr'] as XmlObject;
+		expect(bgPr['a:blipFill']).toBeUndefined();
+		expect((bgPr['a:solidFill'] as XmlObject)['a:srgbClr']).toStrictEqual({ '@_val': 'FFFFFF' });
+	});
 });
