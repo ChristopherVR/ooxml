@@ -138,6 +138,52 @@ it('notes only the pictures and clips the markup names', () => {
 	expect([...shown]).toEqual([['a.xml', new Set(['rId1', 'rId3'])]]);
 });
 
+it('leaves out caption tracks of a deleted video unless another slide still references them', async () => {
+	const slide = 'ppt/slides/slide1.xml';
+	const captionsRelType = 'http://schemas.microsoft.com/office/2017/10/relationships/mediaCaptions';
+	const videoRelType = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/video';
+	const zip = new JSZip();
+	zip.file(slide, '<p:sld xmlns:p="p" xmlns:r="r"><p:spTree/></p:sld>');
+	zip.file(
+		'ppt/slides/_rels/slide1.xml.rels',
+		`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${videoRelType}" Target="../media/video1.mp4"/><Relationship Id="rId2" Type="${captionsRelType}" Target="../media/captions-en.vtt"/><Relationship Id="rId3" Type="${captionsRelType}" Target="../captions/shared.vtt"/></Relationships>`,
+	);
+	zip.file(
+		'ppt/slides/_rels/slide2.xml.rels',
+		`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${captionsRelType}" Target="../captions/shared.vtt"/></Relationships>`,
+	);
+	zip.file(
+		'[Content_Types].xml',
+		'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/ppt/media/captions-en.vtt" ContentType="text/vtt"/><Override PartName="/ppt/captions/shared.vtt" ContentType="text/vtt"/></Types>',
+	);
+	zip.file('ppt/media/video1.mp4', 'v');
+	zip.file('ppt/media/captions-en.vtt', 'WEBVTT');
+	zip.file('ppt/captions/shared.vtt', 'WEBVTT');
+
+	const shown = new Map<string, Set<string>>();
+	noteShownPictures(
+		shown,
+		slide,
+		'<p:sld xmlns:p="p" xmlns:r="r"><p:pic><a:videoFile r:link="rId1"/><p1710:captionTrack r:embed="rId2"/><p1710:captionTrack r:embed="rId3"/></p:pic></p:sld>',
+		[
+			{ '@_Id': 'rId1', '@_Type': videoRelType },
+			{ '@_Id': 'rId2', '@_Type': captionsRelType },
+			{ '@_Id': 'rId3', '@_Type': captionsRelType },
+		],
+	);
+	expect(shown.get(slide)).toEqual(new Set(['rId1', 'rId2', 'rId3']));
+
+	const output = await archiveWithEditedPictures(zip, [], { shown, removed: new Map() });
+	expect(output.file('ppt/media/video1.mp4')).toBeNull();
+	expect(output.file('ppt/media/captions-en.vtt')).toBeNull();
+	expect(output.file('ppt/captions/shared.vtt')).not.toBeNull();
+	const ct = await output.file('[Content_Types].xml')!.async('string');
+	expect(ct).not.toContain('captions-en.vtt');
+	expect(ct).toContain('shared.vtt');
+	// Live archive keeps the caption track so undo still works.
+	expect(zip.file('ppt/media/captions-en.vtt')).not.toBeNull();
+});
+
 it('removes orphaned notes, charts and dangling slide links when a slide is deleted on save', async () => {
 	const { handler, data, createSlide } = await PresentationBuilder.create();
 	data.slides.push(

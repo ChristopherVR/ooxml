@@ -20,10 +20,14 @@ import type { PptxElement, PptxSlide, XmlObject } from '../../types';
 export type ShownPictures = Map<string, Set<string>>;
 
 const PICTURE_RELATIONSHIP = /\/(?:image|hdphoto)$/iu;
-const MEDIA_RELATIONSHIP = /\/(?:image|hdphoto|audio|video|media)$/iu;
+const CAPTION_RELATIONSHIP = /\/(?:mediaCaptions|captions?|subtitles)$/iu;
+const MEDIA_RELATIONSHIP =
+	/\/(?:image|hdphoto|audio|video|media|mediaCaptions|captions?|subtitles)$/iu;
 const PICTURE_PART = /^ppt\/media\/[^/]+\.(?:png|jpe?g|gif|webp|bmp|tiff?|emf|wmf|svg|wdp)$/iu;
 /** A clip can have any extension; its relationship says what it is. */
 const CLIP_PART = /^ppt\/media\/[^/]+$/iu;
+/** A closed-caption track lives under `ppt/media/` or `ppt/captions/`. */
+const CAPTION_PART = /^ppt\/(?:media|captions)\/[^/]+$/iu;
 const REFERENCES = ['embed', 'link', 'id', 'pict'] as const;
 
 /**
@@ -69,10 +73,14 @@ function targetPart(source: string, relationship: Relationship): string | undefi
 	return relationship.mode === 'Internal' && target ? resolvePartPath(source, target) : undefined;
 }
 
-/** The picture or clip a relationship of `owner` names, when it is a part that names no other. */
+/** The picture, clip or caption track a relationship of `owner` names, when it names no other part. */
 function mediaPart(zip: JSZip, owner: string, relationship: Relationship): string | undefined {
 	if (!MEDIA_RELATIONSHIP.test(relationship.type)) return undefined;
-	const kind = PICTURE_RELATIONSHIP.test(relationship.type) ? PICTURE_PART : CLIP_PART;
+	const kind = PICTURE_RELATIONSHIP.test(relationship.type)
+		? PICTURE_PART
+		: CAPTION_RELATIONSHIP.test(relationship.type)
+			? CAPTION_PART
+			: CLIP_PART;
 	const part = targetPart(owner, relationship);
 	return part && kind.test(part) && !zip.file(relationshipsPartFor(part)) ? part : undefined;
 }
