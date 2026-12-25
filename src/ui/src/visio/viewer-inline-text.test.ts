@@ -405,4 +405,23 @@ describe('a character format at the insertion point', () => {
 		expect(view.messages.at(-1)).toBe(TYPED_FORMAT_REFUSED);
 		view.end();
 	});
+
+	it('applies Text dialog character properties at an insertion point to text typed next', async () => {
+		const view = await formatted();
+		const { TextDialogTargets } = await import('./text-dialog-targets');
+		view.editor.start();
+		view.caret(7, 7);
+		const page = view.ui.controller.state.document!.pages[0]!;
+		const shape = page.shapes[0]!;
+		const targets = new TextDialogTargets(view.ui.controller, () => view.editor);
+		targets.take(page, [shape]);
+		const { caret, rest } = targets.splitCaretPatch({ bold: true, align: 'center' });
+		expect(caret).toEqual({ bold: true });
+		expect(rest).toEqual({ align: 'center' });
+		view.editor.formatCaret(caret!);
+		view.type('!');
+		await view.editor.commitDraft();
+		expect(view.runs()).toEqual(['Movable', '! b']);
+		view.end();
+	});
 });

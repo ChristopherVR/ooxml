@@ -249,12 +249,19 @@ export class ViewerTextFeatures {
 		message: string,
 	): Promise<boolean> {
 		try {
-			const edits = this.#targets.edits(patch);
-			if (!edits) {
-				view.dialog.close();
-				return false;
+			const { caret, rest } = this.#targets.splitCaretPatch(patch);
+			if (Object.keys(rest).length) {
+				const edits = this.#targets.edits(rest);
+				if (!edits) {
+					view.dialog.close();
+					return false;
+				}
+				await this.controller.applyEdits(edits);
 			}
-			await this.controller.applyEdits(edits);
+			if (caret) {
+				this.text()?.formatCaret(caret);
+				if (!Object.keys(rest).length) return true;
+			}
 			this.announce(message);
 			return true;
 		} catch (error) {

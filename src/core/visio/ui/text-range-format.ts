@@ -60,17 +60,32 @@ export interface VisioFormattedSpan {
 		| 'fontSize'
 		| 'fontColor'
 		| 'fontColorTheme'
+		| (typeof textExtraCharacterKeys)[number]
 	>;
 }
 
 const formattedRun = (run: VisioTextRun, patch: VisioFormattedSpan['patch']): VisioTextRun => {
-	const { fontSize, fontColor, fontColorTheme: _, ...same } = patch;
-	return {
+	const {
+		fontSize,
+		fontColor,
+		fontColorTheme: _,
+		fontTransparency,
+		textCase,
+		textPosition,
+		...same
+	} = patch;
+	const next: VisioTextRun = {
 		...run,
 		...same,
 		...(fontSize !== undefined && { fontSize: fontSize / 72 }),
 		...(fontColor !== undefined && { color: fontColor }),
+		...(fontTransparency !== undefined && { opacity: Math.max(0, 1 - fontTransparency / 100) }),
 	};
+	if (textCase === 'normal') delete next.textCase;
+	else if (textCase !== undefined) next.textCase = textCase;
+	if (textPosition === 'normal') delete next.position;
+	else if (textPosition !== undefined) next.position = textPosition;
+	return next;
 };
 
 /** The shape as the spans' formats leave its runs, before they are stored. */
@@ -133,6 +148,24 @@ const CHARACTER_KEYS: ReadonlySet<string> = new Set([
 	'strikethrough',
 	...textExtraCharacterKeys,
 ]);
+
+/** Split a Text dialog patch into character properties (for the next typed text) and paragraph/text-block properties. */
+export function splitVisioCharacterPatch(patch: VisioTextDialogPatch): {
+	character: VisioFormattedSpan['patch'];
+	rest: VisioTextDialogPatch;
+} {
+	const character: Record<string, unknown> = {};
+	const rest: Record<string, unknown> = {};
+	for (const [key, value] of Object.entries(patch)) {
+		if (value === undefined) continue;
+		if (CHARACTER_KEYS.has(key)) character[key] = value;
+		else rest[key] = value;
+	}
+	return {
+		character: character as VisioFormattedSpan['patch'],
+		rest: rest as VisioTextDialogPatch,
+	};
+}
 
 /**
  * The Text dialog's values for the text between two offsets: the first selected character and the

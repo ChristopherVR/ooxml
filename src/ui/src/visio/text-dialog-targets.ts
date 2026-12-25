@@ -1,8 +1,11 @@
 import type { VisioEdit, VisioPage, VisioShape } from 'ooxml-core/visio';
 import {
+	splitVisioCharacterPatch,
+	visioCaretShape,
 	visioTextDialogValues,
 	visioTextRangeDialogValues,
 	visioTextRangeEdits,
+	type VisioFormattedSpan,
 	type VisioTextDialogPatch,
 	type VisioTextDialogValues,
 } from 'ooxml-core/visio/ui';
@@ -46,8 +49,23 @@ export class TextDialogTargets {
 			...(at && { at }),
 		};
 		return part
-			? visioTextRangeDialogValues(part.shape, part.start, part.end)
+			? part.start === part.end
+				? visioTextDialogValues(visioCaretShape(part.shape, part.start, this.text()?.caretFormat))
+				: visioTextRangeDialogValues(part.shape, part.start, part.end)
 			: visioTextDialogValues(shapes.at(-1)!);
+	}
+	/**
+	 * At a collapsed insertion point, split out character properties so they format the text typed
+	 * next instead of overwriting the whole shape's existing characters.
+	 */
+	splitCaretPatch(patch: VisioTextDialogPatch): {
+		caret?: VisioFormattedSpan['patch'];
+		rest: VisioTextDialogPatch;
+	} {
+		const at = this.#taken?.at;
+		if (!at || at.end > at.start) return { rest: patch };
+		const { character, rest } = splitVisioCharacterPatch(patch);
+		return Object.keys(character).length ? { caret: character, rest } : { rest };
 	}
 	/** The edits that apply `patch`, or `undefined` when the target is gone. */
 	edits(patch: VisioTextDialogPatch): VisioEdit[] | undefined {
