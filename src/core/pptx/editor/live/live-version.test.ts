@@ -527,4 +527,183 @@ describe('showing a newer version of the open file', () => {
 			),
 		).toStrictEqual(['Theirs 1', 'Theirs 2', 'Theirs 3']);
 	});
+
+	/** A second deck reading of the first, with the notes the slides have in the file. */
+	const notesOf = async (bytes: Uint8Array) =>
+		(await reopened(bytes)).map(({ notes }) => notes ?? '');
+	const setNotes = (editor: Editor, slide: number, notes: string) =>
+		editor.edit((slides) =>
+			slides.map((item, index) =>
+				index === slide ? { ...item, notes, notesSegments: [{ text: notes, style: {} }] } : item,
+			),
+		);
+
+	it('takes the first notes of a slide out of the file when they are undone', async () => {
+		const editor = await Editor.open(await deck());
+		setNotes(editor, 0, 'Not for you');
+		await editor.store();
+		expect(await notesOf(editor.stored)).toStrictEqual(['Not for you', '', '']);
+		editor.undo();
+		await editor.store();
+		expect(await notesOf(editor.stored)).toStrictEqual(['', '', '']);
+		editor.redo();
+		await editor.store();
+		expect(await notesOf(editor.stored)).toStrictEqual(['Not for you', '', '']);
+		// The same once a version of others came in between, with a handler that only read them.
+		await editor.receive(await remotely(editor.stored, (other) => setText(other, 1, 'Theirs')));
+		editor.undo();
+		const saved = await editor.save();
+		expect(await notesOf(saved)).toStrictEqual(['', '', '']);
+		const zip = await JSZip.loadAsync(saved);
+		for (const name of Object.keys(zip.files).filter((part) => /notesSlide\d/u.test(part)))
+			expect(await zip.file(name)?.async('string')).not.toContain('Not for you');
+	});
+
+	it('keeps the notes of others when notes made here are undone', async () => {
+		const editor = await Editor.open(await deck());
+		setNotes(editor, 0, 'Mine');
+		await editor.receive(
+			await remotely(editor.stored, (other) => {
+				setNotes(other, 1, 'Theirs');
+				setNotes(other, 2, 'Theirs, too');
+			}),
+		);
+		editor.undo();
+		expect(await notesOf(await editor.save())).toStrictEqual(['', 'Theirs', 'Theirs, too']);
+	});
+
+	it('takes an added slide out again after others put one before it', async () => {
+		const editor = await Editor.open(await deck());
+		editor.edit((slides) => [
+			...slides,
+			{ id: 'mine', rId: '', slideNumber: 4, elements: [textBox('box', 'Mine')] } as PptxSlide,
+		]);
+		await editor.store();
+		await editor.receive(
+			await remotely(editor.stored, (other) =>
+				other.edit((slides) => [
+					{
+						id: 'theirs',
+						rId: '',
+						slideNumber: 1,
+						elements: [textBox('b', 'Theirs')],
+					} as PptxSlide,
+					...slides,
+				]),
+			),
+		);
+		const firsts = () => texts(editor.slides).map(([first]) => first);
+		expect(firsts()).toStrictEqual(['Theirs', 'One', 'Two', 'Three', 'Mine']);
+		editor.undo();
+		expect(firsts()).toStrictEqual(['Theirs', 'One', 'Two', 'Three']);
+		expect(texts(await reopened(await editor.save()))).toHaveLength(4);
+		editor.redo();
+		expect(firsts()).toStrictEqual(['Theirs', 'One', 'Two', 'Three', 'Mine']);
+		await editor.receive(
+			await remotely(await editor.save(), (other) => setText(other, 4, 'Mine and theirs')),
+		);
+		// They worked on it: now it stays.
+		editor.undo();
+		expect(firsts()).toStrictEqual(['Theirs', 'One', 'Two', 'Three', 'Mine and theirs']);
+	});
+
+	it('undoes the other shapes of a slide on which others changed one', async () => {
+		const editor = await Editor.open(await deck());
+		const x = title(editor).x;
+		editor.editShape(0, title(editor).id, { x: 300 });
+		addTo(editor, 0, textBox('mine', 'Mine'));
+		addTo(editor, 0, textBox('other', 'Other', 400));
+		await editor.store();
+		await editor.receive(
+			await remotely(editor.stored, (other) => {
+				const box = other.slides[0]!.elements[2]!;
+				other.editShape(0, box.id, withText(box, 'Mine, edited by them'));
+			}),
+		);
+		const shown = () => texts(editor.slides)[0];
+		editor.undo();
+		expect(shown()).toStrictEqual(['One', '• First point', 'Mine, edited by them']);
+		editor.undo();
+		expect(shown()).toStrictEqual(['One', '• First point', 'Mine, edited by them']);
+		expect(title(editor).x).toBeCloseTo(300);
+		editor.undo();
+		expect(shown()).toStrictEqual(['One', '• First point', 'Mine, edited by them']);
+		expect(title(editor).x).toBeCloseTo(x);
+		const again = await reopened(await editor.save());
+		expect(texts(again)[0]).toStrictEqual(shown());
+		expect(again[0]!.elements[0]!.x).toBeCloseTo(x);
+		for (const _step of [1, 2, 3]) editor.redo();
+		expect(shown()).toStrictEqual(['One', '• First point', 'Mine, edited by them', 'Other']);
+		expect(title(editor).x).toBeCloseTo(300);
+	});
+
+	it.each([
+		['picture', { type: 'image', imageData: `data:image/png;base64,${RED}` }],
+		[
+			'shape filled with a picture',
+			{
+				type: 'shape',
+				shapeType: 'rect',
+				shapeStyle: { fillMode: 'image', fillImageUrl: `data:image/png;base64,${RED}` },
+			},
+		],
+		['shape', { type: 'shape', shapeType: 'ellipse' }],
+		['connector', { type: 'connector', shapeType: 'line' }],
+		[
+			'drawing',
+			{
+				type: 'ink',
+				inkPaths: ['M0 0 L10 10'],
+				inkColors: ['#ff0000'],
+				inkWidths: [2],
+				inkOpacities: [1],
+				inkTool: 'pen',
+			},
+		],
+		[
+			'group',
+			{
+				type: 'group',
+				children: [{ ...picture('inner', RED), type: 'image' }, textBox('words', 'Words')],
+			},
+		],
+	])('knows an inserted %s again in the next version', async (_name, element) => {
+		const editor = await Editor.open(await deck());
+		const frame = { x: 10, y: 10, width: 90, height: 80 };
+		addTo(editor, 0, { id: 'mine', ...frame, ...element } as unknown as PptxElement);
+		await editor.store();
+		await editor.receive(
+			await remotely(editor.stored, (other) =>
+				other.edit((slides) =>
+					slides.map((slide, index) =>
+						index === 0
+							? {
+									...slide,
+									elements: [
+										textBox('theirs', 'Theirs'),
+										...slide.elements.map((shape, at) => (at === 2 ? { ...shape, y: 60 } : shape)),
+									],
+								}
+							: slide,
+					),
+				),
+			),
+		);
+		const own = editor.slides[0]!.elements.find(({ id }) => id === 'mine')!;
+		expect(own?.y).toBeCloseTo(60);
+		expect(editor.slides[0]!.elements).toHaveLength(4);
+		if (own.type === 'group')
+			expect(own.children.map(({ id }) => id)).toStrictEqual(['inner', 'words']);
+		editor.editShape(0, 'mine', { x: 200 });
+		editor.undo();
+		// Others worked on it, so taking it in is not undone.
+		editor.undo();
+		editor.redo();
+		editor.redo();
+		expect(editor.slides[0]!.elements).toHaveLength(4);
+		expect(editor.slides[0]!.elements.find(({ id }) => id === 'mine')).toMatchObject({ x: 200 });
+		const saved = await editor.save();
+		await expectWhole(saved);
+		expect((await reopened(saved))[0]!.elements).toHaveLength(4);
+	});
 });

@@ -17,10 +17,10 @@ import { deepEqual } from '../../../opc/model-equality';
 import { unmarkSlidePart } from '../../core/utils/slide-part-mark';
 import type { PptxElement, PptxSlide } from '../../index';
 import { cloneElement, cloneSlide } from '../render/clone';
-import { rebaseField } from '../render/collaboration-rebase';
 import type { TemplateElementMap } from '../render/template-editing';
 import type { IdentifiedDeck } from './deck-identity';
 import { packageNames } from './part-names';
+import { mergeFields, mergeVersion } from './version-merge';
 
 type Rec = Record<string, unknown>;
 
@@ -48,18 +48,6 @@ export interface VersionRewrite {
 	readonly strays: readonly PptxElement[];
 	/** Whether anything on the slides differs between the two versions. */
 	readonly changesSlides: boolean;
-}
-
-/** `room` with what `next` changed since `before`; `next` where the two cannot be put together. */
-function merge<T>(key: string, before: T, next: T, room: T): T {
-	if (deepEqual(before, next)) return room;
-	try {
-		const merged = rebaseField(key, before, next, room, 'matched');
-		return merged ? (merged.value as T) : next;
-	} catch {
-		// Nested too deep, say. The file is what everybody sees.
-		return next;
-	}
 }
 
 /** `elements`, where one that is as it was in `own` stays that object, so that it is not drawn again. */
@@ -100,6 +88,15 @@ const byId = (slides: readonly PptxSlide[]): Map<string, PptxSlide> =>
 const templateKey = (elements: readonly PptxElement[]): string =>
 	elements.map(({ id }) => id).join('|');
 
+/** Without what the place of the slide in the deck decides, and its section. */
+const contentOf = (slide: PptxSlide): PptxSlide => ({
+	...slide,
+	slideNumber: 0,
+	rId: '',
+	sectionId: undefined,
+	sectionName: undefined,
+});
+
 /** A slide that has no part in the new version: what it names belongs to the version before. */
 function withoutPart(
 	slide: PptxSlide,
@@ -135,12 +132,15 @@ export function createVersionRewrite(input: VersionRewriteInput): VersionRewrite
 	const strays: PptxElement[] = [];
 	const layouts = new Map<string, string>();
 	const changedSlides = new Set<string>();
+	/** Those that others worked on, and not only on what comes before them. */
+	const editedSlides = new Set<string>();
 	const changedTemplates = new Set<string>();
 	for (const slide of before.slides) {
 		const now = nextById!.get(slide.id);
 		if (!now) continue;
 		if (slide.layoutPath && now.layoutPath) layouts.set(slide.layoutPath, now.layoutPath);
 		if (!deepEqual(slide, now)) changedSlides.add(slide.id);
+		if (!deepEqual(contentOf(slide), contentOf(now))) editedSlides.add(slide.id);
 		if (!deepEqual(before.templates[slide.id], next.templates[slide.id]))
 			changedTemplates.add(slide.id);
 	}
@@ -265,10 +265,10 @@ export function createVersionRewrite(input: VersionRewriteInput): VersionRewrite
 				elements: undefined as never,
 			}));
 			result = {
-				...merge('', was!, is!, mine!),
+				...mergeFields(was!, is!, mine!),
 				// Apart from the slide itself: what cannot be put together here is no reason to lose the rest.
 				elements: sameObjects(
-					merge('elements', known.elements, now.elements, elements),
+					mergeVersion('elements', known.elements, now.elements, elements),
 					slide.elements,
 				),
 			};
@@ -295,14 +295,14 @@ export function createVersionRewrite(input: VersionRewriteInput): VersionRewrite
 		let previous: string | undefined;
 		for (const { id } of before.slides) {
 			if (!own.has(id)) {
-				if (!changedSlides.has(id)) continue;
+				if (!editedSlides.has(id)) continue;
 				kept.splice(previous === undefined ? 0 : kept.indexOf(previous) + 1, 0, id);
 			}
 			previous = id;
 		}
 		const stubs = (list: readonly string[]) => list.map((id) => ({ id }));
 		const [was, now] = [before.slides, next.slides].map((list) => stubs(list.map(({ id }) => id)));
-		return merge('slides', was!, now!, stubs(kept)).map(({ id }) => id);
+		return mergeVersion('slides', was!, now!, stubs(kept)).map(({ id }) => id);
 	};
 
 	return {
@@ -355,7 +355,10 @@ export function createVersionRewrite(input: VersionRewriteInput): VersionRewrite
 				result[id] = remembered(own, () => {
 					const settled = settleAll(own, templateVersions(id), true);
 					return changedTemplates.has(id)
-						? sameObjects(merge('elements', before.templates[id] ?? [], now ?? [], settled), own)
+						? sameObjects(
+								mergeVersion('elements', before.templates[id] ?? [], now ?? [], settled),
+								own,
+							)
 						: settled;
 				});
 				isSame &&= result[id] === own;
@@ -365,7 +368,7 @@ export function createVersionRewrite(input: VersionRewriteInput): VersionRewrite
 		value(was, now, shown, current) {
 			if (deepEqual(was, now)) return current;
 			if (deepEqual(current, shown)) return now;
-			return merge('', was, now, current);
+			return mergeVersion('', was, now, current);
 		},
 	};
 }

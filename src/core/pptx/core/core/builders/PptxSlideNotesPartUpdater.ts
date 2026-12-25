@@ -126,11 +126,12 @@ export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 		if (!complete) {
 			this.reportIncompleteObjects(init, notesPath);
 		}
+		// A slide without notes says so only of a part this session knows: undoing the first notes
+		// empties it, and what was never read stays.
+		const isKnown = read?.xml === notesXml;
 		const textChanged =
-			hasText(slide) &&
-			(read?.xml !== notesXml ||
-				read.content !== content ||
-				addsNotesBody(slide.notesShapes, shapes));
+			(isKnown && read.content !== content) ||
+			(hasText(slide) && (!isKnown || addsNotesBody(slide.notesShapes, shapes)));
 		if (!textChanged && !shapesChanged) {
 			return;
 		}

@@ -24,8 +24,17 @@ export interface IdentifiedDeck {
 
 type Rec = Record<string, unknown>;
 
-/** A shape without its own outline is read as text, one made in the editor may say either. */
-const kindOf = ({ type }: PptxElement): string => (type === 'shape' ? 'text' : type);
+/** What elements made in the editor are read as. */
+const READ_AS: Partial<Record<PptxElement['type'], PptxElement['type']>> = {
+	// A shape without its own outline is read as text, one made in the editor may say either.
+	shape: 'text',
+	image: 'picture',
+	ink: 'contentPart',
+};
+
+const kindOf = ({ type, rawXml }: PptxElement): string =>
+	// A shape or a text box that is filled with a picture is read as that picture.
+	type === 'picture' && rawXml?.['p:nvSpPr'] ? 'text' : (READ_AS[type] ?? type);
 
 /** Pairs the shapes that have the same `p:cNvPr/@id`; of a repeated id the first with the first. */
 function pairByShapeId(
