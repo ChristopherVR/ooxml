@@ -8,6 +8,17 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ## Shared layer and every product
 
+- [x] **P1** Visio Review > Spelling and Translate now use the host's proofing providers
+      (`customization.proofing`) through the shared `<office-ui-proofing-dialog>`, matching Word,
+      Excel and PowerPoint (with browser spellcheck retained when no spelling provider is supplied,
+      and Translate localized across all seven Visio locales). Evidence:
+      `src/ui/src/visio/viewer-thesaurus.test.ts`, `src/ui/src/visio/ribbon-locale.test.ts`.
+
+- [x] **P3** Word's forms-protection guard (`src/core/docx/ui/form-field-guard.ts`) records the
+      undo depth when protection starts so Undo cannot revert disabled form fields to pre-protection
+      values while still allowing undo of macro edits made during protection. Evidence:
+      `src/core/docx/ui/form-field-commands.test.ts`.
+
 - [x] **P1** OneDrive collaboration with Microsoft Office is live: with `live` on, Word, Excel, PowerPoint
       and Visio follow the open file, show each version that others store as operations on the open
       document (selection, scroll position and undo stay, and undo never takes back what others wrote),

@@ -2,6 +2,7 @@
 // document protected for filling in forms (`w:documentProtection w:edit="forms"`), where only
 // form fields, content controls and sections left unprotected can change.
 import { Mark, type Node } from 'prosemirror-model';
+import { undoDepth } from 'prosemirror-history';
 import { Plugin, PluginKey, type Transaction } from 'prosemirror-state';
 import {
 	AddMarkStep,
@@ -31,6 +32,10 @@ import { trackChangesPluginKey } from './track-changes-mode';
 const isRemote = (tr: Transaction): boolean => tr.getMeta('y-sync$') !== undefined;
 /** An undo or redo, which puts back text the field held before, whatever its length. */
 const isHistory = (tr: Transaction): boolean => tr.getMeta('history$') !== undefined;
+const isUndo = (tr: Transaction): boolean => {
+	const meta = tr.getMeta('history$') as { redo?: boolean } | undefined;
+	return Boolean(meta && !meta.redo);
+};
 
 /**
  * Whether the document is protected for filling in forms: only its form fields, content controls
@@ -75,19 +80,22 @@ export function staysInFormFields(
 	tr: Transaction,
 	kept?: { marks: readonly Mark[]; at: number } | null,
 	exempt: (step: number) => boolean = () => false,
+	allowDisabledHistory = true,
 ): boolean {
 	if (tr.steps.every((_, index) => exempt(index))) return true;
 	const doc = tr.before;
 	const results = formTextResults(doc);
-	// An undo or redo puts back what a macro set in a disabled field too.
+	// An undo or redo puts back what a macro set in a disabled field while protected,
+	// but must not undo back into edits made to a disabled field before protection started.
 	const history = isHistory(tr);
-	const values: Range[] = results.filter(({ field }) => history || field.enabled !== false);
+	const disabledHistory = history && allowDisabledHistory;
+	const values: Range[] = results.filter(({ field }) => disabledHistory || field.enabled !== false);
 	const fields: Range[] = [...values, ...controlSpans(doc).map(({ from, to }) => ({ from, to }))];
 	const sections = unprotectedSections(doc);
 	const free = (range: Range) => sections.some((it) => range.from >= it.from && range.to <= it.to);
 	// Disabled text fields outside the unprotected sections, from their begin to their end marker.
 	const fixed: Range[] = results
-		.filter(({ field }) => !history && field.enabled === false)
+		.filter(({ field }) => !disabledHistory && field.enabled === false)
 		.map(({ begin, to }) => ({ from: begin, to: to + 1 }))
 		.filter((range) => !free(range));
 	// Values that take text, not formatting, as in Word: a mark step there must be the editor's own
@@ -113,7 +121,7 @@ export function staysInFormFields(
 			// Operating a field sets its marker's data (its own commands pass with their meta; this is
 			// their undo and redo), but not the marker's formatting, as in Word, where a protected form
 			// takes no formatting. A node in an editable range may change.
-			if (operatesFormField(step, tr.docs[index], history)) return true;
+			if (operatesFormField(step, tr.docs[index], disabledHistory)) return true;
 			return within([...fields, ...sections], step.pos, step.pos + 1);
 		}
 		// Typing, and the field guard re-marking typed text as the field's result, stay in range.
@@ -199,11 +207,30 @@ const textFields = new PluginKey<FieldState>('formFieldLimits');
  * field's value as text in the formatting where it lands.
  */
 export function formFieldGuardPlugin(protection: () => DocumentProtection | undefined): Plugin {
+	// Undo depth at the moment forms protection became active. Any undo step at or below this
+	// depth predates protection and must not revert disabled fields to pre-protection values.
+	let protectedSinceUndoDepth: number | undefined;
+	const syncProtectionDepth = (depth: number): number | undefined => {
+		if (!isFormsProtected(protection())) {
+			protectedSinceUndoDepth = undefined;
+			return undefined;
+		}
+		if (protectedSinceUndoDepth === undefined) {
+			protectedSinceUndoDepth = depth;
+		} else if (depth < protectedSinceUndoDepth) {
+			protectedSinceUndoDepth = depth;
+		}
+		return protectedSinceUndoDepth;
+	};
 	return new Plugin<FieldState>({
 		key: textFields,
 		state: {
-			init: (_config, state) => textFieldsOf(state.doc),
-			apply: (tr, fields, old) => {
+			init: (_config, state) => {
+				syncProtectionDepth(undoDepth(state));
+				return textFieldsOf(state.doc);
+			},
+			apply: (tr, fields, old, newState) => {
+				syncProtectionDepth(undoDepth(newState));
 				const next = insertsFieldMarker(tr) ? textFieldsOf(tr.doc) : fields;
 				if (!next.formats) return next;
 				const pending =
@@ -233,12 +260,16 @@ export function formFieldGuardPlugin(protection: () => DocumentProtection | unde
 			const limited = textFields.getState(state)?.limited || insertsFieldMarker(tr);
 			if (limited && !isHistory(tr) && exceedsFormTextLength(tr)) return false;
 			if (!isFormsProtected(protection())) return true;
+			const depth = undoDepth(state);
+			const baseDepth = syncProtectionDepth(depth);
+			const allowDisabledHistory = !isUndo(tr) || (baseDepth !== undefined && depth > baseDepth);
 			return (
 				Boolean(tr.getMeta(FORM_FIELD_EDIT_META)) ||
 				staysInFormFields(
 					tr,
 					state.storedMarks && { marks: state.storedMarks, at: state.selection.from },
 					controlEditSteps(tr, 'forms'),
+					allowDisabledHistory,
 				)
 			);
 		},

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Fragment, Schema, Slice } from 'prosemirror-model';
-import { history, redo, undo } from 'prosemirror-history';
+import { closeHistory, history, redo, undo } from 'prosemirror-history';
 import { EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { ContentControl, DocumentProtection, FormField, TextRun } from '../model';
@@ -11,6 +11,7 @@ import { fieldMarkerNodeSpec } from './break-note-schema';
 import { appendInlineNode, inlineNodeRun, runToInlineNodes } from './run-adapter';
 import { setInlineRunFormatting } from './inline-formatting';
 import {
+	FORM_FIELD_EDIT_META,
 	formFieldBeside,
 	formFieldLocked,
 	formFieldNodeDisplay,
@@ -830,5 +831,50 @@ describe('legacy form fields inside locked content controls', () => {
 		const toggled = withSource.apply(toggleFormCheckboxAt(withSource, pos)!);
 		const begin = runsOf(toggled).find((run) => run.formField?.kind === 'checkbox');
 		expect(begin?.formField).toMatchObject({ sourceXml, checkBox: { checked: true } });
+	});
+
+	it('blocks undoing a pre-protection edit to a disabled field while allowing undo of a protected macro edit', () => {
+		let protection: DocumentProtection | undefined = undefined;
+		const disabledField: FormField = { kind: 'text', name: 'Locked', enabled: false };
+		const runs: TextRun[] = [...field(disabledField, 'Before')];
+		const nodes = runs.flatMap((run) => runToInlineNodes(run, schema));
+		const doc = schema.node('doc', null, [schema.node('paragraph', null, nodes)]);
+		let state = EditorState.create({
+			schema,
+			doc,
+			plugins: [history(), formFieldGuardPlugin(() => protection)],
+		});
+		const apply = (tr: Transaction) => {
+			state = state.apply(tr);
+		};
+
+		// 1. Edit the disabled field BEFORE forms protection is turned on.
+		const [r0] = formTextResults(state.doc);
+		apply(closeHistory(state.tr).insertText('Edited', r0!.from, r0!.to));
+		expect(state.doc.textContent).toBe('Edited');
+
+		// 2. Turn on forms protection.
+		protection = { edit: 'forms', enforced: true };
+
+		// 3. Undoing the pre-protection edit to the disabled field must be blocked.
+		undo(state, apply);
+		expect(state.doc.textContent).toBe('Edited');
+
+		// 4. A macro edits the disabled field while protection is active (FORM_FIELD_EDIT_META).
+		const [r1] = formTextResults(state.doc);
+		apply(
+			closeHistory(state.tr)
+				.insertText('Macro', r1!.from, r1!.to)
+				.setMeta(FORM_FIELD_EDIT_META, true),
+		);
+		expect(state.doc.textContent).toBe('Macro');
+
+		// 5. Undoing the macro edit while protected succeeds...
+		undo(state, apply);
+		expect(state.doc.textContent).toBe('Edited');
+
+		// 6. ...but a further undo back into pre-protection history is still blocked.
+		undo(state, apply);
+		expect(state.doc.textContent).toBe('Edited');
 	});
 });

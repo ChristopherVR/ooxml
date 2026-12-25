@@ -87,15 +87,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       176 layouts (`diagram/builtin/catalog.ts`), not yet checked against Office's gallery.
 
 - [ ] **P1** Inline spelling uses the browser. Review > Spelling, Thesaurus and Translate in Word,
-      Excel and PowerPoint use a host's proofing providers (`customization.proofing`), with Custom
-      Dictionary where the provider keeps one; without a provider Thesaurus and Translate are disabled
-      with the reason. Word's Options > Proofing reads and writes the document's Hide spelling errors
-      and Hide grammar errors (`w:hideSpellingErrors`, `w:hideGrammaticalErrors`), and its Spelling
-      leaves out runs marked Do not check (`w:noProof`). The shared dialogs are covered by
-      `src/ui/src/proofing/proofing.test.ts`. Open: a
-      built-in grammar engine, dictionaries of our own (none ship, by choice), marking a provider's
-      findings in the text, and Spelling and Translate with a provider in Visio (its Thesaurus uses
-      one, `viewer-thesaurus.test.ts`).
+      Excel, PowerPoint and Visio use a host's proofing providers (`customization.proofing`), with
+      Custom Dictionary where the provider keeps one; without a provider Thesaurus and Translate are
+      disabled with the reason. Word's Options > Proofing reads and writes the document's Hide
+      spelling errors and Hide grammar errors (`w:hideSpellingErrors`, `w:hideGrammaticalErrors`),
+      and its Spelling leaves out runs marked Do not check (`w:noProof`). The shared dialogs are
+      covered by `src/ui/src/proofing/proofing.test.ts` and Visio's commands by
+      `src/ui/src/visio/viewer-thesaurus.test.ts`. Open: a built-in grammar engine, dictionaries of
+      our own (none ship, by choice), and marking a provider's findings in the text.
 
 - [ ] **P2** The Word, Excel, PowerPoint and e-mail PDF exports embed only fonts with TrueType
       outlines. The shared writer also embeds OpenType fonts with CFF outlines, CID-keyed ones
@@ -862,9 +861,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Mincho or SimSun. In 834 Word 16 samples the guide widths were within 0.24 pt,
       but a Latin reading could start up to 2.89 pt away from Word's position.
 
-- [ ] **P3** While a form is protected, Undo can also bring back the value a disabled field had before
-      the protection started (`docx/ui/form-field-guard.ts`): it lets every undo of a field through, for
-      the fields a macro sets.
 - [ ] **P2** Restrict Editing leftovers: an exception for a person or a group opens only when the
       host says who is editing (`customization.protectionUser`; the editor has no accounts of its
       own), and Word's `none` and `current` groups are not interpreted. The pane divides an exception
@@ -2127,7 +2123,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P2** Pasting a slide with speaker notes into another PowerPoint deck that has a notes master
       gives the pasted notes that deck's notes master, since a presentation has one
-      (`import-slide-package.ts`). Not yet confirmed in a test run or in PowerPoint.
+      (`import-slide-package.ts`, verified in `import-slide-package.test.ts`). Not yet confirmed in
+      PowerPoint.
 
 - [ ] **P1** Picture Format: Compress, Change Picture, Reset Picture (and size), Picture Border,
       Alt Text and Arrange work in all five bindings (`e2e/pptx/picture-format-commands.spec.ts`);
