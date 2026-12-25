@@ -2993,6 +2993,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `src/core/docx/content-control-pending.test.ts`,
       `src/ui/src/docx/content-control-ranges.test.ts`.
 
+- [x] **P2** Word's horizontal ruler supports dragging the left and right page margin boundaries
+      with live shaded-band and indent preview, snapped to sixteenths of an inch and committed to
+      the current section as one undoable step (`src/ui/src/chrome/ruler.ts`,
+      `src/ui/src/docx/ruler.ts`, `src/ui/src/docx/page-controller.ts`). Evidence:
+      `src/ui/src/docx/ruler.test.ts`.
+
 ### Layout and rendering
 
 - [x] **P2** PDF conversion reads mesh shadings: free-form and lattice triangle meshes (Types 4 and 5) and Coons and tensor-product patches (Types 6 and 7), painted by `sh`, under any clip, or as
@@ -4138,6 +4144,18 @@ An item here works within the scope it describes. It is not a claim of Office pa
       hyperlinks on surviving slides (`prune-deleted-slides.ts`, `save-picture-media.ts`), while
       leaving the live handler archive intact for undo. Evidence:
       `src/core/pptx/core/core/runtime/save-picture-media.test.ts`.
+
+- [x] **P2** Non-shared PowerPoint saves prune orphaned closed-caption track parts (`ppt/media/`
+      and `ppt/captions/`, `mediaCaptions`/`captions`/`subtitles` relationships) and their content
+      type overrides when a video or slide is deleted, while keeping shared caption tracks and
+      leaving the live archive intact for undo (`save-picture-media.ts`). Evidence:
+      `src/core/pptx/core/core/runtime/save-picture-media.test.ts`.
+
+- [x] **P3** Pasting or inserting an SVG in PowerPoint (including via the Paste button) rasterizes
+      a PNG fallback onto an offscreen canvas (capped at 1600 px) for `asvg:svgBlip` so readers
+      without SVG support render the picture instead of a transparent 1x1 placeholder
+      (`src/ui/src/pptx/render/image-file-insertion.ts`). Evidence:
+      `src/ui/src/pptx/render/image-file-insertion.test.ts`.
 
 - [x] **P2** Small caps (`a:rPr/@cap="small"`) draw each lowercase letter as its capital at a
       plain 0.8 of the run's size and everything else (spaces, digits, punctuation, capitals) at

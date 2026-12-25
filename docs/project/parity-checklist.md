@@ -958,9 +958,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ### Editing and behaviour
 
-- [ ] **P2** Word's horizontal ruler has no column or table cell bounds, tab stops or draggable margins,
-      and there is no vertical ruler in Print Layout (`src/ui/src/docx/ruler.ts`; the shared
-      `chrome/ruler.ts` can draw a vertical one).
+- [ ] **P2** Word's horizontal ruler has no column or table cell bounds or tab stops, and there is
+      no vertical ruler in Print Layout (`src/ui/src/docx/ruler.ts`; left and right page margins are
+      draggable on the horizontal ruler, and the shared `chrome/ruler.ts` can draw a vertical one).
 
 - [ ] **P1** Mail merge: the headless engine (`ooxml-core/docx/mail-merge`,
       `docs/docx/dev/mail-merge.md`) reads CSV, TSV, `.xlsx` and host-supplied recipients, filters
@@ -1623,8 +1623,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P2** A file saved while the deck is shared keeps the pictures, sounds and videos of deleted
       objects and slides: a room names its media by part, so a colleague who opens that file needs
-      them for an undo. Other saves leave them out (`save-picture-media.ts`), except the caption
-      tracks of a deleted video.
+      them for an undo. Other saves leave them out (`save-picture-media.ts`, including orphaned
+      caption tracks of a deleted video).
 
 - [ ] **P1** Collaboration still relies on the base package for source parts. A client missing
       an original chart or embedded object cannot reconstruct it from a peer's part name and
@@ -1892,8 +1892,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       storage of its host (16 MiB in all, about six minutes; far less from browser to browser) stays with
       its author, and a recording that cannot be converted or inserted is lost
       (`web-components/clip-recorder.ts`).
-- [ ] **P3** An SVG pasted with the Paste button has a transparent picture as its fallback, so an
-      application that reads no SVG shows nothing (`drawingml` svgBlip; Change Picture makes a real one).
 - [ ] **P1** Slide-show narration, recording directly into a styled Cameo and native PowerPoint
       recording interoperability remain open. A sound recorded with Insert > Audio > Record Audio is
       an ordinary embedded WAV file, up to ten minutes long; it was not played in desktop PowerPoint.
