@@ -1542,6 +1542,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       not hold the version the edits were made to. When two people make the very same edit (ungroup the
       same Visio group, clear the same Excel cell), undoing one's own takes back both. One person
       inserting an Excel row while another edits a cell below it is a question, not a merge.
+      Rare orders of events still end wrong: after a save whose answer was lost, a crash or a second tab
+      with the same file, an edit the user took back can return (2 of 60,000 simulated runs); an overlap
+      that first appears after the user answered the question takes the other person's version; and a tab
+      that crashed with unsent edits leaves the same file waiting in another tab until it is opened anew.
 
 ### File format and preservation
 
