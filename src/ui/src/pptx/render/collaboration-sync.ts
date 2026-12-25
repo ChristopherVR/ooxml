@@ -4,7 +4,6 @@ import {
 	readSlidesFromYDoc as coreReadSlidesFromYDoc,
 	writeSlidesToYDoc as coreWriteSlidesToYDoc,
 	type YDocLike,
-	type YjsFactories,
 } from 'ooxml-core/pptx/editor/render/collaboration-sync';
 import { rememberRoomSlides } from './notes/pending-notes';
 
