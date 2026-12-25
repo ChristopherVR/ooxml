@@ -6,10 +6,12 @@ export type NurbsControl = NurbsPoint & { weight: number };
 type Point = NurbsPoint;
 const bounded = (n: number) => Number.isFinite(n) && Math.abs(n) <= 1e9;
 const validPoint = (p: Point) => bounded(p.x) && bounded(p.y);
+/** Knots closer than this share of the parameter range are one knot. */
+const KNOT_ROUNDING = 1e-9;
 /** Validate and expand Visio's compact n+1 knot sequence before shared bounded sampling. */
 export function normalizedNurbs(
 	controls: NurbsControl[],
-	compactKnots: number[],
+	savedKnots: number[],
 	degree: number,
 	report: Report,
 	consume: () => void,
@@ -32,6 +34,18 @@ export function normalizedNurbs(
 		);
 	if (controls.some((p) => !validPoint(p) || !bounded(p.weight) || p.weight < 1e-9))
 		return invalid('NURBS supports bounded coordinates and positive weights from 1e-9 to 1e9');
+	// Visio writes a knot with 16 digits in its cells and 14 in the formula beside them, so equal knots
+	// can differ in the last places, also downwards.
+	const range = Math.abs((savedKnots.at(-1) ?? 0) - (savedKnots[0] ?? 0));
+	const compactKnots: number[] = [];
+	for (const knot of savedKnots) {
+		const previous = compactKnots.at(-1);
+		compactKnots.push(
+			previous !== undefined && Math.abs(knot - previous) <= range * KNOT_ROUNDING
+				? previous
+				: knot,
+		);
+	}
 	if (
 		compactKnots.length !== controls.length + 1 ||
 		compactKnots.some((k, i) => !bounded(k) || (i > 0 && k < compactKnots[i - 1]!)) ||
