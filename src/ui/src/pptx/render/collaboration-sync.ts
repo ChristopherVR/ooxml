@@ -1,5 +1,29 @@
 // Compatibility exports: document operations live in ooxml-core.
+import type { PptxSlide } from 'ooxml-core/pptx';
+import {
+	readSlidesFromYDoc as coreReadSlidesFromYDoc,
+	writeSlidesToYDoc as coreWriteSlidesToYDoc,
+	type YDocLike,
+	type YjsFactories,
+} from 'ooxml-core/pptx/editor/render/collaboration-sync';
+import { rememberRoomSlides } from './notes/pending-notes';
+
 export { createPackageSlideDisplay } from './collaboration-package-display';
+
+export function readSlidesFromYDoc(doc: YDocLike): PptxSlide[] {
+	const slides = coreReadSlidesFromYDoc(doc);
+	rememberRoomSlides(doc, slides);
+	return slides;
+}
+
+export function writeSlidesToYDoc(
+	...args: Parameters<typeof coreWriteSlidesToYDoc>
+): ReturnType<typeof coreWriteSlidesToYDoc> {
+	const [slides, doc] = args;
+	rememberRoomSlides(doc, slides);
+	return coreWriteSlidesToYDoc(...args);
+}
+
 export {
 	YDOC_ASSETS_KEY,
 	ASSET_ELEMENT_FIELDS,
@@ -26,8 +50,6 @@ export {
 	readElementFromYMap,
 	writeSlideToYMap,
 	readSlideFromYMap,
-	writeSlidesToYDoc,
-	readSlidesFromYDoc,
 	YDOC_EDIT_STEPS_KEY,
 	YDOC_EDITS_KEY,
 	observeYDocSlides,

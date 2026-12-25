@@ -19,6 +19,7 @@ import {
 	observeYDocSlides,
 	readSlidesFromYDoc,
 } from './collaboration-sync';
+import { rememberRoomSlides, withPendingNotes } from './notes/pending-notes';
 
 /** @internal Install media callbacks for this attachment, leaving any core policy intact on release. */
 export function configureViewerCollaborationMedia(
@@ -63,12 +64,14 @@ export function forgetDeferredHydration(doc: YDocLike, repaint: () => void): voi
 export function readHostSlidesForSave(doc: YDocLike | null | undefined): PptxSlide[] | undefined {
 	if (!doc) return undefined;
 	if (hasUnsettledSlides(doc)) throw new Error('Collaboration media changes have not been shared');
-	return collaborationMedia(doc).requiresHostStorage() ? readSlidesForExport(doc) : undefined;
+	return collaborationMedia(doc).requiresHostStorage()
+		? withPendingNotes(readSlidesForExport(doc), doc)
+		: undefined;
 }
 
 /** @internal Read the authoritative room at the moment write-back serializes it. */
 export function readCollaborationSlidesForSave(doc: YDocLike): PptxSlide[] {
-	return readHostSlidesForSave(doc) ?? readSlidesFromYDoc(doc);
+	return readHostSlidesForSave(doc) ?? withPendingNotes(readSlidesFromYDoc(doc), doc);
 }
 
 /** @internal A tracked serializer receives the guarded snapshot rather than re-reading the UI. */
@@ -149,6 +152,7 @@ export function createCollaborationSlidePublisher(
 	/** Whether this call committed synchronously. A hosted write commits via onCommitted. */
 	const publish = (write: SlideWrite): boolean => {
 		if (!write.isCurrent() || write.slides === pending?.slides) return false;
+		rememberRoomSlides(doc, write.slides);
 		const reconcile = () => reconcileSlidesInYDoc(write.slides, doc, factories, origin);
 		const commit = () => {
 			if (baseline) return baseline.publish(write.slides, reconcile);

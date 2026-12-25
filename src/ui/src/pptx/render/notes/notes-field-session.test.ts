@@ -4,7 +4,7 @@ import type { PptxSlide, TextSegment } from 'ooxml-core/pptx';
 import { describe, expect, it } from 'vitest';
 
 import { NotesFieldSession, notesSlideIndex } from './notes-field-session';
-import { withPendingNotes } from './pending-notes';
+import { rememberRoomSlides, withPendingNotes } from './pending-notes';
 
 const slide = (notes: string, notesSegments?: TextSegment[], id = 's1') =>
 	({ id, rId: id, slideNumber: 1, elements: [], notes, notesSegments }) as unknown as PptxSlide;
@@ -352,5 +352,19 @@ describe('notes that are still being typed when the deck is saved', () => {
 		field.remove();
 		const deck = [first];
 		expect(withPendingNotes(deck)).toBe(deck);
+	});
+
+	it('are carried into shared-room write-back slides without leaking to another room', () => {
+		const roomA = {};
+		const roomB = {};
+		const first = slide('Old');
+		rememberRoomSlides(roomA, [first]);
+		const { field } = typed(first, 'Draft in room A');
+		const serializedFromRoom = [slide('Old')];
+		const withDraft = withPendingNotes(serializedFromRoom, roomA);
+		expect(withDraft[0]!.notes).toBe('Draft in room A');
+		// Another room with the same slide id does not see room A's draft.
+		expect(withPendingNotes(serializedFromRoom, roomB)).toBe(serializedFromRoom);
+		field.remove();
 	});
 });
