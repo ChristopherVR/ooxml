@@ -74,7 +74,7 @@ function holdScreen(core: EditorCore, movePlace: WorkbookAdopter['movePlace']) {
 
 /**
  * Rejects, with the workbook as it was, when it was edited or replaced while the version was read.
- * Resolves with whether the undo steps of the user stayed.
+ * Resolves with false when the version says nothing new.
  */
 export async function showVersion(
 	core: EditorCore,
@@ -113,6 +113,7 @@ export async function showVersion(
 
 	const wasDirty = core.dirty.dirty;
 	const { isFileReadOnly } = core;
+	let isNew = true;
 	let isInPlace = !!session && !next.hasBasicCatalog && adopter.canAdopt(before!, next);
 	if (isInPlace) {
 		const release = holdScreen(core, adopter.movePlace);
@@ -131,22 +132,23 @@ export async function showVersion(
 			return at === undefined ? moved : { ...moved, drawing: at };
 		};
 		try {
-			core.takeVersion(hasUnsaved, () =>
-				adopter.adoptWorkbook(session!, next, {
+			core.takeVersion(hasUnsaved, () => {
+				isNew = adopter.adoptWorkbook(session!, next, {
 					label: 'Remote change',
 					isCombined,
 					moved: (found) => {
 						shifts = found;
 						core.followCells(before!.sheets, move);
 					},
-				}),
-			);
+				});
+			});
 			release?.(shifts);
 		} catch (error) {
 			// The workbook may be half of each version now, which must be neither edited nor saved:
 			// open the whole of the new one.
 			console.error(error);
 			isInPlace = false;
+			isNew = true;
 			core.setFileReadOnly(true);
 			({ revision } = core);
 		}
@@ -177,5 +179,5 @@ export async function showVersion(
 	// Only then: an offer to restore unsaved changes of an earlier visit stays.
 	if (wasDirty && !hasUnsaved) core.recovery?.saved();
 	core.requestRender();
-	return isInPlace;
+	return isNew;
 }

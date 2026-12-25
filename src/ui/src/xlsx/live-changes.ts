@@ -2,6 +2,7 @@
 // what others store, and loads `live-session.ts` for it. Without such a storage nothing more runs.
 import type { DocumentStorage, DocumentStoredVersion } from 'ooxml-core/embedding';
 import type { OfficeTitleBarAutosave, OfficeTitleBarTone } from '../chrome/title-bar-types';
+import { HostStorage } from '../files/host-storage';
 import type { EditorCore } from './editor-core';
 import { isUnsavedNew } from './file-commands';
 
@@ -28,6 +29,9 @@ export interface LiveSession {
 }
 
 export class XlsxLiveChanges {
+	/** The user picked the open file from this device: the host's storage has another one. */
+	isPicked = false;
+	readonly #host = new HostStorage();
 	#storage: DocumentStorage | undefined;
 	#file = 0;
 	#isEnabled = true;
@@ -40,7 +44,8 @@ export class XlsxLiveChanges {
 	/** The storage to follow for the workbook as it is now. */
 	#followed(): DocumentStorage | undefined {
 		const { core } = this;
-		const storage = core.fileStorage ?? core.storage;
+		const isOutside = this.isPicked || !this.#host.has(core.storage);
+		const storage = core.fileStorage ?? (isOutside ? undefined : core.storage);
 		const { workbook, collab } = core;
 		if (!storage?.live || !workbook || !core.host.isConnected) return undefined;
 		// A file that is read may yet turn out to be none; showing one ends the live changes.
@@ -55,9 +60,13 @@ export class XlsxLiveChanges {
 
 	/** Runs with every refresh of the editor, so it only compares. */
 	sync(): void {
+		const { core } = this;
+		const { fileGeneration } = core;
+		const isNew = fileGeneration !== this.#file;
+		if (isNew) this.#host.opened(core.storage);
+		else this.#host.set(core.storage, () => core.loading);
 		const storage = this.#followed();
-		const { fileGeneration } = this.core;
-		if (fileGeneration !== this.#file) {
+		if (isNew) {
 			this.#file = fileGeneration;
 			this.#isEnabled = true;
 		} else if (storage === this.#storage) return this.session?.changed();
@@ -81,9 +90,20 @@ export class XlsxLiveChanges {
 		);
 	}
 
+	/** Another file did not open: the workbook of before stays. */
+	kept(): void {
+		this.#host.kept();
+		this.sync();
+	}
+
 	/** After a save the user asked for; `isMoved` when the workbook is another file now. */
 	saved(isMoved: boolean): void {
-		if (isMoved && this.#storage) this.#follow(this.#storage);
+		const before = this.#storage;
+		// The storage has the workbook now, wherever it came from.
+		this.isPicked = false;
+		this.#host.opened(this.core.storage);
+		this.sync();
+		if (isMoved && before && before === this.#storage) this.#follow(before);
 		else this.session?.saved();
 	}
 

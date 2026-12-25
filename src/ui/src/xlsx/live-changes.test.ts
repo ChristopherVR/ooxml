@@ -316,4 +316,26 @@ describe('<xlsx-editor> live changes', () => {
 		expect(metas).toEqual([]);
 		expect((bar() as unknown as { state: { autosave?: unknown } }).state.autosave).toBeUndefined();
 	});
+
+	it('never calls a workbook live that has edits it may not save by itself', async () => {
+		const { core, element, statuses, file, theirs, state } = await open();
+		core.workbook!.signatures = [{}] as never;
+		await vi.waitFor(() => expect(state()).toBe('live'));
+		write(core.session!, { C5: 'mine' });
+		const from = statuses.length;
+		await theirs((session) => write(session, { B2: 'theirs' }));
+		await vi.waitFor(() => expect(valueOf(core, 'B2')).toBe('theirs'), SLOW);
+		await new Promise((resolve) => setTimeout(resolve, 3_000));
+		expect(element.dirty).toBe(true);
+		expect(file.saves()).toBe(0);
+		expect(statuses.slice(from).map((status) => status.state)).not.toContain('live');
+	}, 40_000);
+
+	it('does not announce a version with nothing new to see', async () => {
+		const { core, theirs, state, root } = await open();
+		await theirs((session) => session.setDocumentProperties({ keywords: 'budget' }));
+		await vi.waitFor(() => expect(core.workbook!.properties.keywords).toBe('budget'), SLOW);
+		await vi.waitFor(() => expect(state()).toBe('live'));
+		expect(root.querySelector('[data-live-updates]')?.textContent ?? '').toBe('');
+	}, 40_000);
 });

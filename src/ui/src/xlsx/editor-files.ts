@@ -116,9 +116,12 @@ export async function loadInto(
 	restored?: RecoveryEntry,
 	/** Shows the workbook in place of `showWorkbook`, as a change of the open file. */
 	replace?: (workbook: Workbook, calculate: boolean) => boolean,
+	/** A file of this device, which the host's storage does not have. */
+	isPicked = !!restored && core.live.isPicked,
 ): Promise<void> {
 	const restoring = !!restored;
 	const generation = ++core.loadGeneration;
+	const { fileGeneration } = core;
 	const limits = core.limits && { ...core.limits };
 	const protectOriginal =
 		restoring &&
@@ -207,8 +210,9 @@ export async function loadInto(
 			);
 		// The notices below are about a file that opens, not about a change of the open one.
 		if (replace) return;
+		// Set after showing: showing a workbook drops the previous file's storage and lock.
+		core.live.isPicked = isPicked;
 		if (cloud) {
-			// Set after showing: showing a workbook drops the previous file's storage and lock.
 			core.fileStorage = cloud.storage;
 			if (!cloud.canEdit) {
 				core.setFileReadOnly(true);
@@ -234,6 +238,7 @@ export async function loadInto(
 	} finally {
 		if (generation === core.loadGeneration) {
 			core.loading = false;
+			if (!replace && core.fileGeneration === fileGeneration) core.live.kept();
 			core.requestRender();
 			// canRecover excludes an open in progress. Offer only after the successful load,
 			// and never create an unencrypted recovery copy of an encrypted original.
@@ -1071,12 +1076,23 @@ export async function runFileCommand(
 				});
 				if (!mayOpen) return;
 				const storage = core.storage;
+				const isPicked = !storage?.open;
 				const file = storage?.open
 					? await storage
 							.open()
 							.then((opened) => opened && { bytes: opened.bytes, name: opened.fileName })
 					: await pickFile(core.host.shadowRoot ?? core.host);
-				if (file && (await mayOpen())) await loadInto(core, file.bytes, file.name, chrome);
+				if (file && (await mayOpen()))
+					await loadInto(
+						core,
+						file.bytes,
+						file.name,
+						chrome,
+						undefined,
+						undefined,
+						undefined,
+						isPicked,
+					);
 				return;
 			}
 			case 'save':

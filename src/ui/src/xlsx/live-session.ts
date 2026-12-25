@@ -31,6 +31,7 @@ export function startLiveSession(
 	/** What an edit, a load or the end of a lock changes. */
 	const state = () => `${core.fileGeneration}/${core.revision}/${core.readOnly}`;
 	let seen = state();
+	let wasDirty = core.dirty.dirty;
 
 	const report = (next: LiveStatus) => {
 		if (isStopped || next === status) return;
@@ -61,12 +62,13 @@ export function startLiveSession(
 		snapshot: () => workbookSnapshot(core),
 		async show(version) {
 			const { hasUnsaved } = version;
-			await showVersion(core, version, {
+			const isNew = await showVersion(core, version, {
 				hasUnsaved,
 				isCombined: hasUnsaved,
 				isStopped: () => isStopped,
 			});
 			seen = state();
+			return isNew;
 		},
 		save() {
 			const save = saveByItself(core, storage, showStored);
@@ -85,7 +87,6 @@ export function startLiveSession(
 		get view(): LiveView {
 			const { t, state: describe } = text();
 			const now = document.status;
-			const isUnsaved = now.state === 'live' && core.dirty.dirty;
 			return {
 				autosave: {
 					enabled: isEnabled,
@@ -94,7 +95,7 @@ export function startLiveSession(
 					toggleLabel: t('autosave'),
 					title: t('hint'),
 				},
-				...(isEnabled ? { status: isUnsaved ? t('pending') : describe(now) } : {}),
+				...(isEnabled ? { status: describe(now) } : {}),
 				tone:
 					now.state === 'conflict'
 						? 'error'
@@ -107,10 +108,14 @@ export function startLiveSession(
 			return saving;
 		},
 		changed() {
+			const { dirty } = core.dirty;
 			const now = state();
-			if (now === seen) return;
+			if (now === seen && dirty === wasDirty) return;
+			const isEdit = now !== seen && dirty;
 			seen = now;
-			if (core.dirty.dirty) document.edited();
+			wasDirty = dirty;
+			if (isEdit) document.edited();
+			else document.refresh();
 		},
 		saved: () => document.saved(),
 		setEnabled(value) {

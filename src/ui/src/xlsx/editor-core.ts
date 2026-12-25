@@ -459,6 +459,7 @@ export class EditorCore {
 			this.savePassword = undefined;
 			this.openedEncrypted = false;
 			this.fileStorage = undefined;
+			this.live.isPicked = false;
 			this.setFileReadOnly(false);
 			clearSaveNotice(this.vbaNotices);
 		}
