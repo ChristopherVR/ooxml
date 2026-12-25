@@ -271,6 +271,20 @@ describe('buildBehaviorKeyframes', () => {
 		expect(css).toContain('99.949% { opacity: 1;');
 		expect(css).toContain('99.95% { opacity: 0;');
 	});
+
+	it('accumulates repeated rotation when accumulate is always, and resets when none', () => {
+		const spin = (accumulate: 'always' | 'none'): PptxAnimationBehavior => ({
+			kind: 'animRot',
+			by: 360,
+			accumulate,
+			timing: { durationMs: 500, repeatCount: 3 },
+		});
+		const accumulated = buildBehaviorKeyframes(effect('emph', [spin('always')], 1500), 0, BOX)!;
+		expect(accumulated.css).toContain('rotate(1080deg)');
+		const reset = buildBehaviorKeyframes(effect('emph', [spin('none')], 1500), 0, BOX)!;
+		expect(reset.css).not.toContain('rotate(1080deg)');
+		expect(reset.css).toContain('rotate(360deg)');
+	});
 });
 
 describe('buildTimeline with behaviour trees', () => {

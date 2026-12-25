@@ -29,7 +29,9 @@ export interface BehaviorClock {
 }
 
 /** Where a behaviour is at an effect-relative time. */
-export type BehaviorPhase = { state: 'before' } | { state: 'active'; progress: number };
+export type BehaviorPhase =
+	| { state: 'before' }
+	| { state: 'active'; progress: number; iteration: number };
 
 /**
  * Parse a `tmFilter` (`"0,0; .5, 1; 1, 1"`) into ascending (time, value)
@@ -119,11 +121,14 @@ export function behaviorPhaseAt(clock: BehaviorClock, timeMs: number): BehaviorP
 		return { state: 'before' };
 	}
 	const iterationMs = clock.simpleMs * (clock.autoReverse ? 2 : 1);
+	let iteration: number;
 	let local: number;
 	if (elapsed >= clock.activeMs) {
 		// Frozen at the end of the last iteration: a reversed pass ends at 0.
+		iteration = Math.max(0, Math.ceil(clock.activeMs / iterationMs) - 1);
 		local = clock.autoReverse ? 0 : 1;
 	} else {
+		iteration = Math.floor(elapsed / iterationMs);
 		const within = elapsed % iterationMs;
 		const forward = Math.min(within, clock.simpleMs) / clock.simpleMs;
 		local =
@@ -135,5 +140,5 @@ export function behaviorPhaseAt(clock: BehaviorClock, timeMs: number): BehaviorP
 		clock.accel !== undefined || clock.decel !== undefined
 			? powerPointAccelDecelProgress(local, clock.accel, clock.decel)
 			: local;
-	return { state: 'active', progress: applyFilter(clock.filter, eased) };
+	return { state: 'active', progress: applyFilter(clock.filter, eased), iteration };
 }

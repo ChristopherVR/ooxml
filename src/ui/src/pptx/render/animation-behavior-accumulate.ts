@@ -124,10 +124,12 @@ function applyEntry(
 	state: BehaviorAccum,
 	entry: BehaviorEntry,
 	t: number,
+	iteration: number,
 	vars: PptFormulaVars,
 	aspect: number,
 ): void {
 	const { behavior } = entry;
+	const repeats = behavior.accumulate === 'always' && iteration > 0 ? iteration : 0;
 	switch (behavior.kind) {
 		case 'set':
 			for (const name of behavior.attrNames) {
@@ -139,6 +141,15 @@ function applyEntry(
 			const underlying = state.values[name] ?? (ZERO_BASED.has(name) ? 0 : undefined);
 			const value = animValueAt(behavior, t, underlying, vars);
 			if (value !== undefined) {
+				if (repeats > 0 && typeof value === 'number') {
+					const endValue = animValueAt(behavior, 1, underlying, vars);
+					if (typeof endValue === 'number') {
+						const baseValue =
+							typeof underlying === 'number' && behavior.additive === 'sum' ? underlying : 0;
+						state.values[name] = value + (endValue - baseValue) * repeats;
+						return;
+					}
+				}
 				state.values[name] = value;
 			}
 			return;
@@ -149,20 +160,36 @@ function applyEntry(
 				x: from.x * (behavior.by?.x ?? 1),
 				y: from.y * (behavior.by?.y ?? 1),
 			};
-			state.scaleX = lerp(from.x, to.x, t);
-			state.scaleY = lerp(from.y, to.y, t);
+			const multX =
+				repeats > 0 ? (behavior.by?.x ?? (from.x !== 0 ? to.x / from.x : 1)) ** repeats : 1;
+			const multY =
+				repeats > 0 ? (behavior.by?.y ?? (from.y !== 0 ? to.y / from.y : 1)) ** repeats : 1;
+			state.scaleX = lerp(from.x, to.x, t) * multX;
+			state.scaleY = lerp(from.y, to.y, t) * multY;
 			return;
 		}
-		case 'animRot':
-			state.spin =
+		case 'animRot': {
+			const step =
 				behavior.by !== undefined
+					? behavior.by
+					: (behavior.to ?? state.spin) - (behavior.from ?? state.spin);
+			state.spin =
+				(behavior.by !== undefined
 					? state.spin + behavior.by * t
-					: lerp(behavior.from ?? state.spin, behavior.to ?? state.spin, t);
+					: lerp(behavior.from ?? state.spin, behavior.to ?? state.spin, t)) +
+				step * repeats;
 			return;
+		}
 		case 'animMotion': {
 			const offset = motionOffset(behavior, t, aspect);
-			state.motionX = offset.x;
-			state.motionY = offset.y;
+			if (repeats > 0) {
+				const end = motionOffset(behavior, 1, aspect);
+				state.motionX = offset.x + end.x * repeats;
+				state.motionY = offset.y + end.y * repeats;
+			} else {
+				state.motionX = offset.x;
+				state.motionY = offset.y;
+			}
 			return;
 		}
 		case 'animEffect': {
@@ -213,7 +240,7 @@ export function createAccumulator(
 			if (phase.state === 'before') {
 				continue;
 			}
-			applyEntry(state, entry, phase.progress, snapshotFor(i), aspect);
+			applyEntry(state, entry, phase.progress, phase.iteration, snapshotFor(i), aspect);
 		}
 		return state;
 	};
