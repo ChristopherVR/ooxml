@@ -266,6 +266,16 @@ it('joins links', () => {
 	);
 });
 
+it('remembers what went away when nothing else does', () => {
+	const kept = new Map([
+		['p/0', 'p/0'],
+		['p/0/1', 'p/0/1'],
+	]);
+	const joined = joinLinks(kept, new Map([...kept, ['p/0/3', 'p/0/3']]));
+	expect(joined).toEqual(kept);
+	expect(follow(joined, shapeRef('0', '2'))).toBeUndefined();
+});
+
 const SEEDS = Number(process.env.VISIO_LIVE_SEEDS ?? 12);
 const FIRST = Number(process.env.VISIO_LIVE_FIRST ?? 1);
 describe('undo of everything, at random', () => {

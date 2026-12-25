@@ -16,7 +16,10 @@ export const shapeRef = (pageId: string, shapeId: string): string => `p/${pageId
 export const follow = (link: DrawingLink | undefined, ref: string): string | undefined =>
 	link ? link.get(ref) : ref;
 
-/** Two steps in one: from the first drawing over the second to the third. */
+/**
+ * Two steps in one: from the first drawing over the second to the third. Two links always give one,
+ * also when every number is the same again: only the first drawing tells what the first step dropped.
+ */
 export function joinLinks(
 	first: DrawingLink | undefined,
 	second: DrawingLink | undefined,
@@ -27,7 +30,7 @@ export function joinLinks(
 		const now = second.get(to);
 		if (now !== undefined) out.set(from, now);
 	}
-	return tidyLink(out, first.size);
+	return out;
 }
 
 /** `link`, or none when all `count` things are there under the numbers they had. */
