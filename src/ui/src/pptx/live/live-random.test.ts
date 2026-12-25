@@ -93,20 +93,24 @@ it.each(Array.from({ length: Number(process.env.LIVE_SEEDS ?? 4) }, (_, at) => a
 				editor.redo();
 				log.push('redo');
 			} else if (action === 4) {
-				const stored = await readSlides(editor.file.stored());
-				const at = random(stored.length);
-				const body = stored[at]!.elements.findIndex((element) => !isTitle(element));
-				const key = keyOf(stored[at]!);
-				const text = `${key} theirs ${count}`;
-				const to = random(stored.length);
-				theirs = { ...theirs, [key]: text };
-				editor.file.changeRemotely(
-					await remotely(editor.file.stored(), (slides) => {
-						const next = write(at, body, text)(slides);
-						next.splice(to, 0, ...next.splice(at, 1));
-						return next;
-					}),
-				);
+				const [from, to] = [random(4), random(4)];
+				let text = '';
+				let before: Uint8Array;
+				let next: Uint8Array;
+				// As any client they store only on top of what they read, and a save can land meanwhile.
+				do {
+					before = editor.file.stored();
+					const stored = await readSlides(before);
+					const body = stored[from]!.elements.findIndex((element) => !isTitle(element));
+					text = `${keyOf(stored[from]!)} theirs ${count}`;
+					next = await remotely(before, (slides) => {
+						const moved = write(from, body, text)(slides);
+						moved.splice(to, 0, ...moved.splice(from, 1));
+						return moved;
+					});
+				} while (before !== editor.file.stored());
+				theirs = { ...theirs, [text.slice(0, 2)]: text };
+				editor.file.changeRemotely(next);
 				log.push(`they ${text} to ${to}`);
 			}
 			await pass([0, 300, 900, 2_500, 5_000][random(5)]!);

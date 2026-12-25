@@ -157,7 +157,8 @@ describe('receiving', () => {
 		editor.file.changeRemotely(await remotely(editor.file.stored(), write(1, 0, 'Theirs')));
 		await until(() => stateOf(editor) === 'receiving');
 		editor.edit(write(0, 0, 'Mine'));
-		await until(() => received(editor) >= 1 && !editor.state.dirty);
+		// Told as an update or not: it may come with the save.
+		await until(() => texts(editor.slides)[1]![0] === 'Theirs' && !editor.state.dirty);
 		for (const slides of [editor.slides, await readSlides(editor.file.stored())])
 			expect(texts(slides).map(([title]) => title)).toEqual(['Mine', 'Theirs', 'Three']);
 	});
@@ -285,7 +286,7 @@ describe('start and stop', () => {
 		expect(received(editor)).toBe(0);
 		expect(editor.file.saves()).toBe(0);
 		editor.set({ enabled: true });
-		await until(() => received(editor) === 1 && !editor.state.dirty);
+		await until(() => texts(editor.slides)[1]![0] === 'Theirs' && !editor.state.dirty);
 		expect(texts(editor.slides).map(([title]) => title)).toEqual(['Mine', 'Theirs', 'Three']);
 	});
 
