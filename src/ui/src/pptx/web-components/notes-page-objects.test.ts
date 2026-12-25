@@ -6,7 +6,11 @@ import { loadOnDemand } from '../on-demand-loader';
 import { definePptxNotesPage } from './notes-page';
 
 definePptxNotesPage(customElements);
-beforeAll(async () => void (await loadOnDemand()), 120_000);
+// The page paints its pictures with code of its own; a load left running breaks the next file.
+beforeAll(
+	async () => void (await Promise.all([loadOnDemand(), import('../dom/notes-page-artwork')])),
+	120_000,
+);
 afterEach(() => document.body.replaceChildren());
 
 /** Without a notes placeholder, a loose text box may be the notes of an older deck. */
