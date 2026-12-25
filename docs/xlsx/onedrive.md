@@ -87,6 +87,21 @@ browser emits it in `office-cloud-file-open`) and pass it to `editor.openCloudFi
 same path as File > Open > OneDrive: the file's name, read-only when `canEdit` is false, and Save routed
 to the file's own storage until another document loads.
 
+## Live changes
+
+With `live` on, the open workbook shows what others store in the file, and saves your edits by itself:
+see [live changes](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#live-changes).
+
+- A workbook picked or dropped from this device is not followed, and is not saved by itself. It is
+  once you save it to the storage yourself.
+- A signed workbook is not saved by itself, because that would remove the signature. It stays
+  "Unsaved changes" until you save it.
+- When somebody inserts or deletes rows or columns between ones that look the same (such as empty
+  rows), nobody can tell which of them moved. The undo steps that touch them, and the steps before
+  those, are dropped then. The cells themselves are right.
+- Such rows also have no identity of their own for your selection: it can end up one row beside the
+  place where it was.
+
 ## When someone else changed the file {#save-conflicts}
 
 Save reads the newer version and combines both sets of changes with Excel's own merger; you do not have to

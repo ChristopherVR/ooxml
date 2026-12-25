@@ -567,7 +567,9 @@ How a change is noticed: Graph's
 returns an address that reports that something in the drive changed, not what. The editor then asks
 for the file's revision and downloads the file only when its content changed. Without that address
 (or when the connection is refused) it asks at the interval above, less often in a hidden tab, and it
-waits as long as Graph's `Retry-After` says.
+waits as long as Graph's `Retry-After` says. It asks at most every two seconds, however often a busy
+drive reports changes; nothing that happened meanwhile is missed. `Retry-After` also holds back
+saves that run by themselves. Your own **Save** is always tried at once.
 
 What happens in the special cases:
 
@@ -577,9 +579,16 @@ What happens in the special cases:
 | The file is locked, for example by Microsoft Office | Changes by others still arrive. Your edits stay in the editor and are saved when the lock is gone                                       |
 | OneDrive cannot be reached                          | You go on editing; the editor tries again, less and less often                                                                          |
 | The file became another format                      | It is not applied. **Save** explains it                                                                                                 |
+| A save got no answer                                | It may be stored all the same. A version that turns out to be that save is never taken for the edit of somebody else                    |
+| Two tabs of the Office app have the file open       | They share one library entry. A tab waits while the other has edits it could not send yet, then goes on from what that one stored       |
+| The file is one of this device (picked or dropped)  | It is not followed and not saved by itself until you save it to the storage yourself                                                    |
+| A file could not be opened                          | The document that stays open is never saved to the storage that was set for the other one                                               |
 
 Your own `VersionedStorageProvider` has live changes when it implements `watch` beside `latest` and
-`sameContent`, and the session is created with `live: true`.
+`sameContent`, and the session is created with `live: true`. Two fields of an error tell the editor
+how to wait: `code: 'locked'` says that the file is in use and is shown, `code: 'busy'` says "not now"
+and is waited out quietly. `retryAfterMs` is the least time until the next try. When you create a
+session for a document whose last save was never answered, pass those bytes as `unanswered`.
 
 Limits:
 
