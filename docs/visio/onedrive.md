@@ -120,8 +120,10 @@ The title bar then has an **AutoSave** switch, on by default for each drawing:
   says so. For the first, **File > Save** asks as described below.
 - A read-only drawing receives changes too and never saves.
 - With a `storage` of your own, a new drawing and one that the user opened from this device are left alone until
-  File > Save has stored them there. Set the storage of another file in the same step as you load the file: from
-  then on it is the storage of the open drawing.
+  File > Save has stored them there. When you replace the `storage` while a drawing is open, for the next file,
+  live changes pause: the open drawing is never stored there by itself, and its edits stay unsaved. They go on once
+  the next drawing has loaded, once the user saves the open one there, or once you set the former storage again. So
+  set the storage before you call `load`; one that replaces another only afterwards waits for a save.
 - A version is shown with a new undo history when one of the two is signed, when others changed its macros, or
   when the versions cannot be compared. Unsaved macro edits hold live changes until you save them.
 

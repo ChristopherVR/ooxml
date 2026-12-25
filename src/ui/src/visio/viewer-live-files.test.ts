@@ -179,3 +179,101 @@ describe('a drawing that is not in the storage of the host', () => {
 		expect(await texts(at.first.stored())).toContain('mine');
 	});
 });
+
+describe('the storage of the next drawing, set while this one is open', () => {
+	const file = ({ opened }: Viewer['first']) =>
+		new File([new Uint8Array(opened.bytes)], opened.fileName);
+
+	/** The first drawing is followed and edited, and the host has set the storage of the next one. */
+	async function replaced(between?: null) {
+		const at = await setup();
+		at.element.storage = at.first.opened.storage;
+		await at.element.load(file(at.first));
+		await until(() => expect(at.first.followers()).toBe(1));
+		await at.edit('mine');
+		if (between === null) at.element.storage = null;
+		at.element.storage = at.next.opened.storage;
+		await pause(LONG_MS);
+		await untouched(at);
+		return at;
+	}
+	/** Nothing is followed or stored, and the edit is still unsaved. */
+	async function untouched(at: Viewer) {
+		expect([at.first.followers(), at.next.followers()]).toEqual([0, 0]);
+		expect([at.first.saves(), at.next.saves()]).toEqual([0, 0]);
+		expect(await texts(at.next.stored())).toEqual(['next']);
+		expect([at.read(), at.dirty()]).toEqual([['mine'], true]);
+	}
+
+	it('gets nothing of this one, and is followed once its drawing is open', async () => {
+		const at = await replaced();
+		await at.element.load(file(at.next));
+		await until(() => expect(at.next.followers()).toBe(1));
+		await pause(LONG_MS);
+		expect(at.next.saves()).toBe(0);
+		await at.edit('theirs and mine');
+		await until(() => expect(at.dirty()).toBe(false));
+		expect(await texts(at.next.stored())).toEqual(['theirs and mine']);
+		expect(await texts(at.first.stored())).toEqual(['first']);
+	});
+
+	it('gets nothing of this one after no storage at all', async () => {
+		await replaced(null);
+	});
+
+	it('gets nothing when its drawing cannot be read, until the first storage is back', async () => {
+		const at = await replaced();
+		at.slowly()(new Error('Not a drawing.'));
+		await expect(at.element.load(file(at.next))).rejects.toThrow('Not a drawing.');
+		await pause(LONG_MS);
+		await untouched(at);
+		at.element.storage = { ...at.first.opened.storage };
+		await until(() => expect(at.dirty()).toBe(false));
+		expect(await texts(at.first.stored())).toEqual(['mine']);
+		expect([at.first.followers(), at.next.saves()]).toEqual([1, 0]);
+	});
+
+	it('is followed once the user has saved this drawing there', async () => {
+		const at = await replaced();
+		at.root.querySelector<HTMLButtonElement>('[data-backstage-action="download"]')!.click();
+		await until(() => expect(at.next.followers()).toBe(1));
+		expect(await texts(at.next.stored())).toEqual(['mine']);
+		await at.edit('more');
+		await until(() => expect(at.dirty()).toBe(false));
+		expect(await texts(at.next.stored())).toEqual(['more']);
+		expect(await texts(at.first.stored())).toEqual(['first']);
+	});
+
+	it('is no other one when only the object is new', async () => {
+		const at = await setup();
+		at.element.storage = at.first.opened.storage;
+		await at.element.load(file(at.first));
+		at.element.storage = { ...at.first.opened.storage };
+		await at.edit('mine');
+		await until(() => expect(at.dirty()).toBe(false));
+		expect(await texts(at.first.stored())).toEqual(['mine']);
+	});
+
+	it('is the one of this drawing when there was none before', async () => {
+		const at = await setup();
+		await at.element.load(file(at.first));
+		at.element.storage = at.first.opened.storage;
+		await until(() => expect(at.first.followers()).toBe(1));
+		// The one after it is not, also when this drawing was open before either was set.
+		at.element.storage = at.next.opened.storage;
+		await at.edit('mine');
+		await pause(LONG_MS);
+		await untouched(at);
+	});
+
+	it('is not taken for the one of this drawing when both came at once and one failed', async () => {
+		const at = await setup();
+		await at.element.load(file(at.first));
+		await at.edit('mine');
+		at.slowly()(new Error('Not a drawing.'));
+		at.element.storage = at.next.opened.storage;
+		await expect(at.element.load(file(at.next))).rejects.toThrow('Not a drawing.');
+		await pause(LONG_MS);
+		await untouched(at);
+	});
+});

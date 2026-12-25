@@ -9,6 +9,10 @@ import type { LiveStatus } from '../files/live-document';
 import type { ViewerController, ViewerState } from './controller';
 import type { CancellableParser } from './worker-parser';
 
+/** Whether both hold the same file: a host may make a new storage object with the same `live`. */
+export const isSameLive = (a: DocumentStorage, b: DocumentStorage | undefined): boolean =>
+	a === b || (!!a.live && a.live === b?.live);
+
 /** What live changes need of the viewer they run in. */
 export interface LiveViewer {
 	readonly controller: ViewerController;

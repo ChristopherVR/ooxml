@@ -99,7 +99,7 @@ import {
 	type DocumentStorage,
 } from 'ooxml-core/embedding';
 import { announceFileCommand, drawingSaveMeta, storageFileName } from './viewer-file-commands';
-import { ViewerLive } from './viewer-live';
+import { isSameLive, ViewerLive } from './viewer-live';
 import { RecoverDialog } from '../files/recover-dialog';
 import { assertReplaceable } from '../files/content-replacement';
 import { wireTellMe } from './viewer-tell-me';
@@ -232,6 +232,8 @@ export class VisioViewerElement extends BaseElement {
 		return this.#storage ?? null;
 	}
 	set storage(value: DocumentStorage | null | undefined) {
+		// What it had before stays the storage of the open drawing.
+		if (this.#file) this.#file.storage ??= this.#storage;
 		this.#storage = value ?? undefined;
 		this.#live.sync();
 	}
@@ -367,12 +369,17 @@ export class VisioViewerElement extends BaseElement {
 	#liveNotice: HTMLElement | undefined;
 	/** The load of a stored drawing, whose storage is only set once it is open. */
 	#opening: number | undefined;
-	/** The storage has a file of the open drawing. A new one, or one of this device, has none yet. */
-	#hasFile = false;
+	/**
+	 * The file of the open drawing; a new drawing, or one of this device, has none yet. `storage` is
+	 * the host's storage it is in, unknown until the host has set one. Another storage is that of the
+	 * drawing the host loads next: the open one is only stored there when the user saves it.
+	 */
+	#file: { storage: DocumentStorage | undefined } | undefined;
 	/** The file of the open drawing while another drawing loads, which may yet fail. */
 	#left:
 		| {
 				storage: DocumentStorage | undefined;
+				file: { storage: DocumentStorage | undefined } | undefined;
 				followed: DocumentStorage | undefined;
 				readOnly: boolean;
 		  }
@@ -804,8 +811,9 @@ export class VisioViewerElement extends BaseElement {
 				this.#edit.editing || this.controller.state.edit.busy
 					? this.controller.commitTextEdit().then(({ status }) => status !== 'refused')
 					: undefined,
-			savedToStorage: (name, revision) => {
+			savedToStorage: (name, revision, storage) => {
 				const isSameFile = this.#fileName === name;
+				if (storage !== this.#openedStorage) this.#file = { storage };
 				this.#savedToStorage(name, revision);
 				if (isSameFile) this.#live.drawing?.saved();
 				else this.#live.restart();
@@ -858,7 +866,7 @@ export class VisioViewerElement extends BaseElement {
 				this.isConnected &&
 				!this.#suspended &&
 				this.#opening === undefined &&
-				this.#hasFile &&
+				this.#isInStorage() &&
 				!this.collaboration &&
 				!this.#share.active,
 			locale: () => this.#locale(),
@@ -1082,7 +1090,7 @@ export class VisioViewerElement extends BaseElement {
 				normalizeVisioLocale(this.#locale()),
 				`${tooLarge} It opens read-only.`,
 			);
-		this.#hasFile = isStored;
+		this.#file = isStored ? { storage: this.#storage } : undefined;
 		this.#render(this.controller.state);
 		this.#live.sync();
 		// Now the drawing has its name: offer back a copy kept from an earlier, unsaved session.
@@ -1188,11 +1196,18 @@ export class VisioViewerElement extends BaseElement {
 	#leaveFile(): void {
 		const left = this.#left ?? {
 			storage: this.#openedStorage,
+			file: this.#file,
 			followed: this.#live.followed,
 			readOnly: this.controller.fileReadOnly,
 		};
 		this.#forgetOpenedFile();
 		this.#left = left;
+	}
+	/** Whether the storage that saves go to is the one that has the file of the open drawing. */
+	#isInStorage(): boolean {
+		if (!this.#file) return false;
+		const { storage } = this.#file;
+		return !!this.#openedStorage || !storage || isSameLive(storage, this.#storage);
 	}
 	/** The other drawing did not open. */
 	#returnToFile(): void {
@@ -1200,15 +1215,17 @@ export class VisioViewerElement extends BaseElement {
 		this.#left = undefined;
 		if (!left || this.#disposed) return;
 		this.#openedStorage = left.storage;
-		// The host may have set the storage of the drawing that failed already.
-		if (left.followed && left.followed === (left.storage ?? this.#storage)) this.#hasFile = true;
+		const { file } = left;
+		if (file && !left.storage) file.storage ??= left.followed;
+		// A storage that was never followed may be that of the drawing that failed.
+		if (left.storage || file?.storage || !this.#storage) this.#file = file;
 		this.controller.setFileReadOnly(left.readOnly);
 		this.#live.sync();
 	}
 	#forgetOpenedFile(): void {
 		this.#left = undefined;
 		this.#live.stop();
-		this.#hasFile = false;
+		this.#file = undefined;
 		this.#openedStorage = undefined;
 		clearNoticeBar(this.#shareNotices);
 		clearSaveNotice(this.#shareNotices);
@@ -1458,7 +1475,7 @@ export class VisioViewerElement extends BaseElement {
 	#stored(): void {
 		this.#newSource = undefined;
 		this.#creating = undefined;
-		this.#hasFile = true;
+		this.#file ??= { storage: this.#storage };
 		this.#live.sync();
 	}
 	/** Start Visio's Presentation Mode on the current foreground page (F5). */

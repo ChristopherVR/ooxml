@@ -90,7 +90,7 @@ export interface BackstageHost {
 	commitText?(): Promise<boolean> | undefined;
 	sourceGeneration?(): number;
 	/** The drawing (as it was at `revision`) was saved to host storage under `fileName`. */
-	savedToStorage?(fileName: string, revision: unknown): void;
+	savedToStorage?(fileName: string, revision: unknown, storage: DocumentStorage): void;
 	/** Shows the stored version of the open file, which has edits of others, in its place. */
 	showStored(version: DocumentStoredVersion): Promise<void>;
 	/** Opens the open file again from the storage it came from. */
@@ -619,7 +619,7 @@ export class ViewerBackstage {
 			});
 			if (source !== this.host.sourceGeneration?.() || keepOriginal || result.keepOriginal) return;
 			if (dirty) this.#savedEdits = source;
-			this.host.savedToStorage?.(result.fileName, revision);
+			this.host.savedToStorage?.(result.fileName, revision, storage);
 			// The host stored the drawing as it was when Save was chosen. Say so even when it was
 			// edited meanwhile: those edits keep it dirty, but the save itself succeeded.
 			this.#say('Saved the drawing.');
