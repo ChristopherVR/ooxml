@@ -151,10 +151,17 @@ function parseBehavior(
 	node: XmlObject,
 ): PptxAnimationBehavior | undefined {
 	const cBhvr = node['p:cBhvr'] as XmlObject | undefined;
+	const accumulate: 'always' | 'none' | undefined =
+		cBhvr?.['@_accumulate'] === 'always'
+			? 'always'
+			: cBhvr?.['@_accumulate'] === 'none'
+				? 'none'
+				: undefined;
 	const base = {
 		attrNames: readAttrNames(cBhvr),
 		timing: readTiming(cBhvr?.['p:cTn'] as XmlObject | undefined),
 		...(cBhvr?.['@_additive'] !== undefined ? { additive: String(cBhvr['@_additive']) } : {}),
+		...(accumulate !== undefined ? { accumulate } : {}),
 	};
 	switch (tag) {
 		case 'p:animClr':

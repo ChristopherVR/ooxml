@@ -41,6 +41,8 @@ interface BehaviorBase {
 	attrNames: string[];
 	/** `p:cBhvr/@additive` (`base`, `sum`, `repl`, `mult`, `none`). */
 	additive?: string;
+	/** `p:cBhvr/@accumulate` (`none` or `always`). */
+	accumulate?: 'none' | 'always';
 	timing: PptxAnimationBehaviorTiming;
 }
 

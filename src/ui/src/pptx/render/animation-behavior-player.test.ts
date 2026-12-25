@@ -275,6 +275,7 @@ describe('buildBehaviorKeyframes', () => {
 	it('accumulates repeated rotation when accumulate is always, and resets when none', () => {
 		const spin = (accumulate: 'always' | 'none'): PptxAnimationBehavior => ({
 			kind: 'animRot',
+			attrNames: [],
 			by: 360,
 			accumulate,
 			timing: { durationMs: 500, repeatCount: 3 },
