@@ -134,7 +134,7 @@ describe('layoutRow', () => {
 
 	it.each([
 		[30, 5],
-		[90, 15],
+		[90, 35],
 	])('adds the largest bottom padding to an exact %d px row', (heightPx, offsetPx) => {
 		const row = layoutRow(
 			{
@@ -158,6 +158,69 @@ describe('layoutRow', () => {
 		);
 		expect(row.heightPx).toBe(heightPx + 50);
 		expect(cellVerticalOffset(at(row.geometry, 0), row.heightPx)).toBe(offsetPx);
+	});
+
+	// Word 16.0.20625, PDF export, modes 14 and 15: 12 pt lines in rows of an exact height, with
+	// `w:tcMar` or `w:tblCellMar` margins (in points; here one unit is a pixel and a line 20).
+	// `[row, top, bottom]` measured `[top, centre, bottom]`: [30, 5, 5] 5 / 11.5 / 18, [30, 11, 11]
+	// 11 / 14.5 / 18, [30, 22, 8] 22 / 22 / 22, [60, 5, 20] 5 / 26.5 / 48, [60, 10, 45] 10 / 29 / 48.
+	it.each([
+		[50, 5, 5, 5, 17.5, 30],
+		[50, 18, 18, 18, 24, 30],
+		[50, 36, 14, 36, 36, 36],
+		[100, 10, 30, 10, 45, 80],
+		[100, 15, 75, 15, 47.5, 80],
+	])(
+		'aligns text of an exact %d px row between its top margin %d and its height, not its bottom margin %d',
+		(heightPx, top, bottom, ...expected) => {
+			const row = layoutRow(
+				{
+					heightPx,
+					heightRule: 'exact',
+					cells: (['top', 'center', 'bottom'] as const).map((verticalAlign) => ({
+						paragraphs: [cellParagraph(verticalAlign, 'One')],
+						padding: { top, right: 0, bottom, left: 0 },
+						verticalAlign,
+					})),
+				},
+				200,
+				measurer,
+				noop,
+			);
+			expect(row.heightPx).toBe(heightPx + bottom);
+			expect(
+				row.cells.map(
+					(boxes, i) => at(boxes, 0).yPx + cellVerticalOffset(at(row.geometry, i), row.heightPx),
+				),
+			).toEqual(expected);
+		},
+	);
+
+	// Word 16.0.20625: 60 pt with top margins 5, 20 and 0: every cell's text is at 20, or centred at 34.
+	it.each([
+		['top', 20],
+		['center', 50],
+		['bottom', 80],
+	] as const)('starts %s text below the largest top margin of an exact row', (verticalAlign, y) => {
+		const row = layoutRow(
+			{
+				heightPx: 100,
+				heightRule: 'exact',
+				cells: [5, 20, 0].map((top) => ({
+					paragraphs: [cellParagraph(`t${top}`, 'One')],
+					padding: { top, right: 0, bottom: 10, left: 0 },
+					verticalAlign,
+				})),
+			},
+			200,
+			measurer,
+			noop,
+		);
+		expect(
+			row.cells.map(
+				(boxes, i) => at(boxes, 0).yPx + cellVerticalOffset(at(row.geometry, i), row.heightPx),
+			),
+		).toEqual([y, y, y]);
 	});
 
 	it.each([

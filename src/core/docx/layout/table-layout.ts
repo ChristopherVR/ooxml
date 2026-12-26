@@ -193,7 +193,8 @@ export function layoutRow(
 			)
 		: 0;
 	const topBorder = rowMinHeight ? rowTopBorder : 0;
-	// Word places text below the row's largest top and bottom cell margins.
+	// Word places text below the row's largest top cell margin, in an exact row too, and keeps the
+	// largest bottom one clear below it.
 	const topMargin = Math.max(0, ...row.cells.map((cell) => cell.padding?.top ?? 0));
 	const bottomMargin = Math.max(0, ...row.cells.map((cell) => cell.padding?.bottom ?? 0));
 	let x = 0;
@@ -213,7 +214,7 @@ export function layoutRow(
 		const widthPx = cell.widthPx ?? tableWidthPx / count;
 
 		const margins = {
-			top: exactHeightPx === undefined ? topMargin : (cell.padding?.top ?? 0),
+			top: topMargin,
 			bottom: exactHeightPx === undefined ? bottomMargin : (cell.padding?.bottom ?? 0),
 			left: cell.padding?.left ?? 0,
 			right: cell.padding?.right ?? 0,
@@ -300,10 +301,9 @@ export function layoutRow(
 			contentHeightPx: alignContentHeightPx,
 			...(exactHeightPx !== undefined && (alignVertically || frameBorders)
 				? {
-						// Word aligns within the authored height and releases the bottom padding when
-						// it would otherwise keep the content from fitting inside that height.
-						alignmentHeightPx:
-							exactHeightPx + (alignContentHeightPx > exactHeightPx ? margins.bottom : 0),
+						// Word aligns within the authored height, below the top margin. The bottom margin,
+						// which the content height counts, is added to the row under that height.
+						alignmentHeightPx: exactHeightPx + margins.bottom,
 					}
 				: {}),
 			...(cell.borders ? { borders: cell.borders } : {}),
