@@ -7,7 +7,7 @@
 
 /** Why a part of the report has nothing to say. */
 export type CoachGap =
-	/** Needs speech recognition, which was off. */
+	/** Needs speech recognition, which was off or gave no words. */
 	| 'noRecognition'
 	/** Needs the microphone's sound, which was not analysed. */
 	| 'noSound'

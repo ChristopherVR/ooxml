@@ -77,7 +77,36 @@ describe('pace', () => {
 	});
 });
 
+describe('recognition that fails', () => {
+	const rate = 16_000;
+	const heard = (seconds: number) => {
+		const sound = createSoundAnalyzer(rate);
+		sound.push(quiet(rate, 1));
+		sound.push(speak(rate, { seconds, pitch: () => 130, syllablesPerSecond: 3.3 }));
+		return start({ sound }).report((seconds + 1) * 1000);
+	};
+
+	it('leaves what the sound says, and does not call the speech too short', () => {
+		const report = heard(40);
+		expect(part(report.pace).isEstimated).toBe(true);
+		for (const { isAvailable, ...rest } of [report.fillers, report.repeats, report.wording]) {
+			expect({ isAvailable, ...rest }).toEqual({ isAvailable: false, reason: 'noRecognition' });
+		}
+	});
+
+	it('is not blamed when hardly anything was said', () => {
+		expect(heard(2).pace).toEqual({ isAvailable: false, reason: 'tooShort' });
+	});
+});
+
 describe('words', () => {
+	it('takes the double article of a German clause as meant', () => {
+		const session = start({ language: 'de-DE' });
+		talk(session, 120, 60);
+		session.hear({ text: 'die die das das sagen und und', startMs: 60_000, endMs: 63_000 });
+		expect(part(session.report(63_000).repeats).stumbles).toEqual([{ word: 'und', count: 1 }]);
+	});
+
 	it('counts fillers, also across two phrases', () => {
 		const session = start({ fillers: ['at the end of the day', 'Um'] });
 		talk(session, 120, 30);

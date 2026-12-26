@@ -31,6 +31,10 @@ const RIGHTLY_TWICE = new Set([
 	'no',
 	'yes',
 	'sehr',
+	// A German relative clause: "die, die das sagen".
+	'der',
+	'die',
+	'das',
 	'nous',
 	'vous',
 ]);
@@ -126,9 +130,13 @@ export function createCoachSession(options: CoachOptions): CoachSession {
 		return countPhrase([...before, ...words], phrase);
 	};
 
+	/** Recognition that failed at once gives no words, although the sound has speech in it. */
+	const hasWords = (): boolean =>
+		hasRecognition && (wordCount > 0 || !sound || sound.report().speakingMs < LEAST_SPEECH_MS);
+
 	function paceReport(): CoachPart<PaceReport> {
 		if (!target) return gap('language');
-		if (hasRecognition) {
+		if (hasWords()) {
 			if (wordCount < LEAST_WORDS || speechMs < LEAST_SPEECH_MS) return gap('tooShort');
 			const wordsPerMinute = Math.round((wordCount / speechMs) * MINUTE);
 			return {
@@ -164,7 +172,7 @@ export function createCoachSession(options: CoachOptions): CoachSession {
 
 	/** The parts that need words: the reason when they have none. */
 	function wordGap(needsList: boolean): ReturnType<typeof gap> | undefined {
-		if (!hasRecognition) return gap('noRecognition');
+		if (!hasWords()) return gap('noRecognition');
 		if (needsList) return gap('language');
 		return wordCount < LEAST_WORDS ? gap('tooShort') : undefined;
 	}
