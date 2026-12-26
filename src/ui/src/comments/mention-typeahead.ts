@@ -100,14 +100,15 @@ export function attachMentionTypeahead(
 		option.id = `${listId}-${index}`;
 		option.className = classes.option;
 		option.setAttribute('role', 'option');
-		const name = doc.createElement('span');
+		// `bdi`: a name in another direction leaves the address beside it in its own order.
+		const name = doc.createElement('bdi');
 		name.textContent = person.displayName;
 		option.append(name);
 		if (person.email) {
-			const email = doc.createElement('span');
+			const email = doc.createElement('bdi');
 			email.className = classes.email;
-			email.textContent = ` ${person.email}`;
-			option.append(email);
+			email.textContent = person.email;
+			option.append(' ', email);
 		}
 		option.addEventListener('mousedown', (event) => event.preventDefault());
 		// The list can sit in the box's label: a click must not bubble there and re-click the box.
