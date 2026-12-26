@@ -77,6 +77,7 @@ export function SmartArtLayoutSwitcher({
 							type='button'
 							data-testid={`smartart-layout-${type}`}
 							disabled={!canEdit}
+							aria-pressed={isActive}
 							className={cn(
 								'flex flex-col items-center gap-0.5 rounded border p-1.5 transition-colors',
 								'text-[9px] leading-tight',
