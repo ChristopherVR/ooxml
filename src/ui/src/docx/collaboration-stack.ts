@@ -23,7 +23,7 @@ import {
 	withSavedNumbers,
 	WordYjsLists,
 } from 'ooxml-core/docx/shared-lists';
-import { mergeStories, RoomStories } from 'ooxml-core/docx/shared-content';
+import { mergeStories, RoomStories, SharedTables } from 'ooxml-core/docx/shared-content';
 import { EditorPresence } from './editor-presence';
 import { clearLeftOut, reportLeftOut } from './left-out-notice';
 import { reportReplacedChanges } from './replaced-changes';
@@ -53,6 +53,7 @@ export const docxCollaborationStack = {
 	sharedListsPlugin,
 	RoomStories,
 	SharedDrawings,
+	SharedTables,
 	withFileLists,
 	withKnownLists,
 	withOwnMarkup,

@@ -9,6 +9,7 @@ import type {
 } from 'ooxml-core/docx/ui';
 import { createCollaborationIdGenerator, type OwnMarkup } from 'ooxml-core/docx/ui';
 import type { DocumentModel } from 'ooxml-core/docx';
+import type { SharedTables } from 'ooxml-core/docx/shared-content';
 import type { ListSource, WordYjsLists } from 'ooxml-core/docx/shared-lists';
 import type { EditorPresence } from './editor-presence';
 import type { CollabSession } from 'ooxml-core/collab/light';
@@ -26,6 +27,8 @@ export class CollaborationSession {
 	yjs?: WordYjsCollaboration | undefined;
 	/** The lists made in the room of `yjs`. */
 	lists?: WordYjsLists | undefined;
+	/** What this person added to tables and took out of them in the session. */
+	tables?: SharedTables | undefined;
 	presence?: EditorPresence | undefined;
 	ids?: ((kind: string) => string) | undefined;
 	/** Called after a Yjs binding starts (with its session) or stops (undefined). */
@@ -78,6 +81,7 @@ export class CollaborationSession {
 		this.noteOwn(own);
 		stack.provideStoryMerge(stack.mergeStories);
 		this.client = new stack.CollaborationClient(config);
+		this.tables = new stack.SharedTables();
 		this.presence = new stack.EditorPresence(config, this.element, this.getView);
 		this.ids = createCollaborationIdGenerator(config.clientId);
 	}
@@ -107,6 +111,7 @@ export class CollaborationSession {
 			// Before the first content of a co-author is in the document.
 			this.noteOwn(own);
 			const lists = new stack.WordYjsLists(session, file);
+			this.tables = new stack.SharedTables();
 			this.lists = lists;
 			// Text whose lists come later would lose them for everybody if this failed in between.
 			this.yjs = new stack.WordYjsCollaboration(
@@ -138,6 +143,7 @@ export class CollaborationSession {
 		this.lists?.destroy();
 		this.lists = undefined;
 		this.client = undefined;
+		this.tables = undefined;
 		this.presence?.leave();
 		this.presence = undefined;
 		this.ids = undefined;

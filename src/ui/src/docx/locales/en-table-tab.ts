@@ -91,7 +91,7 @@ export const enTableTab = {
 	'tableTab.tracking': 'This command is unavailable while Track Changes is on.',
 	'tableTab.rectangular': 'This command requires a rectangular table without merged cells.',
 	'tableTab.shared':
-		'Only rows can be added while others edit too: another change to the table could lose what they type in it.',
+		'Cells cannot be merged, split or moved while others edit too, nor can the rows and columns of a table with merged cells be changed: what others type there could be lost.',
 	'tableTab.editable': 'This command requires an editable body table outside collaboration.',
 	'tableTab.headerStart': 'Select the first row or the next row after the existing headers.',
 	'tableTab.valueError': 'Enter a valid value.',

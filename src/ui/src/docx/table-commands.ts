@@ -4,6 +4,7 @@ import { Selection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { schema } from './schema';
 import { dispatchTableEdit } from './table-edit-transaction';
+import { gridOf } from './table-restructure';
 import {
 	canRestructure,
 	executeRestructure,
@@ -12,6 +13,7 @@ import {
 	usesRestructure,
 	type Split,
 } from './table-restructure-commands';
+import { deleteSharedColumns, deleteSharedRows } from './table-shared-edits';
 
 export type TableCommand =
 	| 'rowBefore'
@@ -29,12 +31,20 @@ export type TableCommand =
 	| 'deleteTable';
 
 /**
- * While others edit too, only a row can be added, and only to a table without merged cells. Every
- * other command builds the table anew from what it holds now, or takes cells out: the text that a
- * co-author types there meanwhile would be gone, and rows and columns added at once would not fit.
+ * What works while others edit too: rows and columns that come and go, in a table without merged
+ * cells. The other commands move text from cell to cell, which takes a co-author's typing there
+ * away, or leave merged cells, whose rows and columns no longer fit when two people change them.
  */
-const allowedWhileShared = (action: TableCommand) =>
-	action === 'rowBefore' || action === 'rowAfter';
+const SHARED_COMMANDS: ReadonlySet<TableCommand> = new Set([
+	'rowBefore',
+	'rowAfter',
+	'deleteRow',
+	'columnBefore',
+	'columnAfter',
+	'deleteColumn',
+	'deleteTable',
+]);
+const allowedWhileShared = (action: TableCommand) => SHARED_COMMANDS.has(action);
 
 export function tableCommandUnavailableReason(action: TableCommand, shared = false) {
 	if (shared && !allowedWhileShared(action)) return 'tableTab.shared';
@@ -228,6 +238,8 @@ export function executeTableCommand(
 	const width = expectDefined(rows[0], 'first table row').childCount;
 	if (action === 'deleteRow') {
 		if (lastRow - firstRow + 1 === rows.length) replaceWithParagraph(view, ctx);
+		else if (isSharedDocument(view.state))
+			dispatchTableEdit(view, deleteSharedRows(view.state.tr, ctx, firstRow, lastRow));
 		else
 			replacedTable(
 				view,
@@ -239,6 +251,11 @@ export function executeTableCommand(
 	}
 	if (action === 'deleteColumn') {
 		if (lastCol - firstCol + 1 === width) replaceWithParagraph(view, ctx);
+		else if (isSharedDocument(view.state))
+			dispatchTableEdit(
+				view,
+				deleteSharedColumns(view.state.tr, ctx, firstCol, lastCol, gridOf(ctx.table)),
+			);
 		else
 			replacedTable(
 				view,

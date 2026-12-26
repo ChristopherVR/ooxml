@@ -94,7 +94,7 @@ export const deTableTab = {
 	'tableTab.rectangular':
 		'Dieser Befehl erfordert eine rechteckige Tabelle ohne verbundene Zellen.',
 	'tableTab.shared':
-		'Solange andere mitarbeiten, können nur Zeilen hinzugefügt werden: Bei anderen Änderungen an der Tabelle könnte deren Text verloren gehen.',
+		'Solange andere mitarbeiten, können Zellen nicht verbunden, geteilt oder verschoben und Zeilen und Spalten einer Tabelle mit verbundenen Zellen nicht geändert werden: Der Text der anderen könnte verloren gehen.',
 	'tableTab.editable':
 		'Dieser Befehl erfordert eine bearbeitbare Tabelle im Dokumenttext außerhalb der Zusammenarbeit.',
 	'tableTab.headerStart':

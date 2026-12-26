@@ -93,7 +93,7 @@ export const esTableTab = {
 	'tableTab.tracking': 'Este comando no está disponible con Control de cambios activado.',
 	'tableTab.rectangular': 'Este comando requiere una tabla rectangular sin celdas combinadas.',
 	'tableTab.shared':
-		'Mientras otras personas editan solo se pueden agregar filas: otro cambio en la tabla podría perder lo que escriben en ella.',
+		'Mientras otras personas editan no se pueden combinar, dividir ni mover celdas, ni cambiar las filas y columnas de una tabla con celdas combinadas: podría perderse lo que escriben en ella.',
 	'tableTab.editable':
 		'Este comando requiere una tabla editable en el cuerpo del documento fuera de la colaboración.',
 	'tableTab.headerStart':

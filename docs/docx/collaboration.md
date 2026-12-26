@@ -165,10 +165,20 @@ header, footer or note while another writes in it, both are kept; of two who cha
 at once one has their arrangement, and the text of the other's new cells is in the last cell.
 An open header, footer or note stays open and shows what a co-author changed in it.
 
-In a table a row can be added above or below while others edit too, unless the table
-has merged cells. Every other table command is off, with its reason: it would build
-the table anew or take cells out, and with them what a co-author is typing there.
-Undoing an added row removes the text others typed in it.
+In a table without merged cells, rows and columns can be added and deleted while others edit too,
+in one place at once as well. Only their own cells are put in or taken out, so what a co-author
+types in the others stays. A row that one person adds while another adds or deletes a column gets
+the cell it lacks, or loses the empty one it has too many: the editor of the person who added the
+row sees to that as soon as it has both changes. If that editor is gone by then, the row stays one
+cell short or long, which the file can hold. What a co-author types at that moment in a row, column
+or table that somebody deletes is deleted with it, as in a paragraph of the body, and undoing the
+deletion brings back what the deleting person saw. Undoing an added row or column removes the text
+others typed in it.
+
+Merging, splitting and moving cells stay off, with their reason, and so do the row and column
+commands of a table with merged cells. Merging moves text from one cell to another, and what a
+co-author types in the first meanwhile would be lost. Splitting leaves cells of different widths,
+whose rows and columns no longer fit when two people change them at once.
 
 An editor of an earlier version in the same session has every header, footer and note whole.
 What is written there while it is writing in the same one can keep one version, as before;

@@ -12,6 +12,7 @@ import { resetStylePicker } from './paragraph-styles';
 import { secondaryDrawingDecorations, selectOnDrawingMouseDown } from './arrange-selection';
 import { bodyImageNodeViews } from './body-image-node-views';
 import { importedContentPlugin } from './imported-content-view';
+import { paragraphIdFactory } from './table-commands';
 import { docxCollaborationStack } from './collaboration-loader';
 import { emit } from './events';
 import { ensureShadowSelection } from './shadow-selection';
@@ -114,6 +115,14 @@ export function renderDocument(core: EditorCore): void {
 							]
 						: []),
 					...(core.collab.client ? [core.collab.client.plugin] : []),
+					...(core.collab.tables
+						? [
+								core.collab.tables.plugin(
+									paragraphIdFactory,
+									() => core.canEditBody() && (core.collab.yjs?.session.canWrite() ?? true),
+								),
+							]
+						: []),
 					...(core.collab.presence ? [core.collab.presence.client.plugin] : []),
 				],
 			}),

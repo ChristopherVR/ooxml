@@ -25,6 +25,7 @@ import type { EditorView } from 'prosemirror-view';
 import { schema } from './schema';
 import { dispatchTableEdit } from './table-edit-transaction';
 import { nodeFromResult, skeletonOf, slotsOf, type Slot } from './table-restructure';
+import { insertSharedColumn, insertSharedRow } from './table-shared-edits';
 import { selectionAfterRestructure } from './table-restructure-caret';
 import { splitDimensions, splitSelection, type Split } from './table-restructure-split';
 
@@ -285,14 +286,12 @@ function tableTransaction(
 	if (outcome === 'table') replacement = schema.nodes.paragraph.create({ id: newId() });
 	else replacement = nodeFromResult(table, outcome, ctx.nested);
 	if (!replacement) return;
-	if (isSharedDocument(view.state) && (action === 'rowBefore' || action === 'rowAfter')) {
-		// The row alone: a co-author's typing in the others stays.
-		const at = action === 'rowBefore' ? ctx.rect.firstRow : ctx.rect.lastRow + 1;
-		const row = replacement.maybeChild(at);
-		if (row?.type !== schema.nodes.tableRow) return;
-		let pos = tablePos + 1;
-		for (let index = 0; index < at; index++) pos += table.child(index).nodeSize;
-		return view.state.tr.insert(pos, row).setMeta(RESTRUCTURE_TABLE_META, true);
+	if (isSharedDocument(view.state) && outcome !== 'table') {
+		const { tr } = view.state;
+		if (action === 'rowBefore') return insertSharedRow(tr, ctx, replacement, ctx.rect.firstRow);
+		if (action === 'rowAfter') return insertSharedRow(tr, ctx, replacement, ctx.rect.lastRow + 1);
+		if (action === 'columnBefore' || action === 'columnAfter')
+			return insertSharedColumn(tr, ctx, replacement);
 	}
 	const transaction = view.state.tr.replaceWith(tablePos, tablePos + table.nodeSize, replacement);
 	transaction.setMeta(RESTRUCTURE_TABLE_META, true);

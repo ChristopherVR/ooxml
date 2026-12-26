@@ -200,7 +200,7 @@ describe('two people apart in a room', () => {
 		expect(open.state.doc.textContent).toBe('start and more');
 	});
 
-	it('add rows to one table while the other types in it, and nothing else', async () => {
+	it('add rows to one table while the other types in it', async () => {
 		const { a, b, meet } = pair();
 		caretIn(a, 'one');
 		caretIn(b, 'two');
@@ -212,8 +212,7 @@ describe('two people apart in a room', () => {
 			const table = viewOf(editor).state.doc.child(3);
 			expect(table.childCount).toBe(3);
 			expect(table.textContent).toBe('onetyped two');
-			for (const command of ['deleteRow', 'columnAfter', 'mergeCells', 'deleteTable'] as const)
-				expect(canExecuteTableCommand(viewOf(editor), command)).toBe(false);
+			expect(canExecuteTableCommand(viewOf(editor), 'mergeCells')).toBe(false);
 		}
 	});
 

@@ -5,6 +5,8 @@ import { REMOTE_TRANSACTION_META } from './track-changes-mode';
 /** Enforce the serializer's existing structure boundary before unsupported edits enter history. */
 /** Meta on a transaction made by the merge-aware table commands, which may restructure a merged table. */
 export const RESTRUCTURE_TABLE_META = 'docx-restructure-table';
+/** Meta of an edit that adds rows or columns to a shared table or takes them out: the table's id. */
+export const SHARED_TABLE_META = 'docx-shared-table';
 
 /** Whether a node is or holds a table whose structure the editor must keep. */
 const hasLockedTable = subtreeSome(

@@ -95,7 +95,7 @@ export const frTableTab = {
 	'tableTab.rectangular':
 		'Cette commande nécessite un tableau rectangulaire sans cellules fusionnées.',
 	'tableTab.shared':
-		'Pendant que d’autres modifient le document, seules des lignes peuvent être ajoutées : une autre modification du tableau pourrait faire perdre leur texte.',
+		'Pendant que d’autres modifient le document, il est impossible de fusionner, fractionner ou déplacer des cellules, ou de modifier les lignes et colonnes d’un tableau contenant des cellules fusionnées : leur texte pourrait être perdu.',
 	'tableTab.editable':
 		'Cette commande nécessite un tableau modifiable dans le corps du document hors collaboration.',
 	'tableTab.headerStart': 'Sélectionnez la première ligne ou la ligne qui suit les en-têtes.',
