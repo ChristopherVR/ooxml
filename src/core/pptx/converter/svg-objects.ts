@@ -33,6 +33,8 @@ import {
 
 type ObjectTheme = Pick<PptxData, 'tableStyleMap' | 'themeColorMap' | 'theme'>;
 
+/** What a graphic frame holds. */
+const GRAPHIC_FRAMES = new Set(['chart', 'smartArt', 'table', 'ole']);
 const PX_PER_POINT = EMU_PER_POINT / EMU_PER_PIXEL;
 /** Arrow heads and mitred corners reach past the box, and so do the ends of a turned text. */
 const outsetOf = (el: PptxElementWithShapeStyle) =>
@@ -150,6 +152,10 @@ export function svgObjects(
 ) {
 	/** A PDF is drawn without a listener on the exporter; what the effects leave out goes here. */
 	const heard = (host: EffectHost) => (report ? { ...host, onUnpainted: report } : host);
+	const whole = (body: string, el: GroupPptxElement | SmartArtPptxElement, host: EffectHost) => {
+		const style = objectEffectStyle(el, theme);
+		return hasEffects(style) ? drawObjectEffects(body, el, style, heard(host), painter) : body;
+	};
 	return {
 		/** Whether an object other than a shape, a picture or a line has effects as a whole. */
 		has: (el: PptxElement): boolean =>
@@ -191,11 +197,20 @@ export function svgObjects(
 				},
 			);
 		},
-		/** A group or a SmartArt drawing: everything in it casts one shadow. */
-		whole(body: string, el: GroupPptxElement | SmartArtPptxElement, host: EffectHost): string {
-			const style = objectEffectStyle(el, theme);
-			return hasEffects(style) ? drawObjectEffects(body, el, style, heard(host), painter) : body;
+		/**
+		 * The shapes of a group cast one shadow; `parts` holds the markup of each child. PowerPoint
+		 * gives the effects of a group to its shapes only, not to charts and other frames.
+		 */
+		group(parts: readonly string[], el: GroupPptxElement, host: EffectHost): string {
+			const framed = el.children.map(({ type }) => GRAPHIC_FRAMES.has(type));
+			const first = framed.indexOf(false);
+			if (first < 0) return parts.join('');
+			const shapes = parts.filter((_, index) => !framed[index]).join('');
+			const above = parts.filter((_, index) => index > first && framed[index]);
+			return [...parts.slice(0, first), whole(shapes, el, host), ...above].join('');
 		},
+		/** Everything in a SmartArt drawing casts one shadow. */
+		smartArt: (body: string, el: SmartArtPptxElement, host: EffectHost) => whole(body, el, host),
 		/** The fills and borders of a table have its effects; its text lies on them untouched. */
 		table(
 			body: string,

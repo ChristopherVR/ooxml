@@ -1940,8 +1940,6 @@ function renderCellText(
 	);
 }
 
-const GRAPHIC_FRAMES = new Set(['chart', 'smartArt', 'table', 'ole']);
-
 function renderGroup(
 	el: PptxElement,
 	defaults: ReturnType<typeof resolveDefaults>,
@@ -1970,18 +1968,11 @@ function renderGroup(
 	const plain = parts.join('');
 	const { objects } = defaults;
 	if (!objects?.has(el)) return plain;
-	// PowerPoint gives the effects of a group to its shapes only, not to charts and other frames.
-	const framed = el.children.map(({ type }) => GRAPHIC_FRAMES.has(type));
-	const first = framed.indexOf(false);
-	if (first < 0) return plain;
-	const below = parts.slice(0, first).join('');
-	const above = parts.filter((_, index) => index > first && framed[index]).join('');
-	const shapes = parts.filter((_, index) => !framed[index]).join('');
 	const firstDef = ctx.defs.length;
 	try {
-		const drawn = objects.whole(shapes, el, effectHost(ctx, defaults));
+		const drawn = objects.group(parts, el, effectHost(ctx, defaults));
 		admitMarkup(ctx, '', firstDef);
-		return below + drawn + above;
+		return drawn;
 	} catch (error) {
 		// The children are drawn and charged; they are not lost for the group's own effects.
 		if (!(error instanceof MarkupLimitError)) throw error;
@@ -2242,7 +2233,7 @@ function paintElement(
 	if (inner && defaults.objects?.has(el)) {
 		const host = effectHost(ctx, defaults);
 		if (el.type === 'chart') inner = defaults.objects.chart(inner, el, host);
-		if (el.type === 'smartArt') inner = defaults.objects.whole(inner, el, host);
+		if (el.type === 'smartArt') inner = defaults.objects.smartArt(inner, el, host);
 	}
 	if (inner === null) {
 		defaults.onPlaceholder?.(el.type);
