@@ -8,6 +8,7 @@ import {
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { useDesignerCommand } from '../../composables/useDesigner';
 import RibbonGallery from './RibbonGallery.vue';
 
 interface Props {
@@ -23,11 +24,13 @@ interface Props {
 }
 const props = defineProps<Props>();
 const { t } = useI18n();
+const designer = useDesignerCommand();
 const actions = computed(() => ({
 	'design.themes.browseThemes': props.onToggleThemeGallery,
 	'design.themes.editTheme': props.onToggleThemeEditor,
 	'design.customize.slideSize': props.onOpenSlideSize ?? props.onOpenDocumentProperties,
 	'design.customize.formatBackground': props.onToggleInspector,
+	'design.designer.designIdeas': designer.toggle,
 }));
 const groups = computed(() =>
 	DESIGN_RIBBON_GROUPS.map((group) => ({
@@ -42,6 +45,7 @@ const groups = computed(() =>
 					editable: props.canEdit,
 					galleryOpen: props.isThemeGalleryOpen,
 					editorOpen: props.isThemeEditorOpen,
+					designerOpen: designer.isOpen.value,
 					backgroundOpen: props.isInspectorPaneOpen,
 					hasSlideSize: Boolean(actions.value['design.customize.slideSize']),
 					hasBackground: Boolean(props.onToggleInspector),

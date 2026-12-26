@@ -194,6 +194,7 @@ import { useCustomShowsWiring } from './composables/useCustomShowsWiring';
 import { useDeckStyleHost } from './composables/useDeckStyleHost';
 import { useDeckViewPreferencesSync } from './composables/useDeckViewPreferencesSync';
 import { useDeckViews } from './composables/useDeckViews';
+import { provideDesigner } from './composables/useDesigner';
 import { useDocumentPropertiesDialog } from './composables/useDocumentPropertiesDialog';
 import { useEditorHistory } from './composables/useEditorHistory';
 import { useEditorKeyboard } from './composables/useEditorKeyboard';
@@ -2340,6 +2341,38 @@ provideRibbonGalleryHost({
 		}
 	},
 	applyTheme: applyAiTheme,
+});
+provideDesigner({
+	root: () => viewerRootRef.value,
+	view: () => {
+		const slide = activeSlide.value;
+		return {
+			slide,
+			templates: slide && templateElementsBySlideId.value[slide.id],
+			slideCount: slides.value.length,
+			canvasSize: canvasSize.value,
+			themeColorMap: themeColorMap.value,
+			canEdit:
+				canEditEffective.value &&
+				!presentation.presenting.value &&
+				!masterView.showMasterView.value &&
+				!editTemplateMode.value,
+			isShared: collaboration.collab.remotePresences.value.some(
+				(peer) => peer.activeSlide === activeSlideIndex.value,
+			),
+		};
+	},
+	options: () => customization.resolved.value.designer,
+	locale: () => locale.value,
+	translate: (key) => t(key),
+	apply(slideId, elements) {
+		history.pushHistory();
+		slides.value = slides.value.map((slide) =>
+			slide.id === slideId ? { ...slide, elements } : slide,
+		);
+		selectedElementIds.value = [];
+		autosave.isDirty.value = true;
+	},
 });
 const aiBridge = useAiBridge({
 	onCorePropertiesChanged: (properties) => emit('properties-change', properties),

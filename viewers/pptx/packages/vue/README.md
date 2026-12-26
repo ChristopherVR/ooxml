@@ -124,7 +124,7 @@ PowerPoint carries no stability label yet: it has not been assessed against the 
 
 - Saving keeps the parts you did not touch, but saving an edited slide can still rewrite minor markup; it is not a lossless round trip.
 - Some effects are approximated (3D materials, some WordArt warps, SmartArt without its cached drawing). A deck that uses an approximated construct reports it as a load warning.
-- The editor covers a subset of PowerPoint: Remove Background, narration, Notes Master, Handout Master, Notes Page view, Grayscale views and Designer are not there yet.
+- The editor covers a subset of PowerPoint: Remove Background, narration, Notes Master, Handout Master, Notes Page view and Grayscale views are not there yet.
 - OneDrive stores files through an adapter whose sign-in your host provides; there is no Office co-authoring.
 
 See the [limitations page](https://christophervr.github.io/ooxml/pptx/guide/limitations) and the [Office parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md#powerpoint).
