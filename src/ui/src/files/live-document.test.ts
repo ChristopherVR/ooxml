@@ -89,7 +89,12 @@ it('shows what others store in a document that is only read', async () => {
 	expect(editor.content).toEqual({ a: 0, b: 4 });
 	expect(shown[0]!.hasUnsaved).toBe(false);
 	expect(shared.saves()).toBe(0);
-	expect(document.status).toEqual({ state: 'live', connection: 'push', received: 1 });
+	expect(document.status).toEqual({
+		state: 'live',
+		connection: 'push',
+		received: 1,
+		waiting: false,
+	});
 });
 
 it('saves after a pause, and at the latest after a while of steady typing', async () => {
@@ -357,7 +362,123 @@ it('speaks every language of the editors', () => {
 		const text = liveText(locale, 'Contoso');
 		expect(text.lang).toBe(locale);
 		expect(text.t('live')).toContain('Contoso');
-		expect(text.notice({ state: 'locked', connection: 'push', received: 0 })).toContain('Contoso');
-		expect(text.notice({ state: 'live', connection: 'push', received: 0 })).toBeUndefined();
+		expect(
+			text.notice({ state: 'locked', connection: 'push', received: 0, waiting: false }),
+		).toContain('Contoso');
+		expect(
+			text.notice({ state: 'live', connection: 'push', received: 0, waiting: false }),
+		).toBeUndefined();
 	}
+});
+
+describe('while versions are held back', () => {
+	function held(more: Partial<LiveDocumentHost> = {}) {
+		const hold = { isOn: true };
+		const statuses: LiveStatus[] = [];
+		const editor = setup({
+			isHeld: () => hold.isOn,
+			changed: (status) => void statuses.push(status),
+			...more,
+		});
+		return { ...editor, hold, statuses };
+	}
+
+	it('tells that one waits, and shows it as soon as the hold ends', async () => {
+		const { shared, document, shown, statuses, hold } = held();
+		await pass(5_000);
+		expect(document.status.waiting).toBe(false);
+		shared.changeRemotely(encode({ a: 0, b: 2 }));
+		await pass(60_000);
+		expect(shown).toHaveLength(0);
+		expect(document.status).toMatchObject({ state: 'live', waiting: true, received: 0 });
+		expect(statuses.filter(({ waiting }) => waiting)).toHaveLength(1);
+		hold.isOn = false;
+		await pass(900);
+		expect(shown).toHaveLength(1);
+		expect(document.status).toMatchObject({ waiting: false, received: 1 });
+	});
+
+	it('does not save, so nothing newer can be written over or stored unseen', async () => {
+		const { shared, document, edit, editor, hold, stored } = held();
+		edit({ a: 1 });
+		shared.changeRemotely(encode({ a: 0, b: 2 }));
+		await pass(120_000);
+		expect(shared.saves()).toBe(0);
+		expect(editor).toMatchObject({ content: { a: 1, b: 0 }, dirty: true });
+		expect(document.status).toMatchObject({ state: 'pending', waiting: true });
+		hold.isOn = false;
+		await pass(5_000);
+		expect(stored()).toEqual({ a: 1, b: 2 });
+		expect(editor).toMatchObject({ content: { a: 1, b: 2 }, dirty: false });
+		expect(shared.saves()).toBe(1);
+	});
+
+	it('lets through the one that is asked for, and holds back the next', async () => {
+		const { shared, document, edit, editor, shown } = held();
+		document.updateNow();
+		edit({ a: 1 });
+		shared.changeRemotely(encode({ a: 0, b: 2 }));
+		await pass(2_000);
+		expect(shown).toHaveLength(0);
+		document.updateNow();
+		await pass(1_000);
+		expect(editor).toMatchObject({ content: { a: 1, b: 2 }, dirty: true });
+		expect(document.status).toMatchObject({ waiting: false, received: 1 });
+		shared.changeRemotely(encode({ a: 0, b: 3 }));
+		await pass(60_000);
+		expect(shown).toHaveLength(1);
+		expect(document.status.waiting).toBe(true);
+		expect(shared.saves()).toBe(0);
+	});
+
+	it('does not claim that one waits when it only may be so', async () => {
+		const { document } = held();
+		document.setEnabled(false);
+		document.setEnabled(true);
+		await pass(5_000);
+		expect(document.status.waiting).toBe(false);
+	});
+
+	it('goes on holding what was asked for and cannot be shown', async () => {
+		let isPossible = false;
+		const { shared, document, shown, hold } = held({
+			async show(version) {
+				if (!isPossible) throw Object.assign(new Error('not now'), { code: 'busy' });
+				shown.push(version);
+			},
+		});
+		shared.changeRemotely(encode({ a: 0, b: 2 }));
+		await pass(2_000);
+		document.updateNow();
+		await pass(2_000);
+		expect(document.status).toMatchObject({ state: 'live', waiting: true });
+		isPossible = true;
+		await pass(30_000);
+		expect(shown).toHaveLength(0);
+		hold.isOn = false;
+		await pass(1_000);
+		expect(shown).toHaveLength(1);
+	});
+
+	it('asks again for one that a hold stopped halfway, without another word from the storage', async () => {
+		const { shared, document, shown, hold, editor } = held({
+			async show(version) {
+				await new Promise((resolve) => setTimeout(resolve, 300));
+				if (hold.isOn) throw new Error('a show began');
+				shown.push(version);
+				editor.content = decode(version.bytes);
+			},
+		});
+		hold.isOn = false;
+		shared.changeRemotely(encode({ a: 0, b: 2 }));
+		await pass(100);
+		hold.isOn = true;
+		await pass(5_000);
+		expect(shown).toHaveLength(0);
+		expect(document.status).toMatchObject({ state: 'live', waiting: true });
+		hold.isOn = false;
+		await pass(1_000);
+		expect(shown).toHaveLength(1);
+		expect(editor.content).toEqual({ a: 0, b: 2 });
+	});
 });

@@ -85,7 +85,12 @@ describe('live changes of a stored document', () => {
 		expect(editor.shadowRoot!.querySelector('.dve-live-announcer')!.textContent).toBe(
 			'The document was updated with changes by others.',
 		);
-		expect(statuses.at(-1)).toEqual({ state: 'live', connection: 'push', received: 1 });
+		expect(statuses.at(-1)).toEqual({
+			state: 'live',
+			connection: 'push',
+			received: 1,
+			waiting: false,
+		});
 		editor.undo();
 		expect(shown(editor)).toEqual(['One theirs', 'Two', 'Three']);
 		await soon(() => expect(file.saves()).toBe(2));

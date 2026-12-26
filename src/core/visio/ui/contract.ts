@@ -83,6 +83,8 @@ export interface ViewerLiveStatus {
 	readonly connection: DocumentLiveConnection;
 	/** How many versions by others were shown since the drawing was opened. */
 	readonly received: number;
+	/** A newer version is kept back, as PowerPoint does during a slide show. Always false here. */
+	readonly waiting: boolean;
 }
 export interface ViewerEvents {
 	'document-load': VisioDocument;

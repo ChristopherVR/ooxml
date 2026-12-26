@@ -344,7 +344,7 @@ describe('<visio-viewer> with live changes', () => {
 });
 
 it('has one status in the element and in the contract', () => {
-	const status: LiveStatus = { state: 'live', connection: 'poll', received: 0 };
+	const status: LiveStatus = { state: 'live', connection: 'poll', received: 0, waiting: false };
 	const event: ViewerEvents['live-status'] = status;
 	const back: LiveStatus = event;
 	expect(back).toBe(status);

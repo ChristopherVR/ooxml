@@ -94,6 +94,7 @@ export type {
 	LiveDocumentHost,
 	LiveDocumentState,
 	LiveDocumentView,
+	LiveSlideShow,
 	LiveState,
 	LiveStatus,
 	OpenDeckFields,

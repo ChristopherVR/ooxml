@@ -39,6 +39,7 @@ export type {
 	RewrittenStep,
 } from '../../live/deck-fields';
 export type { LiveDeckHost, LiveDeckUpdate } from '../../live/live-session';
+export type { LiveSlideShow } from '../show-updates';
 
 /** What the viewer around the presentation says about it now. */
 export interface LiveDocumentView {
@@ -69,6 +70,12 @@ export interface LiveDocumentState {
 	/** Undefined while the open presentation has no live changes. */
 	readonly status?: LiveStatus;
 	readonly text?: LiveText;
+	/**
+	 * A slide show runs, others stored a newer version, and it waits: the presenter can ask for it
+	 * with {@link LiveDocumentController.updateShow}. False for a version that only the end of the
+	 * show can bring, because it cannot be shown as changes.
+	 */
+	readonly canUpdateShow?: boolean;
 }
 
 export interface LiveDocumentController extends PptxController<LiveDocumentState> {
@@ -92,6 +99,8 @@ export interface LiveDocumentController extends PptxController<LiveDocumentState
 	saved(storage: DocumentStorage): void;
 	/** Shows the version as changes; `false` when it has to be opened instead. */
 	show(version: DocumentStoredVersion): Promise<boolean>;
+	/** Update Slides during a slide show: see {@link LiveDocumentState.canUpdateShow}. */
+	updateShow(): void;
 	/** Stops what runs, until the next {@link sync}. */
 	stop(): void;
 	/** The viewer is gone. */
@@ -187,8 +196,10 @@ export function createLiveDocumentController(host: LiveDocumentHost): LiveDocume
 					revision: getRevision,
 					changed: (status) => {
 						if (current !== own) return;
-						store.update((state) => ({ ...state, status }));
-						host.onStatus(status);
+						const isNew = store.getSnapshot().status !== status;
+						const canUpdateShow = own.session?.canUpdateShow ?? false;
+						store.update((state) => ({ ...state, status, canUpdateShow }));
+						if (isNew) host.onStatus(status);
 					},
 				});
 				own.session = session;
@@ -275,6 +286,7 @@ export function createLiveDocumentController(host: LiveDocumentHost): LiveDocume
 			await session.show(version);
 			return true;
 		},
+		updateShow: () => current?.session?.updateShow(),
 		stop,
 		dispose() {
 			isDisposed = true;

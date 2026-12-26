@@ -99,6 +99,8 @@ interface Edit {
 export interface WorldOptions {
 	/** The service sometimes stores a file and never answers. */
 	hasLostAnswers?: boolean;
+	/** People give slide shows of it (see {@link SimulatedShow}). */
+	hasShows?: boolean;
 }
 
 /** The stored file, everybody's edits, and what was asked about them. */
@@ -322,6 +324,29 @@ export interface EditorStorage {
 	edited?(): void;
 }
 
+/** A slide show of the file, where each key is a slide. */
+export interface SimulatedShow {
+	isKeptUpdated: boolean;
+	isAtRest: boolean;
+	isPlaying: boolean;
+	slideId: string;
+}
+
+/** The part of `ShowGate` (`pptx/render/show-updates`) that is used here. */
+export interface SimulatedGate {
+	isMoving(): boolean;
+	isHeld(): boolean;
+	admit(
+		change: (slideId: string | undefined) => {
+			isRemoved: boolean;
+			isChanged: boolean;
+			hasOtherAnimations: boolean;
+		},
+		isAsked: boolean,
+	): void;
+	shown(): void;
+}
+
 /** What the live glue of each editor does, around a document of a few numbers. */
 export class SimulatedEditor {
 	content: Values;
@@ -331,6 +356,14 @@ export class SimulatedEditor {
 	isHeld = false;
 	isSaving = false;
 	document!: LiveDocument;
+	slideShow: SimulatedShow | undefined;
+	/** What went wrong while a show was on. */
+	readonly wrong: string[] = [];
+	/** How often a version was shown during a show. */
+	updates = 0;
+	/** Every version that was shown, to notice one that comes twice. */
+	readonly #shown = new Set<Uint8Array>();
+	readonly #gate: SimulatedGate | undefined;
 	#revision = 0;
 	readonly #before: Values = {};
 	readonly #world: World;
@@ -338,7 +371,14 @@ export class SimulatedEditor {
 	readonly #who: string;
 	readonly #keys: string[];
 
-	constructor(world: World, who: string, content: Values, storage: EditorStorage) {
+	constructor(
+		world: World,
+		who: string,
+		content: Values,
+		storage: EditorStorage,
+		createGate?: (getShow: () => SimulatedShow | undefined) => SimulatedGate,
+	) {
+		this.#gate = createGate?.(() => this.slideShow);
 		this.#world = world;
 		this.#who = who;
 		this.#storage = storage;
@@ -357,7 +397,8 @@ export class SimulatedEditor {
 			live,
 			merge: this.#world.merge,
 			isDirty: () => this.isDirty,
-			isBusy: () => this.isInUse || this.isSaving,
+			isBusy: () => this.isInUse || this.isSaving || !!this.#gate?.isMoving(),
+			isHeld: () => this.#gate?.isHeld() ?? false,
 			canSave: () => true,
 			revision: () => this.#revision,
 			snapshot: async () => {
@@ -365,7 +406,7 @@ export class SimulatedEditor {
 				await this.#world.wait(0, 60);
 				return bytes;
 			},
-			show: (version) => this.show(version),
+			show: (version, isAsked) => this.show(version, isAsked),
 			save: () => this.#saveByItself(),
 			changed: (now) => status?.(now, !this.isDirty),
 		});
@@ -380,14 +421,69 @@ export class SimulatedEditor {
 		this.#revision += 1;
 		this.#follow();
 	}
-	async show({ bytes, hasUnsaved = false }: Partial<DocumentLiveVersion> & { bytes: Uint8Array }) {
+	async show(
+		{ bytes, hasUnsaved = false }: Partial<DocumentLiveVersion> & { bytes: Uint8Array },
+		isAsked = false,
+	) {
 		const revision = this.#revision;
 		await this.#world.wait(1, 150);
 		if (revision !== this.#revision || this.isInUse) throw new Error('edited');
-		this.content = decode(bytes);
+		const next = decode(bytes);
+		this.#gate?.admit((slideId) => {
+			const [old, now] = [this.content[slideId!], next[slideId!]];
+			const isRemoved = old !== undefined && now === undefined;
+			// Every third value comes with other animations.
+			return { isRemoved, isChanged: old !== now, hasOtherAnimations: old !== now && now! % 3 === 0 };
+		}, isAsked);
+		this.#follows(next, isAsked);
+		if (this.#shown.has(bytes)) this.wrong.push('a version was shown twice');
+		this.#shown.add(bytes);
+		this.content = next;
+		this.#gate?.shown();
 		this.isDirty = hasUnsaved;
 		this.#world.note(`${this.#who} shows ${JSON.stringify(this.content)} ${hasUnsaved}`);
 		this.#storage.edited?.();
+	}
+	/** A version arrives during a show: whether it may. */
+	#follows(next: Values, isAsked: boolean): void {
+		const show = this.slideShow;
+		if (!show) return;
+		this.updates += 1;
+		if (!show.isAtRest) this.wrong.push('a version was shown in a transition');
+		if (isAsked) return;
+		if (!show.isKeptUpdated) this.wrong.push('a version was shown in a held show');
+		else if (show.isPlaying && next[show.slideId] !== this.content[show.slideId])
+			this.wrong.push('the slide changed under a video');
+	}
+	/** Starts a slide show, or does something in the one that runs. */
+	present(): void {
+		const world = this.#world;
+		const { slideShow: show } = this;
+		const slideId = this.#keys[world.between(0, this.#keys.length - 1)]!;
+		if (!show) {
+			this.slideShow = {
+				isKeptUpdated: world.chance(0.5),
+				isAtRest: true,
+				isPlaying: world.chance(0.3),
+				slideId,
+			};
+			world.note(`${this.#who} presents ${JSON.stringify(this.slideShow)}`);
+			return;
+		}
+		const what = world.random();
+		if (what < 0.2) {
+			// The end, or the window with the show went away in the middle of something.
+			this.slideShow = undefined;
+			world.note(`${this.#who} ends the show`);
+		} else if (what < 0.4) {
+			if (!this.document.status.waiting) return;
+			world.note(`${this.#who} asks for the update`);
+			this.document.updateNow();
+		} else if (what < 0.5) show.isKeptUpdated = !show.isKeptUpdated;
+		else {
+			Object.assign(show, { isAtRest: false, slideId, isPlaying: world.chance(0.3) });
+			setTimeout(() => (show.isAtRest = true), world.between(200, 2_500));
+		}
 	}
 	/** What came of a save. */
 	async took(revision: number, stored: DocumentStoredVersion | undefined): Promise<void> {
@@ -405,6 +501,7 @@ export class SimulatedEditor {
 		this.isSaving = true;
 		try {
 			const revision = this.#revision;
+			if (this.#gate?.isHeld()) this.wrong.push('a held show was saved');
 			const bytes = this.#world.encode(this.content);
 			await this.#world.wait(0, 60);
 			const result = await this.#storage.save(bytes);
@@ -487,19 +584,29 @@ export async function simulate(world: World, people: readonly Person[]): Promise
 			editor.document.setEnabled(false);
 			setTimeout(() => editor.document.setEnabled(true), world.between(500, 9_000));
 		} else if (what < 0.94) void person.crash?.();
+		else if (world.options.hasShows) editor.present();
 	};
 	const end = clock.now + world.between(20_000, 60_000);
 	for (const person of people) {
+		const { editor } = person;
 		const next = () => {
 			if (clock.now >= end) return;
 			act(person);
 			setTimeout(next, world.chance(0.6) ? world.between(80, 900) : world.between(900, 7_000));
 		};
 		setTimeout(next, world.between(100, 3_000));
+		if (!world.options.hasShows) continue;
+		const present = () => {
+			if (clock.now >= end) return;
+			editor.present();
+			setTimeout(present, world.between(300, 6_000));
+		};
+		setTimeout(present, world.between(100, 9_000));
 	}
 	await clock.pass(75_000);
 	world.isTroubled = false;
 	world.note('settles');
+	for (const { editor } of people) editor.slideShow = undefined;
 	await clock.pass(130_000);
 	for (let round = 0; round < 8; round++) {
 		for (const person of people)
@@ -518,7 +625,8 @@ export async function simulate(world: World, people: readonly Person[]): Promise
 			wrong.push(`${index} shows ${JSON.stringify(editor.content)}`);
 		if (editor.document.status.state !== 'live')
 			wrong.push(`${index} is ${editor.document.status.state}`);
-		wrong.push(...(person.problems?.() ?? []));
+		if (editor.document.status.waiting) wrong.push(`${index} still waits`);
+		wrong.push(...editor.wrong, ...(person.problems?.() ?? []));
 		editor.document.stop();
 	});
 	return wrong;

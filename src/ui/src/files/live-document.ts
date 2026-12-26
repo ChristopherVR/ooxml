@@ -21,6 +21,11 @@ export interface LiveDocumentHost {
 	 * dragged, a dialog is open, a save or a load is running.
 	 */
 	isBusy(): boolean;
+	/**
+	 * What others store is kept back for longer, as during a slide show: nothing is shown and nothing
+	 * is saved until this ends, or until {@link LiveDocument.updateNow} lets one version through.
+	 */
+	isHeld?(): boolean;
 	/** Whether the document may be saved by itself: not read-only, no new or converted file. */
 	canSave(): boolean;
 	/** A value that changes with every edit and every load, to notice one made meanwhile. */
@@ -33,8 +38,9 @@ export interface LiveDocumentHost {
 	 * document is unsaved afterwards exactly when `version.hasUnsaved`. Must check in the same task
 	 * that shows it that nothing was edited meanwhile, and reject with the document as it was if not.
 	 * May resolve with false when the version says nothing new: it is then not told as an update.
+	 * `isAsked`: the user asked for it with {@link LiveDocument.updateNow}.
 	 */
-	show(version: DocumentLiveVersion): Promise<boolean | void>;
+	show(version: DocumentLiveVersion, isAsked: boolean): Promise<boolean | void>;
 	/** File > Save without questions: rejects with the storage's error, a conflict included. */
 	save(): Promise<void>;
 	changed(status: LiveStatus): void;
@@ -61,6 +67,11 @@ export interface LiveStatus {
 	readonly connection: DocumentLiveConnection;
 	/** How many versions by others were shown since the document was opened. */
 	readonly received: number;
+	/**
+	 * Others stored a newer version and it is kept back, as during a slide show. `state` does not tell
+	 * this. Always false in an editor that never holds versions back.
+	 */
+	readonly waiting: boolean;
 }
 
 export interface LiveDocument {
@@ -73,6 +84,8 @@ export interface LiveDocument {
 	 * user took back all edits.
 	 */
 	refresh(): void;
+	/** Shows the version that is waiting now, although the editor holds versions back. */
+	updateNow(): void;
 	/** AutoSave: off stops receiving as well as saving. */
 	setEnabled(isEnabled: boolean): void;
 	readonly status: LiveStatus;
@@ -137,12 +150,16 @@ const isNotNow = (error: unknown) => (error as { code?: unknown } | null)?.code 
 const LATER = Symbol('later');
 
 export function createLiveDocument(host: LiveDocumentHost): LiveDocument {
-	let status: LiveStatus = { state: 'live', connection: 'poll', received: 0 };
+	let status: LiveStatus = { state: 'live', connection: 'poll', received: 0, waiting: false };
 	let isEnabled = true;
 	let isStopped = false;
 	let isRunning = false;
 	/** There is, or may be, a newer version that is not shown. */
 	let hasNews = false;
+	/** The storage said so, or the version was here already: it is not only possible. */
+	let isNewer = false;
+	/** The user asked for it in spite of the hold. */
+	let isAsked = false;
 	let hasConflict = false;
 	let isLocked = false;
 	let lastEdit = 0;
@@ -157,14 +174,16 @@ export function createLiveDocument(host: LiveDocumentHost): LiveDocument {
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let unwatch: (() => void) | undefined;
 
+	const isHeld = () => host.isHeld?.() ?? false;
 	const update = (next: Partial<LiveStatus>) => {
-		const merged = { ...status, ...next };
+		const merged = { ...status, waiting: isNewer && hasNews && isEnabled && isHeld(), ...next };
 		// An edit can come before anything else here hears of it.
 		if (merged.state === 'live' && host.isDirty()) merged.state = 'pending';
 		if (
 			merged.state === status.state &&
 			merged.connection === status.connection &&
-			merged.received === status.received
+			merged.received === status.received &&
+			merged.waiting === status.waiting
 		)
 			return;
 		status = merged;
@@ -214,8 +233,15 @@ export function createLiveDocument(host: LiveDocumentHost): LiveDocument {
 	async function run(): Promise<void> {
 		if (isRunning || isStopped || !isEnabled) return;
 		if (host.isBusy()) return plan(BUSY_MS);
+		const isKept = isHeld();
+		if (isKept && !isAsked) {
+			// Nobody typed on: the version that waited is due as soon as the hold ends.
+			if (!receiving.isFailing) receiving.reset();
+			return plan(BUSY_MS);
+		}
 		const now = Date.now();
-		const isSaveDue = saveAt() <= now;
+		// A save during a hold could store what waits, too, and nobody would see it.
+		const isSaveDue = !isKept && saveAt() <= now;
 		// Receiving comes first: a save then has less to combine. But for somebody who types on, each
 		// version comes too late, and the edits must not wait for that.
 		const isReceiving =
@@ -246,7 +272,11 @@ export function createLiveDocument(host: LiveDocumentHost): LiveDocument {
 		if (!hasConflict) update({ state: 'receiving' });
 		const revision = host.revision();
 		const cannotTakeIt = () =>
-			isStopped || !isEnabled || host.revision() !== revision || host.isBusy();
+			isStopped ||
+			!isEnabled ||
+			host.revision() !== revision ||
+			host.isBusy() ||
+			(isHeld() && !isAsked);
 		const bytes = host.isDirty() ? await host.snapshot() : undefined;
 		if (cannotTakeIt()) return LATER;
 		// A version stored from here on is told again.
@@ -259,22 +289,35 @@ export function createLiveDocument(host: LiveDocumentHost): LiveDocument {
 			throw error;
 		}
 		hasConflict = false;
-		if (!version) return undefined;
+		if (!version) {
+			settled();
+			return undefined;
+		}
+		isNewer = true;
 		if (cannotTakeIt()) {
 			hasNews = true;
 			return LATER;
 		}
 		let isNew: boolean;
 		try {
-			isNew = (await host.show(version)) !== false;
+			isNew = (await host.show(version, isAsked)) !== false;
 		} catch (error) {
 			hasNews = true;
 			if (cannotTakeIt()) return LATER;
+			// It was asked for and cannot be shown: the hold goes on.
+			isAsked = false;
 			throw error;
 		}
 		version.shown();
+		settled();
 		if (isNew) update({ received: status.received + 1 });
 		return undefined;
+	}
+
+	/** Everything known is shown, unless more was stored meanwhile. */
+	function settled(): void {
+		isNewer = hasNews;
+		isAsked = false;
 	}
 
 	async function store(): Promise<void> {
@@ -296,6 +339,7 @@ export function createLiveDocument(host: LiveDocumentHost): LiveDocument {
 			// The same versions would only conflict again: a newer one, an edit or File > Save goes on.
 			hasConflict = true;
 			hasNews = false;
+			settled();
 			backOff.reset();
 			return;
 		}
@@ -307,7 +351,7 @@ export function createLiveDocument(host: LiveDocumentHost): LiveDocument {
 
 	function follow(): void {
 		unwatch = host.live.watch((event) => {
-			if (event.type === 'changed') hasNews = true;
+			if (event.type === 'changed') hasNews = isNewer = true;
 			else {
 				if (status.connection === 'offline' && event.connection !== 'offline') {
 					receiving.reset();
@@ -346,9 +390,16 @@ export function createLiveDocument(host: LiveDocumentHost): LiveDocument {
 			if (hasConflict && !host.isDirty()) hasNews = true;
 			plan();
 		},
+		updateNow() {
+			if (!status.waiting) return;
+			isAsked = true;
+			receiving.reset();
+			plan();
+		},
 		setEnabled(value) {
 			if (isStopped || value === isEnabled) return;
 			isEnabled = value;
+			isAsked = false;
 			unwatch?.();
 			unwatch = undefined;
 			if (value) {

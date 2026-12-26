@@ -22,6 +22,7 @@ import { liveText, type LiveText } from '../../files/live-text';
 import { deliverAutomaticSave, mergePowerPointFiles } from '../export/presentation-save';
 import type { CompatibilityWarningToast } from '../render/compatibility-warning-toasts';
 import type { DeckReplacement } from '../render/deck-replacement';
+import { createShowGate, shownSlideChange, type LiveSlideShow } from '../render/show-updates';
 import {
 	deckFieldsOf,
 	versionFields,
@@ -70,8 +71,14 @@ export interface LiveDeckHost {
 	markDirty(): void;
 	/** The presentation is stored as it is, as after a save. */
 	saved(): void;
-	/** A drag, a preview of a gallery or a slide show. */
+	/** A drag, a preview of a gallery, or a slide show unless {@link slideShow} tells of it. */
 	isBusy(): boolean;
+	/**
+	 * The slide show that runs now. A viewer that has this takes versions during a show, as
+	 * `render/show-updates` decides, and must leave the show out of {@link isBusy}. After an install
+	 * the show goes on at `update.slideAt(slidesBefore, index, update.fields.slides)`.
+	 */
+	slideShow?(): LiveSlideShow | undefined;
 	/** The presentation as File > Save writes it, with its unsaved state left alone. */
 	serialize(): Promise<Uint8Array>;
 	load(): Pick<PptxHandlerLoadOptions, 'allowExternalImages' | 'limits'>;
@@ -97,6 +104,10 @@ export interface LiveSessionOptions {
 export interface LiveSession {
 	readonly text: LiveText;
 	readonly status: LiveStatus;
+	/** A version waits during a slide show, and {@link updateShow} can show it. */
+	readonly canUpdateShow: boolean;
+	/** Shows the version that waits, as soon as nothing moves on screen. */
+	updateShow(): void;
 	edited(): void;
 	saved(): void;
 	setEnabled(isEnabled: boolean): void;
@@ -123,8 +134,12 @@ export function startLiveSession(options: LiveSessionOptions): LiveSession {
 	/** The version on screen, or the open deck as it was written, for as long as nobody edits it. */
 	let known: { revision: unknown; deck: Uint8Array | ReadDeck } | undefined;
 
+	const gate = createShowGate(() => host.slideShow?.());
 	const isBusy = () =>
-		activity.isBusy() || host.isBusy() || isPresentationMacroRunning(host.handler());
+		activity.isBusy() ||
+		host.isBusy() ||
+		gate.isMoving() ||
+		isPresentationMacroRunning(host.handler());
 
 	async function snapshot(): Promise<Uint8Array> {
 		const at = revision();
@@ -140,7 +155,11 @@ export function startLiveSession(options: LiveSessionOptions): LiveSession {
 	) => deckFieldsOf(data, await resources.tableStyles(handler, data));
 
 	/** Applies what differs. `isCurrent` is asked right before. */
-	async function apply(version: DocumentStoredVersion, isCurrent: () => boolean): Promise<void> {
+	async function apply(
+		version: DocumentStoredVersion,
+		isCurrent: () => boolean,
+		isAsked: boolean,
+	): Promise<void> {
 		const handler = host.handler();
 		if (!handler) throw edited();
 		const at = revision();
@@ -166,13 +185,19 @@ export function startLiveSession(options: LiveSessionOptions): LiveSession {
 			});
 			const was = await fieldsOf(resources, next.handler, next.before);
 			const now = await fieldsOf(resources, next.handler, next.next);
+			const fields = versionFields(next, was, now, open);
+			const admit = () =>
+				gate.admit((slideId) => shownSlideChange(slideId, open, fields.fields), isAsked);
+			admit();
 			await options.adopt(version);
 			if (isStopped || revision() !== at || host.handler() !== handler || !isCurrent())
 				throw edited();
+			// The presenter may have moved on.
+			admit();
 			const { urls, created } = resources.media(next.handler);
 			next.install();
 			host.install({
-				...versionFields(next, was, now, open),
+				...fields,
 				handler: next.handler,
 				data: next.next.data,
 				mediaUrls: urls,
@@ -193,16 +218,20 @@ export function startLiveSession(options: LiveSessionOptions): LiveSession {
 		version: DocumentStoredVersion,
 		hasUnsaved: boolean,
 		isCurrent: () => boolean,
+		isAsked = false,
 	): Promise<void> {
 		const at = revision();
 		try {
-			await apply(version, isCurrent);
+			await apply(version, isCurrent, isAsked);
 		} catch (error) {
 			if (!(error instanceof VersionNotComparableError)) throw error;
 			if (isStopped || revision() !== at || !isCurrent()) throw edited();
+			// Opening it again would end the show.
+			gate.admitReopening();
 			known = undefined;
 			await options.replacement.showStored(version);
 		}
+		gate.shown();
 		if (hasUnsaved) host.markDirty();
 		else host.saved();
 		// Neither is an edit.
@@ -236,10 +265,14 @@ export function startLiveSession(options: LiveSessionOptions): LiveSession {
 		merge: mergePowerPointFiles,
 		isDirty: () => host.isDirty(),
 		isBusy,
+		isHeld: gate.isHeld,
 		canSave: () => !isCopyOnly && options.canSave(),
 		revision,
 		snapshot,
-		show: (version) => show(version, version.hasUnsaved, () => !isBusy()),
+		show: (version, isAsked) =>
+			show(version, version.hasUnsaved, () => !isBusy(), isAsked).finally(() => {
+				if (gate.isBlocked()) options.changed(document.status);
+			}),
 		save,
 		changed(status) {
 			notice.update(status);
@@ -251,6 +284,10 @@ export function startLiveSession(options: LiveSessionOptions): LiveSession {
 		get status() {
 			return document.status;
 		},
+		get canUpdateShow() {
+			return document.status.waiting && !gate.isBlocked();
+		},
+		updateShow: document.updateNow,
 		edited: document.edited,
 		saved: document.saved,
 		setEnabled: document.setEnabled,

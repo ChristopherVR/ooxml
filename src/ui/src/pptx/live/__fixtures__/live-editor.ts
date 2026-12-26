@@ -17,6 +17,7 @@ import { createEditorHistoryController } from '../../render/controller/history-c
 import {
 	createLiveDocumentController,
 	type LiveDeckStep,
+	type LiveSlideShow,
 	type LiveStatus,
 	type OpenDeckFields,
 } from '../../render/controller/live-document-controller';
@@ -115,6 +116,9 @@ export async function liveEditor(bytes: Uint8Array, options: LiveEditorOptions =
 		handler!.save(buildSaveSlides(fields.slides, fields.templates as Record<string, PptxElement[]>));
 	const saved = () => void (state.dirty = false);
 
+	/** The slide show, by the place of its slide, as the viewers keep it. */
+	let show: (Omit<LiveSlideShow, 'slideId'> & { index: number }) | undefined;
+
 	const live = createLiveDocumentController({
 		root: () => root,
 		handler: () => handler,
@@ -124,6 +128,7 @@ export async function liveEditor(bytes: Uint8Array, options: LiveEditorOptions =
 		rewriteHistory: (map) => history.rewrite(map),
 		install(update) {
 			state.installs += 1;
+			if (show) show.index = update.slideAt(fields.slides, show.index, update.fields.slides);
 			history.rewrite(update.step);
 			fields = update.fields;
 			media = new Map([...media, ...update.mediaUrls]);
@@ -133,6 +138,7 @@ export async function liveEditor(bytes: Uint8Array, options: LiveEditorOptions =
 		markDirty: () => void (state.dirty = true),
 		saved,
 		isBusy: () => state.busy,
+		slideShow: () => show && { ...show, slideId: fields.slides[show.index]?.id },
 		serialize,
 		load: () => ({}),
 		translate: (key) => (key === 'pptx.common.languageTag' ? 'en' : key),
@@ -245,6 +251,15 @@ export async function liveEditor(bytes: Uint8Array, options: LiveEditorOptions =
 		},
 		set(next: Partial<typeof state>) {
 			Object.assign(state, next);
+			live.sync();
+		},
+		get show() {
+			return show;
+		},
+		/** Starts a slide show, or changes something of it; undefined ends it. */
+		present(next: Partial<NonNullable<typeof show>> | undefined) {
+			const start = { index: 0, isKeptUpdated: true, isAtRest: true, isPlaying: false };
+			show = next && { ...start, ...show, ...next };
 			live.sync();
 		},
 		setHost(next: typeof host) {

@@ -45,9 +45,14 @@ const titles = (slides: readonly PptxSlide[]) =>
 const bodies = (slides: readonly PptxSlide[]) =>
 	Object.fromEntries(slides.map((slide) => [keyOf(slide), bodyOf(slide)]));
 
-it.each(Array.from({ length: Number(process.env.LIVE_SEEDS ?? 4) }, (_, at) => at + 1))(
-	'loses no word of either (%i)',
-	async (seed) => {
+const seeds = Array.from({ length: Number(process.env.LIVE_SEEDS ?? 4) }, (_, at) => at + 1);
+
+it.each([
+	...seeds.map((seed) => [seed, 'at work'] as const),
+	...seeds.map((seed) => [seed, 'and slide shows'] as const),
+])(
+	'loses no word of either (%i, %s)',
+	async (seed, what) => {
 		const random = numbers(seed);
 		const bytes = await createPresentationFromOutline(
 			[1, 2, 3, 4].map((at) => ({ title: `T${at}`, bullets: [`K${at}`] })) as never,
@@ -112,9 +117,25 @@ it.each(Array.from({ length: Number(process.env.LIVE_SEEDS ?? 4) }, (_, at) => a
 				theirs = { ...theirs, [text.slice(0, 2)]: text };
 				editor.file.changeRemotely(next);
 				log.push(`they ${text} to ${to}`);
+			} else if (action === 5 && what === 'and slide shows') {
+				const { show } = editor;
+				const next = random(5);
+				if (!show) editor.present({ index: random(4), isKeptUpdated: random(2) === 0 });
+				else if (next === 0) editor.present(undefined);
+				else if (next === 1) editor.live.updateShow();
+				else if (next === 2) editor.present({ isAtRest: !show.isAtRest });
+				else editor.present({ index: random(4), isPlaying: next === 3, isAtRest: true });
+				log.push(`show ${JSON.stringify(editor.show)}`);
 			}
+			const { show } = editor;
+			const shown = show && editor.slides[show.index]!.id;
+			const installs = editor.state.installs;
 			await pass([0, 300, 900, 2_500, 5_000][random(5)]!);
+			// The audience goes on looking at the same slide, and nothing changes in a transition.
+			if (show) expect(editor.slides[show.index]!.id, log.join('; ')).toBe(shown);
+			if (show?.isAtRest === false) expect(editor.state.installs, log.join('; ')).toBe(installs);
 		}
+		editor.present(undefined);
 		for (let tries = 0; tries < 400; tries += 1) {
 			await pass(500);
 			if (
@@ -126,13 +147,13 @@ it.each(Array.from({ length: Number(process.env.LIVE_SEEDS ?? 4) }, (_, at) => a
 		}
 		await pass(5_000);
 		const stored = await readSlides(editor.file.stored());
-		const what = `${log.join('; ')} ${JSON.stringify(editor.live.getSnapshot().status)}`;
-		expect(bodies(editor.slides), what).toEqual(theirs);
-		expect(titles(editor.slides), what).toEqual(mine);
-		expect(bodies(stored), what).toEqual(theirs);
-		expect(titles(stored), what).toEqual(mine);
-		expect(stored.map(keyOf), what).toEqual(editor.slides.map(keyOf));
-		expect(editor.state, what).toMatchObject({ loads: 1, dirty: false });
+		const story = `${log.join('; ')} ${JSON.stringify(editor.live.getSnapshot().status)}`;
+		expect(bodies(editor.slides), story).toEqual(theirs);
+		expect(titles(editor.slides), story).toEqual(mine);
+		expect(bodies(stored), story).toEqual(theirs);
+		expect(titles(stored), story).toEqual(mine);
+		expect(stored.map(keyOf), story).toEqual(editor.slides.map(keyOf));
+		expect(editor.state, story).toMatchObject({ loads: 1, dirty: false });
 		editor.close();
 	},
 	60_000,
