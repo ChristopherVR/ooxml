@@ -283,7 +283,7 @@ export class CellEditor implements EditDriver {
 		view.schedule();
 	}
 
-	/** Keeps the editor over its cell, growing right and down with its text like Excel. */
+	/** Keeps the editor over its cell, growing along the columns and down with its text like Excel. */
 	position(): void {
 		const view = this.#view;
 		const state = this.bridge.state();
@@ -310,9 +310,10 @@ export class CellEditor implements EditDriver {
 		const lines = state.text.split('\n');
 		const widest = Math.max(...lines.map((line) => view.measurer.measure(line, font)));
 		const lineH = Math.ceil((cell?.font.sizePx ?? 14.67) * (zoom / 100) * 1.25);
-		const w = Math.min(Math.max(box.w + 1, widest + 12), Math.max(box.w + 1, g.width - box.x - 2));
+		const lead = g.side(box.x, box.w);
+		const w = Math.min(Math.max(box.w + 1, widest + 12), Math.max(box.w + 1, g.width - lead - 2));
 		const hgt = Math.max(box.h + 1, lines.length * lineH + 4);
-		place(this.host, box.x - 1, box.y - 1, w, hgt);
+		place(this.host, g.side(lead - 1, w), box.y - 1, w, hgt);
 	}
 
 	describe(): string {

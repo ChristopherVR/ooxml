@@ -97,8 +97,8 @@ export class FilterButtons {
 				const frozenRow = row < g.fRows;
 				const minX = g.headerW + (frozenCol ? 0 : g.frozenW);
 				const minY = g.headerH + (frozenRow ? 0 : g.frozenH);
-				if (box.x < minX || box.y < minY || box.x + box.w > g.width || box.y + box.h > g.height)
-					continue;
+				const x = g.side(box.x, box.w);
+				if (x < minX || box.y < minY || x + box.w > g.width || box.y + box.h > g.height) continue;
 				const size = Math.min(
 					Math.max(13, Math.round(17 * (view.metrics.zoom / 100))),
 					box.h,
@@ -107,7 +107,7 @@ export class FilterButtons {
 				const button = this.#button(key);
 				used.add(key);
 				this.#targets.set(key, { key, row, col, target });
-				place(button, box.x + box.w - size - 1, box.y + box.h - size - 1, size, size);
+				place(button, g.past(box, -size - 1, size), box.y + box.h - size - 1, size, size);
 				const active = hasFilterCriteria(column);
 				toggleClass(button, 'xg-fb-active', active);
 				button.setAttribute(

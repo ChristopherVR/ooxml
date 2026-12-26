@@ -71,7 +71,7 @@ export function wirePointer(host: PointerHost): () => void {
 
 	const clampedHit = (x: number, y: number): Hit => {
 		const g = view.geometry;
-		const cx = Math.min(Math.max(x, g.headerW + 1), g.width - 2);
+		const cx = g.side(Math.min(Math.max(g.side(x), g.headerW + 1), g.width - 2));
 		const cy = Math.min(Math.max(y, g.headerH + 1), g.height - 2);
 		return { area: 'cell', row: g.rowAtY(cy), col: g.colAtX(cx) };
 	};
@@ -97,14 +97,15 @@ export function wirePointer(host: PointerHost): () => void {
 
 	const edgeScroll = (x: number, y: number) => {
 		const g = view.geometry;
-		const dx = x < g.headerW + g.frozenW ? -1 : x > g.width ? 1 : 0;
+		const lead = g.side(x);
+		const dx = lead < g.headerW + g.frozenW ? -1 : lead > g.width ? 1 : 0;
 		const dy = y < g.headerH + g.frozenH ? -1 : y > g.height ? 1 : 0;
 		const scrollX = drag?.kind !== 'rows' ? dx : 0;
 		const scrollY = drag?.kind !== 'cols' ? dy : 0;
 		stopAutoscroll();
 		if (!scrollX && !scrollY) return;
 		autoscroll = setInterval(() => {
-			view.scroller.scrollLeft += scrollX * 24;
+			view.scrollX += scrollX * 24;
 			view.scroller.scrollTop += scrollY * 20;
 			view.paint();
 			track(x, y);

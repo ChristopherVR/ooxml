@@ -1,5 +1,5 @@
 import { formatAddress, type CellAddress, type Comment, type Worksheet } from 'ooxml-core/xlsx';
-import { sheetLocked, target, type EditorContext } from 'ooxml-core/xlsx/ui';
+import { sheetLocked, target, type EditorContext, type GridGeometry } from 'ooxml-core/xlsx/ui';
 import { h } from './dom';
 import type { GridView } from './grid-view';
 
@@ -91,10 +91,11 @@ export function renderAnnotation(popup: HTMLElement, comment: Comment): void {
 export function placeAnnotationPopup(
 	popup: HTMLElement,
 	box: { x: number; y: number; w: number },
-	width: number,
-	height: number,
+	g: Pick<GridGeometry, 'past' | 'width' | 'height'>,
 ): void {
-	popup.style.left = `${Math.max(0, Math.min(box.x + box.w + 6, width - popup.offsetWidth))}px`;
+	const { width, height } = g;
+	const x = g.past(box, 6, popup.offsetWidth);
+	popup.style.left = `${Math.max(0, Math.min(x, width - popup.offsetWidth))}px`;
 	popup.style.top = `${Math.max(0, Math.min(box.y, height - popup.offsetHeight))}px`;
 }
 
@@ -127,7 +128,8 @@ export function installNotePopups(view: GridView): () => void {
 				)
 					continue;
 				const box = g.rangeBox({ start: at, end: at });
-				if (box.w <= 0 || box.h <= 0 || box.x >= g.width || box.y >= g.height) continue;
+				if (box.w <= 0 || box.h <= 0 || g.side(box.x, box.w) >= g.width || box.y >= g.height)
+					continue;
 				const key = `${at.row}:${at.col}`;
 				showing.add(key);
 				let popup = popups.get(key);
@@ -141,7 +143,7 @@ export function installNotePopups(view: GridView): () => void {
 					view.view.append(popup);
 				}
 				renderAnnotation(popup, note);
-				placeAnnotationPopup(popup, box, g.width, g.height);
+				placeAnnotationPopup(popup, box, g);
 			}
 		}
 		for (const [key, popup] of popups) {

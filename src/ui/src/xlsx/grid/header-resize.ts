@@ -39,13 +39,13 @@ export function startHeaderResize(
 	if (!session) return;
 	event.preventDefault();
 	const g = view.geometry;
-	const start = axis === 'col' ? g.colX(index) : g.rowY(index);
+	const start = axis === 'col' ? g.side(g.colEdge(index)) : g.rowY(index);
 	const guide = h(view.doc, 'div', 'xg-resize-guide');
 	view.view.append(guide);
 	let size = axis === 'col' ? view.metrics.colWidth(index) : view.metrics.rowHeight(index);
 	const draw = () => {
 		if (axis === 'col') {
-			place(guide, start + size - 1, 0, 0, g.height);
+			place(guide, g.side(start + size - 1, 1), 0, 0, g.height);
 			guide.style.borderLeftWidth = '1px';
 		} else {
 			place(guide, 0, start + size - 1, g.width, 0);
@@ -57,7 +57,7 @@ export function startHeaderResize(
 	target.setPointerCapture?.(event.pointerId);
 	const move = (e: PointerEvent) => {
 		const { x, y } = view.clientToView(e.clientX, e.clientY);
-		size = Math.max(0, Math.round((axis === 'col' ? x : y) - start));
+		size = Math.max(0, Math.round((axis === 'col' ? g.side(x) : y) - start));
 		draw();
 		guide.title = String(toFileSize(view, axis, size));
 	};

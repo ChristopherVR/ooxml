@@ -4,6 +4,7 @@
 // for Delete or Ink to Shape, and Ink Replay redraws the sheet's ink in the order it was drawn.
 // Coordinates of ink are pixels at 100%.
 import type { InkCoordinate, InkStroke } from 'ooxml-core/drawingml';
+import { onPlane } from 'ooxml-core/xlsx';
 import type { GridInk, GridInkTool } from 'ooxml-core/xlsx/ui';
 import {
 	defineInkCanvas,
@@ -169,7 +170,7 @@ export class InkLayer implements GridInk {
 		const bounds = inkTools().inkStrokesBounds(strokes);
 		if (!session || !bounds) return;
 		const box = {
-			x: Math.max(0, bounds.x),
+			x: onPlane(this.#view.metrics, bounds.x, bounds.width),
 			y: Math.max(0, bounds.y),
 			width: bounds.width,
 			height: bounds.height,

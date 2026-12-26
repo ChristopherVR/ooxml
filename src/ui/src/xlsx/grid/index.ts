@@ -218,7 +218,8 @@ export function mountGrid(ctx: EditorContext, container: HTMLElement): () => voi
 			const sameSheet = !!sheet && sheet.name === shownSheet?.name;
 			shownWorkbook = workbook;
 			shownSheet = sheet;
-			const { scrollLeft, scrollTop } = view.scroller;
+			const { scrollX } = view;
+			const { scrollTop } = view.scroller;
 			const keepScroll =
 				sameSheet && (change as { keepScroll?: boolean } | undefined)?.keepScroll === true;
 			const { extentRow, extentCol } = view;
@@ -230,7 +231,7 @@ export function mountGrid(ctx: EditorContext, container: HTMLElement): () => voi
 			else a11y.update(ctx.selection.get());
 			if (keepScroll) {
 				view.ensureExtent(extentRow - 30, extentCol - 10);
-				view.scroller.scrollLeft = scrollLeft;
+				view.scrollX = scrollX;
 				view.scroller.scrollTop = scrollTop;
 				view.schedule();
 				return;

@@ -66,7 +66,7 @@ function holdScreen(core: EditorCore, movePlace: WorkbookAdopter['movePlace']) {
 		const now = view.geometry;
 		const x = view.metrics.colLeft(place.col) + into.x - now.mainOx;
 		const y = view.metrics.rowTop(place.row) + into.y - now.mainOy;
-		if (Math.abs(x) >= 1) view.scroller.scrollLeft += x;
+		if (Math.abs(x) >= 1) view.scrollX += x;
 		if (Math.abs(y) >= 1) view.scroller.scrollTop += y;
 		if (Math.abs(x) >= 1 || Math.abs(y) >= 1) view.paint();
 	};

@@ -25,6 +25,7 @@ import {
 	loadXlsxShapePaintEngine,
 	currentXlsxShapePaintKit,
 	pictureNeedsStyleSvg,
+	onPlane,
 	pixelBoxToAnchor,
 	CHART_FILL_PARTS,
 	controlPreviewDataUrl,
@@ -752,7 +753,12 @@ export class DrawingLayer {
 			const next = grip
 				? applyResize(startBox, grip, dx, dy, 1, { minSize: 8 })
 				: applyDragDelta(startBox, dx, dy, 1);
-			box = { x: Math.max(0, next.x), y: Math.max(0, next.y), w: next.width, h: next.height };
+			box = {
+				x: onPlane(view.metrics, next.x, next.width),
+				y: Math.max(0, next.y),
+				w: next.width,
+				h: next.height,
+			};
 			place(node, box.x, box.y, box.w, box.h);
 		};
 		const up = () => {
@@ -929,7 +935,11 @@ export class DrawingLayer {
 		if (index === undefined || !sheet || !drawing) return false;
 		if (!session || objectsLocked(view.ctx)) return true;
 		const box = anchorToPixelBox(sheet, drawing.anchor, view.metrics);
-		const next = { ...box, x: Math.max(0, box.x + dx), y: Math.max(0, box.y + dy) };
+		const next = {
+			...box,
+			x: onPlane(view.metrics, box.x + dx, box.w),
+			y: Math.max(0, box.y + dy),
+		};
 		session.setDrawingAnchor(
 			view.sheetIndex(),
 			index,

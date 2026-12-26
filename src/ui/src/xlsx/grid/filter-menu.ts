@@ -199,10 +199,9 @@ export function openFilterMenu(
 	popup.addEventListener('keydown', onKey);
 	popup.addEventListener('pointerdown', (event) => event.stopPropagation());
 	const width = 250;
-	const left = Math.max(
-		view.geometry.headerW,
-		Math.min(anchor.x + anchor.w - width, view.geometry.width - width - 4),
-	);
+	const g = view.geometry;
+	const end = g.side(anchor.x, anchor.w) + anchor.w;
+	const left = g.side(Math.max(g.headerW, Math.min(end - width, g.width - width - 4)), width);
 	popup.style.width = `${width}px`;
 	showPopupAt(view.view, popup, left, anchor.y + anchor.h + 1);
 	doc.addEventListener('pointerdown', dismiss, true);

@@ -1,12 +1,11 @@
 // Grid keyboard: Ready-mode navigation and selection keys on the focus sink, and the in-cell
 // editor's keys (commit / cancel / newline / point mode / F2 / F4). Keys the grid does not own
 // propagate to the shell's global shortcuts.
-import type { NavigationKey } from 'ooxml-core/xlsx';
 import type { CellEditor } from './cell-editor';
 import { currentRegionOrAll } from './grid-commands';
 import type { GridSelection } from './grid-selection';
 import type { GridView } from './grid-view';
-import { toggleAbsolute } from 'ooxml-core/xlsx';
+import { screenKey, toggleAbsolute, type NavigationKey } from 'ooxml-core/xlsx';
 
 export interface KeyHost {
 	view: GridView;
@@ -55,7 +54,7 @@ export function readyKeyDown(host: KeyHost, event: KeyboardEvent): void {
 	const nav = navigationKey(event);
 	if (nav && !event.altKey) {
 		consume(event);
-		selection.move(nav, event.shiftKey);
+		selection.move(screenKey(view.metrics, nav), event.shiftKey);
 		return;
 	}
 	if (
@@ -209,8 +208,9 @@ export function editorKeyDown(host: KeyHost, event: KeyboardEvent): void {
 			return;
 		}
 	}
-	const nav = navigationKey(event);
-	if (!nav || state.mode === 'edit' || event.altKey) return;
+	const key = navigationKey(event);
+	if (!key || state.mode === 'edit' || event.altKey) return;
+	const nav = screenKey(host.view.metrics, key);
 	if (editor.point.move(nav, event.shiftKey)) {
 		event.preventDefault();
 		return;

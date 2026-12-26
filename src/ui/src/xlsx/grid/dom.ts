@@ -84,11 +84,12 @@ export function ensureStyle(root: ShadowRoot | HTMLElement, id: string, css: str
 export function showPopupAt(
 	container: HTMLElement,
 	popup: HTMLElement,
-	x: number,
+	at: number | ((width: number) => number),
 	y: number,
 	flipAt?: number,
 ): void {
 	const origin = container.getBoundingClientRect();
+	let x = typeof at === 'number' ? at : at(0);
 	popup.style.left = `${origin.left + x}px`;
 	popup.style.top = `${origin.top + y}px`;
 	container.append(popup);
@@ -99,6 +100,7 @@ export function showPopupAt(
 	const w = popup.offsetWidth;
 	const h = popup.offsetHeight;
 	if (!w || !h) return;
+	if (typeof at !== 'number') x = at(w);
 	popup.style.left = `${Math.max(4, Math.min(origin.left + x, width - w - 4))}px`;
 	if (origin.top + y + h <= height - 4) return;
 	const above = flipAt === undefined ? -1 : origin.top + flipAt - h;

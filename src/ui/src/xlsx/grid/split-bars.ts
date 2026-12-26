@@ -31,7 +31,7 @@ export function installSplitBars(view: GridView): () => void {
 			const { x, y } = view.clientToView(event.clientX, event.clientY);
 			const g = view.geometry;
 			return axis === 'x'
-				? clampSplitBar(x - g.headerW, g.cellsW, view.metrics.zoom)
+				? clampSplitBar(g.side(x) - g.headerW, g.cellsW, view.metrics.zoom)
 				: clampSplitBar(y - g.headerH, g.cellsH, view.metrics.zoom);
 		};
 		const down = (event: PointerEvent) => {

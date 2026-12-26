@@ -44,7 +44,7 @@ export function wireTooltips(view: GridView): () => void {
 		}
 		tip.hidden = false;
 		const g = view.geometry;
-		placeAnnotationPopup(tip, g.rangeBox({ start: at, end: at }), g.width, g.height);
+		placeAnnotationPopup(tip, g.rangeBox({ start: at, end: at }), g);
 	};
 	const onMove = (event: PointerEvent) => {
 		if (event.buttons) return hide();

@@ -87,9 +87,10 @@ export class ValidationList {
 			this.close();
 			return;
 		}
-		const box = view.geometry.rangeBox(view.activeRange());
+		const g = view.geometry;
+		const box = g.rangeBox(view.activeRange());
 		const size = Math.max(13, Math.round(17 * (view.metrics.zoom / 100)));
-		place(this.arrow, box.x + box.w + 1, box.y + box.h - size, size, size);
+		place(this.arrow, g.past(box, 1, size), box.y + box.h - size, size, size);
 	}
 
 	get isOpen(): boolean {
@@ -152,9 +153,11 @@ export class ValidationList {
 			empty.textContent = view.ctx.t('(No values)');
 			list.append(empty);
 		}
-		const box = view.geometry.rangeBox(view.activeRange());
+		const g = view.geometry;
+		const box = g.rangeBox(view.activeRange());
 		popup.style.minWidth = `${box.w + 18}px`;
-		showPopupAt(view.view, popup, box.x, box.y + box.h + 1, box.y - 1);
+		const x = (width: number) => g.side(g.side(box.x, box.w), width);
+		showPopupAt(view.view, popup, x, box.y + box.h + 1, box.y - 1);
 		this.#popup = popup;
 		mark();
 		list.focus({ preventScroll: true });
