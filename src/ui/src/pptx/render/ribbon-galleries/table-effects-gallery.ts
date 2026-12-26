@@ -1,9 +1,8 @@
 /**
- * Table Design > Effects: Cell Bevel on the selected cells (or all of them), Shadow and
- * Reflection on the whole table, with the presets of the Shape Effects menu.
+ * Table Design > Effects: Cell Bevel on the selected cells (or all of them), Shadow (Outer, Inner,
+ * and Perspective) and Reflection on the whole table, with the presets of the Shape Effects menu.
  *
- * The table's own effects are `a:tblPr/a:effectLst`; a cell's bevel is `a:tcPr/a:cell3D`. Inner
- * and perspective shadows are left out: the canvas cannot draw them on a table.
+ * The table's own effects are `a:tblPr/a:effectLst`; a cell's bevel is `a:tcPr/a:cell3D`.
  *
  * @module render/ribbon-galleries/table-effects-gallery
  */
@@ -12,7 +11,9 @@ import {
 	BEVEL_PRESETS,
 	REFLECTION_BLUR_EMU,
 	REFLECTION_PRESETS,
+	SHADOW_INNER_PRESETS,
 	SHADOW_OUTER_PRESETS,
+	SHADOW_PERSPECTIVE_PRESETS,
 } from 'ooxml-core/drawingml';
 import type { ReflectionPresetSpec, ShadowPresetSpec } from 'ooxml-core/drawingml';
 
@@ -33,17 +34,25 @@ const attributes = (values: Readonly<Record<string, string | number | undefined>
 			.map(([name, value]) => [`@_${name}`, String(value)]),
 	);
 
-const shadowXml = (spec: ShadowPresetSpec): XmlObject => ({
-	...attributes({
-		blurRad: spec.blurEmu,
-		dist: spec.distEmu,
-		dir: spec.dir,
-		sx: spec.sx,
-		sy: spec.sy,
-		kx: spec.kx,
-		algn: spec.algn,
-		rotWithShape: 0,
-	}),
+const shadowXml = (spec: ShadowPresetSpec, shadowKind: 'outerShdw' | 'innerShdw'): XmlObject => ({
+	...attributes(
+		shadowKind === 'innerShdw'
+			? {
+					blurRad: spec.blurEmu,
+					dist: spec.distEmu,
+					dir: spec.dir,
+				}
+			: {
+					blurRad: spec.blurEmu,
+					dist: spec.distEmu,
+					dir: spec.dir,
+					sx: spec.sx,
+					sy: spec.sy,
+					kx: spec.kx,
+					algn: spec.algn,
+					rotWithShape: 0,
+				},
+	),
 	'a:prstClr': {
 		'@_val': 'black',
 		...(spec.alpha !== undefined && { 'a:alpha': { '@_val': String(spec.alpha) } }),
@@ -82,14 +91,14 @@ function withEffect(
 function carries(data: PptxTableData | undefined, kind: string, xml: XmlObject): boolean {
 	const own = data?.tableEffects?.find((effect) => effect.kind === kind)?.xml;
 	if (!own) return false;
-	return ['@_dist', '@_dir', '@_blurRad', '@_sx', '@_stA', '@_endPos'].every(
+	return ['@_dist', '@_dir', '@_blurRad', '@_sx', '@_sy', '@_kx', '@_stA', '@_endPos'].every(
 		(name) => Number(own[name] ?? 0) === Number(xml[name] ?? 0),
 	);
 }
 
 type Pick =
 	| { kind: 'bevel'; preset: string | null }
-	| { kind: 'shadow'; spec: ShadowPresetSpec | null }
+	| { kind: 'shadow'; shadowKind: 'outerShdw' | 'innerShdw' | null; spec: ShadowPresetSpec | null }
 	| { kind: 'reflection'; spec: ReflectionPresetSpec | null };
 
 interface Entry {
@@ -128,10 +137,30 @@ function sectionsOf(ctx: RibbonGalleryContext) {
 			),
 		],
 		shadow: [
-			...zip('shadow', [{ kind: 'shadow', spec: null }]),
+			...zip('shadow', [{ kind: 'shadow', shadowKind: null, spec: null }]),
 			...zip(
 				'shadow-outer',
-				SHADOW_OUTER_PRESETS.map((spec): Pick => ({ kind: 'shadow', spec })),
+				SHADOW_OUTER_PRESETS.map((spec): Pick => ({
+					kind: 'shadow',
+					shadowKind: 'outerShdw',
+					spec,
+				})),
+			),
+			...zip(
+				'shadow-inner',
+				SHADOW_INNER_PRESETS.map((spec): Pick => ({
+					kind: 'shadow',
+					shadowKind: 'innerShdw',
+					spec,
+				})),
+			),
+			...zip(
+				'shadow-perspective',
+				SHADOW_PERSPECTIVE_PRESETS.map((spec): Pick => ({
+					kind: 'shadow',
+					shadowKind: 'outerShdw',
+					spec,
+				})),
 			),
 		],
 		reflection: [
@@ -158,7 +187,7 @@ function applied(pick: Pick, ctx: RibbonGalleryContext): boolean {
 	const kinds = pick.kind === 'shadow' ? SHADOWS : ['reflection'];
 	if (!pick.spec) return !data.tableEffects?.some(({ kind }) => kinds.includes(kind));
 	return pick.kind === 'shadow'
-		? carries(data, 'outerShdw', shadowXml(pick.spec))
+		? carries(data, pick.shadowKind!, shadowXml(pick.spec, pick.shadowKind!))
 		: carries(data, 'reflection', reflectionXml(pick.spec));
 }
 
@@ -205,7 +234,10 @@ export const TABLE_EFFECTS_GALLERY: RibbonGalleryModule = {
 				? withEffect(
 						element.tableData,
 						SHADOWS,
-						pick.spec && { kind: 'outerShdw', xml: shadowXml(pick.spec) },
+						pick.spec && {
+							kind: pick.shadowKind!,
+							xml: shadowXml(pick.spec, pick.shadowKind!),
+						},
 					)
 				: withEffect(
 						element.tableData,

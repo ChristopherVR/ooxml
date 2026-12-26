@@ -18,7 +18,7 @@ import type {
 } from 'ooxml-core/pptx';
 
 import { parseDrawingColorChoice, parseDrawingColorOpacity } from './drawing-color';
-import { getOuterShadowCss } from './visual-effects';
+import { getInnerShadowCss, getOuterShadowCss } from './visual-effects';
 
 /**
  * The CSS `box-shadow` of the table style's background effect, or `undefined`
@@ -44,8 +44,9 @@ export function tableStyleShadowCss(entry: ParsedTableStyleEntry | undefined): s
 const EMU_PER_PX = 9525;
 
 /**
- * The frame CSS of a table's own `a:effectLst`: its outer shadow, and its reflection where the
- * browser has `-webkit-box-reflect` (Firefox draws none). Other effects are kept but not drawn.
+ * The frame CSS of a table's own `a:effectLst`: its outer, inner, and perspective shadows, and its
+ * reflection where the browser has `-webkit-box-reflect` (Firefox draws none). Other effects are
+ * kept but not drawn.
  */
 export function tableEffectsCss(
 	effects: readonly ParsedTableStyleEffect[],
@@ -57,19 +58,36 @@ export function tableEffectsCss(
 		return Number.isFinite(value) ? value : fallback;
 	};
 	const css: Record<string, string> = {};
-	const shadow = xmlOf('outerShdw');
-	if (shadow) {
+	const boxShadows: string[] = [];
+	const outer = xmlOf('outerShdw') ?? xmlOf('prstShdw');
+	if (outer) {
 		const boxShadow = getOuterShadowCss({
-			shadowColor: parseDrawingColorChoice(shadow, { ...colorScheme }) ?? '#000000',
-			shadowOpacity: parseDrawingColorOpacity(shadow) ?? 1,
-			shadowBlur: number(shadow, 'blurRad') / EMU_PER_PX,
-			shadowDistance: number(shadow, 'dist') / EMU_PER_PX,
-			shadowAngle: number(shadow, 'dir') / 60_000,
-			shadowScaleX: number(shadow, 'sx', 100_000),
-			shadowScaleY: number(shadow, 'sy', 100_000),
+			shadowColor: parseDrawingColorChoice(outer, { ...colorScheme }) ?? '#000000',
+			shadowOpacity: parseDrawingColorOpacity(outer) ?? 1,
+			shadowBlur: number(outer, 'blurRad') / EMU_PER_PX,
+			shadowDistance: number(outer, 'dist') / EMU_PER_PX,
+			shadowAngle: number(outer, 'dir') / 60_000,
+			shadowScaleX: number(outer, 'sx', 100_000),
+			shadowScaleY: number(outer, 'sy', 100_000),
 			outerShadowXml: {},
 		});
-		if (boxShadow) css.boxShadow = boxShadow;
+		if (boxShadow) boxShadows.push(boxShadow);
+	}
+	const inner = xmlOf('innerShdw');
+	if (inner) {
+		const distPx = number(inner, 'dist') / EMU_PER_PX;
+		const angleRad = ((number(inner, 'dir') / 60_000) * Math.PI) / 180;
+		const insetShadow = getInnerShadowCss({
+			innerShadowColor: parseDrawingColorChoice(inner, { ...colorScheme }) ?? '#000000',
+			innerShadowOpacity: parseDrawingColorOpacity(inner) ?? 1,
+			innerShadowBlur: number(inner, 'blurRad') / EMU_PER_PX,
+			innerShadowOffsetX: Math.cos(angleRad) * distPx,
+			innerShadowOffsetY: Math.sin(angleRad) * distPx,
+		});
+		if (insetShadow) boxShadows.push(insetShadow);
+	}
+	if (boxShadows.length > 0) {
+		css.boxShadow = boxShadows.join(', ');
 	}
 	const reflection = xmlOf('reflection');
 	if (reflection) {

@@ -39,7 +39,7 @@ describe('Table Design > Effects', () => {
 			'shadow',
 			'reflection',
 		]);
-		expect(gallery.sections.map((section) => section.items.length)).toEqual([13, 10, 10]);
+		expect(gallery.sections.map((section) => section.items.length)).toEqual([13, 24, 10]);
 		expect(applied(table())).toEqual(['bevel-none', 'shadow-none', 'reflection-none']);
 		expect(buildRibbonGallery('tableEffects', { element: null }).disabled).toBe(true);
 	});
@@ -59,6 +59,26 @@ describe('Table Design > Effects', () => {
 		const none = pick(pick(both, 'shadow-none'), 'reflection-none');
 		expect(none.tableData!.tableEffects).toEqual([]);
 		expect(tableFrameCss(none.tableData)).toEqual({});
+	});
+
+	it('applies and draws inner and perspective shadows on the table frame', () => {
+		const shadowItems = buildRibbonGallery('tableEffects', { element: table() }).sections[1]!.items;
+		const innerId = shadowItems.find((item) => item.id.startsWith('shadow-inner-'))!.id;
+		const perspId = shadowItems.find((item) => item.id.startsWith('shadow-perspective-'))!.id;
+
+		const withInner = pick(table(), innerId);
+		expect(withInner.tableData!.tableEffects!.map(({ kind }) => kind)).toEqual(['innerShdw']);
+		expect(applied(withInner)).toContain(innerId);
+		expect(
+			tableFrameCss(withInner.tableData, { colorScheme: {} as PptxThemeColorScheme }).boxShadow,
+		).toMatch(/^inset /u);
+
+		const withPersp = pick(withInner, perspId);
+		expect(withPersp.tableData!.tableEffects!.map(({ kind }) => kind)).toEqual(['outerShdw']);
+		expect(applied(withPersp)).toContain(perspId);
+		expect(
+			tableFrameCss(withPersp.tableData, { colorScheme: {} as PptxThemeColorScheme }).boxShadow,
+		).toMatch(/rgba\(0, ?0, ?0,/u);
 	});
 
 	it('bevels the selected cells, or every cell', () => {
