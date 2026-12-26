@@ -52,6 +52,8 @@ export interface PresentationEffectsDeps {
 	 * matching PowerPoint's "Using timings, if present".
 	 */
 	getUseTimings?(): boolean;
+	/** False when the show runs without its animations. */
+	getShowWithAnimation?(): boolean | undefined;
 }
 
 const EMPTY_STATES: Map<string, ElementAnimationState> = new Map();
@@ -139,11 +141,25 @@ export function usePresentationEffects(deps: PresentationEffectsDeps): void {
 	// the end screen cancel the timer rather than tick past it. The timer itself
 	// lives in `ShowAutoAdvanceTimer` so the visibility handler below can cancel
 	// and re-arm it from outside this effect.
-	const autoAdvance = new ShowAutoAdvanceTimer(() =>
+	const delayMs = () =>
+		resolveSlideAutoAdvanceMs({
+			presenting: deps.getPresenting(),
+			slide: deps.getActiveSlide(),
+			useTimings: deps.getUseTimings?.() ?? true,
+			showWithAnimation: deps.getShowWithAnimation?.(),
+			endOfShow: deps.controller.endOfShowVisible,
+		});
+	const autoAdvance = new ShowAutoAdvanceTimer(() => {
+		const before = deps.getCurrentIndex();
 		// Same contract as a Next press: reveal the slide's remaining animation
 		// builds first, and only then step to the next slide.
-		deps.controller.advance(),
-	);
+		const arrival = deps.controller.advance();
+		if (!arrival && deps.getCurrentIndex() === before) {
+			// It was a build: the next one, or the next slide, waits again.
+			autoAdvance.schedule(delayMs());
+		}
+		return arrival;
+	});
 	let slideDelayMs: number | undefined;
 	const timingGoesOn = slideContinuity('autoAdvance');
 	$effect(() => {
@@ -154,7 +170,7 @@ export function usePresentationEffects(deps: PresentationEffectsDeps): void {
 		if (timingGoesOn(slide, presenting, useTimings, endOfShow)) {
 			return;
 		}
-		const after = resolveSlideAutoAdvanceMs({ presenting, slide, useTimings, endOfShow });
+		const after = untrack(delayMs);
 		// PowerPoint counts `After` from the end of the slide's own transition; arming at the
 		// start of a 0s timer cut every timed slide's entry transition short.
 		slideDelayMs =

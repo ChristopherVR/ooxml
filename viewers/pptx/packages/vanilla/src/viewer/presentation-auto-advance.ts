@@ -60,6 +60,7 @@ export function resolveShowAutoAdvanceMs(state: AutoAdvanceState): number | unde
 	}
 	return resolveAutoAdvanceDelayMs(state.slides[state.currentSlide], {
 		useTimings: state.presentationProperties.advanceMode !== 'manual',
+		showWithAnimation: state.presentationProperties.showWithAnimation,
 	});
 }
 

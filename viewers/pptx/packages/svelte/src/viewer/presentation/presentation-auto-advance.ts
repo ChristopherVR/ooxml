@@ -26,6 +26,8 @@ export interface SlideAutoAdvanceInput {
 	 * is "Using timings, if present", so this is normally true.
 	 */
 	useTimings: boolean;
+	/** False when the show runs without its animations. */
+	showWithAnimation?: boolean | undefined;
 	/** True while the black "End of slide show" screen is up. */
 	endOfShow: boolean;
 }
@@ -39,5 +41,8 @@ export function resolveSlideAutoAdvanceMs(input: SlideAutoAdvanceInput): number 
 	if (!input.presenting || input.endOfShow) {
 		return undefined;
 	}
-	return resolveAutoAdvanceDelayMs(input.slide, { useTimings: input.useTimings });
+	return resolveAutoAdvanceDelayMs(input.slide, {
+		useTimings: input.useTimings,
+		showWithAnimation: input.showWithAnimation,
+	});
 }

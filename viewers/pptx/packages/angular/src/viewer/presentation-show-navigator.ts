@@ -35,7 +35,12 @@ import type { PptxSlide, PptxSlideTransition } from 'pptx-viewer-core';
 
 import type { AnimationPlaybackService } from './animation-playback.service';
 import type { PresentationAnnotationsService } from './presentation-annotations.service';
-import { clampIndex, firstVisibleIndex, lastVisibleIndex } from './presentation-overlay-helpers';
+import {
+	clampIndex,
+	firstVisibleIndex,
+	lastVisibleIndex,
+	resolveSlideAutoAdvanceMs,
+} from './presentation-overlay-helpers';
 import type { ActiveShow, AuthoredRange } from './presentation-overlay-helpers';
 
 /** Where a navigation request wants to go. */
@@ -130,7 +135,22 @@ export class PresentationShowNavigator {
 	private pendingCompletedEntry = false;
 
 	/** Pending `p:transition/@advTm` auto-advance timer for the current slide. */
-	private readonly autoAdvanceTimer = new ShowAutoAdvanceTimer(() => this.navigate('next'));
+	private readonly autoAdvanceTimer = new ShowAutoAdvanceTimer(() => {
+		const before = this.currentIndex();
+		const arrival = this.navigate('next');
+		if (!arrival && this.currentIndex() === before) {
+			// The tick revealed an animation build: the next one, or the next slide, waits again.
+			this.armAutoAdvance(
+				resolveSlideAutoAdvanceMs(
+					this.deps.currentSlide(),
+					this.deps.useTimings?.() ?? true,
+					this.endOfShow(),
+					this.deps.showWithAnimation(),
+				),
+			);
+		}
+		return arrival;
+	});
 
 	/** The presenter paused the timed advance; kept across slides until resumed. */
 	private readonly autoAdvancePaused = signal(false);

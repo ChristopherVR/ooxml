@@ -62,6 +62,27 @@ describe('usePresentationEffects timed advance', () => {
 		expect(advance).toHaveBeenCalledOnce();
 	});
 
+	it('goes on after each animation build that its time revealed', () => {
+		const advance = vi.fn();
+		const slide = {
+			id: 's3',
+			elements: [],
+			transition: { type: 'none', advanceAfterMs: 1000 },
+		} as unknown as PptxSlide;
+		destroy = $effect.root(() => {
+			usePresentationEffects({
+				controller: stubController(advance),
+				getPresenting: () => true,
+				getCurrentIndex: () => 2,
+				getActiveSlide: () => slide,
+				getStageRoot: () => null,
+			});
+		});
+		flushSync();
+		vi.advanceTimersByTime(3000);
+		expect(advance).toHaveBeenCalledTimes(3);
+	});
+
 	it('adds the transition to the authored time', () => {
 		const advance = vi.fn();
 		const slide = {

@@ -26,7 +26,7 @@ import type { CustomShowDescriptor } from './useCustomShowRunner';
  *   auto-advance. These always navigate regardless of `advanceOnClick`, matching
  *   PowerPoint (arrow keys / Next always work even when click-advance is off).
  */
-export type SlideAdvanceTrigger = 'click' | 'explicit';
+export type SlideAdvanceTrigger = 'click' | 'explicit' | 'timing';
 
 // ---------------------------------------------------------------------------
 // Slide-transition overlay

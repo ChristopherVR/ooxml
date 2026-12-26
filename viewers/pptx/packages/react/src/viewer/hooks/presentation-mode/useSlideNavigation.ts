@@ -33,6 +33,8 @@ export interface UseSlideNavigationInput {
 	loopContinuously?: boolean;
 	/** Whether to use rehearsed auto-advance timings. When false, slides advance only on click. */
 	useTimings?: boolean;
+	/** False when the show runs without its animations. */
+	showWithAnimation?: boolean;
 	/**
 	 * Fired when the user advances past the last slide (no loop, no rehearsal).
 	 * The presentation-mode hook uses it for PowerPoint's "End with black
@@ -105,6 +107,7 @@ export function useSlideNavigation(input: UseSlideNavigationInput): UseSlideNavi
 		onStopActionSound,
 		loopContinuously,
 		useTimings,
+		showWithAnimation,
 		onAdvancePastLastSlide,
 		playNextAnimationGroup,
 		clearPresentationTimers,
@@ -136,9 +139,11 @@ export function useSlideNavigation(input: UseSlideNavigationInput): UseSlideNavi
 			// resolved by the shared helper every binding shares so a deck cannot
 			// advance in one framework and stall in another. `useTimings === false`
 			// is "Advance slides: Manually", which ignores authored timings.
-			autoAdvanceTimer.schedule(resolveAutoAdvanceDelayMs(slides[slideIndex], { useTimings }));
+			autoAdvanceTimer.schedule(
+				resolveAutoAdvanceDelayMs(slides[slideIndex], { useTimings, showWithAnimation }),
+			);
 		},
-		[slides, autoAdvanceTimer, useTimings],
+		[slides, autoAdvanceTimer, useTimings, showWithAnimation],
 	);
 
 	// -----------------------------------------------------------------------
@@ -224,6 +229,10 @@ export function useSlideNavigation(input: UseSlideNavigationInput): UseSlideNavi
 				return showSlideArrival(() => slidesRef.current, step.index);
 			}
 			if (step.kind !== 'end-screen' && step.kind !== 'exit') {
+				// The tick revealed an animation build: the next one, or the next slide, waits again.
+				if (step.kind === 'stay' && trigger === 'timing') {
+					scheduleAutoAdvanceForSlide(current);
+				}
 				return undefined;
 			}
 			// Past the last slide. Rehearsal ends with its summary.

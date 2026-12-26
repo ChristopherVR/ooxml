@@ -453,7 +453,13 @@ export class PresentationOverlayComponent implements OnInit {
 			const useTimings = this.useTimings();
 			const endOfShow = this.endOfShow();
 			if (!timingGoesOn(slide, useTimings, endOfShow)) {
-				armSlideEntryAutoAdvance(this.navigator, slide, useTimings, endOfShow);
+				armSlideEntryAutoAdvance(
+					this.navigator,
+					slide,
+					useTimings,
+					endOfShow,
+					untracked(this.showWithAnimation),
+				);
 			}
 		});
 
@@ -473,7 +479,12 @@ export class PresentationOverlayComponent implements OnInit {
 					cancelAutoAdvance: () => this.navigator.clearAutoAdvance(),
 					rearmAutoAdvance: () =>
 						this.navigator.rearmAutoAdvance(
-							resolveSlideAutoAdvanceMs(this.currentSlide(), this.useTimings(), this.endOfShow()),
+							resolveSlideAutoAdvanceMs(
+								this.currentSlide(),
+								this.useTimings(),
+								this.endOfShow(),
+								this.showWithAnimation(),
+							),
 						),
 				}),
 			);

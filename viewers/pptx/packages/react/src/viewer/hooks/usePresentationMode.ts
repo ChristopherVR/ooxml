@@ -221,6 +221,7 @@ export function usePresentationMode(input: UsePresentationModeInput): UsePresent
 		onStopActionSound,
 		loopContinuously,
 		useTimings,
+		showWithAnimation,
 		onAdvancePastLastSlide: actionExtensions.handleAdvancePastLastSlide,
 		playNextAnimationGroup,
 		clearPresentationTimers,
@@ -240,7 +241,7 @@ export function usePresentationMode(input: UsePresentationModeInput): UsePresent
 	});
 
 	actionExtensions.bindNavigateToSlide(navigateToSlide);
-	autoAdvance.bindAdvance(() => moveNavigationSlide(1));
+	autoAdvance.bindAdvance(() => moveNavigationSlide(1, 'timing'));
 
 	// While the end-of-show screen is up, the next forward advance exits the
 	// show and a backward advance returns to the last slide.
@@ -485,7 +486,10 @@ export function usePresentationMode(input: UsePresentationModeInput): UsePresent
 	const rearmAutoAdvanceRef = useRef<() => void>(() => undefined);
 	rearmAutoAdvanceRef.current = () =>
 		autoAdvanceTimer.rearm(
-			resolveAutoAdvanceDelayMs(slides[presentationSlideIndex], { useTimings }),
+			resolveAutoAdvanceDelayMs(slides[presentationSlideIndex], {
+				useTimings,
+				showWithAnimation,
+			}),
 		);
 
 	// A hidden tab is a paused show: stage media and cross-slide persistent

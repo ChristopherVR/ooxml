@@ -38,13 +38,14 @@ function makeNavigator(
 		loopContinuously?: boolean;
 		authoredRange?: AuthoredSlideRange;
 		setActiveSlide?: (index: number) => void;
+		advanceBuild?: () => boolean;
 	},
 ): Harness {
 	const emitted: number[] = [];
 	let closes = 0;
 	// Only the members the navigator actually touches are implemented.
 	const playback = {
-		advance: () => false,
+		advance: options?.advanceBuild ?? (() => false),
 		isSeededCompleted: () => false,
 		setSlide: () => undefined,
 	} as unknown as AnimationPlaybackService;
@@ -327,6 +328,25 @@ describe('presentationShowNavigator zoom navigation', () => {
 
 // Issue #1146: PowerPoint's `S`, the toolbar button and the menu command.
 describe('presentationShowNavigator timed advance', () => {
+	it('goes on after each animation build that its time revealed', () => {
+		vi.useFakeTimers();
+		try {
+			const deck = slides(false, false).map((slide) => ({
+				...slide,
+				transition: { type: 'none', advanceAfterMs: 1000 },
+			})) as PptxSlide[];
+			let builds = 2;
+			const { navigator } = makeNavigator(deck, undefined, { advanceBuild: () => builds-- > 0 });
+			navigator.armAutoAdvance(1000);
+			vi.advanceTimersByTime(2999);
+			expect([builds, navigator.currentIndex()]).toEqual([0, 0]);
+			vi.advanceTimersByTime(1);
+			expect(navigator.currentIndex()).toBe(1);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it('pauses with the time that was left and stays paused on the next slide', () => {
 		vi.useFakeTimers();
 		try {

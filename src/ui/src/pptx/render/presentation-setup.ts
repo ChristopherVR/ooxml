@@ -1,5 +1,7 @@
 import type { PptxSlide } from 'ooxml-core/pptx';
+import { containsNarration } from 'ooxml-core/pptx/editor/render/slide-operations';
 
+import { PresentationAnimationController } from './presentation-animation-controller';
 import { isRecordingShow } from './recording-show';
 
 export interface PresentationLoopInput {
@@ -37,6 +39,9 @@ export function isClickAdvanceAllowed(slide: PptxSlide | undefined): boolean {
  * `useTimings: false`); an unset flag keeps them, matching PowerPoint's default
  * "Using timings, if present". A show that is being recorded has none.
  *
+ * The time is per step: every binding waits for it again after each effect that would wait for a
+ * click. A narration lasts as long as its slide, so there the steps share the time of the slide.
+ *
  * This pairs with {@link isClickAdvanceAllowed}: a slide authored with
  * `advClick="0" advTm="…"` is advanced ONLY by this timer, so a binding that
  * honours the click gate without also running the timer leaves the show
@@ -44,7 +49,7 @@ export function isClickAdvanceAllowed(slide: PptxSlide | undefined): boolean {
  */
 export function resolveAutoAdvanceDelayMs(
 	slide: PptxSlide | undefined,
-	options?: { useTimings?: boolean },
+	options?: { useTimings?: boolean; showWithAnimation?: boolean | undefined },
 ): number | undefined {
 	if (options?.useTimings === false || isRecordingShow()) {
 		return undefined;
@@ -57,7 +62,11 @@ export function resolveAutoAdvanceDelayMs(
 	) {
 		return undefined;
 	}
-	return advanceAfterMs;
+	const clicks =
+		options?.showWithAnimation !== false && containsNarration(slide!.elements)
+			? PresentationAnimationController.fromSlide(slide!).clickSteps
+			: 0;
+	return advanceAfterMs / (clicks + 1);
 }
 
 /**

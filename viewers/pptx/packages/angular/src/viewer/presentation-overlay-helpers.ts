@@ -69,11 +69,12 @@ export function resolveSlideAutoAdvanceMs(
 	slide: PptxSlide | undefined,
 	useTimings: boolean,
 	endOfShow: boolean,
+	showWithAnimation?: boolean,
 ): number | undefined {
 	if (endOfShow) {
 		return undefined;
 	}
-	return resolveAutoAdvanceDelayMs(slide, { useTimings });
+	return resolveAutoAdvanceDelayMs(slide, { useTimings, showWithAnimation });
 }
 
 /**
@@ -88,8 +89,9 @@ export function resolveSlideEntryAutoAdvanceMs(
 	slide: PptxSlide | undefined,
 	useTimings: boolean,
 	endOfShow: boolean,
+	showWithAnimation?: boolean,
 ): number | undefined {
-	const after = resolveSlideAutoAdvanceMs(slide, useTimings, endOfShow);
+	const after = resolveSlideAutoAdvanceMs(slide, useTimings, endOfShow, showWithAnimation);
 	return after === undefined ? undefined : after + resolveTransitionDurationMs(slide?.transition);
 }
 
@@ -116,8 +118,11 @@ export function armSlideEntryAutoAdvance(
 	slide: PptxSlide | undefined,
 	useTimings: boolean,
 	endOfShow: boolean,
+	showWithAnimation?: boolean,
 ): void {
-	navigator.armAutoAdvance(resolveSlideEntryAutoAdvanceMs(slide, useTimings, endOfShow));
+	navigator.armAutoAdvance(
+		resolveSlideEntryAutoAdvanceMs(slide, useTimings, endOfShow, showWithAnimation),
+	);
 }
 
 /**

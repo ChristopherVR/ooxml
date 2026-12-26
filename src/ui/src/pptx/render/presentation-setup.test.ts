@@ -75,6 +75,35 @@ describe('presentation setup', () => {
 		expect(resolveAutoAdvanceDelayMs(timed(2500), {})).toBe(2500);
 	});
 
+	it('shares the time of a narrated slide between the steps that would wait for a click', () => {
+		const told = (isNarration: boolean, triggers: readonly string[]): PptxSlide =>
+			({
+				id: 's',
+				rId: 's',
+				slideNumber: 1,
+				elements: [
+					{ id: 'box', type: 'shape', x: 0, y: 0, width: 10, height: 10 },
+					{ id: 'voice', type: 'media', mediaType: 'audio', isNarration },
+				],
+				nativeAnimations: triggers.map((trigger, index) => ({
+					targetId: 'box',
+					trigger,
+					groupAutoStart: index === 0 && trigger !== 'onClick',
+					presetClass: 'entr',
+					presetId: 10,
+					durationMs: 500,
+				})),
+				transition: { type: 'none', advanceAfterMs: 6000 },
+			}) as unknown as PptxSlide;
+		const clicks = ['onClick', 'withPrevious', 'onClick'];
+		expect(resolveAutoAdvanceDelayMs(told(true, clicks))).toBe(2000);
+		expect(resolveAutoAdvanceDelayMs(told(true, clicks), { showWithAnimation: false })).toBe(6000);
+		expect(resolveAutoAdvanceDelayMs(told(true, []))).toBe(6000);
+		// The first effect starts by itself.
+		expect(resolveAutoAdvanceDelayMs(told(true, ['afterPrevious', 'onClick']))).toBe(3000);
+		expect(resolveAutoAdvanceDelayMs(told(false, clicks))).toBe(6000);
+	});
+
 	it('sorts entrance animations and computes stagger delay', () => {
 		const result = sortEntranceAnimations([
 			{ elementId: 'later', entrance: true, order: 2 },

@@ -32,6 +32,8 @@ export interface SlideAutoAdvanceInput {
 	 * slides: Manually" (`PptxPresentationProperties.advanceMode === 'manual'`).
 	 */
 	useTimings: MaybeRefOrGetter<boolean>;
+	/** False when the show runs without its animations. */
+	showWithAnimation?: MaybeRefOrGetter<boolean | undefined>;
 	/**
 	 * Nothing is scheduled while this is true: the end-of-show screen must not
 	 * tick itself forward and close the show behind the presenter's back.
@@ -88,6 +90,7 @@ export function useSlideAutoAdvance(input: SlideAutoAdvanceInput): SlideAutoAdva
 			? undefined
 			: resolveAutoAdvanceDelayMs(toValue(input.slide), {
 					useTimings: toValue(input.useTimings),
+					showWithAnimation: toValue(input.showWithAnimation),
 				});
 	}
 

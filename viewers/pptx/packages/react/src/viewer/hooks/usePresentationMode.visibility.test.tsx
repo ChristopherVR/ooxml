@@ -163,6 +163,39 @@ describe('usePresentationMode pause', () => {
 	});
 });
 
+describe('usePresentationMode timed advance', () => {
+	it('goes on after each animation build that its time revealed', () => {
+		const onSetActiveSlideIndex = vi.fn();
+		const [first, second] = autoAdvancingDeck();
+		const built = {
+			...first,
+			elements: [{ id: 'box', type: 'shape', x: 0, y: 0, width: 10, height: 10 }],
+			nativeAnimations: [1, 2].map(() => ({
+				targetId: 'box',
+				trigger: 'onClick',
+				presetClass: 'emph',
+				presetId: 6,
+				durationMs: 100,
+			})),
+		} as unknown as PptxSlide;
+		act(() => {
+			root.render(
+				<Harness onSetActiveSlideIndex={onSetActiveSlideIndex} slides={[built, second!]} />,
+			);
+		});
+		for (const ms of [1000, 1000, 999]) {
+			act(() => {
+				vi.advanceTimersByTime(ms);
+			});
+		}
+		expect(onSetActiveSlideIndex).not.toHaveBeenCalled();
+		act(() => {
+			vi.advanceTimersByTime(1);
+		});
+		expect(onSetActiveSlideIndex).toHaveBeenCalledWith(1);
+	});
+});
+
 describe('usePresentationMode while the deck still parses', () => {
 	it('goes on by itself once the slide it waits for has arrived', () => {
 		const onSetActiveSlideIndex = vi.fn();

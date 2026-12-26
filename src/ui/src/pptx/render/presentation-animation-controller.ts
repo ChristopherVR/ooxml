@@ -220,6 +220,11 @@ export class PresentationAnimationController {
 	// Main click-group stepping (delegated to the engine)
 	// -----------------------------------------------------------------------
 
+	/** How many steps of the slide wait for a click. */
+	public get clickSteps(): number {
+		return this.engine.getTimeline().clickGroups.filter(({ autoAdvance }) => !autoAdvance).length;
+	}
+
 	/** True when more click-groups remain to play. */
 	public hasMoreSteps(): boolean {
 		return this.engine.hasMoreSteps();

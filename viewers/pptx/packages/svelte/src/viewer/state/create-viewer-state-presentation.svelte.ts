@@ -68,12 +68,14 @@ export function usePresentationCluster(deps: PresentationClusterDeps): Presentat
 	// playback. The editor's copy is seeded from the loader's on every load.
 	const getUseTimings = (): boolean => editor.presentationProperties.advanceMode !== 'manual';
 
+	const getShowWithAnimation = () => loader.presentationProperties.showWithAnimation;
+
 	const presentation = new PresentationController({
 		getUseTimings,
 		getSlides: () => editor.renderedSlides,
 		getCurrentIndex: () => viewer.current,
 		navigate: (index) => viewer.goTo(index),
-		getShowWithAnimation: () => loader.presentationProperties.showWithAnimation,
+		getShowWithAnimation,
 		// Read from the EDITOR (Set Up Slide Show / File > Options commits there),
 		// not the loader's as-parsed snapshot, so a mid-session change reaches a
 		// show already running. Mirrors `getUseTimings` below.
@@ -150,6 +152,7 @@ export function usePresentationCluster(deps: PresentationClusterDeps): Presentat
 		getActiveSlide: () => editor.renderedSlides[viewer.current],
 		getStageRoot: () => deps.getStageHolderEl()?.querySelector('.pptx-svelte-stage') ?? null,
 		getUseTimings,
+		getShowWithAnimation,
 	});
 
 	// The control of the show that opened Presenter View goes away; the keys need the focus in the

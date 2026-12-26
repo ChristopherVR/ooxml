@@ -267,6 +267,7 @@ const { onFrameClick, onFrameHover, onFrameHoverEnd } = usePresentationAnimation
 const autoAdvance = useSlideAutoAdvance({
 	slide: nav.activeSlide,
 	useTimings: () => props.presentationProperties?.advanceMode !== 'manual',
+	showWithAnimation: () => props.presentationProperties?.showWithAnimation,
 	suspended: nav.showEndScreen,
 	position: nav.currentIndex,
 	advance: nav.next,
