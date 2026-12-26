@@ -900,10 +900,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       note; a definition that replaced another and was deleted stays for those who were there, not
       for those who join later; and Define New Multilevel List stays off while collaborating.
 
-- [ ] **P2** A person who starts a shared document while its server is connected but does not answer
-      within 3 seconds takes an existing room for a new one: both documents are in the room then, one
-      after the other, and the page setup of one of them wins.
-
 - [ ] **P2** Pictures, embedded objects with a picture and tables in comments show in the Comments
       pane, and the text around them can be edited; a deleted line leaves its paragraph blank, and
       paragraphs cannot be joined (`docx/comment-content.ts`, `docx/comment-paragraphs.ts`,
@@ -1121,13 +1117,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       file has no place for the state a control stores beside its text, so after saving and opening
       again rejecting brings back only the text; a temporary control goes at the edit and rejecting
       does not bring it back.
-
-- [ ] **P2** A table cell whose content is wrapped in tagged cell and row content controls is laid
-      out narrower in Print Layout than in Word, so a long word breaks inside the cell and the end
-      tags are clipped at the cell edge (`block-content-control-tags.docx` against Word's PDF).
-      The layout sizes these columns (no `w:tcW`, autofit) by their text without the tags, and Word's
-      column widths are not recorded in the repository: they are needed to tell whether Word counts
-      the tags or keeps the `w:tblGrid` widths (3000 twips each).
 
 - [ ] **P1** Collaboration covers the body, comments, notes, headers, footers, page setup and
       section breaks, each header, break and setting on its own (`docx/ui/yjs-shared-list.ts`,
@@ -2321,9 +2310,8 @@ installed Visio 16 build is used to check that saved files open without repair.
       with bends, whose result in Visio was not recorded.
 
 - [ ] **P1** Grouping still refused (`edit-group-free-ends.test.ts`): grouping a connector glued
-      to a shape outside the group (whether Visio routes it again when the outer shape moves was not
-      recorded), lines that together have no height or no width (the box Visio gives them was not
-      recorded), or a line of a stencil that is not the Dynamic connector, and a group holding one;
+      to a shape outside the group (Visio 16.0 keeps both connects and re-routes when the outer
+      shape moves; not yet implemented here), or a line of a stencil that is not the Dynamic connector, and a group holding one;
       ungrouping a turned or flipped group that holds a connector with bends; resizing a group whose
       stencil member has a part with a fixed size of its own; stencil members whose pose cells carry
       formulas other than the group's own size, a selected connector with a free end or an end glued
@@ -2381,8 +2369,7 @@ installed Visio 16 build is used to check that saved files open without repair.
       shapes keep their own, the placement and geometry of the shapes in a group, guarded cells,
       placement and geometry of connectors and containers, or a formula that reads another sheet; it
       adds no sections or rows, and formula tracing, the style sheets and master sheets are missing. The Developer tab
-      has no Code, Controls, Behavior or Operations commands. Shape Name does not edit the Language
-      field. Protect Document (Developer) stops selection of the shapes locked against it and changes
+      has no Code, Controls, Behavior or Operations commands. Protect Document (Developer) stops selection of the shapes locked against it and changes
       to background pages and masters in the viewer; there are no commands that change styles for it
       to stop, and a program that edits the file is not stopped (`edit-document-protection.test.ts`,
       `viewer-shape-design.test.ts`).

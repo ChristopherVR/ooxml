@@ -3017,6 +3017,21 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `src/ui/src/docx/ruler.ts`, `src/ui/src/docx/ruler-page.ts`, `src/ui/src/docx/ruler-sync.ts`,
       `src/ui/src/docx/page-controller.ts`). Evidence: `src/ui/src/docx/ruler.test.ts`.
 
+- [x] **P2** Server-backed Word collaboration sessions (`confirmsSync: true` on WebSocket
+      transports and providers) wait for the server's initial sync instead of arming the 3-second
+      mesh fallback timer, so a slow server answer no longer double-seeds an existing room or
+      overwrites its page setup (`src/core/collab/provider.ts`, `websocket-transport.ts`,
+      `transport-provider.ts`, `external-provider.ts`, `session.ts`,
+      `src/core/docx/ui/yjs-collaboration.ts`, `src/ui/src/docx/collaboration-room.ts`). Evidence:
+      `src/core/collab/session.test.ts`, `src/core/docx/ui/yjs-collaboration.test.ts`,
+      `src/ui/src/docx/collaboration-contract.test.ts`.
+
+- [x] **P2** AutoFit table cells wrapped in tagged cell and row content controls measure content
+      control tag pills with the shared `contentControlTagWidth` and keep `glue === 'controlTag'`
+      tokens unbreakable in Print Layout, preventing premature word breaks and clipped end tags
+      (`src/core/docx/layout/paragraph-tokens.ts`, `paragraph-layout.ts`,
+      `table-autofit-measure.ts`). Evidence: `src/core/docx/layout/content-control-tags.test.ts`.
+
 - [x] **P2** Word computes `LISTNUM` and `AUTONUM` ("Main Document Only.") fields across endnotes
       as one story in first-reference order, matching footnotes (`src/core/docx/layout/computed-field-runs.ts`).
       Evidence: `src/core/docx/layout/story-auto-number-fields.test.ts`.
@@ -5378,13 +5393,22 @@ An item here works within the scope it describes. It is not a claim of Office pa
 - [x] **P1** A batch of edits may delete a group among other edits, run as several transactions
       within the time of one. Evidence: `src/core/visio/edit-delete-runs.test.ts`.
 
-- [x] **P1** Lines and connectors with a free end can be grouped and move, turn and resize with the
-      group (free ends scale proportionally with the group's width and height as measured in Visio
-      16.0 via COM, `Sheet.N!Width*frac` / `Sheet.N!Height*frac`, while glued ends follow their
-      glued siblings; `edit-group-resize.ts`, `ui/shape-resize.ts`), and stencil shapes leave a
-      turned or flipped group with their pin, angle and flips on the page. Evidence:
+- [x] **P1** Lines and connectors with a free end can be grouped (including collinear horizontal
+      or vertical lines with zero combined height or width, which receive a zero-height or
+      zero-width group box centered at their midpoint as measured in Visio 16.0 via COM) and move,
+      turn and resize with the group (free ends scale proportionally with the group's width and
+      height as measured in Visio 16.0 via COM, `Sheet.N!Width*frac` / `Sheet.N!Height*frac`, while
+      glued ends follow their glued siblings; `edit-group.ts`, `edit-group-resize.ts`,
+      `edit-connector-world.ts`, `edit-group-rotation.ts`, `edit-geometry-admission.ts`,
+      `ui/shape-group.ts`, `ui/shape-rotation.ts`, `ui/shape-resize.ts`), and stencil shapes leave
+      a turned or flipped group with their pin, angle and flips on the page. Evidence:
       `src/core/visio/edit-group-free-ends.test.ts`, `src/core/visio/ui/shape-group.test.ts`,
       `src/core/visio/ui/shape-resize.test.ts`.
+
+- [x] **P2** Visio's Developer > Shape Name dialog edits the shape's Language (`LangID`) alongside
+      name and special text in one undoable batch, across all seven locales
+      (`src/ui/src/visio/shape-design-dialogs.ts`, `src/ui/src/visio/locales/shape-design.ts`).
+      Evidence: `src/ui/src/visio/viewer-shape-design.test.ts`.
 
 ### Ribbon
 
