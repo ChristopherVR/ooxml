@@ -13,6 +13,7 @@ import {
 	paragraphShadowRects,
 	type LayoutBlockBox,
 	type LayoutBorder,
+	type LayoutFragment,
 	type LayoutLine,
 	type LayoutParagraphBox,
 	type LayoutParagraphFrame,
@@ -21,6 +22,7 @@ import {
 	type ParagraphShadowRect,
 } from '../layout/index';
 import type { PdfVectorPage } from '../../pdf/write/pdf-vector';
+import { overriddenParts } from './pdf-bidi-text';
 import type { DocxPdfHooks } from './pdf-hooks';
 import type { DocxPdfPictures } from './pdf-pictures';
 import { paintPageCellBorders, paintPageCellShading } from './pdf-page-cell-border';
@@ -532,7 +534,11 @@ export function paintParagraph(
 			paintRunBorders(page, line, x, lineTop);
 			text.paintUnderlines(page, line, x, lineTop);
 		}
-		line.fragments.forEach((laid, index) => {
+		const overridden =
+			!line.pastMargin && line.fragments.some((fragment) => fragment.bidiOverride)
+				? overriddenParts(line.fragments, (part) => hooks?.markKey(box, part, line) ?? '')
+				: [];
+		const paintFragment = (laid: LayoutFragment, index: number) => {
 			if (laid.object?.noteSeparator) {
 				hooks?.decoration();
 				if (!paintNoteSeparator(painter, laid, line, x, lineTop) && fillWith(page, laid.color)) {
@@ -547,6 +553,9 @@ export function paintParagraph(
 				return;
 			}
 			const fragment = hooks ? hooks.fragment(box, laid, x + laid.xPx, lineTop, line) : laid;
+			// Inside the marked content of the part's element, which `fragment` opened.
+			const opens = overridden.find(({ first }) => first === index);
+			if (opens) page.beginActualText(opens.text.replace(/[\t\n\r]/g, ' '));
 			if (fragment.object) {
 				const left = x + fragment.xPx;
 				const top = lineTop + (fragment.topPx ?? 0);
@@ -638,7 +647,11 @@ export function paintParagraph(
 				gap,
 				!!next?.text.trim() && !next.object,
 			);
-		});
+		};
+		for (const [index, fragment] of line.fragments.entries()) {
+			paintFragment(fragment, index);
+			if (overridden.some(({ last }) => last === index)) page.endMarked();
+		}
 		if (line.endMark) {
 			const markX = x + line.endMark.xPx;
 			const mark = hooks?.fragment(box, line.endMark, markX, lineTop, line) ?? line.endMark;

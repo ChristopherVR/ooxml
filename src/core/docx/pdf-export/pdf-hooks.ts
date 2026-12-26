@@ -194,6 +194,21 @@ export class DocxPdfHooks {
 		}
 	}
 
+	#runOf(box: LayoutParagraphBox, fragment: LayoutFragment) {
+		const written =
+			fragment.sourceEnd !== undefined && fragment.sourceEnd > (fragment.sourceStart ?? 0);
+		return written || fragment.object
+			? this.paragraphs.runAt(box.blockId, fragment.sourceStart)
+			: undefined;
+	}
+
+	/** Differs between fragments of a line that `fragment` puts in different elements. */
+	markKey(box: LayoutParagraphBox, fragment: LayoutFragment, line: LayoutLine): string {
+		if (this.#marker && isMarker(box, fragment, line)) return 'marker';
+		const run = this.#runOf(box, fragment);
+		return JSON.stringify((run && runLinkTarget(run)) ?? '');
+	}
+
 	/** The fragment to draw, after tagging it, recording its link and styling its markup. */
 	fragment(
 		box: LayoutParagraphBox,
@@ -202,12 +217,7 @@ export class DocxPdfHooks {
 		lineTop: number,
 		line: LayoutLine,
 	): LayoutFragment {
-		const run =
-			fragment.sourceEnd !== undefined && fragment.sourceEnd > (fragment.sourceStart ?? 0)
-				? this.paragraphs.runAt(box.blockId, fragment.sourceStart)
-				: fragment.object
-					? this.paragraphs.runAt(box.blockId, fragment.sourceStart)
-					: undefined;
+		const run = this.#runOf(box, fragment);
 		const paragraph = this.#paragraph;
 		// Links in headers, footers and repeated rows are clickable on every page they are drawn.
 		const target = run && this.#page ? runLinkTarget(run) : undefined;

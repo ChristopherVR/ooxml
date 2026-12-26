@@ -398,6 +398,10 @@ export class PdfVectorPage {
 			.join(' ');
 		this.op(entries ? `/Artifact <<${entries}>> BDC` : '/Artifact BMC');
 	}
+	/** Opens a sequence that reads as `text`, whatever is drawn in it; `endMarked` ends it. */
+	beginActualText(text: string): void {
+		this.op(`/Span <</ActualText ${pdfTextString(text)}>> BDC`);
+	}
 	endMarked(): void {
 		this.op('EMC');
 	}
