@@ -2,12 +2,15 @@
  * View > Ruler in a document that mixes portrait and landscape sections: the ruler lies over the
  * page that holds the caret, with that section's margins, whether or not the page fits the canvas.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { DocxEditorElement } from '../../viewers/docx/packages/web-component/src';
 import { setLook } from './cards-look';
 import { newDocument } from './helpers';
 
 const word = (page: Page) => page.locator('docx-editor');
+
+/** Left edge for a poll: NaN while a repaint has the element off the page, so the poll tries again. */
+const leftOf = async (target: Locator) => (await target.boundingBox())?.x ?? Number.NaN;
 
 /** Page widths and margins of the fixture's sections at 100%, in CSS pixels. */
 const SECTIONS = {
@@ -127,7 +130,7 @@ for (const [name, width] of [
 			for (const zoom of [100, 60, 150]) {
 				await setZoom(page, zoom);
 				await expect
-					.poll(async () => (await sheetOf(page, 'landscape').boundingBox())!.width)
+					.poll(async () => (await sheetOf(page, 'landscape').boundingBox())?.width ?? Number.NaN)
 					.toBeCloseTo((SECTIONS.landscape.width * zoom) / 100, 0);
 				for (const section of ['landscape', 'portrait', 'closing'] as const) {
 					await caretIn(page, section);
@@ -196,11 +199,11 @@ test('an indent dragged on a landscape page counts from its own margin', async (
 	const column = sheetOf(page, 'landscape').locator('.dve-print-column');
 	await expect
 		.poll(async () => {
-			const text = (await line.locator('[data-source-start]').first().boundingBox())!;
-			return Math.round(text.x - (await column.boundingBox())!.x);
+			const text = await leftOf(line.locator('[data-source-start]').first());
+			return Math.round(text - (await leftOf(column)));
 		})
 		.toBe(96);
-	await expect.poll(async () => Math.round((await marker.boundingBox())!.x - box.x)).toBe(96);
+	await expect.poll(async () => Math.round((await leftOf(marker)) - box.x)).toBe(96);
 });
 
 for (const view of ['Draft', 'Web Layout'] as const)

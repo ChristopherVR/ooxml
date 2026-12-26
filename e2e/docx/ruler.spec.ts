@@ -40,7 +40,8 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 				(element as HTMLElement & { extent: number }).extent,
 		);
 		const box = (await left.boundingBox())!;
-		const offset = async () => Math.round(((await left.boundingBox())!.x - box.x) / scale);
+		const offset = async () =>
+			Math.round((((await left.boundingBox())?.x ?? Number.NaN) - box.x) / scale);
 		const x = box.x + box.width / 2;
 		const y = box.y + box.height / 2;
 		await page.mouse.move(x, y);
