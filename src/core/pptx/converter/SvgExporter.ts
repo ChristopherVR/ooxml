@@ -1099,7 +1099,14 @@ function renderText(
 			if (vertical)
 				return vertical.draw(
 					{ runs, x, anchor, baseline, rtl: line.rtl, fontSize, color },
-					{ fontFamily, measure: measureRun, drawRuns, placed: defaults.placedLine, linkColor },
+					{
+						fontFamily,
+						measure: measureRun,
+						drawRuns,
+						placed: defaults.placedLine,
+						linkColor,
+						rtl: !!rtl,
+					},
 				);
 			return defaults.placedLine &&
 				runs.some((run) => run.style.highlightColor || (run as SvgTextSegment).drawing)
@@ -1919,6 +1926,8 @@ function renderCellText(
 	);
 }
 
+const GRAPHIC_FRAMES = new Set(['chart', 'smartArt', 'table', 'ole']);
+
 function renderGroup(
 	el: PptxElement,
 	defaults: ReturnType<typeof resolveDefaults>,
@@ -1947,11 +1956,18 @@ function renderGroup(
 	const plain = parts.join('');
 	const { objects } = defaults;
 	if (!objects?.has(el)) return plain;
+	// PowerPoint gives the effects of a group to its shapes only, not to charts and other frames.
+	const framed = el.children.map(({ type }) => GRAPHIC_FRAMES.has(type));
+	const first = framed.indexOf(false);
+	if (first < 0) return plain;
+	const below = parts.slice(0, first).join('');
+	const above = parts.filter((_, index) => index > first && framed[index]).join('');
+	const shapes = parts.filter((_, index) => !framed[index]).join('');
 	const firstDef = ctx.defs.length;
 	try {
-		const drawn = objects.whole(plain, el, effectHost(ctx, defaults));
+		const drawn = objects.whole(shapes, el, effectHost(ctx, defaults));
 		admitMarkup(ctx, '', firstDef);
-		return drawn;
+		return below + drawn + above;
 	} catch (error) {
 		// The children are drawn and charged; they are not lost for the group's own effects.
 		if (!(error instanceof MarkupLimitError)) throw error;

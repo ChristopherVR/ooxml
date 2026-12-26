@@ -263,7 +263,17 @@ class Converter {
 			paintBlurredCopy(this.page, element, soft.sigma, opacity, context)
 		)
 			painted = 'replaced';
-		const content = () => this.#content(element, opacity);
+		const draw = () => this.#content(element, opacity);
+		// A copy, such as a reflection, is neither read nor searched and has no links of its own.
+		const content =
+			element.localName === 'g' && element.getAttribute('aria-hidden') === 'true'
+				? () =>
+						this.page.captureTextLinks(() => {
+							this.page.beginActualText('');
+							draw();
+							this.page.endMarked();
+						})
+				: draw;
 		if (effects && paintShapeEffectChain(this.page, element, effects, opacity, context, content))
 			painted = 'replaced';
 		if (glow && painted === 'none') {

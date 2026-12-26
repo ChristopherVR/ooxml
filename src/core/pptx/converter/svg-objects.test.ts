@@ -171,6 +171,40 @@ describe('effects of whole objects', () => {
 		]);
 	});
 
+	it('gives the effects of a group to its shapes, not to a chart in it', async () => {
+		const chart = {
+			id: 'c',
+			type: 'chart',
+			x: 0,
+			y: 0,
+			width: 50,
+			height: 50,
+			chartData: { chartType: 'bar', categories: ['a'], series: [{ name: 's', values: [1] }] },
+		};
+		const { svg } = await draw([group({ ...SHADOW, ...REFLECTION }, [chart, rect()])]);
+		expect(count(svg, 'role="img"')).toBe(1);
+		// What is behind the reference holds the shape only.
+		const copied = svg.slice(svg.indexOf('<g id="fx_'));
+		expect(copied).toContain('fill="#336699"');
+		expect(copied).not.toContain('role="img"');
+		expect(count((await draw([group(SHADOW, [chart])])).svg, '<filter')).toBe(0);
+	});
+
+	it('reads the text and the links of a mirrored shape once in a PDF', async () => {
+		const style = { fontSize: 20, hyperlink: 'https://pptx.test/' };
+		const { bytes } = await exportPptxPdf(
+			deck([
+				rect({
+					text: 'Once',
+					textSegments: [{ text: 'Once', style }],
+					shapeStyle: { fillMode: 'solid', fillColor: '#336699', ...REFLECTION },
+				}),
+			]),
+		);
+		const pdf = new TextDecoder('latin1').decode(bytes);
+		expect(count(pdf, '/Subtype /Link')).toBe(1);
+	});
+
 	it('hides every copy from screen readers', async () => {
 		const { svg } = await draw([group({ ...SHADOW, shadowScaleY: 50_000, ...REFLECTION }, pair)]);
 		expect(count(svg, '<use ')).toBe(2);

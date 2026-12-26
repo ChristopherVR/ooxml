@@ -1,4 +1,5 @@
 // Its own module: loaded on demand by the exports that meet East Asian vertical or stacked text.
+import { needsBidi } from '../../text/bidi-scan';
 import { isEastAsianChar } from '../../text/east-asian';
 import { graphemesOf } from '../../text/graphemes';
 import type { TextSegment, TextStyle } from '../core/types/text';
@@ -37,6 +38,8 @@ interface LineTools {
 	measure: (run: TextSegment) => number;
 	drawRuns: DrawRuns;
 	placed?: ((line: SvgPlacedLine, widths: readonly number[], draw: DrawRuns) => string) | undefined;
+	/** The line runs from right to left and the reader orders its words. */
+	rtl: boolean;
 	/** The colour of a run that is a link and names no colour of its own. */
 	linkColor: (style: TextStyle) => string | undefined;
 }
@@ -179,7 +182,7 @@ const drawLine =
 	(stacked: boolean): SvgVerticalLayout['draw'] =>
 	(line, tools) => {
 		const { runs, anchor, baseline: centre, fontSize, color } = line;
-		const { fontFamily, measure, drawRuns, placed, linkColor } = tools;
+		const { fontFamily, measure, drawRuns, placed, linkColor, rtl } = tools;
 		const widths = runs.map(measure);
 		const total = widths.reduce((sum, width) => sum + width, 0);
 		const from = line.x - (anchor === 'middle' ? total / 2 : anchor === 'end' ? total : 0);
@@ -189,6 +192,22 @@ const drawLine =
 				return stacked ? cell.height : cell.band;
 			}),
 		);
+		// Without upright characters the reader can order words of both directions, as in `vert` text.
+		if (
+			!stacked &&
+			runs.every(
+				(run) =>
+					!(run as SvgTextSegment).drawing &&
+					![...run.text].some((text) => isEastAsianChar(text) || isVerticalForm(text, false)),
+			) &&
+			runs.some(({ text }) => line.rtl || needsBidi(text))
+		) {
+			const middle = Math.max(...runs.map((run) => cellOf(run, fontSize, fontFamily).middle));
+			const whole = { ...line, baseline: centre + middle, rtl };
+			return placed && runs.some(({ style }) => style.highlightColor)
+				? placed(whole, runs.map(measure), drawRuns)
+				: drawRuns(runs, line.x, anchor, whole.baseline, rtl);
+		}
 		const behind: string[] = [];
 		const front: string[] = [];
 		let before = 0;

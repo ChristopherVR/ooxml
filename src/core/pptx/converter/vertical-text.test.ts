@@ -97,6 +97,21 @@ it('underlines and strikes a column with one line beside or through it', () => {
 	expect(svg.match(/<tspan/gu)).toHaveLength(2);
 });
 
+it('leaves the order of right-to-left words in sideways text to the reader', () => {
+	const style = { fontSize: 20, textDirection: 'eaVert' };
+	const words = (rtl: boolean) =>
+		draw({
+			text: '\u05d0\u05d1 12 ab',
+			textStyle: { ...style, rtl },
+			textSegments: ['\u05d0\u05d1 ', '12 ', 'ab'].map((text) => ({ text, style })),
+		});
+	// One text element, so that the words of all runs are put in order together.
+	expect(words(false).match(/<text/gu)).toHaveLength(1);
+	expect(words(false)).not.toContain('direction="rtl"');
+	expect(words(true).match(/<text/gu)).toHaveLength(1);
+	expect(words(true)).toContain('direction="rtl"');
+});
+
 it('keeps text and colours of a hostile file escaped', () => {
 	const style = { fontSize: 20, textDirection: 'wordArtVert', highlightColor: '"/><script>' };
 	const svg = draw({ text: '<&"', textStyle: style, textSegments: [{ text: '<&"', style }] });

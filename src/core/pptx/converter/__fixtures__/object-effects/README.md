@@ -28,7 +28,8 @@ PowerPoint 16.0.20625, exported through its documented COM object model.
 - The blur is the same in every direction, whatever the matrix.
 - A reflection fades over its own box, from corner to corner along `fadeDir`. It mirrors the object
   with its shadow, glow and text, and lies below them all.
-- A group casts one shadow. It has no inner shadow.
+- A group casts one shadow. It has no inner shadow. A chart or a SmartArt drawing in a group gets none
+  of the group's effects, and the fixed point is that of the box around the shapes alone.
 - The fills and borders of a table have its effects, its text does not, and is not mirrored. The box
   counts the whole width of the outer borders.
 - A chart casts the shadow of its frame, cut out where the frame is, even without a fill. Without
