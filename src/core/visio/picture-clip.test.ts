@@ -84,6 +84,28 @@ describe('ClippingPath of a picture', () => {
 		expect(clip(named + section('Geometry', start + many.slice(1).join(''))).codes).toEqual([]);
 	});
 
+	it('reports an outline it would have to guess', () => {
+		const named = cell('ClippingPath', 'Geometry1.Path');
+		const refused = { path: undefined, codes: ['unsupported-image-clipping'] };
+		const open = section('Geometry', line(1, 1, 0) + line(2, 1, 1) + line(3, 0, 1));
+		expect(clip(named + open)).toEqual(refused);
+		const start = line(1, 0, 0, 'MoveTo');
+		const unusable = start + line(2, 'Themed', 0) + line(3, 1, 1);
+		expect(clip(named + section('Geometry', unusable))).toEqual(refused);
+	});
+
+	it('says when it clips with sharp corners, and ignores an unusable Rounding', () => {
+		const named = cell('ClippingPath', 'Geometry1.Path');
+		expect(clip(named + cell('Rounding', 0.2) + triangle())).toEqual({
+			path: TRIANGLE,
+			codes: ['unsupported-corner-rounding'],
+		});
+		expect(clip(named + cell('Rounding', 'Themed') + triangle())).toEqual({
+			path: TRIANGLE,
+			codes: [],
+		});
+	});
+
 	it('charges its rows to the geometry budget of the document', () => {
 		let rows = 0;
 		const spend = () => {

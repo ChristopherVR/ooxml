@@ -51,6 +51,8 @@ import {
 	sameSelection,
 	selectionKey,
 	snapshotSelection,
+	visioSelectByType,
+	type VisioSelectByTypeQuery,
 	visioDuplicateCommand,
 	visioGroupCommand,
 	visioUngroupCommand,
@@ -454,6 +456,15 @@ export class ViewerController {
 				.filter((shape) => this.#visible.get(shape) !== false)
 				.map((shape) => ({ id: shape.id, name: shape.name, pageId: page.id })) ?? EMPTY_SELECTION,
 		);
+	}
+	/** Select the current page's visible top-level shapes of a type, on a layer or of a master. */
+	selectByType(query: VisioSelectByTypeQuery): void {
+		this.#assertAlive();
+		const page = this.#state.document?.pages[this.#state.pageIndex];
+		if (page)
+			this.selectShapes(
+				visioSelectByType(page, query, (shape) => this.#visible.get(shape) !== false),
+			);
 	}
 	clearSelection(): void {
 		this.selectShapes(EMPTY_SELECTION);

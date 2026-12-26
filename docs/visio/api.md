@@ -122,8 +122,9 @@ composable, signal or store. Vue emits `selection-change`; Angular exposes
 
 Shift, Ctrl or Meta clicking toggles a shape. Background clicks and Escape clear
 selection. Hidden/deleted targets are removed, selecting a group excludes its
-descendants, and changing pages/documents clears selection. Select All includes
-visible foreground shapes. Single-target text and geometry panels require
+descendants, and changing pages/documents clears selection. A group whose layers
+are hidden can still be selected through a member that shows. Select All and
+Select by Type include visible foreground shapes and leave such a group out. Single-target text and geometry panels require
 exactly one selected shape. Home formatting and deletion operate atomically on
 multiple selected shapes; source protection of any target rejects the batch.
 
@@ -207,8 +208,8 @@ Search returns one result per matching shape, with a bounded text preview. It
 uses ECMAScript lowercase comparison, not regex or language-aware collation.
 Limits are 256 query characters, 500 matching shapes, 32,768 indexed characters
 per shape and 2 million indexed characters overall. The status explicitly
-identifies partial results. Hidden subtrees and suppressed group text are
-excluded; background pages are indexed once as separate pages. Per-occurrence
+identifies partial results. Hidden shapes and suppressed group text are
+excluded (hidden layers of a group do not hide its members); background pages are indexed once as separate pages. Per-occurrence
 highlighting and Shape Data search are not implemented.
 
 ## Display layers

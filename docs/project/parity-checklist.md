@@ -2323,7 +2323,18 @@ installed Visio 16 build is used to check that saved files open without repair.
       (`src/core/visio/__fixtures__/layer-visibility-native.md`).
 
 - [ ] **P3** A picture whose clip outline has geometry rows the viewer cannot draw, or passes the
-      limits in `picture-clip.ts`, keeps its rectangular frame, with a notice.
+      limits in `picture-clip.ts`, keeps its rectangular frame, with a notice. Corners that cannot be
+      rounded are clipped sharp, also with a notice.
+
+- [ ] **P3** A metafile picture that clips its own contents is drawn as an image in a Visio PDF, not
+      as vectors: the writer refuses a clip path with a `transform`, which the converted metafile
+      always writes, even for the identity (`#clip` in `src/core/pdf/write/pdf-svg.ts`).
+
+- [ ] **P2** A group whose layers are hidden while a member shows is only partly editable. A click on
+      the member selects the group; it can be deleted, with members that do not show, but moving,
+      formatting, grouping and ungrouping it are refused, and so is Fit to Drawing on its page, where
+      Visio 16 moves the hidden group too. Snapping and AutoConnect do not see its visible members.
+      What a click on such a member selects in Visio is not recorded.
 
 ### Editing and behaviour
 

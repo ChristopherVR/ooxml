@@ -2,7 +2,6 @@ import {
 	VISIO_SELECT_TYPES,
 	VISIO_SELECT_TYPE_LABELS,
 	visioPageMasters,
-	visioSelectByType,
 	type VisioSelectByTypeQuery,
 	type VisioSelectType,
 } from 'ooxml-core/visio/ui';
@@ -134,7 +133,7 @@ export class ViewerSelectType {
 				: mode === 'layer'
 					? { by: 'layer', layerIds: values }
 					: { by: 'master', masterIds: values };
-		this.controller.selectShapes(visioSelectByType(page, query));
+		this.controller.selectByType(query);
 		this.dialog.close();
 		const count = this.controller.state.selectedShapes.length;
 		this.announce(count ? `Selected ${count} shape${count === 1 ? '' : 's'}.` : 'No shapes match.');

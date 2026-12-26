@@ -9,4 +9,4 @@ organization chart are round and stay inside their circle. That holds on screen,
 SVG and PDF exports.
 
 A shape that belongs to several layers now shows as long as one of them is visible, and hiding the
-layer of a group no longer hides members that sit on other layers.
+layer of a group no longer hides members that sit on other layers or on none.

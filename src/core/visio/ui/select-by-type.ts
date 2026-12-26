@@ -56,11 +56,13 @@ export function visioPageMasters(
 
 /**
  * Top-level, displayed shapes of the page matching the query, in page order. Guides and hidden
- * shapes are never selected; the controller also drops shapes hidden by layer overrides.
+ * shapes are never selected. `shown` replaces the saved flag where layers are shown or hidden for
+ * viewing only; a hidden group stays out even when a member of it shows, as in Select All.
  */
 export function visioSelectByType(
 	page: VisioPage,
 	query: VisioSelectByTypeQuery,
+	shown: (shape: VisioShape) => boolean = (shape) => !shape.hidden,
 ): VisioShapeSelection[] {
 	const matches = (shape: VisioShape): boolean => {
 		if (query.by === 'type') return query.types.includes(visioShapeSelectType(page, shape));
@@ -73,6 +75,6 @@ export function visioSelectByType(
 		return query.masterIds.includes(shape.masterId ?? '');
 	};
 	return page.shapes
-		.filter((shape) => !shape.hidden && !shape.visibility?.guide && matches(shape))
+		.filter((shape) => shown(shape) && !shape.visibility?.guide && matches(shape))
 		.map((shape) => ({ id: shape.id, name: shape.name, pageId: page.id }));
 }

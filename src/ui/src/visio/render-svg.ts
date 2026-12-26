@@ -194,6 +194,7 @@ function drawShape(
 	// A group its layers hide draws nothing itself; it only places the members that still show.
 	const shown = context.visible?.get(shape) ?? !shape.hidden;
 	const label = shown && !shape.text.hidden ? shape.text.plainText : '';
+	const description = shown ? shape.alternativeText : undefined;
 	const group = svgElement('g');
 	group.setAttribute('transform', matrix(shape.transform));
 	if (context.interactive) {
@@ -204,22 +205,24 @@ function drawShape(
 		group.setAttribute('tabindex', '-1');
 		group.setAttribute(
 			'aria-label',
-			shape.accessibilityTitle ||
-				shape.alternativeText ||
+			(shown && shape.accessibilityTitle) ||
+				description ||
 				label ||
 				shape.name ||
 				`Shape ${shape.id}`,
 		);
-		if (shape.alternativeText) group.setAttribute('aria-description', shape.alternativeText);
+		if (description) group.setAttribute('aria-description', description);
 	}
-	const title = svgElement('title');
-	// Visio shows the Comment cell as the shape's ScreenTip.
-	title.textContent = shape.screenTip || shape.accessibilityTitle || label || shape.name;
-	group.append(title);
-	if (shape.alternativeText) {
-		const description = svgElement('desc');
-		description.textContent = shape.alternativeText;
-		group.append(description);
+	if (shown) {
+		const title = svgElement('title');
+		// Visio shows the Comment cell as the shape's ScreenTip.
+		title.textContent = shape.screenTip || shape.accessibilityTitle || label || shape.name;
+		group.append(title);
+	}
+	if (description) {
+		const node = svgElement('desc');
+		node.textContent = description;
+		group.append(node);
 	}
 	parent.append(group);
 	const world = composeVisioTransform(parentTransform, shape.transform);

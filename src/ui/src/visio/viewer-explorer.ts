@@ -1,5 +1,5 @@
 import type { VisioShape } from 'ooxml-core/visio';
-import { visioPageMasters, visioSelectByType } from 'ooxml-core/visio/ui';
+import { visioPageMasters } from 'ooxml-core/visio/ui';
 import type { ViewerController, ViewerState } from './controller';
 import { ViewerDialog } from './viewer-dialog';
 
@@ -47,18 +47,18 @@ export class ViewerExplorer {
 			return;
 		}
 		if (!page) return;
-		const selection =
-			explore === 'shape'
-				? page.shapes
-						.filter((shape) => shape.id === value)
-						.map((shape) => ({ id: shape.id, name: shape.name, pageId: page.id }))
-				: visioSelectByType(
-						page,
-						explore === 'layer'
-							? { by: 'layer', layerIds: [value] }
-							: { by: 'master', masterIds: [value] },
-					);
-		this.controller.selectShapes(selection);
+		if (explore === 'shape')
+			this.controller.selectShapes(
+				page.shapes
+					.filter((shape) => shape.id === value)
+					.map((shape) => ({ id: shape.id, name: shape.name, pageId: page.id })),
+			);
+		else
+			this.controller.selectByType(
+				explore === 'layer'
+					? { by: 'layer', layerIds: [value] }
+					: { by: 'master', masterIds: [value] },
+			);
 		const count = this.controller.state.selectedShapes.length;
 		this.announce(
 			count ? `Selected ${count} shape${count === 1 ? '' : 's'}.` : 'Nothing visible to select.',

@@ -38,6 +38,9 @@ it('shows and hides the shapes, groups and members Visio does', async () => {
 			name,
 			painted || name === 'non-printing' || name === 'non-printing-shape',
 		]);
+	// The frame around the page has no name and was left out of the recording.
+	const selected = page.shapes.filter((item) => !hidden.get(item) && item.nameU);
+	expect(selected.map((item) => item.nameU).sort()).toEqual([...native.selectAll].sort());
 });
 
 it('keeps search, accessibility checks and fonts to what shows', async () => {

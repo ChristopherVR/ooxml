@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { convertSvgPage } from 'ooxml-core/pdf/write';
 import { sanitizeVisioForeignVectorTree, type VisioDocument } from 'ooxml-core/visio';
 import { demoDocument } from 'ooxml-core/visio/ui';
 import { renderPage } from './render-svg';
@@ -174,6 +175,23 @@ describe('placed foreign vectors through the shared scene renderer', () => {
 			]);
 		},
 	);
+	it('keeps the outline as an even-odd clip in a PDF', () => {
+		const model = scene(),
+			shape = model.pages[0]!.shapes[0]!;
+		shape.pictureClip = 'M 0 0 L 2 0 L 1 1';
+		// Without a clip of its own: the PDF writer draws a metafile's transformed clips as a picture.
+		shape.foreignVector!.vector = sanitizeVisioForeignVectorTree({
+			tag: 'svg',
+			attrs: { xmlns: 'http://www.w3.org/2000/svg', width: 30, height: 20, viewBox: '0 0 30 20' },
+			children: [
+				{ tag: 'path', attrs: { d: 'M0 0 L30 0 L0 20 Z', fill: '#ff0000' }, children: [] },
+			],
+		});
+		const { svg, width, height } = exportPageSvg(model);
+		const { page, fallback } = convertSvgPage(parse(svg), width, height, new Map());
+		expect(fallback).toEqual([]);
+		expect(page!.content).toContain('0 0 m\n2 0 l\n1 1 l\nW* n');
+	});
 	it.each(Object.entries(output))(
 		'%s draws the members of a group its layers hide, but not the group',
 		(_name, render) => {

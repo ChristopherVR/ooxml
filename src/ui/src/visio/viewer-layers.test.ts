@@ -229,6 +229,25 @@ describe('shared viewer display layer state', () => {
 		expect(viewer.state.search.results.map((item) => item.pageId)).toEqual(['1']);
 		expect(events).not.toHaveBeenCalled();
 	});
+	it('writes no description of a hidden group that only places its members', () => {
+		const source = model();
+		const group = shape('group', {
+			kind: 'group',
+			accessibilityTitle: 'Secret title',
+			alternativeText: 'Secret text',
+			screenTip: 'Secret tip',
+			children: [shape('child', { layerIds: [], alternativeText: 'Member text' })],
+		});
+		source.pages[0]!.shapes = [group];
+		const page = source.pages[0]!;
+		expect(renderPage(source, page).svg.outerHTML).toContain('Secret text');
+		group.hidden = true;
+		group.visibility!.layerHidden = true;
+		const { svg } = renderPage(source, page);
+		expect(svg.outerHTML).not.toContain('Secret');
+		expect(svg.outerHTML).toContain('Member text');
+		expect(svg.querySelector('[data-shape-id="group"]')!.getAttribute('aria-label')).toBe('group');
+	});
 	it('bounds and validates external renderer override records before map allocation', () => {
 		const source = model();
 		const entry = { pageId: '1', layerId: '0', visible: false };
@@ -432,6 +451,13 @@ describe('shared layer controls and rendering', () => {
 			'1:both',
 		]);
 		expect(selected()).toEqual(['both']);
+		// Select by Type and the Drawing Explorer leave the hidden group out as well.
+		const matching = (query: Parameters<ViewerController['selectByType']>[0]) => {
+			viewer.controller.selectByType(query);
+			return viewer.controller.state.selectedShapes.map((item) => item.id);
+		};
+		expect(matching({ by: 'type', types: ['group'] })).toEqual([]);
+		expect(matching({ by: 'layer', layerIds: ['1'] })).not.toContain('group');
 		viewer.controller.setSearchQuery('needle');
 		expect(
 			viewer.controller.state.search.results
