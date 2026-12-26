@@ -499,6 +499,10 @@ export const zhCNRibbon: RibbonStrings = {
 		'链接必须以 http://、https://、mailto:、tel: 或 ftp:// 开头。',
 	'This comment holds pictures or a table: its paragraphs cannot be removed or joined.':
 		'此批注包含图片或表格：不能删除或合并其段落。',
+	'People to mention': '可提及的人员',
+	'People found: {count}. Use the up and down arrow keys to choose one.':
+		'找到的人员: {count}。使用向上和向下箭头键进行选择。',
+	'No people found.': '未找到人员。',
 	'This comment changed. Copy your draft before cancelling.':
 		'此批注已更改。请在取消之前复制草稿。',
 	Comment: '批注',

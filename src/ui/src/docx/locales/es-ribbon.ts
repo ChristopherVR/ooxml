@@ -505,6 +505,10 @@ export const esRibbon: RibbonStrings = {
 		'Los vínculos deben empezar por http://, https://, mailto:, tel: o ftp://.',
 	'This comment holds pictures or a table: its paragraphs cannot be removed or joined.':
 		'Este comentario contiene imágenes o una tabla: sus párrafos no se pueden quitar ni unir.',
+	'People to mention': 'Personas a las que mencionar',
+	'People found: {count}. Use the up and down arrow keys to choose one.':
+		'Personas encontradas: {count}. Use las flechas arriba y abajo para elegir una.',
+	'No people found.': 'No se encontraron personas.',
 	'This comment changed. Copy your draft before cancelling.':
 		'Este comentario ha cambiado. Copie su borrador antes de cancelar.',
 	Comment: 'Comentario',

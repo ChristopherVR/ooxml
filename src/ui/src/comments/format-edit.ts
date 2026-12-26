@@ -238,6 +238,11 @@ export class CommentFormatEdit {
 	setLink(from: number, to: number, href: string | undefined): void {
 		this.#typing = undefined;
 		const before = { runs: this.#runs, from, to };
+		this.#link(from, to, href);
+		this.#record(before, from, to);
+	}
+
+	#link(from: number, to: number, href: string | undefined): void {
 		this.#runs = joined([
 			...slice(this.#runs, 0, from),
 			...slice(this.#runs, from, to).map(({ link: _link, ...run }) => ({
@@ -246,7 +251,16 @@ export class CommentFormatEdit {
 			})),
 			...slice(this.#runs, to, textOf(this.#runs).length),
 		]);
-		this.#record(before, from, to);
+	}
+
+	/** Puts `name` and a space in place of the text from `from` to `to`, with the name in a link. */
+	putName(from: number, to: number, name: string, href: string | undefined): void {
+		const before = { runs: this.#runs, from: to, to };
+		const end = from + name.length;
+		this.#replace(from, to, `${name} `);
+		this.#link(from, end + 1, undefined);
+		if (href) this.#link(from, end, href);
+		this.#record(before, end + 1, end + 1);
 	}
 
 	/** Opens or closes the fields for a link on a selection, or on the whole link at a caret. */

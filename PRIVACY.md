@@ -45,7 +45,7 @@ network request must update this file in the same commit.
 | Excel: `IMAGE` formula image fetcher               | The formula's `https:` source URL                                                                                                                                  | No (host supplies the fetcher)                                                        | Omit `imageProvider` on the editor or binding, `providers.image` in core, or the fetcher. Restrict destinations with `allowedOrigins`. |
 | Word, Excel, Visio: Share                          | The server the user or host names; else other tabs of this browser only                                                                                            | Only when the user or host starts a session                                           | Do not share, Stop sharing, or set `collaboration` to `null`                                                                           |
 | Word: Online Video search                          | The host's `onlineVideoSearch` provider (YouTube's API with the optional adapter); result thumbnails from the addresses it returns                                 | No (host must provide one)                                                            | Leave `onlineVideoSearch` unset                                                                                                        |
-| Excel: @mention people search                      | The host's `customization.people` provider: the text typed after the `@`                                                                                           | No (host must provide one)                                                            | Leave `customization.people` unset                                                                                                     |
+| Word, Excel: @mention people search                | The host's `customization.people` provider: the text typed after the `@`                                                                                           | No (host must provide one)                                                            | Leave `customization.people` unset                                                                                                     |
 | Word: INCLUDETEXT and INCLUDEPICTURE fields        | Nothing by the editor. Update Field, the Field dialog and "Update fields before printing" give the file name to the host's `fieldFileSource`, which decides        | No (host must provide it, and is then asked for each file)                            | Leave `fieldFileSource` unset                                                                                                          |
 | Host-supplied document URLs                        | The URL the host passes                                                                                                                                            | Only when the host passes one                                                         | Pass bytes instead                                                                                                                     |
 | Host font files (`fonts`, every product)           | Only the `src` URL of a `{ family, src }` entry the host names                                                                                                     | Only when the host passes a URL entry                                                 | Pass bytes or a `FontFace` instead                                                                                                     |
@@ -598,13 +598,15 @@ then accepts only an `https` embed code or address on one of those hosts, draws 
 and writes the iframe markup into the file (`wp15:webVideoPr`). The editor never loads the
 address; a program that later plays the video (Word does) contacts that site.
 
-**Excel @mentions.** Off unless the host sets `customization.people`. When it is set, typing `@` in a
+**Word and Excel @mentions.** Off unless the host sets `customization.people`. When it is set, typing `@` in a
 comment or reply box passes the words typed after the `@` (lower-cased, after a short pause; a search also runs when the
-caret moves into an existing `@` token), and nothing from the workbook, to the
+caret moves into an existing `@` token), and nothing from the document or workbook, to the
 host's `search` function, which owns any request, sign-in and destination. The editor makes no
 request itself, bounds and sanitises what the provider returns (an avatar address is not loaded)
-and writes the picked person's display name, `userId` and `providerId` into the saved comment and
-`xl/persons/person.xml`. Without a provider `@` is plain text.
+and, in Excel, writes the picked person's display name, `userId` and `providerId` into the saved
+comment and `xl/persons/person.xml`. Word writes the display name and, when the provider gives a mail
+address, a `mailto:` link to it into the comment, which in a shared document reaches the others in the
+room. Without a provider `@` is plain text.
 
 **Word Online Video search.** Off unless the host sets `onlineVideoSearch`. When it is set, the
 dialog shows a search box; pressing Search sends only the words typed there, and the editor's

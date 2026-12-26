@@ -57,7 +57,7 @@ export interface EditorCustomization<
 	/** Help, Training and Feedback links; a button without a link is hidden. */
 	help?: HostHelpLinks;
 	/**
-	 * The people a user may @mention in a comment (today Excel's threaded comments). Absent: typing
+	 * The people a user may @mention in a comment (Word's and Excel's). Absent: typing
 	 * `@` stays plain text. The editor makes no request itself; the provider is the host's.
 	 */
 	people?: PeopleDirectoryProvider;

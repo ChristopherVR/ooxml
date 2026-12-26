@@ -503,6 +503,10 @@ export const koRibbon: RibbonStrings = {
 		'링크는 http://, https://, mailto:, tel: 또는 ftp://로 시작해야 합니다.',
 	'This comment holds pictures or a table: its paragraphs cannot be removed or joined.':
 		'이 메모에는 그림이나 표가 있어 단락을 제거하거나 연결할 수 없습니다.',
+	'People to mention': '멘션할 사람',
+	'People found: {count}. Use the up and down arrow keys to choose one.':
+		'찾은 사람: {count}명. 위쪽 및 아래쪽 화살표 키로 선택하세요.',
+	'No people found.': '사람을 찾을 수 없습니다.',
 	'This comment changed. Copy your draft before cancelling.':
 		'이 메모가 변경되었습니다. 취소하기 전에 초안을 복사하세요.',
 	Comment: '메모',

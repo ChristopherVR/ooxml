@@ -350,6 +350,7 @@ export function buildShell(core: EditorCore, api: ShellApi): void {
 		pictureUrl: (partName, contentType) => core.imageMedia.urlFor(partName, contentType),
 		canEditComments: () =>
 			core.canEditBody() && (!core.collab.active || Boolean(core.collab.yjs?.sharedComments)),
+		getPeople: () => core.viewOptions.customization.people,
 		getCommentPolicy: () => core.viewOptions.customization.comments,
 		getRevisionPolicy: () => core.viewOptions.customization.revisions,
 		notifyChange: () => core.notifyChange(),

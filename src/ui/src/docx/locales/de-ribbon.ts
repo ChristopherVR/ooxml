@@ -504,6 +504,10 @@ export const deRibbon: RibbonStrings = {
 		'Links müssen mit http://, https://, mailto:, tel: oder ftp:// beginnen.',
 	'This comment holds pictures or a table: its paragraphs cannot be removed or joined.':
 		'Dieser Kommentar enthält Bilder oder eine Tabelle: Seine Absätze können nicht entfernt oder verbunden werden.',
+	'People to mention': 'Personen zum Erwähnen',
+	'People found: {count}. Use the up and down arrow keys to choose one.':
+		'Gefundene Personen: {count}. Wählen Sie mit den Pfeiltasten nach oben und unten eine aus.',
+	'No people found.': 'Keine Personen gefunden.',
 	'This comment changed. Copy your draft before cancelling.':
 		'Dieser Kommentar wurde geändert. Kopieren Sie Ihren Entwurf vor dem Abbrechen.',
 	Comment: 'Kommentar',

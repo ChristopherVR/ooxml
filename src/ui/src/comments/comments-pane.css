@@ -228,6 +228,50 @@ mark.match {
 	border-radius: var(--office-radius-sm);
 	background: var(--office-background);
 }
+.composer,
+.reply,
+.edit {
+	position: relative;
+}
+.mentions {
+	display: contents;
+}
+.people {
+	box-sizing: border-box;
+	width: 100%;
+	overflow-y: auto;
+	max-height: calc(var(--office-control-height-lg) * 5);
+	border: var(--office-border-width) solid var(--office-border);
+	border-radius: var(--office-radius-sm);
+	background: var(--office-background);
+}
+.people[hidden] {
+	display: none;
+}
+.person {
+	padding: var(--office-space-1) var(--office-space-1-5);
+	cursor: pointer;
+	overflow-wrap: anywhere;
+}
+.person:hover,
+.person[aria-selected='true'] {
+	background: var(--office-selected);
+}
+.email {
+	color: var(--office-muted-foreground);
+	font-size: var(--office-font-size-xs);
+}
+.person[aria-selected='true'] .email {
+	color: inherit;
+}
+.unseen {
+	position: absolute;
+	overflow: hidden;
+	width: 1px;
+	height: 1px;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
 .preview {
 	box-sizing: border-box;
 	width: 100%;
@@ -260,6 +304,7 @@ button:focus-visible {
 	.format button[aria-pressed='true'] {
 		outline: var(--office-border-width-thick) solid Highlight;
 	}
+	.person[aria-selected='true'],
 	mark.match {
 		forced-color-adjust: none;
 		background: Highlight;

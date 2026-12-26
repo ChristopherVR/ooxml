@@ -87,6 +87,13 @@ export interface OfficeCommentThread {
 	comments: OfficeComment[];
 }
 
+/** What the list of people under a box is called and announces. */
+export interface OfficeCommentMentionLabels {
+	list: string;
+	found: (count: number) => string;
+	none: string;
+}
+
 /** Every string the pane shows or announces. The shared package has no dictionary. */
 export interface OfficeCommentsLabels {
 	/** Pane heading; empty hides it (for a pane inside a titled dialog). */
@@ -113,6 +120,8 @@ export interface OfficeCommentsLabels {
 	delete: string;
 	/** When supplied, the edit box offers formatting and `comment-edit` can carry `runs`. */
 	formats?: OfficeCommentFormatLabels;
+	/** When supplied with `people`, `@` in a box offers the people of the host's directory. */
+	mentions?: OfficeCommentMentionLabels;
 	/** Marker after an edited comment's time. */
 	edited: string;
 	/** Shown when there are no threads. */

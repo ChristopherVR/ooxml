@@ -17,6 +17,7 @@ import {
 	type HostMenuCommand,
 	type HostRegionContextBase,
 	type HostRegionRenderer,
+	type PeopleDirectoryProvider,
 	type ProofingProviders,
 } from 'ooxml-core/embedding';
 import {
@@ -180,6 +181,8 @@ export interface ResolvedWordCustomization {
 	readonly allowExternalContent: boolean;
 	/** `customization.forceTrackChanges.restoreOnSave`. */
 	readonly restoreTrackingOnSave: boolean;
+	/** The host's people directory for @mentions in comments; without one `@` is plain text. */
+	readonly people: PeopleDirectoryProvider | undefined;
 	/** The host's spelling, thesaurus and translation services (`customization.proofing`). */
 	readonly proofing: ProofingProviders;
 }
@@ -219,6 +222,7 @@ export function resolveWordCustomization(
 		protectionUser: customization?.protectionUser ?? undefined,
 		allowExternalContent: customization?.allowExternalContent === true,
 		restoreTrackingOnSave: typeof forced === 'object' && forced?.restoreOnSave === true,
+		people: customization?.people,
 		proofing: customization?.proofing ?? {},
 	};
 }

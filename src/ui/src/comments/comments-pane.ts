@@ -4,6 +4,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { OfficeElement, controlStyles, flag } from '../base';
 import { definer, present } from '../registry';
 import css from './comments-pane.css?raw';
+import type { PeopleDirectoryProvider, PersonRecord } from 'ooxml-core/embedding';
 import type { CommentFormatEdit } from './format-edit';
 import { commentSegments } from './mentions';
 import {
@@ -47,6 +48,8 @@ const INTERACTIVE = new Set(['BUTTON', 'TEXTAREA', 'INPUT', 'A', 'SELECT']);
  * (`thread-select`) so the product can go to its anchor. Escape is left to the host.
  *
  * `checkLink` gives the target a typed address stands for, or undefined when it may not be one.
+ * `people` is the host's directory: with it and `labels.mentions`, `@` in a box offers its people,
+ * and `mentionLink` gives the link that a picked person's name gets, if any.
  *
  * Properties: `threads`, `activeThreadId`, `readOnly` (controls shown but disabled),
  * `highlight` (a part of a comment's text to mark; `revealHighlight()` scrolls to it),
@@ -74,6 +77,8 @@ export class OfficeUiCommentsPane extends OfficeElement {
 		canDelete: { attribute: false },
 		checkEdit: { attribute: false },
 		checkLink: { attribute: false },
+		people: { attribute: false },
+		mentionLink: { attribute: false },
 		labels: { attribute: false },
 		classNames: { attribute: false },
 		locale: { type: String },
@@ -93,6 +98,8 @@ export class OfficeUiCommentsPane extends OfficeElement {
 	/** Why `text` cannot replace that of a comment, shown under the draft; omitted, it always can. */
 	declare checkEdit: ((comment: OfficeComment, text: string) => string | undefined) | null;
 	declare checkLink: ((address: string) => string | undefined) | null;
+	declare people: PeopleDirectoryProvider | null;
+	declare mentionLink: ((person: PersonRecord) => string | undefined) | null;
 	declare labels: Partial<OfficeCommentsLabels>;
 	declare classNames: OfficeCommentsClassNames;
 	declare locale: string | null;
@@ -117,6 +124,8 @@ export class OfficeUiCommentsPane extends OfficeElement {
 		this.canDelete = null;
 		this.checkEdit = null;
 		this.checkLink = null;
+		this.people = null;
+		this.mentionLink = null;
 		this.labels = {};
 		this.classNames = {};
 		this.locale = null;
@@ -223,6 +232,21 @@ export class OfficeUiCommentsPane extends OfficeElement {
 		draft.catchUp(box.value);
 		this.drafts.set(key, draft);
 		this.requestUpdate();
+	}
+
+	/** Offers people in the box of `key`, once the host has a directory of them. */
+	private async openMentions(key: string): Promise<void> {
+		if (!this.people || !this.text.mentions || this.locked) return;
+		// Offline before the first use: `@` is plain text.
+		const tools = await import('./pane-mentions').catch(() => undefined);
+		// The link of a name goes in the draft, which so has to be there first.
+		if (this.text.formats) await import('./format-edit').catch(() => undefined);
+		const box = this.box(key);
+		if (box)
+			tools?.offerPeople(this, box, (start, end, name, link) => {
+				this.drafts.get(key)?.putName(start, end, name, link);
+				this.requestUpdate();
+			});
 	}
 
 	private startEdit(comment: OfficeComment): void {
@@ -514,7 +538,7 @@ export class OfficeUiCommentsPane extends OfficeElement {
 				aria-label=${label}
 				placeholder=${label}
 				?disabled=${this.locked}
-				@focus=${() => this.openDraft(key)}
+				@focus=${() => (void this.openDraft(key), this.openMentions(key))}
 				@input=${(event: InputEvent) => this.onDraftInput(event, key)}
 				@beforeinput=${(event: InputEvent) => this.onDraftUndo(event, key)}
 				@compositionend=${() => this.drafts.get(key)?.settle()}
@@ -523,7 +547,7 @@ export class OfficeUiCommentsPane extends OfficeElement {
 				@click=${moved}
 				@keydown=${(event: KeyboardEvent) => this.onFormatKey(event, key) || this.onBoxKey(event, submit)}
 			></textarea
-			>${format?.preview ?? nothing}`;
+			><div class="mentions"></div>${format?.preview ?? nothing}`;
 	}
 
 	private renderComment(
@@ -542,6 +566,7 @@ export class OfficeUiCommentsPane extends OfficeElement {
 							class="edit-box"
 							aria-label=${l.edit}
 							.value=${l.editConflict ? this.editing.text : comment.text}
+							@focus=${() => this.openMentions(EDIT)}
 							@input=${(event: InputEvent) => this.onDraftInput(event, EDIT)}
 							@beforeinput=${(event: InputEvent) => this.onDraftUndo(event, EDIT)}
 							@compositionend=${() => this.drafts.get(EDIT)?.settle()}
@@ -550,6 +575,7 @@ export class OfficeUiCommentsPane extends OfficeElement {
 							@click=${moved}
 							@keydown=${(event: KeyboardEvent) => this.onEditKey(event, thread, comment)}
 						></textarea
+						><div class="mentions"></div
 						>${format?.preview ?? nothing}${this.editConflict(comment) ? html`<div role="alert">${l.editConflict}</div>` : this.editProblem ? html`<div role="alert">${this.editProblem}</div>` : nothing}<div
 							class="actions"
 							><button

@@ -332,8 +332,9 @@ Compatible rooms without it keep their loaded comments and disable comment editi
 Create a new room from a canonical saved snapshot to upgrade; do not change the
 capability on a live room. Authority-step mode does not synchronize comment
 metadata, so its comment editing remains disabled. These client behaviors do not
-provide server authorization, durable persistence or modern Word comment mentions,
-notifications and task assignment.
+provide server authorization, durable persistence, notifications and task assignment. A mention
+(`customization.people`) is the person's name in the comment, with a link to their mail address
+where the host gives one: nobody is notified.
 
 Try the [Yjs two-peer demo](/demo/collaboration.html?mode=yjs){target="_self"}.
 Its Pause delivery, Reconnect providers and Resync providers actions exercise

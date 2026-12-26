@@ -503,6 +503,10 @@ export const jaRibbon: RibbonStrings = {
 		'リンクは http://、https://、mailto:、tel:、ftp:// のいずれかで始まる必要があります。',
 	'This comment holds pictures or a table: its paragraphs cannot be removed or joined.':
 		'このコメントには図または表が含まれているため、段落を削除または結合できません。',
+	'People to mention': 'メンションできるユーザー',
+	'People found: {count}. Use the up and down arrow keys to choose one.':
+		'見つかったユーザー: {count} 人。上下の方向キーで選択してください。',
+	'No people found.': 'ユーザーが見つかりません。',
 	'This comment changed. Copy your draft before cancelling.':
 		'このコメントは変更されました。キャンセルする前に下書きをコピーしてください。',
 	Comment: 'コメント',

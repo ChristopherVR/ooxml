@@ -494,6 +494,10 @@ export const enRibbon = {
 		'Links must start with http://, https://, mailto:, tel: or ftp://.',
 	'This comment holds pictures or a table: its paragraphs cannot be removed or joined.':
 		'This comment holds pictures or a table: its paragraphs cannot be removed or joined.',
+	'People to mention': 'People to mention',
+	'People found: {count}. Use the up and down arrow keys to choose one.':
+		'People found: {count}. Use the up and down arrow keys to choose one.',
+	'No people found.': 'No people found.',
 	'This comment changed. Copy your draft before cancelling.':
 		'This comment changed. Copy your draft before cancelling.',
 	Comment: 'Comment',

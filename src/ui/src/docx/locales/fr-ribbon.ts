@@ -498,6 +498,10 @@ export const frRibbon: RibbonStrings = {
 		'Les liens doivent commencer par http://, https://, mailto:, tel: ou ftp://.',
 	'This comment holds pictures or a table: its paragraphs cannot be removed or joined.':
 		'Ce commentaire contient des images ou un tableau : ses paragraphes ne peuvent être ni supprimés ni fusionnés.',
+	'People to mention': 'Personnes à mentionner',
+	'People found: {count}. Use the up and down arrow keys to choose one.':
+		'Personnes trouvées : {count}. Utilisez les flèches Haut et Bas pour en choisir une.',
+	'No people found.': 'Aucune personne trouvée.',
 	'This comment changed. Copy your draft before cancelling.':
 		'Ce commentaire a changé. Copiez votre brouillon avant d’annuler.',
 	Comment: 'Commentaire',

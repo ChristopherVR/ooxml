@@ -6,6 +6,7 @@ import {
 	withCommentParagraphs,
 	type CommentBlock,
 } from 'ooxml-core/docx/ui';
+import type { PeopleDirectoryProvider, PersonRecord } from 'ooxml-core/embedding';
 import { defineCommentsPane, type OfficeUiCommentsPane } from '../comments/comments-pane';
 import type {
 	OfficeCommentBlock,
@@ -13,7 +14,12 @@ import type {
 	OfficeCommentThread,
 	OfficeCommentsLabels,
 } from '../comments/types';
-import { normalizeEditorLocale, translate, type EditorLocale } from './localization';
+import {
+	normalizeEditorLocale,
+	translate,
+	translateTemplate,
+	type EditorLocale,
+} from './localization';
 
 export interface CommentsPanelOptions {
 	getModel: () => DocumentModel;
@@ -26,6 +32,8 @@ export interface CommentsPanelOptions {
 		text: string,
 		runs?: readonly CommentDisplayRun[],
 	) => void;
+	/** The host's directory of the people a comment can mention; without one `@` is plain text. */
+	people?: () => PeopleDirectoryProvider | undefined;
 	/** Whether a thread may be resolved or reopened, and a comment deleted (comment ids). */
 	canResolve?: (id: string) => boolean;
 	canDelete?: (id: string) => boolean;
@@ -129,6 +137,11 @@ export function commentLinkTarget(address: string): string | undefined {
 	return typed && !/\s/.test(typed) && isNavigableHref(target) ? target : undefined;
 }
 
+/** Where a mention leads: Word keeps one as a link to the person's mail address. */
+export function mentionLinkTarget({ email }: Pick<PersonRecord, 'email'>): string | undefined {
+	return email && /^[\w.!$'*+=^`{|}~-]+@[\w.-]+$/.test(email) ? `mailto:${email}` : undefined;
+}
+
 function labels(locale: EditorLocale): Partial<OfficeCommentsLabels> {
 	const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
 	return {
@@ -147,6 +160,16 @@ function labels(locale: EditorLocale): Partial<OfficeCommentsLabels> {
 		resolved: t('Resolved'),
 		delete: t('Delete'),
 		empty: t('No comments'),
+		mentions: {
+			list: t('People to mention'),
+			found: (count) =>
+				translateTemplate(
+					locale,
+					'People found: {count}. Use the up and down arrow keys to choose one.',
+					{ count },
+				),
+			none: t('No people found.'),
+		},
 		formats: {
 			group: t('Comment formatting'),
 			bold: t('Bold'),
@@ -186,6 +209,7 @@ export function createCommentsPanel(options: CommentsPanelOptions): CommentsPane
 	panel.classNames = { thread: 'dve-comment-card', comment: 'dve-comment-thread' };
 	panel.labels = labels(locale);
 	panel.checkLink = commentLinkTarget;
+	panel.mentionLink = mentionLinkTarget;
 	panel.addEventListener('comment-add', (event) => {
 		const { text, runs } = detail(event);
 		options.onAdd(text, runs);
@@ -226,6 +250,7 @@ export function createCommentsPanel(options: CommentsPanelOptions): CommentsPane
 		panel.readOnly = !(options.canEdit?.() ?? true);
 		panel.currentAuthor = options.onEdit ? (options.currentAuthor?.() ?? null) : null;
 		panel.addDisabled = !options.canAdd();
+		panel.people = options.people?.() ?? null;
 		panel.canResolve = options.canResolve ? (thread) => options.canResolve!(thread.id) : null;
 		panel.canDelete = options.canDelete
 			? (_thread, comment) => options.canDelete!(comment.id)

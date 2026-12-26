@@ -5,6 +5,7 @@ import { reviewersOf, shownChanges } from './review-markup-controls';
 import type { EditorView } from 'prosemirror-view';
 import type { Comment, CommentDisplayRun, DocumentModel } from 'ooxml-core/docx';
 import type { WordYjsCollaboration } from 'ooxml-core/docx/ui';
+import type { PeopleDirectoryProvider } from 'ooxml-core/embedding';
 import {
 	forcesTrackChanges,
 	toggleTrackChanges,
@@ -57,6 +58,8 @@ export interface ReviewHost {
 	pictureUrl?(partName: string, contentType: string): string | undefined;
 	/** `customization.comments`, resolved; omitted, everyone may resolve and delete. */
 	getCommentPolicy?(): ResolvedWordCustomization['comments'];
+	/** `customization.people`: whom a comment can mention. */
+	getPeople?(): PeopleDirectoryProvider | undefined;
 	/** `customization.revisions`, resolved; omitted, everyone may accept and reject. */
 	getRevisionPolicy?(): ResolvedWordRevisionPolicy;
 	notifyChange(): void;
@@ -72,6 +75,7 @@ export class ReviewController {
 			canEdit: () => host.canEditComments(),
 			pictureUrl: (partName, contentType) => host.pictureUrl?.(partName, contentType),
 			currentAuthor: () => host.getReviewAuthor(),
+			people: () => host.getPeople?.(),
 			onEdit: (id, previous, text, runs) => {
 				if (!host.canEditComments()) return;
 				const author = host.getReviewAuthor();

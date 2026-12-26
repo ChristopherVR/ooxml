@@ -1,7 +1,7 @@
 import type { Comment, DocumentModel } from 'ooxml-core/docx';
 import { expect, it, vi } from 'vitest';
 import type { OfficeUiCommentsPane } from '../comments/comments-pane';
-import { commentLinkTarget, createCommentsPanel } from './comments-panel';
+import { commentLinkTarget, mentionLinkTarget, createCommentsPanel } from './comments-panel';
 
 const line = (text: string) => ({ kind: 'paragraph' as const, items: [{ text }] });
 const panelOf = (comments: Comment[], content?: unknown) => {
@@ -94,4 +94,13 @@ it.each([
 	['', undefined],
 ])('reads the address %j as a link to %j', (typed, target) => {
 	expect(commentLinkTarget(typed)).toBe(target);
+});
+
+it.each([
+	['ada@example.com', 'mailto:ada@example.com'],
+	['ada@example.com?bcc=eve@example.com', undefined],
+	['Ada <ada@example.com>', undefined],
+	[undefined, undefined],
+])('links a mention of somebody whose address is %j to %j', (email, target) => {
+	expect(mentionLinkTarget({ ...(email && { email }) })).toBe(target);
 });

@@ -26,6 +26,7 @@ export function setWordCustomization(core: EditorCore, value: WordCustomization 
 	});
 	applyViewOptions(core);
 	core.shell.chrome?.applyCustomization();
+	core.shell.review?.commentsPanel.refresh();
 	if (viewOptions.customization.allowExternalContent !== allowExternalContent) {
 		core.repaintDrawings();
 		core.parts.refreshReviewDisplay();
