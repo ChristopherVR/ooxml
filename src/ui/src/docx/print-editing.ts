@@ -470,6 +470,10 @@ export function createPrintEditingBridge(
 	paper.addEventListener('focusin', refresh, { signal: listeners.signal });
 	paper.addEventListener('focusout', refresh, { signal: listeners.signal });
 	paper.addEventListener('compositionend', refresh, { signal: listeners.signal });
+	// Zoom and a wider window move the pages under what is drawn over them.
+	const resized =
+		typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(() => refresh());
+	resized?.observe(pages);
 	return {
 		setActive(value) {
 			if (destroyed) return;
@@ -497,6 +501,7 @@ export function createPrintEditingBridge(
 			frame = undefined;
 			up();
 			listeners.abort();
+			resized?.disconnect();
 			index.clear();
 			dragScroll.destroy();
 			previousDoc = undefined;
