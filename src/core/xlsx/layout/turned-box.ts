@@ -7,6 +7,7 @@ import type { DrawingAnchor, DrawingObject, Worksheet } from '../model';
 import { EMU_PER_PIXEL } from '../../units/constants';
 import { anchorToPixelBox, pixelBoxToAnchor, type PixelBox } from './anchors';
 import { createGridMetrics, type GridMetrics } from './metrics';
+import { onPlane } from './right-to-left';
 
 /** Whether a turn of 45 to 135 or 225 to 315 degrees swaps the sides of the anchor. */
 export function swapsAnchorSides(degrees: number | undefined): boolean {
@@ -24,7 +25,7 @@ export function turnedBox<T extends PixelBox>(box: T, degrees: number | undefine
 	return { ...box, x: x + (w - h) / 2, y: y + (h - w) / 2, w: h, h: w };
 }
 
-/** The anchor for a shape's box before it is turned; it cannot start above or left of the sheet. */
+/** The anchor for a shape's box before it is turned; it cannot start above or before the sheet. */
 export function turnedBoxToAnchor(
 	sheet: Worksheet,
 	box: PixelBox,
@@ -35,7 +36,7 @@ export function turnedBoxToAnchor(
 	const saved = turnedBox(box, degrees);
 	return pixelBoxToAnchor(
 		sheet,
-		{ ...saved, x: Math.max(0, saved.x), y: Math.max(0, saved.y) },
+		{ ...saved, x: onPlane(metrics, saved.x, saved.w), y: Math.max(0, saved.y) },
 		metrics,
 		like,
 	);

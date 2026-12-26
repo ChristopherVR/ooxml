@@ -34,7 +34,11 @@ export function alignDrawings(
 	alignment: DrawingAlignment,
 ): void {
 	const sheet = sheetAt(ctx.workbook, s);
-	const metrics = createGridMetrics(sheet, { zoom: 100 });
+	// Left and right are the sides seen, also where the columns run to the left.
+	const metrics = createGridMetrics(sheet, {
+		zoom: 100,
+		rightToLeft: sheet.view.rightToLeft,
+	});
 	const items = [...new Set(indices)].flatMap((index) => {
 		const drawing = sheet.drawings[index];
 		return drawing && drawing.kind !== 'formControl'

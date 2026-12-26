@@ -3,6 +3,7 @@
 // children are in the sheet's own coordinates (`chOff`/`chExt` equal `off`/`ext`) as Excel writes
 // them, and Excel measures the group's bounds from the children's boxes, swapped about their centre
 // when a child is turned within 45 degrees of a quarter turn (`layout/turned-box.ts`).
+import { MAX_COL } from '../address';
 import type { DrawingAnchor, DrawingObject, ImageObject, Workbook, Worksheet } from '../model';
 import { EMU_PER_PIXEL } from '../../units/constants';
 import type { ShapeNode } from '../model-shapes';
@@ -12,6 +13,10 @@ import { turnedBox, turnedBoxToAnchor } from '../layout/turned-box';
 import { type EditContext, sheetAt } from './context';
 import { editDrawings, isWorksheetShape } from './native-shapes';
 import { drawingTree, emuFrame, groupChildren, groupable, liftedChartXml } from './group-tree';
+
+/** The metrics that place drawings as they show: the frames in a group run from left to right. */
+const shownMetrics = (sheet: Worksheet): GridMetrics =>
+	createGridMetrics(sheet, { zoom: 100, rightToLeft: sheet.view.rightToLeft });
 
 const unique = (indices: readonly number[]) => [...new Set(indices)].sort((a, b) => a - b);
 const normalDegrees = (degrees: number) => ((degrees % 360) + 360) % 360;
@@ -54,14 +59,17 @@ export function groupDrawings(
 	const sheet = sheetAt(ctx.workbook, s);
 	if (!canGroupDrawings(sheet, indices)) return undefined;
 	const sorted = unique(indices);
-	const metrics = createGridMetrics(sheet, { zoom: 100 });
+	const metrics = shownMetrics(sheet);
+	// Excel counts a frame from the left end of the sheet, column XFD of a right-to-left one.
+	const start = metrics.rightToLeft ? metrics.colLeft(MAX_COL + 1) : 0;
+	const onSheet = (box: PixelBox): PixelBox => ({ ...box, x: box.x + start });
 	const items = sorted.flatMap((index) => {
 		const drawing = sheet.drawings[index];
 		if (!drawing) return [];
 		const at = anchorToPixelBox(sheet, drawing.anchor, metrics);
 		// The anchor of a shape already has the sides Excel counts, that of a picture has its own.
 		const own = isWorksheetShape(drawing) ? turnedBox(at, drawing.shape.rotation) : at;
-		const shape = drawingTree(drawing, own);
+		const shape = drawingTree(drawing, onSheet(own));
 		const box = drawing.kind === 'image' ? turnedBox(at, drawing.rotation) : at;
 		return shape ? [{ shape, box }] : [];
 	});
@@ -70,7 +78,7 @@ export function groupDrawings(
 	const y = Math.min(...items.map(({ box }) => box.y));
 	const w = Math.max(...items.map(({ box }) => box.x + box.w)) - x;
 	const h = Math.max(...items.map(({ box }) => box.y + box.h)) - y;
-	const frame = emuFrame({ x, y, w, h });
+	const frame = emuFrame(onSheet({ x, y, w, h }));
 	const group: DrawingObject = {
 		kind: 'unsupported',
 		description: 'group',
@@ -205,7 +213,7 @@ export function ungroupDrawing(ctx: EditContext, s: number, index: number): numb
 	if (!children || !isWorksheetShape(drawing) || !drawing.shape.childFrame) return [];
 	const { shape } = drawing;
 	const childFrame = shape.childFrame!;
-	const metrics = createGridMetrics(sheet, { zoom: 100 });
+	const metrics = shownMetrics(sheet);
 	const box = turnedBox(anchorToPixelBox(sheet, drawing.anchor, metrics), shape.rotation);
 	const parent = {
 		rotation: shape.rotation ?? 0,
