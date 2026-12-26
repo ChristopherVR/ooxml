@@ -80,6 +80,7 @@ export default defineConfig({
 		'pptx/editor/render/editor-mutations': 'pptx/editor/render/editor-mutations.ts',
 		'pptx/editor/render/element-locks': 'pptx/editor/render/element-locks.ts',
 		'pptx/editor/render/silhouette-filter': 'pptx/editor/render/silhouette-filter.ts',
+		'pptx/editor/render/transferred-elements': 'pptx/editor/render/transferred-elements.ts',
 		'pptx/editor/render/vba-shape': 'pptx/editor/render/vba-shape.ts',
 		'pptx/editor/render/element-operations': 'pptx/editor/render/element-operations.ts',
 		'pptx/editor/render/element-size': 'pptx/editor/render/element-size.ts',

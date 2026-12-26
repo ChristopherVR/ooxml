@@ -324,3 +324,47 @@ it('pastes a copy from another file as part of the open one, with a notice', asy
 		vi.unstubAllGlobals();
 	}
 });
+
+/** A clipboard that takes every format. */
+function stubClipboardTypes(): string[][] {
+	const written: string[][] = [];
+	class Item {
+		static supports = () => true;
+		constructor(data: Record<string, unknown>) {
+			written.push(Object.keys(data));
+		}
+	}
+	vi.stubGlobal('ClipboardItem', Item);
+	vi.stubGlobal('navigator', { clipboard: { write: async () => undefined } });
+	return written;
+}
+const BETWEEN_WINDOWS = 'web application/x-pptx-viewer-elements+json';
+
+it('copies to other windows and pastes from them only while the host allows it', () => {
+	const written = stubClipboardTypes();
+	try {
+		const { store, ops } = harness([el('a', { text: 'Alpha' } as Partial<PptxElement>)]);
+		store.set({ selectedElementId: 'a', selectedElementIds: ['a'] });
+		const handler = file('first');
+		let isAllowed = true;
+		const actions = createClipboardActions({
+			store,
+			ops,
+			getHandler: () => handler,
+			isBetweenWindows: () => isAllowed,
+		});
+		actions.copy();
+		expect(written.at(-1)).toContain(BETWEEN_WINDOWS);
+		const received = [el('b', { text: 'Beta' } as Partial<PptxElement>)];
+		actions.elementPaste()!(received);
+		expect(store.get().clipboardPayload?.elements[0]).toBe(received[0]);
+		expect(store.get().slides[0]!.elements).toMatchObject([{ text: 'Alpha' }, { text: 'Beta' }]);
+
+		isAllowed = false;
+		actions.copy();
+		expect(written.at(-1)).not.toContain(BETWEEN_WINDOWS);
+		expect(actions.elementPaste()).toBeUndefined();
+	} finally {
+		vi.unstubAllGlobals();
+	}
+});

@@ -1251,3 +1251,64 @@ describe('undo in the Notes and Handout Master views', () => {
 		expect(svc.canUndo()).toBeTruthy();
 	});
 });
+
+/** A clipboard that takes every format. */
+function stubClipboardTypes(): string[][] {
+	const written: string[][] = [];
+	class Item {
+		static supports = () => true;
+		constructor(data: Record<string, unknown>) {
+			written.push(Object.keys(data));
+		}
+	}
+	vi.stubGlobal('ClipboardItem', Item);
+	vi.stubGlobal('navigator', { clipboard: { write: async () => undefined } });
+	return written;
+}
+const BETWEEN_WINDOWS = 'web application/x-pptx-viewer-elements+json';
+
+it('copies to other windows and pastes from them only while the host allows it', () => {
+	const written = stubClipboardTypes();
+	try {
+		const handler = {
+			copySource: () => handler,
+			ownsCopySource: () => true,
+		} as unknown as PptxHandler;
+		const svc = runInInjectionContext(
+			Injector.create({
+				providers: [
+					{
+						provide: LoadContentService,
+						useValue: {
+							getHandler: () => handler,
+							headerFooter: signal({}),
+							tableStyleMap: signal({}),
+							...themeSignals(),
+						},
+					},
+				],
+			}),
+			() => new EditorStateService(),
+		);
+		svc.setSlides([slide('s1', [{ ...element('a'), text: 'Alpha' } as PptxElement])]);
+		let isAllowed = true;
+		svc.bindPasteHost({
+			notify: vi.fn(),
+			canEdit: () => true,
+			slideIndex: () => 0,
+			betweenWindows: () => isAllowed,
+		});
+		svc.selectedIds.set(['a']);
+		svc.copySelected(0);
+		expect(written.at(-1)).toContain(BETWEEN_WINDOWS);
+		svc.elementPaste()!([{ ...element('b'), text: 'Beta' } as PptxElement]);
+		expect(svc.slides()[0]!.elements).toMatchObject([{ text: 'Alpha' }, { text: 'Beta' }]);
+
+		isAllowed = false;
+		svc.copySelected(0);
+		expect(written.at(-1)).not.toContain(BETWEEN_WINDOWS);
+		expect(svc.elementPaste()).toBeUndefined();
+	} finally {
+		vi.unstubAllGlobals();
+	}
+});

@@ -188,7 +188,17 @@ export type ViewerPanelId =
 	| 'comparePane';
 
 /** Feature areas that can be switched off as a whole. */
-export type ViewerFeatureId = 'ai' | 'collaboration' | 'comments' | 'presentMode' | 'editPoints';
+export type ViewerFeatureId =
+	| 'ai'
+	| 'collaboration'
+	| 'comments'
+	| 'presentMode'
+	| 'editPoints'
+	/**
+	 * Copied elements also go to the clipboard of the system, for viewers in other windows, and are
+	 * taken from there. Without it only their text and picture do.
+	 */
+	| 'copyBetweenWindows';
 
 /**
  * The click-to-place drawing tools of Insert > Shapes > Lines: Freeform:

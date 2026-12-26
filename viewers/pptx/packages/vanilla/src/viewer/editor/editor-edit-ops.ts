@@ -193,6 +193,8 @@ export interface EditActions
 export interface EditActionsDeps {
 	/** The element whose paste events the slide listens to. */
 	getPasteRoot?: () => HTMLElement | null;
+	/** Whether copied elements also go to viewers in other windows, and come from there. */
+	isBetweenWindows?: () => boolean;
 	doc: Document;
 	/** Live getter: a `setLocale` switch must reach the master-view CRUD actions. */
 	getTranslator(): Translator;
@@ -255,6 +257,7 @@ export function createEditActions(deps: EditActionsDeps): EditActions {
 			ops,
 			getHandler: deps.getHandler,
 			getPasteRoot: deps.getPasteRoot,
+			isBetweenWindows: deps.isBetweenWindows,
 		}),
 		...createSlideActions({ store, ops, getHandler: deps.getHandler }),
 		...createSlideBackgroundActions({ store, ops }),

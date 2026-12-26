@@ -17,21 +17,23 @@ import { stripXmlOrderSuffix } from '../geometry/custom-geometry-command-order';
 import { plainElement } from './plain-element';
 
 /** Why something of a pasted element was left out; the notice names each reason once. */
-export type LeftOutReason =
+export const LEFT_OUT_REASONS = [
 	/** A link to a slide or a custom show of the other file. */
-	| 'slideLink'
+	'slideLink',
 	/** A zoom became a picture of its preview. */
-	| 'zoom'
+	'zoom',
 	/** A part was missing or of a kind that is not taken along, or an address was no address. */
-	| 'part'
+	'part',
 	/** A part was larger than an element, or the shared session, can take. */
-	| 'size'
+	'size',
 	/** The element was made again from what is shown, without its original part. */
-	| 'rebuilt'
+	'rebuilt',
 	/** Nothing of the element could be shown without its part. */
-	| 'element'
+	'element',
 	/** The styles of one of the two files could not be read, so a table looks different. */
-	| 'tableStyle';
+	'tableStyle',
+] as const;
+export type LeftOutReason = (typeof LEFT_OUT_REASONS)[number];
 
 type Fields = Record<string, unknown>;
 

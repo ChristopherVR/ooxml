@@ -31,48 +31,51 @@ export interface CopiedElementsPasteInput {
  * Paste the clipboard through the shared `pasteCopiedElements`: `insert` gets the copied elements
  * at once, or, when they are from another file, after they have become part of this one. That can take a
  * while: when another slide is shown by then, the paste goes to its own slide in `format`, without
- * `insert`.
+ * `insert`. `copied` replaces what is on the clipboard first.
  */
 export function useCopiedElementsPaste(
 	input: CopiedElementsPasteInput,
 ): (
 	insert: (elements: readonly PptxElement[]) => void,
 	format: PasteSpecialFormat,
+	copied?: ElementClipboardPayload,
 ) => Promise<void> {
 	const latest = useRef(input);
 	latest.current = input;
-	return useCallback(
-		(insert, format) =>
-			pasteCopiedElements({
-				elements: () => latest.current.clipboardPayload?.elements ?? [],
-				deck: () => latest.current.handlerRef?.current,
-				slides: () => latest.current.slides ?? [],
-				target: () => latest.current.pasteTarget,
-				replace: (elements) => {
-					const { clipboardPayload, setClipboardPayload } = latest.current;
-					if (!clipboardPayload) {
-						return;
-					}
-					const payload = withClipboardElements(clipboardPayload, elements);
-					// A paste that waits for the same elements looks before the next render.
-					latest.current = { ...latest.current, clipboardPayload: payload };
-					setClipboardPayload?.(payload);
-				},
-				notify: (toast) => latest.current.onNotice?.(toast),
-				tableStyles: () => latest.current.tableStyleMap,
-				setTableStyles: (styles) => {
-					latest.current.setTableStyles?.(styles);
-					// The next paste looks before the next render.
-					latest.current = { ...latest.current, tableStyleMap: styles };
-				},
-				paste: (elements, elsewhere) => {
-					if (elsewhere === undefined) {
-						insert(elements);
-					} else {
-						latest.current.pasteElsewhere?.(elsewhere, pasteCopies(elements, format).inserted);
-					}
-				},
-			}),
-		[],
-	);
+	return useCallback((insert, format, copied) => {
+		if (copied) {
+			latest.current = { ...latest.current, clipboardPayload: copied };
+			latest.current.setClipboardPayload?.(copied);
+		}
+		return pasteCopiedElements({
+			elements: () => latest.current.clipboardPayload?.elements ?? [],
+			deck: () => latest.current.handlerRef?.current,
+			slides: () => latest.current.slides ?? [],
+			target: () => latest.current.pasteTarget,
+			replace: (elements) => {
+				const { clipboardPayload, setClipboardPayload } = latest.current;
+				if (!clipboardPayload) {
+					return;
+				}
+				const payload = withClipboardElements(clipboardPayload, elements);
+				// A paste that waits for the same elements looks before the next render.
+				latest.current = { ...latest.current, clipboardPayload: payload };
+				setClipboardPayload?.(payload);
+			},
+			notify: (toast) => latest.current.onNotice?.(toast),
+			tableStyles: () => latest.current.tableStyleMap,
+			setTableStyles: (styles) => {
+				latest.current.setTableStyles?.(styles);
+				// The next paste looks before the next render.
+				latest.current = { ...latest.current, tableStyleMap: styles };
+			},
+			paste: (elements, elsewhere) => {
+				if (elsewhere === undefined) {
+					insert(elements);
+				} else {
+					latest.current.pasteElsewhere?.(elsewhere, pasteCopies(elements, format).inserted);
+				}
+			},
+		});
+	}, []);
 }

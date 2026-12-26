@@ -1,5 +1,6 @@
 import {
 	buildElementClipboardPayload,
+	clipboardPayloadOf,
 	copyElementsToSystemClipboard,
 	elementsToCopy,
 	noteCopySource,
@@ -53,6 +54,8 @@ export interface UseElementClipboardOptions {
 	getPasteTarget?: () => PasteTarget | undefined;
 	/** Add elements to a slide that is not shown (any more). */
 	addElementsElsewhere?: (slideId: string, elements: readonly PptxElement[]) => void;
+	/** Whether copied elements also go to viewers in other windows. */
+	isBetweenWindows?: () => boolean;
 }
 
 /**
@@ -77,6 +80,8 @@ export interface UseElementClipboardResult {
 	 */
 	pasteElement: (done?: (pasted: PastedElement[]) => void) => void;
 	pasteClipboard: PasteClipboard;
+	/** Put elements that were copied in another window on the clipboard. */
+	receive: (elements: readonly PptxElement[]) => void;
 }
 
 export function useElementClipboard(
@@ -106,6 +111,7 @@ export function useElementClipboard(
 		// Other applications get a picture of the selection and its text (best effort).
 		void copyElementsToSystemClipboard({
 			elements: payload.elements,
+			betweenWindows: options.isBetweenWindows?.() === true,
 			...(options.rasterize ? { rasterize: options.rasterize } : {}),
 		});
 	}
@@ -149,5 +155,17 @@ export function useElementClipboard(
 		}, 'keep-source-formatting');
 	}
 
-	return { clipboard, hasClipboard, copyElement, cutElement, pasteElement, pasteClipboard };
+	const receive = (elements: readonly PptxElement[]): void => {
+		clipboard.value = clipboardPayloadOf(elements);
+	};
+
+	return {
+		clipboard,
+		hasClipboard,
+		copyElement,
+		cutElement,
+		pasteElement,
+		pasteClipboard,
+		receive,
+	};
 }

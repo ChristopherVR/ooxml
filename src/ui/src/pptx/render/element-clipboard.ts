@@ -107,6 +107,16 @@ export const makeCloneId = makeStoreAwareId;
  */
 export { reassignDescendantIds };
 
+/**
+ * `elements`, at least one, as the content of the clipboard. They are not cloned, as what is remembered
+ * about a copy, such as its file, goes by the objects.
+ */
+export const clipboardPayloadOf = (elements: readonly PptxElement[]): ElementClipboardPayload => ({
+	elements,
+	element: elements[0]!,
+	isTemplate: false,
+});
+
 /** `payload` with `elements`, at least one, as its content. */
 export const withClipboardElements = (
 	payload: ElementClipboardPayload,

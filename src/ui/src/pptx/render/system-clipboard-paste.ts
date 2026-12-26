@@ -12,6 +12,7 @@ import { clipboardTextBox } from './canvas-text-paste';
 import type { CompatibilityWarningToast } from './compatibility-warning-toasts';
 import type { EditorImagePasteOptions } from './editor-image-paste';
 import { notPasted } from './element-copy-source';
+import { takeTransferredElements } from './element-transfer';
 import { createImageElementFromFile } from './image-file-insertion';
 
 export interface ClipboardText {
@@ -106,6 +107,13 @@ export async function pasteFromSystemClipboard(
 			? options
 			: undefined;
 	};
+	const elements = destination()?.elementPaste?.() && (await takeTransferredElements(contents));
+	if (elements) {
+		const paste = destination()?.elementPaste?.();
+		if (paste) paste(elements);
+		else notify(notPasted('slideGone'));
+		return;
+	}
 	const { picture } = contents;
 	const { html, text: plain } = (await text)!;
 	// A picture that comes with its address as text is a picture.

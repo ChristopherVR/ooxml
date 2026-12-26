@@ -52,12 +52,16 @@ export interface UseElementManipulationInput extends CopiedElementsPasteInput {
 	onPasted?: (pasted: PastedElement[]) => void;
 	/** The element whose paste events the slide canvas listens to. */
 	viewportRef?: React.RefObject<HTMLElement | null>;
+	/** Copied elements also go to viewers in other windows, and come from there. */
+	betweenWindows?: boolean;
 }
 
 export interface ElementManipulationHandlers {
 	handleCopy: () => void;
 	handleCut: () => void;
 	handlePaste: () => void;
+	/** Put elements that were copied in another window on the clipboard, and paste them. */
+	pasteReceived: (elements: readonly PptxElement[]) => void;
 	/** Copies every selected element, as one undo step. */
 	handleDuplicate: () => void;
 	/** {@link handleDuplicate} for these elements; the ids of the copies, none when nothing was copied. */
@@ -82,6 +86,8 @@ export interface ClipboardHandlers {
 	handleCopy: () => void;
 	handleCut: () => void;
 	handlePaste: () => void;
+	/** Put elements that were copied in another window on the clipboard, and paste them. */
+	pasteReceived: (elements: readonly PptxElement[]) => void;
 	/** Copies every selected element, as one undo step. */
 	handleDuplicate: () => void;
 	/** {@link handleDuplicate} for these elements; the ids of the copies, none when nothing was copied. */

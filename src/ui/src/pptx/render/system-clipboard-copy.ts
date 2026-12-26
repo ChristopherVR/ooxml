@@ -14,7 +14,17 @@ import { createEditorId } from 'ooxml-core/pptx';
 import type { PptxElement } from 'ooxml-core/pptx';
 
 import { findCanvasElementNode } from './canvas-element-node';
-import { clipboardTextFormats, writeClipboardFormats } from './clipboard-text-formats';
+import {
+	type ClipboardFormats,
+	clipboardTextFormats,
+	writeClipboardFormats,
+} from './clipboard-text-formats';
+import { signalElementsCopied } from './element-copy-signal';
+import {
+	ELEMENT_TRANSFER_ATTRIBUTE,
+	ELEMENT_TRANSFER_FORMAT,
+	packForClipboard,
+} from './element-transfer';
 import { noteOwnCopy } from './newer-copy';
 import type { OwnCopy } from './newer-copy';
 import { presentationClipboardPreview } from 'ooxml-core/pptx/ui';
@@ -49,6 +59,8 @@ export async function writeSystemClipboard(
 		image?: Promise<Blob | null>;
 		elements?: readonly PptxElement[];
 		mark?: string;
+		/** Offer the elements themselves to viewers in other windows. */
+		betweenWindows?: boolean;
 	},
 	target: SystemClipboardTarget | undefined = globalThis.navigator?.clipboard,
 	Item: ClipboardItemConstructor | undefined = (
@@ -79,10 +91,22 @@ export async function writeSystemClipboard(
 			: undefined;
 	image?.catch(() => undefined);
 	if (!input.text && !image) return 'failed';
+	const packed =
+		input.betweenWindows && input.elements && Item.supports?.(ELEMENT_TRANSFER_FORMAT) === true
+			? packForClipboard(input.elements)
+			: undefined;
 	const base: Record<string, Blob> = {};
 	if (input.text) base['text/plain'] = new Blob([input.text], { type: 'text/plain' });
-	const rich =
-		input.text && input.elements ? clipboardTextFormats(Item, [input.elements], input.mark) : {};
+	const rich: ClipboardFormats =
+		input.text && input.elements
+			? clipboardTextFormats(
+					Item,
+					[input.elements],
+					input.mark,
+					packed && ELEMENT_TRANSFER_ATTRIBUTE,
+				)
+			: {};
+	if (packed) rich[ELEMENT_TRANSFER_FORMAT] = packed;
 	try {
 		const copied = await writeClipboardFormats(
 			(formats) => target.write!([new Item(formats)]),
@@ -90,6 +114,7 @@ export async function writeSystemClipboard(
 			rich,
 			image,
 		);
+		if (packed) signalElementsCopied();
 		return copied ? 'image-and-text' : 'text';
 	} catch {
 		return 'failed';
@@ -183,6 +208,8 @@ export function copyElementsToSystemClipboard(input: {
 	doc?: Document;
 	rasterize?: ElementNodeRasterizer;
 	target?: SystemClipboardTarget;
+	/** Whether the host lets viewers in other windows take the elements themselves. */
+	betweenWindows?: boolean;
 }): Promise<SystemClipboardCopyStatus> {
 	const doc = input.doc ?? globalThis.document;
 	const text = elementsClipboardText(input.elements);
@@ -197,7 +224,13 @@ export function copyElementsToSystemClipboard(input: {
 	const copy: OwnCopy = { mark: createEditorId('copy'), text, picture: image };
 	noteOwnCopy(input.elements, copy);
 	const writing = writeSystemClipboard(
-		{ text, elements: input.elements, mark: copy.mark, ...(image ? { image } : {}) },
+		{
+			text,
+			elements: input.elements,
+			mark: copy.mark,
+			betweenWindows: input.betweenWindows ?? false,
+			...(image ? { image } : {}),
+		},
 		'target' in input ? input.target : globalThis.navigator?.clipboard,
 	);
 	void writing.then((status) => {

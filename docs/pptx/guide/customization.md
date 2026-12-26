@@ -156,6 +156,15 @@ resolver:
   and the Comments groups of the Insert and Review tabs.
 - `disabledFeatures: ['presentMode']` removes the Slide Show ribbon tab and the
   F5 / Shift+F5 start-show shortcuts.
+- `disabledFeatures: ['copyBetweenWindows']` keeps copied slide elements in the
+  page. Without it, Copy also puts the elements on the system clipboard in a
+  format for viewers in other windows and tabs, and a paste takes them from
+  there; with it, other windows get their text and picture, as other
+  applications do. It works both ways, so set it wherever elements must not
+  leave or enter. Only browsers with web custom clipboard formats (Chrome and
+  Edge) offer it. Other programs on the device can read the clipboard: what is
+  written is listed in the project's
+  [PRIVACY.md](https://github.com/ChristopherVR/ooxml/blob/main/PRIVACY.md#copying-slide-elements).
 - `hiddenExportFormats` removes individual File > Export cards; hiding all six
   removes the Export button and page too.
 - Hiding a panel removes the ribbon controls and shortcuts that open it:
@@ -1862,13 +1871,14 @@ Use the customization prop/input/option or `setCustomization` / `updateCustomiza
 
 ### Features (`disabledFeatures`)
 
-| Id              | What it switches off                                                                         |
-| --------------- | -------------------------------------------------------------------------------------------- |
-| `ai`            | The AI assistant: toolbar toggle, chat panel, AI context-menu entries, AI Options page.      |
-| `collaboration` | Real-time collaboration: Share and Broadcast buttons, dialogs and File pages.                |
-| `comments`      | Commenting: the Add Comment context-menu entry and the Comments groups of Insert and Review. |
-| `presentMode`   | Slide-show entry points: the Slide Show ribbon tab.                                          |
-| `editPoints`    | Edit Points: the Edit Points context-menu entry and the point-editing mode it opens.         |
+| Id                   | What it switches off                                                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `ai`                 | The AI assistant: toolbar toggle, chat panel, AI context-menu entries, AI Options page.                                              |
+| `collaboration`      | Real-time collaboration: Share and Broadcast buttons, dialogs and File pages.                                                        |
+| `comments`           | Commenting: the Add Comment context-menu entry and the Comments groups of Insert and Review.                                         |
+| `presentMode`        | Slide-show entry points: the Slide Show ribbon tab.                                                                                  |
+| `editPoints`         | Edit Points: the Edit Points context-menu entry and the point-editing mode it opens.                                                 |
+| `copyBetweenWindows` | Copied elements on the system clipboard for viewers in other windows, and pasting from them; without it only their text and picture. |
 
 ### Dialogs (`hiddenDialogs`)
 

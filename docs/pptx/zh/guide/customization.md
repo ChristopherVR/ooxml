@@ -1543,13 +1543,14 @@ Use the customization prop/input/option or `setCustomization` / `updateCustomiza
 
 ### Features (`disabledFeatures`)
 
-| Id              | What it switches off                                                                         |
-| --------------- | -------------------------------------------------------------------------------------------- |
-| `ai`            | The AI assistant: toolbar toggle, chat panel, AI context-menu entries, AI Options page.      |
-| `collaboration` | Real-time collaboration: Share and Broadcast buttons, dialogs and File pages.                |
-| `comments`      | Commenting: the Add Comment context-menu entry and the Comments groups of Insert and Review. |
-| `presentMode`   | Slide-show entry points: the Slide Show ribbon tab.                                          |
-| `editPoints`    | Edit Points: the Edit Points context-menu entry and the point-editing mode it opens.         |
+| Id                   | What it switches off                                                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `ai`                 | The AI assistant: toolbar toggle, chat panel, AI context-menu entries, AI Options page.                                              |
+| `collaboration`      | Real-time collaboration: Share and Broadcast buttons, dialogs and File pages.                                                        |
+| `comments`           | Commenting: the Add Comment context-menu entry and the Comments groups of Insert and Review.                                         |
+| `presentMode`        | Slide-show entry points: the Slide Show ribbon tab.                                                                                  |
+| `editPoints`         | Edit Points: the Edit Points context-menu entry and the point-editing mode it opens.                                                 |
+| `copyBetweenWindows` | Copied elements on the system clipboard for viewers in other windows, and pasting from them; without it only their text and picture. |
 
 ### Dialogs (`hiddenDialogs`)
 

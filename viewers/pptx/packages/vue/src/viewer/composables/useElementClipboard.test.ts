@@ -167,3 +167,48 @@ describe('useElementClipboard', () => {
 		expect(elsewhere).toHaveBeenCalledOnce();
 	});
 });
+
+/** A clipboard that takes every format. */
+function stubClipboardTypes(): string[][] {
+	const written: string[][] = [];
+	class Item {
+		static supports = () => true;
+		constructor(data: Record<string, unknown>) {
+			written.push(Object.keys(data));
+		}
+	}
+	vi.stubGlobal('ClipboardItem', Item);
+	vi.stubGlobal('navigator', { clipboard: { write: async () => undefined } });
+	return written;
+}
+const BETWEEN_WINDOWS = 'web application/x-pptx-viewer-elements+json';
+
+it('copies to other windows while the host allows it, and pastes what came from one', () => {
+	const written = stubClipboardTypes();
+	try {
+		const handler = file('first');
+		let isAllowed = true;
+		const added: PptxElement[] = [];
+		const clipboard = useElementClipboard({
+			getSlideElements: () => [{ ...shape('a'), text: 'Alpha' } as PptxElement],
+			addElements: (elements) => void added.push(...elements),
+			removeElements: vi.fn(),
+			selectedElementIds: ref<string[]>([]),
+			getHandler: () => handler,
+			isBetweenWindows: () => isAllowed,
+		});
+		clipboard.copyElement('a');
+		expect(written.at(-1)).toContain(BETWEEN_WINDOWS);
+		isAllowed = false;
+		clipboard.copyElement('a');
+		expect(written.at(-1)).not.toContain(BETWEEN_WINDOWS);
+
+		const received = [{ ...shape('b'), text: 'Beta' } as PptxElement];
+		clipboard.receive(received);
+		expect(clipboard.clipboard.value?.elements[0]).toBe(received[0]);
+		clipboard.pasteElement();
+		expect(added).toMatchObject([{ text: 'Beta' }]);
+	} finally {
+		vi.unstubAllGlobals();
+	}
+});

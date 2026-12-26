@@ -8,6 +8,7 @@ import {
 	downloadBlob,
 	elementIdSelector,
 	elementPictureFilename,
+	isCopyBetweenWindowsAllowed,
 	pasteLayer,
 	rasterResultToPngBlob,
 	withElementsOnSlide,
@@ -16,11 +17,12 @@ import type {
 	ChangeCaseMode,
 	CompatibilityWarningToast,
 	ListConversionScope,
+	ResolvedCustomization,
 	ResolvedKeyboardCustomization,
 } from 'ooxml-ui/pptx';
 import type { PptxHandler, PptxSlide, PptxElement, TextStyle } from 'pptx-viewer-core';
 import type React from 'react';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 
 import type { ViewerMode, CanvasSize } from '../types';
 import { renderElementToRaster } from '../utils/export-helpers';
@@ -86,6 +88,8 @@ export interface UseEditorOperationsInput {
 	transformCommittedText?: (text: string, previous?: string) => string;
 	/** Host keyboard customisation, forwarded to the Find shortcut. */
 	keyboard?: ResolvedKeyboardCustomization;
+	/** Host UI customisation; without it nothing copied leaves the page as elements. */
+	customization?: ResolvedCustomization;
 	/** Host `listConversionScope`: bare-caret Bullets / Numbering reach; forwarded to the text ops. */
 	listConversionScope?: ListConversionScope;
 }
@@ -286,12 +290,15 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 			state.setInlineEditingText('');
 		},
 	});
+	const betweenWindows = isCopyBetweenWindowsAllowed(input.customization);
+	const pasteReceivedRef = useRef<ElementManipulationHandlers['pasteReceived']>(undefined);
 	const canvasImagePaste = useCanvasImagePaste({
 		state,
 		mode,
 		canEdit,
 		handlerRef,
 		insertElement: insertHandlers.addElement,
+		elementPaste: () => (betweenWindows ? pasteReceivedRef.current : undefined),
 	});
 	const richTextPaste = useInlineRichTextPaste({
 		elementLookup: state.elementLookup,
@@ -394,7 +401,9 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 		onSaveElementAsPicture: handleSaveElementAsPicture,
 		onPasted: pasteSpecial.notePastedElements,
 		viewportRef: zoom.canvasViewportRef,
+		betweenWindows,
 	});
+	pasteReceivedRef.current = manipulation.pasteReceived;
 
 	const slideOps = useSlideManagement({
 		slides,

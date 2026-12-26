@@ -8,6 +8,7 @@ import {
 	deliverPresentationResult,
 	presentationVbaRevision,
 	isCleanAfterSave,
+	isCopyBetweenWindowsAllowed,
 	isDialogAvailable,
 	mapCustomizedEditorKey,
 	mapInlineTextFormatKey,
@@ -273,6 +274,7 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 		ops,
 		getHandler: deps.getHandler,
 		getPasteRoot: () => attachedRoot,
+		isBetweenWindows: () => isCopyBetweenWindowsAllowed(deps.getCustomization?.()),
 		setHandler: deps.setHandler,
 		getUserName: deps.getUserName,
 		getListConversionScope: deps.getListConversionScope,
@@ -885,6 +887,7 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 				getHandler: deps.getHandler,
 				isEditing: interactions.inlineActive,
 				insertElement: editActions.insertElement,
+				elementPaste: editActions.elementPaste,
 			});
 			detachRichPaste = attachCanvasInlineRichPaste(attachedRoot, {
 				store,

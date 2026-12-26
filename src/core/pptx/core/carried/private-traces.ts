@@ -1,0 +1,37 @@
+/**
+ * What a file says about the device and the documents it comes from: folders, file names, authors.
+ *
+ * Copied elements that leave the page (`transfer.ts`) must say none of it. What is known to be about
+ * the file alone, such as the properties of a workbook, is taken out (`plain-picture.ts`,
+ * `plain-workbook.ts`). Everything else is only looked at here, and a trace that is left means that the elements do not leave the page.
+ *
+ * @module core/carried/private-traces
+ */
+
+/** A folder or file of a device or a network: `C:\x`, `file:`, `\\server\share`, `/Users/x`. */
+const PATH =
+	/(?:^|[^a-z0-9])(?:[a-z]:[\\/](?!\/)|file:[\\/]|\\\\[^\\/\s]+[\\/]|~[\\/]|\/(?:users|home|volumes|mnt|tmp|var)\/)/iu;
+/** The same among bytes that are no text, where a few of them look like the start of one. */
+const PATH_IN_BYTES =
+	/(?:[a-z]:[\\/]|file:\/\/|\\\\[\w.-]{2,}\\|\/(?:users|home|volumes)\/)[\w .()%-]{2,}[\\/.][\w .()%-]{2,}/iu;
+
+const decodePercent = (text: string): string =>
+	text.replace(/%([0-9a-f]{2})/giu, (_all, code: string) =>
+		String.fromCharCode(Number.parseInt(code, 16)),
+	);
+
+/** Whether `text` names a place on a device, also as part of an address or of markup. */
+export function namesPath(text: string): boolean {
+	const plain = text.replace(/&#(x[0-9a-f]+|\d+);/giu, (_all, code: string) => {
+		const point = Number(code.startsWith('x') || code.startsWith('X') ? `0${code}` : code);
+		return point < 0x110000 ? String.fromCodePoint(point) : '';
+	});
+	return PATH.test(plain) || (plain.includes('%') && PATH.test(decodePercent(plain)));
+}
+
+/** {@link namesPath} for bytes, as text of one or of two bytes for each character. */
+export function bytesNamePath(bytes: Uint8Array): boolean {
+	const text = new TextDecoder('latin1').decode(bytes);
+	// oxlint-disable-next-line no-control-regex -- text of two bytes for each character
+	return PATH_IN_BYTES.test(text) || PATH_IN_BYTES.test(text.replace(/\0/gu, ''));
+}

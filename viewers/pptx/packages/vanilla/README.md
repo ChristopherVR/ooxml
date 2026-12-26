@@ -108,6 +108,8 @@ The viewer renders and saves decks in the browser and never uploads them. Nothin
 - **Links** (hyperlinks, Microsoft Forms responses) open only when clicked, in a new tab without opener or referrer. `file:` and `ftp:` links never open, and relative links (`notes.html`, `#part`) open, against your page's address, only after you call `setOpenRelativeHyperlinks(true)` from `ooxml-ui/pptx`.
 - **A `source` URL** is fetched by the viewer; pass bytes instead to avoid it.
 
+Copy puts slide elements on the system clipboard, which other programs can read: as text and a picture and, in Chrome and Edge, as the elements themselves for viewers in other windows, without the file's name or path. `disabledFeatures: ['copyBetweenWindows']` leaves the elements out.
+
 Autosave, recovery and preferences stay on the device (IndexedDB and localStorage). The full list, including Ink to Math and the camera, is in [PRIVACY.md](https://github.com/ChristopherVR/ooxml/blob/main/PRIVACY.md#powerpoint-ooxml-uipptx-and-the-pptx--viewer-packages).
 
 ## Browser support

@@ -1,10 +1,16 @@
-import type { ImagePptxElement, TextPptxElement } from 'ooxml-core/pptx';
+import type { ImagePptxElement, PptxElement, TextPptxElement } from 'ooxml-core/pptx';
 
 import type { CanvasSize } from '../types';
 import { createImageElementFromFile } from './image-file-insertion';
 import { clipboardTextBox } from './canvas-text-paste';
 import { imageFile } from './clipboard-image-file';
-import { CANVAS_PASTE_ROOT, registerCanvasPaste } from './system-clipboard-paste';
+import { listenForCopiedElements, wereElementsCopied } from './element-copy-signal';
+import { ELEMENT_TRANSFER_ATTRIBUTE } from './element-transfer';
+import {
+	CANVAS_PASTE_ROOT,
+	pasteFromSystemClipboard,
+	registerCanvasPaste,
+} from './system-clipboard-paste';
 import { clipboardRtf } from '../../files/clipboard-rtf';
 
 /** A currently editable slide. Return null while loading or outside canvas editing. */
@@ -21,6 +27,11 @@ export interface EditorImagePasteOptions {
 	insertElement(element: ImagePptxElement): void;
 	/** A native HTML or text paste outside an inline editor creates a text box. */
 	insertTextBox?(element: TextPptxElement): void;
+	/**
+	 * Puts elements that were copied in a viewer of another window on the clipboard of this one, and
+	 * pastes them. `undefined` while the host does not allow that: their text or picture is pasted.
+	 */
+	elementPaste?(): ((elements: readonly PptxElement[]) => void) | undefined;
 }
 
 const VIEWPORT_SELECTOR = '[data-pptx-viewport]';
@@ -117,6 +128,21 @@ export function attachEditorImagePaste(
 		}
 		const { documentId, slideId } = target;
 		const file = imageFile(event.clipboardData);
+		if (event.clipboardData && !textOnly && options.elementPaste?.()) {
+			const html = event.clipboardData.getData('text/html');
+			const text = event.clipboardData.getData('text/plain');
+			const pictureOnly = Boolean(file?.size && !html && !text);
+			if (html.includes(ELEMENT_TRANSFER_ATTRIBUTE) || (pictureOnly && wereElementsCopied())) {
+				event.preventDefault();
+				const contents = { html, text, ...(file && { picture: file }) };
+				void pasteFromSystemClipboard(
+					root,
+					() => undefined,
+					async () => contents,
+				);
+				return;
+			}
+		}
 		if (options.insertTextBox && event.clipboardData) {
 			const html = event.clipboardData.getData('text/html');
 			const plain = !file || textOnly ? event.clipboardData.getData('text/plain') : '';
@@ -161,6 +187,7 @@ export function attachEditorImagePaste(
 		});
 	};
 	const unregister = registerCanvasPaste(root, options);
+	const stopListening = options.elementPaste ? listenForCopiedElements() : undefined;
 	root.addEventListener('keydown', onKeyDown, true);
 	root.addEventListener('paste', onPaste);
 	root.addEventListener('pointerdown', onPointerDown, true);
@@ -171,6 +198,7 @@ export function attachEditorImagePaste(
 		}
 		disposed = true;
 		unregister();
+		stopListening?.();
 		root.removeEventListener('keydown', onKeyDown, true);
 		root.removeEventListener('paste', onPaste);
 		root.removeEventListener('pointerdown', onPointerDown, true);

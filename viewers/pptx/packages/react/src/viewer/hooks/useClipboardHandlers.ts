@@ -1,5 +1,6 @@
 import {
 	buildElementClipboardPayload,
+	clipboardPayloadOf,
 	copyElementsToSystemClipboard,
 	duplicateSelection,
 	elementsToCopy,
@@ -39,6 +40,8 @@ interface ClipboardInput extends CopiedElementsPasteInput {
 	viewportRef?: React.RefObject<HTMLElement | null>;
 	/** Notified with what an ordinary paste inserted. */
 	onPasted?: (pasted: PastedElement[]) => void;
+	/** Copied elements also go to viewers in other windows, and come from there. */
+	betweenWindows?: boolean;
 }
 
 export function useClipboardHandlers(input: ClipboardInput): ClipboardHandlers {
@@ -66,6 +69,7 @@ export function useClipboardHandlers(input: ClipboardInput): ClipboardHandlers {
 		// Other applications get a picture of the selection and its text (best effort).
 		void copyElementsToSystemClipboard({
 			elements: payload.elements,
+			betweenWindows: input.betweenWindows === true,
 			rasterize: (node) => renderElementToRasterDataUrl(node, 2).catch(() => null),
 		});
 	};
@@ -107,9 +111,16 @@ export function useClipboardHandlers(input: ClipboardInput): ClipboardHandlers {
 	const insertPasted = useRef<(elements: readonly PptxElement[]) => void>(() => undefined);
 	insertPasted.current = (elements) => {
 		if (activeSlide) {
-			input.onPasted?.(insertCopies(elements));
+			const pasted = insertCopies(elements);
+			input.onPasted?.(pasted);
 		}
 	};
+	const pasteReceived = (elements: readonly PptxElement[]): void =>
+		void pasteClipboard(
+			(own) => insertPasted.current(own),
+			'keep-source-formatting',
+			clipboardPayloadOf(elements),
+		);
 	const handlePaste = () => {
 		const { clipboardPayload, onNotice, viewportRef } = input;
 		const pasteOwn = (): void =>
@@ -146,6 +157,7 @@ export function useClipboardHandlers(input: ClipboardInput): ClipboardHandlers {
 		handleCopy,
 		handleCut,
 		handlePaste,
+		pasteReceived,
 		handleDuplicate,
 		duplicateElements,
 		handleDelete,

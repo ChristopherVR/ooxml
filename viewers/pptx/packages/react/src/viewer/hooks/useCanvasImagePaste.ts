@@ -6,11 +6,12 @@ import type { UseEditorOperationsInput } from './useEditorOperations';
 
 type Input = Pick<UseEditorOperationsInput, 'state' | 'mode' | 'canEdit' | 'handlerRef'> & {
 	insertElement(element: ImagePptxElement | TextPptxElement): void;
+	elementPaste?: EditorImagePasteOptions['elementPaste'];
 };
 
 export type CanvasImagePasteHandlers = Pick<
 	EditorImagePasteOptions,
-	'getTarget' | 'insertElement' | 'insertTextBox'
+	'getTarget' | 'insertElement' | 'insertTextBox' | 'elementPaste'
 > & {
 	/** Rich text paste into the inline text editor (shared `attachInlineRichPaste`). */
 	richText?: InlineRichPasteOptions;
@@ -68,6 +69,7 @@ export function useCanvasImagePaste(input: Input): CanvasImagePasteHandlers {
 			},
 			insertElement: (element: ImagePptxElement) => latest.current.insertElement(element),
 			insertTextBox: (element: TextPptxElement) => latest.current.insertElement(element),
+			elementPaste: () => latest.current.elementPaste?.(),
 		}),
 		[loading, error, eligible, slideId, width, height],
 	);

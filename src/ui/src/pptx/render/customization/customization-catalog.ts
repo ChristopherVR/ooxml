@@ -203,6 +203,7 @@ export const VIEWER_FEATURE_IDS = exhaustive<ViewerFeatureId>()([
 	'comments',
 	'presentMode',
 	'editPoints',
+	'copyBetweenWindows',
 ]);
 
 export const EDIT_POINTS_MENU_COMMAND_IDS = exhaustive<EditPointsCommandId>()([

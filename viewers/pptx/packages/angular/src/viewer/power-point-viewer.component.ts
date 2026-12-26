@@ -19,6 +19,7 @@ import {
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
+	isCopyBetweenWindowsAllowed,
 	applyInlineTextDraft,
 	autosaveStatusKind,
 	createSlidePackageClipboard,
@@ -3502,6 +3503,7 @@ export class PowerPointViewerComponent
 			canEdit: () => this.canEdit(),
 			slideIndex: () => this.activeSlideIndex(),
 			root: () => this.viewerRoot()?.nativeElement,
+			betweenWindows: () => isCopyBetweenWindowsAllowed(this.customizationService.resolved()),
 		});
 
 		// Hand the custom-shows controller the active-slide-index accessor (so a

@@ -2,6 +2,7 @@ import type { CompatibilityWarningToast, PastedElement, PasteSpecialFormat } fro
 import {
 	applyTableStyleMapChange,
 	buildElementClipboardPayload,
+	clipboardPayloadOf,
 	copyElementsToSystemClipboard,
 	elementsToCopy,
 	noteCopySource,
@@ -31,6 +32,11 @@ export interface ClipboardActions {
 	copy(): void;
 	cut(): void;
 	paste(): void;
+	/**
+	 * What takes elements that were copied in another window: they are this viewer's own copy from
+	 * then on, and are pasted. `undefined` while the host does not allow that.
+	 */
+	elementPaste(): ((elements: readonly PptxElement[]) => void) | undefined;
 	/**
 	 * Paste Special (Ctrl+Alt+V) / the dialog's OK: paste with `format` applied. Returns the id of
 	 * the first inserted element. What was copied in another file has to become part of this one first:
@@ -62,6 +68,8 @@ export interface ClipboardActionsDeps {
 	getHandler?: () => PptxHandler | null;
 	/** The element whose paste events the slide listens to. */
 	getPasteRoot?: () => HTMLElement | null;
+	/** Whether copied elements also go to viewers in other windows, and come from there. */
+	isBetweenWindows?: () => boolean;
 }
 
 export function createClipboardActions(deps: ClipboardActionsDeps): ClipboardActions {
@@ -79,6 +87,7 @@ export function createClipboardActions(deps: ClipboardActionsDeps): ClipboardAct
 		// Other applications get a picture of the selection and its text (best effort).
 		void copyElementsToSystemClipboard({
 			elements: payload.elements,
+			betweenWindows: deps.isBetweenWindows?.() === true,
 			rasterize: (node) => rasterizeElementNode(node.ownerDocument, node).catch(() => null),
 		});
 		return true;
@@ -158,6 +167,13 @@ export function createClipboardActions(deps: ClipboardActionsDeps): ClipboardAct
 		// A plain paste IS "Keep Source Formatting": the clone is its own pristine
 		// source, so the Paste Options toolbar's later choices always re-derive
 		// from it, never from an already-transformed element.
+		elementPaste: () =>
+			deps.isBetweenWindows?.()
+				? (elements) => {
+						store.set({ clipboardPayload: clipboardPayloadOf(elements) });
+						pasteWithFormat('keep-source-formatting');
+					}
+				: undefined,
 		paste() {
 			const { editable, clipboardPayload } = store.get();
 			const pasteOwn = (): void => void pasteWithFormat('keep-source-formatting');

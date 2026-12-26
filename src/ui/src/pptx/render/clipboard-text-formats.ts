@@ -10,7 +10,7 @@ export type ClipboardFormats = Record<string, Blob | Promise<Blob>>;
 export async function writeClipboardFormats(
 	write: (formats: ClipboardFormats) => Promise<void>,
 	base: ClipboardFormats,
-	rich: Record<string, Blob>,
+	rich: ClipboardFormats,
 	picture?: Promise<Blob>,
 ): Promise<boolean> {
 	const extra = Object.keys(rich).length > 0;
@@ -50,6 +50,8 @@ export function clipboardTextFormats(
 	item: { supports?: (type: string) => boolean } | undefined,
 	slides: readonly (readonly PptxElement[])[],
 	mark?: string,
+	/** An attribute without a value to put next to it. */
+	attribute?: string,
 ): Record<string, Blob> {
 	try {
 		const html = item?.supports?.('text/html');
@@ -66,7 +68,10 @@ export function clipboardTextFormats(
 				'text/html': new Blob(
 					[
 						mark
-							? rich.html.replace('<div', `<div data-office-copy="${escapeHtml(mark)}"`)
+							? rich.html.replace(
+									'<div',
+									`<div${attribute ? ` ${attribute}` : ''} data-office-copy="${escapeHtml(mark)}"`,
+								)
 							: rich.html,
 					],
 					{ type: 'text/html' },

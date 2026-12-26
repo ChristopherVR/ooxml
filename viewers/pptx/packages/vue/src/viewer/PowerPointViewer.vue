@@ -71,6 +71,7 @@ import {
 	overlayInlineTextSnapshot,
 	resolve3DRenderingFlags,
 	isCopyAllowed,
+	isCopyBetweenWindowsAllowed,
 	isEditingAllowed,
 	loadedThemeName,
 	linkedContentView,
@@ -1107,6 +1108,7 @@ const clipboard = useElementClipboard({
 	addElementsElsewhere: (slideId, elements) => {
 		commitDeck(withElementsOnSlide(slides.value, slideId, elements));
 	},
+	isBetweenWindows: () => isCopyBetweenWindowsAllowed(customization.resolved.value),
 });
 
 // -- Paste Special (Ctrl+Alt+V) + the post-paste Paste Options toolbar ---
@@ -1115,6 +1117,11 @@ const pasteSpecial = usePasteSpecial({
 	pasteClipboard: clipboard.pasteClipboard,
 	ops,
 });
+/** Elements that were copied in another window: they are this viewer's own copy from now on. */
+function pasteReceivedElements(elements: readonly PptxElement[]): void {
+	clipboard.receive(elements);
+	clipboard.pasteElement(pasteSpecial.notePastedElements);
+}
 /** An ordinary paste, plus recording the result for the Paste Options toolbar. */
 function pasteElementAndNoteForToolbar(): void {
 	const pasteOwn = (): void => clipboard.pasteElement(pasteSpecial.notePastedElements);
@@ -2520,6 +2527,8 @@ useCanvasImagePaste(viewerRootRef, {
 	},
 	insertElement: ops.addElement,
 	insertTextBox: ops.addElement,
+	elementPaste: () =>
+		isCopyBetweenWindowsAllowed(customization.resolved.value) ? pasteReceivedElements : undefined,
 });
 useInlineRichTextPaste(viewerRootRef, {
 	editingElement: () => inlineEdit.inlineEditingElement.value,

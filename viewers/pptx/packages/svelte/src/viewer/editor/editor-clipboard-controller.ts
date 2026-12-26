@@ -1,6 +1,7 @@
 import type { PastedElement, PasteSpecialFormat } from 'ooxml-ui/pptx';
 import {
 	buildElementClipboardPayload,
+	clipboardPayloadOf,
 	copyElementsToSystemClipboard,
 	elementsToCopy,
 	noteCopySource,
@@ -46,6 +47,7 @@ export class EditorClipboardController {
 		// Other applications get a picture of the selection and its text (best effort).
 		void copyElementsToSystemClipboard({
 			elements: payload.elements,
+			betweenWindows: this.#editor.isBetweenWindows(),
 			rasterize: async (_node, elementId) =>
 				(await import('../export/rasterize-picture'))
 					.rasterizeCanvasElementDataUrl(elementId)
@@ -78,6 +80,20 @@ export class EditorClipboardController {
 				editor.notify(toast),
 			);
 		return isTaken ? null : pasteOwn();
+	}
+
+	/**
+	 * What takes elements that were copied in another window: they are this viewer's own copy from then
+	 * on, and are pasted. `undefined` while the host does not allow that.
+	 */
+	elementPaste(): ((elements: readonly PptxElement[]) => void) | undefined {
+		if (!this.#editor.isBetweenWindows()) {
+			return undefined;
+		}
+		return (elements) => {
+			this.#editor.clipboard = clipboardPayloadOf(elements);
+			this.pasteWithFormat('keep-source-formatting');
+		};
 	}
 
 	/**

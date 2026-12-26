@@ -19,7 +19,7 @@ interface ImagePasteHost {
 export function setupViewerImagePaste(
 	host: ImagePasteHost,
 	loader: Pick<LoadContentService, 'deckLoad' | 'loading' | 'error' | 'canvasSize'>,
-	editor: Pick<EditorStateService, 'addElement'>,
+	editor: Pick<EditorStateService, 'addElement' | 'elementPaste'>,
 ): void {
 	// Element edits replace the editable slide, but must not cancel an image
 	// decode, nor must slides that arrive while a long deck still parses. `deckLoad` changes only
@@ -68,6 +68,7 @@ export function setupViewerImagePaste(
 		dispose = attachEditorImagePaste(root, {
 			getCanvas: () => main?.querySelector<HTMLElement>('.pptx-ng-canvas-stage') ?? null,
 			getTarget,
+			elementPaste: () => editor.elementPaste(),
 			insertTextBox: (element) => {
 				if (getTarget()) editor.addElement(host.activeSlideIndex(), element);
 			},

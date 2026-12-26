@@ -152,6 +152,8 @@ export interface EditorStateDeps {
 	onNotice?: (toast: CompatibilityWarningToast) => void;
 	/** The element whose paste events the slide listens to. */
 	getPasteRoot?: () => HTMLElement | null | undefined;
+	/** Whether copied elements also go to viewers in other windows, and come from there. */
+	isBetweenWindows?: () => boolean;
 	/** The slides to install when an edit asks for `next` (`PresentationLoader.acceptSlides`). */
 	acceptSlides?: (current: PptxSlide[], next: PptxSlide[]) => PptxSlide[];
 	/** What a save waits for first (`PresentationLoader.whenDeckLoaded`). */
@@ -485,6 +487,11 @@ export class EditorState {
 	/** Where the slide listens to paste events. */
 	pasteRoot(): HTMLElement | null | undefined {
 		return this.#deps.getPasteRoot?.();
+	}
+
+	/** Whether copied elements may go to viewers in other windows, and come from there. */
+	isBetweenWindows(): boolean {
+		return this.#deps.isBetweenWindows?.() === true;
 	}
 
 	/** Hand a rebuilt handler to the loader (see `EditorStateDeps.setHandler`). */

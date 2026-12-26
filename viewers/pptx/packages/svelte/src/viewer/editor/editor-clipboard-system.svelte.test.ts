@@ -149,3 +149,43 @@ it('Svelte pastes a copy from another file as part of the open one, with a notic
 	expect(editor.selectedElementId).toBe(selected);
 	expect(done).toHaveBeenCalledOnce();
 });
+
+/** A clipboard that takes every format. */
+function stubClipboardTypes(): string[][] {
+	const written: string[][] = [];
+	class Item {
+		static supports = () => true;
+		constructor(data: Record<string, unknown>) {
+			written.push(Object.keys(data));
+		}
+	}
+	vi.stubGlobal('ClipboardItem', Item);
+	vi.stubGlobal('navigator', { clipboard: { write: async () => undefined } });
+	return written;
+}
+const BETWEEN_WINDOWS = 'web application/x-pptx-viewer-elements+json';
+
+it('Svelte copies to other windows and pastes from them only while the host allows it', () => {
+	const written = stubClipboardTypes();
+	const handler = file('first');
+	let isAllowed = true;
+	const editor = new EditorState({
+		getCurrent: () => 0,
+		getHandler: () => handler,
+		isBetweenWindows: () => isAllowed,
+	});
+	editor.editable = true;
+	editor.setSlides([{ id: 's1', elements: [box('a', 'Alpha')] } as unknown as PptxSlide]);
+	editor.selection.setAll(['a']);
+	editor.clipboardOps.copySelected();
+	expect(written.at(-1)).toContain(BETWEEN_WINDOWS);
+	const received = [box('b', 'Beta')];
+	editor.clipboardOps.elementPaste()!(received);
+	expect(editor.clipboard?.elements[0]).toBe(received[0]);
+	expect(editor.slides[0]!.elements).toMatchObject([{ text: 'Alpha' }, { text: 'Beta' }]);
+
+	isAllowed = false;
+	editor.clipboardOps.copySelected();
+	expect(written.at(-1)).not.toContain(BETWEEN_WINDOWS);
+	expect(editor.clipboardOps.elementPaste()).toBeUndefined();
+});

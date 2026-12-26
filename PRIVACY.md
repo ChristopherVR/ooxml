@@ -309,6 +309,33 @@ viewer does the same from Google Fonts, so the text keeps its intended look and 
 With downloads off, text uses installed, embedded or substitute fonts, so line breaks can differ
 from PowerPoint. [docs/shared/font-loading.md](docs/shared/font-loading.md) describes the whole font pipeline.
 
+### Copying slide elements
+
+Nothing is sent over the network by Copy or Paste. Copy writes to the clipboard of the operating
+system, which other programs on the device, and pages that you let read it, can read. Clipboard
+history or a clipboard shared between devices, where the operating system has one switched on, can
+keep or pass on what is written.
+
+- Copied slide elements put their text (plain, HTML and RTF) and a picture of them there, for other
+  applications. A random id in the HTML lets the viewer tell its own copy from a newer one.
+- In browsers with web custom clipboard formats (Chrome and Edge), and unless the host sets
+  `disabledFeatures: ['copyBetweenWindows']`, the elements themselves go there too, as
+  `web application/x-pptx-viewer-elements+json`, so that a viewer in another window or tab can paste
+  them as they are. That is on by default. It holds what the elements hold, also what is not shown:
+  their alternative text, their web and mail links, and for a chart its whole workbook with every
+  sheet of it.
+- The name, path and properties of the presentation are not in it. The parts of an element get neutral
+  names, a workbook loses its author, title and other properties and the folder it was saved in, and a
+  picture loses the text, camera and location data stored in its file. When an element still names a
+  folder or a file on a device, links to anything but a web or mail address, or holds a workbook that
+  refers to other files, a clip or an embedded object, the format stays empty and other windows get the
+  text or the picture.
+- A paste reads the clipboard when that holds such elements, or when the Paste button needs it; the
+  browser can ask the person first. What is read is checked like the content of a shared session, and
+  names no address that would be loaded.
+- Viewers of one site tell each other over a `BroadcastChannel` that something was copied, without
+  saying what. Nothing is stored on the device for this.
+
 ### Linked external content
 
 A deck can link (rather than embed) pictures, shape fills, picture bullets, 3D model posters,

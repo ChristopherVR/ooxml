@@ -53,6 +53,7 @@ export function useSlideCanvasImagePaste(input: Input): void {
 			...(input.imagePaste.insertTextBox && {
 				insertTextBox: (element) => latest.current.imagePaste?.insertTextBox?.(element),
 			}),
+			elementPaste: () => latest.current.imagePaste?.elementPaste?.(),
 		});
 	}, [input.imagePaste, input.zoom.canvasViewportRef, eligible, slideId]);
 	// Paste inside the inline text editor: formatted runs from text/html, else plain text.

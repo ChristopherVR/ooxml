@@ -8,6 +8,8 @@
  *  - switching off `comments` removes the Add Comment menu entry;
  *  - switching off `presentMode` removes the Slide Show tab;
  *  - switching off `editPoints` removes the Edit Points menu entry;
+ *  - switching off `copyBetweenWindows` keeps copied elements in the page: other windows get their
+ *    text and picture;
  *  - hiding a dialog removes every entry point that opens it (toolbar button,
  *    File tab page, action card);
  *  - hiding every export format removes the Export page and button;
@@ -292,6 +294,13 @@ export function isFeatureEnabled(
 ): boolean {
 	return !resolved.disabledFeatures.has(feature);
 }
+
+/**
+ * Whether copied elements go to other windows and come from them. A headless editor, which has no
+ * customisation, gives its host no way to say no: it keeps them to itself.
+ */
+export const isCopyBetweenWindowsAllowed = (resolved: ResolvedCustomization | undefined): boolean =>
+	resolved !== undefined && isFeatureEnabled(resolved, 'copyBetweenWindows');
 
 /** True unless the host removed this dialog (directly, or via a feature). */
 export function isDialogAvailable(

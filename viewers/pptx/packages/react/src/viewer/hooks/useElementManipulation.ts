@@ -43,8 +43,15 @@ export function useElementManipulation(
 		onSaveElementAsPicture,
 	} = input;
 
-	const { handleCopy, handleCut, handlePaste, handleDuplicate, duplicateElements, handleDelete } =
-		useClipboardHandlers(input);
+	const {
+		handleCopy,
+		handleCut,
+		handlePaste,
+		pasteReceived,
+		handleDuplicate,
+		duplicateElements,
+		handleDelete,
+	} = useClipboardHandlers(input);
 
 	const {
 		handleGroupElements,
@@ -139,6 +146,7 @@ export function useElementManipulation(
 		handleCopy,
 		handleCut,
 		handlePaste,
+		pasteReceived,
 		handleDuplicate,
 		duplicateElements,
 		handleGroupElements,

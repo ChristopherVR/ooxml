@@ -45,6 +45,8 @@ const sources = new WeakMap<PptxElement, CopyOrigin>();
 interface CopyOrigin {
 	readonly source: ElementCopySource;
 	readonly tableStyles: ParsedTableStyleMap | undefined;
+	/** What stayed behind before the elements came here. */
+	readonly leftOut?: readonly LeftOutReason[];
 }
 
 /**
@@ -58,6 +60,19 @@ export function noteCopySource(
 ): void {
 	const source = deck?.copySource?.();
 	if (source) for (const element of elements) sources.set(element, { source, tableStyles });
+}
+
+/** The file that `element`, of a copy, is from. */
+export const copySourceOf = (element: PptxElement): ElementCopySource | undefined =>
+	sources.get(element)?.source;
+
+/** Remember that `elements` came from another window, where `leftOut` stayed behind. */
+export function noteTransfer(
+	elements: readonly PptxElement[],
+	source: ElementCopySource,
+	leftOut: readonly LeftOutReason[],
+): void {
+	for (const element of elements) sources.set(element, { source, tableStyles: undefined, leftOut });
 }
 
 const LEFT_OUT_KEYS: Readonly<Record<LeftOutReason, string>> = {
@@ -244,7 +259,7 @@ export async function pasteCopiedElements(
 	const { elements: own, leftOut, tableStyles } = adopted;
 	if (!adoption.told) {
 		adoption.told = true;
-		const toast = pasteLeftOutToast(leftOut);
+		const toast = pasteLeftOutToast([...(origin.leftOut ?? []), ...leftOut]);
 		if (toast) host.notify(toast);
 		if (tableStyles) {
 			host.setTableStyles?.({ ...host.tableStyles?.(), ...tableStyles });

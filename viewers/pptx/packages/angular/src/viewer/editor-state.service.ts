@@ -114,6 +114,8 @@ export interface EditorPasteHost {
 	slideIndex(): number;
 	/** The element whose paste events the slide listens to, if it does. */
 	root?(): HTMLElement | undefined;
+	/** Whether copied elements also go to viewers in other windows, and come from there. */
+	betweenWindows?(): boolean;
 }
 
 @Injectable()
@@ -973,6 +975,7 @@ export class EditorStateService {
 		// Other applications get a picture of the selection and its text (best effort).
 		void copyElementsToSystemClipboard({
 			elements: this.clipboard,
+			betweenWindows: this.pasteHost?.betweenWindows?.() === true,
 			rasterize: (node) => renderElementPngDataUrl(node, 2).catch(() => null),
 		});
 	}
@@ -996,6 +999,21 @@ export class EditorStateService {
 		if (!isTaken) {
 			pasteOwn();
 		}
+	}
+
+	/** Put elements that were copied in another window on the clipboard, and paste them. */
+	pasteReceived(slideIndex: number, elements: readonly PptxElement[]): void {
+		this.clipboard = elements;
+		this.hasClipboard.set(true);
+		this.pasteWithFormat(slideIndex, 'keep-source-formatting');
+	}
+
+	/** Paste what another window copied, while the host allows it. */
+	elementPaste(): ((elements: readonly PptxElement[]) => void) | undefined {
+		const viewer = this.pasteHost;
+		return viewer?.betweenWindows?.()
+			? (elements) => this.pasteReceived(viewer.slideIndex(), elements)
+			: undefined;
 	}
 
 	/**
