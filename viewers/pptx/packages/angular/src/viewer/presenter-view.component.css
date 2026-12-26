@@ -122,7 +122,7 @@
 
 .pptx-ng-presenter-iconbtn:hover {
 	background: var(--pptx-secondary, rgba(255, 255, 255, 0.1));
-	color: #fff;
+	color: var(--pptx-secondary-foreground, #fff);
 }
 
 .pptx-ng-presenter-iconbtn:disabled {
@@ -176,7 +176,7 @@
 	background: var(--pptx-muted, rgba(255, 255, 255, 0.04));
 	font-size: 0.75rem;
 	font-style: italic;
-	color: rgba(255, 255, 255, 0.5);
+	color: var(--pptx-muted-foreground, rgba(255, 255, 255, 0.55));
 }
 
 .pptx-ng-presenter-notes {
@@ -224,7 +224,7 @@
 
 .pptx-ng-presenter-notes-empty {
 	font-style: italic;
-	color: rgba(255, 255, 255, 0.5);
+	color: var(--pptx-muted-foreground, rgba(255, 255, 255, 0.55));
 }
 
 .pptx-ng-presenter-progress {
@@ -246,5 +246,5 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	color: rgba(255, 255, 255, 0.6);
+	color: var(--pptx-muted-foreground, rgba(255, 255, 255, 0.55));
 }

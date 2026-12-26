@@ -154,7 +154,7 @@ Los subtítulos en directo usan el reconocimiento de voz del navegador, que en a
 const customization = { captions: { enabled: false } };
 ```
 
-Ensayar con el Entrenador mide el sonido del micrófono en el dispositivo. Solo reconoce palabras cuando el navegador lo hace en el dispositivo; con `speech` lo hace su propio servicio. El cuadro de diálogo previo al ensayo nombra el servicio, que recibe el sonido solo cuando la persona lo ha marcado:
+Ensayar con Coach mide el sonido del micrófono en el dispositivo. Solo reconoce palabras cuando el navegador lo hace en el dispositivo; con `speech` lo hace su propio servicio. El cuadro de diálogo previo al ensayo nombra el servicio, que recibe el sonido solo cuando la persona lo ha marcado:
 
 ```ts
 const customization: ViewerCustomization = {

@@ -154,7 +154,7 @@ const customization: ViewerCustomization = {
 const customization = { captions: { enabled: false } };
 ```
 
-“使用教练排练”在设备上测量麦克风的声音。只有浏览器能在设备上识别语音时才会识别词语；设置 `speech` 后由你自己的服务识别。排练前的对话框会显示该服务的名称，只有用户勾选后它才会收到声音：
+“和教练一起排练”在设备上测量麦克风的声音。只有浏览器能在设备上识别语音时才会识别词语；设置 `speech` 后由你自己的服务识别。排练前的对话框会显示该服务的名称，只有用户勾选后它才会收到声音：
 
 ```ts
 const customization: ViewerCustomization = {

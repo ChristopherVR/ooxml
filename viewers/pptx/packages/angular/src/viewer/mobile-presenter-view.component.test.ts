@@ -69,6 +69,18 @@ describe('the elapsed time and navigation of both consoles', () => {
 		);
 	});
 
+	it('writes on the themed rail in a colour of the theme', () => {
+		const css = readFileSync(join(folder, 'presenter-view.component.css'), 'utf-8');
+		for (const name of ['next-empty', 'notes-empty', 'empty']) {
+			expect(css).toMatch(
+				new RegExp(
+					`\\.pptx-ng-presenter-${name} \\{[^}]*\\tcolor: var\\(--pptx-muted-foreground`,
+					'u',
+				),
+			);
+		}
+	});
+
 	it('keeps the navigation rows unselectable for quick presses', () => {
 		expect(readFileSync(join(folder, 'presenter-view.component.css'), 'utf-8')).toMatch(
 			/\.pptx-ng-presenter-nav \{[^}]*user-select: none/u,
