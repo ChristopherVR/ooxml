@@ -4,7 +4,7 @@
 
 import type { PdfFontSet, PdfVectorPage } from '../pdf/write/index';
 import { withoutBidiControls } from '../text/bidi-scan';
-import { directedPdfText, needsDirectedText } from './directed-text';
+import { directedPdfText, needsDirectedText } from '../pdf/directed-text';
 import { cutSlice, type Op, type Run, type Slice } from './layout-ops';
 import type { EmailPdfOptions } from './pdf-export';
 import { paintBackdrop, paintBorder, paintDrawing } from './pdf-paint';

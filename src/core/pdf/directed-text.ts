@@ -2,12 +2,18 @@
 // Arabic letters in their joined forms, the glyphs of a right-to-left run from its last character
 // to its first, and brackets mirrored. Ordinary text goes through the writer's `staticPdfText`.
 
-import type { PdfEmbeddedFont, PdfFontSet, PdfVectorPage } from '../pdf/write/index';
 import { arabicForms, hasArabicLetters, type ArabicForm } from '../text/arabic-joining';
 import { visualBidiText } from '../text/bidi';
 import { withoutBidiControls } from '../text/bidi-scan';
 import { arabicGlyphs } from '../text/truetype/arabic-glyphs';
-import type { PdfWriter } from './pdf-flow';
+import type { PdfEmbeddedFont, PdfFontSet } from './write/pdf-embedded-font';
+import type { PdfVectorPage } from './write/pdf-vector';
+
+/** What is needed of the writer, which the caller may load on demand. */
+type PdfWriter = Pick<
+	typeof import('./write/pdf-fonts'),
+	'encodeWinAnsi' | 'pdfBaseFont' | 'pdfTextWidth'
+>;
 
 interface DirectedStyle {
 	family: string;

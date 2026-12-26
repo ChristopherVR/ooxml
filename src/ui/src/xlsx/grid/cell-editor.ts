@@ -4,10 +4,13 @@
 import {
 	cellInputText,
 	correctCellInput,
+	effectiveStyleId,
 	formatAddress,
 	formulaFromR1C1,
 	mergeAt,
 	parseCellInput,
+	readsRightToLeft,
+	styleAt,
 	translateFormula,
 	type CellAddress,
 	type CellRange,
@@ -311,9 +314,23 @@ export class CellEditor implements EditDriver {
 		const widest = Math.max(...lines.map((line) => view.measurer.measure(line, font)));
 		const lineH = Math.ceil((cell?.font.sizePx ?? 14.67) * (zoom / 100) * 1.25);
 		const lead = g.side(box.x, box.w);
-		const w = Math.min(Math.max(box.w + 1, widest + 12), Math.max(box.w + 1, g.width - lead - 2));
+		const rtl = this.#readsRightToLeft(state.text, at);
+		this.field.root.dir = rtl ? 'rtl' : 'ltr';
+		// Text read right to left starts at the right edge of its cell, whichever way the columns run.
+		const leftwards = rtl && !view.metrics.rightToLeft;
+		const room = leftwards ? box.x + box.w - g.headerW : g.width - lead - 2;
+		const w = Math.min(Math.max(box.w + 1, widest + 12), Math.max(box.w + 1, room));
 		const hgt = Math.max(box.h + 1, lines.length * lineH + 4);
-		place(this.host, g.side(lead - 1, w), box.y - 1, w, hgt);
+		const x = leftwards ? box.x + box.w - w : g.side(lead - 1, w);
+		place(this.host, x, box.y - 1, w, hgt);
+	}
+
+	#readsRightToLeft(text: string, { row, col }: CellAddress): boolean {
+		const workbook = this.#view.ctx.workbook();
+		const sheet = this.#view.sheet();
+		if (!workbook || !sheet || isFormulaText(text)) return false;
+		const { alignment } = styleAt(workbook, effectiveStyleId(sheet, row, col));
+		return readsRightToLeft(text, alignment?.readingOrder);
 	}
 
 	describe(): string {

@@ -10,7 +10,8 @@ buttons, the fill handle and the cell editor follow. The arrow keys move the way
 Layout > Sheet Right-to-Left turns a sheet round, with undo and for everyone in a shared workbook.
 
 Page Layout view, Print Preview, printing and the PDF start each page with its first column at the
-right margin.
+right margin. Hebrew and Arabic text starts at the right of its cell, on any sheet, unless Format
+Cells > Alignment > Text direction says otherwise.
 
 ![A right-to-left sheet with a frozen column](../assets/excel-right-to-left-sheet.webp)
 

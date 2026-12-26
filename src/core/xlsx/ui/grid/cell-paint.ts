@@ -76,9 +76,9 @@ export function diagonalSvg(b: BordersView, w: number, h: number): string | unde
 	return `<svg xmlns="http://www.w3.org/2000/svg" width="${Number(w)}" height="${Number(h)}" viewBox="0 0 ${Number(w)} ${Number(h)}">${body}</svg>`;
 }
 
-/** CSS flex alignment for the text box. */
-export function justify(hAlign: string): string {
-	if (hAlign === 'right') return 'flex-end';
+/** CSS flex alignment for the text box; `rtl` when the text is read right to left. */
+export function justify(hAlign: string, rtl?: boolean): string {
+	if (hAlign === 'right' || (rtl && (hAlign === 'justify' || hAlign === 'fill'))) return 'flex-end';
 	if (hAlign === 'center' || hAlign === 'centerContinuous' || hAlign === 'distributed')
 		return 'center';
 	return 'flex-start';

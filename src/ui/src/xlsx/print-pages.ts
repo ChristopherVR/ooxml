@@ -54,7 +54,7 @@ export function pageTable(
 					const view = rtl ? { ...cell, borders: mirroredBorders(cell.borders) } : cell;
 					let css = cellCss(view);
 					// Only the columns run the other way, not the text in them.
-					if (rtl) css += ';direction:ltr';
+					if (rtl && !view.rtl) css += ';direction:ltr';
 					if (gridLines)
 						for (const side of ['top', 'right', 'bottom', 'left'] as const)
 							if (!view.borders[side]) css += `;border-${side}:1px solid #d9d9d9`;

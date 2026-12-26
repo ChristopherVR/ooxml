@@ -8,10 +8,12 @@ import {
 } from '../../pdf/write';
 import type { PixelBox } from '../layout/anchors';
 import type { BordersView, CellView, DataBarView, EdgeView, FontView } from '../layout/types';
+import { alignsRight } from '../layout/reading-order';
 import { printWrap } from '../layout/wrap-fit';
 import { fitGeneral, formatGeneral } from '../numfmt/general';
 import { isEastAsianLetter } from '../../text/east-asian';
 import { calcBorderWidth, CALC_CELL_PADDING, CALC_PRINT_UNIT } from './calc-print';
+import { cellTextWidth, directedLines, isDirected } from './directed-lines';
 import { paintCalcDataBarGradient } from './paint-data-bar-gradient';
 import { paintCellGradient, paintCellPattern } from './paint-cell-fill';
 import { paintCalcSparkline } from './paint-sparkline';
@@ -304,11 +306,14 @@ export function paintCellText(
 				),
 			}))
 		: undefined;
+	const directed = !calcProfile && isDirected(view);
 	const richWidth = rich?.reduce((width, { layout }) => width + layout.width, 0);
 	const measure = (text: string) =>
 		text === view.text && richWidth !== undefined
 			? richWidth
-			: staticPdfText(text, style, fonts).width;
+			: directed
+				? cellTextWidth(text, style, fonts)
+				: staticPdfText(text, style, fonts).width;
 	if (view.shrink && !view.wrap) {
 		const fullWidth = measure(view.text);
 		if (fullWidth > available) style.size = Math.max(1, (style.size * available) / fullWidth);
@@ -456,6 +461,7 @@ export function paintCellText(
 		const bottomPad = deviceScale === 1 ? CALC_CELL_PADDING : 34 * CALC_PRINT_UNIT;
 		firstBaseline = y + h - bottomPad - descent - (lines.length - 1) * lineHeight;
 	}
+	const layoutLine = directed ? directedLines(source, view.rtl, fonts) : undefined;
 	const ink = parseColor(font.color);
 	const spill = spillBounds?.(
 		lines.reduce((widest, line) => Math.max(widest, measure(line)), 0) +
@@ -512,7 +518,9 @@ export function paintCellText(
 				}
 			}
 		}
-		const text = rich ? undefined : staticPdfText(content, paintStyle, fonts);
+		const text = rich
+			? undefined
+			: (layoutLine?.(content, paintStyle) ?? staticPdfText(content, paintStyle, fonts));
 		const width = text?.width ?? richWidth ?? 0;
 		// Calc measures alignment at the unrounded font size before painting on the device grid.
 		const alignmentWidth =
@@ -520,7 +528,7 @@ export function paintCellText(
 		const centered = view.hAlign === 'center' || view.hAlign === 'centerContinuous';
 		const left = centered
 			? (w - (scaledPrintFont ? alignmentWidth + CALC_PRINT_UNIT : width)) / 2
-			: view.hAlign === 'right'
+			: alignsRight(view)
 				? w -
 					padding -
 					view.indentPx -

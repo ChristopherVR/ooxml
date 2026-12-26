@@ -1,4 +1,4 @@
-import { workbookFontFamily, type CellView, type EdgeView } from 'ooxml-core/xlsx';
+import { alignsRight, workbookFontFamily, type CellView, type EdgeView } from 'ooxml-core/xlsx';
 export const escapeHtml = (text: string) =>
 	text.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 
@@ -26,7 +26,11 @@ export function cellCss(view: CellView): string {
 		Boolean,
 	);
 	if (lines.length) parts.push(`text-decoration:${lines.join(' ')}`);
-	if (view.indentPx) parts.push(`padding-left:${view.indentPx + 2}px`);
+	if (view.rtl) parts.push('direction:rtl');
+	if (view.indentPx)
+		parts.push(
+			`padding-${view.rtl && alignsRight(view) ? 'right' : 'left'}:${view.indentPx + 2}px`,
+		);
 	const fill = view.fill;
 	if (fill && 'background' in fill) parts.push(`background:${fill.background}`);
 	else if (fill && 'gradient' in fill) parts.push(`background:${fill.gradient}`);

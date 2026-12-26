@@ -6,7 +6,11 @@
 import { parseColor, staticPdfText, type PdfFontSet, type PdfVectorPage } from '../../pdf/write';
 import type { PixelBox } from '../layout/anchors';
 import type { CellView, FontView } from '../layout/types';
+import { alignsRight } from '../layout/reading-order';
 import { digitPixels, printWrapWidth } from '../layout/wrap-fit';
+import { pdfTextPiece } from '../../pdf/bidi-text';
+import { visualPieces } from '../../text/bidi-runs';
+import { cellLevels, cellTextWidth, isDirected } from './directed-lines';
 import { paintTextDecoration } from './paint-text-decoration';
 import { printLinePoints } from './print-line-height';
 import { richOrientation, stackedRichRuns } from './rich-text-orientation';
@@ -45,6 +49,8 @@ export interface RichLine {
 interface Fragment {
 	run: number;
 	text: string;
+	/** Where it starts in the text of all runs. */
+	at: number;
 }
 
 type Run = NonNullable<CellView['rich']>[number];
@@ -69,17 +75,27 @@ export function layoutRichLines(
 	wrap: boolean,
 	fonts: PdfFontSet,
 	scale = 1,
+	rtl?: boolean,
 ): RichLine[] {
-	const measure = (run: number, text: string): Layout => {
+	const source = runs.map(({ text }) => text).join('');
+	const levels = isDirected({ text: source, ...(rtl && { rtl }) })
+		? cellLevels(source, rtl)
+		: undefined;
+	const styleOf = (run: number) => {
 		const { font } = runs[run]!;
-		return staticPdfText(
-			text,
-			{ family: font.family, size: runSize(font, scale), bold: font.bold, italic: font.italic },
-			fonts,
-		);
+		return {
+			family: font.family,
+			size: runSize(font, scale),
+			bold: font.bold,
+			italic: font.italic,
+		};
 	};
+	const measure = (run: number, text: string): number =>
+		levels
+			? cellTextWidth(text, styleOf(run), fonts)
+			: staticPdfText(text, styleOf(run), fonts).width;
 	const width = (fragments: readonly Fragment[]) =>
-		fragments.reduce((sum, { run, text }) => sum + measure(run, text).width, 0);
+		fragments.reduce((sum, { run, text }) => sum + measure(run, text), 0);
 	// Paragraphs of words; a word is the fragments up to and including its trailing spaces.
 	const paragraphs: Fragment[][][] = [[]];
 	let word: Fragment[] = [];
@@ -90,8 +106,11 @@ export function layoutRichLines(
 		spaced = false;
 	};
 	let previousCR = false;
+	let start = 0;
 	for (const [run, { text }] of runs.entries()) {
-		for (const token of text.match(/\r\n|\r|\n|[^\S\r\n]+|[^\s]+/gu) ?? []) {
+		const from = start;
+		start += text.length;
+		for (const { 0: token, index } of text.matchAll(/\r\n|\r|\n|[^\S\r\n]+|[^\s]+/gu)) {
 			// A font change can split the two halves of a single paragraph break.
 			const splitBreak = previousCR && token === '\n';
 			previousCR = token === '\r';
@@ -103,7 +122,7 @@ export function layoutRichLines(
 			}
 			const space = /^\s/u.test(token);
 			if (!space && spaced) endWord();
-			word.push({ run, text: token });
+			word.push({ run, text: token, at: from + index });
 			spaced ||= space;
 		}
 	}
@@ -131,14 +150,16 @@ export function layoutRichLines(
 				continue;
 			}
 			// A word wider than the cell breaks between characters.
-			for (const { run, text } of words) {
+			for (const { run, text, at: from } of words) {
+				let at = from;
 				for (const character of text) {
-					const advance = measure(run, character).width;
+					const advance = measure(run, character);
 					if (line.length && used + advance > available && !/\s/u.test(character)) {
 						push();
 						used = 0;
 					}
-					line.push({ run, text: character });
+					line.push({ run, text: character, at });
+					at += character.length;
 					used += advance;
 				}
 			}
@@ -152,9 +173,14 @@ export function layoutRichLines(
 			if (previous?.run === fragment.run) previous.text += fragment.text;
 			else merged.push({ ...fragment });
 		}
-		const pieces = merged.map(({ run, text }): RichPiece => {
+		const ordered: (Fragment & { rtl?: boolean })[] = levels
+			? visualPieces(merged, levels)
+			: merged;
+		const pieces = ordered.map(({ run, text, rtl }): RichPiece => {
 			const { font } = runs[run]!;
-			const layout = measure(run, text);
+			const layout = levels
+				? pdfTextPiece(text, styleOf(run), fonts, !!rtl)
+				: staticPdfText(text, styleOf(run), fonts);
 			return { text, font, size: runSize(font, scale), shift: runShift(font, scale), layout };
 		});
 		const sizes = (pieces.length ? pieces : [{ font: runs[0]!.font }]).map(
@@ -215,7 +241,7 @@ export function paintRichCellText(
 			)
 		: available;
 	function measure(scale: number) {
-		const lines = layoutRichLines(runs, wrapWidth, wrap, fonts, scale);
+		const lines = layoutRichLines(runs, wrapWidth, wrap, fonts, scale, view.rtl);
 		const pitches = lines.map((line) => linePitch(view.font, line.size));
 		const steps = pitches.map((pitch, index) =>
 			index ? pitches[index - 1]! * (1 - LINE_ASCENT_SHARE) + pitch * LINE_ASCENT_SHARE : 0,
@@ -261,14 +287,14 @@ export function paintRichCellText(
 			x +
 			(centered
 				? (w - line.width) / 2
-				: view.hAlign === 'right'
+				: alignsRight(view)
 					? w - PADDING - view.indentPx - line.width
 					: PADDING + view.indentPx);
 		if (orientation)
 			pen =
 				centered || view.verticalText
 					? -line.width / 2
-					: view.hAlign === 'right'
+					: alignsRight(view)
 						? widest / 2 - line.width
 						: -widest / 2;
 		for (const { layout, font, size, shift } of line.pieces) {

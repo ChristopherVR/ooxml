@@ -1,6 +1,6 @@
 // How Excel's printer wraps cell text (#752): shared by the painter and the printed row heights,
 // so a row always holds the lines painted in it.
-import { staticPdfText, type PdfFontSet } from '../../pdf/write';
+import type { PdfFontSet } from '../../pdf/write';
 import type { MeasureText } from '../layout/autofit';
 import { cellFont, fontView } from '../layout/style-view';
 import type { FontView } from '../layout/types';
@@ -13,12 +13,13 @@ import {
 	type PrintWrap,
 } from '../layout/wrap-fit';
 import type { Workbook } from '../model';
+import { cellTextWidth } from './directed-lines';
 
 /** Measures text in CSS pixels with the faces that paint it. */
 export const pdfMeasure =
 	(fonts: PdfFontSet): MeasureText =>
 	(text, { family, sizePx: size, bold, italic }) =>
-		staticPdfText(text, { family, size, bold, italic }, fonts).width;
+		cellTextWidth(text, { family, size, bold, italic }, fonts);
 
 /** Excel's printed indent per level, in printer pixels: three of the Normal font's spaces. */
 export function printIndentUnit(workbook: Workbook, fonts: PdfFontSet): number {

@@ -1,6 +1,7 @@
 /** Text in drawing order, for the invisible layer (`pdf-svg-text-layer.ts`), its only user. */
-import { bidiVisualOrder, visualBidiText } from '../../text/bidi';
+import { visualBidiText } from '../../text/bidi';
 import { bidiLevels, firstStrongDirection } from '../../text/bidi-levels';
+import { visualPieces } from '../../text/bidi-runs';
 import { needsBidi, withoutBidiControls } from '../../text/bidi-scan';
 
 /** Characters that PDF/A does not let a font map back to: a byte order mark and noncharacters. */
@@ -14,13 +15,7 @@ export function visualText(source: string): string {
 	const text = withoutBidiControls(source.replace(UNMAPPED, ''));
 	if (!needsBidi(text)) return text;
 	const levels = bidiLevels(text, firstStrongDirection(text) ?? 'ltr');
-	const parts: { level: number; text: string }[] = [];
-	for (let index = 0; index < text.length; index++) {
-		const last = parts.at(-1);
-		if (last?.level === levels[index]) last!.text += text[index];
-		else parts.push({ level: levels[index]!, text: text[index]! });
-	}
-	return bidiVisualOrder(parts.map((part) => part.level))
-		.map((index) => visualBidiText(parts[index]!.text, parts[index]!.level % 2 ? 'rtl' : 'ltr'))
+	return visualPieces([{ text, at: 0 }], levels)
+		.map((piece) => visualBidiText(piece.text, piece.rtl ? 'rtl' : 'ltr'))
 		.join('');
 }

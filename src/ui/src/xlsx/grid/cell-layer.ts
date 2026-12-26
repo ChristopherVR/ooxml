@@ -10,6 +10,7 @@ import type {
 	FontView,
 	IconView,
 } from 'ooxml-core/xlsx';
+import { alignsRight } from 'ooxml-core/xlsx';
 import { pictureUrl } from 'ooxml-core/opc';
 import { createIconSvg } from '../../icons';
 import {
@@ -120,6 +121,7 @@ function sameView(a: CellView, b: CellView): boolean {
 		a.text !== b.text ||
 		a.title !== b.title ||
 		a.hAlign !== b.hAlign ||
+		a.rtl !== b.rtl ||
 		a.vAlign !== b.vAlign ||
 		a.wrap !== b.wrap ||
 		a.shrink !== b.shrink ||
@@ -266,18 +268,21 @@ function paintText(
 	// Rich runs carry their own decoration; a box decoration would underline every run.
 	const rich = !!view.rich?.length && item.text === view.text;
 	style.textDecoration = rich ? 'none' : textDecoration(font);
-	style.justifyContent = justify(view.hAlign);
+	style.justifyContent = justify(view.hAlign, view.rtl);
 	style.alignItems = alignItems(view.vAlign);
 	style.textAlign = textAlign(view.hAlign);
 	style.whiteSpace = view.wrap ? 'pre-wrap' : 'pre';
 	const pad = Math.max(1, Math.round(2 * (zoom / 100)));
 	const indent = pad + view.indentPx * (zoom / 100);
-	style.paddingLeft = `${view.hAlign === 'left' || view.hAlign === 'distributed' ? indent : pad}px`;
-	style.paddingRight = `${view.hAlign === 'right' ? indent : pad}px`;
+	const right = alignsRight(view);
+	style.paddingLeft = `${!right && (view.hAlign === 'left' || view.hAlign === 'distributed') ? indent : pad}px`;
+	style.paddingRight = `${right ? indent : pad}px`;
 	box.classList.toggle('xg-wrap', view.wrap);
 	box.classList.toggle('xg-vert', Boolean(view.verticalText));
 	box.classList.toggle('xg-over', item.overflowing);
 	const span = h(doc, 'span', 'xg-tx');
+	// On the text only: the box would put its flex start on the other side.
+	if (view.rtl && !view.verticalText) span.style.direction = 'rtl';
 	if (view.rotation) span.style.transform = `rotate(${-view.rotation}deg)`;
 	if (font.vertAlign) span.style.verticalAlign = font.vertAlign === 'super' ? 'super' : 'sub';
 	if (rich) {

@@ -2,6 +2,7 @@ import { rotateDelta } from '../../geometry/element-transform';
 import type { PdfVectorPage } from '../../pdf/write';
 import { graphemeSegmenter } from '../../text/graphemes';
 import type { PixelBox } from '../layout/anchors';
+import { alignsRight } from '../layout/reading-order';
 import type { CellView } from '../layout/types';
 
 /** Insert breaks at grapheme boundaries in the whole string, not at every
@@ -51,7 +52,7 @@ export function richOrientation(view: CellView, box: PixelBox, padding: number) 
 		position(page: PdfVectorPage, width: number, depth: number) {
 			const w = cos * width + sin * depth;
 			const h = sin * width + cos * depth;
-			const left = centered ? (box.w - w) / 2 : view.hAlign === 'right' ? box.w - inset - w : inset;
+			const left = centered ? (box.w - w) / 2 : alignsRight(view) ? box.w - inset - w : inset;
 			const top =
 				view.vAlign === 'center' ? (box.h - h) / 2 : view.vAlign === 'bottom' ? box.h - h - 1 : 1;
 			page.concat([c, s, -s, c, box.x + left + w / 2, box.y + top + h / 2]);

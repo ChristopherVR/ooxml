@@ -1,11 +1,12 @@
 // Text that overflows into empty cells prints where Excel prints it: past the last used column,
 // which widens the printed range, and on the next page when it crosses a page edge.
-import { staticPdfText, type PdfFontSet } from '../../pdf/write';
+import type { PdfFontSet } from '../../pdf/write';
 import type { PixelBox } from '../layout/anchors';
 import type { CellView } from '../layout/types';
 import type { GridMetrics } from '../layout/metrics';
 import { overflowExtent } from '../layout/sheet-queries';
 import type { Worksheet } from '../model';
+import { cellTextWidth } from './directed-lines';
 
 /** The cell padding `paintCellText` leaves before a single line. */
 const TEXT_PADDING = 3;
@@ -25,7 +26,7 @@ const CONTROL_CHARACTERS = new RegExp(
 export function overflowTextWidth(view: CellView, fonts: PdfFontSet): number {
 	const { family, sizePx: size, bold, italic } = view.font;
 	const text = view.text.replace(CONTROL_CHARACTERS, '');
-	const width = staticPdfText(text, { family, size, bold, italic }, fonts).width;
+	const width = cellTextWidth(text, { family, size, bold, italic }, fonts);
 	return view.hAlign === 'center' || view.hAlign === 'centerContinuous'
 		? width + TEXT_PADDING
 		: width + TEXT_PADDING + view.indentPx;
