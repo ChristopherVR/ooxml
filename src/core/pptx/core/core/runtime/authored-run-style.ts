@@ -35,13 +35,18 @@ const differs = (left: unknown, right: unknown): boolean =>
 		: left !== right;
 
 /**
+ * Whether the segment is a run of the text. The separator of two paragraphs, which an editor gives
+ * the style of a run near it, and the bullet or number shown before a paragraph are not.
+ */
+export const isTextRun = (segment: TextSegment): boolean =>
+	!/^\n*$/u.test(segment.text ?? '') && !isRenderedBulletMarker(segment);
+
+/**
  * Whether an editor gave the run this property: it is not what the file said, or, for a run that
  * came from no file, it is there at all.
  */
 export function isOwnRunProperty(segment: TextSegment, key: keyof TextStyle): boolean {
-	// Neither is a run of the text: the separator of two paragraphs, which an editor gives the style
-	// of a run near it, and the bullet or number shown before a paragraph.
-	if (/^\n*$/u.test(segment.text ?? '') || isRenderedBulletMarker(segment)) return false;
+	if (!isTextRun(segment)) return false;
 	const { style } = segment;
 	const baseline = style?.inheritedRunStyle;
 	if (!style || (baseline && !style.authoredRunStyle)) return false;

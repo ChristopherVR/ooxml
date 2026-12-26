@@ -1,5 +1,5 @@
 import type { TextStyle, TextSegment } from '../../types';
-import { isOwnRunProperty } from './authored-run-style';
+import { isOwnRunProperty, isTextRun } from './authored-run-style';
 
 /**
  * Determine which style keys are uniform across all segments and apply parent
@@ -47,14 +47,15 @@ export function computeUniformSegmentOverrides(
 		if (baseline && !elementEdited) {
 			return;
 		}
-		// When the box itself was not explicitly edited, a run that was formatted itself
-		// keeps its own property. When a host explicitly changes `textStyle` on a box whose
-		// runs all look alike, the uniform edit applies even if some runs were formatted by hand.
+		// A run that was formatted itself keeps its own property. An explicit edit of the box still
+		// reaches runs that all look alike when only some of them were formatted by hand, but not
+		// when every word was: that format is what the slide shows.
+		const isOwn = (segment: TextSegment) => isOwnRunProperty(segment, styleKey);
+		const runs = textSegments.filter(isTextRun);
 		if (
-			!elementEdited &&
 			styleKey !== 'align' &&
 			styleKey !== 'rtl' &&
-			textSegments.some((segment) => isOwnRunProperty(segment, styleKey))
+			(elementEdited ? runs.length > 0 && runs.every(isOwn) : runs.some(isOwn))
 		) {
 			return;
 		}

@@ -817,6 +817,21 @@ describe('computeUniformSegmentOverrides', () => {
 		expect(computeUniformSegmentOverrides(style, segments)).toStrictEqual({ bold: true });
 	});
 
+	it('keeps a format that every word was given over an edit of the box', () => {
+		const style: TextStyle = {
+			color: '#00AA00',
+			inheritedRunStyle: { color: '#000000' },
+			authoredRunStyle: {},
+		};
+		const red = { ...loaded({ color: '#000000' }), color: '#C00000' };
+		const segments: TextSegment[] = [
+			{ text: 'a', style: red },
+			{ text: '\n', style: { color: '#C00000' }, isParagraphBreak: true },
+			{ text: 'b', style: red },
+		];
+		expect(computeUniformSegmentOverrides(style, segments)).toStrictEqual({});
+	});
+
 	it('still preserves mixed runs after an actual parsed element-level edit', () => {
 		const style: TextStyle = {
 			fontSize: 32,
