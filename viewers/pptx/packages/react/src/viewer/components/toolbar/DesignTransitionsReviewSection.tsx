@@ -7,6 +7,7 @@ import {
 import React from 'react';
 import { LuPalette, LuType } from 'react-icons/lu';
 
+import { useDesignerCommand } from '../../hooks/useDesigner';
 import { useTranslation } from '../../i18n/use-translation';
 import { RibbonGallery } from './RibbonGallery';
 import { WebRibbonCommand, WebRibbonGroup } from './WebRibbonControls';
@@ -25,7 +26,9 @@ export interface DesignSectionProps {
 
 export function DesignSection(p: DesignSectionProps): React.ReactElement {
 	const { t } = useTranslation();
+	const designer = useDesignerCommand();
 	const actions = {
+		'design.designer.designIdeas': designer.toggle,
 		'design.themes.browseThemes': p.onToggleThemeGallery,
 		'design.themes.editTheme': p.onToggleThemeEditor,
 		'design.customize.slideSize': p.onOpenSlideSize ?? p.onOpenDocumentProperties,
@@ -35,6 +38,7 @@ export function DesignSection(p: DesignSectionProps): React.ReactElement {
 		editable: p.canEdit,
 		galleryOpen: p.isThemeGalleryOpen,
 		editorOpen: p.isThemeEditorOpen,
+		designerOpen: designer.isOpen,
 		backgroundOpen: p.isInspectorPaneOpen,
 		hasSlideSize: Boolean(actions['design.customize.slideSize']),
 		hasBackground: Boolean(p.onToggleInspector),

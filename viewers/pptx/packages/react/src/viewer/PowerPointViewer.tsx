@@ -185,6 +185,7 @@ import {
 import { useController } from './hooks/useController';
 import { useDeckStyleHost } from './hooks/useDeckStyleHost';
 import { useDerivedSlideState } from './hooks/useDerivedSlideState';
+import { DesignerProvider, useDesigner } from './hooks/useDesigner';
 import { useEditorHistory } from './hooks/useEditorHistory';
 import { useEditorOperations } from './hooks/useEditorOperations';
 import { useExternalContentConsent } from './hooks/useExternalContentConsent';
@@ -1567,6 +1568,22 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			commit: editorOps.ops.updateElementById,
 			history,
 		});
+		const designer = useDesigner({
+			view: {
+				slide: activeSlide,
+				templates: activeSlide && templateElementsBySlideId[activeSlide.id],
+				slideCount: slides.length,
+				canvasSize,
+				themeColorMap: themeColorMapValue,
+				canEdit: canEdit && mode === 'edit' && !state.editTemplateMode,
+			},
+			rootRef: containerRef,
+			options: customizationResolved.designer,
+			locale: displayLanguage,
+			translate: t,
+			ops: editorOps.ops,
+			markDirty: history.markDirty,
+		});
 		const ribbonGalleries = useRibbonGalleryCommands({
 			deckStyle: galleryDeckStyle,
 			recentColors: state.recentColors,
@@ -2508,7 +2525,12 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 																<RibbonGalleryCommandsContext.Provider value={ribbonGalleries}>
 																	<ChartFormatContext.Provider value={chartFormat}>
 																		<CommentReadContext.Provider value={commentRead}>
-																			{viewerContent}
+																			<DesignerProvider
+																				designer={designer}
+																				activeSlideIndex={activeSlideIndex}
+																			>
+																				{viewerContent}
+																			</DesignerProvider>
 																		</CommentReadContext.Provider>
 																	</ChartFormatContext.Provider>
 																</RibbonGalleryCommandsContext.Provider>
