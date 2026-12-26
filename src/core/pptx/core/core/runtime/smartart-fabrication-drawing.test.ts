@@ -92,6 +92,22 @@ describe('buildFabricatedDrawingXml', () => {
 		expect(xml).toContain('A &amp; &lt;B&gt;');
 	});
 
+	it('writes no text body, not even an empty one, for a shape without words', () => {
+		// Measured: PowerPoint drops the whole drawing when the background of a hierarchy item has one.
+		const box = { shapeType: 'roundRect', x: 0, y: 0, width: 100, height: 50 };
+		const xml = buildFabricatedDrawingXml(
+			[
+				{ ...box, id: 'background', text: '' },
+				{ ...box, id: 'cleared', text: '', textSegments: [{ text: 'old', style: {} }] },
+				{ ...box, id: 'text', text: 'Boss' },
+			],
+			GUIDS,
+		)!;
+		expect(xml.match(/<dsp:txBody>/gu)).toHaveLength(1);
+		expect(xml.match(/<dsp:txXfrm/gu)).toHaveLength(1);
+		expect(xml).toMatch(/modelId="\{33333333[^"]*">(?:(?!<\/dsp:sp>).)*<dsp:txBody>/u);
+	});
+
 	it('defaults missing geometry to rect', () => {
 		const xml = buildFabricatedDrawingXml([{ id: 'x', x: 0, y: 0, width: 10, height: 10 }], GUIDS)!;
 		expect(xml).toContain('prst="rect"');

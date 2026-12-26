@@ -174,6 +174,15 @@ function shapePropsXml(shape: PptxSmartArtDrawingShape): string {
 	return `<dsp:spPr>${xfrm}${geom}${fillXml}${lineXml}${drawingShape3dXml(shape)}</dsp:spPr>`;
 }
 
+/**
+ * Whether the shape shows text. One that does not has no text body, not even an empty one: when the
+ * presentation point of a shape presents no node (the background of a hierarchy item, a line),
+ * PowerPoint answers a body with throwing the whole drawing away and laying the diagram out itself.
+ */
+const hasWords = (shape: PptxSmartArtDrawingShape): boolean =>
+	!shape.connector &&
+	Boolean(shape.text || (shape.text === undefined && shape.textSegments?.some(({ text }) => text)));
+
 function shapeXml(
 	shape: PptxSmartArtDrawingShape,
 	index: number,
@@ -187,7 +196,7 @@ function shapeXml(
 	return (
 		`<dsp:sp modelId="${modelId}">` +
 		`<dsp:nvSpPr><dsp:cNvPr id="0" name=""/><dsp:cNvSpPr/></dsp:nvSpPr>` +
-		`${shapePropsXml(shape)}${styleXml(index, labelColor)}${shape.connector ? '' : drawingTextBodyXml(shape, writeRun) + textTransformXml(shape)}</dsp:sp>`
+		`${shapePropsXml(shape)}${styleXml(index, labelColor)}${hasWords(shape) ? drawingTextBodyXml(shape, writeRun) + textTransformXml(shape) : ''}</dsp:sp>`
 	);
 }
 
