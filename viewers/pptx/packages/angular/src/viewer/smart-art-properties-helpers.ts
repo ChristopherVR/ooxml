@@ -48,9 +48,9 @@ export function currentLayout(data: PptxSmartArtData): SmartArtLayoutType {
 
 export { setSmartArtInspectorColor as setColorScheme };
 
-/** Apply a new style intensity; clears stale drawing shapes for reflow. */
+/** Apply a new style intensity. The shapes stay, so a picture layout keeps its pictures. */
 export function setStyle(data: PptxSmartArtData, style: SmartArtStyle): PptxSmartArtData {
-	return { ...data, style, drawingShapes: undefined };
+	return { ...data, style };
 }
 
 /**

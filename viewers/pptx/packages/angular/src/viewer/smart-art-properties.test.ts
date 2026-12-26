@@ -118,10 +118,19 @@ describe('setColorScheme / setStyle', () => {
 		expect(setStyle(flatData(), 'intense').style).toBe('intense');
 	});
 
-	it('setColorScheme and setStyle clear drawingShapes', () => {
+	it('setColorScheme and setStyle keep the shapes and their pictures', () => {
+		const drawingShapes = [
+			{ id: 's', x: 0, y: 0, width: 10, height: 10, fillImageUrl: 'data:image/png;base64,AA==' },
+		];
+		const data: PptxSmartArtData = { ...flatData(), drawingShapes };
+		expect(setColorScheme(data, 'colorful2').drawingShapes?.[0]?.fillImageUrl).toBeDefined();
+		expect(setStyle(data, 'moderate').drawingShapes).toBe(drawingShapes);
+	});
+
+	it('setColorScheme and setStyle keep shapes that wait for a rebuild marked', () => {
 		const data: PptxSmartArtData = { ...flatData(), drawingShapes: [] };
-		expect(setColorScheme(data, 'colorful2').drawingShapes).toBeUndefined();
-		expect(setStyle(data, 'moderate').drawingShapes).toBeUndefined();
+		expect(setColorScheme(data, 'colorful2').drawingShapes).toEqual([]);
+		expect(setStyle(data, 'moderate').drawingShapes).toEqual([]);
 	});
 });
 

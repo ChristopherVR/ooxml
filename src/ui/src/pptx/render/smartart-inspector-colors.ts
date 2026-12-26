@@ -41,6 +41,6 @@ export function setSmartArtInspectorColor(data: PptxSmartArtData, value: string)
 	const patch =
 		data.colorTransform || data.drawingShapes?.length
 			? smartArtColorPatch(data, PALETTES[scheme], `urn:ooxml-core/colors/${scheme}`)
-			: { drawingShapes: undefined };
+			: {};
 	return { ...data, ...patch, colorScheme: scheme, builtinColorsXml: undefined };
 }
