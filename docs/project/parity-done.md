@@ -666,9 +666,33 @@ An item here works within the scope it describes. It is not a claim of Office pa
 - [x] **P2** The worksheet PDF export prints right-to-left sheets from the right edge in the Excel
       profile: the first column, print titles and row headings at the right margin, the next page
       across with the columns further left, and merges, borders, drawings and overflowing text
-      placed to match (`xlsx/pdf-export/right-to-left.test.ts`). Limits: not measured against
-      Excel's PDF; the Calc profile still prints left to right and says so; the default alignment
-      inside cells is unchanged; browser printing and the on-screen grid are still left to right.
+      placed to match (`xlsx/pdf-export/right-to-left.test.ts`). Limits: the Calc profile still
+      prints left to right and says so.
+
+- [x] **P2** Right-to-left sheets are shown from the right in the grid, Page Layout view, Print
+      Preview and browser print: headings, frozen and split panes, scrolling, selection, fill,
+      resizing, drawings, popups and the cell editor use one mapping
+      (`src/core/xlsx/layout/right-to-left.ts`). Arrow keys move the way they point, Tab and Home
+      follow the columns, and Page Layout > Sheet Right-to-Left turns a sheet with undo. Align,
+      Group and Ungroup use the sides seen, and linked windows of different directions show the same
+      columns. PDFs exported by Excel 16 confirm the first column and row headings at the right, the
+      left border at the right, icons at the left, sparklines and diagonals not mirrored, and header
+      and footer sections in place; its object model and saved files confirm Align and Group.
+      Evidence: `layout/right-to-left.test.ts`, `ui/grid/geometry-right-to-left.test.ts`,
+      `edit/arrange-right-to-left.test.ts`, `src/ui/src/xlsx/grid/right-to-left.test.ts`,
+      `src/ui/src/xlsx/windows/windows.test.ts`, `e2e/xlsx/right-to-left-sheet.spec.ts`.
+
+- [x] **P2** Cells follow their text direction (`alignment/@readingOrder`) in the grid, the cell
+      editor, Print Preview, browser print and the PDF, and Format Cells > Alignment > Text
+      direction is kept in xlsx, xlsb, ods and copied HTML. The rules are those measured in PDFs
+      exported by Excel 16: Context reads the first character that is no space or line break; a set
+      direction reorders text, numbers, dates and errors but does not move them; General text is at
+      the side of its first letter, with ASCII signs up to the slash, newer currency signs and emoji
+      counted as left to right; Fill follows a set direction, Justify and Distributed do not; the
+      indent is measured from the side of the text and long text runs away from it. Evidence:
+      `layout/reading-order.test.ts`, `pdf-export/reading-order.test.ts`,
+      `src/ui/src/xlsx/grid/reading-order.test.ts`, `e2e/xlsx/reading-order.spec.ts`. Limits: the
+      Calc profile does not follow it.
 
 - [x] **P2** R1C1 reference style is available in File > Options > Formulas. The editor
       displays and accepts relative, mixed and absolute references, numbers column headings,

@@ -307,12 +307,16 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       shadow or glow of a picture that can be seen through or is an SVG, adjustments of SVG
       pictures, and charts inside a turned or flipped group. The Calc print profile omits header and
       footer pictures. Excel printer-dependent pagination across additional printer settings,
-      right-to-left sheets in the Calc profile (the Excel profile prints them from the right edge,
-      not measured against Excel's PDF), and remaining visual differences with Excel and Calc still
-      need parity work.
+      right-to-left sheets in the Calc profile (the Excel profile prints them from the right edge),
+      and remaining visual differences with Excel and Calc still need parity work.
 
-- [ ] **P2** The Excel grid, print preview and browser print show right-to-left sheets left to
-      right; only the PDF export follows `rightToLeft`.
+- [ ] **P3** Right-to-left sheets and text in Excel, what is left: Print Preview, browser print and
+      Page Layout view cut long text off at its cell instead of letting it run over empty ones; the
+      formula bar does not follow the text direction of the cell; a single distributed word is not
+      centred. Not known, because Excel's PDF does not show it: the sides of the formula suggestion
+      list, the Page Layout ruler and the filter buttons, and which way the cell editor grows when a
+      direction is set. When Excel exports a whole workbook it swaps the left and right header and
+      footer sections on sheets whose direction is not that of the active sheet; this is not copied.
 
 - [ ] **P3** Rows for 96 dpi outside the sizes measured at 96 dpi (every face but the regular
       one) come from a 144 dpi measurement at the same pixel em, which can be a pixel off.
