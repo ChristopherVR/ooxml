@@ -1,0 +1,218 @@
+// @vitest-environment happy-dom
+/** The Design Ideas pane over one slide: its ideas, picks, undo, other people and a provider. */
+import type { PptxElement, PptxSlide } from 'ooxml-core/pptx';
+import type { DesignerOptions } from 'ooxml-core/pptx/designer';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+import type { DesignerView } from '../render/controller/designer-controller';
+import { startDesignerSession, type DesignerSession } from './designer-session';
+
+const text = (id: string, placeholderType: string, words: string, y: number): PptxElement => ({
+	type: 'text',
+	id,
+	x: 100,
+	y,
+	width: 1080,
+	height: 140,
+	text: words,
+	textStyle: { fontSize: 32, color: '#000000' },
+	textSegments: [{ text: words, style: { fontSize: 32, color: '#000000' } }],
+	placeholderType,
+});
+const slideOf = (id: string, words: string): PptxSlide =>
+	({
+		id,
+		slideNumber: 1,
+		elements: [text(`${id}-title`, 'title', words, 60), text(`${id}-sub`, 'body', 'A plan', 260)],
+	}) as PptxSlide;
+
+let root: HTMLElement;
+let view: DesignerView;
+let options: DesignerOptions | undefined;
+let session: DesignerSession;
+const close = vi.fn();
+const apply = vi.fn((slideId: string, elements: PptxElement[]) => {
+	view = { ...view, slide: { ...view.slide!, id: slideId, elements } };
+});
+
+function start(): void {
+	session = startDesignerSession(
+		{
+			root: () => root,
+			view: () => view,
+			options: () => options,
+			locale: () => 'en',
+			translate: (key) => key,
+			apply,
+		},
+		close,
+	);
+}
+const pane = () => root.querySelector('pptx-ui-designer-pane')!;
+const ideas = () => [...pane().shadowRoot!.querySelectorAll<HTMLElement>('[role="option"]')];
+const applied = () => ideas().filter((idea) => idea.getAttribute('aria-selected') === 'true');
+const said = () => pane().shadowRoot!.textContent;
+const change = (next: Partial<DesignerView>): void => {
+	view = { ...view, ...next };
+	session.update();
+};
+const settled = () => vi.waitFor(() => expect(pane().view?.isBusy).toBe(false), 4_000);
+
+beforeEach(() => {
+	apply.mockClear();
+	close.mockClear();
+	options = undefined;
+	root = document.body.appendChild(document.createElement('div'));
+	view = {
+		slide: slideOf('one', 'Coast walks'),
+		templates: [],
+		slideCount: 2,
+		canvasSize: { width: 1280, height: 720 },
+		themeColorMap: {
+			accent1: '4472C4',
+			lt1: 'FFFFFF',
+			dk1: '000000',
+			bg1: 'FFFFFF',
+			tx1: '000000',
+		},
+		canEdit: true,
+		isShared: false,
+	};
+});
+afterEach(() => {
+	session.end();
+	root.remove();
+});
+
+it('applies a pick, replaces it by the next and knows the slide again after an undo', async () => {
+	const before = view.slide!;
+	start();
+	await vi.waitFor(() => expect(ideas().length).toBeGreaterThan(1));
+	ideas()[0]!.click();
+	expect(apply).toHaveBeenCalledTimes(1);
+	await vi.waitFor(() => expect(applied()).toEqual([ideas()[0]]));
+	const first = view.slide!;
+
+	ideas()[1]!.click();
+	expect(apply).toHaveBeenCalledTimes(2);
+	await vi.waitFor(() => expect(applied()).toEqual([ideas()[1]]));
+	// Made from the slide as it was: the additions of the first pick are gone.
+	const kept = new Set(before.elements.map(({ id }) => id));
+	const own = (slide: PptxSlide) =>
+		slide.elements.filter(({ id }) => !kept.has(id)).map(({ id }) => id);
+	expect(own(view.slide!).filter((id) => own(first).includes(id))).toEqual([]);
+
+	change({ slide: structuredClone(first) });
+	await vi.waitFor(() => expect(applied()).toEqual([ideas()[0]]));
+	change({ slide: structuredClone(before) });
+	await vi.waitFor(() => expect(applied()).toEqual([]));
+	// The one that is on the slide already does nothing.
+	change({ slide: first });
+	await vi.waitFor(() => expect(applied()).toHaveLength(1));
+	applied()[0]!.click();
+	expect(apply).toHaveBeenCalledTimes(2);
+});
+
+it('keeps what is on offer during an edit, and applies a pick made meanwhile to the new text', async () => {
+	start();
+	await vi.waitFor(() => expect(ideas().length).toBeGreaterThan(1));
+	change({ slide: slideOf('one', 'Coast walks in spring') });
+	await vi.waitFor(() => expect(pane().view?.isBusy).toBe(true));
+	expect(ideas().length).toBeGreaterThan(1);
+	ideas()[0]!.click();
+	expect(apply).not.toHaveBeenCalled();
+	await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(1), 4_000);
+	expect(JSON.stringify(apply.mock.calls[0]![1])).toContain('Coast walks in spring');
+});
+
+it('offers nothing on a slide that is read-only or that somebody else is on', async () => {
+	start();
+	await vi.waitFor(() => expect(ideas().length).toBeGreaterThan(1));
+	change({ isShared: true });
+	await vi.waitFor(() => expect(ideas()).toEqual([]));
+	expect(said()).toContain('Someone else is on this slide.');
+	change({ isShared: false, canEdit: false });
+	await vi.waitFor(() => expect(said()).toContain('cannot be edited'));
+	change({ canEdit: true });
+	await vi.waitFor(() => expect(ideas().length).toBeGreaterThan(1));
+});
+
+it('says why a slide gets no ideas', async () => {
+	view.slide = { ...view.slide!, elements: [] };
+	start();
+	await vi.waitFor(() => expect(said()).toContain('Add a title'), 4_000);
+});
+
+it('tells who gets the text, adds the ideas of the provider and says when it fails', async () => {
+	const suggest = vi.fn(async ({ elements }: { elements: readonly { id: string }[] }) => [
+		{
+			family: 'provider' as const,
+			variant: 'x',
+			place: elements.map(({ id }, index) => ({
+				elementId: id,
+				x: 80,
+				y: 60 + index * 300,
+				width: 1100,
+				height: 240,
+			})),
+		},
+	]);
+	options = { provider: { name: 'Contoso', suggest }, hasOnlyProviderIdeas: true };
+	start();
+	await vi.waitFor(() => expect(ideas()).toHaveLength(1), 4_000);
+	expect(said()).toContain('The text of this slide is sent to Contoso.');
+	expect(suggest).toHaveBeenCalledTimes(1);
+
+	suggest.mockRejectedValueOnce(new Error('offline'));
+	change({ slide: slideOf('two', 'Another slide') });
+	await vi.waitFor(() => expect(said()).toContain('Contoso did not answer.'), 4_000);
+	// Back on the first slide nothing is asked again.
+	change({ slide: slideOf('one', 'Coast walks') });
+	await settled();
+	expect(ideas()).toHaveLength(1);
+	expect(suggest).toHaveBeenCalledTimes(2);
+});
+
+it('ends the request to the provider when the slide changes', async () => {
+	const signals: AbortSignal[] = [];
+	options = {
+		provider: {
+			name: 'Contoso',
+			suggest: (_request, { signal }) => {
+				signals.push(signal);
+				return new Promise(() => {});
+			},
+		},
+	};
+	start();
+	await vi.waitFor(() => expect(signals).toHaveLength(1), 4_000);
+	expect(signals[0]!.aborted).toBe(false);
+	change({ slide: slideOf('two', 'Another slide') });
+	expect(signals[0]!.aborted).toBe(true);
+});
+
+it('moves through the ideas with the keyboard and gives the focus back', async () => {
+	const opener = root.appendChild(document.createElement('button'));
+	opener.focus();
+	start();
+	await vi.waitFor(() => expect(ideas().length).toBeGreaterThan(1));
+	const focused = () => pane().shadowRoot!.activeElement;
+	await vi.waitFor(() => expect(focused()?.tagName).toBe('H2'));
+	const press = (key: string) =>
+		focused()!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true }));
+	ideas()[0]!.focus();
+	press('ArrowDown');
+	await vi.waitFor(() => expect(focused()).toBe(ideas()[1]));
+	expect(
+		ideas()
+			.map((idea) => idea.tabIndex)
+			.filter((index) => index === 0),
+	).toHaveLength(1);
+	press('Enter');
+	expect(apply).toHaveBeenCalledTimes(1);
+	pane().shadowRoot!.querySelector<HTMLElement>('.close')!.click();
+	expect(close).toHaveBeenCalledTimes(1);
+	session.end();
+	expect(root.querySelector('pptx-ui-designer-pane')).toBeNull();
+	expect(document.activeElement).toBe(opener);
+});

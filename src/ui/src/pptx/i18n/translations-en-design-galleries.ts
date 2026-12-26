@@ -2,8 +2,7 @@
 export const designGalleryTranslationsEn: Record<string, string> = {
 	'pptx.ribbon.groupDesigner': 'Designer',
 	'pptx.ribbon.designIdeas': 'Design Ideas',
-	'pptx.design.designIdeasTooltip':
-		'Design Ideas suggests slide layouts using an online service. It is not available in this viewer.',
+	'pptx.design.designIdeasTooltip': 'Get ideas for arranging what is on this slide.',
 	'pptx.gallery.themes.title': 'Themes',
 	'pptx.gallery.themes.theme': 'Theme: {{name}}',
 	'pptx.gallery.themes.current': 'Current theme',

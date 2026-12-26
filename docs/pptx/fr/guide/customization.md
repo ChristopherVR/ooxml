@@ -236,6 +236,16 @@ Les sous-titres en direct utilisent la reconnaissance vocale du navigateur qui, 
 const customization = { captions: { enabled: false } };
 ```
 
+Les idées de conception sont créées sur l'appareil. Votre propre service peut en ajouter : c'est une fonction qui reçoit le texte et la position des objets de la diapositive et répond par des positions. Chaque réponse est vérifiée ; celle qui couperait, couvrirait ou perdrait du contenu est écartée. Le volet nomme le service et, tant qu'il est ouvert, le texte de la diapositive y est envoyé :
+
+```ts
+const customization: ViewerCustomization = {
+	designer: { provider: { name: 'Contoso Design', suggest: askContoso } },
+};
+```
+
+`hasOnlyProviderIdeas: true` écarte les idées intégrées, et `designer: { enabled: false }` retire la commande et le volet. Les types proviennent de `ooxml-core/pptx/designer`.
+
 Chaque liaison balise son balisage de ruban avec `data-ribbon-group` et
 `data-ribbon-control` et affiche une feuille de style que le modèle partagé génère
 à partir de la personnalisation résolue, limitée à cette visionneuse

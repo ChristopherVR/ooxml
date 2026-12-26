@@ -36,4 +36,6 @@ export const strings: DesignerStrings = {
 	noFit: '이 슬라이드의 내용에 맞는 디자인이 없습니다.',
 	stopped: '제시간에 아이디어를 찾지 못했습니다.',
 	readOnly: '이 프레젠테이션은 편집할 수 없습니다.',
+	othersHere:
+		'다른 사람이 이 슬라이드에 있습니다. 혼자 있게 되면 디자인 아이디어가 다시 표시됩니다.',
 };

@@ -84,6 +84,13 @@ export type {
 	SaveProgressState,
 	SaveProgressStatus,
 } from './save-progress-controller';
+export { createDesignerController } from './designer-controller';
+export type {
+	DesignerController,
+	DesignerHost,
+	DesignerState,
+	DesignerView,
+} from './designer-controller';
 export { createLiveDocumentController, titleBarLiveView } from './live-document-controller';
 export type {
 	LiveDeckFields,

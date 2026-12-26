@@ -5,7 +5,7 @@ export const strings = {
 	more: 'Show more ideas',
 	ideas: 'Design ideas',
 	position: '{name}, idea {index} of {count}',
-	found: '{count} ideas',
+	found: 'Design ideas: {count}',
 	applied: 'Design applied',
 	from: 'Ideas from {provider}',
 	sent: 'The text of this slide is sent to {provider}.',
@@ -34,6 +34,8 @@ export const strings = {
 	noFit: 'No design fits the content of this slide.',
 	stopped: 'No ideas were found in time.',
 	readOnly: 'This presentation cannot be edited.',
+	othersHere:
+		'Someone else is on this slide. Design ideas come back when you are the only one here.',
 };
 
 export type DesignerStrings = Record<keyof typeof strings, string>;

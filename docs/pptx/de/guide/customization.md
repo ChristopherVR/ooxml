@@ -251,6 +251,16 @@ Live-Untertitel verwenden die Spracherkennung des Browsers, die in manchen Brows
 const customization = { captions: { enabled: false } };
 ```
 
+Designideen entstehen auf dem Gerät. Ihr eigener Dienst kann weitere hinzufügen: eine Funktion, die den Text und die Positionen der Objekte auf der Folie erhält und mit Positionen antwortet. Jede Antwort wird geprüft; eine, die Inhalt abschneiden, verdecken oder verlieren würde, entfällt. Der Bereich nennt den Dienst, und solange er geöffnet ist, geht der Text der Folie dorthin:
+
+```ts
+const customization: ViewerCustomization = {
+	designer: { provider: { name: 'Contoso Design', suggest: askContoso } },
+};
+```
+
+`hasOnlyProviderIdeas: true` lässt die eingebauten Ideen weg, und `designer: { enabled: false }` entfernt den Befehl und den Bereich. Die Typen stammen aus `ooxml-core/pptx/designer`.
+
 Jede Bindung versieht ihr Menüband-Markup mit `data-ribbon-group` und
 `data-ribbon-control` und rendert ein Stylesheet, das das gemeinsame Modell aus der
 aufgelösten Anpassung erzeugt und auf diesen Viewer beschränkt

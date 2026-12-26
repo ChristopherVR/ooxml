@@ -28,6 +28,7 @@ export type {
 	DesignIdeasRequest,
 } from './host';
 export { MAX_DESIGN_PICTURES, MIN_PICTURE_SIDE } from './facts';
+export { designIdeasRequest } from './request';
 export { DESIGN_DECORATION_NAME } from './types';
 export type {
 	DesignBox,

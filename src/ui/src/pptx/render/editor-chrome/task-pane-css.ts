@@ -4,6 +4,7 @@ const BODY = '[data-pptx-editor-chrome] [data-pptx-chrome="body"]';
 const COMMENTS = '[data-pptx-comments-panel]';
 const SELECTION = '[data-pptx-selection-pane]';
 const ADD_IN = 'office-ui-add-in-pane';
+const DESIGNER = 'pptx-ui-designer-pane';
 const INSPECTOR = ':is([data-pptx-inspector], [data-pptx-chrome="inspector"])';
 /** Slots and pane state are written by `observeEditorChromeState` (see `chrome-state.ts`). */
 const SLOT = (token: string): string => `[${BODY_SLOT_ATTRIBUTE}~="${token}"]`;
@@ -59,6 +60,7 @@ ${COMMENTS} button[data-pptx-comment-post]:hover:enabled { filter: brightness(.9
   }
   ${BODY} > ${PANE} :is(${INSPECTOR}, ${SELECTION}) { inline-size: 100% !important; min-inline-size: 0; }
   ${BODY}${PANES('add-in')} > ${PANE}:not(${ADD_IN}),
+  ${BODY}${PANES('designer')} > ${PANE}:not(${DESIGNER}),
   ${BODY}${PANES('selection')} > ${SLOT('comments')}:not(${SLOT('selection')}) {
     display: none;
   }

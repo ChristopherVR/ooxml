@@ -290,13 +290,13 @@ export interface ViewerCustomization {
 		readState?: import('ooxml-core/embedding').CommentReadStateOptions;
 	};
 	/**
-	 * Design > Design Ideas: off, or with ideas from the host's own service. The command stays
-	 * disabled until the pane exists; until then only `enabled` has an effect.
+	 * Design > Design Ideas: off, or with ideas from the host's own service. The built-in ideas are
+	 * made on the device; a provider gets the text of the slide while the pane is open.
 	 */
 	designer?: import('ooxml-core/pptx/designer').DesignerOptions;
 	/**
 	 * Slide Show > Rehearse with Coach: off, or with the host's own speech recognition and targets.
-	 * As with `designer`, only `enabled` has an effect until the coach exists.
+	 * Only `enabled` has an effect until the coach exists.
 	 */
 	coach?: import('ooxml-core/speech').CoachHostOptions;
 	/**

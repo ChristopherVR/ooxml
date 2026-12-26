@@ -24,10 +24,15 @@ describe('design command contract', () => {
 		}
 	});
 
-	it('lists Designer but never enables it', () => {
-		for (const editable of [true, false]) {
-			expect(designCommandState('design.designer.designIdeas', { editable }).disabled).toBe(true);
-		}
+	it('offers Designer while editing and shows whether its pane is open', () => {
+		const state = (designerOpen: boolean) =>
+			designCommandState('design.designer.designIdeas', { editable: true, designerOpen });
+		expect(state(false)).toMatchObject({ disabled: false, active: false, expanded: false });
+		expect(state(true)).toMatchObject({ disabled: false, active: true, expanded: true });
+		// A ribbon of its own, without the viewer that has the pane.
+		expect(designCommandState('design.designer.designIdeas', { editable: true }).disabled).toBe(
+			true,
+		);
 	});
 
 	it('reflects host open state and optional action availability', () => {

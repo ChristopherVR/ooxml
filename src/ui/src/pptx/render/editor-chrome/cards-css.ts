@@ -31,7 +31,7 @@ const SECTION_ROWS = `${PANE} :is(pptx-ui-format-section, office-ui-format-secti
 const SURFACES =
 	'[data-pptx-chrome="slides"], [data-pptx-chrome="inspector"], [data-pptx-chrome="notes"]';
 const SURFACE = `:is(${SURFACES})`;
-/** The slot of an open Comments, Selection or add-in pane, and the panels one can hold. */
+/** The slot of an open Comments, Selection, Designer or add-in pane, and the panels one can hold. */
 const TASK_PANE = `[${BODY_SLOT_ATTRIBUTE}~="pane"]`;
 const PANELS =
 	'[data-pptx-comments-panel], [data-pptx-selection-pane], [data-pptx-chrome="inspector"]';

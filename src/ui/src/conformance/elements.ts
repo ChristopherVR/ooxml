@@ -46,6 +46,7 @@ export const ENTRIES: readonly { module: string; register: readonly string[] }[]
 		],
 	},
 	{ module: 'pptx/index.ts', register: ['registerPptxWebControls', 'defineThreeViewElement'] },
+	{ module: 'pptx/designer/designer-pane.ts', register: ['defineDesignerPane'] },
 	{ module: 'docx/index.ts', register: ['registerDocxEditor'] },
 	{ module: 'xlsx/index.ts', register: ['defineXlsxEditor'] },
 	{ module: 'visio/index.ts', register: ['registerVisioViewer'] },

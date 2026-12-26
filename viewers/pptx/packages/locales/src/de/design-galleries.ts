@@ -2,8 +2,7 @@
 export const translations: Record<string, string> = {
 	'pptx.ribbon.groupDesigner': 'Designer',
 	'pptx.ribbon.designIdeas': 'Designideen',
-	'pptx.design.designIdeasTooltip':
-		'Designideen schlägt Folienlayouts über einen Onlinedienst vor. In diesem Viewer ist das nicht verfügbar.',
+	'pptx.design.designIdeasTooltip': 'Ideen für die Anordnung der Inhalte dieser Folie anzeigen.',
 	'pptx.gallery.themes.title': 'Designs',
 	'pptx.gallery.themes.theme': 'Design: {{name}}',
 	'pptx.gallery.themes.current': 'Aktuelles Design',

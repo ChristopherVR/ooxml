@@ -252,6 +252,28 @@ Slide Show working. To turn captions off everywhere:
 const customization = { captions: { enabled: false } };
 ```
 
+Design Ideas makes its ideas on the device. Your own service can add more; it is a function that gets
+the text and the places of the objects on the slide, and answers with places. Every answer is checked:
+one that would cut off, cover or lose content is left out. The pane names the service, and while it is
+open the text of the slide goes there:
+
+```ts
+const customization: ViewerCustomization = {
+	designer: {
+		provider: {
+			name: 'Contoso Design',
+			suggest: (request, { signal }) =>
+				fetch('/design-ideas', { method: 'POST', body: JSON.stringify(request), signal }).then(
+					(response) => response.json(),
+				),
+		},
+	},
+};
+```
+
+`hasOnlyProviderIdeas: true` leaves out the built-in ideas, and `designer: { enabled: false }` removes
+the command and the pane. The types come from `ooxml-core/pptx/designer`.
+
 Every binding tags its ribbon markup with `data-ribbon-group` and
 `data-ribbon-control` and renders one stylesheet the shared model generates
 from the resolved customisation, scoped to that viewer

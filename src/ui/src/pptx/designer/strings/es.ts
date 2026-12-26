@@ -6,7 +6,7 @@ export const strings: DesignerStrings = {
 	more: 'Mostrar más ideas',
 	ideas: 'Ideas de diseño',
 	position: '{name}, idea {index} de {count}',
-	found: '{count} ideas',
+	found: 'Ideas de diseño: {count}',
 	applied: 'Diseño aplicado',
 	from: 'Ideas de {provider}',
 	sent: 'El texto de esta diapositiva se envía a {provider}.',
@@ -37,4 +37,6 @@ export const strings: DesignerStrings = {
 	noFit: 'Ningún diseño se ajusta al contenido de esta diapositiva.',
 	stopped: 'No se encontraron ideas a tiempo.',
 	readOnly: 'Esta presentación no se puede editar.',
+	othersHere:
+		'Otra persona está en esta diapositiva. Las ideas de diseño vuelven cuando esté solo en ella.',
 };

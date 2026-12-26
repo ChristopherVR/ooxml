@@ -154,6 +154,16 @@ const customization: ViewerCustomization = {
 const customization = { captions: { enabled: false } };
 ```
 
+设计灵感在设备上生成。你自己的服务可以补充更多灵感：它是一个函数，接收幻灯片上的文本和对象位置，并返回新的位置。每个结果都会经过检查；会截断、遮挡或丢失内容的结果不会显示。窗格会显示服务的名称；窗格打开期间，幻灯片的文本会发送到该服务：
+
+```ts
+const customization: ViewerCustomization = {
+	designer: { provider: { name: 'Contoso Design', suggest: askContoso } },
+};
+```
+
+`hasOnlyProviderIdeas: true` 会省去内置灵感，`designer: { enabled: false }` 会移除该命令和窗格。类型来自 `ooxml-core/pptx/designer`。
+
 每个绑定都会为其功能区标记添加 `data-ribbon-group` 和 `data-ribbon-control`，并渲染一份由共享模型根据解析后的自定义生成、限定在该查看器范围内（`data-pptx-ribbon-scope`）的样式表，因此隐藏的组或控件在全部五个绑定中都以相同方式从布局和无障碍树中移除。这些属性同样是你自己的样式或测试的稳定挂钩。
 
 ### 宿主功能区标签页（`ribbonAddIns`） {#host-ribbon-tabs-ribbonaddins}

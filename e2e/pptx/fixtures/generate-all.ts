@@ -23,6 +23,7 @@ import { generateChartUserShapeGroupFixture } from './generate-chart-user-shape-
 import { generateFixture as generateCinematicFragmentsFixture } from './generate-cinematic-fragments-fixture';
 import { generateCjkLineBreakingFixture } from './generate-cjk-line-breaking-fixture';
 import { generateDegenerateShapeFixture } from './generate-degenerate-shape-fixture';
+import { generateDesignerFixture } from './generate-designer-fixture';
 import { generateFixture as generateEffectSoundGalleryFixture } from './generate-effect-sound-gallery-fixture';
 import { generateFixture as generateFidelityShowcaseFixture } from './generate-fidelity-showcase-fixture';
 import { generateFieldSubstitutionFixture } from './generate-field-substitution-fixture';
@@ -105,6 +106,7 @@ const GENERATORS: ReadonlyArray<readonly [string, () => Promise<unknown>]> = [
 	['generateFidelityShowcaseFixture', generateFidelityShowcaseFixture],
 	['generateArrowTextRegressions', generateArrowTextRegressions],
 	['generateTwoThemesFixture', generateTwoThemesFixture],
+	['generateDesignerFixture', generateDesignerFixture],
 ];
 
 /** A small, fast, seedable PRNG (mulberry32) with `Math.random`'s contract. */

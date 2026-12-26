@@ -26,6 +26,7 @@ network request must update this file in the same commit.
 | PowerPoint: Share / Broadcast with a server        | The host's or user's server                                                                                                                                        | Only when the user starts it                                                          | Do not start a session                                                                                                                 |
 | PowerPoint (Node): signature inspection            | The OCSP responder named in the certificate                                                                                                                        | When a signature value verifies                                                       | `checkRevocation: false` (see below)                                                                                                   |
 | PowerPoint: live captions in a slide show          | The browser's speech recognition service, chosen by the browser's maker                                                                                            | No: only after the presenter turns captions on, and allows the microphone             | Leave captions off; refuse the microphone; `customization: { captions: { enabled: false } }`                                           |
+| PowerPoint: Design Ideas with a host's service     | The service the host puts in `customization.designer.provider`. Without one, nowhere                                                                               | No (host must provide it)                                                             | Leave `provider` out; `customization.designer.enabled: false`                                                                          |
 | PowerPoint: AI assistant                           | The connection the host configures                                                                                                                                 | No (host must enable it)                                                              | Do not pass `ai`                                                                                                                       |
 | Teams: sync and signaling                          | The configured `syncUrl` and `signalingUrl`                                                                                                                        | Only when a server is configured                                                      | Local mode                                                                                                                             |
 | Teams: calls                                       | `stun:stun.l.google.com:19302`, then peers                                                                                                                         | Yes, when a call starts                                                               | `iceServers` (your own STUN/TURN, or `[]`)                                                                                             |
@@ -224,6 +225,22 @@ never listens.
 Hosts turn captions off altogether with `customization: { captions: { enabled: false } }`: every
 command above is then hidden, `J` does nothing and speech recognition never starts. Hiding only the
 ribbon command (`slideShow.captions.subtitles`) leaves the box in Set Up Slide Show and `J` working.
+
+### Design Ideas
+
+Design > Design Ideas makes its ideas on the device. The pane, its texts and, for a list, the SmartArt
+layouts load from the application's own origin when they are first needed. Nothing of the
+presentation is sent anywhere and nothing is stored; an idea becomes part of the slide only when it is
+picked.
+
+A host can add its own service with `customization: { designer: { provider } }`. While the pane is
+open, that service then gets the slide on screen, again after each edit that rests for a second: the
+text of its title and its list or text, alternative texts, the kinds, ids, positions and sizes of its
+objects, the slide's size, the theme colours and the language of the viewer. Pictures, notes, comments,
+file names and names of people are never part of it. The pane says who gets the text. A slide that gets
+no ideas, that is read-only or that somebody else has open in a shared session is not sent.
+
+`designer: { enabled: false }` removes the command and the pane.
 
 ### Cameo camera preview
 

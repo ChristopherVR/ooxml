@@ -254,7 +254,7 @@ test.describe('Design', () => {
 		}
 	});
 
-	test('Designer is listed but disabled, with an honest tooltip', async ({ page }) => {
+	test('Designer can be used, and its tooltip says what for', async ({ page }) => {
 		await open(page, 'Design');
 		const designer = page.locator('[data-ribbon-control="design.designer.designIdeas"]');
 		await expect(designer).toBeVisible();
@@ -262,7 +262,7 @@ test.describe('Design', () => {
 			.locator('button')
 			.first()
 			.or(designer.and(page.locator('button')));
-		await expect(button).toBeDisabled();
-		await expect(designer).toHaveAttribute('title', /not available in this viewer/iu);
+		await expect(button).toBeEnabled();
+		await expect(designer).toHaveAttribute('title', /ideas for arranging/iu);
 	});
 });

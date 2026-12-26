@@ -114,14 +114,14 @@ unavailable. My Add-ins can remove the local record.
 
 ### Design
 
-| Gap vs PowerPoint                                    | Sev | Status        | Notes / next step                                                                                                                                                                                |
-| ---------------------------------------------------- | --- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Compact commands                                     | H   | Fixed         | Large Browse Themes, Edit Theme, Slide Size, Format Background                                                                                                                                   |
-| Variants Colors and Fonts as bordered pills in a row | M   | Fixed         | Borderless small dropdowns stacked in a column                                                                                                                                                   |
-| Inline theme gallery (thumbnails, scroll, more)      | H   | Partly        | Four inline tiles and the More dropdown over the ten built-in themes; a pick applies colours, fonts and name. No live preview on hover (the shared gallery has no hover event)                   |
-| Variants gallery                                     | M   | Fixed         | Four variants computed from the theme colours (original, light and dark inverted, accents shifted by two and by four)                                                                            |
-| Variants: Colors, Fonts, Effects, Background Styles  | M   | Fixed         | Colors, Fonts, Effects and Background Styles all apply (`theme-effects-gallery.ts`, `theme-backgrounds-gallery.ts`). They are sibling dropdowns beside the Variants gallery, not nested submenus |
-| Designer                                             | M   | Not supported | Listed disabled: Design Ideas needs an online service the viewer does not have                                                                                                                   |
+| Gap vs PowerPoint                                    | Sev | Status | Notes / next step                                                                                                                                                                                |
+| ---------------------------------------------------- | --- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Compact commands                                     | H   | Fixed  | Large Browse Themes, Edit Theme, Slide Size, Format Background                                                                                                                                   |
+| Variants Colors and Fonts as bordered pills in a row | M   | Fixed  | Borderless small dropdowns stacked in a column                                                                                                                                                   |
+| Inline theme gallery (thumbnails, scroll, more)      | H   | Partly | Four inline tiles and the More dropdown over the ten built-in themes; a pick applies colours, fonts and name. No live preview on hover (the shared gallery has no hover event)                   |
+| Variants gallery                                     | M   | Fixed  | Four variants computed from the theme colours (original, light and dark inverted, accents shifted by two and by four)                                                                            |
+| Variants: Colors, Fonts, Effects, Background Styles  | M   | Fixed  | Colors, Fonts, Effects and Background Styles all apply (`theme-effects-gallery.ts`, `theme-backgrounds-gallery.ts`). They are sibling dropdowns beside the Variants gallery, not nested submenus |
+| Designer                                             | M   | Partly | Design Ideas opens a pane with ideas made on the device from the deck's theme; no stock pictures, icons or layout switching                                                                      |
 
 ## Tests
 

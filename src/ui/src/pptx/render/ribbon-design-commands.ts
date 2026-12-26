@@ -14,6 +14,11 @@ export interface DesignRibbonState {
 	editable: boolean;
 	galleryOpen?: boolean;
 	editorOpen?: boolean;
+	/**
+	 * The Design Ideas pane is open (`createDesignerController`). Undefined where the ribbon stands
+	 * without the viewer that has the pane; the command is disabled there.
+	 */
+	designerOpen?: boolean;
 	backgroundOpen?: boolean;
 	hasSlideSize?: boolean;
 	hasBackground?: boolean;
@@ -22,18 +27,20 @@ export interface DesignRibbonState {
 export function designCommandState(id: RibbonControlId, state: DesignRibbonState) {
 	const slideSize = id === 'design.customize.slideSize';
 	const background = id === 'design.customize.formatBackground';
-	// Designer needs an online service the viewer does not have: always listed, never enabled.
-	const designer = id === 'design.designer.designIdeas';
 	const active =
 		id === 'design.themes.browseThemes'
 			? state.galleryOpen
 			: id === 'design.themes.editTheme'
 				? state.editorOpen
-				: background
-					? state.backgroundOpen
-					: false;
+				: id === 'design.designer.designIdeas'
+					? state.designerOpen
+					: background
+						? state.backgroundOpen
+						: false;
 	return {
-		disabled: designer || (!slideSize && !state.editable),
+		disabled:
+			(!slideSize && !state.editable) ||
+			(id === 'design.designer.designIdeas' && state.designerOpen === undefined),
 		active: Boolean(active),
 		expanded: slideSize ? undefined : Boolean(active),
 		hidden:

@@ -1,0 +1,172 @@
+:host {
+	display: block;
+	position: relative;
+	box-sizing: border-box;
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
+}
+/* The colours of the viewer's theme reach the children of the host, so the paint is theirs. */
+section {
+	box-sizing: border-box;
+	border-inline-start: 1px solid var(--office-border);
+	background: var(--office-background);
+	color: var(--office-foreground);
+	font-family: var(--office-font);
+	font-size: var(--office-font-size);
+	line-height: var(--office-line-height);
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+}
+header {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--office-space-2);
+	padding: var(--office-space-2) var(--office-space-2) var(--office-space-2) var(--office-space-3);
+}
+h2 {
+	margin: 0;
+	border-radius: var(--office-radius);
+	font-size: var(--office-font-size-md);
+	font-weight: var(--office-font-weight-bold);
+}
+button {
+	box-sizing: border-box;
+	border: 1px solid var(--office-control-border);
+	border-radius: var(--office-radius);
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+button:hover {
+	background: var(--office-selected);
+}
+.close {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: var(--office-target-size);
+	height: var(--office-target-size);
+	padding: 0;
+	border-color: transparent;
+}
+.close svg {
+	width: var(--office-icon-size-md);
+	height: var(--office-icon-size-md);
+	fill: none;
+	stroke: currentColor;
+	stroke-linecap: round;
+	stroke-width: var(--office-icon-stroke);
+}
+.content {
+	flex: 1;
+	min-height: 0;
+	padding: var(--office-space-1) var(--office-space-3) var(--office-space-3);
+	overflow-y: auto;
+}
+.status,
+.note {
+	margin: 0 0 var(--office-space-3);
+}
+.note {
+	color: var(--office-muted-foreground);
+	font-size: var(--office-font-size-sm);
+}
+ul {
+	display: grid;
+	gap: var(--office-space-3);
+	margin: 0 0 var(--office-space-3);
+	padding: 0;
+	list-style: none;
+	transition: opacity 0.15s;
+}
+ul[aria-busy='true'] {
+	opacity: 0.6;
+}
+/* The preview keeps the slide's own colours, so the frame and the ring stay outside of it. */
+li {
+	aspect-ratio: var(--_ratio);
+	overflow: hidden;
+	border-radius: var(--office-radius-sm);
+	outline: 1px solid var(--office-border);
+	background: var(--office-surface);
+	cursor: pointer;
+}
+li:hover {
+	outline: 2px solid var(--office-control-border);
+}
+li[aria-selected='true'] {
+	outline: 2px solid var(--office-accent);
+}
+li:focus-visible,
+h2:focus-visible,
+button:focus-visible {
+	outline: var(--office-focus-width) solid var(--office-ring);
+	outline-offset: var(--office-focus-offset);
+}
+li[aria-selected='true']:focus-visible {
+	box-shadow: 0 0 0 2px var(--office-accent);
+}
+img {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+.blank {
+	display: grid;
+	place-items: center;
+	height: 100%;
+	padding: var(--office-space-2);
+	color: var(--office-muted-foreground);
+	text-align: center;
+}
+.more {
+	width: 100%;
+	min-height: max(var(--office-control-height-lg), var(--office-target-size));
+	margin-bottom: var(--office-space-3);
+	padding: var(--office-space-1) var(--office-space-3);
+}
+.message {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+@media (max-width: 767px) {
+	:host {
+		position: fixed;
+		z-index: 69;
+		border-radius: 12px 12px 0 0;
+	}
+	section {
+		border-inline-start: 0;
+		border-top: 1px solid var(--office-border);
+		border-radius: 12px 12px 0 0;
+	}
+	ul {
+		grid-template-columns: 1fr 1fr;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	ul {
+		transition: none;
+	}
+}
+@media (forced-colors: active) {
+	li {
+		outline-color: CanvasText;
+	}
+	li[aria-selected='true'] {
+		outline: 3px solid Highlight;
+	}
+	li:focus-visible {
+		outline: 3px solid Highlight;
+		outline-offset: 3px;
+	}
+}

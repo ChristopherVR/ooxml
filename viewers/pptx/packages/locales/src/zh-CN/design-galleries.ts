@@ -2,7 +2,7 @@
 export const translations: Record<string, string> = {
 	'pptx.ribbon.groupDesigner': '设计器',
 	'pptx.ribbon.designIdeas': '设计灵感',
-	'pptx.design.designIdeasTooltip': '设计灵感通过在线服务推荐幻灯片版式。此查看器不提供该功能。',
+	'pptx.design.designIdeasTooltip': '获取此幻灯片内容的排版灵感。',
 	'pptx.gallery.themes.title': '主题',
 	'pptx.gallery.themes.theme': '主题：{{name}}',
 	'pptx.gallery.themes.current': '当前主题',

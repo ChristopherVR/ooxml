@@ -1,8 +1,7 @@
 export const translations = {
 	'pptx.ribbon.groupDesigner': 'デザイナー',
 	'pptx.ribbon.designIdeas': 'デザイン アイデア',
-	'pptx.design.designIdeasTooltip':
-		'デザイン アイデアは、オンライン サービスを使用してスライドのレイアウトを提案します。このビューアーでは使用できません。',
+	'pptx.design.designIdeasTooltip': 'このスライドの内容を配置するアイデアを表示します。',
 	'pptx.gallery.themes.title': 'テーマ',
 	'pptx.gallery.themes.theme': 'テーマ: {{name}}',
 	'pptx.gallery.themes.current': '現在のテーマ',

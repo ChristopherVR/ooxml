@@ -34,4 +34,5 @@ export const strings: DesignerStrings = {
 	noFit: '没有适合此幻灯片内容的设计。',
 	stopped: '未能及时找到灵感。',
 	readOnly: '此演示文稿无法编辑。',
+	othersHere: '其他人正在此幻灯片上。当只有您一人时，设计灵感会重新出现。',
 };

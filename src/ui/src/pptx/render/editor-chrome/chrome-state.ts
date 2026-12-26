@@ -21,7 +21,8 @@ const BODY = '[data-pptx-chrome="body"]';
 const COMMENTS = '[data-pptx-comments-panel]';
 const SELECTION = '[data-pptx-selection-pane]';
 const ADD_IN = 'office-ui-add-in-pane';
-const PANE_CONTENT = `${COMMENTS}, ${SELECTION}, ${ADD_IN}`;
+const DESIGNER = 'pptx-ui-designer-pane';
+const PANE_CONTENT = `${COMMENTS}, ${SELECTION}, ${ADD_IN}, ${DESIGNER}`;
 const INSPECTOR = '[data-pptx-inspector], [data-pptx-chrome="inspector"]';
 const CHROME_INSPECTOR = '[data-pptx-chrome="inspector"]';
 const VIEWPORT = '[data-pptx-viewport]';
@@ -45,7 +46,7 @@ export const COMPACT_ARRANGE_GROUPS = [
 
 /** On each direct child of the chrome body: what it is or holds (space-separated tokens). */
 export const BODY_SLOT_ATTRIBUTE = 'data-pptx-body-slot';
-/** On the chrome body: which task panes it holds (`open`, `selection`, `add-in`). */
+/** On the chrome body: which task panes it holds (`open`, `selection`, `add-in`, `designer`). */
 export const TASK_PANE_ATTRIBUTE = 'data-pptx-task-pane';
 /** On an element inside the body whose direct child is the slide viewport. */
 export const VIEWPORT_HOST_ATTRIBUTE = 'data-pptx-viewport-host';
@@ -135,6 +136,7 @@ function syncBody(body: Element, writer: AttributeWriter): void {
 		if (selection) add(slot, 'selection');
 	}
 	if (hasChild(body, ADD_IN)) pane.add('add-in');
+	if (hasChild(body, DESIGNER)) pane.add('designer');
 	writer.set(body, TASK_PANE_ATTRIBUTE, [...pane].join(' '));
 	for (const child of body.children) {
 		if (child.matches(INSPECTOR) || hasChild(child, INSPECTOR)) add(child, 'inspector');

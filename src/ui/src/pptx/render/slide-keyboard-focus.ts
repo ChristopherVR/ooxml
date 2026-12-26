@@ -46,6 +46,7 @@ const PANES: readonly WindowRegion[] = [
 			return true;
 		},
 	},
+	{ selector: 'pptx-ui-designer-pane' },
 	{ selector: '[data-pptx-chrome="inspector"]' },
 	{ selector: '[data-pptx-chrome="notes"]' },
 	{ selector: 'pptx-ui-status-bar, [data-pptx-chrome="status-bar"]' },

@@ -154,6 +154,16 @@ Los subtítulos en directo usan el reconocimiento de voz del navegador, que en a
 const customization = { captions: { enabled: false } };
 ```
 
+Las ideas de diseño se crean en el dispositivo. Su propio servicio puede añadir más: es una función que recibe el texto y las posiciones de los objetos de la diapositiva y responde con posiciones. Cada respuesta se comprueba; se descarta la que cortaría, taparía o perdería contenido. El panel nombra el servicio y, mientras está abierto, el texto de la diapositiva se envía allí:
+
+```ts
+const customization: ViewerCustomization = {
+	designer: { provider: { name: 'Contoso Design', suggest: askContoso } },
+};
+```
+
+`hasOnlyProviderIdeas: true` omite las ideas integradas y `designer: { enabled: false }` quita el comando y el panel. Los tipos proceden de `ooxml-core/pptx/designer`.
+
 Cada enlace etiqueta el marcado de su cinta con `data-ribbon-group` y `data-ribbon-control` y renderiza una hoja de estilos que genera el modelo compartido a partir de la personalización resuelta, limitada a ese visualizador (`data-pptx-ribbon-scope`), de modo que un grupo o control oculto se elimina del diseño y del árbol de accesibilidad de la misma manera en los cinco enlaces. Los atributos son además un gancho estable para su propio estilo o sus pruebas.
 
 ### Pestañas de cinta del host (`ribbonAddIns`) {#host-ribbon-tabs-ribbonaddins}

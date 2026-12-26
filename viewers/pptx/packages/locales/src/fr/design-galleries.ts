@@ -3,7 +3,7 @@ export const translations: Record<string, string> = {
 	'pptx.ribbon.groupDesigner': 'Concepteur',
 	'pptx.ribbon.designIdeas': 'Idées de conception',
 	'pptx.design.designIdeasTooltip':
-		'Idées de conception propose des dispositions de diapositive via un service en ligne. Cette fonction n’est pas disponible dans cette visionneuse.',
+		'Obtenez des idées pour organiser le contenu de cette diapositive.',
 	'pptx.gallery.themes.title': 'Thèmes',
 	'pptx.gallery.themes.theme': 'Thème : {{name}}',
 	'pptx.gallery.themes.current': 'Thème actuel',
