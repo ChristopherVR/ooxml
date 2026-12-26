@@ -26,7 +26,16 @@ import {
 	checkWireValues,
 } from './wire';
 
-import { debugPause, debugSettings, evaluationCode, evaluations, frameIndex } from './debug';
+import {
+	assignmentCode,
+	debugMembers,
+	debugPause,
+	debugSettings,
+	evaluation,
+	evaluationCode,
+	evaluations,
+	frameIndex,
+} from './debug';
 
 const MIB = 1024 * 1024;
 /** What a load may carry: the model's own source limits, with room for the rest. */
@@ -233,6 +242,20 @@ export function parsePageMessage(data: unknown): VbaPageMessage {
 				frame: frameIndex(m.frame),
 				code: evaluationCode(m.code, meter),
 				...(flag(m.print, 'Print') ? { print: true as const } : {}),
+				...(flag(m.live, 'Live evaluation') ? { live: true as const } : {}),
+			};
+		case 'inspect':
+			return {
+				type: 'inspect',
+				id: counter(m.id, 'id'),
+				frame: frameIndex(m.frame),
+			};
+		case 'assign':
+			return {
+				type: 'assign',
+				id: counter(m.id, 'id'),
+				frame: frameIndex(m.frame),
+				statement: assignmentCode(m.statement, meter),
 			};
 		case 'reset':
 			return { type: 'reset', id: counter(m.id, 'id') };
@@ -332,6 +355,7 @@ export function parseWorkerMessage(data: unknown): VbaWorkerMessage {
 				type: 'loaded',
 				...(flag(m.debugger, 'Debugger') ? { debugger: true as const } : {}),
 				...(flag(m.evaluate, 'Evaluation') ? { evaluate: true as const } : {}),
+				...(flag(m.inspect, 'Inspection') ? { inspect: true as const } : {}),
 				...(flag(m.modal, 'Modal forms') ? { modal: true as const } : {}),
 				...(flag(m.lazyUserForms, 'UserForm lifecycle') ? { lazyUserForms: true as const } : {}),
 				id: counter(m.id, 'id'),
@@ -447,6 +471,18 @@ export function parseWorkerMessage(data: unknown): VbaWorkerMessage {
 				type: 'evaluated',
 				id: counter(m.id, 'id'),
 				results: evaluations(m.results, meter),
+			};
+		case 'inspected':
+			return {
+				type: 'inspected',
+				id: counter(m.id, 'id'),
+				variables: debugMembers(m.variables, meter),
+			};
+		case 'assigned':
+			return {
+				type: 'assigned',
+				id: counter(m.id, 'id'),
+				...(m.result === undefined ? {} : { result: evaluation(m.result, meter) }),
 			};
 		case 'debug':
 			return { type: 'debug', text: meter.text(m.text, 'Debug text', MAX_TEXT) };

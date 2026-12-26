@@ -11,8 +11,10 @@ import {
 	debugSettings,
 	EVALUATION_MILLIS,
 	isCommand,
+	MAX_ASSIGN_CHARS,
 	MAX_EVALUATION_CHARS,
 	MAX_EVALUATIONS,
+	type VbaDebugMember,
 	type VbaDebugSettings,
 	type VbaEvaluation,
 	type VbaPauseHandler,
@@ -98,6 +100,8 @@ export interface VbaLoadResult {
 	readonly debugger?: true;
 	/** Expressions can be evaluated while a debugging run is paused. */
 	readonly evaluate?: true;
+	/** Variables can be expanded and edited while a debugging run is paused. */
+	readonly inspect?: true;
 	/** Supports deferred UserForm initialization and guarded Unload. */
 	readonly lazyUserForms?: true;
 	/** Whether the interpreter can suspend Show while running form handlers. */
@@ -143,8 +147,22 @@ export class VbaRunner {
 	/** Identifies the pause in progress, so a late request never reads another one. */
 	#paused: object | undefined;
 	#evaluations: Promise<unknown> = Promise.resolve();
-	#evaluation:
-		| { id: number; resolve: (results: readonly VbaEvaluation[] | undefined) => void }
+	#inspection:
+		| {
+				readonly id: number;
+				readonly kind: 'evaluated';
+				readonly resolve: (results: readonly VbaEvaluation[] | undefined) => void;
+		  }
+		| {
+				readonly id: number;
+				readonly kind: 'inspected';
+				readonly resolve: (variables: readonly VbaDebugMember[] | undefined) => void;
+		  }
+		| {
+				readonly id: number;
+				readonly kind: 'assigned';
+				readonly resolve: (result: VbaEvaluation | undefined) => void;
+		  }
 		| undefined;
 	#disposed = false;
 
@@ -254,23 +272,31 @@ export class VbaRunner {
 	}
 
 	/**
-	 * Evaluates expressions in a frame of the paused debugging run (0 is the innermost). They see
-	 * copies of the frame's scalar variables and the project's constants, in an interpreter of
-	 * their own with no procedures, host objects or dialogs, so they change nothing. Undefined
-	 * when the run is not paused, goes on meanwhile, or its Worker cannot evaluate.
+	 * Evaluates expressions in a frame of the paused debugging run (0 is the innermost). By
+	 * default they see copies of the frame's scalar variables and the project's constants, in an
+	 * interpreter of their own with no procedures, host objects or dialogs, so they change nothing.
+	 * Pass `{ live: true }` to evaluate in the live paused frame via the interpreter inspector
+	 * (module variables, arrays, UDTs, objects). Undefined when the run is not paused, goes on
+	 * meanwhile, or its Worker cannot evaluate.
 	 */
-	evaluate(code: readonly string[], frame = 0): Promise<readonly VbaEvaluation[] | undefined> {
-		return this.#evaluate(code, frame, false);
+	evaluate(
+		code: readonly string[],
+		frame = 0,
+		options?: { readonly live?: boolean },
+	): Promise<readonly VbaEvaluation[] | undefined> {
+		return this.#evaluate(code, frame, false, options?.live === true);
 	}
 
 	#evaluate(
 		code: readonly string[],
 		frame: number,
 		print: boolean,
+		live = false,
 	): Promise<readonly VbaEvaluation[] | undefined> {
 		// The Worker treats a request past its bounds as a fault, which would end the run.
 		if (code.length > MAX_EVALUATIONS || code.some((text) => text.length > MAX_EVALUATION_CHARS))
 			return Promise.resolve(code.map(() => ({ error: { reason: 'syntax' } })));
+		if (!Number.isSafeInteger(frame) || frame < 0 || frame > 31) return Promise.resolve(undefined);
 		const paused = this.#paused;
 		const next = this.#evaluations.then(async () => {
 			const channel = this.#channel;
@@ -282,7 +308,7 @@ export class VbaRunner {
 				'An expression did not finish, so the macro was stopped.',
 			);
 			return new Promise<readonly VbaEvaluation[] | undefined>((resolve, reject) => {
-				this.#evaluation = { id, resolve };
+				this.#inspection = { id, kind: 'evaluated', resolve };
 				try {
 					channel.postMessage({
 						type: 'evaluate',
@@ -290,9 +316,10 @@ export class VbaRunner {
 						frame,
 						code,
 						...(print && { print: true as const }),
+						...(live && { live: true as const }),
 					});
 				} catch (error) {
-					this.#endEvaluation();
+					this.#endInspection();
 					reject(error);
 				}
 			});
@@ -309,10 +336,71 @@ export class VbaRunner {
 		return (await this.#evaluate([code], frame, true))?.[0];
 	}
 
-	#endEvaluation(results?: readonly VbaEvaluation[]): void {
+	/**
+	 * Reads all variables of a paused frame (0 is the innermost), with one level of container
+	 * members for arrays, UDTs and class instances. Runs no macro or host code. Undefined when
+	 * the run is not paused, goes on meanwhile, or its Worker cannot inspect.
+	 */
+	inspectVariables(frame = 0): Promise<readonly VbaDebugMember[] | undefined> {
+		if (!Number.isSafeInteger(frame) || frame < 0 || frame > 31) return Promise.resolve(undefined);
+		const paused = this.#paused;
+		const next = this.#evaluations.then(async () => {
+			const channel = this.#channel;
+			if (!channel || !paused || paused !== this.#paused || !this.#loaded?.inspect) return;
+			const id = this.#next++;
+			this.#evaluationDeadline.start(
+				EVALUATION_MILLIS + this.limits.graceMillis,
+				'Inspecting variables did not finish, so the macro was stopped.',
+			);
+			return new Promise<readonly VbaDebugMember[] | undefined>((resolve, reject) => {
+				this.#inspection = { id, kind: 'inspected', resolve };
+				try {
+					channel.postMessage({ type: 'inspect', id, frame });
+				} catch (error) {
+					this.#endInspection();
+					reject(error);
+				}
+			});
+		});
+		this.#evaluations = next.catch(() => undefined);
+		return next;
+	}
+
+	/**
+	 * Runs one assignment statement in a paused frame (`x = 5`, `Set o = Nothing`, `a(1) = 9`).
+	 * Undefined when the run is not paused, goes on meanwhile, or its Worker cannot inspect.
+	 */
+	assignPaused(statement: string, frame = 0): Promise<VbaEvaluation | undefined> {
+		if (statement.length > MAX_ASSIGN_CHARS)
+			return Promise.resolve({ error: { reason: 'syntax' } });
+		if (!Number.isSafeInteger(frame) || frame < 0 || frame > 31) return Promise.resolve(undefined);
+		const paused = this.#paused;
+		const next = this.#evaluations.then(async () => {
+			const channel = this.#channel;
+			if (!channel || !paused || paused !== this.#paused || !this.#loaded?.inspect) return;
+			const id = this.#next++;
+			this.#evaluationDeadline.start(
+				EVALUATION_MILLIS + this.limits.graceMillis,
+				'An assignment did not finish, so the macro was stopped.',
+			);
+			return new Promise<VbaEvaluation | undefined>((resolve, reject) => {
+				this.#inspection = { id, kind: 'assigned', resolve };
+				try {
+					channel.postMessage({ type: 'assign', id, frame, statement });
+				} catch (error) {
+					this.#endInspection();
+					reject(error);
+				}
+			});
+		});
+		this.#evaluations = next.catch(() => undefined);
+		return next;
+	}
+
+	#endInspection(): void {
 		this.#evaluationDeadline.clear();
-		this.#evaluation?.resolve(results);
-		this.#evaluation = undefined;
+		this.#inspection?.resolve(undefined);
+		this.#inspection = undefined;
 	}
 
 	/** Runs a document module's event handler (`ThisWorkbook`, `Open`); a missing one is no error. */
@@ -400,7 +488,7 @@ export class VbaRunner {
 	cancel(): void {
 		if (!this.#channel || !this.#running || this.#runEnded.signal.aborted) return;
 		this.#paused = undefined;
-		this.#endEvaluation();
+		this.#endInspection();
 		this.#runEnded.abort();
 		this.#channel.postMessage({ type: 'cancel' });
 		this.#deadline.reset();
@@ -462,6 +550,9 @@ export class VbaRunner {
 			...(answer.debugger && this.#options.onPause ? { debugger: true as const } : {}),
 			...(answer.evaluate && answer.debugger && this.#options.onPause
 				? { evaluate: true as const }
+				: {}),
+			...(answer.inspect && answer.debugger && this.#options.onPause
+				? { inspect: true as const }
 				: {}),
 			...(answer.modal ? { modal: true as const } : {}),
 			...(answer.lazyUserForms && this.#forms.size ? { lazyUserForms: true as const } : {}),
@@ -567,7 +658,28 @@ export class VbaRunner {
 				if (this.#running && !this.#runEnded.signal.aborted) this.#options.debug?.(message.text);
 				return;
 			case 'evaluated':
-				if (message.id === this.#evaluation?.id) this.#endEvaluation(message.results);
+				if (this.#inspection?.kind === 'evaluated' && message.id === this.#inspection.id) {
+					const resolve = this.#inspection.resolve;
+					this.#evaluationDeadline.clear();
+					this.#inspection = undefined;
+					resolve(message.results);
+				}
+				return;
+			case 'inspected':
+				if (this.#inspection?.kind === 'inspected' && message.id === this.#inspection.id) {
+					const resolve = this.#inspection.resolve;
+					this.#evaluationDeadline.clear();
+					this.#inspection = undefined;
+					resolve(message.variables);
+				}
+				return;
+			case 'assigned':
+				if (this.#inspection?.kind === 'assigned' && message.id === this.#inspection.id) {
+					const resolve = this.#inspection.resolve;
+					this.#evaluationDeadline.clear();
+					this.#inspection = undefined;
+					resolve(message.result);
+				}
 				return;
 			case 'host': {
 				if (!this.#acceptCall()) return;
@@ -627,7 +739,7 @@ export class VbaRunner {
 					} finally {
 						if (this.#paused === paused) {
 							this.#paused = undefined;
-							this.#endEvaluation();
+							this.#endInspection();
 						}
 					}
 					if (!isCommand(command)) throw new VbaProtocolError('Expected a debugger command.');
@@ -714,7 +826,7 @@ export class VbaRunner {
 	#stop(reason: string): void {
 		this.#debugRun = undefined;
 		this.#paused = undefined;
-		this.#endEvaluation();
+		this.#endInspection();
 		this.#deadline.reset();
 		this.#wallDeadline.reset();
 		this.#running = false;

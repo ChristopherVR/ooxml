@@ -5,7 +5,7 @@
  * `call` (Worker) number their answer repeats.
  */
 import type { VbaModuleKind } from '../types';
-import type { VbaDebugPause, VbaDebugSettings, VbaEvaluation } from './debug';
+import type { VbaDebugMember, VbaDebugPause, VbaDebugSettings, VbaEvaluation } from './debug';
 import type { VbaWireObject, VbaWireValue } from './wire';
 
 export const VBA_RUN_PROTOCOL = 1;
@@ -119,7 +119,7 @@ export type VbaPageMessage =
 	| { readonly type: 'reset'; readonly id: number }
 	| { readonly type: 'cancel' }
 	| { readonly type: 'break'; readonly id: number }
-	/** Expressions over copies of a paused frame's scalars (0 is the innermost frame). */
+	/** Expressions over a paused frame (0 is the innermost frame). */
 	| {
 			readonly type: 'evaluate';
 			readonly id: number;
@@ -127,6 +127,21 @@ export type VbaPageMessage =
 			readonly code: readonly string[];
 			/** Immediate lines that print, instead of expressions; the text arrives as `debug`. */
 			readonly print?: true;
+			/** Evaluate in the live paused frame via the interpreter inspector. */
+			readonly live?: true;
+	  }
+	/** Variables of a paused frame with one level of container expansion (0 is the innermost). */
+	| {
+			readonly type: 'inspect';
+			readonly id: number;
+			readonly frame: number;
+	  }
+	/** Runs one assignment statement in a paused frame (`x = 5`, `Set o = Nothing`). */
+	| {
+			readonly type: 'assign';
+			readonly id: number;
+			readonly frame: number;
+			readonly statement: string;
 	  }
 	| {
 			readonly type: 'reply';
@@ -241,6 +256,7 @@ export type VbaWorkerMessage =
 			readonly type: 'loaded';
 			readonly debugger?: true;
 			readonly evaluate?: true;
+			readonly inspect?: true;
 			readonly modal?: true;
 			readonly lazyUserForms?: true;
 			readonly id: number;
@@ -261,6 +277,18 @@ export type VbaWorkerMessage =
 			readonly type: 'evaluated';
 			readonly id: number;
 			readonly results: readonly VbaEvaluation[];
+	  }
+	/** Variables of the paused frame; empty when the run was no longer paused there. */
+	| {
+			readonly type: 'inspected';
+			readonly id: number;
+			readonly variables: readonly VbaDebugMember[];
+	  }
+	/** Outcome of an assignment in the paused frame; `result` omitted when no longer paused. */
+	| {
+			readonly type: 'assigned';
+			readonly id: number;
+			readonly result?: VbaEvaluation;
 	  }
 	| ({ readonly type: 'host'; readonly call: number } & VbaHostRequest)
 	| ({ readonly type: 'ui'; readonly call: number } & VbaUiRequest)

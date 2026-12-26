@@ -27,12 +27,20 @@ export interface VbaDebugLocation extends VbaSourceLine {
 	readonly column: number;
 }
 
-/** A copy of scalar data only. Date uses its serial, exact wide numbers use text. */
+/** A copy of scalar data, or a container with its type name and first level of members. */
 export interface VbaDebugValue {
 	readonly vt: number;
 	readonly value: string | number | boolean | null;
 	readonly tailByte?: number;
 	readonly truncated?: true;
+	readonly typeName?: string;
+	readonly members?: readonly VbaDebugMember[];
+	readonly membersTruncated?: true;
+}
+
+/** A named debug value: a variable, a record or object field, or an array element (`(1, 2)`). */
+export interface VbaDebugMember extends VbaDebugValue {
+	readonly name: string;
 }
 
 export interface VbaDebugLocal extends VbaDebugValue {
@@ -61,6 +69,14 @@ export type VbaEvaluation =
 export const MAX_EVALUATIONS = 64;
 export const MAX_EVALUATION_CHARS = 8192;
 export const MAX_CONDITION_CHARS = 1024;
+/** Most top-level variables returned by `inspect`. */
+export const MAX_INSPECT_VARIABLES = 256;
+/** Most members returned for one container (array, UDT, class instance). */
+export const MAX_INSPECT_MEMBERS = 100;
+/** Deepest nesting of container members in an inspector payload. */
+export const MAX_INSPECT_DEPTH = 4;
+/** Most characters in a paused-frame assignment statement. */
+export const MAX_ASSIGN_CHARS = 8192;
 /** Time one request may compute, in milliseconds; the page stops the Worker `graceMillis` later. */
 export const EVALUATION_MILLIS = 1000;
 
@@ -250,11 +266,67 @@ function evaluationError(value: unknown, meter: WireMeter): VbaEvaluationError {
 	};
 }
 
+const CONTAINER_ELEM_VTS = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17, 20, 36]);
+
+function isContainerVt(vt: number): boolean {
+	return vt === 9 || vt === 36 || (vt >= 8192 && CONTAINER_ELEM_VTS.has(vt - 8192));
+}
+
+function debugValue(raw: unknown, meter: WireMeter, depth = 0): VbaDebugValue {
+	meter.item();
+	const item = fields(raw);
+	const vt = index(item.vt, 8228);
+	const typeName =
+		item.typeName === undefined ? undefined : meter.text(item.typeName, 'A type name', 128);
+	if (isContainerVt(vt)) {
+		if (item.value !== null || item.truncated !== undefined || item.tailByte !== undefined)
+			invalid();
+		const membersTruncated = flag(item.membersTruncated);
+		let members: VbaDebugMember[] | undefined;
+		if (item.members !== undefined) {
+			if (depth >= MAX_INSPECT_DEPTH) invalid();
+			members = list(item.members, MAX_INSPECT_MEMBERS).map((m) =>
+				debugMember(m, meter, depth + 1),
+			);
+		}
+		return {
+			vt,
+			value: null,
+			...(typeName !== undefined && { typeName }),
+			...(members !== undefined && { members }),
+			...(membersTruncated && { membersTruncated: true }),
+		};
+	}
+	if (item.members !== undefined || item.membersTruncated !== undefined) invalid();
+	return {
+		...scalar(raw, meter),
+		...(typeName !== undefined && { typeName }),
+	};
+}
+
+function debugMember(raw: unknown, meter: WireMeter, depth = 0): VbaDebugMember {
+	const item = fields(raw);
+	const name = meter.text(item.name, 'A member name', 128);
+	return { name, ...debugValue(raw, meter, depth) };
+}
+
+/** Checks the variables returned by `inspect`. */
+export function debugMembers(value: unknown, meter: WireMeter): VbaDebugMember[] {
+	return list(value, MAX_INSPECT_VARIABLES).map((item) => debugMember(item, meter, 0));
+}
+
+/** Checks an assignment statement sent to a paused frame. */
+export function assignmentCode(value: unknown, meter: WireMeter): string {
+	return meter.text(value, 'An assignment', MAX_ASSIGN_CHARS);
+}
+
+export function evaluation(raw: unknown, meter: WireMeter): VbaEvaluation {
+	const item = fields(raw);
+	return item.error === undefined
+		? { value: debugValue(item.value, meter, 0) }
+		: { error: evaluationError(item.error, meter) };
+}
+
 export function evaluations(value: unknown, meter: WireMeter): VbaEvaluation[] {
-	return list(value, MAX_EVALUATIONS).map((raw) => {
-		const item = fields(raw);
-		return item.error === undefined
-			? { value: scalar(item.value, meter) }
-			: { error: evaluationError(item.error, meter) };
-	});
+	return list(value, MAX_EVALUATIONS).map((raw) => evaluation(raw, meter));
 }

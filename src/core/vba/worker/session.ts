@@ -5,7 +5,14 @@
  * for the user is not counted against `maxMillis`; the page's own deadline is the hard stop.
  */
 import { refsOf, type VbaProgram, type VbaRunResult as InterpResult } from 'vba-interpreter/exec';
-import { createInterpreter, type HostEvent } from 'vba-interpreter/interp';
+import {
+	createInterpreter,
+	type DebugInspector,
+	type DebugMember,
+	type DebugResult,
+	type DebugValue,
+	type HostEvent,
+} from 'vba-interpreter/interp';
 import { printValue, VbaAbort, VbaRuntimeError, type VbaObject } from 'vba-interpreter/runtime';
 import {
 	VBA_RUN_PROTOCOL,
@@ -18,7 +25,17 @@ import {
 	type VbaWorkerMessage,
 } from '../run/protocol';
 import { formOwners } from '../run/form-owners';
-import { isCommand, type VbaDebugPause, type VbaDebugSettings } from '../run/debug';
+import {
+	isCommand,
+	MAX_INSPECT_DEPTH,
+	MAX_INSPECT_MEMBERS,
+	MAX_INSPECT_VARIABLES,
+	type VbaDebugMember,
+	type VbaDebugPause,
+	type VbaDebugSettings,
+	type VbaDebugValue,
+	type VbaEvaluation,
+} from '../run/debug';
 import { parsePageMessage } from '../run/validate';
 import { VBA_NAME, type VbaWireValue } from '../run/wire';
 import { immediateModule } from './immediate';
@@ -68,6 +85,8 @@ class WorkerSession {
 	#waitingSince: number | undefined;
 	#debugRun: { id: number; settings: VbaDebugSettings; pause: boolean } | undefined;
 	#paused: VbaDebugPause | undefined;
+	#inspector: DebugInspector | undefined;
+	#frameIndices: readonly number[] | undefined;
 	#policy: PausePolicy | undefined;
 	#debugChars = 0;
 	#debugCut = false;
@@ -115,15 +134,53 @@ class WorkerSession {
 				return;
 			case 'evaluate': {
 				const frame = this.#paused?.stack[message.frame];
+				const rawFrame = this.#frameIndices?.[message.frame];
 				const evaluator = this.#loaded?.evaluator;
+				const inspector = this.#inspector;
 				const { code } = message;
-				const results =
-					!frame || !evaluator
-						? []
-						: message.print
-							? [await evaluator.print(code.join('\n'), frame, (text) => this.#debug(text))]
-							: await evaluator.evaluate(code, frame);
+				let results: VbaEvaluation[];
+				if (!frame) {
+					results = [];
+				} else if (message.live && inspector && rawFrame !== undefined && !message.print) {
+					results = [];
+					for (const expr of code) {
+						if (this.#cancelled || this.#inspector !== inspector) {
+							results = [];
+							break;
+						}
+						results.push(this.#toEvaluation(await inspector.evaluate(expr, rawFrame)));
+					}
+				} else if (!evaluator) {
+					results = [];
+				} else {
+					results = message.print
+						? [await evaluator.print(code.join('\n'), frame, (text) => this.#debug(text))]
+						: await evaluator.evaluate(code, frame);
+				}
 				this.#post({ type: 'evaluated', id: message.id, results });
+				return;
+			}
+			case 'inspect': {
+				const rawFrame = this.#frameIndices?.[message.frame];
+				const inspector = this.#inspector;
+				const variables =
+					rawFrame === undefined || !inspector
+						? []
+						: inspector
+								.variables(rawFrame)
+								.slice(0, MAX_INSPECT_VARIABLES)
+								.map((member) => sanitizeDebugMember(member));
+				this.#post({ type: 'inspected', id: message.id, variables });
+				return;
+			}
+			case 'assign': {
+				const rawFrame = this.#frameIndices?.[message.frame];
+				const inspector = this.#inspector;
+				const result =
+					rawFrame === undefined || !inspector
+						? undefined
+						: this.#toEvaluation(await inspector.assign(message.statement, rawFrame));
+				this.#post({ type: 'assigned', id: message.id, ...(result && { result }) });
 				return;
 			}
 			case 'cancel':
@@ -212,6 +269,7 @@ class WorkerSession {
 			id,
 			...(request.debugger && program.supportsDebugger ? { debugger: true as const } : {}),
 			...(request.debugger && { evaluate: true as const }),
+			...(request.debugger && program.supportsDebugger ? { inspect: true as const } : {}),
 			modal: program.supportsHostEventContinuation,
 			...(request.lazyUserForms && owners.size ? { lazyUserForms: true as const } : {}),
 			diagnostics: program.diagnostics.map((d) => {
@@ -283,11 +341,14 @@ class WorkerSession {
 						this.#debugRun.pause = false;
 						return true;
 					},
-					onPause: async (found) => {
+					onPause: async (found, inspector) => {
 						const policy = this.#policy;
 						const initialize = this.#initialize!;
 						// The statement after an added call is the one to show.
 						if (initialize.isAdded(found.stack[0]!)) return 'stepInto';
+						const frameIndices = found.stack.flatMap((frame, i) =>
+							initialize.stack([frame]).length ? [i] : [],
+						);
 						const reported = {
 							...found,
 							stack: initialize.stack(found.stack),
@@ -301,12 +362,18 @@ class WorkerSession {
 						// A cancellation must be observed by the interpreter's guard,
 						// not converted into a failed debugger callback.
 						this.#paused = pause;
+						this.#inspector = inspector;
+						this.#frameIndices = frameIndices;
 						const answer = await this.#ui({ kind: 'debugger', pause })
 							.catch((error: unknown) => {
 								if (this.#cancelled) return undefined;
 								throw error;
 							})
-							.finally(() => (this.#paused = undefined));
+							.finally(() => {
+								this.#paused = undefined;
+								this.#inspector = undefined;
+								this.#frameIndices = undefined;
+							});
 						if (this.#cancelled) return 'stop';
 						if (answer?.t !== 'string' || answer.tailByte !== undefined || !isCommand(answer.v))
 							throw new VbaAbort('internal', 'Invalid debugger command.');
@@ -591,6 +658,14 @@ class WorkerSession {
 		return (this.#initialize?.text(text) ?? text).slice(0, MAX_TEXT);
 	}
 
+	#toEvaluation(result: DebugResult): VbaEvaluation {
+		if (result.ok) return { value: sanitizeDebugValue(result.result) };
+		const description = this.#errorText(result.message).slice(0, 1024);
+		if (result.number !== undefined)
+			return { error: { reason: 'runtime', number: result.number, description } };
+		return { error: { reason: 'syntax', description } };
+	}
+
 	#request(
 		message: VbaHostRequest | VbaUiRequest,
 		kind: 'host' | 'ui',
@@ -635,6 +710,49 @@ class WorkerSession {
 		for (let at = 0; at < text.length || at === 0; at += MAX_TEXT)
 			this.#post({ type: 'debug', text: text.slice(at, at + MAX_TEXT) });
 	}
+}
+
+/** Bounds an inspector value to the protocol's depth, count and text limits. */
+function sanitizeDebugValue(value: DebugValue, depth = 0): VbaDebugValue {
+	const typeName = value.typeName ? value.typeName.slice(0, 128) : undefined;
+	if (value.vt === 9 || value.vt === 36 || value.vt >= 8192) {
+		const raw = value.members;
+		const canExpand = raw !== undefined && depth < MAX_INSPECT_DEPTH;
+		const members = canExpand
+			? raw.slice(0, MAX_INSPECT_MEMBERS).map((m) => sanitizeDebugMember(m, depth + 1))
+			: undefined;
+		const membersTruncated =
+			canExpand && (value.membersTruncated || raw.length > MAX_INSPECT_MEMBERS) ? true : undefined;
+		return {
+			vt: value.vt,
+			value: null,
+			...(typeName !== undefined && { typeName }),
+			...(members !== undefined && { members }),
+			...(membersTruncated && { membersTruncated }),
+		};
+	}
+	if (value.vt === 8 && typeof value.value === 'string' && value.value.length > 256) {
+		return {
+			vt: 8,
+			value: value.value.slice(0, 256),
+			truncated: true,
+			...(typeName !== undefined && { typeName }),
+		};
+	}
+	return {
+		vt: value.vt,
+		value: value.value,
+		...(value.tailByte !== undefined && !value.truncated && { tailByte: value.tailByte }),
+		...(value.truncated && { truncated: true }),
+		...(typeName !== undefined && { typeName }),
+	};
+}
+
+function sanitizeDebugMember(member: DebugMember, depth = 0): VbaDebugMember {
+	return {
+		name: member.name.slice(0, 128),
+		...sanitizeDebugValue(member, depth),
+	};
 }
 
 /** An exception that escaped the interpreter: reported as a run-time error, never a crash. */
