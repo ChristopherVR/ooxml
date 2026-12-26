@@ -9,7 +9,14 @@ import { drawSvgText, type SvgFontFamilyMapper } from './pdf-svg-text';
 import { parseTransform, PdfFallback } from './pdf-svg-style';
 import { viewBoxMatrix } from './pdf-svg-viewbox';
 import type { PdfFontSet } from './pdf-embedded-font';
+import type { PdfTextLayerFont } from './pdf-text-layer-font';
 import type { PdfVectorPage } from './pdf-vector';
+
+/** How `drawSvgText` writes a layer: its font, and the characters in the order they are drawn. */
+export interface SvgTextLayer {
+	readonly font: PdfTextLayerFont;
+	readonly visualText: (source: string) => string;
+}
 
 /** Past this many elements the rest of the page keeps its picture only. */
 const MAX_NODES = 250_000;
@@ -27,12 +34,14 @@ function childMatrix(element: Element, matrix: AffineMatrix): AffineMatrix | und
 }
 
 /** Writes the text of `svg` (user units of one inch, y down, as `convertSvgPage` takes it). */
-export function drawSvgTextLayer(
+export async function drawSvgTextLayer(
 	page: PdfVectorPage,
 	svg: Element,
 	fonts: PdfFontSet,
 	familyOf?: SvgFontFamilyMapper,
-): void {
+): Promise<void> {
+	const { visualText } = await import('./pdf-visual-text');
+	const layer: SvgTextLayer = { font: fonts.textLayer, visualText };
 	const pending: { element: Element; matrix: AffineMatrix }[] = [];
 	const queue = (parent: Element, matrix: AffineMatrix) => {
 		for (const element of childElements(parent).reverse()) pending.push({ element, matrix });
@@ -55,7 +64,7 @@ export function drawSvgTextLayer(
 			page.paint(() => {
 				page.save();
 				page.concat(placed);
-				drawSvgText(page, element, 1, fonts, familyOf, fonts.textLayer);
+				drawSvgText(page, element, 1, fonts, familyOf, layer);
 				page.restore();
 			});
 		} catch (error) {

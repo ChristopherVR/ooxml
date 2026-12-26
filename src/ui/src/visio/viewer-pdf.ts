@@ -182,7 +182,7 @@ export async function exportDocumentPdfDetailed(
 		});
 		page.restore();
 		// The picture shows the text; this layer keeps it selectable and readable by assistive tools.
-		drawSvgTextLayer(page, parsed, fontSet, drawingFontFamily);
+		await drawSvgTextLayer(page, parsed, fontSet, drawingFontFamily);
 		pages.push(page);
 		reports.push({
 			index,

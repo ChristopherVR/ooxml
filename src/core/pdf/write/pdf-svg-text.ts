@@ -1,10 +1,7 @@
-import { bidiVisualOrder, visualBidiText } from '../../text/bidi';
-import { bidiLevels, firstStrongDirection } from '../../text/bidi-levels';
-import { needsBidi, withoutBidiControls } from '../../text/bidi-scan';
 import { deviceGlyphAdjustments } from './pdf-static-text';
 import type { PdfVectorPage } from './pdf-vector';
 import type { PdfFontSet } from './pdf-embedded-font';
-import type { PdfTextLayerFont } from './pdf-text-layer-font';
+import type { SvgTextLayer } from './pdf-svg-text-layer';
 import { PDF_SYMBOL_FONT, pdfTextWidth } from './pdf-fonts';
 import { resolvePdfTextFont, type PdfTextFont } from './pdf-drawing-font';
 import { paintPdfText } from './pdf-drawing';
@@ -86,7 +83,7 @@ export function drawSvgText(
 	alpha: number,
 	fonts?: PdfFontSet,
 	familyOf: SvgFontFamilyMapper = asWritten,
-	layer?: PdfTextLayerFont,
+	layer?: SvgTextLayer,
 ): void {
 	const rows = childElements(text).filter((child) => child.localName === 'tspan');
 	if (!rows.length) {
@@ -113,7 +110,7 @@ function drawFlatSpans(
 	alpha: number,
 	fonts: PdfFontSet | undefined,
 	familyOf: SvgFontFamilyMapper,
-	layer: PdfTextLayerFont | undefined,
+	layer: SvgTextLayer | undefined,
 ): void {
 	if (spans.length > MAX_RUNS) throw new PdfFallback('too much text');
 	let x = number(text.getAttribute('x'), 0);
@@ -210,27 +207,6 @@ function paintRotatedGlyphs(
 	return true;
 }
 
-/** Characters that PDF/A does not let a font map back to: a byte order mark and noncharacters. */
-const UNMAPPED = /[\0\uFEFF\uFFFE\uFFFF]/gu;
-
-/**
- * `text` in the order it is drawn from left to right. Readers take glyphs in that order and put
- * right-to-left words back into reading order themselves.
- */
-function visualText(text: string): string {
-	if (!needsBidi(text)) return text;
-	const levels = bidiLevels(text, firstStrongDirection(text) ?? 'ltr');
-	const parts: { level: number; text: string }[] = [];
-	for (let index = 0; index < text.length; index++) {
-		const last = parts.at(-1);
-		if (last?.level === levels[index]) last!.text += text[index];
-		else parts.push({ level: levels[index]!, text: text[index]! });
-	}
-	return bidiVisualOrder(parts.map((part) => part.level))
-		.map((index) => visualBidiText(parts[index]!.text, parts[index]!.level % 2 ? 'rtl' : 'ltr'))
-		.join('');
-}
-
 /** A run as invisible text, stretched to the width the visible text takes. */
 function paintLayerRun(
 	page: PdfVectorPage,
@@ -238,13 +214,13 @@ function paintLayerRun(
 	x: number,
 	baseline: number,
 	advance: number,
-	layer: PdfTextLayerFont,
+	layer: SvgTextLayer,
 ): void {
-	const text = visualText(withoutBidiControls(run.source.replace(UNMAPPED, '')));
-	const natural = layer.width(text) * run.size;
+	const text = layer.visualText(run.source);
+	const natural = layer.font.width(text) * run.size;
 	if (!text || !(natural > 0)) return;
 	const scale = advance > 0 ? Math.min(400, Math.max(25, (advance / natural) * 100)) : 100;
-	page.embeddedText(layer, run.size, x, baseline, text, { scale, invisible: true });
+	page.embeddedText(layer.font, run.size, x, baseline, text, { scale, invisible: true });
 }
 
 function drawRow(
@@ -255,7 +231,7 @@ function drawRow(
 	fonts: PdfFontSet | undefined,
 	familyOf: SvgFontFamilyMapper,
 	origin?: { x: number; y: number },
-	layer?: PdfTextLayerFont,
+	layer?: SvgTextLayer,
 ): void {
 	let shift = 0;
 	const pairPlacement = row.getAttribute('data-pdf-pair-placement') === 'true';
@@ -295,7 +271,7 @@ function drawRow(
 		const glyphWidth =
 			(font?.kind === 'standard'
 				? pdfTextWidth(encoded, font.baseFont)
-				: (face ?? layer!).width(raw)) *
+				: (face ?? layer!.font).width(raw)) *
 				size +
 			((kerning?.reduce((sum, value) => sum + value, 0) ?? 0) * size) / 1000;
 		const requestedWidth =

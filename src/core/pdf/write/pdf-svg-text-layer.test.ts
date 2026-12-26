@@ -12,7 +12,7 @@ async function layer(body: string) {
 	const svg = await parseSvgMarkup(`<svg xmlns="http://www.w3.org/2000/svg">${body}</svg>`);
 	const fonts = new PdfFontSet([]);
 	const page = new PdfVectorPage(288, 288);
-	drawSvgTextLayer(page, svg!, fonts);
+	await drawSvgTextLayer(page, svg!, fonts);
 	return { page, toUnicode: fonts.textLayer.build().toUnicode };
 }
 
