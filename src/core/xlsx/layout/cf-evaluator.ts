@@ -44,6 +44,8 @@ export interface ConditionalFormatOptions {
 	today?: () => number;
 	/** Use Calc's imported conditional formatting rules for the PDF renderer. */
 	calcPrint?: boolean;
+	/** The direction of the window that shows the sheet; the sheet's own when absent. */
+	rightToLeft?: boolean | undefined;
 	/**
 	 * Called each time a format's statistics do real work: `scan` (one pass over the range),
 	 * `sort` or `counts`. For work-count tests; each happens at most once per format.
@@ -284,7 +286,7 @@ export function createConditionalFormatEvaluator(
 			);
 			const rtl =
 				appearance.direction === 'context'
-					? Boolean(sheet.view.rightToLeft)
+					? (options.rightToLeft ?? Boolean(sheet.view.rightToLeft))
 					: appearance.direction === 'rightToLeft';
 			result.dataBar = {
 				fraction: geometry.fraction,

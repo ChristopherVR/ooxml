@@ -187,7 +187,10 @@ export class CellViewCache {
 				workbook,
 				sheetIndex,
 				(formula, at) => (evaluate ? evaluate(formula, at) : null),
-				statsCache ? { statsCache } : {},
+				{
+					rightToLeft: this.#source.sheetView?.()?.rightToLeft,
+					...(statsCache && { statsCache }),
+				},
 			);
 		} catch {
 			this.#cf = undefined;

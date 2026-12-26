@@ -135,3 +135,33 @@ describe('CellViewCache conditional-format statistics', () => {
 		expect(changes).toBeGreaterThanOrEqual(steps.length - 2);
 	});
 });
+
+it('starts data bars at the side the columns of the window start at', () => {
+	const workbook = createWorkbook();
+	const sheet = workbook.sheets[0]!;
+	putCell(sheet, 0, 0, { value: 1 });
+	putCell(sheet, 1, 0, { value: 2 });
+	sheet.conditionalFormats.push({
+		ranges: [{ start: { row: 0, col: 0 }, end: { row: 1, col: 0 } }],
+		rules: [
+			{
+				type: 'dataBar',
+				priority: 1,
+				min: { type: 'num', value: '0' },
+				max: { type: 'num', value: '4' },
+				color: { rgb: 'FF638EC6' },
+			},
+		],
+	} as never);
+	const start = (rightToLeft: boolean) =>
+		new CellViewCache({
+			workbook: () => workbook,
+			sheet: () => sheet,
+			sheetIndex: () => 0,
+			session: () => undefined,
+			// A second window can show the same sheet in the other direction.
+			sheetView: () => ({ ...sheet.view, rightToLeft }),
+		}).get(1, 0)?.dataBar?.direction;
+	expect(start(false)).toBe('leftToRight');
+	expect(start(true)).toBe('rightToLeft');
+});
