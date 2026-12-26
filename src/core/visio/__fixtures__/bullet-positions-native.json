@@ -1,0 +1,181 @@
+{
+	"positions": {
+		"hanging": [
+			{
+				"line": "Red apples",
+				"bullet": 0.1,
+				"text": 18
+			},
+			{
+				"line": "and pears",
+				"text": 18.1
+			},
+			{
+				"line": "Plums",
+				"bullet": 0.1,
+				"text": 18
+			}
+		],
+		"text position": [
+			{
+				"line": "Red apples",
+				"bullet": 0.1,
+				"text": 28.8
+			},
+			{
+				"line": "and pears",
+				"text": 18.1
+			},
+			{
+				"line": "Plums",
+				"bullet": 0.1,
+				"text": 28.8
+			}
+		],
+		"next tab stop": [
+			{
+				"line": "Red apples",
+				"bullet": 0.1,
+				"text": 25.1
+			},
+			{
+				"line": "and pears",
+				"text": 0.2
+			},
+			{
+				"line": "Plums",
+				"bullet": 0.1,
+				"text": 25.1
+			}
+		],
+		"left of the margin": [
+			{
+				"line": "Red apples",
+				"bullet": 0.1,
+				"text": 10.8
+			},
+			{
+				"line": "and pears",
+				"text": 10.9
+			},
+			{
+				"line": "Plums",
+				"bullet": 0.1,
+				"text": 10.8
+			}
+		],
+		"wide bullet": [
+			{
+				"line": "Red apples",
+				"bullet": 0.2,
+				"text": 18.7
+			},
+			{
+				"line": "and pears",
+				"text": 18.1
+			},
+			{
+				"line": "Plums",
+				"bullet": 0.2,
+				"text": 18.7
+			}
+		],
+		"centred": [
+			{
+				"line": "Red apples",
+				"bullet": 7.6,
+				"text": 25.5
+			},
+			{
+				"line": "and pears",
+				"text": 29.3
+			},
+			{
+				"line": "Plums",
+				"bullet": 21.3,
+				"text": 39.1
+			}
+		],
+		"first letter": [
+			{
+				"line": "Red apples",
+				"bullet": 0.1,
+				"text": 18.2
+			},
+			{
+				"line": "and pears",
+				"text": 18.1
+			},
+			{
+				"line": "Plums",
+				"bullet": 0.1,
+				"text": 18
+			}
+		],
+		"built-in": [
+			{
+				"line": "Type 1",
+				"bullet": 0.2,
+				"text": 18.1
+			},
+			{
+				"line": "Type 2",
+				"bullet": 0,
+				"text": 18.1
+			},
+			{
+				"line": "Type 3",
+				"bullet": 0.1,
+				"text": 18.1
+			},
+			{
+				"line": "Type 4",
+				"bullet": 0.1,
+				"text": 18.1
+			},
+			{
+				"line": "Type 5",
+				"bullet": 0.2,
+				"text": 18.1
+			},
+			{
+				"line": "Type 6",
+				"bullet": 0.1,
+				"text": 18.1
+			},
+			{
+				"line": "Type 7",
+				"bullet": 0.2,
+				"text": 18.1
+			}
+		]
+	},
+	"arialAdvances": {
+		"1": 0.556152,
+		"2": 0.556152,
+		"3": 0.556152,
+		"4": 0.556152,
+		"5": 0.556152,
+		"6": 0.556152,
+		"7": 0.556152,
+		" ": 0.277832,
+		"+": 0.583984,
+		".": 0.277832,
+		"N": 0.722168,
+		"P": 0.666992,
+		"R": 0.722168,
+		"T": 0.61084,
+		"a": 0.556152,
+		"d": 0.556152,
+		"e": 0.556152,
+		"l": 0.222168,
+		"m": 0.833008,
+		"n": 0.556152,
+		"o": 0.556152,
+		"p": 0.556152,
+		"r": 0.333008,
+		"s": 0.5,
+		"u": 0.556152,
+		"y": 0.5
+	}
+}

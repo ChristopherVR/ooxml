@@ -358,6 +358,8 @@ export function assertViewableDocument(model: VisioDocument): void {
 			shape.text.margins.bottom,
 		])
 			finite(value, 'text margin');
+		if (shape.text.defaultTabStop !== undefined)
+			finite(shape.text.defaultTabStop, 'default tab stop');
 		const paragraphs = shape.text.paragraphs ?? [];
 		if (
 			!Array.isArray(paragraphs) ||
@@ -393,6 +395,10 @@ export function assertViewableDocument(model: VisioDocument): void {
 			if (paragraph.bullet) {
 				label(paragraph.bullet.text, 1024);
 				label(paragraph.bullet.fontFamily, 1024);
+				if (paragraph.bullet.glyph) {
+					label(paragraph.bullet.glyph.text, 1024);
+					label(paragraph.bullet.glyph.fontFamily, 1024);
+				}
 				finite(paragraph.bullet.fontSize, 'bullet size', 0, 100);
 				finite(paragraph.bullet.offset, 'bullet offset');
 			}

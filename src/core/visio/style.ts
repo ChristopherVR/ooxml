@@ -28,6 +28,7 @@ import type { VisioFieldContext } from './text-fields';
 import { PAGE_NAME } from './background-fields';
 import { eastAsian } from './run-measures';
 import { textParagraphs, type ParagraphMarker } from './paragraphs';
+import { VISIO_DEFAULT_TAB_SPACING } from './tab-stops';
 import { decodeVisioPlainText } from './plain-text';
 import type { VisioStyle, VisioText, VisioTextField, VisioTextRun, VisioGeometry } from './model';
 import { transform } from './geometry';
@@ -405,6 +406,7 @@ export function shapeText(
 		]),
 	);
 	const outline = decoration.get('ooxmltextoutline');
+	const tabSpacing = number(cells, 'DefaultTabStop', VISIO_DEFAULT_TAB_SPACING, report);
 	const result: VisioText = {
 		plainText,
 		...(number(cells, 'HideText', 0, report) ? { hidden: true } : {}),
@@ -434,6 +436,7 @@ export function shapeText(
 			top: number(cells, 'TopMargin', 0.04, report),
 			bottom: number(cells, 'BottomMargin', 0.04, report),
 		},
+		...(tabSpacing !== VISIO_DEFAULT_TAB_SPACING ? { defaultTabStop: tabSpacing } : {}),
 	};
 	if ([defaultCells, ...used].some((item) => fontOf(item, resources, cells).assumed))
 		assumedFonts.add(result);

@@ -65,8 +65,20 @@ export function visioShapeSvgBytes(
 	}
 	const lineCount = Math.min(5000, characters + (text.paragraphs?.length ?? 1));
 	bytes += lineCount * (640 + (text.backgroundColor ? 512 + text.backgroundColor.length * 6 : 0));
+	// A bullet is drawn in its own font, or the text's, and in the colour of its paragraph.
+	const colors = runs.reduce(
+		(length, run) => Math.max(length, run.color.length),
+		text.color.length,
+	);
 	for (const { bullet } of text.paragraphs ?? [])
 		if (bullet)
-			bytes += 512 + (bullet.text.length + fontLength(bullet.fontFamily) + text.color.length) * 6;
+			bytes +=
+				512 +
+				(bullet.text.length +
+					(bullet.glyph?.text.length ?? 0) +
+					fontLength(bullet.fontFamily) +
+					fontLength(bullet.glyph?.fontFamily ?? text.fontFamily) +
+					colors) *
+					6;
 	return bytes;
 }

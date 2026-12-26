@@ -245,12 +245,23 @@ export function renderText(
 		if (line.bullet) {
 			const bullet = svgElement('text');
 			bullet.textContent = line.bullet.text;
-			bullet.setAttribute('x', String(line.bullet.x));
+			bullet.style.fontKerning = 'none';
+			const { gap } = line.bullet;
+			const left = line.x - { start: 0, middle: line.width / 2, end: line.width }[line.anchor];
+			// A right-to-left paragraph has its bullet at the other side.
+			const rtl = line.direction === 'rtl';
+			bullet.setAttribute(
+				'x',
+				String(rtl ? left + line.width + gap : (tabbed?.[0]?.x ?? left) - gap),
+			);
+			if (rtl) bullet.setAttribute('text-anchor', 'end');
 			bullet.setAttribute('y', String(y + line.y));
 			bullet.setAttribute('font-family', visioFontStack(line.bullet.fontFamily));
 			bullet.setAttribute('font-size', String(line.bullet.fontSize));
-			bullet.setAttribute('fill', safeColor(text.color));
-			bullet.setAttribute('fill-opacity', String(text.opacity ?? 1));
+			bullet.setAttribute('fill', safeColor(line.bullet.color));
+			bullet.setAttribute('fill-opacity', String(line.bullet.opacity ?? 1));
+			if (line.bullet.bold) bullet.setAttribute('font-weight', 'bold');
+			if (line.bullet.italic) bullet.setAttribute('font-style', 'italic');
 			behind.append(bullet);
 		}
 	}

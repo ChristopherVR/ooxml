@@ -27,6 +27,8 @@ export interface VisioLineBreaking {
 	/** Whether text of `width` stays on a line with this much room; exact by default. */
 	fits?(width: number, room: number): boolean;
 	tabs?: readonly VisioTabStop[];
+	/** The spacing of the stops past the last one. */
+	tabSpacing?: number;
 	/** Where the line with this index starts, from where its tab stops are measured. */
 	start?(index: number): number;
 	/** Whether the text belongs to a right-to-left paragraph, where few spaces hang. */
@@ -71,6 +73,7 @@ export function breakVisioLines(
 		measure,
 		fits = exact,
 		tabs = [],
+		tabSpacing,
 		start = () => 0,
 		rtl = false,
 		mark,
@@ -140,7 +143,7 @@ export function breakVisioLines(
 	/** The stop a tab at `at` goes to, both from where the line starts. */
 	const stopAfter = (at: number): VisioTabStop => {
 		const from = start(lines.length);
-		const next = visioTabStop(tabs, from + at);
+		const next = visioTabStop(tabs, from + at, tabSpacing);
 		return { ...next, position: next.position - from };
 	};
 	const tab = (run: VisioTextRun) => {

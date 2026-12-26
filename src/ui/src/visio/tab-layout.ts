@@ -25,9 +25,9 @@ const widthOf = (runs: readonly VisioTextRun[], measure: MeasureText, stop?: str
 /**
  * Splits a left-aligned line at its tab characters and places each part at the tab stop it
  * reaches (see `visioTabStarts`). The tab characters themselves are not drawn. A centred or
- * right-aligned line is laid out from its own start (Visio 16 measures the stops from there) and
- * the whole line then moves to its anchor; justified and distributed lines keep their single run
- * of text, as before.
+ * right-aligned line is laid out as if it were left-aligned (as Visio 16 does) and the whole line
+ * then moves to its anchor; justified and distributed lines keep their single run of text, as
+ * before.
  */
 export function layoutTabbedLine(
 	line: PositionedLine,
@@ -51,14 +51,19 @@ export function layoutTabbedLine(
 			: width;
 		return { width, decimal };
 	});
-	const stops = line.tabs?.stops ?? [];
-	let starts: number[];
+	const share = line.align === 'center' ? 0.5 : line.align === 'right' ? 1 : 0;
+	const start = line.x - line.availableWidth * share;
+	let starts = visioTabStarts(
+		segments,
+		line.tabs?.stops,
+		line.tabs?.origin,
+		start,
+		line.tabs?.spacing,
+	);
 	if (anchored) {
-		starts = visioTabStarts(segments, stops);
 		const last = segments.length - 1;
-		const width = starts[last]! + segments[last]!.width;
-		const shift = line.x - (line.align === 'center' ? width / 2 : width);
-		starts = starts.map((at) => at + shift);
-	} else starts = visioTabStarts(segments, stops, line.tabs?.origin ?? 0, line.x);
+		const width = starts[last]! + segments[last]!.width - start;
+		starts = starts.map((at) => at - start + line.x - width * share);
+	}
 	return parts.map((runs, index) => ({ runs, x: starts[index]! }));
 }

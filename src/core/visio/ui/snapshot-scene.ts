@@ -258,7 +258,14 @@ export function copySnapshotScene(model: VisioDocument): VisioDocument {
 		]),
 		lineSpacing: fields(source.lineSpacing, ['kind', 'value']),
 		...(source.bullet
-			? { bullet: fields(source.bullet, ['text', 'fontFamily', 'fontSize', 'offset']) }
+			? {
+					bullet: {
+						...fields(source.bullet, ['text', 'fontFamily', 'fontSize', 'offset']),
+						...(source.bullet.glyph
+							? { glyph: fields(source.bullet.glyph, ['text', 'fontFamily']) }
+							: {}),
+					},
+				}
 			: {}),
 	});
 	const text = (source: VisioText): VisioText => ({
@@ -279,6 +286,7 @@ export function copySnapshotScene(model: VisioDocument): VisioDocument {
 			'verticalAlign',
 			'width',
 			'height',
+			'defaultTabStop',
 			...RUN_EXTRAS,
 		]),
 		transform: matrix(source.transform),

@@ -1,11 +1,13 @@
 import {
 	layoutVisioText,
+	VISIO_DEFAULT_TAB_SPACING,
 	type VisioParagraph,
 	type VisioTabStop,
 	type VisioText,
 	type VisioTextBlock,
 	type VisioTextRun,
 } from 'ooxml-core/visio';
+import { displayableBullet } from './bullet-glyph';
 import {
 	measureBrowserText,
 	createTextLayoutBudget,
@@ -30,9 +32,10 @@ export interface PositionedLine {
 	anchor: 'start' | 'middle' | 'end';
 	direction: 'ltr' | 'rtl';
 	last: boolean;
-	bullet?: NonNullable<VisioParagraph['bullet']> & { x: number };
-	/** The paragraph's tab stops and the edge their positions are measured from. */
-	tabs?: { stops: VisioTabStop[]; origin: number };
+	/** The bullet, drawn like a run `gap` before the line's text. */
+	bullet?: VisioTextRun & { gap: number };
+	/** The paragraph's tab stops, the edge they are measured from and the spacing past the last. */
+	tabs?: { stops: readonly VisioTabStop[]; origin: number; spacing: number };
 }
 export interface ParagraphLayout extends Omit<VisioTextBlock, 'lines'> {
 	lines: PositionedLine[];
@@ -83,12 +86,13 @@ export function layoutParagraphs(
 		measure: (value, run) => scope.measure(value, run, measure),
 		line: () => scope.reserveLine(),
 		fragment: () => scope.reserveFragment(),
+		bullet: displayableBullet,
 	});
 	const sum = (key: 'size' | 'extent') => block.lines.reduce((total, line) => total + line[key], 0);
 	return {
 		...block,
 		rise: sum('extent') / sum('size') || 1,
-		lines: block.lines.map(({ paragraph, index, start, end, hanging, ...line }) => {
+		lines: block.lines.map(({ paragraph, start, end, hanging, ...line }) => {
 			const { horizontalAlign: align, direction } = paragraph;
 			const rtl = direction === 'rtl';
 			// As Visio aligns them: a right-to-left line by all of it that fits, another by what shows.
@@ -122,15 +126,12 @@ export function layoutParagraphs(
 				align,
 				direction,
 				last: line.last,
-				tabs: { stops: paragraph.tabs ?? [], origin: text.margins.left },
-				...(index === 0 && paragraph.bullet
-					? {
-							bullet: {
-								...paragraph.bullet,
-								x: text.margins.left + paragraph.indentLeft - paragraph.bullet.offset,
-							},
-						}
-					: {}),
+				tabs: {
+					stops: line.tabs,
+					origin: text.margins.left,
+					spacing: text.defaultTabStop ?? VISIO_DEFAULT_TAB_SPACING,
+				},
+				...(line.bullet ? { bullet: line.bullet } : {}),
 			};
 		}),
 	};

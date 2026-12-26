@@ -86,6 +86,23 @@ describe('tab stops in drawn text', () => {
 		expect(layoutTabbedLine(justified.lines[0]!, measure)).toBeUndefined();
 	});
 
+	it('stops at the left indent and then at the default spacing of the text block (Visio 16)', () => {
+		const place = (align: 'left' | 'center' | 'right') => {
+			const hanging = text('ab\tcd\tef', undefined, align);
+			hanging.defaultTabStop = 0.3;
+			Object.assign(hanging.paragraphs![0]!, { indentLeft: 0.7, indentFirst: -0.5 });
+			const layout = layoutParagraphs(hanging, measure);
+			return layoutTabbedLine(layout.lines[0]!, measure)!.map((item) => item.x);
+		};
+		const near = (actual: number[], expected: number[]) =>
+			actual.forEach((value, index) => expect(value).toBeCloseTo(expected[index]!));
+		// From the margin at 0.1: the start at 0.2, the indent at 0.7, then the fourth multiple of 0.3.
+		near(place('left'), [0.3, 0.8, 1.3]);
+		// The same line, 1.2 in wide, moved as a whole within 0.3 to 5.9.
+		near(place('center'), [2.5, 3, 3.5]);
+		near(place('right'), [4.7, 5.2, 5.7]);
+	});
+
 	it('draws one positioned row per part and leaves lines without tabs alone', () => {
 		const svg = renderText(text('ab\tcd', [{ position: 2, align: 'left' }]), new Set());
 		const rows = Array.from(svg.querySelectorAll('text > tspan'));
