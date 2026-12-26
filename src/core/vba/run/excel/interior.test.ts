@@ -163,8 +163,8 @@ Debug.Print Range("A5").Interior.ThemeColor`);
 		expect(fill(2, 0)).toEqual({
 			type: 'pattern',
 			pattern: 'darkHorizontal',
-			fgColor: { theme: 2, tint: 0.5 },
-			bgColor: { theme: 1, tint: -0.25 },
+			fgColor: { theme: 3, tint: 0.5 },
+			bgColor: { theme: 0, tint: -0.25 },
 		});
 		expect(fill(3, 0)).toMatchObject({ pattern: 'none' });
 	});

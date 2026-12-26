@@ -64,8 +64,6 @@ export const interiorConstants = {
 	xlColorIndexNone: NONE,
 	...Object.fromEntries(themeNames.map((name, i) => ['xlThemeColor' + name, i + 1])),
 };
-// Excel's xlThemeColor order against the theme slots of a workbook: dark1, light1, dark2, light2.
-const themeSlots = [1, 0, 3, 2, 4, 5, 6, 7, 8, 9, 10, 11];
 
 /** Which of a fill's two colors is `Color` and which is `PatternColor`: they swap for a solid fill. */
 function pick(fill: Pattern, slot: Slot): Color | undefined {
@@ -84,7 +82,7 @@ function toPattern(fill: Fill): Pattern {
 const plain = (fill: Fill): Pattern =>
 	fill.type === 'gradient' ? { type: 'pattern', pattern: 'none' } : fill;
 
-function paletteIndex(source: Color | undefined, theme: ThemePalette): number {
+export function paletteIndex(source: Color | undefined, theme: ThemePalette): number {
 	if (source?.auto || source?.indexed === 64) return AUTOMATIC;
 	if (source?.indexed !== undefined && source.indexed >= 8 && source.indexed <= 63 && !source.tint)
 		return source.indexed - 7;
@@ -128,8 +126,7 @@ export function readInterior(
 	let value: number;
 	if (field.endsWith('ColorIndex'))
 		value = plain.pattern === 'none' ? NONE : paletteIndex(source, theme);
-	else if (field.endsWith('ThemeColor'))
-		value = source?.theme === undefined ? 0 : themeSlots.indexOf(source.theme) + 1;
+	else if (field.endsWith('ThemeColor')) value = source?.theme === undefined ? 0 : source.theme + 1;
 	else value = source?.tint ?? 0;
 	return { key: value, value };
 }
@@ -159,7 +156,8 @@ export function interiorWriter(field: string, value: VbaWireValue): (fill: Fill)
 			});
 	}
 	if (field.endsWith('ThemeColor')) {
-		const theme = themeSlots[bounded(Math.trunc(numeric(value)), 1, 12) - 1]!;
+		// XlThemeColor counts the file's own indexes from 1: Dark1 is white, as in Excel.
+		const theme = bounded(Math.trunc(numeric(value)), 1, 12) - 1;
 		return (fill) => setSlot(fill, slot, { theme });
 	}
 	const tint = bounded(numeric(value), -1, 1);
