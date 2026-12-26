@@ -1810,12 +1810,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       the package itself cannot be read back.
 
 - [ ] **P1** Headless SVG export still leaves open: exact WordArt outlines (envelope glyphs are
-      transformed text slices) and shaping across glyphs in them, 3-D, effect overlays, stacked and
-      East Asian vertical text, phonetic guides, scaled and skewed shadows,
-      turned, stretched or skewed reflections, the effects of objects other than shapes, text,
-      pictures and lines, table rows that grow for sideways text or by one line in a font without
-      measured widths, and JPEG XR pictures; EMF and WMF pictures are drawn as pixels, not as
-      vectors. Pictures that fill text are drawn, stretched over the line of text (not compared with
+      transformed text slices) and shaping across glyphs in them, WordArt with vertical text, 3-D,
+      effect overlays, the inner shadow and reflection of a chart and SmartArt text in reflections
+      (both reported), lines inside the edge of a shape (`algn="in"`), the black borders of tables
+      without a style, double lines in table styles, a word wider than its line in horizontal text
+      (PowerPoint breaks it, which can make a table row higher), table rows that look one line too
+      low in a font without measured widths, and JPEG XR pictures; in the PDF also right-to-left
+      text (written from left to right, unjoined), shapes whose text has characters no font has,
+      tiled pictures (stretched) and tiled picture fills, the shadow of groups with see-through
+      pictures and arrow heads in scaled shadows. EMF and WMF pictures are drawn as pixels, not as
+      vectors.
+      Pictures that fill text are drawn, stretched over the line of text (not compared with
       PowerPoint) or tiled; the text of a table cell in a file has only its plain colours there, as
       in the editors, because the loader reads no gradient, pattern or picture fill of a cell's
       runs (`table-cell-runs.ts`; a save keeps them). Glow, soft edges, blur, inner shadows,
@@ -1832,7 +1837,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       drawn inside the click, without table styles, field values and chart axes;
       `openPendingPrint` lifts that. The older per-slide file
       functions (`exportSlideToSvg` and the like) still know only the slide, and a file from them
-      names the `blob:` addresses of its pictures. None of this was compared with PowerPoint. In the
+      names the `blob:` addresses of its pictures. Of this, only
+      vertical text, the placement of shadows and reflections, and the lines and fills of the "Light
+      Style 2" and "Themed Style" tables were compared with PowerPoint. In the
       headless PDF, an equation with a character that neither a supplied font nor the standard
       Times and Symbol fonts have (script and double-struck letters, for example) is still written
       as its stand-in text. The editor keeps its own copies of the table style borders and

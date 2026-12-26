@@ -4243,6 +4243,22 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ## PowerPoint
 
+- [x] **P1** The headless PowerPoint SVG and PDF exports set vertical and stacked text (`vert`,
+      `vert270`, `eaVert`, `mongolianVert`, `wordArtVert`, `wordArtVertRtl`) in shapes and table
+      cells, and draw the shadow, glow, soft edges and reflection of groups, tables, charts and
+      SmartArt, with scaled and skewed shadows and reflections. Editors and exports place
+      reflections by one shared rule (`pptx/editor/render/effect-placement.ts`). Compared with
+      PowerPoint 16.0.20625: 198 of 213 upright characters and the first character of all 47 turned
+      runs compared in the fixture lie within 1.5 pt, the other 15 (a text shrunk by autofit) within
+      5 pt; 46 of 48 shadow and reflection boxes lie within 0.4 pt, the others 0.75 and 1.3 pt off.
+      PowerPoint grows no table row for sideways text (48 cells), refuses a file with `a:ruby` and
+      ignores a reflection's `rot`, so none of these is a gap.
+
+- [x] **P1** Objects of a slide or notes page that share an id keep their content on load: groups
+      are found by their place, not by their id, and each doubled object gets an id of its own, with
+      animations and connectors staying where PowerPoint puts them (`shared-shape-ids.test.ts`,
+      `shape-tree-child-order.test.ts`, 2026-12-27).
+
 - [x] **P1** Export slides, plain speaker notes and grid handouts as PDF in Node with selectable
       text, slide outlines, and supported shape links (`ooxml-core/pptx/pdf-export`, #488).
 
