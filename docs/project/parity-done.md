@@ -5684,6 +5684,18 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `__fixtures__/glow-soft-edges-native.*` (`record-visio-glow.ps1`, 300 and 600 pixels per inch,
       2026-12-27).
 
+- [x] **P1** Line patterns, fill patterns and line ends a drawing defines itself (value 254 with
+      `USE("name")`) are drawn from their master instead of as a plain line, a flat fill or no end
+      (`visio/custom-patterns.ts`, loaded only for drawings that have one). Bent, tiled, stretched and
+      annotated line patterns, tiled, centred and stretched fills, upright and scaled variants, the seven
+      sizes of a line end, recolouring, corners, mirrored and turned shapes and the drawing scale
+      follow Visio 16. The result is plain outlines, so the canvas, SVG, print and PDF show the same.
+      Repeats, outlines, gradient stops and output are bounded; a pattern over a limit, or whose
+      master is missing, falls back with a notice. Evidence: `visio/custom-patterns-native.test.ts`
+      compares colours point by point with `__fixtures__/custom-patterns-native.*`
+      (`record-visio-patterns.ps1`, 2026-12-27); `visio/custom-patterns.test.ts` and
+      `render-pattern.test.ts` in `ooxml-ui` cover limits, saving and painting.
+
 - [x] **P2** `InfiniteLine` rows are drawn across the page (`infinite-line.ts`).
 
 - [x] **P2** Periodic NURBS are evaluated and drawn as closed loops (`nurbs.ts`, `nurbs-flatten.ts`;

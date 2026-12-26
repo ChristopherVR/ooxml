@@ -2301,10 +2301,19 @@ installed Visio 16 build is used to check that saved files open without repair.
       Visio leaves the crossing open, in its glow and soft edges too; two arrowheads that overlap on
       a short arc keep the arc's direction where Visio turns them to its chord; the arrowhead at a
       stray move-to row before the line points the other way than in Visio; a line without extent
-      leaves a dot; custom line ends (`USE()`, codes above 45) are reported and not drawn. A section
+      leaves a dot. A section
       that holds a line and a closed outline gets one pair of arrowheads where Visio puts a pair on
       each; a line whose last row repeats its end point is not cut back under its arrowhead; and the
       glow of a filled shape with a dashed outline is an even band where Visio follows the dashes.
+
+- [ ] **P2** Patterns a drawing defines itself (`USE("name")`), measured against Visio 16 on 2026-12-27
+      (`custom-patterns-native.md`), are drawn; what is left: pictures inside a pattern are not drawn,
+      and a classic radial or rectangular gradient (fill patterns 31 to 40) inside one is
+      approximate, both with a notice; the glow of a fill pattern with gaps surrounds the whole
+      shape where Visio's follows the visible parts; repeats that carry a gradient of their own can show a
+      hairline between them; a shape with a 3-D rotation keeps the plain line and fill, with a notice;
+      stencil previews show the plain line and fill; a formula that chooses between several masters
+      is reported and not evaluated. Patterns cannot be created, edited or picked in the editor.
 
 - [ ] **P3** In a Visio PDF, the glow of a line is round at flat and extended caps and runs on over
       dashes, soft edges leave arrowheads out, and arrowheads at a stray move-to row are missing:

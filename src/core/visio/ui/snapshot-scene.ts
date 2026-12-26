@@ -1,5 +1,6 @@
 import type {
 	VisioDocument,
+	VisioGeometryPattern,
 	VisioImage,
 	VisioMatrix,
 	VisioParagraph,
@@ -220,6 +221,16 @@ export function copySnapshotScene(model: VisioDocument): VisioDocument {
 				: { lineDash: list(dash, 'dash values', 150_000, (value) => value) }),
 		};
 	};
+	const pattern = (source: VisioGeometryPattern): VisioGeometryPattern => {
+		const result: VisioGeometryPattern = fields(source, ['path']);
+		for (const key of ['fill', 'line', 'over'] as const)
+			if (source[key])
+				result[key] = list(source[key], 'pattern outlines', 25_000, (paint) => ({
+					...fields(paint, ['path']),
+					style: style(paint.style),
+				}));
+		return result;
+	};
 	const paragraph = (source: VisioParagraph): VisioParagraph => ({
 		...fields(source, [
 			'start',
@@ -333,9 +344,10 @@ export function copySnapshotScene(model: VisioDocument): VisioDocument {
 								end: fields(shape.lineEnds.end, ['x', 'y']),
 							},
 						}),
-				geometry: list(shape.geometry, 'geometry', 100_000, (geometry) =>
-					fields(geometry, ['path', 'fill', 'stroke']),
-				),
+				geometry: list(shape.geometry, 'geometry', 100_000, (geometry) => ({
+					...fields(geometry, ['path', 'fill', 'stroke']),
+					...(geometry.pattern ? { pattern: pattern(geometry.pattern) } : {}),
+				})),
 				style: style(shape.style),
 				text: text(shape.text),
 				children: shapes(shape.children, depth + 1),

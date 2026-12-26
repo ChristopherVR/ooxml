@@ -9,7 +9,8 @@ import { shapeLayers, type LayerBudget } from './layers';
 import { VISIO_METADATA_TEXT_LIMIT } from './edit-metadata-commands';
 import { VISIO_LOCK_CELLS, VISIO_LOCKS } from './shape-locks';
 import { layerPaintSheet } from './layer-paint';
-import type { VisioLayer, VisioShape } from './model';
+import { hasCustomPattern } from './custom-pattern-cells';
+import type { VisioGeometry, VisioLayer, VisioShape } from './model';
 import { shapeTransformDetails, geometryPaths } from './geometry';
 import { composeAffine, IDENTITY_AFFINE, type AffineMatrix } from '../geometry/affine';
 import { shapeConnections } from './shape-connections';
@@ -25,6 +26,7 @@ import {
 	mergeSheets,
 	number,
 	reportCachedErrors,
+	type Cells,
 	type RawShape,
 	type Report,
 	type Sheet,
@@ -75,6 +77,8 @@ export interface ShapeContext extends StyleContext {
 	metadataBudget: VisioMetadataBudget;
 	layerBudget: LayerBudget;
 	masters: Map<string, RawShape[]>;
+	/** Collects the shapes with a custom pattern, by their geometry, for `custom-patterns.ts`. */
+	patterned?: Map<VisioGeometry[], Cells> | undefined;
 	layers: ReadonlyMap<string, VisioLayer>;
 	defaultStyles: Map<string, string>;
 	resources: Resources;
@@ -323,6 +327,8 @@ export function normalizeShapes(
 							}
 						: undefined,
 			);
+			if (context.patterned && hasCustomPattern(paintSheet.cells))
+				context.patterned.set(geometry, paintSheet.cells);
 			let hasGeometry = false;
 			for (const s of sheet.sections.values()) {
 				if (s.name === 'Geometry') {

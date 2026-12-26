@@ -22,6 +22,7 @@ import {
 import { readVisioAnnotations, readVisioComments, type VisioComment } from './comments';
 import { readVisioValidation, type VisioValidation } from './validation';
 import { metadata } from './metadata';
+import { loadOnDemand } from './load-on-demand';
 import {
 	alternativeTextMetadata,
 	createMetadataBudget,
@@ -326,6 +327,7 @@ export async function parseVsdxWithSheets(
 	const fieldProperties = await readVisioFieldProperties(pkg);
 	const now = visioWallClock(new Date());
 	let editCells = 0;
+	let drawPatterns: ReturnType<typeof import('./custom-patterns').customPatterns> | undefined;
 	for (const page of pageNodes) {
 		const id = metadata(attribute(page, 'ID') ?? '', 256, 'Page ID');
 		if (!id || pageIds.has(id))
@@ -406,6 +408,7 @@ export async function parseVsdxWithSheets(
 			context.visitSheet = (id, effective, _own, source) =>
 				visitSheet(id, effective, id === undefined ? undefined : onPage.get(id), source);
 		}
+		context.patterned = new Map();
 		const shapes = normalizeShapes(rawShapes, context);
 		delete context.visitSheet;
 		normalizeVisioPageGeometry(shapes, drawingToPageScale, checkTime);
@@ -458,7 +461,7 @@ export async function parseVsdxWithSheets(
 		for (const connection of connectors)
 			if (!seen.has(connection.fromShapeId) || !seen.has(connection.toShapeId))
 				localReport('dangling-connection', 'A connection references a missing shape.');
-		pages.push({
+		const result: VisioPage = {
 			id,
 			...alternativeTextMetadata(sheet, localReport, context.metadataBudget),
 			...pageModes,
@@ -480,7 +483,20 @@ export async function parseVsdxWithSheets(
 			layers,
 			...(theme ? { theme } : {}),
 			...(themeSchemes ? { themeSchemes } : {}),
-		});
+		};
+		pages.push(result);
+		if (context.patterned?.size && !sheetOf) {
+			drawPatterns ??= (await loadOnDemand().catch(() => undefined))?.customPatterns(
+				masterRecords,
+				context,
+			);
+			if (drawPatterns) drawPatterns(result, context.patterned, localReport);
+			else
+				localReport(
+					'unsupported-custom-pattern',
+					'Custom patterns are not drawn: that part of the app could not be loaded.',
+				);
+		}
 	}
 	checkTime();
 	if (!only) validateBackgrounds(pages, report);

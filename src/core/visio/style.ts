@@ -131,7 +131,8 @@ export function shapeStyle(
 			'unverified-gradient-raster',
 			"Gradient colors may differ from Microsoft Visio's native rendering.",
 		);
-	if (pattern > 1 && !fillGradient && !fillPattern)
+	// A custom pattern (254) is drawn, or reported, by `custom-patterns.ts`.
+	if (pattern > 1 && pattern !== 254 && !fillGradient && !fillPattern)
 		report(
 			'unsupported-fill-pattern',
 			`Fill pattern ${pattern} is approximated by its foreground color.`,

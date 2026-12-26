@@ -1,0 +1,190 @@
+import { composeAffine, IDENTITY_AFFINE, type AffineMatrix } from '../geometry/affine';
+import { parsePath, type PathSegment } from '../geometry/absolute-svg-path';
+import type { CustomPatternCell } from './custom-pattern-cells';
+import { createLayerBudget } from './layers';
+import type { MasterRecord } from './master-list';
+import type { VisioShape, VisioStyle } from './model';
+import { VisioPackageError } from './package';
+import { createMetadataBudget } from './shape-metadata';
+import { normalizeShapes, type ShapeContext } from './shapes';
+import { attribute, child, number, readSheet, type Cells } from './sheet';
+
+/** One outline of a pattern master, in drawing inches from the lower left of the repeated region. */
+export interface PatternItem {
+	segments: PathSegment[];
+	/** The outline is filled, or drawn with a pen. */
+	fill: boolean;
+	stroke: boolean;
+	style: VisioStyle;
+	/** The item's own size and cells, for its classic gradient or hatch. */
+	width: number;
+	height: number;
+	cells: Cells;
+}
+export interface PatternSource {
+	flags: number;
+	/** The region that repeats. */
+	width: number;
+	height: number;
+	/** How far the region lies to each side of the line; 0 when the pattern is a flat line. */
+	half: number;
+	/** The point a line end puts on the end of the line. */
+	pin: readonly [number, number];
+	items: PatternItem[];
+	/** Path commands of one repeat. */
+	nodes: number;
+	/** The master holds a picture, which is not drawn. */
+	pictures: boolean;
+}
+
+/** PatternFlags of a Visio master (VisMasterProperties): the kind of pattern in the low bits. */
+const KIND: Record<CustomPatternCell, number> = {
+	LinePattern: 1,
+	BeginArrow: 2,
+	EndArrow: 2,
+	FillPattern: 4,
+};
+const MAX_SHAPES = 500;
+const MAX_NODES = 20_000;
+
+/** The master a cell names: `USE("name")`, also inside another function such as GUARD. */
+export function customPatternName(cells: Cells, cell: CustomPatternCell): string | undefined {
+	const source = cells.get(cell);
+	const formula = source?.formula === 'Inh' ? source.inheritedFormula : source?.formula;
+	if (!formula || formula.length > 4096) return undefined;
+	const names = new Set(
+		[...formula.matchAll(/\bUSE\(\s*"([^"]*)"\s*\)/gi)].map((match) => match[1]!),
+	);
+	// A choice between several masters would need the formula evaluated.
+	return names.size === 1 ? [...names][0] : undefined;
+}
+
+/** The master with this name that is marked as a pattern of the cell's kind. */
+export function findPatternMaster(
+	records: readonly MasterRecord[],
+	name: string,
+	cell: CustomPatternCell,
+): { record: MasterRecord; flags: number } | undefined {
+	const wanted = name.toLowerCase();
+	for (const key of ['NameU', 'Name'])
+		for (const record of records) {
+			if (attribute(record.node, key)?.toLowerCase() !== wanted) continue;
+			const flags = Number(attribute(record.node, 'PatternFlags') ?? 0);
+			if (Number.isInteger(flags) && flags & KIND[cell]) return { record, flags };
+		}
+	return undefined;
+}
+
+/**
+ * What a pattern master repeats. With one shape on the master page the region is that shape's box in
+ * its own coordinates (turning the shape changes nothing); with several it is the master page.
+ * `undefined` when the master is too large to repeat.
+ */
+export function readPatternSource(
+	{ record, flags }: { record: MasterRecord; flags: number },
+	context: ShapeContext,
+): PatternSource | undefined {
+	const sheets = new Map<string, Cells>();
+	const page = readSheet(child(record.node, 'PageSheet')).cells;
+	const size = (name: string) => {
+		const value = number(page, name, NaN);
+		return Number.isFinite(value) && value > 0 ? value : 1;
+	};
+	const pageSize = { width: size('PageWidth'), height: size('PageHeight') };
+	let work = 0;
+	const spend = (units = 1) => {
+		if ((work += units) > MAX_NODES) throw new PatternTooLarge();
+	};
+	let roots: VisioShape[];
+	try {
+		roots = normalizeShapes(record.shapes, {
+			...context,
+			metadataBudget: createMetadataBudget(),
+			layerBudget: createLayerBudget(),
+			layers: new Map(),
+			report: () => undefined,
+			visitSheet: (id, effective) => void (id && sheets.set(id, effective.cells)),
+			patterned: undefined,
+			shapeCount: 0,
+			maxShapes: MAX_SHAPES,
+			pageSize,
+			chargeHeap: () => undefined,
+			consumeExpansion: () => spend(),
+			consumeGeometry: () => spend(),
+			consumeCurveWork: spend,
+			consumeText: () => undefined,
+			consumeParagraph: () => undefined,
+		});
+	} catch (error) {
+		// A runtime limit is the caller's; anything else only costs this pattern.
+		if (error instanceof VisioPackageError && error.code === 'LIMIT_RUNTIME') throw error;
+		return undefined;
+	}
+	const only = roots.length === 1 ? roots[0]! : undefined;
+	const box = only ?? pageSize;
+	const source: PatternSource = {
+		flags,
+		// A flat or upright line has no extent across; Visio then counts one inch.
+		width: box.width || 1,
+		height: box.height || 1,
+		half: box.height / 2,
+		pin: [box.width / 2, box.height / 2],
+		items: [],
+		nodes: 0,
+		pictures: false,
+	};
+	if (only) {
+		const cells = sheets.get(only.id);
+		if (cells)
+			source.pin = [
+				number(cells, 'LocPinX', source.pin[0]),
+				number(cells, 'LocPinY', source.pin[1]),
+			];
+	}
+	const visit = (shape: VisioShape, matrix: AffineMatrix) => {
+		if (shape.hidden) return;
+		if (shape.image || shape.foreignVector || shape.embeddedObject) source.pictures = true;
+		const own = () => addItems(source, shape, matrix, sheets.get(shape.id));
+		if (shape.groupDisplayMode !== 0 && shape.groupDisplayMode !== 2) own();
+		for (const member of shape.children) visit(member, composeAffine(matrix, member.transform));
+		if (shape.groupDisplayMode === 2) own();
+	};
+	for (const root of roots) visit(root, only ? IDENTITY_AFFINE : root.transform);
+	return source.nodes > MAX_NODES || !source.pin.every(Number.isFinite) ? undefined : source;
+}
+
+class PatternTooLarge extends Error {}
+
+function addItems(
+	source: PatternSource,
+	shape: VisioShape,
+	matrix: AffineMatrix,
+	cells: Cells = new Map(),
+): void {
+	const { style, width, height } = shape;
+	for (const geometry of shape.geometry) {
+		const fill = geometry.fill && style.fill !== 'none';
+		// Visio draws nothing for a line inside a pattern that has a custom pattern itself.
+		const stroke = geometry.stroke && style.linePattern !== 0 && style.linePattern !== 254;
+		if (!fill && !stroke) continue;
+		const segments = mapSegments(parsePath(geometry.path) ?? [], ([x, y]) => [
+			matrix[0] * x + matrix[2] * y + matrix[4],
+			matrix[1] * x + matrix[3] * y + matrix[5],
+		]);
+		if (!segments.length) continue;
+		source.nodes += segments.length;
+		source.items.push({ segments, fill, stroke, style, width, height, cells });
+	}
+}
+
+type Xy = readonly [number, number];
+/** Path commands with every point moved by an affine map. */
+export const mapSegments = (segments: readonly PathSegment[], map: (point: Xy) => Xy) =>
+	segments.map((segment): PathSegment => {
+		if (segment.t === 'Z') return segment;
+		const [x, y] = map([segment.x, segment.y]);
+		if (segment.t !== 'C') return { t: segment.t, x, y };
+		const [x1, y1] = map([segment.x1, segment.y1]);
+		const [x2, y2] = map([segment.x2, segment.y2]);
+		return { t: 'C', x1, y1, x2, y2, x, y };
+	});

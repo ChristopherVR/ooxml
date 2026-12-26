@@ -12,5 +12,6 @@ export { assertDeletedUnreferenced } from './edit-delete-references';
 export { replaceInstanceMaster } from './edit-instance-replace';
 export { editInRuns } from './edit-delete-runs';
 export { applySwimlaneEdit, swimlaneDeleteTargets } from './edit-swimlane-ops';
+export { customPatterns } from './custom-patterns';
 export { readVisioShapeSheet } from './shape-sheet';
 export * as stencilEditor from './stencil-editor';

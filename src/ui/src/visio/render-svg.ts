@@ -30,11 +30,12 @@ import {
 	assertViewableDocument,
 	composeVisioTransform,
 	VISIO_IDENTITY_TRANSFORM,
-	visioLineDashLengths,
 	visioSvgStrokeStyle,
 } from 'ooxml-core/visio/ui';
 import { createTextLayoutBudget, type TextLayoutBudget } from './text-layout';
 import { renderText } from './render-text';
+import { outlinePath } from './render-outline';
+import { drawPattern } from './render-pattern';
 import { renderShadow, type ShadowContext } from './render-shadow';
 import { renderShapeEffects } from './render-effects';
 import { flatContent, renderBevel, rotation3dWrapper } from './render-bevel';
@@ -300,7 +301,9 @@ function drawOwn(
 					shape.height,
 				])
 			: 'none';
-	const paths = context.drawn.get(shape)!.paths;
+	const paths: SVGPathElement[] = [],
+		outlines: SVGPathElement[] = [];
+	const drawing = context.drawn.get(shape)!;
 	const arrows = new Map<SVGPathElement, readonly ArrowGlyph[]>();
 	const jumps = context.jumps.get(shape);
 	for (const [index, geometry] of shape.geometry.entries()) {
@@ -310,43 +313,45 @@ function drawOwn(
 			);
 			return;
 		}
-		const path = svgElement('path');
-		if (shape.style.fillPattern) path.setAttribute('shape-rendering', 'crispEdges');
-		if (context.interactive) path.dataset.geometry = '';
-		path.setAttribute(
-			'd',
-			(solid && projectPathData(geometry.path, solid.projection)) ||
-				(jumps?.[index] ?? geometry.path),
-		);
-		if (jumps && context.interactive) path.dataset.lineJumps = '';
-		path.setAttribute('fill', geometry.fill ? fill : 'none');
-		path.setAttribute('fill-opacity', String(shape.style.fillOpacity));
 		const stroked = geometry.stroke && shape.style.linePattern !== 0;
-		path.setAttribute('stroke', stroked ? stroke : 'none');
-		path.setAttribute('stroke-width', String(lineStyle.lineWidth));
-		// On screen a stroke is at least one pixel (the canvas sets --vv-hairline); exports and
-		// prints keep the saved width.
-		if (context.interactive)
-			path.style.strokeWidth = `max(${lineStyle.lineWidth}, var(--vv-hairline, 0))`;
-		path.setAttribute('stroke-opacity', String(shape.style.lineOpacity));
-		path.setAttribute('stroke-linejoin', 'round');
-		path.setAttribute('stroke-linecap', shape.style.lineCap ?? 'round');
-		if (stroked && shape.style.linePattern > 1) {
-			const dash = visioLineDashLengths(lineStyle);
-			if (dash) {
-				path.setAttribute('stroke-dasharray', dash.join(' '));
-			} else warnings.add('An unresolved line pattern is shown as a solid stroke.');
+		const path = outlinePath(
+			(solid && projectPathData(geometry.path, solid.projection)) ||
+				(geometry.pattern?.path ?? jumps?.[index] ?? geometry.path),
+			shape.style,
+			geometry.fill ? fill : 'none',
+			stroked ? stroke : 'none',
+			context,
+			!!geometry.pattern,
+		);
+		if (context.interactive) {
+			path.dataset.geometry = '';
+			if (jumps) path.dataset.lineJumps = '';
 		}
 		if (stroked && (lineStyle.startArrow || lineStyle.endArrow) && visioDrawsArrowheads(geometry))
-			arrows.set(path, applyArrowheads(path, lineStyle, defs, warnings, resources, geometry.ends));
-		group.append(path);
-		paths.push(path);
+			arrows.set(
+				path,
+				applyArrowheads(
+					path,
+					lineStyle,
+					defs,
+					warnings,
+					resources,
+					geometry.ends,
+					!!geometry.pattern,
+				),
+			);
+		const drawn = drawPattern(path, geometry, shape.style, context, world);
+		context.nodes += drawn.paths.length - 1;
+		group.append(...drawn.paths);
+		paths.push(...drawn.paths);
+		outlines.push(...drawn.outlines);
+		drawing.paths.push(...drawn.shadow);
 	}
-	const effects = renderShapeEffects(shape, paths, defs, world, arrows);
+	const effects = renderShapeEffects(shape, outlines, defs, world, arrows);
 	for (const layer of effects.below) group.insertBefore(layer, paths[0]!);
 	const shadow = shape.style.shadow?.group ? undefined : renderShadow(shape, world, context);
 	if (shadow) group.insertBefore(shadow, effects.below[0] ?? paths[0]!);
-	const bevel = renderBevel(shape, paths, defs, world, solid);
+	const bevel = renderBevel(shape, outlines, defs, world, solid);
 	if (bevel) group.append(bevel);
 	let over: SVGGElement | undefined;
 	if (solid) {

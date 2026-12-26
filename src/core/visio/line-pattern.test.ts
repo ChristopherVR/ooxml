@@ -48,13 +48,13 @@ describe('Visio cached line-pattern normalization', () => {
 		expect(linePattern(new Map(), report)).toEqual({ linePattern: 1 });
 		expect(report).not.toHaveBeenCalled();
 	});
-	it('preserves custom sentinel 254 and diagnoses the solid fallback without evaluating USE', () => {
+	it('keeps the custom sentinel 254 for the pattern master, which reports for itself', () => {
 		const report = vi.fn();
 		const pattern: Cells = new Map([
 			['LinePattern', { value: '254', formula: 'USE("CustomPattern")' }],
 		]);
 		expect(linePattern(pattern, report)).toEqual({ linePattern: 254 });
-		expect(report.mock.calls.map(([code]) => code)).toEqual(['unsupported-custom-line-pattern']);
+		expect(report).not.toHaveBeenCalled();
 	});
 	it.each(['-1', '1.5', '24', '253', '255', '1000000000'])(
 		'normalizes invalid cached %s to a solid fallback',

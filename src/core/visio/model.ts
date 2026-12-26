@@ -41,6 +41,24 @@ export interface VisioGeometry {
 	 * tell them (a NURBS or spline row drawn as straight pieces, or a PolylineTo row).
 	 */
 	ends?: readonly [VisioGeometryEnd, VisioGeometryEnd];
+	/** Custom patterns (a cell with `USE("master")`) as outlines; absent when none is drawn. */
+	pattern?: VisioGeometryPattern;
+}
+/** One painted outline of a custom pattern: path data as for the geometry, in a style of its own. */
+export interface VisioPatternPaint {
+	path: string;
+	style: VisioStyle;
+}
+/** What the custom patterns of a shape draw for one geometry section. */
+export interface VisioGeometryPattern {
+	/** The line, with its jumps, cut back for custom line ends. */
+	path?: string;
+	/** In place of the fill, to be clipped to the geometry. */
+	fill?: VisioPatternPaint[];
+	/** In place of the line. */
+	line?: VisioPatternPaint[];
+	/** Over the line: repeats along an annotated line, and line ends. */
+	over?: VisioPatternPaint[];
 }
 export interface VisioGradientPaint {
 	stops: { offset: number; color: string; opacity: number }[];

@@ -44,7 +44,12 @@ export function assertVisioFillGradient(
 			throw new Error('The scene has invalid radial gradient coordinates.');
 		if (gradient.center.length !== 2) throw new Error('The scene has an invalid gradient center.');
 		for (const value of gradient.center)
-			finite(value, 'gradient center', 0, gradient.coordinateSpace === 'local' ? 20_000 : 1);
+			finite(
+				value,
+				'gradient center',
+				gradient.coordinateSpace === 'local' ? -20_000 : 0,
+				gradient.coordinateSpace === 'local' ? 20_000 : 1,
+			);
 		finite(gradient.radius, 'gradient radius', Number.MIN_VALUE, 20_000);
 	} else {
 		if (gradient.coordinateSpace !== undefined && gradient.coordinateSpace !== 'shape')

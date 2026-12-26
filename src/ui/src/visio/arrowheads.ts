@@ -23,8 +23,8 @@ export interface ArrowGlyph {
 
 /**
  * The glyph of a BeginArrow/EndArrow code. Codes 1 to 45 are Visio's built-in line ends, drawn from
- * measured glyphs. A higher code names a custom (USE) line end, drawn from a master: that lookup
- * belongs here, returning the master's outline in the same form.
+ * measured glyphs. Code 254 names a line end from a master, which the core has drawn as outlines of
+ * the geometry (`custom-patterns.ts`).
  */
 function glyphOf(
 	code: number,
@@ -49,6 +49,8 @@ export function applyArrowheads(
 	warnings: Set<string>,
 	resources?: RenderResources,
 	ends?: readonly [VisioGeometryEnd, VisioGeometryEnd],
+	/** The core has drawn the custom patterns of this path, its line ends (254) included. */
+	patterned = false,
 ): ArrowGlyph[] {
 	const sizes = { start: style.startArrowSize ?? 2, end: style.endArrowSize ?? 2 };
 	const builtIn = {
@@ -68,7 +70,8 @@ export function applyArrowheads(
 		if (!code) continue;
 		const glyph = glyphOf(code, sizes[side], style.lineWidth, builtIn[side]);
 		if (!glyph) {
-			warnings.add(`Arrowhead style ${code} is not rendered in this build.`);
+			if (!patterned || code !== 254)
+				warnings.add(`Arrowhead style ${code} is not rendered in this build.`);
 			continue;
 		}
 		const setback = builtIn[side] ? (layout?.[`${side}Setback`] ?? 0) : 0;

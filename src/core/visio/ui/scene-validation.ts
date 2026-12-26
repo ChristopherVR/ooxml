@@ -2,6 +2,7 @@ import { assertVisioFillGradient } from './gradient-details';
 import { inspectVisioRasterImage, inspectVisioPicture, VISIO_RASTER_IMAGE_LIMITS } from '../media';
 import { VISIO_COMMENT_LIMIT, VISIO_COMMENT_TEXT_LIMIT } from '../comments';
 import type { VisioDocument, VisioShape, VisioImage } from '../model';
+import { visioPatternShapes } from '../pattern-shapes';
 import { assertShapeDetails } from './scene-details';
 import { assertSceneDataRecordsets } from './scene-data';
 import { ForeignVectorBudget } from './foreign-vector-budget';
@@ -339,6 +340,8 @@ export function assertViewableDocument(model: VisioDocument): void {
 				throw new Error('The scene has invalid path text.');
 			pathBytes += shape.pictureClip.length;
 		}
+		for (const paint of visioPatternShapes(shape))
+			stack.push({ shape: paint, depth: depth + 1, ids: new Set() });
 		if (geometryCount > 100_000) throw new Error('The scene exceeds safe geometry limits.');
 		if (pathBytes > 16_000_000 || textBytes > 5_000_000 || runCount > 100_000)
 			throw new Error('The scene exceeds safe path/text limits.');

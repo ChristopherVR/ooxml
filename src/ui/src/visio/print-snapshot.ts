@@ -1,4 +1,9 @@
-import { getVisioPageLayers, type VisioDocument, type VisioShape } from 'ooxml-core/visio';
+import {
+	getVisioPageLayers,
+	visioPatternShapes,
+	type VisioDocument,
+	type VisioShape,
+} from 'ooxml-core/visio';
 import type { CompatibilityNote } from 'ooxml-core/visio/ui';
 import { estimatePageSvgBytes, exportPageSvg, MAX_SVG_EXPORT_BYTES } from './export-svg';
 import { assertViewableDocument } from 'ooxml-core/visio/ui';
@@ -228,7 +233,7 @@ export function createPrintSnapshot(
 						add('uniqueImagePixels', pixelWidth * pixelHeight, limits.maxUniqueImagePixels);
 					}
 				}
-				stack.push(...shape.children);
+				stack.push(...shape.children, ...visioPatternShapes(shape));
 			}
 		}
 		add(
@@ -338,7 +343,7 @@ function validationCost(model: VisioDocument): {
 			}
 			if (shape.foreignVector)
 				vectorWork += inspectForeignVectorResource(shape.foreignVector.vector).validationWork;
-			stack.push(...shape.children);
+			stack.push(...shape.children, ...visioPatternShapes(shape));
 		}
 	}
 	return { shapes, work, vectorWork };

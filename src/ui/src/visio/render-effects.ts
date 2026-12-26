@@ -143,7 +143,7 @@ function glowOutlines(
 	for (const path of paths) {
 		const fill = painted(path, 'fill');
 		const stroked = painted(path, 'stroke');
-		if (!stroked && !fill) continue;
+		if (!stroked && !fill && !arrows.has(path)) continue;
 		const d = path.getAttribute('d') ?? '';
 		const width = stroked ? Number(path.getAttribute('stroke-width')) || 0 : 0;
 		const cap = path.getAttribute('stroke-linecap');

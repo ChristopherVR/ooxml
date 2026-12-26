@@ -59,12 +59,8 @@ export function linePattern(
 			...(cap === 'square' && lineDash.includes(0) ? { lineDashDotLength: 0.01 / 72 } : {}),
 		};
 	}
-	if (pattern === 254)
-		report(
-			'unsupported-custom-line-pattern',
-			'Custom master-based line patterns are unsupported; a solid fallback is used.',
-		);
-	else if (pattern !== 0 && pattern !== 1) {
+	// 254 is a pattern from a master, which `custom-patterns.ts` draws or reports.
+	if (pattern !== 0 && pattern !== 1 && pattern !== 254) {
 		report(
 			'invalid-line-pattern',
 			'The cached line-pattern value is outside the supported enumeration; a solid fallback was used.',

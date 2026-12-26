@@ -1,5 +1,6 @@
 import {
 	getVisioPageLayers,
+	visioPatternShapes,
 	type VisioDocument,
 	type VisioPage,
 	type VisioShape,
@@ -125,6 +126,7 @@ export function estimatePageSvgBytes(
 		const shape = stack.pop()!;
 		if (shape.hidden && visioHidesMembers(shape)) continue;
 		stack.push(...shape.children);
+		if (!shape.hidden) stack.push(...visioPatternShapes(shape));
 		if (shape.hidden) {
 			reserve(1024 + shape.name.length * 6);
 			continue;
