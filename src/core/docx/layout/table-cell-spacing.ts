@@ -4,7 +4,7 @@
 // cells, between rows and next to the table's borders. On every page the table's top border starts
 // the fragment and its bottom border ends it; only the table's own first and last row keep the
 // whole gap there, any other row half of it.
-import { reservedBorderPx } from './border-reserve';
+import { reservedBorderPx, sideEdgePx } from './border-reserve';
 import type { LayoutRowSpacing, LayoutTable, LayoutTableRow } from './input';
 import type { TextMeasurer } from './measure';
 import type { DrawingSizePage } from './float-relative-size';
@@ -36,9 +36,13 @@ const widest = (row: LayoutTableRow, side: 'top' | 'bottom') =>
 		...row.cells.map((cell) => reservedBorderPx(cell.borders?.[side] ?? cell.mergeEdges?.[side])),
 	);
 
-/** Room from the row's edge to the first cell's content, before the cell's own margin. */
-export function spacedTextInset(row: LayoutTableRow | undefined): number | undefined {
-	return row?.cellSpacing && 2 * row.cellSpacing.px + (row.cells[0]?.borders?.left?.widthPx ?? 0);
+/** Room from the row's edge to its outer cell's content, before the cell's own margin. */
+export function spacedTextInset(
+	row: LayoutTableRow | undefined,
+	side: 'left' | 'right' = 'left',
+): number | undefined {
+	const cell = side === 'left' ? row?.cells[0] : row?.cells.at(-1);
+	return row?.cellSpacing && 2 * row.cellSpacing.px + sideEdgePx(cell, side);
 }
 
 /** The outer cells' strokes, half of which a table keeps outside its grid as without spacing. */

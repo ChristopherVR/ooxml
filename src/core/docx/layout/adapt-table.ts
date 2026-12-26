@@ -49,7 +49,7 @@ import { isEmptyParagraph } from '../paragraph-content';
 import { fontOf } from './paragraph-tokens';
 import { sameList } from './keep-rules';
 import { NO_TWIPS, ptToPx } from './units';
-import { reservedBorderPx } from './border-reserve';
+import { reservedBorderPx, sideEdgePx } from './border-reserve';
 import type { TableLook, TableStyleConditionalFormatting } from '../table-model';
 import type { Twips } from '../units';
 import type {
@@ -416,15 +416,15 @@ export function adaptTable(
 		firstCellLeftMarginPx || lastCellRightMarginPx
 			? { left: firstCellLeftMarginPx, right: lastCellRightMarginPx }
 			: undefined;
-	// Word 16 moves the table even without a saved mode or indent, but only when a table style
-	// applies (Word's default template always saves one).
+	// Word 16 moves the table even without a saved mode, an indent or a table style. A document
+	// without a styles part was not measured.
 	const movesForCellText =
 		profile.generation === 'legacy' &&
-		(indent !== undefined || hasTableStyle(table, model.tableStyles)) &&
+		(indent !== undefined || model.tableStyles !== undefined) &&
 		parentLayout === undefined &&
 		!table.floating;
 	const alignFirstCellText = movesForCellText && (!level.alignment || level.alignment === 'left');
-	const effectiveIndentPx =
+	let effectiveIndentPx =
 		(indent ? twipsToPx(indent) : 0) - (alignFirstCellText ? firstCellLeftMarginPx : 0);
 	const cellAt = (rowIndex: number, gridIndex: number) => {
 		const starts = gridIndexes[rowIndex];
@@ -692,6 +692,9 @@ export function adaptTable(
 			...table.borders,
 			...rowOverrides[rowIndex]?.borders,
 		}));
+	// Where neither the table nor a style sets an indent, half of its left border goes further out.
+	if (alignFirstCellText && indent === undefined && !hasTableStyle(table, model.tableStyles))
+		effectiveIndentPx -= sideEdgePx(rows[0]?.cells[0], 'left') / 2;
 	return {
 		kind: 'table',
 		id: table.id,
@@ -703,6 +706,7 @@ export function adaptTable(
 		...(fixedLegacyMarginsPx !== undefined ? { fixedLegacyMarginsPx } : {}),
 		...(effectiveIndentPx ? { indentPx: effectiveIndentPx } : {}),
 		...(alignFirstCellText ? { alignFirstCellText: true } : {}),
+		...(movesForCellText && level.alignment === 'right' ? { alignLastCellText: true } : {}),
 		...(profile.generation === 'legacy'
 			? { rowSplitIgnoresParagraphKeeps: true as const, allHeaderTableStaysInPlace: true as const }
 			: {}),
@@ -721,7 +725,7 @@ export function adaptTable(
 							: autofitOverhangsCellMargins(profile)
 								? {
 										legacyMargins: true,
-										...(movesForCellText && level.alignment === 'center'
+										...(movesForCellText && !alignFirstCellText
 											? { leftMarginRoom: true as const }
 											: {}),
 									}

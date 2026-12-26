@@ -528,6 +528,11 @@ export interface LayoutTableCell {
 	/** Cell margins (`w:tcMar`, else the table default); content is inset by them. */
 	padding?: LayoutCellPadding;
 	borders?: LayoutCellBorders;
+	/**
+	 * With cell spacing, the width of the borders a cell at the table's edges would have there
+	 * without it: Word insets its content by those, and draws the cell's own borders around that.
+	 */
+	edgePx?: Partial<Record<keyof LayoutCellBorders, number>>;
 	/** `#rrggbb` shading fill. */
 	shading?: string;
 	verticalAlign?: 'top' | 'center' | 'bottom';
@@ -546,7 +551,7 @@ export interface LayoutRowSpacing {
 	afterPlain?: true;
 	/** That line, which runs over the whole width of the table. */
 	topEdge?: LayoutBorder;
-	/** Half the first cell's left border: the table's edge stands that far in, as without spacing. */
+	/** Half the left border of the first row's edge: the table stands that far in, as without spacing. */
 	edgeInsetPx: number;
 	/** The table's own borders, drawn around the rows. */
 	outline?: LayoutCellBorders;
@@ -608,6 +613,8 @@ export interface LayoutTable {
 	indentPx?: number;
 	/** Legacy left-justified tables align the first cell's text with the authored indent. */
 	alignFirstCellText?: true;
+	/** Legacy right-aligned tables end their last cell's text at the text column's edge. */
+	alignLastCellText?: true;
 	/**
 	 * Before compatibility mode 15, Word splits a row where its cells run out of room: widow and
 	 * orphan control and keep-with-next chains between the paragraphs of a cell do not move the cut.
@@ -663,8 +670,8 @@ export interface LayoutTableAutofit {
 	/** Compatibility modes before 15 let the cells' outer margins overhang the text column. */
 	legacyMargins?: boolean;
 	/**
-	 * A centred legacy table that a table style or indent applies to: Word does not move it, but
-	 * AutoFit content with no preferred width still takes its left cell margin too.
+	 * A centred or right-aligned legacy table: AutoFit content with no preferred width takes its
+	 * left cell margin too, as in a table moved left.
 	 */
 	leftMarginRoom?: true;
 }

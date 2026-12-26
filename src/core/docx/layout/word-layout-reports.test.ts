@@ -124,7 +124,7 @@ it('places a header table float from the cell, matching the body control (#333)'
 	const picture = at(at(header.stories(0), 0).floats, 0);
 	expect(picture.inCell).toBe(true);
 	expect(picture.xPx * 0.75).toBeCloseTo(420.75, 0);
-	expect(at(body.page.floats, 0).xPx * 0.75).toBeCloseTo(421, 0);
+	expect(at(body.page.floats, 0).xPx * 0.75).toBeCloseTo(420.35, 0);
 });
 
 it('produces triple and thin/thick border bands in their native order (#334)', async () => {

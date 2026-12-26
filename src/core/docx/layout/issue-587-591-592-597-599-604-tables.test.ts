@@ -3,6 +3,7 @@ import {
 	eighthPoints,
 	parseTableStyleCatalog,
 	resolveCellVisuals,
+	signedTwips,
 	twips,
 	type DocumentModel,
 	type Table,
@@ -85,24 +86,38 @@ describe('table margins, auto-fit, noWrap, borders, banding, and cell spacing (#
 		expect(adapt(catalog('<w:tblInd w:w="720" w:type="dxa"/>')).indentPx).toBeCloseTo(40.8, 4);
 	});
 
-	it('leaves a legacy table in place when no table style applies', () => {
-		// Word 16, mode 14, a styles part without table styles: the table edge stays at the margin.
-		const table: Table = {
-			type: 'table',
-			id: 't1',
-			rows: [[{ paragraphs: [{ type: 'paragraph', id: 'p1', runs: [{ text: 'A' }] }] }]],
-		};
-		const adapted = adaptDocumentModel({
-			...minimalModel([table], { tableStyles: { styles: {}, warnings: [] } }),
-			compatibilityMode: 14,
-		}).sections[0]!.blocks[0] as LayoutTable;
-		expect(adapted.indentPx ?? 0).toBe(0);
-		expect(adapted.alignFirstCellText).toBeUndefined();
+	it('aligns the first cell text of a legacy table that no table style applies to', () => {
+		// Word 16, mode 14, a styles part without table styles: the text starts at the margin, less
+		// half of the left border, whether the cell margins are the table's own or the 10-twip default.
+		const adapt = (own: Partial<Table>, model: Partial<DocumentModel> = {}) =>
+			adaptDocumentModel({
+				...minimalModel(
+					[
+						{
+							type: 'table',
+							id: 't1',
+							rows: [[{ paragraphs: [{ type: 'paragraph', id: 'p1', runs: [{ text: 'A' }] }] }]],
+							...own,
+						},
+					],
+					{ tableStyles: { styles: {}, warnings: [] }, compatibilityMode: 14 },
+				),
+				...model,
+			}).sections[0]!.blocks[0] as LayoutTable;
+		expect(adapt({}).indentPx).toBeCloseTo(-10 / 15, 4);
+		const cellMargins = { left: signedTwips(300) };
+		expect(adapt({ cellMargins }).indentPx).toBeCloseTo(-20, 4);
+		const left = { style: 'single', sizeEighthPoints: eighthPoints(48), color: '#FF0000' } as const;
+		expect(adapt({ cellMargins, borders: { left } }).indentPx).toBeCloseTo(-24, 4);
+		expect(
+			adapt({ cellMargins, borders: { left }, indentTwips: signedTwips(0) }).indentPx,
+		).toBeCloseTo(-20, 4);
+		expect(adapt({ cellMargins }, { compatibilityMode: 15 }).indentPx ?? 0).toBe(0);
 	});
 
-	it('gives only a centred legacy table the room of its left cell margin', () => {
-		// Word 16, mode 14, a table style and auto cells: a centred table outgrows the text column
-		// by both outer cell margins; a right-aligned one keeps its right edge and width.
+	it('gives a centred and a right-aligned legacy table the room of the left cell margin', () => {
+		// Word 16, mode 14, a table style and auto cells: both outgrow the text column by both outer
+		// cell margins, and the right-aligned one ends its text at the column's edge.
 		const adapt = (alignment: 'center' | 'right' | 'left') =>
 			adaptDocumentModel(
 				minimalModel(
@@ -125,7 +140,9 @@ describe('table margins, auto-fit, noWrap, borders, banding, and cell spacing (#
 				),
 			).sections[0]!.blocks[0] as LayoutTable;
 		expect(adapt('center').autofit?.leftMarginRoom).toBe(true);
-		expect(adapt('right').autofit?.leftMarginRoom).toBeUndefined();
+		expect(adapt('right').autofit?.leftMarginRoom).toBe(true);
+		expect(adapt('right').alignLastCellText).toBe(true);
+		expect(adapt('center').alignLastCellText).toBeUndefined();
 		expect(adapt('left').autofit?.leftMarginRoom).toBeUndefined();
 		expect(adapt('right').autofit?.legacyMargins).toBe(true);
 	});

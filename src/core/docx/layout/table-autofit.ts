@@ -188,8 +188,8 @@ export function resolveTableAutofit(
 		columns.every((column) => column.preferredPx !== undefined) &&
 		columns.reduce((sum, column) => sum + Math.max(column.minPx, column.preferredPx ?? 0), 0) <=
 			reference - spacedPx - Math.max(0, table.indentPx ?? 0) + 1e-6;
-	// Word 16, mode 14: a centred table without any preferred width takes both outer cell
-	// margins, like a table moved left.
+	// Word 16, mode 14: a centred or right-aligned table without any preferred width takes both
+	// outer cell margins, like a table moved left.
 	const leftRoom =
 		autofit.leftMarginRoom &&
 		autofit.widthPx === undefined &&

@@ -228,10 +228,15 @@ export function placeTable(
 	const legacyBorderOffset = !table.alignFirstCellText
 		? 0
 		: spacedInset !== undefined
-			? spacedInset + (profile?.leftPx ?? 0)
+			? spacedInset + (profile?.leftPx ?? 0) / 2
 			: activeBorders
 				? borderedCellLeftInset(firstCellMargin, profile!.leftPx) - firstCellMargin
 				: 0;
+	const lastCellOutsetPx = table.alignLastCellText
+		? (table.rows[0]?.cells.at(-1)?.padding?.right ?? 0) +
+			(spacedTextInset(table.rows[0], 'right') ?? 0) +
+			(profile?.rightPx ?? 0) / 2
+		: 0;
 
 	// Table indent or grid alignment, with the frame anchor retained when a float flows across pages.
 	let sideOffsetXPx: number | undefined;
@@ -246,7 +251,7 @@ export function placeTable(
 		return table.alignment === 'center'
 			? (cursor.columnWidthPx - width) / 2
 			: table.alignment === 'right'
-				? cursor.columnWidthPx - width
+				? cursor.columnWidthPx - width + lastCellOutsetPx
 				: (table.indentPx ?? 0) - legacyBorderOffset;
 	};
 
