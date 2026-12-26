@@ -26,12 +26,16 @@ import { applyDiagramRelationshipIds } from '../../utils/diagram-relationship-id
 import {
 	applyDrawingMediaReference,
 	getMediaReferenceContainer,
+	isSafeExternalMediaUrl,
 	parseDrawingMediaReference,
 } from '../../utils/drawing-media-reference';
 import { ensureXmlChild } from '../../utils/xml-access';
 import { reorderObjectKeys } from '../../utils/xml-reorder';
 import type { PptxSaveState, IPptxSlideRelationshipRegistry } from '../builders';
-import { isSameRelationshipType } from '../builders/PptxSlideRelationshipRegistry';
+import {
+	isExternalTarget,
+	isSameRelationshipType,
+} from '../builders/PptxSlideRelationshipRegistry';
 import type { GroupChildSpaceOwner } from './group-xfrm-preservation';
 import { childByLocalName } from './image-a14-xml';
 import { mergeMediaP14Extensions } from './media-p14-extension-write';
@@ -499,9 +503,23 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			video: ctx.slideVideoRelationshipType,
 			audio: ctx.slideAudioRelationshipType,
 		};
+		const existingRel = mediaRelationshipId
+			? ctx.slideRelationships.find((rel) => rel?.['@_Id'] === mediaRelationshipId)
+			: undefined;
+		const existingRelTarget =
+			typeof existingRel?.['@_Target'] === 'string' ? existingRel['@_Target'].trim() : undefined;
+		const existingRelIsExternal = existingRel?.['@_TargetMode'] === 'External';
+		const existingResolvedPath = existingRelTarget
+			? existingRelIsExternal
+				? existingRelTarget
+				: resolvePartPath(ctx.slide.id, existingRelTarget)
+			: undefined;
+		let p14EmbedRelationshipId: string | null | undefined;
+		let retargetedReference = false;
 
 		if (
 			typeof mediaElement.mediaData === 'string' &&
+			!mediaElement.isLinked &&
 			!(shape && mediaElement.mediaPath && this.zip.file(mediaElement.mediaPath))
 		) {
 			const parsedMedia =
@@ -540,17 +558,32 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				} else if (getMediaReferenceContainer(shape)) {
 					applyDrawingMediaReference(
 						getMediaReferenceContainer(shape)!,
-						mediaElement,
+						{
+							...mediaElement,
+							mediaReferenceKind:
+								mediaElement.mediaReferenceKind ??
+								originalReference?.kind ??
+								(mediaType === 'audio' ? 'audioFile' : 'videoFile'),
+						},
 						mediaRelationshipId,
 					);
+					if (shape['p:nvPicPr']) {
+						p14EmbedRelationshipId = ctx.slideRelationshipRegistry.relationshipIdFor(
+							P14_MEDIA_RELATIONSHIP_TYPE,
+							relationshipTarget,
+						);
+					}
+					retargetedReference = true;
 				} else {
 					this.slideMediaRelationshipBuilder.ensureGraphicFrameMediaReference(
 						shape,
 						mediaType,
 						mediaRelationshipId,
 					);
+					retargetedReference = true;
 				}
 				mediaElement.mediaPath = targetMediaPath;
+				mediaElement.isLinked = false;
 				mediaElement.mediaMimeType =
 					this.getMediaMimeType(targetMediaPath) || mediaElement.mediaMimeType;
 			} else {
@@ -564,22 +597,141 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				});
 			}
 		} else if (
-			!shape &&
 			typeof mediaElement.mediaPath === 'string' &&
-			mediaElement.mediaPath.length > 0
+			mediaElement.mediaPath.trim().length > 0
 		) {
-			const relationshipTarget = mediaElement.mediaPath.replace(/^ppt\//u, '../');
-			mediaRelationshipId ||= ctx.slideRelationshipRegistry.nextRelationshipId();
-			// Linked media uses the DrawingML type-specific relationship alone.
-			const pathRelType = mediaElement.isLinked
-				? this.slideMediaRelationshipBuilder.resolveMediaRelationshipType(mediaType, relTypes)
-				: relTypes.media;
-			ctx.slideRelationshipRegistry.upsertRelationship(
-				mediaRelationshipId,
-				pathRelType,
-				relationshipTarget,
-			);
-			shape = this.createMediaPicture(mediaElement, relationshipTarget, mediaRelationshipId, ctx);
+			const desiredPath = mediaElement.mediaPath.trim();
+			const wantsExternal = mediaElement.isLinked === true || isExternalTarget(desiredPath);
+			if (wantsExternal) {
+				if (!isSafeExternalMediaUrl(desiredPath)) {
+					this.compatibilityService.reportWarning({
+						code: 'SAVE_MEDIA_EXTERNAL_URL_UNSAFE',
+						message:
+							'External media URL must use http:// or https:// with a valid host. Original media linkage was preserved when possible.',
+						scope: 'save',
+						slideId: ctx.slide.id,
+						elementId: mediaElement.id,
+					});
+					if (!shape) {
+						return undefined;
+					}
+				} else {
+					const pathRelType = this.slideMediaRelationshipBuilder.resolveMediaRelationshipType(
+						mediaType,
+						relTypes,
+					);
+					if (!shape || !existingRelIsExternal || existingRelTarget !== desiredPath) {
+						const existingExternal = ctx.slideRelationships.find(
+							(rel) =>
+								isSameRelationshipType(rel?.['@_Type'], pathRelType) &&
+								rel?.['@_TargetMode'] === 'External' &&
+								String(rel?.['@_Target'] ?? '').trim() === desiredPath,
+						);
+						mediaRelationshipId =
+							typeof existingExternal?.['@_Id'] === 'string'
+								? existingExternal['@_Id']
+								: ctx.slideRelationshipRegistry.nextRelationshipId();
+						ctx.slideRelationshipRegistry.upsertRelationship(
+							mediaRelationshipId,
+							pathRelType,
+							desiredPath,
+							'External',
+						);
+						if (!shape) {
+							shape = this.createMediaPicture(
+								{ ...mediaElement, isLinked: true },
+								desiredPath,
+								mediaRelationshipId,
+								ctx,
+							);
+						} else {
+							const effectiveElement: MediaPptxElement = {
+								...mediaElement,
+								isLinked: true,
+								mediaReferenceKind:
+									mediaElement.mediaReferenceKind ??
+									originalReference?.kind ??
+									(mediaType === 'audio' ? 'audioFile' : 'videoFile'),
+							};
+							if (getMediaReferenceContainer(shape)) {
+								applyDrawingMediaReference(
+									getMediaReferenceContainer(shape)!,
+									effectiveElement,
+									mediaRelationshipId,
+								);
+							} else {
+								this.slideMediaRelationshipBuilder.ensureGraphicFrameMediaReference(
+									shape,
+									mediaType,
+									mediaRelationshipId,
+								);
+							}
+							p14EmbedRelationshipId = null;
+							retargetedReference = true;
+						}
+					}
+					mediaElement.isLinked = true;
+					mediaElement.mediaPath = desiredPath;
+					mediaElement.mediaMimeType =
+						this.getMediaMimeType(desiredPath) || mediaElement.mediaMimeType;
+				}
+			} else if (!shape) {
+				const relationshipTarget = desiredPath.replace(/^ppt\//u, '../');
+				mediaRelationshipId ||= ctx.slideRelationshipRegistry.nextRelationshipId();
+				ctx.slideRelationshipRegistry.upsertRelationship(
+					mediaRelationshipId,
+					relTypes.media,
+					relationshipTarget,
+				);
+				shape = this.createMediaPicture(mediaElement, relationshipTarget, mediaRelationshipId, ctx);
+			} else {
+				const resolvedInternalPath = desiredPath.startsWith('ppt/')
+					? desiredPath
+					: resolvePartPath(ctx.slide.id, desiredPath);
+				if (existingRelIsExternal || existingResolvedPath !== resolvedInternalPath) {
+					const relationshipTarget = relativePartTarget(ctx.slide.id, resolvedInternalPath);
+					const pathRelType = this.slideMediaRelationshipBuilder.resolveMediaRelationshipType(
+						mediaType,
+						relTypes,
+					);
+					mediaRelationshipId = ctx.slideRelationshipRegistry.relationshipIdFor(
+						pathRelType,
+						relationshipTarget,
+					);
+					const effectiveElement: MediaPptxElement = {
+						...mediaElement,
+						isLinked: false,
+						mediaReferenceKind:
+							mediaElement.mediaReferenceKind ??
+							originalReference?.kind ??
+							(mediaType === 'audio' ? 'audioFile' : 'videoFile'),
+					};
+					if (getMediaReferenceContainer(shape)) {
+						applyDrawingMediaReference(
+							getMediaReferenceContainer(shape)!,
+							effectiveElement,
+							mediaRelationshipId,
+						);
+					} else {
+						this.slideMediaRelationshipBuilder.ensureGraphicFrameMediaReference(
+							shape,
+							mediaType,
+							mediaRelationshipId,
+						);
+					}
+					if (shape['p:nvPicPr']) {
+						p14EmbedRelationshipId = ctx.slideRelationshipRegistry.relationshipIdFor(
+							P14_MEDIA_RELATIONSHIP_TYPE,
+							relationshipTarget,
+						);
+					}
+					retargetedReference = true;
+					mediaElement.isLinked = false;
+					mediaElement.mediaPath = resolvedInternalPath;
+					mediaElement.mediaMimeType =
+						this.getMediaMimeType(resolvedInternalPath) || mediaElement.mediaMimeType;
+				}
+			}
 		}
 		if (!shape && mediaElement.mediaReferenceKind === 'audioCd') {
 			shape = this.createMediaGraphicFrameXml(mediaElement, '');
@@ -587,6 +739,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const referenceContainer = getMediaReferenceContainer(shape);
 		if (
 			referenceContainer &&
+			!retargetedReference &&
 			(originalReference || mediaElement.mediaReferenceKind === 'audioCd')
 		) {
 			applyDrawingMediaReference(referenceContainer, mediaElement, mediaRelationshipId);
@@ -594,7 +747,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const nv =
 			shape && ensureXmlChild(shape, shape['p:nvPicPr'] ? 'p:nvPicPr' : 'p:nvGraphicFramePr');
 		const properties = nv && ensureXmlChild(nv, 'p:nvPr');
-		if (properties) mergeMediaP14Extensions(properties, mediaElement);
+		if (properties) mergeMediaP14Extensions(properties, mediaElement, p14EmbedRelationshipId);
 		if (nv && properties && shape?.['p:nvPicPr']) {
 			nv['p:nvPr'] = reorderObjectKeys(properties, [
 				'p:ph',

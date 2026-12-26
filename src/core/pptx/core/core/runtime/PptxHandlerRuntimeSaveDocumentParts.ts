@@ -50,6 +50,7 @@ import { buildFabricatedDrawingXml } from './smartart-fabrication-drawing';
 import { synthesizeNewSmartArtStructuralPoints } from './smartart-node-synthesis';
 import { applySmartArtQuickStyle } from './smartart-quick-style-builder';
 import { applySmartArtChrome } from './smartart-save-chrome';
+import { applySmartArtNodeCoherent3DOff } from './smartart-style-xml';
 import {
 	applySmartArtDefinitionIdentity,
 	smartArtDefinitionPartXml,
@@ -202,13 +203,13 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 						smartArtData.nodes,
 						smartArtData.clearDirectNodeFormatting,
 					);
+					const mergedPts = this.ensureArray(ptList[ptKey]) as XmlObject[];
+					applySmartArtNodeCoherent3DOff(mergedPts, existingCxns, smartArtData.nodes);
 					// Write an edited connector label back onto its linked
 					// parTrans/sibTrans point (preserved verbatim otherwise).
 					if (desiredConnections && desiredConnections.length > 0) {
-						applySmartArtConnectorLabels(
-							this.ensureArray(ptList[ptKey]) as XmlObject[],
-							desiredConnections,
-							(key) => this.compatibilityService.getXmlLocalName(key),
+						applySmartArtConnectorLabels(mergedPts, desiredConnections, (key) =>
+							this.compatibilityService.getXmlLocalName(key),
 						);
 					}
 				}

@@ -13,6 +13,28 @@ const MEDIA_REFERENCE_NAMES: readonly PptxMediaReferenceKind[] = [
 	'quickTimeFile',
 ];
 
+/**
+ * Validate an external media clip URL before writing it as a
+ * `TargetMode="External"` slide relationship. Only `http:` and `https:`
+ * URLs with a non-empty host and no ASCII control characters are allowed;
+ * hostile or non-network schemes (`javascript:`, `data:`, `file:`, `blob:`,
+ * `vbscript:`, etc.) are rejected.
+ */
+export function isSafeExternalMediaUrl(value: string): boolean {
+	const trimmed = value.trim();
+	if (trimmed.length === 0 || /[\u0000-\u001F\u007F]/u.test(trimmed)) {
+		return false;
+	}
+	try {
+		const parsed = new URL(trimmed);
+		return (
+			(parsed.protocol === 'https:' || parsed.protocol === 'http:') && parsed.hostname.length > 0
+		);
+	} catch {
+		return false;
+	}
+}
+
 export interface ParsedDrawingMediaReference {
 	kind: PptxMediaReferenceKind;
 	mediaType: 'audio' | 'video';

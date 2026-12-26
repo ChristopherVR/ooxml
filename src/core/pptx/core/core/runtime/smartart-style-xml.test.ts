@@ -2,7 +2,10 @@ import { describe, it, expect } from 'vitest';
 
 import type { XmlObject } from '../../types';
 import type { PptxSmartArtNode } from '../../types/smart-art';
-import { applySmartArtNodeStyleToPoint } from './smartart-style-xml';
+import {
+	applySmartArtNodeCoherent3DOff,
+	applySmartArtNodeStyleToPoint,
+} from './smartart-style-xml';
 import { mergeSmartArtPointXml } from './smartart-xml-builders';
 
 /** Build a minimal existing content point with a single run. */
@@ -95,5 +98,32 @@ describe('mergeSmartArtPointXml round-trips node style', () => {
 		const existing: XmlObject[] = [contentPoint('1', 'One')];
 		const merged = mergeSmartArtPointXml(existing, [{ id: '1', text: 'One' }]);
 		expect(asObject(merged[0])).not.toHaveProperty('dgm:spPr');
+	});
+});
+
+describe('applySmartArtNodeCoherent3DOff', () => {
+	it('sets coherent3DOff="1" on the primary presName="node" point and clears it when unset', () => {
+		const points: XmlObject[] = [
+			contentPoint('1', 'One'),
+			{ '@_type': 'pres', '@_modelId': 'p1', 'dgm:prSet': { '@_presName': 'label' } },
+			{ '@_type': 'pres', '@_modelId': 'p2', 'dgm:prSet': { '@_presName': 'node' } },
+		];
+		const connections: XmlObject[] = [
+			{ '@_type': 'presOf', '@_srcId': '1', '@_destId': 'p1' },
+			{ '@_type': 'presOf', '@_srcId': '1', '@_destId': 'p2' },
+		];
+
+		applySmartArtNodeCoherent3DOff(points, connections, [
+			{ id: '1', text: 'One', coherent3DOff: true },
+		]);
+		expect(asObject(asObject(points[2])['dgm:prSet'])['@_coherent3DOff']).toBe('1');
+		expect(asObject(asObject(points[1])['dgm:prSet'])['@_coherent3DOff']).toBeUndefined();
+
+		// Clearing removes @_coherent3DOff while preserving @_presName.
+		applySmartArtNodeCoherent3DOff(points, connections, [
+			{ id: '1', text: 'One', coherent3DOff: false },
+		]);
+		expect(asObject(asObject(points[2])['dgm:prSet'])['@_coherent3DOff']).toBeUndefined();
+		expect(asObject(asObject(points[2])['dgm:prSet'])['@_presName']).toBe('node');
 	});
 });

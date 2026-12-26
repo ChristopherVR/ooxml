@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import type { MediaPptxElement } from '../../types';
+import type { MediaPptxElement, XmlObject } from '../../types';
+import { isSafeExternalMediaUrl } from '../../utils/drawing-media-reference';
 import {
 	buildFreshMediaNvPr,
 	buildMediaP14Extensions,
 	hasMediaP14ExtensionData,
+	mergeMediaP14Extensions,
 } from './media-p14-extension-write';
 import { at } from '../../../test-support/access';
 
@@ -113,5 +115,29 @@ describe('buildFreshMediaNvPr', () => {
 		const extLst = nvPr['p:extLst'] as { 'p:ext': unknown[] };
 		expect(Array.isArray(extLst['p:ext'])).toBeTruthy();
 		expect(extLst['p:ext']).toHaveLength(2);
+	});
+});
+
+describe('mergeMediaP14Extensions and isSafeExternalMediaUrl', () => {
+	it('removes p14:media/@r:embed and drops empty p14:media when retargeting to external URL', () => {
+		const nvPr: XmlObject = buildFreshMediaNvPr(media({ trimEndMs: 5000 }), 'rId3');
+		mergeMediaP14Extensions(nvPr, media(), null);
+		expect(nvPr['p:extLst']).toBeUndefined();
+
+		const withTrim: XmlObject = buildFreshMediaNvPr(media({ trimEndMs: 5000 }), 'rId3');
+		mergeMediaP14Extensions(withTrim, media({ trimEndMs: 2500 }), null);
+		const ext = (withTrim['p:extLst'] as XmlObject)['p:ext'] as XmlObject;
+		const p14Media = ext['p14:media'] as XmlObject;
+		expect(p14Media['@_r:embed']).toBeUndefined();
+		expect(p14Media['p14:trim']).toStrictEqual({ '@_end': '2500' });
+	});
+
+	it('accepts http/https external media URLs and rejects unsafe schemes', () => {
+		expect(isSafeExternalMediaUrl('https://example.com/video.mp4')).toBe(true);
+		expect(isSafeExternalMediaUrl('http://cdn.example.org/clip.webm')).toBe(true);
+		expect(isSafeExternalMediaUrl('javascript:alert(1)')).toBe(false);
+		expect(isSafeExternalMediaUrl('file:///C:/secret.mp4')).toBe(false);
+		expect(isSafeExternalMediaUrl('data:video/mp4;base64,AAAA')).toBe(false);
+		expect(isSafeExternalMediaUrl('https://example.com/bad\nurl')).toBe(false);
 	});
 });

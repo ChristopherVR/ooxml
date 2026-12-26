@@ -15,7 +15,7 @@
  */
 
 import type { XmlObject } from '../../types';
-import type { PptxSmartArtNodeStyle } from '../../types/smart-art';
+import type { PptxSmartArtNode, PptxSmartArtNodeStyle } from '../../types/smart-art';
 import { isSmartArtRunMetadata } from '../../utils/smartart-reset-formatting';
 
 /** Strip a namespace prefix from an XML key (e.g. `dgm:t` -> `t`). */
@@ -40,6 +40,76 @@ export function clearSmartArtPointTransform(point: XmlObject): void {
 	if (!properties) return;
 	for (const key of Object.keys(properties)) {
 		if (key.startsWith('@_cust') || key === '@_coherent3DOff') delete properties[key];
+	}
+}
+
+/**
+ * Synchronise each content node's `coherent3DOff` flag onto its `presOf`-linked
+ * presentation point (`dgm:pt[@type="pres"]/dgm:prSet/@coherent3DOff`).
+ *
+ * - When `node.coherent3DOff === true`, ensures `@_coherent3DOff="1"` is set on
+ *   the node's primary presentation point (preferring `presName="node"`),
+ *   without duplicating the attribute when another linked `pres` point already
+ *   carries it.
+ * - When `node.coherent3DOff` is `false` or unset, removes `@_coherent3DOff`
+ *   from every `presOf`-linked presentation point for that node while keeping
+ *   all other `prSet` attributes intact.
+ */
+export function applySmartArtNodeCoherent3DOff(
+	points: XmlObject[],
+	connections: XmlObject[],
+	nodes: readonly PptxSmartArtNode[],
+): void {
+	const presPointsById = new Map<string, XmlObject>();
+	for (const pt of points) {
+		if (!pt || typeof pt !== 'object') continue;
+		if (String(pt['@_type'] ?? '').trim() !== 'pres') continue;
+		const id = String(pt['@_modelId'] ?? '').trim();
+		if (id) presPointsById.set(id, pt);
+	}
+	if (presPointsById.size === 0) return;
+
+	const presPointsByNodeId = new Map<string, XmlObject[]>();
+	for (const cxn of connections) {
+		if (!cxn || typeof cxn !== 'object') continue;
+		if (String(cxn['@_type'] ?? '').trim() !== 'presOf') continue;
+		const srcId = String(cxn['@_srcId'] ?? '').trim();
+		const destId = String(cxn['@_destId'] ?? '').trim();
+		const presPoint = presPointsById.get(destId);
+		if (!srcId || !presPoint) continue;
+		const list = presPointsByNodeId.get(srcId);
+		if (list) list.push(presPoint);
+		else presPointsByNodeId.set(srcId, [presPoint]);
+	}
+
+	for (const node of nodes) {
+		const id = String(node.id || '').trim();
+		const presPoints = id ? presPointsByNodeId.get(id) : undefined;
+		if (!presPoints || presPoints.length === 0) continue;
+
+		if (node.coherent3DOff === true) {
+			const alreadySet = presPoints.some((pt) => {
+				const raw = String(objectChild(pt, 'prSet')?.['@_coherent3DOff'] ?? '')
+					.trim()
+					.toLowerCase();
+				return raw === '1' || raw === 'true';
+			});
+			if (!alreadySet) {
+				const primary =
+					presPoints.find(
+						(pt) => String(objectChild(pt, 'prSet')?.['@_presName'] ?? '').trim() === 'node',
+					) ?? presPoints[0]!;
+				const prSet = ensureChild(primary, 'prSet', 'dgm:prSet');
+				prSet['@_coherent3DOff'] = '1';
+			}
+		} else {
+			for (const pt of presPoints) {
+				const prSet = objectChild(pt, 'prSet');
+				if (prSet && '@_coherent3DOff' in prSet) {
+					delete prSet['@_coherent3DOff'];
+				}
+			}
+		}
 	}
 }
 

@@ -124,20 +124,30 @@ export function buildFreshMediaNvPr(
 	return { 'p:extLst': { 'p:ext': exts.length === 1 ? exts[0] : exts } };
 }
 
-/** Apply playback edits while retaining the embed reference and other extensions. */
+/**
+ * Apply playback edits while retaining the embed reference and other extensions.
+ *
+ * Pass `embedRelationshipId`:
+ * - `string`: set `p14:media/@r:embed` to that relationship id.
+ * - `null`: remove `p14:media/@r:embed` (e.g. when retargeting an embedded clip
+ *   to an external URL), dropping the `p14:media` extension if no playback
+ *   settings remain on it.
+ * - `undefined`: leave any existing `@r:embed` untouched.
+ */
 export function mergeMediaP14Extensions(
 	nvPr: XmlObject,
 	media: MediaPptxElement,
-	embedRelationshipId?: string,
+	embedRelationshipId?: string | null,
 ): void {
 	const list = xmlChild(nvPr, 'p:extLst') ?? {};
 	const entries = list['p:ext'];
 	const exts = (Array.isArray(entries) ? [...entries] : entries ? [entries] : []) as XmlObject[];
-	const fresh = buildMediaP14Extensions(media, embedRelationshipId);
+	const embedId = typeof embedRelationshipId === 'string' ? embedRelationshipId : undefined;
+	const fresh = buildMediaP14Extensions(media, embedId);
 	const nextMedia = fresh.find((ext) => ext['p14:media'])?.['p14:media'] as XmlObject | undefined;
 	const nextBookmarks = fresh.find((ext) => ext['p14:bmkLst'])?.['p14:bmkLst'];
 	let mediaExt = exts.find((ext) => xmlChild(ext, 'p14:media'));
-	if (!mediaExt && (nextMedia || embedRelationshipId || nextBookmarks)) {
+	if (!mediaExt && (nextMedia || embedId || nextBookmarks)) {
 		mediaExt = {
 			'@_uri': '{DAA4B4D4-6D71-4841-9C94-3DE7FCFB9230}',
 			'p14:media': { '@_xmlns:p14': 'http://schemas.microsoft.com/office/powerpoint/2010/main' },
@@ -146,7 +156,11 @@ export function mergeMediaP14Extensions(
 	}
 	const target = xmlChild(mediaExt, 'p14:media');
 	if (target) {
-		if (embedRelationshipId) target['@_r:embed'] = embedRelationshipId;
+		if (embedRelationshipId === null) {
+			delete target['@_r:embed'];
+		} else if (embedId) {
+			target['@_r:embed'] = embedId;
+		}
 		for (const key of ['p14:trim', 'p14:fade', '@_spd']) {
 			const value = nextMedia?.[key];
 			if (value === undefined) delete target[key];
@@ -162,9 +176,18 @@ export function mergeMediaP14Extensions(
 		]);
 	}
 	const kept = exts.filter((ext) => {
-		if (ext['p14:bmkLst'] === undefined) return true;
-		delete ext['p14:bmkLst'];
-		return Object.keys(ext).some((key) => !key.startsWith('@_'));
+		if (ext['p14:bmkLst'] !== undefined) {
+			delete ext['p14:bmkLst'];
+			if (!Object.keys(ext).some((key) => !key.startsWith('@_'))) return false;
+		}
+		if (embedRelationshipId === null && ext === mediaExt) {
+			const remaining = xmlChild(ext, 'p14:media');
+			const hasPayload =
+				remaining !== undefined &&
+				Object.keys(remaining).some((key) => key !== '@_xmlns:p14' && !key.startsWith('@_xmlns:'));
+			if (!hasPayload) return false;
+		}
+		return true;
 	});
 	if (kept.length === 0) delete nvPr['p:extLst'];
 	else nvPr['p:extLst'] = { ...list, 'p:ext': kept.length === 1 ? kept[0] : kept };
