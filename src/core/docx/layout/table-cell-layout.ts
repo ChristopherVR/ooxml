@@ -99,6 +99,7 @@ export function stackCellBlocks(
 			yPx: frameTop,
 			heightPx: 0,
 			rows: [],
+			...(block.mirrored && { mirrored: true as const }),
 			...(edges ? { fragmentEdges: edges } : {}),
 		};
 		for (const row of block.rows) {
@@ -274,9 +275,13 @@ export function stackCellBlocks(
 			? anchored.frame.offsetXPx
 			: block.alignment === 'center'
 				? Math.max(0, (width - paintedWidth) / 2)
-				: block.alignment === 'right'
-					? Math.max(0, width - paintedWidth)
-					: (block.indentPx ?? 0);
+				: block.mirrored
+					? block.alignment === 'right'
+						? 0
+						: width - paintedWidth - (block.indentPx ?? 0)
+					: block.alignment === 'right'
+						? Math.max(0, width - paintedWidth)
+						: (block.indentPx ?? 0);
 		if (
 			sides &&
 			framePosition?.relativeFromV === 'paragraph' &&

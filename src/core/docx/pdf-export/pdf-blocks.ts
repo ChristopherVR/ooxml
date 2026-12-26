@@ -27,6 +27,7 @@ import {
 } from '../layout/index';
 import type { PdfVectorPage } from '../../pdf/write/pdf-vector';
 import { overriddenParts } from './pdf-bidi-text';
+import { inReadingOrder } from '../layout/mirror-table';
 import type { DocxPdfHooks } from './pdf-hooks';
 import type { DocxPdfPictures } from './pdf-pictures';
 import { paintPageCellBorders, paintPageCellShading } from './pdf-page-cell-border';
@@ -880,8 +881,10 @@ function paintTable(
 				);
 			hooks?.close();
 		}
-		row.cells.forEach((paragraphs, cellIndex) => {
-			hooks?.beginCell(cellIndex, tableX, rowY, row.heightPx);
+		// Read (and tagged) from the first cell of the file, wherever that lies.
+		const cells = inReadingOrder([...row.cells.entries()], box.mirrored);
+		cells.forEach(([cellIndex, paragraphs], order) => {
+			hooks?.beginCell(order, tableX, rowY, row.heightPx);
 			hooks?.decoration();
 			const geometry = cellGeometry(box, row, cellIndex);
 			const x = tableX + geometry.xPx;

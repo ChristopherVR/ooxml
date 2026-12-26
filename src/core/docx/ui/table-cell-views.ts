@@ -28,6 +28,8 @@ export interface TableCellView {
 		shadingFill: string | null;
 		borders: string | null;
 		margins: string | null;
+		/** In a right-to-left table, where `left` in `borders` is drawn at the right: display only. */
+		mirrored: boolean;
 		/** The table style's vertical alignment and margins for the cell: display only. */
 		styleVerticalAlign: string | null;
 		styleMargins: string | null;
@@ -45,6 +47,8 @@ export function tableViewAttrs(
 ): {
 	widthTwips: number | null;
 	widthPercent: number | null;
+	/** Its columns run from right to left; `alignment` and `indentTwips` start at the right then. */
+	rightToLeft: boolean;
 	alignment: string | null;
 	indentTwips: number | null;
 	styleAlignment: string | null;
@@ -73,6 +77,7 @@ export function tableViewAttrs(
 		styleIndentTwips: styled.indentTwips ?? null,
 		widthTwips: block.widthTwips ?? null,
 		widthPercent: block.widthPercent ?? null,
+		rightToLeft: block.rightToLeft === true,
 		alignment: block.alignment ?? null,
 		indentTwips: block.indentTwips ?? null,
 		borders: block.borders ? JSON.stringify(block.borders) : null,
@@ -140,6 +145,7 @@ export function tableCellViews(
 					shadingFill:
 						(tableFill && visuals.shadingFill === 'auto' ? 'FFFFFF' : visuals.shadingFill) ?? null,
 					borders: visuals.borders ? JSON.stringify(visuals.borders) : null,
+					mirrored: block.rightToLeft === true,
 					margins: cell.margins ? JSON.stringify(cell.margins) : null,
 					styleVerticalAlign: visuals.styleVerticalAlign ?? null,
 					styleMargins: visuals.styleMargins ? JSON.stringify(visuals.styleMargins) : null,

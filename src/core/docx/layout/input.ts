@@ -533,6 +533,11 @@ export interface LayoutTableCell {
 	 * without it: Word insets its content by those, and draws the cell's own borders around that.
 	 */
 	edgePx?: Partial<Record<keyof LayoutCellBorders, number>>;
+	/**
+	 * In a right-to-left table, the borders whose halves the text keeps clear of at its left and
+	 * right: the cell's own ones of these names, which are drawn at the other sides (Word 16).
+	 */
+	textEdgePx?: { left: number; right: number };
 	/** `#rrggbb` shading fill. */
 	shading?: string;
 	verticalAlign?: 'top' | 'center' | 'bottom';
@@ -560,6 +565,8 @@ export interface LayoutRowSpacing {
 }
 
 export interface LayoutTableRow {
+	/** The cells lie the other way round than in the file (mirror-table.ts). */
+	mirrored?: true;
 	cellSpacing?: LayoutRowSpacing;
 	/** A fixed row within an otherwise AutoFit table keeps the original grid. */
 	fixedGrid?: true;
@@ -595,6 +602,18 @@ export interface LayoutTable {
 	kind: 'table';
 	id: string;
 	rows: LayoutTableRow[];
+	/**
+	 * `w:bidiVisual`: the columns run from right to left, and `alignment` and `indentPx` are measured
+	 * from the right (mirror-table.ts).
+	 */
+	rightToLeft?: {
+		/** The width of the last cell's own left border in the first row, where Word leaves room. */
+		startEdgePx: number;
+		/** Before compatibility mode 15: the first cell's left margin, which overhangs the text. */
+		legacyMarginPx?: number;
+	};
+	/** The rows are turned round already: their first cell is the leftmost, the last of the file's. */
+	mirrored?: true;
 	/** Total grid width, for aligning the table in its column. */
 	widthPx?: number;
 	/** Some row has cell spacing; the first row's (pixels) is part of the grid's columns. */
@@ -625,7 +644,7 @@ export interface LayoutTable {
 	 * stands and splits it like any other table, instead of moving it to the next page.
 	 */
 	allHeaderTableStaysInPlace?: true;
-	/** `w:jc` on the table. */
+	/** `w:jc` on the table: `left` is the side its rows start at. */
 	alignment?: 'left' | 'center' | 'right';
 	/**
 	 * Set for an AutoFit table (`w:tblLayout` not `fixed`): its columns are sized from their
@@ -647,6 +666,8 @@ export interface LayoutTableFloating {
 	relativeFromH: 'page' | 'margin' | 'column';
 	alignH?: 'left' | 'center' | 'right' | 'inside' | 'outside';
 	offsetXPx: number;
+	/** What a mirrored table's borders move it by, for each alignment (`left` without one). */
+	shiftPx?: { left: number; center: number; right: number };
 	/** Outer cell margins overhanging the horizontal anchor in compatibility modes before 15. */
 	outerCellMarginsPx?: { left: number; right: number };
 	/** `paragraph` is the paragraph that follows the table, where the table sits in the flow. */

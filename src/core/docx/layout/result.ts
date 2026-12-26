@@ -342,6 +342,8 @@ export interface LayoutTableBox {
 	yPx: number;
 	heightPx: number;
 	rows: LayoutTableRowBox[];
+	/** A right-to-left table: the cells of each row lie the other way round than they are read. */
+	mirrored?: true;
 	/**
 	 * A floating table (`w:tblpPr`), placed out of the text flow: text on its page wraps around it,
 	 * keeping these distances. `xPx`, `yPx` and `widthPx` are always set for one.

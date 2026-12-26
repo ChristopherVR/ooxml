@@ -53,6 +53,10 @@ export function parseBordersJson(value: unknown): Borders | undefined {
 const twipsPx = (value: unknown): string | null =>
 	Number.isSafeInteger(value) ? `${Number(value) / 15}px` : null;
 
+/** Where a side of a table or a cell is drawn: a right-to-left table is mirrored. */
+const drawnSide = (side: 'top' | 'right' | 'bottom' | 'left', mirrored: unknown) =>
+	!mirrored || side === 'top' || side === 'bottom' ? side : side === 'left' ? 'right' : 'left';
+
 export function tableStyle(attrs: Record<string, unknown>): string {
 	const borders = parseBordersJson(attrs.borders);
 	// The table's own alignment and indent win; its style's apply when it sets none.
@@ -67,7 +71,7 @@ export function tableStyle(attrs: Record<string, unknown>): string {
 					cssHex(spaced.fill) && `background-color:${cssHex(spaced.fill)}`,
 					...(['top', 'right', 'bottom', 'left'] as const).map((side) => {
 						const line = cssBorderSide(spaced.borders?.[side]);
-						return line && `border-${side}:${line}`;
+						return line && `border-${drawnSide(side, attrs.rightToLeft)}:${line}`;
 					}),
 				]
 			: ['border-collapse:collapse']),
@@ -88,11 +92,14 @@ export function tableStyle(attrs: Record<string, unknown>): string {
 			twipsPx(gridWidth(attrs)) &&
 			`width:${twipsPx(gridWidth(attrs))}`,
 		alignment === 'center' && 'margin-left:auto;margin-right:auto',
-		alignment === 'right' && 'margin-left:auto',
+		// The rows of a right-to-left table start at the right, and so do `left` and the indent.
+		alignment !== 'center' &&
+			(alignment === 'right') !== Boolean(attrs.rightToLeft) &&
+			'margin-left:auto',
 		twipsPx(indent) &&
 			alignment !== 'center' &&
 			alignment !== 'right' &&
-			`margin-left:${twipsPx(indent)}`,
+			`margin-${attrs.rightToLeft ? 'right' : 'left'}:${twipsPx(indent)}`,
 		// Cells without their own resolved borders (e.g. a table inserted in the editor) draw the
 		// table's inside line; tables with no border information fall back to dashed gridlines.
 		borders && `--dve-cell-border:${cssBorderSide(borders.insideH ?? borders.top) ?? 'none'}`,
@@ -201,8 +208,8 @@ export function tableCellStyle(attrs: Record<string, unknown>): string {
 			(side) =>
 				borders &&
 				(cssBorderSide(borders[side])
-					? `border-${side}:${cssBorderSide(borders[side])}`
-					: `border-${side}-style:none`),
+					? `border-${drawnSide(side, attrs.mirrored)}:${cssBorderSide(borders[side])}`
+					: `border-${drawnSide(side, attrs.mirrored)}-style:none`),
 		),
 	].filter(Boolean);
 	return declarations.join(';');

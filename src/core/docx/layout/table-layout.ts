@@ -41,8 +41,8 @@ export interface RowLayout {
 	rotatedCells?: ReadonlyMap<number, RotatedTableCell>;
 }
 
-export function borderedCellLeftInset(margin: number, border: number): number {
-	return border / 2 + Math.max(margin, border / 2);
+export function borderedCellLeftInset(margin: number, border: number, clear = border): number {
+	return border / 2 + Math.max(margin, clear / 2);
 }
 
 /**
@@ -56,12 +56,13 @@ function wordCellInsets(
 	top: number,
 	left = 0,
 	right = 0,
+	clear = { left, right },
 ) {
 	return {
 		top,
 		bottom: margins.bottom,
-		left: wordCellInset(margins.left, left) - left,
-		right: wordCellInset(margins.right, right) + left,
+		left: wordCellInset(margins.left, left, clear.left) - left,
+		right: wordCellInset(margins.right, right, clear.right) + left,
 	};
 }
 
@@ -231,10 +232,19 @@ export function layoutRow(
 			? {
 					top: margins.top + rowTopBorder,
 					bottom: margins.bottom,
-					left: borderedCellLeftInset(margins.left, leftBorder),
-					right: Math.max(margins.right, rightBorder / 2) - rightBorder / 2,
+					left: borderedCellLeftInset(margins.left, leftBorder, cell.textEdgePx?.left),
+					right: Math.max(
+						0,
+						Math.max(margins.right, (cell.textEdgePx?.right ?? rightBorder) / 2) - rightBorder / 2,
+					),
 				}
-			: wordCellInsets(margins, top, cell.borders?.left?.widthPx, cell.borders?.right?.widthPx);
+			: wordCellInsets(
+					margins,
+					top,
+					cell.borders?.left?.widthPx,
+					cell.borders?.right?.widthPx,
+					cell.textEdgePx,
+				);
 		const externalRight =
 			frameBorders && geometry.length === row.cells.length - 1 ? rightBorder : 0;
 		const paintWidth =

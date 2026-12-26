@@ -5,6 +5,7 @@ import { widowControlEnabled } from './keep-rules';
 import { keptRowsHeight, tableKeepNext, type TableKeepNext } from './table-keep-next';
 import { independentNoteStories, measuredNoteReferences } from './table-note-stories';
 import { layoutBorderedRow, TableFragmentBorders } from './table-border-layout';
+import { mirroredTableX } from './mirror-table';
 import { nestedFrameProfile, tableFrameWidth } from './nested-frame-profile';
 import { cellParagraphs } from './table-cell-layout';
 import { TableFootnotes } from './table-footnotes';
@@ -247,6 +248,7 @@ export function placeTable(
 			const { xPx } = floatingTablePosition(cursor, table.floating, width, 0);
 			return xPx - cursor.page.marginLeftPx - cursor.column.xPx;
 		}
+		if (table.mirrored) return mirroredTableX(table, cursor.columnWidthPx, profile);
 		// A table wider than the text column still aligns: it overhangs the margins (#387).
 		return table.alignment === 'center'
 			? (cursor.columnWidthPx - width) / 2
@@ -481,6 +483,7 @@ export function placeTable(
 			yPx: 0,
 			heightPx: fragmentHeight,
 			rows: fragmentRows,
+			...(table.mirrored && { mirrored: true as const }),
 		};
 		footnotes?.holdFragment();
 		cursor.place(box, Math.max(0, fragmentHeight + fragmentShift), fragmentShift);

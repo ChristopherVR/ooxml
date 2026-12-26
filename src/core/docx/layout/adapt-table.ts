@@ -412,8 +412,10 @@ export function adaptTable(
 	const lastCellRightMarginPx = table.floating
 		? (legacyCellPadding((firstRow?.length ?? 0) - 1)?.right ?? 0)
 		: 0;
-	const outerCellMarginsPx =
-		firstCellLeftMarginPx || lastCellRightMarginPx
+	// Word 16 lets a floating right-to-left table overhang at its right only.
+	const outerCellMarginsPx = table.rightToLeft
+		? { left: 0, right: legacyCellPadding(0)?.right ?? 0 }
+		: firstCellLeftMarginPx || lastCellRightMarginPx
 			? { left: firstCellLeftMarginPx, right: lastCellRightMarginPx }
 			: undefined;
 	// Word 16 moves the table even without a saved mode, an indent or a table style. A document
@@ -424,6 +426,7 @@ export function adaptTable(
 		parentLayout === undefined &&
 		!table.floating;
 	const alignFirstCellText = movesForCellText && (!level.alignment || level.alignment === 'left');
+	const { rightToLeft } = table;
 	let effectiveIndentPx =
 		(indent ? twipsToPx(indent) : 0) - (alignFirstCellText ? firstCellLeftMarginPx : 0);
 	const cellAt = (rowIndex: number, gridIndex: number) => {
@@ -702,6 +705,11 @@ export function adaptTable(
 				: {}),
 		};
 	});
+	const startEdgePx = rightToLeft ? sideEdgePx(rows[0]?.cells.at(-1), 'left') : 0;
+	if (rightToLeft && !spacing)
+		for (const { cells } of rows)
+			for (const cell of cells)
+				cell.textEdgePx = { left: sideEdgePx(cell, 'left'), right: sideEdgePx(cell, 'right') };
 	resolveSharedCellBorders(rows, gridIndexes, spacing);
 	if (spacing)
 		addRowSpacing(rows, spacing, shading, model.theme, (rowIndex) => ({
@@ -715,6 +723,14 @@ export function adaptTable(
 	return {
 		kind: 'table',
 		id: table.id,
+		...(rightToLeft && {
+			rightToLeft: {
+				startEdgePx,
+				...(profile.generation === 'legacy' && {
+					legacyMarginPx: movesForCellText ? firstCellLeftMarginPx : 0,
+				}),
+			},
+		}),
 		...(grid ? { widthPx: grid.reduce((sum, width) => sum + width, 0) } : {}),
 		...(spacing
 			? { cellSpacing: spacing[0] !== undefined ? { gridPx: twipsToPx(spacing[0]) } : {} }
@@ -756,7 +772,7 @@ export function adaptTable(
 						...floatingFrame(
 							table.floating,
 							parentLayout === undefined
-								? spacing?.[0] && outerCellMarginsPx
+								? spacing?.[0] && outerCellMarginsPx && !rightToLeft
 									? withOuterSpacing(outerCellMarginsPx, rows[0]!)
 									: outerCellMarginsPx
 								: undefined,
@@ -764,7 +780,8 @@ export function adaptTable(
 						...(table.floating.horizontalAnchor === 'margin' &&
 							!table.floating.xAlign &&
 							table.floating.xTwips === undefined &&
-							firstCellLeftMarginPx !== 0 && { offsetXPx: -firstCellLeftMarginPx }),
+							firstCellLeftMarginPx !== 0 &&
+							!rightToLeft && { offsetXPx: -firstCellLeftMarginPx }),
 						// Word 2013 and later ignore the option (measured, `table-word-layout` p22, p23).
 						...(model.doNotBreakWrappedTables && profile.generation === 'legacy'
 							? { keepWhole: true as const }

@@ -17,6 +17,7 @@ export const TABLE_PROPERTY_KEYS = [
 	'widthPercent',
 	'layout',
 	'floating',
+	'rightToLeft',
 	'alignment',
 	'justification',
 	'indentTwips',

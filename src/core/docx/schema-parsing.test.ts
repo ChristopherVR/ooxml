@@ -96,7 +96,12 @@ describe('table jc and cell vertical alignment', () => {
 		const tables = loaded.model.blocks.map((block) => (block.type === 'table' ? block : undefined));
 		expect(tables[0]).toMatchObject({ alignment: 'right', justification: 'end' });
 		expect(at(at(expectTable(at(loaded.model.blocks, 0)).rows, 0), 0).verticalAlign).toBe('both');
-		expect(tables[1]).toMatchObject({ alignment: 'right', justification: 'start' });
+		// `start` and `left` are the side where the rows start, the right one here.
+		expect(tables[1]).toMatchObject({
+			rightToLeft: true,
+			alignment: 'left',
+			justification: 'start',
+		});
 		expect(tables[2]?.alignment).toBeUndefined();
 		expect(loaded.model.warnings.join('\n')).toContain('w:tblPr/w:jc value “both”');
 	});

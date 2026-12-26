@@ -106,6 +106,7 @@ export function validateTable(c: Checker, table: Table): void {
 		(v) => v === 'left' || v === 'center' || v === 'right',
 		'must be "left", "center" or "right"',
 	);
+	c.check('rightToLeft', table.rightToLeft, (v) => typeof v === 'boolean', 'must be true or false');
 	c.enum('justification', table.justification, isStJcTable, 'ST_JcTable');
 	table.grid?.forEach((width, index) =>
 		c.at(`.grid[${index}]`).unsigned('width', width, 'ST_TwipsMeasure'),

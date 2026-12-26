@@ -166,6 +166,7 @@ export function buildNewTableProperties(
 		setW(style, 'val', table.style);
 		tblPr.appendChild(style);
 	}
+	if (table.rightToLeft) tblPr.appendChild(makeW(doc, 'bidiVisual'));
 	const width = makeW(doc, 'tblW');
 	const percent = table.widthTwips ? undefined : percentWidthValue(table.widthPercent);
 	setW(width, 'w', percent ?? String(table.widthTwips ?? 0));

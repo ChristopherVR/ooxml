@@ -19,6 +19,7 @@ import { spacingAdditions } from '../cell-spacing';
 import { measureColumns, placedCells } from './table-autofit-columns';
 import { distributeColumns, type AutofitColumn } from './table-autofit-distribute';
 import { percentColumns, percentNeed } from './table-autofit-percent';
+import { mirrorTable } from './mirror-table';
 import { nestedFrameProfile } from './nested-frame-profile';
 import { sideEdgePx } from './border-reserve';
 
@@ -150,7 +151,8 @@ const cache = new WeakMap<
 
 /**
  * The table with its AutoFit column widths for a text column `availablePx` wide (cell `widthPx`
- * and `xPx`, and the table `widthPx`). Fixed-layout tables are returned unchanged. The result is
+ * and `xPx`, and the table `widthPx`), turned round when it runs from right to left. Other
+ * fixed-layout tables are returned unchanged. The result is
  * cached per table, so repeated calls for the same column keep one object.
  */
 export function resolveTableAutofit(
@@ -158,6 +160,16 @@ export function resolveTableAutofit(
 	availablePx: number,
 	measurer: TextMeasurer,
 ): LayoutTable {
+	const sized = sizeColumns(table, availablePx, measurer);
+	if (!sized.rightToLeft || sized.mirrored) return sized;
+	let result = mirrors.get(sized);
+	if (!result) mirrors.set(sized, (result = mirrorTable(sized)));
+	return result;
+}
+
+const mirrors = new WeakMap<LayoutTable, LayoutTable>();
+
+function sizeColumns(table: LayoutTable, availablePx: number, measurer: TextMeasurer): LayoutTable {
 	const autofit = table.autofit;
 	const hit = cache.get(table);
 	if (hit && hit.availablePx === availablePx && hit.measurer === measurer) return hit.result;

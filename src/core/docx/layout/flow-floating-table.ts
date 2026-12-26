@@ -8,6 +8,7 @@ import {
 	restoreFloatingEdges,
 	TableFragmentBorders,
 } from './table-border-layout';
+import { mirroredFloatShift } from './mirror-table';
 import { nestedFrameProfile, tableFrameWidth } from './nested-frame-profile';
 import { cellParagraphs } from './table-cell-layout';
 import { settleSpacedRows } from './spaced-row-fragments';
@@ -49,7 +50,7 @@ export function floatingTablePosition(
 		cursor.column,
 		{ topPx: cursor.page.marginTopPx + anchorYPx, heightPx },
 	);
-	return { xPx: xPx - left, yPx };
+	return { xPx: xPx - left + mirroredFloatShift(frame), yPx };
 }
 
 /** Floating placement keeps to tables it lays out whole: no notes and no vertical merges. */
@@ -342,6 +343,7 @@ export function placeFloatingTable(
 			yPx: 0,
 			heightPx: fragmentHeight,
 			rows: fragment,
+			...(table.mirrored && { mirrored: true as const }),
 			floating: {
 				...frame.distance,
 				...(allowsOverlap ? {} : { allowOverlap: false }),

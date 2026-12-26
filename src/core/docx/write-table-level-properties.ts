@@ -51,7 +51,7 @@ function patchTableBorders(
 }
 
 /**
- * Patches changed table-level properties (`tblStyle`, `tblW`, `jc`, `tblInd`, `tblBorders`,
+ * Patches changed table-level properties (`tblStyle`, `bidiVisual`, `tblW`, `jc`, `tblInd`, `tblBorders`,
  * `tblLook`) in `w:tblPr`, preserving every untouched property and unmodeled extension XML.
  */
 export function patchTableProperties(
@@ -70,6 +70,7 @@ export function patchTableProperties(
 		(side) => JSON.stringify(table.borders?.[side]) !== JSON.stringify(base?.borders?.[side]),
 	);
 	const lookChanged = JSON.stringify(table.look) !== JSON.stringify(base?.look);
+	const directionChanged = Boolean(table.rightToLeft) !== Boolean(base?.rightToLeft);
 	const layoutChanged = table.layout !== base?.layout;
 	if (
 		!styleChanged &&
@@ -78,7 +79,8 @@ export function patchTableProperties(
 		!indentChanged &&
 		!bordersChanged.length &&
 		!lookChanged &&
-		!layoutChanged
+		!layoutChanged &&
+		!directionChanged
 	)
 		return;
 	let props = first(node, 'tblPr');
@@ -91,6 +93,8 @@ export function patchTableProperties(
 		if (style && table.style) setW(style, 'val', table.style);
 		replaceChild(props, 'tblStyle', style);
 	}
+	if (directionChanged)
+		replaceChild(props, 'bidiVisual', table.rightToLeft ? makeW(doc, 'bidiVisual') : undefined);
 	if (widthChanged) {
 		const width = makeW(doc, 'tblW');
 		const percent = percentWidthValue(table.widthPercent);

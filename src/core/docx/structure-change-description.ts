@@ -45,6 +45,9 @@ export function describeTableFormatChange(table: Table): string[] | undefined {
 					? `Table width: ${inches(table.widthTwips)}`
 					: 'Table width: Auto',
 			);
+		const direction = (rtl: boolean | undefined) => (rtl ? 'Right-to-left' : 'Left-to-right');
+		if ((onOffElement(first(prior, 'bidiVisual')) ?? false) !== Boolean(table.rightToLeft))
+			items.push(`Table direction: ${direction(table.rightToLeft)}`);
 		const priorJc = getW(first(prior, 'jc'), 'val');
 		if (priorJc !== table.justification)
 			items.push(`Table alignment: ${title(table.justification ?? 'left')}`);

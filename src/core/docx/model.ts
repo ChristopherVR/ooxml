@@ -153,6 +153,12 @@ export interface Table {
 	layout?: 'fixed' | 'autofit';
 	/** `w:tblpPr`: the table floats at this position and text wraps around it (read-only). */
 	floating?: import('./table-model').TableFloatingPosition;
+	/**
+	 * `w:tblPr/w:bidiVisual`: the first column is at the right. Word reads it on the table only: one
+	 * in a table style changes nothing.
+	 */
+	rightToLeft?: boolean;
+	/** Where the table stands. `left` is the side its rows start at: the right one in a right-to-left table. */
 	alignment?: 'left' | 'center' | 'right';
 	/** The exact `w:tblPr/w:jc` value (`ST_JcTable`, including `start`/`end`); `alignment` is derived from it. */
 	justification?: StJcTable;

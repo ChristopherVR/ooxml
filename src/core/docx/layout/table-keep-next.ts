@@ -42,11 +42,11 @@ export function tableKeepNext(
 				.map((paragraph) => paragraph.id),
 		),
 	);
-	const first = cells[0] ?? [];
+	const first = (source.mirrored ? cells.at(-1) : cells[0]) ?? [];
 	// A first cell that starts a vertical merge lays its paragraphs over the rows it spans, so its
 	// first paragraph does not tie this row to the next one whole: only a first cell kept throughout
 	// does, as before R-keepnext-tableau-36 (tdf152298, mode 12).
-	const merged = (source.cells[0]?.rowSpan ?? 1) > 1;
+	const merged = ((source.mirrored ? source.cells.at(-1) : source.cells[0])?.rowSpan ?? 1) > 1;
 	const linked = linkRows && !!first[0]?.keepNext;
 	if (!kept.size && !linked) return undefined;
 	return {

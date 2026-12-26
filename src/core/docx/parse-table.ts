@@ -386,6 +386,7 @@ export function parseTable(
 		if (overlap === 'never' || overlap === 'overlap') floating.allowOverlap = overlap === 'overlap';
 		table.floating = floating;
 	}
+	if (onOffElement(first(tblPr, 'bidiVisual'))) table.rightToLeft = true;
 	Object.assign(table, readTableJustification(tblPr));
 	const indent = parseSignedTwips(getW(first(tblPr, 'tblInd'), 'w'));
 	if (indent !== undefined) table.indentTwips = indent;

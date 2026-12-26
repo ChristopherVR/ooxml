@@ -5,6 +5,7 @@ import type { LayoutParagraph, LayoutTable } from './input';
 import type { LayoutFootnoteBox } from './result';
 import type { RowLayout } from './table-layout';
 import type { PageCursor } from './page-cursor';
+import { inReadingOrder } from './mirror-table';
 import type { ReferenceFootnotes } from './reference-footnotes';
 import { cellParagraphs } from './table-cell-layout';
 interface RowReference {
@@ -92,7 +93,7 @@ export class TableFootnotes {
 	}
 	private references(row: RowLayout): RowReference[] {
 		const refs = new Map<string, RowReference>();
-		for (const cell of row.cells)
+		for (const cell of inReadingOrder(row.cells, this.table.mirrored))
 			for (const box of cell) {
 				const source = this.paragraphs.get(box.blockId);
 				if (!source) continue;
