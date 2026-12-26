@@ -16,6 +16,11 @@ export interface CoachWording {
 export interface CoachLanguage {
 	/** Words and phrases, in lower case. */
 	fillers: readonly string[];
+	/**
+	 * Words before which a filler phrase is ordinary speech: "what kind of car", "do you know". By
+	 * phrase.
+	 */
+	fillersNotAfter?: Readonly<Record<string, readonly string[]>> | undefined;
 	/** Everyday words that say nothing about the topic, left out of the often used ones. */
 	common: readonly string[];
 	/** Wording that leaves people out or may offend. */
@@ -33,12 +38,23 @@ const PACE: PaceTarget = { min: 100, max: 165 };
 
 const words = (list: string): string[] => list.split(' ');
 
+/** "This kind of", "another sort of": a noun, not a filler. */
+const BEFORE_A_KIND = words(
+	'a an the this that these those some any every each one two no what which whatever other another same different new right wrong best first only all of certain special particular',
+);
+
 const LANGUAGES: Readonly<Record<string, CoachLanguage>> = {
 	en: {
 		fillers: [
 			...words('um umm uh uhh uhm er erm ah hmm basically actually literally'),
 			...['you know', 'i mean', 'sort of', 'kind of', 'or whatever', 'and stuff'],
 		],
+		fillersNotAfter: {
+			'kind of': BEFORE_A_KIND,
+			'sort of': BEFORE_A_KIND,
+			'you know': words('do did if as would let when before how because than that who all once'),
+			'i mean': words('what do did that when if'),
+		},
 		common: words(
 			'about after again also because been before being both could does doing down each even every from have here into just know like made make many more most much need only other over really same should some such than that their them then there these they thing things think this those through very want well were what when where which while will with would your yours going gonna',
 		),

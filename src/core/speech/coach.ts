@@ -5,16 +5,30 @@
  *
  * @module speech/coach
  */
+import { usableList, usablePace } from './host';
 import { coachLanguage, type CoachWording } from './languages';
 import { READ_SHARE, trackReading, type CoachSlide } from './reading';
 import { LONG_PAUSE_MS, type SoundAnalyzer } from './sound';
 import type { CoachGap, CoachPart, CoachReport, PaceReport, PaceTarget, WordCount } from './types';
 import { createTips, LEAST_STEP_MS, MINUTE, verdictOf, type CoachTip } from './tips';
-import { countPhrase, wordSplitter } from './words';
+import { placesOf, wordSplitter } from './words';
 
 /** Fewest words for a judgement. */
 const LEAST_WORDS = 50;
 const LEAST_SPEECH_MS = 20_000;
+/**
+ * Nobody presents faster or slower than this, in words per minute: such an estimate comes from
+ * music, noise or a room full of people.
+ */
+const LIKELY_PACE = { min: 40, max: 300 };
+/**
+ * A phrase said faster than the first came without a start, because the browser gives finished
+ * phrases only. It then took the second, unless the phrase before it ended later.
+ */
+const FASTEST_WORD_MS = 170;
+const USUAL_WORD_MS = 450;
+/** Less recognised speech than this share of the speech heard: part of it was missed. */
+const RECOGNIZED_SHARE = 0.6;
 /** An often used word: this many times, and this share of all words. */
 const OVERUSED_COUNT = 5;
 const OVERUSED_SHARE = 0.012;
@@ -22,22 +36,15 @@ const MOST_WORDS = 5;
 /** Different words that are counted; nobody says more in a talk, a broken provider might. */
 const MOST_DIFFERENT_WORDS = 50_000;
 /** Words that are rightly said twice in a row. */
-const RIGHTLY_TWICE = new Set([
-	'had',
-	'that',
-	'very',
-	'really',
-	'bye',
-	'no',
-	'yes',
-	'sehr',
-	// A German relative clause: "die, die das sagen".
-	'der',
-	'die',
-	'das',
-	'nous',
-	'vous',
-]);
+const RIGHTLY_TWICE = new Set(
+	[
+		'had that very really bye no yes many much more so too is there now hello okay blah',
+		// A German relative clause: "die, die das sagen".
+		'sehr ganz viel nein ja der die das sie',
+		'très non oui nous vous',
+		'muy no sí',
+	].flatMap((list) => list.split(' ')),
+);
 
 export interface SpokenPhrase {
 	text: string;
@@ -89,12 +96,13 @@ export function createCoachSession(options: CoachOptions): CoachSession {
 	const { sound, hasRecognition } = options;
 	const split = wordSplitter(options.language);
 	const language = coachLanguage(options.language);
-	const target = options.pace ?? language?.pace;
+	const target = usablePace(options.pace) ?? language?.pace;
 	/** The built-in entries, then the host's own; one that is there already is not counted twice. */
 	const patternsOf = <T extends string | CoachWording>(entries: readonly T[]) => {
 		const known = new Set<string>();
 		return entries.flatMap((entry) => {
-			const phrase = typeof entry === 'string' ? entry : entry.phrase;
+			const phrase: unknown = typeof entry === 'string' ? entry : entry?.phrase;
+			if (typeof phrase !== 'string') return [];
 			const words = split(phrase);
 			const key = words.join(' ');
 			if (key === '' || known.has(key)) return [];
@@ -102,8 +110,8 @@ export function createCoachSession(options: CoachOptions): CoachSession {
 			return [{ entry, phrase, words }];
 		});
 	};
-	const fillers = patternsOf([...(language?.fillers ?? []), ...(options.fillers ?? [])]);
-	const wording = patternsOf([...(language?.wording ?? []), ...(options.wording ?? [])]);
+	const fillers = patternsOf([...(language?.fillers ?? []), ...usableList(options.fillers)]);
+	const wording = patternsOf([...(language?.wording ?? []), ...usableList(options.wording)]);
 	const longest = Math.max(1, ...[...fillers, ...wording].map(({ words }) => words.length));
 	const reading = trackReading(options.slides ?? [], split);
 	const topic = new Set(
@@ -125,14 +133,27 @@ export function createCoachSession(options: CoachOptions): CoachSession {
 	const tips = createTips({ target, isFlat: () => sound?.isFlat === true });
 
 	/** New places of `phrase` in the words just said, counting one that began in the last phrase. */
-	const newCount = (phrase: readonly string[], words: readonly string[]): number => {
-		const before = tail.slice(tail.length - Math.min(tail.length, phrase.length - 1));
-		return countPhrase([...before, ...words], phrase);
+	const newCount = (
+		phrase: readonly string[],
+		words: readonly string[],
+		notAfter: readonly string[] = [],
+	): number => {
+		// One word more than can belong to the phrase: the one before it.
+		const before = tail.slice(-phrase.length);
+		const all = [...before, ...words];
+		return placesOf(all, phrase).filter(
+			(place) => place > before.length - phrase.length && !notAfter.includes(all[place - 1] ?? ''),
+		).length;
 	};
 
-	/** Recognition that failed at once gives no words, although the sound has speech in it. */
+	/** The sound has clearly more speech in it than recognition gave words for. */
+	const isPartlyRecognized = (): boolean => {
+		const speakingMs = sound?.report().speakingMs ?? 0;
+		return speakingMs >= LEAST_SPEECH_MS && speechMs < speakingMs * RECOGNIZED_SHARE;
+	};
+	/** Recognition that failed, or that caught a few words of a long talk, says nothing about it. */
 	const hasWords = (): boolean =>
-		hasRecognition && (wordCount > 0 || !sound || sound.report().speakingMs < LEAST_SPEECH_MS);
+		hasRecognition && (wordCount >= LEAST_WORDS || !isPartlyRecognized());
 
 	function paceReport(): CoachPart<PaceReport> {
 		if (!target) return gap('language');
@@ -154,12 +175,16 @@ export function createCoachSession(options: CoachOptions): CoachSession {
 			};
 		}
 		if (!sound) return gap('noRecognition');
-		if (!language?.syllablesPerWord) return gap('language');
+		if (!language?.syllablesPerWord) return gap(language ? 'noRecognition' : 'language');
 		const { syllables, speakingMs } = sound.report();
+		if (speakingMs === 0) return gap('noSound');
 		if (speakingMs < LEAST_SPEECH_MS) return gap('tooShort');
 		const wordsPerMinute = Math.round(
 			(syllables / language.syllablesPerWord / speakingMs) * MINUTE,
 		);
+		if (wordsPerMinute < LIKELY_PACE.min || wordsPerMinute > LIKELY_PACE.max) {
+			return gap('noRecognition');
+		}
 		return {
 			isAvailable: true,
 			wordsPerMinute,
@@ -174,6 +199,7 @@ export function createCoachSession(options: CoachOptions): CoachSession {
 	function wordGap(needsList: boolean): ReturnType<typeof gap> | undefined {
 		if (!hasWords()) return gap('noRecognition');
 		if (needsList) return gap('language');
+		if (wordCount === 0 && sound?.report().speakingMs === 0) return gap('noSound');
 		return wordCount < LEAST_WORDS ? gap('tooShort') : undefined;
 	}
 
@@ -186,8 +212,9 @@ export function createCoachSession(options: CoachOptions): CoachSession {
 			const words = split(text);
 			if (words.length === 0 || !Number.isFinite(startMs) || !Number.isFinite(endMs)) return;
 			// Recognition may give rough or overlapping times: time never runs backwards here.
-			const start = Math.max(startMs, lastEnd);
-			const end = Math.max(endMs, start);
+			const end = Math.max(endMs, startMs, lastEnd);
+			const hasStart = end - startMs >= words.length * FASTEST_WORD_MS;
+			const start = Math.max(hasStart ? startMs : end - words.length * USUAL_WORD_MS, lastEnd);
 			const wait = start - lastEnd;
 			const spoken = end - start + (wordCount > 0 && wait < LONG_PAUSE_MS ? wait : 0);
 			lastEnd = end;
@@ -202,7 +229,7 @@ export function createCoachSession(options: CoachOptions): CoachSession {
 			tips.hearPace(end, words.length, spoken);
 
 			for (const { phrase, words: pattern } of fillers) {
-				const count = newCount(pattern, words);
+				const count = newCount(pattern, words, language?.fillersNotAfter?.[pattern.join(' ')]);
 				if (count === 0) continue;
 				add(said.fillers, phrase, count);
 				tips.hearFiller(phrase, count);
@@ -213,7 +240,8 @@ export function createCoachSession(options: CoachOptions): CoachSession {
 				add(said.wording, phrase, count);
 				tips.hearWording(entry);
 			}
-			let previous = tail.at(-1);
+			// Not across phrases: "this is it. It works" is no slip.
+			let previous: string | undefined;
 			for (const word of words) {
 				if (word === previous && !/^\p{N}/u.test(word) && !RIGHTLY_TWICE.has(word)) {
 					add(stumbles, word);
@@ -236,6 +264,7 @@ export function createCoachSession(options: CoachOptions): CoachSession {
 			return {
 				durationMs,
 				slideCount: shown.size,
+				isPartlyRecognized: hasRecognition && wordCount >= LEAST_WORDS && isPartlyRecognized(),
 				pace: paceReport(),
 				fillers: wordGap(fillers.length === 0) ?? {
 					isAvailable: true,

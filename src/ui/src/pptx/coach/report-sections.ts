@@ -69,6 +69,7 @@ export function reportSections(report: CoachReport, text: CoachText): ReportSect
 			lines: [
 				`${t('time')}: ${clockTime(report.durationMs)}`,
 				`${t('slides')}: ${count(report.slideCount)}`,
+				...(report.isPartlyRecognized ? [t('partlyRecognized')] : []),
 			],
 		},
 		section('pace', 'pace', report.pace, (pace) => {
@@ -123,11 +124,13 @@ export function reportSections(report: CoachReport, text: CoachText): ReportSect
 		}),
 		section('pauses', 'pauses', report.pauses, (pauses) => ({
 			lines: [
-				t('pausesValue', {
-					count: count(pauses.count),
-					average: count(pauses.averageMs / 1000),
-					longest: count(pauses.longestMs / 1000),
-				}),
+				pauses.count
+					? t('pausesValue', {
+							count: count(pauses.count),
+							average: count(pauses.averageMs / 1000),
+							longest: count(pauses.longestMs / 1000),
+						})
+					: t('noPauses'),
 			],
 		})),
 		section('pitch', 'pitch', report.pitch, ({ isFlat }) => ({

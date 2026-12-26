@@ -248,7 +248,11 @@ export function createSoundAnalyzer(sampleRate: number): SoundAnalyzer {
 			const level = levels.quantile(0.5);
 			// While someone speaks without a break the noise level drifts up: take its low end.
 			const overNoise = level - noises.quantile(0.1);
-			const tooShort = { isAvailable: false, reason: 'tooShort' } as const;
+			// Nobody spoke, or the microphone gave nothing: speaking longer would not help.
+			const tooShort = {
+				isAvailable: false,
+				reason: speakingMs > 0 ? 'tooShort' : 'noSound',
+			} as const;
 			return {
 				durationMs,
 				speakingMs,

@@ -11,6 +11,7 @@ const gap = (reason: CoachGap) => ({ isAvailable: false as const, reason });
 const report = (more: Partial<CoachReport> = {}): CoachReport => ({
 	durationMs: 65_400,
 	slideCount: 3,
+	isPartlyRecognized: false,
 	pace: gap('tooShort'),
 	fillers: gap('noRecognition'),
 	repeats: gap('noRecognition'),
@@ -31,6 +32,16 @@ describe('the report', () => {
 		const { all } = await sections();
 		expect(all[0]).toMatchObject({ id: 'summary', lines: ['Time: 1:05', 'Slides: 3'] });
 		expect(clockTime(3_600_000)).toBe('60:00');
+	});
+
+	it('says that words were missed, and does not count what is not there', async () => {
+		const pauses = { isAvailable: true as const, count: 0, averageMs: 0, longestMs: 0 };
+		const { text, all } = await sections({
+			isPartlyRecognized: true,
+			pauses: { ...pauses, longCount: 0, speakingShare: 1 },
+		});
+		expect(all[0]?.lines).toContain(text.t('partlyRecognized'));
+		expect(all.find(({ id }) => id === 'pauses')?.lines).toEqual([text.t('noPauses')]);
 	});
 
 	it('says why a part was not measured, after all that was', async () => {

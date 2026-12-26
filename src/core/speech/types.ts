@@ -7,9 +7,9 @@
 
 /** Why a part of the report has nothing to say. */
 export type CoachGap =
-	/** Needs speech recognition, which was off or gave no words. */
+	/** Needs speech recognition, which was off or gave hardly any words of what was said. */
 	| 'noRecognition'
-	/** Needs the microphone's sound, which was not analysed. */
+	/** Needs the microphone's sound, which was not analysed or had no speech in it. */
 	| 'noSound'
 	/** There is no word list or target for the language spoken. */
 	| 'language'
@@ -96,6 +96,8 @@ export interface LoudnessReport {
 export interface CoachReport {
 	durationMs: number;
 	slideCount: number;
+	/** Words were recognised for only part of what was said, so their counts are too low. */
+	isPartlyRecognized: boolean;
 	pace: CoachPart<PaceReport>;
 	fillers: CoachPart<FillerReport>;
 	repeats: CoachPart<RepeatReport>;

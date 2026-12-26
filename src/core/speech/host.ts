@@ -52,9 +52,18 @@ export interface CoachHostOptions {
 	 * place of recognition on the device by itself. Default `false`.
 	 */
 	allowsOnlineSpeech?: boolean;
+	/** Words per minute to aim for. A range that makes no sense is ignored. */
 	pace?: PaceTarget;
 	/** Added to the built-in filler words. */
 	fillers?: readonly string[];
 	/** Added to the built-in wording remarks. */
 	wording?: readonly CoachWording[];
 }
+
+/** The host's own values come from its settings, so what is not usable is left out. */
+export const usablePace = (pace: PaceTarget | undefined): PaceTarget | undefined =>
+	Number.isFinite(pace?.min) && Number.isFinite(pace?.max) && pace!.min > 0 && pace!.max > pace!.min
+		? pace
+		: undefined;
+export const usableList = <T>(list: readonly T[] | undefined): readonly T[] =>
+	Array.isArray(list) ? list : [];

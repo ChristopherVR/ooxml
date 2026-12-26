@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { detectPitch } from './pitch';
 import { createSoundAnalyzer } from './sound';
-import { quiet, speak } from './voices';
+import { quiet, speak } from './test-support/voices';
 
 const RATE = 16_000;
 const lively = (time: number) => 150 * 2 ** (Math.sin(time * 2) / 2.5);
@@ -104,8 +104,8 @@ describe('createSoundAnalyzer', () => {
 		expect(hum.isSpeaking).toBe(false);
 		const clicks = analyze(quiet(RATE, 3), click, quiet(RATE, 3), click, quiet(RATE, 3)).report();
 		expect(clicks).toMatchObject({ speakingMs: 0, syllables: 0 });
-		expect(clicks.pauses).toEqual({ isAvailable: false, reason: 'tooShort' });
-		expect(clicks.pitch).toEqual({ isAvailable: false, reason: 'tooShort' });
+		expect(clicks.pauses).toEqual({ isAvailable: false, reason: 'noSound' });
+		expect(clicks.pitch).toEqual({ isAvailable: false, reason: 'noSound' });
 	});
 
 	it('survives broken samples and refuses a rate too low for a voice', () => {

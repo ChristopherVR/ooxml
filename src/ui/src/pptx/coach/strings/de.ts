@@ -17,7 +17,7 @@ export const strings: CoachStrings = {
 		'Der Coach misst Ihre Stimme auf diesem Gerät, während Sie sprechen. Er nimmt sie nie auf.',
 	onDevice: 'Wörter werden auf diesem Gerät erkannt.',
 	soundOnly:
-		'Dieser Browser kann diese Sprache nicht auf dem Gerät erkennen. Der Coach achtet nur auf Tempo, Pausen, Tonhöhe und Lautstärke.',
+		'Wörter in dieser Sprache können hier nicht auf dem Gerät erkannt werden. Der Coach achtet nur auf den Ton: Pausen, Tonhöhe und Lautstärke, bei Englisch auch das Tempo.',
 	download: 'Sprache herunterladen',
 	downloadNote:
 		'Dieser Browser kann diese Sprache auf dem Gerät erkennen, muss sie aber erst von seinem Hersteller herunterladen. Ihre Stimme wird nicht gesendet.',
@@ -45,6 +45,8 @@ export const strings: CoachStrings = {
 	summary: 'Zusammenfassung',
 	time: 'Zeit',
 	slides: 'Folien',
+	partlyRecognized:
+		'Nur ein Teil des Gesagten wurde als Wörter erkannt. Die Wortzahlen sind zu niedrig.',
 	pace: 'Tempo',
 	paceValue: '{count} Wörter pro Minute',
 	paceTarget: 'Empfohlen: {min} bis {max}',
@@ -64,9 +66,10 @@ export const strings: CoachStrings = {
 	noWording: 'Der Coach hat keine Anmerkungen zu Ihrer Wortwahl.',
 	readingReport: 'Vorlesen von Folien',
 	readSlides: 'Diese Folien haben Sie größtenteils vorgelesen: {slides}',
-	noReading: 'Sie haben frei gesprochen.',
+	noReading: 'Sie haben keine Folie größtenteils vorgelesen.',
 	pauses: 'Pausen',
-	pausesValue: '{count} Pausen, im Schnitt {average} s, höchstens {longest} s',
+	pausesValue: 'Anzahl: {count}. Im Schnitt: {average} s. Längste: {longest} s.',
+	noPauses: 'Sie haben ohne Pause gesprochen.',
 	pitch: 'Tonhöhe',
 	pitchFlat:
 		'Ihre Stimme blieb zeitweise fast gleich. Variieren Sie sie, um die Aufmerksamkeit zu halten.',
@@ -74,12 +77,12 @@ export const strings: CoachStrings = {
 	loudness: 'Lautstärke',
 	quiet:
 		'Ihre Stimme hob sich kaum vom Raum ab. Sprechen Sie lauter oder gehen Sie näher ans Mikrofon.',
-	clear: 'Ihre Stimme war gut zu hören.',
+	clear: 'Ihre Stimme hob sich gut vom Raum ab.',
 	noRecognition: 'Nicht gemessen: In dieser Übung wurden keine Wörter erkannt.',
-	noSound: 'Nicht gemessen: Es gab keinen Ton zum Messen.',
+	noSound: 'Nicht gemessen: Es wurde keine Sprache gehört.',
 	languageGap: 'Nicht gemessen: Der Coach hat für diese Sprache keine Wortliste.',
 	tooShort: 'Nicht gemessen: Sprechen Sie etwas länger.',
-	noSlideText: 'Nicht gemessen: Die gezeigten Folien haben keinen längeren Text.',
+	noSlideText: 'Nicht gemessen: Der Text auf den gezeigten Folien ist zu kurz zum Vorlesen.',
 	notKept: 'Der Bericht wird nicht gespeichert. Er ist weg, wenn Sie ihn schließen.',
 	again: 'Erneut üben',
 	close: 'Schließen',

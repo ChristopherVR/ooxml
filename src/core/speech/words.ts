@@ -28,12 +28,12 @@ export function wordSplitter(language: string): SplitWords {
 	};
 }
 
-/** Where `phrase` starts in `words`, at every place. */
-export function countPhrase(words: readonly string[], phrase: readonly string[]): number {
-	if (phrase.length === 0) return 0;
-	let count = 0;
+/** Where `phrase` starts in `words`, every place. */
+export function placesOf(words: readonly string[], phrase: readonly string[]): number[] {
+	const places: number[] = [];
+	if (phrase.length === 0) return places;
 	for (let start = 0; start + phrase.length <= words.length; start += 1) {
-		if (phrase.every((word, index) => words[start + index] === word)) count += 1;
+		if (phrase.every((word, index) => words[start + index] === word)) places.push(start);
 	}
-	return count;
+	return places;
 }
