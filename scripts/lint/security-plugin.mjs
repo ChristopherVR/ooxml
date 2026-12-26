@@ -12,6 +12,7 @@ import {
 	adjacentRunsShape,
 	exponentialShape,
 	leadingTrapShape,
+	misleadingAnchorShape,
 } from './security-plugin-regexp.mjs';
 
 /** The string a literal or expression-free template literal holds, if any. */
@@ -559,6 +560,106 @@ const noPrototypePollutingAssignment = {
 };
 
 /**
+ * Whether `call` writes into its first argument, by the names used here (`ensureXmlChild(parent, ...)`,
+ * `this.applyOptionalAttribute(object, ...)`, `Object.assign(target, ...)`): a write one call away,
+ * where the alerts were. A bare `map.set(key, value)` stores its arguments and writes to neither.
+ */
+function writesFirstArgument(call) {
+	const name = call.callee.type === 'Identifier' ? call.callee.name : methodName(call);
+	if (name === 'assign') return call.callee.object?.name === 'Object';
+	return /^(?:ensure|apply|set|write|update|delete|remove|merge)[A-Z]/.test(name ?? '');
+}
+
+/** The expressions `node` can evaluate to: both sides of `??` and `||`, both arms of `? :`. */
+function valueBranches(node) {
+	const at = unwrap(node);
+	if (at?.type === 'LogicalExpression') {
+		return [...valueBranches(at.left), ...valueBranches(at.right)];
+	}
+	if (at?.type === 'ConditionalExpression') {
+		return [...valueBranches(at.consequent), ...valueBranches(at.alternate)];
+	}
+	return at ? [at] : [];
+}
+
+/** The `for (const [name, ...] of x.entries())` loop around `node` whose key `name` is, if any. */
+function entriesLoopOf(node, name) {
+	for (let at = node.parent; at; at = at.parent) {
+		if (at.type !== 'ForOfStatement' || at.left.type !== 'VariableDeclaration') continue;
+		const pattern = at.left.declarations[0]?.id;
+		if (pattern?.type !== 'ArrayPattern' || pattern.elements[0]?.name !== name) continue;
+		const source = unwrap(at.right);
+		// `x.entries()`, not `Object.entries(x)`.
+		const entries = source?.type === 'CallExpression' && methodName(source) === 'entries';
+		return entries && !source.arguments.length ? at : undefined;
+	}
+	return undefined;
+}
+
+const noEntryKeyedWrite = {
+	meta: {
+		type: 'problem',
+		docs: {
+			description:
+				'Do not write to an object read with the key of an entries() loop: list[index].p = v.',
+		},
+		messages: {
+			keyed:
+				"'{{key}}' comes from entries(), whose keys code scanning follows from library input whatever the collection is, so writing to what [{{key}}] read (here or in the function it is passed to) counts as altering Object.prototype for the key '__proto__' (js/prototype-polluting-assignment). Read a list with .at({{key}}), and keep named records in a Map or check the key with Object.hasOwn first.",
+		},
+		schema: [],
+	},
+	create(context) {
+		/** `{ key, loop }` when `node` can be `other[key]` with `key` from an entries() loop. */
+		const keyedRead = (node) => {
+			for (const branch of valueBranches(node)) {
+				if (branch.type !== 'MemberExpression' || !branch.computed) continue;
+				if (branch.property.type !== 'Identifier') continue;
+				const loop = entriesLoopOf(branch, branch.property.name);
+				if (loop) return { key: branch.property.name, loop };
+			}
+			return undefined;
+		};
+		// Variables holding such a read, by loop: `const object = existing[index] ?? {}`.
+		const aliases = new Map();
+		const aliasKey = (node) => {
+			if (node?.type !== 'Identifier') return undefined;
+			for (let at = node.parent; at; at = at.parent) {
+				const key = aliases.get(at)?.get(node.name);
+				if (key) return key;
+			}
+			return undefined;
+		};
+		const check = (value, node) => {
+			const key = keyedRead(value)?.key ?? aliasKey(unwrap(value));
+			if (key) context.report({ node, messageId: 'keyed', data: { key } });
+		};
+		const checkTarget = (target, node) => {
+			const member = unwrap(target);
+			if (member?.type === 'MemberExpression') check(member.object, node);
+		};
+		return {
+			VariableDeclarator(node) {
+				if (node.id.type !== 'Identifier') return;
+				const read = keyedRead(node.init);
+				if (!read) return;
+				if (!aliases.has(read.loop)) aliases.set(read.loop, new Map());
+				aliases.get(read.loop).set(node.id.name, read.key);
+			},
+			AssignmentExpression(node) {
+				checkTarget(node.left, node);
+			},
+			UnaryExpression(node) {
+				if (node.operator === 'delete') checkTarget(node.argument, node);
+			},
+			CallExpression(node) {
+				if (writesFirstArgument(node)) check(node.arguments[0], node);
+			},
+		};
+	},
+};
+
+/**
  * A key loop does not define the schema of an options object. In particular, enumerating a
  * mutable defaults object and copying fields from a public input by that same key is not a fixed
  * allow-list. Flag this narrow shape without requiring whole-program data flow.
@@ -868,6 +969,80 @@ const noAdjacentOverlappingRuns = {
 			},
 			CallExpression(node) {
 				check(node, staticRegExp(node));
+			},
+		};
+	},
+};
+
+/** Whether `node` is only asked whether it is truthy: `if (x)`, `!x`, `x && y`, `x ? a : b`. */
+function isCondition(node) {
+	const { parent } = node;
+	return (
+		(parent?.type === 'UnaryExpression' && parent.operator === '!') ||
+		(['IfStatement', 'ConditionalExpression', 'WhileStatement'].includes(parent?.type) &&
+			parent.test === node) ||
+		(parent?.type === 'LogicalExpression' && parent.left === node && parent.operator === '&&')
+	);
+}
+
+const noMisleadingRegExpAnchor = {
+	meta: {
+		type: 'problem',
+		docs: {
+			description: "Group the alternatives an anchor is meant for: '^(?:a|b)', not '^a|b'.",
+		},
+		messages: {
+			start:
+				"Only '{{alternative}}' is anchored at the start; the other alternatives match anywhere (js/regex/missing-regexp-anchor). Group them behind the anchor ('^(?:a|b)', not '^a|b'), or, when that is what is meant, group the anchored one ('^(?:a)|b').",
+			end: "Only '{{alternative}}' is anchored at the end; the other alternatives match anywhere (js/regex/missing-regexp-anchor). Group them before the anchor ('(?:a|b)$', not 'a|b$'), or, when that is what is meant, group the anchored one ('a|(?:b)$').",
+		},
+		schema: [],
+	},
+	create(context) {
+		// A pattern used to replace or capture says what it takes out, so either side may be loose;
+		// code scanning exempts the same uses. By name for a pattern kept in a constant.
+		const takesOut = (use) => {
+			const call = use.parent;
+			if (call?.type === 'CallExpression' && call.arguments[0] === use) {
+				const name = methodName(call);
+				return (
+					/^replace(?:All)?$/.test(name ?? '') || (/^match/.test(name ?? '') && !isCondition(call))
+				);
+			}
+			const exec = call?.type === 'MemberExpression' && propertyName(call) === 'exec';
+			return exec && call.parent.type === 'CallExpression' && !isCondition(call.parent);
+		};
+		const found = [];
+		const extracted = new Set();
+		const check = (node, regex) => {
+			if (!regex || takesOut(node)) return;
+			const shape = misleadingAnchorShape(regex.pattern);
+			if (!shape) return;
+			const holder = node.parent?.type === 'VariableDeclarator' ? node.parent.id.name : undefined;
+			found.push({ node, holder, shape });
+		};
+		return {
+			Literal(node) {
+				if (node.regex) check(node, node.regex);
+			},
+			NewExpression(node) {
+				check(node, staticRegExp(node));
+			},
+			CallExpression(node) {
+				check(node, staticRegExp(node));
+			},
+			Identifier(node) {
+				if (takesOut(node)) extracted.add(node.name);
+			},
+			'Program:exit'() {
+				for (const { node, holder, shape } of found) {
+					if (holder && extracted.has(holder)) continue;
+					context.report({
+						node,
+						messageId: shape.side,
+						data: { alternative: shape.alternative },
+					});
+				}
 			},
 		};
 	},
@@ -1574,6 +1749,7 @@ export default {
 		'no-loose-host-regexp': noLooseHostRegExp,
 		'no-adjacent-overlapping-runs': noAdjacentOverlappingRuns,
 		'no-prototype-polluting-assignment': noPrototypePollutingAssignment,
+		'no-entry-keyed-write': noEntryKeyedWrite,
 		'no-dynamic-option-copy': noDynamicOptionCopy,
 		'no-insecure-randomness': noInsecureRandomness,
 		'no-predictable-temp-path': noPredictableTempPath,
@@ -1581,6 +1757,7 @@ export default {
 		'no-unanchored-trailing-match': noUnanchoredTrailingMatch,
 		'no-wildcard-post-message': noWildcardPostMessage,
 		'no-exponential-regexp': noExponentialRegExp,
+		'no-misleading-regexp-anchor': noMisleadingRegExpAnchor,
 		'no-fs-check-then-use': noFsCheckThenUse,
 		'no-remote-media-fetch': noRemoteMediaFetch,
 		'no-unchecked-resource-src': noUncheckedResourceSrc,

@@ -18,11 +18,14 @@ const oxlint = path.join(
 const dir = mkdtempSync(path.join(tmpdir(), 'security-lint-'));
 after(() => rmSync(dir, { recursive: true, force: true }));
 
-/** The rules the security config reports for `source`, in order. */
-function findings(source, name = 'case.ts') {
-	const file = path.join(dir, name);
-	mkdirSync(path.dirname(file), { recursive: true });
-	writeFileSync(file, source);
+/** The rules the security config reports for each `{ name: source }`, in order, from one run. */
+function findingsIn(sources) {
+	const files = Object.entries(sources).map(([name, source]) => {
+		const file = path.join(dir, name);
+		mkdirSync(path.dirname(file), { recursive: true });
+		writeFileSync(file, source);
+		return file;
+	});
 	const run = spawnSync(
 		process.execPath,
 		[
@@ -32,13 +35,24 @@ function findings(source, name = 'case.ts') {
 			'--disable-nested-config',
 			'-f',
 			'json',
-			file,
+			...files,
 		],
 		{ encoding: 'utf8' },
 	);
 	const report = JSON.parse(run.stdout.slice(run.stdout.indexOf('{')));
-	return report.diagnostics.map((d) => d.code.replace(/^security\(|^regexp\(|\)$/g, ''));
+	return files.map((file) =>
+		report.diagnostics
+			.filter((d) => path.basename(d.filename) === path.basename(file))
+			.map((d) => d.code.replace(/^security\(|^regexp\(|\)$/g, '')),
+	);
 }
+
+/** The rules the security config reports for `source`, in order. */
+const findings = (source, name = 'case.ts') => findingsIn({ [name]: source })[0];
+
+/** `findings` of each source in `list`, from one run: starting oxlint is what takes the time. */
+const findingsOfEach = (list, suffix = '.ts') =>
+	findingsIn(Object.fromEntries(list.map((source, index) => [`each-${index}${suffix}`, source])));
 
 describe('security lint rules', () => {
 	const cases = [
@@ -355,6 +369,78 @@ describe('security lint rules', () => {
 				'export const f = (g: boolean[][], n: number) => { for (let rr = 0; rr < n; rr++) g[rr]![rr] = true; };',
 			),
 			[],
+		);
+	});
+
+	it('flags a write to an object read with the key of an entries() loop', () => {
+		// Code scanning alerts 611 to 617: the Summary Zoom writer read the stored object by the index
+		// of targets.entries() and handed it to the XML helpers, which write into it.
+		const rule = 'no-entry-keyed-write';
+		const loop = (body) =>
+			'export function f(targets: any[], existing: any[], seen: Map<any, any>) { for (const [index, target] of targets.entries()) { ' +
+			body +
+			' } }';
+		const flagged = [
+			"const object = target.raw ?? existing[index] ?? {}; ensureXmlChildOrCreate(object, 'a:p');",
+			"const object = (existing[index] ?? {}) as any; this.applyOptionalAttribute(object, 'title', 1);",
+			"const object = target ? existing[index]! : {}; object['@_id'] = '1';",
+			'const object = existing[index]; delete object.mark;',
+			'existing[index]!.mark = target;',
+			'Object.assign(existing[index]!, target);',
+		];
+		assert.deepEqual(
+			findingsOfEach(flagged.map(loop)),
+			flagged.map(() => [rule]),
+		);
+		const allowed = [
+			"const object = target.raw ?? existing.at(index) ?? {}; ensureXmlChildOrCreate(object, 'a:p');",
+			'existing.at(index)!.mark = target;',
+			// Writing a slot of the list, or only reading or storing what was read.
+			'existing[index] = target;',
+			'const object = existing[index]; if (object?.mark) seen.set(target, object);',
+			'Object.assign(target, existing[index]);',
+			'writeFile(target.name, existing[index]);',
+		].map(loop);
+		allowed.push(
+			'export function f(list: any[], other: any[]) { for (let i = 0; i < list.length; i++) other[i].mark = list[i]; }',
+		);
+		assert.deepEqual(
+			findingsOfEach(allowed),
+			allowed.map(() => []),
+		);
+	});
+
+	it('flags a choice of which only the first or last alternative is anchored', () => {
+		const rule = 'no-misleading-regexp-anchor';
+		const flagged = [
+			// Alerts 618, 100 and 255; the last two were dismissed in tests, then fixed.
+			'export const f = (x: string) => /^emf-|wmf/.test(x);',
+			'export const f = (x: string) => /^embed.*font|font.*embed/iu.test(x);',
+			'export const f = (x: string) => /(?:^|\\/)__tests__\\/|\\.test\\.ts$/.test(x);',
+			// Alerts 598 to 608: a content type searched for by its end.
+			'export const f = (x: string) => /\\+xml|xml$/i.test(x);',
+			"export const r = new RegExp('^a|b|c');",
+			'const R = /^a|b/; export const f = (x: string) => R.test(x);',
+			'export const f = (x: string) => { if (x.match(/^a|b/)) return 1; return /^a|b/.exec(x) ? 2 : 3; };',
+		];
+		const expected = flagged.map((source) => (source.includes('.exec') ? [rule, rule] : [rule]));
+		assert.deepEqual(findingsOfEach(flagged), expected);
+		// Code scanning reports this one in tests as well.
+		assert.deepEqual(findingsOfEach(flagged, '.test.ts'), expected);
+		const allowed = [
+			'export const f = (x: string) => /^(?:emf-|wmf)/.test(x);',
+			'export const f = (x: string) => /^(?:emf-)|wmf/.test(x);',
+			'export const f = (x: string) => /^emf-|^wmf/.test(x);',
+			'export const f = (x: string) => /^emf-|\\bwmf/.test(x);',
+			'export const f = (x: string) => /^\\d|[+-]/.test(x);',
+			// Taking text out, directly or through a constant, says what it takes.
+			"export const f = (x: string) => x.replace(/^the |ing$/g, '');",
+			"const TRIM = /^the |ing$/g; export const f = (x: string) => x.replace(TRIM, '');",
+			'export const f = (x: string) => /^a(b)|c/.exec(x)?.[1];',
+		];
+		assert.deepEqual(
+			findingsOfEach(allowed),
+			allowed.map(() => []),
 		);
 	});
 

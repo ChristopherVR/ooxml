@@ -345,3 +345,63 @@ export function leadingTrapShape(pattern, flags = '') {
 	const term = alternatives && findLeadingTrap(alternatives);
 	return term && { group: termSource(term) };
 }
+
+const isAnchor = (term) => term?.atom.source === '^' || term?.atom.source === '$';
+
+/** Whether a `^` or `$` stands anywhere but first in the first or last in the last alternative. */
+function hasInteriorAnchor(alternatives, left = true, right = true) {
+	return alternatives.some((sequence, a) =>
+		sequence.some((term, t) => {
+			const first = left && a === 0 && t === 0;
+			const last = right && a === alternatives.length - 1 && t === sequence.length - 1;
+			if (isAnchor(term)) return !first && !last;
+			return !!term.atom.alternatives && hasInteriorAnchor(term.atom.alternatives, first, last);
+		}),
+	);
+}
+
+/** Whether a letter stands in `sequence` as itself, in a class or in a group (`\\d` is none). */
+const hasLetters = (sequence) =>
+	sequence.some(({ atom }) =>
+		atom.alternatives
+			? atom.alternatives.some(hasLetters)
+			: /[a-z]/i.test(atom.source.replace(/\\(?:[pP]\{[^}]*\}|.)/gu, '')),
+	);
+
+/** `^(...)` or `(...)$`: the group says how far the anchor reaches, so its side is meant. */
+const isAnchoredGroup = (sequence) =>
+	sequence.length === 2 && sequence.some(isAnchor) && sequence.some((t) => t.atom.kind === 'group');
+
+/**
+ * A choice of which only the first alternative starts at `^`, or only the last ends at `$`
+ * (`^a|b|c`, read as `(?:^a)|b|c`), as `{ side, alternative }`, or undefined. It follows CodeQL's
+ * `js/regex/missing-regexp-anchor`: not when another alternative is anchored too, one is empty or
+ * holds no letters, the loose ones say where they stop with `\b` or a lookaround, or the anchored
+ * one is a group. Used by `security/no-misleading-regexp-anchor` in `security-plugin.mjs`.
+ */
+export function misleadingAnchorShape(pattern) {
+	if (!pattern.includes('|') || !/[$^]/.test(pattern)) return undefined;
+	const alternatives = parsePattern(pattern);
+	if (!alternatives || alternatives.length < 2) return undefined;
+	if (alternatives.some((sequence) => !sequence.length)) return undefined;
+	if (hasInteriorAnchor(alternatives)) return undefined;
+	const single = (sequence) => sequence.length === 1 && sequence[0].atom.kind === 'group';
+	if (alternatives.some(isAnchoredGroup) && !alternatives.some(single)) return undefined;
+	const shape = (side, anchored, loose, pseudo) =>
+		hasLetters(anchored) && loose.some(hasLetters) && !loose.some(pseudo)
+			? { side, alternative: anchored.map(termSource).join('') }
+			: undefined;
+	const first = alternatives[0];
+	const last = alternatives.at(-1);
+	return (
+		(first[0].atom.source === '^' &&
+			shape('start', first, alternatives.slice(1), ([term]) =>
+				/^\\[bB]$|^\(\?<[=!]/.test(term.atom.source),
+			)) ||
+		(last.at(-1).atom.source === '$' &&
+			shape('end', last, alternatives.slice(0, -1), (sequence) =>
+				/^\\[bB]$|^\(\?[=!]/.test(sequence.at(-1).atom.source),
+			)) ||
+		undefined
+	);
+}
