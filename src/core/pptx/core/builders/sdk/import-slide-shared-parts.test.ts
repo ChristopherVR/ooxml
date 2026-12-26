@@ -246,6 +246,17 @@ describe('comments of imported slides', () => {
 		expect(said(saved.data.slides)).toEqual(expected);
 	});
 
+	it('takes no id of two authors with one name', async () => {
+		const list = authorList('Ann', 'Ann').replace(
+			/id="([01])"/gu,
+			(_, id) => `id="${1 - Number(id)}"`,
+		);
+		const source = await commented(authorList('Cid'), comment(0, 1, 'New'));
+		const { deck } = await importInto(await commented(list, comment(1, 1, 'Own')), source);
+		const people = await deck.text('ppt/commentAuthors.xml');
+		expect([...people.matchAll(/ id="(\d+)"/gu)].map(([, id]) => id)).toEqual(['1', '0', '2']);
+	});
+
 	it('names an author the list of the source does not have, not one of the deck', async () => {
 		const destination = await commented(authorList('Ann'), comment(0, 1, 'Own'));
 		const { bytes } = await importInto(

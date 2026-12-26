@@ -52,8 +52,10 @@ async function importClassicComments(deck: DeckImport, parts: readonly string[])
 	const related = presentationPart(deck.destinationRels, isAuthorList);
 	const target = related ?? AUTHORS_PART;
 	let list = (await readDocument(zip, target))?.documentElement;
-	const known = new Map(named(list, 'cmAuthor').map((author) => [text(author, 'name'), author]));
-	let lastId = Math.max(-1, ...[...known.values()].map((author) => count(author, 'id')));
+	const own = named(list, 'cmAuthor');
+	const known = new Map(own.map((author) => [text(author, 'name'), author]));
+	// Two people can have one name: the ids of both are taken.
+	let lastId = Math.max(-1, ...own.map((author) => count(author, 'id')));
 
 	const authorFor = (id: string, like: XmlElement): XmlElement => {
 		const original = authors.get(id);
