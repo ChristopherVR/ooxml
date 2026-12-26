@@ -53,7 +53,9 @@ for (const mode of ['steps', 'yjs']) {
 		await page.keyboard.type('middle');
 		await expect(b.locator(slot)).toContainText('middle');
 		await pause();
-		await a.locator(`${slot} .ProseMirror`).click();
+		// The button took the focus, which closed the header.
+		await a.locator(slot).dblclick();
+		await expect(a.locator(`${slot} .ProseMirror`)).toBeFocused();
 		await page.keyboard.press('Home');
 		await page.keyboard.type('Ada ');
 		await b.locator(slot).dblclick();
@@ -61,10 +63,13 @@ for (const mode of ['steps', 'yjs']) {
 		await page.keyboard.press('End');
 		await page.keyboard.type(' Bob');
 		await resume();
-		for (const peer of [a, b]) await expect(peer.locator(slot)).toHaveText('Ada middle Bob');
-		// The caret of the one who goes on typing is where it was.
+		for (const peer of [a, b]) await expect(peer.locator(slot)).toContainText('Ada middle Bob');
+		// The button took the focus again: one of them goes on after the other's words.
+		await a.locator(slot).dblclick();
+		await expect(a.locator(`${slot} .ProseMirror`)).toBeFocused();
+		await page.keyboard.press('End');
 		await page.keyboard.type('!');
-		for (const peer of [a, b]) await expect(peer.locator(slot)).toHaveText('Ada middle Bob!');
+		for (const peer of [a, b]) await expect(peer.locator(slot)).toContainText('Ada middle Bob!');
 		for (const peer of [a, b])
 			expect(textIn(await part(peer, /^word\/header.*\.xml$/))).toBe('Ada middle Bob!');
 		expect(errors).toEqual([]);

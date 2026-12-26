@@ -4,7 +4,7 @@ import { setDropCap } from './drop-cap-command';
 import type { Command } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { undo, redo } from 'prosemirror-history';
-import { wordYjsPluginKey, wordYjsUndo, wordYjsRedo } from 'ooxml-core/docx/ui';
+import { isSharedDocument, wordYjsPluginKey, wordYjsUndo, wordYjsRedo } from 'ooxml-core/docx/ui';
 import { baseKeymap, chainCommands } from 'prosemirror-commands';
 import { expectDefined } from 'ooxml-core/docx/ui';
 import { toggleFormat } from './toggle-commands';
@@ -165,8 +165,10 @@ export function runRibbonCommand(
 		else applyFont(view, action.key, action.value);
 	} else if (action.type === 'underlineColor') {
 		applyUnderlineColor(view, action.value, action.theme);
-	} else if (action.type === 'tableEdit' && !nextId) executeTableCommand(view, action.key);
-	else if (action.type === 'sort')
+	} else if (action.type === 'tableEdit') {
+		// In a session the body takes the commands that suit it; a table in a header or note takes none.
+		if (!nextId || isSharedDocument(view.state)) executeTableCommand(view, action.key);
+	} else if (action.type === 'sort')
 		sortParagraphs(
 			view,
 			action.order,

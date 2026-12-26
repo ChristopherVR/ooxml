@@ -14,7 +14,7 @@ import {
 import { createDocument, loadDocx, type Table } from 'ooxml-core/docx';
 import { CollaborationAuthority, DocxEditorElement } from './index';
 import type { EditorCore } from './editor-core';
-import { editorBindings } from './editor-commands';
+import { editorBindings, runRibbonCommand } from './editor-commands';
 import { modelToDoc } from './model-adapter';
 import {
 	canExecuteTableCommand,
@@ -309,6 +309,20 @@ for (const [name, pair] of [
 					expect(JSON.stringify(model.blocks)).toContain('Still After');
 				}
 			}
+		});
+
+		it('adds a column and a row from the ribbon', async () => {
+			const both = pair(turned);
+			for (const [editor, at, key] of [
+				[both.a, 'a1', 'columnAfter'],
+				[both.b, 'b2', 'rowAfter'],
+			] as const) {
+				caretIn(editor, at);
+				const { ids } = (editor as unknown as { core: EditorCore }).core.collab;
+				expect(ids).toBeDefined();
+				runRibbonCommand(viewOf(editor), { type: 'tableEdit', key }, ids);
+			}
+			await agree(both, ['a1|-|b1', 'a2|-|b2', '-|-|-']);
 		});
 
 		it('says why cells cannot be merged or split', () => {
