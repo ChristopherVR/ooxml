@@ -8,6 +8,7 @@ import {
 	type RecoveryEntry,
 	type RecoveryStore,
 } from '../files/recovery-store';
+import { writeBetweenMacros, type MacroRuns } from '../vba/session/turns';
 import type { ViewerController } from './controller';
 
 export { storageRecoveryStore, type RecoveryStore } from '../files/recovery-store';
@@ -62,6 +63,7 @@ export class ViewerAutoRecover {
 			dirty(): boolean;
 			requiresCopy?(): boolean;
 			snapshot(bytes: Uint8Array): Promise<Uint8Array>;
+			readonly macros?: MacroRuns;
 		},
 	) {
 		this.#store = typeof store === 'function' ? store : () => store;
@@ -117,8 +119,17 @@ export class ViewerAutoRecover {
 				this.#source = source;
 			}
 			const slot = this.#slot;
-			const drawing = this.controller.exportVsdx().bytes;
-			const bytes = this.project ? await this.project.snapshot(drawing) : drawing;
+			const bytes = await writeBetweenMacros(
+				this.project?.macros,
+				() => {
+					const drawing = this.controller.exportVsdx().bytes;
+					return this.project?.snapshot(drawing) ?? drawing;
+				},
+				() => {
+					if (source !== this.controller.sourceGeneration)
+						throw new Error('Another drawing opened.');
+				},
+			);
 			if (!this.#enabled || source !== this.controller.sourceGeneration || name !== this.#name())
 				return false;
 			return await slot.replace(store, name, {

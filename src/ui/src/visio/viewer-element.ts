@@ -144,6 +144,7 @@ import { pdfOptionsFor } from './viewer-pdf-options';
 import type { PdfFontFile } from 'ooxml-core/pdf/write';
 import { applyHostRibbonTabs } from '../embedding/host-ribbon-tabs';
 import { ProductVba } from '../vba/product';
+import { macrosIdle, writeBetweenMacros } from '../vba/session/turns';
 import {
 	createPrintSnapshot,
 	type CurrentPagePrintSnapshotOptions,
@@ -563,6 +564,7 @@ export class VisioViewerElement extends BaseElement {
 				requiresCopy: () =>
 					this.#recoveredCopy || this.requiresSignatureCopy || this.requiresMacroCopy,
 				snapshot: (bytes) => this.#vba.save(bytes, true),
+				macros: this.#vba,
 			},
 		);
 		this.#mini = new ViewerMiniToolbar(this.#root, this.#toolbar);
@@ -756,6 +758,7 @@ export class VisioViewerElement extends BaseElement {
 			},
 			startedNew: () => this.#startedNew,
 			exportVsdx: () => this.#saveDrawing(),
+			macrosIdle: () => macrosIdle(this.#vba),
 			exportLegacyCopy: (edits) => this.controller.exportLegacyCopy(edits),
 			// Downloaded as it is now, the drawing is saved, unless an edit is still being applied.
 			// It still has no file in the host's storage, so `#startedNew` stays.
@@ -877,7 +880,8 @@ export class VisioViewerElement extends BaseElement {
 			isBusy: () => {
 				const { loading, edit } = this.controller.state;
 				const isEditing = this.#edit.editing || this.#replace.pending || this.#vbaDirty;
-				return loading || edit.busy || isEditing || this.presenting || this.#backstage.saving;
+				const isWriting = edit.busy || this.#vba.busy || this.#backstage.saving;
+				return loading || isEditing || this.presenting || isWriting;
 			},
 			canSave: () =>
 				this.canEdit &&
@@ -1403,8 +1407,13 @@ export class VisioViewerElement extends BaseElement {
 		else if (panel === 'notes') this.#backstage.show('info');
 		else this.#chrome.reveal(panel);
 	}
+	/**
+	 * The drawing at once. While a macro runs, which may have written only half of its changes, this
+	 * throws: `saveDrawing()` waits for it.
+	 */
 	exportVsdx(): ReturnType<ViewerController['exportVsdx']> {
 		this.#assertAlive();
+		if (this.#vba.busy) throw new Error('Use saveDrawing() while a macro runs.');
 		if (this.#vba.hasProjectChanges)
 			throw new Error('Use saveDrawing() to include the pending VBA project edits.');
 		const drawing = this.controller.exportVsdx();
@@ -1417,16 +1426,27 @@ export class VisioViewerElement extends BaseElement {
 	}
 
 	/**
-	 * Saves the drawing with any edits from the VBA editor. With `keepOriginal: true` the bytes must
-	 * not replace the file that was opened: they leave something out, or File > New started a drawing
-	 * without a file.
+	 * Saves the drawing with any edits from the VBA editor, after a macro that runs. With
+	 * `keepOriginal: true` the bytes must not replace the file that was opened: they leave something
+	 * out, or File > New started a drawing without a file.
 	 */
 	async saveDrawing(): Promise<ReturnType<ViewerController['exportVsdx']>> {
 		const startedNew = this.#startedNew;
 		const drawing = await this.#saveDrawing();
 		return startedNew ? { ...drawing, keepOriginal: true } : drawing;
 	}
-	async #saveDrawing(): Promise<ReturnType<ViewerController['exportVsdx']>> {
+	#saveDrawing(): Promise<ReturnType<ViewerController['exportVsdx']>> {
+		const source = this.controller.sourceGeneration;
+		return writeBetweenMacros(
+			this.#vba,
+			() => this.#writeDrawing(),
+			() => {
+				if (source !== this.controller.sourceGeneration)
+					throw new Error('The drawing or its VBA project changed while saving.');
+			},
+		);
+	}
+	async #writeDrawing(): Promise<ReturnType<ViewerController['exportVsdx']>> {
 		this.#assertAlive();
 		const revision = this.#saveRevision();
 		const drawing = this.controller.exportVsdx();

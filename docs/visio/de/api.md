@@ -518,6 +518,11 @@ Geometrieoperationen gelten eigene Zulassungsregeln. Die Nachweise zum nativen
 Wiederöffnen decken bestimmte aufgezeichnete Fälle ab und stehen im
 [Verifikationsprotokoll](/verification); sie belegen keine allgemeine Treue.
 
+Solange ein Makro der Zeichnung läuft, löst `exportVsdx()` des Viewers einen Fehler
+aus, weil das Makro vielleicht erst die Hälfte seiner Änderungen vorgenommen hat;
+`await saveDrawing()` wartet auf sein Ende. `viewer.controller.exportVsdx()` weiß
+nichts von Makros und liefert immer die Zeichnung, wie sie gerade ist.
+
 ## Formatierung und Anordnung {#experimental-formatting-and-arrangement}
 
 Stabiler Umfang: die Befehle `format-text`, `format-shape` und `reorder-shape` für gewöhnliche lokale Blattformen und für Master-Instanzen mit einer einzigen Form, wie unten aufgeführt. Native Nachweise: Visio 16.0 öffnete jedes aufgezeichnete Ergebnis ohne Reparatur, las jede zwischengespeicherte Zelle zurück, berechnete die Formeln neu und speicherte eine Kopie (`evidence/native-edit-families-full-2026-10-29.json`, Fälle `formatting`, `arrangement`, `master-instance-format`, `master-instance-arrange`; [Verifikationsprotokoll](/verification)). Grenzen: eine Visio-Version und ein Rechner, kein Pixelvergleich mit Visio-Renderings, Gruppen, Ebenen und verklebte Verbinder außerhalb des Zulassungsumfangs von Ausrichten und Position. Alles außerhalb des aufgeführten Umfangs wird abgelehnt und niemals angenähert. Die Form dieser Befehle ist durch `src/core/visio/public-surface.test.ts` und die Typen `VisioEdit` unter der [Stabilitätsrichtlinie](../../project/stability.md) festgelegt.

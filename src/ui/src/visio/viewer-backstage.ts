@@ -57,6 +57,8 @@ export interface BackstageHost {
 	exportVsdx():
 		| { bytes: Uint8Array; dirty: boolean; keepOriginal?: boolean }
 		| Promise<{ bytes: Uint8Array; dirty: boolean; keepOriginal?: boolean }>;
+	/** Until no macro of the drawing runs; undefined when none does. */
+	macrosIdle?(): Promise<void> | undefined;
 	exportLegacyCopy?(edits: readonly LegacyVsdEdit[]): Promise<Uint8Array>;
 	exportSvg(): { svg: string; pageIndex: number };
 	/**
@@ -543,6 +545,10 @@ export class ViewerBackstage {
 		const save = this.#beginSave();
 		try {
 			const source = this.host.sourceGeneration?.();
+			// What a macro that runs still writes is in the saved bytes, so it is no later edit.
+			const running = this.host.macrosIdle?.();
+			if (running) await running;
+			if (source !== this.host.sourceGeneration?.()) return;
 			const revision = this.host.revision?.();
 			const result = await this.host.exportVsdx();
 			const extension = await savedDrawingExtension(this.host.fileName(), result.bytes);
@@ -582,6 +588,9 @@ export class ViewerBackstage {
 		const save = this.#beginSave();
 		try {
 			const source = this.host.sourceGeneration?.();
+			const running = this.host.macrosIdle?.();
+			if (running) await running;
+			if (source !== this.host.sourceGeneration?.()) return;
 			let revision = this.host.revision?.();
 			const { bytes, dirty, keepOriginal } = await this.host.exportVsdx();
 			if (source !== this.host.sourceGeneration?.()) return;
