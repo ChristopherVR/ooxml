@@ -16,7 +16,8 @@ import { liveText, type LiveText } from '../../files/live-text';
 import { deliverAutomaticSave, mergePowerPointFiles } from '../export/presentation-save';
 import type { CompatibilityWarningToast } from '../render/compatibility-warning-toasts';
 import type { DeckReplacement } from '../render/deck-replacement';
-import { createShowGate, shownSlideChange, type LiveSlideShow } from '../render/show-updates';
+import { createShowGate, shownSlideChange } from '../render/show-gate';
+import type { LiveSlideShow } from '../render/show-updates';
 import type {
 	LiveDeckFields,
 	LiveDeckStep,

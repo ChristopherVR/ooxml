@@ -1,14 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
+import { keepCaptions } from '../show-updates';
 import { filterVisibleTabs, isActionHidden, TOOLBAR_TABS } from '../toolbar-actions';
 import { createCustomizationController } from './customization-controller';
 import { resolveCustomization, resolveEffectiveHiddenActions } from './customization-resolve';
-import {
-	areCaptionsOn,
-	keepCaptions,
-	presentMenuVisibility,
-	toggleCaptions,
-} from './customization-surfaces';
+import { areCaptionsOn, presentMenuVisibility, toggleCaptions } from './customization-surfaces';
 import type { ViewerCustomization } from './customization-types';
 import { RIBBON_CONTROL_IDS, RIBBON_GROUP_IDS, RIBBON_GROUPS } from './ribbon-control-ids';
 import {

@@ -63,18 +63,6 @@ export function toggleCaptions<T extends { showSubtitles?: boolean | undefined }
 		: properties;
 }
 
-/**
- * Properties that something else than those commands brings, such as an undo step or a version that
- * others stored, with captions as they are set now: only the presenter turns the microphone on.
- */
-export function keepCaptions<T extends { showSubtitles?: boolean | undefined }>(
-	next: T,
-	current: { showSubtitles?: boolean | undefined },
-): T {
-	const isOn = current.showSubtitles === true;
-	return (next.showSubtitles === true) === isOn ? next : { ...next, showSubtitles: isOn };
-}
-
 /** Visibility of the Slide Show commands repeated in the Present split button. */
 export function presentMenuVisibility(
 	resolved: ResolvedCustomization,

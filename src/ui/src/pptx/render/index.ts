@@ -1046,7 +1046,12 @@ export * from './ribbon-help-commands';
 export * from './ribbon-design-commands';
 export * from './ribbon-command-view';
 export * from './ink-visibility';
-export { continuesAutoAdvance, continuesPlayback, slideContinuity } from './show-updates';
+export {
+	continuesAutoAdvance,
+	continuesPlayback,
+	keepCaptions,
+	slideContinuity,
+} from './show-updates';
 export * from './ink-delete-command';
 export * from './review-clear-commands';
 export * from './ribbon-review-commands';

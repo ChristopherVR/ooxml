@@ -34,7 +34,7 @@ import type {
 } from 'ooxml-core/pptx';
 import type { DeckVersion } from 'ooxml-core/pptx/editor/live';
 
-import { keepCaptions } from '../render/customization/customization-surfaces';
+import { keepCaptions } from '../render/show-updates';
 import { historyTheme, type HistoryTheme } from '../render/theme-history';
 
 interface PixelSize {

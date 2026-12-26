@@ -332,7 +332,7 @@ export interface SimulatedShow {
 	slideId: string;
 }
 
-/** The part of `ShowGate` (`pptx/render/show-updates`) that is used here. */
+/** The part of `ShowGate` (`pptx/render/show-gate`) that is used here. */
 export interface SimulatedGate {
 	isMoving(): boolean;
 	isHeld(): boolean;

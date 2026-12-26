@@ -1,13 +1,11 @@
 /**
- * Keep Slides Updated: whether a version that others stored may be shown while a slide show runs.
- *
- * Kept updated, a show takes every version as soon as nothing moves on screen, except one that
- * would disturb the slide the audience is looking at: that one waits until the presenter leaves the
- * slide. Not kept updated, everything waits until the presenter asks for it or the show ends.
+ * Keep Slides Updated: what a slide show keeps when a version that others stored comes in, and what
+ * the presenter is told about one that waits. `show-gate` decides when one comes in; it is loaded
+ * with the live changes.
  *
  * @module render/show-updates
  */
-import type { PptxElement, PptxSlide } from 'ooxml-core/pptx';
+import type { PptxSlide } from 'ooxml-core/pptx';
 
 /** The slide show that runs in the viewer now. */
 export interface LiveSlideShow {
@@ -24,30 +22,8 @@ export interface LiveSlideShow {
 	readonly isPlaying: boolean;
 }
 
-/** What a version does to the slide on screen. */
-export interface ShownSlideChange {
-	readonly isRemoved: boolean;
-	readonly isChanged: boolean;
-	/** Its effects or its timing: the step it is at would mean something else. */
-	readonly hasOtherAnimations: boolean;
-}
-
-export type ShowUpdateDecision =
-	| 'apply'
-	/** Until the presenter asks for it or the show ends. */
-	| 'hold'
-	/** Until the slide on screen is left. */
-	| 'wait'
-	/** Until nothing moves. */
-	| 'later';
-
-interface DeckSlides {
-	readonly slides: readonly PptxSlide[];
-	readonly templates: Readonly<Record<string, readonly PptxElement[]>>;
-	readonly canvasSize?: { readonly width: number; readonly height: number } | undefined;
-}
-
-const timingOf = (slide: PptxSlide): string =>
+/** The effects of a slide, to compare. */
+export const timingOf = (slide: PptxSlide): string =>
 	JSON.stringify([slide.nativeAnimations, slide.animations, slide.rawTiming]);
 
 /**
@@ -95,42 +71,6 @@ export function slideContinuity(
 	};
 }
 
-/** `now` keeps the objects of `before` that the version left alone. */
-export function shownSlideChange(
-	id: string | undefined,
-	before: DeckSlides,
-	now: DeckSlides,
-): ShownSlideChange {
-	const old = before.slides.find((slide) => slide.id === id);
-	const slide = now.slides.find((next) => next.id === id);
-	if (id === undefined || !old)
-		return { isRemoved: false, isChanged: false, hasOtherAnimations: false };
-	if (!slide) return { isRemoved: true, isChanged: true, hasOtherAnimations: true };
-	return {
-		isRemoved: false,
-		isChanged:
-			slide !== old ||
-			before.templates[id] !== now.templates[id] ||
-			before.canvasSize?.width !== now.canvasSize?.width ||
-			before.canvasSize?.height !== now.canvasSize?.height,
-		hasOtherAnimations: slide !== old && timingOf(slide) !== timingOf(old),
-	};
-}
-
-export function decideShowUpdate(
-	show: LiveSlideShow,
-	change: ShownSlideChange,
-	/** The presenter asked for the version. */
-	isAsked: boolean,
-): ShowUpdateDecision {
-	if (!show.isAtRest) return 'later';
-	if (isAsked) return 'apply';
-	if (!show.isKeptUpdated) return 'hold';
-	const disturbs =
-		change.isRemoved || change.hasOtherAnimations || (change.isChanged && show.isPlaying);
-	return disturbs ? 'wait' : 'apply';
-}
-
 /**
  * What the presenter is told about a version that waits: that it can be shown now, or only after
  * the show. Undefined while none waits.
@@ -143,61 +83,14 @@ export function showUpdateNotice(state: {
 	return state.canUpdateShow ? 'canUpdate' : 'afterShow';
 }
 
-/** Not a failure: nothing is told, and the version is asked for again. */
-const notDuringShow = (): Error =>
-	Object.assign(new Error('The slide show goes on without the new version'), { code: 'busy' });
-
-/** Until the slide show ends, whatever slide it is at. */
-const WHOLE_SHOW = Symbol('show');
-
-/** Lets versions through while a slide show runs, and always while none does. */
-export interface ShowGate {
-	/** Nothing may change now, not even when it is asked for. */
-	isMoving(): boolean;
-	/** Nothing is asked for or saved: it would have to wait. */
-	isHeld(): boolean;
-	/** Only the end of the show can bring the version that waits. */
-	isBlocked(): boolean;
-	/** Throws unless the version may be shown at this moment. */
-	admit(change: (slideId: string | undefined) => ShownSlideChange, isAsked: boolean): void;
-	/** For a version that is no change of the open deck: throws while a slide show runs. */
-	admitReopening(): void;
-	/** A version is on screen. */
-	shown(): void;
-}
-
-export function createShowGate(getShow: () => LiveSlideShow | undefined): ShowGate {
-	/** What the version that others stored waits for: that slide to be left, or the end. */
-	let waitsFor: { slideId: string | typeof WHOLE_SHOW | undefined } | undefined;
-	const running = (): LiveSlideShow | undefined => {
-		const show = getShow();
-		const isOver =
-			!show || (waitsFor && waitsFor.slideId !== WHOLE_SHOW && waitsFor.slideId !== show.slideId);
-		if (isOver) waitsFor = undefined;
-		return show;
-	};
-	return {
-		isMoving: () => running()?.isAtRest === false,
-		isHeld() {
-			const show = running();
-			return !!show && (!show.isKeptUpdated || waitsFor !== undefined);
-		},
-		isBlocked: () => !!running() && waitsFor?.slideId === WHOLE_SHOW,
-		admit(change, isAsked) {
-			const show = running();
-			if (!show) return;
-			const decision = decideShowUpdate(show, change(show.slideId), isAsked);
-			if (decision === 'apply') return;
-			if (decision === 'wait') waitsFor = { slideId: show.slideId };
-			throw notDuringShow();
-		},
-		admitReopening() {
-			if (!running()) return;
-			waitsFor = { slideId: WHOLE_SHOW };
-			throw notDuringShow();
-		},
-		shown() {
-			waitsFor = undefined;
-		},
-	};
+/**
+ * Properties that something else than those commands brings, such as an undo step or a version that
+ * others stored, with captions as they are set now: only the presenter turns the microphone on.
+ */
+export function keepCaptions<T extends { showSubtitles?: boolean | undefined }>(
+	next: T,
+	current: { showSubtitles?: boolean | undefined },
+): T {
+	const isOn = current.showSubtitles === true;
+	return (next.showSubtitles === true) === isOn ? next : { ...next, showSubtitles: isOn };
 }

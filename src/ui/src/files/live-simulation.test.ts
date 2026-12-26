@@ -1,7 +1,7 @@
 // Several editors on one stored file, with the real storage session, for a few hundred seeds.
 // `LIVE_SEEDS=5000 LIVE_FIRST=1` runs more of them; a seed that fails prints what happened.
 import { createStorageSession } from 'ooxml-core/embedding';
-import { createShowGate } from '../pptx/render/show-updates';
+import { createShowGate } from '../pptx/render/show-gate';
 import {
 	decode,
 	saveAndAsk,

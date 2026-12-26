@@ -2,15 +2,17 @@ import type { PptxSlide } from 'ooxml-core/pptx';
 import { describe, expect, it } from 'vitest';
 
 import {
-	continuesAutoAdvance,
-	continuesPlayback,
 	createShowGate,
 	decideShowUpdate,
 	shownSlideChange,
+	type ShownSlideChange,
+} from './show-gate';
+import {
+	continuesAutoAdvance,
+	continuesPlayback,
 	showUpdateNotice,
 	slideContinuity,
 	type LiveSlideShow,
-	type ShownSlideChange,
 } from './show-updates';
 
 const show = (more: Partial<LiveSlideShow> = {}): LiveSlideShow => ({
