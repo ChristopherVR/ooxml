@@ -93,10 +93,11 @@ export function getContainerStyle({
 	const blurGrowVisible = Boolean(
 		ss?.blurGrow && typeof ss.blurRadius === 'number' && ss.blurRadius > 0,
 	);
+	// Media fits its own box, and its control bar hangs below that box: clipping would hide it.
 	const overflowValue =
-		has3DExtrusion || blurGrowVisible || isPicture
+		has3DExtrusion || blurGrowVisible || isPicture || el.type === 'media'
 			? ('visible' as const)
-			: isImg || el.type === 'media'
+			: isImg
 				? ('hidden' as const)
 				: undefined;
 

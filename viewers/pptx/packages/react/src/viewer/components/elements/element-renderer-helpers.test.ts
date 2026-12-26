@@ -36,6 +36,11 @@ const BASE_PARAMS = {
 // ---------------------------------------------------------------------------
 
 describe('getContainerStyle', () => {
+	it('does not clip media, whose control bar hangs below the element box', () => {
+		const media = { ...BASE_PARAMS.el, type: 'media', mediaType: 'video' } as PptxElement;
+		expect(getContainerStyle({ ...BASE_PARAMS, el: media }).overflow).toBe('visible');
+	});
+
 	it('sets left and top from element position', () => {
 		const style = getContainerStyle(BASE_PARAMS);
 		expect(style.left).toBe(100);
