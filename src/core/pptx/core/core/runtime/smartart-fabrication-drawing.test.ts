@@ -125,6 +125,29 @@ describe('buildFabricatedDrawingXml', () => {
 		expect(xml).toContain('<a:arcTo wR="50" hR="50" stAng="0" swAng="10800000"/>');
 		expect(xml).not.toContain('<a:prstGeom');
 	});
+
+	it('writes the label colour of each shape where it is read back from', () => {
+		const box = { shapeType: 'rect', x: 0, y: 0, width: 100, height: 50, text: 'A' };
+		const fontRefs = (shapes: Parameters<typeof buildFabricatedDrawingXml>[0]) =>
+			[
+				...buildFabricatedDrawingXml(shapes, ['{1}', '{2}', '{3}', '{4}'])!.matchAll(
+					/<a:fontRef idx="minor">(.*?)<\/a:fontRef>/gu,
+				),
+			].map((match) => match[1]);
+		expect(
+			fontRefs([
+				{ ...box, id: 'dark words', fillColor: '#FFFFFF', fontColor: '#000000' },
+				{ ...box, id: 'light words', fillColor: '#156082', fontColor: '#FFFFFF' },
+				{ ...box, id: 'no colour on a light fill', fillColor: '#FFFFFF' },
+				{ ...box, id: 'no colour on the accent of the style' },
+			]),
+		).toEqual([
+			'<a:srgbClr val="000000"/>',
+			'<a:schemeClr val="lt1"/>',
+			'',
+			'<a:schemeClr val="lt1"/>',
+		]);
+	});
 });
 
 describe('smartArtElementsToDrawingShapes', () => {

@@ -165,6 +165,18 @@ describe('a SmartArt edit on the presentation points PowerPoint saved', () => {
 		expect(pointCount(data)).toBe(pointCount(before));
 	});
 
+	it('keeps the colour of the words of a diagram laid out again', async () => {
+		const colors = (data: PptxSmartArtData) =>
+			(data.drawingShapes ?? [])
+				.filter((shape) => shape.text)
+				.map((shape) => shape.fontColor?.toUpperCase());
+		// Dark words on the light panels of a hierarchy, light ones on the boxes of a list.
+		const dark = await edited(hierarchy, stale);
+		expect(new Set(colors(dark.reopened))).toEqual(new Set(['#000000']));
+		const light = await edited('basic-block-list--flat3.pptx', stale);
+		expect(new Set(colors(light.reopened))).toEqual(new Set(['#FFFFFF']));
+	});
+
 	it.each([hierarchy, 'organization-chart--hier5.pptx', 'basic-process--flat3.pptx'])(
 		'%s: a deleted node takes its own points along and no others',
 		async (name) => {

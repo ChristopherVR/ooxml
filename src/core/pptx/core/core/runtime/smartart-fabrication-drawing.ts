@@ -85,14 +85,32 @@ function textTransformXml(shape: PptxSmartArtDrawingShape): string {
 	);
 }
 
-function styleXml(index: number): string {
+/**
+ * The label colour in the shape's style, where PowerPoint keeps it: runs carry one only when it was
+ * set on them. Light is the theme's; words nobody gave a colour are light on a filled shape, and
+ * have none on a light one, where they are read and drawn dark.
+ */
+function labelColorXml(
+	shape: PptxSmartArtDrawingShape,
+	shapes: readonly PptxSmartArtDrawingShape[],
+	index: number,
+): string {
+	const own = /^#?([\da-f]{6})$/iu.exec(shape.fontColor ?? '')?.[1]?.toUpperCase();
+	if (own && own !== 'FFFFFF') return `<a:srgbClr val="${own}"/>`;
+	const fill = shape.fillNone ? 'none' : shape.fillColor;
+	const light =
+		own || !fill || drawingShapeLabelColor(shape, shapes, index, fill).toUpperCase() === '#FFFFFF';
+	return light ? `<a:schemeClr val="lt1"/>` : '';
+}
+
+function styleXml(index: number, labelColor: string): string {
 	const accent = ACCENTS[index % ACCENTS.length];
 	return (
 		`<dsp:style>` +
 		`<a:lnRef idx="2"><a:schemeClr val="${accent}"><a:shade val="50000"/></a:schemeClr></a:lnRef>` +
 		`<a:fillRef idx="1"><a:schemeClr val="${accent}"/></a:fillRef>` +
 		`<a:effectRef idx="0"><a:schemeClr val="${accent}"/></a:effectRef>` +
-		`<a:fontRef idx="minor"><a:schemeClr val="lt1"/></a:fontRef>` +
+		`<a:fontRef idx="minor">${labelColor}</a:fontRef>` +
 		`</dsp:style>`
 	);
 }
@@ -160,6 +178,7 @@ function shapeXml(
 	shape: PptxSmartArtDrawingShape,
 	index: number,
 	modelId: string | undefined,
+	labelColor: string,
 	writeRun?: SmartArtRunWriter,
 ): string {
 	if (!modelId) {
@@ -168,7 +187,7 @@ function shapeXml(
 	return (
 		`<dsp:sp modelId="${modelId}">` +
 		`<dsp:nvSpPr><dsp:cNvPr id="0" name=""/><dsp:cNvSpPr/></dsp:nvSpPr>` +
-		`${shapePropsXml(shape)}${styleXml(index)}${shape.connector ? '' : drawingTextBodyXml(shape, writeRun) + textTransformXml(shape)}</dsp:sp>`
+		`${shapePropsXml(shape)}${styleXml(index, labelColor)}${shape.connector ? '' : drawingTextBodyXml(shape, writeRun) + textTransformXml(shape)}</dsp:sp>`
 	);
 }
 
@@ -194,7 +213,13 @@ export function buildFabricatedDrawingXml(
 	let position = 0;
 	const body = shapes
 		.map((shape, index) =>
-			shapeXml(shape, shape.connector ? position : position++, modelIds[index], writeRun),
+			shapeXml(
+				shape,
+				shape.connector ? position : position++,
+				modelIds[index],
+				labelColorXml(shape, shapes, index),
+				writeRun,
+			),
 		)
 		.join('');
 	if (!body) {
