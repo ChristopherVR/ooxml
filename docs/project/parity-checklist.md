@@ -2096,9 +2096,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Open: shapes of the layout or master, other than tables, are still written into the markup
       they were read with.
 
-- [ ] **P3** In a shared PowerPoint session, saving a changed shape that the file keeps in
-      `mc:AlternateContent` drops the envelope with its fallback.
-
 - [ ] **P3** A PowerPoint element copied in one browser window or tab and pasted in another arrives
       as its text or its picture. Bringing the element itself needs: an option for the host that
       turns it off, no file paths in what is copied, a chart's workbook written once, the bounds and

@@ -4886,6 +4886,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
       notes a host changed as plain text. The size and line pitch of an equation on a PowerPoint
       notes page are not measured.
 
+- [x] **P3** In a shared PowerPoint session, saving a changed shape that the file keeps in
+      `mc:AlternateContent` preserves the envelope with its `mc:Fallback` branch across single and
+      repeated saves (`src/core/pptx/core/core/runtime/alternate-content-identity.ts`,
+      `PptxHandlerRuntimeSaveSlideWriter.ts`). Evidence:
+      `src/core/pptx/__tests__/integration/collaboration-alternate-content-save.test.ts`.
+
 ## Visio
 
 ### File format and model

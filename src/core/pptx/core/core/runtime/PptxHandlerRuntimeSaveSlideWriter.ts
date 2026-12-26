@@ -20,6 +20,10 @@ import { isSharedSlide } from '../../utils/shared-model';
 import { PptxSlideRelationshipRegistry, PptxShapeIdValidator } from '../builders';
 import type { PptxSaveState, IPptxSlideRelationshipRegistry } from '../builders';
 import type { PptxSaveConstants } from '../factories';
+import {
+	collectAlternateContentByIdentity,
+	resolveAlternateContentBlock,
+} from './alternate-content-identity';
 import { keepRefusedCommentParts, refusedPartWarning } from './refused-parts';
 import {
 	slideBackgroundIsPurelyInherited,
@@ -623,6 +627,11 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 		this.writeInheritedRelationships(inherited);
 
+		const alternateContentByIdentity = collectAlternateContentByIdentity(
+			spTree,
+			this.alternateContentBlockByRawXml,
+		);
+
 		// Assign lists back to spTree
 		spTree['p:sp'] = collectors.shapes;
 		spTree['p:pic'] = collectors.pics;
@@ -660,7 +669,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// the selected branch's children into the spTree's flat type-arrays;
 		// here we lift them back out into their original AC envelope so
 		// legacy renderers (older Office, LibreOffice) keep their fallback.
-		this.reapplyAlternateContentEnvelopes(spTree, collectors);
+		this.reapplyAlternateContentEnvelopes(spTree, collectors, alternateContentByIdentity);
 		this.wrapNewContentPartEnvelopes(spTree, collectors.contentParts);
 		this.wrapNewModel3DEnvelopes(spTree, collectors.graphicFrames);
 		this.wrapNewZoomEnvelopes(spTree, collectors.zooms);
@@ -865,6 +874,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	protected reapplyAlternateContentEnvelopes(
 		spTree: XmlObject,
 		collectors: SlideShapeCollectors,
+		alternateContentByIdentity?: ReadonlyMap<string, AlternateContentBlock | undefined>,
 	): void {
 		const TAG_TO_COLLECTOR: Record<string, XmlObject[] | undefined> = {
 			'p:sp': collectors.shapes as XmlObject[],
@@ -891,7 +901,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				continue;
 			}
 			for (const node of collector) {
-				const block = this.alternateContentBlockByRawXml.get(node);
+				const block = resolveAlternateContentBlock(
+					tag,
+					node,
+					this.alternateContentBlockByRawXml,
+					alternateContentByIdentity,
+				);
 				if (!block) {
 					continue;
 				}
@@ -904,15 +919,20 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			}
 		}
 		for (const node of collectors.zooms) {
-			const block = this.alternateContentBlockByRawXml.get(node);
-			if (!block) {
-				continue;
-			}
 			const tag = node['psuz:summaryZmObj']
 				? 'psuz:summaryZm'
 				: node['psezm:sectionZmObj']
 					? 'psezm:sectionZm'
 					: 'pslz:sldZm';
+			const block = resolveAlternateContentBlock(
+				tag,
+				node,
+				this.alternateContentBlockByRawXml,
+				alternateContentByIdentity,
+			);
+			if (!block) {
+				continue;
+			}
 			let entries = blockGroups.get(block);
 			if (!entries) {
 				entries = [];
