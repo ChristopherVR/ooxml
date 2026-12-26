@@ -28,7 +28,13 @@ import {
 import type { InputSignal, OutputEmitterRef } from '@angular/core';
 import JSZip from 'jszip';
 import type { OlePptxElement, PptxElement } from 'pptx-viewer-core';
-import { oleBytesToDataUrl, PptxHandler } from 'pptx-viewer-core';
+import {
+	getOleDocumentParagraphs,
+	getOleNestedDeckDetail,
+	getOleSheetGrid,
+	oleBytesToDataUrl,
+	PptxHandler,
+} from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { OleEditorDialogComponent } from './ole-editor-dialog.component';
@@ -40,6 +46,16 @@ const COMPONENT_SOURCE = readFileSync(
 
 interface SchedulableEffect {
 	run(): void;
+}
+
+/** The content on show, narrowed to one kind. */
+function shown(component: OleEditorDialogComponent) {
+	const { content } = component['state']();
+	return {
+		grid: content?.kind === 'sheet' ? content.grid : undefined,
+		paragraphs: content?.kind === 'document' ? content.paragraphs : undefined,
+		slides: content?.kind === 'deck' ? content.slides : undefined,
+	};
 }
 
 /** Same bare-injector harness as `autosave-recovery.service.test.ts` (no TestBed here). */
@@ -105,7 +121,7 @@ async function flushAndSettle(flush: () => void): Promise<void> {
  */
 async function flushAndLoad(component: OleEditorDialogComponent, flush: () => void): Promise<void> {
 	await flushAndSettle(flush);
-	await vi.waitFor(() => expect(component['loading']()).toBe(false), { timeout: 15_000 });
+	await vi.waitFor(() => expect(component['state']().loading).toBe(false), { timeout: 15_000 });
 }
 
 async function makeXlsxElement(): Promise<OlePptxElement> {
@@ -203,16 +219,15 @@ describe('oleEditorDialogComponent load-on-open', () => {
 		const element = await makeXlsxElement();
 		const { component, flush } = harness(element, false);
 		await flushAndSettle(flush);
-		expect(component['grid']()).toBeUndefined();
-		expect(component['loading']()).toBeFalsy();
+		expect(component['state']()).toStrictEqual({ loading: true });
 	});
 
 	it('loads and edits a spreadsheet cell, committing an oleContentDirty patch', async () => {
 		const element = await makeXlsxElement();
 		const { component, flush, patches } = harness(element);
-		await flushAndSettle(flush);
+		await flushAndLoad(component, flush);
 
-		const grid = component['grid']();
+		const { grid } = shown(component);
 		expect(grid?.rows[0]?.cells[0]?.value).toBe('10');
 
 		await (
@@ -226,13 +241,16 @@ describe('oleEditorDialogComponent load-on-open', () => {
 			oleContentDirty: true,
 			oleEmbeddedData: expect.stringMatching(/^data:/) as unknown as string,
 		});
-		expect(component['grid']()?.rows[0]?.cells[0]?.value).toBe('250');
+		// The field already shows the new value: what counts is that the payload holds it.
+		const saved = await getOleSheetGrid({ ...element, ...patches[0] } as OlePptxElement);
+		expect(saved?.rows[0]?.cells[0]?.value).toBe('250');
+		expect(shown(component).grid).toBe(grid);
 	});
 
 	it('does not commit a patch when the cell value is unchanged (blur without edit)', async () => {
 		const element = await makeXlsxElement();
 		const { component, flush, patches } = harness(element);
-		await flushAndSettle(flush);
+		await flushAndLoad(component, flush);
 
 		await (
 			component as unknown as {
@@ -247,7 +265,7 @@ describe('oleEditorDialogComponent load-on-open', () => {
 		const element = await makeDocxElement();
 		const { component, flush } = harness(element);
 		await flushAndLoad(component, flush);
-		expect(component['paragraphs']()).toStrictEqual(['Hello']);
+		expect(shown(component).paragraphs).toStrictEqual(['Hello']);
 	});
 
 	it('edits a document paragraph, committing an oleContentDirty patch', async () => {
@@ -263,21 +281,18 @@ describe('oleEditorDialogComponent load-on-open', () => {
 
 		expect(patches).toHaveLength(1);
 		expect(patches[0]).toMatchObject({ oleContentDirty: true });
-		expect(component['paragraphs']()).toStrictEqual(['Goodbye']);
+		expect(
+			await getOleDocumentParagraphs({ ...element, ...patches[0] } as OlePptxElement),
+		).toStrictEqual(['Goodbye']);
 	});
 
 	it('loads every text-bearing shape on every nested-deck slide, and edits one specifically', async () => {
 		const element = await makeDeckElement();
 		const { component, flush, patches } = harness(element);
 
-		// A nested-deck load runs the full PptxHandler load/save pipeline
-		// (slower than a plain xlsx/docx JSZip parse), so poll rather than
-		// assume a fixed number of ticks settles it.
-		for (let i = 0; i < 20 && component['deckSlides']() === undefined; i++) {
-			await flushAndSettle(flush);
-		}
+		await flushAndLoad(component, flush);
 
-		const slides = component['deckSlides']();
+		const { slides } = shown(component);
 		expect(slides?.[0]?.elements.map((e) => e.text)).toStrictEqual(['Nested Title', 'Nested Body']);
 		const bodyElementId = slides![0]!.elements[1]!.elementId;
 
@@ -293,10 +308,8 @@ describe('oleEditorDialogComponent load-on-open', () => {
 
 		expect(patches).toHaveLength(1);
 		expect(patches[0]).toMatchObject({ oleContentDirty: true });
-		expect(component['deckSlides']()?.[0]?.elements.map((e) => e.text)).toStrictEqual([
-			'Nested Title',
-			'Edited Body',
-		]);
+		const saved = await getOleNestedDeckDetail({ ...element, ...patches[0] } as OlePptxElement);
+		expect(saved?.[0]?.elements.map((e) => e.text)).toStrictEqual(['Nested Title', 'Edited Body']);
 	});
 
 	it('offers no content tab for a plain (non-editable) payload kind', async () => {
@@ -304,9 +317,7 @@ describe('oleEditorDialogComponent load-on-open', () => {
 		const { component, flush } = harness(element);
 		await flushAndSettle(flush);
 		expect(component['descriptor']().contentTab).toBeUndefined();
-		expect(component['grid']()).toBeUndefined();
-		expect(component['paragraphs']()).toBeUndefined();
-		expect(component['deckSlides']()).toBeUndefined();
+		expect(component['state']()).toStrictEqual({ loading: false });
 	});
 });
 
@@ -339,6 +350,20 @@ describe('oleEditorDialogComponent replace file', () => {
 		expect(patches).toHaveLength(1);
 		expect(patches[0]).toMatchObject({ oleContentDirty: true });
 		expect(closeCount()).toBe(1);
+	});
+});
+
+describe('oleEditorDialogComponent errors', () => {
+	it('says that an empty file did not replace the content, and stays open', async () => {
+		const { component, flush, patches, closeCount } = harness(await makeXlsxElement());
+		await flushAndLoad(component, flush);
+		await (component as unknown as { replaceFile: (f: File) => Promise<void> }).replaceFile(
+			new File([], 'empty.xlsx'),
+		);
+		expect(component['state']().errorKey).toBe('pptx.ole.editDialog.saveError');
+		expect(shown(component).grid).toBeDefined();
+		expect(patches).toHaveLength(0);
+		expect(closeCount()).toBe(0);
 	});
 });
 

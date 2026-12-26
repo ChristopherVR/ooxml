@@ -149,6 +149,13 @@ export type {
 	PresentationInkTimers,
 } from './presentation-ink-controller';
 export { COMMENT_READ_OFF, createCommentReadController } from './comment-read-controller';
+export { createOleContentController } from './ole-content-controller';
+export type {
+	OleContent,
+	OleContentCommit,
+	OleContentController,
+	OleContentState,
+} from './ole-content-controller';
 export { createViewerCommentRead } from './comment-read-viewer';
 export type { ViewerCommentReadDeps } from './comment-read-viewer';
 export type {

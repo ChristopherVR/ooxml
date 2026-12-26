@@ -15,11 +15,9 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 
-function onBlur(index: number, original: string, event: Event): void {
-	const value = (event.target as HTMLTextAreaElement).value;
-	if (value !== original) {
-		emit('edit', index, value);
-	}
+/** Reports every blur; the controller sees whether anything changed. */
+function onBlur(index: number, event: Event): void {
+	emit('edit', index, (event.target as HTMLTextAreaElement).value);
 }
 </script>
 
@@ -37,7 +35,7 @@ function onBlur(index: number, original: string, event: Event): void {
 			:value="paragraph"
 			rows="2"
 			class="w-full resize-y rounded border border-border bg-muted px-2 py-1.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
-			@blur="onBlur(index, paragraph, $event)"
+			@blur="onBlur(index, $event)"
 		/>
 	</div>
 </template>

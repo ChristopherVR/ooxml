@@ -41,7 +41,7 @@ export interface OleSheetCellEdit {
 											type="text"
 											[attr.aria-label]="'pptx.ole.editDialog.cellEditLabel' | translate"
 											[value]="cell.value"
-											(blur)="onBlur(rowIndex, colIndex, cell.value, $event)"
+											(blur)="onBlur(rowIndex, colIndex, $event)"
 										/>
 									</td>
 								}
@@ -94,13 +94,10 @@ export class OleSheetGridEditorComponent {
 	/** The grid to render; `undefined` while still loading. */
 	readonly grid = input<OleSheetGrid | undefined>(undefined);
 
-	/** Fired when a cell's committed value differs from what was loaded. */
+	/** Fired on every blur; the controller sees whether the value changed. */
 	readonly cellEdit = output<OleSheetCellEdit>();
 
-	protected onBlur(row: number, col: number, original: string, event: Event): void {
-		const value = (event.target as HTMLInputElement).value;
-		if (value !== original) {
-			this.cellEdit.emit({ row, col, value });
-		}
+	protected onBlur(row: number, col: number, event: Event): void {
+		this.cellEdit.emit({ row, col, value: (event.target as HTMLInputElement).value });
 	}
 }

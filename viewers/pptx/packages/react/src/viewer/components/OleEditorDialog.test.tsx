@@ -322,4 +322,98 @@ describe('oleEditorDialog', () => {
 		).find((b) => b.textContent === translationsEn['pptx.ole.editDialog.replaceFile']);
 		expect(button).toBeDefined();
 	});
+
+	it('takes the focus, and Escape closes it without reaching the canvas', () => {
+		const onClose = vi.fn();
+		const canvas = vi.fn();
+		const element: OlePptxElement = { id: 'x', type: 'ole', x: 0, y: 0, width: 1, height: 1 };
+		window.addEventListener('keydown', canvas);
+		act(() => {
+			root.render(
+				<OleEditorDialog isOpen onClose={onClose} element={element} onUpdateElement={() => {}} />,
+			);
+		});
+		expect(container.querySelector('[role="dialog"]')?.contains(document.activeElement)).toBe(true);
+		act(
+			() =>
+				void document.activeElement?.dispatchEvent(
+					new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }),
+				),
+		);
+		window.removeEventListener('keydown', canvas);
+		expect(onClose).toHaveBeenCalledOnce();
+		expect(canvas).not.toHaveBeenCalled();
+	});
+
+	it('has one Save button, the one of the shared footer', () => {
+		act(() => {
+			root.render(
+				<OleEditorDialog
+					isOpen
+					onClose={() => {}}
+					element={{ id: 'x', type: 'ole', x: 0, y: 0, width: 1, height: 1 }}
+					onUpdateElement={() => {}}
+				/>,
+			);
+		});
+		const save = translationsEn['pptx.ole.editDialog.save'];
+		const own = Array.from(container.querySelectorAll('button'));
+		expect(own.filter((b) => b.textContent === save)).toHaveLength(0);
+	});
+
+	it('keeps the fields, and what is typed in them, while an edit is saved', async () => {
+		const xlsx = await makeXlsxElement();
+		function Host(): React.ReactElement {
+			const [element, setElement] = React.useState(xlsx);
+			return (
+				<OleEditorDialog
+					isOpen
+					onClose={() => {}}
+					element={element}
+					onUpdateElement={(patch) => {
+						saved.push(patch);
+						setElement((current) => ({ ...current, ...patch }) as OlePptxElement);
+					}}
+				/>
+			);
+		}
+		const saved: unknown[] = [];
+		act(() => root.render(<Host />));
+		await waitForLoadingToFinish();
+		const input = container.querySelector<HTMLInputElement>('table input')!;
+		input.value = '250';
+		act(() => void input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
+		input.value = '250 and more';
+		await waitUntil(() => saved.length > 0);
+		await flush(20);
+		expect(container.querySelector('table input')).toBe(input);
+		expect(input.value).toBe('250 and more');
+	});
+
+	it('says that an empty file did not replace the content, and stays open', async () => {
+		const onClose = vi.fn();
+		const onUpdateElement = vi.fn();
+		const element = await makeXlsxElement();
+		act(() => {
+			root.render(
+				<OleEditorDialog
+					isOpen
+					onClose={onClose}
+					element={element}
+					onUpdateElement={onUpdateElement}
+				/>,
+			);
+		});
+		await waitForLoadingToFinish();
+		const picker = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+		Object.defineProperty(picker, 'files', { value: [new File([], 'empty.xlsx')] });
+		act(() => void picker.dispatchEvent(new Event('change', { bubbles: true })));
+		await waitUntil(() => container.querySelector('[role="alert"]') !== null);
+		expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+			translationsEn['pptx.ole.editDialog.saveError'],
+		);
+		expect(container.querySelector('table input')).not.toBeNull();
+		expect(onClose).not.toHaveBeenCalled();
+		expect(onUpdateElement).not.toHaveBeenCalled();
+	});
 });

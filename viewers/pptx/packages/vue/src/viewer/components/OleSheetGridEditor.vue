@@ -16,11 +16,9 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 
-function onCellBlur(rowIndex: number, colIndex: number, originalValue: string, event: Event): void {
-	const value = (event.target as HTMLInputElement).value;
-	if (value !== originalValue) {
-		emit('cellEdit', rowIndex, colIndex, value);
-	}
+/** Reports every blur; the controller sees whether anything changed. */
+function onCellBlur(rowIndex: number, colIndex: number, event: Event): void {
+	emit('cellEdit', rowIndex, colIndex, (event.target as HTMLInputElement).value);
 }
 </script>
 
@@ -42,7 +40,7 @@ function onCellBlur(rowIndex: number, colIndex: number, originalValue: string, e
 							:value="cell.value"
 							:aria-label="t('pptx.ole.editDialog.cellEditLabel')"
 							class="w-full bg-transparent px-1.5 py-1 focus:bg-accent/40 focus:outline-none"
-							@blur="onCellBlur(rowIndex, colIndex, cell.value, $event)"
+							@blur="onCellBlur(rowIndex, colIndex, $event)"
 						/>
 					</td>
 				</tr>

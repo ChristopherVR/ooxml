@@ -4,7 +4,7 @@
  * presentation) content tab: every slide, every text-bearing shape. Vue
  * port of React's `OleDeckEditor` (`OleEditorDialogTabs.tsx`).
  */
-import type { OleNestedDeckSlideDetail, OleNestedDeckTextElement } from 'pptx-viewer-core';
+import type { OleNestedDeckSlideDetail } from 'pptx-viewer-core';
 import { useI18n } from 'vue-i18n';
 
 const props = defineProps<{
@@ -17,11 +17,9 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 
-function onBlur(slideIndex: number, element: OleNestedDeckTextElement, event: Event): void {
-	const value = (event.target as HTMLInputElement).value;
-	if (value !== element.text) {
-		emit('edit', slideIndex, element.elementId, value);
-	}
+/** Reports every blur; the controller sees whether anything changed. */
+function onBlur(slideIndex: number, elementId: string, event: Event): void {
+	emit('edit', slideIndex, elementId, (event.target as HTMLInputElement).value);
 }
 </script>
 
@@ -43,7 +41,7 @@ function onBlur(slideIndex: number, element: OleNestedDeckTextElement, event: Ev
 				type="text"
 				:value="element.text"
 				class="w-full rounded border border-border bg-muted px-2 py-1.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
-				@blur="onBlur(slide.index, element, $event)"
+				@blur="onBlur(slide.index, element.elementId, $event)"
 			/>
 		</div>
 	</div>

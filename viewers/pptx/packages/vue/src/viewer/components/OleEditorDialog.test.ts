@@ -247,12 +247,50 @@ describe('oleEditorDialog', () => {
 			props: { open: true, element },
 			attachTo: document.body,
 		});
-		await flush();
+		await waitUntil(() => document.body.querySelector('table input') !== null, 15000);
 
 		const cellInput = document.body.querySelector<HTMLInputElement>('table input');
 		expect(cellInput).toBeInstanceOf(HTMLInputElement);
 		(cellInput as HTMLInputElement).dispatchEvent(new FocusEvent('blur'));
 		await flush();
+		expect(wrapper.emitted('update')).toBeUndefined();
+	});
+
+	it('keeps the fields, and what is typed in them, while an edit is saved', async () => {
+		const element = await makeXlsxElement();
+		const wrapper = mount(OleEditorDialog, {
+			props: { open: true, element },
+			attachTo: document.body,
+		});
+		await waitUntil(() => document.body.querySelector('table input') !== null, 15000);
+		const input = document.body.querySelector<HTMLInputElement>('table input')!;
+		input.value = '250';
+		input.dispatchEvent(new FocusEvent('blur'));
+		input.value = '250 and more';
+		await waitUntil(() => Boolean(wrapper.emitted('update')));
+		const patch = wrapper.emitted('update')?.[0]?.[0] as Partial<OlePptxElement>;
+		await wrapper.setProps({ element: { ...element, ...patch } });
+		await flush(20);
+		expect(document.body.querySelector('table input')).toBe(input);
+		expect(input.value).toBe('250 and more');
+	});
+
+	it('says that an empty file did not replace the content, and stays open', async () => {
+		const element = await makeXlsxElement();
+		const wrapper = mount(OleEditorDialog, {
+			props: { open: true, element },
+			attachTo: document.body,
+		});
+		await waitUntil(() => document.body.querySelector('table input') !== null, 15000);
+		const picker = document.body.querySelector<HTMLInputElement>('input[type="file"]')!;
+		Object.defineProperty(picker, 'files', { value: [new File([], 'empty.xlsx')] });
+		picker.dispatchEvent(new Event('change'));
+		await waitUntil(() => document.body.querySelector('[role="alert"]') !== null);
+		expect(document.body.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+			'Could not save the change.',
+		);
+		expect(document.body.querySelector('table input')).not.toBeNull();
+		expect(wrapper.emitted('close')).toBeUndefined();
 		expect(wrapper.emitted('update')).toBeUndefined();
 	});
 });

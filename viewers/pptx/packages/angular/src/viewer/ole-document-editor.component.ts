@@ -6,7 +6,7 @@
  *
  * Extracted from `ole-editor-dialog.component.ts` to respect the 300-LOC
  * file-size limit, matching React's `OleDocumentEditor`. One `<textarea>`
- * per paragraph; a value is committed on blur only when it actually changed.
+ * per paragraph, reported on blur.
  */
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -32,7 +32,7 @@ export interface OleParagraphEdit {
 						rows="2"
 						class="pptx-ole-edit-paragraph"
 						[value]="paragraph"
-						(blur)="onBlur(i, paragraph, $event)"
+						(blur)="onBlur(i, $event)"
 					></textarea>
 				}
 			</div>
@@ -72,13 +72,10 @@ export class OleDocumentEditorComponent {
 	/** Paragraphs to render; `undefined` while still loading. */
 	readonly paragraphs = input<string[] | undefined>(undefined);
 
-	/** Fired when a paragraph's committed text differs from what was loaded. */
+	/** Fired on every blur; the controller sees whether the text changed. */
 	readonly paragraphEdit = output<OleParagraphEdit>();
 
-	protected onBlur(index: number, original: string, event: Event): void {
-		const value = (event.target as HTMLTextAreaElement).value;
-		if (value !== original) {
-			this.paragraphEdit.emit({ index, text: value });
-		}
+	protected onBlur(index: number, event: Event): void {
+		this.paragraphEdit.emit({ index, text: (event.target as HTMLTextAreaElement).value });
 	}
 }

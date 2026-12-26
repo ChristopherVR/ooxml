@@ -222,6 +222,34 @@ describe('openOleEditorDialog', () => {
 		expect(button).toBeDefined();
 	});
 
+	it('keeps the fields, and what is typed in them, while an edit is saved', async () => {
+		const onUpdateElement = vi.fn();
+		openOleEditorDialog(document, createTranslator(), await makeXlsxElement(), { onUpdateElement });
+		await waitUntil(() => document.querySelector('table input') !== null);
+		const input = document.querySelector<HTMLInputElement>('table input')!;
+		input.value = '250';
+		input.dispatchEvent(new Event('blur'));
+		input.value = '250 and more';
+		await waitUntil(() => onUpdateElement.mock.calls.length > 0);
+		await flush(20);
+		expect(document.querySelector('table input')).toBe(input);
+		expect(input.value).toBe('250 and more');
+	});
+
+	it('says that an empty file did not replace the content, and stays open', async () => {
+		const onUpdateElement = vi.fn();
+		openOleEditorDialog(document, createTranslator(), await makeXlsxElement(), { onUpdateElement });
+		await waitUntil(() => document.querySelector('table input') !== null);
+		const picker = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+		Object.defineProperty(picker, 'files', { value: [new File([], 'empty.xlsx')] });
+		picker.dispatchEvent(new Event('change'));
+		const error = document.querySelector<HTMLElement>('.pptxv-ole-edit-error');
+		await waitUntil(() => error?.hidden === false);
+		expect(error?.textContent).toBe(translationsEn['pptx.ole.editDialog.saveError']);
+		expect(document.querySelector('table input')).not.toBeNull();
+		expect(onUpdateElement).not.toHaveBeenCalled();
+	});
+
 	it('closes the dialog when Save is clicked', () => {
 		const element: OlePptxElement = {
 			id: 'ole6',

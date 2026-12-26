@@ -258,4 +258,48 @@ describe('oleEditorDialog', () => {
 		const button = allButtons(target).find((b) => b.textContent?.trim() === 'Replace File...');
 		expect(button).toBeDefined();
 	});
+
+	it('takes the focus, and Escape closes it without reaching the canvas', () => {
+		const onclose = vi.fn();
+		const canvas = vi.fn();
+		const element: OlePptxElement = { id: 'x', type: 'ole', x: 0, y: 0, width: 1, height: 1 };
+		const target = mountDialog(createEditor(), element, true, onclose);
+		window.addEventListener('keydown', canvas);
+		expect(target.querySelector('[role="dialog"]')?.contains(document.activeElement)).toBe(true);
+		document.activeElement?.dispatchEvent(
+			new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }),
+		);
+		window.removeEventListener('keydown', canvas);
+		expect(onclose).toHaveBeenCalledOnce();
+		expect(canvas).not.toHaveBeenCalled();
+	});
+
+	it('keeps the fields, and what is typed in them, while an edit is saved', async () => {
+		const editor = createEditor();
+		const target = mountDialog(editor, await makeXlsxElement(), true, () => {});
+		await waitUntil(() => target.querySelector('table input') !== null);
+		const input = target.querySelector<HTMLInputElement>('table input')!;
+		input.value = '250';
+		input.dispatchEvent(new Event('blur', { bubbles: true }));
+		input.value = '250 and more';
+		await waitUntil(() => editor.applyElementPatch.mock.calls.length > 0);
+		await flush();
+		expect(target.querySelector('table input')).toBe(input);
+		expect(input.value).toBe('250 and more');
+	});
+
+	it('says that an empty file did not replace the content, and stays open', async () => {
+		const editor = createEditor();
+		const onclose = vi.fn();
+		const target = mountDialog(editor, await makeXlsxElement(), true, onclose);
+		await waitUntil(() => target.querySelector('table input') !== null);
+		const picker = target.querySelector<HTMLInputElement>('input[type="file"]')!;
+		Object.defineProperty(picker, 'files', { value: [new File([], 'empty.xlsx')] });
+		picker.dispatchEvent(new Event('change', { bubbles: true }));
+		await waitUntil(() => target.querySelector('[role="alert"]') !== null);
+		expect(target.querySelector('[role="alert"]')?.textContent).toBe('Could not save the change.');
+		expect(target.querySelector('table input')).not.toBeNull();
+		expect(onclose).not.toHaveBeenCalled();
+		expect(editor.applyElementPatch).not.toHaveBeenCalled();
+	});
 });

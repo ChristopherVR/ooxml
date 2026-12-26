@@ -12,9 +12,9 @@
  * ({@link OleSheetGridEditorComponent}, {@link OleDocumentEditorComponent},
  * {@link OleDeckEditorComponent}).
  *
- * Every edit commits through the same core `ole-edit-api.ts` functions every
- * other binding calls, and the same `patch` output every other inspector
- * field already uses (via `ElementMiscPropertiesComponent`), so
+ * The shared `createOleContentController` loads the codecs when the dialog
+ * opens and writes each edit back, through the same `patch` output every other
+ * inspector field already uses (via `ElementMiscPropertiesComponent`), so
  * undo/history/collaboration sync works exactly like a typed-field edit.
  *
  * Behaviour:
@@ -23,8 +23,9 @@
  *    tab the descriptor selects. A browser cannot run the native application
  *    that owns the object, so the descriptor's tab kind never changes while
  *    the dialog is open.
- *  - Each per-kind editor commits on blur, refreshing its own local content
- *    afterward so the field reflects exactly what was written back.
+ *  - Each per-kind editor reports every blur; the controller sees whether
+ *    anything changed, and shows the content again only when the file does not
+ *    hold what the fields show.
  *  - Replace File always closes the dialog on success (the tab kind may no
  *    longer apply to the new payload, so there is nothing to keep showing).
  */
@@ -38,27 +39,14 @@ import {
 	inject,
 	input,
 	output,
-	signal,
+	untracked,
 	viewChild,
 } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
-import { buildOleContentUpdatePatch, buildOleEditDialogDescriptor } from 'ooxml-ui/pptx';
-import type {
-	OleNestedDeckSlideDetail,
-	OlePptxElement,
-	OleSheetGrid,
-	PptxElement,
-} from 'pptx-viewer-core';
-import {
-	applyOleDocumentParagraphEdit,
-	applyOleNestedDeckElementTextEdit,
-	applyOleSheetCellEdit,
-	getOleDocumentParagraphs,
-	getOleNestedDeckDetail,
-	getOleSheetGrid,
-	replaceOleFile,
-} from 'pptx-viewer-core';
+import { buildOleEditDialogDescriptor, createOleContentController } from 'ooxml-ui/pptx';
+import type { OlePptxElement, PptxElement } from 'pptx-viewer-core';
 
+import { controllerSignal } from './controller-signal';
 import type { DialogFooterActionSpec } from './dialog-footer.component';
 import { DialogFooterComponent } from './dialog-footer.component';
 import { ModalDialogComponent } from './modal-dialog.component';
@@ -88,35 +76,35 @@ import { OleSheetGridEditorComponent } from './ole-sheet-grid-editor.component';
 			(close)="requestClose()"
 		>
 			<div class="pptx-ole-edit-body">
-				@if (loading()) {
+				@if (descriptor().contentTab && state().loading) {
 					<p class="pptx-ole-edit-status">{{ 'pptx.ole.editDialog.loading' | translate }}</p>
 				}
-				@if (saveError()) {
-					<p class="pptx-ole-edit-error">{{ 'pptx.ole.editDialog.saveError' | translate }}</p>
+				@if (state().errorKey; as errorKey) {
+					<p class="pptx-ole-edit-error" role="alert">{{ errorKey | translate }}</p>
 				}
-				@if (!loading()) {
-					@switch (descriptor().contentTab?.kind) {
+				@for (content of shown(); track content.revision) {
+					@switch (content.kind) {
 						@case ('sheet') {
-							<pptx-ole-sheet-grid-editor [grid]="grid()" (cellEdit)="onCellEdit($event)" />
+							<pptx-ole-sheet-grid-editor [grid]="content.grid" (cellEdit)="onCellEdit($event)" />
 						}
 						@case ('document') {
 							<pptx-ole-document-editor
-								[paragraphs]="paragraphs()"
+								[paragraphs]="content.paragraphs"
 								(paragraphEdit)="onParagraphEdit($event)"
 							/>
 						}
 						@case ('deck') {
 							<pptx-ole-deck-editor
-								[slides]="deckSlides()"
+								[slides]="content.slides"
 								(deckElementEdit)="onDeckElementEdit($event)"
 							/>
 						}
-						@default {
-							<p class="pptx-ole-edit-status">
-								{{ 'pptx.ole.editDialog.unsupported' | translate }}
-							</p>
-						}
 					}
+				}
+				@if (!descriptor().contentTab) {
+					<p class="pptx-ole-edit-status">
+						{{ 'pptx.ole.editDialog.unsupported' | translate }}
+					</p>
 				}
 			</div>
 
@@ -165,136 +153,54 @@ export class OleEditorDialogComponent {
 	/** Which tab/kind this element's payload maps to, and the dialog furniture. */
 	protected readonly descriptor = computed(() => buildOleEditDialogDescriptor(this.element()));
 
-	protected readonly grid = signal<OleSheetGrid | undefined>(undefined);
-	protected readonly paragraphs = signal<string[] | undefined>(undefined);
-	protected readonly deckSlides = signal<OleNestedDeckSlideDetail[] | undefined>(undefined);
-	protected readonly loading = signal(false);
-	protected readonly saveError = signal(false);
-
-	/** Whether this component has been destroyed, so a late-resolving edit/save promise below can skip its write. */
-	private destroyed = false;
-
-	/** Run `fn` unless a post-await resolution arrived after this component was destroyed. */
-	private ifAlive(fn: () => void): void {
-		if (!this.destroyed) {
-			fn();
-		}
-	}
+	private readonly controller = createOleContentController();
+	protected readonly state = controllerSignal(this.controller);
+	/** The content as a list of one, so that `track` builds the fields again with its revision. */
+	protected readonly shown = computed(() => {
+		const { content } = this.state();
+		return content ? [content] : [];
+	});
 
 	constructor() {
-		inject(DestroyRef).onDestroy(() => {
-			this.destroyed = true;
-		});
+		inject(DestroyRef).onDestroy(() => this.controller.close());
 
-		// Re-fetch whenever the dialog opens or the element identity changes,
-		// for whichever content tab the descriptor selects.
-		effect((onCleanup) => {
-			const isOpen = this.open();
-			const element = this.element();
-			const tab = this.descriptor().contentTab;
-			// `buildOleEditDialogDescriptor` only ever sets `contentTab` for a
-			// non-'file' kind (a plain file offers Replace File only), but the
-			// type is the full `OleEditorKind` union; narrow here rather than
-			// widen `loadContent`'s signature to a kind it can never act on.
-			if (!isOpen || !tab || tab.kind === 'file') {
+		effect(() => {
+			if (!this.open()) {
+				untracked(() => this.controller.close());
 				return;
 			}
-			let cancelled = false;
-			onCleanup(() => {
-				cancelled = true;
-			});
-			void this.loadContent(tab.kind, element, () => cancelled);
+			const element = this.element();
+			untracked(() =>
+				this.controller.open(element, (patch) => this.patch.emit(patch as Partial<PptxElement>)),
+			);
 		});
 	}
 
-	/** Fetch the content for one tab kind; guarded by `isCancelled` after every await. */
-	private async loadContent(
-		kind: 'sheet' | 'document' | 'deck',
-		element: OlePptxElement,
-		isCancelled: () => boolean,
-	): Promise<void> {
-		this.loading.set(true);
-		if (kind === 'sheet') {
-			const value = await getOleSheetGrid(element);
-			if (!isCancelled()) {
-				this.grid.set(value);
-			}
-		} else if (kind === 'document') {
-			const value = await getOleDocumentParagraphs(element);
-			if (!isCancelled()) {
-				this.paragraphs.set(value);
-			}
-		} else {
-			const value = await getOleNestedDeckDetail(element);
-			if (!isCancelled()) {
-				this.deckSlides.set(value);
-			}
-		}
-		if (!isCancelled()) {
-			this.loading.set(false);
-		}
+	protected onCellEdit({ row, col, value }: OleSheetCellEdit): Promise<void> {
+		return this.controller.editCell(row, col, value);
 	}
 
-	private commit(updated: OlePptxElement): void {
-		if (!updated.oleContentDirty) {
-			return;
-		}
-		this.patch.emit(buildOleContentUpdatePatch(updated) as Partial<PptxElement>);
+	protected onParagraphEdit({ index, text }: OleParagraphEdit): Promise<void> {
+		return this.controller.editParagraph(index, text);
 	}
 
-	protected async onCellEdit(edit: OleSheetCellEdit): Promise<void> {
-		try {
-			const updated = await applyOleSheetCellEdit(this.element(), edit);
-			this.commit(updated);
-			const refreshed = await getOleSheetGrid(updated);
-			this.ifAlive(() => this.grid.set(refreshed));
-		} catch {
-			this.ifAlive(() => this.saveError.set(true));
-		}
-	}
-
-	protected async onParagraphEdit(edit: OleParagraphEdit): Promise<void> {
-		try {
-			const updated = await applyOleDocumentParagraphEdit(this.element(), edit.index, edit.text);
-			this.commit(updated);
-			const refreshed = await getOleDocumentParagraphs(updated);
-			this.ifAlive(() => this.paragraphs.set(refreshed));
-		} catch {
-			this.ifAlive(() => this.saveError.set(true));
-		}
-	}
-
-	protected async onDeckElementEdit(edit: OleDeckElementEdit): Promise<void> {
-		try {
-			const updated = await applyOleNestedDeckElementTextEdit(
-				this.element(),
-				edit.slideIndex,
-				edit.elementId,
-				edit.text,
-			);
-			this.commit(updated);
-			const refreshed = await getOleNestedDeckDetail(updated);
-			this.ifAlive(() => this.deckSlides.set(refreshed));
-		} catch {
-			this.ifAlive(() => this.saveError.set(true));
-		}
+	protected onDeckElementEdit({ slideIndex, elementId, text }: OleDeckElementEdit): Promise<void> {
+		return this.controller.editSlideText(slideIndex, elementId, text);
 	}
 
 	protected onFileChosen(event: Event): void {
-		const file = (event.target as HTMLInputElement).files?.[0];
+		const input = event.target as HTMLInputElement;
+		const file = input.files?.[0];
+		// The same file can be chosen again after a failure.
+		input.value = '';
 		if (file) {
 			void this.replaceFile(file);
 		}
 	}
 
 	private async replaceFile(file: File): Promise<void> {
-		try {
-			const bytes = new Uint8Array(await file.arrayBuffer());
-			const updated = await replaceOleFile(this.element(), bytes, file.name);
-			this.commit(updated);
-			this.ifAlive(() => this.close.emit());
-		} catch {
-			this.ifAlive(() => this.saveError.set(true));
+		if (await this.controller.replaceFile(file)) {
+			this.close.emit();
 		}
 	}
 

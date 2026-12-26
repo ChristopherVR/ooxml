@@ -1,7 +1,7 @@
 import type { OleNestedDeckSlideDetail, OleSheetGrid } from 'pptx-viewer-core';
 import React from 'react';
 
-/** Extracted from `OleEditorDialog.tsx` (300 LOC file-size limit): the three content-tab bodies it switches on. */
+/** Extracted from `OleEditorDialog.tsx` (300 LOC file-size limit): the three content-tab bodies it switches on. They report every blur; the controller sees whether anything changed. */
 export type Translate = (key: string) => string;
 
 /** Editable spreadsheet grid for the "sheet" tab. */
@@ -35,11 +35,7 @@ export function OleSheetGridEditor({
 										defaultValue={cell.value}
 										aria-label={t('pptx.ole.editDialog.cellEditLabel')}
 										className='w-full px-1.5 py-1 bg-transparent focus:bg-accent/40 focus:outline-none'
-										onBlur={(e) => {
-											if (e.target.value !== cell.value) {
-												onCellEdit(rowIndex, colIndex, e.target.value);
-											}
-										}}
+										onBlur={(e) => onCellEdit(rowIndex, colIndex, e.target.value)}
 									/>
 								</td>
 							))}
@@ -75,11 +71,7 @@ export function OleDocumentEditor({
 					defaultValue={paragraph}
 					rows={2}
 					className='w-full px-2 py-1.5 rounded border border-border bg-muted text-foreground text-xs resize-y focus:outline-none focus:ring-2 focus:ring-primary/50'
-					onBlur={(e) => {
-						if (e.target.value !== paragraph) {
-							onEdit(index, e.target.value);
-						}
-					}}
+					onBlur={(e) => onEdit(index, e.target.value)}
 				/>
 			))}
 		</div>
@@ -117,11 +109,7 @@ export function OleDeckEditor({
 								type='text'
 								defaultValue={element.text}
 								className='w-full px-2 py-1.5 rounded border border-border bg-muted text-foreground text-xs focus:outline-none focus:ring-2 focus:ring-primary/50'
-								onBlur={(e) => {
-									if (e.target.value !== element.text) {
-										onEdit(slide.index, element.elementId, e.target.value);
-									}
-								}}
+								onBlur={(e) => onEdit(slide.index, element.elementId, e.target.value)}
 							/>
 						))
 					)}

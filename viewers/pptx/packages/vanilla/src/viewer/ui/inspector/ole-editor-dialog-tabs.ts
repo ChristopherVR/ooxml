@@ -8,7 +8,8 @@ import { createEl } from '../../render';
  * dialog, split out to keep each file within the repo's ~300 LOC limit.
  * Pure DOM builders: each returns a detached element, ported from React's
  * `OleEditorDialogTabs.tsx` to this binding's `createEl`/event-listener
- * idiom instead of JSX.
+ * idiom instead of JSX. They report every blur; the controller sees whether
+ * anything changed.
  */
 
 function emptyMessage(doc: Document, text: string): HTMLElement {
@@ -39,11 +40,7 @@ export function renderOleSheetGrid(
 			input.value = cell.value;
 			input.setAttribute('aria-label', t('pptx.ole.editDialog.cellEditLabel'));
 			input.addEventListener('keydown', (event) => event.stopPropagation());
-			input.addEventListener('blur', () => {
-				if (input.value !== cell.value) {
-					onCellEdit(rowIndex, colIndex, input.value);
-				}
-			});
+			input.addEventListener('blur', () => onCellEdit(rowIndex, colIndex, input.value));
 			td.appendChild(input);
 			tr.appendChild(td);
 		});
@@ -70,11 +67,7 @@ export function renderOleDocumentEditor(
 		textarea.rows = 2;
 		textarea.value = paragraph;
 		textarea.addEventListener('keydown', (event) => event.stopPropagation());
-		textarea.addEventListener('blur', () => {
-			if (textarea.value !== paragraph) {
-				onEdit(index, textarea.value);
-			}
-		});
+		textarea.addEventListener('blur', () => onEdit(index, textarea.value));
 		container.appendChild(textarea);
 	});
 	return container;
@@ -108,11 +101,7 @@ export function renderOleDeckEditor(
 			input.type = 'text';
 			input.value = element.text;
 			input.addEventListener('keydown', (event) => event.stopPropagation());
-			input.addEventListener('blur', () => {
-				if (input.value !== element.text) {
-					onEdit(slide.index, element.elementId, input.value);
-				}
-			});
+			input.addEventListener('blur', () => onEdit(slide.index, element.elementId, input.value));
 			group.appendChild(input);
 		}
 		container.appendChild(group);

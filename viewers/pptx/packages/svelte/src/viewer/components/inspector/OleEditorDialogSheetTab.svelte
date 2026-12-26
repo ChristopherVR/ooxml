@@ -1,85 +1,24 @@
 <script lang="ts">
 	/**
-	 * OleEditorDialogSheetTab: the "sheet" content tab of `OleEditorDialog`,
-	 * mirroring React's `OleSheetGridEditor` in `OleEditorDialogTabs.tsx`. Loads
-	 * the Excel-payload grid on mount, and commits each cell's edit on blur
-	 * through core's `applyOleSheetCellEdit` + the same `editor.applyElementPatch`
-	 * path every other inspector field uses.
-	 *
-	 * Split out of `OleEditorDialog.svelte` to respect the 300-LOC file limit
-	 * (a `.svelte` file can only default-export one component, so each content
-	 * tab that React splits into a sub-component gets its own file here).
+	 * The "sheet" content tab of `OleEditorDialog`, mirroring React's `OleSheetGridEditor`.
+	 * It reports every blur: the shared controller, which `OleEditorDialog` owns, reads and writes
+	 * the content and sees whether anything changed.
 	 */
-	import type { OlePptxElement, OleSheetGrid, PptxElement } from 'pptx-viewer-core';
-	import { applyOleSheetCellEdit, getOleSheetGrid } from 'pptx-viewer-core';
-	import { buildOleContentUpdatePatch } from 'ooxml-ui/pptx';
-	import { onDestroy } from 'svelte';
+	import type { OleSheetGrid } from 'pptx-viewer-core';
 
 	import { useTranslator } from '../../../i18n/context';
-	import type { EditorState } from '../../editor/editor-state.svelte';
 
 	const {
-		editor,
-		el,
-		onerror,
+		grid,
+		onedit,
 	}: {
-		editor: EditorState;
-		el: OlePptxElement;
-		onerror: () => void;
+		grid: OleSheetGrid | undefined;
+		onedit: (row: number, col: number, value: string) => void;
 	} = $props();
 	const t = useTranslator();
-
-	let grid = $state<OleSheetGrid | undefined>(undefined);
-	let loading = $state(true);
-
-	// `handleCellBlur` below settles after its own re-encode await, which can
-	// outlive the component if it is destroyed first. Guard the post-await
-	// state writes with this so a late resolution never writes into a
-	// destroyed component.
-	let alive = true;
-	onDestroy(() => {
-		alive = false;
-	});
-
-	$effect(() => {
-		let cancelled = false;
-		loading = true;
-		void (async (): Promise<void> => {
-			const value = await getOleSheetGrid(el);
-			if (!cancelled) {
-				grid = value;
-				loading = false;
-			}
-		})();
-		return () => {
-			cancelled = true;
-		};
-	});
-
-	async function handleCellBlur(row: number, col: number, value: string, previous: string): Promise<void> {
-		if (value === previous) {
-			return;
-		}
-		try {
-			const updated = await applyOleSheetCellEdit(el, { row, col, value });
-			if (updated.oleContentDirty) {
-				editor.applyElementPatch(el.id, buildOleContentUpdatePatch(updated) as Partial<PptxElement>);
-			}
-			const refreshed = await getOleSheetGrid(updated);
-			if (alive) {
-				grid = refreshed;
-			}
-		} catch {
-			if (alive) {
-				onerror();
-			}
-		}
-	}
 </script>
 
-{#if loading}
-	<p class="hint">{t('pptx.ole.editDialog.loading')}</p>
-{:else if !grid || grid.rows.length === 0}
+{#if !grid || grid.rows.length === 0}
 	<p class="hint">{t('pptx.ole.editDialog.emptySheet')}</p>
 {:else}
 	<div class="grid-wrap">
@@ -93,8 +32,7 @@
 									type="text"
 									value={cell.value}
 									aria-label={t('pptx.ole.editDialog.cellEditLabel')}
-									onblur={(event) =>
-										void handleCellBlur(rowIndex, colIndex, event.currentTarget.value, cell.value)}
+									onblur={(event) => onedit(rowIndex, colIndex, event.currentTarget.value)}
 								/>
 							</td>
 						{/each}

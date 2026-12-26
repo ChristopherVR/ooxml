@@ -118,6 +118,44 @@ test.describe('OLE embedded object content editing', () => {
 		);
 	});
 
+	test('says that the editor did not load, and loads it when the dialog opens again', async ({
+		page,
+	}) => {
+		await loadDeck(page, OLE_EDITABLE_FIXTURE);
+		await selectElement(page, oleObject(page, 0));
+		await expect(inspector(page)).toBeVisible();
+
+		// The codecs download when the dialog opens; without a network they cannot.
+		const isScript = (url: URL) => /\.(?:m?js|ts)$/u.test(url.pathname);
+		await page.route(isScript, (route) => route.abort());
+		const dialog = await openEditContentDialog(page);
+		await expect(dialog.getByRole('alert')).toHaveText(/could not be loaded/iu);
+		await expect(dialog.locator('table input')).toHaveCount(0);
+		await page.unroute(isScript);
+		await page.keyboard.press('Escape');
+		await expect(dialog).toBeHidden();
+
+		const reopened = await openEditContentDialog(page);
+		await expect(reopened.locator('table input').nth(1)).toHaveValue('42');
+		await expect(reopened.getByRole('alert')).toBeHidden();
+	});
+
+	test('keeps what is typed in the next cell while the first is saved', async ({ page }) => {
+		await loadDeck(page, OLE_EDITABLE_FIXTURE);
+		await selectElement(page, oleObject(page, 0));
+		await expect(inspector(page)).toBeVisible();
+		const dialog = await openEditContentDialog(page);
+		const cells = dialog.locator('table input');
+		await expect(cells.nth(1)).toHaveValue('42');
+		await cells.first().fill('Income');
+		await cells.nth(1).focus();
+		await page.keyboard.press('ControlOrMeta+A');
+		await page.keyboard.type('4321', { delay: 150 });
+		await expect(cells.nth(1)).toBeFocused();
+		await expect(cells.nth(1)).toHaveValue('4321');
+		await expect(cells.first()).toHaveValue('Income');
+	});
+
 	test('a non-editable payload (packaged file) still offers Replace File', async ({ page }) => {
 		await loadDeck(page, OLE_EDITABLE_FIXTURE);
 

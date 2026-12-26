@@ -1,81 +1,22 @@
 <script lang="ts">
 	/**
-	 * OleEditorDialogDocumentTab: the "document" content tab of `OleEditorDialog`,
-	 * mirroring React's `OleDocumentEditor` in `OleEditorDialogTabs.tsx`. Loads
-	 * the Word-payload paragraph list on mount, and commits each paragraph's edit
-	 * on blur through core's `applyOleDocumentParagraphEdit` + the same
-	 * `editor.applyElementPatch` path every other inspector field uses.
+	 * The "document" content tab of `OleEditorDialog`, mirroring React's `OleDocumentEditor`.
+	 * It reports every blur: the shared controller, which `OleEditorDialog` owns, reads and writes
+	 * the content and sees whether anything changed.
 	 */
-	import type { OlePptxElement, PptxElement } from 'pptx-viewer-core';
-	import { applyOleDocumentParagraphEdit, getOleDocumentParagraphs } from 'pptx-viewer-core';
-	import { buildOleContentUpdatePatch } from 'ooxml-ui/pptx';
-	import { onDestroy } from 'svelte';
-
 	import { useTranslator } from '../../../i18n/context';
-	import type { EditorState } from '../../editor/editor-state.svelte';
 
 	const {
-		editor,
-		el,
-		onerror,
+		paragraphs,
+		onedit,
 	}: {
-		editor: EditorState;
-		el: OlePptxElement;
-		onerror: () => void;
+		paragraphs: string[] | undefined;
+		onedit: (index: number, text: string) => void;
 	} = $props();
 	const t = useTranslator();
-
-	let paragraphs = $state<string[] | undefined>(undefined);
-	let loading = $state(true);
-
-	// `handleParagraphBlur` below settles after its own re-encode await, which
-	// can outlive the component if it is destroyed first. Guard the
-	// post-await state writes with this so a late resolution never writes
-	// into a destroyed component.
-	let alive = true;
-	onDestroy(() => {
-		alive = false;
-	});
-
-	$effect(() => {
-		let cancelled = false;
-		loading = true;
-		void (async (): Promise<void> => {
-			const value = await getOleDocumentParagraphs(el);
-			if (!cancelled) {
-				paragraphs = value;
-				loading = false;
-			}
-		})();
-		return () => {
-			cancelled = true;
-		};
-	});
-
-	async function handleParagraphBlur(index: number, text: string, previous: string): Promise<void> {
-		if (text === previous) {
-			return;
-		}
-		try {
-			const updated = await applyOleDocumentParagraphEdit(el, index, text);
-			if (updated.oleContentDirty) {
-				editor.applyElementPatch(el.id, buildOleContentUpdatePatch(updated) as Partial<PptxElement>);
-			}
-			const refreshed = await getOleDocumentParagraphs(updated);
-			if (alive) {
-				paragraphs = refreshed;
-			}
-		} catch {
-			if (alive) {
-				onerror();
-			}
-		}
-	}
 </script>
 
-{#if loading}
-	<p class="hint">{t('pptx.ole.editDialog.loading')}</p>
-{:else if !paragraphs || paragraphs.length === 0}
+{#if !paragraphs || paragraphs.length === 0}
 	<p class="hint">{t('pptx.ole.editDialog.emptyDocument')}</p>
 {:else}
 	<div class="paragraphs">
@@ -83,7 +24,7 @@
 			<textarea
 				rows="2"
 				value={paragraph}
-				onblur={(event) => void handleParagraphBlur(index, event.currentTarget.value, paragraph)}
+				onblur={(event) => onedit(index, event.currentTarget.value)}
 			></textarea>
 		{/each}
 	</div>

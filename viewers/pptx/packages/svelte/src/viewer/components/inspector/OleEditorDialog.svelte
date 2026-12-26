@@ -12,18 +12,23 @@
 	 *
 	 * Replace File is always offered regardless of payload kind and lives here
 	 * (not in a tab) since it applies to every kind, including an unsupported
-	 * one. Every edit commits through core's `ole-edit-api.ts` and the same
+	 * one. The shared `createOleContentController` loads the codecs when the
+	 * dialog opens and writes each edit back, through the same
 	 * `editor.applyElementPatch` path every other inspector field uses, so
 	 * undo/history/collaboration sync works exactly like a typed-field edit.
 	 */
 	import DialogFooter from '../DialogFooter.svelte';
 	import type { OlePptxElement, PptxElement } from 'pptx-viewer-core';
-	import { replaceOleFile } from 'pptx-viewer-core';
-	import { buildOleContentUpdatePatch, buildOleEditDialogDescriptor } from 'ooxml-ui/pptx';
+	import {
+		activateModalFocus,
+		buildOleEditDialogDescriptor,
+		createOleContentController,
+	} from 'ooxml-ui/pptx';
 	import { onDestroy } from 'svelte';
 
 	import { useTranslator } from '../../../i18n/context';
 	import type { EditorState } from '../../editor/editor-state.svelte';
+	import { controllerState } from '../../state/controller-state';
 	import OleEditorDialogDeckTab from './OleEditorDialogDeckTab.svelte';
 	import OleEditorDialogDocumentTab from './OleEditorDialogDocumentTab.svelte';
 	import OleEditorDialogSheetTab from './OleEditorDialogSheetTab.svelte';
@@ -42,38 +47,26 @@
 	const t = useTranslator();
 
 	let fileInputEl = $state<HTMLInputElement | null>(null);
-	let saveError = $state(false);
 
-	// `handleReplaceFile` below settles after its own await, which can outlive
-	// the component if it is destroyed first. Guard the post-await state
-	// writes with this so a late resolution never writes into a destroyed
-	// component.
-	let alive = true;
-	onDestroy(() => {
-		alive = false;
+	const controller = createOleContentController();
+	const view = controllerState(controller);
+	const shown = $derived(view.current.content);
+
+	$effect(() => {
+		const { id } = el;
+		if (open) {
+			controller.open(el, (patch) => editor.applyElementPatch(id, patch as Partial<PptxElement>));
+		} else {
+			controller.close();
+		}
 	});
+	onDestroy(() => controller.close());
 
 	const descriptor = $derived(buildOleEditDialogDescriptor(el));
 
-	function commit(updated: OlePptxElement): void {
-		if (!updated.oleContentDirty) {
-			return;
-		}
-		editor.applyElementPatch(el.id, buildOleContentUpdatePatch(updated) as Partial<PptxElement>);
-	}
-
 	async function handleReplaceFile(file: File): Promise<void> {
-		try {
-			const bytes = new Uint8Array(await file.arrayBuffer());
-			const updated = await replaceOleFile(el, bytes, file.name);
-			commit(updated);
-			if (alive) {
-				onclose();
-			}
-		} catch {
-			if (alive) {
-				saveError = true;
-			}
+		if (await controller.replaceFile(file)) {
+			onclose();
 		}
 	}
 
@@ -86,11 +79,9 @@
 		input.value = '';
 	}
 
-	function onKeydown(event: KeyboardEvent): void {
-		event.stopPropagation();
-		if (event.key === 'Escape') {
-			onclose();
-		}
+	/** Focus goes in and stays in, Escape closes, and focus returns to the opener. */
+	function modalFocus(node: HTMLElement): { destroy(): void } {
+		return { destroy: activateModalFocus(node, { onEscape: () => onclose() }) };
 	}
 
 	function onBackdropClick(event: MouseEvent): void {
@@ -102,27 +93,32 @@
 
 {#if open}
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-	<div class="backdrop" onclick={onBackdropClick} onkeydown={onKeydown} role="presentation">
+	<div class="backdrop" onclick={onBackdropClick} onkeydown={(event) => event.stopPropagation()} role="presentation">
 		<!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
-		<section role="dialog" tabindex="-1" aria-modal="true" aria-label={t(descriptor.titleKey)}>
+		<section use:modalFocus role="dialog" tabindex="-1" aria-modal="true" aria-label={t(descriptor.titleKey)}>
 			<header>
 				<h2>{t(descriptor.titleKey)}</h2>
 				<button type="button" class="close" aria-label={t('pptx.settings.close')} onclick={onclose}>&times;</button>
 			</header>
 
 			<div class="content">
-				{#if saveError}
-					<p class="error">{t('pptx.ole.editDialog.saveError')}</p>
+				{#if descriptor.contentTab && view.current.loading}
+					<p class="unsupported">{t('pptx.ole.editDialog.loading')}</p>
 				{/if}
-				{#if descriptor.contentTab?.kind === 'sheet'}
-					<OleEditorDialogSheetTab {editor} {el} onerror={() => (saveError = true)} />
-				{:else if descriptor.contentTab?.kind === 'document'}
-					<OleEditorDialogDocumentTab {editor} {el} onerror={() => (saveError = true)} />
-				{:else if descriptor.contentTab?.kind === 'deck'}
-					<OleEditorDialogDeckTab {editor} {el} onerror={() => (saveError = true)} />
-				{:else}
-					<p class="unsupported">{t('pptx.ole.editDialog.unsupported')}</p>
+				{#if view.current.errorKey}
+					<p class="error" role="alert">{t(view.current.errorKey)}</p>
 				{/if}
+				{#key shown?.revision}
+					{#if shown?.kind === 'sheet'}
+						<OleEditorDialogSheetTab grid={shown.grid} onedit={controller.editCell} />
+					{:else if shown?.kind === 'document'}
+						<OleEditorDialogDocumentTab paragraphs={shown.paragraphs} onedit={controller.editParagraph} />
+					{:else if shown?.kind === 'deck'}
+						<OleEditorDialogDeckTab slides={shown.slides} onedit={controller.editSlideText} />
+					{:else if !descriptor.contentTab}
+						<p class="unsupported">{t('pptx.ole.editDialog.unsupported')}</p>
+					{/if}
+				{/key}
 			</div>
 
 			<footer>

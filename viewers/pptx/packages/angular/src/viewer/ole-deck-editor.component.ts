@@ -42,7 +42,7 @@ export interface OleDeckElementEdit {
 								<input
 									type="text"
 									[value]="element.text"
-									(blur)="onBlur(slide.index, element.elementId, element.text, $event)"
+									(blur)="onBlur(slide.index, element.elementId, $event)"
 								/>
 							}
 						}
@@ -94,13 +94,11 @@ export class OleDeckEditorComponent {
 	/** Slides to render; `undefined` while still loading. */
 	readonly slides = input<OleNestedDeckSlideDetail[] | undefined>(undefined);
 
-	/** Fired when a text-bearing shape's committed text differs from what was loaded. */
+	/** Fired on every blur; the controller sees whether the text changed. */
 	readonly deckElementEdit = output<OleDeckElementEdit>();
 
-	protected onBlur(slideIndex: number, elementId: string, original: string, event: Event): void {
-		const value = (event.target as HTMLInputElement).value;
-		if (value !== original) {
-			this.deckElementEdit.emit({ slideIndex, elementId, text: value });
-		}
+	protected onBlur(slideIndex: number, elementId: string, event: Event): void {
+		const { value } = event.target as HTMLInputElement;
+		this.deckElementEdit.emit({ slideIndex, elementId, text: value });
 	}
 }

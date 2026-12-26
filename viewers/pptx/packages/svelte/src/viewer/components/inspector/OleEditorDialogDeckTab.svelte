@@ -1,88 +1,25 @@
 <script lang="ts">
 	/**
-	 * OleEditorDialogDeckTab: the "deck" content tab of `OleEditorDialog`,
-	 * mirroring React's `OleDeckEditor` in `OleEditorDialogTabs.tsx`. Loads
-	 * every slide's full text-element inventory on mount (every text-bearing
-	 * shape, not just a "title" slot; see `ole-nested-deck-editor.ts`), and
-	 * commits each shape's edit on blur through core's
-	 * `applyOleNestedDeckElementTextEdit` + the same `editor.applyElementPatch`
-	 * path every other inspector field uses.
+	 * The "deck" content tab of `OleEditorDialog`, mirroring React's `OleDeckEditor`: every
+	 * text-bearing shape of every slide, not just a "title" slot.
+	 * It reports every blur: the shared controller, which `OleEditorDialog` owns, reads and writes
+	 * the content and sees whether anything changed.
 	 */
-	import type { OleNestedDeckSlideDetail, OlePptxElement, PptxElement } from 'pptx-viewer-core';
-	import { applyOleNestedDeckElementTextEdit, getOleNestedDeckDetail } from 'pptx-viewer-core';
-	import { buildOleContentUpdatePatch } from 'ooxml-ui/pptx';
-	import { onDestroy } from 'svelte';
+	import type { OleNestedDeckSlideDetail } from 'pptx-viewer-core';
 
 	import { useTranslator } from '../../../i18n/context';
-	import type { EditorState } from '../../editor/editor-state.svelte';
 
 	const {
-		editor,
-		el,
-		onerror,
+		slides,
+		onedit,
 	}: {
-		editor: EditorState;
-		el: OlePptxElement;
-		onerror: () => void;
+		slides: OleNestedDeckSlideDetail[] | undefined;
+		onedit: (slideIndex: number, elementId: string, text: string) => void;
 	} = $props();
 	const t = useTranslator();
-
-	let slides = $state<OleNestedDeckSlideDetail[] | undefined>(undefined);
-	let loading = $state(true);
-
-	// `handleElementBlur` below settles after its own full deck save/load
-	// round-trip await, which can outlive the component if it is destroyed
-	// first. Guard the post-await state writes with this so a late
-	// resolution never writes into a destroyed component.
-	let alive = true;
-	onDestroy(() => {
-		alive = false;
-	});
-
-	$effect(() => {
-		let cancelled = false;
-		loading = true;
-		void (async (): Promise<void> => {
-			const value = await getOleNestedDeckDetail(el);
-			if (!cancelled) {
-				slides = value;
-				loading = false;
-			}
-		})();
-		return () => {
-			cancelled = true;
-		};
-	});
-
-	async function handleElementBlur(
-		slideIndex: number,
-		elementId: string,
-		text: string,
-		previous: string,
-	): Promise<void> {
-		if (text === previous) {
-			return;
-		}
-		try {
-			const updated = await applyOleNestedDeckElementTextEdit(el, slideIndex, elementId, text);
-			if (updated.oleContentDirty) {
-				editor.applyElementPatch(el.id, buildOleContentUpdatePatch(updated) as Partial<PptxElement>);
-			}
-			const refreshed = await getOleNestedDeckDetail(updated);
-			if (alive) {
-				slides = refreshed;
-			}
-		} catch {
-			if (alive) {
-				onerror();
-			}
-		}
-	}
 </script>
 
-{#if loading}
-	<p class="hint">{t('pptx.ole.editDialog.loading')}</p>
-{:else if !slides || slides.length === 0}
+{#if !slides || slides.length === 0}
 	<p class="hint">{t('pptx.ole.editDialog.deckEmpty')}</p>
 {:else}
 	<div class="slides">
@@ -97,12 +34,7 @@
 							type="text"
 							value={element.text}
 							onblur={(event) =>
-								void handleElementBlur(
-									slide.index,
-									element.elementId,
-									event.currentTarget.value,
-									element.text,
-								)}
+								onedit(slide.index, element.elementId, event.currentTarget.value)}
 						/>
 					{/each}
 				{/if}

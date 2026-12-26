@@ -1,5 +1,5 @@
-import { buildOleContentUpdatePatch, buildOleEditDialogDescriptor } from 'ooxml-ui/pptx';
-import type { OleNestedDeckSlideDetail, OlePptxElement, OleSheetGrid } from 'pptx-viewer-core';
+import { buildOleEditDialogDescriptor, createOleContentController } from 'ooxml-ui/pptx';
+import type { OlePptxElement } from 'pptx-viewer-core';
 
 import type { Translator } from '../../i18n';
 import { createEl } from '../../render';
@@ -27,8 +27,8 @@ export interface OleEditorDialogDeps {
  * `OleEditorDialog.tsx`, built directly on this binding's DOM idioms rather
  * than a component tree.
  *
- * Every edit commits through the same core `ole-edit-api.ts` functions every
- * other binding calls, and through `deps.onUpdateElement`
+ * The shared `createOleContentController` loads the codecs when the dialog
+ * opens and writes each edit back, through `deps.onUpdateElement`
  * (`InspectorHandlers.setOleContent`), the same patch mechanism every other
  * inspector field already uses, so undo/history/collaboration sync works
  * exactly like a typed-field edit.
@@ -48,141 +48,41 @@ export function openOleEditorDialog(
 	);
 	shell.dialog.classList.add('pptxv-ole-edit-dialog');
 
-	// The element mutates across edits (each commit returns a NEW object with
-	// refreshed `oleEmbeddedData`); subsequent edits must read from the latest
-	// one, not the stale snapshot the dialog opened with.
-	let current = element;
-
-	const commit = (updated: OlePptxElement): void => {
-		current = updated;
-		if (updated.oleContentDirty) {
-			deps.onUpdateElement(buildOleContentUpdatePatch(updated));
-		}
-	};
-
 	const loading = createEl(doc, 'p', 'pptxv-ole-edit-loading');
 	loading.textContent = t('pptx.ole.editDialog.loading');
 	const error = createEl(doc, 'p', 'pptxv-ole-edit-error');
-	error.hidden = true;
+	error.setAttribute('role', 'alert');
 	const content = createEl(doc, 'div', 'pptxv-ole-edit-content');
 	shell.body.append(loading, error, content);
 
-	/** The codecs download with the first use; after a failure the next use asks for them again. */
-	const contentTools = async (): Promise<typeof import('./ole-content-tools')> => {
-		error.textContent = t('pptx.common.loadFailed');
-		const tools = await import('./ole-content-tools');
-		error.textContent = t('pptx.ole.editDialog.saveError');
-		return tools;
-	};
-
-	// The per-cell/paragraph/element handlers below settle after their own
-	// awaits (a re-encode or a full deck save/load round-trip), which can
-	// outlive the dialog if it is closed first. Guard every post-await DOM
-	// write with this so a late resolution never repopulates a dialog that is
-	// no longer attached to the document.
-	const isOpen = (): boolean => shell.dialog.isConnected;
-
-	const showError = (): void => {
-		if (isOpen()) {
-			error.hidden = false;
-		}
-	};
-
-	const renderSheet = (grid: OleSheetGrid | undefined): void => {
-		if (!isOpen()) {
+	const controller = createOleContentController();
+	let revision: number | undefined;
+	const render = (): void => {
+		const state = controller.getSnapshot();
+		loading.hidden = !state.loading;
+		error.hidden = !state.errorKey;
+		error.textContent = state.errorKey ? t(state.errorKey) : '';
+		const shown = state.content;
+		if (!shown || shown.revision === revision) {
 			return;
 		}
+		revision = shown.revision;
 		content.replaceChildren(
-			renderOleSheetGrid(doc, t, grid, (row, col, value) => {
-				void (async () => {
-					try {
-						const { applyOleSheetCellEdit, getOleSheetGrid } = await contentTools();
-						const updated = await applyOleSheetCellEdit(current, { row, col, value });
-						commit(updated);
-						const refreshed = await getOleSheetGrid(updated);
-						renderSheet(refreshed);
-					} catch {
-						showError();
-					}
-				})();
-			}),
+			shown.kind === 'sheet'
+				? renderOleSheetGrid(doc, t, shown.grid, controller.editCell)
+				: shown.kind === 'document'
+					? renderOleDocumentEditor(doc, t, shown.paragraphs, controller.editParagraph)
+					: renderOleDeckEditor(doc, t, shown.slides, controller.editSlideText),
 		);
 	};
-
-	const renderDocument = (paragraphs: string[] | undefined): void => {
-		if (!isOpen()) {
-			return;
-		}
-		content.replaceChildren(
-			renderOleDocumentEditor(doc, t, paragraphs, (index, text) => {
-				void (async () => {
-					try {
-						const { applyOleDocumentParagraphEdit, getOleDocumentParagraphs } =
-							await contentTools();
-						const updated = await applyOleDocumentParagraphEdit(current, index, text);
-						commit(updated);
-						const refreshed = await getOleDocumentParagraphs(updated);
-						renderDocument(refreshed);
-					} catch {
-						showError();
-					}
-				})();
-			}),
-		);
-	};
-
-	const renderDeck = (slides: OleNestedDeckSlideDetail[] | undefined): void => {
-		if (!isOpen()) {
-			return;
-		}
-		content.replaceChildren(
-			renderOleDeckEditor(doc, t, slides, (slideIndex, elementId, text) => {
-				void (async () => {
-					try {
-						const { applyOleNestedDeckElementTextEdit, getOleNestedDeckDetail } =
-							await contentTools();
-						const updated = await applyOleNestedDeckElementTextEdit(
-							current,
-							slideIndex,
-							elementId,
-							text,
-						);
-						commit(updated);
-						const refreshed = await getOleNestedDeckDetail(updated);
-						renderDeck(refreshed);
-					} catch {
-						showError();
-					}
-				})();
-			}),
-		);
-	};
-
-	const showUnsupported = (): void => {
+	controller.subscribe(render);
+	controller.open(element, (patch) => deps.onUpdateElement(patch));
+	render();
+	if (!descriptor.contentTab) {
 		const message = createEl(doc, 'p', 'pptxv-ole-edit-empty');
 		message.textContent = t('pptx.ole.editDialog.unsupported');
 		content.replaceChildren(message);
-	};
-
-	const load = async (): Promise<void> => {
-		const kind = descriptor.contentTab?.kind;
-		try {
-			if (kind === 'sheet') {
-				renderSheet(await (await contentTools()).getOleSheetGrid(element));
-			} else if (kind === 'document') {
-				renderDocument(await (await contentTools()).getOleDocumentParagraphs(element));
-			} else if (kind === 'deck') {
-				renderDeck(await (await contentTools()).getOleNestedDeckDetail(element));
-			} else {
-				showUnsupported();
-			}
-		} catch {
-			showError();
-		} finally {
-			loading.hidden = true;
-		}
-	};
-	void load();
+	}
 
 	const fileInput = doc.createElement('input');
 	fileInput.type = 'file';
@@ -193,17 +93,11 @@ export function openOleEditorDialog(
 		if (!file) {
 			return;
 		}
-		void (async () => {
-			try {
-				const buffer = new Uint8Array(await file.arrayBuffer());
-				const { replaceOleFile } = await contentTools();
-				const updated = await replaceOleFile(current, buffer, file.name);
-				commit(updated);
+		void controller.replaceFile(file).then((replaced) => {
+			if (replaced) {
 				shell.close();
-			} catch {
-				showError();
 			}
-		})();
+		});
 	});
 	shell.footer.appendChild(fileInput);
 	appendDialogActions(doc, shell.footer, [
