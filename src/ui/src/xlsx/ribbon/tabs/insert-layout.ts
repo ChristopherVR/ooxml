@@ -265,6 +265,7 @@ export function pageLayoutTab(): RibbonTab {
 				label: 'Sheet Options',
 				launcher: 'page.setup',
 				controls: [
+					{ kind: 'toggle', command: 'page.sheet-right-to-left', size: 'large' },
 					{
 						kind: 'stack',
 						controls: [

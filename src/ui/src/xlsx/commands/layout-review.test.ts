@@ -57,6 +57,26 @@ describe('page layout commands', () => {
 	});
 });
 
+describe('Sheet Right-to-Left', () => {
+	it('turns the sheet, undoes and survives a save', async () => {
+		const ctx = setup(['One', 'Two']);
+		const sheet = () => ctx.workbook()!.sheets[0]!;
+		const command = ctx.commands.get('page.sheet-right-to-left')!;
+		expect(command.checked?.(ctx)).toBe(false);
+		await ctx.commands.run('page.sheet-right-to-left');
+		expect(sheet().view.rightToLeft).toBe(true);
+		expect(ctx.workbook()!.sheets[1]!.view.rightToLeft).toBe(false);
+		expect(command.checked?.(ctx)).toBe(true);
+		const saved = await loadXlsx(await saveXlsx(ctx.workbook()!));
+		expect(saved.sheets.map(({ view }) => view.rightToLeft)).toEqual([true, false]);
+		ctx.session()!.undo();
+		expect(sheet().view.rightToLeft).toBe(false);
+		ctx.session()!.redo();
+		await ctx.commands.run('page.sheet-right-to-left');
+		expect(sheet().view.rightToLeft).toBe(false);
+	});
+});
+
 describe('review and view commands', () => {
 	it('walks comments, deletes them and protects the sheet', async () => {
 		const ctx = setup();

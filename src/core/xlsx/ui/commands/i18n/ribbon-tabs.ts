@@ -657,6 +657,14 @@ export const RIBBON_TAB_STRINGS: Translations = {
 		'シートのオプション',
 		'시트 옵션',
 	],
+	'Sheet Right-to-Left': [
+		'Feuille de droite à gauche',
+		'Blatt von rechts nach links',
+		'Hoja de derecha a izquierda',
+		'从右到左显示工作表',
+		'シートを右から左へ表示',
+		'시트를 오른쪽에서 왼쪽으로',
+	],
 	'View Gridlines': [
 		'Afficher le quadrillage',
 		'Gitternetzlinien anzeigen',

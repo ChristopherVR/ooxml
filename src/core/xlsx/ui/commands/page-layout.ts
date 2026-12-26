@@ -1,5 +1,5 @@
 // Page Layout tab: workbook themes (themes, colours, fonts, effects), margins, orientation, paper size,
-// print area, the Page Setup dialog and the Sheet Options (gridlines and headings, view and print).
+// print area, the Page Setup dialog and the Sheet Options (direction, gridlines and headings, view and print).
 import {
 	findThemeColorPreset,
 	findThemeFontPreset,
@@ -219,6 +219,17 @@ export function pageLayoutCommands(): Command[] {
 				const t = target(ctx);
 				if (t)
 					viewEditsOf(ctx)?.setSheetView(t.sheet, { showHeaders: !activeView(ctx)?.showHeaders });
+			},
+		}),
+		viewing({
+			id: 'page.sheet-right-to-left',
+			label: 'Sheet Right-to-Left',
+			icon: icon('sheetRightToLeft'),
+			checked: (ctx) => !!activeView(ctx)?.rightToLeft,
+			run: (ctx) => {
+				const t = target(ctx);
+				if (t)
+					viewEditsOf(ctx)?.setSheetView(t.sheet, { rightToLeft: !activeView(ctx)?.rightToLeft });
 			},
 		}),
 		...(['gridLines', 'headings'] as const).map((name) =>

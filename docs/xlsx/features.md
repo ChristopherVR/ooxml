@@ -48,6 +48,7 @@ Both tabs include Arrange. Artistic effects and background removal authoring rem
 - Number formats: sections, conditions, colours, dates and times, fractions, scientific, text. A General number that does not fit its column drops decimals or switches to scientific notation, and other numbers show `###`, measured with the browser's fonts.
 - Row heights follow wrapped or enlarged text after an edit unless the row has a custom height.
 - Merged cells, column widths and row heights, hidden rows and columns, frozen panes, zoom, gridlines.
+- Right-to-left sheets (Page Layout > Sheet Right-to-Left): column A and the row headings are at the right edge, on screen, in Page Layout view, in print and in the PDF. Arrow keys move the way they point; Tab and Home follow the columns. The alignment of text in the cells does not change with it, and a cell's own text direction (`readingOrder`) is kept but not shown.
 - Conditional formatting: cell rules, text rules, "A Date Occurring" (today, last 7 days, this month, ...), top and bottom, above average, duplicates, colour scales, data bars, icon sets, with a Rules Manager that edits, reorders and deletes rules.
 - Data validation, with the list drop-down offered in the grid.
 - Comments and threaded replies (shown, edited, resolved and reopened with undo), hyperlinks.

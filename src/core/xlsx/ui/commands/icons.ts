@@ -101,6 +101,8 @@ export const SHEET_ICONS: Readonly<Record<string, string>> = {
 	pageSize: 'M5 2h7l4 4v12H5zM12 2v4h4',
 	printArea: 'M5 7V3h10v4M3 7h14v7h-3M6 14H3V7M6 11h8v6H6z',
 	pageSetup: 'M5 2h7l4 4v12H5zM12 2v4h4M8 10h5M8 13h5',
+	// Row headings at the right and an arrow to the left.
+	sheetRightToLeft: `${GRID}M13 3v14M3 7h14M9.5 12h-5M6.5 10l-2 2 2 2`,
 	gridlines: `${GRID}M3 7.5h14M3 12h14M7.5 3v14M12 3v14`,
 	headings: 'M3 3h14v14H3zM3 7h14M7 3v14M4.5 5h1M9 5h2M5 9v1M5 12v2',
 	function: 'M13 3h-1.5A2.5 2.5 0 0 0 9 5.5V15a2.5 2.5 0 0 1-2.5 2.5H5M6 8h7M12 10l5 5M17 10l-5 5',

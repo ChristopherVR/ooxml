@@ -128,6 +128,21 @@ describe('sharing sheet settings', () => {
 		expect(sheet(a).view.freeze).toEqual(sheet(b).view.freeze);
 	});
 
+	it('turns a sheet right to left for everyone, and back with the undo of who did it', () => {
+		const [a, b] = pair();
+		a.edit.setSheetView(0, { rightToLeft: true });
+		sync(a, b);
+		expect(sheet(b).view.rightToLeft).toBe(true);
+		b.edit.setCellInput(0, 0, 0, 'x');
+		sync(a, b);
+		expect(a.binding.undo()).toBe(true);
+		sync(a, b);
+		for (const p of [a, b]) {
+			expect(sheet(p).view.rightToLeft).toBe(false);
+			expect(getCell(sheet(p), 0, 0)?.value).toBe('x');
+		}
+	});
+
 	it('keeps the start of frozen panes when an older editor writes them without it', () => {
 		const [a, b] = pair();
 		const start = { row: 49, col: 0 };
