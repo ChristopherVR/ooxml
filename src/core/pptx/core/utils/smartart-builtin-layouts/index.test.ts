@@ -88,6 +88,7 @@ describe('swapping to a built-in layout runs the real engine', () => {
 			const entry = listBuiltinSmartArtLayouts().find((layout) => layout.title === title)!;
 			const swapped = applyBuiltinSmartArtLayout(source, entry.id);
 			expect(swapped.layoutDefinition?.uniqueId).toBe(entry.id);
+			expect(swapped.drawingShapes).toEqual([]);
 
 			const bounds = { x: target.x, y: target.y, width: target.width, height: target.height };
 			const cached = textKeyed(decomposeSmartArt(target.smartArtData!, bounds) ?? []);

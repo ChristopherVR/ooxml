@@ -85,6 +85,21 @@ describe('diagram node operations', () => {
 		expect(order(demoteDiagramNode(data(), 'b'))).toEqual(['a<doc', 'b<a', 'b1<b']);
 	});
 
+	it.each([
+		['add after', (d: Data) => addDiagramNodeAfter(d, 'New', 'a', options)],
+		['add before', (d: Data) => addDiagramNodeBefore(d, 'New', 'b', options)],
+		['add below', (d: Data) => addDiagramNodeBelow(d, 'a', 'New', options)],
+		['add above', (d: Data) => addDiagramNodeAbove(d, 'b', 'New', options)],
+		['remove', (d: Data) => removeDiagramNode(d, 'b')],
+		['move', (d: Data) => moveDiagramNode(d, 'b', -1)],
+		['promote', (d: Data) => promoteDiagramNode(d, 'b1')],
+		['demote', (d: Data) => demoteDiagramNode(d, 'b')],
+		['text', (d: Data) => setDiagramNodeText(d, 'a', 'Alpha')],
+	])('%s keeps shapes an earlier edit marked stale marked, and absent ones absent', (_, edit) => {
+		expect(edit({ ...data(), drawingShapes: [] }).drawingShapes).toEqual([]);
+		expect(edit({ ...data(), drawingShapes: undefined }).drawingShapes).toBeUndefined();
+	});
+
 	it('patches the matching drawing shape text in place', () => {
 		const next = setDiagramNodeText(data(), 'a', 'Alpha');
 		expect(next.nodes[0]!.text).toBe('Alpha');

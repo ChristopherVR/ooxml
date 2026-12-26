@@ -1,43 +1,58 @@
 /* oxlint-disable vitest/prefer-importing-vitest-globals -- Playwright owns test and expect */
 import { readFileSync } from 'node:fs';
 
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import JSZip from 'jszip';
 
 import { withNativePictureLayout } from '../../src/core/diagram/test-support/picture-layout';
 import { savePptxViaBackstage } from './save-pptx';
 import { resetTabSession, slideStage, loadDeck } from './support/deck';
 
+/** Opens a gallery deck with a picture layout and selects its diagram, so its text pane shows. */
+async function openPictureLayout(
+	page: Page,
+	layout: string,
+): Promise<{ stage: Locator; lines: Locator }> {
+	const bytes = await withNativePictureLayout(
+		readFileSync(
+			new URL(
+				`../../src/core/pptx/__tests__/fixtures/smartart-gallery/${layout}.pptx`,
+				import.meta.url,
+			),
+		),
+		'ppt',
+		layout,
+	);
+	await resetTabSession(page);
+	await page.goto('/');
+	await page.locator('#file-input').setInputFiles({
+		name: `${layout}.pptx`,
+		mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+		buffer: Buffer.from(bytes),
+	});
+	const stage = slideStage(page);
+	await expect(stage.locator('image')).toHaveCount(3);
+	await stage
+		.locator('[data-pptx-element="true"]')
+		.first()
+		.click({ position: { x: 10, y: 10 } });
+	const lines = page.locator('pptx-ui-smartart-text-pane').locator('input[data-node]');
+	await expect(lines).toHaveCount(3);
+	return { stage, lines };
+}
+
+/** Saves the deck and opens the saved copy. */
+async function reopenSaved(page: Page): Promise<void> {
+	const path = await (await savePptxViaBackstage(page)).path();
+	if (!path) throw new Error('Saved deck download missing');
+	await loadDeck(page, path);
+}
+
 for (const layout of ['picture-accent-list--flat3', 'picture-grid--flat3']) {
 	test(`${layout} keeps image fills after caption edit, reflow and save/reopen`, async ({
 		page,
 	}) => {
-		const bytes = await withNativePictureLayout(
-			readFileSync(
-				new URL(
-					`../../src/core/pptx/__tests__/fixtures/smartart-gallery/${layout}.pptx`,
-					import.meta.url,
-				),
-			),
-			'ppt',
-			layout,
-		);
-		await resetTabSession(page);
-		await page.goto('/');
-		await page.locator('#file-input').setInputFiles({
-			name: `${layout}.pptx`,
-			mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-			buffer: Buffer.from(bytes),
-		});
-		const stage = slideStage(page);
-		await expect(stage.locator('image')).toHaveCount(3);
-		await stage
-			.locator('[data-pptx-element="true"]')
-			.first()
-			.click({ position: { x: 10, y: 10 } });
-		const pane = page.locator('pptx-ui-smartart-text-pane');
-		const lines = pane.locator('input[data-node]');
-		await expect(lines).toHaveCount(3);
+		const { stage, lines } = await openPictureLayout(page, layout);
 		await lines.first().fill('Updated picture caption');
 		await lines.first().press('Enter');
 		await expect(lines).toHaveCount(4);
@@ -47,14 +62,29 @@ for (const layout of ['picture-accent-list--flat3', 'picture-grid--flat3']) {
 		await expect(lines).toHaveCount(layout.startsWith('picture-grid') ? 4 : 3);
 		await expect(stage.locator('image')).toHaveCount(3);
 		await expect(stage).toContainText('Updated picture caption');
-		const download = await savePptxViaBackstage(page);
-		const path = await download.path();
-		if (!path) throw new Error('Saved deck download missing');
-		await loadDeck(page, path);
+		await reopenSaved(page);
 		await expect(slideStage(page).locator('image')).toHaveCount(3);
 		await expect(slideStage(page)).toContainText('Updated picture caption');
 	});
 }
+
+// The text pane builds an edit on the previous one before the viewer has laid that one out again.
+// Two keys in one task (a held Enter, or a busy machine) always meet that state.
+test('picture fills survive two text pane edits made before the viewer redraws', async ({
+	page,
+}) => {
+	const { stage, lines } = await openPictureLayout(page, 'picture-accent-list--flat3');
+	await lines.first().evaluate((input) => {
+		for (let press = 0; press < 2; press++)
+			input.dispatchEvent(
+				new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
+			);
+	});
+	await expect(lines).toHaveCount(5);
+	await expect(stage.locator('image')).toHaveCount(3);
+	await reopenSaved(page);
+	await expect(slideStage(page).locator('image')).toHaveCount(3);
+});
 
 test('nonlinear SmartArt picture paint refreshes the mounted image after ordered pixel processing', async ({
 	page,

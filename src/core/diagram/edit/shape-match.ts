@@ -15,12 +15,15 @@ import type { DiagramEditShape } from './types';
  *
  * - If the element previously had drawing shapes (from file load or a prior
  *   reflow), returns an empty array `[]` to signal that a rebuild is needed.
+ *   Shapes an earlier edit already marked (`[]`) stay marked: a text pane makes
+ *   its next edit before the host has rebuilt them, and `undefined` would tell
+ *   the host there is nothing to rebuild, so pictures and shapes would be lost.
  * - If the element never had drawing shapes (`undefined`), returns `undefined`
  *   so the family renderer continues handling display without triggering
  *   a lossy reflow (e.g. polygon-to-chevron downgrade for pyramid layouts).
  */
 export function markDiagramShapesStale<S>(shapes: S[] | undefined): S[] | undefined {
-	return shapes !== undefined && shapes.length > 0 ? [] : undefined;
+	return shapes && [];
 }
 
 /**

@@ -18,6 +18,7 @@ import type { PptxSmartArtData, XmlObject } from '../../types';
 import { resolveSmartArtLayoutCategory } from '../../core/runtime/smartart-layout-category';
 import { parseSmartArtLayoutDefinition } from '../smartart-layout-definition';
 import { loadBuiltinSmartArtLayoutXml } from '../../../../diagram/builtin';
+import { markDiagramShapesStale } from '../../../../diagram/edit/shape-match';
 
 // The catalogue and the raw definitions are format-neutral (`diagram/builtin`); this module adds
 // the parse into the pptx layout-definition model.
@@ -80,6 +81,6 @@ export function applyBuiltinSmartArtLayout(data: PptxSmartArtData, id: string): 
 		layoutDirty: true,
 		drawingDirty: true,
 		// Stale shapes are cleared (undefined stays undefined) so the engine rebuilds them.
-		drawingShapes: data.drawingShapes && data.drawingShapes.length > 0 ? [] : undefined,
+		drawingShapes: markDiagramShapesStale(data.drawingShapes),
 	};
 }

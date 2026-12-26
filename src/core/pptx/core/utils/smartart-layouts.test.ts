@@ -379,6 +379,9 @@ describe('switchSmartArtLayout', () => {
 		};
 		const result = switchSmartArtLayout(withShapes, 'cycle');
 		expect(result.drawingShapes).toStrictEqual([]);
+		// A second switch before the rebuild keeps the mark; a diagram without shapes gets none.
+		expect(switchSmartArtLayout(result, 'matrix').drawingShapes).toStrictEqual([]);
+		expect(switchSmartArtLayout(baseData, 'cycle').drawingShapes).toBeUndefined();
 	});
 });
 

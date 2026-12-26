@@ -1,4 +1,5 @@
-import type { PptxSmartArtData, PptxSmartArtDrawingShape, SmartArtLayoutType } from '../types';
+import { markDiagramShapesStale } from '../../../diagram/edit/shape-match';
+import type { PptxSmartArtData, SmartArtLayoutType } from '../types';
 
 /**
  * Supported layout types for the visual layout switcher.
@@ -72,19 +73,9 @@ export function switchSmartArtLayout(
 		// the new layout type. If the element never had drawing shapes (freshly
 		// inserted), leave undefined so the family SVG renderer handles it
 		// without triggering a lossy polygon-to-chevron reflow.
-		drawingShapes: markShapesStale(currentData.drawingShapes),
+		drawingShapes: markDiagramShapesStale(currentData.drawingShapes),
 		// Preserve everything else: nodes, connections, colours, styles, chrome, etc.
 	};
-}
-
-/**
- * Mark drawing shapes as stale (needs rebuild) when they were previously
- * populated, or leave undefined when they never existed.
- */
-function markShapesStale(
-	shapes: PptxSmartArtDrawingShape[] | undefined,
-): PptxSmartArtDrawingShape[] | undefined {
-	return shapes !== undefined && shapes.length > 0 ? [] : undefined;
 }
 
 /**

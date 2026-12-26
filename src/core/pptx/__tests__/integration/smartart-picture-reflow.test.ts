@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { withNativePictureLayout } from '../../../diagram/test-support/picture-layout';
 import { PptxHandler } from '../../core/PptxHandler';
+import { addSmartArtNode, removeSmartArtNode } from '../../core/utils/smartart-editing';
 import { relayoutSmartArt } from '../../core/utils/smartart-relayout';
 
 it.each(['picture-accent-list--flat3', 'picture-grid--flat3'])(
@@ -36,5 +37,34 @@ it.each(['picture-accent-list--flat3', 'picture-grid--flat3'])(
 				(source) => source.fill.crop?.cropLeft === 0.125,
 			),
 		).toBe(true);
+	},
+);
+
+it.each([[[]], [undefined]])(
+	'saves the pictures of an edited diagram whose shapes were not rebuilt (%j)',
+	async (drawingShapes) => {
+		const layout = 'picture-accent-list--flat3';
+		const bytes = await withNativePictureLayout(
+			readFileSync(new URL(`../fixtures/smartart-gallery/${layout}.pptx`, import.meta.url)),
+			'ppt',
+			layout,
+		);
+		const handler = new PptxHandler();
+		const { slides } = await handler.load(bytes);
+		const element = slides[0]!.elements.find((item) => item.type === 'smartArt')!;
+		if (element.type !== 'smartArt') throw new Error('Missing SmartArt');
+		const data = element.smartArtData!;
+		const added = addSmartArtNode(data, '', data.nodes[0]!.id);
+		element.smartArtData = {
+			...removeSmartArtNode(added, added.nodes[1]!.id),
+			drawingShapes,
+		};
+		const again = await new PptxHandler().load(await handler.save(slides));
+		const reopened = again.slides[0]!.elements.find((item) => item.type === 'smartArt');
+		if (reopened?.type !== 'smartArt') throw new Error('Missing reopened SmartArt');
+		const saved = reopened.smartArtData!;
+		expect(saved.nodes).toHaveLength(3);
+		expect(saved.pictureLayoutSource?.pictures).toHaveLength(3);
+		expect(saved.drawingShapes?.filter((shape) => shape.fillImageUrl)).toHaveLength(3);
 	},
 );
