@@ -1,22 +1,12 @@
-import { pickOfficeIcon } from '../form/icon-picker';
 import { canEditDiagram } from './controller';
-import {
-	inspectVisioPicture,
-	VISIO_METADATA_TEXT_LIMIT,
-	VISIO_PICTURE_MAX_BYTES,
-	type VisioShape,
-} from 'ooxml-core/visio';
+import { VISIO_METADATA_TEXT_LIMIT, type VisioShape } from 'ooxml-core/visio';
 import {
 	editErrorMessage,
 	isEditCancellation,
+	loadModule,
 	normalizeVisioHyperlinkAddress,
 	visioChartObjectInsertCommand,
-	visioDocumentObjectInsertCommand,
-	VISIO_DOCUMENT_OBJECT_MAX_BYTES,
 	visioFollowTarget,
-	visioIconInsertCommands,
-	visioPictureInsertCommand,
-	visioSvgRasterSide,
 	visioSelectionIsOnPage,
 } from 'ooxml-core/visio/ui';
 import type { ViewerController, ViewerState } from './controller';
@@ -28,7 +18,6 @@ import { oleObjectShape, openOleObject } from './viewer-ole-object';
 import type { ChartObjectData, ChartTarget, InsertChartDialog } from './viewer-insert-chart';
 import type { ChartEditMode, ChartObjectEditor } from './viewer-chart-editor';
 import { loadVisioChartPainter } from './chart-painter';
-import { normalizeVisioLocale, translateRibbonText } from './ribbon-locale';
 
 type Run = (action: () => Promise<void>, success: string) => void;
 type ChartDialogs = { chart: InsertChartDialog; editor: ChartObjectEditor };
@@ -61,7 +50,7 @@ export class ViewerInsert {
 		this.input.addEventListener('change', () => {
 			const file = this.input.files?.[0];
 			this.input.value = '';
-			if (file) void this.#picture(file);
+			if (file) void this.#file(file);
 		});
 		root.append(this.input);
 		this.link = new InsertDialog(
@@ -122,7 +111,7 @@ export class ViewerInsert {
 		}
 		if (!this.#editable(state)) return;
 		if (item === 'object') {
-			void this.#object();
+			void this.#file('object');
 			return;
 		}
 		if (item === 'picture') {
@@ -130,7 +119,7 @@ export class ViewerInsert {
 			return;
 		}
 		if (item === 'icons') {
-			void this.#icon();
+			void this.#file('icon');
 			return;
 		}
 		if (item === 'chart') {
@@ -286,106 +275,38 @@ export class ViewerInsert {
 			}, message),
 		);
 	}
-	async #icon(): Promise<void> {
-		const { document, pageIndex } = this.controller.state;
+	/** Pictures, icons and documents: the code that reads them loads with the first one. */
+	async #file(item: 'icon' | 'object' | File): Promise<void> {
+		const state = this.controller.state;
+		const page = state.document?.pages[state.pageIndex];
+		if (!page || !this.#editable(state)) return;
+		const token = this.controller.captureCreationToken(page.id);
 		const generation = this.controller.documentGeneration;
-		const page = document?.pages[pageIndex];
-		if (!page || !this.#editable(this.controller.state)) return;
 		try {
-			const icons = await pickOfficeIcon(this.root);
-			const live = this.controller.state;
-			const target = live.document?.pages[live.pageIndex];
-			if (
-				!icons.length ||
-				!target ||
-				target.id !== page.id ||
-				this.controller.documentGeneration !== generation ||
-				!this.#editable(live)
-			)
-				return;
-			const token = this.controller.captureCreationToken(target.id);
-			const commands = visioIconInsertCommands(target, icons);
-			this.run(() => this.controller.applyCreationEdits(commands, token), 'Inserted icons.');
-		} catch {
-			this.announce('Could not insert the icon.');
-		}
-	}
-
-	async #object(): Promise<void> {
-		const state = this.controller.state;
-		const page = state.document?.pages[state.pageIndex];
-		if (!page || !this.#editable(state)) return;
-		const token = this.controller.captureCreationToken(page.id);
-		const t = (text: string) => translateRibbonText(normalizeVisioLocale(this.locale()), text);
-		try {
-			const { pickLocalModelObject, localObjectIconBytes } =
-				await import('../form/local-model-object');
-			if (!this.root.host.isConnected || state.document !== this.controller.state.document) return;
-			const item = await pickLocalModelObject(
-				this.root,
-				'object',
-				{
-					heading: t('Insert Object'),
-					browse: t('Browse'),
-					close: t('Close'),
-					cancel: t('Cancel'),
-					insert: t('Insert'),
-					error: t('Choose a DOCX, XLSX or PPTX file without macros, up to 16 MiB.'),
-				},
-				VISIO_DOCUMENT_OBJECT_MAX_BYTES,
-			);
-			if (!item || item.kind !== 'object') return;
-			const command = visioDocumentObjectInsertCommand(
+			const { insertFile } = await loadModule(() => import('./viewer-insert-files'));
+			await insertFile(item, {
+				root: this.root,
 				page,
-				item.name,
-				new Uint8Array(item.bytes),
-				localObjectIconBytes(item),
-			);
-			this.run(
-				() => this.controller.applyCreationEdits([command], token),
-				t('Document embedded as an icon.'),
-			);
-		} catch {
-			this.announce(t('The document could not be embedded.'));
-		}
-	}
-
-	/** The PNG desktop Visio shows for an SVG that passed inspection, which refuses active content. */
-	async #drawSvg(svg: Uint8Array, side: number): Promise<Uint8Array> {
-		const { rasterizeSvg } = await import('../picture-svg');
-		for (let size = side; ; size /= 2) {
-			const { png } = await rasterizeSvg(svg, size);
-			if (png.byteLength <= VISIO_PICTURE_MAX_BYTES || size < 256) return png;
-		}
-	}
-	async #picture(file: File): Promise<void> {
-		const state = this.controller.state;
-		const page = state.document?.pages[state.pageIndex];
-		if (!page || !this.#editable(state)) return;
-		if (file.size > VISIO_PICTURE_MAX_BYTES) {
-			this.announce(`${file.name} is larger than the 8 MB picture limit.`);
-			return;
-		}
-		const token = this.controller.captureCreationToken(page.id);
-		let command;
-		try {
-			const bytes = new Uint8Array(await file.arrayBuffer());
-			const info = inspectVisioPicture(bytes);
-			const raster =
-				info.mimeType === 'image/svg+xml'
-					? await this.#drawSvg(bytes, visioSvgRasterSide(page, info))
-					: undefined;
-			command = visioPictureInsertCommand(page, info, bytes, raster);
+				locale: this.locale(),
+				live: () => {
+					const now = this.controller.state;
+					const shown = now.document?.pages[now.pageIndex];
+					return this.root.host.isConnected &&
+						generation === this.controller.documentGeneration &&
+						shown?.id === page.id &&
+						this.#editable(now)
+						? shown
+						: undefined;
+				},
+				insert: (commands, message, shown) => {
+					const at = shown ? this.controller.captureCreationToken(shown.id) : token;
+					this.run(() => this.controller.applyCreationEdits(commands, at), message);
+				},
+				announce: this.announce,
+			});
 		} catch (error) {
-			this.announce(
-				`${file.name} cannot be inserted. ${error instanceof Error ? error.message : 'Unreadable picture.'}`,
-			);
-			return;
+			this.announce(editErrorMessage(error));
 		}
-		this.run(
-			() => this.controller.applyCreationEdits([command], token),
-			`Inserted picture ${file.name}.`,
-		);
 	}
 	async #apply(
 		dialog: InsertDialog,
@@ -488,7 +409,7 @@ export class ViewerInsert {
 			if (!file || !/\.(?:png|jpe?g|gif|svg|bmp|tiff?|emf)$/i.test(file.name)) return;
 			event.preventDefault();
 			event.stopPropagation();
-			void this.#picture(file);
+			void this.#file(file);
 		};
 		viewport.addEventListener('dragover', dragover);
 		viewport.addEventListener('drop', drop);

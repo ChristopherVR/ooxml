@@ -119,7 +119,7 @@ describe.each(CASES)('%s, %s, leaves its group as from Visio 16', (kind, _name, 
 			after.flat().forEach((value, i) => expect(value).toBeCloseTo(before.flat()[i]!, 4));
 		};
 		const { pinX, pinY, angle } = rotation!;
-		const anchor = { x: 0.5, y: 0.5 };
+		const anchor = { x: 0.5, y: 0.5 } as const;
 		const edited = (
 			await editVsdx(bytes, [
 				{ type: 'move-shape', ...at, x: pinX + 1, y: pinY - 1 },
