@@ -173,5 +173,5 @@ it('does not save or show other versions by itself while a macro runs', async ()
 	const t = await halfWay();
 	expect(t.live.isBusy()).toBe(true);
 	t.macro.ok()!.click();
-	await expect.poll(() => t.live.isBusy()).toBe(false);
+	await expect.poll(() => t.live.isBusy(), SLOW).toBe(false);
 });

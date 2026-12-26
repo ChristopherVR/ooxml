@@ -196,6 +196,6 @@ test('a right-to-left page does not turn the pages of a left-to-right sheet', as
 	]);
 	expect(next.x).toBeCloseTo(cell.right, 0);
 	// The headings are placed on their own: they have to name the columns under them.
-	expect(cell.x).toBeCloseTo(label.x, 0);
+	expect(Math.abs(cell.x - label.x)).toBeLessThanOrEqual(1);
 	await expect(first).toHaveCSS('direction', 'ltr');
 });

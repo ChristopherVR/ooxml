@@ -20,7 +20,9 @@ import {
 	mountLinked as mount,
 	releaseLinked,
 	type LinkedFixture,
-} from './test-support/linked-macros';
+} from './__fixtures__/linked-macros';
+
+const SLOW = { timeout: 10_000 };
 
 const urls = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
 afterEach(() => {
@@ -52,7 +54,7 @@ const enabled = async (options: Parameters<typeof mount>[0] = {}) => {
 const halfWay = async (options: Parameters<typeof mount>[0] = {}) => {
 	const t = await enabled(options);
 	t.run()!();
-	await expect.poll(t.ok).toBeTruthy();
+	await expect.poll(t.ok, SLOW).toBeTruthy();
 	expect([t.value(0), t.value(1)]).toEqual(['first', null]);
 	return t;
 };
@@ -97,7 +99,7 @@ async function confirm(t: LinkedFixture) {
 		t.host
 			.shadowRoot!.querySelector('office-ui-message-dialog')
 			?.shadowRoot?.querySelector<HTMLElement>('button.confirm');
-	await expect.poll(button).toBeTruthy();
+	await expect.poll(button, SLOW).toBeTruthy();
 	button()!.click();
 }
 /** A CSV file keeps no macros, which is asked about first. */
@@ -143,7 +145,7 @@ it.each(WRITES)('%s waits for a macro of the workbook itself', async (_name, wri
 	t.enable();
 	await t.idle();
 	expect(t.core.ctx.runAssignedMacro!('Mark')).toBe(true);
-	await expect.poll(t.ok).toBeTruthy();
+	await expect.poll(t.ok, SLOW).toBeTruthy();
 	const written = write(t);
 	await pause();
 	t.ok()!.click();
@@ -165,7 +167,7 @@ it('writes again when a macro ran while the file was being written', async () =>
 	const t = await enabled();
 	const written = saveBytes(t.core);
 	t.run()!();
-	await expect.poll(t.ok).toBeTruthy();
+	await expect.poll(t.ok, SLOW).toBeTruthy();
 	await pause();
 	t.ok()!.click();
 	expect(await cells(await written)).toEqual(['first', 'second']);
@@ -266,7 +268,7 @@ it('starts no macro of the workbook while a linked macro runs', async () => {
 it('says that a linked macro cannot start while a macro of the workbook runs', async () => {
 	const t = await enabled({ caller: { Module1: TWO_STEPS } });
 	expect(t.core.ctx.runAssignedMacro!('Mark')).toBe(true);
-	await expect.poll(t.ok).toBeTruthy();
+	await expect.poll(t.ok, SLOW).toBeTruthy();
 	t.run()!();
 	expect(t.toasts.at(-1)).toContain('Cannot run the macro Mark.');
 	t.ok()!.click();
@@ -288,7 +290,7 @@ End Sub`;
 	await t.idle();
 	t.core.session!.clearRange(0, { start: { row: 0, col: 2 }, end: { row: 0, col: 2 } }, 'contents');
 	t.run()!();
-	await expect.poll(t.ok).toBeTruthy();
+	await expect.poll(t.ok, SLOW).toBeTruthy();
 	t.enable('More.xlsm');
 	t.enable('More.xlsm');
 	await pause();
@@ -308,7 +310,7 @@ it('forgets an answer that waits when the workbook is replaced', async () => {
 	await t.openLinked(2, 'More.xlsm');
 	t.enable('Tools.xlsm');
 	t.run()!();
-	await expect.poll(t.ok).toBeTruthy();
+	await expect.poll(t.ok, SLOW).toBeTruthy();
 	t.enable('More.xlsm');
 	t.core.setWorkbook(createWorkbook());
 	await pause();

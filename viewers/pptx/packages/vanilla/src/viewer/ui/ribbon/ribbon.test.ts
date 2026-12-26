@@ -28,8 +28,8 @@ function fakeActions<T extends object>(): T {
 			if (typeof prop !== 'string') {
 				return undefined;
 			}
-			// Optional data host, not a command: a stub function would read as a comments host.
-			if (prop === 'reviewComments') {
+			// Optional data hosts, not commands: a stub function would read as one of them.
+			if (prop === 'reviewComments' || prop === 'commentRead') {
 				return undefined;
 			}
 			let fn = cache.get(prop);

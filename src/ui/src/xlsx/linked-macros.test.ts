@@ -9,7 +9,7 @@ import {
 	mountLinked as mount,
 	releaseLinked,
 	type LinkedFixture,
-} from './test-support/linked-macros';
+} from './__fixtures__/linked-macros';
 
 afterEach(releaseLinked);
 

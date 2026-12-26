@@ -8,7 +8,7 @@ import * as sandbox from '../../vba/host/index';
 // Loaded before the first test, which would else wait for its transform.
 import '../linked-macros';
 import { VBA_TRUST_EVENTS, type OfficeUiVbaTrustBar } from '../../vba';
-import { shellFixture } from './shell';
+import { shellFixture } from '../test-support/shell';
 
 const cleanup: (() => void)[] = [];
 /** For `afterEach` of the tests that call `mountLinked`. */

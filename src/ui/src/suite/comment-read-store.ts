@@ -8,14 +8,13 @@ import type { CommentReadStore } from '../comments/read-state-store';
 export function createCommentReadStore(name: string): CommentReadStore {
 	let store: Promise<CommentReadStore> | undefined;
 	const load = () =>
-		(store ??= import('../comments/read-state-store').then(
-			(idb) => idb.createCommentReadStore(name),
-			(error: unknown) => {
-				// Offline before the first use: the editor asks again later.
+		(store ??= import('../comments/read-state-store')
+			.then((idb) => idb.createCommentReadStore(name))
+			.catch((error: unknown) => {
+				// Offline before the first use, or no storage: the editor asks again later.
 				store = undefined;
 				throw error;
-			},
-		));
+			}));
 	return {
 		read: async (keys) => (await load()).read(keys),
 		markRead: async (keys) => (await load()).markRead(keys),
