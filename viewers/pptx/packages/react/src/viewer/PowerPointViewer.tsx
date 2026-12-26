@@ -174,6 +174,7 @@ import { usePackageBackedSlides } from './hooks/collaboration/usePackageBackedSl
 import type { RoomLayoutArtworkInput } from './hooks/collaboration/useRoomLayoutArtwork';
 import { useAutosaveCacheMaintenance } from './hooks/useAutosaveCacheMaintenance';
 import { useChartFormatCommands } from './hooks/useChartFormatCommands';
+import { CoachProvider, useCoach } from './hooks/useCoach';
 import { useCommentReadState } from './hooks/useCommentReadState';
 import {
 	type UseCompatibilityToastsStateResult,
@@ -1588,6 +1589,15 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 				[state.isSelectionPaneOpen, state.setIsSelectionPaneOpen],
 			],
 		});
+		const rehearseWithCoach = useCoach({
+			live: liveDocument,
+			rootRef: containerRef,
+			slides,
+			startShow: presentation.enterPresentModeFromBeginning,
+			options: customizationResolved.coach,
+			locale: displayLanguage,
+			translate: t,
+		});
 		const ribbonGalleries = useRibbonGalleryCommands({
 			deckStyle: galleryDeckStyle,
 			recentColors: state.recentColors,
@@ -2533,7 +2543,9 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 																				designer={designer}
 																				activeSlideIndex={activeSlideIndex}
 																			>
-																				{viewerContent}
+																				<CoachProvider value={rehearseWithCoach}>
+																					{viewerContent}
+																				</CoachProvider>
 																			</DesignerProvider>
 																		</CommentReadContext.Provider>
 																	</ChartFormatContext.Provider>

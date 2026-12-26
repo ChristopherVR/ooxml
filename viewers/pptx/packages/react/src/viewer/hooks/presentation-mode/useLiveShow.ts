@@ -16,6 +16,7 @@ export interface UseLiveShowInput {
 	containerRef: React.RefObject<HTMLElement | null>;
 	presentation: UsePresentationModeResult;
 	annotations: UsePresentationAnnotationsResult;
+	endShow: () => void;
 }
 
 /** Keep Slides Updated: tells the live changes of the presentation about the running slide show. */
@@ -41,6 +42,7 @@ export function useLiveShow(input: UseLiveShowInput): void {
 					: shown[presentation.presentationSlideIndex]?.id;
 			},
 			order: () => latest.current.visibleSlideIndexes,
+			end: () => latest.current.endShow(),
 			isMoving: () =>
 				latest.current.presentation.transitionOverlay !== null ||
 				latest.current.annotations.currentStroke !== null,

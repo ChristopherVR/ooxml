@@ -176,6 +176,31 @@ export function usePresentationSetup(input: UsePresentationSetupInput): Presenta
 		popupToolbarEnabled,
 	});
 
+	const leaveFor = (nextMode: ViewerMode): void => {
+		// An audience display mirrors the presenter's screen: Escape, the exit
+		// button and the advance past the end-of-show screen must never drop it
+		// into the editor in front of the room.
+		if (mode === 'present' && nextMode !== 'present' && !mayLeaveSlideShow()) {
+			return;
+		}
+		if (mode === 'present' && nextMode !== 'present') {
+			stopAllPersistentAudio();
+			stopDeckSound();
+			const exitHandler = exitModeHandlerRef.current;
+			if (exitHandler) {
+				exitHandler(nextMode);
+				return;
+			}
+			// No external handler wired (e.g. a headless consumer that never
+			// calls `setExitModeHandler`): fall back to the option's own
+			// non-dialog behavior rather than getting stuck with unresolved
+			// annotations blocking the exit.
+			if (annotations.hasAnyAnnotations && !promptKeepInkAnnotations) {
+				annotations.clearAllAnnotations();
+			}
+		}
+		setMode(nextMode);
+	};
 	const presentation = usePresentationMode({
 		mode,
 		slides,
@@ -187,31 +212,7 @@ export function usePresentationSetup(input: UsePresentationSetupInput): Presenta
 		activeSlideIndex,
 		containerRef,
 		content,
-		onSetMode: (nextMode: ViewerMode) => {
-			// An audience display mirrors the presenter's screen: Escape, the exit
-			// button and the advance past the end-of-show screen must never drop it
-			// into the editor in front of the room.
-			if (mode === 'present' && nextMode !== 'present' && !mayLeaveSlideShow()) {
-				return;
-			}
-			if (mode === 'present' && nextMode !== 'present') {
-				stopAllPersistentAudio();
-				stopDeckSound();
-				const exitHandler = exitModeHandlerRef.current;
-				if (exitHandler) {
-					exitHandler(nextMode);
-					return;
-				}
-				// No external handler wired (e.g. a headless consumer that never
-				// calls `setExitModeHandler`): fall back to the option's own
-				// non-dialog behavior rather than getting stuck with unresolved
-				// annotations blocking the exit.
-				if (annotations.hasAnyAnnotations && !promptKeepInkAnnotations) {
-					annotations.clearAllAnnotations();
-				}
-			}
-			setMode(nextMode);
-		},
+		onSetMode: leaveFor,
 		onSetActiveSlideIndex: setActiveSlideIndex,
 		// `p:sndAc/p:endSnd` ("Stop Previous Sound"): silences whatever transition
 		// sound is currently looping. A one-off sound plays alongside it (it finishes
@@ -259,6 +260,7 @@ export function usePresentationSetup(input: UsePresentationSetupInput): Presenta
 		containerRef,
 		presentation,
 		annotations,
+		endShow: () => leaveFor('edit'),
 	});
 
 	return {

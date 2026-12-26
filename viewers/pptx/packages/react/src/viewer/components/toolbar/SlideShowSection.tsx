@@ -3,6 +3,7 @@ import { SLIDE_SHOW_COMMAND_GROUPS } from 'ooxml-ui/pptx';
 import type { PptxPresentationProperties } from 'pptx-viewer-core';
 import React from 'react';
 
+import { useRehearseWithCoach } from '../../hooks/useCoach';
 import { useToolbarVisibility } from '../../hooks/useToolbarVisibility';
 import { useTranslation } from '../../i18n/use-translation';
 import type { ViewerMode } from '../../types';
@@ -45,13 +46,15 @@ export interface SlideShowSectionProps {
 export function SlideShowSection(p: SlideShowSectionProps): React.ReactElement {
 	const { t } = useTranslation();
 	const { isHidden } = useToolbarVisibility(p.hiddenActions);
-	const actions: Partial<Record<RibbonControlId, () => void>> = {
+	const rehearseWithCoach = useRehearseWithCoach();
+	const actions: Partial<Record<RibbonControlId, (() => void) | undefined>> = {
 		'slideShow.startSlideShow.fromBeginning':
 			p.onPresentFromBeginning ?? (() => p.onSetMode('present')),
 		'slideShow.startSlideShow.fromCurrent': p.onPresent,
 		'slideShow.present.presenterView': p.onEnterPresenterView,
 		'slideShow.startSlideShow.customShow': p.onOpenCustomShows,
 		'slideShow.present.broadcast': p.onOpenBroadcastDialog,
+		'slideShow.setUp.rehearseWithCoach': rehearseWithCoach,
 		'slideShow.setUp.setUpSlideShow': p.onOpenSetUpSlideShow,
 		'slideShow.setUp.hideSlide': p.onToggleHideSlide,
 		'slideShow.setUp.rehearseTimings': p.onEnterRehearsalMode,
@@ -85,7 +88,7 @@ export function SlideShowSection(p: SlideShowSectionProps): React.ReactElement {
 						})}
 				</WebRibbonGroup>
 			))}
-			<WebRibbonGroup label={t('pptx.slideShow.options')} data-ribbon-group="slideShow.options">
+			<WebRibbonGroup label={t('pptx.slideShow.options')} data-ribbon-group='slideShow.options'>
 				<SlideShowOptions
 					presentationProperties={p.presentationProperties}
 					onChange={p.onPresentationPropertiesChange}
