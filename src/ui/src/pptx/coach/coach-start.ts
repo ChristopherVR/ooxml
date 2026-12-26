@@ -11,7 +11,10 @@ import type { CoachText } from './coach-text';
 import type { MicrophoneFailure } from './microphone';
 import type { DeviceSpeech } from './words';
 
-export const COACH_DIALOG_CSS = `${withOfficeThemeCss(legacyThemeBridge(':host > *', '--_pptx-'), ':host')}\n${css}`;
+export const themedCoachStyles = (css: string) =>
+	controlStyles(
+		`${withOfficeThemeCss(legacyThemeBridge(':host > *', '--_pptx-'), ':host')}\n${css}`,
+	);
 
 /** What the person can set before a rehearsal. */
 export interface CoachChoice {
@@ -41,7 +44,7 @@ export interface CoachStartView {
  * `coach-download`, `coach-start` and `coach-close`.
  */
 export class PptxUiCoachStart extends OfficeElement {
-	static override styles = controlStyles(COACH_DIALOG_CSS);
+	static override styles = themedCoachStyles(css);
 	static override properties = { view: { attribute: false } };
 	declare view: CoachStartView | undefined;
 

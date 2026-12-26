@@ -1,11 +1,12 @@
 import { html, nothing } from 'lit';
 import { styleMap } from 'lit/directives/style-map.js';
 
-import { controlStyles, OfficeElement } from '../../base';
+import { OfficeElement } from '../../base';
 import { defineDialog } from '../../dialog/dialog';
 import { defineDialogFooter } from '../../dialog/dialog-footer';
 import { definer } from '../../registry';
-import { COACH_DIALOG_CSS } from './coach-start';
+import css from './coach-dialog.css?raw';
+import { themedCoachStyles } from './coach-start';
 import type { CoachText } from './coach-text';
 import type { ReportSection } from './report-sections';
 
@@ -16,7 +17,7 @@ export interface CoachReportView {
 
 /** The dialog after a rehearsal: `coach-again` and `coach-close`. */
 export class PptxUiCoachReport extends OfficeElement {
-	static override styles = controlStyles(COACH_DIALOG_CSS);
+	static override styles = themedCoachStyles(css);
 	static override properties = { view: { attribute: false } };
 	declare view: CoachReportView | undefined;
 
