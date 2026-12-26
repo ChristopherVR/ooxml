@@ -1,7 +1,7 @@
 import { rangesIntersect } from '../address';
 import { hasFilterCriteria } from '../filter-menu';
 import { removeFilterDatabaseName } from '../filter-rows';
-import type { Workbook, Worksheet } from '../model';
+import type { Table, Workbook, Worksheet } from '../model';
 import { shiftFormulaInBand } from './band-formulas';
 import { assertInsertFits } from './insert-guard';
 import type { AxisShift } from './range-math';
@@ -18,21 +18,19 @@ import {
 import { type Band, shiftSheetContent } from './shift-sheet';
 import { shiftTableReferences } from './shift-table-references';
 
+/** Whether criteria are set in the filter of a table. */
+export const isFilteredTable = (table: Table): boolean =>
+	table.headerRow &&
+	table.columns.some(
+		(column) => column.filter || column.viewCriteria || column.hasOpaqueFilterCriteria,
+	);
+
 /** Whether a cell band is blocked by a worksheet or table filter. */
 export function refusesFilterShift(sheet: Worksheet, shift: AxisShift, band: Band): boolean {
 	// Unlike worksheet AutoFilter, a filtered table only blocks a vertical band that reaches it.
 	if (shift.axis === 'row' && sheet.tables.length) {
 		const zone = bandZone(shift, band);
-		if (
-			sheet.tables.some(
-				(table) =>
-					table.headerRow &&
-					rangesIntersect(table.range, zone) &&
-					table.columns.some(
-						(column) => column.filter || column.viewCriteria || column.hasOpaqueFilterCriteria,
-					),
-			)
-		)
+		if (sheet.tables.some((table) => rangesIntersect(table.range, zone) && isFilteredTable(table)))
 			return true;
 	}
 	const filter = sheet.autoFilter;
@@ -56,12 +54,12 @@ export function refusesFilterShift(sheet: Worksheet, shift: AxisShift, band: Ban
 	return movesHeader && crossesBand(shift, band)(filter.range);
 }
 
+export const FILTERED_RANGE_ERROR =
+	'Cannot shift cells: this would change a filtered range. Remove AutoFilters first.';
+
 /** Enforces Excel's table and AutoFilter restrictions before mutating the sheet. */
 export function assertBandIntact(sheet: Worksheet, shift: AxisShift, band: Band): void {
-	if (refusesFilterShift(sheet, shift, band))
-		throw new Error(
-			'Cannot shift cells: this would change a filtered range. Remove AutoFilters first.',
-		);
+	if (refusesFilterShift(sheet, shift, band)) throw new Error(FILTERED_RANGE_ERROR);
 	if (sheet.tables.some((t) => tableReach(t, shift, band) === 'refused'))
 		throw new Error('Cannot shift cells: a table would be split.');
 }

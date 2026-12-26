@@ -51,6 +51,37 @@ Debug.Print Application.CutCopyMode`,
 	});
 });
 
+describe('Range.Delete with a filter on', () => {
+	/** Ten rows, the filter of B2:D7 hiding rows 4 and 6. */
+	const filtered: TestBookOptions['seed'] = (session) => {
+		session.setRangeValues(
+			0,
+			{ row: 0, col: 0 },
+			Array.from({ length: 12 }, (_v, i) => [i + 1, i === 3 || i === 5 ? 'Hide' : 'Keep', i, i, i]),
+		);
+		session.setAutoFilter(0, { start: { row: 1, col: 1 }, end: { row: 6, col: 3 } });
+		session.filterColumn(0, 1, ['Keep']);
+	};
+
+	// Excel deletes each row once (excel-filter-shift-up-objects.json, `areas-*`).
+	it.each([
+		['C3,C5:C6', [1, 2, 4, 6, 7, 8, 9, 10, 11, 12]],
+		['C5,E5', [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12]],
+		['C9,E3', [1, 2, 4, 5, 6, 7, 8, 10, 11, 12]],
+		['A1:A10,C9,E5', [4, 6, 11, 12]],
+	])('deletes the rows of %s once, as one undo step', async (areas, rows) => {
+		const { result, value, session } = await runInBook(
+			`Range("${areas}").Delete Shift:=xlShiftUp`,
+			{ seed: filtered },
+		);
+		expect(result).toMatchObject({ ok: true });
+		const left = () => Array.from({ length: 12 }, (_v, row) => value(row, 0)).filter(Boolean);
+		expect(left()).toEqual(rows);
+		session.undo();
+		expect(left()).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+	});
+});
+
 describe('Range.Clear and its kin', () => {
 	it('clears whole columns, content and format, in one step', async () => {
 		const { result, value, ws, session } = await runInBook(

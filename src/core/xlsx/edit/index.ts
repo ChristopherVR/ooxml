@@ -23,7 +23,7 @@ export { CUT_MULTIPLE, MULTIPLE_SELECTIONS, areaLayout, pasteAreas } from './cli
 export { resolvePasteOptions } from './paste-options';
 export { currentRegion } from './filter';
 export { mergeWouldDiscard } from './merge';
-export { bandShiftAllowed, bandShiftUnmerges } from './cell-shift';
+export { bandShiftAllowed, bandShiftUnmerges, shiftUpDeletesRows } from './cell-shift';
 export { queryPattern, replaceText } from './find';
 export { findRangeCell, type RangeSearch } from './range-search';
 export { cellInputText, formulaBarText, numberInputText } from './input-text';

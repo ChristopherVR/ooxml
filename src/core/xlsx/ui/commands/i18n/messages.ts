@@ -31,6 +31,15 @@ export const MESSAGE_STRINGS: Translations = {
 		'この操作を行うと、一部の結合セルの結合が解除されます。続行しますか?',
 		'이 작업을 수행하면 병합된 일부 셀의 병합이 해제됩니다. 계속하시겠습니까?',
 	],
+	'A filter is on, so this deletes entire sheet rows, also the cells beside your selection. Rows to delete: {count}. Do you want to continue?':
+		[
+			'Un filtre est actif : cette opération supprime des lignes entières de la feuille, y compris les cellules situées à côté de votre sélection. Lignes à supprimer : {count}. Voulez-vous continuer ?',
+			'Ein Filter ist aktiv. Daher werden ganze Blattzeilen gelöscht, auch die Zellen neben Ihrer Auswahl. Zu löschende Zeilen: {count}. Möchten Sie fortfahren?',
+			'Hay un filtro activo, por lo que se eliminarán filas completas de la hoja, incluidas las celdas situadas junto a la selección. Filas que se eliminarán: {count}. ¿Desea continuar?',
+			'筛选已启用，因此将删除整个工作表行，包括所选内容旁边的单元格。要删除的行数：{count}。是否继续？',
+			'フィルターが適用されているため、選択範囲の横にあるセルも含めて、シートの行全体が削除されます。削除する行数: {count}。続行しますか?',
+			'필터가 적용되어 있으므로 선택 영역 옆의 셀을 포함하여 시트의 전체 행이 삭제됩니다. 삭제할 행 수: {count}. 계속하시겠습니까?',
+		],
 	'No cells were found.': [
 		"Aucune cellule n'a été trouvée.",
 		'Es wurden keine Zellen gefunden.',

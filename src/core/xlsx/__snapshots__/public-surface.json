@@ -509,6 +509,7 @@
 	"shiftMentions",
 	"shiftRange",
 	"shiftSpan",
+	"shiftUpDeletesRows",
 	"slicerConnections",
 	"slicerFiltered",
 	"slicerGeometry",

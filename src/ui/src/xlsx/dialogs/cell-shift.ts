@@ -1,5 +1,5 @@
 // Insert and Delete (Ctrl++ / Ctrl+-): shift cells, or insert / delete entire rows or columns.
-import { bandShiftAllowed, bandShiftUnmerges } from 'ooxml-core/xlsx';
+import { bandShiftAllowed, bandShiftUnmerges, shiftUpDeletesRows } from 'ooxml-core/xlsx';
 import { target } from 'ooxml-core/xlsx/ui';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { radios } from './fields';
@@ -39,19 +39,23 @@ export function openCellShift(
 		submit: async () => {
 			const value = choice.get() as ShiftChoice;
 			const { session, sheet } = t;
-			// Excel asks before a shift unmerges the merged ranges the band cuts.
-			if (
-				(value === 'right' || value === 'down' || value === 'left' || value === 'up') &&
-				bandShiftAllowed(t.ws, r, value) &&
-				bandShiftUnmerges(t.ws, r, value)
-			) {
+			const moves = value !== 'row' && value !== 'column' && bandShiftAllowed(t.ws, r, value);
+			const wholeRows = () => (value === 'up' ? shiftUpDeletesRows(t.ws, r) : 0);
+			const count = moves ? wholeRows() : 0;
+			// Excel asks before a filter turns the shift into a delete of whole rows, and before a
+			// shift unmerges the merged ranges the band cuts.
+			if (count || (moves && bandShiftUnmerges(t.ws, r, value))) {
 				const ok = await ctx.dialogs.open('confirm', {
 					heading: mode === 'insert' ? 'Insert' : 'Delete',
-					message:
-						'This operation will cause some merged cells to unmerge. Do you want to continue?',
+					message: count
+						? 'A filter is on, so this deletes entire sheet rows, also the cells beside your selection. Rows to delete: {count}. Do you want to continue?'
+						: 'This operation will cause some merged cells to unmerge. Do you want to continue?',
+					vars: { count },
 				});
 				if (ok !== true) return undefined;
 				if (ctx.session() !== session || ctx.readOnly()) return undefined;
+				// Somebody else in a shared workbook changed the filter or the rows meanwhile.
+				if (wholeRows() !== count) return undefined;
 			}
 			const rows = r.end.row - r.start.row + 1;
 			const cols = r.end.col - r.start.col + 1;

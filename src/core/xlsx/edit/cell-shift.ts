@@ -1,13 +1,19 @@
-import { type CellRange, normalizeRange, rangesIntersect } from '../address';
+import { type CellRange, MAX_COL, normalizeRange, rangesIntersect } from '../address';
 import { hasFilterCriteria } from '../filter-menu';
-import { pivotRegions, intersectsPivot } from '../pivot/regions';
+import { intersectsPivot } from '../pivot/regions';
 import type { Worksheet } from '../model';
 import { assertInsertFits } from './insert-guard';
 import { type EditContext, isWholeColumns, isWholeRows, sheetAt } from './context';
-import type { AxisShift } from './range-math';
-import { bandZone, tableReach, tornByBand, widenBandForTables } from './band-guards';
+import { type AxisShift, cellRange } from './range-math';
+import { bandZone, crossesBand, tableReach, tornByBand, widenBandForTables } from './band-guards';
 import type { Band } from './shift-sheet';
-import { applyBandShift, refusesFilterShift, assertBandIntact } from './shift-band';
+import {
+	applyBandShift,
+	assertBandIntact,
+	FILTERED_RANGE_ERROR,
+	isFilteredTable,
+	refusesFilterShift,
+} from './shift-band';
 import { applyAxisShift, deleteColumns, deleteRows, insertColumns, insertRows } from './structure';
 import { sweepingSlicers } from '../slicer/kept';
 import { clearHyperlinks } from './clipboard-links';
@@ -36,41 +42,44 @@ interface RowDeleteSpan {
 	count: number;
 }
 
+const wholeRowsAt = (at: number, count: number): CellRange =>
+	cellRange(at, 0, at + count - 1, MAX_COL);
+
 // Each disjoint span rewrites workbook references. Bound that work before changing any rows.
 const MAX_FILTER_DELETE_SPANS = 128;
 
 /**
- * With active criteria in the worksheet filter Excel turns every Shift Up of the sheet into a
- * delete of whole rows, also beside, below and above the filter: the visible rows of the selection,
- * or all of them when none is visible (`excel-filter-shift-up.json`). Above the header it refuses
- * a selection that covers only some of the filter's columns, which the ordinary shift does too.
+ * With active criteria in the filter of the worksheet or of a table Excel turns every Shift Up of the
+ * sheet into a delete of whole rows, wherever the selection is and whatever else the rows hold: the
+ * visible rows of the selection, or all of them when none is visible (`excel-filter-shift-up.json`,
+ * `excel-filter-shift-up-objects.json`). It refuses a selection that reaches a filtered table, and
+ * one that takes rows above the header from over only some of the filter's columns. Undefined when
+ * no criteria are active.
  */
 function filteredUpDeleteSpans(
 	sheet: Worksheet,
 	range: CellRange,
 	direction: Direction,
-): RowDeleteSpan[] | undefined {
+): RowDeleteSpan[] | 'refused' | undefined {
+	if (direction !== 'up') return undefined;
 	const filter = sheet.autoFilter;
-	if (direction !== 'up' || !filter?.columns?.some(hasFilterCriteria)) return undefined;
+	const tables = sheet.tables.filter(isFilteredTable);
+	if (!tables.length && !filter?.columns?.some(hasFilterCriteria)) return undefined;
+	const { shift, band } = bandOf(range, direction);
+	const zone = bandZone(shift, band);
+	if (tables.some((table) => rangesIntersect(table.range, zone))) return 'refused';
 	const { row: first } = range.start;
 	const { row: last } = range.end;
-	const header = filter.range.start.row;
-	if (first <= header && header <= last && first !== last && sheet.rowInfo.get(header)?.hidden)
-		return undefined;
-	const overlaps = (target: CellRange) => target.start.row <= last && target.end.row >= first;
-	if (
-		sheet.tables.some((table) => overlaps(table.range)) ||
-		pivotRegions(sheet).some((pivot) => overlaps(pivot.location))
-	)
-		return undefined;
-	const { shift, band } = bandOf(range, direction);
-	if (last < header && refusesFilterShift(sheet, shift, band)) return undefined;
-
 	const hidden: number[] = [];
 	for (const [row, info] of sheet.rowInfo)
 		if (row >= first && row <= last && info.hidden) hidden.push(row);
 	const none = hidden.length === last - first + 1;
-	return visibleRowSpans(first, last, none ? [] : hidden);
+	const spans = visibleRowSpans(first, last, none ? [] : hidden);
+	const cuts =
+		!!filter &&
+		spans.some(({ at, count }) => at + count <= filter.range.start.row) &&
+		crossesBand(shift, band)(filter.range);
+	return cuts ? 'refused' : spans;
 }
 
 function visibleRowSpans(first: number, last: number, hidden: number[]): RowDeleteSpan[] {
@@ -134,6 +143,12 @@ function deleteFilteredRows(
 ): void {
 	const first = spans[0];
 	if (!first) return;
+	// Every span before the first change: a PivotTable or an array formula in one refuses them all.
+	for (const { at, count } of spans) {
+		const shift: AxisShift = { axis: 'row', at, count: -count };
+		assertInsertFits(sheet, shift);
+		ctx.arrays?.requireShift(s, shift);
+	}
 	if (spans.length === 1) return deleteRows(ctx, s, first.at, first.count);
 	if (spans.length > MAX_FILTER_DELETE_SPANS)
 		throw new Error(
@@ -185,6 +200,16 @@ export function bandShiftUnmerges(
 }
 
 /**
+ * How many whole rows deleting the cells of `range` and shifting up takes from the sheet because a
+ * filter is active, 0 when only those cells go. Excel asks before it does; a host confirms first.
+ */
+export function shiftUpDeletesRows(sheet: Worksheet, range: CellRange): number {
+	const r = normalizeRange(range);
+	const spans = isWholeRows(r) ? undefined : filteredUpDeleteSpans(sheet, r, 'up');
+	return Array.isArray(spans) ? spans.reduce((sum, { count }) => sum + count, 0) : 0;
+}
+
+/**
  * Whether Excel would carry out inserting or deleting the cells of `range` (it refuses when a
  * table the band reaches cannot move whole or the sheet AutoFilter blocks the shift). A host
  * checks this before it asks about unmerging.
@@ -196,8 +221,10 @@ export function bandShiftAllowed(
 ): boolean {
 	const r = normalizeRange(range);
 	if ((direction === 'down' || direction === 'up') && isWholeRows(r)) return true;
-	const filtered =
-		filteredUpDeleteSpans(sheet, r, direction) ?? filteredLeftBands(sheet, r, direction);
+	const rows = filteredUpDeleteSpans(sheet, r, direction);
+	if (rows === 'refused') return false;
+	if (rows?.some(({ at, count }) => intersectsPivot(sheet, wholeRowsAt(at, count)))) return false;
+	const filtered = rows ?? filteredLeftBands(sheet, r, direction);
 	if (filtered) return filtered.length <= MAX_FILTER_DELETE_SPANS;
 	if ((direction === 'right' || direction === 'left') && isWholeColumns(r)) return true;
 	const { shift, band } = bandOf(r, direction);
@@ -276,6 +303,7 @@ function deleteVisibleLeftBands(
 			'Too many visible row groups to delete together. Select a smaller range and try again.',
 		);
 	const { shift } = bandOf(range, 'left');
+	for (const band of bands) ctx.arrays?.requireShift(s, shift, band);
 	ctx.run(
 		'Delete visible cells',
 		'structure',
@@ -325,6 +353,7 @@ export function deleteCellsShift(
 		if (isWholeRows(r)) return deleteRows(ctx, s, r.start.row, r.end.row - r.start.row + 1);
 		const sheet = sheetAt(ctx.workbook, s);
 		const filtered = filteredUpDeleteSpans(sheet, r, direction);
+		if (filtered === 'refused') throw new Error(FILTERED_RANGE_ERROR);
 		if (filtered) return deleteFilteredRows(ctx, s, sheet, filtered);
 	}
 	if (direction === 'left') {

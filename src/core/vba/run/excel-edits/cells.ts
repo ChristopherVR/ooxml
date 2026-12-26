@@ -1,6 +1,8 @@
 // Insert, Delete and Clear: cells that move or go away.
 import { MAX_COL, MAX_ROW, rangesIntersect, type CellRange } from '../../../xlsx/address';
+import { shiftUpDeletesRows } from '../../../xlsx/edit/cell-shift';
 import type { ClearWhat } from '../../../xlsx/edit/types';
+import type { Worksheet } from '../../../xlsx/model';
 import type { ExcelSheetEdit } from '../excel-extras';
 import { VbaHostError } from '../host-objects';
 import type { VbaWorksheetPort } from '../office-excel';
@@ -66,6 +68,32 @@ function ordered(areas: readonly CellRange[]): CellRange[] {
 			throw fail('This command cannot be used on overlapping selections.');
 	});
 	return [...areas].sort((a, b) => b.start.row - a.start.row || b.start.col - a.start.col);
+}
+
+/**
+ * The deletes to make, with those that take the same rows joined: while a filter is on, moving cells
+ * up deletes whole rows, and `C5,E5` deletes row 5 once (`excel-filter-shift-up-objects.json`).
+ */
+function joined(
+	sheet: Worksheet,
+	list: readonly { area: CellRange; up: boolean }[],
+): { area: CellRange; up: boolean }[] {
+	const out: { area: CellRange; up: boolean }[] = [];
+	for (const { area, up } of list) {
+		let { start, end } = area;
+		// The list runs up the sheet, so one area can reach several of those below it.
+		if (up && shiftUpDeletesRows(sheet, area))
+			for (let last = out.at(-1); last?.up && end.row >= last.area.start.row; last = out.at(-1)) {
+				start = { row: start.row, col: Math.min(start.col, last.area.start.col) };
+				end = {
+					row: Math.max(end.row, last.area.end.row),
+					col: Math.max(end.col, last.area.end.col),
+				};
+				out.pop();
+			}
+		out.push({ area: { start, end }, up });
+	}
+	return out;
 }
 
 /** Where cells are after `area` was inserted before them, or undefined when it cuts them. */
@@ -230,7 +258,7 @@ export function cells(
 					...areas.flatMap((area) => farEnd(area) ?? []),
 				]);
 				together(edit, () => {
-					for (const { area, up } of list)
+					for (const { area, up } of joined(edit.sheet, list))
 						edit.session.deleteCellsShift(edit.index, area, up ? 'up' : 'left');
 				});
 				release(stateOf(run));

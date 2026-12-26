@@ -91,3 +91,11 @@ Recorded from Excel 16.0 build 20625 (generator: `scripts/office/xlsx/record-xls
 162 deletes with Shift Cells Up on a sheet with active filter criteria, with the rows that moved, the
 rows that stayed hidden and the filter range Excel saved. `xlsx/edit/filter-shift-up-excel.test.ts`
 uses it.
+
+## excel-filter-shift-up-objects.json
+
+49 more of those deletes from the same Excel (generator:
+`scripts/office/xlsx/record-xlsx-filter-shift-up-objects.ps1`), with a table, a PivotTable, a merged
+range or an array formula in the rows, criteria in a table, a hidden header, collapsed rows, a
+protected sheet and a selection of several areas. `xlsx/edit/filter-shift-up-objects.test.ts` and
+`vba/run/excel-edits/cells.test.ts` use it.
