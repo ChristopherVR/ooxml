@@ -338,8 +338,21 @@ export function createPageLayoutView(
 		const { x, y } = toCanvas(event.clientX, event.clientY);
 		const hit = pageViewHit(layout, metrics, x, y);
 		const workbook = ctx.workbook();
-		if (hit?.kind === 'cell' && workbook)
-			editor.begin(hit.row, hit.col, cellInputText(workbook, sheetIndex(), hit.row, hit.col));
+		if (hit?.kind !== 'cell' || !workbook) return;
+		const { row, col } = hit;
+		const sheet = workbook.sheets[sheetIndex()];
+		const begin = () => editor.begin(row, col, cellInputText(workbook, sheetIndex(), row, col));
+		// As in the grid: a click that a script made up never runs a macro.
+		const asked = event.isTrusted
+			? ctx.askMacros?.('BeforeDoubleClick', ctx.selection.get().ranges.slice(-1))
+			: undefined;
+		if (!asked) return begin();
+		void asked.then((proceed) => {
+			const { active: at } = ctx.selection.get();
+			const still = ctx.workbook()?.sheets[sheetIndex()] === sheet;
+			if (!proceed || !active || !still || at.row !== row || at.col !== col) return;
+			if (!editor.editing && !ctx.readOnly()) begin();
+		});
 	});
 	root.addEventListener('scroll', () => fillVisible(), { passive: true });
 	const resize =

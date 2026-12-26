@@ -97,9 +97,10 @@ export function wireMenus(view: GridView, refocus: () => void): () => void {
 			hit.area === 'row-header' ? 'row' : hit.area === 'col-header' ? 'col' : 'cell';
 		if (kind !== 'cell') selectHeader(view, kind, hit[kind]);
 		const open = () => openGridMenu(view, kind, event.clientX, event.clientY, refocus);
-		// A click that a script made up never runs a macro.
+		// A click that a script made up never runs a macro, and the keyboard's menu key (which the
+		// browser reports as this event with no button) is no click.
 		const asked =
-			event.isTrusted && !target.closest('.xg-obj')
+			event.isTrusted && event.button >= 0 && !target.closest('.xg-obj')
 				? view.ctx.askMacros?.('BeforeRightClick', view.ctx.selection.get().ranges)
 				: undefined;
 		if (!asked) return open();
