@@ -98,12 +98,13 @@ describe('the extra space of multiple line spacing', () => {
 	it('leaves a paragraph whose border or shading would move with it', () => {
 		const { placed } = editor(
 			paragraph('shaded', spaced(480, { shadingFill: '#DDEEFF' })),
+			paragraph('themed', spaced(480, { shadingThemeFill: { token: 'accent1' } })),
 			paragraph(
 				'boxed',
 				spaced(480, { borders: { top: { style: 'single', sizeEighthPoints: eighthPoints(4) } } }),
 			),
 		);
-		expect(placed()).toEqual([' ', ' ']);
+		expect(placed()).toEqual([' ', ' ', ' ']);
 	});
 
 	it('stacks a paragraph above one that reaches over its last line', () => {

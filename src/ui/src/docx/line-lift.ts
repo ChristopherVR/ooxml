@@ -36,6 +36,7 @@ function upperShare(node: Node, formatting: ParagraphFormatting): number {
 		(rule == null || rule === 'auto') &&
 		!formatting.borders &&
 		!formatting.shadingFill &&
+		!formatting.shadingThemeFill &&
 		!formatting.percentageShading &&
 		!node.attrs.dropCap &&
 		!node.attrs.contentControl
