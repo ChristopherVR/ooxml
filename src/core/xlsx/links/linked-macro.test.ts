@@ -2,10 +2,10 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { keptMacroOf } from '../edit/kept-macro';
-import { createWorkbook, loadXlsx } from '../index';
+import { createWorkbook, linkedMacroOf, loadXlsx } from '../index';
 import type { Workbook } from '../model';
 import type { ExternalLink } from '../model-links';
-import { externalLinksOf, linkedMacroOf } from './index';
+import { externalLinksOf } from './external-eval';
 
 const link = (target: string, kind: ExternalLink['kind'] = 'workbook'): ExternalLink => ({
 	part: `xl/externalLinks/${target.length}.xml`,

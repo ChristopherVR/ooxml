@@ -1,6 +1,7 @@
 export { createEditSession } from './session';
 export { drawingMacro } from './drawing-macros';
 export { canReplaceMacro, keptMacro, type KeptMacro } from './kept-macro';
+export { linkedMacroOf, type LinkedMacro } from '../links/linked-macro';
 export { groupDrawingMacros, groupKeptMacros } from './group-macros';
 export {
 	DEFAULT_VALIDATION_MESSAGE,
