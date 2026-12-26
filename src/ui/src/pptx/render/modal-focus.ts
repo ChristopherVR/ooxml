@@ -42,6 +42,10 @@ export function activateModalFocus(
 	function focusInitial(): void {
 		const candidate = options.initialFocus ?? focusableElements(panel)[0] ?? panel;
 		candidate.focus();
+		// Until a slide show has left the full screen, nothing outside of it takes the focus.
+		if (doc.fullscreenElement && !containsDeep(panel, deepActiveElement(doc))) {
+			doc.addEventListener('fullscreenchange', focusInitial, { once: true });
+		}
 	}
 
 	function onKeydown(event: KeyboardEvent): void {
@@ -106,6 +110,7 @@ export function activateModalFocus(
 
 	return () => {
 		doc.removeEventListener('keydown', onKeydown, true);
+		doc.removeEventListener('fullscreenchange', focusInitial);
 		// Focus that already moved on to another surface (a dialog the modal's command opened)
 		// stays there; only focus still in the modal, or lost with it, goes back to the opener.
 		const active = deepActiveElement(doc);

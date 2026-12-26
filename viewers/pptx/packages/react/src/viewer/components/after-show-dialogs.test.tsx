@@ -50,8 +50,9 @@ it.each([
 			onDiscard={discard}
 		/>,
 	],
-])('asks whether to %s in a named modal dialog that Escape does not answer', (_, dialog) => {
-	act(() => root.render(dialog));
+])('asks whether to %s in a named modal dialog that Escape does not answer', async (_, dialog) => {
+	// The focus moves in a microtask.
+	await act(async () => root.render(dialog));
 	const panel = container.querySelector('[role="dialog"]')!;
 	expect(panel.getAttribute('aria-modal')).toBe('true');
 	const title = document.getElementById(panel.getAttribute('aria-labelledby')!);

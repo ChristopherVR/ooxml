@@ -72,6 +72,29 @@ describe('activateModalFocus', () => {
 		expect(document.activeElement).toBe(opener);
 	});
 
+	it('takes the focus once the full screen that kept it is left', async () => {
+		const { opener, panel, controls } = setup();
+		// As a browser does while another element fills the screen.
+		let full: Element | null = opener;
+		Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => full });
+		const focus = vi.spyOn(controls[0]!, 'focus').mockImplementation(() => {
+			if (!full) HTMLElement.prototype.focus.call(controls[0]);
+		});
+		try {
+			const release = activateModalFocus(panel);
+			await Promise.resolve();
+			expect(document.activeElement).toBe(opener);
+			full = null;
+			document.dispatchEvent(new Event('fullscreenchange'));
+			expect(document.activeElement).toBe(controls[0]);
+			document.dispatchEvent(new Event('fullscreenchange'));
+			expect(focus).toHaveBeenCalledTimes(2);
+			release();
+		} finally {
+			Reflect.deleteProperty(document, 'fullscreenElement');
+		}
+	});
+
 	it('consumes Escape and invokes the close callback', async () => {
 		const { panel } = setup();
 		const onEscape = vi.fn();
