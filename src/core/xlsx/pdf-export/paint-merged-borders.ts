@@ -3,7 +3,7 @@ import type { PrintMergeSpan } from '../layout/print-merges';
 import type { BordersView } from '../layout/types';
 import { paintCellEdge, type CellEdgePainter } from './paint-cell';
 
-interface PrintAxis {
+export interface PrintAxis {
 	indices: readonly number[];
 	positions: readonly number[];
 	start: number;

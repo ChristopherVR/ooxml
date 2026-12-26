@@ -67,6 +67,7 @@ import { paintMergedBorders } from './paint-merged-borders';
 import { pdfGridMetrics } from './print-metrics';
 import { printIndentUnit } from './print-wrap';
 import { excelPrintPages } from './print-pages';
+import { mirroredText, rightToLeftPage } from './right-to-left';
 import { nearestCellLeftOf, overflowEndColumn, overflowPrintEnd } from './print-overflow';
 import { calcTableStyles, tableStyles } from '../layout/table-style';
 import { calcPivotPrint } from './calc-pivot-print';
@@ -271,6 +272,7 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 		const warn = warnFor(name);
 		const omit = (kind: string, reason: string) =>
 			omitted.set(`${index}\u0000${kind}\u0000${reason}`, { sheet: index, kind, reason });
+		const rtl = sheet.view.rightToLeft && !calcProfile;
 		const compactReports = calcProfile ? calcCompactReports(sheet) : [];
 		if (!calcProfile) await metafiles.prepareHeaders(sheet, workbook.source?.parts);
 		const metrics = pdfGridMetrics(
@@ -339,10 +341,12 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 						sheet,
 						metrics,
 						used.end.col,
-						(row, col) =>
-							cellView(printValues, index, row, col, undefined, {
+						(row, col) => {
+							const view = cellView(printValues, index, row, col, undefined, {
 								...(numberLocale && { numberLocale }),
-							}),
+							});
+							return rtl ? mirroredText(view) : view;
+						},
 						fonts,
 					)
 				: undefined;
@@ -487,7 +491,7 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 		const mergedBordersAt = (row: number, col: number) => viewAt(row, col, true).borders;
 		const headings = sheet.printOptions?.headings ? HEADING_PIXELS : 0;
 		const grid = sheet.printOptions?.gridLines === true;
-		if (sheet.view.rightToLeft)
+		if (sheet.view.rightToLeft && calcProfile)
 			warn('Right-to-left worksheets print in left-to-right column order.');
 		const worksheetRange = calcProfile ? printRange(printWorkbook, index) : undefined;
 		const printEnd = explicitPrintArea ? undefined : worksheetRange?.end;
@@ -511,7 +515,7 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 				dx = calcProfile
 					? calcCenteredPrintLeft(layout, width) - left
 					: Math.max(0, (layout.contentWidth - width * scale) / 2);
-			}
+			} else if (rtl) dx = layout.contentWidth - (printed.width + headings) * scale;
 			const dy = sheet.printOptions?.verticalCentered
 				? Math.max(0, (layout.contentHeight - (printed.height + headings) * scale) / 2)
 				: 0;
@@ -530,6 +534,9 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 			const origin = headings - (calcProfile ? CALC_PRINT_UNIT : 0);
 			const x = offsets(printed.columns, metrics.printColWidth ?? metrics.colWidth, origin);
 			const y = offsets(printed.rows, metrics.printRowHeight ?? metrics.rowHeight, origin);
+			const mirror = rtl ? rightToLeftPage(x.at(-1)!) : undefined;
+			/** Where a box of the page, placed from its first column on, lies on the paper. */
+			const placed = (box: PixelBox) => mirror?.box(box) ?? box;
 			const firstCol = printed.columns.findIndex((col) => col >= printed.range.start.col);
 			// Calc paints text past the used grid on the final horizontal slice of an implicit area.
 			const spillRight =
@@ -561,8 +568,8 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 				: undefined;
 			if (headings) {
 				const style = { family: 'Calibri', size: 11 };
-				fillRect(page, { x: 0, y: 0, w: printed.width + headings, h: headings }, '#eeeeee');
-				fillRect(page, { x: 0, y: headings, w: headings, h: printed.height }, '#eeeeee');
+				fillRect(page, placed({ x: 0, y: 0, w: printed.width + headings, h: headings }), '#eeeeee');
+				fillRect(page, placed({ x: 0, y: headings, w: headings, h: printed.height }), '#eeeeee');
 				page.fillColor(0.25, 0.25, 0.25);
 				printed.columns.forEach((col, c) => {
 					const value = staticPdfText(
@@ -570,11 +577,13 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 						style,
 						fonts,
 					);
-					value.paint(page, (x[c]! + x[c + 1]! - value.width) / 2, 16);
+					const column = placed({ x: x[c]!, y: 0, w: x[c + 1]! - x[c]!, h: headings });
+					value.paint(page, column.x + (column.w - value.width) / 2, 16);
 				});
 				printed.rows.forEach((row, r) => {
 					const value = staticPdfText(String(row + 1), style, fonts);
-					value.paint(page, (headings - value.width) / 2, (y[r]! + y[r + 1]!) / 2 + 4);
+					const { x: left } = placed({ x: 0, y: y[r]!, w: headings, h: 0 });
+					value.paint(page, left + (headings - value.width) / 2, (y[r]! + y[r + 1]!) / 2 + 4);
 				});
 			}
 			const edges = calcProfile
@@ -600,7 +609,9 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 					h: metrics.rowTop(end.row + 1) - top,
 				};
 			};
-			const paintSurface = (view: CellView, box: PixelBox, whole = box) => {
+			const paintSurface = (view: CellView, cell: PixelBox, wholeCell = cell) => {
+				const box = placed(cell);
+				const whole = placed(wholeCell);
 				paintCellSurface(page, view, box, warn, calcProfile, fills);
 				const icon = view.icon;
 				if (icon && fills) fills.decoration(() => paintIcon(page, icon, view.font.sizePx, box));
@@ -644,18 +655,21 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 						continue;
 					}
 					paintSurface(view, box, merge && wholeBox(merge.range, row, col, box));
+					const borders = mirror?.borders(view.borders) ?? view.borders;
 					if (merge) {
+						const columns = { indices: printed.columns, positions: x, start: c };
+						const outline = mirror?.merge(merge, columns) ?? { merge, columns };
 						paintMergedBorders(
 							page,
-							merge,
-							view.borders,
+							outline.merge,
+							borders,
 							{ indices: printed.rows, positions: y, start: r },
-							{ indices: printed.columns, positions: x, start: c },
+							outline.columns,
 							grid,
-							mergedBordersAt,
+							mirror ? (row, col) => mirror.borders(mergedBordersAt(row, col)) : mergedBordersAt,
 							edges?.add,
 						);
-					} else paintCellBorders(page, view.borders, box, grid, edges?.add);
+					} else paintCellBorders(page, borders, placed(box), grid, edges?.add);
 					if (view.text) {
 						if (
 							calcProfile &&
@@ -693,7 +707,14 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 						: undefined;
 				if (source !== undefined && !metrics.isColHidden(source)) {
 					const view = viewAt(row, source, false);
-					const reach = overflowEndColumn(sheet, metrics, row, source, view, fonts);
+					const reach = overflowEndColumn(
+						sheet,
+						metrics,
+						row,
+						source,
+						mirror ? mirroredText(view) : view,
+						fonts,
+					);
 					if (reach !== undefined && reach >= before!) {
 						const shift = metrics.colLeft(before!) - metrics.colLeft(source);
 						const box = {
@@ -711,19 +732,22 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 							? () => ({ left: box.x, right: pivotSpill })
 							: view.overflow
 								? (textWidth: number) => {
-										const extent = overflowExtent(sheet, metrics, row, col, textWidth, view.hAlign);
+										const { hAlign } = mirror ? mirroredText(view) : view;
+										const extent = overflowExtent(sheet, metrics, row, col, textWidth, hAlign);
 										const offset = box.x - metrics.colLeft(col);
 										const inTitles = firstCol >= 0 && c < firstCol;
 										const clipRight = inTitles ? x[firstCol]! : spillRight;
 										const cellRight = extent.right + offset;
-										return {
+										const span = {
 											left: Math.max(
 												x[inTitles || firstCol < 0 ? 0 : firstCol]!,
 												extent.left + offset,
 											),
 											right: Math.min(clipRight, cellRight),
-											rightIsCellEdge: cellRight < clipRight,
 										};
+										return (
+											mirror?.span(span) ?? { ...span, rightIsCellEdge: cellRight < clipRight }
+										);
 									}
 								: undefined;
 					if (calcProfile) {
@@ -733,7 +757,17 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 						target.push(() =>
 							paintCellText(page, view, box, fonts, warn, spillBounds, true, clip, scale),
 						);
-					} else paintCellText(page, view, box, fonts, warn, spillBounds, false, clip);
+					} else
+						paintCellText(
+							page,
+							view,
+							placed(box),
+							fonts,
+							warn,
+							spillBounds,
+							false,
+							clip && placed(clip),
+						);
 				}
 			}
 			fills?.flush();
@@ -755,7 +789,13 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 						? Math.max(bottom, (layout.contentHeight - dy - headerInset) / scale)
 						: bottom;
 				page.save();
-				page.rect(ox, oy, Math.max(right, spillRight) - ox, clipBottom - oy);
+				const body = placed({
+					x: ox,
+					y: oy,
+					w: Math.max(right, spillRight) - ox,
+					h: clipBottom - oy,
+				});
+				page.rect(body.x, body.y, body.w, body.h);
 				page.op('W n');
 				for (const drawing of drawings) {
 					const { bounds, box } = drawing;
@@ -770,7 +810,8 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 								: (drawing.calcAnchorAtClip ? Math.min(sheetLeft, gridLeft) : gridLeft) + inset;
 						const anchorY =
 							inset === undefined ? sheetTop : calcDrawingCoordinate(sheetTop) + inset;
-						drawing.paint(page, box.x - anchorX + ox, box.y - anchorY + oy, warn);
+						const at = placed({ ...box, x: box.x - anchorX + ox, y: box.y - anchorY + oy });
+						drawing.paint(page, at.x, at.y, warn);
 					}
 				}
 				page.restore();
