@@ -41,7 +41,8 @@ describe('w:tblCellSpacing', () => {
 		expect(readCellSpacing(dxa('120'))).toBe(120);
 		expect(readCellSpacing({ w: '120' })).toBe(120);
 		expect(readCellSpacing(dxa('0'))).toBe(0);
-		expect(readCellSpacing(dxa('-20'))).toBe(0);
+		// Word draws a table with a negative value as one without spacing.
+		expect(readCellSpacing(dxa('-20'))).toBe('none');
 		expect(readCellSpacing(dxa('9999999'))).toBe(31680);
 		for (const type of ['nil', 'auto', 'pct'])
 			expect(readCellSpacing({ w: '120', type })).toBe('none');

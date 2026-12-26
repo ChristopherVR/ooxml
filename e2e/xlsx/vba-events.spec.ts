@@ -122,7 +122,10 @@ End Sub`,
 	let seen = '';
 	// The handler's own edit draws the pages again, which must not close the box.
 	for (const row of [3, 4, 5]) {
-		const at = (await heading(row).boundingBox())!;
+		// Null while the pages are drawn again.
+		let at = await heading(row).boundingBox();
+		await expect.poll(async () => (at = await heading(row).boundingBox())).not.toBeNull();
+		if (!at) throw new Error(`Expected the heading of row ${row}`);
 		await page.mouse.dblclick(at.x + at.width + 30, at.y + at.height / 2);
 		seen += `${row};`;
 		await expect.poll(log).toBe(seen);

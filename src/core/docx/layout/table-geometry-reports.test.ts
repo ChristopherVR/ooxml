@@ -24,16 +24,18 @@ const pt = (px: number) => px * 0.75;
 // Text area: A4 with 1417 twip margins is 9072 twips (453.6 pt) wide.
 it('#387: a centred or right-aligned table wider than the text area overhangs the margins', async () => {
 	const [centred, centredMore, right] = tables(await layout('wide-tables-centered-right'));
-	// Word: edge 10.6 pt left of the margin, then 35.7 pt, then 21.2 pt (right edge on the margin).
+	// Word 16.0.20625: edge 10.6 pt left of the margin, then 35.7 pt, then 20.6 pt (the text of the
+	// last cell ends on the margin, so its 0.5 pt cell margin is outside).
 	expect(pt(centred!.xPx!)).toBeCloseTo(-10.575, 1);
 	expect(pt(centredMore!.xPx!)).toBeCloseTo(-35.7, 1);
-	expect(pt(right!.xPx!)).toBeCloseTo(-21.15, 1);
+	expect(pt(right!.xPx!)).toBeCloseTo(-20.65, 1);
 });
 
 it('#387 control: tables narrower than the text area keep their positions', async () => {
 	const [centred, right] = tables(await layout('narrow-tables-control'));
 	expect(pt(centred!.xPx!)).toBeCloseTo(1.8, 1);
-	expect(pt(right!.xPx!)).toBeCloseTo(53.6, 1);
+	// 54.07 pt in Word.
+	expect(pt(right!.xPx!)).toBeCloseTo(54.1, 1);
 });
 
 it.each([

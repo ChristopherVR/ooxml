@@ -4,8 +4,13 @@ import { readFileSync } from 'node:fs';
 import { loadDocx, type DocumentModel, type Table } from '../index';
 import { layoutDocumentModel } from '../layout/layout';
 import type { TextMeasurer } from '../layout/measure';
-import type { LayoutResult, LayoutTableBox } from '../layout/result';
-import { spacedCellFill, spacedFrameFill, spacedRowRules } from '../layout/spaced-row-paint';
+import type { LayoutCellGeometry, LayoutResult, LayoutTableBox } from '../layout/result';
+import {
+	spacedCellFill,
+	spacedFrameFill,
+	spacedRowRules,
+	type SpacedRowFill,
+} from '../layout/spaced-row-paint';
 import { packProbe } from '../word-spacing-docs';
 
 export interface WordPage {
@@ -73,6 +78,16 @@ export const firstTableBox = (layout: LayoutResult): LayoutTableBox =>
 
 const PT = 0.75;
 
+/** The fill of a cell in a row without cell spacing, inside its borders. */
+function plainCellFill(
+	{ xPx, widthPx, shading, borders }: LayoutCellGeometry,
+	heightPx: number,
+): SpacedRowFill[] {
+	if (!shading) return [];
+	const top = borders?.top?.widthPx ?? 0;
+	return [{ xPx, yPx: top, widthPx, heightPx: heightPx - top, color: shading }];
+}
+
 /** The lines, fills and texts of a layout whose tables have cell spacing, as `WordPage`s. */
 export function drawnPages(layout: LayoutResult): WordPage[] {
 	return layout.pages.map((page) => {
@@ -83,7 +98,9 @@ export function drawnPages(layout: LayoutResult): WordPage[] {
 				const top = y + row.yPx;
 				for (const fill of [
 					...spacedFrameFill(row),
-					...(row.geometry ?? []).flatMap((cell) => spacedCellFill(cell)),
+					...(row.geometry ?? []).flatMap((cell) =>
+						cell.box ? spacedCellFill(cell) : plainCellFill(cell, row.heightPx),
+					),
 				])
 					drawn.fills.push([
 						hex(fill.color),

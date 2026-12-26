@@ -9,6 +9,7 @@ import {
 	dialogByHeading,
 	insertTableOfSize,
 	newDocument,
+	reveal,
 	saveButton,
 } from './helpers';
 
@@ -16,7 +17,9 @@ const SPACING = '<w:tblCellSpacing w:w="72" w:type="dxa"/>';
 
 async function openProperties(editor: Locator): Promise<Locator> {
 	await editor.getByRole('tab', { name: 'Table Layout', exact: true }).click();
-	await editor.getByRole('button', { name: 'Table properties', exact: true }).click();
+	const properties = editor.getByRole('button', { name: 'Table properties', exact: true });
+	await reveal(editor, properties);
+	await properties.click();
 	return dialogByHeading(editor, 'Table properties');
 }
 
@@ -51,7 +54,8 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 		await clickInEditor(table.locator('td').first().locator('p'));
 		await setSpacing(editor, '0.1');
 		await expect(table).toHaveCSS('border-collapse', 'separate');
-		await expect(table).toHaveCSS('border-spacing', /^9\.6/);
+		// 0.1 inch is 9.6 px, which Chrome rounds to a 64th.
+		await expect(table).toHaveCSS('border-spacing', /^9\.(59|6)/);
 
 		await editor.getByRole('button', { name: 'Print Layout', exact: true }).first().click();
 		const cells = editor.locator('.dve-print-cell');
@@ -102,7 +106,11 @@ test('the editing view keeps clicks in a gap and new columns inside the table', 
 
 	await editor.getByRole('button', { name: 'Insert column right', exact: true }).click();
 	await expect(table.locator('tr').first().locator('td')).toHaveCount(4);
-	await expect(table.locator('col')).toHaveCount(4);
+	const [whole, last] = await Promise.all([
+		table.boundingBox(),
+		table.locator('tr').first().locator('td').last().boundingBox(),
+	]);
+	expect(last!.x + last!.width).toBeLessThanOrEqual(whole!.x + whole!.width);
 });
 
 for (const mode of ['steps', 'yjs']) {
