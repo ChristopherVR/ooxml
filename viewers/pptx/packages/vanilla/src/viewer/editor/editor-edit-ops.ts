@@ -22,7 +22,12 @@ import type {
 /* oxlint-disable eslint/one-var -- pervasive pre-existing pattern in this file
    (many independent short-lived `const`s per action); merging them isn't a
    style choice here. */
-import type { PptxElement, PptxHandler, SmartArtLayout } from 'pptx-viewer-core';
+import type {
+	PptxElement,
+	PptxHandler,
+	SmartArtLayout,
+	SmartArtLayoutType,
+} from 'pptx-viewer-core';
 import { isImageLikeElement, MIN_ELEMENT_SIZE, replacePicturePatch } from 'pptx-viewer-core';
 
 import type { Translator } from '../i18n';
