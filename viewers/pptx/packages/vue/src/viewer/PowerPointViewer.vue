@@ -42,7 +42,7 @@ import {
 	readSlideShowOption,
 } from 'ooxml-ui/pptx';
 import {
-	pasteFromSystemClipboard,
+	pasteNewerCopy,
 	applyAutoCorrectToEdit,
 	buildSaveSlides,
 	attachViewerHyperlinks,
@@ -1097,6 +1097,8 @@ const clipboard = useElementClipboard({
 	rasterize: (_node, id) => rasterizePastedNode(id).catch(() => null),
 	getHandler: () => handler.value,
 	notify: (toast) => compatToasts.notify(toast),
+	getTableStyles: () => tableStyleMap.value,
+	setTableStyles: (styles) => tableStyleMapHandlers.onTableStyleMapChange(styles),
 	getSlides: () => slides.value,
 	getPasteTarget: () => {
 		const slide = activeSlide.value;
@@ -1115,11 +1117,10 @@ const pasteSpecial = usePasteSpecial({
 });
 /** An ordinary paste, plus recording the result for the Paste Options toolbar. */
 function pasteElementAndNoteForToolbar(): void {
-	if (clipboard.hasClipboard.value) {
-		clipboard.pasteElement(pasteSpecial.notePastedElements);
-	} else {
-		// Only the buttons come here: the keyboard's paste event brings the content itself.
-		void pasteFromSystemClipboard(viewerRootRef.value, compatToasts.notify);
+	const pasteOwn = (): void => clipboard.pasteElement(pasteSpecial.notePastedElements);
+	const { value: copied } = clipboard.clipboard;
+	if (!pasteNewerCopy(viewerRootRef.value, copied?.elements, pasteOwn, compatToasts.notify)) {
+		pasteOwn();
 	}
 }
 

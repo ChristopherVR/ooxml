@@ -13,7 +13,9 @@
 import type {
 	AdoptedElements,
 	ElementCopySource,
+	HostTableStyles,
 	LeftOutReason,
+	ParsedTableStyleMap,
 	PptxElement,
 	PptxSlide,
 } from 'ooxml-core/pptx';
@@ -21,6 +23,7 @@ import type {
 import { roomSpace } from './collaboration-sync';
 import type { CompatibilityWarningToast } from './compatibility-warning-toasts';
 import type { MasterViewTarget } from './master-view';
+import { continueOwnCopy } from './newer-copy';
 
 /** What a paste needs of the open file (a `PptxHandler`). */
 export interface CopyDeck {
@@ -30,18 +33,31 @@ export interface CopyDeck {
 		elements: readonly PptxElement[],
 		source: ElementCopySource,
 		room?: ReturnType<typeof roomSpace>,
+		styles?: HostTableStyles,
 	): Promise<AdoptedElements>;
 }
 
 type OpenDeck = CopyDeck | null | undefined;
 
 /** Kept beside the copied elements: these are cloned, compared and stored as plain data. */
-const sources = new WeakMap<PptxElement, ElementCopySource>();
+const sources = new WeakMap<PptxElement, CopyOrigin>();
 
-/** Remember that `elements`, the clones a copy puts on the clipboard, are from `deck`. */
-export function noteCopySource(elements: readonly PptxElement[], deck: OpenDeck): void {
+interface CopyOrigin {
+	readonly source: ElementCopySource;
+	readonly tableStyles: ParsedTableStyleMap | undefined;
+}
+
+/**
+ * Remember that `elements`, the clones a copy puts on the clipboard, are from `deck`, whose table
+ * styles are `tableStyles` now.
+ */
+export function noteCopySource(
+	elements: readonly PptxElement[],
+	deck: OpenDeck,
+	tableStyles?: ParsedTableStyleMap,
+): void {
 	const source = deck?.copySource?.();
-	if (source) for (const element of elements) sources.set(element, source);
+	if (source) for (const element of elements) sources.set(element, { source, tableStyles });
 }
 
 const LEFT_OUT_KEYS: Readonly<Record<LeftOutReason, string>> = {
@@ -51,6 +67,7 @@ const LEFT_OUT_KEYS: Readonly<Record<LeftOutReason, string>> = {
 	size: 'pptx.paste.leftOut.size',
 	rebuilt: 'pptx.paste.leftOut.rebuilt',
 	element: 'pptx.paste.leftOut.element',
+	tableStyle: 'pptx.paste.leftOut.tableStyle',
 };
 
 /** The notice after a paste that could not bring everything; `undefined` when it brought it all. */
@@ -67,6 +84,14 @@ export function pasteLeftOutToast(
 		parts,
 	};
 }
+
+/** The notice that the others in the room see a pasted table without its style. */
+const STYLES_NOT_SHARED: CompatibilityWarningToast = {
+	id: 'paste-styles-not-shared',
+	code: 'PASTE_STYLES_NOT_SHARED',
+	severity: 'warning',
+	messageKey: 'pptx.paste.stylesNotShared',
+};
 
 /** Why a paste came to nothing (`pptx.paste.<reason>`). */
 export type NotPastedReason =
@@ -115,6 +140,10 @@ export interface CopiedElementsHost {
 	/** Put `elements` on the clipboard, which are the same content for the open deck. */
 	replace(elements: readonly PptxElement[]): void;
 	notify(toast: CompatibilityWarningToast): void;
+	/** The table styles of the open file as they are now. */
+	tableStyles?(): ParsedTableStyleMap | undefined;
+	/** The table styles of the open file have some that came with the elements, which are for the save too. */
+	setTableStyles?(styles: ParsedTableStyleMap): void;
 	/**
 	 * Insert clones of `elements` into what is edited now, or into the slide `elsewhere`: a paste that
 	 * took its time still goes to the slide it was made on.
@@ -149,7 +178,7 @@ const isSame = (a: readonly PptxElement[], b: readonly PptxElement[]): boolean =
 async function adoptFor(
 	host: CopiedElementsHost,
 	elements: readonly PptxElement[],
-	source: ElementCopySource,
+	origin: CopyOrigin,
 ): Promise<Adoption | undefined> {
 	const first = elements[0]!;
 	const deck = host.deck();
@@ -158,7 +187,10 @@ async function adoptFor(
 	let entry = adopting.get(first);
 	if (entry?.deck !== deck) {
 		const result = deck
-			.adoptElements(elements, source, roomSpace(host.slides()))
+			.adoptElements(elements, origin.source, roomSpace(host.slides()), {
+				source: origin.tableStyles,
+				own: host.tableStyles?.(),
+			})
 			.catch(() => undefined);
 		adopting.set(first, (entry = { deck, result }));
 	}
@@ -166,7 +198,7 @@ async function adoptFor(
 	const now = host.deck();
 	if (now === deck) return entry;
 	// A save can open the same deck again: it goes on with that one.
-	return identity && now?.ownsCopySource?.(identity) ? adoptFor(host, elements, source) : undefined;
+	return identity && now?.ownsCopySource?.(identity) ? adoptFor(host, elements, origin) : undefined;
 }
 
 /**
@@ -182,14 +214,14 @@ export async function pasteCopiedElements(
 	const elements = host.elements();
 	const first = elements[0];
 	if (!first) return;
-	const source = sources.get(first);
+	const origin = sources.get(first);
 	const open = host.deck();
-	if (!source || (open && open.ownsCopySource?.(source) !== false)) {
+	if (!origin || (open && open.ownsCopySource?.(origin.source) !== false)) {
 		host.paste(elements);
 		return;
 	}
 	if (!target) return;
-	const adoption = await adoptFor(host, elements, source);
+	const adoption = await adoptFor(host, elements, origin);
 	const now = host.target();
 	if (!adoption || !now) {
 		host.notify(notPasted('stopped'));
@@ -209,14 +241,22 @@ export async function pasteCopiedElements(
 		host.notify(notPasted('slideGone'));
 		return;
 	}
-	const { elements: own, leftOut } = adopted;
-	const toast = pasteLeftOutToast(leftOut);
-	if (toast && !adoption.told) host.notify(toast);
-	adoption.told = true;
+	const { elements: own, leftOut, tableStyles } = adopted;
+	if (!adoption.told) {
+		adoption.told = true;
+		const toast = pasteLeftOutToast(leftOut);
+		if (toast) host.notify(toast);
+		if (tableStyles) {
+			host.setTableStyles?.({ ...host.tableStyles?.(), ...tableStyles });
+			// A room shares its slides; the table styles of a deck stay with whoever added them.
+			if (roomSpace(host.slides())) host.notify(STYLES_NOT_SHARED);
+		}
+	}
 	if (own.length === 0) return;
 	// Another copy can have been made since; what was pasted before it is still what was meant.
 	if (isSame(host.elements(), elements)) {
-		noteCopySource(own, deck);
+		noteCopySource(own, deck, host.tableStyles?.());
+		continueOwnCopy(elements, own);
 		host.replace(own);
 	}
 	if (isShown) host.paste(own);

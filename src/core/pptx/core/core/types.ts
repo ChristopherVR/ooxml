@@ -3,6 +3,7 @@ import type { PptxXmlBuilder } from '../builders/fluent';
 import type { AdoptedElements } from '../carried/adopt';
 import type { Allowance } from '../carried/display';
 import type { ElementCopySource } from '../carried/copy-source';
+import type { HostTableStyles } from '../carried/table-styles';
 import type { PptxSvgRasterizer } from './svg-rasterizer';
 import type {
 	PptxAppProperties,
@@ -455,6 +456,7 @@ export interface IPptxHandlerRuntime {
 		elements: readonly PptxElement[],
 		source: ElementCopySource,
 		room?: Allowance,
+		styles?: HostTableStyles,
 	): Promise<AdoptedElements>;
 	/** The bytes of the trusted VBA project as loaded or last saved, if any. Never parsed or run. */
 	getVbaProject?(): Uint8Array | undefined;

@@ -995,16 +995,23 @@ describe('editorStateService', () => {
 				adoptElements: vi.fn(async (elements: PptxElement[]) => ({
 					elements: elements.map((el) => ({ ...el, name })),
 					leftOut: ['part'],
+					tableStyles: { [name]: { styleId: name } },
 				})),
 			} as unknown as PptxHandler;
 		};
 		const [first, second] = [file('first'), file('second')];
 		let open = first;
+		const changeTableStyles = vi.fn();
 		const injector = Injector.create({
 			providers: [
 				{
 					provide: LoadContentService,
-					useValue: { getHandler: () => open, headerFooter: signal({}), ...themeSignals() },
+					useValue: {
+						getHandler: () => open,
+						headerFooter: signal({}),
+						changeTableStyles,
+						...themeSignals(),
+					},
 				},
 			],
 		});
@@ -1023,6 +1030,7 @@ describe('editorStateService', () => {
 		const [, ...pasted] = svc.slides()[0].elements;
 		expect(pasted.map(({ name }) => name)).toEqual(['second', 'second']);
 		expect(second.adoptElements).toHaveBeenCalledOnce();
+		expect(changeTableStyles).toHaveBeenCalledExactlyOnceWith({ second: { styleId: 'second' } });
 		expect(notify).toHaveBeenCalledOnce();
 
 		// Another slide is shown when the paste ends: it still goes to its own, and selects nothing.

@@ -1,12 +1,13 @@
 import type { CompatibilityWarningToast, PastedElement, PasteSpecialFormat } from 'ooxml-ui/pptx';
 import {
+	applyTableStyleMapChange,
 	buildElementClipboardPayload,
 	copyElementsToSystemClipboard,
 	elementsToCopy,
 	noteCopySource,
 	pasteCopiedElements,
 	pasteCopies,
-	pasteFromSystemClipboard,
+	pasteNewerCopy,
 	reformatPasted,
 	replaceElementsById,
 	withClipboardElements,
@@ -73,11 +74,11 @@ export function createClipboardActions(deps: ClipboardActionsDeps): ClipboardAct
 			return false;
 		}
 		const payload = buildElementClipboardPayload(elements, false);
-		noteCopySource(payload.elements, deps.getHandler?.());
+		noteCopySource(payload.elements, deps.getHandler?.(), state.tableStyleMap);
 		store.set({ clipboardPayload: payload });
 		// Other applications get a picture of the selection and its text (best effort).
 		void copyElementsToSystemClipboard({
-			elements,
+			elements: payload.elements,
 			rasterize: (node) => rasterizeElementNode(node.ownerDocument, node).catch(() => null),
 		});
 		return true;
@@ -111,6 +112,11 @@ export function createClipboardActions(deps: ClipboardActionsDeps): ClipboardAct
 				}
 			},
 			notify,
+			tableStyles: () => store.get().tableStyleMap,
+			setTableStyles: (styles) => {
+				const { tableStyleMap, tableStylesToDelete } = store.get();
+				store.set({ ...applyTableStyleMapChange({ tableStyleMap, tableStylesToDelete }, styles) });
+			},
 			paste: (elements, elsewhere) => {
 				const state = store.get();
 				const isShown = elsewhere === undefined;
@@ -153,13 +159,12 @@ export function createClipboardActions(deps: ClipboardActionsDeps): ClipboardAct
 		// source, so the Paste Options toolbar's later choices always re-derive
 		// from it, never from an already-transformed element.
 		paste() {
-			const state = store.get();
-			if (state.editable && !state.clipboardPayload) {
-				// Only the buttons come here: the keyboard's paste event brings the content itself.
-				void pasteFromSystemClipboard(deps.getPasteRoot?.(), notify);
-				return;
+			const { editable, clipboardPayload } = store.get();
+			const pasteOwn = (): void => void pasteWithFormat('keep-source-formatting');
+			const root = deps.getPasteRoot?.();
+			if (!editable || !pasteNewerCopy(root, clipboardPayload?.elements, pasteOwn, notify)) {
+				pasteOwn();
 			}
-			pasteWithFormat('keep-source-formatting');
 		},
 		pasteWithFormat,
 

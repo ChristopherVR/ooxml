@@ -2,6 +2,7 @@ import { PptxXmlBuilder } from './builders/fluent';
 import type { AdoptedElements } from './carried/adopt';
 import type { Allowance } from './carried/display';
 import type { ElementCopySource } from './carried/copy-source';
+import type { HostTableStyles } from './carried/table-styles';
 import { createDefaultPptxHandlerRuntime } from './core';
 import type {
 	BackgroundStyleApplication,
@@ -242,14 +243,17 @@ export class PptxHandlerCore {
 
 	/**
 	 * Elements copied from another deck, with their pictures, charts, diagrams, objects and clips, as
-	 * elements of this one. What cannot come along is taken off and listed in `leftOut`.
+	 * elements of this one. What cannot come along is taken off and listed in `leftOut`. `styles` are
+	 * the table styles of both decks when they can have been edited since the decks were opened. Add
+	 * the `tableStyles` of the result to those of this deck, also for the next save.
 	 */
 	public async adoptElements(
 		elements: readonly PptxElement[],
 		source: ElementCopySource,
 		room?: Allowance,
+		styles?: HostTableStyles,
 	): Promise<AdoptedElements> {
-		const adopted = await this.runtime.adoptElements?.(elements, source, room);
+		const adopted = await this.runtime.adoptElements?.(elements, source, room, styles);
 		return adopted ?? { elements: [...elements], leftOut: [] };
 	}
 

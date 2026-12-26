@@ -19,6 +19,7 @@ function file(name: string): PptxHandler {
 		adoptElements: vi.fn(async (elements: PptxElement[]) => ({
 			elements: elements.map((element) => ({ ...element, name })),
 			leftOut: ['part'],
+			tableStyles: { [name]: { styleId: name } },
 		})),
 	} as unknown as PptxHandler;
 }
@@ -38,6 +39,7 @@ it('pastes a copy from another file as part of the open one and says what was le
 	let paste: ReturnType<typeof useCopiedElementsPaste> | undefined;
 	const slides = ['s1', 's2'].map((id) => ({ id, elements: [] }) as unknown as PptxSlide);
 	const elsewhere = vi.fn();
+	const setTableStyles = vi.fn();
 	function Probe({ target }: { target: PasteTarget | undefined }) {
 		const [clipboardPayload, setClipboardPayload] = useState<ElementClipboardPayload>(copied);
 		paste = useCopiedElementsPaste({
@@ -45,6 +47,7 @@ it('pastes a copy from another file as part of the open one and says what was le
 			setClipboardPayload,
 			handlerRef,
 			onNotice,
+			setTableStyles,
 			slides,
 			pasteTarget: target,
 			pasteElsewhere: elsewhere,
@@ -67,6 +70,7 @@ it('pastes a copy from another file as part of the open one and says what was le
 	await act(() => paste!(insert, 'keep-source-formatting'));
 	expect(names).toStrictEqual([undefined, 'second', 'second']);
 	expect(second.adoptElements).toHaveBeenCalledOnce();
+	expect(setTableStyles).toHaveBeenCalledExactlyOnceWith({ second: { styleId: 'second' } });
 	expect(onNotice).toHaveBeenCalledOnce();
 	expect(onNotice.mock.lastCall).toMatchObject([{ messageKey: 'pptx.paste.leftOut.message' }]);
 

@@ -40,6 +40,7 @@ import type {
 } from '../../services';
 import { PlaceholderDefaults, PptxElement, PptxLayoutOption, XmlObject } from '../../types';
 import type {
+	ParsedTableStyleMap,
 	PptxCommentAuthor,
 	PptxChartData,
 	PptxModernCommentAuthor,
@@ -581,6 +582,9 @@ export class PptxHandlerRuntime {
 	 * `PptxData.tableStylesDefaultId` by the load pipeline.
 	 */
 	protected loadedTableStylesDefaultId: string | undefined;
+
+	/** The table styles as last read from the package, to tell which ones the host edited. */
+	protected loadedTableStyles: ParsedTableStyleMap | undefined;
 
 	/** Map of comment author IDs to display names (from `ppt/commentAuthors.xml`). */
 	protected commentAuthorMap: Map<string, string> = new Map();

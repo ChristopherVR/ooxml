@@ -13,6 +13,7 @@ function file(name: string): PptxHandler {
 		adoptElements: vi.fn(async (elements: PptxElement[]) => ({
 			elements: elements.map((element) => ({ ...element, name })),
 			leftOut: ['part'],
+			tableStyles: { [name]: { styleId: name } },
 		})),
 	} as unknown as PptxHandler;
 }
@@ -121,6 +122,7 @@ describe('useElementClipboard', () => {
 		let open = first;
 		const notify = vi.fn();
 		const elsewhere = vi.fn();
+		const setTableStyles = vi.fn();
 		let shown: string | undefined = 's1';
 		const clipboard = useElementClipboard({
 			getSlideElements: () => [...elements.values()],
@@ -129,6 +131,7 @@ describe('useElementClipboard', () => {
 			selectedElementIds: ref<string[]>([]),
 			getHandler: () => open,
 			notify,
+			setTableStyles,
 			getSlides: () => ['s1', 's2'].map((id) => ({ id, elements: [] }) as unknown as PptxSlide),
 			getPasteTarget: () => (shown === undefined ? undefined : { slideId: shown }),
 			addElementsElsewhere: elsewhere,
@@ -143,6 +146,7 @@ describe('useElementClipboard', () => {
 		expect(done).toHaveBeenCalledTimes(2);
 		expect([...elements.values()].map(({ name }) => name)).toEqual(['', 'second', 'second']);
 		expect(second.adoptElements).toHaveBeenCalledOnce();
+		expect(setTableStyles).toHaveBeenCalledExactlyOnceWith({ second: { styleId: 'second' } });
 		expect(notify).toHaveBeenCalledOnce();
 
 		// Another slide is shown when the paste ends: it still goes to its own, as a clone.

@@ -20,7 +20,7 @@ import {
 import { matchesChartDataBaseline } from '../core/runtime/chart-data-baseline';
 import { elementRelationshipIds } from '../core/runtime/element-relationship-ids';
 import { olePartPath } from '../core/runtime/save-shape-xml-ole';
-import type { PptxElement } from '../types';
+import type { ParsedTableStyleMap, PptxElement } from '../types';
 import { deepCloneData } from '../utils/clone-utils';
 import { chartDigest, hex } from './chart-digest';
 import type { ElementCopySource } from './copy-source';
@@ -40,12 +40,15 @@ import { PartGatherer, type PartReader } from './gather';
 import { plainType, relationshipKind } from './part-kinds';
 import { renameParts, rootedTarget } from './part-names';
 import { plainElement } from './plain-element';
+import type { HostTableStyles, TableStyleDeck } from './table-styles';
 
 export interface AdoptedElements {
 	/** The elements in their order; one of which nothing could be shown is not in it. */
 	readonly elements: PptxElement[];
 	/** What was left out, each reason once. */
 	readonly leftOut: readonly LeftOutReason[];
+	/** Table styles that came with them, for the host's map of styles and so for the next save. */
+	readonly tableStyles?: ParsedTableStyleMap | undefined;
 }
 
 /** The open file the elements are pasted into. */
@@ -53,6 +56,7 @@ export interface AdoptingDeck {
 	readonly zip: JSZip;
 	/** URL of a picture part, as the loader gives it. */
 	pictureUrl(part: string): Promise<string | undefined>;
+	readonly tableStyles?: Pick<TableStyleDeck, 'loaded' | 'read'> | undefined;
 }
 
 /** Reads the snapshot of the file the elements come from; each part is unpacked once. */
@@ -302,13 +306,15 @@ function forgetPackage(value: unknown): void {
 /**
  * `elements`, copied from `source`, as elements of `deck`. The elements given are not changed. Within
  * one deck a copy shares the parts it names and needs none of this. In a shared session `room` is
- * what it still takes: what does not fit stays behind.
+ * what it still takes: what does not fit stays behind. `styles` are the table styles of both files as
+ * the host has them.
  */
 export async function adoptElements(
 	elements: readonly PptxElement[],
 	source: ElementCopySource,
 	deck: AdoptingDeck,
 	room: Allowance = { left: Infinity },
+	styles?: HostTableStyles,
 ): Promise<AdoptedElements> {
 	const file = new SourceFile(source);
 	const home = new Home(file, deck.zip);
@@ -336,5 +342,16 @@ export async function adoptElements(
 		if (adopted) result.push(adopted);
 	}
 	detachConnectors(result);
-	return { elements: result, leftOut: [...report] };
+	let tableStyles: ParsedTableStyleMap | undefined;
+	if (deck.tableStyles) {
+		try {
+			const { adoptTableStyles } = await import('./table-styles');
+			const { zip, pictureUrl } = deck;
+			const own: TableStyleDeck = { ...deck.tableStyles, zip, pictureUrl };
+			tableStyles = await adoptTableStyles(result, source, own, report, styles);
+		} catch {
+			report.add('tableStyle');
+		}
+	}
+	return { elements: result, leftOut: [...report], tableStyles };
 }

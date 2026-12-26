@@ -225,7 +225,8 @@ stays with the person who added it: the slide carries a `COLLABORATION_MEDIA_UNS
 and `COLLABORATION_MEDIA_WITHHELD` for everyone else, and the viewer says so. A paste leaves out
 what does not fit for everyone, and its notice names it. With `storeMedia` only what the room itself
 holds counts: a file your storage keeps is a reference and costs nothing, but the parts of a pasted
-element stay in the room and are never handed to `storeMedia`.
+element stay in the room and are never handed to `storeMedia`. The custom style of a pasted table is
+not part of the room: only the person who pasted has it, and a notice says so.
 
 Check the host's message and persistence limits against representative decks, including
 the initial document update and `Y.encodeStateAsUpdate(doc)` after editing. A compressed

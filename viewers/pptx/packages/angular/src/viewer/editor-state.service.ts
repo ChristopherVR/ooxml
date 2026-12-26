@@ -23,7 +23,7 @@ import {
 	buildSlideTemplateSlide,
 	elementsToCopy,
 	pasteCopies,
-	pasteFromSystemClipboard,
+	pasteNewerCopy,
 	reformatPasted,
 	replaceElementsById,
 	copyElementsToSystemClipboard,
@@ -968,11 +968,11 @@ export class EditorStateService {
 			return;
 		}
 		this.clipboard = picked.map(cloneElement);
-		noteCopySource(this.clipboard, this.loader?.getHandler?.());
+		noteCopySource(this.clipboard, this.loader?.getHandler?.(), this.loader?.tableStyleMap?.());
 		this.hasClipboard.set(true);
 		// Other applications get a picture of the selection and its text (best effort).
 		void copyElementsToSystemClipboard({
-			elements: picked,
+			elements: this.clipboard,
 			rasterize: (node) => renderElementPngDataUrl(node, 2).catch(() => null),
 		});
 	}
@@ -985,16 +985,17 @@ export class EditorStateService {
 
 	/**
 	 * Paste clipboard elements onto a slide (offset + fresh ids) and select them. With nothing copied
-	 * in the viewer, the system clipboard is read and pasted.
+	 * in the viewer, or something newer elsewhere, that is read from the system clipboard and pasted.
 	 */
 	paste(slideIndex: number): void {
 		const viewer = this.pasteHost;
-		if (viewer?.canEdit() && !this.hasClipboard()) {
-			// Only the buttons come here: the keyboard's paste event brings the content itself.
-			void pasteFromSystemClipboard(viewer.root?.(), (toast) => viewer.notify(toast));
-			return;
+		const pasteOwn = (): void => void this.pasteWithFormat(slideIndex, 'keep-source-formatting');
+		const isTaken =
+			viewer?.canEdit() &&
+			pasteNewerCopy(viewer.root?.(), this.clipboard, pasteOwn, (toast) => viewer.notify(toast));
+		if (!isTaken) {
+			pasteOwn();
 		}
-		this.pasteWithFormat(slideIndex, 'keep-source-formatting');
 	}
 
 	/**
@@ -1031,6 +1032,8 @@ export class EditorStateService {
 				},
 				replace: (elements) => (this.clipboard = elements),
 				notify: (toast) => viewer?.notify(toast),
+				tableStyles: () => this.loader?.tableStyleMap?.(),
+				setTableStyles: (styles) => this.loader?.changeTableStyles(styles),
 				paste: (elements, elsewhere) => {
 					const isShown = elsewhere === undefined;
 					entries = this.insertCopies(slideId, elements, format, isShown);

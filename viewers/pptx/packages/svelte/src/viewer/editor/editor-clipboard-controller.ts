@@ -6,7 +6,7 @@ import {
 	noteCopySource,
 	pasteCopiedElements,
 	pasteCopies,
-	pasteFromSystemClipboard,
+	pasteNewerCopy,
 	pasteLayer,
 	reformatPasted,
 	replaceElementsById,
@@ -37,11 +37,15 @@ export class EditorClipboardController {
 			return;
 		}
 		const payload = buildElementClipboardPayload(elements, false);
-		noteCopySource(payload.elements, this.#editor.getHandler());
+		noteCopySource(
+			payload.elements,
+			this.#editor.getHandler(),
+			this.#editor.getTableStyleOptions().tableStyles,
+		);
 		this.#editor.clipboard = payload;
 		// Other applications get a picture of the selection and its text (best effort).
 		void copyElementsToSystemClipboard({
-			elements,
+			elements: payload.elements,
 			rasterize: async (_node, elementId) =>
 				(await import('../export/rasterize-picture'))
 					.rasterizeCanvasElementDataUrl(elementId)
@@ -62,16 +66,18 @@ export class EditorClipboardController {
 	 * Paste the clipboard payload onto the current slide (fresh ids, offset, selects them). A plain
 	 * paste IS "Keep Source Formatting": the clone is its own pristine source, so the Paste Options
 	 * toolbar's later choices always re-derive from it, never from an already-transformed element.
-	 * With nothing copied in the viewer, the system clipboard is read and pasted.
+	 * With nothing copied in the viewer, or something newer elsewhere, that is read from the system
+	 * clipboard and pasted.
 	 */
 	pasteClipboard(): string | null {
 		const editor = this.#editor;
-		if (editor.editable && !editor.clipboard) {
-			// Only the buttons come here: the keyboard's paste event brings the content itself.
-			void pasteFromSystemClipboard(editor.pasteRoot(), (toast) => editor.notify(toast));
-			return null;
-		}
-		return this.pasteWithFormat('keep-source-formatting');
+		const pasteOwn = (): string | null => this.pasteWithFormat('keep-source-formatting');
+		const isTaken =
+			editor.editable &&
+			pasteNewerCopy(editor.pasteRoot(), editor.clipboard?.elements, pasteOwn, (toast) =>
+				editor.notify(toast),
+			);
+		return isTaken ? null : pasteOwn();
 	}
 
 	/**
@@ -108,6 +114,8 @@ export class EditorClipboardController {
 				}
 			},
 			notify: (toast) => editor.notify(toast),
+			tableStyles: () => editor.getTableStyleOptions().tableStyles,
+			setTableStyles: (styles) => editor.changeTableStyles(styles),
 			paste: (elements, elsewhere) => {
 				const { inserted, pasted } = pasteCopies(elements, format, {
 					intoTemplate: elsewhere === undefined && editor.editTemplateMode,

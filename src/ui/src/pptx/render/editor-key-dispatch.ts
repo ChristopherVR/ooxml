@@ -25,6 +25,7 @@ import {
 	isInsideModal,
 	slideKeyFocus,
 } from './slide-keyboard-focus';
+import { awaitPasteEvent } from './newer-copy';
 import { mapSlideShowStartKey } from './slide-show-start-keymap';
 
 /** The one named handler interface: one optional callback per keymap action. */
@@ -153,6 +154,10 @@ export function dispatchEditorKey(
 	);
 	if (action === null || passThrough?.includes(action)) {
 		return null;
+	}
+	// The browser's paste event tells what is newer; the press stays unclaimed so that it comes.
+	if (action === 'paste' && awaitPasteEvent(event, () => handlers.paste?.())) {
+		return action;
 	}
 	event.preventDefault();
 	if (action === 'cycleSelectionNext' || action === 'cycleSelectionPrev') {

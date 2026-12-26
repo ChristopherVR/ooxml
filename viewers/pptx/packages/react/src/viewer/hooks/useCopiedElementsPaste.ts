@@ -5,7 +5,7 @@ import type {
 	PasteSpecialFormat,
 	PasteTarget,
 } from 'ooxml-ui/pptx';
-import type { PptxElement, PptxHandler, PptxSlide } from 'pptx-viewer-core';
+import type { ParsedTableStyleMap, PptxElement, PptxHandler, PptxSlide } from 'pptx-viewer-core';
 import { useCallback, useRef } from 'react';
 
 /** What a paste needs to know about the clipboard and the open file. */
@@ -16,6 +16,9 @@ export interface CopiedElementsPasteInput {
 	handlerRef?: React.RefObject<PptxHandler | null> | undefined;
 	/** Shows what of a copy from another file was left out, or why nothing was pasted. */
 	onNotice?: ((toast: CompatibilityWarningToast) => void) | undefined;
+	/** The table styles of the open file, and how to take over those that come with a table. */
+	tableStyleMap?: ParsedTableStyleMap | undefined;
+	setTableStyles?: ((styles: ParsedTableStyleMap) => void) | undefined;
 	/** The slides of the open file. */
 	slides?: readonly PptxSlide[] | undefined;
 	/** What is edited now, while the file can be. */
@@ -56,6 +59,12 @@ export function useCopiedElementsPaste(
 					setClipboardPayload?.(payload);
 				},
 				notify: (toast) => latest.current.onNotice?.(toast),
+				tableStyles: () => latest.current.tableStyleMap,
+				setTableStyles: (styles) => {
+					latest.current.setTableStyles?.(styles);
+					// The next paste looks before the next render.
+					latest.current = { ...latest.current, tableStyleMap: styles };
+				},
 				paste: (elements, elsewhere) => {
 					if (elsewhere === undefined) {
 						insert(elements);

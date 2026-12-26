@@ -29,8 +29,13 @@ export function presentationPart(
 	return undefined;
 }
 
+/** The parts of a package by their name; a `JSZip` is one. */
+export interface PartReader {
+	file(name: string): Pick<JSZip.JSZipObject, 'async'> | null;
+}
+
 export async function readDocument(
-	zip: JSZip,
+	zip: PartReader,
 	part: string | undefined,
 ): Promise<XmlDocument | undefined> {
 	const xml = part && (await zip.file(part)?.async('string'));

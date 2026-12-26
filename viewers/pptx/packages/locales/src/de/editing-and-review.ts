@@ -380,6 +380,9 @@ export const translations = {
 	'pptx.paste.leftOut.size': 'Inhalte, die zu groß zum Übernehmen sind',
 	'pptx.paste.leftOut.rebuilt': 'ein Objekt wurde aus seiner Darstellung neu erstellt',
 	'pptx.paste.leftOut.element': 'ein Element, das nicht kopiert werden konnte',
+	'pptx.paste.leftOut.tableStyle': 'die Formatvorlage einer Tabelle',
+	'pptx.paste.stylesNotShared':
+		'Die eingefügte Tabelle hat eine Formatvorlage, die nur Sie haben. Andere in dieser Sitzung sehen die Tabelle ohne sie.',
 	'pptx.paste.failed':
 		'Der kopierte Inhalt konnte nicht gelesen werden, daher wurde nichts eingefügt.',
 	'pptx.paste.slideGone':

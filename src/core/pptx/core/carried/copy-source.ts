@@ -12,7 +12,7 @@
 import type JSZip from 'jszip';
 import type { Relationship } from '../../../opc/relationships';
 import type { ChartDataBaseline } from '../core/runtime/chart-data-baseline';
-import type { PptxElement } from '../types';
+import type { ParsedTableStyleMap, PptxElement } from '../types';
 import { isCarriedPath, isCarrier } from './format';
 
 /** Warning code of a save that had to leave out something a pasted element came with. */
@@ -88,6 +88,8 @@ export interface ElementCopySource {
 	readonly shown: ReadonlyMap<string, string>;
 	/** @internal */
 	readonly charts: ReadonlyMap<string, ChartDataBaseline>;
+	/** @internal The table styles as they were read from the package. */
+	readonly tableStyles?: ParsedTableStyleMap | undefined;
 }
 
 export interface CopySourceInput {
@@ -96,6 +98,8 @@ export interface CopySourceInput {
 	/** URL by picture part. */
 	readonly pictures: ReadonlyMap<string, string | undefined>;
 	readonly charts: ReadonlyMap<string, ChartDataBaseline>;
+	/** @internal The table styles as they were read from the package. */
+	readonly tableStyles?: ParsedTableStyleMap | undefined;
 }
 
 export function createCopySource(input: CopySourceInput): ElementCopySource {
@@ -109,5 +113,6 @@ export function createCopySource(input: CopySourceInput): ElementCopySource {
 		carriers: new Map(deck.carriers),
 		shown,
 		charts: new Map(input.charts),
+		tableStyles: input.tableStyles,
 	};
 }

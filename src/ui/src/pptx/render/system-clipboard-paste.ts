@@ -1,13 +1,13 @@
 /**
  * The Paste command of the ribbon and the right-click menus for what was copied in another
  * application. Ctrl+V gets that from the browser's paste event; a button has to ask for it, and the
- * browser may ask the person first. A binding calls {@link pasteFromSystemClipboard} when the
- * viewer's own clipboard is empty, as the keyboard does. What arrives goes the way of a paste event:
+ * browser may ask the person first. The bindings come here through `pasteNewerCopy`: when the
+ * viewer's own clipboard is empty, or has something older. What arrives goes the way of a paste event:
  * the listeners of `attachEditorImagePaste` and `attachInlineRichPaste` on the same root say where.
  *
  * @module render/system-clipboard-paste
  */
-import { readClipboardContents } from '../../files/clipboard-read';
+import { readClipboardContents, type ClipboardContents } from '../../files/clipboard-read';
 import { clipboardTextBox } from './canvas-text-paste';
 import type { CompatibilityWarningToast } from './compatibility-warning-toasts';
 import type { EditorImagePasteOptions } from './editor-image-paste';
@@ -26,6 +26,9 @@ export interface ClipboardText {
 export type InlineSystemPaste = (
 	content: Promise<ClipboardText | undefined>,
 ) => Promise<boolean> | undefined;
+
+/** Marks the element that the paste listeners of a slide are attached to. */
+export const CANVAS_PASTE_ROOT = 'data-pptx-image-paste-root';
 
 const canvases = new WeakMap<HTMLElement, EditorImagePasteOptions>();
 const inlineEditors = new WeakMap<HTMLElement, InlineSystemPaste>();
@@ -51,18 +54,19 @@ export const registerInlinePaste = (root: HTMLElement, paste: InlineSystemPaste)
  * Read the clipboard of the system and paste it into the viewer `root` (the element that its paste
  * listeners are attached to): into the inline text editor that is open, or else onto the slide.
  * Call it from the click itself, since the browser only answers a person. A paste that comes to
- * nothing says why through `notify`. Never rejects.
+ * nothing says why through `notify`. Never rejects. `read` gives what was read already.
  */
 export async function pasteFromSystemClipboard(
 	root: HTMLElement | null | undefined,
 	notify: (toast: CompatibilityWarningToast) => void,
+	read: () => Promise<ClipboardContents | null> = () => readClipboardContents(true),
 ): Promise<void> {
 	if (!root) {
 		notify(notPasted('clipboardNotHere'));
 		return;
 	}
 	let refused = false;
-	const reading = readClipboardContents(true).catch(() => {
+	const reading = read().catch(() => {
 		refused = true;
 		return null;
 	});

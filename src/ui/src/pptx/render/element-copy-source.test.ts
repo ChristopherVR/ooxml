@@ -1,4 +1,10 @@
-import type { ElementCopySource, PptxElement, PptxSlide } from 'ooxml-core/pptx';
+import type {
+	AdoptedElements,
+	ElementCopySource,
+	ParsedTableStyleMap,
+	PptxElement,
+	PptxSlide,
+} from 'ooxml-core/pptx';
 import { describe, expect, it, vi } from 'vitest';
 
 import { roomSpace } from './collaboration-sync';
@@ -28,10 +34,12 @@ function deck(name: string, leftOut: 'part'[] = []) {
 		source,
 		copySource: () => source,
 		ownsCopySource: (other: ElementCopySource) => other === source,
-		adoptElements: vi.fn(async (elements: readonly PptxElement[]) => ({
-			elements: elements.map((element) => ({ ...element, name })),
-			leftOut,
-		})),
+		adoptElements: vi.fn(
+			async (elements: readonly PptxElement[], ..._rest: unknown[]): Promise<AdoptedElements> => ({
+				elements: elements.map((element) => ({ ...element, name })),
+				leftOut,
+			}),
+		),
 	};
 }
 
@@ -66,8 +74,39 @@ function viewer(open: CopyDeck | null) {
 		noteCopySource(elements, from);
 	};
 	const paste = (target?: PasteTarget): Promise<void> => pasteCopiedElements(host, target);
-	return { state, pasted, elsewhere, notify, said, copy, paste };
+	return { state, host, pasted, elsewhere, notify, said, copy, paste };
 }
+
+describe('table styles', () => {
+	const styles = (id: string) => ({ [id]: { styleId: id } });
+
+	it('are given as they are in both files, and taken over once', async () => {
+		const [one, two] = [deck('one'), deck('two')];
+		two.adoptElements.mockImplementation(async (elements) => ({
+			elements: [...elements],
+			leftOut: [],
+			tableStyles: styles('new'),
+		}));
+		const { state, host, said, notify } = viewer(two);
+		let own: ParsedTableStyleMap = styles('own');
+		host.tableStyles = () => own;
+		host.setTableStyles = vi.fn((next) => void (own = next));
+		state.clipboard = [shape('a')];
+		noteCopySource(state.clipboard, one, styles('theirs'));
+		vi.mocked(roomSpace).mockReturnValue({ left: 1 });
+		await Promise.all([pasteCopiedElements(host), pasteCopiedElements(host)]);
+		vi.mocked(roomSpace).mockReturnValue(undefined);
+		expect(two.adoptElements.mock.lastCall?.slice(1)).toEqual([
+			one.source,
+			{ left: 1 },
+			{ source: styles('theirs'), own: styles('own') },
+		]);
+		expect(host.setTableStyles).toHaveBeenCalledOnce();
+		expect(own).toEqual({ ...styles('own'), ...styles('new') });
+		expect(said()).toEqual(['pptx.paste.stylesNotShared']);
+		expect(notify).toHaveBeenCalledOnce();
+	});
+});
 
 describe('pasteCopiedElements', () => {
 	it('pastes at once in the deck of the copy, and what has no deck', () => {
@@ -97,7 +136,7 @@ describe('pasteCopiedElements', () => {
 		await Promise.all([paste(), paste()]);
 		await paste();
 		expect(pasted).toStrictEqual(['two', 'two', 'two']);
-		expect(two.adoptElements).toHaveBeenCalledExactlyOnceWith([element], one.source, undefined);
+		expect(two.adoptElements).toHaveBeenCalledExactlyOnceWith([element], one.source, undefined, {});
 		expect(notify).toHaveBeenCalledExactlyOnceWith(pasteLeftOutToast(['part']));
 	});
 
@@ -113,6 +152,7 @@ describe('pasteCopiedElements', () => {
 			[{ name: 'two' }],
 			two.source,
 			undefined,
+			{},
 		]);
 	});
 
@@ -124,7 +164,7 @@ describe('pasteCopiedElements', () => {
 		vi.mocked(roomSpace).mockReturnValueOnce(space);
 		await paste();
 		expect(roomSpace).toHaveBeenLastCalledWith(state.slides);
-		expect(two.adoptElements.mock.lastCall).toMatchObject([[{ id: 'a' }], one.source, space]);
+		expect(two.adoptElements.mock.lastCall).toMatchObject([[{ id: 'a' }], one.source, space, {}]);
 	});
 
 	it('goes to the slide it was made on, though another is shown by then', async () => {

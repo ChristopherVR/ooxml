@@ -26,7 +26,7 @@ import type {
  * clipboard codec so this matches paste/duplicate/ungroup everywhere else. What was copied in
  * another file is made part of the open one first (shared `pasteCopiedElements`).
  */
-import type { PptxElement, PptxHandler, PptxSlide } from 'pptx-viewer-core';
+import type { ParsedTableStyleMap, PptxElement, PptxHandler, PptxSlide } from 'pptx-viewer-core';
 import type { ComputedRef, Ref } from 'vue';
 import { computed, shallowRef } from 'vue';
 
@@ -44,6 +44,9 @@ export interface UseElementClipboardOptions {
 	getHandler?: () => PptxHandler | null | undefined;
 	/** Shows what of a copy from another file was left out, or why nothing was pasted. */
 	notify?: (toast: CompatibilityWarningToast) => void;
+	/** The table styles of the open file, and how to take over those that come with a table. */
+	getTableStyles?: () => ParsedTableStyleMap | undefined;
+	setTableStyles?: (styles: ParsedTableStyleMap) => void;
 	/** The slides of the open file. */
 	getSlides?: () => readonly PptxSlide[];
 	/** The slide that is shown, while the file can be edited. */
@@ -98,11 +101,11 @@ export function useElementClipboard(
 			return;
 		}
 		const payload = buildElementClipboardPayload(elements, false);
-		noteCopySource(payload.elements, options.getHandler?.());
+		noteCopySource(payload.elements, options.getHandler?.(), options.getTableStyles?.());
 		clipboard.value = payload;
 		// Other applications get a picture of the selection and its text (best effort).
 		void copyElementsToSystemClipboard({
-			elements,
+			elements: payload.elements,
 			...(options.rasterize ? { rasterize: options.rasterize } : {}),
 		});
 	}
@@ -127,6 +130,8 @@ export function useElementClipboard(
 				}
 			},
 			notify: (toast) => options.notify?.(toast),
+			tableStyles: () => options.getTableStyles?.(),
+			setTableStyles: (styles) => options.setTableStyles?.(styles),
 			paste: (elements, elsewhere) => {
 				if (elsewhere === undefined) {
 					insert(elements);

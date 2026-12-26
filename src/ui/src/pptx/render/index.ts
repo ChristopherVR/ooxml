@@ -1666,6 +1666,7 @@ export {
 export * from './element-insertion';
 export * from './image-file-insertion';
 export * from './editor-image-paste';
+export { pasteNewerCopy } from './newer-copy';
 export { pasteFromSystemClipboard } from './system-clipboard-paste';
 export * from './html-text-paste';
 export * from './inline-rich-paste';

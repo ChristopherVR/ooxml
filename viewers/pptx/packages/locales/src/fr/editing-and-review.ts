@@ -383,6 +383,9 @@ export const translations = {
 	'pptx.paste.leftOut.size': 'contenu trop volumineux pour être repris',
 	'pptx.paste.leftOut.rebuilt': "un objet a été recréé à partir de ce qu'il affiche",
 	'pptx.paste.leftOut.element': "un élément qui n'a pas pu être copié",
+	'pptx.paste.leftOut.tableStyle': "le style d'un tableau",
+	'pptx.paste.stylesNotShared':
+		'Le tableau collé a un style que vous êtes seul à avoir. Les autres participants de cette session voient le tableau sans ce style.',
 	'pptx.paste.failed': "Le contenu copié n'a pas pu être lu ; rien n'a été collé.",
 	'pptx.paste.slideGone':
 		"La diapositive ou le masque où vous avez collé n'est plus ouvert ; rien n'a été collé.",

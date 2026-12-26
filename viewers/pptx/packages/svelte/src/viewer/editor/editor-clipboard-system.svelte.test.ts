@@ -15,6 +15,7 @@ function file(name: string): PptxHandler {
 		adoptElements: vi.fn(async (elements: PptxElement[]) => ({
 			elements: elements.map((element) => ({ ...element, name })),
 			leftOut: ['part'],
+			tableStyles: { [name]: { styleId: name } },
 		})),
 	} as unknown as PptxHandler;
 }
@@ -110,7 +111,13 @@ it('Svelte pastes a copy from another file as part of the open one, with a notic
 	let open = first;
 	const onNotice = vi.fn();
 	let current = 0;
-	const editor = new EditorState({ getCurrent: () => current, getHandler: () => open, onNotice });
+	const onTableStylesChange = vi.fn();
+	const editor = new EditorState({
+		getCurrent: () => current,
+		getHandler: () => open,
+		onNotice,
+		onTableStylesChange,
+	});
 	editor.editable = true;
 	editor.setSlides([
 		{ id: 's1', elements: [box('a', 'Alpha')] } as unknown as PptxSlide,
@@ -129,6 +136,7 @@ it('Svelte pastes a copy from another file as part of the open one, with a notic
 		'second',
 	]);
 	expect(second.adoptElements).toHaveBeenCalledOnce();
+	expect(onTableStylesChange).toHaveBeenCalledExactlyOnceWith({ second: { styleId: 'second' } });
 	expect(onNotice).toHaveBeenCalledOnce();
 
 	// Another slide is shown when the paste ends: it still goes to its own, and selects nothing.

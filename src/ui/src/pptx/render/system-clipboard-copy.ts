@@ -10,10 +10,13 @@
  *
  * @module render/system-clipboard-copy
  */
+import { createEditorId } from 'ooxml-core/pptx';
 import type { PptxElement } from 'ooxml-core/pptx';
 
 import { findCanvasElementNode } from './canvas-element-node';
 import { clipboardTextFormats, writeClipboardFormats } from './clipboard-text-formats';
+import { noteOwnCopy } from './newer-copy';
+import type { OwnCopy } from './newer-copy';
 import { presentationClipboardPreview } from 'ooxml-core/pptx/ui';
 
 /** What reached the system clipboard. */
@@ -41,7 +44,12 @@ export function elementsClipboardText(elements: readonly PptxElement[]): string 
  * image is unsupported or fails.
  */
 export async function writeSystemClipboard(
-	input: { text: string; image?: Promise<Blob | null>; elements?: readonly PptxElement[] },
+	input: {
+		text: string;
+		image?: Promise<Blob | null>;
+		elements?: readonly PptxElement[];
+		mark?: string;
+	},
 	target: SystemClipboardTarget | undefined = globalThis.navigator?.clipboard,
 	Item: ClipboardItemConstructor | undefined = (
 		globalThis as { ClipboardItem?: ClipboardItemConstructor }
@@ -73,7 +81,8 @@ export async function writeSystemClipboard(
 	if (!input.text && !image) return 'failed';
 	const base: Record<string, Blob> = {};
 	if (input.text) base['text/plain'] = new Blob([input.text], { type: 'text/plain' });
-	const rich = input.text && input.elements ? clipboardTextFormats(Item, [input.elements]) : {};
+	const rich =
+		input.text && input.elements ? clipboardTextFormats(Item, [input.elements], input.mark) : {};
 	try {
 		const copied = await writeClipboardFormats(
 			(formats) => target.write!([new Item(formats)]),
@@ -166,7 +175,8 @@ export async function renderSelectionPng(
 
 /**
  * The system half of Copy for slide elements: their text and, when a rasteriser is given, a
- * picture of them. Call it from the copy command, after the internal snapshot is taken.
+ * picture of them. Call it from the copy command with the elements of the internal snapshot: what is
+ * written is remembered with them, so that a paste can tell whether something newer was copied since.
  */
 export function copyElementsToSystemClipboard(input: {
 	elements: readonly PptxElement[];
@@ -184,8 +194,14 @@ export function copyElementsToSystemClipboard(input: {
 					input.rasterize,
 				).catch(() => null)
 			: undefined;
-	return writeSystemClipboard(
-		{ text, elements: input.elements, ...(image ? { image } : {}) },
+	const copy: OwnCopy = { mark: createEditorId('copy'), text, picture: image };
+	noteOwnCopy(input.elements, copy);
+	const writing = writeSystemClipboard(
+		{ text, elements: input.elements, mark: copy.mark, ...(image ? { image } : {}) },
 		'target' in input ? input.target : globalThis.navigator?.clipboard,
 	);
+	void writing.then((status) => {
+		copy.written = status === 'failed' || status === 'unavailable' ? 'none' : status;
+	});
+	return writing;
 }

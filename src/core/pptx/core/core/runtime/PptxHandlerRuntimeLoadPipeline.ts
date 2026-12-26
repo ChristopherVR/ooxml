@@ -9,6 +9,7 @@ import {
 	deckRecord,
 	type ElementCopySource,
 } from '../../carried/copy-source';
+import type { HostTableStyles } from '../../carried/table-styles';
 import {
 	PptxData,
 	PptxEmbeddedFont,
@@ -144,6 +145,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// Preserve for automatic re-emission during save (issue #90).
 		this.loadedViewProperties = viewProperties;
 		const tableStylesDefaultId = this.loadedTableStylesDefaultId;
+		this.loadedTableStyles = tableStyleMap;
 		const { list: embeddedFontList, fonts: embeddedFonts } = embedded;
 		// Preserve for automatic re-embedding during save
 		this.loadedEmbeddedFonts = embeddedFonts;
@@ -586,6 +588,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			removed: this.slideParts.removedRelationships(),
 			pictures: this.imageDataCache,
 			charts: this.chartDataBaselines,
+			tableStyles: this.loadedTableStyles,
 		});
 	}
 
@@ -597,10 +600,21 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		elements: readonly PptxElement[],
 		source: ElementCopySource,
 		room?: Allowance,
+		styles?: HostTableStyles,
 	): Promise<AdoptedElements> {
 		const { adoptElements } = await import('../../carried/adopt');
-		const deck = { zip: this.zip, pictureUrl: (part: string) => this.getImageData(part) };
-		return adoptElements(elements, source, deck, room);
+		const tableStyles = {
+			loaded: this.loadedTableStyles,
+			read: async () => (this.loadedTableStyles = await this.parseTableStyles()),
+		};
+		const pictureUrl = (part: string) => this.getImageData(part);
+		return adoptElements(
+			elements,
+			source,
+			{ zip: this.zip, pictureUrl, tableStyles },
+			room,
+			styles,
+		);
 	}
 
 	markCompatibilityWarningsRead(told: readonly PptxCompatibilityWarning[]): void {

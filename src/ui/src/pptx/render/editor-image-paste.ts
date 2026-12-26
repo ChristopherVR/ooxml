@@ -3,7 +3,8 @@ import type { ImagePptxElement, TextPptxElement } from 'ooxml-core/pptx';
 import type { CanvasSize } from '../types';
 import { createImageElementFromFile } from './image-file-insertion';
 import { clipboardTextBox } from './canvas-text-paste';
-import { registerCanvasPaste } from './system-clipboard-paste';
+import { imageFile } from './clipboard-image-file';
+import { CANVAS_PASTE_ROOT, registerCanvasPaste } from './system-clipboard-paste';
 import { clipboardRtf } from '../../files/clipboard-rtf';
 
 /** A currently editable slide. Return null while loading or outside canvas editing. */
@@ -22,7 +23,6 @@ export interface EditorImagePasteOptions {
 	insertTextBox?(element: TextPptxElement): void;
 }
 
-const ROOT_ATTRIBUTE = 'data-pptx-image-paste-root';
 const VIEWPORT_SELECTOR = '[data-pptx-viewport]';
 const TEXT_OR_DIALOG =
 	'input, textarea, select, [contenteditable]:not([contenteditable="false"]), ' +
@@ -34,28 +34,9 @@ function isCanvasTarget(root: HTMLElement, canvas: HTMLElement, node: EventTarge
 		element?.nodeType === 1 &&
 		// The root, the canvas, or anything between them (the focusable slide viewport).
 		(element.contains(canvas) || canvas.contains(element)) &&
-		element.closest(`[${ROOT_ATTRIBUTE}]`) === root &&
+		element.closest(`[${CANVAS_PASTE_ROOT}]`) === root &&
 		!element.closest(TEXT_OR_DIALOG),
 	);
-}
-
-function imageFile(clipboard: DataTransfer | null): File | null {
-	if (!clipboard) {
-		return null;
-	}
-	const file = Array.from(clipboard.files).find((entry) => entry.type.startsWith('image/'));
-	if (file) {
-		return file;
-	}
-	for (const item of Array.from(clipboard.items)) {
-		if (item.kind === 'file' && item.type.startsWith('image/')) {
-			const image = item.getAsFile();
-			if (image) {
-				return image;
-			}
-		}
-	}
-	return null;
 }
 
 /**
@@ -68,9 +49,9 @@ export function attachEditorImagePaste(
 	root: HTMLElement,
 	options: EditorImagePasteOptions,
 ): () => void {
-	const previousRootAttribute = root.getAttribute(ROOT_ATTRIBUTE);
+	const previousRootAttribute = root.getAttribute(CANVAS_PASTE_ROOT);
 	const previousTabIndex = root.getAttribute('tabindex');
-	root.setAttribute(ROOT_ATTRIBUTE, '');
+	root.setAttribute(CANVAS_PASTE_ROOT, '');
 	if (previousTabIndex === null) {
 		root.tabIndex = 0;
 	}
@@ -201,9 +182,9 @@ export function attachEditorImagePaste(
 			root.removeAttribute('tabindex');
 		}
 		if (previousRootAttribute === null) {
-			root.removeAttribute(ROOT_ATTRIBUTE);
+			root.removeAttribute(CANVAS_PASTE_ROOT);
 		} else {
-			root.setAttribute(ROOT_ATTRIBUTE, previousRootAttribute);
+			root.setAttribute(CANVAS_PASTE_ROOT, previousRootAttribute);
 		}
 	};
 }

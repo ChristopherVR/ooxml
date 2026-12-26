@@ -26,6 +26,7 @@ function file(name: string): PptxHandler {
 		adoptElements: vi.fn(async (elements: PptxElement[]) => ({
 			elements: elements.map((element) => ({ ...element, name })),
 			leftOut: ['part'],
+			tableStyles: { [name]: { styleId: name } },
 		})),
 	} as unknown as PptxHandler;
 }
@@ -306,6 +307,7 @@ it('pastes a copy from another file as part of the open one, with a notice', asy
 			'second',
 		]);
 		expect(second.adoptElements).toHaveBeenCalledOnce();
+		expect(store.get().tableStyleMap).toEqual({ second: { styleId: 'second' } });
 		expect(store.get().compatToasts).toMatchObject([{ id: 'paste-left-out' }]);
 
 		// Another slide is shown when the paste ends: it still goes to its own, and selects nothing.

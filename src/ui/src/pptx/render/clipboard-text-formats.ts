@@ -1,6 +1,8 @@
 import type { PptxElement } from 'ooxml-core/pptx';
 import { presentationClipboardText } from 'ooxml-core/pptx/ui';
 
+import { escapeHtml } from '../export/html-escape';
+
 export type ClipboardFormats = Record<string, Blob | Promise<Blob>>;
 
 /** Keep the first write in the user gesture. A failed preview must never
@@ -42,10 +44,12 @@ export async function writeClipboardFormats(
 }
 
 /** The Clipboard API can reject an entire item for one unsupported type.
- * Only offer optional types explicitly advertised by this browser. */
+ * Only offer optional types explicitly advertised by this browser. `mark`, a random id, goes on the
+ * formatted text, by which this copy is known again. */
 export function clipboardTextFormats(
 	item: { supports?: (type: string) => boolean } | undefined,
 	slides: readonly (readonly PptxElement[])[],
+	mark?: string,
 ): Record<string, Blob> {
 	try {
 		const html = item?.supports?.('text/html');
@@ -58,7 +62,16 @@ export function clipboardTextFormats(
 		const rich = presentationClipboardText(slides);
 		if (!rich) return {};
 		return {
-			...(html && { 'text/html': new Blob([rich.html], { type: 'text/html' }) }),
+			...(html && {
+				'text/html': new Blob(
+					[
+						mark
+							? rich.html.replace('<div', `<div data-office-copy="${escapeHtml(mark)}"`)
+							: rich.html,
+					],
+					{ type: 'text/html' },
+				),
+			}),
 			...(rtf && { [rtf]: new Blob([rich.rtf], { type: rtf }) }),
 		};
 	} catch {

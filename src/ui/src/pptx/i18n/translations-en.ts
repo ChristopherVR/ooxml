@@ -4543,6 +4543,9 @@ export const translationsEn: Record<string, string> = {
 	'pptx.paste.leftOut.size': 'content that is too large to take along',
 	'pptx.paste.leftOut.rebuilt': 'an object was made again from what it shows',
 	'pptx.paste.leftOut.element': 'an element that could not be copied',
+	'pptx.paste.leftOut.tableStyle': 'the style of a table',
+	'pptx.paste.stylesNotShared':
+		'The pasted table has a style that only you have. Others in this session see the table without it.',
 	'pptx.paste.failed': 'The copied content could not be read, so nothing was pasted.',
 	'pptx.paste.slideGone':
 		'The slide or master you pasted on is no longer open, so nothing was pasted.',

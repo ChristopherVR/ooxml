@@ -285,6 +285,9 @@ export const translations = {
 	'pptx.paste.leftOut.size': '大きすぎて取り込めないコンテンツ',
 	'pptx.paste.leftOut.rebuilt': '表示内容から作り直されたオブジェクト',
 	'pptx.paste.leftOut.element': 'コピーできなかった要素',
+	'pptx.paste.leftOut.tableStyle': '表のスタイル',
+	'pptx.paste.stylesNotShared':
+		'貼り付けた表のスタイルは、あなたの環境にのみあります。このセッションの他の参加者には、そのスタイルなしで表が表示されます。',
 	'pptx.paste.failed': 'コピーしたコンテンツを読み取れなかったため、何も貼り付けられませんでした。',
 	'pptx.paste.slideGone':
 		'貼り付け先のスライドまたはマスターが開かれていないため、何も貼り付けられませんでした。',

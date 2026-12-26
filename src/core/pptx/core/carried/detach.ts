@@ -29,7 +29,9 @@ export type LeftOutReason =
 	/** The element was made again from what is shown, without its original part. */
 	| 'rebuilt'
 	/** Nothing of the element could be shown without its part. */
-	| 'element';
+	| 'element'
+	/** The styles of one of the two files could not be read, so a table looks different. */
+	| 'tableStyle';
 
 type Fields = Record<string, unknown>;
 

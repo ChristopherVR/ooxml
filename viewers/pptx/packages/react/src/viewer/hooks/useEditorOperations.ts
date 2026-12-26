@@ -49,6 +49,7 @@ import type { SlideManagementHandlers } from './useSlideManagement';
 import { useTableCellsPaste } from './useTableCellsPaste';
 import { useTableOperations } from './useTableOperations';
 import type { TableOperationHandlers } from './useTableOperations';
+import { useTableStyleMapHandlers } from './useTableStyleMapHandlers';
 import type { ViewerDialogsResult } from './useViewerDialogs';
 import type { ViewerState } from './useViewerState';
 
@@ -336,10 +337,13 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 		[state.elementLookup],
 	);
 
+	const tableStyleHandlers = useTableStyleMapHandlers(state);
 	const copiedPaste: CopiedElementsPasteInput = {
 		clipboardPayload: state.clipboardPayload,
 		handlerRef,
 		onNotice,
+		tableStyleMap: state.tableStyleMap,
+		setTableStyles: tableStyleHandlers.handleTableStyleMapChange,
 		slides,
 		pasteTarget:
 			canEdit && activeSlide

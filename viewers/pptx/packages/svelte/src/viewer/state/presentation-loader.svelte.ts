@@ -15,6 +15,7 @@ import type {
 	SlideSizeEmu,
 } from 'ooxml-ui/pptx';
 import {
+	applyTableStyleMapChange,
 	DEFAULT_CANVAS_HEIGHT,
 	DEFAULT_CANVAS_WIDTH,
 	buildSaveSlides,
@@ -560,6 +561,14 @@ export class PresentationLoader {
 			this.themeOptions = data.themeOptions ?? [];
 			this.notesMaster = data.notesMaster;
 		}
+	}
+
+	/** Replace the table styles, also for the next save. */
+	changeTableStyles(styles: ParsedTableStyleMap): void {
+		const { tableStyleMap, tableStylesToDelete } = this;
+		const next = applyTableStyleMapChange({ tableStyleMap, tableStylesToDelete }, styles);
+		this.tableStyleMap = next.tableStyleMap;
+		this.tableStylesToDelete = next.tableStylesToDelete;
 	}
 
 	/** Show and save the table styles and fonts that slides of another deck brought. */

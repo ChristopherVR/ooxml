@@ -31,6 +31,7 @@ import {
 	slideSpaceMembers,
 } from 'ooxml-ui/pptx';
 import type {
+	ParsedTableStyleMap,
 	PptxAppProperties,
 	PptxData,
 	PptxCommentAuthor,
@@ -144,6 +145,8 @@ export interface EditorStateDeps {
 	setHandler?: (handler: PptxHandler, keepPrevious?: boolean, data?: PptxData) => void;
 	/** Show and save the table styles and fonts that slides of another deck brought. */
 	onPartsImported?: (parts: SlidePackageClipboardPaste) => void;
+	/** Replace the table styles, also for the next save. */
+	onTableStylesChange?: (styles: ParsedTableStyleMap) => void;
 	onChange?: () => void;
 	/** Shows what a paste from another file left out. */
 	onNotice?: (toast: CompatibilityWarningToast) => void;
@@ -535,6 +538,11 @@ export class EditorState {
 	 */
 	getTableStyleOptions(): TableStyleSaveOptions {
 		return this.#deps.getTableStyleOptions?.() ?? {};
+	}
+
+	/** Replace the table styles, also for the next save. */
+	changeTableStyles(styles: ParsedTableStyleMap): void {
+		this.#deps.onTableStylesChange?.(styles);
 	}
 
 	/** Adopt a freshly loaded deck as the working document (see `loadEditorDocument`). */

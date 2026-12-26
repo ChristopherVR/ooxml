@@ -1,6 +1,7 @@
 import { DestroyRef, Injectable, computed, inject, signal, untracked } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import {
+	applyTableStyleMapChange,
 	DEFAULT_CANVAS_HEIGHT,
 	DEFAULT_CANVAS_WIDTH,
 	applyImagePathPatches,
@@ -902,6 +903,16 @@ export class LoadContentService {
 		this.notesMaster.set(data.notesMaster);
 		this.handoutMaster.set(data.handoutMaster);
 		this.parsedData.set(data);
+	}
+
+	/** Replace the table styles, also for the next save. */
+	changeTableStyles(styles: ParsedTableStyleMap): void {
+		const next = applyTableStyleMapChange(
+			{ tableStyleMap: this.tableStyleMap(), tableStylesToDelete: this.tableStylesToDelete() },
+			styles,
+		);
+		this.tableStyleMap.set(next.tableStyleMap);
+		this.tableStylesToDelete.set(next.tableStylesToDelete);
 	}
 
 	/** Show and save what slides of another deck added to the whole of this one. */

@@ -381,6 +381,9 @@ export const translations = {
 	'pptx.paste.leftOut.size': 'contenido demasiado grande para traerlo',
 	'pptx.paste.leftOut.rebuilt': 'un objeto se creó de nuevo a partir de lo que muestra',
 	'pptx.paste.leftOut.element': 'un elemento que no se pudo copiar',
+	'pptx.paste.leftOut.tableStyle': 'el estilo de una tabla',
+	'pptx.paste.stylesNotShared':
+		'La tabla pegada tiene un estilo que solo tiene usted. Los demás de esta sesión ven la tabla sin él.',
 	'pptx.paste.failed': 'No se pudo leer el contenido copiado, por lo que no se pegó nada.',
 	'pptx.paste.slideGone':
 		'La diapositiva o el patrón donde pegó ya no está abierto, por lo que no se pegó nada.',

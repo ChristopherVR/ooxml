@@ -5,7 +5,7 @@ import {
 	elementsToCopy,
 	noteCopySource,
 	pasteCopies,
-	pasteFromSystemClipboard,
+	pasteNewerCopy,
 } from 'ooxml-ui/pptx';
 import type { ElementClipboardPayload, PastedElement } from 'ooxml-ui/pptx';
 /**
@@ -61,11 +61,11 @@ export function useClipboardHandlers(input: ClipboardInput): ClipboardHandlers {
 		const selected = elementsToCopy(ops.activeElements, effectiveSelectedIds);
 		const elements = selected.length ? selected : [selectedElement];
 		const payload = buildElementClipboardPayload(elements, editTemplateMode);
-		noteCopySource(payload.elements, handlerRef?.current);
+		noteCopySource(payload.elements, handlerRef?.current, input.tableStyleMap);
 		setClipboardPayload(payload);
 		// Other applications get a picture of the selection and its text (best effort).
 		void copyElementsToSystemClipboard({
-			elements,
+			elements: payload.elements,
 			rasterize: (node) => renderElementToRasterDataUrl(node, 2).catch(() => null),
 		});
 	};
@@ -111,13 +111,18 @@ export function useClipboardHandlers(input: ClipboardInput): ClipboardHandlers {
 		}
 	};
 	const handlePaste = () => {
-		if (!input.clipboardPayload) {
-			// Only the buttons come here: the keyboard's paste event brings the content itself.
-			const { onNotice, viewportRef } = input;
-			void pasteFromSystemClipboard(viewportRef?.current, (toast) => onNotice?.(toast));
-			return;
+		const { clipboardPayload, onNotice, viewportRef } = input;
+		const pasteOwn = (): void =>
+			void pasteClipboard((elements) => insertPasted.current(elements), 'keep-source-formatting');
+		const isTaken = pasteNewerCopy(
+			viewportRef?.current,
+			clipboardPayload?.elements,
+			pasteOwn,
+			(toast) => onNotice?.(toast),
+		);
+		if (!isTaken) {
+			pasteOwn();
 		}
-		void pasteClipboard((elements) => insertPasted.current(elements), 'keep-source-formatting');
 	};
 
 	const duplicateElements = (elementIds: readonly string[]): string[] => {

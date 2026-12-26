@@ -262,6 +262,9 @@ export const translations = {
 	'pptx.paste.leftOut.size': '太大而无法带过来的内容',
 	'pptx.paste.leftOut.rebuilt': '根据显示内容重新创建的对象',
 	'pptx.paste.leftOut.element': '无法复制的元素',
+	'pptx.paste.leftOut.tableStyle': '表格的样式',
+	'pptx.paste.stylesNotShared':
+		'粘贴的表格所用样式只有您拥有。此会话中的其他人看到的表格不包含该样式。',
 	'pptx.paste.failed': '无法读取复制的内容，因此未粘贴任何内容。',
 	'pptx.paste.slideGone': '您粘贴到的幻灯片或母版已不再打开，因此未粘贴任何内容。',
 	'pptx.paste.stopped': '演示文稿已关闭或无法再编辑，因此未粘贴任何内容。',

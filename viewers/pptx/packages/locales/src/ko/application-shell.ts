@@ -282,6 +282,9 @@ export const translations = {
 	'pptx.paste.leftOut.size': '너무 커서 가져올 수 없는 콘텐츠',
 	'pptx.paste.leftOut.rebuilt': '표시된 내용으로 다시 만든 개체',
 	'pptx.paste.leftOut.element': '복사할 수 없는 요소',
+	'pptx.paste.leftOut.tableStyle': '표의 스타일',
+	'pptx.paste.stylesNotShared':
+		'붙여넣은 표의 스타일은 본인에게만 있습니다. 이 세션의 다른 사용자에게는 해당 스타일 없이 표가 표시됩니다.',
 	'pptx.paste.failed': '복사한 콘텐츠를 읽을 수 없어 아무것도 붙여넣지 않았습니다.',
 	'pptx.paste.slideGone':
 		'붙여넣은 슬라이드나 마스터가 더 이상 열려 있지 않아 아무것도 붙여넣지 않았습니다.',
