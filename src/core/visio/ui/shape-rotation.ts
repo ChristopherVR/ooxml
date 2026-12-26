@@ -34,12 +34,16 @@ export function visioLocalRotationShape(
 			}
 			continue;
 		}
+		const validSize =
+			node.kind === 'group' && node.children.every((child) => child.kind === 'connector')
+				? node.width >= 0 && node.height >= 0 && (node.width > 0 || node.height > 0)
+				: node.width > 0 && node.height > 0;
 		if (
 			ids.size >= 10000 ||
 			ids.has(node.id) ||
 			node.masterId ||
 			!node.rotation ||
-			!(node.width > 0 && node.height > 0) ||
+			!validSize ||
 			![...node.transform, node.rotation.pinX, node.rotation.pinY, node.rotation.angle].every(
 				Number.isFinite,
 			) ||

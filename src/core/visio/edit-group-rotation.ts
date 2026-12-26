@@ -106,7 +106,13 @@ export function proveLocalShapeTree(top: Element, check: () => void): Set<string
 				fail('EDIT_FORMULA_UNIT', 'Group descendant flip flags must be scalar booleans.');
 		}
 
-		if (!(numeric(local.get('Width')) > 0 && numeric(local.get('Height')) > 0))
+		const w = numeric(local.get('Width')),
+			h = numeric(local.get('Height'));
+		const validSize =
+			attribute(shape, 'Type') === 'Group' && descendants.every((d) => groupConnector(d))
+				? w >= 0 && h >= 0 && (w > 0 || h > 0)
+				: w > 0 && h > 0;
+		if (!validSize)
 			fail('UNSUPPORTED_GEOMETRY_EDIT', 'Group descendants require positive local dimensions.');
 		for (const name of ['PinX', 'PinY', 'LocPinX', 'LocPinY', 'Angle']) numeric(local.get(name));
 		pending.push(...descendants);

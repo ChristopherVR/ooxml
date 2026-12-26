@@ -60,8 +60,11 @@ export function localFrame(shape: Element): { width: number; height: number; mat
 	const local = stencilTemplate(shape) ? effectiveCells(shape) : cells(shape);
 	const width = numeric(local.get('Width')),
 		height = numeric(local.get('Height'));
-	if (!(width > 0) || !(height > 0))
-		fail('UNSUPPORTED_GEOMETRY_EDIT', 'Connectors glue to shapes with a positive size.');
+	const valid =
+		attribute(shape, 'Type') === 'Group'
+			? width >= 0 && height >= 0 && (width > 0 || height > 0)
+			: width > 0 && height > 0;
+	if (!valid) fail('UNSUPPORTED_GEOMETRY_EDIT', 'Connectors glue to shapes with a positive size.');
 	const flip = (name: string) => numeric(local.get(name), 0) !== 0;
 	return {
 		width,

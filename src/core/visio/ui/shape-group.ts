@@ -55,14 +55,17 @@ export function visioMovableGroup(page: VisioPage, id: string): VisioShape | und
 }
 
 /**
- * Whether the shapes together cover an area. Lines along one row or column do not, and what box
- * Visio gives a group of those was not recorded, so they are not offered for grouping.
+ * Whether the shapes together have non-zero extent. Collinear lines along one row or column get
+ * a zero-height or zero-width group box centered at their midpoint (measured in Visio 16.0).
  */
 function coverArea(shapes: readonly VisioShape[]): boolean {
 	const boxes = shapes.map(visioShapePageBounds);
 	const span = (low: 'minX' | 'minY', high: 'maxX' | 'maxY') =>
 		Math.max(...boxes.map((box) => box[high])) - Math.min(...boxes.map((box) => box[low]));
-	return span('minX', 'maxX') > 1e-9 && span('minY', 'maxY') > 1e-9;
+	const dx = span('minX', 'maxX');
+	const dy = span('minY', 'maxY');
+	if (dx > 1e-9 && dy > 1e-9) return true;
+	return shapes.every((shape) => shape.kind === 'connector') && (dx > 1e-9 || dy > 1e-9);
 }
 
 /** Group two or more selected top-level shapes; members keep page stacking order. */

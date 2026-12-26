@@ -182,7 +182,15 @@ export function groupVisioShapes(
 	});
 	const width = maxX - minX,
 		height = maxY - minY;
-	if (!(width > 0 && height > 0) || ![minX, minY, maxX, maxY].every((v) => Math.abs(v) <= 1e6))
+	// Visio 16.0 gives collinear horizontal or vertical lines a zero-height or zero-width group box
+	// centered at their midpoint (e.g. Width=5, Height=0 for two lines at Y=2).
+	const positiveExtent =
+		width >= 0 &&
+		height >= 0 &&
+		(width > 0 && height > 0
+			? true
+			: members.every((m) => groupConnector(m)) && (width > 0 || height > 0));
+	if (!positiveExtent || ![minX, minY, maxX, maxY].every((v) => Math.abs(v) <= 1e6))
 		fail('UNSUPPORTED_GROUP_EDIT', 'Group bounds must be positive and within coordinate limits.');
 	// No mutation occurs until every member, lock, glue and formula proof has succeeded.
 	check();

@@ -148,12 +148,17 @@ export function admitted(
 			'Only local 2D shapes are admitted; line routing and glue are unsupported.',
 		);
 	const proven = masterDimensions.get(shape);
+	const w = numeric(local.get('Width'), proven?.width);
+	const h = numeric(local.get('Height'), proven?.height);
+	const collinearGroup =
+		attribute(shape, 'Type') === 'Group' &&
+		lineOperation !== 'resize' &&
+		w >= 0 &&
+		h >= 0 &&
+		(w > 0 || h > 0);
 	if (
-		!(numeric(local.get('Width'), proven?.width) > 0) ||
-		!(
-			numeric(local.get('Height'), proven?.height) > 0 ||
-			(line && !!lineOperation && numeric(local.get('Height')) === 0)
-		)
+		!collinearGroup &&
+		(!(w > 0) || !(h > 0 || (line && !!lineOperation && numeric(local.get('Height')) === 0)))
 	)
 		fail('UNSUPPORTED_GEOMETRY_EDIT', 'Positive proven Width and Height caches are required.');
 	return shape;

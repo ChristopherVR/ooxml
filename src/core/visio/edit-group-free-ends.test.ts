@@ -120,6 +120,48 @@ it('groups lines with free ends, moves the group and lets them go in place', asy
 	expect((await model(loose)).connectors).toHaveLength(1);
 });
 
+it('groups collinear horizontal or vertical lines with zero-height or zero-width group boxes', async () => {
+	// Visio 16.0 COM: two lines at Y=2 (1..3 and 4..6) produce Width=5, Height=0, PinX=3.5, PinY=2.
+	const horiz = await run(await createVsdx(), [
+		{ type: 'create-line', ...PAGE, shapeId: '1', beginX: 1, beginY: 2, endX: 3, endY: 2 },
+		{ type: 'create-line', ...PAGE, shapeId: '2', beginX: 4, beginY: 2, endX: 6, endY: 2 },
+	]);
+	const hCmd = visioGroupCommand(await model(horiz), ['1', '2'])!;
+	expect(hCmd.memberIds).toEqual(['1', '2']);
+	const hGrouped = await run(horiz, [hCmd]);
+	const hGroup = (await model(hGrouped)).shapes.find((s) => s.id === hCmd.shapeId)!;
+	expect(hGroup.width).toBeCloseTo(5, 6);
+	expect(hGroup.height).toBeCloseTo(0, 6);
+	expect(hGroup.rotation?.pinX).toBeCloseTo(3.5, 6);
+	expect(hGroup.rotation?.pinY).toBeCloseTo(2, 6);
+	near(await ends(hGrouped, '1'), [1, 2, 3, 2]);
+	near(await ends(hGrouped, '2'), [4, 2, 6, 2]);
+	const hMoved = await run(hGrouped, [
+		{ type: 'move-shape', ...PAGE, shapeId: hCmd.shapeId, x: 4.5, y: 4 },
+	]);
+	near(await ends(hMoved, '1'), [2, 4, 4, 4]);
+	near(await ends(hMoved, '2'), [5, 4, 7, 4]);
+	const hLoose = await run(hMoved, [visioUngroupCommand(await model(hMoved), [hCmd.shapeId])!]);
+	near(await ends(hLoose, '1'), [2, 4, 4, 4]);
+	near(await ends(hLoose, '2'), [5, 4, 7, 4]);
+
+	// Visio 16.0 COM: two lines at X=3 (1..3 and 4..6) produce Width=0, Height=5, PinX=3, PinY=3.5.
+	const vert = await run(await createVsdx(), [
+		{ type: 'create-line', ...PAGE, shapeId: '1', beginX: 3, beginY: 1, endX: 3, endY: 3 },
+		{ type: 'create-line', ...PAGE, shapeId: '2', beginX: 3, beginY: 4, endX: 3, endY: 6 },
+	]);
+	const vCmd = visioGroupCommand(await model(vert), ['1', '2'])!;
+	expect(vCmd.memberIds).toEqual(['1', '2']);
+	const vGrouped = await run(vert, [vCmd]);
+	const vGroup = (await model(vGrouped)).shapes.find((s) => s.id === vCmd.shapeId)!;
+	expect(vGroup.width).toBeCloseTo(0, 6);
+	expect(vGroup.height).toBeCloseTo(5, 6);
+	expect(vGroup.rotation?.pinX).toBeCloseTo(3, 6);
+	expect(vGroup.rotation?.pinY).toBeCloseTo(3.5, 6);
+	near(await ends(vGrouped, '1'), [3, 1, 3, 3]);
+	near(await ends(vGrouped, '2'), [3, 4, 3, 6]);
+});
+
 it('turns free ends with their group and keeps them there when it is ungrouped', async () => {
 	const bytes = await drawing();
 	const command = visioGroupCommand(await model(bytes), ['1', '2', '3', '4'])!;
