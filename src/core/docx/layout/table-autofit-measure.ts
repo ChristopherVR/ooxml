@@ -4,7 +4,13 @@
 // cell margins.
 import type { LayoutBlock, LayoutParagraph, LayoutTableCell } from './input';
 import type { TextMeasurer } from './measure';
-import { fontOf, resolveIndents, runTextWidth, tokenizeParagraph } from './paragraph-tokens';
+import {
+	contentControlTagWidth,
+	fontOf,
+	resolveIndents,
+	runTextWidth,
+	tokenizeParagraph,
+} from './paragraph-tokens';
 import { isEastAsianChar, type BreakToken } from './text-breaks';
 import { wordCellInset } from './table-cell-inset';
 import { placeTab } from './tab-stops';
@@ -25,6 +31,7 @@ const ceilTwips = (px: number) => Math.ceil(px / TWIP_PX - 1e-6) * TWIP_PX;
 
 /** Whether text may break between two adjacent word tokens (no space between them). */
 function breaksBetween(previous: BreakToken, next: BreakToken): boolean {
+	if (next.glue === 'controlTag') return false;
 	if (previous.kind !== 'word' || next.kind !== 'word') return true;
 	// The tokenizer only splits a run's word after a hyphen or around East Asian characters.
 	if (previous.runIndex === next.runIndex) return true;
@@ -46,6 +53,7 @@ export function paragraphRange(paragraph: LayoutParagraph, measurer: TextMeasure
 		if (!run) return 0;
 		if (token.kind === 'object') return run.object?.widthPx ?? 0;
 		if (token.kind !== 'word' && token.kind !== 'space') return 0;
+		if (run.contentControlTag) return contentControlTagWidth(run, measurer, fonts[token.runIndex]);
 		if (run.marker?.widthPx !== undefined && token.kind === 'word' && token.sourceStart === 0)
 			if (token.text === run.text.slice(0, run.marker.length)) return run.marker.widthPx;
 		return runTextWidth(token.text, run, measurer, fonts[token.runIndex]);
@@ -79,13 +87,19 @@ export function paragraphRange(paragraph: LayoutParagraph, measurer: TextMeasure
 			line += width;
 			trailingSpace = 0;
 		} else if (token.kind === 'space') {
+			if (previous && token.glue === 'controlTag') chunk += width;
 			line += width;
 			trailingSpace += width;
 		} else if (token.kind === 'tab') {
 			line += placeTab(line, paragraph.tabStops ?? [], hangingStopPx, 0, 0).widthPx;
 			trailingSpace = 0;
 		} else endLine();
-		previous = token.kind === 'word' || token.kind === 'object' ? token : undefined;
+		previous =
+			token.kind === 'word' || token.kind === 'object'
+				? token
+				: token.kind === 'space' && token.glue === 'controlTag'
+					? previous
+					: undefined;
 	}
 	endLine();
 	// Word sizes columns without a negative right indent (the text may run into the margin).

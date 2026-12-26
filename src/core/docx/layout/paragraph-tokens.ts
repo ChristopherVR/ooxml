@@ -20,6 +20,7 @@ import {
 	type BreakToken,
 } from './text-breaks';
 import { fittingWordPrefix } from './word-overflow';
+import { contentControlTagMetrics } from './content-control-tag-metrics';
 import type { LayoutParagraph, LayoutRun } from './input';
 import {
 	NO_TWIPS,
@@ -141,6 +142,20 @@ export function runTextWidth(
 			effectiveTextScalePercent(run.textScalePercent)) /
 			100 +
 			characters * (run.characterSpacingPx ?? 0),
+	);
+}
+
+/** Advance of a content control tag pill (its label plus pill padding, or the inline end tag). */
+export function contentControlTagWidth(
+	run: LayoutRun,
+	measurer: TextMeasurer,
+	font = fontOf(run),
+): number {
+	if (run.contentControlTag === 'end' && !run.blockContentControlTag)
+		return ptToPx(contentControlTagMetrics.inlineEndWidthPt);
+	return Math.max(
+		ptToPx(contentControlTagMetrics.minLabelWidthPt),
+		runTextWidth(run.text, run, measurer, font) + ptToPx(contentControlTagMetrics.labelPaddingPt),
 	);
 }
 

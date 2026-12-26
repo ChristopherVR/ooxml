@@ -273,3 +273,89 @@ it('keeps the two tags next to a multi-run control and maps them to its source b
 	expect(at(tagged, 0)).toMatchObject({ contentControlTag: 'start', sourceStart: 6, sourceEnd: 6 });
 	expect(tagged.at(-1)).toMatchObject({ contentControlTag: 'end', sourceStart: 10, sourceEnd: 10 });
 });
+
+it('counts content control tag pill widths in AutoFit cells so words stay intact and end tags fit', async () => {
+	const { model } = await loadDocx(
+		await readFile(new URL(fixtures + 'block-content-control-tags.docx', import.meta.url)),
+	);
+	const { pages } = layoutDocumentModel(model, measurer);
+	const table = pages
+		.flatMap((page) => page.columns.flatMap((column) => column.blocks))
+		.find((block) => block.kind === 'table');
+	if (!table) throw new Error('Expected a table');
+
+	// Every cell in the fixture has a single word plus its start/end tags, so AutoFit must size
+	// each column wide enough for the pill padding without breaking the word or clipping end tags.
+	for (const row of table.rows) {
+		row.cells.forEach((cellParagraphs, cellIndex) => {
+			const geometry = at(row.geometry ?? [], cellIndex);
+			const contentWidthPx = geometry.widthPx - geometry.paddingLeftPx - geometry.paddingRightPx;
+			for (const paragraph of cellParagraphs) {
+				expect(paragraph.lines).toHaveLength(1);
+				for (const fragment of at(paragraph.lines, 0).fragments) {
+					expect(fragment.xPx + fragment.widthPx).toBeLessThanOrEqual(contentWidthPx + 0.5);
+				}
+			}
+		});
+	}
+
+	// A single cell wrapped in both tagged row and cell controls keeps its long word unbroken and
+	// both closing tags inside the cell edge.
+	const rowControl: ContentControl = {
+		id: '20',
+		level: 'row',
+		kind: 'richText',
+		alias: 'RowTag',
+		appearance: 'tags',
+	};
+	const cellControl: ContentControl = {
+		id: '21',
+		level: 'cell',
+		kind: 'richText',
+		alias: 'CellTag',
+		appearance: 'tags',
+	};
+	const singleCellDoc = {
+		...createDocument(),
+		blocks: [
+			{
+				type: 'table' as const,
+				id: 't1',
+				rowProperties: [{ contentControl: rowControl }],
+				rows: [
+					[
+						{
+							contentControl: cellControl,
+							paragraphs: [
+								{
+									type: 'paragraph' as const,
+									id: 'p1',
+									runs: [{ text: 'Consectetur' }],
+								},
+							],
+						},
+					],
+				],
+			},
+		],
+	};
+	const singleResult = layoutDocumentModel(singleCellDoc, measurer);
+	const singleTable = singleResult.pages
+		.flatMap((page) => page.columns.flatMap((column) => column.blocks))
+		.find((block) => block.kind === 'table');
+	if (!singleTable) throw new Error('Expected a table');
+	const row = at(singleTable.rows, 0);
+	const geometry = at(row.geometry ?? [], 0);
+	const contentWidthPx = geometry.widthPx - geometry.paddingLeftPx - geometry.paddingRightPx;
+	const paragraph = at(at(row.cells, 0), 0);
+	expect(paragraph.lines).toHaveLength(1);
+	const fragments = at(paragraph.lines, 0).fragments;
+	expect(fragments.filter((fragment) => !fragment.contentControlTag).map((f) => f.text)).toEqual([
+		'Consectetur',
+	]);
+	const endTags = fragments.filter((fragment) => fragment.contentControlTag === 'end');
+	expect(endTags.map((tag) => tag.text)).toEqual(['CellTag', 'RowTag']);
+	for (const fragment of fragments) {
+		expect(fragment.xPx + fragment.widthPx).toBeLessThanOrEqual(contentWidthPx + 0.5);
+	}
+});

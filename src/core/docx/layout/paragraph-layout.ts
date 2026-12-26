@@ -9,9 +9,9 @@ import type { LayoutFragment, LayoutLine, LayoutParagraphFrame } from './result'
 import type { LayoutObject, LayoutParagraph } from './input';
 import { NO_TWIPS, ptToPx, twipsToPx } from './units';
 import { legacyTextStartPx } from './legacy-marker';
-import { contentControlTagMetrics } from './content-control-tag-metrics';
 import { goesToCustomStop, placePositionalTab, placeTab } from './tab-stops';
 import {
+	contentControlTagWidth,
 	fontOf,
 	pairKerningPx,
 	sameKerningFace,
@@ -489,15 +489,7 @@ function measureParagraph(
 	const tokenWidth = (token: BreakToken): number => {
 		const run = token.kind === 'word' ? paragraph.runs[token.runIndex] : undefined;
 		const font = fonts[token.runIndex];
-		if (run?.contentControlTag) {
-			if (run.contentControlTag === 'end' && !run.blockContentControlTag)
-				return ptToPx(contentControlTagMetrics.inlineEndWidthPt);
-			return Math.max(
-				ptToPx(contentControlTagMetrics.minLabelWidthPt),
-				runTextWidth(run.text, run, measurer, font) +
-					ptToPx(contentControlTagMetrics.labelPaddingPt),
-			);
-		}
+		if (run?.contentControlTag) return contentControlTagWidth(run, measurer, font);
 		// A picture bullet takes its picture's width, not the fallback glyph's.
 		if (run?.marker?.widthPx !== undefined && token.kind === 'word' && token.sourceStart === 0)
 			if (token.text === run.text.slice(0, run.marker.length)) return run.marker.widthPx;
