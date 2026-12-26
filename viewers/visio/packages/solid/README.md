@@ -165,12 +165,11 @@ The interface ships in English, German, Spanish, French, Simplified Chinese, Jap
 
 ## Status and limits
 
-**Beta.** The API changes only with a changelog note.
+Visio is **Stable** under the [stability policy](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md): a frozen public API under semver, a [preservation guarantee](https://christophervr.github.io/ooxml/visio/preservation) and native Microsoft Visio 16 save and reopen checks. It does not match Microsoft Visio feature for feature.
 
-- Saving is not yet guaranteed to keep everything a file contains; there is no written preservation guarantee yet.
-- Plain-text editing and the shape clipboard are experimental.
+- Untouched package parts are kept byte for byte and edited parts semantically; unsupported edits are refused with a diagnostic rather than dropped.
 - There is no general ShapeSheet recalculation: only the bounded dependencies of admitted edits are recomputed, and other edits are refused.
-- Most EMF records, EMF+, WMF and OLE objects, VDX files and legacy binary stencils are not supported; legacy `.vsd` opens as a read-only preview.
+- Most EMF records, EMF+, WMF and OLE objects, VDX editing and legacy binary stencils are not supported; legacy `.vsd` opens as a read-only preview.
 - Visio's connector routing and Re-Layout are partial, and native visual equivalence is not established.
 
 See the [capability ledger](https://christophervr.github.io/ooxml/visio/parity) and the [parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).

@@ -30,8 +30,8 @@ export const jaBackstage: Readonly<Record<string, string>> = {
 		'図面全体が共有されます。2 人が同時に変更した場合は、後の変更が優先されます。',
 	'People in this session': 'このセッションのユーザー',
 	'Product Information': '製品情報',
-	'Visio viewer (beta). No sign-in or subscription is used.':
-		'Visio ビューアー (ベータ版)。サインインやサブスクリプションは使用しません。',
+	'Visio viewer. No sign-in or subscription is used.':
+		'Visio ビューアー。サインインやサブスクリプションは使用しません。',
 	'Back to the drawing': '図面に戻る',
 	'Current page': '現在のページ',
 	'Page size': '用紙サイズ',

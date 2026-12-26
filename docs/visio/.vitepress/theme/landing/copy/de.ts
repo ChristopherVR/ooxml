@@ -2,7 +2,7 @@ import type { LandingCopy } from './types';
 
 export const de: LandingCopy = {
 	hero: {
-		kicker: 'Öffentliche Beta · Apache-2.0 · TypeScript',
+		kicker: 'Stabil · Apache-2.0 · TypeScript',
 		titleTop: 'Visio-Diagramme',
 		titleAccent: 'in Ihrer App.',
 		sub: 'Öffnen Sie .vsdx-Dateien im Browser. Blättern Sie durch Seiten, untersuchen Sie Formen und bearbeiten Sie unterstützten Klartext direkt im Diagramm.',
@@ -67,7 +67,7 @@ export const de: LandingCopy = {
 	status: {
 		kicker: 'Status',
 		title: 'Ehrlich über das, was fehlt.',
-		copy: 'Dies ist eine öffentliche Beta, keine Gleichwertigkeit mit Microsoft Visio. Allgemeines Zeichnen, die vollständige Neuberechnung des ShapeSheets, Rich Text, Gruppen und die meisten Master, PDF-Export und die Treue beim Wiederöffnen in nativem Visio sind nicht belegt. Das generierte Beispiel zeigt Interaktionen; es beweist keine visuelle Treue.',
+		copy: 'Visio ist gemäß der Stabilitätsrichtlinie mit einer Aufbewahrungsgarantie stabil, aber keine Gleichwertigkeit mit Microsoft Visio. Die vollständige Neuberechnung des ShapeSheets, Rich-Text-Bearbeitung und pixelgenaues Visio-Rendering bleiben offen. Das generierte Beispiel zeigt Interaktionen; es beweist keine visuelle Treue.',
 		link: { text: 'Funktionsverzeichnis', href: '/parity' },
 		roadmapTitle: 'Wo die Logik liegt',
 		roadmapCopy:
@@ -108,7 +108,7 @@ export const de: LandingCopy = {
 		items: [
 			{
 				q: 'Ist das ein vollständiger Ersatz für Visio?',
-				a: 'Nein. Visio ist in der Beta. Unterstützte zwischengespeicherte Geometrie, Text und Bilder werden über einen einzigen SVG-Pfad gerendert. Komplexe Dokumente weisen weiterhin Lücken auf; das Funktionsverzeichnis trennt Implementierung, Nachweis und fehlende Arbeit.',
+				a: 'Nein. Visio ist für seine dokumentierte API und Aufbewahrungsgarantie stabil, aber kein vollständiger Ersatz für Microsoft Visio. Unterstützte zwischengespeicherte Geometrie, Text und Bilder werden über einen einzigen SVG-Pfad gerendert. Komplexe Dokumente weisen weiterhin Lücken auf; das Funktionsverzeichnis trennt Implementierung, Nachweis und fehlende Arbeit.',
 				link: { text: 'Funktionsverzeichnis', href: '/parity' },
 			},
 			{

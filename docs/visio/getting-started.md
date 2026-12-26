@@ -2,8 +2,8 @@
 
 Open a diagram locally, understand the current limits, and embed the same viewer in your application.
 
-::: warning Initial viewer support, not Visio certification
-This is a public beta. Do not use a successful file open as evidence that every shape, formula or format feature is represented faithfully. See the [capability ledger](/parity).
+::: warning Stable API, not Microsoft Visio parity
+Visio is Stable under the [stability policy](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md) with a [preservation guarantee](/preservation), not Microsoft Visio parity. Do not use a successful file open as evidence that every shape, formula or format feature is represented faithfully. See the [capability ledger](/parity).
 :::
 
 ## Try the local playground
@@ -13,7 +13,7 @@ This is a public beta. Do not use a successful file open as evidence that every 
 3. Switch pages, adjust zoom, fit the page and select a shape.
 4. Review compatibility notes. Compare important files with their Microsoft Visio rendering.
 
-No document upload is performed. The controls support search, display layers, experimental plain-text editing, bounded undo/redo, SVG export and explicit VSDX-copy downloads. File > Print previews and prints the current page as one sheet, without Visio's print tiling or saved printer settings. File > Export can create a picture-page PDF, but vector or text-selectable PDF output, general drawing and most legacy binary `.vsd` features are outside this build.
+No document upload is performed. The controls support search, display layers, source-backed plain-text and geometry editing, shape clipboard, bounded undo/redo, SVG export and explicit VSDX-copy downloads. File > Print previews and prints the current page as one sheet, without Visio's print tiling or saved printer settings. File > Export can create a picture-page PDF, while full general drawing and most legacy binary `.vsd` features remain outside this build.
 
 The other framework builds of the same playground are listed on [the demos page](/demos).
 
@@ -91,7 +91,7 @@ bun run dev
 
 Use the local URL printed by Vite. This starts a development server; it does not publish the site.
 
-## Experimental plain-text editing {#editing}
+## Local plain-text editing {#editing}
 
 Load a local source package, select a supported shape, and use its text controls. `replacePlainText(pageId, shapeId, text)`, `undo()` and `redo()` expose the same operations through each handle. A model assigned with `document` has no package bytes and stays read-only.
 

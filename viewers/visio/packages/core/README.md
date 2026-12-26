@@ -54,7 +54,7 @@ await writeFile('blank.vsdx', await createVsdx({ width: 11, height: 8.5 }));
 | `readVisioStencil(bytes)`, `loadVisioStencilEditor()`                           | Reads `.vssx` and `.vssm` stencils; lazily loads the stencil authoring API.                                                                                                   |
 | `convertVsdxToTemplate(bytes)`                                                  | Converts a drawing (`.vsdx`, `.vsdm`) into a template (`.vstx`, `.vstm`).                                                                                                     |
 | `parseVsdxPages`, `mergeVisioPages`                                             | Re-reads only the pages that changed.                                                                                                                                         |
-| `captureVisioClipboard`, `serializeVisioClipboard`, `deserializeVisioClipboard` | Bounded, versioned shape clipboard text (experimental; never touches the system clipboard).                                                                                   |
+| `captureVisioClipboard`, `serializeVisioClipboard`, `deserializeVisioClipboard` | Bounded, versioned shape clipboard text (`OOXML-VISIO-SHAPES/1`; never touches the system clipboard).                                                                         |
 | `parseVisioFormula`, `evaluateVisioFormula`                                     | The bounded ShapeSheet formula interpreter (an AST, never JavaScript evaluation).                                                                                             |
 | `visioTextExtents`, `setVisioTextMeasurer`                                      | Text measuring used to keep text-sized shapes in step; a UI can supply its own measurer.                                                                                      |
 | `VisioPackageError`                                                             | Thrown for unsafe, malformed or over-limit packages, with a `code` such as `LIMIT_XML_MEMORY`.                                                                                |
@@ -80,13 +80,12 @@ Pages of up to about 10,000 shapes as Visio saves them fit the defaults; such a 
 
 ## Status and limits
 
-**Beta.** The API changes only with a changelog note.
+Visio is **Stable** under the [stability policy](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md): a frozen public API under semver, a [preservation guarantee](https://christophervr.github.io/ooxml/visio/preservation) and native Microsoft Visio 16 save and reopen checks. It does not match Microsoft Visio feature for feature.
 
-- Untouched package parts are kept byte for byte and edited parts semantically, but there is no written preservation guarantee yet; signatures are removed on edit (as Visio does) and a VBA project is carried, never run.
+- Untouched package parts are kept byte for byte and edited parts semantically; signatures are removed on edit (as Visio does) and a VBA project is carried, never run without consent.
 - Each edit command has its own admission rules; anything outside them is refused with a diagnostic, never half applied.
 - There is no general ShapeSheet recalculation: only the bounded dependencies of admitted edits are recomputed.
-- Plain-text editing and the shape clipboard are experimental.
-- Most EMF records, EMF+, WMF and OLE objects, VDX files and older binary Visio versions are not supported.
+- Most EMF records, EMF+, WMF and OLE objects, VDX editing and older binary Visio versions are not supported.
 
 See the [capability ledger](https://christophervr.github.io/ooxml/visio/parity) and the [parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).
 

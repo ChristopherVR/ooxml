@@ -26,8 +26,8 @@ export const frBackstage: Readonly<Record<string, string>> = {
 		'Le dessin entier est partagé ; si deux personnes le modifient en même temps, la dernière modification l’emporte.',
 	'People in this session': 'Personnes dans cette session',
 	'Product Information': 'Informations sur le produit',
-	'Visio viewer (beta). No sign-in or subscription is used.':
-		'Visionneuse Visio (bêta). Aucune connexion ni aucun abonnement n’est utilisé.',
+	'Visio viewer. No sign-in or subscription is used.':
+		'Visionneuse Visio. Aucune connexion ni aucun abonnement n’est utilisé.',
 	'Back to the drawing': 'Retour au dessin',
 	'Current page': 'Page actuelle',
 	'Page size': 'Taille de la page',

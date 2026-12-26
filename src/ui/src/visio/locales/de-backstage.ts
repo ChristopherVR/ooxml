@@ -26,8 +26,8 @@ export const deBackstage: Readonly<Record<string, string>> = {
 		'Die ganze Zeichnung wird freigegeben; ändern zwei Personen sie gleichzeitig, gilt die letzte Änderung.',
 	'People in this session': 'Personen in dieser Sitzung',
 	'Product Information': 'Produktinformationen',
-	'Visio viewer (beta). No sign-in or subscription is used.':
-		'Visio-Viewer (Beta). Es wird keine Anmeldung und kein Abonnement verwendet.',
+	'Visio viewer. No sign-in or subscription is used.':
+		'Visio-Viewer. Es wird keine Anmeldung und kein Abonnement verwendet.',
 	'Back to the drawing': 'Zurück zur Zeichnung',
 	'Current page': 'Aktuelle Seite',
 	'Page size': 'Seitengröße',

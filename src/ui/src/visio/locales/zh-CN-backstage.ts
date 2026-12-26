@@ -26,8 +26,7 @@ export const zhCNBackstage: Readonly<Record<string, string>> = {
 		'共享整个绘图；如果两人同时更改，以最后一次更改为准。',
 	'People in this session': '此会话中的人员',
 	'Product Information': '产品信息',
-	'Visio viewer (beta). No sign-in or subscription is used.':
-		'Visio 查看器（测试版）。不使用登录或订阅。',
+	'Visio viewer. No sign-in or subscription is used.': 'Visio 查看器。不使用登录或订阅。',
 	'Back to the drawing': '返回图表',
 	'Current page': '当前页面',
 	'Page size': '页面大小',

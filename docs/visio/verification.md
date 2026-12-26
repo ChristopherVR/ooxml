@@ -4,6 +4,20 @@ Status: local Windows development evidence, 2026-10-09. Full Microsoft Visio par
 
 Entries that cite commits or CI runs of `ChristopherVR/visio-viewer` refer to the former standalone repository, whose history is now part of `viewers/visio` in this repository.
 
+## Native plain-text, shape clipboard and preservation acceptance, 2026-12-26
+
+Product and build: Microsoft Visio, `Application.Version` 16.0, `Application.Build` 20625, driven through `Visio.InvisibleApp` COM on Windows with `AlertResponse = 7` (`scripts/office/visio/create-visio-stable-acceptance-fixtures.ts`, `scripts/office/visio/record-visio-stable-acceptance.ps1`, run through `node scripts/office/office-acceptance.mjs visio --require`).
+
+All 7 Visio acceptance cases (including `visio-new-drawing` and `visio-size-position`) passed with 0 failures and 0 skips. The five new stable-acceptance cases opened without repair, matched every checked text and geometry cell (`PinX`, `PinY`, `Width`, `Height` within 1e-6 in), saved from Visio, and reopened with matching values:
+
+- `plain-text-flat`: `replace-plain-text` on Visio-authored `reference-flat.vsdx` with multiline text, Unicode (`Café & review`) and an intentional trailing newline.
+- `plain-text-corpus-preserved`: `replace-plain-text` on Visio-authored `reference-corpus.vsdx` (carrying masters, glued connectors, groups, containers and themes) with injected `customXml/ooxmlTest.xml` and `custom/opaque.bin` parts verified byte-identical after edit.
+- `clipboard-repeated-paste`: `captureVisioClipboard`, `serializeVisioClipboard` (`OOXML-VISIO-SHAPES/1`), `deserializeVisioClipboard` and two consecutive `paste-shapes` edits on the same page with explicit offsets.
+- `clipboard-cross-document`: capture from one drawing and `paste-shapes` into a separate drawing with matching page context and document resources.
+- `clipboard-scaled-page`: capture and `paste-shapes` on a 2:1 scaled page (`pageScale: 1`, `drawingScale: 2`), confirming drawing-inch coordinates survive native open, save and reopen.
+
+Limits: one Visio build and machine; cross-scale paste, mismatched-resource paste, rich-text editing and native Microsoft Visio system-clipboard formats remain outside the admitted scope and are refused cleanly.
+
 ## ShapeSheet CHAR on Western Windows, 2026-12-09
 
 Visio 16.0 build 20625 on a Windows-1252 system returned matching text for all 32

@@ -107,4 +107,66 @@ describe('VSDX edit preservation', () => {
 		expect(untouchedAfter.method).toBe(8);
 		expect(untouchedAfter.compressedData).toEqual(untouchedBefore.compressedData);
 	});
+	it('keeps customXml, docProps, media, embeddings, data, theme and unknown parts byte-identical on edit', async () => {
+		const input = await fixture({
+			pages: [
+				{
+					id: '0',
+					contents: `<Shapes>${shape('1', '<Text>Old</Text>')}</Shapes>`,
+				},
+			],
+			edit(zip) {
+				zip.file('customXml/item1.xml', '<data xmlns="urn:custom"><field>keep</field></data>');
+				zip.file(
+					'customXml/_rels/item1.xml.rels',
+					'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>',
+				);
+				zip.file(
+					'docProps/core.xml',
+					'<?xml version="1.0" encoding="UTF-8"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties"/>',
+				);
+				zip.file(
+					'docProps/custom.xml',
+					'<?xml version="1.0" encoding="UTF-8"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/custom-properties"/>',
+				);
+				zip.file('visio/media/image1.png', new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2]));
+				zip.file('visio/embeddings/oleObject1.bin', new Uint8Array([208, 207, 17, 224, 161, 177]));
+				zip.file('visio/data/data1.xml', '<DataRecordsets xmlns="urn:visio:data"/>');
+				zip.file(
+					'visio/theme/theme1.xml',
+					'<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Custom"/>',
+				);
+			},
+		});
+		const output = await editVsdx(input, [edit]);
+		const before = await VisioPackage.open(input);
+		const after = await VisioPackage.open(output.bytes);
+		expect(after.paths().sort()).toEqual(before.paths().sort());
+		for (const kept of [
+			'customXml/item1.xml',
+			'customXml/_rels/item1.xml.rels',
+			'docProps/core.xml',
+			'docProps/custom.xml',
+			'visio/media/image1.png',
+			'visio/embeddings/oleObject1.bin',
+			'visio/data/data1.xml',
+			'visio/theme/theme1.xml',
+		]) {
+			expect(output.changedParts).not.toContain(kept);
+			expect(await after.readBytes(kept)).toEqual(await before.readBytes(kept));
+		}
+	});
+	it('leaves source bytes untouched when an edit is refused', async () => {
+		const input = await fixture({
+			pages: [
+				{
+					id: '0',
+					contents: `<Shapes>${shape('1', '<Cell N="LockTextEdit" V="1"/><Text>Locked</Text>')}</Shapes>`,
+				},
+			],
+		});
+		const copy = input.slice();
+		await expect(editVsdx(input, [edit])).rejects.toThrow();
+		expect(input).toEqual(copy);
+	});
 });

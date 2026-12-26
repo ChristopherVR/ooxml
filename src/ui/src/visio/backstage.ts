@@ -135,7 +135,7 @@ function account(doc: Document): HTMLElement {
 	const product = el(doc, 'section', 'backstage-product');
 	product.append(
 		el(doc, 'h2', '', 'Product Information'),
-		el(doc, 'p', '', 'Visio viewer (beta). No sign-in or subscription is used.'),
+		el(doc, 'p', '', 'Visio viewer. No sign-in or subscription is used.'),
 		el(doc, 'p', 'backstage-muted', LOCAL),
 	);
 	// Linked storage: the viewer fills it from `fileProviders`; without providers it is empty.

@@ -4,8 +4,10 @@ The framework-neutral API behind every viewer package. Each framework package
 (`visio-react-viewer`, `visio-vue-viewer`, `visio-angular-viewer`,
 `visio-svelte-viewer`, `visio-solid-viewer`, `visio-vanilla-viewer`) forwards
 the same handle methods and events; see `packages/bindings/README.md` for the
-native props, events and lifecycle of each adapter. Rendering and editing are
-beta features; the [capability ledger](parity.md) lists what is missing.
+native props, events and lifecycle of each adapter. Visio is Stable under the
+[stability policy](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md);
+see the [preservation guarantee](preservation.md) and the [capability ledger](parity.md) for
+supported features and explicit limits.
 
 ## Mount and load
 
@@ -491,9 +493,9 @@ Unsupported matched rich, field-bearing, protected or dependent
 text refuses the entire batch. The draft displays the error and remains editable.
 Closing the controls or changing intent cancels its pending operation.
 
-## Experimental local plain-text editing
+## Local plain-text editing
 
-Stays experimental. Missing: native reopen of the Visio-saved reference through COM (the probe hung, 2026-10-09), evidence on the reference corpus, rich text and fields, which are refused.
+Stable scope: `replace-plain-text` on admitted local shapes and supported master instances. Native evidence: Visio 16.0 build 20625 opened, verified, saved and reopened `plain-text-flat` (multiline, Unicode and trailing newline on `reference-flat.vsdx`) and `plain-text-corpus-preserved` (on `reference-corpus.vsdx` with byte-identical untouched parts) without repair ([verification record](verification.md)). Limits: rich-text content editing, fields and affected unmodeled formula dependencies remain refused atomically rather than dropped or left stale.
 
 After `load(bytesOrBlob)`, select a local shape and use the shared text controls,
 or call `replacePlainText(pageId, shapeId, text)` on any mounted/native handle.
@@ -614,9 +616,9 @@ page action supersedes it. Failed, cancelled or superseded operations cannot
 partially change source bytes or selection. The ordinary `selection-change` and
 `document-change` events expose the accepted result to native framework state.
 
-## Experimental shape clipboard
+## Shape clipboard
 
-Stays experimental. Missing: native evidence for paste across pages and documents, scaled pages and paste cascade (only a same-page `captureVisioClipboard` then `paste-shapes` case is recorded), and a decision on the wire format.
+Stable scope: `captureVisioClipboard`, `serializeVisioClipboard`, `deserializeVisioClipboard`, `paste-shapes` and `visioPasteCommand` using the versioned `OOXML-VISIO-SHAPES/1` `text/plain` wire format. Native evidence: Visio 16.0 build 20625 opened, verified, saved and reopened `clipboard-repeated-paste`, `clipboard-cross-document` and `clipboard-scaled-page` (2:1 drawing scale) without repair ([verification record](verification.md)). Limits: cross-scale paste, mismatched document resources or page settings, native Microsoft Visio system-clipboard formats and Paste Special remain outside the admitted scope and are refused cleanly.
 
 Every mounted/native handle exposes `copySelection()`, `cutSelection()` and
 `pasteSelection()`, each returning `Promise<void>`. Invoke them from a user

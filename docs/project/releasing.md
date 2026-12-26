@@ -237,7 +237,8 @@ versions, status and counts per script) and `run.log`; the workflow uploads them
 `docx-word-corpus-reopen.ps1` and `shared-picture-native-acceptance.ps1`; Excel runs
 `xlsx-excel-acceptance.ps1` and the pivot, slicer, sparkline and print scripts in
 `scripts/office/xlsx/`; PowerPoint runs `pptx-classic-chart-acceptance.ps1`; Visio runs
-`scripts/office/visio/record-visio-new-drawing.ps1` and `record-visio-size-position.ps1`. A step
+`scripts/office/visio/record-visio-new-drawing.ps1`, `record-visio-size-position.ps1` and
+`record-visio-stable-acceptance.ps1`. A step
 whose program is missing is skipped with a notice (`--require` fails it instead). Locally, close
 Word, Excel and PowerPoint first; the scripts run TypeScript through `bun`, so no build is needed.
 
@@ -256,7 +257,7 @@ Until it is registered, a recorded local run counts. Last runs (Office 16.0 buil
 | 2026-10-29 | Word       | `ab769a453` | passed | 22     | 0      | 0                                         |
 | 2026-10-29 | Excel      | `09976a614` | passed | 124    | 0      | 1 (`xlsx-print`: `pdfinfo` not installed) |
 | 2026-10-29 | PowerPoint | `09976a614` | passed | 1      | 0      | 0                                         |
-| 2026-10-29 | Visio      | `ab769a453` | passed | 2      | 0      | 0                                         |
+| 2026-12-26 | Visio      | `b329be98e` | passed | 7      | 0      | 0 (Office 16.0 build 20625)               |
 
 ## One-time setup
 

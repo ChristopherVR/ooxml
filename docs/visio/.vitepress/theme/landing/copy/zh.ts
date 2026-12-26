@@ -2,7 +2,7 @@ import type { LandingCopy } from './types';
 
 export const zh: LandingCopy = {
 	hero: {
-		kicker: '公开测试版 · Apache-2.0 · TypeScript',
+		kicker: '稳定版 · Apache-2.0 · TypeScript',
 		titleTop: '在应用中',
 		titleAccent: '查看 Visio 图表',
 		sub: '在浏览器中打开 .vsdx 文件。浏览页面、检查形状，并直接在图表中编辑支持的纯文本。',
@@ -65,7 +65,7 @@ export const zh: LandingCopy = {
 	status: {
 		kicker: '状态',
 		title: '如实说明尚未完成的部分。',
-		copy: '这是公开测试版，并非与 Microsoft Visio 完全一致。通用绘图、完整的 ShapeSheet 重新计算、富文本、组和大多数母版、PDF 导出以及在原生 Visio 中重新打开的保真度均未得到验证。生成的示例用于演示交互，并不能证明视觉保真度。',
+		copy: 'Visio 按照稳定性策略已进入稳定版并提供保留保证，但并非与 Microsoft Visio 完全一致。完整的 ShapeSheet 重新计算、富文本编辑以及与原生 Visio 像素一致的渲染仍有缺口。生成的示例用于演示交互，并不能证明视觉保真度。',
 		link: { text: '功能清单', href: '/parity' },
 		roadmapTitle: '逻辑所在之处',
 		roadmapCopy:
@@ -104,7 +104,7 @@ export const zh: LandingCopy = {
 		items: [
 			{
 				q: '它能完全替代 Visio 吗？',
-				a: '不能。Visio 处于测试阶段。受支持的缓存几何、文本和图像通过同一条 SVG 路径渲染。复杂文档仍有缺口；功能清单将实现、证据和缺失的工作区分开列出。',
+				a: '不能。Visio 在其已文档化的 API 和保留保证范围内已进入稳定版，但并非 Microsoft Visio 的完全替代品。受支持的缓存几何、文本和图像通过同一条 SVG 路径渲染。复杂文档仍有缺口；功能清单将实现、证据和缺失的工作区分开列出。',
 				link: { text: '功能清单', href: '/parity' },
 			},
 			{

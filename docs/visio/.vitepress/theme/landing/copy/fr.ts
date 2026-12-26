@@ -2,7 +2,7 @@ import type { LandingCopy } from './types';
 
 export const fr: LandingCopy = {
 	hero: {
-		kicker: 'Bêta publique · Apache-2.0 · TypeScript',
+		kicker: 'Stable · Apache-2.0 · TypeScript',
 		titleTop: 'Des diagrammes Visio',
 		titleAccent: 'dans votre appli.',
 		sub: 'Ouvrez des fichiers .vsdx dans le navigateur. Parcourez les pages, inspectez les formes et modifiez le texte brut pris en charge directement dans le diagramme.',
@@ -67,7 +67,7 @@ export const fr: LandingCopy = {
 	status: {
 		kicker: 'État',
 		title: 'Honnête sur ce qui reste à faire.',
-		copy: "Il s'agit d'une bêta publique, pas d'une parité avec Microsoft Visio. Le dessin général, le recalcul complet de ShapeSheet, le texte enrichi, les groupes et la plupart des masques, l'export PDF et la fidélité de réouverture dans Visio natif ne sont pas établis. L'exemple généré illustre les interactions ; il ne prouve pas la fidélité visuelle.",
+		copy: "Visio est stable selon la politique de stabilité avec une garantie de préservation, sans être une parité avec Microsoft Visio. Le recalcul complet de ShapeSheet, l'édition de texte enrichi et le rendu identique à Visio restent ouverts. L'exemple généré illustre les interactions ; il ne prouve pas la fidélité visuelle.",
 		link: { text: 'Registre des capacités', href: '/parity' },
 		roadmapTitle: 'Où se trouve la logique',
 		roadmapCopy:
@@ -108,7 +108,7 @@ export const fr: LandingCopy = {
 		items: [
 			{
 				q: 'Est-ce un remplacement complet de Visio ?',
-				a: "Non. Visio est en bêta. La géométrie en cache, le texte et les images pris en charge sont rendus par un seul chemin SVG. Les documents complexes présentent encore des lacunes ; le registre des capacités distingue l'implémentation, les preuves et le travail restant.",
+				a: "Non. Visio est stable pour son API documentée et sa garantie de préservation, sans être un remplacement complet de Microsoft Visio. La géométrie en cache, le texte et les images pris en charge sont rendus par un seul chemin SVG. Les documents complexes présentent encore des lacunes ; le registre des capacités distingue l'implémentation, les preuves et le travail restant.",
 				link: { text: 'Registre des capacités', href: '/parity' },
 			},
 			{

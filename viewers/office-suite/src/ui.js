@@ -5,7 +5,7 @@ export const apps = [
 	{ id: 'docx', name: 'Word', letter: 'W', color: '#185abd' },
 	{ id: 'xlsx', name: 'Excel', letter: 'X', color: '#107c41' },
 	{ id: 'pptx', name: 'PowerPoint', letter: 'P', color: '#c43e1c' },
-	{ id: 'vsdx', name: 'Visio', letter: 'V', color: '#3955a3', tag: 'Beta' },
+	{ id: 'vsdx', name: 'Visio', letter: 'V', color: '#3955a3' },
 ];
 export const teamsApp = { id: 'teams', name: 'Teams', letter: 'T', color: '#6264a7', tag: 'Beta' };
 /** A maturity tag, or nothing for an app without one. */

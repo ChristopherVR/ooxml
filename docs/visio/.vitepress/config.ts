@@ -48,7 +48,7 @@ export default defineConfig({
 				text: 'Guide',
 				link: '/getting-started',
 				activeMatch:
-					'/(getting-started|architecture|bindings|host-features|api|theming|building-blocks|collaboration|demos|frameworks|onedrive)',
+					'/(getting-started|architecture|bindings|host-features|api|theming|building-blocks|collaboration|demos|frameworks|onedrive|preservation)',
 			},
 			{
 				text: 'OOXML Office',
@@ -100,6 +100,7 @@ export default defineConfig({
 			{
 				text: 'Project Status',
 				items: [
+					{ text: 'Preservation guarantee', link: '/preservation' },
 					{ text: 'Capability ledger', link: '/parity' },
 					{ text: 'Verification record', link: '/verification' },
 					{ text: 'Corpus checks', link: '/corpus' },

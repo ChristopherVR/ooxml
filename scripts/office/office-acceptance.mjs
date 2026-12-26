@@ -121,6 +121,15 @@ export const PRODUCTS = {
 				},
 				args: ['-OutputDirectory', '{out}'],
 			},
+			{
+				id: 'visio-stable-acceptance',
+				script: join(root, 'scripts/office/visio/record-visio-stable-acceptance.ps1'),
+				prepare: {
+					cwd: root,
+					cmd: ['bun', 'scripts/office/visio/create-visio-stable-acceptance-fixtures.ts', '{out}'],
+				},
+				args: ['-OutputDirectory', '{out}'],
+			},
 		],
 	},
 };

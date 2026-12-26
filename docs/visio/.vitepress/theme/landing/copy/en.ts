@@ -2,7 +2,7 @@ import type { LandingCopy } from './types';
 
 export const en: LandingCopy = {
 	hero: {
-		kicker: 'Public beta · Apache-2.0 · TypeScript',
+		kicker: 'Stable · Apache-2.0 · TypeScript',
 		titleTop: 'Visio diagrams',
 		titleAccent: 'in your app.',
 		sub: 'Open .vsdx files in the browser. Explore pages, inspect shapes and edit supported plain text directly in a diagram.',
@@ -39,7 +39,7 @@ export const en: LandingCopy = {
 			},
 			{
 				title: 'Careful editing',
-				copy: 'Experimental source-backed plain-text replacement, narrow geometry edits, bounded undo/redo and explicit original or edited VSDX copies. Unsupported content is rejected, not dropped.',
+				copy: 'Source-backed plain-text, formatting, geometry and clipboard editing with bounded undo/redo and explicit VSDX copies. Unsupported content is rejected, not dropped.',
 				link: { text: 'Editing limits', href: '/getting-started#editing' },
 			},
 			{
@@ -67,7 +67,7 @@ export const en: LandingCopy = {
 	status: {
 		kicker: 'Status',
 		title: 'Honest about what is not done.',
-		copy: 'This is a public beta, not Microsoft Visio parity. General drawing, full ShapeSheet recalculation, rich text, groups and most masters, PDF export and native Visio reopen fidelity are not established. The generated sample demonstrates interactions; it does not prove visual fidelity.',
+		copy: 'Visio is Stable under the stability policy with a preservation guarantee, not Microsoft Visio parity. Full ShapeSheet recalculation, rich text editing, unsupported masters and pixel-identical Visio rendering remain open. The generated sample demonstrates interactions; it does not prove visual fidelity.',
 		link: { text: 'Capability ledger', href: '/parity' },
 		roadmapTitle: 'Where the logic lives',
 		roadmapCopy:
@@ -108,7 +108,7 @@ export const en: LandingCopy = {
 		items: [
 			{
 				q: 'Is this a complete replacement for Visio?',
-				a: 'No. Visio is in beta. Supported cached geometry, text and images are rendered through one SVG path. Complex documents still have gaps; the capability ledger separates implementation, evidence and missing work.',
+				a: 'No. Visio is Stable for its documented API and preservation guarantee, not a complete replacement for Microsoft Visio. Supported cached geometry, text and images are rendered through one SVG path. Complex documents still have gaps; the capability ledger separates implementation, evidence and missing work.',
 				link: { text: 'Capability ledger', href: '/parity' },
 			},
 			{
@@ -122,7 +122,7 @@ export const en: LandingCopy = {
 			},
 			{
 				q: 'Can I edit and save a .vsdx file?',
-				a: 'Experimental plain-text and narrow geometry editing is available for supported, source-backed shapes, with bounded undo/redo and explicit VSDX-copy downloads. Master-linked text, rich text, fields, signed packages and macro content are rejected. The source file is never overwritten, and native Visio reopening remains unverified.',
+				a: 'Yes, for supported source-backed shapes: plain-text, formatting, geometry and clipboard editing with bounded undo/redo, a written preservation guarantee and explicit VSDX-copy downloads. Unsupported rich text, fields and unmodeled formula dependencies are rejected cleanly. The source file is never overwritten, and native Visio 16 reopening is verified for recorded acceptance cases.',
 				link: { text: 'Viewer API', href: '/api' },
 			},
 			{

@@ -26,8 +26,8 @@ export const enBackstage: Readonly<Record<string, string>> = {
 		'The whole drawing is shared; when two people change it at once, the last change wins.',
 	'People in this session': 'People in this session',
 	'Product Information': 'Product Information',
-	'Visio viewer (beta). No sign-in or subscription is used.':
-		'Visio viewer (beta). No sign-in or subscription is used.',
+	'Visio viewer. No sign-in or subscription is used.':
+		'Visio viewer. No sign-in or subscription is used.',
 	'Back to the drawing': 'Back to the drawing',
 	'Current page': 'Current page',
 	'Page size': 'Page size',

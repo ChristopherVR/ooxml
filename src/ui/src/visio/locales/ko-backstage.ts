@@ -30,8 +30,8 @@ export const koBackstage: Readonly<Record<string, string>> = {
 		'전체 드로잉이 공유됩니다. 두 사람이 동시에 변경하면 마지막 변경 내용이 적용됩니다.',
 	'People in this session': '이 세션의 사용자',
 	'Product Information': '제품 정보',
-	'Visio viewer (beta). No sign-in or subscription is used.':
-		'Visio 뷰어(베타). 로그인이나 구독을 사용하지 않습니다.',
+	'Visio viewer. No sign-in or subscription is used.':
+		'Visio 뷰어. 로그인이나 구독을 사용하지 않습니다.',
 	'Back to the drawing': '드로잉으로 돌아가기',
 	'Current page': '현재 페이지',
 	'Page size': '페이지 크기',

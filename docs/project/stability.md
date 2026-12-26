@@ -22,17 +22,19 @@ Public API is what a package exposes through the entry points in the `exports` f
 | `ooxml-ui`                                                                               | The subpaths in `src/ui/package.json` `exports`; the `office-ui-*` element tags and their properties and events.    |
 | `docx-core`                                                                              | `.` and `./embedded`, both re-exports of `ooxml-core/docx` and `ooxml-core/docx/embedded`.                          |
 | `@christophervr/xlsx-core`                                                               | `.` and `./load`, re-exports of `ooxml-core/xlsx` and `ooxml-core/xlsx/load`.                                       |
+| `visio-core`                                                                             | `.`, re-export of `ooxml-core/visio`.                                                                               |
 | `docx-viewer-mcp`, `xlsx-viewer-mcp`, `visio-viewer-mcp`, `pptx-viewer-mcp`, `ooxml-mcp` | The `registerTools` export, the CLI name and the MCP tools they register.                                           |
 
 The MCP tools are public API: their names, kinds, input schemas and the shape of their results.
 
-### The supported surface of `docx-core` and `@christophervr/xlsx-core`
+### The supported surface of `docx-core`, `@christophervr/xlsx-core` and `visio-core`
 
-Both packages re-export a whole core area, so the root entry has several hundred runtime names.
+These packages re-export a whole core area, so the root entry has several hundred runtime names.
 The exact list is committed as a snapshot and a test fails on any difference:
 
 - `src/core/docx/__snapshots__/public-surface.json` and `public-surface-embedded.json`
 - `src/core/xlsx/__snapshots__/public-surface.json` and `public-surface-load.json`
+- `src/core/visio/__snapshots__/public-surface.json`
 
 (The tests are `public-surface.test.ts` next to them. Types are erased and are not listed, but
 follow the same rules as the names they accompany.) Changing the list means updating the
@@ -78,6 +80,24 @@ and chart SVG the Excel UI paints with; those are consumed through `ooxml-ui`), 
 write helpers under `read/` and `write/` beyond the load and save entry points.
 
 The legacy `.xls` reader is never part of the main entry; it needs `./load`.
+
+Visio (`visio-core` / `ooxml-core/visio`):
+
+- Loading, creating and saving: `parseVsdx`, `loadVisio`, `parseLegacyVsd`, `parseVsdxPages`,
+  `mergeVisioPages`, `createVsdx`, `editVsdx`, `convertVsdxToTemplate`, `readVisioStencil`,
+  `loadVisioStencilEditor`, `readVisioShapeSheet`, `readVisioVbaProject`, `VisioPackageError`,
+  `assertVisioPackageFits`.
+- Shape clipboard and wire format (`OOXML-VISIO-SHAPES/1`): `captureVisioClipboard`,
+  `serializeVisioClipboard`, `deserializeVisioClipboard`, `VISIO_CLIPBOARD_MAGIC`,
+  `VISIO_CLIPBOARD_MAX_CHARS`.
+- Formula, validation, visibility and text helpers: `parseVisioFormula`, `analyzeVisioFormula`,
+  `evaluateVisioFormula`, `VisioFormulaError`, `readVisioValidation`, `writeVisioValidation`,
+  `checkVisioValidationRules`, `resolveVisioPageVisibility`, `visioTextExtents`,
+  `setVisioTextMeasurer`, `checkVisioAlternativeText`.
+
+Not supported (internal): low-level 3-D bevel/projection/extrusion helpers, arrow/line-jump path
+geometry builders, built-in stencil/theme XML generators, metafile/foreign-vector sanitizers and
+render-specific font/tab/small-caps helpers consumed by `ooxml-ui/visio`.
 
 If you rely on a name in the internal group, open an issue; promoting it is a documented minor
 change.
@@ -174,10 +194,10 @@ public API like any other name. The Word packages are unscoped (`docx-core`) and
 
 ## Current labels
 
-| Product    | Label  | Notes                                                                                                                                       |
-| ---------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| PowerPoint | (none) | Carries no label on the launcher; not yet assessed against this bar.                                                                        |
-| Word       | Stable | Since 2026-10-29: API snapshot, [preservation guarantee](../docx/preservation.md), Word corpus and native acceptance.                       |
-| Excel      | Stable | Since 2026-10-29: API snapshot, [preservation guarantee](../xlsx/preservation.md), function list and native acceptance.                     |
-| Visio      | Beta   | Plain-text editing and the shape clipboard are still experimental ([API](../visio/api.md)); there is no written preservation guarantee yet. |
-| OpenTeams  | Beta   | 2.0 packages on sync protocol 2 and schema 1; the Docker recipe has not been built and no production deployment has been reported.          |
+| Product    | Label  | Notes                                                                                                                              |
+| ---------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| PowerPoint | (none) | Carries no label on the launcher; not yet assessed against this bar.                                                               |
+| Word       | Stable | Since 2026-10-29: API snapshot, [preservation guarantee](../docx/preservation.md), Word corpus and native acceptance.              |
+| Excel      | Stable | Since 2026-10-29: API snapshot, [preservation guarantee](../xlsx/preservation.md), function list and native acceptance.            |
+| Visio      | Stable | Since 2026-12-26: API snapshot, [preservation guarantee](../visio/preservation.md), capability ledger and native acceptance.       |
+| OpenTeams  | Beta   | 2.0 packages on sync protocol 2 and schema 1; the Docker recipe has not been built and no production deployment has been reported. |

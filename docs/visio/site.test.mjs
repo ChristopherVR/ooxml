@@ -1,6 +1,6 @@
 // Guards the VitePress documentation site: it must build, every page must render with one heading,
 // internal links must resolve, the capability ledger must keep its inventory, and the honesty
-// statements about the beta must not be lost. The demos are checked by the browser tests.
+// statements about fidelity limits must not be lost. The demos are checked by the browser tests.
 import { before, describe, it, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -26,6 +26,7 @@ const pages = [
 	'api',
 	'theming',
 	'collaboration',
+	'preservation',
 	'parity',
 	'verification',
 	'corpus',
@@ -80,9 +81,9 @@ describe('documentation site build', () => {
 		});
 	}
 
-	it('keeps the public beta and fidelity limitations explicit', () => {
+	it('keeps the stability policy and fidelity limitations explicit', () => {
 		const home = text('index');
-		assert.match(home, /public beta/i);
+		assert.match(home, /Stable/i);
 		assert.match(home, /not Microsoft Visio parity/i);
 		assert.match(home, /npm install visio-react-viewer/);
 		const start = text('getting-started');
@@ -92,6 +93,7 @@ describe('documentation site build', () => {
 			/Native Visio reopening is verified only for the recorded cases.*lossless round-trip fidelity remains unverified/,
 		);
 		assert.doesNotMatch(home + start, /private and unpublished|MIT license/i);
+		assert.match(text('preservation'), /preservation guarantee/i);
 		assert.match(text('parity'), /parity is a target, not a current claim/i);
 		assert.match(text('collaboration'), /same-browser only/i);
 		assert.match(text('collaboration'), /A host can also set the collaboration property/);

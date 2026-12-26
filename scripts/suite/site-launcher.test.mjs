@@ -25,15 +25,15 @@ test('Excel launches the six deployed viewer routes', () => {
 	);
 });
 
-test('Word and Excel are stable, Visio and OpenTeams beta, on the launcher and in the suite', () => {
+test('Word, Excel and Visio are stable, OpenTeams beta, on the launcher and in the suite', () => {
 	const visio = APPS.find((app) => app.id === 'visio');
 	const teams = APPS.find((app) => app.id === 'teams');
 	assert(visio);
 	assert(teams);
-	assert.deepEqual(visio.tag, { label: 'Beta', tone: 'beta' });
+	assert.equal(visio.tag, undefined);
 	assert.deepEqual(teams.tag, { label: 'Beta', tone: 'beta' });
 	assert.equal(APPS.find((app) => app.id === 'word')?.tag, undefined);
-	assert.equal(suiteApps.find((app) => app.id === 'vsdx')?.tag, 'Beta');
+	assert.equal(suiteApps.find((app) => app.id === 'vsdx')?.tag, undefined);
 	assert.equal(teamsApp.tag, 'Beta');
 	assert.equal(suiteApps.find((app) => app.id === 'docx')?.tag, undefined);
 	assert.equal(suiteApps.find((app) => app.id === 'xlsx')?.tag, undefined);

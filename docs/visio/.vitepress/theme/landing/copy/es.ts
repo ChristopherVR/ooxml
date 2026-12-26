@@ -2,7 +2,7 @@ import type { LandingCopy } from './types';
 
 export const es: LandingCopy = {
 	hero: {
-		kicker: 'Beta pública · Apache-2.0 · TypeScript',
+		kicker: 'Estable · Apache-2.0 · TypeScript',
 		titleTop: 'Diagramas de Visio',
 		titleAccent: 'en su aplicación.',
 		sub: 'Abra archivos .vsdx en el navegador. Explore las páginas, inspeccione las formas y edite el texto sin formato compatible en el propio diagrama.',
@@ -67,7 +67,7 @@ export const es: LandingCopy = {
 	status: {
 		kicker: 'Estado',
 		title: 'Honestos sobre lo que falta.',
-		copy: 'Esta es una beta pública, no paridad con Microsoft Visio. No están establecidos el dibujo general, el recálculo completo de ShapeSheet, el texto enriquecido, los grupos y la mayoría de las plantillas maestras, la exportación a PDF ni la fidelidad de reapertura en Visio nativo. El ejemplo generado demuestra interacciones; no prueba la fidelidad visual.',
+		copy: 'Visio es estable según la política de estabilidad con garantía de preservación, no paridad con Microsoft Visio. El recálculo completo de ShapeSheet, la edición de texto enriquecido y el renderizado idéntico a Visio siguen abiertos. El ejemplo generado demuestra interacciones; no prueba la fidelidad visual.',
 		link: { text: 'Registro de capacidades', href: '/parity' },
 		roadmapTitle: 'Dónde reside la lógica',
 		roadmapCopy:
@@ -108,7 +108,7 @@ export const es: LandingCopy = {
 		items: [
 			{
 				q: '¿Es un reemplazo completo de Visio?',
-				a: 'No. Visio está en beta. La geometría, el texto y las imágenes en caché que se admiten se renderizan por un único camino SVG. Los documentos complejos aún tienen carencias; el registro de capacidades separa la implementación, la evidencia y el trabajo pendiente.',
+				a: 'No. Visio es estable en su API documentada y garantía de preservación, pero no es un reemplazo completo de Microsoft Visio. La geometría, el texto y las imágenes en caché que se admiten se renderizan por un único camino SVG. Los documentos complejos aún tienen carencias; el registro de capacidades separa la implementación, la evidencia y el trabajo pendiente.',
 				link: { text: 'Registro de capacidades', href: '/parity' },
 			},
 			{

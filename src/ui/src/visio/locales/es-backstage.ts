@@ -26,8 +26,8 @@ export const esBackstage: Readonly<Record<string, string>> = {
 		'Se comparte todo el dibujo; si dos personas lo cambian a la vez, prevalece el último cambio.',
 	'People in this session': 'Personas en esta sesión',
 	'Product Information': 'Información del producto',
-	'Visio viewer (beta). No sign-in or subscription is used.':
-		'Visor de Visio (beta). No se usa inicio de sesión ni suscripción.',
+	'Visio viewer. No sign-in or subscription is used.':
+		'Visor de Visio. No se usa inicio de sesión ni suscripción.',
 	'Back to the drawing': 'Volver al dibujo',
 	'Current page': 'Página actual',
 	'Page size': 'Tamaño de página',

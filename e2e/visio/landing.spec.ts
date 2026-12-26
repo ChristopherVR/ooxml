@@ -82,7 +82,7 @@ for (const viewport of [
 	{ width: 1440, height: 1000 },
 	{ width: 390, height: 844 },
 ]) {
-	test(`landing loads the actual beta viewer at ${viewport.width}px`, async ({ page }) => {
+	test(`landing loads the actual viewer at ${viewport.width}px`, async ({ page }) => {
 		await page.setViewportSize(viewport);
 		await page.goto('/');
 		await expect(page.getByRole('heading', { level: 1 })).toContainText('Visio diagrams');
