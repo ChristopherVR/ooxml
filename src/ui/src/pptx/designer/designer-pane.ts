@@ -1,4 +1,4 @@
-import { html, nothing } from 'lit';
+import { html, nothing, type PropertyValues } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 
 import { controlStyles, OfficeElement } from '../../base';
@@ -77,6 +77,7 @@ class DesignerPane extends OfficeElement {
 	declare private position: number;
 	declare private message: string;
 	private detach: (() => void) | undefined;
+	private focused: Element | null = null;
 
 	constructor() {
 		super();
@@ -94,6 +95,19 @@ class DesignerPane extends OfficeElement {
 		this.detach?.();
 		this.detach = undefined;
 		super.disconnectedCallback();
+	}
+
+	protected override willUpdate(changed: PropertyValues): void {
+		super.willUpdate(changed);
+		this.focused = this.shadowRoot?.activeElement ?? null;
+	}
+
+	protected override updated(changed: PropertyValues): void {
+		super.updated(changed);
+		// The idea or button that had the focus is gone; without this the keys of the viewer stop.
+		if (this.focused && !this.focused.isConnected)
+			this.renderRoot.querySelector('h2')?.focus({ preventScroll: true });
+		this.focused = null;
 	}
 
 	announce(message: string): void {

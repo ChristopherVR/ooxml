@@ -5,6 +5,7 @@ import type { DesignerOptions } from 'ooxml-core/pptx/designer';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import type { DesignerView } from '../render/controller/designer-controller';
+import { BODY_SLOT_ATTRIBUTE } from '../render/editor-chrome/chrome-state';
 import { startDesignerSession, type DesignerSession } from './designer-session';
 
 const text = (id: string, placeholderType: string, words: string, y: number): PptxElement => ({
@@ -261,6 +262,27 @@ const place = async ({ elements }: { elements: readonly { id: string }[] }) => [
 	},
 ];
 
+it('is not back when its texts arrive after it was closed', async () => {
+	start();
+	session.end();
+	await new Promise((resolve) => setTimeout(resolve, 50));
+	expect(pane()).toBeNull();
+});
+
+it('knows an idea again after a save wrote its markup into the slide', async () => {
+	start();
+	await vi.waitFor(() => expect(ideas().length).toBeGreaterThan(1));
+	ideas()[0]!.click();
+	const saved = view.slide!.elements.map((element, index) => ({
+		...element,
+		shapeId: String(index + 2),
+		rawXml: { 'p:spPr': {} },
+	}));
+	change({ slide: { ...view.slide!, elements: saved } });
+	await vi.waitFor(() => expect(applied()).toEqual([ideas()[0]]));
+	expect(pane().view?.isBusy).toBe(false);
+});
+
 it('asks a provider once, although the host writes its options anew for every render', async () => {
 	const suggest = vi.fn(place);
 	const fresh = () => ({ provider: { name: 'Contoso', suggest }, hasOnlyProviderIdeas: true });
@@ -312,4 +334,44 @@ it('ends the search when the answer of a provider cannot be read', async () => {
 	start();
 	await settled();
 	expect(ideas()).toEqual([]);
+});
+
+it('leaves a slide alone when the user writes on before a pick is ready', async () => {
+	start();
+	await vi.waitFor(() => expect(ideas().length).toBeGreaterThan(1));
+	change({ slide: slideOf('one', 'Coast walks in spring') });
+	ideas()[0]!.click();
+	const field = root.appendChild(document.createElement('textarea'));
+	field.focus();
+	await settled();
+	expect(ideas().length).toBeGreaterThan(1);
+	expect(apply).not.toHaveBeenCalled();
+});
+
+it('keeps the focus in the pane when the idea that had it is gone', async () => {
+	start();
+	await vi.waitFor(() => expect(ideas().length).toBeGreaterThan(1));
+	ideas()[1]!.focus();
+	change({ slide: { ...view.slide!, elements: [] } });
+	await vi.waitFor(() => expect(ideas()).toEqual([]), 4_000);
+	expect(pane().shadowRoot!.activeElement?.tagName).toBe('H2');
+});
+
+it('makes room for another pane also after the viewer built its body anew', async () => {
+	const build = () => {
+		const body = document.createElement('div');
+		body.setAttribute('data-pptx-chrome', 'body');
+		root.replaceChildren(body);
+		return body;
+	};
+	build();
+	start();
+	await vi.waitFor(() => expect(ideas().length).toBeGreaterThan(1));
+	const body = build();
+	session.update();
+	expect(pane().parentElement).toBe(body);
+	const other = document.createElement('div');
+	other.setAttribute(BODY_SLOT_ATTRIBUTE, 'pane');
+	body.append(other);
+	await vi.waitFor(() => expect(close).toHaveBeenCalledTimes(1));
 });

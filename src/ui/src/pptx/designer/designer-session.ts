@@ -20,6 +20,7 @@ import {
 
 import { sameValue } from '../ai/deck-delta';
 import type { DesignerHost, DesignerView } from '../render/controller/designer-controller';
+import { isEditorTextInputTarget } from '../render/editor-key-target';
 import { focusSlidePane } from '../render/slide-keyboard-focus';
 import {
 	askDesignProvider,
@@ -71,6 +72,16 @@ interface Run {
 const sameItems = (a: readonly unknown[], b: readonly unknown[]): boolean =>
 	a === b || (a.length === b.length && a.every((item, index) => sameValue(item, b[index])));
 
+/** What a save writes back to an element. No change of the slide: autosave runs at any time. */
+const SAVED = { rawXml: undefined, shapeId: undefined };
+const sameElements = (a: readonly PptxElement[], b: readonly PptxElement[]): boolean =>
+	a === b ||
+	(a.length === b.length &&
+		a.every(
+			(item, index) =>
+				item === b[index] || sameValue({ ...item, ...SAVED }, { ...b[index], ...SAVED }),
+		));
+
 const shownIdeas = ({ ideas, isExpanded }: Run): readonly ShownIdea[] =>
 	isExpanded ? ideas : ideas.slice(0, FIRST_IDEAS);
 
@@ -79,9 +90,9 @@ function isCurrent(run: Run, context: readonly unknown[], elements: readonly Ppt
 	if (!sameItems(run.context, context)) return false;
 	if (run.seen === elements) return true;
 	const applied = run.isFound
-		? run.ideas.find((idea) => sameItems(idea.elements, elements))
+		? run.ideas.find((idea) => sameElements(idea.elements, elements))
 		: undefined;
-	if (!applied && !sameItems(run.base, elements)) return false;
+	if (!applied && !sameElements(run.base, elements)) return false;
 	run.seen = elements;
 	run.appliedId = applied?.id;
 	return true;
@@ -107,8 +118,10 @@ export function startDesignerSession(
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	/** Picked while its slide was being looked at anew: applied when it is offered again. */
 	let waiting: string | undefined;
-	/** The slide whose count of ideas was announced; not again after every edit. */
+	/** The slide whose ideas, or lack of them, were announced; not again after every edit. */
 	let announced: string | undefined;
+	let isEnded = false;
+	let unwatch: (() => void) | undefined;
 
 	const stop = (): void => {
 		clearTimeout(timer);
@@ -200,7 +213,7 @@ export function startDesignerSession(
 
 	const apply = (run: Run, idea: ShownIdea): void => {
 		if (run.appliedId === idea.id) return;
-		host.apply(run.slideId, idea.elements);
+		host.apply(run.slideId, [...idea.elements]);
 		pane.announce(text!.t('applied'));
 		update();
 	};
@@ -209,13 +222,16 @@ export function startDesignerSession(
 		run.ideas = ideas;
 		run.isFound = true;
 		show();
-		if (announced !== run.slideId && ideas.length > 0) {
-			announced = run.slideId;
-			pane.announce(text!.t('found', { count: run.ideas.length }));
+		const count = ideas.length;
+		const news = `${count > 0} ${run.slideId}`;
+		if (announced !== news) {
+			announced = news;
+			pane.announce(count > 0 ? text!.t('found', { count }) : statusOf(undefined)!);
 		}
-		const picked = run.ideas.find((idea) => idea.id === waiting);
+		const picked = ideas.find((idea) => idea.id === waiting);
 		waiting = undefined;
-		if (picked) apply(run, picked);
+		// Not under the hands of somebody who went on to write.
+		if (picked && !isEditorTextInputTarget(document.activeElement)) apply(run, picked);
 	};
 
 	/** Finds the ideas of `run`, ours first and then those of the host's provider. */
@@ -328,7 +344,7 @@ export function startDesignerSession(
 		const wanted = host.locale();
 		locale = wanted;
 		const loaded = await loadDesignerText(wanted);
-		if (locale !== wanted) return;
+		if (locale !== wanted || isEnded) return;
 		text = loaded;
 		update();
 	};
@@ -337,7 +353,10 @@ export function startDesignerSession(
 	const place = (): void => {
 		const root = host.root();
 		const body = root?.querySelector<HTMLElement>('[data-pptx-chrome="body"]') ?? root;
-		if (body && pane.parentElement !== body) body.append(pane);
+		if (!body || pane.parentElement === body) return;
+		unwatch?.();
+		body.append(pane);
+		unwatch = watchOtherPanes(pane, makeRoom);
 	};
 
 	pane.addEventListener('designer-pick', (event) => {
@@ -363,7 +382,6 @@ export function startDesignerSession(
 	pane.addEventListener('designer-leave', () => void focusSlidePane(pane));
 
 	place();
-	const unwatch = watchOtherPanes(pane, makeRoom);
 	void loadText().then(() => {
 		if (!pane.isConnected) return;
 		// Not when the user went on to something else while this loaded.
@@ -374,8 +392,9 @@ export function startDesignerSession(
 	return {
 		update,
 		end() {
+			isEnded = true;
 			stop();
-			unwatch();
+			unwatch?.();
 			const hadFocus = pane.matches(':focus-within');
 			pane.remove();
 			if (!hadFocus) return;
