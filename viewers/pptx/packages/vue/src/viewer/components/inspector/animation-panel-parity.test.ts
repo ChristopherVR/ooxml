@@ -1,5 +1,11 @@
 import { mount } from '@vue/test-utils';
-import type { PptxElement, PptxElementAnimation } from 'pptx-viewer-core';
+import { registerPptxWebControls } from 'ooxml-ui/pptx';
+import {
+	PptxAnimationWriteService,
+	PptxNativeAnimationService,
+	type PptxElement,
+	type PptxElementAnimation,
+} from 'pptx-viewer-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { previewVueAnimation, stopVueAnimationPreview } from './animation-preview-player';
@@ -193,5 +199,74 @@ describe('vue animation parity controls', () => {
 		expect(target.style.animation).not.toBe('original 1s');
 		vi.runAllTimers();
 		expect(target.style.animation).toBe('original 1s');
+	});
+
+	it('exposes behavior-attribute selects when a native effect row is selected', async () => {
+		registerPptxWebControls();
+		const rawTiming = new PptxAnimationWriteService().buildTimingXml(
+			[{ elementId: 'selected', entrance: 'flyIn', durationMs: 500 }],
+			undefined,
+		)!;
+		delete rawTiming['p:extLst'];
+		const nativeAnimations = new PptxNativeAnimationService().parseNativeAnimations({
+			'p:sld': { 'p:timing': rawTiming },
+		})!;
+		const commit = vi.fn();
+		const viewer = document.createElement('div');
+		viewer.setAttribute('data-pptx-theme-root', '');
+		const ribbon = document.createElement('pptx-ui-ribbon-animations');
+		ribbon.state = {
+			editable: true,
+			hasSelection: true,
+			paneOpen: true,
+			editing: {
+				slide: {
+					id: 's1',
+					elements,
+					animations: [],
+					rawTiming,
+					nativeAnimations,
+					animationTimelineAnchors: [
+						{ order: 0, targetIds: ['selected'], presetClasses: ['entr'] },
+					],
+				},
+				elementId: 'selected',
+				commit,
+			},
+		};
+		const host = document.createElement('div');
+		viewer.append(ribbon, host);
+		document.body.append(viewer);
+		const wrapper = mount(AnimationPanel, {
+			attachTo: host,
+			props: {
+				element: selected,
+				slideElements: elements,
+				animationTimelineAnchors: [{ order: 0, targetIds: ['selected'], presetClasses: ['entr'] }],
+			},
+		});
+		const rows = host.querySelector('pptx-ui-animation-effect-rows[group-order="0"]')!;
+		await (rows as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+		rows.shadowRoot!.querySelector<HTMLButtonElement>('button[data-native-effect-id]')!.click();
+		await (rows as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+
+		const selects = [
+			...rows.shadowRoot!.querySelectorAll<HTMLSelectElement>('select[data-behavior-attr]'),
+		];
+		expect(selects.map((s) => s.dataset.behaviorAttr)).toStrictEqual([
+			'additive',
+			'accumulate',
+			'xfrmType',
+			'override',
+			'calcMode',
+		]);
+		const xfrmType = rows.shadowRoot!.querySelector<HTMLSelectElement>(
+			'select[data-behavior-attr="xfrmType"]',
+		)!;
+		xfrmType.value = 'img';
+		xfrmType.dispatchEvent(new Event('change'));
+		expect(commit).toHaveBeenCalledOnce();
+		expect(commit.mock.calls[0]?.[1]?.nativeAnimations?.[0]?.cBhvrXfrmType).toBe('img');
+		wrapper.unmount();
 	});
 });

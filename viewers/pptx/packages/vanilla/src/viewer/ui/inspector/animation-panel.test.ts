@@ -1,4 +1,10 @@
-import type { PptxElement, PptxElementAnimation } from 'pptx-viewer-core';
+import { registerPptxWebControls } from 'ooxml-ui/pptx';
+import {
+	PptxAnimationWriteService,
+	PptxNativeAnimationService,
+	type PptxElement,
+	type PptxElementAnimation,
+} from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createTranslator } from '../../i18n';
@@ -272,6 +278,73 @@ describe('inspector animation panel', () => {
 		);
 		for (const control of controls) {
 			expect(control.disabled).toBeTruthy();
+		}
+	});
+
+	it('exposes behavior-attribute selects when a native effect row is selected', async () => {
+		registerPptxWebControls();
+		const rawTiming = new PptxAnimationWriteService().buildTimingXml(
+			[{ elementId: 'el1', entrance: 'flyIn', durationMs: 500 }],
+			undefined,
+		)!;
+		delete rawTiming['p:extLst'];
+		const nativeAnimations = new PptxNativeAnimationService().parseNativeAnimations({
+			'p:sld': { 'p:timing': rawTiming },
+		})!;
+		const commit = vi.fn();
+		const viewer = document.createElement('div');
+		viewer.setAttribute('data-pptx-theme-root', '');
+		const ribbon = document.createElement('pptx-ui-ribbon-animations');
+		ribbon.state = {
+			editable: true,
+			hasSelection: true,
+			paneOpen: true,
+			editing: {
+				slide: {
+					id: 's1',
+					elements: [makeElement('el1', 'Title')],
+					animations: [],
+					rawTiming,
+					nativeAnimations,
+					animationTimelineAnchors: [{ order: 0, targetIds: ['el1'], presetClasses: ['entr'] }],
+				},
+				elementId: 'el1',
+				commit,
+			},
+		};
+		const panel = createAnimationPanel(document, t, makeHandlers());
+		panel.update(
+			makeState({
+				animationTimelineAnchors: [{ order: 0, targetIds: ['el1'], presetClasses: ['entr'] }],
+			}),
+		);
+		viewer.append(ribbon, panel.el);
+		document.body.append(viewer);
+		try {
+			const rows = panel.el.querySelector('pptx-ui-animation-effect-rows[group-order="0"]')!;
+			await (rows as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+			rows.shadowRoot!.querySelector<HTMLButtonElement>('button[data-native-effect-id]')!.click();
+			await (rows as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+
+			const selects = [
+				...rows.shadowRoot!.querySelectorAll<HTMLSelectElement>('select[data-behavior-attr]'),
+			];
+			expect(selects.map((s) => s.dataset.behaviorAttr)).toStrictEqual([
+				'additive',
+				'accumulate',
+				'xfrmType',
+				'override',
+				'calcMode',
+			]);
+			const additive = rows.shadowRoot!.querySelector<HTMLSelectElement>(
+				'select[data-behavior-attr="additive"]',
+			)!;
+			additive.value = 'sum';
+			additive.dispatchEvent(new Event('change'));
+			expect(commit).toHaveBeenCalledOnce();
+			expect(commit.mock.calls[0]?.[1]?.nativeAnimations?.[0]?.cBhvrAdditive).toBe('sum');
+		} finally {
+			viewer.remove();
 		}
 	});
 });

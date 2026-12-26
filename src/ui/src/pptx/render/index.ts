@@ -436,6 +436,7 @@ export * from './animation-timeline-rows';
 // only shows once an effect exists, not part of the core preset/timing form.
 export * from './animation-sound-authoring';
 export * from './animation-after-effect-authoring';
+export * from './animation-behavior-attributes';
 // PowerPoint's built-in stock sound gallery (19 entries), a synthesised
 // DOM-free WAV asset per entry, and the pure DSP primitives/generators behind
 // it. Shared by both the effect sound picker above and the transition sound

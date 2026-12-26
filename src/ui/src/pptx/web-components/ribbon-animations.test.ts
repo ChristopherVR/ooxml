@@ -233,6 +233,96 @@ describe('shared Animations timing', () => {
 		expect(effect.getAttribute('aria-pressed')).toBe('false');
 	});
 
+	it('renders accessible behavior-attribute selects for a selected native effect and commits edits', async () => {
+		const rawTiming = new PptxAnimationWriteService().buildTimingXml(
+			[{ elementId: '2', entrance: 'flyIn', durationMs: 500 }],
+			undefined,
+		)!;
+		delete rawTiming['p:extLst'];
+		const nativeAnimations = new PptxNativeAnimationService().parseNativeAnimations({
+			'p:sld': { 'p:timing': rawTiming },
+		})!;
+		let slide = {
+			id: 'slide-1',
+			rawTiming,
+			nativeAnimations,
+			elements: [
+				{
+					id: '2',
+					type: 'shape' as const,
+					name: 'Box',
+					x: 0,
+					y: 0,
+					width: 20,
+					height: 20,
+					shapeType: 'rect',
+					shapeStyle: {},
+				},
+			],
+			animations: [],
+			animationTimelineAnchors: [{ order: 0, targetIds: ['2'], presetClasses: ['entr'] }],
+		};
+		const commit = vi.fn((_animations, timing) => {
+			if (timing) {
+				slide = { ...slide, ...timing };
+				host.state = {
+					...host.state,
+					editing: { ...host.state.editing!, slide },
+				};
+			}
+		});
+		const host = mount({
+			paneOpen: true,
+			editing: { slide, elementId: '2', commit },
+		});
+		const viewer = document.createElement('div');
+		viewer.setAttribute('data-pptx-theme-root', '');
+		const rows = document.createElement('pptx-ui-animation-effect-rows');
+		rows.setAttribute('group-order', '0');
+		viewer.append(host, rows);
+		document.body.append(viewer);
+
+		// Before selection, behavior attributes are hidden.
+		expect(rows.shadowRoot!.querySelector('[data-native-behavior-attributes]')).toBeNull();
+		rows.shadowRoot!.querySelector<HTMLButtonElement>('button[data-native-effect-id]')!.click();
+		await (rows as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+
+		const selects = [
+			...rows.shadowRoot!.querySelectorAll<HTMLSelectElement>('select[data-behavior-attr]'),
+		];
+		expect(selects.map((el) => el.dataset.behaviorAttr)).toStrictEqual([
+			'additive',
+			'accumulate',
+			'xfrmType',
+			'override',
+			'calcMode',
+		]);
+		expect(selects.every((el) => Boolean(el.getAttribute('aria-label')))).toBe(true);
+
+		const accumulate = rows.shadowRoot!.querySelector<HTMLSelectElement>(
+			'select[data-behavior-attr="accumulate"]',
+		)!;
+		accumulate.value = 'always';
+		accumulate.dispatchEvent(new Event('change'));
+		await (rows as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+
+		expect(commit).toHaveBeenCalledOnce();
+		expect(slide.nativeAnimations[0]?.cBhvrAccumulate).toBe('always');
+		expect(
+			rows.shadowRoot!.querySelector<HTMLSelectElement>('select[data-behavior-attr="accumulate"]')
+				?.value,
+		).toBe('always');
+
+		// Read-only disables all five selects.
+		host.state = { ...host.state, editable: false };
+		await (rows as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+		expect(
+			[...rows.shadowRoot!.querySelectorAll<HTMLSelectElement>('select[data-behavior-attr]')].every(
+				(el) => el.disabled,
+			),
+		).toBe(true);
+	});
+
 	it('does not edit an authored animation for a stale native selection', () => {
 		const commit = vi.fn();
 		const editing = {

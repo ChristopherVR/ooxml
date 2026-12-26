@@ -3,7 +3,11 @@ import { repeat } from 'lit/directives/repeat.js';
 
 import { controlStyles, flag, OfficeElement } from '../../base';
 import { definer, present } from '../../registry';
-import { animationsLabel } from '../render/ribbon-animations-state';
+import {
+	NATIVE_BEHAVIOR_ATTRIBUTE_FIELDS,
+	type NativeBehaviorAttributesState,
+} from '../render/animation-behavior-attributes';
+import { animationsLabel, type RibbonAnimationsViewState } from '../render/ribbon-animations-state';
 import { animationPaneFor } from './animation-pane-scope';
 import css from './animation-effect-rows.css?raw';
 
@@ -33,6 +37,53 @@ class AnimationEffectRows extends OfficeElement {
 		super.disconnectedCallback();
 	}
 
+	private renderBehaviorAttributes(
+		context: RibbonAnimationsViewState,
+		attrs: NativeBehaviorAttributesState,
+	) {
+		const groupLabel = animationsLabel(
+			context,
+			'pptx.animation.behavior.title',
+			'Behavior attributes',
+		);
+		return html`
+			<div
+				class="behavior-attrs"
+				role="group"
+				aria-label=${groupLabel}
+				data-native-behavior-attributes
+			>
+				${NATIVE_BEHAVIOR_ATTRIBUTE_FIELDS.map((spec) => {
+					const label = animationsLabel(context, spec.labelKey, spec.fallbackLabel);
+					const current = attrs[spec.field];
+					return html`
+						<label class="behavior-field">
+							<span>${label}</span>
+							<select
+								aria-label=${label}
+								data-behavior-attr=${spec.field}
+								?disabled=${!context.editable}
+								.value=${current}
+								@change=${(event: Event) => {
+									const target = event.currentTarget as HTMLSelectElement;
+									this.controller?.editBehaviorAttribute(spec.field, target.value);
+								}}
+							>
+								${spec.options.map(
+									(option) => html`
+										<option value=${option.value} ?selected=${current === option.value}>
+											${animationsLabel(context, option.labelKey, option.fallbackLabel)}
+										</option>
+									`,
+								)}
+							</select>
+						</label>
+					`;
+				})}
+			</div>
+		`;
+	}
+
 	override render() {
 		const snapshot = this.controller?.getSnapshot();
 		const clickOrder = this.groupOrder ?? undefined;
@@ -49,15 +100,23 @@ class AnimationEffectRows extends OfficeElement {
 		return html`${heading}${repeat(
 			rows,
 			(row) => row.nodeId,
-			(row) => html`
-				<button
-					type="button"
-					data-native-effect-id=${row.nodeId}
-					aria-pressed=${String(snapshot?.nodeId === row.nodeId)}
-					@click=${() => this.controller?.select(row.nodeId)}
-					>${row.label}</button
-				>
-			`,
+			(row) => {
+				const selected = snapshot.nodeId === row.nodeId;
+				return html`
+					<button
+						type="button"
+						data-native-effect-id=${row.nodeId}
+						aria-pressed=${String(selected)}
+						@click=${() => this.controller?.select(row.nodeId)}
+						>${row.label}</button
+					>
+					${
+						selected && snapshot.behaviorAttributes && snapshot.context
+							? this.renderBehaviorAttributes(snapshot.context, snapshot.behaviorAttributes)
+							: null
+					}
+				`;
+			},
 		)}`;
 	}
 }

@@ -1,5 +1,6 @@
 import { translations as accessibility_print_and_export } from './accessibility-print-and-export';
 import { translations as ai_assistant } from './ai-assistant';
+import { translations as animation_behavior } from './animation-behavior';
 import { translations as animation_presets } from './animation-presets';
 import { translations as animations } from './animations';
 import { translations as application_shell } from './application-shell';
@@ -45,6 +46,7 @@ export const translationsEs: Record<string, string> = {
 	...drawing_and_layout,
 	...accessibility_print_and_export,
 	...animations,
+	...animation_behavior,
 	...animation_presets,
 	...collaboration_and_sharing,
 	...navigation_and_layout,

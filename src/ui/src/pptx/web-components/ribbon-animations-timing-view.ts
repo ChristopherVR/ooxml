@@ -180,7 +180,14 @@ export function createAnimationsTimingView(
 						direction.options[i]?.value !== value || direction.options[i]?.textContent !== label,
 				)
 			) {
-				direction.replaceChildren(...opts.map(({ value, label }) => new Option(label, value)));
+				direction.replaceChildren(
+					...opts.map(({ value, label }) => {
+						const option = doc.createElement('option');
+						option.value = value;
+						option.textContent = label;
+						return option;
+					}),
+				);
 			}
 			direction.value =
 				directionForAnimationSubtype(token, selected?.presetSubtype) ?? dirs[0] ?? '';

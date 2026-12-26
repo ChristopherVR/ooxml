@@ -52,3 +52,46 @@ h3 {
 	font: inherit;
 	font-weight: 600;
 }
+
+.behavior-attrs {
+	display: grid;
+	gap: 4px;
+	margin: 4px 0 6px;
+	padding: 6px;
+	border: 1px solid var(--office-border);
+	border-radius: 3px;
+	background: var(--office-surface);
+	font-style: normal;
+}
+
+.behavior-field {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	align-items: center;
+	gap: 6px;
+	font-size: 11px;
+}
+
+.behavior-field > span {
+	color: var(--office-muted-foreground, inherit);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.behavior-field > select {
+	box-sizing: border-box;
+	width: 100%;
+	min-width: 0;
+	padding: 2px 4px;
+	border: 1px solid var(--office-border);
+	border-radius: 3px;
+	background: var(--office-background, transparent);
+	color: var(--office-foreground, inherit);
+	font: inherit;
+}
+
+.behavior-field > select:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
