@@ -32,7 +32,7 @@ describe('Visio bounded cached layer membership', () => {
 	it('canonicalizes leading zeros without altering order or duplicating IDs', () => {
 		expect(shapeLayers(sheet(' 001;000;1;00 '), layers, () => {})).toEqual({
 			layerIds: ['1', '0'],
-			hidden: true,
+			hidden: false,
 			printSummary: 'all-enabled',
 		});
 	});
@@ -89,9 +89,9 @@ describe('Visio bounded cached layer membership', () => {
 			VisioLayer
 		>;
 		const get = vi.spyOn(index, 'get');
-		expect(shapeLayers(sheet('0;0;1;1'), index, () => {}).hidden).toBe(true);
+		expect(shapeLayers(sheet('0;0;1;1'), index, () => {}).hidden).toBe(false);
 		expect(get).toHaveBeenCalledTimes(2);
-		expect(shapeLayers(sheet('0'), index, () => {}).hidden).toBe(false);
+		expect(shapeLayers(sheet('1'), index, () => {}).hidden).toBe(true);
 	});
 	it('counts all processed tokens across repeated calls, including discarded duplicates', () => {
 		const budget = createLayerBudget();
@@ -125,7 +125,7 @@ describe('Visio bounded cached layer membership', () => {
 			layer('1', false),
 			{ ...layer('2'), color: '#00ff00' },
 		]);
-		expect(shapeLayers(sheet('0;1;2;3;4;0'), index, report).hidden).toBe(true);
+		expect(shapeLayers(sheet('1;3;4;1'), index, report).hidden).toBe(true);
 		expect(report.mock.calls.map(([code]) => code)).toEqual(['missing-layer']);
 	});
 	it.each(['Name', 'NameUniv'])('bounds %s even for a constructed Sheet', (name) => {

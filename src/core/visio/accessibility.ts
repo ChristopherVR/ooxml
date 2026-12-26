@@ -1,4 +1,5 @@
 import type { VisioDocument, VisioShape } from './model';
+import { visioHidesMembers } from './visibility';
 
 export interface VisioAccessibilityIssue {
 	pageId: string;
@@ -13,7 +14,10 @@ export function checkVisioAlternativeText(document: VisioDocument): VisioAccessi
 	for (const page of document.pages) {
 		const visit = (shapes: readonly VisioShape[]): void => {
 			for (const shape of shapes) {
-				if (shape.hidden) continue;
+				if (shape.hidden) {
+					if (!visioHidesMembers(shape)) visit(shape.children);
+					continue;
+				}
 				const named = [
 					shape.accessibilityTitle,
 					shape.alternativeText,

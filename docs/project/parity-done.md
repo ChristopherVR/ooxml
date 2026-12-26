@@ -5667,6 +5667,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
       logarithms, trigonometry, bits and text, and OnLayer of a page gives the error Visio 16 gave.
       Evidence: `src/core/visio/validation-check.test.ts`.
 
+- [x] **P2** A shape on several layers shows while any of them is visible, and a group's hidden
+      layers hide what the group draws but not its members, as Visio 16 paints both. Rendering, SVG,
+      PDF and print, search, the alternative text check, fonts, Select All and the selection
+      rectangle follow the same rule (`visibility.ts`; `layer-visibility-native.test.ts` with a
+      drawing from `record-visio-layer-visibility.ps1`, `viewer-layers.test.ts`).
+
 ### Editing and behaviour
 
 - [x] **P1** Region gradients in a Visio PDF are drawn as one clipped axial shading for each region,

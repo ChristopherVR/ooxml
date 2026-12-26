@@ -61,6 +61,8 @@ export function visioMarqueeSelection(
 	return page.shapes.flatMap((shape) => {
 		const extent = visioShapePageBox(page, shape);
 		return extent &&
+			// A group its layers hide is left out even when a member shows, as Select All leaves it.
+			(visible?.get(shape) ?? !shape.hidden) &&
 			hasVisibleShapeContent(shape, visible, cache) &&
 			extent.x >= box.x &&
 			extent.y >= box.y &&

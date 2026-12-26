@@ -121,7 +121,7 @@ describe('shared viewer display layer state', () => {
 		expect(viewer.state.selectedShape).toBeNull();
 		expect(viewer.state.search.results).toHaveLength(0);
 	});
-	it('propagates group hiding to members while DisplayMode 0 hides only own text', () => {
+	it('leaves members to their own layers while DisplayMode 0 hides only own text', () => {
 		const source = model();
 		source.pages[0]!.shapes = [
 			shape('group', {
@@ -135,9 +135,7 @@ describe('shared viewer display layer state', () => {
 		expect(viewer.state.search.results.map((item) => item.shapeId)).toEqual(['child']);
 		viewer.selectShape({ id: 'child', name: 'Child', pageId: '1' });
 		viewer.setLayerVisibility('1', '0', false);
-		expect(viewer.state.selectedShape).toBeNull();
-		expect(viewer.state.search.results).toHaveLength(0);
-		viewer.resetLayerVisibility();
+		expect(viewer.state.selectedShape?.id).toBe('child');
 		expect(viewer.state.search.results.map((item) => item.shapeId)).toEqual(['child']);
 	});
 	it.each(['legacy', 'unknown', 'guide', 'noShow'] as const)(
@@ -412,6 +410,34 @@ describe('shared layer controls and rendering', () => {
 			'1:group',
 			'1:child',
 		]);
+		viewer.destroy();
+	});
+	it('leaves a hidden group out of Select All while its visible member still shows', () => {
+		const source = model();
+		source.pages[0]!.layers = [layer('0'), layer('1')];
+		source.pages[0]!.shapes = [
+			shape('group', { kind: 'group', layerIds: ['1'], children: [shape('child')] }),
+			shape('both', { layerIds: ['0', '1'] }),
+		];
+		const viewer = mountViewer(document.createElement('div'), { document: source });
+		const selected = () => {
+			viewer.controller.selectAll();
+			return viewer.controller.state.selectedShapes.map((item) => item.id);
+		};
+		expect(selected()).toEqual(['group', 'both']);
+		viewer.setLayerVisibility('1', '1', false);
+		expect(drawingIds(viewer.element.shadowRoot!.querySelector('svg.paper')!)).toEqual([
+			'1:group',
+			'1:child',
+			'1:both',
+		]);
+		expect(selected()).toEqual(['both']);
+		viewer.controller.setSearchQuery('needle');
+		expect(
+			viewer.controller.state.search.results
+				.filter((result) => result.pageId === '1')
+				.map((result) => result.shapeId),
+		).toEqual(['child', 'both']);
 		viewer.destroy();
 	});
 });

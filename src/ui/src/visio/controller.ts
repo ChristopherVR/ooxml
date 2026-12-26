@@ -450,8 +450,9 @@ export class ViewerController {
 		this.#assertAlive();
 		const page = this.#state.document?.pages[this.#state.pageIndex];
 		this.selectShapes(
-			page?.shapes.map((shape) => ({ id: shape.id, name: shape.name, pageId: page.id })) ??
-				EMPTY_SELECTION,
+			page?.shapes
+				.filter((shape) => this.#visible.get(shape) !== false)
+				.map((shape) => ({ id: shape.id, name: shape.name, pageId: page.id })) ?? EMPTY_SELECTION,
 		);
 	}
 	clearSelection(): void {

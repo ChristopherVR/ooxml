@@ -134,6 +134,33 @@ describe('placed foreign vectors through the shared scene renderer', () => {
 			expect(render(model).querySelector('svg')).not.toBeNull();
 		},
 	);
+	it.each(Object.entries(output))(
+		'%s draws the members of a group its layers hide, but not the group',
+		(_name, render) => {
+			const model = scene(),
+				member = model.pages[0]!.shapes[0]!;
+			const reason = { layerHidden: true, guide: false, noShow: false };
+			const group = {
+				...structuredClone(demoDocument.pages[0]!.shapes[0]!),
+				id: 'group',
+				kind: 'group' as const,
+				hidden: true,
+				visibility: { ...reason, layerPrintSummary: 'all-enabled' as const },
+				children: [member],
+			};
+			group.text.plainText = 'Hidden words';
+			model.pages[0]!.shapes = [group];
+			const drawn = render(model);
+			expect(drawn.querySelector('svg')).not.toBeNull();
+			expect(drawn.querySelector('text')).toBeNull();
+			expect(
+				[...drawn.querySelectorAll('path')].filter((path) => !path.closest('svg svg')),
+			).toHaveLength(0);
+			expect(drawn.outerHTML).not.toContain('Hidden words');
+			group.visibility.noShow = true;
+			expect(render(model).querySelector('svg')).toBeNull();
+		},
+	);
 	it('temporary layer overrides affect live vectors while snapshots preserve saved display', () => {
 		const model = scene(),
 			page = model.pages[0]!,

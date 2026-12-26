@@ -221,7 +221,8 @@ and background layers. Frozen overrides are available in
 `controller.state.layerVisibilityOverrides`.
 
 Layer changes synchronize rendering, selection and search without changing the
-document. Guides, NoShow and incompletely described legacy hidden shapes cannot
+document. As in Visio, a shape shows while any of its layers is visible, and a group's hidden
+layers hide what the group draws but not its members, which follow their own layers. Guides, NoShow and incompletely described legacy hidden shapes cannot
 be revealed by a layer override. The accessible panel shows at most 200 unique
 layers and announces truncation; the API allows at most 25,000 document-scoped
 overrides. SVG and print artifacts continue to use saved visibility. Layer

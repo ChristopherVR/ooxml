@@ -8,7 +8,7 @@ import { compatibilityNotes, compatibilityText, type CompatibilityNote } from 'o
 import { visioFontStack } from './font-stack';
 import { renderPage, svgElement } from './render-svg';
 import { assertViewableDocument } from 'ooxml-core/visio/ui';
-import { inspectForeignVectorResource } from 'ooxml-core/visio/ui';
+import { inspectForeignVectorResource, visioHidesMembers } from 'ooxml-core/visio/ui';
 import { visioGradientInstances, visioRenderedGradientStopCount } from 'ooxml-core/visio/ui';
 
 export const MAX_SVG_EXPORT_BYTES = 16 * 1024 * 1024;
@@ -123,8 +123,12 @@ export function estimatePageSvgBytes(
 	for (const layer of getVisioPageLayers(model, page.id)) stack.push(...layer.shapes);
 	while (stack.length) {
 		const shape = stack.pop()!;
-		if (shape.hidden) continue;
+		if (shape.hidden && visioHidesMembers(shape)) continue;
 		stack.push(...shape.children);
+		if (shape.hidden) {
+			reserve(1024 + shape.name.length * 6);
+			continue;
+		}
 		reserve(1024 + ((shape.text.hidden ? '' : shape.text.plainText) || shape.name).length * 6);
 		if (shape.kind === 'group' && shape.groupDisplayMode === 0) continue;
 		for (const geometry of shape.geometry)

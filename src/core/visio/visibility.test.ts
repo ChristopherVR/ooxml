@@ -6,6 +6,7 @@ import {
 	type VisioPage,
 	type VisioShape,
 	type VisioShapeVisibility,
+	type VisioVisibilityOptions,
 } from './index';
 import { fixture } from './test-fixtures';
 
@@ -73,7 +74,7 @@ describe('pure page-local display visibility resolver', () => {
 		expect(Object.isFrozen(source.shapes[0])).toBe(false);
 		expect(source).toEqual(before);
 	});
-	it('requires every known member layer to be visible and keeps unknown references inert', () => {
+	it('needs one visible member layer and keeps unknown references inert', () => {
 		const source = page(
 			[
 				shape('1', {
@@ -84,7 +85,8 @@ describe('pure page-local display visibility resolver', () => {
 			],
 			[layer('0', false), layer('1', false)],
 		);
-		expect(resolveVisioPageVisibility(source, overrides(['0', true]))[0]!.hidden).toBe(true);
+		expect(resolveVisioPageVisibility(source)[0]!.hidden).toBe(true);
+		expect(resolveVisioPageVisibility(source, overrides(['0', true]))[0]!.hidden).toBe(false);
 		expect(resolveVisioPageVisibility(source, overrides(['0', true], ['1', true]))[0]!.hidden).toBe(
 			false,
 		);
@@ -139,7 +141,7 @@ describe('pure page-local display visibility resolver', () => {
 		expect(resolveVisioPageVisibility(source)[0]!.hidden).toBe(false);
 		expect(resolveVisioPageVisibility(source, overrides())[0]!.hidden).toBe(false);
 	});
-	it('propagates ancestor suppression without changing member layer IDs or whole-group DisplayMode', () => {
+	it('hides the members of a group for every reason but its layers', () => {
 		const leaf = shape('leaf');
 		const child = shape('child', { kind: 'group', groupDisplayMode: 0, children: [leaf] });
 		const parent = shape('group', {
@@ -153,13 +155,27 @@ describe('pure page-local display visibility resolver', () => {
 		expect(saved.map((item) => item.shape.id)).toEqual(['group', 'child', 'leaf']);
 		expect(saved.map((item) => [item.ownHidden, item.inheritedHidden, item.hidden])).toEqual([
 			[true, false, true],
-			[false, true, true],
-			[false, true, true],
+			[false, false, false],
+			[false, false, false],
 		]);
 		expect(saved.map((item) => item.layerHidden)).toEqual([true, false, false]);
 		expect(
 			resolveVisioPageVisibility(source, overrides(['0', true])).map((item) => item.hidden),
 		).toEqual([false, false, false]);
+		const hides = (options: VisioVisibilityOptions) =>
+			resolveVisioPageVisibility(source, options).map((item) => item.hidden);
+		for (const change of [{ noShow: true }, { guide: true }]) {
+			parent.visibility = reasons({ layerHidden: true, ...change });
+			expect(hides({})).toEqual([true, true, true]);
+			expect(hides(overrides(['0', true]))).toEqual([true, true, true]);
+		}
+		// Hidden for a reason the scene does not record.
+		delete parent.visibility;
+		expect(hides({})).toEqual([true, true, true]);
+		// A temporary override hides the group alone, too.
+		Object.assign(parent, { hidden: false, visibility: reasons({}) });
+		source.layers![0]!.visible = true;
+		expect(hides(overrides(['0', false]))).toEqual([true, false, false]);
 		expect(child.layerIds).toEqual([]);
 	});
 	it('does not interpret printable, NonPrinting or group own-data visibility as display hiding', () => {

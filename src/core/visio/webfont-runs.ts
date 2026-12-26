@@ -9,6 +9,7 @@
  */
 import type { WebfontRun } from '../text/webfonts';
 import type { VisioDocument, VisioShape, VisioText } from './model';
+import { visioHidesMembers } from './visibility';
 
 export interface VisioWebfontRunOptions {
 	/** Distinct characters kept per face (the loader keeps at most 256 per face as well). */
@@ -74,8 +75,8 @@ export function collectVisioWebfontRuns(
 		const stack = [...roots].reverse();
 		while (stack.length) {
 			const shape = stack.pop()!;
-			if (shape.hidden) continue;
-			readText(shape.text);
+			if (shape.hidden && visioHidesMembers(shape)) continue;
+			if (!shape.hidden) readText(shape.text);
 			for (let index = shape.children.length - 1; index >= 0; index--)
 				stack.push(shape.children[index]!);
 		}

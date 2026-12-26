@@ -378,7 +378,10 @@ export interface VisioShape {
 	geometry: VisioGeometry[];
 	style: VisioStyle;
 	text: VisioText;
-	/** Saved display suppression of this shape and its subtree; retained for existing consumers. */
+	/**
+	 * Saved display suppression of what this shape itself draws. Its members are hidden too unless
+	 * only its layers hide it (`visioHidesMembers`).
+	 */
 	hidden: boolean;
 	/** Additive metadata. Older or manually constructed scenes may omit it. */
 	visibility?: VisioShapeVisibility;

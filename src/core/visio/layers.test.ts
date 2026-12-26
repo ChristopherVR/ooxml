@@ -54,7 +54,7 @@ describe('Visio cached layers', () => {
 			locked: false,
 		});
 	});
-	it('hides membership on any invisible layer according to MS-VSDX 2.2.3.2.2', () => {
+	it('shows a shape while any of its layers is visible', () => {
 		const layers = pageLayers(
 			sheet(section('Layer', row(0, '', cell('Visible', 0)) + row(1, '', cell('Visible', 1)))),
 			resources,
@@ -62,12 +62,19 @@ describe('Visio cached layers', () => {
 		);
 		expect(shapeLayers(sheet(cell('LayerMember', '0;1')), indexLayers(layers), () => {})).toEqual({
 			layerIds: ['0', '1'],
-			hidden: true,
+			hidden: false,
 			printSummary: 'all-enabled',
 		});
-		expect(shapeLayers(sheet(cell('LayerMember', '1')), indexLayers(layers), () => {}).hidden).toBe(
+		const hidden = (members: string) =>
+			shapeLayers(sheet(cell('LayerMember', members)), indexLayers(layers), () => {}).hidden;
+		expect(['0', '1', '1;0', '0;9', '1;9', '9'].map(hidden)).toEqual([
+			true,
 			false,
-		);
+			false,
+			true,
+			false,
+			false,
+		]);
 	});
 	it('reports missing or malformed memberships without overriding mixed-layer colors', () => {
 		const messages: string[] = [],

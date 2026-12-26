@@ -1,4 +1,5 @@
 import type { VisioDocument, VisioShape } from '../index';
+import { visioHidesMembers } from '../visibility';
 
 /** UTF-16 character bounds, applied before copying or case conversion. */
 export const TEXT_SEARCH_LIMITS = Object.freeze({
@@ -63,8 +64,9 @@ export function indexDocumentText(
 			if (seen.size >= TEXT_SEARCH_LIMITS.shapes)
 				return Object.freeze({ entries: Object.freeze(entries), truncated: true });
 			seen.add(shape);
-			if (!isVisible(shape)) continue;
-			if (!(shape.kind === 'group' && shape.groupDisplayMode === 0)) {
+			const shown = isVisible(shape);
+			if (!shown && visioHidesMembers(shape)) continue;
+			if (shown && !(shape.kind === 'group' && shape.groupDisplayMode === 0)) {
 				const source = shape.text.plainText;
 				const length = Math.min(
 					source.length,

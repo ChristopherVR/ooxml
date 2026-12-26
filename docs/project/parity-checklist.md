@@ -2316,6 +2316,12 @@ installed Visio 16 build is used to check that saved files open without repair.
       and Import Rules From copies the rule sets of another drawing. Visio's built-in Flowchart rule
       set is not offered.
 
+- [ ] **P2** The Print flag of a layer and a shape's own `NonPrinting` are not applied to printing,
+      SVG or PDF, which keep to what shows on screen. Visio 16 leaves a shape out of its PNG export
+      when none of its layers prints or its own flag is set, and its PDF export goes by the print
+      flags alone, so shapes on a hidden layer that prints are in it
+      (`src/core/visio/__fixtures__/layer-visibility-native.md`).
+
 ### Editing and behaviour
 
 - [ ] **P1** Direction of a chart Visio built is refused (Visio swaps in "Swimlane (vertical)"

@@ -22,7 +22,7 @@ export interface VisioResolvedShapeVisibility {
 	readonly ownHidden: boolean;
 	readonly inheritedHidden: boolean;
 	readonly hidden: boolean;
-	/** Suppression from this shape's own memberships, excluding ancestor memberships. */
+	/** Suppression from this shape's own memberships. A group's layers never hide its members. */
 	readonly layerHidden: boolean;
 }
 
@@ -39,6 +39,27 @@ function layerId(id: string): void {
 }
 
 /**
+ * Whether its layers hide a shape. Measured in Visio 16 (`layer-visibility-native.md`): a shape
+ * shows while any of its layers is visible. `visible` holds the flag of each layer it names,
+ * undefined for an ID without a row on the page, which does not count.
+ */
+export function layersHideShape(visible: readonly (boolean | undefined)[]): boolean {
+	return visible.includes(false) && !visible.includes(true);
+}
+
+/**
+ * Whether hiding this shape also hides its members. Measured in Visio 16
+ * (`layer-visibility-native.md`): layers hide only what a group itself draws, and each member
+ * follows its own layers. A shape hidden for another or an unknown reason hides its members too.
+ */
+export function visioHidesMembers(shape: VisioShape): boolean {
+	const reasons = shape.visibility;
+	return (
+		shape.hidden && !(reasons?.layerHidden === true && !reasons.guide && reasons.noShow === false)
+	);
+}
+
+/**
  * Resolve saved display visibility, optionally replacing page-local layer Visible flags.
  * Returns frozen preorder records in a frozen array. The source references stay live.
  *
@@ -51,8 +72,8 @@ function layerId(id: string): void {
  * own-data DisplayMode remain independent. DisplayMode=0 never hides group members.
  * Resolve background pages separately with their own layers and overrides.
  *
- * Display membership uses MS-VSDX 2.2.3.2.2: any invisible layer suppresses its shape.
- * https://learn.microsoft.com/en-us/openspecs/sharepoint_protocols/ms-vsdx/1b69f6b8-31d4-4b28-bc37-70ee4956d8cb
+ * A shape shows while any of its layers is visible, and a hidden layer of a group does not hide
+ * the members, as Visio 16 paints them (`layersHideShape`, `visioHidesMembers`).
  */
 export function resolveVisioPageVisibility(
 	page: VisioPage,
@@ -106,25 +127,22 @@ export function resolveVisioPageVisibility(
 		bounded(ids.length, limits.maxMembershipsPerShape, 'shape membership count');
 		memberships += ids.length;
 		bounded(memberships, limits.maxMemberships, 'membership count');
-		let savedLayerHidden = false,
-			layerHidden = false;
-		for (const id of ids) {
-			layerId(id);
-			const layer = layers.get(id);
-			savedLayerHidden ||= layer?.visible === false;
-			layerHidden ||= (overrides.get(id) ?? layer?.visible) === false;
-		}
-		let ownHidden = shape.hidden;
+		for (const id of ids) layerId(id);
+		const saved = ids.map((id) => layers.get(id)?.visible);
+		const layerHidden = layersHideShape(ids.map((id, i) => overrides.get(id) ?? saved[i]));
+		let ownHidden = shape.hidden,
+			hidesMembers = visioHidesMembers(shape);
 		if (overrides.size) {
 			const reasons = shape.visibility;
 			const complete =
 				typeof reasons?.guide === 'boolean' &&
 				typeof reasons.noShow === 'boolean' &&
 				typeof reasons.layerHidden === 'boolean' &&
-				reasons.layerHidden === savedLayerHidden &&
+				reasons.layerHidden === layersHideShape(saved) &&
 				shape.hidden === (reasons.guide || reasons.noShow || reasons.layerHidden);
 			const intrinsicHidden = reasons?.guide === true || reasons?.noShow === true;
-			ownHidden = layerHidden || intrinsicHidden || (!complete && shape.hidden);
+			hidesMembers = intrinsicHidden || (!complete && shape.hidden);
+			ownHidden = layerHidden || hidesMembers;
 		}
 		const hidden = frame.inheritedHidden || ownHidden;
 		result.push(
@@ -138,7 +156,11 @@ export function resolveVisioPageVisibility(
 		);
 		if (shape.children.length) {
 			bounded(stack.length, limits.maxDepth, 'shape depth');
-			stack.push({ shapes: shape.children, index: 0, inheritedHidden: hidden });
+			stack.push({
+				shapes: shape.children,
+				index: 0,
+				inheritedHidden: frame.inheritedHidden || hidesMembers,
+			});
 		}
 	}
 	return Object.freeze(result);

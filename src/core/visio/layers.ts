@@ -3,6 +3,7 @@ import { metadata } from './metadata';
 import { VisioPackageError } from './package';
 import { number, sectionRows, type Report, type Sheet } from './sheet';
 import { color, type Resources } from './style';
+import { layersHideShape } from './visibility';
 
 export interface LayerBudget {
 	consumeCharacters(count: number): void;
@@ -96,21 +97,19 @@ export function shapeLayers(
 		),
 	];
 	let missing = false,
-		hidden = false,
 		printEnabled = false,
 		printDisabled = false;
-	for (const id of layerIds) {
-		const layer = layers.get(id);
+	const members = layerIds.map((id) => layers.get(id));
+	for (const layer of members) {
 		missing ||= layer === undefined;
-		hidden ||= layer?.visible === false;
 		printEnabled ||= layer?.printable === true;
 		printDisabled ||= layer?.printable === false;
 	}
 	if (missing) report('missing-layer', 'Shape references a layer absent from this page.');
-	// MS-VSDX 2.2.3.2.2: a geometry path must not belong to a layer whose Visible is zero.
 	return {
 		layerIds,
-		hidden,
+		// MS-VSDX 2.2.3.2.2 reads as if one invisible layer were enough; Visio does not paint it so.
+		hidden: layersHideShape(members.map((layer) => layer?.visible)),
 		// Summarize normalized Print flags, including pageLayers' existing cached-value defaults.
 		// This deliberately does not resolve mixed print policy or a shape's final printability.
 		printSummary: missing

@@ -285,6 +285,17 @@ export function copySnapshotScene(model: VisioDocument): VisioDocument {
 					'lineJumpDirectionX',
 					'lineJumpDirectionY',
 				]),
+				...(shape.visibility
+					? {
+							visibility: fields(shape.visibility, [
+								'layerHidden',
+								'guide',
+								'noShow',
+								'layerPrintSummary',
+								'nonPrinting',
+							]),
+						}
+					: {}),
 				transform: matrix(shape.transform),
 				...(shape.lineEnds === undefined
 					? {}

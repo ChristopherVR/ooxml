@@ -1,5 +1,5 @@
 import { getVisioPageLayers } from '../parser';
-import { VISIO_VISIBILITY_LIMITS } from '../visibility';
+import { VISIO_VISIBILITY_LIMITS, visioHidesMembers } from '../visibility';
 import { visioSelectionLocked } from '../document-protection';
 import type { VisioDocument, VisioShape } from '../model';
 import type { VisioShapeSelection } from './contract';
@@ -92,7 +92,9 @@ export function hasVisibleShapeContent(
 ): boolean {
 	const cached = cache.get(shape);
 	if (cached !== undefined) return cached;
+	const shown = visible?.get(shape) ?? !shape.hidden;
 	const own =
+		shown &&
 		!(shape.kind === 'group' && shape.groupDisplayMode === 0) &&
 		(shape.geometry.length > 0 ||
 			!!shape.image ||
@@ -100,8 +102,9 @@ export function hasVisibleShapeContent(
 			!!shape.text.plainText ||
 			shape.kind === 'foreign');
 	const renderable =
-		(visible?.get(shape) ?? !shape.hidden) &&
-		(own || shape.children.some((child) => hasVisibleShapeContent(child, visible, cache)));
+		own ||
+		((shown || !visioHidesMembers(shape)) &&
+			shape.children.some((child) => hasVisibleShapeContent(child, visible, cache)));
 	cache.set(shape, renderable);
 	return renderable;
 }

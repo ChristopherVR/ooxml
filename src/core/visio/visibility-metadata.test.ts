@@ -168,9 +168,10 @@ describe('Visio independent saved visibility metadata', () => {
 			nonPrinting: true,
 		});
 		expect(child.hidden).toBe(false);
+		// The member is on no layer, so the group's hidden one leaves it.
 		expect(resolveVisioPageVisibility(doc.pages[0]!).map((item) => item.hidden)).toEqual([
 			true,
-			true,
+			false,
 		]);
 		expect(
 			resolveVisioPageVisibility(doc.pages[0]!, {

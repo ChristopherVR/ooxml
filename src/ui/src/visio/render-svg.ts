@@ -191,7 +191,9 @@ function drawShape(
 		);
 		return;
 	}
-	const label = shape.text.hidden ? '' : shape.text.plainText;
+	// A group its layers hide draws nothing itself; it only places the members that still show.
+	const shown = context.visible?.get(shape) ?? !shape.hidden;
+	const label = shown && !shape.text.hidden ? shape.text.plainText : '';
 	const group = svgElement('g');
 	group.setAttribute('transform', matrix(shape.transform));
 	if (context.interactive) {
@@ -221,7 +223,9 @@ function drawShape(
 	}
 	parent.append(group);
 	const world = composeVisioTransform(parentTransform, shape.transform);
-	const own = () => drawOwn(shape, group, context, world);
+	const own = () => {
+		if (shown) drawOwn(shape, group, context, world);
+	};
 	const children = () => {
 		// A turned group turns its children with it.
 		const host = groupChildrenWrapper(shape, world);
