@@ -81,6 +81,12 @@ export function tableStyle(attrs: Record<string, unknown>): string {
 			attrs.widthPercent === null &&
 			attrs.widthTwips === null &&
 			'width:max-content;max-width:100%',
+		// Without a width of its own a fixed table is as wide as its columns.
+		attrs.tableLayout === 'fixed' &&
+			!attrs.widthPercent &&
+			!attrs.widthTwips &&
+			twipsPx(gridWidth(attrs)) &&
+			`width:${twipsPx(gridWidth(attrs))}`,
 		alignment === 'center' && 'margin-left:auto;margin-right:auto',
 		alignment === 'right' && 'margin-left:auto',
 		twipsPx(indent) &&
@@ -98,6 +104,24 @@ export function tableStyle(attrs: Record<string, unknown>): string {
 	return declarations.join(';');
 }
 
+/** The columns a table is drawn with, in twips: those of its layout, else those of its grid. */
+function gridWidths(source: unknown): number[] | undefined {
+	if (typeof source !== 'string') return undefined;
+	try {
+		const grid: unknown = JSON.parse(source);
+		return Array.isArray(grid) &&
+			grid.length &&
+			grid.every((width) => Number.isFinite(width) && width > 0)
+			? grid
+			: undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+const gridWidth = (attrs: Record<string, unknown>): number | undefined =>
+	(gridWidths(attrs.layoutGrid) ?? gridWidths(attrs.grid))?.reduce((sum, width) => sum + width, 0);
+
 /**
  * The table grid's column widths in CSS pixels (`w:tblGrid`, as JSON in `attrs.grid`), when it
  * has one positive width per column. Word sizes columns from the grid; a cell's own preferred
@@ -111,18 +135,8 @@ export function tableGridColumns(
 ): number[] | null {
 	// Inserting or deleting a column leaves the layout grid behind until the table is laid out again.
 	for (const source of [attrs.layoutGrid, attrs.grid]) {
-		if (typeof source !== 'string') continue;
-		let grid: unknown;
-		try {
-			grid = JSON.parse(source);
-		} catch {
-			continue;
-		}
-		if (
-			Array.isArray(grid) &&
-			grid.length === columnCount &&
-			grid.every((width) => Number.isFinite(width) && width > 0)
-		)
+		const grid = gridWidths(source);
+		if (grid?.length === columnCount)
 			return cellBoxWidths(grid, readCellSpacingView(attrs.cellSpacingView)).map(
 				(width) => width / 15,
 			);
