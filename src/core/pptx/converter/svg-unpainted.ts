@@ -10,6 +10,8 @@ import { usesSvgVerticalText } from './svg-text-runs';
  */
 export type SvgWarningKind = 'missing' | 'approximated';
 
+// `a:ruby` is not in the format, and PowerPoint 16 refuses a file that has it, so there is no
+// drawing of it to follow.
 const RUBY = 'Phonetic guides are not drawn.';
 const VERTICAL_WORDART = 'WordArt with vertical text is drawn as horizontal WordArt.';
 const MISSING: ReadonlySet<string> = new Set([RUBY]);

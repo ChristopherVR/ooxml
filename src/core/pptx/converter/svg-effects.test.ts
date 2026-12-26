@@ -344,7 +344,10 @@ it('tells content that is missing from content that looks different', async () =
 		textStyle,
 		textSegments: [{ text: '\u6587\u5b57', style: {}, ...segment }],
 	});
-	await expect(kinds(text({ textDirection: 'eaVert' }))).resolves.toEqual(['missing']);
+	await expect(kinds(text({ textDirection: 'eaVert' }))).resolves.toEqual([]);
+	await expect(
+		kinds(text({ textDirection: 'eaVert', textWarpPreset: 'textWave1' })),
+	).resolves.toEqual(['approximated']);
 	await expect(kinds(text({}, { rubyText: 'a' }))).resolves.toEqual(['missing']);
 	await expect(
 		kinds({ ...box, type: 'picture', imageData: 'https://pptx.test/a.png' }),

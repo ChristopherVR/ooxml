@@ -112,3 +112,38 @@ it('leaves text alone that is not vertical, and drawings without physical text s
 	expect(draw(element, false)).not.toContain('rotate(-90)');
 	expect(draw(element)).toContain('rotate(-90)');
 });
+
+it('grows a table row for horizontal text only, as PowerPoint does', () => {
+	const heightWith = (textDirection?: string) => {
+		const svg = draw({
+			type: 'table',
+			width: 80,
+			height: 80,
+			tableData: {
+				columnWidths: [1],
+				rows: [
+					{
+						height: 80,
+						cells: [
+							{
+								text: 'The quick brown fox jumps over the lazy dog',
+								style: { backgroundColor: '#336699', fontSize: 24, textDirection },
+							},
+						],
+					},
+				],
+			},
+		});
+		return Number(/<rect[^>]*height="([\d.]+)"[^>]*fill="#336699"/u.exec(svg)?.[1]);
+	};
+	expect(heightWith()).toBeGreaterThan(200);
+	for (const direction of [
+		'vert',
+		'vert270',
+		'eaVert',
+		'mongolianVert',
+		'wordArtVert',
+		'wordArtVertRtl',
+	])
+		expect(heightWith(direction), direction).toBe(80);
+});

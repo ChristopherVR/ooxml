@@ -32,6 +32,9 @@ the font's Windows ascent and descent.
 - Brackets, the long vowel mark, dashes and colons are turned (UAX #50, `Tr`). In a stack they take one
   em, not a cell; colons stay upright there.
 - In a stack, text follows a long bullet directly instead of going to the next tab stop.
+- A table row does not grow for sideways or stacked text: it keeps the height of the file and the text
+  is cut off or runs out. Read as `Rows(1).Height` of 48 one-cell tables, eight sizes of cell and text
+  for each value; the same eight with horizontal text grew wherever the text was too high.
 
 ## Fitted
 
