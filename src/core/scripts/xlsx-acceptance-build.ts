@@ -1,5 +1,5 @@
 // Builds the workbooks `xlsx-excel-acceptance.ps1` opens in Excel. Run with bun:
-//   bun scripts/xlsx-acceptance-build.ts <output folder>
+//   bun scripts/xlsx-acceptance-build.ts <output folder> [pattern of the names to build]
 // Every file is written by `saveXlsx`: new workbooks built from `createWorkbook()`, the
 // committed fixtures saved untouched, and fixtures saved after edits that force the writer to
 // regenerate comments, tables and drawings.
@@ -9,17 +9,23 @@ import { deflateSync } from 'node:zlib';
 import { cellError, type CellStyle, type Workbook } from '../xlsx/model';
 import { putCell } from '../xlsx/cells';
 import { internStyle } from '../xlsx/styles';
+import { loadXlsxChartEngine } from '../xlsx/chart-engine';
 import { createWorkbook, createWorksheet, defaultCellStyle } from '../xlsx/workbook';
 import { loadXlsx } from '../xlsx/read/index';
 import { saveXlsx } from '../xlsx/write/index';
+import { queryBuilds } from './xlsx-acceptance-queries';
+import { slicerBuilds } from './xlsx-acceptance-slicers';
+import { viewBuilds } from './xlsx-acceptance-views';
 import { pivotBuilds } from './xlsx-acceptance-pivots';
 import { chartEditBuilds, surfaceChartBuild } from './xlsx-acceptance-charts';
 import { controlCharsBuild } from './xlsx-acceptance-control-chars';
 import { type CellCheck, sessionBuilds } from './xlsx-acceptance-session';
 
 const out = process.argv[2];
+const only = new RegExp(process.argv[3] ?? '');
 if (!out) throw new Error('usage: bun scripts/xlsx-acceptance-build.ts <output folder>');
 mkdirSync(out, { recursive: true });
+await loadXlsxChartEngine();
 const fixtures = join(import.meta.dir, '..', 'xlsx', '__fixtures__');
 const range = (a: [number, number], b: [number, number]) => ({
 	start: { row: a[0], col: a[1] },
@@ -456,7 +462,8 @@ for (const [file, build, cellChecks] of sessionBuilds(fixtures, FIXTURES, PNG)) 
 		},
 	]);
 }
-builds.push(...pivotBuilds(fixtures));
+builds.push(...pivotBuilds(fixtures), ...slicerBuilds(fixtures), ...viewBuilds);
+builds.push(...queryBuilds(fixtures));
 builds.push(...chartEditBuilds(fixtures));
 builds.push(['chart-surface-bands.xlsx', () => surfaceChartBuild(fixtures)]);
 builds.push(['control-chars.xlsx', () => controlCharsBuild(fixtures)]);
@@ -480,7 +487,7 @@ const manifest: Record<
 		merges: number;
 	}[]
 > = {};
-for (const [file, build] of builds) {
+for (const [file, build] of builds.filter(([name]) => only.test(name))) {
 	const workbook = await build();
 	let bytes = await saveXlsx(workbook);
 	// A second generation checks that our own output survives another load and save.

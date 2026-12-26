@@ -1,29 +1,38 @@
 # Manual acceptance check for the xlsx writer (not run in CI; needs desktop Excel on Windows).
 #
-#   pwsh -File scripts/xlsx-excel-acceptance.ps1 [-OutDir <folder>] [-SkipBuild]
+#   pwsh -File scripts/xlsx-excel-acceptance.ps1 [-OutDir <folder>] [-SkipBuild] [-Only <pattern>] [-Describe]
 #
 # -SkipBuild opens whatever .xlsx files are already in -OutDir (handy for checking a file by hand).
+# -Only builds and opens the workbooks whose name matches the pattern (a regular expression).
+# -Describe also writes seen.json (what Excel's object model says of each workbook) and saves each
+# workbook from Excel to <OutDir>/saved, which `bun scripts/xlsx-acceptance-reopen.ts <OutDir>`
+# loads again and compares with what we wrote.
 #
 # 1. `bun scripts/xlsx-acceptance-build.ts` writes workbooks with `saveXlsx` (new workbooks,
 #    untouched fixtures, edited fixtures).
-# 2. Each file is opened in Excel through COM. A file fails when Excel throws (Excel refuses to
-#    open a package it would have to repair when running unattended), when a repair log appears
-#    in %TEMP% or the caption says "Repaired", when the sheet count differs from workbook.xml,
+# 2. Each file is opened in an Excel of the script's own (`xlsx/excel-own-instance.ps1`; an Excel
+#    the user has open is left alone). A file fails when Excel would have to repair it (it then
+#    refuses to open the file unattended; the repair is run once more to read its log), when a
+#    repair log appears in %TEMP%, when the sheet count differs from workbook.xml,
 #    or when Excel's tables, charts, hyperlinks, comments or merges differ from manifest.json,
 #    or when a cell listed in checks.json (values, formulas, dynamic-array spills of workbooks
 #    built through an edit session) differs from what our engine computed.
 param(
 	[string]$OutDir = (Join-Path ([IO.Path]::GetTempPath()) 'xlsx-excel-acceptance'),
-	[switch]$SkipBuild
+	[switch]$SkipBuild,
+	[string]$Only = '',
+	[switch]$Describe
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'xlsx/excel-own-instance.ps1')
+. (Join-Path $PSScriptRoot 'xlsx/excel-describe.ps1')
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 if (-not $SkipBuild) {
 	if (Test-Path $OutDir) { Get-ChildItem $OutDir -Filter '*.xlsx' | Remove-Item -Force }
 	New-Item -ItemType Directory -Force $OutDir | Out-Null
 	Push-Location $root
 	try {
-		& bun scripts/xlsx-acceptance-build.ts $OutDir
+		& bun scripts/xlsx-acceptance-build.ts $OutDir $Only
 		if ($LASTEXITCODE -ne 0) { throw "xlsx-acceptance-build.ts failed ($LASTEXITCODE)" }
 	} finally { Pop-Location }
 }
@@ -81,34 +90,27 @@ function Get-PackageSheetCount([string]$path) {
 		return ([regex]::Matches($xml, '<sheet\s')).Count
 	} finally { $zip.Dispose() }
 }
-function Get-RepairLogs { Get-ChildItem ([IO.Path]::GetTempPath()) -Filter 'error*.xml' -ErrorAction SilentlyContinue | ForEach-Object FullName }
-
-$excel = New-Object -ComObject Excel.Application
-$excel.Visible = $false
-$excel.DisplayAlerts = $false
-$excel.AskToUpdateLinks = $false
+$own = Start-OwnExcel
+$excel = $own.App
+Write-Host "Excel $($excel.Version) build $($excel.Build), process $($own.Id)"
+$seenModel = [ordered]@{}
+$savedDir = Join-Path $OutDir 'saved'
+if ($Describe) { New-Item -ItemType Directory -Force $savedDir | Out-Null }
 $failures = @()
 $results = @()
 try {
-	foreach ($file in Get-ChildItem $OutDir -Filter '*.xlsx' | Sort-Object Name) {
-		$before = @(Get-RepairLogs)
+	foreach ($file in Get-ChildItem $OutDir -Filter '*.xlsx' | Where-Object Name -Match $Only | Sort-Object Name) {
 		$status = 'ok'
 		$detail = ''
 		$wb = $null
 		try {
-			# UpdateLinks 0 (never), ReadOnly; the default CorruptLoad is a normal load.
-			$wb = $excel.Workbooks.Open($file.FullName, 0, $true)
-			$caption = ''
-			try { $caption = [string]$excel.ActiveWindow.Caption } catch { $caption = '' }
+			$opened = Open-Checked $excel $file.FullName
+			$wb = $opened.Workbook
 			$expected = Get-PackageSheetCount $file.FullName
-			$count = $wb.Sheets.Count
-			$after = @(Get-RepairLogs | Where-Object { $before -notcontains $_ })
-			if ($after.Count -gt 0) {
-				$status = 'REPAIRED'
-				$detail = (Get-Content -Raw $after[0]) -replace '\s+', ' '
-			} elseif ($caption -match 'Repaired') {
-				$status = 'REPAIRED'
-				$detail = $caption
+			$count = if ($wb) { $wb.Sheets.Count } else { 0 }
+			if ($opened.Status -ne 'ok') {
+				$status = $opened.Status
+				$detail = $opened.Detail
 			} elseif ($count -ne $expected) {
 				$status = 'SHEETS'
 				$detail = "Excel sees $count sheets, package declares $expected"
@@ -162,6 +164,12 @@ try {
 						}
 					}
 				}
+				if ($Describe) {
+					$seenModel[$file.Name] = Get-WorkbookDescription $wb
+					$copy = Join-Path $savedDir $file.Name
+					if (Test-Path $copy) { Remove-Item $copy }
+					$wb.SaveCopyAs($copy)
+				}
 				$fileChecks = if ($cellChecks) { $cellChecks.($file.Name) } else { $null }
 				foreach ($check in @($fileChecks)) {
 					if ($null -eq $check) { continue }
@@ -180,10 +188,10 @@ try {
 		if ($status -ne 'ok') { $failures += $file.Name }
 	}
 } finally {
-	$excel.Quit()
-	[void][Runtime.InteropServices.Marshal]::ReleaseComObject($excel)
-	[GC]::Collect()
+	$excel = $null
+	Stop-OwnExcel $own
 }
+if ($Describe) { $seenModel | ConvertTo-Json -Depth 12 | Set-Content -Encoding utf8 (Join-Path $OutDir 'seen.json') }
 $results | Format-Table -AutoSize -Wrap | Out-String -Width 220 | Write-Host
 Write-Host "Workbooks are in $OutDir for inspection."
 if ($failures.Count) {
