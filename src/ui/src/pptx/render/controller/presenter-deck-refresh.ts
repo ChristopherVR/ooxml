@@ -142,7 +142,8 @@ export function createPresenterDeckRefresh(deps: PresenterDeckRefreshDeps): Pres
 			deps.announce(stored);
 		},
 		audienceReady(ready) {
-			if (!session || ready > stored || ready < shown) return;
+			// Of an older one the audience lets go when it hears of the newest, and never shows it.
+			if (!session || ready !== stored) return;
 			shown = ready;
 			for (const known of decks.keys()) if (known < ready) decks.delete(known);
 			deps.publish();

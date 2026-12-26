@@ -17,6 +17,7 @@ import {
 	type RewrittenStep,
 	type VersionFields,
 } from './deck-fields';
+import type { PreparedAudienceDeck } from '../render/controller/presenter-session-controller';
 import type { LiveDeckHost } from './live-session';
 import { createVersionResources } from './version-resources';
 
@@ -95,18 +96,19 @@ export async function readDeckUpdate(
 
 /**
  * Audience window: gets the presenter's changed deck ready while the slide on screen stays, and
- * gives the function that shows it.
+ * gives the function that shows it. A deck that is not shown has to be discarded.
  */
 export async function prepareAudienceDeck(
 	host: LiveDeckHost,
 	bytes: Uint8Array,
-): Promise<() => void> {
+): Promise<PreparedAudienceDeck> {
 	const handler = host.handler();
 	if (!handler) throw new Error('The audience window has no presentation yet');
 	const update = await readDeckUpdate(host, handler, await host.serialize(), bytes);
-	return () => {
+	const show = (): void => {
 		if (host.handler() === handler) update.install();
 		// Another deck took its place meanwhile, which this one says nothing about.
 		else update.discard();
 	};
+	return Object.assign(show, { discard: update.discard });
 }

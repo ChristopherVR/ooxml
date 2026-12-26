@@ -131,6 +131,22 @@ describe('createPresenterDeckRefresh', () => {
 		expect(log).toContain('announce 3');
 	});
 
+	it('does not count in a deck that the audience let go of for a newer one', async () => {
+		const { log, refresh, index } = setup();
+		refresh.start(Promise.resolve());
+		refresh.changed(slides('ab'), slides('ba'));
+		await pass(200);
+		refresh.changed(slides('ba'), slides('cba'));
+		// It took too long to answer, so the next one is announced.
+		await pass(20_000);
+		expect(log).toContain('announce 2');
+		const before = index(1);
+		refresh.audienceReady(1);
+		expect(index(1)).toEqual(before);
+		refresh.audienceReady(2);
+		expect(index(1)).toEqual([1, 2]);
+	});
+
 	it('brings an audience page that was loaded again up to date', async () => {
 		const { log, refresh, index } = setup();
 		refresh.start(Promise.resolve());

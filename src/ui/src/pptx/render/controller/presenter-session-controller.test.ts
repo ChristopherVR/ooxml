@@ -406,6 +406,42 @@ describe('a deck that changes during the show', () => {
 		presenter.dispose();
 	});
 
+	it('lets go of a prepared deck that is never shown', async () => {
+		const channel = createBus();
+		const sessionId = 'session-1';
+		const discarded: number[] = [];
+		const gates: Array<() => void> = [];
+		const audience = createPresenterSessionController({
+			window: fakeWindow(`#pptx-audience&nonce=${sessionId}`).win,
+			createChannel: channel,
+			prepareAudienceDeck: async () => {
+				const own = gates.length;
+				await new Promise<void>((resolve) => gates.push(resolve));
+				return Object.assign(() => undefined, { discard: () => void discarded.push(own) });
+			},
+		});
+		audience.connect();
+		const presenter = channel();
+		const announce = (revision: number) =>
+			presenter.postMessage({
+				origin: 'pptx-viewer-presenter',
+				type: 'presenter-deck',
+				sessionId,
+				revision,
+			});
+		announce(1);
+		announce(2);
+		await vi.waitFor(() => expect(gates).toHaveLength(2));
+		// The first is ready only after the second was announced.
+		gates[0]!();
+		await vi.waitFor(() => expect(discarded).toEqual([0]));
+		gates[1]!();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(discarded).toEqual([0]);
+		audience.dispose();
+		expect(discarded).toEqual([0, 1]);
+	});
+
 	it('leaves nothing stored when the show ends while the deck is handed over', async () => {
 		const windows = twoWindows();
 		const { presenter, stored, change } = windows;

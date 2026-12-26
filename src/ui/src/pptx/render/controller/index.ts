@@ -214,6 +214,7 @@ export type {
 } from './slide-sorter-controller';
 export { createPresenterSessionController } from './presenter-session-controller';
 export type {
+	PreparedAudienceDeck,
 	PresenterSessionChannel,
 	PresenterSessionController,
 	PresenterSessionControllerDeps,

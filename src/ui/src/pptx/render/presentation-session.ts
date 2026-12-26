@@ -246,9 +246,10 @@ export async function storePresentationDeck(
 			db.close();
 			resolve();
 		};
-		tx.onerror = () => {
+		// A full disk ends it with `abort` alone, after which nothing else comes.
+		tx.onerror = tx.onabort = () => {
 			db.close();
-			reject(tx.error);
+			reject(tx.error ?? new DOMException('The deck was not stored', 'AbortError'));
 		};
 	});
 }

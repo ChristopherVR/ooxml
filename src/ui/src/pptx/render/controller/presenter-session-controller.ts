@@ -83,6 +83,13 @@ export interface PresenterSessionChannel {
 
 type DeckBytes = ArrayBuffer | Uint8Array;
 
+/** Puts a deck that is ready on screen. */
+export interface PreparedAudienceDeck {
+	(): void;
+	/** It is not shown after all: lets go of what it holds. */
+	discard?(): void;
+}
+
 export interface PresenterSessionControllerDeps {
 	/** The page's window; defaults to the global `window` (none during SSR). */
 	window?: Window | null;
@@ -109,7 +116,7 @@ export interface PresenterSessionControllerDeps {
 	 * runs right before the snapshot that counts in it. An audience without this keeps the deck it
 	 * was opened with, and the presenter goes on naming its slides.
 	 */
-	prepareAudienceDeck?(sessionId: string): Promise<() => void>;
+	prepareAudienceDeck?(sessionId: string): Promise<PreparedAudienceDeck>;
 	/** Presenter: a changed deck could not be stored. The audience keeps the one it has. */
 	onDeckRefreshError?(error: unknown): void;
 	/** Presenter: the audience window was closed, by the user or by {@link PresenterSessionController.closeAudience}. */
@@ -241,10 +248,15 @@ export function createPresenterSessionController(
 		failed: (error) => deps.onDeckRefreshError?.(error),
 	});
 	/** Audience: the changed deck that is ready, until the presenter counts in it. */
-	let prepared: { revision: number; show: (() => void) | undefined } | undefined;
+	let prepared: { revision: number; show: PreparedAudienceDeck | undefined } | undefined;
+	const dropPrepared = (): void => {
+		prepared?.show?.discard?.();
+		prepared = undefined;
+	};
 	const prepareDeck = async (sessionId: string, revision: number): Promise<void> => {
 		if (!deps.prepareAudienceDeck) return;
-		const own = { revision, show: undefined as (() => void) | undefined };
+		const own: NonNullable<typeof prepared> = { revision, show: undefined };
+		dropPrepared();
 		prepared = own;
 		try {
 			own.show = await deps.prepareAudienceDeck(sessionId);
@@ -253,6 +265,8 @@ export function createPresenterSessionController(
 			return;
 		}
 		if (prepared === own) post({ type: 'audience-deck-ready', sessionId, revision });
+		// A newer one was announced meanwhile, or the window goes away.
+		else own.show.discard?.();
 	};
 	const showPrepared = (revision: number | undefined): void => {
 		if (!prepared?.show || prepared.revision !== revision) return;
@@ -463,6 +477,7 @@ export function createPresenterSessionController(
 		audienceWindow: () => (popup && !popup.closed ? popup : null),
 		dispose() {
 			endSession(true);
+			dropPrepared();
 			win?.removeEventListener('beforeunload', onUnload);
 			if (channel) {
 				channel.removeEventListener('message', onMessage);

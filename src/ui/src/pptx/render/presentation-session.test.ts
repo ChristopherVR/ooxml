@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
 	buildPresentationAudienceUrl,
@@ -7,6 +7,7 @@ import {
 	isPresentationSessionMessage,
 	parsePresentationSessionId,
 	resolveAudienceScreenPlacement,
+	storePresentationDeck,
 } from './presentation-session';
 
 describe('presentation session', () => {
@@ -87,5 +88,31 @@ describe('presentation session', () => {
 
 	it('falls back cleanly when window management is unavailable', async () => {
 		await expect(resolveAudienceScreenPlacement({} as Window)).resolves.toBeNull();
+	});
+});
+
+describe('storing the deck for the audience window', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it('fails when the browser aborts, as with a full disk, instead of waiting for ever', async () => {
+		const close = vi.fn();
+		const quota = new DOMException('Full', 'QuotaExceededError');
+		const tx: { error: unknown; onabort?: () => void; objectStore(): object } = {
+			error: quota,
+			objectStore: () => ({ put: () => queueMicrotask(() => tx.onabort?.()) }),
+		};
+		vi.stubGlobal('indexedDB', {
+			open() {
+				const request: { result: object; onsuccess?: () => void } = {
+					result: { transaction: () => tx, close },
+				};
+				queueMicrotask(() => request.onsuccess?.());
+				return request;
+			},
+		});
+		await expect(storePresentationDeck('one', new Uint8Array(1))).rejects.toBe(quota);
+		expect(close).toHaveBeenCalledOnce();
 	});
 });
