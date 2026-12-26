@@ -69,7 +69,8 @@ describe('ProseMirror print input bridge', () => {
 			.slice(1, 5)
 			.map((id) => `<div class="dve-print-cell">${line(id)}</div>`)
 			.join('')}</div>${line('end')}</div></div>`;
-		// Start and End span the column, 100 to 400; the cells are 90 to 240 and 240 to 390.
+		// Start and End span the column, 100 to 400; the cells are 90 to 240 and 240 to 390, and the
+		// table stands out by its cell margins, 83 to 397.
 		const rects: Record<string, DOMRect> = {
 			start: new DOMRect(100, 20, 300, 20),
 			a1: new DOMRect(90, 40, 150, 20),
@@ -85,6 +86,9 @@ describe('ProseMirror print input bridge', () => {
 				new DOMRect(rect.left + 5, rect.top, 20, rect.height),
 			);
 		}
+		vi.spyOn(pages.querySelector('.dve-print-table')!, 'getBoundingClientRect').mockReturnValue(
+			new DOMRect(83, 40, 314, 40),
+		);
 		const view = new EditorView(paper, {
 			state: EditorState.create({
 				doc: schema.node(
@@ -112,7 +116,7 @@ describe('ProseMirror print input bridge', () => {
 			box.style.width,
 			box.style.height,
 		]);
-		expect(boxes).toEqual([['90px', '20px', '310px', '80px']]);
+		expect(boxes).toEqual([['83px', '20px', '317px', '80px']]);
 		bridge.destroy();
 		view.destroy();
 	});

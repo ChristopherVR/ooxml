@@ -23,6 +23,18 @@ function unionBox(rects: readonly DOMRect[]): Box {
 	return { left, top, width: right - left, height: bottom - top };
 }
 
+/** The table on the page that a line is in, not one inside its cells. */
+function outerTable(line: Element): Element | undefined {
+	let table: Element | undefined;
+	for (
+		let at = line.closest('.dve-print-table');
+		at;
+		at = at.parentElement!.closest('.dve-print-table')
+	)
+		table = at;
+	return table;
+}
+
 export interface PrintEditingBridge {
 	setActive(active: boolean): void;
 	refresh(): void;
@@ -217,19 +229,27 @@ export function createPrintEditingBridge(
 	 * A shaded range's boxes: one per line, from its first glyph to its last; or, for a `block`
 	 * range, one over all its lines from the left to the right edge of their text area, split where
 	 * the lines move to another column or page. The lines of a table's cells count with the lines
-	 * around the table, so a block range over a table is one box, not one per cell.
+	 * around the table, so a block range over a table is one box, not one per cell; it is then as
+	 * wide as the table too, which can stand out of the text area by its cell margins.
 	 */
 	function shadedBoxes(range: ShadedRange): Box[] {
 		const lines = rangeLines(range.from, range.to);
 		if (range.box !== 'block') return lines.map(({ rects }) => unionBox(rects));
 		const boxes: Box[] = [];
+		const outside = lines.some(({ line }) => !line.closest('.dve-print-table'));
 		let area: { column: Element | null; rects: DOMRect[] } | undefined;
 		for (const { line } of lines) {
 			const column = line.closest('.dve-print-column') ?? line.closest('.dve-print-page');
-			if (area?.column === column) area.rects.push(line.getBoundingClientRect());
+			const rects = [line.getBoundingClientRect()];
+			const table = outside ? outerTable(line) : undefined;
+			if (table) {
+				const { left, width } = table.getBoundingClientRect();
+				rects.push(new DOMRect(left, rects[0]!.top, width, rects[0]!.height));
+			}
+			if (area?.column === column) area.rects.push(...rects);
 			else {
 				if (area) boxes.push(unionBox(area.rects));
-				area = { column, rects: [line.getBoundingClientRect()] };
+				area = { column, rects };
 			}
 		}
 		if (area) boxes.push(unionBox(area.rects));
