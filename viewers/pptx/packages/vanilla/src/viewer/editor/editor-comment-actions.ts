@@ -82,10 +82,12 @@ export function createCommentActions(deps: {
 	 * real change, commit the result history-aware. `transform` follows the
 	 * shared `render/comments-list.ts` contract: it returns the NEW full
 	 * comment array, or `null` for a no-op (blank text / id not found), in
-	 * which case nothing is pushed to history or marked dirty.
+	 * which case nothing is pushed to history or marked dirty. `written` finds
+	 * the comment the user wrote with it.
 	 */
 	const applyToActiveComments = (
 		transform: (comments: PptxComment[]) => PptxComment[] | null,
+		written?: (comments: readonly PptxComment[]) => PptxComment | undefined,
 	): PptxComment[] | null => {
 		const state = deps.store.get();
 		if (!state.editable || !state.slides[state.currentSlide]) {
@@ -94,6 +96,11 @@ export function createCommentActions(deps: {
 		const next = transform(state.slides[state.currentSlide].comments ?? []);
 		if (!next) {
 			return null;
+		}
+		const comment = written?.(next);
+		if (comment) {
+			// Before the commit: the read state would take the comment for one that arrived.
+			deps.read?.wrote(comment);
 		}
 		const slides = updateSlideComments(state.slides, state.currentSlide, () => next);
 		return commitSlidePatch(deps, { slides }) ? next : null;
@@ -128,38 +135,33 @@ export function createCommentActions(deps: {
 		canEdit: () => deps.store.get().editable,
 	};
 
-	const written = (comment: PptxComment | undefined): string | null => {
-		if (comment) {
-			deps.read?.wrote(comment);
-		}
-		return comment?.id ?? null;
-	};
-
 	return {
 		panel,
 		addComment(text, elementId, mentions) {
-			const next = applyToActiveComments((comments) => {
-				return addCommentToList(
-					comments,
-					text,
-					authorName(),
-					undefined,
-					undefined,
-					elementId,
-					mentions,
-				);
-			});
-			return written(next?.at(-1));
+			const last = (comments: readonly PptxComment[]) => comments.at(-1);
+			const next = applyToActiveComments(
+				(comments) =>
+					addCommentToList(
+						comments,
+						text,
+						authorName(),
+						undefined,
+						undefined,
+						elementId,
+						mentions,
+					),
+				last,
+			);
+			return last(next ?? [])?.id ?? null;
 		},
 		addCommentReply(parentId, text, mentions) {
-			const next = applyToActiveComments((comments) =>
-				replyToCommentInList(comments, parentId, text, authorName(), mentions),
+			const reply = (comments: readonly PptxComment[]) =>
+				comments.find((comment) => comment.id === parentId)?.replies?.at(-1);
+			const next = applyToActiveComments(
+				(comments) => replyToCommentInList(comments, parentId, text, authorName(), mentions),
+				reply,
 			);
-			if (!next) {
-				return null;
-			}
-			const parent = next.find((comment) => comment.id === parentId);
-			return written(parent?.replies?.at(-1));
+			return reply(next ?? [])?.id ?? null;
 		},
 		editComment(id, text) {
 			applyToActiveComments((comments) => editCommentInList(comments, id, text));

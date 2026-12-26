@@ -55,10 +55,26 @@ export function createCommentReadState(deps: CommentReadStateDeps): CommentReadC
 			controller.sync();
 		}
 	});
+	// Opening or closing one of those views changes nothing in the store.
+	const covers = new MutationObserver(controller.sync);
+	let watched: HTMLElement | undefined;
 	return {
 		...controller,
+		sync() {
+			const root = deps.root();
+			if (root !== watched) {
+				covers.disconnect();
+				watched = root;
+				if (root) {
+					covers.observe(root, { childList: true });
+				}
+			}
+			controller.sync();
+		},
 		dispose() {
 			unsubscribe();
+			covers.disconnect();
+			watched = undefined;
 			controller.dispose();
 		},
 	};

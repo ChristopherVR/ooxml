@@ -26,13 +26,13 @@ const ink = { id: 'i', type: 'ink', x: 0, y: 0, width: 9, height: 9, inkPaths: [
 const base = { rId: 'r', slideNumber: 1, elements: [] };
 
 /** A viewer on slide 2, with two threads on slide 1. */
-function mount(enabled = true, editable = true) {
+function mount(enabled = true, editable = true, authorName: string | undefined = 'Ada') {
 	const host = document.createElement('main');
 	document.body.append(host);
 	const markRead = vi.fn(async () => {});
 	viewer = new PptxViewer(host, {
 		editable,
-		authorName: 'Ada',
+		...(authorName ? { authorName } : {}),
 		customization: {
 			comments: { readState: { enabled, provider: { read: async () => [], markRead } } },
 		},
@@ -110,6 +110,35 @@ describe('what the user has not read', () => {
 		await vi.waitFor(() => expect(markAll().getAttribute('badge')).toBe('2'), LOADED);
 		expect(viewer.commentRead?.getSnapshot().unreadBySlide).toStrictEqual([2, 0]);
 	});
+
+	it('does not read out a comment written here as a new one', async () => {
+		const { host, viewer, markAll } = mount(true, true, '');
+		await vi.waitFor(() => expect(markAll().getAttribute('badge')).toBe('3'), LOADED);
+		// The comments of the test deck were written after the viewer opened, so they were read out.
+		const message = () => host.querySelector('[data-pptx-live-message="comments"]');
+		message()?.remove();
+		const { comments } = viewer.editor.getEditActions();
+		const id = comments.addComment('Mine', undefined, undefined)!;
+		comments.addCommentReply(id, 'Mine too', undefined);
+		expect(message()).toBeNull();
+		expect(markAll().getAttribute('badge')).toBe('3');
+	});
+
+	it.each(['openSlideSorter', 'openReadingView'] as const)(
+		'waits while %s covers the slide, and goes on when it closes',
+		async (open) => {
+			const { host, viewer, markAll } = mount();
+			await vi.waitFor(() => expect(markAll().getAttribute('badge')).toBe('2'), LOADED);
+			viewer[open]();
+			viewer.goToSlide(0);
+			await new Promise((resolve) => setTimeout(resolve, 1200));
+			expect(markAll().getAttribute('badge')).toBe('2');
+			host.querySelector('[data-pptx-slide-sorter], [data-pptx-reading-view]')!.remove();
+			await vi.waitFor(() => expect(markAll().hasAttribute('badge')).toBeFalsy(), {
+				timeout: 3000,
+			});
+		},
+	);
 
 	it('shows nothing when the host has it off, and in the building blocks', () => {
 		const { host, markAll } = mount(false);
