@@ -26,6 +26,16 @@ describe('the request for a host provider', () => {
 		expect(JSON.stringify(request)).not.toContain('SECRET');
 	});
 
+	it('leaves out an alternative text that is the file name of a picture', () => {
+		const altTextOf = (altText: string) => {
+			const photo = { ...picture('p1'), altText };
+			return designIdeasRequest(slide([title('Coast'), photo]))?.elements[1];
+		};
+		for (const name of ['C:\\Users\\me\\Holiday plan.JPG', 'holiday.png '])
+			expect(altTextOf(name)).not.toHaveProperty('altText');
+		expect(altTextOf('A chart of png downloads')).toHaveProperty('altText');
+	});
+
 	it('is not made for a slide that gets no ideas', () => {
 		const boxes = [text('a', ['One']), text('b', ['Two']), text('c', ['Three'])];
 		expect(designIdeasRequest(slide([title('T'), body(['x']), ...boxes]))).toBeUndefined();

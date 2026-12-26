@@ -245,3 +245,71 @@ it('moves through the ideas with the keyboard and gives the focus back', async (
 	expect(root.querySelector('pptx-ui-designer-pane')).toBeNull();
 	expect(document.activeElement).toBe(opener);
 });
+
+/** A provider that puts each element at the left, below the one before. */
+const place = async ({ elements }: { elements: readonly { id: string }[] }) => [
+	{
+		family: 'provider' as const,
+		variant: 'x',
+		place: elements.map(({ id }, index) => ({
+			elementId: id,
+			x: 80,
+			y: 60 + index * 300,
+			width: 1100,
+			height: 240,
+		})),
+	},
+];
+
+it('asks a provider once, although the host writes its options anew for every render', async () => {
+	const suggest = vi.fn(place);
+	const fresh = () => ({ provider: { name: 'Contoso', suggest }, hasOnlyProviderIdeas: true });
+	options = fresh();
+	start();
+	await vi.waitFor(() => expect(ideas()).toHaveLength(1), 4_000);
+	ideas()[0]!.click();
+	for (let render = 0; render < 3; render += 1) {
+		options = fresh();
+		session.update();
+	}
+	await vi.waitFor(() => expect(applied()).toHaveLength(1));
+	expect(suggest).toHaveBeenCalledTimes(1);
+});
+
+it('shows more without asking the provider twice, and its ideas after all of ours', async () => {
+	let answer: () => void = () => {};
+	const suggest = vi.fn(
+		async (request: Parameters<typeof place>[0], _options: { signal: AbortSignal }) => {
+			await new Promise<void>((resolve) => (answer = resolve));
+			return place(request);
+		},
+	);
+	options = { provider: { name: 'Contoso', suggest } };
+	view = { ...view, slideCount: 1 };
+	start();
+	await vi.waitFor(() => expect(suggest).toHaveBeenCalledTimes(1), 4_000);
+	const more = () => pane().shadowRoot!.querySelector<HTMLElement>('.more');
+	const ours = ideas().length;
+	more()!.click();
+	await vi.waitFor(() => expect(ideas().length).toBeGreaterThan(ours));
+	const all = ideas().length;
+	answer();
+	await vi.waitFor(() => expect(ideas()).toHaveLength(all + 1), 4_000);
+	expect(suggest).toHaveBeenCalledTimes(1);
+	expect(suggest.mock.calls[0]![1].signal.aborted).toBe(false);
+});
+
+it('ends the search when the answer of a provider cannot be read', async () => {
+	const plan = {
+		get family(): never {
+			throw new Error('hostile');
+		},
+	};
+	options = {
+		provider: { name: 'Contoso', suggest: async () => [plan as never] },
+		hasOnlyProviderIdeas: true,
+	};
+	start();
+	await settled();
+	expect(ideas()).toEqual([]);
+});

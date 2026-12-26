@@ -234,11 +234,14 @@ presentation is sent anywhere and nothing is stored; an idea becomes part of the
 picked.
 
 A host can add its own service with `customization: { designer: { provider } }`. While the pane is
-open, that service then gets the slide on screen, again after each edit that rests for a second: the
-text of its title and its list or text, alternative texts, the kinds, ids, positions and sizes of its
-objects, the slide's size, the theme colours and the language of the viewer. Pictures, notes, comments,
-file names and names of people are never part of it. The pane says who gets the text. A slide that gets
-no ideas, that is read-only or that somebody else has open in a shared session is not sent.
+open, that service then gets the slide on screen, again after each edit that rests for a second, and
+again for a slide shown much earlier: the text of its title and its list or text, alternative texts,
+the kinds, ids, positions and sizes of its objects, the slide's size, the theme colours and the
+language of the viewer. Pictures, notes, comments, the name of the file, alternative texts that are
+the file name of a picture, and who wrote the slide or is in the session are not part of it. The pane
+says who gets the text. A slide is not sent when Design Ideas does not work on it (its message in the
+pane says why: no title or list, drawn shapes, too many pictures), when it is read-only or when
+somebody else has it open in a shared session.
 
 `designer: { enabled: false }` removes the command and the pane.
 

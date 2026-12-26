@@ -12,7 +12,6 @@
  */
 import type { PptxElement } from 'ooxml-core/pptx';
 import {
-	MAX_DESIGN_IDEAS,
 	MAX_DESIGN_PICTURES,
 	MIN_PICTURE_SIDE,
 	type DesignInput,
@@ -73,7 +72,7 @@ const sameItems = (a: readonly unknown[], b: readonly unknown[]): boolean =>
 	a === b || (a.length === b.length && a.every((item, index) => sameValue(item, b[index])));
 
 const shownIdeas = ({ ideas, isExpanded }: Run): readonly ShownIdea[] =>
-	ideas.slice(0, isExpanded ? MAX_DESIGN_IDEAS : FIRST_IDEAS);
+	isExpanded ? ideas : ideas.slice(0, FIRST_IDEAS);
 
 /** Whether `run` still fits the slide; notes which of its ideas is on it. */
 function isCurrent(run: Run, context: readonly unknown[], elements: readonly PptxElement[]) {
@@ -131,7 +130,8 @@ export function startDesignerSession(
 			slide?.backgroundGradient,
 			slide?.backgroundImage,
 			slide?.backgroundPattern,
-			options?.provider,
+			// Not the object: a host may write its options anew for every render.
+			options?.provider?.name,
 			options?.hasOnlyProviderIdeas,
 		];
 	};
@@ -206,7 +206,7 @@ export function startDesignerSession(
 	};
 
 	const found = (run: Run, ideas: readonly ShownIdea[]): void => {
-		run.ideas = ideas.slice(0, MAX_DESIGN_IDEAS);
+		run.ideas = ideas;
 		run.isFound = true;
 		show();
 		if (announced !== run.slideId && ideas.length > 0) {
@@ -260,7 +260,14 @@ export function startDesignerSession(
 		timer = setTimeout(() => {
 			timer = undefined;
 			work = new AbortController();
-			void find(run, view, work.signal);
+			const { signal } = work;
+			find(run, view, signal).catch(() => {
+				// An answer of a provider that cannot even be read, say. Never an endless search.
+				if (signal.aborted) return;
+				run.isComplete = true;
+				if (run.isFound) show();
+				else found(run, []);
+			});
 		}, delayMs);
 	};
 
@@ -311,7 +318,7 @@ export function startDesignerSession(
 		else {
 			if (run !== current) stop();
 			current = run;
-			// Leaving the slide, an obstacle or Show more ended its work.
+			// Leaving the slide or an obstacle ended its work.
 			if (!timer && !work) start(run, view, 0);
 		}
 		show();
@@ -340,15 +347,17 @@ export function startDesignerSession(
 		const idea = current?.ideas.find((candidate) => candidate.id === id);
 		if (!current || !idea || obstacle(host.view())) return;
 		if (current.isFound) return apply(current, idea);
-		// Made for the new text first.
-		waiting = id;
+		// Made for the new text first. A provider numbers its ideas, so its next answer may have
+		// another one in this place.
+		waiting = idea.family === 'provider' ? undefined : id;
 		start(current, host.view(), 0);
 	});
 	pane.addEventListener('designer-more', () => {
 		if (!current) return;
 		current.isExpanded = true;
-		stop();
-		update();
+		show();
+		// Beside the work that runs: a provider that has not answered yet is not asked twice.
+		if (work) void drawPreviews(current, host.view(), work.signal);
 	});
 	pane.addEventListener('designer-close', close);
 	pane.addEventListener('designer-leave', () => void focusSlidePane(pane));

@@ -10,6 +10,9 @@ import type { DesignIdeasElement, DesignIdeasRequest } from './host';
 import { paragraphsOf } from './text';
 import type { DesignInput } from './types';
 
+/** Some programs write the name of a picture's file, or its whole path, as its alternative text. */
+const FILE_NAME = /\.(?:avif|bmp|emf|gif|heic|jpe?g|png|svgz?|tiff?|webp|wmf)$/iu;
+
 /** The request for a slide that can get ideas; `undefined` for any other, so nothing is sent. */
 export function designIdeasRequest(input: DesignInput): DesignIdeasRequest | undefined {
 	const facts = readSlideFacts(input);
@@ -32,7 +35,7 @@ export function designIdeasRequest(input: DesignInput): DesignIdeasRequest | und
 				...((kind === 'title' || kind === 'text') && {
 					text: paragraphsOf(element).map(({ text }) => text),
 				}),
-				...(altText && { altText }),
+				...(altText && !FILE_NAME.test(altText.trim()) && { altText }),
 			},
 		];
 	};
