@@ -105,4 +105,6 @@ export const MOBILE_PRESENTER_CSS = `
 	user-select: none;
 }
 .pptxv-mpresenter-ctl button { flex: 1; }
+/* An icon without a size takes all the room it gets. */
+.pptxv-mpresenter-ctl svg { flex: none; width: 18px; height: 18px; }
 `;

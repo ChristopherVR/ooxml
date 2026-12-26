@@ -4,6 +4,7 @@ import type { PptxSlide } from 'pptx-viewer-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createTranslator } from '../i18n';
+import { MOBILE_PRESENTER_CSS } from '../styles/mobile-presenter-css';
 import { mountMobilePresenterView } from './mobile-presenter-view';
 
 /**
@@ -135,5 +136,11 @@ describe('vanilla phone presenter console', () => {
 		});
 		container.querySelector<HTMLButtonElement>('[data-pptx-presenter-control="next"]')!.click();
 		expect(move).toHaveBeenCalledWith(1);
+	});
+
+	it('gives the arrows of Previous and Next a size, or they fill the row', () => {
+		expect(MOBILE_PRESENTER_CSS).toMatch(
+			/\.pptxv-mpresenter-ctl svg \{[^}]*width: 18px; height: 18px/u,
+		);
 	});
 });
