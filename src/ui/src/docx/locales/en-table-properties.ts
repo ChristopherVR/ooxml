@@ -27,6 +27,7 @@ export const enTableProperties = {
 	'Default cell spacing': 'Default cell spacing',
 	'Allow spacing between cells': 'Allow spacing between cells',
 	'Spacing between cells (inches)': 'Spacing between cells (inches)',
+	'Only for tables in the document body.': 'Only for tables in the document body.',
 	'Enter a measurement within the displayed range.':
 		'Enter a measurement within the displayed range.',
 } as const;

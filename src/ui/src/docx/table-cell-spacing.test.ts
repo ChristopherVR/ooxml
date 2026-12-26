@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
-import { createDocument, loadDocx, saveDocx, twips, type Table } from 'ooxml-core/docx';
+import {
+	createDocument,
+	loadDocx,
+	saveDocx,
+	twips,
+	type DocumentModel,
+	type Table,
+} from 'ooxml-core/docx';
 import { loadWordTableTools } from 'ooxml-core/docx/ui';
 import { history, redo, undo } from 'prosemirror-history';
 import { EditorState, TextSelection } from 'prosemirror-state';
@@ -20,7 +27,7 @@ const cell = (id: string) => ({
 	paragraphs: [{ type: 'paragraph' as const, id, runs: [{ text: id }] }],
 });
 
-async function setup(change: Partial<Table> = {}) {
+async function setup(change: Partial<Table> = {}, body?: DocumentModel) {
 	const model = createDocument();
 	const table: Table = {
 		type: 'table',
@@ -51,7 +58,7 @@ async function setup(change: Partial<Table> = {}) {
 	};
 	const dialog = createTablePropertiesDialog(
 		() => view,
-		() => (read(), current),
+		() => body ?? (read(), current),
 		await loadWordTableTools(),
 	);
 	document.body.append(dialog.element);
@@ -142,6 +149,20 @@ describe('Table Properties: Allow spacing between cells', () => {
 		);
 		ok();
 		expect(read().rowProperties![0]).toEqual({ header: true, writtenProperties: SPACING });
+	});
+
+	it('says why it is off for a table in a header, and shows that it has spacing', async () => {
+		// A header's table is not among the blocks of the document.
+		const { dialog, allow, gap } = await setup({ writtenProperties: SPACING }, createDocument());
+		dialog.open();
+		expect(allow().disabled).toBe(true);
+		expect(allow().checked).toBe(true);
+		expect(gap().disabled).toBe(true);
+		const reason = dialog.element.querySelector<HTMLElement>(
+			`#${allow().getAttribute('aria-describedby')}`,
+		)!;
+		expect(reason.hidden).toBe(false);
+		expect(reason.textContent).toBe('Only for tables in the document body.');
 	});
 
 	it('refuses a gap outside its range', async () => {

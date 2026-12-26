@@ -33,6 +33,7 @@ export const frTableProperties = fromValues([
 	'Espacement par défaut des cellules',
 	'Autoriser l’espacement entre les cellules',
 	'Espacement entre les cellules (pouces)',
+	'Uniquement pour les tableaux du corps du document.',
 	'Saisissez une mesure dans la plage affichée.',
 ]);
 export const deTableProperties = fromValues([
@@ -63,6 +64,7 @@ export const deTableProperties = fromValues([
 	'Standardzellenabstand',
 	'Abstand zwischen Zellen zulassen',
 	'Abstand zwischen Zellen (Zoll)',
+	'Nur für Tabellen im Haupttext des Dokuments.',
 	'Geben Sie einen Wert im angezeigten Bereich ein.',
 ]);
 export const esTableProperties = fromValues([
@@ -93,6 +95,7 @@ export const esTableProperties = fromValues([
 	'Espaciado predeterminado entre celdas',
 	'Permitir espaciado entre celdas',
 	'Espaciado entre celdas (pulgadas)',
+	'Solo para tablas del cuerpo del documento.',
 	'Introduzca una medida dentro del intervalo mostrado.',
 ]);
 export const zhTableProperties = fromValues([
@@ -123,6 +126,7 @@ export const zhTableProperties = fromValues([
 	'默认单元格间距',
 	'允许调整单元格间距',
 	'单元格间距（英寸）',
+	'仅适用于文档正文中的表格。',
 	'请输入显示范围内的尺寸。',
 ]);
 
@@ -154,6 +158,7 @@ export const jaTableProperties = fromValues([
 	'既定のセルの間隔',
 	'セルの間隔を指定する',
 	'セルの間隔 (インチ)',
+	'文書本文の表でのみ使用できます。',
 	'表示されている範囲内の寸法を入力してください。',
 ]);
 
@@ -185,5 +190,6 @@ export const koTableProperties = fromValues([
 	'기본 셀 간격',
 	'셀 간격 허용',
 	'셀 간격(인치)',
+	'문서 본문의 표에만 사용할 수 있습니다.',
 	'표시된 범위 내의 치수를 입력하세요.',
 ]);

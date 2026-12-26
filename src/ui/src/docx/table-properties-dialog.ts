@@ -62,6 +62,9 @@ export function createTablePropertiesDialog(
 	) as Record<(typeof sides)[number], HTMLInputElement>;
 	const spaced = checkbox('Allow spacing between cells');
 	const gap = numberInput(0, 22, 0.01);
+	const bodyOnly = document.createElement('p');
+	bodyOnly.id = 'dve-table-spacing-reason';
+	bodyOnly.textContent = 'Only for tables in the document body.';
 	const note = document.createElement('p');
 	note.textContent =
 		'Row settings apply to selected rows. Cell margins apply to selected cells; untouched overrides are kept.';
@@ -94,6 +97,7 @@ export function createTablePropertiesDialog(
 			'Default cell spacing',
 			spaced.wrapper,
 			row(labelled('Spacing between cells (inches)', gap)),
+			bodyOnly,
 		),
 		cellMargins.element,
 		cellAlignment.element,
@@ -270,7 +274,12 @@ export function createTablePropertiesDialog(
 			const table = tools && tableOfNode(model, context.table);
 			const gapTwips = table && tools.tableCellGap(table, model?.tableStyles);
 			spaced.input.disabled = !table;
-			spaced.input.checked = gapTwips !== undefined;
+			bodyOnly.hidden = Boolean(table);
+			if (table) spaced.input.removeAttribute('aria-describedby');
+			else spaced.input.setAttribute('aria-describedby', bodyOnly.id);
+			spaced.input.checked = table
+				? gapTwips !== undefined
+				: Boolean(context.table.attrs.cellSpacingView);
 			// Two decimals, as Word shows it; an untouched box writes nothing.
 			gap.value = gapTwips === undefined ? '' : String(Number((gapTwips / 1440).toFixed(2)));
 			cellMargins.load(context);
