@@ -105,6 +105,7 @@ describe('repairing connectors', () => {
 		room.set(path, 'NURBS(1,3,1,1,40,40,0,1,-40,-40,0,1)');
 		room.repair();
 		expect(room.value(path)).not.toContain('40');
+		expect(room.cell(path).xml).toContain('U="NURBS"');
 		expect(unsettled(room.doc)).toEqual([]);
 	});
 

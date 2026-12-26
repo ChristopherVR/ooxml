@@ -7,9 +7,11 @@ import { groupConnector } from './edit-group-rotation';
 import { recalculateVisioCells, type VisioCellKey } from './edit-recalculate';
 import type { VisioConnectorRoute } from './edit-connector-commands';
 import {
+	isVisioWalkGlue,
 	VISIO_GLUE_DIRECTIONS,
 	visioGlueSites,
 	visioGlueTurned,
+	visioWalkGlue,
 	type VisioGlueBox,
 	type VisioGluePoint,
 } from './edit-connector-glue';
@@ -169,6 +171,8 @@ function row(section: Element, type: string, values: [string, number | string, s
 			const cell = section.ownerDocument!.createElementNS(section.namespaceURI, 'Cell');
 			cell.setAttribute('N', name);
 			cell.setAttribute('V', value);
+			// Visio reads `#VALUE!`, and draws a straight line, without the unit.
+			cell.setAttribute('U', 'NURBS');
 			cell.setAttribute('F', value);
 			node.appendChild(cell);
 		}
@@ -291,6 +295,11 @@ export function layoutConnectorShape(
 			)
 				fail('EDIT_PROTECTED_CELL', `Lock${prefix(end)} prevents rerouting a glued connector.`);
 	writeConnectorShape(shape, route, vertices);
+	// An end this editor glued before it named the end's own trigger first.
+	for (const axis of ['X', 'Y']) {
+		const cell = local.get(`End${axis}`);
+		if (isVisioWalkGlue(attribute(cell, 'F') ?? '')) cell!.setAttribute('F', visioWalkGlue('end'));
+	}
 	const changed: VisioCellKey[] = ENDS.flatMap((end) =>
 		['X', 'Y'].map((axis) => ({ pageId, shapeId, cell: `${prefix(end)}${axis}` })),
 	);

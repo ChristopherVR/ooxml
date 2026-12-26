@@ -5,7 +5,7 @@ import { cells, numeric, setCell } from './edit-geometry-cells';
 import { admitted, isLineSheet } from './edit-geometry-admission';
 import type { VisioGeometryEdit } from './edit-commands';
 import {
-	VISIO_WALK_GLUE,
+	visioWalkGlue,
 	isNativeGlueCell,
 	isWholeShapeGlueCell,
 	connectionPointIndex,
@@ -172,12 +172,8 @@ export function glueEnd(root: Element, shape: Element, end: End, glue: GlueEnd):
 	setCell(shape, triggerName(end), 2, visioGlueTrigger(glue.target));
 	for (const axis of ['X', 'Y']) {
 		const name = `${prefix(end)}${axis}`;
-		// Visio names the end's own trigger first; a stencil connector is written exactly as Visio's.
-		const walk =
-			end === 'end' && stencilTemplate(shape)
-				? '_WALKGLUE(EndTrigger,BegTrigger,WalkPreference)'
-				: VISIO_WALK_GLUE;
-		const formula = glue.point === undefined ? walk : visioPointGlue(glue.target, glue.point);
+		const formula =
+			glue.point === undefined ? visioWalkGlue(end) : visioPointGlue(glue.target, glue.point);
 		const node = local.get(name);
 		if (node) node.setAttribute('F', formula);
 		else

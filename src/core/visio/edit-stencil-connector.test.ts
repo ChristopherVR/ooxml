@@ -255,6 +255,7 @@ describe("Visio's Dynamic connector (a stencil instance)", () => {
 		);
 		expect(curved).toContain(c('ConLineRouteExt', 2));
 		expect(curved).toContain('<Row T="NURBSTo" IX="2"><Cell N="X" V="3.5" F="Width*1"/>');
+		expect(curved).toMatch(/<Cell N="E" V="NURBS\([^"]*" U="NURBS" F="NURBS\(/);
 		// Dragging an end away breaks its glue the way Visio does: the value stays, the formula goes.
 		const free = await edited(bytes, {
 			type: 'move-line-endpoint',

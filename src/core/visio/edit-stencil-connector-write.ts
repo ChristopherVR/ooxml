@@ -291,8 +291,11 @@ export function writeStencilRows(
 			const node = create(row, 'Cell');
 			node.setAttribute('N', name);
 			node.setAttribute('V', typeof value === 'number' ? text(value) : value);
-			if (typeof value === 'string') node.setAttribute('F', value);
-			else if (formula !== undefined) node.setAttribute('F', formula);
+			if (typeof value === 'string') {
+				// Visio reads `#VALUE!`, and draws a straight line, without the unit.
+				node.setAttribute('U', 'NURBS');
+				node.setAttribute('F', value);
+			} else if (formula !== undefined) node.setAttribute('F', formula);
 			row.appendChild(node);
 		}
 	}

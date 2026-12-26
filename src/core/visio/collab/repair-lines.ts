@@ -172,7 +172,11 @@ function repairLines(shared: SharedDrawing, shapes: ReadonlyMap<string, ShapeEnt
 		});
 	};
 	const cell = (key: string, pos: number, [name, v, f]: Values[number]): void =>
-		write(key, { pos, xml: `<Cell N="${name}" V="${v}"${f && ` F="${f}"`}/>` });
+		write(key, {
+			pos,
+			// Without its unit Visio cannot read the formula of a curve (`edit-connector-layout.ts`).
+			xml: `<Cell N="${name}" V="${v}"${name === 'E' ? ' U="NURBS"' : ''}${f && ` F="${f}"`}/>`,
+		});
 	for (const [full, { changed, sections, rows, keys }] of drawnLines(shared, shapes)) {
 		// What a file brought stays as it is.
 		if (!changed) continue;

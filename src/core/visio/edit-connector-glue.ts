@@ -1,8 +1,13 @@
 import type { VisioMatrix } from './model';
 import { attribute, children } from './sheet';
 
-/** The formula Visio writes on a dynamically glued connector endpoint (shape-to-shape glue). */
-export const VISIO_WALK_GLUE = '_WALKGLUE(BegTrigger,EndTrigger,WalkPreference)';
+/**
+ * The formula Visio writes on a dynamically glued connector end (shape-to-shape glue). It names the
+ * end's own trigger first: with the other order Visio puts both ends on the shape at the begin as
+ * soon as either shape moves.
+ */
+export const visioWalkGlue = (end: 'begin' | 'end') =>
+	`_WALKGLUE(${end === 'begin' ? 'BegTrigger,EndTrigger' : 'EndTrigger,BegTrigger'},WalkPreference)`;
 /** Visio uses PinY for AutoConnect or a vertical side. Both pins mean whole-shape glue. */
 export const isWholeShapeGlueCell = (cell: string) => cell === 'PinX' || cell === 'PinY';
 export function connectionPointIndex(cell: string): number | undefined {

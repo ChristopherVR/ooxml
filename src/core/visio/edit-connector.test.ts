@@ -1,3 +1,4 @@
+import JSZip from 'jszip';
 import { expect, it } from 'vitest';
 import { editVsdx, type VisioEdit } from './edit';
 import { parseVsdx } from './parser';
@@ -58,6 +59,11 @@ it('creates a native dynamically glued connector between side midpoints', async 
 	expect(attribute(shapeCells(root, '3').get('BeginX'), 'F')).toBe(
 		'_WALKGLUE(BegTrigger,EndTrigger,WalkPreference)',
 	);
+	// The other way round for the end: Visio 16 puts it on the first shape otherwise.
+	for (const name of ['EndX', 'EndY'])
+		expect(attribute(shapeCells(root, '3').get(name), 'F')).toBe(
+			'_WALKGLUE(EndTrigger,BegTrigger,WalkPreference)',
+		);
 	expect(attribute(shapeCells(root, '3').get('EndTrigger'), 'F')).toBe(
 		'_XFTRIGGER(Sheet.2!EventXFMod)',
 	);
@@ -173,4 +179,24 @@ it('keeps glue through formatting, text and stacking edits, and unglues a dragge
 	const root = await page(dragged.bytes);
 	expect(children(root, 'Connects')).toHaveLength(0);
 	expect([value(root, '3', 'BeginY'), value(root, '3', 'EndY')]).toEqual([5, 5]);
+});
+
+it('mends the end glue of a connector saved before it named its own trigger first', async () => {
+	const zip = await JSZip.loadAsync(await glued());
+	const part = 'visio/pages/page1.xml';
+	const xml = await zip.file(part)!.async('string');
+	const old = xml.replaceAll(
+		'_WALKGLUE(EndTrigger,BegTrigger,',
+		'_WALKGLUE(BegTrigger,EndTrigger,',
+	);
+	expect(old).not.toBe(xml);
+	zip.file(part, old);
+	const moved = await editVsdx(await zip.generateAsync({ type: 'uint8array' }), [
+		{ type: 'move-shape', pageId: '0', shapeId: '2', x: 5, y: 3 },
+	]);
+	const root = await page(moved.bytes);
+	for (const name of ['EndX', 'EndY'])
+		expect(attribute(shapeCells(root, '3').get(name), 'F')).toBe(
+			'_WALKGLUE(EndTrigger,BegTrigger,WalkPreference)',
+		);
 });

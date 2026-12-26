@@ -132,6 +132,11 @@ it('switches between right-angle, straight and curved routes', async () => {
 	const rows = geometry(root, '3');
 	expect(rows.map(([type]) => type)).toEqual(['MoveTo', 'NURBSTo']);
 	expect(rows[1]!.slice(1)).toEqual([2, 2]);
+	// Visio 16 reads the formula as `#VALUE!` without its unit and draws a straight line.
+	const xml = new TextDecoder().decode(
+		await (await VisioPackage.open(bytes)).readBytes('visio/pages/page1.xml'),
+	);
+	expect(xml).toMatch(/<Cell N="E" V="NURBS\([^"]*" U="NURBS" F="NURBS\(/);
 	const model = await parseVsdx(bytes);
 	expect(model.pages[0]!.shapes[2]!.connectorRoute).toBe('curved');
 	expect(model.diagnostics.filter((d) => d.shapeId === '3').map((d) => d.code)).toEqual([
