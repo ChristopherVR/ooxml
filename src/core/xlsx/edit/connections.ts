@@ -142,7 +142,7 @@ export function deleteConnection(ctx: EditContext, id: number): 'removed' | 'mar
 				}
 			: {
 					connections: state.connections.filter((c) => c.id !== id),
-					removedIds: [...state.removedIds, id],
+					removedIds: current.added ? state.removedIds : [...state.removedIds, id],
 				};
 	});
 	return inUse ? 'marked' : 'removed';

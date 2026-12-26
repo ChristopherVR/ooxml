@@ -92,8 +92,11 @@ function hasUncachedResult(workbook: Workbook): boolean {
 }
 
 /** Defined names plus print areas lifted onto page setup at load time. */
-export function definedNamesOf(workbook: Workbook): DefinedName[] {
-	const names = workbook.definedNames.filter(
+export function definedNamesOf(
+	workbook: Workbook,
+	defined: readonly DefinedName[] = workbook.definedNames,
+): DefinedName[] {
+	const names = defined.filter(
 		(name) =>
 			name.name &&
 			(name.localSheet === undefined ||
@@ -133,6 +136,8 @@ export function workbookXml(
 	pivotCachesXml: string | undefined,
 	strict: boolean,
 	links: {
+		/** The defined names to write, when they are not those of the workbook. */
+		names?: readonly DefinedName[];
 		/** Make the converted workbook accessible when all of the add-in's windows were hidden. */
 		showWindow?: boolean;
 		/** A newly converted add-in opens without exposing the workbook grid. */
@@ -214,7 +219,7 @@ export function workbookXml(
 	out +=
 		raw(['functionGroups']) +
 		externalReferencesXml(kept.get('externalReferences'), links.dropRelIds);
-	const names = definedNamesOf(workbook);
+	const names = definedNamesOf(workbook, links.names);
 	if (names.length)
 		out += `<definedNames>${names
 			.map(

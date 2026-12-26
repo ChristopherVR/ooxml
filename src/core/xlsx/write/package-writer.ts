@@ -9,6 +9,7 @@ import {
 	buildRelationshipsXml,
 	relationshipsPartFor,
 	CompressedPartMemo,
+	parseRelationships,
 	writeZipIncrementalSync,
 	type RelationshipInput,
 } from '../../opc/index';
@@ -221,6 +222,18 @@ export class PackageWriter {
 		if (!this.parts.has(partName)) return;
 		this.verbatim.delete(partName);
 		this.parts.set(partName, data);
+	}
+
+	/** Removes a relationship of `owner` and the part only it refers to. */
+	unlink(owner: string, id: string, target: string): void {
+		const part = relationshipsPartFor(owner);
+		const set = new RelationshipSet();
+		const data = this.peek(part);
+		const xml = typeof data === 'object' ? new TextDecoder().decode(data) : data;
+		for (const [key, rel] of parseRelationships(xml)) if (key !== id) set.keep(key, rel);
+		this.replace(part, buildRelationshipsXml(set.entries));
+		for (const map of [this.parts, this.types, this.verbatim]) map.delete(target);
+		this.storedNames.delete(partNameKey(target));
 	}
 
 	/** Runs `step` on the zipped package before it is generated, after every part is in it. */

@@ -26,6 +26,7 @@ import { CONTENT_TYPES, SourceIndex } from '../read/package';
 import { PersonRegistry } from './comments';
 import { relativeTarget } from './drawing';
 import { prepareXlsxChartEngine } from '../chart-engine';
+import { isQueryPart } from '../links/connections-read';
 import { wasShared } from '../shared-view';
 import { prepareXlsxSmartArtEngine } from '../smart-art-engine';
 import { patchCarriedParts, workbookRefEdits } from './carried-refs';
@@ -51,6 +52,11 @@ async function loadLinkWriters() {
 	]);
 	return { ...links, ...connections, ...queries };
 }
+
+/** Whether the package gets query tables: from its source, or filled by Get Data in this session. */
+const hasQueryTables = (workbook: Workbook, source: SourceIndex | undefined): boolean =>
+	[...(source?.parts.keys() ?? [])].some((part) => isQueryPart(source!, part)) ||
+	workbook.sheets.some(({ tables }) => tables.some((table) => table.hostQuery));
 
 /** Raw part bytes one open workbook may keep for re-saves (the compressed copies add to it). */
 const MAX_MEMO_BYTES = 32 * 1024 * 1024;
@@ -334,6 +340,7 @@ async function packageOf(
 		return undefined;
 	});
 	const sheetRefs: SheetRef[] = [];
+	const sheetParts: string[] = [];
 	const carriedCellSheets: string[] = [];
 	const macroSheets = new Map<string, number>();
 	workbook.sheets.forEach((sheet, index) => {
@@ -370,6 +377,7 @@ async function packageOf(
 			const copy = copies?.sheets.get(sheet);
 			writeWorksheet(ctx, copy?.sheet ?? sheet, index, partName, copy?.drawing);
 		}
+		sheetParts.push(partName);
 		sheetRefs.push({
 			name: sheet.name,
 			sheetId: sheet.sheetId,
@@ -420,6 +428,10 @@ async function packageOf(
 	if (connections?.created)
 		rels.add(RELATIONSHIP_TYPES.connections, relativeTarget(bookPart, connections.part));
 
+	edited?.writeQueryTables(writer, workbook, source);
+	const names = hasQueryTables(workbook, source)
+		? (await import('./query-tables')).syncQueryTables(writer, workbook, sheetParts)
+		: workbook.definedNames;
 	const sourceXml = sourceBook ? source?.text(sourceBook) : undefined;
 	writer.add(
 		bookPart,
@@ -432,6 +444,7 @@ async function packageOf(
 				ctx.pivots.cachesXml,
 				strict,
 				{
+					names,
 					dropRelIds: droppedLinks,
 					updateLinks: workbook.dataLinks?.startupPrompt,
 					showWindow: !!wasAddin && !addin,
@@ -450,7 +463,6 @@ async function packageOf(
 			connections.xml,
 			source?.contentType(connections.part) ?? edited?.CONNECTIONS_CONTENT_TYPE,
 		);
-	edited?.writeQueryTables(writer, workbook, source);
 
 	const root = new RelationshipSet();
 	root.add(RELATIONSHIP_TYPES.officeDocument, bookPart);

@@ -45,6 +45,7 @@ export function queryFields(
 	if (![left, right].every((n) => Number.isInteger(n) && n >= 0 && n <= width)) return;
 	const offset = entries.length + left + right === width ? left : 0;
 	let rowNumbers = 0;
+	const provided: { id: number; pos: number }[] = [];
 	for (const [i, entry] of entries.entries()) {
 		const id = numAttr(entry, 'id');
 		if (!id || ids.has(id) || boolAttr(entry, 'clipped')) return;
@@ -56,9 +57,14 @@ export function queryFields(
 			fields[pos] = 'row';
 			rowNumbers++;
 		} else if (table?.columns[pos]?.calculatedColumnFormula) fields[pos] = 'calculated';
-		else if (boolAttr(entry, 'dataBound', true)) fields[pos] = index++;
-		else fields[pos] = boolAttr(entry, 'fillFormulas') ? 'fill' : 'keep';
+		else if (boolAttr(entry, 'dataBound', true)) {
+			fields[pos] = 'keep';
+			provided.push({ id, pos });
+		} else fields[pos] = boolAttr(entry, 'fillFormulas') ? 'fill' : 'keep';
 	}
+	// Excel lists the fields as the columns stand and numbers them as the provider gave them, so only
+	// the numbers still tell the provider's order once a column was moved.
+	provided.sort((a, b) => a.id - b.id).forEach(({ pos }, i) => (fields[pos] = i));
 	if (rowNumbers > 1 || (numbered && !rowNumbers)) return;
 	for (let i = 0; i < width; i++) {
 		if (fields[i] !== undefined) continue;

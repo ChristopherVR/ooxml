@@ -28,14 +28,18 @@ function connectionXml(c: DataConnection, prefix: string): string {
 		id: c.id,
 		interval: c.interval,
 		name: xstring(c.name),
-		description: xstring(c.description),
+		description: c.deleted ? undefined : xstring(c.description),
 		type: c.type,
 		refreshedVersion: 0,
 		background: c.background ? true : undefined,
 		refreshOnLoad: c.refreshOnLoad ? true : undefined,
 		deleted: c.deleted ? true : undefined,
 	});
-	const db = attrs({ connection: xstring(connectionString(c)), command: xstring(c.name) });
+	// Excel empties a deleted connection, and has to repair a file that does not.
+	const db = attrs({
+		connection: c.deleted ? '' : xstring(connectionString(c)),
+		command: c.deleted ? '' : xstring(c.name),
+	});
 	return `<${prefix}connection${head}><${prefix}dbPr${db}/></${prefix}connection>`;
 }
 
@@ -54,7 +58,10 @@ export function appendConnections(xml: string, added: readonly DataConnection[])
 	return xml.slice(0, close) + listXml(added, prefix) + xml.slice(close);
 }
 
-/** Gives the new table part its query table; returns the table XML that refers to it. */
+/**
+ * Gives the new table part its query table; returns the table XML that refers to it. The query gets
+ * its name, with the range Excel wants for it, from `syncQueryTables`.
+ */
 export function writeTableQuery(
 	ctx: SaveContext,
 	table: Table,
@@ -68,26 +75,18 @@ export function writeTableQuery(
 	const doc = parseXml(xml, { label: 'XLSX table' });
 	const root = doc.documentElement;
 	const list = first(root, 'tableColumns', NS.x);
-	const nodes = list ? children(list, 'tableColumn', NS.x) : [];
-	// Fields are in the provider's order, then the columns the user added.
-	const order = nodes
-		.map((node, i) => ({ node, column: table.columns[i] }))
-		.sort((a, b) => (a.column?.queryField ?? Infinity) - (b.column?.queryField ?? Infinity) || 0);
-	const fields = order.map(({ node, column }, i) => {
-		const bound = column?.queryField !== undefined && !column.calculatedColumnFormula;
-		node.setAttribute('uniqueName', String(i + 1));
-		node.setAttribute('queryTableFieldId', String(i + 1));
-		return `<queryTableField${attrs({
-			id: i + 1,
-			name: bound ? xstring(column.name) : undefined,
-			dataBound: bound ? undefined : false,
-			fillFormulas: column?.calculatedColumnFormula ? true : undefined,
-			tableColumnId: node.getAttribute('id') ?? undefined,
-		})}/>`;
-	});
+	// The ids follow the provider's order, which is how a refresh finds the column of each field
+	// after columns were moved. `syncQueryTables` adds the user's own columns.
+	const fields = (list ? children(list, 'tableColumn', NS.x) : [])
+		.map((node, i) => ({ id: node.getAttribute('id') ?? undefined, column: table.columns[i] }))
+		.filter(({ column }) => column?.queryField !== undefined && !column.calculatedColumnFormula)
+		.sort((a, b) => a.column!.queryField! - b.column!.queryField!)
+		.map(
+			({ id, column }, i) =>
+				`<queryTableField${attrs({ id: i + 1, name: xstring(column!.name), tableColumnId: id })}/>`,
+		);
 	root.setAttribute('tableType', 'queryTable');
 	const head = attrs({
-		name: xstring(table.name),
 		backgroundRefresh: connection.background ? undefined : false,
 		refreshOnLoad: connection.refreshOnLoad && !connection.deleted ? true : undefined,
 		disableRefresh: connection.deleted ? true : undefined,

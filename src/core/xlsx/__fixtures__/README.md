@@ -61,3 +61,10 @@ copies Excel sorted through `Worksheet.Sort` on cell colour, font colour or icon
 Bottom, one or three levels, each with its saved `sortState`. The JSON lists column A's IDs in
 Excel's order per sheet. `xlsx/edit/sort-colors-excel.test.ts` and `e2e/xlsx/sort-by-color.spec.ts`
 use them.
+
+## excel-query-table.xlsx
+
+A table Get Data loaded through a host's provider (`Provider=OOXML.HostData`), written by
+`saveXlsx` and saved again by Excel 16.0 build 20625: a query table in A1:B3 of Rates, its hidden
+name `ExternalData_1` and connection 1. `xlsx/write/query-tables.test.ts` and the Excel acceptance
+script (`scripts/xlsx-acceptance-queries.ts`) edit it.
