@@ -3,6 +3,7 @@
 export { externalLinksOf } from './external-eval';
 export { readExternalLinks, startupPromptOf } from './external-read';
 export { connectionsOf, readConnections } from './connections-read';
+export { linkedMacroOf, type LinkedMacro } from './linked-macro';
 export { linksReadBy, renumberLinks } from './external-refs';
 export {
 	LinkError,
