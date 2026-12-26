@@ -82,6 +82,8 @@ export interface NumberingLevelDefinition {
 }
 export interface AbstractNumDefinition {
 	id: string;
+	/** `w:name`: optional list template name (resolved by `LISTNUM` fields). */
+	name?: string;
 	levels: Record<number, NumberingLevelDefinition>;
 	/** `w:numStyleLink`: the numbering style whose list supplies this definition's levels. */
 	numStyleLink?: string;

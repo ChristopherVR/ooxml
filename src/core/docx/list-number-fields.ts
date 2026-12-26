@@ -5,6 +5,8 @@
 //   its level, and moves the list on (the next item's number is one higher). Elsewhere it counts
 //   with the last list a numbered paragraph or a named LISTNUM used, else NumberDefault.
 // - NumberDefault, OutlineDefault and LegalDefault are one set of counters drawn three ways.
+// - Any other name is a list template's `w:name`, in any case, counted with that template's items; a
+//   name no template has counts as NumberDefault (Word 16.0.20625).
 // - Without `\l`, the first LISTNUM of a paragraph takes the level of the last LISTNUM that led
 //   a paragraph in the same list (one with only spaces and LISTNUMs before it), else level 1; a
 //   later one is one level deeper than the one before when the paragraph starts with a LISTNUM,
@@ -17,7 +19,7 @@ import type { Paragraph } from './model';
 import { NumberingCounters, substituteLvlText } from './numbering-counters';
 import type { NumberingCatalog, NumberingLevelDefinition } from './numbering-model';
 import { displayListLabel, formatListNumber } from './numbering-format';
-import { resolveNumberingLevel } from './numbering-parse';
+import { levelSource, resolveNumberingLevel } from './numbering-parse';
 
 /** The built-in lists a LISTNUM can name (any case), drawn from one set of counters. */
 const DEFAULT_LISTS = ['NumberDefault', 'OutlineDefault', 'LegalDefault'] as const;
@@ -75,10 +77,31 @@ export class ListNumberFields {
 	private context: ListTarget = { kind: 'default', name: 'NumberDefault' };
 	private readonly leadLevels = new Map<string, number>();
 
+	private readonly catalog?: NumberingCatalog;
+	/**
+	 * The built-in lists and the document's named list templates, by lower-case name; the first of a
+	 * name counts. A template has an instance of its own in `catalog`, which shares the counters of
+	 * the template's lists.
+	 */
+	private readonly named = new Map<string, ListTarget>(
+		DEFAULT_LISTS.map((name) => [name.toLowerCase(), { kind: 'default', name }]),
+	);
+
 	constructor(
 		private readonly counters: NumberingCounters,
-		private readonly catalog: NumberingCatalog | undefined,
-	) {}
+		catalog: NumberingCatalog | undefined,
+	) {
+		if (!catalog) return;
+		const nums = { ...catalog.nums };
+		for (const { id, name } of Object.values(catalog.abstractNums)) {
+			const key = name?.toLowerCase();
+			if (!key || this.named.has(key)) continue;
+			const numId = `${DEFAULT_ID}:${id}`;
+			nums[numId] = { id: numId, abstractNumId: id };
+			this.named.set(key, { kind: 'num', numId });
+		}
+		this.catalog = { ...catalog, nums };
+	}
 
 	/** What the LISTNUM starting at run `from` of a paragraph (or with its result there) shows. */
 	result(paragraphId: string, from: number): string | undefined {
@@ -111,14 +134,12 @@ export class ListNumberFields {
 			const parsed = parseFieldInstruction(field.instr, { l: 'arg', s: 'arg' });
 			if (!parsed) continue;
 			const name = parsed.args[0];
-			const named = name && DEFAULT_LISTS.find((item) => item.toLowerCase() === name.toLowerCase());
-			if (name && !named) continue;
-			const target: ListTarget = named
-				? { kind: 'default', name: named }
+			const target: ListTarget = name
+				? (this.named.get(name.toLowerCase()) ?? { kind: 'default', name: 'NumberDefault' })
 				: numbering
 					? { kind: 'num', numId: numbering.numId }
 					: this.context;
-			if (named && !numbering) this.context = target;
+			if (name && !numbering) this.context = target;
 			const given = parsed.switches.get('l');
 			const explicit =
 				typeof given === 'string' && /^-?\d+$/.test(given)
@@ -127,7 +148,7 @@ export class ListNumberFields {
 			const own =
 				explicit ??
 				(previous === undefined
-					? numbering && !named
+					? numbering && !name
 						? numbering.level + 1
 						: (this.leadLevels.get(keyOf(target)) ?? 1)
 					: leads
@@ -153,8 +174,9 @@ export class ListNumberFields {
 		const numId = target.kind === 'default' ? DEFAULT_ID : target.numId;
 		const catalog = target.kind === 'default' ? DEFAULT_CATALOG : this.catalog;
 		if (!catalog) return undefined;
+		const { singleLevel } = levelSource(catalog, catalog.nums[numId]?.abstractNumId ?? '') ?? {};
 		// A list without the level asked for (a single-level list) counts at its deepest one.
-		let index = wanted;
+		let index = singleLevel ? 0 : wanted;
 		let def = resolveNumberingLevel(catalog, numId, index);
 		while (!def && index > 0) def = resolveNumberingLevel(catalog, numId, --index);
 		if (!def) return undefined;

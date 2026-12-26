@@ -152,6 +152,7 @@ function buildAbstractNumElement(doc: XmlDocument, def: AbstractNumDefinition): 
 	element.appendChild(
 		valueElement(doc, 'multiLevelType', def.singleLevel ? 'singleLevel' : 'hybridMultilevel'),
 	);
+	if (def.name) element.appendChild(valueElement(doc, 'name', def.name));
 	for (const level of Object.values(def.levels).sort((a, b) => a.level - b.level))
 		element.appendChild(buildLevelElement(doc, level));
 	return element;

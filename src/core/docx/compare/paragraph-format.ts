@@ -32,7 +32,9 @@ function matchingNumbering(id: number, original: DocumentModel, revised: Documen
 		!a?.pictureBullets &&
 		!b?.pictureBullets &&
 		JSON.stringify(originalNum) === JSON.stringify(revisedNum) &&
-		JSON.stringify(oldList) === JSON.stringify(newList),
+		// A list's name (`w:name`) does not change how a paragraph in it looks.
+		JSON.stringify({ ...oldList, name: undefined }) ===
+			JSON.stringify({ ...newList, name: undefined }),
 	);
 }
 

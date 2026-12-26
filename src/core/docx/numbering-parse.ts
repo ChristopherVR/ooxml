@@ -150,11 +150,13 @@ function parseAbstractNum(element: XmlElement): AbstractNumDefinition | undefine
 		const parsed = parseNumberingLevel(lvl);
 		levels[parsed.level] = parsed;
 	}
+	const name = getW(first(element, 'name'), 'val');
 	const numStyleLink = getW(first(element, 'numStyleLink'), 'val');
 	const styleLink = getW(first(element, 'styleLink'), 'val');
 	const singleLevel = getW(first(element, 'multiLevelType'), 'val') === 'singleLevel';
 	return {
 		id,
+		...(name ? { name } : {}),
 		levels,
 		...(singleLevel ? { singleLevel: true as const } : {}),
 		...(numStyleLink ? { numStyleLink } : {}),

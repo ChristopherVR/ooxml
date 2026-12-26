@@ -7,6 +7,7 @@ const WORD_NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/200
 function numberingXml(): string {
 	return `<?xml version="1.0"?><w:numbering ${WORD_NS}>
 		<w:abstractNum w:abstractNumId="0">
+			<w:name w:val="OutlineList"/>
 			<w:lvl w:ilvl="0">
 				<w:start w:val="1"/>
 				<w:numFmt w:val="decimal"/>
@@ -43,9 +44,11 @@ function numberingXml(): string {
 }
 
 describe('numbering-parse', () => {
-	it('parses abstract numbering levels, indentation and suffix', () => {
+	it('parses abstract numbering levels, name, indentation and suffix', () => {
 		const catalog = parseNumberingCatalog(numberingXml());
-		const level0 = at(must(catalog.abstractNums['0'], 'abstract numbering 0').levels, 0);
+		const abstract0 = must(catalog.abstractNums['0'], 'abstract numbering 0');
+		expect(abstract0.name).toBe('OutlineList');
+		const level0 = at(abstract0.levels, 0);
 		expect(level0).toMatchObject({
 			level: 0,
 			start: 1,
