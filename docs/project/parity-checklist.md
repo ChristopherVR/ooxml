@@ -266,16 +266,16 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ### Screen capture and slide creation
 
-- [ ] Desktop window thumbnails, selecting an area directly on the desktop, reliable pointer
-      control on every browser surface, a recording dock that follows other apps, and in-place
-      Photo Album editing are open. Reuse Slides brings slides of any size and conformance class,
-      with their own masters or (Keep Source Formatting off) with the deck's layouts, matched by
-      name, then type. A slide of another size is scaled by one factor and centred, the Ensure Fit
-      rule of Design > Slide Size. PowerPoint's own placement and its mapping of placeholders were
-      not compared; lines with a width from the theme and chart text without a size keep theirs,
-      and animation formulas and guides are not converted. Decks with embedded fonts, custom table
-      styles or comments on the chosen slides are still refused. Paste between decks always keeps
-      the source formatting.
+- [ ] Desktop window thumbnails, selecting an area directly on the desktop, reliable pointer control
+      on every browser surface, a recording dock that follows other apps, and in-place Photo Album
+      editing are open. Reuse Slides brings slides of any size and conformance class, with their own
+      masters or (Keep Source Formatting off) with the deck's layouts, matched by name, then type. A
+      slide of another size is scaled by one factor and centred, the Ensure Fit rule of Design >
+      Slide Size. PowerPoint's own placement and its mapping of placeholders were not compared;
+      lines with a width from the theme and chart text without a size keep theirs, and animation
+      formulas and guides are not converted. In a shared session, table styles and fonts that came
+      with reused slides stay in the copy of the person who imported them. Paste between decks
+      always keeps the source formatting.
 
 ### Insert Icons
 
@@ -1655,33 +1655,32 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       is none); text style including the runs (with one element selected, and from the Home tab,
       too); the text commands of the Home tab and their shortcuts on boxes, shapes and tables alike
       (`text-command-fan-out.ts`; size and indent steps go from each element's own value, and text
-      being typed is formatted alone); picture crop, effects and their resets (pictures only); shape adjustments from the pane
-      (same preset only); shape type (shapes only); connector arrowheads; native colour drags settle
-      on all of them. A locked primary is still edited, a locked other element is skipped, and a
-      picture replacement, relationship id or media path never fans out. Each section lists the
-      fields the selection disagrees on (fill, outline, effects, font, paragraph, picture
-      adjustments, colour effects and crop, shape type, size, rotation, flips), each with Apply to
-      all, which gives the value the pane shows to every selected element as one edit
-      (`render/inspector/format-mixed-fields.ts`). A table has Font and Paragraph
-      sections that format every cell (spacing, indents and direction: the selected cells, if any), and a text change made on a text box or a table reaches the
-      other kind too (`table-text-fields.ts`). A picture effect colour drag in React previews and is
-      one undo step. Number boxes and drop-downs are empty where the selection, or the paragraphs of
-      a text box, disagree, and an empty one changes nothing (`render/inspector/mixed-target.ts`); a
-      gradient or pattern line, an artistic effect, line compound, join and cap, character spacing,
-      indents and paragraph spacing have Apply to all (`format-mixed-fields.test.ts`,
-      `mixed-target.test.ts`). A checkbox, slider or colour box marks a disagreement
-      (`render/inspector/mixed-control.ts`). Open: gradient stops and the boxes a binding draws by
-      itself (highlight, outline width, text size and underline style of the Text section, 3-D depth
-      and bevels) show the primary's value; on the Home tab, lists and Change Case still change the
-      primary element of a selection only, its boxes show that one and it decides which commands are
-      available; a picture fill, a bevel and the size of a
-      group, table, SmartArt or connector have no Apply to all; position is empty but not listed
-      (Align places objects); canvas gestures (crop and adjustment handles) and table structure,
-      chart, media and Alt Text edits still change the primary only; the table's Paragraph section
-      says nothing of an empty cell that came with the file (its own layout is kept, and typed text
-      takes it) and shows 0 for spacing that a cell takes from the table's own
-      list style or the presentation defaults; section reordering is visual only (tab order
-      unchanged).
+      being typed is formatted alone); picture crop, effects and their resets (pictures only); shape
+      adjustments from the pane (same preset only); shape type (shapes only); connector arrowheads;
+      native colour drags settle on all of them. A locked primary is still edited, a locked other
+      element is skipped, and a relationship id or media path never fans out (a picture fill given
+      with Apply to all is saved as one shared part). Each section lists the fields the selection
+      disagrees on (fill, outline, effects, font, paragraph, picture adjustments, colour effects and
+      crop, shape type, size, rotation, flips), each with Apply to all, which gives the value the
+      pane shows to every selected element as one edit (`render/inspector/format-mixed-fields.ts`).
+      A table has Font and Paragraph sections that format every cell (spacing, indents and
+      direction: the selected cells, if any), and a text change made on a text box or a table
+      reaches the other kind too (`table-text-fields.ts`). A picture effect colour drag in React
+      previews and is one undo step. Number boxes and drop-downs are empty where the selection, or
+      the paragraphs of a text box, disagree, and an empty one changes nothing
+      (`render/inspector/mixed-target.ts`); a gradient or pattern line, an artistic effect, line
+      compound, join and cap, character spacing, indents and paragraph spacing have Apply to all
+      (`format-mixed-fields.test.ts`, `mixed-target.test.ts`). A checkbox, slider or colour box
+      marks a disagreement (`render/inspector/mixed-control.ts`). Open: on the Home tab the primary element decides which commands are available and the direction of a keyboard
+      toggle, and outline width and the Drawing fill and outline format the primary only; resizing a
+      group by its canvas handles leaves its members at their old size in the editor until the file
+      is reopened; a solid fill given to a loaded picture-filled shape keeps showing the picture; a
+      shared room refuses a slide that holds a picture fill not yet stored in the file; position is
+      empty but not listed (Align places objects); canvas gestures (crop and adjustment handles) and
+      table structure, chart, media and Alt Text edits still change the primary only; the table's
+      Paragraph section says nothing of an empty cell that came with the file (its own layout is
+      kept, and typed text takes it) and shows 0 for spacing that a cell takes from the table's own
+      list style or the presentation defaults.
 
 - [ ] **P2** Format Shape > Fill: the six kinds (no fill, solid, gradient, picture, pattern, slide
       background) are one shared section in all five bindings, and a slide background fill saves
@@ -2026,19 +2025,20 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P3** What a PowerPoint element pasted from another file still leaves behind, in all five
       bindings. A notice names what was left out (`src/core/pptx/core/carried/`). Still open: a
       slide link or zoom to a slide of the other file, a clip over 100 MiB, workbooks and the
-      original parts of an element over about 12 MiB, the custom table styles and the theme of the
-      other file, and the click sound, which plays after the next open. In a shared session what
-      does not fit the room's file budget stays behind too, and a person on version 3.0.0 cannot
-      save while a pasted picture, chart or object is on a slide. The Paste button reads what
-      another application copied only while nothing was copied in the viewer, as Ctrl+V does, so an
-      older copy made here wins over a newer one made elsewhere. Slides copied inside the slide sorter are forgotten
-      when another file is opened.
+      original parts of an element over about 12 MiB, the theme of the other file, and the click
+      sound, which plays after the next open. In a shared session what does not fit the room's file
+      budget stays behind too, and a person on version 3.0.0 cannot save while a pasted picture,
+      chart or object is on a slide. In a shared session the custom style of a pasted table stays
+      with the person who pasted it (a notice says so). Paste Special always uses the viewer's own
+      copy, also when something newer was copied elsewhere. Slides copied inside the slide sorter
+      are forgotten when another file is opened.
 
-- [ ] **P3** A PowerPoint element copied in one browser window or tab and pasted in another arrives
-      as its text or its picture. Bringing the element itself needs: an option for the host that
-      turns it off, no file paths in what is copied, a chart's workbook written once, the bounds and
-      type checks that content of a shared room gets (any page can write the clipboard), the newer
-      copy winning over what the viewer copied earlier, and an entry in `PRIVACY.md`.
+- [ ] **P3** A PowerPoint element pasted from another browser window arrives as its text or picture
+      in Firefox and Safari, which have no web custom clipboard formats, and everywhere for clips,
+      embedded objects, zooms, 3D models, GIF, EMF, WMF and TIFF pictures, elements with a link to
+      anything but the web or a mail address, and charts whose workbook or formulas refer to other
+      files. The custom style of a table stays behind, with a notice. Paste Special does not take
+      elements from another window while something was copied in this one.
 
 - [ ] **P1** Picture Format: Compress, Change Picture, Reset Picture (and size), Picture Border,
       Alt Text and Arrange work in all five bindings (`e2e/pptx/picture-format-commands.spec.ts`);

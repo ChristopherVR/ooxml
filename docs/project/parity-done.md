@@ -4391,6 +4391,81 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Editing and slide show
 
+- [x] **P3** A PowerPoint element copied in one browser window or tab is pasted in another as the
+      element itself, with its parts, in all five bindings (Chrome and Edge, which have web custom
+      clipboard formats). What is written names neither the presentation nor a place on the device:
+      parts get neutral names, a chart's workbook is written once and without its properties and
+      folder, pictures lose their metadata, and an element with any other trace is not written
+      (`src/core/pptx/core/carried/transfer.ts`). What is read is bounded and gets the checks of a
+      shared room, and stricter ones for file names, links and ids
+      (`src/core/pptx/editor/render/transferred-elements.ts`). The newer copy wins. The host turns
+      both sides off with `disabledFeatures: ['copyBetweenWindows']`; `PRIVACY.md` has an entry.
+      Limits: other browsers, and clips, embedded objects, zooms, 3D models, GIF, EMF, WMF and TIFF
+      pictures elements with a link to anything but the web or a mail address, and charts whose
+      workbook or formulas refer to other files, still arrive as text or picture; the custom style
+      of a table stays behind with a notice; the headless React building blocks keep copies in the
+      page. Tests: `transferred-elements.test.ts`, `element-transfer.test.ts`,
+      `element-copy-signal.test.ts`, one test per binding, `e2e/pptx/paste-between-windows.spec.ts`
+      (all five bindings).
+
+- [x] **P3** A PowerPoint table pasted into another open file keeps its custom table style
+      (`src/core/pptx/core/carried/table-styles.ts`): the definition is added under its own GUID, or
+      under a new one when the file has another style there, with its pictures. The newer copy wins
+      between the viewer's clipboard and the system clipboard, for Ctrl+V and the Paste button, in
+      all five bindings (`src/ui/src/pptx/render/newer-copy.ts`). Limits: in a shared session the
+      style stays with the person who pasted (a notice says so); Paste Special always uses the
+      viewer's own copy; when the browser refuses the clipboard, the viewer's own copy is pasted.
+      Tests: `carried/table-styles.test.ts`, `newer-copy.test.ts`, `same-picture.test.ts`,
+      `element-copy-source.test.ts`, one test per binding, `e2e/pptx/paste-newest-copy.spec.ts`.
+
+- [x] **P2** Reuse Slides (PowerPoint, all five bindings) takes slides from decks with custom table
+      styles, comments and embedded fonts. Only what the chosen slides use is brought. Table styles
+      are merged by id without changing the deck's own: an equal one is shared, another definition
+      under the same id gets a new GUID, and the pictures of a style come along. Classic and
+      threaded comments come with their authors, matched to authors of the deck or added, and with
+      their replies. Embedded fonts come within 64 MiB together and only when their licence flags
+      allow it; a notice names each font that stayed behind and why. Limits: in a shared session the
+      added styles and fonts stay in the copy of the person who imported (a notice says so); undo
+      leaves unused styles and fonts in the file; `insertSlidesFromBase64` does not report left-out
+      fonts. Tests: `src/core/pptx/core/builders/sdk/import-*.test.ts`,
+      `src/ui/src/pptx/render/slide-package-clipboard.test.ts`,
+      `e2e/pptx/reuse-slides-shared-parts.spec.ts` (all five bindings).
+
+- [x] **P2** Format pane section order: a host's `inspector.sectionOrder` moves the sections in the
+      document, so the Tab key goes through them as they are drawn, in all five bindings
+      (`resolveFormatSections`, each binding's Format pane section test,
+      `inspector-customization.test.ts`, `e2e/pptx/format-pane.spec.ts`). Limit: in vanilla a
+      runtime customization change rebuilds the chrome, so keyboard focus is lost.
+
+- [x] **P2** Apply to all for a picture fill, a bevel and object sizes: the pane offers it for a
+      picture fill, a bevel, and the width and height of a group, table, SmartArt or connector, in
+      all five bindings. A group takes its members and a table its rows along
+      (`ooxml-core/pptx/editor/render/element-size`), also when the size of one of them is typed. No
+      relationship id or media path is copied: a picture given to several shapes is saved as one
+      part with a relationship for each (`element-size-picture-fill-roundtrip.test.ts`,
+      `format-mixed-fields.test.ts`, `element-geometry-fields.test.ts`, vanilla
+      `editor-edit-ops.test.ts`). Limits: a picture at a web address or not yet loaded has no Apply
+      to all, crop and picture effects do not travel, an SVG travels as its raster, and a glued
+      connector, ink, zoom or 3-D model takes no size.
+
+- [x] **P2** Mixed state in the Format pane and on the Home tab: highlight, outline width, text
+      size, underline style, gradient stops, 3-D depth and bevels show that the selection disagrees,
+      and an edit changes only that value on each element, in all five bindings. The Home tab font
+      and size boxes are empty and its toggles half pressed when the selection, the selected words
+      or table cells differ, and a click on such a toggle switches it on for all
+      (`mixed-control.test.ts`, `format-mixed-fields.test.ts`, each binding's tests). Limits: the
+      primary element decides the direction of a keyboard toggle such as Ctrl+B; Home tab outline
+      width and Drawing fill and outline format the primary only and show no mixed state; a shape
+      without the edited gradient stop is left unchanged; an element without the value keeps the
+      control mixed.
+
+- [x] **P2** Home tab lists and Change Case on a selection: Bullets, Numbering, their library
+      galleries and Change Case change every unlocked selected element in one write and one undo
+      step, in all five bindings (`render/inspector/text-command-fan-out.ts`, with its tests).
+      Limits: with a table as the primary element a list command does nothing for the others,
+      connectors get no lists, other gallery picks format the primary only, and a command given
+      while typing stays on the typed text.
+
 - [x] **P1** Deleting a slide and saving now removes orphaned notes, charts (with their owned
       styles, colour styles, user shapes, embedded workbooks and media) and dangling slide-jump
       hyperlinks on surviving slides (`prune-deleted-slides.ts`, `save-picture-media.ts`), while
