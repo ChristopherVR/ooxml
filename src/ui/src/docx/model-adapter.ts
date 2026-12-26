@@ -511,6 +511,9 @@ function convertDocToModel(
 				blocks.push(cached);
 				return;
 			}
+			// What is left when each of two people took out the last column that the other left: a file
+			// cannot hold rows without cells, and undoing either change brings the table back.
+			if (node.children.every((row) => !row.childCount)) return;
 			blocks.push(
 				withTableRevision(
 					node,
