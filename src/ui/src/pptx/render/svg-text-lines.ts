@@ -33,6 +33,8 @@ export interface CenteredSvgTextOptions {
 	lineHeight?: number;
 	/** Multiple of `fontSize` used as the line box height. */
 	lineHeightRatio?: number;
+	/** The real width of a line in em, for {@link maxWidth}; `undefined` leaves it estimated. */
+	widthEm?: (line: string) => number | undefined;
 }
 
 /**
@@ -51,7 +53,7 @@ export function centeredSvgTextLines(
 ): SvgTextLine[] {
 	const lines =
 		options.maxWidth !== undefined
-			? wrapTextByEstimatedWidth(text, options.maxWidth, fontSize)
+			? wrapTextByEstimatedWidth(text, options.maxWidth, fontSize, { widthEm: options.widthEm })
 			: text.split('\n').filter((line) => line.length > 0);
 	const centerY = options.centerY ?? 0;
 	if (lines.length === 0) {

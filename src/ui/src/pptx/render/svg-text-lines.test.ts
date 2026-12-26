@@ -26,6 +26,16 @@ describe('wrapTextByEstimatedWidth', () => {
 		]);
 	});
 
+	it('breaks lines by the real widths where they are known', () => {
+		const wrap = (widthEm: (line: string) => number | undefined) =>
+			wrapTextByEstimatedWidth('Water and lunch', 100, 20, { widthEm });
+		expect(wrap((line) => line.length * 0.5)).toStrictEqual(['Water and', 'lunch']);
+		expect(wrap((line) => line.length * 0.3)).toStrictEqual(['Water and lunch']);
+		expect(wrap(() => undefined)).toStrictEqual(
+			wrapTextByEstimatedWidth('Water and lunch', 100, 20),
+		);
+	});
+
 	it('gives an over-long word its own line rather than splitting it', () => {
 		const lines = wrapTextByEstimatedWidth('short Unsplittableverylongtoken', 40, 12);
 		expect(lines).toContain('Unsplittableverylongtoken');

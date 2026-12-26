@@ -26,6 +26,7 @@ import type {
 	SmartArtColorScheme,
 	SmartArtStyle,
 } from 'ooxml-core/pptx';
+import { designTextWidthEm } from 'ooxml-core/text';
 
 import type { CssStyleMap } from './element-style-transform';
 import { resolveDrawingShapeGradient } from './smartart-drawing-gradient';
@@ -197,6 +198,13 @@ function customOutline(shape: PptxSmartArtDrawingShape): { d: string; open: bool
 	return d ? { d, open: isSmartArtConnectorLine(shape) } : undefined;
 }
 
+/** Measures a label in the font it names; `undefined` for a font without known widths. */
+function labelWidthEm({ fontFamily, fontWeight, fontStyle }: PptxSmartArtDrawingShape) {
+	// The measured advances are those of the upright faces.
+	if (!fontFamily || fontStyle === 'italic') return undefined;
+	return (line: string) => designTextWidthEm(line, fontFamily, Number(fontWeight ?? 400) >= 600);
+}
+
 /** Which primitive paints this shape's body, from its preset type. */
 function resolveShapeKind(shape: PptxSmartArtDrawingShape, hasImage: boolean): RenderedShapeKind {
 	if (hasImage) {
@@ -323,6 +331,7 @@ export function projectDrawingShapes(
 						centerY: textCenterY,
 						lineHeight,
 						lineHeightRatio,
+						widthEm: frame.authored ? labelWidthEm(shape) : undefined,
 					})
 				: [],
 			...(frame.authored && shape.textFrameRotation

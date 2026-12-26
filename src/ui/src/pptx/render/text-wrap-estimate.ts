@@ -92,6 +92,8 @@ export interface EstimatedWrapOptions {
 	 * the vertical gap preserved; a label centred in a shape does not.
 	 */
 	keepBlankLines?: boolean;
+	/** The real width of a line in em, where the font is known; `undefined` leaves it estimated. */
+	widthEm?: (line: string) => number | undefined;
 }
 
 /**
@@ -121,6 +123,10 @@ export function wrapTextByEstimatedWidth(
 		return [];
 	}
 
+	const widthOf = (line: string): number => {
+		const em = options.widthEm?.(line);
+		return em === undefined ? estimatedTextWidth(Array.from(line), fontSize) : em * fontSize;
+	};
 	const lines: string[] = [];
 	for (const paragraph of text.split(/\r?\n/u)) {
 		if (paragraph.trim().length === 0) {
@@ -140,7 +146,7 @@ export function wrapTextByEstimatedWidth(
 
 			const separator = pendingWhitespace && current.length > 0 ? ' ' : '';
 			const candidate = `${current}${separator}${unit}`;
-			if (current.length === 0 || estimatedTextWidth(Array.from(candidate), fontSize) <= maxWidth) {
+			if (current.length === 0 || widthOf(candidate) <= maxWidth) {
 				current = candidate;
 				pendingWhitespace = false;
 				continue;
