@@ -601,10 +601,14 @@ Recovery, export, conversion copies and direct `saveBytes` or `download` calls d
 save events. Closing a browser tab or replacing a document through the embedding API
 does not run a close handler.
 
-In the spreadsheet editor every save, export, recovery copy and `save()`, `saveBytes()` or
-`download()` call waits for a macro that runs, in this workbook or in a linked one, so no file holds
-half of what a macro does. That includes a macro that waits for an answer to its message box. **File >
-Close** waits too. Replacing the workbook ends the macro, and a save that waited stores nothing.
+In every editor, whatever writes the document waits for a macro that runs, so no file holds half of
+what a macro does: **File > Save** and **Save As**, a copy in the document's own format, AutoSave and
+recovery copies, the version that live changes store, and what a host asks for (`save()`,
+`saveBytes()`, `getContent()`, `getSaveSnapshot()`, `saveDrawing()`). In a workbook that includes a
+macro of a linked one. The wait also lasts while the macro waits for an answer to its message box.
+Replacing the document ends the macro, and a save that waited fails and stores nothing. In the
+spreadsheet editor **File > Close** waits too; the other editors ask about unsaved changes, and closing
+ends the macro. PDF files, pictures and prints are made from the document as it is.
 One macro runs at a time: another one does not start meanwhile, while event handlers still run within
 the macro that caused them.
 
