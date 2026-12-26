@@ -216,12 +216,13 @@ export function startDesignerSession(host: DesignerHost, close: () => void): Des
 	/** Finds the ideas of `run`, ours first and then those of the host's provider. */
 	const find = async (run: Run, view: DesignerView, signal: AbortSignal): Promise<void> => {
 		if (run.isComplete) return drawPreviews(run, view, signal);
-		const { slide, canvasSize, themeColorMap, slideCount } = view;
+		const { slide, templates, canvasSize, themeColorMap, slideCount } = view;
 		const { provider, hasOnlyProviderIdeas } = host.options() ?? {};
 		const sizes = await readPictureSizes(run.base, signal);
 		if (signal.aborted) return;
 		const input: DesignInput = {
 			slide: { ...slide, elements: [...run.base] },
+			templateElements: templates,
 			...canvasSize,
 			themeColorMap,
 			pictureSize: ({ id }) => sizes.get(id),

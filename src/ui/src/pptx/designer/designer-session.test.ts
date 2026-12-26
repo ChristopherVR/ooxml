@@ -113,6 +113,35 @@ it('applies a pick, replaces it by the next and knows the slide again after an u
 	expect(apply).toHaveBeenCalledTimes(2);
 });
 
+it('puts no text on a shape that only the layout draws', async () => {
+	const edge = {
+		type: 'shape',
+		id: 'layout-edge',
+		x: 0,
+		y: 0,
+		width: 95,
+		height: 720,
+		shapeStyle: { fillColor: '#101010' },
+	} as PptxElement;
+	view = { ...view, templates: [edge] };
+	const own = new Set(view.slide!.elements.map(({ id }) => id));
+	start();
+	await settled();
+	expect(ideas().length).toBeGreaterThan(0);
+	for (let index = 0; index < ideas().length; index += 1) {
+		ideas()[index]!.click();
+		const { elements } = view.slide!;
+		const areas = elements.filter(({ id }) => !own.has(id));
+		for (const element of elements.filter(({ id }) => own.has(id))) {
+			const isOnArea = areas.some(
+				(area) => area.x <= element.x && area.x + area.width >= element.x + element.width,
+			);
+			if (!isOnArea) expect(element.x).toBeGreaterThanOrEqual(edge.width);
+		}
+	}
+	expect(apply).toHaveBeenCalledTimes(ideas().length);
+});
+
 it('keeps what is on offer during an edit, and applies a pick made meanwhile to the new text', async () => {
 	start();
 	await vi.waitFor(() => expect(ideas().length).toBeGreaterThan(1));
