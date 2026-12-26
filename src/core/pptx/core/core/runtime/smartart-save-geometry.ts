@@ -32,12 +32,15 @@ export function resolveSmartArtSaveLayout(data: PptxSmartArtData): SmartArtSaveL
 	};
 }
 
-/** Update the document point so its layout identity matches layoutN.xml. */
+/**
+ * Update the document point so its layout identity matches layoutN.xml. Returns whether the part
+ * held another layout until now.
+ */
 export function applySmartArtLayoutIdentity(
 	dataModel: XmlObject,
 	layout: SmartArtSaveLayout,
 	localName: (key: string) => string,
-): void {
+): boolean {
 	const pointListKey = Object.keys(dataModel).find((key) => localName(key) === 'ptLst');
 	const pointList = pointListKey ? (dataModel[pointListKey] as XmlObject) : undefined;
 	const pointKey = pointList
@@ -46,14 +49,17 @@ export function applySmartArtLayoutIdentity(
 	const points = pointKey && pointList ? ensureObjects(pointList[pointKey]) : [];
 	const docPoint = points.find((point) => String(point['@_type'] || '') === 'doc');
 	if (!docPoint) {
-		return;
+		return false;
 	}
 	const propertySetKey = Object.keys(docPoint).find((key) => localName(key) === 'prSet');
 	const propertySet = propertySetKey ? (docPoint[propertySetKey] as XmlObject) : undefined;
-	if (propertySet) {
-		propertySet['@_loTypeId'] = layout.uniqueId;
-		propertySet['@_loCatId'] = layout.category;
+	if (!propertySet) {
+		return false;
 	}
+	const switched = propertySet['@_loTypeId'] !== layout.uniqueId;
+	propertySet['@_loTypeId'] = layout.uniqueId;
+	propertySet['@_loCatId'] = layout.category;
+	return switched;
 }
 
 function ensureObjects(value: unknown): XmlObject[] {

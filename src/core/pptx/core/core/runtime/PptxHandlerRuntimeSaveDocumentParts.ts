@@ -100,6 +100,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			restoreSmartArtTransitions,
 			synthesizeNewSmartArtStructuralPoints,
 			withoutDeletedDiagramNodes,
+			withoutDiagramPresentation,
 			writeDiagramDirection,
 		} = await import('./smartart-save-merge');
 
@@ -129,6 +130,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			}
 
 			const dataPartPath = this.resolveImagePath(slidePath, dataTarget);
+			const relsPathOf = (path: string) => path.replace(/([^/]+)$/, '_rels/$1.rels');
 			const existingXml = await this.zip.file(dataPartPath)?.async('string');
 			if (!existingXml) {
 				continue;
@@ -147,7 +149,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				}
 				// The direction the part holds now, read as the loader reads it, so an unchanged
 				// direction leaves the part's markup alone.
-				const savedDirection = parseSmartArtPresLayoutVars(dataModel)?.direction;
+				let savedDirection = parseSmartArtPresLayoutVars(dataModel)?.direction;
 
 				// Resolve both lists up front: grafting structural scaffolding for a
 				// brand-new node (see below) needs the point AND connection lists
@@ -240,11 +242,11 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				const saveLayout = smartArtData.layoutDirty
 					? resolveSmartArtSaveLayout(smartArtData)
 					: undefined;
-				if (saveLayout) {
+				const switched =
+					saveLayout !== undefined &&
 					applySmartArtLayoutIdentity(dataModel, saveLayout, (key) =>
 						this.compatibilityService.getXmlLocalName(key),
 					);
-				}
 				applySmartArtDefinitionIdentity(dataModel, smartArtData, (key) =>
 					this.compatibilityService.getXmlLocalName(key),
 				);
@@ -256,6 +258,11 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				);
 
 				let dataXml = this.builder.build(parsed);
+				if (switched) {
+					// The earlier layout's points go, and with them the direction its root held.
+					dataXml = withoutDiagramPresentation(dataXml);
+					savedDirection = undefined;
+				}
 				// SmartArt Design > Right to Left: the root presentation point's dgm:dir.
 				const direction = smartArtData.presLayoutVars?.direction;
 				if (direction && direction !== savedDirection) {
@@ -277,7 +284,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					existingXml,
 					withDiagramPictureSources(dataXml, smartArtData.pictureLayoutSource),
 				);
-				const pictureDataRelsPath = dataPartPath.replace(/([^/]+)$/, '_rels/$1.rels');
+				const pictureDataRelsPath = relsPathOf(dataPartPath);
 				const pictureDataRels = diagramPictureRelationships(
 					dataPartPath,
 					smartArtData.pictureLayoutSource,
@@ -339,6 +346,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 								drawingShapes,
 								smartArtData.nodes,
 								this.saveModelId,
+								undefined,
+								existingXml,
 							);
 							drawingXml = buildFabricatedDrawingXml(drawingShapes, bound.ids, (style) =>
 								this.createRunPropertiesFromTextStyle(style),
@@ -346,7 +355,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 							if (drawingXml) this.zip.file(dataPartPath, bound.dataXml);
 						}
 						if (drawingXml) this.zip.file(drawingPath, drawingXml);
-						const relsPath = drawingPath.replace(/([^/]+)$/, '_rels/$1.rels');
+						const relsPath = relsPathOf(drawingPath);
 						const rels = diagramPictureRelationships(
 							drawingPath,
 							pictureSource,

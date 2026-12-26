@@ -35,7 +35,55 @@ describe('withShapePresentations', () => {
 		expect(bound.dataXml).toContain(
 			'<dgm:pt modelId="new-2" type="pres"><dgm:prSet presAssocID="a"',
 		);
-		expect(bound.dataXml).not.toContain('destId="new-2"');
+		expect(bound.dataXml).not.toMatch(/type="presOf"[^>]*destId="new-2"/u);
+	});
+
+	/** `saved` as PowerPoint writes it: a root point with settings that holds the points of `a`. */
+	const placed = saved
+		.replace(
+			'</dgm:ptLst>',
+			'<dgm:pt modelId="top" type="pres"><dgm:prSet presAssocID="doc" presName="hierChild1"><dgm:presLayoutVars><dgm:dir val="rev"/></dgm:presLayoutVars></dgm:prSet></dgm:pt></dgm:ptLst>',
+		)
+		.replace(
+			'</dgm:cxnLst>',
+			'<dgm:cxn modelId="p1" type="presParOf" srcId="top" destId="root" srcOrd="0"/><dgm:cxn modelId="p2" type="presParOf" srcId="root" destId="back" srcOrd="0"/><dgm:cxn modelId="p3" type="presParOf" srcId="root" destId="text" srcOrd="1"/><dgm:cxn modelId="p4" type="presOf" srcId="b" destId="text" srcOrd="0"/></dgm:cxnLst>',
+		);
+	const text = { id: 's', pointId: 'a', role: 'text', nodeId: 'a' };
+
+	it('puts a new point in the tree, under a root that makes PowerPoint build the tree anew', () => {
+		const shapes = [text, { id: 'n', pointId: 'b', role: 'background', styleLabel: 'node0' }];
+		const { dataXml, ids: bound } = withShapePresentations(placed, shapes, ids());
+		const standIn =
+			/modelId="([^"]+)" type="pres"><dgm:prSet presAssocID="doc" presName="relayout"/u;
+		const root = standIn.exec(dataXml)![1]!;
+		expect(dataXml).toContain(`type="presParOf" srcId="${root}" destId="root" srcOrd="0"`);
+		expect(dataXml).toContain(`type="presParOf" srcId="${root}" destId="${bound[1]}" srcOrd="1"`);
+		// The layout's own root keeps the direction, and nothing hangs under it.
+		expect(dataXml).toContain('presName="hierChild1"><dgm:presLayoutVars><dgm:dir val="rev"/>');
+		expect(dataXml).not.toContain('srcId="top"');
+		// The next save finds the root it made.
+		const again = withShapePresentations(dataXml, shapes, ids(), [], true);
+		expect(again).toEqual({ dataXml, ids: bound });
+	});
+
+	it('lets the tree be built anew when the nodes moved, and only then', () => {
+		expect(withShapePresentations(placed, [text], ids()).dataXml).not.toContain('relayout');
+		expect(withShapePresentations(placed, [text], ids(), [], true).dataXml).toContain('relayout');
+	});
+
+	it('takes the words of a node that moved away off the point, and ties those it shows to it', () => {
+		// `b` was under `a` when its words were shown there; it is beside it now.
+		const { dataXml } = withShapePresentations(placed, [text], ids());
+		expect(dataXml).not.toContain('type="presOf" srcId="b"');
+		const child = placed.replace('srcId="doc" destId="b"', 'srcId="a" destId="b"');
+		expect(withShapePresentations(child, [text], ids()).dataXml).toContain(
+			'type="presOf" srcId="b" destId="text"',
+		);
+		const tile = { id: 't', pointId: 'doc', role: 'tile1', textOf: 'b', styleLabel: 'node1' };
+		const tiled = withShapePresentations(placed, [tile], ids());
+		expect(tiled.dataXml).toMatch(
+			new RegExp(`type="presOf" srcId="b" destId="${tiled.ids[0]}"`, 'u'),
+		);
 	});
 
 	it('takes over the point another layout left, and never one of a container', () => {

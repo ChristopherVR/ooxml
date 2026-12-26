@@ -28,7 +28,7 @@ import {
 	type XmlDocument,
 	type XmlElement,
 } from '../../xml/index';
-import { removeDiagramPoints } from './remove-points';
+import { removeDiagramPoints, removeDiagramPresentation } from './remove-points';
 
 const DGM = NS.dgm;
 const A = NS.a;
@@ -72,11 +72,7 @@ function switchLayout(
 		prSet.setAttribute('loTypeId', layout.uniqueId);
 		if (layout.category) prSet.setAttribute('loCatId', layout.category);
 	}
-	for (const pt of elements(ptLst)) if (pointType(pt) === 'pres') ptLst.removeChild(pt);
-	for (const cxn of elements(cxnLst)) {
-		const type = cxn.getAttribute('type');
-		if (type === 'presOf' || type === 'presParOf') cxnLst.removeChild(cxn);
-	}
+	removeDiagramPresentation(ptLst, cxnLst);
 }
 
 const child = (parent: XmlElement, local: string, ns: string = DGM): XmlElement | undefined =>

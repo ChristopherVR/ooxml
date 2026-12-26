@@ -12,6 +12,20 @@ const attribute = (element: XmlElement, name: string): string => element.getAttr
 const named = (list: XmlElement, name: string): XmlElement[] =>
 	elements(list).filter((item) => item.localName === name && item.namespaceURI === NS.dgm);
 
+const isPresentationEdge = (edge: XmlElement): boolean =>
+	['presOf', 'presParOf'].includes(attribute(edge, 'type'));
+
+/** The points a connection of a kind this module does not know refers to. */
+function foreignEnds(edges: readonly XmlElement[]): Set<string> {
+	return new Set(
+		edges
+			.filter(
+				(edge) => !isPresentationEdge(edge) && (attribute(edge, 'type') || 'parOf') !== 'parOf',
+			)
+			.flatMap((edge) => [attribute(edge, 'srcId'), attribute(edge, 'destId')]),
+	);
+}
+
 /** Removes the content points `removed` names from the lists of a data model. */
 export function removeDiagramPoints(
 	ptLst: XmlElement,
@@ -35,13 +49,10 @@ export function removeDiagramPoints(
 	}
 	// What an edge that stays still names is not the removed node's alone.
 	const used = new Set<string>();
-	const foreign = new Set<string>();
-	for (const edge of edges()) {
+	const foreign = foreignEnds(edges());
+	for (const edge of edges())
 		if (typeOf(edge) === 'parOf')
 			for (const name of ['parTransId', 'sibTransId']) used.add(attribute(edge, name));
-		else if (!['presOf', 'presParOf'].includes(typeOf(edge)))
-			for (const name of ['srcId', 'destId']) foreign.add(attribute(edge, name));
-	}
 	for (const point of points) {
 		const id = attribute(point, 'modelId');
 		if (
@@ -90,8 +101,33 @@ export function removeDiagramPoints(
 }
 
 /**
+ * Removes every presentation point and its connections: they were made for the layout nodes of a
+ * layout the diagram no longer has. PowerPoint does not use a saved drawing while the data part
+ * still holds them, and lays the diagram out itself; Word and PowerPoint make their own.
+ */
+export function removeDiagramPresentation(ptLst: XmlElement, cxnLst: XmlElement): void {
+	const edges = named(cxnLst, 'cxn');
+	const foreign = foreignEnds(edges);
+	for (const point of named(ptLst, 'pt'))
+		if (attribute(point, 'type') === 'pres' && !foreign.has(attribute(point, 'modelId')))
+			ptLst.removeChild(point);
+	for (const edge of edges) if (isPresentationEdge(edge)) cxnLst.removeChild(edge);
+}
+
+/** The data part without its presentation points ({@link removeDiagramPresentation}). */
+export function withoutDiagramPresentation(dataXml: string): string {
+	const doc = parseXml(dataXml, { label: 'diagram data' });
+	const ptLst = first(doc.documentElement, 'ptLst', NS.dgm);
+	const cxnLst = first(doc.documentElement, 'cxnLst', NS.dgm);
+	if (!ptLst || !cxnLst) return dataXml;
+	removeDiagramPresentation(ptLst, cxnLst);
+	return buildXml(doc);
+}
+
+/**
  * The data part without the content points that are not in `kept`, and without what belonged only to
- * them. The same string when every content point stays.
+ * them. The same string when every content point stays. `kept` holds ids without the spaces a file
+ * may have around them, as the readers do.
  */
 export function withoutDeletedDiagramNodes(dataXml: string, kept: ReadonlySet<string>): string {
 	const doc = parseXml(dataXml, { label: 'diagram data' });
@@ -102,7 +138,7 @@ export function withoutDeletedDiagramNodes(dataXml: string, kept: ReadonlySet<st
 		named(ptLst, 'pt')
 			.filter((point) => CONTENT_TYPES.has(attribute(point, 'type')))
 			.map((point) => attribute(point, 'modelId'))
-			.filter((id) => id && !kept.has(id)),
+			.filter((id) => id.trim() && !kept.has(id.trim())),
 	);
 	if (removed.size === 0) return dataXml;
 	removeDiagramPoints(ptLst, cxnLst, removed);

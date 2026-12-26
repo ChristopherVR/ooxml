@@ -2,7 +2,10 @@
  * What writes an edited diagram back into the parts it came from. Only a save of a deck with a
  * diagram needs it, so the runtime loads it then and an opened deck does not pay for it.
  */
-export { withoutDeletedDiagramNodes } from '../../../../diagram/write/remove-points';
+export {
+	withoutDeletedDiagramNodes,
+	withoutDiagramPresentation,
+} from '../../../../diagram/write/remove-points';
 export { writeDiagramDirection } from '../../../../diagram/write/direction';
 export { applySmartArtColorTransform } from './smartart-colors-builder';
 export { mergeSmartArtConnectionXml } from './smartart-connection-merge';

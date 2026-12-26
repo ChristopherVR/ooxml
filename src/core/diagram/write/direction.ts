@@ -22,6 +22,7 @@ import {
 	type XmlDocument,
 	type XmlElement,
 } from '../../xml/index';
+import { STAND_IN_ROOT } from './presentation-tree';
 
 const DGM = NS.dgm;
 
@@ -82,8 +83,13 @@ function rootPresentationPoint(
 	const ofDocument = presentation.filter(
 		(pt) => child(pt, 'prSet')?.getAttribute('presAssocID') === docId,
 	);
+	// A stand-in root is not the layout's: PowerPoint drops it, and what it says.
+	const own = ofDocument.filter(
+		(pt) => child(pt, 'prSet')?.getAttribute('presName') !== STAND_IN_ROOT,
+	);
 	const existing =
-		ofDocument.find((pt) => !placed.has(pt.getAttribute('modelId') ?? '')) ?? ofDocument[0];
+		own.find((pt) => !placed.has(pt.getAttribute('modelId') ?? '')) ??
+		(own.length === ofDocument.length ? own[0] : undefined);
 	if (existing) return existing;
 
 	const createModelId = options.createModelId ?? createOfficeGuid;

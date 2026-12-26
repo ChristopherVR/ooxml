@@ -35,6 +35,19 @@ describe('writeDiagramDirection', () => {
 		expect(norm).not.toContain('val="rev"');
 	});
 
+	it('never writes to a stand-in root, which PowerPoint drops', () => {
+		const standIn =
+			'<dgm:pt modelId="{S}" type="pres"><dgm:prSet presAssocID="{D}" presName="relayout"/><dgm:spPr/></dgm:pt>';
+		const own =
+			'<dgm:pt modelId="{R}" type="pres"><dgm:prSet presAssocID="{D}" presName="diagram"/><dgm:spPr/></dgm:pt>';
+		for (const points of [standIn, standIn + own]) {
+			const out = writeDiagramDirection(data(`${DOC}${points}`), 'rev', { createModelId: ids });
+			expect(out).toMatch(/presName="diagram"[^>]*><dgm:presLayoutVars><dgm:dir val="rev"/u);
+			expect(out).toContain('presName="relayout"/>');
+			expect(out.match(/presName="diagram"/gu)).toHaveLength(1);
+		}
+	});
+
 	it('creates presLayoutVars ahead of the point style when the root point has none', () => {
 		const root =
 			'<dgm:pt modelId="{R}" type="pres"><dgm:prSet presAssocID="{D}" presName="diagram"><dgm:style/></dgm:prSet><dgm:spPr/></dgm:pt>';

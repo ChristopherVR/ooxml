@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { withoutDeletedDiagramNodes } from './remove-points';
+import { withoutDeletedDiagramNodes, withoutDiagramPresentation } from './remove-points';
 
 const pt = (id: string, type = '', owner = '') =>
 	`<dgm:pt modelId="${id}"${type && ` type="${type}"`}>${owner && `<dgm:prSet presAssocID="${owner}"/>`}</dgm:pt>`;
@@ -38,6 +38,11 @@ describe('withoutDeletedDiagramNodes', () => {
 		expect(withoutDeletedDiagramNodes(xml, new Set(['a', 'b']))).toBe(xml);
 	});
 
+	it('finds a node whose id has spaces around it, as the readers do', () => {
+		const xml = model().replaceAll('"b"', '" b "');
+		expect(withoutDeletedDiagramNodes(xml, new Set(['a', 'b']))).toBe(xml);
+	});
+
 	it('takes the points and edges of the node, and keeps those of its child', () => {
 		const xml = withoutDeletedDiagramNodes(model(), new Set(['b']));
 		// `cb` still names `a`: the caller hangs `b` under its new parent.
@@ -57,6 +62,21 @@ describe('withoutDeletedDiagramNodes', () => {
 		expect(ids(xml)).toEqual(expect.arrayContaining(['odd', 'aText', 'u', 'ap', 'aLine']));
 		expect(ids(xml)).not.toContain('a');
 		expect(ids(xml)).not.toContain('as');
+		expect(ids(xml)).not.toContain('aRoot');
+	});
+});
+
+describe('withoutDiagramPresentation', () => {
+	it('drops the points and edges of a layout, and keeps the nodes and their transitions', () => {
+		const xml = withoutDiagramPresentation(model());
+		expect(ids(xml)).toEqual(['doc', 'a', 'ap', 'as', 'b', 'bp', 'ca', 'cb']);
+	});
+
+	it('keeps a point an unknown connection names', () => {
+		const xml = withoutDiagramPresentation(
+			model(pt('odd', 'future'), cxn('u', 'unknownRelationship', 'odd', 'aText')),
+		);
+		expect(ids(xml)).toEqual(expect.arrayContaining(['odd', 'aText', 'u']));
 		expect(ids(xml)).not.toContain('aRoot');
 	});
 });

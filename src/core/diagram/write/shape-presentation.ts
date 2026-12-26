@@ -20,6 +20,11 @@ export interface ShapePresentation {
 	role?: string | undefined;
 	/** The node whose text it shows, or that it belongs to when the layout names no point. */
 	nodeId?: string | undefined;
+	/**
+	 * The node whose text it shows, which can be another than the point it was laid out for: a tile
+	 * laid out for the document. PowerPoint uses no drawing that has text on a point presenting none.
+	 */
+	textOf?: string | undefined;
 	styleLabel?: string | undefined;
 }
 
@@ -29,13 +34,15 @@ const TRANSITION = /^(?<node>.*)#(?<kind>parTrans|sibTrans)$/u;
  * Finds or adds the presentation point of each shape; `ids` follows the order of `shapes` and holds
  * no id twice, nor one of `taken` (the points of the drawing's connector lines). A shape of no node
  * is the arrow that follows the node at its position, as a process or cycle draws them. A point an
- * earlier layout left for the same data point is taken over under the new layout node's name.
+ * earlier layout left for the same data point is taken over under the new layout node's name. With
+ * `restructured` (the nodes moved since the tree was made) PowerPoint is told to make it anew.
  */
 export function withShapePresentations(
 	dataXml: string,
 	shapes: readonly ShapePresentation[],
 	createModelId: () => string,
 	taken: readonly (string | undefined)[] = [],
+	restructured = false,
 ): { dataXml: string; ids: (string | undefined)[] } {
 	if (shapes.length === 0) return { dataXml, ids: [] };
 	const tree = readPresentationTree(dataXml);
@@ -44,8 +51,11 @@ export function withShapePresentations(
 	const ids: (string | undefined)[] = shapes.map(() => undefined);
 	const byId = new Map(tree.presentations.map((point) => [point.id, point]));
 	const byOwner = new Map<string, PresentationPoint[]>();
-	for (const point of tree.presentations)
-		byOwner.set(point.owner, [...(byOwner.get(point.owner) ?? []), point]);
+	for (const point of tree.presentations) {
+		const owned = byOwner.get(point.owner);
+		if (owned) owned.push(point);
+		else byOwner.set(point.owner, [point]);
+	}
 
 	const pointOf = (id: string | undefined): string | undefined => {
 		if (!id) return undefined;
@@ -73,10 +83,12 @@ export function withShapePresentations(
 		};
 	});
 
+	let changed = false;
 	const claim = (index: number, point: PresentationPoint | undefined): boolean => {
 		if (!point || claimed.has(point.id)) return false;
 		claimed.add(point.id);
 		ids[index] = point.id;
+		if (tree.release(point.id)) changed = true;
 		return true;
 	};
 	const free = (index: number, accept: (point: PresentationPoint) => boolean) =>
@@ -95,7 +107,6 @@ export function withShapePresentations(
 				free(index, (point) => point.role === role),
 			);
 	});
-	let changed = false;
 	const takeOver = (index: number, point: PresentationPoint | undefined) => {
 		if (!claim(index, point)) return;
 		const { owner, role, styleLabel } = wanted[index]!;
@@ -154,5 +165,11 @@ export function withShapePresentations(
 			createModelId,
 		);
 	}
+	shapes.forEach(({ textOf }, index) => {
+		const id = ids[index];
+		if (id && textOf && tree.transitions.has(textOf) && tree.present(textOf, id, createModelId))
+			changed = true;
+	});
+	if (restructured && tree.restart(createModelId)) changed = true;
 	return { dataXml: changed ? buildXml(tree.doc) : dataXml, ids };
 }
