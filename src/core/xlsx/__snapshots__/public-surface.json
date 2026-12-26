@@ -303,6 +303,7 @@
 	"layoutRemoteSelections",
 	"legacyPasswordHash",
 	"lineHeightPoints",
+	"linkedMacroOf",
 	"listValidationOptions",
 	"loadHintedAdvances",
 	"loadXlsx",
