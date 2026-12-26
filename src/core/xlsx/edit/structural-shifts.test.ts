@@ -255,13 +255,8 @@ describe('sort states follow row and column inserts and deletes (Excel)', () => 
 });
 
 describe('bandShiftAllowed and bandShiftUnmerges', () => {
-	// Known gap: with active criteria, Shift Up over rows that run past the filter's last row also
-	// removes the filter's rows (saved as B2:D4 and B2:D2). The recording has no cells to show what
-	// else moved, so the two cases are left out.
-	const pastTheEnd = (c: BandCase): boolean =>
-		c.kind === 'autofilter-criteria' && c.verb === 'delete-up' && /^tall-/.test(c.band);
-	// Every other Insert and Delete Cells band on a sheet with an AutoFilter, with and without criteria.
-	it.each(fixture.band.filter((c) => c.kind.startsWith('autofilter') && !pastTheEnd(c)))(
+	// Every Insert and Delete Cells band on a sheet with an AutoFilter, with and without criteria.
+	it.each(fixture.band.filter((c) => c.kind.startsWith('autofilter')))(
 		'$kind: $verb $band ($bandRange) is carried out or refused as in Excel',
 		async (c) => {
 			const wb = createWorkbook({ sheets: ['S'] });

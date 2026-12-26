@@ -40,8 +40,10 @@ interface RowDeleteSpan {
 const MAX_FILTER_DELETE_SPANS = 128;
 
 /**
- * An active worksheet filter can turn a partial-width Shift Up into a whole-row delete,
- * including outside the filtered columns. The header and body have separate visibility rules.
+ * With active criteria in the worksheet filter Excel turns every Shift Up of the sheet into a
+ * delete of whole rows, also beside, below and above the filter: the visible rows of the selection,
+ * or all of them when none is visible (`excel-filter-shift-up.json`). Above the header it refuses
+ * a selection that covers only some of the filter's columns, which the ordinary shift does too.
  */
 function filteredUpDeleteSpans(
 	sheet: Worksheet,
@@ -53,12 +55,7 @@ function filteredUpDeleteSpans(
 	const { row: first } = range.start;
 	const { row: last } = range.end;
 	const header = filter.range.start.row;
-	const cutsHeader = first <= header && header <= last;
-	const insideBody = header < first && last <= filter.range.end.row;
-	if (
-		(!cutsHeader && !insideBody) ||
-		(cutsHeader && first !== last && sheet.rowInfo.get(header)?.hidden)
-	)
+	if (first <= header && header <= last && first !== last && sheet.rowInfo.get(header)?.hidden)
 		return undefined;
 	const overlaps = (target: CellRange) => target.start.row <= last && target.end.row >= first;
 	if (
@@ -66,17 +63,14 @@ function filteredUpDeleteSpans(
 		pivotRegions(sheet).some((pivot) => overlaps(pivot.location))
 	)
 		return undefined;
-	if (first === last) return [{ at: first, count: 1 }];
+	const { shift, band } = bandOf(range, direction);
+	if (last < header && refusesFilterShift(sheet, shift, band)) return undefined;
 
 	const hidden: number[] = [];
-	for (const [row, info] of sheet.rowInfo) {
-		if (row < first || row > last || !info.hidden) continue;
-		if (insideBody && (!info.filteredOut || info.manuallyHidden)) return undefined;
-		hidden.push(row);
-	}
-	// A fully hidden body selection is not the same as a mixed visible selection.
-	if (insideBody && hidden.length === last - first + 1) return undefined;
-	return visibleRowSpans(first, last, hidden);
+	for (const [row, info] of sheet.rowInfo)
+		if (row >= first && row <= last && info.hidden) hidden.push(row);
+	const none = hidden.length === last - first + 1;
+	return visibleRowSpans(first, last, none ? [] : hidden);
 }
 
 function visibleRowSpans(first: number, last: number, hidden: number[]): RowDeleteSpan[] {

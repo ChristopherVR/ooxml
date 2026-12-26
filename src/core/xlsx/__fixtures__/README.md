@@ -84,3 +84,10 @@ one sheet per value, custom-list and left-to-right sort and per filter criterion
 mixed values, with the row orders and visible rows in the JSON, which also holds the panes Freeze
 Panes makes in a scrolled window, how inserts and deletes move them, and the RGB of 240 tinted theme
 colours. `xlsx/edit/behaviour-excel.test.ts` uses them.
+
+## excel-filter-shift-up.json
+
+Recorded from Excel 16.0 build 20625 (generator: `scripts/office/xlsx/record-xlsx-filter-shift-up.ps1`):
+162 deletes with Shift Cells Up on a sheet with active filter criteria, with the rows that moved, the
+rows that stayed hidden and the filter range Excel saved. `xlsx/edit/filter-shift-up-excel.test.ts`
+uses it.
