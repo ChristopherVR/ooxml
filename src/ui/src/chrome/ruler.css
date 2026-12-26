@@ -62,9 +62,9 @@ canvas {
 	z-index: 1;
 	top: 0;
 	bottom: 0;
-	width: 6px;
+	width: var(--office-space-1-5);
 	height: auto;
-	margin-left: -3px;
+	margin-left: calc(var(--office-space-1-5) / -2);
 	border: 0;
 }
 .marker.margin-edge::after {
@@ -76,8 +76,8 @@ canvas {
 	left: 0;
 	right: 0;
 	width: auto;
-	height: 6px;
-	margin-top: -3px;
+	height: var(--office-space-1-5);
+	margin-top: calc(var(--office-space-1-5) / -2);
 	margin-left: 0;
 	cursor: ns-resize;
 }
@@ -97,12 +97,12 @@ canvas {
 }
 .marker.tab {
 	bottom: var(--office-space-px);
-	width: 5px;
-	height: 6px;
-	margin-left: -1px;
+	width: calc(var(--office-space-1) + var(--office-space-px));
+	height: var(--office-space-1-5);
+	margin-left: calc(var(--office-space-px) * -1);
 	border: 0;
-	border-left: 2px solid var(--office-foreground, currentColor);
-	border-bottom: 2px solid var(--office-foreground, currentColor);
+	border-left: var(--office-space-0) solid var(--office-foreground);
+	border-bottom: var(--office-space-0) solid var(--office-foreground);
 	box-sizing: border-box;
 }
 :host([orientation='vertical']) .marker {

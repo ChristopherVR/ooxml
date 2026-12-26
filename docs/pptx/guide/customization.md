@@ -1090,6 +1090,7 @@ Format Painter uses `home.clipboard.formatPainter`. SmartArt Format retains
 | `slideShow.present`                 | Present                      |
 | `slideShow.setUp`                   | Set Up                       |
 | `slideShow.captions`                | Captions & Subtitles         |
+| `slideShow.options`                 | Show Options                 |
 | `record.camera`                     | Camera                       |
 | `record.record`                     | Record                       |
 | `record.manage`                     | Manage                       |
@@ -1327,6 +1328,9 @@ Format Painter uses `home.clipboard.formatPainter`. SmartArt Format retains
 | `slideShow.setUp.rehearseWithCoach`               | Rehearse with Coach                                                           |
 | `slideShow.captions.subtitles`                    | Always Use Subtitles                                                          |
 | `slideShow.captions.subtitleSettings`             | Subtitle Settings                                                             |
+| `slideShow.options.playNarrations`                | Play Narrations                                                               |
+| `slideShow.options.useTimings`                    | Use Timings                                                                   |
+| `slideShow.options.showMediaControls`             | Show Media Controls                                                           |
 | `record.camera.cameo`                             | Cameo                                                                         |
 | `record.record.fromBeginning`                     | From Beginning                                                                |
 | `record.record.fromCurrent`                       | From Current Slide                                                            |

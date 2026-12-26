@@ -4407,6 +4407,10 @@
 					"members": [
 						{
 							"kind": "field",
+							"name": "bands"
+						},
+						{
+							"kind": "field",
 							"name": "density",
 							"type": {
 								"text": "number"
