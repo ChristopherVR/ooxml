@@ -43,8 +43,13 @@ export function val(node: OmmlNode | undefined): string {
 }
 
 /** Escape angle brackets and ampersands for safe embedding in MathML. */
-export function escapeXml(text: string): string {
+export function escapeXmlText(text: string): string {
 	return text.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;');
+}
+
+/** Escape text for an attribute value in double quotes. */
+export function escapeXmlAttribute(text: string): string {
+	return escapeXmlText(text).replace(/"/gu, '&quot;');
 }
 
 /** Read an `m:t` text run value (object/string/number) as a string. */

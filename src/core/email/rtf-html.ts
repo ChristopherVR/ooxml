@@ -143,7 +143,7 @@ export function rtfRunCss(run: RtfRun): string {
 	return css.join(';');
 }
 
-const escape = (text: string) =>
+const escapeText = (text: string) =>
 	text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 const MAX_CELLS = 64;
@@ -168,7 +168,7 @@ export class RtfHtmlOut {
 			if (css) this.#inner.push(`<span style="${css}">`);
 			this.#css = css;
 		}
-		this.#inner.push(escape(text).replace(/\t/g, '&emsp;&emsp;').replace(/\n/g, '<br>'));
+		this.#inner.push(escapeText(text).replace(/\t/g, '&emsp;&emsp;').replace(/\n/g, '<br>'));
 	}
 	/** Markup made by the reader itself, such as a picture. */
 	markup(html: string): void {

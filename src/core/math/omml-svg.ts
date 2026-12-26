@@ -1,7 +1,7 @@
 /** Draws Office Math as SVG sized by the box model: the same numbers lay out and paint it. */
 import { round, type Prim } from './omml-box';
 import { layoutEquation } from './omml-box-layout';
-import { escapeXml } from './omml-mathml-helpers';
+import { escapeXmlAttribute, escapeXmlText } from './omml-mathml-helpers';
 import { parseOmml } from './omml-dom';
 import type { OmmlNode } from './omml-node';
 import type { MathTextFont } from './omml-text-font';
@@ -18,8 +18,6 @@ export interface EquationDrawing {
 	descentPx: number;
 }
 
-const escapeAttribute = (value: string): string => escapeXml(value).replace(/"/g, '&quot;');
-
 function primMarkup(prim: Prim): string {
 	switch (prim.kind) {
 		case 'text': {
@@ -27,7 +25,7 @@ function primMarkup(prim: Prim): string {
 				`font-size="${round(prim.size)}"`,
 				prim.italic ? 'font-style="italic"' : '',
 				prim.bold ? 'font-weight="bold"' : '',
-				prim.family ? `font-family="${escapeAttribute(prim.family)}"` : '',
+				prim.family ? `font-family="${escapeXmlAttribute(prim.family)}"` : '',
 				Array.from(prim.text).length > 1
 					? `textLength="${round(prim.fit)}" lengthAdjust="spacing"`
 					: '',
@@ -35,7 +33,7 @@ function primMarkup(prim: Prim): string {
 			const at = prim.stretch
 				? `transform="translate(${round(prim.x)} ${round(prim.y)}) scale(1 ${round(prim.stretch)})"`
 				: `x="${round(prim.x)}" y="${round(prim.y)}"`;
-			return `<text ${at} ${attrs.join(' ')}>${escapeXml(prim.text)}</text>`;
+			return `<text ${at} ${attrs.join(' ')}>${escapeXmlText(prim.text)}</text>`;
 		}
 		case 'line':
 			return `<line x1="${round(prim.x1)}" y1="${round(prim.y1)}" x2="${round(prim.x2)}" y2="${round(prim.y2)}" stroke="currentColor" stroke-width="${round(prim.width)}"/>`;
@@ -56,7 +54,7 @@ export function drawOmmlTree(
 	const { box, widthPx, heightPx, descentPx } = layoutEquation(root, sizePx, options);
 	if (!box.prims.length) return undefined;
 	const body = box.prims.map(primMarkup).join('');
-	const aria = label ? ` aria-label="${escapeAttribute(label)}"` : '';
+	const aria = label ? ` aria-label="${escapeXmlAttribute(label)}"` : '';
 	const svg =
 		`<svg xmlns="http://www.w3.org/2000/svg" width="${widthPx}" height="${heightPx}" viewBox="0 0 ${widthPx} ${heightPx}" role="img"${aria}>` +
 		`<g font-family="${FONT_FAMILY}" fill="currentColor" transform="translate(0 ${round(box.ascent)})">${body}</g></svg>`;

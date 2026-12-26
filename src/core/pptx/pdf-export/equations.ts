@@ -3,7 +3,7 @@
  * the PDF can write. Loaded on demand.
  */
 import { glyphEm } from '../../math/omml-box';
-import { escapeXml } from '../../math/omml-mathml-helpers';
+import { escapeXmlText } from '../../math/omml-mathml-helpers';
 import { resolvePdfTextFont } from '../../pdf/write/pdf-drawing-font';
 import type { PdfFontSet } from '../../pdf/write/pdf-embedded-font';
 import { unicodeToSymbolCode } from '../../text/symbol-fonts';
@@ -99,7 +99,7 @@ export function pdfEquationPainter(
 			const spans = pieces.map((piece) => {
 				const symbols = piece.symbols && ` data-pdf-symbol="${piece.symbols}"`;
 				const scale = piece.scale ? ` data-pdf-symbol-scale="${piece.scale}"` : '';
-				return `<tspan${symbols}${scale}>${escapeXml(piece.text)}</tspan>`;
+				return `<tspan${symbols}${scale}>${escapeXmlText(piece.text)}</tspan>`;
 			});
 			return `<text ${attributes}>${spans.join('')}</text>`;
 		});

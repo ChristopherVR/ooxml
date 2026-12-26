@@ -1,11 +1,9 @@
 /** Serializes the OMML object trees this package builds back to Office Math markup. */
-import { escapeXml } from './omml-mathml-helpers';
+import { escapeXmlAttribute, escapeXmlText } from './omml-mathml-helpers';
 import type { OmmlNode } from './omml-node';
 import { stripXmlOrderSuffix } from './omml-node';
 
 export const OMML_NAMESPACE = 'http://schemas.openxmlformats.org/officeDocument/2006/math';
-
-const escapeAttribute = (value: string) => escapeXml(value).replace(/"/g, '&quot;');
 
 /**
  * Every Office Math element lists its properties (`m:fPr`, `m:rPr`, ...) before its content, and a
@@ -36,7 +34,7 @@ function element(tag: string, value: unknown): string {
 	if (typeof value !== 'object') {
 		const text = String(value);
 		const space = tag === 'm:t' && /^\s|\s$/.test(text) ? ' xml:space="preserve"' : '';
-		return `<${tag}${space}>${escapeXml(text)}</${tag}>`;
+		return `<${tag}${space}>${escapeXmlText(text)}</${tag}>`;
 	}
 	const node = value as OmmlNode;
 	let attributes = '';
@@ -45,9 +43,9 @@ function element(tag: string, value: unknown): string {
 		if (key === '@_space' && tag === 'm:t') {
 			continue;
 		} else if (key.startsWith('@_')) {
-			attributes += ` ${attributePrefix(tag)}${key.slice(2)}="${escapeAttribute(String(node[key]))}"`;
+			attributes += ` ${attributePrefix(tag)}${key.slice(2)}="${escapeXmlAttribute(String(node[key]))}"`;
 		} else if (key === '#text') {
-			content += escapeXml(String(node[key]));
+			content += escapeXmlText(String(node[key]));
 		} else content += element(stripXmlOrderSuffix(key), node[key]);
 	}
 	if (tag === 'm:t' && /^\s|\s$/.test(content)) attributes += ' xml:space="preserve"';

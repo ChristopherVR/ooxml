@@ -4,7 +4,8 @@ import {
 	child,
 	val,
 	readText,
-	escapeXml,
+	escapeXmlAttribute,
+	escapeXmlText,
 	isNumeric,
 	isOperator,
 	ensureArray,
@@ -36,8 +37,8 @@ function normalRunFontStyle(node: OmmlNode): string {
 		if (typeof raw !== 'string') continue;
 		const family = raw.trim();
 		if (!family || /^cambria math$/iu.test(family)) continue;
-		const safe = family.replace(/["\\;{}<>]/g, '');
-		if (safe) return ` style="font-family: '${escapeXml(safe)}'"`;
+		const safe = family.replace(/["'\\;{}<>]/g, '');
+		if (safe) return ` style="font-family: '${escapeXmlAttribute(safe)}'"`;
 	}
 	return '';
 }
@@ -50,7 +51,7 @@ export function convertRun(node: OmmlNode): string {
 	}
 
 	// A hyphen-minus in math is the minus sign; MathML spaces it as a binary or prefix operator.
-	const escaped = escapeXml(text === '-' ? '\u2212' : text);
+	const escaped = escapeXmlText(text === '-' ? '\u2212' : text);
 	const rPr = child(node, 'm:rPr');
 	// `<m:nor/>` without a value is on, as Word writes it.
 	const norVal = val(child(rPr, 'm:nor'));
@@ -162,24 +163,24 @@ export function convertNary(node: OmmlNode, cc: ChildrenConverter): string {
 	let result: string;
 	if (showSub && showSup) {
 		if (limLocVal === 'undOvr') {
-			result = `<munderover><mo>${escapeXml(operatorChar)}</mo><mrow>${sub}</mrow><mrow>${sup}</mrow></munderover>`;
+			result = `<munderover><mo>${escapeXmlText(operatorChar)}</mo><mrow>${sub}</mrow><mrow>${sup}</mrow></munderover>`;
 		} else {
-			result = `<msubsup><mo>${escapeXml(operatorChar)}</mo><mrow>${sub}</mrow><mrow>${sup}</mrow></msubsup>`;
+			result = `<msubsup><mo>${escapeXmlText(operatorChar)}</mo><mrow>${sub}</mrow><mrow>${sup}</mrow></msubsup>`;
 		}
 	} else if (showSub) {
 		if (limLocVal === 'undOvr') {
-			result = `<munder><mo>${escapeXml(operatorChar)}</mo><mrow>${sub}</mrow></munder>`;
+			result = `<munder><mo>${escapeXmlText(operatorChar)}</mo><mrow>${sub}</mrow></munder>`;
 		} else {
-			result = `<msub><mo>${escapeXml(operatorChar)}</mo><mrow>${sub}</mrow></msub>`;
+			result = `<msub><mo>${escapeXmlText(operatorChar)}</mo><mrow>${sub}</mrow></msub>`;
 		}
 	} else if (showSup) {
 		if (limLocVal === 'undOvr') {
-			result = `<mover><mo>${escapeXml(operatorChar)}</mo><mrow>${sup}</mrow></mover>`;
+			result = `<mover><mo>${escapeXmlText(operatorChar)}</mo><mrow>${sup}</mrow></mover>`;
 		} else {
-			result = `<msup><mo>${escapeXml(operatorChar)}</mo><mrow>${sup}</mrow></msup>`;
+			result = `<msup><mo>${escapeXmlText(operatorChar)}</mo><mrow>${sup}</mrow></msup>`;
 		}
 	} else {
-		result = `<mo>${escapeXml(operatorChar)}</mo>`;
+		result = `<mo>${escapeXmlText(operatorChar)}</mo>`;
 	}
 
 	return `<mrow>${result}<mrow>${base}</mrow></mrow>`;
@@ -204,13 +205,13 @@ export function convertDelimiter(node: OmmlNode, cc: ChildrenConverter): string 
 	const parts: string[] = [];
 	for (let i = 0; i < elements.length; i++) {
 		if (i > 0 && separator.length > 0) {
-			parts.push(`<mo>${escapeXml(separator)}</mo>`);
+			parts.push(`<mo>${escapeXmlText(separator)}</mo>`);
 		}
 		parts.push(`<mrow>${cc(elements[i]!)}</mrow>`);
 	}
 
-	const openMo = open ? `<mo>${escapeXml(openChar)}</mo>` : '<mo></mo>';
-	const closeMo = close ? `<mo>${escapeXml(closeChar)}</mo>` : '<mo></mo>';
+	const openMo = open ? `<mo>${escapeXmlText(openChar)}</mo>` : '<mo></mo>';
+	const closeMo = close ? `<mo>${escapeXmlText(closeChar)}</mo>` : '<mo></mo>';
 
 	return `<mrow>${openMo}${parts.join('')}${closeMo}</mrow>`;
 }
@@ -240,7 +241,7 @@ export function convertAccent(node: OmmlNode, cc: ChildrenConverter): string {
 
 	const accentChar = chrVal.length > 0 ? ownEntry(ACCENT_MAP, chrVal) || chrVal : '̂';
 
-	return `<mover accent="true"><mrow>${base}</mrow><mo>${escapeXml(accentChar)}</mo></mover>`;
+	return `<mover accent="true"><mrow>${base}</mrow><mo>${escapeXmlText(accentChar)}</mo></mover>`;
 }
 
 /** m:bar : overbar or underbar. */
@@ -279,9 +280,9 @@ export function convertGroupChr(node: OmmlNode, cc: ChildrenConverter): string {
 	const chr = chrVal.length > 0 ? chrVal : '⏟';
 
 	if (posVal === 'top') {
-		return `<mover><mrow>${base}</mrow><mo>${escapeXml(chr)}</mo></mover>`;
+		return `<mover><mrow>${base}</mrow><mo>${escapeXmlText(chr)}</mo></mover>`;
 	}
-	return `<munder><mrow>${base}</mrow><mo>${escapeXml(chr)}</mo></munder>`;
+	return `<munder><mrow>${base}</mrow><mo>${escapeXmlText(chr)}</mo></munder>`;
 }
 
 /** m:eqArr : equation array (aligned equations). */

@@ -1,4 +1,4 @@
-import { convertLatexToOmml, parseOmml } from '../../../math/index';
+import { convertLatexToOmml, convertOmmlToMathMl, parseOmml } from '../../../math/index';
 import { buildUpEquation, unicodeMathToLatex } from '../../../math/equation-tools';
 import { editableEquation } from '../../../math/linear-format';
 import type { SecurityCase } from '../case';
@@ -56,5 +56,19 @@ export const cases: readonly SecurityCase[] = [
 			return editableEquation(omml, 'unicode') !== undefined;
 		},
 		expected: false,
+	},
+	{
+		// The name stands in a CSS string inside an attribute: neither may end early.
+		name: 'the font name of an equation run stays in its CSS string and attribute',
+		limits: { ms: 1500, heapMb: 128 },
+		run: () =>
+			convertOmmlToMathMl({
+				'm:r': {
+					'm:rPr': { 'm:nor': {} },
+					'w:rPr': { 'w:rFonts': { '@_w:ascii': `A', B" title="C` } },
+					'm:t': 'x',
+				},
+			}).match(/<mi[^>]*>/u)?.[0],
+		expected: `<mi mathvariant="normal" style="font-family: 'A, B title=C'">`,
 	},
 ];
