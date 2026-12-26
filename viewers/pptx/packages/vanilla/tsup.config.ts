@@ -1,5 +1,7 @@
 import { defineConfig } from 'tsup';
 
+import { coreAsOoxmlCoreEsbuild } from '../../scripts/core-as-ooxml-core.mjs';
+
 export default defineConfig((options) => ({
 	entry: ['src/index.ts', 'src/internals.ts', 'src/ai.ts'],
 	format: ['esm', 'cjs'],
@@ -51,6 +53,7 @@ export default defineConfig((options) => ({
 	// Bundle the internal workspace packages so consumers can install just
 	// `pptx-vanilla-viewer` without also pulling `pptx-viewer-core` from npm.
 	noExternal: [/^pptx-viewer-core(?:\/|$)/u],
+	esbuildPlugins: [coreAsOoxmlCoreEsbuild],
 	treeshake: true,
 	platform: 'browser',
 }));

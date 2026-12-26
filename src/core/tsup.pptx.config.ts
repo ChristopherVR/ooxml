@@ -177,7 +177,14 @@ export default defineConfig(
 	[
 		{
 			...shared,
-			entry: { ...shared.entry, ...pptxEditorEntries },
+			entry: {
+				...shared.entry,
+				...pptxEditorEntries,
+				// Not exported: it only gives the editors of embedded objects a chunk of their own. A
+				// chunk is one module to a host's bundler, so together with code that every deck needs
+				// they would be downloaded with it, although the viewers import them on demand.
+				'pptx/ole-content-chunk': 'pptx/ole-content-chunk.ts',
+			},
 			format: ['esm'],
 			splitting: true,
 			esbuildPlugins: [sharedEntries, deepImportEntries],

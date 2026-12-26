@@ -46,6 +46,9 @@ const bindings = [...packages.slice(1)];
 // import from its flat FESM until the chat service starts.
 const aiHostBindings = new Set(['react', 'vue', 'vanilla', 'svelte', 'angular']);
 
+/** What a bundled `export *` of the core leaves behind (see `core-as-ooxml-core.mjs`). */
+const CORE_NAMESPACE = /import\s*\*\s*as\s+[\w$]+\s*from\s*['"]ooxml-core\/pptx['"]/u;
+
 function run(command, args, cwd, capture = false, options = {}) {
 	const result = spawnSync(command, args, {
 		cwd,
@@ -124,6 +127,14 @@ try {
 		for (const path of [...packedPaths].filter((file) => /\.d\.[cm]?ts$/u.test(file))) {
 			const errors = declarationSyntaxErrors(path, readFileSync(join(packDir, path), 'utf8'));
 			assert.deepEqual(errors, [], `${target.name} ships ${path}, which TypeScript cannot parse`);
+		}
+		if (bindings.includes(target)) {
+			// A namespace of the whole core keeps all of it in a host's first download.
+			const namespaceImports = [...packedPaths].filter(
+				(file) =>
+					/\.m?js$/u.test(file) && CORE_NAMESPACE.test(readFileSync(join(packDir, file), 'utf8')),
+			);
+			assert.deepEqual(namespaceImports, [], `${target.name} imports all of ooxml-core/pptx`);
 		}
 		const shippedManifest = JSON.parse(readFileSync(join(packDir, 'package.json'), 'utf8'));
 		const rootExport = shippedManifest.exports?.['.'];

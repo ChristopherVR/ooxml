@@ -5,6 +5,8 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vite';
 import dts from 'vite-plugin-dts';
 
+import { coreAsOoxmlCoreVite } from '../../scripts/core-as-ooxml-core.mjs';
+
 // Read once at config-eval time so `__PPTX_SVELTE_VIEWER_VERSION__` (see
 // `src/build-info.d.ts`) always reflects this package's own version, with no
 // separate value to keep in sync. Used by AccountPage.svelte's About section.
@@ -46,6 +48,7 @@ export default defineConfig({
 		__PPTX_SVELTE_VIEWER_VERSION__: JSON.stringify(pkgVersion),
 	},
 	plugins: [
+		coreAsOoxmlCoreVite,
 		svelte({
 			compilerOptions: { css: 'external' },
 		}),

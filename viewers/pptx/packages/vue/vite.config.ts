@@ -6,6 +6,8 @@ import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'vite';
 import dts from 'vite-plugin-dts';
 
+import { coreAsOoxmlCoreVite } from '../../scripts/core-as-ooxml-core.mjs';
+
 function readSourceFile(path: string): string | undefined {
 	try {
 		return readFileSync(path, 'utf8');
@@ -43,6 +45,7 @@ export default defineConfig({
 		__PPTX_PACKAGE_VERSION__: JSON.stringify(pkgVersion),
 	},
 	plugins: [
+		coreAsOoxmlCoreVite,
 		vue({
 			template: { compilerOptions: { isCustomElement: (tag) => tag.startsWith('pptx-ui-') } },
 			script: {
