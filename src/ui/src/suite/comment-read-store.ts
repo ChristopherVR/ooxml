@@ -1,0 +1,19 @@
+import type { CommentReadStore } from '../comments/read-state-store';
+
+/**
+ * Which comments one profile has read, in the IndexedDB database `name` on this device. Pass it to
+ * an editor as `comments.readState.provider`. The code (`comments/read-state-store.ts`) downloads
+ * on the first call.
+ */
+export function createCommentReadStore(name: string): CommentReadStore {
+	let store: Promise<CommentReadStore> | undefined;
+	const load = () =>
+		(store ??= import('../comments/read-state-store').then((idb) =>
+			idb.createCommentReadStore(name),
+		));
+	return {
+		read: async (keys) => (await load()).read(keys),
+		markRead: async (keys) => (await load()).markRead(keys),
+		clear: async () => (await load()).clear(),
+	};
+}

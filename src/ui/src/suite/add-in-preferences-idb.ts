@@ -1,36 +1,11 @@
 import type { OfficeAddInPreferences } from '../ribbon/add-in-preferences';
+import { openIdbConnection } from '../storage/idb-connection';
 
 const installLimit = 32;
 const byteLimit = 16 * 1024 * 1024;
 
 const overLimit = (count: number, bytes: number) => count > installLimit || bytes > byteLimit;
 const limitError = () => new Error('Add-in preference limit reached.');
-
-function openDatabase(name: string, closed: () => void): Promise<IDBDatabase | undefined> {
-	return new Promise<IDBDatabase | undefined>((resolve) => {
-		const request = indexedDB.open(name, 1);
-		let blocked = false;
-		request.onupgradeneeded = () => request.result.createObjectStore('installs');
-		request.onerror = () => resolve(undefined);
-		request.onblocked = () => {
-			blocked = true;
-			resolve(undefined);
-		};
-		request.onsuccess = () => {
-			const db = request.result;
-			if (blocked) db.close();
-			else {
-				// A newer version elsewhere closes this connection; the next request reopens it.
-				db.onversionchange = () => {
-					db.close();
-					closed();
-				};
-				db.onclose = closed;
-				resolve(db);
-			}
-		};
-	}).catch(() => undefined);
-}
 
 function transaction<T>(
 	db: IDBDatabase,
@@ -53,9 +28,13 @@ export function createAddInPreferencesStore(name: string): OfficeAddInPreference
 	const memory = new Map<string, Uint8Array>();
 	let opening: Promise<IDBDatabase | undefined> | undefined;
 	const database = () => {
-		const current = (opening ??= openDatabase(name, () => {
-			if (opening === current) opening = undefined;
-		}));
+		const current = (opening ??= openIdbConnection(
+			name,
+			(db) => db.createObjectStore('installs'),
+			() => {
+				if (opening === current) opening = undefined;
+			},
+		));
 		return current;
 	};
 	return {
