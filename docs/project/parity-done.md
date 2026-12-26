@@ -1517,6 +1517,17 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Editing and behaviour
 
+- [x] **P1** Recorded Excel macros: copy, cut, paste, insert, delete, clear, borders, alignment,
+      sizes, theme and palette fonts, sort, filter, fill, replace, and adding, copying, moving and
+      deleting sheets run through the editor's own commands, each call one undo step, within sheet
+      protection and fixed limits (100,000 cells or 20,000 rows a call). Calculate, NewSheet,
+      BeforeDoubleClick and BeforeRightClick are raised. Forms known but not carried out raise error
+      445 with the member's name; members that are not declared raise 438. Compared with Excel
+      16.0.20625 through its object model where the [VBA
+      guide](../shared/vba.md#recorded-macros-in-excel) says so. Tests:
+      `src/core/vba/run/excel-edits/*.test.ts`, `src/ui/src/xlsx/vba-sheets.test.ts`,
+      `e2e/xlsx/vba-events.spec.ts`.
+
 - [x] **P2** No Cell Icon holds back an icon rule below it, with or without Stop If True, as in a
       PDF from Excel 16.0.20625 (`xlsx/layout/cf-evaluator.ts`). Evidence: `cf-stop.test.ts`,
       `write/conditional.test.ts`.

@@ -173,64 +173,72 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       sandboxed run host (`ooxml-core/vba/run`, `ooxml-ui/vba/host`: the interpreter in a Worker
       inside an opaque-origin frame with no network, limits and cancel) support explicit
       per-document consent from the document, Macros dialog or VBA editor. Excel exposes workbook,
-      worksheet and range values with bounded scalar and array edits, relative subranges
-      and SpecialCells for blanks, constants, formulas, the last cell and visible areas.
-      WorksheetFunction supports 13 aggregates,
-      four lookup and reference functions, four conditional counts and sums and
-      95 more through the formula engine (entry `ooxml-core/vba/run/excel`), each compared
-      with the same formula evaluated in Excel, not with a `WorksheetFunction` call
-      (the rest, such as Subtotal and the reference-only ones, remain open).
-      Excel macros can change the font, text wrapping and the interior (color, pattern,
+      worksheet and range values with bounded scalar and array edits, relative subranges and
+      SpecialCells for blanks, constants, formulas, the last cell and visible areas.
+      WorksheetFunction supports 13 aggregates, four lookup and reference functions, four
+      conditional counts and sums and 95 more through the formula engine (entry
+      `ooxml-core/vba/run/excel`), each compared with the same formula evaluated in Excel, not with
+      a `WorksheetFunction` call (the rest, such as Subtotal and the reference-only ones, remain
+      open). Excel macros can change the font, text wrapping and the interior (color, pattern,
       pattern color, color index, theme color and tint) of a range and clear formats.
-      `Range.Characters(start, length).Font` reads and writes the runs of a text cell
-      (mixed values read as Null; start and length clip as in Excel, checked through COM);
-      `Range.Font` reads and changes the runs of rich text too (`vba/run/excel/characters.test.ts`).
-      Gradient fills and `Characters` on several cells remain open, and the ribbon's font commands
-      leave the runs of a rich-text cell as they are, where Excel changes them.
-      Worker tests cover named ByRef writes and binary strings in dictionary keys,
-      arrays and host calls. Calc supports used-area cursors and selection.
-      Calc macros can set cell background, font and wrapping on cells, ranges
-      and cursors. ODS preserves automatic and explicit black text colors.
-      Word exposes main-body ranges, paragraphs, literal Find and Replace and inline text edits.
-      Word and Writer macros can change font name, size, bold and italic on text.
-      Paragraph alignment, spacing, line spacing, indents and flow options (keep with next,
-      keep together, page break before, widow control) support undo and saving
-      (`ui/src/docx/vba-font.test.ts`). Automatic spacing, spacing before and after in lines,
-      reading an indent that a list decides, and the indents of right-to-left paragraphs or
-      in characters remain open. Word formats runs and paragraphs in plain
-      table, row and partial-cell ranges. End markers alone are unsupported.
-      Word supports typing properties at the active insertion point and ignores
-      font changes on detached, collapsed ranges. Writer formats word interiors
-      and retains insertion properties at boundaries until the document changes.
-      Language-specific word boundaries may differ.
-      Word and Writer navigate existing horizontal and vertical merges and edit
-      visible cells. Writer exposes `CellName` and `RowSpan`. Word supports
-      `Cell.Merge` and `Cell.Split` in plain tables with undo and save/reopen tests.
-      Writer table cursors navigate, select, merge and split a single cell into
-      rows or columns. Splitting multiple selected cells, vertical navigation
-      in irregular grids, hidden continuation text, nested tables and some
-      partial-range counts remain open.
-      Writer supports paragraph navigation, enumeration and literal search and replacement.
-      DOCM and ODT browser checks cover file selection, consent, macro edits,
-      undo, redo and reopening a saved copy across six Word bindings.
-      Selected plain Basic modules can assign objects to Object, Variant and implicit variables without Set.
-      Local Basic record arrays and ten UNO data types support typed fields and `CreateUnoStruct`.
-      Selected Basic libraries support calls by Library.Module.Procedure.
-      Applications can list OpenDocument Basic modules and preview the selected
-      source and procedures before granting consent.
-      PowerPoint exposes slides, title placeholders and
-      shape text with literal Find and Replace. Impress supports slide navigation, top-level
-      shape selection and text cursors. Both can format selected characters with a font
+      `Range.Characters(start, length).Font` reads and writes the runs of a text cell (mixed values
+      read as Null; start and length clip as in Excel, checked through COM); `Range.Font` reads and
+      changes the runs of rich text too (`vba/run/excel/characters.test.ts`). Gradient fills and
+      `Characters` on several cells remain open, and the ribbon's font commands leave the runs of a
+      rich-text cell as they are, where Excel changes them. Worker tests cover named ByRef writes
+      and binary strings in dictionary keys, arrays and host calls. Calc supports used-area cursors
+      and selection. Calc macros can set cell background, font and wrapping on cells, ranges and
+      cursors. ODS preserves automatic and explicit black text colors. Word exposes main-body
+      ranges, paragraphs, literal Find and Replace and inline text edits. Word and Writer macros can
+      change font name, size, bold and italic on text. Paragraph alignment, spacing, line spacing,
+      indents and flow options (keep with next, keep together, page break before, widow control)
+      support undo and saving (`ui/src/docx/vba-font.test.ts`). Automatic spacing, spacing before
+      and after in lines, reading an indent that a list decides, and the indents of right-to-left
+      paragraphs or in characters remain open. Word formats runs and paragraphs in plain table, row
+      and partial-cell ranges. End markers alone are unsupported. Word supports typing properties at
+      the active insertion point and ignores font changes on detached, collapsed ranges. Writer
+      formats word interiors and retains insertion properties at boundaries until the document
+      changes. Language-specific word boundaries may differ. Word and Writer navigate existing
+      horizontal and vertical merges and edit visible cells. Writer exposes `CellName` and
+      `RowSpan`. Word supports `Cell.Merge` and `Cell.Split` in plain tables with undo and
+      save/reopen tests. Writer table cursors navigate, select, merge and split a single cell into
+      rows or columns. Splitting multiple selected cells, vertical navigation in irregular grids,
+      hidden continuation text, nested tables and some partial-range counts remain open. Writer
+      supports paragraph navigation, enumeration and literal search and replacement. DOCM and ODT
+      browser checks cover file selection, consent, macro edits, undo, redo and reopening a saved
+      copy across six Word bindings. Selected plain Basic modules can assign objects to Object,
+      Variant and implicit variables without Set. Local Basic record arrays and ten UNO data types
+      support typed fields and `CreateUnoStruct`. Selected Basic libraries support calls by
+      Library.Module.Procedure. Applications can list OpenDocument Basic modules and preview the
+      selected source and procedures before granting consent. PowerPoint exposes slides, title
+      placeholders and shape text with literal Find and Replace. Impress supports slide navigation,
+      top-level shape selection and text cursors. Both can format selected characters with a font
       name, size, bold, italic and single underline. Ambiguous Impress font values need
-      `getPropertyState`. Visio exposes drawing pages, shape text and selected ShapeSheet cells. Both
-      have editor-backed writes. Excel binds worksheet modules by unique code name and
-      runs worksheet and workbook change, selection and activation handlers before
-      the next VBA statement. The editor also sends these events for local cell edits,
-      selection and sheet switches after consent. Ctrl+Enter and multi-area clears send
-      one change per affected sheet. Workbook events can cancel Save, Save As or File > Close
-      and report save success or failure. Additional event types, wider object model coverage
-      and native comparisons remain open
-      ([VBA](../shared/vba.md)).
+      `getPropertyState`. Visio exposes drawing pages, shape text and selected ShapeSheet cells.
+      Both have editor-backed writes. Excel binds worksheet modules by unique code name and runs
+      worksheet and workbook change, selection and activation handlers before the next VBA
+      statement. The editor also sends these events for local cell edits, selection and sheet
+      switches after consent. Ctrl+Enter and multi-area clears send one change per affected sheet.
+      Workbook events can cancel Save, Save As or File > Close and report save success or failure.
+      Members and events still missing, by product. Excel: `Workbooks.Open` and `Add`,
+      `Workbook.Save`, `SaveAs` and `Close`, `Protect` and `Unprotect`, `Names.Add`, writing
+      comments and hyperlinks, `FormatConditions`, `Validation`, `ListObjects`, `PivotTables`,
+      `Shapes`, `ChartObjects`, `PageSetup` and printing, `ActiveWindow`, `Application.Calculation`,
+      `Calculate`, `StatusBar`, `InputBox` and `OnTime`, `RemoveDuplicates`, `TextToColumns`,
+      `AdvancedFilter`, `Group`, `Subtotal`, reading `Style`, and copying between workbooks. Calc:
+      formulas on cells, sheets, rows and columns, number formats, borders, alignment, merging, sort
+      and filter, named ranges, charts and the dispatcher. Word: `Documents`, saving, `Sections`,
+      headers and footers, `PageSetup`, styles, lists, adding tables, rows and columns, borders and
+      shading, underline and colour, `InlineShapes`, `Shapes`, `Fields`, `Comments`, `Revisions`,
+      `TablesOfContents`, `Copy` and `Paste`. Writer: text tables, frames, images, fields, styles,
+      page styles and the dispatcher. PowerPoint: adding, deleting, moving and duplicating slides
+      and shapes, pictures, tables, charts, `Fill`, `Line`, font colour, paragraph format,
+      `Selection`, animations, transitions, show control and saving. Impress: pages and shapes,
+      position, size, fill and line, animations and show control. Visio: `Drop` and drawing,
+      deleting and connecting shapes, `Masters`, pages, `Characters`, `Layers`, `Selection`,
+      `CellsSRC` and saving. `Range.Formula` reads a hidden formula on a protected sheet, where
+      Excel raises 1004. Runs in Office were compared only for recorded Excel macros; their known
+      differences are in the guide ([VBA](../shared/vba.md#recorded-macros-in-excel)).
 
 - [ ] **P2** UserForms with nested frames do not open: `readVbaUserForm` in `ole2` returns no
       design for a form with a container site or a nested storage, so the reader must
