@@ -14,6 +14,7 @@
 import { createOfficeGuid } from '../../crypto/uuid';
 import type { DiagramConnection } from '../types';
 import type { DiagramNode } from '../model/node';
+import { treeOrderDiagramNodes } from './node-tree';
 import { markDiagramShapesStale, patchDiagramShape } from './shape-match';
 import type { DiagramEditOptions, DiagramEditableData } from './types';
 
@@ -57,16 +58,61 @@ export function appendParentConnection(
 	});
 }
 
-/** The edited data: new nodes (and connections), the drawing dirty and its shapes stale. */
+const isParentEdge = (connection: DiagramConnection): boolean =>
+	(connection.type ?? 'parOf') === 'parOf';
+
+/**
+ * The nodes as the diagram shows them: each parent before its children and siblings by their
+ * connection's `srcOrd`, which a file's point list need not follow. An operation places a node by
+ * its neighbours in this list. Without connections the list is the order already.
+ */
+export function orderedDiagramNodes<D extends DiagramEditableData>(data: D): D['nodes'] {
+	const order = new Map<string, number>();
+	for (const connection of data.connections ?? [])
+		if (isParentEdge(connection)) order.set(connection.destId, connection.srcOrd ?? 0);
+	if (order.size === 0) return [...data.nodes];
+	const rank = (node: DiagramNode) => order.get(node.id) ?? Number.MAX_SAFE_INTEGER;
+	return treeOrderDiagramNodes([...data.nodes].sort((a, b) => rank(a) - rank(b)));
+}
+
+/** The connections with each parent edge's `srcOrd` counted from the order of `nodes`. */
+function withSiblingOrder(
+	connections: readonly DiagramConnection[],
+	nodes: readonly DiagramNode[],
+): DiagramConnection[] {
+	const counts = new Map<string | undefined, number>();
+	const order = new Map<string, number>();
+	for (const node of nodes) {
+		const position = counts.get(node.parentId) ?? 0;
+		counts.set(node.parentId, position + 1);
+		order.set(node.id, position);
+	}
+	return connections.map((connection) => {
+		const srcOrd = isParentEdge(connection) ? order.get(connection.destId) : undefined;
+		return srcOrd === undefined || srcOrd === connection.srcOrd
+			? connection
+			: { ...connection, srcOrd };
+	});
+}
+
+/**
+ * The edited data: the drawing dirty and its shapes stale. The list order of `nodes` decides the
+ * order of siblings, in the connections too: that is what the layout engine and a saved file read.
+ */
 export function withEditedStructure<D extends DiagramEditableData>(
 	data: D,
 	nodes: D['nodes'],
-	connections?: DiagramConnection[],
+	connections: DiagramConnection[] | undefined = data.connections,
 ): D {
+	const edited = connections?.length ? treeOrderDiagramNodes(nodes) : nodes;
 	return {
 		...data,
-		nodes,
-		...(connections ? { connections: connections.length > 0 ? connections : undefined } : {}),
+		nodes: edited,
+		...(connections
+			? {
+					connections: connections.length > 0 ? withSiblingOrder(connections, edited) : undefined,
+				}
+			: {}),
 		drawingDirty: true,
 		drawingShapes: markDiagramShapesStale(data.drawingShapes),
 	};
@@ -119,7 +165,7 @@ function insertSibling<D extends DiagramEditableData>(
 	const newNode = { id: newId, text, parentId } as D['nodes'][number];
 
 	// Insert next to the specified sibling, or at the end
-	const nodes = [...data.nodes];
+	const nodes = orderedDiagramNodes(data);
 	const siblingIndex = siblingId ? nodes.findIndex((n) => n.id === siblingId) : -1;
 	if (siblingIndex >= 0) {
 		nodes.splice(siblingIndex + offset, 0, newNode);
@@ -154,7 +200,7 @@ export function addDiagramNodeBelow<D extends DiagramEditableData>(
 	const newId = diagramModelId(options);
 	const label = text ?? `Item ${data.nodes.length + 1}`;
 	const newNode = { id: newId, text: label, parentId: resolvedParentId } as D['nodes'][number];
-	const nodes = [...data.nodes, newNode];
+	const nodes = [...orderedDiagramNodes(data), newNode];
 
 	// Add a connection from parent to the new node
 	const connections = [...(data.connections ?? [])];
@@ -183,7 +229,7 @@ export function addDiagramNodeAbove<D extends DiagramEditableData>(
 	const parentId = target.parentId ?? findDiagramRootParentId(data.nodes);
 	const newNode = { id: newId, text, parentId } as D['nodes'][number];
 	const nodes: D['nodes'] = [];
-	for (const node of data.nodes) {
+	for (const node of orderedDiagramNodes(data)) {
 		if (node.id === nodeId) {
 			nodes.push(newNode, { ...node, parentId: newId });
 		} else {
@@ -218,7 +264,7 @@ export function removeDiagramNode<D extends DiagramEditableData>(data: D, nodeId
 	const childIds = data.nodes.filter((n) => n.parentId === nodeId).map((n) => n.id);
 
 	// Clone remaining nodes and re-parent children of the removed node
-	const nodes = data.nodes
+	const nodes = orderedDiagramNodes(data)
 		.filter((n) => n.id !== nodeId)
 		.map((n) => {
 			if (n.parentId === nodeId) {

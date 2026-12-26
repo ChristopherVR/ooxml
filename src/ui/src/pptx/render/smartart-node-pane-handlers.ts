@@ -1,3 +1,4 @@
+import { orderedDiagramNodes } from 'ooxml-core/diagram';
 import type { PptxSmartArtConnection, PptxSmartArtData } from 'ooxml-core/pptx';
 import {
 	addSmartArtNode,
@@ -51,10 +52,10 @@ export function addSiblingAfter(
 	if (next === data) {
 		return undefined;
 	}
-	// The inserted node is the one directly after `nodeId` in the new list.
+	// Not the line below `nodeId`: that is its first sub-item when it has any.
 	// oxlint-disable-next-line eslint/one-var -- depends on `next` past the conditional return above; can't merge.
-	const idx = next.nodes.findIndex((n) => n.id === nodeId),
-		inserted = idx >= 0 ? next.nodes[idx + 1] : undefined;
+	const ids = new Set(data.nodes.map((node) => node.id)),
+		inserted = next.nodes.find((node) => !ids.has(node.id));
 	return { data: next, focusNodeId: inserted?.id };
 }
 
@@ -69,14 +70,14 @@ export function removeEmptyNode(
 	if (data.nodes.length <= 1) {
 		return undefined;
 	}
-	const removedIndex = data.nodes.findIndex((n) => n.id === nodeId),
+	const removedIndex = orderedDiagramNodes(data).findIndex((n) => n.id === nodeId),
 		next = removeSmartArtNode(data, nodeId);
 	if (next === data) {
 		return undefined;
 	}
 	// Prefer focusing the node that took the removed slot, else the previous one.
 	// oxlint-disable-next-line eslint/one-var -- depends on `next` past the conditional return above; can't merge.
-	const focusNode = next.nodes[Math.max(0, removedIndex - 1)];
+	const focusNode = orderedDiagramNodes(next)[Math.max(0, removedIndex - 1)];
 	return { data: next, focusNodeId: focusNode?.id };
 }
 
@@ -109,7 +110,7 @@ export function siblingIndex(data: PptxSmartArtData, nodeId: string): number {
 		return -1;
 	}
 	// oxlint-disable-next-line eslint/one-var -- depends on `node` past the conditional return above; can't merge.
-	const siblings = data.nodes.filter((n) => n.parentId === node.parentId);
+	const siblings = orderedDiagramNodes(data).filter((n) => n.parentId === node.parentId);
 	return siblings.findIndex((n) => n.id === nodeId);
 }
 

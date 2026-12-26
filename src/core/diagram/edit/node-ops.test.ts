@@ -9,7 +9,12 @@ import {
 	removeDiagramNode,
 	setDiagramNodeText,
 } from './node-ops';
-import { demoteDiagramNode, moveDiagramNode, promoteDiagramNode } from './node-order';
+import {
+	demoteDiagramNode,
+	moveDiagramNode,
+	moveDiagramNodeToIndex,
+	promoteDiagramNode,
+} from './node-order';
 import { reflowDiagramLayout } from './reflow';
 import type { DiagramEditableData, DiagramEditShape } from './types';
 
@@ -47,7 +52,7 @@ describe('diagram node operations', () => {
 			sourceId: 'doc',
 			destId: '{N1}',
 			type: 'parOf',
-			srcOrd: 2,
+			srcOrd: 1,
 			destOrd: 0,
 		});
 		expect(after.drawingShapes).toEqual([]);
@@ -63,9 +68,9 @@ describe('diagram node operations', () => {
 	it('adds below (child) and above (new parent in the target place)', () => {
 		expect(order(addDiagramNodeBelow(data(), 'a', 'Child', options))).toEqual([
 			'a<doc',
+			'{N1}<a',
 			'b<doc',
 			'b1<b',
-			'{N1}<a',
 		]);
 		const above = addDiagramNodeAbove(data(), 'b', 'Boss', options);
 		expect(order(above)).toEqual(['a<doc', '{N1}<doc', 'b<{N1}', 'b1<b']);
@@ -80,9 +85,35 @@ describe('diagram node operations', () => {
 
 	it('removes, moves, promotes and demotes', () => {
 		expect(order(removeDiagramNode(data(), 'b'))).toEqual(['a<doc', 'b1<doc']);
-		expect(order(moveDiagramNode(data(), 'b', -1))).toEqual(['b<doc', 'a<doc', 'b1<b']);
+		expect(order(moveDiagramNode(data(), 'b', -1))).toEqual(['b<doc', 'b1<b', 'a<doc']);
 		expect(order(promoteDiagramNode(data(), 'b1'))).toEqual(['a<doc', 'b<doc', 'b1<doc']);
 		expect(order(demoteDiagramNode(data(), 'b'))).toEqual(['a<doc', 'b<a', 'b1<b']);
+	});
+
+	it('writes the order of siblings into the connections, which the layout and the file read', () => {
+		const children = (next: Data, parent: string) =>
+			(next.connections ?? [])
+				.filter((edge) => edge.sourceId === parent)
+				.sort((x, y) => (x.srcOrd ?? 0) - (y.srcOrd ?? 0))
+				.map((edge) => edge.destId);
+		expect(children(moveDiagramNode(data(), 'b', -1), 'doc')).toEqual(['b', 'a']);
+		expect(children(moveDiagramNodeToIndex(data(), 'a', 1), 'doc')).toEqual(['b', 'a']);
+		expect(children(addDiagramNodeAfter(data(), 'New', 'a', options), 'doc')).toEqual([
+			'a',
+			'{N1}',
+			'b',
+		]);
+		expect(children(promoteDiagramNode(data(), 'b1'), 'doc')).toEqual(['a', 'b', 'b1']);
+		expect(children(demoteDiagramNode(data(), 'b'), 'a')).toEqual(['b']);
+		const three = addDiagramNodeAfter(data(), 'New', 'b', options);
+		expect(children(removeDiagramNode(three, 'b'), 'doc')).toEqual(['a', 'b1', '{N1}']);
+	});
+
+	it('places a node by the order on the slide when the point list is in another', () => {
+		const listed = data();
+		listed.nodes = [listed.nodes[2]!, listed.nodes[1]!, listed.nodes[0]!];
+		expect(order(moveDiagramNode(listed, 'a', 1))).toEqual(['b<doc', 'b1<b', 'a<doc']);
+		expect(order(moveDiagramNode(listed, 'a', -1))).toEqual(order(listed));
 	});
 
 	it.each([

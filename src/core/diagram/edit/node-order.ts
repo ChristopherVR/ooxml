@@ -8,7 +8,7 @@
  * @module diagram/edit/node-order
  */
 
-import { withEditedStructure } from './node-ops';
+import { orderedDiagramNodes, withEditedStructure } from './node-ops';
 import type { DiagramEditableData } from './types';
 
 /**
@@ -20,13 +20,14 @@ export function moveDiagramNode<D extends DiagramEditableData>(
 	nodeId: string,
 	direction: 1 | -1,
 ): D {
-	const node = data.nodes.find((n) => n.id === nodeId);
+	const ordered = orderedDiagramNodes(data);
+	const node = ordered.find((n) => n.id === nodeId);
 	if (!node) {
 		return data;
 	}
 
 	// Find siblings (nodes with the same parentId)
-	const siblings = data.nodes.filter((n) => n.parentId === node.parentId);
+	const siblings = ordered.filter((n) => n.parentId === node.parentId);
 	const currentIndex = siblings.findIndex((n) => n.id === nodeId);
 	const targetIndex = currentIndex + direction;
 	const current = siblings[currentIndex];
@@ -36,7 +37,7 @@ export function moveDiagramNode<D extends DiagramEditableData>(
 	}
 
 	// Swap in the full node list
-	const nodes = [...data.nodes];
+	const nodes = [...ordered];
 	const currentGlobalIndex = nodes.findIndex((n) => n.id === current.id);
 	const targetGlobalIndex = nodes.findIndex((n) => n.id === target.id);
 	if (currentGlobalIndex >= 0 && targetGlobalIndex >= 0) {
@@ -58,13 +59,14 @@ export function moveDiagramNodeToIndex<D extends DiagramEditableData>(
 	nodeId: string,
 	newIndex: number,
 ): D {
-	const node = data.nodes.find((n) => n.id === nodeId);
+	const ordered = orderedDiagramNodes(data);
+	const node = ordered.find((n) => n.id === nodeId);
 	if (!node) {
 		return data;
 	}
 
 	// Collect siblings in their original order
-	const siblings = data.nodes.filter((n) => n.parentId === node.parentId);
+	const siblings = ordered.filter((n) => n.parentId === node.parentId);
 	const currentIndex = siblings.findIndex((n) => n.id === nodeId);
 	if (currentIndex < 0) {
 		return data;
@@ -85,7 +87,7 @@ export function moveDiagramNodeToIndex<D extends DiagramEditableData>(
 	const siblingIds = new Set(siblings.map((s) => s.id));
 	const nodes: D['nodes'] = [];
 	let sibIdx = 0;
-	for (const n of data.nodes) {
+	for (const n of ordered) {
 		nodes.push(siblingIds.has(n.id) ? (reorderedSiblings[sibIdx++] ?? n) : n);
 	}
 	return withEditedStructure(data, nodes);
@@ -103,7 +105,9 @@ export function promoteDiagramNode<D extends DiagramEditableData>(data: D, nodeI
 		return data;
 	}
 
-	const nodes = data.nodes.map((n) => (n.id === nodeId ? { ...n, parentId: parent.parentId } : n));
+	const nodes = orderedDiagramNodes(data).map((n) =>
+		n.id === nodeId ? { ...n, parentId: parent.parentId } : n,
+	);
 
 	// Update connections
 	const connections = (data.connections ?? [])
@@ -130,7 +134,8 @@ export function demoteDiagramNode<D extends DiagramEditableData>(data: D, nodeId
 	}
 
 	// Find the preceding sibling; the first sibling cannot be demoted.
-	const siblings = data.nodes.filter((n) => n.parentId === node.parentId);
+	const ordered = orderedDiagramNodes(data);
+	const siblings = ordered.filter((n) => n.parentId === node.parentId);
 	const currentIndex = siblings.findIndex((n) => n.id === nodeId);
 	const previous = currentIndex > 0 ? siblings[currentIndex - 1] : undefined;
 	if (!previous) {
@@ -138,7 +143,7 @@ export function demoteDiagramNode<D extends DiagramEditableData>(data: D, nodeId
 	}
 
 	const newParentId = previous.id;
-	const nodes = data.nodes.map((n) => (n.id === nodeId ? { ...n, parentId: newParentId } : n));
+	const nodes = ordered.map((n) => (n.id === nodeId ? { ...n, parentId: newParentId } : n));
 
 	// Update connections
 	const connections = (data.connections ?? [])

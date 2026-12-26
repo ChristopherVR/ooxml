@@ -6,7 +6,7 @@
  *
  * @module render/smartart-text-pane-model
  */
-import { diagramNodeLevels } from 'ooxml-core/diagram';
+import { diagramNodeLevels, orderedDiagramNodes } from 'ooxml-core/diagram';
 import type { PptxSmartArtData, PptxSmartArtNodeStyle } from 'ooxml-core/pptx';
 import {
 	addSmartArtNodeAsChild,
@@ -80,7 +80,7 @@ function topLevelCount(levels: readonly number[]): number {
 
 /** The outline, notes and append state for `data`. */
 export function smartArtTextPaneView(data: PptxSmartArtData, t: Translate): SmartArtTextPaneView {
-	const nodes = data.nodes ?? [];
+	const nodes = data.nodes ? orderedDiagramNodes(data) : [];
 	const levels = diagramNodeLevels(nodes);
 	const tops = topLevelCount(levels);
 	const layout = data.resolvedLayoutType;

@@ -22,6 +22,7 @@
  *
  * @module render/ribbon-galleries/smartart-commands
  */
+import { orderedDiagramNodes } from 'ooxml-core/diagram';
 import type { PptxElement, PptxSmartArtData } from 'ooxml-core/pptx';
 import {
 	addSmartArtNode,
@@ -71,7 +72,7 @@ export const SMARTART_NODE_COMMANDS = [
 
 function topLevelIds(data: PptxSmartArtData): string[] {
 	const ids = new Set(data.nodes.map((node) => node.id));
-	return data.nodes
+	return orderedDiagramNodes(data)
 		.filter((node) => !node.parentId || !ids.has(node.parentId))
 		.map((node) => node.id);
 }

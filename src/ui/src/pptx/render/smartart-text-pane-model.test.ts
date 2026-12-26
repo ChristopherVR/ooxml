@@ -65,7 +65,9 @@ describe('applySmartArtTextPaneRequest', () => {
 	it('adds after, removes, moves and changes level with the line to focus', () => {
 		const added = applySmartArtTextPaneRequest(data(), { kind: 'add', id: 'a' }, 'S')!;
 		expect(added.data.nodes).toHaveLength(4);
-		expect(added.focusNodeId).toBe(added.data.nodes[1]!.id);
+		// Below the sub-items of its sibling, on the slide and in the pane.
+		expect(added.focusNodeId).toBe(added.data.nodes[2]!.id);
+		expect(added.data.nodes.map((n) => n.text)).toEqual(['Alpha', 'Child', '', '']);
 		const removed = applySmartArtTextPaneRequest(data(), { kind: 'remove', id: 'b' }, 'S')!;
 		expect(removed.data.nodes.map((n) => n.id)).toEqual(['a', 'a1']);
 		const moved = applySmartArtTextPaneRequest(
@@ -74,12 +76,20 @@ describe('applySmartArtTextPaneRequest', () => {
 			'S',
 		)!;
 		expect(moved.focusNodeId).toBe('b');
-		expect(moved.data.nodes.map((n) => n.id)).toEqual(['b', 'a1', 'a']);
+		expect(moved.data.nodes.map((n) => n.id)).toEqual(['b', 'a', 'a1']);
 		const demoted = applySmartArtTextPaneRequest(data(), { kind: 'demote', id: 'b' }, 'S')!;
 		expect(demoted.data.nodes.find((n) => n.id === 'b')?.parentId).toBe('a');
 		const promoted = applySmartArtTextPaneRequest(data(), { kind: 'promote', id: 'a1' }, 'S')!;
 		expect(promoted.data.nodes.find((n) => n.id === 'a1')?.parentId).toBe('doc');
 		expect(applySmartArtTextPaneRequest(data(), { kind: 'promote', id: 'a' }, 'S')).toBeUndefined();
+	});
+
+	it('lists the lines in the order of the slide when the file lists its points in another', () => {
+		const listed = data();
+		listed.nodes.reverse();
+		expect(smartArtTextPaneView(listed, t).lines.map((line) => line.id)).toEqual(['a', 'a1', 'b']);
+		const removed = applySmartArtTextPaneRequest(listed, { kind: 'remove', id: 'b' }, 'S')!;
+		expect(removed.focusNodeId).toBe('a1');
 	});
 
 	it('adds a sub-item and appends a top-level item, focusing the new node', () => {
