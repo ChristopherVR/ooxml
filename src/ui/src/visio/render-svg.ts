@@ -158,6 +158,7 @@ function renderPageCore(
 		jumps: new Map(),
 		drawn: new Map(),
 		castCost: 0,
+		boxes: new Map(),
 	};
 	try {
 		for (const layer of pages) {

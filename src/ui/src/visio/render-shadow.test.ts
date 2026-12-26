@@ -108,6 +108,33 @@ describe('the shadow of a group', () => {
 		const right = Number(filter.getAttribute('x')) + Number(filter.getAttribute('width'));
 		expect(right).toBeGreaterThan(6);
 	});
+	it('reaches around the shadows its members cast', () => {
+		const { svg } = draw(name(2), (group) => {
+			group.style.shadow = { ...group.style.shadow!, blur: 0.05 };
+			const [child] = group.children;
+			child!.style.shadow = { ...child!.style.shadow!, offsetX: 4, offsetY: 0, blur: 0 };
+		});
+		const filter = svg.querySelector('filter')!;
+		const right = Number(filter.getAttribute('x')) + Number(filter.getAttribute('width'));
+		expect(right).toBeGreaterThan(4);
+	});
+	it('stops at a limit in nested groups that draw nothing themselves', () => {
+		const started = performance.now();
+		const { warnings } = draw(name(2), (group) => {
+			const leaf = structuredClone(group.children[0]!);
+			leaf.geometry = [];
+			leaf.text.plainText = 'Leaf';
+			let inner = leaf;
+			for (let depth = 0; depth < 40; depth++) {
+				const outer = structuredClone({ ...group, children: [] });
+				Object.assign(outer, { id: String(1000 + depth), geometry: [], children: [inner] });
+				inner = outer;
+			}
+			group.children = [inner];
+		});
+		expect([...warnings].join(' ')).toMatch(/shadows were omitted/);
+		expect(performance.now() - started).toBeLessThan(3000);
+	});
 	it('stops at a limit when nested groups multiply the shadows', () => {
 		const { svg, warnings } = draw(name(2), (group) => {
 			let inner = structuredClone(group);

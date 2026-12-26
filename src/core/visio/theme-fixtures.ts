@@ -42,14 +42,20 @@ export async function themeFixture(
 		contents?: string;
 		pageCells?: string;
 		theme?: string;
+		/** More cells of the root style, and a style of its own for the fill of the shape. */
+		rootCells?: string;
+		fillStyle?: string;
 		omitTheme?: boolean;
 		external?: boolean;
 	} = {},
 ): Promise<Uint8Array> {
 	return fixture({
-		document: `<StyleSheets><StyleSheet ID="0">${themeSelectors()}${cell('FillForegnd', 'Themed', 'THEMEVAL()')}${cell('LineColor', 'Themed', 'THEMEVAL()')}<Section N="Character"><Row IX="0">${cell('Color', 'Themed', 'THEMEVAL()')}</Row></Section></StyleSheet></StyleSheets>`,
+		document: `<StyleSheets><StyleSheet ID="0"${options.rootCells ? ' NameU="No Style"' : ''}>${themeSelectors()}${cell('FillForegnd', 'Themed', 'THEMEVAL()')}${cell('LineColor', 'Themed', 'THEMEVAL()')}<Section N="Character"><Row IX="0">${cell('Color', 'Themed', 'THEMEVAL()')}</Row></Section>${options.rootCells ?? ''}</StyleSheet>${options.fillStyle ? `<StyleSheet ID="3" FillStyle="0">${options.fillStyle}</StyleSheet>` : ''}</StyleSheets>`,
 		pages: [
-			{ id: '0', contents: `<Shapes>${shape('1', rectangle + (options.contents ?? ''))}</Shapes>` },
+			{
+				id: '0',
+				contents: `<Shapes>${shape('1', rectangle + (options.contents ?? ''), options.fillStyle ? 'FillStyle="3"' : undefined)}</Shapes>`,
+			},
 		],
 		edit: (zip) => {
 			zip.file(

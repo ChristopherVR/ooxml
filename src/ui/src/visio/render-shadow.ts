@@ -17,6 +17,17 @@ export interface ShadowContext {
 	/** The paths drawn for each shape, and the group that turned its members. */
 	drawn: Map<VisioShape, { paths: SVGPathElement[]; host?: SVGGElement | undefined }>;
 	castCost: number;
+	/** What each group covers with its members and their shadows, in its own inches. */
+	boxes: Map<VisioShape, Box>;
+}
+type Box = readonly [left: number, bottom: number, right: number, top: number];
+
+/** Counts work done again for the copies in a group's shadow. True once a page is over the limit. */
+function overspent(context: ShadowContext, cost: number): boolean {
+	context.castCost += cost;
+	if (context.castCost <= MAX_CAST_COST) return false;
+	context.warnings.add('Some shadows were omitted because they exceed the safe drawing limit.');
+	return true;
 }
 
 const inColor = (gradient: VisioFillGradient, color: string): VisioFillGradient => ({
@@ -35,6 +46,8 @@ function silhouettes(
 	inGroup: boolean,
 ): SVGPathElement[] {
 	const { style } = shape;
+	const sources = context.drawn.get(shape)?.paths;
+	if (!sources?.length) return [];
 	const { defs, resources, pageHeight } = context;
 	const cast = visioShadowCast(style);
 	const fill =
@@ -59,14 +72,10 @@ function silhouettes(
 				)
 			: color;
 	const result: SVGPathElement[] = [];
-	for (const source of context.drawn.get(shape)?.paths ?? []) {
+	for (const source of sources) {
 		const d = source.getAttribute('d') ?? '';
 		// A shape's own shadow is drawn once; only the copies in groups can multiply.
-		if (inGroup) context.castCost += 1 + d.length / 256;
-		if (inGroup && context.castCost > MAX_CAST_COST) {
-			context.warnings.add('Some shadows were omitted because they exceed the safe drawing limit.');
-			break;
-		}
+		if (inGroup && overspent(context, 1 + d.length / 256)) break;
 		const stroke = source.getAttribute('stroke');
 		const filled = source.getAttribute('fill') !== 'none' && cast.fill > 0;
 		const stroked = !!stroke && stroke !== 'none' && cast.line > 0;
@@ -104,10 +113,11 @@ function groupSilhouettes(
 	color: string,
 	context: ShadowContext,
 ): SVGElement[] {
+	// Each member is visited for its shadow and for itself, so the visits double with every level.
+	if (overspent(context, 1)) return [];
 	const own = silhouettes(shape, world, color, context, true);
 	const members: SVGElement[] = [];
 	for (const child of shape.children) {
-		if (context.castCost > MAX_CAST_COST) break;
 		// Only what was drawn: hidden members have no entry.
 		if (!context.drawn.has(child)) continue;
 		const childWorld = composeVisioTransform(world, child.transform);
@@ -128,36 +138,66 @@ function groupSilhouettes(
 	return [...own, turned];
 }
 
-/** The local box a shape's shadow is blurred in; a group's members can lie outside its own box. */
-function castBox(shape: VisioShape, shadow: VisioShadow): [number, number, number, number] {
-	const box: [number, number, number, number] = [
-		Math.min(0, shape.width),
-		Math.min(0, shape.height),
-		Math.max(0, shape.width),
-		Math.max(0, shape.height),
-	];
-	if (!shadow.group) return box;
+/** Where a shadow falls in the shape's own inches: offsets are page inches (Y up). */
+function placed(world: VisioMatrix, shadow: VisioShadow) {
+	const [a, b, c, d] = world;
+	const det = a * d - b * c;
+	if (!Number.isFinite(det) || Math.abs(det) < 1e-12) return undefined;
+	return {
+		x: (d * shadow.offsetX - c * shadow.offsetY) / det,
+		y: (-b * shadow.offsetX + a * shadow.offsetY) / det,
+		blur: shadow.blur / Math.sqrt(Math.abs(det)),
+	};
+}
+const ownBox = ({ width, height }: VisioShape): Box => [
+	Math.min(0, width),
+	Math.min(0, height),
+	Math.max(0, width),
+	Math.max(0, height),
+];
+const around = (a: Box, b: Box): Box => [
+	Math.min(a[0], b[0]),
+	Math.min(a[1], b[1]),
+	Math.max(a[2], b[2]),
+	Math.max(a[3], b[3]),
+];
+
+/** The local box of all a group draws: its members and their shadows can lie outside its own. */
+function groupBox(shape: VisioShape, world: VisioMatrix, context: ShadowContext): Box {
+	const known = context.boxes.get(shape);
+	if (known) return known;
+	let box = ownBox(shape);
 	for (const child of shape.children) {
-		const [a, b, c, d, e, f] = child.transform;
-		for (const [x, y] of [
-			[0, 0],
-			[child.width, 0],
-			[0, child.height],
-			[child.width, child.height],
-		] as const) {
-			box[0] = Math.min(box[0], a * x + c * y + e);
-			box[1] = Math.min(box[1], b * x + d * y + f);
-			box[2] = Math.max(box[2], a * x + c * y + e);
-			box[3] = Math.max(box[3], b * x + d * y + f);
+		if (!context.drawn.has(child)) continue;
+		const childWorld = composeVisioTransform(world, child.transform);
+		let covered = groupBox(child, childWorld, context);
+		const { shadow } = child.style;
+		const at = shadow && placed(childWorld, shadow);
+		if (at) {
+			const [left, bottom, right, top] = shadow.group ? covered : ownBox(child);
+			const pad = at.blur * 3;
+			covered = around(covered, [
+				left + at.x - pad,
+				bottom + at.y - pad,
+				right + at.x + pad,
+				top + at.y + pad,
+			]);
 		}
+		const [a, b, c, d, e, f] = child.transform;
+		for (const x of [covered[0], covered[2]])
+			for (const y of [covered[1], covered[3]]) {
+				const corner = [a * x + c * y + e, b * x + d * y + f] as const;
+				box = around(box, [...corner, ...corner]);
+			}
 	}
+	context.boxes.set(shape, box);
 	return box;
 }
 
 /**
  * A shape's outer shadow: what it draws, in the shadow colour, offset in page space and blurred.
- * Offsets are page inches (Y up); the shape group may be rotated or flipped, so the offset is
- * mapped back through the inverse of its world transform.
+ * The shape group may be rotated or flipped, so the offset is mapped back through the inverse of its
+ * world transform.
  */
 function castShadow(
 	shape: VisioShape,
@@ -167,28 +207,27 @@ function castShadow(
 	inGroup = false,
 ): SVGGElement | undefined {
 	if (shadow.opacity <= 0) return undefined;
-	const [a, b, c, d] = world;
-	const det = a * d - b * c;
-	if (!Number.isFinite(det) || Math.abs(det) < 1e-12) return undefined;
+	const at = placed(world, shadow);
+	if (!at) return undefined;
 	const color = safeColor(shadow.color, '#000000');
 	const parts = shadow.group
 		? groupSilhouettes(shape, world, color, context)
 		: silhouettes(shape, world, color, context, inGroup);
 	if (!parts.length) return undefined;
-	const x = (d * shadow.offsetX - c * shadow.offsetY) / det;
-	const y = (-b * shadow.offsetX + a * shadow.offsetY) / det;
 	const group = svgElement('g');
 	group.dataset.shadow = '';
-	group.setAttribute('transform', `translate(${x} ${y})`);
+	group.setAttribute('transform', `translate(${at.x} ${at.y})`);
 	group.setAttribute('opacity', String(shadow.opacity));
 	group.setAttribute('pointer-events', 'none');
 	group.setAttribute('aria-hidden', 'true');
-	const blur = shadow.blur / Math.sqrt(Math.abs(det));
+	const { blur } = at;
 	if (blur > 0) {
 		const filter = svgElement('filter');
 		filter.id = `visio-shadow-${++shadowId}`;
 		// User-space bounds keep blurred shadows of zero-height lines visible.
-		const [left, bottom, right, top] = castBox(shape, shadow);
+		const [left, bottom, right, top] = shadow.group
+			? groupBox(shape, world, context)
+			: ownBox(shape);
 		const pad = blur * 3 + Math.max(right - left, top - bottom) * 0.05;
 		filter.setAttribute('filterUnits', 'userSpaceOnUse');
 		filter.setAttribute('x', String(left - pad));

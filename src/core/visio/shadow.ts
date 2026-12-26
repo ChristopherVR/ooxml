@@ -37,11 +37,22 @@ export function shapeShadow(
 	const value = (name: string, fromTheme: number | undefined, fallback: number) =>
 		isThemed(name) ? (fromTheme ?? fallback) : number(cells, name, fallback, report);
 	const hasOffset = cells.has('ShapeShdwOffsetX') && cells.has('ShapeShdwOffsetY');
-	const type = value('ShapeShdwType', theme && 1, hasOffset && !cells.has('ShapeShdwType') ? 1 : 0);
-	if (type === 3)
+	// A theme style without a shadow still places one that is on: right beneath the shape, unblurred.
+	const type = value(
+		'ShapeShdwType',
+		themed && 1,
+		hasOffset && !cells.has('ShapeShdwType') ? 1 : 0,
+	);
+	const onPage = page ?? new Map();
+	if (type === 3) {
+		report('unsupported-inner-shadow', 'Inner shadows are not drawn.');
+		return undefined;
+	}
+	if (type === 2 || (type === 0 && number(onPage, 'ShdwType', 1) === 2))
 		report('unsupported-oblique-shadow', 'Oblique shadows are drawn as offset shadows.');
-	const scale = value('ShapeShdwScaleFactor', 1, 1);
-	if (type !== 0 && Math.abs(scale - 1) > 1e-9)
+	const scale =
+		type === 0 ? number(onPage, 'ShdwScaleFactor', 1) : value('ShapeShdwScaleFactor', 1, 1);
+	if (Math.abs(scale - 1) > 1e-9)
 		report('unsupported-shadow-scale', 'Scaled shadows are drawn at the shape size.');
 	report(
 		'unverified-shadow',
@@ -52,8 +63,8 @@ export function shapeShadow(
 	const place =
 		type === 0
 			? {
-					offsetX: number(page ?? new Map(), 'ShdwOffsetX', 0.125),
-					offsetY: number(page ?? new Map(), 'ShdwOffsetY', -0.125),
+					offsetX: number(onPage, 'ShdwOffsetX', 0.125),
+					offsetY: number(onPage, 'ShdwOffsetY', -0.125),
 					blur: 0,
 				}
 			: {
@@ -76,7 +87,8 @@ export function shapeShadow(
 /**
  * ShapeShdwShow, as Visio 16 paints it: a member of a group with value 1 casts no shadow. A group
  * with 1 or 2 casts the shadow of all it draws, its members' shadows included, where 0 leaves it
- * the shadow of its own geometry. The members' own shadows never depend on the group.
+ * the shadow of its own geometry. The members' own shadows never depend on the group. A group that
+ * hides what it draws itself (DisplayMode 0) casts none.
  * https://learn.microsoft.com/en-us/office/client-developer/visio/shapeshdwshow-cell-fill-format-section
  */
 export function shadowScope(
@@ -87,7 +99,7 @@ export function shadowScope(
 ): VisioStyle {
 	if (!style.shadow) return style;
 	const show = number(cells, 'ShapeShdwShow', 0);
-	if (show === 1 && isMember) {
+	if ((show === 1 && isMember) || (isGroup && number(cells, 'DisplayMode', 2) === 0)) {
 		const { shadow: _, ...rest } = style;
 		return rest;
 	}
