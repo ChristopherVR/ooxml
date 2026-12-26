@@ -334,6 +334,7 @@ useLiveShow({
 	actions: actionExtras,
 	annotations,
 	session: presenterSession,
+	end: close,
 });
 /** Whether the keep-or-discard-annotations prompt is showing (set on exit). */
 const showKeepPrompt = ref(false);

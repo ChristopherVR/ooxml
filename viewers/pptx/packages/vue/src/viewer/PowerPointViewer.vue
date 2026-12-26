@@ -182,6 +182,7 @@ import { useAutosaveWiring } from './composables/useAutosaveWiring';
 import { useCanvasContextMenu } from './composables/useCanvasContextMenu';
 import { useCanvasImagePaste } from './composables/useCanvasImagePaste';
 import { useCanvasPointer } from './composables/useCanvasPointer';
+import { provideCoach } from './composables/useCoach';
 import { useCollaborationWiring } from './composables/useCollaborationWiring';
 import { useCommandDispatch } from './composables/useCommandDispatch';
 import { useCommentReadState } from './composables/useCommentReadState';
@@ -2377,6 +2378,15 @@ provideDesigner({
 		selectedElementIds.value = [];
 		autosave.isDirty.value = true;
 	},
+});
+provideCoach({
+	live: liveDocument.controller,
+	root: () => viewerRootRef.value,
+	slides: () => slides.value,
+	startShow: () => presentation.presentFromBeginning(),
+	options: () => customization.resolved.value.coach,
+	locale: () => locale.value,
+	translate: (key) => t(key),
 });
 const aiBridge = useAiBridge({
 	onCorePropertiesChanged: (properties) => emit('properties-change', properties),

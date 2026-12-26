@@ -1,6 +1,7 @@
 import { mount, DOMWrapper } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 
+import { CoachKey } from '../../composables/useCoach';
 import SlideShowSection from './SlideShowSection.vue';
 
 const customShowControls = {
@@ -18,8 +19,12 @@ const customShowControls = {
 function mountSlideShowSection(
 	hiddenActions?: string[],
 	onPresentFromBeginning: () => void = () => {},
+	rehearseWithCoach?: () => void,
 ) {
 	return mount(SlideShowSection, {
+		...(rehearseWithCoach && {
+			global: { provide: { [CoachKey as symbol]: rehearseWithCoach } },
+		}),
 		props: {
 			onPresent: () => {},
 			onPresentFromBeginning,
@@ -67,6 +72,16 @@ function surfaceText(wrapper: ReturnType<typeof mountSlideShowSection>): string 
  * 'broadcast' ToolbarActionId and hides independently of the rest of the tab.
  */
 describe('slideShowSection', () => {
+	it('starts Rehearse with Coach of the viewer around it', () => {
+		const start = vi.fn();
+		const wrapper = mountSlideShowSection(undefined, undefined, start);
+		commandButtons(wrapper)
+			.find((button) => button.text() === 'Rehearse with Coach')!
+			.element.click();
+		expect(start).toHaveBeenCalledOnce();
+		wrapper.unmount();
+	});
+
 	it('keeps callbacks local and current after remounting one of two adapters', async () => {
 		const old = vi.fn();
 		const next = vi.fn();

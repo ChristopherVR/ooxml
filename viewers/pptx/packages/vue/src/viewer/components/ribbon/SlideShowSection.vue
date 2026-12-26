@@ -7,12 +7,14 @@ import type {
 } from 'ooxml-ui/pptx';
 import { useI18n } from 'vue-i18n';
 
+import { useRehearseWithCoach } from '../../composables/useCoach';
 import { useToolbarVisibility } from '../../composables/useToolbarVisibility';
 import type { SlideShowSectionProps } from './slide-show-section-props';
 import SubtitleSettingsControl from './SubtitleSettingsControl.vue';
 
 const props = defineProps<SlideShowSectionProps>();
 const { t } = useI18n();
+const rehearseWithCoach = useRehearseWithCoach();
 const { isHidden } = useToolbarVisibility(() => props.hiddenActions);
 const optionLabels = () =>
 	Object.fromEntries(SLIDE_SHOW_OPTIONS.map((option) => [option.id, t(option.labelKey)]));
@@ -20,12 +22,13 @@ function commitOptions(event: Event): void {
 	props.onPresentationPropertiesChange?.((event as SlideShowOptionsChangeEvent).detail);
 }
 function requestCommand(event: Event): void {
-	const actions: Partial<Record<RibbonControlId, () => void>> = {
+	const actions: Partial<Record<RibbonControlId, (() => void) | undefined>> = {
 		'slideShow.startSlideShow.fromBeginning': props.onPresentFromBeginning,
 		'slideShow.startSlideShow.fromCurrent': props.onPresent,
 		'slideShow.present.presenterView': props.onEnterPresenterView,
 		'slideShow.startSlideShow.customShow': () => props.customShowControls.onCreateCustomShow(),
 		'slideShow.present.broadcast': props.onOpenBroadcastDialog,
+		'slideShow.setUp.rehearseWithCoach': rehearseWithCoach,
 		'slideShow.setUp.setUpSlideShow': props.onOpenSetUpSlideShow,
 		'slideShow.setUp.hideSlide': props.onToggleHideSlide,
 		'slideShow.setUp.rehearseTimings': props.onEnterRehearsalMode,

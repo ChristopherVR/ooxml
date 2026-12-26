@@ -18,6 +18,7 @@ export interface UseLiveShowInput {
 	actions: Pick<UsePresentationActionExtrasResult, 'followSlides'>;
 	annotations: UsePresentationAnnotationsResult;
 	session: ReturnType<typeof usePresenterSession>;
+	end: () => void;
 }
 
 /** Keep Slides Updated: tells the live changes of the presentation about this slide show. */
@@ -29,11 +30,13 @@ export function useLiveShow({
 	actions,
 	annotations,
 	session,
+	end: endShow,
 }: UseLiveShowInput): void {
 	const end = live?.startShow({
 		stage: () => overlayRef.value,
 		slideId: () => (nav.showEndScreen.value ? undefined : nav.activeSlide.value?.id),
 		order: () => showOrder.indexes.value,
+		end: endShow,
 		isMoving: () => nav.transitionState.value !== null || annotations.currentStroke.value !== null,
 		changing(change) {
 			const { before, now, slideAt, place } = change;
