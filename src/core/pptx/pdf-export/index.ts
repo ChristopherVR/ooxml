@@ -168,6 +168,14 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 		return em === undefined ? undefined : em * style.size;
 	};
 	const notes = new Set<string>();
+	if (
+		hasElement(
+			(element) =>
+				(element.type === 'image' || element.type === 'picture') &&
+				(element.tileScaleX ?? element.tileScaleY) !== undefined,
+		)
+	)
+		notes.add('A tiled picture is stretched.');
 	const omitted = new Map<string, PptxPdfReport['omitted'][number]>();
 	const images = new Map<string, PdfImageResource>();
 	const optimizedHrefs = new Set<string>();

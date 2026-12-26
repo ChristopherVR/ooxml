@@ -22,8 +22,8 @@ import { BUILTIN_TABLE_STYLE_JSON } from './table-style-builtins-data';
 interface BuiltinVariant {
 	id: string;
 	name: string;
-	/** Primary accent number (1-6) this variant uses. */
-	a: number;
+	/** Primary accent number (1-6) this variant uses, or the scheme colour in its place. */
+	a: number | 'tx1';
 	/** Secondary accent number, for the "Dark Style 2 - Accent 1/Accent 2" family. */
 	b?: number;
 }
@@ -51,7 +51,7 @@ interface BuiltinCatalogue {
 function substituteAccent(
 	template: ParsedTableStyleEntry,
 	from: number,
-	to: number,
+	to: number | 'tx1',
 	from2: number | undefined,
 	to2: number | undefined,
 ): ParsedTableStyleEntry {
@@ -68,7 +68,7 @@ function substituteAccent(
 		json = swap(json, `accent${from}`, `accent${to}`);
 		json = swap(json, '@@ACC2@@', `accent${to2}`);
 	} else {
-		json = swap(json, `accent${from}`, `accent${to}`);
+		json = swap(json, `accent${from}`, to === 'tx1' ? to : `accent${to}`);
 	}
 	return JSON.parse(json) as ParsedTableStyleEntry;
 }

@@ -62,4 +62,19 @@ describe('built-in table style catalogue - a:alpha bands', () => {
 		const style = getBuiltinTableStyle('{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}');
 		expect(style?.band1HFill?.alpha).toBeUndefined();
 	});
+
+	it('"Light Style 2" has the header fill and the theme lines PowerPoint writes for it', () => {
+		for (const [id, schemeColor] of [
+			['{69012ECD-51FC-41F1-AA8D-1B2483CD663E}', 'accent1'],
+			['{7E9639D4-E3E2-4D34-9284-5A2195B3D0D7}', 'tx1'],
+		] as const) {
+			const style = getBuiltinTableStyle(id);
+			const line = { lnRef: { idx: 1, color: { schemeColor } } };
+			expect(style?.firstRowFill).toStrictEqual({ schemeColor });
+			expect(style?.wholeTblBorders).toMatchObject({ left: line, right: line, top: line });
+			expect(style?.wholeTblBorders?.bottom).toStrictEqual(line);
+			expect(style?.band1HBorders).toStrictEqual({ top: line, bottom: line });
+			expect(style?.band2VBorders).toStrictEqual({ left: line, right: line });
+		}
+	});
 });

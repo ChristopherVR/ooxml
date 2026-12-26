@@ -616,7 +616,10 @@ function strokeAttributes(
 	style: ShapeStyle | undefined,
 	color: string,
 	width: number,
-	forBrowser: boolean,
+	{
+		forBrowser,
+		physicalTextSize,
+	}: Pick<ReturnType<typeof resolveDefaults>, 'forBrowser' | 'physicalTextSize'>,
 	ctx: RenderContext,
 ): Record<string, string | number | undefined> {
 	const gradient =
@@ -632,7 +635,8 @@ function strokeAttributes(
 		'stroke-width': width || undefined,
 		'stroke-dasharray': strokeDashArray(style?.strokeDash, width, style?.customDashSegments),
 		'stroke-linecap': LINE_CAPS.get(style?.lineCap ?? ''),
-		'stroke-linejoin': style?.lineJoin,
+		// PowerPoint rounds the corners of a line that names no join.
+		'stroke-linejoin': style?.lineJoin ?? (physicalTextSize ? 'round' : undefined),
 		'stroke-opacity': style?.strokeOpacity,
 	};
 }
@@ -1276,7 +1280,7 @@ function renderShapeBody(
 	ctx: RenderContext,
 	defaults: ReturnType<typeof resolveDefaults>,
 ): string {
-	const { forBrowser, onUnpainted } = defaults;
+	const { onUnpainted } = defaults;
 	if (el.type !== 'shape' && el.type !== 'text') {
 		return '';
 	}
@@ -1323,7 +1327,7 @@ function renderShapeBody(
 		shapeStyle,
 		strokeColor,
 		strokeWidth,
-		forBrowser,
+		defaults,
 		ctx,
 	);
 	/** Line ends belong to open paths only. */
@@ -1538,14 +1542,25 @@ function renderImageElement(
 		ctx.defs.push(filter.defsXml);
 	}
 
-	const image = `<image${attrs({
-		width: el.width,
-		height: el.height,
-		preserveAspectRatio: 'none',
-		opacity: opacity !== undefined && opacity < 1 ? opacity : undefined,
-	})} href="${escXml(imageData)}"${filterAttr} />`;
-	const cropped = wrapSvgImageCrop(el, () => image);
+	const image = (width: number, height: number, more = '') =>
+		`<image${attrs({
+			width,
+			height,
+			preserveAspectRatio: 'none',
+			opacity: opacity !== undefined && opacity < 1 ? opacity : undefined,
+		})} href="${escXml(imageData)}"${more} />`;
 	const clip = outlinePath(el);
+	const id = `picture-clip-${ctx.slideIndex}-${ctx.pictureClipCounter++}`;
+	const tiled = (el.tileScaleX ?? el.tileScaleY) !== undefined;
+	const tile =
+		tiled &&
+		forBrowser &&
+		svgBackgroundTilePattern(`${id}_tile`, el, imageData, (width, height) => image(width, height));
+	if (tile) ctx.defs.push(tile);
+	else if (tiled) defaults.onUnpainted?.('A tiled picture is stretched.', 'approximated');
+	const cropped = tile
+		? `<rect${attrs({ width: el.width, height: el.height, fill: `url(#${id}_tile)` })}${filterAttr} />`
+		: wrapSvgImageCrop(el, () => image(el.width, el.height, filterAttr));
 	const style = el.shapeStyle;
 	const paint = (attributes: Record<string, string | number | undefined>) =>
 		clip
@@ -1559,14 +1574,13 @@ function renderImageElement(
 	const strokeWidth = style?.strokeWidth ?? 1;
 	const stroke =
 		strokeColor && strokeColor !== 'none' && strokeWidth > 0
-			? strokeAttributes(style, strokeColor, strokeWidth, forBrowser, ctx)
+			? strokeAttributes(style, strokeColor, strokeWidth, defaults, ctx)
 			: undefined;
 	const border = stroke
 		? (renderCompoundLine(el, stroke, 'closed', paint, ctx, defaults) ??
 			paint({ fill: 'none', ...stroke }))
 		: '';
 	if (!clip) return backing + cropped + border;
-	const id = `picture-clip-${ctx.slideIndex}-${ctx.pictureClipCounter++}`;
 	ctx.defs.push(`<clipPath id="${id}"><path d="${escXml(clip)}" /></clipPath>`);
 	return `${backing}<g clip-path="url(#${id})">${cropped}</g>${border}`;
 }
@@ -1591,7 +1605,7 @@ function renderConnector(
 	const shapeStyle = el.shapeStyle;
 	const strokeColor = shapeStyle?.strokeColor ?? '#000000';
 	const strokeWidth = shapeStyle?.strokeWidth ?? 1;
-	const stroke = strokeAttributes(shapeStyle, strokeColor, strokeWidth, defaults.forBrowser, ctx);
+	const stroke = strokeAttributes(shapeStyle, strokeColor, strokeWidth, defaults, ctx);
 	const ends = lineEndAttributes(ctx, shapeStyle, { color: strokeColor, width: strokeWidth });
 
 	const shapeType = el.shapeType;
@@ -2187,6 +2201,12 @@ function paintElement(
 						defaults.objects?.smartArtShape(body, shape, effectHost(ctx, defaults)) ?? body,
 				},
 			);
+			// A browser without the font takes a similar one, not its own default serif.
+			if (inner && defaults.forBrowser)
+				inner = inner.replace(
+					/font-family="([^",&]+)"/gu,
+					(_, family: string) => `font-family="${escXml(cssFontFamily(family))}"`,
+				);
 			break;
 
 		case 'ole':

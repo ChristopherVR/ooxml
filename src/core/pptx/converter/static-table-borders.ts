@@ -1,4 +1,5 @@
 import type {
+	ParsedTableFillRef,
 	ParsedTableStyleBorder,
 	ParsedTableStyleBorders,
 	ParsedTableStyleEntry,
@@ -36,6 +37,7 @@ export function tableStyleBorders(
 	table: PptxTableData,
 	at: StaticCellPosition,
 	resolveFill: (fill: ParsedTableStyleFill) => string | undefined,
+	resolveRef: (ref: ParsedTableFillRef) => ParsedTableStyleBorder | undefined,
 ): Partial<StaticTableCellStyle> {
 	const first = { row: at.row === 0, column: at.column === 0 };
 	const last = { row: at.lastRow === at.rows - 1, column: at.lastColumn === at.columns - 1 };
@@ -98,12 +100,13 @@ export function tableStyleBorders(
 	const tableStyleEdges: Partial<Record<Edge, number>> = {};
 	const style: Partial<StaticTableCellStyle> = { tableStyleEdges };
 	for (const edge of EDGES) {
-		const line = lines[side(edge)];
+		let line = lines[side(edge)];
 		const rank = ranks[side(edge)];
 		if (rank !== undefined) tableStyleEdges[edge] = rank;
 		const keys = STYLE_KEYS[edge];
-		// A theme line reference that was not resolved is not a line.
-		if (!line || (line.lnRef && !line.color && !line.fill)) continue;
+		// A style of the file has its theme lines resolved; one of the built-in styles does not.
+		if (line?.lnRef && !line.color && !line.fill) line = resolveRef(line.lnRef);
+		if (!line) continue;
 		if (line.noFill) {
 			style[keys.width] = 0;
 			continue;

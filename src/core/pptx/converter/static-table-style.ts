@@ -1,6 +1,9 @@
 import { applyColorTransformListTo } from '../core/color/color-transforms';
 import { isThemeColorSchemeName, resolveThemeColorRef } from '../core/color/theme-color-ref';
-import { normalizeTableStyleGuid } from '../core/core/runtime/table-style-entry-parse';
+import {
+	normalizeTableStyleGuid,
+	resolveTableBackgroundFillRef,
+} from '../core/core/runtime/table-style-entry-parse';
 import type {
 	ParsedTableStyleFill,
 	ParsedTableStyleText,
@@ -13,6 +16,7 @@ import { CELL_EDGES, CELL_EDGE_KEYS } from './svg-table-cell';
 import { tableStyleBorders } from './static-table-borders';
 import { resolveTableCellStyle, type ParsedTableStyle } from '../core/utils/table-style-resolver';
 import { buildThemeColorMap } from '../core/utils/theme-switching';
+import { resolveTableStyleLineRef } from '../core/core/runtime/table-style-line-ref';
 import { getBuiltinTableStyle } from 'ooxml-core/pptx/editor/render/table-style-builtins';
 
 type TableContext = Pick<PptxData, 'tableStyleMap' | 'themeColorMap' | 'theme'>;
@@ -155,9 +159,12 @@ export function withStaticTableStyles(
 			};
 		};
 		part('wholeTbl', entry.wholeTblFill, entry.wholeTblText);
-		const backdrop = [table.tableFill, entry.tableBackground?.fill].find(
-			(fill) => fill && !fill.noFill,
-		);
+		const { fill, fillRef } = entry.tableBackground ?? {};
+		const behind =
+			fill ??
+			// Only a style of the file has it resolved.
+			(fillRef && resolveTableBackgroundFillRef(fillRef, context.theme?.formatScheme, colorMap));
+		const backdrop = [table.tableFill, behind].find((fill) => fill && !fill.noFill);
 		if (backdrop?.image) unsupported();
 		if (table.bandedRows) {
 			part('band1H', entry.band1HFill, entry.band1HText);
@@ -206,6 +213,7 @@ export function withStaticTableStyles(
 						columns: row.cells.length,
 					},
 					(line) => resolveColor(line.color, line.schemeColor, line.tint, line.shade, line),
+					(ref) => resolveTableStyleLineRef(ref, context.theme?.formatScheme, colorMap),
 				);
 				const tableStyleEdges = { ...borders.tableStyleEdges };
 				for (const edge of CELL_EDGES) {
