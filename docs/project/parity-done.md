@@ -4461,6 +4461,26 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Editing and slide show
 
+- [x] **P2** Keep Slides Updated works in all five bindings where the host's storage reports live
+      changes (`render/show-updates.ts`, `render/show-gate.ts`, `render/controller/live-show.ts`). A
+      version that others stored comes in during a show once nothing moves and no timings are
+      rehearsed; the show stays on its slide and step, and ink, the last slide viewed and the way
+      back from a zoom or custom show follow their slides. A version that would remove the slide on
+      screen or restart its animations waits for Update Slides or the next slide. The audience
+      window gets the presenter's deck (`render/controller/presenter-deck-refresh.ts`). It waits,
+      too, while notes are typed in Presenter View and until the questions about ink and timings are
+      answered. Tests: `show-updates.test.ts`, `live-show.test.ts`,
+      `presenter-deck-refresh.test.ts`, `presenter-session-controller.test.ts`, a live show test per
+      binding and `e2e/pptx/keep-slides-updated.spec.ts`. Not compared with PowerPoint.
+
+- [x] **P2** Live captions have one setting behind the Subtitles command, Set Up Slide Show,
+      Presenter View and `J` in all five bindings, and a host switch that removes them
+      (`customization: { captions: { enabled: false } }`). Listening ends with the setting or the
+      show and does not start again after the microphone is refused
+      (`render/presentation-subtitles.ts`, `presentation-subtitles.test.ts`, a caption test per
+      binding, `e2e/pptx/live-captions.spec.ts`). They use the browser's speech recognition, see
+      `PRIVACY.md`; there is no translation as in PowerPoint's subtitles.
+
 - [x] **P2** Hide Ink menu > Delete All Ink on This Slide and in This Presentation (PowerPoint, all
       five bindings): one undo step, ink in groups included, locked objects and layout or master ink
       left alone. The strokes of deleted ink leave the saved file too, unless another part uses

@@ -1900,10 +1900,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       and White choices share the one attribute, so this needs measured PowerPoint exports first
       (checked 2026-12-22). Also, the pane thumbnails following the mode is not documented by Microsoft.
 
-- [ ] **P2** Designer, Rehearse with Coach and Keep Slides Updated are disabled in the ribbon
-      (Show Media Controls is wired in `ribbon-slide-show-options.ts` across all five bindings
-      reading and writing `p14:showMediaCtrls`, and each binding's show offers the hover control
-      bar on video and audio unless the deck turns it off).
+- [ ] **P2** Designer and Rehearse with Coach are disabled in the ribbon. Their engines exist
+      without UI: `src/core/pptx/designer` suggests layouts from a slide's own content, and
+      `src/core/speech` measures a rehearsal from sound and recognised words.
+- [ ] **P3** Keep Slides Updated: in a shared session an audience window that is open keeps the
+      slides it was opened with, and the Update Slides button is only visible while the slide show
+      toolbar is.
 
 - [ ] **P2** Effect DAGs (`a:effectDag`) are painted as one effect list plus colour operations
       (`interpretDrawingEffectDag`, `src/core/drawingml/effect-dag.ts`): effects and colour operations
