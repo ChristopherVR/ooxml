@@ -254,6 +254,8 @@ export function readChartElementFormatFromSpPr(
 	const effectLst = child(spPr, 'effectLst', localName);
 	const effects = effectLst ? readEffects(effectLst, localName, r.resolve) : undefined;
 	if (effects) format.effects = effects;
+	if (['innerShdw', 'reflection'].some((name) => has(effectLst, name, localName)))
+		format.moreEffects = true;
 	const threeD = readChartThreeD(spPr, localName, r.resolve);
 	if (threeD) format.threeD = threeD;
 	return Object.keys(format).length > 0 ? format : undefined;

@@ -109,6 +109,7 @@ export function chartFormatFromNeutral(
 					...colorFields(effect.color),
 					radius: round((effect.radiusEmu ?? 0) / 12700),
 				};
+			if (effect.kind === 'innerShadow' || effect.kind === 'reflection') format.moreEffects = true;
 			if (effect.kind === 'softEdge') effects.softEdge ??= round((effect.radiusEmu ?? 0) / 12700);
 		}
 		if (Object.keys(effects).length) format.effects = effects;

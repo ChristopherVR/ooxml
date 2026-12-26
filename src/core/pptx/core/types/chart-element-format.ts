@@ -250,6 +250,11 @@ export interface PptxChartElementFormat {
 	threeD?: PptxChartElementThreeD;
 	text?: PptxChartElementText;
 	reset?: boolean;
+	/**
+	 * Whether the file gives the element an inner shadow or a reflection, which the panes do not
+	 * offer. Read only: a save keeps them as they are.
+	 */
+	moreEffects?: boolean;
 }
 
 /** Element formats by target key. */

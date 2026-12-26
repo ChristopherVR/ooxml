@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { XmlObject } from '../types';
 import { shadowPlacement } from './chart-element-format-effects-xml';
+import { readChartElementFormatFromSpPr } from './chart-element-format-read-xml';
 import { applyChartElementFormatToSpPr } from './chart-element-format-xml';
 
 const local = (key: string) => key.replace(/^.*:/u, '');
@@ -71,6 +72,16 @@ describe('applyChartElementFormatToSpPr', () => {
 		expect(
 			applyChartElementFormatToSpPr(spPr, { reset: true, line: { kind: 'none' } }, local),
 		).toEqual({ 'a:ln': { 'a:noFill': {} } });
+	});
+
+	it('notes the effects the panes do not offer and never writes the note', () => {
+		const spPr: XmlObject = { 'a:effectLst': { 'a:innerShdw': { '@_dist': '12700' } } };
+		const format = readChartElementFormatFromSpPr(spPr, local, () => undefined);
+		expect(format).toEqual({ moreEffects: true });
+		expect(applyChartElementFormatToSpPr(spPr, format!, local)).toEqual(spPr);
+		expect(
+			readChartElementFormatFromSpPr({ 'a:effectLst': {} }, local, () => undefined),
+		).toBeUndefined();
 	});
 
 	it('keeps the place of a scaled or skewed shadow', () => {
