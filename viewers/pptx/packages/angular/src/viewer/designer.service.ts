@@ -13,6 +13,7 @@ import { CollaborationService } from './collaboration.service';
 import { controllerSignal } from './controller-signal';
 import { EditorStateService } from './editor-state.service';
 import { LoadContentService } from './load-content.service';
+import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 
 export interface DesignerBinding extends Pick<DesignerHost, 'root' | 'options' | 'locale'> {
 	activeSlide(): number;
@@ -25,6 +26,7 @@ export class DesignerService {
 	private readonly loader = inject(LoadContentService);
 	private readonly collab = inject(CollaborationService);
 	private readonly translate = inject(TranslateService);
+	private readonly inspector = inject(ViewerInspectorPanelService);
 	private binding: DesignerBinding | undefined;
 
 	private readonly controller = createDesignerController({
@@ -47,6 +49,10 @@ export class DesignerService {
 		locale: () => this.binding?.locale(),
 		translate: (key) => this.translate.instant(key),
 		apply: (slideId, elements) => this.editor.replaceSlideElements(slideId, elements),
+		formatPane: {
+			isOpen: () => !this.inspector.formatPanelClosed(),
+			setOpen: (isOpen) => this.inspector.formatPanelClosed.set(!isOpen),
+		},
 	});
 
 	private readonly state = controllerSignal(this.controller);

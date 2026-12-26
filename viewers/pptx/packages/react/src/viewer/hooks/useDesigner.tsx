@@ -18,6 +18,8 @@ export interface UseDesignerInput {
 	translate: (key: string) => string;
 	ops: Pick<ElementOperations, 'clearSelection' | 'updateActiveElements'>;
 	markDirty: () => void;
+	isFormatPaneOpen: boolean;
+	setFormatPaneOpen: (isOpen: boolean) => void;
 }
 
 interface DesignerLink {
@@ -49,6 +51,10 @@ export function useDesigner(input: UseDesignerInput): DesignerLink {
 				ops.updateActiveElements(() => elements);
 				ops.clearSelection();
 				markDirty();
+			},
+			formatPane: {
+				isOpen: () => latest.current.isFormatPaneOpen,
+				setOpen: (isOpen) => latest.current.setFormatPaneOpen(isOpen),
 			},
 		}),
 	);

@@ -6,7 +6,14 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
-import { fixture, loadDeckAt, openRibbonTab, slideElements, thumbnail } from './support/deck';
+import {
+	fixture,
+	inspector,
+	loadDeckAt,
+	openRibbonTab,
+	slideElements,
+	thumbnail,
+} from './support/deck';
 
 const DECK = fixture('designer.pptx');
 
@@ -111,6 +118,21 @@ test.describe('Designer', () => {
 		await expect(pane(page)).toBeVisible();
 		await command(page).click();
 		await expect(pane(page)).toHaveCount(0);
+	});
+
+	test('gives way to the Format pane and brings it back', async ({ page }) => {
+		const toggle = page.getByRole('button', { name: 'Toggle inspector panel' }).first();
+		await open(page);
+		await expect(inspector(page)).toBeVisible();
+		await openPane(page, 1);
+		await expect(inspector(page)).toBeHidden();
+		await pane(page).getByRole('button', { name: 'Close' }).click();
+		await expect(inspector(page)).toBeVisible();
+		await command(page).click();
+		await expect(ideas(page).first()).toBeVisible();
+		await toggle.click();
+		await expect(pane(page)).toHaveCount(0);
+		await expect(inspector(page)).toBeVisible();
 	});
 
 	test('is gone when the host turns it off', async ({ page }) => {

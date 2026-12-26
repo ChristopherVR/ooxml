@@ -10,7 +10,7 @@ const KEY = Symbol('pptx-designer');
 
 export interface DesignerDeps extends Pick<
 	DesignerHost,
-	'root' | 'options' | 'locale' | 'translate'
+	'root' | 'options' | 'locale' | 'translate' | 'formatPane'
 > {
 	editor: EditorState;
 	viewer: ViewerState;
@@ -31,6 +31,7 @@ export function provideDesigner(deps: DesignerDeps): void {
 		options: deps.options,
 		locale: deps.locale,
 		translate: deps.translate,
+		formatPane: deps.formatPane,
 		view() {
 			const slide = editor.slides[viewer.current];
 			return {

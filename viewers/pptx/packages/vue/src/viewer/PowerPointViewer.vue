@@ -2363,6 +2363,10 @@ provideDesigner({
 		};
 	},
 	options: () => customization.resolved.value.designer,
+	formatPane: {
+		isOpen: () => inspectorOpen.value,
+		setOpen: (isOpen) => (inspectorOpen.value = isOpen),
+	},
 	locale: () => locale.value,
 	translate: (key) => t(key),
 	apply(slideId, elements) {

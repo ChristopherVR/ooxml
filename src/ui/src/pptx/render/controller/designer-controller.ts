@@ -40,6 +40,11 @@ export interface DesignerHost {
 	translate(key: string): string;
 	/** Puts `elements` on the slide in one undo step and selects nothing. */
 	apply(slideId: string, elements: PptxElement[]): void;
+	/**
+	 * The Format pane, which Designer takes the place of. It is really closed meanwhile: a command
+	 * that opens it then does so, instead of finding it open behind Designer.
+	 */
+	formatPane?: { isOpen(): boolean; setOpen(isOpen: boolean): void };
 }
 
 export interface DesignerState {
@@ -59,15 +64,23 @@ export function createDesignerController(host: DesignerHost): DesignerController
 	const store = createControllerStore<DesignerState>({ isOpen: false });
 	let session: DesignerSession | undefined;
 	let loading: AbortController | undefined;
+	let hasClosedFormat = false;
+	/** A binding may tell only after its next render that the Format pane is closed. */
+	let isFormatClosed = false;
 	const isOffered = (): boolean => host.options()?.enabled !== false;
 
-	const close = (): void => {
+	/** `isReplaced`: by a pane that opened, so the Format pane stays closed. */
+	const end = (isReplaced: boolean): void => {
 		loading?.abort();
 		loading = undefined;
 		session?.end();
 		session = undefined;
 		if (store.getSnapshot().isOpen) store.set({ isOpen: false });
+		const isBack = hasClosedFormat && !isReplaced;
+		hasClosedFormat = false;
+		if (isBack) host.formatPane?.setOpen(true);
 	};
+	const close = (): void => end(false);
 
 	const open = async (): Promise<void> => {
 		const root = host.root();
@@ -84,7 +97,10 @@ export function createDesignerController(host: DesignerHost): DesignerController
 		if (loading !== own) return;
 		loading = undefined;
 		if (!code) return close();
-		session = code.startDesignerSession(host, close);
+		session = code.startDesignerSession(host, close, () => end(true));
+		hasClosedFormat = host.formatPane?.isOpen() ?? false;
+		isFormatClosed = !hasClosedFormat;
+		if (hasClosedFormat) host.formatPane?.setOpen(false);
 	};
 
 	return {
@@ -100,9 +116,13 @@ export function createDesignerController(host: DesignerHost): DesignerController
 			// Read here even while the pane loads: a reactive scope then runs again for all of it.
 			host.view();
 			host.locale();
-			if (isOffered()) session?.update();
-			else close();
+			const isFormatOpen = host.formatPane?.isOpen() ?? false;
+			if (!isOffered()) return close();
+			if (!session) return;
+			if (isFormatOpen && isFormatClosed) return end(true);
+			isFormatClosed ||= !isFormatOpen;
+			session.update();
 		},
-		dispose: close,
+		dispose: () => end(true),
 	};
 }

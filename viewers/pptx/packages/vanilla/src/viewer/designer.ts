@@ -24,6 +24,10 @@ export function attachDesigner(deps: DesignerDeps): DesignerController {
 		options: deps.options,
 		locale: deps.locale,
 		translate: deps.translate,
+		formatPane: {
+			isOpen: () => store.get().inspectorOpen,
+			setOpen: (inspectorOpen) => store.set({ inspectorOpen }),
+		},
 		view() {
 			const state = store.get();
 			const slide = state.slides[state.currentSlide];

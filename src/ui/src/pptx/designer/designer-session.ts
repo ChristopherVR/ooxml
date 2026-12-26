@@ -88,7 +88,12 @@ function isCurrent(run: Run, context: readonly unknown[], elements: readonly Ppt
 	return true;
 }
 
-export function startDesignerSession(host: DesignerHost, close: () => void): DesignerSession {
+/** `close` is for the user's own closing, `makeRoom` for another pane that opened. */
+export function startDesignerSession(
+	host: DesignerHost,
+	close: () => void,
+	makeRoom: () => void = close,
+): DesignerSession {
 	defineDesignerPane();
 	const pane = document.createElement('pptx-ui-designer-pane');
 	const opener = document.activeElement;
@@ -349,7 +354,7 @@ export function startDesignerSession(host: DesignerHost, close: () => void): Des
 	pane.addEventListener('designer-leave', () => void focusSlidePane(pane));
 
 	place();
-	const unwatch = watchOtherPanes(pane, close);
+	const unwatch = watchOtherPanes(pane, makeRoom);
 	void loadText().then(() => {
 		if (!pane.isConnected) return;
 		// Not when the user went on to something else while this loaded.
