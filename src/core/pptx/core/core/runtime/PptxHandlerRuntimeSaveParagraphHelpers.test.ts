@@ -794,6 +794,29 @@ describe('computeUniformSegmentOverrides', () => {
 		});
 	});
 
+	it('applies an explicit box-level textStyle edit when uniform runs include hand-formatted runs', () => {
+		const style: TextStyle = {
+			bold: true,
+			inheritedRunStyle: { bold: false },
+			authoredRunStyle: {},
+		};
+		const segments: TextSegment[] = [
+			{
+				text: 'A',
+				style: {
+					bold: false,
+					authoredRunStyle: { bold: true },
+					inheritedRunStyle: { bold: false },
+				},
+			},
+			{
+				text: 'B',
+				style: loaded({ bold: false }),
+			},
+		];
+		expect(computeUniformSegmentOverrides(style, segments)).toStrictEqual({ bold: true });
+	});
+
 	it('still preserves mixed runs after an actual parsed element-level edit', () => {
 		const style: TextStyle = {
 			fontSize: 32,
