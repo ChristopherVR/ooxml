@@ -129,8 +129,8 @@ export interface ConditionalFormatResult {
 	colorScale?: string;
 	icon?: IconView;
 	/**
-	 * The icon rule of the cell chose No Cell Icon, so no rule below it draws one. That is an
-	 * assumption: it is not documented, and needs a measurement in Excel.
+	 * The icon rule of the cell chose No Cell Icon, so no rule below it draws one, with
+	 * or without Stop If True (Excel 16.0.20625).
 	 */
 	noIcon?: boolean;
 	/** A data bar or icon set with `showValue="0"` hides the cell text. */

@@ -123,3 +123,48 @@ describe('icon set thresholds with gte="0"', () => {
 		expect([2, 3, 6].map((r) => ev.at(r, 0)?.icon?.index)).toEqual([0, 1, 2]);
 	});
 });
+
+describe('No Cell Icon precedence', () => {
+	// Excel 16.0.20625, a PDF of a hand-written file: custom x14 icons [3Flags 2, NoIcons, 5Boxes 4]
+	// at priority 1 above 3Signs at priority 2 leave the cell with 1 without an icon, with and
+	// without stopIfTrue. Without it the fill rule below still applies.
+	it('holds back the icon rules below, whatever stopIfTrue says, and no style rule', () => {
+		const thresholds = [0, 1, 2].map((n) => ({ type: 'num' as const, value: String(n) }));
+		const wb = createWorkbook();
+		const sheet = wb.sheets[0]!;
+		for (let i = 0; i < 3; i++) putCell(sheet, i, 0, { value: i });
+		const ranges = [{ start: { row: 0, col: 0 }, end: { row: 2, col: 0 } }];
+		for (const stopIfTrue of [false, true]) {
+			sheet.conditionalFormats = [
+				{
+					ranges,
+					rules: [
+						{
+							type: 'iconSet',
+							iconSet: '3Arrows',
+							thresholds,
+							icons: [{ set: '3Flags', index: 2 }, null, { set: '5Boxes', index: 4 }],
+							priority: 1,
+							...(stopIfTrue ? { stopIfTrue } : {}),
+						},
+						{ type: 'iconSet', iconSet: '3Signs', thresholds, priority: 2 },
+						{ type: 'expression', formula: 'TRUE', style: RED, priority: 3 },
+					],
+				},
+			];
+			const ev = createConditionalFormatEvaluator(wb, 0, evaluate);
+			expect([0, 1, 2].map((r) => ev.at(r, 0)?.icon)).toEqual([
+				{ set: '3Flags', index: 2 },
+				undefined,
+				{ set: '5Boxes', index: 4 },
+			]);
+			// With stopIfTrue Excel's PDF and its DisplayFormat disagree on the fill (cf-evaluator.ts).
+			if (!stopIfTrue)
+				expect([0, 1, 2].map((r) => ev.at(r, 0)?.style?.fill)).toEqual([
+					RED.fill,
+					RED.fill,
+					RED.fill,
+				]);
+		}
+	});
+});

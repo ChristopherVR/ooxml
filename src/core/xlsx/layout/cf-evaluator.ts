@@ -346,7 +346,8 @@ export function createConditionalFormatEvaluator(
 				if (!apply(entry, value, row, col, result)) continue;
 				any = true;
 				// "Stop If True" on a matching rule holds back every lower-priority rule. Excel 16
-				// ignores it on colour scales, data bars and icon sets even when the file sets it.
+				// ignores it on colour scales, data bars and icon sets even when the file sets it, by
+				// its DisplayFormat. Its PDF does stop there (16.0.20625), which is not followed yet.
 				if (entry.rule.stopIfTrue && !GRAPHIC_RULES.has(entry.rule.type)) break;
 			}
 			return any ? result : undefined;

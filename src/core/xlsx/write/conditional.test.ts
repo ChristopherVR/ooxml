@@ -145,7 +145,8 @@ describe('conditional-format round trip', () => {
 			custom,
 		]);
 		const cf = createConditionalFormatEvaluator(back, 0, (_formula, at) => at.row < 2);
-		// No Cell Icon also holds back the rule below; the formula lets that one through.
+		// No Cell Icon also holds back the rule below (cf-stop.test.ts); the formula lets that one
+		// through.
 		expect([0, 1, 2].map((row) => cf.at(row, 0)?.icon)).toEqual([
 			{ set: '3Flags', index: 2 },
 			undefined,
