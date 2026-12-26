@@ -71,6 +71,8 @@ import {
 	resolvePdfExportSettings,
 	resolveOptionRootClasses,
 	resolveSlideSizeSelection,
+	areCaptionsOn,
+	toggleCaptions,
 	resolveViewerRootOptions,
 	shouldDiscardAutosaveOnSuccessfulSave,
 	shouldShowAutosaveRecoveryPrompt,
@@ -1102,10 +1104,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 				// PowerPoint's bare `J` during a show toggles live captions. It resolves
 				// in the shared slide-show keymap; this is the state it has to reach.
 				onToggleSubtitles: () =>
-					state.setPresentationProperties((prev) => ({
-						...prev,
-						showSubtitles: !prev.showSubtitles,
-					})),
+					state.setPresentationProperties((prev) => toggleCaptions(prev, customizationResolved)),
 				customShows: state.customShows,
 				activeCustomShowId: state.activeCustomShowId,
 				onSetActiveCustomShowId: state.setActiveCustomShowId,
@@ -2381,6 +2380,8 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 					onExitPresentation={() => handleSetMode('edit')}
 					onUpdateNotes={propertyHandlers.handleUpdateNotes}
 					isMobile={isMobile}
+					captionsOn={areCaptionsOn(state.presentationProperties, customizationResolved)}
+					onToggleCaptions={dialogs.handleToggleSubtitles}
 				/>
 			</div>
 		);

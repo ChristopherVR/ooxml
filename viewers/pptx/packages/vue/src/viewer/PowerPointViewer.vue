@@ -3440,6 +3440,7 @@ onBeforeUnmount(() => slidePackageClipboard.dispose());
 			:paste-system-slides="(insertAt: number) => slidePackageClipboard.paste(insertAt)"
 			:delete-slide="slideOps.deleteSlide"
 			:toggle-slide-hidden="toggleSlideHidden"
+			@toggle-captions="slideShow.onToggleSubtitles"
 		/>
 	</div>
 </template>

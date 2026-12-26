@@ -206,24 +206,21 @@ recognition, captions only say that they are not supported.
 Captions are off whenever a presentation is opened. The choice is kept neither in the file nor on
 the device; only the spoken language is a saved preference. They start when the presenter turns
 them on, and the browser asks for the microphone first. While they are on, listening starts again
-whenever the browser ends it. What turns them on differs by package:
+whenever the browser ends it.
 
-- **React and Svelte:** Subtitles on the Slide Show tab or in the Present menu, the subtitles box
-  in Set Up Slide Show, or `J` during a show. The first three can be set before the show, which then
-  listens from its first slide on, and in later shows until they are cleared. In React, Captions in
-  Presenter View listens, too.
-- **Angular:** Subtitles on the Slide Show tab, or `J` during a show. The tab's command can be set
-  before the show, with the same effect.
-- **Vue:** `J` during a show.
-- **Vanilla:** Captions in Presenter View.
+One setting is behind every command, in every package: Subtitles on the Slide Show tab and in the
+Present menu, the subtitles box in Set Up Slide Show, Captions in Presenter View, and `J` during a
+show. Turned on before a show, captions listen from its first slide on, and again in later shows
+until the setting is cleared. Clearing it, or the end of the show, stops the listening. Presenter
+View on a phone has no captions and does not listen.
 
-The same command, or the end of the show, stops them. With React's and Vanilla's Presenter View,
-the caption text also goes to the audience window with the rest of the show's state
-(`BroadcastChannel`, or the `channel` of the host's `presenterSession`). An audience window never
-listens.
+With Presenter View, the caption text also goes to the audience window with the rest of the show's
+state (`BroadcastChannel`, or the `channel` of the host's `presenterSession`). An audience window
+never listens.
 
-Hosts can hide the command with `customization` (`slideShow.captions.subtitles`), but that leaves
-`J` working. No option turns captions off altogether yet.
+Hosts turn captions off altogether with `customization: { captions: { enabled: false } }`: every
+command above is then hidden, `J` does nothing and speech recognition never starts. Hiding only the
+ribbon command (`slideShow.captions.subtitles`) leaves the box in Set Up Slide Show and `J` working.
 
 ### Cameo camera preview
 

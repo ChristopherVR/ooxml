@@ -21,6 +21,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import type { PptxPresentationProperties } from 'pptx-viewer-core';
 
 import { LiveDocumentService } from './live-document.service';
+import { injectResolvedCustomization } from './viewer-customization.service';
 
 @Component({
 	selector: 'pptx-show-options-fieldset',
@@ -56,13 +57,15 @@ import { LiveDocumentService } from './live-document.service';
 				<span>{{ 'pptx.slideShow.showWithoutAnimation' | translate }}</span>
 			</label>
 
-			<label class="pptx-ng-sss-option">
-				<pptx-ui-checkbox
-					[checked]="!!draft().showSubtitles"
-					(change)="patch.emit({ showSubtitles: isChecked($event) })"
-				></pptx-ui-checkbox>
-				<span>{{ 'pptx.slideShow.showSubtitles' | translate }}</span>
-			</label>
+			@if (customization().captionsAllowed) {
+				<label class="pptx-ng-sss-option">
+					<pptx-ui-checkbox
+						[checked]="!!draft().showSubtitles"
+						(change)="patch.emit({ showSubtitles: isChecked($event) })"
+					></pptx-ui-checkbox>
+					<span>{{ 'pptx.slideShow.showSubtitles' | translate }}</span>
+				</label>
+			}
 
 			<pptx-ui-keep-slides-updated [source]="live?.controller?.keepUpdated" />
 		</fieldset>
@@ -102,6 +105,8 @@ import { LiveDocumentService } from './live-document.service';
 export class ShowOptionsFieldsetComponent {
 	/** The dialog may be drawn outside of the viewer element. */
 	protected readonly live = inject(LiveDocumentService, { optional: true });
+
+	protected readonly customization = injectResolvedCustomization();
 
 	/** Current slide-show properties draft (source of the checkbox states). */
 	readonly draft = input<PptxPresentationProperties>({});

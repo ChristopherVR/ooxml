@@ -407,6 +407,9 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		getEditingActive: () => derived.editingActive,
 		getStageHolderEl: options.getStageHolderEl,
 		getRootEl: options.getRootEl,
+		isPresenterView: () => presenter.presenterMode,
+		endPresenterShow: () => presenter.endPresenterShow(),
+		getCustomization,
 		isPresentModeEnabled: () => isFeatureEnabled(getCustomization(), 'presentMode'),
 		getLinkedContentAllowed: () => externalContent.allowed,
 	});

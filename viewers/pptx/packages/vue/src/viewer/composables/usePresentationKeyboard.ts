@@ -33,7 +33,7 @@ export interface UsePresentationKeyboardOptions {
 	/** Ctrl+M: hide ink markup without discarding the strokes. */
 	inkMarkupVisible: Ref<boolean>;
 	/** PowerPoint's bare `J`: live captions on or off. */
-	subtitlesOn: Ref<boolean>;
+	toggleSubtitles: () => void;
 	toolbarVisible: Ref<boolean>;
 	setToolbarVisible: (visible: boolean) => void;
 	/** B / W: blank the audience display to black or white. */
@@ -113,7 +113,7 @@ export function usePresentationKeyboard(options: UsePresentationKeyboardOptions)
 				// PowerPoint does not use, which is why the other four bindings had
 				// no captions shortcut at all. The map now resolves the documented
 				// `J` for all five.
-				options.subtitlesOn.value = !options.subtitlesOn.value;
+				options.toggleSubtitles();
 				break;
 			// A pending slide number and the context-menu key are consumed above so
 			// the browser does not act on them; nothing further to do.

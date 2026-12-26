@@ -216,7 +216,7 @@ export function PresenterView({
 							templateElements={templateElements}
 							canvasSize={canvasSize}
 						/>
-						<PresentationAudienceEffects snapshot={snapshot} />
+						<PresentationAudienceEffects snapshot={snapshot} hideCaption />
 						<PresentationInkMirror snapshot={snapshot} />
 					</PresenterSlideFrame>
 					{/* Slide number badge */}

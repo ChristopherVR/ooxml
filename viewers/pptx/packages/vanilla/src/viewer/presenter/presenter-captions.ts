@@ -31,7 +31,8 @@ export interface PresenterCaptions {
 export interface PresenterCaptionsOptions {
 	settings?: () => SubtitleSettings;
 	doc: Document;
-	t: Translator;
+	/** Read for each message: the language of the viewer can change. */
+	getTranslator: () => Translator;
 	/** Publish caption text (or `undefined` to clear) onto the shared snapshot. */
 	emit: (patch: { subtitlesVisible: boolean; caption?: string }) => void;
 }
@@ -50,7 +51,10 @@ export function createPresenterCaptions(options: PresenterCaptionsOptions): Pres
 		const Ctor = getSpeechRecognitionCtor();
 		if (!Ctor) {
 			// Not an error state: the console stays usable, it just says so.
-			options.emit({ subtitlesVisible: true, caption: options.t('pptx.subtitles.notSupported') });
+			options.emit({
+				subtitlesVisible: true,
+				caption: options.getTranslator()('pptx.subtitles.notSupported'),
+			});
 			return;
 		}
 		recognition = new Ctor();
@@ -66,7 +70,10 @@ export function createPresenterCaptions(options: PresenterCaptionsOptions): Pres
 				caption: mergeCaptionResults(event.resultIndex, event.results),
 			});
 		recognition.onerror = () =>
-			options.emit({ subtitlesVisible: true, caption: options.t('pptx.subtitles.notSupported') });
+			options.emit({
+				subtitlesVisible: true,
+				caption: options.getTranslator()('pptx.subtitles.notSupported'),
+			});
 		recognition.onend = () => {
 			// The browser stops the stream on its own schedule (silence, tab
 			// focus); restart while the presenter still wants captions.

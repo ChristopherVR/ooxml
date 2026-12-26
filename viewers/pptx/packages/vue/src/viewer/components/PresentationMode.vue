@@ -66,6 +66,7 @@ import { usePresentationViewport } from '../composables/usePresentationViewport'
 import { usePresentationVisibilityPause } from '../composables/usePresentationVisibilityPause';
 import { usePresenterSession } from '../composables/usePresenterSession';
 import { useRunProgramNotices } from '../composables/useRunProgramNotices';
+import { useShowCaptions } from '../composables/useShowCaptions';
 import { useSlideAutoAdvance } from '../composables/useSlideAutoAdvance';
 import { useToolbarAutoHide } from '../composables/useToolbarAutoHide';
 import { useTouchGestures } from '../composables/useTouchGestures';
@@ -141,6 +142,8 @@ const emit = defineEmits<{
 	 */
 	(e: 'close', payload?: { annotations: SlideAnnotationMap }): void;
 	(e: 'slide-change', index: number): void;
+	/** Live captions on or off, from the `J` key or Presenter View. */
+	(e: 'toggle-captions'): void;
 }>();
 
 const overlayRef = ref<HTMLDivElement | null>(null);
@@ -406,8 +409,14 @@ const presenterMode = ref(props.startInPresenterView);
 const openSlideGridNonce = ref(0);
 /** On a phone, the presenter view uses a single-column mobile layout. */
 const { isMobile } = useIsMobile();
-/** Whether the live-caption (subtitle) bar is shown. */
-const subtitlesOn = ref(false);
+const { captionsOn, toggleCaptions, onCaption } = useShowCaptions({
+	properties: () => props.presentationProperties,
+	isLocal: showChrome.localCaptions,
+	isPresenterView: () => presenterMode.value,
+	isMobile: () => isMobile.value,
+	toggle: () => emit('toggle-captions'),
+	updateSnapshot: (patch) => presenterSession.updateSnapshot(patch),
+});
 /** PowerPoint's Ctrl+M: hide ink markup without discarding the strokes. */
 const inkMarkupVisible = ref(true);
 
@@ -702,7 +711,7 @@ usePresentationKeyboard({
 	setPresentationTool: annotations.selectPresentationTool,
 	clearAnnotations: annotations.clearAnnotations,
 	inkMarkupVisible,
-	subtitlesOn,
+	toggleSubtitles: toggleCaptions,
 	toolbarVisible,
 	setToolbarVisible,
 	setBlackout: setBlankScreen,
@@ -828,7 +837,10 @@ useTouchGestures({
 				/>
 			</div>
 
-			<PresentationAudienceOverlays :snapshot="presenterSession.snapshot.value" />
+			<PresentationAudienceOverlays
+				:snapshot="presenterSession.snapshot.value"
+				:hide-caption="showChrome.localCaptions"
+			/>
 
 			<!-- Presenter view (notes + next-slide preview): covers the stage.
 			     On a phone, a single-column mobile layout replaces the desktop
@@ -869,6 +881,7 @@ useTouchGestures({
 				@swap-displays="() => void presenterSession.swapDisplays()"
 				@navigate="nav.goTo"
 				@update-snapshot="presenterSession.updateSnapshot"
+				@captions="toggleCaptions"
 				@exit="close"
 			/>
 
@@ -885,7 +898,7 @@ useTouchGestures({
 			/>
 
 			<!-- Live caption bar. -->
-			<PresentationSubtitleBar :visible="showChrome.localCaptions && subtitlesOn" @click.stop />
+			<PresentationSubtitleBar :visible="captionsOn" @caption="onCaption" @click.stop />
 
 			<!-- Persistent touch controls (close + prev/next + counter): the primary
 			     touch affordance for exiting / navigating the slideshow, since the

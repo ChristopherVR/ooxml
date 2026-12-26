@@ -87,6 +87,7 @@ withDefaults(
 	}>(),
 	{ canCopy: true },
 );
+const emit = defineEmits<{ 'toggle-captions': [] }>();
 </script>
 
 <template>
@@ -177,6 +178,7 @@ withDefaults(
 		:pixelate-mosaic-animation="pixelateMosaicAnimation"
 		@close="presentation.closePresentation"
 		@slide-change="presentation.handlePresentSlideChange"
+		@toggle-captions="emit('toggle-captions')"
 	/>
 	<RehearseTimingsHud
 		v-if="presentation.rehearsal.rehearsing.value"

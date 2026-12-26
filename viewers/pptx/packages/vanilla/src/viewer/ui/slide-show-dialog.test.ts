@@ -46,3 +46,15 @@ describe('vanilla set up slide show dialog follows the shared rules', () => {
 		expect(saved).toMatchObject({ showSlidesMode: 'range', showSlidesFrom: 1, showSlidesTo: 6 });
 	});
 });
+
+it('has no captions box once the host turned captions off', () => {
+	const t = createTranslator();
+	const text = (captionsAllowed: boolean): string => {
+		document.body.replaceChildren();
+		openSlideShowDialog(document, t, {}, 6, vi.fn(), SHOWS, undefined, undefined, captionsAllowed);
+		return document.body.textContent ?? '';
+	};
+	const label = t('pptx.slideShow.showSubtitles');
+	expect(text(true)).toContain(label);
+	expect(text(false)).not.toContain(label);
+});

@@ -27,6 +27,7 @@ import {
 	SimpleChanges,
 	inject,
 	input,
+	output,
 	signal,
 } from '@angular/core';
 import { translate } from '@ngx-translate/core';
@@ -93,6 +94,9 @@ export class PresentationSubtitleBarComponent implements OnChanges {
 
 	/** Show the subtitle bar and start speech recognition when true. */
 	readonly visible = input.required<boolean>();
+
+	/** What was recognized, whenever it changes. */
+	readonly caption = output<string>();
 
 	// ------------------------------------------------------------------
 	// Internal signals
@@ -175,6 +179,7 @@ export class PresentationSubtitleBarComponent implements OnChanges {
 			const merged = mergeCaptionResults(event.resultIndex, event.results);
 			if (merged.length > 0) {
 				this._captionText.set(merged);
+				this.caption.emit(merged);
 				this._updateDisplayText();
 			}
 		};

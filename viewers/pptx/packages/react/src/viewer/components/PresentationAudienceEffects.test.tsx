@@ -60,4 +60,14 @@ describe('presentation audience effects', () => {
 		}
 		expect(decorative).toBeTruthy();
 	});
+
+	it('leaves the caption to the bar of Presenter View', () => {
+		const live = snapshot({ subtitlesVisible: true, caption: 'live caption' });
+		expect(renderToStaticMarkup(<PresentationAudienceEffects snapshot={live} />)).toContain(
+			'live caption',
+		);
+		expect(
+			renderToStaticMarkup(<PresentationAudienceEffects snapshot={live} hideCaption />),
+		).not.toContain('live caption');
+	});
 });

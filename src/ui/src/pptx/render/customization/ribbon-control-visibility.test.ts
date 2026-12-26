@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { filterVisibleTabs, isActionHidden, TOOLBAR_TABS } from '../toolbar-actions';
 import { createCustomizationController } from './customization-controller';
 import { resolveCustomization, resolveEffectiveHiddenActions } from './customization-resolve';
+import { areCaptionsOn, presentMenuVisibility, toggleCaptions } from './customization-surfaces';
 import type { ViewerCustomization } from './customization-types';
 import { RIBBON_CONTROL_IDS, RIBBON_GROUP_IDS, RIBBON_GROUPS } from './ribbon-control-ids';
 import {
@@ -241,6 +242,23 @@ describe('ribbon tabs without a command', () => {
 		expect(isVisible({ designer: {}, coach: { enabled: true } })).toEqual([true, true]);
 		expect(isVisible({ designer: { enabled: false } })).toEqual([false, true]);
 		expect(isVisible({ coach: { enabled: false } })).toEqual([true, false]);
+	});
+
+	it('starts no captions once the host turned them off', () => {
+		const off = resolveCustomization({ captions: { enabled: false } });
+		const isShown = (id: RibbonControlId) => isRibbonControlVisible(off, id);
+		expect(isShown('slideShow.captions.subtitles')).toBe(false);
+		expect(isShown('slideShow.captions.subtitleSettings')).toBe(false);
+		expect(presentMenuVisibility(off).subtitles).toBe(false);
+		const properties = { showSubtitles: true };
+		expect(areCaptionsOn(properties, off)).toBe(false);
+		expect(toggleCaptions(properties, off)).toBe(properties);
+		// Hiding the command alone leaves the `J` key and the box in Set Up Slide Show.
+		const hidden = resolveCustomization({
+			ribbon: { hiddenButtons: ['slideShow.captions.subtitles'] },
+		});
+		expect(toggleCaptions({}, hidden)).toEqual({ showSubtitles: true });
+		expect(areCaptionsOn(properties, hidden)).toBe(true);
 	});
 
 	it('shows every tab when nothing is hidden', () => {

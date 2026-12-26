@@ -3,6 +3,7 @@ import type { PptxPresentationProperties } from 'pptx-viewer-core';
 import { useI18n } from 'vue-i18n';
 
 import { useViewerPresenterSession } from '../composables/presenter-session-host';
+import { useResolvedCustomization } from '../composables/useViewerCustomization';
 
 /**
  * ShowOptionsFieldset: slide-show option toggles (loop, narration, animation,
@@ -21,6 +22,7 @@ const emit = defineEmits<{
 const { t } = useI18n();
 // The dialog is drawn outside of the viewer.
 const { live } = useViewerPresenterSession();
+const customization = useResolvedCustomization();
 
 function checked(e: Event): boolean {
 	return (e.target as HTMLInputElement).checked;
@@ -53,7 +55,7 @@ function checked(e: Event): boolean {
 			/>
 			<span>{{ t('pptx.slideShow.showWithoutAnimation') }}</span>
 		</label>
-		<label class="flex cursor-pointer items-center gap-2">
+		<label v-if="customization.captionsAllowed" class="flex cursor-pointer items-center gap-2">
 			<pptx-ui-checkbox
 				:checked="Boolean(draft.showSubtitles)"
 				@change="emit('update', { showSubtitles: checked($event) })"

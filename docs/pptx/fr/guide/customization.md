@@ -230,6 +230,12 @@ Enregistrer vide laisse le bouton Enregistrer à côté des onglets.
 
 Le menu Présenter suit les mêmes réglages de groupe et de bouton que l'onglet Diaporama. Masquer `slideShow.setUp` retire Vérifier le minutage et Configurer le diaporama de ce menu. Masquer `slideShow.captions` ou seulement `slideShow.captions.subtitles` retire aussi la bascule des sous-titres du Mode Présentateur. Vous pouvez modifier ces réglages pendant un diaporama.
 
+Les sous-titres en direct utilisent la reconnaissance vocale du navigateur qui, dans certains navigateurs, envoie le son du micro à un serveur de l'éditeur du navigateur. Masquer le bouton laisse actives la touche `J` et la case de Configurer le diaporama. Pour désactiver les sous-titres partout :
+
+```ts
+const customization = { captions: { enabled: false } };
+```
+
 Chaque liaison balise son balisage de ruban avec `data-ribbon-group` et
 `data-ribbon-control` et affiche une feuille de style que le modèle partagé génère
 à partir de la personnalisation résolue, limitée à cette visionneuse

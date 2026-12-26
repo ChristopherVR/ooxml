@@ -41,6 +41,28 @@ export function isSubtitlesControlVisible(
 	return isRibbonControlVisible(resolved, 'slideShow.captions.subtitles');
 }
 
+/**
+ * Whether a slide show captions what is said. Subtitles on the Slide Show tab, in the Present menu
+ * and in Set Up Slide Show, Captions in Presenter View and the `J` key all switch `showSubtitles`.
+ * Each binding asks here before it listens, so the host's switch wins over all of them.
+ */
+export function areCaptionsOn(
+	properties: { showSubtitles?: boolean | undefined },
+	resolved: ResolvedCustomization = EMPTY_RESOLVED_CUSTOMIZATION,
+): boolean {
+	return resolved.captionsAllowed && properties.showSubtitles === true;
+}
+
+/** The properties after one of those commands or `J`: unchanged where the host allows no captions. */
+export function toggleCaptions<T extends { showSubtitles?: boolean | undefined }>(
+	properties: T,
+	resolved: ResolvedCustomization = EMPTY_RESOLVED_CUSTOMIZATION,
+): T {
+	return resolved.captionsAllowed
+		? { ...properties, showSubtitles: properties.showSubtitles !== true }
+		: properties;
+}
+
 /** Visibility of the Slide Show commands repeated in the Present split button. */
 export function presentMenuVisibility(
 	resolved: ResolvedCustomization,

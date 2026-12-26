@@ -7,7 +7,14 @@ import type { PresentationSnapshot } from 'ooxml-ui/pptx';
  * placed by fraction of the SLIDE and mount inside the slide box instead
  * (`PresentationInkMirror`).
  */
-export function PresentationAudienceEffects({ snapshot }: { snapshot: PresentationSnapshot }) {
+export function PresentationAudienceEffects({
+	snapshot,
+	hideCaption = false,
+}: {
+	snapshot: PresentationSnapshot;
+	/** Presenter View shows the captions in its caption bar. */
+	hideCaption?: boolean;
+}) {
 	return (
 		<div className='pointer-events-none absolute inset-0 z-[75] overflow-hidden'>
 			{snapshot.blackout !== 'none' && (
@@ -16,7 +23,7 @@ export function PresentationAudienceEffects({ snapshot }: { snapshot: Presentati
 					className={`absolute inset-0 ${snapshot.blackout === 'black' ? 'bg-black' : 'bg-white'}`}
 				/>
 			)}
-			{snapshot.subtitlesVisible && snapshot.caption && (
+			{!hideCaption && snapshot.subtitlesVisible && snapshot.caption && (
 				<div className='absolute inset-x-[10%] bottom-8 rounded-lg bg-black/80 px-6 py-3 text-center text-xl font-medium text-white'>
 					{snapshot.caption}
 				</div>

@@ -66,6 +66,7 @@ function mountConsole(slides: PptxSlide[], options: MountOptions = {}) {
 		onexit: vi.fn(),
 		onupdate: vi.fn(),
 		onnavigate: vi.fn(),
+		oncaptions: vi.fn(),
 	};
 	const instance = mount(PresenterView, {
 		target,
@@ -308,4 +309,11 @@ describe('presenterView timer progress bar', () => {
 			?.click();
 		expect(onupdate).toHaveBeenCalledExactlyOnceWith({ paused: false });
 	});
+});
+
+it('asks the viewer for captions instead of only marking them shown', () => {
+	const { target, oncaptions, onupdate } = mountConsole([textSlide(1, 'One')]);
+	rail(target, 'captions').click();
+	expect(oncaptions).toHaveBeenCalledOnce();
+	expect(onupdate).not.toHaveBeenCalled();
 });

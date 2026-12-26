@@ -244,6 +244,14 @@ from that menu. Hiding `slideShow.captions` or just
 `slideShow.captions.subtitles` also removes the subtitles toggle from Presenter
 View. You can change these settings during a show.
 
+Live captions use the browser's speech recognition, which in some browsers sends the microphone's
+sound to a server of the browser's maker. Hiding the command leaves the `J` key and the box in Set Up
+Slide Show working. To turn captions off everywhere:
+
+```ts
+const customization = { captions: { enabled: false } };
+```
+
 Every binding tags its ribbon markup with `data-ribbon-group` and
 `data-ribbon-control` and renders one stylesheet the shared model generates
 from the resolved customisation, scoped to that viewer

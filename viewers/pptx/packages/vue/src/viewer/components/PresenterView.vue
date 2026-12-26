@@ -67,7 +67,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
 	(e: 'move', direction: 1 | -1): void;
-	(e: 'exit' | 'open-audience' | 'close-audience' | 'swap-displays'): void;
+	(e: 'exit' | 'open-audience' | 'close-audience' | 'swap-displays' | 'captions'): void;
 	(e: 'navigate', index: number): void;
 	(e: 'update-snapshot', patch: Partial<PresentationSnapshot>): void;
 }>();
@@ -147,7 +147,7 @@ const timerTitle = computed(() =>
 			@reset-zoom="update({ zoom: { scale: 1, originX: 0.5, originY: 0.5 } })"
 			@blackout="(value) => update({ blackout: value })"
 			@tool="setTool"
-			@subtitles="update({ subtitlesVisible: !snapshot.subtitlesVisible })"
+			@subtitles="emit('captions')"
 			@audience="toggleAudience"
 			@swap-displays="emit('swap-displays')"
 			@exit="emit('exit')"

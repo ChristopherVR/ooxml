@@ -245,6 +245,12 @@ Schaltfläche Aufzeichnen neben den Registerkarten stehen.
 
 Das Menü Präsentieren folgt denselben Gruppen- und Schaltflächeneinstellungen wie die Registerkarte Bildschirmpräsentation. Das Ausblenden von `slideShow.setUp` entfernt Neue Einblendzeiten testen und Bildschirmpräsentation einrichten aus diesem Menü. Das Ausblenden von `slideShow.captions` oder nur von `slideShow.captions.subtitles` entfernt außerdem den Untertitel-Schalter aus der Referentenansicht. Sie können diese Einstellungen während einer Präsentation ändern.
 
+Live-Untertitel verwenden die Spracherkennung des Browsers, die in manchen Browsern den Ton des Mikrofons an einen Server des Browserherstellers sendet. Das Ausblenden der Schaltfläche lässt die Taste `J` und das Kontrollkästchen unter Bildschirmpräsentation einrichten aktiv. So schalten Sie Untertitel überall aus:
+
+```ts
+const customization = { captions: { enabled: false } };
+```
+
 Jede Bindung versieht ihr Menüband-Markup mit `data-ribbon-group` und
 `data-ribbon-control` und rendert ein Stylesheet, das das gemeinsame Modell aus der
 aufgelösten Anpassung erzeugt und auf diesen Viewer beschränkt

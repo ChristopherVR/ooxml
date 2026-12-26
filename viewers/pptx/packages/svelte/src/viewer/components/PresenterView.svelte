@@ -61,6 +61,7 @@
 		snapshot,
 		onupdate,
 		onnavigate,
+		oncaptions,
 	}: {
 		slides: PptxSlide[];
 		current: number;
@@ -81,6 +82,8 @@
 		snapshot: PresentationSnapshot;
 		onupdate: (patch: Partial<PresentationSnapshot>) => void;
 		onnavigate: (index: number) => void;
+		/** Live captions on or off. */
+		oncaptions: () => void;
 	} = $props();
 
 	const t = useTranslator();
@@ -153,7 +156,7 @@
 				onupdate({ blackout: snapshot.blackout === 'white' ? 'none' : 'white' });
 				break;
 			case 'captions':
-				onupdate({ subtitlesVisible: !snapshot.subtitlesVisible });
+				oncaptions();
 				break;
 			case 'audience':
 				onaudience();

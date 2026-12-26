@@ -12,18 +12,22 @@
 	 * fraction of the slide and live in the slide box (`SlideOverlays`).
 	 */
 	import {
+		areCaptionsOn,
 		presenterConsoleStyleAttr,
 		resolveAuthoredSlideRange,
 		slideShowChrome,
 	} from 'ooxml-ui/pptx';
+	import { untrack } from 'svelte';
 
 	import type { PresentationContextMenuActionId } from 'ooxml-ui/pptx';
 
 	import type { ViewerStateBag } from '../state/create-viewer-state-types';
 	import { useMobileViewport } from '../state/mobile-viewport.svelte';
+	import { useViewerCustomization } from '../state/viewer-customization.svelte';
 	import MobilePresenterView from './MobilePresenterView.svelte';
 	import PresentationContextMenu from './PresentationContextMenu.svelte';
 	import PresentationEndScreen from './PresentationEndScreen.svelte';
+	import PresentationSubtitleBar from './PresentationSubtitleBar.svelte';
 	import PresentationToolbar from './PresentationToolbar.svelte';
 	import PresentationTouchControls from './PresentationTouchControls.svelte';
 	import PresenterSlideNavigator from './PresenterSlideNavigator.svelte';
@@ -49,6 +53,23 @@
 	 * rail keeps a 260px minimum, which left the current slide about 150px wide.
 	 */
 	const viewport = useMobileViewport();
+	const customization = useViewerCustomization();
+	/**
+	 * Live captions. An audience display never listens, and Presenter View on a
+	 * phone has neither a place for them nor an audience window.
+	 */
+	const captionsOn = $derived(
+		showChrome.localCaptions &&
+			(viewer.isFullscreen || vm.presenterMode) &&
+			areCaptionsOn(editor.presentationProperties, customization.resolved) &&
+			!(vm.presenterMode && viewport.isMobile),
+	);
+	const isCaptioningAudience = $derived(captionsOn && vm.presenterMode);
+	$effect(() => {
+		if (!isCaptioningAudience) return;
+		untrack(() => presenterSession.updateSnapshot({ subtitlesVisible: true, caption: '' }));
+		return () => presenterSession.updateSnapshot({ subtitlesVisible: false, caption: '' });
+	});
 	const activeCustomShow = $derived(
 		parityUi.activeCustomShowId
 			? (editor.customShows.find(({ id }) => id === parityUi.activeCustomShowId) ?? null)
@@ -224,7 +245,11 @@
 {#if presenterSession.snapshot.blackout !== 'none'}
 	<div class="presenter-blackout" data-pptx-blackout style:background-color={presenterSession.snapshot.blackout}></div>
 {/if}
-{#if presenterSession.snapshot.subtitlesVisible && presenterSession.snapshot.caption}
+<PresentationSubtitleBar
+	enabled={captionsOn}
+	oncaption={(caption) => { if (vm.presenterMode) presenterSession.updateSnapshot({ caption }); }}
+/>
+{#if showChrome.audience && presenterSession.snapshot.subtitlesVisible && presenterSession.snapshot.caption}
 	<div class="presenter-caption">{presenterSession.snapshot.caption}</div>
 {/if}
 {#if vm.presenterMode && viewport.isMobile}
@@ -258,6 +283,7 @@
 		snapshot={presenterSession.snapshot}
 		onupdate={(patch) => presenterSession.updateSnapshot(patch)}
 		onnavigate={(index) => viewer.goTo(index)}
+		oncaptions={() => editor.presentationMetadata.toggleCaptions(customization.resolved)}
 	/>
 {/if}
 

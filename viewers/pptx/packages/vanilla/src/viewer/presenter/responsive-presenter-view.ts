@@ -22,12 +22,19 @@ export interface ResponsivePresenterViewOptions extends MobilePresenterViewOptio
 	onSurfaceChange?: () => void;
 }
 
+export interface ResponsivePresenterViewHandle extends PresenterViewHandle {
+	/** The single-column phone console is up. */
+	readonly isMobile: boolean;
+}
+
 export function mountResponsivePresenterView(
 	options: ResponsivePresenterViewOptions,
-): PresenterViewHandle {
+): ResponsivePresenterViewHandle {
 	// Assigned before this function returns: `watchMobileViewport` reports at once.
 	let view: PresenterViewHandle | undefined;
+	let isMobile = false;
 	const mount = (mobile: boolean): void => {
+		isMobile = mobile;
 		const swapped = view !== undefined;
 		view?.dispose();
 		view = mobile ? mountMobilePresenterView(options) : mountPresenterView(options);
@@ -44,6 +51,9 @@ export function mountResponsivePresenterView(
 		return view;
 	};
 	return {
+		get isMobile() {
+			return isMobile;
+		},
 		get annotationStage() {
 			return current().annotationStage;
 		},

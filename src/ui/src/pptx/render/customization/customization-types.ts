@@ -299,6 +299,11 @@ export interface ViewerCustomization {
 	 * As with `designer`, only `enabled` has an effect until the coach exists.
 	 */
 	coach?: import('ooxml-core/speech').CoachHostOptions;
+	/**
+	 * Live captions in a slide show. `enabled: false` turns them off altogether: every command that
+	 * starts them is gone, the `J` key does nothing and no microphone is asked for. Default `true`.
+	 */
+	captions?: { enabled?: boolean };
 	/** Headless hooks into a dialog: its starting draft, its validation and what it applies. */
 	dialogHooks?: ViewerDialogHookMap;
 	/** Host UI that replaces built-in regions (settings, inspector, panels, pages). */

@@ -148,6 +148,12 @@ Una pestaña a la que no le queda ningún comando se oculta y vuelve con su prim
 
 El menú Presentar sigue la misma configuración de grupos y botones que la pestaña Presentación con diapositivas. Ocultar `slideShow.setUp` quita de ese menú Ensayar intervalos y Configurar presentación con diapositivas. Ocultar `slideShow.captions`, o solo `slideShow.captions.subtitles`, quita también el conmutador de subtítulos de la Vista del presentador. Puede cambiar estos ajustes durante una presentación.
 
+Los subtítulos en directo usan el reconocimiento de voz del navegador, que en algunos navegadores envía el sonido del micrófono a un servidor del fabricante. Ocultar el botón deja activas la tecla `J` y la casilla de Configurar presentación con diapositivas. Para desactivar los subtítulos en todas partes:
+
+```ts
+const customization = { captions: { enabled: false } };
+```
+
 Cada enlace etiqueta el marcado de su cinta con `data-ribbon-group` y `data-ribbon-control` y renderiza una hoja de estilos que genera el modelo compartido a partir de la personalización resuelta, limitada a ese visualizador (`data-pptx-ribbon-scope`), de modo que un grupo o control oculto se elimina del diseño y del árbol de accesibilidad de la misma manera en los cinco enlaces. Los atributos son además un gancho estable para su propio estilo o sus pruebas.
 
 ### Pestañas de cinta del host (`ribbonAddIns`) {#host-ribbon-tabs-ribbonaddins}

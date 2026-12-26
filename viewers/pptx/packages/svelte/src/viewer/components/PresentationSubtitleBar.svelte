@@ -4,7 +4,11 @@
 	import { useTranslator } from '../../i18n/context';
 	import { useViewerOptions } from '../state/viewer-options-context';
 
-	const { enabled }: { enabled: boolean; locale?: string } = $props();
+	const { enabled, oncaption }: {
+		enabled: boolean;
+		/** What was recognized, whenever it changes. */
+		oncaption?: (text: string) => void;
+	} = $props();
 	const t = useTranslator();
 	const options = useViewerOptions();
 	let support = $state<SpeechSupportState>('unknown');
@@ -21,7 +25,10 @@
 		recognition.continuous = true;
 		recognition.interimResults = true;
 		recognition.lang = language;
-		recognition.onresult = (event) => (caption = mergeCaptionResults(event.resultIndex, event.results));
+		recognition.onresult = (event) => {
+			caption = mergeCaptionResults(event.resultIndex, event.results);
+			oncaption?.(caption);
+		};
 		recognition.onend = () => { if (active) { try { recognition.start(); } catch {} } };
 		try { recognition.start(); } catch { support = 'unsupported'; }
 		return () => { active = false; recognition.stop(); };

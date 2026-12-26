@@ -219,6 +219,7 @@ export function createParityWorkflows(host: ParityWorkflowHost): ParityWorkflows
 				current.customShows,
 				host.regions,
 				host.keepSlidesUpdated,
+				host.getCustomization?.().captionsAllowed,
 			);
 		},
 		openHeaderFooter() {

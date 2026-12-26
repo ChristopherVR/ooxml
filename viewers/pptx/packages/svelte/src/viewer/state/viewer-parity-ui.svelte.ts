@@ -34,7 +34,6 @@ export class ViewerParityUiState {
 	shortcutsOpen = $state(false);
 	keepAnnotationsOpen = $state(false);
 	printSettingsOpen = $state(false);
-	subtitlesEnabled = $state(false);
 	customShowsOpen = $state(false);
 	/**
 	 * The custom show a started slide show is restricted to, or null for the

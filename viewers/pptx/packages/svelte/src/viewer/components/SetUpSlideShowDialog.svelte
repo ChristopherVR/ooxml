@@ -4,12 +4,14 @@
 	import type { PptxCustomShow, PptxPresentationProperties } from 'pptx-viewer-core';
 	import { untrack } from 'svelte';
 	import { useTranslator } from '../../i18n/context';
+	import { useViewerCustomization } from '../state/viewer-customization.svelte';
 
 	const { properties, customShows, slideCount, onclose, onsave }: {
 		properties: PptxPresentationProperties; customShows: PptxCustomShow[]; slideCount: number;
 		onclose: () => void; onsave: (next: PptxPresentationProperties) => void;
 	} = $props();
 	const t = useTranslator();
+	const customization = useViewerCustomization();
 	let draft = $state<PptxPresentationProperties>(structuredClone(untrack(() => properties)));
 	const patch = (next: Partial<PptxPresentationProperties>) => {
 		draft = applySlideShowSettingsPatch(draft, next, { slideCount, customShows });
@@ -45,7 +47,7 @@
 				<label><pptx-ui-checkbox checked={draft.loopContinuously ?? false} onchange={(event) => option('loopContinuously', event.currentTarget.checked)}></pptx-ui-checkbox>{t('pptx.slideShow.loopContinuously')}</label>
 				<label><pptx-ui-checkbox checked={draft.showWithNarration === false} onchange={(event) => option('showWithNarration', !event.currentTarget.checked)}></pptx-ui-checkbox>{t('pptx.slideShow.showWithoutNarration')}</label>
 				<label><pptx-ui-checkbox checked={draft.showWithAnimation === false} onchange={(event) => option('showWithAnimation', !event.currentTarget.checked)}></pptx-ui-checkbox>{t('pptx.slideShow.showWithoutAnimation')}</label>
-				<label><pptx-ui-checkbox checked={draft.showSubtitles ?? false} onchange={(event) => option('showSubtitles', event.currentTarget.checked)}></pptx-ui-checkbox>{t('pptx.slideShow.showSubtitles')}</label>
+				{#if customization.resolved.captionsAllowed}<label><pptx-ui-checkbox checked={draft.showSubtitles ?? false} onchange={(event) => option('showSubtitles', event.currentTarget.checked)}></pptx-ui-checkbox>{t('pptx.slideShow.showSubtitles')}</label>{/if}
 				<pptx-ui-keep-slides-updated></pptx-ui-keep-slides-updated>
 			</fieldset>
 		</div>

@@ -31,6 +31,8 @@ const props = defineProps<{
 	visible: boolean;
 }>();
 
+const emit = defineEmits<{ caption: [text: string] }>();
+
 const { t } = useI18n();
 const options = inject(ViewerOptionsKey, ref(DEFAULT_VIEWER_OPTIONS));
 const language = computed(() =>
@@ -74,6 +76,7 @@ function startRecognition(): void {
 		const merged = mergeCaptionResults(event.resultIndex, event.results);
 		if (merged.length > 0) {
 			captionText.value = merged;
+			emit('caption', merged);
 		}
 	};
 

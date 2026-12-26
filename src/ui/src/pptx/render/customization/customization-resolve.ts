@@ -119,6 +119,8 @@ export interface ResolvedCustomization {
 	designer: import('ooxml-core/pptx/designer').DesignerOptions;
 	/** The host's coach options, as given; a disabled one has its command hidden. */
 	coach: import('ooxml-core/speech').CoachHostOptions;
+	/** Whether a slide show may listen for live captions. */
+	captionsAllowed: boolean;
 }
 
 function addAll<T>(target: Set<T>, values: readonly T[] | undefined): void {
@@ -201,6 +203,8 @@ export function resolveCustomization(
 	}
 	if (c.designer?.enabled === false) ribbon.controls.add('design.designer.designIdeas');
 	if (c.coach?.enabled === false) ribbon.controls.add('slideShow.setUp.rehearseWithCoach');
+	const captionsAllowed = c.captions?.enabled !== false;
+	if (!captionsAllowed) ribbon.groups.add('slideShow.captions');
 	hideEmptyRibbonTabs(ribbon);
 	const optionsPages = new Set<OptionsPageId>(c.options?.hiddenPages ?? []);
 	if (features.has('ai')) {
@@ -242,6 +246,7 @@ export function resolveCustomization(
 		activeContent: c.activeContent ?? {},
 		designer: c.designer ?? {},
 		coach: c.coach ?? {},
+		captionsAllowed,
 		commentReadState: resolveCommentReadState(c.comments?.readState, !features.has('comments')),
 	};
 }

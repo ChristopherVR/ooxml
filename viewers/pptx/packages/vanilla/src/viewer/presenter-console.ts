@@ -29,7 +29,10 @@ export function renderAudienceEffects(
 	container: HTMLElement,
 	snapshot: PresentationSnapshot,
 	/** Local editing owns one ink overlay; only the remote audience paints a mirror. */
-	local?: { blackoutContainer: HTMLElement },
+	local?: {
+		slideArea: HTMLElement;
+		/** Shown until there is a caption. */ listening?: string;
+	},
 	/** The box the slide is drawn in (the stage wrap), inside `container`. */
 	slideBox?: HTMLElement,
 ): void {
@@ -42,7 +45,7 @@ export function renderAudienceEffects(
 		return el;
 	};
 	if (snapshot.blackout !== 'none') {
-		const el = add('blank', local?.blackoutContainer);
+		const el = add('blank', local?.slideArea);
 		// E2E contract: the blackout sheet, stacked at the shared blackout level
 		// so the annotation overlay's blackboard z-index can beat it.
 		el.setAttribute('data-pptx-blackout', '');
@@ -62,9 +65,10 @@ export function renderAudienceEffects(
 	if (!local) {
 		renderInkMirror(slideBox ?? container, snapshot);
 	}
-	if (snapshot.subtitlesVisible && snapshot.caption) {
-		const el = add('caption');
-		el.textContent = snapshot.caption;
+	const caption = snapshot.caption || local?.listening;
+	if (snapshot.subtitlesVisible && caption) {
+		const el = add('caption', local?.slideArea);
+		el.textContent = caption;
 		Object.assign(el.style, {
 			position: 'absolute',
 			zIndex: '77',

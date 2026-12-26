@@ -379,3 +379,35 @@ describe('keys a menu or the ribbon owns', () => {
 		}
 	});
 });
+
+describe('presenter view beside an audience window', () => {
+	const viewer = {
+		isFullscreen: false,
+		slideCount: 3,
+		goTo: vi.fn(),
+		handleNavigationKey: () => false,
+	} as unknown as ViewportHandlersDeps['viewer'];
+
+	it('keeps the show keys after the window ended full screen', () => {
+		const toggleSubtitles = vi.fn();
+		const onKeyDown = vi.fn();
+		const { handlers } = harness({
+			viewer,
+			isPresenterView: () => true,
+			getEditingActive: () => true,
+			controller: { onKeyDown, capturesKeyboard: () => true } as unknown as never,
+			toggleSubtitles,
+		});
+		handlers.onKeydown(new KeyboardEvent('keydown', { key: 'j', cancelable: true }));
+		expect(toggleSubtitles).toHaveBeenCalledOnce();
+		handlers.onKeydown(new KeyboardEvent('keydown', { key: 'Delete', cancelable: true }));
+		expect(onKeyDown, 'the hidden editor gets no key').not.toHaveBeenCalled();
+	});
+
+	it('leaves J alone in the editor', () => {
+		const toggleSubtitles = vi.fn();
+		const { handlers } = harness({ viewer, isPresenterView: () => false, toggleSubtitles });
+		handlers.onKeydown(new KeyboardEvent('keydown', { key: 'j', cancelable: true }));
+		expect(toggleSubtitles).not.toHaveBeenCalled();
+	});
+});

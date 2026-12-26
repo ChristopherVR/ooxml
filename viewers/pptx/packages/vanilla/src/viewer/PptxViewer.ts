@@ -62,6 +62,7 @@ import {
 	stepPresenterZoom,
 	titleBarLiveView,
 	subtitleSettingsFromOptions,
+	toggleCaptions,
 	THEME_CATALOG,
 	withSaveFailureToast,
 	NEW_WHILE_SHARED_TOAST,
@@ -157,11 +158,7 @@ import type { PresentationAnnotationsHost } from './presentation-annotations-hos
 import { createPresentationAnnotationsHost } from './presentation-annotations-host';
 import { applyPresentationThemePreset } from './presentation-theme-controller';
 import { createPresenterCaptions, mountResponsivePresenterView } from './presenter';
-import type {
-	PresenterCaptions,
-	PresenterViewHandle,
-	ResponsivePresenterViewOptions,
-} from './presenter';
+import type { ResponsivePresenterViewHandle, ResponsivePresenterViewOptions } from './presenter';
 import { renderAudienceEffects } from './presenter-console';
 import { createRegionSupport } from './region-support';
 import type { ElementRendererRegistry } from './render';
@@ -172,6 +169,7 @@ import type { RulerController } from './ruler-controller';
 import { createRulerController } from './ruler-controller';
 import type { SessionControllers } from './session-controllers';
 import { createSessionControllers } from './session-controllers';
+import { attachShowCaptions } from './show-captions';
 import { createStageRedrawHold } from './stage-redraw-hold';
 import type { StageRedrawHold } from './stage-redraw-hold';
 import type { Store, ViewerState } from './state';
@@ -345,12 +343,12 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	private get presenterSnapshot(): PresentationSnapshot {
 		return this.presenterSession.getSnapshot().snapshot;
 	}
-	private presenterView: PresenterViewHandle | null = null;
+	private presenterView: ResponsivePresenterViewHandle | null = null;
 	private detachLiveShow: (() => void) | undefined;
 	private pendingChromeRebuild = false;
 	private chromeRebuildTimer: ReturnType<typeof setTimeout> | undefined;
 	private readonly stageRedraw: StageRedrawHold;
-	private presenterCaptions: PresenterCaptions | null = null;
+	private showCaptions: ReturnType<typeof attachShowCaptions> | undefined;
 	/**
 	 * Latch telling the fullscreen handler that the next exit is the audience
 	 * popup stealing focus, not the presenter leaving. See
@@ -778,6 +776,17 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			playback: this.renderer.presentationPlayback,
 			annotations: this.annotations,
 			root: () => this.lifecycle.chrome.root,
+		});
+		this.showCaptions = attachShowCaptions({
+			store: this.store,
+			captions: createPresenterCaptions({
+				settings: () => subtitleSettingsFromOptions(this.optionsController.getOptions()),
+				doc: this.doc,
+				getTranslator: () => this.t,
+				emit: (patch) => this.updatePresenterSnapshot(patch),
+			}),
+			getCustomization: () => this.getResolvedCustomization(),
+			hasRoom: () => !this.isAudienceDisplay() && !this.presenterView?.isMobile,
 		});
 		this.exporter = createExportLifecycle({
 			doc: this.doc,
@@ -1854,10 +1863,13 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	}
 
 	toggleSubtitles(): void {
-		const presentationProperties = this.store.get().presentationProperties;
-		this.editor.updatePresentationProperties({
-			...presentationProperties,
-			showSubtitles: !presentationProperties.showSubtitles,
+		// The file does not hold this setting, so it is no edit to undo or save.
+		const { presentationProperties } = this.store.get();
+		this.store.set({
+			presentationProperties: toggleCaptions(
+				presentationProperties,
+				this.getResolvedCustomization(),
+			),
 		});
 	}
 
@@ -2022,6 +2034,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		// The single-column phone console on a phone, the split-screen one otherwise.
 		this.presenterView = mountResponsivePresenterView(this.buildPresenterViewOptions());
 		this.markPresenterConsoleOpen(true);
+		this.showCaptions?.sync();
 		this.renderLocalPresenterEffects();
 		this.annotations.sync(this.presenterSnapshot);
 
@@ -2102,7 +2115,10 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			this.store.get().presenting
 				? this.presenterSnapshot
 				: { ...this.presenterSnapshot, blackout: 'none', subtitlesVisible: false },
-			{ blackoutContainer: this.presenterView?.annotationStage ?? root },
+			{
+				slideArea: this.presenterView?.annotationStage ?? root,
+				listening: this.t('pptx.subtitles.listening'),
+			},
 		);
 	}
 
@@ -2167,7 +2183,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 				this.updatePresenterSnapshot({
 					blackout: this.presenterSnapshot.blackout === value ? 'none' : value,
 				}),
-			toggleCaptions: () => this.togglePresenterCaptions(),
+			toggleCaptions: () => this.toggleSubtitles(),
 			toggleAudience: () =>
 				this.isAudienceWindowOpen() ? this.closeAudienceWindow() : this.openAudienceWindow(),
 			swapDisplays: () => this.swapPresenterDisplays(),
@@ -2178,6 +2194,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			onSurfaceChange: () => {
 				this.renderLocalPresenterEffects();
 				this.annotations.sync(this.presenterSnapshot);
+				this.showCaptions?.sync();
 			},
 		};
 	}
@@ -2239,9 +2256,8 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		this.presenterView.dispose();
 		this.presenterView = null;
 		this.closeAudienceWindow();
-		this.presenterCaptions?.dispose();
-		this.presenterCaptions = null;
 		this.markPresenterConsoleOpen(false);
+		this.showCaptions?.sync();
 		this.renderLocalPresenterEffects();
 		this.annotations.sync(this.presenterSnapshot);
 		this.syncPresentationToolbar();
@@ -2271,17 +2287,6 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	/** Whether this viewer is a presenter's audience display (`ChromeHost`). */
 	isAudienceDisplay(): boolean {
 		return this.presenterSession.getSnapshot().role === 'audience';
-	}
-
-	/** Start or stop the console's live captions, publishing onto the snapshot. */
-	private togglePresenterCaptions(): void {
-		this.presenterCaptions ??= createPresenterCaptions({
-			settings: () => subtitleSettingsFromOptions(this.optionsController.getOptions()),
-			doc: this.doc,
-			t: this.t,
-			emit: (patch) => this.updatePresenterSnapshot(patch),
-		});
-		this.presenterCaptions.toggle();
 	}
 
 	/**
@@ -2966,6 +2971,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		this.parityWorkflows.closeOutlineView();
 		this.parityWorkflows.closeNotesPage();
 		this.detachLiveShow?.();
+		this.showCaptions?.detach();
 		this.presenterSession.dispose();
 		this.renderer.disposePackageDisplay();
 		this.sessions.destroy();
@@ -3099,6 +3105,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		if (this.store.get().presenting || this.presenterView) {
 			this.pendingChromeRebuild = true;
 			this.presenterView?.syncSnapshot();
+			this.showCaptions?.sync();
 			return;
 		}
 		this.pendingChromeRebuild = false;

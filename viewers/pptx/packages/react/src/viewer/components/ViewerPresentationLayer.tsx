@@ -4,6 +4,7 @@ import type { AuthoredSlideRange, ShowOrderCustomShow } from 'ooxml-ui/pptx';
  * rehearsal summary overlays that sit above the main editor UI.
  */
 import type { PptxSlide, PptxElement } from 'pptx-viewer-core';
+import { useEffect } from 'react';
 
 import { PresenterView, RehearseTimingsHud, RehearseTimingsSummary } from '.';
 import type { UsePresentationModeResult } from '../hooks/usePresentationMode';
@@ -32,6 +33,9 @@ export interface ViewerPresentationLayerProps {
 	/** Use the single-column mobile presenter layout instead of the desktop one. */
 	isMobile?: boolean;
 	onUpdateNotes?: (notes: string) => void;
+	/** Live captions, which Presenter View also shows the audience. */
+	captionsOn?: boolean;
+	onToggleCaptions?: () => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -50,9 +54,17 @@ export function ViewerPresentationLayer(props: ViewerPresentationLayerProps) {
 		onExitPresentation,
 		isMobile,
 		onUpdateNotes,
+		captionsOn = false,
+		onToggleCaptions,
 	} = props;
 
 	const presenterActive = mode === 'present' && presentation.presenterMode;
+	const { updatePresenterSnapshot } = presentation;
+	const subtitlesVisible = presenterActive && !isMobile && captionsOn;
+	useEffect(
+		() => updatePresenterSnapshot({ subtitlesVisible, caption: '' }),
+		[updatePresenterSnapshot, subtitlesVisible],
+	);
 
 	return (
 		<>
@@ -94,11 +106,7 @@ export function ViewerPresentationLayer(props: ViewerPresentationLayerProps) {
 						onResetZoom={presentation.resetPresenterZoom}
 						onSetBlackout={presentation.setPresenterBlackout}
 						onUpdateSnapshot={presentation.updatePresenterSnapshot}
-						onToggleSubtitles={() =>
-							presentation.setPresenterSubtitlesVisible(
-								!presentation.presenterSnapshot.subtitlesVisible,
-							)
-						}
+						onToggleSubtitles={() => onToggleCaptions?.()}
 						onSwapDisplays={() => void presentation.swapPresenterDisplays()}
 						onUpdateNotes={onUpdateNotes}
 					/>

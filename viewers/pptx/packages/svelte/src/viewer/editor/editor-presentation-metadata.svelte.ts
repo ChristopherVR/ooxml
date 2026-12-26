@@ -1,3 +1,5 @@
+import { toggleCaptions } from 'ooxml-ui/pptx';
+import type { ResolvedCustomization } from 'ooxml-ui/pptx';
 import type {
 	PptxCustomShow,
 	PptxHeaderFooter,
@@ -44,6 +46,11 @@ export class EditorPresentationMetadata {
 
 	updatePresentationProperties(next: PptxPresentationProperties): void {
 		this.commit(() => (this.presentationProperties = EditorPresentationMetadata.clone(next)));
+	}
+
+	/** Live captions on or off. The file does not hold them, so this is no edit to undo or save. */
+	toggleCaptions(customization: ResolvedCustomization): void {
+		this.presentationProperties = toggleCaptions(this.presentationProperties, customization);
 	}
 
 	/**

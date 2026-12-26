@@ -5,6 +5,7 @@ import {
 	DestroyRef,
 	ElementRef,
 	computed,
+	effect,
 	inject,
 	input,
 	output,
@@ -18,12 +19,18 @@ import {
 	presenterPrevDisabled,
 	visibleTemplateElements as filterVisibleTemplateElements,
 } from 'ooxml-ui/pptx';
-import type { AuthoredSlideRange, CanvasSize, ShowOrderCustomShow } from 'ooxml-ui/pptx';
+import type {
+	AuthoredSlideRange,
+	CanvasSize,
+	PresentationSnapshot,
+	ShowOrderCustomShow,
+} from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 
 import type { StyleMap } from './element-style';
 import { followLiveShow } from './live-show';
 import { PresentationInkMirrorComponent } from './presentation-ink-mirror.component';
+import { PresentationSubtitleBarComponent } from './presentation-subtitle-bar.component';
 import { PresenterControlsComponent } from './presenter-controls.component';
 import { PresenterNotesTextComponent } from './presenter-notes-text.component';
 import {
@@ -83,6 +90,7 @@ const CLOCK_TICK_MS = 1000;
 		PresenterControlsComponent,
 		PresenterNotesTextComponent,
 		PresentationInkMirrorComponent,
+		PresentationSubtitleBarComponent,
 		TranslatePipe,
 	],
 	styleUrl: './presenter-view.component.css',
@@ -121,6 +129,8 @@ export class PresenterViewComponent {
 	 */
 	readonly presentationStartTime = input<number | null>(null);
 	readonly isAudienceWindowOpen = input<boolean>(false);
+	/** Live captions, here and in the audience window. */
+	readonly subtitlesVisible = input<boolean>(false);
 
 	// ------------------------------------------------------------------
 	// Outputs
@@ -131,6 +141,8 @@ export class PresenterViewComponent {
 	readonly openAudienceWindow = output<void>();
 	readonly closeAudienceWindow = output<void>();
 	readonly navigateToSlide = output<number>();
+	/** Captions was pressed: live captions on or off. */
+	readonly subtitlesChange = output<boolean>();
 
 	// ------------------------------------------------------------------
 	// Internal state
@@ -148,6 +160,13 @@ export class PresenterViewComponent {
 			const handle = setInterval(() => this.now.set(Date.now()), CLOCK_TICK_MS);
 			inject(DestroyRef).onDestroy(() => clearInterval(handle));
 		}
+		effect((onCleanup) => {
+			this.presenterWindow.updateSnapshot({
+				subtitlesVisible: this.subtitlesVisible(),
+				caption: '',
+			});
+			onCleanup(() => this.presenterWindow.updateSnapshot({ subtitlesVisible: false }));
+		});
 		const host = inject<ElementRef<HTMLElement>>(ElementRef);
 		followLiveShow({
 			stage: () => host.nativeElement,
@@ -255,6 +274,14 @@ export class PresenterViewComponent {
 	protected onSlidePaneClick(): void {
 		if (this.paneAdvancesOnClick()) {
 			this.movePresentationSlide.emit(1);
+		}
+	}
+
+	protected onControlsPatch(patch: Partial<PresentationSnapshot>): void {
+		if (patch.subtitlesVisible === undefined) {
+			this.presenterWindow.updateSnapshot(patch);
+		} else {
+			this.subtitlesChange.emit(patch.subtitlesVisible);
 		}
 	}
 

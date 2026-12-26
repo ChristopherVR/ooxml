@@ -148,6 +148,12 @@ const customization: ViewerCustomization = {
 
 “演示”菜单与“幻灯片放映”标签页使用相同的组和按钮设置。隐藏 `slideShow.setUp` 会同时从该菜单中移除“排练时间”和“设置放映”。隐藏 `slideShow.captions`，或仅隐藏 `slideShow.captions.subtitles`，还会从演示者视图中移除字幕开关。放映期间也可以更改这些设置。
 
+实时字幕使用浏览器的语音识别；在某些浏览器中，麦克风的声音会发送到浏览器厂商的服务器。仅隐藏按钮时，`J` 键和“设置放映”中的复选框仍然有效。要在所有位置关闭字幕：
+
+```ts
+const customization = { captions: { enabled: false } };
+```
+
 每个绑定都会为其功能区标记添加 `data-ribbon-group` 和 `data-ribbon-control`，并渲染一份由共享模型根据解析后的自定义生成、限定在该查看器范围内（`data-pptx-ribbon-scope`）的样式表，因此隐藏的组或控件在全部五个绑定中都以相同方式从布局和无障碍树中移除。这些属性同样是你自己的样式或测试的稳定挂钩。
 
 ### 宿主功能区标签页（`ribbonAddIns`） {#host-ribbon-tabs-ribbonaddins}

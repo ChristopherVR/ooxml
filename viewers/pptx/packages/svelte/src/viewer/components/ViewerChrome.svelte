@@ -182,7 +182,7 @@
 		onbroadcast={() => dialogs.openBroadcast()}
 		collabActive={collab.active}
 		{chromeUi}
-		subtitlesEnabled={parityUi.subtitlesEnabled}
+		subtitlesEnabled={editor.presentationProperties.showSubtitles === true}
 		slides={vm.displaySlides}
 		onnavigatetoissue={(slideIndex, elementId) => {
 			viewer.goTo(slideIndex);
@@ -221,7 +221,7 @@
 			parityUi.rehearse.start(viewer.current);
 			vm.onFullscreenToggle();
 		}}
-		onsubtitles={() => (parityUi.subtitlesEnabled = !parityUi.subtitlesEnabled)}
+		onsubtitles={() => editor.presentationMetadata.toggleCaptions(custom.resolved)}
 		oncustomshows={() => (parityUi.customShowsOpen = true)}
 		onselectionpane={() => (parityUi.selectionPaneOpen = !parityUi.selectionPaneOpen)}
 		onslidesorter={() => (parityUi.slideSorterOpen = true)}
@@ -304,7 +304,7 @@
 			onbroadcast={() => dialogs.openBroadcast()}
 			collabActive={collab.active}
 			{chromeUi}
-			subtitlesEnabled={parityUi.subtitlesEnabled}
+			subtitlesEnabled={editor.presentationProperties.showSubtitles === true}
 			slides={vm.displaySlides}
 			onnavigatetoissue={(slideIndex, elementId) => {
 				viewer.goTo(slideIndex);
@@ -343,7 +343,7 @@
 				parityUi.rehearse.start(viewer.current);
 				vm.onFullscreenToggle();
 			}}
-			onsubtitles={() => (parityUi.subtitlesEnabled = !parityUi.subtitlesEnabled)}
+			onsubtitles={() => editor.presentationMetadata.toggleCaptions(custom.resolved)}
 			oncustomshows={() => (parityUi.customShowsOpen = true)}
 			onselectionpane={() => (parityUi.selectionPaneOpen = !parityUi.selectionPaneOpen)}
 			onslidesorter={() => (parityUi.slideSorterOpen = true)}

@@ -7,7 +7,7 @@
 		[canvasSize]="canvasSize()"
 		[mediaDataUrls]="mediaDataUrls()"
 		[templateElements]="templateElements()"
-		(patch)="presenterWindow.updateSnapshot($event)"
+		(patch)="onControlsPatch($event)"
 		(navigate)="navigateToSlide.emit($event)"
 		(audience)="onToggleAudienceWindow()"
 		(swapDisplays)="onSwapDisplays()"
@@ -196,6 +196,12 @@
 			</div>
 		</div>
 	</div>
+
+	<!-- The microphone listens here; the audience window gets the text. -->
+	<pptx-presentation-subtitle-bar
+		[visible]="subtitlesVisible()"
+		(caption)="presenterWindow.updateSnapshot({ caption: $event })"
+	/>
 
 	<!-- Timer progress bar -->
 	<div

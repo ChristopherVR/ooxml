@@ -11,8 +11,9 @@
  * `presentFromBeginning()` always opens the show's own first slide, using the
  * authored `p:showPr/p:sldRg` range the host hands it through `bind()`.
  */
-import { Injector, runInInjectionContext } from '@angular/core';
-import { presenterElapsed } from 'ooxml-ui/pptx';
+import { Injector, runInInjectionContext, signal } from '@angular/core';
+import type { StaticProvider } from '@angular/core';
+import { presenterElapsed, resolveCustomization } from 'ooxml-ui/pptx';
 import type { AuthoredSlideRange } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -20,6 +21,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LoadContentService } from './load-content.service';
 import { PresenterWindowService } from './presenter-window.service';
 import { ViewerCustomShowsService } from './viewer-custom-shows.service';
+import { ViewerCustomizationService } from './viewer-customization.service';
 import { ViewerPresentationModeService } from './viewer-presentation-mode.service';
 
 function slide(n: number): PptxSlide {
@@ -37,7 +39,9 @@ const DECK: PptxSlide[] = [slide(1), slide(2), slide(3), slide(4)];
 function harness(
 	initialActiveIndex: number,
 	authoredRange: AuthoredSlideRange | null,
+	providers: StaticProvider[] = [],
 ): {
+	loader: LoadContentService;
 	presentationMode: ViewerPresentationModeService;
 	activeSlideIndex: () => number;
 	presenterWindow: PresenterWindowService;
@@ -48,6 +52,7 @@ function harness(
 			{ provide: PresenterWindowService, useClass: PresenterWindowService },
 			{ provide: ViewerCustomShowsService, useClass: ViewerCustomShowsService },
 			{ provide: ViewerPresentationModeService, useClass: ViewerPresentationModeService },
+			...providers,
 		],
 	});
 	const loader = runInInjectionContext(injector, () => injector.get(LoadContentService));
@@ -75,6 +80,7 @@ function harness(
 	loader.slides.set(DECK);
 
 	return {
+		loader,
 		presentationMode,
 		activeSlideIndex: () => activeIndex,
 		presenterWindow: injector.get(PresenterWindowService),
@@ -137,5 +143,27 @@ describe('viewerPresentationModeService presenter timer', () => {
 		vi.advanceTimersByTime(1_000);
 		expect(elapsed()).toBe(1_000);
 		expect(presenterWindow.snapshot().paused).toBeFalsy();
+	});
+});
+
+describe('viewerPresentationModeService live captions', () => {
+	it('switches the setting Set Up Slide Show shows', () => {
+		const { presentationMode, loader } = harness(0, null);
+		presentationMode.toggleSubtitles();
+		expect(loader.presentationProperties().showSubtitles).toBeTruthy();
+		expect(presentationMode.subtitlesVisible()).toBeTruthy();
+		loader.presentationProperties.update((properties) => ({ ...properties, showSubtitles: false }));
+		expect(presentationMode.subtitlesVisible()).toBeFalsy();
+	});
+
+	it('stays off when the host turned captions off', () => {
+		const resolved = signal(resolveCustomization({ captions: { enabled: false } }));
+		const { presentationMode, loader } = harness(0, null, [
+			{ provide: ViewerCustomizationService, useValue: { resolved } },
+		]);
+		presentationMode.toggleSubtitles();
+		expect(loader.presentationProperties().showSubtitles).toBeFalsy();
+		loader.presentationProperties.set({ showSubtitles: true });
+		expect(presentationMode.subtitlesVisible()).toBeFalsy();
 	});
 });

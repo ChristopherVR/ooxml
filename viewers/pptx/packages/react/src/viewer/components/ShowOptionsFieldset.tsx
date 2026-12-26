@@ -8,6 +8,7 @@ import type { PptxPresentationProperties } from 'pptx-viewer-core';
 import React from 'react';
 
 import { useTranslation } from '../i18n/use-translation';
+import { useViewerCustomizationContext } from './viewer-customization-context';
 import { WebCheckbox } from './WebControls';
 
 // ---------------------------------------------------------------------------
@@ -28,6 +29,7 @@ export function ShowOptionsFieldset({
 	update,
 }: ShowOptionsFieldsetProps): React.ReactElement {
 	const { t } = useTranslation();
+	const { captionsAllowed } = useViewerCustomizationContext();
 
 	return (
 		<fieldset className='space-y-1.5'>
@@ -67,13 +69,15 @@ export function ShowOptionsFieldset({
 				/>
 				<span>{t('pptx.slideShow.showWithoutAnimation')}</span>
 			</label>
-			<label className='flex items-center gap-2 cursor-pointer'>
-				<WebCheckbox
-					checked={Boolean(draft.showSubtitles)}
-					onChange={(e) => update({ showSubtitles: e.target.checked })}
-				/>
-				<span>{t('pptx.slideShow.showSubtitles')}</span>
-			</label>
+			{captionsAllowed && (
+				<label className='flex items-center gap-2 cursor-pointer'>
+					<WebCheckbox
+						checked={Boolean(draft.showSubtitles)}
+						onChange={(e) => update({ showSubtitles: e.target.checked })}
+					/>
+					<span>{t('pptx.slideShow.showSubtitles')}</span>
+				</label>
+			)}
 			<pptx-ui-keep-slides-updated />
 		</fieldset>
 	);

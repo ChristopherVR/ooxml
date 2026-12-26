@@ -18,14 +18,20 @@
  */
 
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { createPresentationRehearsalController } from 'ooxml-ui/pptx';
+import {
+	areCaptionsOn,
+	createPresentationRehearsalController,
+	toggleCaptions,
+} from 'ooxml-ui/pptx';
 import type { AuthoredSlideRange } from 'ooxml-ui/pptx';
 
 import { controllerSignal } from './controller-signal';
+import { LoadContentService } from './load-content.service';
 import type { SlideAnnotationMap } from './presentation-annotations-helpers';
 import { endShowMediaCleanup } from './presentation-overlay-helpers';
 import { PresenterWindowService } from './presenter-window.service';
 import { ViewerCustomShowsService } from './viewer-custom-shows.service';
+import { injectResolvedCustomization } from './viewer-customization.service';
 
 /** Live host accessors the presentation-mode controller needs. */
 interface PresentationModeHost {
@@ -74,8 +80,12 @@ export class ViewerPresentationModeService {
 	readonly rehearsalSlideElapsedMs = computed(() => this.rehearsalState().slideElapsedMs);
 	readonly rehearsalTotalElapsedMs = computed(() => this.rehearsalState().totalElapsedMs);
 	readonly recordedTimings = computed(() => this.rehearsalState().timings);
-	/** Live subtitle preference shared by the ribbon and presentation overlay. */
-	readonly subtitlesVisible = signal(false);
+	private readonly loader = inject(LoadContentService);
+	private readonly customization = injectResolvedCustomization();
+	/** Live captions, which the ribbon, Set Up Slide Show, `J` and Presenter View switch. */
+	readonly subtitlesVisible = computed(() =>
+		areCaptionsOn(this.loader.presentationProperties(), this.customization()),
+	);
 
 	private host: PresentationModeHost | null = null;
 
@@ -138,7 +148,9 @@ export class ViewerPresentationModeService {
 	}
 
 	toggleSubtitles(): void {
-		this.subtitlesVisible.update((visible) => !visible);
+		this.loader.presentationProperties.update((properties) =>
+			toggleCaptions(properties, this.customization()),
+		);
 	}
 
 	startRehearsalFromBeginning(): void {

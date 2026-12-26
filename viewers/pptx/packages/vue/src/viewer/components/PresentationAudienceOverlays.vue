@@ -11,7 +11,11 @@
  */
 import type { PresentationSnapshot } from 'ooxml-ui/pptx';
 
-defineProps<{ snapshot: PresentationSnapshot }>();
+defineProps<{
+	snapshot: PresentationSnapshot;
+	/** The presenter's own display shows the captions in its caption bar. */
+	hideCaption?: boolean;
+}>();
 </script>
 
 <template>
@@ -28,7 +32,7 @@ defineProps<{ snapshot: PresentationSnapshot }>();
 		:style="{ background: snapshot.blackout }"
 	/>
 	<div
-		v-if="snapshot.subtitlesVisible && snapshot.caption"
+		v-if="!hideCaption && snapshot.subtitlesVisible && snapshot.caption"
 		class="pointer-events-none absolute inset-x-[10%] bottom-8 z-[77] rounded-lg bg-black/80 px-6 py-3 text-center text-xl text-white"
 	>
 		{{ snapshot.caption }}

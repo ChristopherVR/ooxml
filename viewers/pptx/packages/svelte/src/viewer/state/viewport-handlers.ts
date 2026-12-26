@@ -24,6 +24,8 @@ export interface ViewportHandlersDeps {
 	getEditingActive(): boolean;
 	/** Presentation-mode playback controller (drives on-click animation steps). */
 	presentation: PresentationController;
+	/** Presenter View is up: its show goes on after an audience window ended full screen. */
+	isPresenterView?(): boolean;
 	/** End the running show (Esc / `-`). */
 	onEndShow?(): void;
 	/** Select a pointer tool (Ctrl+L / Ctrl+P / Ctrl+A / Ctrl+E). */
@@ -148,6 +150,7 @@ function handleShowKey(event: KeyboardEvent, deps: ViewportHandlersDeps): void {
 export function createViewportHandlers(deps: ViewportHandlersDeps): ViewportHandlers {
 	// Partial wheel charge, so one trackpad flick is one slide step.
 	const wheelBuffer = createWheelStepBuffer();
+	const isShowRunning = () => deps.viewer.isFullscreen || deps.isPresenterView?.() === true;
 	return {
 		onWheel(event: WheelEvent): void {
 			// Only a running show navigates on the wheel; the editor lets the
@@ -213,7 +216,7 @@ export function createViewportHandlers(deps: ViewportHandlersDeps): ViewportHand
 			const startAction =
 				deps.isPresentModeEnabled?.() === false
 					? null
-					: mapSlideShowStartKey(event, { isPresenting: deps.viewer.isFullscreen });
+					: mapSlideShowStartKey(event, { isPresenting: isShowRunning() });
 			if (startAction) {
 				event.preventDefault();
 				if (startAction === 'fromBeginning') {
@@ -228,7 +231,7 @@ export function createViewportHandlers(deps: ViewportHandlersDeps): ViewportHand
 			if (isKeyOwnedByControl(event)) {
 				return;
 			}
-			if (deps.getEditingActive()) {
+			if (!isShowRunning() && deps.getEditingActive()) {
 				deps.controller.onKeyDown(event);
 				// While a selection or inline edit owns the keyboard, arrows nudge and
 				// navigation is suppressed (mirrors the vanilla binding's gating).
@@ -238,7 +241,7 @@ export function createViewportHandlers(deps: ViewportHandlersDeps): ViewportHand
 			}
 			// A running show uses only its own map. An unclaimed chord must not
 			// fall through to editor navigation, which looks at the key alone.
-			if (deps.viewer.isFullscreen) {
+			if (isShowRunning()) {
 				handleShowKey(event, deps);
 				return;
 			}

@@ -28,6 +28,7 @@ export function openSlideShowDialog(
 	regions?: RegionSet,
 	/** Keep Slides Updated of the viewer; without it the box finds the only one on the page. */
 	keepSlidesUpdated?: LiveShowSource,
+	captionsAllowed = true,
 ): void {
 	const shell = createParityDialogShell(
 		doc,
@@ -153,6 +154,9 @@ export function openSlideShowDialog(
 		['showWithAnimation', 'pptx.slideShow.showWithoutAnimation', true],
 		['showSubtitles', 'pptx.slideShow.showSubtitles', false],
 	] as const) {
+		if (key === 'showSubtitles' && !captionsAllowed) {
+			continue;
+		}
 		const input = appendCheckRow(
 			doc,
 			options,

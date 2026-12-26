@@ -39,7 +39,7 @@ describe('subtitle settings adapter', () => {
 		vi.stubGlobal('SpeechRecognition', Recognition);
 		const captions = createPresenterCaptions({
 			doc: document,
-			t: createTranslator(),
+			getTranslator: () => createTranslator(),
 			emit: vi.fn(),
 			settings: () => subtitleSettingsFromOptions(store.getOptions()),
 		});

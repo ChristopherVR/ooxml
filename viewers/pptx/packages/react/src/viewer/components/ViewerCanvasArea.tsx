@@ -1,5 +1,6 @@
 import type { ToolbarActionId } from 'ooxml-ui/pptx';
 import {
+	areCaptionsOn,
 	buildFieldSubstitutionContext,
 	isPanelVisible,
 	isPresentationAdvanceClick,
@@ -657,10 +658,12 @@ export function ViewerCanvasArea(props: ViewerCanvasAreaProps) {
 				/>
 			)}
 
-			{/* Presentation subtitle bar */}
-			{mode === 'present' && (
+			{/* Presentation subtitle bar; Presenter View has its own. */}
+			{mode === 'present' && !presentation.presenterMode && (
 				<PresentationSubtitleBar
-					visible={showChrome.localCaptions && Boolean(s.presentationProperties.showSubtitles)}
+					visible={
+						showChrome.localCaptions && areCaptionsOn(s.presentationProperties, customization)
+					}
 				/>
 			)}
 

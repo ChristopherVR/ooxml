@@ -80,7 +80,7 @@ test('mirrors one stroke for the audience, but leaves local ink to the input sur
 	expect(container.querySelectorAll('[data-pptx-ink-mirror] path')).toHaveLength(1);
 	expect(container.querySelector('[data-pptx-blackout]')?.parentElement).toBe(container);
 
-	renderAudienceEffects(container, effects, { blackoutContainer: slide });
+	renderAudienceEffects(container, effects, { slideArea: slide });
 
 	expect(container.querySelectorAll('[data-pptx-ink-mirror] path')).toHaveLength(0);
 	expect(container.querySelector('[data-pptx-blackout]')?.parentElement).toBe(slide);

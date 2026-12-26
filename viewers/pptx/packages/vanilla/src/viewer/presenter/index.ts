@@ -11,4 +11,7 @@ export type { PresenterViewHandle, PresenterViewOptions } from './presenter-view
 export { mountMobilePresenterView } from './mobile-presenter-view';
 export type { MobilePresenterViewOptions } from './mobile-presenter-view';
 export { mountResponsivePresenterView } from './responsive-presenter-view';
-export type { ResponsivePresenterViewOptions } from './responsive-presenter-view';
+export type {
+	ResponsivePresenterViewHandle,
+	ResponsivePresenterViewOptions,
+} from './responsive-presenter-view';

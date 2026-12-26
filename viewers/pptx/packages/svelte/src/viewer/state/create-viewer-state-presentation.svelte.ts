@@ -4,6 +4,7 @@ import {
 	resolveAuthoredSlideRange,
 	shouldLoopContinuously,
 } from 'ooxml-ui/pptx';
+import type { ResolvedCustomization } from 'ooxml-ui/pptx';
 
 import type { Translator } from '../../i18n/translator';
 import type { EditorController } from '../editor/editor-controller.svelte';
@@ -35,6 +36,10 @@ export interface PresentationClusterDeps {
 	getRootEl(): HTMLDivElement | undefined;
 	/** False when the host switched the `presentMode` feature off. */
 	isPresentModeEnabled?(): boolean;
+	/** Presenter View is up, in full screen or beside an audience window. */
+	isPresenterView(): boolean;
+	endPresenterShow(): void;
+	getCustomization(): ResolvedCustomization;
 	/** Whether this viewer allows the deck's linked content now (`externalContent.allowed`). */
 	getLinkedContentAllowed(): boolean;
 }
@@ -174,7 +179,9 @@ export function usePresentationCluster(deps: PresentationClusterDeps): Presentat
 		getEditingActive: deps.getEditingActive,
 		isPresentModeEnabled: deps.isPresentModeEnabled,
 		presentation,
-		onEndShow: () => handlers.onFullscreenToggle(),
+		isPresenterView: deps.isPresenterView,
+		onEndShow: () =>
+			deps.isPresenterView() ? deps.endPresenterShow() : handlers.onFullscreenToggle(),
 		// F5 / the ribbon's "From Beginning": same two calls `ViewerChrome`'s
 		// `onfrombeginning` makes, so the key and the button agree.
 		onStartFromBeginning: () => {
@@ -197,11 +204,9 @@ export function usePresentationCluster(deps: PresentationClusterDeps): Presentat
 			presenterSession.updateSnapshot({
 				blackout: presenterSession.snapshot.blackout === value ? 'none' : value,
 			}),
-		// PowerPoint's bare `J`. The same flag the ribbon's Subtitles command
+		// PowerPoint's bare `J`. The same setting the ribbon's Subtitles command
 		// writes, so the key and the menu entry cannot disagree.
-		toggleSubtitles: () => {
-			parityUi.subtitlesEnabled = !parityUi.subtitlesEnabled;
-		},
+		toggleSubtitles: () => editor.presentationMetadata.toggleCaptions(deps.getCustomization()),
 		// PowerPoint's Ctrl+H. Drives the toolbar's own fade flag, the one
 		// auto-hide writes, so the shortcut and the countdown cannot disagree.
 		toggleChrome: () => parityUi.showChrome.toggleVisible(),

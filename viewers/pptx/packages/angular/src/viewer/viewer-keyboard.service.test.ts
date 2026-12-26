@@ -83,6 +83,7 @@ interface Harness {
 	goNext: ReturnType<typeof vi.fn>;
 	presentFromBeginning: ReturnType<typeof vi.fn>;
 	present: ReturnType<typeof vi.fn>;
+	toggleSubtitles: ReturnType<typeof vi.fn>;
 	press: (
 		key: string,
 		modifiers?: Partial<KeyboardEventInit>,
@@ -101,6 +102,7 @@ function harness(
 		findReplaceOpen?: boolean;
 		canEdit?: boolean;
 		presenting?: boolean;
+		presenterView?: boolean;
 	} = {},
 ): Harness {
 	const editor = editorStub(options.hasSelection ?? true, options.selectedIds ?? []);
@@ -129,6 +131,7 @@ function harness(
 	const goNext = vi.fn();
 	const presentFromBeginning = vi.fn();
 	const present = vi.fn();
+	const toggleSubtitles = vi.fn();
 
 	const injector = Injector.create({
 		providers: [
@@ -160,7 +163,12 @@ function harness(
 			},
 			{
 				provide: ViewerPresentationModeService,
-				useValue: { presentFromBeginning, present } as unknown as ViewerPresentationModeService,
+				useValue: {
+					presentFromBeginning,
+					present,
+					toggleSubtitles,
+					presentingPresenter: signal(options.presenterView ?? false),
+				} as unknown as ViewerPresentationModeService,
 			},
 			// Optional, and deliberately not provided: mid-edit tests only need
 			// `isEditingText`, and no test here exercises the live-inline-snapshot
@@ -195,6 +203,7 @@ function harness(
 		goNext,
 		presentFromBeginning,
 		present,
+		toggleSubtitles,
 		press(key, modifiers = {}, target) {
 			const event = new KeyboardEvent('keydown', { key, cancelable: true, ...modifiers });
 			if (target) Object.defineProperty(event, 'target', { value: target });
@@ -607,5 +616,21 @@ describe('viewerKeyboardService: shared dispatch', () => {
 		expect(h.editor.undo).toHaveBeenCalledOnce();
 		// Ctrl+K needs a selection, so with none the keymap resolves nothing.
 		expect(h.press('k', { ctrlKey: true }).defaultPrevented).toBe(false);
+	});
+});
+
+describe('live captions key', () => {
+	it('toggles them in Presenter View, which has no show overlay to map it', () => {
+		const { press, toggleSubtitles } = harness({ presenterView: true, presenting: true });
+		expect(press('j').defaultPrevented).toBeTruthy();
+		expect(toggleSubtitles).toHaveBeenCalledOnce();
+		press('j', { ctrlKey: true });
+		expect(toggleSubtitles).toHaveBeenCalledOnce();
+	});
+
+	it('leaves the key alone while editing', () => {
+		const { press, toggleSubtitles } = harness();
+		press('j');
+		expect(toggleSubtitles).not.toHaveBeenCalled();
 	});
 });
