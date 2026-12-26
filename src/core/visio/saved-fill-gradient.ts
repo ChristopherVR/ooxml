@@ -1,4 +1,5 @@
 import type { VisioFillGradient, VisioLinearGradient, VisioGeometry } from './model';
+import { placeGradient, visioGradientArea, type VisioGradientArea } from './gradient-area';
 import { pathFillGradient } from './path-fill-gradient';
 import { radialFillGradient } from './radial-fill-gradient';
 import { regionFillGradient } from './region-fill-gradient';
@@ -18,8 +19,8 @@ import { canUseVisioSigmaInterpolation } from './native-gradient-stops';
  */
 export function savedShapeGradient(
 	sheet: Sheet,
-	width: number,
-	height: number,
+	shapeWidth: number,
+	shapeHeight: number,
 	resolveColor: (cells: Cells) => string,
 	report: Report,
 	geometry: readonly VisioGeometry[] = [],
@@ -60,6 +61,9 @@ export function savedShapeGradient(
 		number(cells, 'FlipX', 0) !== 0 ||
 		number(cells, 'FlipY', 0) !== 0;
 	const upright = turned && turns === 0;
+	const part = paint === 'Fill' ? 'fill' : 'stroke';
+	const area = visioGradientArea(geometry, part, shapeWidth, shapeHeight),
+		{ width, height } = area;
 	if (
 		!Number.isFinite(width) ||
 		!Number.isFinite(height) ||
@@ -100,7 +104,7 @@ export function savedShapeGradient(
 		if (!color) return reject();
 		stops.push({ offset, color, opacity: 1 - transparency });
 	}
-	const gradient: VisioFillGradient | undefined =
+	let gradient: VisioFillGradient | undefined =
 		direction === 13
 			? pathFillGradient(geometry, width, height, stops)
 			: direction >= 8
@@ -123,44 +127,52 @@ export function savedShapeGradient(
 							stops,
 						};
 	if (!gradient) return reject();
-	if (upright && paint === 'Fill') placeUpright(gradient, cells, width, height, wrapped);
+	gradient = placeGradient(gradient, area);
+	if (upright && paint === 'Fill') placeUpright(gradient, cells, geometry, area, wrapped);
 	if (canUseVisioSigmaInterpolation(gradient)) gradient.interpolation = 'sigma-gamma22';
 	return gradient;
 }
 
 /**
  * A gradient that does not turn with its shape keeps its direction on the page and spans the upright
- * box around the turned shape. Its geometry is given in the shape's own coordinates all the same.
+ * bounds of the turned outline. Its geometry is given in the shape's own coordinates all the same.
  */
 function placeUpright(
 	gradient: VisioFillGradient,
 	cells: Cells,
-	width: number,
-	height: number,
+	geometry: readonly VisioGeometry[],
+	shape: VisioGradientArea,
 	angle: number,
 ): void {
 	const turn = number(cells, 'Angle', 0);
 	const cos = Math.cos(turn),
 		sin = Math.sin(turn);
-	const box: [number, number] = [
-		Math.abs(width * cos) + Math.abs(height * sin),
-		Math.abs(width * sin) + Math.abs(height * cos),
-	];
 	const flipX = number(cells, 'FlipX', 0) ? -1 : 1,
 		flipY = number(cells, 'FlipY', 0) ? -1 : 1;
-	const local = ([px, py]: readonly [number, number]): [number, number] => {
-		const x = px - box[0] / 2,
-			y = py - box[1] / 2;
-		return [width / 2 + flipX * (x * cos + y * sin), height / 2 + flipY * (y * cos - x * sin)];
-	};
+	const { x, y, width, height } = visioGradientArea(
+		geometry,
+		'fill',
+		shape.width,
+		shape.height,
+		(px, py) => [flipX * px * cos - flipY * py * sin, flipX * px * sin + flipY * py * cos],
+	);
+	const local = ([px, py]: readonly [number, number]): [number, number] => [
+		flipX * (px * cos + py * sin),
+		flipY * (py * cos - px * sin),
+	];
 	if (gradient.type === 'linear') {
-		const ends = linearGradientEndpoints(...box, (angle * 180 * 60_000) / Math.PI);
-		gradient.start = local(ends.start);
-		gradient.end = local(ends.end);
+		const degrees = (angle * 180 * 60_000) / Math.PI;
+		const { start, end } = linearGradientEndpoints(width, height, degrees);
+		gradient.start = local([x + start[0], y + start[1]]);
+		gradient.end = local([x + end[0], y + end[1]]);
 	} else if (gradient.type === 'radial' && gradient.coordinateSpace === 'local') {
-		const [x, y] = [gradient.center[0] / width, gradient.center[1] / height];
-		gradient.center = local([x * box[0], y * box[1]]);
-		gradient.radius = Math.hypot(Math.max(x, 1 - x) * box[0], Math.max(y, 1 - y) * box[1]);
+		const across = (gradient.center[0] - shape.x) / shape.width,
+			up = (gradient.center[1] - shape.y) / shape.height;
+		gradient.center = local([x + across * width, y + up * height]);
+		gradient.radius = Math.hypot(
+			Math.max(across, 1 - across) * width,
+			Math.max(up, 1 - up) * height,
+		);
 	}
 }
 

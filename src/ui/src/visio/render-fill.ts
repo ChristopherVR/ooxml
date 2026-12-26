@@ -96,7 +96,7 @@ export function linePaint(
 	resources: RenderResources,
 	world: VisioMatrix,
 	pageHeight: number,
-	size: readonly [number, number],
+	size: readonly [width: number, height: number, x?: number, y?: number],
 ): string {
 	const gradient = visioStrokeGradient(style.lineGradient, style.lineWidth, size);
 	if (!gradient) return safeColor(style.lineColor);

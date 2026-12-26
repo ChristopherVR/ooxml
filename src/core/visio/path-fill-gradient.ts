@@ -22,23 +22,24 @@ export function pathFillGradient(
 	if (commands === 'MAAZ') {
 		// Canonical axis-aligned Ellipse output from geometry.ts; never flatten its curve.
 		const values = path.match(/-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/g)?.map(Number);
+		const [x, y] = [(values?.[0] ?? 0) - width, (values?.[1] ?? 0) - height / 2];
 		const expected = [
-			width,
-			height / 2,
+			x + width,
+			y + height / 2,
 			width / 2,
 			height / 2,
 			0,
 			0,
 			1,
-			0,
-			height / 2,
+			x,
+			y + height / 2,
 			width / 2,
 			height / 2,
 			0,
 			0,
 			1,
-			width,
-			height / 2,
+			x + width,
+			y + height / 2,
 		];
 		if (
 			!values ||
@@ -52,7 +53,12 @@ export function pathFillGradient(
 	if (!commands || !/^ML{2,256}Z?$/.test(commands)) return undefined;
 	const loops = flattenSvgPath(path);
 	if (loops.length !== 1) return undefined;
-	const points = loops[0]!.map((point) => ({ x: point.x / width, y: point.y / height }));
+	const left = Math.min(...loops[0]!.map((point) => point.x)),
+		bottom = Math.min(...loops[0]!.map((point) => point.y));
+	const points = loops[0]!.map((point) => ({
+		x: (point.x - left) / width,
+		y: (point.y - bottom) / height,
+	}));
 	if (!vec2Eq(points[0]!, points.at(-1)!)) return undefined;
 	points.pop();
 	// The normalized paint currently requires an outline filling the shape bounds.

@@ -36,6 +36,7 @@ import {
 	assertViewableDocument,
 	composeVisioTransform,
 	VISIO_IDENTITY_TRANSFORM,
+	visioGradientArea,
 	visioPathBox,
 	visioSvgStrokeStyle,
 } from 'ooxml-core/visio/ui';
@@ -299,6 +300,12 @@ function drawShape(
 	if (shadow) title!.after(shadow);
 	if (whole) renderReflection(shape, group, world, context, before);
 }
+/** The bounds a line gradient spans; without one they are not needed. */
+export function strokedSize({ style, geometry, width, height }: VisioShape) {
+	if (!style.lineGradient) return [width, height] as const;
+	const area = visioGradientArea(geometry, 'stroke', width, height);
+	return [area.width, area.height, area.x, area.y] as const;
+}
 function drawOwn(
 	shape: VisioShape,
 	outer: SVGElement,
@@ -345,10 +352,7 @@ function drawOwn(
 		: 'none';
 	const stroke =
 		shape.geometry.some((geometry) => geometry.stroke) && shape.style.linePattern !== 0
-			? linePaint(lineStyle, defs, resources, world, context.pageHeight, [
-					shape.width,
-					shape.height,
-				])
+			? linePaint(lineStyle, defs, resources, world, context.pageHeight, strokedSize(shape))
 			: 'none';
 	const paths: SVGPathElement[] = [],
 		outlines: SVGPathElement[] = [];

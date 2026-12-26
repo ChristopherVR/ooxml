@@ -33,7 +33,7 @@ import {
 } from './render-effects';
 import type { RenderResources } from './render-resources';
 import { note } from './render-silhouette';
-import { matrix, safeColor, svgElement, uniqueId } from './render-svg';
+import { matrix, safeColor, strokedSize, svgElement, uniqueId } from './render-svg';
 
 /** Bounds what nested groups that each cast the shadow of all their members can add to a page. */
 const MAX_CAST_COST = 20_000;
@@ -79,7 +79,7 @@ function silhouettes(
 	const page = [defs, resources, world, pageHeight] as const;
 	const fill = fillGradient ? fillPaint({ fill: color, fillGradient }, ...page) : color;
 	const line = lineGradient
-		? linePaint({ ...style, lineColor: color, lineGradient }, ...page, [shape.width, shape.height])
+		? linePaint({ ...style, lineColor: color, lineGradient }, ...page, strokedSize(shape))
 		: color;
 	let result: SVGElement[] = [];
 	for (const source of sources) {

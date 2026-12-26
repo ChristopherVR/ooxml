@@ -32,11 +32,13 @@ export function visioRenderedGradientStops(paint: VisioGradientPaint): VisioGrad
 export function visioStrokeGradient(
 	source: VisioFillGradient | undefined,
 	lineWidth: number,
-	size?: readonly [number, number],
+	/** Width and height of the stroked bounds and, unless it is 0, 0, their lower left corner. */
+	size?: readonly [width: number, height: number, x?: number, y?: number],
 ): VisioFillGradient | undefined {
 	let gradient = source;
 	if (gradient?.type === 'linear' && gradient.boundingBoxAngle !== undefined && size) {
 		const { boundingBoxAngle, ...physical } = gradient;
+		const [left, bottom] = [(size[2] ?? 0) - lineWidth / 2, (size[3] ?? 0) - lineWidth / 2];
 		const endpoints = linearGradientEndpoints(
 			size[0] + lineWidth,
 			size[1] + lineWidth,
@@ -44,8 +46,8 @@ export function visioStrokeGradient(
 		);
 		return {
 			...physical,
-			start: [endpoints.start[0] - lineWidth / 2, endpoints.start[1] - lineWidth / 2],
-			end: [endpoints.end[0] - lineWidth / 2, endpoints.end[1] - lineWidth / 2],
+			start: [endpoints.start[0] + left, endpoints.start[1] + bottom],
+			end: [endpoints.end[0] + left, endpoints.end[1] + bottom],
 		};
 	}
 	if (gradient?.type === 'linear' && gradient.boundingBoxAngle === undefined) {
