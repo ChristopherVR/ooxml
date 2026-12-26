@@ -12,6 +12,7 @@ import { shapeTransformDetails, geometryPaths } from './geometry';
 import { composeAffine, IDENTITY_AFFINE, type AffineMatrix } from '../geometry/affine';
 import { shapeConnections } from './shape-connections';
 import { shapeSections } from './shape-sections';
+import { visioPictureClip } from './picture-clip';
 import { readConnectorJumps } from './connector-jumps';
 import { VisioPackageError } from './package';
 import { MODEL_HEAP } from './memory-budget';
@@ -251,11 +252,17 @@ export function normalizeShapes(
 				);
 			const transformDetails = shapeTransformDetails(sheet.cells, width, height, report);
 			if (type === 'Guide') report('hidden-guide', 'Guide shapes are retained but hidden.');
-			if ((shape.image || shape.foreignVector) && sheet.cells.get('ClippingPath')?.value)
-				report(
-					'unsupported-image-clipping',
-					'Arbitrary image clipping paths are not applied; only the shape frame is used.',
-				);
+			const pictureClip =
+				shape.image || shape.foreignVector
+					? visioPictureClip(
+							sheet,
+							width,
+							height,
+							report,
+							context.consumeGeometry,
+							context.consumeCurveWork,
+						)
+					: undefined;
 			const membership = shapeLayers(sheet, context.layers, report, context.layerBudget);
 			const paintSheet = layerPaintSheet(sheet, membership.layerIds, context.layers);
 			if (paintSheet !== sheet && (shape.image || shape.foreignVector))
@@ -404,6 +411,7 @@ export function normalizeShapes(
 						}
 					: {}),
 				...(shape.oleObject ? { oleObject: shape.oleObject } : {}),
+				...(pictureClip === undefined ? {} : { pictureClip }),
 				...(shape.image
 					? {
 							image: {

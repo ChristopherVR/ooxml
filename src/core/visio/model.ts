@@ -389,6 +389,11 @@ export interface VisioShape {
 	masterId?: string;
 	layerIds?: string[];
 	image?: VisioImage;
+	/**
+	 * The outline `image` or `foreignVector` is cut to instead of the shape's frame: SVG path data
+	 * in local y-up inches, filled by the even-odd rule. Absent means the frame.
+	 */
+	pictureClip?: string;
 	embeddedObject?: VisioEmbeddedObject;
 	/** An embedded OLE object that is not a chart: what it holds and whether it opens. */
 	oleObject?: VisioOleObject;

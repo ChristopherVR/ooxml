@@ -8,6 +8,7 @@ import { copySnapshotScene } from 'ooxml-core/visio/ui';
 import { assertViewableDocument } from 'ooxml-core/visio/ui';
 import { inspectForeignVectorResource } from 'ooxml-core/visio/ui';
 import { mountViewer } from './binding';
+import { rasterFixture } from './__fixtures__/raster-fixtures.mjs';
 
 function vector() {
 	return sanitizeVisioForeignVectorTree({
@@ -61,6 +62,7 @@ const output = {
 };
 afterEach(() => {
 	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
 	document.body.replaceChildren();
 });
 
@@ -132,6 +134,44 @@ describe('placed foreign vectors through the shared scene renderer', () => {
 			expect(render(model).querySelector('svg')).toBeNull();
 			shape.groupDisplayMode = 1;
 			expect(render(model).querySelector('svg')).not.toBeNull();
+		},
+	);
+	it.each(Object.entries(output))(
+		'%s cuts pictures to the outline the shape names instead of its frame',
+		(_name, render) => {
+			vi.stubGlobal(
+				'URL',
+				Object.assign(class extends URL {}, {
+					createObjectURL: () => 'blob:picture',
+					revokeObjectURL: () => {},
+				}),
+			);
+			const model = scene(),
+				vectorShape = model.pages[0]!.shapes[0]!;
+			const { foreignVector: _vector, ...plain } = structuredClone(vectorShape);
+			const image = { ...rasterFixture(), x: -1, y: 0, width: 4, height: 1, opacity: 0.5 };
+			model.pages[0]!.shapes.push({ ...plain, id: 'raster', image });
+			const clips = () =>
+				[...render(model).querySelectorAll('clipPath')]
+					.filter((clip) => /^visio-(?:image-clip|vector-frame)-/.test(clip.id))
+					.map((clip) => {
+						const shape = clip.firstElementChild!;
+						// The clip is on a wrapper without a transform of its own, in the shape's frame.
+						const wrapper = clip.parentElement!.nextElementSibling!;
+						expect(wrapper.getAttribute('clip-path')).toBe(`url(#${clip.id})`);
+						expect(wrapper.hasAttribute('transform')).toBe(false);
+						return [shape.localName, shape.getAttribute('d'), shape.getAttribute('clip-rule')];
+					});
+			expect(clips()).toEqual([
+				['rect', null, null],
+				['rect', null, null],
+			]);
+			const outline = 'M 0 0 L 2 0 L 1 1';
+			for (const shape of model.pages[0]!.shapes) shape.pictureClip = outline;
+			expect(clips()).toEqual([
+				['path', outline, 'evenodd'],
+				['path', outline, 'evenodd'],
+			]);
 		},
 	);
 	it.each(Object.entries(output))(

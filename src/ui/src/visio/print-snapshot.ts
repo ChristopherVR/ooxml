@@ -208,6 +208,7 @@ export function createPrintSnapshot(
 				add('geometryInstances', shape.geometry.length, limits.maxGeometryInstances);
 				for (const geometry of shape.geometry)
 					add('pathCharacters', geometry.path.length, limits.maxPathCharacters);
+				add('pathCharacters', shape.pictureClip?.length ?? 0, limits.maxPathCharacters);
 				add('textCharacters', shape.text.plainText.length, limits.maxTextCharacters);
 				add('textRuns', shape.text.runs.length, limits.maxTextRuns);
 				for (const run of shape.text.runs)
@@ -300,6 +301,7 @@ function validationCost(model: VisioDocument): {
 				shape.text.color,
 				shape.text.backgroundColor,
 			);
+			strings(shape.pictureClip);
 			for (const geometry of shape.geometry) strings(geometry.path);
 			if (shape.style.fillPattern) work += 64;
 			for (const gradient of [shape.style.fillGradient, shape.style.lineGradient]) {

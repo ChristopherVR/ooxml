@@ -328,6 +328,11 @@ export function assertViewableDocument(model: VisioDocument): void {
 			pathBytes += geometry.path.length;
 			geometryCount++;
 		}
+		if (shape.pictureClip !== undefined) {
+			if (typeof shape.pictureClip !== 'string')
+				throw new Error('The scene has invalid path text.');
+			pathBytes += shape.pictureClip.length;
+		}
 		if (geometryCount > 100_000) throw new Error('The scene exceeds safe geometry limits.');
 		if (pathBytes > 16_000_000 || textBytes > 5_000_000 || runCount > 100_000)
 			throw new Error('The scene exceeds safe path/text limits.');

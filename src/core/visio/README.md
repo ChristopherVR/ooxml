@@ -58,7 +58,7 @@ Conventions consumers rely on:
 - Suppress line properties, arrowheads included, when geometry has `stroke: false` or the effective `linePattern` is 0.
 - Only cached values, supported theme records and numeric literals are used; no formula runs as code, and no macro, add-on, hyperlink, external data or network resource is executed or fetched. Shape Data dates stay serial days.
 
-Unsupported: theme effects and transforms beyond the resolved set, radial and non-horizontal saved gradients (solid fallback plus diagnostic), hatch rendering, layer colour overrides, nonliteral splines, most foreign and vector records, OLE objects, APNG, uncommon JPEG coding and arbitrary image clipping. Native visual equivalence is not established.
+Unsupported: theme effects and transforms beyond the resolved set, radial and non-horizontal saved gradients (solid fallback plus diagnostic), hatch rendering, layer colour overrides, nonliteral splines, most foreign and vector records, OLE objects, APNG, uncommon JPEG coding and clipping a picture to an outline with unsupported geometry rows. Native visual equivalence is not established.
 
 ## Editing contract
 

@@ -1,8 +1,8 @@
 import type { VisioImage, VisioShape } from 'ooxml-core/visio';
 import type { RenderResources } from './render-resources';
+import { clipPicture } from './render-picture-clip';
 import { svgElement } from './render-svg';
 
-let clipId = 0;
 let filterId = 0;
 
 /**
@@ -81,26 +81,7 @@ export function renderImage(
 	node.setAttribute('transform', `translate(${x} ${y + height}) scale(1 -1)`);
 	node.setAttribute('preserveAspectRatio', 'none');
 	node.setAttribute('opacity', String(image.opacity ?? 1));
-	const group = svgElement('g'),
-		clip = svgElement('clipPath'),
-		rectangle = svgElement('rect');
-	clip.id = `visio-image-clip-${++clipId}`;
-	clip.setAttribute('clipPathUnits', 'userSpaceOnUse');
-	rectangle.setAttribute('width', String(shape.width));
-	rectangle.setAttribute('height', String(shape.height));
-	clip.append(rectangle);
-	const defs = svgElement('defs');
-	defs.append(clip);
 	const filter = adjustmentFilter(image);
-	if (filter) {
-		defs.append(filter);
-		node.setAttribute('filter', `url(#${filter.id})`);
-	}
-	group.append(defs);
-	// Clip on an untransformed wrapper, so clipping remains in the shape's frame.
-	const cropped = svgElement('g');
-	cropped.setAttribute('clip-path', `url(#${clip.id})`);
-	cropped.append(node);
-	group.append(cropped);
-	return group;
+	if (filter) node.setAttribute('filter', `url(#${filter.id})`);
+	return clipPicture(shape, node, 'visio-image-clip', ...(filter ? [filter] : []));
 }

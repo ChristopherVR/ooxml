@@ -279,6 +279,7 @@ export function copySnapshotScene(model: VisioDocument): VisioDocument {
 					'width',
 					'height',
 					'hidden',
+					'pictureClip',
 					'connectorRoute',
 					'lineJumpStyle',
 					'lineJumpCode',

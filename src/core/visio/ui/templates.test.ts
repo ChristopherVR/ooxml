@@ -11,7 +11,6 @@ const THEME_DRIVEN = new Set([
 	'unsupported-color',
 	'unresolved-line-pattern',
 	'unresolved-line-cap',
-	'unsupported-image-clipping',
 	'master-resize-cached-values',
 	'unsupported-theme-shadow',
 ]);

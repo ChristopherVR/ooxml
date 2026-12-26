@@ -5673,6 +5673,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
       rectangle follow the same rule (`visibility.ts`; `layer-visibility-native.test.ts` with a
       drawing from `record-visio-layer-visibility.ps1`, `viewer-layers.test.ts`).
 
+- [x] **P2** Pictures are clipped to the outline their `ClippingPath` cell names, such as the round
+      portraits of Visio's org charts: raster and metafile pictures, with rotation, flips, crop and
+      transparency, on screen and in SVG, PDF and print. 35 generated pictures were compared with
+      Visio 16's export (`picture-clip.ts`, `render-picture-clip.ts`; `picture-clip.test.ts` with a
+      drawing from `record-visio-picture-clipping.ps1`, `foreign-vector-scene.test.ts`).
+
 ### Editing and behaviour
 
 - [x] **P1** Region gradients in a Visio PDF are drawn as one clipped axial shading for each region,

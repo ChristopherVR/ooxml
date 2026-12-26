@@ -2322,6 +2322,9 @@ installed Visio 16 build is used to check that saved files open without repair.
       flags alone, so shapes on a hidden layer that prints are in it
       (`src/core/visio/__fixtures__/layer-visibility-native.md`).
 
+- [ ] **P3** A picture whose clip outline has geometry rows the viewer cannot draw, or passes the
+      limits in `picture-clip.ts`, keeps its rectangular frame, with a notice.
+
 ### Editing and behaviour
 
 - [ ] **P1** Direction of a chart Visio built is refused (Visio swaps in "Swimlane (vertical)"

@@ -109,6 +109,8 @@ export function normalizeVisioPageGeometry(
 			for (const key of ['x', 'y', 'width', 'height'] as const)
 				placed[key] = distance(placed[key], ratio);
 		}
+		if (shape.pictureClip !== undefined)
+			shape.pictureClip = scaleVisioGeometryPath(shape.pictureClip, ratio);
 		if (shape.image) {
 			// The raster payload is shared, but placements must not alter another instance.
 			shape.image = { ...shape.image };
