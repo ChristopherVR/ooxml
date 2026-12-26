@@ -105,15 +105,20 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P3** A SmartArt diagram on a slide layout or master is kept but cannot be edited: its data
       is not read.
 
-- [ ] **P1** Inline spelling uses the browser. Review > Spelling, Thesaurus and Translate in Word,
+- [ ] **P1** Inline spelling uses the browser, unless a host's proofing service marks the text (Word
+      and PowerPoint, `customization.proofing` with `asYouType`). Review > Spelling, Thesaurus and Translate in Word,
       Excel, PowerPoint and Visio use a host's proofing providers (`customization.proofing`), with
       Custom Dictionary where the provider keeps one; without a provider Thesaurus and Translate are
       disabled with the reason. Word's Options > Proofing reads and writes the document's Hide
       spelling errors and Hide grammar errors (`w:hideSpellingErrors`, `w:hideGrammaticalErrors`),
       and its Spelling leaves out runs marked Do not check (`w:noProof`). The shared dialogs are
       covered by `src/ui/src/proofing/proofing.test.ts` and Visio's commands by
-      `src/ui/src/visio/viewer-thesaurus.test.ts`. Open: a built-in grammar engine, dictionaries of
-      our own (none ship, by choice), and marking a provider's findings in the text.
+      `src/ui/src/visio/viewer-thesaurus.test.ts`. Open: a built-in grammar engine and
+      dictionaries of our own (none ship, by choice); marking a provider's findings in Visio's text
+      editor (a `textarea`, which cannot show them) and in PowerPoint's table cells, notes and text
+      that is not being edited; PowerPoint's Ignore UPPERCASE, Ignore Internet addresses and Flag
+      repeated words options, which do not change the marks yet. Excel marks nothing while typing,
+      as in Excel.
 
 - [ ] **P2** E-mail to PDF (`ooxml-core/email`, [e-mail import](../shared/email.md)) lays HTML bodies
       out with tables (`colspan` and `rowspan`), boxes, backgrounds, `cid:` / `data:` background

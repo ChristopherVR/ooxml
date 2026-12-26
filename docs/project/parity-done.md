@@ -8,6 +8,18 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ## Shared layer and every product
 
+- [x] **P1** Spelling and grammar are marked while people type, with a host's proofing services
+      (`customization.proofing` with `asYouType`), in Word and in PowerPoint's five viewers: a wavy
+      line for spelling and a double line for grammar, a menu of suggestions by right-click or
+      Alt+F7, Ignore All shared with the Spelling dialog, and Add to Dictionary. Off unless the host
+      asks for it and while Check spelling as you type is off; read-only, final and protected Word
+      documents are not sent (one protected for tracked changes is). In a shared session each
+      person's editor sends all the text it checks, including what others wrote. Limits: no
+      dictionary or grammar engine ships; PowerPoint marks only the text box being edited, not table
+      cells, notes or text that is only shown; Firefox before 146 cannot draw the marks in
+      PowerPoint and keeps its own checker; a real input method, a screen reader and Safari were not
+      tried. Evidence: `src/core/proofing/*.test.ts`, `src/ui/src/docx/inline-proofing.test.ts`,
+      `src/ui/src/pptx/render/inline-proofing.test.ts`, `e2e/docx/inline-proofing.spec.ts`.
 - [x] **P2** DrawingML `interpretDrawingEffectDag` (`src/core/drawingml/effect-dag.ts`) now
       extracts solid `a:fill/a:solidFill` onto `DrawingEffectDagPaint.fill` without an
       approximation warning and preserves `clrChange` and alpha threshold/invert operations in
