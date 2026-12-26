@@ -6,7 +6,8 @@
  * rewritten:
  *
  * - a removed node loses its point, its `parOf` connection with the transition points that go with
- *   it, and the presentation points (and their `presOf`/`presParOf` connections) laid out for them;
+ *   it, and the presentation points (and their `presOf`/`presParOf` connections) laid out for them
+ *   (`remove-points.ts`);
  * - a new node gets a content point, its `parTrans`/`sibTrans` pair and a `parOf` connection;
  * - every remaining node's `parOf` connection is pointed at its (possibly new) parent with
  *   `srcOrd` from its position among its siblings in `nodes`;
@@ -27,6 +28,7 @@ import {
 	type XmlDocument,
 	type XmlElement,
 } from '../../xml/index';
+import { removeDiagramPoints } from './remove-points';
 
 const DGM = NS.dgm;
 const A = NS.a;
@@ -227,61 +229,18 @@ export function writeEditedDiagramData(
 	}
 	const kept = new Set(idMap.values());
 
-	// Removed content points: the point, its parOf edges and transitions, and the presentation
-	// points laid out for any of them.
+	// Removed content points, with what was there for them alone. The edge of a child that stays is
+	// given its new parent below.
 	const removed = new Set<string>();
 	for (const pt of points) {
 		const id = pt.getAttribute('modelId') ?? '';
 		if (CONTENT_TYPES.has(pointType(pt)) && !kept.has(id)) removed.add(id);
 	}
+	removeDiagramPoints(ptLst, cxnLst, removed);
 	const parOfByDest = new Map<string, XmlElement>();
 	for (const cxn of connections()) {
-		if (!isParOf(cxn)) continue;
 		const dest = cxn.getAttribute('destId') ?? '';
-		if (removed.has(dest) || removed.has(cxn.getAttribute('srcId') ?? '')) {
-			for (const key of ['parTransId', 'sibTransId']) {
-				const id = cxn.getAttribute(key);
-				if (id) removed.add(id);
-			}
-			const cxnId = cxn.getAttribute('modelId');
-			for (const pt of points)
-				if (cxnId && pt.getAttribute('cxnId') === cxnId)
-					removed.add(pt.getAttribute('modelId') ?? '');
-			cxnLst.removeChild(cxn);
-		} else if (!parOfByDest.has(dest)) parOfByDest.set(dest, cxn);
-	}
-	const removedPres = new Set<string>();
-	for (const pt of points)
-		if (
-			pointType(pt) === 'pres' &&
-			removed.has(child(pt, 'prSet')?.getAttribute('presAssocID') ?? '')
-		)
-			removedPres.add(pt.getAttribute('modelId') ?? '');
-	for (let grew = true; grew;) {
-		grew = false;
-		for (const cxn of connections())
-			if (
-				cxn.getAttribute('type') === 'presParOf' &&
-				removedPres.has(cxn.getAttribute('srcId') ?? '') &&
-				!removedPres.has(cxn.getAttribute('destId') ?? '')
-			) {
-				removedPres.add(cxn.getAttribute('destId') ?? '');
-				grew = true;
-			}
-	}
-	for (const cxn of connections()) {
-		const type = cxn.getAttribute('type');
-		const src = cxn.getAttribute('srcId') ?? '';
-		const dest = cxn.getAttribute('destId') ?? '';
-		if (
-			(type === 'presOf' && (removed.has(src) || removedPres.has(dest))) ||
-			(type === 'presParOf' && (removedPres.has(src) || removedPres.has(dest)))
-		)
-			cxnLst.removeChild(cxn);
-	}
-	for (const pt of points) {
-		const id = pt.getAttribute('modelId') ?? '';
-		if (removed.has(id) || removedPres.has(id)) ptLst.removeChild(pt);
+		if (isParOf(cxn) && !parOfByDest.has(dest)) parOfByDest.set(dest, cxn);
 	}
 
 	// Remaining and new nodes: text, parent and sibling order.

@@ -1,22 +1,16 @@
 import { describe, it, expect } from 'vitest';
 
-import type { PptxElement, PptxSmartArtDrawingShape, PptxSmartArtNode } from '../../types';
+import type { PptxElement, PptxSmartArtDrawingShape } from '../../types';
 import {
 	buildFabricatedDrawingXml,
 	smartArtElementsToDrawingShapes,
 } from './smartart-fabrication-drawing';
 
-const NODES: PptxSmartArtNode[] = [
-	{ id: 'n1', text: 'Top' },
-	{ id: 'n2', text: 'Middle' },
-	{ id: 'n3', text: 'Bottom' },
+const GUIDS = [
+	'{11111111-1111-1111-1111-111111111111}',
+	'{22222222-2222-2222-2222-222222222222}',
+	'{33333333-3333-3333-3333-333333333333}',
 ];
-
-const GUIDS = new Map<string, string>([
-	['n1', '{11111111-1111-1111-1111-111111111111}'],
-	['n2', '{22222222-2222-2222-2222-222222222222}'],
-	['n3', '{33333333-3333-3333-3333-333333333333}'],
-]);
 
 const SHAPES: PptxSmartArtDrawingShape[] = [
 	{ id: 'engine-n1', shapeType: 'triangle', x: 250, y: 40, width: 100, height: 90, text: 'Top' },
@@ -26,34 +20,20 @@ const SHAPES: PptxSmartArtDrawingShape[] = [
 
 describe('buildFabricatedDrawingXml', () => {
 	it('returns undefined when there are no shapes', () => {
-		expect(buildFabricatedDrawingXml(undefined, NODES, GUIDS)).toBeUndefined();
-		expect(buildFabricatedDrawingXml([], NODES, GUIDS)).toBeUndefined();
+		expect(buildFabricatedDrawingXml(undefined, GUIDS)).toBeUndefined();
+		expect(buildFabricatedDrawingXml([], GUIDS)).toBeUndefined();
 	});
 
-	it('keeps the arrows between nodes with presentation points of their own', () => {
-		// Process and cycle layouts draw an arrow between nodes that belongs to no node.
-		const arrows: PptxSmartArtDrawingShape[] = [
-			...SHAPES,
-			{ id: 'sa-interp-1', shapeType: 'rightArrow', x: 120, y: 60, width: 20, height: 20 },
-			{ id: 'sa-interp-2', shapeType: 'rightArrow', x: 240, y: 60, width: 20, height: 20 },
-		];
-		expect(buildFabricatedDrawingXml(arrows, NODES, GUIDS)!.match(/prst="rightArrow"/gu)).toBe(
-			null,
+	it('leaves out a shape without a presentation point', () => {
+		const xml = buildFabricatedDrawingXml(SHAPES, [GUIDS[0], undefined, GUIDS[2]])!;
+		expect(xml.match(/<dsp:sp modelId="[^"]*"/gu)).toEqual(
+			[GUIDS[0], GUIDS[2]].map((id) => `<dsp:sp modelId="${id}"`),
 		);
-		let next = 0;
-		const allocated: string[] = [];
-		const xml = buildFabricatedDrawingXml(arrows, NODES, GUIDS, undefined, () => {
-			const guid = `{AAAAAAAA-0000-0000-0000-00000000000${++next}}`;
-			allocated.push(guid);
-			return guid;
-		})!;
-		expect(xml.match(/prst="rightArrow"/gu)).toHaveLength(2);
-		expect(allocated).toHaveLength(2);
-		for (const guid of allocated) expect(xml).toContain(`<dsp:sp modelId="${guid}">`);
+		expect(buildFabricatedDrawingXml(SHAPES, [])).toBeUndefined();
 	});
 
 	it('serializes each shape with its own preset geometry', () => {
-		const xml = buildFabricatedDrawingXml(SHAPES, NODES, GUIDS)!;
+		const xml = buildFabricatedDrawingXml(SHAPES, GUIDS)!;
 		expect(xml).toContain('prst="triangle"');
 		expect(xml).toContain('prst="trapezoid"');
 		expect(xml).not.toContain('prst="roundRect"');
@@ -66,7 +46,6 @@ describe('buildFabricatedDrawingXml', () => {
 				{ ...SHAPES[1]!, shapeAdjustments: { adj: 95238 } },
 				{ ...SHAPES[2]!, fillColor: '#156082', fillOpacity: 0.5 },
 			],
-			NODES,
 			GUIDS,
 		)!;
 		expect(xml).toContain('<a:avLst><a:gd name="adj" fmla="val 95238"/></a:avLst>');
@@ -75,16 +54,15 @@ describe('buildFabricatedDrawingXml', () => {
 		);
 	});
 
-	it('uses presentation-point GUIDs for cached shape model ids', () => {
-		const xml = buildFabricatedDrawingXml(SHAPES, NODES, GUIDS)!;
-		// `engine-<nodeId>` ids resolve to the matching node GUID.
+	it('writes the presentation point of each shape as its model id', () => {
+		const xml = buildFabricatedDrawingXml(SHAPES, GUIDS)!;
 		expect(xml).toContain('modelId="{11111111-1111-1111-1111-111111111111}"');
 		expect(xml).toContain('modelId="{22222222-2222-2222-2222-222222222222}"');
 		expect(xml).toContain('modelId="{33333333-3333-3333-3333-333333333333}"');
 	});
 
 	it('converts EMU-pixel coordinates to whole EMU', () => {
-		const xml = buildFabricatedDrawingXml([SHAPES[0]!], NODES, GUIDS)!;
+		const xml = buildFabricatedDrawingXml([SHAPES[0]!], GUIDS)!;
 		// 250px * 9525 = 2381250, 40px * 9525 = 381000
 		expect(xml).toContain('<a:off x="2381250" y="381000"/>');
 		expect(xml).toContain('<a:ext cx="952500" cy="857250"/>');
@@ -101,7 +79,6 @@ describe('buildFabricatedDrawingXml', () => {
 					skewY: -5,
 				},
 			],
-			NODES,
 			GUIDS,
 		)!;
 		expect(xml).toContain('<a:xfrm rot="900000" skewX="600000" skewY="-300000">');
@@ -110,18 +87,13 @@ describe('buildFabricatedDrawingXml', () => {
 	it('escapes shape text', () => {
 		const xml = buildFabricatedDrawingXml(
 			[{ id: 'engine-n1', shapeType: 'rect', x: 0, y: 0, width: 10, height: 10, text: 'A & <B>' }],
-			NODES,
 			GUIDS,
 		)!;
 		expect(xml).toContain('A &amp; &lt;B&gt;');
 	});
 
 	it('defaults missing geometry to rect', () => {
-		const xml = buildFabricatedDrawingXml(
-			[{ id: 'x', x: 0, y: 0, width: 10, height: 10 }],
-			NODES,
-			GUIDS,
-		)!;
+		const xml = buildFabricatedDrawingXml([{ id: 'x', x: 0, y: 0, width: 10, height: 10 }], GUIDS)!;
 		expect(xml).toContain('prst="rect"');
 	});
 
@@ -147,7 +119,6 @@ describe('buildFabricatedDrawingXml', () => {
 					],
 				},
 			],
-			NODES,
 			GUIDS,
 		)!;
 		expect(xml).toContain('<a:custGeom>');

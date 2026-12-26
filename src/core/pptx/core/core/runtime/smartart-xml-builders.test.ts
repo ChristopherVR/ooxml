@@ -12,8 +12,8 @@ import {
 	buildSmartArtPointXml,
 	buildSmartArtConnectionXml,
 	mergeSmartArtPointXml,
-	mergeSmartArtConnectionXml,
 } from './smartart-xml-builders';
+import { mergeSmartArtConnectionXml } from './smartart-connection-merge';
 import { at } from '../../../test-support/access';
 
 // ---------------------------------------------------------------------------
@@ -485,12 +485,36 @@ describe('mergeSmartArtConnectionXml', () => {
 		expect(at(merged, 1)['@_presId']).toBe('urn:layout/default');
 	});
 
-	it('drops a connection whose identity is no longer in the desired list', () => {
-		const merged = mergeSmartArtConnectionXml(EXISTING_CXNS, [
-			{ sourceId: 'doc', destId: '100', srcOrd: 0, destOrd: 0 },
+	it('drops a parent edge the model no longer has and keeps the edges only the part knows', () => {
+		const ids = (merged: XmlObject[]) => merged.map((cxn) => cxn['@_modelId']);
+		expect(
+			ids(
+				mergeSmartArtConnectionXml(EXISTING_CXNS, [
+					{ sourceId: 'doc', destId: '100', srcOrd: 0, destOrd: 0 },
+				]),
+			),
+		).toEqual(['{cxn-A}', '{cxn-B}']);
+		expect(ids(mergeSmartArtConnectionXml(EXISTING_CXNS, []))).toEqual(['{cxn-B}']);
+	});
+
+	it('gives a node moved to another parent its own edge and transitions', () => {
+		const [edge] = mergeSmartArtConnectionXml(structuredClone(EXISTING_CXNS), [
+			{ sourceId: '200', destId: '100', type: 'parOf', srcOrd: 3, destOrd: 0 },
 		]);
-		expect(merged).toHaveLength(1);
-		expect(at(merged, 0)['@_modelId']).toBe('{cxn-A}');
+		expect(edge).toMatchObject({
+			'@_modelId': '{cxn-A}',
+			'@_srcId': '200',
+			'@_srcOrd': '3',
+			'@_parTransId': '{par-A}',
+			'@_sibTransId': '{sib-A}',
+		});
+	});
+
+	it('does not write a presentation edge to a point that is gone', () => {
+		const stale = { sourceId: 'doc', destId: 'gone', type: 'presOf', srcOrd: 0, destOrd: 0 };
+		const points = new Set(['doc', '100', 'pres-1']);
+		expect(mergeSmartArtConnectionXml([], [stale], undefined, points)).toEqual([]);
+		expect(mergeSmartArtConnectionXml([], [stale])).toHaveLength(1);
 	});
 
 	it('synthesises a fresh @_modelId for a genuinely new connection', () => {

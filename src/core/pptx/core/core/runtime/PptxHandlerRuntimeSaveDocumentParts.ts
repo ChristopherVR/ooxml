@@ -47,7 +47,12 @@ import {
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveDataSerialization';
 import { applySmartArtColorTransform } from './smartart-colors-builder';
 import { buildFabricatedDrawingXml } from './smartart-fabrication-drawing';
-import { synthesizeNewSmartArtStructuralPoints } from './smartart-node-synthesis';
+import { withoutDeletedDiagramNodes } from '../../../../diagram/write/remove-points';
+import { bindSmartArtDrawingShapes } from './smartart-shape-binding';
+import {
+	restoreSmartArtTransitions,
+	synthesizeNewSmartArtStructuralPoints,
+} from './smartart-node-synthesis';
 import { applySmartArtQuickStyle } from './smartart-quick-style-builder';
 import { applySmartArtChrome } from './smartart-save-chrome';
 import { applySmartArtNodeCoherent3DOff } from './smartart-style-xml';
@@ -55,18 +60,14 @@ import {
 	applySmartArtDefinitionIdentity,
 	smartArtDefinitionPartXml,
 } from './smartart-save-definitions';
-import {
-	applySmartArtLayoutIdentity,
-	presentationIdsFromPoints,
-	resolveSmartArtSaveLayout,
-} from './smartart-save-geometry';
-import { mergeSmartArtPointXml, mergeSmartArtConnectionXml } from './smartart-xml-builders';
+import { applySmartArtLayoutIdentity, resolveSmartArtSaveLayout } from './smartart-save-geometry';
+import { mergeSmartArtConnectionXml } from './smartart-connection-merge';
+import { mergeSmartArtPointXml } from './smartart-xml-builders';
 import { withOrderedTableParagraphs } from './table-paragraph-save-order';
 import {
 	buildGeneratedDiagramCache,
 	withDiagramDrawingRelationship,
 } from '../../../../diagram/write/cache';
-import { withConnectorPresentations } from '../../../../diagram/write/connector-presentation';
 import { writeDiagramDirection } from '../../../../diagram/write/direction';
 import {
 	withDiagramPictureSources,
@@ -139,7 +140,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			}
 
 			try {
-				const parsed = this.parser.parse(existingXml) as XmlObject;
+				// A deleted node takes along what the part held for it alone.
+				const currentXml = withoutDeletedDiagramNodes(
+					existingXml,
+					new Set(smartArtData.nodes.map((node) => node.id)),
+				);
+				const parsed = this.parser.parse(currentXml) as XmlObject;
 				const dataModel = this.xmlLookupService.getChildByLocalName(parsed, 'dataModel');
 				if (!dataModel) {
 					continue;
@@ -223,7 +229,17 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 						existingCxns,
 						desiredConnections,
 						this.saveModelId,
+						new Set(
+							(this.ensureArray(ptKey && ptList ? ptList[ptKey] : []) as XmlObject[]).map((point) =>
+								String(point['@_modelId'] ?? ''),
+							),
+						),
 					);
+					if (ptKey && ptList)
+						ptList[ptKey] = restoreSmartArtTransitions(
+							this.ensureArray(ptList[ptKey]) as XmlObject[],
+							this.ensureArray(cxnList[cxnKey]) as XmlObject[],
+						);
 				}
 
 				const saveLayout = smartArtData.layoutDirty
@@ -261,8 +277,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 						createModelId: this.saveModelId,
 					});
 				}
-				this.zip.file(
+				this.writeChangedDiagramPart(
 					dataPartPath,
+					existingXml,
 					withDiagramPictureSources(dataXml, smartArtData.pictureLayoutSource),
 				);
 				const pictureDataRelsPath = dataPartPath.replace(/([^/]+)$/, '_rels/$1.rels');
@@ -292,54 +309,48 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 								element.height,
 								this.themeColorMap.lt1,
 							);
-					const mergedPoints =
-						ptKey && ptList ? (this.ensureArray(ptList[ptKey]) as XmlObject[]) : [];
-					const presentationIds = presentationIdsFromPoints(mergedPoints, (key) =>
-						this.compatibilityService.getXmlLocalName(key),
-					);
-					const lines = drawingShapes.flatMap(({ connector, styleLabel }) =>
-						connector ? [{ ...connector, styleLabel }] : [],
-					);
-					const bound = withConnectorPresentations(
-						(await this.zip.file(dataPartPath)?.async('string')) ?? dataXml,
-						lines,
-						this.saveModelId,
-					);
-					const lineIds = bound.ids[Symbol.iterator]();
-					const drawingXml = buildFabricatedDrawingXml(
-						drawingShapes,
-						smartArtData.nodes,
-						presentationIds,
-						(style) => this.createRunPropertiesFromTextStyle(style),
-						(shape) => (shape.connector && lineIds.next().value) || '',
-					);
 					const drawingPath = drawingTarget && this.resolveImagePath(slidePath, drawingTarget);
-					if (drawingPath && drawingXml && (await this.isDiagramPart(drawingPath, 'drawing'))) {
-						if (lines.length > 0) this.zip.file(dataPartPath, bound.dataXml);
+					const savedData = (await this.zip.file(dataPartPath)?.async('string')) ?? dataXml;
+					if (
+						drawingPath &&
+						drawingShapes.length > 0 &&
+						(await this.isDiagramPart(drawingPath, 'drawing'))
+					) {
 						const pictureSource = smartArtData.pictureLayoutSource;
-						const savedData = await this.zip.file(dataPartPath)?.async('string');
-						const pictureCache =
-							pictureSource && savedData
-								? buildGeneratedDiagramCache(
-										savedData,
-										{
-											extentEmu: { width: element.width * 9525, height: element.height * 9525 },
-											source: {
-												...pictureSource,
-												...(saveLayout ? { layoutXml: saveLayout.xml } : {}),
-											},
-											minorFont: smartArtData.themeMinorFont,
-											scheme: smartArtData.pictureScheme,
+						const pictureCache = pictureSource
+							? buildGeneratedDiagramCache(
+									savedData,
+									{
+										extentEmu: { width: element.width * 9525, height: element.height * 9525 },
+										source: {
+											...pictureSource,
+											...(saveLayout ? { layoutXml: saveLayout.xml } : {}),
 										},
-										this.saveModelId,
-									)
-								: undefined;
+										minorFont: smartArtData.themeMinorFont,
+										scheme: smartArtData.pictureScheme,
+									},
+									this.saveModelId,
+								)
+							: undefined;
+						let drawingXml = pictureCache?.drawingXml;
 						if (pictureCache)
 							this.zip.file(
 								dataPartPath,
 								withDiagramDrawingRelationship(pictureCache.dataXml, smartArtData.drawingRelId),
 							);
-						this.zip.file(drawingPath, pictureCache?.drawingXml ?? drawingXml);
+						else {
+							const bound = bindSmartArtDrawingShapes(
+								savedData,
+								drawingShapes,
+								smartArtData.nodes,
+								this.saveModelId,
+							);
+							drawingXml = buildFabricatedDrawingXml(drawingShapes, bound.ids, (style) =>
+								this.createRunPropertiesFromTextStyle(style),
+							);
+							if (drawingXml) this.zip.file(dataPartPath, bound.dataXml);
+						}
+						if (drawingXml) this.zip.file(drawingPath, drawingXml);
 						const relsPath = drawingPath.replace(/([^/]+)$/, '_rels/$1.rels');
 						const rels = diagramPictureRelationships(
 							drawingPath,
@@ -490,6 +501,14 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	}
 
 	/**
+	 * Write a diagram part unless `xml` says what the part says already. Every diagram of a slide
+	 * that is saved passes here, edited or not, and one nobody edited keeps its bytes.
+	 */
+	private writeChangedDiagramPart(path: string, existingXml: string, xml: string): void {
+		if (xml !== this.builder.build(this.parser.parse(existingXml))) this.zip.file(path, xml);
+	}
+
+	/**
 	 * Read a SmartArt diagram part by slide relationship id, locate its root
 	 * definition element by local name, apply a surgical merge callback, and
 	 * write the part back only when the callback reports a change. Skips
@@ -517,7 +536,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			const parsed = this.parser.parse(existingXml) as XmlObject;
 			const def = this.xmlLookupService.getChildByLocalName(parsed, defLocalName);
 			if (def && merge(def)) {
-				this.zip.file(partPath, this.builder.build(parsed));
+				this.writeChangedDiagramPart(partPath, existingXml, this.builder.build(parsed));
 			}
 		} catch (e) {
 			console.warn(`Failed to save SmartArt ${label} at ${partPath}:`, e);

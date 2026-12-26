@@ -151,6 +151,7 @@ function buildRenderedNode(
 		nodeId: primary?.id ?? (node.shape?.blipPhldr ? node.point.source?.id : undefined),
 		picturePlaceholder: node.shape?.blipPhldr,
 		layoutRole: node.name,
+		presents: { pointId: node.point.id, role: node.name },
 		contextNodeId: node.point.source?.id,
 		textAlign: ['l', 'ctr', 'r'].includes(node.alg.params.parTxLTRAlign ?? '')
 			? (node.alg.params.parTxLTRAlign as 'l' | 'ctr' | 'r')

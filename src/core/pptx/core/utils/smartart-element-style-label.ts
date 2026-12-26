@@ -18,6 +18,7 @@ export type LabelFrame = NonNullable<RenderedNodeIdentity['textFrame']> & {
 
 const styleLabels = new WeakMap<PptxElement, string>();
 const connectors = new WeakMap<PptxElement, NonNullable<PptxSmartArtDrawingShape['connector']>>();
+const presentations = new WeakMap<PptxElement, NonNullable<RenderedNodeIdentity['presents']>>();
 const textFrames = new WeakMap<PptxElement, LabelFrame>();
 
 /** Record `label` as the style label `element` was laid out with. */
@@ -59,4 +60,19 @@ export function tagSmartArtElementTextFrame(element: PptxElement, frame: LabelFr
 /** The label's own box recorded for `element`, if any. */
 export function smartArtElementTextFrame(element: PptxElement): LabelFrame | undefined {
 	return textFrames.get(element);
+}
+
+/** Record the data point and layout node `element` was laid out for. */
+export function tagSmartArtElementPresentation(
+	element: PptxElement,
+	presents: RenderedNodeIdentity['presents'],
+): void {
+	if (presents) presentations.set(element, presents);
+}
+
+/** The data point and layout node recorded for `element`, if any. */
+export function smartArtElementPresentation(
+	element: PptxElement,
+): RenderedNodeIdentity['presents'] {
+	return presentations.get(element);
 }

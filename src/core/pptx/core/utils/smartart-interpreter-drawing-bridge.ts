@@ -19,6 +19,7 @@
 
 import type { PptxElement, PptxSmartArtConnection, PptxSmartArtNode } from '../types';
 import {
+	tagSmartArtElementPresentation,
 	tagSmartArtElementStyleLabel,
 	tagSmartArtElementTextFrame,
 } from './smartart-element-style-label';
@@ -205,6 +206,7 @@ export function interpretedLayoutToElements(
 				tagSmartArtElementTextFrame(element, placed);
 				element.textStyle = { ...element.textStyle, ...textFrameInsets(element, placed) };
 			}
+			tagSmartArtElementPresentation(element, rendered.presents);
 			elements.push(tagSmartArtElementStyleLabel(element, rendered.styleLabel));
 		};
 

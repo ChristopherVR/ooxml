@@ -66,7 +66,11 @@ export function reflowSmartArtPictures(
 			if (shape.text.anchor) view.textVerticalAnchor = shape.text.anchor;
 		}
 		if (shape.sourceStyleLabel) view.styleLabel = shape.sourceStyleLabel;
-		if (shape.sourceNodeId) view.id = `sa-interp-${shape.sourceNodeId}`;
+		if (shape.sourceNodeId) {
+			view.id = `sa-interp-${shape.sourceNodeId}`;
+			if (shape.sourceLayoutRole)
+				view.presentation = { pointId: shape.sourceNodeId, role: shape.sourceLayoutRole };
+		}
 		if (view.pictureFill?.relId) {
 			const { relId } = view.pictureFill;
 			const part =

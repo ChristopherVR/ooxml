@@ -150,7 +150,7 @@ function buildPresParOfConnection(
  * confirmed empirically via PowerPoint COM automation. This synthesises that
  * scaffolding so the subsequent surgical merges
  * ({@link import('./smartart-xml-builders').mergeSmartArtPointXml} /
- * {@link import('./smartart-xml-builders').mergeSmartArtConnectionXml}) see
+ * {@link import('./smartart-connection-merge').mergeSmartArtConnectionXml}) see
  * the new node as already present and pass it through untouched.
  *
  * Nodes with no resolvable parent (no `parentId`, or a `parentId` whose own
@@ -162,7 +162,7 @@ function buildPresParOfConnection(
  * the data-graph `parOf` edges -- it has no concept of the presentation-layer
  * `presOf` / `presParOf` connections this function grafts in. Those grafted
  * connections are therefore invisible to
- * {@link import('./smartart-xml-builders').mergeSmartArtConnectionXml}'s
+ * {@link import('./smartart-connection-merge').mergeSmartArtConnectionXml}'s
  * desired-vs-existing matching (which only preserves an existing connection
  * that has a counterpart in `connections`) and would otherwise be silently
  * dropped again immediately after being grafted. `extraConnections` reports
@@ -221,8 +221,10 @@ export function synthesizeNewSmartArtStructuralPoints(
 			continue;
 		}
 
-		const parTransId = guid();
-		const sibTransId = guid();
+		// A node an Undo brought back after a save keeps the transitions its edge names.
+		const edge = connectionByChildId.get(node.id);
+		const parTransId = edge?.parentTransitionId ?? guid();
+		const sibTransId = edge?.siblingTransitionId ?? guid();
 		const presNodeId = guid();
 		const presSibTransId = guid();
 
@@ -242,7 +244,7 @@ export function synthesizeNewSmartArtStructuralPoints(
 			}
 		}
 
-		const srcOrd = connectionByChildId.get(node.id)?.srcOrd ?? 0;
+		const srcOrd = edge?.srcOrd ?? 0;
 		cxns.push(buildParOfConnection(parentId, node.id, srcOrd, parTransId, sibTransId, guid));
 		cxns.push(buildPresOfConnection(node.id, presNodeId, presId, guid));
 		extraConnections.push({
@@ -276,4 +278,24 @@ export function synthesizeNewSmartArtStructuralPoints(
 	}
 
 	return { pts, cxns, extraConnections };
+}
+
+/**
+ * The points with every transition the parent edges name. A node taken out of the part by one save
+ * and brought back by Undo returns with the transition ids its edge had, not with their points.
+ */
+export function restoreSmartArtTransitions(pts: XmlObject[], cxns: XmlObject[]): XmlObject[] {
+	const known = new Set(pts.map((pt) => String(pt['@_modelId'] ?? '')));
+	const restored: XmlObject[] = [];
+	for (const cxn of cxns) {
+		if (cxn['@_type'] && cxn['@_type'] !== 'parOf') continue;
+		for (const type of ['parTrans', 'sibTrans'] as const) {
+			const id = String(cxn[`@_${type}Id`] ?? '');
+			// "0" is the schema's default: an edge without the transition.
+			if (!id || id === '0' || known.has(id)) continue;
+			known.add(id);
+			restored.push({ ...buildTransPoint(id, type), '@_cxnId': String(cxn['@_modelId'] ?? '') });
+		}
+	}
+	return restored.length > 0 ? [...pts, ...restored] : pts;
 }

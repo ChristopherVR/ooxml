@@ -96,5 +96,6 @@ export function buildConnectorNode(
 		presetOverride: preset,
 		...(preset === 'rect' ? {} : { shapeAdjustments: { ...ARROW_ADJUSTMENTS } }),
 		...(styleLabel ? { styleLabel } : {}),
+		presents: { pointId: node.point.id, role: node.name },
 	};
 }

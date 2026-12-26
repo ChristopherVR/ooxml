@@ -7,10 +7,6 @@
  * overrides, and return the `p:graphicFrame` envelope with `dgm:relIds`.
  */
 import { createOfficeGuid } from '../../../../crypto/uuid';
-import {
-	withConnectorPresentations,
-	type ConnectorPresentation,
-} from '../../../../diagram/write/connector-presentation';
 import { saveEnvironmentOf } from '../../../../opc/reproducible';
 import type { PptxSmartArtNode, XmlObject, SmartArtPptxElement } from '../../types';
 import { SMART_ART_DEFINITION_PARTS, regenerateSmartArtDrawingShapes } from '../../utils';
@@ -43,6 +39,7 @@ import {
 } from './smartart-fabrication-styles';
 import { fabricatePictureLayoutParts } from './smartart-fabrication-pictures';
 import { resolveSmartArtSaveLayout } from './smartart-save-geometry';
+import { bindSmartArtDrawingShapes } from './smartart-shape-binding';
 
 const DIAGRAM_GRAPHIC_DATA_URI = 'http://schemas.openxmlformats.org/drawingml/2006/diagram';
 const DIAGRAM_NS_DGM = 'http://schemas.openxmlformats.org/drawingml/2006/diagram';
@@ -133,28 +130,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			data.drawingShapes && data.drawingShapes.length > 0
 				? data.drawingShapes
 				: regenerateSmartArtDrawingShapes(data, el.width, el.height, this.themeColorMap.lt1);
-		// Shapes of no node (the arrows of a process or cycle) get presentation points of their own.
-		const transitionPresentationGuids: string[] = [];
-		// The connector lines of a hierarchy present the transition to the node they lead to.
-		const lines: ConnectorPresentation[] = [];
-		const drawingXml = buildFabricatedDrawingXml(
-			drawingShapes,
-			data.nodes,
-			presentationGuidByNodeId,
-			(style) => this.createRunPropertiesFromTextStyle(style),
-			(shape) => {
-				const id = guid();
-				const nodeId = shape.connector && guidByNodeId.get(shape.connector.nodeId);
-				if (shape.connector && !nodeId) return '';
-				if (shape.connector && nodeId)
-					lines.push({ id, nodeId, role: shape.connector.role, styleLabel: shape.styleLabel });
-				else transitionPresentationGuids.push(id);
-				return id;
-			},
-		);
-		const drawingRelId = drawingXml
-			? ctx.slideRelationshipRegistry.nextRelationshipId()
-			: undefined;
+		const drawingRelId =
+			drawingShapes.length > 0 ? ctx.slideRelationshipRegistry.nextRelationshipId() : undefined;
 
 		// A built-in layout (Picture Layout, or a named layout picked before the first save) is
 		// written as its own definition rather than a fabricated family stand-in.
@@ -164,33 +141,40 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				: undefined;
 		// Its shapes may name style labels the fabricated parts do not define (a background arrow).
 		const builtinLabels = builtinLayout ? layoutStyleLabels(builtinLayout.xml) : [];
+		// Every shape gets a presentation point of its own: the arrows of a process or cycle and the
+		// connector lines of a hierarchy present the transitions between the nodes.
+		const bound = bindSmartArtDrawingShapes(
+			buildFabricatedDiagramDataXml(
+				data,
+				{
+					layoutUniqueId:
+						builtinLayout?.uniqueId ?? fabricatedLayoutUniqueId(family, layoutIdentity),
+					layoutCategory: builtinLayout?.category ?? fabricatedLayoutCategory(family),
+					quickStyleUniqueId: FABRICATED_QUICKSTYLE_UNIQUE_ID,
+					colorsUniqueId: fabricatedColorsUniqueId(data.colorScheme),
+					colorsCategory: fabricatedColorsCategory(data.colorScheme),
+				},
+				{
+					guidByNodeId,
+					presentationGuidByNodeId,
+					createModelId: guid,
+					textBodyXml: (node) =>
+						fabricatedNodeTextBody(node as PptxSmartArtNode, (body) =>
+							String(this.builder.build(body)),
+						),
+					...(drawingRelId !== undefined && { drawingRelId }),
+				},
+			),
+			drawingShapes,
+			data.nodes,
+			guid,
+			(nodeId) => guidByNodeId.get(nodeId) ?? nodeId,
+		);
+		const drawingXml = buildFabricatedDrawingXml(drawingShapes, bound.ids, (style) =>
+			this.createRunPropertiesFromTextStyle(style),
+		);
 		const payloads: Record<(typeof DIAGRAM_PART_KINDS)[number]['prefix'], string> = {
-			data: withConnectorPresentations(
-				buildFabricatedDiagramDataXml(
-					data,
-					{
-						layoutUniqueId:
-							builtinLayout?.uniqueId ?? fabricatedLayoutUniqueId(family, layoutIdentity),
-						layoutCategory: builtinLayout?.category ?? fabricatedLayoutCategory(family),
-						quickStyleUniqueId: FABRICATED_QUICKSTYLE_UNIQUE_ID,
-						colorsUniqueId: fabricatedColorsUniqueId(data.colorScheme),
-						colorsCategory: fabricatedColorsCategory(data.colorScheme),
-					},
-					{
-						guidByNodeId,
-						presentationGuidByNodeId,
-						createModelId: guid,
-						transitionPresentationGuids,
-						textBodyXml: (node) =>
-							fabricatedNodeTextBody(node as PptxSmartArtNode, (body) =>
-								String(this.builder.build(body)),
-							),
-						...(drawingRelId !== undefined && { drawingRelId }),
-					},
-				),
-				lines,
-				guid,
-			).dataXml,
+			data: bound.dataXml,
 			layout: builtinLayout?.xml ?? buildFabricatedLayoutDefXml(family, layoutIdentity),
 			quickStyle: buildFabricatedQuickStyleXml(data.style, builtinLabels),
 			colors: buildFabricatedColorsXml(data.colorScheme, builtinLabels),

@@ -26,14 +26,10 @@ import { drawingFillXml } from '../../../../drawingml/write-fill';
 import { EMU_PER_PX } from '../../constants';
 import { customGeometryPathsToXml } from '../../geometry/custom-geometry';
 import { stripXmlOrderMarkers } from '../../geometry/custom-geometry-command-order';
-import type {
-	PptxElement,
-	PptxSmartArtDrawingShape,
-	PptxSmartArtNode,
-	ShapePptxElement,
-} from '../../types';
+import type { PptxElement, PptxSmartArtDrawingShape, ShapePptxElement } from '../../types';
 import {
 	smartArtElementConnector,
+	smartArtElementPresentation,
 	smartArtElementStyleLabel,
 	smartArtElementTextFrame,
 } from '../../utils/smartart-element-style-label';
@@ -68,52 +64,6 @@ const geometryBuilder = new XMLBuilder({
 /** Round a pixel measurement to whole EMU. */
 function toEmu(px: number): number {
 	return Math.round(px * EMU_PER_PX);
-}
-
-/**
- * Resolve the presentation-point GUID for a drawing shape.
- *
- * Layout-engine shapes embed the node id in their `id` (`engine-<nodeId>`,
- * `reflow-<...>-<nodeId>`); parsed shapes may match a node id directly. Falls
- * back to positional pairing, then to a fresh GUID so a shape is never dropped.
- */
-function resolveShapeModelId(
-	shape: PptxSmartArtDrawingShape,
-	index: number,
-	nodes: PptxSmartArtNode[],
-	presentationGuidByNodeId: Map<string, string>,
-	allocateModelId?: (shape: PptxSmartArtDrawingShape) => string,
-): string {
-	// A line presents a transition, never the node it leads to.
-	if (shape.connector) return allocateModelId?.(shape) ?? '';
-	for (const presentationId of presentationGuidByNodeId.values()) {
-		if (shape.id === presentationId) {
-			return presentationId;
-		}
-	}
-	const direct = presentationGuidByNodeId.get(shape.id);
-	if (direct) {
-		return direct;
-	}
-	const matched = nodes.find(
-		(node) => node.id && (shape.id === node.id || shape.id.endsWith(`-${node.id}`)),
-	);
-	if (matched?.id) {
-		const guid = presentationGuidByNodeId.get(matched.id);
-		if (guid) {
-			return guid;
-		}
-	}
-	const positional = nodes[index]?.id;
-	if (positional) {
-		const guid = presentationGuidByNodeId.get(positional);
-		if (guid) {
-			return guid;
-		}
-	}
-	// A shape of no node (a process or cycle arrow between two nodes) gets a presentation point
-	// of its own, so it is drawn rather than dropped.
-	return allocateModelId?.(shape) ?? '';
 }
 
 function textTransformXml(shape: PptxSmartArtDrawingShape): string {
@@ -209,18 +159,9 @@ function shapePropsXml(shape: PptxSmartArtDrawingShape): string {
 function shapeXml(
 	shape: PptxSmartArtDrawingShape,
 	index: number,
-	nodes: PptxSmartArtNode[],
-	presentationGuidByNodeId: Map<string, string>,
+	modelId: string | undefined,
 	writeRun?: SmartArtRunWriter,
-	allocateModelId?: (shape: PptxSmartArtDrawingShape) => string,
 ): string {
-	const modelId = resolveShapeModelId(
-		shape,
-		index,
-		nodes,
-		presentationGuidByNodeId,
-		allocateModelId,
-	);
 	if (!modelId) {
 		return '';
 	}
@@ -239,31 +180,21 @@ function shapeXml(
  */
 export function buildFabricatedDrawingXml(
 	shapes: PptxSmartArtDrawingShape[] | undefined,
-	nodes: PptxSmartArtNode[],
-	presentationGuidByNodeId: Map<string, string>,
-	writeRun?: SmartArtRunWriter,
 	/**
-	 * Gives a shape that belongs to no node its presentation point id (in shape order); the
-	 * caller writes those points (`transitionPresentationGuids`, `withConnectorPresentations`).
-	 * Without it, or without an id from it, such a shape is left out of the drawing.
+	 * The presentation point of each shape, in shape order (`bindSmartArtDrawingShapes`). A shape
+	 * without one cannot be read back and is left out of the drawing.
 	 */
-	allocateModelId?: (shape: PptxSmartArtDrawingShape) => string,
+	modelIds: readonly (string | undefined)[],
+	writeRun?: SmartArtRunWriter,
 ): string | undefined {
 	if (!shapes || shapes.length === 0) {
 		return undefined;
 	}
-	// Shapes pair with nodes by position where nothing else does; lines take no part in it.
+	// The accents of the default style follow the items; lines take no part in it.
 	let position = 0;
 	const body = shapes
-		.map((shape) =>
-			shapeXml(
-				shape,
-				shape.connector ? position : position++,
-				nodes,
-				presentationGuidByNodeId,
-				writeRun,
-				allocateModelId,
-			),
+		.map((shape, index) =>
+			shapeXml(shape, shape.connector ? position : position++, modelIds[index], writeRun),
 		)
 		.join('');
 	if (!body) {
@@ -304,6 +235,7 @@ export function smartArtElementsToDrawingShapes(
 		const shape = el as ShapePptxElement;
 		const textFrame = smartArtElementTextFrame(el);
 		const connector = smartArtElementConnector(el);
+		const presentation = smartArtElementPresentation(el);
 		shapes.push({
 			id: shape.id,
 			shapeType: shape.shapeType ?? 'rect',
@@ -369,6 +301,7 @@ export function smartArtElementsToDrawingShapes(
 			...(shape.textStyle?.text3d ? { text3d: shape.textStyle.text3d } : {}),
 			...withStyleLabel(el),
 			...(connector ? { connector } : {}),
+			...(presentation ? { presentation } : {}),
 		});
 	}
 	return shapes.map((shape, index) =>

@@ -56,27 +56,6 @@ export function applySmartArtLayoutIdentity(
 	}
 }
 
-/** Map content-node ids to their presentation-point ids for cached shapes. */
-export function presentationIdsFromPoints(
-	points: XmlObject[],
-	localName: (key: string) => string,
-): Map<string, string> {
-	const result = new Map<string, string>();
-	for (const point of points) {
-		if (String(point['@_type'] || '') !== 'pres') {
-			continue;
-		}
-		const propertySetKey = Object.keys(point).find((key) => localName(key) === 'prSet');
-		const propertySet = propertySetKey ? (point[propertySetKey] as XmlObject) : undefined;
-		const contentId = String(propertySet?.['@_presAssocID'] || '').trim();
-		const presentationId = String(point['@_modelId'] || '').trim();
-		if (contentId && presentationId && !result.has(contentId)) {
-			result.set(contentId, presentationId);
-		}
-	}
-	return result;
-}
-
 function ensureObjects(value: unknown): XmlObject[] {
 	if (Array.isArray(value)) {
 		return value as XmlObject[];

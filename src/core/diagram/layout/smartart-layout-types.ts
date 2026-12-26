@@ -58,6 +58,11 @@ export interface RenderedNodeIdentity {
 	/** This layout role is an image placeholder, not the sibling text/background role. */
 	picturePlaceholder?: boolean | undefined;
 	layoutRole?: string | undefined;
+	/**
+	 * The data point the layout node was made for (a node, a transition or the document) and the
+	 * layout node's name: what a saved shape's presentation point is known by.
+	 */
+	presents?: { pointId: string; role: string } | undefined;
 	/** Current content point, including decorative roles that do not present text. */
 	contextNodeId?: string | undefined;
 	textAlign?: 'l' | 'ctr' | 'r' | undefined;

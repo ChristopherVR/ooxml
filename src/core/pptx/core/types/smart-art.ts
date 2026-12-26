@@ -109,6 +109,12 @@ export interface PptxSmartArtDrawingShape extends DiagramShapeView, PptxCustomPa
 	 */
 	connector?: { nodeId: string; role: string } | undefined;
 	/**
+	 * The data point (a node, a transition as `<node id>#sibTrans` when its connection does not name
+	 * it, or the document) and the layout node a laid-out shape draws. A save binds the shape to the
+	 * presentation point of both. Not known for a shape read from a file: its id is that point.
+	 */
+	presentation?: { pointId: string; role: string } | undefined;
+	/**
 	 * 3D scene (camera/light rig/backdrop) from `dsp:spPr/a:scene3d`, when this
 	 * cached shape carries its own per-shape camera. Bevel quick styles
 	 * (Polished, Inset, Cartoon, Powder) cache one per shape (always
