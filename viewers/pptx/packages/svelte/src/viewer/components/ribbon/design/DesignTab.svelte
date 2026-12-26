@@ -22,6 +22,7 @@
 	} from 'ooxml-ui/pptx';
 	import { useTranslator } from '../../../../i18n/context';
 	import type { EditorState } from '../../../editor/editor-state.svelte';
+	import { useDesignerCommand } from '../../../state/designer.svelte';
 	import { anchoredPopup } from '../anchored-popup';
 	import { createRibbonGalleryHost, useRibbonGalleryHost } from '../galleries/ribbon-gallery-host';
 	import RibbonGallery from '../galleries/RibbonGallery.svelte';
@@ -36,6 +37,7 @@
 		onslidesize?: () => void;
 	} = $props();
 	const t = useTranslator();
+	const designer = useDesignerCommand();
 	// The ribbon publishes one host for every tab; a tab mounted on its own
 	// (tests, the mobile sheet before it provides one) builds its own.
 	// svelte-ignore state_referenced_locally
@@ -67,7 +69,7 @@
     <RibbonGallery {placement} oncommand={() => (backgroundOpen = true)} />
    {/each}
    {#each DESIGN_RIBBON_COMMANDS.filter((item) => item.id.startsWith(`${group.id}.`)) as command (command.id)}
-    {@const view = designCommandState(command.id, { editable: editor.editable, galleryOpen, editorOpen, backgroundOpen, hasSlideSize: Boolean(onslidesize) })}
+    {@const view = designCommandState(command.id, { editable: editor.editable, galleryOpen, editorOpen, designerOpen: designer.isOpen, backgroundOpen, hasSlideSize: Boolean(onslidesize) })}
     {#if !view.hidden}
      {#if command.id === 'design.themes.browseThemes'}
       <div class="pptx-svelte-designtab-menu" bind:this={galleryAnchor} onfocusout={onFocusOut}>
@@ -84,7 +86,8 @@
        disabled={view.disabled || undefined} active={view.active || undefined} expanded={view.expanded === undefined ? undefined : String(view.expanded)}
        oncommand-request={() => { if (command.id === 'design.themes.editTheme') { toggleThemeEditor(); }
         else if (command.id === 'design.customize.slideSize') { onslidesize?.(); }
-        else if (command.id === 'design.customize.formatBackground') { backgroundOpen = !backgroundOpen; } }}></pptx-ui-ribbon-command>
+        else if (command.id === 'design.customize.formatBackground') { backgroundOpen = !backgroundOpen; }
+        else if (command.id === 'design.designer.designIdeas') { designer.toggle(); } }}></pptx-ui-ribbon-command>
      {/if}
     {/if}
    {/each}

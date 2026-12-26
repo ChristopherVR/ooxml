@@ -55,6 +55,7 @@
 	import { presentationSwipe } from './presentation-swipe';
 	import { createViewerState } from './state/create-viewer-state.svelte';
 	import { useHostFonts } from './state/host-fonts.svelte';
+	import { provideDesigner } from './state/designer.svelte';
 	import { ThemeLocaleState } from './state/theme-locale.svelte';
 	import { controllerState } from './state/controller-state';
 	import { createRibbonDisplayController, RIBBON_AUTO_COLLAPSE_MEDIA } from 'ooxml-ui/pptx';
@@ -305,6 +306,17 @@
 	// Stable controller references (the bag is built once and never reassigned).
 	// svelte-ignore state_referenced_locally
 	const { loader, viewer, editor, parityUi, compatToasts, collab, dialogs, exportUi } = vm;
+	provideDesigner({
+		editor,
+		viewer,
+		root: () => rootEl ?? null,
+		canvasSize: () => loader.canvasSize,
+		isPresenting: () => viewer.isFullscreen || vm.presenterMode,
+		peerSlides: () => collab.remotePresences.map((peer) => peer.activeSlideIndex),
+		options: () => customization.resolved.designer,
+		locale: () => themeLocale.effectiveLocale,
+		translate: (key) => t(key),
+	});
 	let vbaSession = $state.raw<ReturnType<typeof mountPowerPointVba>>();
 	$effect(() => {
 		if (!rootEl) return;

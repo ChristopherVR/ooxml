@@ -75,7 +75,7 @@ function topLevelButtons(target: HTMLElement): string[] {
 }
 
 describe('designTab', () => {
-	it('offers exactly React’s Design commands, with Designer listed but disabled', () => {
+	it('offers exactly React’s Design commands, with Designer off outside of a viewer', () => {
 		const target = mountTab();
 		expect(topLevelButtons(target)).toStrictEqual([
 			'Browse Themes',
@@ -86,7 +86,6 @@ describe('designTab', () => {
 		]);
 		const designer = target.querySelector('[data-ribbon-control="design.designer.designIdeas"]')!;
 		expect(designer.hasAttribute('disabled')).toBe(true);
-		expect(designer.getAttribute('title')).toContain('not available');
 	});
 
 	it('leads Themes and Variants with inline galleries and lists Effects and Background Styles', () => {
