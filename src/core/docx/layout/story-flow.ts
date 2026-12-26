@@ -186,7 +186,7 @@ export function flowStory(
 				box.xPx -= geometry.marginLeftPx;
 				box.yPx -= topPx;
 			}
-			result.pages[index]!.floats = frame.floats;
+			result.pages.at(index)!.floats = frame.floats;
 		}
 		return placed;
 	};

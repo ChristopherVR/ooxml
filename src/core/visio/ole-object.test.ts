@@ -151,7 +151,9 @@ describe('embedded OLE objects', () => {
 		expect(object.image).toMatchObject({ mimeType: 'image/png', width: 2, height: 1 });
 		expect(decodePng(object.image!.bytes)!.width).toBe(object.image!.pixelWidth);
 		expect(codes(model)).toContain('ole-object-preview-pixels');
-		expect(codes(model).filter((code) => /^emf-|wmf/.test(code))).toEqual([]);
+		expect(codes(model).filter((code) => code.startsWith('emf-') || code.includes('wmf'))).toEqual(
+			[],
+		);
 		// The stored preview is untouched by an edit.
 		const edited = await editVsdx(source, [
 			{ type: 'move-shape', pageId: '0', shapeId: '1', x: 3, y: 3 },

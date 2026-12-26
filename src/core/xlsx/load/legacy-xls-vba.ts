@@ -110,7 +110,7 @@ export async function importLegacyWorkbookIdentity(
 		if (!names) return false;
 		await projectWorkbookVba(book, project.bytes, project.codeName);
 		book.codeName = project.codeName;
-		for (const [tab, name] of names.entries()) book.sheets[tab]!.codeName = name;
+		for (const [tab, name] of names.entries()) book.sheets.at(tab)!.codeName = name;
 		rememberProjectSheets(book);
 		if (!project.locked && canReplaceLegacyExcelProject(input)) book.legacyVbaCopy = true;
 		return true;

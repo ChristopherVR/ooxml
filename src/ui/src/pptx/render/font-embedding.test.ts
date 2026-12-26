@@ -100,7 +100,7 @@ describe('font embedding has exactly one setting', () => {
 		);
 		// `enableCustomFontUpload` is a different setting (loading a local face for
 		// rendering), so match embedding specifically.
-		expect(keys.filter((key) => /^embed.*font|font.*embed/iu.test(key))).toStrictEqual([]);
+		expect(keys.filter((key) => /^(?:embed.*font|.*font.*embed)/iu.test(key))).toStrictEqual([]);
 	});
 
 	it('leaves `embeddedFontSaveOptions` as the only thing a save reads it through', () => {

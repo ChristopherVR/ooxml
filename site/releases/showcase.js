@@ -207,7 +207,7 @@ for (const scene of document.querySelectorAll('.security-scene')) {
 		button.addEventListener('click', () => {
 			for (const [index, choice] of choices.entries()) {
 				choice.setAttribute('aria-pressed', String(index === i));
-				cases[index].hidden = index !== i;
+				cases.at(index).hidden = index !== i;
 			}
 		});
 }

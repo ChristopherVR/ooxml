@@ -141,7 +141,7 @@ export function measureColumns(
 	// grid with more columns than the rows. A zero preference keeps it out of the extra space in a
 	// wider table.
 	const dropped = ownCell.map((own, index) => !own && !covered[index]);
-	for (const [index, drop] of dropped.entries()) if (drop) columns[index]!.preferredPx = 0;
+	for (const [index, drop] of dropped.entries()) if (drop) columns.at(index)!.preferredPx = 0;
 	const preferred: PreferredSpan[] = applyRowGaps(
 		gaps.filter(({ start, span }) => !dropped.slice(start, start + span).every(Boolean)),
 		columns,

@@ -196,7 +196,7 @@ export function separateTables(workbook: Workbook, room?: TableRoom): Set<number
 	const others = workbook.sheets.flatMap(({ tables }) => tables.filter((item) => !known.has(item)));
 	const names = workbook.definedNames.map(({ name }) => name);
 	for (const [i, next] of distinct(others, taken, [...words, ...names]).entries())
-		if (!same(next, others[i]!)) changed.add(Object.assign(others[i]!, next));
+		if (!same(next, others.at(i)!)) changed.add(Object.assign(others.at(i)!, next));
 	return new Set(
 		workbook.sheets.flatMap(({ tables, pivotTables }, index) =>
 			[...tables, ...(pivotTables ?? [])].some((item) => changed.has(item)) ? [index] : [],

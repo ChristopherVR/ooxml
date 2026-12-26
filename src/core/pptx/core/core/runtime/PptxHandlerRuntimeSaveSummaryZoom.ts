@@ -46,7 +46,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			if (!sectionId) {
 				continue;
 			}
-			const object = target.rawXml ?? existing[index] ?? {};
+			const object = target.rawXml ?? existing.at(index) ?? {};
 			const properties = ensureXmlChildOrCreate(object, 'psuz:zmPr');
 			const tile = this.summaryTileElement(el, target, index);
 			const relationshipShape = {
@@ -151,7 +151,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const existing = this.ensureArray(group['p:pic']) as XmlObject[];
 		group['p:pic'] = targets.map((target, index) => {
 			const tile = this.summaryTileElement(el, target, index);
-			const picture = existing[index] ?? this.buildZoomFallbackPicture(tile, relationships[index]);
+			const picture =
+				existing.at(index) ?? this.buildZoomFallbackPicture(tile, relationships[index]);
 			this.applyZoomTransform(ensureXmlChildOrCreate(picture, 'p:spPr'), tile);
 			if (relationships[index]) {
 				const fill = ensureXmlChildOrCreate(picture, 'p:blipFill');

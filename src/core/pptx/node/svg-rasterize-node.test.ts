@@ -41,7 +41,10 @@ describe('the Node-only entry', () => {
 		const pptxRoot = path.resolve(__dirname, '..');
 		const offenders = (readdirSync(pptxRoot, { recursive: true }) as string[])
 			.map((file) => file.split(path.sep).join('/'))
-			.filter((file) => /\.ts$/.test(file) && !/(?:^|\/)__tests__\/|\.test\.ts$/.test(file))
+			.filter(
+				(file) =>
+					/\.ts$/.test(file) && !/(?:^|\/)__tests__\//.test(file) && !file.endsWith('.test.ts'),
+			)
 			.filter((file) => !file.startsWith('node/'))
 			.filter((file) =>
 				readFileSync(path.join(pptxRoot, file), 'utf8').includes('@napi-rs/canvas'),

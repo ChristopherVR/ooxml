@@ -291,7 +291,7 @@ export function createPdfExportDialogBody(
 			tagged.name(text.tagged);
 			minimum.name(text.minimumSize);
 			for (const [i, kind] of layouts.entries())
-				layoutOptions[i]!.textContent =
+				layoutOptions.at(i)!.textContent =
 					typeof kind === 'number' ? `${text.handouts} (${kind})` : text[kind];
 			radios.get('slides')!.text.textContent = text.slides;
 			for (const [id, entry] of radios)

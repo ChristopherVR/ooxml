@@ -80,7 +80,7 @@ it.each(['audio', 'video'] as const)(
 			return fields;
 		});
 		for (const [index, dimension] of (['width', 'height'] as const).entries()) {
-			const field = dimensions[index]!;
+			const field = dimensions.at(index)!;
 			field.value = '120';
 			field.dispatchEvent(new Event('change'));
 			expect(patch).toHaveBeenCalledWith(video.id, { [dimension]: 120 });
