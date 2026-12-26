@@ -49,8 +49,41 @@ function textBoxLines(value: unknown): DOMOutputSpec[] {
 	}
 }
 
-/** Inline picture atom: a placeholder span for unsupported drawings, an `<img>` for real pictures.
- * Actual `src` resolution from package media bytes happens in a node view (image-media.ts), not here. */
+/**
+ * Inline picture atom: a placeholder span for unsupported drawings, an `<img>` for real pictures.
+ * Actual `src` resolution from package media bytes happens in a node view (image-media.ts), not here.
+ *
+ * Its attributes are described here, where a published bundle leaves the text out:
+ *
+ * - `sourcePartName`: the part a picture was read with, once its image was changed.
+ * - `decorative`: marked decorative in the file: assistive technology skips it.
+ * - `hidden`: marked as not shown in the file (`wp:docPr/@hidden`).
+ * - `placement`: floating picture wrapping/position (`PicturePlacement`) as JSON; display
+ *   only.
+ * - `svgPartName`: SVG original shown instead of the PNG fallback in `partName`.
+ * - `effects`: the picture's effect list, border and outline shape (`pic:spPr`) as JSON;
+ *   drawn in its frame.
+ * - `textBoxText`: A text box's paragraphs as a JSON string array; shown read-only inside its
+ *   placeholder.
+ * - `textBoxEditable`: the text box is the simple editable form; `textBoxBorder` is its
+ *   outline.
+ * - `textBoxContent`: A shape's or text box's content (`TextBoxContent`) as JSON; drawn
+ *   read-only over its shape.
+ * - `diagram`: A SmartArt graphic (`DocxDiagram`) as JSON; shown read-only by the SmartArt
+ *   node view.
+ * - `chart`: A chart (`DocxChart`) as JSON; painted read-only from its cached values
+ *   (`chart-spec.ts`).
+ * - `payload`: the native GLB or embedded Office package paired with this preview.
+ * - `shape`: A drawing shape (`ShapeSpec`) as JSON; drawn as SVG by the shape node view.
+ * - `ink`: ink (`DocxInk`) as JSON; drawn as SVG and edited on the Draw tab.
+ * - `legacyInk`: legacy VML ink (`LegacyVmlInk`) as JSON; drawn read only, never edited.
+ * - `watermark`: A header watermark (`WatermarkSpec` or `PictureWatermarkSpec`) as JSON, kept
+ *   through edits.
+ * - `signatureLine`: A signature line (`SignatureLineSpec`) as JSON, kept through edits.
+ * - `webVideo`: An online video (`WebVideoSpec`) as JSON, kept through edits.
+ * - `linkedPicture`: A picture linked at a web address (`LinkedPicture`) as JSON, kept
+ *   through edits.
+ */
 export const imageNodeSpec: NodeSpec = {
 	group: 'inline',
 	inline: true,
@@ -62,7 +95,6 @@ export const imageNodeSpec: NodeSpec = {
 		relId: { default: '' },
 		partName: { default: '' },
 		contentType: { default: '' },
-		/** The part a picture was read with, once its image was changed. */
 		sourcePartName: { default: null },
 		widthPx: { default: 96 },
 		heightPx: { default: 96 },
@@ -70,18 +102,13 @@ export const imageNodeSpec: NodeSpec = {
 		title: { default: null },
 		drawingId: { default: null },
 		drawingName: { default: null },
-		/** Marked decorative in the file: assistive technology skips it. */
 		decorative: { default: null },
-		/** Marked as not shown in the file (`wp:docPr/@hidden`). */
 		hidden: { default: null },
 		anchored: { default: false },
-		/** Floating picture wrapping/position (`PicturePlacement`) as JSON; display only. */
 		placement: { default: null },
 		inlineEffectExtentPx: { default: null },
-		/** SVG original shown instead of the PNG fallback in `partName`. */
 		svgPartName: { default: null },
 		pictureFill: { default: null },
-		/** The picture's effect list, border and outline shape (`pic:spPr`) as JSON; drawn in its frame. */
 		effects: { default: null },
 		frameFill: { default: null },
 		outline: { default: null },
@@ -91,33 +118,20 @@ export const imageNodeSpec: NodeSpec = {
 		vmlPicture: { default: false },
 		transform: { default: null },
 		unsupported: { default: null },
-		/** A text box's paragraphs as a JSON string array; shown read-only inside its placeholder. */
 		textBoxText: { default: null },
-		/** The text box is the simple editable form; `textBoxBorder` is its outline. */
 		textBoxEditable: { default: null },
 		textBoxBorder: { default: null },
-		/** A shape's or text box's content (`TextBoxContent`) as JSON; drawn read-only over its shape. */
 		textBoxContent: { default: null },
-		/** A SmartArt graphic (`DocxDiagram`) as JSON; shown read-only by the SmartArt node view. */
 		diagram: { default: null },
-		/** A chart (`DocxChart`) as JSON; painted read-only from its cached values (`chart-spec.ts`). */
 		chart: { default: null },
-		/** The native GLB or embedded Office package paired with this preview. */
 		payload: { default: null },
-		/** A drawing shape (`ShapeSpec`) as JSON; drawn as SVG by the shape node view. */
 		shape: { default: null },
-		/** Ink (`DocxInk`) as JSON; drawn as SVG and edited on the Draw tab. */
 		ink: { default: null },
-		/** Legacy VML ink (`LegacyVmlInk`) as JSON; drawn read only, never edited. */
 		legacyInk: { default: null },
-		/** A header watermark (`WatermarkSpec` or `PictureWatermarkSpec`) as JSON, kept through edits. */
 		watermark: { default: null },
 		pictureWatermark: { default: null },
-		/** A signature line (`SignatureLineSpec`) as JSON, kept through edits. */
 		signatureLine: { default: null },
-		/** An online video (`WebVideoSpec`) as JSON, kept through edits. */
 		webVideo: { default: null },
-		/** A picture linked at a web address (`LinkedPicture`) as JSON, kept through edits. */
 		linkedPicture: { default: null },
 	},
 	parseDOM: [
