@@ -1,4 +1,6 @@
 import { readVisioEmbeddedObject } from '../../../visio/ole-object';
+import { convertMetafile } from 'emf-converter';
+import { emf, polygon16 } from '../../../visio/emf-admission.test-fixtures';
 import { parseVsdx } from '../../../visio/parser';
 import { fixture, relations, shape } from '../../../visio/test-fixtures';
 import type { SecurityCase } from '../case';
@@ -13,6 +15,8 @@ const drawing = (
 	bytes: Uint8Array,
 	rel = 'package',
 	mode = '',
+	/** An EMF saved as the object's preview. */
+	preview?: Uint8Array,
 ) =>
 	fixture({
 		pages: [
@@ -37,6 +41,12 @@ const drawing = (
 				),
 			);
 			if (!mode) zip.file(target, bytes);
+			if (!preview) return;
+			zip.file('visio/media/preview.emf', preview);
+			zip.file(
+				`visio/embeddings/_rels/${target.slice(17)}.rels`,
+				relations(`<Relationship Id="rId1" Type="${R}/image" Target="../media/preview.emf"/>`),
+			);
 		},
 	});
 
@@ -90,6 +100,32 @@ export const cases: readonly SecurityCase[] = [
 				'This object is stored for the program that created it; it is shown from its saved picture and kept as it is, but cannot be opened here.',
 			],
 		],
+	},
+	{
+		name: 'one figure of a preview cannot outlast the time a drawing has to open',
+		limits: { ms: 4000, heapMb: 128 },
+		run: async () => {
+			// The converter fills it in time that grows with the square of its crossing points.
+			let seed = 7;
+			const next = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % 100;
+			const tangle = Array.from({ length: 16_000 }, (): [number, number] => [next(), next()]);
+			const bytes = await drawing(
+				'visio/embeddings/oleObject1.bin',
+				'application/vnd.openxmlformats-officedocument.oleObject',
+				new Uint8Array([1, 2, 3, 4]),
+				'oleObject',
+				'',
+				emf([polygon16(tangle)]),
+			);
+			const metafileConverter = Object.assign(async () => null, {
+				toPng: async (data: Uint8Array, options: object) =>
+					(await convertMetafile(data, { ...options, format: 'png' }))?.data ?? null,
+			});
+			const model = await parseVsdx(bytes, { metafileConverter });
+			const shape = model.pages[0]?.shapes[0];
+			return [shape?.oleObject?.format, shape?.image ?? null];
+		},
+		expected: ['ole', null],
 	},
 	{
 		name: 'a linked OLE object is never loaded',

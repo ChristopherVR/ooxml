@@ -1,6 +1,7 @@
 import { isMetafilePicture, METAFILE_PICTURE_OPTIONS } from '../drawingml/metafile-picture';
 import { inspectRasterImageStructure, RASTER_IMAGE_LIMITS } from '../drawingml/raster-image';
 import type { VisioMetafileTreeConverter } from './convert-metafile';
+import { isCheapMetafile } from './metafile-cost';
 import type { VisioImage } from './model';
 import type { VisioPackage } from './package';
 
@@ -40,7 +41,7 @@ async function draw(
 		return undefined;
 	const bytes = await pkg.readBytes(part);
 	state.bytes += bytes.byteLength;
-	if (!isMetafilePicture(bytes)) return undefined;
+	if (!isMetafilePicture(bytes) || !isCheapMetafile(bytes)) return undefined;
 	const start = performance.now();
 	try {
 		const png = await toPng(Uint8Array.from(bytes), {
