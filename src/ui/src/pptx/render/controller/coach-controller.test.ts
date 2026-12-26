@@ -14,6 +14,8 @@ import type { RunningShow } from './live-show';
 let controller: CoachController | undefined;
 let sound: FakeSound;
 let show: RunningShow | undefined;
+/** The show is over and asks about its ink. */
+let isAsking = false;
 
 beforeEach(() => {
 	sound = fakeSound();
@@ -21,6 +23,8 @@ beforeEach(() => {
 afterEach(() => {
 	controller?.dispose();
 	controller = show = undefined;
+	isAsking = false;
+	vi.restoreAllMocks();
 	document.body.replaceChildren();
 	vi.unstubAllGlobals();
 });
@@ -34,6 +38,7 @@ function create(options: CoachHostOptions = {}, more: { slides?: PptxSlide[] } =
 			slideId: () => 'a',
 			changing: () => undefined,
 			end: () => (show = undefined),
+			isOver: () => isAsking,
 		};
 	});
 	controller = createCoachController({
@@ -148,6 +153,92 @@ it('lets go of the microphone when the viewer goes away during a rehearsal', asy
 	expect(sound.track.stop).toHaveBeenCalled();
 	await Promise.resolve();
 	expect(document.querySelector('pptx-ui-coach-report')).toBeNull();
+});
+
+/** From the command to the bar of the running rehearsal. */
+async function rehearse(options: CoachHostOptions = {}) {
+	const made = create(options);
+	made.controller.start();
+	const dialog = await find<PptxUiCoachStart>('pptx-ui-coach-start');
+	await isKnown(dialog);
+	send(dialog, 'coach-start');
+	const bar = await find<PptxUiCoachBar>('pptx-ui-coach-bar');
+	return { ...made, bar };
+}
+
+it('takes a break while the page is hidden, and goes on by itself', async () => {
+	const speech = fakeRecognition(true);
+	const { bar } = await rehearse();
+	expect(speech.made.at(-1)?.isOn).toBe(true);
+	const state = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+	document.dispatchEvent(new Event('visibilitychange'));
+	expect(sound.track.enabled).toBe(false);
+	expect(speech.made.at(-1)?.isOn).toBe(false);
+	expect(bar.view?.isPaused).toBe(true);
+
+	state.mockReturnValue('visible');
+	document.dispatchEvent(new Event('visibilitychange'));
+	expect(sound.track.enabled).toBe(true);
+	expect(speech.made.at(-1)?.isOn).toBe(true);
+
+	// A break of the speaker stays one.
+	send(bar, 'coach-pause');
+	state.mockReturnValue('hidden');
+	document.dispatchEvent(new Event('visibilitychange'));
+	state.mockReturnValue('visible');
+	document.dispatchEvent(new Event('visibilitychange'));
+	expect(bar.view?.isPaused).toBe(true);
+	expect(sound.track.enabled).toBe(false);
+});
+
+it('stops listening altogether when the microphone is unplugged', async () => {
+	const speech = fakeRecognition(true);
+	const { bar } = await rehearse();
+	sound.track.dispatchEvent(new Event('ended'));
+	expect(speech.made.at(-1)?.isOn).toBe(false);
+	expect(sound.isClosed()).toBe(true);
+	expect(bar.view).toMatchObject({ isPaused: true, canPause: false });
+	await vi.waitFor(() => expect(bar.view?.notice).toBe('No microphone was found.'));
+	send(bar, 'coach-stop');
+	await find('pptx-ui-coach-report');
+});
+
+it('lets go of the microphone when the show is over but still asks about its ink', async () => {
+	const { root } = await rehearse();
+	const question = root.appendChild(document.createElement('div'));
+	question.setAttribute('role', 'alertdialog');
+	question.setAttribute('aria-modal', 'true');
+	isAsking = true;
+	await vi.waitFor(() => expect(sound.track.stop).toHaveBeenCalled());
+	expect(document.querySelector('pptx-ui-coach-bar')).toBeNull();
+	question.remove();
+	show = undefined;
+	await find('pptx-ui-coach-report');
+});
+
+it('lets go of the microphone when the show cannot start', async () => {
+	const { controller, startShow } = create();
+	startShow.mockImplementation(() => {
+		throw new Error('No show');
+	});
+	controller.start();
+	const dialog = await find<PptxUiCoachStart>('pptx-ui-coach-start');
+	await isKnown(dialog);
+	send(dialog, 'coach-start');
+	await vi.waitFor(() => expect(dialog.isConnected).toBe(false));
+	expect(sound.track.stop).toHaveBeenCalled();
+	expect(document.querySelector('pptx-ui-coach-bar')).toBeNull();
+	const again = await find<PptxUiCoachStart>('pptx-ui-coach-start');
+	expect(again.view?.failure).toBe('noShow');
+});
+
+it('offers no provider that cannot listen, and takes no broken word lists', async () => {
+	const broken = { speech: { name: 'Own' }, fillers: [1], wording: [null], pace: 5 };
+	const { bar } = await rehearse(broken as unknown as CoachHostOptions);
+	expect(bar.view?.isPaused).toBe(false);
+	send(bar, 'coach-stop');
+	await find('pptx-ui-coach-report');
+	expect(sound.track.stop).toHaveBeenCalled();
 });
 
 it('does nothing when the host turned it off, or without slides', async () => {

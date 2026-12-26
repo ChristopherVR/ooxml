@@ -40,6 +40,8 @@ export interface UsePresentationViewportResult {
 	frameStyle: ComputedRef<CSSProperties>;
 	/** Open a popup without treating the resulting fullscreen bounce as End Show. */
 	openAudience: (open: () => boolean) => void;
+	/** Leave the full screen of this show, if it has one. */
+	exitFullscreen: () => void;
 }
 
 export function usePresentationViewport(
@@ -149,5 +151,5 @@ export function usePresentationViewport(
 		exitFullscreen();
 	});
 
-	return { scale, frameStyle, openAudience };
+	return { scale, frameStyle, openAudience, exitFullscreen };
 }

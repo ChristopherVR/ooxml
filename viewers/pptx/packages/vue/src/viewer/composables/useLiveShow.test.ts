@@ -16,6 +16,8 @@ const slide = (id: string, more: object = {}) =>
 it('goes along with its slide, without a transition or a word to the editor', async () => {
 	let show: RunningShow | undefined;
 	const end = vi.fn();
+	const close = vi.fn();
+	const isAsking = ref(false);
 	const slides = shallowRef([slide('a'), slide('b')]);
 	const onSlideChange = vi.fn();
 	const annotations = { currentStroke: ref(null as object | null), moveSlides: vi.fn() };
@@ -41,6 +43,8 @@ it('goes along with its slide, without a transition or a word to the editor', as
 			actions,
 			annotations,
 			session,
+			end: close,
+			isOver: () => isAsking.value,
 		} as unknown as UseLiveShowInput);
 		return made;
 	})!;
@@ -48,6 +52,12 @@ it('goes along with its slide, without a transition or a word to the editor', as
 	expect(show!.order!()).toEqual([1, 0]);
 	annotations.currentStroke.value = {};
 	expect(show!.isMoving!()).toBe(true);
+
+	show!.end!();
+	expect(close).toHaveBeenCalledOnce();
+	expect(show!.isOver!()).toBe(false);
+	isAsking.value = true;
+	expect(show!.isOver!()).toBe(true);
 
 	const before = slides.value;
 	const now = [slide('c'), slide('a'), slide('b')];

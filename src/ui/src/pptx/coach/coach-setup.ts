@@ -41,7 +41,7 @@ export function setUpRehearsal(
 	const view = root.ownerDocument.defaultView;
 	if (!view || signal.aborted) return Promise.resolve(undefined);
 	defineCoachStart(view.customElements);
-	const { speech } = options;
+	const speech = typeof options.speech?.listen === 'function' ? options.speech : undefined;
 	const languages = languagesFor(view, text.lang);
 	const dialog = root.ownerDocument.createElement('pptx-ui-coach-start') as PptxUiCoachStart;
 	const show = (change: Partial<CoachStartView>): void => {
@@ -67,9 +67,15 @@ export function setUpRehearsal(
 			providerName: provider?.name,
 			device: undefined,
 		});
-		const device =
-			options.allowsDeviceSpeech === false ? 'unavailable' : await deviceSpeech(language);
-		if (own === asked) show({ device });
+		if (options.allowsDeviceSpeech === false) return show({ device: 'unavailable' });
+		// The browser may be downloading it already, for another page for one.
+		const look = async (): Promise<void> => {
+			const device = await deviceSpeech(language);
+			if (own !== asked) return;
+			show({ device });
+			if (device === 'downloading') setTimeout(() => void look(), 2000);
+		};
+		await look();
 	};
 	const download = async (): Promise<void> => {
 		const own = asked;
@@ -97,6 +103,11 @@ export function setUpRehearsal(
 			}
 			if (typeof microphone === 'string') return show({ failure: microphone, isBusy: false });
 			ready = microphone;
+			microphone.onLost = () => {
+				microphone.stop();
+				ready = undefined;
+				show({ failure: 'noMicrophone', isReady: false });
+			};
 			// The question about the microphone may have taken longer than a click lets a page go to
 			// full screen: then a second one does.
 			if (view.navigator.userActivation?.isActive === false) {

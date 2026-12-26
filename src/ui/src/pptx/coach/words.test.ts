@@ -64,6 +64,15 @@ describe('recognition on the device', () => {
 		expect(speech.made[0]?.isOn).toBe(false);
 	});
 
+	it('counts a phrase once when the browser gives it twice', () => {
+		const speech = fakeRecognition(true);
+		const { heard } = listen('device');
+		speech.say('good morning');
+		speech.say('good morning');
+		speech.say('and welcome');
+		expect(heard.map(({ text }) => text)).toEqual(['good morning', 'and welcome']);
+	});
+
 	it('never starts in a browser that would send the sound', () => {
 		const speech = fakeRecognition(false);
 		const { onFailure } = listen('device');

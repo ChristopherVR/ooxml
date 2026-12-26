@@ -65,7 +65,13 @@ export async function rehearseWithCoach(
 			...(failure && { failure }),
 		});
 		if (!rehearsal) break;
-		const report = await runRehearsal(host, root, text, rehearsal, signal);
+		let report: CoachReport | undefined;
+		try {
+			report = await runRehearsal(host, root, text, rehearsal, signal);
+		} finally {
+			// Whatever went wrong, nobody goes on listening.
+			rehearsal.microphone.stop();
+		}
 		await questionsAnswered(root.ownerDocument, signal);
 		if (signal.aborted) return;
 		failure = report ? undefined : 'noShow';

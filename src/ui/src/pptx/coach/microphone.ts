@@ -16,7 +16,7 @@ export type MicrophoneFailure = 'denied' | 'noMicrophone' | 'unsupported';
 export interface Microphone extends SpeechSound {
 	/** Gives silence while the speaker takes a break. */
 	mute(isMuted: boolean): void;
-	/** Lets go of the microphone. */
+	/** Lets go of the microphone. Once is enough, more often does no harm. */
 	stop(): void;
 	/** Called when the microphone goes away by itself, unplugged for one. */
 	onLost: (() => void) | undefined;
@@ -57,6 +57,7 @@ function listenTo(stream: MediaStream, context: AudioContext, letGo: () => void)
 	const samples = new Float32Array(KEPT_SAMPLES);
 	const listeners = new Set<(samples: Float32Array) => void>();
 	let heardAt = context.currentTime;
+	let isStopped = false;
 	const timer = setInterval(() => {
 		const now = context.currentTime;
 		const count = Math.min(KEPT_SAMPLES, Math.round((now - heardAt) * sampleRate));
@@ -81,7 +82,8 @@ function listenTo(stream: MediaStream, context: AudioContext, letGo: () => void)
 			listeners.clear();
 			microphone.onLost = undefined;
 			letGo();
-			if (context.state !== 'closed') void context.close();
+			if (!isStopped) void context.close();
+			isStopped = true;
 		},
 	};
 	stream.getAudioTracks()[0]?.addEventListener('ended', () => {

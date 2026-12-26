@@ -276,6 +276,7 @@ export function useViewerBuildingBlocksState(
 		printHandlers,
 		propertyHandlers,
 		handleSetMode,
+		showKeepAnnotationsDialog,
 		handleEnterPresenterView,
 		handleEnterRehearsalMode,
 		autosaveStatus,
@@ -338,7 +339,7 @@ export function useViewerBuildingBlocksState(
 
 	// Route keyboard/end-of-show exits through the same keep/discard-ink dialog
 	// as the toolbar's exit button (see `usePresentationSetup.setExitModeHandler`).
-	setExitModeHandler(handleSetMode);
+	setExitModeHandler(handleSetMode, showKeepAnnotationsDialog);
 
 	const viewPreferencesSync = useViewPreferencesSync({
 		shownVersion,

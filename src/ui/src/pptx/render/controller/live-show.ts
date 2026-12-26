@@ -40,6 +40,8 @@ export interface RunningShow {
 	order?(): readonly number[];
 	/** Ends the show as its own End button does. */
 	end?(): void;
+	/** The show is over and only asks what becomes of its ink. */
+	isOver?(): boolean;
 	/** Something moves that is no CSS animation, or a stroke is being drawn. */
 	isMoving?(): boolean;
 	/**

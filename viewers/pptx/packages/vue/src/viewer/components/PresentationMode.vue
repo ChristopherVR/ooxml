@@ -314,7 +314,7 @@ const presenterSession = usePresenterSession({
  */
 const showChrome = slideShowChrome(presenterSession.isAudience);
 
-const { scale, frameStyle, openAudience } = usePresentationViewport({
+const { scale, frameStyle, openAudience, exitFullscreen } = usePresentationViewport({
 	canvasSize: () => props.canvasSize,
 	overlayRef,
 	isAudience: presenterSession.isAudience,
@@ -326,6 +326,8 @@ const annotations = usePresentationAnnotations({
 	isActive: () => true,
 	activeSlideIndex: nav.currentIndex,
 });
+/** Whether the keep-or-discard-annotations prompt is showing (set on exit). */
+const showKeepPrompt = ref(false);
 useLiveShow({
 	live: presenterSessionHost.live,
 	overlayRef,
@@ -335,9 +337,8 @@ useLiveShow({
 	annotations,
 	session: presenterSession,
 	end: close,
+	isOver: () => showKeepPrompt.value,
 });
-/** Whether the keep-or-discard-annotations prompt is showing (set on exit). */
-const showKeepPrompt = ref(false);
 /** Total stroke count across all slides, for the prompt copy. */
 const annotationCount = computed(() => {
 	let total = 0;
@@ -364,6 +365,8 @@ function close(): void {
 	}
 	if (annotations.hasAnyAnnotations.value && props.promptKeepInkAnnotations) {
 		showKeepPrompt.value = true;
+		// A full screen shows the slide only, not the question.
+		exitFullscreen();
 		return;
 	}
 	emit('close');
@@ -778,7 +781,10 @@ useTouchGestures({
 			data-pptx-scope
 			:data-office-language="locale"
 			v-bind="showChrome.rootAttributes"
-			:class="[showChrome.rootClass, { 'pptx-vue-reduced-motion': reducedMotion }]"
+			:class="[
+				showChrome.rootClass,
+				{ 'pptx-vue-reduced-motion': reducedMotion, 'is-asking': showKeepPrompt },
+			]"
 			@click="onOverlayClick"
 			@contextmenu="onOverlayContextMenu"
 			data-pptx-touch-press="menu"
@@ -1037,6 +1043,11 @@ useTouchGestures({
 .pptx-vue-presentation-frame {
 	position: relative;
 	overflow: hidden;
+}
+
+/* The question about the ink is a dialog of the page, so the show goes below the dialogs. */
+.pptx-vue-presentation.is-asking {
+	z-index: 999;
 }
 
 /* Offset, stacking order and fade come from `toolbarSlotStyle` (the shared

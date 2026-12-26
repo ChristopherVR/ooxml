@@ -66,7 +66,10 @@ export interface ViewerBuildingBlocksCore {
 	annotations: UsePresentationAnnotationsResult;
 	actionSoundHandlerRef: React.MutableRefObject<PptxHandler | null>;
 	/** See `usePresentationSetup`'s `setExitModeHandler`. */
-	setExitModeHandler: (handler: ((nextMode: ViewerMode) => void) | null) => void;
+	setExitModeHandler: (
+		handler: ((nextMode: ViewerMode) => void) | null,
+		isAskingAboutInk?: boolean,
+	) => void;
 	masterPseudoSlide: PptxSlide | undefined;
 	gridSpacingPx: number;
 	/** Slides grouped by section, as the slides pane lists them. */

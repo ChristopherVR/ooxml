@@ -1763,7 +1763,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 		// Route keyboard/end-of-show exits (Escape, the timed advance past the
 		// last slide) through the same keep/discard-ink-annotations dialog as the
 		// toolbar's exit button, rather than the two paths silently diverging.
-		setExitModeHandler(handleSetMode);
+		setExitModeHandler(handleSetMode, showKeepAnnotationsDialog);
 
 		// ── Layout switching (Home > Layout) ────────────────────────
 		// Backs the Layout dropdown's entries, which re-map the active slide onto

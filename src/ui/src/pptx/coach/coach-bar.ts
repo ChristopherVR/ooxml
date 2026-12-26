@@ -8,6 +8,8 @@ import type { CoachText } from './coach-text';
 export interface CoachBarView {
 	text: CoachText;
 	isPaused: boolean;
+	/** False once the microphone is gone: then there is nothing to pause or to go on with. */
+	canPause: boolean;
 	/** What went wrong, or who else hears the voice. */
 	notice: string | undefined;
 	tip: string | undefined;
@@ -44,7 +46,7 @@ export class PptxUiCoachBar extends OfficeElement {
 	protected override render() {
 		const { view } = this;
 		if (!view) return nothing;
-		const { text, isPaused, notice, tip } = view;
+		const { text, isPaused, canPause, notice, tip } = view;
 		return html`<div
 			class=${isPaused ? 'card paused' : 'card'}
 			role="group"
@@ -53,9 +55,13 @@ export class PptxUiCoachBar extends OfficeElement {
 		>
 			<div class="row">
 				<p class="status" role="status">${text.t(isPaused ? 'paused' : 'listening')}</p>
-				<button type="button" @click=${() => this.fire('coach-pause', undefined)}
-					>${text.t(isPaused ? 'resume' : 'pause')}</button
-				>
+				${
+					canPause
+						? html`<button type="button" @click=${() => this.fire('coach-pause', undefined)}
+								>${text.t(isPaused ? 'resume' : 'pause')}</button
+							>`
+						: nothing
+				}
 				<button type="button" @click=${() => this.fire('coach-stop', undefined)}
 					>${text.t('stop')}</button
 				>

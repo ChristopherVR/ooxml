@@ -20,7 +20,11 @@ const probe = (page: Page) =>
 	page.evaluate(() => {
 		const { streams, starts } = (window as unknown as { coachProbe: CoachProbe }).coachProbe;
 		const live = streams.flatMap((stream) => stream.getTracks());
-		return { live: live.filter(({ readyState }) => readyState === 'live').length, starts };
+		return {
+			live: live.filter(({ readyState }) => readyState === 'live').length,
+			isHeard: live.some(({ readyState, enabled }) => readyState === 'live' && enabled),
+			starts,
+		};
 	});
 
 /** A voice, or a refusal, and speech recognition as `speech` says. */
@@ -103,7 +107,7 @@ test.describe('Rehearse with Coach', () => {
 		page.on('request', (request) => requests.push(request.url()));
 		await command(page).click();
 		await expect(start(page)).toContainText('never records');
-		await expect(start(page)).toContainText('cannot recognize this language on the device');
+		await expect(start(page)).toContainText('cannot be recognized on the device');
 		expect((await probe(page)).live).toBe(0);
 		await startRehearsal(page);
 		expect((await probe(page)).live).toBe(1);
@@ -157,6 +161,52 @@ test.describe('Rehearse with Coach', () => {
 		await expect(report(page)).toBeVisible();
 		await report(page).getByRole('button', { name: 'Rehearse again' }).click();
 		await expect(start(page)).toBeVisible();
+	});
+
+	test('takes a break while its tab is hidden', async ({ page }) => {
+		await fake(page, { speech: 'device' });
+		await open(page);
+		await command(page).click();
+		await expect(start(page)).toContainText('Words are recognized on this device');
+		await startRehearsal(page);
+		const setHidden = (isHidden: boolean) =>
+			page.evaluate((value) => {
+				Object.defineProperty(document, 'visibilityState', {
+					configurable: true,
+					get: () => (value ? 'hidden' : 'visible'),
+				});
+				document.dispatchEvent(new Event('visibilitychange'));
+			}, isHidden);
+		await setHidden(true);
+		await expect(bar(page).getByRole('status')).toHaveText('Paused');
+		expect((await probe(page)).isHeard).toBe(false);
+		await setHidden(false);
+		await expect(bar(page).getByRole('status')).toHaveText('Listening...');
+		expect((await probe(page)).isHeard).toBe(true);
+		expect((await probe(page)).starts.every(({ isLocal }) => isLocal === true)).toBe(true);
+		await page.keyboard.press('Escape');
+		await expect(report(page)).toBeVisible();
+	});
+
+	test('stops listening before the question about ink, and reports after it', async ({ page }) => {
+		await fake(page, {});
+		await open(page);
+		await command(page).click();
+		await startRehearsal(page);
+		await page.keyboard.press('Control+p');
+		await page.mouse.move(500, 400);
+		await page.mouse.down();
+		await page.mouse.move(600, 440, { steps: 5 });
+		await page.mouse.move(700, 420, { steps: 5 });
+		await page.mouse.up();
+		await bar(page).getByRole('button', { name: 'Stop and show the report' }).click();
+		const discard = page.getByRole('button', { name: /^Discard/u });
+		await expect(discard).toBeVisible();
+		await expect(bar(page)).toHaveCount(0);
+		await expect.poll(async () => (await probe(page)).live).toBe(0);
+		await expect(report(page)).toHaveCount(0);
+		await discard.click();
+		await expect(report(page)).toBeVisible();
 	});
 
 	test('never uses online recognition by itself', async ({ page }) => {

@@ -19,6 +19,8 @@ export interface UseLiveShowInput {
 	annotations: UsePresentationAnnotationsResult;
 	session: ReturnType<typeof usePresenterSession>;
 	end: () => void;
+	/** The show is over and only asks what becomes of its ink. */
+	isOver: () => boolean;
 }
 
 /** Keep Slides Updated: tells the live changes of the presentation about this slide show. */
@@ -31,12 +33,14 @@ export function useLiveShow({
 	annotations,
 	session,
 	end: endShow,
+	isOver,
 }: UseLiveShowInput): void {
 	const end = live?.startShow({
 		stage: () => overlayRef.value,
 		slideId: () => (nav.showEndScreen.value ? undefined : nav.activeSlide.value?.id),
 		order: () => showOrder.indexes.value,
 		end: endShow,
+		isOver,
 		isMoving: () => nav.transitionState.value !== null || annotations.currentStroke.value !== null,
 		changing(change) {
 			const { before, now, slideAt, place } = change;

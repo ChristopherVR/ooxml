@@ -50,6 +50,7 @@ it('gives the samples since the last block, silence while muted, and lets go', a
 	expect(blocks).toHaveLength(1);
 	expect(sound.track.stop).toHaveBeenCalled();
 	expect(sound.isClosed()).toBe(true);
+	expect(() => microphone.stop()).not.toThrow();
 });
 
 it('tells when the microphone was unplugged', async () => {

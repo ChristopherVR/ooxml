@@ -40,6 +40,8 @@ function setup() {
 		containerRef: { current: null },
 		presentation,
 		annotations,
+		endShow: vi.fn(),
+		isOver: () => false,
 	} as unknown as UseLiveShowInput;
 	const hook = renderHook(useLiveShow, input);
 	mounted.push(hook.unmount);
@@ -63,6 +65,17 @@ it('runs for as long as the show does and names the slide on screen', () => {
 	expect(started).toHaveLength(1);
 	update({ isPresenting: false });
 	expect(end).toHaveBeenCalledOnce();
+});
+
+it('can be ended, and tells when it only asks about its ink', () => {
+	const { update, started, input } = setup();
+	update({ isPresenting: true });
+	started[0]!.end!();
+	expect(input.endShow).toHaveBeenCalledOnce();
+	expect(started[0]!.isOver!()).toBe(false);
+	update({ isOver: () => true });
+	expect(started[0]!.isOver!()).toBe(true);
+	expect(started).toHaveLength(1);
 });
 
 it.each([

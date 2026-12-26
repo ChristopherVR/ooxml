@@ -122,6 +122,8 @@ export function listenForCaptions(options: CaptionListenerOptions): () => void {
 	let startedAt = Date.now();
 	let pauseMs = 0;
 	let timer: ReturnType<typeof setTimeout> | undefined;
+	/** The finished parts of this session, by index: some browsers give one twice. */
+	let finished: string[] = [];
 
 	const stop = (): void => {
 		if (!isListening) {
@@ -162,6 +164,7 @@ export function listenForCaptions(options: CaptionListenerOptions): () => void {
 	};
 	const start = (): void => {
 		startedAt = Date.now();
+		finished = [];
 		try {
 			recognition.start();
 		} catch {
@@ -180,8 +183,10 @@ export function listenForCaptions(options: CaptionListenerOptions): () => void {
 		}
 		for (let at = event.resultIndex; options.onPhrase && at < event.results.length; at++) {
 			const result = event.results[at];
-			if (isListening && result?.isFinal && result[0]) {
-				options.onPhrase(result[0].transcript);
+			const text = result?.isFinal ? result[0]?.transcript : undefined;
+			if (isListening && text !== undefined && finished[at] !== text) {
+				finished[at] = text;
+				options.onPhrase(text);
 			}
 		}
 	};

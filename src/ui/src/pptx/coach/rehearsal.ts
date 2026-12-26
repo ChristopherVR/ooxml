@@ -37,6 +37,7 @@ export function runRehearsal(
 	{ language, showsTips, source, provider, microphone }: Rehearsal,
 	signal: AbortSignal,
 ): Promise<CoachReport | undefined> {
+	if (signal.aborted) return Promise.resolve(undefined);
 	const page = root.ownerDocument;
 	const slides = host.slides();
 	const places = new Map(slides.map(({ id }, index) => [id, index]));
@@ -60,7 +61,7 @@ export function runRehearsal(
 		);
 		if (!isSame) bar.view = { ...before, ...change };
 	};
-	bar.view = { text, isPaused: false, notice: undefined, tip: undefined };
+	bar.view = { text, isPaused: false, canPause: true, notice: undefined, tip: undefined };
 
 	/** Time without the breaks; it stands still until the show is there. */
 	let past = 0;
@@ -71,6 +72,9 @@ export function runRehearsal(
 	let hasLostWords = source === 'none';
 	let failure: string | undefined;
 	let tipUntil = 0;
+	/** The speaker takes a break. */
+	let takesBreak = false;
+	let hasMicrophone = true;
 
 	const listen = (): void => {
 		since = performance.now();
@@ -96,12 +100,20 @@ export function runRehearsal(
 		stopWords?.();
 		stopSound = stopWords = undefined;
 	};
+	/**
+	 * Listens unless there is a reason not to. A hidden page is one: nobody sees there that it
+	 * listens, and its slow timers would lose most of the sound.
+	 */
+	const update = (): void => {
+		const listens = hasMicrophone && !takesBreak && page.visibilityState !== 'hidden';
+		if (hasMicrophone) microphone.mute(!listens);
+		if (listens && since === undefined) listen();
+		else if (!listens && since !== undefined) rest();
+		show({ isPaused: !listens, canPause: hasMicrophone, ...(!listens && { tip: undefined }) });
+	};
 	const pause = (): void => {
-		const isPaused = since !== undefined;
-		microphone.mute(isPaused);
-		if (isPaused) rest();
-		else listen();
-		show({ isPaused, ...(isPaused && { tip: undefined }) });
+		takesBreak = !takesBreak;
+		update();
 	};
 	const mount = (): void => {
 		const place = page.fullscreenElement ?? page.body;
@@ -114,7 +126,10 @@ export function runRehearsal(
 	};
 	const look = (): void => {
 		mount();
-		const index = places.get(host.live.runningShow()?.slideId() ?? '');
+		const id = host.live.runningShow()?.slideId();
+		// A slide that Keep Slides Updated brought in counts, but has no text to compare with.
+		if (id !== undefined && !places.has(id)) places.set(id, slides.length + places.size);
+		const index = id === undefined ? undefined : places.get(id);
 		if (index !== undefined) coach.showSlide(index);
 		show({ notice: areCaptionsListening() ? text.t('captionsOn') : failure });
 		if (since === undefined) return;
@@ -132,6 +147,7 @@ export function runRehearsal(
 		const end = (report?: CoachReport): void => {
 			clearInterval(timer);
 			signal.removeEventListener('abort', abort);
+			page.removeEventListener('visibilitychange', update);
 			rest();
 			bar.remove();
 			microphone.stop();
@@ -139,10 +155,12 @@ export function runRehearsal(
 		};
 		const abort = (): void => end();
 		const timer = setInterval(() => {
-			const isRunning = host.live.runningShow() !== undefined;
+			const running = host.live.runningShow();
+			const isRunning = running !== undefined && !running.isOver?.() && root.isConnected;
 			if (isRunning && !hasStarted) {
 				hasStarted = true;
-				listen();
+				page.addEventListener('visibilitychange', update);
+				update();
 			}
 			if (isRunning) look();
 			else if (hasStarted) {
@@ -152,10 +170,18 @@ export function runRehearsal(
 		}, LOOK_MS);
 		microphone.onLost = () => {
 			failure = text.t('noMicrophone');
+			hasMicrophone = false;
+			if (hasStarted) update();
+			microphone.stop();
 		};
 		bar.addEventListener('coach-pause', pause);
 		bar.addEventListener('coach-stop', () => host.live.runningShow()?.end?.());
 		signal.addEventListener('abort', abort);
-		host.startShow();
+		try {
+			host.startShow();
+		} catch {
+			// The dialog comes back and says that the show did not start.
+			end();
+		}
 	});
 }

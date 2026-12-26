@@ -17,6 +17,8 @@ export interface UseLiveShowInput {
 	presentation: UsePresentationModeResult;
 	annotations: UsePresentationAnnotationsResult;
 	endShow: () => void;
+	/** The show is over and only asks what becomes of its ink. */
+	isOver: () => boolean;
 }
 
 /** Keep Slides Updated: tells the live changes of the presentation about the running slide show. */
@@ -43,6 +45,7 @@ export function useLiveShow(input: UseLiveShowInput): void {
 			},
 			order: () => latest.current.visibleSlideIndexes,
 			end: () => latest.current.endShow(),
+			isOver: () => latest.current.isOver(),
 			isMoving: () =>
 				latest.current.presentation.transitionOverlay !== null ||
 				latest.current.annotations.currentStroke !== null,

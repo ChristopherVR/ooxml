@@ -121,7 +121,10 @@ export interface PresentationSetupResult {
 	 * call on every render (a plain ref write); the handler is only read
 	 * later, from the async keyboard/timer callbacks below.
 	 */
-	setExitModeHandler: (handler: ((nextMode: ViewerMode) => void) | null) => void;
+	setExitModeHandler: (
+		handler: ((nextMode: ViewerMode) => void) | null,
+		isAskingAboutInk?: boolean,
+	) => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -169,6 +172,7 @@ export function usePresentationSetup(input: UsePresentationSetupInput): Presenta
 	// keyboard/end-of-show exits through the same annotation-prompt dialog as
 	// its own toolbar exit handler.
 	const exitModeHandlerRef = useRef<((nextMode: ViewerMode) => void) | null>(null);
+	const isAskingAboutInkRef = useRef(false);
 
 	const annotations = usePresentationAnnotations({
 		isActive: mode === 'present',
@@ -261,14 +265,16 @@ export function usePresentationSetup(input: UsePresentationSetupInput): Presenta
 		presentation,
 		annotations,
 		endShow: () => leaveFor('edit'),
+		isOver: () => isAskingAboutInkRef.current,
 	});
 
 	return {
 		presentation,
 		annotations,
 		actionSoundHandlerRef,
-		setExitModeHandler: (handler) => {
+		setExitModeHandler: (handler, isAskingAboutInk = false) => {
 			exitModeHandlerRef.current = handler;
+			isAskingAboutInkRef.current = isAskingAboutInk;
 		},
 	};
 }

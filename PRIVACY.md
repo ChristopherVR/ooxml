@@ -230,7 +230,8 @@ ribbon command (`slideShow.captions.subtitles`) leaves the box in Set Up Slide S
 ### Rehearse with Coach
 
 Slide Show > Rehearse with Coach asks for the microphone only after the person chose Start rehearsing
-in its first dialog, and lets go of it when the show ends, or when the viewer goes away. **The sound is
+in its first dialog, and lets go of it when the show ends (before the question about ink on the
+slides), when the microphone is unplugged, or when the viewer goes away. **The sound is
 measured on the device, a tenth of a second at a time, and is then gone.** The viewer records nothing
 and sends nothing. During the rehearsal it keeps numbers (level, pitch, pauses, times) and the words it
 counts; the report shows numbers and single words, never what was said in full. The report is
@@ -248,10 +249,11 @@ Words are recognised only in one of these ways, and when one fails no other take
   ticked it; that tick is remembered until the page is closed.
 - **By the browser's online service**, only when the host sets `allowsOnlineSpeech: true`. The
   dialog then says that the voice goes to the maker of the browser, and the box is empty before every
-  rehearsal. The OOXML Office suite, the desktop app and the demos do not set it.
+  rehearsal. The OOXML Office suite, the desktop app and the demos do not set it, and no link to
+  the public demos can.
 
 Otherwise the report has only what the sound tells. A break in the rehearsal turns the microphone's
-sound off. Live captions keep their own rule (above): turned on during a rehearsal, they take over
+sound off and ends the recognition; so does a tab that is hidden, until it is shown again. Live captions keep their own rule (above): turned on during a rehearsal, they take over
 the recognition, and the coach then says that they may send the voice away.
 
 `coach: { enabled: false }` removes the command. `allowsDeviceSpeech: false` leaves out the
