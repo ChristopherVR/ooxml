@@ -1,11 +1,18 @@
 import { PptxHandler } from 'ooxml-core/pptx';
 import type { PptxElement, PptxSlide } from 'ooxml-core/pptx';
 import { describe, expect, it, vi } from 'vitest';
+import * as Y from 'yjs';
 
 import {
 	buildTwoThemesDeck,
 	TWO_THEMES,
 } from '../../../../core/pptx/__tests__/helpers/two-themes-deck';
+import {
+	createRoomBaseline,
+	LOCAL_SYNC_ORIGIN,
+	reconcileSlidesInYDoc,
+} from './collaboration-reconcile';
+import { observeYDocSlides, readSlidesFromYDoc } from './collaboration-sync';
 import { partitionTemplateElements } from './template-editing';
 import { applyThemeByPath } from './theme-by-path';
 import type { ThemeByPathHandler } from './theme-by-path';
@@ -223,6 +230,149 @@ describe('applyThemeByPath', () => {
 		const change = await switched;
 		expect(change!.slides[0]!.notes).toBe('theirs');
 		expect(fillOf(change!.slides[0]?.elements, shapeName)).toBe(theme2.colors.accent1);
+	});
+
+	it('preserves a remote collaborator Yjs room edit that arrives while the theme part loads', async () => {
+		const deck = await open();
+		const factories = {
+			createMap: () => new Y.Map(),
+			createArray: () => new Y.Array(),
+			createText: () => new Y.Text(),
+		};
+		const seedDoc = new Y.Doc();
+		seedDoc.clientID = 1;
+		reconcileSlidesInYDoc(deck.slides, seedDoc, factories);
+		const seed = Y.encodeStateAsUpdate(seedDoc);
+
+		const joinPeer = (clientID: number) => {
+			const doc = new Y.Doc();
+			doc.clientID = clientID;
+			Y.applyUpdate(doc, seed, 'remote');
+			const baseline = createRoomBaseline();
+			let shown = readSlidesFromYDoc(doc);
+			baseline.adopt(shown);
+			observeYDocSlides(doc, (_events, transaction) => {
+				if (transaction?.origin !== LOCAL_SYNC_ORIGIN) {
+					shown = baseline.adopt(readSlidesFromYDoc(doc))(shown);
+				}
+			});
+			return {
+				doc,
+				shown: () => shown,
+				setShown(next: PptxSlide[]) {
+					shown = next;
+				},
+				publish() {
+					baseline.publish(shown, () => reconcileSlidesInYDoc(shown, doc, factories));
+				},
+			};
+		};
+
+		const author = joinPeer(10);
+		const collaborator = joinPeer(11);
+
+		let releasePartLoad!: () => void;
+		const partLoadGate = new Promise<void>((resolve) => {
+			releasePartLoad = resolve;
+		});
+		let partLoadStarted!: () => void;
+		const partLoadInFlight = new Promise<void>((resolve) => {
+			partLoadStarted = resolve;
+		});
+		let gatedOnce = false;
+		const originalGetThemePartSchemes = deck.handler.getThemePartSchemes.bind(deck.handler);
+		const getSchemesSpy = vi
+			.spyOn(deck.handler, 'getThemePartSchemes')
+			.mockImplementation(async (path: string) => {
+				if (!gatedOnce) {
+					gatedOnce = true;
+					partLoadStarted();
+					await partLoadGate;
+				}
+				return originalGetThemePartSchemes(path);
+			});
+
+		try {
+			const switched = applyThemeByPath(deck.handler, {
+				...deck,
+				themePath: theme2.path,
+				applyToAllMasters: true,
+				get slides() {
+					return author.shown();
+				},
+			});
+
+			// Wait until the theme part read is in flight.
+			await partLoadInFlight;
+
+			// Remote collaborator edits slide 0 in their Y.Doc and syncs into the room.
+			const peerNote = 'collaborator note added during theme load';
+			const peerShapeId = 'peer-added-shape';
+			collaborator.setShown(
+				collaborator.shown().map((slide, index) =>
+					index === 0
+						? {
+								...slide,
+								notes: peerNote,
+								elements: [
+									...slide.elements,
+									{
+										id: peerShapeId,
+										type: 'shape',
+										x: 40,
+										y: 40,
+										width: 120,
+										height: 60,
+										text: 'Peer callout',
+									} as PptxElement,
+								],
+							}
+						: slide,
+				),
+			);
+			collaborator.publish();
+			Y.applyUpdate(author.doc, Y.encodeStateAsUpdate(collaborator.doc), 'remote');
+
+			// Author has adopted the collaborator's edit before the theme part finishes loading.
+			expect(author.shown()[0]?.notes).toBe(peerNote);
+			expect(author.shown()[0]?.elements.some((el) => el.id === peerShapeId)).toBe(true);
+
+			// Theme part finishes loading; applyThemeByPath reads author.shown() and re-themes it.
+			releasePartLoad();
+			const change = await switched;
+			expect(change).toBeDefined();
+
+			// Resulting slides keep the remote edit AND apply the new theme.
+			expect(change!.slides[0]?.notes).toBe(peerNote);
+			expect(change!.slides[0]?.elements.some((el) => el.id === peerShapeId)).toBe(true);
+			expect(fillOf(change!.slides[0]?.elements, shapeName)).toBe(theme2.colors.accent1);
+			expect(headingFace(change!.slides[0])).toBe(theme2.major);
+			expect(fillOf(change!.slides[1]?.elements, shapeName)).toBe(theme2.colors.accent1);
+			expect(headingFace(change!.slides[1])).toBe(theme2.major);
+
+			// Author commits the themed slides to the Yjs room and syncs with the collaborator.
+			author.setShown(change!.slides);
+			author.publish();
+			Y.applyUpdate(collaborator.doc, Y.encodeStateAsUpdate(author.doc), 'remote');
+			Y.applyUpdate(author.doc, Y.encodeStateAsUpdate(collaborator.doc), 'remote');
+
+			const authorRoomSlides = readSlidesFromYDoc(author.doc);
+			const collaboratorRoomSlides = readSlidesFromYDoc(collaborator.doc);
+			expect(authorRoomSlides).toStrictEqual(collaboratorRoomSlides);
+			for (const roomSlides of [authorRoomSlides, collaboratorRoomSlides]) {
+				expect(roomSlides[0]?.notes).toBe(peerNote);
+				expect(roomSlides[0]?.elements.some((el) => el.id === peerShapeId)).toBe(true);
+				expect(fillOf(roomSlides[0]?.elements, shapeName)).toBe(theme2.colors.accent1);
+				expect(headingFace(roomSlides[0])).toBe(theme2.major);
+				expect(fillOf(roomSlides[1]?.elements, shapeName)).toBe(theme2.colors.accent1);
+				expect(headingFace(roomSlides[1])).toBe(theme2.major);
+			}
+		} finally {
+			getSchemesSpy.mockRestore();
+			author.doc.destroy();
+			collaborator.doc.destroy();
+			seedDoc.destroy();
+		}
 	});
 
 	describe('Undo of a switch', () => {
