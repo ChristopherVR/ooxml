@@ -45,30 +45,16 @@ import {
 	writeMasterPartBackground,
 } from './master-part-background-cache';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveDataSerialization';
-import { applySmartArtColorTransform } from './smartart-colors-builder';
 import { buildFabricatedDrawingXml } from './smartart-fabrication-drawing';
-import { withoutDeletedDiagramNodes } from '../../../../diagram/write/remove-points';
 import { bindSmartArtDrawingShapes } from './smartart-shape-binding';
-import {
-	restoreSmartArtTransitions,
-	synthesizeNewSmartArtStructuralPoints,
-} from './smartart-node-synthesis';
-import { applySmartArtQuickStyle } from './smartart-quick-style-builder';
-import { applySmartArtChrome } from './smartart-save-chrome';
 import { applySmartArtNodeCoherent3DOff } from './smartart-style-xml';
-import {
-	applySmartArtDefinitionIdentity,
-	smartArtDefinitionPartXml,
-} from './smartart-save-definitions';
 import { applySmartArtLayoutIdentity, resolveSmartArtSaveLayout } from './smartart-save-geometry';
-import { mergeSmartArtConnectionXml } from './smartart-connection-merge';
 import { mergeSmartArtPointXml } from './smartart-xml-builders';
 import { withOrderedTableParagraphs } from './table-paragraph-save-order';
 import {
 	buildGeneratedDiagramCache,
 	withDiagramDrawingRelationship,
 } from '../../../../diagram/write/cache';
-import { writeDiagramDirection } from '../../../../diagram/write/direction';
 import {
 	withDiagramPictureSources,
 	diagramPictureRelationships,
@@ -107,6 +93,15 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (!this.pendingSmartArtUpdates || this.pendingSmartArtUpdates.length === 0) {
 			return;
 		}
+		const {
+			applySmartArtChrome,
+			applySmartArtDefinitionIdentity,
+			mergeSmartArtConnectionXml,
+			restoreSmartArtTransitions,
+			synthesizeNewSmartArtStructuralPoints,
+			withoutDeletedDiagramNodes,
+			writeDiagramDirection,
+		} = await import('./smartart-save-merge');
 
 		for (const { element, slidePath: capturedSlidePath } of this.pendingSmartArtUpdates) {
 			const smartArtData = element.smartArtData;
@@ -421,6 +416,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (!smartArtData?.colorsRelId || !transform) {
 			return;
 		}
+		const { applySmartArtColorTransform } = await import('./smartart-save-merge');
 		await this.mergeSmartArtDiagramPart(
 			slidePath,
 			smartArtData.colorsRelId,
@@ -454,6 +450,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (!smartArtData?.quickStyleDirty || !smartArtData.styleRelId || !quickStyle) {
 			return;
 		}
+		const { applySmartArtQuickStyle } = await import('./smartart-save-merge');
 		await this.mergeSmartArtDiagramPart(
 			slidePath,
 			smartArtData.styleRelId,
@@ -479,6 +476,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const target = this.slideRelsMap.get(slidePath)?.get(relId);
 		const path = target && this.resolveImagePath(slidePath, target);
 		if (path && (await this.isDiagramPart(path, root))) {
+			const { smartArtDefinitionPartXml } = await import('./smartart-save-merge');
 			this.zip.file(path, smartArtDefinitionPartXml(xml));
 		}
 	}
