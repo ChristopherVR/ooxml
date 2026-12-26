@@ -463,6 +463,13 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `src/core/text/truetype/cff-outline.test.ts`,
       `src/core/pdf/write/pdf-opentype-exports.test.ts`.
 
+- [x] **P2** VBA debugger Worker protocol and `VbaRunner` wire `vba-interpreter`'s `onPause`
+      `DebugInspector` (`inspectVariables`, `assignPaused`, and live paused `evaluate` for module
+      variables, objects, arrays, UDTs and expressions, with strict depth/count/length wire bounds;
+      `src/core/vba/run/debug.ts`, `protocol.ts`, `validate.ts`, `runner.ts`, `worker/session.ts`).
+      Editor UI for expanding and editing values remains open. Evidence:
+      `src/core/vba/run/inspect.test.ts`.
+
 ### Screen capture and slide creation
 
 - [x] Word, Excel and PowerPoint insert a screenshot from the browser's shared-surface picker.
@@ -4904,6 +4911,22 @@ An item here works within the scope it describes. It is not a claim of Office pa
       against the room's file budget (`src/core/pptx/editor/render/collaboration-assets.ts`,
       `collaboration-sync.ts`, `collaboration-reconcile.ts`). Evidence:
       `src/core/pptx/editor/render/collaboration-media.test.ts`.
+
+- [x] **P3** Layout and master shapes (not just tables) receive their own markup copy before
+      mutation during save, so undone edits and copies do not mutate shared `rawXml`
+      (`src/core/pptx/core/core/runtime/element-save-source.ts`,
+      `PptxHandlerRuntimeSaveMasterElements.ts`, `PptxHandlerRuntimeSaveElementWriter.ts`,
+      `PptxHandlerRuntimeSaveShapeXml.ts`, `PptxHandlerRuntimeSaveXmlHelpers.ts`,
+      `PptxHandlerRuntimeSavePipeline.ts`). Evidence:
+      `src/core/pptx/__tests__/integration/template-shape-undo-save.test.ts`.
+
+- [x] **P3** PowerPoint animation playback parses and honours `p:cBhvr/@override` (`childStyle` /
+      `normal`) and `p:cBhvr/@xfrmType` (`pt` / `img`) alongside `accumulate="always"`
+      (`src/core/pptx/core/services/native-animation-behaviors.ts`,
+      `src/ui/src/pptx/render/animation-behavior-accumulate.ts`, `animation-behavior-player.ts`,
+      `animation-behavior-keyframes.ts`). Animations pane UI controls remain open. Evidence:
+      `src/core/pptx/core/services/native-animation-behaviors.test.ts`,
+      `src/ui/src/pptx/render/animation-behavior-player.test.ts`.
 
 ## Visio
 

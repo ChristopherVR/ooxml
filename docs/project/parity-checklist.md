@@ -132,14 +132,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       shortcuts. Step Into opens the editor after consent. Native reopen remains open
       (`src/ui/src/vba/session/`).
 
-- [ ] **P2** The debugger still needs object expansion and editing suspended variables.
-      `vba-interpreter` hands `onPause` an inspector for both since 0.2.106 (`variables`,
-      `evaluate` and `assign` in a paused frame), which the Worker does not use yet: the protocol
-      needs messages for them, and the editor a way to expand and edit a value
+- [ ] **P2** The VBA editor (`<office-ui-vba-editor>`) still needs UI for object/array/UDT
+      expansion and editing suspended variables (`src/ui/src/vba/editor/debug-panel.ts`,
+      `debugger.ts`). The Worker protocol and `VbaRunner` now expose `inspectVariables`,
+      `assignPaused` and live paused `evaluate` over `vba-interpreter`'s `onPause` inspector
+      (`src/core/vba/run/inspect.test.ts`); wiring those controls into the editor pane remains open
       ([what is missing](../shared/vba.md#what-the-debugger-cannot-do)).
-      Expression watches and breakpoint conditions read copies of the selected frame's scalar
-      variables and the project's constants. Watching module variables, objects, arrays,
-      long text and procedure calls needs that `evaluate`.
 
 - [ ] **P1** VBA editor (`<office-ui-vba-editor>`: Project Explorer, highlighted code pane with
       line numbers, Object and Procedure boxes, squiggles and error list, Find and Replace, insert,
@@ -1549,10 +1547,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P3** The common behaviour attributes (`additive`, `accumulate`, `xfrmType`, `override`) and
       `calcmode` of an imported effect can be set from code (`editNativeBehaviorAttributes`,
-      `animation-behavior-attributes-edit.test.ts`), but have no control in the Animations pane, and
-      the slide show plays `accumulate="always"` on repeated behaviours (`animation-behavior-accumulate.ts`)
-      but neither `xfrmType` nor `override`. The values of `xfrmType` are the schema's
-      `pt` and `img`: the type `cBhvrXfrmType` said `point` before, which no valid file holds. A whole-diagram `p:bldDgm`, a theme's
+      `animation-behavior-attributes-edit.test.ts`), and the slide show plays `accumulate="always"`
+      (`animation-behavior-accumulate.ts`), `override="childStyle"` and `xfrmType` (`pt`/`img`;
+      `native-animation-behaviors.ts`, `animation-behavior-keyframes.ts`), but they have no control
+      in the Animations pane. A whole-diagram `p:bldDgm`, a theme's
       `a:extraClrSchemeLst` and a layout's `a:themeOverride` are kept but cannot be edited;
       `coherent3DOff` can only be cleared, and a video's reference cannot be retargeted or linked to
       an external clip.
@@ -2085,10 +2083,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       another application copied only while nothing was copied in the viewer, as Ctrl+V does, so an
       older copy made here wins over a newer one made elsewhere. Slides copied inside the slide sorter are forgotten
       when another file is opened.
-
-- [ ] **P3** Saving copies and undone edits (`element-save-source.ts`, `copied-element-ids.ts`).
-      Open: shapes of the layout or master, other than tables, are still written into the markup
-      they were read with.
 
 - [ ] **P3** A PowerPoint element copied in one browser window or tab and pasted in another arrives
       as its text or its picture. Bringing the element itself needs: an option for the host that
