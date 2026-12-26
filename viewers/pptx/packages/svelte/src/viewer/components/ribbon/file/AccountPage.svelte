@@ -23,11 +23,13 @@
 	import type { AccountAuthConfig, LocalStorageUsageSummary, ViewerProfile } from 'ooxml-ui/pptx';
 	import { useTranslator } from '../../../../i18n/context';
 	import { useViewerCloudFiles } from '../../../state/viewer-cloud-files-context';
+	import { useViewerCustomization } from '../../../state/viewer-customization.svelte';
 	import { useViewerStorage } from '../../../state/viewer-storage-context';
 
 	const { accountAuth }: { accountAuth?: AccountAuthConfig } = $props();
 	const t = useTranslator();
 	const storage = useViewerStorage();
+	const customization = useViewerCustomization();
 	const cloud = useViewerCloudFiles();
 	const connectedLabels = $derived(connectedServicesLabels(t));
 
@@ -66,7 +68,7 @@
 		if (!(await confirmDeleteDialog(t('pptx.account.storage.clearConfirm'), { t }))) {
 			return;
 		}
-		await clearAllLocalViewerData(storage());
+		await clearAllLocalViewerData(storage(), customization.resolved.commentReadState.provider);
 		cleared = true;
 		profile = { ...DEFAULT_VIEWER_PROFILE };
 		await refreshUsage();

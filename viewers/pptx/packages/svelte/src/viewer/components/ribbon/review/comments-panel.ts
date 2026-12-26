@@ -1,5 +1,5 @@
 import { createCommentsPanelController } from 'ooxml-ui/pptx';
-import type { CommentsPanelController } from 'ooxml-ui/pptx';
+import type { CommentReadController, CommentsPanelController } from 'ooxml-ui/pptx';
 
 import type { EditorState } from '../../../editor/editor-state.svelte';
 
@@ -15,11 +15,13 @@ const panels = new WeakMap<EditorState, Entry>();
  * composers, per slide. Every `ReviewCommentsPanel` of a viewer (the Review tab, the inspector's
  * Comments tab, the mobile sheet) reads the same one, so a half-typed comment stays with its
  * slide and outlives the panel. `authorName` is the panel's current author (the host
- * `authorName`, then Options > General > "User name").
+ * `authorName`, then Options > General > "User name"). `read` learns which comments were written
+ * here.
  */
 export function commentsPanelFor(
 	editor: EditorState,
 	authorName: () => string,
+	read?: CommentReadController,
 ): CommentsPanelController {
 	const existing = panels.get(editor);
 	if (existing) {
@@ -33,6 +35,7 @@ export function commentsPanelFor(
 			canEdit: () => editor.editable,
 			authorName: () => entry.authorName(),
 			selectedElementId: () => editor.selectedElement?.id,
+			wrote: (comment) => read?.wrote(comment),
 			commit: (next) => editor.commitSlides(next),
 		}),
 	};

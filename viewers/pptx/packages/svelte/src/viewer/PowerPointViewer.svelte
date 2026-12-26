@@ -60,6 +60,7 @@
 	import { createRibbonDisplayController, RIBBON_AUTO_COLLAPSE_MEDIA } from 'ooxml-ui/pptx';
 	import { resolveViewerDocument, toViewerStateOptions } from './state/viewer-state-options';
 	import { provideElementRenderErrorReporter } from './state/element-render-errors';
+	import { provideCommentRead } from './state/comment-read-state.svelte';
 	import { provideRibbonAddIns } from './state/ribbon-add-ins';
 	import { provideRegionBase } from './state/viewer-regions';
 	import { effectiveHiddenActions, followDeckLoading, nextRibbonScopeToken, useCustomizationConstraints, useViewerCustomizationRoot } from './state/viewer-customization.svelte';
@@ -140,6 +141,7 @@
 		}, cloudDocument, saveProgress),
 	);
 	onDestroy(() => vm.destroy());
+	provideCommentRead({ vm, customization: () => customization.resolved, root: () => rootEl, translate: t });
 	// What the show draws and accepts in this tab (shared with every binding): an
 	// audience display mirrors the presenter and acts on none of its own slide
 	// input, and its root carries the audience class and attribute (#1138).

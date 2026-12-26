@@ -19,6 +19,10 @@
 		HIDDEN_SLIDE_LABEL_KEY,
 		HIDDEN_SLIDE_SLASH_GRADIENT,
 		hiddenSlideCue,
+		describedBy,
+		UNREAD_LABEL_CLASS,
+		UNREAD_SLIDE_LABEL_KEY,
+		unreadSlideCue,
 		sectionAddAfterSlideIndex,
 		SLIDE_VIRTUALIZATION_THRESHOLD,
 		EDITOR_SLIDE_RAIL_WIDTH,
@@ -30,6 +34,7 @@
 	import { tick } from 'svelte';
 
 	import { useTranslator } from '../../i18n/context';
+	import { useCommentRead } from '../state/comment-read-state.svelte';
 	import SectionContextMenu from './SectionContextMenu.svelte';
 	import SlideStage from './SlideStage.svelte';
 	import ThumbnailContextMenu from './ThumbnailContextMenu.svelte';
@@ -42,6 +47,7 @@
 		sections = [], onsectiontoggle, onsectionrename, onsectiondelete, onsectionmove,
 		onaddslideafter, onduplicateslides, ondeleteslides, ontogglehideslides, onopenlayoutforslide, onaddsectionat,
 	}: ThumbnailRailProps = $props();
+	const read = useCommentRead();
 
 	const t = useTranslator();
 	const railMenu = new ThumbnailRailMenu(() => editable);
@@ -222,6 +228,7 @@
 		announces after the unchanged "Go to slide {{n}}" name.
 	-->
 	{@const cue = hiddenSlideCue(slide.hidden, 'rail', index)}
+	{@const unread = unreadSlideCue(read.current.unreadBySlide[index], 'rail', index)}
 	<button
 		type="button"
 		class="pptx-svelte-thumb" data-pptx-chrome="slide-row"
@@ -229,7 +236,8 @@
 		class:pptx-svelte-thumb-selected={railMenu.isSelected(slide.id) && index !== current}
 		aria-label={t('pptx.slidesPanel.goToSlide', { n: index + 1 })}
 		aria-current={index === current ? 'true' : undefined}
-		aria-describedby={cue.labelId}
+		aria-describedby={describedBy(cue.labelId, unread.labelId)}
+		data-pptx-slide-unread={unread.marker}
 		data-pptx-slide-hidden={cue.marker}
 		draggable={editable}
 		class:pptx-svelte-thumb-dragging={draggedIndex === index}
@@ -242,6 +250,7 @@
 		ondragover={editable ? (event) => event.preventDefault() : undefined}
 		ondrop={editable ? (event) => onDrop(index, event) : undefined}
 	>
+		{#if unread.unread}<span id={unread.labelId} class={UNREAD_LABEL_CLASS}>{t(UNREAD_SLIDE_LABEL_KEY)}</span>{/if}
 		<span
 			class="pptx-svelte-thumb-number" data-pptx-chrome="slide-number"
 			style={cue.hidden ? `background-image: ${HIDDEN_SLIDE_SLASH_GRADIENT}` : undefined}

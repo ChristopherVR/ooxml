@@ -9,9 +9,11 @@
 	 * grandchild reply silently dropped it from view. Self-recursive component,
 	 * the same pattern `ElementRenderer` uses for group children.
 	 */
+	import { NEW_COMMENT_CHIP_CLASS, NEW_COMMENT_LABEL_KEY } from 'ooxml-ui/pptx';
 	import type { PptxComment } from 'pptx-viewer-core';
 
 	import { useTranslator } from '../../../../i18n/context';
+	import { useCommentRead } from '../../../state/comment-read-state.svelte';
 	import CommentBody from '../../CommentBody.svelte';
 	// Self-import: a reply's own replies recurse into this same component.
 	// eslint-disable-next-line import/no-self-import
@@ -19,13 +21,15 @@
 
 	const { replies }: { replies: readonly PptxComment[] } = $props();
 	const t = useTranslator();
+	const read = useCommentRead();
 </script>
 
 {#if replies.length > 0}
 	<div class="pptx-svelte-comment-replies">
 		{#each replies as reply (reply.id)}
-			<div class="pptx-svelte-comment-reply">
+			<div class="pptx-svelte-comment-reply" data-pptx-comment-unread={read.current.isNew(reply) || undefined}>
 				<strong>{reply.author ?? t('pptx.comments.unknownAuthor')}</strong>
+				{#if read.current.isNew(reply)}<span class={NEW_COMMENT_CHIP_CLASS}>{t(NEW_COMMENT_LABEL_KEY)}</span>{/if}
 				<p><CommentBody text={reply.text} mentions={reply.mentions} /></p>
 				{#if reply.replies && reply.replies.length > 0}
 					<CommentReplyThread replies={reply.replies} />

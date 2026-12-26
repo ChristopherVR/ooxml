@@ -105,6 +105,7 @@
 			languageKey: locale,
 			customization: customization.resolved,
 			aiEnabled,
+			commentReadState: true,
 			regionContext: regionBase
 				? { ...regionBase(), region: 'dialog.options', close: () => onclose() }
 				: null,

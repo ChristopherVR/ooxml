@@ -14,6 +14,7 @@
 	 * The accepted mentions index the draft as typed; `addCommentToList` /
 	 * `replyToCommentInList` (shared) store them moved with the draft's trim.
 	 */
+	import { NEW_COMMENT_CHIP_CLASS, NEW_COMMENT_LABEL_KEY } from 'ooxml-ui/pptx';
 	import type { PptxModernCommentAuthor } from 'pptx-viewer-core';
 	import { untrack } from 'svelte';
 
@@ -21,6 +22,7 @@
 	import { useViewerOptions } from '../../../state/viewer-options-context';
 	import CommentBody from '../../CommentBody.svelte';
 	import type { EditorState } from '../../../editor/editor-state.svelte';
+	import { useCommentRead, useCommentReadController } from '../../../state/comment-read-state.svelte';
 	import { controllerState } from '../../../state/controller-state';
 	import { CommentComposeState } from './comment-compose.svelte';
 	import { commentsPanelFor } from './comments-panel';
@@ -48,7 +50,12 @@
 			t('pptx.comments.defaultAuthorName'),
 	);
 	// One viewer, one controller: the editor prop never changes for a mounted panel.
-	const controller = commentsPanelFor(untrack(() => editor), () => authorName);
+	const controller = commentsPanelFor(
+		untrack(() => editor),
+		() => authorName,
+		useCommentReadController(),
+	);
+	const read = useCommentRead();
 	const panel = controllerState(controller);
 	const slide = $derived(editor.slides[editor.currentSlideIndex]);
 	const slideId = $derived(slide?.id ?? '');
@@ -194,10 +201,13 @@
 	{:else}
 		<div class="pptx-svelte-comments-list" aria-label={t('pptx.comments.slideComments')}>
 			{#each comments as comment (comment.id)}
-				<article class:resolved={comment.resolved} class="pptx-svelte-comment-card" data-comment-id={comment.id}>
+				<article class:resolved={comment.resolved} class="pptx-svelte-comment-card" data-comment-id={comment.id} data-pptx-comment-unread={read.current.isNew(comment) || undefined}>
 					<div class="pptx-svelte-comment-meta">
-						<strong>{comment.author ?? t('pptx.comments.unknownAuthor')}</strong>
-						{#if comment.resolved}<span>{t('pptx.comments.resolved')}</span>{/if}
+						<div class="pptx-svelte-comment-who">
+							<strong>{comment.author ?? t('pptx.comments.unknownAuthor')}</strong>
+							{#if read.current.isNew(comment)}<span class={NEW_COMMENT_CHIP_CLASS}>{t(NEW_COMMENT_LABEL_KEY)}</span>{/if}
+						</div>
+						{#if comment.resolved}<span class="pptx-svelte-comment-state">{t('pptx.comments.resolved')}</span>{/if}
 					</div>
 					{#if editingId === comment.id}
 						<div class="pptx-svelte-comment-reply-compose">
@@ -271,7 +281,8 @@
 	.pptx-svelte-comment-card.resolved { opacity: .67; }
 	.pptx-svelte-comment-meta, .pptx-svelte-comment-actions { display: flex; align-items: center; gap: 6px; }
 	.pptx-svelte-comment-meta { justify-content: space-between; font-size: 11px; }
-	.pptx-svelte-comment-meta span { color: #9be9a8; font-size: 10px; font-weight: 600; }
+	.pptx-svelte-comment-who { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+	.pptx-svelte-comment-state { color: #9be9a8; font-size: 10px; font-weight: 600; }
 	.pptx-svelte-comment-card p { margin: 0; font-size: 11.5px; line-height: 1.35; white-space: pre-wrap; }
 	.pptx-svelte-comment-actions button { padding: 0; border: 0; background: transparent; color: var(--pptx-primary, var(--office-accent, #2563eb)); cursor: pointer; font: inherit; font-size: 10.5px; }
 	.pptx-svelte-comment-actions button:last-child { color: #fb7185; }

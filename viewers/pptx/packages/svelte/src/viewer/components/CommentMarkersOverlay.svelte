@@ -11,9 +11,16 @@
 	 */
 	import type { PptxComment } from 'pptx-viewer-core';
 	import type { CanvasSize } from 'ooxml-ui/pptx';
-	import { activateCommentMarker, buildCommentMarkers, COMMENT_MARKER_SIZE } from 'ooxml-ui/pptx';
+	import {
+		activateCommentMarker,
+		buildCommentMarkers,
+		COMMENT_MARKER_SIZE,
+		UNREAD_COMMENT_LABEL_KEY,
+		UNREAD_LABEL_CLASS,
+	} from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../i18n/context';
+	import { useCommentRead } from '../state/comment-read-state.svelte';
 
 	const {
 		comments,
@@ -26,6 +33,7 @@
 	} = $props();
 
 	const t = useTranslator();
+	const read = useCommentRead();
 
 	const markers = $derived(
 		buildCommentMarkers(
@@ -33,6 +41,7 @@
 			canvasSize.width,
 			canvasSize.height,
 			t('pptx.comments.unknownAuthor'),
+			read.current.isNewThread,
 		),
 	);
 
@@ -48,8 +57,10 @@
 			title={marker.title}
 			aria-label={marker.title}
 			data-pptx-comment-marker={marker.commentId}
+			data-pptx-comment-unread={marker.unread.marker}
+			aria-describedby={marker.unread.labelId}
 			onclick={(event) => activateCommentMarker(event, () => onmarkerclick?.(marker.commentId))}
-		>{marker.label}</button>
+		>{marker.label}{#if marker.unread.unread}<span id={marker.unread.labelId} class={UNREAD_LABEL_CLASS}>{t(UNREAD_COMMENT_LABEL_KEY)}</span>{/if}</button>
 	{/each}
 </div>
 

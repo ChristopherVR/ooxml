@@ -9,7 +9,7 @@
 	 * `ReviewCommentsPanel.svelte`. Both open in the same docked popover, so
 	 * only one panel is on screen at a time.
 	 *
-	 * Thesaurus and Translate need a proofing service of the host. Mark All Read, Read Only and Restrict
+	 * Thesaurus and Translate need a proofing service of the host. Read Only and Restrict
 	 * Permission are disabled placeholders in every binding including React; the section runs Hide Ink.
 	 * Previous / Next / Delete walk the deck's comments (shared runner). They are rendered rather than dropped so a user
 	 * on Svelte sees the same tab a user on React does; see `RecordTab.svelte`
@@ -24,6 +24,8 @@
 		commentCounts,
 		findCommentLocation,
 		isReviewCommentCommand,
+		reviewClearState,
+		runReviewClearCommand,
 		runReviewCommentCommand,
 		runReviewProofing,
 		trackActiveComment,
@@ -32,6 +34,7 @@
 	import { onMount } from 'svelte';
 	import ReviewAccessibilityPanel from './ReviewAccessibilityPanel.svelte';
 	import type { ChromeUiState } from '../../../state/chrome-ui.svelte';
+	import { useCommentRead, useCommentReadController } from '../../../state/comment-read-state.svelte';
 	import { useViewerCustomization } from '../../../state/viewer-customization.svelte';
 
 	const {
@@ -55,6 +58,8 @@
 	} = $props();
 	const t = useTranslator();
 	const customization = useViewerCustomization();
+	const readController = useCommentReadController();
+	const read = useCommentRead();
 
 	let activePanel = $state<'accessibility' | null>(null);
 
@@ -95,6 +100,7 @@
   commentCount: commentTotals.slide, totalCommentCount: commentTotals.total,
   canNavigateComments: commentsHost !== null,
   hasActiveComment: findCommentLocation(editor?.slides ?? [], activeCommentId) !== null,
+  ...reviewClearState({ read: read.current, host: commentsHost ?? undefined }, customization.resolved),
  }));
  function request(event: Event): void {
   const id = (event as RibbonCommandRequestEvent).detail.id;
@@ -106,6 +112,11 @@
    origin: event.currentTarget as Element,
   });
   if (proofed) {return;}
+  if (runReviewClearCommand(id, {
+   read: readController,
+   host: commentsHost ?? undefined,
+   editable: editor?.editable ?? false,
+  })) {return;}
   if (isReviewCommentCommand(id)) {
    const navigation = id === 'review.comments.previous' || id === 'review.comments.next';
    if (commentsHost && (navigation || editor?.editable)) {
