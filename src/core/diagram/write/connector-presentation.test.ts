@@ -28,6 +28,15 @@ describe('withConnectorPresentations', () => {
 		expect(withConnectorPresentations('', [], ids())).toEqual({ dataXml: '', ids: [] });
 	});
 
+	it('renames the point of a line another branch of the layout drew before', () => {
+		const point = (name: string) =>
+			`<dgm:pt modelId="p" type="pres"><dgm:prSet presAssocID="t" presName="${name}" presStyleLbl="parChTrans1D2"/></dgm:pt>`;
+		expect(withConnectorPresentations(model(point('Name35')), [line], ids())).toEqual({
+			dataXml: model(point('Name10')),
+			ids: ['p'],
+		});
+	});
+
 	it('cannot bind a line whose node has no transition', () => {
 		const xml = model();
 		expect(withConnectorPresentations(xml, [{ ...line, nodeId: 'a' }], ids())).toEqual({

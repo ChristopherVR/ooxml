@@ -16,7 +16,9 @@ export interface ConnectorPresentation {
 
 /**
  * Finds or adds the presentation point of each line. `ids` follows the order of `lines`; a line
- * whose connection names no transition gets `undefined` and cannot be bound.
+ * whose connection names no transition gets `undefined` and cannot be bound. A transition whose line
+ * another branch of the layout drew before (a chart turned right to left) keeps that point under the
+ * name of the layout node that draws it now, so it never has two.
  */
 export function withConnectorPresentations(
 	dataXml: string,
@@ -40,14 +42,18 @@ export function withConnectorPresentations(
 	}
 	const present = new Set<string>();
 	const known = new Map<string, string>();
+	/** The line's point of each transition, whichever layout node drew it. */
+	const linePoints = new Map<string, XmlElement>();
 	for (const point of children(points, 'pt', NS.dgm)) {
 		const id = point.getAttribute('modelId');
 		if (!id) continue;
 		present.add(id);
 		const set = first(point, 'prSet', NS.dgm);
-		if (point.getAttribute('type') === 'pres')
-			known.set(`${set?.getAttribute('presAssocID')}|${set?.getAttribute('presName')}`, id);
-		else if (point.getAttribute('type') === 'doc') presId ||= set?.getAttribute('loTypeId') ?? '';
+		if (point.getAttribute('type') === 'pres') {
+			const owner = set?.getAttribute('presAssocID') ?? '';
+			known.set(`${owner}|${set?.getAttribute('presName')}`, id);
+			if (set?.getAttribute('presStyleLbl')?.startsWith('parChTrans')) linePoints.set(owner, point);
+		} else if (point.getAttribute('type') === 'doc') presId ||= set?.getAttribute('loTypeId') ?? '';
 	}
 	const add = (parent: XmlElement, name: string, attributes: Record<string, string>) => {
 		const element = doc.createElementNS(NS.dgm, name);
@@ -55,14 +61,20 @@ export function withConnectorPresentations(
 		parent.appendChild(element);
 		return element;
 	};
-	let added = false;
+	let changed = false;
 	const ids = lines.map((line, index) => {
 		const transition = transitions.get(line.nodeId);
 		if (!transition || !present.has(transition)) return undefined;
 		const reused = line.id ? undefined : known.get(`${transition}|${line.role}`);
 		if (reused) return reused;
+		const earlier = line.id ? undefined : linePoints.get(transition);
+		if (earlier) {
+			first(earlier, 'prSet', NS.dgm)?.setAttribute('presName', line.role);
+			changed = true;
+			return earlier.getAttribute('modelId') ?? undefined;
+		}
 		const id = line.id ?? createModelId();
-		added = true;
+		changed = true;
 		const point = add(points, 'dgm:pt', { modelId: id, type: 'pres' });
 		add(point, 'dgm:prSet', {
 			presAssocID: transition,
@@ -83,5 +95,5 @@ export function withConnectorPresentations(
 		});
 		return id;
 	});
-	return { dataXml: added ? buildXml(doc) : dataXml, ids };
+	return { dataXml: changed ? buildXml(doc) : dataXml, ids };
 }
