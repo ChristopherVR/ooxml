@@ -6,6 +6,8 @@
 
 `table-cell-spacing.test.ts` and `pdf-export/table-cell-spacing.test.ts` build the same documents and compare the layout and the exported PDF with these. ISO/IEC 29500-1 17.4.44 to 17.4.46 define the element, but not how AutoFit counts it.
 
+Known to differ: `thick` and `rowonly1` in pieces of their lines, and the second page of `thick-page-end`. There Word starts the rest of a row that the page cut 4.5 pt lower, the width of the table's border, below the repeated header rows. The test compares only the first page of that case.
+
 Observed in the recordings, with `s` the value of the element (half of the gap that Word's dialog shows):
 
 - Only `dxa` values count, a value of 0 included (separate borders, no gap). `nil`, `auto` and `pct` mean no spacing. A row's own value goes before the one of its table exceptions, the table's and the table style's.
