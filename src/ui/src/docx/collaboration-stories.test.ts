@@ -264,6 +264,36 @@ for (const [name, pair] of [
 			await agree(both, 'headers', 'headers text!\nsecond');
 		});
 
+		it('keep what the other wrote in a paragraph whose author takes it back', async () => {
+			const both = pair();
+			const { a, b } = both;
+			rewrite(a, 'footnotes', (blocks) => [...blocks, paragraph('new', 'second')]);
+			await agree(both, 'footnotes', 'footnotes text\nsecond');
+			rewrite(b, 'footnotes', ([first, added]) => {
+				if (added?.type === 'paragraph') added.runs.push({ text: ' by Bob' });
+				return [first!, added!];
+			});
+			await agree(both, 'footnotes', 'footnotes text\nsecond by Bob');
+			step(a, 'Mod-z');
+			await agree(both, 'footnotes', 'footnotes text\n by Bob');
+			const ids = blocksOf(a.documentModel!, 'footnotes').map(({ id }) => id);
+			expect(ids.every(Boolean)).toBe(true);
+			await a.saveBytes();
+		});
+
+		it('keep what one wrote in two places around a word that the other deletes', async () => {
+			const both = pair();
+			const { a, b } = both;
+			type(a, 'headers', ' and more');
+			await agree(both, 'headers', 'headers text and more');
+			type(b, 'headers', 'Bob ', true);
+			type(b, 'headers', '!');
+			rewrite(a, 'headers', () => [paragraph('h1', 'headers and more')]);
+			await agree(both, 'headers', 'Bob headers and more!');
+			step(a, 'Mod-z');
+			await agree(both, 'headers', 'Bob headers text and more!');
+		});
+
 		it('keep what one typed before their connection came back', async () => {
 			const both = pair();
 			const { a, b } = both;

@@ -5,7 +5,9 @@
 // (`@<client id>`) and by the key of a record which text is the one of it. A text begins as what the
 // story was before its first edit, or as an earlier version left it: everybody who begins it makes
 // the same one, with the same ids, so two who do that while apart share it when they meet.
+import { digest } from 'lib0/hash/sha256';
 import * as Y from 'yjs';
+import { parseJson } from '../ui/parse-json';
 import type { StoryStore } from '../ui/yjs-shared-list';
 import { readStory, writeStory } from './story-fragment';
 import {
@@ -21,30 +23,19 @@ import {
 const VERSION = 'word-story-1';
 const NAMES = /^(?:footnotes|endnotes|content):/;
 
-/** A number of 52 bits for `text`. */
-function numberOf(text: string): number {
-	let [a, b] = [0xdeadbeef, 0x41c6ce57];
-	for (let index = 0; index < text.length; index++) {
-		const code = text.charCodeAt(index);
-		a = Math.imul(a ^ code, 2654435761);
-		b = Math.imul(b ^ code, 1597334677);
-	}
-	a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
-	b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
-	return 2 ** 32 * (b & 0xfffff) + (a >>> 0);
-}
+/** A number of 48 bits for `text`, which nobody can make another text for. */
+const numberOf = (text: string): number =>
+	digest(new TextEncoder().encode(text))
+		.subarray(0, 6)
+		.reduce((number, byte) => number * 256 + byte, 0);
 
-function parseEntry(text: string): { blocks?: unknown } | undefined {
-	try {
-		return JSON.parse(text) as { blocks?: unknown };
-	} catch {
-		return undefined;
-	}
-}
+const parseEntry = (text: string) => parseJson(text) as { blocks?: unknown } | null | undefined;
 const partsOf = (entry: string): StoryPart[] | undefined => {
 	const blocks = parseEntry(entry)?.blocks;
 	return isStory(blocks) ? takeStory(blocks) : undefined;
 };
+
+const nameOf = (key: string, name: string) => `docx:story:${key}:${name}`;
 
 /** The update that begins the text `name` with `parts`, the same one for everybody. */
 function beginning(name: string, parts: readonly StoryPart[]): Uint8Array {
@@ -52,9 +43,7 @@ function beginning(name: string, parts: readonly StoryPart[]): Uint8Array {
 	// Above the ids that Yjs draws for people.
 	doc.clientID = 2 ** 32 + numberOf(`${VERSION} ${name}`);
 	writeStory(doc.getXmlFragment(name), parts);
-	const update = Y.encodeStateAsUpdate(doc);
-	doc.destroy();
-	return update;
+	return Y.encodeStateAsUpdate(doc);
 }
 
 export class RoomStories implements StoryStore {
@@ -62,7 +51,7 @@ export class RoomStories implements StoryStore {
 	/** What was read of each text since it changed last. */
 	private readonly known = new Map<
 		Y.XmlFragment,
-		{ parts: StoryPart[]; entries: Map<string, string> }
+		{ parts: StoryPart[]; entry?: string; result?: string }
 	>();
 	private readonly texts = new Set<Y.XmlFragment>();
 	private readonly listeners = new Set<() => void>();
@@ -103,8 +92,8 @@ export class RoomStories implements StoryStore {
 		if (changed) for (const listener of this.listeners) listener();
 	};
 
-	private textNamed(name: string): Y.XmlFragment {
-		const text = this.doc.getXmlFragment(name);
+	private textNamed(key: string, name: string): Y.XmlFragment {
+		const text = this.doc.getXmlFragment(nameOf(key, name));
 		this.texts.add(text);
 		return text;
 	}
@@ -114,55 +103,59 @@ export class RoomStories implements StoryStore {
 		const name = this.current.get(key);
 		const writer = records._map.get(key)?.id.client;
 		if (typeof name !== 'string' || !this.current.has(`@${writer}`)) return undefined;
-		const text = this.textNamed(`docx:story:${key}:${name}`);
+		const text = this.textNamed(key, name);
 		return text.length ? text : undefined;
 	}
 
 	private read(text: Y.XmlFragment) {
 		let known = this.known.get(text);
-		if (!known) this.known.set(text, (known = { parts: readStory(text), entries: new Map() }));
+		if (!known) this.known.set(text, (known = { parts: readStory(text) }));
 		return known;
 	}
 
 	entry(key: string, entry: string, records: Y.Map<string>): string {
 		const text = NAMES.test(key) ? this.textOf(key, records) : undefined;
 		if (!text) return entry;
-		const { parts, entries } = this.read(text);
-		let result = entries.get(entry);
-		if (result === undefined) {
+		const known = this.read(text);
+		if (known.entry !== entry) {
 			const whole = partsOf(entry);
-			const blocks = !whole || sameStory(whole, parts) ? undefined : storyBlocks(parts);
+			const blocks = whole && !sameStory(whole, known.parts) && storyBlocks(known.parts);
+			known.entry = entry;
 			// Whatever somebody else put there, it is only taken for a story when it is one.
-			result = isStory(blocks) ? JSON.stringify({ ...parseEntry(entry), blocks }) : entry;
-			entries.clear();
-			entries.set(entry, result);
+			known.result = isStory(blocks) ? JSON.stringify({ ...parseEntry(entry), blocks }) : entry;
 		}
-		return result;
+		return known.result!;
 	}
 
 	begin(key: string, entry: string, records: Y.Map<string>): void {
 		const parts = NAMES.test(key) ? partsOf(entry) : undefined;
 		if (!parts) return;
 		let text = this.textOf(key, records);
-		if (!text) {
+		// An editor that knows only the attribute can have written it over the text. Everybody finds that
+		// at once: were each to write it in the text, it would be there as often.
+		if (!text || !this.says(text, parts)) {
 			// What an earlier version wrote begins a text of its own, though it says what another did.
 			const item = records._map.get(key);
 			const from = item && !item.deleted ? `${item.id.client}.${item.id.clock}` : '';
 			const name = `${numberOf(stableJson(parts)).toString(36)}.${from}`;
-			text = this.textNamed(`docx:story:${key}:${name}`);
-			if (!text.length)
-				Y.applyUpdate(this.doc, beginning(`docx:story:${key}:${name}`, parts), this);
+			text = this.textNamed(key, name);
+			if (!text.length) Y.applyUpdate(this.doc, beginning(nameOf(key, name), parts), this);
 			this.current.set(key, name);
 		}
 		this.onWrite?.(text);
-		if (!sameStory(readStory(text), parts)) writeStory(text, parts);
+	}
+
+	/** Whether `parts` is what is read of `text`. */
+	private says(text: Y.XmlFragment, parts: readonly StoryPart[]): boolean {
+		const now = this.read(text).parts;
+		const blocks = storyBlocks(now);
+		return sameStory(now, parts) || (isStory(blocks) && sameStory(takeStory(blocks), parts));
 	}
 
 	write(key: string, entry: string): void {
 		const name = this.current.get(key);
 		const parts = NAMES.test(key) ? partsOf(entry) : undefined;
-		if (parts && typeof name === 'string')
-			writeStory(this.textNamed(`docx:story:${key}:${name}`), parts);
+		if (parts && typeof name === 'string') writeStory(this.textNamed(key, name), parts);
 	}
 
 	announce(): void {

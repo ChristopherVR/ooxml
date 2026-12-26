@@ -343,6 +343,28 @@ describe('with an editor of an earlier version in the room', () => {
 		expect(old.text).toBe('Anote.');
 	});
 
+	it('takes a change by one that knows no records once, though each editor sees it first', () => {
+		const people = room([paragraph('p', run('note'))], false, false, false);
+		people[0]!.type(4, ' A');
+		meet(...people);
+		const old = new Y.Doc();
+		Y.applyUpdate(old, Y.encodeStateAsUpdate(people[0]!.doc));
+		const attributes = old.getMap<string>('docx:attributes');
+		attributes.set('noteParts', attributes.get('noteParts')!.replace('note A', 'note A old'));
+		const update = Y.encodeStateAsUpdate(old);
+		// All of them put the shared text right before they hear of one another.
+		for (const { doc, list } of people) {
+			Y.applyUpdate(doc, update);
+			list.settle();
+		}
+		meet(...people);
+		expect(people.map(({ text }) => text)).toEqual(['note A old', 'note A old', 'note A old']);
+		people[1]!.type(10, ' B');
+		people[2]!.type(0, 'C ');
+		meet(...people);
+		expect(people[0]!.text).toBe('C note A old B');
+	});
+
 	it('of a change at the same time one version stays, whole, for everybody', () => {
 		for (const first of [false, true]) {
 			const people = room([paragraph('p', run('note'))], first, !first) as [Person, Person];
@@ -363,5 +385,28 @@ it('merges what two people made of one story', () => {
 	);
 	expect(merged?.map(textOf)).toEqual(['zero one two!', 'more']);
 	expect(mergeStories(base, 5, base)).toBeUndefined();
+	expect(mergeStories([null], base, base)).toBeUndefined();
+});
+
+it('keeps what one made in two places around what the other took out', () => {
+	const merged = mergeStories(
+		[paragraph('p', run('alpha beta gamma'))],
+		[paragraph('p', run('alpha gamma'))],
+		[paragraph('p', run('B alpha beta gamma C'))],
+	);
+	expect(merged?.map(textOf)).toEqual(['B alpha gamma C']);
+});
+
+it('undoes a new paragraph without what somebody else wrote in it', () => {
+	const [first, added] = [paragraph('p', run('note')), paragraph('q', run('New'))];
+	const written = [first, paragraph('q', run('New by B'))];
+	expect(mergeStories([first, added], [first], written, true)?.map(textOf)).toEqual([
+		'note',
+		' by B',
+	]);
+	expect(mergeStories([first, added], [first], [first, added], true)?.map(textOf)).toEqual([
+		'note',
+	]);
+	const base = [first];
 	expect(mergeStories([null], base, base)).toBeUndefined();
 });

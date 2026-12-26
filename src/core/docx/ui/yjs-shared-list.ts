@@ -194,19 +194,24 @@ export class SharedList {
 		return value;
 	}
 
-	/** Stores an edit: the entries that differ between `previous` and `next`. */
-	store(previous: unknown, next: unknown): void {
+	/** The entries that differ between two texts of the attribute, as they were and as they are. */
+	private changedBetween(previous: unknown, next: unknown) {
 		const before = this.textsOf(previous).entries;
 		const after = this.textsOf(next).entries;
+		return [...new Set([...before.keys(), ...after.keys()])]
+			.map((key) => ({ key, was: before.get(key), is: after.get(key) }))
+			.filter(({ was, is }) => was !== is);
+	}
+
+	/** Stores an edit: the entries that differ between `previous` and `next`. */
+	store(previous: unknown, next: unknown): void {
 		this.write(() => {
-			for (const [key, entry] of after)
-				if (before.get(key) !== entry) {
-					this.records.set(key, entry);
-					this.stories?.write(key, entry);
-				}
-			// The text of a header stays on record: someone else may give the header to a section meanwhile.
-			for (const key of before.keys())
-				if (!after.has(key) && listNameOf(key) !== 'content') this.records.delete(key);
+			for (const { key, is } of this.changedBetween(previous, next))
+				if (is !== undefined) {
+					this.records.set(key, is);
+					this.stories?.write(key, is);
+					// The text of a header stays on record: someone else may give it to a section meanwhile.
+				} else if (listNameOf(key) !== 'content') this.records.delete(key);
 			// Without whatever is no entry: a room where nobody edited one shows the attribute as it is.
 			const { read, write } = codecOf(this.attribute);
 			const lists = this.notes ? undefined : read(next);
@@ -219,21 +224,16 @@ export class SharedList {
 	 * step, which so has a state to go back to whatever others write to the attribute meanwhile.
 	 */
 	prepare(previous: unknown, next: unknown): void {
-		const before = this.textsOf(previous).entries;
-		const after = this.textsOf(next).entries;
 		const raw = this.attributes.get(this.attribute);
-		const changed = [...new Set([...before.keys(), ...after.keys()])].filter(
-			(key) => before.get(key) !== after.get(key),
-		);
+		const changed = this.changedBetween(previous, next);
 		// Before the records are written: who wrote them last says whether their text counts.
-		this.begin(changed.map((key) => [key, (before.get(key) ?? after.get(key))!]));
+		this.begin(changed.map(({ key, was, is }) => [key, (was ?? is)!]));
 		this.write(() => {
 			this.stories?.announce();
-			for (const key of changed) {
-				const entry = before.get(key);
+			for (const { key, was } of changed) {
 				if (this.recorded.has(key)) continue;
 				this.recorded.set(key, true);
-				if (entry !== undefined) this.records.set(key, entry);
+				if (was !== undefined) this.records.set(key, was);
 			}
 			if (this.attributes.get(`${this.attribute}#`) === undefined) this.writeAttribute(raw);
 		});

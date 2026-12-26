@@ -88,7 +88,12 @@ const textsOf = (lists: Lists): Map<string, string> =>
 	new Map([...entriesByKey(lists)].map(([key, entry]) => [key, JSON.stringify(entry)]));
 
 /** What two authors made of the text `base`, or undefined where one of the three is no text. */
-type StoryMerge = (base: unknown, mine: unknown, theirs: unknown) => Block[] | undefined;
+type StoryMerge = (
+	base: unknown,
+	mine: unknown,
+	theirs: unknown,
+	undoes?: boolean,
+) => Block[] | undefined;
 let mergeStories: StoryMerge | undefined;
 /** Gives what puts two versions of one text together (`ooxml-core/docx/shared-content`). */
 export const provideStoryMerge = (merge: StoryMerge | undefined): void => {
@@ -100,14 +105,16 @@ const blocksOf = (entry: Entry | undefined): unknown =>
 
 /**
  * `entry`, a note, header or footer, with the change from the text `from` to that of `to` made in
- * it. Undefined where that cannot be, and one of the two has to stay.
+ * it. Undefined where that cannot be, and one of the two has to stay. `undoes`: the change takes an
+ * earlier one back.
  */
 export function withText(
 	entry: Entry | undefined,
 	from: unknown,
 	to: Entry | undefined,
+	undoes = false,
 ): Entry | undefined {
-	const blocks = mergeStories?.(from, blocksOf(to), blocksOf(entry));
+	const blocks = mergeStories?.(from, blocksOf(to), blocksOf(entry), undoes);
 	return blocks && ({ ...entry, blocks } as Entry);
 }
 
@@ -185,7 +192,8 @@ function changeEntries(
 			const next = wanted.get(entry.id);
 			if (!next) return [];
 			if (now.get(key) === before.get(key)) return [next];
-			return [withText(entry, blocksOf(earlier.get(key)), next) ?? entry];
+			// Only an undo is put on a list that is not the one it was made for.
+			return [withText(entry, blocksOf(earlier.get(key)), next, true) ?? entry];
 		});
 		if (lists[name] || added.length)
 			changed[name] = name
