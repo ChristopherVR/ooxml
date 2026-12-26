@@ -236,3 +236,27 @@ it('scrolls two windows together from where each stands', () => {
 	a.dispatchEvent(new Event('scroll'));
 	expect(b.scrollTop).toBe(80);
 });
+
+it('scrolls windows of different directions to the same columns', () => {
+	const [a, b] = [document.createElement('div'), document.createElement('div')];
+	mounted.push(a, b);
+	document.body.append(a, b);
+	b.style.direction = 'rtl';
+	a.scrollLeft = 100;
+	b.scrollLeft = -40;
+	const off = linkScrolling(a, b);
+	a.scrollLeft = 160;
+	a.dispatchEvent(new Event('scroll'));
+	expect(b.scrollLeft).toBe(-100);
+	b.dispatchEvent(new Event('scroll'));
+	b.scrollLeft = -50;
+	b.dispatchEvent(new Event('scroll'));
+	expect(a.scrollLeft).toBe(110);
+	a.dispatchEvent(new Event('scroll'));
+	// Turning a sheet round shows the same columns: the other window stays.
+	a.style.direction = 'rtl';
+	a.scrollLeft = -110;
+	a.dispatchEvent(new Event('scroll'));
+	expect(b.scrollLeft).toBe(-50);
+	off();
+});
