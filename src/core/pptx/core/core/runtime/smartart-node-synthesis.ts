@@ -1,6 +1,7 @@
 import type { XmlObject } from '../../types';
 import type { PptxSmartArtNode, PptxSmartArtConnection } from '../../types/smart-art';
 import {
+	NON_CONTENT_POINT_TYPES,
 	isContentPoint,
 	buildPointText,
 	buildPointFromParagraphs,
@@ -42,6 +43,8 @@ function emptyTextBody(): XmlObject {
 
 function buildContentPoint(node: PptxSmartArtNode): XmlObject {
 	const pt: XmlObject = { '@_modelId': node.id };
+	// An assistant an Undo brought back after a save is still one.
+	if (node.nodeType && !NON_CONTENT_POINT_TYPES.has(node.nodeType)) pt['@_type'] = node.nodeType;
 	pt['dgm:prSet'] = node.text ? {} : { '@_phldrT': '[Text]' };
 	pt['dgm:spPr'] = {};
 	pt['dgm:t'] = shouldRebuildFromParagraphs(node)

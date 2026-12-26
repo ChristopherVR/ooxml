@@ -10,6 +10,7 @@ import { parseDrawingShapesFromPart } from './smartart-drawing-blip';
 import type { DrawingBlipDeps } from './smartart-drawing-blip';
 import { resolveSmartArtDrawingPart } from './smartart-drawing-part';
 import { resolveSmartArtLayoutCategory } from './smartart-layout-category';
+import { forgetSmartArtPartSources } from './smartart-part-sources';
 import {
 	firstParagraphRuns,
 	parseSmartArtTextParagraphs,
@@ -50,6 +51,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (!diagramDataPart) {
 			return undefined;
 		}
+		forgetSmartArtPartSources(this.zip, diagramDataPart.partPath);
 
 		const dataModel = this.xmlLookupService.getChildByLocalName(diagramDataPart.xml, 'dataModel');
 		const pointList = this.xmlLookupService.getChildByLocalName(dataModel, 'ptLst');

@@ -46,6 +46,7 @@ import {
 } from './master-part-background-cache';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveDataSerialization';
 import { buildFabricatedDrawingXml } from './smartart-fabrication-drawing';
+import { restoreSmartArtParts } from './smartart-part-sources';
 import { bindSmartArtDrawingShapes } from './smartart-shape-binding';
 import { applySmartArtLayoutIdentity, resolveSmartArtSaveLayout } from './smartart-save-geometry';
 import { withOrderedTableParagraphs } from './table-paragraph-save-order';
@@ -132,6 +133,19 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 			const dataPartPath = this.resolveImagePath(slidePath, dataTarget);
 			const relsPathOf = (path: string) => path.replace(/([^/]+)$/, '_rels/$1.rels');
+			const drawingPartPath = this.smartArtPartPath(slidePath, smartArtData.drawingRelId);
+			const partsWritten = await restoreSmartArtParts(
+				this.zip,
+				dataPartPath,
+				[
+					dataPartPath,
+					relsPathOf(dataPartPath),
+					...(drawingPartPath ? [drawingPartPath, relsPathOf(drawingPartPath)] : []),
+					this.smartArtPartPath(slidePath, smartArtData.layoutRelId),
+					this.smartArtPartPath(slidePath, smartArtData.colorsRelId),
+					this.smartArtPartPath(slidePath, smartArtData.styleRelId),
+				].filter((path) => path !== undefined),
+			);
 			const existingXml = await this.zip.file(dataPartPath)?.async('string');
 			if (!existingXml) {
 				continue;
@@ -383,9 +397,16 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			await this.regenerateSmartArtColorPart(slidePath, smartArtData);
 			await this.regenerateSmartArtQuickStylePart(slidePath, smartArtData);
 			await this.regenerateSmartArtLayoutDefinition(slidePath, smartArtData);
+			await partsWritten();
 		}
 
 		this.pendingSmartArtUpdates = undefined;
+	}
+
+	/** The part a relationship of the slide leads to, when there is one. */
+	private smartArtPartPath(slidePath: string, relId: string | undefined): string | undefined {
+		const target = relId ? this.slideRelsMap.get(slidePath)?.get(relId) : undefined;
+		return target ? this.resolveImagePath(slidePath, target) : undefined;
 	}
 
 	/** Merge edited CT_DiagramDefinition metadata into the existing layout part. */
