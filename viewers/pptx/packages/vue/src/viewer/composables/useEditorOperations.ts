@@ -287,7 +287,11 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 
 	const removeElements = (elementIds: readonly string[]): void => {
 		const removed = new Set(elementIds);
-		commitForIds(elementIds, (elements) => elements.filter((el) => !removed.has(el.id)));
+		// A selection can outlive its element (Delete All Ink, a peer): that is no undo step.
+		commitForIds(
+			elementIds.filter((id) => elementsForId(id).some((el) => el.id === id)),
+			(elements) => elements.filter((el) => !removed.has(el.id)),
+		);
 		if (selectedElementIds.value.some((id) => removed.has(id))) {
 			selectedElementIds.value = selectedElementIds.value.filter((id) => !removed.has(id));
 		}

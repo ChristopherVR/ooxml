@@ -106,6 +106,15 @@ describe('useEditorOperations - CRUD', () => {
 		expect(history.canUndo.value).toBeFalsy();
 	});
 
+	it('deselects what is gone already, without an undo step', () => {
+		const { ops, ids, history } = setup([shapeEl('a')]);
+		ops.selectedElementIds.value = ['gone'];
+		ops.removeElements(['gone']);
+		expect(ids()).toStrictEqual(['a']);
+		expect(ops.selectedElementIds.value).toStrictEqual([]);
+		expect(history.canUndo.value).toBeFalsy();
+	});
+
 	it('removeElement deletes and deselects', () => {
 		const { ops, ids } = setup([shapeEl('a'), shapeEl('b')]);
 		ops.selectedElementIds.value = ['b'];

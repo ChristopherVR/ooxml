@@ -611,6 +611,15 @@ describe('editorStateService', () => {
 		expect(svc.selectedIds()).toStrictEqual([]);
 	});
 
+	it('deselects what is gone already, without an undo step', () => {
+		const svc = service();
+		svc.select(['gone']);
+		svc.deleteSelected(0);
+		expect(svc.selectedIds()).toStrictEqual([]);
+		expect(svc.canUndo()).toBeFalsy();
+		expect(svc.dirty()).toBeFalsy();
+	});
+
 	it('deletes the selection and supports undo/redo', () => {
 		const svc = service();
 		svc.select(['b']);

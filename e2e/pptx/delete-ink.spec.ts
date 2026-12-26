@@ -47,6 +47,38 @@ test('deletes the ink of the slide or of the presentation, one undo each', async
 	await expect(ink(page)).toHaveCount(before);
 });
 
+test('deleting selected ink leaves nothing selected that Delete could act on', async ({ page }) => {
+	await loadDeck(page, fixture('ink-contentpart.pptx'));
+	await ink(page).first().click();
+	await openRibbonTab(page, 'Review');
+	const before = await ink(page).count();
+	await openMenu(page).click();
+	await row(page, 'Delete All Ink on This Slide').click();
+	await expect(ink(page)).toHaveCount(0);
+	await page.keyboard.press('Delete');
+	const undo = page.getByRole('button', { name: /^undo/iu }).first();
+	await undo.click();
+	await expect(ink(page)).toHaveCount(before);
+	await expect(undo).toBeDisabled();
+});
+
+test('the menu opens over the flyout of a collapsed group', async ({ page }) => {
+	await page.setViewportSize({ width: 800, height: 700 });
+	await loadDeck(page, fixture('ink-contentpart.pptx'));
+	await openRibbonTab(page, 'Review');
+	await ribbon(page).getByRole('button', { name: 'Ink', exact: true }).first().focus();
+	await page.keyboard.press('Enter');
+	const arrow = page.getByRole('button', { name: 'Delete ink', exact: true }).first();
+	await arrow.focus();
+	await page.keyboard.press('Enter');
+	await expect(row(page, 'Delete All Ink on This Slide')).toBeFocused();
+	await page.keyboard.press('Escape');
+	await expect(arrow).toBeFocused();
+	await arrow.click();
+	await row(page, 'Delete All Ink on This Slide').click();
+	await expect(ink(page)).toHaveCount(0);
+});
+
 test('the open menu arrow stays visible under the pointer in a contrast theme', async ({
 	page,
 }) => {

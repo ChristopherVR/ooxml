@@ -567,9 +567,16 @@ export class EditorStateService {
 		if (ids.length === 0) {
 			return;
 		}
-		this.commit(this.t('pptx.undoAction.delete'), slideIndex, (els) =>
-			deleteElementsByIds(els, ids),
-		);
+		const slide = this.slides()[slideIndex];
+		// A selection can outlive its element (Delete All Ink, a peer): that is no undo step.
+		if (
+			slide &&
+			[...this.templatesForSlide(slide.id), ...slide.elements].some(({ id }) => ids.includes(id))
+		) {
+			this.commit(this.t('pptx.undoAction.delete'), slideIndex, (els) =>
+				deleteElementsByIds(els, ids),
+			);
+		}
 		this.selectedIds.set([]);
 	}
 
