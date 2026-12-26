@@ -55,6 +55,19 @@ describe('table cell borders', () => {
 		expect(ctx.cells).toHaveLength(5);
 	});
 
+	it('draws the side that is seen in a right-to-left table, as Word does', () => {
+		const model = sample();
+		(model.blocks[0] as Table).rightToLeft = true;
+		const view = viewAt(model, 'b');
+		setCellBorders(view, 'left');
+		const [first] = cells(view, model);
+		// The cell to the left of `b` is `c`: they share the line that the file calls right and left.
+		expect(first![1]!.borders?.right?.style).toBe('single');
+		expect(first![2]!.borders?.left?.style).toBe('single');
+		expect(first![1]!.borders?.left).toBeUndefined();
+		view.destroy();
+	});
+
 	it('draws a side on the caret cell and the neighbour that shares the edge, then toggles it off', () => {
 		const model = sample();
 		const view = viewAt(model, 'b');

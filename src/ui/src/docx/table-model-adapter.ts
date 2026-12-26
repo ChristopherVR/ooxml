@@ -90,6 +90,7 @@ export function tableNode(
 					borders: attrs.borders,
 					directBorders: cell.borders ? JSON.stringify(cell.borders) : null,
 					margins: attrs.margins,
+					mirrored: attrs.mirrored,
 					styleVerticalAlign: attrs.styleVerticalAlign,
 					styleMargins: attrs.styleMargins,
 					contentControl: cell.contentControl ?? null,
@@ -150,17 +151,24 @@ export function tablePropertiesFromNode(node: ProseMirrorNode, prior?: Table): P
 	const widthTwips = readWidthTwips(attrs.widthTwips) ?? fallback?.widthTwips;
 	const widthPercent = readWidthPercent(attrs.widthPercent) ?? fallback?.widthPercent;
 	const borders = parseBordersJson(attrs.borders) ?? fallback?.borders;
-	const alignment = attrs.alignment;
-	const indentTwips = attrs.indentTwips;
+	// Cleared on the node (an undone drag of the table's edge) means that the table has none.
+	const alignment = attrs.alignment ?? fallback?.alignment;
+	const indentTwips = attrs.indentTwips ?? fallback?.indentTwips;
+	const rightToLeft = attrs.rightToLeft ?? prior?.rightToLeft;
 
 	return {
-		// A change writes a physical alignment; otherwise keep the source's logical start/end.
-		...((alignment === 'left' || alignment === 'center' || alignment === 'right') &&
-			alignment !== prior?.alignment && { alignment, justification: alignment }),
+		// A change writes left or right; otherwise keep the source's start or end.
+		...((alignment === 'left' || alignment === 'center' || alignment === 'right') && {
+			alignment,
+			...(alignment !== prior?.alignment
+				? { justification: alignment }
+				: prior?.justification && { justification: prior.justification }),
+		}),
 		...(typeof indentTwips === 'number' &&
 			Number.isSafeInteger(indentTwips) && {
 				indentTwips: signedTwips(indentTwips),
 			}),
+		...(rightToLeft && { rightToLeft: true }),
 		...(look && { look }),
 		...(layout && { layout }),
 		...(grid && { grid }),

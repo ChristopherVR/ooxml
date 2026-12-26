@@ -159,6 +159,10 @@
 .dve-paper td p {
 	margin: 0;
 }
+/* A right-to-left table turns its columns round, not the text in them nor the tables inside. */
+.dve-paper :is(table, td > p):not([dir]) {
+	direction: ltr;
+}
 [data-table-gridlines] :is(.dve-paper td, .dve-print-cell) {
 	outline: 1px dashed var(--line);
 	outline-offset: -1px;

@@ -112,7 +112,10 @@ export function renderTable(
 		const frameLayers: HTMLElement[] = [];
 		const rules: HTMLElement[] = [];
 		if (frame) rowEl.append(spacedTableFrame(frame, row.heightPx));
-		row.cells.forEach((paragraphs, cellIndex) => {
+		// In reading order in the DOM: the first cell of a right-to-left table is the last drawn one.
+		const cells = [...row.cells.entries()];
+		if (box.mirrored) cells.reverse();
+		cells.forEach(([cellIndex, paragraphs]) => {
 			const geometry = geometryOf(row, cellIndex, columnWidthPx);
 			// With cell spacing the cell is a box inside the row, with all its borders in it.
 			const spaced = geometry.box;

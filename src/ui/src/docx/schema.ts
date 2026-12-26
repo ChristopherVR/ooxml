@@ -319,6 +319,8 @@ export const schema = new Schema({
 				layout: { default: null },
 				widthTwips: { default: null },
 				widthPercent: { default: null },
+				/** `w:bidiVisual`; null in a document of an older editor. `alignment` is logical. */
+				rightToLeft: { default: null },
 				alignment: { default: null },
 				indentTwips: { default: null },
 				/** The alignment and indent the table style gives: display only, never written back. */
@@ -364,6 +366,7 @@ export const schema = new Schema({
 				return [
 					'table',
 					{
+						...(node.attrs.rightToLeft && { dir: 'rtl' }),
 						style: tableStyle(node.attrs),
 						...(revision && {
 							class: 'dve-revision-table',
@@ -410,6 +413,8 @@ export const schema = new Schema({
 				shadingEdited: { default: false },
 				/** Direct cell margins (`w:tcMar`) in twips as JSON; missing sides inherit table defaults. */
 				margins: { default: null },
+				/** The cell of a right-to-left table, which draws its sides mirrored: display only. */
+				mirrored: { default: false },
 				/** The table style's `w:vAlign` and `w:tcMar` for this cell: display only. */
 				styleVerticalAlign: { default: null },
 				styleMargins: { default: null },

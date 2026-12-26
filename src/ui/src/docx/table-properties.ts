@@ -115,8 +115,11 @@ export function applyTableProperties(
 	{
 		alignment,
 		indentTwips,
+		rightToLeft,
 		cellSpacing,
-	}: Pick<Table, 'alignment' | 'indentTwips'> & { cellSpacing?: CellSpacingPatch } = {},
+	}: Pick<Table, 'alignment' | 'indentTwips' | 'rightToLeft'> & {
+		cellSpacing?: CellSpacingPatch;
+	} = {},
 ): boolean {
 	const context = tablePropertiesContext(view.state);
 	if (!view.editable || !context) return false;
@@ -127,6 +130,7 @@ export function applyTableProperties(
 		cellAlignment === undefined &&
 		alignment === undefined &&
 		indentTwips === undefined &&
+		rightToLeft === undefined &&
 		cellSpacing === undefined
 	)
 		return true;
@@ -142,6 +146,14 @@ export function applyTableProperties(
 		);
 	if (alignment !== undefined && alignment !== context.table.attrs.alignment)
 		tr.setNodeAttribute(context.pos, 'alignment', alignment);
+	if (rightToLeft !== undefined && rightToLeft !== Boolean(context.table.attrs.rightToLeft)) {
+		tr.setNodeAttribute(context.pos, 'rightToLeft', rightToLeft);
+		context.table.forEach((row, rowOffset) =>
+			row.forEach((_cell, offset) =>
+				tr.setNodeAttribute(context.pos + 2 + rowOffset + offset, 'mirrored', rightToLeft),
+			),
+		);
+	}
 	if (indentTwips !== undefined && indentTwips !== context.table.attrs.indentTwips)
 		tr.setNodeAttribute(context.pos, 'indentTwips', indentTwips);
 	for (const row of Object.keys(rowPatch).length ? context.rows : []) {

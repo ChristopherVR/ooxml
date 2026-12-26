@@ -35,6 +35,13 @@ import {
 /** The gap offered when spacing between cells is first allowed. */
 const FIRST_GAP_INCHES = 0.02;
 
+const INDENT_FROM_LEFT = 'Indent from left (inches)';
+const INDENT_FROM_RIGHT = 'Indent from right (inches)';
+
+/** The side that an alignment means in a right-to-left table, or the alignment for a side there. */
+const mirroredAlignment = (alignment: string, rtl: boolean): string =>
+	!rtl || alignment === 'center' ? alignment : alignment === 'left' ? 'right' : 'left';
+
 export function createTablePropertiesDialog(
 	viewOf: () => EditorView | undefined,
 	modelOf: () => DocumentModel | undefined = () => undefined,
@@ -47,7 +54,12 @@ export function createTablePropertiesDialog(
 		['center', 'Center'],
 		['right', 'Right'],
 	]);
+	const direction = selectOf([
+		['ltr', 'Left to right'],
+		['rtl', 'Right to left'],
+	]);
 	const indent = numberInput(-22, 22, 0.01);
+	const indentField = labelled(INDENT_FROM_LEFT, indent);
 	const specified = checkbox('Specify height');
 	const height = numberInput(0.01, 22, 0.01);
 	const rule = selectOf([
@@ -79,7 +91,8 @@ export function createTablePropertiesDialog(
 	const content = [
 		fieldset(
 			'Table',
-			row(labelled('Table alignment', alignment), labelled('Indent from left (inches)', indent)),
+			row(labelled('Table alignment', alignment), indentField),
+			row(labelled('Table direction', direction)),
 		),
 		fieldset(
 			'Row',
@@ -108,6 +121,7 @@ export function createTablePropertiesDialog(
 	let locale: EditorLocale = 'en';
 	const changed = new Set<string>();
 	const controls = {
+		direction,
 		alignment,
 		indent,
 		specified: specified.input,
@@ -119,9 +133,17 @@ export function createTablePropertiesDialog(
 		gap,
 		...margins,
 	};
+	const nameIndent = (label: string) => {
+		indentField.firstElementChild!.textContent = label;
+		delete indent.dataset.localearialabel;
+		indent.setAttribute('aria-label', label);
+		localizeElement(indentField, locale);
+	};
 	const validate = () => {
 		height.disabled = rule.disabled = !specified.input.checked;
-		indent.disabled = alignment.value !== 'left';
+		const rtl = direction.value === 'rtl';
+		indent.disabled = alignment.value !== (rtl ? 'right' : 'left');
+		nameIndent(rtl ? INDENT_FROM_RIGHT : INDENT_FROM_LEFT);
 		gap.disabled = spaced.input.disabled || !spaced.input.checked;
 		const invalid = Object.entries(controls).filter(
 			([key, control]) =>
@@ -160,6 +182,11 @@ export function createTablePropertiesDialog(
 		gap.value = String(FIRST_GAP_INCHES);
 		validate();
 	});
+	// The table keeps its alignment and indent when it is turned round, but at the other side.
+	direction.addEventListener('change', () => {
+		alignment.value = mirroredAlignment(alignment.value, true);
+		validate();
+	});
 	let opener: HTMLElement | undefined;
 	const hide = (restoreToOpener = true) => {
 		setDialogOpen(element, false);
@@ -188,7 +215,8 @@ export function createTablePropertiesDialog(
 		for (const side of sides)
 			if (changed.has(side))
 				marginPatch[side] = signedTwips(Math.round(Number(margins[side].value) * 1440));
-		const selected = alignment.value;
+		const rtl = direction.value === 'rtl';
+		const selected = mirroredAlignment(alignment.value, rtl);
 		const horizontal =
 			changed.has('alignment') &&
 			(selected === 'left' || selected === 'center' || selected === 'right')
@@ -201,6 +229,7 @@ export function createTablePropertiesDialog(
 		if (
 			applyTableProperties(view, patch, marginPatch, cellMargins.patch(), cellAlignment.patch(), {
 				...(horizontal !== undefined && { alignment: horizontal }),
+				...(changed.has('direction') && { rightToLeft: rtl }),
 				...(!indent.disabled &&
 					changed.has('indent') && {
 						indentTwips: signedTwips(Math.round(Number(indent.value) * 1440)),
@@ -242,8 +271,12 @@ export function createTablePropertiesDialog(
 			changed.clear();
 			element.replaceChildren(...content);
 			localizeDialog(element, locale);
-			alignment.value =
-				context.table.attrs.alignment ?? context.table.attrs.styleAlignment ?? 'left';
+			const rtl = Boolean(context.table.attrs.rightToLeft);
+			direction.value = rtl ? 'rtl' : 'ltr';
+			alignment.value = mirroredAlignment(
+				context.table.attrs.alignment ?? context.table.attrs.styleAlignment ?? 'left',
+				rtl,
+			);
 			const indentTwips: unknown =
 				context.table.attrs.indentTwips ?? context.table.attrs.styleIndentTwips;
 			indent.value = String(typeof indentTwips === 'number' ? indentTwips / 1440 : 0);

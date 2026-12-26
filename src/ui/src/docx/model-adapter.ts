@@ -479,6 +479,10 @@ function convertDocToModel(
 				widthTwips: _width,
 				widthPercent: _percent,
 				borders: _borders,
+				rightToLeft: _rightToLeft,
+				alignment: _alignment,
+				justification: _justification,
+				indentTwips: _indent,
 				structureEditable: _structureEditable,
 				restructurable: _restructurable,
 				...descriptors

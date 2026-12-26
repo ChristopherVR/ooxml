@@ -221,7 +221,10 @@ export function setCellBorders(
 ): boolean {
 	const ctx = tableBorderContext(view.state);
 	if (!view.editable || !ctx) return false;
-	const edges = edgesOf(preset === 'none' ? 'all' : preset, ctx.rect);
+	// `left` and `right` are the sides seen, which a right-to-left table stores mirrored.
+	const rtl = view.state.doc.nodeAt(ctx.tablePos)?.attrs.rightToLeft;
+	const sides = rtl && (preset === 'left' || preset === 'right') ? OPPOSITE[preset] : preset;
+	const edges = edgesOf(sides === 'none' ? 'all' : sides, ctx.rect);
 	if (!edges.length) return false;
 	const allHave =
 		preset !== 'none' &&
@@ -233,7 +236,7 @@ export function setCellBorders(
 	);
 }
 
-/** Paint a single edge, including the neighbor's side of that edge. */
+/** Paint a single edge, on the side where it is seen, including the neighbor's side of that edge. */
 export function paintCellBorder(
 	view: EditorView,
 	tablePos: number,
@@ -257,7 +260,9 @@ export function paintCellBorder(
 		rect: { top: row, bottom: row, left: column, right: column },
 		cells: [],
 	};
-	return applyEdits(view, ctx, [{ row, column, side, pen }]);
+	const stored =
+		table.attrs.rightToLeft && (side === 'left' || side === 'right') ? OPPOSITE[side] : side;
+	return applyEdits(view, ctx, [{ row, column, side: stored, pen }]);
 }
 
 export interface CellBorderSettings {

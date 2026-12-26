@@ -28,7 +28,7 @@ afterEach(() => {
 function setup(
 	allRows = false,
 	complex = false,
-	alignment: Pick<Table, 'alignment' | 'justification' | 'indentTwips'> = {},
+	alignment: Pick<Table, 'alignment' | 'justification' | 'indentTwips' | 'rightToLeft'> = {},
 ) {
 	const model = createDocument();
 	const table: Table = {
@@ -211,6 +211,55 @@ describe('Table Properties', () => {
 		change(label, '0');
 		submit();
 		expect(read()).toMatchObject({ alignment: 'left', indentTwips: 0 });
+	});
+
+	it('saves a cleared indent and alignment as none', () => {
+		const { view, read } = setup(false, false, {
+			alignment: 'right',
+			justification: 'end',
+			indentTwips: signedTwips(720),
+		});
+		expect(read()).toMatchObject({ justification: 'end', indentTwips: 720 });
+		const table = view.state.doc.firstChild!;
+		view.dispatch(
+			view.state.tr.setNodeMarkup(0, undefined, {
+				...table.attrs,
+				alignment: null,
+				indentTwips: null,
+			}),
+		);
+		expect(read().alignment).toBeUndefined();
+		expect(read().justification).toBeUndefined();
+		expect(read().indentTwips).toBeUndefined();
+	});
+
+	it('turns a table round in one undo step and names the sides as they are seen', () => {
+		const { view, dialog, input, change, submit, read } = setup(false, false, {
+			alignment: 'left',
+			indentTwips: signedTwips(720),
+		});
+		const before = read();
+		dialog.open();
+		expect(input('Table direction').value).toBe('ltr');
+		change('Table direction', 'rtl');
+		input('Table direction').dispatchEvent(new Event('change', { bubbles: true }));
+		// The rows start at the right now, and the indent counts from there.
+		expect(input('Table alignment').value).toBe('right');
+		expect(input('Indent from right (inches)').value).toBe('0.5');
+		submit();
+		expect(read()).toEqual({ ...before, rightToLeft: true });
+		expect(view.dom.querySelector('table')!.getAttribute('dir')).toBe('rtl');
+
+		dialog.open();
+		change('Table alignment', 'left');
+		expect(input('Indent from right (inches)').disabled).toBe(true);
+		submit();
+		expect(read()).toMatchObject({ rightToLeft: true, alignment: 'right' });
+
+		undo(view.state, view.dispatch);
+		undo(view.state, view.dispatch);
+		expect(read()).toEqual(before);
+		expect(view.dom.querySelector('table')!.hasAttribute('dir')).toBe(false);
 	});
 
 	it('applies row and default margin changes in one undo step and keeps cell overrides', () => {

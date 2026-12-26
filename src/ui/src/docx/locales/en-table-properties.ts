@@ -30,4 +30,6 @@ export const enTableProperties = {
 	'Only for tables in the document body.': 'Only for tables in the document body.',
 	'Enter a measurement within the displayed range.':
 		'Enter a measurement within the displayed range.',
+	'Table direction': 'Table direction',
+	'Indent from right (inches)': 'Indent from right (inches)',
 } as const;

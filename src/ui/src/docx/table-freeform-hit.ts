@@ -105,7 +105,7 @@ function locate(
 			...found,
 			element,
 			box: unionOf(piecesOf(element, cells).map((piece) => piece.getBoundingClientRect())),
-			rtl: getComputedStyle(element).direction === 'rtl',
+			rtl: Boolean(found.table.attrs.rightToLeft),
 		}
 	);
 }

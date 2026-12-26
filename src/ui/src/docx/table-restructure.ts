@@ -216,6 +216,7 @@ export function nodeFromResult(
 					borders: model.borders ? JSON.stringify(model.borders) : null,
 					directBorders: model.borders ? JSON.stringify(model.borders) : null,
 					margins: model.margins ? JSON.stringify(model.margins) : null,
+					mirrored: Boolean(old.attrs.rightToLeft),
 					contentControl: null,
 				});
 			}

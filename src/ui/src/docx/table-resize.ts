@@ -6,6 +6,7 @@
 import { loadWordTableTools, type ColumnDragMode, type WordTableTools } from 'ooxml-core/docx/ui';
 import { twipsFromPixels } from 'ooxml-core/units';
 import type { EditorCore } from './editor-core';
+import { focusView } from './focus-view';
 import { translate, type LocalizationKey } from './localization';
 import {
 	applyColumnMove,
@@ -140,6 +141,8 @@ export async function startTableResize(
 				if (!moved || !same) return;
 				if (!drag.apply(travel(end), dragMode(end)))
 					say('tableTab.resizeLocked', end.clientX, end.clientY);
+				// The keyboard goes on in the document (undo); a touch would bring up its keyboard.
+				else if (end.pointerType !== 'touch') focusView(core.view);
 			},
 			{ signal, capture: true },
 		);
