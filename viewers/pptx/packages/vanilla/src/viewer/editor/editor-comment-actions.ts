@@ -2,7 +2,11 @@
 // other binding (including the nested-reply tree traversal for edit/delete/
 // resolve, which used to be reimplemented here); this module only wires them
 // to the editor store's history-aware commit path.
-import type { CommentsPanelController, SlideCommentsChange } from 'ooxml-ui/pptx';
+import type {
+	CommentReadController,
+	CommentsPanelController,
+	SlideCommentsChange,
+} from 'ooxml-ui/pptx';
 import {
 	addCommentToList,
 	createCommentsPanelController,
@@ -27,6 +31,8 @@ import type { EditorOps } from './editor-operations';
  */
 export interface CommentsPanelBinding {
 	controller: CommentsPanelController;
+	/** Which comments are new; absent where nothing shows it. */
+	read?: CommentReadController | undefined;
 	slideIndex(): number;
 	slideId(): string;
 	canEdit(): boolean;
@@ -67,6 +73,8 @@ export function createCommentActions(deps: {
 	ops: EditorOps;
 	/** Options > General > "User name" override; falls back to "You" when unset/blank. */
 	getUserName?: () => string | undefined;
+	/** Learns which comments were written here. */
+	read?: CommentReadController | undefined;
 }): CommentActions {
 	const authorName = (): string => deps.getUserName?.() || 'You';
 	/**
@@ -96,6 +104,7 @@ export function createCommentActions(deps: {
 		canEdit: () => deps.store.get().editable,
 		authorName,
 		selectedElementId: () => deps.store.get().selectedElementId,
+		wrote: (comment) => deps.read?.wrote(comment),
 		commit: (slides) => {
 			commitSlidePatch(deps, { slides });
 		},
@@ -110,12 +119,20 @@ export function createCommentActions(deps: {
 	});
 	const panel: CommentsPanelBinding = {
 		controller,
+		read: deps.read,
 		slideIndex: () => deps.store.get().currentSlide,
 		slideId: () => {
 			const state = deps.store.get();
 			return state.slides[state.currentSlide]?.id ?? '';
 		},
 		canEdit: () => deps.store.get().editable,
+	};
+
+	const written = (comment: PptxComment | undefined): string | null => {
+		if (comment) {
+			deps.read?.wrote(comment);
+		}
+		return comment?.id ?? null;
 	};
 
 	return {
@@ -132,7 +149,7 @@ export function createCommentActions(deps: {
 					mentions,
 				);
 			});
-			return next ? (next[next.length - 1]?.id ?? null) : null;
+			return written(next?.at(-1));
 		},
 		addCommentReply(parentId, text, mentions) {
 			const next = applyToActiveComments((comments) =>
@@ -142,7 +159,7 @@ export function createCommentActions(deps: {
 				return null;
 			}
 			const parent = next.find((comment) => comment.id === parentId);
-			return parent?.replies?.at(-1)?.id ?? null;
+			return written(parent?.replies?.at(-1));
 		},
 		editComment(id, text) {
 			applyToActiveComments((comments) => editCommentInList(comments, id, text));

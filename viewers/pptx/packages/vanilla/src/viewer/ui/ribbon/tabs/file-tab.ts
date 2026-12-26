@@ -340,6 +340,7 @@ export function createFileTab(
 				accountAuth,
 				handlers.getStorage?.(),
 				handlers.getCloudFiles?.().providers,
+				() => handlers.getCustomization?.().commentReadState.provider,
 			);
 		}
 		main.appendChild(footer);

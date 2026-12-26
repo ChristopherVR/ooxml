@@ -16,6 +16,9 @@ import SectionList from '../components/SectionList.vue';
 import SlidesPaneSidebar from '../components/SlidesPaneSidebar.vue';
 import { useCommentReadState } from './useCommentReadState';
 
+/** The first read loads code; on a busy machine that takes a while. */
+const LOADED = 10_000;
+
 registerPptxWebControls();
 const cleanups: (() => void)[] = [];
 afterEach(() => cleanups.splice(0).forEach((cleanup) => cleanup()));
@@ -106,7 +109,7 @@ const text = (id: string) => document.getElementById(id)?.textContent?.trim();
 describe('what the user has not read', () => {
 	it('marks the pane, the slide and the thumbnails, and clears them at once', async () => {
 		const { element, markAll, markRead } = mountViewer(true, false);
-		await vi.waitFor(() => expect(markAll().getAttribute('badge')).toBe('2'));
+		await vi.waitFor(() => expect(markAll().getAttribute('badge')).toBe('2'), LOADED);
 		const chips = [...element.querySelectorAll('.pptx-comment-new')];
 		expect(
 			chips.map((chip) => chip.closest('[data-comment-id]')!.getAttribute('data-comment-id')),

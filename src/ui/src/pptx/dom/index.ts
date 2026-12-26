@@ -7,6 +7,7 @@ export * from './presentation-rerender';
 export * from './registry';
 export * from './slide-stage';
 export * from './types';
+export * from './unread-cue';
 export * from './elements/chart-editable';
 export * from './elements/chart-svg';
 export * from './elements/chart-title-editor';

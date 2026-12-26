@@ -1,10 +1,13 @@
 import {
 	buildReviewRibbon,
+	COMMENT_READ_OFF,
 	commentCounts,
 	EMPTY_RESOLVED_CUSTOMIZATION,
 	findCommentLocation,
 	isDialogAvailable,
 	isReviewCommentCommand,
+	reviewClearState,
+	runReviewClearCommand,
 	runReviewCommentCommand,
 	runReviewProofing,
 	trackActiveComment,
@@ -38,7 +41,9 @@ export function createReviewTab(
 	let commentsOpen = false;
 	// The comment Previous / Next / Delete act on; follows the user's own picks in the panel.
 	let activeCommentId: string | null = null;
-	const providers = () => (handlers.getCustomization?.() ?? EMPTY_RESOLVED_CUSTOMIZATION).proofing;
+	const read = handlers.commentRead;
+	const customization = () => handlers.getCustomization?.() ?? EMPTY_RESOLVED_CUSTOMIZATION;
+	const providers = () => customization().proofing;
 	const refresh = () => {
 		const host = handlers.reviewComments;
 		const slides = host?.slides() ?? [];
@@ -56,10 +61,8 @@ export function createReviewTab(
 			canLanguage: true,
 			canCompare: true,
 			canComments: true,
-			languageHidden: !isDialogAvailable(
-				handlers.getCustomization?.() ?? EMPTY_RESOLVED_CUSTOMIZATION,
-				'options',
-			),
+			languageHidden: !isDialogAvailable(customization(), 'options'),
+			...reviewClearState({ read: read?.getSnapshot() ?? COMMENT_READ_OFF, host }, customization()),
 		});
 	};
 	const stopTracking = trackActiveComment(doc, (id) => {
@@ -68,6 +71,7 @@ export function createReviewTab(
 			refresh();
 		}
 	});
+	const stopRead = read?.subscribe(refresh);
 	section.addEventListener('command-request', (event) => {
 		const id = (event as RibbonCommandRequestEvent).detail.id;
 		const proofed = runReviewProofing(id, {
@@ -78,6 +82,9 @@ export function createReviewTab(
 			origin: section,
 		});
 		if (proofed) {
+			return;
+		}
+		if (runReviewClearCommand(id, { read, host: handlers.reviewComments, editable })) {
 			return;
 		}
 		if (isReviewCommentCommand(id)) {
@@ -130,6 +137,9 @@ export function createReviewTab(
 			commentsOpen = open;
 			refresh();
 		},
-		destroy: stopTracking,
+		destroy() {
+			stopTracking();
+			stopRead?.();
+		},
 	};
 }

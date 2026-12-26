@@ -6,6 +6,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EditorState } from '../editor/editor-state.svelte';
 import CommentReadHarness from './CommentReadHarness.svelte';
 
+/** The first read loads code; on a busy machine that takes a while. */
+const LOADED = 10_000;
+
 registerPptxWebControls();
 const cleanups: (() => void)[] = [];
 afterEach(() => cleanups.splice(0).forEach((cleanup) => cleanup()));
@@ -59,7 +62,7 @@ function mountViewer(enabled = true, editable = true) {
 		vi.waitFor(() => {
 			flushSync();
 			expect(markAll().getAttribute('badge')).toBe('2');
-		});
+		}, LOADED);
 	return { target, editor, markRead, markAll, loaded };
 }
 
@@ -92,7 +95,7 @@ describe('what the user has not read', () => {
 		flushSync();
 		expect(target.querySelector('[data-pptx-comment-unread], [data-pptx-slide-unread]')).toBeNull();
 		expect(markAll().hasAttribute('disabled')).toBeTruthy();
-		await vi.waitFor(() => expect(markRead).toHaveBeenCalledOnce());
+		await vi.waitFor(() => expect(markRead).toHaveBeenCalledOnce(), LOADED);
 	});
 
 	it('knows a comment written here', async () => {

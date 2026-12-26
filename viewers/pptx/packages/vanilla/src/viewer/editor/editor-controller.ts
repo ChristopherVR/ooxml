@@ -116,6 +116,8 @@ export interface EditorControllerDeps {
 	setHandler(handler: PptxHandler, keepPrevious?: boolean): void;
 	/** Options > General > "User name" override for new comment/reply authorship. */
 	getUserName?: () => string | undefined;
+	/** Learns which comments were written here. */
+	commentRead?: import('ooxml-ui/pptx').CommentReadController | undefined;
 	/** Host `listConversionScope` option: how far a bare caret's Bullets / Numbering reach. */
 	getListConversionScope?: () => import('ooxml-ui/pptx').ListConversionScope | undefined;
 	/** Options > Proofing > AutoCorrect, applied to committed inline-edit text. */
@@ -277,6 +279,7 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 		isBetweenWindows: () => isCopyBetweenWindowsAllowed(deps.getCustomization?.()),
 		setHandler: deps.setHandler,
 		getUserName: deps.getUserName,
+		commentRead: deps.commentRead,
 		getListConversionScope: deps.getListConversionScope,
 		enterInlineEdit: (id) => {
 			interactions.closeInline(true);

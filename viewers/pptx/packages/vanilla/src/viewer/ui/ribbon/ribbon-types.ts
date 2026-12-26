@@ -73,6 +73,8 @@ export interface RibbonNavHandlers {
 	openComments(toggle?: boolean): void;
 	/** Review > Comments Previous / Next / Delete over the whole deck (omitted: those stay disabled). */
 	reviewComments?: ReviewCommentsHost;
+	/** Which comments are new (omitted: Mark All as Read stays disabled). */
+	commentRead?: import('ooxml-ui/pptx').CommentReadController | undefined;
 	openHyperlink(): void;
 	toggleTemplateEditing?(): void;
 	/** Enter the master view on `tab` (slides by default), or leave it when that tab is open. */

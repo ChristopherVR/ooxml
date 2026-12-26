@@ -84,6 +84,8 @@ export interface ChromeCallbackDeps {
 	openComments(toggle?: boolean): void;
 	/** The deck's slides and active slide, read straight from the store (the editor is built after the chrome). */
 	getSlides?(): readonly PptxSlide[];
+	/** Which comments are new, for the Review tab and the thumbnails. */
+	commentRead?: import('ooxml-ui/pptx').CommentReadController | undefined;
 	getCurrentSlide?(): number;
 	getGraphicTarget?: import('ooxml-ui/pptx').RibbonInsertState['getGraphicTarget'];
 	openHyperlink(): void;
@@ -208,6 +210,7 @@ export function buildChromeCallbacks(
 			openOutlineView: () => deps.openOutlineView(),
 			openNotesPage: () => deps.openNotesPage(),
 			openComments: (toggle) => deps.openComments(toggle),
+			commentRead: deps.commentRead,
 			reviewComments: {
 				slides: () => deps.getSlides?.() ?? [],
 				currentSlide: () => deps.getCurrentSlide?.() ?? 0,

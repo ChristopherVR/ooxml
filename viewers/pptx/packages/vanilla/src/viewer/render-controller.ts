@@ -1,5 +1,6 @@
 import type {
 	ChartPartRef,
+	CommentReadState,
 	ElementRenderErrorHandler,
 	ElementRenderFailures,
 	MasterViewCrudAction,
@@ -39,7 +40,7 @@ import {
 	withReusableThreeViews,
 } from './render';
 import { buildRenderFieldContext } from './render-field-context';
-import { appendCommentMarkers } from './render/comment-markers';
+import { appendCommentMarkers, updateCommentMarkers } from './render/comment-markers';
 import type { Store, ViewerState } from './state';
 import { openMasterTab } from './template-view-control';
 import type { ViewerChrome } from './ui';
@@ -129,6 +130,8 @@ export interface RenderControllerDeps {
 	onZoomClick(target: ZoomNavigationTarget, returnSlideIndex: number): void;
 	/** A canvas comment marker dot was clicked; bring the comments UI on screen. */
 	onCommentMarkerClick?(commentId: string): void;
+	/** Which comments are new, for the markers (omitted: none). */
+	isNewComment?(): CommentReadState['isNewThread'] | undefined;
 	onSmartArtNodeTextChange?(element: PptxElement, nodeId: string, text: string): void;
 	onSmartArtNodeFillChange?(element: PptxElement, nodeId: string, fill: string): void;
 	/**
@@ -160,6 +163,8 @@ export interface RenderControllerDeps {
 export interface RenderController {
 	/** Re-render everything (used after a chrome rebuild). */
 	renderAll(): void;
+	/** Show again which comment markers are new, in place: one that has the focus keeps it. */
+	showNewComments(): void;
 	/** Re-render the main stage + toolbar counters at the current state. */
 	renderStage(): void;
 	/** Forget the viewport measurement the fit scale reuses; call when the viewport resizes. */
@@ -438,6 +443,7 @@ export function createRenderController(deps: RenderControllerDeps): RenderContro
 					pageSize,
 					deps.getTranslator(),
 					deps.onCommentMarkerClick,
+					deps.isNewComment?.(),
 				);
 			}
 		}
@@ -583,6 +589,17 @@ export function createRenderController(deps: RenderControllerDeps): RenderContro
 	};
 
 	return {
+		showNewComments() {
+			const { slides, currentSlide, canvasSize } = store.get();
+			updateCommentMarkers(
+				doc,
+				deps.getChrome().stageWrap,
+				slides[currentSlide]?.comments ?? [],
+				canvasSize,
+				deps.getTranslator(),
+				deps.isNewComment?.() ?? (() => false),
+			);
+		},
 		renderAll() {
 			const chrome = deps.getChrome();
 			const state = store.get();

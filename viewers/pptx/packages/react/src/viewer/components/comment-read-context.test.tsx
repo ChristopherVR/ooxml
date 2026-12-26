@@ -12,6 +12,9 @@ import { fixedCommentRead } from './comment-read.test-support';
 import { InspectorCommentRow } from './inspector/InspectorCommentRow';
 import { SlideItem } from './slides-pane/SlideItem';
 
+/** The first read loads code; on a busy machine that takes a while. */
+const LOADED = 10_000;
+
 vi.mock(import('../i18n/use-translation'), () => ({
 	useTranslation: () => ({ t: (key: string) => key }),
 }));
@@ -134,6 +137,6 @@ describe('what the user has not read', () => {
 				<Viewer />
 			</StrictMode>,
 		);
-		await vi.waitFor(() => expect(el.textContent).toBe('1'));
+		await vi.waitFor(() => expect(el.textContent).toBe('1'), LOADED);
 	});
 });

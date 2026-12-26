@@ -379,6 +379,7 @@ export function buildViewerChrome(
 			options.onSelectSlide,
 			() => options.ribbonHandlers.edit.addSlide(),
 			options.thumbnailMenu,
+			options.ribbonHandlers.nav.commentRead,
 		);
 		body.appendChild(thumbnails.el);
 		replaceFrameContent(thumbnails.el, regions, 'slidesPane');

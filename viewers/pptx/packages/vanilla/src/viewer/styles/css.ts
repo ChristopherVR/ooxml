@@ -274,6 +274,7 @@ const CHROME_CSS = `
 .pptxv-thumbs-add:hover { background: var(--pptx-accent); color: var(--pptx-foreground); }
 .pptxv-thumbs-add svg { width: 12px; height: 12px; }
 .pptxv-thumb {
+	position: relative;
 	display: flex;
 	align-items: flex-start;
 	gap: 6px;

@@ -1,1 +1,1 @@
-export { appendCommentMarkers } from 'ooxml-ui/pptx/dom';
+export { appendCommentMarkers, updateCommentMarkers } from 'ooxml-ui/pptx/dom';

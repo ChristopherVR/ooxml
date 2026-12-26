@@ -132,6 +132,7 @@ import { createAiFocusController, createVanillaAiBridge, mountAiChat } from './a
 import { aiAssistants } from './ai-assistant-registry';
 import type { ChromeHost, ChromeLifecycle } from './chrome-lifecycle';
 import { buildMountChromeDeps, mountChrome, unmountChrome } from './chrome-lifecycle';
+import { createCommentReadState } from './comment-read-state';
 import { ViewerCustomizationHost } from './customization-host';
 import type { ViewerCustomizationLifecycle } from './customization-lifecycle';
 import { createViewerCustomizationLifecycle } from './customization-lifecycle';
@@ -404,6 +405,8 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	/** Host-replaced dialog bodies (Options, Share, Broadcast, Print); destroyed with the viewer. */
 	private dialogRegions: RegionSet | null = null;
 	private chromeRegions: RegionSet | null = null;
+	/** Which comments the user has not read; the building blocks do not show it. */
+	readonly commentRead: import('ooxml-ui/pptx').CommentReadController | undefined;
 
 	/**
 	 * Offered every dialog the editor would open (hyperlink, equation, find) before it opens its
@@ -412,6 +415,11 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	 */
 	protected requestHostDialog(_request: HostDialogRequest): boolean {
 		return false;
+	}
+
+	/** Whether this viewer shows which comments are new. */
+	protected showsUnreadComments(): boolean {
+		return true;
 	}
 
 	constructor(container: HTMLElement, options: PptxViewerOptions = {}) {
@@ -538,7 +546,18 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			getStageWrap: () => this.lifecycle.chrome.stageWrap,
 			redraw: () => this.renderer.renderStage(),
 		});
+		this.commentRead = this.showsUnreadComments()
+			? createCommentReadState({
+					store: this.store,
+					root: () => this.lifecycle?.chrome.root,
+					authorName: options.authorName,
+					customization: () => this.customization.getResolved(),
+					options: () => this.optionsController?.getOptions(),
+					translate: (key) => this.t(key),
+				})
+			: undefined;
 		this.renderer = createRenderController({
+			isNewComment: () => this.commentRead?.getSnapshot().isNewThread,
 			doc: this.doc,
 			store: this.store,
 			registry: this.registry,
@@ -701,6 +720,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			whenDeckLoaded: () => this.loading.whenDeckLoaded(),
 			getRoomSlidesForSave: () => readHostSlidesForSave(this.sessions?.getExternalSessionDoc()),
 			setHandler: (handler, keepPrevious) => this.loading.setHandler(handler, keepPrevious),
+			commentRead: this.commentRead,
 			getUserName: () =>
 				options.authorName || this.optionsController?.getOptions().general.userName,
 			getListConversionScope: () => this.options.listConversionScope,
@@ -721,6 +741,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			requestHostDialog: (request) => this.requestHostDialog(request),
 		});
 		this.editor.attachChrome();
+		this.commentRead?.subscribe(() => this.renderer.showNewComments());
 		this.rulers = createRulerController({
 			doc: this.doc,
 			store: this.store,
@@ -1108,6 +1129,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		// persisted File > Options values (undo depth, ribbon visibility, root
 		// classes, ScreenTips, etc.) for the first time.
 		this.optionsController.applyAll();
+		this.commentRead?.sync();
 		// Trust Center > "Allow external content" applies to the open deck at once.
 		this.detachExternalContentOption = this.optionsController.optionsStore.subscribeSelector(
 			(o) => o.trust.allowExternalContent,
@@ -2899,6 +2921,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		clearTimeout(this.chromeRebuildTimer);
 		this.stageRedraw.destroy();
 		this.live.dispose();
+		this.commentRead?.dispose();
 		this.unsubscribeSaveProgress?.();
 		this.unsubscribeChartEngine?.();
 		this.slidePackageClipboard.dispose();
@@ -3091,6 +3114,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		// Re-apply option-driven chrome behavior (ribbon visibility, ScreenTips,
 		// quick access) against the freshly mounted chrome.
 		this.optionsController.applyAll();
+		this.commentRead?.sync();
 	}
 }
 

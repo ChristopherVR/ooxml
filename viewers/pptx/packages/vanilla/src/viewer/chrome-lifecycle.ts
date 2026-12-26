@@ -1010,6 +1010,8 @@ export interface ChromeHost {
 	openOutlineView(): void;
 	openNotesPage(): void;
 	openComments(toggle?: boolean): void;
+	/** Which comments the user has not read. */
+	readonly commentRead: import('ooxml-ui/pptx').CommentReadController | undefined;
 	openHyperlink(): void;
 	openCustomShows(): void;
 	openDocumentProperties(): void;
@@ -1075,6 +1077,7 @@ export function buildMountChromeDeps(host: ChromeHost): MountChromeDeps {
 		getRegionSupport: () => host.getRegionSupport(),
 		regions: host.getChromeRegions(),
 		store: host.store,
+		commentRead: host.commentRead,
 		renderer: host.renderer,
 		initialTheme: host.currentTheme,
 		prev: () => host.prev(),

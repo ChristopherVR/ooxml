@@ -3,7 +3,7 @@ import type { PptxComment } from 'ooxml-core/pptx';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createTranslator } from '../i18n/translator';
-import { appendCommentMarkers } from './comment-markers';
+import { appendCommentMarkers, updateCommentMarkers } from './comment-markers';
 
 const canvasSize = { width: 960, height: 540 };
 
@@ -56,5 +56,12 @@ describe('appendCommentMarkers', () => {
 		expect(unread?.getAttribute('aria-label')).toBe('Bob: New');
 		const label = stage.querySelector(`#${unread?.getAttribute('aria-describedby')}`);
 		expect(label?.textContent).toBe('Unread comment');
+
+		// Read in place: the marker stays, and with it the focus.
+		updateCommentMarkers(document, stage, comments, canvasSize, createTranslator(), () => false);
+		expect(stage.querySelectorAll('button')[1]).toBe(unread);
+		expect(unread?.hasAttribute('data-pptx-comment-unread')).toBe(false);
+		expect(unread?.hasAttribute('aria-describedby')).toBe(false);
+		expect(unread?.textContent).toBe('2');
 	});
 });

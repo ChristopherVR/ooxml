@@ -13,6 +13,7 @@ import {
 import type {
 	AccountAuthConfig,
 	CloudFileProvider,
+	ResolvedCustomization,
 	DocumentStorage,
 	ViewerProfile,
 } from 'ooxml-ui/pptx';
@@ -20,6 +21,9 @@ import type {
 import { version as vanillaViewerVersion } from '../../../../../package.json';
 import type { Translator } from '../../../i18n';
 import { createEl } from '../../../render';
+
+/** The host's store of which comments were read. */
+type ReadProviderSource = () => ResolvedCustomization['commentReadState']['provider'];
 
 /**
  * File > Account page content: a local-only profile editor, a storage/privacy
@@ -36,6 +40,8 @@ export function renderAccountPage(
 	storage?: DocumentStorage,
 	/** The host `fileProviders`: File > Account lists them as connected services (none: no section). */
 	providers: readonly CloudFileProvider[] = [],
+	/** Where the host keeps which comments were read, when it does: Clear empties that too. */
+	readProvider?: ReadProviderSource,
 ): void {
 	const root = createEl(doc, 'div', 'pptxv-account');
 	main.appendChild(root);
@@ -50,7 +56,7 @@ export function renderAccountPage(
 
 	const storageSection = createEl(doc, 'section', 'pptxv-account-section');
 	root.appendChild(storageSection);
-	renderStorageSection(doc, t, storageSection, storage);
+	renderStorageSection(doc, t, storageSection, storage, readProvider);
 
 	root.appendChild(renderAboutSection(doc, t));
 
@@ -143,6 +149,7 @@ function renderStorageSection(
 	t: Translator,
 	section: HTMLElement,
 	storage: DocumentStorage | undefined,
+	readProvider: ReadProviderSource | undefined,
 ): void {
 	const heading = doc.createElement('h2');
 	heading.textContent = t('pptx.account.storage.title');
@@ -189,7 +196,7 @@ function renderStorageSection(
 			) {
 				return;
 			}
-			await clearAllLocalViewerData(storage);
+			await clearAllLocalViewerData(storage, readProvider?.());
 			notice.hidden = false;
 			notice.textContent = t('pptx.account.storage.clearedNotice');
 			await refresh();

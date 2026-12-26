@@ -128,6 +128,7 @@ export function openCommentsPanel(
 	let lastRendered = model.getComments();
 	const dispose = (): void => {
 		unsubscribe();
+		stopRead?.();
 		draftMentionTypeahead.destroy();
 		detach();
 		delete pane[DISPOSE];
@@ -151,6 +152,7 @@ export function openCommentsPanel(
 			render(editable);
 		}
 	});
+	const stopRead = panel.read?.subscribe(threads.showNew);
 	pane[DISPOSE] = dispose;
 
 	render(lastEditable);

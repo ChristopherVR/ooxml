@@ -9,8 +9,12 @@ import {
 	EDITOR_SLIDE_RAIL_WIDTH,
 	editorThumbnailStep,
 	SLIDE_VIRTUALIZATION_THRESHOLD,
+	UNREAD_SLIDE_ATTRIBUTE,
+	UNREAD_SLIDE_LABEL_KEY,
+	unreadSlideCue,
 } from 'ooxml-ui/pptx';
-import type { CanvasSize } from 'ooxml-ui/pptx';
+import type { CanvasSize, CommentReadController } from 'ooxml-ui/pptx';
+import { showUnreadCue } from 'ooxml-ui/pptx/dom';
 import type { PptxSection, PptxSlide, PptxSlideMaster } from 'pptx-viewer-core';
 
 import type { EditActions } from '../editor';
@@ -95,6 +99,7 @@ export function createThumbnailRail(
 	onSelect: (index: number) => void,
 	onAddSlide?: () => void,
 	menuDeps?: ThumbnailRailMenuDeps,
+	commentRead?: CommentReadController,
 ): ThumbnailRail {
 	const el = createEl(doc, 'aside', 'pptxv-thumbs');
 	el.setAttribute('role', 'navigation');
@@ -186,6 +191,12 @@ export function createThumbnailRail(
 		return pending;
 	};
 
+	const showUnread = (btn: HTMLElement, index: number): void => {
+		const cue = unreadSlideCue(commentRead?.getSnapshot().unreadBySlide[index], 'rail', index);
+		showUnreadCue(doc, btn, UNREAD_SLIDE_ATTRIBUTE, cue, t(UNREAD_SLIDE_LABEL_KEY));
+	};
+	const stopUnread = commentRead?.subscribe(() => buttons.forEach(showUnread));
+
 	const buildButton = (slide: PptxSlide, index: number, scale: number): HTMLButtonElement => {
 		const btn = createThumbnailRow(
 			doc,
@@ -204,6 +215,7 @@ export function createThumbnailRail(
 			getActive: () => activeIndex,
 			onSelect,
 		});
+		showUnread(btn, index);
 		buttons.set(index, btn);
 		return btn;
 	};
@@ -456,6 +468,7 @@ export function createThumbnailRail(
 			}
 		},
 		destroy() {
+			stopUnread?.();
 			contextMenu?.destroy();
 			virtualWindow.destroy();
 			clearRows();

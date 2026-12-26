@@ -243,6 +243,7 @@ export function openSettingsDialog(
 			languageKey: selectedLocaleCode,
 			customization,
 			aiEnabled: deps.aiEnabled === true,
+			commentReadState: true,
 			regionContext: support?.buildContext('dialog.options', close) ?? null,
 		});
 	};

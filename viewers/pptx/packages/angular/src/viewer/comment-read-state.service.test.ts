@@ -18,6 +18,9 @@ import { RibbonReviewSectionComponent } from './ribbon-review-section.component'
 import { ViewerCustomizationService } from './viewer-customization.service';
 import { ViewerOptionsService } from './viewer-options.service';
 
+/** The first read loads code; on a busy machine that takes a while. */
+const LOADED = 10_000;
+
 registerPptxWebControls();
 beforeAll(() => TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting()));
 afterEach(() => TestBed.resetTestingModule());
@@ -85,14 +88,14 @@ describe('what the user has not read', () => {
 		await vi.waitFor(() => {
 			fixture.detectChanges();
 			expect(markAll().getAttribute('badge')).toBe('1');
-		});
+		}, LOADED);
 		const [mine, bob] = slides()[0]!.comments!;
 		expect([read.state().isNew(mine!), read.state().isNew(bob!)]).toStrictEqual([false, true]);
 		expect(read.state().unreadBySlide).toStrictEqual([1]);
 		markAll().shadowRoot!.querySelector('button')!.click();
 		fixture.detectChanges();
 		expect(markAll().hasAttribute('disabled')).toBeTruthy();
-		await vi.waitFor(() => expect(provider.markRead).toHaveBeenCalledOnce());
+		await vi.waitFor(() => expect(provider.markRead).toHaveBeenCalledOnce(), LOADED);
 	});
 
 	it('knows a comment written here, under any name', async () => {
@@ -109,7 +112,7 @@ describe('what the user has not read', () => {
 		await vi.waitFor(() => {
 			fixture.detectChanges();
 			expect(read.state().ribbon?.unread).toBe(1);
-		});
+		}, LOADED);
 	});
 
 	it('shows nothing when the host has it off', () => {

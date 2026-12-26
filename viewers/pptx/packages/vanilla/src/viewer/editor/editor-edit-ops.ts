@@ -207,6 +207,8 @@ export interface EditActionsDeps {
 	setHandler(handler: PptxHandler, keepPrevious?: boolean): void;
 	/** Options > General > "User name" override for new comment/reply authorship. */
 	getUserName?: () => string | undefined;
+	/** Learns which comments were written here. */
+	commentRead?: import('ooxml-ui/pptx').CommentReadController | undefined;
 	/** Live host `listConversionScope` option, read on every Bullets / Numbering press. */
 	getListConversionScope?: () => import('ooxml-ui/pptx').ListConversionScope | undefined;
 }
@@ -283,7 +285,12 @@ export function createEditActions(deps: EditActionsDeps): EditActions {
 			getHandler: deps.getHandler,
 			setHandler: deps.setHandler,
 		}),
-		comments: createCommentActions({ store, ops, getUserName: deps.getUserName }),
+		comments: createCommentActions({
+			store,
+			ops,
+			getUserName: deps.getUserName,
+			read: deps.commentRead,
+		}),
 		toggleFormatPainter() {
 			const state = store.get();
 			store.set({

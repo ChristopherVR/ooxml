@@ -6,11 +6,11 @@ import {
 	COMMENT_MARKER_SIZE,
 	UNREAD_COMMENT_ATTRIBUTE,
 	UNREAD_COMMENT_LABEL_KEY,
-	UNREAD_LABEL_CLASS,
 } from '../index';
 
 import type { Translator } from '../i18n/translator';
 import { createEl } from './dom';
+import { showUnreadCue } from './unread-cue';
 
 /**
  * Append the numbered comment marker dots to a slide stage (Vanilla port of
@@ -82,15 +82,33 @@ export function appendCommentMarkers(
 			activateCommentMarker(event, () => onMarkerClick?.(marker.commentId)),
 		);
 		overlay.appendChild(dot);
-		const { labelId } = marker.unread;
-		if (labelId) {
-			dot.setAttribute(UNREAD_COMMENT_ATTRIBUTE, 'true');
-			dot.setAttribute('aria-describedby', labelId);
-			const label = createEl(doc, 'span', UNREAD_LABEL_CLASS);
-			label.id = labelId;
-			label.textContent = t(UNREAD_COMMENT_LABEL_KEY);
-			overlay.appendChild(label);
-		}
+		showUnreadCue(doc, dot, UNREAD_COMMENT_ATTRIBUTE, marker.unread, t(UNREAD_COMMENT_LABEL_KEY));
 	}
 	stage.appendChild(overlay);
+}
+
+/** Show again which of the markers {@link appendCommentMarkers} drew are of unread comments. */
+export function updateCommentMarkers(
+	doc: Document,
+	stage: HTMLElement,
+	comments: readonly PptxComment[],
+	canvasSize: CanvasSize,
+	t: Translator,
+	isNew: (comment: PptxComment) => boolean,
+): void {
+	const dots = stage.querySelectorAll<HTMLElement>('.pptxv-comment-marker');
+	buildCommentMarkers(comments, canvasSize.width, canvasSize.height, '', isNew).forEach(
+		(marker, index) => {
+			const dot = dots[index];
+			if (dot?.dataset.pptxCommentMarker === marker.commentId) {
+				showUnreadCue(
+					doc,
+					dot,
+					UNREAD_COMMENT_ATTRIBUTE,
+					marker.unread,
+					t(UNREAD_COMMENT_LABEL_KEY),
+				);
+			}
+		},
+	);
 }

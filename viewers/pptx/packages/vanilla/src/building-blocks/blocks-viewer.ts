@@ -11,6 +11,11 @@ import type { PptxViewerOptions } from '../viewer/types';
  * `allowExternalContent`, `collaboration`) as live changes, through {@link liveOptionPort}.
  */
 export class BuildingBlocksViewer extends PptxViewer {
+	/** The host builds its own comment views, so nothing here says which comments are new. */
+	protected override showsUnreadComments(): boolean {
+		return false;
+	}
+
 	private onHostDialog: ((request: HostDialogRequest) => boolean) | undefined;
 
 	constructor(

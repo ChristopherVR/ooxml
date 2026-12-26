@@ -1,3 +1,8 @@
+import {
+	NEW_COMMENT_CHIP_CLASS,
+	NEW_COMMENT_LABEL_KEY,
+	UNREAD_COMMENT_ATTRIBUTE,
+} from 'ooxml-ui/pptx';
 import type { PptxComment, PptxCommentMention, PptxModernCommentAuthor } from 'pptx-viewer-core';
 
 import type { CommentsPanelBinding } from '../editor/editor-comment-actions';
@@ -27,6 +32,8 @@ export interface CommentThreadView {
 	el: HTMLElement;
 	/** Re-render from the current model. */
 	update(comments: readonly PptxComment[], editable: boolean): void;
+	/** Show again which comments are new, in place: a half-typed reply keeps its focus. */
+	showNew(): void;
 }
 
 export function createCommentThreadView(
@@ -50,8 +57,27 @@ export function createCommentThreadView(
 	let comments: readonly PptxComment[] = [];
 	let editable = false;
 
+	/** The rows on screen. */
+	let rows: { comment: PptxComment; row: HTMLElement; meta: HTMLElement }[] = [];
+
+	const showNew = (): void => {
+		const isNew = panel.read?.getSnapshot().isNew;
+		for (const { comment, row, meta } of rows) {
+			row.toggleAttribute(UNREAD_COMMENT_ATTRIBUTE, isNew?.(comment) === true);
+			meta.querySelector(`.${NEW_COMMENT_CHIP_CLASS}`)?.remove();
+			if (isNew?.(comment)) {
+				row.setAttribute(UNREAD_COMMENT_ATTRIBUTE, 'true');
+				const chip = createEl(doc, 'span', NEW_COMMENT_CHIP_CLASS);
+				chip.textContent = t(NEW_COMMENT_LABEL_KEY);
+				meta.firstElementChild?.after(' ', chip);
+			}
+		}
+	};
+
 	const render = (): void => {
+		rows = [];
 		el.replaceChildren(...comments.map((comment) => renderComment(comment, editable, 0)));
+		showNew();
 	};
 
 	const actionBtn = (label: string, onClick: () => void): HTMLButtonElement => {
@@ -196,7 +222,10 @@ export function createCommentThreadView(
 		row.classList.toggle('is-resolved', comment.resolved === true);
 		row.classList.toggle('is-reply', depth > 0);
 		const meta = createEl(doc, 'div', 'pptxv-inspector-comment-meta');
-		meta.textContent = comment.author || t('pptx.comments.unknownAuthor');
+		const author = createEl(doc, 'span');
+		author.textContent = comment.author || t('pptx.comments.unknownAuthor');
+		meta.append(author);
+		rows.push({ comment, row, meta });
 		if (comment.resolved) {
 			const badge = createEl(doc, 'span', 'pptxv-inspector-comment-badge');
 			badge.textContent = t('pptx.comments.resolved');
@@ -231,5 +260,6 @@ export function createCommentThreadView(
 			editable = nextEditable;
 			render();
 		},
+		showNew,
 	};
 }
