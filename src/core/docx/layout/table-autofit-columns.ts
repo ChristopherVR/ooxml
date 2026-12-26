@@ -6,7 +6,7 @@ import { DIRECT_SPAN_SUM } from './grid-sums';
 import { cellRange, sideStrokesPx, TWIP_PX, type ContentRange } from './table-autofit-measure';
 import type { AutofitColumn } from './table-autofit-distribute';
 import { applyRowGaps, rowGaps } from './table-autofit-gaps';
-import { applyPreferredSpans, type PreferredSpan } from './table-autofit-spans';
+import { applyPreferredSpans, needPx, type PreferredSpan } from './table-autofit-spans';
 
 export interface PlacedCell {
 	cell: LayoutTableCell;
@@ -131,20 +131,22 @@ export function measureColumns(
 				column.preferredPx = Math.max(column.preferredPx ?? 0, preferredWidthPx);
 			else if (preferredFraction !== undefined)
 				column.preferredFraction = Math.max(column.preferredFraction ?? 0, preferredFraction);
+			// Below a cell with a preferred width, one without counts with its whole text (Word 16).
+			else if (column.preferredPx !== undefined)
+				column.preferredPx = Math.max(column.preferredPx, range.maxPx);
 		}
 	}
 	const gaps = rowGaps(table.rows, rowEnds, count, columnAt);
-	// Word drops a leading or trailing gap shared by every row. A zero preference
-	// keeps it out of the extra space in a wider table.
-	const dropped = gaps.length
-		? ownCell.map((own, index) => !own && !covered[index])
-		: ownCell.map(() => false);
+	// Word drops a column that no row has a cell in: a gap shared by every row, or the rest of a
+	// grid with more columns than the rows. A zero preference keeps it out of the extra space in a
+	// wider table.
+	const dropped = ownCell.map((own, index) => !own && !covered[index]);
+	for (const [index, drop] of dropped.entries()) if (drop) columns[index]!.preferredPx = 0;
 	const preferred: PreferredSpan[] = applyRowGaps(
 		gaps.filter(({ start, span }) => !dropped.slice(start, start + span).every(Boolean)),
 		columns,
 		ownCell,
 	);
-	for (const [index, drop] of dropped.entries()) if (drop) columns[index]!.preferredPx = 0;
 	for (const { placed } of spans) {
 		const { preferredWidthPx: widthPx, preferredFraction: fraction } = placed.cell;
 		if (widthPx === undefined && !fraction) continue;
@@ -205,14 +207,12 @@ function applySpanContent(
 		}
 		// The text of a merged cell with a width of its own may wrap in it, however long it is.
 		if (preferred !== undefined) continue;
-		if (range.maxPx > covered.reduce((sum, column) => sum + column.maxPx, 0))
-			spread(
-				covered,
-				range.maxPx,
-				(column) => column.maxPx,
-				(column, share) => {
-					column.maxPx = Math.max(column.maxPx, share);
-				},
-			);
+		// Any other merged text widens its columns, those with a preferred width too (Word 16).
+		if (range.maxPx > covered.reduce((sum, column) => sum + needPx(column), 0))
+			spread(covered, range.maxPx, needPx, (column, share) => {
+				column.maxPx = Math.max(column.maxPx, share);
+				if (column.preferredPx !== undefined)
+					column.preferredPx = Math.max(column.preferredPx, share);
+			});
 	}
 }

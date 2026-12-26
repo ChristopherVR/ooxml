@@ -11,8 +11,6 @@ const TOLERANCE = 11;
 
 /** Cases that are laid out another way here; see the README of the fixtures. */
 const DIFFERENT = new Set([
-	// Preferred widths past the text column in compatibility mode 14.
-	'm-all-auto-12000-M14',
 	// Tables in a cell of a fixed table: Word does not fit them to a cell without a width, and
 	// sizes their percentage columns another way.
 	'nn-none-fixed',
@@ -49,7 +47,7 @@ function checkEdges(box: LayoutTableBox, grid: readonly number[]) {
 	expect(Math.abs(end - wanted.at(-1)!)).toBeLessThanOrEqual(TOLERANCE + 10);
 }
 
-describe.each(['word-merged-widths', 'word-gap-widths'])('%s', (file) => {
+describe.each(['word-merged-widths', 'word-gap-widths', 'word-mixed-widths'])('%s', (file) => {
 	const cases = Object.entries(wordTableCases(new URL(`${file}.json`, fixtures)));
 
 	it.each(cases.filter(([name]) => !DIFFERENT.has(name)))('%s', async (_name, entry) => {

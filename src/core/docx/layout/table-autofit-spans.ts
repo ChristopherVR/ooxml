@@ -21,7 +21,8 @@ export interface PreferredSpan {
 /** Word keeps percentages in fiftieths of a percent. */
 const FIFTIETHS = 5000;
 
-const needPx = (column: AutofitColumn): number => column.preferredPx ?? column.maxPx;
+/** What a column needs: its preferred width, or its text without wrapping. */
+export const needPx = (column: AutofitColumn): number => column.preferredPx ?? column.maxPx;
 
 function applyWidth(covered: AutofitColumn[], widthPx: number): void {
 	const last = covered.at(-1)!;
