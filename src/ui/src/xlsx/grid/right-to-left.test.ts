@@ -204,6 +204,18 @@ describe('a right-to-left sheet in the grid', () => {
 		expect(left(host) + parseFloat(host.style.width)).toBe(end + 1);
 	});
 
+	it('puts the active cell for magnifiers over the painted one beside the scroll bar', () => {
+		const { ctx, view } = mount();
+		// The vertical scroll bar of a right-to-left sheet is at the left, before the cells.
+		Object.defineProperty(view.scroller, 'offsetWidth', { value: WIDTH + 15 });
+		Object.defineProperty(view.scroller, 'clientWidth', { value: WIDTH });
+		ctx.selection.set({ active: { row: 1, col: 1 } });
+		view.paint();
+		const id = view.root.querySelector('textarea')!.getAttribute('aria-activedescendant')!;
+		const cell = view.root.querySelector(`#${id}`);
+		expect(left(cell)).toBe(view.geometry.colX(1) + 15);
+	});
+
 	it('reads the cells to assistive technology in the order of the columns', () => {
 		const { view } = mount((sheet) => {
 			putCell(sheet, 0, 0, { value: 'one' });

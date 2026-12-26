@@ -238,8 +238,11 @@ export class GridA11y {
 				this.input.setAttribute('aria-activedescendant', cell.id);
 			const box = view.geometry.rangeBox(view.activeRange());
 			const g = view.geometry;
+			// This layer covers the scroll bars too, and that of a right-to-left sheet is at the left.
+			const { offsetWidth, clientWidth } = view.scroller;
+			const bar = view.metrics.rightToLeft ? offsetWidth - clientWidth : 0;
 			if (box.x >= 0 && box.y >= 0 && box.x + box.w <= g.width && box.y + box.h <= g.height)
-				cell.style.cssText = `left:${box.x}px;top:${box.y}px;width:${box.w}px;height:${box.h}px`;
+				cell.style.cssText = `left:${box.x + bar}px;top:${box.y}px;width:${box.w}px;height:${box.h}px`;
 			else cell.removeAttribute('style');
 		} else this.input.removeAttribute('aria-activedescendant');
 		if (!editing) {
