@@ -2304,23 +2304,17 @@ installed Visio 16 build is used to check that saved files open without repair.
       dashes, soft edges leave arrowheads out, and arrowheads at a stray move-to row are missing:
       the coverage picture in `pdf-blur-mask.ts` knows no caps, dashes or markers.
 
-- [ ] **P1** Bevel and 3-D rotation are approximations, not Visio's renderer. Perspective
-      foreshortening (camera distance fitted to Visio 16 renders), extrusion (flat-shaded side
-      faces) and the contour are drawn (`solid-3d.ts`, `render-solid.ts`), and a themed top bevel
-      or contour is read from the effect style's `a:sp3d` (`theme-solid.ts`). The 3-D Rotation
-      gallery holds the Office preset cameras (values read from PowerPoint over COM, signs fitted
-      to Visio 16 renders; `rotation-presets.ts`), bevels are a height profile per type lit by
-      the shape's `BevelLightingType` (15 types fitted to Visio exports) and `BevelMaterialType`
-      (flat and powder), text and pictures under perspective follow one affine fit of the
-      projection, and the children of a turned group turn with it (the same fit;
-      `bevel-shading.ts`, `render-bevel.ts`). Still open: the profiles are shaped by eye and
-      corners are rounded where Visio mitres them, strength varies with zoom, the oblique
-      gallery presets (no rotation cells) and Visio's own gallery values were not read, material 8
-      and the lighting colour tints are not drawn, `BevelLightingAngle` changed nothing in the
-      export and is not read, side-face shading is fitted to a few renders, a bottom bevel is read
-      and reported (Visio 16 shows no change on the front), perspective text and group children are
-      not projected point by point, and the shipped Visio themes carry no `a:bevelT`, so the
-      themed bevel path has no real-file evidence. Text has no Visio font metrics.
+- [ ] **P1** Bevel and 3-D rotation are approximations, not Visio's renderer. What is drawn and how
+      it was measured is in the [done list](parity-done.md) and in `docs/visio/parity.md`. Still
+      open: the shine on curved edges and on faces that catch the light, lighting colour tints,
+      mitred corners (ours are rounded), material 8, side faces under other lights than the
+      default one, solids that pass through each other or share a face (a turned group's members
+      are ordered whole, not face by face), the outline of a solid's back, and text and pictures
+      that converge with the perspective (they follow one affine fit). The oblique gallery
+      presets have no rotation cells and Visio's own gallery values were not read, a bottom bevel
+      is read and reported (Visio 16 shows no change on the front), and the shipped Visio themes
+      carry no `a:bevelT`, so the themed bevel path has no real-file evidence. PDF export leaves
+      the bevel's light out and reports it. Firefox and Safari were not compared.
 
 - [ ] **P2** Shape text is measured and wrapped with browser fonts, so a block can run past its
       saved text-box height where Visio fits it; the viewer reports it

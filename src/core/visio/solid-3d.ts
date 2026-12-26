@@ -9,14 +9,17 @@
  * f / (f - z) with f = 6.36 in / tan(fov / 2), a distance independent of the shape's size that was
  * measured at 30, 60 and 100 degrees (Visio clamps the field of view at 120 degrees). Extrusion
  * (`BevelDepthSize`) runs away from the viewer behind the shape, so its side faces are the quads
- * between the front outline and the back outline.
- * Lighting, materials and Visio's shading of the sides are not reproduced.
+ * between the front outline and the back outline. Side faces take the default light's brightness for
+ * their direction; highlights, other lights and materials are not reproduced on them.
  */
 import { parsePath } from '../geometry/absolute-svg-path';
 
 export interface Point2 {
 	x: number;
 	y: number;
+}
+export interface Point3 extends Point2 {
+	z: number;
 }
 export interface Turn3d {
 	x: number;
@@ -28,14 +31,16 @@ export const VISIO_PERSPECTIVE_LIMIT = (120 * Math.PI) / 180;
 /** Camera distance in inches at a field of view of 90 degrees. */
 export const VISIO_CAMERA_INCHES = 6.36;
 const CURVE_STEPS = 12;
+/** Stands in for the infinite camera distance of a parallel projection. */
+const PARALLEL_EYE = 1e7;
 
 export interface Projection {
 	/** The picture position of the shape point (x, y) lifted by `z` towards the viewer. */
 	point(x: number, y: number, z?: number): Point2;
 	/** Distance towards the viewer of the same point; larger is nearer. */
 	depth(x: number, y: number, z?: number): number;
-	/** The picture-plane direction and viewer-facing part of a local direction (x, y, 0). */
-	direction(x: number, y: number): { x: number; y: number; toward: number };
+	/** Where the viewer is in the shape's own frame (very far away without perspective). */
+	eye: Point3;
 }
 
 /** `unit` is how many inches one local unit measures; `centre` is the turning point. */
@@ -45,6 +50,7 @@ export function createProjection(turn: Turn3d, centre: Point2, unit = 1): Projec
 	const [cc, sc] = [Math.cos(turn.z), Math.sin(turn.z)];
 	const fov = Math.min(Math.max(turn.perspective, 0), VISIO_PERSPECTIVE_LIMIT);
 	const camera = fov > 0.001 ? VISIO_CAMERA_INCHES / Math.tan(fov / 2) / (unit || 1) : undefined;
+	const distance = camera ?? PARALLEL_EYE;
 	const turned = (x: number, y: number, z: number) => {
 		const x1 = x * ca - z * sa;
 		const z1 = x * sa + z * ca;
@@ -58,9 +64,10 @@ export function createProjection(turn: Turn3d, centre: Point2, unit = 1): Projec
 			return { x: centre.x + cc * px - sc * py, y: centre.y + sc * px + cc * py };
 		},
 		depth: (x, y, z = 0) => turned(x - centre.x, y - centre.y, z).z,
-		direction(x, y) {
-			const t = turned(x, y, 0);
-			return { x: cc * t.x - sc * t.y, y: sc * t.x + cc * t.y, toward: t.z };
+		eye: {
+			x: centre.x + distance * sa * cb,
+			y: centre.y + distance * sb,
+			z: distance * ca * cb,
 		},
 	};
 }
@@ -151,17 +158,26 @@ const area = (points: readonly Point2[]) => {
 	return sum / 2;
 };
 /**
- * Side faces of the shape pushed `depth` local units away from the viewer. Brightness is fitted to
- * four of Visio's renders (right side dark, top slightly dark, bottom light, left near the colour)
- * and is not Visio's lighting model.
+ * Brightness of a side face against the extrusion colour under Visio's default light. The light
+ * turns with the shape, so it depends only on the face's outward direction in the shape's own frame:
+ * measured on cylinders at 16 rotations, where one direction kept its brightness within 0.04.
+ */
+const sideShade = (x: number, y: number) =>
+	Math.max(0, 0.598 - 0.232 * x - 0.138 * y - 0.283 * (x * x - y * y) - 0.136 * x * y);
+/**
+ * Side faces of the shape pushed `depth` local units away from the viewer. `inside` adds the faces
+ * that show only their inner side, for a front one can look through: Visio lights them from outside
+ * (1) behind a translucent front and from inside (-1) when there is no fill.
  */
 export function extrudePaths(
 	paths: readonly string[],
 	projection: Projection,
 	depth: number,
+	inside: -1 | 0 | 1 = 0,
 ): Extrusion | undefined {
 	const back: Point2[][] = [];
 	const sides: ExtrusionFace[] = [];
+	const { eye } = projection;
 	for (const d of paths) {
 		const subpaths = flattenPath(d);
 		if (!subpaths) return undefined;
@@ -176,13 +192,12 @@ export function extrudePaths(
 			back.push(points.map((p) => projection.point(p.x, p.y, -depth)));
 			for (let i = 0; i < points.length; i++) {
 				const [p, q] = [points[i]!, points[(i + 1) % points.length]!];
-				const [dx, dy] = [q.x - p.x, q.y - p.y];
-				const length = Math.hypot(dx, dy);
+				const length = Math.hypot(q.x - p.x, q.y - p.y);
 				if (length < 1e-9) continue;
-				const normal = projection.direction((turnSign * dy) / length, (-turnSign * dx) / length);
-				if (normal.toward <= 1e-6) continue;
-				const screen = Math.hypot(normal.x, normal.y) || 1;
-				const shade = 0.9 - 0.18 * (normal.y / screen) - 0.7 * Math.max(0, normal.x / screen);
+				const nx = (turnSign * (q.y - p.y)) / length;
+				const ny = (turnSign * (p.x - q.x)) / length;
+				const inner = nx * (eye.x - p.x) + ny * (eye.y - p.y) <= 1e-3;
+				if (inner && !inside) continue;
 				sides.push({
 					points: [
 						projection.point(p.x, p.y),
@@ -190,7 +205,7 @@ export function extrudePaths(
 						projection.point(q.x, q.y, -depth),
 						projection.point(p.x, p.y, -depth),
 					],
-					shade: Math.max(0.1, shade),
+					shade: inner ? sideShade(inside * nx, inside * ny) : sideShade(nx, ny),
 					depth: projection.depth((p.x + q.x) / 2, (p.y + q.y) / 2, -depth / 2),
 				});
 			}
@@ -238,4 +253,14 @@ export function projectionMatrix(
 	const [a, c] = fit((p) => p.x);
 	const [b, d] = fit((p) => p.y);
 	return [a, b, c, d, mean.x - a * hw - c * hh, mean.y - b * hw - d * hh];
+}
+
+const clampByte = (value: number) => Math.max(0, Math.min(255, Math.round(value)));
+/** Scale a #rrggbb colour: below 1 darkens, above 1 lightens towards white. */
+export function shadeColor(hex: string, factor: number): string {
+	const channels = [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16) || 0);
+	return `#${channels
+		.map((value) => clampByte(factor <= 1 ? value * factor : value + (255 - value) * (factor - 1)))
+		.map((value) => value.toString(16).padStart(2, '0'))
+		.join('')}`;
 }

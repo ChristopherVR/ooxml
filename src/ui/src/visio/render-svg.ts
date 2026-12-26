@@ -1,7 +1,11 @@
 import {
+	childScene,
+	drawingOrder,
 	getVisioPageLayers,
 	projectPathData,
 	resolveVisioPageVisibility,
+	solidRender,
+	type Scene,
 	type VisioDocument,
 	type VisioPage,
 	type VisioShape,
@@ -33,8 +37,8 @@ import { createTextLayoutBudget, type TextLayoutBudget } from './text-layout';
 import { renderText } from './render-text';
 import { renderShadow, type ShadowContext } from './render-shadow';
 import { renderShapeEffects } from './render-effects';
-import { flatContent, groupChildrenWrapper, renderBevel, rotation3dWrapper } from './render-bevel';
-import { renderSolid, solidRender } from './render-solid';
+import { flatContent, renderBevel, rotation3dWrapper } from './render-bevel';
+import { renderSolid } from './render-solid';
 
 const NS = 'http://www.w3.org/2000/svg';
 export function svgElement<K extends keyof SVGElementTagNameMap>(name: K): SVGElementTagNameMap[K] {
@@ -182,6 +186,7 @@ function drawShape(
 	context: RenderContext,
 	pageId: string,
 	parentTransform: VisioMatrix = VISIO_IDENTITY_TRANSFORM,
+	scene?: Scene,
 ): void {
 	if (!hasVisibleShapeContent(shape, context.visible, context.renderable)) return;
 	if (++context.nodes > 50_000) {
@@ -226,16 +231,13 @@ function drawShape(
 	parent.append(group);
 	const world = composeVisioTransform(parentTransform, shape.transform);
 	const own = () => {
-		if (shown) drawOwn(shape, group, context, world);
+		if (shown) drawOwn(shape, group, context, world, scene);
 	};
 	const children = () => {
-		// A turned group turns its children with it.
-		const host = groupChildrenWrapper(shape, world);
-		if (host) {
-			group.append(host);
-			context.drawn.get(shape)!.host = host;
-		}
-		for (const child of shape.children) drawShape(child, host ?? group, context, pageId, world);
+		// The members of a group turned in 3-D are one scene with one camera.
+		const inner = childScene(shape, world, scene);
+		for (const child of drawingOrder(shape, inner))
+			drawShape(child, group, context, pageId, world, inner);
 	};
 	context.drawn.set(shape, { paths: [], shown });
 	const mode = shape.kind === 'group' ? shape.groupDisplayMode : undefined;
@@ -243,7 +245,8 @@ function drawShape(
 	if (mode !== 0) own();
 	if (mode !== 0 && mode !== 2) children();
 	// A group that casts the shadow of all it draws lies on it as a whole.
-	const shadow = shape.style.shadow?.group ? renderShadow(shape, world, context) : undefined;
+	const shadow =
+		title && shape.style.shadow?.group ? renderShadow(shape, world, context) : undefined;
 	if (shadow) title!.after(shadow);
 }
 function drawOwn(
@@ -251,15 +254,20 @@ function drawOwn(
 	outer: SVGElement,
 	context: RenderContext,
 	world: VisioMatrix,
+	scene: Scene | undefined,
 ): void {
 	const { warnings, defs, resources } = context;
 	// A 3-D rotation turns the shape's own drawing (and its text, unless kept flat) as one unit.
-	const solid = solidRender(shape, world);
-	const turned = rotation3dWrapper(shape, !!solid);
-	if (turned) outer.append(turned);
+	const solid = solidRender(shape, world, scene);
+	const turned = rotation3dWrapper(shape, solid);
+	if (turned) {
+		outer.append(turned);
+		context.drawn.get(shape)!.turned = turned;
+	}
 	const group = turned ?? outer;
 	// With projected outlines, text and pictures sit in a parallel-projected container.
-	const flat = solid && !shape.style.rotation3d?.keepTextFlat ? flatContent(shape, world) : group;
+	const upright = !solid?.member && shape.style.rotation3d?.keepTextFlat;
+	const flat = solid && !upright ? flatContent(shape, solid) : group;
 	const lineStyle = context.static ? visioSvgStrokeStyle(shape.style) : shape.style;
 	// A paint-free text box needs its text bounds as a pointer target, including gaps between glyphs.
 	if (
@@ -338,17 +346,19 @@ function drawOwn(
 	for (const layer of effects.below) group.insertBefore(layer, paths[0]!);
 	const shadow = shape.style.shadow?.group ? undefined : renderShadow(shape, world, context);
 	if (shadow) group.insertBefore(shadow, effects.below[0] ?? paths[0]!);
-	const bevel = renderBevel(shape, paths, defs, world, solid?.bounds);
+	const bevel = renderBevel(shape, paths, defs, world, solid);
 	if (bevel) group.append(bevel);
+	let over: SVGGElement | undefined;
 	if (solid) {
-		const behind = renderSolid(
+		const sides = renderSolid(
 			shape,
 			solid,
 			paths
 				.filter((path) => path.getAttribute('fill') !== 'none')
 				.map((path) => path.getAttribute('d') ?? ''),
 		);
-		if (behind) group.insertBefore(behind, paths[0] ?? null);
+		if (sides?.dataset.solid) over = sides;
+		else if (sides) group.insertBefore(sides, paths[0] ?? null);
 	}
 	if (effects.geometryFilter) softenGeometry(paths, effects.geometryFilter);
 	const raster = renderImage(shape, resources);
@@ -358,9 +368,7 @@ function drawOwn(
 	const vector = renderForeignVectorShape(shape, context.vectorBudget);
 	if (vector) flat.append(vector);
 	if (!shape.text.hidden && shape.text.plainText)
-		(shape.style.rotation3d?.keepTextFlat ? outer : flat).append(
-			renderText(shape.text, warnings, context.textBudget),
-		);
+		(upright ? outer : flat).append(renderText(shape.text, warnings, context.textBudget));
 	if (
 		shape.kind === 'foreign' &&
 		!shape.image &&
@@ -370,6 +378,7 @@ function drawOwn(
 	)
 		warnings.add('Embedded or foreign objects are not rendered in this build.');
 	if (flat !== group) group.append(flat);
+	if (over) outer.append(over);
 }
 /** Soft edges mask the shape's outlines together, so where two overlap no edge shows. */
 function softenGeometry(paths: readonly SVGPathElement[], filter: string): void {

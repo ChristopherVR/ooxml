@@ -14,8 +14,11 @@ export interface ShadowContext {
 	resources: RenderResources;
 	pageHeight: number;
 	warnings: Set<string>;
-	/** The paths drawn for each shape, and the group that turned its members. */
-	drawn: Map<VisioShape, { paths: SVGPathElement[]; host?: SVGGElement | undefined }>;
+	/**
+	 * What was drawn for each shape: its paths, and the wrapper that turned them in 3-D. A group its
+	 * layers hide is not `shown`; it only places members that are.
+	 */
+	drawn: Map<VisioShape, { paths: SVGPathElement[]; shown: boolean; turned?: SVGGElement }>;
 	castCost: number;
 	/** What each group covers with its members and their shadows, in its own inches. */
 	boxes: Map<VisioShape, Box>;
@@ -44,9 +47,9 @@ function silhouettes(
 	color: string,
 	context: ShadowContext,
 	inGroup: boolean,
-): SVGPathElement[] {
+): SVGElement[] {
 	const { style } = shape;
-	const sources = context.drawn.get(shape)?.paths;
+	const { paths: sources, turned } = context.drawn.get(shape) ?? {};
 	if (!sources?.length) return [];
 	const { defs, resources, pageHeight } = context;
 	const cast = visioShadowCast(style);
@@ -103,7 +106,12 @@ function silhouettes(
 			if (stroked) add(false, true, cast.line);
 		}
 	}
-	return result;
+	// Its own shadow is drawn inside the wrapper that turns the shape; a copy brings its own.
+	if (!inGroup || !turned?.hasAttribute('transform') || !result.length) return result;
+	const wrapper = svgElement('g');
+	wrapper.setAttribute('transform', turned.getAttribute('transform')!);
+	wrapper.append(...result);
+	return [wrapper];
 }
 
 /** All a group draws, in one colour: its own paths, its members' and the shadows of those. */
@@ -119,11 +127,12 @@ function groupSilhouettes(
 	const members: SVGElement[] = [];
 	for (const child of shape.children) {
 		// Only what was drawn: hidden members have no entry.
-		if (!context.drawn.has(child)) continue;
+		const drawn = context.drawn.get(child);
+		if (!drawn) continue;
 		const childWorld = composeVisioTransform(world, child.transform);
 		const group = svgElement('g');
 		group.setAttribute('transform', matrix(child.transform));
-		const shadow = child.style.shadow;
+		const shadow = drawn.shown && child.style.shadow;
 		if (shadow) {
 			const cast = castShadow(child, childWorld, { ...shadow, color }, context, true);
 			if (cast) group.append(cast);
@@ -131,11 +140,7 @@ function groupSilhouettes(
 		group.append(...groupSilhouettes(child, childWorld, color, context));
 		if (group.childNodes.length) members.push(group);
 	}
-	const host = context.drawn.get(shape)?.host;
-	if (!host || !members.length) return [...own, ...members];
-	const turned = host.cloneNode(false) as SVGGElement;
-	turned.append(...members);
-	return [...own, turned];
+	return [...own, ...members];
 }
 
 /** Where a shadow falls in the shape's own inches: offsets are page inches (Y up). */
@@ -168,10 +173,11 @@ function groupBox(shape: VisioShape, world: VisioMatrix, context: ShadowContext)
 	if (known) return known;
 	let box = ownBox(shape);
 	for (const child of shape.children) {
-		if (!context.drawn.has(child)) continue;
+		const drawn = context.drawn.get(child);
+		if (!drawn) continue;
 		const childWorld = composeVisioTransform(world, child.transform);
 		let covered = groupBox(child, childWorld, context);
-		const { shadow } = child.style;
+		const shadow = drawn.shown && child.style.shadow;
 		const at = shadow && placed(childWorld, shadow);
 		if (at) {
 			const [left, bottom, right, top] = shadow.group ? covered : ownBox(child);

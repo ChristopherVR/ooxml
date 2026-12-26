@@ -105,18 +105,24 @@ it('turns the children of a group with it', async () => {
 		...group.style,
 		rotation3d: { x: 0.5, y: 0.2, z: 0, perspective: Math.PI / 3, keepTextFlat: false },
 	};
+	const outline = (page: ReturnType<typeof renderPage>) => {
+		const own = page.svg.querySelector(`[data-shape-id="${child.id}"]`)!;
+		return own.querySelector('[data-geometry]')!.getAttribute('d')!;
+	};
 	const rendered = renderPage(document, document.pages[0]!);
-	const host = rendered.svg.querySelector('[data-group3d]')!;
-	expect(host.hasAttribute('data-group3d-perspective')).toBe(true);
-	expect(host.getAttribute('transform')).toMatch(/^matrix\(/);
-	// The child's own drawing sits inside the turned container.
-	expect(host.querySelector('path')).not.toBeNull();
+	const turned = outline(rendered);
+	// The member is projected point by point with the group's camera, whatever its own turn is.
+	expect(turned).toMatch(/^M [-\d. e]+ L /);
+	child.style = { ...child.style, rotation3d: { ...group.style.rotation3d!, x: 1.2 } };
+	const own = renderPage(document, document.pages[0]!);
+	expect(outline(own)).toBe(turned);
+	own.dispose();
 	rendered.dispose();
-	// A group that is not turned has no container.
+	// In a group that is not turned the member keeps its own.
 	group.style = { ...group.style };
 	delete (group.style as { rotation3d?: unknown }).rotation3d;
 	const plain = renderPage(document, document.pages[0]!);
-	expect(plain.svg.querySelector('[data-group3d]')).toBeNull();
+	expect(outline(plain)).not.toBe(turned);
 	plain.dispose();
 	ui.dispose();
 	ui.controller.destroy();

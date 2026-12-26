@@ -85,8 +85,27 @@ describe('bevel profiles', () => {
 		for (let i = 1; i < table.values.length; i++)
 			expect(table.values[i]!).toBeGreaterThanOrEqual(table.values[i - 1]!);
 		// The Angle chamfer rises its whole height; an inset (Soft Round) falls instead.
-		expect(table.rise).toBeCloseTo(1);
-		expect(bevelHeightTable(6).values[127]).toBeLessThan(bevelHeightTable(6).values[64]! + 1e-9);
+		// (The table runs a little lower than the edge, for the corners.)
+		expect((table.values[127]! - table.values[64]!) * table.rise).toBeCloseTo(1, 1);
+		expect(bevelHeightTable(6).values[127]).toBeLessThan(0.6);
+	});
+	it('runs the edge on into a corner and cuts a bevel that does not fit', () => {
+		// A corner reads an alpha of a quarter at its tip: lower than the edge, not level with it.
+		const { values } = bevelHeightTable(5);
+		expect(values[32]!).toBeLessThan(values[50]!);
+		expect(values[50]!).toBeLessThan(values[64]!);
+		// Half of the Angle bevel rises half as far; the profile is not squeezed into the shape.
+		const whole = bevelHeightTable(5);
+		const half = bevelHeightTable(5, 128, 0.5);
+		expect(half.rise).toBeCloseTo(whole.rise / 2, 1);
+	});
+	it('steps up twice for Cross and sinks to a low face for Soft Round, as measured', () => {
+		const cross = bevelProfile(3);
+		for (let i = 1; i < cross.length; i++)
+			expect(cross[i]!.h).toBeGreaterThanOrEqual(cross[i - 1]!.h);
+		const round = bevelProfile(6);
+		expect(Math.max(...round.map((p) => p.h))).toBeGreaterThan(0.7);
+		expect(round[round.length - 1]!.h).toBeLessThan(0.1);
 	});
 	it('keeps each type distinct', () => {
 		const tables = Array.from({ length: 12 }, (_, i) => bevelHeightTable(i + 1).values.join());

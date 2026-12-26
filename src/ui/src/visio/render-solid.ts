@@ -1,61 +1,11 @@
 import {
-	createProjection,
 	extrudePaths,
 	extrusionPathData,
-	type Point2,
-	type Projection,
-	type VisioMatrix,
+	shadeColor,
+	type SolidRender,
 	type VisioShape,
 } from 'ooxml-core/visio';
 import { svgElement } from './render-svg';
-
-/** A shape drawn through the point-by-point projection (perspective and/or extrusion). */
-export interface SolidRender {
-	projection: Projection;
-	/** Inches per local unit, so a depth in inches becomes local units. */
-	unit: number;
-	/** Where the projected shape, its extrusion and its contour can reach, in local units. */
-	bounds: { x: number; y: number; width: number; height: number };
-}
-
-const inchesPerUnit = (world: VisioMatrix) =>
-	Math.sqrt(Math.abs(world[0] * world[3] - world[1] * world[2])) || 1;
-
-/**
- * Perspective cannot be expressed as an SVG matrix, and an extrusion needs the projected outline,
- * so a shape with either is drawn from projected polylines (curves flattened). Without them the
- * 3-D rotation stays a matrix on a wrapper group (`rotation3dWrapper`).
- */
-export function solidRender(shape: VisioShape, world: VisioMatrix): SolidRender | undefined {
-	const rotation = shape.style.rotation3d;
-	if (!rotation || (rotation.perspective <= 0 && !shape.style.extrusion)) return undefined;
-	const unit = inchesPerUnit(world);
-	const projection = createProjection(rotation, { x: shape.width / 2, y: shape.height / 2 }, unit);
-	const depth = (shape.style.extrusion?.depth ?? 0) / unit;
-	const margin = ((shape.style.contour?.size ?? 0) + (shape.style.bevel?.width ?? 0)) / unit;
-	const corners: Point2[] = [];
-	for (const z of depth > 0 ? [0, -depth] : [0])
-		for (const x of [0, shape.width])
-			for (const y of [0, shape.height]) corners.push(projection.point(x, y, z));
-	const xs = corners.map((p) => p.x);
-	const ys = corners.map((p) => p.y);
-	const [x, y] = [Math.min(...xs) - margin, Math.min(...ys) - margin];
-	return {
-		projection,
-		unit,
-		bounds: { x, y, width: Math.max(...xs) + margin - x, height: Math.max(...ys) + margin - y },
-	};
-}
-
-const clampByte = (value: number) => Math.max(0, Math.min(255, Math.round(value)));
-/** Scale a #rrggbb colour: below 1 darkens, above 1 lightens towards white. */
-export function shadeColor(hex: string, factor: number): string {
-	const channels = [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16) || 0);
-	return `#${channels
-		.map((value) => clampByte(factor <= 1 ? value * factor : value + (255 - value) * (factor - 1)))
-		.map((value) => value.toString(16).padStart(2, '0'))
-		.join('')}`;
-}
 
 const layer = (name: 'extrusion' | 'contour'): SVGGElement => {
 	const group = svgElement('g');
@@ -79,7 +29,9 @@ const polygon = (d: string, fill: string, stroke?: { color: string; width: numbe
 /**
  * The extrusion (back outline, then side faces far to near) and the contour (the extruded outline
  * widened by the contour size, drawn first so only its outer part shows), as one group to put
- * under the shape's own paths. Side shading is fitted to a few of Visio's renders, not its lighting.
+ * under the shape's own paths, or over them (`data-solid="over"`) when the shape faces away: Visio
+ * closes the back with the darkened fill, and leaves it open in front, where the inner sides show
+ * through a front that is clear or not filled.
  */
 export function renderSolid(
 	shape: VisioShape,
@@ -91,11 +43,18 @@ export function renderSolid(
 	const filled = shape.geometry
 		.filter((geometry) => geometry.fill)
 		.map((geometry) => geometry.path);
+	const away = solid.projection.eye.z < 0;
+	const { fill, fillOpacity } = shape.style;
 	const faces = extrusion
-		? extrudePaths(filled, solid.projection, extrusion.depth / solid.unit)
+		? extrudePaths(
+				filled,
+				solid.projection,
+				extrusion.depth / solid.unit,
+				fill === 'none' ? -1 : fillOpacity < 1 ? 1 : 0,
+			)
 		: undefined;
 	const group = svgElement('g');
-	group.dataset.solid = '';
+	group.dataset.solid = away && faces ? 'over' : '';
 	group.setAttribute('pointer-events', 'none');
 	group.setAttribute('aria-hidden', 'true');
 	if (contour) {
@@ -112,8 +71,6 @@ export function renderSolid(
 	}
 	if (extrusion && faces) {
 		const solidGroup = layer('extrusion');
-		if (faces.back.length)
-			solidGroup.append(polygon(extrusionPathData(faces.back), shadeColor(extrusion.color, 0.7)));
 		for (const face of faces.sides)
 			solidGroup.append(
 				polygon(
@@ -123,6 +80,11 @@ export function renderSolid(
 					{ color: shadeColor(extrusion.color, face.shade), width: 0.5 / (solid.unit * 96) },
 				),
 			);
+		if (away && faces.back.length && fill !== 'none') {
+			const back = polygon(extrusionPathData(faces.back), shadeColor(fill, 0.77));
+			back.setAttribute('fill-opacity', String(fillOpacity));
+			solidGroup.append(back);
+		}
 		group.append(solidGroup);
 	}
 	return group.childElementCount ? group : undefined;

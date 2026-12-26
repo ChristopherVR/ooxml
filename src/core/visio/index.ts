@@ -241,11 +241,24 @@ export {
 	flattenPath,
 	projectPathData,
 	projectionMatrix,
+	shadeColor,
 	type Extrusion,
 	type ExtrusionFace,
 	type Point2,
 	type Projection,
 } from './solid-3d';
+export {
+	childScene,
+	drawingOrder,
+	isTurned,
+	placedProjection,
+	sceneOrder,
+	solidRender,
+	turnMatrix,
+	type Scene,
+	type SolidRender,
+} from './scene-3d';
+export { bevelFilter, type VisioBevelFilter } from './bevel-lighting';
 export {
 	MAX_PATH_CHARS,
 	MAX_PATH_SEGMENTS,

@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+import { shapeBevel, shapeRotation3d } from './bevel-3d';
+import type { VisioShape } from './model';
+import { placedProjection, sceneOrder } from './scene-3d';
+import { createProjection, extrudePaths } from './solid-3d';
+
+const cells = (values: Record<string, string>) =>
+	new Map(Object.entries(values).map(([name, value]) => [name, { name, value }]));
+const turn = { x: 0, y: 0, z: 0, perspective: 0, keepTextFlat: false };
+const degrees = (value: number) => (value * Math.PI) / 180;
+const member = (id: string, x: number, style: object, children: VisioShape[] = []): VisioShape =>
+	({
+		id,
+		width: 1,
+		height: 1,
+		transform: [1, 0, 0, 1, x, 0],
+		children,
+		style: { bevel: { type: 5, width: 0, height: 0 }, ...style },
+	}) as unknown as VisioShape;
+const lifted = (distance: number) => ({ rotation3d: { ...turn, distance } });
+
+describe('3-D cells', () => {
+	it('turns the light only when a lighting type is chosen', () => {
+		const bevel = (lighting: string) =>
+			shapeBevel(
+				cells({
+					BevelTopType: '5',
+					BevelTopWidth: '0.1',
+					BevelTopHeight: '0.1',
+					BevelLightingType: lighting,
+					BevelLightingAngle: '1.5',
+				}),
+			);
+		expect(bevel('1')?.lightingAngle).toBe(1.5);
+		expect(bevel('0')?.lightingAngle).toBeUndefined();
+		expect(bevel('16')?.lightingAngle).toBeUndefined();
+	});
+	it('keeps a perspective or a distance that comes without a turn', () => {
+		expect(shapeRotation3d(cells({ Perspective: '1' }))).toEqual({ ...turn, perspective: 1 });
+		expect(shapeRotation3d(cells({ DistanceFromGround: '2' }))).toEqual({ ...turn, distance: 2 });
+		expect(shapeRotation3d(cells({ DistanceFromGround: '1e9' }))?.distance).toBe(100);
+		expect(shapeRotation3d(cells({ Perspective: '0' }))).toBeUndefined();
+	});
+});
+
+describe('turned groups', () => {
+	const scene = createProjection({ ...turn, x: degrees(50) }, { x: 1, y: 1 }, 1);
+
+	it('sees a member through the camera of its group, lifted by its distance', () => {
+		const placed = placedProjection(scene, [1, 0, 0, 1, 2, 0]);
+		const direct = scene.point(2.5, 0.5);
+		expect(placed.point(0.5, 0.5).x + 2).toBeCloseTo(direct.x);
+		expect(placed.point(0.5, 0.5).y).toBeCloseTo(direct.y);
+		// Visio moves a shape lifted half an inch by 0.38 in when it is turned 50 degrees.
+		const raised = placedProjection(scene, [1, 0, 0, 1, 2, 0], 0.5);
+		expect(Math.abs(raised.point(0.5, 0.5).x - placed.point(0.5, 0.5).x)).toBeCloseTo(0.383, 3);
+	});
+	it('draws solids from far to near and leaves flat members in their order', () => {
+		const [near, far] = [member('near', 0, lifted(1)), member('far', 0, lifted(0))];
+		expect(sceneOrder([near, far], scene, 1).map((s) => s.id)).toEqual(['far', 'near']);
+		expect(sceneOrder([far, near], scene, 1).map((s) => s.id)).toEqual(['far', 'near']);
+		const flat = [near, far].map((s) => ({ ...s, style: { ...s.style, bevel: undefined } }));
+		expect(sceneOrder(flat as unknown as VisioShape[], scene, 1).map((s) => s.id)).toEqual([
+			'near',
+			'far',
+		]);
+		// Seen from behind, the lifted one is the farther one.
+		const behind = createProjection({ ...turn, x: degrees(150) }, { x: 1, y: 1 }, 1);
+		expect(sceneOrder([far, near], behind, 1).map((s) => s.id)).toEqual(['near', 'far']);
+	});
+	it('counts the distance and depth of nested groups and bounds the work', () => {
+		const inner = member('inner', 0, lifted(1));
+		const group = member('group', 0, { bevel: undefined }, [inner]);
+		const far = member('far', 0, lifted(0.5));
+		expect(sceneOrder([group, far], scene, 1).map((s) => s.id)).toEqual(['far', 'group']);
+		const many = Array.from({ length: 401 }, (_, i) => member(String(i), 0, lifted(401 - i)));
+		expect(sceneOrder(many, scene, 1)).toBe(many);
+	});
+	it('shows the inner sides of a solid only when asked', () => {
+		const square = ['M 0 0 L 2 0 L 2 2 L 0 2 Z'];
+		expect(extrudePaths(square, scene, 1)!.sides).toHaveLength(1);
+		expect(extrudePaths(square, scene, 1, -1)!.sides.length).toBeGreaterThan(1);
+	});
+});

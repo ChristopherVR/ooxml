@@ -3,10 +3,10 @@
  *
  * A bevel is drawn as a height field. Each of the 12 gallery bevels has a profile h(t): the surface
  * height at a fraction t of the bevel width from the outer edge (t = 0) to the face (t = 1). The
- * profiles are shaped by eye from Visio 16 raster exports of a 2 x 1.5 in rectangle with a 0.3 in
- * bevel (a column through the top edge, a row through the left edge), so they reproduce each
- * bevel's character (convex, concave, stepped, grooved) and not its exact curves; the corners are
- * rounded where Visio mitres them.
+ * profiles are integrated from Visio 16 raster exports of a square with a 0.5 in bevel of each type:
+ * the left and right edges give the sign of the slope, and the darker of the two its angle, on the
+ * scale of the Circle bevel's known angles. The Angle bevel, not used for the scale, came out at
+ * 1.02 instead of 1. Corners are rounded where Visio mitres them.
  *
  * `BevelLightingType` (1-15, 0 and anything above 15 read as 1) is the gallery's lighting. Each
  * entry holds the brightness of the face and of the four facets of the Angle bevel (a 45 degree
@@ -14,85 +14,59 @@
  * directional light and an ambient term to them. `BevelMaterialType` is read for the flat material
  * (7, no shading) and the three powder materials (9-11, which lighten the face and soften the
  * shading); the others, including the opaque white one (8), draw as the default material.
- * `BevelLightingAngle` changed nothing in the export, so it is not read.
+ * `BevelLightingAngle` turns the light clockwise (90 degrees moves a light from the top to the
+ * right), but only with a `BevelLightingType` of 1-15; the light turns and flips with the shape.
  */
 export interface BevelPoint {
 	t: number;
 	h: number;
 }
-type Anchors = readonly (readonly [number, number])[];
-
-/** Points of a quarter circle from (t0, h0) rising to (t1, h1); convex means steep at the start. */
-function arc(t0: number, h0: number, t1: number, h1: number, convex: boolean, steps = 6): Anchors {
-	const result: [number, number][] = [];
-	for (let i = 0; i <= steps; i++) {
-		const u = i / steps;
-		const k = convex ? Math.sqrt(1 - (1 - u) * (1 - u)) : 1 - Math.sqrt(1 - u * u);
-		result.push([t0 + (t1 - t0) * u, h0 + (h1 - h0) * k]);
-	}
-	return result;
-}
-const smooth = (t0: number, h0: number, t1: number, h1: number, steps = 8): Anchors =>
-	Array.from({ length: steps + 1 }, (_, i) => {
-		const u = i / steps;
-		return [t0 + (t1 - t0) * u, h0 + (h1 - h0) * u * u * (3 - 2 * u)] as const;
-	});
-
-const PROFILES: Record<number, Anchors> = {
+/** Alternating t and h, in hundredths. */
+const PROFILES: Record<number, readonly number[]> = {
 	// Circle: a quarter circle, steep at the outer edge.
-	1: arc(0, 0, 1, 1, true, 10),
+	1: [0, 0, 1, 14, 3, 24, 6, 34, 11, 46, 19, 59, 31, 72, 47, 85, 65, 94, 82, 98, 100, 100],
 	// Relaxed Inset: a rounded rim, then a recess that slopes back down to the face.
-	2: [...arc(0, 0.2, 0.42, 1, true), [0.5, 1], ...smooth(0.5, 1, 1, 0.45)],
-	// Cross: flat with one narrow groove.
-	3: [
-		[0, 1],
-		[0.5, 1],
-		[0.57, 0.3],
-		[0.64, 1],
-		[1, 1],
+	2: [
+		0, 0, 2, 16, 5, 32, 9, 45, 15, 56, 21, 66, 28, 75, 47, 90, 51, 92, 68, 72, 79, 61, 89, 57, 100,
+		55,
 	],
-	// Cool Slant: a short, steep convex slant on the outer edge.
-	4: [...arc(0, 0, 0.35, 1, true), [1, 1]],
+	// Cross: two small steps up.
+	3: [0, 0, 1, 4, 3, 7, 8, 10, 45, 12, 49, 16, 52, 26, 57, 30, 100, 30],
+	// Cool Slant: a steep slant with a rounded shoulder.
+	4: [0, 0, 2, 14, 9, 38, 28, 82, 36, 95, 45, 101, 53, 103, 100, 104],
 	// Angle: a straight chamfer (45 degrees when the bevel is as high as it is wide).
-	5: [
-		[0, 0],
-		[1, 1],
+	5: [0, 0, 100, 100],
+	// Soft Round: a narrow rim, then a dish that sinks to the face.
+	6: [0, 0, 4, 34, 6, 49, 10, 70, 14, 77, 20, 73, 40, 40, 55, 23, 67, 15, 77, 11, 100, 7],
+	// Convex: a low sill, then a ramp that steepens towards the face.
+	7: [0, 0, 2, 7, 21, 12, 33, 17, 46, 25, 59, 38, 72, 53, 82, 70, 90, 90, 92, 101, 100, 105],
+	// Slope: a steep rim, a flat ridge and a steep drop to the face.
+	8: [
+		0, 0, 14, 81, 18, 94, 22, 99, 28, 102, 53, 103, 64, 100, 70, 92, 73, 82, 86, 6, 90, -1, 100, -6,
 	],
-	// Soft Round: a dish; the rim is high and the surface sinks to the face.
-	6: smooth(0, 1, 1, 0.5, 10),
-	// Convex: a parabolic dome, steep outside and level at the face.
-	7: Array.from({ length: 11 }, (_, i) => [i / 10, 1 - (1 - i / 10) ** 2] as const),
-	// Slope: a gentle ramp that steepens towards the face.
-	8: Array.from({ length: 11 }, (_, i) => [i / 10, (i / 10) ** 2] as const),
-	// Divot: a rounded edge and a small dimple behind it.
-	9: [...arc(0, 0, 0.3, 1, true), [0.34, 1], [0.4, 0.82], [0.46, 1], [1, 1]],
-	// Riblet: a rounded edge and a thin rib near the face.
-	10: [...arc(0, 0, 0.28, 0.85, true), [0.7, 0.85], [0.8, 1], [0.9, 0.85], [1, 0.85]],
-	// Hard Edge: a very narrow, steep edge and a thin groove.
-	11: [
-		[0, 0],
-		[0.12, 1],
-		[0.66, 1],
-		[0.72, 0.6],
-		[0.78, 1],
-		[1, 1],
+	// Divot: a rounded edge and two hairline steps behind it.
+	9: [
+		0, 0, 1, 9, 3, 20, 7, 37, 10, 46, 20, 65, 29, 76, 42, 85, 55, 90, 57, 88, 84, 88, 86, 92, 100,
+		93,
 	],
-	// Art Deco: two steps with a groove between them.
+	// Riblet: a rounded edge and a small step up near the face.
+	10: [0, 0, 4, 20, 7, 29, 11, 38, 24, 57, 40, 74, 49, 82, 56, 86, 65, 88, 89, 88, 94, 96, 100, 97],
+	// Hard Edge: a narrow, steep edge and a small step down.
+	11: [0, 0, 4, 32, 17, 102, 19, 107, 25, 109, 62, 109, 66, 107, 71, 99, 78, 94, 100, 90],
+	// Art Deco: two rounded steps.
 	12: [
-		[0, 0],
-		[0.12, 0.45],
-		[0.3, 0.45],
-		[0.36, 0.3],
-		[0.42, 0.45],
-		[0.58, 0.45],
-		[0.7, 1],
-		[1, 1],
+		0, 0, 1, 9, 3, 15, 10, 25, 22, 33, 33, 34, 35, 50, 39, 60, 45, 72, 53, 82, 64, 91, 76, 98, 88,
+		102, 100, 103,
 	],
 };
 
 /** The profile of a bevel type (1-12; others read as 5, a plain chamfer) as height points. */
 export function bevelProfile(type: number): BevelPoint[] {
-	return (PROFILES[type] ?? PROFILES[5]!).map(([t, h]) => ({ t, h }));
+	const values = PROFILES[type] ?? PROFILES[5]!;
+	return Array.from({ length: values.length / 2 }, (_, i) => ({
+		t: values[2 * i]! / 100,
+		h: values[2 * i + 1]! / 100,
+	}));
 }
 /** Height of a profile at `t` in 0-1 (linear between points, clamped). */
 export function bevelHeightAt(points: readonly BevelPoint[], t: number): number {
@@ -126,16 +100,23 @@ export interface BevelHeightTable {
  * The table that turns a blurred alpha (an edge blurred with `BEVEL_BLUR_WIDTHS` bevel widths reads
  * Phi(d / sigma) at depth d) back into the bevel's height at that depth, so a height-field lighting
  * filter sees the profile instead of the blur's own S-curve. Depths beyond the bevel width are the
- * face. Outside the edge (alpha at or below one half) the height is the profile's start.
+ * face. Alphas below one half are outside a straight edge but inside a corner: the profile runs on
+ * there with the slope it starts with, so the corner is lit like its edges. `reach` is the part of
+ * the bevel width that fits on the shape; the blur covers that part and the profile is cut there.
  */
-export function bevelHeightTable(type: number, entries = 128): BevelHeightTable {
+export function bevelHeightTable(type: number, entries = 128, reach = 1): BevelHeightTable {
 	const points = bevelProfile(type);
+	const start = points[0]!.h;
+	const slope = Math.max(-2, Math.min(2, (bevelHeightAt(points, 0.1) - start) / 0.1));
 	const heights: number[] = [];
 	for (let i = 0; i < entries; i++) {
-		const alpha = i / (entries - 1);
+		// A corner's tip reads one quarter; lower alphas are outside the shape.
+		const alpha = Math.max(0.2, Math.min(i / (entries - 1), 0.9999));
 		const depth =
-			alpha <= 0.5 ? 0 : Math.min(1, BEVEL_BLUR_WIDTHS * normalQuantile(Math.min(alpha, 0.9999)));
-		heights.push(bevelHeightAt(points, depth));
+			reach *
+			BEVEL_BLUR_WIDTHS *
+			(alpha < 0.5 ? -normalQuantile(1 - alpha) : normalQuantile(Math.max(alpha, 0.5001)));
+		heights.push(depth < 0 ? start + slope * depth : bevelHeightAt(points, Math.min(reach, depth)));
 	}
 	const low = Math.min(...heights);
 	const high = Math.max(...heights);

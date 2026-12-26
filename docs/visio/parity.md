@@ -2938,6 +2938,7 @@ preset cameras). Rendering is still not pixel-identical to Visio.
   entries that clip to white in Visio are capped. `BevelMaterialType` 7 is flat (no shading),
   9 to 11 lift the face towards white and soften the shading, 8 renders white (reported, drawn as
   the default), the rest are close to the default. `BevelLightingAngle` did not change the export.
+  (Update 2026-12-27: it does with a lighting type of 1 to 15, see the next section.)
 - Bevel profiles: each of the 12 types has a height profile h(t) shaped by eye from exports of a
   0.3 in bevel (convex, concave, stepped, grooved characters). The SVG filter blurs the shape's
   alpha, maps it through a table that undoes the blur's S-curve into the profile height
@@ -2951,12 +2952,52 @@ preset cameras). Rendering is still not pixel-identical to Visio.
   corners. A parallel rotation stays exact. The PDF report names this.
 - Groups: the children of a group with 3-D rotation are wrapped in the same fitted matrix, so they
   turn with it (exact for a parallel rotation, an approximation under perspective). A child's own
-  rotation composes inside. Nested groups compose by nesting.
+  rotation composes inside. Nested groups compose by nesting. (Update 2026-12-27: Visio ignores the
+  child's own rotation, see the next section.)
 - PDF export still skips bevel shading (the report now says profiles and lighting) and exports the
   fitted matrices and projected outlines.
 - Still open: Visio's own gallery values, oblique presets, exact bevel profiles and mitred corners,
   light colours, material 8, point-by-point projection of text, pictures and group children,
   zoom-independent strength.
+
+## Bevel faces, turned groups and depth order, checked against Visio 16, 2026-12-27
+
+Measured on Visio 16 PNG exports of generated drawings
+(`__fixtures__/bevel-scene-native.*`, recorded by `scripts/office/visio/record-visio-bevel-scene.ps1`,
+and further pages with every type, light, material and size that are not committed). Where this
+section and the ones above it differ, this one holds.
+
+- **Black faces.** In Chromium most beveled shapes had a nearly black face, or a white one with lights
+  5 to 8, 11, 14 and 15. Chromium takes the height of an SVG light through the element's transform as
+  the mean of the x and y scales, which is 0 under the page's y flip, so the face got no light at any
+  zoom, size or type; resvg and librsvg drew the same file correctly. It also multiplies
+  `surfaceScale` by the user unit, which made slopes measured in inches 96 times too steep: the black
+  ring inside the edge, which Visio does not draw. The filter now runs in unmirrored page pixels
+  (`bevel-lighting.ts`), so it no longer depends on zoom. Under the default light
+  faces are within 7 of 255 of Visio for every type in Chromium (1, 2 and 3 device pixels), resvg and librsvg. Firefox and Safari were not tested.
+- **Light direction.** The light turns and flips with the shape and its groups. `BevelLightingAngle`
+  turns it clockwise when `BevelLightingType` is 1 to 15 and does nothing without one. Lights that
+  darken the face now do.
+- **Profiles.** The 12 height profiles are integrated from the brightness of a 0.5 in bevel. Cross,
+  Convex, Slope, Soft Round, Hard Edge, Riblet, Divot and Art Deco had the wrong shape before. A bevel
+  wider than half the shape is cut off in the middle, as in Visio. Word's PDF export of 3-D pictures
+  uses the same profiles; they were measured in Visio only.
+- **Turned groups are one scene.** Every member is projected about the group's centre with the group's
+  camera, point by point. A member's own rotation, and that of a group inside, is ignored, so
+  panels are no longer turned twice. `Perspective` alone makes a group a scene. `KeepTextFlat`
+  counts for the group's own text only (`scene-3d.ts`).
+- **Depth.** Members with a top bevel keep their extrusion in the scene; a group's depth is not passed
+  on. `DistanceFromGround` lifts a shape towards the viewer before the turn, and adds up through
+  groups. With a solid among the members the nearer one covers the farther one whatever the drawing
+  order; flat members keep their order. Turned past 90 degrees, the back is closed with a darker fill.
+  Side faces hidden by the perspective are left out, and their brightness follows a fit to 16 turns.
+- PDF export follows the projection, the depth and the order. It still leaves out the bevel's light and
+  says so. Material 7 draws no bevel, while Visio still shades its edge slightly.
+- Still open: the shine Visio adds on curved edges and on faces that catch the light, light colours,
+  mitred corners, material 8, side faces under other lights than the default, a gradient along
+  curved sides, solids that pass through each other or share a face (members are ordered whole, not
+  face by face), the outline of the back, and text and pictures that converge with the perspective.
+  These need a real 3-D renderer or per-pixel lighting.
 
 ## Capability inventory
 

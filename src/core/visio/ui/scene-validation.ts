@@ -239,6 +239,7 @@ export function assertViewableDocument(model: VisioDocument): void {
 			finite(bevel.height, 'bevel height', 0, 10);
 			if (bevel.lighting !== undefined) finite(bevel.lighting, 'bevel lighting', 1, 15);
 			if (bevel.material !== undefined) finite(bevel.material, 'bevel material', 1, 12);
+			if (bevel.lightingAngle !== undefined) finite(bevel.lightingAngle, 'bevel light', -7, 7);
 		}
 		const { extrusion, contour } = shape.style;
 		for (const [item, label, size] of [
@@ -250,9 +251,12 @@ export function assertViewableDocument(model: VisioDocument): void {
 				throw new Error(`The scene has an invalid ${label} color.`);
 			finite(size ?? Number.NaN, `${label} size`, 0, 10);
 		}
-		if (rotation3d)
+		if (rotation3d) {
 			for (const key of ['x', 'y', 'z', 'perspective'] as const)
 				finite(rotation3d[key], '3-D rotation', -7, 7);
+			if (rotation3d.distance !== undefined)
+				finite(rotation3d.distance, 'distance from ground', -100, 100);
+		}
 		if (shape.style.softEdges !== undefined) finite(shape.style.softEdges, 'soft edge size', 0, 10);
 		if (shape.style.rounding !== undefined) finite(shape.style.rounding, 'corner rounding', 0, 100);
 		const reflection = shape.style.reflection;

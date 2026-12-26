@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from 'vitest';
 import { setupFormattingViewer as setup } from './__fixtures__/formatting-viewer';
 import { renderPage } from './render-svg';
-import { shadeColor } from './render-solid';
+import { shadeColor } from 'ooxml-core/visio';
 
 afterEach(() => document.body.replaceChildren());
 
@@ -43,7 +43,8 @@ it('projects perspective, draws the extrusion and contour, and keeps the outline
 	const fills = [...turned.querySelectorAll('[data-extrusion] path')].map((p) =>
 		p.getAttribute('fill'),
 	);
-	expect(fills.length).toBeGreaterThan(1);
+	// Turned about the upright axis only, the box shows one side: the top recedes behind the front.
+	expect(fills).toHaveLength(1);
 	expect(fills.every((fill) => /^#[0-9a-f]{6}$/.test(fill!))).toBe(true);
 	// The layers sit under the shape's own paths.
 	expect(

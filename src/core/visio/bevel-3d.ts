@@ -22,6 +22,8 @@ export interface VisioBevel {
 	lighting?: number;
 	/** `BevelMaterialType` 1-12, when saved and not the default. */
 	material?: number;
+	/** `BevelLightingAngle`: how far a chosen light is turned clockwise, in radians. */
+	lightingAngle?: number;
 }
 /** Extrusion (Format Shape > 3-D Format > Depth): `BevelDepthSize` in inches and its colour. */
 export interface VisioExtrusion {
@@ -33,13 +35,18 @@ export interface VisioContour {
 	size: number;
 	color: string;
 }
-/** 3-D rotation in radians (counter-clockwise Z); `perspective` is the camera field of view. */
+/**
+ * 3-D rotation in radians (counter-clockwise Z); `perspective` is the camera field of view. All
+ * angles can be 0: a perspective alone still turns a group's members into one scene, and
+ * `distance` alone lifts a member of such a group (`DistanceFromGround`, inches).
+ */
 export interface VisioRotation3d {
 	x: number;
 	y: number;
 	z: number;
 	perspective: number;
 	keepTextFlat: boolean;
+	distance?: number;
 }
 
 export const VISIO_BEVEL_PRESETS = [
@@ -165,12 +172,14 @@ export function shapeBevel(cells: Cells, themed?: ThemeSolid): VisioBevel | unde
 	if (type < 1 || type > 12) return undefined;
 	const lighting = Math.trunc(saved(cells, 'BevelLightingType'));
 	const material = Math.trunc(saved(cells, 'BevelMaterialType'));
+	const lightingAngle = saved(cells, 'BevelLightingAngle') % (2 * Math.PI);
 	return {
 		type,
 		width,
 		height,
 		...(lighting >= 1 && lighting <= 15 ? { lighting } : {}),
 		...(material >= 1 && material <= 12 ? { material } : {}),
+		...(lightingAngle && lighting >= 1 && lighting <= 15 ? { lightingAngle } : {}),
 	};
 }
 /** The extrusion, only on a shape with a top bevel (a depth alone is not drawn by Visio 16). */
@@ -206,14 +215,17 @@ export function shapeRotation3d(cells: Cells): VisioRotation3d | undefined {
 	const x = angle('RotationXAngle'),
 		y = angle('RotationYAngle'),
 		z = angle('RotationZAngle');
-	if (!x && !y && !z) return undefined;
+	const perspective = Math.max(0, Math.min(Math.PI, saved(cells, 'Perspective')));
+	const distance = Math.max(-100, Math.min(100, saved(cells, 'DistanceFromGround')));
+	if (!x && !y && !z && !perspective && !distance) return undefined;
 	const flat = cells.get('KeepTextFlat')?.value?.trim().toUpperCase();
 	return {
 		x,
 		y,
 		z,
-		perspective: Math.max(0, Math.min(Math.PI, saved(cells, 'Perspective'))),
+		perspective,
 		keepTextFlat: flat === 'TRUE' || flat === '1',
+		...(distance ? { distance } : {}),
 	};
 }
 /**

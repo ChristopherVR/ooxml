@@ -5500,6 +5500,15 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### File format and model
 
+- [x] **P1** Beveled shapes keep their fill, and groups turned in 3-D are drawn as one scene. The face
+      of a bevel no longer goes black in Chromium, the 12 profiles and the light's direction
+      follow Visio 16, members of a turned group share the group's camera, and depth and
+      `DistanceFromGround` decide which solid is in front (`bevel-lighting.ts`, `scene-3d.ts`,
+      `drawingml/bevel-shading.ts`). Checked against Visio's PNG export
+      (`__fixtures__/bevel-scene-native.*`, `bevel-scene-native.test.ts`, `scene-3d.test.ts`,
+      `e2e/visio/bevel-face.spec.ts`). Limits: see "Bevel and 3-D rotation are approximations" in the
+      checklist.
+
 - [x] **P1** Visio pictures and object previews. An inserted SVG is stored as a PNG with the SVG
       kept beside it. Visio 16 opens the file without a repair and shows the PNG; this editor draws
       the SVG, also after a merge. Run-length, JPEG and PNG BMP files and the first image of a
