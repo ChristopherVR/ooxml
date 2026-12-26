@@ -50,6 +50,17 @@ interface DeckSlides {
 const timingOf = (slide: PptxSlide): string =>
 	JSON.stringify([slide.nativeAnimations, slide.animations, slide.rawTiming]);
 
+/**
+ * Whether the slide on screen only got other content while its effects stayed the same: the show
+ * then goes on at the step it is at, instead of starting the slide over.
+ */
+export function continuesPlayback(
+	before: PptxSlide | null | undefined,
+	now: PptxSlide | null | undefined,
+): boolean {
+	return !!before && !!now && before.id === now.id && timingOf(before) === timingOf(now);
+}
+
 /** `now` keeps the objects of `before` that the version left alone. */
 export function shownSlideChange(
 	id: string | undefined,

@@ -9,13 +9,7 @@ import type {
 	DocumentStoredVersion,
 } from 'ooxml-core/embedding';
 import type { PptxData, PptxHandler, PptxHandlerLoadOptions } from 'ooxml-core/pptx';
-import {
-	readVersion,
-	VersionNotComparableError,
-	type DeckState,
-	type DeckVersion,
-	type ReadDeck,
-} from 'ooxml-core/pptx/editor/live';
+import { VersionNotComparableError, type ReadDeck } from 'ooxml-core/pptx/editor/live';
 
 import { createLiveDocument, type LiveStatus } from '../../files/live-document';
 import { liveText, type LiveText } from '../../files/live-text';
@@ -23,19 +17,17 @@ import { deliverAutomaticSave, mergePowerPointFiles } from '../export/presentati
 import type { CompatibilityWarningToast } from '../render/compatibility-warning-toasts';
 import type { DeckReplacement } from '../render/deck-replacement';
 import { createShowGate, shownSlideChange, type LiveSlideShow } from '../render/show-updates';
-import {
-	deckFieldsOf,
-	versionFields,
-	type LiveDeckFields,
-	type LiveDeckStep,
-	type OpenDeckFields,
-	type RewrittenStep,
-	type VersionFields,
+import type {
+	LiveDeckFields,
+	LiveDeckStep,
+	OpenDeckFields,
+	RewrittenStep,
+	VersionFields,
 } from './deck-fields';
 import { isPresentationMacroRunning } from '../render/vba-save';
+import { readDeckUpdate } from './deck-update';
 import { followEditor } from './editor-busy';
 import { createLiveNotice } from './live-notice';
-import { createVersionResources } from './version-resources';
 
 /** What the editor puts in place of the open deck, all in one task. */
 export interface LiveDeckUpdate extends VersionFields {
@@ -71,12 +63,12 @@ export interface LiveDeckHost {
 	markDirty(): void;
 	/** The presentation is stored as it is, as after a save. */
 	saved(): void;
-	/** A drag, a preview of a gallery, or a slide show unless {@link slideShow} tells of it. */
+	/** A drag or a preview of a gallery, or a slide show that {@link slideShow} does not tell of. */
 	isBusy(): boolean;
 	/**
 	 * The slide show that runs now. A viewer that has this takes versions during a show, as
-	 * `render/show-updates` decides, and must leave the show out of {@link isBusy}. After an install
-	 * the show goes on at `update.slideAt(slidesBefore, index, update.fields.slides)`.
+	 * `render/show-updates` decides, and must leave the show out of {@link isBusy}. The controller has
+	 * it from its `startShow`.
 	 */
 	slideShow?(): LiveSlideShow | undefined;
 	/** The presentation as File > Save writes it, with its unsaved state left alone. */
@@ -100,6 +92,8 @@ export interface LiveSessionOptions {
 	revision: () => unknown;
 	changed: (status: LiveStatus) => void;
 }
+
+export { prepareAudienceDeck } from './deck-update';
 
 export interface LiveSession {
 	readonly text: LiveText;
@@ -148,12 +142,6 @@ export function startLiveSession(options: LiveSessionOptions): LiveSession {
 		return bytes;
 	}
 
-	const fieldsOf = async (
-		resources: ReturnType<typeof createVersionResources>,
-		handler: PptxHandler,
-		{ data }: ReadDeck,
-	) => deckFieldsOf(data, await resources.tableStyles(handler, data));
-
 	/** Applies what differs. `isCurrent` is asked right before. */
 	async function apply(
 		version: DocumentStoredVersion,
@@ -165,52 +153,22 @@ export function startLiveSession(options: LiveSessionOptions): LiveSession {
 		const at = revision();
 		const before = known && known.revision === at ? known.deck : await snapshot();
 		if (revision() !== at) throw edited();
-		const open = host.fields();
-		const steps: DeckState[] = [];
-		host.rewriteHistory((step) => {
-			steps.push(step);
-			return step as RewrittenStep;
-		});
-		const resources = createVersionResources(handler, host.mediaUrls());
-		let next: DeckVersion | undefined;
+		const update = await readDeckUpdate(host, handler, before, version.bytes);
 		try {
-			next = await readVersion({
-				handler,
-				open,
-				before,
-				bytes: version.bytes,
-				steps,
-				load: host.load(),
-				resolve: resources.resolve,
-			});
-			const was = await fieldsOf(resources, next.handler, next.before);
-			const now = await fieldsOf(resources, next.handler, next.next);
-			const fields = versionFields(next, was, now, open);
 			const admit = () =>
-				gate.admit((slideId) => shownSlideChange(slideId, open, fields.fields), isAsked);
+				gate.admit((slideId) => shownSlideChange(slideId, update.open, update.fields), isAsked);
 			admit();
 			await options.adopt(version);
 			if (isStopped || revision() !== at || host.handler() !== handler || !isCurrent())
 				throw edited();
 			// The presenter may have moved on.
 			admit();
-			const { urls, created } = resources.media(next.handler);
-			next.install();
-			host.install({
-				...fields,
-				handler: next.handler,
-				data: next.next.data,
-				mediaUrls: urls,
-				blobUrls: created,
-			});
-			resources.release(next.handler);
+			update.install();
 		} catch (error) {
-			next?.discard();
-			resources.release();
+			update.discard();
 			throw error;
 		}
-		handler.dispose();
-		known = { revision: revision(), deck: next.next };
+		known = { revision: revision(), deck: update.next };
 	}
 
 	/** Shows the version, as changes where that is possible. */

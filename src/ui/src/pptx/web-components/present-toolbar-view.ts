@@ -31,6 +31,8 @@ export interface PresentToolbarView {
 	renderElapsed(startTime: number | null): void;
 	/** Close the colour palettes and the More panel. */
 	closePalettes(): void;
+	/** Puts Update Slides, which shows while a newer version waits, before Presenter View and End. */
+	placeUpdate(button: HTMLElement, status: HTMLElement): void;
 }
 
 const MORE_LABEL_KEY = 'pptx.presentationToolbar.moreTools';
@@ -243,6 +245,7 @@ export function createPresentToolbarView(
 		bar,
 		closePalettes,
 		renderElapsed,
+		placeUpdate: (update, status) => bar.insertBefore(update, get('presenter-view')).after(status),
 		render(state) {
 			const t = state.translate ?? identity;
 			for (const [node, key] of labelled) {

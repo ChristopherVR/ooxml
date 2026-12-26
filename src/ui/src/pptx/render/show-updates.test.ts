@@ -2,6 +2,7 @@ import type { PptxSlide } from 'ooxml-core/pptx';
 import { describe, expect, it } from 'vitest';
 
 import {
+	continuesPlayback,
 	createShowGate,
 	decideShowUpdate,
 	shownSlideChange,
@@ -136,4 +137,13 @@ it('tells the presenter of a version that waits, and whether it can be shown now
 	expect(showUpdateNotice({ status: { waiting: false }, canUpdateShow: false })).toBeUndefined();
 	expect(showUpdateNotice({ status, canUpdateShow: true })).toBe('canUpdate');
 	expect(showUpdateNotice({ status, canUpdateShow: false })).toBe('afterShow');
+});
+
+it('goes on at the step it is at while only the content of the slide changes', () => {
+	const slide = (more: object) => ({ id: 'a', elements: [], ...more }) as unknown as PptxSlide;
+	const before = slide({ animations: [{ elementId: 'x' }] });
+	expect(continuesPlayback(before, { ...before, notes: 'New' })).toBe(true);
+	expect(continuesPlayback(before, slide({ animations: [] }))).toBe(false);
+	expect(continuesPlayback(before, { ...before, id: 'b' })).toBe(false);
+	expect(continuesPlayback(before, undefined)).toBe(false);
 });

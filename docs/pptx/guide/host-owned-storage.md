@@ -95,7 +95,13 @@ has it with `createOneDriveFileProvider({ live: true })`; your own storage can i
 
 - What others store appears on the slides as changes: the selection, the slide on screen, the zoom and
   the undo steps stay, and undo never takes back what others wrote. Nothing changes while a text box is
-  edited, a picture is cropped, something is dragged, a menu or dialog is open or a slide show runs.
+  edited, a picture is cropped, something is dragged or a menu or dialog is open.
+- A slide show goes on while the slides change. **Keep Slides Updated** (Slide Show tab, Set Up Slide
+  Show and Presenter View) is the setting: with it, a change appears as soon as no effect or transition
+  runs. Without it, and for a change that would take the slide on screen away, change its effects or
+  stop its media, the toolbar and Presenter View offer Update Slides. The audience window follows the
+  presenter. The setting is `advanced.slideShowKeepUpdated`, on by default; a value for it in
+  `customization.options.defaults` or `customization.options.locked` chooses for your users.
 - The edits made in the viewer are stored by themselves through `storage.save()`, with
   `meta.isAutomatic: true`. Such a save never asks. When you and somebody else changed the same thing, a
   bar under the ribbon says so and File > Save lets the user choose. When the file is locked, the edits

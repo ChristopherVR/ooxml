@@ -1,8 +1,13 @@
 import { defineElement } from '../../registry';
 import type { PptxPresentationProperties } from 'ooxml-core/pptx';
 
-import { readSlideShowOption, SLIDE_SHOW_OPTIONS, slideShowOptionChange } from '../render';
-import type { SlideShowOptionId } from '../render';
+import {
+	readSlideShowOption,
+	SLIDE_SHOW_OPTIONS,
+	slideShowOptionChange,
+	watchLiveShow,
+} from '../render';
+import type { LiveShowSource, SlideShowOptionId } from '../render';
 import { attachControlStyles } from './control-styles';
 import { SLIDE_SHOW_OPTIONS_STYLES } from './slide-show-options-styles';
 
@@ -14,7 +19,10 @@ export interface PptxUiSlideShowOptionsElement extends HTMLElement {
 
 export type SlideShowOptionsChangeEvent = CustomEvent<Partial<PptxPresentationProperties>>;
 
-/** Controlled ribbon options. The host owns document edits, history and persistence. */
+/**
+ * Controlled ribbon options. The host owns document edits, history and persistence. Keep Slides
+ * Updated is a setting of the viewer instead, which this finds by itself.
+ */
 export function definePptxSlideShowOptions(registry: CustomElementRegistry): void {
 	if (registry.get('pptx-ui-slide-show-options')) {
 		return;
@@ -24,6 +32,8 @@ export function definePptxSlideShowOptions(registry: CustomElementRegistry): voi
 		static observedAttributes = ['disabled'];
 		private properties: PptxPresentationProperties | undefined;
 		private optionLabels: Partial<Record<SlideShowOptionId, string>> = {};
+		private live: LiveShowSource | undefined;
+		private unwatch: (() => void) | undefined;
 		private readonly rows = new Map<
 			SlideShowOptionId,
 			{
@@ -59,9 +69,14 @@ export function definePptxSlideShowOptions(registry: CustomElementRegistry): voi
 				this.rows.set(option.id, { checkbox, text });
 				checkbox.addEventListener('change', (event) => {
 					event.stopPropagation();
+					if (option.id === 'keepUpdated') {
+						this.live?.setKeepUpdated(checkbox.checked);
+						this.sync();
+						return;
+					}
 					const change = slideShowOptionChange(option.id, checkbox.checked);
 					this.sync();
-					if (!this.disabled && !option.unsupported && change) {
+					if (!this.disabled && change) {
 						this.dispatchEvent(
 							new CustomEvent('show-options-change', {
 								detail: change,
@@ -79,7 +94,15 @@ export function definePptxSlideShowOptions(registry: CustomElementRegistry): voi
 		}
 
 		connectedCallback(): void {
-			this.sync();
+			this.unwatch?.();
+			this.unwatch = watchLiveShow(this, (source) => {
+				this.live = source;
+				this.sync();
+			});
+		}
+		disconnectedCallback(): void {
+			this.unwatch?.();
+			this.unwatch = undefined;
 		}
 		attributeChangedCallback(): void {
 			this.sync();
@@ -111,8 +134,17 @@ export function definePptxSlideShowOptions(registry: CustomElementRegistry): voi
 				const label = this.optionLabels[option.id] ?? option.labelKey;
 				row.text.textContent = label;
 				row.checkbox.setAttribute('aria-label', label);
+				if (option.id === 'keepUpdated') {
+					// It changes no presentation, so a read-only one has it, too.
+					const view = this.live?.view();
+					row.checkbox.checked = view?.isChecked ?? false;
+					row.checkbox.disabled = !view?.isEnabled;
+					row.text.parentElement!.title = view?.hint ?? '';
+					row.checkbox.setAttribute('aria-description', view?.hint ?? '');
+					continue;
+				}
 				row.checkbox.checked = readSlideShowOption(this.properties, option.id);
-				row.checkbox.disabled = this.disabled || option.unsupported;
+				row.checkbox.disabled = this.disabled;
 			}
 		}
 	}

@@ -9,8 +9,9 @@
  * attributes that the playback path already reads; deciding the mapping here
  * means the checkbox state and the show's behaviour cannot disagree.
  *
- * One entry is declared UNSUPPORTED rather than quietly inert. "Keep Slides
- * Updated" is a co-authoring/Broadcast feature no binding implements.
+ * "Keep Slides Updated" is a setting of the viewer, not of the deck: the
+ * element that draws the cluster reads and changes it through the viewer's live
+ * changes (`controller/live-show`), so it has no property here.
  * "Show Media Controls" maps onto `p14:showMediaCtrls` (`showMediaControls`)
  * in `ppt/presProps.xml`, defaulting to on when absent, matching PowerPoint.
  *
@@ -25,27 +26,22 @@ export type SlideShowOptionId = 'keepUpdated' | 'useTimings' | 'playNarrations' 
 export interface SlideShowOptionDescriptor {
 	id: SlideShowOptionId;
 	labelKey: string;
-	/**
-	 * No backing state exists, so the control renders disabled. See the module
-	 * doc for why each one is here.
-	 */
-	unsupported: boolean;
 }
 
 /** The Options cluster, in PowerPoint's order. */
 export const SLIDE_SHOW_OPTIONS: readonly SlideShowOptionDescriptor[] = [
-	{ id: 'keepUpdated', labelKey: 'pptx.slideShow.keepUpdated', unsupported: true },
-	{ id: 'useTimings', labelKey: 'pptx.slideShow.useTimings', unsupported: false },
-	{ id: 'playNarrations', labelKey: 'pptx.slideShow.playNarrations', unsupported: false },
-	{ id: 'mediaControls', labelKey: 'pptx.slideShow.mediaControls', unsupported: false },
+	{ id: 'keepUpdated', labelKey: 'pptx.slideShow.keepUpdated' },
+	{ id: 'useTimings', labelKey: 'pptx.slideShow.useTimings' },
+	{ id: 'playNarrations', labelKey: 'pptx.slideShow.playNarrations' },
+	{ id: 'mediaControls', labelKey: 'pptx.slideShow.mediaControls' },
 ];
 
 /**
  * Whether a checkbox reads as ticked for the given deck.
  *
- * All supported flags default to ON when the deck says nothing, matching
+ * All of the deck's flags default to ON when it says nothing, matching
  * PowerPoint ("Using timings, if present", narration, and media controls are
- * the defaults). Unsupported entries always read as off.
+ * the defaults).
  */
 export function readSlideShowOption(
 	properties: PptxPresentationProperties | undefined,
@@ -65,8 +61,7 @@ export function readSlideShowOption(
 
 /**
  * The presentation-property change a tick/untick commits, or null when the
- * option has no backing state (in which case the binding must render it
- * disabled and never call this).
+ * option is not a property of the deck.
  */
 export function slideShowOptionChange(
 	id: SlideShowOptionId,

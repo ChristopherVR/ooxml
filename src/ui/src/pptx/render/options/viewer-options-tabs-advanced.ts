@@ -130,6 +130,9 @@ export const ADVANCED_TAB: ViewerOptionsTabDefinition = {
 					'pptx.options.advanced.promptKeepInk',
 				),
 				toggle('advanced', 'slideShowEndWithBlackSlide', 'pptx.options.advanced.endWithBlackSlide'),
+				toggle('advanced', 'slideShowKeepUpdated', 'pptx.slideShow.keepUpdated', {
+					infoKey: 'pptx.slideShow.keepUpdatedHint',
+				}),
 				toggle(
 					'advanced',
 					'pixelateMosaicAnimation',

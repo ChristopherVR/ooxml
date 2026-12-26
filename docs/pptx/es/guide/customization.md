@@ -1333,6 +1333,7 @@ El menú Organizar de Inicio pasó a Dibujo. Los ajustes existentes `hiddenGroup
 | `advanced.slideShowShowPopupToolbar`         | boolean | `true`                         | Mostrar barra de herramientas emergente                                 |
 | `advanced.slideShowPromptKeepInkAnnotations` | boolean | `true`                         | Preguntar si conservar las anotaciones de lápiz al salir                |
 | `advanced.slideShowEndWithBlackSlide`        | boolean | `true`                         | Terminar con una diapositiva en negro                                   |
+| `advanced.slideShowKeepUpdated`              | boolean | `true`                         | Mantener diapositivas actualizadas                                      |
 | `advanced.printInBackground`                 | boolean | `true`                         | Imprimir en segundo plano                                               |
 | `advanced.printHighQuality`                  | boolean | `false`                        | Alta calidad                                                            |
 | `advanced.printUseMostRecentSettings`        | boolean | `true`                         | Usar la última configuración de impresión utilizada                     |

@@ -1571,6 +1571,7 @@ Arrange-Steuerelement-IDs.
 | `advanced.slideShowShowPopupToolbar`         | boolean | `true`               | Popup-Symbolleiste anzeigen                                                                 |
 | `advanced.slideShowPromptKeepInkAnnotations` | boolean | `true`               | Beim Beenden fragen, ob Freihandanmerkungen beibehalten werden sollen                       |
 | `advanced.slideShowEndWithBlackSlide`        | boolean | `true`               | Mit schwarzer Folie beenden                                                                 |
+| `advanced.slideShowKeepUpdated`              | boolean | `true`               | Folien aktuell halten                                                                       |
 | `advanced.printInBackground`                 | boolean | `true`               | Im Hintergrund drucken                                                                      |
 | `advanced.printHighQuality`                  | boolean | `false`              | Hohe Qualität                                                                               |
 | `advanced.printUseMostRecentSettings`        | boolean | `true`               | Zuletzt verwendete Druckeinstellungen verwenden                                             |

@@ -1537,6 +1537,7 @@ Reproduire la mise en forme utilise `home.clipboard.formatPainter`. Format Smart
 | `advanced.slideShowShowPopupToolbar`         | boolean | `true`                     | Afficher la barre d'outils contextuelle                                              |
 | `advanced.slideShowPromptKeepInkAnnotations` | boolean | `true`                     | Proposer de conserver les annotations manuscrites à la sortie                        |
 | `advanced.slideShowEndWithBlackSlide`        | boolean | `true`                     | Terminer par une diapositive noire                                                   |
+| `advanced.slideShowKeepUpdated`              | boolean | `true`                     | Maintenir les diapositives à jour                                                    |
 | `advanced.printInBackground`                 | boolean | `true`                     | Imprimer en arrière-plan                                                             |
 | `advanced.printHighQuality`                  | boolean | `false`                    | Haute qualité                                                                        |
 | `advanced.printUseMostRecentSettings`        | boolean | `true`                     | Utiliser les derniers paramètres d'impression utilisés                               |

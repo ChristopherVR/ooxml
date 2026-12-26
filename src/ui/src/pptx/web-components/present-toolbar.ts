@@ -1,6 +1,7 @@
 import { defineElement } from '../../registry';
 import type { PresentToolbarIntent, PresentToolbarViewState } from '../render';
 import { attachControlStyles } from './control-styles';
+import { createLiveShowControls } from './live-show-controls';
 import { PRESENT_TOOLBAR_STYLES } from './present-toolbar-styles';
 import { createPresentToolbarView } from './present-toolbar-view';
 
@@ -56,6 +57,7 @@ export function definePptxPresentToolbar(registry: CustomElementRegistry): void 
 				}),
 			),
 		);
+		private readonly live = createLiveShowControls(this.ownerDocument);
 		private tick: number | undefined;
 		private readonly onOutside = (event: Event): void => {
 			if (!event.composedPath().includes(this.view.bar)) {
@@ -66,6 +68,7 @@ export function definePptxPresentToolbar(registry: CustomElementRegistry): void 
 			super();
 			const root = this.attachShadow({ mode: 'open' });
 			attachControlStyles(root, PRESENT_TOOLBAR_STYLES);
+			this.view.placeUpdate(this.live.update, this.live.status);
 			root.append(this.view.bar);
 		}
 		get state() {
@@ -80,11 +83,13 @@ export function definePptxPresentToolbar(registry: CustomElementRegistry): void 
 		}
 		connectedCallback(): void {
 			this.render();
+			this.live.connect(this);
 			this.ownerDocument.addEventListener('mousedown', this.onOutside, true);
 			const view = this.ownerDocument.defaultView;
 			this.tick = view?.setInterval(() => this.view.renderElapsed(this.model.startTime), 1000);
 		}
 		disconnectedCallback(): void {
+			this.live.disconnect();
 			this.ownerDocument.removeEventListener('mousedown', this.onOutside, true);
 			this.ownerDocument.defaultView?.clearInterval(this.tick);
 			this.tick = undefined;

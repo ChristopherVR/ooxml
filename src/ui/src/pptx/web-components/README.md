@@ -60,8 +60,12 @@ Controls outside these surfaces remain for later batches.
 the existing checkbox primitive into two columns and accepts structured DOM
 properties `presentationProperties` (default undefined) and `labels` (a partial
 map keyed by `SlideShowOptionId`, defaulting to translation keys), plus a boolean
-`disabled` property/attribute (default false). Unsupported options stay disabled
-and unchecked. The default slot holds host-owned caption commands.
+`disabled` property/attribute (default false). The default slot holds host-owned
+caption commands. Keep Slides Updated is a setting of the viewer, not of the
+deck: the element finds the live changes of the viewer it is in
+(`watchLiveShow`), shows the setting, or why it does not apply, and changes it
+without an event. `pptx-ui-keep-slides-updated` is the same box for a dialog,
+which keeps the choice until `commitKeepSlidesUpdated()`.
 
 User activation emits one bubbling, composed `show-options-change` event with
 a `Partial<PptxPresentationProperties>` patch. State is controlled: an edit is

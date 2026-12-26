@@ -83,6 +83,11 @@ export interface PresentationInkController extends PptxController<PresentationIn
 	setHighlighterColor(color: string): void;
 	/** The show moved to `slideIndex`; a stroke in progress is dropped. */
 	setSlide(slideIndex: number): void;
+	/**
+	 * The slides changed while the show goes on: `place` gives where a slide is now, or undefined
+	 * when it is gone with its strokes.
+	 */
+	moveSlides(place: (slideIndex: number) => number | undefined): void;
 	/** Pointer down: starts a stroke (pen, highlighter), erases (eraser) or moves the laser. */
 	pointerDown(point: PresentationInkPoint): void;
 	/** Pointer move: extends the stroke, keeps erasing or moves the laser. */
@@ -251,6 +256,18 @@ export function createPresentationInkController(
 			store.update((state) =>
 				state.slideIndex === slideIndex ? state : { ...state, slideIndex, current: null },
 			);
+		},
+		moveSlides(place) {
+			erasing = false;
+			store.update((state) => ({
+				...state,
+				slideIndex: place(state.slideIndex) ?? state.slideIndex,
+				current: null,
+				strokes: state.strokes.flatMap((stroke) => {
+					const slideIndex = place(stroke.slideIndex);
+					return slideIndex === undefined ? [] : [{ ...stroke, slideIndex }];
+				}),
+			}));
 		},
 		pointerDown(point) {
 			const state = store.getSnapshot();

@@ -1708,6 +1708,7 @@ Format Painter uses `home.clipboard.formatPainter`. SmartArt Format retains
 | `advanced.slideShowShowPopupToolbar`         | boolean | `true`           | Show popup toolbar                                               |
 | `advanced.slideShowPromptKeepInkAnnotations` | boolean | `true`           | Prompt to keep ink annotations when exiting                      |
 | `advanced.slideShowEndWithBlackSlide`        | boolean | `true`           | End with black slide                                             |
+| `advanced.slideShowKeepUpdated`              | boolean | `true`           | Keep Slides Updated                                              |
 | `advanced.printInBackground`                 | boolean | `true`           | Print in background                                              |
 | `advanced.printHighQuality`                  | boolean | `false`          | High quality                                                     |
 | `advanced.printUseMostRecentSettings`        | boolean | `true`           | Use the most recently used print settings                        |

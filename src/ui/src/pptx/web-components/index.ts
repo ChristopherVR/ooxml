@@ -87,6 +87,7 @@ import { definePptxRibbonSection } from './ribbon-section';
 import { definePptxRibbonTransitions } from './ribbon-transitions';
 import { definePptxRibbonView } from './ribbon-view';
 import { definePptxSlideShowOptions } from './slide-show-options';
+import { definePptxKeepSlidesUpdated } from './keep-slides-updated';
 import { definePptxStatusBar } from './status-bar';
 import { definePptxRibbonActions } from './ribbon-actions';
 import { definePptxRibbonCustomizer } from './ribbon-customizer';
@@ -175,6 +176,8 @@ export type {
 	PptxUiZoomCoverElement,
 	ZoomCoverPatchEvent,
 } from './zoom-cover-control';
+export { commitKeepSlidesUpdated } from './keep-slides-updated';
+export type { PptxUiKeepSlidesUpdatedElement } from './keep-slides-updated';
 export type { PptxUiRibbonSectionElement } from './ribbon-section';
 export type { PptxUiRibbonAddInElement } from './ribbon-add-in';
 export type {
@@ -236,6 +239,7 @@ const controls = [
 	['pptx-ui-switch', definePptxSwitch],
 	['pptx-ui-select', definePptxSelect],
 	['pptx-ui-slide-show-options', definePptxSlideShowOptions],
+	['pptx-ui-keep-slides-updated', definePptxKeepSlidesUpdated],
 	['pptx-ui-compat-toasts', definePptxCompatToasts],
 	['pptx-ui-dialog-footer', definePptxDialogFooter],
 	['pptx-ui-mobile-bar', definePptxMobileBar],

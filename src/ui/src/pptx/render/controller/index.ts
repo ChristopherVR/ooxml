@@ -94,13 +94,18 @@ export type {
 	LiveDocumentHost,
 	LiveDocumentState,
 	LiveDocumentView,
+	LiveShowSource,
+	LiveShowView,
 	LiveSlideShow,
 	LiveState,
 	LiveStatus,
 	OpenDeckFields,
 	RewrittenStep,
+	RunningShow,
+	ShowDeckChange,
 	TitleBarLiveView,
 } from './live-document-controller';
+export { watchLiveShow } from './live-show';
 export { createSaveRevisionController } from './save-revision';
 export type {
 	PptxSaveAcknowledgement,

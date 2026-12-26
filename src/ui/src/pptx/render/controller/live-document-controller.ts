@@ -19,7 +19,12 @@ import type { DocumentStorage, DocumentStoredVersion } from 'ooxml-core/embeddin
 
 import type { LiveStatus } from '../../../files/live-document';
 import type { LiveText } from '../../../files/live-text';
-import type { LiveDeckHost, LiveSession, LiveSessionOptions } from '../../live/live-session';
+import type {
+	LiveDeckHost,
+	LiveDeckUpdate,
+	LiveSession,
+	LiveSessionOptions,
+} from '../../live/live-session';
 import {
 	autosaveSnapshotMark,
 	autosaveSourcesChanged,
@@ -27,9 +32,16 @@ import {
 } from '../autosave-tick';
 import type { CloudDocumentController } from '../cloud-open';
 import type { DeckReplacement } from '../deck-replacement';
+import { parsePresentationSessionId } from '../presentation-session';
 import { presentationVbaRevision } from '../vba-save';
 import type { PptxController } from './controller';
 import { createControllerStore } from './controller';
+import { createLiveShow, type LiveShowDeps, type RunningShow } from './live-show';
+import type { PresenterSessionControllerDeps } from './presenter-session-controller';
+import {
+	loadPresenterSessionDeck,
+	type PptxPresenterSessionOptions,
+} from './presenter-session-host';
 
 export type { LiveState, LiveStatus } from '../../../files/live-document';
 export type {
@@ -40,6 +52,7 @@ export type {
 } from '../../live/deck-fields';
 export type { LiveDeckHost, LiveDeckUpdate } from '../../live/live-session';
 export type { LiveSlideShow } from '../show-updates';
+export type { LiveShowSource, LiveShowView, RunningShow, ShowDeckChange } from './live-show';
 
 /** What the viewer around the presentation says about it now. */
 export interface LiveDocumentView {
@@ -62,6 +75,8 @@ export interface LiveDocumentView {
 export interface LiveDocumentHost extends LiveDeckHost {
 	view(): LiveDocumentView;
 	documents: Pick<CloudDocumentController, 'isPicked' | 'savedAs' | 'track'>;
+	/** The settings of the viewer, for Keep Slides Updated. */
+	options?: LiveShowDeps['options'];
 	/** The host's `onLiveStatus`. */
 	onStatus(status: LiveStatus): void;
 }
@@ -101,6 +116,19 @@ export interface LiveDocumentController extends PptxController<LiveDocumentState
 	show(version: DocumentStoredVersion): Promise<boolean>;
 	/** Update Slides during a slide show: see {@link LiveDocumentState.canUpdateShow}. */
 	updateShow(): void;
+	/**
+	 * A slide show starts, and versions may arrive while it runs. The function it returns ends it.
+	 * Without this the viewer has to be busy (`isBusy`) for as long as it presents.
+	 */
+	startShow(show: RunningShow): () => void;
+	/**
+	 * The presentation for a presenter session, of the presenter and of the audience window: the
+	 * audience gets what the presenter has open, and every later version of it. `options` is the
+	 * `presenterSession` of the host.
+	 */
+	sessionDecks(
+		options: () => PptxPresenterSessionOptions | null | undefined,
+	): Required<Pick<PresenterSessionControllerDeps, 'getCurrentDeck' | 'prepareAudienceDeck'>>;
 	/** Stops what runs, until the next {@link sync}. */
 	stop(): void;
 	/** The viewer is gone. */
@@ -177,7 +205,7 @@ export function createLiveDocumentController(host: LiveDocumentHost): LiveDocume
 			({ startLiveSession }) => {
 				if (current !== own || !replacement) return;
 				const session = startLiveSession({
-					host,
+					host: deck,
 					storage,
 					replacement,
 					fileName: () => host.view().fileName,
@@ -212,6 +240,30 @@ export function createLiveDocumentController(host: LiveDocumentHost): LiveDocume
 		);
 	};
 
+	const show = createLiveShow({
+		root: () => host.root(),
+		options: () => host.options?.(),
+		translate: (key) => host.translate(key),
+		state: () => ({ ...store.getSnapshot(), isShared: host.view().isShared }),
+		updateShow: () => current?.session?.updateShow(),
+	});
+	/** The viewer, with its slide show. The host may be a proxy, so it is no copy. */
+	const deck: LiveDeckHost = Object.create(host, {
+		slideShow: { value: () => show.running() ?? host.slideShow?.() },
+		install: {
+			value(update: LiveDeckUpdate) {
+				const before = host.fields().slides;
+				const now = update.fields.slides;
+				show.changing({ before, now, slideAt: (index) => update.slideAt(before, index, now) });
+				host.install(update);
+			},
+		},
+	});
+	store.subscribe(show.changed);
+	/** The audience window follows its presenter, not the file. */
+	const isAudience = (): boolean =>
+		typeof location !== 'undefined' && parsePresentationSessionId(location.hash) !== null;
+
 	/** Not in this task: a viewer may tell from a reactive scope, which must not depend on the deck. */
 	const syncSoon = (): void => void Promise.resolve().then(() => controller.sync());
 
@@ -222,9 +274,10 @@ export function createLiveDocumentController(host: LiveDocumentHost): LiveDocume
 		subscribe: store.subscribe,
 		sync() {
 			if (isDisposed) return;
+			show.changed();
 			const view = host.view();
 			const live = view.storage?.live;
-			if (!live) return stop();
+			if (!live || isAudience()) return stop();
 			// Read before anything ends this: a reactive scope must also run again for the first edit.
 			const at = getRevision();
 			const isDirty = host.isDirty();
@@ -286,11 +339,30 @@ export function createLiveDocumentController(host: LiveDocumentHost): LiveDocume
 			await session.show(version);
 			return true;
 		},
-		updateShow: () => current?.session?.updateShow(),
-		stop,
+		updateShow: show.updateShow,
+		startShow: show.start,
+		sessionDecks: (options) => ({
+			async getCurrentDeck() {
+				const { isLoaded, isProtected } = host.view();
+				// Written with its password, the audience window would ask the room for it.
+				return isLoaded && !isProtected ? host.serialize() : null;
+			},
+			async prepareAudienceDeck(sessionId) {
+				const [bytes, { prepareAudienceDeck }] = await Promise.all([
+					loadPresenterSessionDeck(options(), sessionId),
+					import('../../live/live-session'),
+				]);
+				if (!bytes) throw new Error('The presentation of the slide show is gone');
+				return prepareAudienceDeck(deck, new Uint8Array(bytes));
+			},
+		}),
+		stop() {
+			stop();
+			show.stop();
+		},
 		dispose() {
 			isDisposed = true;
-			stop();
+			controller.stop();
 		},
 	};
 	return controller;

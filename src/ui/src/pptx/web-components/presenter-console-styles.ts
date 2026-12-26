@@ -3,7 +3,9 @@ import { PRESENTER_LAYOUT_METRICS as m } from '../render';
 /** Scoped styles for `pptx-ui-presenter-console`, from the shared console metrics. */
 export const PRESENTER_CONSOLE_STYLES = `
 :host { display: block; }
-:host([hidden]) { display: none !important; }
+:host([hidden]), [hidden] { display: none !important; }
+.update { font-weight: 600; }
+.live-status { color: var(--pptx-muted-foreground, #cbd5e1); }
 .strip {
 	box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: ${m.stripGap}px;
 	padding: ${m.stripPaddingY}px ${m.stripPaddingX}px; border-bottom: 1px solid var(--pptx-border, #33334d);

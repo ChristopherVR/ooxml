@@ -77,6 +77,27 @@ describe('createPresenterSessionController', () => {
 		presenter.dispose();
 	});
 
+	it.each([
+		['what is open now', async () => new Uint8Array([2]), 2],
+		['the file when that has nothing', async () => null, 1],
+		['the file when that fails', () => Promise.reject(new Error('broken')), 1],
+	])('hands the audience window %s', async (_name, getCurrentDeck, first) => {
+		const { win, popup } = fakeWindow();
+		const storeDeck = vi.fn(async (_id: string, _bytes: ArrayBuffer | Uint8Array) => undefined);
+		const presenter = createPresenterSessionController({
+			window: win,
+			createChannel: createBus(),
+			getSource: () => new Uint8Array([1]),
+			getCurrentDeck,
+			storeDeck,
+			clearDeck: async () => undefined,
+		});
+		presenter.openAudience();
+		await vi.waitFor(() => expect(popup.location.replace).toHaveBeenCalled());
+		expect(storeDeck.mock.calls[0]![1]).toEqual(new Uint8Array([first]));
+		presenter.dispose();
+	});
+
 	it('uses an explicit audience route after a successful handoff', async () => {
 		const { win, popup, open } = fakeWindow();
 		const storeDeck = vi.fn(async () => undefined);

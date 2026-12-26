@@ -2,6 +2,7 @@ import { defineElement } from '../../registry';
 import { PRESENTER_CONSOLE_CONTROLS } from '../render';
 import type { PresenterConsoleIntent, PresenterConsoleViewState } from '../render';
 import { attachControlStyles } from './control-styles';
+import { createLiveShowControls } from './live-show-controls';
 import { createLucideIcon } from './lucide-icon';
 import type { LucideIconName } from './lucide-icon';
 import { PRESENTER_CONSOLE_STYLES } from './presenter-console-styles';
@@ -26,7 +27,8 @@ const identity = (key: string): string => key;
  * both with `presenterConsoleViewState`; `state.controls`, when given, limits
  * the strip to those slots (the phone console's ink tools). Each activation
  * emits one bubbling, composed `presenter-console-request` intent with the
- * control id. The host carries `data-pptx-presenter-toolbar` and
+ * control id. Keep Slides Updated and Update Slides are the exception: they show
+ * only where they apply and act by themselves (`live-show-controls`). The host carries `data-pptx-presenter-toolbar` and
  * `data-pptx-presenter-strip`.
  */
 export function definePptxPresenterConsole(registry: CustomElementRegistry): void {
@@ -70,13 +72,15 @@ export function definePptxPresenterConsole(registry: CustomElementRegistry): voi
 			);
 			return { control, node, icons };
 		});
+		/** Behind the captions, in the place PowerPoint has the options of the show. */
+		private readonly live = createLiveShowControls(this.ownerDocument);
 		constructor() {
 			super();
 			const root = this.attachShadow({ mode: 'open' });
 			attachControlStyles(root, PRESENTER_CONSOLE_STYLES);
 			this.strip.className = 'strip';
 			this.strip.setAttribute('part', 'strip');
-			this.strip.append(...this.slots.map((slot) => slot.node));
+			this.fill(undefined);
 			root.append(this.strip);
 		}
 		get state() {
@@ -88,6 +92,20 @@ export function definePptxPresenterConsole(registry: CustomElementRegistry): voi
 		}
 		connectedCallback(): void {
 			this.render();
+			this.live.connect(this);
+		}
+		disconnectedCallback(): void {
+			this.live.disconnect();
+		}
+		/** The strip's slots, or those of `ids`, which leaves the others out of the tree. */
+		private fill(ids: readonly string[] | undefined): void {
+			const { toggle, update, status } = this.live;
+			const nodes: HTMLElement[] = this.slots
+				.filter(({ control }) => !ids || ids.includes(control.id))
+				.map(({ node }) => node);
+			const at = nodes.findIndex((node) => node.dataset.pptxPresenterControl === 'spacer');
+			nodes.splice(at < 0 ? nodes.length : at, 0, ...(ids ? [] : [toggle]), update, status);
+			this.strip.replaceChildren(...nodes);
 		}
 		private render(): void {
 			const s = this.model;
@@ -99,12 +117,7 @@ export function definePptxPresenterConsole(registry: CustomElementRegistry): voi
 				// A subset strip (the phone console's ink tools) leaves the other slots
 				// out of the tree, so nothing hidden is still reachable by id or Tab.
 				this.shown = shown;
-				const ids = s.controls;
-				this.strip.replaceChildren(
-					...this.slots
-						.filter((slot) => !ids || ids.includes(slot.control.id))
-						.map((slot) => slot.node),
-				);
+				this.fill(s.controls);
 			}
 			for (const { control, node, icons } of this.slots) {
 				if (control.kind === 'divider' || control.kind === 'spacer') {

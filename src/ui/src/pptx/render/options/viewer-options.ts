@@ -132,6 +132,8 @@ export interface ViewerAdvancedOptions {
 	slideShowShowPopupToolbar: boolean;
 	slideShowPromptKeepInkAnnotations: boolean;
 	slideShowEndWithBlackSlide: boolean;
+	/** Keep Slides Updated: show changes by others while a slide show runs. */
+	slideShowKeepUpdated: boolean;
 	printInBackground: boolean;
 	printHighQuality: boolean;
 	printUseMostRecentSettings: boolean;
@@ -253,6 +255,7 @@ export const DEFAULT_VIEWER_OPTIONS: ViewerOptions = {
 		slideShowShowPopupToolbar: true,
 		slideShowPromptKeepInkAnnotations: true,
 		slideShowEndWithBlackSlide: true,
+		slideShowKeepUpdated: true,
 		printInBackground: true,
 		printHighQuality: false,
 		printUseMostRecentSettings: true,

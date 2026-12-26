@@ -67,6 +67,24 @@ describe('createPresentationInkController', () => {
 		expect([...presentationInkBySlide(state).keys()]).toEqual([0, 3]);
 	});
 
+	it('takes the strokes along when the slides change during the show', () => {
+		const ink = createPresentationInkController();
+		ink.setTool('pen');
+		for (const slide of [0, 1, 2]) {
+			ink.setSlide(slide);
+			draw(ink, [
+				[slide, 0],
+				[slide, 1],
+			]);
+		}
+		// The first slide is gone and the last one moved to the front.
+		ink.moveSlides((slide) => [undefined, 1, 0][slide]);
+		const state = ink.getSnapshot();
+		expect(state.slideIndex).toBe(0);
+		expect(state.strokes.map((stroke) => stroke.slideIndex)).toEqual([1, 0]);
+		expect(presentationInkOnSlide(state)[0]!.points[0]!.x).toBe(2);
+	});
+
 	it('erases only on the current slide, within the radius', () => {
 		const ink = createPresentationInkController({ eraserRadius: 5 });
 		ink.setTool('pen');

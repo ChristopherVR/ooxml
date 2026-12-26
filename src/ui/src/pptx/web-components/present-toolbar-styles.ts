@@ -47,6 +47,8 @@ button.caret { width: ${m.caretWidth}px; margin-left: -${m.caretOverlap}px; bord
 button.swatch { width: ${m.swatchSize}px; height: ${m.swatchSize}px; border: 2px solid rgb(255 255 255 / 20%); border-radius: 9999px; transition: transform .15s; }
 button.swatch:hover:not(:disabled) { transform: scale(1.1); background: inherit; }
 button.swatch[aria-pressed="true"] { border-color: #fff; }
+button.update { width: auto; padding: 0 8px; background: rgb(255 255 255 / 25%); color: #fff; font: 600 12px/1 var(--pptx-font, var(--office-font, system-ui, sans-serif)); white-space: nowrap; }
+.live-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 button.more { display: none; }
 .secondary { display: contents; }
 @media ${PRESENT_TOOLBAR_COMPACT_QUERY} {

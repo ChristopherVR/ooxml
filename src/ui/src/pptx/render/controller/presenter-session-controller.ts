@@ -85,12 +85,15 @@ type DeckBytes = ArrayBuffer | Uint8Array;
 export interface PresenterSessionControllerDeps {
 	/** The page's window; defaults to the global `window` (none during SSR). */
 	window?: Window | null;
-	/** The deck to hand the audience window, or null when there is none. May be async. */
+	/**
+	 * The deck to hand the audience window when `getCurrentDeck` gives none, or null when there is
+	 * none either. May be async.
+	 */
 	getSource?(): DeckBytes | null | undefined | Promise<DeckBytes | null | undefined>;
 	/**
-	 * The deck as it is on screen now, written as File > Save would. Only this is handed over by
-	 * {@link PresenterSessionController.deckChanged}: `getSource` may give the file as it was opened.
-	 * Without it the audience keeps its deck.
+	 * The deck as it is on screen now, written as File > Save would: what the audience window is
+	 * opened with, and what {@link PresenterSessionController.deckChanged} hands over. `getSource` may
+	 * give the file as it was opened, so without this an open audience window keeps its deck.
 	 */
 	getCurrentDeck?(): DeckBytes | null | undefined | Promise<DeckBytes | null | undefined>;
 	/** Audience: the presenter's snapshot arrived (after the state was adopted). */
@@ -401,7 +404,15 @@ export function createPresenterSessionController(
 					const url = await stage('route', () =>
 						audienceRoute(win.location.href, deps.audienceUrl?.(sessionId)),
 					);
-					const bytes = await stage('source', () => deps.getSource?.());
+					const bytes = await stage('source', async () => {
+						try {
+							const deck = await deps.getCurrentDeck?.();
+							if (deck) return deck;
+						} catch {
+							// The deck as it was opened is better than no audience window.
+						}
+						return deps.getSource?.();
+					});
 					if (bytes && current()) {
 						await stage('store', () => storeDeck(sessionId, bytes, { audienceWindow: opened }));
 						if (!current()) clearSessionDeck(sessionId);

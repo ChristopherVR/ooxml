@@ -5,7 +5,7 @@ import { createLiveDocumentController, type LiveDocumentHost } from './live-docu
 
 function setup(
 	live: object | undefined,
-	{ isNew = false, isPicked = false, isRecovery = false } = {},
+	{ isNew = false, isPicked = false, isRecovery = false, isProtected = false } = {},
 ) {
 	const fields = vi.fn(() => ({ slides: [], templates: {} }));
 	const isDirty = vi.fn(() => false);
@@ -13,6 +13,9 @@ function setup(
 		handler: () => ({ isRecoveryCopy: () => isRecovery }),
 		fields,
 		sources: () => [],
+		root: () => null,
+		serialize: async () => new Uint8Array([1]),
+		translate: (key: string) => key,
 		isDirty,
 		view: () => ({
 			storage: { save: vi.fn(), live },
@@ -20,7 +23,7 @@ function setup(
 			isNew,
 			isLoaded: true,
 			isShared: false,
-			isProtected: false,
+			isProtected,
 			canEdit: true,
 			isEnabled: true,
 		}),
@@ -68,4 +71,24 @@ it('reads nothing of a presentation whose storage has no live changes', () => {
 	controller.sync();
 	expect(controller.isLive()).toBe(false);
 	expect(fields).not.toHaveBeenCalled();
+});
+
+it('gives the audience window what is open, but not a copy that asks the room for a password', async () => {
+	const deck = async (open: object) => {
+		const { controller } = setup(undefined, open);
+		return controller.sessionDecks(() => undefined).getCurrentDeck();
+	};
+	expect(await deck({})).toEqual(new Uint8Array([1]));
+	expect(await deck({ isProtected: true })).toBeNull();
+});
+
+it('leaves an audience window to its presenter', () => {
+	vi.stubGlobal('location', { hash: '#pptx-audience&nonce=0f9b6f5e-3a55-4d0a-9c9f-0d6e8a4c1b2f' });
+	try {
+		const { controller } = setup({ start: vi.fn() });
+		controller.sync();
+		expect(controller.isLive()).toBe(false);
+	} finally {
+		vi.unstubAllGlobals();
+	}
 });
