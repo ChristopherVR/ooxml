@@ -9,6 +9,7 @@ import {
 	resolveHistoryDepth,
 	resolveImageResolutionScale,
 	resolvePdfExportSettings,
+	toggleCaptions,
 } from 'ooxml-ui/pptx';
 import type { PptxHandler, PptxSlide } from 'pptx-viewer-core';
 /**
@@ -236,11 +237,7 @@ export function useViewerBuildingBlocksCore(
 			history,
 			...(input.presenterSession ? { presenterSession: input.presenterSession } : {}),
 			// PowerPoint's bare `J` during a show toggles live captions.
-			onToggleSubtitles: () =>
-				state.setPresentationProperties((prev) => ({
-					...prev,
-					showSubtitles: !prev.showSubtitles,
-				})),
+			onToggleSubtitles: () => state.setPresentationProperties((prev) => toggleCaptions(prev)),
 		});
 
 	return {

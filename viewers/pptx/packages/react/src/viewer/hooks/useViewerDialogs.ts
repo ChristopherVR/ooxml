@@ -1,4 +1,9 @@
-import { describeFontEmbedding, isMobileViewport, signatureStatusView } from 'ooxml-ui/pptx';
+import {
+	describeFontEmbedding,
+	isMobileViewport,
+	signatureStatusView,
+	toggleCaptions,
+} from 'ooxml-ui/pptx';
 /**
  * useViewerDialogs: Dialog open/close state, mode switching with annotation
  * check, master view, custom shows, guide, slide-show settings, password,
@@ -212,12 +217,9 @@ export function useViewerDialogs(input: UseViewerDialogsInput): ViewerDialogsRes
 	);
 
 	const handleToggleSubtitles = useCallback(() => {
-		setPresentationProperties((prev) => ({
-			...prev,
-			showSubtitles: !prev.showSubtitles,
-		}));
-		history.markDirty();
-	}, [setPresentationProperties, history]);
+		// The file does not hold this setting, so there is nothing to save.
+		setPresentationProperties((prev) => toggleCaptions(prev));
+	}, [setPresentationProperties]);
 
 	// ── Password ──────────────────────────────────────────────────────
 	const handleSetPassword = useCallback((password: string) => {
