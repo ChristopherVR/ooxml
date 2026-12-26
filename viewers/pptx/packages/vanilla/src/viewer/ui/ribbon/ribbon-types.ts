@@ -1,4 +1,5 @@
 import type {
+	DesignerController,
 	AnimationEditingSlide,
 	RibbonViewZoom,
 	PictureRibbonState,
@@ -221,6 +222,8 @@ export interface RibbonTransitionHandlers {
  * `PptxViewer.setTheme` / Options, never the Design tab.
  */
 export interface RibbonDesignHandlers {
+	/** Design > Designer; without it the command does nothing. */
+	designer?: DesignerController;
 	applyPresentationTheme(presetId: string): void;
 	applyThemeEdit(payload: {
 		colorScheme: PptxThemeColorScheme;

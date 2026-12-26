@@ -1,4 +1,4 @@
-import type { RibbonViewZoom } from 'ooxml-ui/pptx';
+import type { DesignerController, RibbonViewZoom } from 'ooxml-ui/pptx';
 import {
 	EMPTY_RESOLVED_CUSTOMIZATION,
 	FREEFORM_TOOL_IDS,
@@ -159,6 +159,8 @@ export interface ChromeCallbackDeps {
 	getFindReplaceActions(): FindReplaceActions;
 	/** Design > Browse Themes: re-theme the deck with a shared gallery preset. */
 	applyPresentationTheme(presetId: string): void;
+	/** Design > Designer. */
+	designer: DesignerController;
 	/** Switch the Draw ribbon tab's active tool. */
 	setDrawTool(tool: DrawTool): void;
 	/** Arm (or, with null, disarm) the Freeform: Shape / Curve drawing tool. */
@@ -324,6 +326,7 @@ export function buildChromeCallbacks(
 		findReplace: createLazyActions(() => deps.getFindReplaceActions()),
 		design: {
 			applyPresentationTheme: (presetId) => deps.applyPresentationTheme(presetId),
+			designer: deps.designer,
 			applyThemeEdit: (payload) => deps.getEditActions().applyThemeEdit(payload),
 		},
 		transitions: {

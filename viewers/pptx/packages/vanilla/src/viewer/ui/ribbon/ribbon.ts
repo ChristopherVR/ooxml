@@ -508,6 +508,7 @@ export function createRibbon(
 				detach();
 			}
 			reviewTab?.destroy();
+			designTab?.destroy();
 		},
 		update() {},
 		setSpellCheck(enabled) {

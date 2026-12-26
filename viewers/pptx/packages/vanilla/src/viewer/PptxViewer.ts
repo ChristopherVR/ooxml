@@ -78,6 +78,7 @@ import {
 	SIGNATURE_NOTICE_ID,
 } from 'ooxml-ui/pptx';
 import type {
+	DesignerController,
 	PptxSaveAcknowledgement,
 	PptxSaveSnapshot,
 	CloudDocumentView,
@@ -137,6 +138,7 @@ import { createCommentReadState } from './comment-read-state';
 import { ViewerCustomizationHost } from './customization-host';
 import type { ViewerCustomizationLifecycle } from './customization-lifecycle';
 import { createViewerCustomizationLifecycle } from './customization-lifecycle';
+import { attachDesigner } from './designer';
 import type { EditorController } from './editor';
 import { createEditorController } from './editor';
 import type { HostDialogRequest } from './editor/editor-controller';
@@ -345,6 +347,8 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	}
 	private presenterView: ResponsivePresenterViewHandle | null = null;
 	private detachLiveShow: (() => void) | undefined;
+	/** Design > Designer, for the ribbon. */
+	readonly designer: DesignerController;
 	private pendingChromeRebuild = false;
 	private chromeRebuildTimer: ReturnType<typeof setTimeout> | undefined;
 	private readonly stageRedraw: StageRedrawHold;
@@ -690,6 +694,15 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 
 		ensureViewerStyles(this.doc);
 		this.hostFonts = createViewerHostFonts(this.doc, this.store, options.fonts);
+		// Before the chrome: the ribbon is handed it.
+		this.designer = attachDesigner({
+			store: this.store,
+			getEditor: () => this.editor,
+			root: () => this.lifecycle.chrome.root,
+			options: () => this.getResolvedCustomization().designer,
+			locale: () => this.getLocale(),
+			translate: (key) => this.t(key),
+		});
 		this.lifecycle = mountChrome(buildMountChromeDeps(this));
 		this.lifecycle.chrome.ribbon?.setRibbonAddIns(this.ribbonAddIns);
 		this.lifecycle.chrome.ribbon?.syncRibbonDisplay();
@@ -2971,6 +2984,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		this.parityWorkflows.closeOutlineView();
 		this.parityWorkflows.closeNotesPage();
 		this.detachLiveShow?.();
+		this.designer.dispose();
 		this.showCaptions?.detach();
 		this.presenterSession.dispose();
 		this.renderer.disposePackageDisplay();

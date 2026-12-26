@@ -25,6 +25,7 @@ export interface DesignTab {
 	setEditable(editable: boolean): void;
 	/** Open or close the Browse Themes gallery (title-bar command search). */
 	toggleThemes(): void;
+	destroy(): void;
 }
 
 /** A ribbon button that toggles a swatch gallery docked underneath it. */
@@ -239,9 +240,15 @@ export function createDesignTab(
 	const customize = group('design.customize');
 	customize.append(slideSize.el, formatBackground.el);
 	el.append(customize);
-	// Designer needs an online service: listed, disabled, with the reason as its tooltip.
-	const designerIdeas = command('design.designer.designIdeas', () => {});
-	designerIdeas.setDisabled(true);
+	const designerIdeas = command('design.designer.designIdeas', () => handlers.designer?.toggle());
+	const showDesigner = (): void => {
+		const isOpen = handlers.designer?.getSnapshot().isOpen ?? false;
+		designerIdeas.setActive(isOpen);
+		designerIdeas.setExpanded(isOpen);
+	};
+	showDesigner();
+	designerIdeas.setDisabled(!handlers.designer);
+	const detachDesigner = handlers.designer?.subscribe(showDesigner);
 	const designer = group('design.designer');
 	designer.append(designerIdeas.el);
 	el.append(designer);
@@ -249,10 +256,12 @@ export function createDesignTab(
 	return {
 		el,
 		toggleThemes: () => browse.toggle(),
+		destroy: () => detachDesigner?.(),
 		setEditable(editable) {
 			browse.button.setDisabled(!editable);
 			editTheme.button.setDisabled(!editable);
 			formatBackground.setDisabled(!editable);
+			designerIdeas.setDisabled(!editable || !handlers.designer);
 			for (const button of deckThemeButtons) {
 				button.setDisabled(!editable);
 			}

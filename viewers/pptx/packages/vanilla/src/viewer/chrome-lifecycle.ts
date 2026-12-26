@@ -19,6 +19,7 @@ import {
 	toggleBlackboard,
 } from 'ooxml-ui/pptx';
 import type {
+	DesignerController,
 	FreeformToolKind,
 	PresentationPointerState,
 	PresentationPointerTool,
@@ -1056,6 +1057,8 @@ export interface ChromeHost {
 	getLocale(): string;
 	setTheme(theme: ViewerTheme | undefined): void;
 	applyPresentationTheme(presetId: string): void;
+	/** Design > Designer. */
+	designer: DesignerController;
 }
 
 /** Build `mountChrome`'s deps from the live viewer instance. */
@@ -1238,6 +1241,7 @@ export function buildMountChromeDeps(host: ChromeHost): MountChromeDeps {
 		},
 		getFindReplaceActions: () => host.editor.getFindReplaceActions(),
 		applyPresentationTheme: (presetId) => host.applyPresentationTheme(presetId),
+		designer: host.designer,
 		setDrawTool: (tool) => host.editor.setDrawTool(tool),
 		setDrawColor: (color, committed) => host.editor.setDrawColor(color, committed),
 		setDrawWidth: (width) => host.editor.setDrawWidth(width),

@@ -44,6 +44,41 @@ function button(root: HTMLElement, label: string): HTMLButtonElement {
 }
 
 describe('createDesignTab', () => {
+	it('opens Designer and shows that it is open', () => {
+		let isOpen = false;
+		let changed = (): void => {};
+		const release = vi.fn();
+		const designer = {
+			getSnapshot: () => ({ isOpen }),
+			subscribe: (listener: () => void) => {
+				changed = listener;
+				return release;
+			},
+			toggle: vi.fn(() => {
+				isOpen = !isOpen;
+				changed();
+			}),
+			close: vi.fn(),
+			sync: vi.fn(),
+			dispose: vi.fn(),
+		};
+		const handlers = { applyPresentationTheme: vi.fn(), applyThemeEdit: vi.fn(), designer };
+		const hub = createRibbonGalleryHub(vi.fn());
+		const tab = createDesignTab(document, createTranslator(), handlers, vi.fn(), vi.fn(), hub);
+		document.body.appendChild(tab.el);
+		tab.setEditable(true);
+		const command = button(tab.el, 'Design Ideas');
+		expect(command.disabled).toBe(false);
+		command.click();
+		expect(designer.toggle).toHaveBeenCalledTimes(1);
+		expect(command.getAttribute('aria-expanded')).toBe('true');
+		tab.setEditable(false);
+		expect(command.disabled).toBe(true);
+		tab.destroy();
+		expect(release).toHaveBeenCalledTimes(1);
+		tab.el.remove();
+	});
+
 	it('docks the editor below the ribbon and restores focus on close', () => {
 		const { tab } = mountTab();
 		const root = document.createElement('div');
