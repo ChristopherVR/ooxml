@@ -551,6 +551,8 @@ Local Character/Paragraph `F="Inh"` cells are editable when their ancestor and
 cached value/units can be proven. Cacheless delegation requires a real ancestor;
 an explicit formatting choice creates a local override even if its value is
 unchanged. Top-level inherited protection and transform cells remain guarded.
+Formatting and page settings replace the formula of the cell they write, whatever it
+reads; a cell whose whole formula is `GUARD` or `BOUND`, or that uses `SETATREF`, is refused.
 Fonts must already exist in the source drawing. Stacking commands support
 front/back/forward/backward on one ordinary top-level shape in display band zero.
 

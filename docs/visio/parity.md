@@ -924,8 +924,10 @@ test saves and reopens the settings.
   shape with a hatch fill is drawn sharp and reported.
 - **Hatch fills.** The PDF repeats Visio's 8 × 8 PNG tile at six points per repeat, including
   its transparency and page-aligned axes. Surrounding paths stay vector and text stays
-  selectable (`render-fill-pattern.test.ts`). Region gradients made of several triangles
-  and patterns the exporter cannot decode still require a picture page.
+  selectable (`render-fill-pattern.test.ts`). Region gradients made of several triangles are
+  drawn as one clipped shading for each region (`pdf-svg-regions.test.ts`). Patterns the
+  exporter cannot decode still require a picture page, over which the text is written
+  invisibly, so it can be selected and searched (`pdf-svg-text-layer.test.ts`).
 - **Embedded fonts.** The `fonts` option (every binding, and `visio-viewer.fonts`) takes font
   files from the host; the byte entries (and `data:`/`blob:` URL entries) are embedded here, and
   the same faces are registered for display before a loaded drawing's text is first laid out and
