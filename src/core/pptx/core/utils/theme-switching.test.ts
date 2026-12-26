@@ -279,6 +279,36 @@ describe('reResolveElementColors', () => {
 	});
 });
 
+describe('the Graphics Fill of an icon', () => {
+	it('follows a new theme when it names a theme colour, and keeps a colour of its own', () => {
+		const icon = (color: string, rawXml: Record<string, unknown>) =>
+			makeSlide([
+				{
+					type: 'picture',
+					id: 'icon',
+					x: 0,
+					y: 0,
+					width: 10,
+					height: 10,
+					imageEffects: { clrRepl: { color, rawXml } },
+				} as PptxElement,
+			]);
+		const slides = reResolveSlideColors(
+			[
+				icon('#4472C4', { 'a:schemeClr': { '@_val': 'accent1' } }),
+				icon('#4472C4', { 'a:srgbClr': { '@_val': '4472C4' } }),
+			],
+			makeOldColorMap(),
+			ION_COLORS,
+		);
+		const colors = slides.map(({ elements }) => {
+			const element = at(elements, 0);
+			return 'imageEffects' in element ? element.imageEffects?.clrRepl?.color : undefined;
+		});
+		expect(colors).toEqual(['#b01513', '#4472C4']);
+	});
+});
+
 describe('applyThemeOverrideToSlide', () => {
 	it('stores an identity override without changing resolved colours', () => {
 		const slide = makeSlide([makeShapeElement()]);

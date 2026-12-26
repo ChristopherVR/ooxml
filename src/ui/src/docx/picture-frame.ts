@@ -100,6 +100,8 @@ export function pictureFrameElement(
 	width: number,
 	height: number,
 	picture3d?: InlineImage['picture3d'],
+	/** The document's theme colours, for those the picture's effects name. */
+	scheme?: Readonly<Record<string, string>>,
 ): SVGSVGElement | undefined {
 	const unique = `${idPrefix}-${++serial}`;
 	const parsed = new DOMParser().parseFromString(
@@ -114,6 +116,7 @@ export function pictureFrameElement(
 	const { paint } = picturePaint(doc, defs as SVGDefsElement, fill ?? { kind: 'picture' }, url, {
 		width,
 		height,
+		...(scheme && { scheme }),
 	});
 	for (const path of svg.querySelectorAll('[data-picture-fill]')) path.setAttribute('fill', paint);
 	svg.style.width = '100%';

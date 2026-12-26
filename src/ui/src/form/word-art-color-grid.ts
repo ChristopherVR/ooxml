@@ -1,5 +1,5 @@
 // The theme and standard colours of a WordArt fill or gradient stop, for the WordArt dialog and
-// Excel's Text Fill. A theme swatch gives the theme colour itself, so it follows a later theme.
+// Excel's Text Fill, and of an icon's Graphics Fill. A theme swatch gives the theme colour itself, so it follows a later theme.
 import {
 	OFFICE_STANDARD_COLORS,
 	themePaletteVariantLuminance,
@@ -59,8 +59,8 @@ export interface WordArtColorGrid {
 	/** `RRGGBB` of a colour in the document's theme. */
 	rgb(color: DrawingColor): string;
 	hexOf(color: DrawingColor): string;
-	/** Marks `color` in the grid, which is named for what it colours. */
-	update(color: DrawingColor, name: 'fill' | 'color'): void;
+	/** Marks `color` (none when there is none yet) in the grid, which is named for what it colours. */
+	update(color: DrawingColor | undefined, name: 'fill' | 'color'): void;
 }
 
 export function createWordArtColorGrid(
@@ -113,12 +113,12 @@ export function createWordArtColorGrid(
 		rgb,
 		hexOf,
 		update(color, name) {
-			shown = color;
+			if (color) shown = color;
 			grid.label = t(name);
 			custom.setAttribute('aria-label', t(name));
-			const theme = color.kind === 'scheme' ? COLUMNS.indexOf(color.value) : -1;
-			grid.selectedTheme = theme >= 0 && !color.transforms.length ? { column: theme } : null;
-			grid.value = hexOf(color);
+			const theme = color?.kind === 'scheme' ? COLUMNS.indexOf(color.value) : -1;
+			grid.selectedTheme = theme >= 0 && !color?.transforms.length ? { column: theme } : null;
+			grid.value = color ? hexOf(color) : null;
 		},
 	};
 }

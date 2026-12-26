@@ -117,7 +117,7 @@ test.describe('phone Insert ribbon', () => {
 			page,
 			host.getByRole('button', { name: 'Graphics Fill', exact: true }),
 		);
-		await picker.locator('input[type="color"]').fill('#2255aa');
+		await picker.getByRole('menuitemradio', { name: 'Accent 1', exact: true }).tap();
 		await picker.getByRole('button', { name: 'Apply', exact: true }).tap();
 		await expect(host.locator('.xg-obj feColorMatrix')).toHaveCount(1);
 	});

@@ -207,7 +207,7 @@ test.describe('phone Insert ribbon', () => {
 		await reveal(editor, graphicsFill);
 		await graphicsFill.tap();
 		const fill = dialogByHeading(editor, 'Graphics Fill');
-		await fill.locator('input[type="color"]').fill('#2255aa');
+		await fill.getByRole('menuitemradio', { name: 'Accent 1', exact: true }).tap();
 		await fill.getByRole('button', { name: 'OK', exact: true }).tap();
 		await expect(editor.locator('.ProseMirror feColorMatrix')).toHaveCount(1);
 	});

@@ -773,7 +773,8 @@ export class InsertController {
 		if (this.host.view() !== view || !view.editable) return;
 		const patch = await pickGraphicsFill(host, pictureOf(node).pictureFill?.effects, {
 			heading: t('Graphics Fill'),
-			color: t('Color'),
+			locale: this.locale,
+			theme: diagramColorTheme(this.host.model().theme),
 			reset: t('No Recolor'),
 			cancel: t('Cancel'),
 			close: t('Close'),

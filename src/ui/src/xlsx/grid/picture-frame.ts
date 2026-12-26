@@ -36,6 +36,7 @@ export function pictureArt(
 	picture: ImageObject,
 	url: string,
 	box: { w: number; h: number },
+	theme: ThemePalette | undefined,
 ) {
 	const svg = pictureSvg(
 		doc,
@@ -48,6 +49,7 @@ export function pictureArt(
 		url,
 		box.w,
 		box.h,
+		picture.effects?.length ? { scheme: drawingSchemeColors(theme) } : {},
 	);
 	svg.setAttribute('aria-hidden', 'true');
 	// Inside a group, percentages would refer to the whole group viewport.

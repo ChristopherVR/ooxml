@@ -83,7 +83,7 @@ function storySerializer(
 		const frame = document.createElement('span');
 		placePicture(frame, node);
 		frame.append(content);
-		if (!linked) paintPicture(content, node, options.pictureUrl!);
+		if (!linked) paintPicture(content, node, options.pictureUrl!, undefined, model?.theme);
 		return frame;
 	};
 	return new DOMSerializer({ ...base.nodes, image: drawing }, base.marks);

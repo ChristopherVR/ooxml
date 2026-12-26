@@ -35,6 +35,7 @@ import {
 	type ImageObject,
 	type ShapeNode,
 	type SmartArtObject,
+	drawingSchemeColors,
 } from 'ooxml-core/xlsx';
 import { h, place, viewOf } from './dom';
 import { QUADRANTS, type Box } from 'ooxml-core/xlsx/ui';
@@ -363,7 +364,7 @@ export class DrawingLayer {
 			const url =
 				(drawing.svgPartName && this.#url(drawing.svgPartName, 'image/svg+xml')) ||
 				this.#url(drawing.partName, drawing.contentType);
-			if (url) surface.append(pictureArt(doc, drawing, url, box));
+			if (url) surface.append(pictureArt(doc, drawing, url, box, view.workbook()?.theme));
 			node.setAttribute('role', 'img');
 			node.setAttribute('aria-label', alt);
 		} else if (drawing.kind === 'image') {
@@ -392,7 +393,12 @@ export class DrawingLayer {
 				svg.setAttribute('aria-hidden', 'true');
 				const defs = doc.createElementNS(svg.namespaceURI, 'defs') as SVGDefsElement;
 				svg.append(defs);
-				const effects = pictureEffectFilter(doc, defs, drawing.effects);
+				const effects = pictureEffectFilter(
+					doc,
+					defs,
+					drawing.effects,
+					drawingSchemeColors(view.workbook()?.theme),
+				);
 				if (effects.filter) img.style.filter = effects.filter;
 				node.dataset.unappliedPictureEffects = effects.unapplied.join(', ');
 				surface.append(svg);
@@ -548,7 +554,9 @@ export class DrawingLayer {
 				this.#view.workbook()?.theme,
 			);
 			if (style) {
-				pictures.push(pictureArt(this.#view.doc, member, url, { w, h }));
+				pictures.push(
+					pictureArt(this.#view.doc, member, url, { w, h }, this.#view.workbook()?.theme),
+				);
 				return `<g transform="translate(${at.x} ${at.y})">${style}</g>`;
 			}
 			const rect = imageRectFromCrop(

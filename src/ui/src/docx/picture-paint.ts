@@ -4,6 +4,7 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import {
 	PICTURE_FRAME_ID,
+	diagramSchemeColors,
 	pictureFrameSvg,
 	type InlineImage,
 	type LinkedPicture,
@@ -88,6 +89,8 @@ export function paintPicture(
 	const fill = drawingField(node.attrs, 'pictureFill');
 	const picture3d = drawingField(node.attrs, 'picture3d');
 	const markup = src ? frameMarkup(node, picture3d, theme) : undefined;
+	// The theme colours the picture's effects may name (a Graphics Fill, a duotone).
+	const scheme = fill?.effects?.length ? diagramSchemeColors(theme) : undefined;
 	const framed =
 		src && markup
 			? pictureFrameElement(
@@ -99,6 +102,7 @@ export function paintPicture(
 					width,
 					height,
 					picture3d,
+					scheme,
 				)
 			: undefined;
 	if (framed) {
@@ -114,7 +118,9 @@ export function paintPicture(
 		}
 		return undefined;
 	}
-	const next = pictureSvg(content.ownerDocument, fill, src, width, height);
+	const next = pictureSvg(content.ownerDocument, fill, src, width, height, {
+		...(scheme && { scheme }),
+	});
 	if (painted) painted.replaceWith(next);
 	else content.after(next);
 	content.style.display = 'none';

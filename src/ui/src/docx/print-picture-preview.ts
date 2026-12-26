@@ -44,6 +44,9 @@ export function paintOnPages(
 		const shown = pictureElement(
 			paint,
 			(part, type) => preview.source(part, type) ?? pages.pictureUrl(part, type),
+			undefined,
+			undefined,
+			pages.theme,
 		);
 		for (const name of drawn.classList) shown.classList.add(name);
 		shown.classList.add('dve-print-picture-preview');

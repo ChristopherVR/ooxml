@@ -178,9 +178,11 @@ async function graphicsFill(ctx: EditorContext): Promise<void> {
 	if (!selected) return;
 	const loaded = await loadDialog(ctx, () => import('../../form/graphics-fill'));
 	const t = (label: string) => ctx.t(label);
+	const scheme = drawingSchemeColors(selected.current.session.workbook.theme);
 	const patch = await loaded?.pickGraphicsFill(ctx.root, selected.drawing.effects, {
 		heading: t('Graphics Fill'),
-		color: t('Color'),
+		locale: ctx.locale(),
+		theme: { scheme: (name) => (Object.hasOwn(scheme, name) ? scheme[name] : undefined) },
 		reset: t('No Recolor'),
 		cancel: t('Cancel'),
 		close: t('Close'),

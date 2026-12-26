@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 
+import type { ThemeCatalog } from 'ooxml-core/docx';
+
 import { pictureElement, sanitizeChartSvg } from './print-picture';
 
 const object = (svg: string) => ({
@@ -117,4 +119,32 @@ describe('pictureElement horizontal line', () => {
 		expect(rule.style.bottom).toBe(`${2.52 * (4 / 3)}px`);
 		expect(rule.style.backgroundColor).toBe('rgb(160, 160, 160)');
 	});
+});
+
+it('draws a theme colour of a Graphics Fill in the colour of the document theme', () => {
+	const element = pictureElement(
+		{
+			partName: 'word/media/icon.svg',
+			contentType: 'image/svg+xml',
+			widthPx: 40,
+			heightPx: 40,
+			pictureFill: {
+				kind: 'picture',
+				effects: [
+					{
+						kind: 'standard',
+						name: 'clrRepl',
+						colors: [{ kind: 'scheme', value: 'accent1', transforms: [] }],
+					},
+				],
+			},
+		},
+		() => 'blob:icon',
+		undefined,
+		undefined,
+		{ colors: { accent1: 'FF0000' } } as unknown as ThemeCatalog,
+	);
+	expect(element.querySelector('feColorMatrix')?.getAttribute('values')).toBe(
+		'0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0',
+	);
 });

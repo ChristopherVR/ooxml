@@ -42,7 +42,7 @@ test('inserts icons, symbols, editable WordArt and a Slide Zoom, then reopens th
 	await selectElement(page, slideElements(page).last());
 	await page.locator('[data-ribbon-contextual-tab="pictureFormat"]').first().click();
 	await page.getByRole('button', { name: 'Graphics Fill', exact: true }).click();
-	await page.locator('[data-gallery-item="red"]').click();
+	await page.locator('[data-gallery-item="standard-red"]').click();
 	await ribbonTab(page, 'Insert').click();
 	await open('Symbol');
 	await page.getByRole('textbox', { name: 'Character code' }).fill('U+2603');

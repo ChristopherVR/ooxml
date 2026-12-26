@@ -1,6 +1,12 @@
 import { pictureNeedsSvg, pictureSvg } from '../picture-view';
 import type { DrawingFill, DrawingSvgShadow } from 'ooxml-core/drawingml';
-import type { DocumentModel, LinkedPicture, TextBoxContent } from 'ooxml-core/docx';
+import {
+	diagramSchemeColors,
+	type DocumentModel,
+	type LinkedPicture,
+	type TextBoxContent,
+	type ThemeCatalog,
+} from 'ooxml-core/docx';
 import type { TextBoxLayout } from 'ooxml-core/docx/layout';
 import { cssPictureUrl } from 'ooxml-core/opc';
 import type { PictureSource } from './picture-paint';
@@ -136,6 +142,7 @@ export function pictureElement(
 	model?: DocumentModel,
 	/** Draws `textBoxLayout`; without it, or without a layout, the paragraphs are flowed by CSS. */
 	textBoxLayer?: TextBoxLayer,
+	theme: ThemeCatalog | undefined = model?.theme,
 ): HTMLElement {
 	if (object.rule) {
 		// A Word horizontal line: the rule sits 2.5 pt above the bottom of the room it is given.
@@ -229,6 +236,7 @@ export function pictureElement(
 		return linked;
 	}
 	const url = object.partName ? pictureUrl?.(object.partName, object.contentType) : undefined;
+	const scheme = object.pictureFill?.effects?.length ? diagramSchemeColors(theme) : undefined;
 	const framed =
 		url && object.frameSvg
 			? pictureFrameElement(
@@ -240,6 +248,7 @@ export function pictureElement(
 					object.widthPx,
 					object.heightPx,
 					object.picture3d,
+					scheme,
 				)
 			: undefined;
 	if (framed) {
@@ -307,7 +316,11 @@ export function pictureElement(
 		}
 		element.style.transform = pictureTransformCss(object.transform);
 		if (shadow && !shadow.extent) element.style.filter = pictureShadowCss(shadow);
-		element.append(pictureSvg(document, object.pictureFill, url, object.widthPx, object.heightPx));
+		element.append(
+			pictureSvg(document, object.pictureFill, url, object.widthPx, object.heightPx, {
+				...(scheme && { scheme }),
+			}),
+		);
 		return element;
 	}
 	const element = document.createElement(url ? 'img' : 'div');

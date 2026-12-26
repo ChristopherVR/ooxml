@@ -13,7 +13,7 @@
  * @module utils/theme-switching
  */
 
-import { resolveThemeColorRef } from '../color/theme-color-ref';
+import { resolveThemeColorRef, themeColorRefFromColorChoice } from '../color/theme-color-ref';
 import type {
 	PptxSlide,
 	PptxElement,
@@ -28,6 +28,7 @@ import type {
 	PptxTableRow,
 	PptxTableCell,
 	PptxTableCellStyle,
+	XmlObject,
 } from '../types';
 import { THEME_COLOR_SCHEME_KEYS } from '../types/theme';
 import { ooxmlGradientAngleToCssDegrees } from './gradient-angle';
@@ -329,6 +330,14 @@ function remapElementColors(
 			remap,
 			newColorMap,
 		);
+	}
+
+	// The Graphics Fill of an icon, when it names a theme colour
+	if ('imageEffects' in element && element.imageEffects?.clrRepl) {
+		const { clrRepl } = element.imageEffects;
+		const ref = themeColorRefFromColorChoice(clrRepl.rawXml as XmlObject | undefined);
+		const color = ref && resolveThemeColorRef(ref, newColorMap);
+		if (color) patched.imageEffects = { ...element.imageEffects, clrRepl: { ...clrRepl, color } };
 	}
 
 	// TextStyle (present on text, shape, connector elements)

@@ -1,49 +1,58 @@
-import type { DrawingPictureEffect, PictureEffectPatch } from 'ooxml-core/drawingml';
+import type {
+	DrawingColor,
+	DrawingColorTheme,
+	DrawingPictureEffect,
+	PictureEffectPatch,
+} from 'ooxml-core/drawingml';
 
 import { createInsertDialogFrame } from '../dialog/insert-dialog-frame';
+import { createWordArtColorGrid } from './word-art-color-grid';
 
-interface GraphicsFillLabels {
+interface GraphicsFillOptions {
 	heading: string;
-	color: string;
 	reset: string;
 	cancel: string;
 	close: string;
 	apply: string;
+	/** Names the colours. */
+	locale: string;
+	/** The document's theme: a theme swatch stores the theme colour, so the icon follows a new theme. */
+	theme?: DrawingColorTheme | undefined;
 }
 
+/** Graphics Fill of an icon: a theme, standard or custom colour, or none (No Recolor). */
 export function pickGraphicsFill(
 	host: HTMLElement | ShadowRoot,
 	effects: readonly DrawingPictureEffect[] | undefined,
-	labels: GraphicsFillLabels,
+	options: GraphicsFillOptions,
 ): Promise<PictureEffectPatch | undefined> {
 	const doc = host.ownerDocument;
 	const body = doc.createElement('div');
-	const label = doc.createElement('label');
-	const color = doc.createElement('input');
-	color.type = 'color';
 	const fill = effects?.find((effect) => effect.kind === 'standard' && effect.name === 'clrRepl');
-	const current = fill?.kind === 'standard' ? fill.colors?.[0] : undefined;
-	if (current?.kind === 'srgb' && /^[0-9a-f]{6}$/i.test(current.value)) {
-		color.value = '#' + current.value;
-	}
-	label.append(labels.color, ' ', color);
+	let picked: DrawingColor | undefined;
 	const reset = doc.createElement('button');
 	reset.type = 'button';
-	reset.textContent = labels.reset;
+	reset.textContent = options.reset;
 	reset.disabled = !fill;
-	reset.style.marginInlineStart = '12px';
-	body.append(label, reset);
+	reset.style.marginBlockStart = '12px';
 	return new Promise((resolve) => {
+		const grid = createWordArtColorGrid(doc, {
+			locale: options.locale,
+			theme: options.theme,
+			onPick(color) {
+				picked = color;
+				grid.update(color, 'fill');
+				sync();
+			},
+		});
+		grid.update(fill?.kind === 'standard' ? fill.colors?.[0] : undefined, 'fill');
+		body.append(grid.element, reset);
 		const frame = createInsertDialogFrame(
 			host,
 			body,
 			() => {
-				resolve({
-					standard: {
-						name: 'clrRepl',
-						colors: [{ kind: 'srgb', value: color.value.slice(1), transforms: [] }],
-					},
-				});
+				if (!picked) return;
+				resolve({ standard: { name: 'clrRepl', colors: [picked] } });
 				frame.dialog.close();
 			},
 			() => {
@@ -51,11 +60,13 @@ export function pickGraphicsFill(
 				frame.dialog.remove();
 			},
 		);
+		const sync = () =>
+			frame.sync(options.heading, options.close, options.cancel, options.apply, Boolean(picked));
 		reset.addEventListener('click', () => {
 			resolve({ removeStandard: 'clrRepl' });
 			frame.dialog.close();
 		});
-		frame.sync(labels.heading, labels.close, labels.cancel, labels.apply, true);
+		sync();
 		frame.dialog.show();
 	});
 }

@@ -1,3 +1,4 @@
+import { buildThemeColorMap } from 'ooxml-core/pptx';
 import type { PptxElement, PptxImageEffects } from 'ooxml-core/pptx';
 import { describe, expect, it } from 'vitest';
 
@@ -340,6 +341,38 @@ describe('SVG graphics fill', () => {
 			patch: { imageEffects: { grayscale: true, clrRepl: { color: '#3a7bd5' } } },
 		});
 		expect(effectsAfter('graphicsFill', 'original', ctx.element)).toEqual({ grayscale: true });
+	});
+
+	it('stores a theme colour as such and marks its swatch', () => {
+		const themeColorMap = buildThemeColorMap({
+			dk1: '#000000',
+			lt1: '#ffffff',
+			dk2: '#0e2841',
+			lt2: '#e8e8e8',
+			accent1: '#156082',
+			accent2: '#e97132',
+			accent3: '#196b24',
+			accent4: '#0f9ed5',
+			accent5: '#a02b93',
+			accent6: '#4ea72e',
+			hlink: '#467886',
+			folHlink: '#96607d',
+		});
+		const applied = applyRibbonGalleryItem('graphicsFill', 'theme-accent1-lighter-40', {
+			element: makeSvg({}),
+			themeColorMap,
+		});
+		const effects = (applied as { patch: { imageEffects: PptxImageEffects } }).patch.imageEffects;
+		expect(effects.clrRepl?.rawXml).toEqual({
+			'a:schemeClr': {
+				'@_val': 'accent1',
+				'a:lumMod': { '@_val': '60000' },
+				'a:lumOff': { '@_val': '40000' },
+			},
+		});
+		const view = buildRibbonGallery('graphicsFill', { element: makeSvg(effects), themeColorMap });
+		const marked = view.sections.flatMap(({ items: all }) => all.filter((item) => item.applied));
+		expect(marked.map(({ id }) => id)).toEqual(['theme-accent1-lighter-40']);
 	});
 
 	it('ignores cancellation, malformed colour or an ordinary raster picture', () => {
