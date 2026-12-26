@@ -6,7 +6,6 @@ import { cloudReadOnly } from './cloud-files.js';
 import { download } from './ui.js';
 import { hasUntrustedVbaProject } from 'ooxml-core/embedding';
 import { reportSuiteError } from './errors.js';
-import { presentationLoads } from './presentation-loads.js';
 import { editorGoogleFonts, googleFontsOption } from './font-downloads.js';
 import {
 	authorName,
@@ -18,26 +17,10 @@ import {
 	settings,
 	updateSettings,
 } from './settings.js';
-import { commentReadState } from './comment-read-state.js';
 import { currentProfile, onProfile } from './profile-state.js';
 import { wordDesignPreferences } from './word-design-preferences.js';
 import { wordBuildingBlocks } from './word-building-blocks.js';
 import { setOfficeAddInPreferences } from 'ooxml-ui/suite';
-
-/** PowerPoint's dictionary for `locale` (English is built in). */
-async function pptxMessages(locale) {
-	if (!locale || locale === 'en') return undefined;
-	const loaders = {
-		fr: () => import('pptx-viewer-locales/fr'),
-		es: () => import('pptx-viewer-locales/es'),
-		de: () => import('pptx-viewer-locales/de'),
-		'zh-CN': () => import('pptx-viewer-locales/zh-CN'),
-		ja: () => import('pptx-viewer-locales/ja'),
-		ko: () => import('pptx-viewer-locales/ko'),
-	};
-	const module = await loaders[locale]?.();
-	return module && Object.values(module).find((value) => value && typeof value === 'object');
-}
 
 const author = (prefs) => authorName(currentProfile().name, prefs);
 
@@ -147,8 +130,13 @@ export async function mountEditor(
 ) {
 	let accessReadOnly = cloudReadOnly(doc);
 	if (doc.kind === 'pptx') {
-		const [{ createPptxViewer }, presentationSavedFormat] = await Promise.all([
+		const [
+			{ createPptxViewer },
+			{ commentReadState, pptxMessages, presentationLoads },
+			presentationSavedFormat,
+		] = await Promise.all([
 			import('pptx-vanilla-viewer'),
+			import('./powerpoint-parts.js'),
 			// Named in the callback: the bundler then keeps this one export, not all of the module's.
 			import('ooxml-ui/pptx').then(({ presentationSavedFormat: format }) => format),
 		]);
