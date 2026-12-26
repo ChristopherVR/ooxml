@@ -400,7 +400,7 @@ describe('animationPanel', () => {
 		await (rows as unknown as { updateComplete: Promise<boolean> }).updateComplete;
 
 		const selects = [
-			...rows.shadowRoot!.querySelectorAll<HTMLSelectElement>('select[data-behavior-attr]'),
+			...rows.shadowRoot!.querySelectorAll<HTMLSelectElement>('pptx-ui-select[data-behavior-attr]'),
 		];
 		expect(selects.map((s) => s.dataset.behaviorAttr)).toStrictEqual([
 			'additive',
@@ -410,7 +410,7 @@ describe('animationPanel', () => {
 			'calcMode',
 		]);
 		const override = rows.shadowRoot!.querySelector<HTMLSelectElement>(
-			'select[data-behavior-attr="override"]',
+			'pptx-ui-select[data-behavior-attr="override"]',
 		)!;
 		override.value = 'childStyle';
 		override.dispatchEvent(new Event('change'));

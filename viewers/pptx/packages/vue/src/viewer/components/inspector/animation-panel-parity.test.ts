@@ -251,7 +251,7 @@ describe('vue animation parity controls', () => {
 		await (rows as unknown as { updateComplete: Promise<boolean> }).updateComplete;
 
 		const selects = [
-			...rows.shadowRoot!.querySelectorAll<HTMLSelectElement>('select[data-behavior-attr]'),
+			...rows.shadowRoot!.querySelectorAll<HTMLSelectElement>('pptx-ui-select[data-behavior-attr]'),
 		];
 		expect(selects.map((s) => s.dataset.behaviorAttr)).toStrictEqual([
 			'additive',
@@ -261,7 +261,7 @@ describe('vue animation parity controls', () => {
 			'calcMode',
 		]);
 		const xfrmType = rows.shadowRoot!.querySelector<HTMLSelectElement>(
-			'select[data-behavior-attr="xfrmType"]',
+			'pptx-ui-select[data-behavior-attr="xfrmType"]',
 		)!;
 		xfrmType.value = 'img';
 		xfrmType.dispatchEvent(new Event('change'));

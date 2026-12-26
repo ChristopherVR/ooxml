@@ -288,7 +288,7 @@ describe('shared Animations timing', () => {
 		await (rows as unknown as { updateComplete: Promise<boolean> }).updateComplete;
 
 		const selects = [
-			...rows.shadowRoot!.querySelectorAll<HTMLSelectElement>('select[data-behavior-attr]'),
+			...rows.shadowRoot!.querySelectorAll<HTMLSelectElement>('pptx-ui-select[data-behavior-attr]'),
 		];
 		expect(selects.map((el) => el.dataset.behaviorAttr)).toStrictEqual([
 			'additive',
@@ -300,7 +300,7 @@ describe('shared Animations timing', () => {
 		expect(selects.every((el) => Boolean(el.getAttribute('aria-label')))).toBe(true);
 
 		const accumulate = rows.shadowRoot!.querySelector<HTMLSelectElement>(
-			'select[data-behavior-attr="accumulate"]',
+			'pptx-ui-select[data-behavior-attr="accumulate"]',
 		)!;
 		accumulate.value = 'always';
 		accumulate.dispatchEvent(new Event('change'));
@@ -309,17 +309,20 @@ describe('shared Animations timing', () => {
 		expect(commit).toHaveBeenCalledOnce();
 		expect(slide.nativeAnimations[0]?.cBhvrAccumulate).toBe('always');
 		expect(
-			rows.shadowRoot!.querySelector<HTMLSelectElement>('select[data-behavior-attr="accumulate"]')
-				?.value,
+			rows.shadowRoot!.querySelector<HTMLSelectElement>(
+				'pptx-ui-select[data-behavior-attr="accumulate"]',
+			)?.value,
 		).toBe('always');
 
 		// Read-only disables all five selects.
 		host.state = { ...host.state, editable: false };
 		await (rows as unknown as { updateComplete: Promise<boolean> }).updateComplete;
 		expect(
-			[...rows.shadowRoot!.querySelectorAll<HTMLSelectElement>('select[data-behavior-attr]')].every(
-				(el) => el.disabled,
-			),
+			[
+				...rows.shadowRoot!.querySelectorAll<HTMLSelectElement>(
+					'pptx-ui-select[data-behavior-attr]',
+				),
+			].every((el) => el.disabled),
 		).toBe(true);
 	});
 

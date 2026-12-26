@@ -79,19 +79,7 @@ h3 {
 	white-space: nowrap;
 }
 
-.behavior-field > select {
-	box-sizing: border-box;
+.behavior-field > pptx-ui-select {
 	width: 100%;
-	min-width: 0;
-	padding: 2px 4px;
-	border: 1px solid var(--office-border);
-	border-radius: 3px;
-	background: var(--office-background, transparent);
-	color: var(--office-foreground, inherit);
-	font: inherit;
-}
-
-.behavior-field > select:disabled {
-	opacity: 0.5;
-	cursor: not-allowed;
+	font-size: inherit;
 }

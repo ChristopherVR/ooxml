@@ -9,6 +9,8 @@ import {
 } from '../render/animation-behavior-attributes';
 import { animationsLabel, type RibbonAnimationsViewState } from '../render/ribbon-animations-state';
 import { animationPaneFor } from './animation-pane-scope';
+import { definePptxSelect } from './office-aliases';
+import type { PptxUiSelectElement } from './select-value';
 import css from './animation-effect-rows.css?raw';
 
 /** Individual selectable effects inside a click-group row in the pane. */
@@ -59,24 +61,24 @@ class AnimationEffectRows extends OfficeElement {
 					return html`
 						<label class="behavior-field">
 							<span>${label}</span>
-							<select
+							<pptx-ui-select
 								aria-label=${label}
 								data-behavior-attr=${spec.field}
-								?disabled=${!context.editable}
+								.disabled=${!context.editable}
 								.value=${current}
 								@change=${(event: Event) => {
-									const target = event.currentTarget as HTMLSelectElement;
+									const target = event.currentTarget as PptxUiSelectElement;
 									this.controller?.editBehaviorAttribute(spec.field, target.value);
 								}}
 							>
 								${spec.options.map(
 									(option) => html`
-										<option value=${option.value} ?selected=${current === option.value}>
+										<option value=${option.value}>
 											${animationsLabel(context, option.labelKey, option.fallbackLabel)}
 										</option>
 									`,
 								)}
-							</select>
+							</pptx-ui-select>
 						</label>
 					`;
 				})}
@@ -121,7 +123,9 @@ class AnimationEffectRows extends OfficeElement {
 	}
 }
 
-export const definePptxAnimationEffectRows = definer(
-	'pptx-ui-animation-effect-rows',
-	() => AnimationEffectRows,
-);
+const defineRows = definer('pptx-ui-animation-effect-rows', () => AnimationEffectRows);
+
+export function definePptxAnimationEffectRows(registry: CustomElementRegistry): void {
+	definePptxSelect(registry);
+	defineRows(registry);
+}

@@ -327,7 +327,9 @@ describe('inspector animation panel', () => {
 			await (rows as unknown as { updateComplete: Promise<boolean> }).updateComplete;
 
 			const selects = [
-				...rows.shadowRoot!.querySelectorAll<HTMLSelectElement>('select[data-behavior-attr]'),
+				...rows.shadowRoot!.querySelectorAll<HTMLSelectElement>(
+					'pptx-ui-select[data-behavior-attr]',
+				),
 			];
 			expect(selects.map((s) => s.dataset.behaviorAttr)).toStrictEqual([
 				'additive',
@@ -337,7 +339,7 @@ describe('inspector animation panel', () => {
 				'calcMode',
 			]);
 			const additive = rows.shadowRoot!.querySelector<HTMLSelectElement>(
-				'select[data-behavior-attr="additive"]',
+				'pptx-ui-select[data-behavior-attr="additive"]',
 			)!;
 			additive.value = 'sum';
 			additive.dispatchEvent(new Event('change'));

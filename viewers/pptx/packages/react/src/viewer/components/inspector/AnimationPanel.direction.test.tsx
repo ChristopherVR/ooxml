@@ -156,7 +156,9 @@ describe('animationPanel direction picker', () => {
 			await (rows as unknown as { updateComplete: Promise<boolean> }).updateComplete;
 
 			const selects = [
-				...rows.shadowRoot!.querySelectorAll<HTMLSelectElement>('select[data-behavior-attr]'),
+				...rows.shadowRoot!.querySelectorAll<HTMLSelectElement>(
+					'pptx-ui-select[data-behavior-attr]',
+				),
 			];
 			expect(selects.map((s) => s.dataset.behaviorAttr)).toStrictEqual([
 				'additive',
@@ -166,7 +168,7 @@ describe('animationPanel direction picker', () => {
 				'calcMode',
 			]);
 			const accumulate = rows.shadowRoot!.querySelector<HTMLSelectElement>(
-				'select[data-behavior-attr="accumulate"]',
+				'pptx-ui-select[data-behavior-attr="accumulate"]',
 			)!;
 			accumulate.value = 'always';
 			accumulate.dispatchEvent(new Event('change'));

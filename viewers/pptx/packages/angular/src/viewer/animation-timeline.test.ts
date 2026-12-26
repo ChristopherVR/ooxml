@@ -165,7 +165,9 @@ describe('angular animation timeline', () => {
 				await (rows as unknown as { updateComplete: Promise<boolean> }).updateComplete;
 
 				const selects = [
-					...rows.shadowRoot!.querySelectorAll<HTMLSelectElement>('select[data-behavior-attr]'),
+					...rows.shadowRoot!.querySelectorAll<HTMLSelectElement>(
+						'pptx-ui-select[data-behavior-attr]',
+					),
 				];
 				expect(selects.map((s) => s.dataset.behaviorAttr)).toStrictEqual([
 					'additive',
@@ -175,7 +177,7 @@ describe('angular animation timeline', () => {
 					'calcMode',
 				]);
 				const calcMode = rows.shadowRoot!.querySelector<HTMLSelectElement>(
-					'select[data-behavior-attr="calcMode"]',
+					'pptx-ui-select[data-behavior-attr="calcMode"]',
 				)!;
 				calcMode.value = 'discrete';
 				calcMode.dispatchEvent(new Event('change'));
