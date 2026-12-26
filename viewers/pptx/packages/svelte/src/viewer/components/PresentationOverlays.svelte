@@ -211,7 +211,7 @@
 		/>
 	</div>
 {/if}
-{#if viewer.isFullscreen && presentation.endOfShowVisible}
+{#if (viewer.isFullscreen || vm.presenterMode) && presentation.endOfShowVisible}
 	<PresentationEndScreen
 		labelKey={showChrome.endScreenLabelKey}
 		onexit={showChrome.endScreenExits ? () => presentation.advance() : undefined}

@@ -65,6 +65,7 @@ function renderConsole(
 	slides: PptxSlide[],
 	current: number,
 	ink: {
+		endOfShowVisible?: boolean;
 		snapshot?: PresentationSnapshot;
 		onUpdateSnapshot?: (patch: Partial<PresentationSnapshot>) => void;
 	} = {},
@@ -115,6 +116,13 @@ describe('the phone presenter console', () => {
 		const next = navButton('next');
 		expect(next).not.toBeNull();
 		expect(next?.disabled).toBeFalsy();
+	});
+
+	it('says when the show has run past its last slide', () => {
+		renderConsole([slide('a')], 0);
+		expect(container.querySelector('[data-pptx-end-of-show]')).toBeNull();
+		renderConsole([slide('a')], 0, { endOfShowVisible: true });
+		expect(container.querySelector('[data-pptx-end-of-show]')).not.toBeNull();
 	});
 
 	it('never disables Next on a one-slide deck either', () => {

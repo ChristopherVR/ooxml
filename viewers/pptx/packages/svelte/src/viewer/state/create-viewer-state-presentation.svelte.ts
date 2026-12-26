@@ -83,6 +83,9 @@ export function usePresentationCluster(deps: PresentationClusterDeps): Presentat
 		exit: () => {
 			// Never in an audience display: it has no editor to fall back to.
 			if (mayLeaveSlideShow()) {
+				if (deps.isPresenterView()) {
+					deps.endPresenterShow();
+				}
 				viewer.isFullscreen = false;
 			}
 		},

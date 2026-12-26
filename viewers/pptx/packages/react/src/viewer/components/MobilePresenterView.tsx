@@ -39,6 +39,7 @@ import { LuChevronLeft, LuChevronRight, LuX } from 'react-icons/lu';
 import { useTranslation } from '../i18n/use-translation';
 import type { CanvasSize } from '../types';
 import { MobilePresenterInkTools } from './MobilePresenterInkTools';
+import { PresentationEndOverlay } from './PresentationEndOverlay';
 import { PresentationInkMirror } from './PresentationInkMirror';
 import { renderNotesSegments } from './presenter-view-utils';
 import { ScaledSlidePreview } from './ScaledSlidePreview';
@@ -61,6 +62,8 @@ export interface MobilePresenterViewProps {
 	presentationStartTime: number | null;
 	onMovePresentationSlide: (direction: 1 | -1) => void;
 	onExit: () => void;
+	/** The show has run past its last slide. */
+	endOfShowVisible?: boolean;
 	/** The presenter session snapshot (armed tool, ink, laser). */
 	snapshot?: PresentationSnapshot;
 	/** Merge a patch into the session snapshot (the audience display mirrors it). */
@@ -83,6 +86,7 @@ export function MobilePresenterView({
 	presentationStartTime,
 	onMovePresentationSlide,
 	onExit,
+	endOfShowVisible,
 	snapshot: snapshotProp,
 	onUpdateSnapshot = noUpdate,
 }: MobilePresenterViewProps): React.ReactElement {
@@ -183,9 +187,10 @@ export function MobilePresenterView({
 			<div
 				ref={paneRef}
 				data-pptx-mpresenter-main
-				className='flex items-center justify-center bg-black'
+				className='relative flex items-center justify-center bg-black'
 				style={layout.main}
 			>
+				{endOfShowVisible && <PresentationEndOverlay onExit={() => onMovePresentationSlide(1)} />}
 				<div
 					data-pptx-presenter-slide
 					className='relative flex-shrink-0 overflow-hidden'
