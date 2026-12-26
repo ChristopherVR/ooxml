@@ -3036,6 +3036,24 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Editing and behaviour
 
+- [x] **P1** Word shared editing: what several people write at once in one footnote, endnote, header
+      or footer is merged letter by letter, in a Yjs room and in a step session, and undo takes back
+      one's own words only (`src/core/docx/shared-content/`; `story-text.test.ts`,
+      `room-stories.test.ts`, `step-stories.test.ts`,
+      `src/ui/src/docx/collaboration-stories.test.ts`). Columns can be added and deleted, and rows
+      and tables deleted, in a shared table without merged cells, also from the ribbon and with
+      Track Changes (`src/ui/src/docx/collaboration-tables.test.ts`,
+      `e2e/docx/shared-notes-and-tables.spec.ts`). Theme, style, mail merge and page setup values,
+      header part names and drawings from a co-author no longer stop a save
+      (`src/ui/src/docx/collaboration-save-guard.test.ts`), and values nested without end in a note
+      are left out (`src/core/test-support/security-corpus/cases/docx-room-stories.ts`). The
+      reference authority leaves out a step whose place is gone instead of refusing its batch, and
+      long offline work is sent in several batches
+      (`src/core/docx/ui/collaboration-lost-place.test.ts`). `@` in a comment offers the people of
+      the host's `customization.people`, with the list Excel uses
+      (`src/ui/src/comments/comment-mentions.test.ts`, `src/ui/src/docx/comment-mentions.test.ts`,
+      `e2e/docx/comment-mentions.spec.ts`). What is still open is in the checklist.
+
 - [x] **P3** A paragraph dropped with its mark keeps its formatting and leaves the one after its old
       place alone; inside a paragraph it splits it, as Word 16.0.20625 does
       (`ui/src/docx/paragraph-drop.ts`). Evidence: `paragraph-drop.test.ts`.

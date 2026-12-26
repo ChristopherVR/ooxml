@@ -1142,25 +1142,31 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       does not bring it back.
 
 - [ ] **P1** Collaboration covers the body, comments, notes, headers, footers, page setup and
-      section breaks, each header, break and setting on its own (`docx/ui/yjs-shared-list.ts`,
-      `docx/ui/section-part-data.ts`, `src/ui/src/docx/collaboration-sections.test.ts`). Two people
-      editing one note, header or footer at once keep one version of its text, and there are no
-      mentions. Of the table commands only adding a row to a table without merged cells works while
-      others edit too; deleting, merging and splitting cells, columns and distributing them stay
-      off, with the reason, as they could take a co-author's text away. Mail merge, themes and
-      reference tables stay off too. A step session whose server or editors are of an earlier
-      version can still lose a change that crosses another one: steps say what they are about only
-      from this version on, and two editors of an earlier version can go on correcting each other.
-      In a room, deleting a comment hides an answer written at the same time until the deletion is
-      undone, and typing within half a second of a command that ends only the local history group
-      (the Font dialog, for one) can join its undo step.
-      Of what a co-author's editor puts in the body, a note, header, footer or page setup, only the
-      value itself that a save would refuse is left out (`docx/ui/story-data.ts`,
-      `src/ui/src/docx/shared-body.ts`): a tracked change with a
-      bad date stays a tracked change, without the date, and the editor says so once in a session
-      (`document-warning`). A picture whose image never arrives, a new header part with a name the
-      writer does not take, and bad values inside a shape, text box or chart, or in the styles,
-      theme, properties and mail merge of the document, can still stop the save.
+      section breaks, each header, break and setting on its own. What several people write in one
+      note, header or footer is merged letter by letter (`docx/shared-content/`), except with an
+      editor of an earlier version: what is written while that one writes in the same story can keep
+      one version. Rows and columns can be added and deleted, and tables deleted, in a table without
+      merged cells; merging, splitting, moving and distributing cells stay off, with the reason, as
+      they could take a co-author's text away, and so do row and column commands in a table with
+      merged cells. The ribbon's table commands do nothing for a table in a header or note during a
+      session. Mail merge, themes and reference tables stay off. A mention is a name with a mail
+      link: it notifies nobody. A new row that crosses a co-author's column change is put right by
+      the editor of the person who made it, and stays a cell short or long if that editor is gone.
+      What is typed in a row, column, table or paragraph that somebody deletes at that moment is
+      deleted with it, without a notice. Undoing an added row, column or table removes what others
+      typed in it, and when two people together delete all rows of a table in a room, undo does not
+      bring it back. In a step session a tracked deletion replaces the text, so what a co-author
+      types there at that moment is lost; a single step of more than 1,000,000 characters cannot be
+      sent; and a server or editors of an earlier version can still lose a change that crosses
+      another one, and two such editors can go on correcting each other. In a room, deleting a
+      comment hides an answer written at the same time until the deletion is undone, and typing
+      within half a second of a command that ends only the local history group (the Font dialog, for
+      one) can join its undo step. Of what a co-author's editor sends, a value that a save would
+      refuse is left out (`docx/ui/story-data.ts`, `src/ui/src/docx/shared-body.ts`,
+      `src/ui/src/docx/shared-settings.ts`), and the editor says so once in a session
+      (`document-warning`): a tracked change with a bad date stays one, without the date. The data
+      of a chart and of SmartArt are not checked field by field: where they would stop the save, the
+      drawing is saved as its text.
 
 - [ ] **P3** Customize Ribbon is one shared page for Word, Excel, PowerPoint and Visio
       (`src/ui/src/ribbon/customize/`): it orders, renames and hides tabs, and exports and imports a
