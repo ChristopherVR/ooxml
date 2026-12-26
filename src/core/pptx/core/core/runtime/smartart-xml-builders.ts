@@ -11,11 +11,6 @@ import {
 	applySmartArtConnectionAttributes,
 	applySmartArtPointAttributes,
 } from '../../utils/smartart-data-model-attributes';
-import {
-	applySmartArtNodeStyleToPoint,
-	clearSmartArtPointFormatting,
-	clearSmartArtPointTransform,
-} from './smartart-style-xml';
 import { buildSmartArtTextParagraph, smartArtParagraphsText } from './smartart-text-paragraphs';
 import { reconcileSmartArtTextParagraphs } from './smartart-text-reconciliation';
 
@@ -32,7 +27,7 @@ import { reconcileSmartArtTextParagraphs } from './smartart-text-reconciliation'
  * (and on each point's `prSet` / `spPr` / `extLst`) to re-render the diagram.
  * Content points are everything else (no `@_type`, or `type="node"`/`"asst"`).
  */
-const NON_CONTENT_POINT_TYPES: ReadonlySet<string> = new Set([
+export const NON_CONTENT_POINT_TYPES: ReadonlySet<string> = new Set([
 	'doc',
 	'pres',
 	'parTrans',
@@ -40,13 +35,8 @@ const NON_CONTENT_POINT_TYPES: ReadonlySet<string> = new Set([
 ]);
 
 /** Read the `@_type` of a parsed `dgm:pt`, normalised to a trimmed string. */
-function pointType(pt: XmlObject): string {
+export function pointType(pt: XmlObject): string {
 	return String(pt['@_type'] || '').trim();
-}
-
-/** Read the `@_modelId` of a parsed `dgm:pt`, normalised to a trimmed string. */
-function pointModelId(pt: XmlObject): string {
-	return String(pt['@_modelId'] || '').trim();
 }
 
 /** True when a parsed `dgm:pt` is a user-editable content point. */
@@ -79,7 +69,7 @@ function joinRunText(runs: PptxSmartArtTextRun[] | undefined): string {
  * Build a multi-run `a:p` body from preserved per-run text + properties,
  * keeping each run's `a:rPr` verbatim so per-run formatting survives.
  */
-function buildMultiRunParagraph(runs: PptxSmartArtTextRun[]): XmlObject {
+export function buildMultiRunParagraph(runs: PptxSmartArtTextRun[]): XmlObject {
 	const runObjects: XmlObject[] = runs.map((run) => {
 		const rObj: XmlObject = {};
 		rObj['a:rPr'] = (run.rPr as XmlObject | undefined) ?? { '@_lang': 'en-US', '@_dirty': '0' };
@@ -146,131 +136,10 @@ export function buildPointFromParagraphs(
 }
 
 /**
- * Rebuild the first paragraph of an EXISTING `dgm:t` body from preserved runs
- * while keeping the surrounding `a:bodyPr` / `a:lstStyle` keys that already
- * exist on the point.
- */
-function applyRunsToExistingBody(pt: XmlObject, tKey: string, runs: PptxSmartArtTextRun[]): void {
-	const body = pt[tKey];
-	if (!body || typeof body !== 'object' || Array.isArray(body)) {
-		pt[tKey] = buildPointFromRuns(runs);
-		return;
-	}
-	const bodyObj = body as XmlObject;
-	const pKey = Object.keys(bodyObj).find((k) => stripPrefix(k) === 'p');
-	bodyObj[pKey ?? 'a:p'] = buildMultiRunParagraph(runs);
-}
-
-function applyParagraphsToExistingBody(
-	pt: XmlObject,
-	tKey: string,
-	paragraphs: PptxSmartArtTextParagraph[],
-): void {
-	const body = pt[tKey];
-	if (!body || typeof body !== 'object' || Array.isArray(body)) {
-		pt[tKey] = buildPointFromParagraphs(paragraphs);
-		return;
-	}
-	const bodyObj = body as XmlObject;
-	const pKey = Object.keys(bodyObj).find((key) => stripPrefix(key) === 'p') ?? 'a:p';
-	const built = paragraphs.map(buildSmartArtTextParagraph);
-	bodyObj[pKey] = built.length === 1 ? built[0] : built;
-}
-
-/**
- * Replace the run text of an EXISTING point's `dgm:t` in place while keeping
- * the rest of the point (prSet, spPr, extLst, run properties, etc.) intact.
- *
- * When the node carries preserved per-run formatting whose joined text still
- * matches the current node text, the paragraph is rebuilt from those runs so
- * per-run rich text is not flattened to a single run. Otherwise the existing
- * single-run text is updated in place.
- *
- * When the point has no recognisable run, the whole `dgm:t` is rebuilt; that
- * only happens for points that never carried editable text, so nothing of
- * value is lost.
- */
-function applyTextToExistingPoint(pt: XmlObject, node: PptxSmartArtNode): void {
-	const text = node.text;
-	const rebuildFromParagraphs = shouldRebuildFromParagraphs(node);
-	const rebuildFromRuns = shouldRebuildFromRuns(node);
-	const tKey = Object.keys(pt).find((k) => stripPrefix(k) === 't');
-	if (!tKey) {
-		pt['dgm:t'] = rebuildFromParagraphs
-			? buildPointFromParagraphs(node.paragraphs, node.text)
-			: rebuildFromRuns
-				? buildPointFromRuns(node.runs)
-				: buildPointText(text);
-		return;
-	}
-
-	if (rebuildFromParagraphs) {
-		applyParagraphsToExistingBody(
-			pt,
-			tKey,
-			reconcileSmartArtTextParagraphs(node.paragraphs, node.text),
-		);
-		return;
-	}
-
-	if (rebuildFromRuns) {
-		applyRunsToExistingBody(pt, tKey, node.runs);
-		return;
-	}
-
-	const body = pt[tKey];
-	if (!body || typeof body !== 'object' || Array.isArray(body)) {
-		pt[tKey] = buildPointText(text);
-		return;
-	}
-
-	const bodyObj = body as XmlObject;
-	const pKey = Object.keys(bodyObj).find((k) => stripPrefix(k) === 'p');
-	const paragraph = pKey ? bodyObj[pKey] : undefined;
-	if (node.paragraphs?.length) {
-		bodyObj[pKey ?? 'a:p'] = buildPointText(text)['a:p'];
-		return;
-	}
-	// Multiple paragraphs / runs are uncommon for SmartArt content points; the
-	// simplest faithful behaviour is to rewrite the single-run body, preserving
-	// the surrounding bodyPr / lstStyle keys that already exist on the point.
-	if (!pKey || Array.isArray(paragraph) || !paragraph || typeof paragraph !== 'object') {
-		bodyObj[pKey ?? 'a:p'] = {
-			'a:r': {
-				'a:rPr': { '@_lang': 'en-US', '@_dirty': '0' },
-				'a:t': text,
-			},
-		};
-		return;
-	}
-
-	const paragraphObj = paragraph as XmlObject;
-	const rKey = Object.keys(paragraphObj).find((k) => stripPrefix(k) === 'r');
-	const run = rKey ? paragraphObj[rKey] : undefined;
-	if (!rKey || Array.isArray(run) || !run || typeof run !== 'object') {
-		paragraphObj[rKey ?? 'a:r'] = {
-			'a:rPr': { '@_lang': 'en-US', '@_dirty': '0' },
-			'a:t': text,
-		};
-		return;
-	}
-
-	const runObj = run as XmlObject;
-	const textKey = Object.keys(runObj).find((k) => stripPrefix(k) === 't');
-	runObj[textKey ?? 'a:t'] = text;
-}
-
-/** Strip the namespace prefix from an XML key (e.g. `dgm:t` -> `t`). */
-function stripPrefix(key: string): string {
-	const idx = key.indexOf(':');
-	return idx >= 0 ? key.slice(idx + 1) : key;
-}
-
-/**
  * Build XML point-node objects (`dgm:pt`) from in-memory SmartArt nodes.
  *
  * NOTE: this produces content points only and is NOT used for the round-trip
- * save path (which uses {@link mergeSmartArtPointXml} to preserve presentation
+ * save path (which uses `mergeSmartArtPointXml` to preserve presentation
  * and structural points). It remains for callers that synthesise a brand-new
  * point list from scratch.
  */
@@ -290,89 +159,6 @@ export function buildSmartArtPointXml(nodes: PptxSmartArtNode[]): XmlObject[] {
 				: buildPointText(node.text);
 		return ptNode;
 	});
-}
-
-/**
- * Surgically merge in-memory content nodes into the EXISTING parsed point
- * list, preserving every non-content point (doc / pres / parTrans / sibTrans)
- * and every point's `prSet` / `spPr` / `extLst` untouched.
- *
- * Rules:
- *  - Update the text of existing content points matched by `@_modelId`.
- *  - Append newly-added content points (those whose id is not already present),
- *    preserving their `nodeType` when set.
- *  - Drop content points whose `@_modelId` is no longer in `nodes`.
- *  - Leave all non-content points exactly where they are, in order.
- *
- * @param existingPts Parsed `dgm:pt` objects from the loaded data model.
- * @param nodes Current in-memory content nodes.
- * @returns A new ordered array of `dgm:pt` objects for the saved data model.
- */
-export function mergeSmartArtPointXml(
-	existingPts: XmlObject[],
-	nodes: PptxSmartArtNode[],
-	clearDirectFormatting = false,
-): XmlObject[] {
-	const desiredById = new Map<string, PptxSmartArtNode>();
-	for (const node of nodes) {
-		const id = String(node.id || '').trim();
-		if (id.length > 0) {
-			desiredById.set(id, node);
-		}
-	}
-
-	const seenContentIds = new Set<string>();
-	const merged: XmlObject[] = [];
-
-	for (const pt of existingPts) {
-		if (!pt || typeof pt !== 'object') {
-			continue;
-		}
-		if (!isContentPoint(pt)) {
-			if (clearDirectFormatting && pointType(pt) === 'pres') clearSmartArtPointTransform(pt);
-			merged.push(pt);
-			continue;
-		}
-
-		const modelId = pointModelId(pt);
-		const desired = modelId.length > 0 ? desiredById.get(modelId) : undefined;
-		if (!desired) {
-			// Content point whose model id was deleted: drop it.
-			continue;
-		}
-
-		// Update the text in place, keeping prSet / spPr / extLst intact and
-		// preserving per-run formatting when the node was not text-edited.
-		applyTextToExistingPoint(pt, desired);
-		applySmartArtPointAttributes(pt, desired);
-		if (clearDirectFormatting) clearSmartArtPointFormatting(pt);
-		// Write any per-node colour / emphasis override so it round-trips.
-		applySmartArtNodeStyleToPoint(pt, desired.style);
-		seenContentIds.add(modelId);
-		merged.push(pt);
-	}
-
-	// Append newly-added content points that had no existing counterpart.
-	for (const node of nodes) {
-		const id = String(node.id || '').trim();
-		if (id.length === 0 || seenContentIds.has(id)) {
-			continue;
-		}
-		const ptNode: XmlObject = { '@_modelId': id };
-		if (node.nodeType && !NON_CONTENT_POINT_TYPES.has(node.nodeType)) {
-			ptNode['@_type'] = node.nodeType;
-		}
-		applySmartArtPointAttributes(ptNode, node);
-		ptNode['dgm:t'] = shouldRebuildFromParagraphs(node)
-			? buildPointFromParagraphs(node.paragraphs, node.text)
-			: shouldRebuildFromRuns(node)
-				? buildPointFromRuns(node.runs)
-				: buildPointText(node.text);
-		applySmartArtNodeStyleToPoint(ptNode, node.style);
-		merged.push(ptNode);
-	}
-
-	return merged;
 }
 
 /**

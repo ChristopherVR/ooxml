@@ -6,7 +6,7 @@ import {
 	applySmartArtNodeCoherent3DOff,
 	applySmartArtNodeStyleToPoint,
 } from './smartart-style-xml';
-import { mergeSmartArtPointXml } from './smartart-xml-builders';
+import { mergeSmartArtPointXml } from './smartart-point-merge';
 
 /** Build a minimal existing content point with a single run. */
 function contentPoint(modelId: string, text: string): XmlObject {

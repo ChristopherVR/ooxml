@@ -8,11 +8,8 @@ import {
 	updateSmartArtNodeText,
 	resetSmartArtEditCounter,
 } from '../../utils/smartart-editing-node-ops';
-import {
-	buildSmartArtPointXml,
-	buildSmartArtConnectionXml,
-	mergeSmartArtPointXml,
-} from './smartart-xml-builders';
+import { buildSmartArtPointXml, buildSmartArtConnectionXml } from './smartart-xml-builders';
+import { mergeSmartArtPointXml } from './smartart-point-merge';
 import { mergeSmartArtConnectionXml } from './smartart-connection-merge';
 import { at } from '../../../test-support/access';
 

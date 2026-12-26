@@ -47,9 +47,7 @@ import {
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveDataSerialization';
 import { buildFabricatedDrawingXml } from './smartart-fabrication-drawing';
 import { bindSmartArtDrawingShapes } from './smartart-shape-binding';
-import { applySmartArtNodeCoherent3DOff } from './smartart-style-xml';
 import { applySmartArtLayoutIdentity, resolveSmartArtSaveLayout } from './smartart-save-geometry';
-import { mergeSmartArtPointXml } from './smartart-xml-builders';
 import { withOrderedTableParagraphs } from './table-paragraph-save-order';
 import {
 	buildGeneratedDiagramCache,
@@ -96,7 +94,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const {
 			applySmartArtChrome,
 			applySmartArtDefinitionIdentity,
+			applySmartArtNodeCoherent3DOff,
 			mergeSmartArtConnectionXml,
+			mergeSmartArtPointXml,
 			restoreSmartArtTransitions,
 			synthesizeNewSmartArtStructuralPoints,
 			withoutDeletedDiagramNodes,

@@ -149,7 +149,7 @@ function buildPresParOfConnection(
  * XML but PowerPoint's loader still rejects the file as corrupt on open --
  * confirmed empirically via PowerPoint COM automation. This synthesises that
  * scaffolding so the subsequent surgical merges
- * ({@link import('./smartart-xml-builders').mergeSmartArtPointXml} /
+ * ({@link import('./smartart-point-merge').mergeSmartArtPointXml} /
  * {@link import('./smartart-connection-merge').mergeSmartArtConnectionXml}) see
  * the new node as already present and pass it through untouched.
  *

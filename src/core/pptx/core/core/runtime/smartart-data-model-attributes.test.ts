@@ -9,7 +9,8 @@ import {
 	validateSmartArtDataModelCore,
 } from '../../utils/smartart-data-model-attributes';
 import { PptxSmartArtParser } from '../builders/PptxSmartArtParser';
-import { buildSmartArtConnectionXml, mergeSmartArtPointXml } from './smartart-xml-builders';
+import { buildSmartArtConnectionXml } from './smartart-xml-builders';
+import { mergeSmartArtPointXml } from './smartart-point-merge';
 import { mergeSmartArtConnectionXml } from './smartart-connection-merge';
 
 describe('diagramML CT_Cxn typed attributes', () => {

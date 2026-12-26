@@ -16,3 +16,5 @@ export {
 	applySmartArtDefinitionIdentity,
 	smartArtDefinitionPartXml,
 } from './smartart-save-definitions';
+export { mergeSmartArtPointXml } from './smartart-point-merge';
+export { applySmartArtNodeCoherent3DOff } from './smartart-style-xml';
