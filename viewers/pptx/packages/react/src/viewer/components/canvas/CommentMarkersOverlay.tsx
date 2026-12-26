@@ -1,4 +1,10 @@
-import { activateCommentMarker, buildCommentMarkers, COMMENT_MARKER_SIZE } from 'ooxml-ui/pptx';
+import {
+	activateCommentMarker,
+	buildCommentMarkers,
+	COMMENT_MARKER_SIZE,
+	UNREAD_COMMENT_LABEL_KEY,
+	UNREAD_LABEL_CLASS,
+} from 'ooxml-ui/pptx';
 /**
  * Comment marker dots rendered on top of the slide canvas.
  *
@@ -11,6 +17,7 @@ import type { PptxComment } from 'pptx-viewer-core';
 
 import { useTranslation } from '../../i18n/use-translation';
 import type { CanvasSize } from '../../types';
+import { useCommentRead } from '../comment-read-context';
 
 /* ------------------------------------------------------------------ */
 /*  Props                                                              */
@@ -31,13 +38,15 @@ export function CommentMarkersOverlay({
 	canvasSize,
 	onCommentMarkerClick,
 }: CommentMarkersOverlayProps) {
-	const { t } = useTranslation(),
+	const { isNewThread } = useCommentRead(),
+		{ t } = useTranslation(),
 		half = COMMENT_MARKER_SIZE / 2,
 		markers = buildCommentMarkers(
 			comments,
 			canvasSize.width,
 			canvasSize.height,
 			t('pptx.comments.unknownAuthor'),
+			isNewThread,
 		);
 	return (
 		<div className='absolute inset-0 pointer-events-none z-[45]'>
@@ -67,11 +76,18 @@ export function CommentMarkersOverlay({
 					title={marker.title}
 					aria-label={marker.title}
 					data-pptx-comment-marker={marker.commentId}
+					data-pptx-comment-unread={marker.unread.marker}
+					aria-describedby={marker.unread.labelId}
 					onClick={(event) =>
 						activateCommentMarker(event, () => onCommentMarkerClick?.(marker.commentId))
 					}
 				>
 					{marker.label}
+					{marker.unread.unread && (
+						<span id={marker.unread.labelId} className={UNREAD_LABEL_CLASS}>
+							{t(UNREAD_COMMENT_LABEL_KEY)}
+						</span>
+					)}
 				</button>
 			))}
 		</div>

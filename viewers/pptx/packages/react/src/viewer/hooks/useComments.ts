@@ -20,6 +20,7 @@ export function useComments(input: UseCommentsInput): UseCommentsResult {
 			canEdit: () => latest.current.canEdit,
 			authorName: () => latest.current.userName ?? 'You',
 			selectedElementId: () => latest.current.selectedElementId,
+			wrote: (comment) => latest.current.onWritten?.(comment),
 			commit: (slides) => {
 				latest.current.onUpdateSlides(() => slides);
 				latest.current.onMarkDirty();

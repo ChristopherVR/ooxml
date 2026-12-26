@@ -169,7 +169,7 @@ export function revealComment(root: ParentNode, id: string): boolean {
  * cursor follows the user's own picks in the panel. Returns the disposer.
  */
 export function trackActiveComment(
-	root: Document | ShadowRoot,
+	root: Document | ShadowRoot | HTMLElement,
 	onChange: (commentId: string) => void,
 ): () => void {
 	const handler = (event: Event): void => {

@@ -162,6 +162,7 @@ function OpenSettingsDialog({
 			t,
 			customization,
 			aiEnabled: Boolean(aiEnabled),
+			commentReadState: true,
 			regionContext,
 		});
 	}, [options, t, customization, aiEnabled, regionContext]);

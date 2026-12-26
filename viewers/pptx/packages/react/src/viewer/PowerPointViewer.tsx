@@ -126,6 +126,7 @@ import {
 	CollaborationStatusIndicator,
 	FollowModeBar,
 } from './components/collaboration';
+import { CommentReadContext } from './components/comment-read-context';
 import { CompatibilityToasts } from './components/CompatibilityToasts';
 import { EditorChromeStyle } from './components/EditorChromeStyle';
 import { ElementRenderErrorScope } from './components/ElementErrorBoundary';
@@ -171,6 +172,7 @@ import { usePackageBackedSlides } from './hooks/collaboration/usePackageBackedSl
 import type { RoomLayoutArtworkInput } from './hooks/collaboration/useRoomLayoutArtwork';
 import { useAutosaveCacheMaintenance } from './hooks/useAutosaveCacheMaintenance';
 import { useChartFormatCommands } from './hooks/useChartFormatCommands';
+import { useCommentReadState } from './hooks/useCommentReadState';
 import {
 	type UseCompatibilityToastsStateResult,
 	useCollaborationRefusalToast,
@@ -725,6 +727,14 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 		});
 
 		const { deckLoading } = state;
+		const chosenAuthor =
+			authorName ?? collaboration?.userName ?? (viewerOptions.general.userName || undefined);
+		const commentRead = useCommentReadState({
+			state,
+			author: chosenAuthor,
+			customization: customizationResolved,
+			options: viewerOptions,
+		});
 		replacedDeckRef.current = {
 			isDirty: state.isDirty,
 			newOpensAsFile: deckLoading || isProtectedView || hasNamedSaveTarget(documentView),
@@ -1283,8 +1293,8 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			// Comment/reply authorship: an explicit host `authorName` or an active
 			// collaboration session's identity wins; otherwise fall back to the
 			// user's own Options > General > "User name" before the generic "You".
-			userName:
-				authorName ?? collaboration?.userName ?? (viewerOptions.general.userName || undefined),
+			userName: chosenAuthor,
+			onCommentWritten: commentRead.wrote,
 			handlerRef: actionSoundHandlerRef,
 			onNotice: compatToastsState.notify,
 			// Options > Proofing > AutoCorrect, applied to committed inline-edit text.
@@ -2469,7 +2479,9 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 															<ShapeFormatContext.Provider value={shapeFormat}>
 																<RibbonGalleryCommandsContext.Provider value={ribbonGalleries}>
 																	<ChartFormatContext.Provider value={chartFormat}>
-																		{viewerContent}
+																		<CommentReadContext.Provider value={commentRead}>
+																			{viewerContent}
+																		</CommentReadContext.Provider>
 																	</ChartFormatContext.Provider>
 																</RibbonGalleryCommandsContext.Provider>
 															</ShapeFormatContext.Provider>

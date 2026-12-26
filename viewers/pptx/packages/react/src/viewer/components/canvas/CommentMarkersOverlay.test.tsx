@@ -7,6 +7,8 @@ import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { CommentReadContext } from '../comment-read-context';
+import { fixedCommentRead } from '../comment-read.test-support';
 import { CommentMarkersOverlay } from './CommentMarkersOverlay';
 
 vi.mock(import('../../i18n/use-translation'), () => ({
@@ -68,6 +70,28 @@ describe('commentMarkersOverlay', () => {
 		render([comment({ author: undefined })]);
 		const dot = container.querySelector('[title]');
 		expect(dot?.getAttribute('title')).toBe('Unknown: Check this');
+	});
+
+	it('marks a new comment with a dot and says so, without changing its name', () => {
+		const read = fixedCommentRead({ isNewThread: ({ id }) => id === 'c2' });
+		act(() =>
+			root.render(
+				<CommentReadContext.Provider value={read}>
+					<CommentMarkersOverlay
+						comments={[comment(), comment({ id: 'c2' })]}
+						canvasSize={CANVAS}
+					/>
+				</CommentReadContext.Provider>,
+			),
+		);
+		const [seen, fresh] = container.querySelectorAll('button');
+		expect(seen!.hasAttribute('data-pptx-comment-unread')).toBeFalsy();
+		expect(seen!.hasAttribute('aria-describedby')).toBeFalsy();
+		expect(fresh!.getAttribute('data-pptx-comment-unread')).toBe('true');
+		expect(fresh!.getAttribute('aria-label')).toBe('Alice: Check this');
+		expect(
+			container.querySelector(`#${fresh!.getAttribute('aria-describedby')}`)?.textContent,
+		).toBe('pptx.comments.unread');
 	});
 
 	it('invokes onCommentMarkerClick with the comment id', () => {

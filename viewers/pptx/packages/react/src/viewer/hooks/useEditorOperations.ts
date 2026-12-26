@@ -30,6 +30,7 @@ import { useCanvasImagePaste } from './useCanvasImagePaste';
 import { useCanvasInteractions } from './useCanvasInteractions';
 import type { CanvasInteractionHandlers } from './useCanvasInteractions';
 import { useComments } from './useComments';
+import type { UseCommentsInput } from './useComments-helpers';
 import type { CopiedElementsPasteInput } from './useCopiedElementsPaste';
 import type { EditorHistoryResult } from './useEditorHistory';
 import { useElementManipulation } from './useElementManipulation';
@@ -80,6 +81,8 @@ export interface UseEditorOperationsInput {
 	presentation: UsePresentationModeResult;
 	/** Display name for comment authoring. */
 	userName?: string;
+	/** A comment or reply was written here. */
+	onCommentWritten?: UseCommentsInput['onWritten'];
 	/** Ref to the loaded PPTX handler; populated by the content-lifecycle hook. */
 	handlerRef?: React.RefObject<PptxHandler | null> | React.MutableRefObject<PptxHandler | null>;
 	/** Shows what a paste from another file could not bring along. */
@@ -145,6 +148,7 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 		dialogs,
 		presentation,
 		userName,
+		onCommentWritten,
 		handlerRef,
 		onNotice,
 		transformCommittedText,
@@ -231,6 +235,7 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 		activeSlideIndex,
 		canEdit,
 		userName,
+		onWritten: onCommentWritten,
 		selectedElementId: state.selectedElementId,
 		onUpdateSlides: ops.updateSlides,
 		onMarkDirty: history.markDirty,

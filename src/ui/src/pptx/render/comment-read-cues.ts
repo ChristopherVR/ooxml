@@ -31,6 +31,11 @@ export interface UnreadCue {
 	readonly labelId: string | undefined;
 }
 
+/** One `aria-describedby` for an element that more than one cue describes. */
+export function describedBy(...labelIds: readonly (string | undefined)[]): string | undefined {
+	return labelIds.filter(Boolean).join(' ') || undefined;
+}
+
 const NONE: UnreadCue = { unread: false, marker: undefined, labelId: undefined };
 
 const cue = (unread: boolean | undefined, id: string): UnreadCue =>

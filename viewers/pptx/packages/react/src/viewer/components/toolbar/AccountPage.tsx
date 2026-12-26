@@ -17,6 +17,7 @@ import { LuHardDrive, LuInfo, LuLogIn, LuUser } from 'react-icons/lu';
 import { useTranslation } from '../../i18n/use-translation';
 import { cn } from '../../utils';
 import { useViewerCloudFiles } from '../viewer-cloud-files-context';
+import { useViewerCustomizationContext } from '../viewer-customization-context';
 import { useViewerStorage } from '../viewer-storage-context';
 import { WebConnectedServices } from '../WebControls';
 import { AccountAuthContext } from './account-auth-context';
@@ -31,6 +32,7 @@ export function AccountPage(): React.ReactElement {
 	const { t } = useTranslation();
 	const accountAuth = useContext(AccountAuthContext);
 	const storage = useViewerStorage();
+	const readProvider = useViewerCustomizationContext().commentReadState.provider;
 	const cloud = useViewerCloudFiles();
 	const connectedLabels = useMemo(() => connectedServicesLabels(t), [t]);
 
@@ -55,7 +57,7 @@ export function AccountPage(): React.ReactElement {
 		if (!(await confirmDeleteDialog(t('pptx.account.storage.clearConfirm'), { t }))) {
 			return;
 		}
-		await clearAllLocalViewerData(storage);
+		await clearAllLocalViewerData(storage, readProvider);
 		setCleared(true);
 		refreshUsage();
 		setTimeout(() => setCleared(false), 4000);

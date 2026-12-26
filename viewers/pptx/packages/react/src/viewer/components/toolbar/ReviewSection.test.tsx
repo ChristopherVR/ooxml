@@ -1,10 +1,13 @@
 import { registerPptxWebControls } from 'ooxml-ui/pptx';
 import type { ReviewCommentsHost } from 'ooxml-ui/pptx';
+import type { PptxSlide } from 'pptx-viewer-core';
 // @vitest-environment happy-dom
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { CommentReadContext } from '../comment-read-context';
+import { fixedCommentRead } from '../comment-read.test-support';
 import { ReviewSection } from './ReviewSection';
 import type { ReviewSectionProps } from './ReviewSection';
 
@@ -17,7 +20,10 @@ afterEach(() => {
 	cleanups.splice(0).forEach((cleanup) => cleanup());
 });
 
-function mount(props: Partial<ReviewSectionProps> = {}) {
+function mount(
+	props: Partial<ReviewSectionProps> = {},
+	read: React.ContextType<typeof CommentReadContext> = null,
+) {
 	const el = document.createElement('div');
 	document.body.append(el);
 	const root = createRoot(el);
@@ -28,7 +34,13 @@ function mount(props: Partial<ReviewSectionProps> = {}) {
 		...props,
 	};
 	const update = (next: Partial<ReviewSectionProps>) =>
-		act(() => root.render(<ReviewSection {...initial} {...next} />));
+		act(() =>
+			root.render(
+				<CommentReadContext.Provider value={read}>
+					<ReviewSection {...initial} {...next} />
+				</CommentReadContext.Provider>,
+			),
+		);
 	update({});
 	cleanups.push(() => {
 		act(() => root.unmount());
@@ -132,5 +144,44 @@ describe('review shared commands', () => {
 		expect(view.button('comments.delete').disabled).toBeFalsy();
 		act(() => view.button('comments.delete').click());
 		expect(log.at(-1)).toBe('apply:1');
+	});
+
+	it('marks every comment as read in a read-only deck too, and says why it cannot', () => {
+		const read = fixedCommentRead({ ribbon: { unread: 3, showBadge: true } });
+		const view = mount({ canEdit: false }, read);
+		expect(view.host('compare.markAllRead').getAttribute('badge')).toBe('3');
+		act(() => view.button('compare.markAllRead').click());
+		expect(read.markAllRead).toHaveBeenCalledOnce();
+		const off = mount();
+		expect(off.button('compare.markAllRead').disabled).toBeTruthy();
+		expect(off.host('compare.markAllRead').getAttribute('title')).toBe(
+			'Unread comments are not marked here',
+		);
+	});
+
+	it('deletes the ink of the deck from the menu of Hide Ink', () => {
+		const ink = {
+			id: 'i',
+			type: 'ink',
+			x: 0,
+			y: 0,
+			width: 9,
+			height: 9,
+			inkPaths: ['M 0 0 L 9 9'],
+		};
+		const slides = [{ id: 's', elements: [ink] }] as unknown as PptxSlide[];
+		const commit = vi.fn<(next: readonly PptxSlide[]) => void>();
+		const commentsHost: ReviewCommentsHost = {
+			slides: () => slides,
+			currentSlide: () => 0,
+			goToSlide: vi.fn(),
+			ensureCommentsOpen: vi.fn(),
+			applyComments: vi.fn(),
+			deck: { slides: () => slides, commit },
+		};
+		const view = mount({ commentsHost });
+		const section = view.el.querySelector('pptx-ui-ribbon-section')!;
+		act(() => section.runMenuRow('review.ink.deleteAll'));
+		expect(commit.mock.calls[0]![0][0]!.elements).toStrictEqual([]);
 	});
 });

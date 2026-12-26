@@ -1,3 +1,4 @@
+import { NEW_COMMENT_CHIP_CLASS, NEW_COMMENT_LABEL_KEY } from 'ooxml-ui/pptx';
 import type {
 	PptxComment,
 	PptxCommentMention,
@@ -18,6 +19,7 @@ import {
 
 import { useTranslation } from '../../i18n/use-translation';
 import { cn, formatCommentTimestamp, getElementLabel } from '../../utils';
+import { useCommentRead } from '../comment-read-context';
 import { CommentBody } from './CommentBody';
 import { InspectorCommentReplyForm } from './InspectorCommentReplyForm';
 
@@ -84,6 +86,7 @@ export function InspectorCommentRow({
 	depth = 0,
 }: InspectorCommentRowProps): React.ReactElement {
 	const { t } = useTranslation();
+	const isNew = useCommentRead().isNew(comment);
 	const isEditing = editingCommentId === comment.id;
 	const isReplying = replyingToCommentId === comment.id;
 	const replyDraft = replyDraftByCommentId[comment.id] ?? '';
@@ -101,6 +104,7 @@ export function InspectorCommentRow({
 				depth > 0 && 'ml-3 border-l-2 border-l-primary/40',
 			)}
 			data-comment-id={comment.id}
+			data-pptx-comment-unread={isNew || undefined}
 		>
 			{/* Header */}
 			<div className='flex items-center justify-between gap-2'>
@@ -108,6 +112,7 @@ export function InspectorCommentRow({
 					<span className='text-[11px] font-medium text-foreground truncate'>
 						{comment.author || 'Author'}
 					</span>
+					{isNew && <span className={NEW_COMMENT_CHIP_CLASS}>{t(NEW_COMMENT_LABEL_KEY)}</span>}
 					{comment.resolved && (
 						<span className='inline-flex items-center gap-0.5 rounded-full bg-green-900/40 px-1.5 py-0.5 text-[9px] font-medium text-green-300 flex-shrink-0'>
 							<LuCheck className='h-2.5 w-2.5' />

@@ -1,7 +1,7 @@
 // The input and result shapes of `useComments`. Its state and commands are the shared
 // `createCommentsPanelController` (`ooxml-ui/pptx`); the comment-array transforms are the shared
 // `comments-list`.
-import type { PptxCommentMention, PptxSlide } from 'pptx-viewer-core';
+import type { PptxComment, PptxCommentMention, PptxSlide } from 'pptx-viewer-core';
 
 export interface UseCommentsInput {
 	slides: PptxSlide[];
@@ -11,6 +11,8 @@ export interface UseCommentsInput {
 	selectedElementId?: string | null;
 	onUpdateSlides: (updater: (slides: PptxSlide[]) => PptxSlide[]) => void;
 	onMarkDirty: () => void;
+	/** A comment or reply was written here, before it is committed. */
+	onWritten?: (comment: PptxComment) => void;
 }
 
 export interface UseCommentsResult {

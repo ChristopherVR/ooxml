@@ -20,8 +20,9 @@ describe('the read state of a viewer', () => {
 		document.body.append(root);
 		const provider: CommentReadStateProvider = { read: async () => [], markRead: vi.fn() };
 		let enabled = true;
+		let slides = deck;
 		const read = createViewerCommentRead({
-			slides: () => deck,
+			slides: () => slides,
 			currentSlide: () => 0,
 			viewing: () => false,
 			author: () => 'Ada',
@@ -32,8 +33,17 @@ describe('the read state of a viewer', () => {
 		});
 		read.sync();
 		await vi.waitFor(() => expect(read.getSnapshot().ribbon?.unread).toBe(1));
+		root.innerHTML = '<div data-comment-id="c"><button></button></div>';
+		root.querySelector('button')!.click();
+		expect(read.getSnapshot().ribbon?.unread).toBe(0);
+		expect(read.getSnapshot().isNew(deck[0]!.comments[0]!)).toBe(true);
+		root.replaceChildren();
+		deck.push({ id: 's2', comments: [{ ...deck[0]!.comments[0]!, id: 'd', author: 'Cara' }] });
+		slides = [...deck];
+		read.sync();
+		await vi.waitFor(() => expect(read.getSnapshot().ribbon?.unread).toBe(1));
 		read.markAllRead();
-		await vi.waitFor(() => expect(provider.markRead).toHaveBeenCalledOnce());
+		await vi.waitFor(() => expect(provider.markRead).toHaveBeenCalledTimes(2));
 		await vi.waitFor(() =>
 			expect(root.querySelector('[role="status"]')?.textContent).toBe(
 				'[pptx.comments.allMarkedRead]',
