@@ -263,6 +263,11 @@ export interface LayoutCellGeometry {
 	/** Distance between the upper border and the content edge, before its border is added. */
 	borderTopMarginPx?: number;
 	alignmentHeightPx?: number;
+	/**
+	 * With cell spacing: where the cell's own box lies in its row, its borders inside it. A merged
+	 * cell's box runs over the rows below, whose continuing cells have a height of 0.
+	 */
+	box?: { topPx: number; heightPx: number };
 	/** Rows covered by a vertical merge that starts in this cell; its alignment spans them all. */
 	mergeRows?: number;
 	/** Rotated text origin relative to the cell's outer edge in this page fragment. */
@@ -316,6 +321,16 @@ export interface LayoutTableRowBox {
 	geometry?: LayoutCellGeometry[];
 	/** Decorative nested frames, relative to each cell content origin. Text remains in cells. */
 	cellTables?: LayoutTableBox[][];
+	/** With cell spacing: the table's own borders and shading along this row. */
+	frame?: {
+		/** The table's outer edges, on which its side borders are centred. */
+		xPx: number;
+		widthPx: number;
+		borders: import('./input').LayoutCellBorders;
+		shading?: string;
+	};
+	/** Only while a fragment is built: the row's space around its cells. */
+	spacing?: import('./table-cell-spacing').RowSpacingLayout;
 }
 
 export interface LayoutTableBox {

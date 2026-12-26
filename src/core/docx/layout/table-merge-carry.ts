@@ -4,11 +4,14 @@ import type { LayoutCellGeometry, LayoutParagraphBox, LayoutTableRowBox } from '
 import type { RowLayout } from './table-layout';
 import { keepNextCellCut } from './table-keep-next';
 import { splitCellAtHeight } from './table-row-split';
+import { spacedClosingPx } from './table-cell-spacing';
 import { paragraphWidowCut } from './table-widow-cuts';
 
 /** The text of a vertical merge that did not fit above a page or column break. */
 export interface MergeCarry {
 	xPx: number;
+	/** The merged cell, whose place in the grid can differ between rows with other cell spacing. */
+	originId?: string;
 	boxes: LayoutParagraphBox[];
 	/** The merge's rows still to come, counting a split row's continuation. */
 	rowsLeft: number;
@@ -18,8 +21,9 @@ export interface MergeCarry {
 	needPx?: number;
 }
 
-const sameColumn = (geometry: LayoutCellGeometry, xPx: number) =>
-	Math.abs(geometry.xPx - xPx) < 0.5;
+const sameColumn = (geometry: LayoutCellGeometry, xPx: number, originId?: string) =>
+	Math.abs(geometry.xPx - xPx) < 0.5 ||
+	(originId !== undefined && geometry.mergeOriginId === originId);
 
 /**
  * Word lays a vertical merge's text down through the rows it spans; at a break the lines below
@@ -62,6 +66,8 @@ export function cutMergedText(
 					edge.borders = { ...edge.borders, bottom: edge.mergeEdges.bottom };
 				closingBorderPx = reservedBorderPx(edge?.borders?.bottom);
 			}
+			// With cell spacing every fragment closes its cells above the gap and the table's border.
+			if (last.spacing) closingBorderPx = spacedClosingPx(last.spacing);
 			if (!boxes?.length) return;
 			const available = last.yPx + last.heightPx - row.yPx - closingBorderPx;
 			const cut = keepNextParagraphs.size
@@ -86,6 +92,7 @@ export function cutMergedText(
 			const first = boxes[0]!;
 			carries.push({
 				xPx: geometry.xPx,
+				...(geometry.mergeOriginId ? { originId: geometry.mergeOriginId } : {}),
 				boxes: after,
 				rowsLeft: count - covered.length + (continues ? 1 : 0),
 				topPx: first.yPx - (first.spaceBeforePx ?? 0),
@@ -107,13 +114,14 @@ export function placeMergeCarry(
 	let layout = placed;
 	const pending: MergeCarry[] = [];
 	for (const carry of carries) {
-		const index = layout.geometry.findIndex((item) => sameColumn(item, carry.xPx));
+		const index = layout.geometry.findIndex((item) => sameColumn(item, carry.xPx, carry.originId));
 		if (index < 0) continue;
 		const cells = [...layout.cells];
 		const geometry = [...layout.geometry];
 		let { heightPx } = layout;
 		if (carry.needPx === undefined) {
-			const boxes = carry.boxes.map((box) => ({ ...box, yPx: box.yPx + carry.topPx }));
+			const topPx = layout.spacing ? (layout.cellPadding?.[index]?.top ?? 0) : carry.topPx;
+			const boxes = carry.boxes.map((box) => ({ ...box, yPx: box.yPx + topPx }));
 			const bottom = cellContentBottom(boxes, layout.cellPadding?.[index]?.bottom ?? 0);
 			cells[index] = boxes;
 			const {
@@ -133,7 +141,12 @@ export function placeMergeCarry(
 		}
 		// The merge's last row grows to hold the rest of its text.
 		if (carry.rowsLeft <= 1) heightPx = Math.max(heightPx, carry.needPx);
-		else pending.push({ ...carry, rowsLeft: carry.rowsLeft - 1, needPx: carry.needPx - heightPx });
+		else
+			pending.push({
+				...carry,
+				rowsLeft: carry.rowsLeft - 1,
+				needPx: carry.needPx - heightPx + (layout.spacing ? (layout.borderBottomPx ?? 0) : 0),
+			});
 		layout = { ...layout, cells, geometry, heightPx };
 	}
 	return { layout, pending };

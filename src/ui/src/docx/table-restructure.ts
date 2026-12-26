@@ -4,7 +4,7 @@
 // the core structure edits (ooxml-core/docx table-structure) run on it and their result comes
 // back as editor nodes that keep the content of every surviving cell.
 import type { Table, TableCell } from 'ooxml-core/docx';
-import { rowSpanOf, continuationsOf, tableGrid } from 'ooxml-core/docx/ui';
+import { rowSpanOf, continuationsOf, tableGrid, writtenCellSpacing } from 'ooxml-core/docx/ui';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { schema } from './schema';
 
@@ -133,6 +133,8 @@ export function skeletonOf(table: ProseMirrorNode): Table {
 	const model: Table = { type: 'table', id: String(table.attrs.id), rows };
 	const grid = gridOf(table);
 	if (grid) model.grid = grid as NonNullable<Table['grid']>;
+	const written = writtenCellSpacing(undefined, table.attrs.cellSpacing);
+	if (written) model.writtenProperties = written;
 	const properties: NonNullable<Table['rowProperties']> = [];
 	table.forEach((row) => properties.push(structuredClone(row.attrs.properties ?? {})));
 	if (properties.some((entry) => Object.keys(entry).length)) model.rowProperties = properties;

@@ -96,6 +96,7 @@ export * from './schema-marks';
 export * from './smartart-theme';
 export * from './smartart-approximate';
 export * from './table-render';
+export { writtenCellSpacing } from './cell-spacing-view';
 export * from './paragraph-box-groups';
 export * from './table-cell-views';
 export * from './table-visuals';

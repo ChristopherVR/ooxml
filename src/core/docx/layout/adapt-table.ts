@@ -24,6 +24,9 @@ import {
 } from '../resolve-table';
 import { expectDefined } from '../expect-defined';
 import { resolveSharedCellBorders } from './shared-cell-borders';
+import { tableCellSpacing } from '../cell-spacing';
+import { tableShadingFill } from '../table-shading';
+import { addRowSpacing, withOuterSpacing } from './adapt-cell-spacing';
 
 export { strongerBorder } from './shared-cell-borders';
 import {
@@ -296,7 +299,10 @@ export function adaptTable(
 	betweenBorders: Map<LayoutParagraph, LayoutParagraphBorders['top']> = new Map(),
 ): LayoutTable {
 	table = startOrphanMerges(table);
-	const fixedGrid = fixedTableGrid(table);
+	// Each row's cell spacing, when the table has any; the first row's is part of the grid.
+	const spacing = tableCellSpacing(table, model.tableStyles);
+	const shading = spacing && cssHex(tableShadingFill(table, model.theme));
+	const fixedGrid = fixedTableGrid(table, undefined, spacing?.[0]);
 	const grid = fixedGrid?.map(twipsToPx);
 	const rowOverrides = table.rows.map((_, index) => table.rowProperties?.[index]?.tableOverrides);
 	const layoutFor = (index: number) => rowOverrides[index]?.layout ?? table.layout;
@@ -476,6 +482,7 @@ export function adaptTable(
 						lastColumn: start + span - 1,
 						rowCount: table.rows.length,
 						columnCount,
+						...(spacing?.[rowIndex] !== undefined ? { separate: true as const } : {}),
 					},
 					model.tableStyles,
 					model.theme,
@@ -521,7 +528,10 @@ export function adaptTable(
 				const width =
 					gridWidth(start, span) ?? (cell.widthTwips ? twipsToPx(cell.widthTwips) : undefined);
 				const xPx = grid ? gridWidth(0, start) : undefined;
-				const fill = cssHex(visuals.shadingFill);
+				// An automatic fill is white over the shading of a table with cell spacing (Word 16).
+				const fill =
+					cssHex(visuals.shadingFill) ??
+					(shading && visuals.shadingFill === 'auto' ? '#ffffff' : undefined);
 				// Layout can size a valid merge even if a different row prevents structure edits.
 				let rowSpan = 1;
 				if (cell.verticalMerge === 'restart') {
@@ -665,11 +675,20 @@ export function adaptTable(
 				: {}),
 		};
 	});
-	resolveSharedCellBorders(rows, gridIndexes);
+	resolveSharedCellBorders(rows, gridIndexes, spacing);
+	if (spacing)
+		addRowSpacing(rows, spacing, shading, model.theme, (rowIndex) => ({
+			...tableStyleFor(rowIndex, 0, tableLookForRow(table, rowIndex)).borders,
+			...table.borders,
+			...rowOverrides[rowIndex]?.borders,
+		}));
 	return {
 		kind: 'table',
 		id: table.id,
 		...(grid ? { widthPx: grid.reduce((sum, width) => sum + width, 0) } : {}),
+		...(spacing
+			? { cellSpacing: spacing[0] !== undefined ? { gridPx: twipsToPx(spacing[0]) } : {} }
+			: {}),
 		...(fixedWidthFraction !== undefined ? { fixedWidthFraction } : {}),
 		...(fixedLegacyMarginsPx !== undefined ? { fixedLegacyMarginsPx } : {}),
 		...(effectiveIndentPx ? { indentPx: effectiveIndentPx } : {}),
@@ -705,7 +724,11 @@ export function adaptTable(
 					floating: {
 						...floatingFrame(
 							table.floating,
-							parentLayout === undefined ? outerCellMarginsPx : undefined,
+							parentLayout === undefined
+								? spacing?.[0] && outerCellMarginsPx
+									? withOuterSpacing(outerCellMarginsPx, rows[0]!)
+									: outerCellMarginsPx
+								: undefined,
 						),
 						...(table.floating.horizontalAnchor === 'margin' &&
 							!table.floating.xAlign &&

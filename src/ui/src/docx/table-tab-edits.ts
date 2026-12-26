@@ -33,7 +33,7 @@ export function patchTableNode(
 			if (jsonOf(previous.attrs[key]) !== jsonOf(value)) tr.setNodeAttribute(at, key, value);
 	};
 	assign(pos, node, {
-		...tableViewAttrs(table, styles),
+		...tableViewAttrs(table, styles, theme),
 		tablePropertiesKnown: true,
 		tableStyleId: table.style ?? '',
 		tableLook: table.look ?? null,

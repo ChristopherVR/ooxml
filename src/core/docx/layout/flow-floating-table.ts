@@ -10,6 +10,7 @@ import {
 } from './table-border-layout';
 import { nestedFrameProfile, tableFrameWidth } from './nested-frame-profile';
 import { cellParagraphs } from './table-cell-layout';
+import { settleSpacedRows } from './spaced-row-fragments';
 import { alignMergedCells, MergedRowPlan } from './table-merged-rows';
 import { deferRotatedCellText, layOutRotatedCellText } from './table-rotated-text';
 import { placeRotatedTableCells, type RotatedTableCell } from './rotated-table-cell-layout';
@@ -233,6 +234,7 @@ export function placeFloatingTable(
 			cells: layout.cells,
 			geometry: layout.geometry,
 			...(layout.cellTables ? { cellTables: layout.cellTables } : {}),
+			...(layout.spacing ? { spacing: layout.spacing } : {}),
 		};
 		rows.push(rowBox);
 		bottomBorders.push(layout.borderBottomPx ?? 0);
@@ -321,6 +323,7 @@ export function placeFloatingTable(
 		position = computePosition();
 		topPx = position.yPx;
 	} else topPx = adjusted;
+	if (table.cellSpacing) settleSpacedRows(rows);
 	alignMergedCells(rows);
 	placeRotatedTableCells(rows, rotatedCells, measurer, note);
 	layOutRotatedCellText(rows, sources, measurer, note);
@@ -413,7 +416,8 @@ export function placeFloatingTable(
 		note(FLOATING_TABLE_IN_FLOW_NOTE);
 		return false;
 	}
-	if (!intactRows && !hasMerge) {
+	// The table's own borders end and start each fragment of a table with cell spacing.
+	if ((!intactRows && !hasMerge) || table.cellSpacing) {
 		const start = position.xPx - cursor.page.marginLeftPx - cursor.column.xPx;
 		const left = start - frame.distance.leftPx;
 		const right = cursor.columnWidthPx - start - widthPx - frame.distance.rightPx;

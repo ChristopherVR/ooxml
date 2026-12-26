@@ -1,3 +1,4 @@
+import { loadWordTableTools } from 'ooxml-core/docx/ui';
 import { loadDocxChartPainter, type DocumentModel, type ThemeCatalog } from 'ooxml-core/docx';
 import { lazyDialog } from './lazy-dialog';
 import type { EditorView } from 'prosemirror-view';
@@ -175,7 +176,13 @@ export class FormatDialogs {
 			),
 			borders: lazy(() => loadSet().then((m) => m.createBordersDialog(() => host.view()))),
 			tableProperties: lazy(() =>
-				loadSet().then((m) => m.createTablePropertiesDialog(() => host.view())),
+				Promise.all([loadSet(), loadWordTableTools()]).then(([m, tools]) =>
+					m.createTablePropertiesDialog(
+						() => host.view(),
+						() => host.model(),
+						tools,
+					),
+				),
 			),
 			splitCells: lazy(() => loadSet().then((m) => m.createSplitCellsDialog(() => host.view()))),
 			deleteCells: lazy(() =>

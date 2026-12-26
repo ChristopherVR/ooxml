@@ -1,5 +1,12 @@
-import { signedTwips, type Table, type TableCell, type TableCellMargins } from 'ooxml-core/docx';
+import {
+	signedTwips,
+	type DocumentModel,
+	type Table,
+	type TableCell,
+	type TableCellMargins,
+} from 'ooxml-core/docx';
 import { dispatchTableEdit } from './table-edit-transaction';
+import { patchTableNode } from './table-tab-edits';
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 
@@ -81,6 +88,21 @@ export function tablePropertiesContext(state: EditorState) {
 	return null;
 }
 
+/** The table with another gap between its cells, and the document it is in. */
+export interface CellSpacingPatch {
+	table: Table;
+	model: DocumentModel;
+}
+
+/** The table of `model` that a table node shows; undefined for one in a header, a note or a cell. */
+export const tableOfNode = (
+	model: DocumentModel | undefined,
+	node: { attrs: Record<string, unknown> },
+): Table | undefined =>
+	model?.blocks.find(
+		(block): block is Table => block.type === 'table' && block.id === node.attrs.id,
+	);
+
 /** Patches only fields changed in the dialog; all edits form one history step. */
 export function applyTableProperties(
 	view: EditorView,
@@ -90,7 +112,11 @@ export function applyTableProperties(
 	cellMarginPatch?: TableCellMargins | null,
 	/** Null removes the direct alignment override; omitted leaves it untouched. */
 	cellAlignment?: TableCell['verticalAlign'] | null,
-	{ alignment, indentTwips }: Pick<Table, 'alignment' | 'indentTwips'> = {},
+	{
+		alignment,
+		indentTwips,
+		cellSpacing,
+	}: Pick<Table, 'alignment' | 'indentTwips'> & { cellSpacing?: CellSpacingPatch } = {},
 ): boolean {
 	const context = tablePropertiesContext(view.state);
 	if (!view.editable || !context) return false;
@@ -100,16 +126,28 @@ export function applyTableProperties(
 		cellMarginPatch === undefined &&
 		cellAlignment === undefined &&
 		alignment === undefined &&
-		indentTwips === undefined
+		indentTwips === undefined &&
+		cellSpacing === undefined
 	)
 		return true;
 	const tr = view.state.tr;
+	if (cellSpacing)
+		patchTableNode(
+			tr,
+			context.pos,
+			context.table,
+			cellSpacing.table,
+			cellSpacing.model.tableStyles,
+			cellSpacing.model.theme,
+		);
 	if (alignment !== undefined && alignment !== context.table.attrs.alignment)
 		tr.setNodeAttribute(context.pos, 'alignment', alignment);
 	if (indentTwips !== undefined && indentTwips !== context.table.attrs.indentTwips)
 		tr.setNodeAttribute(context.pos, 'indentTwips', indentTwips);
 	for (const row of Object.keys(rowPatch).length ? context.rows : []) {
-		const properties = { ...row.properties, ...rowPatch };
+		// The spacing is a property of the rows too.
+		const current = tr.doc.nodeAt(row.pos)?.attrs.properties as TableRowProperties | null;
+		const properties = { ...current, ...rowPatch };
 		for (const key of Object.keys(properties) as Array<keyof TableRowProperties>)
 			if (properties[key] === undefined) delete properties[key];
 		tr.setNodeAttribute(row.pos, 'properties', properties);

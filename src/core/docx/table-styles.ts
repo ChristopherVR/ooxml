@@ -13,6 +13,8 @@ import { children, first, getW, parseXml, type XmlElement } from './xml';
 import { parseRunProperties } from './run-properties';
 import { inheritanceCycleEntries } from './style-inheritance';
 import { parseCellMargins } from './table-margins';
+import { readCellSpacing, type StyleCellSpacing } from './cell-spacing';
+import { readWrittenProperties } from './table-written-properties';
 import { parseShadingFill, parseShadingThemeFill, parseTableBorders } from './table-borders';
 import { readTableJustification } from './table-justification';
 import { onOffElement, parseSignedTwips, parseUnsignedInteger } from './simple-types';
@@ -33,6 +35,23 @@ function cellFormatting(tcPr: XmlElement | undefined): TableStyleCellFormatting 
 	const margins = parseCellMargins(first(tcPr, 'tcMar'));
 	if (margins) result.margins = margins;
 	return result;
+}
+
+const cellSpacing = (properties: XmlElement | undefined) =>
+	readCellSpacing(readWrittenProperties(properties, ['tblCellSpacing'])?.tblCellSpacing);
+
+/** The `w:tblCellSpacing` of a style's `w:tblPr` and `w:trPr`, when it has one. */
+function styleSpacing(style: XmlElement): { cellSpacing?: StyleCellSpacing } {
+	const table = cellSpacing(first(style, 'tblPr'));
+	const row = cellSpacing(first(style, 'trPr'));
+	return table === undefined && row === undefined
+		? {}
+		: {
+				cellSpacing: {
+					...(table !== undefined ? { table } : {}),
+					...(row !== undefined ? { row } : {}),
+				},
+			};
 }
 
 /** `w:tblStyleRowBandSize` or `w:tblStyleColBandSize`: a band size, or `undefined`. */
@@ -94,6 +113,7 @@ export function parseTableStyleCatalog(xml: string | XmlElement): TableStyleCata
 			...(rowBandSize !== undefined ? { rowBandSize } : {}),
 			...(colBandSize !== undefined ? { colBandSize } : {}),
 			...(Object.keys(cell).length ? { cellFormatting: cell } : {}),
+			...styleSpacing(element),
 			conditional,
 		};
 	}

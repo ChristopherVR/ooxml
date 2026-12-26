@@ -123,24 +123,31 @@ function blocksRange(
 	return { minPx, maxPx };
 }
 
+export const sideStrokesPx = (cell: LayoutTableCell): number =>
+	(cell.borders?.left?.widthPx ?? 0) + (cell.borders?.right?.widthPx ?? 0);
+
 /** A cell's minimum and maximum widths with its left and right margins, in whole twips. */
 export function cellRange(
 	cell: LayoutTableCell,
 	measurer: TextMeasurer,
 	nestedTable: (table: Extract<LayoutBlock, { kind: 'table' }>) => ContentRange,
+	/** In a table with cell spacing a cell's side borders lie inside it, beside its margins. */
+	bordersInside = false,
 ): ContentRange {
 	const content = blocksRange(cell.blocks ?? cell.paragraphs, measurer, nestedTable);
 	const leftMargin = cell.padding?.left ?? 0;
 	const rightMargin = cell.padding?.right ?? 0;
-	const margins = leftMargin + rightMargin;
+	const margins = leftMargin + rightMargin + (bordersInside ? sideStrokesPx(cell) : 0);
 	// Reserve the physical inset for measurements altered by a hanging indent. Otherwise a
 	// border can shrink the laid-out line below the width of the word just measured.
-	const minMargins = (cell.blocks ?? cell.paragraphs).some(
-		(block) => block.kind === 'paragraph' && (block.hangingTwips ?? 0) > 0,
-	)
-		? wordCellInset(leftMargin, cell.borders?.left?.widthPx ?? 0) +
-			wordCellInset(rightMargin, cell.borders?.right?.widthPx ?? 0)
-		: margins;
+	const minMargins =
+		!bordersInside &&
+		(cell.blocks ?? cell.paragraphs).some(
+			(block) => block.kind === 'paragraph' && (block.hangingTwips ?? 0) > 0,
+		)
+			? wordCellInset(leftMargin, cell.borders?.left?.widthPx ?? 0) +
+				wordCellInset(rightMargin, cell.borders?.right?.widthPx ?? 0)
+			: margins;
 	const maxPx = content.maxPx > 0 ? content.maxPx : EMPTY_CONTENT_PX;
 	// Without a fixed preference, noWrap measures the cell as one unbroken line (#592).
 	// With a fixed preference, the cell may wrap within it, but AutoFit protects that width (#654).

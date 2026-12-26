@@ -24,6 +24,9 @@ export const enTableProperties = {
 	'Cell vertical alignment': 'Cell vertical alignment',
 	'Default alignment': 'Default alignment',
 	'Justified (imported)': 'Justified (imported)',
+	'Default cell spacing': 'Default cell spacing',
+	'Allow spacing between cells': 'Allow spacing between cells',
+	'Spacing between cells (inches)': 'Spacing between cells (inches)',
 	'Enter a measurement within the displayed range.':
 		'Enter a measurement within the displayed range.',
 } as const;

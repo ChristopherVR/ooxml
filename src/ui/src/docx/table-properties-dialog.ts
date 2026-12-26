@@ -1,4 +1,5 @@
-import { signedTwips, twips, type TableCellMargins } from 'ooxml-core/docx';
+import { signedTwips, twips, type DocumentModel, type TableCellMargins } from 'ooxml-core/docx';
+import type { WordTableTools } from 'ooxml-core/docx/ui';
 import type { EditorView } from 'prosemirror-view';
 import {
 	checkbox,
@@ -17,6 +18,7 @@ import { createCellMarginFields } from './table-cell-margins-dialog';
 import { localizeElement, type EditorLocale } from './localization';
 import {
 	applyTableProperties,
+	tableOfNode,
 	tablePropertiesContext,
 	type TableRowProperties,
 	type RowPatch,
@@ -30,7 +32,15 @@ import {
 	localizeDialog,
 } from './dialog-shell';
 
-export function createTablePropertiesDialog(viewOf: () => EditorView | undefined): FormatDialog {
+/** The gap offered when spacing between cells is first allowed. */
+const FIRST_GAP_INCHES = 0.02;
+
+export function createTablePropertiesDialog(
+	viewOf: () => EditorView | undefined,
+	modelOf: () => DocumentModel | undefined = () => undefined,
+	/** Reads and sets the spacing between cells; without them the option is off. */
+	tools?: Pick<WordTableTools, 'setTableCellSpacing' | 'tableCellGap'>,
+): FormatDialog {
 	const element = createDialogShell('Table properties', 'dve-format-dialog');
 	const alignment = selectOf([
 		['left', 'Left'],
@@ -50,6 +60,8 @@ export function createTablePropertiesDialog(viewOf: () => EditorView | undefined
 	const margins = Object.fromEntries(
 		sides.map((side) => [side, numberInput(0, 22, 0.005)]),
 	) as Record<(typeof sides)[number], HTMLInputElement>;
+	const spaced = checkbox('Allow spacing between cells');
+	const gap = numberInput(0, 22, 0.01);
 	const note = document.createElement('p');
 	note.textContent =
 		'Row settings apply to selected rows. Cell margins apply to selected cells; untouched overrides are kept.';
@@ -78,6 +90,11 @@ export function createTablePropertiesDialog(viewOf: () => EditorView | undefined
 			row(labelled('Top', margins.top), labelled('Bottom', margins.bottom)),
 			row(labelled('Left', margins.left), labelled('Right', margins.right)),
 		),
+		fieldset(
+			'Default cell spacing',
+			spaced.wrapper,
+			row(labelled('Spacing between cells (inches)', gap)),
+		),
 		cellMargins.element,
 		cellAlignment.element,
 		note,
@@ -94,11 +111,14 @@ export function createTablePropertiesDialog(viewOf: () => EditorView | undefined
 		rule,
 		split: split.input,
 		header: header.input,
+		spaced: spaced.input,
+		gap,
 		...margins,
 	};
 	const validate = () => {
 		height.disabled = rule.disabled = !specified.input.checked;
 		indent.disabled = alignment.value !== 'left';
+		gap.disabled = spaced.input.disabled || !spaced.input.checked;
 		const invalid = Object.entries(controls).filter(
 			([key, control]) =>
 				(changed.has(key) || (key === 'height' && changed.has('specified'))) &&
@@ -131,6 +151,11 @@ export function createTablePropertiesDialog(viewOf: () => EditorView | undefined
 			validate();
 		});
 	}
+	spaced.input.addEventListener('change', () => {
+		if (!spaced.input.checked || gap.value) return;
+		gap.value = String(FIRST_GAP_INCHES);
+		validate();
+	});
 	let opener: HTMLElement | undefined;
 	const hide = (restoreToOpener = true) => {
 		setDialogOpen(element, false);
@@ -165,12 +190,24 @@ export function createTablePropertiesDialog(viewOf: () => EditorView | undefined
 			(selected === 'left' || selected === 'center' || selected === 'right')
 				? selected
 				: undefined;
+		const context = tablePropertiesContext(view.state);
+		const model = changed.has('spaced') || changed.has('gap') ? modelOf() : undefined;
+		const table = context && tableOfNode(model, context.table);
+		const gapTwips = spaced.input.checked ? Math.round(gap.valueAsNumber * 1440) : undefined;
 		if (
 			applyTableProperties(view, patch, marginPatch, cellMargins.patch(), cellAlignment.patch(), {
 				...(horizontal !== undefined && { alignment: horizontal }),
 				...(!indent.disabled &&
 					changed.has('indent') && {
 						indentTwips: signedTwips(Math.round(Number(indent.value) * 1440)),
+					}),
+				...(model &&
+					table &&
+					tools && {
+						cellSpacing: {
+							model,
+							table: tools.setTableCellSpacing(table, gapTwips, model.tableStyles),
+						},
 					}),
 			})
 		)
@@ -229,6 +266,13 @@ export function createTablePropertiesDialog(viewOf: () => EditorView | undefined
 				margins[side].value = String(
 					(context.margins[side] ?? context.inheritedMargins[side] ?? 0) / 1440,
 				);
+			const model = modelOf();
+			const table = tools && tableOfNode(model, context.table);
+			const gapTwips = table && tools.tableCellGap(table, model?.tableStyles);
+			spaced.input.disabled = !table;
+			spaced.input.checked = gapTwips !== undefined;
+			// Two decimals, as Word shows it; an untouched box writes nothing.
+			gap.value = gapTwips === undefined ? '' : String(Number((gapTwips / 1440).toFixed(2)));
 			cellMargins.load(context);
 			cellAlignment.load(context);
 			validate();

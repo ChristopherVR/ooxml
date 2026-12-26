@@ -11,6 +11,9 @@ import {
 	paragraphBorderBands,
 	paragraphFrameBounds,
 	paragraphShadowRects,
+	spacedCellFill,
+	spacedFrameFill,
+	spacedRowRules,
 	type LayoutBlockBox,
 	type LayoutBorder,
 	type LayoutFragment,
@@ -20,6 +23,7 @@ import {
 	type LayoutTableBox,
 	type LayoutTurnedText,
 	type ParagraphShadowRect,
+	type SpacedRowFill,
 } from '../layout/index';
 import type { PdfVectorPage } from '../../pdf/write/pdf-vector';
 import { overriddenParts } from './pdf-bidi-text';
@@ -702,7 +706,7 @@ function paintRowShading(
 	let started = false;
 	row.cells.forEach((paragraphs, cellIndex) => {
 		const geometry = cellGeometry(box, row, cellIndex);
-		if (!geometry.shading || !setShadingColor(page, geometry.shading)) return;
+		if (geometry.box || !geometry.shading || !setShadingColor(page, geometry.shading)) return;
 		const spanEnd = Math.min(box.rows.length, rowIndex + (geometry.mergeRows ?? 1));
 		const spanLast = box.rows[spanEnd - 1]!;
 		if (!started) hooks?.decoration();
@@ -797,6 +801,26 @@ function drawTableVerticalBorder(
 	} else drawTableBorder(page, line, x, y, height, false);
 }
 
+/** Shading of a table with cell spacing: the table's own behind every row, then the cells'. */
+function paintSpacedShading(
+	{ page, hooks }: DocxPdfPainter,
+	box: LayoutTableBox,
+	tableX: number,
+	tableY: number,
+): void {
+	const fill = (y: number, { xPx, yPx, widthPx, heightPx, color }: SpacedRowFill) => {
+		if (!setShadingColor(page, color)) return;
+		page.rect(tableX + xPx, y + yPx, widthPx, heightPx);
+		page.op('f');
+	};
+	hooks?.decoration();
+	for (const row of box.rows) for (const f of spacedFrameFill(row)) fill(tableY + row.yPx, f);
+	for (const row of box.rows)
+		for (const cell of row.geometry ?? [])
+			for (const f of spacedCellFill(cell)) fill(tableY + row.yPx, f);
+	hooks?.close();
+}
+
 function paintTable(
 	painter: DocxPdfPainter,
 	box: LayoutTableBox,
@@ -824,6 +848,7 @@ function paintTable(
 		? painter.pageHeightPx
 		: undefined;
 	hooks?.beginTable(box.blockId, withText, tableX, tableY, box.heightPx);
+	if (box.rows.some((row) => row.frame)) paintSpacedShading(painter, box, tableX, tableY);
 	const shadeRow = (rowIndex: number) =>
 		paintRowShading(painter, box, rowIndex, originX, tableX, tableY, withText);
 	const shadeInRowOrder =
@@ -842,6 +867,19 @@ function paintTable(
 		const topMargin =
 			row.geometry?.reduce((max, cell) => Math.max(max, cell.borderTopMarginPx ?? 0), 0) ?? 0;
 		hooks?.beginRow(row, rowIndex, rowY);
+		if (row.frame) {
+			hooks?.decoration();
+			for (const { border, xPx, yPx, lengthPx, horizontal } of spacedRowRules(row))
+				drawTableBorder(
+					page,
+					border.compound ? border : deviceBorder(border),
+					tableX + xPx,
+					rowY + yPx,
+					lengthPx,
+					horizontal,
+				);
+			hooks?.close();
+		}
 		row.cells.forEach((paragraphs, cellIndex) => {
 			hooks?.beginCell(cellIndex, tableX, rowY, row.heightPx);
 			hooks?.decoration();
@@ -849,7 +887,7 @@ function paintTable(
 			const x = tableX + geometry.xPx;
 			const width = geometry.widthPx;
 			const height = row.heightPx;
-			const borders = geometry.borders;
+			const { borders, box: spaced } = geometry;
 			if (borders?.right?.shadow || borders?.bottom?.shadow)
 				paintBorderShadows(page, x, rowY, borderShadowRects(borders, width, height));
 			const lastCell = cellIndex === row.cells.length - 1;
@@ -857,6 +895,7 @@ function paintTable(
 			const pageCoordinates = pageHeight && withText && !painter.text.origin;
 			const alignedFrame = box.floating?.alignH !== undefined;
 			const pageBorders =
+				!geometry.box &&
 				pageCoordinates &&
 				paintPageCellBorders(
 					page,
@@ -877,6 +916,7 @@ function paintTable(
 					},
 				);
 			const nestedBorder =
+				!geometry.box &&
 				!withText &&
 				pageHeight &&
 				!painter.text.origin &&
@@ -884,7 +924,7 @@ function paintTable(
 				row.cells.length === 1 &&
 				geometry.borderInsetsReserved &&
 				paintNestedCellBorder(page, pageHeight, x, rowY, width, height, borders);
-			if (!pageBorders && !nestedBorder) {
+			if (!pageBorders && !nestedBorder && !geometry.box) {
 				const resolve = (b: LayoutBorder | undefined) =>
 					b ? (b.compound ? b : deviceBorder(b)) : undefined;
 				const top = resolve(borders?.top);
@@ -959,7 +999,7 @@ function paintTable(
 					if (clip) {
 						page.save();
 						if (frame) page.rect(x + frame.xPx, rowY + frame.yPx, frame.widthPx, frame.heightPx);
-						else page.rect(x, rowY, width, height);
+						else page.rect(x, rowY + (spaced?.topPx ?? 0), width, spaced?.heightPx ?? height);
 						page.op('W n');
 					}
 					if (frame) {

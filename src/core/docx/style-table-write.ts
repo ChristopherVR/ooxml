@@ -1,5 +1,9 @@
 import type { Table } from './model';
-import type { TableConditionalRegion, TableStyleDefinition } from './table-model';
+import type {
+	TableConditionalRegion,
+	TableRowProperties,
+	TableStyleDefinition,
+} from './table-model';
 import { buildCellProperties } from './table-cell-write';
 import { orderChildren } from './element-order';
 import {
@@ -13,8 +17,11 @@ import {
 	CELL_ORDER,
 	patchCellBorders,
 	patchTableMargins,
+	ROW_ORDER,
 	TABLE_ORDER,
 } from './write-table-properties';
+import { withCellSpacing, type CellSpacing } from './cell-spacing';
+import { patchWrittenProperties } from './table-written-properties';
 import { children, first, getW, type XmlElement } from './xml';
 
 function patchShading(
@@ -54,6 +61,31 @@ function patchBandSizes(
 	}
 }
 
+/** The style's `w:tblCellSpacing`, in its `w:tblPr` and its `w:trPr`. */
+function patchCellSpacing(
+	style: XmlElement,
+	next: TableStyleDefinition['cellSpacing'],
+	prior: TableStyleDefinition['cellSpacing'],
+) {
+	for (const [key, local, order] of [
+		['table', 'tblPr', TABLE_ORDER],
+		['row', 'trPr', ROW_ORDER],
+	] as const) {
+		if (next?.[key] === prior?.[key]) continue;
+		const written = (value: CellSpacing | undefined) =>
+			withCellSpacing<TableRowProperties>({}, value).writtenProperties;
+		patchWrittenProperties(
+			style.ownerDocument,
+			style,
+			local,
+			order,
+			['tblCellSpacing'],
+			written(next?.[key]),
+			written(prior?.[key]),
+		);
+	}
+}
+
 export function patchTableStyle(
 	style: XmlElement,
 	next: TableStyleDefinition,
@@ -66,6 +98,7 @@ export function patchTableStyle(
 	patchTableMargins(doc, nextTable, style, baseTable);
 	patchShading(style, 'tblPr', next, prior ?? {});
 	patchBandSizes(style, next, prior);
+	patchCellSpacing(style, next.cellSpacing, prior?.cellSpacing);
 	patchStyleParagraph(style, next.paragraphFormatting, prior?.paragraphFormatting);
 	patchStyleRun(style, next.runFormatting, prior?.runFormatting);
 	const regions = new Set<TableConditionalRegion>([

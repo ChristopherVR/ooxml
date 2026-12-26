@@ -489,6 +489,17 @@ const lazyHintedFaces = (entry: string): NonNullable<Options['esbuildPlugins']>[
 	},
 });
 
+/**
+ * The comments that name the source file of each part say nothing to who reads the bundle, and with
+ * one for each of the 400 files of Word's editor they are 3 KiB of the download.
+ */
+const noSourcePaths: NonNullable<Options['plugins']>[number] = {
+	name: 'no-source-paths',
+	renderChunk: (code) => ({
+		code: code.replace(/^\/\/ [\w./@-]+\.(?:ts|js|mjs|json)\n/gm, ''),
+	}),
+};
+
 // Word's model, embedded and loader entries each split their own ESM build, so a part only some
 // documents need (the signature verifier) is a chunk loaded on first use instead of code every
 // consumer downloads.
@@ -504,6 +515,7 @@ const ownChunks = (
 	format: ['esm'],
 	splitting: true,
 	esbuildPlugins: [...shared.esbuildPlugins, ...plugins],
+	plugins: [noSourcePaths],
 	esbuildOptions(options) {
 		options.chunkNames = `${chunks}/[name]-[hash]`;
 		options.minifySyntax = minifySyntax;
@@ -529,6 +541,7 @@ const configs: Options[] = [
 		format: ['esm'],
 		splitting: false,
 		esbuildPlugins: [layoutSharedAreas, ...docxChartPainterApart],
+		plugins: [noSourcePaths],
 	},
 	// The automation entry splits its ESM build, so what its operations import on first use (the
 	// chart, SmartArt and geometry kits, the package writers, the image decoders) are chunks of
@@ -726,18 +739,11 @@ const configs: Options[] = [
 				},
 			},
 		],
-		// The comments that name the source file of each part say nothing to who reads the bundle,
-		// and with one for each of its 400 files they are 3 KiB of the download.
-		plugins: [
-			{
-				name: 'no-source-paths',
-				renderChunk: (code) => ({
-					code: code.replace(/^\/\/ [\w./@-]+\.(?:ts|js|mjs|json)\n/gm, ''),
-				}),
-			},
-		],
 		esbuildOptions(options) {
 			options.minifySyntax = true;
+			// All of it is wanted before the first edit, so only a smaller spelling fits the byte
+			// budget; the names stay readable.
+			options.minifyWhitespace = true;
 		},
 	},
 	{

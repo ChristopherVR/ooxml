@@ -43,7 +43,12 @@ export function strongerBorder(
 }
 
 /** Resolves conflicting shared borders between adjacent cells so the stronger side wins on both cells (#597). */
-export function resolveSharedCellBorders(rows: LayoutTableRow[], gridIndexes: number[][]): void {
+export function resolveSharedCellBorders(
+	rows: LayoutTableRow[],
+	gridIndexes: number[][],
+	/** The cell spacing of the rows that have some: their cells share no border. */
+	spacing?: readonly (number | undefined)[],
+): void {
 	const setSide = (
 		cell: LayoutTableCell,
 		side: keyof LayoutCellBorders,
@@ -55,7 +60,9 @@ export function resolveSharedCellBorders(rows: LayoutTableRow[], gridIndexes: nu
 	};
 	for (let r = 0; r < rows.length; r++) {
 		const row = rows[r]!;
-		for (let c = 0; c + 1 < row.cells.length; c++) {
+		// Cells with space between them share no border.
+		const last = spacing?.[r] === undefined ? row.cells.length - 1 : 0;
+		for (let c = 0; c < last; c++) {
 			const leftCell = row.cells[c]!;
 			const rightCell = row.cells[c + 1]!;
 			const winner = strongerBorder(leftCell.borders?.right, rightCell.borders?.left);
@@ -63,6 +70,7 @@ export function resolveSharedCellBorders(rows: LayoutTableRow[], gridIndexes: nu
 			setSide(rightCell, 'left', winner);
 		}
 		if (r + 1 >= rows.length) continue;
+		if (spacing && (spacing[r] ?? spacing[r + 1]) !== undefined) continue;
 		const nextRow = rows[r + 1]!;
 		const upperStarts = gridIndexes[r]!;
 		const lowerStarts = gridIndexes[r + 1]!;

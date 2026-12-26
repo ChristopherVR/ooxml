@@ -31,6 +31,8 @@ export interface RowLayout {
 	cellTables?: LayoutTableBox[][];
 	/** Final physical edge reserved until a following row shares it. */
 	borderBottomPx?: number;
+	/** Cell spacing: the row's space around its cells (table-cell-spacing.ts). */
+	spacing?: import('./table-cell-spacing').RowSpacingLayout;
 	/** Vertical cell margins apply to every physical row fragment. */
 	cellPadding?: { top: number; bottom: number }[];
 	/** Space after the last paragraph of each cell (px): it belongs to the end of the story, so a

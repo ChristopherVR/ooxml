@@ -5,6 +5,7 @@ import type { LayoutParagraphBox, LayoutTableBox } from './result';
 import type { TextMeasurer } from './measure';
 import { layoutRow, type RowLayout } from './table-layout';
 import type { DrawingSizePage } from './float-relative-size';
+import { layoutSpacedRow } from './table-cell-spacing';
 /**
  * Single vertical rules alone straddle their gridline too (Word 16, mode 15). Other styles keep the
  * painters' own geometry: a double drawn as a frame edge here would move off Word's.
@@ -25,6 +26,18 @@ export function layoutBorderedRow(
 	physicalFragments?: boolean,
 	drawingSizePage?: DrawingSizePage,
 ): RowLayout {
+	const { cellSpacing } = row;
+	if (cellSpacing)
+		return layoutSpacedRow(
+			{ ...row, cellSpacing },
+			width,
+			measurer,
+			note,
+			remaining,
+			undefined,
+			physicalFragments,
+			drawingSizePage,
+		);
 	const reserved =
 		profile !== undefined &&
 		(profile.leftPx > 0 ||

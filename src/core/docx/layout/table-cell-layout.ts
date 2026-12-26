@@ -12,6 +12,9 @@ import type { Exclusion } from './wrap';
 import type { LayoutParagraphBox, LayoutTableBox } from './result';
 import type { TextMeasurer } from './measure';
 import { layoutRow, stackParagraphs } from './table-layout';
+import { TableFragmentBorders } from './table-border-layout';
+import { settleSpacedRows } from './spaced-row-fragments';
+import { layoutSpacedRow, spacedLineInsets } from './table-cell-spacing';
 import { resolveTableAutofit } from './table-autofit';
 import type { CellSides } from './cell-floats';
 import { nestedTurnedCells, type RotatedTableCell } from './rotated-table-cell-layout';
@@ -85,6 +88,8 @@ export function stackCellBlocks(
 		const reserveBorders = profile !== undefined;
 		const paintedWidth = tableWidth + (profile ? (profile.leftPx + profile.rightPx) / 2 : 0);
 		let rowTop = frameTop;
+		// Rows with cell spacing share the table's borders, which each is laid out with.
+		const shared = new TableFragmentBorders();
 		const turned = new Map<number, ReadonlyMap<number, RotatedTableCell>>();
 		const frame: LayoutTableBox = {
 			kind: 'table',
@@ -112,18 +117,32 @@ export function stackCellBlocks(
 							})),
 						}
 					: row;
-			const layout = layoutRow(
-				visibleRow,
-				tableWidth,
-				measurer,
-				note,
-				undefined,
-				starts,
-				reserveBorders,
-				profile?.leftPx,
-				undefined,
-				sides?.drawingSizePage,
-			);
+			const spacing = visibleRow.cellSpacing;
+			const layout = spacing
+				? layoutSpacedRow(
+						{ ...visibleRow, cellSpacing: spacing },
+						tableWidth,
+						measurer,
+						note,
+						undefined,
+						starts,
+						undefined,
+						sides?.drawingSizePage,
+					)
+				: layoutRow(
+						visibleRow,
+						tableWidth,
+						measurer,
+						note,
+						undefined,
+						starts,
+						reserveBorders,
+						profile?.leftPx,
+						undefined,
+						sides?.drawingSizePage,
+					);
+			rowTop += shared.remove(frame.rows.at(-1));
+			const lineInsets = layout.spacing && spacedLineInsets(layout.spacing);
 			if (layout.rotatedCells) turned.set(frame.rows.length, layout.rotatedCells);
 			frame.rows.push({
 				yPx: rowTop - frameTop,
@@ -132,6 +151,7 @@ export function stackCellBlocks(
 				cells: layout.cells,
 				geometry: layout.geometry,
 				...(layout.cellTables ? { cellTables: layout.cellTables } : {}),
+				...(layout.spacing ? { spacing: layout.spacing } : {}),
 			});
 			layout.cells.forEach((paragraphs, index) => {
 				const geometry = layout.geometry[index]!;
@@ -146,15 +166,21 @@ export function stackCellBlocks(
 						nested: true,
 						...(edges ? { tableFragmentBottomPx: reservedBorderPx(edges.bottom[index]) } : {}),
 						tableFrameInsets: {
-							top: (paragraph.tableFrameInsets?.top ?? 0) + reservedBorderPx(geometry.borders?.top),
+							top:
+								(paragraph.tableFrameInsets?.top ?? 0) +
+								(lineInsets?.top ?? reservedBorderPx(geometry.borders?.top)),
 							bottom:
 								(paragraph.tableFrameInsets?.bottom ?? 0) +
-								(reserveBorders ? reservedBorderPx(geometry.borders?.bottom) : 0),
+								(lineInsets?.bottom ??
+									(reserveBorders ? reservedBorderPx(geometry.borders?.bottom) : 0)),
 						},
 					});
 			});
 			rowTop += layout.heightPx;
+			shared.record(layout.spacing && layout.borderBottomPx);
 		}
+		rowTop += shared.restore(frame.rows.at(-1));
+		if (block.cellSpacing) settleSpacedRows(frame.rows);
 		if (turned.size)
 			boxes.push(...nestedTurnedCells(frame.rows, turned, x, frameTop, measurer, note, starts));
 		const bottomBorder = profile?.bottomPx ?? 0;

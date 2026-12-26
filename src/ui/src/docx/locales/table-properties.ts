@@ -30,6 +30,9 @@ export const frTableProperties = fromValues([
 	'Alignement vertical des cellules',
 	'Alignement par défaut',
 	'Justifié (importé)',
+	'Espacement par défaut des cellules',
+	'Autoriser l’espacement entre les cellules',
+	'Espacement entre les cellules (pouces)',
 	'Saisissez une mesure dans la plage affichée.',
 ]);
 export const deTableProperties = fromValues([
@@ -57,6 +60,9 @@ export const deTableProperties = fromValues([
 	'Vertikale Zellausrichtung',
 	'Standardausrichtung',
 	'Blocksatz (importiert)',
+	'Standardzellenabstand',
+	'Abstand zwischen Zellen zulassen',
+	'Abstand zwischen Zellen (Zoll)',
 	'Geben Sie einen Wert im angezeigten Bereich ein.',
 ]);
 export const esTableProperties = fromValues([
@@ -84,6 +90,9 @@ export const esTableProperties = fromValues([
 	'Alineación vertical de celdas',
 	'Alineación predeterminada',
 	'Justificado (importado)',
+	'Espaciado predeterminado entre celdas',
+	'Permitir espaciado entre celdas',
+	'Espaciado entre celdas (pulgadas)',
 	'Introduzca una medida dentro del intervalo mostrado.',
 ]);
 export const zhTableProperties = fromValues([
@@ -111,6 +120,9 @@ export const zhTableProperties = fromValues([
 	'单元格垂直对齐',
 	'默认对齐',
 	'两端对齐（导入）',
+	'默认单元格间距',
+	'允许调整单元格间距',
+	'单元格间距（英寸）',
 	'请输入显示范围内的尺寸。',
 ]);
 
@@ -139,6 +151,9 @@ export const jaTableProperties = fromValues([
 	'セルの垂直方向の配置',
 	'既定の配置',
 	'両端揃え (読み込み)',
+	'既定のセルの間隔',
+	'セルの間隔を指定する',
+	'セルの間隔 (インチ)',
 	'表示されている範囲内の寸法を入力してください。',
 ]);
 
@@ -167,5 +182,8 @@ export const koTableProperties = fromValues([
 	'셀 세로 맞춤',
 	'기본 맞춤',
 	'양쪽 맞춤(가져옴)',
+	'기본 셀 간격',
+	'셀 간격 허용',
+	'셀 간격(인치)',
 	'표시된 범위 내의 치수를 입력하세요.',
 ]);

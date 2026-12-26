@@ -3,6 +3,7 @@ import {
 	borderShadowRects,
 	cellTextFrameTransform,
 	cellVerticalOffset,
+	spacedFrameBox,
 } from 'ooxml-core/docx/layout';
 import type {
 	LayoutBorder,
@@ -36,6 +37,32 @@ function verticalRule(border: LayoutBorder, gridlinePx: number, heightPx: number
 		zIndex: '1',
 	});
 	return rule;
+}
+
+/** The table's own borders and shading along a row with cell spacing, around and behind its cells. */
+function spacedTableFrame(
+	frame: NonNullable<LayoutTableRowBox['frame']>,
+	heightPx: number,
+): HTMLElement {
+	const { xPx, widthPx } = spacedFrameBox(frame);
+	const element = document.createElement('div');
+	element.className = 'dve-print-table-frame';
+	element.setAttribute('aria-hidden', 'true');
+	Object.assign(element.style, {
+		position: 'absolute',
+		boxSizing: 'border-box',
+		left: `${xPx}px`,
+		top: '0px',
+		width: `${widthPx}px`,
+		height: `${heightPx}px`,
+		borderTop: cssBorder(frame.borders.top),
+		borderRight: cssBorder(frame.borders.right),
+		borderBottom: cssBorder(frame.borders.bottom),
+		borderLeft: cssBorder(frame.borders.left),
+		background: frame.shading ?? '',
+		pointerEvents: 'none',
+	});
+	return element;
 }
 
 /** Rows without geometry (engine-level input) share the table width evenly. */
@@ -73,6 +100,7 @@ export function renderTable(
 	if (box.widthPx !== undefined) table.style.width = `${box.widthPx}px`;
 	if (box.xPx) table.style.left = `${box.xPx}px`;
 	box.rows.forEach((row, rowIndex) => {
+		const { frame } = row;
 		const rowEl = document.createElement('div');
 		rowEl.className = 'dve-print-row';
 		rowEl.setAttribute('role', 'row');
@@ -83,8 +111,13 @@ export function renderTable(
 		rowEl.style.isolation = 'isolate';
 		const frameLayers: HTMLElement[] = [];
 		const rules: HTMLElement[] = [];
+		if (frame) rowEl.append(spacedTableFrame(frame, row.heightPx));
 		row.cells.forEach((paragraphs, cellIndex) => {
 			const geometry = geometryOf(row, cellIndex, columnWidthPx);
+			// With cell spacing the cell is a box inside the row, with all its borders in it.
+			const spaced = geometry.box;
+			const cellTop = spaced?.topPx ?? 0;
+			const cellHeight = spaced?.heightPx ?? row.heightPx;
 			const cell = document.createElement('div');
 			cell.className = 'dve-print-cell';
 			if (geometry.mergeOriginId) cell.dataset.mergeOrigin = geometry.mergeOriginId;
@@ -93,19 +126,20 @@ export function renderTable(
 			Object.assign(cell.style, {
 				left: `${geometry.xPx}px`,
 				width: `${geometry.widthPx}px`,
-				height: `${row.heightPx}px`,
+				height: `${cellHeight}px`,
 			});
+			if (spaced) cell.style.top = `${cellTop}px`;
 			if (geometry.shading) cell.style.background = geometry.shading;
 			const borders = geometry.borders;
 			if (borders?.right?.shadow || borders?.bottom?.shadow) {
-				for (const rect of borderShadowRects(borders, geometry.widthPx, row.heightPx)) {
+				for (const rect of borderShadowRects(borders, geometry.widthPx, cellHeight)) {
 					const strip = document.createElement('div');
 					strip.className = 'dve-print-cell-shadow';
 					strip.setAttribute('aria-hidden', 'true');
 					Object.assign(strip.style, {
 						position: 'absolute',
 						left: `${geometry.xPx + rect.xPx}px`,
-						top: `${rect.yPx}px`,
+						top: `${cellTop + rect.yPx}px`,
 						width: `${rect.widthPx}px`,
 						height: `${rect.heightPx}px`,
 						backgroundColor: rect.color,
@@ -116,16 +150,24 @@ export function renderTable(
 				}
 			}
 			const lastCell = cellIndex === row.cells.length - 1;
-			cell.style.borderTop = cssBorder(borders?.top);
-			if (lastRow) cell.style.borderBottom = cssBorder(borders?.bottom);
-			// Vertical borders are drawn about the gridlines, so they cost the cell no room.
-			if (borders?.left) rules.push(verticalRule(borders.left, geometry.xPx, row.heightPx));
-			if (lastCell && borders?.right)
-				rules.push(verticalRule(borders.right, geometry.xPx + geometry.widthPx, row.heightPx));
+			// A cell that a merge above covers draws nothing.
+			const drawn = spaced && !spaced.heightPx ? undefined : borders;
+			cell.style.borderTop = cssBorder(drawn?.top);
+			if (lastRow || spaced) cell.style.borderBottom = cssBorder(drawn?.bottom);
+			if (spaced) {
+				cell.style.borderLeft = cssBorder(drawn?.left);
+				cell.style.borderRight = cssBorder(drawn?.right);
+			} else {
+				// Vertical borders are drawn about the gridlines, so they cost the cell no room.
+				if (borders?.left) rules.push(verticalRule(borders.left, geometry.xPx, row.heightPx));
+				if (lastCell && borders?.right)
+					rules.push(verticalRule(borders.right, geometry.xPx + geometry.widthPx, row.heightPx));
+			}
 			const left = measuredBorderWidth(cssBorder(borders?.left), borders?.left?.widthPx ?? 0);
-			const right = lastCell
-				? measuredBorderWidth(cssBorder(borders?.right), borders?.right?.widthPx ?? 0)
-				: 0;
+			const right =
+				lastCell || spaced
+					? measuredBorderWidth(cssBorder(borders?.right), borders?.right?.widthPx ?? 0)
+					: 0;
 			// The page position of the cell's text area: where the PDF export puts it too.
 			const contentX =
 				originXPx +
@@ -133,6 +175,12 @@ export function renderTable(
 				geometry.xPx +
 				(geometry.borderInsetsReserved ? 0 : (borders?.left?.widthPx ?? 0)) +
 				geometry.paddingLeftPx;
+			// The content is placed from inside the cell's own CSS borders.
+			const topBorder = measuredBorderWidth(cssBorder(borders?.top), borders?.top?.widthPx ?? 0);
+			const fromTop = topBorder + cellTop;
+			const reserved = geometry.borderInsetsReserved;
+			const fromLeft = spaced ? -left : reserved ? 0 : left;
+			const fromRight = spaced ? -right : reserved ? 0 : right;
 			const content = document.createElement('div');
 			content.className = 'dve-print-cell-content';
 			content.style.zIndex = '2';
@@ -143,16 +191,15 @@ export function renderTable(
 				rowEl.style.zIndex = '1';
 			}
 			Object.assign(content.style, {
-				left: `${geometry.paddingLeftPx + (geometry.borderInsetsReserved ? 0 : left)}px`,
-				right: `${geometry.paddingRightPx + (geometry.borderInsetsReserved ? 0 : right)}px`,
-				top: `${offset - measuredBorderWidth(cssBorder(borders?.top), borders?.top?.widthPx ?? 0)}px`,
+				left: `${geometry.paddingLeftPx + fromLeft}px`,
+				right: `${geometry.paddingRightPx + fromRight}px`,
+				top: `${offset - fromTop}px`,
 			});
 			const rotation = geometry.textRotation;
 			if (rotation) {
-				const top = measuredBorderWidth(cssBorder(borders?.top), borders?.top?.widthPx ?? 0);
 				Object.assign(content.style, {
-					left: `${rotation.xPx}px`,
-					top: `${rotation.yPx - top}px`,
+					left: `${rotation.xPx - (spaced ? left : 0)}px`,
+					top: `${rotation.yPx - fromTop}px`,
 					right: 'auto',
 					width: `${rotation.lengthPx}px`,
 					transformOrigin: '0 0',
@@ -164,8 +211,8 @@ export function renderTable(
 				cell.style.overflow = 'visible';
 				rowEl.style.zIndex = '1';
 				Object.assign(content.style, {
-					left: '0px',
-					top: `${-measuredBorderWidth(cssBorder(borders?.top), borders?.top?.widthPx ?? 0)}px`,
+					left: `${spaced ? -left : 0}px`,
+					top: `${-fromTop}px`,
 					right: 'auto',
 					bottom: 'auto',
 					width: `${textFrame.heightPx}px`,
@@ -185,7 +232,7 @@ export function renderTable(
 					left: `${geometry.xPx}px`,
 					top: '0px',
 					width: `${geometry.widthPx}px`,
-					height: `${row.heightPx}px`,
+					height: `${Math.max(row.heightPx, cellTop + cellHeight)}px`,
 					overflowX: 'visible',
 					overflowY: 'clip',
 					pointerEvents: 'none',

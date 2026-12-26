@@ -158,6 +158,7 @@ export function splitRowAtHeight(
 		})),
 		...(row.cellPadding ? { cellPadding: row.cellPadding } : {}),
 		...(row.borderBottomPx !== undefined ? { borderBottomPx: row.borderBottomPx } : {}),
+		...(row.spacing ? { spacing: row.spacing } : {}),
 	};
 	// The rest of a merge's text continues below a row that grew to hold it (p08).
 	const mergeContinues = row.mergedMinimum && (row.minimumHeightPx ?? 0) > beforeHeightPx + 1e-6;
@@ -202,6 +203,7 @@ export function splitRowAtHeight(
 		...(row.cellPadding ? { cellPadding: row.cellPadding } : {}),
 		...(row.trailingPx ? { trailingPx: splits.map((split) => split.afterTrailingPx) } : {}),
 		...(row.borderBottomPx !== undefined ? { borderBottomPx: row.borderBottomPx } : {}),
+		...(row.spacing ? { spacing: row.spacing } : {}),
 	};
 	return { before, after };
 }

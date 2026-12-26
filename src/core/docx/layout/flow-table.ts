@@ -21,6 +21,8 @@ import {
 	type FloatingTablePin,
 } from './flow-floating-table';
 import { paragraphFramedTableGroups } from './adapt-table-floating';
+import { settleSpacedRows } from './spaced-row-fragments';
+import { spacedTextInset } from './table-cell-spacing';
 import type { TextMeasurer } from './measure';
 import type { LayoutTable, LayoutTableRow, OversizedCantSplitRow } from './input';
 import type { LayoutTableBox, LayoutTableRowBox } from './result';
@@ -222,10 +224,14 @@ export function placeTable(
 	const activeBorders =
 		profile !== undefined && (profile.leftPx > 0 || profile.rightPx > 0 || profile.bottomPx > 0);
 	const firstCellMargin = table.rows[0]?.cells[0]?.padding?.left ?? 0;
-	const legacyBorderOffset =
-		table.alignFirstCellText && activeBorders
-			? borderedCellLeftInset(firstCellMargin, profile!.leftPx) - firstCellMargin
-			: 0;
+	const spacedInset = spacedTextInset(table.rows[0]);
+	const legacyBorderOffset = !table.alignFirstCellText
+		? 0
+		: spacedInset !== undefined
+			? spacedInset + (profile?.leftPx ?? 0)
+			: activeBorders
+				? borderedCellLeftInset(firstCellMargin, profile!.leftPx) - firstCellMargin
+				: 0;
 
 	// Table indent or grid alignment, with the frame anchor retained when a float flows across pages.
 	let sideOffsetXPx: number | undefined;
@@ -434,6 +440,7 @@ export function placeTable(
 			cells: layout.cells,
 			geometry: layout.geometry,
 			...(layout.cellTables ? { cellTables: layout.cellTables } : {}),
+			...(layout.spacing ? { spacing: layout.spacing } : {}),
 		};
 		if (layout.rotatedCells) rotatedCells.set(box, layout.rotatedCells);
 		if (source?.cells.some((cell) => cell.textRotation)) rotatedSources.set(box, source);
@@ -450,6 +457,7 @@ export function placeTable(
 			atColumnTop: cursor.atColumnTop,
 		});
 		rowContinues = false;
+		if (table.cellSpacing) settleSpacedRows(fragmentRows);
 		alignMergedCells(fragmentRows);
 		placeRotatedTableCells(fragmentRows, rotatedCells, measurer, note);
 		layOutRotatedCellText(fragmentRows, rotatedSources, measurer, note);
@@ -645,7 +653,7 @@ export function placeTable(
 			// The bottom rule of a row may run past the bottom margin: Word keeps a row whose lines fit
 			// (M-100 p. 1: the two lines of « Recognition… / Reconnaissance… » above a double rule).
 			const overhangPx = Math.min(
-				remainingRow.borderBottomPx ?? 0,
+				remainingRow.spacing?.outlineBottomPx ?? remainingRow.borderBottomPx ?? 0,
 				remainingRow.heightPx - remaining,
 			);
 			if (

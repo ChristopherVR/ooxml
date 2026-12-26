@@ -1,4 +1,5 @@
 import type { LayoutTableBox } from './result';
+import { clipSpacedRows } from './spaced-row-fragments';
 /** Clip decorative frames to a physical cell fragment without introducing another text story. */
 export function clipTableFrames(
 	tables: LayoutTableBox[],
@@ -10,6 +11,9 @@ export function clipTableFrames(
 		const top = Math.max(start, table.yPx);
 		const bottom = Math.min(end, table.yPx + table.heightPx);
 		if (bottom <= top) return [];
+		const placed = { ...table, yPx: top - start + inset, heightPx: bottom - top };
+		if (table.rows.some((row) => row.frame))
+			return [{ ...placed, rows: clipSpacedRows(table, top, bottom, clipTableFrames) }];
 		const rows = table.rows.flatMap((row) => {
 			const rowTop = table.yPx + row.yPx;
 			const a = Math.max(top, rowTop),
@@ -43,6 +47,6 @@ export function clipTableFrames(
 					}));
 			}
 		}
-		return [{ ...table, yPx: top - start + inset, heightPx: bottom - top, rows }];
+		return [{ ...placed, rows }];
 	});
 }

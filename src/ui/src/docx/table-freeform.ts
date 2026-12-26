@@ -206,6 +206,7 @@ function drawnTable(
 			id: `${newId()}-table`,
 			borders: JSON.stringify(DEFAULT_TABLE_BORDERS),
 			tablePropertiesKnown: true,
+			cellSpacing: 'none',
 			tableLook: DEFAULT_TABLE_LOOK,
 			tableLayout: 'fixed',
 			grid: JSON.stringify([box.widthTwips]),

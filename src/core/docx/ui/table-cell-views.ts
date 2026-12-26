@@ -8,6 +8,9 @@ import type { ThemeCatalog } from '../theme-model';
 import { continuationsOf, rowSpanOf, tableGrid } from '../table-grid';
 import { resolveTableLevelProperties } from '../resolve-table';
 import { fixedTableGrid } from '../fixed-grid';
+import { tableCellSpacing } from '../cell-spacing';
+import { tableShadingFill } from '../table-shading';
+import { cellSpacingAttribute, cellSpacingView } from './cell-spacing-view';
 
 /** One cell an HTML table shows (vertical merge continuations are covered by `rowspan`). */
 export interface TableCellView {
@@ -38,6 +41,7 @@ export interface TableCellView {
 export function tableViewAttrs(
 	block: Table,
 	tableStyles?: TableStyleCatalog,
+	theme?: ThemeCatalog,
 ): {
 	widthTwips: number | null;
 	widthPercent: number | null;
@@ -48,13 +52,21 @@ export function tableViewAttrs(
 	borders: string | null;
 	cellMargins: string | null;
 	layoutGrid: string | null;
+	/** The table's own cell spacing (see `cellSpacingAttribute`). */
+	cellSpacing: number | 'nil' | 'none';
+	/** The cell spacing in effect, as `CellSpacingView` JSON: display only. */
+	cellSpacingView: string | null;
 } {
 	const styled = resolveTableLevelProperties(
 		block.style ? { style: block.style } : {},
 		tableStyles,
 	);
-	const layoutGrid = fixedTableGrid(block);
+	const spacing = tableCellSpacing(block, tableStyles);
+	const spaced = cellSpacingView(block, spacing, tableStyles, theme);
+	const layoutGrid = fixedTableGrid(block, undefined, spacing?.[0]);
 	return {
+		cellSpacing: cellSpacingAttribute(block),
+		cellSpacingView: spaced ? JSON.stringify(spaced) : null,
 		// The grid Word lays a fixed table out with, when its cells' widths disagree with `w:tblGrid`.
 		layoutGrid: layoutGrid !== block.grid && layoutGrid ? JSON.stringify(layoutGrid) : null,
 		styleAlignment: styled.alignment ?? null,
@@ -79,6 +91,8 @@ export function tableCellViews(
 		...block.rows.map((row) => row.reduce((sum, cell) => sum + (cell.gridSpan ?? 1), 0)),
 	);
 	const layout = tableGrid(block, { allowTrailingGaps: true });
+	const spacing = tableCellSpacing(block, tableStyles);
+	const tableFill = spacing && tableShadingFill(block, theme);
 	return block.rows.map((row, rowIndex) => {
 		const views: TableCellView[] = [];
 		let gridColumn = 0;
@@ -108,6 +122,7 @@ export function tableCellViews(
 					lastColumn: column + colspan - 1,
 					rowCount: block.rows.length,
 					columnCount,
+					...(spacing ? { separate: true as const } : {}),
 				},
 				tableStyles,
 				theme,
@@ -121,7 +136,9 @@ export function tableCellViews(
 				attrs: {
 					widthTwips: cell.widthTwips ?? null,
 					verticalAlign: cell.verticalAlign ?? null,
-					shadingFill: visuals.shadingFill ?? null,
+					// An automatic fill is white over the table's own shading.
+					shadingFill:
+						(tableFill && visuals.shadingFill === 'auto' ? 'FFFFFF' : visuals.shadingFill) ?? null,
 					borders: visuals.borders ? JSON.stringify(visuals.borders) : null,
 					margins: cell.margins ? JSON.stringify(cell.margins) : null,
 					styleVerticalAlign: visuals.styleVerticalAlign ?? null,

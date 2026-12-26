@@ -533,7 +533,29 @@ export interface LayoutTableCell {
 	verticalAlign?: 'top' | 'center' | 'bottom';
 }
 
+/** `w:tblCellSpacing` of one row (table-cell-spacing.ts). */
+export interface LayoutRowSpacing {
+	/** Half the gap between two cells; 0 still keeps every cell's borders apart. */
+	px: number;
+	/** The table's first and last row keep the whole gap to the table's borders. */
+	first?: true;
+	last?: true;
+	/** The next row has cell spacing too, so no line of the table runs between them. */
+	joinsNext?: true;
+	/** Below a row without cell spacing the gap is measured from that row's bottom line. */
+	afterPlain?: true;
+	/** That line, which runs over the whole width of the table. */
+	topEdge?: LayoutBorder;
+	/** Half the first cell's left border: the table's edge stands that far in, as without spacing. */
+	edgeInsetPx: number;
+	/** The table's own borders, drawn around the rows. */
+	outline?: LayoutCellBorders;
+	/** The table's shading (`w:tblPr/w:shd`), seen between the cells. */
+	shading?: string;
+}
+
 export interface LayoutTableRow {
+	cellSpacing?: LayoutRowSpacing;
 	/** A fixed row within an otherwise AutoFit table keeps the original grid. */
 	fixedGrid?: true;
 	cells: LayoutTableCell[];
@@ -567,6 +589,8 @@ export interface LayoutTable {
 	rows: LayoutTableRow[];
 	/** Total grid width, for aligning the table in its column. */
 	widthPx?: number;
+	/** Some row has cell spacing; the first row's (pixels) is part of the grid's columns. */
+	cellSpacing?: { gridPx?: number };
 	/**
 	 * A fixed table with a percentage `w:tblW`: its columns scale to this fraction of the column it
 	 * is laid out in.

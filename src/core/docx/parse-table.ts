@@ -290,11 +290,13 @@ function parseRowProperties(row: XmlElement): TableRowProperties {
 		const indentTwips = parseSignedTwips(getW(first(exceptions, 'tblInd'), 'w'));
 		const borders = parseTableBorders(first(exceptions, 'tblBorders'));
 		const cellMargins = parseCellMargins(first(exceptions, 'tblCellMar'));
+		const cellSpacing = readWrittenProperties(exceptions, ['tblCellSpacing'])?.tblCellSpacing;
 		result.tableOverrides = {
 			...(layout === 'fixed' || layout === 'autofit' ? { layout } : {}),
 			...(indentTwips !== undefined ? { indentTwips } : {}),
 			...(borders ? { borders } : {}),
 			...(cellMargins ? { cellMargins } : {}),
+			...(cellSpacing ? { cellSpacing } : {}),
 		};
 	}
 	for (const key of ['gridBefore', 'gridAfter'] as const) {

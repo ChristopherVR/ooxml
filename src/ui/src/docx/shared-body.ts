@@ -88,7 +88,7 @@ const FORMS: Readonly<Record<string, Readonly<Record<string, Form>>>> = {
 		tableLook: isObject,
 		propertyRevision: isObject,
 		...forms(['grid', 'layoutGrid'], listJson),
-		...forms(['borders', 'cellMargins', 'inheritedCellMargins'], objectJson),
+		...forms(['borders', 'cellMargins', 'inheritedCellMargins', 'cellSpacingView'], objectJson),
 	},
 	tableRow: { properties: isObject },
 	tableCell: {

@@ -60,6 +60,7 @@ function cellHeight(
 	index: number,
 	geometry: LayoutCellGeometry,
 ): number {
+	if (geometry.box) return geometry.box.heightPx;
 	const row = rows[index]!;
 	const last = rows[Math.min(index + (geometry.mergeRows ?? 1) - 1, rows.length - 1)] ?? row;
 	return last.yPx + last.heightPx - row.yPx;
@@ -100,7 +101,7 @@ export function nestedTurnedCells(
 			const geometry = row?.geometry?.[cellIndex];
 			const first = rotated.cell.paragraphs[0];
 			if (!row || !geometry || !first || (starts && !starts.has(first.id))) continue;
-			const heightPx = row.heightPx;
+			const heightPx = geometry.box?.heightPx ?? row.heightPx;
 			const turn = (cellHeightPx: number): LayoutTurnedText => {
 				const turned = turnCellText(rotated, geometry.widthPx, cellHeightPx, measurer, note);
 				refits.set(turned, turn);
@@ -110,7 +111,7 @@ export function nestedTurnedCells(
 				kind: 'paragraph',
 				blockId: first.id,
 				xPx: xPx + geometry.xPx,
-				yPx: yPx + row.yPx,
+				yPx: yPx + row.yPx + (geometry.box?.topPx ?? 0),
 				widthPx: geometry.widthPx,
 				heightPx,
 				nested: true,
@@ -139,7 +140,9 @@ export function placeRotatedTableCells(
 				measurer,
 				note,
 			);
-			geometry.textRotation = turned.rotation;
+			geometry.textRotation = geometry.box
+				? { ...turned.rotation, yPx: turned.rotation.yPx + geometry.box.topPx }
+				: turned.rotation;
 			row.cells[cellIndex] = turned.boxes;
 		}
 	}

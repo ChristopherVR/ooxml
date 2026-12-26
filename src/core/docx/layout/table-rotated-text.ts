@@ -56,7 +56,9 @@ export function layOutRotatedCellText(
 			if (!rotation || !geometry || !turnsInFragment(cell, source, hidesContinuations)) continue;
 			const lastIndex = Math.min(rowIndex + (cell.rowSpan ?? 1) - 1, rows.length - 1);
 			const last = rows[lastIndex] ?? row;
-			const height = last.yPx + last.heightPx - row.yPx;
+			const height = geometry.box
+				? geometry.box.heightPx - reservedBorderPx(geometry.borders?.bottom)
+				: last.yPx + last.heightPx - row.yPx;
 			const top = (cell.padding?.top ?? 0) + reservedBorderPx(geometry.borders?.top);
 			const bottom = cell.padding?.bottom ?? 0;
 			const left = geometry.borders?.left?.widthPx ?? 0;
@@ -93,7 +95,13 @@ export function layOutRotatedCellText(
 			row.cells[cellIndex] = offset
 				? content.boxes.map((box) => ({ ...box, yPx: box.yPx + offset }))
 				: content.boxes;
-			geometry.textFrame = { xPx: left, yPx: top, widthPx, heightPx, rotation };
+			geometry.textFrame = {
+				xPx: left,
+				yPx: top + (geometry.box?.topPx ?? 0),
+				widthPx,
+				heightPx,
+				rotation,
+			};
 		}
 	}
 }

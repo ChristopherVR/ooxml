@@ -80,6 +80,7 @@ export function insertTable(
 			borders: JSON.stringify(DEFAULT_TABLE_BORDERS),
 			starterGrid: true,
 			tablePropertiesKnown: true,
+			cellSpacing: 'none',
 			tableLook: DEFAULT_TABLE_LOOK,
 		},
 		Array.from({ length: rowCount }, () =>

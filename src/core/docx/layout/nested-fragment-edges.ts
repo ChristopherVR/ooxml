@@ -13,6 +13,7 @@ export function nestedFragmentEdges(table: LayoutTable) {
 		!Number.isFinite(table.widthPx) ||
 		table.widthPx <= 0 ||
 		table.rows.length < 2 ||
+		table.cellSpacing ||
 		!nestedFrameProfile(table, table.widthPx) ||
 		table.rows.some(
 			(row) =>

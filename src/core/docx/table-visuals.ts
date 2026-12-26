@@ -30,6 +30,8 @@ export interface CellPlacement {
 	lastColumn: number;
 	rowCount: number;
 	columnCount: number;
+	/** The row has cell spacing: the table's outer borders are not the cell's, on any side. */
+	separate?: true;
 }
 
 /**
@@ -79,11 +81,12 @@ export function resolveCellVisuals(
 		...(styled.margins ? { styleMargins: styled.margins } : {}),
 	};
 	if (!hasBorderInfo) return { ...styleCell, ...(shadingFill ? { shadingFill } : {}) };
+	const outer = !placement.separate;
 	const boundary: Record<Side, boolean> = {
-		top: placement.row === 0,
-		bottom: placement.lastRow === placement.rowCount - 1,
-		left: placement.column === 0,
-		right: placement.lastColumn === placement.columnCount - 1,
+		top: outer && placement.row === 0,
+		bottom: outer && placement.lastRow === placement.rowCount - 1,
+		left: outer && placement.column === 0,
+		right: outer && placement.lastColumn === placement.columnCount - 1,
 	};
 	const borders = {} as Record<Side, TableBorderSide>;
 	for (const side of ['top', 'bottom', 'left', 'right'] as const) {

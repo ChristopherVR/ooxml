@@ -43,6 +43,7 @@ export const ROW_VALUES: Readers = {
 		layout: LAYOUT,
 		indentTwips: integer,
 		...each(['borders', 'cellMargins'], structure),
+		cellSpacing: attributes,
 	}),
 	heightRule: oneOf('atLeast', 'exact'),
 };

@@ -4,7 +4,7 @@ import { isWidthFraction, widthFraction } from './table-width';
 /** The text column `fixedTableGrid` assumes for a percentage table width (Letter, 1in margins). */
 export const NOMINAL_TEXT_COLUMN_TWIPS = 9360;
 /** Word's half outer strokes (0.5 pt rules) inside a percentage table width, in twips. */
-const OUTER_STROKES_TWIPS = 8;
+export const OUTER_STROKES_TWIPS = 8;
 const DEFAULT_SIDE_MARGIN_TWIPS = 108;
 
 type Source = Pick<

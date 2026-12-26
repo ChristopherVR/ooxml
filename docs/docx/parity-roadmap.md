@@ -92,8 +92,9 @@ are cached on insertion. See `table-tabs.spec.ts`,
 
 Print Layout and PDF use Word's AutoFit rules for explicit twip widths on leading and
 trailing gaps in ordinary rows. A left-aligned automatic table in compatibility mode 15
-can use the extra room from a negative indent. Percentage and implicit gap widths,
-cell spacing and conflicting merged-cell widths still need work.
+can use the extra room from a negative indent. Percentage and implicit gap widths
+and conflicting merged-cell widths still need work. Cell spacing (`w:tblCellSpacing`) is sized
+and drawn as Word saves and exports it, and Table Properties sets it.
 
 Toolbar/context-menu clipboard commands retain
 supported HTML formatting and tables in the body and stories (`formatted-clipboard.spec.ts`);

@@ -9,6 +9,7 @@ export { ligatureCss } from './ligatures';
 export * from './text-breaks';
 export * from './input';
 export * from './result';
+export * from './spaced-row-paint';
 export * from './page-fields';
 export { printBlockPages } from './print-block-pages';
 export { fieldPageLookup } from './page-references';

@@ -72,7 +72,10 @@ export interface TableRowProperties {
 	tableOverrides?: Pick<
 		import('./model').Table,
 		'layout' | 'indentTwips' | 'borders' | 'cellMargins'
-	>;
+	> & {
+		/** The attributes of the exceptions' `w:tblCellSpacing` (see cell-spacing.ts). */
+		cellSpacing?: Record<string, string>;
+	};
 	/** The `w:sdt` around this row: saving patches what changed, and wraps or unwraps the row. */
 	contentControl?: import('./content-control-model').ContentControl;
 	/** The row-level controls around `contentControl` (a repeating section around its item). */
@@ -218,6 +221,8 @@ export interface TableStyleDefinition extends StyleMetadata {
 	/** `w:tblStyleRowBandSize` / `w:tblStyleColBandSize`: rows and columns per band. */
 	rowBandSize?: number;
 	colBandSize?: number;
+	/** `w:tblCellSpacing` of the style's `w:tblPr` and `w:trPr`. */
+	cellSpacing?: import('./cell-spacing').StyleCellSpacing;
 	/** The style's own `w:tcPr`. */
 	cellFormatting?: TableStyleCellFormatting;
 	conditional: Partial<Record<TableConditionalRegion, TableStyleConditionalFormatting>>;

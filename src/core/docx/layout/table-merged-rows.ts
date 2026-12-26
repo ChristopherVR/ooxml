@@ -1,6 +1,10 @@
 import type { LayoutTableRow } from './input';
 import type { RowLayout } from './table-layout';
 import type { LayoutTableRowBox } from './result';
+import { spacedClosingPx } from './table-cell-spacing';
+
+const insetBelow = (row: RowLayout | undefined) =>
+	row?.spacing ? spacedClosingPx(row.spacing) : 0;
 
 /**
  * Heights of rows that a vertical merge spans. Word sizes every row from its own cells, then lets
@@ -42,10 +46,20 @@ export class MergedRowPlan {
 			if (span < 2) return;
 			const count = Math.min(span, covered.length);
 			// The merged cell has no bottom edge of its own: the last spanned row's border closes it.
+			const spaced = natural[0]?.spacing;
 			const need =
 				(natural[0]?.geometry[cell]?.contentHeightPx ?? 0) +
-				(natural[count - 1]?.borderBottomPx ?? 0);
-			const have = heights.slice(0, count).reduce((sum, h) => sum + h, 0);
+				(spaced
+					? insetBelow(natural[count - 1]) - insetBelow(natural[0])
+					: (natural[count - 1]?.borderBottomPx ?? 0));
+			// Rows with cell spacing overlap by the table's borders, which each was laid out with.
+			const have = heights
+				.slice(0, count)
+				.reduce(
+					(sum, h, at) =>
+						sum + h - (spaced && at + 1 < count ? (natural[at]!.borderBottomPx ?? 0) : 0),
+					0,
+				);
 			if (need > have) {
 				heights[count - 1] = (heights[count - 1] ?? 0) + need - have;
 			}
@@ -53,7 +67,10 @@ export class MergedRowPlan {
 		covered.forEach((row, at) => {
 			const grown = heights[at]! - natural[at]!.heightPx;
 			if (grown > 1e-6 && row.heightRule !== 'exact')
-				this.minimum.set(row, heights[at]! - (natural[at]!.borderBottomPx ?? 0));
+				this.minimum.set(
+					row,
+					heights[at]! - (natural[at]!.spacing ? 0 : (natural[at]!.borderBottomPx ?? 0)),
+				);
 		});
 	}
 }

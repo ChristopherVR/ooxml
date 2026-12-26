@@ -325,6 +325,10 @@ export const schema = new Schema({
 				styleAlignment: { default: null },
 				styleIndentTwips: { default: null },
 				layoutGrid: { default: null },
+				/** The table's own `w:tblCellSpacing` (see `cellSpacingAttribute`); null in a document of an older editor. */
+				cellSpacing: { default: null },
+				/** The cell spacing in effect with what shows between the cells: display only. */
+				cellSpacingView: { default: null },
 				borders: { default: null },
 				/** Default cell margins (`w:tblCellMar`) as JSON. */
 				cellMargins: { default: null },
@@ -346,7 +350,7 @@ export const schema = new Schema({
 				 */
 				copiedFrom: { default: null },
 			},
-			parseDOM: [{ tag: 'table' }],
+			parseDOM: [{ tag: 'table', attrs: { cellSpacing: 'none' } }],
 			toDOM: (node) => {
 				// Columns come from the table grid, as in Word and Print Layout, not from cell widths.
 				let columns = 0;

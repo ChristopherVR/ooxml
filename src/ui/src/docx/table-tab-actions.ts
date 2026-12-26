@@ -165,7 +165,16 @@ export function runTableTabAction(
 				action.key === 'distributeColumns' ||
 				(action.key === 'size' && action.dimension === 'width')
 			) {
-				apply(tools.resizeTableColumns(table, minimumColumn, maximumColumn, width, value));
+				apply(
+					tools.resizeTableColumns(
+						table,
+						minimumColumn,
+						maximumColumn,
+						width,
+						value,
+						core.model.tableStyles,
+					),
+				);
 			} else {
 				const tableDOM = view.nodeDOM(pos);
 				const rows = tableDOM instanceof HTMLTableElement ? tableDOM.rows : null;
@@ -245,6 +254,8 @@ function distributeMerged(
 					whole ? 0 : rect.firstCol,
 					whole ? last : rect.lastCol,
 					twipsFromPixels(core.contentWidth()),
+					undefined,
+					core.model.tableStyles,
 				);
 			}
 			const tableDOM = pos === undefined ? null : view.nodeDOM(pos);

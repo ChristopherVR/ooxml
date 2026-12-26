@@ -1,5 +1,6 @@
 import { reservedBorderPx } from './border-reserve';
 import type { LayoutBorder, LayoutTable } from './input';
+import { spacedFrameProfile } from './table-cell-spacing';
 export interface NestedFrameProfile {
 	leftPx: number;
 	rightPx: number;
@@ -46,6 +47,7 @@ export function nestedFrameProfile(
 	/** Body tables only: vertical merges are measured to keep the model. */
 	merges = false,
 ): NestedFrameProfile | undefined {
+	if (table.cellSpacing) return spacedFrameProfile(table);
 	const sides = table.rows.flatMap((row, rowIndex) =>
 		row.cells.flatMap((cell, column) =>
 			(['top', 'right', 'bottom', 'left'] as const)

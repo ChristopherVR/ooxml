@@ -1,6 +1,6 @@
 import { percentFixedGrid } from './fixed-grid-percent';
-import type { Table } from './model';
-import { twips } from './units';
+import { spacedFixedGrid, type FixedGridTable } from './fixed-grid-spacing';
+import { twips, type Twips } from './units';
 
 /**
  * The column widths (twips) Word lays a fixed-layout table out with. Word rebuilds the grid from
@@ -11,14 +11,15 @@ import { twips } from './units';
  * widths follow `percentFixedGrid`, and `textColumnTwips` sizes a percentage table width.
  */
 export function fixedTableGrid(
-	table: Pick<
-		Table,
-		'grid' | 'layout' | 'widthTwips' | 'widthPercent' | 'rows' | 'rowProperties' | 'cellMargins'
-	>,
+	table: FixedGridTable,
 	textColumnTwips?: number,
-) {
+	/** The first row's cell spacing: what the widths of the cells leave around them. */
+	spacingTwips?: number,
+): Twips[] | undefined {
 	const grid = table.grid;
 	if (!grid?.length || table.layout !== 'fixed') return grid;
+	if (spacingTwips)
+		return spacedFixedGrid(table, grid, spacingTwips, textColumnTwips, fixedTableGrid);
 	if (table.widthTwips || table.widthPercent !== undefined) {
 		const percent = percentFixedGrid(table, [], textColumnTwips);
 		return percent ? percent.map(twips) : grid;

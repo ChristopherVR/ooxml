@@ -1,0 +1,173 @@
+// Rows with cell spacing (`w:tblCellSpacing`), measured in Word 16 (__fixtures__/table-cell-spacing).
+// Nothing collapses: each cell is a box of its own with its borders inside it, and the table's
+// outer borders go around them all, one gap away. With a spacing of `s` the gap is `2 s`: between
+// cells, between rows and next to the table's borders. On every page the table's top border starts
+// the fragment and its bottom border ends it; only the table's own first and last row keep the
+// whole gap there, any other row half of it.
+import { reservedBorderPx } from './border-reserve';
+import type { LayoutRowSpacing, LayoutTable, LayoutTableRow } from './input';
+import type { TextMeasurer } from './measure';
+import type { DrawingSizePage } from './float-relative-size';
+import type { NestedFrameProfile } from './nested-frame-profile';
+import type { LayoutParagraphBox } from './result';
+import { layoutRow, type RowLayout } from './table-layout';
+import type { TokenPosition } from './text-breaks';
+
+/** The space of a laid-out row around its cells' content, all in pixels. */
+export interface RowSpacingLayout {
+	source: LayoutRowSpacing;
+	/** The table's top and bottom border, which a row next to another spaced one gives up. */
+	outlineTopPx: number;
+	outlineBottomPx: number;
+	/** From the row's edge, with that border, to its cells' boxes. */
+	abovePx: number;
+	belowPx: number;
+	/** The row's widest cell borders: the content of every cell lies between them. */
+	borderTopPx: number;
+	borderBottomPx: number;
+	/** The row's outer edges, where the table's side borders are centred. */
+	leftPx: number;
+	rightPx: number;
+}
+
+const widest = (row: LayoutTableRow, side: 'top' | 'bottom') =>
+	Math.max(
+		0,
+		...row.cells.map((cell) => reservedBorderPx(cell.borders?.[side] ?? cell.mergeEdges?.[side])),
+	);
+
+/** Room from the row's edge to the first cell's content, before the cell's own margin. */
+export function spacedTextInset(row: LayoutTableRow | undefined): number | undefined {
+	return row?.cellSpacing && 2 * row.cellSpacing.px + (row.cells[0]?.borders?.left?.widthPx ?? 0);
+}
+
+/** The outer cells' strokes, half of which a table keeps outside its grid as without spacing. */
+export function spacedFrameProfile(table: LayoutTable): NestedFrameProfile {
+	const cells = table.rows[0]?.cells;
+	return {
+		leftPx: cells?.[0]?.borders?.left?.widthPx ?? 0,
+		rightPx: cells?.at(-1)?.borders?.right?.widthPx ?? 0,
+		bottomPx: table.rows.at(-1)?.cellSpacing
+			? 0
+			: Math.max(
+					0,
+					...(table.rows.at(-1)?.cells ?? []).map((cell) => reservedBorderPx(cell.borders?.bottom)),
+				),
+	};
+}
+
+/**
+ * Lays out a row with cell spacing. Its height covers the space around the cells and both outer
+ * borders of the table; `borderBottomPx` is what it shares with the row below, as for other rows.
+ */
+export function layoutSpacedRow(
+	row: LayoutTableRow & { cellSpacing: LayoutRowSpacing },
+	width: number,
+	measurer: TextMeasurer,
+	note: (message: string) => void,
+	remaining?: LayoutParagraphBox[][],
+	startTokens?: ReadonlyMap<string, TokenPosition>,
+	physicalFragments?: boolean,
+	drawingSizePage?: DrawingSizePage,
+): RowLayout {
+	const source = row.cellSpacing;
+	const { px, outline } = source;
+	const outlineTopPx = source.afterPlain ? 0 : reservedBorderPx(outline?.top);
+	const outlineBottomPx = reservedBorderPx(outline?.bottom);
+	const abovePx = outlineTopPx + px * (source.first ? 2 : 1);
+	const belowPx = outlineBottomPx + px * (source.last ? 2 : 1);
+	// Where the outer cells have no border of their own, Word still keeps the table's width free.
+	const borderTopPx = widest(row, 'top') || (source.first ? outlineTopPx : 0);
+	const borderBottomPx = widest(row, 'bottom') || (source.last ? outlineBottomPx : 0);
+	const count = row.cells.length || 1;
+	let columnX = 0;
+	let edges: [number, number] | undefined;
+	const inner: LayoutTableRow = {
+		...row,
+		// An exact height starts at the table's top border in the first row, below it in the others.
+		...(row.heightRule === 'exact' && row.heightPx && !source.first
+			? { heightPx: row.heightPx + outlineTopPx }
+			: {}),
+		cells: row.cells.map((cell, index) => {
+			const x = cell.xPx ?? columnX;
+			const span = cell.widthPx ?? width / count;
+			columnX = x + span;
+			edges = [edges?.[0] ?? x, columnX];
+			const left = px * (index === 0 ? 2 : 1);
+			const right = px * (index === count - 1 ? 2 : 1);
+			const { borders, mergeEdges: _edges, ...kept } = cell;
+			return {
+				...kept,
+				xPx: x + source.edgeInsetPx + left,
+				widthPx: Math.max(1, span - left - right),
+				padding: {
+					top: (cell.padding?.top ?? 0) + borderTopPx + abovePx,
+					bottom: (cell.padding?.bottom ?? 0) + borderBottomPx + belowPx,
+					left: (cell.padding?.left ?? 0) + (borders?.left?.widthPx ?? 0),
+					right: (cell.padding?.right ?? 0) + (borders?.right?.widthPx ?? 0),
+				},
+			};
+		}),
+	};
+	const layout = layoutRow(
+		inner,
+		width,
+		measurer,
+		note,
+		remaining,
+		startTokens,
+		false,
+		undefined,
+		physicalFragments,
+		drawingSizePage,
+	);
+	const outside = borderBottomPx + belowPx;
+	const exactPx = inner.heightRule === 'exact' ? inner.heightPx : undefined;
+	layout.geometry.forEach((geometry, index) => {
+		const { borders, mergeEdges, padding } = row.cells[index]!;
+		if (borders) geometry.borders = borders;
+		if (mergeEdges) geometry.mergeEdges = mergeEdges;
+		// The side borders are part of the cell's insets.
+		geometry.borderInsetsReserved = true;
+		if (exactPx === undefined) geometry.alignmentHeightPx = layout.heightPx;
+		else if (geometry.alignmentHeightPx !== undefined)
+			geometry.alignmentHeightPx =
+				exactPx +
+				outside +
+				(geometry.contentHeightPx - outside > exactPx ? (padding?.bottom ?? 0) : 0);
+	});
+	// Turned text is placed in the cell's box once the row's fragment is known.
+	for (const [index, rotated] of layout.rotatedCells ?? []) {
+		const { padding, borders } = row.cells[index]!;
+		rotated.padding = {
+			top: (padding?.top ?? 0) + reservedBorderPx(borders?.top),
+			bottom: (padding?.bottom ?? 0) + reservedBorderPx(borders?.bottom),
+			left: rotated.padding.left,
+			right: rotated.padding.right,
+		};
+	}
+	return {
+		...layout,
+		borderBottomPx: outlineBottomPx + (source.joinsNext ? outlineTopPx : 0),
+		spacing: {
+			source,
+			outlineTopPx,
+			outlineBottomPx,
+			abovePx,
+			belowPx,
+			borderTopPx,
+			borderBottomPx,
+			leftPx: (edges?.[0] ?? 0) + source.edgeInsetPx,
+			rightPx: (edges?.[1] ?? 0) + source.edgeInsetPx,
+		},
+	};
+}
+
+/** Room below the last line of a merged cell that a fragment closes in this row. */
+export const spacedClosingPx = ({ belowPx, borderBottomPx }: RowSpacingLayout): number =>
+	belowPx + borderBottomPx;
+
+/** The room a line of a nested spaced table keeps above and below itself at a page cut. */
+export function spacedLineInsets(spacing: RowSpacingLayout): { top: number; bottom: number } {
+	return { top: spacing.abovePx + spacing.borderTopPx, bottom: spacedClosingPx(spacing) };
+}

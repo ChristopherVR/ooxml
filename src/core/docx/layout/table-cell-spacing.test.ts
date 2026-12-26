@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+import { spacingAdditions, tableCellSpacing } from '../cell-spacing';
+import {
+	drawnPages,
+	firstTableBox,
+	layOutCase,
+	pageDifferences,
+	wordTableCases,
+	type WordTableCase,
+} from '../test-support/word-tables';
+
+const cases = wordTableCases(
+	new URL('../__fixtures__/table-cell-spacing/word-tables.json', import.meta.url),
+);
+const named = Object.entries(cases);
+
+/** Where each cell of the first row starts in Word: its column, then the space before its box. */
+function boxStarts(grid: readonly number[], spacing: number): number[] {
+	let edge = 0;
+	return grid.map((width, column) => {
+		const start = edge + spacing * (column ? 1 : 2);
+		edge += width;
+		return start;
+	});
+}
+
+describe('columns of tables with cell spacing against the grids Word saved', () => {
+	// A first row with merged cells says nothing about each column.
+	const plainFirstRow = named.filter(
+		([, { body }]) => !/^.*?<\/w:tr>/s.exec(body)?.[0].includes('gridSpan'),
+	);
+
+	it.each(plainFirstRow)('%s', async (_name, entry) => {
+		const { model, table, layout } = await layOutCase(entry);
+		const spacing = tableCellSpacing(table, model.tableStyles)?.[0] ?? 0;
+		const [row] = firstTableBox(layout).rows;
+		const starts = row!.geometry!.map((cell) => (cell.xPx - (row!.frame?.xPx ?? 0)) * 15);
+		const wanted = boxStarts(entry.grid, spacing);
+		// An automatic table that fills the page is 3 twips narrower here than in Word.
+		for (const [column, start] of starts.entries())
+			expect(Math.abs(start - wanted[column]!), `column ${column}`).toBeLessThanOrEqual(3);
+	});
+
+	it('leaves each cell its box and the space around it', async () => {
+		const { layout } = await layOutCase(cases['auto-a1-120']!);
+		const [row] = firstTableBox(layout).rows;
+		const boxes = row!.geometry!.map((cell) => Math.round(cell.widthPx * 15));
+		expect(boxes.map((width, column) => width + spacingAdditions(3, 120)[column]!)).toEqual(
+			cases['auto-a1-120']!.grid,
+		);
+	});
+});
+
+describe('tables with cell spacing drawn as in Word', () => {
+	const drawn = named.filter(
+		(entry): entry is [string, WordTableCase & Required<Pick<WordTableCase, 'pages'>>] =>
+			entry[1].pages !== undefined,
+	);
+
+	it.each(drawn)('%s', async (name, entry) => {
+		const { layout } = await layOutCase(entry);
+		const pages = drawnPages(layout);
+		expect(pages).toHaveLength(entry.pages.length);
+		const thick = entry.body.includes('w:sz="24" w:space="0" w:color="FF0000"');
+		for (const [index, page] of entry.pages.entries()) {
+			const texts = page.texts.filter(([text]) => text !== 'before' && text !== 'after');
+			let differences = pageDifferences({ ...page, texts }, pages[index]!, thick ? 3 : 0.5);
+			// Rows without spacing are drawn by their own painters, and Word leaves a part of a thick
+			// right border out of the lines of its PDF.
+			if (name === 'rowonly1' || thick)
+				differences = differences.filter((line) => !line.startsWith('line'));
+			expect(differences).toEqual([]);
+		}
+	});
+});
+
+describe('rows with cell spacing', () => {
+	it('starts and ends every part of a table on two pages with the table borders', async () => {
+		const { layout } = await layOutCase(cases.split!);
+		const tables = layout.pages.map((page) =>
+			page.columns[0]!.blocks.find((block) => block.kind === 'table'),
+		);
+		expect(tables).toHaveLength(2);
+		for (const table of tables) {
+			if (table?.kind !== 'table') throw new Error('expected a table on each page');
+			expect(table.rows[0]!.frame!.borders.top).toBeDefined();
+			expect(table.rows.at(-1)!.frame!.borders.bottom).toBeDefined();
+			for (const row of table.rows.slice(0, -1)) expect(row.frame!.borders.bottom).toBeUndefined();
+			// The header row is repeated.
+			expect(table.rows[0]!.cells[0]![0]!.lines[0]!.fragments[0]!.text).toBe('h0');
+		}
+	});
+
+	it('gives a vertically merged cell the gap between its rows', async () => {
+		const { layout } = await layOutCase(cases.vmerge!);
+		const [first, second] = firstTableBox(layout).rows;
+		const merged = first!.geometry![0]!.box!;
+		const beside = first!.geometry![1]!.box!;
+		const below = second!.geometry!.at(-1)!.box!;
+		expect(merged.topPx + merged.heightPx).toBeCloseTo(
+			second!.yPx - first!.yPx + below.topPx + below.heightPx,
+			3,
+		);
+		expect(merged.heightPx).toBeGreaterThan(beside.heightPx + below.heightPx);
+	});
+
+	it('gives rows of a table without cell spacing neither a frame nor boxes', async () => {
+		const { layout } = await layOutCase(cases.plain!);
+		for (const row of firstTableBox(layout).rows) {
+			expect(row.frame).toBeUndefined();
+			for (const cell of row.geometry!) expect(cell.box).toBeUndefined();
+		}
+	});
+
+	it.each(['sty-nil', 'auto-ty-nil', 'auto-ty-pct'])('%s has no cell spacing', async (name) => {
+		const { layout } = await layOutCase(cases[name]!);
+		expect(firstTableBox(layout).rows[0]!.frame).toBeUndefined();
+	});
+});

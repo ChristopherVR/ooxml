@@ -19,7 +19,13 @@ import type {
 	TableStyleCatalog,
 } from 'ooxml-core/docx';
 import { schema } from './schema';
-import { parseBordersJson, tableCellViews, tableGrid, tableViewAttrs } from 'ooxml-core/docx/ui';
+import {
+	parseBordersJson,
+	tableCellViews,
+	tableGrid,
+	tableViewAttrs,
+	writtenCellSpacing,
+} from 'ooxml-core/docx/ui';
 import {
 	carryMergeBorders,
 	convertRestructuredTable,
@@ -119,7 +125,7 @@ export function tableNode(
 				(nested && block.structureEditable !== false && Boolean(layout)),
 			grid: block.grid ? JSON.stringify(block.grid) : null,
 			layout: block.layout ?? null,
-			...tableViewAttrs(block, tableStyles),
+			...tableViewAttrs(block, tableStyles, theme),
 			inheritedCellMargins: JSON.stringify(
 				resolveTableCellMargins(block.style ? { style: block.style } : {}, tableStyles),
 			),
@@ -161,7 +167,19 @@ export function tablePropertiesFromNode(node: ProseMirrorNode, prior?: Table): P
 		...(widthTwips != null && { widthTwips }),
 		...(widthPercent != null && { widthPercent }),
 		...(borders && { borders: borders as NonNullable<Table['borders']> }),
+		...cellSpacingFromNode(node, prior),
 	};
+}
+
+/** The written properties of a table whose cell spacing the editor changed. */
+function cellSpacingFromNode(
+	node: ProseMirrorNode,
+	prior: Table | undefined,
+): Pick<Table, 'writtenProperties'> {
+	const written = writtenCellSpacing(prior?.writtenProperties, node.attrs.cellSpacing);
+	return written === prior?.writtenProperties
+		? {}
+		: ({ writtenProperties: written } as Pick<Table, 'writtenProperties'>);
 }
 
 /**
@@ -358,6 +376,6 @@ export function convertStructuredTable(
 		heldControl,
 	);
 	delete updated.contentControl;
-	Object.assign(updated, tableControl(node, prior));
+	Object.assign(updated, tableControl(node, prior), cellSpacingFromNode(node, prior));
 	return updated;
 }

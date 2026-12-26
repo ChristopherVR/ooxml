@@ -2,10 +2,11 @@
 // Pure editing operations for table-level properties (`w:tblW`, `w:jc`, `w:tblInd`,
 // `w:tblBorders`, `w:tblStyle`, `w:tblLook`, and `w:tblGrid` / `w:gridCol` widths).
 import type { Table } from './model';
-import type { TableBorders, TableBorderSide, TableLook } from './table-model';
+import type { TableBorders, TableBorderSide, TableLook, TableStyleCatalog } from './table-model';
 import { tableColumnCount } from './table-defaults';
 import { spanOf, tableGrid } from './table-grid';
 import { isWidthFraction } from './table-width';
+import { tableCellSpacing } from './cell-spacing';
 import { signedTwips, twips, type Twips } from './units';
 
 /** Preferred table width specification (`w:tblW`). For `pct`, `value` is a positive fraction (e.g. `0.5` for 50%). */
@@ -157,6 +158,7 @@ export function setTableGridWidths(
 	table: Table,
 	widths: readonly number[],
 	edited = { first: 0, last: widths.length - 1 },
+	styles?: TableStyleCatalog,
 ): Table {
 	const expectedColumns = tableGrid(table)?.columns ?? tableColumnCount(table);
 	if (!widths.length || widths.length !== expectedColumns)
@@ -170,6 +172,8 @@ export function setTableGridWidths(
 	});
 	const next = structuredClone(table);
 	next.grid = normalized;
+	// A column also holds the first row's cell spacing: a cell is as wide as its own box.
+	const space = tableCellSpacing(table, styles)?.[0] ?? 0;
 	for (const row of next.rows) {
 		let col = 0;
 		for (const cell of row) {
@@ -177,7 +181,8 @@ export function setTableGridWidths(
 			if (col <= edited.last && end > edited.first) {
 				const sum = normalized.slice(col, end).reduce((total, w) => total + w, 0);
 				if (sum > 0) {
-					cell.widthTwips = twips(sum);
+					const outer = Number(col === 0) + Number(end === normalized.length);
+					cell.widthTwips = twips(Math.max(1, sum - space * (2 + outer)));
 					delete cell.widthPercent;
 				}
 			}

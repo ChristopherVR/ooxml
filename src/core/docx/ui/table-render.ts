@@ -1,4 +1,5 @@
 import { groupedBorderSides, type ParagraphBorderJoin } from '../paragraph-border-groups';
+import { cellBoxWidths, readCellSpacingView } from './cell-spacing-view';
 import { isPercentageShading, percentageShadingColor } from '../percentage-shading';
 // Visual rendering helpers for table/cell borders, shading and layout.
 // Direct margins, borders and shading are edited in the shared editor;
@@ -58,8 +59,18 @@ export function tableStyle(attrs: Record<string, unknown>): string {
 	const alignment = attrs.alignment ?? attrs.styleAlignment;
 	const indent = attrs.indentTwips ?? attrs.styleIndentTwips;
 	const margins = marginValues(attrs.cellMargins);
+	const spaced = readCellSpacingView(attrs.cellSpacingView);
 	const declarations = [
-		'border-collapse:collapse',
+		...(spaced
+			? [
+					`border-collapse:separate;border-spacing:${(2 * spaced.twips) / 15}px`,
+					cssHex(spaced.fill) && `background-color:${cssHex(spaced.fill)}`,
+					...(['top', 'right', 'bottom', 'left'] as const).map((side) => {
+						const line = cssBorderSide(spaced.borders?.[side]);
+						return line && `border-${side}:${line}`;
+					}),
+				]
+			: ['border-collapse:collapse']),
 		twipsPx(attrs.widthTwips) && `width:${twipsPx(attrs.widthTwips)}`,
 		typeof attrs.widthPercent === 'number' &&
 			Number.isFinite(attrs.widthPercent) &&
@@ -91,7 +102,8 @@ export function tableStyle(attrs: Record<string, unknown>): string {
  * The table grid's column widths in CSS pixels (`w:tblGrid`, as JSON in `attrs.grid`), when it
  * has one positive width per column. Word sizes columns from the grid; a cell's own preferred
  * width (`w:tcW`) can be stale (some generators write the table width on every cell), so a view
- * that set columns from the cells could draw the table wider than the page.
+ * that set columns from the cells could draw the table wider than the page. With cell spacing the
+ * grid also holds the space around the cells, which the columns of a CSS table leave out.
  */
 export function tableGridColumns(
 	attrs: Record<string, unknown>,
@@ -111,7 +123,7 @@ export function tableGridColumns(
 		!grid.every((width) => Number.isFinite(width) && width > 0)
 	)
 		return null;
-	return grid.map((width: number) => width / 15);
+	return cellBoxWidths(grid, readCellSpacingView(attrs.cellSpacingView)).map((width) => width / 15);
 }
 
 /** Word's default cell margins: none above/below, 0.075" (108 twips) left and right. */
