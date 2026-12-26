@@ -27,6 +27,7 @@ import { FIELD_RESULT_REPAIR_META } from './field-guard';
 import { CONTROL_EDIT_META } from './content-control-commands';
 import { ReplayMap, replayedSelection } from './track-changes-selection';
 import { changesControl, replayControlSteps, type ControlStep } from './track-control-changes';
+import { UNRECORDED_META } from './unrecorded-meta';
 
 /** Text removed by the latest tracked cut, so pasting it back records a move. */
 interface TrackState {
@@ -51,11 +52,7 @@ export const REMOTE_TRANSACTION_META = 'dve-remote';
  */
 export const DERIVED_TRANSACTION_META = 'dve-derived';
 
-/**
- * An edit Word makes without a revision while changes are tracked (a repeating section item added
- * or deleted). Unlike a replay it is still held to the document's protection.
- */
-export const UNRECORDED_META = 'dve-unrecorded';
+export { UNRECORDED_META };
 const unrecorded = (tr: Transaction): boolean =>
 	Boolean(
 		((tr.getMeta('appendedTransaction') as Transaction | undefined) ?? tr).getMeta(UNRECORDED_META),

@@ -5,7 +5,9 @@
 import type { Node } from 'prosemirror-model';
 import { Plugin, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { parseJson } from '../ui/parse-json';
 import { RESTRUCTURE_TABLE_META, SHARED_TABLE_META } from '../ui/table-structure-guard';
+import { UNRECORDED_META } from '../ui/unrecorded-meta';
 
 /** What stands for a cell whatever is typed in it. */
 const keyOf = (cell: Node): string =>
@@ -51,21 +53,19 @@ export class SharedTables {
 				return null;
 			},
 			view: (view) => {
-				let waiting = false;
-				settle = () => {
-					if (waiting) return;
-					waiting = true;
+				settle = () =>
 					// Not within the change of somebody else, which goes to nobody.
 					queueMicrotask(() => {
-						waiting = false;
 						if (view.isDestroyed || !canWrite()) return;
 						const tr = this.settled(view.state.tr, newId(view));
 						if (tr.docChanged)
 							view.dispatch(
-								tr.setMeta(RESTRUCTURE_TABLE_META, true).setMeta('addToHistory', false),
+								tr
+									.setMeta(RESTRUCTURE_TABLE_META, true)
+									.setMeta(UNRECORDED_META, true)
+									.setMeta('addToHistory', false),
 							);
 					});
-				};
 				settle();
 				return { destroy: () => (settle = undefined) };
 			},
@@ -113,12 +113,9 @@ export class SharedTables {
 		const rows = rowsOf(node);
 		const isOwn = (row: Row) => row.cells.some(({ key }) => known.own.has(key));
 		const count = (row: Row) => row.cells.filter(({ key }) => known.columns.has(key)).length;
-		const model = rows
+		const [model] = rows
 			.filter((row) => !isOwn(row) && count(row))
-			.reduce<Row | undefined>(
-				(best, row) => (best && count(best) >= count(row) ? best : row),
-				undefined,
-			);
+			.sort((a, b) => count(b) - count(a));
 		if (!model) return;
 		const seen = JSON.stringify([
 			rows.map((row) => isOwn(row) && row.cells.length),
@@ -133,13 +130,10 @@ export class SharedTables {
 				continue;
 			for (const { index, like, column } of changes.reverse()) {
 				// Whatever changed so far is behind the start of this table.
-				const now = tr.doc.nodeAt(pos)!;
-				let at = pos + 2;
-				for (let before = 0; before < row.index; before++) at += now.child(before).nodeSize;
-				const line = now.child(row.index);
-				for (let before = 0; before < index; before++) at += line.child(before).nodeSize;
+				const start = tr.doc.resolve(pos + 1).posAtIndex(row.index);
+				const at = tr.doc.resolve(start + 1).posAtIndex(index);
 				if (!like) {
-					tr.delete(at, at + line.child(index).nodeSize);
+					tr.delete(at, at + row.cells[index]!.cell.nodeSize);
 					continue;
 				}
 				const key = newId();
@@ -227,7 +221,7 @@ function blankLike(cell: Node, id: string): Node {
 /** Two people who change the columns of a table at once each say how wide all of them are. */
 function settleGrid(tr: Transaction, pos: number): void {
 	const table = tr.doc.nodeAt(pos);
-	if (!table || typeof table.attrs.grid !== 'string') return;
+	if (!table) return;
 	const plain = ({ attrs }: Node) => Number(attrs.colspan) === 1 && Number(attrs.rowspan) === 1;
 	const width = table.firstChild?.childCount ?? 0;
 	if (
@@ -235,18 +229,12 @@ function settleGrid(tr: Transaction, pos: number): void {
 		!table.children.every((row) => row.childCount === width && row.children.every(plain))
 	)
 		return;
-	let grid: unknown;
-	try {
-		grid = JSON.parse(table.attrs.grid);
-	} catch {
-		return;
-	}
+	const grid = parseJson(table.attrs.grid);
 	if (!Array.isArray(grid) || grid.length === width) return;
-	const known = grid.filter((item): item is number => Number.isSafeInteger(item) && item > 0);
-	const usual =
-		Math.round(known.reduce((sum, item) => sum + item, 0) / (known.length || 1)) || 1440;
-	const widths = table.firstChild!.children.map(({ attrs }) =>
-		Number.isSafeInteger(attrs.widthTwips) && attrs.widthTwips > 0 ? attrs.widthTwips : usual,
+	const isWidth = (item: unknown) => Number.isSafeInteger(item) && Number(item) > 0;
+	const usual: unknown = grid.find(isWidth) ?? 1440;
+	const widths = table.firstChild!.children.map(({ attrs }): unknown =>
+		isWidth(attrs.widthTwips) ? attrs.widthTwips : usual,
 	);
 	tr.setNodeAttribute(pos, 'grid', JSON.stringify(widths));
 }

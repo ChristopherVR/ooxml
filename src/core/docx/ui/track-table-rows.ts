@@ -3,11 +3,13 @@
 // marked inserted; a deleted row stays, with its row, paragraph marks and text marked deleted (a
 // row the same edit inserted earlier goes for good). An inserted column is one "Formatted Table"
 // change that rejecting leaves in place; other structure edits (deleting a column, merging and
-// splitting cells) are not tracked.
+// splitting cells) are not tracked. In a shared document rows and cells come and go one by one, and
+// are recorded the same.
 import { Fragment, type Node } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import { ReplaceStep, type Step } from 'prosemirror-transform';
 import type { Revision } from '../model';
+import { parseJson } from './parse-json';
 import {
 	tablePriorAttributes,
 	tablePropertyRevisionOf,
@@ -37,11 +39,8 @@ const disjoint = (row: Node, ids: ReadonlySet<string>) => {
 	return own.size > 0 && [...own].every((id) => !ids.has(id));
 };
 const gridLength = (table: Node) => {
-	try {
-		return (JSON.parse(String(table.attrs.grid ?? '[]')) as unknown[]).length;
-	} catch {
-		return 0;
-	}
+	const grid = parseJson(table.attrs.grid);
+	return Array.isArray(grid) ? grid.length : 0;
 };
 
 interface Marker {
@@ -53,55 +52,92 @@ interface Marker {
 /** `row` marked inserted or deleted: the row, its cells' paragraph marks and (deleted) text. */
 function markRow(row: Node, kind: RowKind, { author, date, nextId }: Marker): Node {
 	const revision = (): Revision => ({ id: nextId(), kind, author, date });
-	const schema = row.type.schema;
-	const deletion = schema.marks.deletion;
+	const { deletion } = row.type.schema.marks;
 	const markBlock = (node: Node): Node => {
-		if (node.type.name === 'paragraph') {
-			const content: Node[] = [];
-			node.forEach((child) => {
-				const already = child.marks.some((mark) => mark.type.name === 'deletion');
-				content.push(
-					kind === 'delete' && deletion && !already
-						? child.mark(deletion.create({ id: nextId(), author, date }).addToSet(child.marks))
-						: child,
-				);
-			});
-			const own = node.attrs.markRevision as Revision | null;
-			return node.type.create(
-				{ ...node.attrs, markRevision: own ?? revision() },
-				Fragment.fromArray(content),
-				node.marks,
-			);
-		}
-		if (node.type.name === 'tableCell') {
-			const content: Node[] = [];
-			node.forEach((child) => content.push(markBlock(child)));
-			return node.type.create(node.attrs, Fragment.fromArray(content), node.marks);
-		}
-		return node;
+		if (node.type.name === 'tableCell')
+			return node.type.create(node.attrs, node.children.map(markBlock), node.marks);
+		if (node.type.name !== 'paragraph') return node;
+		const content = node.children.map((child) =>
+			kind === 'delete' && deletion && !deletion.isInSet(child.marks)
+				? child.mark(deletion.create({ id: nextId(), author, date }).addToSet(child.marks))
+				: child,
+		);
+		const own = node.attrs.markRevision as Revision | null;
+		return node.type.create(
+			{ ...node.attrs, markRevision: own ?? revision() },
+			content,
+			node.marks,
+		);
 	};
-	const cells: Node[] = [];
-	row.forEach((cell) => cells.push(markBlock(cell)));
-	const properties = { ...((row.attrs.properties as Record<string, unknown> | null) ?? {}) };
-	properties.revision = revision();
-	return row.type.create({ ...row.attrs, properties }, Fragment.fromArray(cells), row.marks);
+	const cells = row.children.map(markBlock);
+	const properties = { ...(row.attrs.properties as object | null), revision: revision() };
+	return row.type.create({ ...row.attrs, properties }, cells, row.marks);
 }
 
-/** `before` with the rows `after` no longer has marked deleted (inserted ones dropped). */
-function withDeletedRows(before: Node, deleted: ReadonlySet<Node>, marker: Marker): Node | null {
-	const rows: Node[] = [];
-	before.forEach((row) => {
-		if (!deleted.has(row)) rows.push(row);
-		else if (rowRevisionOf(row)?.kind === 'insert') return;
-		else rows.push(rowRevisionOf(row)?.kind === 'delete' ? row : markRow(row, 'delete', marker));
-	});
-	return rows.length ? before.copy(Fragment.fromArray(rows)) : null;
+/** What a deleted `row` leaves: itself, marked deleted, or nothing when it was a tracked insertion. */
+function deletedRow(row: Node, marker: Marker): Node[] {
+	const kind = rowRevisionOf(row)?.kind;
+	return kind === 'insert' ? [] : [kind === 'delete' ? row : markRow(row, 'delete', marker)];
+}
+
+/** The documents before and after an edit, and who made it. */
+interface Edit {
+	oldState: EditorState;
+	newState: EditorState;
+	marker: Marker;
+}
+
+/** `rows`, or a whole table, in place of what the edit left from `from` to `to`. */
+const withRows = ({ newState }: Edit, from: number, to: number, rows: Node | readonly Node[]) =>
+	newState.tr.replaceWith(from, to, rows).setMeta(RESTRUCTURE_TABLE_META, true);
+
+/**
+ * Word records an inserted column as the table's "Formatted Table" change, which rejecting leaves in
+ * place: its snapshot is the table as it is now.
+ */
+function withColumn({ newState, marker }: Edit, pos: number, before: Node): Transaction {
+	const { author, date, nextId } = marker;
+	return newState.tr
+		.setNodeAttribute(pos, 'propertyRevision', {
+			...(tablePropertyRevisionOf(before) ?? { id: nextId(), author, date }),
+			prior: tablePriorAttributes(newState.doc.nodeAt(pos)!),
+		} satisfies TablePropertyRevision)
+		.setMeta(RESTRUCTURE_TABLE_META, true);
 }
 
 /**
- * The tracked version of a transaction that replaced one table or added rows (`steps`): a transaction to append,
- * `'untracked'` for a structure edit Word does not track, or undefined when `steps` are not a
- * table edit.
+ * The tracked version of rows or cells that were put in or taken out by themselves, as while others
+ * edit the table too: undefined when the steps are something else.
+ */
+function trackTableParts(
+	{ from, to, slice }: ReplaceStep,
+	single: boolean,
+	edit: Edit,
+): Transaction | 'untracked' | undefined {
+	const { doc } = edit.oldState;
+	const removed = doc.slice(from, to);
+	if (removed.openStart || removed.openEnd || (slice.size && removed.size)) return undefined;
+	const { content } = slice.size ? slice : removed;
+	const kind = content.firstChild?.type.name;
+	if (kind === 'tableRow' && single) {
+		const rows = content.content.flatMap((row) =>
+			slice.size ? markRow(row, 'insert', edit.marker) : deletedRow(row, edit.marker),
+		);
+		return rows.length ? withRows(edit, from, from + slice.size, rows) : 'untracked';
+	}
+	if (kind !== 'tableCell') return undefined;
+	const place = doc.resolve(from);
+	const before = place.node(-1);
+	const pos = place.before(-1);
+	return slice.size && edit.newState.doc.nodeAt(pos)?.type === before.type
+		? withColumn(edit, pos, before)
+		: 'untracked';
+}
+
+/**
+ * The tracked version of a transaction that replaced one table, or added rows or cells to one or took
+ * them out (`steps`): a transaction to append, `'untracked'` for a structure edit Word does not
+ * track, or undefined when `steps` are not a table edit.
  */
 export function trackTableStructure(
 	steps: readonly Step[],
@@ -111,66 +147,46 @@ export function trackTableStructure(
 	date: string,
 	nextId: () => string,
 ): Transaction | 'untracked' | undefined {
-	if (steps.length !== 1 || !(steps[0] instanceof ReplaceStep)) return undefined;
-	const step = steps[0];
-	const { content, openStart, openEnd } = step.slice;
+	const [step] = steps;
+	if (!(step instanceof ReplaceStep) || step.slice.openStart || step.slice.openEnd)
+		return undefined;
 	const marker: Marker = { author, date, nextId };
-	// Rows added on their own, as while others edit the table too.
-	if (step.from === step.to && !openStart && content.firstChild?.type.name === 'tableRow') {
-		const rows: Node[] = [];
-		content.forEach((row) => rows.push(markRow(row, 'insert', marker)));
-		return newState.tr
-			.replaceWith(step.from, step.from + content.size, rows)
-			.setMeta(RESTRUCTURE_TABLE_META, true);
-	}
-	const before = oldState.doc.nodeAt(step.from);
-	const after = content.childCount === 1 ? content.firstChild : null;
+	const edit: Edit = { oldState, newState, marker };
+	const single = steps.length === 1;
+	const parts = trackTableParts(step, single, edit);
+	if (parts || !single) return parts;
+	const { from, to } = step;
+	const { content } = step.slice;
+	const before = oldState.doc.nodeAt(from);
+	const after = content.firstChild;
+	const isTable = after?.type.name === 'table';
 	if (
 		before?.type.name !== 'table' ||
-		step.from + before.nodeSize !== step.to ||
-		openStart ||
-		openEnd ||
+		from + before.nodeSize !== to ||
+		content.childCount !== 1 ||
 		!after ||
-		(after.type.name !== 'table' && after.type.name !== 'paragraph')
+		(!isTable && after.type.name !== 'paragraph')
 	)
 		return undefined;
 	const oldIds = paragraphIds(before);
 	const newIds = paragraphIds(after);
-	const inserted: Node[] = [];
-	if (after.type.name === 'table')
-		after.forEach((row) => disjoint(row, oldIds) && inserted.push(row));
-	const deleted = new Set<Node>();
-	before.forEach((row) => {
-		if (after.type.name !== 'table' || disjoint(row, newIds)) deleted.add(row);
-	});
-	let replacement: Node | null | undefined;
-	if (inserted.length && !deleted.size && after.type.name === 'table') {
-		const rows: Node[] = [];
-		after.forEach((row) =>
-			rows.push(inserted.includes(row) ? markRow(row, 'insert', marker) : row),
+	const inserted = new Set(isTable ? after.children.filter((row) => disjoint(row, oldIds)) : []);
+	const deleted = new Set(before.children.filter((row) => !isTable || disjoint(row, newIds)));
+	const end = from + after.nodeSize;
+	if (inserted.size && !deleted.size) {
+		const rows = after.children.map((row) =>
+			inserted.has(row) ? markRow(row, 'insert', marker) : row,
 		);
-		replacement = after.copy(Fragment.fromArray(rows));
-	} else if (deleted.size && !inserted.length) {
-		replacement = withDeletedRows(before, deleted, marker);
+		return withRows(edit, from, end, after.copy(Fragment.from(rows)));
+	}
+	if (deleted.size && !inserted.size) {
+		const rows = before.children.flatMap((row) =>
+			deleted.has(row) ? deletedRow(row, marker) : row,
+		);
 		// Rows that were all tracked insertions go for good, and the table with them.
-		if (!replacement) return 'untracked';
-	} else if (after.type.name === 'table' && gridLength(after) > gridLength(before)) {
-		// Word records an inserted column as the table's "Formatted Table" change, which rejecting
-		// leaves in place: its snapshot is the table as it is now.
-		const existing = tablePropertyRevisionOf(before);
-		const revision: TablePropertyRevision = {
-			id: existing?.id ?? nextId(),
-			author: existing?.author ?? author,
-			date: existing?.date ?? date,
-			...(existing?.source ? { source: existing.source } : {}),
-			prior: tablePriorAttributes(after),
-		};
-		replacement = after.type.create(
-			{ ...after.attrs, propertyRevision: revision },
-			after.content,
-			after.marks,
-		);
-	} else return 'untracked';
-	const tr = newState.tr.replaceWith(step.from, step.from + after.nodeSize, replacement);
-	return tr.setMeta(RESTRUCTURE_TABLE_META, true);
+		return rows.length ? withRows(edit, from, end, before.copy(Fragment.from(rows))) : 'untracked';
+	}
+	return isTable && gridLength(after) > gridLength(before)
+		? withColumn(edit, from, before)
+		: 'untracked';
 }

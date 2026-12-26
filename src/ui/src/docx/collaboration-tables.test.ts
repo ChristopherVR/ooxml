@@ -307,8 +307,38 @@ for (const [name, pair] of [
 				for (const editor of [both.a, both.b]) {
 					const { model } = await loadDocx(await editor.saveBytes());
 					expect(JSON.stringify(model.blocks)).toContain('Still After');
+					// Word refuses a row without a cell.
+					expect(
+						model.blocks.every(
+							(block) => block.type !== 'table' || block.rows.every(({ length }) => length),
+						),
+					).toBe(true);
 				}
 			}
+		});
+
+		it('tracks deleted and new rows and a new column as in a document of one person', async () => {
+			const track = async () => {
+				const both = pair(turned);
+				const view = viewOf(both.a);
+				view.dispatch(view.state.tr.setDocAttribute('trackChanges', true));
+				await both.meet();
+				return both;
+			};
+			const kindsOf = (editor: DocxEditorElement) =>
+				tableOf(editor)!.children.map(({ attrs }) => attrs.properties?.revision?.kind);
+			let both = await track();
+			run(both.a, 'a1', 'deleteRow');
+			await agree(both, ['a1|b1', 'a2|b2']);
+			expect(kindsOf(both.b)).toEqual(['delete', undefined]);
+			both = await track();
+			run(both.a, 'a1', 'rowAfter');
+			await agree(both, ['a1|b1', '-|-', 'a2|b2']);
+			expect(kindsOf(both.b)).toEqual([undefined, 'insert', undefined]);
+			both = await track();
+			run(both.a, 'a1', 'columnAfter');
+			await agree(both, ['a1|-|b1', 'a2|-|b2']);
+			expect(tableOf(both.b)!.attrs.propertyRevision).toBeTruthy();
 		});
 
 		it('adds a column and a row from the ribbon', async () => {
