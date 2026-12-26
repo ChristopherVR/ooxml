@@ -403,7 +403,10 @@ function App() {
 	// the prop keeps one identity and never replaces imperative edits.
 	// eslint-disable-next-line react/hook-use-state
 	const [customization] = useState(
-		() => currentDemoCustomization() as ViewerCustomization | undefined,
+		() =>
+			currentDemoCustomization(
+				import.meta.env.DEV || import.meta.env.VITE_PPTX_E2E_HANDLE === '1',
+			) as ViewerCustomization | undefined,
 	);
 	// `?showToolbar=0`, `?showThumbnails=0`, `?initialSlide=<n>`
 	// (demos/shared/demo-root-options.ts), for e2e.

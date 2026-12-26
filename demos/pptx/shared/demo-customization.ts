@@ -29,7 +29,16 @@ export function parseDemoCustomization(search: string): Record<string, unknown> 
 	}
 }
 
-/** The customisation for the current page, or `undefined` when none was given. */
-export function currentDemoCustomization(): Record<string, unknown> | undefined {
-	return typeof window === 'undefined' ? undefined : parseDemoCustomization(window.location.search);
+/**
+ * The customisation for the current page, or `undefined` when none was given. Only a development
+ * server and the build for the browser tests take one: on the public demos a link that somebody
+ * sends must not change privacy and trust settings, such as online speech recognition or linked
+ * web content.
+ */
+export function currentDemoCustomization(
+	development: boolean,
+): Record<string, unknown> | undefined {
+	return development && typeof window !== 'undefined'
+		? parseDemoCustomization(window.location.search)
+		: undefined;
 }

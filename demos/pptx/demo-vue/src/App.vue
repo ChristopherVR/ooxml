@@ -146,7 +146,9 @@ const urlServer = isWebrtcJoin ? '' : (params.get('server') ?? resolveDefaultSer
 const { smartArt3D, surfaceChart3D, barChart3D, lineChart3D, areaChart3D, pieChart3D } =
 	currentDemo3DFlags();
 // `?customization=<json>` (demos/shared/demo-customization.ts), for e2e.
-const customization = currentDemoCustomization() as ViewerCustomization | undefined;
+const customization = currentDemoCustomization(
+	import.meta.env.DEV || import.meta.env.VITE_PPTX_E2E_HANDLE === '1',
+) as ViewerCustomization | undefined;
 // `?showToolbar=0`, `?showThumbnails=0`, `?initialSlide=<n>`
 // (demos/shared/demo-root-options.ts), for e2e.
 const rootOptions = currentDemoRootOptions();

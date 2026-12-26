@@ -194,7 +194,9 @@ function openViewer(
 		onStartCollaboration: (config) => showSessionInAddressBar(config),
 		onStopCollaboration: () => showSessionInAddressBar(null),
 		// `?customization=<json>` (demos/shared/demo-customization.ts), for e2e.
-		customization: currentDemoCustomization() as ViewerCustomization | undefined,
+		customization: currentDemoCustomization(
+			import.meta.env.DEV || import.meta.env.VITE_PPTX_E2E_HANDLE === '1',
+		) as ViewerCustomization | undefined,
 		// `?showToolbar=0`, `?showThumbnails=0`, `?initialSlide=<n>`, `?fitPadding=<px>`
 		// (demos/shared/demo-root-options.ts), for e2e.
 		...currentDemoRootOptions(),
