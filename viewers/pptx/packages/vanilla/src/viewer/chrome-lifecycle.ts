@@ -51,6 +51,7 @@ import { attachAutoAdvance } from './presentation-auto-advance';
 import type { AutoAdvanceHandle } from './presentation-auto-advance';
 import { attachShowVisibilityPause } from './presentation-visibility';
 import { createCustomShowRunner } from './presenter/presentation-custom-show-runner';
+import { trackLastPresentedSlide } from './presenter/show-slides';
 import { disposePptxRenderStage } from './render';
 import type { RenderController } from './render-controller';
 import type { DrawTool, Store, ViewerState } from './state';
@@ -570,15 +571,7 @@ export function mountChrome(deps: MountChromeDeps): ChromeLifecycle {
 	// `viewer-controls`' show order) because "last viewed" is genuinely the
 	// previous slide the audience SAW, including a jump made by a different
 	// action or a custom show, not "the previous slide in show order".
-	let previousPresentedSlide: number | null = null;
-	const detachLastViewedTracker = store.subscribe((state, previous) => {
-		if (state.presenting && state.currentSlide !== previous.currentSlide) {
-			previousPresentedSlide = previous.currentSlide;
-		}
-		if (previous.presenting && !state.presenting) {
-			previousPresentedSlide = null;
-		}
-	});
+	const lastPresented = trackLastPresentedSlide(store);
 	const customShowRunner = createCustomShowRunner(store, (index) => deps.goToSlide(index));
 	const presentationActionRunner = buildPresentationActionRunner({
 		goToSlide: (index) => deps.goToSlide(index),
@@ -587,7 +580,7 @@ export function mountChrome(deps: MountChromeDeps): ChromeLifecycle {
 		exitPresentation: () => deps.exitPresentation(),
 		confirmExternalHyperlink: deps.confirmExternalHyperlink,
 		getStageRoot: () => chrome.stageWrap,
-		getPreviousPresentedSlide: () => previousPresentedSlide,
+		getPreviousPresentedSlide: lastPresented.get,
 		getCurrentSlide: () => {
 			const state = store.get();
 			return state.slides[state.currentSlide];
@@ -769,7 +762,7 @@ export function mountChrome(deps: MountChromeDeps): ChromeLifecycle {
 		autoAdvance.detach();
 		detachShowVisibility();
 		detachEndScreen();
-		detachLastViewedTracker();
+		lastPresented.dispose();
 		customShowRunner.dispose();
 		endScreen.remove();
 		presentationContextMenu.destroy();

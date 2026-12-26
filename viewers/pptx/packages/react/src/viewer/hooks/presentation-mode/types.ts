@@ -8,6 +8,7 @@ import type {
 	PresenterSessionHandoffError,
 	RunProgramNotice,
 	ShowAutoAdvanceState,
+	ShowDeckChange,
 	ZoomNavigationTarget,
 } from 'ooxml-ui/pptx';
 import type { PptxAction, PptxElement, PptxSlide, PptxSlideTransition } from 'pptx-viewer-core';
@@ -165,6 +166,10 @@ export interface UsePresentationModeResult {
 	presentationKeyframesCss: string;
 	clearPresentationTimers: () => void;
 	runPresentationEntranceAnimations: (slideIndex: number) => void;
+	/** Starts the time after which the slide at the index moves on by itself, if it has one. */
+	scheduleAutoAdvanceForSlide: (slideIndex: number) => void;
+	/** Slides were added, removed or moved during the show: go back to and return to the same ones. */
+	followSlides: (change: ShowDeckChange) => void;
 	/** The timed advance of the slide on screen; `undefined` when it has no timing to pause. */
 	autoAdvanceState: ShowAutoAdvanceState | undefined;
 	/** Pause or resume the timed advance. */

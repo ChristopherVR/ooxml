@@ -34,10 +34,12 @@ export function useLiveShow(deps: LiveShowDeps): void {
 				slideId: () =>
 					presentation.endOfShowVisible ? undefined : editor.renderedSlides[viewer.current]?.id,
 				isMoving: () => presentation.transition !== null || annotations.current !== null,
-				changing({ before, now, slideAt, place }) {
+				order: () => presentation.showOrder(),
+				changing(change) {
+					const { before, now, slideAt, place } = change;
 					presenter.presenterSession.controller.deckChanged(before, now);
 					annotations.controller.moveSlides(place);
-					presentation.follow(slideAt(viewer.current), now);
+					presentation.follow(slideAt(viewer.current), change);
 				},
 			}),
 		);

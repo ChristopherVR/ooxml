@@ -36,6 +36,7 @@ import {
 	presenterElapsed,
 	presenterNextDisabled,
 	presenterPrevDisabled,
+	resolveShowSlideIndexes,
 	visibleTemplateElements as filterVisibleTemplateElements,
 } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
@@ -200,6 +201,8 @@ export class MobilePresenterViewComponent {
 		followLiveShow({
 			stage: () => this.host.nativeElement,
 			slideId: () => this.currentSlide()?.id,
+			order: () =>
+				resolveShowSlideIndexes(this.slides(), this.activeCustomShow(), this.authoredRange()),
 		});
 		this.observeSize(() => this.host.nativeElement, this.hostSize);
 		this.observeSize(() => this.mainRef()?.nativeElement, this.paneSize);

@@ -14,6 +14,7 @@ import { computed, signal } from '@angular/core';
 import {
 	beginZoomExcursion,
 	buildZoomTransitionOverride,
+	moveZoomExcursion,
 	resolveShowBackward,
 	resolveShowForward,
 	resolveShowSlideIndexes,
@@ -24,6 +25,7 @@ import {
 } from 'ooxml-ui/pptx';
 import type {
 	ShowAutoAdvanceContext,
+	ShowDeckChange,
 	ShowForwardStep,
 	ShowSlideArrival,
 	ZoomExcursion,
@@ -201,9 +203,24 @@ export class PresentationShowNavigator {
 		this.autoAdvanceTimer.rearm(delayMs);
 	}
 
-	/** The slides changed, and the one on screen is at `index` now: no transition plays. */
-	follow(index: number): void {
+	/** Deck indexes of the slides this show runs through, in its order. */
+	showOrder(): readonly number[] {
+		return resolveShowSlideIndexes(
+			this.deps.slides(),
+			this.deps.activeCustomShow?.(),
+			this.deps.authoredRange?.(),
+		);
+	}
+
+	/**
+	 * The slides changed, and the one on screen is at `index` now: no transition plays. `place`
+	 * tells where any other slide is.
+	 */
+	follow(index: number, place: ShowDeckChange['place']): void {
+		this.previousIndex = this.previousIndex === null ? null : (place(this.previousIndex) ?? null);
+		this.zoomExcursion = moveZoomExcursion(this.zoomExcursion, place);
 		this.currentIndex.set(index);
+		this.deps.annotations.setActiveSlide(index);
 	}
 
 	/** Cancel any pending timed auto-advance (also called on teardown). */
@@ -245,7 +262,7 @@ export class PresentationShowNavigator {
 					currentIndex: current,
 					currentSlide: slides[current],
 					slides,
-					showOrder: resolveShowSlideIndexes(slides, activeShow, authoredRange),
+					showOrder: this.showOrder(),
 					endOfShow: this.endOfShow(),
 					loop: this.deps.loopContinuously?.() === true,
 					endWithBlackSlide: this.deps.endWithBlackSlide?.() !== false,
@@ -310,11 +327,7 @@ export class PresentationShowNavigator {
 		const slides = this.deps.slides();
 		const step = resolveShowBackward({
 			currentIndex: current,
-			showOrder: resolveShowSlideIndexes(
-				slides,
-				this.deps.activeCustomShow?.(),
-				this.deps.authoredRange?.(),
-			),
+			showOrder: this.showOrder(),
 			endOfShow: this.endOfShow(),
 			seededCompleted: this.deps.playback.isSeededCompleted(),
 		});

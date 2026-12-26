@@ -140,6 +140,22 @@ export function beginZoomExcursion(
 	};
 }
 
+/**
+ * `excursion` after slides were added, removed or moved during the show; `place` tells where the
+ * slide at an index is now. It is over when the slide to return to or the last one of the target
+ * is gone.
+ */
+export function moveZoomExcursion(
+	excursion: ZoomExcursion | undefined,
+	place: (index: number) => number | undefined,
+): ZoomExcursion | undefined {
+	if (!excursion) return undefined;
+	const returnSlideIndex = place(excursion.returnSlideIndex);
+	const endSlideIndex = place(excursion.endSlideIndex);
+	if (returnSlideIndex === undefined || endSlideIndex === undefined) return undefined;
+	return { ...excursion, returnSlideIndex, endSlideIndex };
+}
+
 /** The outcome of a forward "advance" step, honoring a pending zoom excursion. */
 export interface ZoomReturnStep {
 	/** The slide to advance to (unchanged from `naturalNextIndex` unless the excursion just closed). */

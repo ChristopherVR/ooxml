@@ -17,6 +17,7 @@ import {
 	presenterNextDisabled,
 	presenterPaneAdvancesOnClick,
 	presenterPrevDisabled,
+	resolveShowSlideIndexes,
 	visibleTemplateElements as filterVisibleTemplateElements,
 } from 'ooxml-ui/pptx';
 import type {
@@ -171,6 +172,8 @@ export class PresenterViewComponent {
 		followLiveShow({
 			stage: () => host.nativeElement,
 			slideId: () => this.currentSlide()?.id,
+			order: () =>
+				resolveShowSlideIndexes(this.slides(), this.activeCustomShow(), this.authoredRange()),
 		});
 	}
 

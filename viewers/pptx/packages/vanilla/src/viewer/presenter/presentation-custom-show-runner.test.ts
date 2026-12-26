@@ -68,6 +68,15 @@ describe('vanilla custom-show action runner (B7)', () => {
 		expect(store.get().currentSlide).toBe(3);
 	});
 
+	it('returns to the same slide after others put one before it', () => {
+		const { store, runner } = harness({ currentSlide: 2 });
+		runner.customShow('sh2', true);
+		const [added] = slides(1);
+		store.set({ slides: [{ ...added!, id: 'new' }, ...store.get().slides], currentSlide: 4 });
+		store.set({ endOfShow: true });
+		expect(store.get().currentSlide).toBe(3);
+	});
+
 	it('a later subscriber sees the return to the origin slide once', () => {
 		const { store, runner } = harness({ currentSlide: 3, activeCustomShowId: null });
 		runner.customShow('sh1', true);

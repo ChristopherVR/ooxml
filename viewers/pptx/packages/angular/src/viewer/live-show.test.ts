@@ -8,6 +8,7 @@ import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { LiveDocumentService } from './live-document.service';
 import { followLiveShow } from './live-show';
 import { PresenterWindowService } from './presenter-window.service';
+import { ViewerCustomShowsService } from './viewer-custom-shows.service';
 
 beforeAll(() => {
 	TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
@@ -22,9 +23,11 @@ it('tells the audience window and the display about changed slides until the sho
 	let show: RunningShow | undefined;
 	const end = vi.fn();
 	const deckChanged = vi.fn();
+	const followSlides = vi.fn();
 	TestBed.configureTestingModule({
 		providers: [
 			{ provide: PresenterWindowService, useValue: { deckChanged } },
+			{ provide: ViewerCustomShowsService, useValue: { followSlides } },
 			{
 				provide: LiveDocumentService,
 				useValue: {
@@ -51,6 +54,7 @@ it('tells the audience window and the display about changed slides until the sho
 	show!.changing(change);
 	expect(deckChanged).toHaveBeenCalledWith(change.before, change.now);
 	expect(changing).toHaveBeenCalledWith(change);
+	expect(followSlides).toHaveBeenCalledWith(change.slideAt);
 	TestBed.resetTestingModule();
 	expect(end).toHaveBeenCalledOnce();
 });

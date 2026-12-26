@@ -1,4 +1,4 @@
-import type { RunProgramNotice } from 'ooxml-ui/pptx';
+import type { RunProgramNotice, ShowDeckChange } from 'ooxml-ui/pptx';
 import {
 	buildRunProgramNotice,
 	openOrDownloadPayload,
@@ -70,6 +70,8 @@ export interface UsePresentationActionExtensionsResult {
 	handleAdvancePastLastSlide: () => void;
 	/** Wire the real navigator in once `useSlideNavigation` has built it. */
 	bindNavigateToSlide: (navigateToSlide: (index: number) => void) => void;
+	/** Slides were added, removed or moved during the show: keep the remembered ones. */
+	followSlides: (change: ShowDeckChange) => void;
 }
 
 export function usePresentationActionExtensions(
@@ -107,7 +109,14 @@ export function usePresentationActionExtensions(
 	// since they all funnel through `presentationSlideIndex`.
 	const previousSlideRef = useRef(presentationSlideIndex);
 	const lastViewedSlideRef = useRef<number | null>(null);
+	/** The new place of the slide on screen after others moved it: no slide was left. */
+	const followedIndexRef = useRef<number | null>(null);
 	useEffect(() => {
+		const isSameSlide = followedIndexRef.current === presentationSlideIndex;
+		followedIndexRef.current = null;
+		if (isSameSlide) {
+			return;
+		}
 		lastViewedSlideRef.current = previousSlideRef.current;
 		previousSlideRef.current = presentationSlideIndex;
 	}, [presentationSlideIndex]);
@@ -125,6 +134,18 @@ export function usePresentationActionExtensions(
 			navigateToSlideViaRef(previous);
 		}
 	}, [navigateToSlideViaRef]);
+
+	const followSlides = useCallback(
+		({ place, slideAt }: ShowDeckChange) => {
+			customShowRunner.followSlides(slideAt);
+			const lastViewed = lastViewedSlideRef.current;
+			lastViewedSlideRef.current = lastViewed === null ? null : (place(lastViewed) ?? null);
+			const now = slideAt(previousSlideRef.current);
+			followedIndexRef.current = now === previousSlideRef.current ? null : now;
+			previousSlideRef.current = now;
+		},
+		[customShowRunner],
+	);
 
 	const onOpenFile = useCallback((target: string) => {
 		safeOpenUrl(target);
@@ -198,5 +219,6 @@ export function usePresentationActionExtensions(
 		onRunProgram,
 		handleAdvancePastLastSlide,
 		bindNavigateToSlide,
+		followSlides,
 	};
 }

@@ -2,6 +2,7 @@ import type { LiveDocumentController, PresenterSessionController } from 'ooxml-u
 
 import type { PresentationPlayback } from './animation';
 import type { PresentationAnnotationsHost } from './presentation-annotations-host';
+import { showSlideOrder } from './presenter/show-slides';
 import type { Store, ViewerState } from './state';
 
 export interface LiveShowDeps {
@@ -35,11 +36,12 @@ export function attachLiveShow(deps: LiveShowDeps): () => void {
 				const { endOfShow, slides, currentSlide } = store.get();
 				return endOfShow ? undefined : slides[currentSlide]?.id;
 			},
+			order: () => showSlideOrder(store.get()),
 			isMoving: () => playback.isTransitioning() || annotations.isDrawing(),
 			changing({ before, now, slideAt, place }) {
 				session.deckChanged(before, now);
 				annotations.moveSlides(place);
-				playback.follow(slideAt(store.get().currentSlide));
+				playback.follow(slideAt(store.get().currentSlide), place);
 			},
 		});
 	};

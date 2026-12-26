@@ -5,6 +5,7 @@ import {
 } from 'ooxml-ui/pptx';
 
 import type { Store, ViewerState } from '../state';
+import { movedSlideIndex } from './show-slides';
 
 /**
  * B7: `ppaction://customshow?id=<id>[&return=true]` (PowerPoint's "Custom
@@ -41,6 +42,12 @@ export function createCustomShowRunner(
 	let pendingReturn: { index: number; showId: string | null } | null = null;
 
 	const unsubscribe = store.subscribe((state, previous) => {
+		if (pendingReturn && state.slides !== previous.slides) {
+			const { index } = pendingReturn;
+			const last = Math.max(0, state.slides.length - 1);
+			const moved = movedSlideIndex(index, previous, state) ?? Math.min(index, last);
+			pendingReturn = { ...pendingReturn, index: moved };
+		}
 		if (state.endOfShow && !previous.endOfShow && pendingReturn) {
 			const origin = pendingReturn;
 			pendingReturn = null;

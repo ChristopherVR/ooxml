@@ -53,7 +53,12 @@ describe('usePresentationEffects with live changes', () => {
 	}
 
 	function install(now: PptxSlide[], index: number, controller: PresentationController): void {
-		controller.follow(index, now);
+		const before = slides;
+		const place = (at: number) => {
+			const found = now.findIndex(({ id }) => id === before[at]?.id);
+			return found < 0 ? undefined : found;
+		};
+		controller.follow(index, { now, place, slideAt: (at) => place(at) ?? index });
 		slides = now;
 		current = index;
 		flushSync();
@@ -69,6 +74,44 @@ describe('usePresentationEffects with live changes', () => {
 		expect(reset).not.toHaveBeenCalled();
 		vi.advanceTimersByTime(400);
 		expect(advance).toHaveBeenCalledOnce();
+	});
+
+	it('returns from a zoom to the slide it was clicked on, wherever that is now', () => {
+		const controller = present();
+		controller.navigateToZoomTarget({ targetSlideIndex: 0, returnToParent: true });
+		flushSync();
+		install([slide('c'), slide('a'), slide('b')], 1, controller);
+		controller.advance();
+		expect(current).toBe(2);
+	});
+
+	it('goes back to the same last slide', () => {
+		const controller = present();
+		current = 0;
+		flushSync();
+		install([slide('c'), slide('a'), slide('b')], 1, controller);
+		const page = document.createElement('div');
+		page.dataset.elementId = 'back';
+		slides = slides.map((item) =>
+			item.id === 'a'
+				? slide('a', {
+						elements: [
+							{
+								id: 'back',
+								type: 'shape',
+								x: 0,
+								y: 0,
+								width: 1,
+								height: 1,
+								actionClick: { action: 'ppaction://hlinkshowjump?jump=lastslideviewed' },
+							},
+						],
+					})
+				: item,
+		);
+		flushSync();
+		controller.handleStageClick(page);
+		expect(current).toBe(2);
 	});
 
 	it('starts the slide over when its effects changed, without a transition', () => {

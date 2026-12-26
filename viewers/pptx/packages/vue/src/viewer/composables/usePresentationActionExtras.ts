@@ -4,6 +4,7 @@ import {
 	safeOpenUrl,
 	toggleStageElementMedia,
 } from 'ooxml-ui/pptx';
+import type { ShowDeckChange } from 'ooxml-ui/pptx';
 /**
  * usePresentationActionExtras: the wave-4 `PresentationActionRunner` verbs
  * (`lastViewed`, `customShow`, `openFile`, `openPresentation`, `playMedia`,
@@ -24,7 +25,7 @@ import { ref, watch } from 'vue';
 import type { Ref } from 'vue';
 
 /** A custom show's membership, the shape `usePresentationShowOrder` reads. */
-export type ActiveCustomShow = { slideRIds: string[] } | null | undefined;
+export type ActiveCustomShow = { id?: string; slideRIds: string[] } | null | undefined;
 
 export interface UsePresentationActionExtrasInput {
 	customShows: () => readonly PptxCustomShow[];
@@ -52,6 +53,11 @@ export interface UsePresentationActionExtrasResult {
 	openPresentation: (target: string) => void;
 	playMedia: (elementId: string | undefined) => void;
 	oleVerb: (verb: number, elementId: string | undefined) => void;
+	/**
+	 * Slides were added, removed or moved during the show: keep the remembered ones. Call it before
+	 * `currentIndex` follows.
+	 */
+	followSlides: (change: ShowDeckChange) => void;
 }
 
 export function usePresentationActionExtras(
@@ -62,6 +68,8 @@ export function usePresentationActionExtras(
 	// matching PowerPoint's own single-level "last viewed" memory).
 	const previousIndex = ref<number | null>(null);
 	let trackedIndex = input.currentIndex.value;
+	/** The new place of the slide on screen after others moved it: no slide was left. */
+	let followedIndex: number | undefined;
 	// `flush: 'sync'` on purpose: Vue's default (batched) flush would collapse
 	// two navigations that happen before a render (e.g. a script-driven jump
 	// followed immediately by another) into one callback that only sees the
@@ -70,6 +78,11 @@ export function usePresentationActionExtras(
 	watch(
 		input.currentIndex,
 		(index) => {
+			const isSameSlide = index === followedIndex;
+			followedIndex = undefined;
+			if (isSameSlide) {
+				return;
+			}
 			previousIndex.value = trackedIndex;
 			trackedIndex = index;
 		},
@@ -108,6 +121,19 @@ export function usePresentationActionExtras(
 		return true;
 	}
 
+	function followSlides({ slideAt, place }: ShowDeckChange): void {
+		if (previousIndex.value !== null) {
+			previousIndex.value = place(previousIndex.value) ?? null;
+		}
+		if (pendingReturn.value) {
+			const { index } = pendingReturn.value;
+			pendingReturn.value = { ...pendingReturn.value, index: slideAt(index) };
+		}
+		const now = slideAt(trackedIndex);
+		followedIndex = now === trackedIndex ? undefined : now;
+		trackedIndex = now;
+	}
+
 	function openFile(target: string): void {
 		safeOpenUrl(target);
 	}
@@ -144,5 +170,6 @@ export function usePresentationActionExtras(
 		openPresentation,
 		playMedia,
 		oleVerb,
+		followSlides,
 	};
 }

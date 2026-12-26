@@ -49,6 +49,8 @@ export interface CustomShowRunner {
 	 *   end the show); `false` when there was nothing to return to.
 	 */
 	tryReturnFromCustomShow: () => boolean;
+	/** Slides were added, removed or moved during the show: `slideAt` tells where each is now. */
+	followSlides: (slideAt: (index: number) => number) => void;
 }
 
 /** Runtime origin recorded by a `returnAfter` custom-show jump. */
@@ -88,6 +90,11 @@ export function createCustomShowRunner(deps: CustomShowRunnerDeps): CustomShowRu
 			deps.setActiveCustomShowId(showId);
 			deps.navigateToSlide(slideIndex);
 			return true;
+		},
+		followSlides(slideAt) {
+			if (origin) {
+				origin = { ...origin, slideIndex: slideAt(origin.slideIndex) };
+			}
 		},
 	};
 }

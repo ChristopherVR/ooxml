@@ -23,6 +23,7 @@ it('goes along with its slide, without a transition or a word to the editor', as
 	const onSlideChange = vi.fn();
 	const annotations = { currentStroke: ref(null as object | null), moveSlides: vi.fn() };
 	const session = { deckChanged: vi.fn() };
+	const actions = { followSlides: vi.fn() };
 	const own = effectScope();
 	const nav = own.run(() => {
 		const made = usePresentationNavigation({
@@ -39,19 +40,24 @@ it('goes along with its slide, without a transition or a word to the editor', as
 			} as unknown as LiveDocumentController,
 			overlayRef: ref(null),
 			nav: made,
+			showOrder: { indexes: ref([1, 0]) },
+			actions,
 			annotations,
 			session,
 		} as unknown as UseLiveShowInput);
 		return made;
 	})!;
 	expect(show!.slideId()).toBe('b');
+	expect(show!.order!()).toEqual([1, 0]);
 	annotations.currentStroke.value = {};
 	expect(show!.isMoving!()).toBe(true);
 
 	const before = slides.value;
 	const now = [slide('c'), slide('a'), slide('b')];
 	const place = (index: number) => index + 1;
-	show!.changing({ before, now, slideAt: place, place });
+	const change = { before, now, slideAt: place, place };
+	show!.changing(change);
+	expect(actions.followSlides).toHaveBeenCalledWith(change);
 	slides.value = now;
 	await nextTick();
 	expect(session.deckChanged).toHaveBeenCalledWith(before, now);

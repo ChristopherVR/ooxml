@@ -4,6 +4,7 @@ import type { RunningShow, ShowDeckChange } from 'ooxml-ui/pptx';
 
 import { LiveDocumentService } from './live-document.service';
 import { PresenterWindowService } from './presenter-window.service';
+import { ViewerCustomShowsService } from './viewer-custom-shows.service';
 
 export interface FollowedShow extends Omit<RunningShow, 'changing'> {
 	/** What this display itself keeps per slide goes along with the slides. */
@@ -16,10 +17,12 @@ export interface FollowedShow extends Omit<RunningShow, 'changing'> {
  */
 export function followLiveShow(show: FollowedShow): void {
 	const presenterWindow = inject(PresenterWindowService);
+	const customShows = inject(ViewerCustomShowsService, { optional: true });
 	const end = inject(LiveDocumentService, { optional: true })?.controller.startShow({
 		...show,
 		changing(change) {
 			presenterWindow.deckChanged(change.before, change.now);
+			customShows?.followSlides(change.slideAt);
 			show.changing?.(change);
 		},
 	});

@@ -5,11 +5,12 @@ import {
 	createPresenterShowGuard,
 	firstShowSlideIndex,
 	morphOptionToMode,
+	moveZoomExcursion,
 	presentationEntrySlideIndex,
 	resolveAutoAdvanceDelayMs,
 	slideWithTemplateElements,
 } from 'ooxml-ui/pptx';
-import type { ZoomExcursion } from 'ooxml-ui/pptx';
+import type { ShowDeckChange, ZoomExcursion } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 import { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 
@@ -290,6 +291,14 @@ export function usePresentationMode(input: UsePresentationModeInput): UsePresent
 			clearZoomReturn();
 		}
 	}, [mode, clearZoomReturn]);
+	const { followSlides: followActionSlides } = actionExtensions;
+	const followSlides = useCallback(
+		(change: ShowDeckChange) => {
+			zoomExcursionRef.current = moveZoomExcursion(zoomExcursionRef.current, change.place);
+			followActionSlides(change);
+		},
+		[followActionSlides],
+	);
 	const openAllSlides = useCallback(() => setAllSlidesOpen(true), []);
 	const closeAllSlides = useCallback(() => setAllSlidesOpen(false), []);
 	// Gated on the show being live: this hook is mounted for the whole session,
@@ -672,6 +681,8 @@ export function usePresentationMode(input: UsePresentationModeInput): UsePresent
 		presentationKeyframesCss: morphedKeyframesCss,
 		clearPresentationTimers,
 		runPresentationEntranceAnimations,
+		scheduleAutoAdvanceForSlide,
+		followSlides,
 		autoAdvanceState: autoAdvance.state,
 		toggleAutoAdvance: autoAdvance.toggle,
 		endOfShowVisible,

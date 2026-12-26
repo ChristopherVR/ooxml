@@ -2,6 +2,7 @@ import type {
 	BuildRafHandle,
 	ElementAnimationState,
 	PlaybackContext,
+	ShowDeckChange,
 	ZoomExcursion,
 	ZoomNavigationTarget,
 } from 'ooxml-ui/pptx';
@@ -10,6 +11,7 @@ import {
 	applySlideTransitionSound,
 	beginZoomExcursion,
 	buildZoomTransitionOverride,
+	moveZoomExcursion,
 	clearPlaybackTimers,
 	continuesPlayback,
 	createActiveAnimationGroup,
@@ -143,8 +145,11 @@ export interface PresentationPlayback {
 	peekZoomExcursion(): ZoomExcursion | undefined;
 	/** The transition onto the slide still plays. */
 	isTransitioning(): boolean;
-	/** The slides change, and the one on stage is at `index` then: no transition plays. */
-	follow(index: number): void;
+	/**
+	 * The slides change, and the one on stage is at `index` then: no transition plays. `place` tells
+	 * where any other slide is.
+	 */
+	follow(index: number, place: ShowDeckChange['place']): void;
 	/** Cancel any running transition/timers and forget all per-slide state. */
 	reset(): void;
 	/**
@@ -503,8 +508,9 @@ export function createPresentationPlayback(): PresentationPlayback {
 
 		isTransitioning: () => cancelTransition !== null,
 
-		follow(index) {
+		follow(index, place) {
 			lastIndex = index;
+			zoomExcursion = moveZoomExcursion(zoomExcursion, place);
 		},
 
 		reset() {

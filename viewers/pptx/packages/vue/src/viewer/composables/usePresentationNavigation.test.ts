@@ -172,6 +172,16 @@ describe('usePresentationNavigation - loop continuously', () => {
 });
 
 describe('usePresentationNavigation - zoom navigation', () => {
+	it('returns to the same zoom slide after others put a slide before it', () => {
+		const slides = ['a', 'zoom', 'target', 'd'].map((id) => slide(id));
+		const { nav } = setup({ slides, startIndex: 1 });
+		nav.navigateToZoomTarget({ targetSlideIndex: 2, returnToParent: true });
+		slides.unshift(slide('new'));
+		nav.follow(3, (index) => index + 1);
+		nav.next();
+		expect(nav.currentIndex.value).toBe(2);
+	});
+
 	it('navigates to the zoom target, applying its own transitionDur as an override', async () => {
 		const { nav } = setup({
 			slides: [

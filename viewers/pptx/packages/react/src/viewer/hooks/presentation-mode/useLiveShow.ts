@@ -1,4 +1,4 @@
-import { continuesPlayback } from 'ooxml-ui/pptx';
+import { continuesAutoAdvance, continuesPlayback } from 'ooxml-ui/pptx';
 import type { LiveDocumentController, ShowDeckChange } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 import { useLayoutEffect, useRef } from 'react';
@@ -11,6 +11,8 @@ export interface UseLiveShowInput {
 	controller: LiveDocumentController | undefined;
 	isPresenting: boolean;
 	slides: PptxSlide[];
+	/** The slides the show runs through, in its order. */
+	visibleSlideIndexes: readonly number[];
 	containerRef: React.RefObject<HTMLElement | null>;
 	presentation: UsePresentationModeResult;
 	annotations: UsePresentationAnnotationsResult;
@@ -22,6 +24,8 @@ export function useLiveShow(input: UseLiveShowInput): void {
 	latest.current = input;
 	/** The slide on screen starts over: it is another one, or it has other effects. */
 	const restarts = useRef(false);
+	/** So does the time until it moves on by itself. */
+	const restartsTimer = useRef(false);
 	const { controller, isPresenting, slides } = input;
 
 	useLayoutEffect(() => {
@@ -36,26 +40,35 @@ export function useLiveShow(input: UseLiveShowInput): void {
 					? undefined
 					: shown[presentation.presentationSlideIndex]?.id;
 			},
+			order: () => latest.current.visibleSlideIndexes,
 			isMoving: () =>
 				latest.current.presentation.transitionOverlay !== null ||
 				latest.current.annotations.currentStroke !== null,
-			changing: ({ before, now, slideAt, place }: ShowDeckChange) => {
+			changing: (change: ShowDeckChange) => {
+				const { before, now, slideAt, place } = change;
 				const { presentation, annotations } = latest.current;
 				const index = presentation.presentationSlideIndex;
 				presentation.audienceDeckChanged(before, now);
 				annotations.moveSlides(place);
-				restarts.current = !continuesPlayback(before[index], now[slideAt(index)]);
+				presentation.followSlides(change);
+				const next = now[slideAt(index)];
+				restarts.current = !continuesPlayback(before[index], next);
+				restartsTimer.current = !continuesAutoAdvance(before[index], next);
 			},
 		});
 	}, [controller, isPresenting]);
 
 	// Before the slide is painted, as on every other slide change.
 	useLayoutEffect(() => {
-		if (!restarts.current) {
-			return;
+		const { presentation } = latest.current;
+		const index = presentation.presentationSlideIndex;
+		if (restarts.current) {
+			presentation.runPresentationEntranceAnimations(index);
+		}
+		if (restartsTimer.current && !presentation.endOfShowVisible) {
+			presentation.scheduleAutoAdvanceForSlide(index);
 		}
 		restarts.current = false;
-		const { presentation } = latest.current;
-		presentation.runPresentationEntranceAnimations(presentation.presentationSlideIndex);
+		restartsTimer.current = false;
 	}, [slides]);
 }

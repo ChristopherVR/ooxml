@@ -8,6 +8,7 @@ import {
 	handlePresentationStageClick,
 	HIGHLIGHT_CLEAR_STYLE,
 	lastShowSlideIndex,
+	moveZoomExcursion,
 	presentationEntrySlideIndex,
 	resolveShowBackward,
 	resolveShowForward,
@@ -24,6 +25,7 @@ import type {
 	RunProgramNotice,
 	ShowAutoAdvanceContext,
 	ShowAutoAdvanceState,
+	ShowDeckChange,
 	ShowSlideArrival,
 	ZoomExcursion,
 	ZoomNavigationTarget,
@@ -260,7 +262,7 @@ export class PresentationController {
 	 * shared rule resolves custom-show membership, which is what makes hiding win
 	 * over it: a slide pulled out of rotation stays out of the shows it is in.
 	 */
-	#showOrder(): number[] {
+	showOrder(): number[] {
 		return resolveShowSlideIndexes(
 			this.#deps.getSlides(),
 			this.#deps.getActiveCustomShow?.(),
@@ -417,7 +419,7 @@ export class PresentationController {
 			currentIndex: this.#deps.getCurrentIndex(),
 			currentSlide: this.#currentSlide(),
 			slides: this.#deps.getSlides(),
-			showOrder: this.#showOrder(),
+			showOrder: this.showOrder(),
 			endOfShow: this.#endOfShow,
 			fromClick,
 			loop: this.#deps.getLoopContinuously?.() === true,
@@ -473,7 +475,7 @@ export class PresentationController {
 	previousSlide(): void {
 		const step = resolveShowBackward({
 			currentIndex: this.#deps.getCurrentIndex(),
-			showOrder: this.#showOrder(),
+			showOrder: this.showOrder(),
 			endOfShow: false,
 			seededCompleted: false,
 		});
@@ -493,12 +495,12 @@ export class PresentationController {
 	 * excludes the active slide) opens on a slide the show does not include.
 	 */
 	entryIndex(activeIndex: number): number {
-		return presentationEntrySlideIndex(activeIndex, this.#showOrder());
+		return presentationEntrySlideIndex(activeIndex, this.showOrder());
 	}
 
 	/** Home: the show's first slide, which is not slide 1 when that one is hidden. */
 	firstSlide(): void {
-		const first = firstShowSlideIndex(this.#showOrder());
+		const first = firstShowSlideIndex(this.showOrder());
 		if (first !== undefined) {
 			this.#deps.navigate(first);
 		}
@@ -506,7 +508,7 @@ export class PresentationController {
 
 	/** End: the show's last slide, skipping trailing hidden slides. */
 	lastSlide(): void {
-		const last = lastShowSlideIndex(this.#showOrder());
+		const last = lastShowSlideIndex(this.showOrder());
 		if (last !== undefined) {
 			this.#deps.navigate(last);
 		}
@@ -550,7 +552,7 @@ export class PresentationController {
 	retreat(): boolean {
 		const step = resolveShowBackward({
 			currentIndex: this.#deps.getCurrentIndex(),
-			showOrder: this.#showOrder(),
+			showOrder: this.showOrder(),
 			endOfShow: this.#endOfShow,
 			seededCompleted: this.playback.seededCompleted,
 		});
@@ -599,9 +601,17 @@ export class PresentationController {
 	/** Where the live changes of the presentation moved the slide on screen. */
 	#followed: { index: number; slideId: string | undefined } | undefined;
 
-	/** The slides change under the show, whose slide is at `index` of `slides` then. */
-	follow(index: number, slides: readonly { readonly id: string }[]): void {
-		this.#followed = { index, slideId: slides[index]?.id };
+	/** The slides change under the show, whose slide is at `index` of `change.now` then. */
+	follow(index: number, { now, place, slideAt }: Omit<ShowDeckChange, 'before'>): void {
+		this.#followed = { index, slideId: now[index]?.id };
+		if (this.#lastViewedIndex !== undefined) {
+			this.#lastViewedIndex = place(this.#lastViewedIndex);
+		}
+		this.#zoomExcursion = moveZoomExcursion(this.#zoomExcursion, place);
+		if (this.#customShowReturn) {
+			const originIndex = slideAt(this.#customShowReturn.originIndex);
+			this.#customShowReturn = { ...this.#customShowReturn, originIndex };
+		}
 	}
 
 	/** Another slide, or one with other effects, is on screen: the show goes on from it. */

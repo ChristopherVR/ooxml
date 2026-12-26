@@ -19,6 +19,8 @@ function setup() {
 		transitionOverlay: null as object | null,
 		audienceDeckChanged: vi.fn(),
 		runPresentationEntranceAnimations: vi.fn(),
+		scheduleAutoAdvanceForSlide: vi.fn(),
+		followSlides: vi.fn(),
 	};
 	const annotations = { currentStroke: null as object | null, moveSlides: vi.fn() };
 	const input = {
@@ -30,6 +32,7 @@ function setup() {
 		} as unknown as LiveDocumentController,
 		isPresenting: false,
 		slides: [slide('a'), slide('b')],
+		visibleSlideIndexes: [1, 0],
 		containerRef: { current: null },
 		presentation,
 		annotations,
@@ -47,6 +50,7 @@ it('runs for as long as the show does and names the slide on screen', () => {
 	expect(started).toHaveLength(0);
 	update({ isPresenting: true });
 	expect(started[0]!.slideId()).toBe('b');
+	expect(started[0]!.order!()).toEqual([1, 0]);
 	expect(started[0]!.isMoving!()).toBe(false);
 	annotations.currentStroke = {};
 	expect(started[0]!.isMoving!()).toBe(true);
@@ -59,21 +63,39 @@ it('runs for as long as the show does and names the slide on screen', () => {
 });
 
 it.each([
-	['goes on at its step when only the content changes', {}, 0],
-	['starts the slide over when its effects are others', { animations: [{}] }, 1],
-])('%s', (_name, more, restarts) => {
+	['goes on at its step when only the content changes', {}, 0, 0],
+	['starts the slide over when its effects are others', { animations: [{}] }, 1, 1],
+	['starts only the time over when that is another', { transition: { advanceAfterMs: 9 } }, 0, 1],
+])('%s', (_name, more, restarts, timers) => {
 	const { update, started, presentation, annotations, input } = setup();
 	update({ isPresenting: true });
 	const before = input.slides;
 	const now = [slide('c'), slide('a'), slide('b', { notes: 'New', ...more })];
 	const place = (index: number) => index + 1;
-	started[0]!.changing({ before, now, slideAt: place, place });
+	const change = { before, now, slideAt: place, place };
+	started[0]!.changing(change);
 	expect(presentation.audienceDeckChanged).toHaveBeenCalledWith(before, now);
 	expect(annotations.moveSlides).toHaveBeenCalledWith(place);
+	expect(presentation.followSlides).toHaveBeenCalledWith(change);
 	presentation.presentationSlideIndex = 2;
 	update({ slides: now });
 	expect(presentation.runPresentationEntranceAnimations).toHaveBeenCalledTimes(restarts);
+	expect(presentation.scheduleAutoAdvanceForSlide).toHaveBeenCalledTimes(timers);
 	if (restarts) {
 		expect(presentation.runPresentationEntranceAnimations).toHaveBeenCalledWith(2);
 	}
+	if (timers) {
+		expect(presentation.scheduleAutoAdvanceForSlide).toHaveBeenCalledWith(2);
+	}
+});
+
+it('does not leave the black slide at the end by itself', () => {
+	const { update, started, presentation, input } = setup();
+	update({ isPresenting: true });
+	presentation.endOfShowVisible = true;
+	const now = [slide('a')];
+	started[0]!.changing({ before: input.slides, now, slideAt: () => 0, place: () => undefined });
+	presentation.presentationSlideIndex = 0;
+	update({ slides: now });
+	expect(presentation.scheduleAutoAdvanceForSlide).not.toHaveBeenCalled();
 });

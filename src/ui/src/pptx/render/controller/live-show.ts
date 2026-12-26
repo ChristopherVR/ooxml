@@ -18,7 +18,10 @@ import { showUpdateNotice, type LiveSlideShow } from '../show-updates';
 export interface ShowDeckChange {
 	readonly before: readonly PptxSlide[];
 	readonly now: readonly PptxSlide[];
-	/** Where the show goes on when it was at `index`: at the same slide, or near one that is gone. */
+	/**
+	 * Where the show goes on when it was at `index`: at the same slide, or at the next one it would
+	 * have shown when that is gone.
+	 */
 	slideAt(index: number): number;
 	/** Where the slide at `index` is now; undefined when it is gone. */
 	place(index: number): number | undefined;
@@ -30,6 +33,11 @@ export interface RunningShow {
 	stage(): Element | null;
 	/** The `id` of the slide on screen; undefined on the black slide at the end. */
 	slideId(): string | undefined;
+	/**
+	 * The slides this show runs through, in its order: a custom show, a range or all that are not
+	 * hidden. Without it, all of them.
+	 */
+	order?(): readonly number[];
 	/** Something moves that is no CSS animation, or a stroke is being drawn. */
 	isMoving?(): boolean;
 	/**
@@ -76,8 +84,11 @@ export interface LiveShow extends LiveShowSource {
 	/** The show for the live changes; undefined while none runs. */
 	running(): LiveSlideShow | undefined;
 	start(show: RunningShow): () => void;
-	/** Tells the running show that `now` is about to take the place of `before`. */
-	changing(change: Omit<ShowDeckChange, 'place'>): void;
+	/**
+	 * Tells the running show that `now` is about to take the place of `before`, and gives the
+	 * `slideAt` that all of the viewer goes on with.
+	 */
+	changing(change: Omit<ShowDeckChange, 'place'>): ShowDeckChange['slideAt'];
 	/** Anything it reads may have changed: the controls look again. */
 	changed(): void;
 	/** The viewer is gone, until {@link changed} is called again. */
@@ -133,6 +144,38 @@ export function isStageAtRest(stage: Element | null): boolean {
 			isWithin(stage, effect.target)
 		);
 	});
+}
+
+/** `change` for a show that runs through the slides `order` of the old deck. */
+function showDeckChange(
+	{ before, now, slideAt }: Omit<ShowDeckChange, 'place'>,
+	order: readonly number[],
+): ShowDeckChange {
+	const places = new Map(now.map(({ id }, index) => [id, index]));
+	const place = (index: number): number | undefined => {
+		const slide = before[index];
+		return slide && places.get(slide.id);
+	};
+	/** Still there, and not hidden by this change. */
+	const isShown = (index: number): boolean => {
+		const at = place(index);
+		return at !== undefined && (!now[at]?.hidden || before[index]?.hidden === true);
+	};
+	return {
+		before,
+		now,
+		place,
+		slideAt(index) {
+			const same = place(index);
+			if (same !== undefined) return same;
+			// A hidden slide the presenter jumped to is not in the order: go by its place in the deck.
+			const step = order.indexOf(index);
+			const later = order.filter((other, at) => (step < 0 ? other > index : at > step));
+			const earlier = order.filter((other, at) => (step < 0 ? other < index : at < step));
+			const next = [...later, ...earlier.reverse()].find(isShown);
+			return (next === undefined ? undefined : place(next)) ?? slideAt(index);
+		},
+	};
 }
 
 const isStagePlaying = (stage: Element | null): boolean =>
@@ -220,14 +263,11 @@ export function createLiveShow(deps: LiveShowDeps): LiveShow {
 			};
 		},
 		changing(change) {
-			current?.changing({
-				...change,
-				place(index) {
-					const id = change.before[index]?.id;
-					const at = change.now.findIndex((slide) => slide.id === id);
-					return at < 0 ? undefined : at;
-				},
-			});
+			if (!current) return change.slideAt;
+			// The order is that of the old deck, and is read before anything of it changes.
+			const own = showDeckChange(change, current.order?.() ?? [...change.before.keys()]);
+			current.changing(own);
+			return own.slideAt;
 		},
 		changed,
 		stop() {

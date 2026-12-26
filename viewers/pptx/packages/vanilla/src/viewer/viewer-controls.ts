@@ -3,14 +3,13 @@ import {
 	firstShowSlideIndex,
 	lastShowSlideIndex,
 	presentationEntrySlideIndex,
-	resolveAuthoredSlideRange,
 	resolveShowBackward,
 	resolveShowForward,
-	resolveShowSlideIndexes,
 	showSlideArrival,
 } from 'ooxml-ui/pptx';
 import type { ShowSlideArrival, ZoomNavigationTarget } from 'ooxml-ui/pptx';
 
+import { showSlideOrder } from './presenter/show-slides';
 import type { RenderController } from './render-controller';
 import { clampSlideIndex } from './state';
 import type { Store, ViewerState, ZoomLevel } from './state';
@@ -77,31 +76,7 @@ export function createViewerControls(
 	 */
 	getEndWithBlackSlide?: () => boolean | undefined,
 ): ViewerControls {
-	/**
-	 * The deck indexes a running show visits: the active custom show's membership
-	 * (or the whole deck), minus every slide the author hid.
-	 *
-	 * PowerPoint's "Hide Slide" keeps the slide in the deck, the thumbnail rail
-	 * and the sorter but skips it while presenting, so this is consulted only by
-	 * `next` / `prev` / Home / End and never by `goToSlide`. Custom-show
-	 * membership is resolved by the same shared rule, which is what makes hiding
-	 * win over membership: a slide pulled out of rotation stays out of every show
-	 * it belongs to.
-	 */
-	const showOrder = (): number[] => {
-		const state = store.get();
-		const active = state.activeCustomShowId
-			? state.customShows.find(({ id }) => id === state.activeCustomShowId)
-			: undefined;
-		// `p:showPr/p:sldRg`: an authored deck asking to present only slides
-		// `st`..`end` (Set Up Slide Show > "Show slides" > "From"/"To"). No custom
-		// show active overrides it (see `resolveAuthoredSlideRange`'s own docs).
-		const authoredRange = resolveAuthoredSlideRange(
-			state.presentationProperties,
-			state.slides.length,
-		);
-		return resolveShowSlideIndexes(state.slides, active, authoredRange);
-	};
+	const showOrder = (): number[] => showSlideOrder(store.get());
 
 	/**
 	 * Jump straight to a deck index. Deliberately NOT filtered by the show order:

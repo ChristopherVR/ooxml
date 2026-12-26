@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	beginZoomExcursion,
 	buildZoomTransitionOverride,
+	moveZoomExcursion,
 	resolveForwardSlideWithZoomReturn,
 	resolveSummaryZoomTileNavigationTarget,
 	resolveZoomExcursionEndIndex,
@@ -155,6 +156,26 @@ describe('resolveForwardSlideWithZoomReturn', () => {
 	it('passes naturalNextIndex through untouched when there is no excursion', () => {
 		const step = resolveForwardSlideWithZoomReturn(5, 6, undefined);
 		expect(step).toStrictEqual({ nextSlideIndex: 6, excursion: undefined, returnedToZoom: false });
+	});
+});
+
+describe('moveZoomExcursion', () => {
+	const excursion = { returnSlideIndex: 1, endSlideIndex: 4, transitionDurationMs: 400 };
+
+	it('follows both slides to where they are now', () => {
+		const moved = moveZoomExcursion(excursion, (index) => index + 1);
+		expect(moved).toStrictEqual({ ...excursion, returnSlideIndex: 2, endSlideIndex: 5 });
+		expect(resolveForwardSlideWithZoomReturn(5, 6, moved).nextSlideIndex).toBe(2);
+	});
+
+	it.each([1, 4])('is over when slide %i is gone', (gone) => {
+		expect(
+			moveZoomExcursion(excursion, (index) => (index === gone ? undefined : index)),
+		).toBeUndefined();
+	});
+
+	it('stays none', () => {
+		expect(moveZoomExcursion(undefined, (index) => index)).toBeUndefined();
 	});
 });
 

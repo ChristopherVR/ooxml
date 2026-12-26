@@ -2,6 +2,7 @@
 // is a Vue composable, not a React hook; the shared lint config's
 // react-hooks rules match on the `use` prefix alone and cannot tell the two
 // apart (same disable used in `authored-custom-show.test.ts`).
+import type { ShowDeckChange } from 'ooxml-ui/pptx';
 import type { PptxCustomShow, PptxElement, PptxSlide } from 'pptx-viewer-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
@@ -83,9 +84,38 @@ describe('usePresentationActionExtras', () => {
 			extras.lastViewed();
 			expect(goToSpy).toHaveBeenCalledWith(2);
 		});
+
+		it('follows its slide when others add and remove slides', () => {
+			const extras = build();
+			const change = (place: (index: number) => number | undefined) =>
+				extras.followSlides({ place, slideAt: place } as unknown as ShowDeckChange);
+			currentIndex.value = 2;
+			currentIndex.value = 5;
+			change((index) => index + 1);
+			currentIndex.value = 6;
+			extras.lastViewed();
+			// Without the change the slide on screen counted as left, at its old place.
+			expect(goToSpy).toHaveBeenLastCalledWith(3);
+			change((index) => (index === 6 ? undefined : index));
+			goToSpy.mockClear();
+			extras.lastViewed();
+			expect(goToSpy).not.toHaveBeenCalled();
+		});
 	});
 
 	describe('customShow + handleShowEnd', () => {
+		it('returns to the same slide after others moved it', () => {
+			const extras = build();
+			currentIndex.value = 3;
+			extras.customShow('short', true);
+			extras.followSlides({
+				place: (index: number) => index + 1,
+				slideAt: (index: number) => index + 1,
+			} as unknown as ShowDeckChange);
+			expect(extras.handleShowEnd()).toBe(true);
+			expect(goToSpy).toHaveBeenLastCalledWith(4);
+		});
+
 		it('unknown id is a no-op', () => {
 			const extras = build();
 			extras.customShow('missing', false);

@@ -255,6 +255,7 @@ export function usePresentationSetup(input: UsePresentationSetupInput): Presenta
 		controller: liveDocument,
 		isPresenting: mode === 'present',
 		slides,
+		visibleSlideIndexes,
 		containerRef,
 		presentation,
 		annotations,

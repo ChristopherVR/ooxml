@@ -175,9 +175,14 @@ const reducedMotion = computed(() => viewerOptions?.value.accessibility.reducedM
  * itself cannot express with `undefined` alone once an override is in play.
  */
 const activeShowOverride = ref<ActiveCustomShow>(undefined);
-const effectiveActiveCustomShow = computed<ActiveCustomShow>(() =>
-	activeShowOverride.value !== undefined ? activeShowOverride.value : props.activeCustomShow,
-);
+const effectiveActiveCustomShow = computed<ActiveCustomShow>(() => {
+	const override = activeShowOverride.value;
+	if (override === undefined) {
+		return props.activeCustomShow;
+	}
+	// Others may have changed the show since it started.
+	return props.customShows?.find(({ id }) => id === override?.id) ?? override;
+});
 
 /**
  * Which slides this show visits and what a press resolves to (hidden slides
@@ -324,6 +329,8 @@ useLiveShow({
 	live: presenterSessionHost.live,
 	overlayRef,
 	nav,
+	showOrder,
+	actions: actionExtras,
 	annotations,
 	session: presenterSession,
 });

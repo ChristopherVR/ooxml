@@ -45,6 +45,15 @@ describe('createCustomShowRunner', () => {
 		expect(navigateToSlide).toHaveBeenCalledWith(2);
 	});
 
+	it('returns to the same slide after others moved it', () => {
+		const { deps, navigateToSlide } = makeDeps({ getPresentationSlideIndex: () => 1 });
+		const runner = createCustomShowRunner(deps);
+		runner.runCustomShow('showB', true);
+		runner.followSlides((index) => index + 1);
+		runner.tryReturnFromCustomShow();
+		expect(navigateToSlide).toHaveBeenLastCalledWith(2);
+	});
+
 	it('ignores an id that names no surviving custom show', () => {
 		const { deps, setActiveCustomShowId, navigateToSlide } = makeDeps();
 		const runner = createCustomShowRunner(deps);

@@ -264,8 +264,12 @@ export function createLiveDocumentController(host: LiveDocumentHost): LiveDocume
 			value(update: LiveDeckUpdate) {
 				const before = host.fields().slides;
 				const now = update.fields.slides;
-				show.changing({ before, now, slideAt: (index) => update.slideAt(before, index, now) });
-				host.install(update);
+				const slideAt = show.changing({
+					before,
+					now,
+					slideAt: (index) => update.slideAt(before, index, now),
+				});
+				host.install({ ...update, slideAt: (_slides, index) => slideAt(index) });
 			},
 		},
 	});

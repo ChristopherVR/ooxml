@@ -200,6 +200,13 @@ export class ViewerCustomShowsService {
 		return pending.originIndex;
 	}
 
+	/** Slides were added, removed or moved during the show: return to the same one. */
+	followSlides(slideAt: (index: number) => number): void {
+		this.pendingReturn.update(
+			(pending) => pending && { ...pending, originIndex: slideAt(pending.originIndex) },
+		);
+	}
+
 	/**
 	 * Adopt the loaded deck's authored show selection.
 	 *

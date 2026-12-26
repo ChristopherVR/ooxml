@@ -119,6 +119,39 @@ it('tells the show where each slide went', () => {
 	expect(slideAt(0)).toBe(1);
 });
 
+it.each<[string, { order?: number[]; at: number; hidden?: string[]; now: string; next: string }]>([
+	['the next slide', { at: 1, now: 'acd', next: 'c' }],
+	['not a slide that is hidden', { order: [0, 1, 3], at: 1, hidden: ['c'], now: 'acd', next: 'd' }],
+	['the next of a custom show', { order: [3, 1, 0], at: 1, now: 'acd', next: 'a' }],
+	['the one before at the end of the order', { order: [2, 0, 1], at: 1, now: 'acd', next: 'a' }],
+	['past others that went with it', { at: 0, now: 'd', next: 'd' }],
+	['near a hidden slide that was shown', { order: [0, 3], at: 1, now: 'acd', next: 'd' }],
+])('goes on with %s when the slide on screen is gone', (_, { order, at, hidden, now, next }) => {
+	const { show } = setup();
+	const slides = (ids: string) =>
+		[...ids].map((id) => ({ id, hidden: hidden?.includes(id) })) as PptxSlide[];
+	const changing = vi.fn();
+	show.start(running({ changing, ...(order && { order: () => order }) }));
+	const after = slides(now);
+	const slideAt = show.changing({ before: slides('abcd'), now: after, slideAt: () => 0 });
+	expect(after[slideAt(at)]?.id).toBe(next);
+	// The show and the rest of the viewer go on at the same slide.
+	expect(changing.mock.calls[0]![0].slideAt(at)).toBe(slideAt(at));
+});
+
+it('passes by a slide that the same change hides', () => {
+	const { show } = setup();
+	show.start(running());
+	const slide = (id: string, hidden = false) => ({ id, hidden }) as PptxSlide;
+	const now = [slide('b', true), slide('c')];
+	const slideAt = show.changing({
+		before: [slide('a'), slide('b'), slide('c')],
+		now,
+		slideAt: () => 0,
+	});
+	expect(now[slideAt(0)]?.id).toBe('c');
+});
+
 it('gives a control the viewer it is in, also through a shadow root and from the stage', () => {
 	const first = setup();
 	const second = setup(live({ isShared: true }));

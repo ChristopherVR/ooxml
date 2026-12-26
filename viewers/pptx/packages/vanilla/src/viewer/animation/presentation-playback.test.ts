@@ -425,6 +425,14 @@ describe('createPresentationPlayback zoom navigation', () => {
 		expect(playback.consumeZoomReturnOnAdvance(2)).toBe(0);
 	});
 
+	it('returns to the same slide after others put one before it', () => {
+		const playback = createPresentationPlayback();
+		playback.navigateToZoomTarget({ targetSlideIndex: 2, returnToParent: true }, 0, slideDeck(4));
+		playback.follow(3, (index) => index + 1);
+		expect(playback.consumeZoomReturnOnAdvance(2)).toBeUndefined();
+		expect(playback.consumeZoomReturnOnAdvance(3)).toBe(1);
+	});
+
 	it('never arms an excursion when returnToParent is false', () => {
 		const playback = createPresentationPlayback();
 		playback.navigateToZoomTarget({ targetSlideIndex: 2, returnToParent: false }, 0, slideDeck(4));

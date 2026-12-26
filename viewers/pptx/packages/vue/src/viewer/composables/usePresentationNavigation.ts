@@ -2,11 +2,17 @@ import {
 	acceptsPresentationInput,
 	beginZoomExcursion,
 	buildZoomTransitionOverride,
+	moveZoomExcursion,
 	resolveShowBackward,
 	resolveShowForward,
 	showSlideArrival,
 } from 'ooxml-ui/pptx';
-import type { ShowSlideArrival, ZoomExcursion, ZoomNavigationTarget } from 'ooxml-ui/pptx';
+import type {
+	ShowDeckChange,
+	ShowSlideArrival,
+	ZoomExcursion,
+	ZoomNavigationTarget,
+} from 'ooxml-ui/pptx';
 /**
  * usePresentationNavigation: where a slideshow advance actually lands.
  *
@@ -76,8 +82,11 @@ export interface UsePresentationNavigationResult {
 	 * and slide-zoom tiles link to whatever slide they name.
 	 */
 	goTo: (index: number) => void;
-	/** The slides changed, and the one on screen is at `index` now: no transition plays. */
-	follow: (index: number) => void;
+	/**
+	 * The slides changed, and the one on screen is at `index` now: no transition plays. `place` tells
+	 * where any other slide is.
+	 */
+	follow: (index: number, place: ShowDeckChange['place']) => void;
 	next: () => ShowSlideArrival | undefined;
 	prev: () => void;
 	/**
@@ -142,7 +151,8 @@ export function usePresentationNavigation(
 	}
 
 	let isFollowing = false;
-	function follow(index: number): void {
+	function follow(index: number, place: ShowDeckChange['place']): void {
+		zoomExcursion.value = moveZoomExcursion(zoomExcursion.value, place);
 		if (index !== currentIndex.value) {
 			isFollowing = true;
 			currentIndex.value = index;

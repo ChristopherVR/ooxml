@@ -418,10 +418,11 @@ export class PresentationOverlayComponent implements OnInit {
 		followLiveShow({
 			stage: () => this.rootRef()?.nativeElement ?? null,
 			slideId: () => (this.endOfShow() ? undefined : this.currentSlide()?.id),
+			order: () => this.navigator.showOrder(),
 			isMoving: () => this.activeTransition() !== null || this.annotations.currentStroke() !== null,
 			changing: ({ slideAt, place }) => {
 				this.annotations.moveSlides(place);
-				this.navigator.follow(slideAt(this.currentIndex()));
+				this.navigator.follow(slideAt(this.currentIndex()), place);
 			},
 		});
 

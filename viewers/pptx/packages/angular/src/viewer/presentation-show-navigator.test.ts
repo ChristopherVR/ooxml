@@ -34,7 +34,11 @@ interface Harness {
 function makeNavigator(
 	deck: PptxSlide[],
 	endWithBlackSlide?: boolean,
-	options?: { loopContinuously?: boolean; authoredRange?: AuthoredSlideRange },
+	options?: {
+		loopContinuously?: boolean;
+		authoredRange?: AuthoredSlideRange;
+		setActiveSlide?: (index: number) => void;
+	},
 ): Harness {
 	const emitted: number[] = [];
 	let closes = 0;
@@ -45,7 +49,7 @@ function makeNavigator(
 		setSlide: () => undefined,
 	} as unknown as AnimationPlaybackService;
 	const annotations = {
-		setActiveSlide: () => undefined,
+		setActiveSlide: options?.setActiveSlide ?? (() => undefined),
 	} as unknown as PresentationAnnotationsService;
 
 	const navigator = new PresentationShowNavigator({
@@ -403,5 +407,45 @@ describe('presentationShowNavigator slides that change during the show', () => {
 		expect(harness.navigator.activeTransition()).toBeNull();
 		expect(harness.navigator.endOfShow()).toBe(true);
 		expect(harness.emitted).toStrictEqual([1]);
+	});
+});
+
+describe('presentationShowNavigator after others changed the slides', () => {
+	const added = (index: number) => index + 1;
+
+	it('goes back to the same last slide', () => {
+		const deck = slides(false, false, false);
+		const { navigator } = makeNavigator(deck);
+		navigator.goToSlide(2);
+		navigator.goToSlide(1);
+		deck.unshift(...slides(false));
+		navigator.follow(2, added);
+		navigator.goToLastViewed();
+		expect(navigator.currentIndex()).toBe(3);
+	});
+
+	it('has no last slide when that is gone', () => {
+		const { navigator } = makeNavigator(slides(false, false, false));
+		navigator.goToSlide(2);
+		navigator.follow(1, (index) => (index === 0 ? undefined : index - 1));
+		navigator.goToLastViewed();
+		expect(navigator.currentIndex()).toBe(1);
+	});
+
+	it('returns from a zoom to the slide it was clicked on', () => {
+		const deck = slides(false, false, false);
+		const { navigator } = makeNavigator(deck);
+		navigator.navigateToZoomTarget({ targetSlideIndex: 1, returnToParent: true });
+		deck.unshift(...slides(false));
+		navigator.follow(2, added);
+		navigator.navigate('next');
+		expect(navigator.currentIndex()).toBe(1);
+	});
+
+	it('draws on the slide that took the place of a removed one', () => {
+		const setActiveSlide = vi.fn();
+		const { navigator } = makeNavigator(slides(false, false), undefined, { setActiveSlide });
+		navigator.follow(0, () => undefined);
+		expect(setActiveSlide).toHaveBeenLastCalledWith(0);
 	});
 });
