@@ -94,4 +94,51 @@ describe('applySmartArtRoleColors', () => {
 				.fill,
 		).toBe('#cccccc');
 	});
+
+	it('leaves revTx text boxes unfilled even when colorRoles is absent or has no fill', () => {
+		const nodes: DiagramNode[] = [
+			{ id: 'a', text: 'Step 1', styleRole: 'revTx' },
+			{ id: 'b', text: 'Step 2' },
+		];
+		const withStyleLabel = { ...rect('b', '#4472C4'), styleLabel: 'revTx' };
+		const result = baseResult([rect('a', '#4472C4'), withStyleLabel]);
+
+		const withoutColorRoles = applySmartArtRoleColors(result, nodes, undefined);
+		expect(withoutColorRoles.nodes[0]).toMatchObject({ fill: 'none', styleLabel: 'revTx' });
+		expect(withoutColorRoles.nodes[1]).toMatchObject({ fill: 'none', styleLabel: 'revTx' });
+
+		const withEmptyRoleFill = applySmartArtRoleColors(result, nodes, {
+			revTx: { fill: [], line: [], textFill: ['#112233'] },
+		});
+		expect(withEmptyRoleFill.nodes[0]).toMatchObject({
+			fill: 'none',
+			fontColor: '#112233',
+			styleLabel: 'revTx',
+		});
+	});
+
+	it('paints translucent panel roles using themeLightColor while preserving explicit fontColor', () => {
+		const nodes: DiagramNode[] = [
+			{ id: 'p1', text: 'Panel 1', styleRole: 'fgAcc1' },
+			{ id: 'p2', text: 'Panel 2', styleRole: 'fgAcc1', style: { fontColor: '#00AA00' } },
+		];
+		const result = baseResult([
+			rect('p1', '#4472C4'),
+			{ ...rect('p2', '#4472C4'), fontColor: '#00AA00' },
+		]);
+
+		const overlaid = applySmartArtRoleColors(result, nodes, undefined, '#1E1E1E');
+		expect(overlaid.nodes[0]).toMatchObject({
+			fill: '#1E1E1E',
+			fillOpacity: 0.9,
+			stroke: '#4472C4',
+			strokeWidth: 1,
+			fontColor: '#ffffff',
+		});
+		expect(overlaid.nodes[1]).toMatchObject({
+			fill: '#1E1E1E',
+			fillOpacity: 0.9,
+			fontColor: '#00AA00',
+		});
+	});
 });

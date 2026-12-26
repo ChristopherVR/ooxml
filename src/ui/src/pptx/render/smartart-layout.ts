@@ -135,6 +135,8 @@ export function computeSmartArtLayout(
 	interpolation?: SmartArtPaletteInterpolation,
 	layoutDefinition?: PptxSmartArtLayoutDefinition,
 	presLayoutVars?: PptxSmartArtPresLayoutVars,
+	colorRoles?: NonNullable<PptxSmartArtData['colorTransform']>['roleColors'],
+	themeLightColor?: string,
 ): SmartArtLayoutResult {
 	const flat = flattenNodes(nodes);
 	const family = resolveLayoutFamily(nodes, resolvedLayoutType, layout);
@@ -152,6 +154,8 @@ export function computeSmartArtLayout(
 		style,
 		elementId,
 		presLayoutVars,
+		...(colorRoles !== undefined && { colorRoles }),
+		...(themeLightColor !== undefined && { themeLightColor }),
 	});
 	// No nodes means that the interpreter could not place them; the saved drawing reads it so too.
 	if (interpreted && interpreted.nodes.length > 0) {
@@ -195,7 +199,12 @@ export function computeSmartArtLayout(
 /** The subset of `PptxSmartArtData` {@link computeSmartArtElementLayout} needs. */
 export type SmartArtElementLayoutSource = Pick<
 	PptxSmartArtData,
-	'resolvedLayoutType' | 'layout' | 'layoutDefinition' | 'presLayoutVars' | 'colorTransform'
+	| 'resolvedLayoutType'
+	| 'layout'
+	| 'layoutDefinition'
+	| 'presLayoutVars'
+	| 'colorTransform'
+	| 'themeLightColor'
 >;
 
 /**
@@ -243,5 +252,7 @@ export function computeSmartArtElementLayout(
 		smartArtData.colorTransform?.fillInterpolation,
 		smartArtData.layoutDefinition,
 		smartArtData.presLayoutVars,
+		smartArtData.colorTransform?.roleColors,
+		smartArtData.themeLightColor,
 	);
 }

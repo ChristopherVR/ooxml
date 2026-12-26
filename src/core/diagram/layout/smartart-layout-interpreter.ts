@@ -104,6 +104,8 @@ export interface InterpretLayoutInput {
 	 * to the default in `smartart-layout-item-font-size.ts`.
 	 */
 	fontName?: string;
+	/** The theme's light colour (`lt1`), used by `labelPainter` for translucent panels. */
+	themeLightColor?: string;
 }
 
 /** Run the recognised arrangement algorithm, or `undefined` when none applies. */
@@ -236,8 +238,17 @@ function runArrangement(
 					flat,
 				)
 			: withPyramidBands;
+	const itemStyleLabel = itemNode(plan.node)?.styleLabel;
+	const withItemStyleLabel = itemStyleLabel
+		? {
+				...withCycleRingContent,
+				nodes: withCycleRingContent.nodes.map((n) =>
+					n.styleLabel ? n : { ...n, styleLabel: itemStyleLabel },
+				),
+			}
+		: withCycleRingContent;
 	if (!hub) {
-		return withCycleRingContent;
+		return withItemStyleLabel;
 	}
 	const hubNode = buildHubRenderedNode(
 		plan.node,
@@ -251,7 +262,7 @@ function runArrangement(
 		childrenOf,
 		input.fontName,
 	);
-	return { ...withCycleRingContent, nodes: [hubNode, ...withCycleRingContent.nodes] };
+	return { ...withItemStyleLabel, nodes: [hubNode, ...withItemStyleLabel.nodes] };
 }
 
 /**
@@ -272,5 +283,10 @@ export function interpretSmartArtLayout(
 		return undefined;
 	}
 	const withCustomLayout = applyCustomLayoutOverrides(result, input.flat, input.box);
-	return applySmartArtRoleColors(withCustomLayout, input.flat, input.colorRoles);
+	return applySmartArtRoleColors(
+		withCustomLayout,
+		input.flat,
+		input.colorRoles,
+		input.themeLightColor,
+	);
 }

@@ -147,6 +147,8 @@ export interface RenderedNodeIdentity {
 	styleLabel?: string | undefined;
 	/** Preset adjustments (`a:avLst`) to cache, e.g. a connector arrow's `adj1`/`adj2`. */
 	shapeAdjustments?: Record<string, number> | undefined;
+	/** Opacity of the fill alone (0..1), from the style label's `a:alpha`; absent when opaque. */
+	fillOpacity?: number | undefined;
 }
 
 /** A node rendered as an SVG rect (rounded or flat). */
@@ -159,8 +161,6 @@ export interface RenderedRectNode extends RenderedNodeTextStyle, RenderedNodeIde
 	height: number;
 	rx: number;
 	fill: string;
-	/** Opacity of the fill alone (0..1), from the style label's `a:alpha`; absent when opaque. */
-	fillOpacity?: number | undefined;
 	stroke: string;
 	strokeWidth: number;
 	opacity: number;

@@ -63,6 +63,9 @@ function tryLegacy(
 		}),
 		...(smartArtData.connections !== undefined && { connections: smartArtData.connections }),
 		...(smartArtData.themeMinorFont !== undefined && { fontName: smartArtData.themeMinorFont }),
+		...(smartArtData.themeLightColor !== undefined && {
+			themeLightColor: smartArtData.themeLightColor,
+		}),
 	});
 	return interpreted && interpreted.nodes.length > 0 ? interpreted : undefined;
 }

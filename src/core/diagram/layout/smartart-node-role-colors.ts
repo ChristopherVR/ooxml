@@ -16,39 +16,58 @@
  * @module smartart-node-role-colors
  */
 
-import type { DiagramNode } from '../model';
+import { labelPainter } from '../engine/label-paint';
+import type { DiagramNode, DiagramRoleColorList } from '../model';
 import type { RenderedNode, SmartArtLayoutResult } from './smartart-layout-types';
 
 /** Per-styleLbl-role resolved colour lists (from a diagram colour transform). */
-export type SmartArtColorRoleMap = Record<string, { fill: string[]; line: string[] }>;
+export type SmartArtColorRoleMap = Record<string, DiagramRoleColorList>;
 
 /**
- * Overlay each node's own quick-style role fill colour onto the interpreter
- * output. Returns `result` unchanged when `colorRoles` is empty/absent.
+ * Overlay each node's own quick-style role fill colour and style-label paint
+ * (`labelPainter`: unfilled `revTx` text boxes, translucent panels, backdrops)
+ * onto the interpreter output. Returns `result` unchanged when no node carries
+ * a matching role.
  */
 export function applySmartArtRoleColors(
 	result: SmartArtLayoutResult,
 	flat: DiagramNode[],
 	colorRoles: SmartArtColorRoleMap | undefined,
+	themeLightColor?: string,
 ): SmartArtLayoutResult {
-	if (!colorRoles || Object.keys(colorRoles).length === 0) {
-		return result;
-	}
+	const hasRoles = Boolean(colorRoles && Object.keys(colorRoles).length > 0);
 	const nodeById = new Map(flat.map((node) => [node.id, node]));
 	const roleOccurrence = new Map<string, number>();
+	const paintLabel = labelPainter({ roles: colorRoles, light: themeLightColor });
+	let changed = false;
 	const nodes = result.nodes.map((node): RenderedNode => {
 		const source = node.nodeId ? nodeById.get(node.nodeId) : undefined;
-		const role = source?.styleRole;
+		const role = node.styleLabel ?? source?.styleRole;
 		if (!role || source?.style?.fillColor) {
 			return node;
 		}
-		const roleFillColors = colorRoles[role]?.fill;
+		const labelPaint = paintLabel(role, node.fill);
+		if (Object.keys(labelPaint).length > 0) {
+			changed = true;
+			const { fontColor: labelColor, ...body } = labelPaint;
+			return {
+				...node,
+				...body,
+				...(labelColor && !source?.style?.fontColor ? { fontColor: labelColor } : {}),
+				styleLabel: role,
+			};
+		}
+		if (!hasRoles) {
+			return node;
+		}
+		const roleFillColors = colorRoles?.[role]?.fill;
 		if (!roleFillColors || roleFillColors.length === 0) {
 			return node;
 		}
+		changed = true;
 		const index = roleOccurrence.get(role) ?? 0;
 		roleOccurrence.set(role, index + 1);
 		return { ...node, fill: roleFillColors[index % roleFillColors.length]! };
 	});
-	return { ...result, nodes };
+	return changed ? { ...result, nodes } : result;
 }

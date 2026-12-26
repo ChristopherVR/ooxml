@@ -89,6 +89,7 @@ export function splitEntryFields(
 		foldedNodeIds: entry.nodeIds.slice(1),
 		presetOverride: roleRenderPreset(entry, original),
 		itemRoleName: entry.role.name,
+		...(entry.role.styleLabel ? { styleLabel: entry.role.styleLabel } : {}),
 		literalText: entry.literalText,
 		// Also update the live-preview `.text` field (normally the arranger's
 		// own top-level text, inherited unchanged by every split entry
