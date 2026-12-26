@@ -117,6 +117,17 @@ describe('text read right to left', () => {
 			expect(hebrew.direction).toBe('rtl');
 			expect(hebrew.textAlign).toBe('right');
 			expect(parseFloat(hebrew.paddingRight)).toBeGreaterThan(5);
+			// Excel measures the indent from the side of the text, whatever its direction.
+			for (const [text, alignment] of [
+				[`1 ${HEBREW}`, { indent: 1 }],
+				[HEBREW, { indent: 1, readingOrder: 1 }],
+				['abc', { horizontal: 'right', indent: 1 }],
+			] as const) {
+				const at = style(text, alignment, rightToLeft);
+				expect(at.textAlign).toBe('right');
+				expect(parseFloat(at.paddingRight)).toBeGreaterThan(5);
+				expect(at.paddingLeft).toBe('');
+			}
 			const latin = style('abc', undefined, rightToLeft);
 			expect(latin.direction).toBe(rightToLeft ? 'ltr' : '');
 			expect(latin.textAlign).toBe('left');

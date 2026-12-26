@@ -36,9 +36,7 @@ export function cellCss(view: CellView): string {
 	const last = lastLineSide(view);
 	if (last) parts.push(`text-align-last:${last}`);
 	if (view.indentPx)
-		parts.push(
-			`padding-${view.rtl && alignsRight(view) ? 'right' : 'left'}:${view.indentPx + 2}px`,
-		);
+		parts.push(`padding-${alignsRight(view) ? 'right' : 'left'}:${view.indentPx + 2}px`);
 	const fill = view.fill;
 	if (fill && 'background' in fill) parts.push(`background:${fill.background}`);
 	else if (fill && 'gradient' in fill) parts.push(`background:${fill.gradient}`);
