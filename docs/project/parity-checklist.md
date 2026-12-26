@@ -413,20 +413,18 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       formats are open ([format coverage](../xlsx/dev/parity-status.md)).
 
 - [ ] **P1** Power Query (M) queries are carried verbatim and never run; query tables and
-      connections are listed, their properties edited and refreshed only with data a host
-      provider supplies. Edit Links lists, changes the source of, updates (through a host
-      provider or a picked file) and breaks external workbook links. Evidence:
-      `xlsx/links/*.test.ts`, Excel `ChangeLink` and `BreakLink` measurements and reopen checks,
-      and `e2e/xlsx/data-connections.spec.ts` in six bindings. Check Status reads the linked
-      file through the host provider or a picked file and names missing sheets, and Open Source
-      shows that file read-only (`ooxml-ui/xlsx` `dialogs/inspect-link.ts`). Break Link writes the
-      saved values into charts that read the link (`links/chart-links.ts`), and refuses while a
-      table, pivot cache or unsupported chart part reads it. A refresh that grows a query table
-      inserts cells, whole rows or overwrites, following `growShrinkType` (`edit/query-space.ts`).
-      Open: DDE and OLE links are listed only; connection types other than text, OLE DB and web are
-      listed read-only; a deleted connection that a query table uses is marked deleted as Excel
-      does, but what Excel does with it once that table or sheet is deleted too is unmeasured, so it
-      stays; table-based (Power Query) refresh is untested against Excel.
+      connections are listed, their properties edited and refreshed only with data a host provider
+      supplies. Edit Links lists, changes the source of, updates (through a host provider or a
+      picked file) and breaks external workbook links. Evidence: `xlsx/links/*.test.ts`, Excel
+      `ChangeLink` and `BreakLink` measurements and reopen checks, and
+      `e2e/xlsx/data-connections.spec.ts` in six bindings. Check Status reads the linked file
+      through the host provider or a picked file and names missing sheets, and Open Source shows
+      that file read-only (`ooxml-ui/xlsx` `dialogs/inspect-link.ts`). Break Link writes the saved
+      values into charts that read the link (`links/chart-links.ts`), and refuses while a table,
+      pivot cache or unsupported chart part reads it. A refresh that grows a query table inserts
+      cells, whole rows or overwrites, following `growShrinkType` (`edit/query-space.ts`). Open: DDE
+      and OLE links are listed only; connection types other than text, OLE DB and web are listed
+      read-only; table-based (Power Query) refresh is untested against Excel.
 
 - [ ] **P2** Slicers and timelines in a shared room (`collab/slicer-spec.ts`,
       `collab/table-ids.ts`): the last change wins per slicer, so a move and a new style at the same
@@ -436,38 +434,33 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       out, when its reports filter different ranges. A report that gets another source is
       disconnected from those that also filter other reports. While a co-author's refresh has
       reached only one of two reports, a save writes them as two caches, and a slicer or timeline on
-      both is saved with the first one only. The frame written for a slicer of a co-author has not
-      been opened in Excel. A room carries at most 1,024 of them. In a room of an earlier release,
-      the first person with slicers decides which ones the room has: a colleague who joins later
-      with others loses those. Of two tables that two people add at the same moment under one name,
-      a formula that already names the later one reads the first, and a PivotTable made of one of
-      two such tables with the same columns takes the first of them.
+      both is saved with the first one only. A room carries at most 1,024 of them. In a room of an
+      earlier release, the first person with slicers decides which ones the room has: a colleague
+      who joins later with others loses those. Of two tables that two people add at the same moment
+      under one name, a formula that already names the later one reads the first, and a PivotTable
+      made of one of two such tables with the same columns takes the first of them.
 
 - [ ] **P1** PivotTables that stay read-only and preserved (`pivot/admission.ts`, `pivot/read.ts`):
       sources outside the workbook (external connections, OLAP and the Data Model); a calculated
-      item on a grouped field (Microsoft documents that the field has to be ungrouped first), a date
-      field or the report filter field itself; giving one field both a timeline and a Date Filter (a
-      file that has both loads as editable when its saved cells are the dates that pass both,
-      `pivot/date-report-filter.test.ts`, and stays out of a shared room, where it cannot be
-      changed, because older releases cannot save it); label filters on date group fields (Excel
-      refuses them through `PivotFilters.Add2`, so they are unmeasured); and a change to calculated
-      fields or groups that would split a cache whose reports on both sides have slicers; and a
-      report that names conditional format rules of the `x14` extension, or formats by position
-      (`pivot/areas-read.ts`). Already editable, with a save and reload in this library but no
-      workbook of Excel's to compare: formats, conditional formats and texts for errors and empty
-      cells of a report (`pivot/own-formats.test.ts`; after a field moves to another axis the moved
-      items do not show the report's cell styles), a date field as the report filter, a timeline
-      beside a Date Filter on another field, one timeline on several PivotTables
-      (`pivot/date-report-filter.test.ts`) and a calculated field over a number-grouped field
-      (`pivot/group-calc.test.ts`). The same holds for calculated items beside groups, calculated
-      fields, a report filter or label and value filters of other fields, on several fields at once
-      (where they cross, the last formula in solve order decides; the expected numbers of that test
-      were worked out by hand, not by Excel) and with formulas for single cells: such a report loads
-      as editable only when every computed cell equals the one Excel saved
-      (`pivot/calculated-items.test.ts`). As Microsoft documents, the summary function cannot be
-      changed while there are calculated items, so only Sum value fields can be added; which formula
-      wins when two single-cell formulas overlap is unmeasured. Copying a sheet gives a slicer
-      shared by several of its PivotTables a cache of its own over the copies
+      item in a report with a grouped field (Excel does not open such a file, so the command is
+      off), on a date field or on the report filter field itself; a calculated field beside a date
+      group, and a number field that is grouped and a value at once; giving one field both a
+      timeline and a Date Filter (a file that has both loads as editable when its saved cells are
+      the dates that pass both, `pivot/date-report-filter.test.ts`, and stays out of a shared room,
+      where it cannot be changed, because older releases cannot save it); label filters on date
+      group fields (Excel refuses them through `PivotFilters.Add2`, so they are unmeasured); and a
+      change to calculated fields or groups that would split a cache whose reports on both sides
+      have slicers; and a report that names conditional format rules of the `x14` extension, or
+      formats by position (`pivot/areas-read.ts`). Editable and compared with reports Excel 16 made
+      (`pivot/options.test.ts`): formats, conditional formats and texts for errors and empty cells
+      (after a field moves to another axis the moved items do not show the report's cell styles), a
+      date field as the report filter, a timeline beside a Date Filter on another field, one
+      timeline on several PivotTables, a calculated field over a number-grouped field, and
+      calculated items beside calculated fields, a report filter or filters of other fields, on
+      several fields and with formulas for single cells. A report loads as editable only when every
+      computed cell equals the one Excel saved. As Microsoft documents, the summary function cannot
+      be changed while there are calculated items, so only Sum value fields can be added. Copying a
+      sheet gives a slicer shared by several of its PivotTables a cache of its own over the copies
       (`xlsx/edit/sheet-copy-objects.test.ts`). Reports whose ranges overlap stay refused because
       Excel 16 never saves one (it refuses to create or grow a report over another).
 
@@ -484,29 +477,27 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       leaves such a shared view alone. Still preserved without being applied: sorts by stroke (the
       order Excel uses for it is not published and was not measured) and sorts of rich values. Two
       sort levels on one column and filters by the Excel 2010 icon sets (3 stars, 3 triangles, 5
-      boxes, as `x14:iconFilter`, MS-XLSX 2.2.4.12) are applied and saved; what is written has not
-      been opened in Excel, and it holds no fallback for Excel 2007. A view that filters by such a
-      set stays unapplied when no icon rule the editor draws shows it (icons of the user's own
-      choice and a PivotTable's icon rules count). ActiveX controls never run and their properties
-      and events are not read.
+      boxes, as `x14:iconFilter`, MS-XLSX 2.2.4.12) are applied and saved; Excel opens and lists the
+      views, but which rows it then shows is unmeasured, since a view cannot be activated
+      unattended, and what is written holds no fallback for Excel 2007. Outside a view, an icon
+      filter on a table is saved as a list of values. A view that filters by such a set stays
+      unapplied when no icon rule the editor draws shows it (icons of the user's own choice and a
+      PivotTable's icon rules count). ActiveX controls never run and their properties and events are
+      not read.
 
 - [ ] **P2** Icon rules (`conditional-extensions.ts`): the `x14` icon rules of a PivotTable
       (`@pivot`) stay as read: the report names each by its priority, so they are not listed or
       edited, and other people in a room do not see them. A copy of a PivotTable rule, or one given
       another area, is a rule of the sheet. An earlier release in the room does not move an `x14`
       rule that stays as read when the rules around it change. Two rules added to a sheet at once
-      have one priority until the rules are edited again, and a new rule cannot be undone once a
-      co-author added another one after it. Open: a rule of the older sets that is in the extension
-      for another reason (a threshold on another sheet) is drawn, printed, sorted and filtered by,
-      but stays as read too: it is not listed, edited, cleared or seen by others in a room; an
-      `.xlsb` file's rules of a PivotTable are not read; an earlier release in a room shows the
-      icons of the plain set and would save those. None of what is written has been opened in Excel.
-      In a room that an older release started, the list of rules has none of the `x14` rules, and it
-      replaces the one of a newcomer.
-- [ ] **P2** Stop If True on a colour scale, data bar or icon rule (plain or `x14`): Excel's PDF
-      stops the fill and bold of the rules below it, while `Range.DisplayFormat` reports that they
-      still apply. Here they still apply (`layout/cf-evaluator.ts`); the screen is not measured.
-
+      have one priority until the rules are edited again (Excel opens such a file and numbers them
+      in file order), and a new rule cannot be undone once a co-author added another one after it.
+      Open: a rule of the older sets that is in the extension for another reason (a threshold on
+      another sheet) is drawn, printed, sorted and filtered by, but stays as read too: it is not
+      listed, edited, cleared or seen by others in a room; an `.xlsb` file's rules of a PivotTable
+      are not read; an earlier release in a room shows the icons of the plain set and would save
+      those. In a room that an older release started, the list of rules has none of the `x14` rules,
+      and it replaces the one of a newcomer.
 - [ ] **P2** Insert cells and delete cells (a band). Allow Edit Ranges can split when crossed and
       now saves pieces in Excel 16.0's measured order (`xlsx/edit/shift-protected-ranges.test.ts`).
       Ignored errors move with their existing cells, leaving inserted cells unflagged, including
@@ -524,9 +515,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       inserted into a table by Insert cells continues the header to its left as Excel does (the
       recorded `hB3` case passes, `xlsx/edit/structural-shifts.test.ts`); deleting every data row of
       a table keeps a one-row table, as in Excel (the recorded `delete-rows-2-to-9` table case
-      passes). Still different: with active filter criteria, Shift Up over rows that run past the
-      filter's last row should also remove the filter's rows (two recorded cases, left out of
-      `xlsx/edit/structural-shifts.test.ts`; the recording does not show which other cells move).
+      passes). With active criteria in the filter of the sheet or of a table, Shift Up and deleting
+      whole rows delete the visible rows of the selection whole, as in Excel, and Shift Up asks
+      first (`edit/filter-shift-up-excel.test.ts`, `edit/filter-shift-up-objects.test.ts`). Still
+      different: more than 128 separate groups of visible rows are refused, and so are a whole array
+      formula with a hidden row in it, a table whose hidden row would become its header, and rows
+      across the header of a filtered table selected beside it; a merge selected in part stays
+      merged. The assistant's and MCP server's `deleteRows` takes every row it is given, hidden ones
+      too.
 
 ### Calculation
 
@@ -554,14 +550,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P2** User custom lists are kept in the browser's localStorage (session only when it is
       blocked) or in the host's own profile (`customization.customLists`;
-      `src/ui/src/xlsx/dialogs/custom-lists.test.ts`), so roaming needs a host; hidden columns are skipped when sorting left to right but
-      that was not checked against Excel; value, custom-list and left-to-right sorts and the filter
-      criteria were checked against ECMA-376 and unit tests, not against row results recorded from
-      Excel; and a colour level picked from a tinted theme colour is saved as our resolved RGB,
-      which can be up to 3 steps per channel off the RGB Excel resolves, so Excel's own Reapply may
-      not match those cells. Sorting on cell colour (direct, theme and conditional-format fills),
-      font colour and icon, On Top and On Bottom, one or several levels, now gives the row order
-      Excel 16 gives (`edit/sort-colors-excel.test.ts`, `record-xlsx-sort-colors.ps1`, 2026-12-05).
+      `src/ui/src/xlsx/dialogs/custom-lists.test.ts`), so roaming needs a host. Value, custom-list
+      and left-to-right sorts (hidden columns included), filter criteria and tinted colours match
+      results recorded from Excel 16 (`edit/behaviour-excel.test.ts`). Still different: `equals`
+      with a number also matches the value where Excel matches only the text a cell shows (10 shown
+      as 10.00), and cells shown empty by their number format do not count as blank for `=`. Sorting
+      on cell colour (direct, theme and conditional-format fills), font colour and icon, On Top and
+      On Bottom, one or several levels, now gives the row order Excel 16 gives
+      (`edit/sort-colors-excel.test.ts`, `record-xlsx-sort-colors.ps1`, 2026-12-05).
 
 - [ ] **P1** ActiveX events and expression assignments do not run. ActiveX controls show their saved
       picture and the reason. The macro runtime can route control events to document modules
@@ -600,12 +596,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Create New and link-to-file. The model formats left are under PowerPoint's Insert line.
 
 - [ ] **P1** Data: Get Data reads text, CSV and workbooks itself. From Web, From Database and From
-      Other Sources need a host provider (`customization.dataSources.getData`, which returns a
-      table for a new sheet; `xlsx/links/get-data.test.ts`) and are off with the reason without
-      one. A provider can name a connection:
-      it and a query table are then saved, and Refresh asks the host again after reopening
-      (`xlsx/links/host-query.test.ts`; the written parts follow ECMA-376 and have not been
-      opened in Excel). The editor has no connectors and no query editor.
+      Other Sources need a host provider (`customization.dataSources.getData`, which returns a table
+      for a new sheet; `xlsx/links/get-data.test.ts`) and are off with the reason without one. A
+      provider can name a connection: it and a query table are then saved, and Refresh asks the host
+      again after reopening (`xlsx/links/host-query.test.ts`; Excel opens the written parts without
+      repair; a refresh by Excel is untested). The editor has no connectors and no query editor.
 
 - [ ] **P2** View > Window, several windows on one workbook (`xlsx/windows/` in `src/ui`,
       `xlsx/ui/window-views.ts`): only the first window is saved and shared, and the view edits of
@@ -614,15 +609,16 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (`Worksheet.windowViews`) but not opened; a window without the focus shows a sheet in Page
       Layout as the normal grid; the ribbon, formula bar and sheet tabs are there once, for the
       window in use; Custom Views save and show the first window; the windows of another open
-      workbook cannot be arranged or compared ("Windows of active workbook" is fixed), and the
-      sizes Excel gives tiled and cascaded windows are unmeasured. What Excel does with Arrange All
-      while two windows are compared (here they stay compared) is unmeasured.
-      Freeze Panes, Freeze Top Row and Freeze First Column freeze the visible cells of a
-      scrolled window, and files frozen that way keep their first frozen cell (`FreezePane.start`,
-      `sheetView/@topLeftCell`; `xlsx/freeze.test.ts`); what Excel freezes when the active cell is
-      outside the window or is its first cell, and how it moves such a pane when rows above it are
-      inserted, is unmeasured. Accessibility rules are not compared with Excel's, and the Convert to
-      Comments output was not compared with Excel's own command (not reachable through COM).
+      workbook cannot be arranged or compared ("Windows of active workbook" is fixed), and the sizes
+      Excel gives tiled and cascaded windows are unmeasured. What Excel does with Arrange All while
+      two windows are compared (here they stay compared) is unmeasured. Freeze Panes, Freeze Top Row
+      and Freeze First Column freeze the visible cells of a scrolled window, and files frozen that
+      way keep their first frozen cell (`FreezePane.start`, `sheetView/@topLeftCell`;
+      `xlsx/freeze.test.ts`); with the active cell outside the window or on its first cell, half of
+      the window is frozen, as in Excel, and the pane follows inserted and deleted rows
+      (`edit/behaviour-excel.test.ts`); what Excel freezes with hidden rows in the window is
+      unmeasured. Accessibility rules are not compared with Excel's, and the Convert to Comments
+      output was not compared with Excel's own command (not reachable through COM).
 
 ## Word
 

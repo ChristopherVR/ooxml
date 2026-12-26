@@ -680,6 +680,37 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ## Excel
 
+- [x] **P1** Query tables and connections open in Excel without repair: 33 workbooks, refreshed,
+      resized, renamed, copied and deleted. Queries whose name a defined name may not have keep it.
+      Files of releases up to 3.4.1 are repaired by the next save
+      (`xlsx/write/query-tables.test.ts`, `xlsx/write/query-names.test.ts`,
+      `scripts/xlsx-acceptance-queries.ts`); Excel 16.0 build 20625, 2026-12-27.
+
+- [x] **P2** Slicers (a co-author's included), sheet views and `x14` icon rules open in Excel
+      without repair, and colour sorts in views saved by Excel are applied
+      (`xlsx/edit/named-view-filters.test.ts`, `scripts/xlsx-acceptance-slicers.ts`,
+      `scripts/xlsx-acceptance-views.ts`); Excel 16.0 build 20625, 2026-12-27.
+
+- [x] **P1** PivotTable options (formats, conditional formats, error and empty texts, date report
+      filters, timelines, calculated fields and items) give Excel's numbers and survive its refresh
+      (`xlsx/pivot/options.test.ts`, `scripts/xlsx-acceptance-pivot-options.ts`); Excel 16.0 build
+      20625, 2026-12-27.
+
+- [x] **P2** Stop If True on colour scales, data bars and icon sets holds back the rules below, as
+      on Excel's screen and in its PDF (`xlsx/layout/cf-stop.test.ts`); Excel 16.0 build 20625,
+      2026-12-27.
+
+- [x] **P2** Sorts, filter criteria, theme tints and frozen panes match results recorded from Excel,
+      apart from the two differences the checklist names (`xlsx/edit/behaviour-excel.test.ts`,
+      `xlsx/filter-menu.test.ts`); a table slicer has one item for texts that differ only in case
+      (`xlsx/slicer/edit.test.ts`); Excel 16.0 build 20625, 2026-12-27.
+
+- [x] **P2** With active filter criteria, Shift Up deletes the visible rows whole after asking, and
+      deleting whole rows keeps the hidden ones: 162 and 49 recorded cases plus 45 whole-row
+      deletes, apart from the differences the checklist lists
+      (`xlsx/edit/filter-shift-up-excel.test.ts`, `xlsx/edit/filter-shift-up-objects.test.ts`,
+      `vba/run/excel-edits/cells.test.ts`); Excel 16.0 build 20625, 2026-12-27.
+
 - [x] **P2** The worksheet PDF export prints right-to-left sheets from the right edge in the Excel
       profile: the first column, print titles and row headings at the right margin, the next page
       across with the columns further left, and merges, borders, drawings and overflowing text
