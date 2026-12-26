@@ -60,7 +60,10 @@ export function parseDeclarations(style: string | undefined): Map<string, string
 			.slice(colon + 1)
 			.replace(/\s+/g, ' ')
 			.trim();
-		if (name) declarations.set(name, value);
+		if (!name) continue;
+		// In the order that counts: one repeated later comes after what stands between.
+		declarations.delete(name);
+		declarations.set(name, value);
 	}
 	return declarations;
 }

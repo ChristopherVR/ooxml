@@ -19,6 +19,8 @@ import { elementEnd, listReference, scanWordLists, type WordClipboardList } from
 import { wordRunStyle, type PastedRunProperties } from './word-runs';
 import { characterStyleName, paragraphStyleName, readWordStyleSheet } from './word-styles';
 import { FieldTracker } from './word-fields';
+import { ClipboardTableReader } from './table-reader';
+import { ROW_DATA, TABLE_DATA, CELL_DATA } from './table-data';
 import {
 	noteBodies,
 	noteBodyId,
@@ -45,6 +47,8 @@ export interface WordClipboardOptions {
 	numId?(list: WordClipboardList): number | undefined;
 	/** The id of the destination's paragraph style named `name`, or `undefined` when it has none. */
 	paragraphStyleId?(name: string, css?: ReadonlyMap<string, string>): string | undefined;
+	/** The id of the destination's table style named `name`, or `undefined` when it has none. */
+	tableStyleId?(name: string): string | undefined;
 	/** The id of the destination's character style named `name`. */
 	characterStyleId?(name: string, css?: ReadonlyMap<string, string>): string | undefined;
 }
@@ -209,7 +213,14 @@ export function normalizeWordClipboardHtml(
 		options.note && /mso-element\s*:\s*(?:footnote|endnote)/i.test(html)
 			? noteBodies(tokenizeHtml(html))
 			: undefined;
-	return normalizeTokens(tokens, sheet, options, notes);
+	const tables = new ClipboardTableReader(html, tokens, (className) => {
+		const style = sheet.classes.get(className);
+		// `MsoNormalTable` is a table without a style.
+		return !style || className === 'MsoNormalTable'
+			? undefined
+			: options.tableStyleId?.(style.name);
+	});
+	return normalizeTokens(tokens, sheet, options, notes, tables);
 }
 
 function normalizeTokens(
@@ -217,6 +228,7 @@ function normalizeTokens(
 	sheet: ReturnType<typeof readWordStyleSheet>,
 	options: WordClipboardOptions,
 	notes?: Map<string, HtmlToken[]>,
+	tables?: ClipboardTableReader,
 ): string {
 	const inserted = new Set<string>();
 	const numIds = new Map<string, number | undefined>();
@@ -257,6 +269,7 @@ function normalizeTokens(
 			continue;
 		}
 		if (token.kind === 'close') {
+			tables?.close(token.name);
 			const at = stack.map((entry) => entry.source).lastIndexOf(token.name);
 			if (at < 0) continue;
 			while (stack.length > at) close(stack.pop()!);
@@ -336,6 +349,11 @@ function normalizeTokens(
 			continue;
 		}
 		if (token.selfClosing) continue;
+		if (tables?.placeholder(token)) {
+			index = elementEnd(tokens, index) - 1;
+			continue;
+		}
+		const format = tables?.open(token, index)?.attrs;
 		let entry: Open;
 		if (name === 'o:p') {
 			// `<o:p>&nbsp;</o:p>` is how Word keeps an empty paragraph from collapsing.
@@ -361,6 +379,9 @@ function normalizeTokens(
 			out += startTag(name, {
 				colspan: token.attrs.get('colspan'),
 				rowspan: token.attrs.get('rowspan'),
+				[TABLE_DATA]: format?.[TABLE_DATA],
+				[ROW_DATA]: format?.[ROW_DATA],
+				[CELL_DATA]: format?.[CELL_DATA],
 			});
 			entry = { source: name, closing: `</${name}>`, props: {} };
 		} else {

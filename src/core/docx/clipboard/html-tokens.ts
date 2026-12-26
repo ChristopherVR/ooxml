@@ -13,6 +13,8 @@ export type HtmlToken =
 	| { kind: 'marker'; condition: string | null }
 	| { kind: 'open'; name: string; attrs: Map<string, string>; selfClosing: boolean }
 	| { kind: 'close'; name: string };
+/** The place of each tag in the source, for a caller that changes some and keeps the rest. */
+export type TagPlaces = Map<HtmlToken, readonly [start: number, end: number]>;
 
 const NAME = /[A-Za-z][\w:.-]*/y;
 const ATTRIBUTE = /\s*([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/y;
@@ -53,7 +55,7 @@ function readTag(html: string, start: number): { token: HtmlToken; end: number }
 }
 
 /** Splits `html` into tokens; unterminated constructs become text, as a browser shows them. */
-export function tokenizeHtml(html: string): HtmlToken[] {
+export function tokenizeHtml(html: string, places?: TagPlaces): HtmlToken[] {
 	const tokens: HtmlToken[] = [];
 	let text = '';
 	const flush = () => {
@@ -101,6 +103,7 @@ export function tokenizeHtml(html: string): HtmlToken[] {
 		}
 		flush();
 		tokens.push(tag.token);
+		places?.set(tag.token, [lt, tag.end]);
 		index = tag.end;
 	}
 	flush();

@@ -161,7 +161,7 @@ describe('Word clipboard HTML', () => {
 		expect(html).toContain('Text with a note<sup>1</sup></p>');
 		expect(html).toMatch(/<sup>1<\/sup> The\s+footnote text\./);
 		expect(html).not.toMatch(/_ftn|<hr|supportFootnotes|\[1\]/);
-		expect(html).toMatch(/<table>\s*<tr>\s*<td>/);
+		expect(html).toMatch(/<table [^>]*>\s*<tr[^>]*>\s*<td[^>]*>/);
 		expect(html).toContain('<p data-docx-paragraph-style="Normal"><b>A1</b></p>');
 		// Word's empty paragraph after a table (`<o:p>&nbsp;</o:p>`) stays an empty paragraph.
 		expect(html).toContain('<p data-docx-paragraph-style="Normal"></p>');

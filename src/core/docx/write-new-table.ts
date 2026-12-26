@@ -35,13 +35,17 @@ export function createTable(
 		for (const cell of row) {
 			const tc = makeW(doc, 'tc');
 			// Word sizes an AutoFit table without cell widths from its content, ignoring the grid:
-			// give each new cell its grid width as its preferred width, as Word's Insert Table does.
+			// give each new cell its grid width as its preferred width, as Word's Insert Table does,
+			// unless the table says that its content decides (a pasted one without widths).
 			const span = cell.gridSpan ?? 1;
 			const gridWidth = grid.slice(start, start + span).reduce((sum, width) => sum + width, 0);
 			start += span;
 			const tcPr = buildCellProperties(
 				doc,
-				cell.widthTwips === undefined && cell.widthPercent === undefined && gridWidth > 0
+				table.layout !== 'autofit' &&
+					cell.widthTwips === undefined &&
+					cell.widthPercent === undefined &&
+					gridWidth > 0
 					? { ...cell, widthTwips: twipsOf(gridWidth) }
 					: cell,
 			);
