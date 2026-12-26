@@ -12,6 +12,7 @@ import type { PptxElement, ShapeStyle, TextStyle } from 'ooxml-core/pptx';
 import { hasShapeProperties, hasTextProperties } from 'ooxml-core/pptx';
 
 import { characterFormatsOf } from '../character-formats';
+import { isElementLocked } from '../element-locks';
 import { fillColorOf, strokeColorOf, textColorOf } from '../inspector-helpers';
 import { watchMixedColorPicks } from '../mixed-color-pick';
 import { text3dEmuToPt } from '../text-3d-fields';
@@ -115,8 +116,12 @@ function charactersOf(element: PptxElement): Partial<TextStyle>[] {
 		: formats;
 }
 
-/** Whether the elements of `selection` that have what `control` shows disagree on it. */
-export function isControlMixed(selection: readonly PptxElement[], control: MixedControl): boolean {
+/**
+ * Whether the elements of `selected` that have what `control` shows disagree on it. A locked one,
+ * which an edit leaves as it is, does not count: a toggle could never be switched off with it.
+ */
+export function isControlMixed(selected: readonly PptxElement[], control: MixedControl): boolean {
+	const selection = selected.filter((element) => !isElementLocked(element));
 	if (selection.length < 2) {
 		return false;
 	}

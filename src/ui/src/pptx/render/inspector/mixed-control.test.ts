@@ -28,6 +28,13 @@ describe('controls a binding draws itself', () => {
 		expect(isControlMixed([a, same, other], 'strokeColor')).toBe(true);
 	});
 
+	it('does not count a locked element, which no edit reaches', () => {
+		const bold = (id: string) => element(id, { textStyle: { bold: true } });
+		const locked = element('l', { textStyle: {}, locks: { noMove: true } });
+		expect(isControlMixed([bold('a'), bold('b'), locked], 'bold')).toBe(false);
+		expect(isControlMixed([bold('a'), element('c', { textStyle: {} }), locked], 'bold')).toBe(true);
+	});
+
 	it('has no common fill colour for a solid and a gradient fill', () => {
 		const solid = element('a', { shapeStyle: { fillMode: 'solid', fillColor: '#ff0000' } });
 		const gradient = element('b', { shapeStyle: { fillMode: 'gradient', fillColor: '#ff0000' } });

@@ -63,6 +63,16 @@ describe('withMixedHomeState', () => {
 		expect(mixed['home.font.fontFamily']).toMatchObject({ value: '', description: label });
 	});
 
+	it('does not count a locked box, which no click would change', () => {
+		const locked = { ...box('l', {}), locks: { noMove: true } } as unknown as PptxElement;
+		const bold = [box('a', { bold: true }), box('b', { bold: true })];
+		const agree = withMixedHomeState(strip(), { selection: [...bold, locked], label });
+		expect(agree['home.font.bold']).toEqual(strip()['home.font.bold']);
+		const selection = [bold[0]!, box('c', {}), locked];
+		const differ = withMixedHomeState(strip(), { selection, label });
+		expect(differ['home.font.bold']?.pressed).toBe('mixed');
+	});
+
 	it('crosses out a colour and presses no alignment', () => {
 		const selection = [
 			box('a', { color: '#ff0000', align: 'left' }),

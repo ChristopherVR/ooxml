@@ -13,6 +13,7 @@ import type { TableCellRef } from 'ooxml-core/pptx/editor/render/table-cells-tex
 
 import { elementBulletKind } from './bullet-toggle';
 import { characterFormatsOf } from './character-formats';
+import { isElementLocked } from './element-locks';
 import { otherTargetsOf } from './inspector/mixed-target';
 import { tableTextStyleOf } from './inspector/table-text-style';
 import { isTextBeingEdited } from './inspector/text-command-fan-out';
@@ -87,7 +88,9 @@ const disagree = <T>(items: readonly T[], read: (item: T) => unknown): boolean =
  * then about that text.
  */
 export function withMixedHomeState(controls: Controls, input: HomeMixedInput): Controls {
-	const { selection, label: description } = input;
+	const { label: description } = input;
+	// A command leaves a locked element as it is: with it a toggle would stay half pressed for ever.
+	const selection = input.selection.filter((element) => !isElementLocked(element));
 	if (selection.length < 2 || isTextBeingEdited()) {
 		return controls;
 	}
