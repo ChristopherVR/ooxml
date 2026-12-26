@@ -1,5 +1,6 @@
-import { TextSelection, type Command, type EditorState } from 'prosemirror-state';
+import { Selection, TextSelection, type Command, type EditorState } from 'prosemirror-state';
 import type { Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
+import { slotsOf } from './table-restructure';
 import { canExecuteTableCommand, executeTableCommand } from './table-commands';
 
 /** Depth of the innermost table cell holding the position, or -1 outside a table. */
@@ -97,6 +98,60 @@ export function cellTab(direction: 1 | -1): Command {
 			}
 			return true;
 		}
+		return true;
+	};
+}
+
+/** The position before the cell of `table` that shows in column `column` of row `row`. */
+function cellInColumn(table: ProseMirrorNode, start: number, row: number, column: number) {
+	const slot = slotsOf(table)[row]?.find(({ col, span }) => col <= column && column < col + span);
+	let found: number | undefined;
+	table.forEach((rowNode, rowOffset) =>
+		rowNode.forEach((cell, offset) => {
+			if (cell === slot?.cell) found = start + rowOffset + 1 + offset;
+		}),
+	);
+	return found;
+}
+
+/**
+ * The up and down keys on the first or last line of a cell: the cell above or below in the same
+ * column, or the text outside the table, as in Word. Browsers go through the cells of a row instead.
+ */
+export function cellVertical(direction: 1 | -1): Command {
+	return (state, dispatch, view) => {
+		const { $from, empty } = state.selection;
+		const depth = cellDepth($from);
+		if (!view || !empty || depth < 2 || !$from.parent.isTextblock) return false;
+		const down = direction === 1;
+		const cell = $from.node(depth);
+		if ($from.index(depth) !== (down ? cell.childCount - 1 : 0)) return false;
+		if (!view.endOfTextblock(down ? 'down' : 'up')) return false;
+		const table = $from.node(depth - 2);
+		const slots = slotsOf(table);
+		const row = slots.findIndex((entries) => entries.some((slot) => slot.cell === cell));
+		const own = slots[row]?.find((slot) => slot.cell === cell);
+		if (!own) return false;
+		const next = down ? row + (Number(cell.attrs.rowspan) || 1) : row - 1;
+		const start = $from.start(depth - 2);
+		const outside = next < 0 || next >= table.childCount;
+		const target = outside ? undefined : cellInColumn(table, start, next, own.col);
+		if (!outside && target === undefined) return false;
+		if (!dispatch) return true;
+		const { doc, tr } = state;
+		const edge = outside
+			? down
+				? $from.after(depth - 2)
+				: $from.before(depth - 2)
+			: target! + (down ? 1 : doc.nodeAt(target!)!.nodeSize - 1);
+		const near = Selection.near(doc.resolve(edge), direction);
+		// Straight up or down from the caret, in the line there.
+		const line = view.coordsAtPos(near.head);
+		const left = view.coordsAtPos($from.pos).left;
+		const at = view.posAtCoords({ left, top: (line.top + line.bottom) / 2 });
+		const $at = at && doc.resolve(at.pos);
+		const same = $at && $at.parent === near.$head.parent && $at.parent.isTextblock;
+		dispatch(tr.setSelection(same ? TextSelection.create(doc, at.pos) : near).scrollIntoView());
 		return true;
 	};
 }

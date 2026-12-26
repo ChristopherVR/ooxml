@@ -21,7 +21,7 @@ import {
 import { applyHighlight, toggleVerticalAlign } from './inline-commands';
 import { applyFontFormat, toggleCharacterBorder } from './font-format';
 import { executeTableCommand } from './table-commands';
-import { cellTab } from './table-navigation';
+import { cellTab, cellVertical } from './table-navigation';
 import { insertHardBreak } from './hard-break-command';
 import { insertPageBreak, insertColumnBreak, insertBreakCommand } from './page-break-command';
 import { INSERT_COLUMN_BREAK_BINDING } from './binding-labels';
@@ -122,6 +122,8 @@ export function editorKeymap(showSearch: () => void, getModel?: () => DocumentMo
 	);
 	return keymap({
 		...shortcuts,
+		ArrowUp: cellVertical(-1),
+		ArrowDown: cellVertical(1),
 		...(getModel && {
 			Enter: editable(
 				chainCommands(
