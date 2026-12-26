@@ -17,6 +17,15 @@ export async function questionsAnswered(page: Document, signal: AbortSignal): Pr
 	} while (!signal.aborted && hasOpenDialog(page));
 }
 
+/** A Record command with nothing left to do is disabled, and takes the focus with it: move it on. */
+export function keepRecordFocus(host: HTMLElement): void {
+	const { body, defaultView } = host.ownerDocument;
+	defaultView?.setTimeout(() => {
+		if (body.ownerDocument.activeElement === body)
+			focusRibbonCommand(host, 'record.record.fromBeginning');
+	}, 50);
+}
+
 /**
  * A slide show may have built the ribbon anew, so the focus goes back to the command by its name, or
  * to the slide where another tab is open now.

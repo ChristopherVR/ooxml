@@ -16,3 +16,7 @@ the microphone is unplugged, what you recorded until then is kept. **Clear Recor
 timings or the narrations of one slide or of all slides, and never a sound you inserted yourself.
 The microphone is on only while the show is recorded, and the sound goes nowhere but into the
 presentation.
+
+A slide with a Cameo also takes your picture: **Record > Cameo > Record camera clip** puts the clip in
+the place, shape and style of the Cameo, where it plays with the slide, and **Reset to Cameo** turns
+it back into the live camera.

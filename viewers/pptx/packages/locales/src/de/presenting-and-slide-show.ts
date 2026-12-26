@@ -286,6 +286,8 @@ export const translations = {
 	'pptx.record.cameraClip': 'Kameraclip aufnehmen',
 	'pptx.record.includeMic': 'Mikrofon einschließen',
 	'pptx.record.stopAndInsert': 'Beenden und einfügen',
+	'pptx.record.intoCameo':
+		'Der Clip übernimmt Platz, Form und Formatierung des Cameos auf dieser Folie.',
 	'pptx.record.cameraClipFailed': 'Der Kameraclip konnte nicht aufgenommen werden.',
 	'pptx.record.audioLimit':
 		'Eine Aufnahme kann {{minutes}} Minuten dauern. Danach wird sie automatisch eingefügt.',

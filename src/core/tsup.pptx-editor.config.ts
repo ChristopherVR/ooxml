@@ -79,6 +79,7 @@ export const pptxEditorEntries = {
 	'pptx/editor/render/table-style-builtins': 'pptx/editor/render/table-style-builtins.ts',
 	'pptx/editor/render/slide-operations': 'pptx/editor/render/slide-operations.ts',
 	'pptx/editor/render/narration': 'pptx/editor/render/narration.ts',
+	'pptx/editor/render/cameo-clip': 'pptx/editor/render/cameo-clip.ts',
 	'pptx/editor/render/slide-search': 'pptx/editor/render/slide-search.ts',
 	'pptx/editor/render/slide-size-rescale': 'pptx/editor/render/slide-size-rescale.ts',
 	'pptx/editor/render/slide-transition-edits': 'pptx/editor/render/slide-transition-edits.ts',

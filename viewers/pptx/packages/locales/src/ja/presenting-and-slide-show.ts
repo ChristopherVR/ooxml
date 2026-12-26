@@ -85,6 +85,8 @@ export const translations = {
 	'pptx.record.cameraClip': 'カメラ クリップを録画',
 	'pptx.record.includeMic': 'マイクを含める',
 	'pptx.record.stopAndInsert': '停止して挿入',
+	'pptx.record.intoCameo':
+		'クリップは、このスライドのカメオと同じ位置、図形、スタイルで配置されます。',
 	'pptx.record.cameraClipFailed': 'カメラ クリップを録画できませんでした。',
 	'pptx.record.audioLimit': '録音できるのは {{minutes}} 分までです。その後は自動的に挿入されます。',
 	'pptx.record.microphoneFailed':

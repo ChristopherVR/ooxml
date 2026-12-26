@@ -1,3 +1,4 @@
+import { clipInCameo, findCameo } from 'ooxml-core/pptx/editor/render/cameo-clip';
 import { CAMERA_CLIP_EXTENSION } from 'ooxml-core/pptx/editor/render/slide-operations';
 import { showOfficeServiceDialog } from '../../dialog/office-service-dialog';
 import type { OfficeUiCheckbox } from '../../form/checkbox';
@@ -5,15 +6,20 @@ import { pickVideoRecordingFormat, VIDEO_MIME_CANDIDATES } from '../export/video
 import type { Translator } from '../i18n/translator';
 import { mediaElementFromFile } from '../render/building-blocks/media-element-from-file';
 import type { RecordTarget } from '../render/ribbon-record-commands';
+import { framedCamera, videoPicture } from './camera-frame';
 import { createClipRecorder } from './clip-recorder';
 import { definePptxCheckbox } from './office-aliases';
 
+const POSTER_SECONDS = 0.6;
 const CAMERA_FORMATS = [
 	...VIDEO_MIME_CANDIDATES.filter((type) => type.startsWith('video/mp4')),
 	...VIDEO_MIME_CANDIDATES.filter((type) => type.startsWith('video/webm')),
 ];
 
-/** Attach camera footage as an embedded video after the user chooses Stop and Insert. */
+/**
+ * Attach camera footage as an embedded video after the user chooses Stop and Insert. On a slide with
+ * a Cameo it takes the Cameo's place, in its frame and style, and plays with the slide.
+ */
 export function recordCameraClip(
 	host: HTMLElement,
 	initial: RecordTarget,
@@ -37,12 +43,22 @@ export function recordCameraClip(
 		return;
 	}
 
+	const cameo = initial.commitSlides && findCameo(initial.slides[initial.slideIndex]!.elements);
+	const ratio = cameo && cameo.width / cameo.height;
+	const hint = doc.createElement('p');
+	hint.textContent = cameo ? t('pptx.record.intoCameo') : '';
+	hint.hidden = !cameo;
+	let poster: string | undefined;
 	const preview = doc.createElement('video');
 	preview.autoplay = true;
 	preview.muted = true;
 	preview.playsInline = true;
 	preview.style.maxWidth = '100%';
 	preview.hidden = true;
+	// An early picture, once a camera had time to find its light: it is black after the camera stops.
+	preview.addEventListener('timeupdate', () => {
+		if (!poster || preview.currentTime < POSTER_SECONDS) poster = videoPicture(preview) ?? poster;
+	});
 	definePptxCheckbox(view.customElements);
 	const mic = doc.createElement('pptx-ui-checkbox') as OfficeUiCheckbox;
 	const micCaption = t('pptx.record.includeMic');
@@ -60,8 +76,10 @@ export function recordCameraClip(
 		view,
 		t,
 		mimeType: format.mimeType,
-		constraints: () => ({ video: true, audio: mic.checked }),
+		constraints: () => ({ video: ratio ? { aspectRatio: ratio } : true, audio: mic.checked }),
+		prepare: async (stream) => (ratio ? framedCamera(stream, ratio, doc) : stream),
 		streaming(stream) {
+			if (stream) poster = undefined;
 			preview.hidden = !stream;
 			preview.srcObject = stream ?? null;
 		},
@@ -71,12 +89,24 @@ export function recordCameraClip(
 			const file = new File(recorded, `camera.${format.container}`, { type: format.blobType });
 			const clip = file.size ? await mediaElementFromFile(file, initial.canvasSize, doc) : null;
 			if (clip?.type !== 'media') return false;
-			if (dialog.open && host.isConnected && isCurrent())
-				target()?.insert({ ...clip, name: heading, extensionXml: [CAMERA_CLIP_EXTENSION] });
+			const live = dialog.open && host.isConnected && isCurrent() ? target() : undefined;
+			if (!live) return true;
+			const recordedClip = {
+				...clip,
+				name: heading,
+				extensionXml: [CAMERA_CLIP_EXTENSION],
+				...(poster && { posterFrameData: poster }),
+			};
+			const placed = cameo && clipInCameo(live.slides[live.slideIndex]!, recordedClip);
+			if (placed && live.commitSlides)
+				live.commitSlides(
+					live.slides.map((slide, index) => (index === live.slideIndex ? placed : slide)),
+				);
+			else live.insert(recordedClip);
 			return true;
 		},
 		failure: () => t('pptx.record.cameraClipFailed'),
 	});
-	dialog.append(micLabel, doc.createTextNode(' '), control, preview, status);
+	dialog.append(hint, micLabel, doc.createTextNode(' '), control, preview, status);
 	dialog.show();
 }

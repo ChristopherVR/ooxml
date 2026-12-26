@@ -84,6 +84,8 @@ export const translations = {
 	'pptx.record.cameraClip': '카메라 클립 녹화',
 	'pptx.record.includeMic': '마이크 포함',
 	'pptx.record.stopAndInsert': '중지하고 삽입',
+	'pptx.record.intoCameo':
+		'클립이 이 슬라이드의 카메오를 대신하며 위치, 도형, 스타일을 그대로 사용합니다.',
 	'pptx.record.cameraClipFailed': '카메라 클립을 녹화하지 못했습니다.',
 	'pptx.record.audioLimit':
 		'녹음은 최대 {{minutes}}분까지 가능하며, 그 후에는 자동으로 삽입됩니다.',

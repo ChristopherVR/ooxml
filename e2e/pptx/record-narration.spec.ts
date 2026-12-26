@@ -108,6 +108,8 @@ test.describe('Record a narration', () => {
 		await page.keyboard.press('Control+y');
 		await expect.poll(() => saved(page)).toEqual(both);
 
+		// A show may have built the ribbon anew, on its first tab.
+		await openRibbonTab(page, 'Record');
 		await command(page, 'manage.clear').click();
 		await page.getByRole('button', { name: 'Clear Narrations on All Slides' }).click();
 		await expect

@@ -285,6 +285,8 @@ export const translations = {
 	'pptx.record.cameraClip': 'Enregistrer un clip vidéo',
 	'pptx.record.includeMic': 'Inclure le microphone',
 	'pptx.record.stopAndInsert': 'Arrêter et insérer',
+	'pptx.record.intoCameo':
+		'Le clip prend la place, la forme et le style du Cameo de cette diapositive.',
 	'pptx.record.cameraClipFailed': 'Impossible d’enregistrer le clip vidéo.',
 	'pptx.record.audioLimit':
 		'Un enregistrement peut durer {{minutes}} minutes. Il est ensuite inséré automatiquement.',

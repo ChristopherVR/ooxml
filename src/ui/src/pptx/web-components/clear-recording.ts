@@ -12,7 +12,7 @@ import {
 } from 'ooxml-core/pptx/editor/render/slide-operations';
 
 import { showOfficeServiceDialog } from '../../dialog/office-service-dialog';
-import { focusRibbonCommand } from '../coach/after-show';
+import { keepRecordFocus } from '../coach/after-show';
 import type { Translator } from '../i18n/translator';
 import type { RecordTarget } from '../render/ribbon-record-commands';
 import css from './clear-recording.css?raw';
@@ -70,10 +70,7 @@ export function clearRecording(
 			const now = live();
 			now?.commitSlides?.(clear(now.slides, isAll ? undefined : now.slideIndex));
 			dialog.close();
-			// With nothing left to clear the command is disabled, and takes the focus with it.
-			doc.defaultView?.setTimeout(() => {
-				if (doc.activeElement === doc.body) focusRibbonCommand(host, 'record.record.fromBeginning');
-			}, 50);
+			keepRecordFocus(host);
 		});
 		list.append(button);
 	}

@@ -11,6 +11,8 @@ export interface ClipRecorderOptions {
 	/** Leave out for the browser's own choice. */
 	mimeType?: string | undefined;
 	constraints: () => MediaStreamConstraints;
+	/** What to record of the stream that was opened, where that is not all of it. */
+	prepare?: ((stream: MediaStream) => Promise<MediaStream>) | undefined;
 	/** Recording started, with the stream shown, or ended. */
 	streaming: (stream: MediaStream | undefined) => void;
 	/** Whether the choices of the dialog can be changed. */
@@ -37,6 +39,7 @@ export function createClipRecorder(options: ClipRecorderOptions): HTMLButtonElem
 	control.textContent = t('pptx.titleBar.record');
 
 	let stream: MediaStream | undefined;
+	let prepared: MediaStream | undefined;
 	let recorder: MediaRecorder | undefined;
 	let limit: ReturnType<typeof setTimeout> | undefined;
 	let canceled = false;
@@ -45,7 +48,8 @@ export function createClipRecorder(options: ClipRecorderOptions): HTMLButtonElem
 	const release = () => {
 		clearTimeout(limit);
 		for (const track of stream?.getTracks() ?? []) track.stop();
-		stream = undefined;
+		if (prepared !== stream) for (const track of prepared?.getTracks() ?? []) track.stop();
+		stream = prepared = undefined;
 		options.streaming(undefined);
 	};
 	const cancel = () => {
@@ -110,9 +114,16 @@ export function createClipRecorder(options: ClipRecorderOptions): HTMLButtonElem
 				dialog.close();
 				return;
 			}
-			options.streaming(stream);
+			prepared = options.prepare ? await options.prepare(stream) : stream;
+			// Closed while the picture was prepared.
+			if (!current()) {
+				release();
+				dialog.close();
+				return;
+			}
+			options.streaming(prepared);
 			const active = new view.MediaRecorder(
-				stream,
+				prepared,
 				options.mimeType ? { mimeType: options.mimeType } : {},
 			);
 			const recorded: Blob[] = [];
@@ -131,7 +142,8 @@ export function createClipRecorder(options: ClipRecorderOptions): HTMLButtonElem
 				'stop',
 				() => {
 					if (recorder !== active) return;
-					if (saveRequested) void save(recorded);
+					// Also when the device went away: what came before that counts.
+					if (saveRequested || recorded.length) void save(recorded);
 					else fail();
 				},
 				{ once: true },

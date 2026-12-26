@@ -335,15 +335,18 @@ the live-feed descriptor.
 
 Record > Cameo > Record camera clip requests camera access when the user selects Record.
 Microphone access requires selecting Include microphone. Recording happens locally and the
-clip becomes embedded video in the presentation if the user selects Stop and insert. Closing
-the dialog stops capture and discards the unsaved clip. Once inserted, the video follows the
-same save, share and collaboration behavior as other embedded media.
+clip becomes embedded video in the presentation if the user selects Stop and insert, or if the
+camera is disconnected during the recording. Closing the dialog stops capture and discards the
+unsaved clip. Once inserted, the video follows the same save, share and collaboration behavior as
+other embedded media.
 
 Insert > Audio > Record Audio requests microphone access when the user selects Record. The recording
 is made and converted locally and becomes embedded audio in the presentation when the user selects
-Stop and insert, or after ten minutes; closing the dialog discards it.
+Stop and insert, after ten minutes or when the microphone is disconnected; closing the dialog
+discards it.
 
-Reset to Cameo removes editor-recorded clips from the slide. The package writer can retain
+Reset to Cameo replaces editor-recorded clips with the live picture, which stays off until somebody
+turns the camera on. The package writer can retain
 the unused media parts when saving an existing file.
 
 ### Forms and add-in links

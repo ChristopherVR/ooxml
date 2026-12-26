@@ -884,6 +884,7 @@ export const translationsEn: Record<string, string> = {
 	'pptx.record.cameraClip': 'Record camera clip',
 	'pptx.record.includeMic': 'Include microphone',
 	'pptx.record.stopAndInsert': 'Stop and insert',
+	'pptx.record.intoCameo': 'The clip takes the place, shape and style of the Cameo on this slide.',
 	'pptx.record.cameraClipFailed': 'Could not record the camera clip.',
 	'pptx.record.audioLimit':
 		'A recording can last {{minutes}} minutes. It is then inserted by itself.',

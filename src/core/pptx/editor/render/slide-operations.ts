@@ -11,7 +11,12 @@
  * modules' id convention.
  */
 
-import type { PptxElement, PptxGraphicFrameExtension, PptxSlide } from 'ooxml-core/pptx';
+import type {
+	MediaPptxElement,
+	PptxElement,
+	PptxGraphicFrameExtension,
+	PptxSlide,
+} from 'ooxml-core/pptx';
 export { remapZoomTargets } from '../../core/utils/remap-zoom-targets';
 import { cloneElement, cloneSlide, duplicateSlide } from '../../index';
 
@@ -24,7 +29,7 @@ export const CAMERA_CLIP_EXTENSION: PptxGraphicFrameExtension = {
 	},
 };
 
-export function isCameraClip(element: PptxElement): boolean {
+export function isCameraClip(element: PptxElement): element is MediaPptxElement {
 	return (
 		element.type === 'media' &&
 		element.mediaType === 'video' &&

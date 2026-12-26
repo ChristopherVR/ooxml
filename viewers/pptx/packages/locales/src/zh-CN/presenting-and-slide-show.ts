@@ -83,6 +83,7 @@ export const translations = {
 	'pptx.record.cameraClip': '录制摄像头片段',
 	'pptx.record.includeMic': '包括麦克风',
 	'pptx.record.stopAndInsert': '停止并插入',
+	'pptx.record.intoCameo': '该片段将取代此幻灯片上的摄像头画面，并沿用其位置、形状和样式。',
 	'pptx.record.cameraClipFailed': '无法录制摄像头片段。',
 	'pptx.record.audioLimit': '录音最长可达 {{minutes}} 分钟，之后会自动插入。',
 	'pptx.record.microphoneFailed':
