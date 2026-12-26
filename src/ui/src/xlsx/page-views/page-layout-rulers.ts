@@ -64,7 +64,8 @@ export function paintRulers(
 	const cols = Math.max(...layout.pages.map((p) => p.slotCol)) + 1;
 	const rows = Math.min(50, Math.max(...layout.pages.map((p) => p.slotRow)) + 1);
 	const gap = PAGE_VIEW_GAP;
-	for (let c = 0; c < Math.min(cols, 20); c++)
+	const first = layout.rightToLeft ? Math.max(0, cols - 20) : 0;
+	for (let c = first; c < Math.min(cols, first + 20); c++)
 		rule(
 			doc,
 			horizontal,

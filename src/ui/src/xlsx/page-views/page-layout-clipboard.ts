@@ -25,8 +25,11 @@ export function pageRects(
 		if (!rows.length || !cols.length) continue;
 		const a = pageViewCellRect(layout, metrics, page.number, rows[0]!, cols[0]!);
 		const b = pageViewCellRect(layout, metrics, page.number, rows.at(-1)!, cols.at(-1)!);
-		if (a && b)
-			rects.push({ x: a.x, y: a.y, width: b.x + b.width - a.x, height: b.y + b.height - a.y });
+		if (!a || !b) continue;
+		// The first column is the right one on a right-to-left sheet.
+		const x = Math.min(a.x, b.x);
+		const width = Math.max(a.x + a.width, b.x + b.width) - x;
+		rects.push({ x, y: a.y, width, height: b.y + b.height - a.y });
 	}
 	return rects;
 }

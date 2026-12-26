@@ -5,6 +5,9 @@ export const PAGE_LAYOUT_CSS = `
 .xpl-root{position:absolute;inset:0;overflow:auto;background:var(--xve-page-surround, var(--office-surface, #e6e6e6));
 	font-family:var(--xve-font,var(--office-font,system-ui,sans-serif));outline:none;color:#000;-webkit-user-select:none;user-select:none}
 .xpl-root[hidden]{display:none}
+/* A right-to-left sheet: the first page is where the scroller starts, at the right. */
+.xpl-root[data-rtl]{direction:rtl}
+.xpl-root[data-rtl]>.xpl-sizer{direction:ltr;width:max-content;min-width:100%}
 .xpl-sizer{display:grid;grid-template-columns:20px 1fr;grid-template-rows:20px 1fr;position:relative}
 .xpl-corner{position:sticky;left:0;top:0;z-index:7;background:var(--xve-header-bg, var(--office-surface, #f3f3f3));border-right:1px solid var(--xve-border,var(--office-border,#c6c6c6));border-bottom:1px solid var(--xve-border,var(--office-border,#c6c6c6))}
 .xpl-ruler-h{position:sticky;top:0;z-index:6;height:20px;background:var(--xve-header-bg, var(--office-surface, #f3f3f3));overflow:hidden;border-bottom:1px solid var(--xve-border,var(--office-border,#c6c6c6))}

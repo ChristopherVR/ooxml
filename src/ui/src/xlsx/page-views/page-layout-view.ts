@@ -115,7 +115,9 @@ export function createPageLayoutView(
 			blank.textContent = ctx.t('Click to add data');
 			content.append(blank);
 		}
+		const width = page.columns.reduce((sum, col) => sum + metrics!.colWidth(col), 0);
 		const inner = el(doc, 'div', 'xpl-inner');
+		if (layout.rightToLeft) inner.style.left = `${page.content.width - width * layout.scale}px`;
 		inner.style.transform = `scale(${layout.scale})`;
 		inner.innerHTML = pageTable(
 			workbook,
@@ -123,12 +125,13 @@ export function createPageLayoutView(
 			{
 				rows: page.rows,
 				columns: page.columns,
-				width: page.colLefts.length
-					? page.colLefts[page.colLefts.length - 1]! +
-						metrics!.colWidth(page.columns[page.columns.length - 1]!)
-					: 0,
+				width,
 			},
-			{ headings: false, gridLines: activeView(ctx)?.showGridLines !== false },
+			{
+				headings: false,
+				gridLines: activeView(ctx)?.showGridLines !== false,
+				rightToLeft: !!layout.rightToLeft,
+			},
 		);
 		content.append(inner);
 	};
@@ -152,10 +155,13 @@ export function createPageLayoutView(
 			cell.style.cssText = `left:${page.content.x - page.paper.x + page.colLefts[i]! * layout!.scale}px;top:${page.content.y - page.paper.y - 17}px;width:${metrics!.colWidth(col) * layout!.scale}px;height:16px`;
 			node.append(cell);
 		});
+		// Two pixels off the side the columns start at.
+		const x = page.content.x - page.paper.x;
+		const at = layout.rightToLeft ? x + page.content.width + 2 : x - 34;
 		page.rows.forEach((row, i) => {
 			const cell = el(doc, 'div', 'xpl-rowhdr');
 			cell.textContent = String(row + 1);
-			cell.style.cssText = `left:${page.content.x - page.paper.x - 34}px;top:${page.content.y - page.paper.y + page.rowTops[i]! * layout!.scale}px;width:32px;height:${metrics!.rowHeight(row) * layout!.scale}px`;
+			cell.style.cssText = `left:${at}px;top:${page.content.y - page.paper.y + page.rowTops[i]! * layout!.scale}px;width:32px;height:${metrics!.rowHeight(row) * layout!.scale}px`;
 			node.append(cell);
 		});
 	};
@@ -170,7 +176,7 @@ export function createPageLayoutView(
 		layout = undefined;
 		if (!workbook || !workbook.sheets[sheetIndex()]) return;
 		try {
-			layout = pageViewLayout(workbook, sheetIndex());
+			layout = pageViewLayout(workbook, sheetIndex(), undefined, !!activeView(ctx)?.rightToLeft);
 		} catch (error) {
 			const message = el(doc, 'div', 'xpl-error');
 			message.textContent = ctx.t(
@@ -180,6 +186,7 @@ export function createPageLayoutView(
 			return;
 		}
 		metrics = createGridMetrics(workbook.sheets[sheetIndex()]!, { zoom: 100 });
+		root.toggleAttribute('data-rtl', !!layout.rightToLeft);
 		const z = zoom();
 		renderedKey = `${z}|${ctx.locale()}`;
 		const width = (layout.width + PAD * 2) * z;
@@ -356,8 +363,8 @@ export function createPageLayoutView(
 		};
 		if (event.key === 'ArrowDown') move(1, 0);
 		else if (event.key === 'ArrowUp') move(-1, 0);
-		else if (event.key === 'ArrowLeft') move(0, -1);
-		else if (event.key === 'ArrowRight') move(0, 1);
+		else if (event.key === 'ArrowLeft') move(0, layout?.rightToLeft ? 1 : -1);
+		else if (event.key === 'ArrowRight') move(0, layout?.rightToLeft ? -1 : 1);
 		else if (event.key === 'F2' || event.key === 'Enter') {
 			event.preventDefault();
 			if (workbook)

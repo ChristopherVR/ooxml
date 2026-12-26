@@ -28,7 +28,10 @@ export interface PageViewPage {
 	range: CellRange | undefined;
 	rows: number[];
 	columns: number[];
-	/** Offsets of each row and column from the content origin, at 100% (before `scale`). */
+	/**
+	 * Offsets of each row and column from the content origin, at 100% (before `scale`). On a
+	 * right-to-left sheet the first column has the largest one: it ends at the content's right edge.
+	 */
 	rowTops: number[];
 	colLefts: number[];
 	/** True when the page has no data (Excel shows "Click to add data"). */
@@ -41,6 +44,8 @@ export interface PageViewLayout {
 	width: number;
 	height: number;
 	plan: PrintLayout;
+	/** The pages, and the columns on them, run from right to left. */
+	rightToLeft?: boolean;
 }
 
 type Sizes = { rowHeight(r: number): number; colWidth(c: number): number };
@@ -74,11 +79,15 @@ function fillTo(
 	return out;
 }
 
-/** Page Layout view geometry: every page placed on a canvas whose origin is (0, 0). */
+/**
+ * Page Layout view geometry: every page placed on a canvas whose origin is (0, 0). `rightToLeft`
+ * is the direction of the window's view when it is not the sheet's own.
+ */
 export function pageViewLayout(
 	workbook: Workbook,
 	sheetIndex: number,
 	gap = PAGE_VIEW_GAP,
+	rightToLeft = !!workbook.sheets[sheetIndex]?.view.rightToLeft,
 ): PageViewLayout {
 	const sheet = workbook.sheets[sheetIndex];
 	if (!sheet) throw new RangeError('Invalid worksheet.');
@@ -130,8 +139,11 @@ export function pageViewLayout(
 	const side = margins.left * 96;
 	const alignedWidth = paperWidth - (margins.left + margins.right) * 96;
 	const band = (margin: number, from: number) => Math.max(0, (margin - from) * 96);
+	const width = (Math.max(...entries.map((e) => e.slotCol)) + 1) * (paperWidth + gap) - gap;
+	/** The left edge of something `w` wide that starts `at` from the side the columns start at. */
+	const place = (within: number, at: number, w: number) => (rightToLeft ? within - at - w : at);
 	const pages = entries.map((entry): PageViewPage => {
-		const x = entry.slotCol * (paperWidth + gap);
+		const x = place(width, entry.slotCol * (paperWidth + gap), paperWidth);
 		const y = entry.slotRow * (paperHeight + gap);
 		return {
 			...entry,
@@ -155,7 +167,9 @@ export function pageViewLayout(
 				height: band(margins.bottom, margins.footer),
 			},
 			rowTops: offsets(entry.rows, metrics.rowHeight),
-			colLefts: offsets(entry.columns, metrics.colWidth),
+			colLefts: offsets(entry.columns, metrics.colWidth).map((at, i) =>
+				place(plan.contentWidth / plan.scale, at, metrics.colWidth(entry.columns[i]!)),
+			),
 			blank: empty,
 		};
 	});
@@ -163,8 +177,9 @@ export function pageViewLayout(
 		pages,
 		scale: plan.scale,
 		plan,
-		width: (Math.max(...pages.map((p) => p.slotCol)) + 1) * (paperWidth + gap) - gap,
+		width,
 		height: (Math.max(...pages.map((p) => p.slotRow)) + 1) * (paperHeight + gap) - gap,
+		...(rightToLeft && { rightToLeft }),
 	};
 }
 
@@ -198,11 +213,8 @@ export function pageViewHit(
 		}
 	}
 	if (!inside(page.content, x, y)) return { kind: 'margin', page: page.number };
-	const find = (tops: number[], size: (i: number) => number, indices: number[], at: number) => {
-		for (let i = tops.length - 1; i >= 0; i--)
-			if (at >= tops[i]!) return at < tops[i]! + size(indices[i]!) ? indices[i] : undefined;
-		return undefined;
-	};
+	const find = (tops: number[], size: (i: number) => number, indices: number[], at: number) =>
+		indices.find((index, i) => at >= tops[i]! && at < tops[i]! + size(index));
 	const row = find(page.rowTops, sizes.rowHeight, page.rows, (y - page.content.y) / layout.scale);
 	const col = find(
 		page.colLefts,

@@ -160,6 +160,34 @@ describe('Page Layout view', () => {
 		expect(empty.ctx.root.querySelector('.xpl-blank')!.textContent).toBe('Click to add data');
 	});
 
+	it('shows a right-to-left sheet from the right and moves as the arrows point', async () => {
+		const wb = filled();
+		wb.sheets[0]!.view.rightToLeft = true;
+		const { ctx } = setup(wb);
+		setViewMode(ctx, 'pageLayout');
+		await frame();
+		const root = ctx.root.querySelector<HTMLElement>('.xpl-root')!;
+		root.scrollTo = () => undefined;
+		expect(root.hasAttribute('data-rtl')).toBe(true);
+		const [a, b] = [...ctx.root.querySelectorAll<HTMLElement>('.xpl-colhdr')];
+		expect([a!.textContent, b!.textContent]).toEqual(['A', 'B']);
+		expect(parseFloat(a!.style.left)).toBeGreaterThan(parseFloat(b!.style.left));
+		const row = ctx.root.querySelector<HTMLElement>('.xpl-rowhdr')!;
+		expect(parseFloat(row.style.left)).toBeGreaterThan(parseFloat(a!.style.left));
+		const layout = pageViewLayout(wb, 0);
+		const metrics = createGridMetrics(wb.sheets[0]!, { zoom: 100 });
+		const rect = pageViewCellRect(layout, metrics, 1, 2, 1)!;
+		pointer(root, 'pointerdown', rect.x + 24 + 3, rect.y + 24 + 3);
+		expect(ctx.selection.get().active).toEqual({ row: 2, col: 1 });
+		const key = (name: string) =>
+			root.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }));
+		key('ArrowLeft');
+		expect(ctx.selection.get().active).toEqual({ row: 2, col: 2 });
+		key('ArrowRight');
+		key('ArrowRight');
+		expect(ctx.selection.get().active).toEqual({ row: 2, col: 0 });
+	});
+
 	it('does not ask for data on an empty sheet of a read-only workbook', async () => {
 		const { ctx } = setup(createWorkbook());
 		ctx.setReadOnly(true);
@@ -288,6 +316,7 @@ describe('Page Layout view clipboard', () => {
 		setViewMode(ctx, 'pageLayout');
 		await frame();
 		const root = ctx.root.querySelector<HTMLElement>('.xpl-root')!;
+		root.scrollTo = () => undefined;
 		ctx.selection.set({ ranges: [{ start: { row: 0, col: 0 }, end: { row: 1, col: 0 } }] });
 		const copy = clipboardEvent('copy');
 		root.dispatchEvent(copy.event);
@@ -309,6 +338,7 @@ describe('Page Layout view clipboard', () => {
 		setViewMode(ctx, 'pageLayout');
 		await frame();
 		const root = ctx.root.querySelector<HTMLElement>('.xpl-root')!;
+		root.scrollTo = () => undefined;
 		ctx.selection.set({ ranges: [{ start: { row: 0, col: 0 }, end: { row: 0, col: 0 } }] });
 		const key = new KeyboardEvent('keydown', {
 			key: 'c',
@@ -327,6 +357,7 @@ describe('Page Layout view clipboard', () => {
 		setViewMode(ctx, 'pageLayout');
 		await frame();
 		const root = ctx.root.querySelector<HTMLElement>('.xpl-root')!;
+		root.scrollTo = () => undefined;
 		ctx.selection.set({ ranges: [{ start: { row: 0, col: 0 }, end: { row: 0, col: 0 } }] });
 		const cut = clipboardEvent('cut');
 		root.dispatchEvent(cut.event);

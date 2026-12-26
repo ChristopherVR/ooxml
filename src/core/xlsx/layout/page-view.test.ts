@@ -179,3 +179,34 @@ it('fills each page with every row and column that fits inside the margins', () 
 	expect(empty.blank).toBe(true);
 	expect(empty.columns).toHaveLength(10);
 });
+
+it('lays the pages and columns of a right-to-left sheet out from the right', () => {
+	const { wb, edit } = setup();
+	edit.setPageBreak(0, 'col', 2);
+	const plain = pageViewLayout(wb, 0);
+	edit.setSheetView(0, { rightToLeft: true });
+	const turned = pageViewLayout(wb, 0);
+	const metrics = createGridMetrics(wb.sheets[0]!, { zoom: 100 });
+	expect(turned.rightToLeft).toBe(true);
+	expect('rightToLeft' in plain).toBe(false);
+	expect(turned.width).toBe(plain.width);
+	expect(turned.pages.map((page) => page.paper.x)).toEqual(
+		plain.pages.map((page) => plain.width - page.paper.x - page.paper.width),
+	);
+	for (const page of turned.pages) {
+		const { x, width } = page.content;
+		const first = pageViewCellRect(turned, metrics, page.number, 0, page.columns[0]!)!;
+		expect(first.x + first.width).toBeCloseTo(x + width);
+		for (const col of page.columns.slice(0, 4)) {
+			const rect = pageViewCellRect(turned, metrics, page.number, 1, col)!;
+			expect(pageViewHit(turned, metrics, rect.x + 2, rect.y + 2)).toEqual({
+				kind: 'cell',
+				page: page.number,
+				row: 1,
+				col,
+			});
+		}
+	}
+	// A window can show the sheet the other way round.
+	expect(pageViewLayout(wb, 0, undefined, false)).toEqual(plain);
+});

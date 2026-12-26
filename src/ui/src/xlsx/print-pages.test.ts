@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { createWorkbook, createEditSession } from 'ooxml-core/xlsx';
+import { createWorkbook, createEditSession, paginateWorksheet } from 'ooxml-core/xlsx';
 import { buildPrintHtml } from './print-pages';
 
 it('prints rich header runs safely with scaled font sizes and preserved field formatting', () => {
@@ -75,4 +75,38 @@ it('renders repeated titles and actual numbered header/footer fields on every pa
 	expect(html).toContain('Page 8 of 4');
 	expect(html).toContain('Book.xlsx 12/10/26');
 	expect(html.match(/xve-print-header/g)).toHaveLength(4);
+});
+
+it('prints a right-to-left sheet with its first column at the right margin', () => {
+	const wb = createWorkbook();
+	const edit = createEditSession(wb);
+	edit.setCellInput(0, 0, 0, 'First');
+	edit.setCellInput(0, 0, 1, 'Second');
+	edit.applyStyle(0, [{ start: { row: 0, col: 0 }, end: { row: 0, col: 0 } }], {
+		border: { left: { style: 'thick', color: { rgb: 'FF0000' } } },
+	});
+	edit.setPrintOptions(0, { headings: true });
+	const plain = buildPrintHtml(wb, 0, 'Book');
+	expect(plain).not.toContain('direction:');
+	edit.setSheetView(0, { rightToLeft: true });
+	const html = buildPrintHtml(wb, 0, 'Book');
+	const doc = new DOMParser().parseFromString(html, 'text/html');
+	const table = doc.querySelector('table')!;
+	// The table runs from the right, the text of its cells does not.
+	expect(table.getAttribute('style')).toContain('direction:rtl');
+	const [first, second] = table.querySelectorAll('td');
+	expect(first!.getAttribute('style')).toContain('direction:ltr');
+	expect([first!.textContent, second!.textContent]).toEqual(['First', 'Second']);
+	// The leading border of the first column is its right one.
+	expect(first!.getAttribute('style')).toMatch(/border-right:\d+px solid/);
+	expect(first!.getAttribute('style')).toContain('border-left:none');
+	const layout = paginateWorksheet(wb, 0);
+	const page = layout.pages[0]!;
+	expect(html).toContain(
+		`left:${layout.contentWidth - (page.width + 24) * layout.scale}px;top:0px`,
+	);
+	edit.setPrintOptions(0, { horizontalCentered: true });
+	expect(buildPrintHtml(wb, 0, 'Book')).toContain(
+		`left:${(layout.contentWidth - (page.width + 24) * layout.scale) / 2}px;top:0px`,
+	);
 });

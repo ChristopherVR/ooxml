@@ -3,6 +3,7 @@ import {
 	createGridMetrics,
 	createPrintMergeIndex,
 	formatAddress,
+	mirroredBorders,
 	paginateWorksheet,
 	tableStyles,
 	type PrintPage,
@@ -15,6 +16,8 @@ export interface PageTableOptions {
 	headings?: boolean;
 	gridLines?: boolean;
 	printErrors?: boolean;
+	/** The first column is at the right; as the sheet says when it is left out. */
+	rightToLeft?: boolean;
 }
 
 /** The cells of one page as an HTML table (shared by printing and Page Layout view). */
@@ -27,6 +30,7 @@ export function pageTable(
 	const sheet = workbook.sheets[sheetIndex]!;
 	const metrics = createGridMetrics(sheet, { zoom: 100 });
 	const headings = options.headings ?? !!sheet.printOptions?.headings;
+	const rtl = options.rightToLeft ?? !!sheet.view.rightToLeft;
 	const gridLines = options.gridLines ?? !!sheet.printOptions?.gridLines;
 	const merges = createPrintMergeIndex(sheet.merges, page.rows, page.columns);
 	const tableStyleAt = sheet.tables.length ? tableStyles(workbook, sheet) : undefined;
@@ -42,12 +46,15 @@ export function pageTable(
 					if (merge && (row !== merge.row || col !== merge.col)) return '';
 					const at = { row: merge?.range.start.row ?? row, col: merge?.range.start.col ?? col };
 					const tableStyle = tableStyleAt?.(at.row, at.col);
-					const view = cellView(workbook, sheetIndex, at.row, at.col, undefined, {
+					const cell = cellView(workbook, sheetIndex, at.row, at.col, undefined, {
 						merged: !!merge,
 						...(options.printErrors && { printErrors: true }),
 						...(tableStyle ? { tableStyle } : {}),
 					});
+					const view = rtl ? { ...cell, borders: mirroredBorders(cell.borders) } : cell;
 					let css = cellCss(view);
+					// Only the columns run the other way, not the text in them.
+					if (rtl) css += ';direction:ltr';
 					if (gridLines)
 						for (const side of ['top', 'right', 'bottom', 'left'] as const)
 							if (!view.borders[side]) css += `;border-${side}:1px solid #d9d9d9`;
@@ -58,7 +65,7 @@ export function pageTable(
 			return `<tr style="height:${metrics.rowHeight(row)}px">${headings ? `<th>${row + 1}</th>` : ''}${cells}</tr>`;
 		})
 		.join('');
-	return `<table style="width:${page.width + (headings ? 24 : 0)}px"><colgroup>${columns}</colgroup><tbody>${header}${rows}</tbody></table>`;
+	return `<table style="${rtl ? 'direction:rtl;' : ''}width:${page.width + (headings ? 24 : 0)}px"><colgroup>${columns}</colgroup><tbody>${header}${rows}</tbody></table>`;
 }
 
 /** Browser preview and printing use the exact same core page plan. */
@@ -74,9 +81,12 @@ export function buildPrintHtml(
 	const pages = layout.pages
 		.map((page) => {
 			const headings = sheet.printOptions?.headings ? 24 : 0;
+			const room = layout.contentWidth - (page.width + headings) * layout.scale;
 			const left = sheet.printOptions?.horizontalCentered
-				? Math.max(0, (layout.contentWidth - (page.width + headings) * layout.scale) / 2)
-				: 0;
+				? Math.max(0, room / 2)
+				: sheet.view.rightToLeft
+					? room
+					: 0;
 			const top = sheet.printOptions?.verticalCentered
 				? Math.max(0, (layout.contentHeight - (page.height + headings) * layout.scale) / 2)
 				: 0;
