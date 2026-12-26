@@ -175,8 +175,7 @@ for (const framework of FRAMEWORKS) {
 		test('insert column right of a horizontal merge, as Word does', async ({ page }) => {
 			const editor = await open(page, framework);
 			await selectCells(editor, 'A1');
-			// Word measures a single merged cell from its first column: the rows below get the
-			// new cell after their first column, the merged row after the merged cell.
+			// The new column starts at the right edge of the merged cell in every row.
 			await checkEdit(
 				page,
 				editor,
@@ -184,8 +183,8 @@ for (const framework of FRAMEWORKS) {
 				MERGED,
 				[
 					['A1|c2', '', 'A3', 'A4'],
-					['B1|r2', '', 'B2', 'B3', 'B4'],
-					['', 'C2', 'C3', 'C4'],
+					['B1|r2', 'B2', '', 'B3', 'B4'],
+					['C2', '', 'C3', 'C4'],
 				],
 				() => run(editor, 'Insert column right'),
 				`${framework}-column-right.docx`,

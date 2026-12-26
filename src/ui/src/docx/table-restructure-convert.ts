@@ -165,6 +165,8 @@ export function convertRestructuredTable(
 			const attrs = slot.cell.attrs;
 			if (!base || attrs.shadingEdited) {
 				delete cell.shadingThemeFill;
+				if (attrs.directShadingThemeFill)
+					cell.shadingThemeFill = structuredClone(attrs.directShadingThemeFill);
 				if (attrs.directShadingFill) cell.shadingFill = String(attrs.directShadingFill);
 				else delete cell.shadingFill;
 			}

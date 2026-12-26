@@ -123,6 +123,9 @@ export function skeletonOf(table: ProseMirrorNode): Table {
 				base.paragraphs.push({ type: 'paragraph', id: slot.key, runs: [{ text: '' }] });
 			if (cell.attrs.verticalAlign) base.verticalAlign = cell.attrs.verticalAlign;
 			if (cell.attrs.directShadingFill) base.shadingFill = String(cell.attrs.directShadingFill);
+			if (cell.attrs.directShadingThemeFill)
+				base.shadingThemeFill = cell.attrs.directShadingThemeFill;
+			if (cell.attrs.textDirection) base.textDirection = cell.attrs.textDirection;
 			const borders = json<NonNullable<TableCell['borders']>>(cell.attrs.directBorders);
 			if (borders) base.borders = borders;
 			const margins = json<NonNullable<TableCell['margins']>>(cell.attrs.margins);
@@ -170,6 +173,27 @@ function paragraphNode(
 	return schema.nodes.paragraph.create(attrs);
 }
 
+/**
+ * The width of a table whose columns came or went: it keeps its share of them, as in Word. An
+ * automatic width stays one.
+ */
+export function widthForGrid(table: ProseMirrorNode, grid: readonly number[] | undefined) {
+	const total = (widths: readonly number[] = []) => widths.reduce((sum, width) => sum + width, 0);
+	const { widthTwips, widthPercent } = table.attrs;
+	const ratio = total(grid) / total(gridOf(table));
+	if (!Number.isFinite(ratio) || ratio <= 0) return {};
+	return {
+		...(Number(widthTwips) > 0 && { widthTwips: Math.round(Number(widthTwips) * ratio) }),
+		// A share of the text width, in the steps of the file; new columns take it to all of it at most.
+		...(Number(widthPercent) > 0 && {
+			widthPercent:
+				Math.round(
+					Math.min(Number(widthPercent) * ratio, Math.max(1, Number(widthPercent))) * 5000,
+				) / 5000,
+		}),
+	};
+}
+
 /** A table node for `result`, a structure edit of `old`'s skeleton; surviving cells keep their content. */
 export function nodeFromResult(
 	old: ProseMirrorNode,
@@ -213,6 +237,8 @@ export function nodeFromResult(
 					verticalAlign: model.verticalAlign ?? null,
 					shadingFill: model.shadingFill ?? null,
 					directShadingFill: model.shadingFill ?? null,
+					directShadingThemeFill: model.shadingThemeFill ?? null,
+					textDirection: model.textDirection ?? null,
 					borders: model.borders ? JSON.stringify(model.borders) : null,
 					directBorders: model.borders ? JSON.stringify(model.borders) : null,
 					margins: model.margins ? JSON.stringify(model.margins) : null,
@@ -261,6 +287,7 @@ export function nodeFromResult(
 				),
 			restructurable: true,
 			grid: result.grid ? JSON.stringify(result.grid) : null,
+			...widthForGrid(old, result.grid),
 		},
 		rows,
 	);

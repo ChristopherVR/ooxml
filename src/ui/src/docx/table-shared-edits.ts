@@ -3,6 +3,7 @@
 import { RESTRUCTURE_TABLE_META, SHARED_TABLE_META } from 'ooxml-core/docx/ui';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
+import { gridOf, widthForGrid } from './table-restructure';
 
 interface TableAt {
 	table: ProseMirrorNode;
@@ -21,6 +22,13 @@ function startOf({ table, tablePos }: TableAt, row: number, cell?: number): numb
 
 const marked = (tr: Transaction, { table }: TableAt): Transaction =>
 	tr.setMeta(RESTRUCTURE_TABLE_META, true).setMeta(SHARED_TABLE_META, String(table.attrs.id));
+
+function setWidths(tr: Transaction, { table, tablePos }: TableAt, grid?: readonly number[]): void {
+	if (!grid) return;
+	tr.setNodeAttribute(tablePos, 'grid', JSON.stringify(grid));
+	for (const [name, value] of Object.entries(widthForGrid(table, grid)))
+		tr.setNodeAttribute(tablePos, name, value);
+}
 
 /** Puts the row at `row` of `next` in the table. */
 export function insertSharedRow(
@@ -48,7 +56,8 @@ export function insertSharedColumn(
 		if (index < 0 || cells.length !== held.size + 1) return undefined;
 		tr.insert(startOf(at, row, index), cells[index]!);
 	}
-	return marked(tr.setNodeAttribute(at.tablePos, 'grid', next.attrs.grid), at);
+	setWidths(tr, at, gridOf(next));
+	return marked(tr, at);
 }
 
 export function deleteSharedRows(
@@ -69,11 +78,10 @@ export function deleteSharedColumns(
 ): Transaction {
 	for (let row = at.table.childCount - 1; row >= 0; row--)
 		tr.delete(startOf(at, row, first), startOf(at, row, last + 1));
-	if (grid)
-		tr.setNodeAttribute(
-			at.tablePos,
-			'grid',
-			JSON.stringify(grid.filter((_, index) => index < first || index > last)),
-		);
+	setWidths(
+		tr,
+		at,
+		grid?.filter((_, index) => index < first || index > last),
+	);
 	return marked(tr, at);
 }

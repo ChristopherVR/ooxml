@@ -141,6 +141,10 @@ export function usesRestructure(ctx: RestructureContext | undefined): boolean {
 	return Boolean(ctx && (ctx.nested || ctx.table.attrs.structureEditable === false));
 }
 
+/** With the cursor in one cell Word goes by its first row, also when it is merged with those below. */
+const cursorRow = ({ selected, rect }: RestructureContext): number | undefined =>
+	selected.length === 1 ? rect.firstRow : undefined;
+
 type Outcome = Table | 'table' | undefined;
 
 function compute(
@@ -154,29 +158,34 @@ function compute(
 		case 'rowBefore':
 			return insertRow(skeleton, rect.firstRow, 'above', newId);
 		case 'rowAfter':
-			return insertRow(skeleton, rect.lastRow, 'below', newId);
+			return insertRow(skeleton, cursorRow(ctx) ?? rect.lastRow, 'below', newId);
 		case 'deleteRow': {
 			let table: Table = skeleton;
-			for (let r = rect.lastRow; r >= rect.firstRow; r--) {
+			const last = cursorRow(ctx) ?? rect.lastRow;
+			for (let r = last; r >= rect.firstRow; r--) {
 				const next = deleteRow(table, r);
 				if (!next) return 'table';
 				table = next;
 			}
 			return table;
 		}
-		// Word measures a single selected cell from its first column, a merged one included.
 		case 'columnBefore':
-			return insertColumn(skeleton, rect.firstCol, 'left', newId);
-		case 'columnAfter':
-			return insertColumn(
-				skeleton,
-				ctx.selected.length === 1 ? rect.firstCol : rect.lastCol,
-				'right',
-				newId,
+		case 'columnAfter': {
+			// Left and right are as seen, the other way round than the cells of a right-to-left table.
+			const before = (action === 'columnBefore') !== Boolean(ctx.table.attrs.rightToLeft);
+			const { firstRow, firstCol, lastCol } = ctx.mergeRect;
+			const cells = ctx.selected.filter(
+				({ slot }) =>
+					slot.row === firstRow && slot.col + slot.span > firstCol && slot.col <= lastCol,
 			);
+			const slot = (before ? cells[0] : cells.at(-1))?.slot;
+			return slot && insertColumn(skeleton, slot.col, before ? 'left' : 'right', newId, firstRow);
+		}
 		case 'deleteColumn':
-			// Taking out every column takes the table with it; a refused edit stays refused.
-			return rect.firstCol === 0 && rect.lastCol >= (skeleton.grid?.length ?? Infinity) - 1
+			// Taking out every cell takes the table with it; a refused edit stays refused.
+			return slotsOf(ctx.table)
+				.flat()
+				.every(({ col, span }) => col <= rect.lastCol && col + span > rect.firstCol)
 				? 'table'
 				: deleteColumns(skeleton, rect.firstCol, rect.lastCol);
 		case 'mergeCells': {
@@ -289,6 +298,7 @@ function tableTransaction(
 	if (isSharedDocument(view.state) && outcome !== 'table') {
 		const { tr } = view.state;
 		if (action === 'rowBefore') return insertSharedRow(tr, ctx, replacement, ctx.rect.firstRow);
+		// A shared table has no merged cells.
 		if (action === 'rowAfter') return insertSharedRow(tr, ctx, replacement, ctx.rect.lastRow + 1);
 		if (action === 'columnBefore' || action === 'columnAfter')
 			return insertSharedColumn(tr, ctx, replacement);

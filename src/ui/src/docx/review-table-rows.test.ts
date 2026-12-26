@@ -162,7 +162,7 @@ describe('tracked table rows, as Word 16 records them', () => {
 		caretIn(editor, 'R2C2');
 		expect(executeTableCommand(viewOf(editor), 'columnBefore')).toBe(true);
 		expect(texts(editor).map((cells) => cells.length)).toEqual([3, 4, 4]);
-		expect(table(editor).rowProperties?.[1]?.gridAfter).toBe(1);
+		expect(table(editor).rowProperties?.[1]?.gridAfter).toBeUndefined();
 		expect(listRevisions(editor.documentModel!).map((entry) => entry.kind)).toEqual([
 			'tableChange',
 		]);

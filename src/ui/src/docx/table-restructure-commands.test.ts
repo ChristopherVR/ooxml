@@ -119,20 +119,48 @@ describe('table commands on merged tables', () => {
 		expect(xml).toContain('<w:noWrap/>');
 	});
 
-	it('inserts a column left of the merged cell as Word does, ending the other rows short', async () => {
+	it('inserts a column through the merged cell as Word does: it moves aside as a whole', async () => {
 		const ctx = await setup(MERGED, 'D');
 		expect(canExecuteTableCommand(ctx.view, 'columnBefore')).toBe(true);
 		expect(executeTableCommand(ctx.view, 'columnBefore')).toBe(true);
 		const { saved, xml } = await roundTrip(ctx);
-		// The new cell in A's row is as wide as A; B no longer lines up with the cell it continued.
 		expect(layout(saved)).toEqual([
-			[':2', 'A:2', 'B'],
-			['', 'C', 'D', ''],
+			['', 'A:2', 'B^'],
+			['C', '', 'D', '|'],
 		]);
-		expect(saved.grid).toEqual([2000, 2000, 2000, 2000, 2000]);
-		expect(saved.rows[0]?.[0]?.widthTwips).toBe(4000);
-		expect(saved.rowProperties?.[1]?.gridAfter).toBe(1);
-		expect(xml).toContain('<w:wAfter w:w="2000" w:type="dxa"/>');
+		expect(saved.grid).toEqual([2000, 2000, 2000, 2000]);
+		expect(xml).not.toContain('w:gridAfter');
+	});
+
+	it('inserts as seen in a right-to-left table, and lets its set width grow', async () => {
+		const turned = MERGED.replace('<w:tblPr/>', '<w:tblPr><w:bidiVisual/>TBLW</w:tblPr>');
+		for (const [width, wanted] of [
+			['w:w="6000" w:type="dxa"', 'w:w="8000" w:type="dxa"'],
+			['w:w="3000" w:type="pct"', 'w:w="4000" w:type="pct"'],
+			['w:w="4500" w:type="pct"', 'w:w="5000" w:type="pct"'],
+		]) {
+			const ctx = await setup(turned.replace('TBLW', `<w:tblW ${width}/>`), 'D');
+			expect(executeTableCommand(ctx.view, 'columnBefore')).toBe(true);
+			const { saved, xml } = await roundTrip(ctx);
+			expect(layout(saved)).toEqual([
+				['A:2', '', 'B^'],
+				['C', 'D', '', '|'],
+			]);
+			expect(xml).toContain(`<w:tblW ${wanted}/>`);
+		}
+	});
+
+	it('takes the cursor in a merged cell as in its first row, as Word does', async () => {
+		const below = await setup(MERGED, 'B');
+		expect(executeTableCommand(below.view, 'rowAfter')).toBe(true);
+		expect(layout((await roundTrip(below)).saved)).toEqual([
+			['A:2', 'B^'],
+			[':2', '|'],
+			['C', 'D', '|'],
+		]);
+		const deleted = await setup(MERGED, 'B');
+		expect(executeTableCommand(deleted.view, 'deleteRow')).toBe(true);
+		expect(layout((await roundTrip(deleted)).saved)).toEqual([['C', 'D', '']]);
 	});
 
 	it('does not extend a vertical merge when a row is added below its last row', async () => {
@@ -187,7 +215,6 @@ describe('table commands on merged tables', () => {
 			},
 		);
 
-		// D's column cannot be deleted from the merged table: A above it spans two columns.
 		it.each([
 			['deleteRow', 'merged', xml, 'D'],
 			['deleteRow', 'plain', marked(SIMPLE, 'd'), 'd'],
@@ -205,10 +232,11 @@ describe('table commands on merged tables', () => {
 	});
 
 	it('deletes a column and a row', async () => {
-		// Deleting column 1 takes the whole merged cell A (as Word does), which would move the
-		// vertical merge B off its column: refused.
-		const refused = await setup(MERGED, 'C');
-		expect(canExecuteTableCommand(refused.view, 'deleteColumn')).toBe(false);
+		// Deleting column 1 takes the whole merged cell A, as Word does. The others close up, so the
+		// cells of the vertical merge B no longer line up and come apart.
+		const apart = await setup(MERGED, 'C');
+		expect(executeTableCommand(apart.view, 'deleteColumn')).toBe(true);
+		expect(layout((await roundTrip(apart)).saved)).toEqual([['B'], ['D', '']]);
 		const column = await setup(MERGED, 'B');
 		expect(executeTableCommand(column.view, 'deleteColumn')).toBe(true);
 		expect(layout((await roundTrip(column)).saved)).toEqual([['A:2'], ['C', 'D']]);

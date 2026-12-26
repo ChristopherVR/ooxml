@@ -4,7 +4,7 @@ import { Selection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { schema } from './schema';
 import { dispatchTableEdit } from './table-edit-transaction';
-import { gridOf } from './table-restructure';
+import { gridOf, widthForGrid } from './table-restructure';
 import {
 	canRestructure,
 	executeRestructure,
@@ -106,8 +106,9 @@ function replacedTable(
 	ctx: Context,
 	rows: ProseMirrorNode[],
 	[row, column]: [row: number, column: number],
+	attrs: Record<string, unknown> = {},
 ): void {
-	const next = ctx.table.copy(Fragment.fromArray(rows));
+	const next = ctx.table.type.create({ ...ctx.table.attrs, ...attrs }, rows);
 	const transaction = view.state.tr.replaceWith(
 		ctx.tablePos,
 		ctx.tablePos + ctx.table.nodeSize,
@@ -119,6 +120,12 @@ function replacedTable(
 			: ctx.tablePos + 2 + cellOffset(next, row, column);
 	transaction.setSelection(Selection.near(transaction.doc.resolve(pos), 1));
 	dispatchTableEdit(view, transaction.scrollIntoView());
+}
+
+/** The grid and width of a rectangular table without the columns `first` to `last`. */
+function gridWithout(table: ProseMirrorNode, first: number, last: number) {
+	const grid = gridOf(table)?.filter((_, index) => index < first || index > last);
+	return grid && { grid: JSON.stringify(grid), ...widthForGrid(table, grid) };
 }
 
 function cellOffset(table: ProseMirrorNode, row: number, column: number): number {
@@ -270,6 +277,7 @@ export function executeTableCommand(
 					),
 				),
 				[0, Math.min(firstCol, width - (lastCol - firstCol + 1) - 1)],
+				gridWithout(ctx.table, firstCol, lastCol),
 			);
 		return true;
 	}
