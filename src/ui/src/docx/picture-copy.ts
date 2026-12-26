@@ -27,6 +27,7 @@ import {
 	forgetCopiedDrawings,
 	loadDrawingPaste,
 } from './drawing-copy';
+import { tableClipboardSpecs } from './table-clipboard';
 import { equationClipboardSpec } from './equation-schema';
 import { translate, type EditorLocale } from './localization';
 import { PICTURE_TYPES } from './picture-commands';
@@ -150,7 +151,12 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 	return new Plugin({
 		props: {
 			clipboardSerializer: new DOMSerializer(
-				{ ...base.nodes, image, equation: equationClipboardSpec },
+				{
+					...base.nodes,
+					...tableClipboardSpecs(base.nodes),
+					image,
+					equation: equationClipboardSpec,
+				},
 				base.marks,
 			),
 			// What is dragged is written like a copy, but the clipboard still holds the last one.

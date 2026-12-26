@@ -148,6 +148,8 @@ export function convertRestructuredTable(
 			const width = slot.cell.attrs.widthTwips as TableCell['widthTwips'] | null;
 			if (width != null) cell.widthTwips = width;
 			else delete cell.widthTwips;
+			const { widthPercent } = slot.cell.attrs;
+			if (!base && widthPercent > 0) cell.widthPercent = widthPercent;
 			if (slot.offset > 0) {
 				cell.verticalMerge = 'continue';
 				if (!cell.paragraphs.length)

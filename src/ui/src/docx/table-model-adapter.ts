@@ -25,6 +25,7 @@ import {
 	tableGrid,
 	tableViewAttrs,
 	writtenCellSpacing,
+	type TableCellView,
 } from 'ooxml-core/docx/ui';
 import {
 	carryMergeBorders,
@@ -52,6 +53,52 @@ function readWidthPercent(value: unknown): number | undefined {
 	return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
+/** What a table node holds of the table's own formatting, and of its style to show it. */
+export function tableFormatAttrs(
+	block: Table,
+	tableStyles?: TableStyleCatalog,
+	theme?: DocumentModel['theme'],
+) {
+	return {
+		tablePropertiesKnown: true,
+		tableStyleId: block.style ?? '',
+		tableLook: block.look ?? null,
+		tableLayout: block.layout ?? null,
+		grid: block.grid ? JSON.stringify(block.grid) : null,
+		layout: block.layout ?? null,
+		...tableViewAttrs(block, tableStyles, theme),
+		inheritedCellMargins: JSON.stringify(
+			resolveTableCellMargins(block.style ? { style: block.style } : {}, tableStyles),
+		),
+	};
+}
+
+export const rowFormatAttrs = (
+	properties: NonNullable<Table['rowProperties']>[number] | undefined,
+): { heightPx: number | null; properties: object | null } => ({
+	heightPx: properties?.heightTwips ? properties.heightTwips / 15 : null,
+	properties: properties ?? null,
+});
+
+/** What a cell node holds of the cell's own formatting beside what it shows (`attrs`). */
+export const cellFormatAttrs = (cell: TableCell, attrs: TableCellView['attrs']) => ({
+	widthTwips: attrs.widthTwips,
+	widthPercent: cell.widthPercent ?? null,
+	verticalAlign: attrs.verticalAlign,
+	textDirection: cell.textDirection ?? null,
+	shadingFill: attrs.shadingFill,
+	// A theme colour or pattern of its own as it shows, for a copy of the cell.
+	directShadingFill:
+		(cell.shadingThemeFill || cell.percentageShading ? attrs.shadingFill : cell.shadingFill) ??
+		null,
+	borders: attrs.borders,
+	directBorders: cell.borders ? JSON.stringify(cell.borders) : null,
+	margins: attrs.margins,
+	mirrored: attrs.mirrored,
+	styleVerticalAlign: attrs.styleVerticalAlign,
+	styleMargins: attrs.styleMargins,
+});
+
 export function tableNode(
 	block: Table,
 	paragraphNode: (paragraph: Paragraph) => ProseMirrorNode,
@@ -77,22 +124,11 @@ export function tableNode(
 			return schema.node(
 				'tableCell',
 				{
+					...cellFormatAttrs(cell, attrs),
 					sourceCellKey: cellKey(cell),
 					colspan: cell.gridSpan ?? 1,
 					rowspan,
 					continueKeys: continues.length ? JSON.stringify(continues.map(cellKey)) : null,
-					widthTwips: attrs.widthTwips,
-					widthPercent: cell.widthPercent ?? null,
-					verticalAlign: attrs.verticalAlign,
-					textDirection: cell.textDirection ?? null,
-					shadingFill: attrs.shadingFill,
-					directShadingFill: cell.shadingFill ?? null,
-					borders: attrs.borders,
-					directBorders: cell.borders ? JSON.stringify(cell.borders) : null,
-					margins: attrs.margins,
-					mirrored: attrs.mirrored,
-					styleVerticalAlign: attrs.styleVerticalAlign,
-					styleMargins: attrs.styleMargins,
 					contentControl: cell.contentControl ?? null,
 					// A merged-away cell's change shows on the cell it merged into.
 					cellRevision:
@@ -101,35 +137,18 @@ export function tableNode(
 				children,
 			);
 		});
-		const heightTwips = block.rowProperties?.[rowIndex]?.heightTwips;
-		return schema.node(
-			'tableRow',
-			{
-				heightPx: heightTwips ? heightTwips / 15 : null,
-				properties: block.rowProperties?.[rowIndex] ?? null,
-			},
-			cells,
-		);
+		return schema.node('tableRow', rowFormatAttrs(block.rowProperties?.[rowIndex]), cells);
 	});
 	return schema.node(
 		'table',
 		{
+			...tableFormatAttrs(block, tableStyles, theme),
 			id: block.id,
-			tablePropertiesKnown: true,
-			tableStyleId: block.style ?? '',
-			tableLook: block.look ?? null,
-			tableLayout: block.layout ?? null,
 			// Nested tables edit their text on the page; their grid and merges stay as authored.
 			structureEditable: !nested && block.structureEditable !== false,
 			restructurable:
 				block.restructurable === true ||
 				(nested && block.structureEditable !== false && Boolean(layout)),
-			grid: block.grid ? JSON.stringify(block.grid) : null,
-			layout: block.layout ?? null,
-			...tableViewAttrs(block, tableStyles, theme),
-			inheritedCellMargins: JSON.stringify(
-				resolveTableCellMargins(block.style ? { style: block.style } : {}, tableStyles),
-			),
 			contentControl: block.contentControl ?? null,
 			outerContentControls: block.outerContentControls ?? null,
 			propertyRevision: tableRevisionAttribute(block),

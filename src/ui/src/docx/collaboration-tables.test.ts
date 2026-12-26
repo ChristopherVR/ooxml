@@ -375,6 +375,30 @@ for (const [name, pair] of [
 			await agree(both, ['a1|-|b1', 'a2|-|b2', '-|-|-']);
 		});
 
+		it('pastes tables with merged cells into both copies, which can then be saved', async () => {
+			const both = pair(turned);
+			const html = (cell: string) =>
+				`<table><tr><td rowspan="2">${cell}</td><td>x</td></tr><tr><td>y</td></tr></table>`;
+			for (const [editor, at] of [
+				[both.a, 'Before'],
+				[both.b, 'After'],
+			] as const) {
+				caretIn(editor, at);
+				viewOf(editor).pasteHTML(html(at), new Event('paste') as ClipboardEvent);
+			}
+			await both.meet();
+			expect(viewOf(both.a).state.doc.eq(viewOf(both.b).state.doc)).toBe(true);
+			for (const editor of [both.a, both.b]) {
+				const { model } = await loadDocx(await editor.saveBytes());
+				const tables = model.blocks.filter((block): block is Table => block.type === 'table');
+				expect(tables.map(({ rows }) => rows[0]![0]!.paragraphs[0]!.runs[0]?.text)).toEqual([
+					'Before',
+					'a1',
+					'After',
+				]);
+			}
+		});
+
 		it('says why cells cannot be merged or split', () => {
 			const { a } = pair(turned);
 			caretIn(a, 'a1');

@@ -46,6 +46,7 @@ import { roomFor, type DocxRoom } from './collaboration-room';
 import {
 	forcesTrackChanges,
 	repairCollaborativeDocumentIds,
+	RESTRUCTURE_TABLE_META,
 	separateDuplicateIds,
 	isWordYjsRemoteTransaction,
 } from 'ooxml-core/docx/ui';
@@ -752,7 +753,7 @@ export class EditorCore {
 			const view = this.view;
 			if (!view || view.isDestroyed || !this.collab.yjs || this.readOnly) return;
 			const separated = separateDuplicateIds(view.state);
-			if (separated) view.dispatch(separated);
+			if (separated) view.dispatch(separated.setMeta(RESTRUCTURE_TABLE_META, true));
 		});
 	}
 
@@ -801,6 +802,8 @@ export class EditorCore {
 							},
 						)
 					: assignMissingParagraphIds(applied, result.transactions);
+		// The paragraphs a paste or merge put in a table with merged cells need their names too.
+		repaired?.setMeta(RESTRUCTURE_TABLE_META, true);
 		// After an undo it belongs to that: an edit of its own would take away what is left to redo.
 		if (repaired && isHistoryTransaction(transaction))
 			repaired.setMeta('appendedTransaction', transaction);

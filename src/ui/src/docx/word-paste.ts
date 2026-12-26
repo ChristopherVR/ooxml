@@ -7,6 +7,7 @@
 import {
 	createListDefinition,
 	normalizeWordClipboardHtml,
+	readTablesOfHtml,
 	styleCatalogsOf,
 	WordPasteStyles,
 	type DocumentModel,
@@ -19,7 +20,16 @@ import { Plugin, PluginKey, type EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { isSharedDocument, NotePartsStep } from 'ooxml-core/docx/ui';
 import { knownLists } from './known-lists';
+import { pasteBlocksInCell, settlePastedTables } from './pasted-tables';
 import { PastedWordNotes } from './word-paste-notes';
+
+/** The id of the document's table style with this name, as Word finds it. */
+function tableStyleNamed(name: string, { tableStyles }: DocumentModel): string | undefined {
+	const wanted = name.toLowerCase();
+	return Object.entries(tableStyles?.styles ?? {}).find(
+		([, style]) => style.name?.toLowerCase() === wanted,
+	)?.[0];
+}
 
 /** Word's HTML in the editor's terms, registering its lists in `model`; `null` when not Word's. */
 export function wordHtmlForPaste(
@@ -44,6 +54,7 @@ export function wordHtmlForPaste(
 				return undefined;
 			}
 		},
+		tableStyleId: (name) => tableStyleNamed(name, model),
 		paragraphStyleId: (name, css) => styles.resolve('paragraph', name, css),
 		characterStyleId: (name, css) => styles.resolve('character', name, css),
 	});
@@ -103,6 +114,7 @@ export function wordPastePlugin(
 	documentParts: boolean | ((catalogs: StyleCatalogs) => void) = false,
 ): Plugin {
 	let fromWord = false;
+	let copiedHere = false;
 	let pending: StagedParts | undefined;
 	const story = typeof documentParts === 'function' ? documentParts : undefined;
 	return new Plugin({
@@ -144,8 +156,10 @@ export function wordPastePlugin(
 			return tr.docChanged ? tr : null;
 		},
 		props: {
+			handlePaste: (view, _event, slice) => pasteBlocksInCell(view, slice),
 			transformPastedHTML: (html, view) => {
 				pending = undefined;
+				copiedHere = html.includes('data-pm-slice');
 				const target = model();
 				const allowParts = Boolean(documentParts) && !target.protection?.enforced;
 				const styles = new WordPasteStyles(styleCatalogsOf(target), allowParts);
@@ -162,17 +176,25 @@ export function wordPastePlugin(
 				if (allowParts && (styles.created.size || notes?.size))
 					pending = { doc: view.state.doc, styles, notes };
 				fromWord = normalized !== null;
-				return normalized ?? html;
+				return normalized ?? readTablesOfHtml(html);
 			},
 			transformPasted: (pasted, view) => {
 				// What is dragged here stays in its list, also in one that only others know: the number is
 				// that of the paragraph in this document.
-				const slice = view.dragging ? pasted : withoutUnknownLists(pasted, model(), view.state.doc);
+				const { $from, empty } = view.state.selection;
+				const slice = view.dragging
+					? pasted
+					: settlePastedTables(
+							withoutUnknownLists(pasted, model(), view.state.doc),
+							model(),
+							copiedHere,
+							view.state.selection,
+						);
+				copiedHere = false;
 				const word = fromWord;
 				fromWord = false;
 				// Into an empty paragraph, Word's first pasted paragraph keeps its own list and
 				// style: the slice starts with a whole paragraph instead of merging into it.
-				const { $from, empty } = view.state.selection;
 				const first = slice.content.firstChild;
 				if (
 					!word ||

@@ -19,6 +19,7 @@ import { imageNodeSpec } from 'ooxml-core/docx/ui';
 import { controlFromData, jsonOf, markSpecs } from 'ooxml-core/docx/ui';
 import { nestedPreviewDom } from './nested-preview-dom';
 import { equationNodeSpec } from './equation-schema';
+import { cellFromDom, rowFromDom, tableFromDom } from './table-clipboard';
 import type { ContentControl } from 'ooxml-core/docx';
 
 export { wordHighlightColors } from 'ooxml-core/docx/ui';
@@ -97,12 +98,10 @@ function cellControlAttributes(control: ContentControl): Record<string, string> 
 }
 
 /** The content control a copied cell carries (`data-sdt`), as an inline control's span does. */
-function cellControlFromDom(
-	element: HTMLElement | string,
-): { contentControl: ContentControl } | null {
+function cellAttrsFromDom(element: HTMLElement | string) {
 	const control =
 		typeof element === 'string' ? undefined : controlFromData(element.dataset.sdt, 'cell');
-	return control ? { contentControl: control } : null;
+	return { ...cellFromDom(element), ...(control && { contentControl: control }) };
 }
 
 export const schema = new Schema({
@@ -352,7 +351,7 @@ export const schema = new Schema({
 				 */
 				copiedFrom: { default: null },
 			},
-			parseDOM: [{ tag: 'table', attrs: { cellSpacing: 'none' } }],
+			parseDOM: [{ tag: 'table', getAttrs: tableFromDom }],
 			toDOM: (node) => {
 				// Columns come from the table grid, as in Word and Print Layout, not from cell widths.
 				let columns = 0;
@@ -383,7 +382,7 @@ export const schema = new Schema({
 			content: 'tableCell*',
 			/** Row formatting travels with the row during structural edits and undo. */
 			attrs: { heightPx: { default: null }, properties: { default: null } },
-			parseDOM: [{ tag: 'tr' }],
+			parseDOM: [{ tag: 'tr', getAttrs: rowFromDom }],
 			toDOM: (node) => [
 				'tr',
 				Number.isFinite(node.attrs.heightPx) ? { style: `height:${node.attrs.heightPx}px` } : {},
@@ -423,7 +422,7 @@ export const schema = new Schema({
 				/** The cell's tracked insertion, deletion or merge (`w:cellIns`, `w:cellDel`, `w:cellMerge`). */
 				cellRevision: { default: null },
 			},
-			parseDOM: ['td', 'th'].map((tag) => ({ tag, getAttrs: cellControlFromDom })),
+			parseDOM: ['td', 'th'].map((tag) => ({ tag, getAttrs: cellAttrsFromDom })),
 			toDOM: (node) => [
 				'td',
 				{
