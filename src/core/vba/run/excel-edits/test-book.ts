@@ -1,8 +1,9 @@
 // A workbook of two sheets behind the ports of `excelVbaHost`, for the tests of this folder.
-import { formatRange, type CellRange } from '../../../xlsx/address';
+import { formatRange, rangeContains, rangesIntersect, type CellRange } from '../../../xlsx/address';
 import { getCell, usedRange } from '../../../xlsx/cells';
 import { createEditSession } from '../../../xlsx/edit/session';
 import { currentRegion } from '../../../xlsx/edit/filter';
+import { mergeWouldDiscard } from '../../../xlsx/edit/merge';
 import { cellRange } from '../../../xlsx/edit/range-math';
 import { effectiveStyleId } from '../../../xlsx/layout/cell-view';
 import { styleAt } from '../../../xlsx/styles';
@@ -34,17 +35,57 @@ export async function runInBook(body: string, options: TestBookOptions = {}) {
 	let shown = 0;
 	let selected: readonly CellRange[] = [cellRange(0, 0)];
 	let generation = session.calc.generation();
+	let heard = generation;
+	// The editor passes over an edit that kept every value, unless earlier ones are to be announced.
+	session.onChange((change) => {
+		const now = session.calc.generation();
+		if (change.valuesKept && heard === generation) generation = now;
+		heard = now;
+	});
 	const indexOf = (sheet: Worksheet) => {
 		const index = workbook.sheets.indexOf(sheet);
 		if (index < 0 || options.refuses) throw new VbaHostError(1004);
 		return index;
 	};
+	/** Excel changes no part of a merged cell. */
+	const whole = (sheet: Worksheet, range: CellRange) => {
+		for (const merge of sheet.merges)
+			if (
+				rangesIntersect(merge, range) &&
+				(!rangeContains(range, merge.start) || !rangeContains(range, merge.end))
+			)
+				throw new VbaHostError(1004);
+	};
 	const port = (sheet: Worksheet): VbaWorksheetPort => ({
 		identity: sheet,
-		name: sheet.name,
+		get name() {
+			return sheet.name;
+		},
 		...(sheet.codeName ? { codeName: sheet.codeName } : {}),
-		index: workbook.sheets.indexOf(sheet) + 1,
-		state: sheet.state,
+		get index() {
+			return workbook.sheets.indexOf(sheet) + 1;
+		},
+		get state() {
+			return sheet.state;
+		},
+		rename(name) {
+			try {
+				session.renameSheet(indexOf(sheet), name);
+			} catch {
+				throw new VbaHostError(1004);
+			}
+		},
+		groups: (range, kind) =>
+			kind === 'merge'
+				? sheet.merges.filter((merge) => rangesIntersect(merge, range))
+				: session.arrayFormulas!(indexOf(sheet), range),
+		merge(range, mode) {
+			const index = indexOf(sheet);
+			whole(sheet, range);
+			if (mode === 'unmerge') return session.unmerge(index, range);
+			if (mergeWouldDiscard(sheet, range, mode)) throw new VbaHostError(1004);
+			session.merge(index, range, mode);
+		},
 		edit: () => ({ session, index: indexOf(sheet), sheet, book: workbook }),
 		batch: (apply) => session.batch('VBA', apply),
 		activate: () => void (shown = indexOf(sheet)),
@@ -76,7 +117,7 @@ export async function runInBook(body: string, options: TestBookOptions = {}) {
 		sheets: () => workbook.sheets.map(port),
 		calculated: (moved) => {
 			const changed = session.calc.changedSince(generation);
-			generation = session.calc.generation();
+			generation = heard = session.calc.generation();
 			return workbook.sheets.filter((sheet, i) =>
 				changed
 					? changed.some(

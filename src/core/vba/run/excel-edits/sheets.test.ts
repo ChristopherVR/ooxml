@@ -103,6 +103,44 @@ Sheets("Data").Copy Before:=Sheets(1)`,
 		]);
 	});
 
+	it('switches from the first sheet to the one that takes its place', async () => {
+		const { result, lines } = await runInBook(
+			`Sheets("Data").Move Before:=Sheets(1)
+Debug.Print "-"
+ActiveSheet.Move After:=Sheets(2)
+ActiveSheet.Activate
+Debug.Print "-"
+Sheets(1).Activate
+Debug.Print "-"
+ActiveSheet.Delete`,
+			{ thisWorkbook },
+		);
+		expect(result).toMatchObject({ ok: true });
+		// A sheet that is gone cannot be named, so only the other one hears of the deletion.
+		expect(lines).toEqual(['off Sheet1', 'on 1', '-', '-', 'off Data', 'on 1', '-', 'on 1']);
+	});
+
+	it('raises Calculate for an edit between formats once', async () => {
+		const { lines } = await runInBook(
+			`Range("A1").Font.Bold = True
+Range("A1").Value = 2
+Range("A1").NumberFormat = "0.00"
+Columns(1).ColumnWidth = 20
+Debug.Print Range("C1").Value`,
+			{
+				seed(session) {
+					session.setCellInput(0, 0, 1, '=A1*2');
+					session.setCellInput(0, 0, 2, '=CELL("format",A1)');
+				},
+				sheet: `Private Sub Worksheet_Calculate()
+Debug.Print "calculate"
+End Sub`,
+			},
+		);
+		// CELL still reads the new format, which Excel shows only after its next calculation.
+		expect(lines).toEqual(['calculate', 'F2']);
+	});
+
 	it('raises Calculate before Change for a value, and neither for a format', async () => {
 		const { lines } = await runInBook(
 			`Range("A1").Value = 2
