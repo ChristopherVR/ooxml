@@ -30,6 +30,23 @@ function setup() {
 const hidden = (sheet: ReturnType<typeof setup>['sheet']) =>
 	[1, 2, 3, 4].filter((r) => sheet.rowInfo.get(r)?.hidden);
 
+// Recorded in Excel 16.0 build 20625: `<>` compares values, `=` what a cell shows as well.
+it.each([
+	['notEqual', '12 kg', [12, 'x', '12 kg'], [3]],
+	['notEqual', '12', [12, 'x', '12'], [1]],
+	['notEqual', '0x10', [16, '0x10', 'x'], [2]],
+	['equal', '12 kg', [12, 'x', '12 kg'], [2]],
+	['notEqual', '#N/A', [{ error: '#N/A' as const }, 1, 'x'], [1]],
+] as const)('hides for %s %s', (operator, value, cells, want) => {
+	const workbook = createWorkbook();
+	const session = createEditSession(workbook, { autoRowHeight: false });
+	session.setRangeValues(0, { row: 0, col: 0 }, [['Weight'], ...cells.map((cell) => [cell])]);
+	session.applyStyle(0, [parseRange('A2:A4')!], { numFmt: '0" kg"' });
+	session.setAutoFilter(0, parseRange('A1:A4')!);
+	session.setFilterCriteria(0, 0, { custom: { conditions: [{ operator, value }] } });
+	expect([1, 2, 3].filter((r) => workbook.sheets[0]!.rowInfo.get(r)?.hidden)).toEqual(want);
+});
+
 describe('filter menu model', () => {
 	it('lists distinct values, blanks and the column kind', () => {
 		const { workbook, sheet } = setup();

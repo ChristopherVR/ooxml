@@ -33,6 +33,23 @@ it('lists table slicer items with their selected and no-data states', async () =
 	]);
 });
 
+// Excel 16.0 build 20625 shows 5, apple, Zed and (blank) for these cells.
+it('has one item for texts that differ only in case, and the blanks last', () => {
+	const wb = createWorkbook();
+	const edit = createEditSession(wb);
+	['Name', 'apple', 'Apple', null, 5, 'Zed'].forEach((value, row) =>
+		edit.setCellValue(0, row, 0, value),
+	);
+	edit.setCellInput(0, 3, 0, '=""');
+	edit.createTable(0, { start: { row: 0, col: 0 }, end: { row: 5, col: 0 } }, true);
+	edit.insertSlicer(0, { kind: 'table', table: 'Table1', column: 'Name' });
+	const [cache] = wb.slicers!.caches;
+	const items = () => slicerItems(wb, cache!).map(({ label, selected }) => [label, selected]);
+	expect(items().map(([label]) => label)).toEqual(['5', 'apple', 'Zed', '(blank)']);
+	wb.sheets[0]!.tables[0]!.columns[0]!.filter = { values: ['APPLE'] };
+	expect(items().filter(([, selected]) => selected)).toEqual([['apple', true]]);
+});
+
 it('clicking a table slicer item filters rows, saves the filter and reloads it', async () => {
 	const wb = await loadXlsx(fixture('table'));
 	const edit = createEditSession(wb);

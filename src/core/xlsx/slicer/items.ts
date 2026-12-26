@@ -63,19 +63,24 @@ function tableItems(workbook: Workbook, target: Extract<SlicerTarget, { kind: 't
 		columns: (filter.columns ?? []).filter((entry) => entry.offset !== offset),
 	};
 	const matches = others?.columns.length ? compileAutoFilter(workbook, sheet, others) : undefined;
-	const seen = new Map<string, { value: CellValue; hasData: boolean }>();
+	// One button for texts that differ only in case, as the filter takes them; the first one names it.
+	const seen = new Map<string, { text: string; value: CellValue; hasData: boolean }>();
 	for (let row = bounds.start.row + 1; row <= bounds.end.row; row++) {
 		const cell = getCell(sheet, row, col);
+		const value = cell?.value ?? null;
 		const text = displayText(workbook, cell);
 		const visible = !matches || matches(row);
-		const known = seen.get(text);
+		const known = seen.get(text.toLowerCase());
 		if (known) known.hasData ||= visible;
-		else seen.set(text, { value: cell?.value ?? null, hasData: visible });
+		// The empty text of a formula is blank here, though a sort takes it for a text.
+		else
+			seen.set(text.toLowerCase(), { text, value: value === '' ? null : value, hasData: visible });
 	}
 	const chosen = column.filter;
-	const entries = [...seen.entries()].sort(([, a], [, b]) => compareCellValues(a.value, b.value));
-	return entries.map(([text, info]): SlicerItem => {
-		const selected = chosen ? (text === '' ? !!chosen.blank : chosen.values.includes(text)) : true;
+	const values = new Set(chosen?.values.map((value) => value.toLowerCase()));
+	const entries = [...seen].sort(([, a], [, b]) => compareCellValues(a.value, b.value));
+	return entries.map(([key, { text, ...info }]): SlicerItem => {
+		const selected = !chosen || (text === '' ? !!chosen.blank : values.has(key));
 		return {
 			key: text,
 			label: text === '' ? '(blank)' : text,

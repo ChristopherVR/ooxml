@@ -10,13 +10,14 @@ import { compareText } from './formula/text-compare';
 import { resolveColor } from './layout/colors';
 import { SOLID, fillMatches, fontMatches } from './color-match';
 import type { ConditionalFormatResult } from './layout/types';
-import type {
-	AutoFilter,
-	AutoFilterColumn,
-	Cell,
-	CustomFilterCondition,
-	Workbook,
-	Worksheet,
+import {
+	type AutoFilter,
+	type AutoFilterColumn,
+	type Cell,
+	type CustomFilterCondition,
+	isCellError,
+	type Workbook,
+	type Worksheet,
 } from './model';
 import { styleAt } from './styles';
 
@@ -64,8 +65,11 @@ function comparison(operand: string): (value: Cell['value']) => number | undefin
 	// A pattern only says whether a text matches: every other text counts as greater (measured).
 	const wild = wildcardTest(operand);
 	if (wild) return (value) => (typeof value === 'string' ? (wild(value) ? 0 : 1) : undefined);
-	const number = operand.trim() === '' ? NaN : Number(operand);
-	if (!Number.isNaN(number))
+	// `Number` alone would take the text `0x10` for 16.
+	const number = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(operand.trim())
+		? Number(operand)
+		: undefined;
+	if (number !== undefined)
 		return (value) => (typeof value === 'number' ? value - number : undefined);
 	const logical = /^(?:true|false)$/i.test(operand) ? operand.toLowerCase() === 'true' : undefined;
 	if (logical !== undefined)
@@ -86,14 +90,14 @@ function conditionTest(
 	if (operator === 'equal' || operator === 'notEqual') {
 		const wild = !!wildcardTest(operand);
 		const lower = operand.toLowerCase();
-		const numeric = !Number.isNaN(Number(operand)) && operand.trim() !== '';
 		return (cell) => {
 			const value = cell?.value ?? null;
 			let hit = order(value) === 0;
 			if (!wild) {
 				if (blank(cell)) return operator === 'notEqual' ? operand !== '' : operand === '';
-				// A text that reads like the number equals it, but `<>` hides the numbers only (measured).
-				if (operator === 'equal' || !numeric || typeof value !== 'string')
+				// `=` also takes what a cell shows (`12 kg`, a text that reads like the number). `<>` hides
+				// the values only: `<>12 kg` keeps a 12 shown that way (measured). An error is what it shows.
+				if (operator === 'equal' || isCellError(value))
 					hit ||= displayText(workbook, cell).toLowerCase() === lower;
 			}
 			return operator === 'equal' ? hit : !hit;
