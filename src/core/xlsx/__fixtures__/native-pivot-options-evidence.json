@@ -1,0 +1,266 @@
+{
+	"items-both-mix-gap": [
+		["Sum of Amount","Region",null,null,null,null],
+		["Category","East","West","Both","Gap","Grand Total"],
+		["Fruit",17,20,37,3,77],
+		["Nuts",null,30,30,30,90],
+		["Veg",5,15,20,10,50],
+		["Mix",85,300,740,215,1340],
+		["Grand Total",107,365,827,258,1557]
+	],
+	"items-both-gap-mix": [
+		["Sum of Amount","Region",null,null,null,null],
+		["Category","East","West","Both","Gap","Grand Total"],
+		["Fruit",17,20,37,3,77],
+		["Nuts",null,30,30,30,90],
+		["Veg",5,15,20,10,50],
+		["Mix",85,300,740,30,1155],
+		["Grand Total",107,365,827,73,1372]
+	],
+	"items-both-mix-twice": [
+		["Sum of Amount","Region",null,null,null,null],
+		["Category","East","West","Both","Twice","Grand Total"],
+		["Fruit",17,20,37,74,148],
+		["Nuts",null,30,30,60,120],
+		["Veg",5,15,20,40,80],
+		["Mix",85,300,740,1480,2605],
+		["Grand Total",107,365,827,1654,2953]
+	],
+	"items-mix-hidden": [
+		["Sum of Amount","Region",null,null],
+		["Category","East","West","Grand Total"],
+		["Nuts",null,30,30],
+		["Veg",5,15,20],
+		["Mix",85,300,385],
+		["Grand Total",90,345,435]
+	],
+	"items-ratio-crossed": [
+		["Sum of Amount","Region",null,null,null],
+		["Category","East","West","Share","Grand Total"],
+		["Fruit",17,20,0.85,37.85],
+		["Nuts",null,30,0,30],
+		["Veg",5,15,0.3333333333333333,20.333333333333332],
+		["Produce",22,35,1.1833333333333333,58.18333333333333],
+		["Grand Total",44,100,2.3666666666666667,146.36666666666665]
+	],
+	"items-page": [
+		["Sum of Amount","Region",null,null,null],
+		["Category","East","West","Both","Grand Total"],
+		["Fruit",10,null,10,20],
+		["Nuts",null,null,0,0],
+		["Veg",5,15,20,40],
+		["Grand Total",15,15,30,60]
+	],
+	"items-label-filter": [
+		["Sum of Amount","Region",null,null,null],
+		["Category","East","West","Both","Grand Total"],
+		["Fruit",17,20,37,74],
+		["Nuts",null,30,30,60],
+		["Grand Total",17,50,67,134]
+	],
+	"items-value-filter": [
+		["Sum of Amount","Region",null,null,null],
+		["Category","East","West","Both","Grand Total"],
+		["Fruit",17,20,37,74],
+		["Nuts",null,30,30,60],
+		["Grand Total",17,50,67,134]
+	],
+	"items-top-filter": [
+		["Sum of Amount","Region",null,null,null],
+		["Category","East","West","Both","Grand Total"],
+		["Fruit",17,20,37,74],
+		["Grand Total",17,20,37,74]
+	],
+	"items-field-crossed": [
+		[null,"Region","Values",null,null,null,null,null,null],
+		[null,"East",null,"West",null,"Both",null,"Total Sum of Amount","Total Sum of Ratio"],
+		["Category","Sum of Amount","Sum of Ratio","Sum of Amount","Sum of Ratio","Sum of Amount","Sum of Ratio",null,null],
+		["Fruit",17,2.125,20,6.666666666666667,37,3.3636363636363638,74,3.3636363636363638],
+		["Nuts",null,"#DIV/0!",30,30,30,30,60,30],
+		["Veg",5,1.25,15,3,20,2.2222222222222223,40,2.2222222222222223],
+		["Mix",85,2.65625,300,20,740,7.474747474747475,1125,7.705479452054795],
+		["Grand Total",107,2.4318181818181817,365,15.208333333333334,827,6.891666666666667,1299,6.909574468085107]
+	],
+	"items-rows3-page": [
+		["Sum of Amount",null,"Region",null,null,null],
+		["Category","Quarter","East","West","Both","Grand Total"],
+		["Fruit",1,10,null,10,20],
+		[null,2,null,null,0,0],
+		["Fruit Total",null,10,null,10,20],
+		["Nuts",1,null,null,0,0],
+		[null,2,null,null,0,0],
+		["Nuts Total",null,null,null,0,0],
+		["Veg",1,5,null,5,10],
+		[null,2,null,15,15,30],
+		["Veg Total",null,5,15,20,40],
+		["Grand Total",null,15,15,30,60]
+	],
+	"items-inner": [
+		["Category","Store","Region","Sum of Amount"],
+		["Fruit","North","East",10],
+		[null,null,"Both",10],
+		[null,"North Total",null,20],
+		[null,"South","East",7],
+		[null,null,"West",20],
+		[null,null,"Both",27],
+		[null,"South Total",null,54],
+		["Fruit Total",null,null,74],
+		["Nuts","North","Both",0],
+		[null,"North Total",null,0],
+		[null,"South","West",30],
+		[null,null,"Both",30],
+		[null,"South Total",null,60],
+		["Nuts Total",null,null,60],
+		["Veg","North","East",5],
+		[null,null,"West",15],
+		[null,null,"Both",20],
+		[null,"North Total",null,40],
+		[null,"South","Both",0],
+		[null,"South Total",null,0],
+		["Veg Total",null,null,40],
+		["Grand Total",null,null,174]
+	],
+	"items-cols3": [
+		["Sum of Amount","Region","Store",null,null,null,null,null,null,null,null],
+		[null,"East",null,"East Total","West",null,"West Total","Both",null,"Both Total","Grand Total"],
+		["Category","North","South",null,"North","South",null,"North","South",null,null],
+		["Fruit",10,7,17,null,20,20,10,27,37,74],
+		["Nuts",null,null,null,null,30,30,0,30,30,60],
+		["Veg",5,null,5,15,null,15,20,0,20,40],
+		["Grand Total",15,7,22,15,50,65,30,57,87,174]
+	],
+	"items-crossed-rows3": [
+		["Sum of Amount",null,"Region",null,null,null],
+		["Category","Store","East","West","Both","Grand Total"],
+		["Fruit","North",10,null,10,20],
+		[null,"South",7,20,27,54],
+		["Fruit Total",null,17,20,37,74],
+		["Nuts","North",null,null,0,0],
+		[null,"South",null,30,30,60],
+		["Nuts Total",null,null,30,30,60],
+		["Veg","North",5,15,20,40],
+		[null,"South",null,null,0,0],
+		["Veg Total",null,5,15,20,40],
+		["Mix","North",50,0,200,250],
+		[null,"South",0,0,0,0],
+		["Mix Total",null,50,0,200,250],
+		["Grand Total",null,72,65,287,424]
+	],
+	"items-inner-hidden": [
+		["Sum of Amount",null,"Region",null,null,null],
+		["Category","Store","East","West","Both","Grand Total"],
+		["Fruit","South",7,20,27,54],
+		["Fruit Total",null,7,20,27,54],
+		["Nuts","South",null,30,30,60],
+		["Nuts Total",null,null,30,30,60],
+		["Veg","South",null,null,0,0],
+		["Veg Total",null,null,null,0,0],
+		["Grand Total",null,7,50,57,114]
+	],
+	"calc-over-group-sum": [
+		["Score","Sum of Amount","Sum of Both"],
+		["0-9",40,3],
+		["10-19",27,9],
+		["20-29",5,4],
+		["30-39",15,5],
+		["Grand Total",87,21]
+	],
+	"calc-over-group-off": [
+		["Category","Sum of Amount","Sum of Double"],
+		["Fruit",37,0],
+		["Nuts",30,0],
+		["Veg",20,0],
+		["Grand Total",87,0]
+	],
+	"page-date": [
+		["Category","Sum of Amount"],
+		["Fruit",37],
+		["Nuts",30],
+		["Veg",20],
+		["Grand Total",87]
+	],
+	"texts": [
+		[null,"Region","Values",null,null,null,null],
+		[null,"East",null,"West",null,"Total Sum of Amount","Total Sum of Ratio"],
+		["Category","Sum of Amount","Sum of Ratio","Sum of Amount","Sum of Ratio",null,null],
+		["Fruit",17,5.666666666666667,20,"bad",37,12.333333333333334],
+		["Nuts","n/a","bad",30,30,30,30],
+		["Veg",5,2.5,15,"bad",20,10],
+		["Grand Total",22,4.4,65,65,87,14.5]
+	],
+	"texts-zero": [
+		["Sum of Amount","Region",null,null],
+		["Category","East","West","Grand Total"],
+		["Fruit",17,20,37],
+		["Nuts",0,30,30],
+		["Veg",5,15,20],
+		["Grand Total",22,65,87]
+	],
+	"formats": [
+		["Category","Sum of Amount","Sum of Net"],
+		["Fruit",37,26],
+		["Nuts",30,29],
+		["Veg",20,11],
+		["Grand Total",87,66]
+	],
+	"formats-columns": [
+		["Sum of Amount","Region",null,null],
+		["Category","East","West","Grand Total"],
+		["Fruit",17,20,37],
+		["Nuts",null,30,30],
+		["Veg",5,15,20],
+		["Grand Total",22,65,87]
+	],
+	"conditions": [
+		["Sum of Amount","Region",null,null],
+		["Category","East","West","Grand Total"],
+		["Fruit",17,20,37],
+		["Nuts",null,30,30],
+		["Veg",5,15,20],
+		["Grand Total",22,65,87]
+	],
+	"timeline-date-filter": [
+		["Day","Sum of Amount"],
+		[45245,10],
+		[45250,20],
+		[45280,5],
+		[45300,15],
+		[45310,7],
+		[45320,30],
+		["Grand Total",87]
+	],
+	"timeline-two": [
+		["Category","Sum of Amount"],
+		["Fruit",30],
+		["Nuts",30],
+		["Veg",15],
+		["Grand Total",75]
+	],
+	"timeline-two-second": [
+		["Category","Sum of Amount"],
+		["Fruit",30],
+		["Nuts",30],
+		["Veg",15],
+		["Grand Total",75]
+	],
+	"items-date-between": [
+		["Sum of Amount","Region",null,null,null],
+		["Day","East","West","Both","Grand Total"],
+		[45245,10,null,10,20],
+		[45250,null,null,0,0],
+		[45280,5,null,5,10],
+		[45300,null,15,15,30],
+		[45310,null,null,0,0],
+		[45320,null,null,0,0],
+		["Grand Total",15,15,30,60]
+	],
+	"items-timeline-axis": [
+		["Sum of Amount","Region",null,null,null],
+		["Paid","East","West","Both","Grand Total"],
+		[45323,10,null,10,20],
+		[45330,null,null,0,0],
+		[45340,null,15,15,30],
+		[45350,null,null,0,0],
+		["Grand Total",10,15,25,50]
+	]
+}

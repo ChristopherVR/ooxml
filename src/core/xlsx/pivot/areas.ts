@@ -160,7 +160,7 @@ function areaXml(area: PivotFormatArea, indexes: PivotIndexes): string {
 		// Without items a reference means all of them, which is not what one that lost them meant.
 		if (items && !xs.length) return '';
 		references.push(
-			`<reference${attrs({ field: at, count: xs.length, ...attributes })}>${xs.map((v) => `<x${attrs({ v: v || undefined })}/>`).join('')}</reference>`,
+			`<reference${attrs({ field: at, count: xs.length, ...attributes })}>${xs.map((v) => `<x v="${v}"/>`).join('')}</reference>`,
 		);
 	}
 	return `<pivotArea${attrs({ field: area.field === undefined ? undefined : field, ...area.attributes })}>${references.length ? `<references count="${references.length}">${references.join('')}</references>` : ''}</pivotArea>`;

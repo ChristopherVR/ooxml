@@ -13,6 +13,7 @@ import { loadXlsxChartEngine } from '../xlsx/chart-engine';
 import { createWorkbook, createWorksheet, defaultCellStyle } from '../xlsx/workbook';
 import { loadXlsx } from '../xlsx/read/index';
 import { saveXlsx } from '../xlsx/write/index';
+import { pivotOptionBuilds } from './xlsx-acceptance-pivot-options';
 import { queryBuilds } from './xlsx-acceptance-queries';
 import { slicerBuilds } from './xlsx-acceptance-slicers';
 import { viewBuilds } from './xlsx-acceptance-views';
@@ -464,6 +465,7 @@ for (const [file, build, cellChecks] of sessionBuilds(fixtures, FIXTURES, PNG)) 
 }
 builds.push(...pivotBuilds(fixtures), ...slicerBuilds(fixtures), ...viewBuilds);
 builds.push(...queryBuilds(fixtures));
+builds.push(...pivotOptionBuilds(fixtures));
 builds.push(...chartEditBuilds(fixtures));
 builds.push(['chart-surface-bands.xlsx', () => surfaceChartBuild(fixtures)]);
 builds.push(['control-chars.xlsx', () => controlCharsBuild(fixtures)]);

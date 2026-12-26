@@ -91,6 +91,14 @@ export const PIVOT_CALCULATED_ITEM_STRINGS: Translations = {
 		'集計アイテムには、グループ化されていないソース フィールドを選択してください。',
 		'계산 항목에는 그룹화되지 않은 원본 필드를 선택하세요.',
 	],
+	'A PivotTable cannot have both calculated items and grouped fields.': [
+		'Un tableau croisé dynamique ne peut pas contenir à la fois des éléments calculés et des champs groupés.',
+		'Eine PivotTable kann nicht zugleich berechnete Elemente und gruppierte Felder enthalten.',
+		'Una tabla dinámica no puede tener a la vez elementos calculados y campos agrupados.',
+		'数据透视表不能同时包含计算项和已分组的字段。',
+		'ピボットテーブルに集計アイテムとグループ化されたフィールドを同時に含めることはできません。',
+		'피벗 테이블에는 계산 항목과 그룹화된 필드를 함께 사용할 수 없습니다.',
+	],
 	'The source no longer contains a calculated item field.': [
 		'La source ne contient plus un champ utilisé par des éléments calculés.',
 		'Ein Feld mit berechneten Elementen fehlt in der Datenquelle.',

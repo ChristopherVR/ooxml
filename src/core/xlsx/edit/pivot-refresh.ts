@@ -12,7 +12,7 @@ import { reconcileDateAxes } from '../pivot/date-axes';
 import { normalizedFieldSubtotals } from '../pivot/subtotals';
 import { pruneItemFilters } from '../pivot/item-filters';
 import {
-	assertCalculatedItemFunctions,
+	assertCalculatedItemReport,
 	canonicalCalculatedItems,
 	validatePivotCalculatedItems,
 } from '../pivot/calculated-items';
@@ -246,7 +246,7 @@ function rebuildPivotTable(
 	evaluatePivotDatePeriods(ctx, next);
 	validatePivotFields(next);
 	if (patch.calculatedItems?.length) validatePivotCalculatedItems(next, true);
-	assertCalculatedItemFunctions(next, old);
+	assertCalculatedItemReport(next, old);
 	writePivot(
 		ctx,
 		s,

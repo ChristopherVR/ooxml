@@ -151,9 +151,9 @@ function calculatedItemsXml(pivot: PivotTable, data: PivotCacheData): string {
 	for (const item of pivot.calculatedItems ?? []) {
 		const target = reference(item.field, item.name);
 		const add = (formula: string, others: string[]) => {
-			const field = others.length ? pivot.fields.indexOf(item.field) : undefined;
 			entries.push(
-				`<calculatedItem${attrs({ field, formula: encodeEscapes(formula) })}>` +
+				// Excel 16 skips a formula for single cells whose element names its field (measured).
+				`<calculatedItem${attrs({ formula: encodeEscapes(formula) })}>` +
 					`<pivotArea cacheIndex="1" outline="0" fieldPosition="0">` +
 					`<references count="${others.length + 1}">${target}${others.join('')}</references>` +
 					'</pivotArea></calculatedItem>',

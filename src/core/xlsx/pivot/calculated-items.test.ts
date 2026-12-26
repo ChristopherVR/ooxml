@@ -171,8 +171,8 @@ describe('calculated items saved by Excel', () => {
 		]);
 	});
 
-	// The numbers of this test and the next were worked out by hand from the documented solve order;
-	// they are not cells Excel computed.
+	// Excel computes the numbers of this test and the next from the same items
+	// (`excel-pivot-items-both-mix-gap.xlsx` and its neighbours, `options.test.ts`).
 	it('lets the last formula in solve order decide where items of two fields cross', async () => {
 		const wb = await loadXlsx(fixture('calc-item'));
 		const session = createEditSession(wb);

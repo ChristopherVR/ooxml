@@ -240,9 +240,11 @@ export function pivotAnalyzeCommands(): Command[] {
 				const eligible = new Set(calculatedItemFields(pivot));
 				return (
 					!!pivot.calculatedItems?.length ||
-					[...pivotRowFields(pivot), ...pivotColumnFields(pivot)].some((field) =>
-						eligible.has(field),
-					)
+					(!pivot.fieldGroups?.length &&
+						!pivot.dateGroups?.length &&
+						[...pivotRowFields(pivot), ...pivotColumnFields(pivot)].some((field) =>
+							eligible.has(field),
+						))
 				);
 			},
 			unavailable: 'Choose an ungrouped source field for calculated items.',

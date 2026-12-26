@@ -185,10 +185,8 @@ describe('formats of a report', () => {
 		const wb = await loadXlsx(await withFormats());
 		createEditSession(wb).refreshPivotTable(0, report(wb).name);
 		const out = await saveXlsx(wb);
-		// `x/@v` leaves out its default, as everywhere in the definition.
-		expect(block(await partOf(out, TABLE), 'formats')).toBe(
-			FORMATS.replaceAll('<x v="0"/>', '<x/>'),
-		);
+		// Excel cannot open an area whose `x/@v` is left out, though zero is its default.
+		expect(block(await partOf(out, TABLE), 'formats')).toBe(FORMATS);
 		const again = await loadXlsx(out);
 		expect(again.warnings).toEqual([]);
 		expect(report(again).formats).toEqual(report(wb).formats);

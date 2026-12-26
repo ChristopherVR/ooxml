@@ -68,3 +68,11 @@ A table Get Data loaded through a host's provider (`Provider=OOXML.HostData`), w
 `saveXlsx` and saved again by Excel 16.0 build 20625: a query table in A1:B3 of Rates, its hidden
 name `ExternalData_1` and connection 1. `xlsx/write/query-tables.test.ts` and the Excel acceptance
 script (`scripts/xlsx-acceptance-queries.ts`) edit it.
+
+## excel-pivot-items-\*.xlsx, -calc-over-group-\*, -texts\*, -formats\*, -conditions, -page-date, -timeline-date-filter, -timeline-two
+
+PivotTables made and saved by Excel 16.0 build 20625 (generator: `generate-excel-pivot-options.ps1`):
+calculated items beside filters, more axis fields and calculated fields, a calculated field over a
+number-grouped field, error and empty texts, formats, conditional formats, a date report filter and
+timelines. `native-pivot-options-evidence.json` holds the cells Excel computed.
+`xlsx/pivot/options.test.ts` and `scripts/xlsx-acceptance-pivot-options.ts` use them.

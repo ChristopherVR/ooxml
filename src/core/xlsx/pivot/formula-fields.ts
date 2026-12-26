@@ -17,7 +17,7 @@ import {
 	type Value,
 } from '../formula/values';
 import type { CellValue, PivotFormulaField, PivotTable, Workbook } from '../model';
-import { aggregateValues } from './measures';
+import { pivotMeasureNumber } from './measures';
 
 /** A parsed calculated field: its syntax tree and the field names it reads (upper case). */
 interface Compiled {
@@ -227,9 +227,27 @@ function scalar(value: Value): CellValue {
 	return value as CellValue;
 }
 
-/** The value of a calculated field over the records of one report cell. */
-export function pivotFormulaValue(
+/** The source fields a calculated field reads, also through other calculated fields. */
+export function pivotFormulaSources(
 	pivot: Pick<PivotTable, 'fields' | 'formulaFields'>,
+	name: string,
+): string[] {
+	const seen = new Set([name]);
+	for (const at of seen) {
+		const field = pivotFormulaField(pivot, at);
+		const compiled = field && compilePivotFormula(field.formula, allNames(pivot));
+		for (const target of compiled?.refs.values() ?? []) seen.add(target);
+	}
+	return [...seen].filter((field) => pivot.fields.includes(field));
+}
+
+/**
+ * The value of a calculated field over the records of one report cell. A field that is grouped by
+ * numbers counts as zero in the formula (measured, `excel-pivot-calc-over-group.xlsx`); one grouped
+ * by dates keeps its values.
+ */
+export function pivotFormulaValue(
+	pivot: Pick<PivotTable, 'fields' | 'formulaFields' | 'fieldGroups'>,
 	records: readonly CellValue[][],
 	name: string,
 	depth = 0,
@@ -239,11 +257,15 @@ export function pivotFormulaValue(
 	if (!compiled || depth > 64) return ERR.REF;
 	const scope = new Map<string, Value>();
 	for (const [upper, target] of compiled.refs) {
-		const index = pivot.fields.indexOf(target);
-		const total =
-			index >= 0
-				? (aggregateValues(records, index, 'sum') ?? 0)
-				: pivotFormulaValue(pivot, records, target, depth + 1);
+		const total = !pivot.fields.includes(target)
+			? pivotFormulaValue(pivot, records, target, depth + 1)
+			: pivot.fieldGroups?.some((group) => group.field === target)
+				? 0
+				: (pivotMeasureNumber(pivot, records, {
+						field: target,
+						aggregate: 'sum',
+						caption: target,
+					}) ?? 0);
 		scope.set(upper, total);
 	}
 	return evaluatePivotFormula(compiled.ast, scope);

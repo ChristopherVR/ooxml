@@ -46,29 +46,20 @@ describe('calculated fields beside groups', () => {
 		expect(pivotGrid(only(reloaded)).values).toEqual(pivotGrid(only(wb)).values);
 	});
 
-	it('computes a calculated field over the grouped field from its underlying values', async () => {
+	it('counts a number-grouped field as zero in a calculated field, as Excel does', async () => {
 		const wb = await loadXlsx(fixture('calc-group'));
 		const session = createEditSession(wb);
 		session.updatePivotTable(0, 'GroupCalc', {
-			formulaFields: [{ name: 'Double', formula: 'Amount*2' }],
+			formulaFields: [{ name: 'Double', formula: 'Amount*2+Quantity' }],
 		});
 		const pivot = only(wb);
-		const amount = pivot.fields.indexOf('Amount');
-		// Only the axis shows bucket labels: the formula sums the amounts of the rows in each cell.
-		const doubled = (from: number, to: number) =>
-			2 *
-			pivot.records
-				.map((record) => record[amount] as number)
-				.filter((value) => value >= from && value <= to)
-				.reduce((sum, value) => sum + value, 0);
-		expect(
-			pivotGrid(pivot)
-				.values.slice(1)
-				.map((row) => row[2]),
-		).toEqual([doubled(0, 9), doubled(10, 19), doubled(20, 29), doubled(30, 39), doubled(0, 39)]);
+		const rows = pivotGrid(pivot).values.slice(1);
+		expect(rows.map((row) => row[2])).toEqual(rows.map((row) => row[1]));
 		const reloaded = await loadXlsx(await saveXlsx(wb));
 		expect(reloaded.warnings).toEqual([]);
-		expect(only(reloaded).formulaFields).toEqual([{ name: 'Double', formula: 'Amount*2' }]);
+		expect(only(reloaded).formulaFields).toEqual([
+			{ name: 'Double', formula: 'Amount*2+Quantity' },
+		]);
 		expect(pivotGrid(only(reloaded)).values).toEqual(pivotGrid(pivot).values);
 	});
 

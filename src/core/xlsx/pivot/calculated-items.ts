@@ -1,24 +1,32 @@
 // Calculated items in the report. Excel evaluates an item's formula in each cell of the report at
-// the finest level of the other row and column fields, with every item it names replaced by that
+// the finest level of the other row and column fields (`calculated-item-cells.ts`), with every item it names replaced by that
 // item's sum there (zero when the item has no records in the cell), and adds those cells into
 // subtotals and grand totals like any other item. Items its field hides still feed the formula,
 // and while the field is on no axis the items add nothing. Measured in Excel 16 through
 // `generate-excel-pivot-calculated.ps1` (`__fixtures__/excel-pivot-calc-item*.xlsx`).
 import type { Value } from '../formula/values';
 import { ERR } from '../formula/values';
-import type { CellValue, PivotCalculatedItem, PivotTable } from '../model';
+import type { CellValue, PivotCalculatedItem, PivotTable, PivotValueField } from '../model';
 import { pivotColumnFields, pivotRowFields } from './axes';
+import { calculatedCells } from './calculated-item-cells';
 import { compileCalculatedItem, type CalculatedItemFormula } from './calculated-item-formula';
 import { pivotItemLabel, pivotValueKey } from './data';
 import { evaluatePivotFormula } from './formula-fields';
 import { applyPivotItemFilters, hiddenItemKeys } from './item-filters';
 import { applyPivotGroups } from './groups';
-import { pivotMeasureNumber, pivotMeasures, setCalculatedValue } from './measures';
+import {
+	pivotMeasureNumber,
+	pivotMeasures,
+	pivotSourceMeasures,
+	setCalculatedValue,
+} from './measures';
 
 const MAX_ITEMS = 255;
 const MAX_OVERRIDE_TERMS = 4096;
 /** Records times fields, and formula tests, over every run: items can alternate between fields. */
 const MAX_WORK = 4_000_000;
+/** Cells an item is computed in, and values it adds to the records. */
+const MAX_RECORDS = 1_000_000;
 const TOO_LARGE = 'The calculated items of this PivotTable need too many calculations.';
 
 /** What the checks read of a report. */
@@ -234,7 +242,7 @@ export function applyCalculatedItems(pivot: PivotTable, cache: PivotTable = pivo
 	const solvers = new Map([...fields].map((field) => [field, fieldSolver(pivot, cache, field)]));
 	const budget = { left: MAX_WORK };
 	for (const { field, from, to } of solveRuns(pivot.calculatedItems!, fields))
-		projected = addItems(projected, solvers.get(field)!, from, to, budget);
+		projected = addItems(projected, cache, solvers.get(field)!, from, to, budget);
 	// Hidden items feed the formulas of every field, so they leave the report last.
 	const hidden = [...fields]
 		.map((field) => ({ at: pivot.fields.indexOf(field), keys: hiddenItemKeys(pivot, field) }))
@@ -271,13 +279,20 @@ function solveRuns(
 	return runs;
 }
 
+export const hasGroupedFields = (pivot: Pick<PivotTable, 'fieldGroups' | 'dateGroups'>): boolean =>
+	!!(pivot.fieldGroups?.length || pivot.dateGroups?.length);
+
 /**
  * Microsoft documents that the summary function of a field cannot change while the report has
  * calculated items ("Change the summary function or custom calculation for a field in a
  * PivotTable"). Functions a loaded report already uses stay: its cells matched Excel's.
  */
-export function assertCalculatedItemFunctions(next: PivotTable, old: PivotTable): void {
+export function assertCalculatedItemReport(next: PivotTable, old: PivotTable): void {
 	if (!next.calculatedItems?.length) return;
+	// Excel 16 cannot open a workbook with both, whichever field is grouped (measured). A report an
+	// earlier version saved that way can still be edited, so that either can be taken out.
+	if (hasGroupedFields(next) && !(old.calculatedItems?.length && hasGroupedFields(old)))
+		throw new Error('A PivotTable cannot have both calculated items and grouped fields.');
 	const known = new Set(
 		old.calculatedItems?.length
 			? pivotMeasures(old).map(({ field, aggregate }) => `${aggregate}\u0000${field}`)
@@ -311,8 +326,22 @@ function fieldSolver(pivot: PivotTable, cache: PivotTable, field: string) {
 	};
 }
 
+/**
+ * What an item is computed for: the value fields, with a calculated field replaced by the source
+ * fields it reads. Excel evaluates calculated fields last, over sums that count the calculated
+ * items (measured, `excel-pivot-items-field-crossed.xlsx`).
+ */
+function calculatedMeasures(pivot: PivotTable): PivotValueField[] {
+	const out = new Map<string, PivotValueField>();
+	for (const measure of pivotMeasures(pivot))
+		for (const one of pivotSourceMeasures(pivot, measure))
+			out.set(`${one.aggregate}\u0000${one.field}`, one);
+	return [...out.values()];
+}
+
 function addItems(
 	pivot: PivotTable,
+	cache: PivotTable,
 	solver: ReturnType<typeof fieldSolver>,
 	from: number,
 	to: number,
@@ -322,59 +351,56 @@ function addItems(
 	budget.left -= pivot.records.length * pivot.fields.length;
 	if (budget.left < 0) throw new Error(TOO_LARGE);
 	const selected = pivot.pageFilter;
+	const axes = [...pivotRowFields(pivot), ...pivotColumnFields(pivot)].filter(
+		(name) => name !== field,
+	);
+	const cells = calculatedCells(
+		pivot,
+		cache,
+		axes,
+		(record) => labelKey(record[at] ?? null),
+		MAX_RECORDS,
+	);
+	if (!cells) throw new Error(TOO_LARGE);
+	// The added records belong to the item the report filter shows.
 	const page = selected && selected.item !== undefined ? [selected.field] : [];
-	const others = [...pivotRowFields(pivot), ...pivotColumnFields(pivot), ...page]
-		.filter((name) => name !== field)
-		.map((name) => pivot.fields.indexOf(name));
+	const others = [...axes, ...page].map((name) => pivot.fields.indexOf(name));
+	if (page.length) for (const { values } of cells) values.push(selected!.item!);
 	const base = pivot.records;
-	const combos = new Map<string, { values: CellValue[]; items: Map<string, CellValue[][]> }>();
-	for (const record of base) {
-		const key = JSON.stringify(others.map((index) => pivotValueKey(record[index] ?? null)));
-		let combo = combos.get(key);
-		if (!combo) {
-			combo = { values: others.map((index) => record[index] ?? null), items: new Map() };
-			combos.set(key, combo);
-		}
-		const label = labelKey(record[at] ?? null);
-		const list = combo.items.get(label);
-		if (list) list.push(record);
-		else combo.items.set(label, [record]);
-	}
-	const positions = new Map(others.map((fieldIndex, position) => [fieldIndex, position]));
-	const measures = pivotMeasures(pivot);
-	const size = combos.size * (to - from);
-	budget.left -= size * pivot.fields.length + combos.size * (items.length + terms);
+	const positions = new Map(axes.map((name, position) => [pivot.fields.indexOf(name), position]));
+	const measures = calculatedMeasures(pivot);
+	const size = cells.length * (to - from);
+	budget.left -= size * pivot.fields.length + cells.length * (items.length + terms);
 	if (
 		budget.left < 0 ||
-		combos.size * terms > 2_000_000 ||
-		size * (pivot.fields.length + measures.length) > 1_000_000 ||
+		cells.length * terms > 2_000_000 ||
+		size * (pivot.fields.length + measures.length) > MAX_RECORDS ||
 		(base.length + size) * pivot.fields.length > 2_000_000
 	)
 		throw new Error(TOO_LARGE);
 	const extra: CellValue[][] = [];
-	for (const combo of combos.values()) {
+	for (const cell of cells) {
 		const formulas = compiled.map((fallback, index) => {
+			// Of the formulas for single cells the last one that matches decides, however narrow the
+			// others are, and one for an item of the report filter is never used (measured).
 			let result = fallback;
-			let specificity = 0;
 			for (const entry of overrides[index]!) {
-				if (entry.tests.length < specificity) continue;
 				if (
 					!entry.tests.every((test) => {
 						const position = positions.get(test.index);
 						return (
-							position !== undefined && pivotValueKey(combo.values[position] ?? null) === test.key
+							position !== undefined && pivotValueKey(cell.values[position] ?? null) === test.key
 						);
 					})
 				)
 					continue;
-				specificity = entry.tests.length;
 				result = entry.formula;
 			}
 			return result;
 		});
 		const records = items.slice(from, to).map((item) => {
 			const record = Array<CellValue>(pivot.fields.length).fill(null);
-			others.forEach((index, k) => (record[index] = combo.values[k]!));
+			others.forEach((index, k) => (record[index] = cell.values[k]!));
 			record[at] = item.name;
 			return record;
 		});
@@ -394,7 +420,7 @@ function addItems(
 						other >= from
 							? value(other, depth + 1)
 							: other >= 0 || source.has(key)
-								? (pivotMeasureNumber(pivot, combo.items.get(key) ?? [], measure) ?? 0)
+								? (pivotMeasureNumber(pivot, cell.items.get(key) ?? [], measure) ?? 0)
 								: (ERR.REF as CellValue);
 					scope.set(name, total as Value);
 				}

@@ -8,6 +8,7 @@ import type {
 	Worksheet,
 } from '../model';
 import { att, decodeEscapes } from '../read/xml-util';
+import { sameOutput } from './output-match';
 import { pivotGrid } from './aggregate';
 import { cellTextForms } from './cell-texts';
 import { ENGLISH_PIVOT_CAPTIONS, pivotCaptions, trimmedCaptions } from './captions';
@@ -65,10 +66,8 @@ export function admitPivotOutput(
 			values.length === end.row - start.row + 1 &&
 			values[0]?.length === end.col - start.col + 1 &&
 			values.every((line, r) =>
-				line.every(
-					(value, c) =>
-						JSON.stringify(getCell(sheet, start.row + r, start.col + c)?.value ?? null) ===
-						JSON.stringify(value),
+				line.every((value, c) =>
+					sameOutput(getCell(sheet, start.row + r, start.col + c)?.value, value),
 				),
 			)
 		)

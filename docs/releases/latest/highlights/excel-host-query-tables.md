@@ -1,6 +1,6 @@
 ---
 title: Data you load through Get Data opens in Excel
-product: Excel
+product: excel
 date: 2026-12-27
 ---
 

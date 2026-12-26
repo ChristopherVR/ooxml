@@ -4,8 +4,11 @@ import { getCell } from '../cells';
 import type { PivotTable, Worksheet } from '../model';
 import { pivotGrid } from './aggregate';
 
+/** Two sums of the same numbers can differ in the last digit: Excel adds them in another order. */
 export const sameOutput = (a: unknown, b: unknown): boolean =>
-	JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+	typeof a === 'number' && typeof b === 'number'
+		? Math.abs(a - b) <= 1e-14 * Math.max(Math.abs(a), Math.abs(b))
+		: JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 /** Whether laying the report out twice can give two results (a calculated field with `RAND()`). */
 export const isVolatilePivot = (pivot: PivotTable): boolean =>

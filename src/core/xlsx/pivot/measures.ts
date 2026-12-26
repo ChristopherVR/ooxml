@@ -8,7 +8,7 @@ import {
 } from '../model';
 import { pivotMeasureName, type CaptionHolder } from './captions';
 import { PIVOT_AGGREGATES } from './data';
-import { pivotFormulaField, pivotFormulaValue } from './formula-fields';
+import { pivotFormulaField, pivotFormulaSources, pivotFormulaValue } from './formula-fields';
 import { measureRow } from './groups';
 
 export const pivotMeasures = (
@@ -115,10 +115,19 @@ export function setCalculatedValue(
 }
 
 export const pivotMeasureNumber = (
-	pivot: Pick<PivotTable, 'fields' | 'calculatedField' | 'formulaFields'>,
+	pivot: Pick<PivotTable, 'fields' | 'calculatedField' | 'formulaFields' | 'fieldGroups'>,
 	records: readonly CellValue[][],
 	measure: PivotValueField,
 ): CellValue => {
+	if (pivot.formulaFields && pivotFormulaField(pivot, measure.field))
+		return pivotFormulaValue(pivot, records, measure.field);
+	const calculated = pivot.calculatedField;
+	if (calculated && measure.field === calculated.name) {
+		const sum = pivotMeasureNumber(pivot, records, sumOf(calculated.field));
+		if (typeof sum !== 'number') return sum;
+		const result = sum * calculated.factor;
+		return Number.isFinite(result) ? result : { error: '#NUM!' };
+	}
 	if (records.some((record) => calculatedValues.has(record))) {
 		const key = measureKey(measure);
 		const original: CellValue[][] = [];
@@ -131,15 +140,20 @@ export const pivotMeasureNumber = (
 		if (original.length) results.unshift([pivotMeasureNumber(pivot, original, measure)]);
 		return results.length === 1 ? results[0]![0]! : aggregateValues(results, 0, 'sum');
 	}
-	if (pivot.formulaFields && pivotFormulaField(pivot, measure.field))
-		return pivotFormulaValue(pivot, records, measure.field);
-	const calculated = pivot.calculatedField;
-	if (!calculated || measure.field !== calculated.name)
-		return aggregateValues(records, pivot.fields.indexOf(measure.field), measure.aggregate);
-	const sum = aggregateValues(records, pivot.fields.indexOf(calculated.field), 'sum');
-	if (typeof sum !== 'number') return sum;
-	const result = sum * calculated.factor;
-	return Number.isFinite(result) ? result : { error: '#NUM!' };
+	return aggregateValues(records, pivot.fields.indexOf(measure.field), measure.aggregate);
 };
+
+const sumOf = (field: string): PivotValueField => ({ field, aggregate: 'sum', caption: field });
+
+/** The value fields over source fields that `measure` is computed from: itself, or what it reads. */
+export function pivotSourceMeasures(
+	pivot: Pick<PivotTable, 'fields' | 'calculatedField' | 'formulaFields'>,
+	measure: PivotValueField,
+): PivotValueField[] {
+	if (pivotFormulaField(pivot, measure.field))
+		return pivotFormulaSources(pivot, measure.field).map(sumOf);
+	const calculated = pivot.calculatedField;
+	return [calculated?.name === measure.field ? sumOf(calculated.field) : measure];
+}
 export const pivotNumbers = (pivot: PivotTable, records: readonly CellValue[][]): CellValue[] =>
 	pivotMeasures(pivot).map((measure) => pivotMeasureNumber(pivot, records, measure));
