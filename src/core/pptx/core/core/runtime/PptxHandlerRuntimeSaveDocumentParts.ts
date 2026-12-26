@@ -48,6 +48,7 @@ import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRunti
 import { buildFabricatedDrawingXml } from './smartart-fabrication-drawing';
 import { restoreSmartArtParts } from './smartart-part-sources';
 import { MAX_SMARTART_NODES } from '../builders/smart-art-text-helpers';
+import { loadSmartArtSave } from './smartart-save-loader';
 import { bindSmartArtDrawingShapes } from './smartart-shape-binding';
 import { applySmartArtLayoutIdentity, resolveSmartArtSaveLayout } from './smartart-save-geometry';
 import { withOrderedTableParagraphs } from './table-paragraph-save-order';
@@ -91,7 +92,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	 * `dgm:dataModel` back to the diagram data XML parts.
 	 */
 	protected async processPendingSmartArtUpdates(): Promise<void> {
-		if (!this.pendingSmartArtUpdates || this.pendingSmartArtUpdates.length === 0) {
+		// Taken out first: a save that fails must not leave its diagrams to the next one.
+		const updates = this.pendingSmartArtUpdates;
+		this.pendingSmartArtUpdates = undefined;
+		if (!updates || updates.length === 0) {
 			return;
 		}
 		const {
@@ -106,9 +110,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			withoutDeletedDiagramNodes,
 			withoutDiagramPresentation,
 			writeDiagramDirection,
-		} = await import('./smartart-save-merge');
+		} = await loadSmartArtSave();
 
-		for (const { element, slidePath: capturedSlidePath } of this.pendingSmartArtUpdates) {
+		for (const { element, slidePath: capturedSlidePath } of updates) {
 			const smartArtData = element.smartArtData;
 			if (!smartArtData?.dataRelId) {
 				continue;
@@ -403,8 +407,6 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			await this.regenerateSmartArtLayoutDefinition(slidePath, smartArtData);
 			await partsWritten();
 		}
-
-		this.pendingSmartArtUpdates = undefined;
 	}
 
 	/** The nodes of a data part that has more than the model holds; almost none has. */
@@ -472,7 +474,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (!smartArtData?.colorsRelId || !transform) {
 			return;
 		}
-		const { applySmartArtColorTransform } = await import('./smartart-save-merge');
+		const { applySmartArtColorTransform } = await loadSmartArtSave();
 		await this.mergeSmartArtDiagramPart(
 			slidePath,
 			smartArtData.colorsRelId,
@@ -506,7 +508,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (!smartArtData?.quickStyleDirty || !smartArtData.styleRelId || !quickStyle) {
 			return;
 		}
-		const { applySmartArtQuickStyle } = await import('./smartart-save-merge');
+		const { applySmartArtQuickStyle } = await loadSmartArtSave();
 		await this.mergeSmartArtDiagramPart(
 			slidePath,
 			smartArtData.styleRelId,
@@ -532,7 +534,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const target = this.slideRelsMap.get(slidePath)?.get(relId);
 		const path = target && this.resolveImagePath(slidePath, target);
 		if (path && (await this.isDiagramPart(path, root))) {
-			const { smartArtDefinitionPartXml } = await import('./smartart-save-merge');
+			const { smartArtDefinitionPartXml } = await loadSmartArtSave();
 			this.zip.file(path, smartArtDefinitionPartXml(xml));
 		}
 	}

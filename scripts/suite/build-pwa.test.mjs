@@ -55,11 +55,14 @@ async function deploy(boot) {
 		'suite-assets/version-history-helper-1.js': 'export const helper = true;',
 		// An editor: loaded only when a document opens.
 		'suite-assets/editor-1.js':
-			'import "./editor-part-1.js"; export const sort = () => import("./rule-dialogs-1.js");',
+			'import "./editor-part-1.js"; export const sort = () => import("./rule-dialogs-1.js"), save = () => import("./smartart-save-merge-1.js");',
 		'suite-assets/editor-part-1.js': 'export const part = true;',
 		'suite-assets/rule-dialogs-1.js':
 			'import "./editor-part-1.js"; import "./rule-helper-1.js"; export const sortDialog = true;',
 		'suite-assets/rule-helper-1.js': 'export const helper = true;',
+		'suite-assets/smartart-save-merge-1.js':
+			'import "./editor-part-1.js"; import "./smartart-helper-1.js"; export const merge = true;',
+		'suite-assets/smartart-helper-1.js': 'export const helper = true;',
 		'suite-assets/xlsx-locale-de-DE123.js': 'export const home = "Start";',
 		'suite-assets/xlsx-locale-fr-FR123.js': 'export const home = "Accueil";',
 	};
@@ -284,6 +287,12 @@ test('the dialogs Excel loads on demand are installed without the editor they be
 		assert.ok(installed(name), `${name} is installed`);
 	for (const name of ['editor-1.js', 'editor-part-1.js'])
 		assert.ok(!installed(name), `${name} is saved when Excel first opens`);
+});
+
+test('the code PowerPoint saves SmartArt with is installed, so an offline save works', async () => {
+	const app = await runningA();
+	for (const name of ['smartart-save-merge-1.js', 'smartart-helper-1.js'])
+		assert.ok(app.fetches.includes(`${ORIGIN}suite-assets/${name}`), `${name} is installed`);
 });
 
 test('Excel language files remain available on demand and cache only after use', async () => {

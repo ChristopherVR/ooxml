@@ -1,6 +1,6 @@
 /**
  * What writes an edited diagram back into the parts it came from. Only a save of a deck with a
- * diagram needs it, so the runtime loads it then and an opened deck does not pay for it.
+ * diagram needs it, so it is a file of its own (`smartart-save-loader`).
  */
 export {
 	withoutDeletedDiagramNodes,

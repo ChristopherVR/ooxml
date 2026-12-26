@@ -268,6 +268,9 @@ export async function buildPwa(out) {
 		// Excel's format, rule, sort and link dialogs were part of its editor too, and an editor that was
 		// opened once has to work offline.
 		...(await dialogChunks(out, files, /^suite-assets\/rule-dialogs-[\w-]+\.js$/u)),
+		// PowerPoint loads the code that saves SmartArt when a deck has a diagram. The first such deck
+		// may be opened offline, and saving it has to work.
+		...(await dialogChunks(out, files, /^suite-assets\/smartart-save-merge-[\w-]+\.js$/u)),
 	]);
 	// Other lazy assets (editors, languages, dialogs) still cache on first use.
 	const precache = files

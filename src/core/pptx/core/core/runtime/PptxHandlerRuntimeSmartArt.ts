@@ -11,6 +11,7 @@ import type { DrawingBlipDeps } from './smartart-drawing-blip';
 import { resolveSmartArtDrawingPart } from './smartart-drawing-part';
 import { resolveSmartArtLayoutCategory } from './smartart-layout-category';
 import { forgetSmartArtPartSources } from './smartart-part-sources';
+import { preloadSmartArtSave } from './smartart-save-loader';
 import {
 	firstParagraphRuns,
 	parseSmartArtTextParagraphs,
@@ -51,6 +52,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (!diagramDataPart) {
 			return undefined;
 		}
+		preloadSmartArtSave();
 		forgetSmartArtPartSources(this.zip, diagramDataPart.partPath);
 
 		const dataModel = this.xmlLookupService.getChildByLocalName(diagramDataPart.xml, 'dataModel');
