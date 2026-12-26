@@ -111,7 +111,10 @@ describe('mixed fields of a multi-selection', () => {
 		]);
 		expect(formatMixedFieldPatch([picture, solid], 'fill', 'fill')).toBeUndefined();
 		const ink = { id: 'i', type: 'ink', ...box, width: 10 } as unknown as PptxElement;
-		const glued = connector('c', { shapeStyle: { connectorEndConnection: { shapeId: '4' } } });
+		const glued = connector('c', {
+			width: 10,
+			shapeStyle: { connectorEndConnection: { shapeId: '4' } },
+		});
 		for (const other of [ink, glued]) {
 			const width = formatMixedFields([solid, other], 'arrange', t).find(
 				(field) => field.id === 'width',

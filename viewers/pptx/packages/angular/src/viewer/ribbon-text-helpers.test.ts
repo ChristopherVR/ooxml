@@ -193,7 +193,7 @@ describe('patchTextStyle list commands', () => {
 		expect(source).toContain('<pptx-ui-ribbon-home-paragraph');
 		expect(source).toContain(`id === 'home.paragraph.${name}'`);
 		expect(source).toContain(
-			"this.toggleList(id === 'home.paragraph.bullets' ? 'bullet' : 'numbered')",
+			"this.toggleList(id === 'home.paragraph.bullets' ? 'bullet' : 'numbered', mixed)",
 		);
 		// The shared button keeps the editor focus and is gated on an editable text selection.
 		expect(source).toContain('enabled = this.canEdit() && this.isText()');

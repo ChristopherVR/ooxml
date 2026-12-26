@@ -13,7 +13,9 @@ import { RibbonParagraphControlsComponent } from './ribbon-paragraph-controls.co
 
 function create(textStyle: Record<string, unknown>, canEdit: boolean) {
 	const component = runInInjectionContext(
-		Injector.create({ providers: [{ provide: EditorStateService, useValue: {} }] }),
+		Injector.create({
+			providers: [{ provide: EditorStateService, useValue: { selectedIds: () => [] } }],
+		}),
 		() => new RibbonParagraphControlsComponent(),
 	);
 	Object.assign(component, {

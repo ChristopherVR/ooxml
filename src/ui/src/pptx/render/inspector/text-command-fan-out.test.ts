@@ -144,7 +144,11 @@ describe('planTextCaseFanOut', () => {
 	it('keeps the letter of a numbered paragraph and the breaks between paragraphs', () => {
 		const lettered = box('b', 20, {
 			textSegments: [
-				{ text: 'a. ', style: {}, bulletInfo: { autoNumType: 'alphaLcPeriod' } },
+				{
+					text: 'a. ',
+					style: {},
+					bulletInfo: { autoNumType: 'alphaLcPeriod', paragraphIndex: 0 },
+				},
 				{ text: 'one', style: {} },
 				{ text: '\n', style: {}, isParagraphBreak: true },
 				{ text: 'two', style: {} },

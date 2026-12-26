@@ -117,6 +117,8 @@ it('lists every unlocked selected box and changes the case of all text, one undo
 	expect(lists()).toEqual([['bullet', 'a'], ['bullet', 'b'], ['none', 'locked'], 'cell']);
 	act(() => api!.undo());
 	expect(lists()).toEqual(plain);
+	// An undo clears the selection.
+	act(() => api!.select('a', ['b', 'locked', 't']));
 	act(() => api!.changeCase('upper'));
 	expect(lists()).toEqual([['none', 'A'], ['none', 'B'], ['none', 'locked'], 'CELL']);
 	act(() => api!.undo());

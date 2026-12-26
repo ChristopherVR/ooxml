@@ -71,7 +71,7 @@ describe('ribbonFontControlsComponent font family on a whole box', () => {
 
 it('leaves the size field empty where the runs have several sizes', () => {
 	const injector = Injector.create({
-		providers: [{ provide: EditorStateService, useValue: {} }],
+		providers: [{ provide: EditorStateService, useValue: { selectedIds: () => [] } }],
 	});
 	const component = runInInjectionContext(injector, () => new RibbonFontControlsComponent());
 	const run = (text: string, fontSize: number) => ({ text, style: { fontSize } });

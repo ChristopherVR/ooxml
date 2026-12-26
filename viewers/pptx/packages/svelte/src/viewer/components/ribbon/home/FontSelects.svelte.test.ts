@@ -41,6 +41,7 @@ describe('shared font controls in Svelte', () => {
 			props: {
 				editor: {
 					editable: true,
+					selectedElements: [],
 					selectedElement: { ...text, textStyle: { fontFamily: 'DM Sans' } },
 					patchSelectedText,
 					theme: {
@@ -78,7 +79,13 @@ describe('shared font controls in Svelte', () => {
 		document.body.append(target);
 		const instance = mount(FontFormattingGroup, {
 			target,
-			props: { editor: { editable: false, selectedElement: text } as unknown as EditorState },
+			props: {
+				editor: {
+					editable: false,
+					selectedElements: [],
+					selectedElement: text,
+				} as unknown as EditorState,
+			},
 		});
 		flushSync();
 		for (const control of ['bold', 'italic', 'increaseFontSize', 'decreaseFontSize']) {
@@ -98,7 +105,11 @@ describe('shared font controls in Svelte', () => {
 	it('renders the pickers on the shared select and hooks, inside the Font group the tab draws', async () => {
 		const target = document.createElement('div');
 		document.body.append(target);
-		const editor = { editable: true, selectedElement: text } as unknown as EditorState;
+		const editor = {
+			editable: true,
+			selectedElements: [],
+			selectedElement: text,
+		} as unknown as EditorState;
 		const instance = mount(FontPickerGroup, { target, props: { editor } });
 		flushSync();
 		// The fields are the first row of the Font group the tab draws, not a group of their own.
@@ -121,6 +132,7 @@ describe('shared font controls in Svelte', () => {
 			props: {
 				editor: {
 					editable: true,
+					selectedElements: [],
 					selectedElement: text,
 					patchSelectedText,
 				} as unknown as EditorState,
@@ -140,6 +152,7 @@ describe('shared font controls in Svelte', () => {
 		document.body.append(target);
 		const editor = {
 			editable: true,
+			selectedElements: [],
 			selectedElement: text,
 			patchSelectedText,
 			theme: { fontScheme: { minorFont: { latin: 'Calibri' } } },
@@ -158,7 +171,11 @@ describe('shared font controls in Svelte', () => {
 	it('disables both pickers without a text selection', async () => {
 		const target = document.createElement('div');
 		document.body.append(target);
-		const editor = { editable: true, selectedElement: undefined } as unknown as EditorState;
+		const editor = {
+			editable: true,
+			selectedElements: [],
+			selectedElement: undefined,
+		} as unknown as EditorState;
 		const instance = mount(FontPickerGroup, { target, props: { editor } });
 		flushSync();
 		expect(picker(target, 'family').hasAttribute('disabled')).toBeTruthy();
@@ -177,6 +194,7 @@ it('leaves the size field empty where the runs have several sizes', () => {
 		props: {
 			editor: {
 				editable: true,
+				selectedElements: [],
 				selectedElement: { ...text, textSegments: [run('a', 24), run('b', 32)] },
 			} as unknown as EditorState,
 		},

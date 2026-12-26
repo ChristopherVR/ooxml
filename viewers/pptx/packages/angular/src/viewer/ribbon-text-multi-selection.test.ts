@@ -129,6 +129,8 @@ it('lists every unlocked selected box and changes the case of all text, one undo
 	patchTextStyle(editor, 0, primary(), { listType: 'bullet' });
 	expect(lists(list())).toEqual(bulleted);
 	editor.undo();
+	// An undo clears the selection.
+	editor.selectedIds.set(['a', 'b', 'locked', 't']);
 	transformSelectedTextCase(editor, 0, primary(), 'upper');
 	expect(lists(list())).toEqual(upper);
 	editor.undo();

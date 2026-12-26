@@ -18,7 +18,7 @@ describe('ribbonFontControlsComponent host font families', () => {
 		custom.register('host sans');
 		const injector = Injector.create({
 			providers: [
-				{ provide: EditorStateService, useValue: {} },
+				{ provide: EditorStateService, useValue: { selectedIds: () => [] } },
 				{ provide: CustomFontsService, useValue: custom },
 				{
 					provide: EmbeddedFontsService,
