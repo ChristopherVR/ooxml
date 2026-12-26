@@ -4,8 +4,9 @@ import type { PptxSlide } from 'pptx-viewer-core';
  * Displays recorded per-slide timings and total time, with
  * Save / Discard actions.
  */
-import React from 'react';
+import React, { useId, useRef } from 'react';
 
+import { useModalFocus } from '../hooks/useModalFocus';
 import { useTranslation } from '../i18n/use-translation';
 import type { CanvasSize } from '../types';
 import { DialogFooter } from './DialogFooter';
@@ -46,6 +47,10 @@ export function RehearseTimingsSummary({
 	onDiscard,
 }: RehearseTimingsSummaryProps): React.ReactElement {
 	const { t } = useTranslation();
+	const panelRef = useRef<HTMLDivElement>(null);
+	const titleId = useId();
+	// Escape does nothing here: the same key ended the rehearsal, and would discard its timings.
+	useModalFocus(true, panelRef, () => undefined, panelRef);
 
 	const totalMs = Object.values(recordedTimings).reduce((sum, ms) => sum + ms, 0);
 	const sortedEntries = Object.entries(recordedTimings)
@@ -54,10 +59,17 @@ export function RehearseTimingsSummary({
 
 	return (
 		<div className='fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm'>
-			<div className='w-full max-w-lg rounded-xl border border-border bg-background shadow-2xl'>
+			<div
+				ref={panelRef}
+				role='dialog'
+				aria-modal='true'
+				aria-labelledby={titleId}
+				tabIndex={-1}
+				className='w-full max-w-lg rounded-xl border border-border bg-background shadow-2xl'
+			>
 				{/* Header */}
 				<div className='border-b border-border px-5 py-4'>
-					<h2 className='text-base font-semibold text-foreground'>
+					<h2 id={titleId} className='text-base font-semibold text-foreground'>
 						{t('pptx.rehearse.summaryTitle')}
 					</h2>
 					<p className='mt-1 text-sm text-muted-foreground'>

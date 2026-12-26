@@ -3,9 +3,10 @@
  * with ink annotations present. Offers to persist annotations as ink
  * elements on the respective slides, or discard them.
  */
-import React from 'react';
+import React, { useId, useRef } from 'react';
 import { LuPenTool } from 'react-icons/lu';
 
+import { useModalFocus } from '../hooks/useModalFocus';
 import { useTranslation } from '../i18n/use-translation';
 import { DialogFooter } from './DialogFooter';
 
@@ -33,6 +34,10 @@ export function KeepAnnotationsDialog({
 	onDiscard,
 }: KeepAnnotationsDialogProps): React.ReactElement | null {
 	const { t } = useTranslation();
+	const panelRef = useRef<HTMLDivElement>(null);
+	const titleId = useId();
+	// Escape does nothing here: the same key ended the show, and held down it would discard the ink.
+	useModalFocus(isOpen, panelRef, () => undefined, panelRef);
 
 	if (!isOpen) {
 		return null;
@@ -43,14 +48,21 @@ export function KeepAnnotationsDialog({
 			style={{ zIndex: 1200 }}
 			className='fixed inset-0 flex items-center justify-center bg-black/50'
 		>
-			<div className='bg-background border border-border rounded-lg shadow-xl w-[420px] max-w-[90vw] p-6 animate-in fade-in zoom-in-95 duration-200'>
+			<div
+				ref={panelRef}
+				role='dialog'
+				aria-modal='true'
+				aria-labelledby={titleId}
+				tabIndex={-1}
+				className='bg-background border border-border rounded-lg shadow-xl w-[420px] max-w-[90vw] p-6 animate-in fade-in zoom-in-95 duration-200'
+			>
 				{/* Icon + Title */}
 				<div className='flex items-center gap-3 mb-4'>
 					<div className='flex items-center justify-center w-10 h-10 rounded-full bg-primary/10'>
 						<LuPenTool className='w-5 h-5 text-primary' />
 					</div>
 					<div>
-						<h2 className='text-base font-semibold text-foreground'>
+						<h2 id={titleId} className='text-base font-semibold text-foreground'>
 							{t('pptx.presentation.keepAnnotationsTitle')}
 						</h2>
 						<p className='text-sm text-muted-foreground'>

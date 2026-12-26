@@ -10,7 +10,7 @@ export interface RehearseTimingsOptions {
 	/** Open the slide show the rehearsal records. */
 	enterPresentation(): Promise<void>;
 	onSave(timings: Record<number, number>): void;
-	/** The clock starts, or the slide show that it timed is over. */
+	/** The clock starts, or the user answered whether to keep the timings, which go by slide number. */
 	onActive?(isActive: boolean): void;
 }
 
@@ -87,7 +87,7 @@ export function openRehearseTimings(
 
 	const unsubscribeRehearsal = rehearsal.subscribe(() => {
 		const state = rehearsal.getSnapshot();
-		options.onActive?.(state.active);
+		options.onActive?.(state.active || state.summaryOpen);
 		paint(state);
 	});
 	const unsubscribeStore = options.store.subscribe((state, previous) => {

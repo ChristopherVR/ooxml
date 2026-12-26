@@ -39,4 +39,25 @@ describe('openRehearseTimings (shared rehearsal controller)', () => {
 		expect(host.querySelector('.pptxv-rehearse')).toBeNull();
 		close();
 	});
+
+	it('counts as active until the timings are kept or not', async () => {
+		vi.useFakeTimers();
+		const host = document.createElement('div');
+		document.body.appendChild(host);
+		const store = createStore({ ...createInitialViewerState(), currentSlide: 0 });
+		const active: boolean[] = [];
+		openRehearseTimings(document, host, createTranslator('en'), {
+			store,
+			enterPresentation: async () => store.set({ presenting: true }),
+			onSave: vi.fn(),
+			onActive: (isActive) => void active.push(isActive),
+		});
+		await vi.advanceTimersByTimeAsync(1000);
+		store.set({ presenting: false });
+		expect(host.querySelector('[role="dialog"]')).not.toBeNull();
+		// They go by slide number: slides of others must not come in before they are stored.
+		expect(active.at(-1)).toBe(true);
+		[...host.querySelectorAll('button')].at(-1)!.click();
+		expect(active.at(-1)).toBe(false);
+	});
 });
