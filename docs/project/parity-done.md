@@ -5241,6 +5241,26 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### File format and model
 
+- [x] **P1** Visio pictures and object previews. An inserted SVG is stored as a PNG with the SVG
+      kept beside it. Visio 16 opens the file without a repair and shows the PNG; this editor draws
+      the SVG, also after a merge. Run-length, JPEG and PNG BMP files and the first image of a
+      multi-image TIFF are accepted. WMF and richer EMF previews of embedded objects are drawn in
+      the parser worker within limits per drawing and per figure. Evidence:
+      `edit-picture-formats.test.ts`, `collab/merge-svg-pictures.test.ts`, `metafile-cost.test.ts`,
+      the security corpus case in `visio-ole-objects.ts`, `picture-format-insertion.spec.ts`,
+      `object-preview.spec.ts`.
+
+- [x] **P1** Visio groups with stencil lines and bent connectors. Lines computed from their two ends
+      are grouped, and turned or flipped groups that hold right-angle or curved connectors, labels
+      or stencil lines are ungrouped as Visio 16 does it. Evidence:
+      `edit-group-lines-native.test.ts` with `group-lines-native.json`, recorded by
+      `record-visio-group-lines.ps1`; `edit-group-stencil-line.test.ts`;
+      `stencil-line-group.spec.ts`.
+
+- [x] **P1** Connectors drawn here stay glued and curved in desktop Visio. Each end follows its own
+      shape and curves carry the `NURBS` unit. Checked by moving shapes in Visio 16 for straight,
+      right-angle and curved connectors, loose and ungrouped.
+
 - [x] **P1** Formatting, page size, page setup and page layout replace the formula of the cell they
       write, whatever it reads (another cell or sheet, a lookup, `THEMEGUARD`, a `GUARD` inside a
       larger expression), and refuse a `GUARD` around the whole formula

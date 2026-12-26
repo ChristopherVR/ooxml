@@ -2198,14 +2198,15 @@ installed Visio 16 build is used to check that saved files open without repair.
       refused, since the comparison is not documented; a locked list without `msvSDListNoReorder`
       keeps its order here.
 
-- [ ] **P1** Visio Insert > Object now embeds a local macro-free DOCX, XLSX or PPTX as an
-      icon. The suite saves edits back to a direct attachment in the same drawing revision.
-      Missing or unsupported previews use a file icon. Native reopen and edit-back remain
-      unverified. In-place activation, Convert, links, binary OLE editing and WMF previews
-      remain open. Desktop
-      Visio 16 shows an inserted SVG blank (also with the documented fallback picture). EMF
-      conversion covers classic vector records only, BMP uncompressed and bitfield scanlines, and
-      TIFF single-image strips.
+- [ ] **P1** Visio Insert > Object now embeds a local macro-free DOCX, XLSX or PPTX as an icon. The
+      suite saves edits back to a direct attachment in the same drawing revision. Missing or
+      unsupported previews use a file icon. Native reopen of an embedded document and edit-back
+      remain unverified. In-place activation, Convert, links and binary OLE editing remain open. A
+      saved WMF or EMF preview is drawn, but shows the file icon when it is damaged, passes the
+      limits for a drawing, has a figure of more than 16 KiB of coordinates, or holds another
+      metafile or an oversized bitmap. Previews are drawn again on every edit. An SVG is not turned
+      into grouped shapes as Visio does, and desktop Visio drops the kept SVG when it saves. EMF
+      pictures cover classic vector records only; WMF and EMF+ pictures cannot be inserted.
 
 - [ ] **P1** Bevel and 3-D rotation are approximations, not Visio's renderer. Perspective
       foreshortening (camera distance fitted to Visio 16 renders), extrusion (flat-shaded side
@@ -2282,18 +2283,21 @@ installed Visio 16 build is used to check that saved files open without repair.
       links are one part, and the last person to write it wins. With an earlier release in the room,
       a comment that release deletes comes back, and one it adds at the very moment of another
       change can be lost. Open: merging data links per row in a room; deleting a stencil shape in
-      one transaction with other kinds of edits; ungrouping a turned group that holds connectors
-      with bends, whose result in Visio was not recorded.
+      one transaction with other kinds of edits.
 
-- [ ] **P1** Grouping still refused (`edit-group-free-ends.test.ts`): a line of a stencil that is
-      not the Dynamic connector, and a group holding one;
-      ungrouping a turned or flipped group that holds a connector with bends; resizing a group whose
-      stencil member has a part with a fixed size of its own; stencil members whose pose cells carry
-      formulas other than the group's own size, a selected connector with a free end or an end glued
-      outside the selection, and a locked layer on any member. Not modelled: Visio also slides a
-      dynamic end along a turned shape's side to line up with the other end (seen at 1.2 rad), and a
-      selection resize of stencil instances is proved by the caller after the fact, not measured
-      against Visio.
+- [ ] **P1** Grouping still refused (`edit-group-free-ends.test.ts`,
+      `edit-group-stencil-line.test.ts`): a stencil line whose master does not compute it from its
+      two ends; a connector glued to a shape inside another group; a selected connector with a free
+      end or an end glued outside the selection; a locked layer on any member; stencil members whose
+      pose cells carry formulas other than the group's own size; resizing a group whose stencil
+      member has a part with a fixed size. Ungrouping is refused for a group a connector is glued to
+      and, in a turned or flipped group, for a connector with line jumps, bends at an angle to the
+      page or a curve not drawn here. In desktop Visio the members of a group made here keep their
+      size and place when the group is resized. Curves and end glue saved by earlier versions stay
+      wrong in desktop Visio until the connector is laid out again here. Not modelled: Visio also
+      slides a dynamic end along a turned shape's side to line up with the other end (seen at 1.2
+      rad), and a selection resize of stencil instances is proved by the caller after the fact, not
+      measured against Visio.
 
 - [ ] **P1** Connector spacing remainders include sliding ends on turned shapes and shapes with
       explicit connection points, moving existing lines when a new one is routed onto them,
