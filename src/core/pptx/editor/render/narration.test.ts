@@ -156,3 +156,21 @@ it('takes the time out of the file again after an undo between two saves', async
 	expect(undone.slide.transition?.advanceAfterMs).toBeUndefined();
 	expect((await reopen(handler, [timed])).slide.transition?.advanceAfterMs).toBe(1234);
 });
+
+it('leaves no timing for a sound that was undone between two saves', async () => {
+	const { handler: builder, createSlide } = await PresentationBuilder.create();
+	const { handler, slide: loaded } = await reopen(builder, [createSlide('Blank').build()]);
+	const told = applyNarrations(
+		[loaded],
+		new Map([[loaded.id, { shownMs: 0, sound: recording(2) }]]),
+		object,
+	);
+	expect((await reopen(handler, told)).xml).toContain('<p:audio isNarration="1"');
+	const undone = await reopen(handler, [loaded]);
+	expect(undone.xml).not.toContain('p:timing');
+	expect(undone.sounds).toHaveLength(0);
+	expect((await reopen(handler, told)).xml).toContain('<p:audio isNarration="1"');
+	const cleared = await reopen(handler, clearNarrations(told));
+	expect(cleared.xml).not.toContain('p:timing');
+	expect(cleared.slide.transition?.advanceAfterMs).toBe(2000);
+});

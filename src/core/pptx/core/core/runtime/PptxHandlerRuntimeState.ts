@@ -181,6 +181,9 @@ export class PptxHandlerRuntime {
 
 	/** Slides whose transition an earlier save wrote: an undo to none has to take it out again. */
 	protected slidesWithSavedTransition: Set<string> = new Set();
+
+	/** The same for their timing: a sound that was undone leaves no node for a missing shape. */
+	protected slidesWithSavedTiming: Set<string> = new Set();
 	/** Per slide part, how many effects without their trigger somebody was told about. */
 	protected reportedLostTriggers: Map<string, number> = new Map();
 	/** The same count while nobody has read the warning: an autosave may have no reader. */

@@ -415,7 +415,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 		const nativeShapeIds = resolveConnectorShapeIds(slide.elements, reservedShapeId);
 		timingToWrite = this.applyMediaTimingToRawTiming(timingToWrite, slide.elements, nativeShapeIds);
-		if (timingToWrite || slide.rawTiming) {
+		if (timingToWrite) this.slidesWithSavedTiming.add(slide.id);
+		if (timingToWrite || slide.rawTiming || this.slidesWithSavedTiming.has(slide.id)) {
 			reconcileSlideTiming({
 				slideNode,
 				timingNode: timingToWrite,
