@@ -131,6 +131,21 @@ it('shows disabled shape commands when the SmartArt data part is missing', async
 	});
 });
 
+it('enables SmartArt Format shape styles even when cached drawingShapes are absent', async () => {
+	const { smartArtStyleContext, smartArtStylePick } =
+		await import('../render/ribbon-galleries/smartart-format-gallery');
+	const { buildRibbonGallery } = await import('../render/ribbon-galleries/gallery-registry');
+	const node = { id: 'n1', text: 'Alpha' };
+	const ctx = smartArtStyleContext(node, undefined, undefined);
+	const descriptor = buildRibbonGallery('shapeStyles', ctx);
+	expect(descriptor.disabled).toBe(false);
+	const firstId = descriptor.sections[0]?.items[0]?.id;
+	expect(firstId).toBeTruthy();
+	const picked = smartArtStylePick('shapeStyles', firstId!, ctx);
+	expect(picked).toBeDefined();
+	expect(picked?.style).toBeDefined();
+});
+
 it('adds a bookmark when randomUUID is unavailable', async () => {
 	const strip = document.createElement('pptx-ui-contextual-ribbon');
 	const patch = vi.fn();

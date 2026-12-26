@@ -11,29 +11,28 @@ export function smartArtStyleContext(
 	drawing: PptxSmartArtDrawingShape | undefined,
 	themeColorMap: RibbonGalleryContext['themeColorMap'],
 ): RibbonGalleryContext {
-	const element: ShapePptxElement | null =
-		node && drawing
-			? {
-					type: 'shape',
-					id: node.id,
-					x: drawing.x,
-					y: drawing.y,
-					width: drawing.width,
-					height: drawing.height,
-					shapeType: drawing.shapeType ?? 'rect',
-					text: node.text,
-					textStyle: { color: node.style?.fontColor ?? drawing.fontColor },
-					textSegments: drawing.textSegments?.length
-						? drawing.textSegments
-						: [{ text: node.text, style: { color: node.style?.fontColor ?? drawing.fontColor } }],
-					shapeStyle: {
-						fillColor: node.style?.fillColor ?? drawing.fillColor,
-						strokeColor: node.style?.lineColor ?? drawing.strokeColor,
-						strokeWidth: drawing.strokeWidth,
-						fillOpacity: drawing.fillOpacity,
-					},
-				}
-			: null;
+	const element: ShapePptxElement | null = node
+		? {
+				type: 'shape',
+				id: node.id,
+				x: drawing?.x ?? 0,
+				y: drawing?.y ?? 0,
+				width: drawing?.width ?? 120,
+				height: drawing?.height ?? 60,
+				shapeType: drawing?.shapeType ?? 'rect',
+				text: node.text,
+				textStyle: { color: node.style?.fontColor ?? drawing?.fontColor },
+				textSegments: drawing?.textSegments?.length
+					? drawing.textSegments
+					: [{ text: node.text, style: { color: node.style?.fontColor ?? drawing?.fontColor } }],
+				shapeStyle: {
+					fillColor: node.style?.fillColor ?? drawing?.fillColor,
+					strokeColor: node.style?.lineColor ?? drawing?.strokeColor,
+					strokeWidth: drawing?.strokeWidth,
+					fillOpacity: drawing?.fillOpacity,
+				},
+			}
+		: null;
 	return { element, ...(themeColorMap && { themeColorMap }) };
 }
 

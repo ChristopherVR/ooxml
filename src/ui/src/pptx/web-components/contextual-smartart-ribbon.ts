@@ -57,8 +57,9 @@ export function renderSmartArtControls(
 		descriptor: RibbonGalleryDescriptor,
 		mode: 'inline' | 'dropdown',
 		pick: (itemId: string) => void,
+		requireShape = true,
 	) => {
-		const reason = nodeRequired ?? shapeRequired;
+		const reason = nodeRequired ?? (requireShape ? shapeRequired : undefined);
 		return html`<pptx-ui-ribbon-gallery
 			data-ribbon-control=${`${ctx.group}.${control}`}
 			mode=${mode}
@@ -76,7 +77,7 @@ export function renderSmartArtControls(
 			buildRibbonGallery(id, smartArtStyleContext(node, shape, data?.pictureScheme)),
 			'inline',
 			(itemId) => {
-				if (!data || shapeRequired) return;
+				if (!data || nodeRequired) return;
 				let next = data;
 				for (const [index, node] of nodes.entries()) {
 					const result = smartArtStylePick(
@@ -86,16 +87,19 @@ export function renderSmartArtControls(
 					);
 					if (!result) continue;
 					next = setDiagramNodeStyle(next, node.id, result.style);
-					next = {
-						...next,
-						drawingShapes: patchDiagramShape(next.drawingShapes, next.nodes, node.id, (item) => ({
-							...item,
-							...result.drawing,
-						})),
-					};
+					if (next.drawingShapes?.length && targetShapes[index]) {
+						next = {
+							...next,
+							drawingShapes: patchDiagramShape(next.drawingShapes, next.nodes, node.id, (item) => ({
+								...item,
+								...result.drawing,
+							})),
+						};
+					}
 				}
 				if (next !== data) patch({ smartArtData: next });
 			},
+			false,
 		);
 	switch (ctx.group) {
 		case 'smartArtFormat.shapes': {
