@@ -25,11 +25,11 @@ export type VbaOpenAction =
 	| { readonly kind: 'macro'; readonly name: string; readonly label: string };
 
 /** `VB_Base` of the Excel document modules (the application's coclass ids, as files store them). */
-const EXCEL_BASES: Readonly<Record<string, string>> = {
-	'0{00020819-0000-0000-c000-000000000046}': 'Workbook',
-	'0{00020820-0000-0000-c000-000000000046}': 'Worksheet',
-	'0{00020821-0000-0000-c000-000000000046}': 'Chart',
-};
+const EXCEL_BASES = new Map([
+	['0{00020819-0000-0000-c000-000000000046}', 'Workbook'],
+	['0{00020820-0000-0000-c000-000000000046}', 'Worksheet'],
+	['0{00020821-0000-0000-c000-000000000046}', 'Chart'],
+]);
 
 /**
  * The application class a document module extends (`Workbook` for `ThisWorkbook`), which is what
@@ -45,7 +45,7 @@ export function documentClassOf(
 		const base = splitVbaModuleSource(module.source).attributes.find(
 			(item) => item.name.toLowerCase() === 'vb_base',
 		);
-		const known = base && EXCEL_BASES[base.value.toLowerCase()];
+		const known = base && EXCEL_BASES.get(base.value.toLowerCase());
 		if (known) return known;
 		return module.name.toLowerCase() === 'thisworkbook' ? 'Workbook' : 'Worksheet';
 	}

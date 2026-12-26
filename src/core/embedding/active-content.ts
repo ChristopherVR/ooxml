@@ -20,7 +20,7 @@ export type ActiveXPolicy = 'off' | 'user' | 'prompt';
 
 /** The `customization.activeContent` section of every editor. Every field is optional. */
 export interface ActiveContentCustomization {
-	/** Read when the message bar is shown and again when the user selects Enable Content. */
+	/** Read when the message bar is shown and before each run; `internet` ends a consent already given. */
 	readonly fileOrigin?: FileOrigin | undefined;
 	/**
 	 * `false` keeps a button whose macro is in another workbook inert. Otherwise the spreadsheet

@@ -147,6 +147,7 @@ export class VbaDocumentSession {
 			...(options.startWorker ? { start: options.startWorker } : {}),
 			...(options.officeHost ? { officeHost: options.officeHost } : {}),
 			...(options.settle ? { settle: options.settle } : {}),
+			allowed: () => this.#withdraw(),
 		});
 	}
 
@@ -319,6 +320,23 @@ export class VbaDocumentSession {
 		return resolveActiveContent(this.options.activeContent?.()).macros !== 'prompt';
 	}
 
+	/** The user enabled this project, and the host still allows it. */
+	get #allowed(): boolean {
+		return this.#enabled && !this.#blocked;
+	}
+
+	/** Ends the consent, and what runs under it, once the host blocks the file. */
+	#withdraw(): boolean {
+		if (!this.#enabled || !this.#blocked) return this.#enabled;
+		this.#enabled = false;
+		this.#revision++;
+		this.#clearActions();
+		this.#runner.dispose();
+		this.#showTrust();
+		this.refresh();
+		return false;
+	}
+
 	get #t() {
 		return vbaTranslator(vbaUiStrings(this.options.locale()));
 	}
@@ -333,8 +351,8 @@ export class VbaDocumentSession {
 			return {
 				canEdit: false,
 				editReason: this.#t('basicReadOnly'),
-				canRun: !!this.#basic.project && this.#enabled && !this.#busy,
-				...(!this.#enabled ? { runReason: this.#enableReason } : {}),
+				canRun: !!this.#basic.project && this.#allowed && !this.#busy,
+				...(!this.#allowed ? { runReason: this.#enableReason } : {}),
 			};
 		const denied =
 			this.#read.status === 'untrusted'
@@ -343,7 +361,7 @@ export class VbaDocumentSession {
 					? this.#t('projectUnreadable')
 					: null;
 		return {
-			canRun: !!project && this.#enabled && !this.#busy && !this.#worksheetError,
+			canRun: !!project && this.#allowed && !this.#busy && !this.#worksheetError,
 			canEdit:
 				!denied &&
 				!this.#worksheetError &&
@@ -353,7 +371,7 @@ export class VbaDocumentSession {
 				!this.#opening,
 			...(this.#worksheetError
 				? { runReason: this.#worksheetError, editReason: this.#worksheetError }
-				: !this.#enabled
+				: !this.#allowed
 					? { runReason: denied ?? (project ? this.#enableReason : this.#t('macrosDisabled')) }
 					: {}),
 			...(project?.locked
@@ -637,7 +655,7 @@ export class VbaDocumentSession {
 		);
 		type Entry = { module: string; procedure: string | null };
 		const run = ({ module, procedure }: Entry, step: boolean) => {
-			if (!this.#enabled && this.#runnable) {
+			if (this.#runnable && !this.#withdraw()) {
 				this.#showTrustIn(editor)?.focusConsent();
 				return;
 			}
@@ -728,7 +746,7 @@ export class VbaDocumentSession {
 		if (
 			!key ||
 			project?.host !== 'excel' ||
-			!this.#enabled ||
+			!this.#allowed ||
 			this.#worksheetError ||
 			this.#disposed ||
 			this.#busy ||
@@ -772,7 +790,7 @@ export class VbaDocumentSession {
 			this.options.readOnly()
 		)
 			return false;
-		if (!this.#enabled) {
+		if (!this.#withdraw()) {
 			this.#showTrust();
 			this.options.onNotice(this.#enableReason);
 			if (this.options.opened) void this.#trustBars.get(this.options.notices)?.focusWhenShown();
@@ -816,7 +834,7 @@ export class VbaDocumentSession {
 		if (
 			this.options.product !== 'word' ||
 			!this.#project ||
-			!this.#enabled ||
+			!this.#allowed ||
 			this.#disposed ||
 			this.#opening ||
 			this.options.readOnly()
@@ -848,7 +866,7 @@ export class VbaDocumentSession {
 	get workbookEventsEnabled(): boolean {
 		return (
 			this.#project?.host === 'excel' &&
-			this.#enabled &&
+			this.#allowed &&
 			!this.#disposed &&
 			!this.#opening &&
 			!this.#worksheetError &&
@@ -888,7 +906,7 @@ export class VbaDocumentSession {
 		if (
 			this.#basic ||
 			this.options.product !== 'excel' ||
-			!this.#enabled ||
+			!this.#allowed ||
 			this.#disposed ||
 			this.#opening ||
 			this.#worksheetError ||
@@ -919,6 +937,7 @@ export class VbaDocumentSession {
 	}
 
 	async #execute(work: () => Promise<VbaRunResult | undefined>): Promise<void> {
+		this.#withdraw();
 		const project = this.#runnable;
 		if (!project || !this.#ability.canRun || this.#disposed) return;
 		const revision = this.#revision;

@@ -87,3 +87,26 @@ it('checks the origin again when the user enables a file that was not marked bef
 	enable();
 	await expect.poll(() => dialog.model.canRun).toBe(true);
 });
+
+it('withdraws the consent of a file that the host marks after it was enabled', async () => {
+	const { host, seen, dialog, bar, enable } = await open({});
+	enable();
+	await expect.poll(() => dialog.model.canRun).toBe(true);
+	const macro = dialog.model.macros[0]!.qualifiedName;
+	const starts = seen.starts;
+	host.content = { fileOrigin: 'internet' };
+	expect(session.buttonMacros()).toBeUndefined();
+	expect(session.workbookEventsEnabled).toBe(false);
+	// A blocked project has no say in closing or saving.
+	expect(await session.workbookEvent({ kind: 'BeforeClose' })).toBe(true);
+	expect(session.runAssignedMacro(macro)).toBe(true);
+	expect(seen.notices).toEqual([BLOCKED]);
+	expect(bar().model.kind).toBe('internet');
+	expect(dialog.model.canRun).toBe(false);
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	expect(seen.starts).toBe(starts);
+	// The host's second thought is no consent of the user.
+	host.content = {};
+	expect(session.runAssignedMacro(macro)).toBe(true);
+	expect(dialog.model.canRun).toBe(false);
+});

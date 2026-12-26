@@ -40,6 +40,7 @@ svg {
 .text {
 	flex: 1 1 auto;
 	min-width: 0;
+	overflow-wrap: anywhere;
 	margin: 0;
 	display: flex;
 	flex-wrap: wrap;

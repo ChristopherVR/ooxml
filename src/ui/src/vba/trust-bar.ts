@@ -127,6 +127,8 @@ export class OfficeUiVbaTrustBar extends OfficeElement {
 	}
 
 	private onKey(event: KeyboardEvent): void {
+		// A key still held from the control that brought the focus here is no answer.
+		if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
 		if (event.key === 'Escape' && this.detailsOpen) {
 			event.preventDefault();
 			event.stopPropagation();

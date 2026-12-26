@@ -43,6 +43,19 @@ describe('office-ui-vba-trust-bar', () => {
 		expect(blocked.action()).toBeNull();
 	});
 
+	it('takes no key that is still held from the control that brought the focus here', () => {
+		const { action } = mount({ kind: 'disabled' });
+		const press = (key: string, repeat: boolean) => {
+			const init = { key, repeat, bubbles: true, composed: true, cancelable: true };
+			return action()!.dispatchEvent(new KeyboardEvent('keydown', init));
+		};
+		for (const key of ['Enter', ' ']) {
+			expect(press(key, true)).toBe(false);
+			expect(press(key, false)).toBe(true);
+		}
+		expect(press('Tab', true)).toBe(true);
+	});
+
 	it('names the publisher of a signed but untrusted project', () => {
 		const { text, action } = mount({ kind: 'signed-untrusted', publisher: 'Contoso Ltd' });
 		expect(text()).toContain('signed by Contoso Ltd');
