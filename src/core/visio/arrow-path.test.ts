@@ -126,7 +126,14 @@ describe('layoutVisioArrowPath', () => {
 		const layout = layoutVisioArrowPath('M 0 0 L 1 0 M 1.1 0 L 2 0 L 2 1', undefined, small)!;
 		expect(layout.path).toMatch(/^M 0 0 L 1 0 M 1.1 0 L 2 0 L 2 /);
 	});
-	it.each([['M 0 0 L 1 0 L 1 1 Z'], ['M NaN 0 L 1 0 L 1 1'], ['L 1 0']])(
+	it('keeps a closed outline whole, with both tips where it starts', () => {
+		expect(layoutVisioArrowPath('M 0 0 L 1 0 L 1 1 Z', small, small)).toEqual({
+			path: 'M 0 0 L 1 0 L 1 1 L 0 0',
+			startSetback: 0,
+			endSetback: 0,
+		});
+	});
+	it.each([['M 0 0 L 1 0 Z M 0 1 L 1 1 Z'], ['M NaN 0 L 1 0 L 1 1'], ['L 1 0']])(
 		'does not guess for %s',
 		(path) => {
 			expect(layoutVisioArrowPath(path, small, small)).toBeUndefined();

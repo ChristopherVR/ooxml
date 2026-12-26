@@ -11,7 +11,7 @@ import {
 	type VisioArrowLineLayout,
 	type VisioFilledArrow,
 } from './filled-arrow';
-import type { VisioGeometryEnd } from './model';
+import type { VisioGeometry, VisioGeometryEnd, VisioMatrix } from './model';
 
 type Xy = readonly [number, number];
 
@@ -28,11 +28,16 @@ type Xy = readonly [number, number];
  *   glyph lies on the chord from the cut to the end.
  * - A PolylineTo end row is never cut and its glyph sits on the end.
  * - Line caps (round, square, flat) do not change any of these setbacks.
+ * - A closed outline (an ellipse or a rounded rectangle without a fill) has both ends where it
+ *   starts. It is not cut, and the glyph tips meet there.
+ * - A move-to before the first or after the last drawn row moves that end's glyph to its point. The
+ *   line is then not cut on that side. One that repeats the end point changes nothing.
  *
- * Returns `undefined` when the path is closed or malformed, or when the setbacks overlap.
+ * Returns `undefined` when the path is malformed or has several closed parts, and when the setbacks
+ * overlap: Visio then keeps the line whole, with the tips of its full-size glyphs on the ends.
  */
 export function layoutVisioArrowPath(
-	path: string,
+	source: string,
 	start: VisioFilledArrow | undefined,
 	end: VisioFilledArrow | undefined,
 	ends?: readonly [VisioGeometryEnd, VisioGeometryEnd],
@@ -48,8 +53,115 @@ export function layoutVisioArrowPath(
 				arrow.beginSetback > arrow.setback)
 		)
 			return undefined;
-	const pieces = openPathPieces(path);
+	const line = drawnLine(source);
+	if (!line) return undefined;
+	const layout = layoutLine(
+		line.path,
+		line.pieces,
+		line.closed || line.before ? undefined : start,
+		line.closed || line.after ? undefined : end,
+		ends,
+	);
+	if (!layout) return undefined;
+	const path = [line.before, layout.path, line.after].filter(Boolean).join(' ');
+	return { ...layout, path };
+}
+
+/**
+ * Whether Visio 16 draws arrowheads on a geometry section: only on one that cannot be filled
+ * (`NoFill` is 1), whatever its fill pattern and whether it is closed or not, and only when it has
+ * an extent. Measured in PNG exports, `scripts/office/visio/record-visio-arrow-sizes.ps1`.
+ */
+export function visioDrawsArrowheads(geometry: Pick<VisioGeometry, 'path' | 'fill'>): boolean {
+	if (geometry.fill) return false;
+	const pieces = drawnLine(geometry.path)?.pieces;
+	return !pieces || pieces.some((piece) => piece.controls || openPathChord(piece) > 0);
+}
+
+/**
+ * Where a marker of `layoutVisioArrowPath` lands, as a matrix for its glyph: the glyph's tip lies
+ * `setback` beyond the path's end, along the direction the path has there.
+ */
+export function visioArrowPlacement(
+	path: string,
+	side: 'start' | 'end',
+	setback: number,
+): VisioMatrix | undefined {
+	const pieces = openPathPieces(path)?.filter(
+		(piece) => piece.controls || openPathChord(piece) > 0,
+	);
+	const piece = side === 'start' ? pieces?.[0] : pieces?.at(-1);
+	if (!piece) return undefined;
+	const points = [piece.from, ...(piece.controls ?? []), piece.to];
+	if (side === 'end') points.reverse();
+	const tip = points[0]!;
+	const next = points.find((point) => !same(point, tip));
+	if (!next) return undefined;
+	const length = Math.hypot(tip[0] - next[0], tip[1] - next[1]);
+	const x = (tip[0] - next[0]) / length,
+		y = (tip[1] - next[1]) / length;
+	return [x, y, -y, x, tip[0] + x * setback, tip[1] + y * setback];
+}
+
+interface DrawnLine {
+	path: string;
+	pieces: OpenPathPiece[];
+	closed: boolean;
+	/** Move-to commands outside the drawn rows, when they do not repeat the end point. */
+	before?: string;
+	after?: string;
+}
+
+/** The drawn rows of a path as one open line, without the move-to commands around them. */
+function drawnLine(source: string): DrawnLine | undefined {
+	const commands = source.match(/[MLHVCSQTAZmlhvcsqtaz][^MLHVCSQTAZmlhvcsqtaz]*/g) ?? [];
+	const isMove = (command: string | undefined) => command?.trimStart().startsWith('M') === true;
+	let from = 0,
+		to = commands.length;
+	while (isMove(commands[from]) && isMove(commands[from + 1])) from++;
+	while (to > from + 1 && isMove(commands[to - 1])) to--;
+	const closed = /^z/i.test(commands[to - 1] ?? '');
+	let path = commands
+		.slice(from, closed ? to - 1 : to)
+		.join('')
+		.trim();
+	let pieces = openPathPieces(path);
 	if (!pieces) return undefined;
+	const first = pieces[0]!.from;
+	if (closed && !same(pieces[pieces.length - 1]!.to, first)) {
+		path += ` L ${pair(first)}`;
+		pieces = openPathPieces(path)!;
+	}
+	const last = pieces[pieces.length - 1]!.to;
+	const line: DrawnLine = { path, pieces, closed };
+	const before = from > 0 ? moveTarget(commands[0]!) : undefined;
+	const after = to < commands.length ? moveTarget(commands[commands.length - 1]!) : undefined;
+	if (before && !same(before, first)) line.before = `M ${pair(before)}`;
+	if (after && !same(after, last)) line.after = `M ${pair(after)}`;
+	return line;
+}
+
+const same = (a: Xy, b: Xy) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= 1e-9;
+
+function moveTarget(command: string): Xy | undefined {
+	const values = command
+		.trim()
+		.slice(1)
+		.trim()
+		.split(/[\s,]+/)
+		.map(Number);
+	const [x, y] = [values.at(-2), values.at(-1)];
+	return Number.isFinite(x) && Number.isFinite(y) ? [x!, y!] : undefined;
+}
+
+function layoutLine(
+	path: string,
+	pieces: readonly OpenPathPiece[],
+	start: VisioFilledArrow | undefined,
+	end: VisioFilledArrow | undefined,
+	ends: readonly [VisioGeometryEnd, VisioGeometryEnd] | undefined,
+): VisioArrowLineLayout | undefined {
+	if (!start && !end) return { path, startSetback: 0, endSetback: 0 };
 	const first = pieces[0]!,
 		last = pieces[pieces.length - 1]!;
 	const kind = (side: 0 | 1, piece: OpenPathPiece): VisioGeometryEnd =>

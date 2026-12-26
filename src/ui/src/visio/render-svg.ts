@@ -13,14 +13,14 @@ import {
 	EMPTY_LAYER_OVERRIDES,
 	type LayerVisibilityOverride,
 } from './viewer-layers';
-import { visioLineJumpPaths } from 'ooxml-core/visio';
+import { visioDrawsArrowheads, visioLineJumpPaths } from 'ooxml-core/visio';
 import { fillPaint, linePaint } from './render-fill';
 import { renderImage } from './render-image';
 import { renderEmbeddedChart } from './render-embedded-chart';
 import { renderForeignVectorShape } from './render-foreign-vector-shape';
 import { ForeignVectorBudget } from 'ooxml-core/visio/ui';
 import { RenderResources } from './render-resources';
-import { applyArrowheads } from './arrowheads';
+import { applyArrowheads, type ArrowGlyph } from './arrowheads';
 import { backgroundsUnder } from './render-background-fields';
 import {
 	assertViewableDocument,
@@ -294,6 +294,7 @@ function drawOwn(
 				])
 			: 'none';
 	const paths: SVGPathElement[] = [];
+	const arrows = new Map<SVGPathElement, readonly ArrowGlyph[]>();
 	const jumps = context.jumps.get(shape);
 	for (const [index, geometry] of shape.geometry.entries()) {
 		if (++context.nodes > 50_000) {
@@ -329,14 +330,13 @@ function drawOwn(
 				path.setAttribute('stroke-dasharray', dash.join(' '));
 			} else warnings.add('An unresolved line pattern is shown as a solid stroke.');
 		}
-		if (stroked) applyArrowheads(path, lineStyle, defs, warnings, resources, geometry.ends);
+		if (stroked && (lineStyle.startArrow || lineStyle.endArrow) && visioDrawsArrowheads(geometry))
+			arrows.set(path, applyArrowheads(path, lineStyle, defs, warnings, resources, geometry.ends));
 		group.append(path);
 		paths.push(path);
 	}
-	const effects = renderShapeEffects(shape, paths, defs, world);
+	const effects = renderShapeEffects(shape, paths, defs, world, arrows);
 	for (const layer of effects.below) group.insertBefore(layer, paths[0]!);
-	if (effects.geometryFilter)
-		for (const path of paths) path.setAttribute('filter', effects.geometryFilter);
 	const shadow = renderShadow(shape, paths, defs, world);
 	if (shadow) group.insertBefore(shadow, effects.below[0] ?? paths[0]!);
 	const bevel = renderBevel(shape, paths, defs, world, solid?.bounds);
@@ -351,6 +351,7 @@ function drawOwn(
 		);
 		if (behind) group.insertBefore(behind, paths[0] ?? null);
 	}
+	if (effects.geometryFilter) softenGeometry(paths, effects.geometryFilter);
 	const raster = renderImage(shape, resources);
 	if (raster) flat.append(raster);
 	const chart = renderEmbeddedChart(shape);
@@ -370,4 +371,17 @@ function drawOwn(
 	)
 		warnings.add('Embedded or foreign objects are not rendered in this build.');
 	if (flat !== group) group.append(flat);
+}
+/** Soft edges mask the shape's outlines together, so where two overlap no edge shows. */
+function softenGeometry(paths: readonly SVGPathElement[], filter: string): void {
+	const [first, ...rest] = paths;
+	if (!first) return;
+	if (!rest.length) {
+		first.setAttribute('filter', filter);
+		return;
+	}
+	const whole = svgElement('g');
+	first.before(whole);
+	whole.append(...paths);
+	whole.setAttribute('filter', filter);
 }

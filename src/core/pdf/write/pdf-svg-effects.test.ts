@@ -160,6 +160,13 @@ describe('shape effects in the SVG converter', () => {
 		).toEqual(['filterDropped']);
 	});
 
+	it('reads soft edges whose silhouette is first made opaque', async () => {
+		const svg = (await parseSvgMarkup(
+			'<svg xmlns="http://www.w3.org/2000/svg"><filter><feComponentTransfer><feFuncA type="linear" slope="2"/></feComponentTransfer><feMorphology operator="erode" radius="2"/><feGaussianBlur stdDeviation="1"/><feComposite operator="in"/></filter></svg>',
+		))!;
+		expect(readShapeEffects(svg.children[0])).toEqual([{ kind: 'soft', spread: 2, sigma: 1 }]);
+	});
+
 	it('reads only the chains and masks the shared painters write', async () => {
 		const svg = (await parseSvgMarkup(
 			'<svg xmlns="http://www.w3.org/2000/svg"><filter><feMorphology operator="erode" radius="2"/><feGaussianBlur stdDeviation="1"/></filter><mask maskUnits="userSpaceOnUse"><rect width="4" height="4" fill="#fff"/></mask></svg>',

@@ -1,17 +1,65 @@
-import type { VisioMatrix, VisioShape } from 'ooxml-core/visio';
-import { safeColor, svgElement } from './render-svg';
+import {
+	parsePath,
+	visioArrowPlacement,
+	type VisioMatrix,
+	type VisioShape,
+} from 'ooxml-core/visio';
+import type { ArrowGlyph } from './arrowheads';
+import { matrix, safeColor, svgElement } from './render-svg';
 
 let effectId = 0;
 const COPIED = ['stroke-width', 'stroke-linejoin', 'stroke-linecap', 'stroke-dasharray'];
 
-/** Filter bounds in the shape's local inches, padded by `pad`. */
-function bounds(filter: SVGFilterElement, shape: VisioShape, pad: number): void {
-	filter.setAttribute('filterUnits', 'userSpaceOnUse');
-	filter.setAttribute('x', String(Math.min(0, shape.width) - pad));
-	filter.setAttribute('y', String(Math.min(0, shape.height) - pad));
-	filter.setAttribute('width', String(Math.abs(shape.width) + pad * 2));
-	filter.setAttribute('height', String(Math.abs(shape.height) + pad * 2));
+/**
+ * Glow and soft edges as Visio 16 paints them, in shares of GlowSize and SoftEdgesSize. Fitted to the
+ * opacity across the edge in its PNG exports (`scripts/office/visio/record-visio-glow.ps1`, sizes 1
+ * to 40 pt at 300 and 600 dpi): the silhouette is widened or shrunk, then blurred.
+ */
+const GLOW = { spread: 0.45, blur: 1 / 6 };
+const SOFT = { shrink: 0.86, blur: 1 / 3 };
+
+type Box = readonly [left: number, bottom: number, right: number, top: number];
+
+/** The shape's box in local inches with every outline drawn outside it (a bulging arc). */
+function outlineBox(shape: VisioShape, paths: readonly SVGPathElement[]): Box {
+	const x = [0, shape.width],
+		y = [0, shape.height];
+	let [left, right] = [Math.min(...x), Math.max(...x)];
+	let [bottom, top] = [Math.min(...y), Math.max(...y)];
+	const add = (px: number, py: number) => {
+		left = Math.min(left, px);
+		right = Math.max(right, px);
+		bottom = Math.min(bottom, py);
+		top = Math.max(top, py);
+	};
+	for (const path of paths)
+		for (const segment of parsePath(path.getAttribute('d') ?? '') ?? []) {
+			if (segment.t === 'Z') continue;
+			add(segment.x, segment.y);
+			if (segment.t !== 'C') continue;
+			add(segment.x1, segment.y1);
+			add(segment.x2, segment.y2);
+		}
+	return [left, bottom, right, top];
 }
+/** Filter bounds in the shape's local inches, padded by `pad`. */
+function bounds(filter: SVGFilterElement, box: Box, pad: number): void {
+	filter.setAttribute('filterUnits', 'userSpaceOnUse');
+	filter.setAttribute('x', String(box[0] - pad));
+	filter.setAttribute('y', String(box[1] - pad));
+	filter.setAttribute('width', String(box[2] - box[0] + pad * 2));
+	filter.setAttribute('height', String(box[3] - box[1] + pad * 2));
+}
+/** How far strokes and arrowheads reach beyond the outlines. */
+function strokeReach(shape: VisioShape, arrows: Arrows): number {
+	let reach = shape.style.lineWidth;
+	for (const { path } of [...arrows.values()].flat())
+		for (const value of path.match(/-?\d+(?:\.\d+)?(?:e-?\d+)?/gi) ?? [])
+			reach = Math.max(reach, Math.abs(Number(value)) + shape.style.lineWidth);
+	return reach;
+}
+/** The arrowheads drawn on each outline. */
+type Arrows = ReadonlyMap<SVGPathElement, readonly ArrowGlyph[]>;
 function primitive<K extends keyof SVGElementTagNameMap>(
 	filter: SVGFilterElement,
 	name: K,
@@ -43,9 +91,63 @@ function copies(
 	});
 }
 
+const painted = (path: SVGPathElement, name: 'fill' | 'stroke') =>
+	(path.getAttribute(name) ?? 'none') !== 'none';
+
 /**
- * Glow: the shape's outline in the glow colour, dilated by the glow size and blurred, drawn
- * beneath the shape. Soft edges: the shape's geometry masked by its own eroded, blurred alpha.
+ * The shape's silhouette in one colour, widened by `spread` on every side: wider strokes with round
+ * joins and caps, which give the rounded corners Visio paints.
+ */
+function glowOutlines(
+	paths: readonly SVGPathElement[],
+	arrows: Arrows,
+	color: string,
+	spread: number,
+): SVGPathElement[] {
+	const out: SVGPathElement[] = [];
+	const add = (d: string, fill: boolean, width: number, transform?: VisioMatrix, cap = 'round') => {
+		const path = svgElement('path');
+		path.setAttribute('d', d);
+		if (transform) path.setAttribute('transform', matrix(transform));
+		path.setAttribute('fill', fill ? color : 'none');
+		path.setAttribute('stroke', color);
+		path.setAttribute('stroke-width', String(width + spread * 2));
+		path.setAttribute('stroke-linejoin', 'round');
+		path.setAttribute('stroke-linecap', cap);
+		out.push(path);
+		return path;
+	};
+	for (const path of paths) {
+		const fill = painted(path, 'fill');
+		const stroked = painted(path, 'stroke');
+		if (!stroked && !fill) continue;
+		const d = path.getAttribute('d') ?? '';
+		const width = stroked ? Number(path.getAttribute('stroke-width')) || 0 : 0;
+		const cap = path.getAttribute('stroke-linecap');
+		const dash = path.getAttribute('stroke-dasharray');
+		const blunt = !fill && !dash && (cap === 'butt' || cap === 'square');
+		const line = add(d, fill, width, undefined, blunt ? 'butt' : 'round');
+		if (dash && !fill) line.setAttribute('stroke-dasharray', dash);
+		if (blunt)
+			// Widen each blunt end itself: the edge across it, and the half square before that edge.
+			for (const side of ['start', 'end'] as const) {
+				const beyond = cap === 'square' ? width / 2 : 0;
+				const place = visioArrowPlacement(d, side, beyond);
+				if (!place) continue;
+				if (beyond) add(`M ${-beyond} 0 L 0 0`, false, width, place, 'butt');
+				add(`M 0 ${-width / 2} L 0 ${width / 2}`, false, 0, place);
+			}
+		for (const arrow of arrows.get(path) ?? []) {
+			const place = visioArrowPlacement(d, arrow.side, arrow.setback);
+			if (place) add(arrow.path, arrow.filled, arrow.filled ? 0 : width, place);
+		}
+	}
+	return out;
+}
+
+/**
+ * Glow: the shape's silhouette (with its arrowheads) in the glow colour, widened and blurred, drawn
+ * beneath the shape. Soft edges: the shape's geometry masked by its own shrunk, blurred silhouette.
  * Reflection: a copy mirrored about the shape's bottom edge, faded by a gradient mask.
  */
 export function renderShapeEffects(
@@ -53,11 +155,14 @@ export function renderShapeEffects(
 	paths: readonly SVGPathElement[],
 	defs: SVGDefsElement,
 	world: VisioMatrix,
+	arrows: Arrows = new Map(),
 ): { below: SVGGElement[]; geometryFilter?: string } {
 	const { glow, softEdges, reflection } = shape.style;
 	const below: SVGGElement[] = [];
 	if (!paths.length) return { below };
 	const unit = scale(world);
+	const box = outlineBox(shape, paths);
+	const reach = strokeReach(shape, arrows);
 	if (reflection) {
 		const group = svgElement('g');
 		group.dataset.reflection = '';
@@ -109,7 +214,7 @@ export function renderShapeEffects(
 		if (blur > 0) {
 			const filter = svgElement('filter');
 			filter.id = `visio-reflection-blur-${++effectId}`;
-			bounds(filter, shape, blur * 3);
+			bounds(filter, box, blur * 3 + reach);
 			primitive(filter, 'feGaussianBlur', { stdDeviation: blur / 2 });
 			defs.append(filter);
 			content.setAttribute('filter', `url(#${filter.id})`);
@@ -132,36 +237,41 @@ export function renderShapeEffects(
 		group.setAttribute('opacity', String(glow.opacity));
 		const filter = svgElement('filter');
 		filter.id = `visio-glow-${++effectId}`;
-		bounds(filter, shape, size * 3);
-		primitive(filter, 'feMorphology', {
-			in: 'SourceGraphic',
-			operator: 'dilate',
-			radius: size / 2,
-		});
-		primitive(filter, 'feGaussianBlur', { stdDeviation: size / 2 });
+		const spread = GLOW.spread * size,
+			sigma = GLOW.blur * size;
+		bounds(filter, box, spread + sigma * 3 + reach);
+		primitive(filter, 'feGaussianBlur', { stdDeviation: sigma });
 		defs.append(filter);
 		group.setAttribute('filter', `url(#${filter.id})`);
-		const color = safeColor(glow.color, '#000000');
-		group.append(
-			...copies(paths, (source) => [
-				source.getAttribute('fill') === 'none' ? 'none' : color,
-				!source.getAttribute('stroke') || source.getAttribute('stroke') === 'none' ? 'none' : color,
-			]),
-		);
+		group.append(...glowOutlines(paths, arrows, safeColor(glow.color, '#000000'), spread));
 		below.push(group);
 	}
 	if (!softEdges) return { below };
 	const radius = softEdges / unit;
 	const filter = svgElement('filter');
 	filter.id = `visio-soft-edges-${++effectId}`;
-	bounds(filter, shape, radius);
+	bounds(filter, box, reach);
+	// The mask is the opaque silhouette: a see-through fill keeps its own opacity inside it.
+	const seen = [shape.style.fillOpacity, shape.style.lineOpacity].filter((value) => value > 0.001);
+	const opacity = Math.min(1, ...seen);
+	if (opacity < 1) {
+		const solid = primitive(filter, 'feComponentTransfer', { in: 'SourceAlpha', result: 'solid' });
+		const alpha = svgElement('feFuncA');
+		alpha.setAttribute('type', 'linear');
+		alpha.setAttribute('slope', String(1 / opacity));
+		solid.append(alpha);
+	}
 	primitive(filter, 'feMorphology', {
-		in: 'SourceAlpha',
+		in: opacity < 1 ? 'solid' : 'SourceAlpha',
 		operator: 'erode',
-		radius: radius / 2,
+		radius: radius * SOFT.shrink,
 		result: 'inner',
 	});
-	primitive(filter, 'feGaussianBlur', { in: 'inner', stdDeviation: radius / 2, result: 'edge' });
+	primitive(filter, 'feGaussianBlur', {
+		in: 'inner',
+		stdDeviation: radius * SOFT.blur,
+		result: 'edge',
+	});
 	primitive(filter, 'feComposite', { in: 'SourceGraphic', in2: 'edge', operator: 'in' });
 	defs.append(filter);
 	return { below, geometryFilter: `url(#${filter.id})` };

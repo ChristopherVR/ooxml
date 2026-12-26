@@ -5638,9 +5638,25 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `visio/arrow-path.ts` (the parser records NURBS, spline and PolylineTo end rows); evidence
       `visio/arrow-path.test.ts` against `__fixtures__/arrow-paths-native.*` and the flowchart and
       architecture samples, which no longer raise the notice (`visio/arrow-path-samples.test.ts`
-      in `ooxml-ui`). Still reported: a closed path, and setbacks that overlap on a short line,
-      keep the line whole. One exploratory interpolated spline exported untrimmed while another
+      in `ooxml-ui`). A closed path, and setbacks that overlap on a short line, keep the line
+      whole. One exploratory interpolated spline exported untrimmed while another
       was cut; that difference is not modelled.
+
+- [x] **P1** Arrowheads keep Visio's size on every line. A line shorter than its arrowheads, a path
+      with a move-to row beside its only drawn row and a closed outline used to get a stand-in
+      marker about twice as long and wide, or none for style 6; they now get the measured glyph. A
+      geometry section that can be filled, and a line without extent, get no arrowhead, as in Visio.
+      Drawing scale, resized groups and size cells (inherited, themed, outside 0 to 6) were
+      measured too and were already right. Evidence: `visio/arrow-sizes-native.test.ts` against
+      `__fixtures__/arrow-sizes-native.*` (`record-visio-arrow-sizes.ps1`, Visio 16, 2026-12-27).
+
+- [x] **P1** Glow and soft edges follow Visio's PNG exports. Glow is the outline, arrowheads included,
+      widened by 0.45 of GlowSize with round corners and blurred by a sixth of it, instead of a halo
+      reaching far past GlowSize; soft edges shrink the shape by 0.86 of SoftEdgesSize and blur by a
+      third of it, over all its outlines together. SVG and PDF export use the same painting.
+      Evidence: `render-effects-native.test.ts` in `ooxml-ui` against
+      `__fixtures__/glow-soft-edges-native.*` (`record-visio-glow.ps1`, 300 and 600 pixels per inch,
+      2026-12-27).
 
 - [x] **P2** `InfiniteLine` rows are drawn across the page (`infinite-line.ts`).
 

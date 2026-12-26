@@ -115,6 +115,12 @@ export function readShapeEffects(filter: Element | undefined): ShapeEffect[] | u
 				sigma: value(at + 1, 'stdDeviation'),
 			});
 			at += 3;
+		} else if (
+			names(at, 4) === 'feComponentTransfer feMorphology feGaussianBlur feComposite' &&
+			nodes[at + 1]!.getAttribute('operator') === 'erode'
+		) {
+			// The transfer only makes a see-through silhouette opaque, which the coverage here is.
+			at += 1;
 		} else return undefined;
 	}
 	return effects.length ? effects : undefined;

@@ -2278,6 +2278,14 @@ installed Visio 16 build is used to check that saved files open without repair.
       into grouped shapes as Visio does, and desktop Visio drops the kept SVG when it saves. EMF
       pictures cover classic vector records only; WMF and EMF+ pictures cannot be inserted.
 
+- [ ] **P2** Glow, soft edges and arrowheads, measured against Visio 16 on 2026-12-27
+      (`glow-soft-edges-native.md`, `arrow-sizes-native.md`): the glow of a group, which Visio paints
+      around its members together, is not drawn; an outline that crosses itself is filled whole where
+      Visio leaves the crossing open, in its glow and soft edges too; two arrowheads that overlap on
+      a short arc keep the arc's direction where Visio turns them to its chord; the arrowhead at a
+      stray move-to row before the line points the other way than in Visio; a line without extent
+      leaves a dot; custom line ends (`USE()`, codes above 45) are reported and not drawn.
+
 - [ ] **P1** Bevel and 3-D rotation are approximations, not Visio's renderer. Perspective
       foreshortening (camera distance fitted to Visio 16 renders), extrusion (flat-shaded side
       faces) and the contour are drawn (`solid-3d.ts`, `render-solid.ts`), and a themed top bevel

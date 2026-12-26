@@ -2,15 +2,46 @@ import {
 	visioOpenArrowPath,
 	visioFilledArrow,
 	layoutVisioArrowPath,
+	type VisioFilledArrow,
 	type VisioGeometryEnd,
 	type VisioStyle,
 } from 'ooxml-core/visio';
 import { safeColor, svgElement } from './render-svg';
 import type { RenderResources } from './render-resources';
+
 let markerId = 0;
-/** Codes drawn by the generic marker when their native glyph cannot be laid out. */
-const GENERIC = new Set([2, 4, 5, 6]);
-/** Native measured arrow subsets with explicit filled-path fallbacks. */
+
+/** One line end as drawn: a glyph in local y-up inches, with its tip at the origin. */
+export interface ArrowGlyph {
+	side: 'start' | 'end';
+	path: string;
+	/** A solid glyph; otherwise an outline drawn with the line's own stroke. */
+	filled: boolean;
+	/** How far the tip lies beyond the end of the (cut back) line. */
+	setback: number;
+}
+
+/**
+ * The glyph of a BeginArrow/EndArrow code. Codes 1 to 45 are Visio's built-in line ends, drawn from
+ * measured glyphs. A higher code names a custom (USE) line end, drawn from a master: that lookup
+ * belongs here, returning the master's outline in the same form.
+ */
+function glyphOf(
+	code: number,
+	size: number,
+	lineWidth: number,
+	builtIn: VisioFilledArrow | undefined,
+): Pick<ArrowGlyph, 'path' | 'filled'> | undefined {
+	if (builtIn) return builtIn;
+	const path = visioOpenArrowPath(code, size, lineWidth);
+	return path === undefined ? undefined : { path, filled: false };
+}
+
+/**
+ * Draw a line's arrowheads as markers and cut the line back under them. Returns the glyphs, for the
+ * effects that follow the shape's outline. Where the core finds no room for the setbacks (a line
+ * shorter than its arrowheads), the line stays whole and the glyphs keep their size, as in Visio.
+ */
 export function applyArrowheads(
 	path: SVGPathElement,
 	style: VisioStyle,
@@ -18,156 +49,77 @@ export function applyArrowheads(
 	warnings: Set<string>,
 	resources?: RenderResources,
 	ends?: readonly [VisioGeometryEnd, VisioGeometryEnd],
-): void {
-	const filledStart = visioFilledArrow(
-		style.startArrow,
-		style.startArrowSize ?? 2,
-		style.lineWidth,
-	);
-	const filledEnd = visioFilledArrow(style.endArrow, style.endArrowSize ?? 2, style.lineWidth);
+): ArrowGlyph[] {
+	const sizes = { start: style.startArrowSize ?? 2, end: style.endArrowSize ?? 2 };
+	const builtIn = {
+		start: visioFilledArrow(style.startArrow, sizes.start, style.lineWidth),
+		end: visioFilledArrow(style.endArrow, sizes.end, style.lineWidth),
+	};
 	// Visio sets the line back the same way for every line cap; the core walks routed and curved
 	// paths as well as straight ones.
 	const layout =
-		filledStart || filledEnd
-			? layoutVisioArrowPath(path.getAttribute('d') ?? '', filledStart, filledEnd, ends)
+		builtIn.start || builtIn.end
+			? layoutVisioArrowPath(path.getAttribute('d') ?? '', builtIn.start, builtIn.end, ends)
 			: undefined;
 	if (layout) path.setAttribute('d', layout.path);
-	const color = safeColor(style.lineColor);
-	const opacity = String(style.lineOpacity);
+	const drawn: ArrowGlyph[] = [];
 	for (const side of ['start', 'end'] as const) {
 		const code = side === 'start' ? style.startArrow : style.endArrow;
 		if (!code) continue;
-		const size = side === 'start' ? (style.startArrowSize ?? 2) : (style.endArrowSize ?? 2);
-		const filledArrow = side === 'start' ? filledStart : filledEnd;
-		const openPath = visioOpenArrowPath(code, size, style.lineWidth);
-		// Codes 1 to 45 are Visio's built-in line ends; others name a custom (USE) line end.
-		if (!filledArrow && !openPath && !GENERIC.has(code)) {
+		const glyph = glyphOf(code, sizes[side], style.lineWidth, builtIn[side]);
+		if (!glyph) {
 			warnings.add(`Arrowhead style ${code} is not rendered in this build.`);
 			continue;
 		}
-		// A closed path, or setbacks that overlap on a short line, keep the line whole.
-		const setback = layout ? (side === 'start' ? layout.startSetback : layout.endSetback) : 0;
-		if (filledArrow && (layout || !GENERIC.has(code))) {
-			if (!layout)
-				warnings.add(
-					'Arrowheads on closed paths or overlapping on a short line are not set back from the end.',
-				);
-			const key = `f|${side}|${setback}|${filledArrow.filled ? 1 : 0}|${filledArrow.path}|${color}|${style.lineWidth}|${opacity}`;
-			const existing = resources?.cachedMarker(key);
-			if (existing) {
-				path.setAttribute(`marker-${side}`, `url(#${existing})`);
-				continue;
-			}
-			const id = `visio-arrow-${++markerId}`;
-			const marker = svgElement('marker');
-			marker.id = id;
-			marker.setAttribute('viewBox', '-1 -1 2 2');
-			marker.setAttribute('refX', String(-setback));
-			marker.setAttribute('refY', '0');
-			marker.setAttribute('markerWidth', '2');
-			marker.setAttribute('markerHeight', '2');
-			marker.setAttribute('markerUnits', 'userSpaceOnUse');
-			marker.setAttribute('orient', 'auto-start-reverse');
-			marker.setAttribute('overflow', 'visible');
-			const glyph = svgElement('path');
-			glyph.setAttribute('d', filledArrow.path);
-			if (filledArrow.filled) {
-				glyph.setAttribute('fill', color);
-				glyph.setAttribute('stroke', 'none');
-			} else {
-				// A closed outline (hollow triangle, ring, diamond) drawn with the line's own stroke.
-				glyph.setAttribute('fill', 'none');
-				glyph.setAttribute('stroke', color);
-				glyph.setAttribute('stroke-width', String(style.lineWidth));
-				glyph.setAttribute('stroke-linecap', 'round');
-				glyph.setAttribute('stroke-linejoin', 'round');
-			}
-			glyph.setAttribute('opacity', opacity);
-			marker.append(glyph);
-			defs.append(marker);
-			resources?.rememberMarker(key, id);
-			path.setAttribute(`marker-${side}`, `url(#${id})`);
-			continue;
-		}
-		if (code === 6) {
-			warnings.add(
-				'Arrowhead style 6 requires a straight round-capped line with non-overlapping filled setbacks.',
-			);
-			continue;
-		}
-		if (openPath) {
-			const key = `o|${side}|${openPath}|${color}|${style.lineWidth}|${opacity}`;
-			const existing = resources?.cachedMarker(key);
-			if (existing) {
-				path.setAttribute(`marker-${side}`, `url(#${existing})`);
-				continue;
-			}
-			// These native open styles have no setback and use round caps
-			// independent of the connector's line cap.
-			const id = `visio-arrow-${++markerId}`;
-			const marker = svgElement('marker');
-			marker.id = id;
-			marker.setAttribute('viewBox', '-1 -1 2 2');
-			marker.setAttribute('refX', '0');
-			marker.setAttribute('refY', '0');
-			marker.setAttribute('markerWidth', '2');
-			marker.setAttribute('markerHeight', '2');
-			marker.setAttribute('markerUnits', 'userSpaceOnUse');
-			marker.setAttribute('orient', 'auto-start-reverse');
-			marker.setAttribute('overflow', 'visible');
-			const tick = svgElement('path');
-			tick.setAttribute('d', openPath);
-			tick.setAttribute('fill', 'none');
-			tick.setAttribute('stroke', color);
-			tick.setAttribute('stroke-width', String(style.lineWidth));
-			tick.setAttribute('stroke-linecap', 'round');
-			tick.setAttribute('stroke-linejoin', 'round');
-			tick.setAttribute('opacity', opacity);
-			marker.append(tick);
-			defs.append(marker);
-			resources?.rememberMarker(key, id);
-			path.setAttribute(`marker-${side}`, `url(#${id})`);
-			continue;
-		}
-		warnings.add('Common arrowhead shapes are rendered; arrowhead sizing is approximate.');
-		const length = (0.1 + Math.max(0, Math.min(6, size)) * 0.045) * (code < 3 ? 0.85 : 1);
-		const key = `g|${side}|${code}|${length}|${color}|${opacity}`;
-		const existing = resources?.cachedMarker(key);
-		if (existing) {
-			path.setAttribute(`marker-${side}`, `url(#${existing})`);
-			continue;
-		}
-		const id = `visio-arrow-${++markerId}`;
-		const marker = svgElement('marker');
-		marker.id = id;
-		// Include the code-5 outline inside its viewport instead of clipping the base.
-		marker.setAttribute('viewBox', code === 5 ? '-1 -5 11 10' : '0 -4 10 8');
-		marker.setAttribute('refX', '9');
-		marker.setAttribute('refY', '0');
-		marker.setAttribute('orient', 'auto-start-reverse');
-		marker.setAttribute('markerUnits', 'userSpaceOnUse');
-		marker.setAttribute('markerWidth', String(length));
-		marker.setAttribute('markerHeight', String(length * 0.8));
-		const glyph = svgElement('path');
-		const filled = code === 2 || code === 4 || code === 5;
-		// MS-VSDX BeginArrow code 5 specifies a triangle with an inward-curved base.
-		// This original bounded glyph models that topology; its proportions remain approximate.
-		glyph.setAttribute(
-			'd',
-			code === 5
-				? 'M 0 -4 L 9 0 L 0 4 Q 4 0 0 -4 Z'
-				: filled
-					? 'M 0 -4 L 9 0 L 0 4 Z'
-					: 'M 0 -4 L 9 0 L 0 4',
-		);
-		glyph.setAttribute('fill', filled ? color : 'none');
-		glyph.setAttribute('stroke', color);
-		glyph.setAttribute('stroke-width', '1');
-		if (code === 5) glyph.setAttribute('stroke-linejoin', 'round');
-		glyph.setAttribute('opacity', opacity);
-		marker.append(glyph);
-		defs.append(marker);
-		resources?.rememberMarker(key, id);
-		path.setAttribute(`marker-${side}`, `url(#${id})`);
+		const setback = builtIn[side] ? (layout?.[`${side}Setback`] ?? 0) : 0;
+		const arrow: ArrowGlyph = { side, path: glyph.path, filled: glyph.filled, setback };
+		path.setAttribute(`marker-${side}`, `url(#${arrowMarker(arrow, style, defs, resources)})`);
+		drawn.push(arrow);
 	}
+	return drawn;
+}
+
+/** The id of a marker for the glyph, shared by the lines of a page that draw the same one. */
+function arrowMarker(
+	arrow: ArrowGlyph,
+	style: VisioStyle,
+	defs: SVGDefsElement,
+	resources: RenderResources | undefined,
+): string {
+	const color = safeColor(style.lineColor);
+	const opacity = String(style.lineOpacity);
+	const key = `${arrow.side}|${arrow.setback}|${arrow.filled ? 1 : 0}|${arrow.path}|${color}|${style.lineWidth}|${opacity}`;
+	const existing = resources?.cachedMarker(key);
+	if (existing) return existing;
+	const marker = svgElement('marker');
+	marker.id = `visio-arrow-${++markerId}`;
+	for (const [name, value] of [
+		['viewBox', '-1 -1 2 2'],
+		['refX', String(arrow.setback ? -arrow.setback : 0)],
+		['refY', '0'],
+		['markerWidth', '2'],
+		['markerHeight', '2'],
+		['markerUnits', 'userSpaceOnUse'],
+		['orient', 'auto-start-reverse'],
+		['overflow', 'visible'],
+	] as const)
+		marker.setAttribute(name, value);
+	const glyph = svgElement('path');
+	glyph.setAttribute('d', arrow.path);
+	if (arrow.filled) {
+		glyph.setAttribute('fill', color);
+		glyph.setAttribute('stroke', 'none');
+	} else {
+		// Drawn with the line's own stroke, with round caps whatever the line's cap.
+		glyph.setAttribute('fill', 'none');
+		glyph.setAttribute('stroke', color);
+		glyph.setAttribute('stroke-width', String(style.lineWidth));
+		glyph.setAttribute('stroke-linecap', 'round');
+		glyph.setAttribute('stroke-linejoin', 'round');
+	}
+	glyph.setAttribute('opacity', opacity);
+	marker.append(glyph);
+	defs.append(marker);
+	resources?.rememberMarker(key, marker.id);
+	return marker.id;
 }

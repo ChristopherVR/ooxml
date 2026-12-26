@@ -38,7 +38,7 @@ it('applies glow, soft edge and reflection presets, checks them and draws them i
 	expect(glow.getAttribute('opacity')).toBe('0.4');
 	expect(glow.querySelector('path')!.getAttribute('fill')).toBe(accent2);
 	const glowFilter = rendered.svg.querySelector(glow.getAttribute('filter')!.slice(4, -1))!;
-	expect(glowFilter.querySelector('feMorphology')!.getAttribute('operator')).toBe('dilate');
+	expect([...glowFilter.children].map((node) => node.localName)).toEqual(['feGaussianBlur']);
 	const reflection = rendered.svg.querySelector('[data-reflection]')!;
 	expect(reflection.getAttribute('transform')).toMatch(/^matrix\(1 0 0 -1 0 -0\.05/);
 	expect(reflection.getAttribute('mask')).toMatch(/^url\(#visio-reflection-\d+\)$/);

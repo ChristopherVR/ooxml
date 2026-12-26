@@ -1,0 +1,32 @@
+{
+	"application": "Microsoft Visio",
+	"version": "16.0",
+	"build": 20625,
+	"pixelsPerInch": 600,
+	"cases": [
+		{"page": "unit scale", "name": "long 2", "ink": [0, -0.0483, 0.7983, 0.0417]},
+		{"page": "unit scale", "name": "long 4", "ink": [0, -0.0483, 0.7967, 0.0417]},
+		{"page": "unit scale", "name": "long 5", "ink": [0, -0.0483, 0.7967, 0.0417]},
+		{"page": "unit scale", "name": "long 6", "ink": [0, -0.0483, 0.7967, 0.0417]},
+		{"page": "unit scale", "name": "long 13", "ink": [0, -0.0483, 0.795, 0.0417]},
+		{"page": "unit scale", "name": "short begin 2", "ink": [-0.005, -0.0467, 0.045, 0.0417]},
+		{"page": "unit scale", "name": "short begin 4", "ink": [-0.005, -0.0467, 0.09, 0.0417]},
+		{"page": "unit scale", "name": "short begin 5", "ink": [-0.0067, -0.0467, 0.0883, 0.0417]},
+		{"page": "unit scale", "name": "short begin 6", "ink": [-0.0067, -0.0483, 0.0983, 0.0417]},
+		{"page": "unit scale", "name": "short begin 13", "ink": [-0.0067, -0.0467, 0.1317, 0.0417]},
+		{"page": "unit scale", "name": "overlap 2", "ink": [0, -0.0467, 0.06, 0.0417]},
+		{"page": "unit scale", "name": "overlap 4", "ink": [0, -0.0467, 0.1183, 0.0417]},
+		{"page": "unit scale", "name": "overlap 5", "ink": [0, -0.0467, 0.1183, 0.0417]},
+		{"page": "unit scale", "name": "overlap 6", "ink": [-0.0017, -0.0467, 0.1167, 0.0417]},
+		{"page": "unit scale", "name": "overlap 13", "ink": [-0.0183, -0.0467, 0.1317, 0.0417]},
+		{"page": "unit scale", "name": "move after the end", "ink": [0, -0.0467, 0.7983, 0.0417]},
+		{"page": "unit scale", "name": "move before the start", "ink": [0, -0.0467, 0.7983, 0.0417]},
+		{"page": "unit scale", "name": "fillable line", "ink": [-0.0067, -0.0067, 0.8033, 0.0033]},
+		{"page": "unit scale", "name": "fillable outline", "ink": [-0.0067, -0.0067, 0.8033, 0.4033]},
+		{"page": "unit scale", "name": "closed line", "ink": [-0.0067, -0.0467, 0.8017, 0.4033]},
+		{"page": "unit scale", "name": "fillable without a pattern", "ink": [-0.005, -0.0067, 0.805, 0.0033]},
+		{"page": "unit scale", "name": "ellipse", "ink": [-0.005, -0.2067, 0.8433, 0.2033]},
+		{"page": "unit scale", "name": "fillable ellipse", "ink": [-0.0067, -0.2067, 0.8033, 0.2033]},
+		{"page": "one to ten", "name": "scaled 4", "ink": [0.0017, -0.0483, 0.7983, 0.0417]}
+	]
+}

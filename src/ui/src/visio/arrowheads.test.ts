@@ -7,7 +7,7 @@ import { demoDocument } from 'ooxml-core/visio/ui';
 import { renderPage } from './render-svg';
 import { exportPageSvg } from './export-svg';
 
-// A closed path cannot be set back, so code 5 falls back to the generic marker.
+// A closed path is not set back; its glyphs keep the native size and meet where it starts.
 function scene(path = 'M 0 0 L 1 0 L 1 1 Z') {
 	const model = structuredClone(demoDocument);
 	const shape = model.pages[0]!.shapes[1]!;
@@ -17,62 +17,13 @@ function scene(path = 'M 0 0 L 1 0 L 1 1 Z') {
 	return { model, shape };
 }
 
-// Independent analytic checks of the glyph's closed, inward-curved-base topology.
-// These are SVG contract checks, not browser pixels or a Microsoft Visio oracle.
+// Native measured cubic base. Coordinate and setback equality are checked by the native
+// filled-arrow matrix tests.
 function checkConcaveMarker(marker: Element) {
 	const glyph = marker.querySelector('path')!;
-	if (glyph.getAttribute('stroke') === 'none') {
-		// Native measured cubic base on admitted straight paths. Coordinate and
-		// setback equality are checked by the native filled-arrow matrix tests.
-		expect(glyph.getAttribute('d')!.match(/[A-Z]/g)).toEqual(['M', 'L', 'L', 'C']);
-		expect(Number(marker.getAttribute('refX'))).toBeLessThanOrEqual(0);
-		expect(marker.getAttribute('orient')).toBe('auto-start-reverse');
-		return;
-	}
-	expect(glyph.getAttribute('stroke-linejoin')).toBe('round');
-	const tokens = glyph.getAttribute('d')!.split(/\s+/);
-	expect(tokens.filter((v) => /^[A-Z]$/.test(v))).toEqual(['M', 'L', 'L', 'Q', 'Z']);
-	const values = tokens.filter((v) => !/^[A-Z]$/.test(v)).map(Number);
-	expect(values.every(Number.isFinite)).toBe(true);
-	const [baseX, top, tipX, tipY, bottomX, bottom, controlX, controlY, endX, endY] = values as [
-		number,
-		number,
-		number,
-		number,
-		number,
-		number,
-		number,
-		number,
-		number,
-		number,
-	];
-	expect(bottomX).toBe(baseX);
-	expect([endX, endY]).toEqual([baseX, top]);
-	expect(tipX).toBeGreaterThan(controlX);
-	expect(controlX).toBeGreaterThan(baseX);
-	expect(top).toBeLessThan(tipY);
-	expect(bottom).toBeGreaterThan(tipY);
-	// Quadratic midpoint lies inside the straight base-to-tip triangle.
-	const midpointX = (bottomX + 2 * controlX + endX) / 4;
-	const midpointY = (bottom + 2 * controlY + endY) / 4;
-	expect(midpointX).toBeGreaterThan(baseX);
-	expect(midpointX).toBeLessThan(tipX);
-	expect(midpointY).toBe(tipY);
-	const [x, y, w, h] = marker.getAttribute('viewBox')!.split(' ').map(Number) as [
-		number,
-		number,
-		number,
-		number,
-	];
-	// The control hull and half-unit outline fit wholly within the viewport.
-	for (let i = 0; i < values.length; i += 2) {
-		expect(values[i]! - 0.5).toBeGreaterThanOrEqual(x);
-		expect(values[i]! + 0.5).toBeLessThanOrEqual(x + w);
-		expect(values[i + 1]! - 0.5).toBeGreaterThanOrEqual(y);
-		expect(values[i + 1]! + 0.5).toBeLessThanOrEqual(y + h);
-	}
-	expect(Number(marker.getAttribute('refX'))).toBe(tipX);
-	expect(Number(marker.getAttribute('refY'))).toBe(tipY);
+	expect(glyph.getAttribute('stroke')).toBe('none');
+	expect(glyph.getAttribute('d')!.match(/[A-Z]/g)).toEqual(['M', 'L', 'L', 'C']);
+	expect(Number(marker.getAttribute('refX'))).toBeLessThanOrEqual(0);
 	expect(marker.getAttribute('orient')).toBe('auto-start-reverse');
 }
 
@@ -95,24 +46,41 @@ describe('code-5 concave arrows', () => {
 			result.dispose();
 		},
 	);
-	it.each(['M 0 0 L 1 0 L 1 1 Z', 'M 0 0 L 0 0'])(
-		'keeps both endpoint anchors and local orientation for %s',
-		(path) => {
-			const { model } = scene(path);
+	it('keeps both ends of a closed path at the native size', () => {
+		const { model } = scene();
+		const result = renderPage(model, model.pages[0]!);
+		const line = result.svg.querySelector('[data-shape-id="c1"] path')!;
+		expect(line.getAttribute('d')).toBe('M 0 0 L 1 0 L 1 1 L 0 0');
+		const markers = [...result.svg.querySelectorAll('marker')];
+		expect(markers).toHaveLength(2);
+		markers.forEach(checkConcaveMarker);
+		for (const [i, side] of ['start', 'end'].entries())
+			expect(line.getAttribute(`marker-${side}`)).toBe(`url(#${markers[i]!.id})`);
+		expect(result.warnings.some((w) => /arrowhead/i.test(w))).toBe(false);
+		result.dispose();
+	});
+	it.each([
+		['a line without extent', 'M 0 0 L 0 0', false],
+		['a section that can be filled', 'M 0 0 L 1 0 L 1 1', true],
+	])('draws no arrowhead on %s', (_, path, fill) => {
+		const { model, shape } = scene(path);
+		shape.geometry[0]!.fill = fill;
+		const result = renderPage(model, model.pages[0]!);
+		expect(result.svg.querySelectorAll('marker')).toHaveLength(0);
+		result.dispose();
+	});
+	it.each([2, 4, 5, 6, 13])('keeps the size of style %s where the ends overlap', (code) => {
+		const glyphs = ['M 0 0 L 2 0', 'M 0 0 L 0.08 0'].map((path) => {
+			const { model, shape } = scene(path);
+			shape.style.startArrow = shape.style.endArrow = code;
 			const result = renderPage(model, model.pages[0]!);
-			const line = result.svg.querySelector('[data-shape-id="c1"] path')!;
-			expect(line.getAttribute('d')).toBe(path);
-			const markers = [...result.svg.querySelectorAll('marker')];
-			expect(markers).toHaveLength(2);
-			expect(new Set(markers.map((m) => m.id)).size).toBe(2);
-			markers.forEach(checkConcaveMarker);
-			for (const [i, side] of ['start', 'end'].entries())
-				expect(line.getAttribute(`marker-${side}`)).toBe(`url(#${markers[i]!.id})`);
-			expect(result.warnings).not.toContain('Arrowhead style 5 is not rendered in this build.');
-			expect(result.warnings.some((w) => w.includes('sizing is approximate'))).toBe(true);
+			const drawn = [...result.svg.querySelectorAll('marker path')].map((g) => g.getAttribute('d'));
 			result.dispose();
-		},
-	);
+			return drawn;
+		});
+		expect(glyphs[1]).toHaveLength(2);
+		expect(glyphs[1]).toEqual(glyphs[0]);
+	});
 	it.each([0, 0.35, 1])('uses safe paint and opacity %s once on the glyph', (opacity) => {
 		const { model, shape } = scene();
 		shape.style.lineColor = 'url(https://invalid.example/paint)';
@@ -120,7 +88,7 @@ describe('code-5 concave arrows', () => {
 		const result = renderPage(model, model.pages[0]!);
 		for (const glyph of result.svg.querySelectorAll('marker path')) {
 			expect(glyph.getAttribute('fill')).toBe('#273c46');
-			expect(glyph.getAttribute('stroke')).toBe('#273c46');
+			expect(glyph.getAttribute('stroke')).toBe('none');
 			expect(glyph.getAttribute('opacity')).toBe(String(opacity));
 			expect(glyph.parentElement!.hasAttribute('opacity')).toBe(false);
 		}
@@ -176,8 +144,7 @@ describe('code-5 concave arrows', () => {
 		expect(xml.querySelector('parsererror,script,foreignObject')).toBeNull();
 		for (const marker of xml.querySelectorAll('marker')) {
 			checkConcaveMarker(marker);
-			expect(Number(marker.getAttribute('markerWidth'))).toBeGreaterThan(0);
-			expect(Number(marker.getAttribute('markerWidth'))).toBeLessThanOrEqual(0.37);
+			expect(marker.getAttribute('markerUnits')).toBe('userSpaceOnUse');
 		}
 		expect(xml.querySelectorAll('[marker-start],[marker-end]')).toHaveLength(1);
 	});
