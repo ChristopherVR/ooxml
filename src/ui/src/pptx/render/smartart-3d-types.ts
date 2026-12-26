@@ -50,6 +50,8 @@ export interface SmartArt3DMesh {
 	 * the common single-loop case.
 	 */
 	holes?: Point2[][];
+	/** The outline is a line with two ends (a connector), drawn as a stroke only. */
+	open?: true;
 	/** Hint that the outline approximates a circle (drives tessellation). */
 	rounded: boolean;
 	/** Extrusion depth along +z, in layout pixels. */

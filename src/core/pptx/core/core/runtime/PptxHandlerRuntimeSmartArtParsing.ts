@@ -249,8 +249,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// stale/degenerate frame extent and gets dropped. `line` preset geometry
 		// (ECMA-376 Part 1 20.1.9.18) is the one legitimate exception: PowerPoint's
 		// built-in Timeline layout, among others, caches connector rails/stems as a
-		// `line` with zero height or width by design.
-		if ((width <= 0 || height <= 0) && shapeType !== 'line') {
+		// `line` with zero height or width by design, and the straight connectors of others
+		// (Radial Cluster) are a custom path that is level or upright.
+		const isLevelPath = shapeType === 'custom' && width + height > 0;
+		if ((width <= 0 || height <= 0) && shapeType !== 'line' && !isLevelPath) {
 			return null;
 		}
 

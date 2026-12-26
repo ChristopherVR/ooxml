@@ -12,10 +12,9 @@
  * (`projectSmartArtNodeText`) - the same source the OTHER decompose branches
  * already use.
  *
- * Connector geometry (`SmartArtLayoutResult.connectors`) is intentionally not
- * converted: PowerPoint reconstructs `dsp:cxn` connector shapes itself from
- * the data-model connections, matching the existing convention in
- * `smartArtElementsToDrawingShapes` (which also drops non-shape elements).
+ * The family arrangers' approximate connectors (`SmartArtLayoutResult.connectors`)
+ * are intentionally not converted. The lines the per-point engine routes from the
+ * layout definition (`connectorLines`) are: see `smartart-connector-lines.ts`.
  */
 
 import type { PptxElement, PptxSmartArtConnection, PptxSmartArtNode } from '../types';

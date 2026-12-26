@@ -66,6 +66,16 @@ describe('resolveDrawingShapeNodeId', () => {
 		expect(resolveDrawingShapeNodeId(shapes[1], 1, shapes, nodes)).toBe('n2');
 	});
 
+	it('leaves connector lines out of the pairing and never names one', () => {
+		const line = (id: string) => shape({ id, connector: { nodeId: 'n2', role: 'Name10' } });
+		const shapes = [line('l'), shape({ id: 's0' }), shape({ id: 's1' })];
+		expect(shapes.map((entry, i) => resolveDrawingShapeNodeId(entry, i, shapes, nodes))).toEqual([
+			undefined,
+			'n1',
+			'n2',
+		]);
+	});
+
 	it('falls back to a unique non-empty text match', () => {
 		const shapes = [shape({ id: 'x' }), shape({ id: 'y', text: 'Two' }), shape({ id: 'z' })];
 		expect(resolveDrawingShapeNodeId(shapes[1], 1, shapes, nodes)).toBe('n2');

@@ -16,7 +16,7 @@ import {
 	DEFAULT_GENERATED_DIAGRAM_SCHEME,
 } from '../cache-metadata';
 import { writeGeneratedDiagramDrawing } from './drawing';
-import { sourcePresentationIds } from './cache-presentation';
+import { presentedPointId, sourcePresentationIds } from './cache-presentation';
 import { withDiagramPictureSources } from '../picture-layout';
 
 const DSP = 'http://schemas.microsoft.com/office/drawing/2008/diagram';
@@ -260,13 +260,19 @@ export function buildGeneratedDiagramCache(
 			...(presentationIds.size ? { reusedPresentation: String(presentationIds.size) } : {}),
 		},
 	);
+	const pointIds = new Set(
+		children(points, 'pt', NS.dgm).map((point) => point.getAttribute('modelId')),
+	);
 	drawing.shapes.forEach((shape, index) => {
 		const id = serialized.modelIds.get(shape.modelId)!;
 		// A presentation point Office laid out keeps its markup; the regenerated shape binds to it.
 		if (presentationIds.has(shape.modelId)) return;
 		const point = add(points, NS.dgm, 'dgm:pt', { modelId: id, type: 'pres' });
+		// A transition the data part does not hold (its connection names none) cannot be presented.
+		const named = presentedPointId(shape);
+		const presented = named && pointIds.has(named) ? named : undefined;
 		add(point, NS.dgm, 'dgm:prSet', {
-			...(shape.sourceNodeId ? { presAssocID: shape.sourceNodeId } : {}),
+			...(presented ? { presAssocID: presented } : {}),
 			presName: shape.sourceLayoutRole ?? 'node',
 			presStyleLbl: shape.sourceStyleLabel ?? 'node1',
 			presStyleIdx: String(index),
@@ -276,11 +282,11 @@ export function buildGeneratedDiagramCache(
 		if (shape.fill?.kind === 'picture' && shape.fill.sourceXml) {
 			properties.appendChild(doc.importNode(parseXml(shape.fill.sourceXml).documentElement, true));
 		}
-		if (shape.sourceNodeId)
+		if (presented)
 			add(connections, NS.dgm, 'dgm:cxn', {
 				modelId: createModelId(),
 				type: 'presOf',
-				srcId: shape.sourceNodeId,
+				srcId: presented,
 				destId: id,
 				srcOrd: '0',
 				destOrd: '0',

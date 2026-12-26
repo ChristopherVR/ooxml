@@ -97,10 +97,10 @@ describe('uncached diagram previews', () => {
 		};
 		const partial = (preview: ReturnType<typeof previewDiagramLayout>) =>
 			preview.issues.some(({ code }) => code === 'DIAGRAM_CONNECTORS_PARTIAL');
-		const saved = previewDiagramLayout(hierarchy);
-		expect(saved.drawing!.shapes.some(({ paths }) => paths)).toBe(false);
-		expect(partial(saved)).toBe(true);
-		const painted = previewDiagramLayout({ ...hierarchy, connectorLines: true });
+		const without = previewDiagramLayout({ ...hierarchy, connectorLines: false });
+		expect(without.drawing!.shapes.some(({ paths }) => paths)).toBe(false);
+		expect(partial(without)).toBe(true);
+		const painted = previewDiagramLayout(hierarchy);
 		expect(partial(painted)).toBe(false);
 		const lines = painted.drawing!.shapes.filter(({ paths }) => paths);
 		expect(lines).toHaveLength(2);
@@ -110,7 +110,8 @@ describe('uncached diagram previews', () => {
 			expect(line.paths![0]!.commands).toHaveLength(4);
 			expect(line.frame.height).toBeGreaterThan(0);
 		}
-		expect(painted.drawing!.shapes.slice(2)).toEqual(saved.drawing!.shapes);
+		expect(painted.drawing!.shapes.slice(2)).toEqual(without.drawing!.shapes);
+		expect(lines.map(({ connector }) => connector?.nodeId)).toEqual(['b', 'c']);
 	});
 
 	it('draws the straight connectors of a horizontal hierarchy', () => {

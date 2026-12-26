@@ -198,6 +198,7 @@ function meshForDrawingShape(
 		flat: true,
 		fill: fill ?? 'transparent',
 		fillNone: fill === undefined,
+		...(rendered.open && { open: true as const }),
 		stroke: rendered.stroke === 'none' ? 'transparent' : rendered.stroke,
 		strokeWidth: rendered.strokeWidth,
 		opacity: drawingShapeMeshOpacity(shape),

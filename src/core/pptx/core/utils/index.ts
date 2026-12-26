@@ -659,6 +659,7 @@ export {
 export { regenerateSmartArtDrawingShapes, relayoutSmartArt } from './smartart-relayout';
 export { resetSmartArtFormatting } from './smartart-reset-formatting';
 export { reflowSmartArtPictures } from './smartart-picture-reflow';
+export { isSmartArtConnectorLine } from './smartart-connector-lines';
 export {
 	applySmartArtQuickStyle3d,
 	isDefaultSmartArtLabelScene,

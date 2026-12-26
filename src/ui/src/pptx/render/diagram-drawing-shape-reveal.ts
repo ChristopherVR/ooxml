@@ -24,6 +24,7 @@
  * @module render/diagram-drawing-shape-reveal
  */
 
+import { isSmartArtConnectorLine } from 'ooxml-core/pptx';
 import type { PptxSmartArtDrawingShape, PptxSmartArtNode } from 'ooxml-core/pptx';
 
 import type { ElementAnimationState } from './animation-timeline-types';
@@ -64,6 +65,8 @@ export function resolveRevealedDrawingShapes(
 		const { nodeIds } = state.diagramReveal.descriptor;
 		return shapes.filter((shape, index) => {
 			const nodeId = resolveDrawingShapeNodeId(shape, index, shapes, nodes);
+			// A line comes in with the node it leads to.
+			if (shape.connector) return nodeIds.has(shape.connector.nodeId);
 			// A shape with no resolvable node id is structural chrome (a
 			// connector decoration, background, ...): always shown, since it
 			// carries no per-node identity of its own to gate on.
@@ -76,7 +79,17 @@ export function resolveRevealedDrawingShapes(
 		if (shownNodeCount >= nodes.length) {
 			return shapes.slice();
 		}
-		return shapes.slice(0, proportionalShapeCount(shownNodeCount, nodes.length, shapes.length));
+		// The lines are behind the items, so first in the list; they come in with them.
+		const items = shapes.filter((shape) => !isSmartArtConnectorLine(shape));
+		const loose = shapes.filter((shape) => !shape.connector && isSmartArtConnectorLine(shape));
+		const shownItems = new Set([
+			...items.slice(0, proportionalShapeCount(shownNodeCount, nodes.length, items.length)),
+			...loose.slice(0, Math.floor((shownNodeCount / nodes.length) * loose.length)),
+		]);
+		const shownNodes = new Set(nodes.slice(0, shownNodeCount).map(({ id }) => id));
+		return shapes.filter((shape) =>
+			shape.connector ? shownNodes.has(shape.connector.nodeId) : shownItems.has(shape),
+		);
 	}
 
 	return shapes.slice();

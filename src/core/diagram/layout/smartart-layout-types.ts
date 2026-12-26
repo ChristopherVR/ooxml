@@ -287,8 +287,8 @@ export interface SmartArtLayoutResult {
 	/** Connector lines (may be empty). */
 	connectors: RenderedConnector[];
 	/**
-	 * The bent hierarchy lines the per-point engine routed, in points. Only the diagram preview
-	 * draws them; a saved cache leaves connectors to PowerPoint.
+	 * The straight and bent lines the per-point engine routed, in points, apart from the
+	 * `connectors` the family arrangers draw.
 	 */
 	connectorLines?: ConnectorLines;
 	/** SVG filter string for drop shadows, e.g. `"drop-shadow(…)"`. */

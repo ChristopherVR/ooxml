@@ -42,6 +42,34 @@ describe('buildSmartArt3DDrawingModel', () => {
 		expect(mesh.fillNone).toBeFalsy();
 	});
 
+	it('keeps a connector an open, unfilled line', () => {
+		const line = shape({
+			x: 0,
+			y: 0,
+			width: 40,
+			height: 20,
+			shapeType: 'custom',
+			fillNone: true,
+			strokeColor: '#0e4b66',
+			strokeWidth: 1,
+			customGeometryPaths: [
+				{
+					width: 40,
+					height: 20,
+					fillMode: 'none',
+					segments: [
+						{ type: 'moveTo', pt: { x: 0, y: 0 } },
+						{ type: 'lineTo', pt: { x: 40, y: 20 } },
+					],
+				},
+			],
+		});
+		const [mesh, box] = buildSmartArt3DDrawingModel(dataWith([line, shape()]))!.meshes;
+		expect(mesh).toMatchObject({ open: true, fillNone: true, stroke: '#0e4b66' });
+		expect(mesh.outline).toHaveLength(2);
+		expect(box.open).toBeUndefined();
+	});
+
 	it('centres a single rect shape at the world origin', () => {
 		const model = buildSmartArt3DDrawingModel(
 			dataWith([shape({ x: 0, y: 0, width: 100, height: 50 })]),

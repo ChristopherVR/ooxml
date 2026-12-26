@@ -161,3 +161,39 @@ it('writes the turned label frames of a layout into the cache', () => {
 	expect(shapes.map((shape) => Math.round(shape.textRotation ?? 0))).toEqual([0, 270, 90]);
 	for (const shape of shapes.slice(1)) expect(shape.textFrame).toBeDefined();
 });
+
+it('keeps the connector lines of a hierarchy, each presenting its transition', () => {
+	const hierarchy = 'urn:microsoft.com/office/officeart/2005/8/layout/hierarchy1';
+	const xml = writeInsertedDiagramData({
+		nodes: [
+			{ id: 'a', text: 'Lead' },
+			{ id: 'b', text: 'Design', parentId: 'a' },
+			{ id: 'c', text: 'Build', parentId: 'a' },
+		],
+		layoutId: hierarchy,
+		colorsId: 'colors',
+		quickStyleId: 'style',
+	});
+	const cache = buildGeneratedDiagramCache(xml, {
+		...input,
+		layoutId: hierarchy,
+		source: { ...source, layoutXml: loadBuiltinSmartArtLayoutXml(hierarchy) },
+	})!;
+	const { points } = parseDiagramDataModel(cache.dataXml);
+	const lines = parseDiagramDrawing(cache.drawingXml).shapes.filter((shape) => shape.paths);
+	expect(lines).toHaveLength(2);
+	const presented = lines.map((line) => {
+		const point = points.find(({ modelId }) => modelId === line.modelId);
+		expect(point?.type).toBe('pres');
+		return points.find(({ modelId }) => modelId === point!.presAssocId);
+	});
+	expect(presented.map((point) => point?.type)).toEqual(['parTrans', 'parTrans']);
+	expect(new Set(presented).size).toBe(2);
+	// Regenerating replaces those points instead of adding more.
+	const again = buildGeneratedDiagramCache(cache.dataXml, {
+		...input,
+		layoutId: hierarchy,
+		source: { ...source, layoutXml: loadBuiltinSmartArtLayoutXml(hierarchy) },
+	})!;
+	expect(parseDiagramDataModel(again.dataXml).points).toHaveLength(points.length);
+});

@@ -13,7 +13,12 @@
  */
 
 import { drawingShapeTextFrame } from 'ooxml-core/diagram';
-import { getShapeType, getSubstituteFontFamily } from 'ooxml-core/pptx';
+import {
+	customGeometryPathsInPixels,
+	getShapeType,
+	getSubstituteFontFamily,
+	isSmartArtConnectorLine,
+} from 'ooxml-core/pptx';
 import type {
 	PptxSmartArtChrome,
 	PptxSmartArtData,
@@ -112,6 +117,8 @@ export interface RenderedShape {
 	/** Preset path and placement transform, set when `kind === 'path'`. */
 	pathData?: string;
 	pathTransform?: string;
+	/** The path is a line between two shapes: it has ends, and nothing inside it to paint. */
+	open?: true;
 	/**
 	 * Gradient to emit in `<defs>` and reference from {@link fill}, when the
 	 * cached shape carries `a:gradFill`.
@@ -178,6 +185,16 @@ function drawingTextBaseLineHeightRatio(text: string | undefined): number {
 	return CJK_SMARTART_TEXT_RE.test(text ?? '')
 		? CJK_SMARTART_LINE_HEIGHT_RATIO
 		: DEFAULT_SMARTART_LINE_HEIGHT_RATIO;
+}
+
+/** The outline of a shape with its own path (`a:custGeom`), in the shape's box. */
+function customOutline(shape: PptxSmartArtDrawingShape): { d: string; open: boolean } | undefined {
+	const paths = shape.customGeometryPaths;
+	if (!paths?.length) return undefined;
+	const d = customGeometryPathsInPixels(paths, shape.width, shape.height)
+		.map((path) => path.d)
+		.join(' ');
+	return d ? { d, open: isSmartArtConnectorLine(shape) } : undefined;
 }
 
 /** Which primitive paints this shape's body, from its preset type. */
@@ -248,8 +265,9 @@ export function projectDrawingShapes(
 		const cy = relY + shape.height / 2;
 		const stroke = modelPaint(shape.strokeColor, sw > 0 ? 'rgba(255,255,255,0.3)' : 'none');
 		const transform = drawingShapeTransform(shape, cx, cy);
+		const custom = kind === 'path' ? customOutline(shape) : undefined;
 		const presetGeometry =
-			kind === 'path'
+			kind === 'path' && !custom
 				? getPresetShapeVectorGeometry(
 						shape.shapeType,
 						shape.width,
@@ -276,9 +294,10 @@ export function projectDrawingShapes(
 		return {
 			key: `${elementId}-dsp-${shape.id}-${i}`,
 			kind,
-			...(presetGeometry
+			...(custom?.open ? { open: true as const } : {}),
+			...((custom ?? presetGeometry)
 				? {
-						pathData: presetGeometry.d,
+						pathData: (custom ?? presetGeometry)!.d,
 						pathTransform: [transform, `translate(${relX} ${relY})`].filter(Boolean).join(' '),
 					}
 				: {}),

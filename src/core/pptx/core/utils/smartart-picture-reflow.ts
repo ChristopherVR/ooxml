@@ -3,6 +3,7 @@ import { resolveDiagramDrawingShape } from '../../../diagram/drawing-resolve';
 import { resolveDrawingColor } from '../../../drawingml/drawing-color';
 import { isObjectUrl } from '../../../opc/object-url';
 import { isAllowedResourceUrl } from '../../../opc/safe-resource-url';
+import { connectorGeometry, connectorLink } from './smartart-connector-lines';
 import type { PptxSmartArtData, PptxSmartArtDrawingShape } from '../types';
 
 /** Picture-bearing layouts use the same placeholder-aware engine as Word and Excel. */
@@ -39,9 +40,16 @@ export function reflowSmartArtPictures(
 	const pictureUrls = data.pictureUrls ?? {};
 	const pictureSizes = data.pictureSizes ?? {};
 	return preview.drawing.shapes.map((shape) => {
-		const view = resolveDiagramDrawingShape(shape, {
+		const view: PptxSmartArtDrawingShape = resolveDiagramDrawingShape(shape, {
 			resolveColor: (color) => resolveDrawingColor(color, { scheme: schemeColor }),
 		});
+		const link = connectorLink(shape);
+		if (link) {
+			view.id = `sa-conn-${link.nodeId}`;
+			view.connector = link;
+			view.shapeType = 'custom';
+			Object.assign(view, connectorGeometry(shape));
+		}
 		// A generated layout carries its caption on the flat `text` summary, not on a cached
 		// `dsp:txBody`, so the resolved view has no text until it is copied over.
 		if (view.text === undefined && shape.text?.text) {

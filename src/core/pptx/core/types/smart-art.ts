@@ -104,6 +104,11 @@ export interface PptxSmartArtDrawingShape extends DiagramShapeView, PptxCustomPa
 	/** Standard rich-text segments projected from the associated SmartArt node. */
 	textSegments?: TextSegment[] | undefined;
 	/**
+	 * A line the layout engine drew: the node it leads to and the layout node that draws it. Not
+	 * known for the lines of a drawing PowerPoint cached.
+	 */
+	connector?: { nodeId: string; role: string } | undefined;
+	/**
 	 * 3D scene (camera/light rig/backdrop) from `dsp:spPr/a:scene3d`, when this
 	 * cached shape carries its own per-shape camera. Bevel quick styles
 	 * (Polished, Inset, Cartoon, Powder) cache one per shape (always

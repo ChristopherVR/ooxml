@@ -66,6 +66,7 @@ import {
 	buildGeneratedDiagramCache,
 	withDiagramDrawingRelationship,
 } from '../../../../diagram/write/cache';
+import { withConnectorPresentations } from '../../../../diagram/write/connector-presentation';
 import { writeDiagramDirection } from '../../../../diagram/write/direction';
 import {
 	withDiagramPictureSources,
@@ -296,14 +297,25 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					const presentationIds = presentationIdsFromPoints(mergedPoints, (key) =>
 						this.compatibilityService.getXmlLocalName(key),
 					);
+					const lines = drawingShapes.flatMap(({ connector, styleLabel }) =>
+						connector ? [{ ...connector, styleLabel }] : [],
+					);
+					const bound = withConnectorPresentations(
+						(await this.zip.file(dataPartPath)?.async('string')) ?? dataXml,
+						lines,
+						this.saveModelId,
+					);
+					const lineIds = bound.ids[Symbol.iterator]();
 					const drawingXml = buildFabricatedDrawingXml(
 						drawingShapes,
 						smartArtData.nodes,
 						presentationIds,
 						(style) => this.createRunPropertiesFromTextStyle(style),
+						(shape) => (shape.connector && lineIds.next().value) || '',
 					);
 					const drawingPath = drawingTarget && this.resolveImagePath(slidePath, drawingTarget);
 					if (drawingPath && drawingXml && (await this.isDiagramPart(drawingPath, 'drawing'))) {
+						if (lines.length > 0) this.zip.file(dataPartPath, bound.dataXml);
 						const pictureSource = smartArtData.pictureLayoutSource;
 						const savedData = await this.zip.file(dataPartPath)?.async('string');
 						const pictureCache =

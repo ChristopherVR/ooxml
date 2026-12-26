@@ -260,6 +260,41 @@ describe('projectDrawingShapes', () => {
 		expect(picture.kind).toBe('image');
 	});
 
+	it('draws a shape with its own path along that path, not as a box', () => {
+		const [line] = projectDrawingShapes(
+			ID,
+			[
+				shape({
+					id: 'c',
+					x: 0,
+					y: 0,
+					width: 40,
+					height: 20,
+					shapeType: 'custom',
+					fillNone: true,
+					strokeColor: '#0e4b66',
+					strokeWidth: 1,
+					customGeometryPaths: [
+						{
+							width: 40,
+							height: 20,
+							fillMode: 'none',
+							segments: [
+								{ type: 'moveTo', pt: { x: 0, y: 0 } },
+								{ type: 'lineTo', pt: { x: 40, y: 20 } },
+							],
+						},
+					],
+				}),
+			],
+			VB,
+			DEFAULT_PALETTE,
+			'flat',
+		);
+		expect(line).toMatchObject({ kind: 'path', open: true, fill: 'none', stroke: '#0e4b66' });
+		expect(line.pathData?.match(/[A-Z]/gu)).toEqual(['M', 'L']);
+	});
+
 	it('resolves a gradient fill to a paint server the binding can emit', () => {
 		const [linear, radial] = projectDrawingShapes(
 			ID,

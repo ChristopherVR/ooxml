@@ -33,6 +33,7 @@ import type {
 	ShapePptxElement,
 } from '../../types';
 import {
+	smartArtElementConnector,
 	smartArtElementStyleLabel,
 	smartArtElementTextFrame,
 } from '../../utils/smartart-element-style-label';
@@ -81,8 +82,10 @@ function resolveShapeModelId(
 	index: number,
 	nodes: PptxSmartArtNode[],
 	presentationGuidByNodeId: Map<string, string>,
-	allocateModelId?: () => string,
+	allocateModelId?: (shape: PptxSmartArtDrawingShape) => string,
 ): string {
+	// A line presents a transition, never the node it leads to.
+	if (shape.connector) return allocateModelId?.(shape) ?? '';
 	for (const presentationId of presentationGuidByNodeId.values()) {
 		if (shape.id === presentationId) {
 			return presentationId;
@@ -110,7 +113,7 @@ function resolveShapeModelId(
 	}
 	// A shape of no node (a process or cycle arrow between two nodes) gets a presentation point
 	// of its own, so it is drawn rather than dropped.
-	return allocateModelId?.() ?? '';
+	return allocateModelId?.(shape) ?? '';
 }
 
 function textTransformXml(shape: PptxSmartArtDrawingShape): string {
@@ -209,7 +212,7 @@ function shapeXml(
 	nodes: PptxSmartArtNode[],
 	presentationGuidByNodeId: Map<string, string>,
 	writeRun?: SmartArtRunWriter,
-	allocateModelId?: () => string,
+	allocateModelId?: (shape: PptxSmartArtDrawingShape) => string,
 ): string {
 	const modelId = resolveShapeModelId(
 		shape,
@@ -224,7 +227,7 @@ function shapeXml(
 	return (
 		`<dsp:sp modelId="${modelId}">` +
 		`<dsp:nvSpPr><dsp:cNvPr id="0" name=""/><dsp:cNvSpPr/></dsp:nvSpPr>` +
-		`${shapePropsXml(shape)}${styleXml(index)}${drawingTextBodyXml(shape, writeRun)}${textTransformXml(shape)}</dsp:sp>`
+		`${shapePropsXml(shape)}${styleXml(index)}${shape.connector ? '' : drawingTextBodyXml(shape, writeRun) + textTransformXml(shape)}</dsp:sp>`
 	);
 }
 
@@ -241,17 +244,26 @@ export function buildFabricatedDrawingXml(
 	writeRun?: SmartArtRunWriter,
 	/**
 	 * Gives a shape that belongs to no node its presentation point id (in shape order); the
-	 * caller writes those points (`transitionPresentationGuids`). Without it such a shape is left
-	 * out of the drawing.
+	 * caller writes those points (`transitionPresentationGuids`, `withConnectorPresentations`).
+	 * Without it, or without an id from it, such a shape is left out of the drawing.
 	 */
-	allocateModelId?: () => string,
+	allocateModelId?: (shape: PptxSmartArtDrawingShape) => string,
 ): string | undefined {
 	if (!shapes || shapes.length === 0) {
 		return undefined;
 	}
+	// Shapes pair with nodes by position where nothing else does; lines take no part in it.
+	let position = 0;
 	const body = shapes
-		.map((shape, index) =>
-			shapeXml(shape, index, nodes, presentationGuidByNodeId, writeRun, allocateModelId),
+		.map((shape) =>
+			shapeXml(
+				shape,
+				shape.connector ? position : position++,
+				nodes,
+				presentationGuidByNodeId,
+				writeRun,
+				allocateModelId,
+			),
 		)
 		.join('');
 	if (!body) {
@@ -271,7 +283,7 @@ export function buildFabricatedDrawingXml(
  * by running the decompose/layout algorithms; the same algorithm output is
  * cached here so PowerPoint reopens the diagram with matching per-node geometry
  * instead of recomputing the simplified fabricated layout. Non-shape elements
- * (connectors) are skipped: they are reconstructed by PowerPoint's own layout.
+ * are skipped; the lines a layout definition routes are shapes with a path.
  */
 function withStyleLabel(element: PptxElement): { styleLabel?: string } {
 	const styleLabel = smartArtElementStyleLabel(element);
@@ -291,6 +303,7 @@ export function smartArtElementsToDrawingShapes(
 		}
 		const shape = el as ShapePptxElement;
 		const textFrame = smartArtElementTextFrame(el);
+		const connector = smartArtElementConnector(el);
 		shapes.push({
 			id: shape.id,
 			shapeType: shape.shapeType ?? 'rect',
@@ -355,6 +368,7 @@ export function smartArtElementsToDrawingShapes(
 			...(shape.shapeStyle?.shape3d ? { shape3d: shape.shapeStyle.shape3d } : {}),
 			...(shape.textStyle?.text3d ? { text3d: shape.textStyle.text3d } : {}),
 			...withStyleLabel(el),
+			...(connector ? { connector } : {}),
 		});
 	}
 	return shapes.map((shape, index) =>

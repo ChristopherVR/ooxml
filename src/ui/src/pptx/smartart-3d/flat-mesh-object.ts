@@ -53,12 +53,12 @@ function buildFlatFill(
 	return new three.Mesh(geometry, material);
 }
 
-/** Build the stroke outline (and hole outlines) as line loops. */
+/** Build the stroke outline (and hole outlines) as line loops; an open outline as a plain line. */
 export function buildStrokeLines(
 	three: ThreeModule,
 	mesh: SmartArt3DMesh,
 	disposables: Disposable[],
-): THREE.LineLoop[] {
+): THREE.Line[] {
 	if (mesh.strokeWidth <= 0 || mesh.stroke === 'transparent') {
 		return [];
 	}
@@ -70,7 +70,7 @@ export function buildStrokeLines(
 			loop.map((p) => new three.Vector3(p.x, p.y, STROKE_Z_LIFT)),
 		);
 		disposables.push(geometry);
-		return new three.LineLoop(geometry, material);
+		return mesh.open ? new three.Line(geometry, material) : new three.LineLoop(geometry, material);
 	});
 }
 

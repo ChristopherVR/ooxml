@@ -241,11 +241,14 @@ export function resolveDiagramDrawingShape(
 /**
  * Whether a view keeps a drawable frame: a frame that rounds to zero width or height in the output
  * unit is a stale producer extent (or a hairline below half a pixel), except for `line` geometry,
- * whose rails and stems are cached with a zero height or width by design. The pptx reader applies
+ * whose rails and stems are cached with a zero height or width by design, and a custom path that is
+ * only level or upright (the straight connectors of Radial Cluster). The pptx reader applies
  * the same rule to its pixel frames.
  */
 export const isDrawableDiagramShapeView = (view: DiagramShapeView): boolean =>
-	view.shapeType === 'line' || (view.width > 0 && view.height > 0);
+	view.shapeType === 'line' ||
+	(view.shapeType === 'custom' && view.width + view.height > 0) ||
+	(view.width > 0 && view.height > 0);
 
 /**
  * Reads a drawing part straight into laid-out views: the DOM reader (`parseDiagramDrawing`) with

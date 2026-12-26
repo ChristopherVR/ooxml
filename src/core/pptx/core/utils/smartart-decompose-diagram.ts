@@ -31,11 +31,14 @@ import type { PptxElement, PptxSmartArtData, PptxSmartArtNode } from '../types';
 import type { DrawingBounds } from './smartart-decompose-dispatch';
 import { ENGINE_FIRST_LAYOUT_IDS } from '../../../diagram/engine/engine-first-allowlist';
 import { runEngineLayout } from '../../../diagram/engine/engine-to-result';
+import { connectorLineElements } from './smartart-connector-lines';
 import { interpretedLayoutToElements } from './smartart-interpreter-drawing-bridge';
 import { interpretSmartArtLayout } from './smartart-layout-interpreter';
 import { readableItems } from './smartart-readable-items';
 import { flattenNodes } from '../../../diagram/layout/smartart-layout-style-helpers';
 import type { SmartArtLayoutResult } from '../../../diagram/layout/smartart-layout-types';
+
+const DEFAULT_LINE_COLOR = '#4472C4';
 
 function tryLegacy(
 	smartArtData: PptxSmartArtData & {
@@ -111,14 +114,23 @@ export function computeDiagramMlElements(
 			? tryLegacy(withDef, nodes, containerBounds, palette)
 			: tryEngine(smartArtData, nodes, containerBounds, palette);
 	const convert = (result: SmartArtLayoutResult | undefined): PptxElement[] | undefined =>
-		result &&
-		interpretedLayoutToElements(
-			result,
-			nodes,
-			containerBounds,
-			smartArtData.presLayoutVars?.bulletEnabled,
-			smartArtData.connections,
-		);
+		result && [
+			// Behind the shapes they join, as PowerPoint draws them.
+			...connectorLineElements(
+				result,
+				smartArtData,
+				nodes,
+				containerBounds,
+				palette[0] ?? DEFAULT_LINE_COLOR,
+			),
+			...interpretedLayoutToElements(
+				result,
+				nodes,
+				containerBounds,
+				smartArtData.presLayoutVars?.bulletEnabled,
+				smartArtData.connections,
+			),
+		];
 	const preferred = convert(first);
 	const seen = preferred && readableItems(preferred, nodes, containerBounds);
 	if (seen?.lost === 0) return preferred;

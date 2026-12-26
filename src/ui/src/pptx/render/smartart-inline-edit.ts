@@ -14,6 +14,7 @@
  * @module smartart-inline-edit
  */
 
+import { isSmartArtConnectorLine } from 'ooxml-core/pptx';
 import type { PptxSmartArtData, PptxSmartArtDrawingShape, PptxSmartArtNode } from 'ooxml-core/pptx';
 
 /** Offer each fill choice once, even when the diagram cycles a single colour across its nodes. */
@@ -94,6 +95,11 @@ export function resolveDrawingShapeNodeId(
 		return undefined;
 	}
 
+	// A line leads to an item; it is not one.
+	if (isSmartArtConnectorLine(shape)) {
+		return undefined;
+	}
+
 	// 1. Reflow shapes embed the node id as the id suffix.
 	if (shape.id.startsWith('reflow-')) {
 		const match = nodes.find((n) => shape.id.endsWith(`-${n.id}`));
@@ -102,9 +108,10 @@ export function resolveDrawingShapeNodeId(
 		}
 	}
 
-	// 2. 1:1 positional mapping when counts align.
-	if (shapes.length === nodes.length) {
-		return nodes[shapeIndex]?.id;
+	// 2. 1:1 positional mapping when counts align, lines aside.
+	const isItem = (entry: PptxSmartArtDrawingShape): boolean => !isSmartArtConnectorLine(entry);
+	if (shapes.filter(isItem).length === nodes.length) {
+		return nodes[shapes.slice(0, shapeIndex).filter(isItem).length]?.id;
 	}
 
 	// 3. Unique non-empty text match.

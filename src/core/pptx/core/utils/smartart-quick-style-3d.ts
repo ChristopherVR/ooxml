@@ -135,6 +135,8 @@ export function applySmartArtQuickStyle3d(
 		labelsByName.get(PRIMARY_STYLE_LABEL) ??
 		labelsByName.get(nodeLabels.values().next().value ?? '');
 	return shapes.map((shape) => {
+		// A line has no face to bevel or extrude.
+		if (shape.connector) return shape;
 		// The layout engine's own label for the shape wins: it is exact even
 		// for a shape that presents no node (a transition arrow, a background)
 		// or a second shape of one node (Basic Pyramid's `revTx` text box).

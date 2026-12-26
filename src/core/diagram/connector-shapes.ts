@@ -5,6 +5,8 @@ import type { ConnectorLine } from './engine/connector-lines';
 import type { DiagramColorStyleLabel, DiagramDrawingShape, DiagramStyleLabel } from './types';
 
 const EMU_PER_POINT = 12700;
+/** The box a level or upright line gets across its direction: Office gives it 0.1 inch, not zero. */
+const LINE_BOX_EMU = 91440;
 
 export function diagramConnectorShapes(
 	lines: readonly ConnectorLine[],
@@ -19,10 +21,13 @@ export function diagramConnectorShapes(
 		}));
 		const xs = points.map(({ x }) => x);
 		const ys = points.map(({ y }) => y);
-		const x = Math.min(...xs);
-		const y = Math.min(...ys);
-		const width = Math.max(...xs) - x;
-		const height = Math.max(...ys) - y;
+		const across = (values: readonly number[]) => {
+			const start = Math.min(...values);
+			const size = Math.max(...values) - start;
+			return size > 0 ? { start, size } : { start: start - LINE_BOX_EMU / 2, size: LINE_BOX_EMU };
+		};
+		const { start: x, size: width } = across(xs);
+		const { start: y, size: height } = across(ys);
 		const style = styles?.find(({ name }) => name === line.styleLabel);
 		const shape: DiagramDrawingShape = {
 			modelId: `preview-connector-${index}`,
@@ -46,6 +51,12 @@ export function diagramConnectorShapes(
 				fill: { kind: 'solid', color: { kind: 'scheme', value: 'accent1', transforms: [] } },
 			},
 			...(style ? { style } : {}),
+			...(line.styleLabel ? { sourceStyleLabel: line.styleLabel } : {}),
+			sourceLayoutRole: line.role,
+			connector: {
+				transitionId: line.transitionId,
+				...(line.nodeId ? { nodeId: line.nodeId } : {}),
+			},
 			has3d: false,
 		};
 		applyDiagramRoleColors(

@@ -3,6 +3,18 @@ import { NS, children, first, type XmlElement } from '../../xml/index';
 
 const PRESENTATION_GUID = /^\{[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}\}$/u;
 
+interface PresentedShape {
+	modelId: string;
+	sourceNodeId?: string;
+	sourceLayoutRole?: string;
+	connector?: { transitionId: string };
+}
+
+/** The data point a generated shape presents: its node, or the transition a connector line draws. */
+export const presentedPointId = (
+	shape: Pick<PresentedShape, 'sourceNodeId' | 'connector'>,
+): string | undefined => shape.sourceNodeId ?? shape.connector?.transitionId;
+
 /**
  * The presentation points Office laid out (or another producer wrote), keyed by the content node
  * they present and their layout role: a regenerated shape for the same node and role takes the
@@ -12,7 +24,7 @@ const PRESENTATION_GUID = /^\{[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{1
 export function sourcePresentationIds(
 	points: XmlElement,
 	generated: ReadonlySet<string | null>,
-	shapes: readonly { modelId: string; sourceNodeId?: string; sourceLayoutRole?: string }[],
+	shapes: readonly PresentedShape[],
 ): Map<string, string> {
 	const byRole = new Map<string, string[]>();
 	for (const point of children(points, 'pt', NS.dgm)) {
@@ -27,8 +39,9 @@ export function sourcePresentationIds(
 	}
 	const ids = new Map<string, string>();
 	for (const shape of shapes) {
-		if (!shape.sourceNodeId || !shape.sourceLayoutRole) continue;
-		const id = byRole.get(`${shape.sourceNodeId}|${shape.sourceLayoutRole}`)?.shift();
+		const presented = presentedPointId(shape);
+		if (!presented || !shape.sourceLayoutRole) continue;
+		const id = byRole.get(`${presented}|${shape.sourceLayoutRole}`)?.shift();
 		if (id) ids.set(shape.modelId, id);
 	}
 	return ids;

@@ -24,6 +24,9 @@ export interface ConnectorLine {
 	styleLabel?: string;
 	/** The data point the line leads to. */
 	nodeId?: string;
+	/** The transition point the line presents, and the layout node that presents it. */
+	transitionId: string;
+	role: string;
 }
 
 export interface ConnectorLines {
@@ -197,7 +200,13 @@ function connectorLine(node: EngineNode): ConnectorLine | undefined {
 	}
 	const styleLabel = engineStyleLabel(node);
 	const nodeId = connectorEnds(node).dst?.point.source?.id;
-	return { points, ...(styleLabel ? { styleLabel } : {}), ...(nodeId ? { nodeId } : {}) };
+	return {
+		points,
+		transitionId: node.point.id,
+		role: node.name,
+		...(styleLabel ? { styleLabel } : {}),
+		...(nodeId ? { nodeId } : {}),
+	};
 }
 
 /** Every drawn 1-D connector of a laid-out tree. */

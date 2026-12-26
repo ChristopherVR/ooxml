@@ -66,6 +66,27 @@ describe('resolveRevealedDrawingShapes', () => {
 		expect(result.map((s) => s.id)).toStrictEqual(['s1', 'bg']);
 	});
 
+	it('shows a connector line together with the node it leads to', () => {
+		const line = (id: string, nodeId: string): PptxSmartArtDrawingShape => ({
+			...shape(id, ''),
+			connector: { nodeId, role: 'Name10' },
+		});
+		const drawn = [line('l2', 'n2'), line('l3', 'n3'), ...shapes];
+		const build = { kind: 'diagram' as const, mode: 'byOne' as const, progress: 0.7 };
+		expect(resolveRevealedDrawingShapes(drawn, nodes, { build }).map((s) => s.id)).toStrictEqual([
+			'l2',
+			's1',
+			's2',
+		]);
+		const diagramReveal = {
+			mode: 'byOne' as const,
+			descriptor: { background: true, nodeIds: new Set(['n1', 'n3']) },
+		};
+		expect(
+			resolveRevealedDrawingShapes(drawn, nodes, { build, diagramReveal }).map((s) => s.id),
+		).toStrictEqual(['l3', 's1', 's3']);
+	});
+
 	it('returns an empty array when there are no shapes', () => {
 		expect(resolveRevealedDrawingShapes([], nodes, undefined)).toStrictEqual([]);
 	});

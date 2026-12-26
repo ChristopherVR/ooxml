@@ -58,7 +58,11 @@ export {
 } from '../../../geometry/preset-text-rect-table';
 export type { PresetTextRectDefinition } from '../../../geometry/preset-text-rect-types';
 
-export { customGeometryPathsToSvgSubpaths, type CustomGeometrySubpathSvg } from './custom-geometry';
+export {
+	customGeometryPathsInPixels,
+	customGeometryPathsToSvgSubpaths,
+	type CustomGeometrySubpathSvg,
+} from './custom-geometry';
 
 export {
 	resolveCustomGeometryGuideContext,

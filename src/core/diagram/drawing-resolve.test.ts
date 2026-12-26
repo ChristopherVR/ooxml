@@ -67,4 +67,13 @@ describe('readDiagramDrawingShapes', () => {
 			['box', true],
 		]);
 	});
+
+	it('keeps a level connector path, whose frame has no height', () => {
+		const path = (id: string, cx: number) =>
+			`<dsp:sp modelId="${id}"><dsp:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="0"/></a:xfrm><a:custGeom><a:pathLst><a:path w="${cx}"><a:moveTo><a:pt x="0" y="0"/></a:moveTo><a:lnTo><a:pt x="${cx}" y="0"/></a:lnTo></a:path></a:pathLst></a:custGeom><a:noFill/></dsp:spPr></dsp:sp>`;
+		const { shapes } = readDiagramDrawingShapes(drawing(path('level', 95250) + path('dot', 0)), {
+			resolveColor: themeColorResolver(theme),
+		});
+		expect(shapes.map(({ id }) => id)).toEqual(['level']);
+	});
 });

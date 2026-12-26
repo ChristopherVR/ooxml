@@ -40,8 +40,8 @@ export interface DiagramPreviewInput extends ApproximateDiagramInput {
 	scheme?: Readonly<Record<string, string>> | undefined;
 	minorFont?: string | undefined;
 	/**
-	 * Draw the bent lines of a hierarchy, for a view that only paints. Without it they are reported
-	 * as missing, so a drawing that is saved never holds a line Office did not place.
+	 * Draw the connector lines whose route the layout definition gives (the default). `false` leaves
+	 * them out and reports them as missing.
 	 */
 	connectorLines?: boolean | undefined;
 }
@@ -184,7 +184,7 @@ export function previewDiagramLayout(input: DiagramPreviewInput): DiagramPreview
 				);
 			// A dragged or resized shape has left the place its line was routed to.
 			const routed =
-				input.connectorLines && !data.nodes.some((node) => node.customLayout)
+				input.connectorLines !== false && !data.nodes.some((node) => node.customLayout)
 					? result.connectorLines
 					: undefined;
 			if (

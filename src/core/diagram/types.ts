@@ -248,6 +248,8 @@ export interface DiagramDrawingShape {
 	/** Semantic association carried only by a generated layout, not by source cached parts. */
 	sourceNodeId?: string;
 	sourceStyleLabel?: string;
+	/** A generated connector line: the transition it presents and the data node it leads to. */
+	connector?: { transitionId: string; nodeId?: string };
 	foldedNodeIds?: string[];
 	/** `dsp:sp/@modelId`: the presentation point this shape was laid out from. */
 	modelId: string;
