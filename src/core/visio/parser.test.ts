@@ -309,7 +309,7 @@ describe('VSDX scene parsing', () => {
 		expect(capped.diagnostics).toHaveLength(1);
 		expect(capped.diagnostics[0]!.code).toBe('diagnostics-truncated');
 	});
-	it('derives an un-routed connector from cached endpoints when XForm is absent', async () => {
+	it('places a connector by its cached endpoints when XForm is absent', async () => {
 		const line = shape(
 			'1',
 			cell('BeginX', 2) + cell('BeginY', 3) + cell('EndX', 5) + cell('EndY', 7),
@@ -320,7 +320,8 @@ describe('VSDX scene parsing', () => {
 		const item = document.pages[0]!.shapes[0]!;
 		expect(item.width).toBe(5);
 		expect(item.height).toBe(0);
-		expect(item.geometry[0]!.path).toBe('M 0 0 L 5 0');
+		// Visio draws no line for a shape without geometry.
+		expect(item.geometry).toEqual([]);
 		expect(item.transform[4]).toBeCloseTo(2);
 		expect(item.transform[5]).toBeCloseTo(3);
 		expect(item.transform[0]).toBeCloseTo(0.6);

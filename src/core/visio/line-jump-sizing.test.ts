@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import evidence from './__fixtures__/native-line-jump-sizing.json';
 import { parseVsdx } from './parser';
 import { visioLineJumpPaths } from './line-jumps';
-import { cell, fixture, shape } from './test-fixtures';
+import { cell, fixture, shape, straightLine } from './test-fixtures';
 import { copySnapshotScene } from './ui/snapshot-scene';
 import { editVsdx } from './edit';
 
@@ -29,7 +29,8 @@ describe('native Visio line jump sizing', () => {
 						cell('EndX', x2) +
 						cell('EndY', y2) +
 						cell('LineWeight', Number(weight) / 72) +
-						cell('ShapeRouteStyle', 16),
+						cell('ShapeRouteStyle', 16) +
+						straightLine(Math.hypot(x2 - x1, y2 - y1)),
 				);
 			const model = await parseVsdx(
 				await fixture({
