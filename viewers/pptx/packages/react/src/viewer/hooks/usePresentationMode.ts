@@ -7,6 +7,7 @@ import {
 	morphOptionToMode,
 	moveZoomExcursion,
 	presentationEntrySlideIndex,
+	presenterKeyPatch,
 	resolveAutoAdvanceDelayMs,
 	slideWithTemplateElements,
 } from 'ooxml-ui/pptx';
@@ -434,6 +435,15 @@ export function usePresentationMode(input: UsePresentationModeInput): UsePresent
 		slideCount: slides.length,
 		showSlideIndexes: visibleSlideIndexes,
 		onSetMode,
+		onPresenterKey: (key) => {
+			const patch = presenterMode
+				? presenterKeyPatch(key, presenterConsole.snapshot, presentationSlideIndex)
+				: undefined;
+			if (patch) {
+				presenterConsole.updateSnapshot(patch);
+			}
+			return patch !== undefined;
+		},
 		onSetPointerTool,
 		onEraseAnnotations,
 		onToggleInkMarkup,

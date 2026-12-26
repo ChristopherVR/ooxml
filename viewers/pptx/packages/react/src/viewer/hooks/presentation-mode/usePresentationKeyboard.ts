@@ -1,4 +1,4 @@
-import type { PresentationPointerTool } from 'ooxml-ui/pptx';
+import type { PresentationKeyAction, PresentationPointerTool } from 'ooxml-ui/pptx';
 import {
 	createPresentationKeyBuffer,
 	firstShowSlideIndex,
@@ -32,6 +32,8 @@ export interface UsePresentationKeyboardInput {
 	 */
 	showSlideIndexes: number[];
 	onSetMode: (mode: ViewerMode) => void;
+	/** In Presenter View: applies a key that acts on what it has itself. True when it did. */
+	onPresenterKey?: (key: PresentationKeyAction) => boolean;
 	/** Select a pointer tool (Ctrl+L / Ctrl+P / Ctrl+A / Ctrl+E). */
 	onSetPointerTool?: (tool: PresentationPointerTool | 'arrow') => void;
 	/** Erase this slide's ink annotations (E). */
@@ -72,6 +74,7 @@ export function usePresentationKeyboard(input: UsePresentationKeyboardInput): vo
 		slideCount,
 		showSlideIndexes,
 		onSetMode,
+		onPresenterKey,
 		onSetPointerTool,
 		onEraseAnnotations,
 		onToggleInkMarkup,
@@ -105,6 +108,9 @@ export function usePresentationKeyboard(input: UsePresentationKeyboardInput): vo
 			}
 
 			event.preventDefault();
+			if (onPresenterKey?.(mapped)) {
+				return;
+			}
 
 			switch (mapped.action) {
 				case 'end':
@@ -200,6 +206,7 @@ export function usePresentationKeyboard(input: UsePresentationKeyboardInput): vo
 		slideCount,
 		showSlideIndexes,
 		onSetMode,
+		onPresenterKey,
 		onSetPointerTool,
 		onEraseAnnotations,
 		onToggleInkMarkup,

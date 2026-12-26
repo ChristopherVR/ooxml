@@ -18,6 +18,7 @@ import {
 	mayLeaveSlideShow,
 	PRESENT_TOOLBAR_METRICS,
 	PRESENTATION_HIT_TEST_CSS,
+	presenterKeyPatch,
 	shouldConfirmExternalHyperlink,
 	shouldLoopContinuously,
 	slideShowChrome,
@@ -716,6 +717,15 @@ usePresentationKeyboard({
 	lastSlideIndex: () => showOrder.last(props.slides.length - 1),
 	requestClose: close,
 	setPresentationTool: annotations.selectPresentationTool,
+	presenterKey: (key) => {
+		const patch = presenterMode.value
+			? presenterKeyPatch(key, presenterSession.snapshot.value, nav.currentIndex.value)
+			: undefined;
+		if (patch) {
+			presenterSession.updateSnapshot(patch);
+		}
+		return patch !== undefined;
+	},
 	clearAnnotations: annotations.clearAnnotations,
 	inkMarkupVisible,
 	toggleSubtitles: toggleCaptions,
@@ -936,9 +946,10 @@ useTouchGestures({
 			     again after an idle delay: see `useToolbarAutoHide`. A touch-only
 			     device never dispatches `mousemove`, so this bar simply never
 			     appears there, which matters because it visually and physically
-			     overlaps `PresentationTouchControls`' fixed prev/next buttons. -->
+			     overlaps `PresentationTouchControls`' fixed prev/next buttons.
+			     Not over the presenter console, which has the same commands. -->
 			<div
-				v-if="showChrome.toolbar"
+				v-if="showChrome.toolbar && !presenterMode"
 				class="pptx-vue-presentation-toolbar-slot"
 				:class="{ 'is-visible': toolbarVisible }"
 				:style="toolbarSlotStyle"

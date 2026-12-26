@@ -2057,7 +2057,10 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		// keymap reached it.
 		if (!this.store.get().presenting) {
 			void this.enterPresentation();
+			return;
 		}
+		// The control of the show that opened it goes away; the keys need the focus in the viewer.
+		this.lifecycle.chrome.root.focus();
 	}
 
 	/**

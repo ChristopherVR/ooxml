@@ -124,12 +124,12 @@ export class ViewerCustomShowsService {
 	 * author took out of the show on screen first.
 	 */
 	showEntryIndex(authoredRange?: AuthoredSlideRange | null): number {
-		const showIndexes = resolveShowSlideIndexes(
-			this.liveSlides(),
-			this.activeCustomShow(),
-			authoredRange,
-		);
-		return presentationEntrySlideIndex(this.activeSlideIndex(), showIndexes);
+		return presentationEntrySlideIndex(this.activeSlideIndex(), this.showIndexes(authoredRange));
+	}
+
+	/** The slides of the show, in its order: the active custom show and the deck's own range. */
+	showIndexes(authoredRange?: AuthoredSlideRange | null): readonly number[] {
+		return resolveShowSlideIndexes(this.liveSlides(), this.activeCustomShow(), authoredRange);
 	}
 
 	/**
@@ -140,12 +140,7 @@ export class ViewerCustomShowsService {
 	 * slide, even when the editor is parked somewhere else in (or outside) it.
 	 */
 	showFirstIndex(authoredRange?: AuthoredSlideRange | null): number {
-		const showIndexes = resolveShowSlideIndexes(
-			this.liveSlides(),
-			this.activeCustomShow(),
-			authoredRange,
-		);
-		return firstShowSlideIndex(showIndexes) ?? 0;
+		return firstShowSlideIndex(this.showIndexes(authoredRange)) ?? 0;
 	}
 
 	/**

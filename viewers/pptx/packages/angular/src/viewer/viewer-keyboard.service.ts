@@ -24,13 +24,11 @@
 import { inject, Injectable } from '@angular/core';
 import {
 	announceSlideObject,
-	createPresentationKeyBuffer,
 	cycleSelectableElement,
 	dispatchEditorKey,
 	editSlideObjectText,
 	EMPTY_RESOLVED_CUSTOMIZATION,
 	isFeatureEnabled,
-	mapPresentationKey,
 } from 'ooxml-ui/pptx';
 import type { EditorKeyHandlers } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
@@ -46,11 +44,6 @@ import { ViewerFindReplaceService } from './viewer-find-replace.service';
 import { ViewerFormatPainterService } from './viewer-format-painter.service';
 import { applyTextCommand, stepSelectionFontSize } from './viewer-keyboard-text-commands';
 import { ViewerPresentationModeService } from './viewer-presentation-mode.service';
-
-/** PowerPoint's `J` in a slide show. Presenter View replaces the show overlay that maps it. */
-function isCaptionsKey(event: KeyboardEvent): boolean {
-	return mapPresentationKey(event, createPresentationKeyBuffer()).action === 'toggleSubtitles';
-}
 
 /** Live host accessors the shortcut handler consults. */
 interface KeyboardHost {
@@ -106,9 +99,9 @@ export class ViewerKeyboardService {
 		if (this.crop?.handleKeyDown(event)) {
 			return;
 		}
-		if (this.presentationMode.presentingPresenter() && isCaptionsKey(event)) {
-			event.preventDefault();
-			this.presentationMode.toggleSubtitles();
+		// Presenter View takes the place of the show overlay, and no key is for the slides behind it.
+		if (this.presentationMode.presentingPresenter()) {
+			this.presentationMode.handlePresenterKey(event);
 			return;
 		}
 		const resolved = this.customization?.resolved() ?? EMPTY_RESOLVED_CUSTOMIZATION;

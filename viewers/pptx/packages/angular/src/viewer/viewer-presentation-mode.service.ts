@@ -21,6 +21,8 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import {
 	areCaptionsOn,
 	createPresentationRehearsalController,
+	nextShowSlideIndex,
+	previousShowSlideIndex,
 	toggleCaptions,
 } from 'ooxml-ui/pptx';
 import type { AuthoredSlideRange } from 'ooxml-ui/pptx';
@@ -29,6 +31,7 @@ import { controllerSignal } from './controller-signal';
 import { LoadContentService } from './load-content.service';
 import type { SlideAnnotationMap } from './presentation-annotations-helpers';
 import { endShowMediaCleanup } from './presentation-overlay-helpers';
+import { createPresenterViewKeys } from './presenter-view-keys';
 import { PresenterWindowService } from './presenter-window.service';
 import { ViewerCustomShowsService } from './viewer-custom-shows.service';
 import { injectResolvedCustomization } from './viewer-customization.service';
@@ -86,6 +89,23 @@ export class ViewerPresentationModeService {
 	readonly subtitlesVisible = computed(() =>
 		areCaptionsOn(this.loader.presentationProperties(), this.customization()),
 	);
+
+	/** The list of all slides in Presenter View (its button and Ctrl+S). */
+	readonly presenterSlidesOpen = signal(false);
+	/** The keys of the show while Presenter View is up. */
+	readonly handlePresenterKey = createPresenterViewKeys({
+		snapshot: () => this.presenterWindow.snapshot(),
+		update: (patch) => this.presenterWindow.updateSnapshot(patch),
+		slideCount: () => this.requireHost().slideCount(),
+		activeSlideIndex: () => this.requireHost().activeSlideIndex(),
+		move: (direction) => this.movePresenter(direction),
+		showIndexes: () => this.customShowsCtl.showIndexes(this.requireHost().authoredRange()),
+		goTo: (index) => this.requireHost().setActiveSlideIndex(index),
+		slideListOpen: () => this.presenterSlidesOpen(),
+		setSlideListOpen: (isOpen) => this.presenterSlidesOpen.set(isOpen),
+		toggleSubtitles: () => this.toggleSubtitles(),
+		end: () => this.exitPresenter(),
+	});
 
 	private host: PresentationModeHost | null = null;
 
@@ -252,9 +272,23 @@ export class ViewerPresentationModeService {
 		this.presenting.set(false);
 	}
 
+	/** Presenter View's Next and Previous: the slide of the running show, never a hidden one. */
+	movePresenter(direction: 1 | -1): void {
+		const host = this.requireHost();
+		const step = direction > 0 ? nextShowSlideIndex : previousShowSlideIndex;
+		const index = step(
+			host.activeSlideIndex(),
+			this.customShowsCtl.showIndexes(host.authoredRange()),
+		);
+		if (index !== undefined) {
+			host.setActiveSlideIndex(index);
+		}
+	}
+
 	/** Close the presenter view (and any audience overlay/window it opened). */
 	exitPresenter(): void {
 		this.presentingPresenter.set(false);
+		this.presenterSlidesOpen.set(false);
 		this.presenting.set(false);
 		this.presenterWindow.closeAudienceWindow();
 		// Leaving the presenter console ends the whole show, and with it any

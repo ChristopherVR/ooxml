@@ -52,7 +52,7 @@ describe('presentationMode slide-show chrome by role', () => {
 		wrapper.unmount();
 	});
 
-	it('leaves the touch controls out while the presenter console is up (#1176)', () => {
+	it('leaves the toolbar and the touch controls out while the presenter console is up (#1176)', () => {
 		const wrapper = mount(PresentationMode, {
 			props: {
 				slides: [makeSlide('s1')],
@@ -65,6 +65,7 @@ describe('presentationMode slide-show chrome by role', () => {
 		});
 		expect(document.querySelector('[data-pptx-presenter-slide]')).not.toBeNull();
 		expect(wrapper.findComponent(PresentationTouchControls).exists()).toBeFalsy();
+		expect(document.querySelector('pptx-ui-present-toolbar')).toBeNull();
 		wrapper.unmount();
 	});
 

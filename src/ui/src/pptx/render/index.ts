@@ -1384,6 +1384,7 @@ export * from './presenter-show-lifecycle';
 // binding invents its own bindings.
 export * from './anchored-popup-position';
 export * from './presentation-keymap';
+export * from './presenter-view-keys';
 // PowerPoint's Reading View: the deck at full window size with the editor
 // chrome reduced to a nav bar, deliberately NOT the fullscreen slide show.
 export * from './reading-view';

@@ -83,7 +83,7 @@ interface Harness {
 	goNext: ReturnType<typeof vi.fn>;
 	presentFromBeginning: ReturnType<typeof vi.fn>;
 	present: ReturnType<typeof vi.fn>;
-	toggleSubtitles: ReturnType<typeof vi.fn>;
+	handlePresenterKey: ReturnType<typeof vi.fn>;
 	press: (
 		key: string,
 		modifiers?: Partial<KeyboardEventInit>,
@@ -131,7 +131,7 @@ function harness(
 	const goNext = vi.fn();
 	const presentFromBeginning = vi.fn();
 	const present = vi.fn();
-	const toggleSubtitles = vi.fn();
+	const handlePresenterKey = vi.fn();
 
 	const injector = Injector.create({
 		providers: [
@@ -166,7 +166,7 @@ function harness(
 				useValue: {
 					presentFromBeginning,
 					present,
-					toggleSubtitles,
+					handlePresenterKey,
 					presentingPresenter: signal(options.presenterView ?? false),
 				} as unknown as ViewerPresentationModeService,
 			},
@@ -203,7 +203,7 @@ function harness(
 		goNext,
 		presentFromBeginning,
 		present,
-		toggleSubtitles,
+		handlePresenterKey,
 		press(key, modifiers = {}, target) {
 			const event = new KeyboardEvent('keydown', { key, cancelable: true, ...modifiers });
 			if (target) Object.defineProperty(event, 'target', { value: target });
@@ -619,18 +619,18 @@ describe('viewerKeyboardService: shared dispatch', () => {
 	});
 });
 
-describe('live captions key', () => {
-	it('toggles them in Presenter View, which has no show overlay to map it', () => {
-		const { press, toggleSubtitles } = harness({ presenterView: true, presenting: true });
-		expect(press('j').defaultPrevented).toBeTruthy();
-		expect(toggleSubtitles).toHaveBeenCalledOnce();
-		press('j', { ctrlKey: true });
-		expect(toggleSubtitles).toHaveBeenCalledOnce();
+describe('the keys of Presenter View', () => {
+	it('go to the show, and none to the slides behind it', () => {
+		const { press, handlePresenterKey, editor } = harness({ presenterView: true });
+		press('b');
+		press('Delete');
+		expect(handlePresenterKey).toHaveBeenCalledTimes(2);
+		expect(editor.deleteSelected).not.toHaveBeenCalled();
 	});
 
-	it('leaves the key alone while editing', () => {
-		const { press, toggleSubtitles } = harness();
-		press('j');
-		expect(toggleSubtitles).not.toHaveBeenCalled();
+	it("are not the show's while editing", () => {
+		const { press, handlePresenterKey } = harness();
+		press('b');
+		expect(handlePresenterKey).not.toHaveBeenCalled();
 	});
 });

@@ -11,6 +11,7 @@ import {
 	ChangeDetectionStrategy,
 	Component,
 	CUSTOM_ELEMENTS_SCHEMA,
+	inject,
 	input,
 	output,
 	signal,
@@ -20,6 +21,7 @@ import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 
 import { PresenterConsoleStripComponent } from './presenter-console-strip.component';
 import { PresenterSlideNavigatorComponent } from './presenter-slide-navigator.component';
+import { ViewerPresentationModeService } from './viewer-presentation-mode.service';
 
 @Component({
 	selector: 'pptx-presenter-controls',
@@ -71,7 +73,9 @@ export class PresenterControlsComponent {
 	readonly swapDisplays = output<void>();
 	readonly end = output<void>();
 
-	protected readonly showSlides = signal(false);
+	/** Kept by the slide show where there is one: Ctrl+S opens the list and Escape closes it. */
+	protected readonly showSlides =
+		inject(ViewerPresentationModeService, { optional: true })?.presenterSlidesOpen ?? signal(false);
 
 	protected select(index: number): void {
 		this.navigate.emit(index);

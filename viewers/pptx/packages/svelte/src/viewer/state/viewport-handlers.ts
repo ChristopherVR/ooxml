@@ -1,4 +1,4 @@
-import type { PresentationPointerTool } from 'ooxml-ui/pptx';
+import type { PresentationKeyAction, PresentationPointerTool } from 'ooxml-ui/pptx';
 import {
 	acceptsPresentationInput,
 	createPresentationKeyBuffer,
@@ -26,6 +26,8 @@ export interface ViewportHandlersDeps {
 	presentation: PresentationController;
 	/** Presenter View is up: its show goes on after an audience window ended full screen. */
 	isPresenterView?(): boolean;
+	/** In Presenter View: applies a key that acts on what it has itself. True when it did. */
+	presenterKey?(key: PresentationKeyAction): boolean;
 	/** End the running show (Esc / `-`). */
 	onEndShow?(): void;
 	/** The full screen that a show needs did not come up. */
@@ -84,6 +86,9 @@ function handleShowKey(event: KeyboardEvent, deps: ViewportHandlersDeps): void {
 		return;
 	}
 	event.preventDefault();
+	if (deps.presenterKey?.(mapped)) {
+		return;
+	}
 
 	switch (mapped.action) {
 		case 'next':

@@ -120,6 +120,21 @@ describe('viewerPresentationModeService entry index (no custom show)', () => {
 	});
 });
 
+describe('viewerPresentationModeService in Presenter View', () => {
+	it('steps in the order of the show and ends with Escape', () => {
+		const { presentationMode, activeSlideIndex } = harness(0, { fromIndex: 1, toIndex: 2 });
+		presentationMode.presentPresenter();
+		presentationMode.movePresenter(1);
+		presentationMode.movePresenter(1);
+		presentationMode.movePresenter(1);
+		expect(activeSlideIndex()).toBe(2);
+		presentationMode.handlePresenterKey(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+		expect(activeSlideIndex()).toBe(1);
+		presentationMode.handlePresenterKey(new KeyboardEvent('keydown', { key: 'Escape' }));
+		expect(presentationMode.presentingPresenter()).toBe(false);
+	});
+});
+
 describe('viewerPresentationModeService presenter timer', () => {
 	afterEach(() => {
 		vi.useRealTimers();

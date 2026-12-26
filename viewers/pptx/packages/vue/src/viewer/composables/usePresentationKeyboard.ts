@@ -13,6 +13,7 @@ import {
 	mapPresentationKey,
 	mapPresentationWheel,
 } from 'ooxml-ui/pptx';
+import type { PresentationKeyAction } from 'ooxml-ui/pptx';
 import type { Ref } from 'vue';
 import { onBeforeUnmount, onMounted } from 'vue';
 
@@ -28,6 +29,8 @@ export interface UsePresentationKeyboardOptions {
 	lastSlideIndex: () => number;
 	/** Leave the show (may open the keep-annotations prompt first). */
 	requestClose: () => void;
+	/** In Presenter View: applies a key that acts on what it has itself. True when it did. */
+	presenterKey: (key: PresentationKeyAction) => boolean;
 	setPresentationTool: (tool: PresentationTool) => void;
 	clearAnnotations: () => void;
 	/** Ctrl+M: hide ink markup without discarding the strokes. */
@@ -59,6 +62,9 @@ export function usePresentationKeyboard(options: UsePresentationKeyboardOptions)
 			return;
 		}
 		event.preventDefault();
+		if (options.presenterKey(mapped)) {
+			return;
+		}
 
 		switch (mapped.action) {
 			case 'end':

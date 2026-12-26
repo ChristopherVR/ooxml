@@ -2,7 +2,8 @@
 /**
  * The presenter console in use, run identically against every framework demo: its timer counts and
  * obeys Pause and Reset (issue #1175), the touch buttons of the show stay away from it on a PC with
- * a touch screen (#1176), and quick presses of Previous and Next select no text (#1178).
+ * a touch screen (#1176), quick presses of Previous and Next select no text (#1178), and the keys of
+ * the slide show work there.
  */
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
@@ -90,4 +91,33 @@ test('quick presses of Previous and Next select no text', async ({ page }) => {
 		await control(page, id).dblclick({ force: true });
 		expect(await page.evaluate(() => getSelection()?.type), id).not.toBe('Range');
 	}
+});
+
+test('the toolbar of the show stays away from the console', async ({ page }) => {
+	await openPresenterView(page);
+	await page.mouse.move(720, 700);
+	await page.mouse.move(724, 860);
+	await page.waitForTimeout(500);
+	const isCovered = await page.evaluate(() => {
+		const bar = document.querySelector('pptx-ui-present-toolbar')?.getBoundingClientRect();
+		const top = bar && document.elementFromPoint(bar.x + bar.width / 2, bar.y + bar.height / 2);
+		return top?.tagName.toLowerCase() === 'pptx-ui-present-toolbar';
+	});
+	expect(isCovered).toBe(false);
+});
+
+test('the keys of the slide show work in the console', async ({ page }) => {
+	await openPresenterView(page);
+	const press = async (key: string, id: string, isOn: boolean): Promise<void> => {
+		await page.keyboard.press(key);
+		await expect(control(page, id), `${key}: ${id}`).toHaveAttribute('aria-pressed', String(isOn));
+	};
+	await press('b', 'blackout-black', true);
+	await press('w', 'blackout-white', true);
+	await press('w', 'blackout-white', false);
+	await press('Control+p', 'pen', true);
+	await press('Control+l', 'laser', true);
+	await press('Control+a', 'laser', false);
+	await page.keyboard.press('Escape');
+	await expect(control(page, 'timer-toggle')).toHaveCount(0);
 });

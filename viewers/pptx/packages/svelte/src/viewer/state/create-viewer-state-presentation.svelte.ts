@@ -1,6 +1,7 @@
 import {
 	mayLeaveSlideShow,
 	playDeckSound,
+	presenterKeyPatch,
 	resolveAuthoredSlideRange,
 	shouldLoopContinuously,
 } from 'ooxml-ui/pptx';
@@ -148,6 +149,14 @@ export function usePresentationCluster(deps: PresentationClusterDeps): Presentat
 		getUseTimings,
 	});
 
+	// The control of the show that opened Presenter View goes away; the keys need the focus in the
+	// viewer.
+	$effect(() => {
+		if (deps.isPresenterView() && viewer.isFullscreen) {
+			deps.getRootEl()?.focus();
+		}
+	});
+
 	let wasPresenting = false;
 	$effect(() => {
 		const presenting = viewer.isFullscreen;
@@ -194,6 +203,15 @@ export function usePresentationCluster(deps: PresentationClusterDeps): Presentat
 		// already resolves the show's actual entry slide (wave-4 B1), same as the
 		// ribbon button.
 		onStartFromCurrent: () => handlers.onFullscreenToggle(),
+		presenterKey: (key) => {
+			const patch = deps.isPresenterView()
+				? presenterKeyPatch(key, presenterSession.snapshot, viewer.current)
+				: undefined;
+			if (patch) {
+				presenterSession.updateSnapshot(patch);
+			}
+			return patch !== undefined;
+		},
 		setPointerTool: (tool) => {
 			parityUi.annotations.tool = tool;
 		},
