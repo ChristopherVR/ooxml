@@ -18,6 +18,7 @@ import {
 	settings,
 	updateSettings,
 } from './settings.js';
+import { commentReadState } from './comment-read-state.js';
 import { currentProfile, onProfile } from './profile-state.js';
 import { wordDesignPreferences } from './word-design-preferences.js';
 import { wordBuildingBlocks } from './word-building-blocks.js';
@@ -184,6 +185,9 @@ export async function mountEditor(
 			...(locale ? { locale, defaultLocale: locale } : {}),
 			messages,
 			...(authorFor ? { authorName: authorFor } : {}),
+			customization: {
+				comments: { readState: { provider: commentReadState(currentProfile().id) } },
+			},
 			showToolbar: ribbonShown(prefs),
 			ribbonDisplay: prefs.ribbonDisplay,
 			showThumbnails: prefs.showThumbnails,
