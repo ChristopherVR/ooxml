@@ -63,14 +63,16 @@ export function layoutVisioArrowPath(
 		ends,
 	);
 	if (!layout) return undefined;
-	const path = [line.before, layout.path, line.after].filter(Boolean).join(' ');
+	const move = (to: Xy | undefined) => (to ? [`M ${pair(to)}`] : []);
+	const path = [...move(line.before), layout.path, ...move(line.after)].join(' ');
 	return { ...layout, path };
 }
 
 /**
  * Whether Visio 16 draws arrowheads on a geometry section: only on one that cannot be filled
- * (`NoFill` is 1), whatever its fill pattern and whether it is closed or not, and only when it has
- * an extent. Measured in PNG exports, `scripts/office/visio/record-visio-arrow-sizes.ps1`.
+ * (`NoFill` is 1), whatever its fill pattern and whether it is closed or not, and not when all its
+ * rows end where they start. Measured in PNG exports,
+ * `scripts/office/visio/record-visio-arrow-sizes.ps1`.
  */
 export function visioDrawsArrowheads(geometry: Pick<VisioGeometry, 'path' | 'fill'>): boolean {
 	if (geometry.fill) return false;
@@ -80,20 +82,24 @@ export function visioDrawsArrowheads(geometry: Pick<VisioGeometry, 'path' | 'fil
 
 /**
  * Where a marker of `layoutVisioArrowPath` lands, as a matrix for its glyph: the glyph's tip lies
- * `setback` beyond the path's end, along the direction the path has there.
+ * `setback` beyond the path's end, along the direction the path has there. A stray move-to outside
+ * the drawn rows carries the marker, turned as SVG turns it: away from the nearest drawn end.
+ * Undefined for a closed outline, which has no ends.
  */
 export function visioArrowPlacement(
 	path: string,
 	side: 'start' | 'end',
 	setback: number,
 ): VisioMatrix | undefined {
-	const pieces = openPathPieces(path)?.filter(
-		(piece) => piece.controls || openPathChord(piece) > 0,
-	);
-	const piece = side === 'start' ? pieces?.[0] : pieces?.at(-1);
+	const line = drawnLine(path);
+	if (!line || line.closed) return undefined;
+	const pieces = line.pieces.filter((piece) => piece.controls || openPathChord(piece) > 0);
+	const piece = side === 'start' ? pieces[0] : pieces.at(-1);
 	if (!piece) return undefined;
 	const points = [piece.from, ...(piece.controls ?? []), piece.to];
 	if (side === 'end') points.reverse();
+	const stray = side === 'start' ? line.before : line.after;
+	if (stray) points.unshift(stray);
 	const tip = points[0]!;
 	const next = points.find((point) => !same(point, tip));
 	if (!next) return undefined;
@@ -107,9 +113,9 @@ interface DrawnLine {
 	path: string;
 	pieces: OpenPathPiece[];
 	closed: boolean;
-	/** Move-to commands outside the drawn rows, when they do not repeat the end point. */
-	before?: string;
-	after?: string;
+	/** Points moved to outside the drawn rows, when they do not repeat the end point. */
+	before?: Xy;
+	after?: Xy;
 }
 
 /** The drawn rows of a path as one open line, without the move-to commands around them. */
@@ -128,16 +134,18 @@ function drawnLine(source: string): DrawnLine | undefined {
 	let pieces = openPathPieces(path);
 	if (!pieces) return undefined;
 	const first = pieces[0]!.from;
-	if (closed && !same(pieces[pieces.length - 1]!.to, first)) {
-		path += ` L ${pair(first)}`;
+	// Closing leads back to where the last part began, not to the start of the parts before it.
+	const opened = pieces.filter((piece) => piece.move).at(-1)?.from ?? first;
+	if (closed && !same(pieces[pieces.length - 1]!.to, opened)) {
+		path += ` L ${pair(opened)}`;
 		pieces = openPathPieces(path)!;
 	}
 	const last = pieces[pieces.length - 1]!.to;
 	const line: DrawnLine = { path, pieces, closed };
 	const before = from > 0 ? moveTarget(commands[0]!) : undefined;
 	const after = to < commands.length ? moveTarget(commands[commands.length - 1]!) : undefined;
-	if (before && !same(before, first)) line.before = `M ${pair(before)}`;
-	if (after && !same(after, last)) line.after = `M ${pair(after)}`;
+	if (before && !same(before, first)) line.before = before;
+	if (after && !same(after, last)) line.after = after;
 	return line;
 }
 

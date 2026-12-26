@@ -5653,7 +5653,8 @@ An item here works within the scope it describes. It is not a claim of Office pa
 - [x] **P1** Glow and soft edges follow Visio's PNG exports. Glow is the outline, arrowheads included,
       widened by 0.45 of GlowSize with round corners and blurred by a sixth of it, instead of a halo
       reaching far past GlowSize; soft edges shrink the shape by 0.86 of SoftEdgesSize and blur by a
-      third of it, over all its outlines together. SVG and PDF export use the same painting.
+      third of it, over all its outlines together. SVG export uses the same painting; PDF differs
+      where a line has flat or extended caps, dashes or arrowheads (see the checklist).
       Evidence: `render-effects-native.test.ts` in `ooxml-ui` against
       `__fixtures__/glow-soft-edges-native.*` (`record-visio-glow.ps1`, 300 and 600 pixels per inch,
       2026-12-27).

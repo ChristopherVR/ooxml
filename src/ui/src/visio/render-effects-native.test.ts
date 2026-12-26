@@ -65,6 +65,12 @@ function scene(change: (style: VisioDocument['pages'][0]['shapes'][0]['style']) 
 }
 const glow = { color: '#ff0000', opacity: 1, size: 0.2 };
 
+/** The line segments of a path, each as x, y, x, y. */
+const edges = (path: Element) =>
+	[...path.getAttribute('d')!.matchAll(/M (\S+) (\S+) L (\S+) (\S+)/g)].map((match) =>
+		match.slice(1).map((value) => Math.round(Number(value) * 1e9) / 1e9 + 0),
+	);
+
 describe('glow outlines', () => {
 	it('follow the arrowheads, in the glow colour', () => {
 		const { render } = scene((style) => Object.assign(style, { glow, endArrow: 4 }));
@@ -86,11 +92,50 @@ describe('glow outlines', () => {
 		const paths = [...svg.querySelectorAll('[data-glow] path')];
 		expect(paths[0]!.getAttribute('stroke-linecap')).toBe('butt');
 		const edge = paths.at(-1)!;
-		expect(edge.getAttribute('d')).toBe('M 0 -0.05 L 0 0.05');
 		expect(edge.getAttribute('stroke-linecap')).toBe('round');
-		const placed = edge.getAttribute('transform')!.slice(7, -1).split(' ').map(Number);
-		expect(placed[4]).toBeCloseTo(x, 9);
+		expect(edges(edge)).toEqual([
+			[lineCap === 'square' ? -0.05 : 0, 0.05, lineCap === 'square' ? -0.05 : 0, -0.05],
+			[x, -0.05, x, 0.05],
+		]);
 		dispose();
+	});
+	it('go round the ends at every gap in a line', () => {
+		const { shape, render } = scene((style) => Object.assign(style, { glow, lineCap: 'square' }));
+		shape.geometry = [
+			{ path: 'M 0 0 L 0.5 0 M 1 0 L 1.5 0 M 0 1 L 0 2', fill: false, stroke: true },
+		];
+		const { svg, dispose } = render();
+		const [, squares, ends] = [...svg.querySelectorAll('[data-glow] path')];
+		expect(edges(squares!)).toHaveLength(6);
+		expect(
+			edges(ends!).map(([left, bottom, right, top]) => [
+				(left! + right!) / 2,
+				(bottom! + top!) / 2,
+			]),
+		).toEqual(
+			[
+				[-0.05, 0],
+				[0.55, 0],
+				[0.95, 0],
+				[1.55, 0],
+				[0, 0.95],
+				[0, 2.05],
+			].map(([x, y]) => [expect.closeTo(x!, 9), expect.closeTo(y!, 9)]),
+		);
+		dispose();
+	});
+	it('leave out a fill or line that is fully transparent', () => {
+		const { shape, render } = scene((style) =>
+			Object.assign(style, { glow, fill: '#00ff00', fillOpacity: 0 }),
+		);
+		shape.geometry = [{ path: 'M 0 0 L 2 0 L 2 1 Z', fill: true, stroke: true }];
+		const open = render();
+		expect(open.svg.querySelector('[data-glow] path')!.getAttribute('fill')).toBe('none');
+		open.dispose();
+		shape.style.lineOpacity = 0;
+		const clear = render();
+		expect(clear.svg.querySelector('[data-glow]')).toBeNull();
+		clear.dispose();
 	});
 	it('reach around geometry outside the shape box', () => {
 		const { shape, render } = scene((style) => Object.assign(style, { glow }));
@@ -115,6 +160,8 @@ describe('soft edges', () => {
 		const paths = [...svg.querySelectorAll('[data-geometry]')];
 		expect(paths).toHaveLength(2);
 		expect(paths[0]!.parentElement).toBe(paths[1]!.parentElement);
+		// The connector tool's highlight reaches the outlines through this wrapper.
+		expect(paths[0]!.parentElement!.matches('[data-shape-id] > [data-soft-edges]')).toBe(true);
 		expect(paths[0]!.parentElement!.getAttribute('filter')).toMatch(/^url\(#visio-soft-edges-/);
 		expect(paths.some((path) => path.hasAttribute('filter'))).toBe(false);
 		expect(number(svg.querySelector('feFuncA'), 'slope')).toBe(2.5);

@@ -91,8 +91,31 @@ function copies(
 	});
 }
 
+/** Whether a fill or line shows at all: Visio gives a fully transparent one no glow. */
 const painted = (path: SVGPathElement, name: 'fill' | 'stroke') =>
-	(path.getAttribute(name) ?? 'none') !== 'none';
+	(path.getAttribute(name) ?? 'none') !== 'none' &&
+	Number(path.getAttribute(`${name}-opacity`) ?? 1) > 0.001;
+
+/**
+ * Both ends of every open part of a path: the edges across them, and the half squares that extended
+ * caps add before those edges.
+ */
+function bluntEnds(d: string, width: number, beyond: number): { edges: string; squares: string } {
+	const edges: string[] = [],
+		squares: string[] = [];
+	for (const [part] of d.matchAll(/M[^M]*/g))
+		for (const side of ['start', 'end'] as const) {
+			const place = visioArrowPlacement(part, side, beyond);
+			if (!place) continue;
+			const [x, y, , , right, top] = place;
+			const across = [(-y * width) / 2, (x * width) / 2] as const;
+			edges.push(
+				`M ${right - across[0]} ${top - across[1]} L ${right + across[0]} ${top + across[1]}`,
+			);
+			if (beyond) squares.push(`M ${right - x * beyond} ${top - y * beyond} L ${right} ${top}`);
+		}
+	return { edges: edges.join(' '), squares: squares.join(' ') };
+}
 
 /**
  * The shape's silhouette in one colour, widened by `spread` on every side: wider strokes with round
@@ -128,15 +151,12 @@ function glowOutlines(
 		const blunt = !fill && !dash && (cap === 'butt' || cap === 'square');
 		const line = add(d, fill, width, undefined, blunt ? 'butt' : 'round');
 		if (dash && !fill) line.setAttribute('stroke-dasharray', dash);
-		if (blunt)
-			// Widen each blunt end itself: the edge across it, and the half square before that edge.
-			for (const side of ['start', 'end'] as const) {
-				const beyond = cap === 'square' ? width / 2 : 0;
-				const place = visioArrowPlacement(d, side, beyond);
-				if (!place) continue;
-				if (beyond) add(`M ${-beyond} 0 L 0 0`, false, width, place, 'butt');
-				add(`M 0 ${-width / 2} L 0 ${width / 2}`, false, 0, place);
-			}
+		if (blunt) {
+			// Widen each blunt end itself.
+			const ends = bluntEnds(d, width, cap === 'square' ? width / 2 : 0);
+			if (ends.squares) add(ends.squares, false, width, undefined, 'butt');
+			if (ends.edges) add(ends.edges, false, 0);
+		}
 		for (const arrow of arrows.get(path) ?? []) {
 			const place = visioArrowPlacement(d, arrow.side, arrow.setback);
 			if (place) add(arrow.path, arrow.filled, arrow.filled ? 0 : width, place);
@@ -159,7 +179,7 @@ export function renderShapeEffects(
 ): { below: SVGGElement[]; geometryFilter?: string } {
 	const { glow, softEdges, reflection } = shape.style;
 	const below: SVGGElement[] = [];
-	if (!paths.length) return { below };
+	if (!paths.length || !(glow || softEdges || reflection)) return { below };
 	const unit = scale(world);
 	const box = outlineBox(shape, paths);
 	const reach = strokeReach(shape, arrows);
@@ -241,10 +261,12 @@ export function renderShapeEffects(
 			sigma = GLOW.blur * size;
 		bounds(filter, box, spread + sigma * 3 + reach);
 		primitive(filter, 'feGaussianBlur', { stdDeviation: sigma });
-		defs.append(filter);
 		group.setAttribute('filter', `url(#${filter.id})`);
 		group.append(...glowOutlines(paths, arrows, safeColor(glow.color, '#000000'), spread));
-		below.push(group);
+		if (group.hasChildNodes()) {
+			defs.append(filter);
+			below.push(group);
+		}
 	}
 	if (!softEdges) return { below };
 	const radius = softEdges / unit;

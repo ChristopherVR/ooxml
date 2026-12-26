@@ -381,6 +381,7 @@ function softenGeometry(paths: readonly SVGPathElement[], filter: string): void 
 		return;
 	}
 	const whole = svgElement('g');
+	whole.dataset.softEdges = '';
 	first.before(whole);
 	whole.append(...paths);
 	whole.setAttribute('filter', filter);

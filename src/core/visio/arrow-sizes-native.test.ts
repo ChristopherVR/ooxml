@@ -59,6 +59,19 @@ describe('arrowheads in the Visio 16 PNG export', async () => {
 		expect(visioDrawsArrowheads({ path: 'M 0 0 L 0 0', fill: false })).toBe(false);
 		expect(visioDrawsArrowheads({ path: 'M 0 0 L 1 0', fill: false })).toBe(true);
 	});
+	it('closes the last part of an outline without a line back to an earlier part', () => {
+		const arrow = visioFilledArrow(4, 2, 0.01)!;
+		const layout = layoutVisioArrowPath('M 0 0 L 1 0 M 0.8 0.4 L 1 0.6 L 0.6 0.6 Z', arrow, arrow)!;
+		expect(points(layout.path).at(-1)).toEqual([0.8, 0.4]);
+		expect(points(layout.path)).toHaveLength(6);
+	});
+	it('places a glyph on a stray move-to, turned away from the line', () => {
+		const end = visioArrowPlacement('M 0 0 L 1 0 M 1 0.5', 'end', 0)!;
+		expect(end.map((value) => value + 0)).toEqual([0, 1, -1, 0, 1, 0.5]);
+		const start = visioArrowPlacement('M 0 -1 M 0 0 L 1 0', 'start', 0)!;
+		expect(start.map((value) => value + 0)).toEqual([0, -1, 1, 0, 0, -1]);
+		expect(visioArrowPlacement('M 0 0 L 1 0 L 1 1 Z', 'end', 0)).toBeUndefined();
+	});
 	it('moves the glyph of an end whose move-to lies elsewhere and leaves the line whole there', () => {
 		const arrow = visioFilledArrow(4, 2, 0.01)!;
 		const layout = layoutVisioArrowPath('M 0 0 L 1 0 M 0.5 0.4', arrow, arrow)!;

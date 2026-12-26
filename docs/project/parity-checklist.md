@@ -2284,7 +2284,14 @@ installed Visio 16 build is used to check that saved files open without repair.
       Visio leaves the crossing open, in its glow and soft edges too; two arrowheads that overlap on
       a short arc keep the arc's direction where Visio turns them to its chord; the arrowhead at a
       stray move-to row before the line points the other way than in Visio; a line without extent
-      leaves a dot; custom line ends (`USE()`, codes above 45) are reported and not drawn.
+      leaves a dot; custom line ends (`USE()`, codes above 45) are reported and not drawn. A section
+      that holds a line and a closed outline gets one pair of arrowheads where Visio puts a pair on
+      each; a line whose last row repeats its end point is not cut back under its arrowhead; and the
+      glow of a filled shape with a dashed outline is an even band where Visio follows the dashes.
+
+- [ ] **P3** In a Visio PDF, the glow of a line is round at flat and extended caps and runs on over
+      dashes, soft edges leave arrowheads out, and arrowheads at a stray move-to row are missing:
+      the coverage picture in `pdf-blur-mask.ts` knows no caps, dashes or markers.
 
 - [ ] **P1** Bevel and 3-D rotation are approximations, not Visio's renderer. Perspective
       foreshortening (camera distance fitted to Visio 16 renders), extrusion (flat-shaded side
