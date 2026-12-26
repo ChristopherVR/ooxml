@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 /** Live captions: what still listens after they are turned off, or once the browser refuses. */
-import { act, render } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { act, render } from '../render.test-support';
 import { PresentationSubtitleBar } from './PresentationSubtitleBar';
 
 vi.mock(import('../i18n/use-translation'), () => ({

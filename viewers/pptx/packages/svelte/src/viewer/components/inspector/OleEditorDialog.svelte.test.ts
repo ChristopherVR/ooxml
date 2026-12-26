@@ -259,11 +259,12 @@ describe('oleEditorDialog', () => {
 		expect(button).toBeDefined();
 	});
 
-	it('takes the focus, and Escape closes it without reaching the canvas', () => {
+	it('takes the focus, and Escape closes it without reaching the canvas', async () => {
 		const onclose = vi.fn();
 		const canvas = vi.fn();
 		const element: OlePptxElement = { id: 'x', type: 'ole', x: 0, y: 0, width: 1, height: 1 };
 		const target = mountDialog(createEditor(), element, true, onclose);
+		await flush();
 		window.addEventListener('keydown', canvas);
 		expect(target.querySelector('[role="dialog"]')?.contains(document.activeElement)).toBe(true);
 		document.activeElement?.dispatchEvent(

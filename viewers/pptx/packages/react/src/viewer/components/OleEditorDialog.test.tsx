@@ -323,7 +323,7 @@ describe('oleEditorDialog', () => {
 		expect(button).toBeDefined();
 	});
 
-	it('takes the focus, and Escape closes it without reaching the canvas', () => {
+	it('takes the focus, and Escape closes it without reaching the canvas', async () => {
 		const onClose = vi.fn();
 		const canvas = vi.fn();
 		const element: OlePptxElement = { id: 'x', type: 'ole', x: 0, y: 0, width: 1, height: 1 };
@@ -333,6 +333,7 @@ describe('oleEditorDialog', () => {
 				<OleEditorDialog isOpen onClose={onClose} element={element} onUpdateElement={() => {}} />,
 			);
 		});
+		await flush();
 		expect(container.querySelector('[role="dialog"]')?.contains(document.activeElement)).toBe(true);
 		act(
 			() =>

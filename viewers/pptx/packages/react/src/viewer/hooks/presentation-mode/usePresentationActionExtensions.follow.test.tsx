@@ -1,9 +1,13 @@
+// @vitest-environment happy-dom
 /** "Last slide viewed" while others add, remove and move slides during the show. */
-import { act, renderHook } from '@testing-library/react';
 import type { ShowDeckChange } from 'ooxml-ui/pptx';
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
+import { act, renderHook } from '../../render.test-support';
 import { usePresentationActionExtensions } from './usePresentationActionExtensions';
+
+const mounted: (() => void)[] = [];
+afterEach(() => mounted.splice(0).forEach((unmount) => unmount()));
 
 function setup() {
 	const navigate = vi.fn();
@@ -20,8 +24,9 @@ function setup() {
 				onSetMode: () => undefined,
 				setEndOfShowVisible: () => undefined,
 			}),
-		{ initialProps: { index: 0 } },
+		{ index: 0 },
 	);
+	mounted.push(hook.unmount);
 	hook.result.current.bindNavigateToSlide(navigate);
 	const change = (place: (index: number) => number | undefined, slideAt = place) => {
 		act(() => hook.result.current.followSlides({ place, slideAt } as unknown as ShowDeckChange));

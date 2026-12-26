@@ -402,7 +402,7 @@ describe('presentationShowNavigator slides that change during the show', () => {
 		const harness = makeNavigator(slides(false, false, false));
 		harness.navigator.goToSlide(1);
 		harness.navigator.endOfShow.set(true);
-		harness.navigator.follow(2);
+		harness.navigator.follow(2, (index) => index + 1);
 		expect(harness.navigator.currentIndex()).toBe(2);
 		expect(harness.navigator.activeTransition()).toBeNull();
 		expect(harness.navigator.endOfShow()).toBe(true);

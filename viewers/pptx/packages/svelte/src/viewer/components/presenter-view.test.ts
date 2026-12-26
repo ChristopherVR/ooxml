@@ -313,7 +313,10 @@ describe('presenterView timer progress bar', () => {
 
 it('asks the viewer for captions instead of only marking them shown', () => {
 	const { target, oncaptions, onupdate } = mountConsole([textSlide(1, 'One')]);
-	rail(target, 'captions').click();
+	target
+		.querySelector('[data-pptx-presenter-strip]')
+		?.shadowRoot?.querySelector<HTMLButtonElement>('[data-pptx-presenter-control="captions"]')
+		?.click();
 	expect(oncaptions).toHaveBeenCalledOnce();
 	expect(onupdate).not.toHaveBeenCalled();
 });

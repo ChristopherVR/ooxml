@@ -66,8 +66,12 @@ it('keeps the choice of the dialog until OK', async () => {
 	const box = document.createElement('pptx-ui-keep-slides-updated');
 	document.body.append(box);
 	await (box as unknown as { updateComplete: Promise<unknown> }).updateComplete;
-	const checkbox = box.shadowRoot!.querySelector<HTMLElement>('pptx-ui-checkbox')!;
-	checkbox.click();
+	const checkbox = box.shadowRoot!.querySelector<HTMLElement & { checked: boolean }>(
+		'pptx-ui-checkbox',
+	)!;
+	// Not a click: jsdom sends the click of a control in its label round and round.
+	checkbox.checked = false;
+	checkbox.dispatchEvent(new Event('change', { bubbles: true }));
 	expect(isKept()).toBe(true);
 	commitKeepSlidesUpdated();
 	expect(isKept()).toBe(false);
@@ -89,12 +93,11 @@ it.each(['pptx-ui-presenter-console', 'pptx-ui-present-toolbar'])(
 		expect(host.shadowRoot!.querySelector('.live-status')!.textContent).toBe('updateWaiting');
 		update.click();
 		expect(updateShow).toHaveBeenCalledOnce();
-		// The keys of the show go on working when the pressed button is gone.
-		root.tabIndex = 0;
+		// The focus stays in the show when the pressed button is gone, so its keys go on working.
 		update.focus();
 		end();
 		expect(update.hidden).toBe(true);
-		expect(document.activeElement).toBe(tag === 'pptx-ui-presenter-console' ? host : root);
+		expect(document.activeElement).toBe(host);
 	},
 );
 

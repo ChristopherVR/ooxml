@@ -1,7 +1,7 @@
 /** The slide show as the live changes of the presentation see it. */
 import type { LiveDocumentController, RunningShow } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
-import { afterEach, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { effectScope, nextTick, ref, shallowRef } from 'vue';
 
 import { useAnimationPlayback } from './useAnimationPlayback';
@@ -9,9 +9,6 @@ import { useLiveShow } from './useLiveShow';
 import type { UseLiveShowInput } from './useLiveShow';
 import { usePresentationNavigation } from './usePresentationNavigation';
 import type { UsePresentationNavigationOptions } from './usePresentationNavigation';
-
-const scope = effectScope();
-afterEach(() => scope.stop());
 
 const slide = (id: string, more: object = {}) =>
 	({ id, elements: [], transition: { type: 'fade' }, ...more }) as unknown as PptxSlide;
@@ -76,6 +73,7 @@ it('goes along with its slide, without a transition or a word to the editor', as
 
 it('keeps the state of the effects while only the content of the slide changes', async () => {
 	const shown = shallowRef(slide('a'));
+	const scope = effectScope();
 	const playback = scope.run(() => useAnimationPlayback({ slide: shown }))!;
 	const states = playback.presentationElementStates.value;
 	shown.value = slide('a', { notes: 'New' });
@@ -84,4 +82,5 @@ it('keeps the state of the effects while only the content of the slide changes',
 	shown.value = slide('b');
 	await nextTick();
 	expect(playback.presentationElementStates.value).not.toBe(states);
+	scope.stop();
 });

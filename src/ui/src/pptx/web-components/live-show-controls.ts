@@ -66,7 +66,7 @@ export function createLiveShowControls(doc: Document): LiveShowControls {
 				toggle.title = view?.hint ?? '';
 				const label = view?.notice?.update;
 				const root = update.getRootNode() as Partial<DocumentOrShadowRoot>;
-				if (label === undefined && root.activeElement === update) {
+				if (label === undefined && !update.hidden && root.activeElement === update) {
 					if (toggle.isConnected && !toggle.hidden) toggle.focus();
 					else focusBehind(update);
 				}

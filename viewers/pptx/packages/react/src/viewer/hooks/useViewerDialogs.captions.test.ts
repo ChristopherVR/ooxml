@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { act, renderHook } from '@testing-library/react';
 import type { PptxPresentationProperties } from 'pptx-viewer-core';
 import { expect, it, vi } from 'vitest';
 
+import { act, renderHook } from '../render.test-support';
 import { useViewerDialogs } from './useViewerDialogs';
 import type { UseViewerDialogsInput } from './useViewerDialogs';
 
@@ -20,8 +20,9 @@ it('leaves nothing to save after live captions are turned on', () => {
 			properties = next(properties);
 		},
 	} as unknown as UseViewerDialogsInput;
-	const { result } = renderHook(() => useViewerDialogs(input));
+	const { result, unmount } = renderHook(useViewerDialogs, input);
 	act(() => result.current.handleToggleSubtitles());
 	expect(properties.showSubtitles).toBe(true);
 	expect(markDirty).not.toHaveBeenCalled();
+	unmount();
 });

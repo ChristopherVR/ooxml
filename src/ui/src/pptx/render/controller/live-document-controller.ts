@@ -324,7 +324,7 @@ export function createLiveDocumentController(host: LiveDocumentHost): LiveDocume
 		isLive() {
 			const view = host.view();
 			const live = view.storage?.live;
-			return !!live && isHome(live) && isStored(view);
+			return !!live && !isAudience() && isHome(live) && isStored(view);
 		},
 		attach(next) {
 			replacement = next;

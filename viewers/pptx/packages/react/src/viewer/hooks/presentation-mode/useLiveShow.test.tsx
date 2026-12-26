@@ -1,14 +1,18 @@
+// @vitest-environment happy-dom
 /** The slide show as the live changes of the presentation see it. */
-import { renderHook } from '@testing-library/react';
 import type { LiveDocumentController, RunningShow } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
+import { renderHook } from '../../render.test-support';
 import { useLiveShow } from './useLiveShow';
 import type { UseLiveShowInput } from './useLiveShow';
 
 const slide = (id: string, more: object = {}) =>
 	({ id, elements: [], ...more }) as unknown as PptxSlide;
+
+const mounted: (() => void)[] = [];
+afterEach(() => mounted.splice(0).forEach((unmount) => unmount()));
 
 function setup() {
 	const end = vi.fn();
@@ -37,9 +41,8 @@ function setup() {
 		presentation,
 		annotations,
 	} as unknown as UseLiveShowInput;
-	const hook = renderHook((props: UseLiveShowInput) => useLiveShow(props), {
-		initialProps: input,
-	});
+	const hook = renderHook(useLiveShow, input);
+	mounted.push(hook.unmount);
 	const update = (more: Partial<UseLiveShowInput>) =>
 		hook.rerender(Object.assign(input, more) && { ...input });
 	return { update, started, end, presentation, annotations, input };
