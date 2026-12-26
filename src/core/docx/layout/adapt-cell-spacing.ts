@@ -2,9 +2,59 @@
 import type { DocumentModel, TableBorders } from '../index';
 import type { Twips } from '../units';
 import { twipsToPixels } from '../index';
+import { resolveCellVisuals } from '../table-visuals';
 import { border } from './adapt-table';
-import { reservedBorderPx } from './border-reserve';
-import type { LayoutBorder, LayoutCellBorders, LayoutRowSpacing, LayoutTableRow } from './input';
+import { reservedBorderPx, sideEdgePx } from './border-reserve';
+import type {
+	LayoutBorder,
+	LayoutCellBorders,
+	LayoutRowSpacing,
+	LayoutTableCell,
+	LayoutTableRow,
+} from './input';
+
+type VisualsInput = Parameters<typeof resolveCellVisuals>;
+
+/**
+ * The borders that a cell with spacing around it has at the edges of its table when it is resolved
+ * as one without: its own, else the table's (`LayoutTableCell.edgePx`).
+ */
+export function tableEdgePx(
+	table: VisualsInput[0],
+	cell: VisualsInput[1],
+	place: { row: number; rowCount: number; first: boolean; last: boolean },
+	styles: VisualsInput[3],
+	theme: VisualsInput[4],
+	tableStyle: VisualsInput[5],
+): LayoutTableCell['edgePx'] {
+	const { row, rowCount, first, last } = place;
+	if (!first && !last && row > 0 && row < rowCount - 1) return undefined;
+	const { borders } = resolveCellVisuals(
+		table,
+		cell,
+		{
+			row,
+			lastRow: row,
+			column: first ? 0 : 1,
+			lastColumn: last ? 2 : 1,
+			rowCount,
+			columnCount: 3,
+		},
+		styles,
+		theme,
+		tableStyle,
+	);
+	if (!borders) return undefined;
+	const level = (side: 'top' | 'bottom') =>
+		reservedBorderPx(border(borders[side], theme, true, true));
+	const upright = (side: 'left' | 'right') => border(borders[side], theme, true)?.widthPx ?? 0;
+	return {
+		...(row === 0 ? { top: level('top') } : {}),
+		...(row === rowCount - 1 ? { bottom: level('bottom') } : {}),
+		...(first ? { left: upright('left') } : {}),
+		...(last ? { right: upright('right') } : {}),
+	};
+}
 
 /** Gives the rows with cell spacing their space, the table's borders around them and its shading. */
 export function addRowSpacing(
@@ -29,7 +79,7 @@ export function addRowSpacing(
 			...(right ? { right } : {}),
 		};
 	});
-	const edgeInsetPx = (rows[0]?.cells[0]?.borders?.left?.widthPx ?? 0) / 2;
+	const edgeInsetPx = sideEdgePx(rows[0]?.cells[0], 'left') / 2;
 	const widestBottom = (row: LayoutTableRow | undefined) =>
 		row?.cells.reduce<LayoutBorder | undefined>((widest, { borders }) => {
 			const bottom = borders?.bottom;
@@ -63,7 +113,7 @@ export function withOuterSpacing(
 ): { left: number; right: number } {
 	const gap = 2 * (cellSpacing?.px ?? 0);
 	return {
-		left: margins.left + gap + (cells[0]?.borders?.left?.widthPx ?? 0),
-		right: margins.right + gap + (cells.at(-1)?.borders?.right?.widthPx ?? 0),
+		left: margins.left + gap + sideEdgePx(cells[0], 'left'),
+		right: margins.right + gap + sideEdgePx(cells.at(-1), 'right'),
 	};
 }

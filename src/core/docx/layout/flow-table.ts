@@ -658,7 +658,7 @@ export function placeTable(
 			// The bottom rule of a row may run past the bottom margin: Word keeps a row whose lines fit
 			// (M-100 p. 1: the two lines of « Recognition… / Reconnaissance… » above a double rule).
 			const overhangPx = Math.min(
-				remainingRow.spacing?.outlineBottomPx ?? remainingRow.borderBottomPx ?? 0,
+				remainingRow.spacing ? 0 : (remainingRow.borderBottomPx ?? 0),
 				remainingRow.heightPx - remaining,
 			);
 			if (

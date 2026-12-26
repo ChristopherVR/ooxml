@@ -51,6 +51,10 @@ export function wordTableCases(file: URL): Record<string, WordTableCase> {
 	);
 }
 
+/** The widest border a case asks for, in points. */
+export const widestBorder = ({ body }: WordTableCase): number =>
+	Math.max(0.5, ...[...body.matchAll(/w:sz="(\d+)"/g)].map(([, size]) => Number(size) / 8));
+
 export const wordTableBytes = ({ body, mode, styles }: WordTableCase): Promise<Uint8Array> =>
 	packProbe(body, undefined, mode ?? 15, false, styles);
 

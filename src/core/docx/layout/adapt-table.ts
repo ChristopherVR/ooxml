@@ -26,7 +26,7 @@ import { expectDefined } from '../expect-defined';
 import { resolveSharedCellBorders } from './shared-cell-borders';
 import { tableCellSpacing } from '../cell-spacing';
 import { tableShadingFill } from '../table-shading';
-import { addRowSpacing, withOuterSpacing } from './adapt-cell-spacing';
+import { addRowSpacing, tableEdgePx, withOuterSpacing } from './adapt-cell-spacing';
 
 export { strongerBorder } from './shared-cell-borders';
 import {
@@ -498,6 +498,22 @@ export function adaptTable(
 					model.theme,
 					tableStyle,
 				);
+				const edgePx =
+					spacing?.[rowIndex] === undefined
+						? undefined
+						: tableEdgePx(
+								tableBorders,
+								cell,
+								{
+									row: rowIndex,
+									rowCount: table.rows.length,
+									first: cellIndex === 0,
+									last: cellIndex === row.length - 1,
+								},
+								model.tableStyles,
+								model.theme,
+								tableStyle,
+							);
 				let borders: LayoutCellBorders | undefined;
 				let mergeEdges: LayoutCellBorders | undefined;
 				if (visuals.borders) {
@@ -663,6 +679,7 @@ export function adaptTable(
 					...(addSpacing ? { addParagraphSpacing: true as const } : {}),
 					padding,
 					...(borders ? { borders } : {}),
+					...(edgePx ? { edgePx } : {}),
 					...(fill ? { shading: fill } : {}),
 					...(textRotation ? { textRotation } : {}),
 					// `both` (vertically justified) has no layout support yet and renders as top, as before.

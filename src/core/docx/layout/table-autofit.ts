@@ -20,6 +20,7 @@ import { measureColumns, placedCells } from './table-autofit-columns';
 import { distributeColumns, type AutofitColumn } from './table-autofit-distribute';
 import { percentColumns, percentNeed } from './table-autofit-percent';
 import { nestedFrameProfile } from './nested-frame-profile';
+import { sideEdgePx } from './border-reserve';
 
 /**
  * What cell spacing adds to the columns. AutoFit shares out the width without it, and a column
@@ -75,10 +76,15 @@ function tableRange(table: LayoutTable, measurer: TextMeasurer): ContentRange {
  */
 function outerHalfStrokesPx(table: LayoutTable): number {
 	const cells = table.rows[0]?.cells;
-	return (
-		((cells?.[0]?.borders?.left?.widthPx ?? 0) + (cells?.at(-1)?.borders?.right?.widthPx ?? 0)) / 2
-	);
+	return (sideEdgePx(cells?.[0], 'left') + sideEdgePx(cells?.at(-1), 'right')) / 2;
 }
+
+/**
+ * Under the legacy cell margins, the text of a table with cell spacing keeps its place too: the space
+ * around the outer cells and their strokes run past the text column on both sides.
+ */
+const legacySpacingRoom = (table: LayoutTable): number =>
+	table.cellSpacing?.gridPx ? 4 * table.cellSpacing.gridPx + 2 * outerHalfStrokesPx(table) : 0;
 
 /** A fixed table with cell spacing at another width: the boxes scale, the space around them not. */
 function scaleSpacedTable(table: LayoutTable, target: number, spacingPx: number): LayoutTable {
@@ -118,7 +124,7 @@ function scaleFixedPercentTable(table: LayoutTable, fraction: number, availableP
 	const width = table.widthPx ?? 0;
 	const target =
 		table.fixedLegacyMarginsPx !== undefined
-			? fraction * (availablePx + table.fixedLegacyMarginsPx)
+			? fraction * (availablePx + table.fixedLegacyMarginsPx + legacySpacingRoom(table))
 			: fraction * Math.max(0, availablePx - outerHalfStrokesPx(table));
 	if (!(width > 0) || Math.abs(target - width) < 1e-6) return table;
 	if (table.cellSpacing?.gridPx) return scaleSpacedTable(table, target, table.cellSpacing.gridPx);
@@ -165,14 +171,8 @@ export function resolveTableAutofit(
 	const lastCell = table.rows[0]?.cells.at(-1);
 	const first = firstCell?.padding;
 	const last = lastCell?.padding;
-	// Under the legacy cell margins, the text of a table with cell spacing keeps its place too: the
-	// space around the outer cells and their strokes run past the text column on both sides.
 	const gridRoom =
-		availablePx -
-		frameOverhang(table) +
-		(autofit.legacyMargins && table.cellSpacing?.gridPx
-			? 4 * table.cellSpacing.gridPx + 2 * outerHalfStrokesPx(table)
-			: 0);
+		availablePx - frameOverhang(table) + (autofit.legacyMargins ? legacySpacingRoom(table) : 0);
 	const reference = autofit.legacyMargins
 		? gridRoom + (first?.left ?? 0) + (last?.right ?? 0)
 		: gridRoom;

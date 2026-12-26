@@ -133,7 +133,9 @@ export function placeMergeCarry(
 			} = geometry[index]!;
 			geometry[index] = {
 				...cell,
-				...(cell.mergeEdges?.top ? { borders: { ...cell.borders, top: cell.mergeEdges.top } } : {}),
+				...(cell.mergeEdges?.top && !layout.spacing
+					? { borders: { ...cell.borders, top: cell.mergeEdges.top } }
+					: {}),
 				contentHeightPx: bottom,
 				...(carry.rowsLeft > 1 ? { mergeRows: carry.rowsLeft } : {}),
 			};

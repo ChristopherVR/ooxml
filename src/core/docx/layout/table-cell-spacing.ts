@@ -25,6 +25,8 @@ export interface RowSpacingLayout {
 	/** The row's widest cell borders: the content of every cell lies between them. */
 	borderTopPx: number;
 	borderBottomPx: number;
+	/** How much less top margin than the row's largest each cell has: its box starts that lower. */
+	lowerPx: number[];
 	/** The row's outer edges, where the table's side borders are centred. */
 	leftPx: number;
 	rightPx: number;
@@ -33,7 +35,10 @@ export interface RowSpacingLayout {
 const widest = (row: LayoutTableRow, side: 'top' | 'bottom') =>
 	Math.max(
 		0,
-		...row.cells.map((cell) => reservedBorderPx(cell.borders?.[side] ?? cell.mergeEdges?.[side])),
+		...row.cells.map(
+			(cell) =>
+				cell.edgePx?.[side] ?? reservedBorderPx(cell.borders?.[side] ?? cell.mergeEdges?.[side]),
+		),
 	);
 
 /** Room from the row's edge to its outer cell's content, before the cell's own margin. */
@@ -49,8 +54,8 @@ export function spacedTextInset(
 export function spacedFrameProfile(table: LayoutTable): NestedFrameProfile {
 	const cells = table.rows[0]?.cells;
 	return {
-		leftPx: cells?.[0]?.borders?.left?.widthPx ?? 0,
-		rightPx: cells?.at(-1)?.borders?.right?.widthPx ?? 0,
+		leftPx: sideEdgePx(cells?.[0], 'left'),
+		rightPx: sideEdgePx(cells?.at(-1), 'right'),
 		bottomPx: table.rows.at(-1)?.cellSpacing
 			? 0
 			: Math.max(
@@ -80,9 +85,10 @@ export function layoutSpacedRow(
 	const outlineBottomPx = reservedBorderPx(outline?.bottom);
 	const abovePx = outlineTopPx + px * (source.first ? 2 : 1);
 	const belowPx = outlineBottomPx + px * (source.last ? 2 : 1);
-	// Where the outer cells have no border of their own, Word still keeps the table's width free.
-	const borderTopPx = widest(row, 'top') || (source.first ? outlineTopPx : 0);
-	const borderBottomPx = widest(row, 'bottom') || (source.last ? outlineBottomPx : 0);
+	const borderTopPx = widest(row, 'top');
+	const borderBottomPx = widest(row, 'bottom');
+	const margins = row.cells.map((cell) => cell.padding?.top ?? 0);
+	const margin = Math.max(0, ...margins);
 	const count = row.cells.length || 1;
 	let columnX = 0;
 	let edges: [number, number] | undefined;
@@ -97,9 +103,12 @@ export function layoutSpacedRow(
 			const span = cell.widthPx ?? width / count;
 			columnX = x + span;
 			edges = [edges?.[0] ?? x, columnX];
-			const left = px * (index === 0 ? 2 : 1);
-			const right = px * (index === count - 1 ? 2 : 1);
-			const { borders, mergeEdges: _edges, ...kept } = cell;
+			const { borders, mergeEdges: _edges, edgePx: _table, ...kept } = cell;
+			const leftBorder = borders?.left?.widthPx ?? 0;
+			const rightBorder = borders?.right?.widthPx ?? 0;
+			// The content keeps the room of the table's edge, and the cell's border goes around it.
+			const left = px * (index === 0 ? 2 : 1) + sideEdgePx(cell, 'left') - leftBorder;
+			const right = px * (index === count - 1 ? 2 : 1) + sideEdgePx(cell, 'right') - rightBorder;
 			return {
 				...kept,
 				xPx: x + source.edgeInsetPx + left,
@@ -107,8 +116,8 @@ export function layoutSpacedRow(
 				padding: {
 					top: (cell.padding?.top ?? 0) + borderTopPx + abovePx,
 					bottom: (cell.padding?.bottom ?? 0) + borderBottomPx + belowPx,
-					left: (cell.padding?.left ?? 0) + (borders?.left?.widthPx ?? 0),
-					right: (cell.padding?.right ?? 0) + (borders?.right?.widthPx ?? 0),
+					left: (cell.padding?.left ?? 0) + leftBorder,
+					right: (cell.padding?.right ?? 0) + rightBorder,
 				},
 			};
 		}),
@@ -161,6 +170,7 @@ export function layoutSpacedRow(
 			belowPx,
 			borderTopPx,
 			borderBottomPx,
+			lowerPx: margins.map((own) => margin - own),
 			leftPx: (edges?.[0] ?? 0) + source.edgeInsetPx,
 			rightPx: (edges?.[1] ?? 0) + source.edgeInsetPx,
 		},

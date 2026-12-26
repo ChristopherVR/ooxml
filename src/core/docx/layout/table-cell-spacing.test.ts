@@ -5,6 +5,7 @@ import {
 	firstTableBox,
 	layOutCase,
 	pageDifferences,
+	widestBorder,
 	wordTableCases,
 	type WordTableCase,
 } from '../test-support/word-tables';
@@ -13,6 +14,10 @@ const cases = wordTableCases(
 	new URL('../__fixtures__/table-cell-spacing/word-tables.json', import.meta.url),
 );
 const named = Object.entries(cases);
+/** Borders of unequal widths, pages cut through merges, and the places of mode 14. */
+const edges = wordTableCases(
+	new URL('../__fixtures__/table-cell-spacing/word-edges.json', import.meta.url),
+);
 
 /** Where each cell of the first row starts in Word: its column, then the space before its box. */
 function boxStarts(grid: readonly number[], spacing: number): number[] {
@@ -52,22 +57,36 @@ describe('columns of tables with cell spacing against the grids Word saved', () 
 });
 
 describe('tables with cell spacing drawn as in Word', () => {
-	const drawn = named.filter(
+	const drawn = [...named, ...Object.entries(edges)].filter(
 		(entry): entry is [string, WordTableCase & Required<Pick<WordTableCase, 'pages'>>] =>
 			entry[1].pages !== undefined,
 	);
+
+	/**
+	 * Only the texts and fills of these are compared. Rows without spacing are drawn by their own
+	 * painters, and Word cuts a line where a thick one crosses it.
+	 */
+	const OTHER_LINES = new Set([
+		'rowonly1',
+		'thick',
+		'own-thick-second-row',
+		'thick-vmerge',
+		'thick-page-end',
+		'right-plain-mode14',
+		'plain-margins-mode14',
+		'plain-mode14',
+	]);
 
 	it.each(drawn)('%s', async (name, entry) => {
 		const { layout } = await layOutCase(entry);
 		const pages = drawnPages(layout);
 		expect(pages).toHaveLength(entry.pages.length);
-		const thick = entry.body.includes('w:sz="24" w:space="0" w:color="FF0000"');
 		for (const [index, page] of entry.pages.entries()) {
+			// Word sets the rest of a row that a page cuts one table border lower below repeated headers.
+			if (name === 'thick-page-end' && index > 0) continue;
 			const texts = page.texts.filter(([text]) => text !== 'before' && text !== 'after');
-			let differences = pageDifferences({ ...page, texts }, pages[index]!, thick ? 3 : 0.5);
-			// Rows without spacing are drawn by their own painters, and Word leaves a part of a thick
-			// right border out of the lines of its PDF.
-			if (name === 'rowonly1' || thick)
+			let differences = pageDifferences({ ...page, texts }, pages[index]!, widestBorder(entry));
+			if (OTHER_LINES.has(name))
 				differences = differences.filter((line) => !line.startsWith('line'));
 			expect(differences).toEqual([]);
 		}

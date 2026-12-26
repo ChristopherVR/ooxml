@@ -74,16 +74,20 @@ export function settleSpacedRows(rows: LayoutTableRowBox[]): void {
 	rows.forEach((row, index) => {
 		const spacing = spacings[index];
 		if (!spacing) return;
-		for (const geometry of row.geometry ?? []) {
+		for (const [column, geometry] of (row.geometry ?? []).entries()) {
 			if (geometry.box) continue;
-			// A merge that started on an earlier page opens its box again.
-			if (geometry.mergeContinuation && geometry.mergeEdges?.top)
-				geometry.borders = { top: geometry.mergeEdges.top, ...geometry.borders };
-			const top =
-				spacing.abovePx -
-				(spacings[index - 1] ? spacing.outlineTopPx : 0) +
-				spacing.borderTopPx -
-				reservedBorderPx(geometry.borders?.top);
+			const outlineTop = spacings[index - 1] ? 0 : spacing.outlineTopPx;
+			// The sides of a merge that started on an earlier page go up to the table's border (Word 16).
+			const reopens =
+				geometry.mergeContinuation || (geometry.mergeEdges?.top && !geometry.borders?.top);
+			const top = reopens
+				? outlineTop
+				: spacing.abovePx -
+					spacing.outlineTopPx +
+					outlineTop +
+					spacing.borderTopPx +
+					spacing.lowerPx[column]! -
+					reservedBorderPx(geometry.borders?.top);
 			const covered = coveredRows(rows, index, geometry);
 			for (const part of covered) part.box = { topPx: 0, heightPx: 0 };
 			const lastIndex = index + covered.length;

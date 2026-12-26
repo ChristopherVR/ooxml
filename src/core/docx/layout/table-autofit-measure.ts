@@ -14,6 +14,7 @@ import {
 import { isEastAsianChar, type BreakToken } from './text-breaks';
 import { wordCellInset } from './table-cell-inset';
 import { placeTab } from './tab-stops';
+import { sideEdgePx } from './border-reserve';
 
 export interface ContentRange {
 	minPx: number;
@@ -124,7 +125,7 @@ function blocksRange(
 }
 
 export const sideStrokesPx = (cell: LayoutTableCell): number =>
-	(cell.borders?.left?.widthPx ?? 0) + (cell.borders?.right?.widthPx ?? 0);
+	sideEdgePx(cell, 'left') + sideEdgePx(cell, 'right');
 
 /** A cell's minimum and maximum widths with its left and right margins, in whole twips. */
 export function cellRange(
