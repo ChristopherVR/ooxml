@@ -33,6 +33,7 @@ import { followLiveShow } from './live-show';
 import { PresentationInkMirrorComponent } from './presentation-ink-mirror.component';
 import { PresentationSubtitleBarComponent } from './presentation-subtitle-bar.component';
 import { PresenterControlsComponent } from './presenter-controls.component';
+import { PresenterEndScreenComponent } from './presenter-end-screen.component';
 import { PresenterNotesTextComponent } from './presenter-notes-text.component';
 import {
 	NOTES_FONT_SIZE_DEFAULT,
@@ -89,6 +90,7 @@ const CLOCK_TICK_MS = 1000;
 		NgStyle,
 		SlideCanvasComponent,
 		PresenterControlsComponent,
+		PresenterEndScreenComponent,
 		PresenterNotesTextComponent,
 		PresentationInkMirrorComponent,
 		PresentationSubtitleBarComponent,
@@ -130,6 +132,8 @@ export class PresenterViewComponent {
 	 */
 	readonly presentationStartTime = input<number | null>(null);
 	readonly isAudienceWindowOpen = input<boolean>(false);
+	/** The show has run past its last slide. */
+	readonly endOfShow = input<boolean>(false);
 	/** Live captions, here and in the audience window. */
 	readonly subtitlesVisible = input<boolean>(false);
 
@@ -171,7 +175,7 @@ export class PresenterViewComponent {
 		const host = inject<ElementRef<HTMLElement>>(ElementRef);
 		followLiveShow({
 			stage: () => host.nativeElement,
-			slideId: () => this.currentSlide()?.id,
+			slideId: () => (this.endOfShow() ? undefined : this.currentSlide()?.id),
 			order: () =>
 				resolveShowSlideIndexes(this.slides(), this.activeCustomShow(), this.authoredRange()),
 		});
@@ -270,8 +274,10 @@ export class PresenterViewComponent {
 	 * pointer instead, so clicking then annotates rather than jumping the deck
 	 * out from under the stroke.
 	 */
-	protected readonly paneAdvancesOnClick = computed<boolean>(() =>
-		presenterPaneAdvancesOnClick(this.presenterWindow.snapshot().pointer?.tool),
+	protected readonly paneAdvancesOnClick = computed<boolean>(
+		() =>
+			!this.endOfShow() &&
+			presenterPaneAdvancesOnClick(this.presenterWindow.snapshot().pointer?.tool),
 	);
 
 	protected onSlidePaneClick(): void {

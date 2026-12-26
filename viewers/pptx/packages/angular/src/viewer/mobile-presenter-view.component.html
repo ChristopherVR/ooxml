@@ -54,6 +54,9 @@
 				/>
 			</pptx-slide-canvas>
 		</div>
+		@if (endOfShow()) {
+			<pptx-presenter-end-screen (leave)="movePresentationSlide.emit(1)" />
+		}
 	</div>
 
 	<!-- Next thumbnail -->

@@ -43,6 +43,7 @@ import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 
 import { followLiveShow } from './live-show';
 import { PresentationInkMirrorComponent } from './presentation-ink-mirror.component';
+import { PresenterEndScreenComponent } from './presenter-end-screen.component';
 import { PresenterNotesTextComponent } from './presenter-notes-text.component';
 import {
 	currentSlideAt,
@@ -93,6 +94,7 @@ const CLOCK_TICK_MS = 1000;
 	},
 	imports: [
 		NgStyle,
+		PresenterEndScreenComponent,
 		PresenterNotesTextComponent,
 		SlideCanvasComponent,
 		PresentationInkMirrorComponent,
@@ -133,6 +135,8 @@ export class MobilePresenterViewComponent {
 	// Outputs
 	// ------------------------------------------------------------------
 
+	/** The show has run past its last slide. */
+	readonly endOfShow = input<boolean>(false);
 	readonly movePresentationSlide = output<1 | -1>();
 	readonly exit = output<void>();
 
@@ -200,7 +204,7 @@ export class MobilePresenterViewComponent {
 		}
 		followLiveShow({
 			stage: () => this.host.nativeElement,
-			slideId: () => this.currentSlide()?.id,
+			slideId: () => (this.endOfShow() ? undefined : this.currentSlide()?.id),
 			order: () =>
 				resolveShowSlideIndexes(this.slides(), this.activeCustomShow(), this.authoredRange()),
 		});

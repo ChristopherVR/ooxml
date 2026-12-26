@@ -1,0 +1,19 @@
+button {
+	position: absolute;
+	inset: 0;
+	z-index: 90;
+	display: flex;
+	align-items: flex-start;
+	border: 0;
+	padding: 0.75rem 1rem;
+	background: #000;
+	color: rgba(255, 255, 255, 0.7);
+	font: inherit;
+	font-size: 12px;
+	text-align: left;
+	cursor: default;
+}
+button:focus-visible {
+	outline: 2px solid #fff;
+	outline-offset: -4px;
+}

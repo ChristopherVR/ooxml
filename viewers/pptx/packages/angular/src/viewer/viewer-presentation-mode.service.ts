@@ -35,6 +35,7 @@ import { createPresenterViewKeys } from './presenter-view-keys';
 import { PresenterWindowService } from './presenter-window.service';
 import { ViewerCustomShowsService } from './viewer-custom-shows.service';
 import { injectResolvedCustomization } from './viewer-customization.service';
+import { ViewerOptionsService } from './viewer-options.service';
 
 /** Live host accessors the presentation-mode controller needs. */
 interface PresentationModeHost {
@@ -90,6 +91,14 @@ export class ViewerPresentationModeService {
 		areCaptionsOn(this.loader.presentationProperties(), this.customization()),
 	);
 
+	private readonly viewerOptions = inject(ViewerOptionsService, { optional: true });
+	/** The slide that Presenter View went past the end of the show from. */
+	private readonly endedAt = signal<number | null>(null);
+	/** Presenter View shows the black screen at the end of the show. */
+	readonly presenterAtEnd = computed(
+		() => this.endedAt() !== null && this.endedAt() === this.host?.activeSlideIndex(),
+	);
+
 	/** The list of all slides in Presenter View (its button and Ctrl+S). */
 	readonly presenterSlidesOpen = signal(false);
 	/** The keys of the show while Presenter View is up. */
@@ -100,7 +109,7 @@ export class ViewerPresentationModeService {
 		activeSlideIndex: () => this.requireHost().activeSlideIndex(),
 		move: (direction) => this.movePresenter(direction),
 		showIndexes: () => this.customShowsCtl.showIndexes(this.requireHost().authoredRange()),
-		goTo: (index) => this.requireHost().setActiveSlideIndex(index),
+		goTo: (index) => this.movePresenterTo(index),
 		slideListOpen: () => this.presenterSlidesOpen(),
 		setSlideListOpen: (isOpen) => this.presenterSlidesOpen.set(isOpen),
 		toggleSubtitles: () => this.toggleSubtitles(),
@@ -263,6 +272,7 @@ export class ViewerPresentationModeService {
 	 * is what both read, so the swap keeps the presenter on the same slide.
 	 */
 	togglePresenterView(): void {
+		this.endedAt.set(null);
 		if (this.presentingPresenter()) {
 			this.presentingPresenter.set(false);
 			this.presenting.set(true);
@@ -272,21 +282,46 @@ export class ViewerPresentationModeService {
 		this.presenting.set(false);
 	}
 
-	/** Presenter View's Next and Previous: the slide of the running show, never a hidden one. */
+	/**
+	 * Presenter View's Next and Previous: the slide of the running show, never a hidden one. After
+	 * the last slide comes the black screen, and Next ends the show from there.
+	 */
 	movePresenter(direction: 1 | -1): void {
 		const host = this.requireHost();
-		const step = direction > 0 ? nextShowSlideIndex : previousShowSlideIndex;
-		const index = step(
-			host.activeSlideIndex(),
-			this.customShowsCtl.showIndexes(host.authoredRange()),
-		);
+		const showIndexes = this.customShowsCtl.showIndexes(host.authoredRange());
+		const current = host.activeSlideIndex();
+		if (this.presenterAtEnd()) {
+			this.endedAt.set(null);
+			if (direction > 0) {
+				this.exitPresenter();
+			}
+			return;
+		}
+		const loop = this.loader.presentationProperties().loopContinuously === true;
+		const index =
+			direction > 0
+				? nextShowSlideIndex(current, showIndexes, { loop })
+				: previousShowSlideIndex(current, showIndexes);
 		if (index !== undefined) {
 			host.setActiveSlideIndex(index);
+		} else if (direction > 0) {
+			if (this.viewerOptions?.options().advanced.slideShowEndWithBlackSlide === false) {
+				this.exitPresenter();
+			} else {
+				this.endedAt.set(current);
+			}
 		}
+	}
+
+	/** To a slide chosen in Presenter View, also back from the end of the show. */
+	movePresenterTo(index: number): void {
+		this.endedAt.set(null);
+		this.requireHost().setActiveSlideIndex(index);
 	}
 
 	/** Close the presenter view (and any audience overlay/window it opened). */
 	exitPresenter(): void {
+		this.endedAt.set(null);
 		this.presentingPresenter.set(false);
 		this.presenterSlidesOpen.set(false);
 		this.presenting.set(false);

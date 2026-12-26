@@ -1200,6 +1200,7 @@ const noopClose = (): void => undefined;
 						[authoredRange]="presentationAuthoredRange()"
 						[canvasSize]="loader.canvasSize()"
 						[mediaDataUrls]="loader.mediaDataUrls()"
+						[endOfShow]="presentationMode.presenterAtEnd()"
 						(movePresentationSlide)="presentationMode.movePresenter($event)"
 						(exit)="presentationMode.exitPresenter()"
 					/>
@@ -1214,10 +1215,11 @@ const noopClose = (): void => undefined;
 						[isAudienceWindowOpen]="presenterWindow.isAudienceWindowOpen()"
 						[subtitlesVisible]="presentationMode.subtitlesVisible()"
 						(subtitlesChange)="presentationMode.toggleSubtitles()"
+						[endOfShow]="presentationMode.presenterAtEnd()"
 						(movePresentationSlide)="presentationMode.movePresenter($event)"
 						(openAudienceWindow)="presentationMode.openAudienceWindow()"
 						(closeAudienceWindow)="presenterWindow.closeAudienceWindow()"
-						(navigateToSlide)="goTo($event)"
+						(navigateToSlide)="presentationMode.movePresenterTo($event)"
 						(exit)="presentationMode.exitPresenter()"
 					/>
 				}

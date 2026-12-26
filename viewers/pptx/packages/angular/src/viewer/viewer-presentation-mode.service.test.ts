@@ -126,12 +126,38 @@ describe('viewerPresentationModeService in Presenter View', () => {
 		presentationMode.presentPresenter();
 		presentationMode.movePresenter(1);
 		presentationMode.movePresenter(1);
-		presentationMode.movePresenter(1);
 		expect(activeSlideIndex()).toBe(2);
 		presentationMode.handlePresenterKey(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
 		expect(activeSlideIndex()).toBe(1);
 		presentationMode.handlePresenterKey(new KeyboardEvent('keydown', { key: 'Escape' }));
 		expect(presentationMode.presentingPresenter()).toBe(false);
+	});
+
+	it('shows the end of the show after the last slide, and Next ends the show from there', () => {
+		const { presentationMode, activeSlideIndex } = harness(0, { fromIndex: 1, toIndex: 2 });
+		presentationMode.presentPresenter();
+		presentationMode.movePresenterTo(2);
+		expect(presentationMode.presenterAtEnd()).toBe(false);
+		presentationMode.movePresenter(1);
+		expect(presentationMode.presenterAtEnd()).toBe(true);
+		expect(activeSlideIndex()).toBe(2);
+		presentationMode.movePresenter(-1);
+		expect(presentationMode.presenterAtEnd()).toBe(false);
+		expect(activeSlideIndex()).toBe(2);
+		presentationMode.movePresenter(1);
+		presentationMode.movePresenter(1);
+		expect(presentationMode.presenterAtEnd()).toBe(false);
+		expect(presentationMode.presentingPresenter()).toBe(false);
+	});
+
+	it('starts over instead in a show that repeats', () => {
+		const { presentationMode, activeSlideIndex, loader } = harness(0, null);
+		loader.presentationProperties.set({ loopContinuously: true });
+		presentationMode.presentPresenter();
+		presentationMode.movePresenterTo(DECK.length - 1);
+		presentationMode.movePresenter(1);
+		expect(activeSlideIndex()).toBe(0);
+		expect(presentationMode.presenterAtEnd()).toBe(false);
 	});
 });
 

@@ -3,7 +3,7 @@
  * The presenter console in use, run identically against every framework demo: its timer counts and
  * obeys Pause and Reset (issue #1175), the touch buttons of the show stay away from it on a PC with
  * a touch screen (#1176), quick presses of Previous and Next select no text (#1178), and the keys of
- * the slide show work there.
+ * the slide show work there. After the last slide comes the end of the show.
  */
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
@@ -185,4 +185,27 @@ test('notes that can be written in the console get the keys', async ({ page }) =
 	await expect(field).not.toBeFocused();
 	await expect(control(page, 'timer-toggle')).toBeVisible();
 	await expect(field).toHaveValue('be back at 3');
+});
+
+test('the end of the show follows the last slide, and Next ends the show', async ({ page }) => {
+	await openPresenterView(page);
+	// The show under the console may have its own.
+	const end = page.locator('[data-pptx-end-of-show]:visible').first();
+	const next = control(page, 'next');
+	const toTheEnd = async () => {
+		// The last slide may have effects to play first.
+		await expect(async () => {
+			// A press too many would end the show.
+			if (!(await end.isVisible())) await next.click();
+			await expect(end).toBeVisible({ timeout: 1_000 });
+		}).toPass();
+	};
+	await page.keyboard.press('End');
+	await toTheEnd();
+	await page.keyboard.press('ArrowLeft');
+	await expect(end).toHaveCount(0);
+	await expect(next).toBeVisible();
+	await toTheEnd();
+	await page.keyboard.press('ArrowRight');
+	await expect(control(page, 'timer-toggle')).toHaveCount(0);
 });

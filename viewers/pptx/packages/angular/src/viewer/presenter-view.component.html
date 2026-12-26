@@ -48,6 +48,9 @@
 				</pptx-slide-canvas>
 			</div>
 			<div class="pptx-ng-presenter-slide-badge">{{ slideBadge() }}</div>
+			@if (endOfShow()) {
+				<pptx-presenter-end-screen (leave)="movePresentationSlide.emit(1)" />
+			}
 		</div>
 
 		<!-- Controls (≈30%) -->
