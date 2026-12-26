@@ -271,7 +271,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			// module's doc comment for the fixed terms and their proving
 			// fixtures) - now that those are fixed, this is live.
 			themeMinorFont: this.themeFontMap['mn-lt'] || undefined,
-			themeLightColor: this.themeColorMap.lt1 || undefined,
+			themeLightColor: this.resolveThemeColor('bg1') || this.themeColorMap.lt1 || undefined,
 			dataRelId: diagramDataRelationshipId,
 			layoutRelId: layoutRelationshipId.length > 0 ? layoutRelationshipId : undefined,
 			drawingRelId:

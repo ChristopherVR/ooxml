@@ -79,6 +79,35 @@ describe('the colours of a SmartArt panel', () => {
 		const box = saved.drawingShapes!.find(({ text }) => text?.includes('Detail'))!;
 		expect(box.fillColor?.toUpperCase()).toBe(LIGHT);
 	});
+
+	it('uses effective bg1 when the slide master clrMap swaps light and dark colours', async () => {
+		const JSZip = (await import('jszip')).default;
+		const { handler, createSlide } = await PptxHandler.create({
+			title: 'Swapped',
+			theme: { colors: { dk1: '#141414', lt1: '#FAFAFA' } },
+		});
+		const slide = createSlide('Blank').build();
+		slide.elements.push({
+			type: 'smartArt',
+			id: 'sa',
+			name: 'SmartArt',
+			x: 0,
+			y: 0,
+			...FRAME,
+			smartArtData: boxList(),
+		} as SmartArtPptxElement);
+		const bytes = await handler.save([slide]);
+		const zip = await JSZip.loadAsync(bytes);
+		const masterPath = 'ppt/slideMasters/slideMaster1.xml';
+		const masterXml = await zip.file(masterPath)!.async('string');
+		zip.file(masterPath, masterXml.replace(/bg1="lt1"\s+tx1="dk1"/u, 'bg1="dk1" tx1="lt1"'));
+		const swappedBytes = await zip.generateAsync({ type: 'uint8array' });
+		const loaded = await new PptxHandler().load(swappedBytes.buffer as ArrayBuffer);
+		const saved = loaded.slides[0]!.elements.find(
+			(element): element is SmartArtPptxElement => element.type === 'smartArt',
+		)!.smartArtData!;
+		expect(saved.themeLightColor?.replace('#', '').toUpperCase()).toBe('141414');
+	});
 });
 
 describe('the words of an unfilled SmartArt text box', () => {
