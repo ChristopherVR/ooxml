@@ -9,6 +9,7 @@ import { effectiveFormattingRows } from './edit-style-admission';
 import { assertFormattingText } from './edit-formatting-rows';
 import { assertFormattingDependencies } from './edit-formatting-scope';
 import { textRangeNodes } from './edit-text-range-plan';
+import { recalculateVisioCells } from './edit-recalculate';
 
 export async function replaceScopedTextRanges(
 	pkg: VisioPackage,
@@ -17,6 +18,7 @@ export async function replaceScopedTextRanges(
 	document: Element,
 	edit: VisioTextRangesEdit,
 	check: () => void,
+	diagnostics: { code: string; message: string }[] = [],
 ): Promise<boolean> {
 	// A stencil instance edits its own Text, or a local copy of the master's with its markers.
 	const found = textTarget(roots.get(edit.pageId)!, edit.shapeId, check);
@@ -81,5 +83,12 @@ export async function replaceScopedTextRanges(
 	check();
 	while (text.firstChild) text.removeChild(text.firstChild);
 	for (const node of plan.nodes) text.appendChild(node);
+	// Formulas that read an instance's text follow it, as they do when all of it is replaced.
+	if (instance)
+		recalculateVisioCells(
+			roots,
+			[{ pageId: edit.pageId, shapeId: edit.shapeId, cell: 'TheText' }],
+			{ check, cycles: 'keep', diagnostics },
+		);
 	return true;
 }

@@ -88,7 +88,7 @@ describe('rich replacement planner dispatch', () => {
 				patch.query ? 'cat' : 'dog\n\ndog\n',
 			);
 		}
-		const rich = await bytesFor('<cp IX="0"/>cat\n', rows),
+		const rich = await bytesFor('a <cp IX="0"/>cat\n', rows),
 			richModel = await parseVsdx(rich);
 		await expect(
 			editVsdx(rich, visioTextReplacePlan(richModel, { ...request, replacement: 'dog\n' }).edits),

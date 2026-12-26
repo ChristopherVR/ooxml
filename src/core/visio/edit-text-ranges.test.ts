@@ -141,32 +141,11 @@ describe('source-preserving text range edits', () => {
 			editVsdx(await source(text, '', attributes), [edit([{ start: 1, end: 2, text: 'X' }])]),
 		).rejects.toThrow();
 	});
-	it('rejects stale complete text and complete rich deletion without guessing future insertion style', async () => {
+	it('rejects stale complete text', async () => {
 		await expect(
 			editVsdx(await source(), [edit([{ start: 1, end: 2, text: 'X' }], 'xxCD\nEF')]),
 		).rejects.toThrow(/Original text/);
-		await expect(
-			editVsdx(await source('<cp IX="0"/>ab<cp IX="1"/>CD\n'), [
-				edit([{ start: 0, end: 4, text: '' }], 'abCD'),
-			]),
-		).rejects.toThrow(/Deleting all rich/);
 	});
-	it.each([
-		[{ start: 0, end: 4, text: '' }],
-		[
-			{ start: 0, end: 2, text: '' },
-			{ start: 2, end: 4, text: '' },
-		],
-		[{ start: 5, end: 7, text: '' }],
-	])(
-		'refuses cumulative complete rich paragraph-body deletion %# atomically',
-		async (...ranges) => {
-			const bytes = await source(),
-				before = bytes.slice();
-			await expect(editVsdx(bytes, [edit(ranges)])).rejects.toThrow(/entire rich paragraph body/);
-			expect(bytes).toEqual(before);
-		},
-	);
 	it.each([
 		'<cp IX="0"/><pp IX="0"/>a<pp IX="1"/>bCD\nEF\n',
 		'<cp IX="0"/><pp IX="0"/><tp IX="1"/>abCD\nEF\n',
@@ -175,21 +154,10 @@ describe('source-preserving text range edits', () => {
 			editVsdx(await source(text), [edit([{ start: 1, end: 2, text: 'X' }])]),
 		).rejects.toThrow();
 	});
-	it('refuses complete run consumption that native normalizes differently from preserved markers', async () => {
-		const bytes = await source('<cp IX="0"/><pp IX="0"/>ab<cp IX="1"/>CD<cp IX="0"/>\nEF\n');
-		await expect(editVsdx(bytes, [edit([{ start: 2, end: 4, text: '' }])])).rejects.toThrow(
-			/complete character runs/,
-		);
-		await expect(editVsdx(bytes, [edit([{ start: 1, end: 4, text: 'XYZ' }])])).rejects.toThrow(
-			/complete character runs/,
-		);
-	});
 });
 
 describe('text range snapshots', () => {
 	it.each([
-		[[{ start: 0, end: 1, text: '\n' }], 'paragraph'],
-		[[{ start: 4, end: 6, text: 'X' }], 'paragraph'],
 		[[{ start: 1, end: 1, text: 'X' }], 'range'],
 		[
 			[
@@ -207,7 +175,7 @@ describe('text range snapshots', () => {
 		],
 		[[{ start: 0, end: 99, text: 'X' }], 'range'],
 		[[{ start: 0, end: 1, text: '\ud800' }], 'XML'],
-	])('rejects malformed, overlapping and paragraph-changing ranges %#', (ranges, message) => {
+	])('rejects malformed and overlapping ranges %#', (ranges, message) => {
 		expect(() => snapshotTextRanges(edit(ranges as VisioTextRangesEdit['ranges']))).toThrow(
 			new RegExp(message, 'i'),
 		);

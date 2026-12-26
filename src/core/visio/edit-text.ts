@@ -4,10 +4,8 @@ import { attribute, children } from './sheet';
 import { inspectXml } from './xml-validation';
 import { localTextTarget, textTarget } from './edit-text-target';
 import { encodeVisioPlainText, decodeVisioPlainText } from './plain-text';
-import { replaceInstanceText, type MasterTemplate } from './edit-text-instance';
+import { leadingMarkers, replaceInstanceText, type MasterTemplate } from './edit-text-instance';
 
-const plain = (node: Element) =>
-	Array.from(node.childNodes).every((item) => item.nodeType === 3 || item.nodeType === 4);
 const hasFields = (shape: Element) =>
 	children(shape, 'Section').some((section) => attribute(section, 'N') === 'Field');
 
@@ -33,7 +31,8 @@ export async function replacePlainText(
 	if (texts.length !== 1)
 		fail('UNSUPPORTED_TEXT_EDIT', 'Editing requires one existing local Text element.');
 	const node = texts[0]!;
-	if (!plain(node))
+	const markers = leadingMarkers(node);
+	if (!markers)
 		fail('UNSUPPORTED_TEXT_EDIT', 'Rich text, fields and unknown text markup cannot be edited.');
 	if (hasFields(target))
 		fail(
@@ -44,6 +43,7 @@ export async function replacePlainText(
 	await assertDependencies(target, node);
 	check();
 	while (node.firstChild) node.removeChild(node.firstChild);
+	for (const marker of markers) node.appendChild(marker);
 	node.appendChild(node.ownerDocument!.createTextNode(encodeVisioPlainText(text)));
 	return true;
 }

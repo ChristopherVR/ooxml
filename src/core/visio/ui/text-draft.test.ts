@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { VisioPage, VisioText } from '../model';
+import type { VisioTextRangesEdit } from '../edit-text-range-commands';
 import { visioTextAppendEdit, visioTextDraftEdit, visioTextSource } from './text-draft';
 
 const page = (text: Partial<VisioText>): VisioPage =>
@@ -42,12 +43,19 @@ describe('text drafts with atomic fields', () => {
 		expect(visioTextDraftEdit(withField, '1', withField.shapes[0]!.text.plainText)).toBeUndefined();
 	});
 
-	it('absorbs a neighbour for pure insertions and refuses field or paragraph changes', () => {
+	it('absorbs a neighbour for pure insertions and refuses field changes', () => {
 		expect(visioTextDraftEdit(withField, '1', 'Hi 4.00 in.! there')).toMatchObject({
 			ranges: [{ start: 8, end: 9, text: '! ' }],
 		});
 		expect(() => visioTextDraftEdit(withField, '1', 'Hi 4.50 in. there')).toThrow(/atomic/);
-		expect(() => visioTextDraftEdit(withField, '1', 'Hi\n4.00 in. there')).toThrow(/Paragraph/);
+		expect(visioTextDraftEdit(withField, '1', 'Hi\n4.00 in. there')).toMatchObject({
+			ranges: [{ start: 2, end: 3, text: '\n' }],
+		});
+		const lines = page({ plainText: 'a\n\n' });
+		const typed = (draft: string) =>
+			visioTextDraftEdit(lines, '1', draft, { ranges: true }) as VisioTextRangesEdit;
+		expect(typed('a\nb\n').ranges).toEqual([{ start: 2, end: 3, text: 'b\n' }]);
+		expect(typed('a\n\nb').ranges).toEqual([{ start: 2, end: 3, text: '\nb' }]);
 		const only = page({ plainText: 'X', fields: [{ start: 0, end: 1, cached: 'X' }] });
 		expect(() => visioTextDraftEdit(only, '1', 'XY')).toThrow(/next to/);
 	});

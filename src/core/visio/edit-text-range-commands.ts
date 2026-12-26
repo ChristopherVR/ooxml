@@ -12,8 +12,8 @@ export interface VisioTextRangesEdit {
 	shapeId: string;
 	/** Complete logical text captured with the ranges; stale source offsets are rejected. */
 	expectedText: string;
-	/** Ascending, nonempty selected spans inside paragraphs; replacement text may be empty.
-	 * Fields, paragraph break changes, competing character markers and empty rich paragraphs refuse.
+	/** Ascending, nonempty selected spans; replacement text may be empty and may hold line breaks.
+	 * A span that cuts into a field is refused.
 	 */
 	ranges: readonly VisioTextRange[];
 }
@@ -69,8 +69,6 @@ export function snapshotTextRanges(
 			!textRangeBoundary(expectedText, nextEnd)
 		)
 			fail('INVALID_EDIT', 'Text ranges require ascending nonoverlapping UTF16 scalar boundaries.');
-		if (replacement.includes('\n') || expectedText.slice(start, nextEnd).includes('\n'))
-			fail('UNSUPPORTED_TEXT_RANGE', 'Range replacement across paragraph breaks is unsupported.');
 		ranges.push({ start, end: nextEnd, text: replacement });
 		end = nextEnd;
 		output += replacement.length - (nextEnd - start);

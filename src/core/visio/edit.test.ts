@@ -73,7 +73,7 @@ describe('experimental VSDX text editing', () => {
 		);
 	});
 	it.each([
-		'<Text><cp IX="0"/>Old</Text>',
+		'<Text>O<cp IX="0"/>ld</Text>',
 		'<Text><fld IX="0">Old</fld></Text>',
 		'<Text><!--note-->Old</Text>',
 		'<Text>Old</Text><Text>Other</Text>',

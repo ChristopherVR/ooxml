@@ -1,7 +1,7 @@
 import type { VisioPage, VisioShape, VisioText } from '../model';
 import type { VisioEdit } from '../edit-commands';
 
-/** A user-facing refusal of a text draft (fields, paragraph breaks), with an exact reason. */
+/** A user-facing refusal of a text draft (an edited field), with an exact reason. */
 export class VisioTextDraftError extends Error {
 	override name = 'VisioTextDraftError';
 }
@@ -89,22 +89,20 @@ export function visioTextDraftEdit(
 		);
 	if (inField(start, end))
 		refuse('Text fields are atomic: edit the text around a field, or delete the whole shape text.');
-	if (replacement.includes('\n') || display.slice(start, end).includes('\n'))
-		refuse('Paragraph breaks cannot be added or removed in text with fields or formatting runs.');
 	if (start === end) {
-		// Range edits replace at least one character: absorb a neighbour that is not a field.
+		// Range edits replace at least one character: absorb a neighbour that is not a field. At the
+		// start of a paragraph that is the character after it, whose format the new text takes.
 		const before = high(display[start - 2]) ? 2 : 1;
 		const after = high(display[end]) ? 2 : 1;
 		if (start >= before && display[start - 1] !== '\n' && !inField(start - before, start)) {
 			start -= before;
 			replacement = display.slice(start, start + before) + replacement;
-		} else if (
-			end + after <= display.length &&
-			display[end] !== '\n' &&
-			!inField(end, end + after)
-		) {
+		} else if (end + after <= display.length && !inField(end, end + after)) {
 			replacement += display.slice(end, end + after);
 			end += after;
+		} else if (display[start - 1] === '\n') {
+			start -= 1;
+			replacement = `\n${replacement}`;
 		} else
 			refuse(
 				'Type next to at least one character that is not part of a field, or insert into empty text.',

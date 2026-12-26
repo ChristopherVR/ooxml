@@ -1,7 +1,7 @@
 import type { VisioEdit } from '../edit-commands';
 import type { VisioFormatRange, VisioTextFormatEdit } from '../edit-formatting-commands';
 import { textExtraCharacterKeys } from '../edit-formatting-text-commands';
-import type { VisioShape, VisioTextRun } from '../model';
+import type { VisioParagraph, VisioShape, VisioTextRun } from '../model';
 import {
 	visioTextDialogValues,
 	type VisioTextDialogPatch,
@@ -229,28 +229,42 @@ export function visioDraftShape(
 	const shift = draft.length - end;
 	while (end > start && end + shift > start && plainText[end - 1] === draft[end - 1 + shift]) end--;
 	const moved = (offset: number) => (offset >= end ? offset + shift : Math.min(offset, start));
+	const typed = draft.slice(start, end + shift);
+	const line = typed.indexOf('\n') + 1 || typed.length;
+	const runAt = (offset: number) => {
+		let at = 0;
+		const index = runs.findIndex((run) => offset < (at += run.text.length));
+		return index < 0 ? runs.length - 1 : index;
+	};
+	// What is typed takes the format of the characters it replaces, or of the character before it in
+	// its paragraph; text after a new line break takes that of the character after it.
+	const inside = start === end && start > 0 && plainText[start - 1] !== '\n';
+	const first = runAt(inside ? start - 1 : start);
+	const last = runAt(end);
 	let at = 0;
+	const kept = whole
+		? runs.slice(0, 1).map((run) => ({ ...run, text: draft }))
+		: runs
+				.map((run, index) => {
+					const from = at;
+					at += run.text.length;
+					return {
+						...run,
+						text:
+							run.text.slice(0, Math.max(0, start - from)) +
+							(index === first ? typed.slice(0, line) : '') +
+							(index === last ? typed.slice(line) : '') +
+							run.text.slice(Math.max(0, end - from)),
+					};
+				})
+				.filter((run, index) => run.text || !runs[index]!.text);
 	return {
 		...shape,
 		text: {
 			...shape.text,
 			plainText: draft,
 			// Replacing the whole text leaves it in the format of its first run.
-			runs: whole
-				? runs.slice(0, 1).map((run) => ({ ...run, text: draft }))
-				: runs.map((run) => {
-						const first = at;
-						at += run.text.length;
-						// What is typed takes the format of the character before it.
-						const typed = start > first ? start <= at : start === 0 && first === 0;
-						return {
-							...run,
-							text:
-								run.text.slice(0, Math.max(0, start - first)) +
-								(typed ? draft.slice(start, end + shift) : '') +
-								run.text.slice(Math.max(0, end - first)),
-						};
-					}),
+			runs: kept,
 			...(fields && {
 				fields: fields.map((field) => ({
 					...field,
@@ -258,13 +272,31 @@ export function visioDraftShape(
 					end: moved(field.end),
 				})),
 			}),
-			...(paragraphs && {
-				paragraphs: paragraphs.map((item) => ({
-					...item,
-					start: item.start && moved(item.start),
-					end: moved(item.end),
-				})),
+			...(paragraphs?.length && {
+				paragraphs: draftParagraphs(paragraphs, draft, (offset) =>
+					offset >= end + shift && (offset > start || !typed)
+						? offset - shift
+						: Math.min(offset, start),
+				),
 			}),
 		},
 	};
+}
+
+/** The paragraphs of `draft`, each in the format of the one its first character comes from. */
+function draftParagraphs(
+	paragraphs: readonly VisioParagraph[],
+	draft: string,
+	source: (offset: number) => number,
+): VisioParagraph[] {
+	const result: VisioParagraph[] = [];
+	let index = 0;
+	for (let start = 0; ;) {
+		const newline = draft.indexOf('\n', start);
+		const end = newline < 0 ? draft.length : newline;
+		while (index + 1 < paragraphs.length && paragraphs[index + 1]!.start <= source(start)) index++;
+		result.push({ ...paragraphs[index]!, start, end });
+		if (newline < 0) return result;
+		start = end + 1;
+	}
 }

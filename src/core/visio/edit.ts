@@ -997,7 +997,15 @@ async function runTransaction(
 							check,
 							formulaDiagnostics,
 						)
-					: replaceScopedTextRanges(pkg, pagePaths, roots, document!, command, check))
+					: replaceScopedTextRanges(
+							pkg,
+							pagePaths,
+							roots,
+							document!,
+							command,
+							check,
+							formulaDiagnostics,
+						))
 			) {
 				dirty.set(path, root);
 				textChanged = true;

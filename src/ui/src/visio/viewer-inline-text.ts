@@ -31,8 +31,8 @@ const FORMAT_KEYS: Readonly<Record<string, 'bold' | 'italic' | 'underline'>> = {
 	u: 'underline',
 };
 
-/** A local shape with several formatting runs keeps them when its text is edited. */
-const keepsRuns = (shape: VisioShape) => shape.masterId === undefined && shape.text.runs.length > 1;
+/** Text with several formats, a stencil shape's inherited text too, keeps them when it is edited. */
+const keepsRuns = (shape: VisioShape) => shape.text.runs.length > 1;
 
 interface Session {
 	pageId: string;
@@ -200,8 +200,7 @@ export class ViewerInlineText {
 			});
 		return edits;
 	}
-	/** A local shape with several formatting runs keeps them: only the changed span is replaced.
-	 * Typing over a stencil shape's inherited text replaces it whole, as in Visio. */
+	/** Text with several formats keeps them: only the changed span is replaced. */
 	#draftEdit(page: VisioPage, shapeId: string, draft: string) {
 		const shape = visioTextShape(page, shapeId);
 		return visioTextDraftEdit(

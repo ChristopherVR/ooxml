@@ -4,8 +4,8 @@ import { decodeVisioPlainText } from './plain-text';
 import { attribute, children } from './sheet';
 
 /**
- * The plain text a local shape shows, for formulas that read `TheText`. Unknown (undefined) when
- * the text is inherited from a master, holds fields or rich runs, or the shape is not on the page.
+ * The plain text a shape shows, for formulas that read `TheText`. Unknown (undefined) when the text
+ * is inherited from a master or holds fields, or the shape is not on the page.
  */
 export function plainShapeText(root: Element | undefined, shapeId: string): string | undefined {
 	if (!root) return undefined;
@@ -13,15 +13,18 @@ export function plainShapeText(root: Element | undefined, shapeId: string): stri
 	while (pending.length) {
 		const shape = pending.pop()!;
 		if (attribute(shape, 'ID') === shapeId) {
-			if (shape.hasAttribute('Master') || shape.hasAttribute('MasterShape')) return undefined;
 			if (children(shape, 'Section').some((section) => attribute(section, 'N') === 'Field'))
 				return undefined;
 			const texts = children(shape, 'Text');
 			if (texts.length > 1) return undefined;
 			const node = texts[0];
-			if (!node) return '';
+			if (!node)
+				return shape.hasAttribute('Master') || shape.hasAttribute('MasterShape') ? undefined : '';
 			const plain = Array.from(node.childNodes).every(
-				(item) => item.nodeType === 3 || item.nodeType === 4,
+				(item) =>
+					item.nodeType === 3 ||
+					item.nodeType === 4 ||
+					['cp', 'pp', 'tp'].includes((item as Element).localName),
 			);
 			return plain ? decodeVisioPlainText(node.textContent ?? '') : undefined;
 		}

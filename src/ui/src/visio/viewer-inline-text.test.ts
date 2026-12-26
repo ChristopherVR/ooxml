@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cell, fixture, rectangle, section, shape } from '../../../core/visio/test-fixtures';
 import { pointerViewer } from './__fixtures__/pointer-viewer';
 import { ViewerFormatting } from './viewer-formatting';
 import { TYPED_FORMAT_MESSAGE, TYPED_FORMAT_REFUSED, ViewerInlineText } from './viewer-inline-text';
@@ -422,6 +423,70 @@ describe('a character format at the insertion point', () => {
 		view.type('!');
 		await view.editor.commitDraft();
 		expect(view.runs()).toEqual(['Movable', '! b']);
+		view.end();
+	});
+});
+
+describe('a stencil shape whose text has several formats', () => {
+	const size = cell('Width', 2) + cell('Height', 1);
+	const rows = section(
+		'Character',
+		`<Row IX="0">${cell('Style', 0)}</Row><Row IX="1">${cell('Style', 1)}</Row>`,
+	);
+	async function stencil() {
+		const view = await setup();
+		await view.ui.controller.load(
+			await fixture({
+				masters: [
+					{
+						id: '4',
+						shapes: shape(
+							'9',
+							`${size}${rectangle}${rows}<Text>Step <cp IX="1"/>one<cp IX="0"/> of two\n</Text>`,
+						),
+					},
+				],
+				pages: [
+					{
+						id: '1',
+						contents: `<Shapes>${shape('1', cell('PinX', 3) + cell('PinY', 5), 'Master="4"')}</Shapes>`,
+					},
+				],
+			}),
+		);
+		return {
+			...view,
+			async retype(text: string) {
+				view.ui.select(['1']);
+				view.editor.start();
+				view.editor.input.value = text;
+				const { status } = await view.editor.commitDraft();
+				await view.ui.done();
+				expect([status, view.messages]).toEqual(['committed', []]);
+				return view.ui.controller.state
+					.document!.pages[0]!.shapes[0]!.text.runs.filter((run) => run.text)
+					.map((run) => run.text + (run.bold ? ' b' : ''));
+			},
+		};
+	}
+
+	it('keeps the formats around what is typed, the first time and again', async () => {
+		const view = await stencil();
+		expect(await view.retype('Step one of three')).toEqual(['Step ', 'one b', ' of three']);
+		expect(await view.retype('Stage one of three')).toEqual(['Stage ', 'one b', ' of three']);
+		await view.ui.controller.undo();
+		await view.ui.controller.undo();
+		expect(view.text()).toBe('Step one of two');
+		view.end();
+	});
+
+	it('takes line breaks, and a new text in the format of the first characters', async () => {
+		const view = await stencil();
+		expect((await view.retype('Step\none of two')).slice(-2)).toEqual(['one b', ' of two']);
+		expect(await view.retype('New')).toEqual(['New']);
+		expect(await view.retype('Newer')).toEqual(['Newer']);
+		expect(await view.retype('')).toEqual([]);
+		expect(await view.retype('Last')).toEqual(['Last']);
 		view.end();
 	});
 });

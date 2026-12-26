@@ -14,6 +14,23 @@ const knownMarkup = (text: Element) =>
 		(node) => !isMarkup(node) || ['cp', 'pp', 'tp', 'fld'].includes((node as Element).localName),
 	);
 
+/**
+ * The run markers of text in one format: they all stand before its first character, as Visio writes
+ * them after it replaced all of a formatted text. `undefined` when other markup, or a marker
+ * further on, means that replacing the text could lose something.
+ */
+export function leadingMarkers(text: Element): Element[] | undefined {
+	const markers: Element[] = [];
+	let characters = false;
+	for (const node of Array.from(text.childNodes)) {
+		if (!isMarkup(node)) characters ||= !!node.nodeValue;
+		else if (characters || !['cp', 'pp', 'tp'].includes((node as Element).localName))
+			return undefined;
+		else markers.push(node as Element);
+	}
+	return markers;
+}
+
 /** A zero, error-free, formula-free cached lock; anything else is treated as protected. */
 function assertUnlocked(shape: Element, template: Element): void {
 	// A local lock wins; without one the master's applies.
@@ -43,14 +60,16 @@ const AFTER_TEXT = ['Data1', 'Data2', 'Data3', 'ForeignData', 'Shapes'];
 /**
  * Replace all text of a stencil (master) instance, as typing in one does. Recorded from Visio 16:
  * the instance gains a plain local `Text` and nothing else, even over formatted master text (the
- * first run's format applies); when the master text holds fields, each inherited Field row is
- * marked deleted locally. Master formulas that size the shape from its text are recalculated by
- * Visio when it opens the file; the saved size is kept until then.
+ * first run's format applies, with a marker only when that is not row zero); when the master text
+ * holds fields, each inherited Field row is marked deleted locally. Master formulas that size the
+ * shape from its text are recalculated by Visio when it opens the file; the saved size is kept
+ * until then.
  */
 export function replaceInstanceText(shape: Element, template: Element, text: string): boolean {
 	const local = single(shape, 'The shape');
 	const inherited = single(template, 'The master shape');
-	if (local && Array.from(local.childNodes).some(isMarkup))
+	const markers = local && leadingMarkers(local);
+	if (local && !markers)
 		fail(
 			'UNSUPPORTED_TEXT_EDIT',
 			'This stencil shape has its own formatted text; edit part of the text instead.',
@@ -64,7 +83,7 @@ export function replaceInstanceText(shape: Element, template: Element, text: str
 		? []
 		: fieldSections(template).flatMap((section) => children(section, 'Row'));
 	const current = local ?? inherited;
-	if (!fields.length && current && !Array.from(current.childNodes).some(isMarkup))
+	if (!fields.length && current && (markers || !Array.from(current.childNodes).some(isMarkup)))
 		if (decodeVisioPlainText(current.textContent ?? '') === text) return false;
 	const document = shape.ownerDocument!;
 	if (fields.length) {
@@ -81,12 +100,21 @@ export function replaceInstanceText(shape: Element, template: Element, text: str
 		}
 		insertBeforeTail(shape, section, ['Text', ...AFTER_TEXT]);
 	}
+	// Without markers the text takes row zero, so inherited text that starts in another row keeps it.
+	const first: Element[] = [];
+	for (const child of local || !inherited ? [] : Array.from(inherited.childNodes)) {
+		if (!isMarkup(child)) break;
+		const marker = child as Element;
+		if (['cp', 'pp', 'tp'].includes(marker.localName) && Number(attribute(marker, 'IX') ?? 0))
+			first.push(document.importNode(marker, true) as Element);
+	}
 	let node = local;
 	if (!node) {
 		node = document.createElementNS(shape.namespaceURI, 'Text');
 		insertBeforeTail(shape, node, AFTER_TEXT);
 	}
 	while (node.firstChild) node.removeChild(node.firstChild);
+	for (const marker of markers ?? first) node.appendChild(marker);
 	node.appendChild(document.createTextNode(encodeVisioPlainText(text)));
 	return true;
 }

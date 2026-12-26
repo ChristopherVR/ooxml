@@ -108,12 +108,26 @@ describe('text of stencil (master) instances', () => {
 		expect((await parseVsdx(typed.bytes)).pages[0]!.shapes[0]!.text.plainText).toBe('No fields');
 	});
 
+	it('keeps the one format that text of its own or of the master starts with', async () => {
+		// Visio leaves these markers once all of a formatted text was replaced.
+		const local = instance('<Text><cp IX="1"/><pp IX="0"/><tp IX="0"/>Mine\n</Text>');
+		const saved = await type(await source(local), 'Yours');
+		expect(await part(saved.bytes, PAGE)).toContain(
+			'<Text><cp IX="1"/><pp IX="0"/><tp IX="0"/>Yours\n</Text>',
+		);
+		expect((await type(saved.bytes, 'Yours')).changedParts).toEqual([]);
+		const later = master('<Text><cp IX="1"/><pp IX="0"/>Rich\n</Text>');
+		expect(
+			await part((await type(await source(instance(), later), 'Plain')).bytes, PAGE),
+		).toContain('<Text><cp IX="1"/>Plain\n</Text>');
+	});
+
 	it('refuses unknown master markup, local formatted text and a missing master', async () => {
 		const unknown = master('<Text><x:y xmlns:x="urn:x"/>Odd\n</Text>');
 		await expect(type(await source(instance(), unknown), 'Plain')).rejects.toMatchObject({
 			code: 'UNSUPPORTED_TEXT_EDIT',
 		});
-		const local = instance('<Text><cp IX="0"/>Mine\n</Text>');
+		const local = instance('<Text>Mi<cp IX="0"/>ne\n</Text>');
 		await expect(type(await source(local), 'Plain')).rejects.toMatchObject({
 			code: 'UNSUPPORTED_TEXT_EDIT',
 		});

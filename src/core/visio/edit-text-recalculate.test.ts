@@ -88,6 +88,27 @@ describe('plain text edits recalculate the cells that read the text', () => {
 		expect(xml).toContain('<Cell N="Width" V="3"');
 		expect(xml).toContain('<Cell N="LocPinX" V="1.5"');
 	});
+	it('follows the formatted text of a stencil shape that is edited in part', async () => {
+		const bytes = await fixture({
+			masters: [{ id: '4', shapes: shape('9', '<Text>a<cp IX="0"/>bc\n</Text>') }],
+			pages: [
+				{
+					id: '0',
+					contents: `<Shapes>${shape('1', '', 'Master="4"')}${shape('2', rectangle + user({ Len: ['3', 'LEN(SHAPETEXT(Sheet.1!TheText))'] }))}</Shapes>`,
+				},
+			],
+		});
+		const saved = await editVsdx(bytes, [
+			{
+				type: 'replace-text-ranges',
+				pageId: '0',
+				shapeId: '1',
+				expectedText: 'abc',
+				ranges: [{ start: 2, end: 3, text: 'def' }],
+			},
+		]);
+		expect(cacheOf(await pageXml(saved.bytes), 'Len')).toBe('5');
+	});
 	it('refuses atomically when the dependent formula cannot be evaluated', async () => {
 		const bytes = await fixture({
 			pages: [
