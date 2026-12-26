@@ -7,7 +7,7 @@ import { formatRange, parseRange } from '../address';
 import type { Worksheet } from '../model';
 import { parseSqref } from '../read/sheet-props';
 import { buildXml, elements, parseXml, type XmlElement } from '../../xml/index';
-import { type AxisShift, sameRange, shiftIndex } from './range-math';
+import { type AxisShift, sameRange, shiftIndex, shiftRange } from './range-math';
 import { joinRuleAreas, ruleAreas } from './band-rule-ranges';
 import type { Band } from './shift-sheet';
 
@@ -227,6 +227,76 @@ function shiftReferenceAttributes(
 }
 
 /**
+ * Splits a `protectedRange` (`Allow Edit Ranges`) crossed by a band shift in the exact stored
+ * piece order measured in Excel 16.0.20625:
+ * - Vertical band shifts split into full-height column strips: `[left, right, middle]` when the
+ *   range extends above `shift.at` (middle widens/shrinks in place), or `[middle, left, right]`
+ *   when the range starts at or below `shift.at` (middle moves away).
+ * - Horizontal band shifts emit the pre-shift column strip first, then above-band, below-band,
+ *   and the shifted in-band strip.
+ */
+function splitProtectedRangeInBand(range: CellRange, shift: AxisShift, band: Band): CellRange[] {
+	const other = shift.axis === 'row' ? 'col' : 'row';
+	if (range.end[other] < band.lo || range.start[other] > band.hi) return [range];
+	if (range.start[other] >= band.lo && range.end[other] <= band.hi) {
+		const moved = shiftRange(range, shift);
+		return moved ? [moved] : [];
+	}
+	if (range.end[shift.axis] < shift.at) return [range];
+
+	if (shift.axis === 'row') {
+		const sides: CellRange[] = [];
+		if (range.start.col < band.lo) {
+			sides.push({ start: range.start, end: { row: range.end.row, col: band.lo - 1 } });
+		}
+		if (range.end.col > band.hi) {
+			sides.push({ start: { row: range.start.row, col: band.hi + 1 }, end: range.end });
+		}
+		const middle = shiftRange(
+			{
+				start: { row: range.start.row, col: Math.max(range.start.col, band.lo) },
+				end: { row: range.end.row, col: Math.min(range.end.col, band.hi) },
+			},
+			shift,
+		);
+		if (!middle) return sides;
+		return range.start.row < shift.at ? [...sides, middle] : [middle, ...sides];
+	}
+
+	const out: CellRange[] = [];
+	if (range.start.col < shift.at) {
+		out.push({ start: range.start, end: { row: range.end.row, col: shift.at - 1 } });
+	}
+	const afterAtStart = Math.max(range.start.col, shift.at);
+	if (range.start.row < band.lo) {
+		out.push({
+			start: { row: range.start.row, col: afterAtStart },
+			end: { row: band.lo - 1, col: range.end.col },
+		});
+	}
+	if (range.end.row > band.hi) {
+		out.push({
+			start: { row: band.hi + 1, col: afterAtStart },
+			end: range.end,
+		});
+	}
+	const shifted = shiftRange(
+		{
+			start: { row: Math.max(range.start.row, band.lo), col: range.start.col },
+			end: { row: Math.min(range.end.row, band.hi), col: range.end.col },
+		},
+		shift,
+	);
+	if (shifted && shifted.end.col >= shift.at) {
+		out.push({
+			start: { row: shifted.start.row, col: Math.max(shifted.start.col, shift.at) },
+			end: shifted.end,
+		});
+	}
+	return out;
+}
+
+/**
  * Moves the references in a sheet's preserved XML for a row or column insert/delete. With a band
  * (insert/delete cells) page breaks stay put, as in Excel.
  */
@@ -254,11 +324,21 @@ export function shiftPreservedXml(
 		(root) => shiftSqrefs(root, moveRanges, shift, typeof banded === 'object' ? banded : undefined),
 		(xml) => xml.includes('sqref'),
 	);
+	const moveProtected =
+		typeof banded === 'object'
+			? (range: CellRange) => splitProtectedRangeInBand(range, shift, banded)
+			: moveReferences;
 	for (const [key, element, attribute] of REFERENCE_ATTRIBUTES)
 		editEntries(
 			sheet,
 			key,
-			(root) => shiftReferenceAttributes(root, element, attribute, moveReferences),
+			(root) =>
+				shiftReferenceAttributes(
+					root,
+					element,
+					attribute,
+					key === 'protectedRanges' ? moveProtected : moveReferences,
+				),
 			(xml) => xml.includes(element),
 		);
 }

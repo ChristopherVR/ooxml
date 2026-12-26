@@ -149,4 +149,44 @@ describe('range elements of a worksheet follow row and column edits', () => {
 		expect(xml).toContain('<protectedRange name="Inputs" sqref="B7"');
 		expect(again.sheets[0]!.ignoredErrors?.[0]?.ranges[0]?.start.row).toBe(6);
 	});
+
+	it('splits Allow Edit Ranges in Excel 16.0 stored piece order on vertical and horizontal band shifts', async () => {
+		// Vertical insert down B2:C3 and delete up B11:C12 (measured in Excel 16.0.20625).
+		const { wb: wbV, s: sV } = await open(
+			'<protectedRanges>' +
+				'<protectedRange name="RangeA" sqref="A1:E5"/>' +
+				'<protectedRange name="RangeB" sqref="B2:D4"/>' +
+				'<protectedRange name="LeftIn" sqref="A2:C4"/>' +
+				'<protectedRange name="RangeC" sqref="A10:E14"/>' +
+				'</protectedRanges>',
+		);
+		sV.insertCellsShift(0, parseRange('B2:C3')!, 'down');
+		const xmlV1 = await saved(wbV);
+		expect(xmlV1).toContain('<protectedRange name="RangeA" sqref="A1:A5 D1:E5 B1:C7"/>');
+		expect(xmlV1).toContain('<protectedRange name="RangeB" sqref="B4:C6 D2:D4"/>');
+		expect(xmlV1).toContain('<protectedRange name="LeftIn" sqref="B4:C6 A2:A4"/>');
+		sV.deleteCellsShift(0, parseRange('B13:C14')!, 'up');
+		// After shifting B2:C3 down 2 rows, RangeC's B:C band shifted down 2 rows first; test clean delete:
+		const { wb: wbD, s: sD } = await open(
+			'<protectedRanges><protectedRange name="RangeC" sqref="A10:E14"/></protectedRanges>',
+		);
+		sD.deleteCellsShift(0, parseRange('B11:C12')!, 'up');
+		expect(await saved(wbD)).toContain(
+			'<protectedRange name="RangeC" sqref="A10:A14 D10:E14 B10:C12"/>',
+		);
+
+		// Horizontal insert right B10:C11 (measured in Excel 16.0.20625).
+		const { wb: wbH, s: sH } = await open(
+			'<protectedRanges>' +
+				'<protectedRange name="FullH" sqref="A9:E12"/>' +
+				'<protectedRange name="InBotH" sqref="A10:E12"/>' +
+				'<protectedRange name="TopInH" sqref="A9:E11"/>' +
+				'</protectedRanges>',
+		);
+		sH.insertCellsShift(0, parseRange('B10:C11')!, 'right');
+		const xmlH = await saved(wbH);
+		expect(xmlH).toContain('<protectedRange name="FullH" sqref="A9:A12 B9:E9 B12:E12 B10:G11"/>');
+		expect(xmlH).toContain('<protectedRange name="InBotH" sqref="A10:A12 B12:E12 B10:G11"/>');
+		expect(xmlH).toContain('<protectedRange name="TopInH" sqref="A9:A11 B9:E9 B10:G11"/>');
+	});
 });
