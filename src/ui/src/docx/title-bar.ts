@@ -96,6 +96,12 @@ export function createTitleBar(
 	element.setAttribute('mobile-quick-access', '');
 	// A host that draws its own document bar hides this one: `docx-editor::part(title-bar)`.
 	element.setAttribute('part', 'title-bar');
+	// A click on Save or another button leaves the keyboard in the document, as in Word: Ctrl+Z and
+	// Ctrl+Y would not reach it from here.
+	element.addEventListener('mousedown', (event) => {
+		if (event.composedPath().some((target) => target instanceof HTMLButtonElement))
+			event.preventDefault();
+	});
 	const toolbar = createQuickAccessToolbar({
 		titleBar: element,
 		preferences,
