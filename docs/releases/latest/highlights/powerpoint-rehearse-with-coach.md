@@ -11,7 +11,8 @@ or hard to hear.
 
 ![The rehearsal report with the pace, the filler words and the repeated words](../assets/powerpoint-rehearse-with-coach.webp)
 
-Your voice stays on your device. It is measured there and never recorded, and the report is gone when
-you close it. The parts about words need a browser that recognises speech on the device, or a service
-that your organisation adds. Without either, the report says which parts it could not measure, and
-the pace is an estimate for English only.
+Your voice is measured on your device and never recorded, and the report is gone when you close it. The
+parts about words need a browser that recognises speech on the device. Your organisation can also
+offer a speech service, or allow the online recognition of your browser: your voice is sent there only
+after you tick it. Without any of these, the report says which parts it could not
+measure, and the pace is an estimate for English only.
