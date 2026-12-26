@@ -13,6 +13,7 @@ import {
 import { shiftGroupConnector } from './edit-group-connector';
 import { rerouteConnector, routeOf } from './edit-connector-reroute';
 import { isNativeGlueCell } from './edit-connector-glue';
+import { assertStencilLinePath, isStencilLine, stencilLinePath } from './edit-stencil-line';
 import { effectiveCells } from './edit-stencil-connector';
 import {
 	assertParentIndependent,
@@ -221,7 +222,7 @@ export function groupVisioShapes(
 		const x = clean(plan.pinX - minX),
 			y = clean(plan.pinY - minY);
 		const instance = instances.get(plan.member);
-		if (groupConnector(plan.member)) shiftGroupConnector(plan.member, -minX, -minY);
+		if (groupConnector(plan.member)) shiftGroupConnector(root, plan.member, -minX, -minY, check);
 		else if (instance) placeInstance(instance, x, y, check);
 		else {
 			setCell(plan.member, 'PinX', x);
@@ -356,6 +357,13 @@ export function ungroupVisioShape(
 				})
 			: [],
 	);
+	const linePaths = new Map(
+		turned
+			? members
+					.filter((member) => groupConnector(member) && isStencilLine(member))
+					.map((member) => [member, stencilLinePath(member, parent.matrix)] as const)
+			: [],
+	);
 	check();
 	const poses: InstancePoseEdit[] = [];
 	for (const node of scaling) node.removeAttribute('F');
@@ -363,7 +371,7 @@ export function ungroupVisioShape(
 	for (const plan of plans) {
 		const instance = instances.get(plan.member);
 		if (groupConnector(plan.member)) {
-			if (!turned) shiftGroupConnector(plan.member, clean(e), clean(f));
+			if (!turned) shiftGroupConnector(root, plan.member, clean(e), clean(f), check);
 			container.insertBefore(plan.member, group);
 			continue;
 		}
@@ -401,6 +409,9 @@ export function ungroupVisioShape(
 				rerouteConnector(new Map([[edit.pageId, root]]), edit.pageId, line, check, {
 					free: pageEnds.get(member)!,
 				});
+			// A drawing beside the run of its ends would come out mirrored from a flipped group.
+			const path = linePaths.get(member);
+			if (path) assertStencilLinePath(member, path);
 		}
 	return poses;
 }

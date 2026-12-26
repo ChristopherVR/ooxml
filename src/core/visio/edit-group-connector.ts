@@ -1,5 +1,5 @@
 import { attribute, children } from './sheet';
-import { fail } from './package-common';
+import { fail, VisioPackageError } from './package-common';
 import { isNativeGlueCell } from './edit-connector-glue';
 import { markPlannedMemberCell, markGroupConnector, groupConnector } from './edit-group-rotation';
 import {
@@ -12,6 +12,7 @@ import { proveConnector, connectRows, topShape } from './edit-connector';
 import { shapeChain } from './edit-connector-world';
 import { proveConnectorShape } from './edit-connector-reroute';
 import { settleDrawnLine } from './edit-line-settle';
+import { isStencilLine, shiftStencilLine, stencilLinePath } from './edit-stencil-line';
 import { isLineSheet } from './edit-geometry-admission';
 import { cells, numeric, setCell } from './edit-geometry-cells';
 
@@ -40,7 +41,6 @@ export function prepareGroupConnector(
 	members?: readonly Element[],
 ): boolean {
 	if (groupConnector(shape)) return true;
-	if (master && !isDynamicConnectorMaster(master)) return false;
 	const refuse = (): never =>
 		fail(
 			'UNSUPPORTED_GROUP_EDIT',
@@ -58,7 +58,21 @@ export function prepareGroupConnector(
 		['1', 'true'].includes(attribute(shape, 'Del') ?? '')
 	)
 		return refuse();
-	if (master) registerStencilShape(shape, master);
+	if (master) {
+		registerStencilShape(shape, master);
+		if (!isDynamicConnectorMaster(master)) {
+			if (!isStencilLine(shape)) return false;
+			try {
+				stencilLinePath(shape);
+			} catch (error) {
+				if (!(error instanceof VisioPackageError) || error.code.startsWith('LIMIT_')) throw error;
+				fail(
+					'UNSUPPORTED_GROUP_EDIT',
+					'A line of a stencil whose master does not draw it from its two ends cannot be part of a group.',
+				);
+			}
+		}
+	}
 	const glue = proveConnector(root, id, shape);
 	if (!master) {
 		settleDrawnLine(shape);
@@ -104,9 +118,17 @@ export function prepareGroupConnector(
 /**
  * Carries a proven connector into or out of a group that is neither turned nor flipped: its ends
  * and pin move with the frame, and its size, path, text and glue stay, as Visio saves it
- * (`__fixtures__/group-internal-connector.xml`).
+ * (`__fixtures__/group-internal-connector.xml`). A line of another master computes the pin from
+ * its ends with formulas of its own (`shiftStencilLine`).
  */
-export function shiftGroupConnector(shape: Element, dx: number, dy: number): void {
+export function shiftGroupConnector(
+	root: Element,
+	shape: Element,
+	dx: number,
+	dy: number,
+	check: () => void,
+): void {
+	if (isStencilLine(shape)) return shiftStencilLine(root, shape, dx, dy, check);
 	const effective = stencilTemplate(shape) ? effectiveCells(shape) : cells(shape);
 	const local = cells(shape);
 	for (const name of ['PinX', 'PinY', 'BeginX', 'BeginY', 'EndX', 'EndY']) {

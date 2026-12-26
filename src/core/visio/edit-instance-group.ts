@@ -1,4 +1,6 @@
 import { executableCellFormula } from './cell-formula';
+import { registerStencilShape, stencilTemplate } from './edit-stencil-connector';
+import { isStencilLine } from './edit-stencil-line';
 import type { VisioEdit } from './edit-commands';
 import { connectRows, topShape } from './edit-connector';
 import { shapeChain } from './edit-connector-world';
@@ -71,20 +73,21 @@ async function prove(
 		['BeginX', 'EndX'].some((name) => instanceCell(target, name)) &&
 		!prepareGroupConnector(instance, master, members)
 	)
-		refuse("Only Visio's Dynamic connector can be part of a group, not another line of a stencil.");
+		refuse('A line of a stencil whose master has shapes of its own cannot be part of a group.');
 	const layers = children(instance, 'Cell').find((cell) => attribute(cell, 'N') === 'LayerMember');
 	await assertInstanceLayersUnlocked(pkg, pageId, attribute(layers, 'V'));
 	if (regroup) {
 		if (instanceFlag(target, 'LockGroup') !== 0)
 			fail('EDIT_PROTECTED_CELL', 'The stencil shape is protected against grouping.');
 		// A master formula that reads its parent sheet would change value with the new parent.
-		if (groupConnector(instance)) return target as GroupInstance;
+		if (groupConnector(instance) && !isStencilLine(instance)) return target as GroupInstance;
 		for (const node of [master, ...Array.from(master.getElementsByTagName('*'))]) {
 			const source = executableCellFormula(attribute(node, 'F'));
 			if (source && visioFormulaFunctions(source).some((name) => VISIO_PARENT_FUNCTIONS.has(name)))
 				refuse('The stencil shape computes cells from the sheet it sits in.');
 		}
 	}
+	if (groupConnector(instance)) return target as GroupInstance;
 	const view = instanceView(target, TRANSFORM);
 	if (
 		!TRANSFORM.slice(0, 4).every((name) =>
@@ -129,23 +132,38 @@ async function prepareExternalGroupConnectors(
 		if (id) targetIds.add(id);
 		for (const container of children(node, 'Shapes')) pending.push(...children(container, 'Shape'));
 	}
+	const resolve = async (shape: Element): Promise<Element | undefined> => {
+		try {
+			return await template(attribute(shape, 'Master')!);
+		} catch (error) {
+			if (!(error instanceof VisioPackageError) || error.code.startsWith('LIMIT_')) throw error;
+			return undefined;
+		}
+	};
+	const followers = new Set<string>();
 	for (const row of connectRows(root)) {
-		if (!targetIds.has(attribute(row, 'ToSheet') ?? '')) continue;
 		const fromId = attribute(row, 'FromSheet');
-		if (!fromId) continue;
+		if (fromId && targetIds.has(attribute(row, 'ToSheet') ?? '')) followers.add(fromId);
+	}
+	// The connector's other end can hold a stencil shape in a group, whose size and pin are its
+	// master's until it has its own.
+	for (const row of connectRows(root)) {
+		if (!followers.has(attribute(row, 'FromSheet') ?? '')) continue;
+		check();
+		const chain = shapeChain(root, attribute(row, 'ToSheet') ?? '');
+		const held = chain && chain.length > 1 ? chain.at(-1)! : undefined;
+		if (!held?.hasAttribute('Master') || stencilTemplate(held)) continue;
+		const master = await resolve(held);
+		if (master) registerStencilShape(held, master);
+	}
+	for (const fromId of followers) {
 		const chain = shapeChain(root, fromId);
 		if (!chain || chain.length <= 1) continue;
 		const connector = chain.at(-1)!;
 		if (groupConnector(connector)) continue;
 		if (connector.hasAttribute('Master')) {
-			let master: Element;
-			try {
-				master = await template(attribute(connector, 'Master')!);
-			} catch (error) {
-				if (!(error instanceof VisioPackageError) || error.code.startsWith('LIMIT_')) throw error;
-				continue;
-			}
-			prepareGroupConnector(connector, master);
+			const master = await resolve(connector);
+			if (master) prepareGroupConnector(connector, master);
 		} else if (isDrawnConnector(connector)) {
 			prepareGroupConnector(connector, undefined);
 		}

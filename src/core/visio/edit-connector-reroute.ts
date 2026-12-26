@@ -132,6 +132,9 @@ export function rerouteConnector(
 		? shapeChain(root, attribute(shape, 'ID')!)!.slice(0, -1)
 		: [];
 	const parent = parents.length ? worldFrame(parents).transform : undefined;
+	const inParent = (point: VisioRoutePoint): VisioRoutePoint =>
+		(parent ? localPoint(parent, point) : point) ??
+		fail('UNSUPPORTED_GROUP_EDIT', 'The connector parent has no usable transform.');
 	const stored = (end: End): VisioRoutePoint => {
 		const point = {
 			x: numeric(local.get(`${prefix(end)}X`)),
@@ -158,7 +161,7 @@ export function rerouteConnector(
 			root,
 			pageId,
 			shape,
-			{ begin: chosen.begin.point, end: chosen.end.point },
+			{ begin: inParent(chosen.begin.point), end: inParent(chosen.end.point) },
 			check,
 		);
 		proveConnectorShape(shape, 'straight');
@@ -208,12 +211,7 @@ export function rerouteConnector(
 		// Glue and obstacle routing use page axes. A grouped connector stores all of its
 		// coordinates, including the bend, in its immediate parent's frame. One that was just
 		// ungrouped has the page as its frame.
-		if (!parent) return spaced;
-		return spaced.map(
-			(vertex) =>
-				localPoint(parent, vertex) ??
-				fail('UNSUPPORTED_GROUP_EDIT', 'The connector parent has no usable transform.'),
-		);
+		return spaced.map(inParent);
 	};
 	const pages = stencil
 		? (routed ? layoutRoutedStencilLine : layoutStencilConnector)(

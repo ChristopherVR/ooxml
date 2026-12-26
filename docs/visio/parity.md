@@ -839,12 +839,9 @@ test saves and reopens the settings.
   group. A stencil shape that leaves a turned or flipped group takes its angle and flips in one
   write, so the connectors outside the group, for which nothing moved, stay byte for byte. Tests
   of this update have not been run.)
-- **Remaining limits.** Groups that hold other lines of a stencil or external glue sources can still
-  block edits, a group that holds a line with a free end cannot be resized, as can stencil members with pose formulas other than the group's size and, on
-  resize, a part of a stencil member with a fixed size. A connector in a
-  selection still needs both ends glued
-  inside the selection. Lines that together have no height or no width are not offered for
-  grouping: what box Visio gives such a group was not recorded.
+- **Remaining limits.** Stencil members with pose formulas other than the group's size can still
+  block edits, as can, on resize, a part of a stencil member with a fixed size. A connector in a
+  selection still needs both ends glued inside the selection.
 
 ## Data connections, keys and graphic placement, 2026-10-30
 
@@ -1569,7 +1566,11 @@ the shape concerned is itself a container.
 
 Still refused, with a plain reason:
 
-- Grouping a line of a stencil, or a connector glued to a shape inside another group.
+- Grouping a line of a stencil whose master does not compute the line from its two ends, or a
+  connector glued to a shape inside another group. (Update 2026-12-27: the other lines of a
+  stencil are grouped. Their ends become points of the group and the rest is recalculated by the
+  master's own formulas; the drawn path is compared before and after, and a line that would move is
+  refused. Visio's own save of such a group was not recorded.)
 - Pasting a stencil shape into another drawing, or onto another page: the
   clipboard needs the same master and the same page settings.
 - Ungrouping a rotated or flipped group that holds connectors with bends, or a group that a

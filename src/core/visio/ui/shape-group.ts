@@ -100,9 +100,10 @@ export function visioGroupCommand(
 	};
 }
 
-/** A connector of one straight run, which is drawn again between its ends. */
+/** A connector of straight runs only, which is drawn again between its ends. */
 const straight = (shape: VisioShape): boolean =>
-	shape.geometry.length === 1 && /^\s*M[\d\s,.eE+-]*L[\d\s,.eE+-]*$/.test(shape.geometry[0]!.path);
+	shape.geometry.length > 0 &&
+	shape.geometry.every(({ path }) => /^\s*M[\d\s,.eE+-]*L[\d\s,.eE+-]*$/.test(path));
 
 /** Ungroup exactly one selected top-level group. */
 export function visioUngroupCommand(

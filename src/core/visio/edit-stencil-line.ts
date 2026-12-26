@@ -20,6 +20,7 @@ import {
 	stencilTemplate,
 } from './edit-stencil-connector';
 import { assertNoStencilDependents } from './edit-stencil-connector-layout';
+import { pagePoint } from './edit-connector-world';
 import { transform } from './geometry';
 import type { VisioMatrix } from './model';
 import { fail, VisioPackageError } from './package-common';
@@ -168,6 +169,8 @@ export function recalculateStencilLine(
 	shape: Element,
 	ends: Readonly<Record<End, VisioRoutePoint>>,
 	check: () => void,
+	/** The ends keep their place on the page, so a lock on them does not apply. */
+	inPlace = false,
 ): RecalculatedStencilLine {
 	const sheet = proveStencilLine(shape);
 	const effective = effectiveCells(shape);
@@ -188,6 +191,7 @@ export function recalculateStencilLine(
 		const [x, y] = NAMES[end];
 		const point = ends[end];
 		if (
+			!inPlace &&
 			(!near(number(x, point.x), point.x) || !near(number(y, point.y), point.y)) &&
 			effectiveNumber(effective, end === 'begin' ? 'LockBegin' : 'LockEnd', 0) !== 0
 		)
@@ -220,6 +224,73 @@ export function recalculateStencilLine(
 		writes,
 		apply: (keep = () => true) => applyLineWrites(sheet, overrides, writes.filter(keep), check),
 	};
+}
+
+/** Where the line's path runs in its parent's coordinates, or as the page draws it with `frame`. */
+export function stencilLinePath(shape: Element, frame?: VisioMatrix): readonly VisioRoutePoint[] {
+	const sheet = proveStencilLine(shape);
+	const effective = effectiveCells(shape);
+	const number = (name: string, fallback?: number) => effectiveNumber(effective, name, fallback);
+	const width = number('Width'),
+		height = number('Height', 0);
+	const own = transform(
+		number('PinX'),
+		number('PinY'),
+		number('LocPinX', width / 2),
+		number('LocPinY', height / 2),
+		number('Angle', 0),
+		number('FlipX', 0) !== 0,
+		number('FlipY', 0) !== 0,
+	);
+	return pathVertices(sheet, width, height, []).map((point) => {
+		const inner = pagePoint(own, point);
+		return frame ? pagePoint(frame, inner) : inner;
+	});
+}
+
+/** Refuse a line that would be drawn anywhere but along `expected`. */
+export function assertStencilLinePath(shape: Element, expected: readonly VisioRoutePoint[]): void {
+	const path = stencilLinePath(shape);
+	if (
+		path.length !== expected.length ||
+		path.some((point, i) => !near(point.x, expected[i]!.x) || !near(point.y, expected[i]!.y))
+	)
+		fail(
+			'UNSUPPORTED_GROUP_EDIT',
+			'A line of a stencil would be drawn differently outside its place in the drawing.',
+		);
+}
+
+/**
+ * Carry a stencil line into or out of a group that is neither turned nor flipped. Its ends are
+ * points of the sheet it sits in, so they shift with that sheet's origin; the rest is computed
+ * again by its master's formulas and has to draw the same path in the same place.
+ */
+export function shiftStencilLine(
+	root: Element,
+	shape: Element,
+	dx: number,
+	dy: number,
+	check: () => void,
+): void {
+	const before = stencilLinePath(shape);
+	const effective = effectiveCells(shape);
+	const shifted = (value: number, by: number) => {
+		const sum = value + by;
+		return Math.abs(sum) < 1e-12 ? 0 : sum;
+	};
+	const at = (end: End): VisioRoutePoint => {
+		const [x, y] = NAMES[end];
+		return {
+			x: shifted(effectiveNumber(effective, x), dx),
+			y: shifted(effectiveNumber(effective, y), dy),
+		};
+	};
+	recalculateStencilLine(root, shape, { begin: at('begin'), end: at('end') }, check, true).apply();
+	assertStencilLinePath(
+		shape,
+		before.map(({ x, y }) => ({ x: x + dx, y: y + dy })),
+	);
 }
 
 /** Lay a stencil line out between two points, the way Visio saves it after a glued shape moves. */
