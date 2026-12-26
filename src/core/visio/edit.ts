@@ -1111,9 +1111,12 @@ async function runTransaction(
 		} else if (isVisioGroupEdit(command)) {
 			if (command.type === 'group-shapes')
 				groupVisioShapes(root, document!, command, check, groupMembers);
-			else
-				for (const pose of ungroupVisioShape(root, document!, command, check, groupMembers))
+			else {
+				const { poses, connect } = ungroupVisioShape(root, document!, command, check, groupMembers);
+				for (const pose of poses)
 					await applyInstanceGeometryEdit(roots, pose, masterTemplate(pkg), check);
+				connect();
+			}
 			dirty.set(path, root);
 			groupChanged = true;
 		} else if (isVisioDiagramPartEdit(command)) {

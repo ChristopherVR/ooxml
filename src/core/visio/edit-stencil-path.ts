@@ -3,9 +3,8 @@ import { connectorPolylinePoint } from './connector-curve-spans';
 import { effectiveCells, effectiveRows, stencilTemplate } from './edit-stencil-connector';
 import { attribute, children } from './sheet';
 
-/** A connector's local polyline. A row override can change the row type as well as its
- * coordinates, in particular when an instance adds bends to a relative master diagonal. */
-export function stencilPath(shape: Element): VisioRoutePoint[] | undefined {
+/** The type in effect of each row of a connector's one Geometry section, by row index. */
+export function stencilRowTypes(shape: Element): Map<number, string> | undefined {
 	const types = new Map<number, string>();
 	for (const source of [stencilTemplate(shape), shape]) {
 		const sections = children(source, 'Section').filter(
@@ -17,6 +16,14 @@ export function stencilPath(shape: Element): VisioRoutePoint[] | undefined {
 			if (type) types.set(Number(attribute(row, 'IX')), type);
 		}
 	}
+	return types;
+}
+
+/** A connector's local polyline. A row override can change the row type as well as its
+ * coordinates, in particular when an instance adds bends to a relative master diagonal. */
+export function stencilPath(shape: Element): VisioRoutePoint[] | undefined {
+	const types = stencilRowTypes(shape);
+	if (!types) return undefined;
 	const own = effectiveCells(shape);
 	const rows = effectiveRows(shape, 'Geometry');
 	const path: VisioRoutePoint[] = [];

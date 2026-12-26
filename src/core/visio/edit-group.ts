@@ -15,8 +15,7 @@ import { rerouteConnector, routeOf } from './edit-connector-reroute';
 import { isNativeGlueCell } from './edit-connector-glue';
 import { ungroupedRoute } from './edit-group-route';
 import type { VisioRoutePoint } from './connector-route';
-import { assertStencilLinePath, isStencilLine, stencilLinePath } from './edit-stencil-line';
-import { effectiveCells } from './edit-stencil-connector';
+import { effectiveCells, registerStencilShape } from './edit-stencil-connector';
 import {
 	assertParentIndependent,
 	eachGroupFormula as eachFormula,
@@ -238,10 +237,12 @@ export function groupVisioShapes(
 /** Native Ungroup: direct members return to page coordinates through the group's pin,
  * rotation and flips; the group sheet (with its own data) is removed. A stencil member
  * (`instances`) takes its page pin as a local value. Out of a rotated or flipped group its angle
- * and flips change as those of a plain member do; they are returned, with its pin in place, for
- * the caller to write, which refreshes what its master computes.
- * Out of such a group a straight connector is drawn again between its ends, and a right-angle one
- * keeps its route when that runs along the page (`ungroupedRoute`).
+ * and flips change as those of a plain member do; they are returned as `poses`, with its pin in
+ * place, for the caller to write, which refreshes what its master computes. `connect` then lays the
+ * connectors out between the shapes as they are by that time.
+ * Out of such a group a straight connector is drawn again between its ends, by its master's
+ * formulas when it has one, and a bent or curved one keeps its route (`ungroupedRoute`), as in
+ * Visio (`__fixtures__/group-lines-native.json`).
  */
 export function ungroupVisioShape(
 	root: Element,
@@ -249,7 +250,7 @@ export function ungroupVisioShape(
 	edit: VisioUngroupShapeEdit,
 	check: () => void,
 	instances: Instances = NONE,
-): readonly InstancePoseEdit[] {
+): { poses: readonly InstancePoseEdit[]; connect: () => void } {
 	check();
 	const candidates = topLevel(root).filter((shape) => attribute(shape, 'ID') === edit.shapeId);
 	if (candidates.length !== 1 || attribute(candidates[0], 'Type') !== 'Group')
@@ -286,7 +287,9 @@ export function ungroupVisioShape(
 		const groupScale =
 			direct &&
 			!!analysis &&
-			/^(PinX|PinY|Width|Height)$/.test(attribute(node, 'N') ?? '') &&
+			(groupConnector(owner) ? /^(Begin|End)[XY]$/ : /^(PinX|PinY|Width|Height)$/).test(
+				attribute(node, 'N') ?? '',
+			) &&
 			!analysis.guarded &&
 			!analysis.unsupportedFunctions.length &&
 			analysis.references.length > 0 &&
@@ -326,12 +329,10 @@ export function ungroupVisioShape(
 		for (const member of members) {
 			const route = groupConnector(member) && routeOf(member);
 			if (!route || route === 'straight') continue;
-			if (route === 'curved')
-				fail(
-					'UNSUPPORTED_GROUP_EDIT',
-					'A rotated or flipped group that holds curved connectors cannot be ungrouped yet.',
-				);
-			routes.set(member, ungroupedRoute(member, parent.matrix));
+			routes.set(
+				member,
+				ungroupedRoute(member, parent.matrix, route, member.hasAttribute('Master')),
+			);
 		}
 	const plans = members.map((member) => {
 		const box = transformOf(member, instances);
@@ -364,13 +365,6 @@ export function ungroupVisioShape(
 						});
 					return [[member, { begin: at('Begin'), end: at('End') }] as const];
 				})
-			: [],
-	);
-	const linePaths = new Map(
-		turned
-			? members
-					.filter((member) => groupConnector(member) && isStencilLine(member))
-					.map((member) => [member, stencilLinePath(member, parent.matrix)] as const)
 			: [],
 	);
 	check();
@@ -410,8 +404,9 @@ export function ungroupVisioShape(
 		container.insertBefore(plan.member, group);
 	}
 	container.removeChild(group);
-	// Its shapes are in place now, so the line between them is known.
-	if (turned)
+	const connect = () => {
+		if (!turned) return;
+		for (const [instance, { template }] of instances) registerStencilShape(instance, template);
 		for (const { member } of plans) {
 			const line = groupConnector(member);
 			if (line)
@@ -419,9 +414,7 @@ export function ungroupVisioShape(
 					free: pageEnds.get(member)!,
 					...(routes.has(member) ? { path: routes.get(member)! } : {}),
 				});
-			// A drawing beside the run of its ends would come out mirrored from a flipped group.
-			const path = linePaths.get(member);
-			if (path) assertStencilLinePath(member, path);
 		}
-	return poses;
+	};
+	return { poses, connect };
 }

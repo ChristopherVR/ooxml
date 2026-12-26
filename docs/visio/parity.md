@@ -1570,15 +1570,16 @@ Still refused, with a plain reason:
   connector glued to a shape inside another group. (Update 2026-12-27: the other lines of a
   stencil are grouped. Their ends become points of the group and the rest is recalculated by the
   master's own formulas; the drawn path is compared before and after, and a line that would move is
-  refused. Visio's own save of such a group was not recorded.)
+  refused. A group Visio saved with such a line, whose free end it ties to the group's size, is edited
+  and ungrouped too.)
 - Pasting a stencil shape into another drawing, or onto another page: the
   clipboard needs the same master and the same page settings.
-- Ungrouping a group that a connector is glued to, or a rotated or flipped group that holds a
-  connector with bends. (Update 2026-12-27: a right-angle connector whose runs lie along the page,
-  as Visio routes it in such a group, now keeps its route when the group is ungrouped. Still
-  refused in a rotated or flipped group: a curved connector, one with a label or a line jump, and
-  one whose bends run at an angle to the page. `scripts/office/visio/record-visio-group-lines.ps1`
-  records what Visio does with these, and with a stencil line in a group; it has not been run.)
+- Ungrouping a group that a connector is glued to. (Update 2026-12-27: a rotated or flipped group
+  that holds connectors is ungrouped as Visio 16 does it, measured with
+  `scripts/office/visio/record-visio-group-lines.ps1`: a right-angle or curved connector keeps its
+  route, its label is upright in the middle of the path, and a line of a stencil is drawn between
+  its ends by its master's formulas. Still refused in such a group: a connector with line jumps,
+  one whose bends run at an angle to the page, and a curve this editor does not draw.)
 - Change Shape when a connector is glued to a connection point of the shape,
   when a glued connector would have to follow another size, or when the shape
   changed its master's outline by hand. A drawn shape still changes to a Basic
@@ -2370,7 +2371,8 @@ A Visio 16.0 automation probe imported a simple SVG as grouped shapes. VSDX
 files created here reopened and rendered in that Visio build for the tested BMP,
 LZW TIFF and classic EMF samples. An SVG media part appeared blank in desktop Visio, and so
 did an SVG with an image relationship to a PNG, which Microsoft documents for web drawings.
-The stored PNG with the SVG beside it has not been opened in desktop Visio yet.
+Visio 16.0 opens a drawing with the stored PNG and the SVG beside it without a repair and shows the
+PNG. When Visio saves the drawing it drops the SVG, and this viewer then draws the PNG.
 [MS-VSDX fallback images](https://learn.microsoft.com/en-us/openspecs/sharepoint_protocols/ms-vsdx/df1d23b8-6a30-4991-bfeb-062f265ab5a1)
 
 Insert > Link (Ctrl+K, also the shape context menu) adds, edits or removes one
@@ -2799,7 +2801,8 @@ text are refused. Members are written with plain values rather than Visio's
 group-scaling formulas, so resizing or flipping a group remains unsupported here
 (Update 2026-10-30: anchored resize and rotation of flat groups now work, `edit-group-resize.ts`
 and `edit-group-rotation.ts`; flips and nested groups remain unsupported)
-and native Visio group-resize behaviour for these groups is unverified; Add to
+and in desktop Visio the members of a group made here keep their size and place when
+the group is resized (measured 2026-12-27); Add to
 Group, Remove from Group, container behaviour and native save/reopen acceptance
 remain open. Evidence: core `edit-group.test.ts` and `ui/shape-group.test.ts`,
 shared UI `viewer-grouping.test.ts`.

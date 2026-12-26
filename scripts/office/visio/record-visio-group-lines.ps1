@@ -78,29 +78,42 @@ try {
 			}
 		}
 	}
-	$doc = $app.Documents.Add('')
+	$flow = $app.Documents.OpenEx('BASFLO_U.VSSX', 64 + 2)
 	$connectors = $app.Documents.OpenEx('CONNEC_U.VSSX', 64 + 2)
-	$page = $doc.Pages.Item(1)
-	$a = $page.DrawRectangle(1, 5, 2, 6)
-	$b = $page.DrawRectangle(6, 3, 7, 4)
-	$line = $page.Drop($connectors.Masters.ItemU($Master), 4, 5)
-	$id = $line.ID
-	$line.CellsU('BeginX').GlueTo($a.CellsU('PinX'))
-	Save-Step 'stencil-1-loose' $line
-	$group = Join-Shapes @($a, $b, $line)
-	Save-Step 'stencil-2-grouped' ($page.Shapes.ItemFromID($id))
-	$group.CellsU('PinX').ResultIU = $group.CellsU('PinX').ResultIU + 1
-	Save-Step 'stencil-3-moved' ($page.Shapes.ItemFromID($id))
-	$group.CellsU('Width').ResultIU = $group.CellsU('Width').ResultIU * 1.5
-	$group.CellsU('Height').ResultIU = $group.CellsU('Height').ResultIU * 2
-	Save-Step 'stencil-4-sized' ($page.Shapes.ItemFromID($id))
-	$group.CellsU('Angle').ResultIU = 0.5
-	Save-Step 'stencil-5-turned' ($page.Shapes.ItemFromID($id))
-	$group.Ungroup()
-	Save-Step 'stencil-6-ungrouped' ($page.Shapes.ItemFromID($id))
-	$evidence | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $out 'evidence.json') -Encoding utf8
+	foreach ($pose in @('sized', 'angle', 'quarter', 'half', 'flip', 'flip-y')) {
+		$doc = $app.Documents.Add('')
+		$page = $doc.Pages.Item(1)
+		$a = $page.Drop($flow.Masters.ItemU('Process'), 1.5, 5.5)
+		$b = $page.Drop($flow.Masters.ItemU('Process'), 6.5, 3.5)
+		$line = $page.Drop($connectors.Masters.ItemU($Master), 4, 5)
+		$id = $line.ID
+		# Connection point rows are visSectionConnectionPts (7); row 1 is the right side of Process.
+		$line.CellsU('BeginX').GlueTo($a.CellsSRC(7, 1, 0))
+		$step = "stencil-$pose"
+		Save-Step "$step-1-loose" $line
+		$group = Join-Shapes @($a, $b, $line)
+		Save-Step "$step-2-grouped" ($page.Shapes.ItemFromID($id))
+		switch ($pose) {
+			'sized' {
+				$group.CellsU('PinX').ResultIU = $group.CellsU('PinX').ResultIU + 1
+				$group.CellsU('Width').ResultIU = $group.CellsU('Width').ResultIU * 1.5
+				$group.CellsU('Height').ResultIU = $group.CellsU('Height').ResultIU * 2
+			}
+			'angle' { $group.CellsU('Angle').ResultIU = 0.5 }
+			'quarter' { $group.CellsU('Angle').ResultIU = [Math]::PI / 2 }
+			'half' { $group.CellsU('Angle').ResultIU = [Math]::PI }
+			'flip' { $group.CellsU('FlipX').FormulaU = '1' }
+			'flip-y' { $group.CellsU('FlipY').FormulaU = '1' }
+		}
+		Save-Step "$step-3-posed" ($page.Shapes.ItemFromID($id))
+		$group.Ungroup()
+		Save-Step "$step-4-ungrouped" ($page.Shapes.ItemFromID($id))
+		$doc.Saved = $true
+		$doc.Close()
+	}
 	"Recorded in $out."
 } finally {
+	$evidence | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $out 'evidence.json') -Encoding utf8
 	foreach ($d in @($app.Documents)) { $d.Saved = $true }
 	$app.Quit()
 }

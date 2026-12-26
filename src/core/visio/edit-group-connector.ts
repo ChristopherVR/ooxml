@@ -29,6 +29,12 @@ function pageOf(shape: Element): Element {
 	return node;
 }
 
+/** A share of the group's width or height, as Visio places a member or a free end in its group. */
+const scalesWithGroup = (source: string, group: Element): boolean =>
+	/^Sheet\.(\d+)!(?:Width|Height)\*[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:E[-+]?\d+)?$/i.exec(
+		source.replace(/\s+/g, ''),
+	)?.[1] === attribute(group, 'ID');
+
 /** A connector moving with its parent. Register exact native glue to siblings or to a top-level
  * shape outside the group (Visio 16.0 keeps both Connect rows and re-routes when the outer shape
  * or group moves); an end that is glued to nothing is a plain point of the parent.
@@ -83,10 +89,16 @@ export function prepareGroupConnector(
 	for (const name of ['begin', 'end'] as const) {
 		const end = glue.ends[name];
 		if (!end) {
-			// A free end is a stored point: a formula would be cut off from what it reads.
+			// A free end is a stored point, which Visio keeps at its place in the group by a formula of
+			// the group's size (`Sheet.4!Width*0.56`). Any other formula would be cut off from what it reads.
 			const point = name === 'begin' ? ['BeginX', 'BeginY'] : ['EndX', 'EndY'];
-			if (point.some((cell) => !['', 'Inh'].includes(attribute(local.get(cell), 'F') ?? '')))
-				return refuse();
+			for (const cell of point) {
+				const node = local.get(cell);
+				const source = attribute(node, 'F') ?? '';
+				if (['', 'Inh'].includes(source)) continue;
+				if (members || !scalesWithGroup(source, siblings.parentNode as Element)) return refuse();
+				markPlannedMemberCell(node!);
+			}
 			continue;
 		}
 		const target =

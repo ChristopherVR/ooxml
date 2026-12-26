@@ -374,30 +374,11 @@ it('keeps the route of a connector drawn here through a half turn', async () => 
 	}
 });
 
-it.each([
-	[
-		'whose bends do not run along the page',
-		(xml: string) => {
-			// The first angle in the page is the group's.
-			return xml.replace("<Cell N='Angle' V='0'", "<Cell N='Angle' V='0.5'");
-		},
-	],
-	[
-		'with text',
-		(xml: string) => xml.replace(/(<Shape ID='3'[^]*?)<\/Shape>/, '$1<Text>label</Text></Shape>'),
-	],
-])('will not ungroup a turned group that holds a bent connector %s', async (reason, change) => {
-	let bytes: Uint8Array;
-	if (reason === 'with text')
-		bytes = (await editVsdx(await source(change(original)), [turn])).bytes;
-	else {
-		// Turned in the file without laying the connector out again.
-		const xml = change(original);
-		expect(xml).not.toBe(original);
-		bytes = await source(xml);
-	}
-	expect(visioUngroupCommand((await parseVsdx(bytes)).pages[0]!, ['4'])).toBeUndefined();
-	await expect(editVsdx(bytes, [{ type: 'ungroup-shape', ...group }])).rejects.toMatchObject({
-		code: 'UNSUPPORTED_GROUP_EDIT',
-	});
+it('will not ungroup a turned group whose bent connector does not run along the page', async () => {
+	// Turned in the file without laying the connector out again: the first angle is the group's.
+	const xml = original.replace("<Cell N='Angle' V='0'", "<Cell N='Angle' V='0.5'");
+	expect(xml).not.toBe(original);
+	await expect(
+		editVsdx(await source(xml), [{ type: 'ungroup-shape', ...group }]),
+	).rejects.toMatchObject({ code: 'UNSUPPORTED_GROUP_EDIT' });
 });

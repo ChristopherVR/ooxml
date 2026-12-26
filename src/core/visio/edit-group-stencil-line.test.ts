@@ -150,7 +150,7 @@ it('follows a shape outside the group it is glued to', async () => {
 	]);
 });
 
-it('does not let an uneven double line out of a flipped group mirrored', async () => {
+it('draws a line that leaves a flipped group by its master again, as Visio does', async () => {
 	const bytes = await lineDrawing({
 		master: UNEVEN,
 		...free(turnedLine(0.05, 0)),
@@ -160,11 +160,27 @@ it('does not let an uneven double line out of a flipped group mirrored', async (
 	const zip = await JSZip.loadAsync(grouped);
 	const xml = await zip.file(PART)!.async('string');
 	const at = xml.indexOf(`<Shape ID="${id}"`);
-	const own = xml.slice(at).replace('<Cell N="FlipX" V="0"', '<Cell N="FlipX" V="1"');
-	expect(own).not.toBe(xml.slice(at));
-	zip.file(PART, xml.slice(0, at) + own);
+	const turned = xml.slice(at).replace('<Cell N="FlipX" V="0"', '<Cell N="FlipX" V="1"');
+	expect(turned).not.toBe(xml.slice(at));
+	zip.file(PART, xml.slice(0, at) + turned);
 	const flipped = await zip.generateAsync({ type: 'uint8array' });
-	await expect(ungroup(flipped, id)).rejects.toMatchObject({ code: 'UNSUPPORTED_GROUP_EDIT' });
+	// Only the ends are mirrored: the rails keep their sides of the run (as a flipped Angled
+	// connector in `__fixtures__/group-lines-native.json` keeps the side of its bend).
+	const loose = await ungroup(flipped, id);
+	const line = await own(loose);
+	const start = await own(bytes);
+	const { pinX } = await pin(grouped, id);
+	expect(line.get('BeginX')!.v).toBeCloseTo(2 * pinX - start.get('BeginX')!.v, 9);
+	expect(line.get('EndX')!.v).toBeCloseTo(2 * pinX - start.get('EndX')!.v, 9);
+	for (const name of ['BeginY', 'EndY', 'Width'])
+		expect(line.get(name)!.v).toBeCloseTo(start.get(name)!.v, 9);
+	const rails = (points: number[][]) => {
+		const [[ax, ay], [bx, by], [cx, cy]] = points as [number[], number[], number[]];
+		return Math.sign((bx! - ax!) * (cy! - ay!) - (by! - ay!) * (cx! - ax!));
+	};
+	const before = drawnPoints(await model(bytes), '3');
+	expect(before.length).toBeGreaterThan(2);
+	expect(rails(drawnPoints(await model(loose), '3'))).toBe(rails(before));
 });
 
 it.each([
