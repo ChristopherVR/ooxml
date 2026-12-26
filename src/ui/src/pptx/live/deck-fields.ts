@@ -34,6 +34,7 @@ import type {
 } from 'ooxml-core/pptx';
 import type { DeckVersion } from 'ooxml-core/pptx/editor/live';
 
+import { keepCaptions } from '../render/customization/customization-surfaces';
 import { historyTheme, type HistoryTheme } from '../render/theme-history';
 
 interface PixelSize {
@@ -186,6 +187,12 @@ export function versionFields(
 		(fields as OtherFields)[key] = rewrite.value(before, now[key], own, own);
 	};
 	for (const key of Object.keys(now) as (keyof OtherFields)[]) take(key);
+	// No file holds captions, so a version says nothing about them.
+	if (open.presentationProperties)
+		fields.presentationProperties = keepCaptions(
+			fields.presentationProperties,
+			open.presentationProperties,
+		);
 
 	const themeOf = ({ theme, slideMasters }: Pick<OtherFields, 'theme' | 'slideMasters'>) =>
 		historyTheme(theme, slideMasters);

@@ -29,6 +29,22 @@ describe('createEditorOps commitNotes', () => {
 		expect(store.get().slides[0].notes).toBe('old notes');
 	});
 
+	it('never turns live captions on again with an undo step', () => {
+		const store = createStore({
+			...createInitialViewerState(),
+			slides: [buildSlide('a', 'old notes')],
+			currentSlide: 0,
+			editable: true,
+			presentationProperties: { showSubtitles: true },
+		});
+		const ops = createEditorOps({ store, getHandler: () => null, onHistoryChange: vi.fn() });
+		ops.commitNotes('new notes');
+		store.set({ presentationProperties: { showSubtitles: false } });
+		ops.undo();
+		expect(store.get().slides[0].notes).toBe('old notes');
+		expect(store.get().presentationProperties.showSubtitles).toBeFalsy();
+	});
+
 	it('reports the new notes text to the host (onNotesUpdate), only when it changed', () => {
 		const store = createStore({
 			...createInitialViewerState(),

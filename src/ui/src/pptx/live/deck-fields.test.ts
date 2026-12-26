@@ -46,6 +46,15 @@ describe('the parts around the slides', () => {
 		expect(fields.slideMasters).toBe(was.slideMasters);
 	});
 
+	it('leaves the captions of the presenter on when others change how the show is set up', async () => {
+		const { step } = await setup(() => ({ presentationProperties: { loopContinuously: true } }));
+		const { fields } = step({ presentationProperties: { showSubtitles: true } });
+		expect(fields.presentationProperties).toMatchObject({
+			loopContinuously: true,
+			showSubtitles: true,
+		});
+	});
+
 	it('brings what others changed to each undo step that records it', async () => {
 		const { was, open, step } = await setup(() => ({
 			coreProperties: { title: 'Theirs' },

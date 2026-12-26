@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { filterVisibleTabs, isActionHidden, TOOLBAR_TABS } from '../toolbar-actions';
 import { createCustomizationController } from './customization-controller';
 import { resolveCustomization, resolveEffectiveHiddenActions } from './customization-resolve';
-import { areCaptionsOn, presentMenuVisibility, toggleCaptions } from './customization-surfaces';
+import {
+	areCaptionsOn,
+	keepCaptions,
+	presentMenuVisibility,
+	toggleCaptions,
+} from './customization-surfaces';
 import type { ViewerCustomization } from './customization-types';
 import { RIBBON_CONTROL_IDS, RIBBON_GROUP_IDS, RIBBON_GROUPS } from './ribbon-control-ids';
 import {
@@ -259,6 +264,13 @@ describe('ribbon tabs without a command', () => {
 		});
 		expect(toggleCaptions({}, hidden)).toEqual({ showSubtitles: true });
 		expect(areCaptionsOn(properties, hidden)).toBe(true);
+	});
+
+	it('leaves captions as they are set when other properties arrive', () => {
+		const next = { showType: 'presented' };
+		expect(keepCaptions(next, {})).toBe(next);
+		expect(keepCaptions(next, { showSubtitles: true })).toEqual({ ...next, showSubtitles: true });
+		expect(keepCaptions({ showSubtitles: true }, {})).toEqual({ showSubtitles: false });
 	});
 
 	it('shows every tab when nothing is hidden', () => {

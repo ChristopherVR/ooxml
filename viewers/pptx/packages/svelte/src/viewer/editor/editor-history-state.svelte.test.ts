@@ -40,6 +40,20 @@ describe('svelte editor history', () => {
 		cleanup();
 	});
 
+	it('never turns live captions on or off', () => {
+		const editor = makeEditor();
+		const { presentationMetadata } = editor;
+		const isOn = () => editor.presentationProperties.showSubtitles === true;
+		presentationMetadata.presentationProperties = { showSubtitles: true };
+		editor.pushHistory('edit');
+		presentationMetadata.presentationProperties = { showSubtitles: false };
+		editor.undo();
+		expect(isOn()).toBe(false);
+		presentationMetadata.presentationProperties = { showSubtitles: true };
+		editor.redo();
+		expect(isOn()).toBe(true);
+	});
+
 	it('keeps the newest entries when the maximum shrinks', () => {
 		const editor = makeEditor();
 		for (let i = 0; i < 5; i++) {

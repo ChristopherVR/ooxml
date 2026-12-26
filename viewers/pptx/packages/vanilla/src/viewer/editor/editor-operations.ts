@@ -21,6 +21,7 @@ import {
 	duplicateSelection,
 	notesSlideIndex,
 	historyTheme,
+	keepCaptions,
 	resolveSlideSizeSelection,
 	saveDeckWithPassword,
 	updateSlide,
@@ -390,7 +391,10 @@ export function createEditorOps(deps: EditorOpsDeps): EditorOps {
 			notesMaster: structuredClone(next.notesMaster) ?? store.get().notesMaster,
 			handoutMaster: structuredClone(next.handoutMaster) ?? store.get().handoutMaster,
 			handoutSlidesPerPage: next.handoutSlidesPerPage,
-			presentationProperties: structuredClone(next.presentationProperties),
+			presentationProperties: keepCaptions(
+				structuredClone(next.presentationProperties),
+				store.get().presentationProperties,
+			),
 			headerFooter: structuredClone(next.headerFooter),
 			customShows: structuredClone(next.customShows),
 			// Undo or redo can shorten the deck under the slide on screen: undoing

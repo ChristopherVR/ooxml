@@ -1,6 +1,7 @@
 import {
 	buildSaveSlides,
 	historyTheme,
+	keepCaptions,
 	loadedThemeName,
 	overlayPendingSlideText,
 	overlayMasterViewInlineSnapshot,
@@ -187,7 +188,7 @@ export function restoreEditorSnapshot(
 	state.tagCollections = restored.tagCollections;
 	state.presentationMetadata.set(
 		restored.headerFooter,
-		restored.presentationProperties,
+		keepCaptions(restored.presentationProperties, state.presentationProperties),
 		restored.customShows,
 	);
 	state.interactionActive = false;
