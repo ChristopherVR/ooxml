@@ -90,15 +90,17 @@ column, delete row, delete column, merge and split were recorded from Word 16 on
   to the next row and empties its text, as Word does.
 - Nested tables are edited in place: an edit of the inner table changes only the inner `w:tbl`.
 - Rows may start or end short of the grid (`gridBefore`, `gridAfter`, with `wBefore`, `wAfter`).
-  Rows and columns are inserted and deleted by grid position, so each row keeps its columns; a new
-  column inside a row's empty columns widens them. Delete Cells and Insert Cells with Shift cells
+  Rows and columns are inserted and deleted by grid position, so each row keeps its columns; the
+  cell of a new column goes after the columns a row leaves empty. Delete Cells and Insert Cells with Shift cells
   left or right, and deleting a column that only partly covers a merged cell (the whole merged cell
   goes, as in Word 16), leave rows short with `gridAfter` and `wAfter` as Word writes them.
-- A column inserted to the left of, or through, a merged cell starts where the merged cell starts,
-  as in Word 16: each row gets one new cell as wide as the cell it goes before (as wide as the
-  merged cell in its row), the grid is rebuilt from the cell edges and the rows that grew less end
-  short (`gridAfter`, `wAfter`). A vertical merge whose cells no longer line up comes apart, its
-  next cell starting a merge of its own.
+- A new column goes in at the edge of the cell with the cursor, as with the buttons of Word 16:
+  every row gets one new cell, all of them equally wide, and a merged cell that this edge runs
+  through moves aside as a whole. Deleting a column takes every cell that is partly in it, the
+  others keep their widths and close up, and a row left without cells goes. A vertical merge whose
+  cells no longer line up comes apart, its next cell starting a merge of its own. A set table width
+  grows and shrinks with its columns. This was compared with 260 random tables edited in Word
+  (`src/core/docx/__fixtures__/table-column-edits/`).
 - Distribute Columns on a table with merged cells evens the cells of each row, as Word does, and
   rebuilds the grid from the new cell edges.
 - Legacy horizontal merges (`hMerge`) are read as the one cell Word shows; an edited table writes

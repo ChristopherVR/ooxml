@@ -96,10 +96,10 @@ describe('formatting of new cells like Word', () => {
 		expect(added?.paragraphs[0]?.align).toBe('center');
 	});
 
-	it('gives a column inserted inside the table the paragraph formatting of the cell after it', () => {
+	it('gives a column inserted inside the table the shading and paragraph formatting of the cell after it', () => {
 		const left = insertColumn(shaded(), 1, 'left', newId);
 		const added = left?.rows[0]?.[1];
-		expect(added?.shadingFill).toBeUndefined();
+		expect(added?.shadingFill).toBe('FFFF00');
 		expect(added?.noWrap).toBeUndefined();
 		expect(added?.paragraphs[0]?.align).toBe('center');
 		const right = insertColumn(shaded(), 1, 'right', newId);

@@ -140,26 +140,20 @@ describe('saving restructured merged tables', () => {
 		]);
 	});
 
-	it('inserts a column through the merged cell as Word does and saves the short rows', async () => {
+	it('inserts a column through the merged cell as Word does: the cell moves aside as a whole', async () => {
 		const { loaded, table } = await open(MERGED);
-		// Left of E: the merged A holds that column, so the new column starts where A starts.
-		const saved = await apply(loaded, table, insertColumn(table, 1, 'left', newId));
+		// Left of E, in the second row: A above it covers that edge.
+		const saved = await apply(loaded, table, insertColumn(table, 1, 'left', newId, 1));
 		const xml = await xmlOf(saved);
-		const [first, second, third] = rows(xml);
-		expect(first).toContain(span(2) + '</w:tcPr><w:p');
-		expect(second).toMatch(/<w:gridAfter w:val="1"\/>/);
-		expect(second).toMatch(/<w:wAfter w:w="3000" w:type="dxa"\/>/);
-		expect(third).toMatch(/<w:gridAfter w:val="1"\/>/);
+		expect(xml).not.toContain('w:gridAfter');
 		expect(xml).toContain(NOWRAP);
 		const reopened = await reread(saved);
-		expect(reopened.grid).toEqual([3000, 3000, 3000, 3000, 3000]);
-		// V no longer lines up with the cells it continued: they start a merge of their own.
+		expect(reopened.grid).toEqual([3000, 3000, 3000, 3000]);
 		expect(layoutOf(reopened)).toEqual([
-			[':2', 'A:2', 'V'],
-			['', 'D', 'E', '^'],
-			['', 'G', 'H', '|'],
+			['', 'A:2', 'V^'],
+			['D', '', 'E', '|'],
+			['G', '', 'H', '|'],
 		]);
-		expect(reopened.rows[0]?.[0]?.widthTwips).toBe(6000);
 	});
 
 	it('deletes a column whose cells include a vertical merge', async () => {

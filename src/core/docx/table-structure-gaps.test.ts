@@ -1,5 +1,5 @@
 // Structure edits that leave rows short of the grid (gridBefore, gridAfter), against what Word 16
-// saved for the same edits through COM (Selection.InsertColumnsRight, Rows.Add, Cell.Delete with
+// saved for the same edits through COM (the ribbon button Insert Right, Rows.Add, Cell.Delete with
 // wdDeleteCellsShiftLeft, Selection.InsertCells wdInsertCellsShiftRight, Columns(n).Delete
 // through a merged cell, Selection.Cells.DistributeWidth).
 import { describe, expect, it } from 'vitest';
@@ -74,12 +74,12 @@ describe('rows short of the grid', () => {
 		expect(tableGrid(next!)).toBeDefined();
 	});
 
-	it('widens the empty columns a new column falls into', () => {
-		// Inserted left of grid column 1, which row 2 leaves empty: its gap grows instead.
+	it('puts the cell of a new column after the columns a row leaves empty', () => {
+		// Inserted left of grid column 1, which row 2 leaves empty.
 		const next = insertColumn(offsets(), 0, 'left', newId);
-		expect(texts(next)?.[1]).toEqual(['r2c2', 'r2c3']);
-		expect(gaps(next)?.[1]).toEqual([2, 0]);
-		expect(next?.rowProperties?.[1]?.widthBeforeTwips).toBe(4000);
+		expect(texts(next)?.[1]).toEqual(['', 'r2c2', 'r2c3']);
+		expect(gaps(next)?.[1]).toEqual([1, 0]);
+		expect(next?.rowProperties?.[1]?.widthBeforeTwips).toBe(2000);
 	});
 
 	it('deletes the column a row leaves empty by narrowing its gap', () => {
