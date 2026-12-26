@@ -447,6 +447,16 @@ const LOCALE_STRINGS =
 const BUDGET_REACH =
 	/^(src\/(core|ui)\/|viewers\/office-suite\/|viewers\/pptx\/packages\/|site\/(?!docs\/)|e2e\/a11y\/package\.json$|scripts\/perf\/(perf-budgets\.json|(perf-budgets|perf-budget-pptx|perf-budget-routes|bundle-size)\.mjs)$|scripts\/suite\/(bundle-suite|suite-(?:source|workers|chunks)|build-suite|build-pwa|shell-css|preview-site)\.mjs$)/;
 
+/**
+ * What the Office suite's own unit tests (`test:unit` in `viewers/office-suite`) run on: its
+ * sources and tests, the live-document simulation one of them shares with ooxml-ui, and the built
+ * core, ooxml-ui and PowerPoint dictionaries.
+ */
+const SUITE_UNIT_OWN = /^(viewers\/office-suite|src\/ui\/src\/files\/__fixtures__)\//;
+const SUITE_UNIT_BUILT = /^(src\/(core|ui)|viewers\/pptx\/packages\/locales)\//;
+const reachesSuiteUnit = (file) =>
+	SUITE_UNIT_OWN.test(file) || (SUITE_UNIT_BUILT.test(file) && !isTestFile(file));
+
 /** The core's writers: what a save writes, which the export round trip (`export.spec.ts`) reads. */
 const CORE_WRITER = /^src\/core\/.*(writ|serializ|save)/i;
 
@@ -746,6 +756,7 @@ export function plan(changed, { full = false, testFiles, reference = false, reac
 	const pptxTypes = src.some((file) => viewersOfArea(file.split('/')[2]).includes('pptx'));
 	// A test cannot change what ships, so it moves no budget.
 	const budgets = everything || live.some((file) => BUDGET_REACH.test(file) && !isTestFile(file));
+	const suiteUnit = everything || live.some(reachesSuiteUnit);
 	const schemaValidation =
 		everything ||
 		coreCode ||
@@ -780,7 +791,8 @@ export function plan(changed, { full = false, testFiles, reference = false, reac
 			viewerBrowser.length > 0 ||
 			pptx.run ||
 			a11y.run ||
-			budgets,
+			budgets ||
+			suiteUnit,
 		build:
 			everything ||
 			coreCode ||
@@ -789,12 +801,15 @@ export function plan(changed, { full = false, testFiles, reference = false, reac
 			viewerBrowser.length > 0 ||
 			pptx.run ||
 			a11y.run ||
-			budgets,
+			budgets ||
+			suiteUnit,
 		checks: { core: everything || coreCode || uiCode, ui: everything || ui || coreCode },
 		schemaValidation,
 		scripts: everything || scripts,
 		// The byte budgets of the entry points and the suite's screens (perf-budgets job).
 		budgets,
+		// The Office suite's own unit tests (suite-unit job).
+		suiteUnit,
 		mcp: everything || mcp,
 		viewers: viewerList.map(({ name, dir, verify }) => ({ name, dir, verify: verify.join('\n') })),
 		viewerBrowser,

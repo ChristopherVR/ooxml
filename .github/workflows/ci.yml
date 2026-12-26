@@ -394,6 +394,29 @@ jobs:
       - uses: ./.github/actions/setup
       - run: bun run test:mcp
 
+  # The Office suite's own unit tests (viewers/office-suite), on the built core and ooxml-ui. One of
+  # them reads a dictionary of the PowerPoint viewer, which only the pptx jobs build otherwise.
+  suite-unit:
+    needs: [plan, build]
+    if: fromJSON(needs.plan.outputs.plan).suiteUnit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: core-dist
+          path: src/core/dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ui-dist
+          path: src/ui/dist
+      - run: bun run --cwd viewers/pptx/packages/locales build
+      - run: bun run --cwd viewers/office-suite test:unit
+
   # The viewers that live in this repository (viewers/<name>), each verified the way it was when it
   # was a repository of its own. They resolve ooxml-ui to the workspace copy through its dist, so
   # they run on the core and ui from the build job, without waiting for the ui job's tests.
@@ -1010,6 +1033,7 @@ jobs:
         schema-validation,
         perf-budgets,
         mcp,
+        suite-unit,
         viewers,
         viewer-browser,
         pptx-build,

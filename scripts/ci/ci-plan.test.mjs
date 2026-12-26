@@ -1045,6 +1045,49 @@ test('the byte budgets run when shipped code, the suite site or the budgets chan
 	assert.equal(plan([], { full: true }).budgets, true);
 });
 
+test("the suite's own unit tests run for its files and for what they are built on", () => {
+	for (const file of [
+		'viewers/office-suite/src/powerpoint-parts.js',
+		'viewers/office-suite/src/powerpoint-parts.test.js',
+		'viewers/office-suite/package.json',
+		'src/ui/src/files/__fixtures__/live-simulation.ts',
+		'src/ui/src/suite/comment-read-store.ts',
+		'src/core/embedding/storage-session.ts',
+		'viewers/pptx/packages/locales/src/de/application-shell.ts',
+	]) {
+		const result = plan([file]);
+		assert.equal(result.suiteUnit, true, file);
+		// The job runs on the core and ooxml-ui builds.
+		assert.equal(result.build && result.ui, true, file);
+	}
+	for (const file of [
+		'viewers/office-suite/README.md',
+		'src/core/xml/parse.test.ts',
+		'viewers/docx/packages/react/src/index.ts',
+		'viewers/pptx/packages/react/src/index.ts',
+		'docs/suite/storage-integrations.md',
+	])
+		assert.equal(plan([file]).suiteUnit, false, file);
+	assert.equal(plan([], { full: true }).suiteUnit, true);
+});
+
+test("ci-success waits on the suite's own unit tests, all of them", () => {
+	const workflow = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+	const job = workflow.match(/^  suite-unit:\r?\n([\s\S]*?)(?=^  \S)/m)?.[1] ?? '';
+	assert.match(job, /needs: \[plan, build\]/u);
+	assert.match(job, /plan\.outputs\.plan\)\.suiteUnit/u);
+	assert.match(job, /name: core-dist/u);
+	assert.match(job, /name: ui-dist/u);
+	assert.match(job, /--cwd viewers\/office-suite test:unit/u);
+	const needs = /^  ci-success:[\s\S]*?needs:\s*\[([^\]]*)\]/m.exec(workflow)?.[1] ?? '';
+	assert.match(needs, /\bsuite-unit\b/u);
+	// A list of files would leave the next test out.
+	const { scripts } = JSON.parse(
+		readFileSync(new URL('../../viewers/office-suite/package.json', import.meta.url), 'utf8'),
+	);
+	assert.equal(scripts['test:unit'], 'node --test "src/**/*.test.js"');
+});
+
 test('ci-success waits on the byte budgets, which run on the build job output', () => {
 	const workflow = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
 	const job = workflow.match(/^  perf-budgets:\r?\n([\s\S]*?)(?=^  \S)/m)?.[1] ?? '';

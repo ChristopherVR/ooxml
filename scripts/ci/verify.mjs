@@ -262,6 +262,16 @@ if (p.pptx.run) {
 	}
 }
 
+// The Office suite's own unit tests read the PowerPoint dictionaries from their build.
+if (p.suiteUnit) {
+	const locales = steps.some((step) => step.id === 'pptx:build')
+		? 'pptx:build'
+		: add('suite:locales', 'bun run build', 'viewers/pptx/packages/locales', BUILT);
+	add('suite:unit', 'bun run test:unit', 'viewers/office-suite', [...BUILT, locales], {
+		reads: BUILT_DIST,
+	});
+}
+
 // The accessibility gates (e2e/a11y): their typecheck, unit tests and baseline check always, the
 // browser run with --browser, on the built suite and, when PowerPoint is reached, all five demos.
 // The baselines are compared with the base branch, --full too; a base git cannot find fails.
