@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { captionDisplayText, mergeCaptionResults } from './presentation-subtitles';
+import {
+	captionBarPlacement,
+	captionDisplayText,
+	mergeCaptionResults,
+} from './presentation-subtitles';
 import type { SpeechResultList } from './presentation-subtitles';
 
 describe('presentation subtitles', () => {
@@ -17,5 +21,11 @@ describe('presentation subtitles', () => {
 		expect(captionDisplayText('unsupported', '', 'Unavailable', 'Listening')).toBe('Unavailable');
 		expect(captionDisplayText('supported', '', 'Unavailable', 'Listening')).toBe('Listening');
 		expect(captionDisplayText('supported', 'Caption', 'Unavailable', 'Listening')).toBe('Caption');
+	});
+
+	it('keeps the caption bar off the notes of Presenter View', () => {
+		const { left, maxWidth } = captionBarPlacement(true);
+		expect(parseFloat(left) + parseFloat(maxWidth) / 2).toBeLessThan(70);
+		expect(captionBarPlacement()).toMatchObject({ left: '50%', maxWidth: '80%' });
 	});
 });

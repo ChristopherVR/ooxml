@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+	captionBarPlacement,
 	captionDisplayText,
 	getSpeechRecognitionCtor,
 	mergeCaptionResults,
@@ -29,6 +30,8 @@ import { ViewerOptionsKey } from '../composables/useViewerOptionsStore';
 
 const props = defineProps<{
 	visible: boolean;
+	/** Leaves the notes of Presenter View free. */
+	isPresenterView?: boolean;
 }>();
 
 const emit = defineEmits<{ caption: [text: string] }>();
@@ -130,7 +133,8 @@ const renderedText = computed<string>(() =>
 <template>
 	<div
 		v-if="visible"
-		class="pptx-vue-subtitle-bar absolute bottom-14 left-1/2 z-[70] max-w-[80%] min-w-[300px] -translate-x-1/2"
+		class="pptx-vue-subtitle-bar absolute z-[70] min-w-[300px] -translate-x-1/2"
+		:style="{ ...captionBarPlacement(isPresenterView) }"
 	>
 		<div
 			class="pptx-vue-subtitle-inner rounded-lg border border-white/10 bg-black/75 px-6 py-3 backdrop-blur-sm"

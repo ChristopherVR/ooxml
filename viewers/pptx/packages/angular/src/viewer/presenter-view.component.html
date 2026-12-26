@@ -200,6 +200,7 @@
 	<!-- The microphone listens here; the audience window gets the text. -->
 	<pptx-presentation-subtitle-bar
 		[visible]="subtitlesVisible()"
+		[isPresenterView]="true"
 		(caption)="presenterWindow.updateSnapshot({ caption: $event })"
 	/>
 

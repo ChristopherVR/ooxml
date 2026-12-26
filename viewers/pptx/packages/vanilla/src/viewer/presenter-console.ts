@@ -1,4 +1,5 @@
 import {
+	captionBarPlacement,
 	PRESENT_BLACKOUT_Z,
 	PRESENTER_MIRROR_LAYER_STYLE,
 	PRESENTER_MIRROR_PATH,
@@ -68,13 +69,14 @@ export function renderAudienceEffects(
 	const caption = snapshot.caption || local?.listening;
 	if (snapshot.subtitlesVisible && caption) {
 		const el = add('caption', local?.slideArea);
+		const isOverShowToolbar = local?.slideArea === container;
 		el.textContent = caption;
 		Object.assign(el.style, {
 			position: 'absolute',
 			zIndex: '77',
 			left: '10%',
 			right: '10%',
-			bottom: '32px',
+			bottom: isOverShowToolbar ? captionBarPlacement().bottom : '32px',
 			padding: '12px 24px',
 			borderRadius: '8px',
 			background: '#000c',

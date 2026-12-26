@@ -247,6 +247,7 @@
 {/if}
 <PresentationSubtitleBar
 	enabled={captionsOn}
+	isPresenterView={vm.presenterMode}
 	oncaption={(caption) => { if (vm.presenterMode) presenterSession.updateSnapshot({ caption }); }}
 />
 {#if showChrome.audience && presenterSession.snapshot.subtitlesVisible && presenterSession.snapshot.caption}

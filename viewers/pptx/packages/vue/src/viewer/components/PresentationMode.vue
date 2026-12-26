@@ -898,7 +898,12 @@ useTouchGestures({
 			/>
 
 			<!-- Live caption bar. -->
-			<PresentationSubtitleBar :visible="captionsOn" @caption="onCaption" @click.stop />
+			<PresentationSubtitleBar
+				:visible="captionsOn"
+				:is-presenter-view="presenterMode"
+				@caption="onCaption"
+				@click.stop
+			/>
 
 			<!-- Persistent touch controls (close + prev/next + counter): the primary
 			     touch affordance for exiting / navigating the slideshow, since the

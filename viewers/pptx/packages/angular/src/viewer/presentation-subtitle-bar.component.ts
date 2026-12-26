@@ -22,6 +22,7 @@
 import {
 	ChangeDetectionStrategy,
 	Component,
+	computed,
 	DestroyRef,
 	OnChanges,
 	SimpleChanges,
@@ -31,7 +32,11 @@ import {
 	signal,
 } from '@angular/core';
 import { translate } from '@ngx-translate/core';
-import { subtitleRecognitionLanguage, subtitleSettingsFromOptions } from 'ooxml-ui/pptx';
+import {
+	captionBarPlacement,
+	subtitleRecognitionLanguage,
+	subtitleSettingsFromOptions,
+} from 'ooxml-ui/pptx';
 
 import {
 	captionDisplayText,
@@ -44,16 +49,14 @@ import { ViewerOptionsService } from './viewer-options.service';
 @Component({
 	selector: 'pptx-presentation-subtitle-bar',
 	standalone: true,
+	host: { '[style]': 'placement()' },
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	styles: `
 		:host {
 			display: block;
 			position: absolute;
-			bottom: 3.5rem; /* 56 px: clear the slide-counter / nav row */
-			left: 50%;
 			transform: translateX(-50%);
 			z-index: 70;
-			max-width: 80%;
 			min-width: 300px;
 			pointer-events: none;
 		}
@@ -94,6 +97,10 @@ export class PresentationSubtitleBarComponent implements OnChanges {
 
 	/** Show the subtitle bar and start speech recognition when true. */
 	readonly visible = input.required<boolean>();
+
+	/** Leaves the notes of Presenter View free. */
+	readonly isPresenterView = input(false);
+	protected readonly placement = computed(() => captionBarPlacement(this.isPresenterView()));
 
 	/** What was recognized, whenever it changes. */
 	readonly caption = output<string>();

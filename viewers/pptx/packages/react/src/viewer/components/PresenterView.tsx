@@ -245,6 +245,7 @@ export function PresenterView({
 			<PresentationSubtitleBar
 				visible={Boolean(snapshot.subtitlesVisible)}
 				onCaptionChange={handleCaptionChange}
+				isPresenterView
 			/>
 			{showSlides && (
 				<PresenterSlideNavigator

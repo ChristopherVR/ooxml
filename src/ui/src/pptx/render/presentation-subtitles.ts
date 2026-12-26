@@ -66,3 +66,17 @@ export function captionDisplayText(
 	}
 	return captionText.length > 0 ? captionText : fallbackListening;
 }
+
+/** Where the caption bar floats: above the show toolbar, and over the slide side of Presenter View. */
+export interface CaptionBarPlacement {
+	bottom: string;
+	left: string;
+	maxWidth: string;
+}
+
+/** The caption bar is centred on `left`. In Presenter View it must leave the notes free. */
+export function captionBarPlacement(isPresenterView = false): CaptionBarPlacement {
+	return isPresenterView
+		? { bottom: '88px', left: '35%', maxWidth: '60%' }
+		: { bottom: '88px', left: '50%', maxWidth: '80%' };
+}

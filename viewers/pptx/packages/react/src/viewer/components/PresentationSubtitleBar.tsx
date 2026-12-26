@@ -6,6 +6,7 @@
  * localized "not supported" message otherwise.
  */
 import {
+	captionBarPlacement,
 	getSpeechRecognitionCtor,
 	mergeCaptionResults,
 	subtitleRecognitionLanguage,
@@ -24,6 +25,8 @@ import { useViewerOptionsContext } from './viewer-options-context';
 export interface PresentationSubtitleBarProps {
 	visible: boolean;
 	onCaptionChange?: (caption: string) => void;
+	/** Leaves the notes of Presenter View free. */
+	isPresenterView?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -33,6 +36,7 @@ export interface PresentationSubtitleBarProps {
 export function PresentationSubtitleBar({
 	visible,
 	onCaptionChange,
+	isPresenterView = false,
 }: PresentationSubtitleBarProps): React.ReactElement | null {
 	const { t } = useTranslation();
 	const language = subtitleRecognitionLanguage(
@@ -116,7 +120,10 @@ export function PresentationSubtitleBar({
 				: t('pptx.subtitles.listening');
 
 	return (
-		<div className='absolute bottom-14 left-1/2 -translate-x-1/2 z-[70] max-w-[80%] min-w-[300px]'>
+		<div
+			className='absolute -translate-x-1/2 z-[70] min-w-[300px]'
+			style={captionBarPlacement(isPresenterView)}
+		>
 			<div className='px-6 py-3 rounded-lg bg-black/75 backdrop-blur-sm border border-white/10'>
 				<p className='text-center text-[15px] text-white/70 italic'>{renderedText}</p>
 			</div>
