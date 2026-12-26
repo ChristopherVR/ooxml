@@ -76,3 +76,12 @@ describe('PDF/A archive parts', () => {
 		expect(fonts.pick('Unknown', false, false, 'A')).toBe(extra);
 	});
 });
+
+it('leaves smooth sampling of pictures out of a PDF/A file, which forbids it', () => {
+	const page = new PdfVectorPage(10, 10);
+	page.drawImage({ width: 1, height: 1, data: new Uint8Array(3), interpolate: true });
+	const raw = (pdfA: boolean) =>
+		new TextDecoder('latin1').decode(buildVectorPdf([page], pdfA ? { pdfA } : {}));
+	expect(raw(false)).toContain('/Interpolate true');
+	expect(raw(true)).not.toContain('/Interpolate');
+});

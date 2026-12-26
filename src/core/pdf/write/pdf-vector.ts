@@ -850,7 +850,8 @@ export function buildVectorPdfChunks(
 				? ` /DecodeParms << /Predictor 15 /Colors ${image.pngPredictor} /BitsPerComponent ${bpc} /Columns ${image.width} >>`
 				: '';
 		const decodeArray = image.decode ? ` /Decode [${image.decode.join(' ')}]` : '';
-		const interpolate = image.interpolate ? ' /Interpolate true' : '';
+		// PDF/A does not allow smooth sampling (ISO 19005-2, 6.2.8.1).
+		const interpolate = image.interpolate && !options.pdfA ? ' /Interpolate true' : '';
 		stream(
 			id,
 			`/Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace ${colorSpace} /BitsPerComponent ${bpc}${image.filter ? ` /Filter /${image.filter}` : ''}${decodeParms}${decodeArray}${interpolate}${mask}`,
