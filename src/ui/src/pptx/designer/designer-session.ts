@@ -395,7 +395,7 @@ export function startDesignerSession(
 			isEnded = true;
 			stop();
 			unwatch?.();
-			const hadFocus = pane.matches(':focus-within');
+			const hadFocus = Boolean(pane.shadowRoot?.activeElement);
 			pane.remove();
 			if (!hadFocus) return;
 			if (opener instanceof HTMLElement && opener.isConnected && opener !== document.body)

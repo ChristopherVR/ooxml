@@ -307,10 +307,19 @@ it('shows more without asking the provider twice, and its ideas after all of our
 		},
 	);
 	options = { provider: { name: 'Contoso', suggest } };
-	view = { ...view, slideCount: 1 };
+	// A list has more ideas than the pane shows at first.
+	const [title, body] = view.slide!.elements as [PptxElement, PptxElement];
+	const list = ['Plan the walk', 'Pack water', 'Meet at ten'];
+	const textSegments = list.flatMap((words, index) => [
+		...(index ? [{ text: '\n', isParagraphBreak: true, style: {} }] : []),
+		{ text: words, style: { fontSize: 32 } },
+	]);
+	const elements = [title, { ...body, height: 380, text: list.join('\n'), textSegments }];
+	view = { ...view, slideCount: 1, slide: { ...view.slide!, elements: elements as PptxElement[] } };
 	start();
 	await vi.waitFor(() => expect(suggest).toHaveBeenCalledTimes(1), 4_000);
 	const more = () => pane().shadowRoot!.querySelector<HTMLElement>('.more');
+	await vi.waitFor(() => expect(more()).not.toBeNull(), 4_000);
 	const ours = ideas().length;
 	more()!.click();
 	await vi.waitFor(() => expect(ideas().length).toBeGreaterThan(ours));

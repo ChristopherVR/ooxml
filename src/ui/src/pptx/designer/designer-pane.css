@@ -165,7 +165,8 @@ img {
 	li[aria-selected='true'] {
 		outline: 3px solid Highlight;
 	}
-	li:focus-visible {
+	li:focus-visible,
+	li[aria-selected='true']:focus-visible {
 		outline: 3px solid Highlight;
 		outline-offset: 3px;
 	}
