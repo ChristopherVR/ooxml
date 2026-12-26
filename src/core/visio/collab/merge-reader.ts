@@ -15,6 +15,7 @@ import {
 } from './merge-model';
 import { ScopeNames, isPageLink } from './merge-names';
 import { type Links, NO_LINKS, type PartReader, relToken } from './merge-parts';
+import { svgRelationshipId } from '../svg-original';
 import type { Version } from './merge-read';
 import { MASTER_TYPE } from './package';
 import { type Piece, splitShape } from './pieces';
@@ -228,9 +229,14 @@ export class VersionReader {
 		this.#shapes(scope, item, links);
 		this.set(scope, '#shell', this.parts.inline(withoutLists(item.shell), links));
 		// What no element names. The masters that shapes use are related when the part is written.
-		for (const rel of rels)
-			if (!links.used.has(rel.id) && rel.type !== MASTER_TYPE)
-				this.set(scope, `rel/${relToken(rel)}`, rel.id);
+		for (const rel of rels) {
+			if (links.used.has(rel.id) || rel.type === MASTER_TYPE) continue;
+			// The SVG of a picture is found by the id of the picture, which the merge can change.
+			const picture = rels.find(({ id }) => svgRelationshipId(id) === rel.id);
+			if (picture && links.used.has(picture.id))
+				this.set(scope, `rel/${relToken(picture)}`, relToken(rel));
+			else this.set(scope, `rel/${relToken(rel)}`, rel.id);
+		}
 	}
 
 	#shapes(

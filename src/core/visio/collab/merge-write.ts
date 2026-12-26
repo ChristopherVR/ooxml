@@ -13,7 +13,7 @@ import {
 } from './merge-model';
 import { type Nodes, inOrder, nodesOf, numbersOf } from './merge-numbers';
 import { fillNames, separateNames } from './merge-names';
-import type { PartStore } from './merge-parts';
+import { type PartStore, targetsIn } from './merge-parts';
 import type { Version } from './merge-read';
 import { PartLinks, PartWriter } from './merge-write-parts';
 import { writeDocument } from './merge-write-document';
@@ -33,6 +33,7 @@ import { type PieceEntry, buildShape } from './pieces';
 import { resolveShapes, setAttr } from './read-shapes';
 import { attrOf, openOf } from './scan';
 import type { ConnectEntry, ShapeEntry } from './schema';
+import { svgRelationshipId } from '../svg-original';
 
 const PAGES_TYPE = 'http://schemas.microsoft.com/visio/2010/relationships/pages';
 const PAGES_CONTENT_TYPE = 'application/vnd.ms-visio.pages+xml';
@@ -262,7 +263,11 @@ export class DrawingWriter {
 		const path = this.#scopePath(scope, listPath);
 		const links = new PartLinks(path, this.parts);
 		const paths = this.nodes.get(scope)!;
-		for (const name of paths.keys()) if (name.startsWith('rel/')) links.fill(name.slice(4));
+		for (const [name, value] of paths) {
+			if (!name.startsWith('rel/')) continue;
+			const id = links.fill(name.slice(4));
+			for (const svg of targetsIn(String(value))) links.id(svg, svgRelationshipId(id));
+		}
 		const { xml, count, connects, masters } = this.#shapes(scope, links);
 		const shells = this.versions.map(({ entries }) => entries.get(keyOf(scope, '#shell')));
 		const root = isMaster(scope) ? 'MasterContents' : 'PageContents';
