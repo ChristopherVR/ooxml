@@ -18,8 +18,11 @@ export function raiseCalculate(
 		}
 		const moved = shifted;
 		shifted = false;
-		if (!events.enabled || !objects.expects('calculate')) return;
-		for (const identity of computed(moved)) {
+		if (!objects.expects('calculate')) return;
+		// Taken also while events are off: turning them on again raises nothing for what is past.
+		const sheets = computed(moved);
+		if (!events.enabled) return;
+		for (const identity of sheets) {
 			const sheet = input.sheets().find((s) => (s.identity ?? s) === identity);
 			if (sheet) events.emit(sheet, 'Calculate');
 		}

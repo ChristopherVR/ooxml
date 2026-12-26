@@ -80,7 +80,7 @@ export function sheetEdits({ objects, input, events, application, worksheet }: C
 				const times = code(count, 1);
 				if (times < 1 || times > MAX_ADDED) throw new VbaHostError(1004);
 				// One reply carries only so many events.
-				if (times > MAX_ANNOUNCED && events.enabled && objects.watching)
+				if (times > MAX_ANNOUNCED && events.enabled && objects.expects('newsheet'))
 					throw unsupported(`Sheets.Add of more than ${MAX_ANNOUNCED} sheets while events run`);
 				const [first] = input.sheets();
 				if (!first) throw new VbaHostError(1004);
