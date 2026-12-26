@@ -135,6 +135,36 @@ it('keeps the paragraph marker of an empty last paragraph that is typed in', asy
 	expect(formats(saved.shapes[0]!)).toEqual(['a\nb', '...', 'lr']);
 });
 
+const lines = (body: string) =>
+	fixture({
+		pages: [
+			{
+				id: '0',
+				contents: `<Shapes>${shape('1', `${BODY.replace(/<Text>[^]*/, '')}<Text>${body}\n</Text>`)}</Shapes>`,
+			},
+		],
+	});
+const drafted = async (bytes: Uint8Array, draft: string) => {
+	const edit = visioTextDraftEdit(await page(bytes), '1', draft, { ranges: true })!;
+	return formats((await page((await editVsdx(bytes, [edit])).bytes)).shapes[0]!);
+};
+
+it.each([
+	['x\ny', 0, 'x\nyabCD\nij', '.....bb...', 'lll'],
+	['1\n2\n3', 0, '1\n2\n3abCD\nij', '.......bb...', 'llll'],
+	['x\ny', 5, 'abCD\nx\nyij', '..bb......', 'lll'],
+])('puts %j typed at the start of a paragraph before its text', async (typed, at, ...expected) => {
+	const text = 'abCD\nij';
+	const bytes = await lines('<cp IX="0"/><pp IX="0"/>ab<cp IX="2"/>CD<cp IX="0"/>\nij');
+	expect(await drafted(bytes, text.slice(0, at) + typed + text.slice(at))).toEqual(expected);
+});
+
+it('keeps the format of the paragraphs after two that are joined', async () => {
+	const bytes = await lines('<cp IX="0"/><pp IX="0"/>a\n<pp IX="1"/>b\nc\nd');
+	expect(await drafted(bytes, 'ab\nc\nd')).toEqual(['ab\nc\nd', '......', 'lrr']);
+	expect(await drafted(bytes, 'Z\nc\nd')).toEqual(['Z\nc\nd', '.....', 'lrr']);
+});
+
 // Optional: the drawings that the recorder above saves.
 const native = process.env.VISIO_NATIVE_TEXT_RUNS_DIR;
 it.skipIf(!native)('matches the text of every recorded native edit', async () => {

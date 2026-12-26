@@ -135,12 +135,14 @@ export function textRangeNodes(
 	}
 	// Deleting all of the text leaves an empty Text element without markers.
 	if (!(edit.expectedText.length + delta)) return { changed: true, nodes: [] };
-	const position = (offset: number): number => {
+	/** Where `offset` lies in the edited text; characters that stay (`kept`) follow text inserted there. */
+	const position = (offset: number, kept = false): number => {
 		let low = 0,
 			high = ranges.length;
 		while (low < high) {
 			const middle = (low + high) >>> 1;
-			if (ranges[middle]!.start < offset) low = middle + 1;
+			const { start, end } = ranges[middle]!;
+			if (start < offset || (kept && end === offset)) low = middle + 1;
 			else high = middle;
 		}
 		const index = low - 1;
@@ -150,27 +152,37 @@ export function textRangeNodes(
 	};
 	const dropped = new Set<Node>();
 	const output: Item[] = [];
+	/** Where a paragraph gets a marker of its own: the text around it is split there. */
+	const breaks: number[] = [];
 	if (ranges.some((range) => edit.expectedText.slice(range.start, range.end).includes('\n')))
 		for (const name of ['pp', 'tp'] as const) {
 			const markers = paragraphMarkers(tokens, edit.expectedText, ranges, name);
 			for (const marker of markers.dropped) dropped.add(marker);
-			for (const { offset, node: marker } of markers.added)
+			for (const { offset, node: marker } of markers.added) {
+				breaks.push(offset);
 				output.push({ position: position(offset), priority: 0, node: marker });
+			}
 		}
+	breaks.sort((a, b) => a - b);
+	let nextBreak = 0;
 	const append = (token: Token, start: number, end: number) => {
-		if (end <= start) return;
-		const part =
-			start === token.start && end === token.end ? token.node : token.node.cloneNode(false);
-		if (part !== token.node)
-			part.nodeValue = (token.node.nodeValue ?? '').slice(start - token.start, end - token.start);
-		output.push({ position: position(start), priority: 3, node: part });
+		for (let from = start; from < end;) {
+			while (breaks[nextBreak]! <= from) nextBreak++;
+			const to = Math.min(end, breaks[nextBreak] ?? end);
+			const part =
+				from === token.start && to === token.end ? token.node : token.node.cloneNode(false);
+			if (part !== token.node)
+				part.nodeValue = (token.node.nodeValue ?? '').slice(from - token.start, to - token.start);
+			output.push({ position: position(from, true), priority: 3, node: part });
+			from = to;
+		}
 	};
 	let first = 0;
 	for (const token of tokens) {
 		if (token.node.nodeType !== 3 && token.node.nodeType !== 4) {
 			if (!dropped.has(token.node))
 				output.push({
-					position: position(token.start),
+					position: position(token.start, token.field),
 					priority: token.field ? 3 : 0,
 					node: token.node,
 				});
