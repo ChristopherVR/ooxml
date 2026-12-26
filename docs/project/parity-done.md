@@ -3323,6 +3323,20 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Layout and rendering
 
+- [x] **P2** Word table cell spacing (`w:tblCellSpacing`, from tables, rows, row exceptions and
+      styles) is laid out and drawn in the editing view, Print Layout, PDF and print, and Table
+      Properties shows, sets and clears it with undo and in shared editing. Evidence: 83 tables
+      recorded from Word 16.0.20625 (`src/core/docx/__fixtures__/table-cell-spacing`), whose column
+      grids all match; 28 of them are also compared as drawn, of which 26 match and two differ only
+      in drawn lines; and 17 more from an independent review, of which 16 match in text and fills
+      and one differs on its second page; `layout/table-cell-spacing.test.ts`,
+      `pdf-export/table-cell-spacing.test.ts`, `e2e/docx/table-cell-spacing.spec.ts`.
+- [x] **P1** Word AutoFit sizes merged cells whose preferred width differs from that of their
+      columns, gaps without a width, and percentage gaps beside percentage columns and in tables
+      nested in AutoFit tables. Evidence: 454 tables recorded from Word 16.0.20625, of which 448
+      match within 11 twips, and 24 more from an independent review, which all match; of 1,320
+      random tables not used for fitting, 1,159 (88%) match within 11 twips and 1,226 (93%) within
+      50; `layout/table-autofit-recorded.test.ts`.
 - [x] **P2** Italic and bold letters of an equation stay in the math font when the run names another
       font, as in a PDF from Word 16.0.20625. Evidence: `equation-text-font.test.ts`.
 

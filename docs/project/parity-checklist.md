@@ -1248,17 +1248,24 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** A line beside a single picture whose only free side is 18 to 36 pt wide moves below the
       picture here (`MIN_SIDE_WIDTH_PX`, `layout/wrap.ts`); Word 16 fills that side from 18 pt.
 
-- [ ] **P1** Table AutoFit (`layout/table-autofit.ts`) sizes columns from content, preferred cell
-      and table widths and merged cells, matching Word 16's saved grids in
-      `__fixtures__/table-autofit`; default cell margins resolve through the table, its style chain
-      and the default table style. AutoFit preserves fixed `noWrap` cell widths when a table grows
-      past its preferred width (#654). Layout is approximate when a fixed `noWrap` cell is wider
-      than the available text area. Open, each needing Word's saved grids: a merged cell whose
-      preferred width disagrees with those of its columns (it is sized like its content; 17.18.87
-      widens the last column only in the fixed width steps, and then lets AutoFit change the
-      result), a percentage gap beside percentage columns or in a nested table, a gap without a
-      width, and cell spacing (`w:tblCellSpacing` is kept on save but neither sized nor drawn; the
-      standard does not say how AutoFit counts it).
+- [ ] **P2** Table AutoFit (`layout/table-autofit.ts`) is approximate in these cases: percentage
+      columns mixed with fixed ones, above all with merged cells (159 of 240 random tables within 11
+      twips); a fixed `noWrap` cell wider than the available text area; and an AutoFit table nested
+      in a fixed-layout table, when it is wider than a cell without a width or has percentage
+      columns. The recorded tables that differ are named in `__fixtures__/table-autofit/README.md`.
+- [ ] **P2** Cell spacing: the editing view shows one gap for the whole table where rows have their
+      own (Print Layout and PDF use each row's), and Table Properties cannot set it for tables in
+      headers, notes or cells, or for tables that are not rectangular. Not drawn as in Word: a merge
+      over rows with different spacing (Word narrows it in each row), border lines that run on past
+      cells without side borders, a spacing of 0 with borders of 1.5 pt or more (text about 1 pt too
+      far right), a floating table with a thick border in mode 14 (1.6 pt), and the rest of a row
+      cut by the page below repeated headers with a thick border (4.5 pt too high). A row that
+      somebody adds while another person changes the spacing keeps the old one.
+- [ ] **P2** Right-to-left tables (`w:bidiVisual`) are not mirrored in the editing view, Print
+      Layout or PDF, and columns and rows cannot be resized with the mouse in the Word editor.
+- [ ] **P2** Word tables: Insert Column Left beside a merged cell gives rows of unequal column
+      counts, and a pasted table loses its borders, widths and spacing. The text of a merged cell
+      that a page cuts ends about 11 pt later than in Word.
 
 - [ ] **P2** A `btLr` or `tbRl` cell that holds a nested table, a floating object or a note is still
       laid out unturned, and the upright East Asian writing directions are not drawn: the standard
