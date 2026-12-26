@@ -228,14 +228,15 @@ describe('enableReflectionPatch', () => {
 		};
 		const ss = getShapeStyle(enableReflectionPatch(asEl(el), state));
 		expect(ss['reflectionBlurRadius']).toBe(3);
-		expect(ss['reflectionStartOpacity']).toBe(50);
+		expect(ss['reflectionStartOpacity']).toBe(0.5);
 		expect(ss['reflectionDistance']).toBe(5);
+		expect(ss['reflectionScaleY']).toBe(-100000);
 	});
 });
 
 describe('disableReflectionPatch', () => {
 	it('zeroes out reflection fields', () => {
-		const el = makeShape({ reflectionBlurRadius: 3, reflectionStartOpacity: 50 });
+		const el = makeShape({ reflectionBlurRadius: 3, reflectionStartOpacity: 0.5 });
 		const ss = getShapeStyle(disableReflectionPatch(asEl(el)));
 		expect(ss['reflectionBlurRadius']).toBe(0);
 		expect(ss['reflectionStartOpacity']).toBe(0);
@@ -244,10 +245,11 @@ describe('disableReflectionPatch', () => {
 
 describe('updateReflectionPatch', () => {
 	it('updates specific reflection field', () => {
-		const el = makeShape({ reflectionBlurRadius: 3, reflectionStartOpacity: 50 });
+		const el = makeShape({ reflectionBlurRadius: 3, reflectionStartOpacity: 0.5 });
 		const ss = getShapeStyle(updateReflectionPatch(asEl(el), { blurRadius: 8 }));
 		expect(ss['reflectionBlurRadius']).toBe(8);
-		expect(ss['reflectionStartOpacity']).toBe(50);
+		expect(ss['reflectionStartOpacity']).toBe(0.5);
+		expect(ss['reflectionScaleY']).toBeUndefined();
 	});
 });
 

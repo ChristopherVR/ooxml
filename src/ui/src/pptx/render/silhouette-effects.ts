@@ -34,6 +34,7 @@
  */
 import type { PptxElement, ShapeStyle } from 'ooxml-core/pptx';
 import { hasShapeProperties } from 'ooxml-core/pptx';
+import { hasReflection } from 'ooxml-core/pptx/editor/render/effect-placement';
 import {
 	buildSilhouetteFilterMarkup,
 	resolveGlow,
@@ -133,7 +134,8 @@ export function getSilhouetteEffectParams(
 	const shadows = resolveOuterShadowLayers(style, element.rotation);
 	const glow = resolveGlow(style);
 	const innerShadow = resolveInnerShadow(style);
-	if (shadows.length === 0 && !glow && !innerShadow) {
+	const reflected = hasReflection(style);
+	if (shadows.length === 0 && !glow && !innerShadow && !reflected) {
 		return undefined;
 	}
 	// Anything else that rides on the container's box-shadow would draw across
@@ -179,8 +181,8 @@ export function getSilhouetteEffectParams(
 	// box it was painted in (a clipped shape with a fill to shade).
 	const inner =
 		innerShadow && geometry.kind === 'clipPath' && !paintsNoFill(style) ? innerShadow : undefined;
-	// Nothing left that the box-shadow cannot paint.
-	if (shadows.length === 0 && !glow && !inner) {
+	// Nothing left that the box-shadow cannot paint. A reflection lies outside the clip-path.
+	if (shadows.length === 0 && !glow && !inner && !(reflected && geometry.kind === 'clipPath')) {
 		return undefined;
 	}
 	return { shadows, ...(glow ? { glow } : {}), ...(inner ? { inner } : {}) };
@@ -192,7 +194,7 @@ export function getSilhouetteEffectParams(
  */
 export function getSilhouetteEffects(element: PptxElement): SilhouetteEffects | undefined {
 	const params = getSilhouetteEffectParams(element);
-	if (!params) {
+	if (!params || (!params.shadows.length && !params.glow && !params.inner)) {
 		return undefined;
 	}
 	const filterId = getSilhouetteFilterId(element.id);

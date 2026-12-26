@@ -10,7 +10,8 @@ stand upright and Latin words lie on their side.
 
 Groups, tables, charts and SmartArt keep their shadows, glow, soft edges and reflections. Shadows that
 lean, stretch or shrink, such as the perspective presets, are drawn too, and reflections follow their
-own scale, skew and direction.
+own scale, skew and direction. The editors place reflections by the same rule now, also those of
+triangles, arrows and other shapes that used to lose theirs.
 
 ![A slide with a vertical Japanese title, a group of bars with a leaning shadow, reflected circles and a table with a shadow](../assets/powerpoint-export-effects.webp)
 

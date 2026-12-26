@@ -11,8 +11,7 @@ import React from 'react';
  * Chromium/WebKit-only `-webkit-box-reflect`, which Firefox never rendered at
  * all. The mirror repaints the PLAIN content (not the ruby annotation) inside
  * its own positioned wrapper; `position: relative` + `inline-block` on that
- * wrapper is what gives the mirror's `top: calc(100% + ...)` something to
- * measure against for an inline run.
+ * wrapper is what gives the mirror the box of an inline run to lie on.
  *
  * Split out of `text-segment-render.tsx` to keep that module's per-run
  * resolution focused and under the repo's file-size guideline.

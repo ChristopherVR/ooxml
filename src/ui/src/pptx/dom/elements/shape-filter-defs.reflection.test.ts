@@ -32,8 +32,8 @@ describe('renderReflectionOverlay', () => {
 		expect(layer).not.toBeNull();
 		expect(layer?.className).toBe('pptxv-reflection');
 		expect(layer?.style.position).toBe('absolute');
-		// `@sy` defaults to -100% (the mirror), not OOXML's generic +100%.
-		expect(layer?.style.transform).toBe('scale(1, -1)');
+		// Without `sy` it is not mirrored, and without `dir` it moves to the right.
+		expect(layer?.style.transform).toBe('matrix(1, 0, 0, 1, 4, 0)');
 		expect(layer?.getAttribute('aria-hidden')).toBe('true');
 		expect(layer?.outerHTML).not.toContain('box-reflect');
 	});
@@ -151,7 +151,7 @@ describe('renderReflectionOverlay', () => {
 		expect(layer?.querySelectorAll('.pptxv-reflection')).toHaveLength(1);
 	});
 
-	it('honours @sx/@sy/@kx/@ky/@rot/@algn in the composed transform + origin', () => {
+	it('honours @sx/@sy/@kx/@algn in the composed transform + origin', () => {
 		const layer = renderReflectionOverlay(
 			document,
 			shape({
@@ -159,12 +159,11 @@ describe('renderReflectionOverlay', () => {
 				reflectionScaleX: 80000,
 				reflectionScaleY: -80000,
 				reflectionSkewX: 300000,
-				reflectionRotation: 1800000,
 				reflectionAlignment: 'tl',
 			}),
 			new Map(),
 		);
-		expect(layer?.style.transform).toBe('scale(0.8, -0.8) skew(5deg, 0deg) rotate(30deg)');
-		expect(layer?.style.transformOrigin).toBe('left top');
+		expect(layer?.style.transform).toBe('matrix(0.8, 0, 0.0875, -0.8, 0, 0)');
+		expect(layer?.style.transformOrigin).toBe('0% 0%');
 	});
 });

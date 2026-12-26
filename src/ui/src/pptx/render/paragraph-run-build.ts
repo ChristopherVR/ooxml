@@ -14,12 +14,12 @@ import {
 	buildScriptRunsFor,
 	buildTabLinesFor,
 	resolveRunExtrasContext,
-	resolveRunReflection,
 } from './paragraph-run-enrich';
 import { resolveFollowingSegmentTexts, resolveSegmentRunText } from './paragraph-run-text';
 import { resolveParagraphStrutFontSize } from './paragraph-strut';
 import { appendTrailingBreakLine } from './paragraph-trailing-break';
 import type { ReflectionWrapperStyle } from './reflection';
+import { getTextReflectionWrapperStyle } from './reflection';
 import { splitWordsForUnderline, splitsUnderlineIntoWords } from './text-decoration';
 import { eastAsianBreaksForRun, splitEastAsianRunPieces } from './text-east-asian-breaks';
 import type { EastAsianBreakOptions } from './text-east-asian-breaks';
@@ -67,7 +67,7 @@ export interface BuiltRun {
 	 * the common no-tab case.
 	 */
 	tabLines?: TabbedLineRun[];
-	/** `a:reflection` mirrored-sibling wrapper (see `resolveRunReflection`). */
+	/** `a:reflection` mirrored-sibling wrapper (see `getTextReflectionWrapperStyle`). */
 	reflection?: ReflectionWrapperStyle;
 	/**
 	 * `a:rPr/@u="words"` word/gap pieces of THIS run's own `text` (see
@@ -228,7 +228,10 @@ export function buildParagraphRuns(input: ParagraphRunBuildInput): BuiltRun[] {
 		if (seg.style) {
 			Object.assign(style, buildRunEffectStyle(seg.style));
 		}
-		const reflection = resolveRunReflection(seg.style, blockFont);
+		const reflection = getTextReflectionWrapperStyle(
+			seg.style,
+			seg.style?.fontSize ?? blockFont.fontSizePx ?? DEFAULT_TEXT_FONT_SIZE,
+		);
 		const hyperlink = resolveRunHyperlink(seg.style);
 		const runFont = resolveRunFont(style, seg.style ?? {}, blockFont);
 		// Per-script fonts and tab-stop layout are both resolved once per

@@ -1,25 +1,29 @@
 // Its own module: only the deck export needs it, which is loaded on demand.
-import type { ShapeStyle } from '../core/types/shape-style';
 import type { TextSegment, TextStyle } from '../core/types/text';
 import { bulletMarkerFontSize } from '../editor/render/bullet-marker-size';
 import { glowCssLengths, TEXT_SHADOW_BLUR_TO_CSS } from '../editor/render/effect-profile';
+import {
+	TEXT_REFLECTION_BAND,
+	textReflectionStyle,
+} from 'ooxml-core/pptx/editor/render/effect-placement';
 import { silhouetteColor, type SilhouetteEffectParams } from '../editor/render/silhouette-filter';
 import { drawCompoundLine } from './svg-compound-line';
-import { blurred, positive, silhouette, type EffectHost } from './svg-object-effects';
+import { blurred, NO_ROOM, positive, silhouette, type EffectHost } from './svg-object-effects';
 import { drawReflection, type SvgReflection } from './svg-reflection';
 import type { SvgTextSegment } from './svg-text-runs';
 import { svgAttributes as attrs } from './svg-xml';
 
-const TURNED_REFLECTION = 'A reflection with a turn of its own is drawn without it.';
+/** The font size of text that names none, in pixels. */
+const DEFAULT_SIZE = 24;
 
 interface TextEffects {
 	params: SilhouetteEffectParams;
 	blur: number;
-	reflection?: (SvgReflection & Pick<ShapeStyle, 'reflectionRotation'>) | undefined;
+	reflection?: SvgReflection | undefined;
 }
 
 /** The effects of a run, or `undefined` for plain text. */
-function textEffectsOf(style: TextStyle): TextEffects | undefined {
+function textEffectsOf(style: TextStyle, size = DEFAULT_SIZE): TextEffects | undefined {
 	const shadows: SilhouetteEffectParams['shadows'][number][] = [];
 	if ((style.textShadowColor || positive(style.textShadowBlur)) && style.textShadowOpacity !== 0)
 		shadows.push({
@@ -60,23 +64,7 @@ function textEffectsOf(style: TextStyle): TextEffects | undefined {
 		positive(style.textBlurRadius) ? style.textBlurRadius : 0,
 		positive(style.textSoftEdgeRadius) ? style.textSoftEdgeRadius : 0,
 	);
-	const reflection = style.textReflection
-		? {
-				reflectionStartOpacity: style.textReflectionStartOpacity ?? 0.5,
-				reflectionEndOpacity: style.textReflectionEndOpacity,
-				reflectionEndPosition: style.textReflectionEndPosition,
-				reflectionBlurRadius: style.textReflectionBlur,
-				reflectionDistance: style.textReflectionOffset,
-				reflectionDirection: style.textReflectionDirection,
-				reflectionFadeDirection: style.textReflectionFadeDirection,
-				reflectionScaleX: style.textReflectionScaleX,
-				reflectionScaleY: style.textReflectionScaleY,
-				reflectionSkewX: style.textReflectionSkewX,
-				reflectionSkewY: style.textReflectionSkewY,
-				reflectionRotation: style.textReflectionRotation,
-				reflectionAlignment: style.textReflectionAlignment,
-			}
-		: undefined;
+	const reflection = textReflectionStyle(style, style.fontSize ?? size);
 	return shadows.length || glow || inner || blur || reflection
 		? {
 				params: { shadows, ...(glow && { glow }), ...(inner && { inner }) },
@@ -93,14 +81,19 @@ function withTextEffects(
 	box: { width: number; height: number },
 	lines: { top: number; bottom: number },
 	outset: number,
-	{ define, onUnpainted }: EffectHost,
+	{ define, twice, onUnpainted }: EffectHost,
 ): string {
 	const own = blur ? blurred(markup, box, blur, outset, define) : markup;
-	const drawn = silhouette(own, box, params, outset, define);
+	// By reference, so that a search of the page finds the words once.
+	const copies = reflection && twice(own);
+	const drawn = silhouette(copies?.once ?? own, box, params, outset, define);
 	if (!reflection) return drawn;
-	if (reflection.reflectionRotation) onUnpainted?.(TURNED_REFLECTION, 'approximated');
+	if (!copies) {
+		onUnpainted?.(NO_ROOM, 'approximated');
+		return drawn;
+	}
 	const mirrored = drawReflection(
-		own,
+		copies.again,
 		{ x: 0, y: lines.top, width: box.width, height: lines.bottom - lines.top },
 		reflection,
 		outset,
@@ -124,7 +117,7 @@ function drawTextEffects(
 ): string {
 	const groups = new Map<string, { effects: TextEffects | undefined; runs: Set<TextSegment> }>();
 	for (const run of runs) {
-		const effects = run.text.trim() ? textEffectsOf(run.style) : undefined;
+		const effects = run.text.trim() ? textEffectsOf(run.style, line.size) : undefined;
 		const key = effects ? JSON.stringify(effects) : '';
 		const group = groups.get(key) ?? { effects, runs: new Set<TextSegment>() };
 		group.runs.add(run);
@@ -153,7 +146,7 @@ function drawTextEffects(
 						markup,
 						effects,
 						box,
-						{ top: baseline - 0.95 * size, bottom: baseline + 0.25 * size },
+						{ top: baseline - TEXT_REFLECTION_BAND * size, bottom: baseline },
 						outset,
 						host,
 					)

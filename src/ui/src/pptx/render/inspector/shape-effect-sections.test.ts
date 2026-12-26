@@ -93,11 +93,21 @@ describe('shape effect sections', () => {
 
 	it('edits the reflection, soft edge, blur and bevel', () => {
 		const reflection = inspectorTogglePatch(SHAPE_EFFECT_SECTIONS, 'reflection', {}, true)!;
-		expect(reflection.reflectionStartOpacity).toBe(50);
+		expect(reflection.reflectionStartOpacity).toBe(0.5);
+		// PowerPoint does not mirror a reflection that leaves `sy` out.
+		expect(reflection.reflectionScaleY).toBe(-100000);
+		// What the file leaves out keeps the value that has there.
+		expect(patch({ reflectionStartOpacity: 0.52 }, 'reflection', 'distance', '4')).toStrictEqual({
+			reflectionBlurRadius: 0,
+			reflectionStartOpacity: 0.52,
+			reflectionEndOpacity: 0,
+			reflectionDistance: 4,
+			reflectionDirection: 0,
+		});
 		expect(patch(reflection, 'reflection', 'end', '20')).toBeUndefined();
 		expect(patch(reflection, 'reflection', 'endOpacity', '20')).toMatchObject({
-			reflectionEndOpacity: 20,
-			reflectionStartOpacity: 50,
+			reflectionEndOpacity: 0.2,
+			reflectionStartOpacity: 0.5,
 		});
 		expect(inspectorTogglePatch(SHAPE_EFFECT_SECTIONS, 'softEdge', {}, true)).toStrictEqual({
 			softEdgeRadius: 6,

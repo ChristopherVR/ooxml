@@ -19,12 +19,12 @@ import type { PptxTableData } from '../core/types/table';
 import { textBodyTurnDegrees } from '../core/utils/text-body-rotation';
 import { buildThemeColorMap } from '../core/utils/theme-switching';
 import { getBuiltinTableStyle } from 'ooxml-core/pptx/editor/render/table-style-builtins';
+import { hasReflection } from 'ooxml-core/pptx/editor/render/effect-placement';
 import { drawChartEffects } from './svg-chart-effects';
 import { boxThrough } from './svg-effect-frame';
 import { svgInkBounds } from './svg-ink-bounds';
 import {
 	drawObjectEffects,
-	hasReflection,
 	isScaledShadow,
 	paintForBrowser,
 	type EffectHost,
@@ -152,7 +152,9 @@ export function svgObjects(
 	const heard = (host: EffectHost) => (report ? { ...host, onUnpainted: report } : host);
 	return {
 		/** Whether an object other than a shape, a picture or a line has effects as a whole. */
-		has: (el: PptxElement): boolean => hasEffects(objectEffectStyle(el, theme)),
+		has: (el: PptxElement): boolean =>
+			hasEffects(objectEffectStyle(el, theme)) ||
+			(el.type === 'chart' && el.chartData?.elementFormats?.chartArea?.moreEffects === true),
 		/** `undefined`: nothing but a plain shadow, which the exporter draws itself for a PDF. */
 		shape(
 			body: string,
@@ -224,10 +226,21 @@ export function svgObjects(
 		},
 		chart(markup: string, el: ChartPptxElement, host: EffectHost): string {
 			const style = objectEffectStyle(el, theme);
+			const area = el.chartData?.elementFormats?.chartArea;
+			if (area?.moreEffects && !area.reset)
+				heard(host).onUnpainted?.(
+					'The inner shadow or the reflection of a chart is not drawn.',
+					'approximated',
+				);
 			return hasEffects(style) ? drawChartEffects(markup, el, style, heard(host), painter) : markup;
 		},
 		/** The outline of one shape of a SmartArt drawing. */
 		smartArtShape(body: string, shape: PptxSmartArtDrawingShape, host: EffectHost): string {
+			if (shape.text?.trim() && shape.effects && hasReflection(shape.effects))
+				heard(host).onUnpainted?.(
+					'The text of SmartArt shapes is left out of their reflections.',
+					'approximated',
+				);
 			return hasEffects(shape.effects)
 				? drawObjectEffects(body, shape, shape.effects, heard(host), painter, {
 						filled: true,

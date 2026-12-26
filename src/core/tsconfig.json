@@ -23,6 +23,9 @@
 			"ooxml-core/opc": ["./opc/index.ts"],
 			"ooxml-core/pdf/write": ["./pdf/write/index.ts"],
 			"ooxml-core/pptx": ["./pptx/index.ts"],
+			"ooxml-core/pptx/editor/render/effect-placement": [
+				"./pptx/editor/render/effect-placement.ts"
+			],
 			"ooxml-core/pptx/editor/render/table-style-builtins": [
 				"./pptx/editor/render/table-style-builtins.ts"
 			],

@@ -352,6 +352,8 @@ describe('textPanel text effects and 3-D text', () => {
 					textReflectionStartOpacity: 0.5,
 					textReflectionEndOpacity: 0,
 					textReflectionOffset: 3,
+					textReflectionDirection: 90,
+					textReflectionScaleY: -100000,
 				},
 			},
 		]);

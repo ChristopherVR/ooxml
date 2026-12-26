@@ -402,7 +402,7 @@ describe('getComputedEffectStyle', () => {
 			groupEffectStyle: { reflectionStartOpacity: 0.5, reflectionDistance: 6 },
 		} as unknown as PptxElement;
 		const result = getComputedEffectStyle(group);
-		expect(result.reflection?.top).toBe('calc(100% + 6px)');
+		expect(result.reflection?.transform).toBe('matrix(1, 0, 0, 1, 6, 0)');
 	});
 
 	it('resolves shadow/glow/soft-edge from groupEffectStyle onto the group composite (as a filter, not a box-shadow)', () => {
@@ -469,7 +469,7 @@ describe('getComputedEffectStyle', () => {
 		// Soft edge now feathers via an SVG filter reference (element id 's1'),
 		// not a whole-element blur.
 		expect(result.filter).toContain('url(#soft-edge-s1)');
-		expect(result.reflection?.top).toBe('calc(100% + 4px)');
+		expect(result.reflection?.transform).toBe('matrix(1, 0, 0, 1, 4, 0)');
 		expect(result.opacity).toBe(0.8);
 		expect(result.mixBlendMode).toBe('multiply');
 	});

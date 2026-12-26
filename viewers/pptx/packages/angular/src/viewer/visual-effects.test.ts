@@ -357,7 +357,7 @@ describe('getComputedEffectStyle', () => {
 		// Soft edge now emits an SVG alpha-feather filter reference when an
 		// element id is present, instead of a whole-element blur().
 		expect(result.filter).toContain('url(#soft-edge-');
-		expect(result.reflection?.top).toBe('calc(100% + 4px)');
+		expect(result.reflection?.transform).toBe('matrix(1, 0, 0, 1, 4, 0)');
 		expect(result.opacity).toBe(0.8);
 		expect(result.mixBlendMode).toBe('multiply');
 	});

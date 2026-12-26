@@ -86,6 +86,7 @@ export default defineConfig({
 		'pptx/editor/render/element-operations': 'pptx/editor/render/element-operations.ts',
 		'pptx/editor/render/element-size': 'pptx/editor/render/element-size.ts',
 		'pptx/editor/render/element': 'pptx/editor/render/element.ts',
+		'pptx/editor/render/effect-placement': 'pptx/editor/render/effect-placement.ts',
 		'pptx/editor/render/find-replace': 'pptx/editor/render/find-replace.ts',
 		'pptx/editor/render/group-drill': 'pptx/editor/render/group-drill.ts',
 		'pptx/editor/render/group-ops': 'pptx/editor/render/group-ops.ts',

@@ -159,6 +159,79 @@ describe('effects of whole objects', () => {
 		expect(after).not.toContain('<g filter=');
 	});
 
+	it('stops copying before the pictures of nested effects take a PDF too long', async () => {
+		const all = { ...SHADOW, shadowScaleY: 50_000, glowColor: '#ff0000', glowRadius: 4 };
+		let nested: object = group({ ...all, ...REFLECTION }, pair);
+		for (let depth = 0; depth < 29; depth++) nested = group({ ...all, ...REFLECTION }, [nested]);
+		const { bytes, report } = await exportPptxPdf(deck([nested]));
+		// Every level doubled them, up to 16,452 pictures.
+		expect(count(new TextDecoder('latin1').decode(bytes), '/Subtype /Image')).toBeLessThan(1000);
+		expect(report.omitted.map(({ reason }) => reason)).toEqual([
+			'A shadow or a reflection was left out: the slide is too large to draw in full.',
+		]);
+	});
+
+	it('hides every copy from screen readers', async () => {
+		const { svg } = await draw([group({ ...SHADOW, shadowScaleY: 50_000, ...REFLECTION }, pair)]);
+		expect(count(svg, '<use ')).toBe(2);
+		expect(count(svg, '<g data-reflection="" aria-hidden="true"')).toBe(1);
+		expect(count(svg, '<g aria-hidden="true" transform=')).toBe(1);
+	});
+
+	it('says what it leaves out of the effects of a chart and of SmartArt', async () => {
+		const chart = (chartArea: object) => ({
+			id: 'c',
+			type: 'chart',
+			x: 10,
+			y: 10,
+			width: 200,
+			height: 100,
+			chartData: {
+				chartType: 'bar',
+				categories: ['a'],
+				series: [{ name: 's', values: [1] }],
+				elementFormats: { chartArea },
+			},
+		});
+		const art = (text: string) => ({
+			id: 'a',
+			type: 'smartArt',
+			x: 10,
+			y: 10,
+			width: 200,
+			height: 100,
+			smartArtData: {
+				nodes: [],
+				drawingShapes: [
+					{
+						id: 'one',
+						shapeType: 'rect',
+						x: 0,
+						y: 0,
+						width: 80,
+						height: 40,
+						fillColor: '#336699',
+						text,
+						effects: { reflectionScaleY: -100_000 },
+					},
+				],
+			},
+		});
+		for (const [element, expected] of [
+			[
+				chart({ moreEffects: true }),
+				['The inner shadow or the reflection of a chart is not drawn.'],
+			],
+			[chart({ fill: { kind: 'solid', color: '#FFFFFF' } }), []],
+			[art('Words'), ['The text of SmartArt shapes is left out of their reflections.']],
+			[art(''), []],
+		] as const) {
+			expect((await draw([element])).messages).toEqual(expected);
+			const { report } = await exportPptxPdf(deck([element]));
+			expect(report.omitted.map(({ reason }) => reason)).toEqual(expected);
+		}
+	});
+
 	it('gives a SmartArt shape its effects and reports nothing', async () => {
 		const art = {
 			id: 'a',

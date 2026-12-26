@@ -107,7 +107,7 @@ describe('shape effects (shared descriptors)', () => {
 		toggle.checked = true;
 		toggle.dispatchEvent(new Event('change'));
 		const patch = setShapeStyle.mock.calls[0]![0] as Record<string, number>;
-		expect(patch['reflectionStartOpacity']).toBe(50);
+		expect(patch['reflectionStartOpacity']).toBe(0.5);
 
 		controls.update({ canShape: true, shapeStyle: patch } as unknown as InspectorState);
 		const end = byTestId('fx-reflection-end')!;
@@ -115,7 +115,7 @@ describe('shape effects (shared descriptors)', () => {
 		end.value = '30';
 		end.dispatchEvent(new Event('change'));
 		expect(setShapeStyle).toHaveBeenLastCalledWith(
-			expect.objectContaining({ reflectionEndOpacity: 30, reflectionStartOpacity: 50 }),
+			expect.objectContaining({ reflectionEndOpacity: 0.3, reflectionStartOpacity: 0.5 }),
 		);
 	});
 

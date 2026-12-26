@@ -47,6 +47,19 @@ describe('silhouette effects', () => {
 		expect(defs?.filterMarkup).toContain('feGaussianBlur');
 	});
 
+	it('a triangle with nothing but a reflection is not clipped and needs no filter', () => {
+		const reflected = { shadowColor: undefined, reflectionScaleY: -100000 };
+		const el = shape('triangle', reflected);
+		expect(usesSilhouetteEffects(el)).toBe(true);
+		expect(resolveShapeGeometry(el).kind).toBe('none');
+		expect(buildSubpathFillOverlay(el)?.silhouette).toBe(true);
+		expect(getSilhouetteEffects(el)).toBeUndefined();
+		expect(getComputedEffectStyle(el).filter).toBeUndefined();
+		expect(getComputedEffectStyle(el).reflection).toBeDefined();
+		// A rectangle has no clip-path that could cut its reflection off.
+		expect(usesSilhouetteEffects(shape('rect', reflected))).toBe(false);
+	});
+
 	it('the fill moves to the SVG overlay and the css fill is dropped', () => {
 		const el = shape('triangle');
 		expect(suppressesCssFill(el)).toBe(true);

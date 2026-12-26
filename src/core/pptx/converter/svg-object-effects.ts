@@ -23,6 +23,7 @@ import {
 } from './svg-effect-frame';
 import type { SvgBox } from './svg-ink-bounds';
 import { svgInkBounds } from './svg-ink-bounds';
+import { hasReflection } from 'ooxml-core/pptx/editor/render/effect-placement';
 import { drawReflection, type DefineSvg } from './svg-reflection';
 import { svgShadowOffset } from './svg-shadow-offset';
 import type { SvgWarningKind } from './svg-unpainted';
@@ -77,14 +78,11 @@ export interface ObjectEffectOptions {
 	outset?: number;
 }
 
-const NO_ROOM = 'A shadow or a reflection was left out: the slide is too large to draw in full.';
-const ROTATED_REFLECTION = 'A reflection with a turn of its own is drawn without it.';
+export const NO_ROOM =
+	'A shadow or a reflection was left out: the slide is too large to draw in full.';
 
 export const positive = (value: number | undefined): value is number =>
 	value !== undefined && Number.isFinite(value) && value > 0;
-
-export const hasReflection = (style: ShapeStyle) =>
-	positive(style.reflectionStartOpacity) || positive(style.reflectionEndPosition);
 
 export const isScaledShadow = (style: ShapeStyle) =>
 	!style.shadows?.length &&
@@ -155,7 +153,7 @@ function castUnder(
 ): string {
 	const lying = boxThrough(grown({ x: 0, y: 0, width, height }, outset), matrix);
 	const region = grown(lying, 1.5 * blur + 2);
-	const placed = `<g${attrs({ transform: transformValue(matrix) })}>${drawing.again}</g>`;
+	const placed = `<g aria-hidden="true"${attrs({ transform: transformValue(matrix) })}>${drawing.again}</g>`;
 	return filtered(
 		placed,
 		define,
@@ -269,7 +267,6 @@ export function drawObjectEffects(
 		) + text;
 	if (!hasReflection(style)) return drawn;
 
-	if (style.reflectionRotation) host.onUnpainted?.(ROTATED_REFLECTION, 'approximated');
 	const drawing = host.twice(drawn);
 	if (!drawing) {
 		host.onUnpainted?.(NO_ROOM, 'approximated');

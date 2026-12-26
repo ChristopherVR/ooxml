@@ -1076,7 +1076,7 @@ export function getComputedEffectStyle(
 		result.filter = filterParts.join(' ');
 	}
 
-	const reflection = getReflectionWrapperStyle(style, element.height);
+	const reflection = getReflectionWrapperStyle(style, element);
 	if (reflection) {
 		result.reflection = reflection;
 	}

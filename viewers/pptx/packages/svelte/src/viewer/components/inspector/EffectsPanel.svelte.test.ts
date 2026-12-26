@@ -138,7 +138,7 @@ describe('effectsPanel', () => {
 			shapeStyle?: { reflectionBlurRadius?: number; reflectionStartOpacity?: number };
 		};
 		expect(el.shapeStyle?.reflectionBlurRadius).toBe(3);
-		expect(el.shapeStyle?.reflectionStartOpacity).toBe(50);
+		expect(el.shapeStyle?.reflectionStartOpacity).toBe(0.5);
 	});
 
 	it('enables soft edge with a non-zero default radius', () => {

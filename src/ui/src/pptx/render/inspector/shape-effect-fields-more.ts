@@ -6,7 +6,7 @@
  */
 import type { ShapeStyle } from 'ooxml-core/pptx';
 
-import { reflectionStateOf, reflectionStyle } from '../effects-helpers';
+import { mirrored, reflectionStateOf, reflectionStyle } from '../effects-helpers';
 import { TEXT_3D_MAX_BEVEL_PT, text3dEmuToPt, text3dPtToEmu } from '../text-3d-fields';
 import { BEVEL_PRESETS } from '../text-3d-presets';
 import type { InspectorFieldOption } from './inspector-field-model';
@@ -43,7 +43,10 @@ export const REFLECTION: ShapeEffectSection = {
 		enable: (s) => {
 			const state = reflectionStateOf(s);
 			// A reflection that reads as off has a zero start opacity; enable a visible one.
-			return reflectionStyle({ ...state, startOpacity: state.startOpacity || 50 });
+			return {
+				...reflectionStyle({ ...state, startOpacity: state.startOpacity || 50 }),
+				...mirrored(s),
+			};
 		},
 		disable: () => ({
 			reflectionBlurRadius: 0,
@@ -59,16 +62,6 @@ export const REFLECTION: ShapeEffectSection = {
 		reflectionField('endOpacity', 'pptx.effects.endPercent', 100, 'end'),
 		reflectionField('distance', 'pptx.effects.distance', 50, 'distance'),
 		reflectionField('direction', 'pptx.effects.direction', 359, 'direction'),
-		{
-			id: 'rotation',
-			kind: 'angle',
-			labelKey: 'pptx.arrange.rotation',
-			min: 0,
-			max: 359,
-			testId: fx('reflection', 'rotation'),
-			read: (s) => s?.reflectionRotation ?? 0,
-			write: (_s, v) => ({ reflectionRotation: num(v) }),
-		},
 	],
 };
 

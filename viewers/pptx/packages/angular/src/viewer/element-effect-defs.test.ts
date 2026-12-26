@@ -136,10 +136,8 @@ describe('getReflectionOverlay', () => {
 		const overlay = getReflectionOverlay(
 			shape({ fillColor: '#ff0000', reflectionStartOpacity: 0.5, reflectionDistance: 4 }),
 		);
-		expect(overlay?.wrapperStyle.top).toBe('calc(100% + 4px)');
-		// `@sy` defaults to -100% (the mirror), not OOXML's generic +100%; see
-		// shared's `reflection.ts` doc comment.
-		expect(overlay?.wrapperStyle.transform).toBe('scale(1, -1)');
+		// Without `sy` it is not mirrored, and without `dir` it moves to the right.
+		expect(overlay?.wrapperStyle.transform).toBe('matrix(1, 0, 0, 1, 4, 0)');
 		expect(JSON.stringify(overlay)).not.toContain('box-reflect');
 	});
 
@@ -155,7 +153,7 @@ describe('getReflectionOverlay', () => {
 			shapeStyle: { reflectionStartOpacity: 0.5, reflectionDistance: 4 },
 		} as unknown as PptxElement;
 		const overlay = getReflectionOverlay(picture);
-		expect(overlay?.wrapperStyle.top).toBe('calc(100% + 4px)');
+		expect(overlay?.wrapperStyle.transform).toBe('matrix(1, 0, 0, 1, 4, 0)');
 	});
 
 	it('resolves the wrapper style for a group from groupFill', () => {
@@ -170,7 +168,7 @@ describe('getReflectionOverlay', () => {
 			groupEffectStyle: { reflectionStartOpacity: 0.5, reflectionDistance: 6 },
 		} as unknown as PptxElement;
 		const overlay = getReflectionOverlay(group);
-		expect(overlay?.wrapperStyle.top).toBe('calc(100% + 6px)');
+		expect(overlay?.wrapperStyle.transform).toBe('matrix(1, 0, 0, 1, 6, 0)');
 	});
 });
 

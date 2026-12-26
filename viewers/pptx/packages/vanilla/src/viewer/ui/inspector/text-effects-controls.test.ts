@@ -148,6 +148,8 @@ describe('text shadow, glow and reflection', () => {
 				textReflectionStartOpacity: 0.5,
 				textReflectionEndOpacity: 0,
 				textReflectionOffset: 3,
+				textReflectionDirection: 90,
+				textReflectionScaleY: -100000,
 			},
 		]);
 	});

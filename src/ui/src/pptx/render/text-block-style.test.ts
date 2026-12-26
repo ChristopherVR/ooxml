@@ -112,6 +112,8 @@ describe('buildTextBlockStyle', () => {
 		for (const pxLengths of [false, true]) {
 			const style = buildTextBlockStyle(el, { bodyLayout: true, pxLengths });
 			expect(style.boxSizing).toBe('border-box');
+			// Above the positioned layers that fill a clipped shape with effects.
+			expect(style.position).toBe('relative');
 			expect(style.width).toBe('100%');
 		}
 		// React lays the box out on its own layer and keeps only the typography here.

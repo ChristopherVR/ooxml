@@ -190,6 +190,9 @@ export function buildTextBlockStyle(
 	// CLAUDE.md warns about.
 	const bodyLayoutStyle = options.bodyLayout ? buildTextBodyLayoutStyle(element) : undefined;
 	if (options.bodyLayout) {
+		// Above the fill and the reflection, which are positioned layers of their own when a shape
+		// that is no rectangle has effects.
+		style.position = 'relative';
 		style.width = '100%';
 		style.height = '100%';
 		// The insets below are padding inside that 100% box, so the box has to be

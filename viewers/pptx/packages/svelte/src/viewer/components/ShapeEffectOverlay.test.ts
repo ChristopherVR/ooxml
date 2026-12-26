@@ -158,8 +158,8 @@ describe('shapeEffectOverlay', () => {
 			const layer = target.querySelector<HTMLElement>('.pptx-svelte-reflection');
 			expect(layer).not.toBeNull();
 			expect(layer?.style.position).toBe('absolute');
-			// `@sy` defaults to -100% (the mirror), not OOXML's generic +100%.
-			expect(layer?.style.transform).toBe('scale(1, -1)');
+			// Without `sy` it is not mirrored, and without `dir` it moves to the right.
+			expect(layer?.style.transform).toBe('matrix(1, 0, 0, 1, 4, 0)');
 			expect(target.innerHTML).not.toContain('box-reflect');
 		});
 

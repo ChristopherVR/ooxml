@@ -20,7 +20,11 @@ PowerPoint 16.0.20625, exported through its documented COM object model.
   included, not of its frame. With `rotWithShape="0"` it is the box on the slide, after the turn;
   otherwise the box on the object's own axes. The text of a shape with a fill does not count.
 - Without `sy` a reflection is not mirrored: the format's default is 100 %. Without `algn` the point
-  is the middle of the lower edge.
+  is the middle of the lower edge. Without `dir` it moves to the right, not down. A `rot` attribute,
+  which the format does not define, changes nothing.
+- The reflection of a run of text is mirrored about its baseline, whatever letters it holds. Its
+  distance grows with the font size (`dist` times the size in pixels times 0.0492; 12 to 72 pt), and it
+  fades over about 0.94 em. These are measured from separate decks, not from these fixtures.
 - The blur is the same in every direction, whatever the matrix.
 - A reflection fades over its own box, from corner to corner along `fadeDir`. It mirrors the object
   with its shadow, glow and text, and lies below them all.
@@ -39,5 +43,5 @@ PowerPoint 16.0.20625, exported through its documented COM object model.
 
 ## Known differences
 
-The boxes agree within 0.5 pt, but for two: a tip of a sharply skewed triangle (0.8 pt; the picture
+46 boxes agree within 0.4 pt; the others are a tip of a sharply skewed triangle (0.75 pt; the picture
 fades before its end) and a skewed table (1.3 pt).

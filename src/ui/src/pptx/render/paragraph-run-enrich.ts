@@ -9,11 +9,10 @@
  * bindings through the same `BuiltRun` fields React itself consumes.
  */
 
-import type { TextSegment, TextStyle } from 'ooxml-core/pptx';
+import type { TextSegment } from 'ooxml-core/pptx';
 
 import { DEFAULT_FONT_FAMILY, DEFAULT_TEXT_FONT_SIZE } from '../constants';
 import type { ReflectionWrapperStyle } from './reflection';
-import { getTextReflectionWrapperStyle } from './reflection';
 import type { RunFontSpec } from './text-metric-tracking';
 import { nestedTextDecorationStyle } from './text-run-decoration';
 import type { RunStyle } from './text-run-style';
@@ -118,37 +117,8 @@ export function buildScriptRunsFor(
 }
 
 /**
- * `a:reflection` mirrored-sibling wrapper for a segment's runs, or `undefined`
- * for the common no-reflection case. `-webkit-box-reflect`'s old scope never
- * reached the equation branch above it in `buildParagraphRuns` (it `continue`s
- * before this is even called), so this only ever needs to be attached to a
- * ruby run, a tab-lines run, or a per-word metric-split piece - never an
- * equation.
- *
- * The element-height argument approximates the run's own box with its font
- * size (matching the ruby-annotation fallback size right above this call
- * site): `getTextReflectionWrapperStyle` only uses it for `@endPos`, which
- * core's text-run parser does not extract yet (see `reflection.ts`'s module
- * doc), so it is currently inert for text - kept anyway so a text reflection
- * measures sensibly the day that parser gap closes.
- */
-export function resolveRunReflection(
-	segStyle: TextStyle | undefined,
-	blockFont: RunFontSpec,
-): ReflectionWrapperStyle | undefined {
-	if (!segStyle) {
-		return undefined;
-	}
-	const height =
-		typeof segStyle.fontSize === 'number'
-			? segStyle.fontSize
-			: (blockFont.fontSizePx ?? DEFAULT_TEXT_FONT_SIZE);
-	return getTextReflectionWrapperStyle(segStyle, height);
-}
-
-/**
  * Set `run.reflection` on a `BuiltRun`-shaped object when a reflection was
- * resolved by {@link resolveRunReflection}; a one-line no-op otherwise. `T` is
+ * resolved by `getTextReflectionWrapperStyle`; a one-line no-op otherwise. `T` is
  * `paragraph-run-build.ts`'s `BuiltRun` (kept generic here so this module does
  * not have to import that type back from its own caller).
  */

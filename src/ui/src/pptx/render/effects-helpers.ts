@@ -12,6 +12,7 @@
 
 import type { PptxElement, ShapeStyle } from 'ooxml-core/pptx';
 import { hasShapeProperties } from 'ooxml-core/pptx';
+import { hasReflection } from 'ooxml-core/pptx/editor/render/effect-placement';
 
 import { innerShadowStateOf, outerShadowStateOf } from './effects-shadow-helpers';
 import type { InnerShadowState, OuterShadowState } from './effects-shadow-helpers';
@@ -75,18 +76,27 @@ export function glowStateOf(ss: ShapeStyle | undefined): GlowState {
 	return { enabled, color, radius, opacity };
 }
 
-export function reflectionStateOf(ss: ShapeStyle | undefined): ReflectionState {
-	const enabled =
-		(typeof ss?.reflectionBlurRadius === 'number' && ss.reflectionBlurRadius > 0) ||
-		(typeof ss?.reflectionStartOpacity === 'number' && ss.reflectionStartOpacity > 0);
-	const blurRadius = typeof ss?.reflectionBlurRadius === 'number' ? ss.reflectionBlurRadius : 3;
-	const startOpacity =
-		typeof ss?.reflectionStartOpacity === 'number' ? ss.reflectionStartOpacity : 50;
-	const endOpacity = typeof ss?.reflectionEndOpacity === 'number' ? ss.reflectionEndOpacity : 0;
-	const distance = typeof ss?.reflectionDistance === 'number' ? ss.reflectionDistance : 0;
-	const direction = typeof ss?.reflectionDirection === 'number' ? ss.reflectionDirection : 90;
-	return { enabled, blurRadius, startOpacity, endOpacity, distance, direction };
-}
+const percentOf = (share: number) => Math.round(share * 1000) / 10;
+
+/** A reflection as the controls show it: opacities in per cent. Without one, what a new one gets. */
+export const reflectionStateOf = (ss: ShapeStyle | undefined): ReflectionState =>
+	ss && hasReflection(ss)
+		? {
+				enabled: true,
+				blurRadius: ss.reflectionBlurRadius ?? 0,
+				startOpacity: percentOf(ss.reflectionStartOpacity ?? 1),
+				endOpacity: percentOf(ss.reflectionEndOpacity ?? 0),
+				distance: ss.reflectionDistance ?? 0,
+				direction: ss.reflectionDirection ?? 0,
+			}
+		: {
+				enabled: false,
+				blurRadius: 3,
+				startOpacity: 50,
+				endOpacity: 0,
+				distance: 0,
+				direction: 90,
+			};
 
 export function softEdgeStateOf(ss: ShapeStyle | undefined): SoftEdgeState {
 	const radius = typeof ss?.softEdgeRadius === 'number' ? ss.softEdgeRadius : 0;
@@ -134,19 +144,28 @@ export function updateGlowPatch(
 export function reflectionStyle(state: ReflectionState): Partial<ShapeStyle> {
 	return {
 		reflectionBlurRadius: Math.max(0, state.blurRadius),
-		reflectionStartOpacity: clamp(state.startOpacity, 0, 100),
-		reflectionEndOpacity: clamp(state.endOpacity, 0, 100),
+		reflectionStartOpacity: clamp(state.startOpacity / 100, 0, 1),
+		reflectionEndOpacity: clamp(state.endOpacity / 100, 0, 1),
 		reflectionDistance: Math.max(0, state.distance),
 		reflectionDirection: state.direction,
 	};
 }
+
+/** What a reflection made here gets once: PowerPoint does not mirror one that leaves `sy` out. */
+export const mirrored = (ss: ShapeStyle | undefined): Partial<ShapeStyle> => ({
+	reflectionScaleY: ss?.reflectionScaleY ?? -100000,
+});
 
 /** Enable reflection with current or default values. */
 export function enableReflectionPatch(
 	el: PptxElement,
 	state: ReflectionState,
 ): Partial<PptxElement> {
-	return shapeStyleMergePatch(el, reflectionStyle(state));
+	const ss = hasShapeProperties(el) ? el.shapeStyle : undefined;
+	return shapeStyleMergePatch(el, {
+		...(!reflectionStateOf(ss).enabled && mirrored(ss)),
+		...reflectionStyle(state),
+	});
 }
 
 /** Disable reflection. */

@@ -10,8 +10,10 @@ export function mayHaveObjectEffects(el: PptxElement): boolean {
 			return el.groupEffectStyle !== undefined;
 		case 'table':
 			return !!(el.tableData?.tableEffects ?? el.tableData?.tableStyleId);
-		case 'chart':
-			return el.chartData?.elementFormats?.chartArea?.effects !== undefined;
+		case 'chart': {
+			const area = el.chartData?.elementFormats?.chartArea;
+			return !!(area?.effects ?? area?.moreEffects);
+		}
 		case 'smartArt':
 			return !!(
 				el.smartArtData?.chrome?.effects ??
@@ -30,6 +32,8 @@ export function mayHaveObjectEffects(el: PptxElement): boolean {
 					style.blurRadius ||
 					style.reflectionStartOpacity ||
 					style.reflectionEndPosition ||
+					style.reflectionScaleY ||
+					style.reflectionDistance ||
 					style.shadowScaleX ||
 					style.shadowScaleY ||
 					style.shadowSkewX ||

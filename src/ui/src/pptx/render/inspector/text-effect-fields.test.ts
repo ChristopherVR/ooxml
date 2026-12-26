@@ -58,6 +58,8 @@ describe('text effect sections', () => {
 			textReflectionStartOpacity: 0.5,
 			textReflectionEndOpacity: 0,
 			textReflectionOffset: 3,
+			textReflectionDirection: 90,
+			textReflectionScaleY: -100000,
 		});
 	});
 
@@ -80,6 +82,8 @@ describe('text effect sections', () => {
 			textReflectionStartOpacity: undefined,
 			textReflectionEndOpacity: undefined,
 			textReflectionOffset: undefined,
+			textReflectionDirection: undefined,
+			textReflectionScaleY: undefined,
 		});
 	});
 

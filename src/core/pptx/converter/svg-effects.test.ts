@@ -60,7 +60,12 @@ describe('shape effects', () => {
 
 	it('mirrors a reflection about the lower edge and lets it fade', async () => {
 		const { svg, all, dangling, messages } = await draw([
-			shape({ ...reflected, reflectionDistance: 6, reflectionAlignment: 'bl' }),
+			shape({
+				...reflected,
+				reflectionDistance: 6,
+				reflectionDirection: 90,
+				reflectionAlignment: 'bl',
+			}),
 		]);
 		// The copy is a reference, so the object is written once.
 		expect(all('rect[fill="#FF0000"]')).toHaveLength(1);
@@ -84,7 +89,15 @@ describe('shape effects', () => {
 
 	it('does not mirror a reflection without a scale of its own, as PowerPoint does', async () => {
 		const { all } = await draw([shape({ reflectionStartOpacity: 0.5, reflectionDistance: 120 })]);
-		expect(all('[data-reflection] > g')[0]?.getAttribute('transform')).toBe('translate(0 120)');
+		// `dir` is 0 when it is left out: to the right.
+		expect(all('[data-reflection] > g')[0]?.getAttribute('transform')).toBe('translate(120 0)');
+	});
+
+	it('draws a reflection that names no more than its scale', async () => {
+		const { all } = await draw([shape({ reflectionScaleY: -100_000 })]);
+		expect(all('[data-reflection] > g')[0]?.getAttribute('transform')).toBe(
+			'translate(0 200) scale(1 -1)',
+		);
 	});
 
 	it('keeps a reflection upright below its turned shape', async () => {
@@ -225,8 +238,9 @@ describe('text effects', () => {
 
 	it('draws a reflection below the line', async () => {
 		const { all } = await draw([text({ textReflection: true, textReflectionScaleY: -100_000 })]);
-		expect(all('g[mask] text')).toHaveLength(1);
-		expect(all('text')).toHaveLength(2);
+		// The copy is a reference and hidden from screen readers: the words are in the file once.
+		expect(all('g[mask][aria-hidden="true"] use')).toHaveLength(1);
+		expect(all('text')).toHaveLength(1);
 	});
 
 	it('fills text with a pattern', async () => {

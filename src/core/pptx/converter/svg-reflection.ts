@@ -2,6 +2,7 @@
 import { composeAffine, IDENTITY_AFFINE, type AffineMatrix } from '../../geometry/affine';
 import { invertAffine } from '../../geometry/affine-point';
 import type { ShapeStyle } from '../core/types/shape-style';
+import { reflectionPlacement } from 'ooxml-core/pptx/editor/render/effect-placement';
 import { boxThrough, grown, placementMatrix, transformValue } from './svg-effect-frame';
 import type { SvgBox } from './svg-ink-bounds';
 import { svgAttributes as attrs } from './svg-xml';
@@ -30,8 +31,6 @@ const share = (value: number | undefined, fallback: number) =>
 	value !== undefined && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : fallback;
 const length = (value: number | undefined) =>
 	value !== undefined && Number.isFinite(value) ? Math.max(0, value) : 0;
-const radians = (degrees: number | undefined) =>
-	((degrees !== undefined && Number.isFinite(degrees) ? degrees : 90) * Math.PI) / 180;
 
 /**
  * The mirrored, fading copy of an object (`a:reflection`, ECMA-376 20.1.8.50).
@@ -50,23 +49,12 @@ export function drawReflection(
 	define: DefineSvg,
 	frame: AffineMatrix = IDENTITY_AFFINE,
 ): string {
-	const direction = radians(reflection.reflectionDirection);
-	const distance = length(reflection.reflectionDistance);
-	const matrix = placementMatrix(box, {
-		scaleX: reflection.reflectionScaleX,
-		// Without `sy` PowerPoint keeps the default of the format, 100 %: a copy that is not mirrored.
-		scaleY: reflection.reflectionScaleY,
-		skewX: reflection.reflectionSkewX,
-		skewY: reflection.reflectionSkewY,
-		alignment: reflection.reflectionAlignment,
-		dx: +(Math.cos(direction) * distance).toFixed(3),
-		dy: +(Math.sin(direction) * distance).toFixed(3),
-	});
+	const { place, fade: fadeAngle } = reflectionPlacement(reflection);
+	const matrix = placementMatrix(box, place);
 	const mirrored = boxThrough(box, matrix);
 	const blur = length(reflection.reflectionBlurRadius) / 2;
 	const stretch = Math.max(1, ...matrix.slice(0, 4).map(Math.abs));
 	const region = grown(mirrored, (outset + 2) * stretch + blur * 3);
-	const fadeAngle = radians(reflection.reflectionFadeDirection);
 	const [cos, sin] = [Math.cos(fadeAngle), Math.sin(fadeAngle)].map((part) => +part.toFixed(6));
 	const reach = (Math.abs(cos!) * mirrored.width + Math.abs(sin!) * mirrored.height) / 2;
 	const [cx, cy] = [mirrored.x + mirrored.width / 2, mirrored.y + mirrored.height / 2];
@@ -110,7 +98,7 @@ export function drawReflection(
 		);
 		drawn = `<g${attrs({ filter: `url(#${filter})` })}>${drawn}</g>`;
 	}
-	const faded = `<g data-reflection=""${attrs({ mask: `url(#${mask})` })}>${drawn}</g>`;
+	const faded = `<g data-reflection="" aria-hidden="true"${attrs({ mask: `url(#${mask})` })}>${drawn}</g>`;
 	const upright = transformValue(invertAffine(frame) ?? IDENTITY_AFFINE);
 	return upright ? `<g${attrs({ transform: upright })}>${faded}</g>` : faded;
 }

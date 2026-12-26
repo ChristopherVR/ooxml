@@ -56,6 +56,9 @@ const REFLECTION_ON = {
 	textReflectionStartOpacity: 0.5,
 	textReflectionEndOpacity: 0,
 	textReflectionOffset: 3,
+	// Without these PowerPoint draws an upright copy beside the text.
+	textReflectionDirection: 90,
+	textReflectionScaleY: -100000,
 } satisfies Partial<TextStyle>;
 
 /** What a field shows while its key is unset: the value ticking its effect on writes. */

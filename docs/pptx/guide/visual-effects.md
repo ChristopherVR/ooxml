@@ -18,7 +18,7 @@ parity check.
 
 ## Reflections (`a:effectLst/a:reflection`)
 
-Rendered as a mirrored sibling node that reflects the element's full rendered content: fill, outline and its own text body for a shape or picture, and every child (with its own fill/outline/text) for a group, recursively. `@sx` / `@sy` / `@kx` / `@ky` / `@rot` / `@fadeDir` / `@algn` are all honoured, in every one of the five bindings.
+Rendered as a mirrored sibling node that reflects the element's full rendered content: fill, outline and its own text body for a shape or picture, and every child (with its own fill/outline/text) for a group, recursively. `@sx` / `@sy` / `@kx` / `@ky` / `@dir` / `@fadeDir` / `@algn` are all honoured, in every one of the five bindings, with the format's defaults: a reflection that names no `@sy` is not mirrored, and one that names no `@dir` moves to the right. One shared rule places reflections in the editors and in the SVG and PDF exports. The reflection of a run of text starts at its baseline.
 
 A group's own reflection (with no fill of its own) is honoured too, as are a group's own shadow/glow/soft edge, resolved onto the group's composite raster as a CSS `filter` (never a `box-shadow`, which would shadow the group's bounding rectangle instead of its content). A child inside a reflected group that itself carries a reflection is double-mirrored, matching how PowerPoint composites a group's reflection from the group's already-fully-rendered content (which includes the child's own reflection).
 
