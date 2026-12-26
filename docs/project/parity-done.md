@@ -1513,6 +1513,15 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Editing and behaviour
 
+- [x] **P1** A button, picture, shape or chart runs its macro from a linked workbook. The click
+      names the macro, file and link address; the file comes from the host or the user and has its
+      own message bar and consent. The open workbook's event handlers run only while its own macros
+      are enabled. One macro runs at a time, and every save, export and automatic save waits for it
+      (`src/ui/src/xlsx/macro-turns.ts`). At most four linked files, released with the workbook;
+      hosts turn it off with `customization.activeContent.linkedMacros`. Evidence:
+      `src/ui/src/xlsx/linked-macros.test.ts`, `src/core/vba/run/excel-linked.test.ts`,
+      `e2e/xlsx/linked-macro.spec.ts` (six frameworks). Not compared with desktop Excel.
+
 - [x] **P2** Data Validation showed and saved literal date bounds against 1900 even in
       1904-based workbooks. It now uses the workbook's [date system](https://support.microsoft.com/en-us/excel/date-systems-in-excel)
       to display and parse both bounds without changing formulas or times. Evidence:

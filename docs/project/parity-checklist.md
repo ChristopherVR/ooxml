@@ -537,16 +537,19 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       font colour and icon, On Top and On Bottom, one or several levels, now gives the row order
       Excel 16 gives (`edit/sort-colors-excel.test.ts`, `record-xlsx-sort-colors.ps1`, 2026-12-05).
 
-- [ ] **P1** External assignments and ActiveX events do not run. A button, picture, shape, connector
-      or chart whose macro is in another workbook, or is an expression, says so on hover and in
-      View > Assign Macro (with the linked file), and the assignment is kept on save
-      (`src/core/xlsx/edit/kept-macro.test.ts`). Assign Macro replaces or clears it with a local
-      procedure; members of a group, buttons that only the VML drawing has and `.xlsb` files are
-      described too. Two saved copies that disagree stay as they are, and a linked file is not
-      named for `.xlsb`. ActiveX controls show their saved picture and the reason. A macro on the group
-      itself cannot be saved: the public schema gives `xdr:grpSp` (CT_GroupShape) no `macro`
-      attribute (only `sp`, `cxnSp`, `pic` and `graphicFrame` have one), so the editor assigns
-      and changes members only; to change an individual member's assignment, ungroup it first.
+- [ ] **P1** ActiveX events and expression assignments do not run. ActiveX controls show their saved
+      picture and the reason. The macro runtime can route control events to document modules
+      (`src/core/vba/run/control-owners.test.ts`), but no editor reads or declares controls yet. A
+      macro in a linked workbook runs after two consents; the linked workbook stays hidden and
+      read-only, a second click is needed after Enable Content, and worksheet functions do not take
+      its ranges. An assignment that is an expression says so on hover and in View > Assign Macro,
+      and is kept on save (`src/core/xlsx/edit/kept-macro.test.ts`). Assign Macro replaces or clears
+      it with a local procedure; members of a group, buttons that only the VML drawing has and
+      `.xlsb` files are described too. Two saved copies that disagree stay as they are, and a linked
+      file is not named for `.xlsb`. A macro on the group itself cannot be saved: the public schema
+      gives `xdr:grpSp` (CT_GroupShape) no `macro` attribute (only `sp`, `cxnSp`, `pic` and
+      `graphicFrame` have one), so the editor assigns and changes members only; to change an
+      individual member's assignment, ungroup it first.
 
 - [ ] **P2** That 3-D is an approximation: a perspective camera is one affine fit without
       convergence, sides are one flat shade without the light rig, contours and back bevels are not
