@@ -13,6 +13,7 @@ import type {
 	FieldSubstitutionContext,
 	GoogleFontsOption,
 	ListConversionScope,
+	LiveDocumentController,
 	LiveStatus,
 	PptxHostFonts,
 	MobileSheetKey,
@@ -282,6 +283,8 @@ export interface ViewerStateBag {
 	setAutosaveEnabled(enabled: boolean): void;
 	/** The live changes of the open file as the title bar shows them; `undefined` without any. */
 	readonly liveView: TitleBarLiveView | undefined;
+	/** The live changes of the open file, which know the running slide show. */
+	readonly liveController: LiveDocumentController;
 	/** Turns the live changes of the open file on or off, as the AutoSave switch does. */
 	setLiveEnabled(enabled: boolean): void;
 	presenterMode: boolean;

@@ -35,6 +35,10 @@ export function useLiveShow(deps: LiveShowDeps): void {
 					presentation.endOfShowVisible ? undefined : editor.renderedSlides[viewer.current]?.id,
 				isMoving: () => presentation.transition !== null || annotations.current !== null,
 				order: () => presentation.showOrder(),
+				end() {
+					presenter.endPresenterShow();
+					viewer.isFullscreen = false;
+				},
 				changing(change) {
 					const { before, now, slideAt, place } = change;
 					presenter.presenterSession.controller.deckChanged(before, now);

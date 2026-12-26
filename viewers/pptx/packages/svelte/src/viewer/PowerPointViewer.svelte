@@ -55,6 +55,7 @@
 	import { presentationSwipe } from './presentation-swipe';
 	import { createViewerState } from './state/create-viewer-state.svelte';
 	import { useHostFonts } from './state/host-fonts.svelte';
+	import { provideCoach } from './state/coach';
 	import { provideDesigner } from './state/designer.svelte';
 	import { ThemeLocaleState } from './state/theme-locale.svelte';
 	import { controllerState } from './state/controller-state';
@@ -324,6 +325,18 @@
 				setOpen: (isOpen) => (parityUi.selectionPaneOpen = isOpen),
 			},
 		],
+		locale: () => themeLocale.effectiveLocale,
+		translate: (key) => t(key),
+	});
+	provideCoach({
+		live: vm.liveController,
+		root: () => rootEl ?? null,
+		slides: () => editor.slides,
+		startShow() {
+			vm.presentation.firstSlide();
+			vm.onFullscreenToggle();
+		},
+		options: () => customization.resolved.coach,
 		locale: () => themeLocale.effectiveLocale,
 		translate: (key) => t(key),
 	});

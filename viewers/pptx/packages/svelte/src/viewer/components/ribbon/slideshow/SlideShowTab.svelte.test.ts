@@ -2,6 +2,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { EditorState } from '../../../editor/editor-state.svelte';
+import { COACH_KEY } from '../../../state/coach';
 import SlideShowTab from './SlideShowTab.svelte';
 
 /**
@@ -17,11 +18,15 @@ afterEach(() => {
 	cleanup = undefined;
 });
 
-function mountTab(overrides: Record<string, unknown> = {}): HTMLElement {
+function mountTab(
+	overrides: Record<string, unknown> = {},
+	context?: Map<symbol, unknown>,
+): HTMLElement {
 	const target = document.createElement('div');
 	const noop = vi.fn();
 	const instance = mount(SlideShowTab, {
 		target,
+		...(context && { context }),
 		props: {
 			onfrombeginning: noop,
 			onfromcurrent: noop,
@@ -108,10 +113,11 @@ describe('slideShowTab', () => {
 		}
 	});
 
-	it('parks Rehearse Coach exactly as React does', () => {
-		const found = buttons(mountTab());
-		expect(found.get('Rehearse with Coach')).toBeDefined();
-		expect(found.get('Rehearse with Coach')?.disabled).toBeTruthy();
+	it('starts Rehearse with Coach of the viewer around it', () => {
+		const start = vi.fn();
+		const target = mountTab({}, new Map([[COACH_KEY, start]]));
+		buttons(target).get('Rehearse with Coach')!.click();
+		expect(start).toHaveBeenCalledOnce();
 	});
 
 	it('toggles the active slide with Hide Slide and reflects its pressed state', () => {

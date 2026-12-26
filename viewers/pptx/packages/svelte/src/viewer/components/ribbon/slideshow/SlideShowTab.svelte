@@ -3,6 +3,7 @@
     import type { RibbonCommandRequestEvent, RibbonControlId, SlideShowOptionsChangeEvent } from 'ooxml-ui/pptx';
     import { useTranslator } from '../../../../i18n/context';
     import type { EditorState } from '../../../editor/editor-state.svelte';
+    import { useRehearseWithCoach } from '../../../state/coach';
     import SubtitleSettingsControl from './SubtitleSettingsControl.svelte';
 
 	const {
@@ -39,6 +40,7 @@
 		subtitlesEnabled?: boolean;
 	} = $props();
     const t = useTranslator();
+    const rehearseWithCoach = useRehearseWithCoach();
     const optionLabels = $derived(Object.fromEntries(SLIDE_SHOW_OPTIONS.map(option => [option.id, t(option.labelKey)])));
     function commitOptions(event: Event): void {
         if (!editor?.editable) {return;}
@@ -51,6 +53,7 @@
             'slideShow.present.presenterView': onpresenter,
             'slideShow.startSlideShow.customShow': oncustomshows,
             'slideShow.present.broadcast': onbroadcast,
+            'slideShow.setUp.rehearseWithCoach': rehearseWithCoach,
             'slideShow.setUp.setUpSlideShow': onsetup,
             'slideShow.setUp.hideSlide': onhideslide,
             'slideShow.setUp.rehearseTimings': onrehearse,

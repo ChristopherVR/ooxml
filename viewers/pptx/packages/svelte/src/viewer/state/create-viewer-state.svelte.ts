@@ -740,6 +740,7 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 			return collabCluster.autosaveDisabledReason;
 		},
 		setAutosaveEnabled,
+		liveController: live.controller,
 		/** The live changes of the open file as the title bar shows them. */
 		get liveView() {
 			return live.view;
