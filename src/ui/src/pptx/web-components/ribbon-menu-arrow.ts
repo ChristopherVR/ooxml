@@ -3,6 +3,7 @@ import {
 	type RibbonCommandMenu,
 	type RibbonGroupView,
 } from '../render/ribbon-command-view';
+import { showInTopLayer } from '../../ribbon/top-layer';
 
 /** The section's groups as it draws them, with an arrow after each command that has a menu. */
 export function withMenuArrows(groups: readonly RibbonGroupView[]): {
@@ -82,5 +83,7 @@ export function openRibbonMenu(
 		});
 	});
 	parent.append(element);
+	// A collapsed group's flyout, which can hold the arrow, is in the top layer as well.
+	showInTopLayer(element);
 	return close;
 }

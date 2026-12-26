@@ -8,6 +8,15 @@
 	color: var(--office-popover-foreground);
 	font: var(--office-font-size-sm) / var(--office-line-height) var(--office-font);
 }
+/* Shown in the top layer by its opener: only the browser's box for popovers is undone. */
+:host([data-controlled][popover]) {
+	inset: auto;
+	margin: 0;
+	padding: 0;
+	overflow: visible;
+	border: 0;
+	background: none;
+}
 :host([data-controlled][hidden]) {
 	display: none;
 }
