@@ -3,6 +3,7 @@ import { EyeOff, MessageSquare, Plus } from '@lucide/vue';
 import {
 	createDeferredRows,
 	createVirtualWindow,
+	describedBy,
 	focusCurrentRow,
 	railHasFocus,
 	HIDDEN_SLIDE_LABEL_KEY,
@@ -12,6 +13,9 @@ import {
 	editorThumbnailHeight,
 	editorThumbnailStep,
 	EDITOR_THUMBNAIL_WIDTH,
+	UNREAD_LABEL_CLASS,
+	UNREAD_SLIDE_LABEL_KEY,
+	unreadSlideCue,
 } from 'ooxml-ui/pptx';
 /**
  * SlidesPaneSidebar - Vue port of React's `SlidesPaneSidebar` + `SlideItem`.
@@ -30,6 +34,7 @@ import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue
 import { useI18n } from 'vue-i18n';
 
 import { cn } from '../../utils';
+import { useCommentRead } from '../composables/useCommentReadState';
 import { useSlidePaneRailMenu } from '../composables/useSlidePaneRailMenu';
 import type { CanvasSize } from '../types';
 import ContextMenu from './ContextMenu.vue';
@@ -70,6 +75,8 @@ const { t } = useI18n();
  * drift from the other four bindings.
  */
 const hiddenCue = hiddenSlideCue;
+const read = useCommentRead();
+const unreadCue = (index: number) => unreadSlideCue(read.value.unreadBySlide[index], 'rail', index);
 const hiddenLabelKey = HIDDEN_SLIDE_LABEL_KEY;
 const slashGradient = HIDDEN_SLIDE_SLASH_GRADIENT;
 
@@ -241,7 +248,13 @@ const {
 							:aria-label="t('pptx.slidesPanel.goToSlide', { n: index + 1 })"
 							data-pptx-chrome="slide-row"
 							:aria-current="index === activeIndex ? 'true' : undefined"
-							:aria-describedby="hiddenCue(slide.hidden, 'rail', index).labelId"
+							:aria-describedby="
+								describedBy(
+									hiddenCue(slide.hidden, 'rail', index).labelId,
+									unreadCue(index).labelId,
+								)
+							"
+							:data-pptx-slide-unread="unreadCue(index).marker"
 							:data-pptx-slide-hidden="hiddenCue(slide.hidden, 'rail', index).marker"
 							@click="onSlideClick($event, index)"
 							@contextmenu="onContextMenu($event, index)"
@@ -250,6 +263,12 @@ const {
 							@dragover.prevent
 							@drop="onDrop(index)"
 						>
+							<span
+								v-if="unreadCue(index).unread"
+								:id="unreadCue(index).labelId"
+								:class="UNREAD_LABEL_CLASS"
+								>{{ t(UNREAD_SLIDE_LABEL_KEY) }}</span
+							>
 							<div
 								data-pptx-chrome="slide-number"
 								class="flex flex-col items-center gap-0.5 w-5 shrink-0"

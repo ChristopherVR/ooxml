@@ -38,7 +38,7 @@ export function ReviewSection(p: ReviewSectionProps): React.ReactElement {
 	const customization = useViewerCustomizationContext();
 	const { proofing } = customization;
 	const read = useContext(CommentReadContext) ?? undefined;
-	useCommentRead();
+	const readState = useCommentRead();
 	const host = p.commentsHost;
 	// A proofing dialog outlives the render that opened it and asks for the slides as they are.
 	const hostRef = useRef(host);
@@ -60,7 +60,7 @@ export function ReviewSection(p: ReviewSectionProps): React.ReactElement {
 		totalCommentCount: counts.total,
 		canNavigateComments: Boolean(host),
 		hasActiveComment,
-		...reviewClearState({ read, host }, customization),
+		...reviewClearState({ read: readState, host }, customization),
 	});
 	const request = (id: RibbonControlId, origin: Element) => {
 		const proofed = runReviewProofing(id, {

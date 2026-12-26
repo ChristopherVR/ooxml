@@ -1,9 +1,16 @@
 <script setup lang="ts">
-import { activateCommentMarker, buildCommentMarkers, COMMENT_MARKER_SIZE } from 'ooxml-ui/pptx';
+import {
+	activateCommentMarker,
+	buildCommentMarkers,
+	COMMENT_MARKER_SIZE,
+	UNREAD_COMMENT_LABEL_KEY,
+	UNREAD_LABEL_CLASS,
+} from 'ooxml-ui/pptx';
 import type { PptxComment } from 'pptx-viewer-core';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { useCommentRead } from '../composables/useCommentReadState';
 import type { CanvasSize } from '../types';
 
 /**
@@ -23,6 +30,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const read = useCommentRead();
 
 const half = COMMENT_MARKER_SIZE / 2;
 
@@ -32,6 +40,7 @@ const markers = computed(() =>
 		props.canvasSize.width,
 		props.canvasSize.height,
 		t('pptx.comments.unknownAuthor'),
+		read.value.isNewThread,
 	),
 );
 </script>
@@ -53,9 +62,14 @@ const markers = computed(() =>
 			:title="marker.title"
 			:aria-label="marker.title"
 			:data-pptx-comment-marker="marker.commentId"
+			:data-pptx-comment-unread="marker.unread.marker"
+			:aria-describedby="marker.unread.labelId"
 			@click="activateCommentMarker($event, () => emit('marker-click', marker.commentId))"
 		>
 			{{ marker.label }}
+			<span v-if="marker.unread.unread" :id="marker.unread.labelId" :class="UNREAD_LABEL_CLASS">{{
+				t(UNREAD_COMMENT_LABEL_KEY)
+			}}</span>
 		</button>
 	</div>
 </template>

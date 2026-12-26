@@ -4,6 +4,8 @@ import {
 	commentCounts,
 	findCommentLocation,
 	isReviewCommentCommand,
+	reviewClearState,
+	runReviewClearCommand,
 	runReviewCommentCommand,
 	runReviewProofing,
 	trackActiveComment,
@@ -12,6 +14,7 @@ import type { RibbonCommandRequestEvent, ReviewCommentsHost } from 'ooxml-ui/ppt
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { useCommentRead, useCommentReadController } from '../../composables/useCommentReadState';
 import { useResolvedCustomization } from '../../composables/useViewerCustomization';
 
 interface Props {
@@ -32,6 +35,8 @@ const props = defineProps<Props>();
 
 const { t } = useI18n();
 const customization = useResolvedCustomization();
+const read = useCommentReadController();
+const readState = useCommentRead();
 const activeCommentId = ref<string | null>(null);
 let stopTracking: (() => void) | undefined;
 onMounted(() => {
@@ -58,6 +63,7 @@ const groups = computed(() => {
 		canNavigateComments: Boolean(host),
 		// A comment deleted elsewhere is no longer current.
 		hasActiveComment: findCommentLocation(slides, activeCommentId.value) !== null,
+		...reviewClearState({ read: readState.value, host }, customization.value),
 	});
 });
 function request(event: Event): void {
@@ -70,6 +76,9 @@ function request(event: Event): void {
 		origin: event.currentTarget as Element,
 	});
 	if (proofed) {
+		return;
+	}
+	if (runReviewClearCommand(id, { read, host: props.commentsHost, editable: props.canEdit })) {
 		return;
 	}
 	if (isReviewCommentCommand(id)) {

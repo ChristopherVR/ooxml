@@ -1,11 +1,17 @@
 <script setup lang="ts">
-import { attachCommentsTaskPane, createCommentsPanelController } from 'ooxml-ui/pptx';
+import {
+	attachCommentsTaskPane,
+	createCommentsPanelController,
+	NEW_COMMENT_CHIP_CLASS,
+	NEW_COMMENT_LABEL_KEY,
+} from 'ooxml-ui/pptx';
 import type { PptxComment, PptxCommentMention, PptxModernCommentAuthor } from 'pptx-viewer-core';
 import { formatCommentTimestamp } from 'pptx-viewer-core';
 import { onMounted, onBeforeUnmount, ref, computed, inject } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { COMMENTS_PANEL_CONTEXT } from '../composables/comments-panel-context';
+import { useCommentRead } from '../composables/useCommentReadState';
 import { useController } from '../composables/useController';
 import CommentBody from './CommentBody.vue';
 import CommentMentionTextarea from './CommentMentionTextarea.vue';
@@ -48,6 +54,7 @@ const context = inject(COMMENTS_PANEL_CONTEXT, null) ?? {
 	canEdit: () => false,
 };
 const { controller } = context;
+const read = useCommentRead();
 const state = useController(controller);
 const slideId = computed(() => context.slideId() ?? '');
 const slideIndex = (): number => context.slideIndex();
@@ -124,11 +131,17 @@ onBeforeUnmount(() => detachTaskPane?.());
 				class="pptx-comments-panel__item mb-2 rounded-lg border border-border px-3 py-2.5"
 				:class="{ 'pptx-comments-panel__item--resolved opacity-60': comment.resolved }"
 				:data-comment-id="comment.id"
+				:data-pptx-comment-unread="read.isNew(comment) || undefined"
 			>
 				<div class="pptx-comments-panel__meta mb-1 flex items-baseline justify-between gap-2">
-					<span class="pptx-comments-panel__author text-[13px] font-semibold">{{
-						comment.author || t('pptx.comments.unknownAuthor')
-					}}</span>
+					<span class="flex min-w-0 items-baseline gap-1.5">
+						<span class="pptx-comments-panel__author text-[13px] font-semibold">{{
+							comment.author || t('pptx.comments.unknownAuthor')
+						}}</span>
+						<span v-if="read.isNew(comment)" :class="NEW_COMMENT_CHIP_CLASS">{{
+							t(NEW_COMMENT_LABEL_KEY)
+						}}</span>
+					</span>
 					<time
 						v-if="formatTimestamp(comment.createdAt)"
 						class="pptx-comments-panel__time text-[11px] text-muted-foreground"
@@ -181,11 +194,17 @@ onBeforeUnmount(() => detachTaskPane?.());
 						:key="reply.id"
 						class="pptx-comments-panel__reply mb-1.5"
 						:data-comment-id="reply.id"
+						:data-pptx-comment-unread="read.isNew(reply) || undefined"
 					>
 						<div class="mb-0.5 flex items-baseline justify-between gap-2">
-							<span class="text-[12px] font-semibold">{{
-								reply.author || t('pptx.comments.unknownAuthor')
-							}}</span>
+							<span class="flex min-w-0 items-baseline gap-1.5">
+								<span class="text-[12px] font-semibold">{{
+									reply.author || t('pptx.comments.unknownAuthor')
+								}}</span>
+								<span v-if="read.isNew(reply)" :class="NEW_COMMENT_CHIP_CLASS">{{
+									t(NEW_COMMENT_LABEL_KEY)
+								}}</span>
+							</span>
 							<time
 								v-if="formatTimestamp(reply.createdAt)"
 								class="text-[11px] text-muted-foreground"

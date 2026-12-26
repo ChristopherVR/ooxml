@@ -26,6 +26,7 @@ import { useI18n } from 'vue-i18n';
 
 import { PPTX_VUE_VIEWER_VERSION } from '../../../version';
 import { useAccountAuth } from '../../composables/account-auth';
+import { useResolvedCustomization } from '../../composables/useViewerCustomization';
 import { useViewerCloudFiles } from '../../composables/viewer-cloud-files';
 import { useViewerStorage } from '../../composables/viewer-storage';
 
@@ -62,6 +63,7 @@ function selectAvatarColor(color: string): void {
 // ── Storage & Privacy ─────────────────────────────────────────────────
 // The host's recovery store when the viewer's `storage` has one, else IndexedDB.
 const storage = useViewerStorage();
+const customization = useResolvedCustomization();
 const presentationCount = ref(0);
 const totalBytes = ref(0);
 const cleared = ref(false);
@@ -76,7 +78,7 @@ async function clearLocalData(): Promise<void> {
 	if (!(await confirmDeleteDialog(t('pptx.account.storage.clearConfirm'), { t }))) {
 		return;
 	}
-	await clearAllLocalViewerData(storage());
+	await clearAllLocalViewerData(storage(), customization.value.commentReadState.provider);
 	cleared.value = true;
 	await refreshUsage();
 }

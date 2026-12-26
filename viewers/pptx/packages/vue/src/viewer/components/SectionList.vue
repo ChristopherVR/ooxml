@@ -19,11 +19,13 @@
  * operations back: `toggle-collapse`, `rename`, `move-up`, `move-down`,
  * `delete`, `add-section` (after a slide index), and `select` (a slide).
  */
+import { UNREAD_LABEL_CLASS, UNREAD_SLIDE_LABEL_KEY, unreadSlideCue } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 import type { ComponentPublicInstance, CSSProperties } from 'vue';
 import { computed, nextTick, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { useCommentRead } from '../composables/useCommentReadState';
 import { useSectionContextMenu } from '../composables/useSectionContextMenu';
 import type { SectionGroup } from '../composables/useSectionOperations';
 import { useSlidePaneRailMenu } from '../composables/useSlidePaneRailMenu';
@@ -67,6 +69,8 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const read = useCommentRead();
+const unreadCue = (index: number) => unreadSlideCue(read.value.unreadBySlide[index], 'rail', index);
 
 /** Fixed thumbnail width (px); height derives from the canvas aspect ratio. */
 const TILE_WIDTH = 168;
@@ -281,7 +285,7 @@ function slideLabel(slide: PptxSlide, index: number): string {
 				>
 					<button
 						type="button"
-						class="pptx-vue-section-thumb flex w-full cursor-pointer items-center gap-1.5 rounded border bg-transparent p-0.5"
+						class="pptx-vue-section-thumb relative flex w-full cursor-pointer items-center gap-1.5 rounded border bg-transparent p-0.5"
 						:class="
 							group.slideIndexes[si] === props.activeIndex
 								? 'border-primary bg-accent'
@@ -291,10 +295,18 @@ function slideLabel(slide: PptxSlide, index: number): string {
 						"
 						:title="slideLabel(slide, group.slideIndexes[si])"
 						:aria-label="t('pptx.slidesPanel.goToSlide', { n: group.slideIndexes[si] + 1 })"
+						:aria-describedby="unreadCue(group.slideIndexes[si]).labelId"
+						:data-pptx-slide-unread="unreadCue(group.slideIndexes[si]).marker"
 						@click="onSlideClick($event, group.slideIndexes[si])"
 						@contextmenu="onSlideContextMenu($event, group.slideIndexes[si])"
 						:data-pptx-touch-press="canEdit !== false ? 'menu' : undefined"
 					>
+						<span
+							v-if="unreadCue(group.slideIndexes[si]).unread"
+							:id="unreadCue(group.slideIndexes[si]).labelId"
+							:class="UNREAD_LABEL_CLASS"
+							>{{ t(UNREAD_SLIDE_LABEL_KEY) }}</span
+						>
 						<span
 							class="pptx-vue-section-thumb-num w-[18px] flex-shrink-0 text-right text-[10px] text-muted-foreground"
 							>{{ group.slideIndexes[si] + 1 }}</span

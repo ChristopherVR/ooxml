@@ -11,24 +11,26 @@ const slide = (elements: unknown[]) =>
 function parts() {
 	const slides = [slide([ink]), slide([])];
 	const commit = vi.fn();
-	const read = {
-		getSnapshot: () => ({ ...COMMENT_READ_OFF, ribbon: { unread: 2, showBadge: true } }),
-		markAllRead: vi.fn(),
+	const read = { markAllRead: vi.fn() };
+	const state = { ...COMMENT_READ_OFF, ribbon: { unread: 2, showBadge: true } };
+	return {
+		read,
+		state,
+		commit,
+		host: { currentSlide: () => 1, deck: { slides: () => slides, commit } },
 	};
-	return { read, commit, host: { currentSlide: () => 1, deck: { slides: () => slides, commit } } };
 }
 
 describe('the clearing commands of Review', () => {
 	it('describes the unread comments and the ink, without the rows the host hid', () => {
-		const { read, host } = parts();
+		const { state, host } = parts();
 		const hidden = new Set(['review.ink.deleteAll'] as const);
-		expect(reviewClearState({ read, host }, { hiddenRibbonControls: hidden })).toEqual({
+		expect(reviewClearState({ read: state, host }, { hiddenRibbonControls: hidden })).toEqual({
 			commentReadState: { unread: 2, showBadge: true },
 			ink: { onSlide: false, inDeck: true, hidden },
 		});
-		const off = { getSnapshot: () => COMMENT_READ_OFF, markAllRead: vi.fn() };
 		const none = { hiddenRibbonControls: new Set<never>() };
-		expect(reviewClearState({ read: off, host: undefined }, none)).toEqual({});
+		expect(reviewClearState({ read: COMMENT_READ_OFF, host: undefined }, none)).toEqual({});
 	});
 
 	it('marks as read in a read-only deck too, and deletes ink only in an editable one', () => {

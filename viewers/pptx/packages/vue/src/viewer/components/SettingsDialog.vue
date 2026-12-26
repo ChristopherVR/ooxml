@@ -111,6 +111,7 @@ function sync(): void {
 		languageKey: locale.value,
 		customization: resolved.value,
 		aiEnabled: Boolean(props.aiEnabled),
+		commentReadState: true,
 		regionContext: region.context(() => emit('close')) ?? null,
 	});
 }

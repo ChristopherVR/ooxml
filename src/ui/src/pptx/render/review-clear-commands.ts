@@ -7,26 +7,21 @@
 import type { PptxSlide } from 'ooxml-core/pptx';
 
 import type { ResolvedCustomization } from './customization';
-import type { CommentReadController } from './controller/comment-read-controller';
+import type { CommentReadController, CommentReadState } from './controller/comment-read-controller';
 import { inkToDelete, isInkDeleteCommand, runInkDeleteCommand } from './ink-delete-command';
 import type { ReviewCommentsHost } from './review-comment-commands';
 import type { ReviewRibbonState } from './ribbon-review-commands';
 
-export interface ReviewClearInput {
-	/** The viewer's read state; undefined where a shell has none. */
-	readonly read: Pick<CommentReadController, 'getSnapshot' | 'markAllRead'> | undefined;
-	readonly host: Pick<ReviewCommentsHost, 'currentSlide' | 'deck'> | undefined;
-}
+type InkHost = Pick<ReviewCommentsHost, 'currentSlide' | 'deck'> | undefined;
 
-/** The part of `ReviewRibbonState` these commands need. */
+/** The part of `ReviewRibbonState` these commands need, from the snapshot of the read state. */
 export function reviewClearState(
-	{ read, host }: ReviewClearInput,
+	{ read, host }: { readonly read: CommentReadState; readonly host: InkHost },
 	customization: Pick<ResolvedCustomization, 'hiddenRibbonControls'>,
 ): Pick<ReviewRibbonState, 'commentReadState' | 'ink'> {
-	const readState = read?.getSnapshot().ribbon;
 	const slides: readonly PptxSlide[] | undefined = host?.deck?.slides();
 	return {
-		...(readState ? { commentReadState: readState } : {}),
+		...(read.ribbon ? { commentReadState: read.ribbon } : {}),
 		...(host && slides ? { ink: inkToDelete(slides, host.currentSlide(), customization) } : {}),
 	};
 }
@@ -37,7 +32,16 @@ export function reviewClearState(
  */
 export function runReviewClearCommand(
 	id: string,
-	{ read, host, editable }: ReviewClearInput & { readonly editable: boolean },
+	{
+		read,
+		host,
+		editable,
+	}: {
+		/** The viewer's controller; undefined where a shell has none. */
+		readonly read: Pick<CommentReadController, 'markAllRead'> | undefined;
+		readonly host: InkHost;
+		readonly editable: boolean;
+	},
 ): boolean {
 	if (id === 'review.compare.markAllRead') {
 		read?.markAllRead();

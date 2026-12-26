@@ -13,6 +13,8 @@ export interface UseCommentsWiringInput {
 	activeSlideIndex: Ref<number>;
 	slides: Ref<PptxSlide[]>;
 	authorName: ComputedRef<string>;
+	/** A comment or reply was written here, before it is committed. */
+	onWritten?: (comment: PptxComment) => void;
 	pushHistory: () => void;
 	/** Whether the host allows edits; the comment commands are refused otherwise. */
 	canEdit?: () => boolean;
@@ -50,6 +52,7 @@ export function useCommentsWiring(input: UseCommentsWiringInput): UseCommentsWir
 		canEdit: () => input.canEdit?.() ?? true,
 		authorName: () => authorName.value,
 		selectedElementId: () => input.selectedElementId?.(),
+		wrote: input.onWritten,
 		commit,
 	});
 	// Drafts for slides that no longer exist go with them.

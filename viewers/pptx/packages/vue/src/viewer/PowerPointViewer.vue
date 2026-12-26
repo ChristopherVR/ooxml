@@ -184,6 +184,7 @@ import { useCanvasImagePaste } from './composables/useCanvasImagePaste';
 import { useCanvasPointer } from './composables/useCanvasPointer';
 import { useCollaborationWiring } from './composables/useCollaborationWiring';
 import { useCommandDispatch } from './composables/useCommandDispatch';
+import { useCommentReadState } from './composables/useCommentReadState';
 import { useCommentsWiring } from './composables/useCommentsWiring';
 import { useCompatibilityToasts } from './composables/useCompatibilityToasts';
 import { useContentSource } from './composables/useContentSource';
@@ -1562,14 +1563,29 @@ const tableStyleMapHandlers = useTableStyleMapHandlers({
 // -- Comments ----------------------------------------------------------
 // An explicit host `authorName` wins; otherwise fall back to the user's own
 // Options > General > "User name" before the generic "You".
-const authorNameRef = computed(
-	() => props.authorName || viewerOptions.value.general.userName || 'You',
-);
+const chosenAuthor = (): string | undefined =>
+	props.authorName || viewerOptions.value.general.userName || undefined;
+const authorNameRef = computed(() => chosenAuthor() ?? 'You');
+const commentRead = useCommentReadState({
+	slides: () => slides.value,
+	activeSlideIndex: () => activeSlideIndex.value,
+	viewing: () =>
+		!presentation.presenting.value &&
+		!masterView.showMasterView.value &&
+		!deckViews.showSorter.value &&
+		!deckViews.showReadingView.value,
+	author: chosenAuthor,
+	customization: () => customization.resolved.value,
+	options: () => viewerOptions.value,
+	root: () => viewerRootRef.value,
+	translate: (key) => t(key),
+});
 const comments = useCommentsWiring({
 	activeSlide,
 	activeSlideIndex,
 	slides,
 	authorName: authorNameRef,
+	onWritten: commentRead.wrote,
 	pushHistory: history.pushHistory,
 	canEdit: () => canEditEffective.value,
 	selectedElementId: () => selectedElementIds.value[0],
