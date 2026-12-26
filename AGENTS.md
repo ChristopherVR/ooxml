@@ -232,7 +232,7 @@ shipping fields and the licence files do; `site/`, docs, tests and CI never do).
 
 - Scope is the area: `units`, `color`, `geometry`, `xml`, `opc`, `docx`,
   `pptx`, `xlsx`, `visio`, `drawingml`, `chart`, `math`, `text`, `i18n`, `ribbon`, `teams`,
-  `automation`, `ai`, `collab`, `ui`, `site`, `ci`, `deps`, `docs`.
+  `automation`, `ai`, `speech`, `collab`, `ui`, `site`, `ci`, `deps`, `docs`.
 - Subject: imperative, lower-case, no trailing period, header at most 72
   characters.
 - Write multi-line messages with a real heredoc or `git commit -F <file>`;

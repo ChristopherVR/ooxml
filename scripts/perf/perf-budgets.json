@@ -59,6 +59,7 @@
 		"package/ooxml-core/pptx/smartart-layouts": 721920,
 		"package/ooxml-core/pptx/ui": 95232,
 		"package/ooxml-core/ribbon": 2048,
+		"package/ooxml-core/speech": 9216,
 		"package/ooxml-core/teams": 71680,
 		"package/ooxml-core/text": 65536,
 		"package/ooxml-core/units": 2048,

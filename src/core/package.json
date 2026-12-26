@@ -139,6 +139,11 @@
 			"import": "./dist/ai/index.mjs",
 			"require": "./dist/ai/index.cjs"
 		},
+		"./speech": {
+			"types": "./dist/speech/index.d.ts",
+			"import": "./dist/speech/index.mjs",
+			"require": "./dist/speech/index.cjs"
+		},
 		"./ribbon": {
 			"types": "./dist/ribbon/index.d.ts",
 			"import": "./dist/ribbon/index.mjs",
