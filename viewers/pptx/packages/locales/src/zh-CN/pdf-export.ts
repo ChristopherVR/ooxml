@@ -87,6 +87,5 @@ export const translations: Record<string, string> = {
 	'pptx.pdfExport.diagnostic.bevelDropped': '不绘制棱台轮廓和光照。',
 	'pptx.pdfExport.diagnostic.solid3dFlat':
 		'透视和拉伸根据投影轮廓以平面着色绘制；文字和图片使用投影的仿射近似。',
-	'pptx.pdfExport.diagnostic.perspectiveParallel': '三维旋转以无透视的平行投影绘制。',
 	'pptx.pdfExport.diagnostic.filterDropped': '不应用模糊和柔化边缘滤镜。',
 };

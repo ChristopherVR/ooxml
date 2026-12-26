@@ -1,4 +1,6 @@
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { VisioShape } from 'ooxml-core/visio';
+import { demoDocument } from 'ooxml-core/visio/ui';
 import { setupFormattingViewer as setup } from './__fixtures__/formatting-viewer';
 import { renderPage } from './render-svg';
 
@@ -126,4 +128,51 @@ it('turns the children of a group with it', async () => {
 	plain.dispose();
 	ui.dispose();
 	ui.controller.destroy();
+});
+
+describe('the bevel of a turned or see-through shape', () => {
+	const draw = (style: object, change?: (shape: VisioShape) => void) => {
+		const document = structuredClone(demoDocument);
+		const shape = document.pages[0]!.shapes[0]!;
+		document.pages[0]!.shapes = [shape];
+		Object.assign(shape.style, { bevel: { type: 5, width: 0.1, height: 0.1 } }, style);
+		change?.(shape);
+		const { svg, dispose } = renderPage(document, document.pages[0]!);
+		dispose();
+		return svg;
+	};
+	const turn = (z: number, perspective = 0) => ({
+		x: 0,
+		y: 0,
+		z,
+		perspective,
+		keepTextFlat: false,
+	});
+	const extrusion = { depth: 0.1, color: '#808080' };
+	const azimuth = (svg: Element) =>
+		Number(svg.querySelector('feDistantLight')!.getAttribute('azimuth'));
+
+	it('turns the light with a solid as with a shape without depth', () => {
+		const rotation3d = turn(Math.PI / 2);
+		const plain = azimuth(draw({ rotation3d }));
+		expect(azimuth(draw({ rotation3d, extrusion }))).toBeCloseTo(plain, 6);
+		expect(azimuth(draw({}))).not.toBeCloseTo(plain, 0);
+	});
+	it('is as see-through as the fill', () => {
+		const bevel = (svg: Element) => svg.querySelector('[data-bevel]')!;
+		expect(bevel(draw({ fillOpacity: 0.5 })).getAttribute('opacity')).toBe('0.5');
+		expect(bevel(draw({ fillOpacity: 1 })).hasAttribute('opacity')).toBe(false);
+	});
+	it('marks only what a PDF simplifies', () => {
+		const group = (perspective: number) =>
+			draw({ bevel: undefined }, (shape) => {
+				const child = structuredClone(shape);
+				child.id = 'member';
+				shape.kind = 'group';
+				shape.children = [child];
+				shape.style.rotation3d = { ...turn(0, perspective), x: 0.5 };
+			}).querySelectorAll('[data-shape-id="member"] [data-solid3d]').length;
+		expect(group(0)).toBe(0);
+		expect(group(1)).toBe(1);
+	});
 });

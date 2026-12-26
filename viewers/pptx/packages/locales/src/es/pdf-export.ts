@@ -111,8 +111,6 @@ export const translations: Record<string, string> = {
 		'No se dibujan los perfiles de bisel ni la iluminación.',
 	'pptx.pdfExport.diagnostic.solid3dFlat':
 		'La perspectiva y la extrusión se dibujan a partir del contorno proyectado con sombreado plano; el texto y las imágenes usan un ajuste afín de la proyección.',
-	'pptx.pdfExport.diagnostic.perspectiveParallel':
-		'El giro 3D se dibuja como una proyección paralela sin perspectiva.',
 	'pptx.pdfExport.diagnostic.filterDropped':
 		'No se aplican los filtros de desenfoque ni de bordes suaves.',
 };

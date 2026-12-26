@@ -33,6 +33,8 @@ export function renderBevel(
 			shape,
 			!solid && isTurned(shape) ? composeVisioTransform(world, turnMatrix(shape)) : world,
 			solid?.bounds ?? { x: 0, y: 0, width: shape.width, height: shape.height },
+			solid &&
+				composeVisioTransform(world, projectionMatrix(solid.projection, shape.width, shape.height)),
 		);
 	if (!plan) return undefined;
 	const add = (
@@ -99,6 +101,8 @@ export function renderBevel(
 	group.setAttribute('aria-hidden', 'true');
 	group.setAttribute('filter', `url(#${id})`);
 	group.setAttribute('transform', `matrix(${plan.inverse.join(' ')} 0 0)`);
+	// Light and shade cover the fill, so they are as see-through as it is.
+	if (shape.style.fillOpacity < 1) group.setAttribute('opacity', String(shape.style.fillOpacity));
 	for (const source of filled)
 		add(group, 'path', {
 			d: source.getAttribute('d') ?? '',
@@ -123,8 +127,10 @@ export function rotation3dWrapper(
 	if (!solid && !isTurned(shape)) return undefined;
 	const wrapper = svgElement('g');
 	wrapper.dataset.rotation3d = '';
-	if (solid) wrapper.dataset.solid3d = '';
-	else wrapper.setAttribute('transform', `matrix(${turnMatrix(shape).join(' ')})`);
+	// Marks what a PDF simplifies: a flat member under a parallel projection is exact.
+	if (solid && (solid.projection.perspective || shape.style.extrusion))
+		wrapper.dataset.solid3d = '';
+	if (!solid) wrapper.setAttribute('transform', `matrix(${turnMatrix(shape).join(' ')})`);
 	return wrapper;
 }
 /**

@@ -2989,7 +2989,8 @@ section and the ones above it differ, this one holds.
 - **Depth.** Members with a top bevel keep their extrusion in the scene; a group's depth is not passed
   on. `DistanceFromGround` lifts a shape towards the viewer before the turn, and adds up through
   groups. With a solid among the members the nearer one covers the farther one whatever the drawing
-  order; flat members keep their order. Turned past 90 degrees, the back is closed with a darker fill.
+  order; flat members keep their order, and a solid standing on a flat one stays on it. Turned past 90 degrees, the back of a
+  solid is closed with a darker fill.
   Side faces hidden by the perspective are left out, and their brightness follows a fit to 16 turns.
 - PDF export follows the projection, the depth and the order. It still leaves out the bevel's light and
   says so. Material 7 draws no bevel, while Visio still shades its edge slightly.

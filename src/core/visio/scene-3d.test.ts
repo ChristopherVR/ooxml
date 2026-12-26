@@ -15,6 +15,7 @@ const member = (id: string, x: number, style: object, children: VisioShape[] = [
 		height: 1,
 		transform: [1, 0, 0, 1, x, 0],
 		children,
+		geometry: [{ path: 'M 0 0 L 1 0 L 1 1 L 0 1 Z', fill: true, stroke: true }],
 		style: { bevel: { type: 5, width: 0, height: 0 }, ...style },
 	}) as unknown as VisioShape;
 const lifted = (distance: number) => ({ rotation3d: { ...turn, distance } });
@@ -56,7 +57,7 @@ describe('turned groups', () => {
 		expect(Math.abs(raised.point(0.5, 0.5).x - placed.point(0.5, 0.5).x)).toBeCloseTo(0.383, 3);
 	});
 	it('draws solids from far to near and leaves flat members in their order', () => {
-		const [near, far] = [member('near', 0, lifted(1)), member('far', 0, lifted(0))];
+		const [near, far] = [member('near', 0, lifted(0.5)), member('far', 0, lifted(0))];
 		expect(sceneOrder([near, far], scene, 1).map((s) => s.id)).toEqual(['far', 'near']);
 		expect(sceneOrder([far, near], scene, 1).map((s) => s.id)).toEqual(['far', 'near']);
 		const flat = [near, far].map((s) => ({ ...s, style: { ...s.style, bevel: undefined } }));
@@ -67,6 +68,28 @@ describe('turned groups', () => {
 		// Seen from behind, the lifted one is the farther one.
 		const behind = createProjection({ ...turn, x: degrees(150) }, { x: 1, y: 1 }, 1);
 		expect(sceneOrder([far, near], behind, 1).map((s) => s.id)).toEqual(['near', 'far']);
+	});
+	it('keeps a solid that stands on a flat card in the drawing order', () => {
+		const card = member('card', 0, { bevel: undefined });
+		const box = member('box', 0, { extrusion: { depth: 0.5, color: '#808080' } });
+		const both = [card, box];
+		for (const x of [50, -45]) {
+			const view = createProjection({ ...turn, x: degrees(x) }, { x: 1, y: 1 }, 1);
+			expect(sceneOrder(both, view, 1).map((s) => s.id)).toEqual(['card', 'box']);
+		}
+		const above = createProjection({ ...turn, y: degrees(50) }, { x: 1, y: 1 }, 1);
+		expect(sceneOrder(both, above, 1).map((s) => s.id)).toEqual(['card', 'box']);
+	});
+	it('leaves flat members in their order beside a solid', () => {
+		const flat = (id: string, distance: number) =>
+			member(id, 0, { bevel: undefined, ...lifted(distance) });
+		const aside = member('aside', 5, {});
+		const order = [flat('raised', 0.6), flat('later', 0), aside];
+		expect(sceneOrder(order, scene, 1).map((s) => s.id)).toEqual(['raised', 'later', 'aside']);
+		// A solid that shows nothing does not count as one.
+		const unseen = { ...member('unseen', 0, {}), geometry: [] };
+		const plain = [flat('raised', 0.6), flat('later', 0), unseen];
+		expect(sceneOrder(plain, scene, 1)).toBe(plain);
 	});
 	it('counts the distance and depth of nested groups and bounds the work', () => {
 		const inner = member('inner', 0, lifted(1));

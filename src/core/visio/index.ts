@@ -251,8 +251,6 @@ export {
 	childScene,
 	drawingOrder,
 	isTurned,
-	placedProjection,
-	sceneOrder,
 	solidRender,
 	turnMatrix,
 	type Scene,

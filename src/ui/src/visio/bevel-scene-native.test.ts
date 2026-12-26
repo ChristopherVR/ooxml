@@ -143,7 +143,7 @@ it('projects the members of a turned group as one scene', async () => {
 		expect(Math.abs(side(left) - box.leftHeight), `${name} left`).toBeLessThan(0.012);
 		expect(Math.abs(side(right) - box.rightHeight), `${name} right`).toBeLessThan(0.012);
 		expect(Math.abs(left - box.left), `${name} at`).toBeLessThan(name === 'far' ? 1 : 0.012);
-		expect(Math.abs(right - box.right), `${name} to`).toBeLessThan(name === 'far' ? 1 : 0.012);
+		expect(Math.abs(right - box.right), `${name} to`).toBeLessThan(0.012);
 	}
 	// The nearer solid is drawn last although it is saved first, and both have their side faces.
 	const [near, far] = [shape('near'), shape('far')];

@@ -48,11 +48,16 @@ export interface VisioBevelFilter {
 		highlight: { k: number; k0: number };
 	};
 }
-/** The filter of a shape placed by `placed` (inches), whose drawing fills `box` in its own units. */
+/**
+ * The filter of a shape placed by `placed` (inches), whose drawing fills `box` in its own units.
+ * `lit` is where the shape's own axes point where `placed` does not say: a solid's outline is
+ * already projected, so its turn is not in `placed`.
+ */
 export function bevelFilter(
 	shape: VisioShape,
 	placed: VisioMatrix,
 	box: VisioBevelFilter['region'],
+	lit: VisioMatrix = placed,
 ): VisioBevelFilter | undefined {
 	const bevel = shape.style.bevel;
 	// A bevel with no size only makes the shape solid for the extrusion and contour.
@@ -98,7 +103,7 @@ export function bevelFilter(
 		table: table.values,
 		// SVG's Sobel factors double the slope they are given, so halve it.
 		surfaceScale: Math.min(60, (table.rise * bevel.height * px) / 2),
-		azimuth: (Math.atan2(b * lx + d * ly, a * lx + c * ly) * 180) / Math.PI,
+		azimuth: (Math.atan2(-lit[1] * lx - lit[3] * ly, lit[0] * lx + lit[2] * ly) * 180) / Math.PI,
 		elevation: Math.abs(light.elevation),
 		smooth: smooth > 0.6 ? Math.min(4, smooth) : 0,
 		shade: { k: -slope, k0: contrast * (1 - light.ambient) },

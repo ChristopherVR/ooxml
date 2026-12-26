@@ -41,6 +41,8 @@ export interface Projection {
 	depth(x: number, y: number, z?: number): number;
 	/** Where the viewer is in the shape's own frame (very far away without perspective). */
 	eye: Point3;
+	/** Whether nearer parts are drawn larger, which no matrix can do. */
+	perspective: boolean;
 }
 
 /** `unit` is how many inches one local unit measures; `centre` is the turning point. */
@@ -69,6 +71,7 @@ export function createProjection(turn: Turn3d, centre: Point2, unit = 1): Projec
 			y: centre.y + distance * sb,
 			z: distance * ca * cb,
 		},
+		perspective: camera !== undefined,
 	};
 }
 

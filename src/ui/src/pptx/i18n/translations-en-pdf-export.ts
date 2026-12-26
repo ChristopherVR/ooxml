@@ -109,7 +109,5 @@ export const pdfExportTranslationsEn: Record<string, string> = {
 	'pptx.pdfExport.diagnostic.bevelDropped': 'Bevel profiles and lighting are not drawn.',
 	'pptx.pdfExport.diagnostic.solid3dFlat':
 		'Perspective and extrusion are drawn from the projected outline with flat shading; text and pictures use one affine fit of the projection.',
-	'pptx.pdfExport.diagnostic.perspectiveParallel':
-		'3-D rotation is drawn as a parallel projection without perspective.',
 	'pptx.pdfExport.diagnostic.filterDropped': 'Blur and soft-edge filters are not applied.',
 };

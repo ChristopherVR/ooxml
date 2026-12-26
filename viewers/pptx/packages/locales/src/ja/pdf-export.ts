@@ -106,7 +106,5 @@ export const translations = {
 	'pptx.pdfExport.diagnostic.bevelDropped': '面取りの形状と照明は描画されません。',
 	'pptx.pdfExport.diagnostic.solid3dFlat':
 		'遠近法と奥行きは、投影された輪郭からフラット シェーディングで描画されます。テキストと図には投影の 1 つのアフィン近似が使用されます。',
-	'pptx.pdfExport.diagnostic.perspectiveParallel':
-		'3-D 回転は、遠近法なしの平行投影として描画されます。',
 	'pptx.pdfExport.diagnostic.filterDropped': 'ブラーとぼかしのフィルターは適用されません。',
 } as const;

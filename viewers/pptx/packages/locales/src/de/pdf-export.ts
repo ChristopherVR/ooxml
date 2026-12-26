@@ -112,8 +112,6 @@ export const translations: Record<string, string> = {
 		'Abschrägungsprofile und Beleuchtung werden nicht gezeichnet.',
 	'pptx.pdfExport.diagnostic.solid3dFlat':
 		'Perspektive und Extrusion werden aus dem projizierten Umriss mit flacher Schattierung gezeichnet; Text und Bilder verwenden eine affine Annäherung der Projektion.',
-	'pptx.pdfExport.diagnostic.perspectiveParallel':
-		'3D-Drehung wird als Parallelprojektion ohne Perspektive gezeichnet.',
 	'pptx.pdfExport.diagnostic.filterDropped':
 		'Weichzeichnen und weiche Kanten werden nicht angewendet.',
 };

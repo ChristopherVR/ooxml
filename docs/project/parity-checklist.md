@@ -2310,7 +2310,13 @@ installed Visio 16 build is used to check that saved files open without repair.
       mitred corners (ours are rounded), material 8, side faces under other lights than the
       default one, solids that pass through each other or share a face (a turned group's members
       are ordered whole, not face by face), the outline of a solid's back, and text and pictures
-      that converge with the perspective (they follow one affine fit). The oblique gallery
+      that converge with the perspective (they follow one affine fit). Visio also bevels lines and
+      thick outlines, which stay flat here; puts the outline of a beveled shape one bevel height
+      behind its face, seen when it is turned; narrows the bevel with the side it foreshortens;
+      closes the back of a turned shape without depth in plain dark; hides the side of a solid
+      behind a flat card it stands on; and turned one group with a hidden member about the centre of
+      the visible ones. A turned group of more than 400 members keeps its drawing order. The oblique
+      gallery
       presets have no rotation cells and Visio's own gallery values were not read, a bottom bevel
       is read and reported (Visio 16 shows no change on the front), and the shipped Visio themes
       carry no `a:bevelT`, so the themed bevel path has no real-file evidence. PDF export leaves

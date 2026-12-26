@@ -102,8 +102,6 @@ export const translations = {
 	'pptx.pdfExport.diagnostic.bevelDropped': '입체 효과 프로필과 조명은 그려지지 않습니다.',
 	'pptx.pdfExport.diagnostic.solid3dFlat':
 		'원근감과 돌출은 투영된 윤곽선에서 평면 음영으로 그려지며, 텍스트와 그림은 투영에 대한 하나의 아핀 근사를 사용합니다.',
-	'pptx.pdfExport.diagnostic.perspectiveParallel':
-		'3차원 회전은 원근감 없이 평행 투영으로 그려집니다.',
 	'pptx.pdfExport.diagnostic.filterDropped':
 		'흐리게 및 부드러운 가장자리 필터는 적용되지 않습니다.',
 } as const;

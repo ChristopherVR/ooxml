@@ -227,7 +227,6 @@ class Converter {
 			return;
 		}
 		if (element.hasAttribute('data-solid3d')) this.degraded.add('solid3dFlat');
-		else if (element.hasAttribute('data-perspective')) this.degraded.add('perspectiveParallel');
 		if (element.hasAttribute('data-embedded-chart')) throw new PdfFallback('embedded chart');
 		const filter = element.hasAttribute('filter');
 		const filterNode = filter ? this.#byId(urlId(element.getAttribute('filter'))) : undefined;

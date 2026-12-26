@@ -15,7 +15,6 @@ export const PDF_SVG_NOTES = {
 	bevelDropped: 'Bevel profiles and lighting are not drawn.',
 	solid3dFlat:
 		'Perspective and extrusion are drawn from the projected outline with flat shading; text and pictures use one affine fit of the projection (no convergence).',
-	perspectiveParallel: '3-D rotation is drawn as a parallel projection without perspective.',
 	filterDropped: 'Blur and soft-edge filters are not applied.',
 } as const;
 

@@ -114,8 +114,6 @@ export const translations: Record<string, string> = {
 		'Les profils de biseau et l’éclairage ne sont pas dessinés.',
 	'pptx.pdfExport.diagnostic.solid3dFlat':
 		'La perspective et l’extrusion sont dessinées à partir du contour projeté avec un ombrage plat ; le texte et les images utilisent une approximation affine de la projection.',
-	'pptx.pdfExport.diagnostic.perspectiveParallel':
-		'La rotation 3D est dessinée en projection parallèle, sans perspective.',
 	'pptx.pdfExport.diagnostic.filterDropped':
 		'Les filtres de flou et de bords adoucis ne sont pas appliqués.',
 };
