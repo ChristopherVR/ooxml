@@ -3,7 +3,7 @@
 // "Convert to Footnote" on a note): moves note content between word/footnotes.xml and
 // word/endnotes.xml and retargets the reference runs. Word renumbers the displayed numbers by
 // document order, which numberNotesInOrder already does; ids stay unique per part.
-import type { Block, DocumentModel, Note, Paragraph, TextRun } from './model';
+import type { Block, DocumentModel, InlineImage, Note, Paragraph, TextRun } from './model';
 
 export type NoteKind = 'footnote' | 'endnote';
 
@@ -57,21 +57,50 @@ function eachRun(blocks: Block[], visit: (run: TextRun) => void): void {
 }
 
 /**
- * Pictures are rewritten from the model in the other part. Other drawings (charts, shapes, text
- * boxes, floating pictures) are kept only as the XML of the loaded file.
+ * Whether `image` can be written from the model in the other note part without source XML
+ * (matches `writeImageRun` when `base` is undefined).
  */
-function movesAsModel(note: Note): boolean {
+function canWriteImageFromModel(image: InlineImage): boolean {
+	if (image.textBoxContent?.blocks && !blocksMoveAsModel(image.textBoxContent.blocks)) return false;
+	if (image.sourceXml) return true;
+	if (image.diagram) return Boolean(image.diagram.inserted);
+	if (image.chart)
+		return Boolean(
+			(image.chart.chartSpace || image.chart.chartExSpace) &&
+			!image.chart.relId &&
+			!image.chart.partName,
+		);
+	if (image.ink) return true;
+	if (image.payload) return Boolean(image.partName);
+	if (
+		(image.shape?.editable ||
+			image.shape?.groupChildren ||
+			(image.shape?.textBoxFrame && !image.textBoxContent?.wordArt)) &&
+		!image.partName
+	)
+		return true;
+	if (image.pictureWatermark || image.watermark) return true;
+	if (image.signatureLine) return Boolean(image.partName);
+	if (image.textBoxEditable && !image.partName) return true;
+	return !image.unsupported && !image.shape && Boolean(image.partName || image.linkedPicture);
+}
+
+function blocksMoveAsModel(blocks: Block[]): boolean {
 	let movable = true;
-	eachRun(note.blocks, (run) => {
-		const image = run.image;
-		if (image && (!image.partName || image.unsupported || image.anchored || image.chart))
-			movable = false;
+	eachRun(blocks, (run) => {
+		if (run.image && !canWriteImageFromModel(run.image)) movable = false;
 	});
 	return movable;
 }
 
-/** SmartArt names relationships of its story inside its data part, so it stays where it is. */
-const holdsDiagram = (note: Note) => JSON.stringify(note.blocks).includes('"diagram":');
+/**
+ * Pictures, shapes, text boxes, charts, SmartArt, ink and floating drawings added since the file
+ * was opened can be rewritten from the model in the other part; bare source-only placeholders
+ * without a writable model representation stay where they are.
+ */
+function movesAsModel(note: Note): boolean {
+	return blocksMoveAsModel(note.blocks);
+}
 
 /**
  * The style a note's text or reference takes in the other kind: Word swaps FootnoteText and
@@ -175,7 +204,7 @@ export function planNoteConversion(
 				saved[from].has(note.id) ||
 				styles.importedContent?.some(({ story }) => story === `${from}:${note.id}`);
 			const origin = inFile ? { kind: from, id: note.id } : note.movedFrom;
-			if (origin ? holdsDiagram(note) : !movesAsModel(note)) {
+			if (!origin && !movesAsModel(note)) {
 				plan.skipped.push({ kind: from, id: note.id });
 				plan[KEY[from]].push(note);
 				continue;

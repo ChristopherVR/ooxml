@@ -277,16 +277,14 @@ describe('convertNotes', () => {
 			expect(again.importedContent?.[0]?.story).toBe('endnote:2');
 		});
 
-		it('leaves SmartArt where it is, and saves a note whose source is made up', async () => {
+		it('converts notes with SmartArt, and saves a note whose source is made up', async () => {
 			const loaded = await drawings();
 			const image = expectParagraph(at(loaded.model.footnotes, 0).blocks[0]).runs.find(
 				(run) => run.image,
 			)!.image!;
 			const other = structuredClone(loaded.model);
 			Object.assign(image, { diagram: {} });
-			expect(convertNotes(loaded.model, 'footnotesToEndnotes', saved).plan.skipped).toEqual([
-				{ kind: 'footnote', id: '1' },
-			]);
+			expect(convertNotes(loaded.model, 'footnotesToEndnotes', saved).plan.skipped).toEqual([]);
 			const notes = [
 				...other.endnotes!,
 				{
@@ -299,6 +297,38 @@ describe('convertNotes', () => {
 			const again = await drawings();
 			await expect(again.save(model)).resolves.toBeInstanceOf(Uint8Array);
 		});
+	});
+
+	it('converts newly added shapes and inserted SmartArt without source XML', async () => {
+		const loaded = await loadDocx(await fixture());
+		const para = expectParagraph(at(loaded.model.footnotes, 0).blocks[0]);
+		const smartArtRun = {
+			text: '',
+			image: {
+				relId: '',
+				partName: '',
+				widthPx: 120,
+				heightPx: 80,
+				contentType: 'image/png',
+			},
+		};
+		Object.assign(smartArtRun.image, { diagram: { inserted: true } });
+		para.runs.push(
+			{
+				text: '',
+				image: {
+					relId: '',
+					partName: '',
+					widthPx: 60,
+					heightPx: 40,
+					contentType: 'image/png',
+					shape: { preset: 'rect', editable: true },
+				},
+			},
+			smartArtRun,
+		);
+		const { plan } = convertNotes(loaded.model, 'footnotesToEndnotes');
+		expect(plan.skipped).toEqual([]);
 	});
 
 	it('leaves notes with source-only drawings in place and reports them', async () => {
