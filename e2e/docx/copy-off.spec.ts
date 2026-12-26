@@ -108,18 +108,22 @@ test.describe('customization.capabilities.copy: false', () => {
 			expect(blocked.types).toEqual(['application/x-ooxml-docx-drag']);
 		await expect(surface(page)).toContainText('Confidential words');
 
-		// Moving the selection inside the document still works: the editor keeps its own slice.
-		await selectFirstLine(page);
-		const from = (await surface(page).locator('p').first().boundingBox())!;
-		const to = (await surface(page).locator('p').nth(1).boundingBox())!;
-		await page.mouse.move(from.x + 12, from.y + from.height / 2);
-		await page.mouse.down();
-		await page.mouse.move(from.x + 40, from.y + from.height, { steps: 4 });
-		await page.mouse.move(to.x + to.width - 2, to.y + to.height / 2, { steps: 8 });
-		await page.mouse.up();
-		// On its own first: a drop that missed leaves the text where it was, a lost one does not.
+		// Moving the selection inside the document still works: the editor keeps its own slice. A
+		// loaded runner can miss the drop, which leaves the text where it was, so a missed move is made
+		// again. Text that was lost can never reach the second line, so it still fails.
+		const lines = surface(page).locator('p');
+		await expect(async () => {
+			await selectFirstLine(page);
+			const from = (await lines.first().boundingBox())!;
+			const to = (await lines.nth(1).boundingBox())!;
+			await page.mouse.move(from.x + 12, from.y + from.height / 2);
+			await page.mouse.down();
+			await page.mouse.move(from.x + 40, from.y + from.height, { steps: 4 });
+			await page.mouse.move(to.x + to.width - 2, to.y + to.height / 2, { steps: 8 });
+			await page.mouse.up();
+			await expect(lines.nth(1)).toContainText(/Second line.*Confidential/, { timeout: 2_000 });
+		}).toPass({ timeout: 15_000 });
 		await expect(surface(page)).toContainText('Confidential words');
-		await expect(surface(page).locator('p').nth(1)).toContainText(/Second line.*Confidential/);
 	});
 
 	test('Ctrl+C in the document puts nothing on the clipboard', async ({ page }) => {
