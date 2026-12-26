@@ -15,8 +15,10 @@ import {
 	type CellRange,
 	type Worksheet,
 } from 'ooxml-core/xlsx';
+import { measure } from 'ooxml-core/xlsx/ui';
 import { calcVbaHost, excelVbaHost, VbaHostError, type ExcelLinkedBook } from 'ooxml-core/vba/run';
 import { excelHostExtras } from 'ooxml-core/vba/run/excel';
+import { excelEditExtras } from 'ooxml-core/vba/run/excel-edits';
 import type { EditorCore } from './editor-core';
 import { canEditNow, commitPending } from './host-workflows';
 
@@ -131,6 +133,7 @@ export function workbookVbaHost(
 		return index;
 	};
 	const host = basic ? calcVbaHost : excelVbaHost;
+	const widths = measure(core.ctx);
 	return host({
 		...(linked ? { linked } : {}),
 		application: core.vbaApplication,
@@ -141,7 +144,16 @@ export function workbookVbaHost(
 		codeName: () => current().codeName ?? 'ThisWorkbook',
 		names: () => current().definedNames,
 		isAddin,
-		extras: excelHostExtras,
+		extras: { ...excelHostExtras, edits: excelEditExtras },
+		calculated: (moved) => {
+			current();
+			return core.calculated.take(core.session, moved);
+		},
+		edits: {
+			sheets: (edit) => core.macroSheets(edit),
+			show: (index) => core.setActiveSheet(index),
+			...(widths && { measure: widths }),
+		},
 		// Only the open workbook is read: `current` refuses once it was replaced or closed, and
 		// every sheet name in the formula comes from a port that `current(sheet)` has vouched for.
 		evaluate: (formula) => {
@@ -226,6 +238,7 @@ export function workbookVbaHost(
 						core.setActiveSheet(current().activeSheet);
 				},
 				activate: () => core.setActiveSheet(visibleIndex(sheet)),
+				edit: () => ({ ...sheetSession(sheet), sheet }),
 				batch: (apply) => {
 					const { session } = sheetSession(sheet);
 					try {

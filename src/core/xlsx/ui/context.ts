@@ -103,6 +103,14 @@ export interface EditorContext {
 	/** Activate a worksheet button or drawing in the current document's VBA session. */
 	runAssignedMacro?(name: string): boolean;
 	/**
+	 * Asks the workbook's enabled macros before a double-click or right-click on cells acts; false
+	 * when a handler cancelled it. Undefined when nothing handles it: act at once.
+	 */
+	askMacros?(
+		kind: 'BeforeDoubleClick' | 'BeforeRightClick',
+		areas: readonly CellRange[],
+	): Promise<boolean> | undefined;
+	/**
 	 * How to run a macro kept for another workbook: the call asks the user before anything is opened.
 	 * Undefined when the macro names no single linked workbook or this editor may not run it now.
 	 */

@@ -50,6 +50,18 @@ export interface VbaRunBridgeOptions {
 	) => VbaOfficeHost | Promise<VbaOfficeHost>;
 }
 
+/** The procedures that answer a worksheet event, in lower case. */
+export function worksheetHandlers(kind: VbaWorksheetEvent['kind']): readonly string[] {
+	const event = kind.toLowerCase();
+	return kind === 'NewSheet'
+		? ['workbook_newsheet']
+		: ['worksheet_' + event, 'workbook_sheet' + event];
+}
+
+/** Whether the cells of an action, if it has any, are few enough areas for a handler. */
+export const hasAreas = (action: VbaWorksheetEvent): boolean =>
+	!('areas' in action) || (action.areas.length > 0 && action.areas.length <= 256);
+
 /** One runner for one document's session, loading the project again whenever it changed. */
 export class VbaRunBridge {
 	readonly #options: VbaRunBridgeOptions;
@@ -181,23 +193,26 @@ export class VbaRunBridge {
 		// Macro writes already send their own notifications with the host reply.
 		if (this.#runner?.handlingRequest) return false;
 		if (this.#loadedRevision !== revision) return true;
-		const event = kind.toLowerCase();
+		const names = worksheetHandlers(kind);
 		return (
 			!!this.#worksheetEvents &&
-			!!this.#loaded?.procedures.some((p) => {
-				const name = p.name.toLowerCase();
-				return name === 'worksheet_' + event || name === 'workbook_sheet' + event;
-			})
+			!!this.#loaded?.procedures.some((p) => names.includes(p.name.toLowerCase()))
 		);
 	}
 
-	async worksheetEvent(action: VbaWorksheetEvent): Promise<VbaRunResult | undefined> {
+	/** `cancelled` hears of a handler that set Cancel, the last argument of a `Before` event. */
+	async worksheetEvent(
+		action: VbaWorksheetEvent,
+		cancelled?: () => void,
+	): Promise<VbaRunResult | undefined> {
 		const runner = this.#runner;
 		const loaded = this.#loaded;
 		if (!runner || !loaded) return;
 		for (const { module, event, args } of this.#worksheetEvents?.(action) ?? []) {
 			if (!runner.isLoaded(loaded)) return;
 			const result = await runner.fireEvent(module, event, args);
+			const cancel = result.args.at(-1);
+			if (cancel?.t === 'boolean' && cancel.v) cancelled?.();
 			if (!result.ok) return result;
 		}
 	}

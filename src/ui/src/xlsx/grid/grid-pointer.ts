@@ -250,7 +250,17 @@ export function wirePointer(host: PointerHost): () => void {
 			if (row !== undefined) autoFit(view, 'row', row);
 			return;
 		}
-		if (hit.area === 'cell' && !editor.editing) editor.begin({ mode: 'edit' });
+		if (hit.area !== 'cell' || editor.editing) return;
+		const begin = () => editor.begin({ mode: 'edit' });
+		// A click that a script made up never runs a macro.
+		const asked = event.isTrusted
+			? view.ctx.askMacros?.('BeforeDoubleClick', [view.activeRange()])
+			: undefined;
+		if (!asked) return begin();
+		const still = samePlace(view);
+		void asked.then((proceed) => {
+			if (proceed && still() && !editor.editing && !view.ctx.readOnly()) begin();
+		});
 	};
 
 	el.addEventListener('pointerdown', onDown);
@@ -273,5 +283,17 @@ const inSelection = (ranges: CellRange[], at: CellAddress): boolean =>
 		(r) =>
 			at.row >= r.start.row && at.row <= r.end.row && at.col >= r.start.col && at.col <= r.end.col,
 	);
+
+/** Whether the view still shows the sheet and active cell it shows now. */
+export function samePlace(view: GridView): () => boolean {
+	const sheet = view.sheet();
+	const { row, col } = view.ctx.selection.get().active;
+	return () => {
+		const { active } = view.ctx.selection.get();
+		return (
+			view.view.isConnected && view.sheet() === sheet && active.row === row && active.col === col
+		);
+	};
+}
 
 export { spanRange };

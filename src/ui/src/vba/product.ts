@@ -202,8 +202,17 @@ export class ProductVba {
 		return this.enabled ? this.#active?.macroShortcut(key) : undefined;
 	}
 
-	syncWorksheets(): void {
-		if (this.enabled) this.#active?.syncWorksheets(true);
+	/** `later`: a macro changed the sheets, and goes on. */
+	syncWorksheets(later = false): void {
+		if (this.enabled) this.#active?.syncWorksheets(true, later);
+	}
+
+	accepts(kind: VbaWorksheetEvent['kind']): boolean {
+		return this.enabled && this.#active?.accepts(kind) === true;
+	}
+
+	askWorksheet(action: VbaWorksheetEvent): Promise<boolean> | undefined {
+		return this.enabled ? this.#active?.askWorksheet(action) : undefined;
 	}
 
 	/** An editor action alone never opens a session or grants consent. */
@@ -223,8 +232,8 @@ export class ProductVba {
 	): Promise<false | undefined | ((success: boolean) => Promise<void>)> {
 		const session = this.#active;
 		if (!this.enabled || !session || !session.workbookEventsEnabled) return;
-		const revision = session.editRevision;
 		if (!(await session.workbookEvent({ kind: 'BeforeSave', saveAsUI }))) return false;
+		const revision = session.editRevision;
 		return async (success) => {
 			if (this.enabled && this.#active === session && session.editRevision === revision)
 				await session.workbookEvent({ kind: 'AfterSave', success });

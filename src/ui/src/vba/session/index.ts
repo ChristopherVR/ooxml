@@ -38,7 +38,7 @@ import {
 } from '../index';
 import { appendSub, removeSub } from './edits';
 import { openActions, trustModelOf } from './policy';
-import { VbaRunBridge } from './run';
+import { hasAreas, VbaRunBridge, worksheetHandlers } from './run';
 import { BasicSelection, type BasicBytes } from './basic';
 import {
 	editorDiagnostics,
@@ -115,6 +115,10 @@ export class VbaDocumentSession {
 	#sheetActions: VbaWorksheetEvent[] = [];
 	#fieldMacros: string[] = [];
 	#revision = 0;
+	/** How many of the revisions came from sheets that a macro of this project added or moved. */
+	#synced = 0;
+	#sheetsDue = false;
+	#asking = false;
 	#diagnostics: VbaDiagnosticsByModule = new Map();
 	readonly #trustBars = new Map<HTMLElement, OfficeUiVbaTrustBar>();
 	#macros?: OfficeUiVbaMacrosDialog;
@@ -135,7 +139,7 @@ export class VbaDocumentSession {
 				return editor.debug.hold(data, signal, this.#runner);
 			},
 			runForm: async (modal, run) => {
-				const revision = this.#revision;
+				const epoch = this.#epoch;
 				if (this.#disposed || !this.#enabled) return;
 				if (modal) {
 					// A modal form continues the pending run and shares its limits.
@@ -146,8 +150,8 @@ export class VbaDocumentSession {
 					}
 					return;
 				}
-				for (let wait = this.#before(revision); wait; wait = this.#before(revision)) await wait;
-				if (this.#revision === revision) await this.#execute(run);
+				for (let wait = this.#before(epoch); wait; wait = this.#before(epoch)) await wait;
+				if (this.#epoch === epoch) await this.#execute(run);
 			},
 			onFormsMissing: () => {
 				if (!this.#disposed) options.onNotice(this.#t('formsMissing'));
@@ -258,9 +262,17 @@ export class VbaDocumentSession {
 		return this.#opening ? undefined : this.#revision;
 	}
 
+	/** Changes with the project, but not when its own macro changed the sheets. */
+	get #epoch(): number {
+		return this.#revision - this.#synced;
+	}
+
 	/** A changed sheet list invalidates the Worker's document objects. Never compile or run
-	 * against an ambiguous binding. A refused edit can be undone without losing the project. */
-	syncWorksheets(rebind = false): void {
+	 * against an ambiguous binding. A refused edit can be undone without losing the project.
+	 * `later` lets the macro that changed the list end first. */
+	syncWorksheets(rebind = false, later = false): void {
+		this.#sheetsDue = later && this.#busy;
+		if (this.#sheetsDue) return;
 		const project = this.#project;
 		if (
 			!project ||
@@ -294,6 +306,16 @@ export class VbaDocumentSession {
 			reload = true;
 		}
 		if (reload && !this.#disposed) this.#resetSheetObjects();
+	}
+
+	/** Before anything that waits for the macro goes on, the new sheets have their modules. */
+	#syncDue(): void {
+		if (!this.#sheetsDue) return;
+		const waiting = this.#sheetActions;
+		const revision = this.#revision;
+		this.syncWorksheets(true);
+		this.#synced += this.#revision - revision;
+		this.#sheetActions = waiting;
 	}
 
 	#resetSheetObjects(): void {
@@ -831,8 +853,8 @@ export class VbaDocumentSession {
 	 * What must end before a run of this revision may start; undefined when it is its turn. Await it in
 	 * a loop and start at once after: whatever waits too may otherwise start in between.
 	 */
-	#before(revision: number): Promise<void> | undefined {
-		if (this.#disposed || revision !== this.#revision) return undefined;
+	#before(epoch: number): Promise<void> | undefined {
+		if (this.#disposed || epoch !== this.#epoch) return undefined;
 		return this.#busy ? this.#idle : this.options.others?.();
 	}
 
@@ -908,10 +930,9 @@ export class VbaDocumentSession {
 	async workbookEvent(action: VbaWorkbookEvent): Promise<boolean> {
 		const project = this.#project;
 		if (!project || !this.workbookEventsEnabled) return true;
-		const revision = this.#revision;
-		for (let wait = this.#before(revision); wait; wait = this.#before(revision)) await wait;
-		if (!this.workbookEventsEnabled || revision !== this.#revision || !this.#ability.canRun)
-			return false;
+		const epoch = this.#epoch;
+		for (let wait = this.#before(epoch); wait; wait = this.#before(epoch)) await wait;
+		if (!this.workbookEventsEnabled || epoch !== this.#epoch || !this.#ability.canRun) return false;
 		const name = 'workbook_' + action.kind.toLowerCase();
 		if (
 			!project.autoExecProcedures().some(({ procedure }) => procedure.name.toLowerCase() === name)
@@ -926,27 +947,67 @@ export class VbaDocumentSession {
 				(result.ok && (action.kind === 'AfterSave' || (cancel?.t === 'boolean' && !cancel.v)));
 			return result;
 		});
-		return proceed && !this.#disposed && revision === this.#revision;
+		return proceed && !this.#disposed && epoch === this.#epoch;
+	}
+
+	/** Whether a handler may be waiting for an editor action of this kind. */
+	accepts(kind: VbaWorksheetEvent['kind']): boolean {
+		return (
+			!this.#basic &&
+			this.options.product === 'excel' &&
+			this.#allowed &&
+			!this.#disposed &&
+			!this.#opening &&
+			!this.#worksheetError &&
+			!this.options.readOnly() &&
+			this.#runner.acceptsWorksheetEvent(this.#revision, kind)
+		);
 	}
 
 	/** Keep consecutive edits in order while the worker loads. Drop work from a prior
 	 * document or a disabled project and never feed a macro's own writes back to it. */
 	worksheetEvent(action: VbaWorksheetEvent): void {
-		if (
-			this.#basic ||
-			this.options.product !== 'excel' ||
-			!this.#allowed ||
-			this.#disposed ||
-			this.#opening ||
-			this.#worksheetError ||
-			this.options.readOnly() ||
-			!this.#runner.acceptsWorksheetEvent(this.#revision, action.kind) ||
-			('areas' in action && (!action.areas.length || action.areas.length > 256))
-		)
-			return;
+		if (!this.accepts(action.kind) || !hasAreas(action)) return;
 		if (this.#sheetActions.length >= 64) return;
 		this.#sheetActions.push(action);
 		this.#drainSheetActions();
+	}
+
+	/**
+	 * Asks the handlers of an action the user has begun, which they can cancel. Undefined when the
+	 * project has none, so that the editor acts at once.
+	 */
+	askWorksheet(action: VbaWorksheetEvent): Promise<boolean> | undefined {
+		const project = this.#project;
+		if (!project || !this.accepts(action.kind) || !hasAreas(action)) return undefined;
+		const names = worksheetHandlers(action.kind);
+		const handled = project
+			.modules()
+			.some(({ name }) =>
+				project.procedures(name).some((item) => names.includes(item.name.toLowerCase())),
+			);
+		return handled ? this.#ask(action) : undefined;
+	}
+
+	async #ask(action: VbaWorksheetEvent): Promise<boolean> {
+		// One question at a time: impatient clicks do not pile up behind a slow handler.
+		if (this.#asking) return false;
+		this.#asking = true;
+		let proceed = false;
+		try {
+			const epoch = this.#epoch;
+			for (let wait = this.#before(epoch); wait; wait = this.#before(epoch)) await wait;
+			if (epoch !== this.#epoch || !this.accepts(action.kind)) return false;
+			await this.#execute(async () => {
+				let cancelled = false;
+				const result = await this.#runner.worksheetEvent(action, () => (cancelled = true));
+				proceed = !cancelled && (!result || result.ok);
+				return result;
+			});
+			return proceed && !this.#disposed && epoch === this.#epoch;
+		} finally {
+			this.#asking = false;
+		}
 	}
 
 	#drainSheetActions(): void {
@@ -971,6 +1032,7 @@ export class VbaDocumentSession {
 		const project = this.#runnable;
 		if (!project || !(within ? this.#canRun : this.#ability.canRun) || this.#disposed) return;
 		const revision = this.#revision;
+		const epoch = this.#epoch;
 		this.#busy = true;
 		this.#runs++;
 		let finish!: () => void;
@@ -1014,9 +1076,10 @@ export class VbaDocumentSession {
 			if (revision === this.#revision) this.#notifyError(error);
 		} finally {
 			this.#busy = false;
+			this.#syncDue();
 			finish();
 			this.refresh();
-			if (revision === this.#revision) {
+			if (epoch === this.#epoch) {
 				this.#drainSheetActions();
 				this.#drainFieldMacros();
 			} else this.#clearActions();

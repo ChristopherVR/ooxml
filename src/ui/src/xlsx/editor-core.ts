@@ -49,6 +49,7 @@ import type {
 import { attachCopyGate } from './copy-gate';
 import { createDialogRegistry, type DialogRegistry } from 'ooxml-core/xlsx/ui';
 import { DirtyState } from 'ooxml-core/xlsx/ui';
+import { CalculatedSheets } from './calculated-sheets';
 import { emit, emitEvent } from './events';
 import { DEFAULT_AUTHOR_NAME, DEFAULT_FILE_NAME } from './editor-attributes';
 import {
@@ -100,6 +101,9 @@ export interface ShellHooks {
 	toast(message: string, kind?: 'info' | 'warning' | 'error'): void;
 	relocalize(): void;
 }
+
+/** The undo labels of the edits that copy a sheet, for which Excel raises no NewSheet. */
+const SHEET_COPIES = ['Duplicate sheet', 'Copy sheet'];
 
 export class EditorCore {
 	readonly vba: ProductVba;
@@ -209,6 +213,9 @@ export class EditorCore {
 	/** The worksheet object on screen, to notice sheets inserted, moved or deleted around it. */
 	private shownSheet: Worksheet | undefined;
 	private moduleSheets: Worksheet[] = [];
+	readonly calculated = new CalculatedSheets();
+	/** A macro is changing the sheets, and goes on after it. */
+	#macroSheets = false;
 
 	/** Automatic or manual calculation: the workbook's own mode (`calcPr calcMode`). */
 	get calculation(): CalculationMode {
@@ -359,6 +366,12 @@ export class EditorCore {
 					!core.collab.wanted &&
 					core.vba.runAssignedMacro(name)
 				);
+			},
+			askMacros: (kind, areas) => {
+				const sheet = core.workbook?.sheets[core.activeSheet];
+				return sheet && canEditNow(core) && !core.collab.wanted
+					? core.vba.askWorksheet({ kind, sheet, areas })
+					: undefined;
 			},
 			linkedMacro: (macro) => linkedMacroRun(core, macro),
 			linkedMacrosAllowed: () => linkedMacrosAllowed(core),
@@ -521,6 +534,7 @@ export class EditorCore {
 		this.selectionSheet = undefined;
 		this.shownSheet = workbook?.sheets[this.activeSheet];
 		this.moduleSheets = workbook?.sheets.slice() ?? [];
+		this.calculated.mark(this.session);
 		const project = workbookVbaSource(workbook);
 		if (project) this.vba.document(project, true);
 		this.selection.set(initialSelection(this.activeSheet, workbook));
@@ -579,6 +593,7 @@ export class EditorCore {
 		}
 		if (change.settledCalculation) {
 			// The results of edits already counted: the host hears of them, the save state does not.
+			this.#raiseCalculate(true);
 			if (this.workbook) emit(this.host, 'workbook-change', { workbook: this.workbook });
 			this.notifyModel({ kind: 'calculation' });
 			return;
@@ -595,12 +610,23 @@ export class EditorCore {
 					(this.moduleSheets.length !== workbook.sheets.length ||
 						this.moduleSheets.some((sheet, i) => sheet !== workbook.sheets[i]))))
 		) {
+			const known = this.moduleSheets;
 			this.moduleSheets = workbook.sheets.slice();
-			this.vba.syncWorksheets();
+			this.vba.syncWorksheets(this.#macroSheets);
+			if (
+				(change.kind === 'sheets' || change.kind === 'batch') &&
+				!change.external &&
+				!SHEET_COPIES.includes(change.label)
+			)
+				for (const sheet of workbook.sheets)
+					if (!known.includes(sheet)) this.vba.worksheetEvent({ kind: 'NewSheet', sheet });
 		}
 		if (workbook) this.followShownSheet(workbook);
 		this.windows?.keepActiveSheet();
 		if (workbook && !change.external && !change.deferredCalculation) {
+			this.#raiseCalculate(
+				change.kind !== 'sheets' && (change.kind !== 'batch' || !!change.batchCells?.length),
+			);
 			if (change.kind === 'batch') {
 				for (const target of change.batchCells ?? []) {
 					const sheet = workbook.sheets[target.sheet];
@@ -616,6 +642,24 @@ export class EditorCore {
 		if (workbook) emit(this.host, 'workbook-change', { workbook });
 		this.notifyModel(change);
 		if (workbook) this.webfonts.refresh(workbook);
+	}
+
+	/** Excel computes before it raises Change. A macro's own edits raise theirs with its next line. */
+	#raiseCalculate(moved: boolean): void {
+		if (this.vba.accepts('Calculate')) {
+			for (const sheet of this.calculated.take(this.session, moved))
+				this.vba.worksheetEvent({ kind: 'Calculate', sheet });
+		} else if (!this.vba.busy) this.calculated.mark(this.session);
+	}
+
+	/** Runs a macro's edit of the sheets: its project takes them up once the macro has ended. */
+	macroSheets<T>(edit: () => T): T {
+		this.#macroSheets = true;
+		try {
+			return edit();
+		} finally {
+			this.#macroSheets = false;
+		}
 	}
 
 	/** Shows a version of the open file with `show`; the workbook then is unsaved as told. */

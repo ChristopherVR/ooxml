@@ -5,6 +5,7 @@ import { colsRange, rowsRange, type MenuEntry } from 'ooxml-core/xlsx/ui';
 import { openContextMenu } from '../context-menu/index';
 import { menuEntries } from '../context-menu/host-api';
 import type { GridView } from './grid-view';
+import { samePlace } from './grid-pointer';
 import { hostMenu } from '../customization';
 
 export type MenuKind = 'cell' | 'row' | 'col';
@@ -95,7 +96,17 @@ export function wireMenus(view: GridView, refocus: () => void): () => void {
 		const kind: MenuKind =
 			hit.area === 'row-header' ? 'row' : hit.area === 'col-header' ? 'col' : 'cell';
 		if (kind !== 'cell') selectHeader(view, kind, hit[kind]);
-		openGridMenu(view, kind, event.clientX, event.clientY, refocus);
+		const open = () => openGridMenu(view, kind, event.clientX, event.clientY, refocus);
+		// A click that a script made up never runs a macro.
+		const asked =
+			event.isTrusted && !target.closest('.xg-obj')
+				? view.ctx.askMacros?.('BeforeRightClick', view.ctx.selection.get().ranges)
+				: undefined;
+		if (!asked) return open();
+		const still = samePlace(view);
+		void asked.then((proceed) => {
+			if (proceed && still()) open();
+		});
 	};
 	view.view.addEventListener('contextmenu', onMenu);
 	return () => view.view.removeEventListener('contextmenu', onMenu);

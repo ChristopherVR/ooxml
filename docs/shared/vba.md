@@ -557,13 +557,57 @@ Numeric collection indexes start at one.
   underline reflect the first character. Font changes support undo and redo.
   In integrations, supply a `font` port on the shape to read and apply these edits.
 
+### Recorded macros in Excel
+
+The members Excel's macro recorder writes most live in `ooxml-core/vba/run/excel-edits`, which a host
+passes to `excelVbaHost` as `extras.edits` (`ooxml-ui/xlsx` does). A host that passes nothing keeps
+every other member, `SpecialCells` and `Find` included. The worksheet port's `edit()` hands the new
+ones the workbook's own `EditSession`, and every member runs the same command as the editor's ribbon.
+Each call is one undo step, follows sheet protection, and is refused with error 1004 in a read-only,
+shared or linked workbook.
+
+| Object                 | Members                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Range`                | `Copy`, `Cut`, `PasteSpecial`, `Insert`, `Delete`, `Clear`, `ClearComments`, `ClearNotes`, `ClearHyperlinks`, `Borders`, `BorderAround`, `HorizontalAlignment`, `VerticalAlignment`, `Orientation`, `IndentLevel`, `AddIndent`, `ShrinkToFit`, `ReadingOrder`, `Locked`, `FormulaHidden`, `Style` (write only), `ColumnWidth`, `RowHeight`, `Hidden`, `AutoFit`, `Sort`, `AutoFilter`, `FillDown`, `FillUp`, `FillLeft`, `FillRight`, `AutoFill`, `Replace`; `NumberFormat`, `WrapText`, `ClearContents`, `ClearFormats` and `MergeCells = False` on whole rows and columns |
+| `Font`                 | `ThemeColor`, `TintAndShade`, `ColorIndex`, `FontStyle`, `ThemeFont`, `Superscript`, `Subscript`; `OutlineFont` and `Shadow` only as False                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `Sheets`, `Worksheets` | `Add`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `Worksheet`            | `Copy`, `Move`, `Delete`, `Paste`, `Tab`, `Sort`, `AutoFilter`, `AutoFilterMode`, `FilterMode`, `ShowAllData`                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `Sort`, `SortFields`   | `SetRange`, `Header`, `MatchCase`, `Orientation`, `SortMethod`, `Apply`; `Add`, `Add2`, `Clear`, `Count`, `Item`                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `Application`          | `CutCopyMode`, `DisplayAlerts`, `ScreenUpdating`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+
+- **Limits.** One call formats, copies, sorts or fills up to 100,000 cells and sizes or hides up to
+  20,000 rows; more raises error 1004. A whole row or column counts only the used part of the sheet,
+  and takes a format as a whole instead of cell by cell. Reading alignment, fonts or borders of a
+  range keeps the limit of 4,096 cells.
+- **Copy and paste.** `Copy` and `Cut` without a destination remember the cells until the macro ends,
+  cells are inserted or deleted, or `CutCopyMode` is set to False. The system clipboard is neither
+  read nor written, so a macro cannot paste what you copied before it started. Unlike Excel, a paste
+  takes the cells as they are when it happens.
+- **Alerts.** `DisplayAlerts` and `ScreenUpdating` can be read and set, and last for the run. No
+  member asks a question here: deleting a sheet can be undone. Setting `DisplayAlerts` to False
+  answers none of the editor's own questions.
+- **Refused forms.** A form of a member that the editor does not carry out raises error 445 with its
+  name, such as "Range.AutoFill with Type 10 is not supported.": copying to a new workbook or between two
+  workbooks, inserting cut cells, transposing whole rows or columns, sorting by color, icon or
+  `OrderCustom`, filtering by icon or groups of dates, `AutoFill` types from `xlFillValues` on,
+  `AddIndent = True`,
+  `Replace` with formats, and `Sheets.Add` of anything but a worksheet. Wrong arguments raise 1004,
+  as in Excel.
+- **Differences.** `Replace` does not remember its options for the next call. `Range("A1:B2,B2:C3")`
+  joins overlapping areas. Cutting a whole column does not move its width. Adding or deleting a sheet
+  lets the macro go on, but the public variables of the project start over once it has ended.
+
+Border weights and line styles, widths, defaults and errors follow desktop Excel 16.0.20625, read
+through its documented object model.
+
 ### Worksheet events in Excel
 
 Bind document modules to the corresponding `documentObjects` from the Excel host.
 After a successful VBA value or formula write or `ClearContents`, the runner calls
 `Worksheet_Change(Target)` and then `Workbook_SheetChange(Sh, Target)` when present.
 A multi-area edit supplies a single range. Formatting and rejected edits produce no
-change notification. Set `Application.EnableEvents = False` before writing from a handler
+change notification. Insert, Delete, a paste, a fill and `Replace` raise one, and a sort or a filter
+none, as in Excel. Set `Application.EnableEvents = False` before writing from a handler
 that would otherwise call itself, then restore the previous setting on every exit path.
 After you enable macros, the spreadsheet editor also sends events for committed cell
 edits, range selection and sheet switches in an editable, unshared workbook.
@@ -573,6 +617,17 @@ that shift row, column or sheet addresses are excluded.
 Opening, replacing or disabling the workbook never grants consent. The editor queues
 up to 64 actions while handlers run. Remote changes, recalculation, formatting and
 undo or redo do not generate cell change events.
+
+`Worksheet_Calculate` and `Workbook_SheetCalculate(Sh)` run for each sheet with formulas that an edit
+computed: before `Change` when a value was entered, and after it when cells moved or were pasted.
+Formatting raises neither. `Workbook_NewSheet(Sh)` runs for a sheet that you or a macro insert, not
+for a copy.
+
+A double-click or right-click on cells runs `Worksheet_BeforeDoubleClick(Target, Cancel)` or
+`Worksheet_BeforeRightClick(Target, Cancel)` and then the workbook's `SheetBeforeDoubleClick` or
+`SheetBeforeRightClick`. `Cancel = True` in either keeps the editor from editing the cell or opening
+its menu, and so does a handler that fails. The editor waits only when the project has such a handler. Clicks made by a script on
+the page never run one, and neither does the keyboard's menu key.
 
 Changing the selection through a macro raises
 [`Worksheet_SelectionChange(Target)`](https://learn.microsoft.com/en-us/office/vba/api/excel.worksheet.selectionchange)
