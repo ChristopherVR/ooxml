@@ -1375,6 +1375,10 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Calculation
 
+- [x] **P2** XIRR searches the rate as Excel 16 does: a bracket grown from the guess, then halved
+      (`xlsx/formula/functions/xirr.ts`). Evidence: 1,412 searches recorded in Excel 16.0.20625
+      (`__fixtures__/excel-xirr-search.json`), `xirr-excel.test.ts`, which lists 13 differences.
+
 - [x] **P2** A slow recalculation after an edit no longer holds the page: past 100 ms the engine
       keeps the formulas it has not reached (`xlsx/formula/engine-resume.ts`), the editor computes
       them in short slices, repaints as values settle and shows `Calculating: n%` in the status
@@ -1512,6 +1516,10 @@ An item here works within the scope it describes. It is not a claim of Office pa
       are `#NUM!` in Excel; `EDATE(TAKE(A2#,2),1)` is `#VALUE!` in Excel (TAKE returns a reference).
 
 ### Editing and behaviour
+
+- [x] **P2** No Cell Icon holds back an icon rule below it, with or without Stop If True, as in a
+      PDF from Excel 16.0.20625 (`xlsx/layout/cf-evaluator.ts`). Evidence: `cf-stop.test.ts`,
+      `write/conditional.test.ts`.
 
 - [x] **P1** A button, picture, shape or chart runs its macro from a linked workbook. The click
       names the macro, file and link address; the file comes from the host or the user and has its
@@ -3017,6 +3025,20 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Editing and behaviour
 
+- [x] **P3** A paragraph dropped with its mark keeps its formatting and leaves the one after its old
+      place alone; inside a paragraph it splits it, as Word 16.0.20625 does
+      (`ui/src/docx/paragraph-drop.ts`). Evidence: `paragraph-drop.test.ts`.
+
+- [x] **P2** LISTNUM counts with a list template named by `w:name`, in any case, sharing the
+      counters of its lists; an unknown name counts as NumberDefault (`docx/list-number-fields.ts`).
+      Evidence: Word 16.0.20625; `list-number-fields.test.ts`.
+
+- [x] **P2** Bookmarks in text boxes inside text boxes and in groups are listed, found and removed.
+      A table-column bookmark (`w:colFirst`/`w:colLast`) selects the cells of the first row it
+      counts and those under them, and is deleted with its end marker. Evidence: Word 16.0.20625
+      with merged cells and `w:gridBefore`; `story-bookmark-anchors.test.ts`, `go-to.test.ts`,
+      `story-bookmarks.test.ts`.
+
 - [x] Word: Picture Format > Crop works on pictures in headers, footers, footnotes and endnotes, in
       Draft and in place on Print Layout pages, and its handles turn with a rotated or flipped
       picture, each drag following the picture's own sides (`src/ui/src/docx/picture-crop-mode.ts`,
@@ -3271,6 +3293,22 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `src/ui/src/docx/equation-schema.test.ts`.
 
 ### Layout and rendering
+
+- [x] **P2** Italic and bold letters of an equation stay in the math font when the run names another
+      font, as in a PDF from Word 16.0.20625. Evidence: `equation-text-font.test.ts`.
+
+- [x] **P2** An exact-height row aligns text between its largest top margin and the authored height,
+      and adds the bottom margin below (`docx/layout/table-layout.ts`). Evidence: Word 16.0.20625,
+      modes 14 and 15; `table-layout.test.ts`.
+
+- [x] **P2** Text fills a strip of 18 pt or more between wrapped pictures, and the strips beside
+      several floating tables and text frames (`docx/layout/wrap.ts`). Evidence: Word 16.0.20625;
+      `several-pictures-one-line.test.ts`.
+
+- [x] **P2** In Word 2013 layout a wrapping autofitted text box taller than a page moves with its
+      anchor to a new page once and is cut at the paper edge, tables included; Word continues
+      neither (`docx/layout/floats.ts`). Evidence: Word 16.0.20625, boxes of 40 to 120 lines, modes
+      14 and 15; `floats.test.ts`, `text-box-layout.test.ts`.
 
 - [x] Word: the editing view puts the extra space of multiple line spacing (above single) below the
       line, as Word and Print Layout do, by drawing the paragraph higher by the upper half; caret

@@ -464,20 +464,22 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       choice and a PivotTable's icon rules count). ActiveX controls never run and their properties
       and events are not read.
 
-- [ ] **P2** Icon rules (`conditional-extensions.ts`): the `x14` icon rules of a
-      PivotTable (`@pivot`) stay as read: the report names each by its priority, so they are not
-      listed or edited, and other people in a room do not see them. A copy of a PivotTable rule, or
-      one given another area, is a rule of the sheet. An earlier release in the room does not move
-      an `x14` rule that stays as read when the rules around it change. Two rules added to a sheet
-      at once have one priority until the rules are edited again, and a new rule cannot be undone
-      once a co-author added another one after it. Open: here No Cell Icon holds back an icon rule
-      below it, which is an assumption: it is not documented and needs a measurement in Excel; a
-      rule of the older sets that is in the extension for another reason (a threshold on another
-      sheet) is drawn, printed, sorted and filtered by, but stays as read too: it is not listed,
-      edited, cleared or seen by others in a room; an `.xlsb` file's rules of a PivotTable are not read; an earlier
-      release in a room shows the icons of the plain set and would save those. None of what is
-      written has been opened in Excel. In a room that an older release started, the list of rules
-      has none of the `x14` rules, and it replaces the one of a newcomer.
+- [ ] **P2** Icon rules (`conditional-extensions.ts`): the `x14` icon rules of a PivotTable
+      (`@pivot`) stay as read: the report names each by its priority, so they are not listed or
+      edited, and other people in a room do not see them. A copy of a PivotTable rule, or one given
+      another area, is a rule of the sheet. An earlier release in the room does not move an `x14`
+      rule that stays as read when the rules around it change. Two rules added to a sheet at once
+      have one priority until the rules are edited again, and a new rule cannot be undone once a
+      co-author added another one after it. Open: a rule of the older sets that is in the extension
+      for another reason (a threshold on another sheet) is drawn, printed, sorted and filtered by,
+      but stays as read too: it is not listed, edited, cleared or seen by others in a room; an
+      `.xlsb` file's rules of a PivotTable are not read; an earlier release in a room shows the
+      icons of the plain set and would save those. None of what is written has been opened in Excel.
+      In a room that an older release started, the list of rules has none of the `x14` rules, and it
+      replaces the one of a newcomer.
+- [ ] **P2** Stop If True on a colour scale, data bar or icon rule (plain or `x14`): Excel's PDF
+      stops the fill and bold of the rules below it, while `Range.DisplayFormat` reports that they
+      still apply. Here they still apply (`layout/cf-evaluator.ts`); the screen is not measured.
 
 - [ ] **P2** Insert cells and delete cells (a band). Allow Edit Ranges can split when crossed and
       now saves pieces in Excel 16.0's measured order (`xlsx/edit/shift-protected-ranges.test.ts`).
@@ -502,11 +504,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ### Calculation
 
-- [ ] **P2** XIRR's solver still ends differently from Excel's for 27 recorded cases, listed in
-      `xirr-excel.test.ts`: a guess on the other side of zero from the rate (Excel returns
-      `#NUM!`), a schedule with two rates (Excel finds neither), and some guesses far from the
-      rate (each side fails where the other converges). Excel's results look like a bracket grown
-      from the guess and halved, but the rule that grows it was not pinned down.
+- [ ] **P3** XIRR ends differently from Excel for 13 of 1,412 recorded searches, listed in
+      `xirr-excel.test.ts`: some losses searched from a guess of 1 or more (either sign) with
+      whole-year flows, a guess equal to a rate that solves the schedule, and one rate near 3E+22.
 
 - [ ] **P2** Engine limits Excel does not have: a formula's work budget makes MMULT of two
       arrays larger than about 1,400 by 1,400, MDETERM larger than about 1,500 by 1,500 and
@@ -676,9 +676,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       vertical alignment tie in the A4 freeform probe.
 
 - [ ] **P2** Fonts within equations: normal text (`m:nor`) uses its own `w:rFonts` or the inherited
-      paragraph font in the editing view (`omml-mathml-converters.ts`, `equation-schema.ts`),
-      Print Layout and PDF export (`docx/layout/equation-text-font.ts`); a font named on a
-      mathematical run is still not used, since what Word does with one is not measured.
+      paragraph font in the editing view (`omml-mathml-converters.ts`, `equation-schema.ts`), Print
+      Layout and PDF export (`docx/layout/equation-text-font.ts`); italic and bold letters of a
+      mathematical run stay in the math font whatever font it names, as in Word. Open: Word draws
+      the digits and the upright (`m:sty="p"`) letters of such a run in the named font, which is not
+      done here.
 
 - [ ] **P2** Match Word's page flow on the corrected A4 paper size in the fractional page
       settings fixtures. Three of the five still differ in page count.
@@ -891,9 +893,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       out and put in again as the mover had it. A paragraph dragged within a table cell can still
       get letters of another when two people do this at once.
 
-- [ ] **P3** A paragraph dragged together with its paragraph mark may give the paragraph it is dropped
-      at the formatting of the one after its old place. This is read from the code of the editor's
-      drop, not confirmed in a browser or compared with Word.
+- [ ] **P3** A paragraph dropped inside another one with its mark splits it as in Word, but the
+      first half keeps its own formatting where Word gives it the dropped mark's, and after part of
+      a paragraph is moved with its mark the merged source keeps the first paragraph's formatting.
 
 - [ ] **P2** Lists in a shared document (a Yjs room, `docx/shared-lists/`). Open: in an
       authority-step session definitions are not shared; a picture bullet arrives as its character;
@@ -968,14 +970,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       bookmarks do (`docx/story-bookmark-anchors.test.ts`,
       `src/ui/src/docx/story-bookmark-anchors.test.ts`); where a paragraph's anchors cannot be
       trusted its markers still move by comparing the text. In Print Layout, going to a bookmark
-      outside the body switches to Draft, as Find does. Open: a bookmark in a text box inside a text
-      box or a group is not listed, one in a text box of a header or note selects the box, and a
-      plain text box, edited by its dialog, takes none. Also open: a cut bookmark comes back only
-      when the same text is pasted in this editor (not from another window or application), and a
-      table-column bookmark (`w:colFirst`/`w:colLast`) keeps its markers but is not modelled as a
-      column range (Go To selects from its first cell). In a shared document, undoing an edit that
-      itself moved a paragraph's bookmarks restores the list they had, without a bookmark that a
-      co-author has since added to that paragraph.
+      outside the body switches to Draft, as Find does. Going to a bookmark in a text box inside a
+      text box or a group selects the drawing that holds it. Open: one in a text box of a header or
+      note selects the box, and a plain text box, edited by its dialog, takes none. Also open: a cut
+      bookmark comes back only when the same text is pasted in this editor (not from another window
+      or application), and a deleted table-column bookmark whose start is between rows, which Word
+      does not write, comes back on save. In a shared document, undoing an edit that itself moved a
+      paragraph's bookmarks restores the list they had, without a bookmark that a co-author has
+      since added to that paragraph.
 
 - [ ] **P2** Find and Replace search the main document, headers and footers (with their text
       boxes), footnotes and endnotes (with theirs), comments and body text boxes in turn; a match in
@@ -1186,17 +1188,20 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       table-cell compatibility settings.
 
 - [ ] **P2** Computed-field leftovers: built-in DOCPROPERTY dates without `\@` and statistics keep
-      their saved result. Updating a custom date without a picture writes the local date as
+      their saved result (on an update Word 16.0.20625 counts pages and words again rather than
+      reading `app.xml`, and writes such dates as the Windows regional short date and time in every
+      field language). Updating a custom date without a picture writes the local date as
       `yyyy-MM-dd`; it keeps the saved result until Update Field (Word 16,
-      `docx/doc-property-field.test.ts`). A numeric DOCPROPERTY's `\#` picture is drawn when an update formats number
-      pictures (`docx/doc-property-number-picture.test.ts`); AUTONUM, AUTONUMLGL and AUTONUMOUT count the main document only and
-      show Word's bold "Main Document Only." in headers, footers, footnotes and text boxes in Print
-      Layout and PDF (`docx/layout/story-auto-number-fields.test.ts`, Word 16.0.20625); LISTNUM
-      counts a page's header and footer together, all text boxes of a story together (`3)F-a`,
-      `2)B2-a`), the footnotes as one story and the endnotes as one story, as Word does; LISTNUM resolves
-      only NumberDefault, OutlineDefault and LegalDefault by name (a list template's own name keeps
-      the saved result); DOCPROPERTY shows the current value
-      where Word keeps the stale result until F9.
+      `docx/doc-property-field.test.ts`). A numeric DOCPROPERTY's `\#` picture is drawn when an
+      update formats number pictures (`docx/doc-property-number-picture.test.ts`); AUTONUM,
+      AUTONUMLGL and AUTONUMOUT count the main document only and show Word's bold "Main Document
+      Only." in headers, footers, footnotes and text boxes in Print Layout and PDF
+      (`docx/layout/story-auto-number-fields.test.ts`, Word 16.0.20625); LISTNUM counts a page's
+      header and footer together, all text boxes of a story together (`3)F-a`, `2)B2-a`), the
+      footnotes as one story and the endnotes as one story, as Word does; LISTNUM leftovers: in an
+      empty numbered paragraph that starts with a LISTNUM Word counts at level 2, several lists
+      named in one paragraph each keep their own depth, and a level the list does not define shows
+      nothing; DOCPROPERTY shows the current value where Word keeps the stale result until F9.
 
 - [ ] **P1** Right-to-left text: paragraph direction is applied and runs are reordered by the
       bidirectional algorithm in Print Layout and the PDF export, `w:dir` and `w:bdo` embeddings and
@@ -1213,9 +1218,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       or brackets; Acrobat is untested); and the Word UI has no right-to-left locale or mirrored
       chrome.
 
-- [ ] **P2** Several pictures with both-sides wrapping on one line (`layout/wrap.ts`): the least
-      width of a strip between two pictures is not measured in Word, and a line beside two floating
-      tables or text frames still takes the larger side of each.
+- [ ] **P2** A line beside a single picture whose only free side is 18 to 36 pt wide moves below the
+      picture here (`MIN_SIDE_WIDTH_PX`, `layout/wrap.ts`); Word 16 fills that side from 18 pt.
 
 - [ ] **P1** Table AutoFit (`layout/table-autofit.ts`) sizes columns from content, preferred cell
       and table widths and merged cells, matching Word 16's saved grids in
@@ -1234,9 +1238,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       does not say whether Word turns the nested table or picture itself, nor how such a cell sizes
       its row, so each needs a measurement in Word. The table border raster in
       `tdf127118.docx` still differs from Word.
-
-- [ ] **P2** An exact-height row can centre its text higher in Word when the text and bottom
-      padding fit the authored height but the combined top and bottom padding do not.
 
 - [ ] **P2** Match Word's text flow in the corpus documents with fractional page settings.
 
@@ -1299,8 +1300,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       orientation. Native A5 and A6 controls use a different scale from the same page sizes with
       the landscape flag. Small glyph position differences remain in `tdf106174`.
 
-- [ ] **P2** Tables in autofitted wrapping text boxes move with the anchor when they fit on a
-      fresh page (#622). Tables in a text box taller than a full page still have no continuation.
+- [ ] **P3** In compatibility mode 14 Word shifts a text box taller than the page up and cuts it at
+      the bottom of the paper; whether the shift here matches is not measured.
 
 - [ ] **P2** Save as PDF still draws the path-following warps of a text box (arch, circle, button)
       and the ring warps as straight lines, with a note; Word 16 also grows a warped `spAutoFit`
