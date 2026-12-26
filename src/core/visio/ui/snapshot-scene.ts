@@ -335,6 +335,8 @@ export function copySnapshotScene(model: VisioDocument): VisioDocument {
 					'alternativeText',
 					'kind',
 					'groupDisplayMode',
+					'flipX',
+					'flipY',
 					'width',
 					'height',
 					'hidden',

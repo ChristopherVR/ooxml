@@ -442,6 +442,9 @@ export interface VisioShape {
 	 * Optional for older/manually constructed scenes; never infer a pin from a bounds center.
 	 */
 	rotation?: { pinX: number; pinY: number; angle: number };
+	/** Saved flips. `transform` includes them; the letters of the text are not mirrored by them. */
+	flipX?: boolean;
+	flipY?: boolean;
 	geometry: VisioGeometry[];
 	style: VisioStyle;
 	text: VisioText;

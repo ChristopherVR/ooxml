@@ -1,0 +1,14 @@
+{
+	"plain": { "x": 0.225, "y": 0.325, "angle": 0 },
+	"flip X": { "x": 1.975, "y": 0.325, "angle": 0 },
+	"flip Y": { "x": 3.225, "y": 0.575, "angle": 0 },
+	"flip both": { "x": 4.975, "y": 0.575, "angle": 0 },
+	"plain turned": { "x": 0.241, "y": 1.6, "angle": 35 },
+	"flip X turned": { "x": 1.944, "y": 1.262, "angle": -5 },
+	"flip Y turned": { "x": 3.267, "y": 1.568, "angle": -5 },
+	"flip both turned": { "x": 5.047, "y": 1.777, "angle": 35 },
+	"in flipped X": { "x": 0.355, "y": 2.315, "angle": 0 },
+	"flip X in flipped X": { "x": 1.755, "y": 2.315, "angle": 0 },
+	"flip Y in flipped X": { "x": 3.355, "y": 2.415, "angle": 0 },
+	"in turned flipped Y": { "x": 4.883, "y": 2.346, "angle": -17 }
+}

@@ -30,16 +30,20 @@ export function shapeTransformDetails(
 	const pinX = number(cells, 'PinX', width / 2, report),
 		pinY = number(cells, 'PinY', height / 2, report);
 	const angle = number(cells, 'Angle', 0, report);
+	const flipX = number(cells, 'FlipX', 0, report) !== 0,
+		flipY = number(cells, 'FlipY', 0, report) !== 0;
 	return {
 		rotation: { pinX, pinY, angle },
+		...(flipX && { flipX }),
+		...(flipY && { flipY }),
 		transform: transform(
 			pinX,
 			pinY,
 			number(cells, 'LocPinX', width / 2, report),
 			number(cells, 'LocPinY', height / 2, report),
 			angle,
-			number(cells, 'FlipX', 0, report) !== 0,
-			number(cells, 'FlipY', 0, report) !== 0,
+			flipX,
+			flipY,
 		),
 	};
 }

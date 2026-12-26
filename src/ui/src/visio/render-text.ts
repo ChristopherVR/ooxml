@@ -121,17 +121,27 @@ function appendBackground(
 	rectangle.setAttribute('fill-opacity', String(text.backgroundOpacity ?? 1));
 	group.append(rectangle);
 }
+/** The flips of a shape and all groups around it. */
+export interface TextFlip {
+	x: boolean;
+	y: boolean;
+}
+export const NO_FLIP: TextFlip = { x: false, y: false };
 
 /** Browser-font layout is approximate until compared with the licensed Visio reference corpus. */
 export function renderText(
 	text: VisioText,
 	warnings: Set<string>,
 	budget: TextLayoutBudget = createTextLayoutBudget(),
+	flip: TextFlip = NO_FLIP,
 ): SVGGElement {
 	const group = svgElement('g');
+	// The text block moves with a flipped shape, its letters do not: they are flipped back about its middle.
+	const across = flip.x ? `${text.width}` : '0',
+		down = flip.y ? '0' : `${text.height}`;
 	group.setAttribute(
 		'transform',
-		`${matrix(text.transform)} translate(0 ${text.height}) scale(1 -1)`,
+		`${matrix(text.transform)} translate(${across} ${down}) scale(${flip.x ? -1 : 1} ${flip.y ? 1 : -1})`,
 	);
 	const behind = svgElement('g');
 	// Hidden and left out wherever `text` is (`task-pane.css`, `shapes-document.ts`).
