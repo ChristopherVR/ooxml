@@ -351,7 +351,13 @@ export function createPageLayoutView(
 			const { active: at } = ctx.selection.get();
 			const still = ctx.workbook()?.sheets[sheetIndex()] === sheet;
 			if (!proceed || !active || !still || at.row !== row || at.col !== col) return;
-			if (!editor.editing && !ctx.readOnly()) begin();
+			if (editor.editing || ctx.readOnly()) return;
+			// What the handler changed is drawn first: drawing the pages removes an open edit.
+			if (frame) {
+				(doc.defaultView ?? window).cancelAnimationFrame(frame);
+				render();
+			}
+			begin();
 		});
 	});
 	root.addEventListener('scroll', () => fillVisible(), { passive: true });

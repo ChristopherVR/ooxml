@@ -78,3 +78,58 @@ for (const framework of FRAMEWORKS)
 		await expect.poll(output).toEqual(['$A$4:After', '$A$5', 'Sheet1$A$4']);
 		expect(errors).toEqual([]);
 	});
+
+test('a double-click in the page layout view asks its handler and then edits', async ({ page }) => {
+	const bytes = await readFile(
+		new URL('../../src/core/vba/__fixtures__/vba-excel.xlsm', import.meta.url),
+	);
+	const read = await readVbaProject(bytes);
+	if (read.status !== 'ok') throw new Error('Expected Excel project');
+	read.project.setModuleCode('Module1', 'Option Explicit');
+	read.project.setModuleCode(
+		'Sheet1',
+		`Private Sub Worksheet_BeforeDoubleClick(ByVal Target As Range, Cancel As Boolean)
+Range("H1").Value = Range("H1").Value & Target.Row & ";"
+Cancel = Target.Row = 4
+End Sub`,
+	);
+	await openLanding(page);
+	await (
+		await landingFileInput(page)
+	).setInputFiles({
+		name: 'Clicks.xlsm',
+		mimeType: 'application/vnd.ms-excel.sheet.macroEnabled.12',
+		buffer: Buffer.from((await saveVbaProject(bytes, read.project)).bytes),
+	});
+	await expect(grid(page)).toBeVisible();
+	await editor(page)
+		.locator('office-ui-vba-trust-bar')
+		.getByRole('button', { name: 'Enable Content' })
+		.click();
+	const tab = editor(page).locator('#tab-view');
+	await tab.click();
+	await editor(page).getByRole('button', { name: 'Page Layout' }).first().click();
+	const heading = (row: number) =>
+		editor(page).locator('.xpl-rowhdr').getByText(String(row), { exact: true }).first();
+	const log = () =>
+		editor(page).evaluate((node) => {
+			const { workbook } = node as unknown as {
+				workbook: { sheets: { rows: Map<number, Map<number, { value: unknown }>> }[] };
+			};
+			return workbook.sheets[0]!.rows.get(0)?.get(7)?.value ?? null;
+		});
+	const box = editor(page).locator('.xpl-edit');
+	let seen = '';
+	// The handler's own edit draws the pages again, which must not close the box.
+	for (const row of [3, 4, 5]) {
+		const at = (await heading(row).boundingBox())!;
+		await page.mouse.dblclick(at.x + at.width + 30, at.y + at.height / 2);
+		seen += `${row};`;
+		await expect.poll(log).toBe(seen);
+		if (row === 4) await expect(box).toHaveCount(0);
+		else {
+			await expect(box).toBeFocused();
+			await page.keyboard.press('Escape');
+		}
+	}
+});
