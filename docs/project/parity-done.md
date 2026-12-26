@@ -8,6 +8,42 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ## Shared layer and every product
 
+- [x] **P2** Excel Allow Edit Ranges (`protectedRanges`) split ordering on vertical and horizontal
+      Insert/Delete Cells band shifts now matches Excel 16.0.20625's exact saved piece order
+      (`splitProtectedRangeInBand` in `src/core/xlsx/edit/shift-preserved.ts`). Evidence:
+      `src/core/xlsx/edit/shift-protected-ranges.test.ts` (7 COM-measured cases).
+
+- [x] **P3** Excel Insert Hyperlink ("Type the cell reference") now displays and accepts R1C1 cell
+      references when the workbook uses `refMode: 'R1C1'`, storing canonical A1 locations. Evidence:
+      `src/ui/src/xlsx/dialogs/hyperlink.ts`, `src/ui/src/xlsx/dialogs/hyperlink.test.ts`.
+
+- [x] **P2** PowerPoint Slide Show > Show Media Controls is now wired into `SLIDE_SHOW_OPTIONS`
+      across all five bindings (`src/ui/src/pptx/render/ribbon-slide-show-options.ts`), reading and
+      writing `p14:showMediaCtrls` (`showMediaControls`). Evidence:
+      `src/ui/src/pptx/render/ribbon-slide-show-options.test.ts`,
+      `src/core/pptx/__tests__/integration/show-media-controls.test.ts`.
+
+- [x] **P3** PowerPoint Table Design > Effects now offers Inner Shadow (`a:innerShdw`) and
+      Perspective Shadow presets alongside Outer Shadow, and `tableEffectsCss` renders inner, outer,
+      and perspective shadows on the table frame. Evidence:
+      `src/ui/src/pptx/render/ribbon-galleries/table-effects-gallery.ts`,
+      `src/ui/src/pptx/render/table-style-shadow.ts`,
+      `src/ui/src/pptx/render/ribbon-galleries/table-effects-gallery.test.ts`.
+
+- [x] **P3** PowerPoint box-level `textStyle` edits now apply to uniform runs even when some of
+      those runs were previously formatted by hand (`uniform-segment-overrides.ts`). Evidence:
+      `src/core/pptx/core/core/runtime/PptxHandlerRuntimeSaveParagraphHelpers.test.ts`.
+
+- [x] **P3** PowerPoint whole-diagram `p:bldDgm` (`diagramBuild` in `reconcileBuildList`), theme
+      `a:extraClrSchemeLst` (`updateExtraColorScheme`), and layout `a:themeOverride`
+      (`updateLayoutThemeOverride`) are now editable and round-trip cleanly on save. Evidence:
+      `src/core/pptx/core/services/animation-timing-build-surgical.test.ts`,
+      `src/core/pptx/__tests__/integration/theme-extra-clr-scheme-and-override.test.ts`.
+
+- [x] **P3** PowerPoint Convert to SmartArt (`smartart-builtin-layouts/text-runs.ts`) was verified
+      against PowerPoint 16.0.20625 COM on 2026-12-26: `ConvertTextToSmartArt` drops font family,
+      font size, text box fill, and text box outline while keeping run emphasis (`b="1"`).
+
 - [x] **P1** Visio grouping now supports grouping a connector glued to a shape outside the group,
       preserving both connects, re-routing when either the outer shape or the group moves, and
       ungrouping cleanly (`src/core/visio/edit-instance-group.ts`, `edit-group-connector.ts`,

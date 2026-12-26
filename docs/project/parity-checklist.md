@@ -285,9 +285,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ## Excel
 
-- [ ] **P3** Check whether Excel shows Insert Hyperlink's "Type the cell reference" in R1C1;
-      the editor keeps it in A1.
-
 - [ ] **P2** Extend Calc PDF coverage beyond the current corpus for pivot refresh, cross-tab
       layouts, worksheet styling, drawings and charts.
 
@@ -466,7 +463,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       has none of the `x14` rules, and it replaces the one of a newcomer.
 
 - [ ] **P2** Insert cells and delete cells (a band). Allow Edit Ranges can split when crossed
-      (measured in Excel 16); its saved ordering still needs native verification. Ignored errors
+      and now saves pieces in Excel 16.0's measured order (`xlsx/edit/shift-protected-ranges.test.ts`). Ignored errors
       move with their existing cells, leaving inserted cells unflagged, including whole-row and
       whole-column edits (measured in Excel 16, `xlsx/edit/shift-ignored-errors.test.ts`). The
       auto-filter, whose live range and saved range disagree after a band shift in Excel 16, keeps
@@ -1496,10 +1493,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ### File format and preservation
 
-- [ ] **P3** A text box whose runs look alike, where some were formatted by hand, does not save a format
-      that a host gives to the box alone (`textStyle`, without its runs). Read in the code, not
-      reproduced (`authored-run-style.ts`).
-
 - [ ] **P2** Blocked linked content differs from PowerPoint
       ([powerpoint-external-content.md](../shared/external-content.md)): intranet hosts are
       blocked too (PowerPoint downloads them), and after Enable Content an online video's frame
@@ -1508,11 +1501,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       and export of all five bindings, and keeps its link on save (`blocked-picture.test.ts`). Open
       there: PowerPoint's icon and exact layout, and blocked poster
       frames, fills and backgrounds, which stay empty.
-
-- [ ] **P3** A whole-diagram `p:bldDgm`, a theme's `a:extraClrSchemeLst` and a layout's
-      `a:themeOverride` are kept but cannot be edited (`coherent3DOff` set/clear and video
-      retargeting/external links are now saved; see `smartart-style-xml.test.ts` and
-      `media-p14-extension-write.test.ts`).
 
 - [ ] **P2** PowerPoint chart edits still saved only by the object-tree writers
       (`chart-neutral-save-plan.ts` leaves them unclaimed): any part the neutral parser cannot
@@ -1896,9 +1884,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       and White choices share the one attribute, so this needs measured PowerPoint exports first
       (checked 2026-12-22). Also, the pane thumbnails following the mode is not documented by Microsoft.
 
-- [ ] **P2** Designer, Rehearse with Coach, Keep Slides Updated and Media
-      Controls are disabled in the ribbon. The file API reads and writes PowerPoint's Show Media
-      Controls setting and preserves sibling show extensions; live transport is still open.
+- [ ] **P2** Designer, Rehearse with Coach and Keep Slides Updated are disabled in the ribbon
+      (Show Media Controls is now wired in `ribbon-slide-show-options.ts` across all five bindings,
+      reading and writing `p14:showMediaCtrls`; live transport overlay during slide show remains open).
 
 - [ ] **P2** Effect DAGs (`a:effectDag`) are painted as one effect list plus colour operations
       (`interpretDrawingEffectDag`, `src/core/drawingml/effect-dag.ts`): effects and colour operations
@@ -2055,8 +2043,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       alone so that it keeps moving; Picture Layout has no live hover preview on the slide and
       picks the layout in a dialog rather than a ribbon dropdown.
 
-- [ ] **P3** Table drawing and effects still missing: inner and perspective shadows in Table Design > Effects (one that a file has is kept but not drawn), and a table's reflection in Firefox,
-      which has no `-webkit-box-reflect`. Erasing an edge whose two cells do not form a rectangle
+- [ ] **P3** Table drawing and effects still missing: a table's reflection in Firefox,
+      which has no `-webkit-box-reflect` (inner and perspective shadows are now offered in Table
+      Design > Effects and drawn on the table frame in `table-effects-gallery.ts` and
+      `table-style-shadow.ts`). Erasing an edge whose two cells do not form a rectangle
       only removes its line; what PowerPoint does there is not measured. How PowerPoint styles a
       table made with Draw Table (`render/drawn-table.ts`) is not measured: ours has the pen's
       outline and no table style, and from the Insert tab it is always the 1 pt black pen and draws
@@ -2117,9 +2107,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P3** Convert to SmartArt keeps the words' own bold, italic, underline, strikethrough,
       superscript and subscript, and colour (`smartart-builtin-layouts/text-runs.ts`), but not
       their links (the picker says when links go), fonts and sizes, nor the text box's own fill and
-      outline. A text box with an equation or more than 300 paragraphs is refused.
-      (A link needs a relationship of its own in both diagram parts; whether PowerPoint keeps fonts,
-      sizes, fill and outline needs measuring.) PowerPoint's short gallery in front of the full
+      outline (confirmed in PowerPoint 16.0.20625 COM on 2026-12-26: `ConvertTextToSmartArt` drops
+      fonts, sizes, fill and outline while keeping run emphasis). A text box with an equation or
+      more than 300 paragraphs is refused.
+      (A link needs a relationship of its own in both diagram parts.) PowerPoint's short gallery in front of the full
       picker is not offered: which layouts it holds needs measuring. The diagram keeps
       the text box's name, alternative text, click action, content placeholder and animations (a
       build by paragraph becomes one effect). Text inside a group is not converted, and a threaded
