@@ -1,4 +1,5 @@
-import { type CalculationStop, createCalcEngine } from './deps';
+import { createCalcEngine } from '../formula/engine';
+import type { CalculationStop } from './deps';
 import type { CalcExternalProviders } from '../formula/providers';
 import type { Workbook } from '../model';
 import type { EditContext } from './context';

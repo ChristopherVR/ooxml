@@ -15,7 +15,6 @@ import { readFilteredRows } from '../filter-rows';
 import { prepareWorkbookFormulas } from '../formula/prepare-filterxml';
 import type { Workbook, Worksheet } from '../model';
 import { createWorksheet } from '../workbook';
-import { readPivotTables } from '../pivot/read';
 import { readSlicers, settleSlicers } from '../slicer/read';
 import { parsePersons } from './comments';
 import {
@@ -50,6 +49,15 @@ export interface LoadXlsxOptions {
 	 */
 	limits?: XlsxLoadLimits;
 }
+
+const hasPivotTables = (sheets: readonly Worksheet[], source: SourceIndex): boolean =>
+	sheets.some(
+		({ partName }) =>
+			partName &&
+			[...source.rels(partName).values()].some(
+				({ type }) => type === RELATIONSHIP_TYPES.pivotTable,
+			),
+	);
 
 /**
  * Reads an `.xlsx`, `.xlsm`, `.xltx`, `.xltm` or `.xlam` package into the workbook model. Parts the model does not
@@ -234,7 +242,12 @@ export async function loadXlsx(
 	liftPrintAreas(workbook);
 	readFilteredRows(workbook);
 	const slicerRefs = readSlicers(workbook, source);
-	const preservedCaches = await readPivotTables(workbook, source, warn, slicerRefs);
+	// Few workbooks have a report or a slicer, so what reads and checks reports loads for those only.
+	let preservedCaches: ReadonlySet<string> = new Set();
+	if (workbook.slicers || hasPivotTables(sheets, source)) {
+		const { readPivotTables } = await import('../pivot/read');
+		preservedCaches = await readPivotTables(workbook, source, warn, slicerRefs);
+	}
 	settleSlicers(workbook, warn, preservedCaches);
 	const prepared = prepareWorkbookFormulas(workbook);
 	if (prepared) await prepared;

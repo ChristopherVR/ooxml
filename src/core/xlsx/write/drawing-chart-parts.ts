@@ -16,7 +16,7 @@ import { CONTENT_TYPES } from '../read/package';
 import { chartXml } from './chart';
 import { writeChartColorStyle } from './chart-colors';
 import { writeCopiedChartPart } from './chart-copy';
-import { relativeTarget } from './drawing';
+import { relativePartTarget as relativeTarget } from '../../opc/clone-part-graph';
 import type { PackageWriter } from './package-writer';
 
 export { writeInsertedChartEx } from './chart-ex';

@@ -1,7 +1,7 @@
 // A minimal EditContext for testing command modules outside a full session.
 import type { Workbook } from '../model';
 import type { EditContext } from './context';
-import { createCalcEngine } from './deps';
+import { createCalcEngine } from '../formula/engine';
 import { captureScope, type HistoryEntry, restoreSnapshot } from './history';
 import type { WorkbookChangeKind } from './types';
 
