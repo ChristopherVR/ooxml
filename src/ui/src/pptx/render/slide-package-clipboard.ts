@@ -1,4 +1,11 @@
-import type { PptxData, PptxElement, PptxHandler as Handler, PptxSlide } from 'ooxml-core/pptx';
+import type {
+	ParsedTableStyleMap,
+	PptxData,
+	PptxElement,
+	PptxEmbeddedFont,
+	PptxHandler as Handler,
+	PptxSlide,
+} from 'ooxml-core/pptx';
 import {
 	PptxHandler,
 	createSlideClipboardPackage,
@@ -23,11 +30,15 @@ import { mergeRoomSlideImport } from './slide-package-room-import';
 import type { ReuseSlidesOptions } from './ribbon-insert-state';
 import { readSlidePackage, writeSystemPreview } from './slide-package-transport';
 import { presentationClipboardPreview } from 'ooxml-core/pptx/ui';
+import type { CompatibilityWarningToast } from './compatibility-warning-toasts';
+import { fontsLeftOutToast, IMPORT_NOT_SHARED_TOAST } from './slide-import-notice';
+import type { TableStyleSaveOptions } from './table-style-map-edits';
 import { buildSaveSlides, partitionTemplateElements } from './template-editing';
 import {
 	collectMediaElements,
 	resolveMediaElementSource,
 	resolveTableCellImageUrls,
+	resolveTableStyleImageUrls,
 	resolveTextFillBlipUrls,
 } from '../loader';
 
@@ -37,6 +48,8 @@ export interface SlidePackageClipboardSnapshot {
 	templateElementsBySlideId: Readonly<Record<string, readonly PptxElement[]>>;
 	allowExternalImages?: boolean;
 	editable?: boolean;
+	/** The table styles as they are now: edits of them are part of what is copied and pasted into. */
+	tableStyles?: TableStyleSaveOptions;
 }
 export interface SlidePackageClipboardPaste {
 	handler: Handler;
@@ -46,6 +59,10 @@ export interface SlidePackageClipboardPaste {
 	mediaUrls: Map<string, string>;
 	insertAt: number;
 	count: number;
+	/** The table styles to show and save from now on; absent when the slides brought none. */
+	tableStyles?: { tableStyleMap: ParsedTableStyleMap; tableStylesToDelete: string[] };
+	/** The embedded fonts from now on; absent when the slides brought none. */
+	embeddedFonts?: PptxEmbeddedFont[];
 }
 export interface SlidePackageClipboardHost {
 	getSnapshot(): SlidePackageClipboardSnapshot | null;
@@ -58,6 +75,8 @@ export interface SlidePackageClipboardHost {
 	renderSlidePng?(index: number): Promise<Blob | null>;
 	/** Adopt the handler/model through the binding's single history transaction. */
 	commit(result: SlidePackageClipboardPaste): void;
+	/** Tell the user what of the slides could not be copied or pasted. */
+	notify?(toast: CompatibilityWarningToast): void;
 }
 
 /** Browser transport and resource ownership; all package operations remain in core. */
@@ -136,7 +155,10 @@ export function createSlidePackageClipboard(initialHost: SlidePackageClipboardHo
 				buildSaveSlides(roomSlides ?? before.slides, before.templateElementsBySlideId).map(
 					cloneSlide,
 				),
-				{ keepUnusedPictures: true },
+				{
+					keepUnusedPictures: true,
+					...before.tableStyles,
+				},
 				recoverySnapshotIntent(),
 			);
 			if (
@@ -184,6 +206,11 @@ export function createSlidePackageClipboard(initialHost: SlidePackageClipboardHo
 					if (resolved.isBlobUrl) urls.push(resolved.url);
 				} else element.mediaMissing = true;
 			}
+			const styles =
+				imported.added.tableStyles &&
+				(await resolveTableStyleImageUrls(data.tableStyleMap, (path) =>
+					handler!.getImageData(path),
+				));
 			assertCurrent();
 			const at = Math.min(Math.max(0, insertAt), (roomSlides ?? before.slides).length);
 			const partition = partitionTemplateElements(
@@ -214,10 +241,28 @@ export function createSlidePackageClipboard(initialHost: SlidePackageClipboardHo
 				mediaUrls: nextMediaUrls,
 				insertAt: at,
 				count: imported.slidePaths.length,
+				...(styles && {
+					tableStyles: {
+						// Those of the deck stay as they are, with the pictures that they show.
+						tableStyleMap: { ...styles, ...before.tableStyles?.tableStyles },
+						tableStylesToDelete: (before.tableStyles?.tableStylesToDelete ?? []).filter(
+							(id) => !(id in styles),
+						),
+					},
+				}),
+				...(imported.added.fonts && { embeddedFonts: data.embeddedFonts ?? [] }),
 			});
 			retiredHandlers.add(before.handler);
 			for (const url of urls) mediaUrls.add(url);
 			committed = true;
+			const { leftOut, added } = imported;
+			for (const toast of [
+				fontsLeftOutToast(leftOut),
+				doc && destinationSlides && (added.tableStyles || added.fonts)
+					? IMPORT_NOT_SHARED_TOAST
+					: undefined,
+			])
+				if (toast) host.notify?.(toast);
 		} finally {
 			unobserveRoom?.();
 			pending = false;
@@ -244,8 +289,13 @@ export function createSlidePackageClipboard(initialHost: SlidePackageClipboardHo
 			pending = true;
 			try {
 				const text = before.handler
-					.save(slides)
-					.then((bytes) => createSlideClipboardPackage(bytes, indexes))
+					.save(slides, before.tableStyles)
+					.then((bytes) =>
+						createSlideClipboardPackage(bytes, indexes, (leftOut) => {
+							const toast = fontsLeftOutToast(leftOut);
+							if (toast) host.notify?.(toast);
+						}),
+					)
 					.then(serializeSlidePackageClipboard);
 				const preview = indexes
 					.map((index) => presentationClipboardPreview(slides[index]?.elements ?? []))

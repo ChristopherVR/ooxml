@@ -43,6 +43,7 @@ import type {
 	ProgressiveOpening,
 	PartialLoadState,
 	ProgressiveRewrite,
+	SlidePackageClipboardPaste,
 	SlideSizeEmu,
 } from 'ooxml-ui/pptx';
 import type {
@@ -901,6 +902,23 @@ export class LoadContentService {
 		this.notesMaster.set(data.notesMaster);
 		this.handoutMaster.set(data.handoutMaster);
 		this.parsedData.set(data);
+	}
+
+	/** Show and save what slides of another deck added to the whole of this one. */
+	adoptImportedParts({
+		data,
+		tableStyles,
+		embeddedFonts,
+	}: Pick<SlidePackageClipboardPaste, 'data' | 'tableStyles' | 'embeddedFonts'>): void {
+		this.modernCommentAuthors.set(data.modernCommentAuthors ?? []);
+		if (tableStyles) {
+			this.tableStyleMap.set(tableStyles.tableStyleMap);
+			this.tableStylesToDelete.set(tableStyles.tableStylesToDelete);
+		}
+		if (embeddedFonts) {
+			this.embeddedFonts.set(embeddedFonts);
+			this.embedFonts.set(this.fontEmbedding().initialEnabled);
+		}
 	}
 
 	private readonly adoptedVersions = signal(0);

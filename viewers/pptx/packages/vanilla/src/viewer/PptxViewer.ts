@@ -17,6 +17,8 @@ import {
 	clearAutosaveSnapshots,
 	clearClosedAutosaveSnapshot,
 	createSlidePackageClipboard,
+	tableStyleSaveOptions,
+	type CompatibilityWarningToast,
 	DEFAULT_VIEWER_OPTIONS,
 	deleteAutosaveSnapshot,
 	describeFontEmbedding,
@@ -739,6 +741,10 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			shouldPromptKeepAnnotations: () =>
 				this.optionsController?.getOptions().advanced.slideShowPromptKeepInkAnnotations ?? true,
 		});
+		const notify = (toast: CompatibilityWarningToast): void =>
+			this.store.set({
+				compatToasts: [toast, ...this.store.get().compatToasts.filter((t) => t.id !== toast.id)],
+			});
 		this.exporter = createExportLifecycle({
 			doc: this.doc,
 			container: this.container,
@@ -762,10 +768,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			getFileName: () => this.documentView().fileName,
 			getHostFonts: () => this.hostFonts,
 			onPdfExportReport: (result) => this.options.onPdfExportReport?.(result),
-			notify: (toast) =>
-				this.store.set({
-					compatToasts: [toast, ...this.store.get().compatToasts.filter((t) => t.id !== toast.id)],
-				}),
+			notify,
 			dismissNotice: (id) =>
 				this.store.set({
 					compatToasts: this.store.get().compatToasts.filter((t) => t.id !== id),
@@ -830,9 +833,15 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 								this.options.allowExternalContent,
 								this.optionsController.getOptions(),
 							),
+							tableStyles: tableStyleSaveOptions({
+								tableStyleMap: state.tableStyleMap,
+								tableStylesDefaultId: state.tableStylesDefaultId,
+								tableStylesToDelete: state.tableStylesToDelete,
+							}),
 						}
 					: null;
 			},
+			notify,
 			commit: (result) => {
 				this.loading.setHandler(result.handler, true);
 				const mediaDataUrls = this.store.get().mediaDataUrls;
@@ -845,6 +854,14 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 					slideMasters: result.data.slideMasters ?? [],
 					themeOptions: result.data.themeOptions ?? [],
 					notesMaster: result.data.notesMaster,
+					commentAuthors: result.data.commentAuthors ?? [],
+					modernCommentAuthors: result.data.modernCommentAuthors ?? [],
+					...result.tableStyles,
+					...(result.embeddedFonts && {
+						embeddedFonts: result.embeddedFonts,
+						embedFonts: describeFontEmbedding(result.embeddedFonts.map((font) => font.name))
+							.initialEnabled,
+					}),
 					mediaDataUrls,
 				});
 			},

@@ -22,6 +22,7 @@ import {
 	applyInlineTextDraft,
 	autosaveStatusKind,
 	createSlidePackageClipboard,
+	tableStyleSaveOptions,
 	commitElementUpdateBatch,
 	attachViewerHyperlinks,
 	attachDrawCanvas,
@@ -2108,14 +2109,21 @@ export class PowerPointViewerComponent
 							this.viewerOpts.options(),
 						),
 						editable: this.canEdit(),
+						tableStyles: tableStyleSaveOptions({
+							tableStyleMap: this.loader.tableStyleMap(),
+							tableStylesDefaultId: this.loader.tableStylesDefaultId(),
+							tableStylesToDelete: this.loader.tableStylesToDelete(),
+						}),
 					}
 				: null;
 		},
+		notify: (toast) => this.loadNotices.notify(toast),
 		commit: (result) => {
 			this.editor.applyReplacement(result.slides, 'Paste slides');
 			this.editor.templateElementsBySlideId.set(result.templateElementsBySlideId);
 			this.loader.adoptMasterViewData(result.handler, result.data, true);
 			this.loader.themeOptions.set(result.data.themeOptions ?? []);
+			this.loader.adoptImportedParts(result);
 			for (const [path, url] of result.mediaUrls) {
 				this.loader.mediaDataUrls().set(path, url);
 			}

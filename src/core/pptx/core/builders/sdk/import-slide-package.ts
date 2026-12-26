@@ -14,6 +14,8 @@ import {
 	resolvePartPath,
 } from '../../../../opc/relationships';
 import { buildXml, elements, first, parseXml, type XmlElement } from '../../../../xml/index';
+import type { DeckImport } from './deck-import';
+import type { FontLeftOut } from './import-embedded-fonts';
 
 export interface ImportSlidePackageOptions {
 	/** Source slide indexes in clipboard order. Defaults to every source slide. */
@@ -33,6 +35,10 @@ export interface ImportSlidePackageResult {
 	bytes: Uint8Array;
 	/** Imported slide package paths, in the requested order. */
 	slidePaths: string[];
+	/** Embedded fonts the slides use that are not in the result as the source has them. */
+	leftOut: FontLeftOut[];
+	/** What of the whole deck, rather than of a slide, was added for them. */
+	added: { tableStyles: boolean; fonts: boolean };
 }
 
 /**
@@ -41,6 +47,8 @@ export interface ImportSlidePackageResult {
  * slide size and existing parts remain unchanged. The input archives are immutable.
  * Slides of another size are scaled by one factor and centred, with their layouts and masters.
  * Slides of a deck in the other conformance class (Strict or Transitional) take the destination's.
+ * The table styles and embedded fonts they use and the authors of their comments are merged into
+ * those of the destination, whose own stay as they are; a font that cannot be is in `leftOut`.
  * Unsupported global dependencies are rejected explicitly before producing a result.
  */
 export async function importSlidePackage(
@@ -70,22 +78,12 @@ export async function importSlidePackage(
 		throw new Error('The source is not a presentation of a known conformance class');
 	const sourceSize = slideSizeOf(sourceRoot, ns),
 		size = slideSizeOf(root, ns);
-	if (first(sourceRoot, 'embeddedFontLst', ns))
-		throw new Error('Cross-deck embedded fonts are not supported');
 	const relationshipNs =
 		ns === 'http://purl.oclc.org/ooxml/presentationml/main'
 			? 'http://purl.oclc.org/ooxml/officeDocument/relationships'
 			: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 	const presentationRels = relationshipsPartFor(presentationPath);
 	const sourceRels = parseRelationships(await requiredXml(sourceZip, presentationRels));
-	for (const relationship of sourceRels.values()) {
-		if (!relationship.type.endsWith('/tableStyles') || relationship.mode === 'External') continue;
-		const styles = parseXml(
-			await requiredXml(sourceZip, resolvePartPath(presentationPath, relationship.target)),
-		);
-		if (elements(styles.documentElement).some((node) => node.localName === 'tblStyle'))
-			throw new Error('Cross-deck custom table styles are not supported');
-	}
 	const destinationRels = parseRelationships(await requiredXml(zip, presentationRels));
 	const masterIds = Array.from(root.getElementsByTagNameNS(ns, 'sldMasterId')).map((entry) =>
 		entry.getAttribute('id'),
@@ -116,7 +114,13 @@ export async function importSlidePackage(
 		new Set(indexes).size !== indexes.length
 	)
 		throw new Error('Source slide indexes must be unique valid integers');
-	if (!indexes.length) return { bytes: new Uint8Array(destination), slidePaths: [] };
+	if (!indexes.length)
+		return {
+			bytes: new Uint8Array(destination),
+			slidePaths: [],
+			leftOut: [],
+			added: { tableStyles: false, fonts: false },
+		};
 	if ((await inspectPackageSignatures(zip)).hasSignatures)
 		throw new Error(
 			'Importing slides would invalidate the presentation signature. Save a copy first.',
@@ -163,7 +167,8 @@ export async function importSlidePackage(
 			neighbour && resolvePartPath(presentationPath, neighbour.target),
 		);
 	}
-	const reserved = new Set([...Object.keys(zip.files), ...(options.reservedSlidePaths ?? [])]);
+	const own = new Set(Object.keys(zip.files));
+	const reserved = new Set([...own, ...(options.reservedSlidePaths ?? [])]);
 	for (const path of selected) {
 		let index = 1;
 		while (reserved.has(`ppt/slides/slide${index}.xml`)) index++;
@@ -186,6 +191,7 @@ export async function importSlidePackage(
 			.filter(([other, type]) => type === 'notesMaster' && other !== part)
 			.map(([other]) => copies.get(other))
 			.find((copy) => copy !== undefined) ?? listedNotesMaster;
+	const commentParts = new Map<string, string>();
 	for (const path of selected) {
 		await clonePartGraph({
 			zip,
@@ -198,20 +204,20 @@ export async function importSlidePackage(
 				if (/^vba/iu.test(type) || part === presentationPath)
 					throw new Error('Slide dependencies cannot include another presentation or VBA project.');
 				if (type === 'slideMaster' || type === 'notesMaster') masterParts.set(part, type);
-				if (/comment/iu.test(type)) throw new Error('Cross-deck comments are not supported');
+				if (type === 'comments') commentParts.set(part, rel.type);
+				else if (/comment/iu.test(type))
+					throw new Error(`Comments of the type ${type} are not supported`);
 				if (type === 'slide' && !selectedSet.has(part))
 					throw new Error('An imported slide links to a slide outside the selected set');
 				return (type === 'notesMaster' && notesMasterHere(part)) || standIns?.get(part) || true;
 			},
 		});
 	}
+	const imported = new Map([...copies].filter(([, part]) => !own.has(part)));
 	if (sourceSize.width !== size.width || sourceSize.height !== size.height) {
 		const { rescaleSlideParts } = await import('./rescale-slide-parts');
-		// The parts of this deck that stand in for others have its size.
-		const own = new Set(standIns?.values());
-		const copied = [...copies.values()].filter((part) => !own.has(part));
 		const textStyle = first(sourceRoot, 'defaultTextStyle', ns);
-		await rescaleSlideParts(zip, copied, sourceSize, size, textStyle);
+		await rescaleSlideParts(zip, [...imported.values()], sourceSize, size, textStyle);
 	}
 	const slideList = first(root, 'sldIdLst', ns) ?? destinationDoc.createElementNS(ns, 'p:sldIdLst');
 	if (!slideList.parentNode) root.insertBefore(slideList, first(root, 'sldSz', ns) ?? null);
@@ -227,7 +233,7 @@ export async function importSlidePackage(
 		used.add(id);
 		destinationRels.set(id, {
 			id,
-			type: `${relationshipNs}/${type}`,
+			type: type.includes('/') ? type : `${relationshipNs}/${type}`,
 			target: relativePartTarget(presentationPath, part),
 			mode: 'Internal',
 		});
@@ -245,14 +251,12 @@ export async function importSlidePackage(
 		list.appendChild(entry);
 		return entry;
 	};
-	for (const path of selected) {
-		const entry = appendEntry(
-			slideList,
-			'sldId',
-			register(copies.get(path)!, 'slide'),
-			allocateSlideId(),
-		);
+	const slideIds = new Map<string, string>();
+	for (const [position, path] of selected.entries()) {
+		const id = allocateSlideId();
+		const entry = appendEntry(slideList, 'sldId', register(copies.get(path)!, 'slide'), id);
 		slideList.insertBefore(entry, existingSlides[insertAt] ?? null);
+		slideIds.set(sourceSlides[indexes[position]!]!.getAttribute('id') ?? '', String(id));
 	}
 	let masterList = first(root, 'sldMasterIdLst', ns);
 	for (const [original, copied] of copies) {
@@ -277,6 +281,28 @@ export async function importSlidePackage(
 		}
 		appendEntry(notesMasterList, 'notesMasterId', register(copied, 'notesMaster'));
 	}
+	const deck: DeckImport = {
+		zip,
+		sourceZip,
+		imported,
+		sourceRels,
+		destinationRels,
+		relate: register,
+	};
+	if (commentParts.size > 0) {
+		const { importSlideComments } = await import('./import-slide-comments');
+		await importSlideComments(deck, commentParts, slideIds);
+	}
+	const { importTableStyles } = await import('./import-table-styles');
+	const styles = await importTableStyles(deck, options.useDestinationTheme === true);
+	let fonts: Awaited<
+		ReturnType<(typeof import('./import-embedded-fonts'))['importEmbeddedFonts']>
+	> = { added: 0, leftOut: [] };
+	if (first(sourceRoot, 'embeddedFontLst', ns)) {
+		const { importEmbeddedFonts } = await import('./import-embedded-fonts');
+		const users = [...imported.values(), ...(styles ? [styles] : [])];
+		fonts = await importEmbeddedFonts(deck, root, sourceRoot, users);
+	}
 	zip.file(presentationPath, buildXml(destinationDoc));
 	zip.file(presentationRels, buildRelationshipsXml(destinationRels));
 	requireSameMacroRelationships(original, await inspectVbaPackage(zipPackageReader(zip)));
@@ -286,6 +312,8 @@ export async function importSlidePackage(
 	return {
 		bytes: await zip.generateAsync({ type: 'uint8array' }),
 		slidePaths: selected.map((path) => copies.get(path)!),
+		leftOut: fonts.leftOut,
+		added: { tableStyles: styles !== undefined, fonts: fonts.added > 0 },
 	};
 }
 /** The slide size in EMU. A deck that states none has the size PowerPoint gives it, 4:3. */
@@ -327,10 +355,14 @@ function nativeIdAllocator(
 	};
 }
 
-/** Build a portable clipboard archive containing only selected slides and their dependencies. */
+/**
+ * Build a portable clipboard archive containing only selected slides and their dependencies.
+ * `onLeftOut` gets the embedded fonts that cannot be in it.
+ */
 export async function createSlideClipboardPackage(
 	source: ArrayBuffer | Uint8Array,
 	slideIndices: readonly number[],
+	onLeftOut?: (leftOut: readonly FontLeftOut[]) => void,
 ): Promise<Uint8Array> {
 	const sourceZip = await openPptxZip(source);
 	const root = parseXml(await requiredXml(sourceZip, 'ppt/presentation.xml')).documentElement;
@@ -348,5 +380,7 @@ export async function createSlideClipboardPackage(
 			handler.dispose();
 		}
 	}
-	return (await importSlidePackage(blank, source, { slideIndices })).bytes;
+	const { bytes, leftOut } = await importSlidePackage(blank, source, { slideIndices });
+	if (leftOut.length > 0) onLeftOut?.(leftOut);
+	return bytes;
 }

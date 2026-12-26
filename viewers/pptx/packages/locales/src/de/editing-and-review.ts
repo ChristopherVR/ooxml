@@ -364,6 +364,14 @@ export const translations = {
 		'Eine Datei auf dieser Folie ist zu groß, um sie an alle in der Sitzung zu senden. Sie behalten sie, die anderen sehen sie nicht.',
 	'pptx.compatibility.collaborationValueRejected':
 		'Inhalte, die ein Mitbearbeiter gesendet hat, wurden ausgelassen, weil sie hier nicht zulässig sind, etwa ein unsicherer Link oder Dateityp.',
+	'pptx.slideImport.fontsLeftOut':
+		'Einige eingebettete Schriftarten dieser Folien wurden nicht übernommen. Text darin kann anders aussehen.',
+	'pptx.slideImport.fontLicence': 'Die Lizenz der Schriftart erlaubt es nicht: {{fonts}}',
+	'pptx.slideImport.fontSize': 'Die Schriftarten sind zusammen zu groß: {{fonts}}',
+	'pptx.slideImport.fontKept': 'Diese Präsentation behält ihre eigene Version: {{fonts}}',
+	'pptx.slideImport.fontMissing': 'In der anderen Datei nicht vorhanden oder beschädigt: {{fonts}}',
+	'pptx.slideImport.notShared':
+		'Die Folien haben Tabellenformatvorlagen oder Schriftarten mitgebracht, die nur Sie haben. Andere in dieser Sitzung sehen die Folien ohne sie.',
 	'pptx.paste.leftOut.message':
 		'Aus einer anderen Datei eingefügt. Ausgelassen oder geändert: {{parts}}.',
 	'pptx.paste.leftOut.slideLink': 'Links zu Folien dieser Datei',

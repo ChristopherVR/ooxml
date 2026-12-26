@@ -9,7 +9,11 @@ import * as Y from 'yjs';
 import { reconcileSlidesInYDoc } from './collaboration-reconcile';
 import { configureCollaborationMedia, readSlidesFromYDoc } from './collaboration-sync';
 import { createSlidePackageClipboard } from './slide-package-clipboard';
-import type { SlidePackageClipboardSnapshot } from './slide-package-clipboard';
+import type {
+	SlidePackageClipboardPaste,
+	SlidePackageClipboardSnapshot,
+} from './slide-package-clipboard';
+import { fontsLeftOutToast, IMPORT_NOT_SHARED_TOAST } from './slide-import-notice';
 import { clearInPageSlidePackage, readInPageSlidePackage } from './slide-package-page-store';
 
 class FakeItem {
@@ -99,6 +103,86 @@ describe('slide package system clipboard controller', () => {
 		).toEqual(['Destination', 'Source']);
 		controller.dispose();
 		current.handler.dispose();
+	});
+	it.each([false, true])('brings table styles and keeps edited ones (room: %s)', async (shared) => {
+		transport();
+		const BRAND = '{11111111-2222-3333-4444-555555555555}';
+		const OWN = '{22222222-2222-3333-4444-555555555555}';
+		const style = (id: string, color: string) => ({
+			styleId: id,
+			styleName: id,
+			wholeTblFill: { type: 'solid' as const, color },
+		});
+		const { handler: maker, data, createSlide } = await PptxHandler.createBlank();
+		data.slides = [
+			createSlide('Blank')
+				.addTable({ rows: [{ cells: [{ text: 'Cell' }] }] }, { x: 0, y: 0, width: 200, height: 80 })
+				.build(),
+		];
+		const table = data.slides[0]!.elements.find((element) => element.type === 'table')!;
+		if (table.type !== 'table') throw new Error('No table');
+		table.tableData = { ...table.tableData!, tableStyleId: BRAND };
+		const saved = await maker.save(data.slides, {
+			tableStyles: { [BRAND]: style(BRAND, '#AA0000') } as never,
+		});
+		maker.dispose();
+
+		let current: SlidePackageClipboardSnapshot = {
+			...(await deck('Destination')),
+			tableStyles: {
+				tableStyles: { [OWN]: style(OWN, '#00AA00') } as never,
+				tableStylesToDelete: [BRAND],
+			},
+		};
+		const commit = vi.fn((result: SlidePackageClipboardPaste) => {
+			current = { ...current, ...result, tableStyles: current.tableStyles };
+		});
+		const notify = vi.fn();
+		const doc = shared ? new Y.Doc() : undefined;
+		if (doc) {
+			configureCollaborationMedia(doc, { storage: 'host-only' });
+			reconcileSlidesInYDoc([...current.slides], doc, {
+				createMap: () => new Y.Map(),
+				createArray: () => new Y.Array(),
+				createText: () => new Y.Text(),
+			});
+		}
+		const controller = createSlidePackageClipboard({
+			getSnapshot: () => current,
+			getCollaborationDoc: () => doc,
+			commit,
+			notify,
+		});
+		await controller.importSlides(1, saved.slice().buffer as ArrayBuffer, [0], {
+			useDestinationTheme: false,
+		});
+		const result = commit.mock.calls[0]![0];
+		expect(result.tableStyles?.tableStyleMap[BRAND]).toMatchObject({ styleId: BRAND });
+		expect(result.tableStyles?.tableStyleMap[OWN]).toBe(current.tableStyles?.tableStyles?.[OWN]);
+		expect(result.tableStyles?.tableStylesToDelete).toEqual([]);
+		expect(result.embeddedFonts).toBeUndefined();
+		expect(notify.mock.calls).toEqual(shared ? [[IMPORT_NOT_SHARED_TOAST]] : []);
+		controller.dispose();
+		current.handler.dispose();
+		doc?.destroy();
+	});
+	it('names the fonts that a notice is about, a few of them', () => {
+		expect(fontsLeftOutToast([])).toBeUndefined();
+		const toast = fontsLeftOutToast([
+			{ reason: 'fontLicence', font: 'Brand' },
+			{ reason: 'fontLicence', font: 'Brand' },
+			...Array.from({ length: 9 }, (_, index) => ({
+				reason: 'fontSize' as const,
+				font: index === 0 ? 'x'.repeat(99) : `F${index}`,
+			})),
+		]);
+		expect(toast?.details).toEqual([
+			{ key: 'pptx.slideImport.fontLicence', params: { fonts: 'Brand' } },
+			{
+				key: 'pptx.slideImport.fontSize',
+				params: { fonts: `${'x'.repeat(40)}…, F1, F2, F3, F4, F5, F6, F7, …` },
+			},
+		]);
 	});
 	it('keeps a slide deleted before the paste for an undo', async () => {
 		transport();

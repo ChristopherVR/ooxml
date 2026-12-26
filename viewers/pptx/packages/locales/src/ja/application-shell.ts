@@ -269,6 +269,14 @@ export const translations = {
 		'このスライドのファイルは、セッションの全員に送信するには大きすぎます。あなたの画面には残りますが、他の参加者には表示されません。',
 	'pptx.compatibility.collaborationValueRejected':
 		'共同編集者が送信したコンテンツは、安全でないリンクやファイルの種類など、ここでは許可されていないため除外されました。',
+	'pptx.slideImport.fontsLeftOut':
+		'これらのスライドの埋め込みフォントの一部は取り込まれませんでした。そのフォントの文字は見た目が変わることがあります。',
+	'pptx.slideImport.fontLicence': 'フォントのライセンスで許可されていません: {{fonts}}',
+	'pptx.slideImport.fontSize': 'フォントの合計サイズが大きすぎます: {{fonts}}',
+	'pptx.slideImport.fontKept': 'このプレゼンテーションの元のフォントを使用します: {{fonts}}',
+	'pptx.slideImport.fontMissing': 'もう一方のファイルにないか、破損しています: {{fonts}}',
+	'pptx.slideImport.notShared':
+		'スライドと一緒に取り込まれた表のスタイルまたはフォントは、あなたの環境にのみあります。このセッションの他の参加者には、それらなしでスライドが表示されます。',
 	'pptx.paste.leftOut.message':
 		'別のファイルから貼り付けました。省略または変更されたもの: {{parts}}。',
 	'pptx.paste.leftOut.slideLink': 'そのファイルのスライドへのリンク',

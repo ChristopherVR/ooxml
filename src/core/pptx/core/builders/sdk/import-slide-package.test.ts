@@ -245,17 +245,7 @@ it('rejects unsupported globals, missing source parts and links outside the sele
 	source.file(relsPath, buildRelationshipsXml(relationships));
 	await expect(
 		importSlidePackage(destination, await source.generateAsync({ type: 'uint8array' })),
-	).rejects.toThrow('comments are not supported');
-	source.file(
-		'ppt/presentation.xml',
-		(await source.file('ppt/presentation.xml')!.async('string')).replace(
-			'</p:presentation>',
-			'<p:embeddedFontLst/></p:presentation>',
-		),
-	);
-	await expect(
-		importSlidePackage(destination, await source.generateAsync({ type: 'uint8array' })),
-	).rejects.toThrow('embedded fonts');
+	).rejects.toThrow('comment1.xml');
 });
 
 it('preserves selected slide order and remaps internal links among selected slides', async () => {

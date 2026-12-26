@@ -297,6 +297,7 @@ export { createPhotoAlbum } from './photo-album';
 export type { PhotoAlbumOptions, PhotoAlbumPicture } from './photo-album';
 export { importSlidePackage } from './import-slide-package';
 export type { ImportSlidePackageOptions, ImportSlidePackageResult } from './import-slide-package';
+export type { FontLeftOut, FontLeftOutReason } from './import-embedded-fonts';
 export { createSlideClipboardPackage } from './import-slide-package';
 export {
 	SLIDE_PACKAGE_CLIPBOARD_MIME,

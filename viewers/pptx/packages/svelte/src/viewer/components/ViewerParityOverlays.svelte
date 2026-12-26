@@ -118,12 +118,14 @@
 	const customization = useViewerCustomization();
 	const slidePackageClipboard = createSlidePackageClipboard({
 		getCollaborationDoc: () => editor.getExternalCollaborationDoc?.(),
-		getSnapshot: () => { const handler = editor.getHandler(); return handler ? { handler, slides: editor.slides, templateElementsBySlideId: editor.templateElementsBySlideId, editable: editor.editable, allowExternalImages: ui.allowExternalImages() } : null; },
+		getSnapshot: () => { const handler = editor.getHandler(); return handler ? { handler, slides: editor.slides, templateElementsBySlideId: editor.templateElementsBySlideId, editable: editor.editable, allowExternalImages: ui.allowExternalImages(), tableStyles: editor.getTableStyleOptions() } : null; },
+		notify: (toast) => editor.notify(toast),
 		commit: result => {
 			editor.commitSlides(result.slides, 'Paste slides');
 			editor.adoptHandler(result.handler, true, result.data);
 			editor.templateElementsBySlideId = result.templateElementsBySlideId;
 			editor.slideMasters = result.data.slideMasters ?? [];
+			editor.adoptImportedParts(result);
 			for (const [path, url] of result.mediaUrls) mediaDataUrls.set(path, url);
 			onselectslide(result.insertAt);
 		},

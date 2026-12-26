@@ -36,6 +36,7 @@ import {
 	trackCollaborationSave,
 	createSaveProgressController,
 	createSlidePackageClipboard,
+	tableStyleSaveOptions,
 	applyAutoCorrectToEdit,
 	attachViewerHyperlinks,
 	attachDrawCanvas,
@@ -1472,8 +1473,14 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 							templateElementsBySlideId: state.templateElementsBySlideId,
 							allowExternalImages: resolveAllowExternalContent(allowExternalContent, viewerOptions),
 							editable: canEdit,
+							tableStyles: tableStyleSaveOptions({
+								tableStyleMap: state.tableStyleMap,
+								tableStylesDefaultId: state.tableStylesDefaultId,
+								tableStylesToDelete: state.tableStylesToDelete,
+							}),
 						}
 					: null,
+			notify: compatToastsState.notify,
 			commit: (result: import('ooxml-ui/pptx').SlidePackageClipboardPaste) => {
 				const pastedMasters = result.data.slideMasters ?? [];
 				history.commitSlides(result.slides, undefined, undefined, pastedMasters);
@@ -1483,6 +1490,12 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 				state.setSlideMasters(pastedMasters);
 				state.setLayoutOptions(result.data.layoutOptions ?? []);
 				state.setThemeOptions(result.data.themeOptions ?? []);
+				state.setModernCommentAuthors(result.data.modernCommentAuthors ?? []);
+				if (result.tableStyles) {
+					state.setTableStyleMap(result.tableStyles.tableStyleMap);
+					state.setTableStylesToDelete(result.tableStyles.tableStylesToDelete);
+				}
+				if (result.embeddedFonts) state.setEmbeddedFonts(result.embeddedFonts);
 				for (const [path, url] of result.mediaUrls) {
 					state.mediaDataUrls.set(path, url);
 				}

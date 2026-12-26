@@ -4528,6 +4528,14 @@ export const translationsEn: Record<string, string> = {
 		'A file on this slide is too large to send to everyone in the session. You keep it, the others do not see it.',
 	'pptx.compatibility.collaborationValueRejected':
 		'Content a collaborator sent was left out because it is not allowed here, such as an unsafe link or file type.',
+	'pptx.slideImport.fontsLeftOut':
+		'Some embedded fonts of these slides were not taken along. Text in them can look different.',
+	'pptx.slideImport.fontLicence': 'The licence of the font does not allow it: {{fonts}}',
+	'pptx.slideImport.fontSize': 'The fonts are too large together: {{fonts}}',
+	'pptx.slideImport.fontKept': 'This presentation keeps its own version: {{fonts}}',
+	'pptx.slideImport.fontMissing': 'Missing or damaged in the other file: {{fonts}}',
+	'pptx.slideImport.notShared':
+		'The slides brought table styles or fonts that only you have. Others in this session see the slides without them.',
 	'pptx.paste.leftOut.message': 'Pasted from another file. Left out or changed: {{parts}}.',
 	'pptx.paste.leftOut.slideLink': 'links to slides of that file',
 	'pptx.paste.leftOut.zoom': 'a zoom became a picture',

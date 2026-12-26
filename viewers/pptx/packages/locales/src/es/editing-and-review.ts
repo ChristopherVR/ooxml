@@ -366,6 +366,14 @@ export const translations = {
 		'Un archivo de esta diapositiva es demasiado grande para enviarlo a todos los participantes de la sesión. Usted lo conserva; los demás no lo ven.',
 	'pptx.compatibility.collaborationValueRejected':
 		'Se omitió contenido enviado por un colaborador porque no está permitido aquí, como un vínculo o un tipo de archivo no seguro.',
+	'pptx.slideImport.fontsLeftOut':
+		'Algunas fuentes incrustadas de estas diapositivas no se han traído. El texto que las usa puede verse distinto.',
+	'pptx.slideImport.fontLicence': 'La licencia de la fuente no lo permite: {{fonts}}',
+	'pptx.slideImport.fontSize': 'Las fuentes son demasiado grandes en conjunto: {{fonts}}',
+	'pptx.slideImport.fontKept': 'Esta presentación conserva su propia versión: {{fonts}}',
+	'pptx.slideImport.fontMissing': 'Faltan o están dañadas en el otro archivo: {{fonts}}',
+	'pptx.slideImport.notShared':
+		'Las diapositivas han traído estilos de tabla o fuentes que solo tiene usted. Los demás de esta sesión ven las diapositivas sin ellos.',
 	'pptx.paste.leftOut.message': 'Pegado desde otro archivo. Se omitió o cambió: {{parts}}.',
 	'pptx.paste.leftOut.slideLink': 'vínculos a diapositivas de ese archivo',
 	'pptx.paste.leftOut.zoom': 'un zoom se convirtió en una imagen',

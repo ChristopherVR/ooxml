@@ -29,6 +29,7 @@ import {
 	createCollaborationStateReporter,
 	createSaveProgressController,
 	createSlidePackageClipboard,
+	tableStyleSaveOptions,
 	resolveCloudDocumentView,
 	resolveCollaborationConfig,
 	trackCollaborationSave,
@@ -2700,8 +2701,14 @@ const slidePackageClipboard = createSlidePackageClipboard({
 						viewerOptions.value,
 					),
 					editable: canEditEffective.value,
+					tableStyles: tableStyleSaveOptions({
+						tableStyleMap: tableStyleMap.value,
+						tableStylesDefaultId: deck.tableStylesDefaultId.value,
+						tableStylesToDelete: deck.tableStylesToDelete.value,
+					}),
 				}
 			: null,
+	notify: (toast) => compatToasts.notify(toast),
 	commit: (result) => {
 		history.pushHistory();
 		handler.value = result.handler;
@@ -2710,6 +2717,13 @@ const slidePackageClipboard = createSlidePackageClipboard({
 		slideMasters.value = result.data.slideMasters ?? [];
 		deck.layoutOptions.value = result.data.layoutOptions ?? [];
 		deck.themeOptions.value = result.data.themeOptions ?? [];
+		deck.commentAuthors.value = result.data.commentAuthors ?? [];
+		deck.modernCommentAuthors.value = result.data.modernCommentAuthors ?? [];
+		if (result.tableStyles) {
+			deck.tableStyleMap.value = result.tableStyles.tableStyleMap;
+			deck.tableStylesToDelete.value = result.tableStyles.tableStylesToDelete;
+		}
+		if (result.embeddedFonts) deck.embeddedFonts.value = result.embeddedFonts;
 		for (const [path, url] of result.mediaUrls) mediaDataUrls.value.set(path, url);
 		activeSlideIndex.value = result.insertAt;
 		autosave.isDirty.value = true;

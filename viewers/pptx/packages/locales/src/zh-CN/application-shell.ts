@@ -247,6 +247,14 @@ export const translations = {
 		'此幻灯片上的一个文件太大，无法发送给会话中的所有人。您仍可看到它，其他人看不到。',
 	'pptx.compatibility.collaborationValueRejected':
 		'协作者发送的内容因不允许在此使用（例如不安全的链接或文件类型）而被省略。',
+	'pptx.slideImport.fontsLeftOut':
+		'这些幻灯片的部分嵌入字体未能带入。使用这些字体的文本外观可能不同。',
+	'pptx.slideImport.fontLicence': '字体许可不允许：{{fonts}}',
+	'pptx.slideImport.fontSize': '字体总大小过大：{{fonts}}',
+	'pptx.slideImport.fontKept': '此演示文稿保留自己的版本：{{fonts}}',
+	'pptx.slideImport.fontMissing': '在另一个文件中缺失或已损坏：{{fonts}}',
+	'pptx.slideImport.notShared':
+		'幻灯片带来的表格样式或字体只有您拥有。此会话中的其他人看到的幻灯片不包含它们。',
 	'pptx.paste.leftOut.message': '已从另一个文件粘贴。省略或更改的内容：{{parts}}。',
 	'pptx.paste.leftOut.slideLink': '指向该文件中幻灯片的链接',
 	'pptx.paste.leftOut.zoom': '缩放定位已变为图片',

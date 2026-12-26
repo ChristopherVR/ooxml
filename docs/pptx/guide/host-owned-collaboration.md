@@ -342,6 +342,9 @@ fails, the command rejects without changing the open deck or the room. Retry aft
 completes or storage is available. Every participant needs a `loadMedia` implementation that
 checks both room ownership of the reference and the participant's authority to read it.
 
+A room shares slides, not the table styles and embedded fonts of a deck. Slides that bring some of
+those keep them in the copy of whoever inserted them, and the viewer says so in a notice.
+
 After pending local edits are committed, use `readSlidesForExport(doc)` for a host export of the
 current room. Shared media is given to the PPTX writer as embedded data regardless of the display
 URL setting. The export reports unresolved media rather than saving blank pictures. If a host read

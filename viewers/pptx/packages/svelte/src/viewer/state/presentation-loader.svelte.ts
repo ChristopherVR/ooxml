@@ -5,6 +5,7 @@ import type {
 	GoogleFontsOption,
 	IncompleteDeckCopy,
 	LiveDeckUpdate,
+	SlidePackageClipboardPaste,
 	LoadLimitTranslate,
 	ProgressiveAssets,
 	ProgressiveDeckController,
@@ -558,6 +559,21 @@ export class PresentationLoader {
 		if (data) {
 			this.themeOptions = data.themeOptions ?? [];
 			this.notesMaster = data.notesMaster;
+		}
+	}
+
+	/** Show and save the table styles and fonts that slides of another deck brought. */
+	adoptImportedParts({
+		tableStyles,
+		embeddedFonts,
+	}: Pick<SlidePackageClipboardPaste, 'tableStyles' | 'embeddedFonts'>): void {
+		if (tableStyles) {
+			this.tableStyleMap = tableStyles.tableStyleMap;
+			this.tableStylesToDelete = tableStyles.tableStylesToDelete;
+		}
+		if (embeddedFonts) {
+			this.embeddedFonts = embeddedFonts;
+			this.#outlineFonts.set(embeddedFonts);
 		}
 	}
 

@@ -65,7 +65,7 @@ Details that are worth knowing:
 - **Ids:** a slide id is its number in the file. Layout and master ids are part names; treat them as opaque.
 - **Custom XML:** changing a part that another slide uses too gives this slide a copy with a new `id`. The object you hold still works. Load its `id` again in the next sync: one loaded in the sync that makes the copy is still the old one.
 - **Exporting a slide:** `slide.exportAsBase64()` gives a `.pptx` with that slide alone, readable as `value` after the sync, and is no change of the presentation. It keeps the masters, notes, comments, media, fonts and table styles, and holds nothing of the other slides: links to them and to custom shows are removed, and a zoom becomes its picture. Macros, signatures, sections and view settings are left out.
-- **Inserting slides:** slides of another size are scaled by one factor and centred (Ensure Fit), with their layouts and masters. PowerPoint's own placement was not compared. A source deck with embedded fonts or its own table styles is refused.
+- **Inserting slides:** slides of another size are scaled by one factor and centred (Ensure Fit), with their layouts and masters. PowerPoint's own placement was not compared. The table styles, comments and embedded fonts they use come along. A font stays behind when its licence does not allow it to be embedded, when the fonts are over 64 MiB together, or when this presentation has its own version of it. The call does not report that; `importSlidePackage` of the core lists such fonts in `leftOut`.
 
 ## What is not covered
 

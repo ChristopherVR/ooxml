@@ -4,6 +4,7 @@ import type {
 	DeckSaveIntent,
 	ElementBoxPatch,
 	CompatibilityWarningToast,
+	SlidePackageClipboardPaste,
 	ElementClipboardPayload,
 	PastedElement,
 	FontEmbeddingDescriptor,
@@ -141,6 +142,8 @@ export interface EditorStateDeps {
 	 * Optional for out-of-tree mounts and the unit tests.
 	 */
 	setHandler?: (handler: PptxHandler, keepPrevious?: boolean, data?: PptxData) => void;
+	/** Show and save the table styles and fonts that slides of another deck brought. */
+	onPartsImported?: (parts: SlidePackageClipboardPaste) => void;
 	onChange?: () => void;
 	/** Shows what a paste from another file left out. */
 	onNotice?: (toast: CompatibilityWarningToast) => void;
@@ -484,6 +487,16 @@ export class EditorState {
 	/** Hand a rebuilt handler to the loader (see `EditorStateDeps.setHandler`). */
 	adoptHandler(handler: PptxHandler, keepPrevious = false, data?: PptxData): void {
 		this.#deps.setHandler?.(handler, keepPrevious, data);
+	}
+
+	/** Take over what slides of another deck added to the whole of this one. */
+	adoptImportedParts(paste: SlidePackageClipboardPaste): void {
+		this.commentAuthors = paste.data.commentAuthors ?? [];
+		this.modernCommentAuthors = paste.data.modernCommentAuthors ?? [];
+		this.#deps.onPartsImported?.(paste);
+		if (paste.embeddedFonts) {
+			this.adoptEmbeddedFontFamilies(paste.embeddedFonts.map((font) => font.name));
+		}
 	}
 
 	/**

@@ -367,6 +367,14 @@ export const translations = {
 		'Un fichier de cette diapositive est trop volumineux pour être envoyé à tous les participants de la session. Vous le conservez ; les autres ne le voient pas.',
 	'pptx.compatibility.collaborationValueRejected':
 		"Du contenu envoyé par un collaborateur a été ignoré, car il n'est pas autorisé ici, par exemple un lien ou un type de fichier non sécurisé.",
+	'pptx.slideImport.fontsLeftOut':
+		"Certaines polices incorporées de ces diapositives n'ont pas été reprises. Le texte concerné peut s'afficher différemment.",
+	'pptx.slideImport.fontLicence': "La licence de la police ne l'autorise pas : {{fonts}}",
+	'pptx.slideImport.fontSize': 'Les polices sont trop volumineuses ensemble : {{fonts}}',
+	'pptx.slideImport.fontKept': 'Cette présentation garde sa propre version : {{fonts}}',
+	'pptx.slideImport.fontMissing': "Absentes ou endommagées dans l'autre fichier : {{fonts}}",
+	'pptx.slideImport.notShared':
+		'Les diapositives ont apporté des styles de tableau ou des polices que vous êtes seul à avoir. Les autres participants de cette session voient les diapositives sans eux.',
 	'pptx.paste.leftOut.message':
 		'Collé depuis un autre fichier. Éléments omis ou modifiés : {{parts}}.',
 	'pptx.paste.leftOut.slideLink': 'liens vers des diapositives de ce fichier',

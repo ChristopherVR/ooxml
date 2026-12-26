@@ -267,6 +267,14 @@ export const translations = {
 		'이 슬라이드의 파일이 세션의 모든 사람에게 보내기에는 너무 큽니다. 내 화면에는 유지되지만 다른 참가자에게는 표시되지 않습니다.',
 	'pptx.compatibility.collaborationValueRejected':
 		'공동 작업자가 보낸 콘텐츠는 안전하지 않은 링크나 파일 형식처럼 여기에서 허용되지 않아 제외되었습니다.',
+	'pptx.slideImport.fontsLeftOut':
+		'이 슬라이드에 포함된 글꼴 중 일부를 가져오지 못했습니다. 해당 글꼴의 텍스트가 다르게 보일 수 있습니다.',
+	'pptx.slideImport.fontLicence': '글꼴 라이선스에서 허용하지 않음: {{fonts}}',
+	'pptx.slideImport.fontSize': '글꼴의 전체 크기가 너무 큼: {{fonts}}',
+	'pptx.slideImport.fontKept': '이 프레젠테이션의 기존 글꼴을 유지함: {{fonts}}',
+	'pptx.slideImport.fontMissing': '다른 파일에 없거나 손상됨: {{fonts}}',
+	'pptx.slideImport.notShared':
+		'슬라이드와 함께 가져온 표 스타일이나 글꼴은 본인에게만 있습니다. 이 세션의 다른 사용자에게는 해당 스타일이나 글꼴 없이 슬라이드가 표시됩니다.',
 	'pptx.paste.leftOut.message': '다른 파일에서 붙여넣었습니다. 제외되거나 변경된 항목: {{parts}}.',
 	'pptx.paste.leftOut.slideLink': '해당 파일의 슬라이드로 연결되는 링크',
 	'pptx.paste.leftOut.zoom': '확대/축소가 그림으로 바뀜',
