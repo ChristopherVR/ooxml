@@ -7,6 +7,12 @@ import { readModel3DGraphic } from '../../utils/model3d-writing';
 import { readZoomFrame, readZoomFrameGeometry } from './zoom-graphic-frame';
 import { VML_SHAPE_TAGS, parseVmlElement, vmlShapeTypes } from '../../utils/vml-parser';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimePictureParsing';
+import {
+	childMarkup,
+	completeChildOrder,
+	type ScannedChild,
+	type ShapeTreeChild,
+} from './shape-tree-child-order';
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	/**
@@ -29,23 +35,22 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 	/**
 	 * Extract the document-order sequence of child element types from a raw
-	 * XML string.  Returns an array of `{ tag, indexInType }` entries where
-	 * `indexInType` is the 0-based occurrence index within that tag's array.
+	 * XML string.  Returns an array of `{ tag, indexInType, start }` entries where
+	 * `indexInType` is the 0-based occurrence index within that tag's array and
+	 * `start` where the child's markup begins in `xmlStr`.
 	 *
-	 * Falls back to the default type-grouped order when `xmlStr` is unavailable.
+	 * A child the scan does not find comes last, in type-grouped order; so do all
+	 * of them when `xmlStr` is unavailable. No child of `spTree` is ever left out.
 	 */
 	protected extractSpTreeChildOrder(
 		xmlStr: string | undefined,
 		spTree: Record<string, unknown>,
 		containerTag: string,
-	): Array<{ tag: string; indexInType: number }> {
-		if (xmlStr) {
-			const result = this.scanDirectChildElements(xmlStr, containerTag);
-			if (result.length > 0) {
-				return result;
-			}
-		}
-		return this.buildTypeGroupedOrder(spTree);
+	): ShapeTreeChild[] {
+		return completeChildOrder(
+			xmlStr ? this.scanDirectChildElements(xmlStr, containerTag) : [],
+			this.buildTypeGroupedOrder(spTree),
+		);
 	}
 
 	/**
@@ -57,10 +62,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	 * Fallback) and includes element tags from that branch in the
 	 * document-order sequence.
 	 */
-	private scanDirectChildElements(
-		xmlStr: string,
-		containerTag: string,
-	): Array<{ tag: string; indexInType: number }> {
+	private scanDirectChildElements(xmlStr: string, containerTag: string): ScannedChild[] {
 		const openPattern = new RegExp(`<${containerTag}[\\s>/]`);
 		const openMatch = openPattern.exec(xmlStr);
 		if (!openMatch) {
@@ -81,8 +83,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 		let pos = tagCloseIdx + 1;
 		let depth = 0;
-		const order: Array<{ tag: string; indexInType: number }> = [];
-		const counters: Record<string, number> = {};
+		const order: ScannedChild[] = [];
 
 		while (pos < xmlStr.length) {
 			const ltIdx = xmlStr.indexOf('<', pos);
@@ -129,11 +130,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				if (acEnd !== -1) {
 					const acInner = xmlStr.slice(gtIdx + 1, acEnd);
 					const branchElements = PptxHandlerRuntime.scanAlternateContentBranch(acInner);
-					for (const tag of branchElements) {
-						const idx = counters[tag] ?? 0;
-						counters[tag] = idx + 1;
-						order.push({ tag, indexInType: idx });
-					}
+					for (const { tag, start } of branchElements)
+						order.push({ tag, start: gtIdx + 1 + start, alternate: true });
 					const acCloseEnd = xmlStr.indexOf('>', acEnd);
 					pos = acCloseEnd === -1 ? acEnd : acCloseEnd + 1;
 					continue;
@@ -141,9 +139,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			}
 
 			if (depth === 0 && PptxHandlerRuntime.ELEMENT_TAGS.has(tagName)) {
-				const idx = counters[tagName] ?? 0;
-				counters[tagName] = idx + 1;
-				order.push({ tag: tagName, indexInType: idx });
+				order.push({ tag: tagName, start: ltIdx });
 			}
 
 			if (!isSelfClosing) {
@@ -214,10 +210,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 	/**
 	 * Given the inner content of an mc:AlternateContent block, determine
-	 * which branch (Choice or Fallback) to use and return the element
-	 * tags found in that branch.
+	 * which branch (Choice or Fallback) to use and return the elements
+	 * found in that branch.
 	 */
-	private static scanAlternateContentBranch(acInner: string): string[] {
+	private static scanAlternateContentBranch(acInner: string): ScannedChild[] {
 		const choiceRegex = /<mc:Choice\b([^>]*)>/g;
 		let choiceMatch: RegExpExecArray | null;
 
@@ -234,7 +230,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 			const branchContent = acInner.slice(choiceBodyStart, choiceEnd);
 			if (isAlternateContentChoiceXmlSupported(requires, branchContent)) {
-				return PptxHandlerRuntime.extractElementTagsFromBranch(branchContent);
+				return PptxHandlerRuntime.extractElementsFromBranch(branchContent, choiceBodyStart);
 			}
 		}
 
@@ -249,7 +245,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			);
 			if (fallbackEnd !== -1) {
 				const branchContent = acInner.slice(fallbackBodyStart, fallbackEnd);
-				return PptxHandlerRuntime.extractElementTagsFromBranch(branchContent);
+				return PptxHandlerRuntime.extractElementsFromBranch(branchContent, fallbackBodyStart);
 			}
 		}
 
@@ -257,11 +253,11 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	}
 
 	/**
-	 * Extract direct child element tag names from a branch content string.
+	 * Extract the direct child elements from a branch content string that lies at `offset`.
 	 * Only looks at depth-0 children that match known element tags.
 	 */
-	private static extractElementTagsFromBranch(branchContent: string): string[] {
-		const tags: string[] = [];
+	private static extractElementsFromBranch(branchContent: string, offset: number): ScannedChild[] {
+		const found: ScannedChild[] = [];
 		let pos = 0;
 		let depth = 0;
 
@@ -300,7 +296,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			const tag = spIdx === -1 ? fragment : fragment.slice(0, spIdx);
 
 			if (depth === 0 && PptxHandlerRuntime.ELEMENT_TAGS.has(tag)) {
-				tags.push(tag);
+				found.push({ tag, start: offset + ltIdx });
 			}
 
 			if (!isSelfClosing) {
@@ -309,7 +305,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			pos = gtIdx + 1;
 		}
 
-		return tags;
+		return found;
 	}
 
 	/**
@@ -344,6 +340,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 	/**
 	 * Parse a single element from its tag and index within the type array.
+	 * `rawXmlStr` is the part's markup from this element's start tag on.
 	 */
 	protected async parseSpTreeChild(
 		tag: string,
@@ -450,7 +447,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				spTree,
 				slidePath,
 				idPrefix,
-				xmlStr,
+				childMarkup(xmlStr, entry),
 				lookup,
 			);
 			if (element) {
@@ -481,6 +478,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 	/**
 	 * Forward declaration – implemented in PptxHandlerRuntimeGroupParsing.
+	 *
+	 * `_rawXmlStr` is the part's markup from this group's start tag on.
 	 *
 	 * `_depth` is the group's `p:grpSp` nesting level (0 for a `p:spTree`
 	 * child); the implementation recurses into nested groups with `depth + 1`.

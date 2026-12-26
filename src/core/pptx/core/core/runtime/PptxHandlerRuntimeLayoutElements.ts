@@ -6,6 +6,7 @@ import { partFileToken } from './master-part-tags';
 import { recordRelationshipSource } from './element-relationship-ids';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeAuxiliaryMasterElements';
 import type { PlaceholderInfo } from './PptxHandlerRuntimeTypes';
+import { childMarkup } from './shape-tree-child-order';
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	/**
@@ -229,12 +230,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					// Pass the part's raw XML: without it the group parser falls
 					// back to tag-grouped child order (all `p:sp`, then all
 					// `p:pic`, then all `p:grpSp`), which silently restacks any
-					// group with mixed child tags. See `group-child-order.ts`.
+					// group with mixed child tags.
 					const element = await this.parseGroupShapeAsGroup(
 						group,
 						`layout-group-${layoutToken}-${entry.indexInType}`,
 						layoutPath,
-						layoutXmlStr,
+						childMarkup(layoutXmlStr, entry),
 					);
 					if (element) {
 						element.id = `layout-${element.id}`;

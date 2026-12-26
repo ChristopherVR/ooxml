@@ -1,4 +1,5 @@
 import type { XmlObject } from '../../types';
+import { xmlChild } from '../../utils/xml-access';
 import { MAX_SHAPE_ID, parseShapeId, remapShapeIdReferences } from '../../utils/shape-ids';
 
 /**
@@ -112,6 +113,7 @@ export interface IPptxShapeIdValidator {
 		ensureArray: (value: unknown) => unknown[],
 		referenceRoot?: XmlObject,
 		reservedMaxId?: number,
+		references?: 'last' | 'first',
 	): ShapeIdRepairResult;
 }
 
@@ -119,7 +121,7 @@ export interface IPptxShapeIdValidator {
  * Hands out fresh ids above the largest valid one already in the tree and,
  * once the UInt32 ceiling is reached, falls back to the lowest free gap.
  */
-class ShapeIdAllocator {
+export class ShapeIdAllocator {
 	private gapCursor = 1;
 
 	constructor(
@@ -162,12 +164,16 @@ export class PptxShapeIdValidator implements IPptxShapeIdValidator {
 	 * replay it onto state that lives outside `referenceRoot` (the live element
 	 * model, a cached `rawTiming`, typed ActiveX controls). Fresh ids start above
 	 * `reservedMaxId`, for ids that shapes deleted in this session had.
+	 *
+	 * What names a shared id follows the `last` shape given a new one, which a paste brought in, or
+	 * with `first` stays with the shape that keeps it, for a part as a file had it.
 	 */
 	public repairShapeIds(
 		spTree: XmlObject,
 		ensureArray: (value: unknown) => unknown[],
 		referenceRoot: XmlObject = spTree,
 		reservedMaxId = 0,
+		references: 'last' | 'first' = 'last',
 	): ShapeIdRepairResult {
 		const ids = new Map<string, string>();
 		const shapes: ShapeDeclarations[] = [];
@@ -206,12 +212,19 @@ export class PptxShapeIdValidator implements IPptxShapeIdValidator {
 		// re-targets it at whatever shape now holds the old id).
 		const allocator = new ShapeIdAllocator(usedIds, maxId);
 		let reassigned = 0;
+		// Nothing can name the shape tree itself, whose id comes first.
+		const own = xmlChild(spTree['p:nvGrpSpPr'] as XmlObject | undefined, 'p:cNvPr');
+		const treeId = parseShapeId(own?.['@_id']);
 		for (const shape of invalid) {
 			const oldId = String(shape[0]?.['@_id'] ?? '').trim();
 			const fresh = String(allocator.next());
 			for (const cNvPr of shape) cNvPr['@_id'] = fresh;
 			reassigned += shape.length;
-			if (oldId.length > 0) {
+			const kept = parseShapeId(oldId);
+			if (
+				oldId.length > 0 &&
+				(references === 'last' || !kept || (kept === treeId && !ids.has(oldId)))
+			) {
 				ids.set(oldId, fresh);
 			}
 		}

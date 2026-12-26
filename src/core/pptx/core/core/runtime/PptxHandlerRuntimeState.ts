@@ -559,6 +559,9 @@ export class PptxHandlerRuntime {
 	/** The original compatibility envelope for a parsed `rawXml` node. */
 	protected readonly alternateContentBlockByRawXml = alternateContentBlocks;
 
+	/** How many objects of a slide, by its parsed part, got an id of their own while loading. */
+	protected readonly settledShapeIds = new WeakMap<XmlObject, number>();
+
 	/** Embedded fonts extracted during load, preserved for automatic re-embedding on save. */
 	protected loadedEmbeddedFonts: PptxEmbeddedFont[] = [];
 

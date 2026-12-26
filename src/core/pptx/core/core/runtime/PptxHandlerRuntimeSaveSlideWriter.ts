@@ -8,7 +8,8 @@ import { writeCommonSlideDataName } from '../../services/slide-name';
 import { XmlObject, PptxComment, PptxSlide } from '../../types';
 import type { MediaPptxElement, PptxElement, PptxElementAnimation } from '../../types';
 import type { AlternateContentBlock } from '../../utils';
-import { applyActiveXControlsToSlide, SHAPE_TREE_ELEMENT_TAGS } from '../../utils';
+import { applyActiveXControlsToSlide } from '../../utils';
+import { withBranchChildren } from '../../utils/alternate-content';
 import { usesModernCommentFormat } from '../../utils/comment-thread-format';
 import { saveModernSlideComments } from '../../utils/modern-comment-package';
 import { MODERN_COMMENT_RELATIONSHIP } from '../../utils/modern-comment-xml';
@@ -977,32 +978,15 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				const targetIdx = block.choiceIndex ?? 0;
 				const original = choices[targetIdx];
 				if (original) {
-					const rebuilt: XmlObject = { ...original };
-					// Strip every shape-tree tag from the original branch — we
-					// replace them entirely with the live nodes (which carry
-					// any user edits).  Non-element keys (`@_Requires`,
-					// extension lists, etc.) are preserved.
-					for (const tag of SHAPE_TREE_ELEMENT_TAGS) {
-						delete rebuilt[tag];
-					}
-					for (const [tag, nodes] of liveByTag) {
-						rebuilt[tag] = nodes.length === 1 ? nodes[0] : nodes;
-					}
-					choices[targetIdx] = rebuilt;
+					// The live nodes carry any user edits.
+					choices[targetIdx] = withBranchChildren(original, liveByTag);
 					clonedAc['mc:Choice'] = choices.length === 1 ? choices[0] : choices;
 				}
 			} else {
 				// Fallback was the rendered branch — rebuild it analogously.
 				const fallback = clonedAc['mc:Fallback'] as XmlObject | undefined;
 				if (fallback) {
-					const rebuilt: XmlObject = { ...fallback };
-					for (const tag of SHAPE_TREE_ELEMENT_TAGS) {
-						delete rebuilt[tag];
-					}
-					for (const [tag, nodes] of liveByTag) {
-						rebuilt[tag] = nodes.length === 1 ? nodes[0] : nodes;
-					}
-					clonedAc['mc:Fallback'] = rebuilt;
+					clonedAc['mc:Fallback'] = withBranchChildren(fallback, liveByTag);
 				}
 			}
 

@@ -4,7 +4,7 @@ import { stripParentDirSegments } from '../../utils/strip-parent-dir-segments';
 import { xmlAttr, xmlAttrBool, xmlChild } from '../../utils/xml-access';
 import { nodeIdOf } from '../builders/notes-page-shape-nodes';
 import { knownNotesShapes } from '../builders/notes-page-shapes';
-import { notesContentKey } from '../builders/PptxSlideNotesPartUpdater';
+import { notesContentKey, parseNotesPart } from '../builders/PptxSlideNotesPartUpdater';
 import { selectNotesBodyShapes } from './notes-body-shapes';
 import { EQUATION_TAGS, equationSegment } from './paragraph-equation';
 import { paragraphContentEntries } from './paragraph-sibling-order';
@@ -366,7 +366,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (!notesXml) {
 			return {};
 		}
-		const notesObj = this.parser.parse(notesXml) as XmlObject;
+		const notesObj = parseNotesPart(this.parser, notesXml);
 		const notesNode = notesObj?.['p:notes'] as XmlObject | undefined;
 		const notesShowMasterShapes = xmlAttrBool(notesNode, 'showMasterSp');
 		const cSld = notesNode?.['p:cSld'] as XmlObject | undefined;

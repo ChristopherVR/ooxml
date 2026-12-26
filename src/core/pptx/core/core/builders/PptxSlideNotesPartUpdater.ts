@@ -13,6 +13,7 @@ import {
 	writeNotesPageShapes,
 } from './notes-page-shapes';
 import type { KnownNotesShapes } from './notes-page-shapes';
+import { PptxShapeIdValidator } from './PptxShapeIdValidator';
 import { PptxSlideRelationshipRegistry } from './PptxSlideRelationshipRegistry';
 import { startsWithMarkup } from '../runtime/load-part-reader';
 import { withAuthoredParagraphOrder } from '../runtime/paragraph-sibling-order';
@@ -57,6 +58,20 @@ const hasText = ({ notes, notesSegments }: PptxSlide): boolean =>
 function shapeTree(notes: XmlObject): XmlObject | undefined {
 	const root = notes['p:notes'] as XmlObject | undefined;
 	return (root?.['p:cSld'] as XmlObject | undefined)?.['p:spTree'] as XmlObject | undefined;
+}
+
+/**
+ * A notes part whose objects each have an id of their own, for an edit to find the object it means.
+ * The loader and the save read it alike, so both give the same new ids to what shares one.
+ */
+export function parseNotesPart(parser: Pick<XMLParser, 'parse'>, xml: string): XmlObject {
+	const part = parser.parse(xml) as XmlObject;
+	const tree = shapeTree(part);
+	if (tree) {
+		const list = (value: unknown) => (value === undefined ? [] : [value].flat());
+		new PptxShapeIdValidator().repairShapeIds(tree, list, part, 0, 'first');
+	}
+	return part;
 }
 
 export interface PptxSlideNotesPartUpdaterInput {
@@ -117,7 +132,7 @@ export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 		const read = init.readNotesParts.get(notesPath);
 		const markup = startsWithMarkup(notesXml);
 		let parsed: XmlObject | undefined;
-		const notesPart = () => (parsed ??= markup ? (init.parser.parse(notesXml) as XmlObject) : {});
+		const notesPart = () => (parsed ??= markup ? parseNotesPart(init.parser, notesXml) : {});
 		const { known: shapes, complete } =
 			read?.xml === notesXml && read.shapes
 				? { known: read.shapes, complete: true }

@@ -1,6 +1,7 @@
 import type { PptxSlide, XmlObject } from '../../types';
 import { canonicalizePlaceholderTypes } from '../../utils/placeholder-validation';
 import { parseShapeId, remapElementShapeIds } from '../../utils/shape-ids';
+import { reconcileAnimationTargets } from '../../services/animation-target-reconcile';
 import { PptxShapeIdValidator } from '../builders';
 import { noteRewrittenNotesPart } from '../builders/PptxSlideNotesPartUpdater';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveLegacyPpt';
@@ -86,6 +87,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const cached = this.cachedStructuralPart(path);
 		let target = cached ?? fresh;
 		let repair = this.repairPartObject(target, rootTag, needsIds, ensureArray);
+		// The load gave the objects of a slide that shared an id their own already.
+		if (needsIds && cached) repair.reassigned += this.settledShapeIds.get(cached) ?? 0;
 		if (repair.reassigned === 0 && repair.casing === 0 && cached !== undefined) {
 			target = fresh;
 			repair = this.repairPartObject(target, rootTag, needsIds, ensureArray);
@@ -104,6 +107,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			if (templateElements) {
 				remapElementShapeIds(templateElements, repair.ids);
 			}
+		}
+		if (repair.reassigned > 0) {
+			const held = this.layoutCache.get(path) ?? this.masterCache.get(path);
+			if (held) reconcileAnimationTargets(held, undefined, undefined);
 		}
 
 		const ordered = orderedTemplatePartXml({
@@ -151,7 +158,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const spTree = spTreeOfPartRoot(root);
 		const idRepair =
 			needsIds && root !== undefined && spTree !== undefined
-				? shapeIdValidator.repairShapeIds(spTree, ensureArray, root)
+				? shapeIdValidator.repairShapeIds(spTree, ensureArray, root, 0, 'first')
 				: { reassigned: 0, ids: new Map<string, string>() };
 		const casing = root === undefined ? 0 : canonicalizePlaceholderTypes(root);
 		return { ...idRepair, casing };

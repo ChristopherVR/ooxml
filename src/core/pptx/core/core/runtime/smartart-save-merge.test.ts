@@ -58,3 +58,20 @@ describe('the merge of an edited diagram into its data part', () => {
 		expect(pts.find((point) => point['@_modelId'] === 'aide')?.['@_type']).toBe('asst');
 	});
 });
+
+describe('mergeSmartArtPointXml with points that share an id', () => {
+	it('gives each point the text of its own node', () => {
+		const point = (text: string): XmlObject => ({
+			'@_modelId': '1',
+			'dgm:t': { 'a:p': { 'a:r': { 'a:t': text } } },
+		});
+		const merged = mergeSmartArtPointXml(
+			[point('one'), point('two')],
+			[
+				{ id: '1', text: 'one' },
+				{ id: '1', text: 'changed' },
+			],
+		);
+		expect(merged).toStrictEqual([point('one'), point('changed')]);
+	});
+});

@@ -14,6 +14,7 @@ import { partFileToken } from './master-part-tags';
 import { recordRelationshipSource } from './element-relationship-ids';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimePlaceholderDefaults';
 import type { PlaceholderInfo } from './PptxHandlerRuntimeTypes';
+import { childMarkup } from './shape-tree-child-order';
 import { at } from '../../../../geometry/indexed';
 
 export function parseHeaderFooterFlags(
@@ -357,14 +358,13 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					if (!group) {
 						continue;
 					}
-					// Pass the part's raw XML, or the group parser falls back to
-					// tag-grouped child order and restacks the group. See
-					// `group-child-order.ts`.
+					// Pass the group's raw XML, or the group parser falls back to
+					// tag-grouped child order and restacks the group.
 					const element = await this.parseGroupShapeAsGroup(
 						group,
 						`master-group-${masterToken}-${entry.indexInType}`,
 						masterPath,
-						masterXmlStr,
+						childMarkup(masterXmlStr, entry),
 					);
 					if (element) {
 						element.id = `master-${element.id}`;

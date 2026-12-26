@@ -8,12 +8,12 @@ import {
 	applyGroupFillInheritance,
 	applyRawChildGeometry,
 	resolveGroupFillImagePure,
-	resolveGroupXmlSlice,
 } from './group-parsing-helpers';
 import type { GroupFillImageHost } from './group-parsing-helpers';
 import type { GroupTransform } from './group-shape-geometry';
 import { MAX_GROUP_DEPTH, readGroupTransform, transformGroupChild } from './group-shape-geometry';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSpTreeParsing';
+import { childMarkup } from './shape-tree-child-order';
 import { parseShapeLockNode, SHAPE_LOCK_CONTAINERS } from './shape-lock-containers';
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
@@ -25,6 +25,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	 * destroyed the wrapper: its `p:cNvPr/@name`, its `p:grpSpPr` fill and
 	 * locks, its animation identity and the user-visible grouping all vanished
 	 * from the saved file, silently degrading a two-level group into one.
+	 *
+	 * `rawXmlStr` is the part's markup from this group's start tag on, which gives the children's
+	 * document order. The parent hands it down by position: ids are no address, because groups of
+	 * one slide can share theirs.
 	 */
 	protected async parseGroupShape(
 		group: XmlObject,
@@ -53,7 +57,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		this.unwrapAlternateContent(group as Record<string, unknown>);
 
 		const childOrder = this.extractSpTreeChildOrder(
-			resolveGroupXmlSlice(group, rawXmlStr),
+			rawXmlStr,
 			group as Record<string, unknown>,
 			'p:grpSp',
 		);
@@ -72,7 +76,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					subGroup,
 					`${baseId}-group-${entry.indexInType}`,
 					slidePath,
-					rawXmlStr,
+					childMarkup(rawXmlStr, entry),
 					depth + 1,
 				);
 				if (nested) {

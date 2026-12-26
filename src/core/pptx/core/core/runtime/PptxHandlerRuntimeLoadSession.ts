@@ -31,6 +31,8 @@ import { enrichBulletPictureImages } from './bullet-picture-image-enrichment';
 import { enrichTextPictureFills } from './text-picture-image-enrichment';
 import { forgetTemplateShapeOrder } from './template-sp-tree-order';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeEmbeddedFonts';
+import { spTreeOfPartRoot } from './save-structural-id-gate';
+import { settleSharedShapeIds } from './shared-shape-ids';
 import { selectSlidePositions } from './slide-selection';
 
 /**
@@ -588,6 +590,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			// parsed, before that slide's media is resolved and before the next slide.
 			parseSlide: async (slideXml, slidePath) => {
 				const elements = await this.parseSlide(slideXml, slidePath);
+				const spTree = spTreeOfPartRoot(slideXml['p:sld'] as XmlObject | undefined);
+				const settled =
+					spTree && settleSharedShapeIds(elements, spTree, this.alternateContentBlockByRawXml);
+				if (settled) this.settledShapeIds.set(slideXml, settled);
 				this.loadedShapeCount = countPptxShapesWithinLimits(
 					this.loadedShapeCount,
 					elements,

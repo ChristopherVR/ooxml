@@ -78,7 +78,7 @@ const idOfNamed = (xml: string, name: string): string | undefined =>
 	xml.match(new RegExp(`<p:cNvPr\\b[^>]*?\\sid="([^"]*)"[^>]*?\\sname="${name}"`, 'u'))?.[1];
 
 describe('save: structural shape-id gate on untouched parts', () => {
-	it('renumbers a duplicated id on an unedited slide and keeps the animation target on the renumbered shape', async () => {
+	it('renumbers a duplicated id on an unedited slide and leaves the animation target on the shape that keeps the id', async () => {
 		const buffer = await seedDeck(async (zip) => {
 			await patchPart(zip, SLIDE1, (xml) =>
 				xml
@@ -98,8 +98,8 @@ describe('save: structural shape-id gate on untouched parts', () => {
 		const renumbered = idOfNamed(slide1, 'DupB');
 		expect(renumbered).toBeDefined();
 		expect(renumbered).not.toBe('5');
-		expect(slide1).toMatch(new RegExp(`<p:spTgt spid="${renumbered}"(?:\\/>|><\\/p:spTgt>)`, 'u'));
-		expect(slide1).not.toMatch(/<p:spTgt spid="5"(?:\/>|><\/p:spTgt>)/u);
+		// PowerPoint 16 animates the first of the two as well.
+		expect(slide1).toMatch(/<p:spTgt spid="5"(?:\/>|><\/p:spTgt>)/u);
 
 		// The live model followed the repair, so a second save of the same handler
 		// (still untouched) is stable and stays valid.

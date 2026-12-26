@@ -5,6 +5,7 @@ import type { AlternateContentBlock } from './alternate-content';
 import {
 	selectAlternateContentBranch,
 	unwrapAlternateContent,
+	withBranchChildren,
 	reapplyAlternateContentToTree,
 	areNamespacesSupported,
 	isNamespaceSupported,
@@ -55,6 +56,33 @@ describe('isNamespaceSupported', () => {
 
 	it('returns false for unsupported namespaces', () => {
 		expect(isNamespaceSupported('p99')).toBeFalsy();
+	});
+});
+
+describe('withBranchChildren', () => {
+	it('replaces the shapes of a branch and those of the envelopes resolved in it', () => {
+		const lost = { 'mc:Choice': { '@_Requires': 'p99', 'p:sp': { id: 'unknown' } } };
+		const branch = {
+			'@_Requires': 'a14',
+			'p:sp': { id: 'old' },
+			'p:extLst': {},
+			'mc:AlternateContent': [{ 'mc:Choice': { '@_Requires': 'a14', 'p:pic': {} } }, lost],
+		};
+		expect(
+			withBranchChildren(
+				branch,
+				new Map([
+					['p:sp', [{ id: 'new' }]],
+					['p:pic', [{ id: 'a' }, { id: 'b' }]],
+				]),
+			),
+		).toStrictEqual({
+			'@_Requires': 'a14',
+			'p:extLst': {},
+			'mc:AlternateContent': [lost],
+			'p:sp': { id: 'new' },
+			'p:pic': [{ id: 'a' }, { id: 'b' }],
+		});
 	});
 });
 

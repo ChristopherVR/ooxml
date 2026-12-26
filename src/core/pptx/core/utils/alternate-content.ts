@@ -218,6 +218,30 @@ export function unwrapAlternateContent(
 }
 
 /**
+ * A branch of an envelope with `children` in place of its own shapes. Its other keys (`@_Requires`,
+ * extension lists) stay. An envelope inside it goes when it was resolved: its shapes are among
+ * `children` then, and would be there twice.
+ */
+export function withBranchChildren(
+	branch: XmlObject,
+	children: ReadonlyMap<string, XmlObject[]>,
+): XmlObject {
+	const rebuilt: XmlObject = { ...branch };
+	for (const tag of SHAPE_TREE_ELEMENT_TAGS) {
+		delete rebuilt[tag];
+	}
+	const unresolved = ensureArray(branch['mc:AlternateContent']).filter(
+		(nested) => !selectAlternateContentBranch(nested),
+	);
+	delete rebuilt['mc:AlternateContent'];
+	if (unresolved.length > 0) rebuilt['mc:AlternateContent'] = unresolved;
+	for (const [tag, nodes] of children) {
+		rebuilt[tag] = nodes.length === 1 ? nodes[0] : nodes;
+	}
+	return rebuilt;
+}
+
+/**
  * The passthrough-save counterpart to {@link unwrapAlternateContent}: rebuild
  * `mc:AlternateContent` envelopes that were flattened at parse time, using the
  * records `unwrapAlternateContent` left in `blockByNode`.
@@ -325,28 +349,14 @@ export function reapplyAlternateContentToTree(
 			const targetIdx = block.choiceIndex ?? 0;
 			const original = choices[targetIdx];
 			if (original) {
-				const rebuilt: XmlObject = { ...original };
-				for (const tag of SHAPE_TREE_ELEMENT_TAGS) {
-					delete rebuilt[tag];
-				}
-				for (const [tag, nodes] of liveByTag) {
-					rebuilt[tag] = nodes.length === 1 ? nodes[0] : nodes;
-				}
 				const nextChoices = [...choices];
-				nextChoices[targetIdx] = rebuilt;
+				nextChoices[targetIdx] = withBranchChildren(original, liveByTag);
 				clonedAc['mc:Choice'] = nextChoices.length === 1 ? nextChoices[0] : nextChoices;
 			}
 		} else {
 			const fallback = clonedAc['mc:Fallback'] as XmlObject | undefined;
 			if (fallback) {
-				const rebuilt: XmlObject = { ...fallback };
-				for (const tag of SHAPE_TREE_ELEMENT_TAGS) {
-					delete rebuilt[tag];
-				}
-				for (const [tag, nodes] of liveByTag) {
-					rebuilt[tag] = nodes.length === 1 ? nodes[0] : nodes;
-				}
-				clonedAc['mc:Fallback'] = rebuilt;
+				clonedAc['mc:Fallback'] = withBranchChildren(fallback, liveByTag);
 			}
 		}
 		envelopes.push(clonedAc);

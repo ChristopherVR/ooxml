@@ -183,11 +183,14 @@ export function mergeSmartArtPointXml(
 	clearDirectFormatting = false,
 	unread?: ReadonlySet<string>,
 ): XmlObject[] {
-	const desiredById = new Map<string, PptxSmartArtNode>();
+	// Points can share an id. They are in the order of `nodes` then, so each takes its own.
+	const desiredById = new Map<string, PptxSmartArtNode[]>();
 	for (const node of nodes) {
 		const id = String(node.id || '').trim();
 		if (id.length > 0) {
-			desiredById.set(id, node);
+			const sharing = desiredById.get(id);
+			if (sharing) sharing.push(node);
+			else desiredById.set(id, [node]);
 		}
 	}
 
@@ -205,7 +208,8 @@ export function mergeSmartArtPointXml(
 		}
 
 		const modelId = pointModelId(pt);
-		const desired = modelId.length > 0 ? desiredById.get(modelId) : undefined;
+		const sharing = modelId.length > 0 ? desiredById.get(modelId) : undefined;
+		const desired = sharing && sharing.length > 1 ? sharing.shift() : sharing?.[0];
 		if (!desired) {
 			// Content point whose model id was deleted: drop it. One the model never had stays.
 			if (unread?.has(modelId)) merged.push(pt);

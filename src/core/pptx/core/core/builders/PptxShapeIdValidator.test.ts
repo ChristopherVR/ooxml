@@ -316,6 +316,28 @@ describe('pptxShapeIdValidator', () => {
 		expect((timing['p:cTn'] as XmlObject)['@_id']).toBe('2');
 	});
 
+	it('leaves references with the shape that keeps a shared id for a part as a file had it', () => {
+		const spTree = {
+			'p:nvGrpSpPr': { 'p:cNvPr': { '@_id': '1' } },
+			'p:sp': ['1', '5', '5', '0'].map((id) => ({ 'p:nvSpPr': { 'p:cNvPr': { '@_id': id } } })),
+		} as unknown as XmlObject;
+		const root = {
+			'p:cSld': { 'p:spTree': spTree },
+			'p:timing': { 'p:spTgt': [{ '@_spid': '5' }, { '@_spid': '1' }] },
+		} as unknown as XmlObject;
+		const { reassigned, ids } = validator.repairShapeIds(spTree, ensureArray, root, 0, 'first');
+		expect(reassigned).toBe(3);
+		// The tree itself cannot be named, so what names its id means the first shape with it.
+		expect([...ids]).toStrictEqual([
+			['1', '6'],
+			['0', '8'],
+		]);
+		expect((root['p:timing'] as XmlObject)['p:spTgt']).toStrictEqual([
+			{ '@_spid': '5' },
+			{ '@_spid': '6' },
+		]);
+	});
+
 	it('does not record a missing id as a remappable key', () => {
 		const spTree: XmlObject = { 'p:sp': [{ 'p:nvSpPr': { 'p:cNvPr': { '@_name': 'No id' } } }] };
 		const result = validator.repairShapeIds(spTree, ensureArray);
