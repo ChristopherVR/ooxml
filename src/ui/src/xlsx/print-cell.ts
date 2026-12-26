@@ -1,4 +1,10 @@
-import { alignsRight, workbookFontFamily, type CellView, type EdgeView } from 'ooxml-core/xlsx';
+import {
+	alignsRight,
+	lastLineSide,
+	workbookFontFamily,
+	type CellView,
+	type EdgeView,
+} from 'ooxml-core/xlsx';
 export const escapeHtml = (text: string) =>
 	text.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 
@@ -27,6 +33,8 @@ export function cellCss(view: CellView): string {
 	);
 	if (lines.length) parts.push(`text-decoration:${lines.join(' ')}`);
 	if (view.rtl) parts.push('direction:rtl');
+	const last = lastLineSide(view);
+	if (last) parts.push(`text-align-last:${last}`);
 	if (view.indentPx)
 		parts.push(
 			`padding-${view.rtl && alignsRight(view) ? 'right' : 'left'}:${view.indentPx + 2}px`,

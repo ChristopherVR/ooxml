@@ -59,14 +59,19 @@ for (const framework of FRAMEWORKS)
 		}
 		expect((await gaps(page, 'A', 'plain')).left).toBeLessThan(6);
 
+		// As in Excel a set direction reorders the text and leaves it at its side.
+		const direction = (text: string) =>
+			expect(grid(page).locator('.xg-tx', { hasText: text }).first());
 		await goToCell(page, 'A3');
 		await setDirection(page, 'Right-to-Left');
-		await expect.poll(async () => (await gaps(page, 'A', 'plain')).right).toBeLessThan(6);
+		await direction('plain').toHaveCSS('direction', 'rtl');
+		expect((await gaps(page, 'A', 'plain')).left).toBeLessThan(6);
 		await page.keyboard.press('Control+Z');
-		await expect.poll(async () => (await gaps(page, 'A', 'plain')).left).toBeLessThan(6);
+		await direction('plain').toHaveCSS('direction', 'ltr');
 		await goToCell(page, 'A1');
 		await setDirection(page, 'Left-to-Right');
-		await expect.poll(async () => (await gaps(page, 'A', HEBREW)).left).toBeLessThan(6);
+		await direction(HEBREW).toHaveCSS('direction', 'ltr');
+		expect((await gaps(page, 'A', HEBREW)).right).toBeLessThan(6);
 		expect(errors).toEqual([]);
 	});
 

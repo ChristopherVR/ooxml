@@ -86,8 +86,10 @@ export interface CellView {
 	fill?: FillView;
 	borders: BordersView;
 	hAlign: HAlignView;
-	/** The text is read right to left (`readsRightToLeft`). */
+	/** The text is displayed right to left (`readsRightToLeft`); its side is `alignsRight`. */
 	rtl?: boolean;
+	/** A filled, justified or distributed text is at the right (`spreadsFromRight`). */
+	fromRight?: boolean;
 	vAlign: VAlignView;
 	wrap: boolean;
 	shrink: boolean;

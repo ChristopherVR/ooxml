@@ -66,6 +66,20 @@ describe('text read right to left', () => {
 		expect(mount(HEBREW, { readingOrder: 1 }).text.style.direction).toBe('');
 	});
 
+	it('keeps its side when its reading order is set', () => {
+		const latin = mount('abc', { readingOrder: 2 });
+		expect(latin.text.style.direction).toBe('rtl');
+		expect(latin.box.style.justifyContent).toBe('flex-start');
+		dispose?.();
+		expect(mount(HEBREW, { readingOrder: 1 }).box.style.justifyContent).toBe('flex-end');
+		dispose?.();
+		const justified = mount('abc', { horizontal: 'justify', readingOrder: 2 });
+		expect(justified.box.style.justifyContent).toBe('flex-start');
+		expect(justified.text.style.getPropertyValue('text-align-last')).toBe('left');
+		dispose?.();
+		expect(mount(HEBREW, { horizontal: 'distributed' }).box.style.justifyContent).toBe('flex-end');
+	});
+
 	it('is edited in its direction, growing to the left', () => {
 		const { ctx, view } = mount(HEBREW);
 		const at = { row: 1, col: 2 };

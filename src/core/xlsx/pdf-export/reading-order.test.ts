@@ -1,5 +1,5 @@
-// Right-to-left cell text on paper. The letters are drawn from the right, each in its own glyph;
-// what Excel's own PDF of such cells looks like has not been measured.
+// Right-to-left cell text on paper. The letters are drawn from the right, each in its own glyph.
+// Order and side are those in the PDFs Excel 16 exports of such cells.
 import { expect, it } from 'vitest';
 import { openPdf } from '../../pdf';
 import { syntheticTrueType } from '../../text/truetype/test-support/synthetic-truetype';
@@ -61,7 +61,10 @@ it('draws the letters from the right and aligns the text to that side', async ()
 	expect(line!.to).toBeCloseTo(LEFT + 2 * column - 3 * 0.75, 0);
 	const [set] = await printed('אב ab', { alignment: { readingOrder: 1 } });
 	expect(set!.text).toBe('בא ab');
-	expect(set!.from).toBeCloseTo(plain!.from, 1);
+	// The reading order changes the order of the text, not its side.
+	expect(set!.to).toBeCloseTo(line!.to, 1);
+	const [latin] = await printed('ab', { alignment: { readingOrder: 2 } });
+	expect(latin!.from).toBeCloseTo(plain!.from, 1);
 	const [sheet] = await printed('אב ab', { rightToLeft: true });
 	expect(sheet!.text).toBe('ab בא');
 });
@@ -69,7 +72,8 @@ it('draws the letters from the right and aligns the text to that side', async ()
 it('orders numbers and mirrors brackets inside the text', async () => {
 	expect((await printed('אב (12)'))[0]!.text).toBe('(12) בא');
 	expect((await printed('ab.', { alignment: { readingOrder: 2 } }))[0]!.text).toBe('.ab');
-	expect((await printed('-12', { alignment: { readingOrder: 2 } }))[0]!.text).toBe('-12');
+	expect((await printed('-12', { alignment: { readingOrder: 2 } }))[0]!.text).toBe('12-');
+	expect((await printed('-12'))[0]!.text).toBe('-12');
 });
 
 it('breaks wrapped text in reading order', async () => {

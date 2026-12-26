@@ -13,7 +13,6 @@ import type {
 	Worksheet,
 } from '../model';
 import { isCellError } from '../model';
-import { needsBidi } from '../../text/bidi-scan';
 import { formatValue } from '../numfmt/index';
 import type { NumberFormatLocale } from '../numfmt/locale';
 import type { FormattedValue } from '../numfmt/types';
@@ -28,7 +27,7 @@ import {
 	mergeFont,
 	richRunFont,
 } from './style-view';
-import { readsRightToLeft } from './reading-order';
+import { readsRightToLeft, spreadsFromRight, startsAtRight } from './reading-order';
 import type { SheetOverlayIndex } from './sheet-overlay-index';
 import type { CellView, ConditionalFormatEvaluator, HAlignView } from './types';
 import { sparklineViewAt } from './sparkline-data';
@@ -209,13 +208,10 @@ export function cellView(
 
 	const alignment: Alignment | undefined = style.alignment;
 	const horizontal = alignment?.horizontal ?? 'general';
-	// A number without a right-to-left letter in its format is shown as in any other cell. Calc has
-	// its own rules, which its print profile does not follow yet.
-	const rtl =
-		!options.calcPrint &&
-		formulaText === undefined &&
-		(typeof value === 'string' || needsBidi(shown.text)) &&
-		readsRightToLeft(shown.text, alignment?.readingOrder);
+	// The reading order also reorders numbers, dates and errors: `-12.5` read right to left shows as
+	// `12.5-`. Calc has its own rules, which its print profile does not follow yet.
+	const directed = !options.calcPrint && formulaText === undefined && shown.text !== '';
+	const rtl = directed && readsRightToLeft(shown.text, alignment?.readingOrder);
 	const hAlign: HAlignView =
 		horizontal !== 'general'
 			? horizontal
@@ -223,9 +219,10 @@ export function cellView(
 				? 'left'
 				: options.calcPrint && (typeof value === 'boolean' || isCellError(value))
 					? 'right'
-					: rtl && typeof value === 'string'
+					: directed && typeof value === 'string' && startsAtRight(shown.text)
 						? 'right'
 						: generalAlignment(value);
+	const fromRight = directed && spreadsFromRight(shown.text, hAlign, alignment?.readingOrder);
 	const { rotation, vertical } = rotationDegrees(alignment?.textRotation);
 	const wrap = alignment?.wrapText === true || hAlign === 'justify' || hAlign === 'distributed';
 	// Calc flattens formula results and rich text when the cell is printed without Wrap.
@@ -310,6 +307,7 @@ export function cellView(
 			: {},
 		hAlign,
 		...(rtl && { rtl }),
+		...(fromRight && { fromRight }),
 		vAlign: alignment?.vertical ?? 'bottom',
 		wrap,
 		shrink,
