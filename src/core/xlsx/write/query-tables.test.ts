@@ -69,6 +69,17 @@ describe('the name of a query table', () => {
 		expect((await edited(edit)).names).toEqual([local(range)]);
 	});
 
+	it('leaves a name of the user alone that is spelled like the one of the query', async () => {
+		const workbook = await loadXlsx(fixture('excel-query-table'));
+		const [own] = workbook.definedNames;
+		own!.formula = '5';
+		const { names, query } = await saved(createEditSession(workbook));
+		expect(names).toHaveLength(2);
+		expect(names[0]).toMatch(/^name="ExternalData_1".*>5$/);
+		expect(names[1]).toBe('name="ExternalData_2" localSheetId="1" hidden="1">Rates!$A$1:$B$3');
+		expect(query).toContain('name="ExternalData_2"');
+	});
+
 	it('is written for a query of Get Data and for a file of an earlier release', async () => {
 		const workbook = createWorkbook({ sheets: ['Main'] });
 		importHostTable(createEditSession(workbook), {

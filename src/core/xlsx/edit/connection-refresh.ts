@@ -7,7 +7,7 @@ import { deleteCell, forEachCellInRange, getCell, putCell } from '../cells';
 import { clearContents } from './cell-values';
 import { translateFormula } from '../formula/transform';
 import type { Cell, CellValue, Workbook } from '../model';
-import { queryRangeName, queryTargets, type QueryTarget } from '../links/query-targets';
+import { queryNames, queryTargets, type QueryTarget } from '../links/query-targets';
 import { sweepingSlicers } from '../slicer/kept';
 import {
 	guardQueryFill,
@@ -255,7 +255,7 @@ function resizeTarget(
 		});
 		return;
 	}
-	const name = queryRangeName(workbook, target.sheet, target.name);
+	const name = queryNames(workbook)(target.sheet, target.name);
 	if (name)
 		name.formula =
 			name.formula.slice(0, name.formula.lastIndexOf('!') + 1) +

@@ -1,10 +1,9 @@
 // Where a connection's data lands: the query tables that use it, the sheet and cell range each one
 // fills (a table, or the range a hidden defined name holds) and the properties that steer a refresh.
 import { parseRange, type CellRange } from '../address';
-import { uniqueDefinedName } from '../named-range';
 import { RELATIONSHIP_TYPES } from '../../opc/relationship-types';
 import { NS, first, elements, parseXml, relAttr } from '../../xml/index';
-import type { Table, Workbook } from '../model';
+import type { DefinedName, Table, Workbook } from '../model';
 import { SourceIndex } from '../read/source-index';
 import { queryRoot, readConnections } from './connections-read';
 import { queryFields, type QueryField } from './query-fields';
@@ -103,6 +102,7 @@ function savedTargets(workbook: Workbook, connectionId?: number): QueryTarget[] 
 	const disabled = new Set(workbook.dataConnections?.removedIds);
 	for (const connection of workbook.dataConnections?.connections ?? readConnections(workbook))
 		if (connection.deleted) disabled.add(connection.id);
+	const names = queryNames(workbook);
 	const out: QueryTarget[] = [];
 	for (const [sheetIndex, sheet] of workbook.sheets.entries()) {
 		const sheetPart =
@@ -130,7 +130,7 @@ function savedTargets(workbook: Workbook, connectionId?: number): QueryTarget[] 
 			const query = queryRoot(source, part);
 			if (!query || (connectionId !== undefined && query.id !== connectionId)) continue;
 			const { root: tag, id, name } = query;
-			const range = table ? table.range : nameRange(workbook, sheetIndex, name, sheet.name);
+			const range = table ? table.range : nameRange(names(sheetIndex, name), sheet.name);
 			if (!range) continue;
 			const grow = tag.getAttribute('growShrinkType');
 			const fields = queryFields(tag, range.end.col - range.start.col + 1, table);
@@ -159,25 +159,43 @@ function savedTargets(workbook: Workbook, connectionId?: number): QueryTarget[] 
 
 type PartRels = Map<string, string>;
 
-/** The range of the hidden name Excel keeps for a query table (named like the query table). */
-export function nameRange(
-	workbook: Workbook,
-	sheet: number,
-	queryName: string,
-	sheetName: string,
-): CellRange | undefined {
-	const wanted = queryRangeName(workbook, sheet, queryName);
-	const match = wanted
-		? /^=?(?:'((?:[^']|'')+)'|([^'!]+))!(\$?[A-Z]+\$?\d+(?::\$?[A-Z]+\$?\d+)?)$/i.exec(
-				wanted.formula,
-			)
+/** Finds the defined name of a query table; built once for all queries of a workbook. */
+export type QueryNames = (sheet: number, queryName: string) => DefinedName | undefined;
+
+/** What stays of a query's name in the defined name Excel makes of it. */
+const lettersOf = (name: string): string => name.replace(/[^\p{L}\p{N}.\\?]/gu, '').toLowerCase();
+
+/**
+ * The names Excel keeps for query tables. They are spelled like the query unless a defined name may
+ * not be: Excel 16 gives `my data-1` the name `my_data_1`, `A1` `A1_` and `2024 (x)` `_2024__x`. An
+ * ambiguous name is never the target.
+ */
+export function queryNames({ definedNames }: Workbook): QueryNames {
+	const exact = new Map<string, DefinedName | undefined>();
+	const alike = new Map<string, DefinedName>();
+	const key = (sheet: number | undefined, name: string) => `${sheet ?? ''}!${name}`;
+	for (const entry of definedNames) {
+		const own = key(entry.localSheet, entry.name.toLowerCase());
+		exact.set(own, exact.has(own) ? undefined : entry);
+		if (entry.localSheet === undefined) continue;
+		const loose = key(entry.localSheet, lettersOf(entry.name));
+		if (!alike.has(loose)) alike.set(loose, entry);
+	}
+	return (sheet, queryName) => {
+		const name = queryName.toLowerCase();
+		for (const own of [key(sheet, name), key(undefined, name)])
+			if (exact.has(own)) return exact.get(own);
+		return alike.get(key(sheet, lettersOf(name)));
+	};
+}
+
+/** The range of the hidden name Excel keeps for a query table (named after the query table). */
+export function nameRange(name: DefinedName | undefined, sheetName: string): CellRange | undefined {
+	const match = name
+		? /^=?(?:'((?:[^']|'')+)'|([^'!]+))!(\$?[A-Z]+\$?\d+(?::\$?[A-Z]+\$?\d+)?)$/i.exec(name.formula)
 		: null;
 	if (!match) return undefined;
 	const refSheet = (match[1] ?? match[2] ?? '').replace(/''/g, "'");
 	if (refSheet.toLowerCase() !== sheetName.toLowerCase()) return undefined;
 	return parseRange((match[3] ?? '').replace(/\$/g, ''));
-}
-
-export function queryRangeName(workbook: Workbook, sheet: number, queryName: string) {
-	return uniqueDefinedName(workbook.definedNames, sheet, queryName);
 }

@@ -7,7 +7,7 @@ import {
 } from '../../opc/relationships';
 import { NS, buildXml, children, first, parseXml } from '../../xml/index';
 import { MAX_CONNECTION_BYTES } from '../links/connections-read';
-import { nameRange } from '../links/query-targets';
+import { nameRange, queryNames } from '../links/query-targets';
 import type { Workbook, Worksheet } from '../model';
 import { CONTENT_TYPES, SourceIndex } from '../read/package';
 import { readBinaryConnections } from './connections';
@@ -104,6 +104,7 @@ export function attachQueries(
 	types.overrides.set(`/${CONNECTIONS}`, MIME + 'connections+xml');
 	types.defaults.set('rels', CONTENT_TYPES.rels);
 	const seen = new Set<string>();
+	const names = queryNames(workbook);
 	const targets = new Map<Worksheet, { type: string; part: string }[]>();
 	function add(sheet: Worksheet, owner: string, table?: TableQuery) {
 		const queries = [...source.rels(owner).values()].filter((rel) => rel.type === REL.queryTable);
@@ -121,7 +122,7 @@ export function attachQueries(
 			if (
 				!query ||
 				!accepted.has(query.id) ||
-				(!table && !nameRange(workbook, workbook.sheets.indexOf(sheet), query.name, sheet.name))
+				(!table && !nameRange(names(workbook.sheets.indexOf(sheet), query.name), sheet.name))
 			) {
 				skipped();
 				continue;

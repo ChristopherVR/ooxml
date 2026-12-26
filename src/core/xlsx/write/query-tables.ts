@@ -15,7 +15,7 @@ import {
 	type XmlElement,
 } from '../../xml/index';
 import { formatRange, parseRange, quoteSheetName, type CellRange } from '../address';
-import { nameRange } from '../links/query-targets';
+import { nameRange, queryNames } from '../links/query-targets';
 import type { DefinedName, Workbook } from '../model';
 import { boolAttr, numAttr, xAtt } from '../read/xml-util';
 import type { PackageWriter } from './package-writer';
@@ -139,10 +139,30 @@ export function syncQueryTables(
 	sheetParts: readonly string[],
 ): DefinedName[] {
 	const names = [...workbook.definedNames];
-	const local = (sheet: number, name: string) =>
-		names.findIndex(
-			(entry) => entry.localSheet === sheet && entry.name.toLowerCase() === name.toLowerCase(),
-		);
+	const find = queryNames(workbook);
+	const places = new Map(names.map((name, i) => [name, i]));
+	const spelled = new Set(
+		names.map(({ localSheet, name }) => `${localSheet}!${name.toLowerCase()}`),
+	);
+	/** The next free number of each sheet. */
+	const numbers = new Map<number, number>();
+	const freeName = (sheet: number): string => {
+		let n = numbers.get(sheet) ?? 1;
+		while (spelled.has(`${sheet}!externaldata_${n}`)) n++;
+		numbers.set(sheet, n + 1);
+		return `ExternalData_${n}`;
+	};
+	/** The place of the query's own name; one of the user that is spelled alike holds something else. */
+	const placeOf = (sheet: number, query: string): number | undefined => {
+		const name = find(sheet, query);
+		const isOwn =
+			name?.localSheet === sheet &&
+			(nameRange(name, workbook.sheets[sheet]!.name) || name.formula.includes('#REF!'));
+		const place = isOwn ? places.get(name) : undefined;
+		// Of two queries with one name the first keeps it.
+		if (isOwn) places.delete(name);
+		return place;
+	};
 	const syncTable = (sheet: number, tablePart: string, queryPart: string): void => {
 		const [tableXml, queryXml] = [textOf(writer, tablePart), textOf(writer, queryPart)];
 		if (!tableXml || !queryXml) return;
@@ -159,13 +179,12 @@ export function syncQueryTables(
 		if (refresh && (headless || boolAttr(refresh, 'headersInLastRefresh') === false))
 			setFlag(refresh, 'headersInLastRefresh', headless);
 		const formula = `${quoteSheetName(workbook.sheets[sheet]!.name)}!${absolute(range)}`;
-		const at = local(sheet, xAtt(root, 'name') ?? '');
-		if (at >= 0) names[at] = { ...names[at]!, formula };
+		const at = placeOf(sheet, xAtt(root, 'name') ?? '');
+		if (at !== undefined) names[at] = { ...names[at]!, formula };
 		else {
-			let n = 1;
-			while (local(sheet, `ExternalData_${n}`) >= 0) n++;
-			root.setAttribute('name', `ExternalData_${n}`);
-			names.push({ name: `ExternalData_${n}`, formula, localSheet: sheet, hidden: true });
+			const name = freeName(sheet);
+			root.setAttribute('name', name);
+			names.push({ name, formula, localSheet: sheet, hidden: true });
 		}
 		const after = [buildXml(table), buildXml(query)];
 		if (after[0] !== before[0]) writer.replace(tablePart, after[0]!);
@@ -180,13 +199,14 @@ export function syncQueryTables(
 				if (query) syncTable(sheet, part, query.part);
 			} else if (type === RELATIONSHIP_TYPES.queryTable) {
 				const xml = textOf(writer, part);
-				const name = xml && xAtt(parseXml(xml).documentElement, 'name');
+				const query = xml && xAtt(parseXml(xml).documentElement, 'name');
 				const title = workbook.sheets[sheet]!.name;
-				const range = name && nameRange(workbook, sheet, name, title);
-				if (!name || !range) writer.unlink(sheetPart, id, part);
-				else if (local(sheet, name) < 0)
+				const known = query ? find(sheet, query) : undefined;
+				const range = nameRange(known, title);
+				if (!known || !range) writer.unlink(sheetPart, id, part);
+				else if (known.localSheet === undefined)
 					names.push({
-						name,
+						name: known.name,
 						formula: `${quoteSheetName(title)}!${absolute(range)}`,
 						localSheet: sheet,
 						hidden: true,
