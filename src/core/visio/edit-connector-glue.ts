@@ -66,7 +66,7 @@ function connectedFromSheets(root: Element): Set<string> {
 }
 
 /**
- * A native glue cell of a top-level connector that its page's Connect rows name as FromSheet.
+ * A native glue cell of a connector that its page's Connect rows name as FromSheet.
  * A scan that asks about many cells of an unchanging page passes one `memo` for all of them, so
  * the page's Connect rows are read once instead of once per cell.
  */
@@ -78,8 +78,10 @@ export function isConnectedGlueCell(
 	if (node.localName !== 'Cell' || !isNativeGlueCell(attribute(node, 'N') ?? '', formula))
 		return false;
 	const shape = node.parentNode as Element | null;
-	const root = shape?.parentNode?.parentNode as Element | null | undefined;
-	if (shape?.localName !== 'Shape' || root?.localName !== 'PageContents') return false;
+	if (shape?.localName !== 'Shape') return false;
+	let root = shape.parentNode as Element | null;
+	while (root && root.localName !== 'PageContents') root = root.parentNode as Element | null;
+	if (!root) return false;
 	const id = attribute(shape, 'ID');
 	let ids = memo?.get(root);
 	if (!ids) {

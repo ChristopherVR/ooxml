@@ -308,7 +308,7 @@ export function glueParticipants(
 	for (const row of connectRows(root)) {
 		const to = attribute(row, 'ToSheet') ?? '',
 			from = attribute(row, 'FromSheet') ?? '';
-		if (members.has(from) && members.has(to) && (kept.has(from) || groupConnectorRow(row)))
+		if (members.has(from) && ((members.has(to) && kept.has(from)) || groupConnectorRow(row)))
 			continue;
 		if (to === shapeId || members.has(to)) connectorIds.add(from);
 		if (from === shapeId) own = true;
@@ -317,8 +317,15 @@ export function glueParticipants(
 			fail('UNSUPPORTED_GEOMETRY_EDIT', 'A group holding a connector or a glued member shape.');
 	}
 	if (own && connectorIds.size) fail('UNSUPPORTED_GEOMETRY_EDIT', UNSUPPORTED);
+	const resolve = (id: string): ConnectorGlue => {
+		const shape = topShape(root, id);
+		if (shape) return proveConnector(root, id, shape);
+		const nested = glueShape(root, id);
+		const proven = nested && groupConnector(nested);
+		return proven ?? proveConnector(root, id, undefined);
+	};
 	return {
-		connectors: [...internal, ...[...connectorIds].map((id) => proveConnector(root, id))],
+		connectors: [...internal, ...[...connectorIds].map(resolve)],
 		...(own ? { connector: proveConnector(root, shapeId) } : {}),
 	};
 }

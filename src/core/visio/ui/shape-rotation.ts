@@ -65,11 +65,13 @@ export function visioLocalRotationShape(
 					ids.size >= 10000 ||
 					hasLockedLayer(page, child) ||
 					new Set(rows.map((row) => row.fromCell)).size !== rows.length ||
-					rows.some(
-						(row) =>
-							!(row.fromCell === 'BeginX' || row.fromCell === 'EndX') ||
-							!siblings!.has(row.toShapeId),
-					)
+					rows.some((row) => {
+						if (row.fromCell !== 'BeginX' && row.fromCell !== 'EndX') return true;
+						if (siblings!.has(row.toShapeId)) return false;
+						if (row.toShapeId === shapeId || ids.has(row.toShapeId)) return true;
+						const target = topShapeById(page, row.toShapeId);
+						return !target || target.hidden || (target.kind !== 'shape' && target.kind !== 'group');
+					})
 				)
 					return undefined;
 				ids.add(child.id);

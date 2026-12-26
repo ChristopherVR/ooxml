@@ -238,7 +238,7 @@ export async function assertVisioMasterIndependence(
 		const shape = node.parentNode as Element | null;
 		const root = roots.get(pageId);
 		if (!root || !shape || !isStencilConnector(shape)) return false;
-		const glue = proven.get(shape) ?? proveConnector(root, attribute(shape, 'ID')!);
+		const glue = proven.get(shape) ?? proveConnector(root, attribute(shape, 'ID')!, shape);
 		proven.set(shape, glue);
 		const end = glue.ends[name.startsWith('Begin') ? 'begin' : 'end'];
 		return glue.shape === shape && end?.target === point.shapeId && end.point === point.index;

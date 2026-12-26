@@ -131,7 +131,7 @@ export function assertUngluedTree(root: Element, ids: ReadonlySet<string>, messa
 /**
  * Like `assertUngluedTree`, but connector ends glued to the tree's shapes are allowed: the core
  * lays those connectors out again after the edit (`glueParticipants`). A Connect record that
- * starts inside the tree is allowed only for a connector proved to join two siblings.
+ * starts inside the tree is allowed only for a connector proved by `prepareGroupConnector`.
  */
 export function assertFollowedGlueTree(
 	root: Element,
@@ -145,7 +145,7 @@ export function assertFollowedGlueTree(
 		for (const connection of children(container, 'Connect')) {
 			const from = attribute(connection, 'FromSheet') ?? '',
 				to = attribute(connection, 'ToSheet') ?? '';
-			if (ids.has(from) && ids.has(to) && groupConnectorRow(connection)) continue;
+			if (ids.has(from) && groupConnectorRow(connection)) continue;
 			if (
 				ids.has(from) ||
 				(ids.has(to) &&

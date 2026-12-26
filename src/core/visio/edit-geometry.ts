@@ -21,7 +21,7 @@ import {
 	rerouteConnector,
 } from './edit-connector-reroute';
 import { isVisioConnectorEdit } from './edit-connector-commands';
-import { attribute } from './sheet';
+import { attribute, children } from './sheet';
 import { fail } from './package-common';
 import { visioFormulaCachedValue } from './formula';
 import {
@@ -93,11 +93,33 @@ export function applyGeometryEdit(
 	const reroute = (pages: readonly string[]): readonly string[] => {
 		if (!pages.length) return pages;
 		const result = new Set(pages);
+		let movedSubtree: Set<string> | undefined;
+		const inMovedGroup = (id: string | undefined): boolean => {
+			if (!id) return false;
+			if (!movedSubtree) {
+				movedSubtree = new Set<string>();
+				const pending = [topShape(root, edit.shapeId)];
+				while (pending.length) {
+					const node = pending.pop();
+					if (!node) continue;
+					const nodeId = attribute(node, 'ID');
+					if (nodeId) movedSubtree.add(nodeId);
+					for (const container of children(node, 'Shapes'))
+						pending.push(...children(container, 'Shape'));
+				}
+			}
+			return movedSubtree.has(id);
+		};
 		for (const connector of glue.connectors) {
-			// A line in the group that is glued to nothing keeps its place in the group's frame.
+			// A line in the group that is glued to nothing, or only to siblings on a move,
+			// keeps its place in the group's frame.
 			if (
 				groupConnector(connector.shape) &&
-				(edit.type === 'move-shape' || (!connector.ends.begin && !connector.ends.end))
+				((!connector.ends.begin && !connector.ends.end) ||
+					(edit.type === 'move-shape' &&
+						inMovedGroup(attribute(connector.shape, 'ID')) &&
+						(!connector.ends.begin || inMovedGroup(connector.ends.begin.target)) &&
+						(!connector.ends.end || inMovedGroup(connector.ends.end.target))))
 			)
 				continue;
 			for (const page of rerouteConnector(roots, edit.pageId, connector, check)) result.add(page);

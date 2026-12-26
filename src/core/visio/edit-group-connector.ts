@@ -8,9 +8,11 @@ import {
 	registerStencilShape,
 	stencilTemplate,
 } from './edit-stencil-connector';
-import { proveConnector, connectRows } from './edit-connector';
+import { proveConnector, connectRows, topShape } from './edit-connector';
+import { shapeChain } from './edit-connector-world';
 import { proveConnectorShape } from './edit-connector-reroute';
 import { settleDrawnLine } from './edit-line-settle';
+import { isLineSheet } from './edit-geometry-admission';
 import { cells, numeric, setCell } from './edit-geometry-cells';
 
 /** A connector drawn here (no master) that is part of a group. */
@@ -26,9 +28,9 @@ function pageOf(shape: Element): Element {
 	return node;
 }
 
-/** A connector moving with its parent. Register only exact native glue to siblings; an end that is
- * glued to nothing is a plain point of the parent and goes along with it.
- * Moving one end outside this group would need a separate routing pass for that other parent.
+/** A connector moving with its parent. Register exact native glue to siblings or to a top-level
+ * shape outside the group (Visio 16.0 keeps both Connect rows and re-routes when the outer shape
+ * or group moves); an end that is glued to nothing is a plain point of the parent.
  */
 export function prepareGroupConnector(
 	shape: Element,
@@ -42,7 +44,7 @@ export function prepareGroupConnector(
 	const refuse = (): never =>
 		fail(
 			'UNSUPPORTED_GROUP_EDIT',
-			'An end of a grouped connector may only be glued to a shape in its own group.',
+			'An end of a grouped connector may only be glued to a sibling or top-level 2D shape.',
 		);
 	const siblings = shape.parentNode as Element;
 	const root = pageOf(shape);
@@ -63,6 +65,7 @@ export function prepareGroupConnector(
 		proveConnectorShape(shape);
 	}
 	const local = cells(shape);
+	const chain = shapeChain(root, id) ?? [shape];
 	for (const name of ['begin', 'end'] as const) {
 		const end = glue.ends[name];
 		if (!end) {
@@ -72,14 +75,16 @@ export function prepareGroupConnector(
 				return refuse();
 			continue;
 		}
+		const target =
+			(members ?? children(siblings, 'Shape')).find(
+				(item) => attribute(item, 'ID') === end.target,
+			) ?? topShape(root, end.target);
 		if (
-			!(members ?? children(siblings, 'Shape')).some(
-				(item) =>
-					item !== shape &&
-					attribute(item, 'ID') === end.target &&
-					!groupConnector(item) &&
-					['Shape', 'Group', undefined].includes(attribute(item, 'Type')),
-			)
+			!target ||
+			chain.includes(target) ||
+			groupConnector(target) ||
+			!['Shape', 'Group', undefined].includes(attribute(target, 'Type')) ||
+			isLineSheet(stencilTemplate(target) ? effectiveCells(target) : cells(target))
 		)
 			return refuse();
 	}

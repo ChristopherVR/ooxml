@@ -313,3 +313,55 @@ it.each([
 		]);
 	}
 });
+
+it('groups a connector glued to a shape outside the group, follows moves and ungroups cleanly', async () => {
+	const drawn = await run(await createVsdx(), [
+		{ type: 'create-rectangle', ...PAGE, shapeId: '1', x: 2, y: 2, width: 1, height: 1 },
+		{ type: 'create-rectangle', ...PAGE, shapeId: '2', x: 6, y: 2, width: 1, height: 1 },
+		{
+			type: 'create-line',
+			...PAGE,
+			shapeId: '3',
+			beginX: 2.5,
+			beginY: 2,
+			endX: 5.5,
+			endY: 2,
+			route: 'straight',
+			connect: { begin: '1', end: '2' },
+		},
+	]);
+	const before = await ends(drawn, '3');
+	// Group shape 1 and connector 3, leaving shape 2 outside the group.
+	const command = visioGroupCommand(await model(drawn), ['1', '3'])!;
+	expect(command.memberIds).toEqual(['1', '3']);
+	const grouped = await run(drawn, [command]);
+	near(await ends(grouped, '3'), before);
+	expect((await model(grouped)).connectors).toHaveLength(2);
+
+	// Moving outer shape 2 updates connector 3's glued end inside the group.
+	const movedOuter = await run(grouped, [
+		{ type: 'move-shape', ...PAGE, shapeId: '2', x: 7, y: 4 },
+	]);
+	const afterOuter = await ends(movedOuter, '3');
+	expect(afterOuter[2]).toBeGreaterThan(before[2]!);
+	expect(afterOuter[3]).toBeGreaterThan(before[3]!);
+
+	// Moving the group shifts shape 1 and updates connector 3's begin end while keeping end glued to shape 2.
+	const group = placed((await model(movedOuter)).shapes, command.shapeId);
+	const movedGroup = await run(movedOuter, [
+		{
+			type: 'move-shape',
+			...PAGE,
+			shapeId: group.id,
+			x: group.rotation!.pinX,
+			y: group.rotation!.pinY + 1,
+		},
+	]);
+	const afterGroup = await ends(movedGroup, '3');
+	expect(afterGroup[1]).toBeGreaterThan(afterOuter[1]!);
+
+	// Ungrouping preserves connector 3's endpoints and glue to both shapes 1 and 2.
+	const loose = await run(movedGroup, [visioUngroupCommand(await model(movedGroup), [group.id])!]);
+	near(await ends(loose, '3'), afterGroup);
+	expect((await model(loose)).connectors).toHaveLength(2);
+});

@@ -22,7 +22,8 @@ function groupable(page: VisioPage, id: string): VisioShape | undefined {
 		: undefined;
 }
 
-/** A connector can be grouped with the shapes its ends are glued to; a free end stays a point. */
+/** A connector can be grouped with the shapes its ends are glued to, or while keeping glue to a
+ * top-level 2D shape outside the group; a free end stays a point. */
 function groupableConnector(page: VisioPage, id: string, members: ReadonlySet<string>): boolean {
 	const shape = topShapeById(page, id);
 	if (
@@ -37,12 +38,12 @@ function groupableConnector(page: VisioPage, id: string, members: ReadonlySet<st
 	const rows = connectorsFromShape(page, id);
 	return (
 		new Set(rows.map((row) => row.fromCell)).size === rows.length &&
-		rows.every(
-			(row) =>
-				(row.fromCell === 'BeginX' || row.fromCell === 'EndX') &&
-				members.has(row.toShapeId) &&
-				!!groupable(page, row.toShapeId),
-		) &&
+		rows.every((row) => {
+			if (row.fromCell !== 'BeginX' && row.fromCell !== 'EndX') return false;
+			if (members.has(row.toShapeId)) return !!groupable(page, row.toShapeId);
+			const target = topShapeById(page, row.toShapeId);
+			return !!target && !target.hidden && (target.kind === 'shape' || target.kind === 'group');
+		}) &&
 		!page.connectors.some((row) => row.toShapeId === id)
 	);
 }

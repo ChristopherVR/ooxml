@@ -25,6 +25,7 @@ import {
 	connectRows,
 	glueBox,
 	glueEnd,
+	glueShape,
 	glueSites,
 	hasConnectionPoints,
 	topShape,
@@ -173,11 +174,13 @@ export function rerouteConnector(
 	if (
 		route === 'straight' &&
 		current === 'straight' &&
-		ENDS.every(
-			(end) =>
-				sameLineCoordinate(numeric(local.get(`${prefix(end)}X`)), chosen[end].point.x) &&
-				sameLineCoordinate(numeric(local.get(`${prefix(end)}Y`)), chosen[end].point.y),
-		)
+		ENDS.every((end) => {
+			const before = stored(end);
+			return (
+				sameLineCoordinate(before.x, chosen[end].point.x) &&
+				sameLineCoordinate(before.y, chosen[end].point.y)
+			);
+		})
 	)
 		return [];
 	if (options.route) setRouteCells(shape, options.route);
@@ -337,7 +340,7 @@ export function refuseStencilConnector(root: Element | undefined, shapeId: strin
 		const from = attribute(row, 'FromSheet') ?? '';
 		if (from !== shapeId && attribute(row, 'ToSheet') !== shapeId) continue;
 		if (!/^(Begin|End)X$/.test(attribute(row, 'FromCell') ?? '')) continue;
-		const connector = topShape(root, from);
+		const connector = glueShape(root, from);
 		if (stencilTemplate(connector)) proveAnyStencilConnector(connector!);
 		else if (connector?.hasAttribute('Master') || connector?.hasAttribute('MasterShape'))
 			fail('UNSUPPORTED_GEOMETRY_EDIT', STENCIL_CONNECTOR);

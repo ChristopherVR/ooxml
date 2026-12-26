@@ -1,5 +1,7 @@
 import { executableCellFormula } from './cell-formula';
 import type { VisioEdit } from './edit-commands';
+import { connectRows, topShape } from './edit-connector';
+import { shapeChain } from './edit-connector-world';
 import { groupConnector, markStencilMember } from './edit-group-rotation';
 import { isDrawnConnector, prepareGroupConnector } from './edit-group-connector';
 import { assertInstanceLayersUnlocked } from './edit-instance-format';
@@ -110,6 +112,46 @@ function instancesIn(top: Element): Element[] {
 	return found;
 }
 
+/** Prepare grouped connectors glued to an edited shape outside their group so rerouting updates them. */
+async function prepareExternalGroupConnectors(
+	root: Element,
+	shapeId: string,
+	template: MasterTemplate,
+	check: () => void,
+): Promise<void> {
+	const targetIds = new Set<string>([shapeId]);
+	const pending = [topShape(root, shapeId)];
+	while (pending.length) {
+		check();
+		const node = pending.pop();
+		if (!node) continue;
+		const id = attribute(node, 'ID');
+		if (id) targetIds.add(id);
+		for (const container of children(node, 'Shapes')) pending.push(...children(container, 'Shape'));
+	}
+	for (const row of connectRows(root)) {
+		if (!targetIds.has(attribute(row, 'ToSheet') ?? '')) continue;
+		const fromId = attribute(row, 'FromSheet');
+		if (!fromId) continue;
+		const chain = shapeChain(root, fromId);
+		if (!chain || chain.length <= 1) continue;
+		const connector = chain.at(-1)!;
+		if (groupConnector(connector)) continue;
+		if (connector.hasAttribute('Master')) {
+			let master: Element;
+			try {
+				master = await template(attribute(connector, 'Master')!);
+			} catch (error) {
+				if (!(error instanceof VisioPackageError) || error.code.startsWith('LIMIT_')) throw error;
+				continue;
+			}
+			prepareGroupConnector(connector, master);
+		} else if (isDrawnConnector(connector)) {
+			prepareGroupConnector(connector, undefined);
+		}
+	}
+}
+
 /**
  * The stencil instances that group, ungroup, move or rotate commands reach: members to be
  * grouped, and the instances inside a group that is ungrouped, moved or rotated. Each is proved
@@ -126,6 +168,18 @@ export async function groupInstances(
 	const result = new Map<Element, GroupInstance>();
 	for (const command of commands) {
 		check();
+		if (!('pageId' in command)) continue;
+		const root = roots.get(command.pageId);
+		if (!root) continue;
+		if (
+			command.type === 'move-shape' ||
+			command.type === 'resize-shape' ||
+			command.type === 'rotate-shape' ||
+			command.type === 'flip-shape' ||
+			command.type === 'add-connection-point' ||
+			command.type === 'delete-connection-point'
+		)
+			await prepareExternalGroupConnectors(root, command.shapeId, template, check);
 		const grouping = command.type === 'group-shapes';
 		if (
 			!grouping &&
@@ -134,8 +188,6 @@ export async function groupInstances(
 			command.type !== 'rotate-shape'
 		)
 			continue;
-		const root = roots.get(command.pageId);
-		if (!root) continue;
 		const ids = new Set(grouping ? command.memberIds : [command.shapeId]);
 		for (const shape of pageShapes(root)) {
 			if (!ids.has(attribute(shape, 'ID') ?? '')) continue;
