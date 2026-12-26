@@ -25,6 +25,7 @@ network request must update this file in the same commit.
 | PowerPoint: Share / Broadcast without a server     | `wss://y-webrtc-eu.fly.dev`, public STUN                                                                                                                           | Only when the user starts it                                                          | Configure a signaling server or `serverUrl`                                                                                            |
 | PowerPoint: Share / Broadcast with a server        | The host's or user's server                                                                                                                                        | Only when the user starts it                                                          | Do not start a session                                                                                                                 |
 | PowerPoint (Node): signature inspection            | The OCSP responder named in the certificate                                                                                                                        | When a signature value verifies                                                       | `checkRevocation: false` (see below)                                                                                                   |
+| PowerPoint: live captions in a slide show          | The browser's speech recognition service, chosen by the browser's maker                                                                                            | No: only after the presenter turns captions on, and allows the microphone             | Leave captions off; refuse the microphone; no viewer option blocks them (see below)                                                    |
 | PowerPoint: AI assistant                           | The connection the host configures                                                                                                                                 | No (host must enable it)                                                              | Do not pass `ai`                                                                                                                       |
 | Teams: sync and signaling                          | The configured `syncUrl` and `signalingUrl`                                                                                                                        | Only when a server is configured                                                      | Local mode                                                                                                                             |
 | Teams: calls                                       | `stun:stun.l.google.com:19302`, then peers                                                                                                                         | Yes, when a call starts                                                               | `iceServers` (your own STUN/TURN, or `[]`)                                                                                             |
@@ -192,6 +193,37 @@ settings control those snapshots.
 During an active PowerPoint collaboration session, a picture edit also shares
 the edited image, its original bitmap and removal marks with the room through
 the existing collaboration transport. Leave the room to keep edits local.
+
+### Live captions in a slide show
+
+Captions use the browser's speech recognition (`SpeechRecognition`, or `webkitSpeechRecognition`).
+**In some browsers, Chrome among them, this sends the microphone's sound to a server of the
+browser's maker while captions are on.** The viewer sends nothing itself, cannot tell where a
+browser does the work and does not ask it to stay on the device. It gives the browser the spoken
+language and gets text back; it stores neither the sound nor the text. In a browser without speech
+recognition, captions only say that they are not supported.
+
+Captions are off whenever a presentation is opened. The choice is kept neither in the file nor on
+the device; only the spoken language is a saved preference. They start when the presenter turns
+them on, and the browser asks for the microphone first. While they are on, listening starts again
+whenever the browser ends it. What turns them on differs by package:
+
+- **React and Svelte:** Subtitles on the Slide Show tab or in the Present menu, the subtitles box
+  in Set Up Slide Show, or `J` during a show. The first three can be set before the show, which then
+  listens from its first slide on, and in later shows until they are cleared. In React, Captions in
+  Presenter View listens, too.
+- **Angular:** Subtitles on the Slide Show tab, or `J` during a show. The tab's command can be set
+  before the show, with the same effect.
+- **Vue:** `J` during a show.
+- **Vanilla:** Captions in Presenter View.
+
+The same command, or the end of the show, stops them. With React's and Vanilla's Presenter View,
+the caption text also goes to the audience window with the rest of the show's state
+(`BroadcastChannel`, or the `channel` of the host's `presenterSession`). An audience window never
+listens.
+
+Hosts can hide the command with `customization` (`slideShow.captions.subtitles`), but that leaves
+`J` working. No option turns captions off altogether yet.
 
 ### Cameo camera preview
 
