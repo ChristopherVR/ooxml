@@ -160,7 +160,8 @@ describe('soft edges', () => {
 		];
 		const { svg, dispose } = render();
 		const paths = [...svg.querySelectorAll('[data-geometry]')];
-		expect(paths).toHaveLength(2);
+		// The filled area lies under the lines of both sections.
+		expect(paths).toHaveLength(3);
 		expect(paths[0]!.parentElement).toBe(paths[1]!.parentElement);
 		// The connector tool's highlight reaches the outlines through this wrapper.
 		const soft = paths[0]!.closest('[data-shape-id] > [data-soft-edges]')!;

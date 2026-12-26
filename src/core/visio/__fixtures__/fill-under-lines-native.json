@@ -1,0 +1,7 @@
+{
+	"lines before the fill": { "line": "#0070c0", "fill": "#c00000" },
+	"lines after the fill": { "line": "#0070c0", "fill": "#c00000" },
+	"line between two fills": { "line": "#0070c0", "fill": "#c00000" },
+	"half transparent fill": { "line": "#0070c0", "fill": "#e08080" },
+	"fill without a line": { "line": "#0070c0", "fill": "#c00000" }
+}

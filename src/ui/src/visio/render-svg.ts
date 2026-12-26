@@ -359,13 +359,14 @@ function drawOwn(
 		(solid && projectPathData(geometry.path, solid.projection)) ||
 		(geometry.pattern?.path ?? jumps?.[index] ?? geometry.path);
 	// Visio fills all geometry sections of a shape as one area: where they overlap they cut holes.
-	// The area is painted first and every section keeps its own stroke.
+	// The area is painted first and every section keeps its own stroke, on top of all fills.
 	const filled = shape.geometry.flatMap((geometry, index) =>
 		geometry.fill ? [pathData(geometry, index)] : [],
 	);
 	const compound =
 		fill !== 'none' &&
-		filled.length > 1 &&
+		filled.length > 0 &&
+		shape.geometry.length > 1 &&
 		!shape.geometry.some((geometry) => geometry.pattern?.fill);
 	if (compound) {
 		context.nodes++;
