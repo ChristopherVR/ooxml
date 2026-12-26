@@ -107,10 +107,15 @@ export function excelEvents(
 			apply();
 			if (!state.enableEvents) return;
 			const next = input.activeSheet();
-			if (index === next) return;
-			const after = input.sheets()[next];
+			const sheets = input.sheets();
+			const after = sheets[next];
+			// A sheet added in front keeps the index. Ports without an identity may be made anew.
+			if (index === next && !(before?.identity && after?.identity)) return;
 			if (before && after && (before.identity ?? before) === (after.identity ?? after)) return;
-			if (before) emit(before, 'Deactivate');
+			// Nothing can be read of a sheet that was deleted, so its handlers stay quiet.
+			const left = before?.identity;
+			if (before && (!left || sheets.some(({ identity }) => identity === left)))
+				emit(before, 'Deactivate');
 			if (after) emit(after, 'Activate');
 		},
 		workbookEvents(action: VbaWorkbookEvent): readonly VbaHostEvent[] {
