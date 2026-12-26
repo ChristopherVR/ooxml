@@ -26,12 +26,14 @@ export class LinkedMacros {
 	readonly #books = new Map<string, OpenBook>();
 	readonly #stop: () => void;
 	#asking = false;
+	/** Takes back the question on screen. */
+	#dismiss: (() => void) | undefined;
 	#disposed = false;
 
 	constructor(private readonly core: EditorCore) {
 		// A workbook that became read-only or shared, or a host that turned macros off, ends them.
 		const check = () => {
-			if (this.#books.size && !linkedMacrosAllowed(core)) this.#closeAll();
+			if ((this.#asking || this.#books.size) && !linkedMacrosAllowed(core)) this.#closeAll();
 		};
 		core.host.addEventListener('editor-state-change', check);
 		this.#stop = () => core.host.removeEventListener('editor-state-change', check);
@@ -80,7 +82,9 @@ export class LinkedMacros {
 				core.workbook === workbook &&
 				linkedMacrosAllowed(core) &&
 				externalLinksOf(workbook)[macro.index]?.target === macro.target;
-			const file = await askLinkedWorkbook(ctx, macro);
+			const file = await askLinkedWorkbook(ctx, macro, current, (close) => {
+				this.#dismiss = close;
+			});
 			if (!file || !current()) return;
 			const book = await this.#open(macro, file, current);
 			if (!book) return;
@@ -143,6 +147,8 @@ export class LinkedMacros {
 		current: () => boolean,
 	): Promise<OpenBook | undefined> {
 		const { core } = this;
+		// Not the file itself: what stays open would keep its bytes too.
+		const { origin } = file;
 		const workbook = await this.#load(macro, file, current);
 		if (!workbook || !current()) return undefined;
 		const source = workbookVbaSource(workbook);
@@ -163,10 +169,9 @@ export class LinkedMacros {
 			fileName: () => macro.file,
 			locale: () => core.locale,
 			readOnly: () => !linkedMacrosAllowed(core),
-			// What the host says of the open file is not said of this one.
+			// Asked before each step of a run. What the host says of the open file is not said of this one.
 			activeContent: () => ({
-				...core.customizationInput?.activeContent,
-				fileOrigin: file.origin,
+				fileOrigin: linkedMacrosAllowed(core) ? origin : 'internet',
 			}),
 			opened: { file: macro.file, returnFocus: () => core.ctx.grid()?.focus() },
 			officeHost: (signal) => workbookVbaHost(core, signal, false, linked),
@@ -188,6 +193,9 @@ export class LinkedMacros {
 	}
 
 	#closeAll(): void {
+		this.#dismiss?.();
+		// What was cut off cannot turn the events of this workbook on again itself.
+		if (this.busy) this.core.vbaApplication.enableEvents = true;
 		for (const book of this.#books.values()) book.close();
 		this.#books.clear();
 	}

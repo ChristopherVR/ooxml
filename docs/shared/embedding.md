@@ -241,7 +241,8 @@ attribute overrides it.
 | `activeX`      | `'user'` (default), `'off'`, `'prompt'` | Reserved for ActiveX controls, which no editor runs yet: they are shown as pictures                                                    |
 
 A browser cannot see where a file came from, so only the host can say so. Set the section before
-loading the file; the origin is checked again when the user selects Enable Content. A value the
+loading the file. Marking a file `'internet'` after its macros were enabled ends that consent and
+stops a macro at its next step in the document. A value the
 editors do not know counts as the strictest one.
 
 ```ts
@@ -269,7 +270,8 @@ Event handlers of the open workbook run for the macro's changes only while its o
 enabled, and `Application.EnableEvents` applies to both workbooks. At most four linked workbooks are
 open at a time. A linked workbook with the name of the open one is refused, as in Excel. A linked
 workbook cannot open further ones. All of them are released when the workbook is closed or replaced,
-becomes read-only or shared, or when the host turns macros or linked macros off.
+becomes read-only or shared, or when the host turns macros or linked macros off. A macro that this
+cuts off no longer keeps `Application.EnableEvents` off.
 
 ## Add-in ribbon tabs
 

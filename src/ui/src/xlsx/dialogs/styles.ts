@@ -21,7 +21,7 @@ export const DIALOG_CSS = `
 .xve-field-label { color: var(--xve-muted-foreground, var(--office-muted-foreground, #605e5c)); }
 .xve-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; margin: 0; }
 .xve-facts dt { color: var(--xve-muted-foreground, var(--office-muted-foreground, #605e5c)); }
-.xve-facts dd { margin: 0; overflow-wrap: anywhere; }
+.xve-facts dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .xve-pivot-number-format { display: flex; align-items: center; gap: 8px; }
 .xve-pivot-number-format span { color: var(--xve-muted-foreground, var(--office-muted-foreground, #605e5c)); }
 .xve-input { box-sizing: border-box; min-height: 28px; padding: 3px 6px; border-radius: var(--xve-radius, var(--office-radius, 4px));

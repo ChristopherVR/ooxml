@@ -24,12 +24,13 @@ export interface LinkedMacro {
 const COUNTED: ReadonlySet<Workbook['format']> = new Set(['xlsx', 'xlsm', 'xltx', 'xltm', 'xlam']);
 
 /**
- * Characters that make a name read as something else in a question to the user: controls, line
- * and paragraph separators, and the marks that reorder or hide text (`cod.exe` as `exe.doc`).
+ * Characters that make a name read as something else in a question to the user: controls, line and
+ * paragraph separators, marks that reorder text (`cod.exe` as `exe.doc`) and all that shows nothing.
  */
-const MISLEADING =
-	// oxlint-disable-next-line no-control-regex
-	/[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/;
+const MISLEADING = /[\p{Cc}\p{Default_Ignorable_Code_Point}\p{Bidi_Control}\u2028\u2029\u2800]/u;
+
+/** The longest name a file system takes. */
+const MAX_FILE_NAME = 255;
 
 /** The last part of a path or address, with its percent escapes read. */
 function fileOf(target: string): string | undefined {
@@ -85,8 +86,9 @@ export function linkedMacroOf(workbook: Workbook, macro: KeptMacro): LinkedMacro
 	if (!link || link.kind !== 'workbook') return undefined;
 	const { target } = link;
 	const file = linkTargetProblem(target) ? undefined : fileOf(target);
-	if (!file || MISLEADING.test(target) || MISLEADING.test(file)) return undefined;
+	if (!file || file.length > MAX_FILE_NAME) return undefined;
 	const procedure = buttonAssignment(at.procedure);
 	if (procedure === null || procedure !== at.procedure) return undefined;
+	if ([target, file, procedure].some((shown) => MISLEADING.test(shown))) return undefined;
 	return { procedure, index: at.index, target, file, link };
 }

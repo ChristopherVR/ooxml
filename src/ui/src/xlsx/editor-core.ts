@@ -255,6 +255,7 @@ export class EditorCore {
 		this.vba.released = () => {
 			this.linkedMacros?.dispose();
 			this.linkedMacros = undefined;
+			this.vbaApplication = { enableEvents: true };
 		};
 		this.dirty = new DirtyState((dirty) => {
 			emit(host, 'dirty-change', { dirty });
@@ -470,7 +471,6 @@ export class EditorCore {
 		{ calculate = true, sameFile = false }: { calculate?: boolean; sameFile?: boolean } = {},
 	): boolean {
 		this.vba.document();
-		this.vbaApplication = { enableEvents: true };
 		this.loading = false;
 		if (!sameFile) this.recovery?.reset();
 		// The room is bound to the old edit session: leave it, and rejoin below only when the host

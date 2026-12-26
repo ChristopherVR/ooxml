@@ -179,3 +179,35 @@ test('the host supplies the linked workbook, or keeps its macros off', async ({ 
 	await expect(bar).toHaveCount(0);
 	await expect(action('Mark')).toHaveCount(0);
 });
+
+test('a key that is still held never enables the linked workbook', async ({ page }) => {
+	const { host, action, dialog, bar, value } = await open(page, 'vanilla');
+	const bytes = [...(await tools())];
+	await host.evaluate((node, content) => {
+		(node as unknown as { customization: unknown }).customization = {
+			dataSources: {
+				linkedWorkbooks: { resolve: async () => ({ bytes: new Uint8Array(content) }) },
+			},
+		};
+	}, bytes);
+	const enable = bar.getByRole('button', { name: 'Enable Content' });
+	await action('Mark').click();
+	await dialog.getByRole('button', { name: 'Open', exact: true }).focus();
+	// Each further `down` of a key that is not up is a repeat, as of a key that is held.
+	await page.keyboard.down('Enter');
+	await expect(enable).toBeFocused();
+	for (let i = 0; i < 3; i++) await page.keyboard.down('Enter');
+	await expect(enable).toBeVisible();
+	await page.keyboard.up('Enter');
+
+	await action('Mark').focus();
+	await page.keyboard.down('Enter');
+	await expect(enable).toBeFocused();
+	for (let i = 0; i < 3; i++) await page.keyboard.down('Enter');
+	await page.keyboard.up('Enter');
+	await expect(enable).toBeVisible();
+	expect(await value(1)).toBeNull();
+
+	await page.keyboard.press('Enter');
+	await expect(bar).toHaveCount(0);
+});

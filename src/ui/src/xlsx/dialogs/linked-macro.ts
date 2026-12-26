@@ -2,7 +2,7 @@ import type { LinkedWorkbookFile } from 'ooxml-core/embedding';
 import type { LinkedMacro } from 'ooxml-core/xlsx';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { el, text } from './fields';
-import { showDialog } from './frame';
+import { showDialog, type OpenDialog } from './frame';
 import { pickLinkFile } from './inspect-link';
 import { callProvider } from './provider-call';
 
@@ -23,17 +23,20 @@ function facts(ctx: EditorContext, rows: readonly (readonly [string, string])[])
 
 /**
  * Asks before a linked workbook is opened for one of its macros, then gets the file from the host
- * or, without a host provider, from the user. Undefined when the user cancelled.
+ * or, without a host provider, from the user. Undefined when the user cancelled, or once `current`
+ * says that the question is out of date. `opened` is given the function that takes it back.
  */
 export async function askLinkedWorkbook(
 	ctx: EditorContext,
 	macro: LinkedMacro,
+	current: () => boolean,
+	opened: (close: () => void) => void,
 ): Promise<LinkedWorkbookFile | undefined> {
 	const provider = ctx.dataSources?.()?.linkedWorkbooks;
 	const closed = new AbortController();
 	const status = text(ctx, provider ? '' : 'You choose the file in the next step.');
 	status.setAttribute('role', 'status');
-	let dialog: HTMLElement | undefined;
+	let dialog: OpenDialog | undefined;
 	try {
 		return await showDialog<LinkedWorkbookFile>(
 			ctx,
@@ -56,10 +59,14 @@ export async function askLinkedWorkbook(
 				],
 				// Enter that is still held from the button must not confirm the question.
 				opened: () =>
-					dialog
-						?.querySelector<HTMLElement>('.xve-dialog-footer .xve-btn:not(.xve-btn-primary)')
+					dialog?.element
+						.querySelector<HTMLElement>('.xve-dialog-footer .xve-btn:not(.xve-btn-primary)')
 						?.focus(),
 				submit: async () => {
+					if (!current()) {
+						dialog?.close();
+						return undefined;
+					}
 					if (!provider) return pickLinkFile(ctx, macro.link);
 					status.textContent = ctx.t('Loading');
 					try {
@@ -84,7 +91,18 @@ export async function askLinkedWorkbook(
 					return undefined;
 				},
 			},
-			(open) => (dialog = open.element),
+			(open) => {
+				dialog = open;
+				opened(open.close);
+				// The second click of a double click on the button meets whatever has opened under it.
+				open.element.addEventListener(
+					'click',
+					(event) => {
+						if (event.detail > 1) event.stopImmediatePropagation();
+					},
+					true,
+				);
+			},
 		);
 	} finally {
 		closed.abort();

@@ -83,8 +83,23 @@ describe('linkedMacroOf', () => {
 			'Tools\u200b.xlsm',
 			'Trusted.xlsm%2F..%2FTools.xlsm',
 			'Tools%0ATrusted.xlsm',
+			// Characters that show nothing: a soft hyphen, a Hangul filler, a selector, a tag, a blank.
+			'Tools\u00ad.xlsm',
+			'Tools\u3164.xlsm',
+			'Tools\ufe0e.xlsm',
+			'Tools%F3%A0%81%81.xlsm',
+			'Tools\u2800.xlsm',
+			// Longer than any file name, so the text after it could be out of sight.
+			'a'.repeat(300) + '.xlsm',
 		])
 			expect(find('[1]!Run', [link(target)])).toBeUndefined();
+	});
+
+	it('refuses a procedure whose name shows nothing', () => {
+		const links = [link('Tools.xlsm')];
+		expect(find('[1]!\u3164', links)).toBeUndefined();
+		expect(find('[1]!Run\uffa0', links)).toBeUndefined();
+		expect(find('Tools.xlsm!Module1.\u115f', links)).toBeUndefined();
 	});
 
 	it('reads the links of a workbook saved by Excel', async () => {
