@@ -6,6 +6,7 @@ import { type CellRange, rangesIntersect } from '../address';
 import { getCell } from '../cells';
 import type {
 	ConditionalFormat,
+	ConditionalRule,
 	PivotConditionalFormat,
 	PivotHiddenLook,
 	PivotTable,
@@ -13,10 +14,17 @@ import type {
 	Worksheet,
 } from '../model';
 import { pivotGrid, type PivotGrid } from '../pivot/aggregate';
-import { pivotAreaIsGone } from '../pivot/areas';
+import { movedMeasures, pivotAreaIsGone } from '../pivot/areas';
 import { pivotColumnFields, pivotRowFields, pivotValuesIndex } from '../pivot/axes';
 import { pivotValueKey } from '../pivot/data';
 import { pivotMeasures } from '../pivot/measures';
+import {
+	coverage,
+	type LineItems,
+	movedRuleCells,
+	pivotAxesMoved,
+	rectangles,
+} from './pivot-rule-cells';
 
 /** More hidden looks than this are not kept. */
 const MAX_HIDDEN = 10_000;
@@ -24,19 +32,27 @@ const MAX_HIDDEN = 10_000;
 const MAX_COVERED = 5_000_000;
 
 /** A row or column by what it shows (`item`) and by what kind of row or column it is (`kind`). */
-interface Line {
+interface Line extends LineItems {
 	item: string;
 	kind: string;
 }
 
 const measureKey = ({ field, aggregate }: PivotValueField) => JSON.stringify([field, aggregate]);
 
+const NO_ITEMS: ReadonlyMap<string, string> = new Map();
+
 /** The rows and columns of a layout, by fields and items instead of positions. */
-function linesOf(pivot: PivotTable, grid: PivotGrid): { rows: Line[]; columns: Line[] } {
-	const measures = pivotMeasures(pivot).map(measureKey);
+function linesOf(
+	pivot: PivotTable,
+	grid: PivotGrid,
+	/** What stands for each value field in the keys of the lines. */
+	measures: readonly string[],
+): { rows: Line[]; columns: Line[] } {
 	const valuesAt = pivotValuesIndex(pivot);
 	const rowFields = pivotRowFields(pivot);
 	const columnFields = pivotColumnFields(pivot);
+	const levels: (string | null)[] = [...rowFields];
+	if (valuesAt >= 0) levels.splice(valuesAt, 0, null);
 	const labels = grid.rowLabelColumns ?? 1;
 	const page = pivot.pageFilter ? 2 : 0;
 	const rows = grid.values.map((_line, row): Line => {
@@ -48,36 +64,45 @@ function linesOf(pivot: PivotTable, grid: PivotGrid): { rows: Line[]; columns: L
 					: row === grid.firstDataRow - 1
 						? 'captions'
 						: `head${row - page}`;
-			return { item: at, kind: at };
+			return { item: at, kind: at, measure: -1, items: NO_ITEMS, total: undefined };
 		}
 		const entry = grid.rowEntries?.[row - grid.firstDataRow];
 		const fixed = [entry?.type ?? 'item', measures[entry?.measure ?? -1] ?? ''];
+		const measure = entry?.measure ?? -1;
 		if (!entry || entry.type === 'grand')
-			return { item: JSON.stringify(fixed), kind: JSON.stringify(fixed) };
+			return {
+				item: JSON.stringify(fixed),
+				kind: JSON.stringify(fixed),
+				measure,
+				items: NO_ITEMS,
+				total: 'grand',
+			};
+		const items = new Map<string, string>();
 		const path = entry.indices.map((index, level) => {
 			if (level === valuesAt) return ['', measures[index] ?? ''];
 			const field = valuesAt >= 0 && level > valuesAt ? level - 1 : level;
-			return [rowFields[field]!, pivotValueKey(grid.axisItems?.[field]?.[index] ?? null)];
+			const key = pivotValueKey(grid.axisItems?.[field]?.[index] ?? null);
+			items.set(rowFields[field]!, key);
+			return [rowFields[field]!, key];
 		});
+		const isDetail = !entry.type && (path.length === levels.length || !!pivot.display?.collapsed);
 		return {
 			item: JSON.stringify([...fixed, path]),
 			kind: JSON.stringify([...fixed, path.map(([field, item]) => field || item)]),
+			measure,
+			items,
+			total: entry.type === 'blank' ? undefined : isDetail ? 'none' : 'subtotal',
 		};
 	});
 	const perEntry = valuesAt >= 0 ? 1 : measures.length;
-	const levels: (string | null)[] = [...rowFields];
-	if (valuesAt >= 0) levels.splice(valuesAt, 0, null);
 	const columns = (grid.values[0] ?? []).map((_value, column): Line => {
 		if (column < labels) {
 			const key = JSON.stringify(labels === 1 && levels.length > 1 ? 'labels' : [levels[column]]);
-			return { item: key, kind: key };
+			return { item: key, kind: key, measure: -1, items: NO_ITEMS, total: undefined };
 		}
+		const measure = valuesAt >= 0 ? -1 : (column - labels) % perEntry;
 		const entry = grid.columnEntries?.[Math.floor((column - labels) / perEntry)];
-		const fixed = [
-			entry?.kind ?? '',
-			entry?.fn ?? '',
-			valuesAt >= 0 ? '' : (measures[(column - labels) % perEntry] ?? ''),
-		];
+		const fixed = [entry?.kind ?? '', entry?.fn ?? '', measures[measure] ?? ''];
 		const path = (entry?.values ?? []).map((value, level) => [
 			columnFields[level],
 			pivotValueKey(value),
@@ -85,6 +110,15 @@ function linesOf(pivot: PivotTable, grid: PivotGrid): { rows: Line[]; columns: L
 		return {
 			item: JSON.stringify([...fixed, path]),
 			kind: JSON.stringify([...fixed, path.map(([field]) => field)]),
+			measure,
+			items: new Map(path.map(([field, key]) => [field!, key!])),
+			// Without column fields the one column of values is not a total.
+			total:
+				!columnFields.length || entry?.kind === 'leaf'
+					? 'none'
+					: entry?.kind === 'subtotal'
+						? 'subtotal'
+						: 'grand',
 		};
 	});
 	return { rows, columns };
@@ -138,8 +172,16 @@ export function pivotLooks(
 	const names = new Set((old.conditionalFormats ?? []).map(({ priority }) => priority));
 	if (!old.formats?.length && !names.size) return undefined;
 	const oldGrid = pivotGrid(old);
-	const before = linesOf(old, oldGrid);
-	const after = linesOf(next, grid);
+	// A value field that now summarizes another way is still the same column.
+	const measures = pivotMeasures(next).map(measureKey);
+	const moved = movedMeasures(old, next);
+	const before = linesOf(
+		old,
+		oldGrid,
+		pivotMeasures(old).map((measure, at) => measures[moved[at]!] ?? measureKey(measure)),
+	);
+	const after = linesOf(next, grid, measures);
+	const axesMoved = pivotAxesMoved(old, next);
 	const oldRows = positions(before.rows);
 	const oldColumns = positions(before.columns);
 	const newRows = positions(after.rows);
@@ -215,6 +257,19 @@ export function pivotLooks(
 		MAX_COVERED
 	)
 		throw new Error('The PivotTable result is too large.');
+	/** The cells of a rule once fields have moved: none when they do not follow from its areas. */
+	const movedCells = (
+		rules: readonly ConditionalRule[],
+		covered: Uint8Array,
+	): ((row: number, column: number) => boolean) => {
+		for (const { pivot } of rules) {
+			const was = old.conditionalFormats?.find(({ priority }) => priority === pivot);
+			const link = links.find(({ priority }) => priority === pivot);
+			const cells = was && link && movedRuleCells(was, link, before, after, covered);
+			if (cells) return (row, column) => cells[row * after.columns.length + column] === 1;
+		}
+		return () => false;
+	};
 	const isGone = pivotAreaIsGone(next);
 	const links = (next.conditionalFormats ?? []).filter(({ areas }) => !areas.every(isGone));
 	const kept = new Set(links.map(({ priority }) => priority));
@@ -231,11 +286,13 @@ export function pivotLooks(
 			formats.set(format, undefined);
 			continue;
 		}
-		const isCovered = carried(
-			(row, column) => covered[row * width + column] === 1,
-			(look) => format.rules.some(({ pivot }) => look.rules?.includes(pivot ?? -1)),
-			false,
-		);
+		const isCovered = axesMoved
+			? movedCells(rules, covered)
+			: carried(
+					(row, column) => covered[row * width + column] === 1,
+					(look) => format.rules.some(({ pivot }) => look.rules?.includes(pivot ?? -1)),
+					false,
+				);
 		const ranges = [
 			...format.ranges.filter((range) => !rangesIntersect(range, area)),
 			...rectangles(next, after.rows.length, after.columns.length, isCovered),
@@ -243,7 +300,7 @@ export function pivotLooks(
 		// A rule without cells cannot be saved, and with it the report would lose the format.
 		if (!ranges.length)
 			throw new Error(
-				'This change would hide every cell of a conditional format in the PivotTable. Clear that rule first.',
+				'This change would leave a conditional format in the PivotTable without its cells. Clear that rule first.',
 			);
 		formats.set(format, { ranges, rules });
 	}
@@ -275,68 +332,4 @@ export function pivotLooks(
 		links,
 		hiddenLooks: later.size ? Object.fromEntries(later) : undefined,
 	};
-}
-
-/** Which cells of `area` the ranges cover, row by row, in one pass however many ranges there are. */
-function coverage(ranges: readonly CellRange[], area: CellRange): Uint8Array {
-	const height = area.end.row - area.start.row + 1;
-	const width = area.end.col - area.start.col + 1;
-	const steps = new Int32Array((height + 1) * (width + 1));
-	for (const range of ranges) {
-		if (!rangesIntersect(range, area)) continue;
-		const top = Math.max(range.start.row - area.start.row, 0);
-		const left = Math.max(range.start.col - area.start.col, 0);
-		const bottom = Math.min(range.end.row - area.start.row + 1, height);
-		const right = Math.min(range.end.col - area.start.col + 1, width);
-		const add = (row: number, col: number, by: number) => {
-			steps[row * (width + 1) + col]! += by;
-		};
-		add(top, left, 1);
-		add(top, right, -1);
-		add(bottom, left, -1);
-		add(bottom, right, 1);
-	}
-	const out = new Uint8Array(height * width);
-	const above = new Int32Array(width);
-	for (let row = 0; row < height; row++) {
-		let count = 0;
-		for (let col = 0; col < width; col++) {
-			above[col]! += steps[row * (width + 1) + col]!;
-			count += above[col]!;
-			out[row * width + col] = count > 0 ? 1 : 0;
-		}
-	}
-	return out;
-}
-
-/** The covered cells of the new layout as ranges: runs of a row, joined while the next row has the same. */
-function rectangles(
-	{ location: { start } }: PivotTable,
-	height: number,
-	width: number,
-	isCovered: (row: number, col: number) => boolean,
-): CellRange[] {
-	const out: CellRange[] = [];
-	let open = new Map<string, CellRange>();
-	for (let row = 0; row < height; row++) {
-		const now = new Map<string, CellRange>();
-		for (let col = 0; col < width; col++) {
-			if (!isCovered(row, col)) continue;
-			const from = col;
-			while (col + 1 < width && isCovered(row, col + 1)) col++;
-			const key = `${from}:${col}`;
-			let range = open.get(key);
-			if (range) range.end.row++;
-			else {
-				range = {
-					start: { row: start.row + row, col: start.col + from },
-					end: { row: start.row + row, col: start.col + col },
-				};
-				out.push(range);
-			}
-			now.set(key, range);
-		}
-		open = now;
-	}
-	return out;
 }

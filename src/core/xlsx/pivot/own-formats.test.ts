@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
-import { formatRange } from '../address';
+import { formatRange, parseRange } from '../address';
 import { getCell } from '../cells';
 import { createEditSession } from '../edit/session';
 import type { Workbook } from '../model';
@@ -240,6 +240,37 @@ describe('formats of a report', () => {
 		expect(block(await partOf(await saveXlsx(wb), TABLE), 'formats')).not.toContain('button');
 	});
 
+	it('keeps the look of values that are summarized another way', async () => {
+		const wb = await loadXlsx(await withFormats());
+		const edit = createEditSession(wb);
+		edit.updatePivotTable(0, report(wb).name, { calculatedItems: [] });
+		edit.updatePivotTable(0, report(wb).name, { aggregate: 'average' });
+		expect(['C5', 'C6', 'D6', 'C7'].map((ref) => boldAt(wb, ref))).toEqual([
+			false,
+			true,
+			true,
+			false,
+		]);
+	});
+
+	it('does not give the format of a removed value field to one that was there before', async () => {
+		const wb = await loadXlsx(await withFormats());
+		const edit = createEditSession(wb);
+		const { name } = report(wb);
+		const count = { field: 'Amount', aggregate: 'count', caption: 'N' } as const;
+		edit.updatePivotTable(0, name, { calculatedItems: [] });
+		edit.updatePivotTable(0, name, { additionalValues: [count] });
+		expect(report(wb).formats![1]!.area.references![0]!.measures).toEqual([0]);
+		edit.updatePivotTable(0, name, {
+			aggregate: 'count',
+			valueCaption: 'N',
+			additionalValues: [],
+		});
+		// The second format was about the sums of West; the counts were never formatted.
+		expect(report(wb).formats).toHaveLength(2);
+		expect(block(await partOf(await saveXlsx(wb), TABLE), 'formats')).not.toContain('4294967294');
+	});
+
 	it('gives an item its look back when a filter shows it again', async () => {
 		const wb = await loadXlsx(await withFormats());
 		const edit = createEditSession(wb);
@@ -352,12 +383,58 @@ describe('conditional formats of a report', () => {
 		]);
 	});
 
+	it('takes the rules along when the fields move, as the report names their cells', async () => {
+		const wb = await loadXlsx(await withRules());
+		const edit = createEditSession(wb);
+		const { name } = report(wb);
+		edit.updatePivotTable(0, name, { calculatedItems: [] });
+		expect(ranges(wb)).toEqual({ own: 'H1:H9', 1: 'B6:C6', 2: 'B5:C7' });
+		// Nuts is the second column now; the totals stay out of both rules.
+		edit.updatePivotTable(0, name, { rowField: 'Region', columnField: 'Category' });
+		expect(ranges(wb)).toEqual({ own: 'H1:H9', 1: 'C5:C6', 2: 'B5:D6' });
+		edit.updatePivotTable(0, name, {
+			rowField: 'Category',
+			columnField: '',
+			secondRowField: 'Region',
+		});
+		expect(ranges(wb)).toEqual({ own: 'H1:H9', 1: 'C7', 2: 'C4:C5 C7 C9:C10' });
+		const again = await loadXlsx(await saveXlsx(wb));
+		expect(again.warnings).toEqual([]);
+		expect(ranges(again)).toEqual(ranges(wb));
+		while (edit.canUndo()) edit.undo();
+		expect(ranges(wb)).toEqual({ own: 'H1:H9', 1: 'B6:D6', 2: 'B5:D7' });
+	});
+
+	it('refuses to move the fields when a rule does not cover what the report names', async () => {
+		const wb = await loadXlsx(await withRules());
+		const edit = createEditSession(wb);
+		const { name } = report(wb);
+		edit.updatePivotTable(0, name, { calculatedItems: [] });
+		// The rule for all values leaves the last category out, which its area does not say.
+		const all = wb.sheets[0]!.conditionalFormats.find(({ rules }) => rules[0]!.pivot === 2)!;
+		all.ranges = [parseRange('B5:C6')!];
+		const before = ranges(wb);
+		expect(() =>
+			edit.updatePivotTable(0, name, { rowField: 'Region', columnField: 'Category' }),
+		).toThrow(/without its cells/);
+		expect(ranges(wb)).toEqual(before);
+	});
+
+	it('keeps rules and looks on a value field that summarizes another way', async () => {
+		const wb = await loadXlsx(await withRules());
+		const edit = createEditSession(wb);
+		const { name } = report(wb);
+		edit.updatePivotTable(0, name, { calculatedItems: [] });
+		edit.updatePivotTable(0, name, { aggregate: 'average' });
+		expect(ranges(wb)).toEqual({ own: 'H1:H9', 1: 'B6:C6', 2: 'B5:C7' });
+	});
+
 	it('refuses a filter that leaves a rule without cells', async () => {
 		const wb = await loadXlsx(await withRules());
 		const edit = createEditSession(wb);
 		const hide = [{ field: 'Category', hidden: ['Nuts'] }];
 		expect(() => edit.updatePivotTable(0, report(wb).name, { itemFilters: hide })).toThrow(
-			/hide every cell of a conditional format/,
+			/without its cells/,
 		);
 		expect(ranges(wb)).toEqual({ own: 'H1:H9', 1: 'B6:D6', 2: 'B5:D7' });
 	});

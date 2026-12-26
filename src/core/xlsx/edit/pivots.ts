@@ -13,6 +13,7 @@ import { pivotGrid } from '../pivot/aggregate';
 import { intersectsPivot } from '../pivot/regions';
 import { pivotStyler } from './pivot-formats';
 import { pivotLooks } from './pivot-looks';
+import { pivotKeepsLook } from '../pivot/areas';
 import { pivotCaption, pivotSourceData, validatePivotFields } from '../pivot/data';
 import { pivotSourceRange } from '../pivot/source';
 import { type EditContext, sheetAt } from './context';
@@ -147,10 +148,11 @@ export function writePivot(
 	const { grid, location } = plan(ctx, s, pivot, old, fromCache);
 	const next: PivotTable = { ...pivot, location, dirty: true };
 	const looks = old && pivotLooks(sheet, old, next, grid);
-	if (looks?.hiddenLooks) next.hiddenLooks = looks.hiddenLooks;
-	else delete next.hiddenLooks;
 	if (looks?.links.length) next.conditionalFormats = looks.links;
 	else if (looks) delete next.conditionalFormats;
+	// Without formats of its own a report can be shared, and these are styles of this workbook.
+	if (looks?.hiddenLooks && pivotKeepsLook(next)) next.hiddenLooks = looks.hiddenLooks;
+	else delete next.hiddenLooks;
 	notePivotDrawn(next);
 	const charts = old
 		? chartKitFor(ctx.workbook)?.pivotChartUpdates(ctx.workbook, sheet.name, next, grid, old.name)

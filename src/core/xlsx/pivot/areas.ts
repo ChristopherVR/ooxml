@@ -1,6 +1,12 @@
 // The formats and conditional formats of a report across an edit and a save. An area is written only
 // when everything it names is still in the report, so no index in the file can mean something else.
-import type { CellValue, PivotFormatArea, PivotFormatReference, PivotTable } from '../model';
+import type {
+	CellValue,
+	PivotFormatArea,
+	PivotFormatReference,
+	PivotTable,
+	PivotValueField,
+} from '../model';
 import { attrs } from '../write/xml-out';
 import { pivotColumnFields, pivotRowFields, pivotValuesIndex } from './axes';
 import { pivotItems, pivotValueKey } from './data';
@@ -26,15 +32,36 @@ function axesOf(pivot: PivotTable): Record<string, (string | null)[]> {
 	};
 }
 
-/** Where each value field of `old` is in `next`; -1 for one that is gone or could be either of two. */
-function movedMeasures(old: PivotTable, next: PivotTable): number[] {
-	const measures = pivotMeasures(next);
-	return pivotMeasures(old).map((measure) => {
-		const same = measures.filter(({ field }) => field === measure.field);
-		const exact = same.find(({ caption }) => caption === measure.caption);
-		const found = exact ?? (same.length === 1 ? same[0] : undefined);
-		return found ? measures.indexOf(found) : -1;
-	});
+/**
+ * Where each value field of `old` is in `next`; -1 for one that is gone. One with the caption or the
+ * calculation it had is the same; what is left of a field can only be one that now summarizes it
+ * another way when it is the only one, and never a value field that was there before.
+ */
+export function movedMeasures(old: PivotTable, next: PivotTable): number[] {
+	const from = pivotMeasures(old);
+	const to = pivotMeasures(next);
+	const found = from.map(() => -1);
+	const isFree = (at: number) => !found.includes(at);
+	const isSame = [
+		(a: PivotValueField, b: PivotValueField) => a.caption === b.caption,
+		(a: PivotValueField, b: PivotValueField) => a.aggregate === b.aggregate,
+	];
+	for (const same of isSame)
+		from.forEach((measure, index) => {
+			if (found[index]! < 0)
+				found[index] = to.findIndex(
+					(other, at) => other.field === measure.field && isFree(at) && same(measure, other),
+				);
+		});
+	const left = (field: string) =>
+		to.flatMap((other, at) => (other.field === field && isFree(at) ? [at] : []));
+	const open = from.flatMap(({ field }, index) => (found[index]! < 0 ? [{ field, index }] : []));
+	for (const { field, index } of open) {
+		const rest = left(field);
+		if (rest.length === 1 && open.filter((entry) => entry.field === field).length === 1)
+			found[index] = rest[0]!;
+	}
+	return found;
 }
 
 /**
