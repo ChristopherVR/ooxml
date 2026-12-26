@@ -47,7 +47,7 @@ function fakeActions<T extends object>(): T {
 				return undefined;
 			}
 			// Optional data hosts, not commands: a stub function would read as one of them.
-			if (prop === 'reviewComments' || prop === 'commentRead') {
+			if (prop === 'reviewComments' || prop === 'commentRead' || prop === 'designer') {
 				return undefined;
 			}
 			let fn = cache.get(prop);

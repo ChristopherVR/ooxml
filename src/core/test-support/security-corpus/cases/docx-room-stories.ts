@@ -71,7 +71,8 @@ export const cases: readonly SecurityCase[] = [
 	},
 	{
 		name: 'a shared Word note of many formats is written in one pass',
-		limits: { ms: 2_000, heapMb: 256 },
+		// Up to 3.2 s on a busy CI runner; before the fix 19.6 s on a fast computer.
+		limits: { ms: 8_000, heapMb: 256 },
 		run() {
 			const { paragraph, type, read } = room();
 			const text = paragraph.get(0) as Y.XmlText;

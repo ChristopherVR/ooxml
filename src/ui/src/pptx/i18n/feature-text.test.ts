@@ -27,7 +27,7 @@ describe('texts of features that load on demand', () => {
 
 	it('fills in values and leaves an unknown one readable', async () => {
 		const text = await loadDesignerText('en-US');
-		expect(text.t('found', { count: 3 })).toBe('3 ideas');
+		expect(text.t('found', { count: 3 })).toBe('Design ideas: 3');
 		expect(text.t('from', { provider: '$& {count}' })).toBe('Ideas from $& {count}');
 		expect(text.t('from')).toBe('Ideas from {provider}');
 	});

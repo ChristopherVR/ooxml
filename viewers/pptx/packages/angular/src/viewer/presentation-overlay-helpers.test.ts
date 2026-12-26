@@ -435,9 +435,9 @@ describe('endShowMediaCleanup', () => {
 	it('is called from both host exit paths, and the overlay attaches the pause', () => {
 		const dir = dirname(fileURLToPath(import.meta.url));
 		const service = componentSource(dir, 'viewer-presentation-mode.service.ts');
-		const closeBody = service.slice(service.indexOf('closePresentation('));
+		const closeBody = service.slice(service.indexOf('closePresentation(): void'));
 		expect(closeBody.slice(0, closeBody.indexOf('}'))).toContain('endShowMediaCleanup()');
-		const exitBody = service.slice(service.indexOf('exitPresenter('));
+		const exitBody = service.slice(service.indexOf('exitPresenter(): void'));
 		expect(exitBody.slice(0, exitBody.indexOf('}'))).toContain('endShowMediaCleanup()');
 		const toggleBody = service.slice(service.indexOf('togglePresenterView('));
 		expect(toggleBody.slice(0, toggleBody.indexOf('}'))).not.toContain('endShowMediaCleanup()');

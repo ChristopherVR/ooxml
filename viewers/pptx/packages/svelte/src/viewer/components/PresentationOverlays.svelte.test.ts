@@ -71,7 +71,9 @@ describe('presentation overlays audience laser', () => {
 
 describe('presentation overlays under the presenter console', () => {
 	it('leaves the touch buttons out while the console is up (#1176)', () => {
-		expect(overlaySource).toMatch(/\{#if !vm\.presenterMode\}\s*<PresentationTouchControls/u);
+		expect(overlaySource).toMatch(
+			/\{#if [^}]*&& !vm\.presenterMode\}\s*(?:<!--[^>]*-->\s*)?<PresentationTouchControls/u,
+		);
 	});
 
 	it('hands both consoles the session timer (#1175)', () => {
