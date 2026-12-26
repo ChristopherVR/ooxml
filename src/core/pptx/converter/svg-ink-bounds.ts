@@ -201,7 +201,7 @@ export function svgInkBounds(
 			}
 		);
 	};
-	const tag = /<(\/?)([a-zA-Z]+)([^<>]*)>/gu;
+	const tag = /<(\/?)([a-zA-Z]+)((?:[^a-zA-Z<>][^<>]*)?)>/gu;
 	for (let found = tag.exec(markup); found; found = tag.exec(markup)) {
 		const [, closing, name = '', attributes = ''] = found;
 		const level = levels.at(-1)!;
