@@ -1,8 +1,10 @@
 import { mount } from '@vue/test-utils';
 import type { PptxElement, PptxSmartArtData, PptxSmartArtNode } from 'pptx-viewer-core';
 import { resetSmartArtEditCounter } from 'pptx-viewer-core';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { computed } from 'vue';
 
+import { RibbonGalleryHostKey } from '../../composables/useRibbonGalleryHost';
 import SmartArtPropertiesPanel from './SmartArtPropertiesPanel.vue';
 import { setControlValue } from './test-control-value';
 
@@ -134,19 +136,25 @@ describe('smartArtPropertiesPanel', () => {
 		expect(next.style).toBe('intense');
 	});
 
-	it('switching the layout emits smartArtData with the new resolved layout', async () => {
-		const wrapper = mount(SmartArtPropertiesPanel, { props: { element: smartArtElement() } });
+	it("a layout tile runs the ribbon's layout switch", async () => {
+		const dispatch = vi.fn();
+		const wrapper = mount(SmartArtPropertiesPanel, {
+			props: { element: smartArtElement() },
+			global: {
+				provide: {
+					[RibbonGalleryHostKey as symbol]: {
+						context: computed(() => ({ element: null })),
+						dispatch,
+					},
+				},
+			},
+		});
 		await wrapper.get('[data-testid="smartart-layout-cycle"]').trigger('click');
-
-		const next = lastSmartArtData(wrapper.emitted('update'));
-		expect(next.resolvedLayoutType).toBe('cycle');
-		// Node content is preserved across a layout switch.
-		expect(next.nodes).toHaveLength(3);
-	});
-
-	it('does not re-emit when switching to the already-active layout', async () => {
-		const wrapper = mount(SmartArtPropertiesPanel, { props: { element: smartArtElement() } });
-		await wrapper.get('[data-testid="smartart-layout-list"]').trigger('click');
+		expect(dispatch).toHaveBeenCalledExactlyOnceWith({
+			kind: 'smartArtLayout',
+			elementId: 'sa-1',
+			layout: 'cycle',
+		});
 		expect(wrapper.emitted('update')).toBeUndefined();
 	});
 });

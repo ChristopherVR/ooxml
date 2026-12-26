@@ -110,6 +110,7 @@ import { RecentColorsService } from './recent-colors.service';
 import { tableFontCells } from './ribbon-font-table';
 import { ShapeAuthoringPanelComponent } from './shape-authoring-panel.component';
 import { ShapeFillSectionComponent } from './shape-fill-section.component';
+import { SmartArtLayoutSwitchService } from './smart-art-layout-switch.service';
 import { SmartArtPropertiesComponent } from './smart-art-properties.component';
 import { TableCellFormattingComponent } from './table-cell-formatting.component';
 import { TableDataEditorComponent } from './table-data-editor.component';
@@ -384,6 +385,7 @@ import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 							<pptx-smart-art-properties
 								[smartArtData]="sa"
 								(smartArtDataChange)="onSmartArtDataChange($event)"
+								(layoutPick)="layoutSwitch?.switchTo(el().id, $event)"
 							/>
 						</section>
 					}
@@ -982,6 +984,8 @@ export class InspectorPanelComponent {
 	 */
 	private readonly inspectorPane = inject(ViewerInspectorPanelService, { optional: true });
 	private readonly tableSelection = inject(TableSelectionService, { optional: true });
+	/** The ribbon gallery's layout switch: it waits for the layout library. */
+	protected readonly layoutSwitch = inject(SmartArtLayoutSwitchService, { optional: true });
 
 	/**
 	 * The ribbon request count at which the user last collapsed the Animation

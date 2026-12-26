@@ -151,6 +151,7 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		getAuthorName: () => options.getAuthorName?.(),
 		getListConversionScope: () => options.getListConversionScope?.(),
 		getHandler: () => loader.handler,
+		translate: (key) => options.t(key),
 		onNotice: (toast) => editorUi.compatToasts.notify(toast),
 		getPasteRoot: () => options.getRootEl(),
 		isBetweenWindows: () => isCopyBetweenWindowsAllowed(options.getCustomization?.()),
@@ -652,6 +653,7 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 			window.removeEventListener('pagehide', clearCacheOnUnload);
 		}
 		clearCacheOnUnload();
+		editor.smartArtLayout.cancel();
 		editorUi.controller.destroy();
 		collabCluster.collab.stop();
 		exportNotes.exportWiring.destroy();

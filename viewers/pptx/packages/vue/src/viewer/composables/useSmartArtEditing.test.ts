@@ -1,4 +1,3 @@
-// @vitest-fresh-modules: asserts the layout switch before the lazy built-in layout library loads.
 import type {
 	PptxElement,
 	PptxSmartArtData,
@@ -62,45 +61,11 @@ describe('useSmartArtEditing', () => {
 		expect(patchData(apply.mock.calls[0][0]).colorScheme).toBe('monochromatic2');
 	});
 
-	it('switchLayout preserves nodes and updates the resolved layout', () => {
-		const { computed: data } = dataRef(baseData());
-		const apply = vi.fn();
-		const api = useSmartArtEditing({ smartArtData: data, apply });
-		api.switchLayout('hierarchy');
-		const next = patchData(apply.mock.calls[0][0]);
-		expect(next.resolvedLayoutType).toBe('hierarchy');
-		expect(next.nodes).toHaveLength(3);
-	});
-
-	it("switchLayout gives a diagram made here the deck's light colour", () => {
-		const { computed: data } = dataRef(baseData());
-		const apply = vi.fn();
-		const themeColorMap = ref({ lt1: '#1E1E1E' });
-		useSmartArtEditing({ smartArtData: data, apply, themeColorMap }).switchLayout('cycle');
-		expect(patchData(apply.mock.calls[0][0]).themeLightColor).toBe('#1E1E1E');
-	});
-
-	it('switchLayout drops the previous layout definition so the new layout is drawn', () => {
-		const { computed: data } = dataRef(
-			baseData({
-				layoutDefinition: { uniqueId: 'urn:test/layout/old' },
-				presLayoutVars: { direction: 'norm' },
-			} as Partial<PptxSmartArtData>),
-		);
-		const apply = vi.fn();
-		const api = useSmartArtEditing({ smartArtData: data, apply });
-		api.switchLayout('cycle');
-		const next = patchData(apply.mock.calls[0][0]);
-		expect(next.layoutDefinition).toBeUndefined();
-		expect(next.presLayoutVars).toBeUndefined();
-	});
-
 	it('never mutates the input data object', () => {
 		const initial = baseData();
 		const { computed: data } = dataRef(initial);
 		const api = useSmartArtEditing({ smartArtData: data, apply: vi.fn() });
 		api.setStyle('intense');
-		api.switchLayout('cycle');
 		expect(initial.nodes).toHaveLength(3);
 		expect(initial.resolvedLayoutType).toBe('list');
 	});

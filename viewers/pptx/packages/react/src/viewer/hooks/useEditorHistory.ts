@@ -170,6 +170,8 @@ export interface EditorHistoryResult {
 	) => void;
 	/** How many edits were announced so far, also before a render shows them. */
 	getEditNonce: () => number;
+	/** A picked command waits for its code; Undo takes it back (the shared controller's own). */
+	holdPending: EditorHistoryController<EditorHistorySnapshot>['holdPending'];
 	/** Route Undo and Redo through a room's history while attached (returns the detach). */
 	attachCollaboration: EditorHistoryController<EditorHistorySnapshot>['attachCollaboration'];
 	/**
@@ -605,6 +607,7 @@ export function useEditorHistory(input: EditorHistoryInput): EditorHistoryResult
 		handleRedo,
 		resetHistory,
 		forgetHistory: history.forget,
+		holdPending: history.holdPending,
 		attachCollaboration: history.attachCollaboration,
 		markDirty,
 		markSaved,

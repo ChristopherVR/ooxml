@@ -61,6 +61,12 @@ export interface EditorHistoryController<T> extends PptxController<EditorHistory
 	undo(current: T): UndoRedoResult<T> | undefined;
 	/** Step forward: stores `current` for undo and returns the entry to restore. */
 	redo(current: T): UndoRedoResult<T> | undefined;
+	/**
+	 * A command was picked and waits for its code. Undo takes it back: on its own when nothing was
+	 * edited since the pick, else along with the edit it reverts; {@link clear} takes it back too.
+	 * Returns the function that ends the wait, which the command calls before it records its step.
+	 */
+	holdPending(cancel: () => void): () => void;
 	/** Drop both stacks (a new document was loaded). */
 	clear(): void;
 	/**
@@ -109,7 +115,17 @@ export function createEditorHistoryController<T>(
 	let unsubscribeRoom: (() => void) | null = null;
 	let masterView = false;
 
+	/** The waiting command, and whether something was edited since it was picked. */
+	let pending: { cancel: () => void; edited: boolean } | null = null;
+
 	const read = (): EditorHistoryState => ({
+		...readStacks(),
+		...(pending && !pending.edited && { canUndo: true, undoLabel: undefined }),
+		depth: stack.depth,
+		maxDepth,
+		revision,
+	});
+	const readStacks = () => ({
 		...(room
 			? {
 					canUndo: !masterView && room.getSnapshot().canUndo,
@@ -123,9 +139,6 @@ export function createEditorHistoryController<T>(
 					undoLabel: stack.undoLabel || undefined,
 					redoLabel: stack.redoLabel || undefined,
 				}),
-		depth: stack.depth,
-		maxDepth,
-		revision,
 	});
 	const store = createControllerStore<EditorHistoryState>(read());
 	const sync = (): void => {
@@ -160,6 +173,7 @@ export function createEditorHistoryController<T>(
 		getSnapshot: store.getSnapshot,
 		subscribe: store.subscribe,
 		record(snapshot, label = '') {
+			if (pending) pending.edited = true;
 			if (room) {
 				return;
 			}
@@ -168,18 +182,36 @@ export function createEditorHistoryController<T>(
 			sync();
 		},
 		undo(current) {
+			if (pending) {
+				const { cancel, edited } = pending;
+				cancel();
+				if (!edited) return undefined;
+			}
 			if (room) {
 				return stepRoom(read().canUndo, () => room?.undo());
 			}
 			return step(stack.undo(current));
 		},
 		redo(current) {
+			if (pending) pending.edited = true;
 			if (room) {
 				return stepRoom(read().canRedo, () => room?.redo());
 			}
 			return step(stack.redo(current));
 		},
+		holdPending(cancel) {
+			const own = { cancel, edited: false };
+			pending = own;
+			sync();
+			return () => {
+				if (pending === own) {
+					pending = null;
+					sync();
+				}
+			};
+		},
 		clear() {
+			pending?.cancel();
 			stack.clear();
 			room?.clear();
 			sync();

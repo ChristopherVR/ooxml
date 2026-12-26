@@ -33,12 +33,12 @@ describe('smartArtLayoutSwitcher', () => {
 		expect(wrapper.emitted('switch')?.[0]).toStrictEqual(['process']);
 	});
 
-	it('does not emit when clicking the already-active layout', async () => {
+	it('emits for the active layout too: it takes back a pick that still waits', async () => {
 		const wrapper = mount(SmartArtLayoutSwitcher, {
 			props: { current: 'list', canEdit: true },
 		});
 		await wrapper.get('[data-testid="smartart-layout-list"]').trigger('click');
-		expect(wrapper.emitted('switch')).toBeUndefined();
+		expect(wrapper.emitted('switch')?.[0]).toStrictEqual(['list']);
 	});
 
 	it('disables tiles and does not emit when not editable', async () => {

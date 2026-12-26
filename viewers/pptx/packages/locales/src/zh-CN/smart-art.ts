@@ -23,6 +23,7 @@ export const translations = {
 	'pptx.smartArt.boldLabel': '粗体 {{label}}',
 	'pptx.smartArt.italicLabel': '斜体 {{label}}',
 	'pptx.smartart.switchLayout': '切换布局',
+	'pptx.smartart.loadingLayouts': '正在加载 SmartArt 布局...',
 	'pptx.smartart.title': 'SmartArt 属性',
 	'pptx.smartart.colorScheme': '配色方案',
 	'pptx.smartart.style': '样式',

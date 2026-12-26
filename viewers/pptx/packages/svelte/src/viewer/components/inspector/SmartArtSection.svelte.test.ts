@@ -5,7 +5,7 @@ import type {
 	SmartArtPptxElement,
 } from 'pptx-viewer-core';
 import { flushSync, mount, unmount } from 'svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { EditorState } from '../../editor/editor-state.svelte';
 import SmartArtSection from './SmartArtSection.svelte';
@@ -96,22 +96,18 @@ describe('smartArtSection structural reflow', () => {
 		expect(data?.drawingShapes?.[0]?.id).toBe('reflow-list-n1');
 	});
 
-	it('rebuilds after a layout switch', () => {
-		const { editor, target } = render();
-		target.querySelector<HTMLButtonElement>('[data-testid="smartart-layout-cycle"]')?.click();
-		flushSync();
-		const shapes = currentData(editor)?.drawingShapes ?? [];
-		expect(shapes).toHaveLength(2);
-		expect(shapes[0]?.id).toBe('reflow-cycle-n1');
-	});
-
-	it("gives a diagram made here the deck's light colour on a layout switch", () => {
+	it("switches the layout once the library is here, with the deck's light colour", async () => {
 		const { editor, target } = render();
 		editor.theme = { colorScheme: { lt1: '#1E1E1E' } } as PptxTheme;
 		target.querySelector<HTMLButtonElement>('[data-testid="smartart-layout-cycle"]')?.click();
-		flushSync();
-		expect(currentData(editor)?.themeLightColor).toMatch(/^#?1E1E1E$/u);
-	});
+		await vi.waitFor(() => expect(currentData(editor)?.resolvedLayoutType).toBe('cycle'), 60_000);
+		const data = currentData(editor);
+		expect(data?.builtinLayoutId).toBeTruthy();
+		expect(data?.drawingShapes?.length).toBeGreaterThan(1);
+		expect(data?.themeLightColor).toMatch(/^#?1E1E1E$/u);
+		editor.undo();
+		expect(currentData(editor)?.resolvedLayoutType).toBe('list');
+	}, 90_000);
 
 	it('leaves an intact cached drawing alone on a node-text edit', () => {
 		const { editor, target } = render();

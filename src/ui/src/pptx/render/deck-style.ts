@@ -252,6 +252,8 @@ export interface HeldDeck {
 	 * fields never mix with what a collaborator set, which would come back when it ends.
 	 */
 	adopt(next: Partial<Pick<DeckStyleState, 'slides' | 'templateElementsBySlideId'>>): void;
+	/** End the preview: a command that finished waiting writes to the real deck. */
+	end(): void;
 }
 
 export interface GalleryPreviewController {
@@ -316,8 +318,9 @@ export function createGalleryPreviewController(
 				show(redraw(original) ?? original);
 			}
 		},
+		end: () => controller.end(),
 	};
-	return {
+	const controller: GalleryPreviewController = {
 		preview(state, compute = () => undefined) {
 			if (!state) {
 				this.end();
@@ -355,6 +358,7 @@ export function createGalleryPreviewController(
 			return original !== undefined;
 		},
 	};
+	return controller;
 }
 
 /**

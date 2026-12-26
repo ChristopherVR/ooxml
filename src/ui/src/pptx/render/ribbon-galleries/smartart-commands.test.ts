@@ -307,14 +307,14 @@ describe('smartArt Layouts gallery', () => {
 		expect(items.every((item) => item.previewSvg.startsWith('<svg'))).toBeTruthy();
 	});
 
-	it('switches layout like the Inspector, clearing stale drawing shapes', () => {
-		const result = applyRibbonGalleryItem('smartArtLayouts', 'cycle', ctx);
-		expect(result?.kind).toBe('element');
-		const data = (
-			result as { patch: { smartArtData: { resolvedLayoutType?: string; nodes: unknown[] } } }
-		).patch.smartArtData;
-		expect(data.resolvedLayoutType).toBe('cycle');
-		expect(data.nodes).toHaveLength(2);
-		expect(applyRibbonGalleryItem('smartArtLayouts', 'list', ctx)).toBeNull();
+	it('hands a pick to the layout switch, also the current family (it takes back a waiting one)', () => {
+		for (const layout of ['cycle', 'list']) {
+			expect(applyRibbonGalleryItem('smartArtLayouts', layout, ctx)).toEqual({
+				kind: 'smartArtLayout',
+				elementId: ctx.element.id,
+				layout,
+			});
+		}
+		expect(applyRibbonGalleryItem('smartArtLayouts', 'cycle', { element: null })).toBeNull();
 	});
 });

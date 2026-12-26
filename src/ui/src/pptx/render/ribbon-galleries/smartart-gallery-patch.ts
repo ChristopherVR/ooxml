@@ -14,7 +14,7 @@
  */
 import { DIAGRAM_COLOR_ENTRIES, DIAGRAM_STYLE_ENTRIES } from 'ooxml-core/diagram';
 import type { DiagramColorEntry } from 'ooxml-core/diagram';
-import { switchSmartArtLayout } from 'ooxml-core/pptx';
+import { SWITCHABLE_LAYOUT_TYPES, switchSmartArtLayout } from 'ooxml-core/pptx';
 import type {
 	PptxElement,
 	SmartArtLayoutType,
@@ -144,6 +144,41 @@ export function smartArtElementPatch(
 		element.id,
 	);
 	return { elementId: element.id, patch: { smartArtData } as Partial<PptxElement> };
+}
+
+const layoutFamily = (layout: string) => SWITCHABLE_LAYOUT_TYPES.find((type) => type === layout);
+
+/** Whether picking `layout` changes nothing: the diagram is of that layout family already. */
+export function isCurrentSmartArtLayout(
+	data: PptxSmartArtData | undefined,
+	layout: string,
+): boolean {
+	return layoutFamily(layout) !== undefined && (data?.resolvedLayoutType ?? 'list') === layout;
+}
+
+/**
+ * The element patch that gives a diagram `layout`, a layout family or the id of a built-in layout;
+ * null when that changes nothing. Needs the layout library: without it a family gets a simplified
+ * layout and a built-in one nothing, so commands go through `createSmartArtLayoutSwitch`.
+ */
+export function smartArtLayoutElementPatch(
+	element: PptxElement,
+	layout: string,
+	theme?: ThemeColors,
+): { elementId: string; patch: Partial<PptxElement> } | null {
+	if (element.type !== 'smartArt' || !element.smartArtData) {
+		return null;
+	}
+	const data = element.smartArtData;
+	if (isCurrentSmartArtLayout(data, layout)) {
+		return null;
+	}
+	const family = layoutFamily(layout);
+	// drawingShapes is forwarded (cleared) so the reflow regenerates the new layout.
+	const patch = family
+		? smartArtLayoutSwitchPatch(data, family)
+		: smartArtBuiltinLayoutPatch(data, layout);
+	return patch ? smartArtElementPatch(element, patch, theme) : null;
 }
 
 export interface SmartArtColorEntry {

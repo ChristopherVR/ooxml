@@ -10,6 +10,7 @@ import {
 	isCleanAfterSave,
 	isCopyBetweenWindowsAllowed,
 	isDialogAvailable,
+	createSmartArtLayoutSwitch,
 	mapCustomizedEditorKey,
 	mapInlineTextFormatKey,
 	moveGuide,
@@ -41,6 +42,7 @@ import type {
 	PptxSlide,
 	TextSegment,
 } from 'pptx-viewer-core';
+import { buildThemeColorMap } from 'pptx-viewer-core';
 
 import type { Translator } from '../i18n';
 import type { DrawTool, Store, ViewerState } from '../state';
@@ -269,8 +271,27 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 	// A room's history changes canUndo/canRedo without any local edit going through the ops.
 	ops.history.subscribe(updateToolbar);
 
+	const smartArtLayoutSwitch = createSmartArtLayoutSwitch({
+		root: () => attachedRoot,
+		translate: (key) => deps.getTranslator()(key),
+		slide: () => {
+			const state = store.get();
+			const slide = state.slides[state.currentSlide];
+			return state.editable && slide
+				? { id: slide.id, elements: getActiveElements(state) }
+				: undefined;
+		},
+		themeColorMap: () => {
+			const { colorScheme } = store.get();
+			return colorScheme && buildThemeColorMap(colorScheme);
+		},
+		endPreview: () => store.get().heldDeck?.end(),
+		commit: (elementId, patch) => applyElementPatch(elementId, patch),
+		history: ops.history,
+	});
 	const editActions = createEditActions({
 		doc,
+		switchSmartArtLayout: smartArtLayoutSwitch.switchTo,
 		getTranslator: deps.getTranslator,
 		store,
 		ops,
@@ -746,6 +767,7 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 	// -- Store subscription: keep selection/overlay/toolbar consistent -------------
 
 	const unsubscribe = store.subscribe((state, previous) => {
+		smartArtLayoutSwitch.refresh();
 		if (state.masterViewTarget !== previous.masterViewTarget) {
 			ops.history.setMasterView(state.masterViewTarget !== null);
 		}
@@ -1024,6 +1046,7 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 		downloadPptx: (fileName) => deliverSave('pptx', fileName, 'save'),
 		destroy() {
 			unsubscribe();
+			smartArtLayoutSwitch.cancel();
 			cropMode.destroy();
 			interactions.dispose();
 			drawMode.dispose();

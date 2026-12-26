@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { loadOnDemand } from '../../on-demand-loader';
 import { preloadSmartArtBuiltinLayouts } from '../smartart-builtin-layouts';
 import { applyRibbonGalleryItem, buildRibbonGallery } from './gallery-registry';
-import { switchSmartArtLayoutData } from './smartart-gallery-patch';
+import { smartArtLayoutElementPatch, switchSmartArtLayoutData } from './smartart-gallery-patch';
 
 const themeColorMap = { accent4: '#AA5500', lt1: '#1E1E1E', dk1: '#F0F0F0', tx1: '#F0F0F0' };
 const frame = { x: 0, y: 0, width: 640, height: 360 };
@@ -40,8 +40,12 @@ const panel = (data: PptxSmartArtData) =>
 	data.drawingShapes?.find(({ styleLabel }) => styleLabel === 'conFgAcc1');
 
 function pick(gallery: 'smartArtLayouts' | 'smartArtColors', id: string, element: PptxElement) {
-	const result = applyRibbonGalleryItem(gallery, id, { element, themeColorMap });
-	if (result?.kind !== 'element') throw new Error('expected a patch');
+	const applied = applyRibbonGalleryItem(gallery, id, { element, themeColorMap });
+	const result =
+		applied?.kind === 'smartArtLayout'
+			? smartArtLayoutElementPatch(element, applied.layout, themeColorMap)
+			: applied?.kind === 'element' && applied;
+	if (!result) throw new Error('expected a patch');
 	return (result.patch as { smartArtData: PptxSmartArtData }).smartArtData;
 }
 

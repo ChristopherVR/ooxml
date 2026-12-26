@@ -23,6 +23,7 @@ export const translations = {
 	'pptx.smartArt.boldLabel': 'Gras {{label}}',
 	'pptx.smartArt.italicLabel': 'Italique {{label}}',
 	'pptx.smartart.switchLayout': 'Disposition des commutateurs',
+	'pptx.smartart.loadingLayouts': 'Chargement des dispositions SmartArt...',
 	'pptx.smartart.title': 'Propriétés SmartArt',
 	'pptx.smartart.colorScheme': 'Jeu de couleurs',
 	'pptx.smartart.schemeColorful1': 'Coloré 1',

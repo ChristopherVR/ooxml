@@ -954,6 +954,7 @@ export const translationsEn: Record<string, string> = {
 	'pptx.smartArt.boldLabel': 'Bold {{label}}',
 	'pptx.smartArt.italicLabel': 'Italic {{label}}',
 	'pptx.smartart.switchLayout': 'Switch layout',
+	'pptx.smartart.loadingLayouts': 'Loading SmartArt layouts...',
 	'pptx.smartart.title': 'SmartArt properties',
 	'pptx.smartart.colorScheme': 'Colour scheme',
 	'pptx.smartart.style': 'Style',

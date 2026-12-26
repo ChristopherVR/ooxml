@@ -204,6 +204,7 @@ import { useRibbonGalleryCommands } from './hooks/useRibbonGalleryCommands';
 import { useRunProgramNoticesState } from './hooks/useRunProgramNoticesState';
 import { useShapeFormatCommands } from './hooks/useShapeFormatCommands';
 import { useClearSelectionOnSlideChange } from './hooks/useSlideChangeSelection';
+import { useSmartArtLayoutSwitch } from './hooks/useSmartArtLayoutSwitch';
 import { useTouchGestures } from './hooks/useTouchGestures';
 import { useViewerCustomization } from './hooks/useViewerCustomization';
 import { useViewerDialogs } from './hooks/useViewerDialogs';
@@ -1545,6 +1546,27 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			bumpHistory: () => state.setPointerCommitNonce((n) => n + 1),
 			markDirty: history.markDirty,
 		});
+		const smartArtLayoutSwitch = useSmartArtLayoutSwitch({
+			root: () => containerRef.current,
+			translate: (key) => t(key),
+			slide: () => {
+				// The logical deck: ahead of the rendered one while an edit waits for its render.
+				const slide = state.slidesRef.current[activeSlideIndex];
+				return slide && canEdit && (mode === 'edit' || mode === 'master')
+					? {
+							id: mode === 'master' ? 'master' : slide.id,
+							elements:
+								mode === 'master'
+									? editorOps.ops.activeElements
+									: [...slide.elements, ...(templateElementsBySlideId[slide.id] ?? [])],
+						}
+					: undefined;
+			},
+			themeColorMap: () => themeColorMapValue,
+			endPreview: () => galleryDeckStyle.endPreview(),
+			commit: editorOps.ops.updateElementById,
+			history,
+		});
 		const ribbonGalleries = useRibbonGalleryCommands({
 			deckStyle: galleryDeckStyle,
 			recentColors: state.recentColors,
@@ -1561,6 +1583,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			selectedElements: state.selectedElements,
 			updateElementsById: editorOps.ops.updateElementsById,
 			updateElementById: editorOps.ops.updateElementById,
+			switchSmartArtLayout: smartArtLayoutSwitch.switchTo,
 			insertElement: editorOps.insertHandlers.addElement,
 			replaceElement: (elementId, elements) => {
 				const index = editorOps.ops.activeElements.findIndex((el) => el.id === elementId);

@@ -1,8 +1,8 @@
 /**
  * SmartArt Design > Layouts: the layout families the core SmartArt model can
  * switch between (`SWITCHABLE_LAYOUT_TYPES`, the same set the Inspector's layout
- * switcher offers). A pick runs the same `switchSmartArtLayout` the Inspector
- * runs, keeping the nodes, connections and styling.
+ * switcher offers), then PowerPoint's own layouts. A pick runs the same layout
+ * switch the Inspector runs, keeping the nodes, connections and styling.
  *
  * @module render/ribbon-galleries/smartart-layouts-gallery
  */
@@ -14,11 +14,6 @@ import { preloadSmartArtBuiltinLayouts, smartArtBuiltinLayouts } from '../smarta
 import type { RibbonGalleryModule } from './gallery-module';
 import { galleryColorScheme } from './gallery-theme';
 import type { RibbonGallerySection } from './gallery-types';
-import {
-	smartArtBuiltinLayoutPatch,
-	smartArtElementPatch,
-	smartArtLayoutSwitchPatch,
-} from './smartart-gallery-patch';
 import { smartArtLayoutTileSvg } from './smartart-layout-tiles';
 import { drawnSmartArtTile, drawSmartArtTile } from './smartart-live-tiles';
 
@@ -139,25 +134,9 @@ export const SMARTART_LAYOUTS_GALLERY: RibbonGalleryModule = {
 	},
 	apply(itemId, ctx) {
 		const element = ctx.element;
-		if (element?.type !== 'smartArt' || !element.smartArtData) {
-			return null;
-		}
-		const type = SWITCHABLE_LAYOUT_TYPES.find((candidate) => candidate === itemId);
-		if (!type) {
-			// A named built-in layout: its own definition replaces the current one.
-			const named = smartArtBuiltinLayoutPatch(element.smartArtData, itemId);
-			const patch = named ? smartArtElementPatch(element, named, ctx.themeColorMap) : null;
-			return patch ? { kind: 'element', ...patch } : null;
-		}
-		if ((element.smartArtData.resolvedLayoutType ?? 'list') === type) {
-			return null;
-		}
-		// drawingShapes is forwarded (cleared) so the reflow regenerates the new layout.
-		const patch = smartArtElementPatch(
-			element,
-			smartArtLayoutSwitchPatch(element.smartArtData, type),
-			ctx.themeColorMap,
-		);
-		return patch ? { kind: 'element', ...patch } : null;
+		// The viewer's `createSmartArtLayoutSwitch` writes it, once the layout library has loaded.
+		return element?.type === 'smartArt' && element.smartArtData
+			? { kind: 'smartArtLayout', elementId: element.id, layout: itemId }
+			: null;
 	},
 };

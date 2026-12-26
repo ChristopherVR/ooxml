@@ -89,6 +89,8 @@ export interface EditorHistoryResult {
 	 * the new limit is smaller.
 	 */
 	setMaxDepth: (depth: number) => void;
+	/** A picked command waits for its code; Undo takes it back. Returns what ends the wait. */
+	holdPending: (cancel: () => void) => () => void;
 	/** Route Undo and Redo through a room's history while attached (returns the detach). */
 	attachCollaboration: (history: CollaborationHistory | null) => () => void;
 	/** Say whether a master view is open: a room's history is off there. */
@@ -326,6 +328,7 @@ export function useEditorHistory(
 		forgetHistory,
 		rewriteHistory: stack.rewrite,
 		setMaxDepth,
+		holdPending: stack.holdPending,
 		attachCollaboration: stack.attachCollaboration,
 		setMasterView: stack.setMasterView,
 	};

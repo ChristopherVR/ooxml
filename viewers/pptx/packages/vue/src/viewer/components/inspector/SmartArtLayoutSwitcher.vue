@@ -11,7 +11,7 @@ import { smartArtLayoutLabel } from '../../composables/useSmartArtEditing';
  *
  * Vue port of the React `SmartArtLayoutSwitcher.tsx`. Clicking a tile asks the
  * parent to switch the SmartArt to that layout (preserving node data); the
- * parent runs core's `switchSmartArtLayout` via `useSmartArtEditing`. The
+ * parent runs the ribbon gallery's layout switch. The
  * switchable set comes straight from core's `SWITCHABLE_LAYOUT_TYPES` so the two
  * stay in lockstep.
  */
@@ -32,10 +32,10 @@ function labelFor(layout: SmartArtLayoutType): string {
 }
 
 function onSwitch(layout: SmartArtLayoutType): void {
-	if (!props.canEdit || layout === props.current) {
-		return;
+	// Also for the current layout: it takes back a pick that still waits for its download.
+	if (props.canEdit) {
+		emit('switch', layout);
 	}
-	emit('switch', layout);
 }
 </script>
 

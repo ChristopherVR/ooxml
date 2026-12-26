@@ -18,7 +18,7 @@ vi.mock<typeof import('../../i18n/use-translation')>(import('../../i18n/use-tran
 }));
 
 const { SmartArtPropertiesPanel } = await import('./SmartArtPropertiesPanel');
-const { ThemeColorMapProvider } = await import('./ThemeColorMapContext');
+const { RibbonGalleryCommandsContext } = await import('../ribbon-gallery-context');
 
 function render(el: React.ReactElement): string {
 	return renderToStaticMarkup(el);
@@ -44,7 +44,8 @@ afterEach(() => {
 	}
 });
 
-function mount(data: PptxSmartArtData, canEdit = true, theme?: Record<string, string>) {
+function mount(data: PptxSmartArtData, canEdit = true) {
+	const dispatch = vi.fn();
 	const onUpdateElement = vi.fn<(updates: Partial<PptxElement>) => void>();
 	const target = document.createElement('div');
 	document.body.append(target);
@@ -52,30 +53,40 @@ function mount(data: PptxSmartArtData, canEdit = true, theme?: Record<string, st
 	mounted.push({ root, target });
 	act(() =>
 		root.render(
-			<ThemeColorMapProvider value={theme}>
+			<RibbonGalleryCommandsContext.Provider
+				value={{ context: { element: null }, editable: canEdit, dispatch }}
+			>
 				<SmartArtPropertiesPanel
+					elementId='sa1'
 					smartArtData={data}
 					canEdit={canEdit}
 					onUpdateElement={onUpdateElement}
 				/>
-			</ThemeColorMapProvider>,
+			</RibbonGalleryCommandsContext.Provider>,
 		),
 	);
 	const pane = target.querySelector('pptx-ui-smartart-text-pane')!;
 	const inputs = () => [
 		...pane.shadowRoot!.querySelectorAll<HTMLInputElement>('[data-testid="smartart-node-text"]'),
 	];
-	return { onUpdateElement, pane, inputs, target };
+	return { onUpdateElement, dispatch, pane, inputs, target };
 }
 
 describe('smartArtPropertiesPanel - layout', () => {
-	it("gives a diagram made here the deck's light colour", () => {
-		const { onUpdateElement, target } = mount(listData(2), true, { lt1: '#1E1E1E' });
-		const button = target.querySelector<HTMLButtonElement>('[data-testid="smartart-layout-cycle"]');
-		act(() => button!.click());
-		expect(onUpdateElement.mock.lastCall?.[0]).toMatchObject({
-			smartArtData: { resolvedLayoutType: 'cycle', themeLightColor: '#1E1E1E' },
-		});
+	it("runs the ribbon's layout switch, also for the current layout", () => {
+		const { onUpdateElement, dispatch, target } = mount(listData(2));
+		for (const layout of ['cycle', 'list']) {
+			const button = target.querySelector<HTMLButtonElement>(
+				`[data-testid="smartart-layout-${layout}"]`,
+			);
+			act(() => button!.click());
+			expect(dispatch).toHaveBeenLastCalledWith({
+				kind: 'smartArtLayout',
+				elementId: 'sa1',
+				layout,
+			});
+		}
+		expect(onUpdateElement).not.toHaveBeenCalled();
 	});
 });
 
@@ -129,7 +140,12 @@ describe('smartArtPropertiesPanel - schema tokens are spelled, values are not', 
 
 	it('labels the colour-scheme options without changing their values', () => {
 		const html = render(
-			<SmartArtPropertiesPanel smartArtData={listData(1)} canEdit onUpdateElement={vi.fn()} />,
+			<SmartArtPropertiesPanel
+				elementId='sa1'
+				smartArtData={listData(1)}
+				canEdit
+				onUpdateElement={vi.fn()}
+			/>,
 		);
 		for (const scheme of [
 			'colorful1',
@@ -148,14 +164,24 @@ describe('smartArtPropertiesPanel - schema tokens are spelled, values are not', 
 
 	it('still offers exactly five colour schemes', () => {
 		const html = render(
-			<SmartArtPropertiesPanel smartArtData={listData(1)} canEdit onUpdateElement={vi.fn()} />,
+			<SmartArtPropertiesPanel
+				elementId='sa1'
+				smartArtData={listData(1)}
+				canEdit
+				onUpdateElement={vi.fn()}
+			/>,
 		);
 		expect(html.match(/<option /gu)).toHaveLength(5);
 	});
 
 	it('labels the three style buttons without changing what they set', () => {
 		const html = render(
-			<SmartArtPropertiesPanel smartArtData={listData(1)} canEdit onUpdateElement={vi.fn()} />,
+			<SmartArtPropertiesPanel
+				elementId='sa1'
+				smartArtData={listData(1)}
+				canEdit
+				onUpdateElement={vi.fn()}
+			/>,
 		);
 		expect(html).toContain('pptx.smartart.styleFlat');
 		expect(html).toContain('pptx.smartart.styleModerate');

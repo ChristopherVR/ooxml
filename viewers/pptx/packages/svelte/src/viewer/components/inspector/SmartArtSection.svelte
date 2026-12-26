@@ -11,7 +11,6 @@
 		SMARTART_STYLE_LABEL_KEYS,
 		setSmartArtInspectorColor,
 		smartArtInspectorColors,
-		switchSmartArtLayoutData,
 	} from 'ooxml-ui/pptx';
 	import type { SmartArtTextPaneChangeEvent, SmartArtTextPaneViewState } from 'ooxml-ui/pptx';
 
@@ -35,9 +34,7 @@
 	});
 
 	function setLayout(layout: SmartArtLayoutType): void {
-		if (data && layout !== data.resolvedLayoutType) {
-			applyData(switchSmartArtLayoutData(data, layout, editor.themeColorMap));
-		}
+		editor.smartArtLayout.switchTo(el.id, layout);
 	}
 
 	function setColorScheme(scheme: string): void {

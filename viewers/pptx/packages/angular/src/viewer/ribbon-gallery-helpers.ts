@@ -75,6 +75,8 @@ export interface GalleryDispatchTargets {
 	themes: Pick<ViewerThemeGalleryService, 'applyThemeVariant'> | null;
 	/** The Design galleries' hover preview and their effect and background commits. */
 	deckStyle?: DeckStyleHost | null;
+	/** Give a SmartArt diagram a layout, once the layout library is here. */
+	switchSmartArtLayout?: ((elementId: string, layout: string) => void) | undefined;
 	/** Make these cells the table's cell selection (Table Layout > Select). */
 	selectTableCells?: (selection: GalleryTableSelection) => void;
 }
@@ -115,6 +117,10 @@ export function dispatchGalleryResult(
 			columnIndex: result.columnIndex,
 			...(result.selectedCells && { selectedCells: result.selectedCells }),
 		});
+		return true;
+	}
+	if (result.kind === 'smartArtLayout') {
+		targets.switchSmartArtLayout?.(result.elementId, result.layout);
 		return true;
 	}
 	if (result.kind === 'replaceElement') {

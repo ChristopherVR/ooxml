@@ -38,6 +38,8 @@ export interface GalleryActions {
 }
 
 export interface GalleryActionsDeps {
+	/** Give a SmartArt diagram a layout, once the layout library is here. */
+	switchSmartArtLayout?: (elementId: string, layout: string) => void;
 	store: Store<ViewerState>;
 	ops: Pick<EditorOps, 'pushHistory' | 'commitChange'>;
 	getHandler?: () => PptxHandler | null;
@@ -116,6 +118,10 @@ export function createGalleryActions(deps: GalleryActionsDeps): GalleryActions {
 			}
 			deckStyle.endPreview();
 			if (result.kind === 'command') {
+				return;
+			}
+			if (result.kind === 'smartArtLayout') {
+				deps.switchSmartArtLayout?.(result.elementId, result.layout);
 				return;
 			}
 			if (result.kind === 'tableSelection') {

@@ -32,7 +32,6 @@ import {
 	DEFAULT_LAYOUT,
 	DEFAULT_STYLE,
 	setColorScheme,
-	setLayout,
 	setStyle,
 	SMART_ART_STYLE_OPTIONS,
 } from './smart-art-properties-helpers';
@@ -131,29 +130,6 @@ describe('setColorScheme / setStyle', () => {
 		const data: PptxSmartArtData = { ...flatData(), drawingShapes: [] };
 		expect(setColorScheme(data, 'colorful2').drawingShapes).toEqual([]);
 		expect(setStyle(data, 'moderate').drawingShapes).toEqual([]);
-	});
-});
-
-// ── Layout switch ─────────────────────────────────────────────────────────────
-
-describe('setLayout', () => {
-	it('switches to a new layout while preserving nodes', () => {
-		const next = setLayout(flatData(), 'cycle');
-		expect(next.resolvedLayoutType).toBe('cycle');
-		expect(next.nodes.map((n) => n.id)).toStrictEqual(['a', 'b', 'c']);
-	});
-
-	it('returns the same object when the layout is unchanged', () => {
-		const data = flatData(); // resolvedLayoutType: 'list'
-		expect(setLayout(data, 'list')).toBe(data);
-	});
-
-	it('can switch through every switchable layout type', () => {
-		for (const layout of SWITCHABLE_LAYOUT_TYPES) {
-			const next = setLayout(flatData(), layout);
-			expect(next.resolvedLayoutType).toBe(layout);
-			expect(next.nodes).toHaveLength(3);
-		}
 	});
 });
 

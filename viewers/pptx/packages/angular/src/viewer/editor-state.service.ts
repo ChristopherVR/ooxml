@@ -824,6 +824,11 @@ export class EditorStateService {
 		this.history.forget(reaches);
 	}
 
+	/** A picked command waits for its code; Undo takes it back. Returns what ends the wait. */
+	holdPending(cancel: () => void): () => void {
+		return this.history.holdPending(cancel);
+	}
+
 	/** Route Undo and Redo through a room's history while attached (returns the detach). */
 	attachCollaboration(history: CollaborationHistory | null): () => void {
 		return this.history.attachCollaboration(history);

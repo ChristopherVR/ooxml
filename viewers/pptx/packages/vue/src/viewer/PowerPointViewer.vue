@@ -255,6 +255,7 @@ import { useSlideNavigation } from './composables/useSlideNavigation';
 import { useSlideOperations } from './composables/useSlideOperations';
 import { useSlideShowSettings } from './composables/useSlideShowSettings';
 import { useSlideTemplateInsertion } from './composables/useSlideTemplateInsertion';
+import { useSmartArtLayoutSwitch } from './composables/useSmartArtLayoutSwitch';
 import { useSmartArtNodeEditContext } from './composables/useSmartArtNodeEditContext';
 import { useSwipeNavigation } from './composables/useSwipeNavigation';
 import { useTableCellEditingContext } from './composables/useTableCellEditingContext';
@@ -2279,8 +2280,26 @@ const deckStyle = useDeckStyleHost({
 	selectedSlideIds: () => (activeSlide.value ? [activeSlide.value.id] : []),
 	pushHistory: history.pushHistory,
 });
+const smartArtLayoutSwitch = useSmartArtLayoutSwitch({
+	root: () => viewerRootRef.value,
+	translate: (key) => t(key),
+	slide: () => {
+		const slide = activeSlide.value;
+		return slide && canEditEffective.value
+			? {
+					id: slide.id,
+					elements: [...slide.elements, ...(templateElementsBySlideId.value[slide.id] ?? [])],
+				}
+			: undefined;
+	},
+	themeColorMap: () => themeColorMap.value,
+	endPreview: () => deckStyle.endPreview(),
+	commit: (id, patch) => ops.updateElement(id, patch),
+	history,
+});
 provideRibbonGalleryHost({
 	deckStyle,
+	switchSmartArtLayout: smartArtLayoutSwitch.switchTo,
 	recentColors: () => recentColors.recent.value,
 	rememberColor: (hex) => recentColors.push(hex),
 	activeSlide: () => activeSlide.value ?? null,

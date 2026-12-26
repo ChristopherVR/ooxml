@@ -52,6 +52,7 @@ import { RecentColorsService } from './recent-colors.service';
 import { Rendering3DService } from './rendering-3d.service';
 import { ReviewCommentsNavigationService } from './review-comments-navigation.service';
 import { RibbonAddInsService } from './ribbon-add-ins.service';
+import { SmartArtLayoutSwitchService } from './smart-art-layout-switch.service';
 import { TableBorderPenService } from './table-border-pen.service';
 import { TableSelectionService } from './table-selection.service';
 import { TableViewOptionsService } from './table-view-options.service';
@@ -136,6 +137,7 @@ export const POWER_POINT_VIEWER_PROVIDERS = [
 	ViewerPresentationModeService,
 	ViewerThemeGalleryService,
 	ViewerDeckStyleService,
+	SmartArtLayoutSwitchService,
 	ViewerTouchGesturesService,
 	ViewerViewportNavigationService,
 	ViewerZoomService,

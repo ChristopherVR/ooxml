@@ -355,6 +355,15 @@ export type RibbonGalleryApplyResult =
 			elements: PptxElement[];
 	  }
 	| {
+			/**
+			 * SmartArt Design > Layouts: a layout family or a built-in layout's id, for the viewer's
+			 * `createSmartArtLayoutSwitch`, which waits for the layout library.
+			 */
+			kind: 'smartArtLayout';
+			elementId: string;
+			layout: string;
+	  }
+	| {
 			/** Add `element` on top of the active slide and select it (Draw Table outside a table). */
 			kind: 'insertElement';
 			element: PptxElement;

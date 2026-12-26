@@ -23,6 +23,7 @@ export const translations = {
 	'pptx.smartArt.boldLabel': 'Negrita {{label}}',
 	'pptx.smartArt.italicLabel': 'Cursiva {{label}}',
 	'pptx.smartart.switchLayout': 'Cambiar diseño',
+	'pptx.smartart.loadingLayouts': 'Cargando los diseños de SmartArt...',
 	'pptx.smartart.title': 'Propiedades de arte inteligente',
 	'pptx.smartart.colorScheme': 'esquema de color',
 	'pptx.smartart.schemeColorful1': 'Multicolor 1',

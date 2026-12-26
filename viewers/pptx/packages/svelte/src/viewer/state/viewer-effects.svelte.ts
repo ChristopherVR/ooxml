@@ -85,6 +85,11 @@ export function useViewerEffects(deps: ViewerEffectsDeps): void {
 	});
 
 	let lastSyncedSlide = -1;
+	// A SmartArt layout that waits for its library goes with its slide or its diagram.
+	$effect(() => {
+		void [deps.viewer.current, deps.editor.activeElements, deps.editor.editable];
+		untrack(() => deps.editor.smartArtLayout.refresh());
+	});
 	$effect(() => {
 		const index = deps.viewer.current;
 		if (index !== lastSyncedSlide) {

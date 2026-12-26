@@ -23,6 +23,7 @@ export const translations = {
 	'pptx.smartArt.boldLabel': '{{label}} 굵게',
 	'pptx.smartArt.italicLabel': '{{label}} 기울임꼴',
 	'pptx.smartart.switchLayout': '레이아웃 전환',
+	'pptx.smartart.loadingLayouts': 'SmartArt 레이아웃을 불러오는 중...',
 	'pptx.smartart.title': 'SmartArt 속성',
 	'pptx.smartart.colorScheme': '색 구성표',
 	'pptx.smartart.style': '스타일',

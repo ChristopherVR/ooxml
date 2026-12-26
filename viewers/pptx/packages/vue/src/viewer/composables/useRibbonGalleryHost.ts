@@ -57,6 +57,8 @@ export interface RibbonGallerySinks {
 	/** {@link updateElement} without an undo step, and the selection: a list gallery reaches all of it. */
 	previewElement?: (id: string, patch: Partial<PptxElement>) => void;
 	selectedElements?: () => readonly PptxElement[];
+	/** Give a SmartArt diagram a layout, once the layout library is here. */
+	switchSmartArtLayout?: (id: string, layout: string) => void;
 	/** History-tracked element replacement (e.g. SmartArt Convert to Shapes). */
 	replaceElement?: (id: string, elements: PptxElement[]) => void;
 	/** Add an element on top of the active slide and select it (Draw Table beside a table). */
@@ -99,6 +101,9 @@ export function dispatchRibbonGalleryResult(
 			}
 			return;
 		}
+		case 'smartArtLayout':
+			sinks.switchSmartArtLayout?.(result.elementId, result.layout);
+			return;
 		case 'replaceElement':
 			sinks.replaceElement?.(result.elementId, result.elements);
 			return;

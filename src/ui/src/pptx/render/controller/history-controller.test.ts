@@ -97,6 +97,41 @@ describe('createEditorHistoryController', () => {
 	});
 });
 
+describe('a command that waits for its code (holdPending)', () => {
+	it('is what Undo takes back while nothing was edited since', () => {
+		const history = createEditorHistoryController<string>();
+		const release = vi.fn(history.holdPending(() => release()));
+		expect(history.getSnapshot()).toMatchObject({ canUndo: true, undoLabel: undefined });
+		expect(history.undo('now')).toBeUndefined();
+		expect(release).toHaveBeenCalledOnce();
+		expect(history.getSnapshot().canUndo).toBe(false);
+	});
+
+	it('goes with the later edit Undo reverts, and stays on Redo', () => {
+		const history = createEditorHistoryController<string>();
+		history.record('a');
+		history.undo('b');
+		const cancel = vi.fn();
+		history.holdPending(cancel);
+		expect(history.redo('a')).toMatchObject({ snapshot: 'b' });
+		expect(cancel).not.toHaveBeenCalled();
+		expect(history.undo('b')).toMatchObject({ snapshot: 'a' });
+		expect(cancel).toHaveBeenCalledOnce();
+	});
+
+	it('ends with its own step, or with the document', () => {
+		const history = createEditorHistoryController<string>();
+		const release = history.holdPending(() => {});
+		release();
+		history.record('a', 'Layout');
+		expect(history.undo('b')).toEqual({ snapshot: 'a', label: 'Layout' });
+		const cancel = vi.fn();
+		history.holdPending(cancel);
+		history.clear();
+		expect(cancel).toHaveBeenCalledOnce();
+	});
+});
+
 describe('createEditorHistoryController with a room history', () => {
 	function seededRoom() {
 		const doc = new Y.Doc();

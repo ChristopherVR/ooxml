@@ -255,6 +255,7 @@ import { SlideDefaultInspectorComponent } from './slide-default-inspector.compon
 import { SlideSorterOverlayComponent } from './slide-sorter-overlay.component';
 import { SlideTemplateGalleryDialogComponent } from './slide-template-gallery-dialog.component';
 import { SlidesPanelComponent } from './slides-panel.component';
+import { SmartArtLayoutSwitchService } from './smart-art-layout-switch.service';
 import { StatusBarComponent } from './status-bar.component';
 import { TableSelectionService } from './table-selection.service';
 import { TableViewOptionsService } from './table-view-options.service';
@@ -2206,6 +2207,7 @@ export class PowerPointViewerComponent
 	private readonly pictureCrop = inject(PictureCropService);
 	protected readonly themeGallery = inject(ViewerThemeGalleryService);
 	private readonly deckStyle = inject(ViewerDeckStyleService);
+	private readonly layoutSwitch = inject(SmartArtLayoutSwitchService);
 	protected readonly canvasEditing = inject(ViewerCanvasEditingService);
 	protected readonly outlineAuthoring = inject(OutlineAuthoringService);
 	/** Shared AI panel scope + on-canvas highlight store (pick mode, tool focus). */
@@ -2894,6 +2896,9 @@ export class PowerPointViewerComponent
 		this.customizationService.bindDeckLoading(this.loader.deckLoading);
 
 		// Surface the encrypted-file notice dialog alongside the inline fallback.
+		effect(() => {
+			this.layoutSwitch.slideIndex.set(this.canEdit() ? this.activeSlideIndex() : undefined);
+		});
 		effect(() => {
 			if (this.loader.isEncrypted()) {
 				this.dialogs.showEncrypted.set(true);

@@ -241,6 +241,7 @@ export function ElementInspectorBody({
 					selectedElement.type === 'smartArt' &&
 					selectedElement.smartArtData && (
 						<SmartArtPropertiesPanel
+							elementId={selectedElement.id}
 							smartArtData={selectedElement.smartArtData}
 							canEdit={canEdit}
 							onUpdateElement={onUpdateElement}

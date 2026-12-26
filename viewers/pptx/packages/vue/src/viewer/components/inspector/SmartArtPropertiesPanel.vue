@@ -11,7 +11,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { injectRecentColors } from '../../composables/recent-colors-context';
-import { injectThemeColorMap } from '../../composables/theme-color-map-context';
+import { useRibbonGalleryHost } from '../../composables/useRibbonGalleryHost';
 import { SMARTART_STYLE_OPTIONS, useSmartArtEditing } from '../../composables/useSmartArtEditing';
 import SmartArtLayoutSwitcher from './SmartArtLayoutSwitcher.vue';
 
@@ -41,6 +41,8 @@ const emit = defineEmits<{ update: [patch: Partial<PptxElement>] }>();
 
 const { t } = useI18n();
 const recentColors = injectRecentColors();
+// The layout switch is the ribbon gallery's: it waits for the layout library.
+const galleryHost = useRibbonGalleryHost();
 
 const editable = computed(() => props.canEdit !== false);
 
@@ -62,7 +64,6 @@ const editing = useSmartArtEditing({
 	apply: (patch) => emit('update', patch),
 	elementId: props.element.id,
 	box,
-	themeColorMap: injectThemeColorMap(),
 });
 
 const colors = computed(() =>
@@ -95,7 +96,7 @@ function onColorSchemeChange(event: Event): void {
 }
 
 function onSwitchLayout(layout: SmartArtLayoutType): void {
-	editing.switchLayout(layout);
+	galleryHost.dispatch({ kind: 'smartArtLayout', elementId: props.element.id, layout });
 }
 
 function onSetStyle(value: SmartArtStyle): void {

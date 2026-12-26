@@ -23,6 +23,7 @@ export const translations = {
 	'pptx.smartArt.boldLabel': '{{label}} を太字',
 	'pptx.smartArt.italicLabel': '{{label}} を斜体',
 	'pptx.smartart.switchLayout': 'レイアウトの切り替え',
+	'pptx.smartart.loadingLayouts': 'SmartArt のレイアウトを読み込んでいます...',
 	'pptx.smartart.title': 'SmartArt のプロパティ',
 	'pptx.smartart.colorScheme': '配色',
 	'pptx.smartart.style': 'スタイル',

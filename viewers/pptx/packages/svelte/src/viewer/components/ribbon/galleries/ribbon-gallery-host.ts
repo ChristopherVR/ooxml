@@ -111,6 +111,8 @@ export function createRibbonGalleryHost(
 		if (result.kind === 'element') {
 			// A list gallery reaches the whole selection, any other one this element alone.
 			editor.applyFormatPatch(result.elementId, result.patch, planGalleryFanOut);
+		} else if (result.kind === 'smartArtLayout') {
+			editor.smartArtLayout.switchTo(result.elementId, result.layout);
 		} else if (result.kind === 'replaceElement') {
 			editor.replaceElement(result.elementId, result.elements);
 		} else if (result.kind === 'insertElement') {

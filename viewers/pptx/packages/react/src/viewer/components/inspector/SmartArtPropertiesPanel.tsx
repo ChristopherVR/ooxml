@@ -23,6 +23,7 @@ import { SmartArtStyleControls } from './SmartArtStyleControls';
 // ---------------------------------------------------------------------------
 
 interface SmartArtPropertiesPanelProps {
+	elementId: string;
 	smartArtData: PptxSmartArtData;
 	canEdit: boolean;
 	onUpdateElement: (updates: Partial<PptxElement>) => void;
@@ -45,6 +46,7 @@ const STYLE_OPTIONS: SmartArtStyle[] = ['flat', 'moderate', 'intense'];
  * emits through the element-update path, rebuilding the drawing when an edit cleared it.
  */
 export function SmartArtPropertiesPanel({
+	elementId,
 	smartArtData,
 	canEdit,
 	onUpdateElement,
@@ -106,9 +108,9 @@ export function SmartArtPropertiesPanel({
 			<div className={HEADING}>{t('pptx.smartart.title')}</div>
 			<div className='space-y-2'>
 				<SmartArtLayoutSwitcher
+					elementId={elementId}
 					smartArtData={smartArtData}
 					canEdit={canEdit}
-					onUpdateSmartArt={updateSmartArt}
 				/>
 
 				<SmartArtStyleControls

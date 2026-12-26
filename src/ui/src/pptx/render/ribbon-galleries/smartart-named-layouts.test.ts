@@ -5,6 +5,7 @@ import { preloadSmartArtBuiltinLayouts } from '../smartart-builtin-layouts';
 import { resolvePalette } from '../smartart-drawing';
 import { computeSmartArtElementLayout } from '../smartart-layout';
 import { applyRibbonGalleryItem, buildRibbonGallery } from './gallery-registry';
+import { smartArtLayoutElementPatch } from './smartart-gallery-patch';
 
 /** A SmartArt whose cached drawing is present, so a layout change has shapes to rebuild. */
 const smartArt = {
@@ -30,6 +31,13 @@ const ctx = { element: smartArt };
 
 type Patch = { smartArtData: Record<string, unknown> & { drawingShapes?: { id: string }[] } };
 
+/** What picking `itemId` in the gallery writes, once the viewer's layout switch gets to it. */
+function pick(itemId: string, element: PptxElement = smartArt) {
+	const result = applyRibbonGalleryItem('smartArtLayouts', itemId, { element });
+	expect(result).toEqual({ kind: 'smartArtLayout', elementId: element.id, layout: itemId });
+	return smartArtLayoutElementPatch(element, itemId)?.patch as Patch | undefined;
+}
+
 describe('named SmartArt layouts in the Layouts gallery', () => {
 	beforeAll(async () => {
 		await preloadSmartArtBuiltinLayouts();
@@ -49,9 +57,7 @@ describe('named SmartArt layouts in the Layouts gallery', () => {
 	it("applying one installs that layout's own definition and rebuilds the drawing", () => {
 		const sections = buildRibbonGallery('smartArtLayouts', ctx).sections;
 		const item = sections.flatMap((s) => s.items).find((i) => i.label === 'Circle Relationship');
-		const result = applyRibbonGalleryItem('smartArtLayouts', item!.id, ctx);
-		expect(result?.kind).toBe('element');
-		const data = (result as { patch: Patch }).patch.smartArtData;
+		const data = pick(item!.id)!.smartArtData;
 		expect(data.layoutDefinition).toMatchObject({ uniqueId: item!.id });
 		expect(data.resolvedLayoutType).toBe('relationship');
 		// the engine rebuilt the shapes: none of them is the stale placeholder
@@ -60,8 +66,7 @@ describe('named SmartArt layouts in the Layouts gallery', () => {
 	});
 
 	it('a category switch now applies that family’s real layout', () => {
-		const result = applyRibbonGalleryItem('smartArtLayouts', 'timeline', ctx);
-		const data = (result as { patch: Patch }).patch.smartArtData;
+		const data = pick('timeline')!.smartArtData;
 		expect(data.resolvedLayoutType).toBe('timeline');
 		expect(data.layoutDefinition).toBeDefined();
 	});
@@ -74,8 +79,7 @@ describe('named SmartArt layouts in the Layouts gallery', () => {
 			const element = { ...smartArt, smartArtData: fresh } as unknown as PptxElement;
 			const sections = buildRibbonGallery('smartArtLayouts', { element }).sections;
 			const item = sections.flatMap(({ items }) => items).find((i) => i.label === label);
-			const result = applyRibbonGalleryItem('smartArtLayouts', item!.id, { element });
-			const data = (result as { patch: Patch }).patch.smartArtData;
+			const data = pick(item!.id, element)!.smartArtData;
 			expect(data.drawingShapes?.length).toBeGreaterThan(0);
 			// Without the cached shapes there is still something to see.
 			const live = data as unknown as PptxSmartArtData;
@@ -88,6 +92,6 @@ describe('named SmartArt layouts in the Layouts gallery', () => {
 	);
 
 	it('an unknown layout id applies nothing', () => {
-		expect(applyRibbonGalleryItem('smartArtLayouts', 'urn:nope', ctx)).toBeNull();
+		expect(pick('urn:nope')).toBeUndefined();
 	});
 });

@@ -45,7 +45,6 @@ import type { PptxSmartArtData, SmartArtLayoutType, SmartArtStyle } from 'pptx-v
 
 import { isSelectControl } from './control-event-targets';
 import { SWITCHABLE_LAYOUT_TYPES } from './editor-insert';
-import { LoadContentService } from './load-content.service';
 import { RecentColorsService } from './recent-colors.service';
 import { homeLanguage, ngxTranslate } from './ribbon-home-lang';
 import { smartArtLayoutLabelKey, smartArtStyleLabelKey } from './schema-token-labels';
@@ -53,7 +52,6 @@ import {
 	currentLayout,
 	currentStyle,
 	setColorScheme,
-	setLayout,
 	setStyle,
 	SMART_ART_STYLE_OPTIONS,
 } from './smart-art-properties-helpers';
@@ -232,10 +230,11 @@ export class SmartArtPropertiesComponent {
 
 	/** Emits a complete new data model after any edit. */
 	readonly smartArtDataChange = output<PptxSmartArtData>();
+	/** A layout was picked: the viewer's layout switch, which waits for the library, applies it. */
+	readonly layoutPick = output<SmartArtLayoutType>();
 
 	/** Optional: absent in a standalone unit test with no viewer-level DI tree. */
 	private readonly recentColors = inject(RecentColorsService, { optional: true });
-	private readonly loader = inject(LoadContentService, { optional: true });
 	private readonly translate = inject(TranslateService, { optional: true });
 	/** Read so a language switch re-labels the text pane. */
 	private readonly language = homeLanguage(this.translate);
@@ -270,7 +269,8 @@ export class SmartArtPropertiesComponent {
 
 	// ── Event handlers (each emits a fresh data model) ───────────────────────
 	protected onLayout(layout: SmartArtLayoutType): void {
-		this.commit(setLayout(this.smartArtData(), layout, this.loader?.themeColorMap()));
+		// Also for the current layout: it takes back a pick that still waits for its download.
+		this.layoutPick.emit(layout);
 	}
 
 	protected onColorScheme(event: Event): void {

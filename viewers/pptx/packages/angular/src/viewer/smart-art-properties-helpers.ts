@@ -14,7 +14,7 @@
  * @module angular-viewer/smart-art-properties-helpers
  */
 
-import { setSmartArtInspectorColor, switchSmartArtLayoutData } from 'ooxml-ui/pptx';
+import { setSmartArtInspectorColor } from 'ooxml-ui/pptx';
 import type { PptxSmartArtData, SmartArtLayoutType, SmartArtStyle } from 'pptx-viewer-core';
 
 // ── Option constants (mirror the React panel) ───────────────────────────────
@@ -51,20 +51,4 @@ export { setSmartArtInspectorColor as setColorScheme };
 /** Apply a new style intensity. The shapes stay, so a picture layout keeps its pictures. */
 export function setStyle(data: PptxSmartArtData, style: SmartArtStyle): PptxSmartArtData {
 	return { ...data, style };
-}
-
-/**
- * Switch the diagram to a new layout, preserving node data and connections.
- * Returns the original data unchanged when the target equals the current layout. `theme` is the
- * deck's colours, for a diagram that has none of its own yet.
- */
-export function setLayout(
-	data: PptxSmartArtData,
-	layout: SmartArtLayoutType,
-	theme?: Record<string, string>,
-): PptxSmartArtData {
-	if (currentLayout(data) === layout) {
-		return data;
-	}
-	return switchSmartArtLayoutData(data, layout, theme);
 }

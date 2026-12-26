@@ -15,9 +15,11 @@ import type {
 	PendingInlineTextEdit,
 	InlineListController,
 	ListConversionScope,
+	SmartArtLayoutSwitch,
 } from 'ooxml-ui/pptx';
 import {
 	canInteractWithElement,
+	createSmartArtLayoutSwitch,
 	createTableViewOptions,
 	describeFontEmbedding,
 	type TextBoxBounds,
@@ -148,6 +150,8 @@ export interface EditorStateDeps {
 	/** Replace the table styles, also for the next save. */
 	onTableStylesChange?: (styles: ParsedTableStyleMap) => void;
 	onChange?: () => void;
+	/** Translates for the messages the editor shows itself; the key itself without it. */
+	translate?: (key: string) => string;
 	/** Shows what a paste from another file left out. */
 	onNotice?: (toast: CompatibilityWarningToast) => void;
 	/** The element whose paste events the slide listens to. */
@@ -336,6 +340,19 @@ export class EditorState {
 	/** Undo/redo stack; the `canUndo` / `canRedo` getters below mirror it. */
 	readonly history = new EditorHistoryState();
 	readonly #deps: EditorStateDeps;
+	/** The one SmartArt layout switch, for the inspector and the ribbon. */
+	readonly smartArtLayout: SmartArtLayoutSwitch = createSmartArtLayoutSwitch({
+		root: () => this.#deps.getPasteRoot?.(),
+		translate: (key) => this.#deps.translate?.(key),
+		slide: () => {
+			const slide = this.slides[this.currentSlideIndex];
+			return this.editable && slide ? { id: slide.id, elements: this.activeElements } : undefined;
+		},
+		themeColorMap: () => this.themeColorMap,
+		endPreview: () => this.heldDeck?.end(),
+		commit: (id, patch) => this.applyElementPatch(id, patch),
+		history: this.history.controller,
+	});
 
 	// Each sub-controller only stores this reference, so a field initializer is
 	// safe here even though `#deps` is not assigned until the constructor body.

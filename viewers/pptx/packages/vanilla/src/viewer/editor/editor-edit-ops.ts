@@ -23,12 +23,7 @@ import type {
    (many independent short-lived `const`s per action); merging them isn't a
    style choice here. */
 import type { PptxElement, PptxHandler, SmartArtLayout } from 'pptx-viewer-core';
-import {
-	buildThemeColorMap,
-	isImageLikeElement,
-	MIN_ELEMENT_SIZE,
-	replacePicturePatch,
-} from 'pptx-viewer-core';
+import { isImageLikeElement, MIN_ELEMENT_SIZE, replacePicturePatch } from 'pptx-viewer-core';
 
 import type { Translator } from '../i18n';
 import type { Store, ViewerState } from '../state';
@@ -123,6 +118,8 @@ export interface EditActions
 	masterView: MasterViewCrudActions;
 	// Slide-level review comments, shared by desktop and mobile chrome.
 	comments: CommentActions;
+	/** Inspector: the layout family of the selected diagram, as the ribbon's Layouts gallery. */
+	setSmartArtLayout(layout: SmartArtLayoutType): void;
 	toggleFormatPainter(): void;
 	/**
 	 * Every pick adds `color` to the recent colours except a drag tick through
@@ -191,6 +188,8 @@ export interface EditActions
 }
 
 export interface EditActionsDeps {
+	/** Give a SmartArt diagram a layout, once the layout library is here. */
+	switchSmartArtLayout?: (elementId: string, layout: string) => void;
 	/** The element whose paste events the slide listens to. */
 	getPasteRoot?: () => HTMLElement | null;
 	/** Whether copied elements also go to viewers in other windows, and come from there. */
@@ -265,14 +264,23 @@ export function createEditActions(deps: EditActionsDeps): EditActions {
 		...createSlideBackgroundActions({ store, ops }),
 		...createTransitionActions({ store, ops }),
 		...createAnimationActions({ store, ops }),
-		...createInspectorActions(applyToSelected, () => {
-			const { colorScheme } = store.get();
-			return colorScheme && buildThemeColorMap(colorScheme);
-		}),
+		...createInspectorActions(applyToSelected),
+		setSmartArtLayout: (layout) => {
+			const { selectedElementId } = store.get();
+			if (selectedElementId) {
+				deps.switchSmartArtLayout?.(selectedElementId, layout);
+			}
+		},
 		...createLiveColorActions({ store, ops, applyToSelected }),
 		...createInkActions({ store, ops }),
 		...deckActions,
-		...createGalleryActions({ store, ops, getHandler: deps.getHandler, insertElement }),
+		...createGalleryActions({
+			store,
+			ops,
+			getHandler: deps.getHandler,
+			insertElement,
+			switchSmartArtLayout: deps.switchSmartArtLayout,
+		}),
 		...createMergeActions({ store, ops }),
 		...createCropActions({ doc, store, ops }),
 		...createChartFormatActions({ store, applyToSelected }),

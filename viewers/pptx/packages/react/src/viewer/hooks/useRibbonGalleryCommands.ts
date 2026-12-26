@@ -55,6 +55,8 @@ export interface UseRibbonGalleryCommandsInput {
 	/** The whole selection and its one write, for the list galleries, which reach all of it. */
 	selectedElements?: readonly PptxElement[];
 	updateElementsById?: ElementOperations['updateElementsById'];
+	/** Give a SmartArt diagram a layout, once the layout library is here. */
+	switchSmartArtLayout?: (elementId: string, layout: string) => void;
 	/** Replace one element on the active slide with one or more elements (e.g. Convert to Shapes). */
 	replaceElement?: (elementId: string, elements: PptxElement[]) => void;
 	/** Add an element on top of the active slide and select it (Draw Table beside a table). */
@@ -94,6 +96,7 @@ export function useRibbonGalleryCommands(
 		selectedElements,
 		updateElementsById,
 		updateElementById,
+		switchSmartArtLayout,
 		replaceElement,
 		insertElement,
 		onCommand,
@@ -173,6 +176,9 @@ export function useRibbonGalleryCommands(
 					}
 					return;
 				}
+				case 'smartArtLayout':
+					switchSmartArtLayout?.(result.elementId, result.layout);
+					return;
 				case 'replaceElement':
 					replaceElement?.(result.elementId, result.elements);
 					return;
@@ -205,6 +211,7 @@ export function useRibbonGalleryCommands(
 			selectedElements,
 			updateElementsById,
 			updateElementById,
+			switchSmartArtLayout,
 			replaceElement,
 			insertElement,
 			onCommand,

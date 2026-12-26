@@ -40,6 +40,8 @@ export * from './render';
 export * from './three-view';
 export * from './export';
 export * from './web-components';
+export { createSmartArtLayoutSwitch } from './smartart-layout-switch';
+export type { SmartArtLayoutSwitch, SmartArtLayoutSwitchHost } from './smartart-layout-switch';
 export { runRecordRibbonAction } from './web-components/ribbon-record-actions';
 // All bindings import this internal package, so registration happens once per page.
 registerPptxWebControls();

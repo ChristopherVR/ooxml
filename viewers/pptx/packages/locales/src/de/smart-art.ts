@@ -24,6 +24,7 @@ export const translations = {
 	'pptx.smartArt.boldLabel': '{{label}} fett formatieren',
 	'pptx.smartArt.italicLabel': 'Kursiv {{label}}',
 	'pptx.smartart.switchLayout': 'Layout wechseln',
+	'pptx.smartart.loadingLayouts': 'SmartArt-Layouts werden geladen...',
 	'pptx.smartart.title': 'SmartArt-Eigenschaften',
 	'pptx.smartart.colorScheme': 'Farbschema',
 	'pptx.smartart.schemeColorful1': 'Bunt 1',

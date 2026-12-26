@@ -8,7 +8,6 @@ import {
 	reflowSmartArtData,
 	remapTextToSegments,
 	textAdvancedPatch,
-	switchSmartArtLayoutData,
 	setSmartArtInspectorColor,
 	withCellStyle,
 } from 'ooxml-ui/pptx';
@@ -22,7 +21,6 @@ import type {
 	MediaPptxElement,
 	OlePptxElement,
 	ElementAction,
-	SmartArtLayoutType,
 	TextStyle,
 	PptxElement,
 	PptxSmartArtData,
@@ -85,15 +83,10 @@ export interface InspectorActions {
 	splitTableCell(cell: TableCellPosition): void;
 
 	replaceSmartArtData(data: PptxSmartArtData): void;
-	setSmartArtLayout(layout: SmartArtLayoutType): void;
 	setSmartArtColorScheme(scheme: string): void;
 }
 
-export function createInspectorActions(
-	applyToSelected: ApplyToSelected,
-	/** The deck's theme colours, for a diagram that has none of its own yet. */
-	themeColorMap?: () => Record<string, string> | undefined,
-): InspectorActions {
+export function createInspectorActions(applyToSelected: ApplyToSelected): InspectorActions {
 	return {
 		// Shared decides both what reads as "locked" and what the toggle writes,
 		// so the button's state can never drift from what the canvas enforces.
@@ -236,10 +229,6 @@ export function createInspectorActions(
 			),
 
 		replaceSmartArtData: (data) => applyToSelected((el) => smartArtPatch(el, () => data)),
-		setSmartArtLayout: (layout) =>
-			applyToSelected((el) =>
-				smartArtPatch(el, (data) => switchSmartArtLayoutData(data, layout, themeColorMap?.())),
-			),
 		setSmartArtColorScheme: (scheme) =>
 			applyToSelected((el) => smartArtPatch(el, (data) => setSmartArtInspectorColor(data, scheme))),
 	};

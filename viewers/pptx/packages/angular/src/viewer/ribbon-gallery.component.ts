@@ -46,6 +46,7 @@ import { EditorStateService } from './editor-state.service';
 import { LoadContentService } from './load-content.service';
 import { RecentColorsService } from './recent-colors.service';
 import { dispatchGalleryResult, galleryContextFor } from './ribbon-gallery-helpers';
+import { SmartArtLayoutSwitchService } from './smart-art-layout-switch.service';
 import { TableBorderPenService } from './table-border-pen.service';
 import { TableSelectionService } from './table-selection.service';
 import { TableViewOptionsService } from './table-view-options.service';
@@ -98,6 +99,7 @@ export class RibbonGalleryComponent {
 	private readonly themes = inject(ViewerThemeGalleryService, { optional: true });
 	private readonly tableSelection = inject(TableSelectionService, { optional: true });
 	private readonly deckStyle = inject(ViewerDeckStyleService, { optional: true });
+	private readonly layoutSwitch = inject(SmartArtLayoutSwitchService, { optional: true });
 	private readonly recentColors = inject(RecentColorsService, { optional: true });
 	private readonly tablePen = inject(TableBorderPenService, { optional: true });
 	private readonly tableView = inject(TableViewOptionsService, { optional: true });
@@ -241,6 +243,7 @@ export class RibbonGalleryComponent {
 			slideIndex: this.slideIndex,
 			themes: this.themes,
 			deckStyle: this.deckStyle?.host ?? null,
+			switchSmartArtLayout: this.layoutSwitch?.switchTo,
 			selectTableCells: ({ selectedCells, ...next }) =>
 				this.tableSelection?.selection.set({
 					...next,

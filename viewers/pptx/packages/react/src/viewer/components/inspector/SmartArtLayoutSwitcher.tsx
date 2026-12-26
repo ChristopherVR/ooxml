@@ -1,24 +1,23 @@
-import { smartArtLayoutSwitchPatch } from 'ooxml-ui/pptx';
 import type { PptxSmartArtData, SmartArtLayoutType } from 'pptx-viewer-core';
 import { SWITCHABLE_LAYOUT_TYPES } from 'pptx-viewer-core';
 import React from 'react';
 
 import { useTranslation } from '../../i18n/use-translation';
 import { cn } from '../../utils';
+import { useRibbonGalleryCommands } from '../ribbon-gallery-context';
 import { THUMB_COMPONENTS } from './smartart-layout-thumbnails';
-import { useThemeColorMap } from './ThemeColorMapContext';
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                             */
 /* ------------------------------------------------------------------ */
 
 interface SmartArtLayoutSwitcherProps {
+	/** The diagram the layout is for. */
+	elementId: string;
 	/** Current SmartArt data for the selected element. */
 	smartArtData: PptxSmartArtData;
 	/** Whether the user can edit (not read-only / template). */
 	canEdit: boolean;
-	/** Callback to apply updated SmartArt data. */
-	onUpdateSmartArt: (patch: Partial<PptxSmartArtData>) => void;
 }
 
 /* ------------------------------------------------------------------ */
@@ -46,25 +45,22 @@ const LAYOUT_DESCRIPTORS: readonly LayoutDescriptor[] = /* @__PURE__ */ SWITCHAB
  *
  * Presents a visual grid of layout thumbnails. Clicking a thumbnail
  * switches the SmartArt to that layout while preserving all node data,
- * connections, and styling.
+ * connections, and styling: the same switch as the ribbon's Layouts gallery.
  */
 export function SmartArtLayoutSwitcher({
+	elementId,
 	smartArtData,
 	canEdit,
-	onUpdateSmartArt,
 }: SmartArtLayoutSwitcherProps): React.ReactElement {
 	const { t } = useTranslation();
-	const themeColorMap = useThemeColorMap();
+	const commands = useRibbonGalleryCommands();
 	const currentLayout = smartArtData.resolvedLayoutType ?? 'list';
 
 	const handleLayoutSwitch = (newLayout: SmartArtLayoutType): void => {
-		if (!canEdit || newLayout === currentLayout) {
-			return;
+		// Also for the current layout: it takes back a pick that still waits for its download.
+		if (canEdit) {
+			commands?.dispatch({ kind: 'smartArtLayout', elementId, layout: newLayout });
 		}
-
-		// Cleared fields (the old layoutDefinition, drawingShapes) must be forwarded
-		// too, or the old layout keeps driving the relayout.
-		onUpdateSmartArt(smartArtLayoutSwitchPatch(smartArtData, newLayout, themeColorMap));
 	};
 
 	return (

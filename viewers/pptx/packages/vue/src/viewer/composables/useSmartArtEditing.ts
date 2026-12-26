@@ -2,7 +2,6 @@ import {
 	rebuildDrawingShapesIfCleared,
 	resolvePalette,
 	setSmartArtInspectorColor,
-	smartArtLayoutSwitchPatch,
 } from 'ooxml-ui/pptx';
 import type { BoundingBox } from 'ooxml-ui/pptx';
 import type {
@@ -12,7 +11,7 @@ import type {
 	SmartArtStyle,
 } from 'pptx-viewer-core';
 import { computed } from 'vue';
-import type { ComputedRef, Ref } from 'vue';
+import type { ComputedRef } from 'vue';
 
 /**
  * useSmartArtEditing: editing logic for the Vue SmartArt inspector panel,
@@ -21,7 +20,8 @@ import type { ComputedRef, Ref } from 'vue';
  * `apply` callback, matching the inspector-panel contract (`emit('update', patch)`
  * -> `useEditorOperations.updateElement`), so undo/redo keeps working. The text
  * pane edits come from the shared `pptx-ui-smartart-text-pane` element and land
- * through `commit`, like the layout, colour and style edits here.
+ * through `commit`, like the colour and style edits here; a layout switch is the viewer's own
+ * (`createSmartArtLayoutSwitch`).
  */
 
 // Re-export the static option lists + layout-label helper from their dedicated
@@ -40,8 +40,6 @@ export interface UseSmartArtEditingInput {
 	 */
 	elementId?: string;
 	box?: ComputedRef<BoundingBox | undefined>;
-	/** The deck's theme colours, for a diagram that has none of its own yet. */
-	themeColorMap?: Readonly<Ref<Record<string, string> | undefined>> | undefined;
 }
 
 export interface SmartArtEditingApi {
@@ -51,7 +49,6 @@ export interface SmartArtEditingApi {
 	commit: (next: PptxSmartArtData) => void;
 	setColorScheme: (scheme: string) => void;
 	setStyle: (style: SmartArtStyle) => void;
-	switchLayout: (layout: SmartArtLayoutType) => void;
 }
 
 export function useSmartArtEditing(input: UseSmartArtEditingInput): SmartArtEditingApi {
@@ -103,21 +100,11 @@ export function useSmartArtEditing(input: UseSmartArtEditingInput): SmartArtEdit
 		patchData({ style: next });
 	}
 
-	function switchLayout(layout: SmartArtLayoutType): void {
-		if (layout === currentLayout.value) {
-			return;
-		}
-		// Cleared fields (the old layoutDefinition, drawingShapes) must be forwarded
-		// too, or the old layout keeps driving the relayout.
-		patchData(smartArtLayoutSwitchPatch(smartArtData.value, layout, input.themeColorMap?.value));
-	}
-
 	return {
 		style,
 		currentLayout,
 		commit,
 		setColorScheme,
 		setStyle,
-		switchLayout,
 	};
 }
