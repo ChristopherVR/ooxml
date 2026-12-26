@@ -107,17 +107,32 @@ it('formats the selected text with what was typed, in one undo step, and keeps t
 	view.dispose();
 });
 
-it('formats the paragraph at the insertion point, and the characters of the whole shape', async () => {
+it('formats the paragraph at the insertion point, and the text typed next', async () => {
 	const view = await setup();
 	view.editor.input.setSelectionRange(5, 5);
 	view.features.run('text-dialog');
-	expect(view.hint()).toMatch(/insertion point/);
+	expect(view.hint()).toMatch(/text typed next/);
 	view.input('spaceAfter').value = '6';
 	view.input('fontStyle').value = 'italic';
 	view.press('apply');
-	await vi.waitFor(() => expect(view.text().runs.every((run) => run.italic)).toBe(true));
+	await vi.waitFor(() => expect(view.editor.caretFormat).toEqual({ italic: true }));
 	expect(view.text().paragraphs!.map((item) => item.spaceAfter > 0)).toEqual([false, true, false]);
+	// The text that is there keeps its characters; the dialog goes on showing what was chosen.
+	expect(view.text().runs.some((run) => run.italic)).toBe(false);
 	expect(view.input('spaceAfter').value).toBe('6');
+	expect(view.input('fontStyle').value).toBe('italic');
+	const { input } = view.editor;
+	expect(input.selectionStart).toBe(5);
+	input.value = 'one\nt!wo\nthree';
+	input.setSelectionRange(6, 6);
+	input.dispatchEvent(new Event('input'));
+	await view.editor.commit(false);
+	expect(
+		view
+			.text()
+			.runs.filter((run) => run.italic)
+			.map((run) => run.text),
+	).toEqual(['!']);
 	view.dispose();
 });
 

@@ -188,7 +188,7 @@ const SCOPES: Record<TextDialogScope, string> = {
 	characters:
 		'Changes apply to the selected text and the paragraphs it is in. Text Block settings apply to the whole shape.',
 	paragraph:
-		'Paragraph, Tabs and Bullets changes apply to the paragraph at the insertion point, everything else to the whole shape.',
+		'Font and Character changes apply to the text typed next, Paragraph, Tabs and Bullets changes to the paragraph at the insertion point. Text Block settings apply to the whole shape.',
 };
 type Input = HTMLInputElement | HTMLSelectElement;
 
