@@ -141,15 +141,7 @@ export function createCommentActions(deps: {
 			const last = (comments: readonly PptxComment[]) => comments.at(-1);
 			const next = applyToActiveComments(
 				(comments) =>
-					addCommentToList(
-						comments,
-						text,
-						authorName(),
-						undefined,
-						undefined,
-						elementId,
-						mentions,
-					),
+					addCommentToList(comments, text, authorName(), undefined, undefined, elementId, mentions),
 				last,
 			);
 			return last(next ?? [])?.id ?? null;
