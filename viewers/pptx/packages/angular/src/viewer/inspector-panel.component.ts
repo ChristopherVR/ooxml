@@ -1362,6 +1362,11 @@ export class InspectorPanelComponent {
 			this.commitFormat(patch as Partial<PptxElement>);
 			return;
 		}
+		if ('children' in patch || 'tableData' in patch) {
+			// The members of a group and the rows of a table go along in the same undo step.
+			this.editor.updateElement(slide, cur.id, patch as Partial<PptxElement>);
+			return;
+		}
 		if (patch.x !== undefined || patch.y !== undefined) {
 			this.editor.setPosition(slide, cur.id, patch.x ?? cur.x, patch.y ?? cur.y);
 		}

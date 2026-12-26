@@ -398,7 +398,14 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					this.zip.file(targetImagePath, parsedImage.bytes);
 				}
 			}
-		} else if (!(el.imagePath && this.blobUrlCache.has(el.imageData!))) {
+			return shape;
+		}
+		// Another loaded picture took the place of this one: both show the one part.
+		const loadedPath = el.imageDataEdited && this.backgroundImagePartPath(el.imageData!);
+		if (shape && loadedPath) {
+			return rebindPictureBlip(shape, this.relationshipForCopiedImage(loadedPath, ctx)) ?? shape;
+		}
+		if (!(el.imagePath && this.blobUrlCache.has(el.imageData!))) {
 			// In browsers a loaded image is shown through a blob: URL this handler minted for its
 			// own package part (`createImageUrl`). Its bytes are unchanged and already in the
 			// package at `imagePath`, so there is nothing to embed and nothing to warn about.

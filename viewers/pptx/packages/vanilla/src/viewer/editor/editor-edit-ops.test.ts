@@ -1,7 +1,7 @@
 import { buildParagraphs, SHAPE_QUICK_STYLES } from 'ooxml-ui/pptx';
 /* oxlint-disable eslint/one-var -- many independent `it()` blocks, each with
    its own short arrange/act/assert consts. */
-import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
+import type { PptxElement, PptxSlide, TablePptxElement } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createTranslator } from '../i18n';
@@ -184,6 +184,30 @@ describe('createEditActions geometry', () => {
 		expect(el?.x).toBe(250);
 		expect(el?.width).toBe(42);
 		expect(ops.canUndo()).toBeTruthy();
+	});
+
+	it('resizes the rows of a table with it, in one undo step', () => {
+		const { store, ops, actions } = setup();
+		const state = store.get();
+		const table = {
+			...state.slides[0].elements[0],
+			type: 'table',
+			height: 40,
+			tableData: {
+				columnWidths: [1],
+				rows: [
+					{ height: 10, cells: [] },
+					{ height: 30, cells: [] },
+				],
+			},
+		} as unknown as PptxElement;
+		store.set({ slides: [{ ...state.slides[0], elements: [table] }] });
+		actions.setGeometry({ height: 80 });
+		const heights = () =>
+			(elementById(store, 'a') as TablePptxElement).tableData?.rows.map((row) => row.height);
+		expect(heights()).toEqual([20, 60]);
+		ops.undo();
+		expect(heights()).toEqual([10, 30]);
 	});
 
 	it('clamps width/height to at least the minimum size', () => {

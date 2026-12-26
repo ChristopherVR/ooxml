@@ -4,6 +4,7 @@ import {
 	createGuide,
 	cropResetPatch,
 	DEFAULT_INSERT_CHART_KIND,
+	elementSizePatch,
 	imageResetPatch,
 	type TextBoxBounds,
 	insertTextBoxForEditing,
@@ -319,12 +320,15 @@ export function createEditActions(deps: EditActionsDeps): EditActions {
 				if (patch.y !== undefined && Number.isFinite(patch.y)) {
 					next.y = Math.round(patch.y);
 				}
-				if (patch.width !== undefined && Number.isFinite(patch.width)) {
-					next.width = Math.max(MIN_ELEMENT_SIZE, Math.round(patch.width));
-				}
-				if (patch.height !== undefined && Number.isFinite(patch.height)) {
-					next.height = Math.max(MIN_ELEMENT_SIZE, Math.round(patch.height));
-				}
+				const side = (value: number | undefined) =>
+					value !== undefined && Number.isFinite(value)
+						? Math.max(MIN_ELEMENT_SIZE, Math.round(value))
+						: undefined;
+				// The members of a group and the rows of a table go along.
+				Object.assign(
+					next,
+					elementSizePatch(element, { width: side(patch.width), height: side(patch.height) }),
+				);
 				if (patch.rotation !== undefined && Number.isFinite(patch.rotation)) {
 					next.rotation = patch.rotation;
 				}

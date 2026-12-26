@@ -17,6 +17,12 @@ type Bag = Record<string, unknown>;
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
+/** `value` without the keys that hold nothing; undefined when none is left. */
+function defined<T extends object>(value: T): T | undefined {
+	const kept = Object.entries(value).filter(([, entry]) => entry !== undefined);
+	return kept.length ? (Object.fromEntries(kept) as T) : undefined;
+}
+
 /** `own` with the keys that `next` changed in `before`. */
 function withEditedKeys<T extends object>(
 	own: T | undefined,
@@ -37,10 +43,13 @@ function shapeStyleFor(
 	primary: PptxElement,
 	element: PptxElement,
 ): Partial<ShapeStyle> | undefined {
+	if (change.pictureFill) {
+		return { fillMode: 'image', ...change.pictureFill };
+	}
 	const next = { ...change.shapeStyle };
 	const own = hasShapeProperties(element) ? element.shapeStyle : undefined;
 	if (change.bevel) {
-		next.shape3d = { ...own?.shape3d, ...change.bevel };
+		next.shape3d = defined({ ...own?.shape3d, ...change.bevel });
 	} else if (next.shape3d) {
 		const before = hasShapeProperties(primary) ? primary.shapeStyle?.shape3d : undefined;
 		next.shape3d = withEditedKeys(own?.shape3d, before, next.shape3d);
@@ -77,8 +86,12 @@ export function objectFieldsForElement(
 	primary: PptxElement,
 	element: PptxElement,
 ): FormatChange {
-	const { shapeStyle, textStyle, bevel } = change;
-	const shape = bevel || shapeStyle?.shape3d || gradientStopEditOf(shapeStyle?.fillGradientStops);
+	const { shapeStyle, textStyle, bevel, pictureFill } = change;
+	const shape =
+		bevel ||
+		pictureFill ||
+		shapeStyle?.shape3d ||
+		gradientStopEditOf(shapeStyle?.fillGradientStops);
 	const text = textStyle && 'text3d' in textStyle;
 	return shape || text
 		? {

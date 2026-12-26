@@ -18,7 +18,8 @@
  * including the runs (in a table, of every cell); picture crop, tile or stretch
  * and effects (pictures only); shape adjustments (same preset only); shape type
  * (shapes only); arrowheads (lines only); lists and letter case, on each element's own text. Replacing a picture, a relationship
- * id or a media path never does; a picture chosen as a fill does, to shapes. A
+ * id or a media path never does; a picture that fills a shape does, to shapes. A size
+ * takes the members of a group and the rows of a table along. A
  * locked element is skipped; the primary is edited whatever its lock.
  *
  * @module render/inspector/format-fan-out
@@ -30,15 +31,21 @@ import {
 	hasTextProperties,
 	isImageLikeElement,
 } from 'ooxml-core/pptx';
+import { elementSizePatch } from 'ooxml-core/pptx/editor/render/element-size';
 
 import { canInteractWithElement, isElementLocked } from '../element-locks';
 import { shapeStylePatch, strokeColorChange, wholeTextStylePatch } from '../inspector-helpers';
+import { MIN_ELEMENT_SIZE } from './element-geometry-fields';
 import { describeFormatPatch, formatChangeOf } from './format-change';
 import type { FormatChange } from './format-change';
 import { isLineFormatElement } from './format-sections';
 import { objectFieldsForElement } from './object-field-change';
 import { pictureLayoutChange, pictureLayoutPatch } from './picture-layout-fields';
-import { pictureShapeFillPatch, shapeFillStyleOf } from './picture-shape-fill';
+import {
+	isPictureFilledShape,
+	pictureShapeFillPatch,
+	shapeFillStyleOf,
+} from './picture-shape-fill';
 import { shapeFillModeChange, shapeFillModeOf } from './shape-fill-fields';
 import { tableTextStylePatch } from './table-text-style';
 import { textChangeForElement } from './text-step-change';
@@ -177,6 +184,10 @@ export function formatChangeFromPatch(
 	return isEmpty(change) ? null : change;
 }
 
+/** Whether a picture can fill `element`: a shape or text box, also one that has a picture now. */
+export const takesPictureFill = (element: PptxElement): boolean =>
+	element.type === 'shape' || element.type === 'text' || isPictureFilledShape(element);
+
 /** The shape-style fields `change` sets on `element`, given what the element has now. */
 function shapeFieldsFor(change: FormatChange, element: PptxElement, isPrimary: boolean): Bag {
 	// A picture-filled shape shows its own tile or stretch, which a new picture keeps.
@@ -197,6 +208,12 @@ function shapeFieldsFor(change: FormatChange, element: PptxElement, isPrimary: b
 	if (style?.strokeColorRef && set.strokeColor) {
 		set.strokeColorRef ??= undefined;
 	}
+	// A picture has a bitmap of its own; only a shape is filled with one.
+	if (!isPrimary && set.fillMode === 'image' && !takesPictureFill(element)) {
+		for (const key of Object.keys(set).filter((name) => name.startsWith('fill'))) {
+			delete set[key];
+		}
+	}
 	if (
 		!isPrimary &&
 		(!isLineFormatElement(element) || !canInteractWithElement(element, 'changeArrowheads'))
@@ -210,6 +227,25 @@ function shapeFieldsFor(change: FormatChange, element: PptxElement, isPrimary: b
 		: set;
 }
 
+/** A connector glued to a shape ends where the shape is, so it takes no size from another element. */
+export const isGluedConnector = (element: PptxElement): boolean =>
+	element.type === 'connector' &&
+	Boolean(
+		element.shapeStyle?.connectorStartConnection || element.shapeStyle?.connectorEndConnection,
+	);
+
+/** The frame `change` gives `element`, with what goes along with a size. */
+function geometryFor({ geometry }: FormatChange, element: PptxElement, isPrimary: boolean): Bag {
+	const { width, height, ...rest } = geometry ?? {};
+	if (!isPrimary && isGluedConnector(element)) {
+		return rest;
+	}
+	// Only a line can be flat.
+	const least = isPrimary || element.type === 'connector' ? 0 : MIN_ELEMENT_SIZE;
+	const side = (value: unknown) => (typeof value === 'number' ? Math.max(least, value) : undefined);
+	return { ...rest, ...elementSizePatch(element, { width: side(width), height: side(height) }) };
+}
+
 /** The patch `change`, made on `primary`, makes on `element` (which can be the primary itself). */
 function planFor(
 	change: FormatChange,
@@ -217,7 +253,7 @@ function planFor(
 	element: PptxElement,
 ): Partial<PptxElement> {
 	const isPrimary = element === primary;
-	const next: Bag = { ...change.geometry };
+	const next: Bag = geometryFor(change, element, isPrimary);
 	if (hasShapeProperties(element)) {
 		const fields = shapeFieldsFor(change, element, isPrimary);
 		const picture = pictureShapeFillPatch(element, fields);

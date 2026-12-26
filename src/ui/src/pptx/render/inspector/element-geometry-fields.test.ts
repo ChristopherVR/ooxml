@@ -71,6 +71,18 @@ describe('element geometry section', () => {
 		expect(zoom.summaryTargets[1]).toBe(second);
 	});
 
+	it('takes the members of a group along with its size', () => {
+		const group = { ...frame, type: 'group' as const, children: [{ ...frame, x: 10, width: 20 }] };
+		const patch = inspectorFieldPatch(
+			ELEMENT_GEOMETRY_SECTIONS,
+			'geometry',
+			'width',
+			group,
+			String(frame.width * 2),
+		);
+		expect(patch).toMatchObject({ width: frame.width * 2, children: [{ x: 20, width: 40 }] });
+	});
+
 	it('writes a geometry patch, keeping the size at least 1px', () => {
 		const patch = (field: string, raw: string) =>
 			inspectorFieldPatch(ELEMENT_GEOMETRY_SECTIONS, 'geometry', field, frame, raw);

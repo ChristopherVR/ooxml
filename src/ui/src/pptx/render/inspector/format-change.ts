@@ -17,12 +17,20 @@ import type {
 /** What a command that rewrites the text body does to one element; empty when nothing. */
 export type TextRewrite = (element: PptxElement) => Partial<PptxElement>;
 
+/** The picture of a fill: its bytes or loaded URL and its placement, never a part or relationship. */
+export type PictureFill = Pick<
+	ShapeStyle,
+	'fillImageUrl' | 'fillImageMode' | 'fillImageLayout' | 'fillImageRotWithShape'
+>;
+
 /** The intended change of a formatting edit. */
 export interface FormatChange {
 	/** Shape-style fields as the control set them (a key present with `undefined` clears it). */
 	readonly shapeStyle?: Partial<ShapeStyle> | undefined;
 	/** A shape bevel to give to each element, which keeps the rest of its 3-D format. */
 	readonly bevel?: Partial<NonNullable<ShapeStyle['shape3d']>>;
+	/** A picture fill to give to the others; the element it comes from keeps its own. */
+	readonly pictureFill?: PictureFill;
 	/** An outline colour pick, evaluated per element (a shape with no line gets one). */
 	readonly stroke?: { readonly color: string; readonly ref?: PptxThemeColorRef | undefined };
 	/** Text-style fields: run properties reach every run, body properties the body. */

@@ -11,6 +11,7 @@
  * @module render/inspector/element-geometry-fields
  */
 import type { PptxElement, SummaryZoomTarget, ZoomPptxElement } from 'ooxml-core/pptx';
+import { elementSizePatch } from 'ooxml-core/pptx/editor/render/element-size';
 
 import type { InspectorFieldDescriptor, InspectorSectionDescriptor } from './inspector-field-model';
 
@@ -63,7 +64,11 @@ function geometryField(
 		decimals: 0,
 		testId: `geometry-${id}`,
 		read: (el) => el[id] ?? 0,
-		write: (_el, v) => ({ [id]: Number(v) }),
+		write: (el, v) =>
+			id === 'width' || id === 'height'
+				? // The members of a group and the rows of a table go along.
+					elementSizePatch(el as PptxElement, { [id]: Number(v) })
+				: { [id]: Number(v) },
 	};
 	if (min !== undefined) field.min = min;
 	return field;

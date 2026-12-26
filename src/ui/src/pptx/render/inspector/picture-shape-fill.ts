@@ -11,10 +11,12 @@
  *
  * @module render/inspector/picture-shape-fill
  */
+import { isObjectUrl } from 'ooxml-core/opc';
 import type { PptxElement, PptxImageLayout, ShapeStyle } from 'ooxml-core/pptx';
 import { hasShapeProperties, isImageLikeElement, replacePicturePatch } from 'ooxml-core/pptx';
 
 import { isImageTiled } from '../image-tiling';
+import type { PictureFill } from './format-change';
 
 /** The fields of a picture element that place its bitmap: the tile's and the stretch insets. */
 export const PICTURE_LAYOUT_KEYS = [
@@ -90,9 +92,36 @@ export function pictureLayoutFields({
 	return fields as Partial<PptxElement>;
 }
 
-/** A chosen file. An address cannot be saved into the deck, so it never replaces a loaded picture. */
+/**
+ * A chosen file, or a picture loaded with the deck, which is saved as the part it came from. A web
+ * address cannot be saved into the deck, so it never replaces a loaded picture.
+ */
 const isPictureFile = (url: unknown): url is string =>
-	typeof url === 'string' && /^data:image\//i.test(url);
+	typeof url === 'string' && (/^data:image\//i.test(url) || isObjectUrl(url));
+
+/**
+ * The picture that fills `element`, its own or that of its style, where another shape can have it
+ * too. Undefined for a picture at a web address, or one that has not loaded.
+ */
+export function pictureFillOf(element: PptxElement): PictureFill | undefined {
+	const style = shapeFillStyleOf(element);
+	const url =
+		isPictureFilledShape(element) && isImageLikeElement(element)
+			? element.imageData
+			: style?.fillImageUrl;
+	// An inset of 0 is none.
+	const layout = Object.entries(style?.fillImageLayout ?? {}).filter(
+		([key, value]) => value !== undefined && !(value === 0 && key.startsWith('fillRect')),
+	);
+	return style?.fillMode === 'image' && isPictureFile(url)
+		? {
+				fillImageUrl: url,
+				fillImageMode: style.fillImageMode ?? 'stretch',
+				fillImageLayout: Object.fromEntries(layout),
+				fillImageRotWithShape: style.fillImageRotWithShape,
+			}
+		: undefined;
+}
 
 /**
  * The fields that swap the picture of `element`, keeping its crop, placement and effects. What the

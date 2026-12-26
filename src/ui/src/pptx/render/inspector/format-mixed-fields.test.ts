@@ -31,6 +31,19 @@ const table = (id: string, size: number) =>
 		},
 	}) as unknown as TablePptxElement;
 
+const connector = (id: string, rest: object = {}) =>
+	({ id, type: 'connector', ...box, ...rest }) as unknown as PptxElement;
+/** A shape filled with a picture, as the file gives it. */
+const pictureShape = (id: string, rest: object) =>
+	({
+		id,
+		type: 'picture',
+		...box,
+		shapeStyle: { fillMode: 'image' },
+		rawXml: { 'p:nvSpPr': {} },
+		...rest,
+	}) as unknown as PptxElement;
+
 const ids = (selection: PptxElement[], section: FormatSectionId) =>
 	formatMixedFields(selection, section, t).map((field) => field.id);
 
@@ -89,17 +102,105 @@ describe('mixed fields of a multi-selection', () => {
 	});
 
 	it('offers no action where the primary has no value that can travel', () => {
-		const picture = shape('a', { shapeStyle: { fillMode: 'image', fillImageUrl: 'blob:1' } });
+		const picture = shape('a', {
+			shapeStyle: { fillMode: 'image', fillImageUrl: 'https://example.com/a.png' },
+		});
 		const solid = shape('b', { shapeStyle: { fillMode: 'solid', fillColor: '#ff0000' } });
 		expect(formatMixedFields([picture, solid], 'fill', t)).toEqual([
 			{ id: 'fill', label: 'pptx.inspector.fill' },
 		]);
 		expect(formatMixedFieldPatch([picture, solid], 'fill', 'fill')).toBeUndefined();
-		const group = { id: 'g', type: 'group', ...box, width: 10 } as unknown as PptxElement;
-		const [width] = formatMixedFields([solid, group], 'arrange', t).filter(
-			(field) => field.id === 'width',
+		const ink = { id: 'i', type: 'ink', ...box, width: 10 } as unknown as PptxElement;
+		const glued = connector('c', { shapeStyle: { connectorEndConnection: { shapeId: '4' } } });
+		for (const other of [ink, glued]) {
+			const width = formatMixedFields([solid, other], 'arrange', t).find(
+				(field) => field.id === 'width',
+			);
+			expect(width).toEqual({ id: 'width', label: 'pptx.arrange.width' });
+		}
+	});
+
+	it('gives a bevel and leaves the depth of each', () => {
+		const bevel = { bevelTopType: 'angle', bevelTopWidth: 25400, bevelTopHeight: 38100 };
+		const a = shape('a', { shapeStyle: { shape3d: { ...bevel, extrusionHeight: 1000 } } });
+		const b = shape('b', { shapeStyle: { shape3d: { extrusionHeight: 9000 } } });
+		expect(ids([a, b], 'effects')).toEqual(['bevel']);
+		const [first, second] = applied([a, b], 'effects', 'bevel');
+		expect(first).toEqual(a);
+		expect(second).toMatchObject({ shapeStyle: { shape3d: { ...bevel, extrusionHeight: 9000 } } });
+		// None is a value too, and nothing is left of the object it was in.
+		const [, plain] = applied([shape('c', { shapeStyle: {} }), a], 'effects', 'bevel');
+		expect((plain as { shapeStyle?: object }).shapeStyle).toEqual({
+			shape3d: { extrusionHeight: 1000 },
+		});
+	});
+
+	it('gives the picture of a fill, without a part or relationship', () => {
+		const url = 'blob:https://example.com/1';
+		const a = pictureShape('a', { imageData: url, imagePath: 'ppt/media/image1.png' });
+		const b = shape('b', { shapeStyle: { fillMode: 'solid', fillColor: '#ff0000' } });
+		const c = pictureShape('c', {
+			imageData: 'blob:https://example.com/2',
+			imagePath: 'ppt/media/image2.png',
+			tileScaleX: 0.5,
+		});
+		const photo = { id: 'p', type: 'image', ...box, imageData: 'blob:3' } as unknown as PptxElement;
+		const selection = [a, b, c, photo];
+		const [first, plain, filled, picture] = applied(selection, 'fill', 'fill');
+		expect(first).toEqual(a);
+		expect(plain).toMatchObject({ shapeStyle: { fillMode: 'image', fillImageUrl: url } });
+		expect(filled).toMatchObject({ imageData: url, imageDataEdited: true, tileScaleX: undefined });
+		expect((filled as { imagePath?: string }).imagePath).toBeUndefined();
+		expect(JSON.stringify([plain, filled])).not.toMatch(/ppt\/media|rId/u);
+		expect((picture as { shapeStyle?: { fillImageUrl?: string } }).shapeStyle?.fillImageUrl).toBe(
+			undefined,
 		);
-		expect(width).toEqual({ id: 'width', label: 'pptx.arrange.width' });
+		expect(ids([first!, plain!, filled!], 'fill')).toEqual([]);
+	});
+
+	it('gives a size to a group, a table, a SmartArt graphic and a connector', () => {
+		const member = { ...shape('m'), x: 10, y: 10, width: 20, height: 20 };
+		const inside = { id: 'n', type: 'group', ...box, x: 40, children: [member] };
+		const group = {
+			id: 'g',
+			type: 'group',
+			...box,
+			widthEmu: 952500,
+			heightEmu: 476250,
+			children: [inside],
+		} as unknown as PptxElement;
+		const grid = {
+			...table('t', 12),
+			tableData: {
+				columnWidths: [1],
+				rows: [
+					{ height: 10, cells: [] },
+					{ height: 40, cells: [] },
+				],
+			},
+		} as unknown as PptxElement;
+		const smartArt = { id: 's', type: 'smartArt', ...box } as unknown as PptxElement;
+		const line = connector('c', { height: 0 });
+		let selection = [shape('a', { width: 200, height: 100 }), group, grid, smartArt, line];
+		selection = applied(applied(selection, 'arrange', 'width'), 'arrange', 'height');
+		expect(ids(selection, 'arrange')).not.toContain('width');
+		expect(ids(selection, 'arrange')).not.toContain('height');
+		expect(selection[1]).toMatchObject({
+			widthEmu: 1905000,
+			heightEmu: 952500,
+			children: [{ x: 80, width: 200, height: 100, children: [{ x: 20, y: 20, width: 40 }] }],
+		});
+		expect(selection[2]).toMatchObject({ tableData: { rows: [{ height: 20 }, { height: 80 }] } });
+	});
+
+	it('takes the flat height of a line to other lines only', () => {
+		const [, box2, line2] = applied(
+			[connector('a', { height: 0 }), shape('b'), connector('c')],
+			'arrange',
+			'height',
+		);
+		expect(box2!.height).toBe(1);
+		expect(line2!.height).toBe(0);
 	});
 
 	it('compares and copies picture effects and crop', () => {

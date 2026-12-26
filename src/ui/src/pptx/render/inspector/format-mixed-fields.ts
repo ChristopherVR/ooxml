@@ -7,8 +7,8 @@
  * the whole selection as one edit (`<pptx-ui-format-section>`'s `mixedFields`).
  *
  * A field is listed without an action where the primary has no value of its own
- * to give (it inherits one), or where the value cannot travel (a picture fill, a
- * bevel, which shares its object with the shape's depth).
+ * to give (it inherits one), or where the value cannot travel (a picture at a web
+ * address, a size where a glued connector or an ink drawing is selected).
  *
  * @module render/inspector/format-mixed-fields
  */
@@ -21,11 +21,12 @@ import {
 } from 'ooxml-core/pptx';
 
 import type { FormatChange } from './format-change';
-import { formatEditPatch } from './format-fan-out';
+import { formatEditPatch, isGluedConnector, takesPictureFill } from './format-fan-out';
 import { formatMixedValue, isFormatSectionMixed } from './format-section-mixed';
 import type { FormatSectionId } from './format-sections';
 import { PICTURE_EFFECT_SECTIONS } from './picture-effect-fields';
 import { PICTURE_ADJUSTMENT_SECTION, PICTURE_CROP_SECTION } from './picture-fields';
+import { pictureFillOf } from './picture-shape-fill';
 import { SHAPE_EFFECT_SECTIONS } from './shape-effect-sections';
 import { shapeFillModeOf } from './shape-fill-fields';
 import { tableTextStyleOf } from './table-text-style';
@@ -106,7 +107,7 @@ function geometryField(
 	return { id: key, labelKey, read, change: (primary) => ({ geometry: { [key]: read(primary) } }) };
 }
 
-/** Elements a size can simply be given to; a group or a table has parts that go with its size. */
+/** Elements a size can be given to, with the members of a group and the rows of a table. */
 const SIZED: ReadonlySet<PptxElement['type']> = new Set([
 	'text',
 	'shape',
@@ -115,6 +116,10 @@ const SIZED: ReadonlySet<PptxElement['type']> = new Set([
 	'media',
 	'chart',
 	'ole',
+	'group',
+	'table',
+	'smartArt',
+	'connector',
 ]);
 
 function sizeField(key: 'width' | 'height'): MixedField {
@@ -123,7 +128,9 @@ function sizeField(key: 'width' | 'height'): MixedField {
 		labelKey: `pptx.arrange.${key}`,
 		read: (element) => Math.round(element[key] * 100) / 100,
 		change: (primary, selection) =>
-			selection.every((element) => SIZED.has(element.type))
+			selection.every(
+				(element) => SIZED.has(element.type) && (element === primary || !isGluedConnector(element)),
+			)
 				? { geometry: { [key]: primary[key] } }
 				: undefined,
 	};
@@ -151,6 +158,11 @@ const FILL: MixedField = {
 	labelKey: 'pptx.inspector.fill',
 	read: (element) => {
 		const style = shapeOf(element);
+		const picture = pictureFillOf(element);
+		if (picture) {
+			// What the shape had before the picture is not seen.
+			return picture;
+		}
 		return [
 			shapeFillModeOf(style),
 			style?.fillColor,
@@ -166,8 +178,15 @@ const FILL: MixedField = {
 		const style = shapeOf(primary);
 		// Without a kind of its own the shape takes the theme's fill, which is no value to give.
 		const mode = style?.fillMode ?? (style?.fillColor ? 'solid' : undefined);
-		if (!mode || shapeFillModeOf(style) === 'image') {
+		if (!mode) {
 			return undefined;
+		}
+		if (shapeFillModeOf(style) === 'image') {
+			const pictureFill = pictureFillOf(primary);
+			return pictureFill && selection.some((other) => other !== primary && takesPictureFill(other))
+				? // The primary's own picture is left as it is.
+					{ shapeStyle: { fillImageRotWithShape: style?.fillImageRotWithShape }, pictureFill }
+				: undefined;
 		}
 		const { shapeStyle } = styleGroup(primary, selection, isFillKey);
 		return { shapeStyle: { ...shapeStyle, fillMode: mode } };
@@ -215,6 +234,19 @@ const EFFECT_KEYS: Readonly<Record<string, RegExp>> = {
 	blur: /^blur/,
 };
 
+/** The bevel shares its object with the depth of the shape, which each element keeps. */
+function bevelChange(primary: PptxElement): FormatChange {
+	const shape3d = shapeOf(primary)?.shape3d;
+	return {
+		shapeStyle: { shape3d },
+		bevel: {
+			bevelTopType: shape3d?.bevelTopType,
+			bevelTopWidth: shape3d?.bevelTopWidth,
+			bevelTopHeight: shape3d?.bevelTopHeight,
+		},
+	};
+}
+
 const EFFECTS: readonly MixedField[] = SHAPE_EFFECT_SECTIONS.map((section) => ({
 	id: section.id,
 	labelKey: section.labelKey ?? '',
@@ -223,6 +255,9 @@ const EFFECTS: readonly MixedField[] = SHAPE_EFFECT_SECTIONS.map((section) => ({
 		return section.toggle?.isOn(style) ? section.fields.map((field) => field.read(style)) : false;
 	},
 	change: (primary, selection) => {
+		if (section.id === 'bevel') {
+			return bevelChange(primary);
+		}
 		const keys = EFFECT_KEYS[section.id];
 		return keys && styleGroup(primary, selection, (key) => keys.test(key));
 	},

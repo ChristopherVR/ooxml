@@ -30,6 +30,20 @@ export function tableSizeLimits(
 	return min <= max ? { min, max } : undefined;
 }
 
+/** The rows of the table when it is `height` px high; the ones it has when that is its height. */
+export function tableRowsAtHeight(
+	{ tableData, height: before }: Pick<TablePptxElement, 'tableData' | 'height'>,
+	height: number,
+): NonNullable<TablePptxElement['tableData']>['rows'] | undefined {
+	const rows = tableData?.rows;
+	if (!rows?.length || !(before > 0) || height === before) return rows;
+	const even = before / rows.length;
+	return rows.map((row) => ({
+		...row,
+		height: ((row.height && row.height > 0 ? row.height : even) * height) / before,
+	}));
+}
+
 /** The patch that gives the table one new side, or `undefined` when it cannot take it. */
 export function resizeTablePatch(
 	element: TablePptxElement,
@@ -44,13 +58,6 @@ export function resizeTablePatch(
 	const locked = tableAspectLocked(element);
 	const width = axis === 'width' || locked ? element.width * ratio : element.width;
 	const height = axis === 'height' || locked ? element.height * ratio : element.height;
-	const even = element.height / data.rows.length;
-	const rows =
-		height === element.height
-			? data.rows
-			: data.rows.map((row) => ({
-					...row,
-					height: ((row.height && row.height > 0 ? row.height : even) * height) / element.height,
-				}));
+	const rows = tableRowsAtHeight(element, height) ?? data.rows;
 	return { width, height, tableData: rows === data.rows ? data : { ...data, rows } };
 }

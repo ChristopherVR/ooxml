@@ -86,6 +86,7 @@ export type {
 } from './shape-fill-actions';
 
 export type { ShapeLineSection } from './shape-line-fields';
+export { elementSizePatch } from 'ooxml-core/pptx/editor/render/element-size';
 export {
 	ELEMENT_GEOMETRY_SECTION,
 	ELEMENT_GEOMETRY_SECTIONS,
