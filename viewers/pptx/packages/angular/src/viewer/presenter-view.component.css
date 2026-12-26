@@ -36,7 +36,11 @@
 .pptx-ng-presenter-preview-stage {
 	width: 100%;
 	max-width: 100%;
+	/* As high as the pane, whatever is in it: the slide is fitted to this box, and a box that
+	   followed the slide made it smaller with every slide. */
+	flex: 1 1 0;
 	min-height: 0;
+	display: flex;
 	/* The console zoom (scale + origin) is bound per-frame; only the easing is
 	   static. Matches React's `transition-transform duration-200`. */
 	transition: transform 200ms ease;

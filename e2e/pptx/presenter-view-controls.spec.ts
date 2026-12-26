@@ -112,6 +112,16 @@ test('the keys of the slide show work in the console', async ({ page }) => {
 		await page.keyboard.press(key);
 		await expect(control(page, id), `${key}: ${id}`).toHaveAttribute('aria-pressed', String(isOn));
 	};
+	// The slide keeps its size on the way to the next one and back.
+	const title = page.locator('[data-pptx-presenter-slide]').first().getByText('Atlas').first();
+	const width = async (): Promise<number> => (await title.boundingBox())?.width ?? 0;
+	const before = await width();
+	expect(before).toBeGreaterThan(0);
+	for (const key of ['ArrowRight', 'ArrowLeft']) {
+		await page.keyboard.press(key);
+		await page.waitForTimeout(600);
+	}
+	expect(await width()).toBeCloseTo(before, 0);
 	await press('b', 'blackout-black', true);
 	await press('w', 'blackout-white', true);
 	await press('w', 'blackout-white', false);
