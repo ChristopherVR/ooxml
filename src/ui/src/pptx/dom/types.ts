@@ -47,6 +47,8 @@ export interface ChartPartSelection {
 export interface ElementRenderContext {
 	/** Reading surfaces expose native media transport without authoring hit targets. */
 	readonly reading?: boolean;
+	/** Slide Show > Show Media Controls (`p14:showMediaCtrls`): show hover transport during presentation. */
+	readonly showMediaControls?: boolean;
 	/** Document used for all DOM creation. */
 	readonly document: Document;
 	/** The slide being rendered. */

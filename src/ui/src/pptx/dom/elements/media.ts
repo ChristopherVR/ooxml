@@ -106,7 +106,13 @@ export const renderMediaElement: ElementRenderer = (element, zIndex, context) =>
 	// PowerPoint's Normal view: no transport at rest, a control bar below the
 	// shape while it is selected or hovered (shared with the other bindings).
 	const attachAuthoringBar = (host: HTMLElement, media: HTMLMediaElement): void => {
-		if (mediaControlBarEnabled({ ...surface, reading: context.reading === true })) {
+		if (
+			mediaControlBarEnabled({
+				...surface,
+				reading: context.reading === true,
+				showMediaControls: context.showMediaControls,
+			})
+		) {
 			attachMediaControlBar(host, media, {
 				t: context.t,
 				selected: context.selectedElementIds?.has(element.id) === true,

@@ -17,12 +17,17 @@
 import { MEDIA_CHROME_ATTRIBUTE, type MediaSurface } from './media-playback';
 
 /**
- * Whether the authoring canvas offers the control bar: only on the editable
- * stage. A show and a still of a slide never carry one, and the reading view
- * keeps the browser's native transport instead.
+ * Whether the stage offers the PowerPoint-style hover control bar: always on
+ * the editable stage, and during a slide show when the deck enables Show Media
+ * Controls (`p14:showMediaCtrls`, `showMediaControls: true`). A still preview
+ * never carries one, and Reading View keeps the browser's native transport.
  */
-export function mediaControlBarEnabled(surface: MediaSurface & { reading?: boolean }): boolean {
-	return !surface.presenting && !surface.preview && surface.reading !== true;
+export function mediaControlBarEnabled(
+	surface: MediaSurface & { reading?: boolean; showMediaControls?: boolean },
+): boolean {
+	if (surface.preview || surface.reading === true) return false;
+	if (surface.presenting) return surface.showMediaControls === true;
+	return true;
 }
 
 /** Whether the bar shows right now: selected or hovered, never at rest. */

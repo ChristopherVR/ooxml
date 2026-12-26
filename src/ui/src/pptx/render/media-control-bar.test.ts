@@ -22,9 +22,15 @@ function pointerOver(host: HTMLElement, inside: boolean): void {
 }
 
 describe('mediaControlBarEnabled', () => {
-	it('is offered on the editable canvas only', () => {
+	it('is offered on the editable canvas and during a slide show when showMediaControls is enabled', () => {
 		expect(mediaControlBarEnabled({ presenting: false, preview: false })).toBe(true);
 		expect(mediaControlBarEnabled({ presenting: true, preview: false })).toBe(false);
+		expect(
+			mediaControlBarEnabled({ presenting: true, preview: false, showMediaControls: false }),
+		).toBe(false);
+		expect(
+			mediaControlBarEnabled({ presenting: true, preview: false, showMediaControls: true }),
+		).toBe(true);
 		expect(mediaControlBarEnabled({ presenting: false, preview: true })).toBe(false);
 		expect(mediaControlBarEnabled({ presenting: false, preview: false, reading: true })).toBe(
 			false,
