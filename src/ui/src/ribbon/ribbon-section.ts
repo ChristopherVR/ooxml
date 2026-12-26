@@ -107,6 +107,7 @@ export class OfficeUiRibbonSection extends OfficeElement {
 		const statics = this.constructor as unknown as Statics;
 		const doc = this.ownerDocument;
 		const model = this.#groups;
+		const focused = this.contains(doc.activeElement) ? doc.activeElement : null;
 		const wantedGroups = new Set(model.map((group) => group.id));
 		const wantedCommands = new Set(model.flatMap((g) => g.commands.map((c) => c.id)));
 		for (const [id, el] of this.#commandNodes)
@@ -154,6 +155,18 @@ export class OfficeUiRibbonSection extends OfficeElement {
 				offsets.set(parent, offset + 1);
 			}
 		}
+		if (focused?.hasAttribute('disabled')) this.#keepFocus(focused);
+	}
+	/** A command that its own press disables would drop the keyboard user out of the ribbon. */
+	#keepFocus(from: Element): void {
+		const commands = this.#groups
+			.flatMap((group) => group.commands)
+			.flatMap(({ id }) => this.#commandNodes.get(id) ?? []);
+		const at = commands.indexOf(from as HTMLElement);
+		if (at < 0) return;
+		[...commands.slice(at + 1), ...commands.slice(0, at).reverse()]
+			.find((el) => !el.hasAttribute('disabled') && !el.hasAttribute('hidden'))
+			?.focus();
 	}
 }
 

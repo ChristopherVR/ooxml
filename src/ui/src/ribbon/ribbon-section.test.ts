@@ -44,6 +44,19 @@ describe('office-ui-ribbon-section', () => {
 		expect(section.querySelector('[command="copy"]')!.hasAttribute('disabled')).toBe(true);
 	});
 
+	it('moves focus on when a press disables the focused command', () => {
+		const section = make();
+		section.groups = groups(false);
+		const command = (id: string) => section.querySelector<HTMLElement>(`[command="${id}"]`)!;
+		command('cut').shadowRoot!.querySelector('button')!.focus();
+		const next = groups(false);
+		next[0]!.commands = next[0]!.commands.map((view) =>
+			view.id === 'cut' ? { ...view, disabled: true } : view,
+		);
+		section.groups = next;
+		expect(document.activeElement).toBe(command('new'));
+	});
+
 	it('keeps focus and nodes across updates, remounts and independent instances', () => {
 		const first = make();
 		const second = make();

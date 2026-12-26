@@ -142,7 +142,9 @@ export type {
 	PresentationInkState,
 	PresentationInkTimers,
 } from './presentation-ink-controller';
-export { createCommentReadController } from './comment-read-controller';
+export { COMMENT_READ_OFF, createCommentReadController } from './comment-read-controller';
+export { createViewerCommentRead } from './comment-read-viewer';
+export type { ViewerCommentReadDeps } from './comment-read-viewer';
 export type {
 	CommentReadController,
 	CommentReadControllerDeps,

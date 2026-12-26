@@ -1047,6 +1047,7 @@ export * from './ribbon-design-commands';
 export * from './ribbon-command-view';
 export * from './ink-visibility';
 export * from './ink-delete-command';
+export * from './review-clear-commands';
 export * from './ribbon-review-commands';
 export * from './review-proofing';
 export * from './ribbon-home-commands';

@@ -70,17 +70,19 @@ export interface CommentReadController extends PptxController<CommentReadState> 
 	wrote(comment: PptxComment): void;
 	/** Review > Mark All as Read, for the whole presentation. */
 	markAllRead(): void;
+	/** Stops it. A later `sync` starts it again, as when a framework mounts a component twice. */
 	dispose(): void;
 }
 
 const no = (): boolean => false;
-const OFF: CommentReadState = {
+/** The state while the host has read state off, and of a view without a controller. */
+export const COMMENT_READ_OFF: CommentReadState = {
 	ribbon: undefined,
 	unreadBySlide: [],
 	isNew: no,
 	isNewThread: no,
 };
-const NONE: CommentReadState = { ...OFF, ribbon: { unread: 0, showBadge: false } };
+const NONE: CommentReadState = { ...COMMENT_READ_OFF, ribbon: { unread: 0, showBadge: false } };
 
 /** After the session failed to load (offline), the wait before another try. */
 const RETRY_MS = 30_000;
@@ -96,12 +98,11 @@ const hasUnreadCandidate = (
 export function createCommentReadController(
 	deps: CommentReadControllerDeps,
 ): CommentReadController {
-	const store = createControllerStore<CommentReadState>(OFF);
+	const store = createControllerStore<CommentReadState>(COMMENT_READ_OFF);
 	const openedAt = Date.now();
 	let session: CommentReadSession | undefined;
 	let loading: object | undefined;
 	let retryAt = 0;
-	let disposed = false;
 	let remembered: boolean | undefined;
 	let provider: CommentReadStateProvider | undefined;
 	let checked: readonly CommentReadSlide[] | undefined;
@@ -143,12 +144,11 @@ export function createCommentReadController(
 		getSnapshot: store.getSnapshot,
 		subscribe: store.subscribe,
 		sync() {
-			if (disposed) return;
 			const { readState, options, author } = deps.settings();
 			if (!readState.enabled) {
 				stop();
 				remembered = undefined;
-				store.set(OFF);
+				store.set(COMMENT_READ_OFF);
 				return;
 			}
 			if (readState.provider !== provider) {
@@ -165,7 +165,7 @@ export function createCommentReadController(
 				session.sync();
 				return;
 			}
-			if (store.getSnapshot() === OFF) store.set(NONE);
+			if (store.getSnapshot() === COMMENT_READ_OFF) store.set(NONE);
 			const slides = deps.slides();
 			if (loading || (slides === checked && author === checkedAuthor)) return;
 			checked = slides;
@@ -176,7 +176,7 @@ export function createCommentReadController(
 			session?.select(commentId);
 		},
 		wrote(comment) {
-			if (disposed || !deps.settings().readState.enabled) return;
+			if (!deps.settings().readState.enabled) return;
 			if (session) {
 				session.wrote(comment);
 				return;
@@ -189,7 +189,6 @@ export function createCommentReadController(
 			session?.markAllRead();
 		},
 		dispose() {
-			disposed = true;
 			stop();
 		},
 	};

@@ -395,3 +395,15 @@ it('keeps it on this device without a host store, for the next time the deck ope
 	const names = (await indexedDB.databases()).map(({ name }) => name);
 	expect(names).toEqual(['ooxml-comment-read']);
 });
+
+it('starts again after a dispose, as when a framework mounts a component twice', async () => {
+	const { controller, unread } = start();
+	controller.sync();
+	await settle();
+	controller.dispose();
+	controller.sync();
+	await settle();
+	expect(unread()).toBe(3);
+	controller.markAllRead();
+	expect(unread()).toBe(0);
+});
