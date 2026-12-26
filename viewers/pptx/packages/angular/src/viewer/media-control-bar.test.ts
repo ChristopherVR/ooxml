@@ -18,7 +18,7 @@ describe('the authoring-canvas media control bar', () => {
 
 	it('mounts the shared bar for the authoring surface only, with the selection as input', () => {
 		const source = read('media-renderer.component.ts');
-		expect(source).toContain('mediaControlBarEnabled(this.surface())');
+		expect(source).toMatch(/mediaControlBarEnabled\(\{\s*\.\.\.this\.surface\(\),/u);
 		expect(source).toContain('attachMediaControlBar(host, el, {');
 		expect(source).toContain('readonly selected = input<boolean>(false);');
 		expect(source).toContain('controlBar?.setSelected(selected)');

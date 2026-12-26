@@ -55,7 +55,7 @@ exports[`cSS Style Computation Snapshots > getContainerStyle for fullscreen medi
   "height": "100%",
   "left": 0,
   "opacity": 1,
-  "overflow": "hidden",
+  "overflow": "visible",
   "top": 0,
   "transform": "none",
   "transformOrigin": "center",
