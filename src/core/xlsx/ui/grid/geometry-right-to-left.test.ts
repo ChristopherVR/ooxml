@@ -84,7 +84,7 @@ describe('the cells of a right-to-left sheet', () => {
 			view: (_, col) =>
 				col === 2
 					? ({ ...base, text: 'long enough for two columns', overflow: true } as never)
-					: undefined,
+					: null,
 			measure: () => 100,
 			hasFormula: () => false,
 			hasErrorMark: () => false,

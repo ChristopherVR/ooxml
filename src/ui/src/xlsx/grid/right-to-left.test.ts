@@ -106,12 +106,15 @@ describe('a right-to-left sheet in the grid', () => {
 		const { scrollX } = view;
 		ctx.session()!.setSheetView(0, { rightToLeft: false });
 		expect(view.root.hasAttribute('data-rtl')).toBe(false);
+		expect(left(view.corner)).toBe(0);
 		expect(view.scroller.scrollLeft).toBe(scrollX);
 		// A change that names no structure, as from a collaborator, turns it back.
 		sheet.view = { ...sheet.view, rightToLeft: true };
 		ctx.notify({ kind: 'remote', structural: false });
 		expect(view.root.hasAttribute('data-rtl')).toBe(true);
 		expect(view.scroller.scrollLeft).toBe(-scrollX);
+		expect(left(view.corner)).toBe(WIDTH - view.geometry.headerW);
+		expect(left(view.rowHeaders.scroll.box)).toBe(WIDTH - view.geometry.headerW);
 	});
 
 	it('moves with the arrows as they point, with Tab and Home along the columns', () => {

@@ -581,6 +581,7 @@ export class GridView {
 		const vis = this.visible;
 		const layoutChanged =
 			!previousGeometry ||
+			previousGeometry.metrics.rightToLeft !== g.metrics.rightToLeft ||
 			previousGeometry.width !== g.width ||
 			previousGeometry.height !== g.height ||
 			previousGeometry.headerW !== g.headerW ||
