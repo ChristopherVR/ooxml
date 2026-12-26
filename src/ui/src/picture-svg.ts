@@ -3,9 +3,13 @@
 /** A square of it is still within the pixels the picture editor takes (16 million). */
 const MAX_SIDE = 4000;
 
-/** `png` is drawn smaller for an SVG of a huge size; `width` and `height` are the SVG's own. */
+/**
+ * `png` is drawn smaller for an SVG of a huge size, or with its longest side at `side` pixels;
+ * `width` and `height` are the SVG's own.
+ */
 export async function rasterizeSvg(
 	svg: Uint8Array,
+	side?: number,
 ): Promise<{ png: Uint8Array; width: number; height: number }> {
 	// As an image, never as markup of the page: scripts and links to other files do nothing there.
 	const url = URL.createObjectURL(new Blob([svg.slice()], { type: 'image/svg+xml' }));
@@ -17,7 +21,8 @@ export async function rasterizeSvg(
 		});
 		const width = image.naturalWidth || 300;
 		const height = image.naturalHeight || 150;
-		const scale = Math.min(1, MAX_SIDE / Math.max(width, height));
+		const longest = Math.max(width, height);
+		const scale = Math.min(side ? side / longest : 1, MAX_SIDE / longest);
 		const canvas = document.createElement('canvas');
 		canvas.width = Math.max(1, Math.round(width * scale));
 		canvas.height = Math.max(1, Math.round(height * scale));

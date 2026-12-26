@@ -259,8 +259,11 @@ export interface VisioPlacedForeignVector {
 }
 export interface VisioImage {
 	mimeType: 'image/png' | 'image/jpeg' | 'image/gif' | 'image/bmp' | 'image/svg+xml';
-	/** Present when the browser displays a converted preview of another image format. */
-	sourceMimeType?: 'image/tiff';
+	/**
+	 * The format of the picture the shape stores, when what is drawn differs: a converted TIFF or
+	 * BMP, or the SVG original kept beside the PNG that desktop Visio shows.
+	 */
+	sourceMimeType?: 'image/tiff' | 'image/bmp' | 'image/png';
 	/** Validated browser-renderable bytes shared between instances. Consumers must not modify them. */
 	bytes: Uint8Array;
 	pixelWidth: number;

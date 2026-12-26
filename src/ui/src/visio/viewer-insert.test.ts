@@ -80,6 +80,46 @@ it('inserts a local picture at the page centre as a selected, undoable Foreign s
 	view.dispose();
 });
 
+it('stores a PNG drawn from an SVG for desktop Visio, sized for paper', async () => {
+	const view = await setup();
+	const sizes: number[][] = [];
+	const spies = [
+		vi.spyOn(HTMLImageElement.prototype, 'decode').mockResolvedValue(),
+		vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(96),
+		vi.spyOn(HTMLImageElement.prototype, 'naturalHeight', 'get').mockReturnValue(48),
+		vi
+			.spyOn(HTMLCanvasElement.prototype, 'getContext')
+			.mockReturnValue({ drawImage: () => {} } as unknown as GPUCanvasContext),
+		vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (
+			this: HTMLCanvasElement,
+			done,
+		) {
+			sizes.push([this.width, this.height]);
+			done(new Blob([png], { type: 'image/png' }));
+		}),
+	];
+	try {
+		const svg =
+			'<svg xmlns="http://www.w3.org/2000/svg" width="96" height="48"><path d="M0 0h9"/></svg>';
+		choose(
+			view.root.querySelector<HTMLInputElement>('[data-insert-picture]')!,
+			new File([svg], 'vector.svg', { type: 'image/svg+xml' }),
+		);
+		await vi.waitFor(() => expect(view.edits.at(-1)?.[0]?.type).toBe('insert-picture'));
+		await view.done();
+		expect(sizes).toEqual([[1200, 600]]);
+		expect(view.edits.at(-1)![0]).toMatchObject({ raster: new Uint8Array(png), width: 1 });
+		const picture = view.controller.state.document!.pages[0]!.shapes.at(-1)!;
+		expect(picture.image).toMatchObject({
+			mimeType: 'image/svg+xml',
+			sourceMimeType: 'image/png',
+		});
+	} finally {
+		for (const spy of spies) spy.mockRestore();
+		view.dispose();
+	}
+});
+
 it('adds, edits and removes a link through the dialog, with Ctrl+K and undo', async () => {
 	const view = await setup();
 	view.selection();

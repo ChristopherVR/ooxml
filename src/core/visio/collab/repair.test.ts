@@ -1,7 +1,8 @@
 // What one person removes or undoes while another uses it: every package stays sound (no shape
 // without its cells, no reference to a missing part), also beside a peer on a released client.
 import { afterEach, describe, expect, it } from 'vitest';
-import { type VisioEdit, createVsdx, editVsdx } from '../index';
+import { type VisioEdit, createVsdx, editVsdx, parseVsdx } from '../index';
+import { svgPicture } from '../picture-test-fixtures';
 import { type Change, type Link, type LinkedPeer, linkedPeers } from './test-support/linked-peers';
 import { addMaster, masterShape } from './test-support/masters';
 import { dropMaster, dropPicture, facts, picture } from './test-support/random-edits';
@@ -147,6 +148,31 @@ describe.each(apartModes)('used while someone else removes it (%s)', (mode) => {
 		expect(own[0]).not.toBe(own[1]);
 		const { shapes } = await everyone();
 		expect([shapes.get('4')!.picture, shapes.get('8')!.picture]).toEqual(own);
+	});
+
+	it('never shows the SVG original of someone else when two insert one', async () => {
+		const [a, b] = (await open()) as [LinkedPeer, LinkedPeer];
+		const drawn = (id: string, colour: string): VisioEdit => ({
+			...(image(id, colour) as Extract<VisioEdit, { type: 'insert-picture' }>),
+			raster: picture(colour),
+			image: svgPicture(`<rect width="2" height="1" fill="${colour}"/>`),
+		});
+		await room!.apart(mode, async () => {
+			await room!.edit(a, [drawn('4', 'red')]);
+			await room!.edit(b, [drawn('8', 'blue')]);
+		});
+		await everyone();
+		for (const peer of room!.peers) {
+			const { shapes } = (await parseVsdx(peer.side.bytes)).pages[0]!;
+			for (const [id, colour] of [
+				['4', 'red'],
+				['8', 'blue'],
+			]) {
+				const { mimeType, bytes } = shapes.find((shape) => shape.id === id)!.image!;
+				if (mimeType === 'image/png') expect(bytes).toEqual(picture(colour!));
+				else expect(new TextDecoder().decode(bytes)).toContain(`fill="${colour}"`);
+			}
+		}
 	});
 
 	it('leaves no empty group when two people group the same shapes', async () => {

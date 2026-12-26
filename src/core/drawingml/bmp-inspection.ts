@@ -45,6 +45,17 @@ export function inspectBmp(view: DataView, limits: ImageLimits): [number, number
 	return [width, height];
 }
 
+/**
+ * The size of a BMP the browser cannot be trusted with but this library decodes itself: run-length
+ * encoded, with an alpha mask or a colour profile, or a JPEG or PNG in a BMP file.
+ */
+export function inspectDecodableBmp(view: DataView, limits: ImageLimits): [number, number] {
+	const encoded = bmpEncodedImage(new Uint8Array(view.buffer, view.byteOffset, view.byteLength));
+	const { width, height } = encoded ?? readBmp(view, limits, false);
+	checkImageDimensions(width, height, limits);
+	return [width, height];
+}
+
 function readBmp(view: DataView, limits: ImageLimits, strict: boolean) {
 	const invalid = () => new RasterImageError('invalid-image', 'Invalid or truncated BMP file.');
 	if (view.byteLength < 26 || (strict && view.getUint32(2, true) !== view.byteLength))

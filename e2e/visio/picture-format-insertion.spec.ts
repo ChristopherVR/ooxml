@@ -1,5 +1,8 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
+import JSZip from 'jszip';
 import { createVsdxFixture } from './fixture.mjs';
+import { downloadCopy } from './ribbon';
 import { openDemo } from './demo-page';
 
 function bitmap(): Buffer {
@@ -111,4 +114,16 @@ test('Visio picks SVG and BMP files and decodes dropped TIFF to visible pixels',
 		[128, 128, 128, 255],
 	]);
 	await expect(page.locator('#drop-overlay')).toBeHidden();
+	// The saved drawing refers to a PNG, which desktop Visio shows, and keeps the SVG beside it.
+	const saved = page.waitForEvent('download');
+	await (await downloadCopy(viewer)).click();
+	const zip = await JSZip.loadAsync(await readFile((await (await saved).path())!));
+	const rels = await zip.file('visio/pages/_rels/page1.xml.rels')!.async('string');
+	const target = /Id="(rId\d+)Svg"/.exec(rels)?.[1];
+	expect(await zip.file('visio/pages/page1.xml')!.async('string')).toMatch(
+		new RegExp(`CompressionType="PNG"[^>]*>\\s*<Rel [^>]*r:id="${target}"`),
+	);
+	const media = Object.keys(zip.files).find((name) => /media\/.*\.png$/.test(name))!;
+	const png = await zip.file(media)!.async('nodebuffer');
+	expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 600]);
 });

@@ -16,6 +16,7 @@ import {
 	visioFollowTarget,
 	visioIconInsertCommands,
 	visioPictureInsertCommand,
+	visioSvgRasterSide,
 	visioSelectionIsOnPage,
 } from 'ooxml-core/visio/ui';
 import type { ViewerController, ViewerState } from './controller';
@@ -349,6 +350,14 @@ export class ViewerInsert {
 		}
 	}
 
+	/** The PNG desktop Visio shows for an SVG that passed inspection, which refuses active content. */
+	async #drawSvg(svg: Uint8Array, side: number): Promise<Uint8Array> {
+		const { rasterizeSvg } = await import('../picture-svg');
+		for (let size = side; ; size /= 2) {
+			const { png } = await rasterizeSvg(svg, size);
+			if (png.byteLength <= VISIO_PICTURE_MAX_BYTES || size < 256) return png;
+		}
+	}
 	async #picture(file: File): Promise<void> {
 		const state = this.controller.state;
 		const page = state.document?.pages[state.pageIndex];
@@ -361,7 +370,12 @@ export class ViewerInsert {
 		let command;
 		try {
 			const bytes = new Uint8Array(await file.arrayBuffer());
-			command = visioPictureInsertCommand(page, inspectVisioPicture(bytes), bytes);
+			const info = inspectVisioPicture(bytes);
+			const raster =
+				info.mimeType === 'image/svg+xml'
+					? await this.#drawSvg(bytes, visioSvgRasterSide(page, info))
+					: undefined;
+			command = visioPictureInsertCommand(page, info, bytes, raster);
 		} catch (error) {
 			this.announce(
 				`${file.name} cannot be inserted. ${error instanceof Error ? error.message : 'Unreadable picture.'}`,

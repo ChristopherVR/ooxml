@@ -1,4 +1,4 @@
-import { NS } from '../xml/index';
+import { NS, elements } from '../xml/index';
 import { relativePartTarget } from '../opc/clone-part-graph';
 import {
 	appendRelationship,
@@ -17,8 +17,13 @@ import { assertShapeIdUnreferenced } from './edit-shape-references';
 import { setCell } from './edit-geometry-cells';
 import { applyShapeCreationStyles, createShape } from './edit-shape-create';
 import { openEditablePackage, writeEditedPackage } from './edit-package';
+import { svgRelationshipId } from './svg-original';
 import { serializeEditedXml } from './edit-text';
-import { RasterImageError } from '../drawingml/raster-image';
+import {
+	inspectRasterImageStructure,
+	RASTER_IMAGE_LIMITS,
+	RasterImageError,
+} from '../drawingml/raster-image';
 import { svgPictureBytes } from '../drawingml/static-svg-picture';
 import { inspectPictureInput, type VisioPictureMime } from './picture-inspection';
 import type { VisioPictureInsertEdit } from './edit-metadata-commands';
@@ -121,6 +126,31 @@ export function stagePicturePart(
 	return { media, relId };
 }
 
+const SVG_ONLY = {
+	code: 'edit-picture-svg-only',
+	message:
+		'The SVG was stored without a PNG, so desktop Visio shows this picture blank. Pass the drawn PNG as `raster` to avoid that.',
+};
+
+/** What is stored for `edit`: the picture its shape refers to and, for a drawn SVG, the original. */
+async function storedPicture(
+	edit: VisioPictureInsertEdit,
+): Promise<{ mimeType: VisioPictureMime; image: Uint8Array; svg?: Uint8Array }> {
+	const info = inspectPictureInput(edit.image);
+	if (info.mimeType !== 'image/svg+xml') {
+		if (edit.raster) fail('INVALID_EDIT', 'Only an SVG picture takes a drawn PNG.');
+		if (!('decode' in info && info.decode)) return { mimeType: info.mimeType, image: edit.image };
+		const { decodedPicture } = await import('./picture-decode');
+		const { mimeType, bytes } = await decodedPicture(edit.image, RASTER_IMAGE_LIMITS);
+		return { mimeType, image: bytes };
+	}
+	const svg = svgPictureBytes(info.svg);
+	if (!edit.raster) return { mimeType: info.mimeType, image: svg };
+	const { mimeType } = inspectRasterImageStructure(edit.raster, RASTER_IMAGE_LIMITS);
+	if (mimeType !== 'image/png') fail('INVALID_PICTURE', 'The drawn SVG picture must be a PNG.');
+	return { mimeType, image: edit.raster, svg };
+}
+
 /** Embed one validated picture as visio/media part, page relationship and Foreign shape. */
 export async function editVsdxPicture(
 	pkg: VisioPackage,
@@ -132,16 +162,15 @@ export async function editVsdxPicture(
 	deadline: number,
 	check: () => void,
 ): Promise<EditVsdxResult> {
-	let info: ReturnType<typeof inspectPictureInput>;
-	let image: Uint8Array;
+	let picture: Awaited<ReturnType<typeof storedPicture>>;
 	try {
-		info = inspectPictureInput(edit.image);
-		image = info.mimeType === 'image/svg+xml' ? svgPictureBytes(info.svg) : edit.image;
+		picture = await storedPicture(edit);
 	} catch (error) {
 		if (error instanceof RasterImageError) fail('INVALID_PICTURE', error.message);
 		throw error;
 	}
-	const format = FORMATS[info.mimeType];
+	const { mimeType, image, svg } = picture;
+	const format = FORMATS[mimeType];
 	const path = pages.get(edit.pageId);
 	if (!path) fail('EDIT_TARGET_NOT_FOUND', 'Page does not exist.');
 	await assertShapeIdUnreferenced(pkg, edit.pageId, edit.shapeId, check);
@@ -150,19 +179,28 @@ export async function editVsdxPicture(
 	const relsPart = relationshipsPartFor(path!);
 	const rels = await editRelationships(pkg, parts, relsPart);
 	const types = cloneRoot(await pkg.readXml('[Content_Types].xml', 'Types'));
-	const { media, relId } = stagePicturePart(parts, path, rels, types, info.mimeType, check);
+	const { media, relId } = stagePicturePart(parts, path, rels, types, mimeType, check);
 	foreignFrameShape(root, document, edit, relId, {
 		ForeignType: format.type ?? 'Bitmap',
 		...(format.compression ? { CompressionType: format.compression } : {}),
 	});
+	const added = new Map([[media, image]]);
+	if (svg) {
+		const taken = new Map([...parts, ...added]);
+		const original = stagePicturePart(taken, path!, rels, types, 'image/svg+xml', check);
+		for (const rel of elements(rels))
+			if (rel.getAttribute('Id') === original.relId)
+				rel.setAttribute('Id', svgRelationshipId(relId));
+		added.set(original.media, svg);
+	}
 	const dirty = new Map<string, Element>([
 		[path!, root],
 		[relsPart, rels],
 		['[Content_Types].xml', types],
 	]);
-	if (new Set([...parts.keys(), ...dirty.keys(), media]).size > limits.maxEntries)
+	if (new Set([...parts.keys(), ...dirty.keys(), ...added.keys()]).size > limits.maxEntries)
 		fail('LIMIT_ENTRIES', 'Picture insertion exceeds the package entry limit.');
-	let total = [...parts.values()].reduce((sum, bytes) => sum + bytes.length, 0) + image.length;
+	let total = [...parts.values(), ...added.values()].reduce((sum, bytes) => sum + bytes.length, 0);
 	let nodes = 0;
 	for (const [name, xml] of dirty) {
 		const serialized = serializeEditedXml(xml, limits, check);
@@ -173,7 +211,7 @@ export async function editVsdxPicture(
 		if (total > limits.maxTotalBytes) fail('LIMIT_TOTAL', 'Edited package total exceeds limit.');
 		parts.set(name, serialized.bytes);
 	}
-	parts.set(media, image);
+	for (const [name, data] of added) parts.set(name, data);
 	const bytes = await writeEditedPackage(parts, maxOutput, deadline, check);
 	const verified = await openEditablePackage(
 		bytes,
@@ -184,13 +222,14 @@ export async function editVsdxPicture(
 	check();
 	return {
 		bytes,
-		changedParts: [...dirty.keys(), media],
+		changedParts: [...dirty.keys(), ...added.keys()],
 		diagnostics: [
 			{
 				code: 'edit-picture-experimental',
 				message:
 					'The picture was embedded as a Foreign shape with a media part. Native Visio reopen fidelity is limited to tested cases.',
 			},
+			...(mimeType === 'image/svg+xml' ? [SVG_ONLY] : []),
 		],
 	};
 }

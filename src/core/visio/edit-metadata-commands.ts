@@ -39,6 +39,11 @@ export interface VisioPictureInsertEdit {
 	width: number;
 	height: number;
 	image: Uint8Array;
+	/**
+	 * An SVG `image` drawn as a PNG by the host's browser. The shape shows it in desktop Visio, which
+	 * draws an SVG picture blank; the SVG is kept beside it. Only valid with an SVG.
+	 */
+	raster?: Uint8Array;
 }
 export interface VisioShapeAltTextEdit {
 	type: 'set-shape-alt-text';
@@ -131,10 +136,13 @@ export function snapshotPictureInsert(edit: VisioPictureInsertEdit): VisioPictur
 		!(edit.height > 0)
 	)
 		fail('INVALID_EDIT', 'Pictures need finite drawing inches and positive dimensions.');
-	if (!(edit.image instanceof Uint8Array) || !edit.image.byteLength)
-		fail('INVALID_EDIT', 'Picture bytes must be a non-empty Uint8Array.');
-	if (edit.image.byteLength > VISIO_PICTURE_MAX_BYTES)
-		fail('LIMIT_PICTURE', 'Picture exceeds the 8 MiB insertion limit.');
+	const bytes = (value: unknown): Uint8Array => {
+		if (!(value instanceof Uint8Array) || !value.byteLength)
+			return fail('INVALID_EDIT', 'Picture bytes must be a non-empty Uint8Array.');
+		if (value.byteLength > VISIO_PICTURE_MAX_BYTES)
+			fail('LIMIT_PICTURE', 'Picture exceeds the 8 MiB insertion limit.');
+		return new Uint8Array(value);
+	};
 	return {
 		...base,
 		type: 'insert-picture',
@@ -142,6 +150,7 @@ export function snapshotPictureInsert(edit: VisioPictureInsertEdit): VisioPictur
 		y: edit.y,
 		width: edit.width,
 		height: edit.height,
-		image: new Uint8Array(edit.image),
+		image: bytes(edit.image),
+		...(edit.raster === undefined ? {} : { raster: bytes(edit.raster) }),
 	};
 }

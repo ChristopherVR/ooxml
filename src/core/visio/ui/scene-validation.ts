@@ -433,6 +433,7 @@ export function assertViewableDocument(model: VisioDocument): void {
 	for (const image of imageResources.values()) {
 		const actual = inspectVisioPicture(image.bytes);
 		if (
+			actual.decode ||
 			actual.mimeType !== image.mimeType ||
 			actual.pixelWidth !== image.pixelWidth ||
 			actual.pixelHeight !== image.pixelHeight

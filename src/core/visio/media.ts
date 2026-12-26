@@ -3,6 +3,7 @@ import { VisioPackage, VisioPackageError } from './package';
 import { children, type Report } from './sheet';
 import { inspectPicture, inspectPictureInput, type VisioPictureInfo } from './picture-inspection';
 import { svgPictureBytes } from '../drawingml/static-svg-picture';
+import { svgRelationshipId } from './svg-original';
 import type { VisioImage } from './model';
 
 export type { VisioPictureInfo } from './picture-inspection';
@@ -21,6 +22,7 @@ import {
 } from '../drawingml/raster-image';
 export type { RasterImageErrorCode as VisioImageErrorCode } from '../drawingml/raster-image';
 type ImageLimits = Required<VisioImageOptions>;
+const IMAGE = `${NS.r}/image`;
 export const VISIO_RASTER_IMAGE_LIMITS = RASTER_IMAGE_LIMITS;
 export class VisioImageError extends Error {
 	constructor(
@@ -46,8 +48,9 @@ export function inspectVisioRasterImage(
 /** Inspect a local picture by bytes, before constructing an insert command. */
 export function inspectVisioPicture(bytes: Uint8Array): VisioPictureInfo {
 	try {
-		const { mimeType, pixelWidth, pixelHeight } = inspectPictureInput(bytes);
-		return { mimeType, pixelWidth, pixelHeight };
+		const { mimeType, pixelWidth, pixelHeight, ...info } = inspectPictureInput(bytes);
+		const decode = 'decode' in info && info.decode;
+		return { mimeType, pixelWidth, pixelHeight, ...(decode && { decode }) };
 	} catch (error) {
 		if (error instanceof RasterImageError) throw new VisioImageError(error.code, error.message);
 		throw error;
@@ -84,11 +87,17 @@ export async function readVisioImage(
 		return omit('invalid-image-relationship', 'Image has no unambiguous relationship reference.');
 	if (rel.mode !== 'Internal')
 		return omit('external-image', 'External image relationships are not loaded.');
-	if (rel.type !== `${NS.r}/image`)
+	if (rel.type !== IMAGE)
 		return omit(
 			'invalid-image-relationship',
 			'Foreign data does not reference an image relationship.',
 		);
+	const svg = (await pkg.relationships(sourcePart)).get(svgRelationshipId(id!));
+	if (svg?.mode === 'Internal' && svg.type === IMAGE && /\.svg$/i.test(svg.target)) {
+		// The PNG stands in for an original that is not static artwork.
+		const image = await readVisioImagePart(pkg, svg.target, report, options, sourcePart);
+		if (image?.mimeType === 'image/svg+xml') return { ...image, sourceMimeType: 'image/png' };
+	}
 	return readVisioImagePart(pkg, rel.target, report, options, sourcePart);
 }
 
@@ -117,7 +126,7 @@ export async function readVisioImagePart(
 		return omit('image-limit', 'Raster image bytes exceed the configured limit.');
 	let cache = validationCache.get(pkg);
 	if (!cache) {
-		cache = { assets: new Map(), tiffPixels: 0, tiffPreviewBytes: 0 };
+		cache = { assets: new Map(), decodedPixels: 0, previewBytes: 0 };
 		validationCache.set(pkg, cache);
 	}
 	const key = `${target}\0${limits.maxImageBytes}/${limits.maxPixels}/${limits.maxDimension}`;
@@ -136,8 +145,8 @@ export async function readVisioImagePart(
 
 interface ImageCache {
 	assets: Map<string, Promise<VisioImage>>;
-	tiffPixels: number;
-	tiffPreviewBytes: number;
+	decodedPixels: number;
+	previewBytes: number;
 }
 // Package-keyed cache is weak, so finished imports do not retain package buffers.
 const validationCache = new WeakMap<VisioPackage, ImageCache>();
@@ -155,25 +164,25 @@ async function prepareImage(
 			throw new RasterImageError('unsupported-image', 'SVG requires an SVG image part.');
 		return { mimeType: info.mimeType, pixelWidth, pixelHeight, bytes: svgPictureBytes(info.svg) };
 	}
-	if (info.mimeType === 'image/tiff') {
-		cache.tiffPixels += pixelWidth * pixelHeight;
-		if (cache.tiffPixels > 32_000_000)
+	if (info.mimeType === 'image/tiff' || ('decode' in info && info.decode)) {
+		cache.decodedPixels += pixelWidth * pixelHeight;
+		if (cache.decodedPixels > 32_000_000)
 			throw new RasterImageError(
 				'image-limit',
-				'Document TIFF previews exceed the decoded pixel limit.',
+				'Document TIFF and BMP previews exceed the decoded pixel limit.',
 			);
-		// The decoder loads with the first TIFF picture; a drawing without one never downloads it.
-		const { tiffPictureToPng } = await import('../drawingml/tiff-decode');
-		const preview = await tiffPictureToPng(info.tiff);
-		cache.tiffPreviewBytes += preview.length;
+		// The decoder loads with the first such picture; a drawing without one never downloads it.
+		const { decodedPicture } = await import('./picture-decode');
+		const { mimeType, bytes: preview } = await decodedPicture(bytes, limits);
+		cache.previewBytes += preview.length;
 		if (
 			preview.length > VISIO_RASTER_IMAGE_LIMITS.maxImageBytes ||
-			cache.tiffPreviewBytes > 32 * 1024 * 1024
+			cache.previewBytes > 32 * 1024 * 1024
 		)
-			throw new RasterImageError('image-limit', 'TIFF previews exceed the PNG byte limit.');
+			throw new RasterImageError('image-limit', 'Decoded previews exceed the PNG byte limit.');
 		return {
-			mimeType: 'image/png',
-			sourceMimeType: info.mimeType,
+			mimeType,
+			sourceMimeType: info.mimeType === 'image/tiff' ? 'image/tiff' : 'image/bmp',
 			pixelWidth,
 			pixelHeight,
 			bytes: preview,

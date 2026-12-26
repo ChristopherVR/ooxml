@@ -13,6 +13,48 @@ export function bmpPicture(): Uint8Array<ArrayBuffer> {
 	return bytes;
 }
 
+/** Two pixels, red then green, as BI_RLE8 over a two-colour palette. */
+export function rleBmpPicture(): Uint8Array<ArrayBuffer> {
+	const runs = [1, 0, 1, 1, 0, 1];
+	const bytes = new Uint8Array(62 + runs.length);
+	bytes.set(bmpPicture().subarray(0, 54));
+	const view = new DataView(bytes.buffer);
+	view.setUint32(2, bytes.length, true);
+	view.setUint32(10, 62, true);
+	view.setUint16(28, 8, true);
+	view.setUint32(30, 1, true);
+	view.setUint32(34, runs.length, true);
+	view.setUint32(46, 2, true);
+	bytes.set([0, 0, 255, 0, 0, 255, 0, 0, ...runs], 54);
+	return bytes;
+}
+
+/** `png` inside a BMP file header (BI_PNG). */
+export function pngBmpPicture(
+	png: Uint8Array,
+	width: number,
+	height: number,
+): Uint8Array<ArrayBuffer> {
+	const bytes = new Uint8Array(54 + png.length);
+	bytes.set(bmpPicture().subarray(0, 54));
+	const view = new DataView(bytes.buffer);
+	view.setUint32(2, bytes.length, true);
+	view.setInt32(18, width, true);
+	view.setInt32(22, height, true);
+	view.setUint16(28, 0, true);
+	view.setUint32(30, 5, true);
+	view.setUint32(34, png.length, true);
+	bytes.set(png, 54);
+	return bytes;
+}
+
+/** {@link tiffPicture} with a second image directory after the first. */
+export function multiImageTiff(): Uint8Array<ArrayBuffer> {
+	const bytes = tiffPicture();
+	new DataView(bytes.buffer).setUint32(10 + 9 * 12, 8, true);
+	return bytes;
+}
+
 export function svgPicture(
 	content = '<rect width="2" height="1" fill="red"/>',
 ): Uint8Array<ArrayBuffer> {

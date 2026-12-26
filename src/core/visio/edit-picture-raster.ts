@@ -28,7 +28,8 @@ const UNSUPPORTED = 'Select an embedded PNG, JPEG, GIF or TIFF picture.';
 interface Decoded {
 	raster: DecodedRaster;
 	format: 'jpeg' | 'png' | 'gif' | 'tiff';
-	animated?: boolean;
+	/** Set when compressing would lose images: what would be lost. */
+	frames?: string;
 }
 
 async function decodeGif(bytes: Uint8Array): Promise<Decoded | undefined> {
@@ -45,7 +46,7 @@ async function decodeGif(bytes: Uint8Array): Promise<Decoded | undefined> {
 	return {
 		raster: { width, height, rgb, ...(alpha.includes(0) ? { alpha } : {}) },
 		format: 'gif',
-		animated: isAnimatedGif(bytes),
+		...(isAnimatedGif(bytes) && { frames: 'An animated GIF would lose its frames' }),
 	};
 }
 
@@ -55,7 +56,11 @@ async function decode(bytes: Uint8Array): Promise<Decoded> {
 			const info = inspectPicture(bytes, RASTER_IMAGE_LIMITS, false);
 			if (info.mimeType !== 'image/tiff') return fail('INVALID_PICTURE', UNSUPPORTED);
 			const { decodeTiffPicture } = await import('../drawingml/tiff-decode');
-			return { raster: await decodeTiffPicture(info.tiff), format: 'tiff' };
+			return {
+				raster: await decodeTiffPicture(info.tiff),
+				format: 'tiff',
+				...(info.decode && { frames: 'A TIFF with several images would lose all but the first' }),
+			};
 		}
 		const info = inspectRasterImageStructure(bytes, RASTER_IMAGE_LIMITS);
 		if (info.mimeType === 'image/gif') {
@@ -251,7 +256,7 @@ export async function editPictureRaster(
 		fail('INVALID_PICTURE', UNSUPPORTED);
 	const frame = imageFrame(shape);
 	check();
-	const { raster, format, animated } = await decode(bytes);
+	const { raster, format, frames } = await decode(bytes);
 	check();
 	if (edit.type === 'auto-balance-picture') {
 		const local = cells(shape);
@@ -259,8 +264,7 @@ export async function editPictureRaster(
 		editableCell(local.get('Contrast'));
 		return { ...edit, type: 'set-picture-adjust', ...balance(raster, frame, check) };
 	}
-	if (animated)
-		fail('INVALID_PICTURE', 'An animated GIF would lose its frames, so it is not compressed.');
+	if (frames) fail('INVALID_PICTURE', `${frames}, so it is not compressed.`);
 
 	const sheet = visioRecalculationContext(roots)?.pageSheets.get(edit.pageId);
 	const ratio = visioPageGeometryScale(readSheet(sheet).cells, () =>

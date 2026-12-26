@@ -1,4 +1,4 @@
-import { inspectBmp } from '../drawingml/bmp-inspection';
+import { inspectBmp, inspectDecodableBmp } from '../drawingml/bmp-inspection';
 import {
 	checkedImageLimits,
 	inspectRasterImageStructure,
@@ -22,23 +22,51 @@ export type VisioPictureMime =
 	| 'image/tiff'
 	| 'image/svg+xml'
 	| 'image/x-emf';
-export type VisioPictureInfo = Omit<RasterImageInfo, 'mimeType'> & { mimeType: VisioPictureMime };
+export type VisioPictureInfo = Omit<RasterImageInfo, 'mimeType'> & {
+	mimeType: VisioPictureMime;
+	/** Not for a browser's own decoder: inserting it stores the decoded picture as a PNG. */
+	decode?: true;
+};
 
+/** The check a browser-ready file passes, else `decodable`'s for one this library decodes itself. */
+function admitted<T>(strict: () => T, decodable: () => T): { value: T; decode?: true } {
+	try {
+		return { value: strict() };
+	} catch (error) {
+		if (!(error instanceof RasterImageError) || error.code !== 'unsupported-image') throw error;
+		return { value: decodable(), decode: true };
+	}
+}
+
+/**
+ * Inspect picture bytes. `decode` marks a BMP or a TIFF with several images: `picture-decode.ts`
+ * turns it into a plain picture (a TIFF's first image) before it is drawn or stored.
+ */
 export function inspectPicture(bytes: Uint8Array, limits: ImageLimits, allowEmf: boolean) {
 	const view = emfInputView(bytes);
 	if (!view) throw new RasterImageError('invalid-image', 'Expected fixed, unshared picture bytes.');
 	const data = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
 	if (data[0] === 0x42 && data[1] === 0x4d) {
-		const [pixelWidth, pixelHeight] = inspectBmp(view, limits);
-		return { mimeType: 'image/bmp' as const, pixelWidth, pixelHeight };
+		const {
+			value: [pixelWidth, pixelHeight],
+			decode,
+		} = admitted(
+			() => inspectBmp(view, limits),
+			() => inspectDecodableBmp(view, limits),
+		);
+		return { mimeType: 'image/bmp' as const, pixelWidth, pixelHeight, ...(decode && { decode }) };
 	}
 	if (hasTiffSignature(view)) {
-		const tiff = inspectTiff(view, limits);
+		const { value: tiff, decode } = admitted(
+			() => inspectTiff(view, limits),
+			() => inspectTiff(view, limits, { firstImageOnly: true }),
+		);
 		return {
 			mimeType: 'image/tiff' as const,
 			pixelWidth: tiff.pixelWidth,
 			pixelHeight: tiff.pixelHeight,
 			tiff,
+			...(decode && { decode }),
 		};
 	}
 	if (allowEmf && view.byteLength >= 4 && view.getUint32(0, true) === 1) {

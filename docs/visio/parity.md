@@ -2344,18 +2344,28 @@ to fit 80% of the page. Selection, move, resize and delete use the existing
 edits. Deletion leaves the media and relationship in the package.
 
 Image limits are 8 MiB, 16 megapixels and 16384 pixels per side, with tighter
-limits for SVG and EMF. BMP supports uncompressed and bitfield scanlines.
-TIFF supports a single stripped image with supported samples and uncompressed,
-LZW or PackBits data. The viewer decodes TIFF to PNG for display and preserves
-the TIFF media on save. SVG accepts static UTF-8 artwork and internal gradient
-references. It rejects scripts, stylesheets, external references and unsupported
-elements. Animated PNG remains unsupported.
+limits for SVG and EMF. Uncompressed and bitfield BMP files are stored as they are. A
+run-length encoded BMP, a BMP holding a JPEG or PNG, one with an alpha mask or a
+colour profile, and the first image of a TIFF with several are decoded and stored as a PNG
+(or as the JPEG inside); the same files already in a drawing are drawn too. A
+single-image TIFF (strips or tiles; uncompressed, LZW, PackBits, Deflate, fax or JPEG data) is
+decoded to PNG for display and keeps its TIFF media on save. SVG accepts static UTF-8 artwork
+and internal gradient references. It rejects scripts, stylesheets, external references and
+unsupported elements. Animated PNG remains unsupported.
+
+An SVG is stored as a PNG the browser draws from it, 300 pixels to the inch on the paper with a
+longest side of 1200 to 4000 pixels, because desktop Visio shows SVG media blank. The page
+keeps the SVG in a second image relationship no shape names, which [MS-VSDX] has readers
+ignore, and this viewer draws that original. A program that drops it on saving leaves an
+ordinary PNG picture. Headless callers of `insert-picture` pass the PNG as `raster`; without one
+the SVG is stored alone and the result carries the `edit-picture-svg-only` diagnostic. Visio
+itself turns an imported SVG into grouped shapes, which is not done here.
 
 A Visio 16.0 automation probe imported a simple SVG as grouped shapes. VSDX
 files created here reopened and rendered in that Visio build for the tested BMP,
-LZW TIFF and classic EMF samples. The SVG media rendered in this viewer and
-appeared blank in desktop Visio. An SVG-to-PNG image relationship also appeared
-blank in desktop Visio. Microsoft documents that relationship for web drawings.
+LZW TIFF and classic EMF samples. An SVG media part appeared blank in desktop Visio, and so
+did an SVG with an image relationship to a PNG, which Microsoft documents for web drawings.
+The stored PNG with the SVG beside it has not been opened in desktop Visio yet.
 [MS-VSDX fallback images](https://learn.microsoft.com/en-us/openspecs/sharepoint_protocols/ms-vsdx/df1d23b8-6a30-4991-bfeb-062f265ab5a1)
 
 Insert > Link (Ctrl+K, also the shape context menu) adds, edits or removes one

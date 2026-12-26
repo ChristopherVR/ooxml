@@ -46,6 +46,8 @@ export function visioPictureInsertCommand(
 	page: VisioPage,
 	info: Pick<VisioRasterImageInfo, 'pixelWidth' | 'pixelHeight'>,
 	image: Uint8Array,
+	/** The PNG drawn from an SVG `image`; see {@link visioSvgRasterSide}. */
+	raster?: Uint8Array,
 ): VisioPictureInsertEdit {
 	const ratio = page.drawingToPageScale ?? 1;
 	if (!(ratio > 0) || !Number.isFinite(ratio) || !(page.width > 0) || !(page.height > 0))
@@ -64,7 +66,21 @@ export function visioPictureInsertCommand(
 		width: (width * scale) / ratio,
 		height: (height * scale) / ratio,
 		image,
+		...(raster && { raster }),
 	};
+}
+
+/**
+ * The longest side in pixels to draw an inserted SVG at: 300 to the inch on the paper, and never so
+ * small that a picture enlarged later is coarse, or so large that it passes the picture limits.
+ */
+export function visioSvgRasterSide(
+	page: VisioPage,
+	info: Pick<VisioRasterImageInfo, 'pixelWidth' | 'pixelHeight'>,
+): number {
+	const { width, height } = visioPictureInsertCommand(page, info, new Uint8Array());
+	const inches = Math.max(width, height) * (page.drawingToPageScale ?? 1);
+	return Math.round(Math.min(4000, Math.max(1200, inches * 300)));
 }
 
 /** A new chart object's natural size in inches: Excel's default chart area, 640 x 400 pixels. */
