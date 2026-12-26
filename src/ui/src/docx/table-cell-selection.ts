@@ -2,6 +2,7 @@ import { Fragment, Slice, type Node, type ResolvedPos } from 'prosemirror-model'
 import { Plugin, Selection, SelectionRange, type SelectionBookmark } from 'prosemirror-state';
 import type { Mappable } from 'prosemirror-transform';
 import { Decoration, DecorationSet } from 'prosemirror-view';
+import { pressInTableGap } from './table-gap-click';
 
 function cellBookmark(ranges: { from: number; to: number }[], anchor: number): SelectionBookmark {
 	return {
@@ -124,6 +125,7 @@ export function fromRanges(ranges: SelectionRange[], doc: Node): Selection {
 export function tableCellSelectionPlugin(): Plugin {
 	return new Plugin({
 		props: {
+			handleDOMEvents: { mousedown: pressInTableGap },
 			decorations({ selection, doc }) {
 				if (!(selection instanceof TableCellSelection)) return null;
 				const decorations = selection.ranges.flatMap(({ $from }) => {

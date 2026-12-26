@@ -82,6 +82,29 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 	});
 }
 
+test('the editing view keeps clicks in a gap and new columns inside the table', async ({
+	page,
+}) => {
+	await page.goto('/?framework=vanilla');
+	await newDocument(page);
+	await insertTableOfSize(page, 2, 3);
+	const editor = page.locator('docx-editor');
+	const table = editor.locator('.ProseMirror table').first();
+	await clickInEditor(table.locator('td').first().locator('p'));
+	await setSpacing(editor, '0.2');
+	const [first, second] = await Promise.all(
+		[3, 4].map((index) => table.locator('td').nth(index).boundingBox()),
+	);
+	expect(second!.x - first!.x - first!.width).toBeGreaterThan(15);
+	await page.mouse.click(second!.x - 4, second!.y + second!.height / 2);
+	await page.keyboard.type('near');
+	await expect(table.locator('td').nth(4)).toHaveText('near');
+
+	await editor.getByRole('button', { name: 'Insert column right', exact: true }).click();
+	await expect(table.locator('tr').first().locator('td')).toHaveCount(4);
+	await expect(table.locator('col')).toHaveCount(4);
+});
+
 for (const mode of ['steps', 'yjs']) {
 	test(`${mode}: a coauthor sees cell spacing set and undone`, async ({ page }) => {
 		await page.goto(`/collaboration.html?framework=vanilla&mode=${mode}`);
