@@ -335,6 +335,52 @@ export interface OpenDocumentReport {
 /** The Yjs client and the clocks (from, before) of one transaction that drew a report. */
 export type DrawnRange = [client: number, from: number, to: number];
 
+/**
+ * What the value cells show in place of an error or of a value that is not there
+ * (`errorCaption`, `missingCaption`, `showError` and `showMissing`, ECMA-376 Part 1, 18.10.1.73).
+ */
+export interface PivotCellTexts {
+	/** For combinations without records. A number when Excel saved those cells as numbers. */
+	missing?: string | number;
+	/** `false`: combinations without records show 0. */
+	showMissing?: false;
+	/** For errors; null leaves those cells blank. */
+	error?: string | number | null;
+}
+/** The items of one field a {@link PivotFormatArea} is about. Without `field`, the value fields. */
+export interface PivotFormatReference {
+	field?: string;
+	/** Omitted: every item of the field. */
+	items?: CellValue[];
+	/** Positions among the value fields, for a reference without `field`. */
+	measures?: number[];
+	/** The other attributes as the file has them. */
+	attributes: Record<string, string>;
+}
+/** A part of a report (`pivotArea`), by field names and item values instead of file indexes. */
+export interface PivotFormatArea {
+	/** The field whose button or labels it is; null for the Values field. */
+	field?: string | null;
+	attributes: Record<string, string>;
+	references?: PivotFormatReference[];
+}
+/** A format the report gives a part of itself (`formats/format`). */
+export interface PivotFormat {
+	attributes: Record<string, string>;
+	area: PivotFormatArea;
+}
+/** What a conditional formatting rule of the sheet covers in the report. */
+export interface PivotConditionalFormat {
+	/** The number the file's report knows the rule by (`ConditionalRule.pivot`). */
+	priority: number;
+	attributes: Record<string, string>;
+	areas: PivotFormatArea[];
+}
+/** The look of a cell that is hidden for now: its style and the rules that covered it. */
+export interface PivotHiddenLook {
+	styleId?: number;
+	rules?: number[];
+}
 export interface PivotTable {
 	name: string;
 	/**
@@ -343,6 +389,11 @@ export interface PivotTable {
 	 */
 	drawn?: { by: DrawnRange[]; cells: number };
 	display?: PivotDisplayOptions;
+	cellTexts?: PivotCellTexts;
+	formats?: PivotFormat[];
+	conditionalFormats?: PivotConditionalFormat[];
+	/** The looks of cells a filter hides, by row and column item, until they show again. Never saved. */
+	hiddenLooks?: Record<string, PivotHiddenLook>;
 	condition?: PivotCondition;
 	/** Filters on further row fields (one per field, each naming its `field`), applied in order. */
 	moreConditions?: PivotCondition[];

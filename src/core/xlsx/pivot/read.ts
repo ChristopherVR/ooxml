@@ -51,6 +51,15 @@ export function readPivotTables(
 						throw new Error('Unsupported slicer connection');
 					// Several reports on one cache each read it; slicers may connect any of them.
 					const pivot = readPivotDefinition(workbook, source, part);
+					if (
+						pivot.conditionalFormats?.some(
+							({ priority }) =>
+								!sheet.conditionalFormats.some(({ rules }) =>
+									rules.some((rule) => rule.pivot === priority),
+								),
+						)
+					)
+						throw new Error('A conditional format of the PivotTable cannot follow its cells');
 					// A localized Excel wrote its words into the cells; reproduce them on refresh.
 					admitPivotOutput(
 						pivot,

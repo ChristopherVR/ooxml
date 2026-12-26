@@ -17,6 +17,8 @@ import { pivotMeasures } from './measures';
 import { fieldSubtotalFunctions, PIVOT_SUBTOTALS } from './subtotals';
 import { pivotValueAxisItems, remapPivotRowEntries } from './values-axis';
 import { updatePivotChartFormats, type PivotChartFormats } from './chart-formats';
+import { pivotAreasXml, pivotKeepsLook } from './areas';
+import { writePivotCellTexts } from './cell-texts';
 import { writePivotDisplay } from './display';
 import { conditionField, isCaptionCondition, pivotConditions } from './condition';
 import { pivotConditionsXml } from './condition-xml';
@@ -33,6 +35,8 @@ export function pivotTableXml(
 	charts?: PivotChartFormats,
 	/** The `numFmtId` of a value field's format code, from the workbook's style writer. */
 	numberFormatId?: (code: string) => number,
+	/** Whether the differential formats of the source file, which `formats` name, are written. */
+	keepsStyles = true,
 ): string {
 	const grid = pivotGrid(source);
 	// Date groups add their derived fields after the cache fields; the table lists them all.
@@ -124,25 +128,29 @@ export function pivotTableXml(
 				? pivot.fields.length + formula
 				: pivot.fields.indexOf(field);
 	};
+	const isDateField = (name: string) => pivot.dateFields?.includes(name) ?? false;
+	/** The items the definition lists for a field, in order. */
+	const listedItems = (name: string, index: number): CellValue[] | undefined => {
+		if (index === page) return pageItems;
+		const at = rowIdx.indexOf(index);
+		if (at >= 0) return rowItemsFull[at];
+		const colAt = columnIdx.indexOf(index);
+		return colAt >= 0
+			? columnItemsFull[colAt]
+			: (groupLabelsOf(pivot, name) ??
+					(filtered.has(name) ||
+					(isDateField(name) && !measuredDate(name)) ||
+					calculatedFields.has(name)
+						? pivotItems(pivot, name)
+						: undefined));
+	};
 	const fields =
 		pivot.fields
 			.map((name, index) => {
-				const isDate = pivot.dateFields?.includes(name) ?? false;
+				const isDate = isDateField(name);
 				const at = rowIdx.indexOf(index);
 				const colAt = columnIdx.indexOf(index);
-				const items =
-					index === page
-						? pageItems
-						: at >= 0
-							? rowItemsFull[at]
-							: colAt >= 0
-								? columnItemsFull[colAt]
-								: (groupLabelsOf(pivot, name) ??
-									(filtered.has(name) ||
-									(isDate && !measuredDate(name)) ||
-									calculatedFields.has(name)
-										? pivotItems(pivot, name)
-										: undefined));
+				const items = listedItems(name, index);
 				const hidden = hiddenItemKeys(pivot, name);
 				const functions = at >= 0 || colAt >= 0 ? fieldSubtotalFunctions(pivot, name) : 'auto';
 				const automatic = functions === 'auto';
@@ -212,6 +220,29 @@ export function pivotTableXml(
 	if (page >= 0)
 		body += `<pageFields count="1"><pageField${attrs({ fld: page, hier: -1, item: pivot.pageFilter!.item !== undefined ? pageItems.findIndex((item) => pivotValueKey(item) === pivotValueKey(pivot.pageFilter!.item!)) : undefined })}/></pageFields>`;
 	body += `<dataFields count="${measures.length}">${measures.map((measure) => `<dataField${attrs({ name: encodeEscapes(measure.caption), fld: measureField(measure.field), subtotal: measure.aggregate, baseField: 0, baseItem: 0, numFmtId: measure.numberFormat && numberFormatId ? numberFormatId(measure.numberFormat) : undefined })}/>`).join('')}</dataFields>`;
+	if (pivotKeepsLook(pivot)) {
+		const listed = new Map<number, Map<string, number>>();
+		const cached = new Map<number, ReadonlyMap<string, number>>();
+		const positions = (items: readonly CellValue[]) =>
+			new Map(items.map((item, at) => [pivotValueKey(item), at]));
+		body += pivotAreasXml(
+			pivot,
+			{
+				field: (name) => pivot.fields.indexOf(name),
+				item: (index, value, viaCache) => {
+					const name = pivot.fields[index]!;
+					const known = viaCache ? cached : listed;
+					if (!known.has(index))
+						if (viaCache) {
+							const labels = groupLabelsOf(pivot, name);
+							cached.set(index, labels ? positions(labels) : cache.indices[index]!);
+						} else listed.set(index, positions(listedItems(name, index) ?? []));
+					return known.get(index)!.get(pivotValueKey(value));
+				},
+			},
+			keepsStyles,
+		);
+	}
 	const doc = parseXml(
 		pivot.sourceXml ??
 			`<pivotTableDefinition xmlns="${NS.x}" dataCaption="Values" updatedVersion="6" minRefreshableVersion="3" createdVersion="6"><pivotTableStyleInfo name="PivotStyleLight16" showRowHeaders="1" showColHeaders="1" showRowStripes="0" showColStripes="0" showLastColumn="1"/></pivotTableDefinition>`,
@@ -259,6 +290,7 @@ export function pivotTableXml(
 		list.appendChild(doc.importNode(extension, true));
 	}
 	writePivotDisplay(root, pivot.display);
+	writePivotCellTexts(root, pivot.cellTexts);
 	for (const extension of elements(
 		first(root, 'extLst', NS.x) ?? parseXml('<root/>').documentElement,
 	)) {
@@ -281,6 +313,8 @@ export function pivotTableXml(
 		'colItems',
 		'dataFields',
 		'pageFields',
+		'formats',
+		'conditionalFormats',
 		'filters',
 	]);
 	for (const child of elements(root)) if (replaced.has(child.localName!)) root.removeChild(child);

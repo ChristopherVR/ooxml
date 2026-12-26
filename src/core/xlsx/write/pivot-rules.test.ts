@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import JSZip from 'jszip';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { parseRange } from '../address';
 import { shownConditionalFormats } from '../conditional-extensions';
 import { createEditSession } from '../edit/session';
@@ -31,7 +31,10 @@ interface Parts {
 	x14Links?: string;
 }
 
-/** The report of the fixture with rules it names: a report the editor keeps as written. */
+/** Whether the report also has an option that keeps it as written, instead of one the editor edits. */
+let isReadOnly = true;
+
+/** The report of the fixture with rules it names. Rules of the extension keep a report as written. */
 async function workbookWith({ rules, extension, links, x14Links }: Parts): Promise<Workbook> {
 	const zip = await JSZip.loadAsync(fixture);
 	const sheet = await zip.file(SHEET)!.async('string');
@@ -51,6 +54,7 @@ async function workbookWith({ rules, extension, links, x14Links }: Parts): Promi
 	zip.file(
 		REPORT,
 		report
+			.replace(' dataCaption=', `${isReadOnly ? ' asteriskTotals="1"' : ''}$&`)
 			.replace(
 				'<pivotTableStyleInfo',
 				`${count ? `<conditionalFormats count="${count}">${links}</conditionalFormats>` : ''}<pivotTableStyleInfo`,
@@ -63,7 +67,9 @@ async function workbookWith({ rules, extension, links, x14Links }: Parts): Promi
 			),
 	);
 	const workbook = await loadXlsx(await zip.generateAsync({ type: 'uint8array' }));
-	expect(workbook.sheets[0]!.carriedPivots).toHaveLength(1);
+	const { carriedPivots, pivotTables } = workbook.sheets[0]!;
+	const kept = isReadOnly || !!x14Links;
+	expect([carriedPivots?.length ?? 0, pivotTables?.length ?? 0]).toEqual(kept ? [1, 0] : [0, 1]);
 	return workbook;
 }
 
@@ -106,7 +112,14 @@ const plain = (value: string): ConditionalFormat => ({
 	rules: [{ type: 'cellIs', operator: 'greaterThan', formulas: [value], style: {}, priority: 1 }],
 });
 
-describe('the conditional formatting rules of a PivotTable on save', () => {
+describe.each([
+	['kept as written', true],
+	['the editor edits', false],
+])('the conditional formatting rules of a PivotTable %s on save', (_name, readOnly) => {
+	beforeEach(() => {
+		isReadOnly = readOnly;
+	});
+
 	it('keeps the mark and the names in the report', async () => {
 		const workbook = await workbookWith(two);
 		expect(

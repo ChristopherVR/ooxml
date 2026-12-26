@@ -18,6 +18,7 @@ import {
 } from '../pivot/calculated-items';
 import { pivotHasSlicers, timelineOnPivot } from '../slicer/book';
 import { reconcilePivotConditions } from './pivot-conditions';
+import { reconcilePivotAreas } from '../pivot/areas';
 import { pivotDateFilters, setPivotDateFilters } from '../pivot/date-filters';
 import { pivotFieldCondition } from '../pivot/condition';
 import { evaluatePivotDatePeriods, newCacheDateFields, setDateFormats } from './pivot-dates';
@@ -207,6 +208,7 @@ function rebuildPivotTable(
 	if (dates.length) next.dateFields = dates;
 	else delete next.dateFields;
 	reconcilePivotConditions(next, old, patch, connected);
+	reconcilePivotAreas(next, old);
 	if (connected) {
 		for (const cache of ctx.workbook.slicers?.timelineCaches ?? []) {
 			if (!timelineOnPivot(ctx.workbook, cache.name, sheetId, old.name)) continue;

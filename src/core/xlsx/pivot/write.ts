@@ -212,7 +212,14 @@ export class PivotWritePlan {
 			}
 			let xml: string;
 			try {
-				xml = pivotTableXml(pivot, shared.cacheId, cache, chartFormats.get(pivot), numberFormatId);
+				xml = pivotTableXml(
+					pivot,
+					shared.cacheId,
+					cache,
+					chartFormats.get(pivot),
+					numberFormatId,
+					source !== undefined,
+				);
 			} catch (error) {
 				failed.add(pivot);
 				cause = error;
@@ -260,6 +267,12 @@ export class PivotWritePlan {
 		for (const pivot of sheet.pivotTables ?? []) {
 			const table = this.tableParts.get(pivot)!;
 			writer.carry(table);
+			if (pivot.conditionalFormats?.length) {
+				const xml = parseXml(
+					writer.keepsOriginal(table) ? writer.source!.text(table)! : String(writer.peek(table)),
+				);
+				if (relinkPivotRules(xml.documentElement, rules)) writer.replace(table, buildXml(xml));
+			}
 			rels.add(RELATIONSHIP_TYPES.pivotTable, relativeTarget(part, table));
 		}
 	}

@@ -27,6 +27,24 @@ export const PIVOT_CONTEXT_STRINGS: Translations = {
 			'このピボットテーブルは 1 つのフィールドにタイムラインと日付フィルターがあるため、共有されません。編集するには共有を停止してください。',
 			'이 피벗 테이블은 한 필드에 시간 표시 막대와 날짜 필터가 있어 공유되지 않습니다. 편집하려면 공유를 중지하세요.',
 		],
+	'This PivotTable has its own formats or texts for errors and empty cells, so it is not shared. Stop sharing to edit it.':
+		[
+			'Ce tableau croisé dynamique a ses propres formats ou des textes pour les erreurs et les cellules vides, il n’est donc pas partagé. Arrêtez le partage pour le modifier.',
+			'Diese PivotTable hat eigene Formate oder Texte für Fehler und leere Zellen, daher wird sie nicht freigegeben. Beenden Sie die Freigabe, um sie zu bearbeiten.',
+			'Esta tabla dinámica tiene formatos propios o textos para errores y celdas vacías, por lo que no se comparte. Deje de compartir para editarla.',
+			'此数据透视表具有自己的格式或用于错误值和空单元格的文本，因此不会共享。请停止共享后再编辑。',
+			'このピボットテーブルには独自の書式、またはエラーや空白セルに表示する文字列があるため、共有されません。編集するには共有を停止してください。',
+			'이 피벗 테이블에는 자체 서식 또는 오류와 빈 셀에 표시할 텍스트가 있어 공유되지 않습니다. 편집하려면 공유를 중지하세요.',
+		],
+	'This change would hide every cell of a conditional format in the PivotTable. Clear that rule first.':
+		[
+			'Cette modification masquerait toutes les cellules d’une mise en forme conditionnelle du tableau croisé dynamique. Effacez d’abord cette règle.',
+			'Diese Änderung würde alle Zellen einer bedingten Formatierung in der PivotTable ausblenden. Löschen Sie zuerst diese Regel.',
+			'Este cambio ocultaría todas las celdas de un formato condicional de la tabla dinámica. Borre primero esa regla.',
+			'此更改将隐藏数据透视表中某个条件格式的所有单元格。请先清除该规则。',
+			'この変更により、ピボットテーブルの条件付き書式のすべてのセルが非表示になります。先にそのルールをクリアしてください。',
+			'이 변경으로 피벗 테이블에 있는 조건부 서식의 모든 셀이 숨겨집니다. 먼저 해당 규칙을 지우세요.',
+		],
 	'People changed this PivotTable at the same time and some cells do not match its layout. Copy anything you need from it, then refresh it before you save.':
 		[
 			'Plusieurs personnes ont modifié ce tableau croisé dynamique en même temps et certaines cellules ne correspondent pas à sa disposition. Copiez ce dont vous avez besoin, puis actualisez-le avant d’enregistrer.',

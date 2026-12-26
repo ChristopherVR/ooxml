@@ -10,6 +10,7 @@ import {
 	pivotColumnHeaders,
 	recordColumnKeys,
 } from './columns';
+import { pivotCellText } from './cell-texts';
 import { aggregateValues, pivotMeasureNumber, pivotMeasures } from './measures';
 import { fillCaption, pivotCaptions } from './captions';
 import { fieldSubtotalFunctions } from './subtotals';
@@ -110,6 +111,7 @@ export function nestedPivotGrid(pivot: PivotTable): PivotGrid {
 	const width = dimensions.width - labelColumns;
 	const blanks = (): CellValue[] => Array<CellValue>(width).fill(null);
 
+	const shown = pivotCellText(pivot);
 	/**
 	 * The cells of a group across the column entries, for one measure (Values on rows) or all of
 	 * them. A custom column subtotal summarizes with its own function; crossed with a custom row
@@ -122,9 +124,11 @@ export function nestedPivotGrid(pivot: PivotTable): PivotGrid {
 			if (rowFn && entry.fn && rowFn !== entry.fn) return picked.map((): CellValue => null);
 			const fn = rowFn ?? entry.fn;
 			return picked.map((one) =>
-				fn
-					? aggregateValues(records, pivot.fields.indexOf(one.field), fn)
-					: pivotMeasureNumber(pivot, records, one),
+				shown(
+					fn
+						? aggregateValues(records, pivot.fields.indexOf(one.field), fn)
+						: pivotMeasureNumber(pivot, records, one),
+				),
 			);
 		});
 

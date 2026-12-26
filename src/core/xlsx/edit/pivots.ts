@@ -12,6 +12,7 @@ import type { PivotTable, PivotTableOptions, Workbook } from '../model';
 import { pivotGrid } from '../pivot/aggregate';
 import { intersectsPivot } from '../pivot/regions';
 import { pivotStyler } from './pivot-formats';
+import { pivotLooks } from './pivot-looks';
 import { pivotCaption, pivotSourceData, validatePivotFields } from '../pivot/data';
 import { pivotSourceRange } from '../pivot/source';
 import { type EditContext, sheetAt } from './context';
@@ -144,7 +145,12 @@ export function writePivot(
 	if (unshared) throw new Error(unshared);
 	const sheet = sheetAt(ctx.workbook, s);
 	const { grid, location } = plan(ctx, s, pivot, old, fromCache);
-	const next = { ...pivot, location, dirty: true };
+	const next: PivotTable = { ...pivot, location, dirty: true };
+	const looks = old && pivotLooks(sheet, old, next, grid);
+	if (looks?.hiddenLooks) next.hiddenLooks = looks.hiddenLooks;
+	else delete next.hiddenLooks;
+	if (looks?.links.length) next.conditionalFormats = looks.links;
+	else if (looks) delete next.conditionalFormats;
 	notePivotDrawn(next);
 	const charts = old
 		? chartKitFor(ctx.workbook)?.pivotChartUpdates(ctx.workbook, sheet.name, next, grid, old.name)
@@ -154,7 +160,14 @@ export function writePivot(
 		label ?? (old ? 'Refresh PivotTable' : 'Create PivotTable'),
 		'annotations',
 		[
-			{ kind: 'parts', sheet: s, parts: ['pivotTables'] },
+			{
+				kind: 'parts',
+				sheet: s,
+				parts: [
+					'pivotTables',
+					...(looks?.conditionalFormats ? ['conditionalFormats' as const] : []),
+				],
+			},
 			{ kind: 'cells', sheet: s, ranges },
 			...[...(charts?.keys() ?? [])].map((sheet) => ({
 				kind: 'parts' as const,
@@ -167,11 +180,21 @@ export function writePivot(
 			const formats = pivotStyler(ctx.workbook, next, grid, location, old);
 			const styles = new Map<string, number>();
 			forEachCellInRange(sheet, location, (cell, row, col) => {
+				if (looks?.ownsStyles && rangeContains(old!.location, { row, col })) return;
 				if (cell.styleId !== undefined) styles.set(`${row}:${col}`, cell.styleId);
 			});
+			if (looks?.ownsStyles)
+				grid.values.forEach((line, row) =>
+					line.forEach((_value, col) => {
+						const styleId = looks.style(row, col);
+						if (styleId !== undefined)
+							styles.set(`${startRow(location, row)}:${location.start.col + col}`, styleId);
+					}),
+				);
+			if (looks?.conditionalFormats) sheet.conditionalFormats = looks.conditionalFormats;
 			if (old)
 				forEachCellInRange(sheet, old.location, (cell, row, col) => {
-					if (cell.styleId !== undefined)
+					if (cell.styleId !== undefined && !looks?.ownsStyles)
 						putCell(sheet, row, col, {
 							value: null,
 							styleId: formats.release(cell.styleId, row, col),
@@ -265,11 +288,16 @@ export function deletePivotTable(ctx: EditContext, s: number, name: string): voi
 	const pivot = pivotAt(ctx, s, name);
 	const charts =
 		chartKitFor(ctx.workbook)?.detachPivotCharts(ctx.workbook, sheet.name, name) ?? new Map();
+	const rules = new Set((pivot.conditionalFormats ?? []).map(({ priority }) => priority));
 	ctx.run(
 		'Delete PivotTable',
 		'annotations',
 		[
-			{ kind: 'parts', sheet: s, parts: ['pivotTables'] },
+			{
+				kind: 'parts',
+				sheet: s,
+				parts: ['pivotTables', ...(rules.size ? ['conditionalFormats' as const] : [])],
+			},
 			{ kind: 'cells', sheet: s, ranges: [pivot.location] },
 			...[...charts.keys()].map((sheet) => ({
 				kind: 'parts' as const,
@@ -289,6 +317,12 @@ export function deletePivotTable(ctx: EditContext, s: number, name: string): voi
 				timelineOnPivot(ctx.workbook, timeline.cache, sheet.sheetId, pivot.name),
 			);
 			sheet.pivotTables = sheet.pivotTables!.filter((entry) => entry !== pivot);
+			// The rules of the report go with it; they covered nothing but its cells.
+			if (rules.size)
+				sheet.conditionalFormats = sheet.conditionalFormats.filter(
+					({ rules: own }) =>
+						!own.some((rule) => rule.pivot !== undefined && rules.has(rule.pivot)),
+				);
 			applyPivotChartUpdates(ctx.workbook, charts);
 			forEachCellInRange(sheet, pivot.location, (_cell, row, col) => deleteCell(sheet, row, col));
 		},

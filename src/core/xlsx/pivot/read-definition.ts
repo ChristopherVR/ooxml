@@ -11,6 +11,8 @@ import { pivotDateFilterFields } from './date-condition';
 import { readFieldGroups } from './group-read';
 import { numberGroupLabels } from './groups';
 import { readDateGroups } from './date-group-read';
+import { readPivotAreas } from './areas-read';
+import { readPivotCellTexts } from './cell-texts';
 import { fieldSubtotalsOf } from './subtotal-read';
 import { readItemFilters, readSlicerCacheId } from './item-filters-read';
 import { readItemNames } from './item-names-read';
@@ -252,7 +254,19 @@ export function readPivotDefinition(
 		...subtotalSettings.filter((entry) => entry.field !== row || entry.functions.length),
 		...columnSubtotals,
 	];
+	const cellTexts = readPivotCellTexts(root);
 	const pivot: PivotTable = {
+		...(cellTexts ? { cellTexts } : {}),
+		...readPivotAreas(
+			root,
+			tableFields,
+			axisNames,
+			[...shared, ...groupItems].map((items, index) => {
+				const group = fieldGroups.find((entry) => entry.field === axisNames[index]);
+				return group ? numberGroupLabels(group) : items;
+			}),
+			dataFields.length,
+		),
 		...(calculated ? { calculatedField: calculated } : {}),
 		...(formulaFields.length ? { formulaFields } : {}),
 		...(calculatedItems.length ? { calculatedItems } : {}),

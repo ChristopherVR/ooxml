@@ -5,7 +5,7 @@ const X14 = 'http://schemas.microsoft.com/office/spreadsheetml/2009/9/main';
 const LAYOUT = 'http://schemas.microsoft.com/office/spreadsheetml/2016/pivotdefaultlayout';
 const TABLE: Record<string, string> = {
 	pivotTableDefinition:
-		'name cacheId dataCaption grandTotalCaption rowHeaderCaption colHeaderCaption dataOnRows dataPosition updatedVersion minRefreshableVersion createdVersion applyNumberFormats applyBorderFormats applyFontFormats applyPatternFormats applyAlignmentFormats applyWidthHeightFormats useAutoFormatting itemPrintTitles indent compact compactData outline outlineData multipleFieldFilters rowGrandTotals colGrandTotals showHeaders showDrill chartFormat',
+		'name cacheId dataCaption grandTotalCaption rowHeaderCaption colHeaderCaption dataOnRows dataPosition missingCaption showMissing errorCaption showError updatedVersion minRefreshableVersion createdVersion applyNumberFormats applyBorderFormats applyFontFormats applyPatternFormats applyAlignmentFormats applyWidthHeightFormats useAutoFormatting itemPrintTitles indent compact compactData outline outlineData multipleFieldFilters rowGrandTotals colGrandTotals showHeaders showDrill chartFormat',
 	location: 'ref firstHeaderRow firstDataRow firstDataCol rowPageCount colPageCount',
 	pageFields: 'count',
 	pageField: 'fld item hier',
@@ -23,6 +23,9 @@ const TABLE: Record<string, string> = {
 	x: 'v',
 	dataFields: 'count',
 	dataField: 'name fld subtotal baseField baseItem showDataAs numFmtId',
+	// The areas of these are checked where they are read (areas-read.ts).
+	formats: 'count',
+	conditionalFormats: 'count',
 	chartFormats: 'count',
 	chartFormat: 'chart format series',
 	pivotArea:
@@ -247,6 +250,7 @@ function inspect(node: XmlElement, profile: Record<string, string>, cache: boole
 		)
 			throw new Error('Unsupported PivotTable field layout');
 	}
+	if (!cache && ['formats', 'conditionalFormats'].includes(node.localName!)) return;
 	if (!metadata) for (const child of elements(node)) inspect(child, profile, cache);
 }
 

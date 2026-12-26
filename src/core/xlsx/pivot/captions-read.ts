@@ -9,6 +9,7 @@ import type {
 } from '../model';
 import { att, decodeEscapes } from '../read/xml-util';
 import { pivotGrid } from './aggregate';
+import { cellTextForms } from './cell-texts';
 import { ENGLISH_PIVOT_CAPTIONS, pivotCaptions, trimmedCaptions } from './captions';
 
 const ATTRIBUTES = {
@@ -56,20 +57,24 @@ export function admitPivotOutput(
 	const inferred = inferPivotCaptions(pivot, sheet, named);
 	if (inferred) pivot.captions = inferred;
 	else delete pivot.captions;
-	const { values } = pivotGrid(pivot);
 	const { start, end } = pivot.location;
-	if (
-		values.length !== end.row - start.row + 1 ||
-		values[0]?.length !== end.col - start.col + 1 ||
-		values.some((line, r) =>
-			line.some(
-				(value, c) =>
-					JSON.stringify(getCell(sheet, start.row + r, start.col + c)?.value ?? null) !==
-					JSON.stringify(value),
-			),
+	for (const cellTexts of cellTextForms(pivot.cellTexts)) {
+		if (cellTexts) pivot.cellTexts = cellTexts;
+		const { values } = pivotGrid(pivot);
+		if (
+			values.length === end.row - start.row + 1 &&
+			values[0]?.length === end.col - start.col + 1 &&
+			values.every((line, r) =>
+				line.every(
+					(value, c) =>
+						JSON.stringify(getCell(sheet, start.row + r, start.col + c)?.value ?? null) ===
+						JSON.stringify(value),
+				),
+			)
 		)
-	)
-		throw new Error('Unsupported cached layout');
+			return;
+	}
+	throw new Error('Unsupported cached layout');
 }
 
 const MARK = '\u0001';
