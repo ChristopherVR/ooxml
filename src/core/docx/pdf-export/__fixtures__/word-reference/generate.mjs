@@ -31,9 +31,9 @@ function filler(seed) {
 	};
 }
 
-const esc = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const escapeText = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const run = (text, props = '') =>
-	`<w:r>${props && `<w:rPr>${props}</w:rPr>`}<w:t xml:space="preserve">${esc(text)}</w:t></w:r>`;
+	`<w:r>${props && `<w:rPr>${props}</w:rPr>`}<w:t xml:space="preserve">${escapeText(text)}</w:t></w:r>`;
 const para = (content, props = '') => `<w:p>${props && `<w:pPr>${props}</w:pPr>`}${content}</w:p>`;
 const field = (code) =>
 	`<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> ${code} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>`;

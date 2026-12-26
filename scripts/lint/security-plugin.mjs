@@ -1472,6 +1472,97 @@ const noRawCssUrl = {
 	},
 };
 
+/** An attribute value that is still open at the end of `text`, by its quote. */
+const openAttributeQuote = (text) => /=\s*(["'])(?:(?!\1)[^<>])*$/u.exec(text)?.[1];
+
+const QUOTE_ESCAPES = { '"': /&(?:quot|#34|#x22);/iu, "'": /&(?:apos|#0?39|#x27);/iu };
+const NAMED_TEXT_ESCAPE = /^esc(?:ape)?\w*Text$/u;
+const NAMED_ESCAPE = /^esc(?:ape(?:Xml|Html|Markup)?)?$/u;
+
+/** The function a module-level or enclosing declaration gives `name`, seen from `node`. */
+function declaredFunction(node, name) {
+	for (let scope = node.parent; scope; scope = scope.parent) {
+		if (scope.type !== 'BlockStatement' && scope.type !== 'Program') continue;
+		const init = constDeclarator(scope.body, name)?.init;
+		if (init) return FUNCTION_TYPES.has(init.type) ? init : undefined;
+		for (const statement of scope.body) {
+			const fn = statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
+			if (fn?.type === 'FunctionDeclaration' && fn.id?.name === name) return fn;
+		}
+	}
+	return undefined;
+}
+
+const noTextEscapeInAttribute = {
+	meta: {
+		type: 'problem',
+		docs: {
+			description: 'A value written into a markup attribute is escaped for its quotes as well.',
+		},
+		messages: {
+			attribute:
+				'{{name}} leaves the quote that ends this attribute alone, so the value can close it and add markup (js/incomplete-html-attribute-sanitization). Use an escape for attributes, such as escapeXmlAttribute or escapeXmlAttr.',
+			name: '{{name}} escapes markup but no quotes, so it is only safe in text. End its name in Text (escapeXmlText), so nobody writes it into an attribute, or escape the quotes too.',
+		},
+		schema: [],
+	},
+	create(context) {
+		const source = (node) => context.sourceCode.getText(node);
+		/** The calls whose result `node` is, on either side of `??`, `||`, `&&` and `?:`. */
+		const calls = (node) => {
+			const value = unwrap(node);
+			if (value?.type === 'CallExpression') return [value];
+			if (value?.type === 'LogicalExpression') return [value.left, value.right].flatMap(calls);
+			if (value?.type === 'ConditionalExpression')
+				return [value.consequent, value.alternate].flatMap(calls);
+			return [];
+		};
+		const leavesQuote = (call, quote) => {
+			if (call.callee.type !== 'Identifier') return false;
+			const { name } = call.callee;
+			const fn = declaredFunction(call, name);
+			if (!fn) return NAMED_TEXT_ESCAPE.test(name);
+			const text = source(fn);
+			return text.includes('&lt;') && !QUOTE_ESCAPES[quote].test(text);
+		};
+		const check = (node) => {
+			if (node.parent?.type === 'BinaryExpression' && node.parent.operator === '+') return;
+			let text = '';
+			for (const part of partsOf(node)) {
+				if (typeof part === 'string') {
+					text += part;
+					continue;
+				}
+				const quote = openAttributeQuote(text);
+				text += '\u0001';
+				if (!quote) continue;
+				for (const call of calls(part)) {
+					if (leavesQuote(call, quote))
+						context.report({
+							node: call,
+							messageId: 'attribute',
+							data: { name: call.callee.name },
+						});
+				}
+			}
+		};
+		const checkName = (id, fn) => {
+			if (id?.type !== 'Identifier' || !NAMED_ESCAPE.test(id.name) || /Text$/u.test(id.name))
+				return;
+			const text = source(fn);
+			if (text.includes('&lt;') && !Object.values(QUOTE_ESCAPES).some((quote) => quote.test(text)))
+				context.report({ node: id, messageId: 'name', data: { name: id.name } });
+		};
+		return {
+			TemplateLiteral: check,
+			BinaryExpression: (node) => node.operator === '+' && check(node),
+			FunctionDeclaration: (node) => checkName(node.id, node),
+			VariableDeclarator: (node) =>
+				FUNCTION_TYPES.has(node.init?.type) && checkName(node.id, node.init),
+		};
+	},
+};
+
 export default {
 	meta: { name: 'security' },
 	rules: {
@@ -1498,5 +1589,6 @@ export default {
 		'no-unguarded-dom-spec': noUnguardedDomSpec,
 		'no-unchecked-part-write': noUncheckedPartWrite,
 		'no-raw-css-url': noRawCssUrl,
+		'no-text-escape-in-attribute': noTextEscapeInAttribute,
 	},
 };

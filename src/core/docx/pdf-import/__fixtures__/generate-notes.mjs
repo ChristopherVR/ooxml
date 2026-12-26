@@ -10,9 +10,9 @@ const DATE = new Date('2026-11-24T00:00:00Z');
 const DECL = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 const WML = 'application/vnd.openxmlformats-officedocument.wordprocessingml';
 
-const esc = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const escapeText = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const run = (text, props = '') =>
-	`<w:r>${props ? `<w:rPr>${props}</w:rPr>` : ''}<w:t xml:space="preserve">${esc(text)}</w:t></w:r>`;
+	`<w:r>${props ? `<w:rPr>${props}</w:rPr>` : ''}<w:t xml:space="preserve">${escapeText(text)}</w:t></w:r>`;
 const para = (runs, props = '') => `<w:p>${props ? `<w:pPr>${props}</w:pPr>` : ''}${runs}</w:p>`;
 const heading = (level, text, bookmark) =>
 	para(
@@ -62,7 +62,7 @@ async function save(
 	);
 	add(
 		'docProps/core.xml',
-		`${DECL}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${esc(name)}</dc:title><dc:creator>Exemple</dc:creator></cp:coreProperties>`,
+		`${DECL}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${escapeText(name)}</dc:title><dc:creator>Exemple</dc:creator></cp:coreProperties>`,
 	);
 	add(
 		'word/_rels/document.xml.rels',

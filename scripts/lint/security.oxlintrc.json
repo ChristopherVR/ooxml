@@ -33,7 +33,8 @@
 		"security/no-raw-markup-attribute": "error",
 		"security/no-unchecked-pasted-json": "error",
 		"security/no-unguarded-dom-spec": "error",
-		"security/no-raw-css-url": "error"
+		"security/no-raw-css-url": "error",
+		"security/no-text-escape-in-attribute": "error"
 	},
 	"ignorePatterns": [
 		"**/dist/**",
@@ -71,7 +72,8 @@
 				"security/no-unchecked-pasted-json": "off",
 				"security/no-unguarded-dom-spec": "off",
 				"security/no-unchecked-part-write": "off",
-				"security/no-raw-css-url": "off"
+				"security/no-raw-css-url": "off",
+				"security/no-text-escape-in-attribute": "off"
 			}
 		},
 		{

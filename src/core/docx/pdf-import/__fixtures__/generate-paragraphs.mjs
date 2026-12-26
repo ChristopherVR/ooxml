@@ -10,8 +10,8 @@ const pending = [];
 const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
 const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 const SECT = (extra = '') => `<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1417" w:bottom="1417" w:left="1417" w:header="708" w:footer="708" w:gutter="0"/>${extra}</w:sectPr>`;
-const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-const run = (t, rPr = '') => `<w:r>${rPr ? `<w:rPr>${rPr}</w:rPr>` : ''}<w:t xml:space="preserve">${esc(t)}</w:t></w:r>`;
+const escapeText = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const run = (t, rPr = '') => `<w:r>${rPr ? `<w:rPr>${rPr}</w:rPr>` : ''}<w:t xml:space="preserve">${escapeText(t)}</w:t></w:r>`;
 const para = (runs, pPr = '') => `<w:p>${pPr ? `<w:pPr>${pPr}</w:pPr>` : ''}${Array.isArray(runs) ? runs.join('') : run(runs)}</w:p>`;
 function write(name, body, { font = 'Calibri', size = 22, after = 0, numbering } = {}) {
   if (only.length && !only.includes(name)) return;

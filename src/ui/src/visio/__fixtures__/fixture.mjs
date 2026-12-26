@@ -7,7 +7,7 @@ export async function createVsdxFixture(text = 'Imported from VSDX') {
 	const visio = 'http://schemas.microsoft.com/visio/2010/relationships/';
 	const ns = 'http://schemas.microsoft.com/office/visio/2012/main';
 	const relNs = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-	const escape = (value) =>
+	const escapeText = (value) =>
 		value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 	zip.file(
 		'[Content_Types].xml',
@@ -32,7 +32,7 @@ export async function createVsdxFixture(text = 'Imported from VSDX') {
 	);
 	zip.file(
 		'visio/pages/page1.xml',
-		`<PageContents xmlns="${ns}"><Shapes><Shape ID="1" NameU="Import test"><Cell N="Width" V="3"/><Cell N="Height" V="1"/><Cell N="PinX" V="4"/><Cell N="PinY" V="7"/><Cell N="FillForegnd" V="#DAEFE6"/><Section N="Geometry" IX="0"><Row T="MoveTo" IX="1"><Cell N="X" V="0"/><Cell N="Y" V="0"/></Row><Row T="LineTo" IX="2"><Cell N="X" V="3"/><Cell N="Y" V="0"/></Row><Row T="LineTo" IX="3"><Cell N="X" V="3"/><Cell N="Y" V="1"/></Row><Row T="LineTo" IX="4"><Cell N="X" V="0"/><Cell N="Y" V="1"/></Row><Row T="LineTo" IX="5"><Cell N="X" V="0"/><Cell N="Y" V="0"/></Row></Section><Text>${escape(text)}</Text></Shape></Shapes></PageContents>`,
+		`<PageContents xmlns="${ns}"><Shapes><Shape ID="1" NameU="Import test"><Cell N="Width" V="3"/><Cell N="Height" V="1"/><Cell N="PinX" V="4"/><Cell N="PinY" V="7"/><Cell N="FillForegnd" V="#DAEFE6"/><Section N="Geometry" IX="0"><Row T="MoveTo" IX="1"><Cell N="X" V="0"/><Cell N="Y" V="0"/></Row><Row T="LineTo" IX="2"><Cell N="X" V="3"/><Cell N="Y" V="0"/></Row><Row T="LineTo" IX="3"><Cell N="X" V="3"/><Cell N="Y" V="1"/></Row><Row T="LineTo" IX="4"><Cell N="X" V="0"/><Cell N="Y" V="1"/></Row><Row T="LineTo" IX="5"><Cell N="X" V="0"/><Cell N="Y" V="0"/></Row></Section><Text>${escapeText(text)}</Text></Shape></Shapes></PageContents>`,
 	);
 	return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
 }

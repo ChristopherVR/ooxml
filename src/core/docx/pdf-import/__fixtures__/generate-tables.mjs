@@ -11,9 +11,9 @@ const DATE = new Date('2026-11-24T00:00:00Z');
 const DECL = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 const WML = 'application/vnd.openxmlformats-officedocument.wordprocessingml';
 
-const esc = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const escapeText = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const run = (text, props = '') =>
-	`<w:r>${props ? `<w:rPr>${props}</w:rPr>` : ''}<w:t xml:space="preserve">${esc(text)}</w:t></w:r>`;
+	`<w:r>${props ? `<w:rPr>${props}</w:rPr>` : ''}<w:t xml:space="preserve">${escapeText(text)}</w:t></w:r>`;
 const para = (runs, props = '') => `<w:p>${props ? `<w:pPr>${props}</w:pPr>` : ''}${runs}</w:p>`;
 const plain = (text, props = '<w:spacing w:before="240" w:after="160"/>') => para(run(text), props);
 

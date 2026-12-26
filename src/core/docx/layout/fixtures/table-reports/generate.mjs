@@ -11,8 +11,9 @@ const CT = 'http://schemas.openxmlformats.org/package/2006/content-types';
 const MAIN = 'application/vnd.openxmlformats-officedocument.wordprocessingml';
 const TEXT_WIDTH = 8640;
 
-const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const run = (text) => `<w:r><w:t xml:space="preserve">${escape(text)}</w:t></w:r>`;
+const escapeText = (text) =>
+	text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const run = (text) => `<w:r><w:t xml:space="preserve">${escapeText(text)}</w:t></w:r>`;
 const paragraph = (text = '') => `<w:p>${text ? run(text) : ''}</w:p>`;
 const line = (size) => `w:val="single" w:sz="${size}" w:space="0" w:color="000000"`;
 const allBorders = (size) =>

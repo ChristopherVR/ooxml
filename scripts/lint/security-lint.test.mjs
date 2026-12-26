@@ -159,6 +159,16 @@ describe('security lint rules', () => {
 			"export const f = (x: string) => 'url(#a)' + x;",
 		],
 		[
+			'no-text-escape-in-attribute',
+			'export const f = (x: string) => `<p title="${escapeXmlText(x)}"/>`;',
+			'export const f = (x: string) => `<p title="${escapeXmlAttribute(x)}">${escapeXmlText(x)}</p>`;',
+		],
+		[
+			'no-text-escape-in-attribute',
+			"export function escapeXml(x: string) { return x.replace(/&/g, '&amp;').replace(/</g, '&lt;'); }",
+			"export function escapeXml(x: string) { return x.replace(/</g, '&lt;').replace(/\"/g, '&quot;'); }",
+		],
+		[
 			'no-super-linear-backtracking',
 			'export const f = (x: string) => /r="(\\w*?)(\\d+)"/.test(x);',
 			'export const f = (x: string) => /r="([A-Z]*)(\\d+)"/.test(x);',
@@ -249,6 +259,34 @@ describe('security lint rules', () => {
 		assert.deepEqual(findings('const f = (w: number) => `<svg width="${w}"/>`;'), []);
 		assert.deepEqual(findings('export const f = (w: number) => `<svg width="${w * 2}"/>`;'), []);
 		assert.deepEqual(findings('export const f = (w: string) => `<p>${w}</p>`;'), []);
+	});
+
+	it('no-text-escape-in-attribute looks at the open attribute and at what the escape does', () => {
+		const rule = ['no-text-escape-in-attribute'];
+		const flagged = {
+			'an attribute without its element':
+				'export const f = (x: string) => ` style="font-family: \'${escapeText(x)}\'"`;',
+			'after another value':
+				'export const f = (x: string) => `<p id="${1}" title="a ${escapeText(x)}"/>`;',
+			'joined with +': "export const f = (x: string) => '<p title=\"' + escapeText(x) + '\"/>';",
+			'a fallback': 'export const f = (x?: string) => `<p title="${x ? escapeText(x) : \'\'}"/>`;',
+			'a helper of the module, by what it does':
+				'const safe = (x: string) => x.replace(/</g, \'&lt;\'); export const f = (x: string) => `<p title="${safe(x)}"/>`;',
+			'a helper that escapes the other quote':
+				"const safe = (x: string) => x.replace(/</g, '&lt;').replace(/'/g, '&apos;'); export const f = (x: string) => `<p title=\"${safe(x)}\"/>`;",
+		};
+		for (const [name, source] of Object.entries(flagged))
+			assert.deepEqual(findings(source), rule, name);
+		const allowed = {
+			'text after an attribute':
+				'export const f = (x: string) => `<p title="a">${escapeText(x)}</p>`;',
+			'the quote it does escape':
+				"const safe = (x: string) => x.replace(/</g, '&lt;').replace(/'/g, '&apos;'); export const f = (x: string) => `<p title='${safe(x)}'/>`;",
+			'a text escape named as one':
+				"export const escapeText = (x: string) => x.replace(/</g, '&lt;');",
+		};
+		for (const [name, source] of Object.entries(allowed))
+			assert.deepEqual(findings(source), [], name);
 	});
 
 	it('no-fs-check-then-use ignores a different path, another function and a test file', () => {
