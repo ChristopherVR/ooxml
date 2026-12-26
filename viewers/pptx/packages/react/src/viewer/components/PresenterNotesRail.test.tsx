@@ -138,3 +138,53 @@ describe('the presenter notes rail', () => {
 		expect(container.textContent).toContain(translationsEn['pptx.presenter.endOfPresentation']);
 	});
 });
+
+describe('presenterNotesRail notes that are being typed', () => {
+	const noted = (id: string, notes: string) => ({ ...slide(id), notes }) as PptxSlide;
+	const onUpdateNotes = vi.fn();
+	const renderNotes = (slides: PptxSlide[], current: number): HTMLTextAreaElement => {
+		act(() => {
+			root.render(
+				<PresenterNotesRail
+					slides={slides}
+					current={current}
+					canvasSize={{ width: 960, height: 540 }}
+					templateElements={[]}
+					now={0}
+					elapsed={0}
+					onMove={() => undefined}
+					onUpdateNotes={onUpdateNotes}
+				/>,
+			);
+		});
+		return container.querySelector('textarea')!;
+	};
+	const type = (field: HTMLTextAreaElement, text: string) =>
+		act(() => {
+			Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
+				field,
+				text,
+			);
+			field.dispatchEvent(new Event('input', { bubbles: true }));
+		});
+
+	it('hold back changes of others, and stay when the slide only gets another number', () => {
+		const field = renderNotes([noted('a', 'Old')], 0);
+		expect(field.hasAttribute('data-pptx-held-text')).toBe(false);
+		type(field, 'Old and new');
+		expect(field.hasAttribute('data-pptx-held-text')).toBe(true);
+		renderNotes([noted('x', ''), noted('a', 'Old')], 1);
+		expect(field.value).toBe('Old and new');
+		act(() => void field.dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
+		expect(onUpdateNotes).toHaveBeenLastCalledWith('Old and new');
+		expect(field.hasAttribute('data-pptx-held-text')).toBe(false);
+	});
+
+	it('give way to the notes of the slide that the show goes to', () => {
+		const deck = [noted('a', 'First'), noted('b', 'Second')];
+		type(renderNotes(deck, 0), 'Typed');
+		const field = renderNotes(deck, 1);
+		expect(field.value).toBe('Second');
+		expect(field.hasAttribute('data-pptx-held-text')).toBe(false);
+	});
+});

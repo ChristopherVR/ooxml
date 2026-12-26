@@ -71,8 +71,8 @@ export function followEditor(root: () => HTMLElement | null): EditorActivity {
 				!!element.querySelector(INLINE_EDITOR_SELECTOR) ||
 				!!focused(page)?.closest('[role="menu"]') ||
 				finds(element, '[role="menu"]') ||
-				// Dialogs open next to the viewer, too.
-				finds(page.body, '[aria-modal="true"], dialog[open]')
+				// Dialogs open next to the viewer, too, and so does Presenter View with its notes.
+				finds(page.body, '[aria-modal="true"], dialog[open], [data-pptx-held-text]')
 			);
 		},
 		stop() {

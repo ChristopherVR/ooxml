@@ -61,11 +61,18 @@ export function PresenterNotesRail({
 	const notesText = slide?.notes ?? '';
 	const notesSegments = slide?.notesSegments;
 	const [notesDraft, setNotesDraft] = useState(notesText);
+	/** The draft has text that is stored only when the field is left. */
+	const [isTyping, setIsTyping] = useState(false);
 	const [fontSize, setFontSize] = useState(NOTES_FONT_SIZE_DEFAULT);
-	// `current` is not read in the callback; it's a re-sync trigger so navigating
-	// to a different slide resets the draft to that slide's notes.
+	const slideId = slide?.id;
+	// `slideId` is not read in the callback; it's a re-sync trigger so navigating
+	// to a different slide resets the draft to that slide's notes. The slide's number is none:
+	// others may add slides before it while someone types.
 	// oxlint-disable-next-line react/exhaustive-effect-dependencies -- see comment above
-	useEffect(() => setNotesDraft(notesText), [current, notesText]);
+	useEffect(() => {
+		setNotesDraft(notesText);
+		setIsTyping(false);
+	}, [slideId, notesText]);
 	const notes = useMemo(
 		() =>
 			notesSegments?.length ? (
@@ -176,8 +183,16 @@ export function PresenterNotesRail({
 						className='min-h-0 flex-1 resize-none rounded border border-border/30 bg-muted/40 px-3 py-2 leading-relaxed'
 						style={{ fontSize }}
 						value={notesDraft}
-						onChange={(event) => setNotesDraft(event.target.value)}
-						onBlur={() => onUpdateNotes(notesDraft)}
+						// A version of others waits for it (`live/editor-busy` in ooxml-ui).
+						data-pptx-held-text={isTyping || undefined}
+						onChange={(event) => {
+							setNotesDraft(event.target.value);
+							setIsTyping(true);
+						}}
+						onBlur={() => {
+							setIsTyping(false);
+							onUpdateNotes(notesDraft);
+						}}
 						aria-label={t('pptx.presenter.speakerNotes')}
 					/>
 				) : (

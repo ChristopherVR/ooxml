@@ -48,3 +48,12 @@ it('leaves a press outside the viewer alone', () => {
 	pointer('pointerdown', document.body, { buttons: 1 });
 	expect(activity.isBusy()).toBe(false);
 });
+
+it('waits for text that is stored when its field is left, also beside the viewer', () => {
+	const notes = document.body.appendChild(document.createElement('textarea'));
+	expect(activity.isBusy()).toBe(false);
+	notes.setAttribute('data-pptx-held-text', 'true');
+	expect(activity.isBusy()).toBe(true);
+	notes.remove();
+	expect(activity.isBusy()).toBe(false);
+});
