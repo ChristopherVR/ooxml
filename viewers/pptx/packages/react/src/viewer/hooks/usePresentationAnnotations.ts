@@ -135,5 +135,6 @@ export function usePresentationAnnotations(
 		allSlideAnnotations,
 		hasAnyAnnotations: state.strokes.length > 0,
 		clearAllAnnotations: ink.clearAll,
+		moveSlides: ink.moveSlides,
 	};
 }

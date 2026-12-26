@@ -1,7 +1,11 @@
 /**
  * Types for presentation annotation state.
  */
-import type { PresentationAnnotationStroke, PresentationPointerTool } from 'ooxml-ui/pptx';
+import type {
+	PresentationAnnotationStroke,
+	PresentationInkController,
+	PresentationPointerTool,
+} from 'ooxml-ui/pptx';
 
 export type PresentationTool = PresentationPointerTool;
 
@@ -62,4 +66,6 @@ export interface UsePresentationAnnotationsResult {
 	hasAnyAnnotations: boolean;
 	/** Clear all annotations across all slides. */
 	clearAllAnnotations: () => void;
+	/** The slides changed during the show: the strokes go with them. */
+	moveSlides: PresentationInkController['moveSlides'];
 }

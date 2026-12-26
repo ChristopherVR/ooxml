@@ -33,6 +33,7 @@ declare module 'react' {
 			'pptx-ui-radio': WebControlProps;
 			'pptx-ui-switch': WebControlProps;
 			'pptx-ui-slide-show-options': WebControlProps;
+			'pptx-ui-keep-slides-updated': WebControlProps;
 			'pptx-ui-compat-toasts': WebControlProps;
 			'pptx-ui-dialog-footer': WebControlProps;
 			'pptx-ui-mobile-bar': WebControlProps;

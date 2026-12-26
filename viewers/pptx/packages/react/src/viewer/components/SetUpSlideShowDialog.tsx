@@ -1,4 +1,4 @@
-import { applySlideShowSettingsPatch } from 'ooxml-ui/pptx';
+import { applySlideShowSettingsPatch, commitKeepSlidesUpdated } from 'ooxml-ui/pptx';
 import type { PptxPresentationProperties, PptxCustomShow } from 'pptx-viewer-core';
 /**
  * SetUpSlideShowDialog
@@ -54,6 +54,7 @@ export function SetUpSlideShowDialog({
 	);
 
 	const handleSave = useCallback(() => {
+		commitKeepSlidesUpdated();
 		onSave(draft);
 		onClose();
 	}, [draft, onSave, onClose]);

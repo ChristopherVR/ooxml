@@ -1,8 +1,10 @@
 import type {
+	LiveDocumentController,
 	MorphTransitionPlan,
 	PresentationPointerTool,
 	PptxPresenterSessionOptions,
 	PresentationSnapshot,
+	PresenterSessionController,
 	PresenterSessionHandoffError,
 	RunProgramNotice,
 	ShowAutoAdvanceState,
@@ -138,6 +140,8 @@ export interface UsePresentationModeInput {
 	presenterSession?: PptxPresenterSessionOptions;
 	/** The deck could not be handed to the audience window, which was closed. */
 	onPresenterSessionError?: (error: PresenterSessionHandoffError) => void;
+	/** The open presentation, for the audience window and for Keep Slides Updated. */
+	liveDocument?: LiveDocumentController;
 }
 
 export interface UsePresentationModeResult {
@@ -255,4 +259,6 @@ export interface UsePresentationModeResult {
 	setPresenterSubtitlesVisible: (visible: boolean) => void;
 	updatePresenterSnapshot: (patch: Partial<PresentationSnapshot>) => void;
 	swapPresenterDisplays: () => Promise<boolean>;
+	/** The slides are about to change: an open audience window gets them, too. */
+	audienceDeckChanged: PresenterSessionController['deckChanged'];
 }

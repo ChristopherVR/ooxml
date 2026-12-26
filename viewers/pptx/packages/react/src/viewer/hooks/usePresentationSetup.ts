@@ -1,5 +1,6 @@
 import { playDeckSound, stopDeckSound } from 'ooxml-ui/pptx';
 import type {
+	LiveDocumentController,
 	PptxPresenterSessionOptions,
 	PresenterSessionHandoffError,
 	RunProgramNotice,
@@ -15,6 +16,7 @@ import { useRef } from 'react';
 import type { ViewerMode } from '../types-core';
 import { stopAllPersistentAudio } from '../utils/media';
 import { mayLeaveSlideShow } from './presentation-mode/audience-content-store';
+import { useLiveShow } from './presentation-mode/useLiveShow';
 import type { EditorHistoryResult } from './useEditorHistory';
 import { usePresentationAnnotations } from './usePresentationAnnotations';
 import type { UsePresentationAnnotationsResult } from './usePresentationAnnotations';
@@ -98,6 +100,8 @@ export interface UsePresentationSetupInput {
 	presenterSession?: PptxPresenterSessionOptions;
 	/** The deck could not be handed to the audience window, which was closed. */
 	onPresenterSessionError?: (error: PresenterSessionHandoffError) => void;
+	/** The open presentation, for the audience window and for Keep Slides Updated. */
+	liveDocument?: LiveDocumentController;
 }
 
 // ---------------------------------------------------------------------------
@@ -153,6 +157,7 @@ export function usePresentationSetup(input: UsePresentationSetupInput): Presenta
 		onAddRunProgramNotice,
 		presenterSession,
 		onPresenterSessionError,
+		liveDocument,
 	} = input;
 
 	const actionSoundHandlerRef = useRef<PptxHandler | null>(null);
@@ -244,6 +249,15 @@ export function usePresentationSetup(input: UsePresentationSetupInput): Presenta
 		onAddRunProgramNotice,
 		presenterSession,
 		onPresenterSessionError,
+		liveDocument,
+	});
+	useLiveShow({
+		controller: liveDocument,
+		isPresenting: mode === 'present',
+		slides,
+		containerRef,
+		presentation,
+		annotations,
 	});
 
 	return {

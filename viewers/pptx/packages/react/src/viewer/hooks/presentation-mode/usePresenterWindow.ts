@@ -15,6 +15,7 @@ import {
 	presenterSessionHostDeps,
 } from 'ooxml-ui/pptx';
 import type {
+	LiveDocumentController,
 	PptxPresenterSessionOptions,
 	PresentationSnapshot,
 	PresenterSessionController,
@@ -81,6 +82,8 @@ export interface UsePresenterWindowInput {
 	snapshot: PresentationSnapshot;
 	/** The host's own audience-window hand-off; read once, when the hook mounts. */
 	presenterSession?: PptxPresenterSessionOptions;
+	/** The deck as it is open now, which the audience gets instead of `content`. */
+	liveDocument?: LiveDocumentController;
 	/** The deck could not be handed to the audience window, which was closed. */
 	onHandoffError?: (error: PresenterSessionHandoffError) => void;
 }
@@ -92,6 +95,7 @@ export interface UsePresenterWindowResult {
 	syncSlideToAudience: (slideIndex: number) => void;
 	syncStateToAudience: (snapshot: PresentationSnapshot) => void;
 	swapDisplays: () => Promise<boolean>;
+	deckChanged: PresenterSessionController['deckChanged'];
 }
 
 export function usePresenterWindow(input: UsePresenterWindowInput): UsePresenterWindowResult {
@@ -104,6 +108,7 @@ export function usePresenterWindow(input: UsePresenterWindowInput): UsePresenter
 		createPresenterSessionController({
 			...presenterSessionHostDeps(input.presenterSession),
 			getSource: () => contentRef.current,
+			...input.liveDocument?.sessionDecks(() => input.presenterSession),
 			onHandoffError: (error) => {
 				const report = onHandoffErrorRef.current;
 				if (report) report(error);
@@ -135,5 +140,6 @@ export function usePresenterWindow(input: UsePresenterWindowInput): UsePresenter
 		),
 		syncStateToAudience: session.setSnapshot,
 		swapDisplays: session.swapDisplays,
+		deckChanged: session.deckChanged,
 	};
 }

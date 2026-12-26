@@ -74,6 +74,7 @@ export function ShowOptionsFieldset({
 				/>
 				<span>{t('pptx.slideShow.showSubtitles')}</span>
 			</label>
+			<pptx-ui-keep-slides-updated />
 		</fieldset>
 	);
 }

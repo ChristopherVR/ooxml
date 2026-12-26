@@ -14,6 +14,7 @@ import type {
 	OpenDeckFields,
 	PptxLoadLimits,
 	TitleBarLiveView,
+	ViewerOptionsStore,
 } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
 import { useEffect, useRef, useState } from 'react';
@@ -25,6 +26,7 @@ import { useController } from './useController';
 import type { EditorHistoryResult } from './useEditorHistory';
 import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
 import type { UseLoadContentResult } from './useLoadContent';
+import type { UsePresentationModeResult } from './usePresentationMode';
 import type { UseReadOnlyRecommendationStateResult } from './useReadOnlyRecommendationState';
 import type { ViewerState } from './useViewerState';
 
@@ -90,6 +92,12 @@ export interface UseLiveDocumentInput {
 	/** The document is stored as it is now. */
 	saved: () => void;
 	isBusy: () => boolean;
+	options: ViewerOptionsStore;
+	/** The slide a running show is at. */
+	presentation: Pick<
+		UsePresentationModeResult,
+		'presentationSlideIndex' | 'setPresentationSlideIndex'
+	>;
 	limits: PptxLoadLimits | undefined;
 	documents: CloudDocumentController;
 	readOnly: Pick<UseReadOnlyRecommendationStateResult, 'modifyVerifier' | 'setModifyVerifier'>;
@@ -135,8 +143,14 @@ function openFields({
 	};
 }
 
-function installFields(state: ViewerState, update: LiveDeckUpdate): void {
+function installFields(
+	{ state, presentation }: UseLiveDocumentInput,
+	update: LiveDeckUpdate,
+): void {
 	const { fields } = update;
+	presentation.setPresentationSlideIndex(
+		update.slideAt(state.slidesRef.current, presentation.presentationSlideIndex, fields.slides),
+	);
 	const active = update.slideAt(state.slidesRef.current, state.activeSlideIndex, fields.slides);
 	if (active !== state.activeSlideIndex) {
 		// The same slide at another place: what is selected on it stays selected.
@@ -212,7 +226,7 @@ export function useLiveDocument(input: UseLiveDocumentInput): TitleBarLiveView |
 							},
 						},
 						() => {
-							installFields(state, update);
+							installFields(input, update);
 							input.readOnly.setModifyVerifier(fields.modifyVerifier);
 						},
 					),
@@ -223,6 +237,7 @@ export function useLiveDocument(input: UseLiveDocumentInput): TitleBarLiveView |
 			markDirty: () => flushSync(() => state.setIsDirty(true)),
 			saved: () => flushSync(input.saved),
 			isBusy: input.isBusy,
+			options: () => input.options,
 			serialize: async () => {
 				const bytes = await input.serialize();
 				if (!bytes) throw new Error('No presentation is loaded.');

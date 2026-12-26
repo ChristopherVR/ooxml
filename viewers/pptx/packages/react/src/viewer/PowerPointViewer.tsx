@@ -1111,6 +1111,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 				onSetActiveCustomShowId: state.setActiveCustomShowId,
 				onAddRunProgramNotice: runProgramNoticesState.addNotice,
 				presenterSession,
+				liveDocument,
 				onPresenterSessionError: () => onError?.(t('pptx.presenter.audienceHandoffFailed')),
 			});
 
@@ -1642,7 +1643,10 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 					});
 				}
 			},
-			isBusy: () => mode === 'present' || Boolean(state.cropSessionRef.current) || hasHeldEdit(),
+			isBusy: () =>
+				presentation.rehearsing || Boolean(state.cropSessionRef.current) || hasHeldEdit(),
+			options: optionsStore,
+			presentation,
 			limits,
 			documents: cloudDocument,
 			readOnly: readOnlyRec,

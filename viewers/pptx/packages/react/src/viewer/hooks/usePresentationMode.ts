@@ -69,6 +69,7 @@ export function usePresentationMode(input: UsePresentationModeInput): UsePresent
 		onAddRunProgramNotice,
 		presenterSession,
 		onPresenterSessionError,
+		liveDocument,
 	} = input;
 
 	// -----------------------------------------------------------------------
@@ -303,12 +304,14 @@ export function usePresentationMode(input: UsePresentationModeInput): UsePresent
 		syncSlideToAudience,
 		syncStateToAudience,
 		swapDisplays,
+		deckChanged,
 	} = usePresenterWindow({
 		currentSlideIndex: presentationSlideIndex,
 		isPresenterMode: presenterMode,
 		content,
 		snapshot: presenterConsole.snapshot,
 		presenterSession,
+		liveDocument,
 		onHandoffError: onPresenterSessionError,
 	});
 
@@ -326,6 +329,7 @@ export function usePresentationMode(input: UsePresentationModeInput): UsePresent
 		// show the black end-of-slide-show screen rather than the editor.
 		onPresenterEnded: () => setEndOfShowVisible(true),
 		presenterSession,
+		liveDocument,
 	});
 
 	// -----------------------------------------------------------------------
@@ -706,6 +710,7 @@ export function usePresentationMode(input: UsePresentationModeInput): UsePresent
 		syncSlideToAudience,
 		syncStateToAudience,
 		swapPresenterDisplays: swapDisplays,
+		audienceDeckChanged: deckChanged,
 		presenterSnapshot: presenterConsole.snapshot,
 		setPresenterBlackout: presenterConsole.setBlackout,
 		togglePresenterTimer: presenterConsole.toggleTimer,

@@ -4,7 +4,11 @@
  * fullscreen presentation mode, syncing slides via BroadcastChannel.
  */
 import { createPresenterSessionController, presenterSessionHostDeps } from 'ooxml-ui/pptx';
-import type { PptxPresenterSessionOptions, PresentationSnapshot } from 'ooxml-ui/pptx';
+import type {
+	LiveDocumentController,
+	PptxPresenterSessionOptions,
+	PresentationSnapshot,
+} from 'ooxml-ui/pptx';
 import { useEffect, useRef } from 'react';
 
 import type { ViewerMode } from '../../types-core';
@@ -25,6 +29,8 @@ export interface UseAudienceModeInput {
 	onPresenterEnded?: () => void;
 	/** The host's own snapshot transport (`presenterSession.channel`); read once, on mount. */
 	presenterSession?: PptxPresenterSessionOptions;
+	/** Follows a presenter whose deck changes; read once, on mount. */
+	liveDocument?: LiveDocumentController;
 }
 
 /**
@@ -79,6 +85,7 @@ export function useAudienceMode(input: UseAudienceModeInput): void {
 	// render, and a presenter message that landed in that gap was dropped.
 	const handlersRef = useRef({ onSetActiveSlideIndex, onSnapshot, onPresenterEnded });
 	const presenterSessionRef = useRef(input.presenterSession);
+	const liveDocumentRef = useRef(input.liveDocument);
 	handlersRef.current = { onSetActiveSlideIndex, onSnapshot, onPresenterEnded };
 
 	// The audience half of the shared presenter session controller: adopt each
@@ -90,6 +97,7 @@ export function useAudienceMode(input: UseAudienceModeInput): void {
 		}
 		const session = createPresenterSessionController({
 			...presenterSessionHostDeps(presenterSessionRef.current),
+			...liveDocumentRef.current?.sessionDecks(() => presenterSessionRef.current),
 			onAudienceSnapshot: (snapshot) => handlersRef.current.onSnapshot?.(snapshot),
 			onAudienceSlide: (index) => handlersRef.current.onSetActiveSlideIndex(index),
 			// Never fall back to edit mode: a tab the browser refuses to close
