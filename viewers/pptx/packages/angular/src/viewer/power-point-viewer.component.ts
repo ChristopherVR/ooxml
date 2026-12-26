@@ -172,6 +172,7 @@ import { CommentsPanelComponent } from './comments-panel.component';
 import { CompatToastsComponent } from './compat-toasts.component';
 import { controllerSignal } from './controller-signal';
 import { CustomShowsComponent } from './custom-shows.component';
+import { DesignerService } from './designer.service';
 import { EditorChromeStyleDirective } from './editor-chrome-style.directive';
 import { EditorContextMenuComponent } from './editor-context-menu.component';
 import { newChartElement, newShapeElement, newTableElement } from './editor-insert';
@@ -3025,6 +3026,14 @@ export class PowerPointViewerComponent
 				!this.showSorter() &&
 				!this.showReadingView(),
 			author: () => this.chosenAuthorName(),
+		});
+		inject(DesignerService).bind({
+			root: () => this.viewerRoot()?.nativeElement ?? null,
+			activeSlide: () => this.activeSlideIndex(),
+			canEdit: () =>
+				this.canEdit() && !this.presentationMode.presenting() && !this.showMasterView(),
+			options: () => this.customizationService.resolved().designer,
+			locale: () => this.displayLanguage() ?? undefined,
 		});
 		inject(ElementRenderErrors, { self: true }).reporter = () => this.onElementRenderError();
 		this.regions.attach(() => ({

@@ -16,6 +16,7 @@ import {
 import type { RibbonControlId } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
 
+import { DesignerService } from './designer.service';
 import { RibbonGalleryComponent } from './ribbon-gallery.component';
 import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 
@@ -62,6 +63,7 @@ import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 	`,
 })
 export class RibbonDesignSectionComponent {
+	private readonly designer = inject(DesignerService, { optional: true });
 	private readonly inspectorPanel = inject(ViewerInspectorPanelService, { optional: true });
 	readonly groups = DESIGN_RIBBON_GROUPS;
 	readonly commands = DESIGN_RIBBON_COMMANDS;
@@ -88,6 +90,7 @@ export class RibbonDesignSectionComponent {
 		return designCommandState(id, {
 			editable: this.canEdit(),
 			galleryOpen: this.themeGalleryOpen(),
+			designerOpen: this.designer?.isOpen(),
 		});
 	}
 	protected request(id: RibbonControlId): void {
@@ -102,6 +105,8 @@ export class RibbonDesignSectionComponent {
 			this.openSlideSize.emit();
 		} else if (id === 'design.customize.formatBackground') {
 			this.toggleInspector.emit();
+		} else if (id === 'design.designer.designIdeas') {
+			this.designer?.toggle();
 		}
 	}
 }

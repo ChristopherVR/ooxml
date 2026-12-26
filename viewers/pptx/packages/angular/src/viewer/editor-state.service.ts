@@ -562,6 +562,18 @@ export class EditorStateService {
 		this.selectedIds.set(elements.map((element) => element.id));
 	}
 
+	/** Put `elements` on the slide in place of its own ones, as one undo step. */
+	replaceSlideElements(slideId: string, elements: readonly PptxElement[]): void {
+		const index = this.slides().findIndex((slide) => slide.id === slideId);
+		const isDone = this.commit(this.t('pptx.undoAction.edit'), index, (all) => [
+			...all.filter((element) => isTemplateElement(element)),
+			...elements,
+		]);
+		if (isDone) {
+			this.selectedIds.set([]);
+		}
+	}
+
 	deleteSelected(slideIndex: number): void {
 		const ids = this.selectedIds();
 		if (ids.length === 0) {

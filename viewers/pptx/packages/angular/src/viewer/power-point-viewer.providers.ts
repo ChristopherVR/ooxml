@@ -31,6 +31,7 @@ import { CollaborationService } from './collaboration.service';
 import { CommentReadStateService } from './comment-read-state.service';
 import { CommentsPanelStateService } from './comments-panel-state.service';
 import { CustomFontsService } from './custom-fonts.service';
+import { DesignerService } from './designer.service';
 import { EditorStateService } from './editor-state.service';
 import { EmbeddedFontsService } from './embedded-fonts.service';
 import { ExportService } from './export.service';
@@ -96,6 +97,7 @@ export const POWER_POINT_VIEWER_PROVIDERS = [
 	ExportService,
 	EditorStateService,
 	LiveDocumentService,
+	DesignerService,
 	ChartPartSelectionService,
 	ChartFormatPaneService,
 	TableSelectionService,
