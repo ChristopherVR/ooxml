@@ -2,6 +2,7 @@ import {
 	getGroupChildParentFill,
 	isCrossSlideAudio,
 	mediaControlBarEnabled,
+	mediaFrameStyle,
 	mediaTransportVisible,
 	oleActionsVisible,
 } from 'ooxml-ui/pptx';
@@ -179,7 +180,8 @@ export function renderBody(options: RenderBodyOptions): React.ReactNode {
 		);
 	}
 	if (el.type === 'media') {
-		return renderMediaElement(el, media, {
+		const frame = mediaFrameStyle(el, isPresentationPassive === true && Boolean(el.fullScreen));
+		const body = renderMediaElement(el, media, {
 			// Present mode autoplays every media element on the active slide,
 			// not only ones persisted with their own `autoPlay` flag (matching
 			// the other four bindings' unconditional `presenting`-gated
@@ -210,6 +212,14 @@ export function renderBody(options: RenderBodyOptions): React.ReactNode {
 				? { controlBar: { selected: isSel === true, presenting: isPresentationPassive === true } }
 				: {}),
 		});
+		return frame ? (
+			<>
+				{body}
+				<div aria-hidden style={frame} />
+			</>
+		) : (
+			body
+		);
 	}
 	if (doInk && isInkElement(el)) {
 		return renderInk(el, {

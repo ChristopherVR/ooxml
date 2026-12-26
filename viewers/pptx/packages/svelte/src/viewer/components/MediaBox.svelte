@@ -37,6 +37,7 @@
 		mediaFallbackIcon,
 		mediaFallbackLabelKey,
 		mediaFallbackVisual,
+		mediaFrameStyle,
 		mediaPlaybackAttributes,
 		mediaSurfaceOf,
 		mediaTransportVisible,
@@ -95,6 +96,7 @@
 	});
 	const fullscreenActive = $derived(isMediaFullscreenActive(fullscreenInput));
 	const artworkClipPath = $derived(mediaArtworkClipPath(element, fullscreenActive));
+	const frameStyle = $derived(mediaFrameStyle(element, fullscreenActive));
 	const showFullscreenStop = $derived(shouldShowMediaFullscreenStopButton(fullscreenInput));
 
 	const containerStyle = $derived(
@@ -358,7 +360,7 @@
 		     wave item 10). Inline pointer-events: the root's own may be forced
 		     to none while non-interactive, and a descendant can always
 		     re-enable itself regardless of the ancestor's computed value. -->
-		{/if}{#if showFullscreenStop}
+		{/if}{#if frameStyle}<div aria-hidden="true" style={styleToString(frameStyle)}></div>{/if}{#if showFullscreenStop}
 			<button
 				type="button"
 				class="pptx-svelte-media-fullscreen-stop"

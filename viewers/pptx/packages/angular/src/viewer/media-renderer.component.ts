@@ -21,6 +21,7 @@ import {
 	getOnlineVideoEmbed,
 	isMediaFullscreenActive,
 	mediaArtworkClipPath,
+	mediaFrameStyle,
 	mediaFallbackIcon,
 	mediaFallbackLabelKey,
 	mediaTransportVisible,
@@ -222,6 +223,9 @@ import type { ResolvedCaptionTrack } from './media-renderer-helpers';
 					}
 					<span>{{ fallbackLabel() }}</span>
 				</div>
+			}
+			@if (frameStyle(); as frame) {
+				<div aria-hidden="true" [ngStyle]="frame"></div>
 			}
 		</div>
 	`,
@@ -561,6 +565,8 @@ export class MediaRendererComponent {
 		const key = mediaFallbackLabelKey(this.fallback(), this.mediaKind());
 		return key === undefined ? '' : (this.translate.instant(key) as string);
 	});
+
+	readonly frameStyle = computed(() => mediaFrameStyle(this.element(), this.fullscreenActive()));
 
 	readonly containerStyle = computed<StyleMap>(() => {
 		const base = getContainerStyle(this.element(), this.zIndex());

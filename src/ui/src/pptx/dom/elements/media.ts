@@ -11,6 +11,7 @@ import {
 	mediaElementSrc,
 	mediaFallbackLabelKey,
 	mediaFallbackVisual,
+	mediaFrameStyle,
 	mediaPlaybackAttributes,
 	mediaSurfaceOf,
 	mediaTransportVisible,
@@ -137,6 +138,10 @@ export const renderMediaElement: ElementRenderer = (element, zIndex, context) =>
 	// iframe embed instead; a normal linked/embedded media file keeps using
 	// the native `<video>` below.
 	const onlineVideoEmbedUrl = getOnlineVideoEmbed(element)?.embedUrl;
+	const frameStyle = mediaFrameStyle(element);
+	const appendFrame = (): void => {
+		if (frameStyle) el.appendChild(createEl(doc, 'div', 'pptxv-media-frame', frameStyle));
+	};
 	if (onlineVideoEmbedUrl && element.mediaType === 'video') {
 		const iframe = createEl(doc, 'iframe', 'pptxv-media-video pptxv-media-iframe', {
 			clipPath,
@@ -151,6 +156,7 @@ export const renderMediaElement: ElementRenderer = (element, zIndex, context) =>
 		iframe.sandbox.value = ONLINE_VIDEO_IFRAME_SANDBOX;
 		iframe.allowFullscreen = true;
 		el.appendChild(iframe);
+		appendFrame();
 		return el;
 	}
 
@@ -173,6 +179,7 @@ export const renderMediaElement: ElementRenderer = (element, zIndex, context) =>
 			video.setAttribute('poster', posterSrc);
 		}
 		el.appendChild(video);
+		appendFrame();
 		applyMediaPresentingState(video, context.presenting, element);
 		attachAuthoringBar(el, video);
 		wireMediaFullscreenOverlay(doc, el, video, element, context, baseStyle);
@@ -224,6 +231,7 @@ export const renderMediaElement: ElementRenderer = (element, zIndex, context) =>
 		img.alt = '';
 		img.setAttribute('draggable', 'false');
 		el.appendChild(img);
+		appendFrame();
 		if (fallback.badge !== 'none') {
 			const badge = createEl(doc, 'div', 'pptxv-media-badge');
 			if (fallback.badge === 'missing') {

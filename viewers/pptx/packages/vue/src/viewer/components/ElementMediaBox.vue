@@ -17,6 +17,7 @@ import {
 	mediaFallbackIcon,
 	mediaFallbackLabelKey,
 	mediaFallbackVisual,
+	mediaFrameStyle,
 	mediaPlaybackAttributes,
 	mediaSurfaceOf,
 	mediaTransportVisible,
@@ -169,6 +170,10 @@ const fullscreen = useMediaFullscreen(
 );
 const artworkClipPath = computed(() =>
 	mediaArtworkClipPath(props.element, fullscreen.active.value),
+);
+
+const frameStyle = computed(
+	() => mediaFrameStyle(props.element, fullscreen.active.value) as CSSProperties | undefined,
 );
 
 const containerStyle = computed<CSSProperties>(() => ({
@@ -436,6 +441,7 @@ const hitTargetStyle = useElementHitTargetStyle(
 			</svg>
 			<span v-if="fallbackLabelKey">{{ t(fallbackLabelKey) }}</span>
 		</div>
+		<div v-if="frameStyle" aria-hidden="true" :style="frameStyle" />
 		<!-- Stop/close affordance for the fullScrn full-slide overlay (issue wave
 		     item 10). Inline pointer-events: the root's own may be forced to
 		     none while non-interactive, and a descendant can always re-enable
