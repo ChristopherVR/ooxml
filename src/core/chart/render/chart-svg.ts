@@ -10,6 +10,7 @@ import { CHART_INSET_PX, esc, n, text, type Rect } from './chart-svg-util';
 import type { ChartViewModel } from './chart-view';
 import { chartAreaRect, chartTextAttributes, chartGradientPaint } from './chart-svg-appearance';
 import { chartLegendSvg } from './chart-svg-legend';
+import { chartTitleBox } from './chart-svg-title-box';
 import { chartRichTitleSvg } from './chart-svg-title-text';
 import { chartAxisTitlesSvg } from './chart-svg-axis-titles';
 import {
@@ -33,6 +34,32 @@ import {
 	type ChartSvgOptions,
 } from './chart-svg-text-metrics';
 export type { ChartSvgOptions } from './chart-svg-text-metrics';
+
+/** A chart title whose text body turns or stacks it; the level title keeps its own layout. */
+function turnedChartTitle(
+	model: ChartViewModel,
+	width: number,
+	height: number,
+	options: ChartSvgOptions,
+): { markup: string; height: number } | undefined {
+	if (!model.titleOrientation) return undefined;
+	const box = chartTitleBox({
+		title: model,
+		part: 'title',
+		side: 't',
+		area: { x: 0, y: 0, w: width, h: height },
+		frame: { width, height },
+		options,
+		orientation: model.titleOrientation,
+		layout: model.titleLayout,
+	});
+	return (
+		box && {
+			markup: `<g data-chart-title-turned="true" transform="${box.transform}">${box.markup}</g>`,
+			height: box.band,
+		}
+	);
+}
 
 /**
  * A standalone SVG document for a chart view model: title, legend, axes and series. Every piece
@@ -73,7 +100,8 @@ export function renderChartSvg(
 		w: w - 2 * CHART_INSET_PX,
 		h: h - 2 * CHART_INSET_PX,
 	};
-	const richTitle = chartRichTitleSvg(model, w, options, h);
+	const richTitle =
+		turnedChartTitle(model, w, h, options) ?? chartRichTitleSvg(model, w, options, h);
 	if (richTitle) {
 		if (options.calcPrint || model.titleLayout || model.titleOverlay)
 			foregroundTitle = richTitle.markup;

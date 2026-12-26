@@ -136,6 +136,7 @@ export function chartObjectFromSpace(
 	if (summary.barGapWidth !== undefined) object.barGapWidth = summary.barGapWidth;
 	if (summary.barOverlap !== undefined) object.barOverlap = summary.barOverlap;
 	if (summary.title !== undefined) object.title = summary.title;
+	if (summary.titleOrientation) object.titleOrientation = summary.titleOrientation;
 	if (summary.legendPosition) object.legendPosition = summary.legendPosition;
 	if (summary.extraGroups) object.extraGroups = summary.extraGroups;
 	const levels = space.pivotSource && pivotLevels(space);

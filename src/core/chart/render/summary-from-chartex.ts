@@ -7,6 +7,7 @@ import type { DrawingColor } from '../../drawingml/types';
 import { parseXml, type XmlElement } from '../../xml/index';
 import type { ChartExData, ChartExDimension, ChartExSeries, ChartExSpace } from '../ex/model';
 import { isChartExRoot, parseChartExSpace } from '../ex/parse';
+import { chartTitleOrientation } from '../text-orientation';
 import { histogramBinsLimited } from '../histogram-binning';
 import { CHART_POINTS_LIMITED, chartDensePoints, type ChartPointBudget } from '../point-limit';
 import type { ChartSummary, ChartSummarySeries, HistogramSummaryOptions } from './summary';
@@ -226,6 +227,7 @@ export function chartExSummaryFromModel(space: ChartExSpace): ChartExSummary {
 						? { minorUnit: scaling.minorUnit }
 						: {}),
 					...(axis.spPr ? { spPr: axis.spPr } : {}),
+					...(axis.txPr ? { txPr: axis.txPr } : {}),
 					...(axis.numberFormat ? { numberFormat: axis.numberFormat } : {}),
 					...(axis.tickLabels ? {} : { tickLabelPosition: 'none' }),
 				},
@@ -240,6 +242,8 @@ export function chartExSummaryFromModel(space: ChartExSpace): ChartExSummary {
 	summary.formatting = chartExFormatting(space);
 	const title = titleOf(space);
 	if (title) summary.title = title;
+	const orientation = chartTitleOrientation(space.title);
+	if (orientation) summary.titleOrientation = orientation;
 	const position = legend?.position;
 	if (position && LEGEND_POSITIONS.includes(position))
 		summary.legendPosition = position as NonNullable<ChartSummary['legendPosition']>;

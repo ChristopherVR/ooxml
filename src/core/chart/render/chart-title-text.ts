@@ -2,6 +2,7 @@ import type { DrawingTextParagraph, DrawingTextRun } from '../../drawingml/types
 import type { ChartTitle } from '../model-series';
 import type { ChartStyleEntry } from '../style-definition';
 import type { ChartSummary, ChartThemePalette } from './summary';
+import { chartTitleOrientation } from '../text-orientation';
 import { chartAppearance, type ChartAppearanceEntry } from './chart-appearance';
 
 export interface ChartTitleText {
@@ -96,8 +97,10 @@ export function chartAxisTitleText(
 	};
 	const appearance = chartAppearance(source, theme)?.axisTitle;
 	const rich = chartTitleText(source, theme, 'axisTitle', title.text);
+	const orientation = chartTitleOrientation(title);
 	return {
 		title: title.text,
+		...(orientation ? { orientation } : {}),
 		...(rich ? { titleText: rich } : {}),
 		...(appearance ? { appearance: { axisTitle: appearance } } : {}),
 	};

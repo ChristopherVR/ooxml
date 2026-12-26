@@ -1,5 +1,6 @@
 import { calendarTicks, excelSerialToDate } from '../date-axis';
 import { formatDate } from '../date-format';
+import type { ChartAxis } from '../model';
 import type { ChartViewModel } from './chart-view';
 import type { Rect } from './chart-svg-util';
 import { text } from './chart-svg-util';
@@ -7,6 +8,7 @@ import { chartTextAttributes } from './chart-svg-appearance';
 import { strokeAttributes } from './chart-svg-analysis';
 import { chartFontMetrics, chartTextWidth, type ChartSvgOptions } from './chart-svg-text-metrics';
 import { chartPointsToPixels } from './chart-appearance';
+import { TURNED_LABEL_GAP, type TurnedTickLabels } from './chart-svg-tick-labels';
 
 interface DateAxisValueLabels {
 	width: number;
@@ -14,15 +16,15 @@ interface DateAxisValueLabels {
 	lineHeight: number;
 }
 
-/** A date axis keeps source indices while ordering its marks on a continuous calendar scale. */
-export function chartDateAxis(
-	model: ChartViewModel,
-	auto: Rect,
-	out: string[],
-	labelBounds?: Rect,
-	options: ChartSvgOptions = {},
-	valueLabels?: DateAxisValueLabels,
-) {
+const unitOf = (unit: string | undefined): 'days' | 'months' | 'years' =>
+	unit === 'months' || unit === 'years' ? unit : 'days';
+
+/** Whether the labels of a date axis stand over the plot. */
+export const dateLabelsAbove = (axis: ChartAxis): boolean =>
+	axis.tickLabelPosition === 'high' || (axis.tickLabelPosition !== 'low' && axis.position === 't');
+
+/** The calendar scale of a date axis: its points in order, its major ticks and their labels. */
+export function chartDateScale(model: ChartViewModel, options: ChartSvgOptions = {}) {
 	const axis = model.axes?.category?.source;
 	const values = model.dateCategories;
 	if (axis?.kind !== 'date' || !values?.length) return undefined;
@@ -36,8 +38,6 @@ export function chartDateAxis(
 	const max = axis.scaling.max ?? points.at(-1)!.value;
 	if (!Number.isFinite(min) || !Number.isFinite(max) || max < min) return undefined;
 	const visible = points.filter((p) => p.value >= min && p.value <= max);
-	const unitOf = (unit: string | undefined): 'days' | 'months' | 'years' =>
-		unit === 'months' || unit === 'years' ? unit : 'days';
 	const unit = unitOf(axis.majorTimeUnit ?? axis.baseTimeUnit);
 	const ticks = calendarTicks(
 		min,
@@ -46,8 +46,6 @@ export function chartDateAxis(
 		unit,
 		Math.max(1, axis.majorUnit ?? 1),
 	);
-	const attrs = chartTextAttributes(model, 'categoryAxis')!;
-	const size = attrs.size ?? 10;
 	const source = axis.numberFormat?.sourceLinked ? axis.dateAxisSourceFormat : undefined;
 	const formatCode =
 		source?.code ??
@@ -61,6 +59,24 @@ export function chartDateAxis(
 			? undefined
 			: formatDate(excelSerialToDate(serial, model.date1904), unit, formatCode),
 	);
+	return { axis, values, min, max, visible, unit, ticks, labels };
+}
+
+/** A date axis keeps source indices while ordering its marks on a continuous calendar scale. */
+export function chartDateAxis(
+	model: ChartViewModel,
+	auto: Rect,
+	out: string[],
+	labelBounds?: Rect,
+	options: ChartSvgOptions = {},
+	valueLabels?: DateAxisValueLabels,
+	scale = chartDateScale(model, options),
+	turned?: TurnedTickLabels,
+) {
+	if (!scale) return undefined;
+	const { axis, values, min, max, visible, unit, ticks, labels } = scale;
+	const attrs = chartTextAttributes(model, 'categoryAxis')!;
+	const size = attrs.size ?? 10;
 	let plot = auto;
 	let wordLabelBaseline: number | undefined;
 	let wordValueLabelGap: number | undefined;
@@ -68,7 +84,7 @@ export function chartDateAxis(
 		// A date scale centres its end labels on the plot edges. Reserve enough room for each
 		// label before placing the grid, ticks and series on the same shortened scale.
 		let halfLabel = 0;
-		for (const label of labels)
+		for (const label of turned ? [] : labels)
 			if (label) halfLabel = Math.max(halfLabel, chartTextWidth(label, attrs, options) / 2);
 		if (options.wordAxisTitleLayout && axis.position === 'b' && !model.secondaryAxis) {
 			// Word's automatic plot adds 5 pt to the 6 pt frame inset for long end labels.
@@ -87,7 +103,9 @@ export function chartDateAxis(
 			// Native chart PDFs keep the baseline near the frame bottom as the label band grows
 			// upward with the date's line height and the gap above the label.
 			const reserve = labels.some(Boolean)
-				? labelInset + naturalHeight + descent + (11 / 30) * size
+				? turned
+					? labelInset + turned.depth + (11 / 30) * size
+					: labelInset + naturalHeight + descent + (11 / 30) * size
 				: padding;
 			const left = labelBounds.x + Math.max(leftInset, padding + halfLabel);
 			const right = labelBounds.x + labelBounds.w - padding - halfLabel;
@@ -134,16 +152,27 @@ export function chartDateAxis(
 				`<line x1="${position(serial)}" y1="${y + start}" x2="${position(serial)}" y2="${y + end}" ${strokeAttributes(stroke)} data-chart-part="dateTick"/>`,
 			);
 	};
+	let lastTurned = -Infinity;
 	ticks.forEach((serial, index) => {
 		if (index % Math.max(1, axis.tickMarkSkip ?? 1) === 0) mark(serial, axis.majorTickMark, 4);
 		const label = labels[index];
 		if (label === undefined) return;
+		if (turned) {
+			const start = model.horizontal
+				? plot.x - TURNED_LABEL_GAP
+				: dateLabelsAbove(axis)
+					? plot.y - TURNED_LABEL_GAP
+					: plot.y + plot.h + TURNED_LABEL_GAP;
+			const at = position(serial);
+			if (Math.abs(at - lastTurned) < turned.pitch) return;
+			lastTurned = at;
+			out.push(turned.draw(at, start, label));
+			return;
+		}
 		if (model.horizontal)
 			out.push(text(plot.x - 4, position(serial) + size * 0.3, label, { ...attrs, anchor: 'end' }));
 		else {
-			const above =
-				axis.tickLabelPosition === 'high' ||
-				(axis.tickLabelPosition !== 'low' && axis.position === 't');
+			const above = dateLabelsAbove(axis);
 			const baseline =
 				axis.tickLabelPosition === 'high'
 					? plot.y

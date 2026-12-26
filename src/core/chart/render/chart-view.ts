@@ -122,6 +122,8 @@ export interface ChartViewModel {
 	titleLayout?: ChartManualLayout;
 	titleOverlay?: boolean;
 	titleText?: ChartTitleText;
+	/** The chart title's authored turn; absent for a level title. */
+	titleOrientation?: import('../text-orientation').ChartTextOrientation;
 	barGapWidth?: number;
 	barOverlap?: number;
 	/** Native defaults and direct element formatting, resolved against the workbook theme. */
@@ -313,6 +315,8 @@ export function chartSummaryView<S extends ChartSummarySeries>(
 	const legendFormatting = chart.formatting?.entries.legend;
 	if (legendFormatting?.layout) model.legendLayout = legendFormatting.layout;
 	if (legendFormatting?.overlay !== undefined) model.legendOverlay = legendFormatting.overlay;
+	const turn = chart.titleOrientation;
+	if (turn?.angle || turn?.stacked) model.titleOrientation = turn;
 	const titleText = chartTitleText(chart, theme);
 	if (titleText) model.titleText = titleText;
 	const appearance = chartAppearance(chart, theme, (fill) => ctx.picture(fill));

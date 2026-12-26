@@ -6,7 +6,13 @@ import {
 	drawnCategoryLevels,
 } from './chart-svg-category-levels';
 import { chartTableMetrics } from './chart-svg-data-table';
-import { chartDateAxis } from './chart-svg-date-axis';
+import { chartDateAxis, chartDateScale, dateLabelsAbove } from './chart-svg-date-axis';
+import {
+	TURNED_LABEL_GAP,
+	TURNED_LABEL_SHARE,
+	turnedTickLabels,
+	turnedTickLabelsSvg,
+} from './chart-svg-tick-labels';
 import { chartLineSvg } from './chart-svg-line';
 import { chartPlotRect, wordColumnPlot } from './chart-svg-plot-layout';
 import { hasManualLayoutFields, type ChartFrameSize } from '../manual-layout';
@@ -100,7 +106,39 @@ export function cartesianAxes(
 		options,
 	);
 	const levelRows = levels ? (levels.length - 1) * categoryLevelRow(categorySize) : 0;
-	const labelW = valueLabels ? Math.max(...labels.map((l) => textWidth(l, valueSize)), 8) + 6 : 4;
+	const turnLabels = !options?.calcPrint && !options?.powerpointPrint;
+	const highValueLabels =
+		!options?.calcPrint && valueLabelsAtCategoryHighEnd(model.axes, model.horizontal);
+	const turnedValue =
+		turnLabels && valueLabels
+			? turnedTickLabels(
+					model.axes?.value,
+					labels,
+					model.horizontal ? (highValueLabels ? 't' : 'b') : highValueLabels ? 'r' : 'l',
+					(model.horizontal ? area.h : area.w) * TURNED_LABEL_SHARE,
+					valueAttrs,
+					options,
+					size?.width,
+				)
+			: undefined;
+	const dateScale = chartDateScale(model, options);
+	const turnedCategory =
+		turnLabels && categoryLabels
+			? turnedTickLabels(
+					model.axes?.category,
+					dateScale?.labels.map((label) => label ?? '') ?? levels?.[0] ?? model.categories,
+					model.horizontal ? 'l' : dateScale && dateLabelsAbove(dateScale.axis) ? 't' : 'b',
+					(model.horizontal ? area.w : area.h) * TURNED_LABEL_SHARE,
+					categoryAttrs,
+					options,
+					size?.width,
+				)
+			: undefined;
+	const labelW = turnedValue
+		? turnedValue.depth + 6
+		: valueLabels
+			? Math.max(...labels.map((l) => textWidth(l, valueSize)), 8) + 6
+			: 4;
 	const horizontal = model.horizontal;
 	const waterfall = options?.calcPrint && model.type === 'waterfall';
 	const histogram = options?.calcPrint && model.type === 'histogram';
@@ -139,13 +177,15 @@ export function cartesianAxes(
 					? columnMargin + 0.83 - 2 * CSS_PX_PER_HUNDREDTH_MM
 					: 0;
 	const cats = Math.max(1, model.categories.length);
-	const leafW = Math.min(
-		area.w * 0.3,
-		Math.max(
-			extentOf((levels?.[0] ?? model.categories).map((c) => textWidth(c, categorySize))).max,
-			8,
-		) + 6,
-	);
+	const leafW = turnedCategory
+		? turnedCategory.depth + 6
+		: Math.min(
+				area.w * 0.3,
+				Math.max(
+					extentOf((levels?.[0] ?? model.categories).map((c) => textWidth(c, categorySize))).max,
+					8,
+				) + 6,
+			);
 	const levelColumns =
 		levels && horizontal ? categoryLevelColumns(levels, area.w, categorySize) : [];
 	const catW = levelColumns.reduce((sum, width) => sum + width, leafW);
@@ -163,16 +203,29 @@ export function cartesianAxes(
 				(histogram ? CSS_PX_PER_HUNDREDTH_MM : columnMargin ? -CSS_PX_PER_HUNDREDTH_MM : 0)
 			: labelW;
 	const secondLabelsVisible = second !== undefined && chartAxisLabels(model.axes?.secondary);
+	const turnedSecond =
+		turnLabels && secondLabelsVisible
+			? turnedTickLabels(
+					model.axes?.secondary,
+					secondLabels,
+					'r',
+					area.w * TURNED_LABEL_SHARE,
+					valueAttrs,
+					options,
+				)
+			: undefined;
 	const secondW = second
-		? secondLabelsVisible
-			? calcPlot
-				? Math.max(0, ...secondLabels.map((label) => chartTextWidth(label, valueAttrs, options))) +
-					(combo ? 7.8 : 8.2)
-				: Math.max(...secondLabels.map((l) => textWidth(l, valueSize)), 8) + 8
-			: 4
+		? turnedSecond
+			? turnedSecond.depth + 8
+			: secondLabelsVisible
+				? calcPlot
+					? Math.max(
+							0,
+							...secondLabels.map((label) => chartTextWidth(label, valueAttrs, options)),
+						) + (combo ? 7.8 : 8.2)
+					: Math.max(...secondLabels.map((l) => textWidth(l, valueSize)), 8) + 8
+				: 4
 		: 0;
-	const highValueLabels =
-		!options?.calcPrint && valueLabelsAtCategoryHighEnd(model.axes, horizontal);
 	const left = calcPlot
 		? Math.max(area.x, outerInset) + leftInset
 		: area.x + (highValueLabels ? 4 : labelW);
@@ -188,7 +241,11 @@ export function cartesianAxes(
 					)
 				: 0)
 		: area.x + area.w - (highValueLabels ? labelW : 4) - secondW;
-	const valueBand = Math.max(16, valueSize * 1.5);
+	const valueBand =
+		horizontal && turnedValue ? turnedValue.depth + 6 : Math.max(16, valueSize * 1.5);
+	const categoryBand = turnedCategory
+		? turnedCategory.depth + TURNED_LABEL_GAP + 6
+		: Math.max(20, categorySize * 1.5);
 	const auto: Rect = horizontal
 		? {
 				x: area.x + catW,
@@ -200,10 +257,7 @@ export function cartesianAxes(
 				x: left,
 				y: area.y + 4 + calcTop,
 				w: Math.max(1, right - left),
-				h: Math.max(
-					1,
-					area.h - Math.max(20, categorySize * 1.5) - levelRows - calcBottom - calcTop,
-				),
+				h: Math.max(1, area.h - categoryBand - levelRows - calcBottom - calcTop),
 			};
 	const printOptions = options?.powerpointPrint && {
 		...options,
@@ -278,14 +332,17 @@ export function cartesianAxes(
 					? chartTextWidth(rightCategory, categoryAttrs, printOptions) / 2
 					: 0,
 		});
-	const wordPlot = wordColumnPlot(
-		model,
-		size,
-		options,
-		valueLabels ? labels : undefined,
-		categoryLabels,
-		categoryTitleReserve,
-	);
+	const wordPlot = turnedValue
+		? undefined
+		: wordColumnPlot(
+				model,
+				size,
+				options,
+				valueLabels ? labels : undefined,
+				categoryLabels,
+				categoryTitleReserve,
+				turnedCategory?.depth,
+			);
 	const initialPlot = printPlot || wordPlot?.plot || chartPlotRect(model, auto, area, size);
 	const dateMarkup: string[] = [];
 	const dateLabelBounds =
@@ -311,6 +368,8 @@ export function cartesianAxes(
 		dateLabelBounds,
 		options,
 		wordValueLabels,
+		dateScale,
+		turnedCategory,
 	);
 	const plot = dates?.plot ?? initialPlot;
 	// A plot area placed by hand can leave the parents no room beside horizontal bars.
@@ -425,9 +484,24 @@ export function cartesianAxes(
 				categorySize,
 			) * columnScale.y
 		: undefined;
+	if (turnedValue)
+		valueText.push(
+			turnedTickLabelsSvg(
+				turnedValue,
+				scale.ticks.map((t, i) => ({ along: value(t), label: labels[i] ?? '' })),
+				horizontal
+					? highValueLabels
+						? plot.y - TURNED_LABEL_GAP
+						: plot.y + plot.h + TURNED_LABEL_GAP
+					: highValueLabels
+						? plot.x + plot.w + TURNED_LABEL_GAP
+						: plot.x - TURNED_LABEL_GAP,
+			),
+		);
 	scale.ticks.forEach((t, i) => {
 		const p = value(t);
 		const label = labels[i] ?? '';
+		if (turnedValue) return;
 		if (horizontal) {
 			if (valueLabels)
 				valueText.push(
@@ -510,7 +584,9 @@ export function cartesianAxes(
 	out.push(...dateMarkup);
 	const step = Math.max(
 		1,
-		Math.ceil(cats / Math.max(1, Math.floor((horizontal ? plot.h : plot.w) / 14))),
+		turnedCategory
+			? Math.ceil(turnedCategory.pitch / Math.max(bandSize, 1e-6))
+			: Math.ceil(cats / Math.max(1, Math.floor((horizontal ? plot.h : plot.w) / 14))),
 	);
 	const sparseSpans =
 		printOptions && !horizontal && categoryLabels && !dates
@@ -526,11 +602,23 @@ export function cartesianAxes(
 			? categorySize * 1.58
 			: (wordPlot?.categoryLabelBaseline ??
 				categorySize + categoryLabelGap + (categoryDevice ? CSS_PX_PER_HUNDREDTH_MM : 0)));
-	const categoryLabelBaseline = columnLabelBaseline ?? categoryBaseline;
+	const turnedEdge = horizontal
+		? plot.x - TURNED_LABEL_GAP
+		: plot.y + plot.h + (wordPlot ? categorySize * 0.635 : TURNED_LABEL_GAP);
+	// Parent rows follow the last line of the leaf labels.
+	const categoryLabelBaseline = turnedCategory
+		? turnedEdge + turnedCategory.depth - categorySize * 0.3
+		: (columnLabelBaseline ?? categoryBaseline);
 	model.categories.forEach((c, i) => {
 		const span = sparseSpans?.get(i);
 		if (dates || !categoryLabels || (sparseSpans ? span === undefined : i % step !== 0)) return;
 		const p = band(i);
+		if (turnedCategory) {
+			out.push(
+				turnedCategory.draw(p, turnedEdge, drawnLevels?.[0] ? (drawnLevels[0][i] ?? '') : c),
+			);
+			return;
+		}
 		const label =
 			printPlot && printOptions
 				? fitChartText(c, bandSize * (span ?? step), categoryAttrs, printOptions)
@@ -638,7 +726,18 @@ export function cartesianAxes(
 			out.push(
 				axisGridlines(model, model.axes.secondary, second.ticks, frame.secondary, plot, false),
 			);
-		if (secondLabelsVisible)
+		if (turnedSecond)
+			out.push(
+				turnedTickLabelsSvg(
+					turnedSecond,
+					second.ticks.map((t, i) => ({
+						along: frame.secondary!(t),
+						label: secondLabels[i] ?? '',
+					})),
+					plot.x + plot.w + TURNED_LABEL_GAP,
+				),
+			);
+		else if (secondLabelsVisible)
 			second.ticks.forEach((t, i) => {
 				const label = secondLabels[i] ?? '';
 				out.push(

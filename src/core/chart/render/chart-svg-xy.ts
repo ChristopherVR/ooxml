@@ -16,6 +16,12 @@ import { chartAreaRect, chartStroke, chartTextAttributes } from './chart-svg-app
 import { pointLabels, type PointMark } from './chart-svg-labels';
 import { chartMarkerRadius, chartSeriesMarkerSvg } from './chart-svg-markers';
 import { powerpointPrintPlot } from './chart-svg-powerpoint-print';
+import {
+	TURNED_LABEL_GAP,
+	TURNED_LABEL_SHARE,
+	turnedTickLabels,
+	turnedTickLabelsSvg,
+} from './chart-svg-tick-labels';
 import { chartTextWidth, type ChartSvgOptions } from './chart-svg-text-metrics';
 import {
 	CALC_AXIS_LABEL_GAP,
@@ -51,9 +57,36 @@ export function scatter(
 	const categoryLabels =
 		chartAxisLabels(model.axes?.category) &&
 		model.appearance?.categoryAxis?.labelsVisible !== false;
-	const labelW = valueLabels
-		? Math.max(...yLabels.map((l) => textWidth(l, valueSize)), 8) + (calcBubble ? 3 : 6)
-		: 4;
+	const xLabels = xs.ticks.map((t) => axisTickText(t, model.axes?.category));
+	const turnLabels = !options?.calcPrint && !options?.powerpointPrint;
+	const turnedY =
+		turnLabels && valueLabels
+			? turnedTickLabels(
+					model.axes?.value,
+					yLabels,
+					'l',
+					area.w * TURNED_LABEL_SHARE,
+					valueAttrs,
+					options,
+				)
+			: undefined;
+	const turnedX =
+		turnLabels && categoryLabels
+			? turnedTickLabels(
+					model.axes?.category,
+					xLabels,
+					'b',
+					area.h * TURNED_LABEL_SHARE,
+					categoryAttrs,
+					options,
+					size?.width,
+				)
+			: undefined;
+	const labelW = turnedY
+		? turnedY.depth + 6
+		: valueLabels
+			? Math.max(...yLabels.map((l) => textWidth(l, valueSize)), 8) + (calcBubble ? 3 : 6)
+			: 4;
 	const topInset = calcBubble ? valueSize * 0.45 + 4 : 4;
 	const lineColor = model.appearance?.chartArea?.lineColor;
 	const border =
@@ -78,7 +111,12 @@ export function scatter(
 		x: left,
 		y: area.y + topInset,
 		w: Math.max(1, bubbleDevice ? right - left : area.w - labelW - 8),
-		h: Math.max(1, area.h - Math.max(20, categorySize * 1.5) - (topInset - 4)),
+		h: Math.max(
+			1,
+			area.h -
+				(turnedX ? turnedX.depth + TURNED_LABEL_GAP + 6 : Math.max(20, categorySize * 1.5)) -
+				(topInset - 4),
+		),
 	};
 	const printMetrics = options?.powerpointPrint;
 	const measure = { ...options, ...printMetrics };
@@ -154,9 +192,25 @@ export function scatter(
 				CSS_PX_PER_HUNDREDTH_MM / 2) *
 			bubbleDevice.y
 		: calcHorizontalAxisBaseline(plotBottom, categorySize);
+	if (turnedY)
+		valueText.push(
+			turnedTickLabelsSvg(
+				turnedY,
+				ys.ticks.map((t, i) => ({ along: py(t), label: yLabels[i] ?? '' })),
+				plot.x - TURNED_LABEL_GAP,
+			),
+		);
+	if (turnedX)
+		out.push(
+			turnedTickLabelsSvg(
+				turnedX,
+				xs.ticks.map((t, i) => ({ along: px(t), label: xLabels[i] ?? '' })),
+				plotBottom + TURNED_LABEL_GAP,
+			),
+		);
 	ys.ticks.forEach((t, i) => {
 		const label = yLabels[i] ?? '';
-		if (valueLabels)
+		if (valueLabels && !turnedY)
 			valueText.push(
 				text(
 					plot.x -
@@ -184,14 +238,14 @@ export function scatter(
 				),
 			);
 	});
-	for (const t of xs.ticks) {
-		const label = axisTickText(t, model.axes?.category);
+	xs.ticks.forEach((t, i) => {
+		const label = xLabels[i] ?? '';
 		if (
 			!model.axes?.category?.source.deleted &&
 			model.axes?.category?.source.majorTickMark !== 'none'
 		)
 			out.push(line(px(t), plot.y + plot.h, px(t), plot.y + plot.h + 3, xAxis.color, xAxis.width));
-		if (categoryLabels)
+		if (categoryLabels && !turnedX)
 			out.push(
 				text(
 					bubbleDevice
@@ -212,7 +266,7 @@ export function scatter(
 					},
 				),
 			);
-	}
+	});
 	if (options?.calcPrint) out.push(...valueText);
 	out.push(
 		axisLine(

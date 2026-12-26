@@ -220,6 +220,8 @@ export interface ChartSummary<S extends ChartSummarySeries = ChartSummarySeries>
 	/** Overlap of adjacent series, in percent (-100..100). */
 	barOverlap?: number;
 	title?: string;
+	/** How the title's text body turns it (`a:bodyPr/@rot`, `@vert`). */
+	titleOrientation?: import('../text-orientation').ChartTextOrientation;
 	series: S[];
 	/** Combination chart: the groups drawn over the first one, in document order. */
 	extraGroups?: ChartSummaryGroup[];

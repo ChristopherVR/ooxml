@@ -25,6 +25,37 @@ function spacing(
 		: fallback;
 }
 
+/** The title's lines as written: a paragraph or a line break starts a new one. */
+export function chartTitleLines(
+	model: Pick<ChartViewModel, 'title' | 'titleText' | 'appearance'>,
+	part: 'title' | 'axisTitle',
+): ChartTitleText['paragraphs'] {
+	const paragraphs = model.titleText?.paragraphs ?? [
+		{
+			runs: [{ text: model.title ?? '', appearance: model.appearance?.[part] ?? {} }],
+		},
+	];
+	const lines: ChartTitleText['paragraphs'] = [];
+	for (const paragraph of paragraphs) {
+		let line: ChartTitleText['paragraphs'][number] = {
+			...paragraph,
+			runs: [],
+		};
+		lines.push(line);
+		for (const run of paragraph.runs) {
+			const pieces = run.text.split('\n');
+			for (const [index, piece] of pieces.entries()) {
+				if (index) {
+					line = { ...paragraph, runs: [] };
+					lines.push(line);
+				}
+				if (piece) line.runs.push({ ...run, text: piece });
+			}
+		}
+	}
+	return lines;
+}
+
 /** Paint title runs with shared horizontal flow and optional host font metrics. */
 export function chartRichTitleSvg(
 	model: Pick<
@@ -51,30 +82,7 @@ export function chartRichTitleSvg(
 		chartTextWidth(model.title, base, options) <= capacity
 	)
 		return undefined;
-	const paragraphs = model.titleText?.paragraphs ?? [
-		{
-			runs: [{ text: model.title, appearance: model.appearance?.[part] ?? {} }],
-		},
-	];
-	const hardLines: ChartTitleText['paragraphs'] = [];
-	for (const paragraph of paragraphs) {
-		let line: ChartTitleText['paragraphs'][number] = {
-			...paragraph,
-			runs: [],
-		};
-		hardLines.push(line);
-		for (const run of paragraph.runs) {
-			const pieces = run.text.split('\n');
-			for (const [index, piece] of pieces.entries()) {
-				if (index) {
-					line = { ...paragraph, runs: [] };
-					hardLines.push(line);
-				}
-				if (piece) line.runs.push({ ...run, text: piece });
-			}
-		}
-	}
-	const lines: ChartTitleText['paragraphs'] = hardLines.flatMap((line) => {
+	const lines: ChartTitleText['paragraphs'] = chartTitleLines(model, part).flatMap((line) => {
 		const wrapped = wrapStyledRuns(
 			line.runs,
 			capacity,

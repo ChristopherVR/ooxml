@@ -4,6 +4,7 @@
 import { summaryMarkers } from './chart-view-markers';
 import { chartSourceValues } from '../data-cache';
 import { resolveAutoTitleText } from '../auto-title';
+import { chartTitleOrientation } from '../text-orientation';
 import type { ChartGroupKind, ChartSpace } from '../model';
 import type { ChartDataLabels, ChartShapeProperties, ChartSpaceSeries } from '../model-series';
 import type { ChartStyleDefinition } from '../style-definition';
@@ -292,6 +293,8 @@ export function chartSummaryFromSpace(
 				),
 			});
 		if (title !== undefined) summary.title = title;
+		const orientation = chartTitleOrientation(chartSpace.title);
+		if (orientation) summary.titleOrientation = orientation;
 	}
 	const legendPos = chartSpace.legend?.position;
 	if (legendPos && ['r', 'l', 't', 'b', 'tr'].includes(legendPos))

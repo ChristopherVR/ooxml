@@ -39,6 +39,8 @@ export function wordColumnPlot(
 	valueLabels: readonly string[] | undefined,
 	categoryLabels: boolean,
 	categoryTitleReserve = 0,
+	/** How far turned category labels reach from the axis, instead of one line of text. */
+	categoryLabelDepth?: number,
 ) {
 	const category = model.axes?.category;
 	const value = model.axes?.value;
@@ -53,6 +55,7 @@ export function wordColumnPlot(
 		hasManualLayoutFields(category.source.title?.layout) ||
 		value.title ||
 		model.titleText ||
+		model.titleOrientation ||
 		model.title?.includes('\n') ||
 		model.dataTable ||
 		model.extraGroups?.length ||
@@ -96,7 +99,10 @@ export function wordColumnPlot(
 			: 0;
 	const categorySize = chartTextAttributes(model, 'categoryAxis', 10)?.size ?? 10;
 	const categoryBand = categoryLabels
-		? Math.max(inset, labelInset + height('categoryAxis', 10) + categorySize * 0.635)
+		? Math.max(
+				inset,
+				labelInset + (categoryLabelDepth ?? height('categoryAxis', 10)) + categorySize * 0.635,
+			)
 		: inset;
 	const plot = {
 		x: left,

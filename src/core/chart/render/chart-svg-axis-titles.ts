@@ -1,8 +1,7 @@
 import type { ChartViewModel } from './chart-view';
-import { chartRichTitleSvg } from './chart-svg-title-text';
+import { chartTitleBox } from './chart-svg-title-box';
 import type { ChartSvgOptions } from './chart-svg-text-metrics';
-import { n, type Rect } from './chart-svg-util';
-import { hasManualLayoutFields, resolveManualLayoutRect } from '../manual-layout';
+import type { Rect } from './chart-svg-util';
 
 /** Reserve a band outside the tick labels for each non-overlay cartesian axis title. */
 export function chartAxisTitlesSvg(
@@ -35,35 +34,27 @@ export function chartAxisTitlesSvg(
 				? frame.height
 				: frame.width
 			: length;
-		const box = chartRichTitleSvg(axis.title, length, options, depth, 'axisTitle', wrapLength);
+		const box = chartTitleBox({
+			title: axis.title,
+			part: 'axisTitle',
+			side,
+			area: plot,
+			frame,
+			options,
+			orientation: axis.title.orientation,
+			layout: axis.source.title?.layout,
+			wrapLength,
+			outsideMargin: options.wordAxisTitleLayout && side === 'b' ? 12 : 0,
+		});
 		if (!box) continue;
-		const outsideMargin = options.wordAxisTitleLayout && side === 'b' ? 12 : 0;
-		const band = Math.min(depth - 4, box.height + outsideMargin);
-		let x = side === 'r' ? plot.x + plot.w : plot.x;
-		let y = side === 'l' ? plot.y + length : side === 'b' ? plot.y + plot.h - band : plot.y;
-		const rotation = side === 'l' ? -90 : side === 'r' ? 90 : 0;
-		const layout = axis.source.title?.layout;
-		if (hasManualLayoutFields(layout)) {
-			// Manual positions describe the physical chart frame, after rotating the title box.
-			const b = box.bounds;
-			const automatic = {
-				x: x + (rotation === -90 ? b.y : rotation === 90 ? -b.y - b.height : b.x),
-				y: y + (rotation === -90 ? -b.x - b.width : rotation === 90 ? b.x : b.y),
-				width: vertical ? b.height : b.width,
-				height: vertical ? b.width : b.height,
-			};
-			const manual = resolveManualLayoutRect(layout, frame, automatic);
-			if (manual) {
-				x += manual.x - automatic.x;
-				y += manual.y - automatic.y;
-			}
-		}
-		const transform = `translate(${n(x)} ${n(y)})${rotation ? ` rotate(${rotation})` : ''}`;
-		markup.push(`<g data-chart-axis-title="${side}" transform="${transform}">${box.markup}</g>`);
+		const { band } = box;
+		markup.push(
+			`<g data-chart-axis-title="${side}" transform="${box.transform}">${box.markup}</g>`,
+		);
 		if (axis.source.title?.overlay) continue;
 		// The Word column plot adds 6 pt to the measured title box, without its minimum paint height.
 		if (options.wordAxisTitleLayout && side === 'b' && axis === model.axes?.category)
-			categoryTitleReserve = box.bounds.height + 8;
+			categoryTitleReserve = box.across + 8;
 		if (vertical) plot.w -= band;
 		else plot.h -= band;
 		if (side === 'l') plot.x += band;

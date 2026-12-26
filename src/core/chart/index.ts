@@ -39,6 +39,7 @@ export * from './gradient-markup';
 export * from './gradient-stop-edit';
 export * from './bar-cluster-geometry';
 export * from './manual-layout';
+export * from './text-orientation';
 export * from './label-positions';
 export * from './write-layout-formatting';
 export * from './model';
