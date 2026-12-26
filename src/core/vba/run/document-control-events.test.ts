@@ -7,8 +7,8 @@ type HostEvents = ReturnType<NonNullable<Options['takeHostEvents']>>;
 
 /**
  * The interpreter finds a control's handler by the event's prefix in any bound document module,
- * not only in a form. The controls on a sheet, page or slide depend on that; `WorkerSession`
- * and `VbaHostObjects` still allow a prefix on forms only.
+ * not only in a form. The controls on a sheet, page or slide depend on that; `controlOwners` says
+ * which of them may raise events.
  */
 it('runs a control handler in the module of a sheet but not in a standard module', async () => {
 	const lines: string[] = [];

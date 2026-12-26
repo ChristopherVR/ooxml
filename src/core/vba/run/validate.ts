@@ -3,6 +3,7 @@
  * page sends, the page checks what the Worker sends. A message that fails is a `VbaProtocolError`;
  * nothing in it is used. Sizes are bounded by the message's own meter.
  */
+import { MAX_CONTROLS, VBA_CONTROL_EVENTS } from './control-owners';
 import {
 	DEFAULT_VBA_RUN_LIMITS,
 	type VbaHostClass,
@@ -198,6 +199,13 @@ function checkLoad(m: Record<string, unknown>, meter: WireMeter): VbaLoadRequest
 			return {
 				module: identifier(d.module, 'A module name', meter),
 				object: checkWireObject(d.object, meter),
+				...(d.controls === undefined
+					? {}
+					: {
+							controls: list(d.controls, 'Document controls', MAX_CONTROLS).map((name) =>
+								identifier(name, 'A control name', meter),
+							),
+						}),
 			};
 		}),
 		constants,
@@ -283,9 +291,9 @@ export function parsePageMessage(data: unknown): VbaPageMessage {
 									(prefix.length > 40 ||
 										modal ||
 										args.length ||
-										(e.event !== 'Click' && e.event !== 'Change'))
+										!VBA_CONTROL_EVENTS.some((name) => name === e.event))
 								)
-									fail('Expected a UserForm control event.');
+									fail('Expected a control event.');
 								return {
 									...(modal ? { modal: true as const } : {}),
 									...(prefix ? { prefix } : {}),

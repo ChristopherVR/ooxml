@@ -27,6 +27,7 @@ export {
 	type BasicVbaModuleInfo,
 } from './basic-project';
 export type { BasicModuleSelection } from '../basic-library';
+export { VBA_CONTROL_EVENTS } from './control-owners';
 export { calcVbaHost } from './calc-host';
 export { writerVbaHost } from './writer-host';
 export { impressVbaHost } from './impress-host';
@@ -42,6 +43,8 @@ export {
 export {
 	DEFAULT_VBA_RUN_LIMITS,
 	VBA_RUN_PROTOCOL,
+	type VbaControlEventName,
+	type VbaDocumentObject,
 	type VbaHostClass,
 	type VbaHostEvent,
 	type VbaHostMember,

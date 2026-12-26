@@ -93,7 +93,7 @@ export interface VbaLoadRequest {
 	/** The object whose members resolve as unqualified names (Excel's `Range`, `Cells`). */
 	readonly globalObject?: VbaWireObject;
 	/** Document module name and the host object it extends (`ThisWorkbook`, the Workbook). */
-	readonly documentObjects: readonly { readonly module: string; readonly object: VbaWireObject }[];
+	readonly documentObjects: readonly VbaDocumentObject[];
 	readonly constants: Readonly<Record<string, number | string | boolean>>;
 	readonly projectName: string;
 	readonly limits: VbaRunLimits;
@@ -157,11 +157,33 @@ export type VbaPageMessage =
 			readonly error: { readonly number: number; readonly description: string };
 	  };
 
+/** A document module and the host object it extends. */
+export interface VbaDocumentObject {
+	readonly module: string;
+	readonly object: VbaWireObject;
+	/**
+	 * Names of the ActiveX controls on this sheet, page or slide whose event handlers the module may
+	 * hold (`CommandButton1_Click`). Only the host declares them; the names need no filtering.
+	 */
+	readonly controls?: readonly string[];
+}
+
+/** An event of a control in a document module. */
+export type VbaControlEventName =
+	| 'Click'
+	| 'Change'
+	| 'GotFocus'
+	| 'LostFocus'
+	| 'SpinUp'
+	| 'SpinDown'
+	| 'Scroll'
+	| 'DropButtonClick';
+
 /** A document event raised by a successful host operation. */
 export interface VbaHostEvent {
 	/** A UserForm activation with a continuation for the modal Show statement. */
 	readonly modal?: true;
-	/** A named control of a bound UserForm. */
+	/** A named control of a bound UserForm, or one its document declared. */
 	readonly prefix?: string;
 	readonly module: string;
 	readonly event: string;

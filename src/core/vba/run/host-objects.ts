@@ -6,8 +6,16 @@
  * reaches the product.
  */
 import type { VbaHostClass, VbaHostMember, VbaHostRequest } from './protocol';
+import { VBA_CONTROL_EVENTS } from './control-owners';
 import { VBA_NAME, VbaProtocolError, type VbaWireObject, type VbaWireValue } from './wire';
-import type { VbaHostEvent, VbaLoadRequest, VbaRunProcedure } from './protocol';
+import type {
+	VbaControlEventName,
+	VbaHostEvent,
+	VbaLoadRequest,
+	VbaRunProcedure,
+} from './protocol';
+
+const EVENTS = new Set(VBA_CONTROL_EVENTS.map((name) => name.toLowerCase()));
 
 /** An error a handler throws to raise a VBA run-time error in the macro (`Err.Number`). */
 export class VbaHostError extends Error {
@@ -67,6 +75,9 @@ export class VbaHostObjects {
 		this.#subscribers.clear();
 		this.#events = [];
 		const owners = new Map(documents.map((d) => [d.module.toLowerCase(), d.object]));
+		const controls = new Map(
+			documents.map((d) => [d.object.id, d.controls?.map((name) => name.toLowerCase())]),
+		);
 		for (const p of procedures) {
 			const owner = owners.get(p.module.toLowerCase());
 			if (!owner?.id || !owner.class || p.kind.toLowerCase() !== 'sub') continue;
@@ -74,6 +85,11 @@ export class VbaHostObjects {
 			const name = p.name.toLowerCase();
 			if (owner.class === 'UserForm' && /_(?:change|click)$/.test(name))
 				this.#subscribers.set(owner.id + ':control:' + name, p.module);
+			for (const control of controls.get(owner.id) ?? []) {
+				const event = name.startsWith(control + '_') && name.slice(control.length + 1);
+				if (event && EVENTS.has(event))
+					this.#subscribers.set(owner.id + ':control:' + name, p.module);
+			}
 			if (name.startsWith(prefix))
 				this.#subscribers.set(owner.id + ':' + name.slice(prefix.length), p.module);
 		}
@@ -93,8 +109,11 @@ export class VbaHostObjects {
 		out.push({ module, event, args: args() });
 	}
 
-	/** Only a macro's property write uses the host reply. UI actions run through the binding. */
-	notifyControl(owner: VbaWireObject, prefix: string, event: 'Change' | 'Click'): void {
+	/**
+	 * Only a macro's property write uses the host reply. The user's own actions run through a form's
+	 * binding, or `VbaRunner.fireControl` for a control of a document.
+	 */
+	notifyControl(owner: VbaWireObject, prefix: string, event: VbaControlEventName): void {
 		const key = owner.id + ':control:' + (prefix + '_' + event).toLowerCase();
 		const module = this.#subscribers.get(key);
 		if (!module) return;

@@ -608,6 +608,21 @@ The worker accepts up to 16 notifications per host reply, 256 pending and 4,096 
 The worker runs the worksheet handler and then the workbook handler before the
 next VBA statement. They share the calling macro's execution limits.
 
+### Control events in document modules
+
+A host can declare the names of the controls on a sheet, page or slide in
+`documentObjects[].controls`. The module's `Name_Click`, `Name_Change`,
+`Name_GotFocus`, `Name_LostFocus`, `Name_SpinUp`, `Name_SpinDown`, `Name_Scroll` and
+`Name_DropButtonClick` handlers can then run. Call `runner.fireControl(module, name, event)`
+when the user acts on a control, and `objects.notifyControl(object, name, event)` when
+a macro changes one. Events that take arguments, such as `DblClick`, are not supported.
+
+Up to 256 controls of a module can have events. A repeated name, or one that the
+document's class already uses, gets none. The Worker checks each event against the declared names.
+
+The editors do not declare controls yet: ActiveX controls in a file are shown as
+pictures and their handlers do not run.
+
 ### UserForms
 
 `project.userForm(name)` returns a read-only layout snapshot from the Office

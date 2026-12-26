@@ -19,6 +19,7 @@ import {
 	type VbaEvaluation,
 	type VbaPauseHandler,
 } from './debug';
+import { controlOwners, VBA_CONTROL_EVENTS } from './control-owners';
 import { formOwners } from './form-owners';
 import { releaseForm, unloadForm } from './form-unload';
 import { VbaHostError, type VbaHostObjects } from './host-objects';
@@ -26,6 +27,8 @@ import type { ModalForm } from './modal-form';
 import {
 	DEFAULT_VBA_RUN_LIMITS,
 	VBA_RUN_PROTOCOL,
+	type VbaControlEventName,
+	type VbaDocumentObject,
 	type VbaLoadRequest,
 	type VbaPageMessage,
 	type VbaRunDiagnostic,
@@ -95,7 +98,7 @@ export interface VbaRunProgram {
 	readonly modules: readonly VbaRunModule[];
 	readonly globals?: readonly { readonly name: string; readonly object: VbaWireObject }[];
 	readonly globalObject?: VbaWireObject;
-	readonly documentObjects?: readonly { readonly module: string; readonly object: VbaWireObject }[];
+	readonly documentObjects?: readonly VbaDocumentObject[];
 	readonly constants?: Readonly<Record<string, number | string | boolean>>;
 	readonly projectName?: string;
 }
@@ -207,13 +210,24 @@ export class VbaRunner {
 			while (taken.has(`ooenums${i}`)) i++;
 			modules = [...modules, { name: `OoEnums${i}`, kind: 'standard', source }];
 		}
+		const classes = this.#options.objects?.classes() ?? [];
+		const documents = program.documentObjects ?? [];
+		// Only the names that can have events: a file cannot fail the load with the rest.
+		const owned = new Map(
+			[...controlOwners({ modules, classes, documentObjects: documents })].map(
+				([module, names]) => [module.toLowerCase(), [...names.values()]] as const,
+			),
+		);
 		const request: VbaLoadRequest = {
 			...(this.#options.onPause && { debugger: true }),
 			modules,
-			classes: this.#options.objects?.classes() ?? [],
+			classes,
 			globals: program.globals ?? [],
 			...(program.globalObject ? { globalObject: program.globalObject } : {}),
-			documentObjects: program.documentObjects ?? [],
+			documentObjects: documents.map(({ module, object }) => {
+				const controls = owned.get(module.toLowerCase());
+				return { module, object, ...(controls ? { controls } : {}) };
+			}),
 			constants: program.constants ?? {},
 			projectName: program.projectName ?? 'VBAProject',
 			limits: this.limits,
@@ -423,6 +437,33 @@ export class VbaRunner {
 				args,
 			});
 			return { ...answer.result, args: answer.args ?? args };
+		});
+	}
+
+	/**
+	 * The user acted on a control that `documentObjects` declared: runs its handler in that module, if
+	 * there is one. The caller checks that the user did act (`Event.isTrusted`).
+	 */
+	fireControl(module: string, control: string, event: VbaControlEventName): Promise<VbaRunResult> {
+		return this.#serial(async () => {
+			const nothing: VbaRunResult = { status: 'completed', ok: true };
+			const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+			const owner = this.#program?.documentObjects.find((d) => same(d.module, module));
+			const name = owner?.controls?.find((each) => same(each, control));
+			if (!owner || !name || !VBA_CONTROL_EVENTS.includes(event)) return nothing;
+			const handler = `${name}_${event}`;
+			if (
+				this.#loaded &&
+				!this.#loaded.procedures.some((p) => same(p.module, owner.module) && same(p.name, handler))
+			)
+				return nothing;
+			const answer = await this.#loadedThen({
+				type: 'run',
+				id: this.#next++,
+				procedure: `${owner.module}.${handler}`,
+				args: [],
+			});
+			return answer.result;
 		});
 	}
 

@@ -24,6 +24,7 @@ import {
 	type VbaUiRequest,
 	type VbaWorkerMessage,
 } from '../run/protocol';
+import { controlOwners } from '../run/control-owners';
 import { formOwners } from '../run/form-owners';
 import {
 	isCommand,
@@ -56,6 +57,8 @@ export interface VbaWorkerEndpoint {
 }
 
 const MAX_TEXT = 64 * 1024;
+/** What the controls of a UserForm raise here. */
+const FORM_EVENTS = /^(?:Click|Change|SpinUp|SpinDown|Scroll)$/;
 
 interface Loaded {
 	readonly request: VbaLoadRequest;
@@ -409,7 +412,9 @@ class WorkerSession {
 			takeHostEvents: () =>
 				this.#events.splice(0).map((e) => ({
 					...(e.modal ? { next: this.#formEvents(request, e.module, forms) } : {}),
-					...(e.prefix ? { prefix: this.#control(request, e.module, forms, e.prefix) } : {}),
+					...(e.prefix
+						? { prefix: this.#control(request, e.module, forms, e.prefix, e.event) }
+						: {}),
 					module: e.module,
 					event: e.event,
 					args: e.args.map((a) => toValue(a, objects)),
@@ -451,13 +456,22 @@ class WorkerSession {
 		});
 	}
 
+	/** The control a host event names: one of a bound form, or one its document declared. */
 	#control(
 		request: VbaLoadRequest,
 		module: string,
 		forms: ReadonlyMap<string, string>,
 		prefix: string,
+		event: string,
 	) {
-		if (!forms.has(module)) throw new VbaRuntimeError(445);
+		if (!forms.has(module)) {
+			const controls = controlOwners(request).get(module);
+			if (!controls) throw new VbaRuntimeError(445);
+			const name = controls.get(prefix.toLowerCase());
+			if (!name) throw new VbaRuntimeError(438);
+			return name;
+		}
+		if (!FORM_EVENTS.test(event)) throw new VbaRuntimeError(438);
 		const members = request.classes.find((c) => c.name === 'UserForm')?.members;
 		if (!members?.some((m) => m.get && m.name.toLowerCase() === prefix.toLowerCase()))
 			throw new VbaRuntimeError(438);
@@ -481,7 +495,7 @@ class WorkerSession {
 				return { module, event: 'Deactivate', args: [], next };
 			const match = /^(.{1,40})_(Click|Change|SpinUp|SpinDown|Scroll)$/.exec(value.v);
 			if (!match || !VBA_NAME.test(match[1]!)) throw new VbaRuntimeError(445);
-			const prefix = this.#control(request, module, forms, match[1]!);
+			const prefix = this.#control(request, module, forms, match[1]!, match[2]!);
 			return { module, event: match[2]!, prefix, args: [], next };
 		};
 		return next;
