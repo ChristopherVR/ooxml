@@ -416,10 +416,39 @@ office-ui-vba-code-pane {
 .inspector td {
 	white-space: pre-wrap;
 }
-.watch-toggle {
+.watch-toggle,
+.expand-toggle {
 	justify-content: center;
 	margin-inline-end: var(--office-space-1);
 	color: var(--office-accent-ink);
+}
+.inspector tbody tr[data-depth]:not([data-depth='0']) th {
+	padding-inline-start: calc(var(--office-space-2) + var(--_depth, 1) * 1.25rem);
+}
+.inspector .members-truncated th {
+	color: var(--office-muted-foreground);
+	font-style: italic;
+}
+.inspector .value-cell {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--office-space-1);
+}
+.inspector .value-edit {
+	flex: none;
+	font: var(--office-font-size-sm) / 1 var(--office-font);
+	color: var(--office-accent-ink);
+}
+.inspector .value-edit-form {
+	display: flex;
+	align-items: center;
+	gap: var(--office-space-1);
+	padding-block: var(--office-space-0-5, 2px);
+}
+.inspector .value-edit-form button {
+	flex: none;
+	font: var(--office-font-size-sm) / 1 var(--office-font);
 }
 [role='tab'] {
 	border-radius: 0;

@@ -2,6 +2,7 @@ import type {
 	VbaBreakpoint,
 	VbaDebugCommand,
 	VbaDebugFrame,
+	VbaDebugMember,
 	VbaDebugPause,
 	VbaDebugSettings,
 	VbaEvaluation,
@@ -17,6 +18,8 @@ type Update = (frame?: VbaDebugFrame) => void;
 export interface FrameReader {
 	evaluate(code: readonly string[], frame: number): Promise<readonly VbaEvaluation[] | undefined>;
 	print(code: string, frame: number): Promise<VbaEvaluation | undefined>;
+	inspect?(frame: number): Promise<readonly VbaDebugMember[] | undefined>;
+	assign?(statement: string, frame: number): Promise<VbaEvaluation | undefined>;
 }
 
 /** Most watches kept; one evaluation request holds as many. */
@@ -48,6 +51,13 @@ export class EditorDebugger {
 	#headers: Headers | undefined;
 	#watched = new Map<string, string>();
 	#results = new Map<string, VbaEvaluation>();
+	#variables: readonly VbaDebugMember[] | undefined;
+	#inspectToken = 0;
+	#expanded = new Set<string>();
+	#editingPath: string | undefined;
+	#editDraft = '';
+	#editError: VbaEvaluationError | undefined;
+	#assigning = false;
 	#reader: FrameReader | undefined;
 	#snapshot: VbaDebugPause | undefined;
 	#frame = 0;
@@ -65,6 +75,24 @@ export class EditorDebugger {
 	get current() {
 		return this.#snapshot?.stack[this.#frame];
 	}
+	get variables(): readonly VbaDebugMember[] | undefined {
+		return this.#variables;
+	}
+	get canAssign() {
+		return !!this.#reader?.assign && !!this.#snapshot;
+	}
+	get editingPath() {
+		return this.#editingPath;
+	}
+	get editDraft() {
+		return this.#editDraft;
+	}
+	get editError() {
+		return this.#editError;
+	}
+	get assigning() {
+		return this.#assigning;
+	}
 	get breakpoints(): readonly VbaBreakpoint[] {
 		return this.#points;
 	}
@@ -77,6 +105,70 @@ export class EditorDebugger {
 	}
 	readonly maxExpression = MAX_EXPRESSION;
 	readonly explain = evaluationMessage;
+
+	isExpanded(path: string) {
+		return this.#expanded.has(path);
+	}
+
+	toggleExpand(path: string) {
+		if (!this.#expanded.delete(path)) this.#expanded.add(path);
+		this.update();
+	}
+
+	startEdit(path: string, initialValue: string) {
+		if (!this.canAssign) return;
+		this.#editingPath = path;
+		this.#editDraft = initialValue;
+		this.#editError = undefined;
+		this.update();
+	}
+
+	setEditDraft(value: string) {
+		this.#editDraft = value;
+		this.#editError = undefined;
+	}
+
+	cancelEdit() {
+		if (this.#editingPath === undefined && this.#editError === undefined) return;
+		this.#editingPath = undefined;
+		this.#editDraft = '';
+		this.#editError = undefined;
+		this.update();
+	}
+
+	/** Assigns `valueExpression` to `targetExpression` in the selected paused frame. */
+	async assignValue(
+		targetExpression: string,
+		valueExpression: string,
+	): Promise<VbaEvaluationError | undefined> {
+		const reader = this.#reader;
+		const snapshot = this.#snapshot;
+		const frame = this.#frame;
+		if (!reader?.assign || !snapshot) return undefined;
+		const statement = `${targetExpression} = ${valueExpression}`;
+		this.#assigning = true;
+		this.#editError = undefined;
+		this.update();
+		try {
+			const result = await reader.assign(statement, frame);
+			if (this.#snapshot !== snapshot || this.#frame !== frame) return undefined;
+			if (!result) return undefined;
+			if (result.error) {
+				this.#editError = result.error;
+				return result.error;
+			}
+			this.#editingPath = undefined;
+			this.#editDraft = '';
+			this.#editError = undefined;
+			this.#refresh();
+			return undefined;
+		} finally {
+			if (this.#snapshot === snapshot && this.#frame === frame) {
+				this.#assigning = false;
+				this.update();
+			}
+		}
+	}
 
 	isWatched(name: string) {
 		return this.#watched.has(watchKey(name));
@@ -121,12 +213,15 @@ export class EditorDebugger {
 
 	watch(name: string) {
 		const key = watchKey(name);
+		const listed = this.#variables ?? this.current?.locals;
 		if (
 			!this.#watched.delete(key) &&
 			this.#watched.size < MAX_WATCHES &&
-			this.current?.locals.some((l) => l.name === name)
-		)
+			listed?.some((l) => l.name === name)
+		) {
 			this.#watched.set(key, name);
+			this.#refreshWatches();
+		}
 		this.update();
 	}
 
@@ -137,7 +232,7 @@ export class EditorDebugger {
 		if (!code || code.length > MAX_EXPRESSION || /[\r\n]/.test(code)) return false;
 		if (!this.#watched.has(key) && this.#watched.size >= MAX_WATCHES) return false;
 		this.#watched.set(key, code);
-		this.#refresh();
+		this.#refreshWatches();
 		this.update();
 		return true;
 	}
@@ -146,11 +241,33 @@ export class EditorDebugger {
 		if (this.#watched.delete(key)) this.update();
 	}
 
-	/** Evaluates the watches that are not simply a listed local of the selected frame. */
 	#refresh() {
+		this.#refreshInspect();
+		this.#refreshWatches();
+	}
+
+	#refreshInspect() {
+		const token = ++this.#inspectToken;
+		this.#variables = undefined;
+		if (!this.#reader?.inspect || !this.#snapshot) return;
+		const asked = this.#reader.inspect(this.#frame);
+		void asked.then(
+			(variables) => {
+				if (!variables || token !== this.#inspectToken) return;
+				this.#variables = variables;
+				this.update();
+			},
+			() => undefined,
+		);
+	}
+
+	/** Evaluates the watches that are not simply a listed local of the selected frame. */
+	#refreshWatches() {
 		this.#results = new Map();
 		const results = this.#results;
-		const locals = new Set(this.current?.locals.map((l) => l.name.toLowerCase()));
+		const locals = new Set(
+			(this.#variables ?? this.current?.locals ?? []).map((l) => l.name.toLowerCase()),
+		);
 		const codes = [...this.#watched].filter(([key]) => !locals.has(key));
 		if (!this.#reader || !this.#snapshot || !codes.length) return;
 		const asked = this.#reader.evaluate(
@@ -177,6 +294,10 @@ export class EditorDebugger {
 		const frame = this.#snapshot?.stack[index];
 		if (!frame) return;
 		this.#frame = index;
+		this.#editingPath = undefined;
+		this.#editDraft = '';
+		this.#editError = undefined;
+		this.#assigning = false;
 		this.#refresh();
 		this.update(frame);
 	}
@@ -222,6 +343,12 @@ export class EditorDebugger {
 				this.#snapshot = undefined;
 				this.#reader = undefined;
 				this.#results = new Map();
+				this.#variables = undefined;
+				this.#inspectToken++;
+				this.#editingPath = undefined;
+				this.#editDraft = '';
+				this.#editError = undefined;
+				this.#assigning = false;
 				resolve(command);
 				this.update();
 			};
@@ -243,6 +370,7 @@ export class EditorDebugger {
 		this.lastPoint = undefined;
 		this.#points = [];
 		this.#watched.clear();
+		this.#expanded.clear();
 		this.end();
 	}
 }

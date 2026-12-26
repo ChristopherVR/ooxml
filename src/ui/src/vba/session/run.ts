@@ -7,6 +7,7 @@ import {
 	VbaHostObjects,
 	VbaRunner,
 	type VbaLoadResult,
+	type VbaDebugMember,
 	type VbaEvaluation,
 	type VbaDebugSettings,
 	type VbaPauseHandler,
@@ -213,12 +214,22 @@ export class VbaRunBridge {
 		return this.#runner?.pause() ?? false;
 	}
 
-	/** Reads copies of a paused frame's variables; undefined when the run is not paused. */
+	/** Evaluates expressions in a paused frame; undefined when the run is not paused. */
 	async evaluate(
 		code: readonly string[],
 		frame: number,
 	): Promise<readonly VbaEvaluation[] | undefined> {
-		return this.#runner?.evaluate(code, frame);
+		return this.#runner?.evaluate(code, frame, this.#loaded?.inspect ? { live: true } : undefined);
+	}
+
+	/** Reads all variables of a paused frame, with container members; undefined when not paused. */
+	async inspect(frame: number): Promise<readonly VbaDebugMember[] | undefined> {
+		return this.#runner?.inspectVariables(frame);
+	}
+
+	/** Runs one assignment statement in a paused frame; undefined when the run is not paused. */
+	async assign(statement: string, frame: number): Promise<VbaEvaluation | undefined> {
+		return this.#runner?.assignPaused(statement, frame);
 	}
 
 	/** Prints in a paused frame, as `evaluate` reads it. */

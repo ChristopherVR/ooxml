@@ -327,4 +327,98 @@ describe('office-ui-vba-editor', () => {
 		expect(tool('run').textContent).toBe('Exécuter Sub');
 		expect(root.querySelector('#tab-immediate')?.textContent).toBe('Exécution');
 	});
+
+	it('expands container variables, edits values inline and keeps modal open on Escape', async () => {
+		const { editor, root, events } = mount({ ...demoProject(), canDebug: true });
+		editor.modal = true;
+		let currentCount = 5;
+		const inspect = vi.fn(async () => [
+			{ name: 'count', vt: 3, value: currentCount, typeName: 'Long' },
+			{
+				name: 'items',
+				vt: 8195,
+				value: null,
+				typeName: 'Variant/Long(1 To 3)',
+				members: [{ name: '(1)', vt: 3, value: 10, typeName: 'Long' }],
+				membersTruncated: true as const,
+			},
+		]);
+		const assign = vi.fn(async (statement: string) => {
+			if (statement === 'count = bad')
+				return { error: { reason: 'syntax' as const, description: 'Expected expression' } };
+			currentCount = 42;
+			return { value: { vt: 0, value: null, typeName: 'Empty' } };
+		});
+		const reader = {
+			evaluate: vi.fn(async () => []),
+			print: vi.fn(async () => undefined),
+			inspect,
+			assign,
+		};
+		editor.debug.start(new Map([['module1', 0]]), true);
+		const ac = new AbortController();
+		const held = editor.debug.hold(
+			{
+				reason: 'entry',
+				stack: [
+					{
+						module: 'Module1',
+						procedure: 'CountTo',
+						line: 9,
+						column: 1,
+						locals: [{ name: 'count', vt: 3, value: 5 }],
+					},
+				],
+			},
+			ac.signal,
+			reader,
+		);
+		await expect
+			.poll(() => root.querySelector('#panel-locals [aria-label="Expand items"]'))
+			.not.toBeNull();
+		const expandBtn = root.querySelector<HTMLButtonElement>(
+			'#panel-locals [aria-label="Expand items"]',
+		)!;
+		expect(expandBtn.getAttribute('aria-expanded')).toBe('false');
+		expandBtn.click();
+		await editor.updateComplete;
+		expect(root.querySelector('#panel-locals tr[data-path="items/(1)"] td bdi')?.textContent).toBe(
+			'10',
+		);
+		expect(root.querySelector('#panel-locals .members-truncated')?.textContent).toContain(
+			'Only the first items are shown.',
+		);
+
+		// Start editing count, trigger an error, then press Escape (must not close modal editor).
+		root.querySelector<HTMLButtonElement>('#panel-locals [aria-label="Edit count"]')!.click();
+		await editor.updateComplete;
+		const form = () => root.querySelector<HTMLFormElement>('#panel-locals .value-edit-form')!;
+		const input = () => form().querySelector<HTMLInputElement>('input')!;
+		expect(input().value).toBe('5');
+		input().value = 'bad';
+		input().dispatchEvent(new Event('input', { bubbles: true }));
+		form().dispatchEvent(new Event('submit', { cancelable: true }));
+		await expect
+			.poll(() => root.querySelector('#panel-locals [role="alert"]')?.textContent)
+			.toContain('This is not a single valid expression.');
+		key(input(), 'Escape');
+		await editor.updateComplete;
+		expect(root.querySelector('#panel-locals .value-edit-form')).toBeNull();
+		expect(events.filter((e) => e.type === 'editor-close')).toEqual([]);
+
+		// Apply a valid edit and verify refresh.
+		root.querySelector<HTMLButtonElement>('#panel-locals [aria-label="Edit count"]')!.click();
+		await editor.updateComplete;
+		input().value = '42';
+		input().dispatchEvent(new Event('input', { bubbles: true }));
+		form().dispatchEvent(new Event('submit', { cancelable: true }));
+		await expect
+			.poll(() => root.querySelector('#panel-locals tr[data-path="count"] td bdi')?.textContent)
+			.toBe('42');
+		expect(assign).toHaveBeenCalledWith('count = 42', 0);
+
+		editor.debug.resume('continue');
+		await held;
+		editor.debug.end();
+	});
 });

@@ -158,7 +158,7 @@ it('evaluates expression watches in the selected frame on every pause', async ()
 	enable();
 	await showWatches(editor);
 	// Watches can be typed before a run.
-	for (const text of ['n + 1 > 5', ' ', 'Touch()', 'n / 0', 'TypeName(n)']) {
+	for (const text of ['n + 1 > 5', ' ', 'calls', 'n / 0', 'TypeName(n)', 'n =']) {
 		const form = editor.renderRoot.querySelector<HTMLFormElement>('.watch-add')!;
 		const input = form.querySelector('input')!;
 		expect(input.getAttribute('aria-label')).toBe('Expression');
@@ -166,27 +166,172 @@ it('evaluates expression watches in the selected frame on every pause', async ()
 		form.dispatchEvent(new Event('submit', { cancelable: true }));
 		await editor.updateComplete;
 	}
-	expect(Object.keys(rows(editor))).toEqual(['n + 1 > 5', 'Touch()', 'n / 0', 'TypeName(n)']);
+	expect(Object.keys(rows(editor))).toEqual(['n + 1 > 5', 'calls', 'n / 0', 'TypeName(n)', 'n =']);
 	expect(rows(editor)['n + 1 > 5']).toEqual(['Out of scope', '']);
 	editor.codePane!.reveal(5);
 	key(editor, 'F9');
 	key(editor, 'F5');
 	await expect.poll(() => rows(editor)['n + 1 > 5']).toEqual(['False', 'Boolean']);
+	expect(rows(editor)['calls']).toEqual(['0', 'Long']);
 	expect(rows(editor)['TypeName(n)']).toEqual(['"Long"', 'String']);
 	expect(rows(editor)['n / 0']![0]).toBe('Error 11: Division by zero');
-	expect(rows(editor)['Touch()']![0]).toContain('Touch is not available here');
+	expect(rows(editor)['n =']![0]).toContain('This is not a single valid expression.');
 	key(editor, 'F8');
 	await expect.poll(() => rows(editor)['n + 1 > 5']).toEqual(['True', 'Boolean']);
 	editor.debug.select(1);
 	await expect.poll(() => rows(editor)['n + 1 > 5']).toEqual(['False', 'Boolean']);
-	editor.renderRoot.querySelector<HTMLElement>('[aria-label="Remove watch for Touch()"]')!.click();
+	editor.renderRoot.querySelector<HTMLElement>('[aria-label="Remove watch for n ="]')!.click();
 	await editor.updateComplete;
-	expect(Object.keys(rows(editor))).not.toContain('Touch()');
+	expect(Object.keys(rows(editor))).not.toContain('n =');
 	key(editor, 'F5');
 	await expect.poll(() => editor.running).toBe(false);
-	// The watched call never ran.
 	expect(editor.immediateLines.join('').trim()).toBe('0');
 	expect(onNotice).not.toHaveBeenCalled();
+});
+
+it('expands arrays, UDTs and objects in Locals, edits suspended variables inline and watches container expressions', async () => {
+	const boxClass = `Public Label As String
+Public Count As Long`;
+	const inspectMacro = `Type Point
+ X As Long
+ Y As Long
+End Type
+Private total As Long
+Sub Main()
+ Dim n As Long
+ Dim arr(1 To 3) As Long
+ Dim pt As Point
+ Dim box As Box
+ Dim emptyObj As Box
+ total = 10
+ n = 5
+ arr(1) = 11: arr(2) = 22: arr(3) = 33
+ pt.X = 3: pt.Y = 4
+ Set box = New Box
+ box.Label = "init"
+ box.Count = 2
+ Stop
+ Debug.Print CStr(total) & "|" & CStr(n) & "|" & CStr(arr(1)) & "|" & CStr(pt.X) & "|" & box.Label
+End Sub`;
+	const h = create();
+	const read = await readVbaProject(new Uint8Array(readFileSync(fixture)));
+	if (read.status !== 'ok') throw new Error('Expected Excel project');
+	for (const module of read.project.modules())
+		read.project.setModuleCode(module.name, 'Option Explicit');
+	const cls = read.project.addModule('class');
+	read.project.renameModule(cls.name, 'Box');
+	read.project.setModuleCode('Box', boxClass);
+	read.project.setModuleCode('Module1', inspectMacro);
+	await session.loadResult(async () => read);
+	session.openEditor('Module1');
+	const editor = document.querySelector<OfficeUiVbaEditor>('office-ui-vba-editor')!;
+	await editor.updateComplete;
+	await editor.codePane?.updateComplete;
+	h.enable();
+
+	editor.codePane!.reveal(7);
+	key(editor, 'F5');
+	await expect.poll(() => editor.debug.snapshot?.reason).toBe('stop');
+	const root = editor.renderRoot;
+	const localRows = () =>
+		Object.fromEntries(
+			[...root.querySelectorAll('#panel-locals tbody tr')].map((row) => [
+				row.getAttribute('data-path') ?? '',
+				{
+					name: row.querySelector('th bdi')?.textContent ?? '',
+					value: row.querySelector('td bdi')?.textContent?.trim() ?? '',
+					type: row.querySelectorAll('td')[1]?.textContent?.trim() ?? '',
+					depth: row.getAttribute('data-depth'),
+				},
+			]),
+		);
+
+	await expect.poll(() => localRows()['arr']?.type).toBe('Long()');
+	expect(localRows()['pt']?.type).toBe('Point');
+	expect(localRows()['box']?.type).toBe('Box');
+	expect(localRows()['emptyObj']).toMatchObject({ value: 'Nothing', type: 'Nothing' });
+
+	// Expand array, UDT and class instance in Locals.
+	root.querySelector<HTMLButtonElement>('#panel-locals [aria-label="Expand arr"]')!.click();
+	root.querySelector<HTMLButtonElement>('#panel-locals [aria-label="Expand pt"]')!.click();
+	root.querySelector<HTMLButtonElement>('#panel-locals [aria-label="Expand box"]')!.click();
+	await editor.updateComplete;
+
+	expect(localRows()['arr/(1)']).toMatchObject({
+		name: '(1)',
+		value: '11',
+		type: 'Long',
+		depth: '1',
+	});
+	expect(localRows()['arr/(3)']).toMatchObject({
+		name: '(3)',
+		value: '33',
+		type: 'Long',
+		depth: '1',
+	});
+	expect(localRows()['pt/X']).toMatchObject({ name: 'X', value: '3', type: 'Long', depth: '1' });
+	expect(localRows()['box/Label']).toMatchObject({
+		name: 'Label',
+		value: '"init"',
+		type: 'String',
+		depth: '1',
+	});
+
+	// Edit scalar local and nested array/UDT/object members inline.
+	const editInline = async (expr: string, nextValue: string) => {
+		root.querySelector<HTMLButtonElement>(`#panel-locals [aria-label="Edit ${expr}"]`)!.click();
+		await editor.updateComplete;
+		const form = root.querySelector<HTMLFormElement>('#panel-locals .value-edit-form')!;
+		const input = form.querySelector<HTMLInputElement>('input')!;
+		input.value = nextValue;
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		form.dispatchEvent(new Event('submit', { cancelable: true }));
+	};
+
+	await editInline('n', '99');
+	await expect.poll(() => localRows()['n']?.value).toBe('99');
+	await editInline('arr(1)', '42');
+	await expect.poll(() => localRows()['arr/(1)']?.value).toBe('42');
+	await editInline('pt.X', '77');
+	await expect.poll(() => localRows()['pt/X']?.value).toBe('77');
+	await editInline('box.Label', '"edited"');
+	await expect.poll(() => localRows()['box/Label']?.value).toBe('"edited"');
+
+	// A runtime error during assignment displays an inline alert; Escape cancels editing.
+	await editInline('n', '1 / 0');
+	await expect
+		.poll(() => root.querySelector('#panel-locals [role="alert"]')?.textContent)
+		.toBe('Error 11: Division by zero');
+	const editInput = root.querySelector<HTMLInputElement>('#panel-locals .value-edit-input')!;
+	editInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+	await editor.updateComplete;
+	expect(root.querySelector('#panel-locals .value-edit-form')).toBeNull();
+
+	// Watch module variable, array expression, object field and expandable UDT via live evaluate.
+	await showWatches(editor);
+	for (const expr of ['total', 'arr(1) + arr(3)', 'pt', 'box.Label']) {
+		const form = root.querySelector<HTMLFormElement>('.watch-add')!;
+		const input = form.querySelector('input')!;
+		input.value = expr;
+		form.dispatchEvent(new Event('submit', { cancelable: true }));
+		await editor.updateComplete;
+	}
+	await expect.poll(() => rows(editor)['total']).toEqual(['10', 'Long']);
+	expect(rows(editor)['arr(1) + arr(3)']).toEqual(['75', 'Long']);
+	expect(rows(editor)['box.Label']).toEqual(['"edited"', 'String']);
+	expect(rows(editor)['pt']).toEqual(['', 'Point']);
+
+	// Expand the watched UDT container in Watches.
+	root.querySelector<HTMLButtonElement>('#panel-watches [aria-label="Expand pt"]')!.click();
+	await editor.updateComplete;
+	const watchMember = root.querySelector('#panel-watches tr[data-path="watch:pt/X"]');
+	expect(watchMember?.querySelector('td bdi')?.textContent?.trim()).toBe('77');
+
+	// Resume and verify the macro observes every edited value.
+	key(editor, 'F5');
+	await expect.poll(() => editor.running).toBe(false);
+	expect(editor.immediateLines.join('').trim()).toBe('10|99|42|77|edited');
+	expect(h.onNotice).not.toHaveBeenCalled();
 });
 
 it('edits a breakpoint condition, pauses when it is True and explains one it cannot check', async () => {
