@@ -77,6 +77,19 @@ describe('createCommentReadStore', () => {
 		expect((await records()).size).toBe(COMMENT_READ_LIMIT);
 	});
 
+	it('keeps every record in date when many expire as many come in', async () => {
+		let now = start;
+		const store = createCommentReadStore(name, () => now);
+		const keys = (prefix: string, length: number) =>
+			Array.from({ length }, (_, index) => `${prefix}${index}`);
+		await store.markRead(keys('expired', 2000));
+		now += (COMMENT_READ_DAYS - 1) * day;
+		await store.markRead(keys('kept', COMMENT_READ_LIMIT - 2000));
+		now += 2 * day;
+		await store.markRead(keys('new', 2000));
+		expect((await records()).size).toBe(COMMENT_READ_LIMIT);
+	});
+
 	it('clears everything, and works again after the database was deleted', async () => {
 		const store = createCommentReadStore(name, () => start);
 		await store.markRead(['a']);

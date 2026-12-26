@@ -44,13 +44,18 @@ function transaction<T>(
 	});
 }
 
-/** Deletes the records of `range`, oldest first, up to `count` of them. */
-function deleteOldest(store: IDBObjectStore, count: number, range?: IDBKeyRange): void {
+/** Deletes the records of `range`, oldest first, up to `count` of them, then calls `done`. */
+function deleteOldest(
+	store: IDBObjectStore,
+	count: number,
+	range?: IDBKeyRange,
+	done?: () => void,
+): void {
 	let left = count;
 	const request = store.index(BY_DAY).openCursor(range);
 	request.onsuccess = () => {
 		const cursor = request.result;
-		if (!cursor || left-- <= 0) return;
+		if (!cursor || left-- <= 0) return done?.();
 		cursor.delete();
 		cursor.continue();
 	};
@@ -85,13 +90,16 @@ export function createCommentReadStore(
 				store,
 				Number.POSITIVE_INFINITY,
 				IDBKeyRange.upperBound(day - COMMENT_READ_DAYS),
+				// Counted once those are gone, or records still in date would go in their place.
+				() => {
+					const count = store.count();
+					count.onsuccess = () => {
+						if (count.result > COMMENT_READ_LIMIT) {
+							deleteOldest(store, count.result - COMMENT_READ_LIMIT);
+						}
+					};
+				},
 			);
-			const count = store.count();
-			count.onsuccess = () => {
-				if (count.result > COMMENT_READ_LIMIT) {
-					deleteOldest(store, count.result - COMMENT_READ_LIMIT);
-				}
-			};
 		});
 	return {
 		async read(keys) {
