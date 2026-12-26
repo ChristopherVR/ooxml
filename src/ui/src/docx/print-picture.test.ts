@@ -121,7 +121,18 @@ describe('pictureElement horizontal line', () => {
 	});
 });
 
-it('draws a theme colour of a Graphics Fill in the colour of the document theme', () => {
+it.each([
+	[
+		'the document theme',
+		{ colors: { accent1: 'FF0000' } },
+		'0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0',
+	],
+	[
+		'the default Office theme without a theme part',
+		undefined,
+		`0 0 0 0 ${0x44 / 255} 0 0 0 0 ${0x72 / 255} 0 0 0 0 ${0xc4 / 255} 0 0 0 1 0`,
+	],
+])('draws a theme colour of a Graphics Fill in the colour of %s', (_name, theme, values) => {
 	const element = pictureElement(
 		{
 			partName: 'word/media/icon.svg',
@@ -142,9 +153,7 @@ it('draws a theme colour of a Graphics Fill in the colour of the document theme'
 		() => 'blob:icon',
 		undefined,
 		undefined,
-		{ colors: { accent1: 'FF0000' } } as unknown as ThemeCatalog,
+		theme as unknown as ThemeCatalog | undefined,
 	);
-	expect(element.querySelector('feColorMatrix')?.getAttribute('values')).toBe(
-		'0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0',
-	);
+	expect(element.querySelector('feColorMatrix')?.getAttribute('values')).toBe(values);
 });

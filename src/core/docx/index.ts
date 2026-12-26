@@ -117,7 +117,12 @@ export {
 	newDocxChart,
 	NEW_CHART_SIZE_PX,
 } from './chart-edit';
-export { diagramColorTheme, diagramSchemeColors, resolveDiagramColor } from './diagram-theme';
+export {
+	diagramColorTheme,
+	diagramSchemeColors,
+	pictureSchemeColors,
+	resolveDiagramColor,
+} from './diagram-theme';
 export { carryMergeRecords } from './merge-records';
 export { saveDocx } from './save';
 export { embeddedFontFiles, type EmbeddedFontFile } from './embedded-fonts';

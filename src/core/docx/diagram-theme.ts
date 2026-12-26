@@ -8,6 +8,7 @@ import {
 } from '../drawingml/drawing-color';
 import { themeColorSlotFor } from '../drawingml/theme-color';
 import type { DrawingColor } from '../drawingml/types';
+import { defaultWordTheme } from './default-theme';
 import type { ThemeCatalog } from './theme-model';
 
 /** A `DrawingColorTheme` over the document theme, honouring the `clrSchemeMapping` of `settings.xml`. */
@@ -59,4 +60,16 @@ export function diagramSchemeColors(theme: ThemeCatalog | undefined): Record<str
 		if (hex) scheme[name] = hex;
 	}
 	return scheme;
+}
+
+let officeScheme: Record<string, string> | undefined;
+
+/**
+ * The scheme colours a picture's effects resolve against: the document's, or Office's default ones
+ * in a document without a theme part, which is also the theme such a document is saved with.
+ */
+export function pictureSchemeColors(theme: ThemeCatalog | undefined): Record<string, string> {
+	return theme
+		? diagramSchemeColors(theme)
+		: (officeScheme ??= diagramSchemeColors(defaultWordTheme()));
 }

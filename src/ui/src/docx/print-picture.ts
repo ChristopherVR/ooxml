@@ -1,7 +1,7 @@
 import { pictureNeedsSvg, pictureSvg } from '../picture-view';
 import type { DrawingFill, DrawingSvgShadow } from 'ooxml-core/drawingml';
 import {
-	diagramSchemeColors,
+	pictureSchemeColors,
 	type DocumentModel,
 	type LinkedPicture,
 	type TextBoxContent,
@@ -236,7 +236,7 @@ export function pictureElement(
 		return linked;
 	}
 	const url = object.partName ? pictureUrl?.(object.partName, object.contentType) : undefined;
-	const scheme = object.pictureFill?.effects?.length ? diagramSchemeColors(theme) : undefined;
+	const scheme = object.pictureFill?.effects?.length ? pictureSchemeColors(theme) : undefined;
 	const framed =
 		url && object.frameSvg
 			? pictureFrameElement(
