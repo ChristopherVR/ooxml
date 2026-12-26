@@ -219,12 +219,12 @@ const posterSrc = computed(() =>
 );
 
 /**
- * Loop / autoplay flags parsed off the slide. A sound plays by itself in a show only: in the editor,
- * where a video at least is muted, every narration of the deck would start at once.
+ * Loop / autoplay flags parsed off the slide. Media plays by itself in a show only: in the editor
+ * every narration and recorded clip of the deck would start at once.
  */
 const shouldLoop = computed(() => mediaPlaybackAttributes(playbackSource.value).loop);
 const shouldAutoPlay = computed(
-	() => props.element.type === 'media' && props.element.autoPlay === true,
+	() => props.presenting && props.element.type === 'media' && props.element.autoPlay === true,
 );
 
 /**
@@ -374,7 +374,6 @@ const hitTargetStyle = useElementHitTargetStyle(
 			:poster="posterSrc"
 			:loop="shouldLoop"
 			:autoplay="shouldAutoPlay"
-			:muted="shouldAutoPlay && !presenting"
 			preload="metadata"
 			playsinline
 			:style="{
@@ -392,7 +391,7 @@ const hitTargetStyle = useElementHitTargetStyle(
 			:src="mediaSrc"
 			:controls="showControls"
 			:loop="shouldLoop"
-			:autoplay="shouldAutoPlay && presenting"
+			:autoplay="shouldAutoPlay"
 			:style="{ width: '100%', pointerEvents: interactive ? 'none' : 'auto' }"
 		/>
 		<template v-else-if="fallback.poster && posterSrc">

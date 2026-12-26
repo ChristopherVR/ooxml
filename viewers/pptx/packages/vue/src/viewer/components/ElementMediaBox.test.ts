@@ -69,6 +69,19 @@ describe('elementMediaBox narration', () => {
 		show.unmount();
 	});
 
+	it('starts a recorded clip in a show and not in the editor either', () => {
+		const clip = makeMedia({
+			mediaType: 'video',
+			mediaData: 'data:video/mp4;base64,AAAA',
+			autoPlay: true,
+		});
+		for (const presenting of [false, true]) {
+			const box = mountMedia(clip, { presenting, interactive: !presenting });
+			expect((box.get('video').element as HTMLVideoElement).autoplay).toBe(presenting);
+			box.unmount();
+		}
+	});
+
 	it('is silent in a show without Play Narrations, and another sound is not', async () => {
 		for (const isNarration of [true, false]) {
 			const surface = { presenting: true, interactive: false };
