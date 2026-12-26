@@ -168,7 +168,8 @@ export function buildGeneratedDiagramCache(
 			value: 'tx1',
 			transforms: [],
 		};
-		const body = parseDrawingRichTextBody(first(point, 't', NS.dgm));
+		// A shape that shows no words has no text body: PowerPoint drops the whole drawing for one.
+		const body = shape.text && parseDrawingRichTextBody(first(point, 't', NS.dgm));
 		if (body) {
 			const props = body.bodyProperties;
 			if (
@@ -263,6 +264,8 @@ export function buildGeneratedDiagramCache(
 	const pointIds = new Set(
 		children(points, 'pt', NS.dgm).map((point) => point.getAttribute('modelId')),
 	);
+	const presId =
+		input.layoutId ?? model.points.find(({ type }) => type === 'doc')?.layoutTypeId ?? '';
 	drawing.shapes.forEach((shape, index) => {
 		const id = serialized.modelIds.get(shape.modelId)!;
 		// A presentation point Office laid out keeps its markup; the regenerated shape binds to it.
@@ -290,7 +293,7 @@ export function buildGeneratedDiagramCache(
 				destId: id,
 				srcOrd: '0',
 				destOrd: '0',
-				presId: input.layoutId ?? '',
+				presId,
 			});
 		add(marker, GENERATED_DIAGRAM_CACHE_NS, 'oc:shape', { id });
 	});

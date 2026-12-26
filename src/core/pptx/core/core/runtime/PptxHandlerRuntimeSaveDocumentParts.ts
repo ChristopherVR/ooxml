@@ -53,6 +53,7 @@ import {
 	buildGeneratedDiagramCache,
 	withDiagramDrawingRelationship,
 } from '../../../../diagram/write/cache';
+import { withPlacedPresentation } from '../../../../diagram/write/presentation-place';
 import {
 	withDiagramPictureSources,
 	diagramPictureRelationships,
@@ -338,7 +339,15 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 						if (pictureCache)
 							this.zip.file(
 								dataPartPath,
-								withDiagramDrawingRelationship(pictureCache.dataXml, smartArtData.drawingRelId),
+								withDiagramDrawingRelationship(
+									withPlacedPresentation(
+										pictureCache.dataXml,
+										pictureCache.drawingXml,
+										existingXml,
+										this.saveModelId,
+									),
+									smartArtData.drawingRelId,
+								),
 							);
 						else {
 							const bound = bindSmartArtDrawingShapes(

@@ -303,7 +303,9 @@ export function previewDiagramLayout(input: DiagramPreviewInput): DiagramPreview
 					const source = input.nodes.find((entry) => entry.id === id);
 					return source ? [source] : [];
 				});
-				if (textNodes.length) shape.text = diagramPreviewText(textNodes, node.fontSize);
+				// A picture placeholder names the item it illustrates; the item's words are in its text box.
+				if (textNodes.length && !(node.picturePlaceholder && !node.text))
+					shape.text = diagramPreviewText(textNodes, node.fontSize);
 				if (shape.text) {
 					if (node.textVerticalAnchor) shape.text.anchor = node.textVerticalAnchor;
 					for (const paragraph of shape.text.paragraphs)
