@@ -1534,6 +1534,8 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			tableEditorState: state.tableEditorState,
 			viewRootRef: containerRef,
 			selectTableCells: (next) => state.setTableEditorState(next),
+			selectedElements: state.selectedElements,
+			updateElementsById: editorOps.ops.updateElementsById,
 			updateElementById: editorOps.ops.updateElementById,
 			insertElement: editorOps.insertHandlers.addElement,
 			replaceElement: (elementId, elements) => {

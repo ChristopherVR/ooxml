@@ -1,5 +1,7 @@
 import type { ChangeCaseMode, TableCellsFontUpdate, TableCellsTextFormat } from 'ooxml-ui/pptx';
 import {
+	caseRewrite,
+	describeTextRewrite,
 	tableCellsChangeCasePatch,
 	tableCellsCommandPatch,
 	tableCellsTextFormat,
@@ -37,7 +39,8 @@ export function tableTextChangeCasePatch(
 		return undefined;
 	}
 	const cells = editor.tableCells.cellsFor(element.id);
-	return tableCellsChangeCasePatch(element, cells.length > 0 ? cells : undefined, mode);
+	const patch = tableCellsChangeCasePatch(element, cells.length > 0 ? cells : undefined, mode);
+	return describeTextRewrite(patch, caseRewrite(mode));
 }
 
 /** The ribbon's toggle state for a selected table (its first selected cell). */

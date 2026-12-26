@@ -1,6 +1,8 @@
 import type { ChangeCaseMode } from 'ooxml-ui/pptx';
 import {
 	applyCaseTransformToSegments,
+	caseRewrite,
+	describeTextRewrite,
 	describeFontSizeStepPatch,
 	elementAtLiveSelection,
 	elementBulletKind,
@@ -271,7 +273,8 @@ export function changeTextCase(el: PptxElement, mode: ChangeCaseMode): Partial<P
 			? remapTextToSegments(liveText, el.textSegments, el.textStyle)
 			: el.textSegments;
 	const textSegments = applyCaseTransformToSegments(baseSegments, null, mode);
-	return { textSegments, text: textSegments.map((s) => s.text).join('') } as Partial<PptxElement>;
+	const text = textSegments.map((s) => s.text).join('');
+	return describeTextRewrite({ textSegments, text }, caseRewrite(mode));
 }
 
 /** Reset every character toggle/colour to the default (unformatted) state. */

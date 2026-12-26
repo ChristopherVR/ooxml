@@ -12,7 +12,9 @@ import type {
 	TableCellsTextFormat,
 } from 'ooxml-ui/pptx';
 import {
+	caseRewrite,
 	describeFontSizeStep,
+	describeTextRewrite,
 	stepFontSizePt,
 	tableCellsChangeCasePatch,
 	tableCellsCommandPatch,
@@ -122,7 +124,8 @@ export function tableFontRequestPatch(
 	}
 	const cells = tableFontCells(element, selection);
 	if (id === 'home.font.changeCase') {
-		return tableCellsChangeCasePatch(element, cells, value as ChangeCaseMode);
+		const mode = value as ChangeCaseMode;
+		return describeTextRewrite(tableCellsChangeCasePatch(element, cells, mode), caseRewrite(mode));
 	}
 	const update = tableUpdate(id, value, tableCellsTextFormat(element, cells));
 	return update ? tableCellsCommandPatch(element, cells, update) : undefined;

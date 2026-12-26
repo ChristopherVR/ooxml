@@ -77,7 +77,7 @@
 		}
 		if (name === 'changeCase') {
 			const mode = value as ChangeCaseMode;
-			editor.patchSelected((current) => tableTextChangeCasePatch(editor, current, mode) ?? {});
+			editor.patchSelectedText((current) => tableTextChangeCasePatch(editor, current, mode) ?? {});
 			return true;
 		}
 		const size = (pt: number) => ({ fontSize: Math.min(400, Math.max(1, pt)) });
@@ -157,7 +157,7 @@
 				break;
 			case 'changeCase': {
 				const mode = value as Parameters<typeof changeCasePatch>[1];
-				editor.patchSelected((current, snapshot) => {
+				editor.patchSelectedText((current, snapshot) => {
 					if (!snapshot) {return changeCasePatch(current, mode);}
 					const { text, textSegments } = transformInlineListCase(snapshot, null, mode);
 					return { text, textSegments };

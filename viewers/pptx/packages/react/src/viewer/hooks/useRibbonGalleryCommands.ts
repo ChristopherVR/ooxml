@@ -4,6 +4,7 @@ import {
 	createTableBorderPen,
 	createTableViewOptions,
 	galleryDeckView,
+	planGalleryFanOut,
 	tableLayoutCells,
 } from 'ooxml-ui/pptx';
 import type {
@@ -36,6 +37,7 @@ import type { RefObject } from 'react';
 
 import type { RibbonGalleryCommands } from '../components/ribbon-gallery-context';
 import type { TableCellEditorState } from '../types';
+import type { ElementOperations } from './element-operations-types';
 
 export interface UseRibbonGalleryCommandsInput {
 	selectedElement: PptxElement | null | undefined;
@@ -50,6 +52,9 @@ export interface UseRibbonGalleryCommandsInput {
 	/** Make these cells the table's cell selection (Table Layout > Select). */
 	selectTableCells?: (state: TableCellEditorState) => void;
 	updateElementById: (elementId: string, updates: Partial<PptxElement>) => void;
+	/** The whole selection and its one write, for the list galleries, which reach all of it. */
+	selectedElements?: readonly PptxElement[];
+	updateElementsById?: ElementOperations['updateElementsById'];
 	/** Replace one element on the active slide with one or more elements (e.g. Convert to Shapes). */
 	replaceElement?: (elementId: string, elements: PptxElement[]) => void;
 	/** Add an element on top of the active slide and select it (Draw Table beside a table). */
@@ -86,6 +91,8 @@ export function useRibbonGalleryCommands(
 		tableEditorState,
 		viewRootRef,
 		selectTableCells,
+		selectedElements,
+		updateElementsById,
 		updateElementById,
 		replaceElement,
 		insertElement,
@@ -156,9 +163,16 @@ export function useRibbonGalleryCommands(
 			}
 			deckStyle?.endPreview();
 			switch (result.kind) {
-				case 'element':
-					updateElementById(result.elementId, result.patch);
+				case 'element': {
+					const { elementId: id, patch } = result;
+					const others = planGalleryFanOut(selectedElement, patch, selectedElements ?? []);
+					if (updateElementsById && others.length > 0) {
+						updateElementsById([{ id, patch }, ...others]);
+					} else {
+						updateElementById(id, patch);
+					}
 					return;
+				}
 				case 'replaceElement':
 					replaceElement?.(result.elementId, result.elements);
 					return;
@@ -187,6 +201,9 @@ export function useRibbonGalleryCommands(
 		},
 		[
 			editable,
+			selectedElement,
+			selectedElements,
+			updateElementsById,
 			updateElementById,
 			replaceElement,
 			insertElement,

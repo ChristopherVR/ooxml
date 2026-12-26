@@ -1,6 +1,7 @@
 import type {
 	AlignEdge,
 	ChangeCaseMode,
+	FormatFanOutEntry,
 	InlineTextEditSnapshot,
 	ListConversionScope,
 	TableCellsFontUpdate,
@@ -15,6 +16,7 @@ import {
 	formattedDraft,
 	getInlineEditorSelectionResult,
 	liveTextFormatPatch,
+	planTextCaseFanOut,
 	planTextCommandFanOut,
 	remapTextToSegments,
 	setElementBullets,
@@ -134,15 +136,14 @@ export function useRibbonActions(input: UseRibbonActionsInput) {
 	}
 
 	/**
-	 * Write a text command's patch of the primary element, and what the command does to the rest of
-	 * the selection. The others take no snapshot of their own, so it is one undo step.
+	 * Write a text command's patch of the primary element, and `others`, what the command does to
+	 * the rest of the selection. The others take no snapshot of their own, so it is one undo step.
 	 */
 	function updateTextSelection(
 		el: PptxElement,
 		patch: Partial<PptxElement>,
-		updates: Partial<TextStyle>,
+		others: readonly FormatFanOutEntry[],
 	): void {
-		const others = planTextCommandFanOut(el, updates, selectedElements.value);
 		ops.updateElement(el.id, patch);
 		for (const other of others) {
 			ops.previewElement(other.id, other.patch);
@@ -161,7 +162,11 @@ export function useRibbonActions(input: UseRibbonActionsInput) {
 		if (Object.keys(patch).length === 0) {
 			return;
 		}
-		updateTextSelection(el, patch as Partial<PptxElement>, updates);
+		updateTextSelection(
+			el,
+			patch as Partial<PptxElement>,
+			planTextCommandFanOut(el, updates, selectedElements.value),
+		);
 	}
 
 	function ribbonUpdateTextStyle(updates: Partial<TextStyle>): void {
@@ -240,7 +245,7 @@ export function useRibbonActions(input: UseRibbonActionsInput) {
 			const live = liveTextFormatPatch(el, wholeTextStylePatch(el, styleUpdates), draft);
 			// Empty when the paragraphs it was for are gone.
 			if (Object.keys(live).length > 0) {
-				updateTextSelection(el, live, updates);
+				updateTextSelection(el, live, planTextCommandFanOut(el, updates, selectedElements.value));
 			}
 			return;
 		}
@@ -248,10 +253,14 @@ export function useRibbonActions(input: UseRibbonActionsInput) {
 		if (!hasTextProperties(listed)) {
 			return;
 		}
-		ops.updateElement(id, {
-			...(liveText !== undefined ? { text: liveText } : {}),
-			...applyTextStyleUpdate(listed, styleUpdates, null).patch,
-		});
+		updateTextSelection(
+			el,
+			{
+				...(liveText !== undefined ? { text: liveText } : {}),
+				...applyTextStyleUpdate(listed, styleUpdates, null).patch,
+			},
+			planTextCommandFanOut(el, updates, selectedElements.value),
+		);
 	}
 
 	/**
@@ -274,8 +283,9 @@ export function useRibbonActions(input: UseRibbonActionsInput) {
 				return;
 			}
 			const patch = tableCellsChangeCasePatch(el, selectedTableCellsFor(el), mode);
-			if (Object.keys(patch).length > 0) {
-				ops.updateElement(el.id, patch as Partial<PptxElement>);
+			const others = planTextCaseFanOut(el, mode, selectedElements.value);
+			if (Object.keys(patch).length > 0 || others.length > 0) {
+				updateTextSelection(el, patch as Partial<PptxElement>, others);
 			}
 			return;
 		}
@@ -322,7 +332,7 @@ export function useRibbonActions(input: UseRibbonActionsInput) {
 		if (typeof baseText === 'string') {
 			(updates as { text?: string }).text = transformTextCase(baseText, mode);
 		}
-		ops.updateElement(id, updates);
+		updateTextSelection(el, updates, planTextCaseFanOut(el, mode, selectedElements.value));
 	}
 
 	/** Flip the selected elements horizontally / vertically as one history entry. */

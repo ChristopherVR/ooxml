@@ -53,16 +53,14 @@ export function toggleListTypePatch(
 	if (result.kind !== 'supported' || (result.snapshot && result.snapshot.elementId !== el.id)) {
 		return {};
 	}
-	return {
-		...(liveText === undefined ? {} : { text: liveText }),
-		...toggleSelectionBullets(
-			current,
-			kind,
-			result.selection,
-			result.snapshot?.textSegments,
-			options,
-		).patch,
-	};
+	const { patch } = toggleSelectionBullets(
+		current,
+		kind,
+		result.selection,
+		result.snapshot?.textSegments,
+		options,
+	);
+	return liveText === undefined ? patch : { text: liveText, ...patch };
 }
 
 /** Increase or decrease the paragraph left margin by one indent step. */

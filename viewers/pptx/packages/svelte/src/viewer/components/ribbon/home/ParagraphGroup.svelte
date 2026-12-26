@@ -79,7 +79,7 @@
 					return;
 				}
 				const kind = id === 'home.paragraph.bullets' ? 'bullet' : 'numbered';
-				editor.patchSelected((current, snapshot) =>
+				editor.patchSelectedText((current, snapshot) =>
 					toggleListTypePatch(current, kind, snapshot, {
 						listConversionScope: editor.listConversionScope,
 					}),

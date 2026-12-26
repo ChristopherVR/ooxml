@@ -134,7 +134,7 @@ export function createTextActions(
 				(el) => table(el, () => ({ characterSpacing: value })) ?? setCharacterSpacing(el, value),
 			),
 		changeCase: (mode) =>
-			applyToSelected((el, snapshot) => {
+			formatText((el, snapshot) => {
 				const tablePatch = tableTextChangeCasePatch(store, el, mode);
 				if (tablePatch) {
 					return tablePatch;
@@ -160,9 +160,9 @@ export function createTextActions(
 			),
 		patchSelectedTextStyle: (patch) => formatText((el) => patchTextStyle(el, patch)),
 		toggleBulletList: () =>
-			applyToSelected((el, snapshot) => toggleListType(el, 'bullet', snapshot, listOptions())),
+			formatText((el, snapshot) => toggleListType(el, 'bullet', snapshot, listOptions())),
 		toggleNumberedList: () =>
-			applyToSelected((el, snapshot) => toggleListType(el, 'numbered', snapshot, listOptions())),
+			formatText((el, snapshot) => toggleListType(el, 'numbered', snapshot, listOptions())),
 		increaseIndent: () => formatText((el) => adjustIndent(el, 1)),
 		decreaseIndent: () => formatText((el) => adjustIndent(el, -1)),
 		setTextAlign: (align) => formatText((el) => setTextAlign(el, align)),

@@ -16,6 +16,7 @@ import {
 	paragraphHomeAction,
 	paragraphHomeControls,
 	paragraphHomeFormat,
+	planGalleryFanOut,
 	selectionBulletKind,
 	steppedParagraphIndent,
 	withHomeGalleries,
@@ -37,7 +38,12 @@ import { LoadContentService } from './load-content.service';
  */
 import { dispatchGalleryResult, galleryContextFor } from './ribbon-gallery-helpers';
 import { homeLanguage, homeTranslator } from './ribbon-home-lang';
-import { isTextElement, patchTextStyle, textStyleOf } from './ribbon-text-helpers';
+import {
+	isTextElement,
+	patchTextStyle,
+	textStyleOf,
+	updateTextSelection,
+} from './ribbon-text-helpers';
 import { TableSelectionService } from './table-selection.service';
 import { ViewerCanvasEditingService } from './viewer-canvas-editing.service';
 import { ViewerThemeGalleryService } from './viewer-theme-gallery.service';
@@ -133,10 +139,7 @@ export class RibbonParagraphControlsComponent {
 			if (value === undefined) {
 				this.toggleList(id === 'home.paragraph.bullets' ? 'bullet' : 'numbered');
 			} else {
-				dispatchGalleryResult(
-					homeGalleryApply('paragraph', id, String(value), this.galleryContext()) ?? null,
-					{ editor: this.editor, slideIndex: this.slideIndex(), themes: this.themes },
-				);
+				this.pickList(id, String(value));
 			}
 			return;
 		}
@@ -166,6 +169,15 @@ export class RibbonParagraphControlsComponent {
 			this.changeIndent(action.delta);
 		} else if (action?.kind === 'align') {
 			this.setAlign(action.align);
+		}
+	}
+	/** A tile of the Bullet or Numbering library, for every selected element. */
+	private pickList(id: string, item: string): void {
+		const element = this.selectedElement();
+		const result = homeGalleryApply('paragraph', id, item, this.galleryContext());
+		if (element && result?.kind === 'element') {
+			const slideIndex = this.slideIndex();
+			updateTextSelection(this.editor, slideIndex, element, result.patch, planGalleryFanOut);
 		}
 	}
 	/** Step the paragraph left-indent by `deltaPx` (clamped at 0). */

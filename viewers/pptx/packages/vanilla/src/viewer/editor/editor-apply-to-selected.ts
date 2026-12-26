@@ -71,13 +71,14 @@ export function createApplyToSelected(
 			live?.kind === 'supported' && live.snapshot.elementId === id ? live.snapshot : undefined;
 		const current = snapshot ? elementWithDraft(el, snapshot) : el;
 		let patch = build(current, snapshot);
-		if (Object.keys(patch).length === 0) {
+		// Text in the case it has already is left as it is, but the rest of the selection may not be.
+		if (Object.keys(patch).length === 0 && reach !== 'text') {
 			return;
 		}
 		// The text in the open editor, and only its selected part, not the text in the model.
 		const formatted = liveTextFormatPatch(el, patch, snapshot);
 		// Empty when the paragraphs it was for are gone.
-		if (Object.keys(formatted).length === 0) {
+		if (formatted !== patch && Object.keys(formatted).length === 0) {
 			return;
 		}
 		const rebuilt = formatted !== patch;
@@ -120,6 +121,9 @@ export function createApplyToSelected(
 				(entry) => [entry.id, entry.patch],
 			),
 		);
+		if (Object.keys(patch).length === 0 && others.size === 0) {
+			return;
+		}
 		ops.pushHistory();
 		store.set(
 			replaceActiveElements(

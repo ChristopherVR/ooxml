@@ -139,6 +139,9 @@ export class EditorElementController {
 			return;
 		}
 		const others = plan(primary, patch, this.#editor.selectedElements);
+		if (Object.keys(patch).length === 0 && others.length === 0) {
+			return;
+		}
 		this.#editor.pushHistory();
 		this.#editor.replaceActiveElements(this.#patched(id, patch));
 		for (const other of others) {
@@ -174,13 +177,14 @@ export class EditorElementController {
 			read?.kind === 'supported' && read.snapshot.elementId === id ? read.snapshot : undefined;
 		const current = snapshot ? elementWithDraft(element, snapshot) : element;
 		let patch = typeof build === 'function' ? build(current, snapshot) : build;
-		if (!Object.keys(patch).length) {
+		// Text in the case it has already is left as it is, but the rest of the selection may not be.
+		if (!Object.keys(patch).length && scope !== 'text') {
 			return;
 		}
 		// The text in the open editor, and only its selected part, not the text in the model.
 		const live = liveTextFormatPatch(element, patch, snapshot);
 		// Empty when the paragraphs it was for are gone.
-		if (!Object.keys(live).length) {
+		if (live !== patch && !Object.keys(live).length) {
 			return;
 		}
 		const rebuilt = live !== patch;

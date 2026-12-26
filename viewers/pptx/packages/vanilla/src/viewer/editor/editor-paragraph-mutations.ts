@@ -58,16 +58,14 @@ export function toggleListType(
 	if (result.kind !== 'supported' || (result.snapshot && result.snapshot.elementId !== el.id)) {
 		return {};
 	}
-	return {
-		...(liveText === undefined ? {} : { text: liveText }),
-		...toggleSelectionBullets(
-			current,
-			kind,
-			result.selection,
-			result.snapshot?.textSegments,
-			options,
-		).patch,
-	};
+	const { patch } = toggleSelectionBullets(
+		current,
+		kind,
+		result.selection,
+		result.snapshot?.textSegments,
+		options,
+	);
+	return liveText === undefined ? patch : { text: liveText, ...patch };
 }
 
 /** Step the paragraph left margin (indent) by `deltaSteps` * {@link INDENT_STEP_PX}, clamped >= 0. */

@@ -13,13 +13,16 @@ import {
 	heldParagraphs,
 	inlineListBodyText,
 	liveTextFormatPatch,
+	planTextCaseFanOut,
 	planTextCommandFanOut,
+	planTextPatchFanOut,
 	readLiveTextSelection,
 	showLiveText,
 	transformInlineListCase,
 	remapTextToSegments,
 	toggleSelectionBullets,
 } from 'ooxml-ui/pptx';
+import type { FormatFanOutEntry } from 'ooxml-ui/pptx';
 import { hasTextProperties } from 'pptx-viewer-core';
 import type { PptxElement, TextSegment, TextStyle } from 'pptx-viewer-core';
 import { useCallback, useRef } from 'react';
@@ -98,19 +101,18 @@ export function useTextElementOperations(input: TextOperationsInput) {
 	}, [selectedElement, inlineEditingElementId, inlineEditingText, inlineEditingSnapshotRef]);
 
 	/**
-	 * Write a command's patch of the primary element together with what the command does to the rest
-	 * of the selection: one write, so a master or layout keeps all of it, and one undo step.
+	 * Write a command's patch of the primary element together with `others`, what the command does to
+	 * the rest of the selection: one write, so a master or layout keeps all of it, and one undo step.
 	 */
 	const updateSelection = useCallback(
-		(patch: Partial<PptxElement>, updates: Partial<TextStyle>) => {
-			const others = planTextCommandFanOut(selectedElement, updates, selectedElements ?? []);
+		(patch: Partial<PptxElement>, others: readonly FormatFanOutEntry[]) => {
 			if (!selectedElement || !updateElementsById || others.length === 0) {
 				updateSelectedElement(patch);
 				return;
 			}
 			updateElementsById([{ id: selectedElement.id, patch }, ...others]);
 		},
-		[selectedElement, selectedElements, updateElementsById, updateSelectedElement],
+		[selectedElement, updateElementsById, updateSelectedElement],
 	);
 
 	const latestStyleUpdate = useRef<((updates: Partial<TextStyle>) => void) | undefined>(undefined);
@@ -127,6 +129,7 @@ export function useTextElementOperations(input: TextOperationsInput) {
 				return;
 			}
 
+			const others = () => planTextCommandFanOut(selectedElement, updates, selectedElements ?? []);
 			const isLiveEditing = selectedElement.id === inlineEditingElementId;
 			let currentSegments = liveTextSegments();
 			const selectionResult = getInlineEditorSelectionResult(currentSegments, {
@@ -156,7 +159,7 @@ export function useTextElementOperations(input: TextOperationsInput) {
 				if (live !== whole) {
 					// Empty when the paragraphs it was for are gone.
 					if (Object.keys(live).length > 0) {
-						updateSelection(live, updates);
+						updateSelection(live, others());
 					}
 					return;
 				}
@@ -191,10 +194,10 @@ export function useTextElementOperations(input: TextOperationsInput) {
 					{ listConversionScope },
 				);
 				setPendingSelectionRestore(result.selection);
-				updateSelectedElement({
-					...result.patch,
-					...(isLiveEditing ? { text: inlineEditingText } : {}),
-				});
+				updateSelection(
+					{ ...result.patch, ...(isLiveEditing ? { text: inlineEditingText } : {}) },
+					others(),
+				);
 				return;
 			}
 			const { patch, newSelection } = applyTextStyleUpdate(
@@ -211,13 +214,14 @@ export function useTextElementOperations(input: TextOperationsInput) {
 					...patch,
 					...(isLiveEditing ? { text: inlineEditingText } : {}),
 				} as Partial<PptxElement>,
-				updates,
+				others(),
 			);
 		},
 		[
 			selectedElement,
 			updateSelectedElement,
 			updateSelection,
+			selectedElements,
 			inlineEditingElementId,
 			inlineEditingText,
 			liveTextSegments,
@@ -274,15 +278,20 @@ export function useTextElementOperations(input: TextOperationsInput) {
 			if (newSelection) {
 				setPendingSelectionRestore(newSelection);
 			}
-			updateSelectedElement({
-				...patch,
-				...(selectedElement.id === inlineEditingElementId ? { text: inlineEditingText } : {}),
-			} as Partial<PptxElement>);
+			updateSelection(
+				{
+					...patch,
+					...(selectedElement.id === inlineEditingElementId ? { text: inlineEditingText } : {}),
+				} as Partial<PptxElement>,
+				planTextPatchFanOut(selectedElement, patch, selectedElements ?? []),
+			);
 		},
 		[
 			selectedElement,
+			selectedElements,
 			liveTextSegments,
 			updateSelectedElement,
+			updateSelection,
 			inlineEditingElementId,
 			inlineEditingText,
 			listConversionScope,
@@ -351,11 +360,13 @@ export function useTextElementOperations(input: TextOperationsInput) {
 			if (isLiveEditing) {
 				showRewrittenText({ ...selectedElement, ...updates } as PptxElement, null);
 			}
-			updateSelectedElement(updates);
+			updateSelection(updates, planTextCaseFanOut(selectedElement, mode, selectedElements ?? []));
 		},
 		[
 			selectedElement,
+			selectedElements,
 			updateSelectedElement,
+			updateSelection,
 			inlineEditingElementId,
 			inlineEditingText,
 			liveTextSegments,

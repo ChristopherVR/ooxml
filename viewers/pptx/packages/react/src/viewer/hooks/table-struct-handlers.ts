@@ -12,13 +12,20 @@ import {
 	insertTableElementColumn,
 	removeTableElementColumn,
 	getCellText,
+	planTextCaseFanOut,
 	planTextCommandFanOut,
 	setCellText,
 	resolveTableCellEditEnd,
 	tableCellsChangeCasePatch,
 	tableCellsTextStylePatch,
 } from 'ooxml-ui/pptx';
-import type { ChangeCaseMode, TableCellEditEnd, TableCellsFontUpdate } from 'ooxml-ui/pptx';
+import type {
+	ChangeCaseMode,
+	FormatFanOutEntry,
+	TableCellEditEnd,
+	TableCellsFontUpdate,
+} from 'ooxml-ui/pptx';
+import type { PptxElement } from 'pptx-viewer-core';
 
 import type { TableCellEditorState } from '../types';
 import { updateCellTextInRawXml } from '../utils/table-parse';
@@ -128,6 +135,20 @@ export function createTableStructHandlers(input: UseTableOperationsInput): Table
 				: [{ row: ts.rowIndex, col: ts.columnIndex }]
 			: undefined;
 
+	/** Write `patch` of the selected table and `others`, the rest of the selection, as one edit. */
+	const updateSelection = (
+		id: string,
+		patch: Partial<PptxElement>,
+		others: readonly FormatFanOutEntry[],
+	) => {
+		if (others.length > 0) {
+			ops.updateElementsById([{ id, patch }, ...others]);
+		} else {
+			ops.updateElementById(id, patch);
+		}
+		history.markDirty();
+	};
+
 	const handleUpdateCellTextStyle = (styleUpdates: Record<string, unknown>) => {
 		if (!selectedElement || selectedElement.type !== 'table') {
 			return;
@@ -140,13 +161,11 @@ export function createTableStructHandlers(input: UseTableOperationsInput): Table
 		if (Object.keys(patch).length === 0) {
 			return;
 		}
-		const others = planTextCommandFanOut(selectedElement, styleUpdates, selectedElements);
-		if (others.length > 0) {
-			ops.updateElementsById([{ id: selectedElement.id, patch }, ...others]);
-		} else {
-			ops.updateElementById(selectedElement.id, patch);
-		}
-		history.markDirty();
+		updateSelection(
+			selectedElement.id,
+			patch,
+			planTextCommandFanOut(selectedElement, styleUpdates, selectedElements),
+		);
 	};
 
 	const handleTransformCellTextCase = (mode: ChangeCaseMode) => {
@@ -154,11 +173,11 @@ export function createTableStructHandlers(input: UseTableOperationsInput): Table
 			return;
 		}
 		const patch = tableCellsChangeCasePatch(selectedElement, selectedTableCells(), mode);
-		if (Object.keys(patch).length === 0) {
+		const others = planTextCaseFanOut(selectedElement, mode, selectedElements);
+		if (Object.keys(patch).length === 0 && others.length === 0) {
 			return;
 		}
-		ops.updateElementById(selectedElement.id, patch);
-		history.markDirty();
+		updateSelection(selectedElement.id, patch, others);
 	};
 
 	// ── Column / row resizing ─────────────────────────────────────────────

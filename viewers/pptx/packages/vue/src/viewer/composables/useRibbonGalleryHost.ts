@@ -4,6 +4,7 @@ import {
 	createTableBorderPen,
 	createTableViewOptions,
 	galleryDeckView,
+	planGalleryFanOut,
 	tableLayoutCells,
 } from 'ooxml-ui/pptx';
 import type {
@@ -51,6 +52,9 @@ export const RibbonGalleryHostKey: InjectionKey<RibbonGalleryHost> =
 export interface RibbonGallerySinks {
 	/** History-tracked element update (shallow top-level merge). */
 	updateElement: (id: string, patch: Partial<PptxElement>) => void;
+	/** {@link updateElement} without an undo step, and the selection: a list gallery reaches all of it. */
+	previewElement?: (id: string, patch: Partial<PptxElement>) => void;
+	selectedElements?: () => readonly PptxElement[];
 	/** History-tracked element replacement (e.g. SmartArt Convert to Shapes). */
 	replaceElement?: (id: string, elements: PptxElement[]) => void;
 	/** Add an element on top of the active slide and select it (Draw Table beside a table). */
@@ -84,9 +88,15 @@ export function dispatchRibbonGalleryResult(
 	}
 	sinks.deckStyle?.endPreview();
 	switch (result.kind) {
-		case 'element':
+		case 'element': {
+			const selection = sinks.selectedElements?.() ?? [];
+			const others = planGalleryFanOut(selection[0], result.patch, selection);
 			sinks.updateElement(result.elementId, result.patch);
+			for (const other of others) {
+				sinks.previewElement?.(other.id, other.patch);
+			}
 			return;
+		}
 		case 'replaceElement':
 			sinks.replaceElement?.(result.elementId, result.elements);
 			return;

@@ -1,12 +1,17 @@
 /** Home tab text commands on a selection of several elements, over the real editor and its history. */
-import { textFontSizePtToPx } from 'ooxml-ui/pptx';
+import { elementBulletKind, planGalleryFanOut, textFontSizePtToPx } from 'ooxml-ui/pptx';
+import { applyRibbonGalleryItem } from 'ooxml-ui/pptx';
 import { hasTextProperties } from 'pptx-viewer-core';
 import type { PptxElement } from 'pptx-viewer-core';
 import { expect, it } from 'vitest';
 
 import { EditorStateService } from './editor-state.service';
 import { tableFontRequestPatch } from './ribbon-font-table';
-import { patchTextStyle, updateTextSelection } from './ribbon-text-helpers';
+import {
+	patchTextStyle,
+	transformSelectedTextCase,
+	updateTextSelection,
+} from './ribbon-text-helpers';
 import { stepSelectionFontSize } from './viewer-keyboard-text-commands';
 
 const box = (id: string, sizePt: number, extra: Record<string, unknown> = {}): PptxElement =>
@@ -68,6 +73,17 @@ const bold = [
 	[true, 12],
 ];
 
+/** The list kind and the text of each element. */
+const lists = (list: readonly PptxElement[]): unknown[] =>
+	list.map((element) =>
+		hasTextProperties(element)
+			? [elementBulletKind(element), element.text]
+			: element.type === 'table' && element.tableData?.rows[0]?.cells[0]?.text,
+	);
+const plain = [['none', 'a'], ['none', 'b'], ['none', 'locked'], 'cell'];
+const bulleted = [['bullet', 'a'], ['bullet', 'b'], ['none', 'locked'], 'cell'];
+const upper = [['none', 'A'], ['none', 'B'], ['none', 'locked'], 'CELL'];
+
 function setup(ids = ['a', 'b', 'locked', 't']) {
 	const editor = new EditorStateService();
 	editor.setSlides([{ id: 's1', rId: 'r1', slideNumber: 1, elements: elements() }]);
@@ -108,7 +124,31 @@ it('takes the change of a table to the boxes selected with it', () => {
 	]);
 });
 
-it('formats only the text being typed, and lists only in the first element', () => {
+it('lists every unlocked selected box and changes the case of all text, one undo step each', () => {
+	const { editor, list, primary } = setup();
+	patchTextStyle(editor, 0, primary(), { listType: 'bullet' });
+	expect(lists(list())).toEqual(bulleted);
+	editor.undo();
+	transformSelectedTextCase(editor, 0, primary(), 'upper');
+	expect(lists(list())).toEqual(upper);
+	editor.undo();
+	expect(lists(list())).toEqual(plain);
+	expect(editor.canUndo()).toBe(false);
+});
+
+it('takes a pick of the Bullet library, and the case of table cells, to the rest', () => {
+	const { editor, list, primary } = setup();
+	const pick = applyRibbonGalleryItem('bullets', 'arrow', { element: primary() });
+	const { patch } = pick as { patch: Partial<PptxElement> };
+	updateTextSelection(editor, 0, primary(), patch, planGalleryFanOut);
+	expect(lists(list())).toEqual(bulleted);
+	const other = setup(['t', 'b']);
+	const cells = tableFontRequestPatch(other.primary(), null, 'home.font.changeCase', 'upper')!;
+	updateTextSelection(other.editor, 0, other.primary(), cells);
+	expect(lists(other.list())).toEqual([['none', 'a'], ['none', 'B'], ['none', 'locked'], 'CELL']);
+});
+
+it('formats only the text being typed', () => {
 	const { editor, list, primary } = setup(['a', 'b']);
 	const caption = list()[1];
 	const surface = document.createElement('div');
@@ -116,8 +156,8 @@ it('formats only the text being typed, and lists only in the first element', () 
 	surface.textContent = 'a';
 	document.body.append(surface);
 	patchTextStyle(editor, 0, primary(), { bold: true });
-	surface.remove();
-	expect(list()[1]).toEqual(caption);
 	patchTextStyle(editor, 0, primary(), { listType: 'bullet' });
+	transformSelectedTextCase(editor, 0, primary(), 'upper');
+	surface.remove();
 	expect(list()[1]).toEqual(caption);
 });

@@ -2,13 +2,21 @@
 import type { PptxElement } from 'ooxml-core/pptx';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { elementBulletKind, setElementBullets } from '../bullet-toggle';
+import { toggleSelectionBullets } from '../bullet-toggle-selection';
 import { textFontSizePatch, wholeTextStylePatch } from '../inspector-helpers';
 import { indentStepUpdate } from '../paragraph-indent-step';
+import { applyRibbonGalleryItem } from '../ribbon-galleries/gallery-registry';
+import { hasBulletLibrary } from '../ribbon-galleries/list-library-apply';
+import { BULLET_LIBRARY } from '../ribbon-galleries/list-library-catalog';
 import {
+	planGalleryFanOut,
+	planTextCaseFanOut,
 	planTextCommandFanOut,
 	planTextPatchFanOut,
 	tableCellsCommandPatch,
 } from './text-command-fan-out';
+import { textCasePatch } from './text-rewrite';
 import { describeFontSizeStep, describeFontSizeStepPatch } from './text-step-change';
 
 const PX = 96 / 72;
@@ -86,15 +94,77 @@ describe('planTextCommandFanOut', () => {
 		expect(text!.textStyle.paragraphMarginLeft).toBe(48);
 	});
 
-	it('leaves the others alone for a list, for one element, and while text is typed', () => {
+	it('makes a list of every other box, not of tables and lines, with the styles set with it', () => {
+		const [a, b, t] = [box('a', 20), box('b', 30), table('t', 12)];
+		const line = box('c', 10, { type: 'connector' });
+		const plan = planTextCommandFanOut(a, { listType: 'numbered', bold: true }, [a, b, line, t]);
+		expect(plan.map(({ id }) => id)).toEqual(['b']);
+		const listed = { ...b, ...plan[0]!.patch } as PptxElement;
+		expect(elementBulletKind(listed)).toBe('numbered');
+		expect(written(plan)[0]!.textSegments.at(-1)!.style.bold).toBe(true);
+		// Cells have no paragraph list, so a list command on a table is about nothing.
+		expect(planTextCommandFanOut(t, { listType: 'bullet' }, [t, a])).toEqual([]);
+	});
+
+	it('turns the lists of the others off with the one of the primary', () => {
+		const listed = (id: string) => {
+			const plain = box(id, 20);
+			return { ...plain, ...setElementBullets(plain, 'bullet') } as PptxElement;
+		};
+		const [a, b] = [listed('a'), listed('b')];
+		const { patch } = toggleSelectionBullets(a, 'bullet', null);
+		const [other] = planTextPatchFanOut(a, patch, [a, b]);
+		expect(elementBulletKind({ ...b, ...other!.patch } as PptxElement)).toBe('none');
+	});
+
+	it('leaves the others alone for one element and while text is typed', () => {
 		const [a, b] = [box('a', 20), box('b', 30)];
-		expect(planTextCommandFanOut(a, { listType: 'bullet' }, [a, b])).toEqual([]);
 		expect(planTextCommandFanOut(a, { bold: true }, [a])).toEqual([]);
 		expect(planTextCommandFanOut(null, { bold: true }, [a, b])).toEqual([]);
 		const editor = document.createElement('div');
 		editor.setAttribute('data-inline-editor', '');
 		document.body.append(editor);
 		expect(planTextCommandFanOut(a, { bold: true }, [a, b])).toEqual([]);
+		expect(planTextCommandFanOut(a, { listType: 'bullet' }, [a, b])).toEqual([]);
+		expect(planTextCaseFanOut(a, 'upper', [a, b])).toEqual([]);
+	});
+});
+
+describe('planTextCaseFanOut', () => {
+	it('changes the case of the text of each other box and table, not of a locked one', () => {
+		const [a, b, t] = [box('a', 20), box('b', 30), table('t', 12)];
+		const locked = box('l', 10, { locks: { noMove: true } });
+		const plan = planTextCaseFanOut(a, 'upper', [a, b, locked, t]);
+		expect(plan.map(({ id }) => id)).toEqual(['b', 't']);
+		expect(plan[0]!.patch).toMatchObject({ text: 'HI', textSegments: [{ text: 'HI' }] });
+		expect(plan[1]!.patch).toMatchObject({ tableData: { rows: [{ cells: [{ text: 'A' }] }] } });
+		expect(planTextCaseFanOut(a, 'lower', [a, b])).toEqual([]);
+	});
+
+	it('keeps the letter of a numbered paragraph and the breaks between paragraphs', () => {
+		const lettered = box('b', 20, {
+			textSegments: [
+				{ text: 'a. ', style: {}, bulletInfo: { autoNumType: 'alphaLcPeriod' } },
+				{ text: 'one', style: {} },
+				{ text: '\n', style: {}, isParagraphBreak: true },
+				{ text: 'two', style: {} },
+			],
+		});
+		const patch = textCasePatch(lettered, 'upper') as { text: string; textSegments: object[] };
+		expect(patch.text).toBe('ONE\nTWO');
+		expect(patch.textSegments[0]).toMatchObject({ text: 'a. ' });
+	});
+});
+
+describe('planGalleryFanOut', () => {
+	it('gives the picked bullet to every selected box, and no other gallery its pick', () => {
+		const [a, b] = [box('a', 20), box('b', 30)];
+		const picked = applyRibbonGalleryItem('bullets', BULLET_LIBRARY[1]!.key, { element: a });
+		const { patch } = picked as { patch: Partial<PptxElement> };
+		const [other] = planGalleryFanOut(a, patch, [a, b]);
+		const listed = { ...b, ...other!.patch } as PptxElement;
+		expect(hasBulletLibrary(listed, BULLET_LIBRARY[1]!)).toBe(true);
+		expect(planGalleryFanOut(a, { rotation: 20 }, [a, b])).toEqual([]);
 	});
 });
 

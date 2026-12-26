@@ -1,4 +1,10 @@
-import { commitsThroughDeckStyle, createDeckStyleHost, replaceElementInList } from 'ooxml-ui/pptx';
+import {
+	commitsThroughDeckStyle,
+	createDeckStyleHost,
+	formatSelectionElements,
+	planGalleryFanOut,
+	replaceElementInList,
+} from 'ooxml-ui/pptx';
 import type {
 	DeckStyleHandler,
 	DeckStyleHost,
@@ -145,13 +151,19 @@ export function createGalleryActions(deps: GalleryActionsDeps): GalleryActions {
 				if (!elements.some((element) => element.id === result.elementId)) {
 					return;
 				}
+				const primary = elements.find((element) => element.id === state.selectedElementId);
+				const selection = formatSelectionElements(primary, state.selectedElementIds, elements);
+				// A list gallery reaches the whole selection, any other one this element alone.
+				const patches = new Map(
+					planGalleryFanOut(primary, result.patch, selection).map(({ id, patch }) => [id, patch]),
+				).set(result.elementId, result.patch);
 				ops.pushHistory();
 				store.set(
 					replaceActiveElements(
 						state,
 						elements.map((element) =>
-							element.id === result.elementId
-								? ({ ...element, ...result.patch } as PptxElement)
+							patches.has(element.id)
+								? ({ ...element, ...patches.get(element.id) } as PptxElement)
 								: element,
 						),
 					),

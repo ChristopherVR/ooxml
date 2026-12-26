@@ -1,5 +1,10 @@
 /** Home tab text commands on a selection of several elements, over the real editor and its history. */
-import { textFontSizePtToPx } from 'ooxml-ui/pptx';
+import {
+	applyRibbonGalleryItem,
+	elementBulletKind,
+	planGalleryFanOut,
+	textFontSizePtToPx,
+} from 'ooxml-ui/pptx';
 import { hasTextProperties } from 'pptx-viewer-core';
 import type { PptxElement } from 'pptx-viewer-core';
 import { expect, it } from 'vitest';
@@ -7,7 +12,8 @@ import { expect, it } from 'vitest';
 import { adjustFontSizePatch, toggleTextFlagPatch } from './editor-format-mutations';
 import { toggleListTypePatch } from './editor-paragraph-mutations';
 import { EditorState } from './editor-state.svelte';
-import { tableTextFormatPatch } from './editor-table-text-format';
+import { tableTextChangeCasePatch, tableTextFormatPatch } from './editor-table-text-format';
+import { changeCasePatch } from './editor-text-extra-mutations';
 
 const box = (id: string, sizePt: number, extra: Record<string, unknown> = {}): PptxElement =>
 	({
@@ -68,13 +74,25 @@ const bold = [
 	[true, 12],
 ];
 
+/** The list kind and the text of each element. */
+const lists = (list: readonly PptxElement[]): unknown[] =>
+	list.map((element) =>
+		hasTextProperties(element)
+			? [elementBulletKind(element), element.text]
+			: element.type === 'table' && element.tableData?.rows[0]?.cells[0]?.text,
+	);
+const plain = [['none', 'a'], ['none', 'b'], ['none', 'locked'], 'cell'];
+const bulleted = [['bullet', 'a'], ['bullet', 'b'], ['none', 'locked'], 'cell'];
+const upper = [['none', 'A'], ['none', 'B'], ['none', 'locked'], 'CELL'];
+
 function setup(ids = ['a', 'b', 'locked', 't']) {
 	const editor = new EditorState({ getCurrent: () => 0, getHandler: () => null });
 	editor.editable = true;
 	editor.setSlides([{ id: 's1', rId: 'r1', slideNumber: 1, elements: elements() }]);
 	// The element selected last is the primary one here.
 	editor.selection.setAll([...ids].reverse());
-	return { editor, now: () => read(editor.slides[0]!.elements) };
+	const list = () => editor.slides[0]!.elements;
+	return { editor, now: () => read(list()), listed: () => lists(list()) };
 }
 
 it('formats every unlocked selected element, as one undo step', () => {
@@ -109,7 +127,32 @@ it('takes the change of a table to the boxes selected with it', () => {
 	]);
 });
 
-it('formats only the text being typed, and lists only in the first element', () => {
+it('lists every unlocked selected box and changes the case of all text, one undo step each', () => {
+	const { editor, listed } = setup();
+	editor.patchSelectedText((current) => toggleListTypePatch(current, 'bullet'));
+	expect(listed()).toEqual(bulleted);
+	editor.undo();
+	editor.patchSelectedText((current) => changeCasePatch(current, 'upper'));
+	expect(listed()).toEqual(upper);
+	editor.undo();
+	expect(listed()).toEqual(plain);
+	const cells = setup(['t', 'b']);
+	cells.editor.patchSelectedText(
+		(current) => tableTextChangeCasePatch(cells.editor, current, 'upper') ?? {},
+	);
+	expect(cells.listed()).toEqual([['none', 'a'], ['none', 'B'], ['none', 'locked'], 'CELL']);
+});
+
+it('gives a pick of the Bullet library to every selected box', () => {
+	const { editor, listed } = setup();
+	const element = editor.selectedElement!;
+	const pick = applyRibbonGalleryItem('bullets', 'arrow', { element });
+	const { patch } = pick as { patch: Partial<PptxElement> };
+	editor.applyFormatPatch(element.id, patch, planGalleryFanOut);
+	expect(listed()).toEqual(bulleted);
+});
+
+it('formats only the text being typed', () => {
 	const { editor } = setup(['a', 'b']);
 	const caption = () => editor.slides[0]!.elements[1];
 	const untouched = caption();
@@ -118,8 +161,8 @@ it('formats only the text being typed, and lists only in the first element', () 
 	surface.textContent = 'a';
 	document.body.append(surface);
 	editor.patchSelectedText((current) => toggleTextFlagPatch(current, 'bold'));
+	editor.patchSelectedText((current) => toggleListTypePatch(current, 'bullet'));
+	editor.patchSelectedText((current) => changeCasePatch(current, 'upper'));
 	surface.remove();
-	expect(caption()).toBe(untouched);
-	editor.patchSelected((current, snapshot) => toggleListTypePatch(current, 'bullet', snapshot));
 	expect(caption()).toBe(untouched);
 });

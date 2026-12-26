@@ -10,6 +10,7 @@ import type { PptxElement } from 'ooxml-core/pptx';
 import { hasTextProperties } from 'ooxml-core/pptx';
 
 import { formatAutoNumber } from '../bullet-autonum';
+import { describeTextRewrite, paragraphRewrite } from '../inspector/text-rewrite';
 import type { RibbonGalleryModule } from './gallery-module';
 import type {
 	RibbonGalleryApplyResult,
@@ -68,10 +69,12 @@ function apply(itemId: string, ctx: RibbonGalleryContext): RibbonGalleryApplyRes
 	if (!element || (!known && itemId !== 'none')) {
 		return null;
 	}
+	const scheme = known ? itemId : null;
+	const rest = paragraphRewrite((other) => applyNumberingLibrary(other, scheme));
 	return {
 		kind: 'element',
 		elementId: element.id,
-		patch: applyNumberingLibrary(element, known ? itemId : null) as Partial<PptxElement>,
+		patch: describeTextRewrite(applyNumberingLibrary(element, scheme), rest),
 	};
 }
 

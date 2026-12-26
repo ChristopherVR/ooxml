@@ -1,11 +1,14 @@
 import {
 	buildInlineListStylePatch,
+	caseRewrite,
 	deferWhileComposing,
+	describeTextRewrite,
 	draftIndents,
 	elementAtLiveSelection,
 	elementWithDraft,
 	formattedDraft,
 	getInlineEditorSelectionResult,
+	listRewrite,
 	liveTextFormatPatch,
 	planTextPatchFanOut,
 	readEditableText,
@@ -137,11 +140,12 @@ export function updateTextSelection(
 	slideIndex: number,
 	el: PptxElement,
 	patch: Partial<PptxElement>,
+	plan = planTextPatchFanOut,
 ): void {
 	const selection = editor
 		.selectedIds()
 		.flatMap((id) => (id === el.id ? el : (findInModel(editor, slideIndex, id) ?? [])));
-	const others = planTextPatchFanOut(el, patch, selection);
+	const others = plan(el, patch, selection);
 	if (others.length === 0) {
 		editor.updateElement(slideIndex, el.id, patch);
 		return;
@@ -200,11 +204,12 @@ export function patchTextStyle(
 		if (!hasTextProperties(listed)) {
 			return;
 		}
-		editor.updateElement(slideIndex, el.id, {
+		const changes: Partial<PptxElement> = {
 			...(liveText !== undefined ? { text: liveText } : {}),
 			textSegments: listed.textSegments,
 			...wholeTextStylePatch(listed, stylePatch),
-		});
+		};
+		updateTextSelection(editor, slideIndex, el, describeTextRewrite(changes, listRewrite(patch)));
 		return;
 	}
 	// The text in the open editor, and only its selected part, not the text in the model.
@@ -268,5 +273,5 @@ export function transformSelectedTextCase(
 	if (typeof baseText === 'string') {
 		(updates as { text?: string }).text = transformTextCase(baseText, mode);
 	}
-	editor.updateElement(slideIndex, el.id, updates);
+	updateTextSelection(editor, slideIndex, el, describeTextRewrite(updates, caseRewrite(mode)));
 }

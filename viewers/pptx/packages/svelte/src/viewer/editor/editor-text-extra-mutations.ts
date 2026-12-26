@@ -1,6 +1,8 @@
 import type { ChangeCaseMode } from 'ooxml-ui/pptx';
 import {
 	applyCaseTransformToSegments,
+	caseRewrite,
+	describeTextRewrite,
 	elementAtLiveSelection,
 	readEditableText,
 	remapTextToSegments,
@@ -70,7 +72,7 @@ export function changeCasePatch(el: PptxElement, mode: ChangeCaseMode): Partial<
 			.filter((seg) => !seg.isParagraphBreak)
 			.map((seg) => seg.text)
 			.join('');
-		return { textSegments: next, text } as Partial<PptxElement>;
+		return describeTextRewrite({ textSegments: next, text }, caseRewrite(mode));
 	}
 	return {
 		textStyle: { ...textStyleBase(el), textCaps: mode === 'upper' ? 'all' : 'none' },

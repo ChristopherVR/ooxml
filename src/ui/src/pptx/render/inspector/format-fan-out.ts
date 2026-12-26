@@ -17,7 +17,7 @@
  * (fill, outline, effects; the tile and stretch of a picture fill); text style
  * including the runs (in a table, of every cell); picture crop, tile or stretch
  * and effects (pictures only); shape adjustments (same preset only); shape type
- * (shapes only); arrowheads (lines only). Replacing a picture, a relationship
+ * (shapes only); arrowheads (lines only); lists and letter case, on each element's own text. Replacing a picture, a relationship
  * id or a media path never does; a picture chosen as a fill does, to shapes. A
  * locked element is skipped; the primary is edited whatever its lock.
  *
@@ -282,7 +282,10 @@ export function planFormatFanOut(
 		}
 		// A size or indent step starts from what this element has.
 		const textStyle = change.textStyle && textChangeForElement(change.textStyle, element);
-		const own = planFor(textStyle ? { ...change, textStyle } : change, primary, element);
+		const own = {
+			...planFor(textStyle ? { ...change, textStyle } : change, primary, element),
+			...change.rewrite?.(element),
+		};
 		return isEmpty(own) ? [] : [{ id: element.id, patch: own }];
 	});
 }

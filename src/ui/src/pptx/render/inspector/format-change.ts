@@ -6,7 +6,16 @@
  *
  * @module render/inspector/format-change
  */
-import type { PptxImageLayout, PptxThemeColorRef, ShapeStyle, TextStyle } from 'ooxml-core/pptx';
+import type {
+	PptxElement,
+	PptxImageLayout,
+	PptxThemeColorRef,
+	ShapeStyle,
+	TextStyle,
+} from 'ooxml-core/pptx';
+
+/** What a command that rewrites the text body does to one element; empty when nothing. */
+export type TextRewrite = (element: PptxElement) => Partial<PptxElement>;
 
 /** The intended change of a formatting edit. */
 export interface FormatChange {
@@ -28,6 +37,8 @@ export interface FormatChange {
 	readonly imageEffects?: Record<string, unknown> | null;
 	readonly shapeAdjustments?: Record<string, number> | undefined;
 	readonly shapeType?: string;
+	/** A list or Change Case command, made on each element's own text (`text-rewrite.ts`). */
+	readonly rewrite?: TextRewrite;
 }
 
 /** The change behind each described patch; a copied patch has none. */

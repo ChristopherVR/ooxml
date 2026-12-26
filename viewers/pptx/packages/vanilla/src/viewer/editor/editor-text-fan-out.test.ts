@@ -1,11 +1,12 @@
 /** Home tab text commands on a selection of several elements, over the real actions and history. */
-import { textFontSizePtToPx } from 'ooxml-ui/pptx';
+import { applyRibbonGalleryItem, elementBulletKind, textFontSizePtToPx } from 'ooxml-ui/pptx';
 import { hasTextProperties } from 'pptx-viewer-core';
 import type { PptxElement } from 'pptx-viewer-core';
 import { expect, it, vi } from 'vitest';
 
 import { createInitialViewerState, createStore } from '../state';
 import { createApplyToSelected } from './editor-apply-to-selected';
+import { createGalleryActions } from './editor-gallery-actions';
 import { createEditorOps } from './editor-operations';
 import { createTextActions } from './editor-text-actions';
 
@@ -68,6 +69,17 @@ const bold = [
 	[true, 12],
 ];
 
+/** The list kind and the text of each element. */
+const lists = (list: readonly PptxElement[]): unknown[] =>
+	list.map((element) =>
+		hasTextProperties(element)
+			? [elementBulletKind(element), element.text]
+			: element.type === 'table' && element.tableData?.rows[0]?.cells[0]?.text,
+	);
+const plain = [['none', 'a'], ['none', 'b'], ['none', 'locked'], 'cell'];
+const bulleted = [['bullet', 'a'], ['bullet', 'b'], ['none', 'locked'], 'cell'];
+const upper = [['none', 'A'], ['none', 'B'], ['none', 'locked'], 'CELL'];
+
 function setup(ids = ['a', 'b', 'locked', 't']) {
 	const store = createStore({
 		...createInitialViewerState(),
@@ -78,7 +90,8 @@ function setup(ids = ['a', 'b', 'locked', 't']) {
 	});
 	const ops = createEditorOps({ store, getHandler: () => null, onHistoryChange: vi.fn() });
 	const actions = createTextActions(store, createApplyToSelected(store, ops));
-	return { ops, actions, list: () => store.get().slides[0]!.elements };
+	const galleries = createGalleryActions({ store, ops });
+	return { ops, actions, galleries, list: () => store.get().slides[0]!.elements };
 }
 
 it('formats every unlocked selected element, as one undo step', () => {
@@ -120,7 +133,36 @@ it('takes the change of a table to the boxes selected with it', () => {
 	]);
 });
 
-it('formats only the text being typed, and lists only in the first element', () => {
+it('lists every unlocked selected box and changes the case of all text, one undo step each', () => {
+	const { ops, actions, list } = setup();
+	actions.toggleBulletList();
+	expect(lists(list())).toEqual(bulleted);
+	ops.undo();
+	actions.changeCase('upper');
+	expect(lists(list())).toEqual(upper);
+	ops.undo();
+	expect(lists(list())).toEqual(plain);
+	expect(ops.canUndo()).toBe(false);
+});
+
+it('makes no undo step when all text has the case already', () => {
+	const { ops, actions, list } = setup(['t', 'b']);
+	actions.changeCase('lower');
+	expect(ops.canUndo()).toBe(false);
+	expect(lists(list())).toEqual(plain);
+});
+
+it('gives a pick of the Bullet library to every selected box', () => {
+	const { ops, galleries, list } = setup();
+	galleries.applyRibbonGalleryResult(
+		applyRibbonGalleryItem('bullets', 'arrow', { element: list()[0]! })!,
+	);
+	expect(lists(list())).toEqual(bulleted);
+	ops.undo();
+	expect(ops.canUndo()).toBe(false);
+});
+
+it('formats only the text being typed', () => {
 	const { actions, list } = setup(['a', 'b']);
 	const caption = list()[1];
 	const surface = document.createElement('div');
@@ -128,8 +170,8 @@ it('formats only the text being typed, and lists only in the first element', () 
 	surface.textContent = 'a';
 	document.body.append(surface);
 	actions.toggleBold();
-	surface.remove();
-	expect(list()[1]).toBe(caption);
 	actions.toggleBulletList();
+	actions.changeCase('upper');
+	surface.remove();
 	expect(list()[1]).toBe(caption);
 });

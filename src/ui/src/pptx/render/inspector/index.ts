@@ -199,8 +199,11 @@ export type { FormatChange } from './format-change';
 export { formatEditPatch, planFormatFanOut } from './format-fan-out';
 export type { FormatFanOutEntry } from './format-fan-out';
 export {
+	planGalleryFanOut,
+	planTextCaseFanOut,
 	planTextCommandFanOut,
 	planTextPatchFanOut,
 	tableCellsCommandPatch,
 } from './text-command-fan-out';
+export { caseRewrite, describeTextRewrite, listRewrite, textCasePatch } from './text-rewrite';
 export { describeFontSizeStep, describeFontSizeStepPatch } from './text-step-change';

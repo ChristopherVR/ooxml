@@ -1,5 +1,7 @@
 import type { ChangeCaseMode, TableCellsFontUpdate, TableCellsTextFormat } from 'ooxml-ui/pptx';
 import {
+	caseRewrite,
+	describeTextRewrite,
 	tableCellsChangeCasePatch,
 	tableCellsCommandPatch,
 	tableCellsTextFormat,
@@ -47,5 +49,6 @@ export function tableTextChangeCasePatch(
 	if (el.type !== 'table') {
 		return undefined;
 	}
-	return tableCellsChangeCasePatch(el, selectedCells(store.get()), mode);
+	const patch = tableCellsChangeCasePatch(el, selectedCells(store.get()), mode);
+	return describeTextRewrite(patch, caseRewrite(mode));
 }

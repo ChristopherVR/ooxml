@@ -8,6 +8,7 @@
 import type { PptxElement } from 'ooxml-core/pptx';
 import { hasTextProperties } from 'ooxml-core/pptx';
 
+import { describeTextRewrite, paragraphRewrite } from '../inspector/text-rewrite';
 import type { RibbonGalleryModule } from './gallery-module';
 import type {
 	RibbonGalleryApplyResult,
@@ -66,10 +67,12 @@ function apply(itemId: string, ctx: RibbonGalleryContext): RibbonGalleryApplyRes
 	if (!element || (!spec && itemId !== 'none')) {
 		return null;
 	}
+	const bullet = spec ?? null;
+	const rest = paragraphRewrite((other) => applyBulletLibrary(other, bullet));
 	return {
 		kind: 'element',
 		elementId: element.id,
-		patch: applyBulletLibrary(element, spec ?? null) as Partial<PptxElement>,
+		patch: describeTextRewrite(applyBulletLibrary(element, bullet), rest),
 	};
 }
 

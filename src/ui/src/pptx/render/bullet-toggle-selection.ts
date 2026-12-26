@@ -22,12 +22,16 @@ import {
 	splitBulletParagraphs,
 } from './bullet-toggle';
 import type { InlineTextSelection } from './inline-selection-utils';
+import { describeTextRewrite, listRewrite } from './inspector/text-rewrite';
 import type { ListStyleUpdateOptions } from './text-list-style-update';
 import { applyListStyleUpdate } from './text-list-style-update';
 
 /** What a selection-scoped bullet edit hands back to the binding. */
 export interface BulletToggleResult {
-	/** The element patch to apply through the binding's update-element operation. */
+	/**
+	 * The element patch to apply through the binding's update-element operation. It also says how
+	 * the rest of a multi-selection follows (`planTextPatchFanOut`).
+	 */
 	patch: Partial<PptxElement>;
 	/** The selection remapped onto the new segments; `null` when there was none. */
 	newSelection: InlineTextSelection | null;
@@ -88,7 +92,10 @@ export function setSelectionBullets(
 		selection,
 		options,
 	);
-	return { patch: result.patch, newSelection: result.selection };
+	return {
+		patch: describeTextRewrite(result.patch, listRewrite({ listType: kind })),
+		newSelection: result.selection,
+	};
 }
 
 /**

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /** Home tab text commands on a selection of several elements, over the real hooks and undo history. */
-import { describeFontSizeStep, textFontSizePtToPx } from 'ooxml-ui/pptx';
+import { describeFontSizeStep, elementBulletKind, textFontSizePtToPx } from 'ooxml-ui/pptx';
 import { hasTextProperties } from 'pptx-viewer-core';
 import type { PptxElement } from 'pptx-viewer-core';
 import { act } from 'react';
@@ -72,6 +72,15 @@ const bold = [
 	[true, 12],
 ];
 
+/** The list kind and the text of each element. */
+const lists = (): unknown[] =>
+	['a', 'b', 'locked', 't'].map((id) => {
+		const element: PptxElement = api!.element(id);
+		return hasTextProperties(element)
+			? [elementBulletKind(element), element.text]
+			: element.type === 'table' && element.tableData?.rows[0]?.cells[0]?.text;
+	});
+
 setUpColourDragHarness();
 
 const now = () => read(['a', 'b', 'locked', 't'].map((id) => api!.element(id)));
@@ -96,6 +105,40 @@ it('steps each size from its own', () => {
 		[false, 20],
 		[false, 10],
 		[false, 14],
+	]);
+});
+
+it('lists every unlocked selected box and changes the case of all text, one undo step each', () => {
+	renderHarness(elements());
+	act(() => api!.select('a', ['b', 'locked', 't']));
+	const plain = [['none', 'a'], ['none', 'b'], ['none', 'locked'], 'cell'];
+	expect(lists()).toEqual(plain);
+	act(() => api!.toggleBullets('bullet'));
+	expect(lists()).toEqual([['bullet', 'a'], ['bullet', 'b'], ['none', 'locked'], 'cell']);
+	act(() => api!.undo());
+	expect(lists()).toEqual(plain);
+	act(() => api!.changeCase('upper'));
+	expect(lists()).toEqual([['none', 'A'], ['none', 'B'], ['none', 'locked'], 'CELL']);
+	act(() => api!.undo());
+	expect(lists()).toEqual(plain);
+	expect(api!.canUndo()).toBe(false);
+});
+
+it('changes the case of the boxes selected with a table, even when its own text has it', () => {
+	const updateElementsById = vi.fn();
+	const other = box('B', 18);
+	createTableStructHandlers({
+		selectedElement: table,
+		selectedElements: [table, other],
+		tableEditorState: null,
+		elementLookup: new Map(),
+		setTableEditorState: vi.fn(),
+		ops: { updateElementsById } as never,
+		history: { markDirty: vi.fn() } as never,
+	}).handleTransformCellTextCase('lower');
+	expect(updateElementsById).toHaveBeenCalledExactlyOnceWith([
+		{ id: 't', patch: {} },
+		{ id: 'B', patch: expect.objectContaining({ text: 'b' }) },
 	]);
 });
 

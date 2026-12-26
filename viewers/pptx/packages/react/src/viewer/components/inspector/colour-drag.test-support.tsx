@@ -7,6 +7,7 @@
  * Not a `.test.tsx` file on purpose: a shared harness is not a suite. Each
  * suite keeps its own `vi.mock` calls, which apply to what this module imports.
  */
+import type { ChangeCaseMode } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide, ShapeStyle, TextStyle } from 'pptx-viewer-core';
 import React, { act, useCallback, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -28,6 +29,8 @@ export interface HarnessApi {
 	select(id: string, others?: string[]): void;
 	/** A text command of the Home tab or the keyboard on the selection. */
 	format(updates: Partial<TextStyle>): void;
+	toggleBullets(kind: 'bullet' | 'numbered'): void;
+	changeCase(mode: ChangeCaseMode): void;
 	/** Another hand (a collaborator) edits the shape: no undo step of this user's. */
 	edit(id: string, patch: Partial<ShapeStyle>): void;
 	editText(id: string, patch: Partial<TextStyle>): void;
@@ -118,6 +121,8 @@ function Harness({ elements }: { elements: PptxElement[] }): React.ReactElement 
 			setSelectedElementIds([id, ...others]);
 		},
 		format: ops.updateSelectedTextStyle,
+		toggleBullets: ops.toggleSelectedBullets,
+		changeCase: ops.updateSelectedTextCase,
 		edit: (id, patch) =>
 			setSlides((prev) =>
 				prev.map((slide) => ({

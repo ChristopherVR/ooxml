@@ -4,6 +4,7 @@ import {
 	commitsThroughDeckStyle,
 	createTableBorderPen,
 	galleryDeckView,
+	planGalleryFanOut,
 } from 'ooxml-ui/pptx';
 import type {
 	DeckStyleHost,
@@ -108,7 +109,8 @@ export function createRibbonGalleryHost(
 		}
 		deckStyle.endPreview();
 		if (result.kind === 'element') {
-			editor.applyElementPatch(result.elementId, result.patch);
+			// A list gallery reaches the whole selection, any other one this element alone.
+			editor.applyFormatPatch(result.elementId, result.patch, planGalleryFanOut);
 		} else if (result.kind === 'replaceElement') {
 			editor.replaceElement(result.elementId, result.elements);
 		} else if (result.kind === 'insertElement') {

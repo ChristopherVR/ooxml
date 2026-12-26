@@ -12,9 +12,11 @@ import { INLINE_EDITOR_SELECTOR } from '../context-menu-target';
 import { tableCellsTextStylePatch } from '../table-cells-format';
 import type { TableCellsFontUpdate } from '../table-cells-format';
 import { textFontSizePtToPx } from '../text-format-presets';
-import { describeFormatPatch } from './format-change';
+import type { ChangeCaseMode } from '../text-case-transform';
+import { describeFormatPatch, formatChangeOf } from './format-change';
 import { planFormatFanOut } from './format-fan-out';
 import type { FormatFanOutEntry } from './format-fan-out';
+import { caseRewrite, describeTextRewrite, listRewrite } from './text-rewrite';
 import { keepFontSizeStep } from './text-step-change';
 
 /** Whether text is being typed: a command is then about that text, not about the selection. */
@@ -44,16 +46,21 @@ export function tableCellsCommandPatch(
 
 /**
  * What `updates`, a command on `primary` (in points for a table, as its cells take it), does to
- * the rest of `selection`. Nothing while text is being typed, and nothing for a list command,
- * which works on paragraphs.
+ * the rest of `selection`. Nothing while text is being typed. A list command makes a list of every
+ * paragraph of the others; on a table, whose cells have none, it does nothing.
  */
 export function planTextCommandFanOut(
 	primary: PptxElement | null | undefined,
 	updates: Partial<TextStyle>,
 	selection: readonly PptxElement[],
 ): FormatFanOutEntry[] {
-	if (!primary || selection.length < 2 || 'listType' in updates) {
+	if (!primary || selection.length < 2) {
 		return [];
+	}
+	if (updates.listType !== undefined) {
+		return primary.type === 'table'
+			? []
+			: planTextPatchFanOut(primary, describeTextRewrite({}, listRewrite(updates)), selection);
 	}
 	const textStyle =
 		primary.type === 'table' ? textChangeOfCells(updates as TableCellsFontUpdate) : updates;
@@ -67,4 +74,29 @@ export function planTextPatchFanOut(
 	selection: readonly PptxElement[],
 ): FormatFanOutEntry[] {
 	return isTextBeingEdited() ? [] : planFormatFanOut(primary, patch, selection);
+}
+
+/** What Change Case on `primary` does to the rest of `selection`. */
+export function planTextCaseFanOut(
+	primary: PptxElement | null | undefined,
+	mode: ChangeCaseMode,
+	selection: readonly PptxElement[],
+): FormatFanOutEntry[] {
+	return primary
+		? planTextPatchFanOut(primary, describeTextRewrite({}, caseRewrite(mode)), selection)
+		: [];
+}
+
+/**
+ * What a ribbon gallery pick that wrote `patch` on `primary` does to the rest of `selection`: the
+ * Bullet and Numbering libraries follow, any other gallery formats the primary element alone.
+ */
+export function planGalleryFanOut(
+	primary: PptxElement | null | undefined,
+	patch: Partial<PptxElement>,
+	selection: readonly PptxElement[],
+): FormatFanOutEntry[] {
+	return primary && formatChangeOf(patch)?.rewrite
+		? planTextPatchFanOut(primary, patch, selection)
+		: [];
 }
