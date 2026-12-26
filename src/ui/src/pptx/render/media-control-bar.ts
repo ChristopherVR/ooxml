@@ -21,12 +21,20 @@ import { MEDIA_CHROME_ATTRIBUTE, type MediaSurface } from './media-playback';
  * the editable stage, and during a slide show when the deck enables Show Media
  * Controls (`p14:showMediaCtrls`, `showMediaControls: true`). A still preview
  * never carries one, and Reading View keeps the browser's native transport.
+ * Nor does audio playing across slides during a show: its slide-local node is
+ * silent, so a bar on it would control nothing the audience hears.
  */
 export function mediaControlBarEnabled(
-	surface: MediaSurface & { reading?: boolean; showMediaControls?: boolean },
+	surface: MediaSurface & {
+		reading?: boolean | undefined;
+		showMediaControls?: boolean | undefined;
+		crossSlideAudio?: boolean | undefined;
+	},
 ): boolean {
 	if (surface.preview || surface.reading === true) return false;
-	if (surface.presenting) return surface.showMediaControls === true;
+	if (surface.presenting) {
+		return surface.showMediaControls === true && surface.crossSlideAudio !== true;
+	}
 	return true;
 }
 
@@ -46,6 +54,11 @@ export interface MediaControlBarOptions {
 	/** Translator; uses `pptx.media.play`, `pptx.media.pause` and `pptx.media.volume`. */
 	t: (key: string) => string;
 	selected?: boolean;
+	/**
+	 * A running show: only the pointer shows the bar (an editor selection left behind must not),
+	 * and it moves inside the shape when the slide or the window ends below it.
+	 */
+	presenting?: boolean;
 }
 
 const BAR_STYLE =
@@ -102,9 +115,25 @@ export function attachMediaControlBar(
 
 	let selected = options.selected === true;
 	let hovered = false;
+	// The stage clips what leaves the slide, so a clip that reaches its bottom edge keeps the bar.
+	const place = (): void => {
+		const slideBottom = host
+			.closest('[aria-roledescription="slide"]')
+			?.getBoundingClientRect().bottom;
+		const limit = Math.min(slideBottom ?? Infinity, doc.defaultView?.innerHeight ?? Infinity);
+		const fits =
+			host.getBoundingClientRect().bottom + bar.getBoundingClientRect().height <= limit + 1;
+		bar.style.top = fits ? '100%' : 'auto';
+		bar.style.bottom = fits ? '' : '0';
+	};
 	const refresh = (): void => {
-		bar.hidden = !mediaControlBarVisible({ selected, hovered });
+		const wasHidden = bar.hidden;
+		bar.hidden = !mediaControlBarVisible({
+			selected: selected && options.presenting !== true,
+			hovered,
+		});
 		bar.style.display = bar.hidden ? 'none' : '';
+		if (options.presenting && wasHidden && !bar.hidden) place();
 		const label = options.t(media.paused ? 'pptx.media.play' : 'pptx.media.pause');
 		play.setAttribute('aria-label', label);
 		play.title = label;

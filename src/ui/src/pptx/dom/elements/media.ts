@@ -16,6 +16,7 @@ import {
 	mediaTransportVisible,
 	mediaControlBarEnabled,
 	attachMediaControlBar,
+	isCrossSlideAudio,
 	registerCrossSlideAudio,
 	scheduleMediaTrimAndFade,
 	startMediaAutoplay,
@@ -111,11 +112,13 @@ export const renderMediaElement: ElementRenderer = (element, zIndex, context) =>
 				...surface,
 				reading: context.reading === true,
 				showMediaControls: context.showMediaControls,
+				crossSlideAudio: isCrossSlideAudio(element),
 			})
 		) {
 			attachMediaControlBar(host, media, {
 				t: context.t,
 				selected: context.selectedElementIds?.has(element.id) === true,
+				presenting: context.presenting,
 			});
 		}
 	};

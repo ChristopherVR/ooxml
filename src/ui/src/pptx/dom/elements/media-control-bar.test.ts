@@ -87,7 +87,46 @@ describe('vanilla media control bar', () => {
 		expect(bar(node)?.hidden).toBe(false);
 	});
 
-	it('is absent on a show, on a still and in the reading view', () => {
+	it('shows on hover only in a show that keeps Show Media Controls on', () => {
+		const node = mount(
+			renderMediaElement(
+				video,
+				0,
+				context({
+					presenting: true,
+					showMediaControls: true,
+					selectedElementIds: new Set(['v1']),
+				}),
+			) as HTMLElement,
+		);
+		expect(bar(node)?.hidden).toBe(true);
+		pointerOver(node, true);
+		expect(bar(node)?.hidden).toBe(false);
+	});
+
+	it('keeps the bar of a show on the slide when the clip reaches its bottom edge', () => {
+		const node = mount(
+			renderMediaElement(
+				video,
+				0,
+				context({ presenting: true, showMediaControls: true }),
+			) as HTMLElement,
+		);
+		const stage = node.parentElement!;
+		stage.setAttribute('aria-roledescription', 'slide');
+		const control = bar(node)!;
+		control.getBoundingClientRect = () => ({ height: 32 }) as DOMRect;
+		stage.getBoundingClientRect = () => ({ bottom: 200 }) as DOMRect;
+		pointerOver(node, true);
+		expect(control.style.top).toBe('100%');
+		pointerOver(node, false);
+		stage.getBoundingClientRect = () => ({ bottom: 100 }) as DOMRect;
+		pointerOver(node, true);
+		expect(control.style.top).toBe('auto');
+		expect(control.style.bottom).toBe('0px');
+	});
+
+	it('is absent on a show with the option off, on a still and in the reading view', () => {
 		for (const overrides of [
 			{ presenting: true, interactive: false },
 			{ presenting: false, interactive: false },

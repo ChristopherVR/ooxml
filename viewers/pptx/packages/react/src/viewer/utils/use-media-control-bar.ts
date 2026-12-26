@@ -13,6 +13,7 @@ export function useMediaControlBar(
 	mediaRef: React.RefObject<HTMLVideoElement | HTMLAudioElement | null>,
 	enabled: boolean,
 	selected: boolean,
+	presenting = false,
 ): void {
 	const { t } = useTranslation();
 	const barRef = useRef<MediaControlBar | null>(null);
@@ -29,13 +30,17 @@ export function useMediaControlBar(
 		if (!host) {
 			return undefined;
 		}
-		const bar = attachMediaControlBar(host, media, { t, selected: selectedRef.current });
+		const bar = attachMediaControlBar(host, media, {
+			t,
+			selected: selectedRef.current,
+			presenting,
+		});
 		barRef.current = bar;
 		return () => {
 			bar.dispose();
 			barRef.current = null;
 		};
-	}, [mediaRef, enabled, t]);
+	}, [mediaRef, enabled, presenting, t]);
 
 	useEffect(() => {
 		barRef.current?.setSelected(selected);

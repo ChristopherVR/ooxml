@@ -4,6 +4,7 @@ import type { MediaPptxElement } from 'pptx-viewer-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 
+import { ShowMediaControlsKey } from '../composables/show-media-controls';
 import ElementMediaBox from './ElementMediaBox.vue';
 
 function makeMedia(overrides: Partial<MediaPptxElement> = {}): MediaPptxElement {
@@ -25,8 +26,10 @@ function mountMedia(
 	surface: { interactive?: boolean; presenting?: boolean; selected?: boolean } = {},
 	// The control bar measures its host only while it is in the page, as it is in a viewer.
 	attachTo?: HTMLElement,
+	showMediaControls = true,
 ) {
 	return mount(ElementMediaBox, {
+		global: { provide: { [ShowMediaControlsKey as symbol]: showMediaControls } },
 		...(attachTo && { attachTo }),
 		props: {
 			selected: surface.selected ?? false,
@@ -139,6 +142,20 @@ describe('elementMediaBox PowerPoint control bar', () => {
 		wrapper.unmount();
 	});
 
+	it('follows Show Media Controls during a show, on hover only', async () => {
+		const show = { interactive: false, presenting: true, selected: true };
+		const on = mountMedia(makeMedia(), show, document.body);
+		await on.vm.$nextTick();
+		expect(bar(on)?.hidden).toBe(true);
+		pointerOver(on.element as HTMLElement, true);
+		expect(bar(on)?.hidden).toBe(false);
+		on.unmount();
+		const off = mountMedia(makeMedia(), show, document.body, false);
+		await off.vm.$nextTick();
+		expect(bar(off)).toBeNull();
+		off.unmount();
+	});
+
 	it('plays from the bar without the press reaching the shape', async () => {
 		const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
 		const wrapper = mountMedia(makeMedia(), { selected: true });
@@ -154,16 +171,11 @@ describe('elementMediaBox PowerPoint control bar', () => {
 		wrapper.unmount();
 	});
 
-	it('is absent during a show and on a still of a slide', async () => {
-		for (const surface of [
-			{ interactive: false, presenting: true },
-			{ interactive: false, presenting: false },
-		]) {
-			const wrapper = mountMedia(makeMedia(), surface);
-			await wrapper.vm.$nextTick();
-			expect(bar(wrapper)).toBeNull();
-			wrapper.unmount();
-		}
+	it('is absent on a still of a slide', async () => {
+		const wrapper = mountMedia(makeMedia(), { interactive: false, presenting: false });
+		await wrapper.vm.$nextTick();
+		expect(bar(wrapper)).toBeNull();
+		wrapper.unmount();
 	});
 });
 

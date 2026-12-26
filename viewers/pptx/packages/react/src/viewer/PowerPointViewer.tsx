@@ -81,6 +81,7 @@ import {
 	viewerOptionsToPreferences,
 	writeStoredViewerPrefs,
 	installTouchPress,
+	readSlideShowOption,
 } from 'ooxml-ui/pptx';
 import type { DocumentSaveReason, HistoryTheme } from 'ooxml-ui/pptx';
 import { installSvgIdScope } from 'ooxml-ui/pptx';
@@ -128,6 +129,7 @@ import { CompatibilityToasts } from './components/CompatibilityToasts';
 import { EditorChromeStyle } from './components/EditorChromeStyle';
 import { ElementRenderErrorScope } from './components/ElementErrorBoundary';
 import { Rendering3DFlagsContext } from './components/elements/rendering-3d-flags-context';
+import { ShowMediaControlsContext } from './components/elements/show-media-controls-context';
 import { ExternalContentBar } from './components/ExternalContentBar';
 import { HeaderFooterPanel } from './components/HeaderFooterPanel';
 import { FormatPaneContext } from './components/inspector/format-pane-context';
@@ -2370,6 +2372,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			{ smartArt3D, surfaceChart3D, barChart3D, lineChart3D, areaChart3D, pieChart3D },
 			viewerOptions,
 		);
+		const showMediaControls = readSlideShowOption(state.presentationProperties, 'mediaControls');
 		return (
 			// `ViewerOptionsContext` is how every deeply-nested chrome piece (the
 			// toolbar, title bar, Quick Access strip, print dialog, canvas
@@ -2386,76 +2389,78 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 								<RibbonAddInsContext.Provider value={ribbonAddIns ?? NO_RIBBON_ADD_INS}>
 									<AccountAuthContext.Provider value={accountAuth}>
 										<Rendering3DFlagsContext.Provider value={effective3D}>
-											<LinkedContentContext.Provider value={externalContent.allowed}>
-												<ViewerThemeProvider theme={effectiveTheme}>
-													<CollaborationProvider
-														// A room never sees part of a deck.
-														config={deckLoading ? undefined : collaboration}
-														canvasWidth={canvasSize.width}
-														canvasHeight={canvasSize.height}
-													>
-														<CollaborationStateReporter
-															onChange={onCollaborationChange}
-															onStatus={onCollaborationStatus}
-															setToasts={compatToastsState.setToasts}
-														/>
-														<CollaborationDocumentSync
-															history={history}
-															slides={galleryDeckStyle.held()?.slides ?? slides}
-															templateElementsBySlideId={
-																galleryDeckStyle.held()?.templateElementsBySlideId ??
-																templateElementsBySlideId
-															}
-															setSlides={setRoomSlides}
-															updateTemplateElements={updateRoomTemplates}
-															handlerRef={handlerRef}
-															content={content}
-															loadVersion={loadVersion}
-															loadOrigin={loadOrigin}
-															livePatcher={state.livePatcher}
-															onReadOnlyChange={setCollaborationReadOnly}
-															onRoomReplacedDeck={countDeckReplacement}
-															isPaused={isDeckStyleHeld}
-															mediaDataUrls={state.mediaDataUrls}
-															deckSaveState={{
-																firstSlideNumber: state.firstSlideNumber,
-																headerFooter: state.headerFooter,
-																presentationProperties: state.presentationProperties,
-																viewProperties: state.viewProperties,
-																customShows: state.customShows,
-																sections: state.sections,
-																coreProperties: state.coreProperties,
-																appProperties: state.appProperties,
-																customProperties: state.customProperties,
-																tagCollections: state.tagCollections,
-																slideMasters: state.slideMasters,
-																notesMaster: state.notesMaster,
-																handoutMaster: state.handoutMaster,
-																slideSize: resolveSlideSizeSelection({
-																	current: state.slideSizeEmu,
-																	canvas: canvasSize,
-																}).size,
-																tableStyleMap: state.tableStyleMap,
-																tableStylesDefaultId: state.tableStylesDefaultId,
-																tableStylesToDelete: state.tableStylesToDelete,
-																embedFonts: dialogs.embedFontsEnabled,
-															}}
-														/>
-														<CollaborationFollowLayer
-															activeSlideIndex={activeSlideIndex}
-															setActiveSlideIndex={state.setActiveSlideIndex}
-															slideCount={slides.length}
-														/>
-														<ShapeFormatContext.Provider value={shapeFormat}>
-															<RibbonGalleryCommandsContext.Provider value={ribbonGalleries}>
-																<ChartFormatContext.Provider value={chartFormat}>
-																	{viewerContent}
-																</ChartFormatContext.Provider>
-															</RibbonGalleryCommandsContext.Provider>
-														</ShapeFormatContext.Provider>
-													</CollaborationProvider>
-												</ViewerThemeProvider>
-											</LinkedContentContext.Provider>
+											<ShowMediaControlsContext.Provider value={showMediaControls}>
+												<LinkedContentContext.Provider value={externalContent.allowed}>
+													<ViewerThemeProvider theme={effectiveTheme}>
+														<CollaborationProvider
+															// A room never sees part of a deck.
+															config={deckLoading ? undefined : collaboration}
+															canvasWidth={canvasSize.width}
+															canvasHeight={canvasSize.height}
+														>
+															<CollaborationStateReporter
+																onChange={onCollaborationChange}
+																onStatus={onCollaborationStatus}
+																setToasts={compatToastsState.setToasts}
+															/>
+															<CollaborationDocumentSync
+																history={history}
+																slides={galleryDeckStyle.held()?.slides ?? slides}
+																templateElementsBySlideId={
+																	galleryDeckStyle.held()?.templateElementsBySlideId ??
+																	templateElementsBySlideId
+																}
+																setSlides={setRoomSlides}
+																updateTemplateElements={updateRoomTemplates}
+																handlerRef={handlerRef}
+																content={content}
+																loadVersion={loadVersion}
+																loadOrigin={loadOrigin}
+																livePatcher={state.livePatcher}
+																onReadOnlyChange={setCollaborationReadOnly}
+																onRoomReplacedDeck={countDeckReplacement}
+																isPaused={isDeckStyleHeld}
+																mediaDataUrls={state.mediaDataUrls}
+																deckSaveState={{
+																	firstSlideNumber: state.firstSlideNumber,
+																	headerFooter: state.headerFooter,
+																	presentationProperties: state.presentationProperties,
+																	viewProperties: state.viewProperties,
+																	customShows: state.customShows,
+																	sections: state.sections,
+																	coreProperties: state.coreProperties,
+																	appProperties: state.appProperties,
+																	customProperties: state.customProperties,
+																	tagCollections: state.tagCollections,
+																	slideMasters: state.slideMasters,
+																	notesMaster: state.notesMaster,
+																	handoutMaster: state.handoutMaster,
+																	slideSize: resolveSlideSizeSelection({
+																		current: state.slideSizeEmu,
+																		canvas: canvasSize,
+																	}).size,
+																	tableStyleMap: state.tableStyleMap,
+																	tableStylesDefaultId: state.tableStylesDefaultId,
+																	tableStylesToDelete: state.tableStylesToDelete,
+																	embedFonts: dialogs.embedFontsEnabled,
+																}}
+															/>
+															<CollaborationFollowLayer
+																activeSlideIndex={activeSlideIndex}
+																setActiveSlideIndex={state.setActiveSlideIndex}
+																slideCount={slides.length}
+															/>
+															<ShapeFormatContext.Provider value={shapeFormat}>
+																<RibbonGalleryCommandsContext.Provider value={ribbonGalleries}>
+																	<ChartFormatContext.Provider value={chartFormat}>
+																		{viewerContent}
+																	</ChartFormatContext.Provider>
+																</RibbonGalleryCommandsContext.Provider>
+															</ShapeFormatContext.Provider>
+														</CollaborationProvider>
+													</ViewerThemeProvider>
+												</LinkedContentContext.Provider>
+											</ShowMediaControlsContext.Provider>
 										</Rendering3DFlagsContext.Provider>
 									</AccountAuthContext.Provider>
 								</RibbonAddInsContext.Provider>

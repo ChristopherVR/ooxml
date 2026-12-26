@@ -1883,8 +1883,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P2** Designer, Rehearse with Coach and Keep Slides Updated are disabled in the ribbon
       (Show Media Controls is wired in `ribbon-slide-show-options.ts` across all five bindings
-      reading and writing `p14:showMediaCtrls`, and `mediaControlBarEnabled` enables the hover
-      transport bar during Slide Show when `showMediaControls: true`).
+      reading and writing `p14:showMediaCtrls`, and each binding's show offers the hover control
+      bar on video and audio unless the deck turns it off).
 
 - [ ] **P2** Effect DAGs (`a:effectDag`) are painted as one effect list plus colour operations
       (`interpretDrawingEffectDag`, `src/core/drawingml/effect-dag.ts`): effects and colour operations

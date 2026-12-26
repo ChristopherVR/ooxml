@@ -3,6 +3,7 @@ import type { PptxElement } from 'pptx-viewer-core';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ShowMediaControlsKey } from '../state/show-media-controls';
 import ElementRenderer from './ElementRenderer.svelte';
 
 /**
@@ -57,6 +58,7 @@ function mountEl(
 	// a slide (thumbnail rail, presenter console pane) is `interactive: false`
 	// and is covered separately below.
 	interactive = true,
+	showMediaControls = true,
 ): MountResult {
 	const target = document.createElement('div');
 	document.body.appendChild(target);
@@ -68,7 +70,11 @@ function mountEl(
 		interactive,
 		selectedElementIds: [] as string[],
 	});
-	const instance = mount(ElementRenderer, { target, props });
+	const instance = mount(ElementRenderer, {
+		target,
+		props,
+		context: new Map([[ShowMediaControlsKey, () => showMediaControls]]),
+	});
 	flushSync();
 	cleanup = () => {
 		unmount(instance);
@@ -263,6 +269,17 @@ describe('mediaBox', () => {
 			expect(bar(target)?.hidden).toBe(false);
 		});
 
+		it('follows Show Media Controls during a show, on hover only', () => {
+			const on = mountEl(video(), new Map(), true);
+			on.setSelected(true);
+			expect(bar(on.target)?.hidden).toBe(true);
+			pointerOver(on.target.querySelector('video')!.parentElement!, true);
+			expect(bar(on.target)?.hidden).toBe(false);
+			cleanup?.();
+			const off = mountEl(video(), new Map(), true, true, false);
+			expect(bar(off.target)).toBeNull();
+		});
+
 		it('plays from the bar without the press reaching the shape', () => {
 			const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
 			const { target, setSelected } = mountEl(video());
@@ -276,9 +293,7 @@ describe('mediaBox', () => {
 			expect(play).toHaveBeenCalled();
 		});
 
-		it('is absent during a show and on a still of a slide', () => {
-			expect(bar(mountEl(video(), new Map(), true, false).target)).toBeNull();
-			cleanup?.();
+		it('is absent on a still of a slide', () => {
 			expect(bar(mountEl(video(), new Map(), false, false).target)).toBeNull();
 		});
 	});

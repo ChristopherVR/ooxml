@@ -1,5 +1,6 @@
 import {
 	getGroupChildParentFill,
+	isCrossSlideAudio,
 	mediaControlBarEnabled,
 	mediaTransportVisible,
 	oleActionsVisible,
@@ -75,6 +76,7 @@ export function renderBody(options: RenderBodyOptions): React.ReactNode {
 		onColResize,
 		onRowResize,
 		isPresentationPassive,
+		showMediaControls,
 		isStaticSurface,
 		handleMediaPlayStateChange,
 		allSlides,
@@ -197,12 +199,15 @@ export function renderBody(options: RenderBodyOptions): React.ReactNode {
 			// slide content, and the transition overlay paints one (issue #147).
 			preview: isStaticSurface === true,
 			onPlayStateChange: handleMediaPlayStateChange,
-			// PowerPoint's Normal view: a control bar while selected or hovered.
+			// PowerPoint's Normal view: a control bar while selected or hovered. A show
+			// offers it on hover when the deck keeps Show Media Controls on.
 			...(mediaControlBarEnabled({
 				presenting: isPresentationPassive === true,
 				preview: isStaticSurface === true,
+				showMediaControls,
+				crossSlideAudio: isCrossSlideAudio(el),
 			})
-				? { controlBar: { selected: isSel === true } }
+				? { controlBar: { selected: isSel === true, presenting: isPresentationPassive === true } }
 				: {}),
 		});
 	}

@@ -22,6 +22,7 @@ import {
 	mediaTransportVisible,
 	mediaControlBarEnabled,
 	attachMediaControlBar,
+	isCrossSlideAudio,
 	safeImageSrc,
 	scheduleMediaTrimAndFade,
 	startMediaAutoplay,
@@ -29,12 +30,13 @@ import {
 import type { MediaControlBar, MediaPlaybackSource, MediaTrimFadeSource } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
 import type { CSSProperties } from 'vue';
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, ref, toValue, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { registerCrossSlideAudio } from '../composables/cross-slide-audio';
 import { useElementHitTargetStyle } from '../composables/element-hit-target';
 import { getContainerStyle, getImageSrc } from '../composables/element-style';
+import { ShowMediaControlsKey } from '../composables/show-media-controls';
 import { useMediaFullscreen } from '../composables/useMediaFullscreen';
 
 const props = defineProps<{
@@ -230,12 +232,21 @@ const showControls = computed(() => mediaTransportVisible(surface.value));
  * PowerPoint's Normal view: no transport at rest, a control bar below the shape
  * while it is selected or hovered. The bar is the shared `attachMediaControlBar`
  * mounted on the element box; native controls stay off so a click on the
- * picture still selects or moves it.
+ * picture still selects or moves it. A show offers it on hover when the deck
+ * keeps Show Media Controls on.
  */
+const showMediaControls = inject(ShowMediaControlsKey, true);
+const controlBarEnabled = computed(() =>
+	mediaControlBarEnabled({
+		...surface.value,
+		showMediaControls: toValue(showMediaControls),
+		crossSlideAudio: props.element.type === 'media' && isCrossSlideAudio(props.element),
+	}),
+);
 let controlBar: MediaControlBar | null = null;
 watch(
-	() => [mediaEl.value, mediaControlBarEnabled(surface.value)] as const,
-	([media, enabled]) => {
+	() => [mediaEl.value, controlBarEnabled.value, surface.value.presenting] as const,
+	([media, enabled, presenting]) => {
 		controlBar?.dispose();
 		controlBar = null;
 		const host = media?.parentElement;
@@ -243,6 +254,7 @@ watch(
 			controlBar = attachMediaControlBar(host, media, {
 				t,
 				selected: props.selected === true,
+				presenting,
 			});
 		}
 	},

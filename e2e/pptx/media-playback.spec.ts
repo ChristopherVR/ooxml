@@ -293,6 +293,12 @@ test.describe('media element playback', () => {
 			})
 			.toBeGreaterThan(0);
 
+		// The editing canvas offers its control bar under the clip the pointer is over, unclipped.
+		const bar = page.locator('[data-pptx-media-bar]:visible');
+		const editBox = (await editVideo.boundingBox())!;
+		await page.mouse.move(editBox.x + editBox.width / 2, editBox.y + editBox.height / 2);
+		await expect(bar.last()).toBeInViewport({ ratio: 0.9 });
+
 		// Enter presentation ("Present") mode - the passive-render path that
 		// autoplays active-slide media regardless of the element's own `autoPlay`
 		// flag. The button's accessible name is "Present" in React/Vue and
@@ -331,6 +337,23 @@ test.describe('media element playback', () => {
 				{ timeout: 15_000 },
 			)
 			.toBe(true);
+
+		// Show Media Controls is on unless the deck turns it off: the pointer over the
+		// clip brings up the control bar, on the slide, and its button pauses the clip.
+		await page.mouse.move(2, 2);
+		await expect(bar).toHaveCount(0);
+		const playing = await page.evaluateHandle(() =>
+			Array.from(document.querySelectorAll('video')).findLast((el) => el.checkVisibility()),
+		);
+		const box = (await playing.asElement()!.boundingBox())!;
+		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+		await expect(bar.last()).toBeInViewport({ ratio: 0.9 });
+		await playing.evaluate((el) => {
+			el!.loop = true;
+			return el!.play();
+		});
+		await bar.last().getByRole('button', { name: 'Pause' }).click();
+		await expect.poll(() => playing.evaluate((el) => el!.paused)).toBe(true);
 
 		// Exit presentation mode so the test doesn't leak state to the next one.
 		await page.keyboard.press('Escape');

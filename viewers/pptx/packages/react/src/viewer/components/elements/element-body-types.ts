@@ -55,6 +55,8 @@ export interface RenderBodyOptions {
 	findHl?: ElementFindHighlights;
 	onHyperlinkClick?: (url: string) => void;
 	isPresentationPassive?: boolean;
+	/** The deck's Show Media Controls, for media in a running show. */
+	showMediaControls?: boolean;
 	/**
 	 * True when this body is painted onto a STILL of a slide (the presenter
 	 * console's panes, a thumbnail, any `StaticElementRenderer` surface) rather

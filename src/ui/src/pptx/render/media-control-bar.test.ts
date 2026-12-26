@@ -31,6 +31,14 @@ describe('mediaControlBarEnabled', () => {
 		expect(
 			mediaControlBarEnabled({ presenting: true, preview: false, showMediaControls: true }),
 		).toBe(true);
+		expect(
+			mediaControlBarEnabled({
+				presenting: true,
+				preview: false,
+				showMediaControls: true,
+				crossSlideAudio: true,
+			}),
+		).toBe(false);
 		expect(mediaControlBarEnabled({ presenting: false, preview: true })).toBe(false);
 		expect(mediaControlBarEnabled({ presenting: false, preview: false, reading: true })).toBe(
 			false,

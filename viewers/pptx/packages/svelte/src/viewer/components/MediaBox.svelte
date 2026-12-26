@@ -42,6 +42,7 @@
 		mediaTransportVisible,
 		mediaControlBarEnabled,
 		attachMediaControlBar,
+		isCrossSlideAudio,
 		scheduleMediaTrimAndFade,
 		shouldRenderHitTarget,
 		shouldShowMediaFullscreenStopButton,
@@ -52,6 +53,7 @@
 
 	import { useTranslator } from '../../i18n/context';
 	import { registerCrossSlideAudio, resolveMediaView } from '../render';
+	import { getShowMediaControlsGetter } from '../state/show-media-controls';
 	import {
 		getContainerStyle,
 		getElementHitTargetStyle,
@@ -145,16 +147,29 @@
 	// PowerPoint's Normal view: no transport at rest, a control bar below the
 	// shape while it is selected or hovered. The bar is the shared
 	// `attachMediaControlBar` mounted on the element box, so a click on the
-	// picture still selects or moves it.
+	// picture still selects or moves it. A show offers it on hover when the deck
+	// keeps Show Media Controls on.
+	const getShowMediaControls = getShowMediaControlsGetter();
+	const controlBarEnabled = $derived(
+		mediaControlBarEnabled({
+			...surface,
+			showMediaControls: getShowMediaControls(),
+			crossSlideAudio: media !== undefined && isCrossSlideAudio(media),
+		}),
+	);
 	const selected = $derived(selectedElementIds?.includes(element.id) ?? false);
 	let controlBar: MediaControlBar | undefined;
 	$effect(() => {
 		const el = mediaEl;
 		const host = el?.parentElement;
-		if (!el || !host || !mediaControlBarEnabled(surface)) {
+		if (!el || !host || !controlBarEnabled) {
 			return;
 		}
-		const bar = attachMediaControlBar(host, el, { t, selected: untrack(() => selected) });
+		const bar = attachMediaControlBar(host, el, {
+			t,
+			selected: untrack(() => selected),
+			presenting,
+		});
 		controlBar = bar;
 		return () => {
 			bar.dispose();

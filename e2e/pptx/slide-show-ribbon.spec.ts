@@ -17,7 +17,7 @@ test('shared Slide Show ribbon retains its inventory, groups, toggles and keyboa
 			.filter((control) => control.disabled)
 			.map((control) => control.name)
 			.sort(),
-	).toEqual(['Keep Slides Updated', 'Rehearse with Coach', 'Show Media Controls']);
+	).toEqual(['Keep Slides Updated', 'Rehearse with Coach']);
 	const toolbar = page.getByRole('toolbar', { name: 'Presentation toolbar' });
 	const groups = toolbar.locator('pptx-ui-ribbon-group:visible');
 	await expect(groups).toHaveCount(4);

@@ -46,7 +46,7 @@ export interface RenderMediaOptions {
 	 * Authoring canvas only: mount PowerPoint's control bar (below the shape while
 	 * selected or hovered, none at rest). Omitted on a show and on every still.
 	 */
-	controlBar?: { selected: boolean };
+	controlBar?: { selected: boolean; presenting?: boolean };
 }
 
 // ---------------------------------------------------------------------------

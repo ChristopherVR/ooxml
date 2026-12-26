@@ -267,9 +267,18 @@ describe('slideShowSection options cluster', () => {
 		expect(changes).toStrictEqual([{ showWithNarration: false }]);
 	});
 
-	it('disables the two options nothing backs', () => {
+	it('commits Show Media Controls onto the presentation properties', () => {
+		const changes: Record<string, unknown>[] = [];
+		const wrapper = mountWithProperties({}, (patch: Record<string, unknown>) =>
+			changes.push(patch),
+		);
+		(optionBox(wrapper, 'Show Media Controls').element as HTMLElement).click();
+		expect(changes).toStrictEqual([{ showMediaControls: false }]);
+	});
+
+	it('disables only the option nothing backs', () => {
 		const wrapper = mountWithProperties({});
 		expect(optionBox(wrapper, 'Keep Slides Updated')?.attributes('disabled')).toBeDefined();
-		expect(optionBox(wrapper, 'Show Media Controls')?.attributes('disabled')).toBeDefined();
+		expect(optionBox(wrapper, 'Show Media Controls')?.attributes('disabled')).toBeUndefined();
 	});
 });

@@ -11,6 +11,7 @@ import {
 	deleteAutosaveSnapshot,
 	documentWithoutFile,
 	isFeatureEnabled,
+	readSlideShowOption,
 	resolve3DRenderingFlags,
 	resolveImageResolutionScale,
 	resolvePdfExportSettings,
@@ -53,6 +54,7 @@ import { PresentationLoader } from './presentation-loader.svelte';
 import { runQuickAccessCommand } from './quick-access-commands';
 import { provideRenderContext, renderContextSourceFor } from './render-context';
 import { provideRendering3DFlags } from './rendering-3d-flags-context';
+import { provideShowMediaControls } from './show-media-controls';
 import { provideTableCellSelection } from './table-cell-selection-context';
 import { provideViewerCloudFiles } from './viewer-cloud-files-context';
 import { ViewerState } from './viewer-state.svelte';
@@ -287,6 +289,9 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		getContent: () => [editor.slides, editor.templateElementsBySlideId, loader.tableStyleMap],
 	});
 	provideLinkedContent(() => externalContent.allowed);
+	provideShowMediaControls(() =>
+		readSlideShowOption(editor.presentationProperties, 'mediaControls'),
+	);
 	loader.translate = (key, params) => options.t(key, params);
 	loader.getPreviewOptions = () => ({
 		getRoot: options.getRootEl,

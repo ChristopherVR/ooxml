@@ -38,7 +38,7 @@ interface PresentationMediaControllerProps {
 	/** Callback fired when media play/pause state changes. */
 	onPlayStateChange?: (isPlaying: boolean) => void;
 	/** Authoring canvas: the PowerPoint-style control bar, shown while selected or hovered. */
-	controlBar?: { selected: boolean };
+	controlBar?: { selected: boolean; presenting?: boolean };
 	children: (props: {
 		mediaRef: React.RefObject<HTMLVideoElement | HTMLAudioElement | null>;
 		onPlay: () => void;
@@ -59,7 +59,12 @@ export function PresentationMediaController({
 	const { t } = useTranslation();
 	const mediaRef = useRef<HTMLVideoElement | HTMLAudioElement | null>(null);
 	const [isMediaPlaying, setIsMediaPlaying] = useState(false);
-	useMediaControlBar(mediaRef, controlBar !== undefined, controlBar?.selected === true);
+	useMediaControlBar(
+		mediaRef,
+		controlBar !== undefined,
+		controlBar?.selected === true,
+		controlBar?.presenting === true,
+	);
 
 	const trimStartSec = element.trimStartMs !== undefined ? element.trimStartMs / 1000 : 0;
 	const hideWhenNotPlaying = isPresentationMode && element.hideWhenNotPlaying === true;

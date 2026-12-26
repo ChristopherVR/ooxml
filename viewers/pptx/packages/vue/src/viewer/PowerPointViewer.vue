@@ -38,6 +38,7 @@ import {
 	signatureStatusView,
 	hostAudienceDeckSession,
 	loadPresenterSessionDeck,
+	readSlideShowOption,
 } from 'ooxml-ui/pptx';
 import {
 	pasteFromSystemClipboard,
@@ -169,6 +170,7 @@ import { ViewerPresenterSessionKey } from './composables/presenter-session-host'
 import { RecentColorsKey } from './composables/recent-colors-context';
 import { Rendering3DFlagsKey } from './composables/rendering-3d-flags';
 import { RibbonAddInsKey } from './composables/ribbon-add-ins';
+import { ShowMediaControlsKey } from './composables/show-media-controls';
 import { TableThemeKey, tableThemeContextFor } from './composables/table-theme';
 import { ThemeColorMapKey } from './composables/theme-color-map-context';
 import { useAccessibility } from './composables/useAccessibility';
@@ -722,6 +724,11 @@ provideElementRenderErrorReporter(() => props.onElementRenderError);
 // in Stroke, Text, Slide Background, table-cell fill and chart series alike.
 const recentColors = useRecentColors({ presentationProperties, loadVersion: shownVersion });
 provide(RecentColorsKey, recentColors);
+
+// Slide Show > Show Media Controls, read by the media of a running show.
+provide(ShowMediaControlsKey, () =>
+	readSlideShowOption(presentationProperties.value, 'mediaControls'),
+);
 
 // The deck's real theme palette for every colour picker's "Theme Colors"
 // grid (see `theme-color-map-context.ts`).

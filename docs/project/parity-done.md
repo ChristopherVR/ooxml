@@ -14,10 +14,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `src/core/pptx/__tests__/integration/smarttags-and-tags-reference.test.ts`.
 
 - [x] **P2** PowerPoint Slide Show > Show Media Controls now enables the hover-only PowerPoint
-      media control bar during Slide Show when `showMediaControls: true`
-      (`src/ui/src/pptx/render/media-control-bar.ts`, `src/ui/src/pptx/dom/elements/media.ts`,
-      `src/ui/src/pptx/dom/types.ts`). Evidence:
-      `src/ui/src/pptx/render/media-control-bar.test.ts`.
+      media control bar during Slide Show in all five bindings unless the deck turns it off
+      (`src/ui/src/pptx/render/media-control-bar.ts`, `src/ui/src/pptx/dom/elements/media.ts`).
+      Evidence: `src/ui/src/pptx/render/media-control-bar.test.ts`,
+      `src/ui/src/pptx/dom/elements/media-control-bar.test.ts`, a show case in each binding's media
+      tests and `e2e/pptx/media-playback.spec.ts`.
 
 - [x] **P2** PowerPoint SmartArt Format's Shape Styles and WordArt Styles galleries now work on
       diagrams without cached `drawingShapes` by updating `DiagramNode.style` directly (geometry

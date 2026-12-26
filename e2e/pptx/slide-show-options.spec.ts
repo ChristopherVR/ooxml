@@ -17,7 +17,9 @@ test('Slide Show options share layout, label activation, keyboard and persisted 
 	await expect(timings).toBeChecked();
 	await expect(narration).toBeChecked();
 	await expect(options.getByRole('checkbox', { name: 'Keep Slides Updated' })).toBeDisabled();
-	await expect(options.getByRole('checkbox', { name: 'Show Media Controls' })).toBeDisabled();
+	const mediaControls = options.getByRole('checkbox', { name: 'Show Media Controls' });
+	await expect(mediaControls).toBeEnabled();
+	await expect(mediaControls).toBeChecked();
 	const timingBox = (await timings.boundingBox())!;
 	const narrationBox = (await narration.boundingBox())!;
 	expect(narrationBox.x).toBeCloseTo(timingBox.x, 0);

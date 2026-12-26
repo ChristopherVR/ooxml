@@ -131,12 +131,12 @@ describe('slideShowTab', () => {
 		expect(toggle(target, 'Use Timings')?.checked).toBeTruthy();
 		expect(toggle(target, 'Use Timings')?.disabled).toBeFalsy();
 		expect(toggle(target, 'Play Narrations')?.checked).toBeTruthy();
-		// Neither of these has anywhere to be stored, so they admit it rather
-		// than toggling and changing nothing.
+		expect(toggle(target, 'Show Media Controls')?.checked).toBeTruthy();
+		expect(toggle(target, 'Show Media Controls')?.disabled).toBeFalsy();
+		// Nothing backs this one, so it admits it rather than toggling and
+		// changing nothing.
 		expect(toggle(target, 'Keep Slides Updated')?.disabled).toBeTruthy();
 		expect(toggle(target, 'Keep Slides Updated')?.checked).toBeFalsy();
-		expect(toggle(target, 'Show Media Controls')?.disabled).toBeTruthy();
-		expect(toggle(target, 'Show Media Controls')?.checked).toBeFalsy();
 	});
 
 	it('commits Use Timings and Play Narrations onto the deck presentation properties', () => {

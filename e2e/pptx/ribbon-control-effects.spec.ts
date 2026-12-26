@@ -359,15 +359,25 @@ test.describe('slide show options write to the deck', () => {
 		expect(deck.presentation?.presentationProperties?.showWithNarration).toBe(false);
 	});
 
-	test('the two unsupported options render disabled rather than lying', async ({ page }) => {
+	test('unticking Show Media Controls records it on the deck', async ({ page }) => {
+		await loadDeck(page, SAMPLE_DECK);
+		await openRibbonTab(page, 'Slide Show');
+
+		const mediaControls = page.getByRole('checkbox', { name: 'Show Media Controls' }).first();
+		await expect(mediaControls).toBeChecked();
+		await mediaControls.click();
+		await expect(mediaControls).not.toBeChecked();
+
+		const deck = await readDeckJson(page);
+		expect(deck.presentation?.presentationProperties?.showMediaControls).toBe(false);
+	});
+
+	test('the unsupported option renders disabled rather than lying', async ({ page }) => {
 		await loadDeck(page, SAMPLE_DECK);
 		await openRibbonTab(page, 'Slide Show');
 
 		await expect(
 			page.getByRole('checkbox', { name: 'Keep Slides Updated' }).first(),
-		).toBeDisabled();
-		await expect(
-			page.getByRole('checkbox', { name: 'Show Media Controls' }).first(),
 		).toBeDisabled();
 	});
 });

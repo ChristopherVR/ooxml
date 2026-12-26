@@ -17,7 +17,7 @@ import {
 	tableFrameCss,
 } from 'ooxml-ui/pptx';
 import { hasShapeProperties, hasTextProperties } from 'pptx-viewer-core';
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useContext, useMemo } from 'react';
 import type { CSSProperties } from 'react';
 
 import { DEFAULT_TEXT_COLOR } from '../constants';
@@ -48,6 +48,7 @@ import { Extrusion3DOverlay } from './elements/Extrusion3DOverlay';
 import { getScopedElementHandlers } from './elements/scoped-element-handlers';
 import { selectionOutlineStyle } from './elements/selection-control-artwork';
 import { ShapeEffectOverlay } from './elements/ShapeEffectOverlay';
+import { ShowMediaControlsContext } from './elements/show-media-controls-context';
 import { useLinkedContentView } from './linked-content-context';
 import { StaticElementRenderer } from './StaticElementRenderer';
 
@@ -197,6 +198,7 @@ const ElementRendererImpl: React.FC<ElementRendererProps> = /* @__PURE__ */ Reac
 		// what it says; a hook, so it must sit above the early returns below.
 		const actionAffordance = useActionAffordance(el, canInteract);
 
+		const showMediaControls = useContext(ShowMediaControlsContext);
 		const [isMediaPlaying, setIsMediaPlaying] = useState(false);
 		const handleMediaPlayStateChange = useCallback((playing: boolean): void => {
 			setIsMediaPlaying(playing);
@@ -475,6 +477,7 @@ const ElementRendererImpl: React.FC<ElementRendererProps> = /* @__PURE__ */ Reac
 					findHl: findHighlights,
 					onHyperlinkClick,
 					isPresentationPassive,
+					showMediaControls,
 					// Same rule as the other four bindings: the hint belongs to the
 					// editable canvas, not to a read-only viewer or the show stage.
 					placeholderPromptMode: canInteract && !isPresentationPassive ? 'edit' : 'present',

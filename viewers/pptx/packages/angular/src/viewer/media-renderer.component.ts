@@ -26,6 +26,8 @@ import {
 	mediaTransportVisible,
 	mediaControlBarEnabled,
 	attachMediaControlBar,
+	isCrossSlideAudio,
+	readSlideShowOption,
 	scheduleMediaTrimAndFade,
 	shouldRenderHitTarget,
 	startMediaAutoplay,
@@ -38,6 +40,7 @@ import type { ClrChangeParams } from './color-changed-image-helpers';
 import { ColorChangedImageComponent } from './color-changed-image.component';
 import { getContainerStyle, getImageSrc } from './element-style';
 import type { StyleMap } from './element-style';
+import { LoadContentService } from './load-content.service';
 import {
 	asMediaElement,
 	buildTrimFragment,
@@ -360,17 +363,19 @@ export class MediaRendererComponent {
 		// PowerPoint's Normal view: no transport at rest, a control bar below the
 		// shape while it is selected or hovered. The bar is the shared
 		// `attachMediaControlBar`, mounted on the element box (the media's parent)
-		// so a click on the picture still selects or moves it.
+		// so a click on the picture still selects or moves it. A show offers it on
+		// hover when the deck keeps Show Media Controls on.
 		let controlBar: MediaControlBar | undefined;
 		effect((onCleanup) => {
 			const el = this.mediaElRef()?.nativeElement;
 			const host = el?.parentElement;
-			if (!el || !host || !mediaControlBarEnabled(this.surface())) {
+			if (!el || !host || !this.controlBarEnabled()) {
 				return;
 			}
 			const bar = attachMediaControlBar(host, el, {
 				t: (key) => this.translate.instant(key) as string,
 				selected: untracked(() => this.selected()),
+				presenting: this.presenting(),
 			});
 			controlBar = bar;
 			onCleanup(() => {
@@ -505,6 +510,19 @@ export class MediaRendererComponent {
 		mediaSurfaceFor(this.interactive(), this.presenting()),
 	);
 
+	/** Whether the shared control bar is offered here. */
+	private readonly controlBarEnabled = computed<boolean>(() => {
+		const media = asMediaElement(this.element());
+		return mediaControlBarEnabled({
+			...this.surface(),
+			showMediaControls: readSlideShowOption(
+				this.loader?.presentationProperties(),
+				'mediaControls',
+			),
+			crossSlideAudio: media !== undefined && isCrossSlideAudio(media),
+		});
+	});
+
 	/**
 	 * What to paint when no `<video>`/`<audio>` can be mounted.
 	 *
@@ -524,6 +542,8 @@ export class MediaRendererComponent {
 	);
 
 	private readonly translate = inject(TranslateService);
+	/** The open deck, when a viewer provides one: a running show reads its Show Media Controls. */
+	private readonly loader = inject(LoadContentService, { optional: true });
 	private readonly sanitizer = inject(DomSanitizer);
 
 	readonly fallbackLabel = computed<string>(() => {

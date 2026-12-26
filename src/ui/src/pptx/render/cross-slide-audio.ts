@@ -19,6 +19,11 @@ import type { MediaPptxElement } from 'ooxml-core/pptx';
 import { registerPersistentAudio } from './media-persistent-audio';
 import { mediaPlaybackAttributes } from './media-playback';
 
+/** Whether `element` is audio a show plays through the persistent manager, not its slide. */
+export function isCrossSlideAudio(element: MediaPptxElement): boolean {
+	return element.playAcrossSlides === true && element.mediaType === 'audio';
+}
+
 /**
  * Register a `playAcrossSlides` audio element with the shared persistent-audio
  * manager, using the same resolved source, loop, volume and trim start the
@@ -32,7 +37,7 @@ export function registerCrossSlideAudio(
 	element: MediaPptxElement,
 	src: string | undefined,
 ): boolean {
-	if (element.playAcrossSlides !== true || element.mediaType !== 'audio' || !src) {
+	if (!isCrossSlideAudio(element) || !src) {
 		return false;
 	}
 	const playback = mediaPlaybackAttributes(element);
