@@ -19,6 +19,7 @@ import {
 	recoverySnapshotIntent,
 	saveAutosaveSnapshot,
 	saveDeckWithPassword,
+	writePresentation,
 } from 'ooxml-ui/pptx';
 import type { PptxHandler } from 'pptx-viewer-core';
 
@@ -127,19 +128,20 @@ export function createAutosaveController(deps: AutosaveControllerDeps): Autosave
 		getActivation: activation,
 		getFilePath: () => currentDocument().filePath,
 		getIntervalMs: deps.getIntervalMs,
-		serialize: async (draft) => {
-			const handler = deps.getHandler();
-			if (!handler) {
-				return null;
-			}
-			return saveDeckWithPassword(
-				handler,
-				// Typing not committed yet is part of the snapshot (AutoRecover keeps it).
-				[...applyInlineTextDraft(store.get().slides, draft)],
-				deps.isSharedSession?.() ? { sharedSession: true } : undefined,
-				recoverySnapshotIntent(deps.getSaveIntent?.()),
-			);
-		},
+		serialize: (draft) =>
+			writePresentation(deps.getHandler, async () => {
+				const handler = deps.getHandler();
+				if (!handler) {
+					return null;
+				}
+				return saveDeckWithPassword(
+					handler,
+					// Typing not committed yet is part of the snapshot (AutoRecover keeps it).
+					[...applyInlineTextDraft(store.get().slides, draft)],
+					deps.isSharedSession?.() ? { sharedSession: true } : undefined,
+					recoverySnapshotIntent(deps.getSaveIntent?.()),
+				);
+			}),
 		...(deps.getStorage ? { getStorage: deps.getStorage } : {}),
 		// A Design gallery hover preview is never part of a recovery snapshot.
 		isHeld: () => store.get().deckStyleHeld,

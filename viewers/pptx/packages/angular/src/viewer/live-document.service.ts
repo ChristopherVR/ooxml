@@ -65,7 +65,7 @@ export class LiveDocumentService {
 		isBusy: () => this.host?.isBusy() ?? true,
 		serialize: () =>
 			this.loader.saveSlides(
-				buildSaveSlides(this.editor.slides(), this.editor.templateElementsBySlideId()),
+				() => buildSaveSlides(this.editor.slides(), this.editor.templateElementsBySlideId()),
 				undefined,
 				this.editor.sections(),
 				this.host?.saveIntent(),

@@ -346,6 +346,10 @@ export function mountPowerPointVba(host: HTMLElement, options: PowerPointVbaOpti
 				get hasProject() {
 					return !!descriptor?.hasProject || vba.hasProjectChanges;
 				},
+				whenIdle: () => vba.whenIdle(),
+				get runs() {
+					return vba.runs;
+				},
 				prepareSave: (macroEnabled, recovery, extension) =>
 					vba.preparePresentationEdit(macroEnabled, recovery, extension),
 			});

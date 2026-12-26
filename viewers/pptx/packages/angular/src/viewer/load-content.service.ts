@@ -26,6 +26,8 @@ import {
 	resolveTextFillBlipUrls,
 	saveDeckWithPassword,
 	slideSizeToCanvasPx,
+	presentationMacrosIdle,
+	writePresentation,
 } from 'ooxml-ui/pptx';
 import type {
 	CollaborationOutputTracker,
@@ -404,11 +406,14 @@ export class LoadContentService {
 
 	/**
 	 * What a save waits for, before it reads the slides to write: the rest of a deck that opened
-	 * early, `undefined` when nothing is missing. Rejects when that load fails.
+	 * early, or a macro that runs; `undefined` when nothing is missing. Rejects when that load fails
+	 * or another deck was opened.
 	 */
 	whenDeckLoaded(): Promise<void> | undefined {
 		const deck = this.progressive;
-		return !deck || deck.getSnapshot().complete ? undefined : deck.whenComplete(() => undefined);
+		return !deck || deck.getSnapshot().complete
+			? presentationMacrosIdle(() => this.handler)
+			: deck.whenComplete(() => undefined);
 	}
 
 	/** Another document replaces the one that opened early, or it failed with nothing edited. */
@@ -468,7 +473,7 @@ export class LoadContentService {
 		if (waiting) {
 			await waiting;
 		}
-		return this.saveSlides(this.slides(), undefined, undefined, password);
+		return this.saveSlides(() => this.slides(), undefined, undefined, password);
 	}
 
 	/**
@@ -524,21 +529,28 @@ export class LoadContentService {
 	 * are passed from the live signals so inspector edits (DOCUMENT card)
 	 * survive the save, mirroring React's `useSerialize` save options; core's
 	 * `PptxDocumentPropertiesUpdater` writes them back into the package.
+	 *
+	 * The bytes are made between two macros, and again when one ran meanwhile. Give `slides` as a
+	 * function to have it read then; an array is the deck as it was at the call.
 	 */
 	saveSlides(
-		slides: readonly PptxSlide[],
+		slides: readonly PptxSlide[] | (() => readonly PptxSlide[]),
 		outputFormat?: PptxSaveFormat,
 		sections: readonly PptxSection[] = this.sections(),
 		password?: DeckSaveIntent | string | null,
 	): Promise<Uint8Array> {
+		const read = typeof slides === 'function' ? slides : () => slides;
 		const serialize = (roomSlides?: PptxSlide[]): Promise<Uint8Array> =>
 			this.serializeSlides(
-				roomSlides ? buildSaveSlides(roomSlides, this.getRoomSaveTemplates?.() ?? {}) : slides,
+				roomSlides ? buildSaveSlides(roomSlides, this.getRoomSaveTemplates?.() ?? {}) : read(),
 				outputFormat,
 				sections,
 				password,
 			);
-		return this.trackOutput ? this.trackOutput(serialize) : serialize();
+		return writePresentation(
+			() => this.handler,
+			() => (this.trackOutput ? this.trackOutput(serialize) : serialize()),
+		);
 	}
 
 	/** Tells the document's own bytes when the host hands them back (set by the file service). */

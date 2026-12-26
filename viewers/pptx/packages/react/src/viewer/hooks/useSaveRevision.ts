@@ -16,6 +16,7 @@ export function useSaveRevision(deps: SaveRevisionControllerDeps): SaveRevisionC
 	controllerRef.current ??= createSaveRevisionController({
 		getSources: () => depsRef.current.getSources(),
 		serialize: () => depsRef.current.serialize(),
+		ready: () => depsRef.current.ready?.(),
 		markClean: () => depsRef.current.markClean(),
 		discardRecovery: () => depsRef.current.discardRecovery(),
 		cloudDocument: deps.cloudDocument,

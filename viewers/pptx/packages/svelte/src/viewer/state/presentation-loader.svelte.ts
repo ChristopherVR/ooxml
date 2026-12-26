@@ -28,6 +28,7 @@ import {
 	prepareDeckWebfonts,
 	resolveGoogleFontsCss2Base,
 	resolveMediaUrls,
+	presentationMacrosIdle,
 } from 'ooxml-ui/pptx';
 import type {
 	ParsedTableStyleMap,
@@ -265,12 +266,14 @@ export class PresentationLoader {
 	}
 
 	/**
-	 * What a save waits for: the rest of a deck that opened early, `undefined` when nothing is
-	 * missing. Rejects when that load fails.
+	 * What a save waits for: the rest of a deck that opened early, or a macro that runs;
+	 * `undefined` when nothing is missing. Rejects when that load fails or another deck was opened.
 	 */
 	whenDeckLoaded(): Promise<void> | undefined {
 		const deck = this.#progressive;
-		return !deck || deck.getSnapshot().complete ? undefined : deck.whenComplete(() => undefined);
+		return !deck || deck.getSnapshot().complete
+			? presentationMacrosIdle(() => this.handler)
+			: deck.whenComplete(() => undefined);
 	}
 
 	/** Another document replaces the one that opened early, or it failed with nothing edited. */

@@ -26,6 +26,7 @@ vi.mock(import('./collaboration-sync'), async (importOriginal) => {
 });
 
 const { createWriteBackScheduler } = await import('./collaboration-writeback');
+const { presentationProjects } = await import('./vba-save');
 
 describe('createWriteBackScheduler getSaveOptions wiring', () => {
 	beforeEach(() => {
@@ -97,6 +98,39 @@ describe('createWriteBackScheduler getSaveOptions wiring', () => {
 		expect(serialize).toHaveBeenCalledOnce();
 		expect(session.onWriteBack).toHaveBeenCalledWith(bytes);
 	});
+
+	it.each(['ends', 'is left with its presentation'] as const)(
+		'writes nothing of the room while a macro of the owner runs, until it %s',
+		async (how) => {
+			let isRunning = true;
+			let end!: () => void;
+			const macro = new Promise<void>((resolve) => (end = resolve));
+			let handler = {};
+			presentationProjects.set(handler, {
+				runs: 1,
+				whenIdle: () => (isRunning ? macro : undefined),
+			} as never);
+			const serialize = vi.fn(() => new Uint8Array([7]));
+			const scheduler = createWriteBackScheduler({
+				getYDoc: () => mockDoc,
+				getHandler: () => handler,
+				serialize,
+			});
+			const session = config();
+			scheduler.schedule(session);
+			await vi.runAllTimersAsync();
+			expect(serialize).not.toHaveBeenCalled();
+			if (how !== 'ends') handler = {};
+			isRunning = false;
+			end();
+			await vi.runAllTimersAsync();
+			expect(session.onWriteBack).toHaveBeenCalledTimes(how === 'ends' ? 1 : 0);
+			// The next change of the room is written again.
+			scheduler.schedule(session);
+			await vi.runAllTimersAsync();
+			expect(session.onWriteBack).toHaveBeenCalledTimes(how === 'ends' ? 2 : 1);
+		},
+	);
 
 	it.each(['source', 'retained'] as const)(
 		'contains an async host callback rejection with the %s serializer',

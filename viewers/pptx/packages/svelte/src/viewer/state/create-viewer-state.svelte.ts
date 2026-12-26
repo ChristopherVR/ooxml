@@ -191,11 +191,11 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 			options.onchange?.();
 			const oncontentchange = options.oncontentchange;
 			if (oncontentchange) {
-				const waiting = loader.whenDeckLoaded();
 				if (contentChangeWaits) {
 					return;
 				}
-				// While the rest of the deck parses, any number of edits make one serialisation.
+				const waiting = loader.whenDeckLoaded();
+				// While the rest of the deck parses or a macro runs, any number of edits make one serialisation.
 				contentChangeWaits = Boolean(waiting);
 				const bytes = waiting
 					? waiting.then(
@@ -204,7 +204,7 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 								return serializeEditorState(editor);
 							},
 							() => {
-								// The load reported its own failure, and there is no whole deck to hand over.
+								// The load reported its own failure, or another deck was opened.
 								contentChangeWaits = false;
 								return undefined;
 							},

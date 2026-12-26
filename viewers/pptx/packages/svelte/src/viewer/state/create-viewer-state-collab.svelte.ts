@@ -125,6 +125,7 @@ export function useCollabCluster(deps: CollabClusterDeps): CollabCluster {
 		onNotice: (toast) => deps.notify?.(toast),
 		getHistory: () => editor.history.controller,
 		getSourceBytes: sourceBytes,
+		getHandler: () => loader.handler,
 		// Session-level save options (view properties, table styles, tags, deck
 		// properties, ...), built the same way as `saveEditorDocument`, so an
 		// owner's write-back file no longer drops every session-level edit

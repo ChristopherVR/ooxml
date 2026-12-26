@@ -31,6 +31,7 @@ import {
 	type RewrittenStep,
 	type VersionFields,
 } from './deck-fields';
+import { isPresentationMacroRunning } from '../render/vba-save';
 import { followEditor } from './editor-busy';
 import { createLiveNotice } from './live-notice';
 import { createVersionResources } from './version-resources';
@@ -122,7 +123,8 @@ export function startLiveSession(options: LiveSessionOptions): LiveSession {
 	/** The version on screen, or the open deck as it was written, for as long as nobody edits it. */
 	let known: { revision: unknown; deck: Uint8Array | ReadDeck } | undefined;
 
-	const isBusy = () => activity.isBusy() || host.isBusy();
+	const isBusy = () =>
+		activity.isBusy() || host.isBusy() || isPresentationMacroRunning(host.handler());
 
 	async function snapshot(): Promise<Uint8Array> {
 		const at = revision();

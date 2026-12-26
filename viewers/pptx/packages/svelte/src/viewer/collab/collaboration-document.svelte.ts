@@ -65,6 +65,7 @@ export class CollaborationDocument {
 	readonly #writeBack = createWriteBackScheduler({
 		getYDoc: () => this.#doc,
 		getSourceBytes: () => this.#deps.getSourceBytes?.() ?? null,
+		getHandler: () => this.#deps.getHandler?.(),
 		getSaveOptions: () => this.#deps.getSaveOptions?.(),
 		onWriteBackStatus: () => {
 			this.writeBack = this.#writeBack.getState();

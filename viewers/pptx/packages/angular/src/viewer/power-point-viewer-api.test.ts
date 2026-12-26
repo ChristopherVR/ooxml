@@ -311,7 +311,7 @@ describe('public viewer mode transitions', () => {
 			editor.updateElement(0, target.id, buildInlineTextCommitPatch(target, 'Pending mode text')!);
 		});
 		const loader = {
-			saveSlides: vi.fn((slides: PptxSlide[]) => handler.save(slides)),
+			saveSlides: vi.fn((slides: () => PptxSlide[]) => handler.save(slides())),
 			getContent: vi.fn(async () => originalBytes),
 		};
 		const injector = Injector.create({

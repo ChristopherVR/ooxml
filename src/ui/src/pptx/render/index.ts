@@ -1801,7 +1801,7 @@ export * from './password-protection';
 // serialised through `saveEncrypted` (OLE2 container), never `save` (ZIP).
 export * from './deck-save-encryption';
 export { mountPowerPointVba, presentationOfficeHost } from './vba-session';
-export { presentationVbaRevision } from './vba-save';
+export { presentationMacrosIdle, presentationVbaRevision, writePresentation } from './vba-save';
 // The one `PptxHandlerSaveOptions` assembler for every binding's main save
 // path, so the five hand-rolled option objects can no longer drift apart.
 export * from './deck-save-options';

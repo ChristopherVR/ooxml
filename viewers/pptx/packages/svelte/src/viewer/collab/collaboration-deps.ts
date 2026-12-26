@@ -23,6 +23,8 @@ export interface CollaborationDeps {
 	getConfig: () => CollaborationConfig | undefined;
 	/** Return the loaded source bytes for elected-writer (role 'owner') write-back. */
 	getSourceBytes?: () => Uint8Array | null;
+	/** The open presentation, whose macros the owner's write-back waits for. */
+	getHandler?: () => object | null | undefined;
 	/**
 	 * Session-level save options (view properties, table styles, tags, deck
 	 * properties, ...), built the same way as the Save/Export path

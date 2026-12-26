@@ -1,4 +1,4 @@
-import { presentationVbaRevision } from 'ooxml-ui/pptx';
+import { presentationVbaRevision, presentationMacrosIdle, writePresentation } from 'ooxml-ui/pptx';
 import type {
 	CompatibilityWarningToast,
 	DocumentStorage,
@@ -294,30 +294,49 @@ export function useContentLifecycle(input: UseContentLifecycleInput): ContentLif
 	useIsomorphicLayoutEffect(() => {
 		serializeRef.current = serializeNow;
 	});
-	/** While a deck that opened early still parses: settles when all of it is installed. */
+	/**
+	 * While a deck that opened early still parses: settles when all of it is installed. While a macro
+	 * runs: when it has ended, and rejects when another deck was opened.
+	 */
 	const whenDeckLoaded = useCallback((): Promise<void> | undefined => {
 		const deck = progressiveDeckRef.current;
-		return !deck || deck.getSnapshot().complete ? undefined : deck.whenComplete(() => undefined);
-	}, [progressiveDeckRef]);
-	// Save, Save As and `getContent()` never write part of a deck. After the wait they read the
-	// deck as it is then, not as this render saw it.
+		return !deck || deck.getSnapshot().complete
+			? presentationMacrosIdle(() => handlerRef.current)
+			: deck.whenComplete(() => undefined);
+	}, [progressiveDeckRef, handlerRef]);
+	// Save, Save As and `getContent()` never write part of a deck, nor half of a macro's changes.
+	// They read the deck as it is by then, not as this render saw it.
 	const serializeSlides = useCallback<SerializeSlides>(
 		async (format) => {
 			const waiting = whenDeckLoaded();
-			if (!waiting) {
-				return serializeNow(format);
+			if (waiting) {
+				await waiting;
 			}
-			await waiting;
-			return serializeRef.current(format);
+			return writePresentation(
+				() => handlerRef.current,
+				() => serializeRef.current(format),
+			);
 		},
-		[serializeNow, whenDeckLoaded],
+		[whenDeckLoaded, handlerRef],
 	);
 
 	// The same deck, serialised for the viewer's own eyes only. Autosave used to
 	// reuse `serializeSlides`, so protecting a deck wrote an ENCRYPTED recovery
 	// snapshot that recovery (which never has the password) could not reopen -
 	// the crash-recovery data was destroyed the moment protection was enabled.
-	const serializeForRecovery = useSerialize({ ...serializeInput, purpose: 'recovery-snapshot' });
+	const recoverNow = useSerialize({ ...serializeInput, purpose: 'recovery-snapshot' });
+	const recoverRef = useRef(recoverNow);
+	useIsomorphicLayoutEffect(() => {
+		recoverRef.current = recoverNow;
+	});
+	const serializeForRecovery = useCallback(
+		() =>
+			writePresentation(
+				() => handlerRef.current,
+				() => recoverRef.current(),
+			),
+		[handlerRef],
+	);
 
 	// Everything the serializers read that changes by REASSIGNMENT: autosave skips a deck it has
 	// already snapshotted, and File > Save tells whether an edit landed while it was in flight.

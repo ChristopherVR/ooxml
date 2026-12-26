@@ -55,6 +55,7 @@ export function useCollaborationDocumentSync(input: CollaborationDocumentSyncInp
 		const bytes = latest.current.content;
 		return bytes instanceof Uint8Array ? bytes : bytes ? new Uint8Array(bytes) : null;
 	}, []);
+	const getHandler = useCallback(() => latest.current.handlerRef?.current, []);
 	const getSaveOptions = useCallback(() => buildDeckSaveOptions(latest.current.deckSaveState), []);
 	const config = collaboration?.config;
 	const doc = collaboration?.doc;
@@ -104,6 +105,7 @@ export function useCollaborationDocumentSync(input: CollaborationDocumentSyncInp
 		config,
 		livePatcher: state.livePatcher,
 		getSourceBytes,
+		getHandler,
 		getSaveOptions,
 		...(collaboration?.reportWriteBack ? { onWriteBackStatus: collaboration.reportWriteBack } : {}),
 	});

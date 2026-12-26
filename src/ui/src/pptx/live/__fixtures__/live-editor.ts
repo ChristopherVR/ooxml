@@ -226,6 +226,9 @@ export async function liveEditor(bytes: Uint8Array, options: LiveEditorOptions =
 		get media() {
 			return media;
 		},
+		get handler() {
+			return handler;
+		},
 		edit(change: (slides: PptxSlide[]) => PptxSlide[]) {
 			history.record(step(), 'edit');
 			fields = { ...fields, slides: change(fields.slides) };

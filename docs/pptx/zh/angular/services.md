@@ -84,11 +84,11 @@ export class HeadlessDeckComponent {
 
 `signatureSummary` 是演示文稿的签名验证摘要（`SignatureSummary`），无签名时为空。只有验证通过才显示为已签名。根入口的 `signatureStatusView(summary, locale)` 返回已翻译的 `label`、`description`、`tone`、`icon`、`present`、`signed` 及每个签名的行数据。用 `<pptx-signatures-panel [summary]="loader.signatureSummary()" />` 显示列表，用 `<pptx-signature-status-badge [summary]="..." (open)="..." />` 显示状态栏徽章。只要存在签名部件就显示徽章。
 
-| 成员                                     | 用途                                                                                                 |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `load(raw)`                              | `(raw: Uint8Array \| ArrayBuffer \| null \| undefined) => Promise<void>`：解析缓冲区并写入这些信号。 |
-| `getContent()`                           | `() => Promise<Uint8Array>`：将已加载的演示文稿序列化回字节。                                        |
-| `saveSlides(slides, format?, sections?)` | 使用已加载演示文稿的处理器，序列化编辑后的文稿，例如 `EditorStateService` 中的幻灯片。               |
+| 成员                                     | 用途                                                                                                                                                                 |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `load(raw)`                              | `(raw: Uint8Array \| ArrayBuffer \| null \| undefined) => Promise<void>`：解析缓冲区并写入这些信号。                                                                 |
+| `getContent()`                           | `() => Promise<Uint8Array>`：将已加载的演示文稿序列化回字节。                                                                                                        |
+| `saveSlides(slides, format?, sections?)` | 使用已加载演示文稿的处理器，序列化编辑后的文稿，例如 `EditorStateService` 中的幻灯片。会等待正在运行的宏结束；将 `slides` 作为函数传入，即可在宏结束后再读取幻灯片。 |
 
 ```ts
 @Component({ providers: [LoadContentService] /* ... */ })
@@ -116,7 +116,7 @@ editor.select(['el_12']);
 editor.duplicateSelected(0);
 editor.undo();
 
-const bytes = await this.loader.saveSlides(editor.snapshot());
+const bytes = await this.loader.saveSlides(() => editor.snapshot());
 ```
 
 ### 实时协作 {#collaboration}

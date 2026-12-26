@@ -106,7 +106,7 @@ import type {
 	ViewerTheme,
 	ShowSlideArrival,
 } from 'ooxml-ui/pptx';
-import { mountPowerPointVba } from 'ooxml-ui/pptx';
+import { mountPowerPointVba, presentationMacrosIdle } from 'ooxml-ui/pptx';
 import type { LocaleCatalogEntry } from 'ooxml-ui/pptx/i18n';
 /* oxlint-disable eslint/one-var -- pervasive pre-existing pattern in this file
    (many independent short-lived `const`s per handler/method); merging them
@@ -717,7 +717,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			cloudDocument: this.cloudDocument,
 			getHandler: () => this.loading.getHandler(),
 			isSharedSession: () => this.sessions.getCollaborationState().active,
-			whenDeckLoaded: () => this.loading.whenDeckLoaded(),
+			whenDeckLoaded: () => this.whenWhole(),
 			getRoomSlidesForSave: () => readHostSlidesForSave(this.sessions?.getExternalSessionDoc()),
 			setHandler: (handler, keepPrevious) => this.loading.setHandler(handler, keepPrevious),
 			commentRead: this.commentRead,
@@ -771,7 +771,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			doc: this.doc,
 			container: this.container,
 			getModalHost: () => this.lifecycle.chrome.root,
-			whenDeckLoaded: () => this.loading.whenDeckLoaded(),
+			whenDeckLoaded: () => this.whenWhole(),
 			store: this.store,
 			registry: this.registry,
 			getTranslator: () => this.t,
@@ -2780,6 +2780,11 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		}
 	}
 
+	/** What a save waits for: the rest of a deck that opened early, or a macro that runs. */
+	private whenWhole(): Promise<void> | undefined {
+		return this.loading.whenDeckLoaded() ?? presentationMacrosIdle(() => this.loading.getHandler());
+	}
+
 	/**
 	 * Host `onContentChange`: serialise the deck after each committed edit. Calls the editor's
 	 * `save` directly so no save side effects (recovery cleanup, success cue) run.
@@ -2790,8 +2795,8 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		if (!onContentChange || this.contentChangeWaits) {
 			return;
 		}
-		const waiting = this.loading.whenDeckLoaded();
-		// While the rest of the deck parses, any number of edits make one serialisation.
+		const waiting = this.whenWhole();
+		// While the rest of the deck parses or a macro runs, any number of edits make one serialisation.
 		this.contentChangeWaits = Boolean(waiting);
 		const save = () => {
 			this.contentChangeWaits = false;
@@ -2799,7 +2804,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		};
 		void (
 			waiting?.then(save, () => {
-				// The load reported its own failure, and there is no whole deck to hand over.
+				// The load reported its own failure, or another deck was opened: nothing to hand over.
 				this.contentChangeWaits = false;
 				return undefined;
 			}) ?? save()

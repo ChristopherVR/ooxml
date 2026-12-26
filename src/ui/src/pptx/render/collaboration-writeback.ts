@@ -29,6 +29,7 @@ import {
 	readHostSlidesForSave,
 } from './collaboration-slide-publisher';
 import type { YDocLike } from './collaboration-sync';
+import { writePresentation } from './vba-save';
 
 export interface WriteBackDeps {
 	/** The live Y.Doc, or null when disconnected. */
@@ -62,6 +63,8 @@ export interface WriteBackDeps {
 	 * not wired it yet, which reproduces the pre-existing (options-less) save.
 	 */
 	getSaveOptions?: () => PptxHandlerSaveOptions | undefined;
+	/** Reads the open presentation: a macro of it is waited for, so no half of one is stored. */
+	getHandler?: (() => object | null | undefined) | undefined;
 	/** Called whenever the write-back status changed; read it with `getState()`. */
 	onWriteBackStatus?: () => void;
 }
@@ -105,7 +108,14 @@ export function createWriteBackScheduler(deps: WriteBackDeps): WriteBackSchedule
 		const ydoc = deps.getYDoc();
 		const isCurrent = (): boolean => isCurrentWrite() && isReady() && deps.getYDoc() === ydoc;
 		if (!ydoc || !current?.onWriteBack || !isReady()) return Promise.resolve(null);
-		return serializeDoc(ydoc, isCurrent);
+		return writePresentation(
+			() => deps.getHandler?.(),
+			() => serializeDoc(ydoc, isCurrent),
+		).catch((error: unknown) => {
+			// Another presentation was opened while a macro ran.
+			if (!isCurrent()) return null;
+			throw error;
+		});
 	}
 
 	async function serializeDoc(

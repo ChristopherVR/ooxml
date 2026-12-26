@@ -57,6 +57,8 @@ export interface UseCollaborationOptions {
 	 * when role === 'owner' and config.onWriteBack is provided.
 	 */
 	getSourceBytes?: () => Uint8Array | null;
+	/** The open presentation, whose macros the owner's write-back waits for. */
+	getHandler?: () => object | null | undefined;
 	/**
 	 * Return the separate per-slide master/layout (template) element store so the
 	 * elected-writer write-back can merge template edits back into the saved file.

@@ -44,6 +44,8 @@ export interface UseYjsDocumentSyncInput {
 		| 'hostMedia'
 	>;
 	getSourceBytes?: () => Uint8Array | null;
+	/** The open presentation, whose macros the owner's write-back waits for. */
+	getHandler?: () => object | null | undefined;
 	getSaveOptions?: () => PptxHandlerSaveOptions;
 	loadVersion?: number;
 	loadOrigin?: CollabLoadOrigin;

@@ -25,6 +25,7 @@ import {
 	saveDeckWithPassword,
 	updateSlide,
 	updateSlideNotes,
+	writePresentation,
 } from 'ooxml-ui/pptx';
 import type {
 	PptxAppProperties,
@@ -418,6 +419,89 @@ export function createEditorOps(deps: EditorOpsDeps): EditorOps {
 		transformCommittedText: deps.transformCommittedText,
 	});
 
+	/** The deck as it is now, without waiting for anything. */
+	const writeDeck = async (format?: PptxSaveFormat): Promise<Uint8Array> => {
+		const roomSlides = deps.getRoomSlidesForSave?.();
+		const handler = deps.getHandler();
+		if (!handler) {
+			throw new Error('No presentation is loaded.');
+		}
+		const state = store.get();
+		const pending = deps.getPendingInlineTextEdit?.();
+		const pendingText = pending
+			? (deps.transformCommittedText?.(
+					pending.snapshot.text,
+					(findActiveElement(state, pending.snapshot.elementId) as { text?: string } | undefined)
+						?.text,
+				) ?? pending.snapshot.text)
+			: undefined;
+		const masterWrite =
+			pending && 'masterView' in pending.target
+				? overlayMasterViewInlineSnapshot(
+						state,
+						pending.target.masterView,
+						pending.snapshot,
+						pendingText,
+					)
+				: null;
+		const slides = overlayPendingSlideText(
+			buildSaveSlides(roomSlides ?? state.slides, state.templateElementsBySlideId),
+			pending,
+			pendingText,
+		);
+		// File > Info > Protect Presentation: the shared decision routes a
+		// protected deck through `saveEncrypted`, so the downloaded file is an
+		// encrypted OLE2 container rather than a plain ZIP.
+		return saveDeckWithPassword(
+			handler,
+			slides,
+			buildDeckSaveOptions({
+				sections: state.sections,
+				coreProperties: state.coreProperties,
+				appProperties: state.appProperties,
+				customProperties: state.customProperties,
+				headerFooter: state.headerFooter,
+				presentationProperties: state.presentationProperties,
+				// Deck view preferences (grid/snap/guide toggles, `p:viewPr`): without
+				// this the serialiser fell back to whatever `ppt/viewProps.xml` said
+				// at load time, so a toggle flipped in the ribbon never reached a
+				// saved file (see `viewPropertiesPatchFromPreferences` write-back in
+				// `editor-edit-ops.ts`'s `toggleViewOption`).
+				viewProperties: state.viewProperties,
+				customShows: state.customShows,
+				tagCollections: state.tagCollections,
+				slideMasters: masterWrite?.slideMasters ?? state.slideMasters,
+				notesMaster: masterWrite?.notesMaster ?? state.notesMaster,
+				handoutMaster: masterWrite?.handoutMaster ?? state.handoutMaster,
+				tableStyleMap: state.tableStyleMap,
+				tableStylesDefaultId: state.tableStylesDefaultId,
+				tableStylesToDelete: state.tableStylesToDelete,
+				...(format && { outputFormat: format }),
+				// Design > Slide Size. Omitting the option makes core re-emit the
+				// load-time `p:sldSz` verbatim, so a preset or orientation pick made
+				// in the inspector never reached the written file. The EMU state
+				// wins wherever it still agrees with the pixel canvas (a pixel
+				// round-trip would cost Ledger its preset identity); once the raw
+				// W/H inputs disagree, the pixels win.
+				slideSize: resolveSlideSizeSelection({
+					current: state.slideSize,
+					canvas: state.canvasSize,
+				}).size,
+				// Design > Slide Size > Number slides from; undefined keeps the file's value.
+				firstSlideNumber: state.firstSlideNumber,
+				// File > Fonts > "Embed fonts in the file": off strips the deck's
+				// embedded font data from the written package. The toggle reached
+				// no save call at all before this, so it changed nothing.
+				embedFonts: state.embedFonts,
+				sharedSession: deps.isSharedSession?.(),
+			}),
+			{
+				password: state.presentationPassword,
+				passwordProtected: state.presentationPassword !== null,
+			},
+		);
+	};
+
 	const ops: EditorOps = {
 		readInlineList: deps.readInlineList,
 		formatInlineList: deps.formatInlineList,
@@ -722,86 +806,7 @@ export function createEditorOps(deps: EditorOpsDeps): EditorOps {
 			if (waiting) {
 				await waiting;
 			}
-			const roomSlides = deps.getRoomSlidesForSave?.();
-			const handler = deps.getHandler();
-			if (!handler) {
-				throw new Error('No presentation is loaded.');
-			}
-			const state = store.get();
-			const pending = deps.getPendingInlineTextEdit?.();
-			const pendingText = pending
-				? (deps.transformCommittedText?.(
-						pending.snapshot.text,
-						(findActiveElement(state, pending.snapshot.elementId) as { text?: string } | undefined)
-							?.text,
-					) ?? pending.snapshot.text)
-				: undefined;
-			const masterWrite =
-				pending && 'masterView' in pending.target
-					? overlayMasterViewInlineSnapshot(
-							state,
-							pending.target.masterView,
-							pending.snapshot,
-							pendingText,
-						)
-					: null;
-			const slides = overlayPendingSlideText(
-				buildSaveSlides(roomSlides ?? state.slides, state.templateElementsBySlideId),
-				pending,
-				pendingText,
-			);
-			// File > Info > Protect Presentation: the shared decision routes a
-			// protected deck through `saveEncrypted`, so the downloaded file is an
-			// encrypted OLE2 container rather than a plain ZIP.
-			const bytes = await saveDeckWithPassword(
-				handler,
-				slides,
-				buildDeckSaveOptions({
-					sections: state.sections,
-					coreProperties: state.coreProperties,
-					appProperties: state.appProperties,
-					customProperties: state.customProperties,
-					headerFooter: state.headerFooter,
-					presentationProperties: state.presentationProperties,
-					// Deck view preferences (grid/snap/guide toggles, `p:viewPr`): without
-					// this the serialiser fell back to whatever `ppt/viewProps.xml` said
-					// at load time, so a toggle flipped in the ribbon never reached a
-					// saved file (see `viewPropertiesPatchFromPreferences` write-back in
-					// `editor-edit-ops.ts`'s `toggleViewOption`).
-					viewProperties: state.viewProperties,
-					customShows: state.customShows,
-					tagCollections: state.tagCollections,
-					slideMasters: masterWrite?.slideMasters ?? state.slideMasters,
-					notesMaster: masterWrite?.notesMaster ?? state.notesMaster,
-					handoutMaster: masterWrite?.handoutMaster ?? state.handoutMaster,
-					tableStyleMap: state.tableStyleMap,
-					tableStylesDefaultId: state.tableStylesDefaultId,
-					tableStylesToDelete: state.tableStylesToDelete,
-					...(format && { outputFormat: format }),
-					// Design > Slide Size. Omitting the option makes core re-emit the
-					// load-time `p:sldSz` verbatim, so a preset or orientation pick made
-					// in the inspector never reached the written file. The EMU state
-					// wins wherever it still agrees with the pixel canvas (a pixel
-					// round-trip would cost Ledger its preset identity); once the raw
-					// W/H inputs disagree, the pixels win.
-					slideSize: resolveSlideSizeSelection({
-						current: state.slideSize,
-						canvas: state.canvasSize,
-					}).size,
-					// Design > Slide Size > Number slides from; undefined keeps the file's value.
-					firstSlideNumber: state.firstSlideNumber,
-					// File > Fonts > "Embed fonts in the file": off strips the deck's
-					// embedded font data from the written package. The toggle reached
-					// no save call at all before this, so it changed nothing.
-					embedFonts: state.embedFonts,
-					sharedSession: deps.isSharedSession?.(),
-				}),
-				{
-					password: state.presentationPassword,
-					passwordProtected: state.presentationPassword !== null,
-				},
-			);
-			return bytes;
+			return writePresentation(deps.getHandler, () => writeDeck(format));
 		},
 	};
 	return ops;

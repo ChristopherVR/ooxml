@@ -7,6 +7,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { conflictDialog, sharedFile } from '../../files/__fixtures__/shared-file';
 import { takeAutosaveRecovery } from '../render/autosave-recovery';
 import { titleBarLiveView } from '../render/controller/live-document-controller';
+import { presentationProjects } from '../render/vba-save';
 import {
 	edit,
 	liveEditor,
@@ -193,6 +194,25 @@ describe('saving', () => {
 		expect(editor.root.querySelector('[data-save-notice]')).toBeNull();
 		await pass(20_000);
 		expect(editor.file.saves()).toBe(1);
+	});
+
+	it('waits for a macro that has written half of its changes', async () => {
+		const editor = await start();
+		const handler = editor.handler!;
+		const running = { whenIdle: () => Promise.resolve(), runs: 1 };
+		presentationProjects.set(handler, running as never);
+		const before = editor.statuses.length;
+		editor.edit(write(0, 0, 'Half'));
+		editor.file.changeRemotely(await remotely(editor.file.stored(), write(1, 0, 'Theirs')));
+		await pass(8_000);
+		// Neither a save nor taking their version has even begun; both take real time to end.
+		const states = editor.statuses.slice(before).map(({ state }) => state);
+		expect(states).not.toContain('receiving');
+		expect(states).not.toContain('saving');
+		editor.edit(write(0, 0, 'Whole'));
+		presentationProjects.delete(handler);
+		await until(() => editor.file.saves() === 1, 'the save');
+		expect(texts(await readSlides(editor.file.stored()))[0]![0]).toBe('Whole');
 	});
 
 	it('stores an Undo, too', async () => {

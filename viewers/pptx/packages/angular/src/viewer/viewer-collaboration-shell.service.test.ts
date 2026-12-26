@@ -252,7 +252,7 @@ describe('custom-shell collaboration wiring', () => {
 		const host = h.session.bind.mock.calls[0][0];
 		expect(host.getTemplateElements()).toStrictEqual({ slide: [decoration] });
 		await h.shell.getContent();
-		expect(h.loader.saveSlides.mock.calls[0][0][0].elements).toStrictEqual([decoration, own]);
+		expect(h.loader.saveSlides.mock.calls[0][0]()[0].elements).toStrictEqual([decoration, own]);
 	});
 
 	it('saves the live editable deck even when readonly and retains session metadata', async () => {
@@ -261,10 +261,11 @@ describe('custom-shell collaboration wiring', () => {
 		h.editor.setSlides([{ id: 'live', elements: [] }] as PptxSlide[]);
 		await expect(h.shell.getContent()).resolves.toStrictEqual(new Uint8Array([8]));
 		expect(h.loader.saveSlides).toHaveBeenCalledWith(
-			h.editor.slides(),
+			expect.any(Function),
 			'pptx',
 			h.editor.sections(),
 		);
+		expect(h.loader.saveSlides.mock.calls[0][0]()).toStrictEqual(h.editor.slides());
 		const host = h.session.bind.mock.calls[0][0];
 		expect(host.getSaveOptions()).toStrictEqual({ embedFonts: false });
 		host.applyRemoteSlides([{ id: 'remote', elements: [] }]);

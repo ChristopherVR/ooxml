@@ -31,6 +31,8 @@ import {
 	resolveTableStyleImageUrls,
 	resolveTextFillBlipUrls,
 	saveDeckWithPassword,
+	presentationMacrosIdle,
+	writePresentation,
 } from 'ooxml-ui/pptx';
 import type {
 	ParsedTableStyleMap,
@@ -820,13 +822,21 @@ export function useLoadContent(
 		purpose: DeckSavePurpose,
 		draft?: InlineTextDraft | null,
 	) =>
-		options?.trackOutput
-			? options.trackOutput((roomSlides) => serializeDocument(format, purpose, draft, roomSlides))
-			: serializeDocument(format, purpose, draft);
+		writePresentation(
+			() => handler.value,
+			() =>
+				options?.trackOutput
+					? options.trackOutput((roomSlides) =>
+							serializeDocument(format, purpose, draft, roomSlides),
+						)
+					: serializeDocument(format, purpose, draft),
+		);
 
 	// Never part of a deck: a save asked for while the rest still parses waits for it.
+	const whenDeckLoaded = () =>
+		progressive.whenLoaded() ?? presentationMacrosIdle(() => handler.value);
 	const saveAs = async (format?: PptxSaveFormat): Promise<Uint8Array> => {
-		await progressive.whenLoaded();
+		await whenDeckLoaded();
 		return serialize(format, 'user-file');
 	};
 
@@ -872,7 +882,7 @@ export function useLoadContent(
 		loading,
 		deckLoading: progressive.deckLoading,
 		installingSlides: progressive.installing,
-		whenDeckLoaded: progressive.whenLoaded,
+		whenDeckLoaded,
 		fontProgress,
 		error,
 		isEncrypted,

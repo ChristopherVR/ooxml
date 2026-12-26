@@ -36,6 +36,7 @@ export type { WriteBackScheduler };
 export function createWriteBackScheduler(deps: WriteBackDeps): WriteBackScheduler {
 	return createSharedWriteBackScheduler({
 		getYDoc: deps.getYDoc,
+		getHandler: deps.getHandler,
 		...(deps.onWriteBackStatus ? { onWriteBackStatus: deps.onWriteBackStatus } : {}),
 		serialize: () => {
 			const ydoc = deps.getYDoc();

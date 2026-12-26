@@ -3546,6 +3546,7 @@ export class PowerPointViewerComponent
 			history: this.editor,
 			canvasSize: () => this.loader.canvasSize(),
 			getSourceBytes: () => this.fileIO.sourceBytes(),
+			getHandler: () => this.loader.getHandler(),
 			// Session-level save options (view properties, table styles, tags, deck
 			// properties, ...), built the same way as `loader.saveSlides`, so an
 			// owner's write-back file no longer drops every session-level edit
@@ -4966,14 +4967,16 @@ export class PowerPointViewerComponent
 		if (!this.canEdit()) {
 			return null;
 		}
-		// A Design gallery hover preview is never part of a recovery snapshot.
-		const saved = this.deckStyle.savedDeck();
 		return this.loader.saveSlides(
-			// Typing not committed yet is part of the snapshot (AutoRecover keeps it).
-			buildSaveSlides(
-				[...applyInlineTextDraft(saved.slides, draft)],
-				saved.templateElementsBySlideId,
-			),
+			() => {
+				// A Design gallery hover preview is never part of a recovery snapshot.
+				const saved = this.deckStyle.savedDeck();
+				// Typing not committed yet is part of the snapshot (AutoRecover keeps it).
+				return buildSaveSlides(
+					[...applyInlineTextDraft(saved.slides, draft)],
+					saved.templateElementsBySlideId,
+				);
+			},
 			'pptx',
 			this.editor.sections(),
 			recoverySnapshotIntent({

@@ -6,6 +6,7 @@ import {
 	overlayMasterViewInlineSnapshot,
 	partitionTemplateElements,
 	restoreCrossedTheme,
+	writePresentation,
 } from 'ooxml-ui/pptx';
 import type {
 	PptxAppProperties,
@@ -271,7 +272,10 @@ export async function serializeEditorState(
 	}
 	const serialize = (roomSlides?: PptxSlide[]): Promise<Uint8Array> =>
 		serializeDocument(state, format, roomSlides);
-	return state.trackOutput ? state.trackOutput(serialize) : serialize();
+	return writePresentation(
+		() => state.getHandler(),
+		() => (state.trackOutput ? state.trackOutput(serialize) : serialize()),
+	);
 }
 
 async function serializeDocument(

@@ -54,6 +54,8 @@ interface CollaborationSessionHost {
 	readonly canvasSize: () => { width: number; height: number };
 	/** The loaded source `.pptx` bytes for elected-writer write-back, if any. */
 	readonly getSourceBytes: () => Uint8Array | null;
+	/** The open presentation, whose macros the owner's write-back waits for. */
+	readonly getHandler: () => object | null | undefined;
 	/**
 	 * Session-level save options (view properties, table styles, tags, deck
 	 * properties, ...), built the same way as the Save/Export path. Without
@@ -166,6 +168,7 @@ export class ViewerCollaborationSessionService {
 			canvasWidth: size.width,
 			canvasHeight: size.height,
 			getSourceBytes: () => host.getSourceBytes(),
+			getHandler: () => host.getHandler(),
 			getTemplateElements: () => host.getTemplateElements(),
 			getSaveOptions: () => host.getSaveOptions(),
 			getMediaDataUrls: () => host.mediaDataUrls(),

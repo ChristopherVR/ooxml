@@ -121,11 +121,11 @@ signature. `<pptx-signatures-panel [summary]="loader.signatureSummary()" />` ren
 and `<pptx-signature-status-badge [summary]="..." (open)="..." />` as the status bar entry the
 viewer shows whenever a deck carries signatures, verified or not.
 
-| Member                                   | Purpose                                                                                                       |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `load(raw)`                              | `(raw: Uint8Array \| ArrayBuffer \| null \| undefined) => Promise<void>`: parse a buffer into the signals.    |
-| `getContent()`                           | `() => Promise<Uint8Array>`: serialize the loaded presentation back to bytes.                                 |
-| `saveSlides(slides, format?, sections?)` | Serialize an edited deck (for example `EditorStateService`'s slides) using the loaded presentation's handler. |
+| Member                                   | Purpose                                                                                                                                                                                              |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `load(raw)`                              | `(raw: Uint8Array \| ArrayBuffer \| null \| undefined) => Promise<void>`: parse a buffer into the signals.                                                                                           |
+| `getContent()`                           | `() => Promise<Uint8Array>`: serialize the loaded presentation back to bytes.                                                                                                                        |
+| `saveSlides(slides, format?, sections?)` | Serialize an edited deck (for example `EditorStateService`'s slides) using the loaded presentation's handler. Waits for a macro that runs; give `slides` as a function to have them read afterwards. |
 
 ```ts
 @Component({ providers: [LoadContentService] /* ... */ })
@@ -158,7 +158,7 @@ editor.select(['el_12']);
 editor.duplicateSelected(0);
 editor.undo();
 
-const bytes = await this.loader.saveSlides(editor.snapshot());
+const bytes = await this.loader.saveSlides(() => editor.snapshot());
 ```
 
 ### Collaboration

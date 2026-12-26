@@ -52,8 +52,10 @@ export async function serializeWriteBack(
 export class WriteBackScheduler {
 	private ydoc: YDocLike | null = null;
 	private serialize: ((isCurrent: () => boolean) => Promise<Uint8Array | null>) | null = null;
+	private getHandler: (() => object | null | undefined) | undefined;
 	private readonly scheduler = createWriteBackScheduler({
 		getYDoc: () => this.ydoc,
+		getHandler: () => this.getHandler?.(),
 		serialize: (isCurrent) => this.serialize?.(isCurrent) ?? null,
 		onWriteBackStatus: () => this.onStatus?.(),
 	});
@@ -72,11 +74,13 @@ export class WriteBackScheduler {
 		getSourceBytes: (() => Uint8Array | null) | null,
 		getTemplateElements: (() => TemplateElementsBySlideId) | null,
 		getSaveOptions?: (() => PptxHandlerSaveOptions) | null,
+		getHandler?: () => object | null | undefined,
 	): void {
 		if (!config?.onWriteBack || config.role !== 'owner' || !ydoc) {
 			return;
 		}
 		this.ydoc = ydoc;
+		this.getHandler = getHandler;
 		this.serialize = async (isCurrent) => {
 			const bytes = getSourceBytes?.();
 			if (!bytes) {

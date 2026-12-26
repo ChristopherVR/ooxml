@@ -52,6 +52,7 @@ export function useCollaborationDocumentSync(
 		getYDoc: () => doc,
 		serialize: options.serialize,
 		getSourceBytes: options.getSourceBytes,
+		getHandler: options.getHandler,
 		getTemplateElements: options.getTemplateElements,
 		mergeTemplateElements: buildSaveSlides,
 		getSaveOptions: options.getSaveOptions,

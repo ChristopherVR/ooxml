@@ -14,6 +14,7 @@ import {
 	recoverySnapshotIntent,
 	saveAutosaveSnapshot,
 	saveDeckWithPassword,
+	writePresentation,
 } from 'ooxml-ui/pptx';
 import type {
 	PptxHandoutMaster,
@@ -126,9 +127,11 @@ export class AutosaveController {
 			getFilePath: deps.getFilePath,
 			getIntervalMs: deps.getIntervalMs,
 			serialize: (draft) =>
-				deps.trackOutput
-					? deps.trackOutput((roomSlides) => this.#serialize(draft, roomSlides))
-					: this.#serialize(draft),
+				writePresentation(deps.getHandler, () =>
+					deps.trackOutput
+						? deps.trackOutput((roomSlides) => this.#serialize(draft, roomSlides))
+						: this.#serialize(draft),
+				),
 			...(deps.getInlineEditingId ? { getInlineEditingId: deps.getInlineEditingId } : {}),
 			getStorage: () => deps.getStorage?.(),
 			onSaved: (bytes) => deps.onSaved?.(bytes),

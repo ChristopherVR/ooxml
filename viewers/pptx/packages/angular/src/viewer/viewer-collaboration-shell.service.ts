@@ -92,6 +92,7 @@ export class ViewerCollaborationShellService {
 				const content = this.options()?.content();
 				return content instanceof Uint8Array ? content : content ? new Uint8Array(content) : null;
 			},
+			getHandler: () => this.loader.getHandler(),
 			getSaveOptions: () => this.loader.getSaveOptions(),
 			mediaDataUrls: () => this.loader.mediaDataUrls(),
 			currentSlides: () => this.editor.committedSlides(),
@@ -183,7 +184,7 @@ export class ViewerCollaborationShellService {
 	/** Save the live model even while readiness or a viewer role blocks editing. */
 	async getContent(): Promise<Uint8Array> {
 		return this.loader.saveSlides(
-			buildSaveSlides(this.editor.slides(), this.editor.templateElementsBySlideId()),
+			() => buildSaveSlides(this.editor.slides(), this.editor.templateElementsBySlideId()),
 			'pptx',
 			this.editor.sections(),
 		);

@@ -164,6 +164,7 @@ export function useCollaborationWiring(
 		...(input.getHeldDeck ? { getHeldDeck: input.getHeldDeck } : {}),
 		...(input.getMediaDataUrls ? { getMediaDataUrls: input.getMediaDataUrls } : {}),
 		getSourceBytes,
+		getHandler: () => input.getHandler?.(),
 		getSaveOptions,
 		userColor: initialUserColor,
 		canvasWidth,

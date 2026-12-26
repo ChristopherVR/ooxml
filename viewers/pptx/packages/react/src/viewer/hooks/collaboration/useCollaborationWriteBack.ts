@@ -9,6 +9,7 @@ type Input = Pick<
 	| 'doc'
 	| 'config'
 	| 'getSourceBytes'
+	| 'getHandler'
 	| 'getSaveOptions'
 	| 'templateElementsBySlideId'
 	| 'onWriteBackStatus'
@@ -23,6 +24,7 @@ export function useCollaborationWriteBack(input: Input): () => void {
 			getYDoc: () => latest.current.doc,
 			getSourceBytes: () => latest.current.getSourceBytes?.() ?? null,
 			getSaveOptions: () => latest.current.getSaveOptions?.(),
+			getHandler: () => latest.current.getHandler?.(),
 			getTemplateElements: () => latest.current.templateElementsBySlideId,
 			mergeTemplateElements: buildSaveSlides,
 			onWriteBackStatus: () =>

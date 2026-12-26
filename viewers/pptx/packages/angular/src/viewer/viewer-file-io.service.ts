@@ -286,7 +286,7 @@ export class ViewerFileIOService {
 		const intent = host.saveIntent();
 		const data = host.canEdit()
 			? await this.loader.saveSlides(
-					buildSaveSlides(host.slides(), host.templateElementsBySlideId()),
+					() => buildSaveSlides(host.slides(), host.templateElementsBySlideId()),
 					undefined,
 					host.sections(),
 					intent,
@@ -379,11 +379,11 @@ export class ViewerFileIOService {
 		const sourceName = host.fileName?.();
 		const storage = host.storage?.();
 		const intent = host.saveIntent();
-		const slides = buildSaveSlides(host.slides(), host.templateElementsBySlideId());
+		const slides = () => buildSaveSlides(host.slides(), host.templateElementsBySlideId());
 		const targetFormat = reason === 'save' ? undefined : format;
 		const bytes = host.canEdit()
 			? await this.loader.saveSlides(slides, targetFormat, host.sections(), intent)
-			: await this.loader.saveSlides(this.loader.slides(), targetFormat, undefined, intent);
+			: await this.loader.saveSlides(() => this.loader.slides(), targetFormat, undefined, intent);
 		const savedFormat = presentationSavedFormat(bytes, format);
 		const fileName = savedPresentationFileName(sourceName, savedFormat);
 		const isEdited = () =>

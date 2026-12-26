@@ -43,6 +43,8 @@ export interface ConnectOptions {
 	canvasWidth?: number;
 	canvasHeight?: number;
 	getSourceBytes?: () => Uint8Array | null;
+	/** The open presentation, whose macros the owner's write-back waits for. */
+	getHandler?: () => object | null | undefined;
 	/**
 	 * Returns the editor's separated template (master/layout) elements keyed by
 	 * slide id, so the elected-writer write-back can merge them back into the

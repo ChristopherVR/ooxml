@@ -138,6 +138,7 @@ export class CollaborationService {
 	private canvasWidth = DEFAULT_CANVAS_BOUND;
 	private canvasHeight = DEFAULT_CANVAS_BOUND;
 	private getSourceBytes: (() => Uint8Array | null) | null = null;
+	private getHandler: ConnectOptions['getHandler'];
 	private getTemplateElements: (() => TemplateElementsBySlideId) | null = null;
 	private getSaveOptions: (() => PptxHandlerSaveOptions) | null = null;
 	private currentConfig: CollaborationConfig | null = null;
@@ -208,6 +209,7 @@ export class CollaborationService {
 		this.canvasWidth = options.canvasWidth ?? DEFAULT_CANVAS_BOUND;
 		this.canvasHeight = options.canvasHeight ?? DEFAULT_CANVAS_BOUND;
 		this.getSourceBytes = options.getSourceBytes ?? null;
+		this.getHandler = options.getHandler;
 		this.getTemplateElements = options.getTemplateElements ?? null;
 		this.getSaveOptions = options.getSaveOptions ?? null;
 		// The requested config stays the session's identity; the role comes from the prepared one.
@@ -337,6 +339,7 @@ export class CollaborationService {
 			this.getSourceBytes,
 			this.getTemplateElements,
 			this.getSaveOptions,
+			this.getHandler,
 		);
 	}
 }
