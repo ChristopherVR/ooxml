@@ -200,6 +200,8 @@ export function xirrRate(
 	for (let halved = 0; high - low > 1e-8 * (1 + low); halved++) {
 		if (halved === 100) fail(ERR.NUM);
 		const middle = (low + high) / 2;
+		// Next to -100% the bracket ends at two neighbouring numbers before it is that narrow.
+		if (middle <= low || middle >= high) break;
 		if (evaluate(middle).y > 0) low = middle;
 		else high = middle;
 	}
