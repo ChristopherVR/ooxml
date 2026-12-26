@@ -12,6 +12,7 @@ import {
 	type CollabSession,
 } from 'ooxml-core/collab';
 import { createDocument, loadDocx, type Table } from 'ooxml-core/docx';
+import { loadWordTableTools } from 'ooxml-core/docx/ui';
 import { CollaborationAuthority, DocxEditorElement } from './index';
 import type { EditorCore } from './editor-core';
 import { editorBindings, runRibbonCommand } from './editor-commands';
@@ -22,6 +23,7 @@ import {
 	tableCommandUnavailableReason,
 	type TableCommand,
 } from './table-commands';
+import { applyColumnMove } from './table-resize-edit';
 
 const editors: DocxEditorElement[] = [];
 const sessions: CollabSession[] = [];
@@ -339,6 +341,24 @@ for (const [name, pair] of [
 			run(both.a, 'a1', 'columnAfter');
 			await agree(both, ['a1|-|b1', 'a2|-|b2']);
 			expect(tableOf(both.b)!.attrs.propertyRevision).toBeTruthy();
+		});
+
+		it('keeps what one types while the other drags a border', async () => {
+			const both = pair(turned);
+			const tools = await loadWordTableTools();
+			const { core } = both.a as unknown as { core: EditorCore };
+			let tablePos = -1;
+			viewOf(both.a).state.doc.descendants((node, pos) => {
+				if (node.type.name === 'table') tablePos = pos;
+			});
+			const at = { table: tableOf(both.a)!, tablePos, nested: false };
+			type(both.b, 'b2', 'typed ');
+			expect(
+				applyColumnMove(core, tools, at, { edge: 1, deltaTwips: 300, mode: 'neighbour' }),
+			).toBe(true);
+			await agree(both, ['a1|b1', 'a2|typed b2']);
+			for (const editor of [both.a, both.b])
+				expect(tableOf(editor)!.attrs.grid).toBe('[1800,1200]');
 		});
 
 		it('adds a column and a row from the ribbon', async () => {

@@ -93,6 +93,8 @@ export const koTableTab = {
 	'tableTab.rectangular': '이 명령에는 병합된 셀이 없는 직사각형 표가 필요합니다.',
 	'tableTab.shared':
 		'다른 사람도 편집하는 동안에는 셀을 병합, 분할 또는 이동하거나 병합된 셀이 있는 표의 행과 열을 변경할 수 없습니다. 다른 사람이 입력한 내용이 손실될 수 있습니다.',
+	'tableTab.resizeLocked':
+		'여기서는 열과 행의 크기를 조정할 수 없습니다. 문서가 읽기 전용이거나 보호되어 있습니다.',
 	'tableTab.editable': '이 명령에는 공동 작업 중이 아닌 편집 가능한 본문 표가 필요합니다.',
 	'tableTab.headerStart': '첫 번째 행 또는 기존 머리글 다음 행을 선택하세요.',
 	'tableTab.valueError': '올바른 값을 입력하세요.',

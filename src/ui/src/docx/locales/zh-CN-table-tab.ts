@@ -93,6 +93,7 @@ export const zhCNTableTab = {
 	'tableTab.rectangular': '此命令需要没有合并单元格的矩形表格。',
 	'tableTab.shared':
 		'其他人也在编辑时，不能合并、拆分或移动单元格，也不能更改含有合并单元格的表格的行和列：可能会丢失他们输入的内容。',
+	'tableTab.resizeLocked': '无法在此处调整列和行的大小：文档为只读或受保护。',
 	'tableTab.editable': '此命令需要在非协作状态下使用可编辑的正文表格。',
 	'tableTab.headerStart': '请选择第一行或现有标题行之后的一行。',
 	'tableTab.valueError': '请输入有效值。',

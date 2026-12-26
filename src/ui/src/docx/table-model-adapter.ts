@@ -365,7 +365,7 @@ export function convertStructuredTable(
 ): Table {
 	if (
 		(!node.attrs.restructurable && node.attrs.structureEditable === false) ||
-		!structureChanged(node, prior)
+		!(structureChanged(node, prior) || placementChanged(node, prior))
 	)
 		return convertMergedTable(node, prior, convertParagraph, convertNested);
 	const updated = convertRestructuredTable(
@@ -377,5 +377,25 @@ export function convertStructuredTable(
 	);
 	delete updated.contentControl;
 	Object.assign(updated, tableControl(node, prior), cellSpacingFromNode(node, prior));
-	return updated;
+	return withPlacement(updated, node);
+}
+
+/** Whether the node gives the table another width or indent than the model does. */
+const placementChanged = ({ attrs }: ProseMirrorNode, prior: Table): boolean =>
+	Boolean(attrs.tablePropertiesKnown) &&
+	PLACEMENT.some((key) => (attrs[key] ?? null) !== (prior[key] ?? null));
+
+const PLACEMENT = ['widthTwips', 'widthPercent', 'indentTwips'] as const;
+
+/** The width and indent a drag of the table's borders gave it. */
+function withPlacement(table: Table, node: ProseMirrorNode): Table {
+	if (!placementChanged(node, table)) return table;
+	const { widthTwips: _width, widthPercent: _percent, indentTwips: _indent, ...rest } = table;
+	const { widthTwips, widthPercent, indentTwips } = tablePropertiesFromNode(node, table);
+	return {
+		...rest,
+		...(widthTwips !== undefined && { widthTwips }),
+		...(widthPercent !== undefined && { widthPercent }),
+		...(indentTwips !== undefined && { indentTwips }),
+	};
 }

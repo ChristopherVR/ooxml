@@ -92,6 +92,8 @@ export const enTableTab = {
 	'tableTab.rectangular': 'This command requires a rectangular table without merged cells.',
 	'tableTab.shared':
 		'Cells cannot be merged, split or moved while others edit too, nor can the rows and columns of a table with merged cells be changed: what others type there could be lost.',
+	'tableTab.resizeLocked':
+		'Columns and rows cannot be resized here: the document is read-only or protected.',
 	'tableTab.editable': 'This command requires an editable body table outside collaboration.',
 	'tableTab.headerStart': 'Select the first row or the next row after the existing headers.',
 	'tableTab.valueError': 'Enter a valid value.',

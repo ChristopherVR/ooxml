@@ -152,7 +152,7 @@ export interface DrawnPlace {
 	scale: number;
 }
 
-const scaleOf = (element: HTMLElement): number =>
+export const scaleOf = (element: HTMLElement): number =>
 	(element.offsetWidth ? element.getBoundingClientRect().width / element.offsetWidth : 1) || 1;
 
 const indentFrom = (x: number, edge: number, scale: number): number => {

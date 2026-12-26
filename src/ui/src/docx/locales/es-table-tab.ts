@@ -94,6 +94,8 @@ export const esTableTab = {
 	'tableTab.rectangular': 'Este comando requiere una tabla rectangular sin celdas combinadas.',
 	'tableTab.shared':
 		'Mientras otras personas editan no se pueden combinar, dividir ni mover celdas, ni cambiar las filas y columnas de una tabla con celdas combinadas: podría perderse lo que escriben en ella.',
+	'tableTab.resizeLocked':
+		'Aquí no se puede cambiar el tamaño de columnas ni filas: el documento es de solo lectura o está protegido.',
 	'tableTab.editable':
 		'Este comando requiere una tabla editable en el cuerpo del documento fuera de la colaboración.',
 	'tableTab.headerStart':

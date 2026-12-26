@@ -2,6 +2,7 @@ import { galleryControlAt, selectedPictureControl } from './repeating-item-state
 import { TextSelection } from 'prosemirror-state';
 import type { EditorCore } from './editor-core';
 import { attachPictureDrop } from './picture-drop';
+import { attachTableResize } from './table-resize-loader';
 
 const clamp = (value: number, low: number, high: number) =>
 	Math.min(Math.max(value, low), Math.max(low, high));
@@ -14,6 +15,7 @@ const clamp = (value: number, low: number, high: number) =>
 export function attachCanvasClick(core: EditorCore): void {
 	const canvas = core.shell.canvas;
 	if (!canvas) return;
+	attachTableResize(core);
 	// A click (or Enter) on an empty picture control opens the file chooser, as in Word.
 	const choosePicture = () => {
 		const view = core.targetView();

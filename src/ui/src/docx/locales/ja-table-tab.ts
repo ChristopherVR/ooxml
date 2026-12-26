@@ -93,6 +93,8 @@ export const jaTableTab = {
 	'tableTab.rectangular': 'このコマンドには、結合セルのない長方形の表が必要です。',
 	'tableTab.shared':
 		'他のユーザーも編集している間は、セルの結合、分割、移動、および結合されたセルを含む表の行と列の変更はできません。他のユーザーの入力内容が失われる可能性があります。',
+	'tableTab.resizeLocked':
+		'ここでは列と行のサイズを変更できません。文書は読み取り専用であるか、保護されています。',
 	'tableTab.editable': 'このコマンドには、共同編集中でない編集可能な本文の表が必要です。',
 	'tableTab.headerStart': '先頭の行か、既存のタイトル行の次の行を選択してください。',
 	'tableTab.valueError': '有効な値を入力してください。',
