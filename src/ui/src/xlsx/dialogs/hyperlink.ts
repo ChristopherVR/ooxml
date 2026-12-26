@@ -4,8 +4,10 @@
 // with the policy's reason.
 import {
 	type Hyperlink,
+	formatRange,
 	getCell,
 	parseAddress,
+	parseR1C1Range,
 	parseRange,
 	rangesIntersect,
 } from 'ooxml-core/xlsx';
@@ -79,6 +81,15 @@ export function hyperlinkDialog(
 	const names = t.workbook.definedNames
 		.filter((n) => !n.hidden && !n.name.startsWith('_xlnm.'))
 		.map((n) => [`name:${n.name}`, n.name] as const);
+	const isR1C1 = t.workbook.refMode === 'R1C1';
+	const toDisplayRef = (a1: string): string => {
+		if (!isR1C1) return a1;
+		const range = parseRange(a1);
+		if (!range) return a1;
+		const start = `R${range.start.row + 1}C${range.start.col + 1}`;
+		const end = `R${range.end.row + 1}C${range.end.col + 1}`;
+		return start === end ? start : `${start}:${end}`;
+	};
 	const loc = existing?.location
 		? splitLocation(existing.location)
 		: { sheet: t.ws.name, ref: 'A1' };
@@ -89,7 +100,7 @@ export function hyperlinkDialog(
 		isName ? `name:${loc.ref}` : (loc.sheet ?? t.ws.name),
 		true,
 	);
-	const ref = textInput(ctx, isName ? '' : loc.ref);
+	const ref = textInput(ctx, isName ? '' : toDisplayRef(loc.ref));
 	const parsedMail = mail ? /^mailto:([^?]*)(?:\?subject=(.*))?$/i.exec(mail) : null;
 	const email = textInput(ctx, parsedMail ? decodeURIComponent(parsedMail[1] ?? '') : '');
 	const subject = textInput(ctx, parsedMail?.[2] ? decodeURIComponent(parsedMail[2]) : '');
@@ -126,10 +137,15 @@ export function hyperlinkDialog(
 			link.target = `mailto:${to}${subject.value.trim() ? `?subject=${encodeURIComponent(subject.value.trim())}` : ''}`;
 		} else if (place.value.startsWith('name:')) link.location = place.value.slice(5);
 		else {
-			const r = ref.value.trim().replace(/\$/g, '') || 'A1';
-			if (!parseAddress(r) && !parseRange(r))
-				return invalid(ctx, ref, 'The reference is not valid.');
-			link.location = `${quoteSheet(place.value)}!${r.toUpperCase()}`;
+			const raw = ref.value.trim().replace(/\$/g, '') || (isR1C1 ? 'R1C1' : 'A1');
+			const r1c1Range = isR1C1 ? parseR1C1Range(raw, t.active) : undefined;
+			if (r1c1Range) {
+				link.location = `${quoteSheet(place.value)}!${formatRange(r1c1Range)}`;
+			} else {
+				if (!parseAddress(raw) && !parseRange(raw))
+					return invalid(ctx, ref, 'The reference is not valid.');
+				link.location = `${quoteSheet(place.value)}!${raw.toUpperCase()}`;
+			}
 		}
 		const shown = display.value.trim();
 		link.display = shown || link.target || link.location || '';

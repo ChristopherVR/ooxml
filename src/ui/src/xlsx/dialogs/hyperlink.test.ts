@@ -111,6 +111,27 @@ describe('hyperlink dialog', () => {
 		expect(links(ctx)[1]?.target).toBe('mailto:a@b.co?subject=Hi%20there');
 	});
 
+	it('displays and accepts R1C1 cell references when the workbook uses R1C1 refMode', async () => {
+		const ctx = setup();
+		ctx.workbook()!.refMode = 'R1C1';
+		let result = ctx.dialogs.open('hyperlink');
+		let d = await waitForDialog(ctx, 'hyperlink');
+		linkTo(d, 'Place in This Document');
+		const refInput = inputByLabel(d, 'Type the cell reference:');
+		expect(refInput.value).toBe('R1C1');
+		setValue(refInput, 'R3C2');
+		clickButton(d, 'OK');
+		await result;
+		expect(links(ctx)[0]?.location).toBe('Sheet1!B3');
+
+		// Re-opening displays the existing A1 location in R1C1.
+		result = ctx.dialogs.open('hyperlink');
+		d = await waitForDialog(ctx, 'hyperlink');
+		expect(inputByLabel(d, 'Type the cell reference:').value).toBe('R3C2');
+		clickButton(d, 'Cancel');
+		await result;
+	});
+
 	it('edits and removes an existing link; Cancel and Escape change nothing', async () => {
 		const ctx = setup();
 		ctx
