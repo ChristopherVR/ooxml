@@ -148,7 +148,7 @@ function shiftSqrefs(
 		const validation = owner?.localName === 'dataValidation';
 		const ranges =
 			band && parsed.length > 1 && (validation || owner?.localName === 'conditionalFormatting')
-				? joinRuleAreas(ruleAreas(parsed, shift, band), shift, validation)
+				? joinRuleAreas(ruleAreas(parsed, shift, band), shift, validation, band)
 				: parsed.flatMap(moveRanges);
 		const text = ranges.map(formatRange).join(' ');
 		if (text === old.trim()) continue;

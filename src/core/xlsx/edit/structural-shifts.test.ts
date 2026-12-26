@@ -42,7 +42,6 @@ interface MultiRuleCase {
 	formula: string;
 	band: string;
 	verb: 'delete-up' | 'insert-down';
-	knownGap: boolean;
 	stored: string[];
 	flags: string[];
 }
@@ -118,12 +117,13 @@ describe('sort states follow row and column inserts and deletes (Excel)', () => 
 		} else if (/^insert-col-before/.test(op)) s.insertColumns(0, 0, 1);
 		else throw new Error(op);
 	};
-	// Known gap: Excel refuses to delete a table's header row or a table column in a two-area
-	// delete (the model does not refuse); such cases carry an `error`.
 	// Excel keeps the header with the data range inside the session that made the sort; a loaded
 	// file moves as a plain range (see `shift-sort-states.ts`).
 	const inSessionQuirk = new Set(['sheet delete-row-1-header']);
-	for (const c of fixture.sort.filter((x) => !x.error))
+	// Excel also refuses to delete two table columns as one two-area selection. A delete takes one
+	// area here, so that recorded refusal has no counterpart: deleting either column is allowed.
+	const twoAreas = 'delete-col-B-and-D';
+	for (const c of fixture.sort.filter((x) => !(x.error && x.op === twoAreas)))
 		it(`${c.host}: ${c.op}`, () => {
 			const wb = createWorkbook({ sheets: ['S'] });
 			const sheet = sheetOf(wb);
@@ -142,7 +142,11 @@ describe('sort states follow row and column inserts and deletes (Excel)', () => 
 					columns: ['H1', 'H2', 'H3', 'H4'].map((name) => ({ name })),
 					sortState: saved,
 				});
-			run(c.op, createEditSession(wb, { recalc: false }));
+			const session = createEditSession(wb, { recalc: false });
+			if (c.error) {
+				expect(() => run(c.op, session), 'refused like Excel').toThrow(/table headers/);
+				expect(session.canUndo()).toBe(false);
+			} else run(c.op, session);
 			const got =
 				c.host === 'sheet'
 					? sheet.sortState
@@ -200,9 +204,7 @@ describe('sort states follow row and column inserts and deletes (Excel)', () => 
 	});
 
 	it('moves a sort state only when an Insert / Delete cells band covers it whole (Excel)', () => {
-		// Known gap: Excel refuses Insert right over part of a filtered range on the auto-filter host
-		// ("This will change a filtered range", the recorded `error`); those cases are not replayed.
-		for (const c of fixture.sortBand.filter((x) => !x.error)) {
+		for (const c of fixture.sortBand) {
 			const wb = createWorkbook({ sheets: ['S'] });
 			const sheet = sheetOf(wb);
 			fill(sheet, 0, 9, 5);
@@ -213,8 +215,14 @@ describe('sort states follow row and column inserts and deletes (Excel)', () => 
 			const m = /^(insert|delete)-(down|up|right|left)-([A-Z]+\d+:[A-Z]+\d+)/.exec(c.op);
 			if (!m) throw new Error(c.op);
 			const band = R(m[3] as string);
-			if (m[1] === 'insert') s.insertCellsShift(0, band, m[2] as 'down' | 'right');
-			else s.deleteCellsShift(0, band, m[2] as 'up' | 'left');
+			const shift = () =>
+				m[1] === 'insert'
+					? s.insertCellsShift(0, band, m[2] as 'down' | 'right')
+					: s.deleteCellsShift(0, band, m[2] as 'up' | 'left');
+			if (c.error) {
+				expect(shift, `${c.host} ${c.op}`).toThrow(/filtered range/i);
+				expect(s.canUndo()).toBe(false);
+			} else shift();
 			const got = c.host === 'sheet' ? sheet.sortState : sheet.autoFilter?.sortState;
 			expect(refsOfState(got), `${c.host} ${c.op}`).toEqual(refsOf(c.sortState[0] ?? ''));
 		}
@@ -247,33 +255,51 @@ describe('sort states follow row and column inserts and deletes (Excel)', () => 
 });
 
 describe('bandShiftAllowed and bandShiftUnmerges', () => {
-	it.each(
-		fixture.band.filter(
-			(c) =>
-				c.kind === 'autofilter' &&
-				!!c.error &&
-				(c.verb === 'insert-down' || c.verb === 'delete-up'),
-		),
-	)('refuses $verb on $bandRange above part of an AutoFilter', (c) => {
-		const wb = createWorkbook({ sheets: ['S'] });
-		const sheet = sheetOf(wb);
-		fill(sheet, 0, 9, 5);
-		sheet.autoFilter = { range: R(c.before[0]!) };
-		const s = createEditSession(wb, { recalc: false });
-		const range = R(c.bandRange);
-		const values = () =>
-			Array.from({ length: 9 }, (_, row) =>
-				Array.from({ length: 5 }, (_, col) => getCell(sheet, row, col)?.value),
-			);
-		const beforeCells = values();
-		const down = c.verb === 'insert-down';
-		expect(bandShiftAllowed(sheet, range, down ? 'down' : 'up')).toBe(false);
-		expect(() =>
-			down ? s.insertCellsShift(0, range, 'down') : s.deleteCellsShift(0, range, 'up'),
-		).toThrow(/filtered range/i);
-		expect(values()).toEqual(beforeCells);
-		expect(sheet.autoFilter.range).toEqual(R(c.before[0]!));
-	});
+	// Known gap: with active criteria, Shift Up over rows that run past the filter's last row also
+	// removes the filter's rows (saved as B2:D4 and B2:D2). The recording has no cells to show what
+	// else moved, so the two cases are left out.
+	const pastTheEnd = (c: BandCase): boolean =>
+		c.kind === 'autofilter-criteria' && c.verb === 'delete-up' && /^tall-/.test(c.band);
+	// Every other Insert and Delete Cells band on a sheet with an AutoFilter, with and without criteria.
+	it.each(fixture.band.filter((c) => c.kind.startsWith('autofilter') && !pastTheEnd(c)))(
+		'$kind: $verb $band ($bandRange) is carried out or refused as in Excel',
+		async (c) => {
+			const wb = createWorkbook({ sheets: ['S'] });
+			const sheet = sheetOf(wb);
+			fill(sheet, 0, 9, 5);
+			sheet.autoFilter = {
+				range: R(c.before[0]!),
+				...(c.kind === 'autofilter'
+					? {}
+					: {
+							columns: [
+								{ offset: 0, custom: { conditions: [{ operator: 'greaterThan', value: '0' }] } },
+							],
+						}),
+			};
+			const s = createEditSession(wb, { recalc: false });
+			const range = R(c.bandRange);
+			const values = () =>
+				Array.from({ length: 12 }, (_, row) =>
+					Array.from({ length: 9 }, (_, col) => getCell(sheet, row, col)?.value),
+				);
+			const before = values();
+			const direction = c.verb.split('-')[1] as 'down' | 'right' | 'up' | 'left';
+			const shift = () =>
+				direction === 'down' || direction === 'right'
+					? s.insertCellsShift(0, range, direction)
+					: s.deleteCellsShift(0, range, direction);
+			expect(bandShiftAllowed(sheet, range, direction)).toBe(!c.error);
+			if (c.error) {
+				expect(shift).toThrow(/filtered range/i);
+				expect(s.canUndo()).toBe(false);
+				expect(values()).toEqual(before);
+			} else shift();
+			const stored = /<autoFilter ref="([^"]+)"/.exec(c.stored.join(''))?.[1];
+			const saved = await loadXlsx(await saveXlsx(wb));
+			expect(sheetOf(saved).autoFilter?.range).toEqual(R(stored!));
+		},
+	);
 
 	it.each([
 		['B2', 'down', false],
@@ -519,12 +545,7 @@ describe('Insert cells / Delete cells over ranges that straddle the band (Excel)
 		'printarea',
 		'table',
 	];
-	// Rules with several ranges are replayed for the two bands that shift one of the ranges and not
-	// the other. Known gap: Excel also lists merged pieces in its own order for the other bands, and
-	// extends such a rule into cells inserted inside its bounding box.
-	const multi = (x: BandCase): boolean =>
-		!x.kind.endsWith('-multi') || x.band === 'band-d1' || x.band === 'band-b1';
-	for (const c of fixture.band.filter((x) => kinds.includes(x.kind) && multi(x)))
+	for (const c of fixture.band.filter((x) => kinds.includes(x.kind)))
 		it(`${c.kind}: ${c.verb} ${c.band} (${c.bandRange})`, () => {
 			const { wb, read } = build(c.kind);
 			const s = createEditSession(wb, { recalc: false });
@@ -549,6 +570,23 @@ describe('Insert cells / Delete cells over ranges that straddle the band (Excel)
 			expect(read()).toEqual(before);
 		});
 
+	it('keeps the inserted cells with the only range that has them when a rule splits', () => {
+		const wb = createWorkbook({ sheets: ['S'] });
+		const sheet = sheetOf(wb);
+		// Both ranges test the cell to their right, which is two columns away once cells are inserted
+		// after B, so they no longer share a formula. C2:C6 takes the rule of B2:B6.
+		sheet.dataValidations.push({
+			ranges: [R('B2:B6'), R('D2:D6')],
+			type: 'custom',
+			formula1: 'C2>0',
+		});
+		createEditSession(wb, { recalc: false }).insertCellsShift(0, R('C2:C6'), 'right');
+		expect(sheet.dataValidations.map((v) => [v.ranges.map(formatRange), v.formula1])).toEqual([
+			[['B2:C6'], 'D2>0'],
+			[['E2:E6'], 'F2>0'],
+		]);
+	});
+
 	it('keeps split rules through a save and reload', async () => {
 		const { wb } = build('cf');
 		const s = createEditSession(wb, { recalc: false });
@@ -561,7 +599,7 @@ describe('Insert cells / Delete cells over ranges that straddle the band (Excel)
 	// A rule on several ranges: each range's formula is rewritten as its own cells move, and the
 	// rule splits when they no longer agree (Excel, measured).
 	for (const c of fixture.multiRule)
-		it.skipIf(c.knownGap)(`${c.kind} on ${c.ranges} (${c.formula}): ${c.name}`, () => {
+		it(`${c.kind} on ${c.ranges} (${c.formula}): ${c.name}`, () => {
 			const wb = createWorkbook({ sheets: ['S', 'Src'] });
 			const sheet = sheetOf(wb);
 			for (let row = 0; row < 7; row++)

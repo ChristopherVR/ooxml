@@ -170,7 +170,7 @@ function splitRule<T extends { ranges: CellRange[] }>(
 	if (!corner) sorted.sort((a, b) => Number(a.moved) - Number(b.moved));
 	else if (kind.validation) sorted.reverse();
 	return sorted.map(({ areas, proto, at }) => {
-		const ranges = joinRuleAreas(areas, shift, kind.validation);
+		const ranges = joinRuleAreas(areas, shift, kind.validation, band);
 		const start = boundingStart(ranges) ?? at;
 		kind.rewrite(proto, (f) => moveValidationFormula(f, start.row - at.row, start.col - at.col));
 		return Object.assign(proto, { ranges });
