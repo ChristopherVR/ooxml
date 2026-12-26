@@ -12,12 +12,15 @@
 import {
 	ChangeDetectionStrategy,
 	Component,
+	inject,
 	input,
 	output,
 	CUSTOM_ELEMENTS_SCHEMA,
 } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import type { PptxPresentationProperties } from 'pptx-viewer-core';
+
+import { LiveDocumentService } from './live-document.service';
 
 @Component({
 	selector: 'pptx-show-options-fieldset',
@@ -60,6 +63,8 @@ import type { PptxPresentationProperties } from 'pptx-viewer-core';
 				></pptx-ui-checkbox>
 				<span>{{ 'pptx.slideShow.showSubtitles' | translate }}</span>
 			</label>
+
+			<pptx-ui-keep-slides-updated [source]="live?.controller?.keepUpdated" />
 		</fieldset>
 	`,
 	styles: [
@@ -95,6 +100,9 @@ import type { PptxPresentationProperties } from 'pptx-viewer-core';
 	],
 })
 export class ShowOptionsFieldsetComponent {
+	/** The dialog may be drawn outside of the viewer element. */
+	protected readonly live = inject(LiveDocumentService, { optional: true });
+
 	/** Current slide-show properties draft (source of the checkbox states). */
 	readonly draft = input<PptxPresentationProperties>({});
 

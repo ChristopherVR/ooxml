@@ -38,6 +38,7 @@ import type { PptxSlide } from 'pptx-viewer-core';
 
 import { AnimationPlaybackService } from './animation-playback.service';
 import { injectLinkedContentAllowed } from './external-content.service';
+import { followLiveShow, slideContinuity } from './live-show';
 import { LoadContentService } from './load-content.service';
 import { PresentationAnnotationOverlayComponent } from './presentation-annotation-overlay.component';
 import { PresentationAnnotationsService } from './presentation-annotations.service';
@@ -413,6 +414,16 @@ export class PresentationOverlayComponent implements OnInit {
 			untracked(() => this.navigator.syncFromHost(requested));
 		});
 
+		followLiveShow({
+			stage: () => this.rootRef()?.nativeElement ?? null,
+			slideId: () => (this.endOfShow() ? undefined : this.currentSlide()?.id),
+			isMoving: () => this.activeTransition() !== null || this.annotations.currentStroke() !== null,
+			changing: ({ slideAt, place }) => {
+				this.annotations.moveSlides(place);
+				this.navigator.follow(slideAt(this.currentIndex()));
+			},
+		});
+
 		setupPresentationTouchGestures(() => this.rootRef()?.nativeElement, {
 			onSwipeForward: () => this.input.advanceFromClick(),
 			onSwipeBackward: () => this.navigator.navigate('prev'),
@@ -433,13 +444,14 @@ export class PresentationOverlayComponent implements OnInit {
 		// PowerPoint's "Advance slide: After <n>" timing (`p:transition/@advTm`),
 		// counted from the end of the slide's own entry transition. See
 		// `armSlideEntryAutoAdvance`.
+		const timingGoesOn = slideContinuity('autoAdvance');
 		effect(() => {
-			armSlideEntryAutoAdvance(
-				this.navigator,
-				this.currentSlide(),
-				this.useTimings(),
-				this.endOfShow(),
-			);
+			const slide = this.currentSlide();
+			const useTimings = this.useTimings();
+			const endOfShow = this.endOfShow();
+			if (!timingGoesOn(slide, useTimings, endOfShow)) {
+				armSlideEntryAutoAdvance(this.navigator, slide, useTimings, endOfShow);
+			}
 		});
 
 		// A hidden tab is a paused show: the shared handler pauses the stage's
@@ -494,10 +506,15 @@ export class PresentationOverlayComponent implements OnInit {
 		// Rebuild the native-animation controller for the current slide (seeds the
 		// pre-build state so entrance-animated elements start hidden) and publish its
 		// per-slide keyframes CSS.
+		const playbackGoesOn = slideContinuity('playback');
 		effect(() => {
 			const completed = this.navigator.takePendingCompletedEntry();
 			const size = this.canvasSize();
-			this.playback.setSlide(this.currentSlide(), this.showWithAnimation(), {
+			const slide = this.currentSlide();
+			if (playbackGoesOn(slide, this.showWithAnimation()) && !completed) {
+				return;
+			}
+			this.playback.setSlide(slide, this.showWithAnimation(), {
 				completed,
 				slideHeightPx: size.height,
 				slideWidthPx: size.width,

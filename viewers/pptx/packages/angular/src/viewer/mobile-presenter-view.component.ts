@@ -40,6 +40,7 @@ import {
 } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 
+import { followLiveShow } from './live-show';
 import { PresentationInkMirrorComponent } from './presentation-ink-mirror.component';
 import { PresenterNotesTextComponent } from './presenter-notes-text.component';
 import {
@@ -196,6 +197,10 @@ export class MobilePresenterViewComponent {
 			const handle = setInterval(() => this.now.set(Date.now()), CLOCK_TICK_MS);
 			inject(DestroyRef).onDestroy(() => clearInterval(handle));
 		}
+		followLiveShow({
+			stage: () => this.host.nativeElement,
+			slideId: () => this.currentSlide()?.id,
+		});
 		this.observeSize(() => this.host.nativeElement, this.hostSize);
 		this.observeSize(() => this.mainRef()?.nativeElement, this.paneSize);
 	}

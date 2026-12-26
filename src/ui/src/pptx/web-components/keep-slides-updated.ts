@@ -52,6 +52,8 @@ class KeepSlidesUpdated extends OfficeElement implements PptxUiKeepSlidesUpdated
 	override disconnectedCallback(): void {
 		this.unwatch?.();
 		this.unwatch = undefined;
+		// The dialog was closed without OK. Some keep the element and show it again later.
+		this.choice = undefined;
 		super.disconnectedCallback();
 	}
 

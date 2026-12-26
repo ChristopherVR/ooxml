@@ -25,7 +25,7 @@ import { buildSaveSlides } from './template-mode';
 /** What the viewer component lends the live changes. */
 export interface LiveDocumentBinding extends Pick<
 	LiveDocumentHost,
-	'root' | 'saved' | 'isBusy' | 'documents' | 'notify' | 'translate' | 'onStatus'
+	'root' | 'saved' | 'isBusy' | 'options' | 'documents' | 'notify' | 'translate' | 'onStatus'
 > {
 	view(): Omit<LiveDocumentView, 'isLoaded'>;
 	saveIntent(): DeckSaveIntent;
@@ -63,6 +63,7 @@ export class LiveDocumentService {
 		markDirty: () => this.editor.dirty.set(true),
 		saved: () => this.host?.saved(),
 		isBusy: () => this.host?.isBusy() ?? true,
+		options: () => this.host?.options?.(),
 		serialize: () =>
 			this.loader.saveSlides(
 				() => buildSaveSlides(this.editor.slides(), this.editor.templateElementsBySlideId()),

@@ -3,6 +3,7 @@ import {
 	ChangeDetectionStrategy,
 	Component,
 	DestroyRef,
+	ElementRef,
 	computed,
 	inject,
 	input,
@@ -21,6 +22,7 @@ import type { AuthoredSlideRange, CanvasSize, ShowOrderCustomShow } from 'ooxml-
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 
 import type { StyleMap } from './element-style';
+import { followLiveShow } from './live-show';
 import { PresentationInkMirrorComponent } from './presentation-ink-mirror.component';
 import { PresenterControlsComponent } from './presenter-controls.component';
 import { PresenterNotesTextComponent } from './presenter-notes-text.component';
@@ -146,6 +148,11 @@ export class PresenterViewComponent {
 			const handle = setInterval(() => this.now.set(Date.now()), CLOCK_TICK_MS);
 			inject(DestroyRef).onDestroy(() => clearInterval(handle));
 		}
+		const host = inject<ElementRef<HTMLElement>>(ElementRef);
+		followLiveShow({
+			stage: () => host.nativeElement,
+			slideId: () => this.currentSlide()?.id,
+		});
 	}
 
 	// ------------------------------------------------------------------

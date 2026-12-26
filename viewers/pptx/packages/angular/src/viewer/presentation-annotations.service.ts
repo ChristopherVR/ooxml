@@ -133,6 +133,11 @@ export class PresentationAnnotationsService {
 		this.ink.clearAll();
 	}
 
+	/** The slides changed during the show: the strokes go with them. */
+	moveSlides(place: (index: number) => number | undefined): void {
+		this.ink.moveSlides(place);
+	}
+
 	/** Every slide's strokes (the "keep as ink" handler). */
 	getAllSlideAnnotations(): SlideAnnotationMap {
 		return presentationInkBySlide(this.ink.getSnapshot());

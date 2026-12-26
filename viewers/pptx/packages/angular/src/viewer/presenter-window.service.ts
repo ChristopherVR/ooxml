@@ -15,6 +15,7 @@ import {
 	PRESENTATION_NONCE_KEY,
 } from 'ooxml-ui/pptx';
 import type {
+	LiveDocumentController,
 	PptxPresenterSessionOptions,
 	PresentationSnapshot,
 	PresenterSessionController,
@@ -71,12 +72,17 @@ export class PresenterWindowService {
 	private hostOptions: () => PptxPresenterSessionOptions | undefined = () => undefined;
 	private reportHandoff: (error: PresenterSessionHandoffError) => void = (error) =>
 		console.error(error);
+	private decks: ReturnType<LiveDocumentController['sessionDecks']> | undefined;
 	private readonly session: PresenterSessionController = createPresenterSessionController({
 		// The viewer's `presenterSession` input is read when each hook runs: this service is
 		// created before the component's inputs are set.
 		...deferredPresenterSessionHostDeps(() => this.hostOptions()),
 		onHandoffError: (error) => this.reportHandoff(error),
 		getSource: () => this.content,
+		getCurrentDeck: async () => (await this.decks?.getCurrentDeck?.()) ?? null,
+		prepareAudienceDeck: (sessionId) =>
+			this.decks?.prepareAudienceDeck?.(sessionId) ??
+			Promise.reject(new Error('No presentation is open')),
 		onAudienceSlide: (index) => this.onSlide(index),
 		onAudienceExit: () => this.onExit(),
 	});
@@ -84,12 +90,15 @@ export class PresenterWindowService {
 
 	/**
 	 * Bind the viewer's `presenterSession` input (the host's own hand-off for the audience
-	 * window) and the report for a failed hand-off. Called once from the component.
+	 * window), the report for a failed hand-off and `live`, whose deck as it is open now goes to
+	 * the audience in place of the opened file. Called once from the component.
 	 */
 	bindHost(
 		options: () => PptxPresenterSessionOptions | undefined,
 		onHandoffError: (error: PresenterSessionHandoffError) => void,
+		live?: LiveDocumentController,
 	): void {
+		this.decks = live?.sessionDecks(options);
 		this.hostOptions = options;
 		this.reportHandoff = onHandoffError;
 	}
@@ -125,6 +134,11 @@ export class PresenterWindowService {
 
 	updateSnapshot(patch: Partial<PresentationSnapshot>): void {
 		this.session.updateSnapshot(patch);
+	}
+
+	/** The slides are about to change during the show: the audience window is told. */
+	deckChanged(...change: Parameters<PresenterSessionController['deckChanged']>): void {
+		this.session.deckChanged(...change);
 	}
 
 	closeAudienceWindow(): void {

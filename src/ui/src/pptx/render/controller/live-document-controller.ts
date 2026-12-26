@@ -142,6 +142,9 @@ export interface LiveDocumentController extends PptxController<LiveDocumentState
 	dispose(): void;
 }
 
+/** How long the deck for an audience window waits when a change came into its write. */
+const DECK_RETRY_MS = 250;
+
 export function createLiveDocumentController(host: LiveDocumentHost): LiveDocumentController {
 	const store = createControllerStore<LiveDocumentState>({});
 	let replacement: Pick<DeckReplacement, 'showStored' | 'noticeAfter'> | undefined;
@@ -351,9 +354,15 @@ export function createLiveDocumentController(host: LiveDocumentHost): LiveDocume
 		startShow: show.start,
 		sessionDecks: (options) => ({
 			async getCurrentDeck() {
-				const { isLoaded, isProtected } = host.view();
-				// Written with its password, the audience window would ask the room for it.
-				return isLoaded && !isProtected ? host.serialize() : null;
+				const write = async (delayMs: number) => {
+					await new Promise((resolve) => setTimeout(resolve, delayMs));
+					const { isLoaded, isProtected } = host.view();
+					// Written with its password, the audience window would ask the room for it.
+					return isLoaded && !isProtected ? host.serialize() : null;
+				};
+				// A deck that was just installed is not in all of the viewer yet, and one that is
+				// installed during the write ends it.
+				return write(0).catch(() => write(DECK_RETRY_MS));
 			},
 			async prepareAudienceDeck(sessionId) {
 				const [bytes, { prepareAudienceDeck }] = await Promise.all([

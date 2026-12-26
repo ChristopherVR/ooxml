@@ -29,7 +29,7 @@ function setup(
 		}),
 		documents: { isPicked: () => isPicked },
 	} as unknown as LiveDocumentHost;
-	return { controller: createLiveDocumentController(host), fields, isDirty };
+	return { controller: createLiveDocumentController(host), host, fields, isDirty };
 }
 
 it('reads the presentation also while it loads, so that a reactive scope sees its first edit', () => {
@@ -80,6 +80,16 @@ it('gives the audience window what is open, but not a copy that asks the room fo
 	};
 	expect(await deck({})).toEqual(new Uint8Array([1]));
 	expect(await deck({ isProtected: true })).toBeNull();
+});
+
+it('writes the deck for the audience window again when a change came into its write', async () => {
+	const { controller, host } = setup(undefined);
+	const serialize = vi.fn(host.serialize).mockRejectedValueOnce(new Error('It changed'));
+	host.serialize = serialize;
+	expect(await controller.sessionDecks(() => undefined).getCurrentDeck()).toEqual(
+		new Uint8Array([1]),
+	);
+	expect(serialize).toHaveBeenCalledTimes(2);
 });
 
 it('leaves an audience window to its presenter', () => {

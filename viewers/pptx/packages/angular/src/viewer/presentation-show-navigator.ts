@@ -201,6 +201,11 @@ export class PresentationShowNavigator {
 		this.autoAdvanceTimer.rearm(delayMs);
 	}
 
+	/** The slides changed, and the one on screen is at `index` now: no transition plays. */
+	follow(index: number): void {
+		this.currentIndex.set(index);
+	}
+
 	/** Cancel any pending timed auto-advance (also called on teardown). */
 	clearAutoAdvance(): void {
 		this.autoAdvanceTimer.cancel();

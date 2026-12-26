@@ -25,7 +25,7 @@ import {
 	signal,
 } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
-import { applySlideShowSettingsPatch } from 'ooxml-ui/pptx';
+import { applySlideShowSettingsPatch, commitKeepSlidesUpdated } from 'ooxml-ui/pptx';
 import type { PptxCustomShow, PptxPresentationProperties } from 'pptx-viewer-core';
 
 import type { DialogFooterActionSpec } from './dialog-footer.component';
@@ -239,6 +239,7 @@ export class SetUpSlideShowDialogComponent {
 	}
 
 	onOk(): void {
+		commitKeepSlidesUpdated();
 		this.save.emit(this.draft());
 		this.close.emit();
 	}

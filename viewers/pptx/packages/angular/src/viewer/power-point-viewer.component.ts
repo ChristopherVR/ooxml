@@ -3631,6 +3631,7 @@ export class PowerPointViewerComponent
 		this.presenterWindow.bindHost(
 			() => this.presenterSession(),
 			() => this.error.emit(this.translateService.instant('pptx.presenter.audienceHandoffFailed')),
+			this.live.controller,
 		);
 		if (parseAudienceNonce()) {
 			this.presentationMode.presenting.set(true);
@@ -3711,7 +3712,8 @@ export class PowerPointViewerComponent
 				this.editor.deckStyleHeld() ||
 				this.canvasEditing.editingId() !== null ||
 				this.pictureCrop.activeElementId() !== null ||
-				this.presentationMode.presenting(),
+				this.presentationMode.rehearsing(),
+			options: () => this.viewerOpts.store,
 			documents: this.fileIO.documents,
 			notify: (toast) => this.loadNotices.notify(toast),
 			translate: (key) => this.translateService.instant(key),

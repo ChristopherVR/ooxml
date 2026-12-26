@@ -392,3 +392,16 @@ describe('presentationShowNavigator while the deck still parses', () => {
 		}
 	});
 });
+
+describe('presentationShowNavigator slides that change during the show', () => {
+	it('goes along with its slide without a transition or a word to the editor', () => {
+		const harness = makeNavigator(slides(false, false, false));
+		harness.navigator.goToSlide(1);
+		harness.navigator.endOfShow.set(true);
+		harness.navigator.follow(2);
+		expect(harness.navigator.currentIndex()).toBe(2);
+		expect(harness.navigator.activeTransition()).toBeNull();
+		expect(harness.navigator.endOfShow()).toBe(true);
+		expect(harness.emitted).toStrictEqual([1]);
+	});
+});
