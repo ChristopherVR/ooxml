@@ -163,12 +163,12 @@ it('stops marking spelling when the document hides its spelling errors', () => {
 		EditorState.create({ doc: schema.node('doc', { hideSpellingErrors }, [paragraph()]), schema });
 	const core = {
 		viewOptions: { proofing: { ...WORD_PROOFING_DEFAULTS } },
-		inlineProofing: { on: false },
+		inlineProofing: { spells: false },
 	};
 	const attributes = spellingAttributes(core as unknown as EditorCore);
 	expect(attributes(state(false))).toEqual({ spellcheck: 'true' });
 	expect(attributes(state(true))).toEqual({ spellcheck: 'false' });
-	core.inlineProofing.on = true;
+	core.inlineProofing.spells = true;
 	// The services of the host mark the text, so the browser does not.
 	expect(attributes(state(false))).toEqual({ spellcheck: 'false' });
 });

@@ -108,6 +108,7 @@ it('marks what the services find and changes nothing of the document', async () 
 it.each<[string, Partial<ProofingProviders>, Partial<DocumentModel>]>([
 	['the host did not ask for it', { asYouType: false }, {}],
 	['the document is protected', {}, { protection: { edit: 'readOnly', enforced: true } }],
+	['the document is final', {}, { packageInformation: { customProperties: ['_MarkAsFinal'] } }],
 ])('sends nothing while %s', async (_name, more, model) => {
 	const { proofing, words, passages } = service(more);
 	const { marked } = await open(['See teh plan.'], proofing, model);
@@ -210,4 +211,71 @@ it('goes to the next error with Alt+F7, and leaves the key alone without a servi
 	document.body.replaceChildren();
 	const plain = await open(['See teh plan.']);
 	expect(plain.key('F7', { altKey: true }).defaultPrevented).toBe(false);
+});
+
+it('leaves the browser its spelling check when the host has only grammar', async () => {
+	const { proofing } = service();
+	delete proofing.spelling;
+	const { view, marked } = await open(['See teh plan, she go now.'], proofing);
+	expect(marked()).toEqual(['grammar:she go']);
+	expect(view().dom.getAttribute('spellcheck')).toBe('true');
+});
+
+it('changes the marked letters only, around a deletion and with their link', async () => {
+	const { proofing } = service();
+	const { view, select, key, choose } = await open(['See plan.'], proofing);
+	const { schema, doc, tr } = view().state;
+	const link = schema.marks.link!.create({ href: 'https://example.com/' });
+	const deletion = schema.marks.deletion!.create({ author: 'Ada' });
+	view().dispatch(
+		tr.replaceWith(1, doc.content.size - 1, [
+			schema.text('a '),
+			schema.text('t', [link]),
+			schema.text('XX', [deletion]),
+			schema.text('eh', [link]),
+			schema.text(' end'),
+		]),
+	);
+	await settle();
+	select('a ');
+	key('F7', { altKey: true });
+	await choose('the');
+	const runs: string[] = [];
+	view().state.doc.descendants((node) => {
+		if (node.isText) runs.push([node.text, ...node.marks.map(({ type }) => type.name)].join(':'));
+	});
+	expect(runs).toEqual(['a ', 'the:link', 'XX:deletion', ' end']);
+});
+
+it('puts a suggestion in after the marks were drawn again behind the menu', async () => {
+	const { proofing } = service();
+	const { view, select, key, choose } = await open(['See teh plan.', 'More.'], proofing);
+	select('teh');
+	key('F10', { shiftKey: true });
+	view().dispatch(view().state.tr.insertText(' wich', view().state.doc.content.size - 1));
+	await settle();
+	await choose('the');
+	expect(view().state.doc.firstChild!.textContent).toBe('See the plan.');
+});
+
+it('changes nothing when the marked text changed behind the menu', async () => {
+	const { proofing } = service();
+	const { view, select, key, choose } = await open(['See teh plan.'], proofing);
+	select('teh');
+	key('F10', { shiftKey: true });
+	view().dispatch(view().state.tr.insertText('n', 7));
+	await choose('the');
+	expect(view().state.doc.textContent).toBe('See tenh plan.');
+});
+
+it('asks a new service, not the one the host took away', async () => {
+	const first = service();
+	const second = service();
+	const { editor, view } = await open(['See teh plan.'], first.proofing);
+	const asked = first.words.length;
+	editor.customization = { proofing: second.proofing };
+	view().dispatch(view().state.tr.insertText('new ', 1));
+	await settle();
+	expect(first.words).toHaveLength(asked);
+	expect(second.words).toContain('teh');
 });

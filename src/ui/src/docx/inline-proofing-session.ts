@@ -8,6 +8,7 @@ import {
 	type ProofingChecker,
 	type ProofingParagraph,
 } from 'ooxml-core/proofing';
+import type { ProofingProviders } from 'ooxml-core/embedding';
 import { closeHistory } from 'prosemirror-history';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { TextSelection } from 'prosemirror-state';
@@ -18,9 +19,31 @@ import { emit } from './events';
 import { proofingMarks, type InlineProofing, type MarkSpec } from './inline-proofing';
 import { ProofingParagraphs } from './inline-proofing-text';
 import { firstOnScreen } from './inline-proofing-screen';
+import { replaceLetters } from './replace-letters';
 
 /** The least time between two drawings; a long document waits longer. */
 const DRAW_MS = 60;
+
+/**
+ * Where the letters of a mark are, or nothing when they are not what was marked. Tracked deletions
+ * and the anchors of comments and fields can stand between them and are left alone.
+ */
+function piecesOf(doc: ProseMirrorNode, from: number, to: number, text: string) {
+	const pieces: { from: number; to: number }[] = [];
+	let found = '';
+	doc.nodesBetween(from, to, (node, pos) => {
+		if (!node.isText || node.marks.some(({ type }) => type.name === 'deletion')) return;
+		const piece = { from: Math.max(from, pos), to: Math.min(to, pos + node.nodeSize) };
+		found += node.text!.slice(piece.from - pos, piece.to - pos);
+		const last = pieces.at(-1);
+		if (last?.to === piece.from) last.to = piece.to;
+		else pieces.push(piece);
+	});
+	return found === text ? pieces : [];
+}
+
+/** The parts of the host's services that marks come from. */
+const ASKED = ['spelling', 'grammar', 'language'] as const;
 
 function sameMark(a: Decoration, b: Decoration): boolean {
 	const [one, other] = [a.spec as MarkSpec, b.spec as MarkSpec];
@@ -38,7 +61,7 @@ export class InlineProofingSession {
 	checker!: ProofingChecker;
 	#on = false;
 	#file = -1;
-	#providers: unknown;
+	#providers: ProofingProviders = {};
 	/** The view where the last change was typed; the word at its caret is not finished yet. */
 	#typing: EditorView | undefined;
 	#paragraphs = new ProofingParagraphs();
@@ -54,7 +77,9 @@ export class InlineProofingSession {
 	#start(): void {
 		const { core } = this.owner;
 		const { proofing } = core.viewOptions.customization;
-		if (this.#file === core.fileGeneration && this.#providers === proofing) return;
+		const sameFile = this.#file === core.fileGeneration;
+		if (sameFile && ASKED.every((key) => this.#providers[key] === proofing[key])) return;
+		const ignored = sameFile ? this.checker?.ignoredWords : undefined;
 		this.checker?.stop();
 		this.#file = core.fileGeneration;
 		this.#providers = proofing;
@@ -71,6 +96,7 @@ export class InlineProofingSession {
 					at: $from.parentOffset,
 				};
 			},
+			composing: () => [...this.owner.views.keys()].some((view) => view.composing),
 			hidden: () => {
 				const { hideSpellingErrors, hideGrammaticalErrors } = core.view?.state.doc.attrs ?? {};
 				return { spelling: Boolean(hideSpellingErrors), grammar: Boolean(hideGrammaticalErrors) };
@@ -80,6 +106,7 @@ export class InlineProofingSession {
 				this.#drawSoon();
 			},
 		});
+		for (const word of ignored ?? []) this.checker.ignoredWords.add(word);
 	}
 
 	#read(view: EditorView, node: ProseMirrorNode) {
@@ -146,6 +173,11 @@ export class InlineProofingSession {
 		this.#known = new WeakMap();
 		this.checker.update();
 		this.#drawSoon();
+	}
+
+	/** An input method is done: what it wrote can be checked. */
+	composed(): void {
+		if (this.owner.on) this.checker.update();
 	}
 
 	closed(kind: 'body' | 'story'): void {
@@ -240,8 +272,13 @@ export class InlineProofingSession {
 				if (view.isDestroyed || !view.editable) return;
 				const { doc } = view.state;
 				const now = this.#at(view);
-				if (now?.mark !== found.mark) return;
-				view.dispatch(closeHistory(view.state.tr).insertText(value, now.from, now.to));
+				// Marks are drawn again while the menu is open; the text has to be the same.
+				if (now?.paragraph !== found.paragraph || now.mark.text !== found.mark.text) return;
+				const [first, ...rest] = piecesOf(doc, now.from, now.to, found.mark.text);
+				if (!first) return;
+				const tr = closeHistory(view.state.tr);
+				for (const { from, to } of rest.reverse()) tr.delete(from, to);
+				view.dispatch(replaceLetters(tr, first.from, first.to, value));
 				// A protected range refuses the edit. What is typed next is a step of its own.
 				if (view.state.doc !== doc) view.dispatch(closeHistory(view.state.tr));
 			},

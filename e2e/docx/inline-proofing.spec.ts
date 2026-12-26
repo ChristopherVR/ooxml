@@ -40,3 +40,22 @@ test('leaves the browser checker on without a service', async ({ page }) => {
 	await expect(editor.locator('.ProseMirror').first()).toHaveAttribute('spellcheck', 'true');
 	await expect(marks(editor, 'spelling')).toHaveCount(0);
 });
+
+test('keeps the marks under their words when Print Layout is zoomed', async ({ page }) => {
+	await page.goto('/?sample=1&proofing=1');
+	const editor = page.locator('docx-editor');
+	await editor.getByRole('button', { name: 'Print Layout', exact: true }).click();
+	const mark = editor.locator('.dve-print-spelling-mark').first();
+	await expect(mark).toBeVisible();
+	/** How far the mark starts from the sheet it is drawn over, in the sheet's own size. */
+	const place = async () => {
+		const [box, sheet] = await Promise.all([
+			mark.boundingBox(),
+			editor.locator('.dve-print-page').first().boundingBox(),
+		]);
+		return (box!.x - sheet!.x) / sheet!.width;
+	};
+	const before = await place();
+	await editor.getByRole('button', { name: 'Zoom in', exact: true }).click();
+	await expect.poll(async () => Math.abs((await place()) - before)).toBeLessThan(0.005);
+});

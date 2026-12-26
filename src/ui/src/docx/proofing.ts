@@ -17,6 +17,7 @@ import {
 	type SpellingSpot,
 } from '../proofing';
 import { closeHistory } from 'prosemirror-history';
+import { replaceLetters } from './replace-letters';
 
 export type WordProofingCommand = 'spelling' | 'thesaurus' | 'translate' | 'dictionary';
 
@@ -141,7 +142,7 @@ class ViewSpelling implements SpellingDocument {
 			})
 			.sort((a, b) => b[0] - a[0]);
 		const tr = closeHistory(state.tr);
-		for (const [from, to] of ranges) tr.insertText(value, from, to);
+		for (const [from, to] of ranges) replaceLetters(tr, from, to, value);
 		if (!tr.docChanged) return false;
 		this.view.dispatch(tr);
 		// A protected range refuses the edit.
@@ -178,7 +179,7 @@ function sourceOf(view: EditorView, word: boolean): ProofingSource {
 		text,
 		replace: (value) => {
 			if (view.isDestroyed || !view.editable || view.state.doc !== doc) return false;
-			view.dispatch(closeHistory(view.state.tr).insertText(value, from, to));
+			view.dispatch(replaceLetters(closeHistory(view.state.tr), from, to, value));
 			// A protected range refuses the edit.
 			return view.state.doc !== doc;
 		},

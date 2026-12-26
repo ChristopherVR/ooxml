@@ -145,7 +145,7 @@ leave it.
   document only.
 
 The marks are never saved, printed, copied or shared with co-authors. Runs with **Do not check
-spelling or grammar**, tracked deletions and protected documents are not checked.
+spelling or grammar**, tracked deletions, and protected or final documents are not checked.
 
 The editor preserves Unicode text, including Arabic, Hebrew, CJK, combining
 characters and emoji. Browser fonts, shaping and bidirectional layout determine

@@ -15,7 +15,7 @@ export const spellingAttributes =
 		spellcheck: String(
 			core.viewOptions.proofing.spellCheck &&
 				!state.doc.attrs.hideSpellingErrors &&
-				!core.inlineProofing.on,
+				!core.inlineProofing.spells,
 		),
 	});
 

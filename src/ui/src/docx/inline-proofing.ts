@@ -35,19 +35,26 @@ export class InlineProofing {
 
 	/**
 	 * Whether the text may go to the host's services now. The host and the user both have to want it,
-	 * and Word checks nothing in a document that is protected against edits, tracked ones aside.
+	 * and Word checks nothing in a document that is marked as final or protected against edits,
+	 * tracked ones aside.
 	 */
 	get on(): boolean {
 		const { customization, proofing } = this.core.viewOptions;
 		const { asYouType, spelling, grammar } = customization.proofing;
-		const { protection } = this.core.model;
+		const { protection, packageInformation } = this.core.model;
 		return Boolean(
 			asYouType &&
 			(spelling || grammar) &&
 			proofing.spellCheck &&
 			this.core.canEditBody() &&
+			!packageInformation?.customProperties?.includes('_MarkAsFinal') &&
 			(!protection?.enforced || protection.edit === 'trackedChanges' || protection.edit === 'none'),
 		);
+	}
+
+	/** Whether these marks take the place of the browser's own. Grammar alone leaves it its spelling. */
+	get spells(): boolean {
+		return this.on && Boolean(this.core.viewOptions.customization.proofing.spelling);
 	}
 
 	/** The option, the host's services or the protection changed. */
@@ -81,8 +88,11 @@ export class InlineProofing {
 			props: {
 				decorations: (state) => proofingMarks.getState(state)?.set,
 				// The browser would mark the same words again, by its own dictionary.
-				attributes: (): Record<string, string> => (this.on ? { spellcheck: 'false' } : {}),
-				handleDOMEvents: { blur: () => void this.session?.left() },
+				attributes: (): Record<string, string> => (this.spells ? { spellcheck: 'false' } : {}),
+				handleDOMEvents: {
+					blur: () => void this.session?.left(),
+					compositionend: () => void this.session?.composed(),
+				},
 			},
 			view: (view) => {
 				this.views.set(view, kind);
