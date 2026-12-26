@@ -64,7 +64,8 @@ export function sampleProofing(): ProofingProviders {
 			check: async (words, options) =>
 				Object.fromEntries(
 					words.flatMap((word) => {
-						const known = MISTAKES[word.toLowerCase()];
+						const name = word.toLowerCase();
+						const known = Object.hasOwn(MISTAKES, name) && MISTAKES[name];
 						if (!known || added.has(word) || !english(options?.language)) return [];
 						return [[word, known.map((suggestion) => matchCase(word, suggestion))]];
 					}),
