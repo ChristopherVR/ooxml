@@ -10,7 +10,7 @@ import { commentThreadsFromDoc } from './comment-history';
 import { LIST_ATTRIBUTES } from './list-step';
 import { pageCorrections } from './section-part-data';
 import { receivedSteps } from './shared-anchors';
-import { settledList, type SharedLists } from './shared-lists';
+import { settledList, type Origin, type SharedLists } from './shared-lists';
 import { DERIVED_TRANSACTION_META } from './track-changes-mode';
 
 /** The transaction that restores received entries which the rebased local steps replaced. */
@@ -19,6 +19,7 @@ export function mergeReceivedLists(
 	state: EditorState,
 	lists: SharedLists,
 	unsent: readonly Step[],
+	origin: Origin,
 ): Transaction | null {
 	const tr = state.tr;
 	transactions.forEach((received, index) => {
@@ -43,7 +44,8 @@ export function mergeReceivedLists(
 		const theirs = at(rebased + count);
 		for (const name of LIST_ATTRIBUTES) {
 			const steps = received.steps.slice(rebased, rebased + count);
-			const restored = settledList(name, lists, theirs.attrs[name], steps, unsent, tr.doc);
+			const latest: unknown = theirs.attrs[name];
+			const restored = settledList(name, lists, latest, steps, unsent, tr.doc, origin);
 			if (restored) tr.step(restored);
 		}
 		if (!rebased) return;

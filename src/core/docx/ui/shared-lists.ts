@@ -5,6 +5,7 @@ import { DocAttrStep, type Step } from 'prosemirror-transform';
 import type { Node } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import {
+	blocksOf,
 	changedEntries,
 	codecOf,
 	entriesByKey,
@@ -27,15 +28,39 @@ interface Known {
 	gone: boolean;
 	/** The last change of it is this person's, or one of those that its text is made of. */
 	mine: boolean;
-	/** How often steps that only put entries back said more of it since. */
-	doubt?: number;
+	/**
+	 * From which version of the document on every change of its text is known: 0 for all of them. Who
+	 * joined later began with what the document said then, which a list that crossed another can have
+	 * taken something from.
+	 */
+	since: number;
+	/**
+	 * Who changed it last, and the versions that had that change and the last one by another, which
+	 * can have been any before this person joined.
+	 */
+	by: string;
+	at: number;
+	before: number;
 }
 type Changes = ReadonlyMap<string, Known>;
 /** The entries that confirmed steps changed since this editor joined, the last changed one last. */
-export type SharedLists = Partial<Record<Attribute, Changes>>;
+export type SharedLists = Partial<Record<Attribute, Changes>> & {
+	/** The lists as the last confirmed steps set them. */
+	latest?: Partial<Record<Attribute, unknown>>;
+};
+/** Where confirmed steps are from. */
+export interface Origin {
+	clientId: string;
+	/** The version of the document before them. */
+	version: number;
+	/** The one that this editor joined at. */
+	joined: number;
+}
 
 const isList = (step: Step, attribute: string): step is DocAttrStep =>
 	step instanceof DocAttrStep && step.attr === attribute;
+
+const sameBlocks = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 /** Adds what `step`, put on `before`, is about to `changes`. */
 function addStep(
@@ -44,6 +69,7 @@ function addStep(
 	step: DocAttrStep,
 	before: unknown,
 	mine: boolean,
+	{ clientId, version, joined }: Origin,
 ): void {
 	const { read } = codecOf(attribute);
 	const lists = read(step.value);
@@ -55,10 +81,17 @@ function addStep(
 	if (!own.length) return;
 	const [entries, earlier] = [entriesByKey(lists), entriesByKey(read(before) ?? {})];
 	for (const key of own) {
-		const known = changes.get(key);
-		const [entry, last] = [entries.get(key), known?.entry ?? earlier.get(key)];
+		const [entry, shown] = [entries.get(key), earlier.get(key)];
 		// The author of the step wrote in the text as it was for them; what others wrote is in it too.
 		const from = step instanceof ListAttrStep ? step.from?.[key] : undefined;
+		let known = changes.get(key);
+		let since = known?.since ?? joined;
+		// Of a text that is not known from its start, the document says more while nothing crosses.
+		if (known && since && !known.mine && !known.gone && from && sameBlocks(from, blocksOf(shown))) {
+			known = { ...known, entry: shown };
+			since = version;
+		}
+		const last = known?.entry ?? shown;
 		const merged = withText(last, from, entry);
 		changes.delete(key);
 		changes.set(key, {
@@ -66,27 +99,36 @@ function addStep(
 			gone: !entry,
 			// Everybody who wrote in a text sees to it that the document has all of it.
 			mine: mine || (!!merged && !!known?.mine),
+			since: entry && !from ? 0 : since,
+			by: clientId,
+			at: version + 1,
+			before: known ? (known.by === clientId ? known.before : known.at) : joined,
 		});
 	}
 }
 
-/** So often such a step can say something older, as each person who wrote sends its own. */
-const MAX_DOUBT = 5;
-
 /**
- * Notes where `step`, which only puts entries back, says more than is known. Whoever joined between
- * two changes that crossed never got the first, and would put back their own version for as long as
- * the others do. After some rounds everybody takes the longer text of the two.
+ * Takes from `step`, by which `clientId` only puts entries back, what its author knows better, and
+ * sees to it that they are told where this person does. A step written without a later change of the
+ * entry says nothing of it, and whether an entry was deleted is never up to such a step.
  */
-function weigh(attribute: Attribute, changes: Map<string, Known>, step: DocAttrStep): void {
-	const entries = entriesByKey(codecOf(attribute).read(step.value) ?? {});
-	for (const [key, known] of changes) {
-		const entry = entries.get(key);
-		const said = JSON.stringify(entry) ?? '';
-		const own = known.gone ? '' : JSON.stringify(known.entry);
-		if (said.length < own.length || (said.length === own.length && said <= own)) continue;
-		const doubt = (known.doubt ?? 0) + 1;
-		changes.set(key, { ...known, doubt, ...(doubt >= MAX_DOUBT && { entry, gone: false }) });
+function heed(
+	attribute: Attribute,
+	changes: Map<string, Known>,
+	{ knows, value }: ListAttrStep,
+	clientId: string,
+): void {
+	if (!knows) return;
+	const entries = entriesByKey(codecOf(attribute).read(value) ?? {});
+	for (const [key, since] of Object.entries(knows.since)) {
+		const [known, entry] = [changes.get(key), entries.get(key)];
+		if (!known || known.gone || !entry) continue;
+		if ((known.by === clientId ? known.before : known.at) > knows.at) continue;
+		const [said, own] = [JSON.stringify(entry), JSON.stringify(known.entry)];
+		if (said === own) continue;
+		const more = said.length - own.length || (said > own ? 1 : -1);
+		const better = since === known.since ? known.since > 0 && more > 0 : since < known.since;
+		changes.set(key, better ? { ...known, entry, since } : { ...known, mine: true });
 	}
 }
 
@@ -133,13 +175,17 @@ export function confirmLists(
 	steps: readonly Step[],
 	docs: readonly Node[],
 	returned?: readonly Step[],
+	origin: Origin = { clientId: '', version: 0, joined: 0 },
 ): SharedLists {
-	const next = { ...lists };
+	const next = { ...lists, latest: { ...lists.latest } };
 	for (const attribute of LIST_ATTRIBUTES) {
 		if (!steps.some((step) => isList(step, attribute))) continue;
 		const changes = new Map(lists[attribute]);
 		steps.forEach((step, index) => {
 			if (!isList(step, attribute)) return;
+			const from = { ...origin, version: origin.version + index };
+			const before: unknown = returned ? next.latest[attribute] : docs[index]?.attrs[attribute];
+			next.latest[attribute] = step.value;
 			const restores =
 				returned &&
 				!(returned[index] instanceof ListAttrStep) &&
@@ -151,9 +197,11 @@ export function confirmLists(
 					new DocAttrStep(attribute, step.value),
 					withChanges(attribute, step.value, changes),
 					false,
+					from,
 				);
-			else if ((step as Partial<ListAttrStep>).own?.size === 0) weigh(attribute, changes, step);
-			else addStep(attribute, changes, step, docs[index]?.attrs[attribute], !!returned);
+			else if (step instanceof ListAttrStep && step.own?.size === 0) {
+				if (!returned) heed(attribute, changes, step, origin.clientId);
+			} else addStep(attribute, changes, step, before, !!returned, from);
 		});
 		for (const key of changes.keys()) {
 			if (changes.size <= MAX_CHANGES) break;
@@ -180,18 +228,34 @@ export function settledList(
 	received: readonly Step[],
 	unsent: readonly Step[],
 	doc: Node,
+	origin: Origin,
 ): ListAttrStep | undefined {
 	const news = received.filter((step) => isList(step, attribute));
 	if (!news.length) return undefined;
 	const confirmed = lists[attribute];
 	const pending = unsent.filter((step) => isList(step, attribute)) as ListAttrStep[];
 	const changes = new Map(confirmed);
-	for (const step of pending) addStep(attribute, changes, step, latest, true);
+	for (const step of pending) addStep(attribute, changes, step, latest, true, origin);
+	const { read } = codecOf(attribute);
+	const [shown, here] = [latest, doc.attrs[attribute]].map((value) =>
+		entriesByKey(read(value) ?? {}),
+	) as [Map<string, Entry>, Map<string, Entry>];
+	// It is up to who wrote in a text to say it where this person does not know it from its start.
+	// With a step on its way that says something else they say what they know, not what the document
+	// said last: several who repeat that after one another would never come to rest.
+	for (const [key, { since, mine, gone }] of changes)
+		if (since && !mine && !gone && shown.has(key) && sameBlocks(shown.get(key), here.get(key)))
+			changes.delete(key);
 	const settled = withChanges(attribute, latest, changes);
 	const wrong = changedEntries(attribute, doc.attrs[attribute], settled);
 	if (!wrong.size || !(pending.length || [...wrong].some((key) => confirmed?.get(key)?.mine)))
 		return undefined;
 	const step = new ListAttrStep(attribute, settled, undefined, new Set());
+	const known = [...wrong].flatMap((key) => {
+		const change = changes.get(key);
+		return change ? [[key, change.since] as const] : [];
+	});
+	step.knows = { at: origin.version, since: Object.fromEntries(known) };
 	const restoring = pending.every(({ own }) => !own?.size);
 	if (restoring) step.rounds = Math.max(0, ...pending.map(({ rounds }) => rounds + 1));
 	const bare = news.some((item) => !(item instanceof ListAttrStep));
@@ -202,7 +266,12 @@ export function settledList(
  * Tells the steps of this person that `tr` put back on top of received ones, from the step at
  * `start` on, what they changed: the list below them can lack changes that undoing them needs.
  */
-export function knowEarlierLists(tr: Transaction, start: number, lists: SharedLists): void {
+export function knowEarlierLists(
+	tr: Transaction,
+	start: number,
+	lists: SharedLists,
+	origin: Origin,
+): void {
 	const latest = tr.docs[start];
 	if (!latest) return;
 	for (const attribute of LIST_ATTRIBUTES) {
@@ -212,7 +281,7 @@ export function knowEarlierLists(tr: Transaction, start: number, lists: SharedLi
 			const step = tr.steps[index]!;
 			if (!(step instanceof ListAttrStep) || step.attr !== attribute) continue;
 			tr.steps[index] = step.over(withChanges(attribute, latest.attrs[attribute], changes));
-			addStep(attribute, changes, step, latest.attrs[attribute], true);
+			addStep(attribute, changes, step, latest.attrs[attribute], true, origin);
 		}
 	}
 }

@@ -13,7 +13,7 @@ import { batchOf } from './batch-limits';
 import { mergeReceivedLists } from './collaboration-merge';
 import { stepsForOthers } from './list-step';
 import { RECEIVED_STEPS_META } from './shared-anchors';
-import { confirmLists, knowEarlierLists, type SharedLists } from './shared-lists';
+import { confirmLists, knowEarlierLists, type Origin, type SharedLists } from './shared-lists';
 import { SHARED_DOCUMENT } from './shared-document';
 export type { CollaborationConfig, StepBatch } from './collaboration-protocol';
 export { CollaborationAuthority } from './collaboration-authority';
@@ -34,6 +34,7 @@ export class CollaborationClient {
 	readonly plugin: Plugin;
 	readonly sessionId: string;
 	readonly clientId: string;
+	private readonly joined: number;
 	private sequence = 0;
 	private pending?: StepBatch | undefined;
 	/** How many steps of that batch still have a place in the document. */
@@ -47,6 +48,7 @@ export class CollaborationClient {
 		if (!Number.isSafeInteger(version) || version < 0) throw new Error('Invalid starting version');
 		this.sessionId = config.sessionId;
 		this.clientId = config.clientId;
+		this.joined = version;
 		const { spec } = collab({ clientID: config.clientId, version });
 		this.plugin = new Plugin({
 			...spec,
@@ -64,12 +66,17 @@ export class CollaborationClient {
 					state,
 					this.lists(state),
 					sendableSteps(state)?.steps ?? [],
+					this.origin(this.clientId, getVersion(state)),
 				),
 		});
 	}
 
 	private lists(state: EditorState): SharedLists {
 		return (this.plugin.getState(state) as { lists?: SharedLists } | undefined)?.lists ?? {};
+	}
+
+	private origin(clientId: string, version: number): Origin {
+		return { clientId, version, joined: this.joined };
 	}
 
 	get hasPendingAck(): boolean {
@@ -119,7 +126,12 @@ export class CollaborationClient {
 			// A server of an earlier version leaves out what a step says it is about.
 			const text = (sent: readonly Step[]) =>
 				JSON.stringify(
-					sent.map((step) => ({ ...(step.toJSON() as object), own: undefined, from: undefined })),
+					sent.map((step) => ({
+						...(step.toJSON() as object),
+						own: undefined,
+						from: undefined,
+						knows: undefined,
+					})),
 				);
 			if (this.pending?.batchId !== batch.batchId || text(own) !== text(steps))
 				return { status: 'invalid', reason: 'Unexpected or mismatched acknowledgement' };
@@ -133,10 +145,12 @@ export class CollaborationClient {
 				{ mapSelectionBackward: true },
 			).setMeta(RECEIVED_STEPS_META, steps.length);
 			const start = (transaction.getMeta('rebased') as number | undefined) ?? 0;
+			const origin = this.origin(batch.clientId, batch.version);
 			const lists = own
-				? confirmLists(this.lists(state), own, [], steps)
-				: confirmLists(this.lists(state), steps, transaction.docs.slice(start));
-			knowEarlierLists(transaction, start + steps.length, lists);
+				? confirmLists(this.lists(state), own, [], steps, origin)
+				: confirmLists(this.lists(state), steps, transaction.docs.slice(start), undefined, origin);
+			const after = batch.version + steps.length;
+			knowEarlierLists(transaction, start + steps.length, lists, this.origin(this.clientId, after));
 			transaction.setMeta(LISTS_META, lists);
 		} catch (cause) {
 			return {

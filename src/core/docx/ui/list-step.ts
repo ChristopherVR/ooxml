@@ -100,7 +100,7 @@ export const provideStoryMerge = (merge: StoryMerge | undefined): void => {
 	mergeStories = merge;
 };
 
-const blocksOf = (entry: Entry | undefined): unknown =>
+export const blocksOf = (entry: Entry | undefined): unknown =>
 	(entry as Partial<Note> | undefined)?.blocks;
 
 /**
@@ -204,6 +204,24 @@ function changeEntries(
 	return write(changed);
 }
 
+/**
+ * What the author of a step that only puts entries back knows of them: the version of the document
+ * it was written at, and by the key of each from which version on they know every change.
+ */
+export interface Knowledge {
+	at: number;
+	since: Readonly<Record<string, number>>;
+}
+const isVersion = (value: unknown): value is number =>
+	Number.isSafeInteger(value) && Number(value) >= 0;
+function knowledgeOf(attr: ListAttribute, value: unknown): Knowledge | undefined {
+	const { at, since } = (value ?? {}) as { at?: unknown; since?: unknown };
+	if (!isVersion(at) || !since || typeof since !== 'object') return undefined;
+	const known = new Map(Object.entries(since).filter(([, version]) => isVersion(version)));
+	const keys = entryKeys(attr, known.keys());
+	return { at, since: Object.fromEntries(keys.map((key) => [key, known.get(key) as number])) };
+}
+
 /** Sets a list attribute; its inverse undoes the change entry by entry. */
 export class ListAttrStep extends DocAttrStep {
 	constructor(
@@ -222,11 +240,14 @@ export class ListAttrStep extends DocAttrStep {
 	private earlier?: unknown;
 	/** For a step that only puts entries back: how many unsent ones before it did not suffice. */
 	rounds = 0;
+	/** For such a step: what its author knows. */
+	knows?: Knowledge | undefined;
 
 	/** The same step, with the list it changes as it really was. */
 	over(earlier: unknown): ListAttrStep {
 		const step = new ListAttrStep(this.attr, this.value, this.base, this.own, this.from);
 		step.earlier = earlier;
+		step.knows = this.knows;
 		return step;
 	}
 
@@ -282,6 +303,7 @@ export class ListAttrStep extends DocAttrStep {
 				if (about.has(key)) from[key] = blocksOf(entry);
 		const step = new ListAttrStep(this.attr, value, undefined, about, from);
 		step.rounds = this.rounds;
+		step.knows = this.knows;
 		return step;
 	}
 
@@ -289,23 +311,25 @@ export class ListAttrStep extends DocAttrStep {
 	override toJSON(): unknown {
 		const json: object = super.toJSON();
 		return this.own && this.base === undefined
-			? { ...json, own: [...this.own], from: this.from }
+			? { ...json, own: [...this.own], from: this.from, knows: this.knows }
 			: json;
 	}
 }
 
 /** The received `step`, which `json` says more of than a plain one holds: what it is about. */
 export function receivedStep(step: Step, json: unknown): Step {
-	const { own, from } = (json ?? {}) as { own?: unknown; from?: unknown };
-	return step instanceof DocAttrStep && isListAttribute(step.attr) && Array.isArray(own)
-		? new ListAttrStep(
-				step.attr,
-				step.value,
-				undefined,
-				new Set(entryKeys(step.attr, own)),
-				from && typeof from === 'object' ? (from as Record<string, unknown>) : undefined,
-			)
-		: step;
+	const { own, from, knows } = (json ?? {}) as { own?: unknown; from?: unknown; knows?: unknown };
+	if (!(step instanceof DocAttrStep && isListAttribute(step.attr) && Array.isArray(own)))
+		return step;
+	const received = new ListAttrStep(
+		step.attr,
+		step.value,
+		undefined,
+		new Set(entryKeys(step.attr, own)),
+		from && typeof from === 'object' ? (from as Record<string, unknown>) : undefined,
+	);
+	received.knows = knowledgeOf(step.attr, knows);
+	return received;
 }
 
 /** `transform` as others get it: a step that sets a list says the whole list. */
