@@ -449,6 +449,7 @@
 	"isWordHighlightToken",
 	"isWordLanguageId",
 	"isWordUnderlineStyle",
+	"isWritableSectionField",
 	"latentStyleChoices",
 	"lineSpacingLabel",
 	"lineSpacingOptions",
