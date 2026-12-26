@@ -61,4 +61,31 @@ describe('presentation parity state', () => {
 			vi.useRealTimers();
 		}
 	});
+
+	it('times a rehearsal from the moment its show is up until it ends', () => {
+		vi.useFakeTimers();
+		try {
+			const rehearse = new RehearseState();
+			rehearse.request();
+			// The full screen takes a while; until then there is nothing to time, or to end.
+			vi.advanceTimersByTime(700);
+			expect(rehearse.active).toBe(false);
+			rehearse.showChanged(true, 0);
+			vi.advanceTimersByTime(4300);
+			rehearse.showChanged(false, 0);
+			expect(rehearse.summaryOpen).toBe(true);
+			expect(rehearse.times).toEqual(new Map([[0, 4300]]));
+			rehearse.discard();
+			// The next show is an ordinary one, also when the browser refused the one asked for.
+			rehearse.showChanged(true, 0);
+			expect(rehearse.active).toBe(false);
+			rehearse.showChanged(false, 0);
+			rehearse.request();
+			rehearse.showRefused();
+			rehearse.showChanged(true, 0);
+			expect(rehearse.active).toBe(false);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
 });

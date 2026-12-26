@@ -15,6 +15,14 @@ const source = readFileSync(
 	'utf8',
 );
 
+describe('presentation cluster: rehearse timings', () => {
+	it('ends a rehearsal only when a show ends, not while its show still starts', () => {
+		expect(source).toContain('if (wasPresenting !== presenting) {');
+		expect(source).toContain('parityUi.rehearse.showChanged(presenting, viewer.current)');
+		expect(source).not.toContain('!presenting && parityUi.rehearse.active');
+	});
+});
+
 describe('presentation cluster: prompt to keep ink annotations', () => {
 	it('gates the keep/discard dialog on the option', () => {
 		expect(source).toContain('optionsState.options.advanced.slideShowPromptKeepInkAnnotations');

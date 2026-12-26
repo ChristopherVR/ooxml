@@ -5,6 +5,7 @@ import {
 	shouldLoopContinuously,
 } from 'ooxml-ui/pptx';
 import type { ResolvedCustomization } from 'ooxml-ui/pptx';
+import { untrack } from 'svelte';
 
 import type { Translator } from '../../i18n/translator';
 import type { EditorController } from '../editor/editor-controller.svelte';
@@ -160,10 +161,10 @@ export function usePresentationCluster(deps: PresentationClusterDeps): Presentat
 				parityUi.annotations.clear();
 			}
 		}
-		wasPresenting = presenting;
-		if (!presenting && parityUi.rehearse.active) {
-			parityUi.rehearse.finish();
+		if (wasPresenting !== presenting) {
+			untrack(() => parityUi.rehearse.showChanged(presenting, viewer.current));
 		}
+		wasPresenting = presenting;
 	});
 	$effect(() => {
 		parityUi.rehearse.move(viewer.current);
@@ -180,6 +181,7 @@ export function usePresentationCluster(deps: PresentationClusterDeps): Presentat
 		isPresentModeEnabled: deps.isPresentModeEnabled,
 		presentation,
 		isPresenterView: deps.isPresenterView,
+		onShowRefused: () => parityUi.rehearse.showRefused(),
 		onEndShow: () =>
 			deps.isPresenterView() ? deps.endPresenterShow() : handlers.onFullscreenToggle(),
 		// F5 / the ribbon's "From Beginning": same two calls `ViewerChrome`'s

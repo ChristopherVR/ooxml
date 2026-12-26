@@ -28,6 +28,8 @@ export interface ViewportHandlersDeps {
 	isPresenterView?(): boolean;
 	/** End the running show (Esc / `-`). */
 	onEndShow?(): void;
+	/** The full screen that a show needs did not come up. */
+	onShowRefused?(): void;
 	/** Select a pointer tool (Ctrl+L / Ctrl+P / Ctrl+A / Ctrl+E). */
 	setPointerTool?(tool: PresentationPointerTool): void;
 	/** Erase the show's ink annotations (E). */
@@ -191,7 +193,12 @@ export function createViewportHandlers(deps: ViewportHandlersDeps): ViewportHand
 			}
 			const root = deps.getRootEl();
 			if (root) {
-				void toggleFullscreen(root);
+				void toggleFullscreen(root).then(() => {
+					if (!isFullscreenActive()) {
+						deps.onShowRefused?.();
+					}
+					return undefined;
+				});
 			}
 		},
 		onFullscreenChange(): void {

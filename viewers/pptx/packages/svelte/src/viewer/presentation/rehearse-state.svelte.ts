@@ -13,6 +13,7 @@ import { controllerState } from '../state/controller-state';
 export class RehearseState {
 	readonly controller: PresentationRehearsalController = createPresentationRehearsalController();
 	readonly #state = controllerState(this.controller);
+	#isRequested = false;
 
 	get active(): boolean {
 		return this.#state.current.active;
@@ -36,6 +37,25 @@ export class RehearseState {
 	}
 	get totalMs(): number {
 		return this.#state.current.recordedTotalMs;
+	}
+	/** The show that is about to start is timed, from the moment it is up. */
+	request(): void {
+		this.#isRequested = true;
+	}
+	/** The show came up on slide `index`, or it is over. */
+	showChanged(isPresenting: boolean, index: number): void {
+		if (!isPresenting) {
+			if (this.active) {
+				this.finish();
+			}
+		} else if (this.#isRequested) {
+			this.start(index);
+		}
+		this.#isRequested = false;
+	}
+	/** The browser did not start the show. */
+	showRefused(): void {
+		this.#isRequested = false;
 	}
 	start(index: number): void {
 		this.controller.start(index);

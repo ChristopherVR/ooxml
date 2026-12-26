@@ -209,16 +209,16 @@
 		onsettings={openSettings}
 		onprintsettings={openPrint}
 		onrehearse={() => {
-			parityUi.rehearse.start(viewer.current);
+			parityUi.rehearse.request();
 			vm.onFullscreenToggle();
 		}}
 		onrecordfrombeginning={() => {
 			vm.presentation.firstSlide();
-			parityUi.rehearse.start(viewer.current);
+			parityUi.rehearse.request();
 			vm.onFullscreenToggle();
 		}}
 		onrecordfromcurrent={() => {
-			parityUi.rehearse.start(viewer.current);
+			parityUi.rehearse.request();
 			vm.onFullscreenToggle();
 		}}
 		onsubtitles={() => editor.presentationMetadata.toggleCaptions(custom.resolved)}
@@ -331,16 +331,16 @@
 			onsettings={openSettings}
 			onprintsettings={openPrint}
 			onrehearse={() => {
-				parityUi.rehearse.start(viewer.current);
+				parityUi.rehearse.request();
 				vm.onFullscreenToggle();
 			}}
 			onrecordfrombeginning={() => {
 				vm.presentation.firstSlide();
-				parityUi.rehearse.start(viewer.current);
+				parityUi.rehearse.request();
 				vm.onFullscreenToggle();
 			}}
 			onrecordfromcurrent={() => {
-				parityUi.rehearse.start(viewer.current);
+				parityUi.rehearse.request();
 				vm.onFullscreenToggle();
 			}}
 			onsubtitles={() => editor.presentationMetadata.toggleCaptions(custom.resolved)}
