@@ -1,16 +1,20 @@
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { field, invalid, textInput } from './fields';
-import { showDialog } from './frame';
+import { showDialog, type DialogSpec, type OpenDialog } from './frame';
 
 /** Passwords stay in memory for the current workbook and are never persisted in settings. */
-export function packagePassword(ctx: EditorContext, saving = false): Promise<string | undefined> {
+export function packagePassword(
+	ctx: EditorContext,
+	saving = false,
+	opened?: (open: OpenDialog) => void,
+): Promise<string | undefined> {
 	const input = textInput(ctx);
 	input.type = 'password';
 	input.autocomplete = saving ? 'new-password' : 'current-password';
 	const again = textInput(ctx);
 	again.type = 'password';
 	again.autocomplete = 'new-password';
-	return showDialog(ctx, {
+	const spec: DialogSpec<string> = {
 		name: saving ? 'encrypt-workbook' : 'open-password',
 		heading: saving ? 'Encrypt Workbook' : 'Password required',
 		body: [
@@ -24,5 +28,6 @@ export function packagePassword(ctx: EditorContext, saving = false): Promise<str
 				return invalid(ctx, again, 'Confirmation password is not identical.');
 			return input.value;
 		},
-	});
+	};
+	return showDialog(ctx, spec, opened);
 }

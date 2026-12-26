@@ -188,6 +188,11 @@ export class ProductVba {
 		return this.#active?.whenIdle();
 	}
 
+	/** How many runs have started in this document. */
+	get runs(): number {
+		return this.#active?.runs ?? 0;
+	}
+
 	/** The exit and entry macros of the form fields a user moved between; see the session. */
 	formFieldMacros(names: readonly string[]): void {
 		if (this.enabled) this.#active?.formFieldMacros(names);

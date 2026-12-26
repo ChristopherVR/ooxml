@@ -80,8 +80,9 @@ export interface VbaRunnerOptions {
 	/** MsgBox and InputBox; without it both raise error 445 in the macro. */
 	readonly ui?: VbaRunUi;
 	/**
-	 * Called after each host request, before the macro goes on: a host whose document raised events in
-	 * another project returns when their handlers have ended. The run's time limit waits meanwhile.
+	 * Called before each host request and after it, before the macro goes on: a host whose document
+	 * raised events in another project returns when their handlers have ended. The run's time limit
+	 * waits meanwhile.
 	 */
 	readonly settle?: () => Promise<void> | undefined;
 	/**
@@ -130,6 +131,7 @@ class StoppedError extends Error {
 	override readonly name = 'StoppedError';
 }
 
+const NOT_ALLOWED = 'Macros may no longer run here.';
 const TIME_LIMIT = 'The macro ran past its time limit and was stopped.';
 
 export class VbaRunner {
@@ -759,7 +761,7 @@ export class VbaRunner {
 			return false;
 		}
 		if (this.#options.allowed?.() === false) {
-			this.#stop('Macros may no longer run here.');
+			this.#stop(NOT_ALLOWED);
 			return false;
 		}
 		this.#answering = true;
@@ -836,6 +838,12 @@ export class VbaRunner {
 	): Promise<void> {
 		const signal = this.#runEnded.signal;
 		let reply: VbaPageMessage;
+		const waiting = this.#settled();
+		if (waiting) {
+			await waiting;
+			if (signal.aborted) return;
+			if (this.#options.allowed?.() === false) return this.#stop(NOT_ALLOWED);
+		}
 		const objects = this.#options.objects;
 		objects?.takeEvents();
 		try {
@@ -869,12 +877,8 @@ export class VbaRunner {
 								error: { number: 440, description: 'Automation error' },
 							};
 		}
-		const settled = this.#options.settle?.();
-		if (settled) {
-			const resume = this.#deadline.pause();
-			await settled.catch(() => undefined);
-			resume();
-		}
+		const settled = this.#settled();
+		if (settled) await settled;
 		if (channel === this.#channel && !signal.aborted) {
 			this.#answering = false;
 			try {
@@ -883,6 +887,14 @@ export class VbaRunner {
 				this.#stop('The macro Worker could not receive the application response.');
 			}
 		}
+	}
+
+	/** Until the handlers of another project have ended, outside the time limit; see `settle`. */
+	#settled(): Promise<void> | undefined {
+		const settled = this.#options.settle?.();
+		if (!settled) return undefined;
+		const resume = this.#deadline.pause();
+		return settled.catch(() => undefined).then(resume);
 	}
 
 	/** Stops the Worker; what waits on it ends as `stopped`, and the next run starts another. */

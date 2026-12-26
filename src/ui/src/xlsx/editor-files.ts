@@ -49,6 +49,7 @@ import {
 } from './file-commands';
 import { sheetBaseName } from 'ooxml-core/xlsx/ui';
 import { confirmDialog } from '../dialog/message-dialogs';
+import { macrosIdle, writeBetweenMacros } from './macro-turns';
 import { printWorkbook } from './print';
 import { packagePassword } from './dialogs/package-password';
 import type { SaveState } from './title-bar';
@@ -465,9 +466,9 @@ export function tellPivotsLeftOut(core: EditorCore, names: readonly string[]): v
 	core.shell?.toast(message, 'warning');
 }
 
-/** Sheet XML and the VBA storage must describe the same workbook, even for recovery
- * snapshots and when the user changes the sheet list during the async package write. */
-export async function excelPackage(
+/** The .xlsx package of the workbook. Every save, export and recovery copy waits for a macro that
+ * runs, so that none keeps half of what it does. */
+export function excelPackage(
 	core: EditorCore,
 	workbook: Workbook,
 	packageKind?: SaveXlsxOptions['packageKind'],
@@ -476,6 +477,20 @@ export async function excelPackage(
 	onPivotsLeftOut = (names: readonly string[]): void => {
 		if (!recovery) tellPivotsLeftOut(core, names);
 	},
+): Promise<Uint8Array> {
+	return writeBetweenMacros(core, workbook, () =>
+		writeExcelPackage(core, workbook, packageKind, recovery, onPivotsLeftOut),
+	);
+}
+
+/** Sheet XML and the VBA storage must describe the same workbook, even for recovery
+ * snapshots and when the user changes the sheet list during the async package write. */
+async function writeExcelPackage(
+	core: EditorCore,
+	workbook: Workbook,
+	packageKind: SaveXlsxOptions['packageKind'],
+	recovery: boolean,
+	onPivotsLeftOut: (names: readonly string[]) => void,
 ): Promise<Uint8Array> {
 	const before = worksheetBindingKey(workbook);
 	const requireCurrent = core.vba.saveCheckpoint();
@@ -534,25 +549,26 @@ async function serializeWorkbook(
 		outputExtensions.set(output, extension);
 		return output;
 	}
-	const sheetIndex = core.activeSheet;
 	const { saveWorkbook } = await import('ooxml-core/xlsx/load');
-	return saveWorkbook(workbook, format, {
-		sheetIndex,
-		...(format === 'ods' || format === 'fods'
-			? {
-					ods: {
-						...(basicModules && { basicModules }),
-						onLoss:
-							onOdsLoss ??
-							(() =>
-								core.shell?.toast(
-									core.ctx.t('Some workbook features could not be preserved in the .ods copy.'),
-									'info',
-								)),
-					},
-				}
-			: {}),
-	});
+	return writeBetweenMacros(core, workbook, () =>
+		saveWorkbook(workbook, format, {
+			sheetIndex: core.activeSheet,
+			...(format === 'ods' || format === 'fods'
+				? {
+						ods: {
+							...(basicModules && { basicModules }),
+							onLoss:
+								onOdsLoss ??
+								(() =>
+									core.shell?.toast(
+										core.ctx.t('Some workbook features could not be preserved in the .ods copy.'),
+										'info',
+									)),
+						},
+					}
+				: {}),
+		}),
+	);
 }
 
 /** The format a workbook named `fileName` is saved in: .ods stays OpenDocument, the rest is .xlsx. */
@@ -781,6 +797,9 @@ async function downloadBinaryCopy(core: EditorCore, requested: string): Promise<
 						);
 		if (!(await confirmCopy(core, question))) return;
 		if (!available() || commitDraft(core) !== book || !available()) return;
+		while (macrosIdle(core)) await macrosIdle(core);
+		if (core.workbook !== book) return;
+		if (!available()) throw refused();
 		core.host.addEventListener('workbook-change', onChange);
 		const { saveWorkbook } = await import('ooxml-core/xlsx/load');
 		if (!available()) throw refused();
@@ -872,6 +891,8 @@ async function saveDownload(
 			checkCopyWarnings(core, format, warnings);
 		}
 		const committed = commitDraft(core);
+		await macrosIdle(core);
+		if (core.workbook !== workbook) return;
 		if (!directDownload && !copyOnly && format === 'xlsx') {
 			const finish = await core.vba.beginWorkbookSave(reason === 'saveAs');
 			if (finish === false || core.workbook !== workbook) return;
@@ -1115,6 +1136,8 @@ export async function runFileCommand(
 				return options.openShare?.();
 			case 'close': {
 				const closing = core.workbook;
+				await macrosIdle(core);
+				if (core.workbook !== closing) return;
 				if (!(await core.vba.beforeWorkbookClose()) || core.workbook !== closing) return;
 				if (
 					mayLose(core) &&

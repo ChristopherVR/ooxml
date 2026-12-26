@@ -601,6 +601,13 @@ Recovery, export, conversion copies and direct `saveBytes` or `download` calls d
 save events. Closing a browser tab or replacing a document through the embedding API
 does not run a close handler.
 
+In the spreadsheet editor every save, export, recovery copy and `save()`, `saveBytes()` or
+`download()` call waits for a macro that runs, in this workbook or in a linked one, so no file holds
+half of what a macro does. That includes a macro that waits for an answer to its message box. **File >
+Close** waits too. Replacing the workbook ends the macro, and a save that waited stores nothing.
+One macro runs at a time: another one does not start meanwhile, while event handlers still run within
+the macro that caused them.
+
 An embedding host can pass an action to `bindings.workbookEvents`. Call
 `runner.fireEvent(module, event, args)` for the returned handler and check the last
 returned argument for cancellation on `BeforeSave` or `BeforeClose`.

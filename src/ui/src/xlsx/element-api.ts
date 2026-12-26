@@ -190,7 +190,10 @@ export class XlsxEditorApi extends HTMLElementBase {
 		newInto(this.core, this.chrome);
 	}
 
-	/** The workbook as .xlsx bytes (or the active sheet as CSV). Does not clear `dirty`. */
+	/**
+	 * The workbook as .xlsx bytes (or the active sheet as CSV), once no macro runs. Does not clear
+	 * `dirty`.
+	 */
 	saveBytes(format: 'xlsx' | 'csv' | 'ods' = 'xlsx'): Promise<Uint8Array> {
 		return saveBytes(this.core, format);
 	}

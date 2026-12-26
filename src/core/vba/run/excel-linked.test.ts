@@ -295,7 +295,8 @@ describe('one Application for several projects', () => {
 	async function project(
 		application: ExcelApplicationState,
 		code: string,
-		settle?: () => Promise<void>,
+		settle?: () => Promise<void> | undefined,
+		allowed?: () => boolean,
 	) {
 		const { workbook, edit } = book(['Data']);
 		const sheet = workbook.sheets[0]!;
@@ -323,6 +324,7 @@ describe('one Application for several projects', () => {
 			objects,
 			debug: (text) => lines.push(text.trim()),
 			...(settle ? { settle } : {}),
+			...(allowed ? { allowed } : {}),
 		});
 		stops.push(made);
 		await made.load({
@@ -342,6 +344,7 @@ End Sub`,
 		const areas = [{ start: { row: 0, col: 0 }, end: { row: 0, col: 0 } }];
 		return {
 			runner: made,
+			sheet,
 			lines,
 			raised: () => host.worksheetEvents!({ kind: 'Change', sheet, areas }),
 		};
@@ -386,5 +389,31 @@ End Sub`,
 		expect((await made.run('Go')).ok).toBe(true);
 		expect(order.length).toBeGreaterThan(1);
 		expect(order.filter((_, i) => i % 2 === 0).every((step) => step === 'start')).toBe(true);
+	});
+
+	it('writes nothing when it may no longer run once those handlers have ended', async () => {
+		let allowed = true;
+		let asked = 0;
+		let handler: Promise<void> | undefined;
+		const start = () => {
+			handler = new Promise<void>((resolve) => setTimeout(resolve, 5)).then(() => {
+				allowed = false;
+				handler = undefined;
+			});
+		};
+		const { runner: made, sheet } = await project(
+			{ enableEvents: true },
+			`Sub Go()
+ Range("A1").Value2 = 1
+End Sub`,
+			() => handler,
+			() => {
+				// The first request reads the range, the second one writes to it.
+				if (++asked === 2) start();
+				return allowed;
+			},
+		);
+		expect((await made.run('Go')).status).toBe('stopped');
+		expect(sheet.rows.get(0)?.get(0)?.value ?? null).toBeNull();
 	});
 });

@@ -3,6 +3,7 @@ import { hasDetachedVbaEdits } from 'ooxml-core/xlsx';
 import { currentContextMenu } from './context-menu/menu';
 import type { EditorCore } from './editor-core';
 import { isSaving } from './editor-files';
+import { macrosIdle } from './macro-turns';
 
 /** Everything that is open over the workbook and refers to it. A cell's tip does not count. */
 const OVERLAYS = [
@@ -50,6 +51,7 @@ export function watchUse(core: EditorCore) {
 			isComposing ||
 			core.loading ||
 			isSaving(core) ||
+			!!macrosIdle(core) ||
 			!!core.ctx.grid()?.isEditing() ||
 			// Only the VBA editor has these edits, so no other version can be shown with them.
 			core.vba.hasProjectChanges ||

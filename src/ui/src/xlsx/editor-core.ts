@@ -227,6 +227,7 @@ export class EditorCore {
 						locale: () => this.locale,
 						readOnly: () => this.readOnly || !!this.collab.wanted,
 						activeContent: () => this.customizationInput?.activeContent,
+						others: () => this.linkedMacros?.whenIdle(),
 						officeHost: async (signal, basic) =>
 							(await import('./vba-host')).workbookVbaHost(this, signal, basic),
 						documentModules: () =>
@@ -343,9 +344,7 @@ export class EditorCore {
 			},
 			session: () => core.session,
 			macroShortcut: (key) =>
-				canEditNow(core) && !core.collab.wanted && !core.linkedMacros?.busy
-					? core.vba.macroShortcut(key)
-					: undefined,
+				canEditNow(core) && !core.collab.wanted ? core.vba.macroShortcut(key) : undefined,
 			buttonMacros: () =>
 				canEditNow(core) && !core.collab.wanted ? core.vba.buttonMacros() : undefined,
 			hasVbaEdits: () => core.vba.hasProjectChanges,
@@ -353,8 +352,6 @@ export class EditorCore {
 				const book = core.workbook;
 				const sheet = core.activeSheet;
 				if (!canEditNow(core) || core.collab.wanted || !commitPending(core)) return false;
-				// As a click while a macro runs: nothing starts and nothing waits.
-				if (core.linkedMacros?.busy) return true;
 				return (
 					book === core.workbook &&
 					sheet === core.activeSheet &&

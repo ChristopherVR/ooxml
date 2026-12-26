@@ -273,6 +273,11 @@ workbook cannot open further ones. All of them are released when the workbook is
 becomes read-only or shared, or when the host turns macros or linked macros off. A macro that this
 cuts off no longer keeps `Application.EnableEvents` off.
 
+One macro runs at a time, in the open workbook or a linked one. A click on another button meanwhile
+says that its macro cannot run, and Enable Content on another bar takes effect when the macro has
+ended. File > Close, saves, exports and the host's `save()` and `saveBytes()` wait for the macro, also
+while it waits for an answer to its message box.
+
 ## Add-in ribbon tabs
 
 `ribbonAddIns` adds tabs after the product's own, as an Office add-in does. The descriptor

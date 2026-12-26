@@ -85,6 +85,11 @@ export interface VbaDocumentSessionOptions {
 	readonly opened?: { readonly file: string; readonly returnFocus: () => void };
 	/** See `VbaRunnerOptions.settle`. */
 	readonly settle?: () => Promise<void> | undefined;
+	/**
+	 * Set where another project can run in the same editor: until it has ended, undefined when none
+	 * runs. One macro runs at a time, as in Office; only event handlers run within another's macro.
+	 */
+	readonly others?: () => Promise<void> | undefined;
 	readonly officeHost?: (
 		signal: AbortSignal,
 		basic?: boolean,
@@ -101,6 +106,9 @@ export class VbaDocumentSession {
 	#disposed = false;
 	#busy = false;
 	#idle: Promise<void> = Promise.resolve();
+	#runs = 0;
+	/** Hears of the end of another project's run, which changes what can start here. */
+	#awaitsOthers = false;
 	#opening = false;
 	#allowMacroSave = false;
 	#worksheetError: string | undefined;
@@ -138,7 +146,7 @@ export class VbaDocumentSession {
 					}
 					return;
 				}
-				while (this.#busy && !this.#disposed && this.#revision === revision) await this.#idle;
+				for (let wait = this.#before(revision); wait; wait = this.#before(revision)) await wait;
 				if (this.#revision === revision) await this.#execute(run);
 			},
 			onFormsMissing: () => {
@@ -345,13 +353,18 @@ export class VbaDocumentSession {
 		return this.#t(this.#blocked ? 'trustInternet' : 'enableToRun');
 	}
 
+	/** Whether code of this project may run, also as a handler within the macro of another one. */
+	get #canRun(): boolean {
+		return !!this.#runnable && this.#allowed && !this.#busy && !this.#worksheetError;
+	}
+
 	get #ability(): VbaSessionAbility {
 		const project = this.#project;
 		if (this.#basic)
 			return {
 				canEdit: false,
 				editReason: this.#t('basicReadOnly'),
-				canRun: !!this.#basic.project && this.#allowed && !this.#busy,
+				canRun: this.#canRun && !this.options.others?.(),
 				...(!this.#allowed ? { runReason: this.#enableReason } : {}),
 			};
 		const denied =
@@ -361,7 +374,7 @@ export class VbaDocumentSession {
 					? this.#t('projectUnreadable')
 					: null;
 		return {
-			canRun: !!project && this.#allowed && !this.#busy && !this.#worksheetError,
+			canRun: this.#canRun && !this.options.others?.(),
 			canEdit:
 				!denied &&
 				!this.#worksheetError &&
@@ -434,41 +447,41 @@ export class VbaDocumentSession {
 			if (host === this.#macros) this.#macros.focusName();
 			if (host === this.options.notices) this.options.opened?.returnFocus();
 		};
-		bar.addEventListener(
-			VBA_TRUST_EVENTS.enable,
-			() => {
-				const project = this.#project;
-				if (
-					(!project && !this.#basic?.project) ||
-					this.#enabled ||
-					this.#disposed ||
-					!bar.isConnected ||
-					this.#trustBars.get(host) !== bar ||
-					(host === this.#macros && !this.#macros.open)
-				)
-					return;
-				if (this.#blocked) return this.#showTrust();
-				const revision = this.#revision;
-				this.#enabled = true;
-				this.#clearTrust();
-				this.refresh();
-				restoreFocus();
-				if (!project) return;
-				const actions = openActions(this.options.product, project);
-				if (!actions.length) return;
-				void this.#execute(async () => {
-					for (const action of actions) {
-						if (this.#disposed || revision !== this.#revision) return;
-						const result =
-							action.kind === 'event'
-								? await this.#runner.fireEvent(action.module, action.event)
-								: await this.#runner.run(action.name);
-						if (!result.ok) return result;
-					}
-				});
-			},
-			{ signal },
-		);
+		const enable = (): void => {
+			const project = this.#project;
+			if (
+				(!project && !this.#basic?.project) ||
+				this.#enabled ||
+				this.#disposed ||
+				!bar.isConnected ||
+				this.#trustBars.get(host) !== bar ||
+				(host === this.#macros && !this.#macros.open)
+			)
+				return;
+			if (this.#blocked) return this.#showTrust();
+			// The file opens with its own macros, so its turn comes first. The bar stays until then.
+			const running = this.options.others?.();
+			if (running) return void running.then(enable);
+			const revision = this.#revision;
+			this.#enabled = true;
+			this.#clearTrust();
+			this.refresh();
+			restoreFocus();
+			if (!project) return;
+			const actions = openActions(this.options.product, project);
+			if (!actions.length) return;
+			void this.#execute(async () => {
+				for (const action of actions) {
+					if (this.#disposed || revision !== this.#revision) return;
+					const result =
+						action.kind === 'event'
+							? await this.#runner.fireEvent(action.module, action.event)
+							: await this.#runner.run(action.name);
+					if (!result.ok) return result;
+				}
+			});
+		};
+		bar.addEventListener(VBA_TRUST_EVENTS.enable, enable, { signal });
 		bar.addEventListener(
 			VBA_TRUST_EVENTS.dismiss,
 			() => {
@@ -750,6 +763,7 @@ export class VbaDocumentSession {
 			this.#worksheetError ||
 			this.#disposed ||
 			this.#busy ||
+			!!this.options.others?.() ||
 			this.#opening ||
 			this.options.readOnly()
 		)
@@ -786,6 +800,7 @@ export class VbaDocumentSession {
 			this.#disposed ||
 			this.#opening ||
 			this.#busy ||
+			!!this.options.others?.() ||
 			this.#worksheetError ||
 			this.options.readOnly()
 		)
@@ -805,6 +820,20 @@ export class VbaDocumentSession {
 	/** A macro of this document runs, or its handlers do. */
 	get busy(): boolean {
 		return this.#busy;
+	}
+
+	/** How many runs have started, to notice one that began and ended meanwhile. */
+	get runs(): number {
+		return this.#runs;
+	}
+
+	/**
+	 * What must end before a run of this revision may start; undefined when it is its turn. Await it in
+	 * a loop and start at once after: whatever waits too may otherwise start in between.
+	 */
+	#before(revision: number): Promise<void> | undefined {
+		if (this.#disposed || revision !== this.#revision) return undefined;
+		return this.#busy ? this.#idle : this.options.others?.();
 	}
 
 	/** Until no macro and no handler of this document runs; undefined when none does. */
@@ -849,7 +878,7 @@ export class VbaDocumentSession {
 
 	#drainFieldMacros(): void {
 		if (!this.#fieldMacros.length || this.#busy) return;
-		if (!this.#ability.canRun || this.#disposed || this.options.readOnly()) {
+		if (!this.#canRun || this.#disposed || this.options.readOnly()) {
 			this.#fieldMacros = [];
 			return;
 		}
@@ -880,7 +909,7 @@ export class VbaDocumentSession {
 		const project = this.#project;
 		if (!project || !this.workbookEventsEnabled) return true;
 		const revision = this.#revision;
-		while (this.#busy && !this.#disposed && revision === this.#revision) await this.#idle;
+		for (let wait = this.#before(revision); wait; wait = this.#before(revision)) await wait;
 		if (!this.workbookEventsEnabled || revision !== this.#revision || !this.#ability.canRun)
 			return false;
 		const name = 'workbook_' + action.kind.toLowerCase();
@@ -922,7 +951,7 @@ export class VbaDocumentSession {
 
 	#drainSheetActions(): void {
 		if (!this.#sheetActions.length || this.#busy) return;
-		if (!this.#ability.canRun || this.#disposed || this.options.readOnly()) {
+		if (!this.#canRun || this.#disposed || this.options.readOnly()) {
 			this.#sheetActions = [];
 			return;
 		}
@@ -933,15 +962,17 @@ export class VbaDocumentSession {
 				const result = await this.#runner.worksheetEvent(this.#sheetActions.shift()!);
 				if (result && !result.ok) return result;
 			}
-		});
+		}, true);
 	}
 
-	async #execute(work: () => Promise<VbaRunResult | undefined>): Promise<void> {
+	/** Every run starts here. `within` is for handlers, which another project's macro waits for. */
+	async #execute(work: () => Promise<VbaRunResult | undefined>, within = false): Promise<void> {
 		this.#withdraw();
 		const project = this.#runnable;
-		if (!project || !this.#ability.canRun || this.#disposed) return;
+		if (!project || !(within ? this.#canRun : this.#ability.canRun) || this.#disposed) return;
 		const revision = this.#revision;
 		this.#busy = true;
+		this.#runs++;
 		let finish!: () => void;
 		this.#idle = new Promise<void>((resolve) => {
 			finish = resolve;
@@ -1006,6 +1037,14 @@ export class VbaDocumentSession {
 
 	refresh(): void {
 		const ability = this.#ability;
+		const others = this.#macros || this.#editor ? this.options.others?.() : undefined;
+		if (others && !this.#awaitsOthers) {
+			this.#awaitsOthers = true;
+			void others.then(() => {
+				this.#awaitsOthers = false;
+				if (!this.#disposed) this.refresh();
+			});
+		}
 		const fileName = this.options.fileName();
 		if (this.#macros) {
 			this.#macros.locale = this.options.locale();

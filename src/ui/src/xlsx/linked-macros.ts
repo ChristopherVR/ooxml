@@ -9,6 +9,7 @@ import { askLinkedWorkbook } from './dialogs/linked-macro';
 import { packagePassword } from './dialogs/package-password';
 import type { EditorCore } from './editor-core';
 import { linkedMacrosAllowed } from './linked-macro-run';
+import { macrosIdle } from './macro-turns';
 import { workbookVbaHost } from './vba-host';
 import { linkedWorkbook } from './vba-linked';
 import { workbookVbaSource } from './vba-source';
@@ -41,15 +42,30 @@ export class LinkedMacros {
 
 	/** A macro of a linked workbook runs. */
 	get busy(): boolean {
-		return [...this.#books.values()].some(({ session }) => session.busy);
+		return !!this.whenIdle();
+	}
+
+	/** Until the macro of a linked workbook has ended; undefined when none runs. */
+	whenIdle(): Promise<void> | undefined {
+		for (const { session } of this.#books.values()) {
+			const running = session.whenIdle();
+			if (running) return running;
+		}
+		return undefined;
+	}
+
+	/** How many runs have started in the workbooks that are open. */
+	get runs(): number {
+		return [...this.#books.values()].reduce((sum, { session }) => sum + session.runs, 0);
 	}
 
 	/** The user clicked an object with this macro. */
 	async run(macro: LinkedMacro): Promise<void> {
 		const { core } = this;
 		const { ctx } = core;
-		// As Excel, which takes no click while a macro runs.
-		if (this.#disposed || this.#asking || this.busy || core.vba.busy) return;
+		if (this.#disposed || this.#asking) return;
+		// One macro at a time, as a button of the workbook's own.
+		if (macrosIdle(core)) return this.#unavailable(macro);
 		const workbook = core.workbook;
 		if (!workbook) return;
 		for (const [target, book] of this.#books)
@@ -135,7 +151,9 @@ export class LinkedMacros {
 					throw error;
 				if (error.code === 'incorrect-password')
 					core.ctx.toast(core.ctx.t(error.message), 'warning');
-				password = await packagePassword(core.ctx);
+				password = await packagePassword(core.ctx, false, ({ close }) => {
+					this.#dismiss = close;
+				});
 				if (password === undefined || !current()) return undefined;
 			}
 		}
@@ -177,6 +195,7 @@ export class LinkedMacros {
 			officeHost: (signal) => workbookVbaHost(core, signal, false, linked),
 			// The open workbook's own handlers, if its macros are enabled, end before the next line.
 			settle: () => core.vba.whenIdle(),
+			others: () => macrosIdle(core),
 			onChange: () => undefined,
 			onNotice: (message) => core.ctx.toast(message, 'warning'),
 		});
