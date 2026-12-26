@@ -4509,6 +4509,20 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Editing and slide show
 
+- [x] **P2** Rehearse with Coach (Slide Show tab, all five bindings): a start dialog, tips during
+      the show and in Presenter View, and a report. Pauses, pitch and loudness are measured from the
+      sound on the device, which is never recorded. Filler words, repeats, wording, reading from the
+      slides and the exact pace need recognised words: on the device where the browser offers it, by
+      a host's service the person ticks, or online only when the host allows it and the person ticks
+      it for that rehearsal. The report says what it could not measure. The microphone rests while
+      the tab is hidden and is released before the question about ink, when it is unplugged and when
+      the viewer goes away (`e2e/pptx/rehearse-with-coach.spec.ts`, `src/core/speech/coach.test.ts`,
+      `coach-controller.test.ts`).
+- [x] **P2** Presenter View shows the end of the show in Angular and on React's phone console, and
+      Svelte's console closes with the show. The question about ink is visible after a full-screen
+      show in React and Vue, and Angular's Presenter View is readable in light themes
+      (`e2e/pptx/presenter-view-controls.spec.ts`, `PresentationMode.keep-ink.test.ts`,
+      `mobile-presenter-view.component.test.ts`).
 - [x] **P2** Designer: Design > Design Ideas opens a pane in all five bindings with up to 18 ideas
       made on the device from the deck's theme, for slides with a title and a list, one to four
       pictures, a table or a chart (lists also as SmartArt). A pick is one undo step and is replaced

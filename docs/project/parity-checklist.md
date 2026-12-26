@@ -1934,8 +1934,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       and White choices share the one attribute, so this needs measured PowerPoint exports first
       (checked 2026-12-22). Also, the pane thumbnails following the mode is not documented by Microsoft.
 
-- [ ] **P2** Rehearse with Coach is disabled in the ribbon. Its engine exists; the pane and the
-      report are missing.
+- [ ] **P3** Rehearse with Coach: no feedback on pronunciation or body language; the report cannot
+      be saved; without speech recognition the pace is an estimate, for English only; the word lists
+      cover English, German, French and Spanish; music or background speech can pass for the
+      speaker; slides that Keep Slides Updated adds are not compared with what is said; phones have
+      no command for it. It was tried with generated sound, not with a real microphone or a
+      browser's own language pack.
+- [ ] **P3** Slide show: Svelte starts no show where full screen is refused; React's building blocks
+      do not ask about ink when a show ends; the ink question does not take the focus in Svelte, and
+      Tab leaves it in Vanilla.
 - [ ] **P3** Designer: no icons, stock pictures or layout switching; no ideas for several selected
       slides, for slides with drawn shapes or while someone else is on the slide; it does not open
       by itself. A list turned into SmartArt loses its per-paragraph animation, and diagram parts of
