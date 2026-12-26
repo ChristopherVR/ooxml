@@ -58,6 +58,7 @@ export function attachEditorInteractions(core: EditorCore, frame: HTMLElement): 
 		run: (action) => routeRibbonAction(core, action),
 		warn: (message) => emit(element, 'document-warning', message),
 		customization: () => core.viewOptions.customization,
+		finding: (view) => core.inlineProofing.session?.menu(view),
 	});
 	shell.contextMenu = menu;
 	attachCopyGate(core);
@@ -187,10 +188,22 @@ export function attachEditorInteractions(core: EditorCore, frame: HTMLElement): 
 		contextMenu: () => {
 			if (currentRegion() === 'document') menu.openAtCaret();
 		},
+		nextError: () => {
+			const view = core.targetView();
+			const { session, on } = core.inlineProofing;
+			if (!on || !session || !view) return false;
+			if (currentRegion() === 'document' && session.next(view)) menu.openAtCaret();
+			return true;
+		},
 		help: () => {
 			menu.close(false);
+			const { shortcuts } = core.viewOptions.customization;
 			help.open(
-				shortcutRows(registry, mac(), core.viewOptions.customization.shortcuts),
+				shortcutRows(
+					registry,
+					mac(),
+					core.inlineProofing.on ? shortcuts : new Set([...shortcuts, 'next-error']),
+				),
 				core.locale,
 			);
 		},

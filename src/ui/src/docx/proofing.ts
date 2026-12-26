@@ -187,10 +187,16 @@ function sourceOf(view: EditorView, word: boolean): ProofingSource {
 
 /** Runs a proofing command; nothing happens without the service it needs. */
 export function runProofing(core: EditorCore, command: WordProofingCommand): void {
+	const marks = core.inlineProofing.session;
 	const context: ProofingDialogContext = {
 		providers: core.viewOptions.customization.proofing,
 		locale: core.locale,
 		host: core.element,
+		...(marks && {
+			ignoredWords: marks.checker.ignoredWords,
+			closed: () => marks.sync(),
+			dictionaryClosed: () => marks.checker.refresh(),
+		}),
 	};
 	if (command === 'dictionary') return openCustomDictionary(context);
 	const view = core.targetView();

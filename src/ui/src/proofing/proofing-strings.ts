@@ -14,6 +14,23 @@ const STRINGS = {
 		'スペル チェック',
 		'맞춤법 검사',
 	],
+	Grammar: ['Grammaire', 'Grammatik', 'Gramática', '语法', '文章校正', '문법'],
+	'(No suggestions)': [
+		'(Aucune suggestion)',
+		'(Keine Vorschläge)',
+		'(Sin sugerencias)',
+		'(无建议)',
+		'(候補なし)',
+		'(제안 없음)',
+	],
+	'No more errors are marked.': [
+		'Aucune autre erreur n’est signalée.',
+		'Es sind keine weiteren Fehler markiert.',
+		'No hay más errores marcados.',
+		'没有其他标记的错误。',
+		'ほかにマークされた誤りはありません。',
+		'표시된 오류가 더 이상 없습니다.',
+	],
 	Thesaurus: [
 		'Dictionnaire des synonymes',
 		'Thesaurus',

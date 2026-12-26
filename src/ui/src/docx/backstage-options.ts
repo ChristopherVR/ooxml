@@ -7,7 +7,7 @@ import {
 	userInterfaceSection,
 } from '../controls-chrome';
 import type { OfficeOptionCategory, OfficeOptionValues, OptionsContext } from '../controls';
-import { customDictionaryAction, proofingCategory } from '../dialog/options-proofing';
+import { customDictionaryAction, proofingCategory, spellingInfo } from '../dialog/options-proofing';
 import {
 	WORD_PROOFING_DEFAULTS,
 	isWordProofingKey,
@@ -181,7 +181,10 @@ function wordCategories(
 			proofingCategory(
 				context,
 				WORD_PROOFING_DEFAULTS,
-				{ key: 'spellCheck', info: "Uses your browser's spell checker while you edit." },
+				{
+					key: 'spellCheck',
+					info: spellingInfo(current.locale, handlers.customization().proofing),
+				},
 				customDictionaryAction(
 					current.locale,
 					handlers.customization().proofing.spelling,

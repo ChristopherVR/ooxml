@@ -17,6 +17,7 @@ import { translate, type EditorLocale } from './localization';
 import type { RibbonAction } from './ribbon-action';
 import type { NoteKind } from './note-commands';
 import { withHostMenuItems } from '../embedding/host-menu';
+import type { FindingMenu } from '../proofing/finding-menu';
 import { withoutHiddenEntries } from 'ooxml-core/embedding';
 import type { ResolvedWordCustomization, WordMenuContext } from './customization';
 
@@ -58,6 +59,8 @@ export interface ContextMenuHost {
 	warn(message: string): void;
 	/** The host customisation: entries capabilities remove and host commands to add. */
 	customization(): ResolvedWordCustomization;
+	/** What the host's proofing services found where the selection is. */
+	finding?(view: EditorView): FindingMenu | undefined;
 }
 
 export interface ContextMenu {
@@ -153,8 +156,12 @@ export function createContextMenu(host: ContextMenuHost): ContextMenu {
 			computeMenuItems(menuStateFromView(view, host.readOnly(), host.activeNote?.())),
 			resolved.menuItems,
 		);
+		const finding = host.finding?.(view);
+		const own = rows(items, locale);
+		// A finding's suggestions come first, as in Word.
+		if (finding && own[0]) own[0] = { ...own[0], separatorBefore: true };
 		const extra = withHostMenuItems(
-			rows(items, locale),
+			[...(finding?.items ?? []), ...own],
 			resolved.menuCommands,
 			menuContext(view, host.readOnly()),
 		);
@@ -164,7 +171,7 @@ export function createContextMenu(host: ContextMenuHost): ContextMenu {
 		const state: OfficeMenuState = {
 			x,
 			y,
-			label: translate(locale, 'menu.context'),
+			label: finding?.label ?? translate(locale, 'menu.context'),
 			items: extra.items,
 		};
 		element.state = state;
@@ -173,6 +180,11 @@ export function createContextMenu(host: ContextMenuHost): ContextMenu {
 			if (id.startsWith('host:')) {
 				close();
 				extra.run(id);
+				return;
+			}
+			if (finding?.items.some((item) => item.id === id)) {
+				close();
+				finding.run(id);
 				return;
 			}
 			const item = items.find((candidate) => candidate.id === id);

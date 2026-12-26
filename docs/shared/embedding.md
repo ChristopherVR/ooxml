@@ -490,6 +490,51 @@ no automatic mode, because a message goes to other people in the user's name.
 
 For a headless backend with no editor on screen, use the tools on bytes directly (`docs/shared/mcp.md`).
 
+## Marking spelling and grammar as people type
+
+No product ships a dictionary or a grammar checker. `customization.proofing` connects services you
+run or choose, and by default they get text only when the user starts a command. Set `asYouType` to
+have the text marked while it is written, as Office does:
+
+```ts
+import type { ProofingProviders } from 'ooxml-core/embedding';
+
+const proofing: ProofingProviders = {
+	language: 'en-US', // for text that names no language of its own
+	asYouType: true,
+	spelling: {
+		// Only the words the service does not know, each with its suggestions.
+		check: (words, { language, signal } = {}) => askSpelling(words, language, signal),
+		addWord: (word, language) => addToDictionary(word, language),
+	},
+	grammar: {
+		// One list of findings for each passage: { start, end, kind, message?, rule?, suggestions? }.
+		check: (passages, { signal } = {}) => askGrammar(passages, signal),
+	},
+};
+```
+
+Either service is enough. `spelling` gets words, each once for each language; `grammar` gets whole
+paragraphs, or the part of one in one language, and may report spelling too. `start` and `end` count
+UTF-16 units of the passage's `text`, where U+FFFC stands for whatever is not checked.
+
+- **It is off unless you set it.** A host that already passes a provider gave it for commands. Text
+  that leaves while somebody types is a different promise, so it needs your choice, and the user can
+  still turn it off (Options > Proofing > Check spelling as you type).
+- Requests are small, one at a time for each service, start after a pause in typing and stop when the
+  document closes. Honour `signal`. A rejected or late answer (30 seconds) is a failure: the service
+  is asked again after 5 seconds, then less and less often.
+- Read-only and protected documents are not checked. See [PRIVACY.md](https://github.com/ChristopherVR/ooxml/blob/main/PRIVACY.md#proofing-providers-and-excels-host-links).
+
+| Product | Marks the text while it is typed                                       |
+| ------- | ---------------------------------------------------------------------- |
+| Word    | Yes: the main text, and headers, footers and notes while they are open |
+| Excel   | No, as in Excel. Review > Spelling asks the service                    |
+| Visio   | Not yet: its text box is marked by the browser's own checker           |
+
+The [Word demo](https://christophervr.github.io/ooxml/docx/demo/?sample=1&proofing=1) opens with a
+sample service that runs in the page.
+
 ## Framework handles
 
 Every framework adapter exposes the same imperative handle as its product's contract, built by the

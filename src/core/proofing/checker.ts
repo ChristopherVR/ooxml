@@ -65,7 +65,10 @@ export interface ProofingChecker {
 	readonly ignoredWords: Set<string>;
 	/** The dictionary or the ignored words changed elsewhere: asks again. */
 	refresh(): void;
-	/** The document closed: ends every request. */
+	/**
+	 * The document closed, or the user turned the check off: ends the requests that are out. The next
+	 * `update()` goes on with what is known.
+	 */
 	stop(): void;
 }
 

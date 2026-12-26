@@ -224,6 +224,7 @@ export const jaApp: AppStrings = {
 	'shortcut.escape': '開いているウィンドウ、ダイアログ ボックス、メニューを閉じて文書に戻る',
 	'shortcut.help': 'ショートカット キーを表示',
 	'shortcut.contextMenu': 'コンテキスト メニューを開く',
+	'shortcut.nextError': '次のスペル ミスまたは文法の誤りに移動',
 	'shortcut.lineBreak': '改行を挿入',
 	'shortcut.dialogTitle': 'キーボード ショートカット',
 	'shortcut.dialogNote':

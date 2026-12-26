@@ -138,7 +138,7 @@ it('waits longer after each failure and goes on when the service is back', async
 	expect(texts()).toEqual([['boxx']]);
 });
 
-it('ends the request that is out and asks nothing more once stopped', async () => {
+it('ends the request that is out once stopped, and goes on with the next update', async () => {
 	let signal: AbortSignal | undefined;
 	const spelling = {
 		check: vi.fn((_words: readonly string[], options?: { signal?: AbortSignal }) => {
@@ -150,9 +150,12 @@ it('ends the request that is out and asks nothing more once stopped', async () =
 	await vi.advanceTimersByTimeAsync(700);
 	checker.stop();
 	expect(signal?.aborted).toBe(true);
-	checker.update();
 	await vi.advanceTimersByTimeAsync(60_000);
 	expect(spelling.check).toHaveBeenCalledTimes(1);
+	// Ending it was no failure of the service, so there is no longer wait.
+	checker.update();
+	await vi.advanceTimersByTimeAsync(700);
+	expect(spelling.check).toHaveBeenCalledTimes(2);
 });
 
 /** Marks `go` after `He`, wherever it stands. */

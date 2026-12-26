@@ -216,6 +216,7 @@ export const zhCNApp: AppStrings = {
 	'shortcut.escape': '关闭已打开的窗格、对话框或菜单并返回文档',
 	'shortcut.help': '显示键盘快捷键',
 	'shortcut.contextMenu': '打开上下文菜单',
+	'shortcut.nextError': '转到下一个拼写或语法错误',
 	'shortcut.lineBreak': '插入换行符',
 	'shortcut.dialogTitle': '键盘快捷键',
 	'shortcut.dialogNote': '快捷键遵循常见文字处理软件的约定。本编辑器不声称与 Word 的行为完全相同。',

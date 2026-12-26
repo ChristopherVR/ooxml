@@ -215,6 +215,7 @@ export const enApp = {
 	'shortcut.escape': 'Close the open panel, dialog or menu and return to the document',
 	'shortcut.help': 'Show keyboard shortcuts',
 	'shortcut.contextMenu': 'Open the context menu',
+	'shortcut.nextError': 'Go to the next spelling or grammar error',
 	'shortcut.lineBreak': 'Insert a line break',
 	'shortcut.dialogTitle': 'Keyboard shortcuts',
 	'shortcut.dialogNote':

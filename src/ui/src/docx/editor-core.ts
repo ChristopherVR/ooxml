@@ -80,6 +80,7 @@ import { docxCollaborationStack } from './collaboration-loader';
 import { newPicturePartName } from './picture-commands';
 import { stageWatermarkPicture, watermarkPictureSize } from './watermark-picture';
 import { applyViewOptions, ViewOptions } from './view-options';
+import { InlineProofing } from './inline-proofing';
 import { ReadAloudSession } from './read-aloud-session';
 import { DocxWebfonts, replacesTextOnly } from './docx-webfonts';
 import { currentSectionIndex } from './section-commands';
@@ -313,6 +314,8 @@ export class EditorCore {
 	readonly parts: PartsController;
 	readonly pages: PageController;
 	readonly viewOptions = new ViewOptions();
+	/** The marks of the host's proofing services in the text being edited. */
+	readonly inlineProofing = new InlineProofing(this);
 	/** This editor's Read Aloud playback; the browser's one voice is shared with other editors. */
 	readonly readAloud = new ReadAloudSession(this);
 	/** The `googleFonts` option and this editor's webfont `<link>`. */
@@ -537,7 +540,7 @@ export class EditorCore {
 			revisionIds: () => this.collab.ids,
 			images: () => this.imageMedia,
 			signatureLines: signatureLineViews(this),
-			plugins: () => this.inserts.plugins(),
+			plugins: () => [...this.inserts.plugins(), this.inlineProofing.plugin('story')],
 			sectionIndex: () => (this.view ? currentSectionIndex(this.view, this.model) : 0),
 			refreshControls: () => this.refreshControls(),
 			keepOpenWithin: () => [

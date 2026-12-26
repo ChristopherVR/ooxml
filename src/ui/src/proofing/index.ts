@@ -23,6 +23,10 @@ export interface ProofingDialogContext {
 	readonly host: MessageDialogHost;
 	/** Runs once the dialog is gone. */
 	readonly closed?: (() => void) | undefined;
+	/** The words Ignore All passes over, where the text is also marked while it is typed. */
+	readonly ignoredWords?: Set<string> | undefined;
+	/** Runs once Custom Dictionary, which may have changed the dictionary, is gone. */
+	readonly dictionaryClosed?: (() => void) | undefined;
 }
 
 function show(context: ProofingDialogContext, page: ProofingPage): void {
@@ -55,10 +59,18 @@ export function openSpelling(context: ProofingDialogContext, document: SpellingD
 	const dictionary = provider.userWords
 		? () => openCustomDictionary({ ...context, closed: undefined })
 		: undefined;
-	show(context, new SpellingPage(provider, languageOf(context), document, dictionary));
+	show(
+		context,
+		new SpellingPage(provider, languageOf(context), document, dictionary, context.ignoredWords),
+	);
 }
 
 export function openCustomDictionary(context: ProofingDialogContext): void {
 	const provider = context.providers.spelling;
-	if (provider?.userWords) show(context, new DictionaryPage(provider, languageOf(context)));
+	if (!provider?.userWords) return;
+	const closed = () => {
+		context.closed?.();
+		context.dictionaryClosed?.();
+	};
+	show({ ...context, closed }, new DictionaryPage(provider, languageOf(context)));
 }

@@ -1,0 +1,66 @@
+/* What a host's proofing service found (inline-proofing.ts): spelling wavy, grammar with a double
+   line, so that the two differ by more than their colour. Only on the screen. */
+.dve-frame {
+	--dve-spelling-mark: #d13438;
+	--dve-grammar-mark: #2f6fd0;
+}
+.dve-spelling-mark,
+.dve-grammar-mark {
+	text-decoration: underline wavy var(--dve-spelling-mark) 1px;
+	text-decoration-skip-ink: none;
+	text-underline-offset: 2px;
+}
+.dve-grammar-mark {
+	text-decoration-style: double;
+	text-decoration-color: var(--dve-grammar-mark);
+}
+/* The same over the pages of Print Layout, where the text drawn is not the text edited. */
+.dve-print-spelling-mark,
+.dve-print-grammar-mark {
+	position: absolute;
+	box-sizing: border-box;
+	pointer-events: none;
+}
+.dve-print-spelling-mark {
+	background:
+		linear-gradient(45deg, transparent 65%, var(--dve-spelling-mark) 80%, transparent 90%),
+		linear-gradient(135deg, transparent 5%, var(--dve-spelling-mark) 15%, transparent 25%),
+		linear-gradient(135deg, transparent 45%, var(--dve-spelling-mark) 55%, transparent 65%),
+		linear-gradient(45deg, transparent 25%, var(--dve-spelling-mark) 35%, transparent 50%);
+	background-repeat: repeat-x;
+	background-position: bottom left;
+	background-size: 6px 3px;
+}
+.dve-print-grammar-mark {
+	border-bottom: 3px double var(--dve-grammar-mark);
+}
+/* Forced colours take the gradients and both colours away: dots and two lines remain. */
+@media (forced-colors: active) {
+	.dve-spelling-mark {
+		text-decoration: underline dotted LinkText 2px;
+	}
+	.dve-grammar-mark {
+		text-decoration-color: LinkText;
+	}
+	.dve-print-spelling-mark {
+		background: none;
+		border-bottom: 2px dotted LinkText;
+	}
+	.dve-print-grammar-mark {
+		border-bottom-color: LinkText;
+	}
+}
+@media print {
+	.dve-spelling-mark,
+	.dve-grammar-mark {
+		text-decoration: none;
+	}
+}
+.dve-proofing-status {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}

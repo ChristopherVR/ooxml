@@ -2,16 +2,21 @@ import type { ProofingProviders } from 'ooxml-core/embedding';
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { findLocalizedControl, translate, type EditorLocale } from './localization';
-import type { WordProofingOptions } from './proofing-options';
+import type { EditorCore } from './editor-core';
 
 /**
  * The editing surface's `spellcheck` attribute: the browser marks spelling unless the user turned
- * that off or the document hides its spelling errors (`w:hideSpellingErrors`).
+ * that off, the document hides its spelling errors (`w:hideSpellingErrors`) or the services of the
+ * host mark the text instead.
  */
 export const spellingAttributes =
-	(proofing: WordProofingOptions) =>
+	(core: Pick<EditorCore, 'viewOptions' | 'inlineProofing'>) =>
 	(state: EditorState): Record<string, string> => ({
-		spellcheck: String(proofing.spellCheck && !state.doc.attrs.hideSpellingErrors),
+		spellcheck: String(
+			core.viewOptions.proofing.spellCheck &&
+				!state.doc.attrs.hideSpellingErrors &&
+				!core.inlineProofing.on,
+		),
 	});
 
 /**

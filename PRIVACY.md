@@ -48,6 +48,7 @@ network request must update this file in the same commit.
 | Word, Excel, Visio: Share                          | The server the user or host names; else other tabs of this browser only                                                                                            | Only when the user or host starts a session                                           | Do not share, Stop sharing, or set `collaboration` to `null`                                                                           |
 | Word: Online Video search                          | The host's `onlineVideoSearch` provider (YouTube's API with the optional adapter); result thumbnails from the addresses it returns                                 | No (host must provide one)                                                            | Leave `onlineVideoSearch` unset                                                                                                        |
 | Word, Excel: @mention people search                | The host's `customization.people` provider: the text typed after the `@`                                                                                           | No (host must provide one)                                                            | Leave `customization.people` unset                                                                                                     |
+| Word: spelling and grammar while typing            | The host's `customization.proofing` services: the words and paragraphs of the document                                                                             | No (host must provide one and set `asYouType`)                                        | Leave `asYouType` unset, or turn off "Check spelling as you type" (Options > Proofing)                                                 |
 | Word: INCLUDETEXT and INCLUDEPICTURE fields        | Nothing by the editor. Update Field, the Field dialog and "Update fields before printing" give the file name to the host's `fieldFileSource`, which decides        | No (host must provide it, and is then asked for each file)                            | Leave `fieldFileSource` unset                                                                                                          |
 | Host-supplied document URLs                        | The URL the host passes                                                                                                                                            | Only when the host passes one                                                         | Pass bytes instead                                                                                                                     |
 | Host font files (`fonts`, every product)           | Only the `src` URL of a `{ family, src }` entry the host names                                                                                                     | Only when the host passes a URL entry                                                 | Pass bytes or a `FontFace` instead                                                                                                     |
@@ -67,6 +68,20 @@ document, sheet or presentation (Spelling), the looked-up word (Thesaurus) or th
 cell text (Translate); the provider the host chose decides where they go. Words added to or taken
 from Custom Dictionary go to the same spelling provider, which keeps the list: the editors store
 none. Leaving `proofing` unset turns all of this off.
+
+**While you type.** A host can set `proofing.asYouType: true` to have the text checked without a
+command, as Office does. This is off by default, also for hosts that already pass a provider: they
+gave it for commands only. With it, Word sends the text of the open document to the host's
+`spelling` provider (its words) and `grammar` provider (its paragraphs), the paragraphs on screen
+first and the rest after them, in small batches after each pause in typing, with the language of the
+text. The open header, footer or note is part of it. Left out are text marked "Do not check spelling
+or grammar", tracked deletions, hidden text and whatever the document hides (Hide spelling errors,
+Hide grammar errors). Nothing is sent while the editor is read-only, while the document is protected
+(other than for tracked changes), or once the reader turns off File > Options > Proofing > "Check
+spelling as you type", which says where the text goes. Answers and the words passed over with Ignore
+All stay in memory until the document closes. The browser's own checker is off meanwhile. If the
+provider fails, it is asked again after 5 seconds, then less and less often, and the document stays
+unmarked.
 
 In Excel, the Help tab buttons (`customization.help`) and File > Account (`customization.account`) open a
 host-given `https:` or `mailto:` link, or run a host callback, only when the user clicks; the
@@ -924,7 +939,8 @@ Nothing below is sent anywhere by this code. Clearing the site's data removes it
 - **Proofing:** AutoCorrect runs locally. Word and Excel keep these settings in the editor for
   the session. Visio remembers spelling and AutoCorrect choices in `ooxml-visio-options` as
   booleans. Browser spell checking follows the browser's own settings and can be switched off
-  under File > Options > Proofing.
+  under File > Options > Proofing. The same switch stops the checks of a host's proofing services
+  while you type.
 - **Word, Excel and Visio AutoRecover:** off by default. File > Options > Save turns on recovery
   copies and sets the interval. Word and Excel remember the choice and interval in localStorage
   (`ooxml.docx.recoveryOptions` and `ooxml.xlsx.recoveryOptions`). Visio uses `ooxml-visio-options`.

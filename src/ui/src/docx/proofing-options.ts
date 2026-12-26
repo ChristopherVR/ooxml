@@ -16,7 +16,7 @@ export const WORD_PROOFING_DEFAULTS: Readonly<WordProofingOptions> = {
 export interface DocumentProofingOptions {
 	/** `w:hideSpellingErrors`. */
 	hideSpellingErrors?: boolean;
-	/** `w:hideGrammaticalErrors`; nothing here checks grammar, so it only reaches the saved file. */
+	/** `w:hideGrammaticalErrors`; only a grammar service of the host marks any. */
 	hideGrammaticalErrors?: boolean;
 }
 

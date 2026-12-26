@@ -175,8 +175,7 @@ function createChrome(core: EditorCore, api: ShellApi): EditorChrome {
 			if (key === 'allowFontDownloads') setFontDownloads(core, value === 'true');
 			else if (isWordProofingKey(key)) {
 				core.viewOptions.proofing[key] = value === 'true';
-				if (key === 'spellCheck')
-					core.view?.setProps({ attributes: spellingAttributes(core.viewOptions.proofing) });
+				if (key === 'spellCheck') core.view?.setProps({ attributes: spellingAttributes(core) });
 			} else if (isDocumentProofingKey(key)) {
 				const { view } = core;
 				if (view && core.canEditBody() && view.state.doc.attrs[key] !== (value === 'true'))
@@ -477,12 +476,12 @@ function attachPrintEditing(core: EditorCore): void {
 }
 
 /**
- * What Print Layout shades, painted in this order: editable content controls, fields, then the
- * host's decorations over them.
+ * What Print Layout shades, painted in this order: editable content controls, fields, the host's
+ * decorations over them, and what its proofing services found.
  */
 function shadedRanges(core: EditorCore) {
 	const editable = editableControlShading(core);
 	const fields = fieldShading(core);
 	const decorations = decorationShading(core);
-	return () => [...editable(), ...fields(), ...decorations()];
+	return () => [...editable(), ...fields(), ...decorations(), ...core.inlineProofing.ranges()];
 }

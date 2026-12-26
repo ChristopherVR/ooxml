@@ -68,7 +68,11 @@ export function renderDocument(core: EditorCore): void {
 					visible: () => ['draft', 'web'].includes(core.pages.viewMode) && core.canEditBody(),
 					add: () => core.inserts.handle({ type: 'repeatingItem', key: 'after' }),
 				},
-				extraPlugins: [importedContentPlugin(core), ...core.inserts.plugins()],
+				extraPlugins: [
+					importedContentPlugin(core),
+					...core.inserts.plugins(),
+					core.inlineProofing.plugin(),
+				],
 				yjs: Boolean(yjs),
 				revisionIds: core.collab.ids,
 				...(yjs &&
@@ -130,7 +134,7 @@ export function renderDocument(core: EditorCore): void {
 	ensureShadowSelection();
 	core.view = new EditorView(paper, {
 		state,
-		attributes: spellingAttributes(core.viewOptions.proofing),
+		attributes: spellingAttributes(core),
 		editable: () => core.canEditBody(),
 		handleScrollToSelection: () => core.pages.viewMode === 'print',
 		dispatchTransaction(transaction) {

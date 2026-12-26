@@ -30,6 +30,7 @@ function actions() {
 		moveRegion: vi.fn(),
 		focusRibbon: vi.fn(),
 		contextMenu: vi.fn(),
+		nextError: vi.fn(() => true),
 		escape: vi.fn(() => true),
 		help: vi.fn(),
 	} satisfies ShortcutActions;

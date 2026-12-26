@@ -1,5 +1,6 @@
 import { createAddInPreferencesStore, setOfficeAddInPreferences } from 'ooxml-ui/suite';
 import { demoAddInPreferences } from '../../add-in-preferences';
+import { SAMPLE_MISTAKES, sampleProofing, wantsSampleProofing } from '../../sample-proofing';
 import { initTheme } from './theme';
 import './style.css';
 import { createDocument } from 'docx-core';
@@ -8,6 +9,18 @@ import { normalizeEditorLocale, type DocxEditorElement } from 'docx-web-componen
 import type { EditorHandle } from '../../../viewers/docx/packages/bindings/src/index';
 import { mountFramework } from './framework';
 import { createSampleDocument } from './sample-document';
+
+/** The sample document; with `?proofing=1` it has mistakes for the sample service to find. */
+function sampleDocument(): ReturnType<typeof createDocument> {
+	const sample = createSampleDocument();
+	if (wantsSampleProofing())
+		sample.blocks.splice(2, 0, {
+			type: 'paragraph',
+			id: 'mistakes',
+			runs: [{ text: SAMPLE_MISTAKES }],
+		});
+	return sample;
+}
 
 const get = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 initTheme();
@@ -68,6 +81,7 @@ async function showEditor(): Promise<EditorHandle> {
 			},
 		});
 		editor.element.addEventListener('file-command', onShare);
+		if (wantsSampleProofing()) editor.element.customization = { proofing: sampleProofing() };
 		return editor;
 	} finally {
 		setLoading(false);
@@ -165,7 +179,7 @@ if (location.pathname.startsWith('/ooxml/'))
 	document.getElementById('more-samples')?.setAttribute('href', '/ooxml/samples/');
 get('sample').addEventListener('click', (event) => {
 	event.stopPropagation();
-	void openModel(createSampleDocument(), 'Sample document.docx');
+	void openModel(sampleDocument(), 'Sample document.docx');
 });
 // `?sample=1` opens the sample document immediately (used by the docs site's embedded demo).
 // `?room=<session>` joins a shared session of this browser: the window that also asks for the sample
@@ -177,7 +191,7 @@ if (room && /^[A-Za-z0-9_-]{1,64}$/.test(room)) {
 	sessionRoom = room;
 	const host = query.get('sample') === '1';
 	void (async () => {
-		if (host) await openModel(createSampleDocument(), 'Sample document.docx');
+		if (host) await openModel(sampleDocument(), 'Sample document.docx');
 		else await showEditor();
 		const { runSession } = await import('./session');
 		runSession((await showEditor()).element, {
@@ -190,7 +204,7 @@ if (room && /^[A-Za-z0-9_-]{1,64}$/.test(room)) {
 		});
 	})();
 } else if (query.get('sample') === '1') {
-	void openModel(createSampleDocument(), 'Sample document.docx');
+	void openModel(sampleDocument(), 'Sample document.docx');
 } else {
 	setLoading(false);
 }

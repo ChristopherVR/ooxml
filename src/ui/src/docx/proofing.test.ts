@@ -25,6 +25,7 @@ function editor(blocks: ProseMirrorNode[], proofing: ProofingProviders) {
 	});
 	const core = {
 		viewOptions: { customization: { proofing } },
+		inlineProofing: {},
 		locale: 'en',
 		element: document.body,
 		targetView: () => view,
@@ -160,7 +161,14 @@ it('disables Thesaurus and Translate with a reason until the host supplies a ser
 it('stops marking spelling when the document hides its spelling errors', () => {
 	const state = (hideSpellingErrors: boolean) =>
 		EditorState.create({ doc: schema.node('doc', { hideSpellingErrors }, [paragraph()]), schema });
-	const attributes = spellingAttributes({ ...WORD_PROOFING_DEFAULTS });
+	const core = {
+		viewOptions: { proofing: { ...WORD_PROOFING_DEFAULTS } },
+		inlineProofing: { on: false },
+	};
+	const attributes = spellingAttributes(core as unknown as EditorCore);
 	expect(attributes(state(false))).toEqual({ spellcheck: 'true' });
 	expect(attributes(state(true))).toEqual({ spellcheck: 'false' });
+	core.inlineProofing.on = true;
+	// The services of the host mark the text, so the browser does not.
+	expect(attributes(state(false))).toEqual({ spellcheck: 'false' });
 });

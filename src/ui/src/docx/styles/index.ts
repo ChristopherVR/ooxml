@@ -12,6 +12,7 @@ import ribbonPolish from './ribbon-polish.css?raw';
 import ribbonHomeMenus from './ribbon-home-menus.css?raw';
 import documentCss from './document.css?raw';
 import underline from './underline.css?raw';
+import proofingMarks from './proofing-marks.css?raw';
 import print from './print.css?raw';
 import titlebar from './chrome-titlebar.css?raw';
 import backstage from './backstage.css?raw';
@@ -51,6 +52,7 @@ export const editorStyleText = [
 	ribbonHomeMenus,
 	documentCss,
 	underline,
+	proofingMarks,
 	print,
 	titlebar,
 	backstage,

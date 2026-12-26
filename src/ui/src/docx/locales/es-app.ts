@@ -227,6 +227,7 @@ export const esApp: AppStrings = {
 	'shortcut.escape': 'Cerrar el panel, cuadro de diálogo o menú abierto y volver al documento',
 	'shortcut.help': 'Mostrar los métodos abreviados de teclado',
 	'shortcut.contextMenu': 'Abrir el menú contextual',
+	'shortcut.nextError': 'Ir al siguiente error de ortografía o gramática',
 	'shortcut.lineBreak': 'Insertar un salto de línea',
 	'shortcut.dialogTitle': 'Métodos abreviados de teclado',
 	'shortcut.dialogNote':

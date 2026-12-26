@@ -129,6 +129,24 @@ explicit direction override within a paragraph. The language controls store Word
 regular, East Asian and complex-script language tags. Language metadata does not
 translate text or install a spellchecker.
 
+### Spelling and grammar marks
+
+Without a proofing service of the host, the browser's own checker marks misspelled words. When the
+host connects one and turns on checking as you type, Word marks what that service finds: a red wavy
+line for spelling, a blue double line for grammar. The word you are typing is left alone until you
+leave it.
+
+- Right-click a marked word, or put the caret in it and press **Shift+F10**, for suggestions,
+  **Ignore Once**, **Ignore All** and, where the service keeps a dictionary, **Add to Dictionary**.
+  A suggestion is one step to undo, and a tracked change while Track Changes is on.
+- **Alt+F7** goes to the next marked error and opens that menu. Screen readers announce the marks as
+  spelling or grammar errors.
+- **File > Options > Proofing** has **Check spelling as you type**, and hides the marks of this
+  document only.
+
+The marks are never saved, printed, copied or shared with co-authors. Runs with **Do not check
+spelling or grammar**, tracked deletions and protected documents are not checked.
+
 The editor preserves Unicode text, including Arabic, Hebrew, CJK, combining
 characters and emoji. Browser fonts, shaping and bidirectional layout determine
 the on-screen appearance. These controls do not establish Word-equivalent complex

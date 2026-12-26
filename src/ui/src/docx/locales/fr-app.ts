@@ -219,6 +219,7 @@ export const frApp: AppStrings = {
 	'shortcut.escape': 'Fermer le panneau, la boîte de dialogue ou le menu et revenir au document',
 	'shortcut.help': 'Afficher les raccourcis clavier',
 	'shortcut.contextMenu': 'Ouvrir le menu contextuel',
+	'shortcut.nextError': 'Aller à la faute d’orthographe ou de grammaire suivante',
 	'shortcut.lineBreak': 'Insérer un saut de ligne',
 	'shortcut.dialogTitle': 'Raccourcis clavier',
 	'shortcut.dialogNote':

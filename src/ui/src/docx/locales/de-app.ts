@@ -228,6 +228,7 @@ export const deApp: AppStrings = {
 		'Geöffnetes Fenster, Dialogfeld oder Menü schließen und zum Dokument zurückkehren',
 	'shortcut.help': 'Tastenkombinationen anzeigen',
 	'shortcut.contextMenu': 'Kontextmenü öffnen',
+	'shortcut.nextError': 'Zum nächsten Rechtschreib- oder Grammatikfehler wechseln',
 	'shortcut.lineBreak': 'Zeilenumbruch einfügen',
 	'shortcut.dialogTitle': 'Tastenkombinationen',
 	'shortcut.dialogNote':

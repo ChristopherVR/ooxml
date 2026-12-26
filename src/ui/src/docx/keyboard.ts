@@ -37,6 +37,7 @@ export type ShortcutId =
 	| 'previous-region'
 	| 'focus-ribbon'
 	| 'context-menu'
+	| 'next-error'
 	| 'escape'
 	| 'help';
 
@@ -62,6 +63,8 @@ export interface ShortcutActions {
 	moveRegion(direction: 1 | -1): void;
 	focusRibbon(): void;
 	contextMenu(): void;
+	/** False while no service of the host marks errors: the key is then not the editor's. */
+	nextError(): boolean;
 	escape(): boolean;
 	help(): void;
 }
@@ -191,6 +194,14 @@ export function createShortcutRegistry(actions: ShortcutActions): ShortcutRegist
 			label: 'shortcut.contextMenu',
 			editing: false,
 			run: actions.contextMenu,
+		},
+		{
+			// Word's key. F7 alone is the browser's caret browsing.
+			id: 'next-error',
+			keys: ['Alt+F7'],
+			label: 'shortcut.nextError',
+			editing: false,
+			run: actions.nextError,
 		},
 		{
 			id: 'escape',

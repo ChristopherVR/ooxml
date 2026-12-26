@@ -223,6 +223,7 @@ export const koApp: AppStrings = {
 	'shortcut.escape': '열린 창, 대화 상자 또는 메뉴를 닫고 문서로 돌아가기',
 	'shortcut.help': '바로 가기 키 표시',
 	'shortcut.contextMenu': '상황에 맞는 메뉴 열기',
+	'shortcut.nextError': '다음 맞춤법 또는 문법 오류로 이동',
 	'shortcut.lineBreak': '줄 바꿈 삽입',
 	'shortcut.dialogTitle': '바로 가기 키',
 	'shortcut.dialogNote':

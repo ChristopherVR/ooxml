@@ -37,7 +37,7 @@ export class SpellingPage implements ProofingPage {
 	readonly #unknown = new Map<string, string[]>();
 	/** The words the service has seen. */
 	readonly #asked = new Set<string>();
-	readonly #ignored = new Set<string>();
+	readonly #ignored: Set<string>;
 	#piece = 0;
 	#offset = 0;
 	#current: SpellingSpot | undefined;
@@ -50,7 +50,11 @@ export class SpellingPage implements ProofingPage {
 		private readonly language: string,
 		private readonly document: SpellingDocument,
 		private readonly openDictionary?: () => void,
-	) {}
+		/** The words to pass over, shared with the marks in the text where there are any. */
+		ignored?: Set<string>,
+	) {
+		this.#ignored = ignored ?? new Set();
+	}
 
 	/** Every word worth checking in one piece. */
 	#words(piece: number): SpellingSpot[] {

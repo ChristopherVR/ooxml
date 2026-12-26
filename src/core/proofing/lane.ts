@@ -23,7 +23,6 @@ export class Lane<T> {
 	#failures = 0;
 	/** Nothing is asked before this: the user is typing, or the service has just failed. */
 	#notBefore = 0;
-	#stopped = false;
 
 	constructor(private readonly work: LaneWork<T>) {}
 
@@ -35,7 +34,6 @@ export class Lane<T> {
 
 	/** Looks for work once nothing has asked to wait for `delay` ms. */
 	#schedule(delay: number): void {
-		if (this.#stopped) return;
 		this.#notBefore = Math.max(this.#notBefore, Date.now() + delay);
 		// The request that is out looks again itself.
 		if (this.#request) return;
@@ -43,10 +41,11 @@ export class Lane<T> {
 		this.#timer = setTimeout(() => void this.#run(), this.#notBefore - Date.now());
 	}
 
+	/** Ends the request that is out and asks nothing more until the next `update`. */
 	stop(): void {
-		this.#stopped = true;
 		clearTimeout(this.#timer);
 		this.#request?.abort();
+		this.#request = undefined;
 	}
 
 	async #run(): Promise<void> {
@@ -64,10 +63,11 @@ export class Lane<T> {
 					}, TIMEOUT_MS);
 				}),
 			]);
-			if (this.#stopped) return;
+			if (this.#request !== request) return;
 			this.#failures = 0;
 			this.work.answered(batch, answer);
 		} catch {
+			if (this.#request !== request) return;
 			// The document is not disturbed by a service that is down: it only has no new marks.
 			const wait = Math.min(RETRY_MS * 2 ** this.#failures, RETRY_LIMIT_MS);
 			this.#notBefore = Math.max(this.#notBefore, Date.now() + wait);
@@ -75,8 +75,11 @@ export class Lane<T> {
 			this.work.restart();
 		} finally {
 			clearTimeout(timeout);
-			this.#request = undefined;
-			this.#schedule(GAP_MS);
+			// Not once it was stopped, even if another request is out by now.
+			if (this.#request === request) {
+				this.#request = undefined;
+				this.#schedule(GAP_MS);
+			}
 		}
 	}
 }
