@@ -4,7 +4,7 @@ import type { PptxElement } from '../core/types/elements';
 import type { PptxSlide } from '../core/types/presentation';
 import { exportPptxPdf } from '../pdf-export';
 import { SvgExporter } from './SvgExporter';
-import { svgEffects } from './svg-effects';
+import { svgObjects } from './svg-objects';
 
 const PAGE = { width: 300, height: 300 };
 
@@ -75,7 +75,7 @@ it('leaves room in an effect for text that reaches out of its box', () => {
 			slideWith({ shapeStyle: glow }, textStyle),
 			PAGE.width,
 			PAGE.height,
-			{ physicalTextSize: true, effects: svgEffects },
+			{ physicalTextSize: true, objects: svgObjects({}) },
 		);
 		return Number(/<filter[^>]* y="(-[\d.]+)"/u.exec(svg)?.[1]);
 	};

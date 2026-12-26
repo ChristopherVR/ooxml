@@ -10,6 +10,7 @@ import { substituteFieldText } from '../core/utils/text-field-substitution';
 import { deckPictureInliner, inlineSlidePictures } from './deck-svg-pictures';
 import { usesStaticChart } from './static-chart-types';
 import { svgEffects } from './svg-effects';
+import { svgObjects } from './svg-objects';
 import { svgDecorationStyle } from './svg-decoration-style';
 import { drawPlacedLine } from './svg-placed-line';
 import { unpaintedFormatting, type SvgWarningKind } from './svg-unpainted';
@@ -119,6 +120,7 @@ export async function exportDeckSvg(
 	const warnings = new Map<string, DeckSvgWarning>();
 	const now = options.now ?? new Date();
 	const theme = data.theme;
+	const objects = svgObjects(data);
 	const left = {
 		elements: options.limits?.elements ?? DECK_ELEMENTS,
 		characters: options.limits?.characters ?? DECK_CHARACTERS,
@@ -174,6 +176,7 @@ export async function exportDeckSvg(
 			placedLine: drawPlacedLine,
 			verticalText: svgVerticalText,
 			effects: svgEffects,
+			objects,
 			outOfTime,
 			...(equations && {
 				equation: (source, size, scale) =>

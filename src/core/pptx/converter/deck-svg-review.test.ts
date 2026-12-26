@@ -20,11 +20,6 @@ const shape = (more: object) => ({ ...box, type: 'shape', shapeType: 'rect', ...
 
 it.each([
 	[
-		'a scaled shadow',
-		shape({ shapeStyle: { fillColor: '#FF0000', shadowColor: '#000000', shadowScaleX: 50000 } }),
-		'Scaled and skewed shadows are not drawn.',
-	],
-	[
 		'3-D SmartArt',
 		{
 			...box,

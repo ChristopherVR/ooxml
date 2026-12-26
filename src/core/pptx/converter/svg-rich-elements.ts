@@ -191,6 +191,8 @@ function smartArtGeometry(shape: PptxSmartArtDrawingShape, fill: string, stroke:
 interface SmartArtSvgTextMetrics {
 	measureText?: SvgTextMeasurer | undefined;
 	substituteTextWidth?: SvgTextWidthOverride | undefined;
+	/** Puts a shape's effects around its outline, before its text is drawn. */
+	paintShape?: (outline: string, shape: PptxSmartArtDrawingShape) => string;
 }
 
 function fallbackAdvanceAttribute(
@@ -236,7 +238,8 @@ function renderSmartArtShape(
 		shape.flipHorizontal || shape.flipVertical
 			? ` translate(${shape.flipHorizontal ? width : 0} ${shape.flipVertical ? height : 0}) scale(${shape.flipHorizontal ? -1 : 1} ${shape.flipVertical ? -1 : 1})`
 			: '';
-	const body = `<g transform="translate(${x} ${y})${flip}">${smartArtGeometry(shape, fill, stroke)}</g>`;
+	const geometry = smartArtGeometry(shape, fill, stroke);
+	const body = `<g transform="translate(${x} ${y})${flip}">${metrics.paintShape?.(geometry, shape) ?? geometry}</g>`;
 	const color = shape.fontColor ?? drawingShapeLabelColor(shape, shapes, index, fill, '#000000');
 	const text = renderSmartArtLabel(shape, shape.fontFamily ?? defaultFontFamily, color, metrics);
 	const defs = gradient ? `<defs>${gradient}</defs>` : '';

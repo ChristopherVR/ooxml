@@ -52,33 +52,67 @@ describe('shape effects', () => {
 		expect({ dangling, messages }).toEqual({ dangling: [], messages: [] });
 	});
 
+	const reflected = {
+		reflectionStartOpacity: 0.5,
+		reflectionEndPosition: 0.4,
+		reflectionScaleY: -100_000,
+	};
+
 	it('mirrors a reflection about the lower edge and lets it fade', async () => {
-		const { all, dangling, messages } = await draw([
-			shape({
-				reflectionStartOpacity: 0.5,
-				reflectionEndPosition: 0.4,
-				reflectionDistance: 6,
-				reflectionDirection: 90,
-				reflectionAlignment: 'bl',
-			}),
+		const { svg, all, dangling, messages } = await draw([
+			shape({ ...reflected, reflectionDistance: 6, reflectionAlignment: 'bl' }),
 		]);
-		expect(all('rect[fill="#FF0000"]')).toHaveLength(2);
-		expect(all('g[mask] > g')[0]?.getAttribute('transform')).toBe('translate(0 206) scale(1 -1)');
-		expect(all('linearGradient stop').map((stop) => stop.getAttribute('stop-opacity'))).toEqual([
-			'0.5',
-			'0',
+		// The copy is a reference, so the object is written once.
+		expect(all('rect[fill="#FF0000"]')).toHaveLength(1);
+		expect(all('[data-reflection] > g')[0]?.getAttribute('transform')).toBe(
+			'translate(0 206) scale(1 -1)',
+		);
+		expect(svg).toMatch(/<use href="#fx_\w+"\/>/u);
+		expect(all('mask')).toHaveLength(1);
+		expect(
+			all('linearGradient stop').map((stop) => [
+				stop.getAttribute('offset'),
+				stop.getAttribute('stop-opacity'),
+			]),
+		).toEqual([
+			['0', '0.5'],
+			['0.4', '0'],
+			['1', '0'],
 		]);
 		expect({ dangling, messages }).toEqual({ dangling: [], messages: [] });
 	});
 
-	it('says so when a reflection does not follow its turned shape', async () => {
+	it('does not mirror a reflection without a scale of its own, as PowerPoint does', async () => {
+		const { all } = await draw([shape({ reflectionStartOpacity: 0.5, reflectionDistance: 120 })]);
+		expect(all('[data-reflection] > g')[0]?.getAttribute('transform')).toBe('translate(0 120)');
+	});
+
+	it('keeps a reflection upright below its turned shape', async () => {
 		const { all, messages } = await draw([
-			shape({ reflectionStartOpacity: 0.5, reflectionRotateWithShape: false }, { rotation: 30 }),
+			shape({ ...reflected, reflectionRotateWithShape: false }, { rotation: 90 }),
 		]);
-		expect(all('mask')).toHaveLength(0);
-		expect(messages).toEqual([
-			'A reflection that is turned, stretched sideways or skewed was left out.',
+		// On the slide's axes the shape is 100 wide and 200 high about (100 50): its foot is at 150.
+		const [faded] = all('[data-reflection]');
+		expect(faded?.parentElement?.getAttribute('transform')).toMatch(/^matrix\(0 -1 1 0 /u);
+		expect(Number(all('mask rect')[0]?.getAttribute('y'))).toBeGreaterThan(140);
+		expect(messages).toEqual([]);
+	});
+
+	it('casts a scaled and skewed shadow of a reference to the shape', async () => {
+		const { all, dangling, messages } = await draw([
+			shape({
+				shadowColor: '#000000',
+				shadowScaleY: 50_000,
+				shadowSkewX: 45 * 60_000,
+				shadowAlignment: 'bl',
+			}),
 		]);
+		expect(all('rect[fill="#FF0000"]')).toHaveLength(1);
+		// x' = x + (y - 100), y' = 100 + (y - 100) / 2.
+		expect(all('use')[0]?.parentElement?.getAttribute('transform')).toMatch(
+			/^matrix\(1 0 1 0\.5 /u,
+		);
+		expect({ dangling, messages }).toEqual({ dangling: [], messages: [] });
 	});
 
 	it('gives the shadow of a line a region of its own size', async () => {
@@ -103,7 +137,7 @@ describe('shape effects', () => {
 		expect(all('g[filter] text')).toHaveLength(1);
 	});
 
-	it('still reports the effects of a table or a chart', async () => {
+	it('reports effects in a place where a table has none', async () => {
 		const table = {
 			...box,
 			type: 'table',
@@ -321,12 +355,18 @@ it('tells content that is missing from content that looks different', async () =
 	]);
 });
 
-it('leaves a reflection that cannot be drawn upright to the caller', () => {
-	const define = () => 'id';
+it('draws a reflection with values that are no numbers from its defaults', () => {
+	const define = (markup: (id: string) => string) => (markup('id'), 'id');
 	const area = { x: 0, y: 0, width: 10, height: 10 };
-	expect(drawReflection('<g/>', area, { reflectionSkewX: 60_000 }, 0, define)).toBeUndefined();
-	expect(drawReflection('<g/>', area, { reflectionScaleY: 50_000 }, 0, define)).toBeUndefined();
-	expect(drawReflection('<g/>', area, { reflectionScaleY: Number.NaN }, 0, define)).toBeUndefined();
+	for (const broken of [
+		{ reflectionScaleY: Number.NaN, reflectionSkewX: Number.POSITIVE_INFINITY },
+		{ reflectionDistance: Number.NaN, reflectionDirection: Number.NaN },
+		{ reflectionBlurRadius: Number.POSITIVE_INFINITY },
+	])
+		expect(drawReflection('<g/>', area, broken, 0, define)).not.toMatch(/NaN|Infinity/u);
+	expect(drawReflection('<g/>', area, { reflectionSkewX: 5_400_000 }, 0, define)).toContain(
+		'matrix(',
+	);
 });
 
 it('stops at the time limit, says so and never writes an address it did not read', async () => {

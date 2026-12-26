@@ -82,6 +82,7 @@ import { getRoundRectRadiusPx, getShapeType } from '../core/geometry/shape-geome
 import { getPatternTile } from '../../drawingml/preset-pattern-tile';
 import type { SvgWarningKind } from './svg-unpainted';
 import type { SvgEffects } from './svg-effects';
+import type { SvgObjects } from './svg-objects';
 import { svgShadowOffset } from './svg-shadow-offset';
 import { svgDropShadowElement } from '../../drawingml/drawing-shadow';
 import { EMU_PER_PIXEL } from '../../units/constants';
@@ -153,8 +154,10 @@ export interface SvgExportOptions {
 	placedLine?: typeof drawPlacedLine;
 	/** Lays out East Asian vertical and stacked text; without it such text is drawn horizontally. */
 	verticalText?: SvgVerticalText | undefined;
-	/** Draws glows, soft edges, reflections and the like; without it only plain shadows are drawn. */
+	/** Draws the effects of text, compound lines and picture bullets. */
 	effects?: SvgEffects;
+	/** Draws the effects around objects; without it only plain shadows of shapes are drawn. */
+	objects?: SvgObjects | undefined;
 	/** Asked while drawing: once it answers `true`, the remaining objects are left out. */
 	outOfTime?: () => boolean;
 	/**
@@ -213,6 +216,7 @@ function resolveDefaults(opts?: SvgExportOptions) {
 		placedLine: opts?.placedLine,
 		verticalText: opts?.verticalText,
 		effects: opts?.effects,
+		objects: opts?.objects,
 		outOfTime: opts?.outOfTime,
 		fieldText: opts?.fieldText,
 		chartSvg: opts?.chartSvg,
@@ -249,6 +253,10 @@ interface RenderContext {
 	used: SvgMarkupLimits;
 	/** Markup that was drawn and then left out, so that refused objects cannot cost time for ever. */
 	wasted: SvgMarkupLimits;
+	/** What the second drawings of objects (their shadows and reflections) hold, by reference too. */
+	copied: SvgMarkupLimits;
+	/** The elements behind each reference. */
+	copies: Map<string, number>;
 	groupDepth: number;
 }
 
@@ -257,6 +265,8 @@ function createRenderContext(slideIndex: number | string, limits?: SvgMarkupLimi
 		limits: limits ?? { elements: Infinity, characters: Infinity },
 		used: { elements: 0, characters: 0 },
 		wasted: { elements: 0, characters: 0 },
+		copied: { elements: 0, characters: 0 },
+		copies: new Map(),
 		groupDepth: 0,
 		defs: [],
 		markerCache: new Map(),
@@ -347,11 +357,20 @@ class MarkupBudget {
 }
 
 /** Where the effects put their definitions, which are held to what the slide may still take. */
-function effectHost(ctx: RenderContext, onUnpainted: SvgExportOptions['onUnpainted']) {
+function effectHost(
+	ctx: RenderContext,
+	{
+		onUnpainted,
+		forBrowser,
+	}: Pick<ReturnType<typeof resolveDefaults>, 'onUnpainted' | 'forBrowser'>,
+) {
 	const budget = new MarkupBudget(ctx);
 	return {
 		onUnpainted,
 		budget,
+		definitions: ctx.defs,
+		literal: !forBrowser,
+		twice: (markup: string) => drawTwice(ctx, markup, !forBrowser),
 		define(markup: (id: string) => string, key?: string): string {
 			const known = key && ctx.markerCache.get(key);
 			if (known) return known;
@@ -363,6 +382,30 @@ function effectHost(ctx: RenderContext, onUnpainted: SvgExportOptions['onUnpaint
 			return id;
 		},
 	};
+}
+
+/** What the copies on one slide may hold together, whatever the caller allows. */
+const COPY_LIMITS: SvgMarkupLimits = { elements: 20_000, characters: 128 * 1024 * 1024 };
+
+/**
+ * `markup` and a second drawing of it, by reference where the reader follows one. A browser draws
+ * what is behind a reference again, so copies of copies count in full; `undefined` when the slide
+ * has no room for that.
+ */
+function drawTwice(ctx: RenderContext, markup: string, literal: boolean) {
+	let elements = countElements(markup);
+	for (const [, id] of markup.matchAll(/<use href="#(fx_[\w-]+)"/gu))
+		elements += ctx.copies.get(id!) ?? 0;
+	const { copied, used, limits } = ctx;
+	const fits = (kind: keyof SvgMarkupLimits, more: number) =>
+		copied[kind] + more <= Math.min(COPY_LIMITS[kind], limits[kind] - used[kind]);
+	if (!fits('elements', elements) || !fits('characters', markup.length)) return undefined;
+	copied.elements += elements;
+	copied.characters += markup.length;
+	if (literal) return { once: markup, again: markup };
+	const id = `fx_${ctx.slideIndex}_${++ctx.effectCounter}`;
+	ctx.copies.set(id, elements);
+	return { once: `<g id="${id}">${markup}</g>`, again: `<use href="#${id}"/>` };
 }
 
 function registerGradient(
@@ -745,7 +788,7 @@ function renderText(
 					{ text: value, style: style ?? {} },
 				]);
 	const { equation, effects } = defaults;
-	const host = ctx && effects && effectHost(ctx, defaults.onUnpainted);
+	const host = ctx && effects && effectHost(ctx, defaults);
 	const drawings = new Map<string, SvgEquationDrawing | undefined>();
 	const drawEquation: SvgEquationPainter | undefined =
 		equation &&
@@ -921,11 +964,8 @@ function renderText(
 					}) ?? segAttrs.fill;
 			else if (ctx && segStyle.textFillBlipUrl)
 				segAttrs.fill =
-					svgTextPicture(
-						segStyle,
-						ctx.textPictures,
-						effectHost(ctx, defaults.onUnpainted).define,
-					) ?? segAttrs.fill;
+					svgTextPicture(segStyle, ctx.textPictures, effectHost(ctx, defaults).define) ??
+					segAttrs.fill;
 			if (segStyle.textOutlineColor || segStyle.textOutlineWidth) {
 				segAttrs.stroke = segStyle.textOutlineColor ?? '#000000';
 				segAttrs['stroke-width'] = segStyle.textOutlineWidth ?? 1;
@@ -1136,16 +1176,18 @@ function renderShapeEffects(
 	ctx: RenderContext,
 	defaults: ReturnType<typeof resolveDefaults>,
 ): string {
-	const { effects } = defaults;
-	if (!effects) return renderShapeShadow(body, el, ctx, defaults) + text;
+	const { objects } = defaults;
 	const style = el.shapeStyle;
-	if (!style) return body + text;
-	const host = effectHost(ctx, defaults.onUnpainted);
-	const isPicture = el.type === 'image' || el.type === 'picture';
-	const filled = isPicture || hasPaintedFill(style);
-	if (filled || hasPaintedStroke(style) || el.type === 'connector')
-		return effects.shape(body, el, filled, host) + text;
-	return text ? effects.shape(body + text, el, false, host) : body;
+	if (objects && style) {
+		const host = effectHost(ctx, defaults);
+		const isPicture = el.type === 'image' || el.type === 'picture';
+		const filled = isPicture || hasPaintedFill(style);
+		if (!filled && !hasPaintedStroke(style) && el.type !== 'connector')
+			return text ? objects.textShape(body + text, el, host) : body;
+		const drawn = objects.shape(body, text, el, filled, host);
+		if (drawn !== undefined) return drawn;
+	}
+	return renderShapeShadow(body, el, ctx, defaults) + text;
 }
 
 function renderShapeShadow(
@@ -1205,16 +1247,17 @@ function renderCompoundLine(
 	path: 'closed' | 'open' | 'straight',
 	draw: (paint: Record<string, string | number | undefined>, ends?: boolean) => string,
 	ctx: RenderContext,
-	{ effects, onUnpainted }: ReturnType<typeof resolveDefaults>,
+	defaults: ReturnType<typeof resolveDefaults>,
 ): string | undefined {
+	const { effects } = defaults;
 	const compound = el.shapeStyle?.compoundLine;
 	const width = Number(stroke['stroke-width'] ?? 0);
 	if (!effects || !compound || compound === 'sng' || !(width > 0) || stroke.stroke === 'none')
 		return undefined;
-	const { define } = effectHost(ctx, onUnpainted);
+	const { define } = effectHost(ctx, defaults);
 	const lines = effects.compoundLine({ compound, width, box: el, path, draw, stroke, define });
 	if (lines === undefined)
-		onUnpainted?.('Some compound lines are drawn as one line.', 'approximated');
+		defaults.onUnpainted?.('Some compound lines are drawn as one line.', 'approximated');
 	return lines;
 }
 
@@ -1700,9 +1743,11 @@ function renderTable(
 	for (const height of heights) tops.push(at(tops, tops.length - 1) + height);
 
 	const parts: string[] = [];
+	/** Effects belong to the fills and borders; the text then lies on top of them all. */
+	const lifted = defaults.objects?.has(el) ? [] : parts;
 	const add = (markup: string, charged = false) => {
 		if (!charged) budget.spend(markup);
-		parts.push(markup);
+		(charged ? lifted : parts).push(markup);
 	};
 	const backdrop = tableBackdrop(tableData.tableFill, ctx);
 	if (backdrop !== 'none')
@@ -1779,7 +1824,16 @@ function renderTable(
 				)}>${escXml(cell.text)}</text>`,
 			);
 	}
-	return parts.join('') + edges.markup(columns, tops, strokeDashArray) + diagonals.join('');
+	const table = parts.join('') + edges.markup(columns, tops, strokeDashArray) + diagonals.join('');
+	return lifted === parts
+		? table
+		: defaults.objects!.table(
+				table,
+				lifted.join(''),
+				el,
+				at(tops, rows.length),
+				effectHost(ctx, defaults),
+			);
 }
 
 /** Table-cell sizes are stored in points, while the SVG viewBox uses CSS pixels. */
@@ -1887,7 +1941,21 @@ function renderGroup(
 		ctx.mirrored = mirrored;
 		ctx.groupDepth--;
 	}
-	return parts.join('');
+	const plain = parts.join('');
+	const { objects } = defaults;
+	if (!objects?.has(el)) return plain;
+	const firstDef = ctx.defs.length;
+	try {
+		const drawn = objects.whole(plain, el, effectHost(ctx, defaults));
+		admitMarkup(ctx, '', firstDef);
+		return drawn;
+	} catch (error) {
+		// The children are drawn and charged; they are not lost for the group's own effects.
+		if (!(error instanceof MarkupLimitError)) throw error;
+		ctx.defs.length = firstDef;
+		defaults.onUnpainted?.('The effects of a group were left out.', 'approximated');
+		return plain;
+	}
 }
 
 function renderInk(el: PptxElement): string {
@@ -2064,7 +2132,7 @@ function paintElement(
 
 		case 'connector':
 			inner = renderConnector(el, ctx, defaults);
-			if (defaults.effects) inner = renderShapeEffects(inner, '', el, ctx, defaults);
+			if (defaults.objects) inner = renderShapeEffects(inner, '', el, ctx, defaults);
 			break;
 
 		case 'image':
@@ -2096,6 +2164,8 @@ function paintElement(
 				{
 					measureText: defaults.wrapSmartArtLabels ? defaults.measureText : undefined,
 					substituteTextWidth: defaults.substituteTextWidth,
+					paintShape: (body, shape) =>
+						defaults.objects?.smartArtShape(body, shape, effectHost(ctx, defaults)) ?? body,
 				},
 			);
 			break;
@@ -2130,6 +2200,11 @@ function paintElement(
 	// These painters write their attributes themselves.
 	if (inner && (el.type === 'chart' || el.type === 'smartArt' || el.type === 'contentPart'))
 		inner = withSafeSvgValues(inner);
+	if (inner && defaults.objects?.has(el)) {
+		const host = effectHost(ctx, defaults);
+		if (el.type === 'chart') inner = defaults.objects.chart(inner, el, host);
+		if (el.type === 'smartArt') inner = defaults.objects.whole(inner, el, host);
+	}
 	if (inner === null) {
 		defaults.onPlaceholder?.(el.type);
 		inner = renderPlaceholder(el);

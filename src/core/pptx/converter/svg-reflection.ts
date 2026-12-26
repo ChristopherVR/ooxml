@@ -1,5 +1,9 @@
-// Its own module: only the deck export needs it, which is loaded on demand.
+// Its own module: only the exports that draw effects need it, which load it on demand.
+import { composeAffine, IDENTITY_AFFINE, type AffineMatrix } from '../../geometry/affine';
+import { invertAffine } from '../../geometry/affine-point';
 import type { ShapeStyle } from '../core/types/shape-style';
+import { boxThrough, grown, placementMatrix, transformValue } from './svg-effect-frame';
+import type { SvgBox } from './svg-ink-bounds';
 import { svgAttributes as attrs } from './svg-xml';
 
 /** Adds a definition to the slide and returns its id. */
@@ -19,7 +23,6 @@ export type SvgReflection = Pick<
 	| 'reflectionScaleY'
 	| 'reflectionSkewX'
 	| 'reflectionSkewY'
-	| 'reflectionRotation'
 	| 'reflectionAlignment'
 >;
 
@@ -27,69 +30,87 @@ const share = (value: number | undefined, fallback: number) =>
 	value !== undefined && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : fallback;
 const length = (value: number | undefined) =>
 	value !== undefined && Number.isFinite(value) ? Math.max(0, value) : 0;
+const radians = (degrees: number | undefined) =>
+	((degrees !== undefined && Number.isFinite(degrees) ? degrees : 90) * Math.PI) / 180;
 
-/** The mirrored, fading copy of `body` (`a:reflection`, ECMA-376 20.1.8.50). */
+/**
+ * The mirrored, fading copy of an object (`a:reflection`, ECMA-376 20.1.8.50).
+ *
+ * `copy` is the drawing on the object's own axes. `box` is what it paints, on the axes the
+ * reflection keeps to: the object's own, or with `frame` the slide's, for a reflection that does
+ * not turn with its object. The opacities change along the fade direction from one corner of the
+ * reflection's box to the other, as measured in PowerPoint.
+ */
 export function drawReflection(
-	body: string,
-	box: { x: number; y: number; width: number; height: number },
+	copy: string,
+	box: SvgBox,
 	reflection: SvgReflection,
 	/** How far the paint reaches past the box. */
 	outset: number,
 	define: DefineSvg,
-): string | undefined {
-	const scale = -(reflection.reflectionScaleY ?? -100_000) / 100_000;
-	const upright =
-		(reflection.reflectionScaleX ?? 100_000) === 100_000 &&
-		!reflection.reflectionSkewX &&
-		!reflection.reflectionSkewY &&
-		!reflection.reflectionRotation &&
-		(reflection.reflectionFadeDirection ?? 90) === 90;
-	if (!upright || !(scale > 0 && Number.isFinite(scale)) || !(box.height > 0)) return undefined;
-	const align = reflection.reflectionAlignment ?? 'b';
-	const anchor = box.y + (align.startsWith('b') ? 1 : align.startsWith('t') ? 0 : 0.5) * box.height;
+	frame: AffineMatrix = IDENTITY_AFFINE,
+): string {
+	const direction = radians(reflection.reflectionDirection);
 	const distance = length(reflection.reflectionDistance);
-	const direction = ((reflection.reflectionDirection ?? 90) * Math.PI) / 180;
-	const dx = +(Math.cos(direction) * distance).toFixed(3);
-	const dy = +(Math.sin(direction) * distance).toFixed(3);
-	const bottom = anchor + (anchor - box.y) * scale + dy;
-	const top = bottom - box.height * scale;
+	const matrix = placementMatrix(box, {
+		scaleX: reflection.reflectionScaleX,
+		// Without `sy` PowerPoint keeps the default of the format, 100 %: a copy that is not mirrored.
+		scaleY: reflection.reflectionScaleY,
+		skewX: reflection.reflectionSkewX,
+		skewY: reflection.reflectionSkewY,
+		alignment: reflection.reflectionAlignment,
+		dx: +(Math.cos(direction) * distance).toFixed(3),
+		dy: +(Math.sin(direction) * distance).toFixed(3),
+	});
+	const mirrored = boxThrough(box, matrix);
 	const blur = length(reflection.reflectionBlurRadius) / 2;
-	const pad = outset + blur * 3 + 2;
-	const region = {
-		x: box.x - pad + dx,
-		y: top - pad,
-		width: box.width + 2 * pad,
-		height: bottom - top + 2 * pad,
-	};
+	const stretch = Math.max(1, ...matrix.slice(0, 4).map(Math.abs));
+	const region = grown(mirrored, (outset + 2) * stretch + blur * 3);
+	const fadeAngle = radians(reflection.reflectionFadeDirection);
+	const [cos, sin] = [Math.cos(fadeAngle), Math.sin(fadeAngle)].map((part) => +part.toFixed(6));
+	const reach = (Math.abs(cos!) * mirrored.width + Math.abs(sin!) * mirrored.height) / 2;
+	const [cx, cy] = [mirrored.x + mirrored.width / 2, mirrored.y + mirrored.height / 2];
 	const start = share(reflection.reflectionStartPosition, 0);
+	const end = Math.max(start, share(reflection.reflectionEndPosition, 1));
+	const opaque = share(reflection.reflectionStartOpacity, 1);
+	const faint = share(reflection.reflectionEndOpacity, 0);
 	const fade = define(
 		(id) =>
-			`<linearGradient${attrs({ id, gradientUnits: 'userSpaceOnUse', x1: 0, y1: top, x2: 0, y2: bottom })}>` +
-			`<stop${attrs({ offset: start, 'stop-color': '#fff', 'stop-opacity': share(reflection.reflectionStartOpacity, 1) })}/>` +
-			`<stop${attrs({ offset: Math.max(start, share(reflection.reflectionEndPosition, 1)), 'stop-color': '#fff', 'stop-opacity': share(reflection.reflectionEndOpacity, 0) })}/>` +
+			`<linearGradient${attrs({
+				id,
+				gradientUnits: 'userSpaceOnUse',
+				x1: cx - cos! * reach,
+				y1: cy - sin! * reach,
+				x2: cx + cos! * reach,
+				y2: cy + sin! * reach,
+			})}>` +
+			// A stop at each end as well: the PDF writer stretches the stops it has over the whole line.
+			[
+				...(start > 0 ? [[0, opaque]] : []),
+				[start, opaque],
+				[end, faint],
+				...(end < 1 ? [[1, faint]] : []),
+			]
+				.map(
+					([offset, opacity]) =>
+						`<stop${attrs({ offset, 'stop-color': '#fff', 'stop-opacity': opacity })}/>`,
+				)
+				.join('') +
 			'</linearGradient>',
 	);
 	const mask = define(
 		(id) =>
 			`<mask${attrs({ id, maskUnits: 'userSpaceOnUse', ...region })}><rect${attrs({ ...region, fill: `url(#${fade})` })}/></mask>`,
 	);
-	const filter =
-		blur > 0
-			? define(
-					(id) =>
-						`<filter${attrs({
-							id,
-							filterUnits: 'userSpaceOnUse',
-							x: box.x - pad,
-							y: box.y - pad,
-							width: box.width + 2 * pad,
-							height: box.height + 2 * pad,
-						})}><feGaussianBlur${attrs({ stdDeviation: blur })}/></filter>`,
-				)
-			: undefined;
-	const mirrored = attrs({
-		transform: `translate(${dx} ${bottom + box.y * scale}) scale(1 ${-scale})`,
-		filter: filter && `url(#${filter})`,
-	});
-	return `<g${attrs({ mask: `url(#${mask})` })}><g${mirrored}>${body}</g></g>`;
+	let drawn = `<g${attrs({ transform: transformValue(composeAffine(matrix, frame)) })}>${copy}</g>`;
+	if (blur > 0) {
+		const filter = define(
+			(id) =>
+				`<filter${attrs({ id, filterUnits: 'userSpaceOnUse', ...region })}><feGaussianBlur${attrs({ stdDeviation: blur })}/></filter>`,
+		);
+		drawn = `<g${attrs({ filter: `url(#${filter})` })}>${drawn}</g>`;
+	}
+	const faded = `<g data-reflection=""${attrs({ mask: `url(#${mask})` })}>${drawn}</g>`;
+	const upright = transformValue(invertAffine(frame) ?? IDENTITY_AFFINE);
+	return upright ? `<g${attrs({ transform: upright })}>${faded}</g>` : faded;
 }

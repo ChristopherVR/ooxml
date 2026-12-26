@@ -1,183 +1,21 @@
 // Its own module: only the deck export needs it, which is loaded on demand.
-import type { PptxElementWithShapeStyle } from '../core/types/elements';
 import type { ShapeStyle } from '../core/types/shape-style';
 import type { TextSegment, TextStyle } from '../core/types/text';
-import { textBodyTurnDegrees } from '../core/utils/text-body-rotation';
 import { bulletMarkerFontSize } from '../editor/render/bullet-marker-size';
-import {
-	glowCssLengths,
-	softEdgePrimitives,
-	TEXT_SHADOW_BLUR_TO_CSS,
-} from '../editor/render/effect-profile';
-import {
-	buildSilhouetteFilterMarkup,
-	resolveGlow,
-	resolveInnerShadow,
-	resolveOuterShadowLayers,
-	silhouetteColor,
-	type SilhouetteEffectParams,
-} from '../editor/render/silhouette-filter';
+import { glowCssLengths, TEXT_SHADOW_BLUR_TO_CSS } from '../editor/render/effect-profile';
+import { silhouetteColor, type SilhouetteEffectParams } from '../editor/render/silhouette-filter';
 import { drawCompoundLine } from './svg-compound-line';
-import { drawReflection, type DefineSvg, type SvgReflection } from './svg-reflection';
-import { svgShadowOffset } from './svg-shadow-offset';
+import { blurred, positive, silhouette, type EffectHost } from './svg-object-effects';
+import { drawReflection, type SvgReflection } from './svg-reflection';
 import type { SvgTextSegment } from './svg-text-runs';
-import type { SvgWarningKind } from './svg-unpainted';
-import { svgAttributes as attrs, withSafeSvgValues } from './svg-xml';
+import { svgAttributes as attrs } from './svg-xml';
 
-interface EffectHost {
-	/** Adds a definition; the same `key` gives the same one. */
-	define: (markup: (id: string) => string, key?: string) => string;
-	onUnpainted?: ((what: string, kind?: SvgWarningKind) => void) | undefined;
-}
-
-const SCALED_SHADOW = 'Scaled and skewed shadows are not drawn.';
-const TURNED_REFLECTION = 'A reflection that is turned, stretched sideways or skewed was left out.';
-
-const positive = (value: number | undefined): value is number =>
-	value !== undefined && Number.isFinite(value) && value > 0;
-
-function filtered(body: string, define: DefineSvg, markup: (id: string) => string): string {
-	const id = define((name) => withSafeSvgValues(markup(name)));
-	return `<g${attrs({ filter: `url(#${id})` })}>${body}</g>`;
-}
-
-const paddedFilter = (
-	id: string,
-	box: { width: number; height: number },
-	pad: number,
-	content: string,
-) =>
-	`<filter${attrs({
-		id,
-		filterUnits: 'userSpaceOnUse',
-		x: -pad,
-		y: -pad,
-		width: box.width + 2 * pad,
-		height: box.height + 2 * pad,
-		'color-interpolation-filters': 'sRGB',
-	})}>${content}</filter>`;
-
-const blurred = (
-	body: string,
-	box: { width: number; height: number },
-	radius: number,
-	outset: number,
-	define: DefineSvg,
-) =>
-	filtered(body, define, (id) =>
-		paddedFilter(
-			id,
-			box,
-			outset + 3 * radius,
-			`<feGaussianBlur${attrs({ stdDeviation: radius })}/>`,
-		),
-	);
-
-const silhouette = (
-	body: string,
-	box: { width: number; height: number },
-	params: SilhouetteEffectParams,
-	outset: number,
-	define: DefineSvg,
-) =>
-	params.shadows.length || params.glow || params.inner
-		? filtered(body, define, (id) =>
-				buildSilhouetteFilterMarkup(id, box.width, box.height, params, undefined, outset),
-			)
-		: body;
-
-function shapeShadows(
-	el: PptxElementWithShapeStyle,
-	style: ShapeStyle,
-	host: EffectHost,
-): SilhouetteEffectParams['shadows'] {
-	if (style.shadows?.length) return resolveOuterShadowLayers(style, undefined).slice(0, 16);
-	if (!style.shadowColor || style.shadowOpacity === 0) return [];
-	if (
-		(style.shadowScaleX ?? 100000) !== 100000 ||
-		(style.shadowScaleY ?? 100000) !== 100000 ||
-		style.shadowSkewX ||
-		style.shadowSkewY
-	) {
-		host.onUnpainted?.(SCALED_SHADOW, 'approximated');
-		return [];
-	}
-	return resolveOuterShadowLayers(style, undefined).map((layer) => {
-		const { dx, dy } = svgShadowOffset(
-			el,
-			layer.offsetX,
-			layer.offsetY,
-			style.shadowRotateWithShape,
-		);
-		return { ...layer, offsetX: dx, offsetY: dy };
-	});
-}
-
-/**
- * The effects of a shape, a picture or a line around `body`, in the profiles the editor paints
- * (`silhouette-filter.ts`, `effect-profile.ts`).
- */
-function drawShapeEffects(
-	body: string,
-	el: PptxElementWithShapeStyle,
-	/** Whether the inside is painted; an inner shadow needs something to lie on. */
-	filled: boolean,
-	host: EffectHost,
-): string {
-	const style = el.shapeStyle;
-	if (!style || !body) return body;
-	const { define } = host;
-	// Arrow heads and mitred corners reach past the box, and so do the ends of a turned text.
-	const outset =
-		5 * Math.max(0, style.strokeWidth ?? 1) +
-		(textBodyTurnDegrees(el) ? Math.hypot(el.width, el.height) / 2 : 0);
-	let own = body;
-	const { softEdgeRadius, blurRadius } = style;
-	if (positive(softEdgeRadius))
-		own = filtered(own, define, (id) =>
-			paddedFilter(id, el, outset, softEdgePrimitives(softEdgeRadius)),
-		);
-	if (positive(blurRadius)) own = blurred(own, el, blurRadius, outset, define);
-	const glow = resolveGlow(style);
-	let inner = filled && style.innerShadowOpacity !== 0 ? resolveInnerShadow(style) : undefined;
-	if (inner) {
-		const { dx, dy } = svgShadowOffset(
-			el,
-			inner.offsetX,
-			inner.offsetY,
-			style.innerShadowRotateWithShape,
-		);
-		inner = { ...inner, offsetX: dx, offsetY: dy };
-	}
-	const drawn = silhouette(
-		own,
-		el,
-		{ shadows: shapeShadows(el, style, host), ...(glow && { glow }), ...(inner && { inner }) },
-		outset,
-		define,
-	);
-	if (!positive(style.reflectionStartOpacity) && !positive(style.reflectionEndPosition))
-		return drawn;
-	// Without `rotWithShape` a reflection falls down the slide however the shape is turned.
-	const turned =
-		style.reflectionRotateWithShape === false && Boolean(el.rotation || el.flipVertical);
-	const mirrored = turned
-		? undefined
-		: drawReflection(
-				own,
-				{ x: 0, y: 0, width: el.width, height: el.height },
-				style,
-				outset,
-				define,
-			);
-	if (mirrored === undefined) host.onUnpainted?.(TURNED_REFLECTION, 'approximated');
-	return (mirrored ?? '') + drawn;
-}
+const TURNED_REFLECTION = 'A reflection with a turn of its own is drawn without it.';
 
 interface TextEffects {
 	params: SilhouetteEffectParams;
 	blur: number;
-	reflection?: SvgReflection | undefined;
+	reflection?: (SvgReflection & Pick<ShapeStyle, 'reflectionRotation'>) | undefined;
 }
 
 /** The effects of a run, or `undefined` for plain text. */
@@ -260,6 +98,7 @@ function withTextEffects(
 	const own = blur ? blurred(markup, box, blur, outset, define) : markup;
 	const drawn = silhouette(own, box, params, outset, define);
 	if (!reflection) return drawn;
+	if (reflection.reflectionRotation) onUnpainted?.(TURNED_REFLECTION, 'approximated');
 	const mirrored = drawReflection(
 		own,
 		{ x: 0, y: lines.top, width: box.width, height: lines.bottom - lines.top },
@@ -267,8 +106,7 @@ function withTextEffects(
 		outset,
 		define,
 	);
-	if (mirrored === undefined) onUnpainted?.(TURNED_REFLECTION, 'approximated');
-	return (mirrored ?? '') + drawn;
+	return mirrored + drawn;
 }
 
 /** Runs of one line that differ in their effects are drawn one after another, up to this many. */
@@ -405,9 +243,8 @@ function pictureBullets(
 	});
 }
 
-/** What the deck export draws beyond the plain slide drawing. */
+/** What the deck export draws of texts and lines beyond the plain slide drawing. */
 export const svgEffects = {
-	shape: drawShapeEffects,
 	text: drawTextEffects,
 	wordArt: drawWordArtEffects,
 	compoundLine: drawCompoundLine,

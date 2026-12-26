@@ -20,6 +20,7 @@ import { buildFieldSubstitutionContext } from '../core/utils/field-context';
 import { flattenElementsDeep } from '../core/utils/flatten-elements';
 import { designTextWidthEm } from '../../text/font-metrics/advance-width';
 import { usesStaticChart } from '../converter/static-chart-types';
+import { mayHaveObjectEffects } from '../converter/svg-object-needs';
 import { drawPlacedLine } from '../converter/svg-placed-line';
 import { usesSvgVerticalText } from '../converter/svg-text-runs';
 import type { SvgTextMeasurer } from '../converter/svg-text-lines';
@@ -98,6 +99,7 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 		pictures,
 		equations,
 		vertical,
+		objectEffects,
 	] = await Promise.all([
 		import('../converter'),
 		hasElement(usesStaticChart) ? import('../converter/static-chart') : undefined,
@@ -154,6 +156,7 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 		)
 			? import('../converter/svg-vertical-text')
 			: undefined,
+		hasElement(mayHaveObjectEffects) ? import('../converter/svg-pdf-effects') : undefined,
 	]);
 	const openType =
 		options.openType ?? (hasOpenTypeFont(options.fonts) ? await loadOpenTypeReader() : undefined);
@@ -244,6 +247,9 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 					physicalTextSize: true,
 					placedLine: drawPlacedLine,
 					...(vertical && { verticalText: vertical.svgVerticalText }),
+					objects: objectEffects?.pdfObjects(data, (reason) =>
+						reportOmitted('effect', reason, index),
+					),
 					...(equation && { equation }),
 					textPaths: false,
 					hyperlinkColor: data.theme?.colorScheme?.hlink ?? data.themeColorMap?.hlink,

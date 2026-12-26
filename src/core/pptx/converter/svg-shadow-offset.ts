@@ -1,8 +1,8 @@
-import type { PptxElementWithShapeStyle } from '../core/types/elements';
+import type { EffectFrame } from './svg-effect-frame';
 
 /** A shadow's offset in the element's own frame, which turns and flips with the element. */
 export function svgShadowOffset(
-	el: PptxElementWithShapeStyle,
+	el: Pick<EffectFrame, 'rotation' | 'flipHorizontal' | 'flipVertical'>,
 	dx: number,
 	dy: number,
 	rotatesWithShape: boolean | undefined,
