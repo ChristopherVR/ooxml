@@ -113,7 +113,8 @@ export function excelFunctions(
 	refs: RangeReferences,
 	range: RangeFactory,
 	extras?: ExcelFunctionExtras,
-	evaluate?: (formula: string) => CellValue[][],
+	/** The formula engine of the workbook the arguments belong to. */
+	evaluator?: (args: readonly VbaWireValue[]) => ((formula: string) => CellValue[][]) | undefined,
 ) {
 	const getters = (strict: boolean) =>
 		Object.fromEntries([
@@ -121,8 +122,10 @@ export function excelFunctions(
 				({ name }) =>
 					[
 						name,
-						(args: readonly VbaWireValue[]) =>
-							extras!.call(name, args, { refs, strict, ...(evaluate ? { evaluate } : {}) }),
+						(args: readonly VbaWireValue[]) => {
+							const evaluate = evaluator?.(args);
+							return extras!.call(name, args, { refs, strict, ...(evaluate ? { evaluate } : {}) });
+						},
 					] as const,
 			),
 			...methods.map(

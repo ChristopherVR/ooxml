@@ -5,33 +5,31 @@ import { excelEvents } from './excel-events';
 import { excelFunctions } from './excel-functions';
 import { specialCellConstants } from './excel-special-cells';
 import { combineRanges, unionAreas } from './excel-areas';
-import { excelRanges, xlDirection } from './excel-range-object';
+import { xlDirection } from './excel-range-object';
 import { underlineConstants } from './excel-format';
-import type { ExcelHostExtras } from './excel-extras';
 import type { StylePatch } from '../../xlsx/styles';
 import type {
 	CellStyle,
 	CellValue,
 	RichTextRun,
 	ColumnInfo,
-	DefinedName,
 	Font,
 	RowInfo,
 	SheetState,
 	ThemePalette,
 } from '../../xlsx/model';
-import { excelNames, namedArea } from './excel-names';
+import { excelBook, type ExcelBook, type ExcelBookInput } from './excel-book';
+import { namedArea } from './excel-names';
 import { defineExcelClasses } from './excel-classes';
-import { excelSheets, sheetTypes, sheetVisibility, type CarriedTab } from './excel-sheets';
+import { linkedBook, type ExcelLinkedBook } from './excel-linked';
+import { sheetTypes } from './excel-sheets';
 import { excelFlag } from './excel-groups';
 import { RangeReferences, referenceStyles } from './excel-range';
 import { VbaHostError } from './host-objects';
 import {
 	officeCollection,
 	officeGetters,
-	officeIndex,
 	officeItem,
-	officeLong,
 	officeText,
 	type VbaOfficeHost,
 } from './office';
@@ -99,140 +97,88 @@ export interface VbaWorksheetPort {
 }
 
 /** The open workbook, its visible sheet and bounded A1 cell values. */
-export function excelVbaHost(input: {
-	readonly name: () => string;
-	readonly codeName?: () => string;
-	readonly sheets: () => readonly VbaWorksheetPort[];
-	/** Tabs without a grid, and the zero-based active index among all tabs. */
-	readonly carriedTabs?: () => readonly CarriedTab[];
-	readonly activeTab?: () => number;
-	readonly names?: () => readonly DefinedName[];
-	readonly activeSheet: () => number;
-	readonly readOnly: () => boolean;
-	readonly isAddin?: () => boolean;
-	/**
-	 * Evaluates a formula of this workbook for the larger worksheet functions in `extras`. It sees
-	 * only this workbook's cells; the host must refuse (throw) once the workbook is not the open one.
-	 */
-	readonly evaluate?: (formula: string) => CellValue[][];
-	/** The parts of the Excel object model in `ooxml-core/vba/run/excel`. */
-	readonly extras?: ExcelHostExtras;
-	readonly selection?: (activeCell: boolean) => CellRange | readonly CellRange[] | undefined;
-}): VbaOfficeHost {
+export function excelVbaHost(
+	input: ExcelBookInput & {
+		/**
+		 * Evaluates a formula of this workbook for the larger worksheet functions in `extras`. It sees
+		 * only this workbook's cells; the host must refuse (throw) once the workbook is not the open one.
+		 */
+		readonly evaluate?: (formula: string) => CellValue[][];
+		readonly selection?: (activeCell: boolean) => CellRange | readonly CellRange[] | undefined;
+		/** The workbook the project belongs to, when a button of this one runs a macro of another. */
+		readonly linked?: ExcelLinkedBook;
+	},
+): VbaOfficeHost {
 	return (objects) => {
 		defineExcelClasses(objects, input.extras);
-		const refs = new RangeReferences(objects, (sheet, name) => namedArea(input, sheet, name));
+		const other = input.linked && linkedBook(input.linked);
+		const bookOf = (sheet: VbaWorksheetPort): ExcelBook => (other?.owns(sheet) ? project : active);
+		const refs = new RangeReferences(objects, (sheet, name) =>
+			namedArea(bookOf(sheet).input, sheet, name),
+		);
+		const multiple = (sheet: VbaWorksheetPort, areas: readonly CellRange[]): VbaWireObject =>
+			bookOf(sheet).multiple(sheet, areas);
+		// Only the workbook on screen changes, so only its sheets raise events.
 		const events = excelEvents(
 			objects,
 			input,
-			() => workbook,
-			(sheet) => tabs.wrap(sheet),
-			(sheet, areas): VbaWireObject => multiple(sheet, areas),
+			() => active.workbook,
+			(sheet) => bookOf(sheet).tabs.wrap(sheet),
+			multiple,
 		);
-		const { range, multiple, sheetRanges, assign } = excelRanges(
+		const app = (): VbaWireObject => application;
+		const active: ExcelBook = excelBook(objects, refs, input, app, events);
+		const project: ExcelBook = other
+			? excelBook(
+					objects,
+					refs,
+					{ ...other.input, ...(input.extras ? { extras: input.extras } : {}) },
+					app,
+					events,
+				)
+			: active;
+		const { tabs, workbook } = active;
+		/** A formula names a sheet but no workbook, so its ranges must all be of one. */
+		const evaluator = (args: readonly VbaWireValue[]) => {
+			const books = new Set(
+				args.flatMap((arg) =>
+					arg.t === 'object' && arg.id ? [bookOf(refs.reference(arg).sheet)] : [],
+				),
+			);
+			if (books.size > 1) throw new VbaHostError(1004);
+			return books.has(project) && other ? input.linked?.evaluate : input.evaluate;
+		};
+		const functions = excelFunctions(
 			objects,
 			refs,
-			input,
-			(): VbaWireObject => application,
-			(sheet): VbaWireObject => tabs.wrap(sheet),
-			events,
+			(sheet, area) => bookOf(sheet).range(sheet, area),
+			input.extras?.functions,
+			evaluator,
 		);
-		const functions = excelFunctions(objects, refs, range, input.extras?.functions, input.evaluate);
-		const names = excelNames(objects, input, {
-			application: () => application,
-			workbook: () => workbook,
-			worksheet: (sheet) => tabs.wrap(sheet),
-			range: (sheet, area) => range(sheet, area),
-		});
-		const worksheet = (sheet: VbaWorksheetPort): VbaWireObject =>
-			objects.add('Worksheet', {
-				let: (member, args, value) => {
-					if (input.readOnly()) throw new VbaHostError(1004);
-					if (member === 'Name') {
-						if (!sheet.rename) throw new VbaHostError(438);
-						if (value.t !== 'string') throw new VbaHostError(13);
-						return sheet.rename(value.v);
-					}
-					if (member === 'Visible') {
-						if (!sheet.setVisible) throw new VbaHostError(438);
-						const flag = value.t === 'boolean' ? (value.v ? -1 : 0) : officeIndex(value);
-						if (![-1, 0, 2].includes(flag)) throw new VbaHostError(1004);
-						return events.switchSheet(() =>
-							sheet.setVisible!(flag === -1 ? 'visible' : flag ? 'veryHidden' : 'hidden'),
-						);
-					}
-					return assign(() => sheet)(member, args, value);
-				},
-				call: (_member, [replace]) => {
-					if (!sheet.activate) throw new VbaHostError(438);
-					if (replace && replace.t !== 'missing' && !excelFlag(replace))
-						throw new VbaHostError(1004);
-					events.switchSheet(() => sheet.activate!());
-					return undefined;
-				},
-				get: officeGetters({
-					Name: () => officeText(sheet.name),
-					CodeName: () => officeText(sheet.codeName ?? ''),
-					Application: () => application,
-					Parent: () => workbook,
-					Index: () => {
-						const index =
-							sheet.index ??
-							input.sheets().findIndex((s) => (s.identity ?? s) === (sheet.identity ?? sheet)) + 1;
-						if (index < 1) throw new VbaHostError(1004);
-						return officeLong(index);
-					},
-					Visible: () => sheetVisibility(sheet.state),
-					Type: () => officeLong(sheetTypes.xlWorksheet),
-					ProtectContents: () => ({ t: 'boolean', v: !!sheet.protected }),
-					Names: names(sheet),
-					UsedRange: () => {
-						if (!sheet.usedRange) throw new VbaHostError(438);
-						const origin = { row: 0, col: 0 };
-						return range(sheet, sheet.usedRange() ?? { start: origin, end: origin });
-					},
-					...sheetRanges(() => sheet),
-				}),
-			});
 		const currentSheet = () => {
 			if (input.isAddin?.()) throw new VbaHostError(91);
 			const sheet = input.sheets()[input.activeSheet()];
 			if (!sheet) throw new VbaHostError(91);
 			return sheet;
 		};
-		const tabs = excelSheets(
-			objects,
-			input,
-			worksheet,
-			() => workbook,
-			() => application,
-		);
-		const workbook: VbaWireObject = objects.add('Workbook', {
-			get: officeGetters({
-				Name: () => officeText(input.name()),
-				Application: () => application,
-				ReadOnly: () => ({ t: 'boolean', v: input.readOnly() }),
-				IsAddin: () => ({ t: 'boolean', v: !!input.isAddin?.() }),
-				Names: names(),
-				CodeName: () => officeText(input.codeName?.() ?? 'ThisWorkbook'),
-				...tabs.getters,
-			}),
-		});
-		const selection = (active: boolean) => {
-			const area = input.selection?.(active);
+		const selection = (activeCell: boolean) => {
+			const area = input.selection?.(activeCell);
 			if (!area) throw new VbaHostError(1004);
 			return 'start' in area
-				? range(currentSheet(), area)
-				: multiple(currentSheet(), unionAreas(area));
+				? active.range(currentSheet(), area)
+				: active.multiple(currentSheet(), unionAreas(area));
 		};
 		// An installed add-in is ThisWorkbook. Its caller's workbook is outside
 		// this host, so never redirect an implicit write into the add-in itself.
 		const activeWorkbook: VbaWireObject = input.isAddin?.() ? { t: 'object', id: null } : workbook;
-		const open = () => (input.isAddin?.() ? [] : [{ name: input.name() }]);
-		const workbooks = officeCollection(objects, 'Workbooks', open, () => workbook, {
-			getters: { Application: () => application, Parent: () => application },
+		const listed = (book: ExcelBook) =>
+			book.input.isAddin?.() ? [] : [{ name: book.input.name(), workbook: book.workbook }];
+		const open = () => [...listed(active), ...(project === active ? [] : listed(project))];
+		const openBook = (book: { readonly workbook: VbaWireObject }) => book.workbook;
+		const workbooks = officeCollection(objects, 'Workbooks', open, openBook, {
+			getters: { Application: app, Parent: app },
 		});
-		const active =
+		const visible =
 			(get: (args: readonly VbaWireValue[]) => VbaWireValue) => (args: readonly VbaWireValue[]) => {
 				if (input.isAddin?.()) throw new VbaHostError(91);
 				return get(args);
@@ -243,7 +189,7 @@ export function excelVbaHost(input: {
 					events.enabled = excelFlag(value);
 					return;
 				}
-				return assign(currentSheet)(member, args, value);
+				return active.assign(currentSheet)(member, args, value);
 			},
 			get: officeGetters({
 				Name: () => officeText('Microsoft Excel'),
@@ -255,15 +201,15 @@ export function excelVbaHost(input: {
 				ActiveCell: () => selection(true),
 				ActiveWorkbook: () => activeWorkbook,
 				Workbooks: ([index]) =>
-					index && index.t !== 'missing' ? officeItem(open(), index, () => workbook) : workbooks,
-				ThisWorkbook: () => workbook,
-				Names: active(names()),
+					index && index.t !== 'missing' ? officeItem(open(), index, openBook) : workbooks,
+				ThisWorkbook: () => project.workbook,
+				Names: visible(active.names()),
 				ActiveSheet: () =>
 					input.isAddin?.() ? { t: 'object', id: null } : tabs.getters.ActiveSheet(),
-				Sheets: active(tabs.getters.Sheets),
-				Charts: active(tabs.getters.Charts),
-				Worksheets: active(tabs.getters.Worksheets),
-				...sheetRanges(currentSheet),
+				Sheets: visible(tabs.getters.Sheets),
+				Charts: visible(tabs.getters.Charts),
+				Worksheets: visible(tabs.getters.Worksheets),
+				...active.sheetRanges(currentSheet),
 			}),
 		});
 		return {
@@ -284,7 +230,7 @@ export function excelVbaHost(input: {
 				...(activeWorkbook.id ? [{ name: 'ActiveWorkbook', object: activeWorkbook }] : []),
 			],
 			globalObject: application,
-			documentObject: tabs.documentObject,
+			documentObject: project.tabs.documentObject,
 			worksheetEvents: events.worksheetEvents,
 			workbookEvents: events.workbookEvents,
 		};

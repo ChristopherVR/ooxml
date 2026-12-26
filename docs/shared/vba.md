@@ -533,6 +533,13 @@ Numeric collection indexes start at one.
 - Excel worksheet and chart document modules bind by a unique code name. For an Excel add-in,
   `ThisWorkbook` refers to the add-in. The host does not expose a caller workbook, so it
   refuses implicit range writes that would otherwise edit the add-in by mistake.
+- A host can run a macro of one workbook for another: `excelVbaHost` takes the workbook that owns
+  the project as `linked`, with sheet ports that only read. As in Excel, `ThisWorkbook` and the document modules are then the linked
+  workbook, while `ActiveWorkbook`, `ActiveSheet`, `Selection` and unqualified ranges stay the open
+  one. Unlike Excel, the linked workbook is read-only: changing, selecting or activating anything in
+  it raises 1004. It is not recalculated, the functions that use the formula engine take ranges of
+  the open workbook only, and changes in the open workbook raise no events in it. The spreadsheet
+  editor does not use this yet, so a button that names a macro in another workbook runs nothing.
 - In editable sessions, PowerPoint can replace supported shape text, and Visio can replace
   plain shape text and set supported ShapeSheet cell results. These writes go through the
   editor's edit and undo commands. A stale object or a document change can stop a write.

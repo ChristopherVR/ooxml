@@ -17,6 +17,7 @@ export {
 export type { VbaOfficeHost, VbaOfficeBindings } from './office';
 export type { PresentationShapeChange, PresentationShapePort } from './presentation-shapes';
 export { excelVbaHost, type VbaWorksheetPort } from './office-excel';
+export type { ExcelLinkedBook, VbaLinkedSheetPort } from './excel-linked';
 export type { VbaWorkbookEvent, VbaWorksheetEvent } from './excel-events';
 export {
 	readBasicVbaProject,

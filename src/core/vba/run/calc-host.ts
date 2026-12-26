@@ -47,7 +47,9 @@ const rangeMembers = [
 ];
 /** Calc's VBA-compatible spreadsheet subset, scoped to the supplied workbook.
  * No service manager, desktop, external documents or add-in caller is exposed. */
-export function calcVbaHost(input: Parameters<typeof excelVbaHost>[0]): VbaOfficeHost {
+export function calcVbaHost(
+	input: Omit<Parameters<typeof excelVbaHost>[0], 'linked'>,
+): VbaOfficeHost {
 	return (objects) => {
 		if (input.isAddin?.()) throw new VbaHostError(91);
 		const office = excelVbaHost(input)(objects);
