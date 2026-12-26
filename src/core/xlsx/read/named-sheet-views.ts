@@ -140,7 +140,8 @@ function levelOf(
 	const by = att(condition, 'sortBy') ?? 'value';
 	const colored = by === 'cellColor' || by === 'fontColor';
 	if (!colored && by !== 'value' && by !== 'icon') return undefined;
-	if (!!dxf !== colored || (att(condition, 'dxfId') !== undefined) !== colored) return undefined;
+	// Excel leaves out the dxfId of a colour level: the format beside it takes its place.
+	if (!!dxf !== colored || (!colored && att(condition, 'dxfId') !== undefined)) return undefined;
 	const iconSet = att(condition, 'iconSet');
 	const iconId = numAttr(condition, 'iconId');
 	if (by !== 'icon' && (iconSet !== undefined || iconId !== undefined)) return undefined;

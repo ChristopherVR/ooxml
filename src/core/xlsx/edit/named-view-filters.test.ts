@@ -85,6 +85,8 @@ describe('colour and icon filters in a sheet view', () => {
 		const choice =
 			/<mc:Choice [^>]*Requires="x14"[^>]*><x14:iconFilter iconSet="3Stars" iconId="0"\/>/;
 		expect(xml).toMatch(choice);
+		// What Excel 16 saves for a reader without the set: conditions that hide no row.
+		expect(xml).toContain('<mc:Fallback><customFilters><customFilter val=""/>');
 		expect(xml).not.toContain('<iconFilter');
 		expect(await zip.file('xl/worksheets/sheet1.xml')!.async('string')).toMatch(choice);
 		const again = createEditSession(await loadXlsx(saved));
@@ -209,6 +211,11 @@ describe('table criteria and colour sorts in a sheet view', () => {
 		expect(values(again.workbook)).toEqual([2, 3, 1]);
 		again.showNamedSheetView(0);
 		expect(values(again.workbook)).toEqual([3, 1, 2]);
+		// Excel 16 saves the level without a dxfId: the format beside it is the one that counts.
+		zip.file(part, xml.replace(/ dxfId="\d+"/, ''));
+		const excel = await loadXlsx(await zip.generateAsync({ type: 'uint8array' }));
+		const levels = excel.sheets[0]!.namedSheetViews![0]!.filters?.[0]?.sort?.levels;
+		expect(levels?.[0]).toMatchObject({ offset: 0, sortBy: 'cellColor', style: { fill: {} } });
 		// Without its format the level says nothing, so the view is kept and not applied.
 		zip.file(part, xml.replace(/<nsv:dxf>.*<\/nsv:dxf>/s, ''));
 		const bare = await loadXlsx(await zip.generateAsync({ type: 'uint8array' }));

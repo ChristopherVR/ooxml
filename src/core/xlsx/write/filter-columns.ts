@@ -43,6 +43,10 @@ function sourceCriteria(xml: string) {
 	}
 }
 
+/** What Excel saves for a reader without the Excel 2010 icon sets: conditions every cell meets. */
+const EVERY_ROW =
+	'<customFilters><customFilter val=""/><customFilter operator="notEqual" val=" "/></customFilters>';
+
 /** An `x14` element for Excel 2010 with what older readers get instead (MS-XLSX 2.2.4.12). */
 export const x14ChoiceXml = (choice: string, fallback = ''): string =>
 	el(
@@ -86,7 +90,7 @@ function criteriaXml(column: AutoFilterColumn, styles: StyleWriter | undefined):
 	if (column.icon) {
 		const { iconSet, iconId } = column.icon;
 		return iconId !== undefined && isX14IconSet(iconSet)
-			? x14ChoiceXml(el('x14:iconFilter', { iconSet, iconId }))
+			? x14ChoiceXml(el('x14:iconFilter', { iconSet, iconId }), EVERY_ROW)
 			: el('iconFilter', { iconSet, iconId });
 	}
 	const values = (column.values ?? []).map((value) => el('filter', { val: xstring(value) }));
