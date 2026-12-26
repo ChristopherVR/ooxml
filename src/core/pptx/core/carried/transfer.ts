@@ -22,7 +22,9 @@ import { extensionOf, partKind, relationshipKind } from './part-kinds';
 import { renameParts, rootedTarget } from './part-names';
 import { plainPicture } from './plain-picture';
 import { plainWorkbook } from './plain-workbook';
-import { namesPath } from './private-traces';
+import { isTransferLink, namesPath } from './private-traces';
+
+export { isTransferLink };
 
 /** The most characters of one copy, and the most elements, those in groups included. */
 export const MAX_TRANSFER_LENGTH = 24 * 1024 * 1024;
@@ -64,10 +66,6 @@ export const isTransferPart = (type: string, part: string): boolean =>
 	partKind(type, part) !== undefined &&
 	(relationshipKind(type) !== 'package' || extensionOf(part) === 'xlsx');
 
-/** Whether a link leads to the web or to a mail address. */
-export const isTransferLink = (target: string): boolean =>
-	/^(?:https?:\/\/|mailto:)[^\\]+$/iu.test(target);
-
 /** What the text holds. */
 export interface ElementTransfer {
 	readonly v: 1;
@@ -101,6 +99,10 @@ function plainDataUrl(url: string): string {
 	return `data:${type};base64,${encodeBase64(plain)}`;
 }
 
+/** Whether an address is one of the web, of the copy itself or of a place in it. */
+const isPlainAddress = (address: string): boolean =>
+	address === '' || address.startsWith('#') || isCarriedPath(address) || isTransferLink(address);
+
 /** Look at every value of `value`, a private copy, and make its pictures plain. */
 function checkValues(value: Fields | unknown[]): void {
 	for (const [key, child] of Object.entries(value)) {
@@ -108,8 +110,8 @@ function checkValues(value: Fields | unknown[]): void {
 			if (key === 'carriedParts') continue;
 			if (dataUrl.test(child)) (value as Fields)[key] = plainDataUrl(child);
 			else if (/^blob:/iu.test(child) || namesPath(child)) throw new HasTraces();
-			else if (ADDRESS.test(key) && /^[a-z][\w+.-]*:/iu.test(child) && !isTransferLink(child))
-				throw new HasTraces();
+			// Without a scheme it is the name of a file next to the presentation.
+			else if (ADDRESS.test(key) && !isPlainAddress(child)) throw new HasTraces();
 		} else if (typeof child === 'object' && child !== null) {
 			if (ArrayBuffer.isView(child) || child instanceof ArrayBuffer) throw new HasTraces();
 			checkValues(child as Fields);

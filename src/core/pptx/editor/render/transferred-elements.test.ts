@@ -86,6 +86,12 @@ const withFolder = async (book: JSZip): Promise<void> => {
 	);
 };
 
+const inPart = async (book: JSZip, name: string, end: string, added: string): Promise<void> => {
+	const xml = await book.file(name)!.async('string');
+	expect(xml).toContain(end);
+	book.file(name, xml.replace(end, `${added}${end}`));
+};
+
 describe('packElements', () => {
 	it('writes the workbook of a chart once, and nothing about its file', async () => {
 		const deck = await open(await chartDeck(withFolder));
@@ -115,6 +121,72 @@ describe('packElements', () => {
 	])('gives nothing for a chart whose workbook names %s', async (_name, edit) => {
 		const deck = await open(await chartDeck(edit));
 		expect(await pack(deck, deck.find('chart'))).toBeUndefined();
+	});
+
+	it('gives nothing for a chart whose workbook links to a document', async () => {
+		const link = `<Relationship Id="rIdL" Type="${TYPES}/hyperlink" Target="Merger%20plan.docx" TargetMode="External"/>`;
+		const rels = `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${link}</Relationships>`;
+		const deck = await open(
+			await chartDeck((book) => void book.file('xl/worksheets/_rels/sheet9.xml.rels', rels)),
+		);
+		expect(await pack(deck, deck.find('chart'))).toBeUndefined();
+	});
+
+	it('gives nothing for a chart whose formulas name another workbook', async () => {
+		const zip = await JSZip.loadAsync(fixture(CHARTS));
+		for (const name of Object.keys(zip.files))
+			if (/charts\/chart\d+\.xml$/u.test(name)) {
+				const xml = await zip.file(name)!.async('string');
+				zip.file(name, xml.replaceAll('<c:f>', '<c:f>[Merger.xlsx]'));
+			}
+		const deck = await open(await zip.generateAsync({ type: 'uint8array' }));
+		expect(await pack(deck, deck.find('chart'))).toBeUndefined();
+	});
+
+	it('takes out of a workbook what a document library and its people left in it', async () => {
+		const bytes = await chartDeck(async (book) => {
+			book.file('customXml/item1.xml', '<p><Url>https://contoso.test/Merger</Url></p>');
+			await inPart(
+				book,
+				'xl/_rels/workbook.xml.rels',
+				'</Relationships>',
+				`<Relationship Id="rIdC" Type="${TYPES}/customXml" Target="../customXml/item1.xml"/>`,
+			);
+			await inPart(book, 'xl/workbook.xml', '<sheets>', '<fileSharing userName="Ann Author"/>');
+			book.file(
+				'xl/persons/person.xml',
+				'<personList><person displayName="Ann" id="{1}" userId="S::ann@contoso.test::1" providerId="AD"/></personList>',
+			);
+			book.file(
+				'xl/pivotCache/pivotCacheDefinition1.xml',
+				'<pivotCacheDefinition refreshedBy="Ann Author" refreshedVersion="8"/>',
+			);
+		});
+		const deck = await open(bytes);
+		const shown = await reveal((await pack(deck, deck.find('chart')))!);
+		expect(shown).not.toMatch(SECRET);
+		expect(shown).not.toMatch(/contoso|customXml/u);
+		expect(shown).toContain('displayName="Ann"');
+		expect(shown).toContain('refreshedVersion="8"');
+	});
+
+	it('takes only the first picture of a photo that has more after its end', async () => {
+		const deck = await open(fixture(CHARTS));
+		const profile = Buffer.concat([
+			Buffer.from([0xff, 0xe2, 0, 16]),
+			Buffer.from('ICC_PROFILE\0\x01\x01'),
+		]);
+		// Two scans, as a progressive photo has, with a stuffed byte and a restart in the first.
+		const scans = Buffer.from('ffda000201ff00ffd002ffc4000300ffda000203ffd9', 'hex');
+		const list = Buffer.concat([Buffer.from([0xff, 0xe2, 0, 12]), Buffer.from('MPF\0Merger')]);
+		const start = Buffer.from('ffd8', 'hex');
+		const photo = Buffer.concat([start, profile, list, scans]);
+		const second = Buffer.concat([start, Buffer.from([0xff, 0xfe, 0, 8]), Buffer.from('Merger')]);
+		const imageData = `data:image/jpeg;base64,${Buffer.concat([photo, second]).toString('base64')}`;
+		const box = { x: 0, y: 0, width: 9, height: 9 };
+		const text = await pack(deck, { id: 'p', type: 'picture', ...box, imageData } as PptxElement);
+		const [, data] = /base64,([^"]+)/u.exec(text!)!;
+		expect(Buffer.from(data!, 'base64')).toStrictEqual(Buffer.concat([start, profile, scans]));
 	});
 
 	it('takes from a picture what its file says besides the picture', async () => {
@@ -180,6 +252,7 @@ describe('packElements', () => {
 		['a folder in its markup', { rawXml: { 'p:cNvPr': { '@_descr': '/Users/ann/logo.png' } } }],
 		['a link to a file', { actionClick: { url: 'file:///srv/plan.docx' } }],
 		['an encoded folder', { actionClick: { url: 'https://a.test/?f=C%3A%5CUsers%5Cann' } }],
+		['a link to a document next to it', { actionClick: { url: 'Merger%20plan.docx' } }],
 		['a link of another program', { actionClick: { url: 'onenote:plan' } }],
 		['an object of another program', { type: 'ole' }],
 		[

@@ -3,7 +3,8 @@
  *
  * Copied elements that leave the page (`transfer.ts`) must say none of it. What is known to be about
  * the file alone, such as the properties of a workbook, is taken out (`plain-picture.ts`,
- * `plain-workbook.ts`). Everything else is only looked at here, and a trace that is left means that the elements do not leave the page.
+ * `plain-workbook.ts`). Everything else is only looked at here, and a trace that is left means that
+ * the elements do not leave the page.
  *
  * @module core/carried/private-traces
  */
@@ -15,17 +16,28 @@ const PATH =
 const PATH_IN_BYTES =
 	/(?:[a-z]:[\\/]|file:\/\/|\\\\[\w.-]{2,}\\|\/(?:users|home|volumes)\/)[\w .()%-]{2,}[\\/.][\w .()%-]{2,}/iu;
 
+/** A cell of another workbook in a formula: `[Plan.xlsx]Sheet1!A1`. */
+const OTHER_WORKBOOK = /\[[^[\]]{1,255}\.(?:xl\w{1,3}|csv|ods)\][^[\]!<>"]{0,64}!/iu;
+
+/** Whether a link leads to the web or to a mail address. Any other can name a document. */
+export const isTransferLink = (target: string): boolean =>
+	/^(?:https?:\/\/|mailto:)[^\\]+$/iu.test(target);
+
 const decodePercent = (text: string): string =>
 	text.replace(/%([0-9a-f]{2})/giu, (_all, code: string) =>
 		String.fromCharCode(Number.parseInt(code, 16)),
 	);
 
-/** Whether `text` names a place on a device, also as part of an address or of markup. */
+/**
+ * Whether `text` names a place on a device, also as part of an address or of markup, or another
+ * workbook.
+ */
 export function namesPath(text: string): boolean {
 	const plain = text.replace(/&#(x[0-9a-f]+|\d+);/giu, (_all, code: string) => {
 		const point = Number(code.startsWith('x') || code.startsWith('X') ? `0${code}` : code);
 		return point < 0x110000 ? String.fromCodePoint(point) : '';
 	});
+	if (OTHER_WORKBOOK.test(plain)) return true;
 	return PATH.test(plain) || (plain.includes('%') && PATH.test(decodePercent(plain)));
 }
 

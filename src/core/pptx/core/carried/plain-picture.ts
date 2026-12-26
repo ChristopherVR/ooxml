@@ -70,30 +70,53 @@ const orientationSegment = (orientation: number): Uint8Array =>
 		...[0, 0, 0, 0],
 	);
 
-/** The application segments with the kind of file, the colour profile and the colour transform. */
-const JPEG_LOOK: ReadonlySet<number> = new Set([0xe0, 0xe2, 0xee]);
+/** The application segments with the kind of file and the colour transform. */
+const JPEG_LOOK: ReadonlySet<number> = new Set([0xe0, 0xee]);
+
+/** A colour profile; the other data in such a segment is about more pictures in the file. */
+const isColourProfile = (marker: number, segment: Uint8Array): boolean =>
+	marker === 0xe2 && String.fromCharCode(...segment.subarray(4, 15)) === 'ICC_PROFILE';
+
+/** Where the next marker after `from`, in the data of a scan, is; the length when there is none. */
+function markerAfter(bytes: Uint8Array, from: number): number {
+	for (let at = bytes.indexOf(0xff, from); at !== -1; at = bytes.indexOf(0xff, at + 1)) {
+		const next = bytes[at + 1];
+		// A stuffed byte, a restart of the scan and padding belong to the data.
+		if (next !== undefined && next !== 0 && next !== 0xff && !(next >= 0xd0 && next <= 0xd7))
+			return at;
+	}
+	return bytes.length;
+}
 
 function plainJpeg(bytes: Uint8Array): Uint8Array | undefined {
 	const view = viewOf(bytes);
 	if (bytes.length < 4 || view.getUint16(0) !== 0xffd8) return undefined;
 	const pieces = [bytes.subarray(0, 2)];
-	for (let at = 2; at + 4 <= bytes.length;) {
+	for (let at = 2; at + 2 <= bytes.length;) {
 		if (bytes[at] !== 0xff) return undefined;
 		const marker = bytes[at + 1]!;
 		if (marker === 0xff) {
 			at += 1;
 			continue;
 		}
+		// A phone can put more pictures after the end, each with its own camera and place.
+		if (marker === 0xd9) return join([...pieces, bytes.subarray(at, at + 2)]);
+		if (at + 4 > bytes.length) return undefined;
 		const end = at + 2 + view.getUint16(at + 2);
 		if (end > bytes.length) return undefined;
-		const isAbout = (marker >= 0xe0 && marker <= 0xef && !JPEG_LOOK.has(marker)) || marker === 0xfe;
 		const segment = bytes.subarray(at, end);
+		const isApplication = marker >= 0xe0 && marker <= 0xef;
+		const isLook = JPEG_LOOK.has(marker) || isColourProfile(marker, segment);
 		const orientation = marker === 0xe1 ? orientationOf(segment) : undefined;
 		if (orientation) pieces.push(orientationSegment(orientation));
-		else if (!isAbout) pieces.push(segment);
-		// The picture itself: from here to the end.
-		if (marker === 0xda) return join([...pieces, bytes.subarray(end)]);
+		else if (marker !== 0xfe && (!isApplication || isLook)) pieces.push(segment);
 		at = end;
+		if (marker !== 0xda) continue;
+		const next = markerAfter(bytes, end);
+		pieces.push(bytes.subarray(end, next));
+		// Cut off, as some programs leave a picture: what there is of it is shown.
+		if (next === bytes.length) return join(pieces);
+		at = next;
 	}
 	return undefined;
 }

@@ -325,11 +325,12 @@ keep or pass on what is written.
   their alternative text, their web and mail links, and for a chart its whole workbook with every
   sheet of it.
 - The name, path and properties of the presentation are not in it. The parts of an element get neutral
-  names, a workbook loses its author, title and other properties and the folder it was saved in, and a
-  picture loses the text, camera and location data stored in its file. When an element still names a
-  folder or a file on a device, links to anything but a web or mail address, or holds a workbook that
-  refers to other files, a clip or an embedded object, the format stays empty and other windows get the
-  text or the picture.
+  names, a workbook loses its author, title and other properties, the folder it was saved in and the
+  accounts of the people who commented in it (their names stay with their comments), and a picture
+  loses the text, camera and location data stored in its file and any further picture behind it. When
+  an element still names a folder or a file on a device, links to anything but a web or mail address,
+  or holds a workbook or formulas that refer to other files, a clip or an embedded object, the format
+  stays empty and other windows get the text or the picture.
 - A paste reads the clipboard when that holds such elements, or when the Paste button needs it; the
   browser can ask the person first. What is read is checked like the content of a shared session, and
   names no address that would be loaded.
