@@ -237,19 +237,23 @@ export function addDiagramNodeAbove<D extends DiagramEditableData>(
 		}
 	}
 
-	// The new node inherits the target's place among its parent's children.
-	const connections: DiagramConnection[] = [];
-	for (const connection of data.connections ?? []) {
+	// The new node inherits the target's place among its parent's children. The target keeps its own
+	// edge, which names its transitions: a file has one pair for each node, and a line for each pair.
+	let found = false;
+	const connections = (data.connections ?? []).map((connection) => {
 		const isTargetEdge =
 			connection.destId === nodeId &&
-			(connection.type ?? 'parOf') === 'parOf' &&
+			isParentEdge(connection) &&
 			connection.sourceId === target.parentId;
-		connections.push(isTargetEdge ? { ...connection, destId: newId } : { ...connection });
-	}
-	if (parentId && !connections.some((c) => c.destId === newId)) {
+		found ||= isTargetEdge;
+		return isTargetEdge ? { ...connection, sourceId: newId, srcOrd: 0 } : { ...connection };
+	});
+	if (parentId) {
 		appendParentConnection(connections, parentId, newId);
 	}
-	connections.push({ sourceId: newId, destId: nodeId, type: 'parOf', srcOrd: 0, destOrd: 0 });
+	if (!found) {
+		appendParentConnection(connections, newId, nodeId);
+	}
 	return withEditedStructure(data, nodes, connections);
 }
 

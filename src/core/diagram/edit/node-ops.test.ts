@@ -76,11 +76,29 @@ describe('diagram node operations', () => {
 		expect(order(above)).toEqual(['a<doc', '{N1}<doc', 'b<{N1}', 'b1<b']);
 		expect(above.connections).toEqual([
 			{ sourceId: 'doc', destId: 'a', type: 'parOf', srcOrd: 0, destOrd: 0 },
-			{ sourceId: 'doc', destId: '{N1}', type: 'parOf', srcOrd: 1, destOrd: 0 },
-			{ sourceId: 'b', destId: 'b1', type: 'parOf', srcOrd: 0, destOrd: 0 },
 			{ sourceId: '{N1}', destId: 'b', type: 'parOf', srcOrd: 0, destOrd: 0 },
+			{ sourceId: 'b', destId: 'b1', type: 'parOf', srcOrd: 0, destOrd: 0 },
+			{ sourceId: 'doc', destId: '{N1}', type: 'parOf', srcOrd: 1, destOrd: 0 },
 		]);
 		expect(addDiagramNodeAbove(data(), 'missing', 'x', options).nodes).toHaveLength(3);
+	});
+
+	it('leaves a node its own edge and transitions when another is put above it', () => {
+		const read = data();
+		read.connections![1] = {
+			...read.connections![1]!,
+			modelId: 'edge',
+			parentTransitionId: 'par',
+			siblingTransitionId: 'sib',
+		};
+		const edges = addDiagramNodeAbove(read, 'b', 'Boss', options).connections!;
+		expect(edges.find((edge) => edge.destId === 'b')).toMatchObject({
+			sourceId: '{N1}',
+			modelId: 'edge',
+			parentTransitionId: 'par',
+			siblingTransitionId: 'sib',
+		});
+		expect(edges.find((edge) => edge.destId === '{N1}')?.modelId).toBeUndefined();
 	});
 
 	it('removes, moves, promotes and demotes', () => {
