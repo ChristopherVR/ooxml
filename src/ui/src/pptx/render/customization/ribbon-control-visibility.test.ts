@@ -230,6 +230,19 @@ describe('ribbon tabs without a command', () => {
 		);
 	});
 
+	it('removes the command of a feature the host turned off', () => {
+		const isVisible = (customization: ViewerCustomization) => {
+			const resolved = resolveCustomization(customization);
+			return [
+				isRibbonControlVisible(resolved, 'design.designer.designIdeas'),
+				isRibbonControlVisible(resolved, 'slideShow.setUp.rehearseWithCoach'),
+			];
+		};
+		expect(isVisible({ designer: {}, coach: { enabled: true } })).toEqual([true, true]);
+		expect(isVisible({ designer: { enabled: false } })).toEqual([false, true]);
+		expect(isVisible({ coach: { enabled: false } })).toEqual([true, false]);
+	});
+
 	it('shows every tab when nothing is hidden', () => {
 		expect(rowTabs(undefined)).toEqual(TOOLBAR_TABS.map((tab) => tab.id));
 		expect(emptyRibbonTabs(resolveCustomization(undefined))).toEqual([]);

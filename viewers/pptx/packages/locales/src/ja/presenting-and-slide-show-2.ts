@@ -45,6 +45,16 @@ export const translations = {
 	'pptx.transitionPresets.zoom': 'ズーム',
 	'pptx.slideShow.hideSlide': '非表示スライドに設定',
 	'pptx.slideShow.keepUpdated': 'スライドを最新の状態に保つ',
+	'pptx.slideShow.keepUpdatedHint': '他のユーザーによる変更を、届き次第スライド ショーに表示します',
+	'pptx.slideShow.keepUpdatedUnavailable':
+		'このプレゼンテーションの保存場所は、他のユーザーによる変更を通知しません',
+	'pptx.slideShow.keepUpdatedAutoSave':
+		'他のユーザーによる変更を受け取るには、自動保存をオンにしてください',
+	'pptx.slideShow.keepUpdatedShared':
+		'共有セッションでは、スライドに常に他のユーザーによる変更が反映されます',
+	'pptx.slideShow.updateSlides': 'スライドを更新',
+	'pptx.slideShow.updateWaiting': '新しいバージョンのスライドがあります',
+	'pptx.slideShow.updateAfterShow': '新しいバージョンはスライド ショーの終了後に表示されます',
 	'pptx.slideShow.mediaControls': 'メディア コントロールの表示',
 	'pptx.slideShow.options': 'オプション',
 	'pptx.slideShow.playNarrations': 'ナレーションの再生',

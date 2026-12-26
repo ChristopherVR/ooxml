@@ -45,6 +45,16 @@ export const translations = {
 	'pptx.transitionPresets.zoom': '확대/축소',
 	'pptx.slideShow.hideSlide': '슬라이드 숨기기',
 	'pptx.slideShow.keepUpdated': '슬라이드 최신 상태 유지',
+	'pptx.slideShow.keepUpdatedHint':
+		'다른 사용자의 변경 내용이 도착하는 대로 슬라이드 쇼에 표시합니다',
+	'pptx.slideShow.keepUpdatedUnavailable':
+		'이 프레젠테이션의 저장 위치는 다른 사용자의 변경 내용을 알리지 않습니다',
+	'pptx.slideShow.keepUpdatedAutoSave': '다른 사용자의 변경 내용을 받으려면 자동 저장을 켜세요',
+	'pptx.slideShow.keepUpdatedShared':
+		'공유 세션에서는 슬라이드가 항상 다른 사용자의 변경 내용을 따릅니다',
+	'pptx.slideShow.updateSlides': '슬라이드 업데이트',
+	'pptx.slideShow.updateWaiting': '새 버전의 슬라이드가 준비되었습니다',
+	'pptx.slideShow.updateAfterShow': '새 버전은 슬라이드 쇼가 끝난 후 표시됩니다',
 	'pptx.slideShow.mediaControls': '미디어 컨트롤 표시',
 	'pptx.slideShow.options': '옵션',
 	'pptx.slideShow.playNarrations': '설명 재생',

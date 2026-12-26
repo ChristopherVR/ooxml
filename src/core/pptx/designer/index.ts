@@ -21,6 +21,12 @@ import { objectPlans } from './rules/object';
 import { picturePlans } from './rules/pictures';
 import type { DesignIdea, DesignInput, DesignPlan, DesignResult } from './types';
 
+export type {
+	DesignerOptions,
+	DesignIdeasElement,
+	DesignIdeasProvider,
+	DesignIdeasRequest,
+} from './host';
 export { MAX_DESIGN_PICTURES, MIN_PICTURE_SIDE } from './facts';
 export { DESIGN_DECORATION_NAME } from './types';
 export type {

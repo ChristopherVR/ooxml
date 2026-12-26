@@ -10,6 +10,7 @@ export {
 	type CoachSession,
 	type SpokenPhrase,
 } from './coach';
+export type { CoachHostOptions, SpeechProvider, SpeechSound } from './host';
 export { coachLanguage, type CoachLanguage, type CoachWording } from './languages';
 export type { CoachSlide } from './reading';
 export { createSoundAnalyzer, type SoundAnalyzer, type SoundReport } from './sound';

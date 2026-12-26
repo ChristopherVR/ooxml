@@ -3969,6 +3969,15 @@ export const translationsEn: Record<string, string> = {
 	// Slide Show tab
 	'pptx.slideShow.hideSlide': 'Hide Slide',
 	'pptx.slideShow.keepUpdated': 'Keep Slides Updated',
+	'pptx.slideShow.keepUpdatedHint': 'Show changes by others in the slide show as they arrive',
+	'pptx.slideShow.keepUpdatedUnavailable':
+		'The place this presentation is stored does not report changes by others',
+	'pptx.slideShow.keepUpdatedAutoSave': 'Turn on AutoSave to receive changes by others',
+	'pptx.slideShow.keepUpdatedShared':
+		'In a shared session the slides always follow the changes of others',
+	'pptx.slideShow.updateSlides': 'Update Slides',
+	'pptx.slideShow.updateWaiting': 'A newer version of the slides is ready',
+	'pptx.slideShow.updateAfterShow': 'A newer version will be shown after the slide show',
 	'pptx.slideShow.mediaControls': 'Show Media Controls',
 	'pptx.slideShow.options': 'Options',
 	'pptx.slideShow.playNarrations': 'Play Narrations',

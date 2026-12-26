@@ -292,6 +292,17 @@ export const translations = {
 	'pptx.record.resetToCameo': 'Réinitialiser sur Cameo',
 	'pptx.slideShow.hideSlide': 'Masquer la diapositive',
 	'pptx.slideShow.keepUpdated': 'Maintenir les diapositives à jour',
+	'pptx.slideShow.keepUpdatedHint':
+		'Afficher dans le diaporama les modifications des autres dès leur arrivée',
+	'pptx.slideShow.keepUpdatedUnavailable':
+		'L’emplacement de cette présentation ne signale pas les modifications des autres',
+	'pptx.slideShow.keepUpdatedAutoSave':
+		'Activez l’enregistrement automatique pour recevoir les modifications des autres',
+	'pptx.slideShow.keepUpdatedShared':
+		'Dans une session partagée, les diapositives suivent toujours les modifications des autres',
+	'pptx.slideShow.updateSlides': 'Mettre à jour les diapositives',
+	'pptx.slideShow.updateWaiting': 'Une version plus récente des diapositives est prête',
+	'pptx.slideShow.updateAfterShow': 'Une version plus récente sera affichée après le diaporama',
 	'pptx.slideShow.mediaControls': 'Afficher les contrôles multimédias',
 	'pptx.slideShow.options': 'Options',
 	'pptx.slideShow.playNarrations': 'Lire les narrations',

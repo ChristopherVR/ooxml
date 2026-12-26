@@ -41,7 +41,7 @@ const summary = (elements: readonly PptxElement[]) =>
 		box: [element.x, element.y, element.width, element.height].map(Math.round),
 		text: paragraphsOf(element).map(({ text, fontSize }) => [text, Math.round(fontSize)]),
 		colors: ('textSegments' in element ? (element.textSegments ?? []) : [])
-			// A drawn bullet has the inherited colour after loading; the renderers use its text's.
+			// The renderers draw a bullet in the colour of its text.
 			.filter(({ text, bulletInfo }) => text.trim() && !bulletInfo)
 			.map(({ style }) => [style.color?.toLowerCase(), style.colorRef?.scheme]),
 		fill:

@@ -289,6 +289,16 @@ export interface ViewerCustomization {
 		/** Unread comments and Review > Mark All as Read: off, or kept by the host. */
 		readState?: import('ooxml-core/embedding').CommentReadStateOptions;
 	};
+	/**
+	 * Design > Design Ideas: off, or with ideas from the host's own service. The command stays
+	 * disabled until the pane exists; until then only `enabled` has an effect.
+	 */
+	designer?: import('ooxml-core/pptx/designer').DesignerOptions;
+	/**
+	 * Slide Show > Rehearse with Coach: off, or with the host's own speech recognition and targets.
+	 * As with `designer`, only `enabled` has an effect until the coach exists.
+	 */
+	coach?: import('ooxml-core/speech').CoachHostOptions;
 	/** Headless hooks into a dialog: its starting draft, its validation and what it applies. */
 	dialogHooks?: ViewerDialogHookMap;
 	/** Host UI that replaces built-in regions (settings, inspector, panels, pages). */

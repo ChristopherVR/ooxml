@@ -115,6 +115,10 @@ export interface ResolvedCustomization {
 	activeContent: import('ooxml-core/embedding').ActiveContentCustomization;
 	/** Whether, and where, the comments a person has read are remembered. */
 	commentReadState: import('ooxml-core/embedding').ResolvedCommentReadState;
+	/** The host's Designer options, as given; a disabled one has its command hidden. */
+	designer: import('ooxml-core/pptx/designer').DesignerOptions;
+	/** The host's coach options, as given; a disabled one has its command hidden. */
+	coach: import('ooxml-core/speech').CoachHostOptions;
 }
 
 function addAll<T>(target: Set<T>, values: readonly T[] | undefined): void {
@@ -195,6 +199,8 @@ export function resolveCustomization(
 	for (const feature of features) {
 		hideEntryPoints(targets, FEATURE_ENTRY_POINTS[feature]);
 	}
+	if (c.designer?.enabled === false) ribbon.controls.add('design.designer.designIdeas');
+	if (c.coach?.enabled === false) ribbon.controls.add('slideShow.setUp.rehearseWithCoach');
 	hideEmptyRibbonTabs(ribbon);
 	const optionsPages = new Set<OptionsPageId>(c.options?.hiddenPages ?? []);
 	if (features.has('ai')) {
@@ -234,6 +240,8 @@ export function resolveCustomization(
 		hostBackstagePages: c.backstage?.extraPages ?? [],
 		proofing: c.proofing ?? {},
 		activeContent: c.activeContent ?? {},
+		designer: c.designer ?? {},
+		coach: c.coach ?? {},
 		commentReadState: resolveCommentReadState(c.comments?.readState, !features.has('comments')),
 	};
 }

@@ -293,6 +293,18 @@ export const translations = {
 	'pptx.record.resetToCameo': 'Auf Cameo zurücksetzen',
 	'pptx.slideShow.hideSlide': 'Folie ausblenden',
 	'pptx.slideShow.keepUpdated': 'Folien aktuell halten',
+	'pptx.slideShow.keepUpdatedHint':
+		'Änderungen anderer in der Bildschirmpräsentation anzeigen, sobald sie eintreffen',
+	'pptx.slideShow.keepUpdatedUnavailable':
+		'Der Speicherort dieser Präsentation meldet keine Änderungen anderer',
+	'pptx.slideShow.keepUpdatedAutoSave':
+		'Schalten Sie das automatische Speichern ein, um Änderungen anderer zu erhalten',
+	'pptx.slideShow.keepUpdatedShared':
+		'In einer gemeinsamen Sitzung folgen die Folien immer den Änderungen anderer',
+	'pptx.slideShow.updateSlides': 'Folien aktualisieren',
+	'pptx.slideShow.updateWaiting': 'Eine neuere Version der Folien ist bereit',
+	'pptx.slideShow.updateAfterShow':
+		'Eine neuere Version wird nach der Bildschirmpräsentation angezeigt',
 	'pptx.slideShow.mediaControls': 'Mediensteuerelemente anzeigen',
 	'pptx.slideShow.options': 'Optionen',
 	'pptx.slideShow.playNarrations': 'Kommentare wiedergeben',
