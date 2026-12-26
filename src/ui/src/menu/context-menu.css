@@ -52,7 +52,8 @@
 	border: var(--office-border-width) solid var(--office-border);
 	border-radius: var(--_office-look-menu-radius, var(--office-radius-md));
 	background: var(--office-popover);
-	color: inherit;
+	/* Not the host's: a product's theme reaches what is inside the host. */
+	color: var(--office-popover-foreground);
 	box-shadow: var(--_office-look-menu-shadow, var(--office-shadow-lg));
 	-webkit-user-select: none;
 	user-select: none;
