@@ -8,6 +8,54 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ## Shared layer and every product
 
+- [x] **P1** Visio grouping now supports grouping a connector glued to a shape outside the group,
+      preserving both connects, re-routing when either the outer shape or the group moves, and
+      ungrouping cleanly (`src/core/visio/edit-instance-group.ts`, `edit-group-connector.ts`,
+      `edit-connector-glue.ts`, `edit-connector-reroute.ts`, `edit-group-free-ends.test.ts`).
+
+- [x] **P2** Word note conversion (`src/core/docx/note-convert.ts`) now converts notes containing
+      SmartArt or drawings added since the file was opened (editable shapes, inserted SmartArt,
+      charts, ink, watermarks, floating drawings) instead of leaving them in place; bare source-only
+      placeholders without model data remain skipped and reported. Evidence:
+      `src/core/docx/note-convert.test.ts`.
+
+- [x] **P2** Word pre-mode-15 square-wrapped paragraph-relative floats that extend up to 24 pt
+      (32 px) past the paper edge now stay on the page and clamp upward to the paper edge instead of
+      deferring to the next page, and line-relative wrapping floats anchor from their pre-wrap line
+      position (#354). Evidence: `src/core/docx/layout/floats.ts`, `flow-paragraph.ts`,
+      `float-bottom-margin.ts`, `floats.test.ts`.
+
+- [x] **P2** Word `SEQ` field chapter resets (`\s N`) and bookmark references (`SEQ name bookmark`)
+      were confirmed against Word 16.0.20625 COM on 2026-12-26 (`{ SEQ fig \s 1 }` resets to 1 after
+      Heading 1 and `{ SEQ fig bkFig2 }` returns the bookmarked sequence value), matching
+      `src/core/docx/auto-number-fields.test.ts`.
+
+- [x] **P2** PowerPoint `applyThemeByPath` was verified in a real Yjs collaboration room so theme
+      loads never overwrite concurrent collaborator slide edits. Evidence:
+      `src/ui/src/pptx/render/theme-by-path.test.ts`.
+
+- [x] **P2** SmartArt legacy family interpreter (`applySmartArtRoleColors`,
+      `smartart-layout-interpreter.ts`) now runs `labelPainter` so unfilled text roles (`revTx`)
+      render with `fill: 'none'` and translucent panel roles (`fgAcc1`, `vennNode1`, `bgShp`, etc.)
+      respect `themeLightColor` and per-role colour definitions outside the per-point engine
+      allowlist. Evidence: `src/core/diagram/layout/smartart-node-role-colors.test.ts`.
+
+- [x] **P3** PowerPoint SmartArt `coherent3DOff` can now be both set and cleared on save
+      (`applySmartArtNodeCoherent3DOff`), and video references can be retargeted or linked to safe
+      `http:`/`https:` external URLs (`isSafeExternalMediaUrl`, `mergeMediaP14Extensions` removing
+      `p14:media/@r:embed` when switching to an external link). Evidence:
+      `src/core/pptx/core/core/runtime/smartart-style-xml.test.ts`,
+      `src/core/pptx/core/core/runtime/media-p14-extension-write.test.ts`.
+
+- [x] **P3** PowerPoint trigger-shape deletion (`SAVE_ANIMATION_TRIGGER_REMOVED`, moving triggered
+      effects to `MainSequence` with `TriggerType = 1` On Click) was confirmed against PowerPoint
+      16.0.20625 COM on 2026-12-26.
+
+- [x] **P3** Excel quarter-turned worksheet shape clamping at the top-left edge
+      (`src/core/xlsx/layout/turned-box.ts`) was confirmed against Excel 16.0.20625 COM on
+      2026-12-26: rotating a `(0, 0, W=120, H=40)` shape to 90 degrees clamps it permanently to
+      `(L=20, T=20, W=80, H=40)`, and rotating back to 0 degrees keeps that clamped position.
+
 - [x] **P1** Visio Review > Spelling and Translate now use the host's proofing providers
       (`customization.proofing`) through the shared `<office-ui-proofing-dialog>`, matching Word,
       Excel and PowerPoint (with browser spellcheck retained when no spelling provider is supplied,

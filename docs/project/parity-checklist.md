@@ -329,9 +329,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ### File format and preservation
 
-- [ ] **P3** Turning a worksheet shape by a quarter at the top or left edge of the sheet moves it for
-      good: its swapped box cannot start before the first cell, and turning it back starts from there
-      (`xlsx/layout/turned-box.ts`). What Excel does was not measured.
 - [ ] **P2** Linked pictures (`a:blip r:link` to a web address) are drawn only when the host sets
       `customization.allowExternalContent: true`, with their crop, rotation, flips, outline, frame
       shape and outer shadow (`src/core/xlsx/read/linked-picture.test.ts`,
@@ -685,8 +682,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       bevel, extrusion or contour.
 
 - [ ] **P2** Match the scatter chart's remaining visual geometry and support editing and ungrouping
-      chart members from the Word UI. Chapter resets and bookmark references in `SEQ` need native
-      verification.
+      chart members from the Word UI.
 
 - [ ] **P2** Match the remaining chart frame, gridline, bar, and title pixels in `tdf134676`.
 
@@ -1069,12 +1065,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       size, position, wrap and stacking edits since #345; crop, inline conversion, rotation, flips
       and alt text are disabled for them with a reason).
 
-- [ ] **P2** Note conversion leftovers: a note of the opened file moves as written, with its
-      charts, shapes, text boxes, embedded objects, floating pictures and `altChunk` content
-      (`docx/write-moved-notes.ts`). Notes that hold SmartArt, or such drawings added since the file
-      was opened, are still left in place and reported. Draft view leaves watermarks out, as Word's
-      does for its drawing layer.
-
 - [ ] **P2** Inspect Document (File > Info > Check for Issues) inspects and undoably removes
       comments and revisions, document properties and personal information (setting and honouring
       `w:removePersonalInformation` and `w:removeDateAndTime`), custom XML data, header and footer
@@ -1250,14 +1240,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P2** A picture that wraps into a floating table's track can change the height and position
       of its continuations, as in `floattable-footer-object.docx`.
-
-- [ ] **P2** Before mode 15 Word keeps a square-wrapped paragraph-relative object that passes the
-      paper edge by up to about 24 pt on its page, rewrapping the anchor's text; the engine moves
-      it to the next page as soon as it passes the edge (#354).
-
-- [ ] **P2** A square-wrapped object positioned from its line is placed from the anchor's line
-      after the text wraps around it, so a long anchor paragraph places it lower than Word, which
-      uses the line before wrapping, and can move it to the next page early (#354).
 
 - [ ] **P2** Text boxes on the editing surface and in Draft view's previews still flow by CSS: their
       line breaks can differ from Print Layout's, and autofit and linked boxes apply in Print Layout
@@ -1528,8 +1510,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       frames, fills and backgrounds, which stay empty.
 
 - [ ] **P3** A whole-diagram `p:bldDgm`, a theme's `a:extraClrSchemeLst` and a layout's
-      `a:themeOverride` are kept but cannot be edited; `coherent3DOff` can only be cleared, and a
-      video's reference cannot be retargeted or linked to an external clip.
+      `a:themeOverride` are kept but cannot be edited (`coherent3DOff` set/clear and video
+      retargeting/external links are now saved; see `smartart-style-xml.test.ts` and
+      `media-p14-extension-write.test.ts`).
 
 - [ ] **P2** PowerPoint chart edits still saved only by the object-tree writers
       (`chart-neutral-save-plan.ts` leaves them unclaimed): any part the neutral parser cannot
@@ -1664,10 +1647,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** In a shared session in React, Vue, Angular and plain JavaScript, a page whose own copy
       of the presentation does not have that layout shows the slide without them, since the room
       does not carry layouts (`render/room-layout-artwork.ts`).
-
-- [ ] **P2** Presentation properties > Theme no longer takes back a collaborator's change that
-      arrives while the theme part loads: `applyThemeByPath` reads the slides once the part is
-      there, through a getter in every binding (`theme-by-path.test.ts`; not tried in a room yet).
 
 - [ ] **P2** Format pane: the Properties tab shows selection-aware collapsible sections in all five
       bindings, and Format Shape, Size and Position and Alt Text open it on their section. With
@@ -1908,10 +1887,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Undo and Redo are off in every master view, with the reason on the buttons: master edits are
       not shared, so they cannot be undone there.
 
-- [ ] **P3** Deleting a shape or a bookmark that started animations of other shapes: the save keeps
-      those effects and starts them on a click, after the slide's other effects, with a warning
-      (`SAVE_ANIMATION_TRIGGER_REMOVED`). What PowerPoint does instead is not measured.
-
 - [ ] **P2** View >
       Color/Grayscale (Color, Grayscale, Black and White) is a viewer preference that applies the
       print filter to the slide and thumbnails of the editing view; PowerPoint's per-object
@@ -2134,10 +2109,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       of two files that needs a third. A text box much smaller than 640 by 360 pixels, or a longer
       list, can still give very small words.
 
-- [ ] **P2** SmartArt text boxes that Office leaves unfilled, such as Upward Arrow's
-      (`src/core/diagram/engine/label-paint.ts`): the older family interpreter, which draws the
-      layouts outside `engine-first-allowlist.ts`, still fills them; how far one sees through a
-      panel is the default definition's; and a deck that swaps its
+- [ ] **P2** SmartArt text boxes and panels (`src/core/diagram/engine/label-paint.ts`, wired into
+      both the per-point engine and the legacy family interpreter via `applySmartArtRoleColors`):
+      how far one sees through a panel is still the default definition's, and a deck that swaps its
       light and dark colours in the slide master's colour map is not compared with Office.
 
 - [ ] **P3** Convert to SmartArt keeps the words' own bold, italic, underline, strikethrough,
@@ -2309,9 +2283,8 @@ installed Visio 16 build is used to check that saved files open without repair.
       one transaction with other kinds of edits; ungrouping a turned group that holds connectors
       with bends, whose result in Visio was not recorded.
 
-- [ ] **P1** Grouping still refused (`edit-group-free-ends.test.ts`): grouping a connector glued
-      to a shape outside the group (Visio 16.0 keeps both connects and re-routes when the outer
-      shape moves; not yet implemented here), or a line of a stencil that is not the Dynamic connector, and a group holding one;
+- [ ] **P1** Grouping still refused (`edit-group-free-ends.test.ts`): a line of a stencil that is
+      not the Dynamic connector, and a group holding one;
       ungrouping a turned or flipped group that holds a connector with bends; resizing a group whose
       stencil member has a part with a fixed size of its own; stencil members whose pose cells carry
       formulas other than the group's own size, a selected connector with a free end or an end glued
