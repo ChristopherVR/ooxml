@@ -2,6 +2,7 @@ import { exportDeckSvg } from '../../../pptx/converter/deck-svg';
 import { SvgExporter } from '../../../pptx/converter/SvgExporter';
 import type { PptxElement } from '../../../pptx/core/types/elements';
 import type { PptxData, PptxSlide } from '../../../pptx/core/types/presentation';
+import { exportPptxPdf } from '../../../pptx/pdf-export';
 import type { SecurityCase } from '../case';
 
 const slideOf = (elements: unknown[], more: object = {}): PptxSlide => ({
@@ -21,6 +22,34 @@ const active = (svg: string) =>
 	[];
 
 export const cases: readonly SecurityCase[] = [
+	{
+		name: 'groups in groups with effects do not double the pictures of a PDF at every level',
+		limits: { ms: 8_000, heapMb: 512 },
+		async run() {
+			const groupEffectStyle = {
+				shadowColor: '#112233',
+				shadowOffsetX: 6,
+				shadowBlur: 4,
+				shadowScaleY: 50_000,
+				glowColor: '#ff0000',
+				glowRadius: 4,
+				reflectionStartOpacity: 0.5,
+				reflectionScaleY: -100_000,
+			};
+			let nested: object = {
+				...box,
+				type: 'shape',
+				shapeType: 'rect',
+				shapeStyle: { fillColor: '#336699' },
+			};
+			for (let depth = 0; depth < 30; depth++)
+				nested = { ...box, type: 'group', groupEffectStyle, children: [nested] };
+			const { bytes, report } = await exportPptxPdf(deckOf(slideOf([nested])));
+			const pictures = new TextDecoder('latin1').decode(bytes).split('/Subtype /Image').length - 1;
+			return { few: pictures < 1_000, omitted: report.omitted.length };
+		},
+		expected: { few: true, omitted: 1 },
+	},
 	{
 		name: 'a table cell span wider than the grid costs no more than the grid',
 		limits: { ms: 1_000, heapMb: 64 },

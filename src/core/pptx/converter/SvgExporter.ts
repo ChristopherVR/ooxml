@@ -387,13 +387,16 @@ function effectHost(
 /** What the copies on one slide may hold together, whatever the caller allows. */
 const COPY_LIMITS: SvgMarkupLimits = { elements: 20_000, characters: 128 * 1024 * 1024 };
 
+/** A filter is a picture of its own to work out, which takes as long as this many elements. */
+const FILTER_COST = 100;
+
 /**
  * `markup` and a second drawing of it, by reference where the reader follows one. A browser draws
  * what is behind a reference again, so copies of copies count in full; `undefined` when the slide
  * has no room for that.
  */
 function drawTwice(ctx: RenderContext, markup: string, literal: boolean) {
-	let elements = countElements(markup);
+	let elements = countElements(markup) + FILTER_COST * (markup.split(' filter="').length - 1);
 	for (const [, id] of markup.matchAll(/<use href="#(fx_[\w-]+)"/gu))
 		elements += ctx.copies.get(id!) ?? 0;
 	const { copied, used, limits } = ctx;
