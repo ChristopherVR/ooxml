@@ -8,6 +8,31 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ## Shared layer and every product
 
+- [x] **P2** PowerPoint `p:smartTags` recognizer parts now have a typed read, edit, and remove
+      model (`PptxSmartTagType`, `parsePresentationSmartTags`, `buildSmartTagListXml`, and
+      `PptxHandler.updateSmartTagTypes`). Evidence:
+      `src/core/pptx/__tests__/integration/smarttags-and-tags-reference.test.ts`.
+
+- [x] **P2** PowerPoint Slide Show > Show Media Controls now enables the hover-only PowerPoint
+      media control bar during Slide Show when `showMediaControls: true`
+      (`src/ui/src/pptx/render/media-control-bar.ts`, `src/ui/src/pptx/dom/elements/media.ts`,
+      `src/ui/src/pptx/dom/types.ts`). Evidence:
+      `src/ui/src/pptx/render/media-control-bar.test.ts`.
+
+- [x] **P2** PowerPoint SmartArt Format's Shape Styles and WordArt Styles galleries now work on
+      diagrams without cached `drawingShapes` by updating `DiagramNode.style` directly (geometry
+      commands Change Shape / Larger / Smaller remain gated on `drawingShapes`). Evidence:
+      `src/ui/src/pptx/render/ribbon-galleries/smartart-format-gallery.ts`,
+      `src/ui/src/pptx/web-components/contextual-smartart-ribbon.ts`,
+      `src/ui/src/pptx/web-components/contextual-ribbon.test.ts`.
+
+- [x] **P2** PowerPoint SmartArt `themeLightColor` now resolves through the slide master's
+      `p:clrMap` `bg1` slot (`this.resolveThemeColor('bg1') || this.themeColorMap.lt1`) so dark
+      decks that swap light and dark colours (`bg1="dk1"`, `tx1="lt1"`) paint SmartArt panels with
+      the effective background colour. Evidence:
+      `src/core/pptx/core/core/runtime/PptxHandlerRuntimeSmartArt.ts`,
+      `src/core/pptx/core/utils/smartart-builtin-layouts/label-colors.test.ts`.
+
 - [x] **P2** Excel Allow Edit Ranges (`protectedRanges`) split ordering on vertical and horizontal
       Insert/Delete Cells band shifts now matches Excel 16.0.20625's exact saved piece order
       (`splitProtectedRangeInBand` in `src/core/xlsx/edit/shift-preserved.ts`). Evidence:

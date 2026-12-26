@@ -1590,9 +1590,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** 3-D model rotation handedness and orthographic scale remain unverified against
       native PowerPoint.
 
-- [ ] **P2** `p:smartTags` is parsed and its recognizer part is kept, but has no editable model: no
-      deck in the repository holds a real recognizer part to check one against.
-
 ### Editing and slide show
 
 - [ ] **P2** What a shared presentation still loses when two people act before seeing each other's
@@ -1885,8 +1882,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (checked 2026-12-22). Also, the pane thumbnails following the mode is not documented by Microsoft.
 
 - [ ] **P2** Designer, Rehearse with Coach and Keep Slides Updated are disabled in the ribbon
-      (Show Media Controls is now wired in `ribbon-slide-show-options.ts` across all five bindings,
-      reading and writing `p14:showMediaCtrls`; live transport overlay during slide show remains open).
+      (Show Media Controls is wired in `ribbon-slide-show-options.ts` across all five bindings
+      reading and writing `p14:showMediaCtrls`, and `mediaControlBarEnabled` enables the hover
+      transport bar during Slide Show when `showMediaControls: true`).
 
 - [ ] **P2** Effect DAGs (`a:effectDag`) are painted as one effect list plus colour operations
       (`interpretDrawingEffectDag`, `src/core/drawingml/effect-dag.ts`): effects and colour operations
@@ -2001,9 +1999,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (function commands), commands placed on built-in Office tabs, identity and SSO, content
       add-ins, and full XSD and JSON Schema validation (see `docs/suite/office-addins-plan.md`).
 
-- [ ] **P2** SmartArt Format's shape and style galleries are disabled, with a reason, for diagrams
-      without editable drawing shapes: a file whose diagram has no drawing part would lose the
-      change, since saving updates that part but does not add one.
+- [ ] **P2** SmartArt Format's shape-geometry commands (Change Shape, Larger, Smaller) are
+      disabled, with a reason, for diagrams without editable drawing shapes (Shape Styles and
+      WordArt Styles now apply directly to `DiagramNode.style` without requiring a cached drawing
+      part; `contextual-smartart-ribbon.ts`, `smartart-format-gallery.ts`).
 
 - [ ] **P3** An equation in the speaker notes stays in the file when the text around it is edited
       (`runtime/paragraph-equation.ts`). The rich notes editors, the presenter's notes and printed
@@ -2100,9 +2099,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       list, can still give very small words.
 
 - [ ] **P2** SmartArt text boxes and panels (`src/core/diagram/engine/label-paint.ts`, wired into
-      both the per-point engine and the legacy family interpreter via `applySmartArtRoleColors`):
-      how far one sees through a panel is still the default definition's, and a deck that swaps its
-      light and dark colours in the slide master's colour map is not compared with Office.
+      both the per-point engine and the legacy family interpreter via `applySmartArtRoleColors`,
+      with `themeLightColor` resolved through the slide master's `p:clrMap` `bg1` slot):
+      how far one sees through a panel is still the default definition's.
 
 - [ ] **P3** Convert to SmartArt keeps the words' own bold, italic, underline, strikethrough,
       superscript and subscript, and colour (`smartart-builtin-layouts/text-runs.ts`), but not
