@@ -99,6 +99,9 @@ export function isPresentationSessionMessage(value: unknown): value is Presentat
 	if (message.type === 'audience-ready' || message.type === 'presenter-exit') {
 		return true;
 	}
+	if (message.type === 'presenter-deck' || message.type === 'audience-deck-ready') {
+		return Number.isSafeInteger(message.revision) && (message.revision as number) >= 0;
+	}
 	if (message.type === 'presenter-slide-change') {
 		return typeof message.slideIndex === 'number';
 	}
@@ -133,7 +136,8 @@ export function isPresentationSessionMessage(value: unknown): value is Presentat
 				typeof pointer.color === 'string')) &&
 		(inkStrokes === undefined || Array.isArray(inkStrokes)) &&
 		(snapshot.caption === undefined || typeof snapshot.caption === 'string') &&
-		(snapshot.subtitlesVisible === undefined || typeof snapshot.subtitlesVisible === 'boolean')
+		(snapshot.subtitlesVisible === undefined || typeof snapshot.subtitlesVisible === 'boolean') &&
+		(snapshot.deckRevision === undefined || typeof snapshot.deckRevision === 'number')
 	);
 }
 

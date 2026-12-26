@@ -16,6 +16,11 @@ export interface PresentationSnapshot {
 	inkMarkupVisible?: boolean;
 	caption?: string;
 	subtitlesVisible?: boolean;
+	/**
+	 * Which deck `slideIndex` counts in, once the deck changed under a running show; 0 or undefined
+	 * is the one the audience was opened with. Set on the way to the audience only.
+	 */
+	deckRevision?: number;
 }
 
 export interface PresentationZoomState {
@@ -73,7 +78,25 @@ export interface PresentationExitMessage {
 	sessionId: string;
 }
 
+/** The presenter stored a changed deck for the audience, under the same session. */
+export interface PresentationDeckMessage {
+	origin: 'pptx-viewer-presenter';
+	type: 'presenter-deck';
+	sessionId: string;
+	revision: number;
+}
+
+/** The audience has that deck ready to show. */
+export interface PresentationDeckReadyMessage {
+	origin: 'pptx-viewer-presenter';
+	type: 'audience-deck-ready';
+	sessionId: string;
+	revision: number;
+}
+
 export type PresentationSessionMessage =
+	| PresentationDeckMessage
+	| PresentationDeckReadyMessage
 	| PresentationAudienceReadyMessage
 	| PresentationStateMessage
 	| PresentationSlideChangeMessage

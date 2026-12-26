@@ -35,6 +35,11 @@ export interface PresenterSessionDeckContext {
 	 * once it has loaded instead (its `event.source`, or keep this reference).
 	 */
 	readonly audienceWindow: Window;
+	/**
+	 * Set when the deck changed while the show runs: the same session gets it again, and from now on
+	 * `loadDeck` must give this one. It counts up from 1.
+	 */
+	readonly revision?: number;
 }
 
 /** Why the audience window could not be given the deck. */
@@ -71,7 +76,10 @@ export interface PptxPresenterSessionOptions {
 	 * The viewer appends its `#pptx-audience&nonce=<sessionId>` fragment.
 	 */
 	audienceUrl?(sessionId: string): string | URL;
-	/** Presenter: hand the deck to the audience session, instead of the IndexedDB store. */
+	/**
+	 * Presenter: hand the deck to the audience session, instead of the IndexedDB store. Called again
+	 * with a `context.revision` when the deck changes during the show.
+	 */
 	storeDeck?(
 		sessionId: string,
 		bytes: DeckBytes,

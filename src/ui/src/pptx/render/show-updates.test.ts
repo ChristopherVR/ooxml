@@ -5,6 +5,7 @@ import {
 	createShowGate,
 	decideShowUpdate,
 	shownSlideChange,
+	showUpdateNotice,
 	type LiveSlideShow,
 	type ShownSlideChange,
 } from './show-updates';
@@ -127,4 +128,12 @@ describe('createShowGate', () => {
 		state.show = show();
 		expect(gate.isHeld()).toBe(false);
 	});
+});
+
+it('tells the presenter of a version that waits, and whether it can be shown now', () => {
+	const status = { waiting: true };
+	expect(showUpdateNotice({})).toBeUndefined();
+	expect(showUpdateNotice({ status: { waiting: false }, canUpdateShow: false })).toBeUndefined();
+	expect(showUpdateNotice({ status, canUpdateShow: true })).toBe('canUpdate');
+	expect(showUpdateNotice({ status, canUpdateShow: false })).toBe('afterShow');
 });

@@ -284,3 +284,116 @@ describe('createPresenterSessionController', () => {
 		expect(presenter.getSnapshot().snapshot.paused).toBe(false);
 	});
 });
+
+describe('a deck that changes during the show', () => {
+	/** Two windows; a deck is its slide ids, and what the audience sees is the id at its index. */
+	function twoWindows(more: { isSourceOnly?: boolean; isOld?: boolean } = {}) {
+		const createChannel = createBus();
+		const encode = (value: string) => new TextEncoder().encode(value);
+		const file = { deck: 'abc' };
+		const stored = new Map<string, string>();
+		const { win, popup } = fakeWindow();
+		const presenter = createPresenterSessionController({
+			window: win,
+			createChannel,
+			getSource: () => encode('abc'),
+			...(!more.isSourceOnly && { getCurrentDeck: () => encode(file.deck) }),
+			storeDeck: async (id, bytes) =>
+				void stored.set(id, new TextDecoder().decode(bytes as Uint8Array)),
+			clearDeck: (id) => void stored.delete(id),
+			initialSlideIndex: 1,
+		});
+		const seen: string[] = [];
+		const state = { deck: '', shows: 0 };
+		const openAudience = () => {
+			const { sessionId } = presenter.getSnapshot();
+			state.deck = stored.get(sessionId)!;
+			const audience = createPresenterSessionController({
+				window: fakeWindow(`#pptx-audience&nonce=${sessionId}`).win,
+				createChannel,
+				onAudienceSnapshot: ({ slideIndex }) => void seen.push(state.deck[slideIndex]!),
+				...(!more.isOld && {
+					prepareAudienceDeck: async (id: string) => {
+						const next = stored.get(id)!;
+						await new Promise((resolve) => setTimeout(resolve, 20));
+						return () => {
+							state.shows += 1;
+							state.deck = next;
+						};
+					},
+				}),
+			});
+			audience.connect();
+			return audience;
+		};
+		const change = (deck: string, slideIndex: number) => {
+			const ids = (value: string) => [...value].map((id) => ({ id }));
+			presenter.deckChanged(ids(file.deck), ids(deck));
+			file.deck = deck;
+			presenter.updateSnapshot({ slideIndex });
+		};
+		return { presenter, popup, stored, seen, state, openAudience, change };
+	}
+	const opened = async (windows: ReturnType<typeof twoWindows>) => {
+		windows.presenter.openAudience();
+		await vi.waitFor(() => expect(windows.popup.location.replace).toHaveBeenCalled());
+		return windows.openAudience();
+	};
+
+	it('never shows the audience another slide than the presenter has', async () => {
+		const windows = twoWindows();
+		const { presenter, seen, state, change } = windows;
+		const audience = await opened(windows);
+		expect(seen).toEqual(['b']);
+		change('cab', 2);
+		change('xcab', 3);
+		await vi.waitFor(() => expect(state.deck).toBe('xcab'));
+		presenter.updateSnapshot({ slideIndex: 0 });
+		expect(new Set(seen.slice(0, -1))).toEqual(new Set(['b']));
+		expect(seen.at(-1)).toBe('x');
+		expect(state.shows).toBe(1);
+		audience.dispose();
+		presenter.dispose();
+	});
+
+	it.each([
+		['an audience that cannot take a new deck', { isOld: true }],
+		['a viewer that only has the file as it was opened', { isSourceOnly: true }],
+	])('goes on in the old deck with %s', async (_name, more) => {
+		const windows = twoWindows(more);
+		const { presenter, seen, state, change } = windows;
+		await opened(windows);
+		change('cab', 2);
+		await new Promise((resolve) => setTimeout(resolve, 60));
+		presenter.updateSnapshot({ slideIndex: 0 });
+		expect(seen.at(-1)).toBe('c');
+		expect(state.deck).toBe('abc');
+		presenter.dispose();
+	});
+
+	it('brings an audience page that is loaded again to the deck of now', async () => {
+		const windows = twoWindows();
+		const { presenter, seen, state, change, openAudience } = windows;
+		const first = await opened(windows);
+		change('ca', 1);
+		await vi.waitFor(() => expect(state.deck).toBe('ca'));
+		first.dispose();
+		seen.length = 0;
+		openAudience();
+		await vi.waitFor(() => expect(seen.length).toBeGreaterThan(1));
+		expect(new Set(seen)).toEqual(new Set(['a']));
+		presenter.dispose();
+	});
+
+	it('leaves nothing stored when the show ends while the deck is handed over', async () => {
+		const windows = twoWindows();
+		const { presenter, stored, change } = windows;
+		await opened(windows);
+		change('cab', 2);
+		presenter.closeAudience();
+		await new Promise((resolve) => setTimeout(resolve, 30));
+		expect(stored.size).toBe(0);
+		presenter.deckChanged([{ id: 'a' }], []);
+		presenter.dispose();
+	});
+});

@@ -47,6 +47,7 @@ import {
 import type { PresentationSnapshot } from '../presentation-session-types';
 import { createControllerStore } from './controller';
 import type { PptxController } from './controller';
+import { createPresenterDeckRefresh, type DeckSlideIds } from './presenter-deck-refresh';
 import {
 	audienceRoute,
 	createDefaultPresenterChannel,
@@ -86,12 +87,27 @@ export interface PresenterSessionControllerDeps {
 	window?: Window | null;
 	/** The deck to hand the audience window, or null when there is none. May be async. */
 	getSource?(): DeckBytes | null | undefined | Promise<DeckBytes | null | undefined>;
+	/**
+	 * The deck as it is on screen now, written as File > Save would. Only this is handed over by
+	 * {@link PresenterSessionController.deckChanged}: `getSource` may give the file as it was opened.
+	 * Without it the audience keeps its deck.
+	 */
+	getCurrentDeck?(): DeckBytes | null | undefined | Promise<DeckBytes | null | undefined>;
 	/** Audience: the presenter's snapshot arrived (after the state was adopted). */
 	onAudienceSnapshot?(snapshot: PresentationSnapshot): void;
 	/** Audience: the presenter moved to a slide (a snapshot or a bare slide change). */
 	onAudienceSlide?(slideIndex: number): void;
 	/** Audience: the presenter ended the session. The host decides what that looks like. */
 	onAudienceExit?(): void;
+	/**
+	 * Audience: the presenter stored a changed deck. Read it (`loadPresenterSessionDeck`) and get it
+	 * ready while the slide on screen stays; the function it resolves with puts it on screen, and
+	 * runs right before the snapshot that counts in it. An audience without this keeps the deck it
+	 * was opened with, and the presenter goes on naming its slides.
+	 */
+	prepareAudienceDeck?(sessionId: string): Promise<() => void>;
+	/** Presenter: a changed deck could not be stored. The audience keeps the one it has. */
+	onDeckRefreshError?(error: unknown): void;
 	/** Presenter: the audience window was closed, by the user or by {@link PresenterSessionController.closeAudience}. */
 	onAudienceClosed?(): void;
 	/** The first snapshot's slide; defaults to 0. */
@@ -133,6 +149,12 @@ export interface PresenterSessionController extends PptxController<PresenterSess
 	updateSnapshot(patch: Partial<PresentationSnapshot>): void;
 	/** Replace the shared snapshot (a binding that owns the snapshot elsewhere) and publish it. */
 	setSnapshot(snapshot: PresentationSnapshot): void;
+	/**
+	 * Presenter: the deck changed while the show runs. Hands it to an open audience window, which
+	 * stays on its slide. Call it with the slides from before and after the change, in the same task
+	 * and before the snapshot gets another slide index. Several calls in a row are one hand-over.
+	 */
+	deckChanged(before: DeckSlideIds, now: DeckSlideIds): void;
 	/** Presenter: PowerPoint's Swap Displays. False when no audience window or no Window Management API. */
 	swapDisplays(): Promise<boolean>;
 	/** The open audience window, for hosts that position or focus it. */
@@ -194,8 +216,45 @@ export function createPresenterSessionController(
 	const publish = (): void => {
 		const { role: current, sessionId, snapshot } = store.getSnapshot();
 		if (current === 'presenter' && sessionId) {
-			post({ type: 'presenter-state', sessionId, snapshot });
+			post({ type: 'presenter-state', sessionId, snapshot: refresh.toAudience(snapshot) });
 		}
+	};
+	const refresh = createPresenterDeckRefresh({
+		async store(revision) {
+			const bytes = await deps.getCurrentDeck?.();
+			const { sessionId } = store.getSnapshot();
+			const target = popup;
+			if (!bytes || !sessionId || !target) return false;
+			await storeDeck(sessionId, bytes, { audienceWindow: target, revision });
+			// Ended meanwhile: nobody else clears it.
+			if (store.getSnapshot().sessionId !== sessionId) clearSessionDeck(sessionId);
+			return true;
+		},
+		announce(revision) {
+			post({ type: 'presenter-deck', sessionId: store.getSnapshot().sessionId, revision });
+		},
+		publish,
+		failed: (error) => deps.onDeckRefreshError?.(error),
+	});
+	/** Audience: the changed deck that is ready, until the presenter counts in it. */
+	let prepared: { revision: number; show: (() => void) | undefined } | undefined;
+	const prepareDeck = async (sessionId: string, revision: number): Promise<void> => {
+		if (!deps.prepareAudienceDeck) return;
+		const own = { revision, show: undefined as (() => void) | undefined };
+		prepared = own;
+		try {
+			own.show = await deps.prepareAudienceDeck(sessionId);
+		} catch {
+			// It keeps the deck it has: the presenter is not told that this one is there.
+			return;
+		}
+		if (prepared === own) post({ type: 'audience-deck-ready', sessionId, revision });
+	};
+	const showPrepared = (revision: number | undefined): void => {
+		if (!prepared?.show || prepared.revision !== revision) return;
+		const { show } = prepared;
+		prepared = undefined;
+		show();
 	};
 	const stopPoll = (): void => {
 		if (poll !== null) {
@@ -220,6 +279,7 @@ export function createPresenterSessionController(
 			}
 		}
 		popup = null;
+		refresh.stop();
 		stopPoll();
 		store.update((state) => ({ ...state, audienceOpen: false, sessionId: '' }));
 		if (audienceOpen) {
@@ -237,7 +297,10 @@ export function createPresenterSessionController(
 			if (message.sessionId !== audienceSessionId) {
 				return;
 			}
-			if (message.type === 'presenter-state') {
+			if (message.type === 'presenter-deck') {
+				void prepareDeck(message.sessionId, message.revision);
+			} else if (message.type === 'presenter-state') {
+				showPrepared(message.snapshot.deckRevision);
 				store.set({ ...state, snapshot: message.snapshot });
 				deps.onAudienceSnapshot?.(message.snapshot);
 				deps.onAudienceSlide?.(message.snapshot.slideIndex);
@@ -248,7 +311,10 @@ export function createPresenterSessionController(
 				deps.onAudienceExit?.();
 			}
 		} else if (message.type === 'audience-ready' && message.sessionId === state.sessionId) {
+			refresh.audienceLoaded();
 			publish();
+		} else if (message.type === 'audience-deck-ready' && message.sessionId === state.sessionId) {
+			refresh.audienceReady(message.revision);
 		}
 	};
 	const onUnload = (): void => {
@@ -329,7 +395,7 @@ export function createPresenterSessionController(
 							? cause
 							: new PresenterSessionHandoffError(name, cause);
 					});
-			void Promise.resolve()
+			const handoff = Promise.resolve()
 				.then(async () => {
 					if (!current()) return;
 					const url = await stage('route', () =>
@@ -355,6 +421,7 @@ export function createPresenterSessionController(
 					if (deps.onHandoffError) deps.onHandoffError(failure);
 					else console.error(failure);
 				});
+			refresh.start(handoff);
 			poll = setInterval(() => {
 				if (popup === opened && opened.closed) {
 					endSession(false);
@@ -372,6 +439,7 @@ export function createPresenterSessionController(
 				publish();
 			}
 		},
+		deckChanged: refresh.changed,
 		async swapDisplays() {
 			const target = popup;
 			if (!win || !target || target.closed) {

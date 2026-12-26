@@ -86,6 +86,18 @@ export function decideShowUpdate(
 	return disturbs ? 'wait' : 'apply';
 }
 
+/**
+ * What the presenter is told about a version that waits: that it can be shown now, or only after
+ * the show. Undefined while none waits.
+ */
+export function showUpdateNotice(state: {
+	readonly status?: { readonly waiting: boolean };
+	readonly canUpdateShow?: boolean;
+}): 'canUpdate' | 'afterShow' | undefined {
+	if (!state.status?.waiting) return undefined;
+	return state.canUpdateShow ? 'canUpdate' : 'afterShow';
+}
+
 /** Not a failure: nothing is told, and the version is asked for again. */
 const notDuringShow = (): Error =>
 	Object.assign(new Error('The slide show goes on without the new version'), { code: 'busy' });

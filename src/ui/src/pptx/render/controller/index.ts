@@ -215,6 +215,7 @@ export type {
 	PresenterSessionRole,
 	PresenterSessionState,
 } from './presenter-session-controller';
+export type { DeckSlideIds } from './presenter-deck-refresh';
 export {
 	createDefaultPresenterChannel,
 	deferredPresenterSessionHostDeps,
