@@ -8,6 +8,19 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ## Shared layer and every product
 
+- [x] **P1** SmartArt connector lines in PowerPoint and in saved caches: the straight and bent lines
+      the layout engine routes are drawn after an edit in PowerPoint, written to the drawing part
+      and bound to a presentation point of their `parTrans` transition, and kept in the caches of
+      diagrams inserted in Word and Excel (`src/core/diagram/write/connector-presentation.ts`,
+      `src/core/pptx/core/utils/smartart-connector-lines.ts`). PowerPoint paints cached shapes with
+      their own path along that path, so Office's own connectors are lines and not boxes. Tests:
+      `src/core/diagram/write/cache.test.ts`, `write/connector-presentation.test.ts`,
+      `layout-preview.test.ts`, `drawing-resolve.test.ts`,
+      `src/core/pptx/core/utils/smartart-connector-lines.test.ts`, and `smartart-drawing.test.ts`,
+      `smartart-3d-drawing-model.test.ts`, `smartart-inline-edit.test.ts`,
+      `diagram-drawing-shape-reveal.test.ts` in `src/ui/src/pptx/render/`. Limits: only layouts the
+      engine lays out itself; line width is 1 px, not the theme's.
+
 - [x] **P2** PowerPoint `p:smartTags` recognizer parts now have a typed read, edit, and remove
       model (`PptxSmartTagType`, `parsePresentationSmartTags`, `buildSmartTagListXml`, and
       `PptxHandler.updateSmartTagTypes`). Evidence:
@@ -603,6 +616,18 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Insert Icons
 
+- [x] **P1** Graphics Fill of icons in theme colours: Word, Excel and PowerPoint offer the theme
+      colours with their lighter and darker variants, the standard colours and a custom one, and
+      save a theme pick as `a:schemeClr`, so the icon follows the theme. Word and Excel also draw
+      scheme colours in picture effects on screen, which they left out before
+      (`src/ui/src/form/graphics-fill.ts`, `docx/picture-paint.ts`, `docx/print-picture.ts`,
+      `xlsx/grid/picture-frame.ts`, `pptx/render/ribbon-galleries/graphics-fill-gallery.ts`,
+      `src/core/pptx/core/utils/theme-switching.ts`). Tests:
+      `src/ui/src/form/graphics-fill.test.ts`, `xlsx/grid/picture-frame.test.ts`,
+      `docx/print-picture.test.ts`, `pptx/render/ribbon-galleries/picture-adjust-galleries.test.ts`,
+      `src/core/pptx/core/utils/theme-switching.test.ts`. Limits: solid colours only; grouped Excel
+      pictures without a picture style do not show the fill.
+
 - [x] PowerPoint, Word, Excel and Visio offer a bundled, searchable gallery with color selection
       and batch insertion. Selection persists while searching.
 
@@ -637,6 +662,13 @@ An item here works within the scope it describes. It is not a claim of Office pa
       native): `src/core/email/pdf-layout-wrap.test.ts`, `src/core/email/rtf-border.test.ts`.
 
 ## Excel
+
+- [x] **P2** The worksheet PDF export prints right-to-left sheets from the right edge in the Excel
+      profile: the first column, print titles and row headings at the right margin, the next page
+      across with the columns further left, and merges, borders, drawings and overflowing text
+      placed to match (`xlsx/pdf-export/right-to-left.test.ts`). Limits: not measured against
+      Excel's PDF; the Calc profile still prints left to right and says so; the default alignment
+      inside cells is unchanged; browser printing and the on-screen grid are still left to right.
 
 - [x] **P2** R1C1 reference style is available in File > Options > Formulas. The editor
       displays and accepts relative, mixed and absolute references, numbers column headings,
@@ -1043,6 +1075,31 @@ An item here works within the scope it describes. It is not a claim of Office pa
       base letter, and 2 rows whose 8 indent levels are wider than their 100 px column.
 
 ### File format and preservation
+
+- [x] **P2** Insert Cells and Delete Cells on conditional formats and validations with several
+      ranges match every recorded Excel answer: the 72 multi-range bands (stored order, formulas and
+      the cells they apply to) and the two delete cases whose anchor lies in none of the ranges
+      (`#REF!` for the cell that lost its target, `B1048575` for the others). The recorded refusals
+      around AutoFilters, sorts and table headers are replayed too
+      (`xlsx/edit/structural-shifts.test.ts`, `edit/band-rule-ranges.ts`). Limits: with active
+      criteria, Shift Up over rows that run past the filter's last row still differs (two recorded
+      cases, `B2:D4` and `B2:D2`), and deleting two table columns as one two-area selection is not
+      modelled.
+
+- [x] **P1** PivotTables with formats, conditional formats and texts for errors and empty cells of
+      their own (`formats`, `conditionalFormats`, `missingCaption`, `showMissing`, `errorCaption`,
+      `showError`) load as editable instead of read-only. An untouched report is saved byte for
+      byte. In the model the formats name fields and items, so a save writes the indexes of the
+      layout it writes and leaves out references to items, fields and value fields that are gone. On
+      refresh, filter, layout change and undo the cell styles and the ranges of the report's rules
+      follow their items where the layout keeps them, rule priorities are renumbered in the report,
+      a filter that would hide every cell of a rule is refused with a reason, and deleting the
+      report removes its rules. The texts are shown where values are computed
+      (`pivot/own-formats.test.ts`, `write/pivot-rules.test.ts`). Limits: rules in the `x14`
+      extension, and areas given by position or relative, keep a report read-only; such a report is
+      not sent to a shared room; the look of a hidden item is remembered only in the session. The
+      tests add ECMA-376 markup to Excel's own fixtures: no workbook saved by Excel with these
+      options was available, and nothing written has been opened in Excel.
 
 - [x] **P1** The shared XLSX reader and streaming row reader handle Strict SpreadsheetML namespaces.
       Saves retain the Strict namespaces and use the legacy VML relationship Excel expects.
@@ -1737,6 +1794,24 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `src/ui/src/xlsx/windows/windows.test.ts`, `e2e/xlsx/windows.spec.ts`.
 
 ## Word
+
+- [x] **P2** Word PDFs write the selectable space between a generated heading number and its text in
+      the label's own run as Word does (`docx/pdf-export/export-pdf-label-tab.test.ts`). Limit:
+      right-to-left labels keep the label's face.
+
+- [x] **P2** Chart titles, axis titles and tick labels are drawn with their authored turn
+      (`a:bodyPr` `rot` and `vert`: level, 90 and 270 degrees, slanted, stacked), and the plot
+      reserves room from the turned box. Shared renderer for Excel, Word and PowerPoint export
+      (`src/core/chart/text-orientation.ts`, `render/chart-svg-title-box.ts`,
+      `chart-svg-stacked-text.ts`, `chart-svg-tick-labels.ts`) and PowerPoint's own renderer in all
+      five bindings (`src/ui/src/pptx/render/chart-turned-text.ts`, `chart-axis-title-layout.ts`,
+      `chart-tick-label-turn.ts`, `chart-title-turn.ts`). PowerPoint axis titles also have a band of
+      their own, and bar, scatter and date axes show their titles. Tests:
+      `src/core/chart/text-orientation.test.ts`, `src/core/chart/render/render-turned-text.test.ts`,
+      `src/ui/src/pptx/render/chart-turned-text.test.ts`, `chart-from-neutral-axes.test.ts`,
+      `chart-svg.turned-title.test.ts`, plus cases in the React, Vue, Svelte and Angular chart
+      tests. Limits: East Asian vertical text turns as a whole; room limits are not measured from
+      Office; 3-D and ChartEx plots in PowerPoint draw no axis titles.
 
 - [x] **P2** Escape closes the Navigation pane from its search box, a result, a heading or
       the close button and returns focus to the document. See `e2e/docx/heading-navigation.spec.ts`.
@@ -2910,6 +2985,17 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Editing and behaviour
 
+- [x] Word: Picture Format > Crop works on pictures in headers, footers, footnotes and endnotes, in
+      Draft and in place on Print Layout pages, and its handles turn with a rotated or flipped
+      picture, each drag following the picture's own sides (`src/ui/src/docx/picture-crop-mode.ts`,
+      `print-story-editing.ts`, `parts-controller.ts`). Wrap Text and Position work on header and
+      footer pictures. In footnotes and endnotes a picture stays in line with the text and the
+      floating choices are disabled with that reason (`note-story.ts`), because our page note area
+      does not draw floating pictures; Word's own behaviour there is not checked. VML pictures and
+      wrap-point editing are not included. Tests: `picture-stories-edit.test.ts`,
+      `print-picture-preview.test.ts`, `print-story-cues.test.ts`, `picture-sources.test.ts`,
+      `e2e/docx/print-picture-stories.spec.ts`. Checked by hand in Chromium with the saved XML.
+
 - [x] **P2** Word's Page Setup could silently save a cleared margin as zero. The
       [custom margins workflow](https://support.microsoft.com/en-us/word/create-custom-margins)
       now distinguishes a missing measurement from an explicit zero. Invalid paper dimensions
@@ -3153,6 +3239,19 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `src/ui/src/docx/equation-schema.test.ts`.
 
 ### Layout and rendering
+
+- [x] Word: the editing view puts the extra space of multiple line spacing (above single) below the
+      line, as Word and Print Layout do, by drawing the paragraph higher by the upper half; caret
+      and list numbers move with the text (`src/ui/src/docx/line-lift.ts`). Exceptions stay in the
+      checklist. Tests: `src/ui/src/docx/line-lift.test.ts`. Checked by hand in Chromium against
+      Print Layout line positions.
+
+- [x] Word PDF export: Latin letters and digits turned round by a right-to-left `w:bdo` override
+      carry `ActualText` in logical order, so PDFium, Xpdf 4.00 and MuPDF extract them in reading
+      order (`docx/pdf-export/pdf-bidi-text.ts`). Hebrew and Arabic are left in drawn order on
+      purpose: with `ActualText` those three readers returned the letters reversed, and without it
+      they extract them correctly. pdf.js and pypdf ignore `ActualText`; Acrobat is untested.
+      Left-to-right output is byte-identical. Tests: `docx/pdf-export/export-pdf-bidi-text.test.ts`.
 
 - [x] **P2** PDF conversion reads mesh shadings: free-form and lattice triangle meshes (Types 4 and 5) and Coons and tensor-product patches (Types 6 and 7), painted by `sh`, under any clip, or as
       a pattern's fill with its background and box. No drawing format holds such a mesh, so what
@@ -5067,6 +5166,19 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### File format and model
 
+- [x] **P1** Formatting, page size, page setup and page layout replace the formula of the cell they
+      write, whatever it reads (another cell or sheet, a lookup, `THEMEGUARD`, a `GUARD` inside a
+      larger expression), and refuse a `GUARD` around the whole formula
+      (`edit-formatting-cell-admission.ts`, `edit-page-size.ts`, `replaceableCell` in
+      `edit-geometry-admission.ts`). Recorded from Visio 16 with `SetFormulas`, `CharProps`,
+      `ParaProps` and `ResizeToFitContents`
+      (`scripts/office/visio/record-visio-replaced-format-formulas.ps1`, 102 cases). Pages whose
+      scales Visio saved with the unit `IN_F` can be resized. Limits: `BOUND` and `SETATREF` in such
+      a cell are refused; a part of a stencil group keeps a computed format when replacing it would
+      leave another part out of date. Tests: `edit-replaced-format-formulas.test.ts`,
+      `edit-instance-group.test.ts`, `edit-page-setup.test.ts`,
+      `edit-rich-formatting-admission.test.ts`, `formula.test.ts`, `ui/org-chart-belt.test.ts`.
+
 - [x] **P0** Formula dependencies the evaluator cannot follow no longer refuse a recalculation
       (`recalculateVisioCells`, `follow` mode of `edit-recalculate-index.ts`): a computed `INDIRECT`
       and `EVALCELL` are resolved while evaluating (cycle-protected, treated as reached by any edit
@@ -5202,6 +5314,28 @@ An item here works within the scope it describes. It is not a claim of Office pa
       Evidence: `src/core/visio/validation-check.test.ts`.
 
 ### Editing and behaviour
+
+- [x] **P1** Region gradients in a Visio PDF are drawn as one clipped axial shading for each region,
+      in fills and outlines, instead of turning the page into a picture (`pdf-svg-regions.ts`; at
+      most 1024 regions). A page that is still a picture (a pattern that cannot be decoded, or text
+      no font covers) carries its text as an invisible layer that can be selected and searched,
+      right-to-left text included (`pdf-svg-text-layer.ts`; widths are approximate).
+      `scripts/checks/pdfa-validate.mjs` checks three Visio files beside the Word ones: veraPDF
+      1.30.4 passed them for PDF/A-2b and 2u. Limits: no structure tree, so not 2a or PDF/UA; no
+      XPS. Tests: `pdf-svg-regions.test.ts`, `pdf-svg-text-layer.test.ts`,
+      `render-fill-pattern.test.ts`, `viewer-pdf-archive.test.ts`,
+      `src/ui/src/visio/pdfa-corpus.test.ts`, `pdfa-validate.test.mjs`.
+
+- [x] **P2** Retyping the text of a stencil shape in the in-place editor keeps the format of every
+      character that stays, as on an ordinary shape: new text takes the format of the first
+      character it replaces, text after a new line break that of the character that follows, and a
+      joined paragraph the format of the first one. Line breaks and whole runs can be replaced
+      (`edit-text-range-plan.ts`, `edit-text-instance.ts`). Recorded from Visio 16 with
+      `Characters.Text` (`scripts/office/visio/record-visio-text-runs.ps1`, 56 cases). Limits: the
+      editor is still a plain text area, and a stencil shape whose formula reads its own text is
+      refused. Tests: `edit-text-runs.test.ts`, `edit-text-ranges.test.ts`,
+      `edit-text-instance.test.ts`, `edit-text-recalculate.test.ts`, `ui/text-draft.test.ts`,
+      `viewer-inline-text.test.ts`.
 
 - [x] **P1** PDF export embeds CID-keyed CFF fonts, as many East Asian OpenType fonts are, from an
       `.otf` or the first font of a collection. The codes are the CIDs of the font's charset (ISO

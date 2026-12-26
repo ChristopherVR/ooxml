@@ -74,17 +74,23 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       embedded from Word; desktop Visio 16 disables its own equation command).
 
 - [ ] **P1** SmartArt layouts the preview marks approximate (`src/core/diagram/layout-preview.ts`;
-      an edited diagram's regenerated cache binds to Office's presentation points but its
-      placement is the engine's, within 1% of Office in 27 of 52 admitted gallery diagrams),
-      connectors (the Word and Excel preview routes the straight and bent ones whose layout definition
-      gives both connection points and no arrowhead or padding, `engine/connector-lines.test.ts`;
-      curves, arrowheads, bends that meet a corner, automatic and radial
-      points, which the definition leaves to the application, moved shapes, saved caches and
-      PowerPoint's preview still leave them out), and
-      3-D rendering in Word and Excel (approximate: a lit SVG bevel, stacked extrusion copies and
-      the Scene styles' camera as a per-shape affine projection; no hidden surfaces, material
-      model or contour, and not compared against Office's pixels); the built-in catalogue has
-      176 layouts (`diagram/builtin/catalog.ts`), not yet checked against Office's gallery.
+      an edited diagram's regenerated cache binds to Office's presentation points but its placement
+      is the engine's, within 1% of Office in 27 of 52 admitted gallery diagrams), connectors (the
+      previews and saved caches of all three products route the straight and bent ones whose layout
+      definition gives both connection points and no arrowhead or padding,
+      `engine/connector-lines.test.ts`; curves, arrowheads, bends that meet a corner, automatic and
+      radial points, which the definition leaves to the application, moved shapes, and in PowerPoint
+      the layouts its older interpreter lays out are still left out; Office-made hierarchies in Word
+      and Excel stay uncached because of their layout variables), and 3-D rendering in Word and
+      Excel (approximate: a lit SVG bevel, stacked extrusion copies and the Scene styles' camera as
+      a per-shape affine projection; no hidden surfaces, material model or contour, and not compared
+      against Office's pixels); the built-in catalogue has 176 layouts
+      (`diagram/builtin/catalog.ts`), not yet checked against Office's gallery.
+
+- [ ] **P1** Saving a re-laid-out Hierarchy or Half Circle Organization Chart in PowerPoint gives
+      several `dsp:sp` shapes the same model id, and the cached drawing loses shapes on reload (14
+      to 12 in a five-node Hierarchy; `smartart-fabrication-drawing.ts`). The text stays in the data
+      part. Deleting a node leaves its unused presentation and transition points in the data part.
 
 - [ ] **P1** Inline spelling uses the browser. Review > Spelling, Thesaurus and Translate in Word,
       Excel, PowerPoint and Visio use a host's proofing providers (`customization.proofing`), with
@@ -273,8 +279,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ### Insert Icons
 
-- [ ] **P1** The Microsoft 365 stock catalog and themed
-      gradients or additional graphics-specific formatting are open.
+- [ ] **P1** The Microsoft 365 stock catalog and themed gradients or additional graphics-specific
+      formatting are open. Solid theme colours are done; a picture inside an Excel group without a
+      picture style still ignores its Graphics Fill.
 
 ### Symbol-font fallback (#290)
 
@@ -288,21 +295,24 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Extend Calc PDF coverage beyond the current corpus for pivot refresh, cross-tab
       layouts, worksheet styling, drawings and charts.
 
-- [ ] **P2** Headless worksheet PDF output still places wrapped and multi-line cells up to
-      4 pt from Excel's baselines and leaves out some drawing effects. Icon sets, sparklines and
-      in-cell pictures inside the printed range print where the grid shows them (a sparkline
-      beyond it is reported as left out). Picture outlines (dashed, compound, see-through),
-      preset shapes, outer shadows and glow print as the grid places them, and brightness,
-      contrast, grey scale, black and white, duotone, Set Transparent Color and transparency of
-      raster pictures print in the pixels, also inside groups
-      (`src/core/xlsx/pdf-export/cell-decoration.test.ts`, `paint-picture.test.ts`), none of them
-      measured against Excel's PDF. Still reported as left out: soft edges, reflections, inner
-      shadows, scaled or skewed shadows and 3-D of pictures, the shadow or glow of a picture that
-      can be seen through or is an SVG, adjustments of SVG pictures, and charts inside a turned or
-      flipped group.
-      The Calc print profile omits header and footer pictures. Excel printer-dependent
-      pagination across additional printer settings, right-to-left layout, and remaining visual
-      differences with Excel and Calc still need parity work.
+- [ ] **P2** Headless worksheet PDF output still places wrapped and multi-line cells up to 4 pt from
+      Excel's baselines and leaves out some drawing effects. Icon sets, sparklines and in-cell
+      pictures inside the printed range print where the grid shows them (a sparkline beyond it is
+      reported as left out). Picture outlines (dashed, compound, see-through), preset shapes, outer
+      shadows and glow print as the grid places them, and brightness, contrast, grey scale, black
+      and white, duotone, Set Transparent Color and transparency of raster pictures print in the
+      pixels, also inside groups (`src/core/xlsx/pdf-export/cell-decoration.test.ts`,
+      `paint-picture.test.ts`), none of them measured against Excel's PDF. Still reported as left
+      out: soft edges, reflections, inner shadows, scaled or skewed shadows and 3-D of pictures, the
+      shadow or glow of a picture that can be seen through or is an SVG, adjustments of SVG
+      pictures, and charts inside a turned or flipped group. The Calc print profile omits header and
+      footer pictures. Excel printer-dependent pagination across additional printer settings,
+      right-to-left sheets in the Calc profile (the Excel profile prints them from the right edge,
+      not measured against Excel's PDF), and remaining visual differences with Excel and Calc still
+      need parity work.
+
+- [ ] **P2** The Excel grid, print preview and browser print show right-to-left sheets left to
+      right; only the PDF export follows `rightToLeft`.
 
 - [ ] **P3** Rows for 96 dpi outside the sizes measured at 96 dpi (every face but the regular
       one) come from a 144 dpi measurement at the same pixel em, which can be a pixel off.
@@ -403,30 +413,33 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       a formula that already names the later one reads the first, and a PivotTable made of one of
       two such tables with the same columns takes the first of them.
 
-- [ ] **P1** PivotTables that stay read-only and preserved (`pivot/admission.ts`,
-      `pivot/read.ts`): sources outside the workbook (external connections, OLAP and the Data
-      Model); a calculated item on a grouped field (Microsoft documents that the field has to be
-      ungrouped first), a date field or the report filter field itself; giving one field both a
-      timeline and a Date Filter (a file that has both loads as editable when its saved cells are
-      the dates that pass both, `pivot/date-report-filter.test.ts`, and stays out of a shared
-      room, where it cannot be changed, because older releases cannot save it); label filters on date group fields
-      (Excel refuses them through `PivotFilters.Add2`, so they are unmeasured); and a change to
-      calculated fields or groups that would split a cache whose reports on both sides have
-      slicers. Already editable, with a save and reload in this library but no workbook of Excel's
-      to compare: a date field as the report filter, a timeline beside a Date Filter on another
-      field, one timeline on several PivotTables (`pivot/date-report-filter.test.ts`) and a
-      calculated field over a number-grouped field (`pivot/group-calc.test.ts`). The same holds for
-      calculated items beside groups, calculated fields, a report filter or label and value filters
-      of other fields, on several fields at once (where they cross, the last formula in solve order
-      decides; the expected numbers of that test were worked out by hand, not by Excel) and with
-      formulas for single cells: such a report loads as editable only when every
-      computed cell equals the one Excel saved (`pivot/calculated-items.test.ts`). As Microsoft
-      documents, the summary function cannot be changed while there are calculated items, so only
-      Sum value fields can be added; which formula wins when two single-cell formulas overlap is
-      unmeasured. Copying a sheet gives a slicer shared by several of its PivotTables a cache of its
-      own over the copies (`xlsx/edit/sheet-copy-objects.test.ts`). Reports whose ranges overlap stay
-      refused because Excel 16 never saves one (it refuses to create or grow a report over
-      another).
+- [ ] **P1** PivotTables that stay read-only and preserved (`pivot/admission.ts`, `pivot/read.ts`):
+      sources outside the workbook (external connections, OLAP and the Data Model); a calculated
+      item on a grouped field (Microsoft documents that the field has to be ungrouped first), a date
+      field or the report filter field itself; giving one field both a timeline and a Date Filter (a
+      file that has both loads as editable when its saved cells are the dates that pass both,
+      `pivot/date-report-filter.test.ts`, and stays out of a shared room, where it cannot be
+      changed, because older releases cannot save it); label filters on date group fields (Excel
+      refuses them through `PivotFilters.Add2`, so they are unmeasured); and a change to calculated
+      fields or groups that would split a cache whose reports on both sides have slicers; and a
+      report that names conditional format rules of the `x14` extension, or formats by position
+      (`pivot/areas-read.ts`). Already editable, with a save and reload in this library but no
+      workbook of Excel's to compare: formats, conditional formats and texts for errors and empty
+      cells of a report (`pivot/own-formats.test.ts`; after a field moves to another axis the moved
+      items do not show the report's cell styles), a date field as the report filter, a timeline
+      beside a Date Filter on another field, one timeline on several PivotTables
+      (`pivot/date-report-filter.test.ts`) and a calculated field over a number-grouped field
+      (`pivot/group-calc.test.ts`). The same holds for calculated items beside groups, calculated
+      fields, a report filter or label and value filters of other fields, on several fields at once
+      (where they cross, the last formula in solve order decides; the expected numbers of that test
+      were worked out by hand, not by Excel) and with formulas for single cells: such a report loads
+      as editable only when every computed cell equals the one Excel saved
+      (`pivot/calculated-items.test.ts`). As Microsoft documents, the summary function cannot be
+      changed while there are calculated items, so only Sum value fields can be added; which formula
+      wins when two single-cell formulas overlap is unmeasured. Copying a sheet gives a slicer
+      shared by several of its PivotTables a cache of its own over the copies
+      (`xlsx/edit/sheet-copy-objects.test.ts`). Reports whose ranges overlap stay refused because
+      Excel 16 never saves one (it refuses to create or grow a report over another).
 
 - [ ] **P2** The Sheet Views dialog can switch, create, rename, update and delete supported views,
       also while the workbook is shared: the list of views is shared, the view shown is each user's
@@ -462,27 +475,26 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       written has been opened in Excel. In a room that an older release started, the list of rules
       has none of the `x14` rules, and it replaces the one of a newcomer.
 
-- [ ] **P2** Insert cells and delete cells (a band). Allow Edit Ranges can split when crossed
-      and now saves pieces in Excel 16.0's measured order (`xlsx/edit/shift-protected-ranges.test.ts`). Ignored errors
-      move with their existing cells, leaving inserted cells unflagged, including whole-row and
-      whole-column edits (measured in Excel 16, `xlsx/edit/shift-ignored-errors.test.ts`). The
-      auto-filter, whose live range and saved range disagree after a band shift in Excel 16, keeps
-      the saved-markup rule; Excel 16's worksheet AutoFilter restrictions are covered for vertical
-      shifts that would split the filter header and for partial-cell inserts anywhere on a sheet
-      with active criteria. Delete Cells shifted left preserves active criteria and hidden rows,
-      removes the filter if its full header is deleted, and moves an arrows-only filter only when
-      all its cells move together (measured). A right shift starting at or before the first
-      arrows-only filter column is refused if it moves only some filter rows, and moves the filter
-      when all filter rows move together (measured). Some table filter shifts still differ. Excel 16
-      allows horizontal cell shifts entirely left of a table when the selection includes all table
-      rows, including with active filters. A column inserted into a table by Insert cells continues
-      the header to its left as Excel does (the recorded `hB3` case passes,
-      `xlsx/edit/structural-shifts.test.ts`); deleting every data row of a table keeps a one-row
-      table, as in Excel (the recorded `delete-rows-2-to-9` table case passes); a rule whose
-      bounding-box anchor lies in none of its ranges (Excel splits off the deleted cell with `#REF!`
-      and wraps the other formula to `B1048575`) is not reproduced; a multi-range rule is not
-      extended into cells inserted inside its bounding box, and Excel's piece order for the other
-      multi-range bands is not replicated.
+- [ ] **P2** Insert cells and delete cells (a band). Allow Edit Ranges can split when crossed and
+      now saves pieces in Excel 16.0's measured order (`xlsx/edit/shift-protected-ranges.test.ts`).
+      Ignored errors move with their existing cells, leaving inserted cells unflagged, including
+      whole-row and whole-column edits (measured in Excel 16,
+      `xlsx/edit/shift-ignored-errors.test.ts`). The auto-filter, whose live range and saved range
+      disagree after a band shift in Excel 16, keeps the saved-markup rule; Excel 16's worksheet
+      AutoFilter restrictions are covered for vertical shifts that would split the filter header and
+      for partial-cell inserts anywhere on a sheet with active criteria. Delete Cells shifted left
+      preserves active criteria and hidden rows, removes the filter if its full header is deleted,
+      and moves an arrows-only filter only when all its cells move together (measured). A right
+      shift starting at or before the first arrows-only filter column is refused if it moves only
+      some filter rows, and moves the filter when all filter rows move together (measured). Some
+      table filter shifts still differ. Excel 16 allows horizontal cell shifts entirely left of a
+      table when the selection includes all table rows, including with active filters. A column
+      inserted into a table by Insert cells continues the header to its left as Excel does (the
+      recorded `hB3` case passes, `xlsx/edit/structural-shifts.test.ts`); deleting every data row of
+      a table keeps a one-row table, as in Excel (the recorded `delete-rows-2-to-9` table case
+      passes). Still different: with active filter criteria, Shift Up over rows that run past the
+      filter's last row should also remove the filter's rows (two recorded cases, left out of
+      `xlsx/edit/structural-shifts.test.ts`; the recording does not show which other cells move).
 
 ### Calculation
 
@@ -591,9 +603,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       cell's left and top margins, which are read the way Word is reported to write them (`\clpadt`
       is the left one).
 
-- [ ] **P2** Word's PDF can include a selectable space between a generated heading number and its
-      text when a tab separates them, as in `n758883.docx`.
-
 - [ ] **P2** Match Word's vertical offsets for superscript and subscript glyphs. Native controls
       still differ in their baselines at some authored sizes.
 
@@ -667,10 +676,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Match Word's page flow on the corrected A4 paper size in the fractional page
       settings fixtures. Three of the five still differ in page count.
 
-- [ ] **P2** The native Word and LibreOffice PDFs differ on missing bookmark fields in
-      `tdf164905`, equation punctuation in `tdf170171`, and tab-separated text in
-      `tdf106690-cell`. The export follows the observed Word behavior for those cases.
-
 - [ ] **P2** `PAGEREF \p` words for German, French, Portuguese, Russian, Chinese, Japanese and
       Korean display languages are unsourced (their Microsoft articles keep the English "on page #"
       or contradict their own examples, and no localized Word was measured), so they show English.
@@ -683,7 +688,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P2** Match the remaining chart frame, gridline, bar, and title pixels in `tdf134676`.
 
-- [ ] **P2** Explicit chart axis title positioning and text rotation need further native checks.
+- [ ] **P2** The turn of chart titles, axis titles and tick labels is drawn, but not checked against
+      native output. Open: tick labels in the Calc and PowerPoint print layouts, PowerPoint 3-D and
+      ChartEx axis titles, axis titles and turned text in PowerPoint's PDF/static export, manual
+      layout of axis titles in the PowerPoint model, and editing the angle in the Format pane.
 
 - [ ] **P2** Turned table cells (`layout/rotated-table-cell-layout.ts`): a turned cell in a row that
       splits across pages keeps all its text in the row's first part, because where Word puts the
@@ -695,18 +703,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Match the pie plot geometry, border and label positions in `outside_long_data_label`.
 
 - [ ] **P2** Pagination can leave an extra page when a manual break is followed by a new-page
-      section boundary. A page-relative text box can open a page after a break even without
-      trailing text; remaining floating anchor cases need more native comparisons (#504, #509).
+      section boundary. A page-relative text box can open a page after a break even without trailing
+      text; remaining floating anchor cases and page breaks in separate paragraphs before section
+      boundaries need more native comparisons (#504, #509).
 
 - [ ] **P2** Match short-dash left and bottom table borders and their corners in PDF. Native
       controls with intersecting short dashes still differ at some endpoints.
 
 - [ ] **P2** Footnote tables continue at whole-row boundaries. Layout within a split row
       and vertical merges spanning a note continuation need native verification.
-
-- [ ] **P2** A page-relative text box can open a page after a break even without trailing text.
-      Remaining floating anchor cases and page breaks in separate paragraphs before section
-      boundaries need more native comparisons (#504, #509).
 
 - [ ] **P1** Exact text wrapping, borders and cell placement still differ across the 13-page
       floating-table case. Continuations with repeating headers, footnote references, or full-width
@@ -1037,30 +1042,31 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       new workbook with its data alone; paste between browser tabs or after a reload. An equation
       that holds a tracked change, a field or a link is left out of the paste.
 
-- [ ] **P1** Pictures: Picture Format > Crop with Word's crop handles (drag a side or corner,
-      drag the picture under the crop, Enter, Escape or a click elsewhere applies it as one undo
-      step), Crop to Shape, Aspect Ratio, crop by percent and by length in Format Picture, and all
-      seven Wrap Text choices (Picture Format tab and right-click menu, in Print Layout
-      too, inline and floating converted both ways), plus dropping or pasting picture files at the pointer
+- [ ] **P1** Pictures: Picture Format > Crop with Word's crop handles (drag a side or corner, drag
+      the picture under the crop, Enter, Escape or a click elsewhere applies it as one undo step),
+      Crop to Shape, Aspect Ratio, crop by percent and by length in Format Picture, and all seven
+      Wrap Text choices (Picture Format tab and right-click menu, in Print Layout too, inline and
+      floating converted both ways), plus dropping or pasting picture files at the pointer
       (`docx/picture-crop-edit.ts`, `docx/drawing-wrap.ts`, `src/ui/src/docx/picture-crop-mode.ts`,
       `e2e/docx/picture-drop-wrap.spec.ts`). Pictures draw their crop (negative crop as padding),
-      `a:fillRect`, rotation, flips, border (outside the picture as Word strokes it, with the
-      effect extent Word reserves on the line), outline shape, colour adjustments (grayscale,
-      black and white, washout, brightness and contrast, duotone, Set Transparent Color), shadow,
-      inner shadow, glow, soft edge and reflection in the editor, Print Layout and PDF export,
-      checked against Word 16 PDF output (positions within 0.5 pt, borders within 0.01 pt;
-      `docx/picture-look.test.ts`, `docx/pdf-export/pdf-picture-look.test.ts`); artistic effects
-      use the rendering Word saves as the picture. 3-D bevels and camera rotation are drawn in the
+      `a:fillRect`, rotation, flips, border (outside the picture as Word strokes it, with the effect
+      extent Word reserves on the line), outline shape, colour adjustments (grayscale, black and
+      white, washout, brightness and contrast, duotone, Set Transparent Color), shadow, inner
+      shadow, glow, soft edge and reflection in the editor, Print Layout and PDF export, checked
+      against Word 16 PDF output (positions within 0.5 pt, borders within 0.01 pt;
+      `docx/picture-look.test.ts`, `docx/pdf-export/pdf-picture-look.test.ts`); artistic effects use
+      the rendering Word saves as the picture. 3-D bevels and camera rotation are drawn in the
       editor and Print Layout with PowerPoint's bevel lighting and camera code
-      (`src/ui/src/docx/picture-3d.ts`); PDF export shades the bevel into the picture with the shared
-      bevel profiles (`drawingml/bevel-shading.ts`) and warps a turned picture through PowerPoint's
-      measured camera homography (`drawingml/camera-homography.ts`), its box within 1.5 pt of Word
-      16's (`docx/pdf-export/pdf-picture-3d.ts`). Open: the bevel's lighting is approximate and a
-      turned picture is not lit, crop handles for a rotated or flipped picture on Print Layout pages
-      (Crop opens the crop fields for it), wrap polygon editing (Tight and Through follow the
-      authored polygon), wrap and crop for header, footer, note and VML pictures (absolute VML pictures float and save
+      (`src/ui/src/docx/picture-3d.ts`); PDF export shades the bevel into the picture with the
+      shared bevel profiles (`drawingml/bevel-shading.ts`) and warps a turned picture through
+      PowerPoint's measured camera homography (`drawingml/camera-homography.ts`), its box within 1.5
+      pt of Word 16's (`docx/pdf-export/pdf-picture-3d.ts`). Open: the bevel's lighting is
+      approximate and a turned picture is not lit, wrap polygon editing (Tight and Through follow
+      the authored polygon), wrap and crop for VML pictures (absolute VML pictures float and save
       size, position, wrap and stacking edits since #345; crop, inline conversion, rotation, flips
-      and alt text are disabled for them with a reason).
+      and alt text are disabled for them with a reason). Floating pictures in footnotes and endnotes
+      are not drawn in a page's note area, so Wrap Text is disabled there with a reason; Word's own
+      behaviour is not checked.
 
 - [ ] **P2** Inspect Document (File > Info > Check for Issues) inspects and undoably removes
       comments and revisions, document properties and personal information (setting and honouring
@@ -1194,9 +1200,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       direction changes, for Print Layout, PDF, caret, selection and hit test alike, and the text
       between two tabs is ordered on its own (`docx/layout/bidi-order.ts`,
       `text/bidi-levels.test.ts`). Still open: the result is compared with Word only for the
-      documents of the PDF corpus; the PDF holds right-to-left text in the order it is drawn,
-      without `ActualText`, so copying it in reading order depends on the PDF reader and is
-      unproven; and the Word UI has no right-to-left locale or mirrored chrome.
+      documents of the PDF corpus; the PDF holds Hebrew and Arabic in the order they are drawn,
+      without `ActualText`, because PDFium, MuPDF and Xpdf return the letters reversed when it is
+      given and read the drawn order correctly (pdf.js and pypdf still misplace some words, spaces
+      or brackets; Acrobat is untested); and the Word UI has no right-to-left locale or mirrored
+      chrome.
 
 - [ ] **P2** Several pictures with both-sides wrapping on one line (`layout/wrap.ts`): the least
       width of a strip between two pictures is not measured in Word, and a line beside two floating
@@ -1262,9 +1270,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       flat and picture fills are left out; a headless export draws SmartArt without a saved layout
       as its frame (`docx/placeholder-drawing.ts`, `docx/diagram-paint.ts`).
 
-- [ ] **P2** The editing view's CSS line height splits the extra space of multiple line spacing above
-      and below the text, where Word puts it below. Print Layout follows Word: exact spacing puts the
-      baseline 80% down the line and spacing below single shrinks the ascent and descent in
+- [ ] **P2** The editing view puts the extra space of multiple line spacing below the line, except
+      in paragraphs with a border, shading, drop cap, content control, picture, equation, ruby text
+      or page break, the one after such a drawing or break, the one right after a table, and cells
+      turned bottom to top, where CSS still splits it above and below; lines larger than the
+      paragraph's smallest text are only partly moved, and selecting a widely spaced paragraph
+      highlights part of the tighter line before it. Print Layout follows Word: exact spacing puts
+      the baseline 80% down the line and spacing below single shrinks the ascent and descent in
       proportion (`docx/layout/line-metrics.ts`).
 
 - [ ] **P2** Word's justification near a line's fitting threshold is still approximated. Font
@@ -2135,27 +2147,27 @@ installed Visio 16 build is used to check that saved files open without repair.
       the formula of its pin or size as Visio does, stencil drawings with many instances no longer
       exhaust the master proof, and fill and line edits pass container and list lookups that name
       their cells (`edit-replaced-formulas.test.ts`, `edit-formatting-lookups.test.ts`,
-      `edit-master-review.test.ts`). A move, resize or rotation of an
-      ordinary page shape also writes into the formulas that take the value: the first argument of a
-      `BOUND` that is the whole formula, with its limits applied, and the cell a `SETATREF` names,
-      through its `SETATREFEVAL` expression when it has one (`edit-formula-writer.ts`, the recorded
-      Visio 16 results in `edit-replaced-formulas.test.ts`).
-      Open: a `SETATREF` to another shape, to a guarded, limited or redirected cell, with an
-      expression that is not evaluated first, or used twice in one formula is refused, as are both
-      functions on a stencil shape, a line or a group, on a local pin, on a flip, and in a container
-      or list that the editor moves itself; limits that hold the pin of a handle resize away from
-      its anchor are refused (not recorded from Visio); a resize is refused when a size, pin or local pin that keeps its formula
-      cannot be proven to still hold (`edit-resize-paths.test.ts`); format, style and page-size edits still refuse a cell whose own formula reads
-      other cells or is dynamic (`edit-formatting-cell-admission.ts`, `edit-style-admission.ts`,
-      `edit-page-size.ts`); a line weight or other cell that a `CONTAINERSHEETREF(...)!` formula
-      names is refused instead of recalculated, and so is a fill or line that another part of the
-      stencil shape copies (such as a frame or lane in chart styles other than 1 to 3); moving the
-      swimlane list or phase list of a cross-functional flowchart is refused because a formula may
-      read its master pin (`edit-master-move.ts`); resizing refuses stencil geometry it cannot
-      evaluate; an axis that a move leaves in place keeps its formula, where `SetCenter` drops it;
-      and a cache kept with `FORMULA_STALE` stays out of date until Visio recalculates.
-      A cell that only the master defines is read as an input (`edit-recalculate-inherited.ts`), but
-      one the edit changes, or whose master formula names another sheet, still refuses the edit.
+      `edit-master-review.test.ts`). A move, resize or rotation of an ordinary page shape also
+      writes into the formulas that take the value: the first argument of a `BOUND` that is the
+      whole formula, with its limits applied, and the cell a `SETATREF` names, through its
+      `SETATREFEVAL` expression when it has one (`edit-formula-writer.ts`, the recorded Visio 16
+      results in `edit-replaced-formulas.test.ts`). Open: a `SETATREF` to another shape, to a
+      guarded, limited or redirected cell, with an expression that is not evaluated first, or used
+      twice in one formula is refused, as are both functions on a stencil shape, a line or a group,
+      on a local pin, on a flip, and in a container or list that the editor moves itself; limits
+      that hold the pin of a handle resize away from its anchor are refused (not recorded from
+      Visio); a resize is refused when a size, pin or local pin that keeps its formula cannot be
+      proven to still hold (`edit-resize-paths.test.ts`); a format or page setting whose whole
+      formula is `BOUND`, or that uses `SETATREF`, is refused, where Visio writes the value into it;
+      a line weight or other cell that a `CONTAINERSHEETREF(...)!` formula names is refused instead
+      of recalculated, and so is a fill or line that another part of the stencil shape copies (such
+      as a frame or lane in chart styles other than 1 to 3); moving the swimlane list or phase list
+      of a cross-functional flowchart is refused because a formula may read its master pin
+      (`edit-master-move.ts`); resizing refuses stencil geometry it cannot evaluate; an axis that a
+      move leaves in place keeps its formula, where `SetCenter` drops it; and a cache kept with
+      `FORMULA_STALE` stays out of date until Visio recalculates. A cell that only the master
+      defines is read as an input (`edit-recalculate-inherited.ts`), but one the edit changes, or
+      whose master formula names another sheet, still refuses the edit.
 
 - [ ] **P1** Legacy `.vsd` is preview only (no groups, masters, styles, connections, layers or
       text formats; no conversion or editing). `.vdx` opens as a read-only preview
@@ -2314,15 +2326,12 @@ installed Visio 16 build is used to check that saved files open without repair.
       the connector's own text, and a refresh keeps the shape and connector IDs of rows that
       remain and is one undo step.
 
-- [ ] **P1** PDF export still needs a host font for text outside WinAnsi to stay selectable.
-      OpenType fonts with CFF outlines are embedded whole (`text/truetype/cff.ts`,
-      `pdf-embedded-font.ts`), gradient outlines are painted along the stroke with the opacity of
-      each stop, a glow, soft edges and a blurred, fading reflection are drawn
-      (`pdf-svg-effects.test.ts`). Fonts
-      whose licence forbids embedding are refused and reported. Region gradients still require a
-      picture page. In a PDF/A
-      export a page whose text no supplied font covers is a picture without selectable text, and the
-      file has not been run through a PDF/A validator. XPS remains open.
+- [ ] **P1** PDF export still needs a host font for text outside WinAnsi to be drawn as text;
+      without one the page is a picture with an invisible, selectable text layer. OpenType fonts
+      with CFF outlines are embedded whole (`text/truetype/cff.ts`, `pdf-embedded-font.ts`),
+      gradient outlines are painted along the stroke with the opacity of each stop, a glow, soft
+      edges and a blurred, fading reflection are drawn (`pdf-svg-effects.test.ts`). Fonts whose
+      licence forbids embedding are refused and reported. XPS remains open.
 
 - [ ] **P2** The ShapeSheet window changes quoted text, `RGB` colours, Shape Data values and labels,
       `EventDblClick` and actions made of `SETF` steps when nothing else reads the cell
@@ -2337,14 +2346,13 @@ installed Visio 16 build is used to check that saved files open without repair.
       to stop, and a program that edits the file is not stopped (`edit-document-protection.test.ts`,
       `viewer-shape-design.test.ts`).
 
-- [ ] **P2** While text is edited on a shape, the ribbon, the Mini Toolbar and Ctrl+B, Ctrl+I and Ctrl+U
-      format the selected characters, and alignment, indents and bullets the paragraphs they are in
-      (`edit-formatting-range.test.ts`); with no selected characters a character command formats the
-      text typed next (`viewer-inline-text.test.ts`). The editor itself is still a
-      plain text area, so different formatting inside one text shows once the edit ends. Text that a
-      numbered row of a style formats, or a stencil part whose formatting comes from
-      another part, is refused (typed text is then saved without its format, and says so). Editing
-      the text of a stencil shape again replaces all of it in the format of its first characters.
+- [ ] **P2** While text is edited on a shape, the ribbon, the Mini Toolbar and Ctrl+B, Ctrl+I and
+      Ctrl+U format the selected characters, and alignment, indents and bullets the paragraphs they
+      are in (`edit-formatting-range.test.ts`); with no selected characters a character command
+      formats the text typed next (`viewer-inline-text.test.ts`). The editor itself is still a plain
+      text area, so different formatting inside one text shows once the edit ends. Text that a
+      numbered row of a style formats, or a stencil part whose formatting comes from another part,
+      is refused (typed text is then saved without its format, and says so).
 
 ### Ribbon
 

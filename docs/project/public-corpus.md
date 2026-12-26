@@ -285,3 +285,6 @@ layout with the selected fonts and compare the glyph shapes themselves.
 ```powershell
 python -m unittest discover -v -s scripts/pptx-corpus
 ```
+
+Word and LibreOffice also differ on missing bookmark fields in `tdf164905`, equation punctuation in
+`tdf170171` and tab-separated text in `tdf106690-cell`. The Word export follows Word there.
