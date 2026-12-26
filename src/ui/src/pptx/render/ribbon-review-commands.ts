@@ -26,7 +26,7 @@ export interface ReviewRibbonState {
 	/** A comment is current (reached with Previous / Next, or picked in the panel). */
 	hasActiveComment?: boolean;
 	/**
-	 * Unread comments in the whole presentation (`CommentReadController.ribbonState()`). Omitted by
+	 * Unread comments in the whole presentation (`CommentReadState.ribbon`). Omitted by
 	 * a binding without read state, which leaves Mark All as Read disabled with that reason.
 	 */
 	commentReadState?: { unread: number; showBadge: boolean };

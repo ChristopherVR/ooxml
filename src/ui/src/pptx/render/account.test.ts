@@ -1,5 +1,7 @@
+import { IDBFactory } from 'fake-indexeddb';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+import { COMMENT_READ_DATABASE } from '../../comments/read-state-database';
 import {
 	AVATAR_COLOR_SWATCHES,
 	clearAllLocalViewerData,
@@ -91,6 +93,25 @@ describe('clearAllLocalViewerData', () => {
 		expect(mockDelete).toHaveBeenCalledWith('a', undefined, { key: 'a', timestamp: 1, size: 100 });
 		expect(mockDelete).toHaveBeenCalledWith('b', undefined, { key: 'b', timestamp: 2, size: 250 });
 		expect(mockClearPrefs).toHaveBeenCalledOnce();
+	});
+
+	it('forgets which comments were read, on this device or in the store of the host', async () => {
+		mockList.mockResolvedValue([]);
+		vi.stubGlobal('indexedDB', new IDBFactory());
+		await new Promise((resolve) => {
+			const request = indexedDB.open(COMMENT_READ_DATABASE);
+			request.onsuccess = () => {
+				request.result.close();
+				resolve(undefined);
+			};
+		});
+		const provider = { read: async () => [], markRead: async () => {}, clear: vi.fn() };
+		await clearAllLocalViewerData(undefined, provider);
+		expect(provider.clear).toHaveBeenCalledOnce();
+		await expect(indexedDB.databases()).resolves.toHaveLength(1);
+		await clearAllLocalViewerData();
+		await expect(indexedDB.databases()).resolves.toHaveLength(0);
+		vi.unstubAllGlobals();
 	});
 });
 

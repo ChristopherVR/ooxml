@@ -3,9 +3,6 @@ import type { CommentReadStateProvider } from 'ooxml-core/embedding';
 import { openIdbConnection } from '../storage/idb-connection';
 import { COMMENT_READ_DAYS, COMMENT_READ_LIMIT, readStateDay } from './read-state';
 
-/** Where a standalone editor keeps it. The suite uses one database per profile. */
-export const COMMENT_READ_DATABASE = 'ooxml-comment-read';
-
 const STORE = 'read';
 const BY_DAY = 'day';
 
@@ -61,7 +58,7 @@ function deleteOldest(store: IDBObjectStore, count: number, range?: IDBKeyRange)
 
 /**
  * Keeps the comments a person has read on this device, in the IndexedDB database `name`: for each
- * the key of {@link commentReadKey} and the day it was last seen, nothing else. Without IndexedDB
+ * the key of `commentReadKey` and the day it was last seen, nothing else. Without IndexedDB
  * it lasts until the page closes. `now` is for tests.
  */
 export function createCommentReadStore(

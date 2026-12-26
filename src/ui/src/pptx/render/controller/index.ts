@@ -142,6 +142,14 @@ export type {
 	PresentationInkState,
 	PresentationInkTimers,
 } from './presentation-ink-controller';
+export { createCommentReadController } from './comment-read-controller';
+export type {
+	CommentReadController,
+	CommentReadControllerDeps,
+	CommentReadSettings,
+	CommentReadSlide,
+	CommentReadState,
+} from './comment-read-controller';
 export {
 	createCommentsPanelController,
 	findCommentInThread,

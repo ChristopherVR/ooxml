@@ -1,5 +1,6 @@
 import { EDITOR_CARDS_CSS } from './cards-css';
 import { EDITOR_CLUSTER_CSS } from './cluster-css';
+import { EDITOR_COMMENT_READ_CSS } from './comment-read-css';
 import { EDITOR_CONTROLS_CSS } from './controls-css';
 import { EDITOR_FONT_PICKER_CSS } from './font-picker-css';
 import { EDITOR_HOME_LAYOUT_CSS } from './home-layout-css';
@@ -32,5 +33,6 @@ export const EDITOR_CHROME_CSS =
 	EDITOR_TABLE_GRIDLINES_CSS +
 	EDITOR_VIEW_COLOR_CSS +
 	EDITOR_INK_VISIBILITY_CSS +
+	EDITOR_COMMENT_READ_CSS +
 	// Last: the opt-in cards look overrides the default look at equal weight.
 	EDITOR_CARDS_CSS;

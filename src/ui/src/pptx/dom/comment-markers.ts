@@ -1,6 +1,13 @@
 import type { PptxComment } from 'ooxml-core/pptx';
 import type { CanvasSize } from '../index';
-import { activateCommentMarker, buildCommentMarkers, COMMENT_MARKER_SIZE } from '../index';
+import {
+	activateCommentMarker,
+	buildCommentMarkers,
+	COMMENT_MARKER_SIZE,
+	UNREAD_COMMENT_ATTRIBUTE,
+	UNREAD_COMMENT_LABEL_KEY,
+	UNREAD_LABEL_CLASS,
+} from '../index';
 
 import type { Translator } from '../i18n/translator';
 import { createEl } from './dom';
@@ -26,6 +33,7 @@ export function appendCommentMarkers(
 	canvasSize: CanvasSize,
 	t: Translator,
 	onMarkerClick?: (commentId: string) => void,
+	isNew?: (comment: PptxComment) => boolean,
 ): void {
 	if (comments.length === 0) {
 		return;
@@ -41,6 +49,7 @@ export function appendCommentMarkers(
 		canvasSize.width,
 		canvasSize.height,
 		t('pptx.comments.unknownAuthor'),
+		isNew,
 	);
 	for (const marker of markers) {
 		const dot = createEl(doc, 'button', 'pptxv-comment-marker', {
@@ -73,6 +82,15 @@ export function appendCommentMarkers(
 			activateCommentMarker(event, () => onMarkerClick?.(marker.commentId)),
 		);
 		overlay.appendChild(dot);
+		const { labelId } = marker.unread;
+		if (labelId) {
+			dot.setAttribute(UNREAD_COMMENT_ATTRIBUTE, 'true');
+			dot.setAttribute('aria-describedby', labelId);
+			const label = createEl(doc, 'span', UNREAD_LABEL_CLASS);
+			label.id = labelId;
+			label.textContent = t(UNREAD_COMMENT_LABEL_KEY);
+			overlay.appendChild(label);
+		}
 	}
 	stage.appendChild(overlay);
 }

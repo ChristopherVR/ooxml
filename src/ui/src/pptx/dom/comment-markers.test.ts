@@ -33,4 +33,28 @@ describe('appendCommentMarkers', () => {
 		appendCommentMarkers(document, stage, [], canvasSize, createTranslator());
 		expect(stage.querySelector('.pptxv-comment-markers')).toBeNull();
 	});
+
+	it('describes the marker of an unread comment, and keeps its name', () => {
+		const stage = document.createElement('div');
+		const comments: PptxComment[] = [
+			{ id: '1', text: 'Read', author: 'Alice' },
+			{ id: '1', text: 'New', author: 'Bob' },
+		];
+		appendCommentMarkers(
+			document,
+			stage,
+			comments,
+			canvasSize,
+			createTranslator(),
+			undefined,
+			(comment) => comment.author === 'Bob',
+		);
+		const [read, unread] = stage.querySelectorAll('button');
+		expect(read?.hasAttribute('data-pptx-comment-unread')).toBe(false);
+		expect(read?.hasAttribute('aria-describedby')).toBe(false);
+		expect(unread?.getAttribute('data-pptx-comment-unread')).toBe('true');
+		expect(unread?.getAttribute('aria-label')).toBe('Bob: New');
+		const label = stage.querySelector(`#${unread?.getAttribute('aria-describedby')}`);
+		expect(label?.textContent).toBe('Unread comment');
+	});
 });

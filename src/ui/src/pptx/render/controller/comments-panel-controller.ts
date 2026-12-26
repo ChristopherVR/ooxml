@@ -57,6 +57,8 @@ export interface CommentsPanelControllerDeps {
 	selectedElementId?(): string | null | undefined;
 	/** Replace the deck: one undoable step, marked dirty. */
 	commit(slides: PptxSlide[]): void;
+	/** A comment or reply was written here, called before it is committed (see `CommentReadController`). */
+	wrote?(comment: PptxComment): void;
 }
 
 export interface CommentsPanelController extends PptxController<CommentsPanelState> {
@@ -147,6 +149,7 @@ export function createCommentsPanelController(
 	const apply = (
 		slideIndex: number,
 		transform: (comments: PptxComment[]) => PptxComment[] | null,
+		written?: (comments: readonly PptxComment[]) => PptxComment | undefined,
 	): PptxComment[] | null => {
 		if (!deps.canEdit()) {
 			return null;
@@ -159,6 +162,10 @@ export function createCommentsPanelController(
 		const next = transform([...(slide.comments ?? [])]);
 		if (!next) {
 			return null;
+		}
+		const comment = written?.(next);
+		if (comment) {
+			deps.wrote?.(comment);
 		}
 		deps.commit(replaceSlideComments(slides, slideIndex, next));
 		return next;
@@ -187,16 +194,19 @@ export function createCommentsPanelController(
 			if (text.trim().length === 0) {
 				return null;
 			}
-			const next = apply(slideIndex, (comments) =>
-				addCommentToList(
-					comments,
-					text,
-					deps.authorName(),
-					undefined,
-					undefined,
-					deps.selectedElementId?.() ?? undefined,
-					state.draftMentionsBySlideId[slide.id],
-				),
+			const next = apply(
+				slideIndex,
+				(comments) =>
+					addCommentToList(
+						comments,
+						text,
+						deps.authorName(),
+						undefined,
+						undefined,
+						deps.selectedElementId?.() ?? undefined,
+						state.draftMentionsBySlideId[slide.id],
+					),
+				(comments) => comments.at(-1),
 			);
 			if (!next) {
 				return null;
@@ -288,14 +298,19 @@ export function createCommentsPanelController(
 			if (text.trim().length === 0) {
 				return null;
 			}
-			const next = apply(slideIndex, (comments) =>
-				replyToCommentInList(
-					comments,
-					commentId,
-					text,
-					deps.authorName(),
-					state.replyMentionsById[commentId],
-				),
+			const reply = (comments: readonly PptxComment[]) =>
+				findCommentInThread(comments, commentId)?.replies?.at(-1);
+			const next = apply(
+				slideIndex,
+				(comments) =>
+					replyToCommentInList(
+						comments,
+						commentId,
+						text,
+						deps.authorName(),
+						state.replyMentionsById[commentId],
+					),
+				reply,
 			);
 			if (!next) {
 				return null;
@@ -306,8 +321,7 @@ export function createCommentsPanelController(
 				replyDraftById: without(latest.replyDraftById, commentId),
 				replyMentionsById: without(latest.replyMentionsById, commentId),
 			});
-			const parent = findCommentInThread(next, commentId);
-			return parent?.replies?.at(-1)?.id ?? null;
+			return reply(next)?.id ?? null;
 		},
 		pruneDrafts() {
 			const ids = new Set(deps.slides().map((slide) => slide.id));

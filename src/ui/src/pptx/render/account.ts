@@ -1,5 +1,6 @@
-import type { DocumentStorage } from 'ooxml-core/embedding';
+import type { CommentReadStateProvider, DocumentStorage } from 'ooxml-core/embedding';
 
+import { clearCommentReadState } from '../../comments/read-state-database';
 import { clearAutosaveSnapshots } from './autosave-maintenance';
 import { listAutosaveSnapshots } from './autosave-store';
 import { clearStoredViewerPrefs, writeStoredViewerPrefs } from './viewer-prefs-storage';
@@ -77,14 +78,19 @@ export async function getLocalStorageUsageSummary(
 }
 
 /**
- * Delete every locally stored presentation/recovery snapshot and persisted
- * viewer preference (theme/locale/profile). Irreversible; callers should
- * confirm with the user before invoking this.
+ * Delete every locally stored presentation/recovery snapshot, persisted
+ * viewer preference (theme/locale/profile) and record of which comments were read. Irreversible; callers should
+ * confirm with the user before invoking this. `commentReadState` is the host's
+ * store for read comments, when it has one (`comments.readState.provider`).
  */
-export async function clearAllLocalViewerData(storage?: DocumentStorage | null): Promise<void> {
+export async function clearAllLocalViewerData(
+	storage?: DocumentStorage | null,
+	commentReadState?: CommentReadStateProvider,
+): Promise<void> {
 	// With a host recovery store, only one that lists its copies is cleared (see autosave-maintenance).
 	await clearAutosaveSnapshots(storage);
 	clearStoredViewerPrefs();
+	await clearCommentReadState(commentReadState);
 }
 
 /** Persist an updated profile via the shared viewer-prefs store. */

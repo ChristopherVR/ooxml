@@ -13,6 +13,7 @@
 
 import type { PptxComment } from 'ooxml-core/pptx';
 
+import { unreadCommentCue, type UnreadCue } from './comment-read-cues';
 import { getCommentMarkerPosition } from './element';
 
 /** Rendered diameter of a marker dot, in unscaled slide px. */
@@ -33,6 +34,8 @@ export interface CommentMarkerDescriptor {
 	y: number;
 	/** Tooltip text: `"<author>: <text>"`. */
 	title: string;
+	/** Unread for the person at the screen (see {@link unreadCommentCue}). */
+	unread: UnreadCue;
 }
 
 /** The marker tooltip: `"<author>: <text>"`, falling back for blank authors. */
@@ -44,12 +47,15 @@ export function commentMarkerTitle(comment: PptxComment, fallbackAuthor: string)
  * Map a slide's comments to renderable marker descriptors.
  * @param fallbackAuthor label used in the tooltip when a comment has no author
  *   (bindings pass their localized "Unknown" string).
+ * @param isNew whether a comment or one of its replies is marked as new
+ *   (`CommentReadState.isNewThread`); without it no marker is.
  */
 export function buildCommentMarkers(
 	comments: readonly PptxComment[],
 	canvasWidth: number,
 	canvasHeight: number,
 	fallbackAuthor: string,
+	isNew?: (comment: PptxComment) => boolean,
 ): CommentMarkerDescriptor[] {
 	return comments.map((comment, index) => {
 		const pos = getCommentMarkerPosition(comment, index, canvasWidth, canvasHeight);
@@ -59,6 +65,7 @@ export function buildCommentMarkers(
 			x: pos.x,
 			y: pos.y,
 			title: commentMarkerTitle(comment, fallbackAuthor),
+			unread: unreadCommentCue(isNew?.(comment), 'marker', index),
 		};
 	});
 }

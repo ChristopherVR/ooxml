@@ -3,7 +3,13 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { createCommentsPanelController, findCommentInThread } from './comments-panel-controller';
 
-function setup(options: { canEdit?: boolean; selected?: string | null } = {}) {
+function setup(
+	options: {
+		canEdit?: boolean;
+		selected?: string | null;
+		wrote?: (comment: PptxComment) => void;
+	} = {},
+) {
 	let slides: PptxSlide[] = [
 		{
 			id: 's1',
@@ -30,6 +36,7 @@ function setup(options: { canEdit?: boolean; selected?: string | null } = {}) {
 		authorName: () => 'Me',
 		selectedElementId: () => options.selected ?? null,
 		commit,
+		wrote: options.wrote,
 	});
 	return {
 		controller,
@@ -135,5 +142,23 @@ describe('comments panel controller', () => {
 		expect(after).not.toBe(before);
 		controller.pruneDrafts();
 		expect(controller.getSnapshot()).toBe(after);
+	});
+
+	it('reports each comment and reply written here before it is committed', () => {
+		const wrote = vi.fn<(comment: PptxComment) => void>();
+		const { controller, commit } = setup({ wrote });
+		wrote.mockImplementation(() =>
+			expect(commit).toHaveBeenCalledTimes(wrote.mock.calls.length - 1),
+		);
+		controller.setDraft('s1', 'Mine');
+		const id = controller.add(0);
+		controller.startReply('c1');
+		controller.setReplyDraft('c1', 'Answer');
+		const reply = controller.submitReply(0, 'c1');
+		controller.toggleResolved(0, 'c1');
+		controller.startEdit('s1', 'c1');
+		controller.setEditDraft('c1', 'Edited');
+		controller.saveEdit(0, 'c1');
+		expect(wrote.mock.calls.map(([comment]) => comment.id)).toStrictEqual([id, reply]);
 	});
 });

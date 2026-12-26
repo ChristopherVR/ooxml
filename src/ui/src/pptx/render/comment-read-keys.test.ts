@@ -3,7 +3,7 @@ import { PptxHandler, PresentationBuilder } from 'ooxml-core/pptx';
 import type { PptxComment, PptxSlide } from 'ooxml-core/pptx';
 import { expect, it } from 'vitest';
 
-import { commentReadKey } from '../../comments/read-state';
+import { commentReadKey } from '../../comments/read-state-key';
 
 const flatten = (comments: readonly PptxComment[] = []): PptxComment[] =>
 	comments.flatMap((comment) => [comment, ...flatten(comment.replies)]);

@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
-import { canBeUnread, COMMENT_READ_DAYS, commentReadKey, isOwnComment } from './read-state';
+import { canBeUnread, COMMENT_READ_DAYS, isOwnComment } from './read-state';
+import { commentReadKey } from './read-state-key';
 
 const now = Date.parse('2026-12-26T12:00:00Z');
 const day = 86_400_000;

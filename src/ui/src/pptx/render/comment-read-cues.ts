@@ -1,0 +1,58 @@
+/**
+ * comment-read-cues.ts: the one contract every binding uses to show what the person at the screen
+ * has not read: a "New" chip in the comments pane, a dot on the comment's marker on the slide and
+ * a dot on the slide's thumbnail. `controller/comment-read-controller.ts` decides which.
+ *
+ * Each cue has a shape as well as a colour, and a text node the element points at with
+ * `aria-describedby`, so the accessible names the panes and thumbnails already have stay as they
+ * are (the same contract as `hidden-slide-cue.ts`). The look is in `editor-chrome/comment-read-css`.
+ */
+
+/** On a comment row and on a comment's marker while the comment is new. */
+export const UNREAD_COMMENT_ATTRIBUTE = 'data-pptx-comment-unread';
+/** On a thumbnail while its slide has unread comments. */
+export const UNREAD_SLIDE_ATTRIBUTE = 'data-pptx-slide-unread';
+/** The visible chip in a comment row; its text is {@link NEW_COMMENT_LABEL_KEY}. */
+export const NEW_COMMENT_CHIP_CLASS = 'pptx-comment-new';
+/** The text node of a marker or a thumbnail: read out, not seen. */
+export const UNREAD_LABEL_CLASS = 'pptx-unread-label';
+
+export const NEW_COMMENT_LABEL_KEY = 'pptx.comments.new';
+export const UNREAD_COMMENT_LABEL_KEY = 'pptx.comments.unread';
+export const UNREAD_SLIDE_LABEL_KEY = 'pptx.comments.slideUnread';
+
+/** What a binding needs to mark one element. Without a cue every value omits its attribute. */
+export interface UnreadCue {
+	/** Whether to show it, for the element that carries the text. */
+	readonly unread: boolean;
+	/** Value of the marking attribute. */
+	readonly marker: 'true' | undefined;
+	/** Id of the text node, and the value of `aria-describedby`. */
+	readonly labelId: string | undefined;
+}
+
+const NONE: UnreadCue = { unread: false, marker: undefined, labelId: undefined };
+
+const cue = (unread: boolean | undefined, id: string): UnreadCue =>
+	unread ? { unread: true, marker: 'true', labelId: id } : NONE;
+
+/**
+ * The cue of a comment (or reply). `position` tells the comments of one `surface` apart: their ids
+ * cannot, as two authors can have the same one in a file.
+ */
+export function unreadCommentCue(
+	isNew: boolean | undefined,
+	surface: string,
+	position: string | number,
+): UnreadCue {
+	return cue(isNew, `pptx-comment-unread-${surface}-${position}`);
+}
+
+/** The cue of a slide's thumbnail, from its number of unread comments. */
+export function unreadSlideCue(
+	unreadCount: number | undefined,
+	surface: string,
+	slideIndex: number,
+): UnreadCue {
+	return cue(!!unreadCount, `pptx-slide-unread-${surface}-${slideIndex}`);
+}
