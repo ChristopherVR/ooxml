@@ -48,6 +48,36 @@ it('keeps what has a place of a batch, whose author has one part in a deleted pa
 	expect(b.client.hasPendingAck).toBe(false);
 });
 
+it('still waits for the answer to typing whose paragraph its author deleted since', () => {
+	const { a, b, send, edit, authority } = session();
+	edit(a, (tr) => tr.insertText('X', 1));
+	const sent = a.client.createPendingBatch(a.state);
+	edit(a, (tr) => tr.delete(0, 6));
+	edit(b, (tr) => tr.insertText('Y', 11));
+	expect(send(b)).toBe('accepted');
+	// The deletion takes the typing out of the document, but the server is yet to put it there.
+	expect(a.client.createPendingBatch(a.state)).toBe(sent);
+	expect(send(a)).toBe('accepted');
+	expect(send(a)).toBe('accepted');
+	expect(send(a)).toBeUndefined();
+	for (const doc of [a.state.doc, b.state.doc, authority.doc])
+		expect(texts(doc)).toEqual(['two', 'Ythree']);
+});
+
+it('sends what was written in a long time without a connection in parts that a server takes', () => {
+	const { a, b, send, edit, authority } = session();
+	for (let count = 0; count < 1201; count++) edit(a, (tr) => tr.insertText('x', 1));
+	for (let count = 0; count < 3; count++) edit(a, (tr) => tr.insertText('y'.repeat(400_000), 1));
+	let batches = 0;
+	while (a.client.createPendingBatch(a.state)) {
+		expect(send(a)).toBe('accepted');
+		batches++;
+	}
+	expect(batches).toBe(4);
+	for (const doc of [a.state.doc, b.state.doc, authority.doc])
+		expect(texts(doc)[0]).toHaveLength(3 + 1201 + 1_200_000);
+});
+
 it('goes on after a batch of which nothing has a place, with what was typed since', () => {
 	const { a, b, send, edit, authority } = session();
 	edit(a, (tr) => tr.delete(5, 10));

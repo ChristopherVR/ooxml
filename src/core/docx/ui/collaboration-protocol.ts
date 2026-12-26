@@ -2,6 +2,7 @@ import type { Schema } from 'prosemirror-model';
 import { Step } from 'prosemirror-transform';
 import { freezeDeep } from '../../collab/ordering';
 import { isValidId } from '../../collab/validation';
+import { MAX_LENGTH, MAX_STEPS } from './batch-limits';
 import { receivedStep } from './list-step';
 
 export interface CollaborationConfig {
@@ -27,32 +28,32 @@ export const freezeBatch = (batch: StepBatch): StepBatch => freezeDeep(batch);
 
 export function parseBatch(value: unknown, schema: Schema): ParsedBatch | string {
 	if (!value || typeof value !== 'object' || Array.isArray(value)) return 'Batch must be an object';
-	const input = value as Record<string, unknown>;
-	if (input.protocol !== 1) return 'Unsupported collaboration protocol';
-	if (!isValidId(input.sessionId) || !isValidId(input.batchId) || !isValidId(input.clientId))
+	const { protocol, sessionId, batchId, version, clientId, steps } = value as Record<
+		string,
+		unknown
+	>;
+	if (protocol !== 1) return 'Unsupported collaboration protocol';
+	if (!isValidId(sessionId) || !isValidId(batchId) || !isValidId(clientId))
 		return 'Session, batch, and client IDs must be non-empty strings';
-	if (!Number.isSafeInteger(input.version) || Number(input.version) < 0)
+	if (!Number.isSafeInteger(version) || Number(version) < 0)
 		return 'Version must be a non-negative safe integer';
-	if (!Array.isArray(input.steps) || input.steps.length < 1 || input.steps.length > 500)
+	if (!Array.isArray(steps) || steps.length < 1 || steps.length > MAX_STEPS)
 		return 'Batch must contain between 1 and 500 steps';
-	let serialized: string;
 	try {
-		serialized = JSON.stringify(input.steps);
-	} catch {
-		return 'Steps are not serializable';
-	}
-	if (serialized.length > 1_000_000) return 'Step batch exceeds the 1 MB limit';
-	try {
-		const steps = input.steps.map((step) => receivedStep(Step.fromJSON(schema, step), step));
+		if (JSON.stringify(steps).length > MAX_LENGTH) return 'Step batch exceeds the 1 MB limit';
 		const batch: StepBatch = {
-			protocol: 1,
-			sessionId: input.sessionId,
-			batchId: input.batchId,
-			version: Number(input.version),
-			clientId: input.clientId,
-			steps: input.steps,
+			protocol,
+			sessionId,
+			batchId,
+			version: Number(version),
+			clientId,
+			steps,
 		};
-		return { batch, steps, fingerprint: JSON.stringify(batch) };
+		return {
+			batch,
+			steps: steps.map((step) => receivedStep(Step.fromJSON(schema, step), step)),
+			fingerprint: JSON.stringify(batch),
+		};
 	} catch (cause) {
 		return cause instanceof Error ? `Invalid step JSON: ${cause.message}` : 'Invalid step JSON';
 	}

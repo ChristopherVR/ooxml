@@ -92,8 +92,7 @@ export class CollaborationAuthority {
 
 			let mapFrom = steps.length;
 			for (const step of steps) {
-				const mapped = step.map(transform.mapping.slice(mapFrom));
-				mapFrom--;
+				const mapped = step.map(transform.mapping.slice(mapFrom--));
 				// Its place is gone, as is the text typed in a row that somebody deleted meanwhile. The
 				// author leaves the step out as well, once they receive what took the place away.
 				if (!mapped || transform.maybeStep(mapped).failed) continue;
@@ -109,11 +108,8 @@ export class CollaborationAuthority {
 		}
 
 		const committedBatch = freezeBatch({
-			protocol: 1,
-			sessionId: this.sessionId,
-			batchId: batch.batchId,
+			...batch,
 			version: this.version,
-			clientId: batch.clientId,
 			steps: committed.map((step) => step.toJSON()),
 		});
 		const committedStart = transform.steps.length - committed.length;

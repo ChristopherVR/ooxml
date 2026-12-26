@@ -9,6 +9,7 @@ import {
 	type CollaborationConfig,
 	type StepBatch,
 } from './collaboration-protocol';
+import { batchOf } from './batch-limits';
 import { mergeReceivedLists } from './collaboration-merge';
 import { stepsForOthers } from './list-step';
 import { RECEIVED_STEPS_META } from './shared-anchors';
@@ -88,15 +89,16 @@ export class CollaborationClient {
 			throw new Error('EditorState uses a different collaboration client ID');
 		// Batch IDs are scoped by clientId in the protocol cache, so keep this
 		// identifier bounded even when clientId itself uses the full 160 chars.
+		const steps = batchOf(sendable.steps);
 		this.pending = freezeBatch({
 			protocol: 1,
 			sessionId: this.sessionId,
 			batchId: String(++this.sequence),
 			version: sendable.version,
 			clientId: this.clientId,
-			steps: sendable.steps.map((step) => step.toJSON()),
+			steps,
 		});
-		this.left = sendable.steps.length;
+		this.left = steps.length;
 		return this.pending;
 	}
 
@@ -145,11 +147,11 @@ export class CollaborationClient {
 		this.received.remember(batch.clientId, batch.batchId, fingerprint, undefined);
 		if (own) this.left = 0;
 		else if (this.pending) {
+			// A step that was put back mirrors the one that took it off, the last of which was the first's.
 			const rebased = transaction.getMeta('rebased') as number;
-			const placed = sendableSteps(state)!
-				.steps.slice(0, this.left)
-				.filter((step, index) => step.map(transaction.mapping.slice(rebased - index)));
-			this.left = Math.min(placed.length, transaction.steps.length - rebased - steps.length);
+			const isBack = (_: Step, index: number) =>
+				transaction.mapping.getMirror(rebased - 1 - index) !== undefined;
+			this.left = sendableSteps(state)!.steps.slice(0, this.left).filter(isBack).length;
 		}
 		// The server has nothing to accept of a batch whose steps all lost their place.
 		if (!this.left) this.pending = undefined;
