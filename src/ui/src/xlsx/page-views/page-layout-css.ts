@@ -2,10 +2,10 @@
 // colours come from the editor's `--xve-*` tokens.
 export const PAGE_LAYOUT_CSS = `
 .xve-grid-host[data-view="pageLayout"]>.xg-root{display:none}
-.xpl-root{position:absolute;inset:0;overflow:auto;background:var(--xve-page-surround, var(--office-surface, #e6e6e6));
+.xpl-root{position:absolute;inset:0;direction:ltr;overflow:auto;background:var(--xve-page-surround, var(--office-surface, #e6e6e6));
 	font-family:var(--xve-font,var(--office-font,system-ui,sans-serif));outline:none;color:#000;-webkit-user-select:none;user-select:none}
 .xpl-root[hidden]{display:none}
-/* A right-to-left sheet: the first page is where the scroller starts, at the right. */
+/* The sheet sets its direction, not the page around the editor. A right-to-left one: the first page is where the scroller starts, at the right. */
 .xpl-root[data-rtl]{direction:rtl}
 .xpl-root[data-rtl]>.xpl-sizer{direction:ltr;width:max-content;min-width:100%}
 .xpl-sizer{display:grid;grid-template-columns:20px 1fr;grid-template-rows:20px 1fr;position:relative}

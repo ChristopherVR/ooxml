@@ -178,3 +178,24 @@ test('Print Preview and Page Layout view show a right-to-left sheet from the rig
 	const rows = await rect(sheet.locator('.xpl-rowhdr').first());
 	expect(rows.x).toBeGreaterThanOrEqual(cell.right);
 });
+
+test('a right-to-left page does not turn the pages of a left-to-right sheet', async ({ page }) => {
+	await newWorkbook(page);
+	await typeInActiveCell(page, 'First!');
+	await goToCell(page, 'B1');
+	await typeInActiveCell(page, 'Second');
+	await page.evaluate(() => (document.documentElement.dir = 'rtl'));
+	await ribbon(page).getByRole('tab', { name: 'View', exact: true }).click();
+	await clickRibbonControl(page, ribbon(page).locator('[data-command="view.page-layout"]:visible'));
+	const sheet = editor(page).locator('.xpl-page').first();
+	const first = sheet.locator('td', { hasText: 'First!' });
+	const [cell, next, label] = await Promise.all([
+		rect(first),
+		rect(sheet.locator('td', { hasText: 'Second' })),
+		rect(sheet.locator('.xpl-colhdr').first()),
+	]);
+	expect(next.x).toBeCloseTo(cell.right, 0);
+	// The headings are placed on their own: they have to name the columns under them.
+	expect(cell.x).toBeCloseTo(label.x, 0);
+	await expect(first).toHaveCSS('direction', 'ltr');
+});
