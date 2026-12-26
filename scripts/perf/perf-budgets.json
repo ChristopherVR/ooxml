@@ -53,7 +53,7 @@
 		"package/ooxml-core/pptx/cli": 1769472,
 		"package/ooxml-core/pptx/converter": 669696,
 		"package/ooxml-core/pptx/node": 2048,
-		"package/ooxml-core/pptx/pdf-export": 493568,
+		"package/ooxml-core/pptx/pdf-export": 508928,
 		"package/ooxml-core/pptx/signature-node": 56320,
 		"package/ooxml-core/pptx/smartart-layouts": 721920,
 		"package/ooxml-core/pptx/ui": 95232,
