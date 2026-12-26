@@ -66,6 +66,7 @@ import {
 	THEME_CATALOG,
 	withSaveFailureToast,
 	NEW_WHILE_SHARED_TOAST,
+	createCoachController,
 	writeStoredViewerPrefs,
 	confirmExternalHyperlinkDialog,
 	createPresenterSessionController,
@@ -347,6 +348,19 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	}
 	private presenterView: ResponsivePresenterViewHandle | null = null;
 	private detachLiveShow: (() => void) | undefined;
+	/** Slide Show > Rehearse with Coach. */
+	readonly coach = createCoachController({
+		live: this.live,
+		root: () => this.lifecycle.chrome.root,
+		slides: () => this.store.get().slides,
+		startShow: () => {
+			this.goToSlide(this.firstShowSlideIndex());
+			void this.enterPresentation();
+		},
+		options: () => this.getResolvedCustomization().coach,
+		locale: () => this.getLocale(),
+		translate: (key) => this.t(key),
+	});
 	/** Design > Designer, for the ribbon. */
 	readonly designer: DesignerController;
 	private pendingChromeRebuild = false;
@@ -795,6 +809,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			playback: this.renderer.presentationPlayback,
 			annotations: this.annotations,
 			root: () => this.lifecycle.chrome.root,
+			endShow: () => void this.exitPresentation(),
 		});
 		this.showCaptions = attachShowCaptions({
 			store: this.store,
@@ -2994,6 +3009,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		this.parityWorkflows.closeNotesPage();
 		this.detachLiveShow?.();
 		this.designer.dispose();
+		this.coach.dispose();
 		this.showCaptions?.detach();
 		this.presenterSession.dispose();
 		this.renderer.disposePackageDisplay();

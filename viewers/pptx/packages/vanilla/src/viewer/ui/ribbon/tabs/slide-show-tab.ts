@@ -36,6 +36,7 @@ export function createSlideShowTab(
 		'slideShow.present.presenterView': handlers.openPresenterView,
 		'slideShow.startSlideShow.customShow': handlers.openCustomShows,
 		'slideShow.present.broadcast': handlers.openBroadcast,
+		'slideShow.setUp.rehearseWithCoach': handlers.rehearseWithCoach,
 		'slideShow.setUp.setUpSlideShow': handlers.openSetUp,
 		'slideShow.setUp.hideSlide': handlers.toggleHideSlide,
 		'slideShow.setUp.rehearseTimings': handlers.startRehearsal,

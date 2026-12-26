@@ -171,6 +171,7 @@ export interface RibbonSlideShowHandlers {
 	 */
 	toggleHideSlide(): void;
 	startRehearsal(): void;
+	rehearseWithCoach(): void;
 	openCustomShows(): void;
 	toggleSubtitles(): void;
 	openSubtitleSettings(): void;

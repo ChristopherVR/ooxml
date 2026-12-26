@@ -103,6 +103,7 @@ function buildHandlers(): RibbonHandlers {
 			openBroadcast: vi.fn(),
 			openSetUp: vi.fn(),
 			startRehearsal: vi.fn(),
+			rehearseWithCoach: vi.fn(),
 			openCustomShows: vi.fn(),
 			toggleSubtitles: vi.fn(),
 			openSubtitleSettings: vi.fn(),

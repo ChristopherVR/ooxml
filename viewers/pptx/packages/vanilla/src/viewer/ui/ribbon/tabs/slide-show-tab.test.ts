@@ -13,6 +13,7 @@ function makeHandlers(over: Partial<RibbonSlideShowHandlers> = {}): RibbonSlideS
 		openBroadcast: vi.fn(),
 		openSetUp: vi.fn(),
 		startRehearsal: vi.fn(),
+		rehearseWithCoach: vi.fn(),
 		openCustomShows: vi.fn(),
 		toggleSubtitles: vi.fn(),
 		openSubtitleSettings: vi.fn(),
@@ -68,12 +69,12 @@ describe('createSlideShowTab', () => {
 		);
 	});
 
-	it('offers the Set Up group including the unimplemented placeholders', () => {
+	it('offers the Set Up group with Rehearse with Coach', () => {
 		const t = createTranslator();
-		const tab = createSlideShowTab(document, t, makeHandlers());
-		expect(
-			(control(tab, t('pptx.slideShow.rehearseCoach')) as HTMLButtonElement).disabled,
-		).toBeTruthy();
+		const rehearseWithCoach = vi.fn();
+		const tab = createSlideShowTab(document, t, makeHandlers({ rehearseWithCoach }));
+		control(tab, t('pptx.slideShow.rehearseCoach')).click();
+		expect(rehearseWithCoach).toHaveBeenCalledOnce();
 		expect(control(tab, t('pptx.slideShow.setUp'))).toBeTruthy();
 		expect(control(tab, t('pptx.slideShow.rehearseTimings'))).toBeTruthy();
 	});
@@ -188,6 +189,7 @@ function harness(hiddenActions?: readonly ['broadcast']) {
 		openSetUp: vi.fn(),
 		toggleHideSlide: vi.fn(),
 		startRehearsal: vi.fn(),
+		rehearseWithCoach: vi.fn(),
 		openCustomShows: vi.fn(),
 		toggleSubtitles: vi.fn(),
 		openSubtitleSettings: vi.fn(),

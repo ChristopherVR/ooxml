@@ -12,6 +12,7 @@ export interface LiveShowDeps {
 	playback: PresentationPlayback;
 	annotations: PresentationAnnotationsHost;
 	root(): HTMLElement;
+	endShow(): void;
 }
 
 /**
@@ -37,6 +38,7 @@ export function attachLiveShow(deps: LiveShowDeps): () => void {
 				return endOfShow ? undefined : slides[currentSlide]?.id;
 			},
 			order: () => showSlideOrder(store.get()),
+			end: deps.endShow,
 			isMoving: () => playback.isTransitioning() || annotations.isDrawing(),
 			changing({ before, now, slideAt, place }) {
 				session.deckChanged(before, now);
