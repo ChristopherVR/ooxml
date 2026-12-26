@@ -10,7 +10,7 @@ import { VisioPackage } from './package';
 import { parseVsdx } from './parser';
 import { visioGroupCommand, visioUngroupCommand } from './ui/shape-group';
 import { visioMovementShape } from './ui/shape-move';
-import { visioResizeShape } from './ui/shape-resize';
+import { visioResizeFrame, visioResizeShape } from './ui/shape-resize';
 import { visioRotationShape } from './ui/shape-rotation';
 
 const PAGE = { pageId: '0' };
@@ -78,20 +78,35 @@ it('groups lines with free ends, moves the group and lets them go in place', asy
 	const group = page.shapes.find((shape) => shape.id === command.shapeId)!;
 	expect(visioMovementShape(page, group.id)?.id).toBe(group.id);
 	expect(visioRotationShape(page, group.id)?.id).toBe(group.id);
-	// How Visio scales the free end was not recorded, so the group offers no resize.
-	expect(visioResizeShape(page, group.id)).toBeUndefined();
-	await expect(
-		run(grouped, [
-			{
-				type: 'resize-shape',
-				...PAGE,
-				shapeId: group.id,
-				width: 9,
-				height: 8,
-				anchor: { x: 0.5, y: 0.5 },
-			},
-		]),
-	).rejects.toMatchObject({ code: 'UNSUPPORTED_GROUP_EDIT' });
+	// Visio 16.0 scales free ends proportionally with the group's width and height.
+	expect(visioResizeShape(page, group.id)?.id).toBe(group.id);
+	const frame = visioResizeFrame(group, group, { x: 0, y: 0 })!;
+	const oldW = frame.width;
+	const oldH = frame.height;
+	const resized = await run(grouped, [
+		{
+			type: 'resize-shape',
+			...PAGE,
+			shapeId: group.id,
+			width: oldW * 2,
+			height: oldH * 1.5,
+			anchor: { x: 0, y: 0 },
+		},
+	]);
+	const originX = frame.pinX - oldW / 2;
+	const originY = frame.pinY - oldH / 2;
+	const scalePt = (x: number, y: number) => [
+		originX + (x - originX) * 2,
+		originY + (y - originY) * 1.5,
+	];
+	// Line 3 has two free ends: both scale proportionally with the group.
+	near(await ends(resized, '3'), [
+		...scalePt(before[0]![0]!, before[0]![1]!),
+		...scalePt(before[0]![2]!, before[0]![3]!),
+	]);
+	// Line 4's free end scales proportionally while its glued begin end follows shape 1.
+	const after4 = await ends(resized, '4');
+	near(after4.slice(2), scalePt(before[1]![2]!, before[1]![3]!));
 	const { pinX, pinY } = group.rotation!;
 	const moved = await run(grouped, [
 		{ type: 'move-shape', ...PAGE, shapeId: group.id, x: pinX + 1, y: pinY + 2 },

@@ -17,6 +17,8 @@ import {
 } from './edit-group-resize-instances';
 import { effectiveFormula } from './edit-instance-sheet';
 import { proveLocalShapeTree, assertFollowedGlueTree, groupConnector } from './edit-group-rotation';
+import { pagePoint, shapeChain, worldFrame } from './edit-connector-world';
+import { rerouteConnector } from './edit-connector-reroute';
 import { analyzeVisioFormula, visioFormulaCachedValue, type VisioFormulaValue } from './formula';
 import { executableCellFormula } from './cell-formula';
 import { key, sameMeasure } from './edit-recalculate-index';
@@ -83,17 +85,9 @@ export function localGroupResize(
 	const shapes = new Set([group, ...members]);
 	for (const shape of shapes) {
 		check();
-		// A connector is routed between the resized members, not scaled as a 2D rectangle.
-		const line = groupConnector(shape);
-		if (line) {
-			// How Visio scales the free end of a line in a group was not recorded.
-			if (!line.ends.begin || !line.ends.end)
-				fail(
-					'UNSUPPORTED_GROUP_EDIT',
-					'A group that holds a line with a free end cannot be resized yet.',
-				);
-			continue;
-		}
+		// A connector is routed between the resized members, not scaled as a 2D rectangle;
+		// free ends scale proportionally with their parent group (measured in Visio 16.0).
+		if (groupConnector(shape)) continue;
 		assertCanonicalResizeCells(shape);
 		// A stencil member's locks come from its master and are read where it is planned.
 		if (!groupMemberInstance(shape)) protectedShape(shape, document);
@@ -177,7 +171,46 @@ export function planGroupResize(
 			sy = newH / height;
 		for (const shape of children(children(parent, 'Shapes')[0], 'Shape')) {
 			check();
-			if (groupConnector(shape)) continue;
+			const line = groupConnector(shape);
+			if (line) {
+				// Scale free ends proportionally with the parent group (Visio 16.0: Sheet.N!Width*frac).
+				if (!line.ends.begin || !line.ends.end) {
+					const local = cells(shape);
+					const localFree: Partial<Record<'begin' | 'end', { x: number; y: number }>> = {};
+					for (const [end, xCell, yCell, lock] of [
+						['begin', 'BeginX', 'BeginY', 'LockBegin'],
+						['end', 'EndX', 'EndY', 'LockEnd'],
+					] as const) {
+						if (line.ends[end]) continue;
+						const oldX = read(shape, xCell),
+							oldY = read(shape, yCell);
+						const nextX = oldX * sx,
+							nextY = oldY * sy;
+						if (
+							!Number.isFinite(nextX) ||
+							!Number.isFinite(nextY) ||
+							Math.abs(nextX) > 1e6 ||
+							Math.abs(nextY) > 1e6
+						)
+							fail('UNSUPPORTED_GEOMETRY_EDIT', 'Resized group member exceeds coordinate limits.');
+						if (
+							(!sameMeasure(nextX, oldX) || !sameMeasure(nextY, oldY)) &&
+							numeric(local.get(lock), 0) !== 0
+						)
+							fail('EDIT_PROTECTED_CELL', `A group member ${lock} prevents resizing.`);
+						localFree[end] = { x: nextX, y: nextY };
+					}
+					commits.push(() => {
+						const parents = shapeChain(root, attribute(shape, 'ID')!)!.slice(0, -1);
+						const frame = worldFrame(parents).transform;
+						const free: Partial<Record<'begin' | 'end', { x: number; y: number }>> = {};
+						if (localFree.begin) free.begin = pagePoint(frame, localFree.begin);
+						if (localFree.end) free.end = pagePoint(frame, localFree.end);
+						rerouteConnector(roots, edit.pageId, line, check, { free });
+					});
+				}
+				continue;
+			}
 			const inst = groupMemberInstance(shape);
 			const id = attribute(shape, 'ID')!,
 				local = cells(shape),
