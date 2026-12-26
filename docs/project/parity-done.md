@@ -4424,6 +4424,21 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Editing and slide show
 
+- [x] **P2** Hide Ink menu > Delete All Ink on This Slide and in This Presentation (PowerPoint, all
+      five bindings): one undo step, ink in groups included, locked objects and layout or master ink
+      left alone. The strokes of deleted ink leave the saved file too, unless another part uses
+      them. Tests: `e2e/pptx/delete-ink.spec.ts` (all five bindings). Not opened in PowerPoint
+      itself after a delete.
+
+- [x] **P2** Review > Mark All as Read and unread comments (PowerPoint, all five bindings): comments
+      and replies by other people are marked as new in the pane, on the slide and on its thumbnail
+      until they were read. Viewing a slide for one second reads its comments; File > Options >
+      Advanced changes that. The state is kept on the device as hashes (`PRIVACY.md`), never in the
+      file or a shared room, and a host can turn it off or keep it itself (`comments.readState`).
+      Our own rule, since PowerPoint's is not documented. Tests:
+      `src/core/embedding/comment-read-state.test.ts`, `e2e/pptx/comment-read-state.spec.ts` (all
+      five bindings).
+
 - [x] **P3** A PowerPoint element copied in one browser window or tab is pasted in another as the
       element itself, with its parts, in all five bindings (Chrome and Edge, which have web custom
       clipboard formats). What is written names neither the presentation nor a place on the device:

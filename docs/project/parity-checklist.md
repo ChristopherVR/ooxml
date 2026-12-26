@@ -2134,14 +2134,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       build by paragraph becomes one effect). Text inside a group is not converted, and a threaded
       comment anchored to the text box stays on the slide with its anchor still naming a shape.
 
-- [ ] **P2** Review: Restrict Permission, and Mark All as Read: a file has no read state, and which
-      comments PowerPoint shows as new, and where it remembers that, is not documented and needs
-      measuring. (Hide Ink hides ink on the editing canvas only; a slide show, an export and the
-      thumbnails keep it, and its Delete All Ink menu is not there. Thesaurus and Translate need
-      a host's proofing provider, see the shared Proofing line.) (Home > Align Text is done: Top, Middle and Bottom,
-      each plain or centred, written as `a:bodyPr` `anchor` and `anchorCtr` on shapes and as
-      `a:tcPr` `anchor` and `anchorCtr` on the selected table cells, in all five bindings;
+- [ ] **P2** Review: Restrict Permission. (Thesaurus and Translate need a host's proofing provider,
+      see the shared Proofing line.) (Home > Align Text is done: Top, Middle and Bottom, each plain
+      or centred, written as `a:bodyPr` `anchor` and `anchorCtr` on shapes and as `a:tcPr` `anchor`
+      and `anchorCtr` on the selected table cells, in all five bindings;
       `ribbon-galleries/align-text-gallery.ts`.)
+- [ ] **P2** Review: unread slide changes and Show Changes. PowerPoint's own Mark All as Read clears
+      the highlights on slides others changed; ours covers comments only. An edited comment is not
+      marked unread again, and other open tabs do not update live.
+- [ ] **P3** Delete All Ink: the locks of PowerPoint's own ink (`a14:cpLocks`) are not read, so
+      locked ink is deleted too; a group keeps its old frame, and stays a group with one child; a
+      file saved during a shared session still contains the deleted ink parts.
 
 ## Visio
 
