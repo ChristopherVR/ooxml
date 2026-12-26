@@ -10,12 +10,18 @@ export const strings: CoachStrings = {
 	resume: 'Fortsetzen',
 	stop: 'Beenden und Bericht anzeigen',
 	listening: 'Hört zu...',
+	paused: 'Angehalten',
+	ready: 'Das Mikrofon ist bereit.',
 	showTips: 'Tipps beim Sprechen anzeigen',
 	private:
-		'Ihre Stimme bleibt auf diesem Gerät. Sie wird beim Sprechen gemessen und nie aufgezeichnet.',
+		'Der Coach misst Ihre Stimme auf diesem Gerät, während Sie sprechen. Er nimmt sie nie auf.',
 	onDevice: 'Wörter werden auf diesem Gerät erkannt.',
 	soundOnly:
 		'Dieser Browser kann diese Sprache nicht auf dem Gerät erkennen. Der Coach achtet nur auf Tempo, Pausen, Tonhöhe und Lautstärke.',
+	download: 'Sprache herunterladen',
+	downloadNote:
+		'Dieser Browser kann diese Sprache auf dem Gerät erkennen, muss sie aber erst von seinem Hersteller herunterladen. Ihre Stimme wird nicht gesendet.',
+	downloading: 'Die Sprache wird heruntergeladen...',
 	online: 'Für diese Übung die Online-Spracherkennung verwenden',
 	onlineWarning: 'Während der Übung wird Ihre Stimme an den Hersteller dieses Browsers gesendet.',
 	provider: 'Wörter mit {provider} erkennen',
@@ -24,6 +30,9 @@ export const strings: CoachStrings = {
 	noMicrophone: 'Es wurde kein Mikrofon gefunden.',
 	unsupported: 'Dieser Browser lässt die Seite das Mikrofon hier nicht verwenden.',
 	wordsStopped: 'Wörter werden nicht mehr erkannt. Der Coach macht mit dem Ton weiter.',
+	captionsOn:
+		'Live-Untertitel sind an. Sie senden Ihre Stimme möglicherweise an den Hersteller dieses Browsers.',
+	noShow: 'Die Bildschirmpräsentation wurde nicht gestartet.',
 	slowDown: 'Sprechen Sie etwas langsamer.',
 	speedUp: 'Sprechen Sie etwas schneller.',
 	filler: 'Versuchen Sie, „{word}“ wegzulassen.',
@@ -46,6 +55,7 @@ export const strings: CoachStrings = {
 	fast: 'Schnell',
 	fillers: 'Füllwörter',
 	noFillers: 'Sie haben keine der Füllwörter verwendet, die der Coach kennt.',
+	fillersNote: 'Die Spracherkennung lässt manche davon womöglich aus, zum Beispiel "äh".',
 	repeats: 'Wiederholte Wörter',
 	stumbles: 'Zweimal hintereinander gesagt',
 	overused: 'Oft verwendet',

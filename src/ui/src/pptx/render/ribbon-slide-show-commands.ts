@@ -67,7 +67,6 @@ export const SLIDE_SHOW_COMMAND_GROUPS: readonly SlideShowRibbonGroup[] = [
 				id: 'slideShow.setUp.rehearseWithCoach',
 				labelKey: 'pptx.slideShow.rehearseCoach',
 				icon: 'video',
-				unsupported: true,
 			},
 			{
 				id: 'slideShow.setUp.setUpSlideShow',

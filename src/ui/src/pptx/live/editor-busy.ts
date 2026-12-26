@@ -21,6 +21,10 @@ function finds(root: ParentNode, selector: string): boolean {
 	return false;
 }
 
+/** Whether a dialog is open that has to be answered first. */
+export const hasOpenDialog = ({ body }: Document): boolean =>
+	finds(body, '[aria-modal="true"], dialog[open]');
+
 /** The focused element, also inside components. */
 function focused(document: Document): Element | null {
 	let element = document.activeElement;

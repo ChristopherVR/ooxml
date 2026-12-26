@@ -26,6 +26,7 @@ network request must update this file in the same commit.
 | PowerPoint: Share / Broadcast with a server        | The host's or user's server                                                                                                                                        | Only when the user starts it                                                          | Do not start a session                                                                                                                 |
 | PowerPoint (Node): signature inspection            | The OCSP responder named in the certificate                                                                                                                        | When a signature value verifies                                                       | `checkRevocation: false` (see below)                                                                                                   |
 | PowerPoint: live captions in a slide show          | The browser's speech recognition service, chosen by the browser's maker                                                                                            | No: only after the presenter turns captions on, and allows the microphone             | Leave captions off; refuse the microphone; `customization: { captions: { enabled: false } }`                                           |
+| PowerPoint: Rehearse with Coach                    | Nowhere; the host's `coach.speech` service, or the browser's maker with `allowsOnlineSpeech`, or for a language to download                                        | No: the person starts it, and ticks each service that gets the voice                  | `customization: { coach: { enabled: false } }`; details below                                                                          |
 | PowerPoint: Design Ideas with a host's service     | The service the host puts in `customization.designer.provider`. Without one, nowhere                                                                               | No (host must provide it)                                                             | Leave `provider` out; `customization.designer.enabled: false`                                                                          |
 | PowerPoint: AI assistant                           | The connection the host configures                                                                                                                                 | No (host must enable it)                                                              | Do not pass `ai`                                                                                                                       |
 | Teams: sync and signaling                          | The configured `syncUrl` and `signalingUrl`                                                                                                                        | Only when a server is configured                                                      | Local mode                                                                                                                             |
@@ -225,6 +226,36 @@ never listens.
 Hosts turn captions off altogether with `customization: { captions: { enabled: false } }`: every
 command above is then hidden, `J` does nothing and speech recognition never starts. Hiding only the
 ribbon command (`slideShow.captions.subtitles`) leaves the box in Set Up Slide Show and `J` working.
+
+### Rehearse with Coach
+
+Slide Show > Rehearse with Coach asks for the microphone only after the person chose Start rehearsing
+in its first dialog, and lets go of it when the show ends, or when the viewer goes away. **The sound is
+measured on the device, a tenth of a second at a time, and is then gone.** The viewer records nothing
+and sends nothing. During the rehearsal it keeps numbers (level, pitch, pauses, times) and the words it
+counts; the report shows numbers and single words, never what was said in full. The report is
+gone when it is closed. The spoken language and the choices of the first dialog are remembered until
+the page is closed; nothing is written to the device or into the presentation.
+
+Words are recognised only in one of these ways, and when one fails no other takes its place:
+
+- **On the device**, where the browser offers that (`processLocally` of `SpeechRecognition`). The
+  viewer tells the browser never to send the sound, and does not start it in a browser that cannot
+  promise that. When the browser first needs the language, the dialog offers a Download button; a
+  click on it makes the browser get the language from its maker. Nothing is downloaded without the click.
+- **By a service of the host**, with `customization: { coach: { speech } }`. The dialog names it. It
+  gets the sound of the microphone and the language while a rehearsal runs, only once the person
+  ticked it; that tick is remembered until the page is closed.
+- **By the browser's online service**, only when the host sets `allowsOnlineSpeech: true`. The
+  dialog then says that the voice goes to the maker of the browser, and the box is empty before every
+  rehearsal. The OOXML Office suite, the desktop app and the demos do not set it.
+
+Otherwise the report has only what the sound tells. A break in the rehearsal turns the microphone's
+sound off. Live captions keep their own rule (above): turned on during a rehearsal, they take over
+the recognition, and the coach then says that they may send the voice away.
+
+`coach: { enabled: false }` removes the command. `allowsDeviceSpeech: false` leaves out the
+recognition on the device and its download. A viewer in an `<iframe>` needs `allow="microphone"`.
 
 ### Design Ideas
 

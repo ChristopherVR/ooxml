@@ -154,6 +154,19 @@ Los subtítulos en directo usan el reconocimiento de voz del navegador, que en a
 const customization = { captions: { enabled: false } };
 ```
 
+Ensayar con el Entrenador mide el sonido del micrófono en el dispositivo. Solo reconoce palabras cuando el navegador lo hace en el dispositivo; con `speech` lo hace su propio servicio. El cuadro de diálogo previo al ensayo nombra el servicio, que recibe el sonido solo cuando la persona lo ha marcado:
+
+```ts
+const customization: ViewerCustomization = {
+	coach: {
+		speech: { name: 'Contoso Speech', languages: ['en', 'de'], listen: listenWithContoso },
+		pace: { min: 110, max: 150 },
+	},
+};
+```
+
+`coach: { enabled: false }` quita el comando. `allowsDeviceSpeech: false` deja solo el sonido y `speech`. `allowsOnlineSpeech: true` ofrece también el reconocimiento en línea del navegador, que envía la voz a su fabricante; se pregunta antes de cada ensayo. `fillers` y `wording` amplían las listas de palabras integradas. Los tipos proceden de `ooxml-core/speech`.
+
 Las ideas de diseño se crean en el dispositivo. Su propio servicio puede añadir más: es una función que recibe el texto y las posiciones de los objetos de la diapositiva y responde con posiciones. Cada respuesta se comprueba; se descarta la que cortaría, taparía o perdería contenido. El panel nombra el servicio y, mientras está abierto, el texto de la diapositiva se envía allí:
 
 ```ts

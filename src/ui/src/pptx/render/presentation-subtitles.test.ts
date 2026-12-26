@@ -122,6 +122,31 @@ describe('listening for captions', () => {
 		expect(recognition.start).toHaveBeenCalledOnce();
 	});
 
+	it('gives a phrase once the browser no longer changes it', () => {
+		const { recognition } = setup();
+		const onPhrase = vi.fn();
+		const stop = listenForCaptions({
+			language: 'en-US',
+			onCaption: vi.fn(),
+			onPhrase,
+			onFailure: vi.fn(),
+			Recognition: function Recognition() {
+				return recognition;
+			} as unknown as new () => SpeechRecognitionLite,
+		});
+		recognition.onresult!({
+			resultIndex: 0,
+			results: {
+				length: 1,
+				0: { isFinal: false, length: 1, 0: { transcript: 'We', confidence: 1 } },
+			},
+		});
+		expect(onPhrase).not.toHaveBeenCalled();
+		recognition.onresult!(heard('Welcome'));
+		expect(onPhrase.mock.calls).toEqual([['Welcome']]);
+		stop();
+	});
+
 	it('says when the browser cannot listen', () => {
 		const onFailure = vi.fn();
 		listenForCaptions({ language: 'en-US', onCaption: vi.fn(), onFailure, Recognition: null })();

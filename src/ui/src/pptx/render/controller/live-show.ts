@@ -38,6 +38,8 @@ export interface RunningShow {
 	 * hidden. Without it, all of them.
 	 */
 	order?(): readonly number[];
+	/** Ends the show as its own End button does. */
+	end?(): void;
 	/** Something moves that is no CSS animation, or a stroke is being drawn. */
 	isMoving?(): boolean;
 	/**
@@ -83,6 +85,8 @@ export interface LiveShowDeps {
 export interface LiveShow extends LiveShowSource {
 	/** The show for the live changes; undefined while none runs. */
 	running(): LiveSlideShow | undefined;
+	/** The show itself, as the binding has it. */
+	current(): RunningShow | undefined;
 	start(show: RunningShow): () => void;
 	/**
 	 * Tells the running show that `now` is about to take the place of `before`, and gives the
@@ -253,6 +257,7 @@ export function createLiveShow(deps: LiveShowDeps): LiveShow {
 				isPlaying: isStagePlaying(stage),
 			};
 		},
+		current: () => current,
 		start(show) {
 			current = show;
 			changed();

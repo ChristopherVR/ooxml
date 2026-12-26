@@ -75,7 +75,7 @@ Evidence: `slideshow/`.
 | "Using timings, if present"                                                                                                               | Low      | Fixed: now "Use Timings"                                                                                                            |
 | Option checkboxes sit in their own "Options" group, PowerPoint places them inside Set Up                                                  | Low      | Not fixed: the options row is a separate shared element with its own customization group id; merging would rename a public group id |
 | Presenter View is a large button in a "Present" group; PowerPoint also has a Monitors group (Monitor select, Use Presenter View checkbox) | Medium   | Presenter View is implemented (its own presenter window); the Monitors group is not added: the viewer has no multi-monitor model    |
-| Broadcast and Rehearse with Coach appear although PowerPoint 365 no longer shows them                                                     | Low      | Kept: Broadcast is a working feature; Coach is a disabled, honestly labelled placeholder                                            |
+| Broadcast and Rehearse with Coach appear although PowerPoint 365 no longer shows them                                                     | Low      | Kept: both are working features                                                                                                     |
 
 ## Record
 

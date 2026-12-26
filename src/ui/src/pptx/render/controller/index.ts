@@ -84,6 +84,8 @@ export type {
 	SaveProgressState,
 	SaveProgressStatus,
 } from './save-progress-controller';
+export { createCoachController } from './coach-controller';
+export type { CoachController, CoachHost } from './coach-controller';
 export { createDesignerController } from './designer-controller';
 export type {
 	DesignerController,

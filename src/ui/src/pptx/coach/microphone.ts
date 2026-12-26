@@ -1,0 +1,92 @@
+/**
+ * The sound of the microphone while a rehearsal runs, as blocks of samples. Nothing is recorded: a
+ * block is gone after the listeners measured it.
+ *
+ * @module coach/microphone
+ */
+import type { SpeechSound } from 'ooxml-core/speech';
+
+/** Samples the browser keeps for us, about 0.7 s: later blocks still join when a timer is late. */
+const KEPT_SAMPLES = 32_768;
+const BLOCK_MS = 100;
+
+/** Named as the texts that tell of it. */
+export type MicrophoneFailure = 'denied' | 'noMicrophone' | 'unsupported';
+
+export interface Microphone extends SpeechSound {
+	/** Gives silence while the speaker takes a break. */
+	mute(isMuted: boolean): void;
+	/** Lets go of the microphone. */
+	stop(): void;
+	/** Called when the microphone goes away by itself, unplugged for one. */
+	onLost: (() => void) | undefined;
+}
+
+/** Asks for the microphone. Call it only after the user started a rehearsal. */
+export async function openMicrophone(
+	view: Window & typeof globalThis,
+): Promise<Microphone | MicrophoneFailure> {
+	const devices = view.navigator.mediaDevices as MediaDevices | undefined;
+	if (!devices?.getUserMedia || !view.AudioContext) return 'unsupported';
+	let stream: MediaStream;
+	try {
+		// A level the browser evens out would say nothing about the speaker.
+		stream = await devices.getUserMedia({ audio: { autoGainControl: false } });
+	} catch (error) {
+		const name = (error as { name?: unknown } | undefined)?.name;
+		return name === 'NotAllowedError' || name === 'SecurityError' ? 'denied' : 'noMicrophone';
+	}
+	const letGo = (): void => stream.getTracks().forEach((track) => track.stop());
+	let context: AudioContext | undefined;
+	try {
+		context = new view.AudioContext();
+		return listenTo(stream, context, letGo);
+	} catch {
+		letGo();
+		void context?.close();
+		return 'unsupported';
+	}
+}
+
+function listenTo(stream: MediaStream, context: AudioContext, letGo: () => void): Microphone {
+	const { sampleRate } = context;
+	const analyser = context.createAnalyser();
+	analyser.fftSize = KEPT_SAMPLES;
+	context.createMediaStreamSource(stream).connect(analyser);
+	void context.resume();
+	const samples = new Float32Array(KEPT_SAMPLES);
+	const listeners = new Set<(samples: Float32Array) => void>();
+	let heardAt = context.currentTime;
+	const timer = setInterval(() => {
+		const now = context.currentTime;
+		const count = Math.min(KEPT_SAMPLES, Math.round((now - heardAt) * sampleRate));
+		if (count <= 0) return;
+		heardAt = now;
+		analyser.getFloatTimeDomainData(samples);
+		const block = samples.subarray(KEPT_SAMPLES - count);
+		listeners.forEach((listen) => listen(block));
+	}, BLOCK_MS);
+	const microphone: Microphone = {
+		sampleRate,
+		onLost: undefined,
+		subscribe(listener) {
+			listeners.add(listener);
+			return () => void listeners.delete(listener);
+		},
+		mute(isMuted) {
+			for (const track of stream.getAudioTracks()) track.enabled = !isMuted;
+		},
+		stop() {
+			clearInterval(timer);
+			listeners.clear();
+			microphone.onLost = undefined;
+			letGo();
+			if (context.state !== 'closed') void context.close();
+		},
+	};
+	stream.getAudioTracks()[0]?.addEventListener('ended', () => {
+		clearInterval(timer);
+		microphone.onLost?.();
+	});
+	return microphone;
+}

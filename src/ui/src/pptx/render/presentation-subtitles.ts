@@ -23,6 +23,8 @@ export interface SpeechRecognitionLite extends EventTarget {
 	continuous: boolean;
 	interimResults: boolean;
 	lang: string;
+	/** Only recognise on the device. Missing where a browser cannot promise that. */
+	processLocally?: boolean;
 	onresult: ((event: SpeechRecognitionEventLite) => void) | null;
 	onerror: ((event: Event) => void) | null;
 	onend: (() => void) | null;
@@ -76,9 +78,22 @@ export interface CaptionListenerOptions {
 	onCaption(caption: string): void;
 	/** The browser cannot listen, now or any more: nothing starts again by itself. */
 	onFailure(state: 'unsupported' | 'blocked'): void;
+	/** Each part that was heard in full, once the browser no longer changes it. */
+	onPhrase?(text: string): void;
+	/** Never let the browser send the sound anywhere: fails where it cannot promise that. */
+	isOnDevice?: boolean;
+	/** Give way to captions: a browser listens for one of the two at a time. */
+	givesWay?: boolean;
 	/** Defaults to the speech recognition of the browser. */
 	Recognition?: SpeechRecognitionCtor | null;
 }
+
+/** Captions that listen now, and what ends the one that gives way to them. */
+let captionCount = 0;
+let giveWay: (() => void) | undefined;
+
+/** Whether live captions listen now, in any viewer of the page. */
+export const areCaptionsListening = (): boolean => captionCount > 0;
 
 /**
  * Live captions: listens until the function it returns is called, in every binding. A browser ends
@@ -92,6 +107,17 @@ export function listenForCaptions(options: CaptionListenerOptions): () => void {
 		return () => undefined;
 	}
 	const recognition = new Recognition();
+	// An older browser would take the property, ignore it and send the sound.
+	if (
+		(options.isOnDevice && !('processLocally' in recognition)) ||
+		(options.givesWay && captionCount)
+	) {
+		options.onFailure('unsupported');
+		return () => undefined;
+	}
+	if (options.isOnDevice) {
+		recognition.processLocally = true;
+	}
 	let isListening = true;
 	let startedAt = Date.now();
 	let pauseMs = 0;
@@ -102,6 +128,11 @@ export function listenForCaptions(options: CaptionListenerOptions): () => void {
 			return;
 		}
 		isListening = false;
+		if (!options.givesWay) {
+			captionCount--;
+		} else if (giveWay === yieldNow) {
+			giveWay = undefined;
+		}
 		clearTimeout(timer);
 		recognition.onresult = recognition.onerror = recognition.onend = null;
 		if (recognition.abort) {
@@ -116,6 +147,7 @@ export function listenForCaptions(options: CaptionListenerOptions): () => void {
 			options.onFailure(state);
 		}
 	};
+	const yieldNow = (): void => fail('unsupported');
 	const again = (): void => {
 		if (!isListening) {
 			return;
@@ -146,6 +178,12 @@ export function listenForCaptions(options: CaptionListenerOptions): () => void {
 		if (caption && isListening) {
 			options.onCaption(caption);
 		}
+		for (let at = event.resultIndex; options.onPhrase && at < event.results.length; at++) {
+			const result = event.results[at];
+			if (isListening && result?.isFinal && result[0]) {
+				options.onPhrase(result[0].transcript);
+			}
+		}
 	};
 	recognition.onerror = (event) => {
 		const state = FATAL[String((event as { error?: unknown } | undefined)?.error)];
@@ -154,6 +192,12 @@ export function listenForCaptions(options: CaptionListenerOptions): () => void {
 		}
 	};
 	recognition.onend = again;
+	if (options.givesWay) {
+		giveWay = yieldNow;
+	} else {
+		giveWay?.();
+		captionCount++;
+	}
 	try {
 		recognition.start();
 	} catch {

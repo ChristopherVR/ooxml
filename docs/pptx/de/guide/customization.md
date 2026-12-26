@@ -251,6 +251,19 @@ Live-Untertitel verwenden die Spracherkennung des Browsers, die in manchen Brows
 const customization = { captions: { enabled: false } };
 ```
 
+Mit Coach üben misst den Ton des Mikrofons auf dem Gerät. Wörter erkennt es nur, wo der Browser das auf dem Gerät tut; mit `speech` übernimmt das Ihr eigener Dienst. Das Dialogfeld vor der Übung nennt den Dienst, und er erhält den Ton erst, wenn die Person ihn angekreuzt hat:
+
+```ts
+const customization: ViewerCustomization = {
+	coach: {
+		speech: { name: 'Contoso Speech', languages: ['en', 'de'], listen: listenWithContoso },
+		pace: { min: 110, max: 150 },
+	},
+};
+```
+
+`coach: { enabled: false }` entfernt den Befehl. Mit `allowsDeviceSpeech: false` bleiben nur der Ton und `speech`. `allowsOnlineSpeech: true` bietet auch die Online-Erkennung des Browsers an, die die Stimme an den Hersteller des Browsers sendet; die Person wird vor jeder Übung gefragt. `fillers` und `wording` ergänzen die eingebauten Wortlisten. Die Typen stammen aus `ooxml-core/speech`.
+
 Designideen entstehen auf dem Gerät. Ihr eigener Dienst kann weitere hinzufügen: eine Funktion, die den Text und die Positionen der Objekte auf der Folie erhält und mit Positionen antwortet. Jede Antwort wird geprüft; eine, die Inhalt abschneiden, verdecken oder verlieren würde, entfällt. Der Bereich nennt den Dienst, und solange er geöffnet ist, geht der Text der Folie dorthin:
 
 ```ts

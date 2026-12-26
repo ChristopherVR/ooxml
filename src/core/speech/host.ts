@@ -41,6 +41,12 @@ export interface CoachHostOptions {
 	enabled?: boolean;
 	speech?: SpeechProvider;
 	/**
+	 * Recognise words where the browser does that on the device, and offer to download the language
+	 * for it from the maker of the browser when it is missing. `false` leaves only the sound and
+	 * `speech`. Default `true`.
+	 */
+	allowsDeviceSpeech?: boolean;
+	/**
 	 * Also offer the browser's own online recognition, which sends the voice to the maker of the
 	 * browser. The person is asked before every rehearsal; it is never remembered and never used in
 	 * place of recognition on the device by itself. Default `false`.

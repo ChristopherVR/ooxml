@@ -10,12 +10,18 @@ export const strings: CoachStrings = {
 	resume: 'Reprendre',
 	stop: 'Arrêter et afficher le rapport',
 	listening: 'Écoute en cours...',
+	paused: 'En pause',
+	ready: 'Le microphone est prêt.',
 	showTips: 'Afficher les conseils pendant que je parle',
 	private:
-		'Votre voix reste sur cet appareil. Elle est mesurée pendant que vous parlez et n’est jamais enregistrée.',
+		'Le Coach mesure votre voix sur cet appareil pendant que vous parlez. Il ne l’enregistre jamais.',
 	onDevice: 'Les mots sont reconnus sur cet appareil.',
 	soundOnly:
 		'Ce navigateur ne peut pas reconnaître cette langue sur l’appareil. Le Coach n’écoute que le rythme, les pauses, la hauteur et le volume de la voix.',
+	download: 'Télécharger la langue',
+	downloadNote:
+		'Ce navigateur peut reconnaître cette langue sur l’appareil, mais doit d’abord la télécharger auprès de son éditeur. Votre voix n’est pas envoyée.',
+	downloading: 'Téléchargement de la langue...',
 	online: 'Utiliser la reconnaissance vocale en ligne pour cette répétition',
 	onlineWarning: 'Pendant la répétition, votre voix est envoyée à l’éditeur de ce navigateur.',
 	provider: 'Utiliser {provider} pour reconnaître les mots',
@@ -24,6 +30,9 @@ export const strings: CoachStrings = {
 	noMicrophone: 'Aucun microphone n’a été trouvé.',
 	unsupported: 'Ce navigateur ne permet pas à la page d’utiliser le microphone ici.',
 	wordsStopped: 'Les mots ne sont plus reconnus. Le Coach continue avec le son.',
+	captionsOn:
+		'Les sous-titres en direct sont activés. Ils peuvent envoyer votre voix à l’éditeur de ce navigateur.',
+	noShow: 'Le diaporama n’a pas démarré.',
 	slowDown: 'Essayez de ralentir un peu.',
 	speedUp: 'Essayez de parler un peu plus vite.',
 	filler: 'Essayez d’éviter « {word} ».',
@@ -46,6 +55,7 @@ export const strings: CoachStrings = {
 	fast: 'Rapide',
 	fillers: 'Mots de remplissage',
 	noFillers: 'Vous n’avez utilisé aucun des mots de remplissage que le Coach connaît.',
+	fillersNote: 'La reconnaissance vocale peut en omettre certains, comme « euh ».',
 	repeats: 'Mots répétés',
 	stumbles: 'Dits deux fois de suite',
 	overused: 'Souvent utilisés',

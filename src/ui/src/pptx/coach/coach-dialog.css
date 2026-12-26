@@ -1,0 +1,143 @@
+:host {
+	display: contents;
+}
+office-ui-dialog {
+	--office-dialog-width: min(480px, 100vw);
+	z-index: 1201;
+	color: var(--office-foreground);
+	font-family: var(--office-font);
+	font-size: var(--office-font-size);
+	line-height: var(--office-line-height);
+}
+p {
+	margin: 0 0 var(--office-space-3);
+}
+.field {
+	display: grid;
+	gap: var(--office-space-1);
+	margin-bottom: var(--office-space-3);
+}
+select {
+	box-sizing: border-box;
+	width: 100%;
+	min-height: max(var(--office-control-height-lg), var(--office-target-size));
+	padding: var(--office-space-1) var(--office-space-2);
+	border: 1px solid var(--office-control-border);
+	border-radius: var(--office-radius);
+	background: var(--office-background);
+	color: inherit;
+	font: inherit;
+}
+.check {
+	display: flex;
+	align-items: center;
+	gap: var(--office-space-2);
+	min-height: var(--office-target-size);
+	margin-bottom: var(--office-space-2);
+}
+.check input {
+	flex: none;
+	width: var(--office-options-check-size);
+	height: var(--office-options-check-size);
+	margin: 0;
+	accent-color: var(--office-accent);
+}
+.download {
+	min-height: max(var(--office-control-height), var(--office-target-size));
+	margin-bottom: var(--office-space-3);
+	padding: var(--office-space-1) var(--office-space-3);
+	border: 1px solid var(--office-control-border);
+	border-radius: var(--office-radius);
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+.download:disabled {
+	cursor: default;
+	opacity: 0.6;
+}
+.note {
+	color: var(--office-muted-foreground);
+}
+.warning,
+.error {
+	padding-inline-start: var(--office-space-2);
+	border-inline-start: 3px solid var(--office-warning);
+}
+.error {
+	border-color: var(--office-danger);
+}
+:focus-visible {
+	outline: var(--office-focus-width) solid var(--office-ring);
+	outline-offset: var(--office-focus-offset);
+}
+/* The report scrolls by itself, so that its focus ring is around what is in view. */
+.sections {
+	max-height: calc(var(--office-dialog-max-height) - 150px);
+	margin: calc(-1 * var(--office-space-1));
+	padding: var(--office-space-1);
+	overflow-y: auto;
+}
+section {
+	margin-bottom: var(--office-space-3);
+	padding: var(--office-space-3);
+	border: 1px solid var(--office-border);
+	border-radius: var(--office-radius);
+}
+h3 {
+	margin: 0 0 var(--office-space-1);
+	font-size: var(--office-font-size);
+	font-weight: var(--office-font-weight-bold);
+}
+section p {
+	margin: 0;
+}
+section p + p,
+ul,
+ol {
+	margin: var(--office-space-1) 0 0;
+}
+.value {
+	font-size: var(--office-font-size-lg);
+}
+ul {
+	padding-inline-start: var(--office-space-5);
+}
+ol {
+	display: grid;
+	gap: 2px;
+	padding: 0;
+	list-style: none;
+}
+ol li {
+	display: grid;
+	grid-template-columns: 4ch 1fr 4ch;
+	align-items: center;
+	gap: var(--office-space-2);
+	font-variant-numeric: tabular-nums;
+}
+.bar {
+	width: calc(var(--share) * 100%);
+	height: var(--office-space-2);
+	border-radius: 2px;
+	background: var(--office-warning);
+}
+.bar.good {
+	background: var(--office-accent);
+}
+@media (forced-colors: active) {
+	section,
+	select,
+	.download {
+		border-color: CanvasText;
+	}
+	.bar,
+	.bar.good {
+		forced-color-adjust: none;
+		background: CanvasText;
+	}
+	.bar.good {
+		background: Highlight;
+	}
+}

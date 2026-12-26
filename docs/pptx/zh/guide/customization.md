@@ -154,6 +154,19 @@ const customization: ViewerCustomization = {
 const customization = { captions: { enabled: false } };
 ```
 
+“使用教练排练”在设备上测量麦克风的声音。只有浏览器能在设备上识别语音时才会识别词语；设置 `speech` 后由你自己的服务识别。排练前的对话框会显示该服务的名称，只有用户勾选后它才会收到声音：
+
+```ts
+const customization: ViewerCustomization = {
+	coach: {
+		speech: { name: 'Contoso Speech', languages: ['en', 'de'], listen: listenWithContoso },
+		pace: { min: 110, max: 150 },
+	},
+};
+```
+
+`coach: { enabled: false }` 会移除该命令。`allowsDeviceSpeech: false` 只保留声音测量和 `speech`。`allowsOnlineSpeech: true` 还会提供浏览器的在线识别，它会把声音发送给浏览器厂商；每次排练前都会询问用户。`fillers` 和 `wording` 可补充内置的词语列表。类型来自 `ooxml-core/speech`。
+
 设计灵感在设备上生成。你自己的服务可以补充更多灵感：它是一个函数，接收幻灯片上的文本和对象位置，并返回新的位置。每个结果都会经过检查；会截断、遮挡或丢失内容的结果不会显示。窗格会显示服务的名称；窗格打开期间，幻灯片的文本会发送到该服务：
 
 ```ts

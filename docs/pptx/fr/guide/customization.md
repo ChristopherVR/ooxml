@@ -236,6 +236,19 @@ Les sous-titres en direct utilisent la reconnaissance vocale du navigateur qui, 
 const customization = { captions: { enabled: false } };
 ```
 
+Répéter avec le Coach mesure le son du micro sur l'appareil. Les mots ne sont reconnus que là où le navigateur le fait sur l'appareil ; avec `speech`, c'est votre propre service qui s'en charge. La boîte de dialogue avant la répétition nomme le service, qui ne reçoit le son que si la personne l'a coché :
+
+```ts
+const customization: ViewerCustomization = {
+	coach: {
+		speech: { name: 'Contoso Speech', languages: ['en', 'de'], listen: listenWithContoso },
+		pace: { min: 110, max: 150 },
+	},
+};
+```
+
+`coach: { enabled: false }` retire la commande. `allowsDeviceSpeech: false` ne laisse que le son et `speech`. `allowsOnlineSpeech: true` propose aussi la reconnaissance en ligne du navigateur, qui envoie la voix à son éditeur ; la question est posée avant chaque répétition. `fillers` et `wording` complètent les listes de mots intégrées. Les types proviennent de `ooxml-core/speech`.
+
 Les idées de conception sont créées sur l'appareil. Votre propre service peut en ajouter : c'est une fonction qui reçoit le texte et la position des objets de la diapositive et répond par des positions. Chaque réponse est vérifiée ; celle qui couperait, couvrirait ou perdrait du contenu est écartée. Le volet nomme le service et, tant qu'il est ouvert, le texte de la diapositive y est envoyé :
 
 ```ts

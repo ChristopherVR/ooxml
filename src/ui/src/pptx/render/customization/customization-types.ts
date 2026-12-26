@@ -296,7 +296,8 @@ export interface ViewerCustomization {
 	designer?: import('ooxml-core/pptx/designer').DesignerOptions;
 	/**
 	 * Slide Show > Rehearse with Coach: off, or with the host's own speech recognition and targets.
-	 * Only `enabled` has an effect until the coach exists.
+	 * By itself the coach hears the sound on the device, and words only where the browser recognises
+	 * them there.
 	 */
 	coach?: import('ooxml-core/speech').CoachHostOptions;
 	/**

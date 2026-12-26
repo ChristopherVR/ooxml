@@ -168,6 +168,19 @@ it('gives a control the viewer it is in, also through a shadow root and from the
 	expect(loose.at(-1)?.isEnabled).toBe(true);
 });
 
+it('tells which show runs, so that another feature can end it', () => {
+	const { show } = setup();
+	expect(show.current()).toBeUndefined();
+	const end = vi.fn();
+	const own = running({ end });
+	const leave = show.start(own);
+	expect(show.current()).toBe(own);
+	show.current()?.end?.();
+	expect(end).toHaveBeenCalledOnce();
+	leave();
+	expect(show.current()).toBeUndefined();
+});
+
 it('waits for the effects of the slide, not for the chrome or for one that never ends', () => {
 	const stage = document.body.appendChild(document.createElement('div'));
 	const shape = stage.appendChild(document.createElement('div'));

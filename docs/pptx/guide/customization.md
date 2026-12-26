@@ -252,6 +252,36 @@ Slide Show working. To turn captions off everywhere:
 const customization = { captions: { enabled: false } };
 ```
 
+Rehearse with Coach measures the microphone's sound on the device. It recognises words only where the
+browser does that on the device; with `speech` your own service does it. The dialog before a rehearsal
+names the service, and it gets the sound only once the person ticked it:
+
+```ts
+const customization: ViewerCustomization = {
+	coach: {
+		speech: {
+			name: 'Contoso Speech',
+			languages: ['en', 'de'],
+			async listen(sound, { language, signal, onPhrase }) {
+				const socket = await openContosoSpeech({ language, sampleRate: sound.sampleRate, signal });
+				socket.onPhrase = ({ text, startMs, endMs }) => onPhrase({ text, startMs, endMs });
+				const stop = sound.subscribe((samples) => socket.send(samples.slice()));
+				await socket.closed;
+				stop();
+			},
+		},
+		pace: { min: 110, max: 150 },
+		fillers: ['you see'],
+		wording: [{ phrase: 'synergy', suggestion: 'teamwork' }],
+	},
+};
+```
+
+`coach: { enabled: false }` removes the command. `allowsDeviceSpeech: false` leaves only the sound and
+`speech`. `allowsOnlineSpeech: true` also offers the browser's online recognition, which sends the
+voice to the maker of the browser; the person is asked before every rehearsal. The types come from
+`ooxml-core/speech`.
+
 Design Ideas makes its ideas on the device. Your own service can add more; it is a function that gets
 the text and the places of the objects on the slide, and answers with places. Every answer is checked:
 one that would cut off, cover or lose content is left out. The pane names the service, and while it is

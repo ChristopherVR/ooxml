@@ -128,6 +128,8 @@ export interface LiveDocumentController extends PptxController<LiveDocumentState
 	 * Without this the viewer has to be busy (`isBusy`) for as long as it presents.
 	 */
 	startShow(show: RunningShow): () => void;
+	/** The slide show that runs now. */
+	runningShow(): RunningShow | undefined;
 	/**
 	 * The presentation for a presenter session, of the presenter and of the audience window: the
 	 * audience gets what the presenter has open, and every later version of it. `options` is the
@@ -356,6 +358,7 @@ export function createLiveDocumentController(host: LiveDocumentHost): LiveDocume
 		updateShow: show.updateShow,
 		keepUpdated: show,
 		startShow: show.start,
+		runningShow: show.current,
 		sessionDecks: (options) => ({
 			async getCurrentDeck() {
 				const write = async (delayMs: number) => {
