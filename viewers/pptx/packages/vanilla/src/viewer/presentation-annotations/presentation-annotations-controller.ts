@@ -53,6 +53,10 @@ export interface PresentationAnnotationsController {
 	clearSlide(): void;
 	/** Every slide's ink (leaving the show). */
 	clear(): void;
+	/** The slides change during the show: the strokes go with them, and the next sync shows it. */
+	moveSlides(place: (index: number) => number | undefined): void;
+	/** A stroke is under the pointer: a remount would end it. */
+	isDrawing(): boolean;
 	finishPresentation(): Promise<'none' | 'kept' | 'discarded'>;
 	dispose(): void;
 }
@@ -71,6 +75,7 @@ export function createPresentationAnnotationsController(
 	let unmount = (): void => undefined;
 	let lastStage: PresentationAnnotationStage | null = null;
 	let lastOverlayKey: string | null = null;
+	let isDrawing = false;
 
 	/**
 	 * Everything about a stage that changes what the overlay element must be.
@@ -91,6 +96,7 @@ export function createPresentationAnnotationsController(
 	const notify = (): void => options.onStrokesChange?.([...strokes()]);
 	const mount = (): void => {
 		unmount();
+		isDrawing = false;
 		const stage = lastStage;
 		const tool = stage?.pointer?.tool ?? 'none';
 		if (
@@ -109,6 +115,9 @@ export function createPresentationAnnotationsController(
 			onChange(next) {
 				ink.setStrokes(next);
 				notify();
+			},
+			onDrawing(value) {
+				isDrawing = value;
 			},
 			onPointerMove: options.onPointerMove,
 		});
@@ -166,6 +175,12 @@ export function createPresentationAnnotationsController(
 		hasAnnotations: () => strokes().length > 0,
 		clearSlide,
 		clear,
+		moveSlides(place) {
+			ink.moveSlides(place);
+			lastOverlayKey = null;
+			notify();
+		},
+		isDrawing: () => isDrawing,
 		async finishPresentation() {
 			if (strokes().length === 0) {
 				return 'none';

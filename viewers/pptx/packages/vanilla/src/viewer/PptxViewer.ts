@@ -147,6 +147,7 @@ import { createViewerHostFonts } from './host-fonts';
 import type { Translator } from './i18n';
 import { createTranslator } from './i18n';
 import { createVanillaLiveDocument } from './live-document';
+import { attachLiveShow } from './live-show';
 import type { PptxViewerSource } from './load/source';
 import type { LoadingController, LoadOptions } from './loading-controller';
 import { createLoadingController } from './loading-controller';
@@ -272,7 +273,8 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			this.store.set({ dirty: false });
 			this.discardRecoveryAfterHostSave();
 		},
-		isBusy: () => Boolean(this.presenterView),
+		isBusy: () => this.parityWorkflows?.isRehearsing() ?? false,
+		options: () => this.optionsController?.optionsStore,
 		documents: {
 			isPicked: () => this.cloudDocument.isPicked(),
 			track: (serialize) => this.cloudDocument.track(serialize),
@@ -324,6 +326,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 				const sharedSession = this.sessions.getCollaborationState().active;
 				return handler ? handler.save(this.store.get().slides, { sharedSession }) : null;
 			},
+			...this.live.sessionDecks(() => this.options.presenterSession),
 			onAudienceSnapshot: (snapshot) => this.renderAudienceMirror(snapshot),
 			onAudienceSlide: (index) => this.goToSlide(index),
 			onAudienceExit: () => {
@@ -343,6 +346,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		return this.presenterSession.getSnapshot().snapshot;
 	}
 	private presenterView: PresenterViewHandle | null = null;
+	private detachLiveShow: (() => void) | undefined;
 	private pendingChromeRebuild = false;
 	private chromeRebuildTimer: ReturnType<typeof setTimeout> | undefined;
 	private readonly stageRedraw: StageRedrawHold;
@@ -767,6 +771,14 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			this.store.set({
 				compatToasts: [toast, ...this.store.get().compatToasts.filter((t) => t.id !== toast.id)],
 			});
+		this.detachLiveShow = attachLiveShow({
+			live: this.live,
+			store: this.store,
+			session: this.presenterSession,
+			playback: this.renderer.presentationPlayback,
+			annotations: this.annotations,
+			root: () => this.lifecycle.chrome.root,
+		});
 		this.exporter = createExportLifecycle({
 			doc: this.doc,
 			container: this.container,
@@ -896,6 +908,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			store: this.store,
 			editor: this.editor,
 			optionsStore: this.optionsController.optionsStore,
+			keepSlidesUpdated: this.live.keepUpdated,
 			allowExternalContent: this.options.allowExternalContent,
 			clearOptionsCache: () => this.clearOptionsCache(),
 			registerCustomFont: (family) => {
@@ -2952,6 +2965,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		this.parityWorkflows.closeReadingView();
 		this.parityWorkflows.closeOutlineView();
 		this.parityWorkflows.closeNotesPage();
+		this.detachLiveShow?.();
 		this.presenterSession.dispose();
 		this.renderer.disposePackageDisplay();
 		this.sessions.destroy();

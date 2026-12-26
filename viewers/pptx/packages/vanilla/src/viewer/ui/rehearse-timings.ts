@@ -10,6 +10,8 @@ export interface RehearseTimingsOptions {
 	/** Open the slide show the rehearsal records. */
 	enterPresentation(): Promise<void>;
 	onSave(timings: Record<number, number>): void;
+	/** The clock starts, or the slide show that it timed is over. */
+	onActive?(isActive: boolean): void;
 }
 
 const format = (ms: number): string => new Date(Math.max(0, ms)).toISOString().slice(14, 19);
@@ -83,7 +85,11 @@ export function openRehearseTimings(
 		}
 	};
 
-	const unsubscribeRehearsal = rehearsal.subscribe(() => paint(rehearsal.getSnapshot()));
+	const unsubscribeRehearsal = rehearsal.subscribe(() => {
+		const state = rehearsal.getSnapshot();
+		options.onActive?.(state.active);
+		paint(state);
+	});
 	const unsubscribeStore = options.store.subscribe((state, previous) => {
 		if (state.currentSlide !== previous.currentSlide) {
 			rehearsal.moveTo(state.currentSlide);
@@ -96,6 +102,7 @@ export function openRehearseTimings(
 		unsubscribeRehearsal();
 		unsubscribeStore();
 		rehearsal.dispose();
+		options.onActive?.(false);
 		panel.remove();
 	};
 	// Start the clock once the show is up, on the slide it actually opened on.

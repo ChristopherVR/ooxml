@@ -1,4 +1,5 @@
 import type {
+	LiveShowSource,
 	SlidePackageClipboard,
 	ResolvedCustomization,
 	ThemeCatalogEntry,
@@ -64,6 +65,8 @@ export interface ParityWorkflowHost {
 	editor: EditorController;
 	/** The File > Options store the Options dialog reads and writes. */
 	optionsStore: ViewerOptionsStore;
+	/** Keep Slides Updated, for the Set Up Slide Show dialog, which is drawn outside the viewer. */
+	keepSlidesUpdated?: LiveShowSource;
 	/** The host `allowExternalContent` option: overrides the Trust Center setting when set. */
 	allowExternalContent?: boolean;
 	/** Options > Save > "Delete cached files". */
@@ -127,6 +130,8 @@ export interface ParityWorkflows {
 	openCompare(): void;
 	openPrintDialog(): void;
 	startRehearsal(): void;
+	/** The slide show that runs is timed (Rehearse Timings). */
+	isRehearsing(): boolean;
 	openSelectionPane(): void;
 	openSlideSorter(): void;
 	openReadingView(): void;
@@ -157,6 +162,8 @@ export function createParityWorkflows(host: ParityWorkflowHost): ParityWorkflows
 	// Like Outline view, the Selection Pane owns a live store subscription, so it
 	// lives in its own module and is released before a second open.
 	const selection = createSelectionPaneWorkflow(host);
+	let isRehearsing = false;
+
 	return {
 		openSettings(tab = 'general') {
 			const themeState = host.getThemeState();
@@ -211,6 +218,7 @@ export function createParityWorkflows(host: ParityWorkflowHost): ParityWorkflows
 				},
 				current.customShows,
 				host.regions,
+				host.keepSlidesUpdated,
 			);
 		},
 		openHeaderFooter() {
@@ -241,11 +249,15 @@ export function createParityWorkflows(host: ParityWorkflowHost): ParityWorkflows
 		startRehearsal() {
 			openRehearseTimings(host.doc, host.root(), host.t, {
 				store: host.store,
+				onActive: (isActive) => {
+					isRehearsing = isActive;
+				},
 				enterPresentation: () => host.enterPresentation(),
 				onSave: (timings) =>
 					host.editor.commitSlides(applyRehearsalTimings(state().slides, timings)),
 			});
 		},
+		isRehearsing: () => isRehearsing,
 		openSelectionPane() {
 			if (host.getCustomization && !isPanelVisible(host.getCustomization(), 'selectionPane')) {
 				return;

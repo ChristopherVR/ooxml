@@ -1,4 +1,5 @@
 import { applySlideShowSettingsPatch } from 'ooxml-ui/pptx';
+import type { LiveShowSource } from 'ooxml-ui/pptx';
 import type { PptxCustomShow, PptxPresentationProperties } from 'pptx-viewer-core';
 
 import type { Translator } from '../i18n';
@@ -25,6 +26,8 @@ export function openSlideShowDialog(
 	customShows: readonly PptxCustomShow[] = [],
 	/** The viewer's dialog regions: the dialog closes with the viewer. */
 	regions?: RegionSet,
+	/** Keep Slides Updated of the viewer; without it the box finds the only one on the page. */
+	keepSlidesUpdated?: LiveShowSource,
 ): void {
 	const shell = createParityDialogShell(
 		doc,
@@ -160,6 +163,9 @@ export function openSlideShowDialog(
 			(draft as Record<string, unknown>)[key] = inverse ? !input.checked : input.checked;
 		});
 	}
+	const keepUpdated = createEl(doc, 'pptx-ui-keep-slides-updated');
+	keepUpdated.source = keepSlidesUpdated;
+	options.append(keepUpdated);
 	appendDialogActions(doc, shell.footer, [
 		{ id: 'cancel', label: t('pptx.common.cancel'), run: shell.close },
 		{
@@ -169,6 +175,7 @@ export function openSlideShowDialog(
 			run: () => {
 				draft.showSlidesFrom = Number(from.value);
 				draft.showSlidesTo = Number(to.value);
+				keepUpdated.commit();
 				onSave(draft);
 				shell.close();
 			},

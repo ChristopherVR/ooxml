@@ -27,6 +27,8 @@ export interface AnnotationOverlayOptions {
 	blackout: PresentationBlackout;
 	strokes: readonly PresentationInkStroke[];
 	onChange(strokes: PresentationInkStroke[]): void;
+	/** A stroke starts or ends under the pointer. */
+	onDrawing?(isDrawing: boolean): void;
 	onPointerMove?(point: PresentationInkPoint): void;
 }
 
@@ -117,6 +119,7 @@ export function mountAnnotationOverlay(options: AnnotationOverlayOptions): () =>
 		event.stopPropagation();
 		const point = eventPoint(svg, event);
 		activePointer = event.pointerId;
+		options.onDrawing?.(true);
 		svg.setPointerCapture?.(event.pointerId);
 		if (tool === 'eraser') {
 			publish(erasePresentationInkAt(strokes, slideIndex, point));
@@ -153,6 +156,7 @@ export function mountAnnotationOverlay(options: AnnotationOverlayOptions): () =>
 	};
 	const finish = (): void => {
 		activePointer = null;
+		options.onDrawing?.(false);
 		if (current?.points.length && current.points.length > 1) {
 			publish([...strokes, current]);
 		}

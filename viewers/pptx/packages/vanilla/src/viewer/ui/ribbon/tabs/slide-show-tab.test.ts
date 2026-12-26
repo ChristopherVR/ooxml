@@ -100,10 +100,10 @@ describe('createSlideShowTab', () => {
 		expect(startRehearsal).toHaveBeenCalledOnce();
 	});
 
-	it('disables the options the shared descriptor list marks unsupported', () => {
+	it('offers Keep Slides Updated only for a presentation that others can change', () => {
 		const t = createTranslator();
 		const tab = createSlideShowTab(document, t, makeHandlers());
-		// Keep Slides Updated has no backing state in any binding, so it renders disabled.
+		// No viewer with live changes is around.
 		const keepUpdated = control(tab, t('pptx.slideShow.keepUpdated')) as HTMLInputElement;
 		expect(keepUpdated.disabled).toBeTruthy();
 		expect(keepUpdated.checked).toBeFalsy();

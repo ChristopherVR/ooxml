@@ -17,7 +17,7 @@ import type { Store, ViewerState } from './state';
 
 export interface VanillaLiveDocumentDeps extends Pick<
 	LiveDocumentHost,
-	'root' | 'saved' | 'isBusy' | 'documents' | 'translate' | 'onStatus'
+	'root' | 'saved' | 'isBusy' | 'options' | 'documents' | 'translate' | 'onStatus'
 > {
 	getStore(): Store<ViewerState>;
 	getEditor(): EditorController;
@@ -147,11 +147,11 @@ export function createVanillaLiveDocument(deps: VanillaLiveDocumentDeps): LiveDo
 				state.interactionActive ||
 				state.deckStyleHeld ||
 				state.cropSession !== null ||
-				state.presenting ||
 				deps.getEditor().hasActivePointerInteraction() ||
 				deps.isBusy()
 			);
 		},
+		options: () => deps.options?.(),
 		serialize: () => deps.getEditor().serialize(),
 		load: () => ({ allowExternalImages: true, limits: deps.getLimits() }),
 		translate: (key) => deps.translate(key),

@@ -17,6 +17,10 @@ export interface PresentationAnnotationsHost {
 	 * straight back.
 	 */
 	clear(): void;
+	/** The slides change during the show: the ink goes with them. */
+	moveSlides(place: (index: number) => number | undefined): void;
+	/** A stroke is under the pointer. */
+	isDrawing(): boolean;
 	finish(): Promise<'none' | 'kept' | 'discarded'>;
 	dispose(): void;
 }
@@ -67,6 +71,8 @@ export function createPresentationAnnotationsHost(options: {
 		},
 		clearSlide: () => controller.clearSlide(),
 		clear: () => controller.clear(),
+		moveSlides: (place) => controller.moveSlides(place),
+		isDrawing: () => controller.isDrawing(),
 		finish: () => controller.finishPresentation(),
 		dispose: () => controller.dispose(),
 	};

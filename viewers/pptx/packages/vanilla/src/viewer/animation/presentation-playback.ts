@@ -11,6 +11,7 @@ import {
 	beginZoomExcursion,
 	buildZoomTransitionOverride,
 	clearPlaybackTimers,
+	continuesPlayback,
 	createActiveAnimationGroup,
 	playDeckSound,
 	playGroup,
@@ -140,6 +141,10 @@ export interface PresentationPlayback {
 	consumeZoomReturnOnAdvance(currentSlideIndex: number): number | undefined;
 	/** The pending zoom excursion, read by the shared show step without consuming it. */
 	peekZoomExcursion(): ZoomExcursion | undefined;
+	/** The transition onto the slide still plays. */
+	isTransitioning(): boolean;
+	/** The slides change, and the one on stage is at `index` then: no transition plays. */
+	follow(index: number): void;
 	/** Cancel any running transition/timers and forget all per-slide state. */
 	reset(): void;
 	/**
@@ -422,7 +427,10 @@ export function createPresentationPlayback(): PresentationPlayback {
 			const outgoingPaintedSlide = lastPaintedSlide;
 			lastPaintedSlide = slideWithTemplateElements(params.slide, params.templateElements);
 
-			if (entering || slideChanged || !controller) {
+			// The live changes gave the slide other content: it goes on unless its effects changed.
+			const effectsChanged =
+				outgoingSlide !== params.slide && !continuesPlayback(outgoingSlide, params.slide);
+			if (entering || slideChanged || effectsChanged || !controller) {
 				// A new slide owns a fresh timeline: drop the old slide's pending
 				// auto-advance / build timers before seeding it.
 				clearTimers();
@@ -491,6 +499,12 @@ export function createPresentationPlayback(): PresentationPlayback {
 			previousStage = params.stage;
 			lastIndex = params.slideIndex;
 			wasPresenting = true;
+		},
+
+		isTransitioning: () => cancelTransition !== null,
+
+		follow(index) {
+			lastIndex = index;
 		},
 
 		reset() {

@@ -3,6 +3,7 @@ import {
 	resolveTransitionDurationMs,
 	showAutoAdvanceState,
 	ShowAutoAdvanceTimer,
+	slideContinuity,
 	toggleShowAutoAdvance,
 } from 'ooxml-ui/pptx';
 import type { ShowAutoAdvanceContext, ShowAutoAdvanceState, ShowSlideArrival } from 'ooxml-ui/pptx';
@@ -140,13 +141,23 @@ export function attachAutoAdvance(deps: AutoAdvanceDeps): AutoAdvanceHandle {
 		].join('|');
 	};
 	let lastSignature = '';
+	let lastSlide: PptxSlide | undefined;
+	const goesOn = slideContinuity('autoAdvance');
 
 	const sync = (): void => {
 		const next = signature();
-		if (next === lastSignature) {
+		const { slides, currentSlide, presenting, endOfShow, presentationProperties } = deps.getState();
+		const slide = slides[currentSlide];
+		const isSame = next === lastSignature && (!presenting || slide === lastSlide);
+		if (isSame) {
 			return;
 		}
 		lastSignature = next;
+		lastSlide = slide;
+		// The live changes gave the slide other content or another place: its time goes on.
+		if (goesOn(slide, presenting, endOfShow, presentationProperties.advanceMode)) {
+			return;
+		}
 		// A pause lasts across slides, but never into the next show.
 		if (!deps.getState().presenting) {
 			paused = false;
