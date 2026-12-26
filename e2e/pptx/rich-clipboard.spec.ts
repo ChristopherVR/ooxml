@@ -159,7 +159,13 @@ test('copying a shape offers a picture and its text to other applications', asyn
 				}),
 			{ timeout: 15000 },
 		)
-		.toEqual(['image/png', 'text/html', 'text/plain']);
+		// The last one carries the shape itself to viewers in other windows.
+		.toEqual([
+			'image/png',
+			'text/html',
+			'text/plain',
+			'web application/x-pptx-viewer-elements+json',
+		]);
 	expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(SHAPE_TEXT);
 	expect(
 		await page.evaluate(async () => {

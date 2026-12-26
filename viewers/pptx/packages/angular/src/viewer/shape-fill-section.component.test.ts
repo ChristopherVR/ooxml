@@ -30,7 +30,10 @@ describe('shapeFillSectionComponent', () => {
 
 	it('draws the stop rows and swatches from the shared view and reports shared actions', () => {
 		expect(gradient).toContain('resolveShapeFillView');
-		expect(gradient).toContain('[selectedRef]="stop.colorRef"');
+		// No swatch is marked while the selected shapes disagree on the stop.
+		expect(gradient).toContain(
+			`[selectedRef]="mixed(control('color', stop.index)) ? undefined : stop.colorRef"`,
+		);
 		expect(gradient).toContain('(pick)="onStopThemePick($event, stop.index)"');
 		expect(gradient).toContain(
 			"this.act({ type: 'stopColor', index, hex: commit.hex, ref: commit.ref });",
