@@ -62,7 +62,8 @@ export const cases: readonly SecurityCase[] = [
 	},
 	{
 		name: 'a merge reads relationships that no text names in linear time',
-		limits: { ms: 6_000, heapMb: 512 },
+		// CI runners took 3.4 to 7.4 s; walking the list for each link takes over 30 s.
+		limits: { ms: 15_000, heapMb: 512 },
 		async run() {
 			const count = 12_000;
 			const linked = (text: string) =>
