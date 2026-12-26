@@ -151,6 +151,7 @@ export default defineConfig({
 		'pptx/cli/index': 'pptx/cli/index.ts',
 		'pptx/signature-node/index': 'pptx/signature-node/index.ts',
 		'pptx/node/index': 'pptx/node/index.ts',
+		'pptx/designer/index': 'pptx/designer/index.ts',
 		'pptx/smartart-layouts/index': 'pptx/smartart-layouts/index.ts',
 	},
 	format: ['esm'],

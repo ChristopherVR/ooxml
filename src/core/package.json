@@ -394,6 +394,11 @@
 			"import": "./dist/pptx/node/index.mjs",
 			"require": "./dist/pptx/node/index.cjs"
 		},
+		"./pptx/designer": {
+			"types": "./dist/pptx/designer/index.d.ts",
+			"import": "./dist/pptx/designer/index.mjs",
+			"require": "./dist/pptx/designer/index.cjs"
+		},
 		"./pptx/smartart-layouts": {
 			"types": "./dist/pptx/smartart-layouts/index.d.ts",
 			"import": "./dist/pptx/smartart-layouts/index.mjs",
