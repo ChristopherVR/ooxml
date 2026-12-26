@@ -96,7 +96,7 @@ export * from './schema-marks';
 export * from './smartart-theme';
 export * from './smartart-approximate';
 export * from './table-render';
-export { writtenCellSpacing } from './cell-spacing-view';
+export { readCellSpacingView, writtenCellSpacing } from './cell-spacing-view';
 export * from './paragraph-box-groups';
 export * from './table-cell-views';
 export * from './table-visuals';
@@ -143,7 +143,13 @@ export { EQUATION_UI_STRINGS } from '../../math/equation-strings';
 /** Load table editing tools and gallery presets when a table command needs them. */
 export const loadWordTableTools = () => import('./table-tools');
 export type WordTableTools = Awaited<ReturnType<typeof loadWordTableTools>>;
-export type { TableAutoFit, TableSort, TableTextSeparator } from './table-tools';
+export type {
+	ColumnDragMode,
+	MovedColumnEdge,
+	TableAutoFit,
+	TableSort,
+	TableTextSeparator,
+} from './table-tools';
 /** Load the items, insertion and placeholder picture of repeating section and picture controls. */
 export const loadRepeatingSections = () => import('../content-controls/editing');
 export type RepeatingSections = Awaited<ReturnType<typeof loadRepeatingSections>>;
