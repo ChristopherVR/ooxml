@@ -75,7 +75,7 @@ export const cases: readonly SecurityCase[] = [
 		run() {
 			const { paragraph, type, read } = room();
 			const text = paragraph.get(0) as Y.XmlText;
-			const size = 20_000;
+			const size = 40_000;
 			const letters = Array.from({ length: size }, (_, at) => ({
 				insert: 'x',
 				attributes: at % 2 ? {} : { bold: 'true' },
@@ -84,6 +84,6 @@ export const cases: readonly SecurityCase[] = [
 			type('?');
 			return read().length;
 		},
-		expected: 20_006,
+		expected: 40_006,
 	},
 ];
