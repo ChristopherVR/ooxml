@@ -624,6 +624,7 @@ export class EditorCore {
 		if (workbook) this.followShownSheet(workbook);
 		this.windows?.keepActiveSheet();
 		if (workbook && !change.external && !change.deferredCalculation) {
+			this.calculated.note(this.session, !!change.valuesKept);
 			this.#raiseCalculate(
 				change.kind !== 'sheets' && (change.kind !== 'batch' || !!change.batchCells?.length),
 			);

@@ -140,6 +140,11 @@ export interface WorkbookChange {
 	batchCells?: readonly { readonly sheet: number; readonly ranges: readonly CellRange[] }[];
 	/** Rows, columns or sheets moved: views must rebuild metrics, not only repaint cells. */
 	structural: boolean;
+	/**
+	 * Only formats, sizes or notes changed: every cell holds the value and formula it held, and the
+	 * same rows show. Excel computes nothing after such an edit, so a host raises no Calculate event for it.
+	 */
+	valuesKept?: true;
 	/** Applied through `applyExternal` (a collaborator or a shared undo), not recorded in history. */
 	external?: true;
 	/** Cached formula results refreshed after their implementation finished loading. */

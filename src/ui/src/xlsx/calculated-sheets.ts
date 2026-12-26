@@ -7,11 +7,26 @@ const MAX_CELLS = 100_000;
 export class CalculatedSheets {
 	#calc: EditSession['calc'] | undefined;
 	#generation = 0;
+	/** Where the last edit left the engine. */
+	#heard = 0;
 
 	/** Counts from now on. */
 	mark(session: EditSession | undefined): void {
 		this.#calc = session?.calc;
 		this.#generation = this.#calc?.generation() ?? 0;
+		this.#heard = this.#generation;
+	}
+
+	/**
+	 * Hears of an edit. One that `kept` every value is passed over, unless earlier edits are still
+	 * to be announced: the engine refreshes what reads a format, while Excel computes nothing.
+	 */
+	note(session: EditSession | undefined, kept: boolean): void {
+		const calc = session?.calc;
+		if (!calc || calc !== this.#calc) return;
+		const generation = calc.generation();
+		if (kept && this.#heard === this.#generation) this.#generation = generation;
+		this.#heard = generation;
 	}
 
 	/**

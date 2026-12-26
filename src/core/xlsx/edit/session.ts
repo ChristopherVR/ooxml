@@ -23,6 +23,7 @@ import * as clipboard from './clipboard';
 import { copyAreas } from './clipboard-areas';
 import { pasteSelection } from './paste-selection';
 import type { EditContext, RunInfo } from './context';
+import { keepsValues } from './kept-values';
 import { createCalcEngine } from '../formula/engine';
 import type { CellPosition } from './deps';
 import { applyExternal } from './external';
@@ -237,6 +238,7 @@ export function createEditSession(
 			kind: current.kind,
 			label: current.step.label,
 			structural: !!current.step.structural,
+			...(!current.step.wrote && { valuesKept: true as const }),
 		};
 		if (current.sheet !== undefined) change.sheet = current.sheet;
 		if (current.ranges.length) change.ranges = current.ranges;
@@ -266,12 +268,13 @@ export function createEditSession(
 		const cells = current.cellRuns?.length ?? 0;
 		const ranges = current.ranges.length;
 		const { sheet } = current;
-		const { structural } = current.step;
+		const { structural, wrote } = current.step;
 		return () => {
 			if (current.cellRuns) current.cellRuns.length = cells;
 			current.ranges.length = ranges;
 			current.sheet = sheet;
 			current.step.structural = structural;
+			if (!wrote) delete current.step.wrote;
 		};
 	};
 
@@ -377,6 +380,8 @@ export function createEditSession(
 				current.step.entries.push(entry);
 			}
 		});
+		if (info.calc?.kind === 'filter' || !keepsValues(kind, current.step.entries.slice(mark)))
+			current.step.wrote = true;
 		const moves = paneMoves(panes);
 		if (moves.length)
 			current.step.entries.push({
@@ -435,7 +440,12 @@ export function createEditSession(
 		if (!step) return false;
 		for (const entry of step.entries) arrays.changed(entry);
 		recalc(step, kind);
-		emit({ kind, label: step.label, structural: !!step.structural });
+		emit({
+			kind,
+			label: step.label,
+			structural: !!step.structural,
+			...(!step.wrote && { valuesKept: true as const }),
+		});
 		slices.announceEnd();
 		return true;
 	};

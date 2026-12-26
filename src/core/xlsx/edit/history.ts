@@ -153,6 +153,8 @@ export interface HistoryStep {
 	calc?: CalcHint;
 	/** The gesture the step belongs to (`RunInfo.merge`). */
 	merge?: string;
+	/** Some command of the step wrote or moved cells (see `WorkbookChange.valuesKept`). */
+	wrote?: true;
 }
 
 function captureCells(sheet: Worksheet, ranges: CellRange[]): [number, number, Cell][] {
@@ -466,6 +468,7 @@ export class History {
 		// The next edit of the same gesture, with nothing undone since: one step.
 		if (step.merge && last?.merge === step.merge && !this.undone.length) {
 			last.entries.push(...step.entries);
+			if (step.wrote) last.wrote = true;
 			return;
 		}
 		this.done.push(step);

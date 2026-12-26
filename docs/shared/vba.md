@@ -629,8 +629,9 @@ undo or redo do not generate cell change events.
 `Worksheet_Calculate` and `Workbook_SheetCalculate(Sh)` run for each sheet with formulas that an edit
 computed: before `Change` when a value was entered or cells were deleted, and after it when cells were
 inserted, pasted, cut or replaced. What was computed while `EnableEvents` was off raises nothing later.
-A copied sheet raises none, unlike in Excel.
-Formatting raises neither. `Workbook_NewSheet(Sh)` runs for a sheet that you or a macro insert, not
+A copied sheet raises none, unlike in Excel. Rows that you hide or filter raise `Calculate` as in Excel;
+turning a filter on without choosing from it, and rows that a macro hides or filters, do not yet.
+Formatting and sizes raise neither. `Workbook_NewSheet(Sh)` runs for a sheet that you or a macro insert, not
 for a copy.
 
 A double-click or right-click on cells runs `Worksheet_BeforeDoubleClick(Target, Cancel)` or
