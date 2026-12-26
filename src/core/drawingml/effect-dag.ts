@@ -116,8 +116,10 @@ function readDagNode<N>(view: DrawingNodeView<N>, name: string, node: N): Drawin
 		}
 		case 'alphaOutset':
 			return op({ kind: 'alphaOutset', radiusEmu: emu('rad') });
-		case 'fill':
-			return { kind: 'fill', source: node };
+		case 'fill': {
+			const color = colorIn('solidFill');
+			return { kind: 'fill', ...(color ? { color } : {}), source: node };
+		}
 		case 'relOff':
 			return { kind: 'relativeOffset', tx: fraction('tx', 0), ty: fraction('ty', 0) };
 		case 'xfrm':
@@ -144,7 +146,8 @@ function readDagNode<N>(view: DrawingNodeView<N>, name: string, node: N): Drawin
  * - `a:alphaMod` masks with its container's alpha: the container is not painted and the mask is
  *   reduced to the `alphaModFix`/`alphaRepl` alpha it yields;
  * - a non-`over` `a:blend` paints its container normally and reports the mode in `blend`;
- * - `a:effect` references, `a:fill` and unknown members are not applied;
+ * - `a:fill` extracts solid fills (`a:solidFill`); non-solid fills, `a:effect` references and
+ *   unknown members are not applied;
  * - transforms and offsets are reported, the first of each, not applied to the effects.
  */
 export function interpretDrawingEffectDag<N>(
@@ -213,7 +216,14 @@ export function interpretDrawingEffectDag<N>(
 					note('effect references not applied');
 					break;
 				case 'fill':
-					note('fill effect not applied');
+					if (node.color) {
+						paint.fill =
+							node.source === undefined
+								? { color: node.color }
+								: { color: node.color, source: node.source };
+					} else {
+						note('fill effect not applied');
+					}
 					break;
 				case 'unsupported':
 					note(`unsupported ${node.name}`);

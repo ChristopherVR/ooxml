@@ -39,7 +39,7 @@ export type DrawingDagNode<N = unknown> =
 	| { kind: 'alphaModFix'; amount: number }
 	| { kind: 'alphaReplace'; alpha: number }
 	| { kind: 'colorOp'; op: DrawingDagColorOp<N> }
-	| { kind: 'fill'; source?: N }
+	| { kind: 'fill'; color?: DrawingColor; source?: N }
 	| { kind: 'relativeOffset'; tx: number; ty: number }
 	| {
 			kind: 'transform';
@@ -69,5 +69,7 @@ export interface DrawingEffectDagPaint<N = unknown> {
 	transform?: Extract<DrawingDagNode, { kind: 'transform' }>;
 	/** The first `a:blend` mode whose container is painted. */
 	blend?: string;
+	/** Solid fill colour extracted from `a:fill/a:solidFill` on the paint path, when present. */
+	fill?: { color: DrawingColor; source?: N };
 	approximations: string[];
 }
