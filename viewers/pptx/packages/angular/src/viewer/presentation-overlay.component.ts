@@ -419,6 +419,7 @@ export class PresentationOverlayComponent implements OnInit {
 			stage: () => this.rootRef()?.nativeElement ?? null,
 			slideId: () => (this.endOfShow() ? undefined : this.currentSlide()?.id),
 			order: () => this.navigator.showOrder(),
+			end: () => this.emitClosed(),
 			isMoving: () => this.activeTransition() !== null || this.annotations.currentStroke() !== null,
 			changing: ({ slideAt, place }) => {
 				this.annotations.moveSlides(place);

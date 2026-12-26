@@ -14,6 +14,7 @@ import type {
 } from 'ooxml-ui/pptx';
 import { SLIDE_SHOW_COMMAND_GROUPS, SLIDE_SHOW_OPTIONS } from 'ooxml-ui/pptx';
 
+import { CoachService } from './coach.service';
 import { LoadContentService } from './load-content.service';
 import { SubtitleSettingsControlComponent } from './subtitle-settings-control.component';
 import { toolbarVisibility } from './toolbar-visibility';
@@ -113,6 +114,7 @@ export class RibbonSlideshowSectionComponent {
 			SLIDE_SHOW_OPTIONS.map((option) => [option.id, this.translate.instant(option.labelKey)]),
 		);
 	}
+	private readonly coach = inject(CoachService, { optional: true });
 	protected onCommand(event: Event): void {
 		const actions = {
 			'slideShow.startSlideShow.fromBeginning': this.presentFromBeginning,
@@ -126,6 +128,10 @@ export class RibbonSlideshowSectionComponent {
 			'slideShow.setUp.record': this.record,
 		};
 		const id = (event as RibbonCommandRequestEvent).detail.id;
+		if (id === 'slideShow.setUp.rehearseWithCoach') {
+			this.coach?.start();
+			return;
+		}
 		actions[id as keyof typeof actions]?.emit();
 	}
 

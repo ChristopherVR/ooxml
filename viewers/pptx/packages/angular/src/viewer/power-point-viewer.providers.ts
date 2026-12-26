@@ -27,6 +27,7 @@ import { AutosaveRecoveryService } from './autosave-recovery.service';
 import { AutosaveService } from './autosave.service';
 import { ChartFormatPaneService } from './chart-format-pane.service';
 import { ChartPartSelectionService } from './chart-part-selection.service';
+import { CoachService } from './coach.service';
 import { CollaborationService } from './collaboration.service';
 import { CommentReadStateService } from './comment-read-state.service';
 import { CommentsPanelStateService } from './comments-panel-state.service';
@@ -98,6 +99,7 @@ export const POWER_POINT_VIEWER_PROVIDERS = [
 	EditorStateService,
 	LiveDocumentService,
 	DesignerService,
+	CoachService,
 	ChartPartSelectionService,
 	ChartFormatPaneService,
 	TableSelectionService,

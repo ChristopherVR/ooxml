@@ -204,6 +204,7 @@ export class MobilePresenterViewComponent {
 		}
 		followLiveShow({
 			stage: () => this.host.nativeElement,
+			end: () => this.exit.emit(),
 			slideId: () => (this.endOfShow() ? undefined : this.currentSlide()?.id),
 			order: () =>
 				resolveShowSlideIndexes(this.slides(), this.activeCustomShow(), this.authoredRange()),

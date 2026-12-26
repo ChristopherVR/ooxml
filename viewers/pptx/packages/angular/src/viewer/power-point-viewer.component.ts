@@ -162,6 +162,7 @@ import { AutosaveRecoveryService } from './autosave-recovery.service';
 import { AutosaveService } from './autosave.service';
 import { BroadcastDialogComponent } from './broadcast-dialog.component';
 import { ChartFormatPaneHostComponent } from './chart-format-pane-host.component';
+import { CoachService } from './coach.service';
 import { CollaborationCursorsComponent } from './collaboration-cursors.component';
 import { CollaborationStatusIndicatorComponent } from './collaboration-status-indicator.component';
 import { CollaborationService } from './collaboration.service';
@@ -3035,6 +3036,11 @@ export class PowerPointViewerComponent
 			canEdit: () =>
 				this.canEdit() && !this.presentationMode.presenting() && !this.showMasterView(),
 			options: () => this.customizationService.resolved().designer,
+			locale: () => this.displayLanguage() ?? undefined,
+		});
+		inject(CoachService).bind({
+			root: () => this.viewerRoot()?.nativeElement ?? null,
+			options: () => this.customizationService.resolved().coach,
 			locale: () => this.displayLanguage() ?? undefined,
 		});
 		inject(ElementRenderErrors, { self: true }).reporter = () => this.onElementRenderError();

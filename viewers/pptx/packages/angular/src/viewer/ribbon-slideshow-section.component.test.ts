@@ -13,8 +13,9 @@
  */
 import { DestroyRef, Injector, runInInjectionContext } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
+import { CoachService } from './coach.service';
 import { LoadContentService } from './load-content.service';
 import { RibbonSlideshowSectionComponent } from './ribbon-slideshow-section.component';
 
@@ -25,7 +26,7 @@ interface OptionControls {
 	onCommand: (event: Event) => void;
 }
 
-function harness(): {
+function harness(startCoach = (): void => {}): {
 	loader: LoadContentService;
 	controls: OptionControls;
 	section: RibbonSlideshowSectionComponent;
@@ -35,6 +36,7 @@ function harness(): {
 		providers: [
 			{ provide: DestroyRef, useValue: destroyRefStub },
 			LoadContentService,
+			{ provide: CoachService, useValue: { start: startCoach } },
 			{ provide: TranslateService, useValue: { instant: (key: string) => key } },
 		],
 	});
@@ -64,6 +66,15 @@ describe('slide show ribbon options adapter', () => {
 			advanceMode: 'manual',
 			showWithNarration: false,
 		});
+	});
+
+	it('starts Rehearse with Coach of the viewer around it', () => {
+		const start = vi.fn();
+		const { controls } = harness(start);
+		controls.onCommand({
+			detail: { id: 'slideShow.setUp.rehearseWithCoach' },
+		} as unknown as Event);
+		expect(start).toHaveBeenCalledOnce();
 	});
 
 	it('routes command intents to distinct output boundaries', () => {

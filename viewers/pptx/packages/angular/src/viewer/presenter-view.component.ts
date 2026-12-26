@@ -175,6 +175,7 @@ export class PresenterViewComponent {
 		const host = inject<ElementRef<HTMLElement>>(ElementRef);
 		followLiveShow({
 			stage: () => host.nativeElement,
+			end: () => this.exit.emit(),
 			slideId: () => (this.endOfShow() ? undefined : this.currentSlide()?.id),
 			order: () =>
 				resolveShowSlideIndexes(this.slides(), this.activeCustomShow(), this.authoredRange()),
