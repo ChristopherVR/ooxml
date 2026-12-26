@@ -1,9 +1,5 @@
-import {
-	getSpeechRecognitionCtor,
-	mergeCaptionResults,
-	subtitleRecognitionLanguage,
-} from 'ooxml-ui/pptx';
-import type { SpeechRecognitionLite, SubtitleSettings } from 'ooxml-ui/pptx';
+import { listenForCaptions, subtitleRecognitionLanguage } from 'ooxml-ui/pptx';
+import type { SubtitleSettings } from 'ooxml-ui/pptx';
 
 import type { Translator } from '../i18n';
 
@@ -38,55 +34,32 @@ export interface PresenterCaptionsOptions {
 }
 
 export function createPresenterCaptions(options: PresenterCaptionsOptions): PresenterCaptions {
-	let recognition: SpeechRecognitionLite | null = null;
+	/** Ends the listening while captions are on. */
+	let stopListening: (() => void) | undefined;
 	let active = false;
 
 	const stop = (): void => {
 		active = false;
-		recognition?.stop();
-		recognition = null;
+		stopListening?.();
+		stopListening = undefined;
 	};
 
 	const start = (): void => {
-		const Ctor = getSpeechRecognitionCtor();
-		if (!Ctor) {
+		stopListening = listenForCaptions({
+			language: subtitleRecognitionLanguage(
+				options.settings?.() ?? { spokenLanguage: 'auto' },
+				options.doc.defaultView?.navigator.language,
+			),
+			onCaption: (caption) => options.emit({ subtitlesVisible: true, caption }),
 			// Not an error state: the console stays usable, it just says so.
-			options.emit({
-				subtitlesVisible: true,
-				caption: options.getTranslator()('pptx.subtitles.notSupported'),
-			});
-			return;
-		}
-		recognition = new Ctor();
-		recognition.continuous = true;
-		recognition.interimResults = true;
-		recognition.lang = subtitleRecognitionLanguage(
-			options.settings?.() ?? { spokenLanguage: 'auto' },
-			options.doc.defaultView?.navigator.language,
-		);
-		recognition.onresult = (event) =>
-			options.emit({
-				subtitlesVisible: true,
-				caption: mergeCaptionResults(event.resultIndex, event.results),
-			});
-		recognition.onerror = () =>
-			options.emit({
-				subtitlesVisible: true,
-				caption: options.getTranslator()('pptx.subtitles.notSupported'),
-			});
-		recognition.onend = () => {
-			// The browser stops the stream on its own schedule (silence, tab
-			// focus); restart while the presenter still wants captions.
-			if (!active) {
-				return;
-			}
-			try {
-				recognition?.start();
-			} catch {
-				/* browser controls restart timing */
-			}
-		};
-		recognition.start();
+			onFailure: (state) =>
+				options.emit({
+					subtitlesVisible: true,
+					caption: options.getTranslator()(
+						state === 'blocked' ? 'pptx.record.microphoneFailed' : 'pptx.subtitles.notSupported',
+					),
+				}),
+		});
 	};
 
 	return {

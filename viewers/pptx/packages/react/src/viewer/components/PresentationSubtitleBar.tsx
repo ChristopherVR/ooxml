@@ -7,12 +7,12 @@
  */
 import {
 	captionBarPlacement,
-	getSpeechRecognitionCtor,
-	mergeCaptionResults,
+	captionDisplayText,
+	listenForCaptions,
 	subtitleRecognitionLanguage,
 	subtitleSettingsFromOptions,
 } from 'ooxml-ui/pptx';
-import type { SpeechRecognitionLite, SpeechRecognitionEventLite } from 'ooxml-ui/pptx';
+import type { SpeechSupportState } from 'ooxml-ui/pptx';
 import React, { useEffect, useRef, useState } from 'react';
 
 import { useTranslation } from '../i18n/use-translation';
@@ -44,80 +44,37 @@ export function PresentationSubtitleBar({
 		typeof navigator === 'undefined' ? 'en-US' : navigator.language,
 	);
 	const [captionText, setCaptionText] = useState<string>('');
-	const [supportState, setSupportState] = useState<'unknown' | 'supported' | 'unsupported'>(
-		'unknown',
-	);
-	const recognitionRef = useRef<SpeechRecognitionLite | null>(null);
-	const shouldRunRef = useRef<boolean>(false);
+	const [supportState, setSupportState] = useState<SpeechSupportState>('unknown');
+	const onCaptionChangeRef = useRef(onCaptionChange);
+	onCaptionChangeRef.current = onCaptionChange;
 
 	useEffect(() => {
+		setCaptionText('');
 		if (!visible) {
-			shouldRunRef.current = false;
-			recognitionRef.current?.stop();
-			recognitionRef.current = null;
-			setCaptionText('');
-			return;
-		}
-
-		shouldRunRef.current = true;
-		const RecognitionCtor = getSpeechRecognitionCtor();
-		if (!RecognitionCtor) {
-			setSupportState('unsupported');
 			return;
 		}
 		setSupportState('supported');
-
-		const recognition = new RecognitionCtor();
-		recognition.continuous = true;
-		recognition.interimResults = true;
-		recognition.lang = language;
-
-		recognition.onresult = (event: SpeechRecognitionEventLite) => {
-			const merged = mergeCaptionResults(event.resultIndex, event.results);
-			if (merged.length > 0) {
-				setCaptionText(merged);
-				onCaptionChange?.(merged);
-			}
-		};
-
-		recognition.onerror = () => {
-			// Keep the bar active and let `onend` attempt restart while visible.
-		};
-		recognition.onend = () => {
-			if (!shouldRunRef.current) {
-				return;
-			}
-			try {
-				recognition.start();
-			} catch {
-				// Browser may throttle rapid restarts; next visibility toggle retries.
-			}
-		};
-
-		recognitionRef.current = recognition;
-		try {
-			recognition.start();
-		} catch {
-			setSupportState('unsupported');
-		}
-
-		return () => {
-			shouldRunRef.current = false;
-			recognition.stop();
-			recognitionRef.current = null;
-		};
-	}, [visible, onCaptionChange, language]);
+		return listenForCaptions({
+			language,
+			onCaption: (caption) => {
+				setCaptionText(caption);
+				onCaptionChangeRef.current?.(caption);
+			},
+			onFailure: setSupportState,
+		});
+	}, [visible, language]);
 
 	if (!visible) {
 		return null;
 	}
 
-	const renderedText =
-		supportState === 'unsupported'
-			? t('pptx.subtitles.notSupported')
-			: captionText.length > 0
-				? captionText
-				: t('pptx.subtitles.listening');
+	const renderedText = captionDisplayText(
+		supportState,
+		captionText,
+		t('pptx.subtitles.notSupported'),
+		t('pptx.subtitles.listening'),
+		t('pptx.record.microphoneFailed'),
+	);
 
 	return (
 		<div

@@ -25,7 +25,7 @@ network request must update this file in the same commit.
 | PowerPoint: Share / Broadcast without a server     | `wss://y-webrtc-eu.fly.dev`, public STUN                                                                                                                           | Only when the user starts it                                                          | Configure a signaling server or `serverUrl`                                                                                            |
 | PowerPoint: Share / Broadcast with a server        | The host's or user's server                                                                                                                                        | Only when the user starts it                                                          | Do not start a session                                                                                                                 |
 | PowerPoint (Node): signature inspection            | The OCSP responder named in the certificate                                                                                                                        | When a signature value verifies                                                       | `checkRevocation: false` (see below)                                                                                                   |
-| PowerPoint: live captions in a slide show          | The browser's speech recognition service, chosen by the browser's maker                                                                                            | No: only after the presenter turns captions on, and allows the microphone             | Leave captions off; refuse the microphone; no viewer option blocks them (see below)                                                    |
+| PowerPoint: live captions in a slide show          | The browser's speech recognition service, chosen by the browser's maker                                                                                            | No: only after the presenter turns captions on, and allows the microphone             | Leave captions off; refuse the microphone; `customization: { captions: { enabled: false } }`                                           |
 | PowerPoint: AI assistant                           | The connection the host configures                                                                                                                                 | No (host must enable it)                                                              | Do not pass `ai`                                                                                                                       |
 | Teams: sync and signaling                          | The configured `syncUrl` and `signalingUrl`                                                                                                                        | Only when a server is configured                                                      | Local mode                                                                                                                             |
 | Teams: calls                                       | `stun:stun.l.google.com:19302`, then peers                                                                                                                         | Yes, when a call starts                                                               | `iceServers` (your own STUN/TURN, or `[]`)                                                                                             |
@@ -206,13 +206,16 @@ recognition, captions only say that they are not supported.
 Captions are off whenever a presentation is opened. The choice is kept neither in the file nor on
 the device; only the spoken language is a saved preference. They start when the presenter turns
 them on, and the browser asks for the microphone first. While they are on, listening starts again
-whenever the browser ends it.
+whenever the browser ends it, as it does after a silence. It does not start again once the
+microphone is refused, taken away or missing: the captions then say so until they are turned off
+and on. Undo and changes that others store in the file never turn captions on or off.
 
 One setting is behind every command, in every package: Subtitles on the Slide Show tab and in the
 Present menu, the subtitles box in Set Up Slide Show, Captions in Presenter View, and `J` during a
 show. Turned on before a show, captions listen from its first slide on, and again in later shows
-until the setting is cleared. Clearing it, or the end of the show, stops the listening. Presenter
-View on a phone has no captions and does not listen.
+until the setting is cleared. Clearing it, or the end of the show, stops the listening at once: what
+the browser heard but had not answered yet is dropped. Presenter View on a phone has no captions and
+does not listen.
 
 With Presenter View, the caption text also goes to the audience window with the rest of the show's
 state (`BroadcastChannel`, or the `channel` of the host's `presenterSession`). An audience window

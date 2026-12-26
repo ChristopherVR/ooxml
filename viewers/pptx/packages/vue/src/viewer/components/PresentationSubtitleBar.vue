@@ -2,18 +2,13 @@
 import {
 	captionBarPlacement,
 	captionDisplayText,
-	getSpeechRecognitionCtor,
-	mergeCaptionResults,
+	listenForCaptions,
 	subtitleRecognitionLanguage,
 	subtitleSettingsFromOptions,
 	DEFAULT_VIEWER_OPTIONS,
 } from 'ooxml-ui/pptx';
-import type {
-	SpeechRecognitionEventLite,
-	SpeechRecognitionLite,
-	SpeechSupportState,
-} from 'ooxml-ui/pptx';
-import { computed, inject, onBeforeUnmount, ref, watch } from 'vue';
+import type { SpeechSupportState } from 'ooxml-ui/pptx';
+import { computed, inject, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { ViewerOptionsKey } from '../composables/useViewerOptionsStore';
@@ -48,77 +43,30 @@ const language = computed(() =>
 const captionText = ref('');
 const supportState = ref<SpeechSupportState>('unknown');
 
-let recognition: SpeechRecognitionLite | null = null;
-let shouldRun = false;
-
-function stopRecognition(): void {
-	shouldRun = false;
-	recognition?.stop();
-	recognition = null;
-}
-
-function startRecognition(): void {
-	if (typeof window === 'undefined') {
-		supportState.value = 'unsupported';
-		return;
-	}
-	shouldRun = true;
-	const RecognitionCtor = getSpeechRecognitionCtor();
-	if (!RecognitionCtor) {
-		supportState.value = 'unsupported';
-		return;
-	}
-	supportState.value = 'supported';
-
-	const recog = new RecognitionCtor();
-	recog.continuous = true;
-	recog.interimResults = true;
-	recog.lang = language.value;
-
-	recog.onresult = (event: SpeechRecognitionEventLite): void => {
-		const merged = mergeCaptionResults(event.resultIndex, event.results);
-		if (merged.length > 0) {
-			captionText.value = merged;
-			emit('caption', merged);
-		}
-	};
-
-	recog.onerror = (): void => {
-		// Keep the bar active; `onend` attempts a restart while visible.
-	};
-	recog.onend = (): void => {
-		if (!shouldRun) {
-			return;
-		}
-		try {
-			recog.start();
-		} catch {
-			// Browser may throttle rapid restarts; next visibility toggle retries.
-		}
-	};
-
-	recognition = recog;
-	try {
-		recog.start();
-	} catch {
-		supportState.value = 'unsupported';
-	}
-}
-
 watch(
 	() => [props.visible, language.value] as const,
-	([visible]) => {
-		stopRecognition();
-		if (!visible) {
-			captionText.value = '';
+	([visible, spoken], _old, onCleanup) => {
+		captionText.value = '';
+		// Nothing listens while the page is written on a server.
+		if (!visible || typeof window === 'undefined') {
 			return;
 		}
-		startRecognition();
+		supportState.value = 'supported';
+		onCleanup(
+			listenForCaptions({
+				language: spoken,
+				onCaption(caption) {
+					captionText.value = caption;
+					emit('caption', caption);
+				},
+				onFailure(state) {
+					supportState.value = state;
+				},
+			}),
+		);
 	},
 	{ immediate: true },
 );
-
-onBeforeUnmount(stopRecognition);
 
 const renderedText = computed<string>(() =>
 	captionDisplayText(
@@ -126,6 +74,7 @@ const renderedText = computed<string>(() =>
 		captionText.value,
 		t('pptx.subtitles.notSupported'),
 		t('pptx.subtitles.listening'),
+		t('pptx.record.microphoneFailed'),
 	),
 );
 </script>

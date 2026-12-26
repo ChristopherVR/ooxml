@@ -14,9 +14,8 @@
  * recognition session. When the Web Speech API is unavailable the bar still
  * renders but shows a "not supported" message.
  *
- * All speech-API access is isolated behind `_createRecognition()` so the rest
- * of the component (and tests) can stay pure. Caption text accumulation logic
- * lives in {@link mergeCaptionResults} (pure helper, unit-tested separately).
+ * All speech-API access is isolated behind `_getSpeechCtor()`. Caption text accumulation
+ * and the recogniser's life live in the shared {@link listenForCaptions}.
  */
 
 import {
@@ -34,16 +33,13 @@ import {
 import { translate } from '@ngx-translate/core';
 import {
 	captionBarPlacement,
+	listenForCaptions,
 	subtitleRecognitionLanguage,
 	subtitleSettingsFromOptions,
 } from 'ooxml-ui/pptx';
 
-import {
-	captionDisplayText,
-	getSpeechRecognitionCtor,
-	mergeCaptionResults,
-} from './presentation-subtitle-helpers';
-import type { SpeechRecognitionLite, SpeechSupportState } from './presentation-subtitle-helpers';
+import { captionDisplayText, getSpeechRecognitionCtor } from './presentation-subtitle-helpers';
+import type { SpeechSupportState } from './presentation-subtitle-helpers';
 import { ViewerOptionsService } from './viewer-options.service';
 
 @Component({
@@ -115,6 +111,7 @@ export class PresentationSubtitleBarComponent implements OnChanges {
 	/** Reactive translated caption strings (used inside the recognition wiring). */
 	private readonly listeningLabel = translate('pptx.subtitles.listening');
 	private readonly notSupportedLabel = translate('pptx.subtitles.notSupported');
+	private readonly blockedLabel = translate('pptx.record.microphoneFailed');
 
 	/** The text string rendered in the caption bar. */
 	protected readonly displayText = signal<string>(this.listeningLabel());
@@ -123,15 +120,8 @@ export class PresentationSubtitleBarComponent implements OnChanges {
 	// Recognition lifecycle bookkeeping
 	// ------------------------------------------------------------------
 
-	/**
-	 * Whether the recognition session should remain running.
-	 * Toggled on `visible` changes; checked in `onend` to decide whether
-	 * to restart.
-	 */
-	private _shouldRun = false;
-
-	/** Active recognition instance, or null when stopped. */
-	private _recognition: SpeechRecognitionLite | null = null;
+	/** Ends the listening that runs, if any. */
+	private _stopListening: (() => void) | undefined;
 
 	private readonly _destroyRef = inject(DestroyRef);
 	private readonly options = inject(ViewerOptionsService, { optional: true });
@@ -162,65 +152,31 @@ export class PresentationSubtitleBarComponent implements OnChanges {
 	// ------------------------------------------------------------------
 
 	private _startRecognition(): void {
-		this._shouldRun = true;
+		this._stopListening?.();
 		this._captionText.set('');
-		this._updateDisplayText();
-
-		const Ctor = this._getSpeechCtor();
-		if (!Ctor) {
-			this._supportState.set('unsupported');
-			this._updateDisplayText();
-			return;
-		}
 		this._supportState.set('supported');
-
-		const recognition = new Ctor();
-		recognition.continuous = true;
-		recognition.interimResults = true;
-		recognition.lang = subtitleRecognitionLanguage(
-			subtitleSettingsFromOptions(this.options?.options()),
-			typeof navigator === 'undefined' ? 'en-US' : navigator.language,
-		);
-
-		recognition.onresult = (event) => {
-			const merged = mergeCaptionResults(event.resultIndex, event.results);
-			if (merged.length > 0) {
-				this._captionText.set(merged);
-				this.caption.emit(merged);
+		this._stopListening = listenForCaptions({
+			language: subtitleRecognitionLanguage(
+				subtitleSettingsFromOptions(this.options?.options()),
+				typeof navigator === 'undefined' ? 'en-US' : navigator.language,
+			),
+			onCaption: (caption) => {
+				this._captionText.set(caption);
+				this.caption.emit(caption);
 				this._updateDisplayText();
-			}
-		};
-
-		recognition.onerror = () => {
-			// Keep the bar alive; `onend` will attempt restart if still visible.
-		};
-
-		recognition.onend = () => {
-			if (!this._shouldRun) {
-				return;
-			}
-			try {
-				recognition.start();
-			} catch {
-				// Browser may throttle rapid restarts; the next visibility toggle will retry.
-			}
-		};
-
-		this._recognition = recognition;
-		try {
-			recognition.start();
-		} catch {
-			this._supportState.set('unsupported');
-			this._updateDisplayText();
-		}
+			},
+			onFailure: (state) => {
+				this._supportState.set(state);
+				this._updateDisplayText();
+			},
+			Recognition: this._getSpeechCtor(),
+		});
+		this._updateDisplayText();
 	}
 
 	private _stopRecognition(): void {
-		this._shouldRun = false;
-		if (this._recognition) {
-			this._recognition.stop();
-			this._recognition = null;
-		}
+		this._stopListening?.();
+		this._stopListening = undefined;
 		this._captionText.set('');
 		this._updateDisplayText();
 	}
@@ -243,6 +199,7 @@ export class PresentationSubtitleBarComponent implements OnChanges {
 			this._captionText(),
 			this.notSupportedLabel(),
 			this.listeningLabel(),
+			this.blockedLabel(),
 		);
 		this.displayText.set(text);
 	}
