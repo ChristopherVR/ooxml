@@ -80,14 +80,17 @@ export function mergeSmartArtConnectionXml(
 	pointIds?: ReadonlySet<string>,
 ): XmlObject[] {
 	const existing = existingCxns.filter((cxn) => cxn && typeof cxn === 'object');
-	const byKey = new Map<string, XmlObject[]>();
+	/** The connections of each key in file order, and how many of them are taken. */
+	const byKey = new Map<string, { cxns: XmlObject[]; next: number }>();
 	const byModelId = new Map<string, XmlObject>();
 	const parentEdges = new Map<string, XmlObject>();
 	for (const cxn of existing) {
 		const modelId = text(cxn['@_modelId']);
 		if (modelId) byModelId.set(modelId, cxn);
 		const key = xmlKey(cxn);
-		byKey.set(key, [...(byKey.get(key) ?? []), cxn]);
+		const same = byKey.get(key);
+		if (same) same.cxns.push(cxn);
+		else byKey.set(key, { cxns: [cxn], next: 0 });
 		if (isParentEdge(cxn)) parentEdges.set(text(cxn['@_destId']), cxn);
 	}
 	const named = new Set(connections.flatMap(({ modelId }) => (modelId ? [modelId] : [])));
@@ -98,12 +101,17 @@ export function mergeSmartArtConnectionXml(
 		return cxn;
 	};
 
+	const takeByKey = (key: string): XmlObject | undefined => {
+		const same = byKey.get(key);
+		if (!same) return undefined;
+		while (used.has(same.cxns[same.next]!)) same.next++;
+		return take(same.cxns[same.next]);
+	};
+
 	const merged = connections.flatMap((conn): XmlObject[] => {
 		const isParent = normalizeConnType(conn.type) === '';
 		const key = connectionKey({ srcId: conn.sourceId, ...conn });
-		const match =
-			take(conn.modelId ? byModelId.get(conn.modelId) : undefined) ??
-			take(byKey.get(key)?.find((cxn) => !used.has(cxn)));
+		const match = take(conn.modelId ? byModelId.get(conn.modelId) : undefined) ?? takeByKey(key);
 		const known = !pointIds || (pointIds.has(conn.sourceId) && pointIds.has(conn.destId));
 		if (match) {
 			if (isParent || known) applySmartArtConnectionAttributes(match, conn, guid);
