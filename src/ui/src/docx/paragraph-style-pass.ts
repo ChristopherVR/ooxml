@@ -22,6 +22,7 @@ import { jsonOf } from 'ooxml-core/docx/ui';
 import type { ReviewDisplayMode } from './review-display';
 import { displayParagraph } from './review-paragraph-display';
 import { AttributeCache } from './decoration-cache';
+import { lineLiftPx } from './line-lift';
 import { visitStyledParagraphs } from './styled-paragraphs';
 import { documentListLabels, movesListCounter } from './paragraph-list-labels';
 import { blockRangeEdit, incrementalBlockLimit, type TextblockEdit } from './textblock-edit';
@@ -48,6 +49,7 @@ interface PassState extends ParagraphStylePass {
 	/** Every styled paragraph in document order. */
 	readonly entries: Entry[];
 	readonly labels: Map<string, ParagraphListLabel>;
+	readonly inputs: PassInputs;
 }
 
 const idOf = (node: ProseMirrorNode) => String(node.attrs.id);
@@ -60,10 +62,20 @@ export class ParagraphStyleRenderer {
 	readonly #projections = new AttributeCache<ReturnType<typeof displayParagraph>>();
 	readonly #attributes = new AttributeCache<ParagraphAttrs>();
 	readonly #formatting = new AttributeCache<ParagraphFormatting>();
+	readonly #lifts = new AttributeCache<number>();
 	#state: PassState | undefined;
 
 	project(node: ProseMirrorNode, mode: ReviewDisplayMode) {
 		return this.#projections.resolve(node.attrs, [mode], () => displayParagraph(node, mode));
+	}
+
+	/** How far a paragraph's line spacing draws it higher (`line-lift`), by its text's size. */
+	#lift(node: ProseMirrorNode, effective: ParagraphFormatting, { model, mode }: PassInputs) {
+		return this.#lifts.resolve(
+			node,
+			[effective, model.paragraphStyles, model.characterStyles],
+			() => lineLiftPx(node, effective, model, this.project(node, mode).value.style),
+		);
 	}
 
 	clear(): void {
@@ -109,7 +121,16 @@ export class ParagraphStyleRenderer {
 			},
 		);
 		const styleId = contextualStyleId(this.project(node, mode).value, catalog);
-		return { node, pos, tableParagraph, effective, styleId, label: undefined, rendered: undefined };
+		return {
+			node,
+			pos,
+			tableParagraph,
+			effective,
+			lift: this.#lift(node, effective, inputs),
+			styleId,
+			label: undefined,
+			rendered: undefined,
+		};
 	}
 
 	#entries(doc: ProseMirrorNode, inputs: PassInputs, from?: number, to?: number): Entry[] {
@@ -141,7 +162,7 @@ export class ParagraphStyleRenderer {
 		const rendered: ParagraphAttrs[] = [];
 		for (let index = from; index < to; index++) {
 			const { node, tableParagraph, effective, label } = entries[index]!;
-			const { contextual, group } = neighbours[index - from]!;
+			const { contextual, group, lift } = neighbours[index - from]!;
 			if (label || node.attrs.listLabelText != null) this.contentSensitive.add(node);
 			const dependencies = [
 				model.paragraphStyles,
@@ -157,6 +178,7 @@ export class ParagraphStyleRenderer {
 				contextual.beforeTwips,
 				contextual.afterTwips,
 				group && JSON.stringify(group.box),
+				lift,
 			];
 			rendered.push(
 				this.#attributes.resolve(node.attrs, dependencies, () =>
@@ -165,6 +187,7 @@ export class ParagraphStyleRenderer {
 						label,
 						contextual,
 						box: group?.box,
+						lift,
 						model,
 						mode,
 						measurer: inputs.measurer,
@@ -191,6 +214,7 @@ export class ParagraphStyleRenderer {
 			doc,
 			entries,
 			labels,
+			inputs,
 			set: withChildLookup(createDecorationSet(doc, decorations)),
 		};
 		return this.#state;
@@ -207,10 +231,12 @@ export class ParagraphStyleRenderer {
 			this.contentSensitive.has(edit.before)
 		)
 			return undefined;
-		const { entries } = this.#state;
+		const { entries, inputs } = this.#state;
 		const index = firstFrom(entries, edit.pos);
 		const entry = entries[index];
 		if (entry?.pos !== edit.pos || entry.node !== edit.before) return undefined;
+		// Text of another size, or a drawing, moves the lines of multiple spacing.
+		if (this.#lift(edit.after, entry.effective, inputs) !== entry.lift) return undefined;
 		entry.node = edit.after;
 		const delta = edit.after.nodeSize - edit.before.nodeSize;
 		for (let next = index + 1; next < entries.length; next++) entries[next]!.pos += delta;
@@ -295,7 +321,7 @@ export class ParagraphStyleRenderer {
 		const set = withChildLookup(
 			removeDecorations(state.set, stale).map(range.map, doc).add(doc, added),
 		);
-		this.#state = { doc, entries, labels, set };
+		this.#state = { doc, entries, labels, inputs, set };
 		return this.#state;
 	}
 }

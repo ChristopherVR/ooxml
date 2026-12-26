@@ -13,6 +13,7 @@ import {
 	type ParagraphBoxGroupView,
 } from 'ooxml-core/docx/ui';
 import { paragraphStyle } from './schema';
+import { lineLiftCss } from './line-lift';
 import { listMarkerDisplay } from './list-marker-display';
 import type { scaleMeasurer } from './run-scale';
 import type { ReviewDisplayMode } from './review-display';
@@ -27,6 +28,8 @@ export interface Entry {
 	pos: number;
 	readonly tableParagraph: ParagraphFormatting | undefined;
 	readonly effective: ParagraphFormatting;
+	/** `lineLiftPx` of its present content. */
+	readonly lift: number;
 	readonly styleId: string | undefined;
 	label: ParagraphListLabel | undefined;
 	rendered: ParagraphAttrs | undefined;
@@ -62,7 +65,7 @@ export function firstFrom(entries: readonly Entry[], pos: number): number {
 }
 
 /**
- * The spacing and border box of entries `from` to `to` that their neighbours decide: contextual
+ * The spacing, border box and lift of entries `from` to `to` that their neighbours decide: contextual
  * spacing compares a paragraph with its adjacent siblings, and a border group's box with the
  * paragraphs on both sides and the spacing of the next.
  */
@@ -97,7 +100,17 @@ export function neighbourDisplay(entries: readonly Entry[], from: number, to: nu
 	);
 	return Array.from({ length: to - from }, (_, offset) => {
 		const group = groups[from - start + offset];
-		return { contextual: { ...contextuals[from - start + offset], ...group?.spacing }, group };
+		const index = from + offset;
+		const lift = lineLiftCss(
+			entries[index]!.lift,
+			adjacent(index - 1) ? entries[index - 1]!.lift : 0,
+			adjacent(index) ? entries[index + 1]!.lift : 0,
+		);
+		return {
+			contextual: { ...contextuals[from - start + offset], ...group?.spacing },
+			group,
+			lift,
+		};
 	});
 }
 
@@ -107,6 +120,8 @@ export interface ParagraphDisplay {
 	/** Spacing after contextual spacing and border groups. */
 	readonly contextual: { beforeTwips?: number | undefined; afterTwips?: number | undefined };
 	readonly box: ParagraphBoxGroupView['box'] | undefined;
+	/** Where the extra space of its line spacing goes (`lineLiftCss`). */
+	readonly lift: string;
 	readonly model: DocumentModel;
 	readonly mode: ReviewDisplayMode;
 	readonly measurer: ReturnType<typeof scaleMeasurer>;
@@ -150,7 +165,7 @@ export function paragraphDecorationAttrs(
 			...spacing,
 			...list,
 			...(box ? { borderGroup: box } : {}),
-		})};${marker.css}`,
+		})};${display.lift}${marker.css}`,
 		...(projected.error ? { 'data-review-format-error': projected.error } : {}),
 		...marker.attributes,
 		...(label || node.attrs.listLabelText != null

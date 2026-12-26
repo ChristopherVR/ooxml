@@ -2,6 +2,11 @@
 .ProseMirror p {
 	position: relative;
 }
+/* No line-spacing lift (line-lift.ts) over a table's last row, nor in a cell turned half round. */
+.ProseMirror table + p,
+.ProseMirror td[data-text-direction='btLr'] > p {
+	inset-block-start: auto !important;
+}
 .dve-shape,
 .dve-ink {
 	display: inline-block;
