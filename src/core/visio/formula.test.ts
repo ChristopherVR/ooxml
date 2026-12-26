@@ -53,6 +53,8 @@ describe('bounded Visio ShapeSheet formulas', () => {
 		expect(evaluateVisioFormula('IF(1,Width,Missing)', resolve)).toEqual(length(6));
 	});
 	it('uses internal cache units and converts explicit literals', () => {
+		// The scales of a page Visio makes in inches.
+		expect(visioFormulaCachedValue('1', 'IN_F')).toEqual(length(1));
 		expect(visioFormulaCachedValue('1', 'MM')).toEqual(length(1));
 		expect(visioFormulaCachedValue('1', 'DP')).toEqual(length(1));
 		expect(visioFormulaCachedValue('1', 'DT')).toEqual(length(1));

@@ -1,7 +1,7 @@
 import { attribute } from './sheet';
 import { setCell } from './edit-geometry-cells';
 import { fail } from './package-common';
-import { pageSettingConstant } from './edit-page-size';
+import { dependentPageSetting, pageSettingConstant } from './edit-page-size';
 import { preparePageCellChange } from './edit-page-dependencies';
 import { explicitPageSheet, pageById } from './edit-page-setup';
 import type { VisioPackage } from './package';
@@ -99,9 +99,11 @@ export async function setVisioPageLayout(
 		const value = command[key];
 		if (value === undefined) continue;
 		const node = cells.get(name);
-		// A missing cell holds Visio's default; an existing one must be a plain, unguarded value.
-		const current = node ? pageSettingConstant(node, length) : VISIO_PAGE_LAYOUT_DEFAULTS[key];
-		if (current !== value) changed.push([name, value, length]);
+		// A missing cell holds Visio's default; an existing one gives way unless a formula guards it.
+		const current = node
+			? pageSettingConstant(node, length, true)
+			: VISIO_PAGE_LAYOUT_DEFAULTS[key];
+		if (current !== value || dependentPageSetting(node)) changed.push([name, value, length]);
 	}
 	if (!changed.length) return;
 	const refresh = await preparePageCellChange(

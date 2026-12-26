@@ -1,10 +1,8 @@
 import type { VisioPackage } from './package';
 import { attribute, child, children, number } from './sheet';
-import {
-	effectiveShapeCell,
-	assertEditableFormattingCell,
-	uniqueFormattingCells,
-} from './edit-style-admission';
+import { effectiveShapeCell, uniqueFormattingCells } from './edit-style-admission';
+import { executableCellFormula } from './cell-formula';
+import { isThemeLookupFormula } from './edit-formatting-cell-admission';
 import { themeFormat } from './theme-resolve';
 import { themeChild } from './theme-color';
 import { fail } from './package-common';
@@ -38,7 +36,9 @@ export async function assertNonGradientPaint(
 			'Gradient paint transparency and background edits are unsupported.',
 		);
 	}
-	assertEditableFormattingCell(enabled);
+	const lookup = executableCellFormula(attribute(enabled, 'F'));
+	if (enabled.hasAttribute('E') || (lookup && !isThemeLookupFormula(lookup)))
+		fail('EDIT_PROTECTED_CELL', 'The gradient state does not come from the theme alone.');
 	const { sheet, resources, styles } = await shapeThemeContext(pkg, document, shape, pageId, check);
 	const root = styles.get('0');
 	const resolved = number(sheet.cells, `${paint}GradientEnabled`, NaN);

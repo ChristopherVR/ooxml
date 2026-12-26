@@ -233,6 +233,15 @@ describe('instances of group masters', () => {
 		expect(group.children![0]!.style.lineColor).toBe('#0000ff');
 	});
 
+	it('gives a part that followed the fill of the group the new fill as its own', async () => {
+		const bytes = await source({ definition: master({ face: 'Sheet.5!FillForegnd' }) });
+		const saved = await editVsdx(bytes, [
+			{ type: 'format-shape', pageId: '0', shapeId: '1', fillColor: '#ff0000' },
+		]);
+		const page = await cells(saved.bytes);
+		for (const id of ['1', '2'])
+			expect(page.get(`${id}.FillForegnd`), id).toEqual(['#ff0000', null, 'RGB(255,0,0)']);
+	});
 	it('formats and retypes one sub-shape alone', async () => {
 		const bytes = await source();
 		const saved = await editVsdx(bytes, [

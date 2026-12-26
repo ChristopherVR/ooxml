@@ -86,7 +86,6 @@ describe('proven local text formatting delegation', () => {
 		['incompatible cache unit', 'V="2" U="IN"', cell('Style', 2)],
 		['incompatible cacheless unit', 'U="IN"', cell('Style', 2)],
 		['guarded ancestor', 'V="2"', cell('Style', 2, 'GUARD(2)')],
-		['stale ancestor formula', 'V="2"', cell('Style', 2, '3')],
 		['unresolved ancestor', 'V="2"', cell('Style', 2, 'Inh')],
 	])('refuses %s atomically', async (_name, attributes, ancestor) => {
 		const bytes = await source(inherited('Style', attributes), ancestor);

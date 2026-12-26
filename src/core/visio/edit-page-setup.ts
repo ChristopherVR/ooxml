@@ -2,7 +2,7 @@ import { attribute, child, children, yes } from './sheet';
 import { uniqueFormattingCells } from './edit-style-admission';
 import { setCell } from './edit-geometry-cells';
 import { fail } from './package-common';
-import { pageSettingConstant } from './edit-page-size';
+import { dependentPageSetting, pageSettingConstant } from './edit-page-size';
 import { preparePageCellChange } from './edit-page-dependencies';
 import type { VisioPackage } from './package';
 import type { VisioPagePropertiesEdit, VisioPageSetupEdit } from './edit-page-setup-commands';
@@ -53,7 +53,7 @@ export async function setVisioPageSetup(
 	const { sheet, cells } = explicitPageSheet(page);
 	const values = new Map<string, number>();
 	const current = (name: string, length = false) =>
-		cells.has(name) ? pageSettingConstant(cells.get(name), length) : undefined;
+		cells.has(name) ? pageSettingConstant(cells.get(name), length, true) : undefined;
 	if (command.printOrientation !== undefined) {
 		current('PrintPageOrientation');
 		values.set('PrintPageOrientation', command.printOrientation === 'portrait' ? 1 : 2);
@@ -67,10 +67,10 @@ export async function setVisioPageSetup(
 		values.set('DrawingResizeType', command.autoSize ? 1 : 2);
 	}
 	if (command.scale) {
-		const pageScale = pageSettingConstant(cells.get('PageScale'), true),
-			drawingScale = pageSettingConstant(cells.get('DrawingScale'), true);
-		const width = pageSettingConstant(cells.get('PageWidth'), true),
-			height = pageSettingConstant(cells.get('PageHeight'), true);
+		const pageScale = pageSettingConstant(cells.get('PageScale'), true, true),
+			drawingScale = pageSettingConstant(cells.get('DrawingScale'), true, true);
+		const width = pageSettingConstant(cells.get('PageWidth'), true, true),
+			height = pageSettingConstant(cells.get('PageHeight'), true, true);
 		if (pageScale <= 0 || drawingScale <= 0 || width <= 0 || height <= 0)
 			fail('EDIT_UNSUPPORTED_PAGE_SIZE', 'Page size and scales must be positive.');
 		current('DrawingScaleType');
@@ -91,8 +91,12 @@ export async function setVisioPageSetup(
 	const changed = [...values].filter(([name, value]) => {
 		const node = cells.get(name);
 		if (!node) return true;
-		const existing = pageSettingConstant(node, /^(Page|Drawing)(Width|Height|Scale)$/.test(name));
-		return existing !== value;
+		const existing = pageSettingConstant(
+			node,
+			/^(Page|Drawing)(Width|Height|Scale)$/.test(name),
+			true,
+		);
+		return existing !== value || dependentPageSetting(node);
 	});
 	const unit = command.scale?.unit;
 	const unitChanged =

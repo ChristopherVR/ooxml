@@ -7,7 +7,7 @@ import { formatsCharacters, formatsParagraphs, textFormattingWrites } from './ed
 import { splitFormattingRange, type FormattedTextRange } from './edit-formatting-range';
 import { shapeFormattingPlan, assertShapeFormattingPaintScope } from './edit-formatting-paint';
 import { assertFormattingDependencies } from './edit-formatting-scope';
-import { assertNoStaleParts, StalePartError } from './edit-formatting-siblings';
+import { assertNoStaleParts, holdsPartsTogether, StalePartError } from './edit-formatting-siblings';
 import {
 	assertInstanceLayersUnlocked,
 	commitInstanceFormatting,
@@ -77,6 +77,7 @@ export async function applyFormattingEdit(
 	if (!root) fail('EDIT_TARGET_NOT_FOUND', 'Page does not exist.');
 	// A stencil instance is planned on its effective sheet and saved as local overrides.
 	const instances = await formattingInstances(root, edit.shapeId, masterTemplate(pkg));
+	const staleChecks: (() => void)[] = [];
 	const format = (instance: FormattingInstance | undefined, lenient: boolean) =>
 		formatTarget(
 			pkg,
@@ -88,6 +89,7 @@ export async function applyFormattingEdit(
 			instance,
 			root,
 			lenient ? (cellSeen ?? (() => {})) : undefined,
+			lenient ? staleChecks : undefined,
 		);
 	if (!instances || instances.length === 1) return format(instances?.[0], false);
 	if (edit.type === 'format-text' && edit.range)
@@ -113,6 +115,8 @@ export async function applyFormattingEdit(
 		}
 	}
 	if (!accepted && refusal) throw refusal;
+	// Only now: a part that read a formatted cell may have been given a value of its own as well.
+	for (const assertNotStale of staleChecks) assertNotStale();
 	return changed;
 }
 
@@ -127,6 +131,8 @@ async function formatTarget(
 	root: Element,
 	/** A member of a group: a protected cell is passed over instead of refusing the command. */
 	cellSeen: ((name: string, kept: boolean) => void) | undefined,
+	/** A member of a group: takes the check that no other part is left stale, for when all are done. */
+	staleChecks: (() => void)[] | undefined,
 ): Promise<boolean> {
 	const shape = instance?.view ?? targetShape(root, edit.shapeId);
 	if (
@@ -188,6 +194,10 @@ async function formatTarget(
 			cellSeen(write.name, attribute(effective, 'V') !== write.value);
 			continue;
 		}
+		if (cellSeen && instance && holdsPartsTogether(instance, write.name, effective, check)) {
+			cellSeen(write.name, attribute(effective, 'V') !== write.value);
+			continue;
+		}
 		if (
 			/^(ConLineJump(?:Code|Style|DirX|DirY)|LinePattern|FillPattern|FillGradientEnabled|LineGradientEnabled|LineColorTrans|FillForegndTrans|FillBkgndTrans|FillBkgnd|ShdwPattern|ShdwForegndTrans|ShapeShdwType|GlowColorTrans|ReflectionTrans|ReflectionSize|QuickStyle[A-Za-z]+)$/.test(
 				write.name,
@@ -240,7 +250,11 @@ async function formatTarget(
 		check,
 		instance?.view,
 	);
-	if (instance) assertNoStaleParts(instance, changed.keys(), check);
+	if (instance) {
+		const assertNotStale = () => assertNoStaleParts(instance, changed.keys(), check);
+		if (staleChecks) staleChecks.push(assertNotStale);
+		else assertNotStale();
+	}
 	for (const write of writes) {
 		check();
 		if (!changed.has(write.name)) continue;

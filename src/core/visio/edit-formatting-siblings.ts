@@ -1,5 +1,6 @@
 import { executableCellFormula } from './cell-formula';
 import type { FormattingInstance } from './edit-instance-format';
+import { isThemeLookupFormula } from './edit-formatting-cell-admission';
 import { canonicalCell, namesCell } from './edit-formatting-lookups';
 import { masterCells, masterShapes } from './edit-master-index';
 import { VisioPackageError } from './package-common';
@@ -121,5 +122,28 @@ export function assertNoStaleParts(
 			// What cannot be read is judged by the cell names it holds, and it holds one.
 		}
 		if (stale) throw new StalePartError();
+	}
+}
+
+/**
+ * Whether the part works this cell out from other cells and overwriting it would leave another part
+ * stale. Such a cell of a group is kept, so that the rest of the selection can still be formatted.
+ */
+export function holdsPartsTogether(
+	target: FormattingInstance,
+	name: string,
+	cell: Element | undefined,
+	check: () => void,
+): boolean {
+	const formula = executableCellFormula(attribute(cell, 'F'));
+	if (!formula || isThemeLookupFormula(formula)) return false;
+	const { references, dynamic } = analyzeVisioFormula(formula, { qualified: true });
+	if (!references.length && !dynamic) return false;
+	try {
+		assertNoStaleParts(target, [name], check);
+		return false;
+	} catch (error) {
+		if (error instanceof StalePartError) return true;
+		throw error;
 	}
 }

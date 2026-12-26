@@ -98,19 +98,27 @@ describe('page setup cells', () => {
 		).rejects.toMatchObject({ code: 'EDIT_UNSUPPORTED_PAGE_SIZE_DEPENDENCY' });
 	});
 
-	it('refuses page scale cells it cannot prove', async () => {
-		const bytes = await fixture({
-			pages: [
-				{
-					id: '0',
-					pageCells: cell('PageScale', 1, 'PageHeight/11') + cell('DrawingScale', 1),
-					contents: '',
-				},
-			],
+	it('refuses a guarded page scale and replaces one that follows another cell', async () => {
+		const scaled = async (formula: string) =>
+			editVsdx(
+				await fixture({
+					pages: [
+						{
+							id: '0',
+							pageCells: cell('PageScale', 1, formula) + cell('DrawingScale', 1),
+							contents: '',
+						},
+					],
+				}),
+				[{ type: 'set-page-setup', pageId: '0', scale: { page: 1, drawing: 2 } }],
+			);
+		await expect(scaled('GUARD(PageHeight/11)')).rejects.toMatchObject({
+			code: 'EDIT_PROTECTED_CELL',
 		});
-		await expect(
-			editVsdx(bytes, [{ type: 'set-page-setup', pageId: '0', scale: { page: 1, drawing: 2 } }]),
-		).rejects.toMatchObject({ code: 'EDIT_PROTECTED_CELL' });
+		const zip = await JSZip.loadAsync((await scaled('PageHeight/11')).bytes);
+		const saved = await zip.file('visio/pages/pages.xml')!.async('string');
+		expect(saved).toContain('N="DrawingScale" V="2"');
+		expect(saved).not.toContain('PageHeight/11');
 	});
 
 	it('validates commands before the package is read', () => {

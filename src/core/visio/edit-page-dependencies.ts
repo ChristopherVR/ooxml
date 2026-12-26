@@ -34,6 +34,8 @@ function readPageCells(
 	pagePaths: ReadonlyMap<string, string>,
 	pageId: string,
 	changed: readonly string[],
+	/** The changed cells themselves: their old formulas go with the edit. */
+	replaced: ReadonlySet<Element>,
 	check: () => void,
 ): ReadonlySet<string> {
 	const read = new Set<string>();
@@ -45,6 +47,7 @@ function readPageCells(
 	for (const [path, root] of roots)
 		for (const node of [root, ...Array.from(root.getElementsByTagName('*'))]) {
 			check();
+			if (replaced.has(node)) continue;
 			const formula = executableCellFormula(attribute(node, 'F'));
 			if (!formula) continue;
 			const code = unquotedVisioFormula(formula);
@@ -194,7 +197,13 @@ export async function preparePageCellChange(
 		maxCells: editMaxCells(pkg.maxXmlHeapBytes),
 	});
 	const names = [...changed, ...fixed];
-	const read = readPageCells(roots, pagesPart, context, pagePaths, pageId, names, check);
+	const page = children(pages, 'Page').find((node) => attribute(node, 'ID') === pageId);
+	const replaced = new Set(
+		children(children(page, 'PageSheet')[0], 'Cell').filter((node) =>
+			changed.includes(attribute(node, 'N') ?? ''),
+		),
+	);
+	const read = readPageCells(roots, pagesPart, context, pagePaths, pageId, names, replaced, check);
 	if (fixed.some((name) => read.has(name.toLowerCase())))
 		fail(
 			'EDIT_UNSUPPORTED_DEPENDENCY',

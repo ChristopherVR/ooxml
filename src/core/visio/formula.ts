@@ -97,6 +97,8 @@ const units: Record<string, [VisioFormulaUnit, number]> = {
 	DT: ['length', 1],
 	IN: ['length', 1],
 	INCH: ['length', 1],
+	// Fractional inches: how Visio saves the scales of a page made in inches.
+	IN_F: ['length', 1],
 	MM: ['length', 1 / 25.4],
 	CM: ['length', 1 / 2.54],
 	PT: ['length', 1 / 72],
@@ -113,7 +115,7 @@ export function visioUnitSize(
 ): { unit: VisioFormulaUnit; size: number; name: string } | undefined {
 	const key = unit.toUpperCase();
 	// Drawing, page and type units follow the page or the application: inches and points here.
-	const name = { DL: 'IN', DP: 'IN', DT: 'PT', DA: 'DEG' }[key] ?? key;
+	const name = { DL: 'IN', DP: 'IN', IN_F: 'IN', DT: 'PT', DA: 'DEG' }[key] ?? key;
 	const definition = Object.hasOwn(units, name) ? units[name] : undefined;
 	return definition && { unit: definition[0], size: definition[1], name: name.toLowerCase() };
 }

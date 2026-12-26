@@ -224,7 +224,7 @@ describe('formatting admission', () => {
 			).rejects.toThrow(/Master|group|deleted/i);
 		},
 	);
-	it.each(['GUARD(0.25)', 'SETATREF(Width)', 'Inh', 'Width/10'])(
+	it.each(['GUARD(0.25)', 'SETATREF(Width)', 'Inh'])(
 		'preserves protected Size formula %s',
 		async (formula) => {
 			await expect(

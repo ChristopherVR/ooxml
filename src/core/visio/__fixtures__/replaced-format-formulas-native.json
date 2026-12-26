@@ -1,0 +1,4811 @@
+{
+  "application": "Visio 16.0 build 20625",
+  "cases": [
+    {
+      "operation": "formulas",
+      "name": "own-cell",
+      "cell": "LineWeight",
+      "formula": "Width*0.01",
+      "asked": "3 pt",
+      "shapeId": "2",
+      "before": {
+        "LineWeight": {
+          "formula": "Width*0.01",
+          "value": 0.02
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": 1,
+      "after": {
+        "LineWeight": {
+          "formula": "3 pt",
+          "value": 0.041666666666666664
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "formulas",
+      "name": "other-sheet",
+      "cell": "LineWeight",
+      "formula": "Sheet.1!LineWeight*2",
+      "asked": "3 pt",
+      "shapeId": "3",
+      "before": {
+        "LineWeight": {
+          "formula": "Sheet.1!LineWeight*2",
+          "value": 0.027777777777777776
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": 1,
+      "after": {
+        "LineWeight": {
+          "formula": "3 pt",
+          "value": 0.041666666666666664
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "formulas",
+      "name": "page-sheet",
+      "cell": "LineWeight",
+      "formula": "ThePage!PageWidth*0.002",
+      "asked": "3 pt",
+      "shapeId": "4",
+      "before": {
+        "LineWeight": {
+          "formula": "ThePage!PageWidth*0.002",
+          "value": 0.017
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": 1,
+      "after": {
+        "LineWeight": {
+          "formula": "3 pt",
+          "value": 0.041666666666666664
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "formulas",
+      "name": "lookup",
+      "cell": "LineWeight",
+      "formula": "IF(CONTAINERCOUNT()>0,1 pt,2 pt)",
+      "asked": "3 pt",
+      "shapeId": "5",
+      "before": {
+        "LineWeight": {
+          "formula": "IF(CONTAINERCOUNT()>0,1 pt,2 pt)",
+          "value": 0.027777777777777776
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": 1,
+      "after": {
+        "LineWeight": {
+          "formula": "3 pt",
+          "value": 0.041666666666666664
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "formulas",
+      "name": "guard",
+      "cell": "LineWeight",
+      "formula": "GUARD(2 pt)",
+      "asked": "3 pt",
+      "shapeId": "6",
+      "before": {
+        "LineWeight": {
+          "formula": "GUARD(2 pt)",
+          "value": 0.027777777777777776
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "error: -2032466648",
+      "after": {
+        "LineWeight": {
+          "formula": "GUARD(2 pt)",
+          "value": 0.027777777777777776
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "formulas",
+      "name": "guard-cell",
+      "cell": "LineWeight",
+      "formula": "GUARD(Width*0.01)",
+      "asked": "3 pt",
+      "shapeId": "7",
+      "before": {
+        "LineWeight": {
+          "formula": "GUARD(Width*0.01)",
+          "value": 0.02
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "error: -2032466648",
+      "after": {
+        "LineWeight": {
+          "formula": "GUARD(Width*0.01)",
+          "value": 0.02
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "formulas",
+      "name": "guard-branch",
+      "cell": "LineWeight",
+      "formula": "IF(TRUE,GUARD(2 pt),3 pt)",
+      "asked": "3 pt",
+      "shapeId": "8",
+      "before": {
+        "LineWeight": {
+          "formula": "IF(TRUE,GUARD(2 pt),3 pt)",
+          "value": 0.027777777777777776
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": 1,
+      "after": {
+        "LineWeight": {
+          "formula": "3 pt",
+          "value": 0.041666666666666664
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "formulas",
+      "name": "themeguard",
+      "cell": "LineWeight",
+      "formula": "THEMEGUARD(Width*0.01)",
+      "asked": "3 pt",
+      "shapeId": "9",
+      "before": {
+        "LineWeight": {
+          "formula": "THEMEGUARD(Width*0.01)",
+          "value": 0.02
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": 1,
+      "after": {
+        "LineWeight": {
+          "formula": "3 pt",
+          "value": 0.041666666666666664
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "formulas",
+      "name": "theme-guard",
+      "cell": "LineWeight",
+      "formula": "THEMEGUARD(GUARD(2 pt))",
+      "asked": "3 pt",
+      "shapeId": "10",
+      "before": {
+        "LineWeight": {
+          "formula": "THEMEGUARD(GUARD(2 pt))",
+          "value": 0.027777777777777776
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": 1,
+      "after": {
+        "LineWeight": {
+          "formula": "3 pt",
+          "value": 0.041666666666666664
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "formulas",
+      "name": "setatref",
+      "cell": "LineWeight",
+      "formula": "SETATREF(User.Target)",
+      "asked": "3 pt",
+      "shapeId": "11",
+      "before": {
+        "LineWeight": {
+          "formula": "SETATREF(User.Target)",
+          "value": 0.027777777777777776
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": 1,
+      "after": {
+        "LineWeight": {
+          "formula": "SETATREF(User.Target)",
+          "value": 0.041666666666666664
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "3 pt",
+          "value": 0.041666666666666664
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "formulas",
+      "name": "bound",
+      "cell": "LineWeight",
+      "formula": "BOUND(2 pt,0,FALSE,0 pt,30 pt)",
+      "asked": "3 pt",
+      "shapeId": "12",
+      "before": {
+        "LineWeight": {
+          "formula": "BOUND(2 pt,0,FALSE,0 pt,30 pt)",
+          "value": 0.027777777777777776
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": 1,
+      "after": {
+        "LineWeight": {
+          "formula": "BOUND(3 pt,0,FALSE,0 pt,30 pt)",
+          "value": 0.041666666666666664
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "formulas",
+      "name": "own-cell",
+      "cell": "FillForegnd",
+      "formula": "LineColor",
+      "asked": "RGB(255,128,0)",
+      "shapeId": "13",
+      "before": {
+        "FillForegnd": {
+          "formula": "LineColor",
+          "value": 27.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": 1,
+      "after": {
+        "FillForegnd": {
+          "formula": "RGB(255,128,0)",
+          "value": 31.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "formulas",
+      "name": "other-sheet",
+      "cell": "FillForegnd",
+      "formula": "Sheet.1!FillForegnd",
+      "asked": "RGB(255,128,0)",
+      "shapeId": "14",
+      "before": {
+        "FillForegnd": {
+          "formula": "Sheet.1!FillForegnd",
+          "value": 25.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": 1,
+      "after": {
+        "FillForegnd": {
+          "formula": "RGB(255,128,0)",
+          "value": 31.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "formulas",
+      "name": "page-sheet",
+      "cell": "FillForegnd",
+      "formula": "SHADE(FillBkgnd,20)",
+      "asked": "RGB(255,128,0)",
+      "shapeId": "15",
+      "before": {
+        "FillForegnd": {
+          "formula": "SHADE(FillBkgnd,20)",
+          "value": 28.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": 1,
+      "after": {
+        "FillForegnd": {
+          "formula": "RGB(255,128,0)",
+          "value": 31.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "formulas",
+      "name": "lookup",
+      "cell": "FillForegnd",
+      "formula": "IF(CONTAINERCOUNT()>0,RGB(255,0,0),RGB(0,255,0))",
+      "asked": "RGB(255,128,0)",
+      "shapeId": "16",
+      "before": {
+        "FillForegnd": {
+          "formula": "IF(CONTAINERCOUNT()>0,RGB(255,0,0),RGB(0,255,0))",
+          "value": 29.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": 1,
+      "after": {
+        "FillForegnd": {
+          "formula": "RGB(255,128,0)",
+          "value": 31.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "formulas",
+      "name": "guard",
+      "cell": "FillForegnd",
+      "formula": "GUARD(RGB(1,2,3))",
+      "asked": "RGB(255,128,0)",
+      "shapeId": "17",
+      "before": {
+        "FillForegnd": {
+          "formula": "GUARD(RGB(1,2,3))",
+          "value": 30.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "error: -2032466648",
+      "after": {
+        "FillForegnd": {
+          "formula": "GUARD(RGB(1,2,3))",
+          "value": 30.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "formulas",
+      "name": "guard-cell",
+      "cell": "FillForegnd",
+      "formula": "GUARD(LineColor)",
+      "asked": "RGB(255,128,0)",
+      "shapeId": "18",
+      "before": {
+        "FillForegnd": {
+          "formula": "GUARD(LineColor)",
+          "value": 27.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "error: -2032466648",
+      "after": {
+        "FillForegnd": {
+          "formula": "GUARD(LineColor)",
+          "value": 27.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "formulas",
+      "name": "guard-branch",
+      "cell": "FillForegnd",
+      "formula": "IF(TRUE,GUARD(RGB(1,2,3)),RGB(9,9,9))",
+      "asked": "RGB(255,128,0)",
+      "shapeId": "19",
+      "before": {
+        "FillForegnd": {
+          "formula": "IF(TRUE,GUARD(RGB(1,2,3)),RGB(9,9,9))",
+          "value": 30.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": 1,
+      "after": {
+        "FillForegnd": {
+          "formula": "RGB(255,128,0)",
+          "value": 31.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "formulas",
+      "name": "themeguard",
+      "cell": "FillForegnd",
+      "formula": "THEMEGUARD(LineColor)",
+      "asked": "RGB(255,128,0)",
+      "shapeId": "20",
+      "before": {
+        "FillForegnd": {
+          "formula": "THEMEGUARD(LineColor)",
+          "value": 27.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": 1,
+      "after": {
+        "FillForegnd": {
+          "formula": "RGB(255,128,0)",
+          "value": 31.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "formulas",
+      "name": "theme-guard",
+      "cell": "FillForegnd",
+      "formula": "THEMEVAL(\"TextColor\",GUARD(RGB(1,2,3)))",
+      "asked": "RGB(255,128,0)",
+      "shapeId": "21",
+      "before": {
+        "FillForegnd": {
+          "formula": "THEMEVAL(\"TextColor\",GUARD(RGB(1,2,3)))",
+          "value": 30.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": 1,
+      "after": {
+        "FillForegnd": {
+          "formula": "RGB(255,128,0)",
+          "value": 31.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "formulas",
+      "name": "setatref",
+      "cell": "FillForegnd",
+      "formula": "SETATREF(User.Tint)",
+      "asked": "RGB(255,128,0)",
+      "shapeId": "22",
+      "before": {
+        "FillForegnd": {
+          "formula": "SETATREF(User.Tint)",
+          "value": 26.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": 1,
+      "after": {
+        "FillForegnd": {
+          "formula": "SETATREF(User.Tint)",
+          "value": 31.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(255,128,0)",
+          "value": 31.0
+        }
+      }
+    },
+    {
+      "operation": "formulas",
+      "name": "own-cell",
+      "cell": "LinePattern",
+      "formula": "User.Size+1",
+      "asked": "4",
+      "shapeId": "23",
+      "before": {
+        "LinePattern": {
+          "formula": "User.Size+1",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": 1,
+      "after": {
+        "LinePattern": {
+          "formula": "4",
+          "value": 4.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "formulas",
+      "name": "other-sheet",
+      "cell": "LinePattern",
+      "formula": "Sheet.1!LinePattern+1",
+      "asked": "4",
+      "shapeId": "24",
+      "before": {
+        "LinePattern": {
+          "formula": "Sheet.1!LinePattern+1",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": 1,
+      "after": {
+        "LinePattern": {
+          "formula": "4",
+          "value": 4.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "formulas",
+      "name": "page-sheet",
+      "cell": "LinePattern",
+      "formula": "ThePage!PageScale/1 in",
+      "asked": "4",
+      "shapeId": "25",
+      "before": {
+        "LinePattern": {
+          "formula": "ThePage!PageScale/1 in",
+          "value": 1.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": 1,
+      "after": {
+        "LinePattern": {
+          "formula": "4",
+          "value": 4.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "formulas",
+      "name": "lookup",
+      "cell": "LinePattern",
+      "formula": "IF(CONTAINERCOUNT()>0,1,2)",
+      "asked": "4",
+      "shapeId": "26",
+      "before": {
+        "LinePattern": {
+          "formula": "IF(CONTAINERCOUNT()>0,1,2)",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": 1,
+      "after": {
+        "LinePattern": {
+          "formula": "4",
+          "value": 4.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "formulas",
+      "name": "guard",
+      "cell": "LinePattern",
+      "formula": "GUARD(2)",
+      "asked": "4",
+      "shapeId": "27",
+      "before": {
+        "LinePattern": {
+          "formula": "GUARD(2)",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "error: -2032466648",
+      "after": {
+        "LinePattern": {
+          "formula": "GUARD(2)",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "formulas",
+      "name": "guard-cell",
+      "cell": "LinePattern",
+      "formula": "GUARD(User.Size+1)",
+      "asked": "4",
+      "shapeId": "28",
+      "before": {
+        "LinePattern": {
+          "formula": "GUARD(User.Size+1)",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "error: -2032466648",
+      "after": {
+        "LinePattern": {
+          "formula": "GUARD(User.Size+1)",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "formulas",
+      "name": "guard-branch",
+      "cell": "LinePattern",
+      "formula": "IF(TRUE,GUARD(2),3)",
+      "asked": "4",
+      "shapeId": "29",
+      "before": {
+        "LinePattern": {
+          "formula": "IF(TRUE,GUARD(2),3)",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": 1,
+      "after": {
+        "LinePattern": {
+          "formula": "4",
+          "value": 4.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "formulas",
+      "name": "themeguard",
+      "cell": "LinePattern",
+      "formula": "THEMEGUARD(User.Size+1)",
+      "asked": "4",
+      "shapeId": "30",
+      "before": {
+        "LinePattern": {
+          "formula": "THEMEGUARD(User.Size+1)",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": 1,
+      "after": {
+        "LinePattern": {
+          "formula": "4",
+          "value": 4.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "formulas",
+      "name": "theme-guard",
+      "cell": "LinePattern",
+      "formula": "THEMEGUARD(GUARD(2))",
+      "asked": "4",
+      "shapeId": "31",
+      "before": {
+        "LinePattern": {
+          "formula": "THEMEGUARD(GUARD(2))",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": 1,
+      "after": {
+        "LinePattern": {
+          "formula": "4",
+          "value": 4.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "formulas",
+      "name": "setatref",
+      "cell": "LinePattern",
+      "formula": "SETATREF(User.Size)",
+      "asked": "4",
+      "shapeId": "32",
+      "before": {
+        "LinePattern": {
+          "formula": "SETATREF(User.Size)",
+          "value": 1.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": 1,
+      "after": {
+        "LinePattern": {
+          "formula": "SETATREF(User.Size)",
+          "value": 4.0
+        },
+        "User.Size": {
+          "formula": "4",
+          "value": 4.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "formulas",
+      "name": "bound",
+      "cell": "LinePattern",
+      "formula": "BOUND(2,0,FALSE,0,30)",
+      "asked": "4",
+      "shapeId": "33",
+      "before": {
+        "LinePattern": {
+          "formula": "BOUND(2,0,FALSE,0,30)",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": 1,
+      "after": {
+        "LinePattern": {
+          "formula": "BOUND(4,0,FALSE,0,30)",
+          "value": 4.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "characters",
+      "name": "own-cell",
+      "cell": "Char.Size",
+      "formula": "Width*0.01",
+      "asked": "18",
+      "shapeId": "34",
+      "before": {
+        "Char.Size": {
+          "formula": "Width*0.01",
+          "value": 0.02
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Size": {
+          "formula": "18 pt",
+          "value": 0.25
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "characters",
+      "name": "other-sheet",
+      "cell": "Char.Size",
+      "formula": "Sheet.1!LineWeight*2",
+      "asked": "18",
+      "shapeId": "35",
+      "before": {
+        "Char.Size": {
+          "formula": "Sheet.1!LineWeight*2",
+          "value": 0.027777777777777776
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Size": {
+          "formula": "18 pt",
+          "value": 0.25
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "characters",
+      "name": "page-sheet",
+      "cell": "Char.Size",
+      "formula": "ThePage!PageWidth*0.002",
+      "asked": "18",
+      "shapeId": "36",
+      "before": {
+        "Char.Size": {
+          "formula": "ThePage!PageWidth*0.002",
+          "value": 0.017
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Size": {
+          "formula": "18 pt",
+          "value": 0.25
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "characters",
+      "name": "lookup",
+      "cell": "Char.Size",
+      "formula": "IF(CONTAINERCOUNT()>0,1 pt,2 pt)",
+      "asked": "18",
+      "shapeId": "37",
+      "before": {
+        "Char.Size": {
+          "formula": "IF(CONTAINERCOUNT()>0,1 pt,2 pt)",
+          "value": 0.027777777777777776
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Size": {
+          "formula": "18 pt",
+          "value": 0.25
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "characters",
+      "name": "guard",
+      "cell": "Char.Size",
+      "formula": "GUARD(2 pt)",
+      "asked": "18",
+      "shapeId": "38",
+      "before": {
+        "Char.Size": {
+          "formula": "GUARD(2 pt)",
+          "value": 0.027777777777777776
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Size": {
+          "formula": "GUARD(2 pt)",
+          "value": 0.027777777777777776
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "characters",
+      "name": "guard-cell",
+      "cell": "Char.Size",
+      "formula": "GUARD(Width*0.01)",
+      "asked": "18",
+      "shapeId": "39",
+      "before": {
+        "Char.Size": {
+          "formula": "GUARD(Width*0.01)",
+          "value": 0.02
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Size": {
+          "formula": "GUARD(Width*0.01)",
+          "value": 0.02
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "characters",
+      "name": "guard-branch",
+      "cell": "Char.Size",
+      "formula": "IF(TRUE,GUARD(2 pt),3 pt)",
+      "asked": "18",
+      "shapeId": "40",
+      "before": {
+        "Char.Size": {
+          "formula": "IF(TRUE,GUARD(2 pt),3 pt)",
+          "value": 0.027777777777777776
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Size": {
+          "formula": "18 pt",
+          "value": 0.25
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "characters",
+      "name": "themeguard",
+      "cell": "Char.Size",
+      "formula": "THEMEGUARD(Width*0.01)",
+      "asked": "18",
+      "shapeId": "41",
+      "before": {
+        "Char.Size": {
+          "formula": "THEMEGUARD(Width*0.01)",
+          "value": 0.02
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Size": {
+          "formula": "18 pt",
+          "value": 0.25
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "characters",
+      "name": "theme-guard",
+      "cell": "Char.Size",
+      "formula": "THEMEGUARD(GUARD(2 pt))",
+      "asked": "18",
+      "shapeId": "42",
+      "before": {
+        "Char.Size": {
+          "formula": "THEMEGUARD(GUARD(2 pt))",
+          "value": 0.027777777777777776
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Size": {
+          "formula": "18 pt",
+          "value": 0.25
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "characters",
+      "name": "setatref",
+      "cell": "Char.Size",
+      "formula": "SETATREF(User.Target)",
+      "asked": "18",
+      "shapeId": "43",
+      "before": {
+        "Char.Size": {
+          "formula": "SETATREF(User.Target)",
+          "value": 0.027777777777777776
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Size": {
+          "formula": "SETATREF(User.Target)",
+          "value": 0.25
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "18 pt",
+          "value": 0.25
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "characters",
+      "name": "bound",
+      "cell": "Char.Size",
+      "formula": "BOUND(2 pt,0,FALSE,0 pt,30 pt)",
+      "asked": "18",
+      "shapeId": "44",
+      "before": {
+        "Char.Size": {
+          "formula": "BOUND(2 pt,0,FALSE,0 pt,30 pt)",
+          "value": 0.027777777777777776
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Size": {
+          "formula": "BOUND(18 pt,0,FALSE,0 pt,30 pt)",
+          "value": 0.25
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "characters",
+      "name": "own-cell",
+      "cell": "Char.Color",
+      "formula": "LineColor",
+      "asked": "2",
+      "shapeId": "45",
+      "before": {
+        "Char.Color": {
+          "formula": "LineColor",
+          "value": 27.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Color": {
+          "formula": "2",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "characters",
+      "name": "other-sheet",
+      "cell": "Char.Color",
+      "formula": "Sheet.1!FillForegnd",
+      "asked": "2",
+      "shapeId": "46",
+      "before": {
+        "Char.Color": {
+          "formula": "Sheet.1!FillForegnd",
+          "value": 25.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Color": {
+          "formula": "2",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "characters",
+      "name": "page-sheet",
+      "cell": "Char.Color",
+      "formula": "SHADE(FillBkgnd,20)",
+      "asked": "2",
+      "shapeId": "47",
+      "before": {
+        "Char.Color": {
+          "formula": "SHADE(FillBkgnd,20)",
+          "value": 28.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Color": {
+          "formula": "2",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "characters",
+      "name": "lookup",
+      "cell": "Char.Color",
+      "formula": "IF(CONTAINERCOUNT()>0,RGB(255,0,0),RGB(0,255,0))",
+      "asked": "2",
+      "shapeId": "48",
+      "before": {
+        "Char.Color": {
+          "formula": "IF(CONTAINERCOUNT()>0,RGB(255,0,0),RGB(0,255,0))",
+          "value": 29.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Color": {
+          "formula": "2",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "characters",
+      "name": "guard",
+      "cell": "Char.Color",
+      "formula": "GUARD(RGB(1,2,3))",
+      "asked": "2",
+      "shapeId": "49",
+      "before": {
+        "Char.Color": {
+          "formula": "GUARD(RGB(1,2,3))",
+          "value": 30.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Color": {
+          "formula": "GUARD(RGB(1,2,3))",
+          "value": 30.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "characters",
+      "name": "guard-cell",
+      "cell": "Char.Color",
+      "formula": "GUARD(LineColor)",
+      "asked": "2",
+      "shapeId": "50",
+      "before": {
+        "Char.Color": {
+          "formula": "GUARD(LineColor)",
+          "value": 27.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Color": {
+          "formula": "GUARD(LineColor)",
+          "value": 27.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "characters",
+      "name": "guard-branch",
+      "cell": "Char.Color",
+      "formula": "IF(TRUE,GUARD(RGB(1,2,3)),RGB(9,9,9))",
+      "asked": "2",
+      "shapeId": "51",
+      "before": {
+        "Char.Color": {
+          "formula": "IF(TRUE,GUARD(RGB(1,2,3)),RGB(9,9,9))",
+          "value": 30.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Color": {
+          "formula": "2",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "characters",
+      "name": "themeguard",
+      "cell": "Char.Color",
+      "formula": "THEMEGUARD(LineColor)",
+      "asked": "2",
+      "shapeId": "52",
+      "before": {
+        "Char.Color": {
+          "formula": "THEMEGUARD(LineColor)",
+          "value": 27.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Color": {
+          "formula": "2",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "characters",
+      "name": "theme-guard",
+      "cell": "Char.Color",
+      "formula": "THEMEVAL(\"TextColor\",GUARD(RGB(1,2,3)))",
+      "asked": "2",
+      "shapeId": "53",
+      "before": {
+        "Char.Color": {
+          "formula": "THEMEVAL(\"TextColor\",GUARD(RGB(1,2,3)))",
+          "value": 30.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Color": {
+          "formula": "2",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "characters",
+      "name": "setatref",
+      "cell": "Char.Color",
+      "formula": "SETATREF(User.Tint)",
+      "asked": "2",
+      "shapeId": "54",
+      "before": {
+        "Char.Color": {
+          "formula": "SETATREF(User.Tint)",
+          "value": 26.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Color": {
+          "formula": "SETATREF(User.Tint)",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "2",
+          "value": 2.0
+        }
+      }
+    },
+    {
+      "operation": "characters",
+      "name": "own-cell",
+      "cell": "Char.Style",
+      "formula": "User.Size+1",
+      "asked": "1",
+      "shapeId": "55",
+      "before": {
+        "Char.Style": {
+          "formula": "User.Size+1",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Style": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "characters",
+      "name": "other-sheet",
+      "cell": "Char.Style",
+      "formula": "Sheet.1!LinePattern+1",
+      "asked": "1",
+      "shapeId": "56",
+      "before": {
+        "Char.Style": {
+          "formula": "Sheet.1!LinePattern+1",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Style": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "characters",
+      "name": "page-sheet",
+      "cell": "Char.Style",
+      "formula": "ThePage!PageScale/1 in",
+      "asked": "1",
+      "shapeId": "57",
+      "before": {
+        "Char.Style": {
+          "formula": "ThePage!PageScale/1 in",
+          "value": 1.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Style": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "characters",
+      "name": "lookup",
+      "cell": "Char.Style",
+      "formula": "IF(CONTAINERCOUNT()>0,1,2)",
+      "asked": "1",
+      "shapeId": "58",
+      "before": {
+        "Char.Style": {
+          "formula": "IF(CONTAINERCOUNT()>0,1,2)",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Style": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "characters",
+      "name": "guard",
+      "cell": "Char.Style",
+      "formula": "GUARD(2)",
+      "asked": "1",
+      "shapeId": "59",
+      "before": {
+        "Char.Style": {
+          "formula": "GUARD(2)",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Style": {
+          "formula": "GUARD(2)",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "characters",
+      "name": "guard-cell",
+      "cell": "Char.Style",
+      "formula": "GUARD(User.Size+1)",
+      "asked": "1",
+      "shapeId": "60",
+      "before": {
+        "Char.Style": {
+          "formula": "GUARD(User.Size+1)",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Style": {
+          "formula": "GUARD(User.Size+1)",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "characters",
+      "name": "guard-branch",
+      "cell": "Char.Style",
+      "formula": "IF(TRUE,GUARD(2),3)",
+      "asked": "1",
+      "shapeId": "61",
+      "before": {
+        "Char.Style": {
+          "formula": "IF(TRUE,GUARD(2),3)",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Style": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "characters",
+      "name": "themeguard",
+      "cell": "Char.Style",
+      "formula": "THEMEGUARD(User.Size+1)",
+      "asked": "1",
+      "shapeId": "62",
+      "before": {
+        "Char.Style": {
+          "formula": "THEMEGUARD(User.Size+1)",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Style": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "characters",
+      "name": "theme-guard",
+      "cell": "Char.Style",
+      "formula": "THEMEGUARD(GUARD(2))",
+      "asked": "1",
+      "shapeId": "63",
+      "before": {
+        "Char.Style": {
+          "formula": "THEMEGUARD(GUARD(2))",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Style": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "characters",
+      "name": "setatref",
+      "cell": "Char.Style",
+      "formula": "SETATREF(User.Size)",
+      "asked": "1",
+      "shapeId": "64",
+      "before": {
+        "Char.Style": {
+          "formula": "SETATREF(User.Size)",
+          "value": 1.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Style": {
+          "formula": "SETATREF(User.Size)",
+          "value": 1.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "characters",
+      "name": "bound",
+      "cell": "Char.Style",
+      "formula": "BOUND(2,0,FALSE,0,30)",
+      "asked": "1",
+      "shapeId": "65",
+      "before": {
+        "Char.Style": {
+          "formula": "BOUND(2,0,FALSE,0,30)",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Style": {
+          "formula": "BOUND(1,0,FALSE,0,30)",
+          "value": 1.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "paragraphs",
+      "name": "own-cell",
+      "cell": "Para.HorzAlign",
+      "formula": "User.Size+1",
+      "asked": "0",
+      "shapeId": "66",
+      "before": {
+        "Para.HorzAlign": {
+          "formula": "User.Size+1",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Para.HorzAlign": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "paragraphs",
+      "name": "other-sheet",
+      "cell": "Para.HorzAlign",
+      "formula": "Sheet.1!LinePattern+1",
+      "asked": "0",
+      "shapeId": "67",
+      "before": {
+        "Para.HorzAlign": {
+          "formula": "Sheet.1!LinePattern+1",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Para.HorzAlign": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "paragraphs",
+      "name": "page-sheet",
+      "cell": "Para.HorzAlign",
+      "formula": "ThePage!PageScale/1 in",
+      "asked": "0",
+      "shapeId": "68",
+      "before": {
+        "Para.HorzAlign": {
+          "formula": "ThePage!PageScale/1 in",
+          "value": 1.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Para.HorzAlign": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "paragraphs",
+      "name": "lookup",
+      "cell": "Para.HorzAlign",
+      "formula": "IF(CONTAINERCOUNT()>0,1,2)",
+      "asked": "0",
+      "shapeId": "69",
+      "before": {
+        "Para.HorzAlign": {
+          "formula": "IF(CONTAINERCOUNT()>0,1,2)",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Para.HorzAlign": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "paragraphs",
+      "name": "guard",
+      "cell": "Para.HorzAlign",
+      "formula": "GUARD(2)",
+      "asked": "0",
+      "shapeId": "70",
+      "before": {
+        "Para.HorzAlign": {
+          "formula": "GUARD(2)",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Para.HorzAlign": {
+          "formula": "GUARD(2)",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "paragraphs",
+      "name": "guard-cell",
+      "cell": "Para.HorzAlign",
+      "formula": "GUARD(User.Size+1)",
+      "asked": "0",
+      "shapeId": "71",
+      "before": {
+        "Para.HorzAlign": {
+          "formula": "GUARD(User.Size+1)",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Para.HorzAlign": {
+          "formula": "GUARD(User.Size+1)",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "paragraphs",
+      "name": "guard-branch",
+      "cell": "Para.HorzAlign",
+      "formula": "IF(TRUE,GUARD(2),3)",
+      "asked": "0",
+      "shapeId": "72",
+      "before": {
+        "Para.HorzAlign": {
+          "formula": "IF(TRUE,GUARD(2),3)",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Para.HorzAlign": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "paragraphs",
+      "name": "themeguard",
+      "cell": "Para.HorzAlign",
+      "formula": "THEMEGUARD(User.Size+1)",
+      "asked": "0",
+      "shapeId": "73",
+      "before": {
+        "Para.HorzAlign": {
+          "formula": "THEMEGUARD(User.Size+1)",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Para.HorzAlign": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "paragraphs",
+      "name": "theme-guard",
+      "cell": "Para.HorzAlign",
+      "formula": "THEMEGUARD(GUARD(2))",
+      "asked": "0",
+      "shapeId": "74",
+      "before": {
+        "Para.HorzAlign": {
+          "formula": "THEMEGUARD(GUARD(2))",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Para.HorzAlign": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "paragraphs",
+      "name": "setatref",
+      "cell": "Para.HorzAlign",
+      "formula": "SETATREF(User.Size)",
+      "asked": "0",
+      "shapeId": "75",
+      "before": {
+        "Para.HorzAlign": {
+          "formula": "SETATREF(User.Size)",
+          "value": 1.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Para.HorzAlign": {
+          "formula": "SETATREF(User.Size)",
+          "value": 0.0
+        },
+        "User.Size": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "paragraphs",
+      "name": "bound",
+      "cell": "Para.HorzAlign",
+      "formula": "BOUND(2,0,FALSE,0,30)",
+      "asked": "0",
+      "shapeId": "76",
+      "before": {
+        "Para.HorzAlign": {
+          "formula": "BOUND(2,0,FALSE,0,30)",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Para.HorzAlign": {
+          "formula": "BOUND(0,0,FALSE,0,30)",
+          "value": 0.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "bold",
+      "name": "own-cell",
+      "cell": "Char.Style",
+      "formula": "User.Size+1",
+      "asked": "1",
+      "shapeId": "77",
+      "before": {
+        "Char.Style": {
+          "formula": "User.Size+1",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Style": {
+          "formula": "19",
+          "value": 19.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "bold",
+      "name": "other-sheet",
+      "cell": "Char.Style",
+      "formula": "Sheet.1!LinePattern+1",
+      "asked": "1",
+      "shapeId": "78",
+      "before": {
+        "Char.Style": {
+          "formula": "Sheet.1!LinePattern+1",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Style": {
+          "formula": "19",
+          "value": 19.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "bold",
+      "name": "page-sheet",
+      "cell": "Char.Style",
+      "formula": "ThePage!PageScale/1 in",
+      "asked": "1",
+      "shapeId": "79",
+      "before": {
+        "Char.Style": {
+          "formula": "ThePage!PageScale/1 in",
+          "value": 1.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Style": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "bold",
+      "name": "lookup",
+      "cell": "Char.Style",
+      "formula": "IF(CONTAINERCOUNT()>0,1,2)",
+      "asked": "1",
+      "shapeId": "80",
+      "before": {
+        "Char.Style": {
+          "formula": "IF(CONTAINERCOUNT()>0,1,2)",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Style": {
+          "formula": "19",
+          "value": 19.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "bold",
+      "name": "guard",
+      "cell": "Char.Style",
+      "formula": "GUARD(2)",
+      "asked": "1",
+      "shapeId": "81",
+      "before": {
+        "Char.Style": {
+          "formula": "GUARD(2)",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Style": {
+          "formula": "GUARD(2)",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "bold",
+      "name": "guard-cell",
+      "cell": "Char.Style",
+      "formula": "GUARD(User.Size+1)",
+      "asked": "1",
+      "shapeId": "82",
+      "before": {
+        "Char.Style": {
+          "formula": "GUARD(User.Size+1)",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Style": {
+          "formula": "GUARD(User.Size+1)",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "bold",
+      "name": "guard-branch",
+      "cell": "Char.Style",
+      "formula": "IF(TRUE,GUARD(2),3)",
+      "asked": "1",
+      "shapeId": "83",
+      "before": {
+        "Char.Style": {
+          "formula": "IF(TRUE,GUARD(2),3)",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Style": {
+          "formula": "19",
+          "value": 19.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "bold",
+      "name": "themeguard",
+      "cell": "Char.Style",
+      "formula": "THEMEGUARD(User.Size+1)",
+      "asked": "1",
+      "shapeId": "84",
+      "before": {
+        "Char.Style": {
+          "formula": "THEMEGUARD(User.Size+1)",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Style": {
+          "formula": "19",
+          "value": 19.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "bold",
+      "name": "theme-guard",
+      "cell": "Char.Style",
+      "formula": "THEMEGUARD(GUARD(2))",
+      "asked": "1",
+      "shapeId": "85",
+      "before": {
+        "Char.Style": {
+          "formula": "THEMEGUARD(GUARD(2))",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Style": {
+          "formula": "19",
+          "value": 19.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "bold",
+      "name": "setatref",
+      "cell": "Char.Style",
+      "formula": "SETATREF(User.Size)",
+      "asked": "1",
+      "shapeId": "86",
+      "before": {
+        "Char.Style": {
+          "formula": "SETATREF(User.Size)",
+          "value": 1.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Style": {
+          "formula": "SETATREF(User.Size)",
+          "value": 0.0
+        },
+        "User.Size": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "bold",
+      "name": "bound",
+      "cell": "Char.Style",
+      "formula": "BOUND(2,0,FALSE,0,30)",
+      "asked": "1",
+      "shapeId": "87",
+      "before": {
+        "Char.Style": {
+          "formula": "BOUND(2,0,FALSE,0,30)",
+          "value": 2.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      },
+      "returned": "set",
+      "after": {
+        "Char.Style": {
+          "formula": "BOUND(19,0,FALSE,0,30)",
+          "value": 19.0
+        },
+        "User.Size": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "2 pt",
+          "value": 0.027777777777777776
+        },
+        "User.Tint": {
+          "formula": "RGB(4,5,6)",
+          "value": 26.0
+        }
+      }
+    },
+    {
+      "operation": "fit",
+      "name": "own-cell",
+      "cell": "PageWidth",
+      "formula": "PageHeight*1.5",
+      "pageId": "4",
+      "readerId": "1",
+      "before": {
+        "PageWidth": {
+          "formula": "PageHeight*1.5",
+          "value": 16.5
+        },
+        "PageHeight": {
+          "formula": "11 in",
+          "value": 11.0
+        },
+        "DrawingSizeType": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "DrawingResizeType": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "9 in",
+          "value": 9.0
+        }
+      },
+      "after": {
+        "PageWidth": {
+          "formula": "3.5104166666667 in",
+          "value": 3.5104166666666665
+        },
+        "PageHeight": {
+          "formula": "2.5104166666667 in",
+          "value": 2.510416666666667
+        },
+        "DrawingSizeType": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "DrawingResizeType": {
+          "formula": "2",
+          "value": 2.0
+        },
+        "User.Target": {
+          "formula": "9 in",
+          "value": 9.0
+        }
+      },
+      "readerAfter": {
+        "User.Follow": {
+          "formula": "ThePage!PageWidth*2",
+          "value": 7.020833333333333
+        }
+      }
+    },
+    {
+      "operation": "fit",
+      "name": "shape",
+      "cell": "PageWidth",
+      "formula": "Pages[Page-1]!Sheet.1!Width*9",
+      "pageId": "5",
+      "readerId": "1",
+      "before": {
+        "PageWidth": {
+          "formula": "Pages[Page-1]!Sheet.1!Width*9",
+          "value": 9.0
+        },
+        "PageHeight": {
+          "formula": "11 in",
+          "value": 11.0
+        },
+        "DrawingSizeType": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "DrawingResizeType": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "9 in",
+          "value": 9.0
+        }
+      },
+      "after": {
+        "PageWidth": {
+          "formula": "3.5104166666667 in",
+          "value": 3.5104166666666665
+        },
+        "PageHeight": {
+          "formula": "2.5104166666667 in",
+          "value": 2.510416666666667
+        },
+        "DrawingSizeType": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "DrawingResizeType": {
+          "formula": "2",
+          "value": 2.0
+        },
+        "User.Target": {
+          "formula": "9 in",
+          "value": 9.0
+        }
+      },
+      "readerAfter": {
+        "User.Follow": {
+          "formula": "ThePage!PageWidth*2",
+          "value": 7.020833333333333
+        }
+      }
+    },
+    {
+      "operation": "fit",
+      "name": "lookup",
+      "cell": "PageWidth",
+      "formula": "IF(CONTAINERCOUNT()>0,9 in,10 in)",
+      "pageId": "6",
+      "readerId": "1",
+      "before": {
+        "PageWidth": {
+          "formula": "IF(CONTAINERCOUNT()>0,9 in,10 in)",
+          "value": 10.0
+        },
+        "PageHeight": {
+          "formula": "11 in",
+          "value": 11.0
+        },
+        "DrawingSizeType": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "DrawingResizeType": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "9 in",
+          "value": 9.0
+        }
+      },
+      "after": {
+        "PageWidth": {
+          "formula": "3.5104166666667 in",
+          "value": 3.5104166666666665
+        },
+        "PageHeight": {
+          "formula": "2.5104166666667 in",
+          "value": 2.510416666666667
+        },
+        "DrawingSizeType": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "DrawingResizeType": {
+          "formula": "2",
+          "value": 2.0
+        },
+        "User.Target": {
+          "formula": "9 in",
+          "value": 9.0
+        }
+      },
+      "readerAfter": {
+        "User.Follow": {
+          "formula": "ThePage!PageWidth*2",
+          "value": 7.020833333333333
+        }
+      }
+    },
+    {
+      "operation": "fit",
+      "name": "guard",
+      "cell": "PageWidth",
+      "formula": "GUARD(9 in)",
+      "pageId": "7",
+      "readerId": "1",
+      "before": {
+        "PageWidth": {
+          "formula": "GUARD(9 in)",
+          "value": 9.0
+        },
+        "PageHeight": {
+          "formula": "11 in",
+          "value": 11.0
+        },
+        "DrawingSizeType": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "DrawingResizeType": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "9 in",
+          "value": 9.0
+        }
+      },
+      "after": {
+        "PageWidth": {
+          "formula": "GUARD(9 in)",
+          "value": 9.0
+        },
+        "PageHeight": {
+          "formula": "2.5104166666667 in",
+          "value": 2.510416666666667
+        },
+        "DrawingSizeType": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "DrawingResizeType": {
+          "formula": "2",
+          "value": 2.0
+        },
+        "User.Target": {
+          "formula": "9 in",
+          "value": 9.0
+        }
+      },
+      "readerAfter": {
+        "User.Follow": {
+          "formula": "ThePage!PageWidth*2",
+          "value": 18.0
+        }
+      }
+    },
+    {
+      "operation": "fit",
+      "name": "guard-cell",
+      "cell": "PageWidth",
+      "formula": "GUARD(PageHeight*1.5)",
+      "pageId": "8",
+      "readerId": "1",
+      "before": {
+        "PageWidth": {
+          "formula": "GUARD(PageHeight*1.5)",
+          "value": 16.5
+        },
+        "PageHeight": {
+          "formula": "11 in",
+          "value": 11.0
+        },
+        "DrawingSizeType": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "DrawingResizeType": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "9 in",
+          "value": 9.0
+        }
+      },
+      "after": {
+        "PageWidth": {
+          "formula": "GUARD(PageHeight*1.5)",
+          "value": 3.7656250000000004
+        },
+        "PageHeight": {
+          "formula": "2.5104166666667 in",
+          "value": 2.510416666666667
+        },
+        "DrawingSizeType": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "DrawingResizeType": {
+          "formula": "2",
+          "value": 2.0
+        },
+        "User.Target": {
+          "formula": "9 in",
+          "value": 9.0
+        }
+      },
+      "readerAfter": {
+        "User.Follow": {
+          "formula": "ThePage!PageWidth*2",
+          "value": 7.531250000000001
+        }
+      }
+    },
+    {
+      "operation": "fit",
+      "name": "guard-branch",
+      "cell": "PageWidth",
+      "formula": "IF(TRUE,GUARD(9 in),3 in)",
+      "pageId": "9",
+      "readerId": "1",
+      "before": {
+        "PageWidth": {
+          "formula": "IF(TRUE,GUARD(9 in),3 in)",
+          "value": 9.0
+        },
+        "PageHeight": {
+          "formula": "11 in",
+          "value": 11.0
+        },
+        "DrawingSizeType": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "DrawingResizeType": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "9 in",
+          "value": 9.0
+        }
+      },
+      "after": {
+        "PageWidth": {
+          "formula": "3.5104166666667 in",
+          "value": 3.5104166666666665
+        },
+        "PageHeight": {
+          "formula": "2.5104166666667 in",
+          "value": 2.510416666666667
+        },
+        "DrawingSizeType": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "DrawingResizeType": {
+          "formula": "2",
+          "value": 2.0
+        },
+        "User.Target": {
+          "formula": "9 in",
+          "value": 9.0
+        }
+      },
+      "readerAfter": {
+        "User.Follow": {
+          "formula": "ThePage!PageWidth*2",
+          "value": 7.020833333333333
+        }
+      }
+    },
+    {
+      "operation": "fit",
+      "name": "bound",
+      "cell": "PageWidth",
+      "formula": "BOUND(9 in,0,FALSE,0 in,20 in)",
+      "pageId": "10",
+      "readerId": "1",
+      "before": {
+        "PageWidth": {
+          "formula": "BOUND(9 in,0,FALSE,0 in,20 in)",
+          "value": 9.0
+        },
+        "PageHeight": {
+          "formula": "11 in",
+          "value": 11.0
+        },
+        "DrawingSizeType": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "DrawingResizeType": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "9 in",
+          "value": 9.0
+        }
+      },
+      "after": {
+        "PageWidth": {
+          "formula": "BOUND(3.5104166666667 in,0,FALSE,0 in,20 in)",
+          "value": 3.5104166666666665
+        },
+        "PageHeight": {
+          "formula": "2.5104166666667 in",
+          "value": 2.510416666666667
+        },
+        "DrawingSizeType": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "DrawingResizeType": {
+          "formula": "2",
+          "value": 2.0
+        },
+        "User.Target": {
+          "formula": "9 in",
+          "value": 9.0
+        }
+      },
+      "readerAfter": {
+        "User.Follow": {
+          "formula": "ThePage!PageWidth*2",
+          "value": 7.020833333333333
+        }
+      }
+    },
+    {
+      "operation": "fit",
+      "name": "setatref",
+      "cell": "PageWidth",
+      "formula": "SETATREF(User.Target)",
+      "pageId": "11",
+      "readerId": "1",
+      "before": {
+        "PageWidth": {
+          "formula": "SETATREF(User.Target)",
+          "value": 9.0
+        },
+        "PageHeight": {
+          "formula": "11 in",
+          "value": 11.0
+        },
+        "DrawingSizeType": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "DrawingResizeType": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "9 in",
+          "value": 9.0
+        }
+      },
+      "after": {
+        "PageWidth": {
+          "formula": "SETATREF(User.Target)",
+          "value": 3.5104166666666665
+        },
+        "PageHeight": {
+          "formula": "2.5104166666667 in",
+          "value": 2.510416666666667
+        },
+        "DrawingSizeType": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "DrawingResizeType": {
+          "formula": "2",
+          "value": 2.0
+        },
+        "User.Target": {
+          "formula": "3.5104166666667 in",
+          "value": 3.5104166666666665
+        }
+      },
+      "readerAfter": {
+        "User.Follow": {
+          "formula": "ThePage!PageWidth*2",
+          "value": 7.020833333333333
+        }
+      }
+    },
+    {
+      "operation": "page-formulas",
+      "name": "own-cell",
+      "cell": "PageWidth",
+      "formula": "PageHeight*1.5",
+      "pageId": "12",
+      "readerId": "1",
+      "before": {
+        "PageWidth": {
+          "formula": "PageHeight*1.5",
+          "value": 16.5
+        },
+        "PageHeight": {
+          "formula": "11 in",
+          "value": 11.0
+        },
+        "DrawingSizeType": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "DrawingResizeType": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "9 in",
+          "value": 9.0
+        }
+      },
+      "returned": 2,
+      "after": {
+        "PageWidth": {
+          "formula": "12 in",
+          "value": 12.0
+        },
+        "PageHeight": {
+          "formula": "7 in",
+          "value": 7.0
+        },
+        "DrawingSizeType": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "DrawingResizeType": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "9 in",
+          "value": 9.0
+        }
+      },
+      "readerAfter": {
+        "User.Follow": {
+          "formula": "ThePage!PageWidth*2",
+          "value": 24.0
+        }
+      }
+    },
+    {
+      "operation": "page-formulas",
+      "name": "shape",
+      "cell": "PageWidth",
+      "formula": "Pages[Page-1]!Sheet.1!Width*9",
+      "pageId": "13",
+      "readerId": "1",
+      "before": {
+        "PageWidth": {
+          "formula": "Pages[Page-1]!Sheet.1!Width*9",
+          "value": 9.0
+        },
+        "PageHeight": {
+          "formula": "11 in",
+          "value": 11.0
+        },
+        "DrawingSizeType": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "DrawingResizeType": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "9 in",
+          "value": 9.0
+        }
+      },
+      "returned": 2,
+      "after": {
+        "PageWidth": {
+          "formula": "12 in",
+          "value": 12.0
+        },
+        "PageHeight": {
+          "formula": "7 in",
+          "value": 7.0
+        },
+        "DrawingSizeType": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "DrawingResizeType": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "9 in",
+          "value": 9.0
+        }
+      },
+      "readerAfter": {
+        "User.Follow": {
+          "formula": "ThePage!PageWidth*2",
+          "value": 24.0
+        }
+      }
+    },
+    {
+      "operation": "page-formulas",
+      "name": "lookup",
+      "cell": "PageWidth",
+      "formula": "IF(CONTAINERCOUNT()>0,9 in,10 in)",
+      "pageId": "14",
+      "readerId": "1",
+      "before": {
+        "PageWidth": {
+          "formula": "IF(CONTAINERCOUNT()>0,9 in,10 in)",
+          "value": 10.0
+        },
+        "PageHeight": {
+          "formula": "11 in",
+          "value": 11.0
+        },
+        "DrawingSizeType": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "DrawingResizeType": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "9 in",
+          "value": 9.0
+        }
+      },
+      "returned": 2,
+      "after": {
+        "PageWidth": {
+          "formula": "12 in",
+          "value": 12.0
+        },
+        "PageHeight": {
+          "formula": "7 in",
+          "value": 7.0
+        },
+        "DrawingSizeType": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "DrawingResizeType": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "9 in",
+          "value": 9.0
+        }
+      },
+      "readerAfter": {
+        "User.Follow": {
+          "formula": "ThePage!PageWidth*2",
+          "value": 24.0
+        }
+      }
+    },
+    {
+      "operation": "page-formulas",
+      "name": "guard",
+      "cell": "PageWidth",
+      "formula": "GUARD(9 in)",
+      "pageId": "15",
+      "readerId": "1",
+      "before": {
+        "PageWidth": {
+          "formula": "GUARD(9 in)",
+          "value": 9.0
+        },
+        "PageHeight": {
+          "formula": "11 in",
+          "value": 11.0
+        },
+        "DrawingSizeType": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "DrawingResizeType": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "9 in",
+          "value": 9.0
+        }
+      },
+      "returned": "error: -2032466648",
+      "after": {
+        "PageWidth": {
+          "formula": "GUARD(9 in)",
+          "value": 9.0
+        },
+        "PageHeight": {
+          "formula": "11 in",
+          "value": 11.0
+        },
+        "DrawingSizeType": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "DrawingResizeType": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "9 in",
+          "value": 9.0
+        }
+      },
+      "readerAfter": {
+        "User.Follow": {
+          "formula": "ThePage!PageWidth*2",
+          "value": 18.0
+        }
+      }
+    },
+    {
+      "operation": "page-formulas",
+      "name": "guard-cell",
+      "cell": "PageWidth",
+      "formula": "GUARD(PageHeight*1.5)",
+      "pageId": "16",
+      "readerId": "1",
+      "before": {
+        "PageWidth": {
+          "formula": "GUARD(PageHeight*1.5)",
+          "value": 16.5
+        },
+        "PageHeight": {
+          "formula": "11 in",
+          "value": 11.0
+        },
+        "DrawingSizeType": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "DrawingResizeType": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "9 in",
+          "value": 9.0
+        }
+      },
+      "returned": "error: -2032466648",
+      "after": {
+        "PageWidth": {
+          "formula": "GUARD(PageHeight*1.5)",
+          "value": 16.5
+        },
+        "PageHeight": {
+          "formula": "11 in",
+          "value": 11.0
+        },
+        "DrawingSizeType": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "DrawingResizeType": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "9 in",
+          "value": 9.0
+        }
+      },
+      "readerAfter": {
+        "User.Follow": {
+          "formula": "ThePage!PageWidth*2",
+          "value": 33.0
+        }
+      }
+    },
+    {
+      "operation": "page-formulas",
+      "name": "guard-branch",
+      "cell": "PageWidth",
+      "formula": "IF(TRUE,GUARD(9 in),3 in)",
+      "pageId": "17",
+      "readerId": "1",
+      "before": {
+        "PageWidth": {
+          "formula": "IF(TRUE,GUARD(9 in),3 in)",
+          "value": 9.0
+        },
+        "PageHeight": {
+          "formula": "11 in",
+          "value": 11.0
+        },
+        "DrawingSizeType": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "DrawingResizeType": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "9 in",
+          "value": 9.0
+        }
+      },
+      "returned": 2,
+      "after": {
+        "PageWidth": {
+          "formula": "12 in",
+          "value": 12.0
+        },
+        "PageHeight": {
+          "formula": "7 in",
+          "value": 7.0
+        },
+        "DrawingSizeType": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "DrawingResizeType": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "9 in",
+          "value": 9.0
+        }
+      },
+      "readerAfter": {
+        "User.Follow": {
+          "formula": "ThePage!PageWidth*2",
+          "value": 24.0
+        }
+      }
+    },
+    {
+      "operation": "page-formulas",
+      "name": "bound",
+      "cell": "PageWidth",
+      "formula": "BOUND(9 in,0,FALSE,0 in,20 in)",
+      "pageId": "18",
+      "readerId": "1",
+      "before": {
+        "PageWidth": {
+          "formula": "BOUND(9 in,0,FALSE,0 in,20 in)",
+          "value": 9.0
+        },
+        "PageHeight": {
+          "formula": "11 in",
+          "value": 11.0
+        },
+        "DrawingSizeType": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "DrawingResizeType": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "9 in",
+          "value": 9.0
+        }
+      },
+      "returned": 2,
+      "after": {
+        "PageWidth": {
+          "formula": "BOUND(12 in,0,FALSE,0 in,20 in)",
+          "value": 12.0
+        },
+        "PageHeight": {
+          "formula": "7 in",
+          "value": 7.0
+        },
+        "DrawingSizeType": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "DrawingResizeType": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "9 in",
+          "value": 9.0
+        }
+      },
+      "readerAfter": {
+        "User.Follow": {
+          "formula": "ThePage!PageWidth*2",
+          "value": 24.0
+        }
+      }
+    },
+    {
+      "operation": "page-formulas",
+      "name": "setatref",
+      "cell": "PageWidth",
+      "formula": "SETATREF(User.Target)",
+      "pageId": "19",
+      "readerId": "1",
+      "before": {
+        "PageWidth": {
+          "formula": "SETATREF(User.Target)",
+          "value": 9.0
+        },
+        "PageHeight": {
+          "formula": "11 in",
+          "value": 11.0
+        },
+        "DrawingSizeType": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "DrawingResizeType": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "9 in",
+          "value": 9.0
+        }
+      },
+      "returned": 2,
+      "after": {
+        "PageWidth": {
+          "formula": "SETATREF(User.Target)",
+          "value": 12.0
+        },
+        "PageHeight": {
+          "formula": "7 in",
+          "value": 7.0
+        },
+        "DrawingSizeType": {
+          "formula": "0",
+          "value": 0.0
+        },
+        "DrawingResizeType": {
+          "formula": "1",
+          "value": 1.0
+        },
+        "User.Target": {
+          "formula": "12 in",
+          "value": 12.0
+        }
+      },
+      "readerAfter": {
+        "User.Follow": {
+          "formula": "ThePage!PageWidth*2",
+          "value": 24.0
+        }
+      }
+    }
+  ]
+}

@@ -3,13 +3,30 @@ import { preparePageCellChange } from './edit-page-dependencies';
 import { uniqueFormattingCells } from './edit-style-admission';
 import { executableCellFormula } from './cell-formula';
 import { analyzeVisioFormula, evaluateVisioFormula, visioFormulaCachedValue } from './formula';
+import { replaceableCell } from './edit-geometry-admission';
 import { setCell } from './edit-geometry-cells';
 import { fail } from './package-common';
 import type { VisioPackage } from './package';
 import type { VisioPageSizeEdit } from './edit-commands';
 
-/** A proven explicit numeric page setting: no inheritance, error or dependent formula. */
-export function pageSettingConstant(node: Element | undefined, length: boolean): number {
+/** Whether the value follows other cells, or a function that is not computed here. */
+export function dependentPageSetting(node: Element | undefined): boolean {
+	const formula = executableCellFormula(attribute(node, 'F'));
+	if (!formula) return false;
+	const analysis = analyzeVisioFormula(formula, { qualified: true });
+	return analysis.dynamic || !!analysis.references.length || !!analysis.unsupportedFunctions.length;
+}
+
+/**
+ * An explicit numeric page setting without inheritance or error. A setting that is only read must
+ * be a proven constant. One the edit writes (`replaced`) may have a formula that reads other cells:
+ * as in Visio, the new value replaces it unless `GUARD` holds it (`replaceableCell`).
+ */
+export function pageSettingConstant(
+	node: Element | undefined,
+	length: boolean,
+	replaced = false,
+): number {
 	if (!node || node.hasAttribute('E') || attribute(node, 'F') === 'Inh')
 		fail('EDIT_UNSUPPORTED_PAGE_SIZE', 'A valid explicit page size or mode cache is required.');
 	const value = visioFormulaCachedValue(attribute(node, 'V') ?? '', attribute(node, 'U'));
@@ -18,6 +35,10 @@ export function pageSettingConstant(node: Element | undefined, length: boolean):
 		!['scalar', ...(length ? ['length'] : [])].includes(value.unit)
 	)
 		fail('EDIT_UNSUPPORTED_PAGE_SIZE', 'Page size or mode has incompatible units.');
+	if (replaced) {
+		replaceableCell(node);
+		if (dependentPageSetting(node)) return value.value;
+	}
 	const formula = executableCellFormula(attribute(node, 'F'));
 	if (formula) {
 		const analysis = analyzeVisioFormula(formula);
@@ -73,11 +94,11 @@ export async function setVisioPageSize(
 		drawingScale = pageSettingConstant(cells.get('DrawingScale'), true);
 	if (pageScale <= 0 || drawingScale <= 0)
 		fail('EDIT_UNSUPPORTED_PAGE_SIZE', 'Page and drawing scales must be positive.');
-	const width = pageSettingConstant(cells.get('PageWidth'), true),
-		height = pageSettingConstant(cells.get('PageHeight'), true);
-	const size = pageSettingConstant(cells.get('DrawingSizeType'), false);
+	const width = pageSettingConstant(cells.get('PageWidth'), true, true),
+		height = pageSettingConstant(cells.get('PageHeight'), true, true);
+	const size = pageSettingConstant(cells.get('DrawingSizeType'), false, true);
 	const resize = cells.has('DrawingResizeType')
-		? pageSettingConstant(cells.get('DrawingResizeType'), false)
+		? pageSettingConstant(cells.get('DrawingResizeType'), false, true)
 		: undefined;
 	if (
 		width <= 0 ||
@@ -106,14 +127,15 @@ export async function setVisioPageSize(
 		['DrawingSizeType', 3],
 		['DrawingResizeType', 0],
 	]);
-	const changed = [...values.keys()].filter((name) =>
-		name === 'PageWidth'
-			? width !== targetWidth
-			: name === 'PageHeight'
-				? height !== targetHeight
-				: name === 'DrawingSizeType'
-					? size !== 3
-					: resize !== 0,
+	const current = new Map([
+		['PageWidth', width],
+		['PageHeight', height],
+		['DrawingSizeType', size],
+		['DrawingResizeType', resize],
+	]);
+	// The command sets the size itself, so a setting that followed other cells stops doing so.
+	const changed = [...values.keys()].filter(
+		(name) => current.get(name) !== values.get(name) || dependentPageSetting(cells.get(name)),
 	);
 	if (!changed.length) return;
 	const refresh = await preparePageCellChange(

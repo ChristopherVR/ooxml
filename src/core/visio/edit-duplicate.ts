@@ -3,13 +3,8 @@ import type { VisioPackage } from './package';
 import type { VisioDuplicateShapesEdit } from './edit-duplicate-commands';
 import { attribute, children, VISIO_NS, VISIO_LEGACY_NS } from './sheet';
 import { fail } from './package-common';
-import { admitted, numeric, setCell } from './edit-geometry-admission';
-import {
-	assertShapeLocks,
-	assertUnlayeredShape,
-	formattingCell,
-	assertEditableFormattingCell,
-} from './edit-style-admission';
+import { admitted, editableCell, numeric, setCell } from './edit-geometry-admission';
+import { assertShapeLocks, assertUnlayeredShape, formattingCell } from './edit-style-admission';
 import { assertDuplicateScope } from './edit-duplicate-scope';
 import { executableCellFormula } from './cell-formula';
 import { remapSheetIds } from './formula-source';
@@ -191,7 +186,7 @@ export async function duplicateVisioShapes(
 			['PinX', edit.offsetX],
 			['PinY', edit.offsetY],
 		] as const) {
-			if (offset !== 0) assertEditableFormattingCell(formattingCell(source, name));
+			if (offset !== 0) editableCell(formattingCell(source, name));
 			evaluate(key({ pageId: sourcePageId, shapeId: copy.shapeId, cell: name }));
 		}
 		if (Math.abs(x + edit.offsetX) > 1e6 || Math.abs(y + edit.offsetY) > 1e6)

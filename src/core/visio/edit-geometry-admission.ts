@@ -88,6 +88,7 @@ export function editableCell(
  * refuse here: `edit-formula-writer.ts` writes them where the edit gives it the cell. Recorded from Visio 16 for PinX with
  * `Shape.SetCenter` and for Width with `Shape.Resize` (`edit-replaced-formulas.test.ts`). The old
  * formula goes, so it needs no evaluation: what reads this cell is recalculated from the new value.
+ * Formatting and page settings follow the same rule (`edit-replaced-format-formulas.test.ts`).
  */
 export function replaceableCell(node: Element | undefined): void {
 	const formula = overwrittenFormula(node);
@@ -96,7 +97,10 @@ export function replaceableCell(node: Element | undefined): void {
 		((formula.kind === 'call' && ['GUARD', 'BOUND'].includes(formula.name)) ||
 			analyzeVisioFormula(formula).dynamicCalls.some((name) => name.startsWith('SETATREF')))
 	)
-		failOverwrite();
+		fail(
+			'EDIT_PROTECTED_CELL',
+			'A protected formula (GUARD, BOUND or SETATREF) cannot be overwritten.',
+		);
 }
 export const isLineSheet = (local: ReadonlyMap<string, Element>): boolean =>
 	['BeginX', 'BeginY', 'EndX', 'EndY'].some((name) => local.has(name)) ||

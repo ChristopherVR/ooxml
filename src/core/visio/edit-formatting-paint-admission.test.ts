@@ -84,15 +84,11 @@ describe('paint formatting admission and atomic refusal', () => {
 		cell('LockFormat', 1),
 		cell('LayerMember', '2'),
 		cell('LinePattern', 1, 'Inh'),
-		cell('LinePattern', 2, '1'),
 		cell('linepattern', 1),
-	])(
-		'retains lock, layer, inheritance, stale cache and ambiguous-name restrictions: %s',
-		async (extra) => {
-			const bytes = await source(extra);
-			await expect(editVsdx(bytes, [{ ...target, linePattern: 3 }])).rejects.toThrow();
-		},
-	);
+	])('retains lock, layer, inheritance and ambiguous-name restrictions: %s', async (extra) => {
+		const bytes = await source(extra);
+		await expect(editVsdx(bytes, [{ ...target, linePattern: 3 }])).rejects.toThrow();
+	});
 	it.each(['LinePattern', 'LineColorTrans', 'FillBkgnd', 'FillForegndTrans', 'FillBkgndTrans'])(
 		'refuses retained dependencies on changed %s',
 		async (name) => {

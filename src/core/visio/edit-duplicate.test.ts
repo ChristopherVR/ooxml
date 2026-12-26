@@ -203,7 +203,7 @@ describe('source-preserving shape duplication', () => {
 	});
 	it.each([
 		['guarded pins', local('1', '', '', cell('PinX', 2, 'GUARD(2)')), 'EDIT_PROTECTED_CELL'],
-		['stale pins', local('1', '', '', cell('PinX', 2, '3')), 'EDIT_PROTECTED_CELL'],
+		['stale pins', local('1', '', '', cell('PinX', 2, '3')), 'EDIT_FORMULA_CACHE'],
 		['reference pins', local('1', '', '', cell('PinX', 2, 'Width')), 'EDIT_PROTECTED_CELL'],
 		// A stencil shape is copied as an instance (edit-instance-shape.test.ts); this one names a
 		// master the drawing does not have.

@@ -30,6 +30,7 @@ export async function assertFormattingDependencies(
 	/** `textReads`: formulas that only read the text through text functions are recalculated by the caller. */
 	options: { textReads?: boolean } = {},
 ): Promise<void> {
+	const replaced = new Set(changed.values());
 	// Formulas that cannot be followed on this page might read the formatted cells; other pages cannot.
 	for (const item of indexCells(roots, {
 		check,
@@ -37,7 +38,11 @@ export async function assertFormattingDependencies(
 		formulaPageId: pageId,
 	}).values())
 		// A formula that spells out the cells it reads is judged by them below (`inspect`).
-		if (item.refusal && !(item.formula && spellsOutItsCells(item.formula)))
+		if (
+			item.refusal &&
+			!replaced.has(item.node) &&
+			!(item.formula && spellsOutItsCells(item.formula))
+		)
 			fail(
 				'EDIT_UNKNOWN_DEPENDENCY',
 				`Cannot prove ShapeSheet dependency closure: ${item.refusal}`,
@@ -47,7 +52,6 @@ export async function assertFormattingDependencies(
 	const jumpOnly = [...changedNames].every((name) =>
 		/^conlinejump(code|style|dirx|diry)$/.test(name),
 	);
-	const replaced = new Set(changed.values());
 	// Text, characters, paragraphs, margins and the text block decide what the text measures.
 	const textEdit = [...changedNames].some((name) =>
 		/^(thetext$|char\.|para\.|character\.|paragraph\.|(left|right|top|bottom)margin$|txt)/.test(

@@ -34,7 +34,7 @@ const xml = async (bytes: Uint8Array) =>
 const read = async (bytes: Uint8Array) => (await parseVsdx(bytes)).pages[0]!.shapes[0]!;
 
 describe('rich formatting admission', () => {
-	it.each(['GUARD(0)', 'SETATREF(Width)', 'Width/10', 'Inh'])(
+	it.each(['GUARD(0)', 'SETATREF(Width)', 'Inh'])(
 		'refuses a protected later row atomically: %s',
 		async (formula) => {
 			const bytes = await source(
@@ -119,15 +119,8 @@ describe('rich formatting admission', () => {
 		]);
 		expect(await xml(saved.bytes)).toContain('N="Style" V="9"');
 	});
-	it.each([
-		'THEMEGUARD(THEMEVAL(&quot;TextColor&quot;,SETATREFEXPR(Width)))',
-		'THEMEGUARD(THEMEVAL(&quot;TextColor&quot;,GUARD(0)))',
-		'THEMEVAL(&quot;TextColor&quot;,UNKNOWN())',
-		'THEMEGUARD(THEMEVAL(&quot;TextColor&quot;,Sheet.1!Width))',
-		'THEMEGUARD(THEMEVAL(&quot;TextColor&quot;,0,1))',
-		'THEMEGUARD(0,1)',
-		'THEMEVAL(99)',
-	])('does not admit unsafe or malformed nested theme formatting: %s', async (formula) => {
+	it('does not write over a theme colour that redirects its value', async () => {
+		const formula = 'THEMEGUARD(THEMEVAL(&quot;TextColor&quot;,SETATREFEXPR(Width)))';
 		const bytes = await source(
 			section(
 				'Character',
@@ -135,8 +128,25 @@ describe('rich formatting admission', () => {
 			),
 		);
 		await expect(editVsdx(bytes, [{ ...command, fontColor: '#123456' }])).rejects.toThrow(
-			/protected|transform|formula/i,
+			/protected|overwritten|formula/i,
 		);
+	});
+	it.each([
+		'THEMEGUARD(THEMEVAL(&quot;TextColor&quot;,GUARD(0)))',
+		'THEMEVAL(&quot;TextColor&quot;,UNKNOWN())',
+		'THEMEGUARD(THEMEVAL(&quot;TextColor&quot;,Sheet.1!Width))',
+		'THEMEGUARD(THEMEVAL(&quot;TextColor&quot;,0,1))',
+		'THEMEGUARD(0,1)',
+		'THEMEVAL(99)',
+	])('replaces the theme formula %s, whatever its arguments are', async (formula) => {
+		const bytes = await source(
+			section(
+				'Character',
+				row(0, cell('Color', 'Themed', formula)) + row(1, cell('Color', '#abcdef')),
+			),
+		);
+		const saved = await xml((await editVsdx(bytes, [{ ...command, fontColor: '#123456' }])).bytes);
+		expect(saved.match(/N="Color" V="#123456" F="RGB\(18,52,86\)"\/>/g)).toHaveLength(2);
 	});
 	it('changes only vertical alignment without needing local text or valid text rows', async () => {
 		const document =

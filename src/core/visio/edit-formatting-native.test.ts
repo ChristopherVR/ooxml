@@ -71,20 +71,19 @@ describe('native font table and theme formatting admission', () => {
 		},
 	);
 
-	it.each([
-		'GUARD(THEMEVAL())',
-		'THEMEGUARD(GUARD(0))',
-		'THEMEGUARD(SETATREF(Width))',
-		'THEMEGUARD(Width)',
-		'THEMEGUARD(THEMEVAL(Width))',
-	])('keeps genuine guards and reference-bearing theme formula %s protected', async (formula) => {
-		const bytes = await make('', cell('FillForegnd', 'Themed', formula));
-		const before = bytes.slice();
-		await expect(editVsdx(bytes, [{ ...paintEdit, fillColor: '#abcdef' }])).rejects.toMatchObject({
-			code: 'EDIT_PROTECTED_CELL',
-		});
-		expect(bytes).toEqual(before);
-	});
+	it.each(['GUARD(THEMEVAL())', 'THEMEGUARD(SETATREF(Width))'])(
+		'keeps the genuine guard or redirection %s protected',
+		async (formula) => {
+			const bytes = await make('', cell('FillForegnd', 'Themed', formula));
+			const before = bytes.slice();
+			await expect(editVsdx(bytes, [{ ...paintEdit, fillColor: '#abcdef' }])).rejects.toMatchObject(
+				{
+					code: 'EDIT_PROTECTED_CELL',
+				},
+			);
+			expect(bytes).toEqual(before);
+		},
+	);
 
 	it('retains explicit shape Inh and error cache refusals for theme lookups', async () => {
 		for (const node of [
