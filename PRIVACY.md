@@ -74,23 +74,27 @@ none. Leaving `proofing` unset turns all of this off.
 command, as Office does. This is off by default, also for hosts that already pass a provider: they
 gave it for commands only. With it, Word sends the text of the open document to the host's
 `spelling` provider (its words) and `grammar` provider (its paragraphs), the paragraphs on screen
-first and the rest after them, in small batches after each pause in typing, with the language of the
-text. The open header, footer or note is part of it. Left out are text marked "Do not check spelling
-or grammar", tracked deletions, hidden text and whatever the document hides (Hide spelling errors,
-Hide grammar errors). Nothing is sent while the editor is read-only, while the document is protected
-(other than for tracked changes), or once the reader turns off File > Options > Proofing > "Check
-spelling as you type", which says where the text goes. Answers and the words passed over with Ignore
-All stay in memory until the document closes. The browser's own checker is off meanwhile. If the
-provider fails, it is asked again after 5 seconds, then less and less often, and the document stays
-unmarked.
+first and the rest after them, in small batches after each pause in typing (or every five seconds
+while the text keeps changing), with the language of the text. The open header, footer or note is
+part of it. In a shared document that includes what the other people wrote, and the editor of each
+person who has the check on asks for itself. Left out are text marked "Do not check spelling or
+grammar", tracked deletions, hidden text, comments, field codes and whatever the document hides
+(Hide spelling errors, Hide grammar errors). Text an input method is still composing waits until it
+is done. Nothing is sent while the editor is read-only, while the document is marked as final or
+protected (other than for tracked changes), or once the reader turns off File > Options > Proofing >
+"Check spelling as you type", which says where the text goes. Answers and the words passed over with
+Ignore All stay in memory until the document closes. The browser's own checker is off meanwhile,
+unless the host supplies only `grammar`. If the provider fails, it is asked again after 5 seconds,
+then less and less often, and the document stays unmarked.
 
 PowerPoint sends less: only the text of the shape or text box being edited, while it is edited, with
-its language and without runs marked "Do not check spelling or grammar". Slides, notes and tables
-that are only shown are not sent. For a host that sets `asYouType`, File > Options > Proofing >
-"Check spelling as you type" starts on, unless the host set another default or the reader had
-already chosen; turned off, nothing is sent and nothing is marked. A presentation that cannot be
-edited has no open text box, so nothing of it is sent. Older browsers that cannot draw the marks
-keep their own checker and send nothing to the host.
+its language and without fields and runs marked "Do not check spelling or grammar". Slides, notes
+and tables that are only shown are not sent. For a host that sets `asYouType`, File > Options >
+Proofing > "Check spelling as you type" starts on, unless the host set another default or the reader
+had already chosen; turned off, nothing is sent and nothing is marked. A presentation that cannot be
+edited has no open text box, so nothing of it is sent. Browsers that cannot draw the marks (Firefox
+before version 146, and others without CSS custom highlights) keep their own checker and send
+nothing to the host.
 
 In Excel, the Help tab buttons (`customization.help`) and File > Account (`customization.account`) open a
 host-given `https:` or `mailto:` link, or run a host callback, only when the user clicks; the

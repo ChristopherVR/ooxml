@@ -516,7 +516,9 @@ const proofing: ProofingProviders = {
 
 Either service is enough. `spelling` gets words, each once for each language; `grammar` gets whole
 paragraphs, or the part of one in one language, and may report spelling too. `start` and `end` count
-UTF-16 units of the passage's `text`, where U+FFFC stands for whatever is not checked.
+UTF-16 units of the passage's `text`, where U+FFFC stands for whatever is not checked. A finding that
+is out of range or cuts a character in two is dropped; one around U+FFFC is marked but offers no
+suggestion, because that would take away what stands there. A suggestion is one line of plain text.
 
 - **It is off unless you set it.** A host that already passes a provider gave it for commands. Text
   that leaves while somebody types is a different promise, so it needs your choice, and the user can
@@ -524,7 +526,10 @@ UTF-16 units of the passage's `text`, where U+FFFC stands for whatever is not ch
 - Requests are small, one at a time for each service, start after a pause in typing and stop when the
   document closes. Honour `signal`. A rejected or late answer (30 seconds) is a failure: the service
   is asked again after 5 seconds, then less and less often.
-- Read-only and protected documents are not checked. See [PRIVACY.md](https://github.com/ChristopherVR/ooxml/blob/main/PRIVACY.md#proofing-providers-and-excels-host-links).
+- In a shared document the text includes what other people wrote, and each person's editor asks for
+  itself.
+- With `grammar` alone, the browser's own checker goes on marking spelling.
+- Read-only, final and protected documents are not checked. See [PRIVACY.md](https://github.com/ChristopherVR/ooxml/blob/main/PRIVACY.md#proofing-providers-and-excels-host-links).
 
 | Product    | Marks the text while it is typed                                                          |
 | ---------- | ----------------------------------------------------------------------------------------- |
@@ -536,7 +541,8 @@ UTF-16 units of the passage's `text`, where U+FFFC stands for whatever is not ch
 In PowerPoint, `asYouType` also turns on File > Options > Proofing > Check spelling as you type,
 which is off otherwise. Set `options.defaults['proofing.checkSpellingAsYouType']` to `false` to
 leave it off until the user wants it. The marks are drawn with the browser's custom highlights
-(Chrome and Edge 105, Safari 17.2, Firefox 149); an older browser keeps its own checker.
+(Chrome and Edge 105, Safari 17.2, Firefox 146); an older browser keeps its own checker and sends
+nothing.
 
 The [Word demo](https://christophervr.github.io/ooxml/docx/demo/?sample=1&proofing=1) and the
 [PowerPoint demo](https://christophervr.github.io/ooxml/pptx/demo/?proofing=1) open with a sample
