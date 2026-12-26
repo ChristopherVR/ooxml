@@ -174,6 +174,8 @@ export interface ParagraphLayoutResult {
 	insetTopPx: number;
 	insetBottomPx: number;
 	frame?: LayoutParagraphFrame;
+	/** Lines before wrapping around this paragraph's own square line-relative floats (#354). */
+	preWrapLines?: readonly LayoutLine[];
 }
 
 /** Space a picture takes inside a line, from the column's left edge. */

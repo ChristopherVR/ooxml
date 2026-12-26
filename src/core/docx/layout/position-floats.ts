@@ -1,7 +1,7 @@
 import { cellParagraphs } from './table-cell-layout';
 import { clearOfOverlaps, wrappedLineStartPx } from './float-overlap';
 import {
-	anchorPoint,
+	anchorPointForFloat,
 	floatBox,
 	isParagraphAnchoredV,
 	pageFrames,
@@ -212,7 +212,7 @@ export function positionFloats(
 						page,
 						column,
 						paragraph,
-						anchorPoint(block.lines, float.sourceOffset),
+						anchorPointForFloat(float, block.lines, block.preWrapLines),
 						pageNumber,
 					);
 					if (lineStartPx !== undefined) frames.column = { ...frames.column, start: lineStartPx };

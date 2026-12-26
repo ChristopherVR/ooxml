@@ -184,6 +184,8 @@ export interface LayoutParagraphBox {
 	turnedText?: LayoutTurnedText;
 	/** A note paragraph under widow and orphan control: a page break leaves two lines on each side. */
 	widowControl?: true;
+	/** Lines before wrapping around this paragraph's own square line-relative floats (#354). */
+	preWrapLines?: readonly LayoutLine[];
 }
 
 /**

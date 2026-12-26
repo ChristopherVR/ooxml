@@ -14,7 +14,7 @@
 import { clearOfOverlaps, type OverlapBlocker } from './float-overlap';
 import { drawingSizePage, sizeRelativeFloat } from './float-relative-size';
 import {
-	anchorPoint,
+	anchorPointForFloat,
 	isParagraphAnchoredV,
 	pageFrames,
 	placeBodyFloat,
@@ -96,6 +96,7 @@ export function anchorFloatsPassBottomMargin(
 	paragraph: { topPx: number; heightPx: number; spaceBeforePx?: number },
 	lines: readonly LayoutLine[],
 	floats: readonly LayoutFloat[],
+	preWrapLines?: readonly LayoutLine[],
 ): boolean {
 	const kept = floats.filter((float) => keptAboveBottomMargin(float, true));
 	if (kept.length < 2) return false;
@@ -104,7 +105,12 @@ export function anchorFloatsPassBottomMargin(
 	const sizePage = drawingSizePage(page, page.index + 1);
 	const siblings = kept.map((authored) => {
 		const float = sizeRelativeFloat(authored, sizePage);
-		const frames = pageFrames(page, column, paragraph, anchorPoint(lines, float.sourceOffset));
+		const frames = pageFrames(
+			page,
+			column,
+			paragraph,
+			anchorPointForFloat(float, lines, preWrapLines),
+		);
 		const position = raiseToBottomMargin(
 			placeBodyFloat(float, frames, true),
 			limitPx,

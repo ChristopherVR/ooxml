@@ -838,4 +838,68 @@ describe('text wrapping around floats', () => {
 			);
 		},
 	);
+
+	it('clamps a pre-mode-15 square float up to 24 pt past the paper edge and keeps its anchor on the page (#354)', () => {
+		// Page height 1000 px, margins 100 px top/bottom -> body height 800 px (y = 100..900).
+		// 40 filler lines (800 px) would fill body; 39 lines = 780 px, so anchor starts at y = 880 px.
+		const filler = Array.from({ length: 39 }, (_, i): LayoutParagraph => ({
+			kind: 'paragraph',
+			id: `f${i}`,
+			runs: [{ text: 'line' }],
+		}));
+		// A 140 px tall square float at y = 880 extends to 1020 px (20 px <= 32 px past paper edge 1000 px).
+		const withinTolerance = anchoredIn('within', {
+			wrap: 'square',
+			relativeFromV: 'paragraph',
+			offsetYPx: 0,
+			heightPx: 140,
+			widthPx: 100,
+		});
+		const legacyData = input([...filler, withinTolerance]);
+		const kept = layoutDocument(legacyData, measurer);
+		expect(kept.pages).toHaveLength(1);
+		expect(at(kept.pages, 0).floats?.[0]).toMatchObject({
+			blockId: 'within',
+			yPx: 860, // clamped upward to pageBottom (1000) - heightPx (140)
+		});
+
+		// Past 24 pt (32 px): 160 px tall extends to 1040 px (40 px > 32 px) -> deferred to page 2.
+		const pastTolerance = anchoredIn('past', {
+			wrap: 'square',
+			relativeFromV: 'paragraph',
+			offsetYPx: 0,
+			heightPx: 160,
+			widthPx: 100,
+		});
+		const deferredData = input([...filler, pastTolerance]);
+		const deferred = layoutDocument(deferredData, measurer);
+		expect(deferred.pages.find((p) => p.floats?.length)?.index).toBe(1);
+	});
+
+	it('anchors a line-relative float to its pre-wrap line position instead of oscillating', () => {
+		const para: LayoutParagraph = {
+			kind: 'paragraph',
+			id: 'line-rel',
+			runs: [{ text: 'word '.repeat(30) }],
+			floats: [
+				{
+					...picture,
+					index: 0,
+					wrap: 'square',
+					wrapText: 'bothSides',
+					relativeFromH: 'column',
+					relativeFromV: 'line',
+					offsetXPx: 0,
+					offsetYPx: 0,
+					widthPx: 200,
+					heightPx: 40,
+					sourceOffset: 5,
+				},
+			],
+		};
+		const { pages } = layoutDocument(input([para]), measurer);
+		const float = at(pages, 0).floats?.[0];
+		// Pre-wrap line 0 starts at marginTopPx = 100; the float stays anchored to y = 100.
+		expect(float).toMatchObject({ blockId: 'line-rel', yPx: 100 });
+	});
 });

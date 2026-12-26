@@ -151,6 +151,7 @@ export function placeParagraph(
 						float,
 						placement.keepWrappingFloatsAboveBottomMargin,
 						crowdedAnchor,
+						layout.preWrapLines,
 					),
 			)) ||
 		(cursor.hasPageContent &&
@@ -171,6 +172,7 @@ export function placeParagraph(
 						float.sourceOffset === undefined ||
 						float.sourceOffset < continuationStart,
 				),
+				layout.preWrapLines,
 			))
 	) {
 		cursor.newPage();
@@ -531,6 +533,23 @@ export function placeParagraph(
 				first.sourceStart === first.sourceEnd &&
 				first.fragments.every((fragment) => !fragment.text && !fragment.object));
 		const frame = leadingBreak ? undefined : offsetParagraphFrame(layout.frame, leadingGapPx);
+		let preWrapLines: readonly LayoutLine[] | undefined;
+		if (layout.preWrapLines) {
+			if (lineCursor === 0 && origin === 0) {
+				preWrapLines = layout.preWrapLines;
+			} else {
+				const preWrapStart = layout.preWrapLines.findIndex(
+					(line) => line.sourceEnd > first.sourceStart || line.sourceStart >= first.sourceStart,
+				);
+				if (preWrapStart >= 0) {
+					const preWrapOrigin =
+						layout.preWrapLines[preWrapStart]!.yPx - (opensFrame() ? layout.insetTopPx : 0);
+					preWrapLines = layout.preWrapLines
+						.slice(preWrapStart)
+						.map((line) => (preWrapOrigin ? { ...line, yPx: line.yPx - preWrapOrigin } : line));
+				}
+			}
+		}
 		const box: LayoutParagraphBox = {
 			kind: 'paragraph',
 			blockId: paragraph.id,
@@ -539,6 +558,7 @@ export function placeParagraph(
 			lines: segmentLines,
 			...(leadPx() ? { spaceBeforePx: leadPx() } : {}),
 			...(frame ? { frame } : {}),
+			...(preWrapLines ? { preWrapLines } : {}),
 		};
 		const advance = leadPx() + segmentHeight + (isFinal ? spacingAfterPx : 0);
 		cursor.place(box, advance, leadPx());

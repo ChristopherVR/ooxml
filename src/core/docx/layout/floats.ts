@@ -359,6 +359,13 @@ export function placeInPageFrames(
 
 export type FloatPlacement = ReturnType<typeof placeInFrames> & { bottomClamped?: true };
 
+/**
+ * Before compatibility mode 15, Word keeps a square-wrapped paragraph-relative object that passes
+ * the paper edge by up to about 24 pt (32 px at 96 dpi) on its page, moving it up to the paper
+ * edge and rewrapping the anchor's text (#354).
+ */
+const LEGACY_SQUARE_PAPER_OVERFLOW_PX = 32;
+
 /** Word can reduce a top-and-bottom float's offset when the object still fits below its anchor. */
 export function placeBodyFloat(
 	float: LayoutFloat,
@@ -367,13 +374,23 @@ export function placeBodyFloat(
 ): FloatPlacement {
 	const position = placeInPageFrames(float, frames);
 	const pageBottom = frames.pageV.start + frames.pageV.size;
-	const bottomClamped =
-		float.relativeFromV === 'page' &&
-		float.wrap === 'topAndBottom' &&
-		float.contentType.startsWith('image/') &&
+	const legacySquarePaperClamp =
+		!keepWrappingFloatsAboveBottomMargin &&
+		float.wrap === 'square' &&
+		(float.relativeFromV === undefined || float.relativeFromV === 'paragraph') &&
 		!float.behindText &&
+		float.textBox?.autofit !== 'shape' &&
 		position.heightPx <= frames.pageV.size &&
-		position.yPx + position.heightPx > pageBottom;
+		position.yPx + position.heightPx > pageBottom &&
+		position.yPx + position.heightPx <= pageBottom + LEGACY_SQUARE_PAPER_OVERFLOW_PX + 1e-6;
+	const bottomClamped =
+		legacySquarePaperClamp ||
+		(float.relativeFromV === 'page' &&
+			float.wrap === 'topAndBottom' &&
+			float.contentType.startsWith('image/') &&
+			!float.behindText &&
+			position.heightPx <= frames.pageV.size &&
+			position.yPx + position.heightPx > pageBottom);
 	if (bottomClamped) position.yPx = pageBottom - position.heightPx;
 	const limit = frames.bottomMargin.start - position.heightPx;
 	if (
@@ -426,8 +443,8 @@ export function hasCrowdedFloatAnchor(floats: readonly LayoutFloat[], textWidth:
 
 /**
  * Only a wrapping float positioned from its paragraph or line can force its anchor to the
- * next page. Legacy modes allow the bottom margin; beyond the paper edge this check defers
- * the anchor because it does not model Word's upward repositioning and rewrap.
+ * next page. Legacy modes allow the bottom margin and keep a square-wrapped paragraph-relative
+ * object up to 24 pt past the paper edge by clamping it upward and rewrapping the anchor (#354).
  */
 export function floatExceedsBottomLimit(
 	page: LayoutPageBox,
@@ -437,11 +454,13 @@ export function floatExceedsBottomLimit(
 	authored: LayoutFloat,
 	keepWrappingFloatsAboveBottomMargin = false,
 	crowdedAnchor = false,
+	preWrapLines?: readonly LayoutLine[],
 ): boolean {
 	if (!wrapsText(authored) || !isParagraphAnchoredV(authored)) return false;
 	const float = sizeRelativeFloat(authored, drawingSizePage(page, page.index + 1));
 	const containsTable = float.textBoxLayout?.blocks.some((block) => block.kind === 'table');
-	const frames = pageFrames(page, column, paragraph, anchorPoint(lines, float.sourceOffset));
+	const anchor = anchorPointForFloat(float, lines, preWrapLines);
+	const frames = pageFrames(page, column, paragraph, anchor);
 	const { yPx, heightPx } = placeBodyFloat(float, frames, keepWrappingFloatsAboveBottomMargin);
 	const autoFit = float.textBox?.autofit === 'shape';
 	const usesBottomMargin =
@@ -454,7 +473,7 @@ export function floatExceedsBottomLimit(
 			page,
 			column,
 			{ topPx: page.marginTopPx, heightPx: paragraph.heightPx },
-			anchorPoint(lines, float.sourceOffset),
+			anchor,
 		);
 		const placed = placeInFrames(float, fresh);
 		if (placed.yPx + placed.heightPx > limit) return false;
@@ -466,6 +485,30 @@ export function floatExceedsBottomLimit(
 		if (margin - heightPx >= paragraph.topPx + paragraph.heightPx - 1e-6) return false;
 	}
 	return yPx + heightPx > limit;
+}
+
+/**
+ * Whether `float` is a square-wrapped object positioned vertically from its anchor line.
+ * Word places such objects from the line before the paragraph wraps around them (#354).
+ */
+export function isSquareLineFloat(float: Pick<LayoutFloat, 'wrap' | 'relativeFromV'>): boolean {
+	return float.wrap === 'square' && float.relativeFromV === 'line';
+}
+
+/**
+ * Anchor line and character offset for `float`, using `preWrapLines` for the line frame of a
+ * square-wrapped line-relative object (#354).
+ */
+export function anchorPointForFloat(
+	float: Pick<LayoutFloat, 'wrap' | 'relativeFromV' | 'sourceOffset'>,
+	lines: readonly LayoutLine[],
+	preWrapLines?: readonly LayoutLine[],
+): { line: Span; characterPx: number } | undefined {
+	const anchor = anchorPoint(lines, float.sourceOffset);
+	if (!preWrapLines || !isSquareLineFloat(float)) return anchor;
+	const preWrap = anchorPoint(preWrapLines, float.sourceOffset);
+	if (!preWrap) return anchor;
+	return anchor ? { ...anchor, line: preWrap.line } : preWrap;
 }
 
 /**
