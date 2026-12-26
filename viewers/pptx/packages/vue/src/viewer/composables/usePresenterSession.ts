@@ -13,6 +13,7 @@ import {
 	presenterSessionHostDeps,
 } from 'ooxml-ui/pptx';
 import type {
+	LiveDocumentController,
 	PptxPresenterSessionOptions,
 	PresentationSnapshot,
 	PresenterSessionHandoffError,
@@ -34,6 +35,8 @@ export interface PresenterSessionOptions {
 	onAudienceExit: () => void;
 	/** The host's own audience-window hand-off (the viewer's `presenterSession` prop). */
 	presenterSession?: PptxPresenterSessionOptions | undefined;
+	/** The deck as it is open now, which the audience gets instead of `content`. */
+	live?: LiveDocumentController | undefined;
 	/** The deck could not be handed to the audience window, which was closed. */
 	onHandoffError?: (error: PresenterSessionHandoffError) => void;
 }
@@ -53,6 +56,7 @@ export function usePresenterSession(options: PresenterSessionOptions) {
 		...presenterSessionHostDeps(options.presenterSession),
 		...(options.onHandoffError ? { onHandoffError: options.onHandoffError } : {}),
 		getSource: options.content,
+		...options.live?.sessionDecks(() => options.presenterSession),
 		initialSlideIndex: options.currentSlideIndex.value,
 		onAudienceSlide: follow,
 		onAudienceExit: options.onAudienceExit,
@@ -86,5 +90,6 @@ export function usePresenterSession(options: PresenterSessionOptions) {
 		openAudience: session.openAudience,
 		closeAudience: session.closeAudience,
 		swapDisplays: session.swapDisplays,
+		deckChanged: session.deckChanged,
 	};
 }

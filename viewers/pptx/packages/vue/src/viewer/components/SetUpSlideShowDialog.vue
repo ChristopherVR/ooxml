@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { applySlideShowSettingsPatch } from 'ooxml-ui/pptx';
+import { applySlideShowSettingsPatch, commitKeepSlidesUpdated } from 'ooxml-ui/pptx';
 import type { PptxCustomShow, PptxPresentationProperties } from 'pptx-viewer-core';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -62,6 +62,7 @@ function setShowType(value: 'presented' | 'browsed' | 'kiosk'): void {
 }
 
 function onSave(): void {
+	commitKeepSlidesUpdated();
 	emit('save', { ...draft.value });
 	emit('close');
 }

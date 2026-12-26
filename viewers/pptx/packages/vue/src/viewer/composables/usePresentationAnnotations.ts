@@ -14,7 +14,11 @@ import {
 	presentationInkBySlide,
 	presentationInkOnSlide,
 } from 'ooxml-ui/pptx';
-import type { PresentationAnnotationStroke, PresentationPointerTool } from 'ooxml-ui/pptx';
+import type {
+	PresentationAnnotationStroke,
+	PresentationInkController,
+	PresentationPointerTool,
+} from 'ooxml-ui/pptx';
 import { computed, getCurrentScope, onScopeDispose, toValue, watch } from 'vue';
 import type { ComputedRef, MaybeRefOrGetter, WritableComputedRef } from 'vue';
 
@@ -69,6 +73,8 @@ export interface UsePresentationAnnotationsResult {
 	clearAnnotations: () => void;
 	/** Clear annotations on every slide. */
 	clearAllAnnotations: () => void;
+	/** The slides changed during the show: the strokes go with them. */
+	moveSlides: PresentationInkController['moveSlides'];
 	/** All annotations across all slides (for persistence on exit). */
 	allSlideAnnotations: ComputedRef<SlideAnnotationMap>;
 	hasAnyAnnotations: ComputedRef<boolean>;
@@ -137,6 +143,7 @@ export function usePresentationAnnotations(
 		eraseAtPoint: whenActive((x, y) => ink.eraseAt({ x, y })),
 		clearAnnotations: ink.clearSlide,
 		clearAllAnnotations: ink.clearAll,
+		moveSlides: ink.moveSlides,
 		allSlideAnnotations: computed(() => presentationInkBySlide(state.value)),
 		hasAnyAnnotations: computed(() => state.value.strokes.length > 0),
 	};

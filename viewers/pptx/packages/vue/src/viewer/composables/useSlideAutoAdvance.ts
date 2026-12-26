@@ -1,4 +1,5 @@
 import {
+	continuesAutoAdvance,
 	resolveAutoAdvanceDelayMs,
 	resolveTransitionDurationMs,
 	showAutoAdvanceState,
@@ -100,7 +101,13 @@ export function useSlideAutoAdvance(input: SlideAutoAdvanceInput): SlideAutoAdva
 
 	watch(
 		() => [toValue(input.slide), toValue(input.useTimings), toValue(input.suspended)] as const,
-		() => arm(true),
+		(now, old) => {
+			const goesOn =
+				old && now[1] === old[1] && now[2] === old[2] && continuesAutoAdvance(old[0], now[0]);
+			if (!goesOn) {
+				arm(true);
+			}
+		},
 		{ immediate: true },
 	);
 

@@ -29,6 +29,7 @@ import {
 	advanceMainSequence,
 	BUILT_IN_SOUNDS,
 	clearPlaybackTimers,
+	continuesPlayback,
 	createActiveAnimationGroup,
 	playDeckSound,
 	playGroup,
@@ -292,7 +293,11 @@ export function useAnimationPlayback(
 	// Rebuild whenever the active slide (or the animation switch) changes.
 	watch(
 		() => [toValue(options.slide), toValue(options.showWithAnimation)] as const,
-		() => {
+		(now, old) => {
+			// The live changes only gave the slide other content: it goes on at its step.
+			if (old && now[1] === old[1] && continuesPlayback(old[0], now[0])) {
+				return;
+			}
 			const completed = pendingCompletedEntry;
 			pendingCompletedEntry = false;
 			resetForSlide({ completed });

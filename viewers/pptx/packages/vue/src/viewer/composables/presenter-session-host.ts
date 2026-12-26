@@ -1,4 +1,8 @@
-import type { PptxPresenterSessionOptions, PresenterSessionHandoffError } from 'ooxml-ui/pptx';
+import type {
+	LiveDocumentController,
+	PptxPresenterSessionOptions,
+	PresenterSessionHandoffError,
+} from 'ooxml-ui/pptx';
 /**
  * The host's `presenterSession` prop for the slide show overlay, which opens the audience
  * window. `PowerPointViewer.vue` provides it with the error report that turns a failed hand-off
@@ -13,6 +17,8 @@ export interface ViewerPresenterSessionHost {
 	options: () => PptxPresenterSessionOptions | undefined;
 	/** The deck could not be handed to the audience window, which was closed. */
 	onHandoffError: (error: PresenterSessionHandoffError) => void;
+	/** The open presentation, for the audience window and for Keep Slides Updated. */
+	live?: LiveDocumentController;
 }
 
 export const ViewerPresenterSessionKey: InjectionKey<ViewerPresenterSessionHost> = Symbol(

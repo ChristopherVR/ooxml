@@ -53,6 +53,7 @@ import { useViewerPresenterSession } from '../composables/presenter-session-host
 import { injectThemeColorMap } from '../composables/theme-color-map-context';
 import { useAnimationPlayback } from '../composables/useAnimationPlayback';
 import { useIsMobile } from '../composables/useIsMobile';
+import { useLiveShow } from '../composables/useLiveShow';
 import type { ActiveCustomShow } from '../composables/usePresentationActionExtras';
 import { usePresentationActionExtras } from '../composables/usePresentationActionExtras';
 import { usePresentationAnimationStyles } from '../composables/usePresentationAnimationStyles';
@@ -276,6 +277,7 @@ usePresentationVisibilityPause({
 const presenterSessionHost = useViewerPresenterSession();
 const presenterSession = usePresenterSession({
 	presenterSession: presenterSessionHost.options(),
+	live: presenterSessionHost.live,
 	onHandoffError: presenterSessionHost.onHandoffError,
 	currentSlideIndex: nav.currentIndex,
 	slideCount: () => props.slides.length,
@@ -314,6 +316,13 @@ const { scale, frameStyle, openAudience } = usePresentationViewport({
 const annotations = usePresentationAnnotations({
 	isActive: () => true,
 	activeSlideIndex: nav.currentIndex,
+});
+useLiveShow({
+	live: presenterSessionHost.live,
+	overlayRef,
+	nav,
+	annotations,
+	session: presenterSession,
 });
 /** Whether the keep-or-discard-annotations prompt is showing (set on exit). */
 const showKeepPrompt = ref(false);

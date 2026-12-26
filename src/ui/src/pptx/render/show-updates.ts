@@ -61,6 +61,17 @@ export function continuesPlayback(
 	return !!before && !!now && before.id === now.id && timingOf(before) === timingOf(now);
 }
 
+/** Whether the time until the show moves on by itself goes on, too. */
+export function continuesAutoAdvance(
+	before: PptxSlide | null | undefined,
+	now: PptxSlide | null | undefined,
+): boolean {
+	return (
+		continuesPlayback(before, now) &&
+		JSON.stringify(before?.transition) === JSON.stringify(now?.transition)
+	);
+}
+
 /** `now` keeps the objects of `before` that the version left alone. */
 export function shownSlideChange(
 	id: string | undefined,

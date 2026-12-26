@@ -36,7 +36,12 @@ import { parsePresentationSessionId } from '../presentation-session';
 import { presentationVbaRevision } from '../vba-save';
 import type { PptxController } from './controller';
 import { createControllerStore } from './controller';
-import { createLiveShow, type LiveShowDeps, type RunningShow } from './live-show';
+import {
+	createLiveShow,
+	type LiveShowDeps,
+	type LiveShowSource,
+	type RunningShow,
+} from './live-show';
 import type { PresenterSessionControllerDeps } from './presenter-session-controller';
 import {
 	loadPresenterSessionDeck,
@@ -116,6 +121,8 @@ export interface LiveDocumentController extends PptxController<LiveDocumentState
 	show(version: DocumentStoredVersion): Promise<boolean>;
 	/** Update Slides during a slide show: see {@link LiveDocumentState.canUpdateShow}. */
 	updateShow(): void;
+	/** What the controls of Keep Slides Updated read and change. */
+	readonly keepUpdated: LiveShowSource;
 	/**
 	 * A slide show starts, and versions may arrive while it runs. The function it returns ends it.
 	 * Without this the viewer has to be busy (`isBusy`) for as long as it presents.
@@ -340,6 +347,7 @@ export function createLiveDocumentController(host: LiveDocumentHost): LiveDocume
 			return true;
 		},
 		updateShow: show.updateShow,
+		keepUpdated: show,
 		startShow: show.start,
 		sessionDecks: (options) => ({
 			async getCurrentDeck() {

@@ -18,7 +18,7 @@ import type { UseSlideChangeSelectionResult } from './useSlideChangeSelection';
 
 export interface UseLiveDocumentInput extends Pick<
 	LiveDocumentHost,
-	'root' | 'saved' | 'isBusy' | 'documents' | 'notify' | 'translate' | 'onStatus'
+	'root' | 'saved' | 'isBusy' | 'options' | 'documents' | 'notify' | 'translate' | 'onStatus'
 > {
 	view: () => Omit<LiveDocumentView, 'isLoaded'>;
 	deck: UseLoadContentResult;
@@ -118,6 +118,7 @@ export function useLiveDocument(input: () => UseLiveDocumentInput): UseLiveDocum
 		},
 		saved: () => host().saved(),
 		isBusy: () => host().isBusy(),
+		options: () => host().options?.(),
 		serialize: () => host().deck.getContent(),
 		load: () => host().deck.getLoadOptions(),
 		translate: (key) => host().translate(key),

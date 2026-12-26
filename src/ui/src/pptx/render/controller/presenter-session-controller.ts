@@ -45,6 +45,7 @@ import {
 	swapPresentationWindows,
 } from '../presentation-session';
 import type { PresentationSnapshot } from '../presentation-session-types';
+import { audienceBounceSettled } from '../presenter-show-lifecycle';
 import { createControllerStore } from './controller';
 import type { PptxController } from './controller';
 import { createPresenterDeckRefresh, type DeckSlideIds } from './presenter-deck-refresh';
@@ -404,6 +405,7 @@ export function createPresenterSessionController(
 					const url = await stage('route', () =>
 						audienceRoute(win.location.href, deps.audienceUrl?.(sessionId)),
 					);
+					if (deps.getCurrentDeck) await audienceBounceSettled(win.document);
 					const bytes = await stage('source', async () => {
 						try {
 							const deck = await deps.getCurrentDeck?.();

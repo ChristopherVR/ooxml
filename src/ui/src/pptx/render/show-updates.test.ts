@@ -2,6 +2,7 @@ import type { PptxSlide } from 'ooxml-core/pptx';
 import { describe, expect, it } from 'vitest';
 
 import {
+	continuesAutoAdvance,
 	continuesPlayback,
 	createShowGate,
 	decideShowUpdate,
@@ -146,4 +147,8 @@ it('goes on at the step it is at while only the content of the slide changes', (
 	expect(continuesPlayback(before, slide({ animations: [] }))).toBe(false);
 	expect(continuesPlayback(before, { ...before, id: 'b' })).toBe(false);
 	expect(continuesPlayback(before, undefined)).toBe(false);
+	expect(continuesAutoAdvance(before, { ...before, notes: 'New' })).toBe(true);
+	const timed = slide({ ...before, transition: { advanceAfterMs: 5 } });
+	expect(continuesPlayback(before, timed)).toBe(true);
+	expect(continuesAutoAdvance(before, timed)).toBe(false);
 });

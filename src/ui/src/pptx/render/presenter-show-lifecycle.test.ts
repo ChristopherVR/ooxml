@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
 	AUDIENCE_FULLSCREEN_BOUNCE_MS,
+	audienceBounceSettled,
 	createPresenterShowGuard,
 } from './presenter-show-lifecycle';
 
@@ -53,5 +54,36 @@ describe('createPresenterShowGuard', () => {
 		expect(guard.classifyFullscreenExit(1_001)).toBe('restore-show');
 		guard.expectAudienceBounce(9_000);
 		expect(guard.classifyFullscreenExit(9_001)).toBe('restore-show');
+	});
+});
+
+describe('audienceBounceSettled', () => {
+	const page = (isFullscreen: boolean) =>
+		Object.assign(new EventTarget(), {
+			fullscreenElement: isFullscreen ? {} : null,
+		}) as unknown as Document;
+
+	it('waits for the exit, or not at all without fullscreen', async () => {
+		await audienceBounceSettled(page(false));
+		await audienceBounceSettled(undefined);
+		const full = page(true);
+		const settled = vi.fn();
+		const wait = audienceBounceSettled(full).then(settled);
+		await Promise.resolve();
+		expect(settled).not.toHaveBeenCalled();
+		full.dispatchEvent(new Event('fullscreenchange'));
+		await wait;
+		expect(settled).toHaveBeenCalledOnce();
+	});
+
+	it('goes on when the browser keeps fullscreen', async () => {
+		vi.useFakeTimers();
+		try {
+			const wait = audienceBounceSettled(page(true));
+			await vi.advanceTimersByTimeAsync(AUDIENCE_FULLSCREEN_BOUNCE_MS / 2);
+			await wait;
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });

@@ -112,3 +112,24 @@ export function createPresenterShowGuard(options?: { graceMs?: number }): Presen
 		},
 	};
 }
+
+/** How long the browser gets to take fullscreen away once the audience window is open. */
+const BOUNCE_START_MS = 300;
+
+/**
+ * Resolves once the browser has taken fullscreen away for the audience window that was just opened,
+ * or has not done so in time. Work that blocks the page, such as writing the deck, has to wait for
+ * it: a guard that hears of the exit after {@link AUDIENCE_FULLSCREEN_BOUNCE_MS} ends the show.
+ */
+export function audienceBounceSettled(page: Document | undefined): Promise<void> {
+	if (!page?.fullscreenElement) return Promise.resolve();
+	return new Promise((resolve) => {
+		const done = (): void => {
+			clearTimeout(timer);
+			page.removeEventListener('fullscreenchange', done);
+			resolve();
+		};
+		const timer = setTimeout(done, BOUNCE_START_MS);
+		page.addEventListener('fullscreenchange', done);
+	});
+}

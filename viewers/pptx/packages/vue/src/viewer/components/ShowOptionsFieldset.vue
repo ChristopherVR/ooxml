@@ -2,6 +2,8 @@
 import type { PptxPresentationProperties } from 'pptx-viewer-core';
 import { useI18n } from 'vue-i18n';
 
+import { useViewerPresenterSession } from '../composables/presenter-session-host';
+
 /**
  * ShowOptionsFieldset: slide-show option toggles (loop, narration, animation,
  * subtitles) plus the annotation pen colour. Vue port of the React
@@ -17,6 +19,8 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+// The dialog is drawn outside of the viewer.
+const { live } = useViewerPresenterSession();
 
 function checked(e: Event): boolean {
 	return (e.target as HTMLInputElement).checked;
@@ -56,6 +60,7 @@ function checked(e: Event): boolean {
 			/>
 			<span>{{ t('pptx.slideShow.showSubtitles') }}</span>
 		</label>
+		<pptx-ui-keep-slides-updated :source="live?.keepUpdated" />
 		<label class="flex cursor-pointer items-center gap-2 pt-1">
 			<span class="text-muted-foreground">{{ t('pptx.slideShow.penColor') }}</span>
 			<input

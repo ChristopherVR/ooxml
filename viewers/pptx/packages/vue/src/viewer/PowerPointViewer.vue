@@ -384,7 +384,9 @@ const liveDocument = useLiveDocument(() => ({
 			});
 		}
 	},
-	isBusy: () => presentation.presenting.value || mergeCrop.cropActive.value || isHoldingEdit(),
+	isBusy: () =>
+		presentation.rehearsal.rehearsing.value || mergeCrop.cropActive.value || isHoldingEdit(),
+	options: () => optionsStore,
 	documents: cloudDocument,
 	translate: (key) => t(key),
 	notify: (toast) => compatToasts.notify(toast),
@@ -420,6 +422,7 @@ provide(ViewerStorageKey, () => props.storage);
 provide(ViewerPresenterSessionKey, {
 	options: () => props.presenterSession,
 	onHandoffError: () => emit('error', t('pptx.presenter.audienceHandoffFailed')),
+	live: liveDocument.controller,
 });
 // An audience window whose host hands the deck over itself (`presenterSession.loadDeck`, for
 // a viewer in a sandboxed frame) and passed empty `content`: read it once, on mount.

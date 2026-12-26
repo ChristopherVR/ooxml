@@ -76,6 +76,8 @@ export interface UsePresentationNavigationResult {
 	 * and slide-zoom tiles link to whatever slide they name.
 	 */
 	goTo: (index: number) => void;
+	/** The slides changed, and the one on screen is at `index` now: no transition plays. */
+	follow: (index: number) => void;
 	next: () => ShowSlideArrival | undefined;
 	prev: () => void;
 	/**
@@ -137,6 +139,14 @@ export function usePresentationNavigation(
 		}
 		pendingTransitionOverride = transitionOverride;
 		currentIndex.value = target;
+	}
+
+	let isFollowing = false;
+	function follow(index: number): void {
+		if (index !== currentIndex.value) {
+			isFollowing = true;
+			currentIndex.value = index;
+		}
 	}
 
 	function navigateToZoomTarget(target: ZoomNavigationTarget): void {
@@ -223,6 +233,10 @@ export function usePresentationNavigation(
 	}
 
 	watch(currentIndex, (index, previousIndex) => {
+		if (isFollowing) {
+			isFollowing = false;
+			return;
+		}
 		options.onSlideChange(index);
 		// The playback controller rebuilds itself on the active-slide change (it
 		// watches `activeSlide`), so no explicit reset is needed here.
@@ -248,6 +262,7 @@ export function usePresentationNavigation(
 		activeSlide,
 		showEndScreen,
 		goTo,
+		follow,
 		next,
 		prev,
 		advanceFromClick,
