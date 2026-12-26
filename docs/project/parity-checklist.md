@@ -1934,9 +1934,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       and White choices share the one attribute, so this needs measured PowerPoint exports first
       (checked 2026-12-22). Also, the pane thumbnails following the mode is not documented by Microsoft.
 
-- [ ] **P2** Designer and Rehearse with Coach are disabled in the ribbon. Their engines exist
-      without UI: `src/core/pptx/designer` suggests layouts from a slide's own content, and
-      `src/core/speech` measures a rehearsal from sound and recognised words.
+- [ ] **P2** Rehearse with Coach is disabled in the ribbon. Its engine exists; the pane and the
+      report are missing.
+- [ ] **P3** Designer: no icons, stock pictures or layout switching; no ideas for several selected
+      slides, for slides with drawn shapes or while someone else is on the slide; it does not open
+      by itself. A list turned into SmartArt loses its per-paragraph animation, and diagram parts of
+      a replaced idea can stay in the file after an autosave.
+- [ ] **P3** Convert to SmartArt (Home) uses the default palette and can overflow its box.
 - [ ] **P3** Undo and Redo clear the selection in the React and Angular PowerPoint viewers and keep
       it in the Vue, Svelte and plain JavaScript ones. What PowerPoint selects after Undo has not
       been measured.

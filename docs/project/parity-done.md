@@ -4504,6 +4504,14 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Editing and slide show
 
+- [x] **P2** Designer: Design > Design Ideas opens a pane in all five bindings with up to 18 ideas
+      made on the device from the deck's theme, for slides with a title and a list, one to four
+      pictures, a table or a chart (lists also as SmartArt). A pick is one undo step and is replaced
+      by the next pick; after an edit, new ideas start from the edited slide. The pane takes turns
+      with the Format, Comments, Selection and add-in panes. A host can turn it off or add its own
+      provider (`customization.designer`), which then gets the slide's text; without one nothing is
+      sent. Evidence: `e2e/pptx/designer.spec.ts`, `src/ui/src/pptx/designer/*.test.ts`,
+      `designer-controller.test.ts`, `src/core/pptx/designer/*.test.ts`.
 - [x] **P1** A SmartArt drawing laid out again keeps every shape the editor draws. Each `dsp:sp` has
       its own presentation point with a place in the tree, shapes without words have no text body,
       and a deleted node takes only its own points and connections along. Evidence: PowerPoint
