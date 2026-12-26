@@ -109,21 +109,25 @@ export function tableGridColumns(
 	attrs: Record<string, unknown>,
 	columnCount: number,
 ): number[] | null {
-	const source = attrs.layoutGrid || attrs.grid;
-	if (typeof source !== 'string' || !source) return null;
-	let grid: unknown;
-	try {
-		grid = JSON.parse(source);
-	} catch {
-		return null;
+	// Inserting or deleting a column leaves the layout grid behind until the table is laid out again.
+	for (const source of [attrs.layoutGrid, attrs.grid]) {
+		if (typeof source !== 'string') continue;
+		let grid: unknown;
+		try {
+			grid = JSON.parse(source);
+		} catch {
+			continue;
+		}
+		if (
+			Array.isArray(grid) &&
+			grid.length === columnCount &&
+			grid.every((width) => Number.isFinite(width) && width > 0)
+		)
+			return cellBoxWidths(grid, readCellSpacingView(attrs.cellSpacingView)).map(
+				(width) => width / 15,
+			);
 	}
-	if (
-		!Array.isArray(grid) ||
-		grid.length !== columnCount ||
-		!grid.every((width) => Number.isFinite(width) && width > 0)
-	)
-		return null;
-	return cellBoxWidths(grid, readCellSpacingView(attrs.cellSpacingView)).map((width) => width / 15);
+	return null;
 }
 
 /** Word's default cell margins: none above/below, 0.075" (108 twips) left and right. */

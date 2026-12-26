@@ -19,6 +19,14 @@ describe('tableGridColumns', () => {
 		expect(tableGridColumns(attrs, 2)).toEqual([120, 120]);
 	});
 
+	it('goes back to the grid of the table once a column edit leaves the layout grid behind', () => {
+		const layoutGrid = JSON.stringify([1800, 1800]);
+		expect(tableGridColumns({ grid: JSON.stringify([1800, 1800, 1800]), layoutGrid }, 3)).toEqual([
+			120, 120, 120,
+		]);
+		expect(tableGridColumns({ grid: null, layoutGrid }, 3)).toBeNull();
+	});
+
 	it('ignores a missing, malformed or mismatched grid', () => {
 		expect(tableGridColumns({}, 2)).toBeNull();
 		expect(tableGridColumns({ grid: '[1440' }, 1)).toBeNull();
