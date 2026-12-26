@@ -72,7 +72,12 @@ export function renderChartViewModelSvg(
 			'font-family': vm.titleStyle?.fontFamily,
 			fill: vm.titleStyle?.fill ?? '#1e293b',
 			'data-chart-part': 'title',
+			transform: vm.titleTurn?.transform,
 		});
+		if (vm.titleTurn?.writingMode) {
+			title.style.setProperty('writing-mode', vm.titleTurn.writingMode);
+			title.style.setProperty('text-orientation', vm.titleTurn.textOrientation ?? '');
+		}
 		if (vm.titleRunSpans && vm.titleRunSpans.length > 0) {
 			for (const run of vm.titleRunSpans) {
 				const tspan = createSvgEl(doc, 'tspan', {

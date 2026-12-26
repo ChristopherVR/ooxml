@@ -19,10 +19,15 @@
 import type { PptxChartData, PptxChartElementText } from 'ooxml-core/pptx';
 
 import { computeChartLegendLayout } from '../chart-legend-layout';
+import { tickLabelOrientation, turnTickLabels } from '../chart-tick-label-turn';
+import { turnedTextBlock } from '../chart-turned-text';
 import type { ChartViewModel, LegendEntry, SvgText } from '../chart-view-model-types';
 import { opacityOf, ptToPx, safeColor } from './chart-format-effects-svg';
-import { chartAxisIndex, chartTextBox } from './chart-format-geometry';
+import { chartAxisLabelIndexes, chartTextBox } from './chart-format-geometry';
 import { gradientPaint } from './chart-format-paint-svg';
+import { effectiveTextFormat } from './chart-format-text-options';
+
+export { effectiveTextFormat } from './chart-format-text-options';
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const esc = (value: string) =>
@@ -34,27 +39,6 @@ const esc = (value: string) =>
 
 let serial = 0;
 const uid = (prefix: string) => `${prefix}t${++serial}`;
-
-/** The text options of `key` over the chart area's (chart-wide) ones. */
-export function effectiveTextFormat(
-	data: PptxChartData,
-	key: string,
-): PptxChartElementText | undefined {
-	const formats = data.elementFormats;
-	const own = formats?.[key];
-	const base = formats?.chartArea;
-	const pick = (record: typeof own) => (record && !record.reset ? record.text : undefined);
-	const ownText = pick(own);
-	const baseText = key === 'chartArea' ? undefined : pick(base);
-	if (!ownText && !baseText) return undefined;
-	return {
-		...baseText,
-		...ownText,
-		...(baseText?.effects || ownText?.effects
-			? { effects: { ...baseText?.effects, ...ownText?.effects } }
-			: {}),
-	};
-}
 
 /** Whether the text body (fill or outline) must be drawn in the effect image. */
 function drawsBody(text: PptxChartElementText): boolean {
@@ -155,26 +139,6 @@ function restyle(node: SvgText, text: PptxChartElementText): SvgText {
 	return next;
 }
 
-/** The rotation a custom angle or text direction gives axis label `node`, or the node unchanged. */
-function rotated(node: SvgText, text: PptxChartElementText, vertical: boolean): SvgText {
-	const angle =
-		text.direction === 'vert'
-			? 90
-			: text.direction === 'vert270'
-				? -90
-				: text.rotation !== undefined && text.rotation !== null && text.rotation !== 0
-					? text.rotation
-					: undefined;
-	if (angle === undefined) return node;
-	// A horizontal axis hangs rotated labels from their end (negative angles) or start.
-	const anchor = vertical ? node.textAnchor : angle < 0 ? 'end' : 'start';
-	return {
-		...node,
-		textAnchor: anchor,
-		transform: `rotate(${r2(angle)}, ${r2(node.x)}, ${r2(node.y)})`,
-	};
-}
-
 /** Apply the Text Options of `data` to `vm`; returns the effect-image markup for the texts. */
 export function applyTextFormats(
 	vm: ChartViewModel,
@@ -184,18 +148,19 @@ export function applyTextFormats(
 	serial = 0;
 	let next = vm;
 	let markup = '';
+	const labelled = chartAxisLabelIndexes(data);
 	const axisLists: Array<
 		[number, 'axisLabels' | 'categoryLabels' | 'secondaryAxisLabels', boolean]
 	> = [
-		[chartAxisIndex(data, ['catAx', 'dateAx']), 'categoryLabels', data.barDirection === 'bar'],
-		[chartAxisIndex(data, ['valAx']), 'axisLabels', data.barDirection !== 'bar'],
-		[chartAxisIndex(data, ['valAx'], 1), 'secondaryAxisLabels', true],
+		[labelled.category, 'categoryLabels', data.barDirection === 'bar'],
+		[labelled.value, 'axisLabels', data.barDirection !== 'bar'],
+		[labelled.secondaryValue, 'secondaryAxisLabels', true],
 	];
 	for (const [index, field, vertical] of axisLists) {
 		const texts = next[field];
 		const text = index >= 0 ? effectiveTextFormat(data, `axis:${index}`) : undefined;
 		if (!text || !texts?.length) continue;
-		const placed = texts.map((node) => rotated(node, text, vertical));
+		const placed = turnTickLabels(texts, tickLabelOrientation(data, index), vm, data, vertical);
 		if (drawsBody(text) || hasEffects(text)) {
 			markup += textMarkup(
 				placed.map((node) => ({ node, fill: node.fill })),
@@ -266,9 +231,20 @@ export function applyTextFormats(
 			textAnchor: 'middle',
 			fontWeight: fontWeight >= 600 ? 'bold' : 'normal',
 			...(fontFamily ? { fontFamily } : {}),
+			...(next.titleTurn?.transform ? { transform: next.titleTurn.transform } : {}),
 		};
 		if (drawsBody(title) || hasEffects(title)) {
-			markup += textMarkup([{ node, fill: node.fill }], title);
+			const turn = next.titleTurn;
+			// Stacked letters are drawn one by one.
+			const nodes: SvgText[] = turn?.writingMode
+				? turnedTextBlock(node.text, fontSize, turn.orientation)
+						.at(turn.centerX, turn.centerY)
+						.map((letter) => ({ ...node, ...letter }))
+				: [node];
+			markup += textMarkup(
+				nodes.map((part) => ({ node: part, fill: part.fill })),
+				title,
+			);
 		}
 		if (drawsBody(title) || title.fill?.kind === 'none') {
 			next = {

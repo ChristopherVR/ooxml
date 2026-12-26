@@ -141,3 +141,37 @@ describe('chartSvgView gradient defs (COM: charts-com.pptx slide 23)', () => {
 		expect(target.querySelectorAll('radialGradient#g-rad stop')).toHaveLength(2);
 	});
 });
+
+describe('chartSvgView turned title', () => {
+	it('puts the turn and the writing mode on the title node', () => {
+		const target = document.createElement('div');
+		document.body.appendChild(target);
+		const titleTurn = {
+			orientation: { angle: -90 },
+			fontSize: 12,
+			centerX: 200,
+			centerY: 40,
+			width: 14,
+			height: 60,
+			transform: 'rotate(-90, 200, 40)',
+			writingMode: 'vertical-lr' as const,
+			textOrientation: 'upright' as const,
+		};
+		const component = mount(ChartSvgView, {
+			target,
+			props: {
+				vm: { ...viewModel(), title: 'Sales', titleTurn },
+				preserveAspectRatio: 'none',
+				legendItems: [],
+			},
+		});
+		flushSync();
+		cleanup = () => {
+			void unmount(component);
+			target.remove();
+		};
+		const title = target.querySelector<SVGTextElement>('[data-chart-part="title"]');
+		expect(title?.getAttribute('transform')).toBe('rotate(-90, 200, 40)');
+		expect(title?.getAttribute('style')).toContain('writing-mode: vertical-lr');
+	});
+});

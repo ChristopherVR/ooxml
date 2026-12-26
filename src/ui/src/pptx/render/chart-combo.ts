@@ -53,11 +53,10 @@ export function buildComboViewModel(
 	chartData: PptxChartData,
 	categoryLabels: ReadonlyArray<string>,
 ): ChartViewModel {
-	const layoutOptions = computeLayoutOptions(
-		chartData.axes,
-		chartData.dataTable,
-		chartData.series.length,
-	);
+	const layoutOptions = {
+		...computeLayoutOptions(chartData.axes, chartData.dataTable, chartData.series.length),
+		axisTitles: 'columns' as const,
+	};
 	const layout: PlotLayout = computePlotLayout(
 		element.width,
 		element.height,

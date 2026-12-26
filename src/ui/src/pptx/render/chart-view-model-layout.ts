@@ -16,10 +16,13 @@
 import { resolveManualPlotRect } from 'ooxml-core/chart';
 import type { PptxChartData } from 'ooxml-core/pptx';
 
+import { planAxisTitles } from './chart-axis-title-layout';
+import { parentCategoryRowsHeight } from './chart-category-labels';
 import { resolveDataTableMetrics } from './chart-data-table-metrics';
 import { chartFontPx, DEFAULT_CHART_TEXT_PX } from './chart-font';
 import { reserveLegendSpace } from './chart-legend-placement';
 import { manualLayoutOf } from './chart-manual-layout';
+import { turnedLabelDepth } from './chart-tick-label-turn';
 import { chartTitleReservePx } from './chart-title-band';
 import type { PlotLayout, PlotLayoutOptions } from './chart-view-model-types';
 
@@ -40,16 +43,25 @@ import type { PlotLayout, PlotLayoutOptions } from './chart-view-model-types';
  * floor keeps the previous behaviour for default-font and axis-less charts, so
  * only oversized-font charts move.
  *
+ * Labels with a custom angle or direction take the depth of their turned box.
+ *
  * @param chartData The chart whose category axis is being measured.
+ * @param svgHeight The height of the chart, which limits how deep turned labels may go.
+ * @param horizontalBars The categories run up the side, so the values are under the plot.
  * @returns Pixels to reserve below the plot area.
  */
-function categoryAxisBand(chartData: PptxChartData): number {
+function categoryAxisBand(
+	chartData: PptxChartData,
+	svgHeight: number,
+	horizontalBars: boolean,
+): number {
 	const axis = chartData.axes?.find(
 			(candidate) => candidate.axisType === 'catAx' || candidate.axisType === 'dateAx',
 		),
 		fontPx = axis?.fontSize !== undefined ? chartFontPx(axis.fontSize) : DEFAULT_CHART_TEXT_PX,
-		offset = 4 + 8 * ((axis?.labelOffset ?? 100) / 100);
-	return Math.max(24, offset + fontPx * 1.2);
+		offset = 4 + 8 * ((axis?.labelOffset ?? 100) / 100),
+		turned = turnedLabelDepth(chartData, svgHeight, horizontalBars);
+	return Math.max(24, offset + (turned || fontPx * 1.2));
 }
 
 /** Whether the primary value axis shows a display-units caption. */
@@ -89,12 +101,14 @@ export function computePlotLayout(
 	// 320x180) makes the chart scale non-uniformly inside its host (issue #132:
 	// a 475x174 frame got a 475x180 viewBox, squeezing y by 0.967).
 	const svgWidth = Math.max(1, elementWidth),
-		svgHeight = Math.max(1, elementHeight);
+		svgHeight = Math.max(1, elementHeight),
+		horizontalBars = options?.axisTitles === 'bars',
+		labelBand = hasAxes ? categoryAxisBand(chartData, svgHeight, horizontalBars) : 0;
 
 	let plotLeft = hasAxes ? 8 + leftAxisBand(options?.leftCategoryLabelWidth) : 8,
 		plotTop = 8,
 		plotRight = svgWidth - 8,
-		plotBottom = svgHeight - (hasAxes ? categoryAxisBand(chartData) : 8);
+		plotBottom = svgHeight - (hasAxes ? labelBand : 8);
 
 	// `c:catAx/c:axPos val="t"` on the PRIMARY (and, in the common case, only)
 	// category axis: PowerPoint draws that axis's tick labels above the plot,
@@ -104,7 +118,7 @@ export function computePlotLayout(
 	// edge. Move the reservation to match where the labels actually land.
 	if (hasAxes && options?.categoryAxisAtTop) {
 		plotBottom = svgHeight - 8;
-		plotTop += categoryAxisBand(chartData);
+		plotTop += labelBand;
 	}
 
 	const style = chartData.style,
@@ -112,7 +126,7 @@ export function computePlotLayout(
 
 	// The title band is sized from the title's own font (chart-title-band.ts);
 	// a chart without a title reserves nothing, as before.
-	plotTop += chartTitleReservePx(chartData);
+	plotTop += chartTitleReservePx(chartData, svgHeight);
 	if (style?.hasLegend) {
 		// `tr` (top-right corner) overlays the plot per PowerPoint's own
 		// quick-layout behaviour: no band is reserved for it, unlike b/t/l/r.
@@ -126,9 +140,8 @@ export function computePlotLayout(
 
 	// A display-units caption ("Thousands") needs its own band left of the
 	// primary value axis' tick labels, as PowerPoint gives it.
-	if (hasAxes && hasDisplayUnitsCaption(chartData)) {
-		plotLeft += 20;
-	}
+	const unitsBand = hasAxes && hasDisplayUnitsCaption(chartData) ? 20 : 0;
+	plotLeft += unitsBand;
 	// Secondary value axis on the right.
 	if (options?.hasSecondaryValueAxis || options?.valueLabelsAtRight) {
 		plotRight -= 40;
@@ -141,9 +154,41 @@ export function computePlotLayout(
 	// labels, and its key column hangs left of the plot (COM-verified
 	// charts-com.pptx slide 2; see chart-data-table-metrics).
 	const tableMetrics = options?.hasDataTable ? resolveDataTableMetrics(chartData) : undefined;
+	// Axis titles sit outside the tick labels, each in a band of its (turned) box.
+	const parentRows = horizontalBars || tableMetrics ? 0 : parentCategoryRowsHeight(chartData);
+	const axisTitles =
+		hasAxes && options?.axisTitles
+			? planAxisTitles(
+					chartData,
+					{ width: svgWidth, height: svgHeight },
+					{
+						horizontalBars,
+						depth: svgHeight - labelBand - chartTitleReservePx(chartData, svgHeight),
+						horizontalAtTop: options.categoryAxisAtTop,
+						verticalAtRight: options.valueLabelsAtRight,
+						bands: {
+							bottom: (tableMetrics?.height ?? labelBand) + parentRows,
+							top: labelBand,
+							left: leftAxisBand(options.leftCategoryLabelWidth) + unitsBand,
+							leftIsText: options.leftCategoryLabelWidth !== undefined,
+						},
+					},
+				)
+			: [];
+	for (const { side, reserve } of axisTitles) {
+		if (side === 'l') {
+			plotLeft += reserve;
+		} else if (side === 'r') {
+			plotRight -= reserve;
+		} else if (side === 't') {
+			plotTop += reserve;
+		} else {
+			plotBottom -= reserve + parentRows;
+		}
+	}
 	if (tableMetrics) {
 		if (hasAxes && !options?.categoryAxisAtTop) {
-			plotBottom += categoryAxisBand(chartData) - 8;
+			plotBottom += labelBand - 8;
 		}
 		plotBottom -= tableMetrics.height;
 		plotLeft = Math.max(plotLeft, 8 + tableMetrics.keyW);
@@ -167,7 +212,7 @@ export function computePlotLayout(
 				left: hasAxes ? leftAxisBand(options?.leftCategoryLabelWidth) : 0,
 				top: 0,
 				right: 0,
-				bottom: hasAxes ? categoryAxisBand(chartData) - 8 : 0,
+				bottom: hasAxes ? labelBand - 8 : 0,
 			},
 		);
 	if (plotLayout && manual) {
@@ -190,5 +235,6 @@ export function computePlotLayout(
 		plotWidth,
 		plotHeight,
 		autoPlotHeight,
+		...(axisTitles.length > 0 ? { axisTitles } : {}),
 	};
 }

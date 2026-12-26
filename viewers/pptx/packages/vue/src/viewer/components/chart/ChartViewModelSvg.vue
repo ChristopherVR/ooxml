@@ -166,6 +166,11 @@ const legendItems = computed(() => computeChartLegendLayout(props.vm, (key) => t
 			:font-weight="vm.titleStyle?.fontWeight ?? 600"
 			:font-family="vm.titleStyle?.fontFamily"
 			:fill="vm.titleStyle?.fill ?? '#1e293b'"
+			:transform="vm.titleTurn?.transform"
+			:style="{
+				writingMode: vm.titleTurn?.writingMode,
+				textOrientation: vm.titleTurn?.textOrientation,
+			}"
 			data-chart-part="title"
 		>
 			<template v-if="vm.titleRunSpans && vm.titleRunSpans.length > 0">

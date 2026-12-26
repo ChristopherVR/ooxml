@@ -31,6 +31,7 @@ import {
 	valueToX,
 	widestCategoryLabelWidth,
 } from './chart-horizontal-bars-helpers';
+import { computeAxisTitlePrimitives } from './chart-overlays-axis-titles';
 import type {
 	ChartViewModel,
 	SvgLine,
@@ -68,6 +69,7 @@ export function buildHorizontalBarViewModel(
 		layout = computePlotLayout(element.width, element.height, chartData, true, {
 			leftCategoryLabelWidth: widestCategoryLabelWidth(categoryLabels, DEFAULT_CHART_TEXT_PX),
 			categoryAxisAtTop: valueLabelsAtTop,
+			axisTitles: 'bars',
 		}),
 		rowY = (top: number, height: number): number =>
 			reversed ? top : layout.plotTop + layout.plotBottom - top - height,
@@ -277,6 +279,8 @@ export function buildHorizontalBarViewModel(
 			layout.svgHeight,
 			layout.plotTop,
 		);
+
+	primitives.push(...computeAxisTitlePrimitives(chartData, layout));
 
 	return {
 		svgWidth: layout.svgWidth,

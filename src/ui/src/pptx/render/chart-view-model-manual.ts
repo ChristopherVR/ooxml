@@ -13,6 +13,7 @@
  * @module chart-view-model-manual
  */
 
+import { resolveManualLayoutRect } from 'ooxml-core/chart';
 import type { PptxChartData } from 'ooxml-core/pptx';
 
 import {
@@ -22,6 +23,7 @@ import {
 	manualTitleAnchor,
 } from './chart-manual-layout';
 import type { ChartFrameSize } from './chart-manual-layout';
+import { placeTurnedTitle } from './chart-title-turn';
 import type { ChartViewModel } from './chart-view-model-types';
 
 /**
@@ -47,7 +49,26 @@ export function withManualLayouts(
 	const offset = chartFrameToViewOffset(frame, vm);
 	let next = vm;
 
-	if (titleLayout && vm.title !== undefined) {
+	if (titleLayout && vm.titleTurn) {
+		// The layout places the corner of the turned box.
+		const { width, height, centerX, centerY } = vm.titleTurn;
+		const rect = resolveManualLayoutRect(titleLayout, frame, {
+			x: centerX + offset.x - width / 2,
+			y: centerY + offset.y - height / 2,
+			width,
+			height,
+		});
+		if (rect) {
+			next = {
+				...next,
+				...placeTurnedTitle(
+					vm.titleTurn,
+					rect.x + width / 2 - offset.x,
+					rect.y + height / 2 - offset.y,
+				),
+			};
+		}
+	} else if (titleLayout && vm.title !== undefined) {
 		const anchor = manualTitleAnchor(titleLayout, frame, vm.title, {
 			x: vm.titleX + offset.x,
 			y: vm.titleY + offset.y,

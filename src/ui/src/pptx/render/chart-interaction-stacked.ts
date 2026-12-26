@@ -76,6 +76,7 @@ export function buildStackedDragGeometry(
 		layoutOpts = {
 			...computeLayoutOptions(chartData.axes, chartData.dataTable, chartData.series.length),
 			valueLabelsAtRight: primaryValueLabelsAtCategoryHighEnd(chartData.axes),
+			axisTitles: 'columns' as const,
 		},
 		layout = computePlotLayout(element.width, element.height, chartData, true, layoutOpts),
 		// The same range `chart-cartesian.ts` draws with (same axis, bounds,

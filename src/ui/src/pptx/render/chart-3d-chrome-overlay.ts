@@ -96,7 +96,12 @@ export function renderChart3DChromeOverlaySvg(
 			'font-family': vm.titleStyle?.fontFamily,
 			fill: vm.titleStyle?.fill ?? '#1e293b',
 			'data-chart-part': 'title',
+			transform: vm.titleTurn?.transform,
 		});
+		if (vm.titleTurn?.writingMode) {
+			title.style.setProperty('writing-mode', vm.titleTurn.writingMode);
+			title.style.setProperty('text-orientation', vm.titleTurn.textOrientation ?? '');
+		}
 		if (vm.titleRunSpans && vm.titleRunSpans.length > 0) {
 			for (const run of vm.titleRunSpans) {
 				const tspan = createSvgEl(doc, 'tspan', {
@@ -160,7 +165,7 @@ function withBoxChromePositions(vm: ChartViewModel): ChartViewModel {
 	const legendBottom = (vm.legendY ?? vm.svgHeight - 8) >= vm.svgHeight / 2;
 	return {
 		...vm,
-		titleY: OBLIQUE_TITLE_BASELINE,
+		...(vm.titleTurn ? {} : { titleY: OBLIQUE_TITLE_BASELINE }),
 		// Legend text sits 3px below `legendY` (see `appendChartLegendSvg`).
 		legendY: legendBottom ? vm.svgHeight - OBLIQUE_LEGEND_BASELINE - 3 : vm.legendY,
 	};

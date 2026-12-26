@@ -100,7 +100,7 @@ function pie3DPlot(
 	element: PptxElement,
 	chartData: PptxChartData,
 ): { x: number; y: number; w: number; h: number; manual: boolean } {
-	const title = chartTitleReservePx(chartData);
+	const title = chartTitleReservePx(chartData, element.height);
 	const legend = chartData.style?.hasLegend ? LEGEND_RESERVE : 0;
 	const auto = {
 		x: CHART_INSET,

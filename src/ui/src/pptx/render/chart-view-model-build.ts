@@ -233,7 +233,10 @@ function withChartAreaFill(vm: ChartViewModel, chartData: PptxChartData): ChartV
 		// The kinds lay the title baseline out for a 12px title; a style-part
 		// title (18.62pt in every built-in style, e.g. PowerPoint's auto
 		// "Chart Title") would otherwise poke out of the top of the chart.
-		...(manualLayoutOf(chartData, 'title') ? {} : fitTitleBand(vm, titleStyle.fontSize)),
+		// A turned title is already placed by its turned box.
+		...(manualLayoutOf(chartData, 'title') || vm.titleTurn
+			? {}
+			: fitTitleBand(vm, titleStyle.fontSize)),
 		categoryLabels: labelsBesideTable(chartData, { labels: vm.categoryLabels }),
 		areaFill: chartAreaFill(chartData),
 		areaRadius: chartAreaCornerRadius(chartData),

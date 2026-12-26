@@ -81,7 +81,7 @@ export function computePieLayout(
 	isDoughnut: boolean,
 ): { cx: number; cy: number; outerR: number; innerR: number; size: number } {
 	const size = Math.min(Math.max(elementWidth, 1), Math.max(elementHeight, 1)),
-		titleOffset = chartTitleReservePx(chartData),
+		titleOffset = chartTitleReservePx(chartData, size),
 		legendOffset = chartData.style?.hasLegend ? 20 : 0;
 	let cx = size / 2,
 		cy = titleOffset + (size - titleOffset - legendOffset) / 2,

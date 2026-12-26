@@ -1,4 +1,4 @@
-import type { PptxChartAxisFormatting } from 'ooxml-core/pptx';
+import type { PptxChartAxisFormatting, PptxChartData } from 'ooxml-core/pptx';
 
 import { chartAxisTextStyle } from './chart-axis-style';
 import { categoryX } from './chart-category-position';
@@ -24,6 +24,22 @@ function groupedLabels(values: ReadonlyArray<string>): LabelGroup[] {
 	return groups;
 }
 
+/** Rendered font size and row height of the category labels under `axis`. */
+function labelRow(axis: PptxChartAxisFormatting | undefined): { fontPx: number; height: number } {
+	// Band height tracks the rendered px size (axis.fontSize is parsed in points).
+	const fontPx = axis?.fontSize !== undefined ? chartFontPx(axis.fontSize) : DEFAULT_CHART_TEXT_PX;
+	return { fontPx, height: Math.max(fontPx, 8) + 4 };
+}
+
+/** The height of the parent label rows under the leaf row of a multi-level category axis. */
+export function parentCategoryRowsHeight(
+	chartData: Pick<PptxChartData, 'axes' | 'categoryLevels'>,
+): number {
+	const axis = chartData.axes?.find((candidate) => candidate.axisType === 'catAx');
+	const rows = axis?.noMultiLevelLabels ? 1 : (chartData.categoryLevels?.length ?? 1);
+	return Math.max(0, rows - 1) * labelRow(axis).height;
+}
+
 /** Build leaf and grouped parent category labels in separate axis bands. */
 export function buildMultiLevelCategoryLabels(
 	categoryLabels: ReadonlyArray<string>,
@@ -42,9 +58,7 @@ export function buildMultiLevelCategoryLabels(
 	const textAnchor: SvgText['textAnchor'] =
 		axis?.labelAlignment === 'l' ? 'start' : axis?.labelAlignment === 'r' ? 'end' : 'middle';
 	const direction = labelsAbove ? -1 : 1;
-	// Band height tracks the rendered px size (axis.fontSize is parsed in points).
-	const fontPx = axis?.fontSize !== undefined ? chartFontPx(axis.fontSize) : DEFAULT_CHART_TEXT_PX;
-	const bandHeight = Math.max(fontPx, 8) + 4;
+	const { fontPx, height: bandHeight } = labelRow(axis);
 	// `SvgText.y` is the ALPHABETIC BASELINE (this is the one label emitter that
 	// does not set `dominant-baseline`), so `offset` - the gap `c:lblOffset` asks
 	// for between the axis and its labels - only becomes a real gap once the

@@ -430,3 +430,24 @@ describe('renderChartViewModel gradient defs (COM: charts-com.pptx slide 23)', (
 		expect(html).toContain('fill="url(#g-rad)"');
 	});
 });
+
+describe('renderChartViewModel: turned title', () => {
+	it('puts the turn and the writing mode on the title node', () => {
+		const titleTurn = {
+			orientation: { angle: -90 },
+			fontSize: 12,
+			centerX: 200,
+			centerY: 40,
+			width: 14,
+			height: 60,
+			transform: 'rotate(-90, 200, 40)',
+			writingMode: 'vertical-lr' as const,
+			textOrientation: 'upright' as const,
+		};
+		const markup = renderToStaticMarkup(
+			renderChartViewModel('c1', baseViewModel({ title: 'Sales', titleTurn })),
+		);
+		expect(markup).toContain('transform="rotate(-90, 200, 40)"');
+		expect(markup).toContain('writing-mode:vertical-lr;text-orientation:upright');
+	});
+});

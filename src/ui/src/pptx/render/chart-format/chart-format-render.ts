@@ -19,7 +19,7 @@ import { computeChartLegendLayout } from '../chart-legend-layout';
 import type { ChartViewModel, SvgText } from '../chart-view-model-types';
 import { bevelMarkup, resetBevelIds } from './chart-format-3d-svg';
 import { boxMarkup, resetEffectIds } from './chart-format-effects-svg';
-import { chartAxisIndex, chartPlotBounds, chartTextBox } from './chart-format-geometry';
+import { chartAxisLabelIndexes, chartPlotBounds, chartTextBox } from './chart-format-geometry';
 import { decorateAxisLines } from './chart-format-render-lines';
 import type { Images } from './chart-format-render-series';
 import { applySeriesFormats, imageRect } from './chart-format-render-series';
@@ -102,10 +102,11 @@ function backgroundMarkup(vm: ChartViewModel, data: PptxChartData): string | und
 			),
 		);
 	}
+	const labelled = chartAxisLabelIndexes(data);
 	const axisSources: Array<[number, readonly SvgText[] | undefined]> = [
-		[chartAxisIndex(data, ['catAx', 'dateAx']), vm.categoryLabels],
-		[chartAxisIndex(data, ['valAx']), vm.axisLabels],
-		[chartAxisIndex(data, ['valAx'], 1), vm.secondaryAxisLabels],
+		[labelled.category, vm.categoryLabels],
+		[labelled.value, vm.axisLabels],
+		[labelled.secondaryValue, vm.secondaryAxisLabels],
 	];
 	for (const [index, texts] of axisSources) {
 		const format = index >= 0 ? f[`axis:${index}`] : undefined;
@@ -129,20 +130,28 @@ function backgroundMarkup(vm: ChartViewModel, data: PptxChartData): string | und
 	const title = f.title;
 	if (hasBox(title) && vm.title) {
 		const size = vm.titleStyle?.fontSize ?? 12;
+		const turn = vm.titleTurn;
 		const box = union(
 			[
-				chartTextBox(
-					{
-						kind: 'text',
-						x: vm.titleX,
-						y: vm.titleY,
-						text: vm.title,
-						fontSize: size,
-						fill: '',
-						textAnchor: 'middle',
-					},
-					3,
-				),
+				turn
+					? {
+							left: turn.centerX - turn.width / 2 - 3,
+							top: turn.centerY - turn.height / 2 - 3,
+							right: turn.centerX + turn.width / 2 + 3,
+							bottom: turn.centerY + turn.height / 2 + 3,
+						}
+					: chartTextBox(
+							{
+								kind: 'text',
+								x: vm.titleX,
+								y: vm.titleY,
+								text: vm.title,
+								fontSize: size,
+								fill: '',
+								textAnchor: 'middle',
+							},
+							3,
+						),
 			],
 			3,
 		);

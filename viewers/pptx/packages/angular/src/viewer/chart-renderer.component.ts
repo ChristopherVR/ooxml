@@ -145,6 +145,9 @@ const LEGEND_SWATCH_SIZE = 10;
 					[attr.font-weight]="vm().titleStyle?.fontWeight ?? 600"
 					[attr.font-family]="vm().titleStyle?.fontFamily"
 					[attr.fill]="vm().titleStyle?.fill ?? '#1e293b'"
+					[attr.transform]="vm().titleTurn?.transform"
+					[style.writing-mode]="vm().titleTurn?.writingMode"
+					[style.text-orientation]="vm().titleTurn?.textOrientation"
 					data-chart-part="title"
 				>
 					@if (vm().titleRunSpans; as titleRunSpans) {

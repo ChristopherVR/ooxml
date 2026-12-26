@@ -67,6 +67,7 @@ export function buildCartesianViewModel(
 	const layoutOpts = {
 		...computeLayoutOptions(chartData.axes, chartData.dataTable, seriesCount),
 		valueLabelsAtRight: primaryValueLabelsAtCategoryHighEnd(chartData.axes),
+		axisTitles: 'columns' as const,
 	};
 	// eslint-disable-next-line one-var -- pre-existing, unrelated to this change
 	const layout = computePlotLayout(element.width, element.height, chartData, true, layoutOpts);

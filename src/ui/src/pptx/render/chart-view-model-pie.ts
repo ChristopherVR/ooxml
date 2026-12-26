@@ -283,7 +283,7 @@ export function pieChrome(
 		// elsewhere in this engine (see chart-view-model-layout.ts's buildLegend).
 		legendX = svgWidth - 75;
 		// Clear the font-sized title band (the old fixed band put this at 24).
-		legendY = chartData.style?.hasTitle ? chartTitleReservePx(chartData) + 4 : 8;
+		legendY = chartData.style?.hasTitle ? chartTitleReservePx(chartData, svgHeight) + 4 : 8;
 		legendAnchor = 'start';
 	}
 

@@ -26,6 +26,7 @@ import {
 	buildVerticalTickMark,
 } from './chart-axis-primitives';
 import { chartAxisTextStyle, isNoLine, unitsLabelTextStyle } from './chart-axis-style';
+import { axisTitleTexts, planAxisTitles } from './chart-axis-title-layout';
 import type { PlotLayout, SvgLine, SvgText, ValueRange } from './chart-view-model';
 import { formatAxisValue, valueToY } from './chart-view-model';
 
@@ -287,26 +288,24 @@ export function buildSecondaryAxis(
 		}
 	}
 
-	// Secondary axis title (rotated +90 on the right).
+	// Secondary axis title, right of the labels and any display-units caption.
 	if (axis?.titleText) {
-		const titleX = layout.plotRight + 36;
-		const midY = (layout.plotTop + layout.plotBottom) / 2;
-		axisLabels.push({
-			kind: 'text',
-			x: titleX,
-			y: midY,
-			text: axis.titleText,
-			...captionStyle,
-			textAnchor: 'middle',
-			transform: `rotate(-90, ${titleX}, ${midY})`,
-		});
+		const title =
+			layout.axisTitles?.find((plan) => plan.axis === axis) ??
+			planAxisTitles(
+				{ axes: [{ axisType: 'valAx', axPos: 'l' }, axis] },
+				{ width: layout.svgWidth, height: layout.svgHeight },
+			)[0];
+		if (title) {
+			axisLabels.push(...axisTitleTexts(title, layout, captionStyle));
+		}
 	}
 
 	// Secondary display-units caption.
 	if (axis?.displayUnits) {
 		const unitLabel = getDisplayUnitLabel(axis.displayUnits, axis.displayUnitsLabel);
 		if (unitLabel) {
-			const labelX = layout.plotRight + (axis.titleText ? 52 : 36);
+			const labelX = layout.plotRight + 36;
 			const midY = (layout.plotTop + layout.plotBottom) / 2;
 			axisLabels.push({
 				kind: 'text',

@@ -70,6 +70,9 @@ import type { ChartViewModel } from 'ooxml-ui/pptx';
 			font-weight={vm.titleStyle?.fontWeight ?? 600}
 			font-family={vm.titleStyle?.fontFamily}
 			fill={vm.titleStyle?.fill ?? '#1e293b'}
+			transform={vm.titleTurn?.transform}
+			style:writing-mode={vm.titleTurn?.writingMode}
+			style:text-orientation={vm.titleTurn?.textOrientation}
 			data-chart-part="title"
 		>{#if vm.titleRunSpans && vm.titleRunSpans.length > 0}{#each vm.titleRunSpans as run, i (`title-run-${i}`)}<tspan font-size={run.fontSize} font-weight={run.fontWeight} font-style={run.fontStyle} font-family={run.fontFamily} fill={run.fill}>{run.text}</tspan>{/each}{:else}{vm.title}{/if}</text>
 	{/if}

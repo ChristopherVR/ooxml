@@ -1,6 +1,6 @@
 /**
  * pptx chart axes (`PptxChartAxisFormatting`) from the neutral axes (`ChartAxis`): ids, position,
- * deletion, scaling, gridlines, number format, title text, tick marks and labels, crossing, units
+ * deletion, scaling, gridlines, number format, title text and turn, tick marks and labels, crossing, units
  * and display units come from the neutral model; the resolved styles (shape properties, fonts,
  * gridline and display-unit label styling, date-axis major and minor time units) stay with the
  * object-tree reader (`parseChartAxes`), whose result is passed in as `styled`. Every value is
@@ -9,7 +9,7 @@
  *
  * @module chart-from-neutral-axes
  */
-import type { ChartAxis, ChartTitle } from '../../../chart/index';
+import { chartTitleOrientation, type ChartAxis, type ChartTitle } from '../../../chart/index';
 import type { PptxChartAxisFormatting } from '../types';
 import { setOrRemove } from './chart-from-neutral-labels';
 
@@ -94,6 +94,7 @@ function axisFromNeutral(axis: ChartAxis, out: Axis): Axis {
 		formatCode ? { formatCode, sourceLinked: axis.numberFormat?.sourceLinked === true } : undefined,
 	);
 	setOrRemove(out, 'titleText', titleText(axis.title));
+	setOrRemove(out, 'titleOrientation', chartTitleOrientation(axis.title));
 	setOrRemove(out, 'axisId', axis.id);
 	setOrRemove(out, 'crossAxisId', axis.crossAxisId);
 	setOrRemove(out, 'deleted', axis.deleted === true ? true : undefined);

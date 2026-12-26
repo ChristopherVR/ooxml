@@ -67,3 +67,33 @@ export function chartAxisIndex(data: PptxChartData, types: readonly string[], nt
 	}
 	return -1;
 }
+
+/**
+ * Indexes in `data.axes` of the axes behind `vm.categoryLabels`,
+ * `vm.axisLabels` and `vm.secondaryAxisLabels`, or -1. A scatter or bubble
+ * chart has two value axes, and the one under the plot labels its x values.
+ */
+export function chartAxisLabelIndexes(data: PptxChartData): {
+	category: number;
+	value: number;
+	secondaryValue: number;
+} {
+	if (data.chartType === 'scatter' || data.chartType === 'bubble') {
+		const axes = data.axes ?? [];
+		const category = axes.findIndex(
+			(axis) =>
+				!axis.deleted && axis.axisType === 'valAx' && (axis.axPos === 'b' || axis.axPos === 't'),
+		);
+		if (category >= 0) {
+			const values = axes.flatMap((axis, index) =>
+				!axis.deleted && axis.axisType === 'valAx' && index !== category ? [index] : [],
+			);
+			return { category, value: values[0] ?? -1, secondaryValue: values[1] ?? -1 };
+		}
+	}
+	return {
+		category: chartAxisIndex(data, ['catAx', 'dateAx']),
+		value: chartAxisIndex(data, ['valAx']),
+		secondaryValue: chartAxisIndex(data, ['valAx'], 1),
+	};
+}

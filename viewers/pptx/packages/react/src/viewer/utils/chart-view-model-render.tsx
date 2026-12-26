@@ -318,6 +318,13 @@ export function renderChartViewModel(
 					fontWeight={vm.titleStyle?.fontWeight ?? 600}
 					fontFamily={vm.titleStyle?.fontFamily}
 					fill={vm.titleStyle?.fill ?? '#1e293b'}
+					transform={vm.titleTurn?.transform}
+					style={
+						vm.titleTurn && {
+							writingMode: vm.titleTurn.writingMode,
+							textOrientation: vm.titleTurn.textOrientation,
+						}
+					}
 					data-chart-part='title'
 				>
 					{vm.titleRunSpans && vm.titleRunSpans.length > 0

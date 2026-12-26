@@ -9,11 +9,13 @@
 
 import type { PptxChartLegendTextStyle } from 'ooxml-core/pptx';
 
+import type { AxisTitlePlan } from './chart-axis-title-layout';
 import type { LegendLineSwatch } from './chart-legend-swatch';
 import type { ChartSvgDef } from './chart-svg-def-types';
 import type { SvgLine, SvgPrimitive, SvgText } from './chart-svg-primitives';
 import type { ChartTitleRunSpan } from './chart-title-runs';
 import type { ChartTitleTextStyle } from './chart-title-style';
+import type { ChartTitleTurn } from './chart-title-turn';
 import type { ValueRange } from './chart-view-model-scale';
 
 export type {
@@ -45,6 +47,8 @@ export interface PlotLayout {
 	 * manually-laid-out percent chart got 7 gridlines here, 4 in PowerPoint).
 	 */
 	autoPlotHeight: number;
+	/** The axis titles the layout kept room for (`PlotLayoutOptions.axisTitles`). */
+	axisTitles?: AxisTitlePlan[];
 }
 
 /**
@@ -71,6 +75,8 @@ export interface PlotLayoutOptions {
 	 * the chart's own left edge.
 	 */
 	leftCategoryLabelWidth?: number;
+	/** Keep room for the axis titles, with the categories along the bottom or up the side. */
+	axisTitles?: 'columns' | 'bars';
 }
 // ─────────────────────────────────────────────────────────────────────────────
 // Interactive chart parts
@@ -182,6 +188,12 @@ export interface ChartViewModel {
 	 * style part, then the viewer defaults). See `chart-title-style.ts`.
 	 */
 	titleStyle?: ChartTitleTextStyle;
+	/**
+	 * How the title is turned (custom angle, stacked letters): every binding
+	 * puts its `transform` and writing mode on the title node. Absent for a
+	 * level title.
+	 */
+	titleTurn?: ChartTitleTurn;
 	/**
 	 * Per-run `<tspan>` descriptors for a title with typed rich text
 	 * (`c:title/c:tx/c:rich`, `PptxChartData.titleRuns`). Present only when the

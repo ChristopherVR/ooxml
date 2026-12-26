@@ -83,13 +83,10 @@ export function buildStockViewModel(
 	chartData: PptxChartData,
 	categoryLabels: ReadonlyArray<string>,
 ): ChartViewModel {
-	const layout: PlotLayout = computePlotLayout(
-		element.width,
-		element.height,
-		chartData,
-		true,
-		computeLayoutOptions(chartData.axes, chartData.dataTable, chartData.series.length),
-	);
+	const layout: PlotLayout = computePlotLayout(element.width, element.height, chartData, true, {
+		...computeLayoutOptions(chartData.axes, chartData.dataTable, chartData.series.length),
+		axisTitles: 'columns',
+	});
 	const catCount = Math.max(categoryLabels.length, 1);
 
 	// Through `computeValueRangeForChart`, not the bare linear helper: a stock

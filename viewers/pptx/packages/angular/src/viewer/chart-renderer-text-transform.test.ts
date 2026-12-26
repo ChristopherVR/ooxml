@@ -45,6 +45,14 @@ describe('chartRendererComponent text wiring', () => {
 		expect(block).toContain(`[attr.font-family]="${loopVar}.fontFamily ?? null"`);
 	});
 
+	it('binds the turn and the writing mode of the title', () => {
+		const start = source.indexOf('@if (vm().title) {');
+		const block = source.slice(start, source.indexOf('</text>', start));
+		expect(block).toContain('[attr.transform]="vm().titleTurn?.transform"');
+		expect(block).toContain('[style.writing-mode]="vm().titleTurn?.writingMode"');
+		expect(block).toContain('[style.text-orientation]="vm().titleTurn?.textOrientation"');
+	});
+
 	it('binds opacity on data labels', () => {
 		expect(textBlock('dl', 'dataLabels')).toContain('[attr.opacity]="dl.opacity ?? 1"');
 	});

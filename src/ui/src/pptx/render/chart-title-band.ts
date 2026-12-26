@@ -26,10 +26,18 @@
  */
 import type { PptxChartData } from 'ooxml-core/pptx';
 
+import { resolveChartTitleText } from './chart-auto-title';
 import { CHART_PX_PER_PT } from './chart-font';
 import { resolveLegendPlacement } from './chart-legend-placement';
 import { resolveChartTitleRunSpans } from './chart-title-runs';
 import { resolveChartTitleTextStyle } from './chart-title-style';
+import {
+	chartTitleOrientationOf,
+	placeTurnedTitle,
+	turnedTitleBandHeight,
+	turnedTitleSize,
+} from './chart-title-turn';
+import type { ChartTitleTurn } from './chart-title-turn';
 import type { ChartViewModel } from './chart-view-model-types';
 
 /** Chart-area padding (7.2 pt) plus the title box's top text inset (3.6 pt), in px. */
@@ -40,6 +48,8 @@ const TITLE_BOTTOM_INSET_PX = 3.6 * CHART_PX_PER_PT;
 const TITLE_ASCENT = 0.95;
 /** Font descent below the baseline, as a fraction of the font size. */
 const TITLE_DESCENT = 0.25;
+/** From the middle of a line down to its baseline, as a fraction of the font size. */
+const TITLE_MIDDLE_TO_BASELINE = 0.35;
 /** Baseline-to-baseline distance of a wrapped title, as a fraction of the font size. */
 const TITLE_LINE_HEIGHT = 1.2;
 /** The fixed title reservation every layout used before the band was font-sized. */
@@ -54,6 +64,8 @@ export interface ChartTitleBand {
 	 * to their 8 px top inset, so the plot starts 8 px below the title box.
 	 */
 	bandHeight: number;
+	/** The turned box of a title with a custom angle or direction. */
+	turned?: Pick<ChartTitleTurn, 'orientation' | 'fontSize' | 'width' | 'height'>;
 }
 
 /**
@@ -81,23 +93,40 @@ export function chartTitleFontPx(chartData: PptxChartData | undefined): number {
 /**
  * The title band for `chartData`, or `undefined` when the chart shows no
  * title (`style.hasTitle` off), so a title-less chart's layout is untouched.
- * The title renders as one SVG `<text>` line, so the band is one line tall.
+ * The title renders as one SVG `<text>` line, so the band is one line tall,
+ * or as tall as that line's turned box (at most half of `chartHeight`).
  */
 export function chartTitleBandFor(
 	chartData: PptxChartData | undefined,
+	chartHeight?: number,
 ): ChartTitleBand | undefined {
 	if (!chartData?.style?.hasTitle) {
 		return undefined;
 	}
-	return chartTitleBand(chartTitleFontPx(chartData));
+	const fontSize = chartTitleFontPx(chartData);
+	const orientation = chartTitleOrientationOf(chartData);
+	const text = orientation && resolveChartTitleText(chartData);
+	if (!orientation || !text) {
+		return chartTitleBand(fontSize);
+	}
+	const size = turnedTitleSize(text, fontSize, orientation);
+	const band = turnedTitleBandHeight(size.height, chartHeight);
+	return {
+		baselineY: CHART_TITLE_TOP_INSET_PX + size.height / 2 + fontSize * TITLE_MIDDLE_TO_BASELINE,
+		bandHeight: CHART_TITLE_TOP_INSET_PX + band + TITLE_BOTTOM_INSET_PX,
+		turned: { orientation, fontSize, ...size },
+	};
 }
 
 /**
  * The height a layout reserves above its plot for the title: the band's
  * height, or 0 without a title. Replaces the fixed `hasTitle ? 20 : 0`.
  */
-export function chartTitleReservePx(chartData: PptxChartData | undefined): number {
-	return chartTitleBandFor(chartData)?.bandHeight ?? 0;
+export function chartTitleReservePx(
+	chartData: PptxChartData | undefined,
+	chartHeight?: number,
+): number {
+	return chartTitleBandFor(chartData, chartHeight)?.bandHeight ?? 0;
 }
 
 /**
@@ -107,7 +136,7 @@ export function chartTitleReservePx(chartData: PptxChartData | undefined): numbe
  * without a title, or a view-model without one, is returned unchanged.
  */
 export function withChartTitleBand(vm: ChartViewModel, chartData: PptxChartData): ChartViewModel {
-	const band = chartTitleBandFor(chartData);
+	const band = chartTitleBandFor(chartData, vm.svgHeight);
 	if (!band || vm.title === undefined) {
 		return vm;
 	}
@@ -116,6 +145,9 @@ export function withChartTitleBand(vm: ChartViewModel, chartData: PptxChartData)
 	return {
 		...vm,
 		titleY: band.baselineY,
+		...(band.turned
+			? placeTurnedTitle(band.turned, vm.titleX, CHART_TITLE_TOP_INSET_PX + band.turned.height / 2)
+			: {}),
 		...(topLegend ? { legendY: vm.legendY + band.bandHeight - LEGACY_CHART_TITLE_BAND_PX } : {}),
 	};
 }

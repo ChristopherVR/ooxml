@@ -381,3 +381,24 @@ describe('chartViewModelSvg: gradient defs (COM: charts-com.pptx slide 23)', () 
 		expect(wrapper.find('rect').attributes('fill')).toBe('url(#g-rad)');
 	});
 });
+
+describe('chartViewModelSvg: turned title', () => {
+	it('puts the turn and the writing mode on the title node', () => {
+		const titleTurn = {
+			orientation: { angle: -90 },
+			fontSize: 12,
+			centerX: 200,
+			centerY: 40,
+			width: 14,
+			height: 60,
+			transform: 'rotate(-90, 200, 40)',
+			writingMode: 'vertical-lr' as const,
+			textOrientation: 'upright' as const,
+		};
+		const title = mountVm(baseViewModel({ title: 'Sales', titleTurn })).get(
+			'[data-chart-part="title"]',
+		);
+		expect(title.attributes('transform')).toBe('rotate(-90, 200, 40)');
+		expect(title.attributes('style')).toContain('writing-mode: vertical-lr');
+	});
+});

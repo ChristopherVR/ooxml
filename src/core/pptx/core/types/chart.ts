@@ -7,6 +7,7 @@
 
 import type { ChartDataSheetEdit } from '../../../chart/data-sheet';
 import type { ChartManualLayout } from '../../../chart/manual-layout';
+import type { ChartTextOrientation } from '../../../chart/text-orientation';
 import type {
 	ChartErrorBarDirection,
 	ChartErrorBarType,
@@ -499,6 +500,8 @@ export interface PptxChartAxisFormatting extends PptxChartAxisLabelFormatting {
 	crossBetween?: 'between' | 'midCat' | undefined;
 	numFmt?: PptxChartAxisNumFmt | undefined;
 	titleText?: string;
+	/** How the file turns the axis title (`a:bodyPr/@rot`, `@vert`). Read for drawing, never written. */
+	titleOrientation?: ChartTextOrientation | undefined;
 	spPr?: PptxChartShapeProps;
 	fontFamily?: string | undefined;
 	/** East Asian typeface of the axis text (`a:ea/@typeface`). */

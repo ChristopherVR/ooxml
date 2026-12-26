@@ -20,7 +20,7 @@ import { computeChartLegendLayout } from '../chart-legend-layout';
 import { buildChartViewModel } from '../chart-view-model-build';
 import type { ChartViewModel, SvgLine, SvgText } from '../chart-view-model';
 import { currentChartPart } from './chart-series-selection';
-import { chartAxisIndex, chartPlotBounds, chartTextBox } from './chart-format-geometry';
+import { chartAxisLabelIndexes, chartPlotBounds, chartTextBox } from './chart-format-geometry';
 
 export { chartAxisIndex, chartPlotBounds, chartTextBox } from './chart-format-geometry';
 
@@ -78,12 +78,10 @@ export function chartFormatTargetAtPoint(
 	if (data.style?.hasDataLabels && hitsText(point, vm.dataLabels)) {
 		return 'dataLabels';
 	}
-	const valueAxis = chartAxisIndex(data, ['valAx']);
-	const categoryAxis = chartAxisIndex(data, ['catAx', 'dateAx']);
+	const { category: categoryAxis, value: valueAxis, secondaryValue } = chartAxisLabelIndexes(data);
 	if (valueAxis >= 0 && hitsText(point, vm.axisLabels)) {
 		return `axis:${valueAxis}`;
 	}
-	const secondaryValue = chartAxisIndex(data, ['valAx'], 1);
 	if (secondaryValue >= 0 && hitsText(point, vm.secondaryAxisLabels)) {
 		return `axis:${secondaryValue}`;
 	}
