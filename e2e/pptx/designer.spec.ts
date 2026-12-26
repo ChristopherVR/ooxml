@@ -80,7 +80,8 @@ test.describe('Designer', () => {
 				.first(),
 		).toBeVisible();
 		await thumbnail(page, 4).click();
-		await expect(pane(page).getByText('drawn shapes')).toBeVisible();
+		// The pane also announces it, in an element of its own.
+		await expect(pane(page).locator('.status')).toContainText('drawn shapes');
 		await expect(ideas(page)).toHaveCount(0);
 	});
 
