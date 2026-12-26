@@ -54,21 +54,44 @@ export function shapeFillStopsPatch(stops: ShapeFillStop[]): Partial<ShapeStyle>
 	return { fillMode: 'gradient', fillGradientStops: stops };
 }
 
+/** What an edit of one stop does to the gradient of another shape; undefined when nothing. */
+type GradientStopEdit = (style: ShapeStyle | undefined) => ShapeFillStop[] | undefined;
+
+/** The edit behind each list of stops an edit of one stop made. */
+const stopEdits = new WeakMap<object, GradientStopEdit>();
+
+/** The edit of one stop that made the list `stops`, if one did. */
+export function gradientStopEditOf(stops: object | undefined): GradientStopEdit | undefined {
+	return stops && stopEdits.get(stops);
+}
+
+/** The style change `edit` makes on `style`; the rest of a selection can follow it. */
+export function gradientStopEditPatch(
+	style: ShapeStyle | undefined,
+	edit: GradientStopEdit,
+): Partial<ShapeStyle> | undefined {
+	const stops = edit(style);
+	if (!stops) {
+		return undefined;
+	}
+	stopEdits.set(stops, edit);
+	return shapeFillStopsPatch(stops);
+}
+
 /** Change stop `index` (re-sorted, so a moved stop keeps the list in order). */
 export function editShapeFillStop(
 	style: ShapeStyle | undefined,
 	index: number,
 	changes: Partial<ShapeFillStop>,
 ): Partial<ShapeStyle> | undefined {
-	const stops = shapeFillStopsOf(style);
-	if (index < 0 || index >= stops.length) {
-		return undefined;
-	}
 	const next = { ...changes };
 	if (next.position !== undefined) {
 		next.position = clampPosition(next.position);
 	}
-	return shapeFillStopsPatch(updateGradientStop(stops, index, next));
+	return gradientStopEditPatch(style, (own) => {
+		const stops = shapeFillStopsOf(own);
+		return index < 0 || index >= stops.length ? undefined : updateGradientStop(stops, index, next);
+	});
 }
 
 /** Remove stop `index`; `undefined` when only two stops are left. */
@@ -76,15 +99,13 @@ export function removeShapeFillStop(
 	style: ShapeStyle | undefined,
 	index: number,
 ): Partial<ShapeStyle> | undefined {
-	const next = removeGradientStop(shapeFillStopsOf(style), index);
-	return next ? shapeFillStopsPatch(next) : undefined;
+	return gradientStopEditPatch(
+		style,
+		(own) => removeGradientStop(shapeFillStopsOf(own), index) ?? undefined,
+	);
 }
 
-/**
- * Add a stop halfway between the last two stops, in the colour of the stop it
- * follows, fully opaque.
- */
-export function addShapeFillStop(style: ShapeStyle | undefined): Partial<ShapeStyle> {
+function withAddedStop(style: ShapeStyle | undefined): ShapeFillStop[] {
 	const stops = shapeFillStopsOf(style);
 	const before = stops[stops.length - 2];
 	const after = stops[stops.length - 1];
@@ -97,5 +118,13 @@ export function addShapeFillStop(style: ShapeStyle | undefined): Partial<ShapeSt
 	if (before?.colorRef) {
 		stop.colorRef = before.colorRef;
 	}
-	return shapeFillStopsPatch(sortGradientStops([...stops, stop]));
+	return sortGradientStops([...stops, stop]);
+}
+
+/**
+ * Add a stop halfway between the last two stops, in the colour of the stop it
+ * follows, fully opaque.
+ */
+export function addShapeFillStop(style: ShapeStyle | undefined): Partial<ShapeStyle> | undefined {
+	return gradientStopEditPatch(style, withAddedStop);
 }

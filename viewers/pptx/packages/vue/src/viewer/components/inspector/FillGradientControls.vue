@@ -3,6 +3,7 @@ import type { ShapeFillAction, ShapeFillStopView, ThemeColorPickerCommit } from 
 import { useI18n } from 'vue-i18n';
 
 import { injectRecentColors } from '../../composables/recent-colors-context';
+import { useMixedControls } from '../../composables/useMixedControls';
 import ThemeColorSwatchGrid from './ThemeColorSwatchGrid.vue';
 
 /**
@@ -21,8 +22,12 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const recentColors = injectRecentColors();
+const mixed = useMixedControls();
 
 const valueOf = (event: Event): string => (event.target as HTMLInputElement).value;
+/** The number a box holds; `NaN` when empty, which changes nothing. */
+const numberOf = (event: Event): number =>
+	valueOf(event).trim() === '' ? Number.NaN : Number(valueOf(event));
 
 function onThemePick(index: number, commit: ThemeColorPickerCommit): void {
 	emit('action', { type: 'stopColor', index, hex: commit.hex, ref: commit.ref });
@@ -47,6 +52,7 @@ function onThemePick(index: number, commit: ThemeColorPickerCommit): void {
 					type="color"
 					class="pptx-vue-gradient-color h-6 w-8 cursor-pointer rounded border border-border"
 					:aria-label="t('pptx.gradient.stops')"
+					v-bind="mixed.look(`stop:color:${stop.index}`)"
 					:value="stop.color"
 					@input="emit('action', { type: 'stopColor', index: stop.index, hex: valueOf($event) })"
 					@change="recentColors?.push(valueOf($event))"
@@ -57,12 +63,13 @@ function onThemePick(index: number, commit: ThemeColorPickerCommit): void {
 					:aria-label="t('pptx.gradient.position')"
 					min="0"
 					max="100"
-					:value="stop.position"
+					v-bind="mixed.look(`stop:position:${stop.index}`, 'number')"
+					:value="mixed.is(`stop:position:${stop.index}`) ? '' : stop.position"
 					@change="
 						emit('action', {
 							type: 'stopPosition',
 							index: stop.index,
-							position: Number(valueOf($event)),
+							position: numberOf($event),
 						})
 					"
 				/>
@@ -73,12 +80,13 @@ function onThemePick(index: number, commit: ThemeColorPickerCommit): void {
 					:aria-label="t('pptx.strokeEffects.fillOpacity')"
 					min="0"
 					max="100"
-					:value="stop.opacity"
+					v-bind="mixed.look(`stop:opacity:${stop.index}`, 'number')"
+					:value="mixed.is(`stop:opacity:${stop.index}`) ? '' : stop.opacity"
 					@change="
 						emit('action', {
 							type: 'stopOpacity',
 							index: stop.index,
-							opacity: Number(valueOf($event)),
+							opacity: numberOf($event),
 						})
 					"
 				/>
@@ -104,6 +112,7 @@ function onThemePick(index: number, commit: ThemeColorPickerCommit): void {
 					:aria-label="t('pptx.gradient.brightness')"
 					min="-100"
 					max="100"
+					v-bind="mixed.look(`stop:brightness:${stop.index}`, 'range')"
 					:value="stop.brightness"
 					@change="
 						emit('action', {
@@ -113,13 +122,15 @@ function onThemePick(index: number, commit: ThemeColorPickerCommit): void {
 						})
 					"
 				/>
-				<span class="w-10 text-right text-[10px] text-muted-foreground"
-					>{{ stop.brightness }}%</span
-				>
+				<span class="w-10 text-right text-[10px] text-muted-foreground">{{
+					mixed.is(`stop:brightness:${stop.index}`)
+						? t('pptx.formatPane.mixed')
+						: `${stop.brightness}%`
+				}}</span>
 			</label>
 			<ThemeColorSwatchGrid
-				:selected-ref="stop.colorRef"
-				:selected-hex="stop.color"
+				:selected-ref="mixed.is(`stop:color:${stop.index}`) ? undefined : stop.colorRef"
+				:selected-hex="mixed.is(`stop:color:${stop.index}`) ? undefined : stop.color"
 				@pick="(commit) => onThemePick(stop.index, commit)"
 			/>
 		</div>

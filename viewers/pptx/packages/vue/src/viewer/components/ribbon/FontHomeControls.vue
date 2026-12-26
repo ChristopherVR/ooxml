@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { fontHomeControls, homeSnapshotTranslator } from 'ooxml-ui/pptx';
-import type { ChangeCaseMode, RibbonHomeRequestEvent } from 'ooxml-ui/pptx';
+import type { ChangeCaseMode, HomeMixedInput, RibbonHomeRequestEvent } from 'ooxml-ui/pptx';
 /**
  * FontHomeControls: Home > Font character strip plus character spacing, change
  * case and the font / highlight colour popovers. Everything renders in the
@@ -12,6 +12,7 @@ import type { PptxThemeColorRef, TextStyle } from 'pptx-viewer-core';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { useMixedHome } from '../../composables/useMixedHome';
 import { useHomeColours } from './use-home-colours';
 
 const props = defineProps<{
@@ -20,10 +21,13 @@ const props = defineProps<{
 	color?: string;
 	colorRef?: PptxThemeColorRef;
 	highlight?: string;
+	/** The table being worked in and its selected cells. */
+	table?: HomeMixedInput['table'];
 }>();
 const emit = defineEmits<{
-	format: [flag: string];
-	shadow: [];
+	/** `mixed`: the selection disagrees, and the format is switched on. */
+	format: [flag: string, mixed?: true];
+	shadow: [mixed?: true];
 	increase: [];
 	decrease: [];
 	clear: [];
@@ -34,40 +38,47 @@ const emit = defineEmits<{
 }>();
 const { t, locale } = useI18n();
 const colours = useHomeColours();
+const showMixed = useMixedHome(() => ({ table: props.table }));
 
 const state = computed(() => ({
-	controls: fontHomeControls({
-		enabled: !props.disabled,
-		bold: Boolean(props.textStyle?.bold),
-		italic: Boolean(props.textStyle?.italic),
-		underline: Boolean(props.textStyle?.underline),
-		strikethrough: Boolean(props.textStyle?.strikethrough),
-		shadow: Boolean(props.textStyle?.textShadowColor),
-		characterSpacing: props.textStyle?.characterSpacing,
-		fontColor: {
-			value: props.color ?? '#000000',
-			ref: props.colorRef,
-			themeColors: colours.themeColors.value,
-			recent: colours.recent.value,
-		},
-		highlight: { value: props.highlight ?? '#ffff00', recent: colours.recent.value },
-	}),
+	controls: showMixed(
+		fontHomeControls({
+			enabled: !props.disabled,
+			bold: Boolean(props.textStyle?.bold),
+			italic: Boolean(props.textStyle?.italic),
+			underline: Boolean(props.textStyle?.underline),
+			strikethrough: Boolean(props.textStyle?.strikethrough),
+			shadow: Boolean(props.textStyle?.textShadowColor),
+			characterSpacing: props.textStyle?.characterSpacing,
+			fontColor: {
+				value: props.color ?? '#000000',
+				ref: props.colorRef,
+				themeColors: colours.themeColors.value,
+				recent: colours.recent.value,
+			},
+			highlight: { value: props.highlight ?? '#ffff00', recent: colours.recent.value },
+		}),
+	),
 	// The locale is read so a language switch re-translates the shared labels.
 	locale: locale.value,
 	translate: homeSnapshotTranslator(['font'], t),
 }));
 
 function request(event: RibbonHomeRequestEvent): void {
-	const { id, value, ref } = event.detail;
+	const { id, value, ref, mixed } = event.detail;
 	switch (id.replace('home.font.', '')) {
 		case 'bold':
 		case 'italic':
 		case 'underline':
 		case 'strikethrough':
-			emit('format', id.replace('home.font.', ''));
+			if (mixed) {
+				emit('format', id.replace('home.font.', ''), mixed);
+			} else {
+				emit('format', id.replace('home.font.', ''));
+			}
 			break;
 		case 'shadow':
-			emit('shadow');
+			emit('shadow', mixed);
 			break;
 		case 'increaseFontSize':
 			emit('increase');

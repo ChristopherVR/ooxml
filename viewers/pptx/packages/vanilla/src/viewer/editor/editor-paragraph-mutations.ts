@@ -1,6 +1,7 @@
 import {
 	getInlineEditorSelectionResult,
 	remapTextToSegments,
+	setSelectionBullets,
 	steppedParagraphIndent,
 	toggleSelectionBullets,
 	wholeTextStylePatch,
@@ -34,12 +35,14 @@ function patchTextStyle(el: PptxElement, patch: Partial<TextStyle>): Partial<Ppt
  * Toggle the selected paragraphs' list type; without an inline selection, target the element.
  * `options.listConversionScope` sets how far a bare caret reaches (the host
  * `listConversionScope` option; unset keeps PowerPoint's single paragraph).
+ * `mixed`: only some selected elements have the list, so it goes on.
  */
 export function toggleListType(
 	el: PptxElement,
 	kind: Exclude<TextStyle['listType'], 'none' | undefined>,
 	snapshot?: InlineTextEditSnapshot,
 	options?: ListStyleUpdateOptions,
+	mixed = false,
 ): Partial<PptxElement> {
 	if (!canFormatText(el)) {
 		return {};
@@ -58,7 +61,7 @@ export function toggleListType(
 	if (result.kind !== 'supported' || (result.snapshot && result.snapshot.elementId !== el.id)) {
 		return {};
 	}
-	const { patch } = toggleSelectionBullets(
+	const { patch } = (mixed ? setSelectionBullets : toggleSelectionBullets)(
 		current,
 		kind,
 		result.selection,

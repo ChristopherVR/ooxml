@@ -1,7 +1,7 @@
 import {
 	describeFontSizeStep,
 	fontHomeControls,
-	nextToggleValue,
+	homeToggleValue,
 	textFontSizePtToPx,
 } from 'ooxml-ui/pptx';
 import type { RibbonHomeIntent } from 'ooxml-ui/pptx';
@@ -13,6 +13,7 @@ import type { ChangeCaseMode } from '../../utils/text-case-transform';
 import { useRecentColors } from '../inspector/RecentColorsContext';
 import { useThemeColorMap } from '../inspector/ThemeColorMapContext';
 import { isTextDecorationFlag, textSectionFlags } from './text-section-state';
+import { useMixedHome } from './use-mixed-home';
 import { WebHomeControls } from './WebHomeControls';
 
 export interface FontFormatGroupProps {
@@ -60,25 +61,29 @@ export function FontFormatGroup(p: FontFormatGroupProps): React.ReactElement {
 	// click time, since the ribbon does not re-render as the caret moves.
 	const flags = textSectionFlags(selectedElement, tableEditorState, false);
 	const shadow = Boolean(effectiveTs?.textShadowColor);
+	const showMixed = useMixedHome(selectedElement, tableEditorState);
 	const controls = useMemo(
 		() =>
-			fontHomeControls({
-				enabled: canMut && canFormat,
-				bold: flags.bold === 'on',
-				italic: flags.italic === 'on',
-				underline: flags.underline === 'on',
-				strikethrough: flags.strikethrough === 'on',
-				shadow,
-				characterSpacing: effectiveTs?.characterSpacing,
-				fontColor: {
-					value: currentColor,
-					ref: p.currentColorRef,
-					themeColors,
-					recent: recentColors,
-				},
-				highlight: { value: currentHighlight, recent: recentColors },
-			}),
+			showMixed(
+				fontHomeControls({
+					enabled: canMut && canFormat,
+					bold: flags.bold === 'on',
+					italic: flags.italic === 'on',
+					underline: flags.underline === 'on',
+					strikethrough: flags.strikethrough === 'on',
+					shadow,
+					characterSpacing: effectiveTs?.characterSpacing,
+					fontColor: {
+						value: currentColor,
+						ref: p.currentColorRef,
+						themeColors,
+						recent: recentColors,
+					},
+					highlight: { value: currentHighlight, recent: recentColors },
+				}),
+			),
 		[
+			showMixed,
 			canMut,
 			canFormat,
 			flags.bold,
@@ -121,7 +126,7 @@ export function FontFormatGroup(p: FontFormatGroupProps): React.ReactElement {
 				// Decide from the runs the user selected (shared tri-state), not from
 				// the body style: `!ts?.bold` could never un-bold a run-level bold word.
 				const current = textSectionFlags(selectedElement, tableEditorState, true);
-				onUpdateTextStyle({ [flag]: nextToggleValue(current[flag]) });
+				onUpdateTextStyle({ [flag]: homeToggleValue(intent, current[flag] === 'on') });
 				return;
 			}
 			const textual = isTextEl;
@@ -129,7 +134,7 @@ export function FontFormatGroup(p: FontFormatGroupProps): React.ReactElement {
 			const delta = textual ? textFontSizePtToPx(2) : 2;
 			switch (id) {
 				case 'home.font.shadow':
-					onUpdateTextStyle(shadow ? TEXT_SHADOW_OFF : TEXT_SHADOW_ON);
+					onUpdateTextStyle(homeToggleValue(intent, shadow) ? TEXT_SHADOW_ON : TEXT_SHADOW_OFF);
 					break;
 				case 'home.font.increaseFontSize':
 					onUpdateTextStyle(describeFontSizeStep({ fontSize: current + delta }, (pt) => pt + 2));

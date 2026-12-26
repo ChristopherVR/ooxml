@@ -11,9 +11,13 @@
 import type { PptxElement, ShapeStyle, TextStyle } from 'ooxml-core/pptx';
 import { hasShapeProperties, hasTextProperties } from 'ooxml-core/pptx';
 
+import { characterFormatsOf } from '../character-formats';
 import { fillColorOf, strokeColorOf, textColorOf } from '../inspector-helpers';
 import { watchMixedColorPicks } from '../mixed-color-pick';
+import { text3dEmuToPt } from '../text-3d-fields';
+import { textFontSizePtToPx } from '../text-format-presets';
 import { formatMixedValue } from './format-section-mixed';
+import { resolveShapeFillView } from './shape-fill-actions';
 import { shapeFillModeOf } from './shape-fill-fields';
 import { tableTextStyleOf } from './table-text-style';
 
@@ -47,27 +51,82 @@ const CONTROLS = {
 			: hasTextProperties(element)
 				? hex(textColorOf(element), '')
 				: undefined,
-	highlightColor: text((style) => hex(style?.highlightColor, '')),
-	underlineColor: text((style) => hex(style?.underlineColor ?? style?.color, '#000000')),
-	textOutlineColor: text((style) => hex(style?.textOutlineColor, '#000000')),
-	strikethrough: text((style) => Boolean(style?.strikethrough)),
-	superscript: text((style) => (style?.baseline ?? 0) > 0),
-	subscript: text((style) => (style?.baseline ?? 0) < 0),
 	text3d: text((style) => (style?.text3d?.extrusionHeight ?? 0) > 0),
 	extrusionColor: text((style) => hex(style?.text3d?.extrusionColor, '#888888')),
+	extrusionDepth: text((style) => text3dEmuToPt(style?.text3d?.extrusionHeight)),
+	bevelTopType: text((style) => style?.text3d?.bevelTopType ?? 'none'),
+	bevelTopWidth: text((style) => text3dEmuToPt(style?.text3d?.bevelTopWidth)),
+	bevelTopHeight: text((style) => text3dEmuToPt(style?.text3d?.bevelTopHeight)),
+	bevelBottomType: text((style) => style?.text3d?.bevelBottomType ?? 'none'),
+	bevelBottomWidth: text((style) => text3dEmuToPt(style?.text3d?.bevelBottomWidth)),
+	bevelBottomHeight: text((style) => text3dEmuToPt(style?.text3d?.bevelBottomHeight)),
+	textMaterial: text((style) => style?.text3d?.presetMaterial ?? ''),
 	opacity: (element) => Math.round((element.opacity ?? 1) * 100),
 	flipHorizontal: (element) => Boolean(element.flipHorizontal),
 	flipVertical: (element) => Boolean(element.flipVertical),
 } satisfies Record<string, Read>;
 
-export type MixedControl = keyof typeof CONTROLS;
+type ReadCharacters = (style: Partial<TextStyle>) => unknown;
+
+/** The character formats, compared over the runs; table cells have these too. */
+const CELL_CHARACTERS = {
+	textFont: (style) => style.fontFamily ?? '',
+	textSize: (style) => style.fontSize ?? textFontSizePtToPx(18),
+	bold: (style) => Boolean(style.bold),
+	italic: (style) => Boolean(style.italic),
+	underline: (style) => Boolean(style.underline),
+	strikethrough: (style) => Boolean(style.strikethrough),
+} satisfies Record<string, ReadCharacters>;
+const CHARACTERS = {
+	highlightColor: (style) => hex(style.highlightColor, ''),
+	underlineStyle: (style) => style.underlineStyle || 'sng',
+	underlineColor: (style) => hex(style.underlineColor ?? style.color, '#000000'),
+	textOutlineColor: (style) => hex(style.textOutlineColor, '#000000'),
+	textOutlineWidth: (style) => style.textOutlineWidth ?? 0,
+	superscript: (style) => (style.baseline ?? 0) > 0,
+	subscript: (style) => (style.baseline ?? 0) < 0,
+} satisfies Record<string, ReadCharacters>;
+
+/** The controls of one gradient stop, followed by the index of the stop. */
+type StopControl = 'color' | 'position' | 'opacity' | 'brightness';
+type StopControlId = `stop:${StopControl}:${number}`;
+
+export type MixedControl =
+	| keyof typeof CONTROLS
+	| keyof typeof CELL_CHARACTERS
+	| keyof typeof CHARACTERS
+	| StopControlId;
+
+/** The value of one stop; another kind of fill, and a gradient without the stop, has none. */
+function readStop(control: string): Read {
+	const [, field, index] = control.split(':');
+	return shape((style) => {
+		const stop = resolveShapeFillView(style).stops?.[Number(index)];
+		return stop ? stop[field as StopControl] : null;
+	});
+}
+
+function charactersOf(element: PptxElement): Partial<TextStyle>[] {
+	const formats = characterFormatsOf(element);
+	return element.type === 'table'
+		? formats.map(({ fontSize, ...style }) =>
+				fontSize === undefined ? style : { ...style, fontSize: textFontSizePtToPx(fontSize) },
+			)
+		: formats;
+}
 
 /** Whether the elements of `selection` that have what `control` shows disagree on it. */
 export function isControlMixed(selection: readonly PptxElement[], control: MixedControl): boolean {
 	if (selection.length < 2) {
 		return false;
 	}
-	const read: Read = CONTROLS[control];
+	const cells = (CELL_CHARACTERS as Partial<Record<string, ReadCharacters>>)[control];
+	const characters = cells ?? (CHARACTERS as Partial<Record<string, ReadCharacters>>)[control];
+	if (characters) {
+		const texts = cells ? selection : selection.filter(hasTextProperties);
+		return new Set(texts.flatMap((element) => charactersOf(element).map(characters))).size > 1;
+	}
+	const read = (CONTROLS as Partial<Record<string, Read>>)[control] ?? readStop(control);
 	const having = selection.filter((element) => read(element) !== undefined);
 	return formatMixedValue(having, read).mixed;
 }

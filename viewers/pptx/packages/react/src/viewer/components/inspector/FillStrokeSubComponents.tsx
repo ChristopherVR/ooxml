@@ -171,6 +171,7 @@ export function GradientStopRow({
 	const { t } = useTranslation();
 	const { pushColor } = useRecentColors();
 	const commitRecentColor = useRecentColorCommit();
+	const mixed = useMixedControls();
 	const { index } = stop;
 	return (
 		<div className='space-y-1' data-testid='fill-gradient-stop'>
@@ -178,6 +179,7 @@ export function GradientStopRow({
 				<input
 					type='color'
 					aria-label={t('pptx.gradient.stops')}
+					{...mixed.look(`stop:color:${index}`)}
 					value={stop.color}
 					ref={commitRecentColor}
 					onChange={(e) => onAction({ type: 'stopColor', index, hex: e.target.value })}
@@ -186,6 +188,7 @@ export function GradientStopRow({
 				<input
 					type='range'
 					aria-label={t('pptx.gradient.position')}
+					{...mixed.look(`stop:position:${index}`, 'range')}
 					min={0}
 					max={100}
 					value={stop.position}
@@ -205,8 +208,8 @@ export function GradientStopRow({
 				</button>
 			</div>
 			<ThemeColorSwatchGrid
-				selectedRef={stop.colorRef}
-				selectedHex={stop.color}
+				selectedRef={mixed.is(`stop:color:${index}`) ? undefined : stop.colorRef}
+				selectedHex={mixed.is(`stop:color:${index}`) ? undefined : stop.color}
 				onPick={(c) => {
 					onAction({ type: 'stopColor', index, hex: c.hex, ref: c.ref });
 					pushColor(c.hex);
@@ -219,6 +222,7 @@ export function GradientStopRow({
 				<input
 					type='range'
 					aria-label={t('pptx.strokeEffects.fillOpacity')}
+					{...mixed.look(`stop:opacity:${index}`, 'range')}
 					min={0}
 					max={100}
 					value={stop.opacity}
@@ -228,7 +232,7 @@ export function GradientStopRow({
 					className={RNG}
 				/>
 				<span className='text-[10px] text-muted-foreground w-[52px] text-right'>
-					{stop.opacity}%
+					{mixed.is(`stop:opacity:${index}`) ? t('pptx.formatPane.mixed') : `${stop.opacity}%`}
 				</span>
 			</div>
 			<div className='grid grid-cols-[auto,1fr,auto] items-center gap-2 pl-1'>
@@ -238,6 +242,7 @@ export function GradientStopRow({
 				<input
 					type='range'
 					aria-label={t('pptx.gradient.brightness')}
+					{...mixed.look(`stop:brightness:${index}`, 'range')}
 					data-testid='fill-gradient-stop-brightness'
 					min={-100}
 					max={100}
@@ -248,7 +253,9 @@ export function GradientStopRow({
 					className={RNG}
 				/>
 				<span className='text-[10px] text-muted-foreground w-[52px] text-right'>
-					{stop.brightness}%
+					{mixed.is(`stop:brightness:${index}`)
+						? t('pptx.formatPane.mixed')
+						: `${stop.brightness}%`}
 				</span>
 			</div>
 		</div>

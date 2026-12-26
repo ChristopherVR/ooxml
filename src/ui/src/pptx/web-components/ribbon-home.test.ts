@@ -3,6 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { clipboardHomeControls, fontHomeControls, paragraphHomeControls } from '../render';
 import { registerPptxWebControls } from './index';
+import type { RibbonHomeRequestEvent } from './ribbon-home';
 
 beforeAll(registerPptxWebControls);
 afterEach(() => document.body.replaceChildren());
@@ -171,5 +172,28 @@ describe('shared Home controls', () => {
 		);
 		document.removeEventListener('keydown', outer);
 		expect(outer).not.toHaveBeenCalled();
+	});
+});
+
+describe('controls the selection disagrees on', () => {
+	const flags = { bold: true, italic: true, underline: false, strikethrough: false, shadow: false };
+
+	it('half presses a toggle, says so, and tells the host with the click', () => {
+		const controls = fontHomeControls({ enabled: true, ...flags });
+		const mixed = { ...controls['home.font.bold'], pressed: 'mixed', description: 'Mixed' };
+		const host = mount('font', { ...controls, 'home.font.bold': mixed });
+		const request = vi.fn();
+		host.addEventListener('home-request', (event) =>
+			request((event as RibbonHomeRequestEvent).detail),
+		);
+		const bold = button(host, 'home.font.bold');
+		expect(bold.getAttribute('aria-pressed')).toBe('mixed');
+		expect(bold.getAttribute('aria-description')).toBe('Mixed');
+		bold.click();
+		button(host, 'home.font.italic').click();
+		expect(request.mock.calls).toEqual([
+			[{ id: 'home.font.bold', mixed: true }],
+			[{ id: 'home.font.italic' }],
+		]);
 	});
 });

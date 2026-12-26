@@ -11,6 +11,7 @@ import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { RibbonGalleryCommandsContext } from '../ribbon-gallery-context';
 import { FontFormatGroup } from './FontFormatGroup';
 import type { FontFormatGroupProps } from './FontFormatGroup';
 
@@ -179,3 +180,26 @@ function mountProps(overrides: Partial<FontFormatGroupProps>): FontFormatGroupPr
 		...overrides,
 	};
 }
+
+describe('font format group on a selection that disagrees', () => {
+	it('half presses Bold and switches it on for all', () => {
+		const primary = text({ bold: true });
+		const selection = [primary, { ...text({ bold: false }), id: 'other' } as PptxElement];
+		const onUpdateTextStyle = vi.fn<(updates: object) => void>();
+		const props = mountProps({ selectedElement: primary, onUpdateTextStyle });
+		const commands = { context: {}, selection, editable: true, dispatch: () => undefined };
+		act(() =>
+			root.render(
+				<RibbonGalleryCommandsContext.Provider value={commands as never}>
+					<FontFormatGroup {...props} />
+				</RibbonGalleryCommandsContext.Provider>,
+			),
+		);
+		const bold = container.querySelector<HTMLButtonElement>(
+			'[data-ribbon-control="home.font.bold"]',
+		)!;
+		expect(bold.getAttribute('aria-pressed')).toBe('mixed');
+		act(() => bold.click());
+		expect(onUpdateTextStyle).toHaveBeenCalledExactlyOnceWith({ bold: true });
+	});
+});

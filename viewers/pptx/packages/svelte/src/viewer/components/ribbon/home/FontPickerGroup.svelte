@@ -20,6 +20,7 @@
 	import { tableTextFormatOf, tableTextFormatPatch } from '../../../editor/editor-table-text-format';
 	import type { EditorState } from '../../../editor/editor-state.svelte';
 	import { liveFont } from '../../../state/live-paragraphs';
+	import { mixedHome } from './mixed-home';
 
 	const { editor }: { editor: EditorState } = $props();
 	const t = useTranslator();
@@ -44,7 +45,8 @@
 			),
 	);
 	const state = $derived({
-		controls: fontPickerHomeControls(
+		controls: mixedHome(
+			fontPickerHomeControls(
 			{
 				enabled: editor.editable && active,
 				fontFamily,
@@ -54,6 +56,10 @@
 				customFonts: editor.pickerFontFamilies,
 			},
 			t,
+			),
+			editor,
+			t,
+			themeFonts,
 		),
 		translate: homeSnapshotTranslator(['font-picker'], t),
 	});

@@ -88,7 +88,8 @@ const DEFAULT_EXTRUSION_COLOR = '#888888';
 							min="0"
 							[max]="maxDepthPt"
 							step="1"
-							[value]="depthPt()"
+							pptxMixed="extrusionDepth"
+							[value]="mixed('extrusionDepth') ? '' : depthPt()"
 							[attr.aria-label]="'pptx.text3d.extrusionDepth' | translate"
 							(change)="onDepthChange($event)"
 						/>
@@ -123,6 +124,7 @@ const DEFAULT_EXTRUSION_COLOR = '#888888';
 					<span class="t3d__label">{{ 'pptx.text3d.material' | translate }}</span>
 					<pptx-ui-select
 						class="t3d__select"
+						pptxMixed="textMaterial"
 						[value]="material()"
 						[attr.aria-label]="'pptx.text3d.material' | translate"
 						(change)="onMaterialChange($event)"
@@ -234,8 +236,9 @@ export class Text3DPanelComponent {
 	}
 
 	protected onDepthChange(event: Event): void {
-		const raw = Number((event.target as HTMLInputElement).value);
-		if (!Number.isFinite(raw)) {
+		const { value } = event.target as HTMLInputElement;
+		const raw = Number(value);
+		if (!Number.isFinite(raw) || (value === '' && this.mixed('extrusionDepth'))) {
 			return;
 		}
 		this.commit({

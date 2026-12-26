@@ -66,14 +66,15 @@ function tableUpdate(
 	id: string,
 	value: unknown,
 	current: TableCellsTextFormat,
+	mixed: boolean,
 ): TableCellsFontUpdate | undefined {
 	const size = (pt: number) => ({ fontSize: Math.min(400, Math.max(1, pt)) });
 	const action = fontHomeAction(id as Parameters<typeof fontHomeAction>[0]);
 	if (action?.kind === 'toggle') {
-		return { [action.flag]: !current[action.flag] };
+		return { [action.flag]: mixed || !current[action.flag] };
 	}
 	if (action?.kind === 'shadow') {
-		return tableTextShadowUpdate(Boolean(current.textShadowColor));
+		return tableTextShadowUpdate(!mixed && Boolean(current.textShadowColor));
 	}
 	if (action?.kind === 'step') {
 		const step = action.direction === 1 ? 'increase' : 'decrease';
@@ -111,13 +112,15 @@ function tableUpdate(
 /**
  * The element patch a Font group request makes on a selected table, or
  * `undefined` when the element is not a table or the request does not apply
- * to table cells (the caller then handles it as for a text box).
+ * to table cells (the caller then handles it as for a text box). A `mixed`
+ * toggle, one the selection disagrees on, switches on.
  */
 export function tableFontRequestPatch(
 	element: PptxElement | null,
 	selection: TableCellSelection | null | undefined,
 	id: string,
 	value: unknown,
+	mixed = false,
 ): Partial<PptxElement> | undefined {
 	if (element?.type !== 'table') {
 		return undefined;
@@ -127,6 +130,6 @@ export function tableFontRequestPatch(
 		const mode = value as ChangeCaseMode;
 		return describeTextRewrite(tableCellsChangeCasePatch(element, cells, mode), caseRewrite(mode));
 	}
-	const update = tableUpdate(id, value, tableCellsTextFormat(element, cells));
+	const update = tableUpdate(id, value, tableCellsTextFormat(element, cells), mixed);
 	return update ? tableCellsCommandPatch(element, cells, update) : undefined;
 }

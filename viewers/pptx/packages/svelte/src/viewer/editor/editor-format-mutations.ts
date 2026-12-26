@@ -41,10 +41,14 @@ function clampFont(size: number): number {
 /** Toggleable boolean text-style flags. */
 export type TextFlag = 'bold' | 'italic' | 'underline';
 
-/** Flip a boolean text flag (bold / italic / underline). */
-export function toggleTextFlagPatch(el: PptxElement, flag: TextFlag): Partial<PptxElement> {
+/** Flip a boolean text flag (bold / italic / underline); one the selection is `mixed` on goes on. */
+export function toggleTextFlagPatch(
+	el: PptxElement,
+	flag: TextFlag,
+	mixed = false,
+): Partial<PptxElement> {
 	return wholeTextStylePatch(el, {
-		[flag]: textStyleFlagsOf(elementAtLiveSelection(el))[flag] !== 'on',
+		[flag]: mixed || textStyleFlagsOf(elementAtLiveSelection(el))[flag] !== 'on',
 	});
 }
 

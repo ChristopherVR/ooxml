@@ -40,7 +40,8 @@ export interface HomeFont {
 	fontSize?: number | '';
 }
 
-interface OwnFont {
+/** The font of one run, or of one cell. */
+export interface HomeOwnFont {
 	family: string | undefined;
 	/** Points. */
 	size: number | undefined;
@@ -49,7 +50,7 @@ interface OwnFont {
 }
 
 /** What text without a size of its own has, as in PowerPoint. */
-const INHERITED_SIZE = 18;
+export const INHERITED_FONT_SIZE = 18;
 
 /** The runs being edited in `element`, the first selected; null when none is. */
 function editedRuns(element: PptxElement): TextSegment[] | null {
@@ -81,7 +82,12 @@ function editedRuns(element: PptxElement): TextSegment[] | null {
 	return selection && contentSegmentsInSelection(textSegments, selection);
 }
 
-function fontsOf({ element, themeFonts, cells: selected }: HomeFontSubject): OwnFont[] {
+/** The fonts of the text a pick on `subject` changes: of its runs, or of its cells. */
+export function homeFontsOf({
+	element,
+	themeFonts,
+	cells: selected,
+}: HomeFontSubject): HomeOwnFont[] {
 	if (!element) {
 		return [];
 	}
@@ -117,14 +123,14 @@ function fontsOf({ element, themeFonts, cells: selected }: HomeFontSubject): Own
 
 /** The font the Home tab shows for `subject`. */
 export function homeFontAtLiveSelection(subject: HomeFontSubject | undefined): HomeFont {
-	const fonts = subject ? fontsOf(subject) : [];
+	const fonts = subject ? homeFontsOf(subject) : [];
 	const [first] = fonts;
 	if (!first) {
 		return {};
 	}
-	const several = (read: (font: OwnFont) => unknown) => new Set(fonts.map(read)).size > 1;
+	const several = (read: (font: HomeOwnFont) => unknown) => new Set(fonts.map(read)).size > 1;
 	const fontFamily = several((font) => font.family ?? font.inherited) ? '' : first.family;
-	const fontSize = several((font) => font.size ?? INHERITED_SIZE) ? '' : first.size;
+	const fontSize = several((font) => font.size ?? INHERITED_FONT_SIZE) ? '' : first.size;
 	return {
 		...(fontFamily === undefined ? {} : { fontFamily }),
 		...(fontSize === undefined ? {} : { fontSize }),

@@ -217,7 +217,8 @@ import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 										inputmode="decimal"
 										min="1"
 										step="any"
-										[value]="characterSeed().fontSize"
+										pptxMixed="textSize"
+										[value]="mixed('textSize') ? '' : characterSeed().fontSize"
 										(change)="onFontSizeChange($event)"
 									/>
 								</div>
@@ -237,7 +238,10 @@ import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 									type="button"
 									class="pptx-ng-inspector__toggle"
 									data-pptx-compact
-									[class.is-active]="currentBold()"
+									[class.is-active]="currentBold() && !mixed('bold')"
+									[class.is-mixed]="mixed('bold')"
+									[attr.aria-pressed]="mixed('bold') ? 'mixed' : currentBold()"
+									[attr.title]="mixed('bold') ? ('pptx.formatPane.mixed' | translate) : null"
 									[attr.aria-label]="'pptx.inspector.bold' | translate"
 									(click)="onBoldToggle()"
 								>
@@ -247,7 +251,10 @@ import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 									type="button"
 									class="pptx-ng-inspector__toggle"
 									data-pptx-compact
-									[class.is-active]="currentItalic()"
+									[class.is-active]="currentItalic() && !mixed('italic')"
+									[class.is-mixed]="mixed('italic')"
+									[attr.aria-pressed]="mixed('italic') ? 'mixed' : currentItalic()"
+									[attr.title]="mixed('italic') ? ('pptx.formatPane.mixed' | translate) : null"
 									[attr.aria-label]="'pptx.inspector.italic' | translate"
 									(click)="onItalicToggle()"
 								>
@@ -257,7 +264,10 @@ import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 									type="button"
 									class="pptx-ng-inspector__toggle"
 									data-pptx-compact
-									[class.is-active]="currentUnderline()"
+									[class.is-active]="currentUnderline() && !mixed('underline')"
+									[class.is-mixed]="mixed('underline')"
+									[attr.aria-pressed]="mixed('underline') ? 'mixed' : currentUnderline()"
+									[attr.title]="mixed('underline') ? ('pptx.formatPane.mixed' | translate) : null"
 									[attr.aria-label]="'pptx.inspector.underline' | translate"
 									(click)="onUnderlineToggle()"
 								>
@@ -902,6 +912,11 @@ import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 			}
 		}
 
+		.pptx-ng-inspector__toggle.is-mixed {
+			outline: 1px dashed currentColor;
+			outline-offset: -3px;
+		}
+
 		.pptx-ng-inspector__toggle.is-active {
 			background: var(--pptx-inspector-active, #0078d4);
 			border-color: var(--pptx-inspector-active, #0078d4);
@@ -1492,15 +1507,15 @@ export class InspectorPanelComponent {
 	}
 
 	protected onBoldToggle(): void {
-		this.commitTextStyle({ bold: !this.currentBold() });
+		this.commitTextStyle({ bold: this.mixed('bold') || !this.currentBold() });
 	}
 
 	protected onItalicToggle(): void {
-		this.commitTextStyle({ italic: !this.currentItalic() });
+		this.commitTextStyle({ italic: this.mixed('italic') || !this.currentItalic() });
 	}
 
 	protected onUnderlineToggle(): void {
-		this.commitTextStyle({ underline: !this.currentUnderline() });
+		this.commitTextStyle({ underline: this.mixed('underline') || !this.currentUnderline() });
 	}
 }
 

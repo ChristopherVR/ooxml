@@ -10,6 +10,7 @@ import { useI18n } from 'vue-i18n';
 import { getEffectiveTextStyle } from './effective-text-style';
 import FontHomeControls from './FontHomeControls.vue';
 import FontPickers from './FontPickers.vue';
+import { homeTableOf } from './home-table';
 import ParagraphGroup from './ParagraphGroup.vue';
 import { SEP } from './ribbon-constants';
 import type { TableCellEditorState } from './ribbon-types';
@@ -81,6 +82,8 @@ function handleHighlightChange(highlightColor: string): void {
 	props.onUpdateTextStyle({ highlightColor });
 }
 
+const table = computed(() => homeTableOf(props.selectedElement, props.tableEditorState));
+
 /** The style a toggle or size step starts from: of the text selected in the open editor, if any. */
 function selectedTs(): TextStyle | undefined {
 	const source = props.selectedElement && elementAtLiveSelection(props.selectedElement);
@@ -89,24 +92,13 @@ function selectedTs(): TextStyle | undefined {
 		: effectiveTs.value;
 }
 
-function handleFmtClick(id: string): void {
+/** `mixed`: some selected elements have the format already, and the others get it too. */
+function handleFmtClick(id: string, mixed = false): void {
 	if (!canFormat.value || !props.selectedElement) {
 		return;
 	}
-	const ts = selectedTs();
-	switch (id) {
-		case 'bold':
-			props.onUpdateTextStyle({ bold: !ts?.bold });
-			break;
-		case 'italic':
-			props.onUpdateTextStyle({ italic: !ts?.italic });
-			break;
-		case 'underline':
-			props.onUpdateTextStyle({ underline: !ts?.underline });
-			break;
-		case 'strikethrough':
-			props.onUpdateTextStyle({ strikethrough: !ts?.strikethrough });
-			break;
+	if (id === 'bold' || id === 'italic' || id === 'underline' || id === 'strikethrough') {
+		props.onUpdateTextStyle({ [id]: mixed || !selectedTs()?.[id] });
 	}
 }
 
@@ -145,11 +137,11 @@ function handleClearFormatting(): void {
 }
 
 /* ── Text Shadow ── */
-function handleToggleTextShadow(): void {
+function handleToggleTextShadow(mixed = false): void {
 	if (!canFormat.value) {
 		return;
 	}
-	const hasShadow = Boolean(effectiveTs.value?.textShadowColor);
+	const hasShadow = !mixed && Boolean(effectiveTs.value?.textShadowColor);
 	if (hasShadow) {
 		props.onUpdateTextStyle({ textShadowColor: undefined });
 	} else {
@@ -194,6 +186,7 @@ function handleChangeCase(value: ChangeCaseMode): void {
 				:color="currentColor"
 				:color-ref="currentColorThemeRef"
 				:highlight="currentHighlight"
+				:table="table"
 				@format="handleFmtClick"
 				@shadow="handleToggleTextShadow"
 				@increase="handleIncreaseFontSize"

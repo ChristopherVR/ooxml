@@ -2,6 +2,7 @@ import {
 	getInlineEditorSelectionResult,
 	readEditableText,
 	remapTextToSegments,
+	setSelectionBullets,
 	steppedParagraphIndent,
 	textStylePatch,
 	toggleSelectionBullets,
@@ -25,12 +26,14 @@ const INDENT_STEP_PX = 24;
  * Toggle the paragraph list type between the given kind and `'none'`.
  * `options.listConversionScope` sets how far a bare caret reaches (the host
  * `listConversionScope` prop; unset keeps PowerPoint's single paragraph).
+ * `mixed`: only some selected elements have the list, so it goes on.
  */
 export function toggleListTypePatch(
 	el: PptxElement,
 	kind: 'bullet' | 'numbered',
 	snapshot?: InlineTextEditSnapshot,
 	options?: ListStyleUpdateOptions,
+	mixed = false,
 ): Partial<PptxElement> {
 	if (!hasTextProperties(el)) {
 		return {};
@@ -53,7 +56,7 @@ export function toggleListTypePatch(
 	if (result.kind !== 'supported' || (result.snapshot && result.snapshot.elementId !== el.id)) {
 		return {};
 	}
-	const { patch } = toggleSelectionBullets(
+	const { patch } = (mixed ? setSelectionBullets : toggleSelectionBullets)(
 		current,
 		kind,
 		result.selection,

@@ -184,3 +184,16 @@ it('leaves the size field empty where the runs have several sizes', () => {
 	expect(size.value).toBe('');
 	group.el.remove();
 });
+
+describe('createFontGroup on a selection that disagrees', () => {
+	it('half presses Bold and asks for it on all', () => {
+		const h = handlers();
+		const group = createFontGroup(document, createTranslator(), h);
+		const selection = [element, { ...element, id: 'other', textStyle: {} }];
+		const text = readTextFormatState(element);
+		group.update({ canFormat: true, editable: true, text, element, selection });
+		expect(button(group.el, 'bold').getAttribute('aria-pressed')).toBe('mixed');
+		button(group.el, 'bold').click();
+		expect(h.toggleBold).toHaveBeenCalledExactlyOnceWith(true);
+	});
+});

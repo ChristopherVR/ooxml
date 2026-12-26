@@ -35,6 +35,8 @@ import type { ComputedRef, InjectionKey, Ref, ShallowRef } from 'vue';
 
 export interface RibbonGalleryHost {
 	editable?: ComputedRef<boolean>;
+	/** Every selected element: a Home tab command reaches all of them. */
+	selection?: ComputedRef<readonly PptxElement[]>;
 	/** The context every descriptor is built from; rebuilt on selection / deck change. */
 	context: ComputedRef<RibbonGalleryContext>;
 	/** Carry out what a tile pick asked for. */
@@ -190,6 +192,7 @@ export function provideRibbonGalleryHost(input: UseRibbonGalleryHostInput): Ribb
 	});
 	const host: RibbonGalleryHost = {
 		editable: computed(input.editable),
+		selection: computed(() => input.selectedElements?.() ?? []),
 		context,
 		dispatch: (result) => dispatchRibbonGalleryResult(result, input),
 		preview: (result) => {

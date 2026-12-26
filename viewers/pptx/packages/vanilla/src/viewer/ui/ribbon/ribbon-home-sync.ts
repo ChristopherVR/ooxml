@@ -21,6 +21,7 @@ export function buildHomeSyncState(
 		layoutPreviews: extra.layoutPreviews,
 		currentLayoutPath: extra.currentLayoutPath,
 		selectedCells: extra.selectedCells,
+		selection: extra.selection,
 		themeFonts: extra.themeFonts,
 		embeddedFontFamilies: extra.embeddedFontFamilies,
 		customFontFamilies: extra.customFontFamilies,

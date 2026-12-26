@@ -6,6 +6,7 @@ import { SHAPE_QUICK_STYLES } from '../shape-quick-styles';
 import { keepFormatChange } from './format-change';
 import type { FormatChange } from './format-change';
 import { formatEditPatch, planFormatFanOut } from './format-fan-out';
+import { shapeFillPatch } from './shape-fill-actions';
 
 const shape = (id: string, over: Record<string, unknown> = {}): PptxElement =>
 	({
@@ -265,5 +266,71 @@ describe('the comparison an undescribed patch falls back to', () => {
 			strokeColor: '#ff0000',
 			strokeWidth: 1,
 		});
+	});
+});
+
+describe('one part of a field that holds an object or a list', () => {
+	const text3d = (value: object | undefined, over: object = {}) => ({
+		textStyle: { ...(value ? { text3d: value } : {}) },
+		...over,
+	});
+	const text3dOf = (patch: Partial<PptxElement> | undefined) =>
+		(patch as { textStyle: { text3d?: object; flatText?: boolean } }).textStyle;
+
+	it('changes the depth of the text and keeps the bevel each element has', () => {
+		const a = shape('a', text3d({ extrusionHeight: 12700, bevelTopType: 'circle' }));
+		const b = shape('b', text3d({ extrusionHeight: 25400, bevelTopType: 'angle' }));
+		const { other } = edit(a, b, {
+			textStyle: { text3d: { extrusionHeight: 50800, bevelTopType: 'circle' } },
+		});
+		expect(text3dOf(other).text3d).toEqual({ extrusionHeight: 50800, bevelTopType: 'angle' });
+	});
+
+	it('switches 3-D off for good on a placeholder, which inherits it', () => {
+		const a = shape('a', text3d({ extrusionHeight: 12700 }));
+		const b = shape('b', text3d({ extrusionHeight: 12700 }, { placeholderType: 'title' }));
+		const { other } = edit(a, b, { textStyle: { text3d: undefined } });
+		expect(text3dOf(other)).toMatchObject({ text3d: undefined, flatText: true });
+	});
+
+	it('changes the bevel of a shape and keeps its depth', () => {
+		const a = shape('a', { shapeStyle: { shape3d: { bevelTopType: 'circle' } } });
+		const b = shape('b', { shapeStyle: { shape3d: { extrusionHeight: 12700 } } });
+		const { other } = edit(a, b, { shapeStyle: { shape3d: { bevelTopType: 'angle' } } });
+		expect(styleIn(other).shape3d).toEqual({ extrusionHeight: 12700, bevelTopType: 'angle' });
+	});
+
+	const gradient = (id: string, ...colors: string[]) =>
+		shape(id, {
+			shapeStyle: {
+				fillMode: 'gradient',
+				fillGradientStops: colors.map((color, index) => ({
+					color,
+					position: (index * 100) / (colors.length - 1),
+					opacity: 1,
+				})),
+			},
+		});
+	const colorsIn = (patch: Partial<PptxElement> | undefined) =>
+		(styleIn(patch).fillGradientStops as { color: string }[]).map((stop) => stop.color);
+
+	it('changes one gradient stop and keeps the others each gradient has', () => {
+		const a = gradient('a', '#ff0000', '#ffffff');
+		const b = gradient('b', '#0000ff', '#00ff00', '#000000');
+		const change = (action: Parameters<typeof shapeFillPatch>[1]) => ({
+			shapeStyle: shapeFillPatch(styleIn(a) as never, action)!,
+		});
+		const recolour = change({ type: 'stopColor', index: 1, hex: '#123456' });
+		expect(colorsIn(edit(a, b, recolour).other)).toEqual(['#0000ff', '#123456', '#000000']);
+		// A shape with another fill gets the whole gradient.
+		expect(colorsIn(edit(a, shape('c'), recolour).other)).toEqual(['#ff0000', '#123456']);
+		expect(colorsIn(edit(a, b, change({ type: 'addStop' })).other)).toHaveLength(4);
+	});
+
+	it('leaves a gradient alone that has no such stop', () => {
+		const a = gradient('a', '#ff0000', '#00ff00', '#ffffff');
+		const b = gradient('b', '#0000ff', '#000000');
+		const shapeStyle = shapeFillPatch(styleIn(a) as never, { type: 'removeStop', index: 2 })!;
+		expect(colorsIn(edit(a, b, { shapeStyle }).other)).toEqual(['#0000ff', '#000000']);
 	});
 });

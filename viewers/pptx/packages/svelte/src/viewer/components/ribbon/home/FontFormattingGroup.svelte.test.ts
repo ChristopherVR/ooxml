@@ -13,7 +13,7 @@ afterEach(() => {
 	cleanup = undefined;
 });
 
-function mountGroup(editable = true) {
+function mountGroup(editable = true, selected = ['t1']) {
 	const editor = new EditorState({ getCurrent: () => 0, getHandler: () => null });
 	editor.editable = editable;
 	editor.setSlides([
@@ -32,10 +32,20 @@ function mountGroup(editable = true) {
 					text: 'Hello',
 					textStyle: { italic: true, fontSize: 18 },
 				},
+				{
+					id: 't2',
+					type: 'text',
+					x: 0,
+					y: 40,
+					width: 100,
+					height: 20,
+					text: 'Other',
+					textStyle: { fontSize: 18 },
+				},
 			] as never,
 		},
 	]);
-	editor.selection.setAll(['t1']);
+	editor.selection.setAll(selected);
 	const target = document.createElement('div');
 	document.body.appendChild(target);
 	const instance = mount(FontFormattingGroup, { target, props: { editor } });
@@ -50,7 +60,7 @@ function mountGroup(editable = true) {
 		const element = editor.slides[0]?.elements[0];
 		return element?.type === 'text' ? element.textStyle : undefined;
 	};
-	return { button, style };
+	return { button, style, editor };
 }
 
 describe('fontFormattingGroup', () => {
@@ -78,5 +88,19 @@ describe('fontFormattingGroup', () => {
 		for (const id of ['bold', 'shadow', 'increaseFontSize', 'clearFormatting']) {
 			expect(readOnly.button(id).disabled).toBeTruthy();
 		}
+	});
+});
+
+describe('a selection that disagrees', () => {
+	it('half presses Italic and switches it on for all', () => {
+		const { button, editor } = mountGroup(true, ['t1', 't2']);
+		expect(button('italic').getAttribute('aria-pressed')).toBe('mixed');
+		button('italic').click();
+		flushSync();
+		const italic = editor.slides[0]!.elements.map(
+			(element) => element.type === 'text' && element.textStyle?.italic,
+		);
+		expect(italic).toEqual([true, true]);
+		expect(button('italic').getAttribute('aria-pressed')).toBe('true');
 	});
 });

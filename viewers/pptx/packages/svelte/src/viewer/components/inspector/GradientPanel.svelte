@@ -9,6 +9,7 @@
 	import type { ShapeFillAction, ShapeFillStopView, ThemeColorPickerCommit } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../../i18n/context';
+	import { getMixedControls } from '../../state/mixed-controls';
 	import ThemeColorSwatchGrid from './ThemeColorSwatchGrid.svelte';
 
 	const {
@@ -24,6 +25,9 @@
 		oncolorcommit: (hex: string) => void;
 	} = $props();
 	const t = useTranslator();
+	const mixed = getMixedControls();
+	/** The number a box holds; `NaN` when empty, which changes nothing. */
+	const numberOf = (value: string): number => (value.trim() === '' ? Number.NaN : Number(value));
 
 	function onColor(index: number, hex: string): void {
 		onaction({ type: 'stopColor', index, hex });
@@ -43,6 +47,7 @@
 					<input
 						type="color"
 						aria-label={t('pptx.gradient.stops')}
+						{...mixed.look(`stop:color:${stop.index}`)}
 						value={stop.color}
 						onchange={(e) => onColor(stop.index, e.currentTarget.value)}
 					/>
@@ -51,12 +56,13 @@
 						min="0"
 						max="100"
 						aria-label={t('pptx.gradient.position')}
-						value={stop.position}
+						{...mixed.look(`stop:position:${stop.index}`, 'number')}
+						value={mixed.is(`stop:position:${stop.index}`) ? '' : stop.position}
 						onchange={(e) =>
 							onaction({
 								type: 'stopPosition',
 								index: stop.index,
-								position: Number(e.currentTarget.value),
+								position: numberOf(e.currentTarget.value),
 							})}
 					/>
 					<input
@@ -64,12 +70,13 @@
 						min="0"
 						max="100"
 						aria-label={t('pptx.strokeEffects.fillOpacity')}
-						value={stop.opacity}
+						{...mixed.look(`stop:opacity:${stop.index}`, 'number')}
+						value={mixed.is(`stop:opacity:${stop.index}`) ? '' : stop.opacity}
 						onchange={(e) =>
 							onaction({
 								type: 'stopOpacity',
 								index: stop.index,
-								opacity: Number(e.currentTarget.value),
+								opacity: numberOf(e.currentTarget.value),
 							})}
 					/>
 					<button
@@ -91,6 +98,7 @@
 						max="100"
 						data-testid="fill-gradient-stop-brightness"
 						aria-label={t('pptx.gradient.brightness')}
+						{...mixed.look(`stop:brightness:${stop.index}`, 'range')}
 						value={stop.brightness}
 						onchange={(e) =>
 							onaction({
@@ -99,12 +107,12 @@
 								brightness: Number(e.currentTarget.value),
 							})}
 					/>
-					<span>{stop.brightness}%</span>
+					<span>{mixed.is(`stop:brightness:${stop.index}`) ? t('pptx.formatPane.mixed') : `${stop.brightness}%`}</span>
 				</label>
 				<ThemeColorSwatchGrid
 					{themeColorMap}
-					selectedRef={stop.colorRef}
-					selectedHex={stop.color}
+					selectedRef={mixed.is(`stop:color:${stop.index}`) ? undefined : stop.colorRef}
+					selectedHex={mixed.is(`stop:color:${stop.index}`) ? undefined : stop.color}
 					onpick={(commit) => onTheme(stop.index, commit)}
 				/>
 			</div>

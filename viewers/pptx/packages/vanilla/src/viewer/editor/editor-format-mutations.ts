@@ -163,10 +163,17 @@ export function patchTextStyle(el: PptxElement, patch: Partial<TextStyle>): Part
 	return wholeTextStylePatch(el, patch);
 }
 
-/** Toggle a boolean character property (bold/italic/underline) element-wide. */
-export function toggleTextProp(el: PptxElement, key: TextToggleKey): Partial<PptxElement> {
+/**
+ * Toggle a boolean character property (bold/italic/underline) element-wide; one the selection is
+ * `mixed` on goes on.
+ */
+export function toggleTextProp(
+	el: PptxElement,
+	key: TextToggleKey,
+	mixed = false,
+): Partial<PptxElement> {
 	const state = readTextFormatState(elementAtLiveSelection(el));
-	return patchTextStyle(el, { [key]: !state[key] });
+	return patchTextStyle(el, { [key]: mixed || !state[key] });
 }
 
 /** Set the font size (pt) element-wide, clamped to sane bounds. */
@@ -237,8 +244,8 @@ const DEFAULT_TEXT_SHADOW: Partial<TextStyle> = {
 };
 
 /** Toggle a default text-drop-shadow element-wide (on when absent, cleared when present). */
-export function toggleTextShadow(el: PptxElement): Partial<PptxElement> {
-	const hasShadow = readTextFormatState(elementAtLiveSelection(el)).hasTextShadow;
+export function toggleTextShadow(el: PptxElement, mixed = false): Partial<PptxElement> {
+	const hasShadow = !mixed && readTextFormatState(elementAtLiveSelection(el)).hasTextShadow;
 	return patchTextStyle(
 		el,
 		hasShadow

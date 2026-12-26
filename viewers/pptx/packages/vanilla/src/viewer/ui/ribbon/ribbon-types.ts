@@ -15,6 +15,7 @@ import type {
 import type {
 	MasterViewTab,
 	PptxAnimationTimelineAnchor,
+	PptxElement,
 	PptxElementAnimation,
 	PptxLayoutPreview,
 	PptxPresentationProperties,
@@ -336,6 +337,8 @@ export interface RibbonSelectionState {
 	currentLayoutPath?: string;
 	/** The selected cells of a selected table; none selected, all of them. */
 	selectedCells?: readonly TableCellRef[] | undefined;
+	/** Every selected element, primary or not. */
+	selection?: readonly PptxElement[] | undefined;
 	/** Theme major/minor latin faces, leading the font dropdown. */
 	themeFonts?: { heading?: string; body?: string };
 	/** Families the deck embeds, offered as their own dropdown group. */

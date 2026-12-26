@@ -160,14 +160,14 @@ export interface RibbonHomeFamilySpec {
 
 export interface RibbonHomeControlState {
 	disabled?: boolean;
-	/** Omit for ordinary commands; a boolean reflects `aria-pressed`. */
-	pressed?: boolean;
+	/** Omit for ordinary commands; reflects `aria-pressed`. `mixed`: the selection disagrees. */
+	pressed?: boolean | 'mixed';
 	/** Reserved for hosts that mirror their own popover; shared popovers set it themselves. */
 	expanded?: boolean;
 	hidden?: boolean;
 	/** Select, number, colour bar and checked menu row. */
 	value?: string | number;
-	/** What a select says beside its label, translated: "Mixed" where its value is empty. */
+	/** What a control says beside its label, translated: "Mixed" where the selection disagrees. */
 	description?: string;
 	/** Menu or select rows that replace the spec's static ones. */
 	items?: readonly RibbonHomeItem[];
@@ -186,6 +186,8 @@ export interface RibbonHomeColourModel {
 	selectedRef?: PptxThemeColorRef;
 	/** Recently used colours, newest first. */
 	recent?: readonly string[];
+	/** The selection has several colours: the bar is crossed out and no swatch is the current one. */
+	mixed?: boolean;
 }
 
 export interface RibbonHomeLayoutModel {
@@ -214,6 +216,8 @@ export interface RibbonHomeIntent {
 	value?: string | number;
 	/** Theme reference of a picked theme swatch. */
 	ref?: PptxThemeColorRef;
+	/** The clicked toggle was half pressed: it switches on (`homeToggleValue`). */
+	mixed?: true;
 }
 
 /** Every key a theme swatch's name is built from (column names and the variant templates). */

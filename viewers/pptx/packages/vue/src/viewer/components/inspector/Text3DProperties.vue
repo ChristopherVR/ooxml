@@ -66,8 +66,10 @@ function toggleExtrusion(checked: boolean): void {
 }
 
 function onDepth(event: Event): void {
-	const v = Number((event.target as HTMLInputElement).value);
-	if (Number.isFinite(v)) {
+	const { value } = event.target as HTMLInputElement;
+	const v = Number(value);
+	// A box that is empty because the selection disagrees changes nothing until a number is typed.
+	if (Number.isFinite(v) && (value !== '' || !mixed.is('extrusionDepth'))) {
 		update3d({ extrusionHeight: text3dPtToEmu(clampText3dPt(v, TEXT_3D_MAX_EXTRUSION_PT)) });
 	}
 }
@@ -113,7 +115,8 @@ const COLOR_CLS = 'h-8 bg-muted border border-border rounded px-1';
 						:class="INPUT_CLS"
 						:aria-label="t('pptx.text3d.extrusionDepth')"
 						:disabled="props.disabled"
-						:value="text3dEmuToPt(t3d?.extrusionHeight)"
+						v-bind="mixed.look('extrusionDepth', 'number')"
+						:value="mixed.is('extrusionDepth') ? '' : text3dEmuToPt(t3d?.extrusionHeight)"
 						@input="onDepth"
 					/>
 				</label>
@@ -136,6 +139,7 @@ const COLOR_CLS = 'h-8 bg-muted border border-border rounded px-1';
 		<template v-if="hasExtrusion">
 			<Text3DBevelSection
 				:label="t('pptx.text3d.bevelTop')"
+				edge="bevelTop"
 				:bevel-type="t3d?.bevelTopType"
 				:bevel-width="t3d?.bevelTopWidth"
 				:bevel-height="t3d?.bevelTopHeight"
@@ -146,6 +150,7 @@ const COLOR_CLS = 'h-8 bg-muted border border-border rounded px-1';
 			/>
 			<Text3DBevelSection
 				:label="t('pptx.text3d.bevelBottom')"
+				edge="bevelBottom"
 				:bevel-type="t3d?.bevelBottomType"
 				:bevel-width="t3d?.bevelBottomWidth"
 				:bevel-height="t3d?.bevelBottomHeight"
@@ -160,6 +165,7 @@ const COLOR_CLS = 'h-8 bg-muted border border-border rounded px-1';
 				<pptx-ui-select
 					:aria-label="t('pptx.text3d.material')"
 					:class="INPUT_CLS"
+					v-bind="mixed.look('textMaterial', 'select')"
 					:value="t3d?.presetMaterial ?? ''"
 					:disabled="props.disabled"
 					@change="onMaterial"

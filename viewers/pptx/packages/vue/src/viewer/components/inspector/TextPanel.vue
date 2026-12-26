@@ -122,7 +122,11 @@ function onFontFamily(event: Event): void {
 }
 
 function onFontSize(event: Event): void {
-	const raw = Number.parseFloat((event.target as HTMLInputElement).value);
+	const { value } = event.target as HTMLInputElement;
+	if (value === '' && mixed.is('textSize')) {
+		return;
+	}
+	const raw = Number.parseFloat(value);
 	const points = Number.isFinite(raw) ? Math.max(1, raw) : 1;
 	patchTextStyle({ fontSize: textFontSizePtToPx(points) });
 }
@@ -146,11 +150,12 @@ function onColorThemePick(commit: ThemeColorPickerCommit): void {
 }
 
 function toggle(key: 'bold' | 'italic' | 'underline' | 'strikethrough'): void {
-	patchTextStyle({ [key]: !characterStyle.value?.[key] });
+	// One the selection disagrees on is half pressed: a click switches it on for all of it.
+	patchTextStyle({ [key]: mixed.is(key) || !characterStyle.value?.[key] });
 }
 
 function isActive(key: 'bold' | 'italic' | 'underline' | 'strikethrough'): boolean {
-	return Boolean(characterStyle.value?.[key]);
+	return !mixed.is(key) && Boolean(characterStyle.value?.[key]);
 }
 
 function setAlign(value: AlignValue): void {
@@ -184,6 +189,7 @@ function onWarpSelect(style: Pick<TextStyle, 'textWarpPreset'>): void {
 					<pptx-ui-select
 						:aria-label="t('pptx.textPanel.font')"
 						class="pptx-vue-text-input w-full bg-muted border border-border rounded px-2 py-1 max-md:min-h-[44px]"
+						v-bind="mixed.look('textFont', 'select')"
 						:value="fontFamily"
 						@change="onFontFamily"
 					>
@@ -207,7 +213,8 @@ function onWarpSelect(style: Pick<TextStyle, 'textWarpPreset'>): void {
 							class="pptx-vue-text-input w-full bg-muted border border-border rounded px-2 py-1 max-md:min-h-[44px]"
 							min="1"
 							step="any"
-							:value="fontSize"
+							v-bind="mixed.look('textSize', 'number')"
+							:value="mixed.is('textSize') ? '' : fontSize"
 							@input="onFontSize"
 						/>
 					</label>
@@ -245,13 +252,15 @@ function onWarpSelect(style: Pick<TextStyle, 'textWarpPreset'>): void {
 							:key="tg.key"
 							type="button"
 							class="pptx-vue-text-toggle min-w-8 rounded border border-border px-2 py-1 transition-colors max-md:min-h-[44px] max-md:min-w-[44px]"
-							:class="
+							:class="[
 								isActive(tg.key)
 									? 'pptx-vue-text-toggle-active bg-primary text-white font-semibold'
-									: 'bg-muted hover:bg-accent'
-							"
-							:aria-pressed="isActive(tg.key)"
-							:title="t(tg.titleKey)"
+									: 'bg-muted hover:bg-accent',
+								mixed.is(tg.key) && 'outline-dashed outline-1 -outline-offset-2',
+							]"
+							:aria-label="t(tg.titleKey)"
+							:aria-pressed="mixed.is(tg.key) ? 'mixed' : isActive(tg.key)"
+							v-bind="{ title: t(tg.titleKey), ...mixed.look(tg.key, 'select') }"
 							@click="toggle(tg.key)"
 						>
 							{{ tg.label }}

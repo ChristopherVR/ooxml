@@ -7,8 +7,11 @@ import { getFormatSelection } from './live-paragraphs';
 export interface MixedControls {
 	/** Whether the elements the Format pane formats disagree on what `control` shows. */
 	is: (control: MixedControl) => boolean;
-	/** The attributes that show it on a colour box or slider. */
-	look: (control: MixedControl, kind?: 'range' | 'color') => MixedControlAttributes;
+	/** The attributes that show it on a control; the value of a number box is then `''`. */
+	look: (
+		control: MixedControl,
+		kind?: Parameters<typeof mixedControlAttributes>[1],
+	) => MixedControlAttributes;
 }
 
 /** The mixed state of the controls a Format pane section draws itself. Call at component init. */

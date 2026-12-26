@@ -1,10 +1,11 @@
-import type { ChangeCaseMode, TableCellRef } from 'ooxml-ui/pptx';
+import type { ChangeCaseMode, RibbonHomeViewState, TableCellRef } from 'ooxml-ui/pptx';
 import {
 	createLiveFont,
 	fontHomeControls,
 	fontPickerHomeControls,
 	registerPptxWebControls,
 	resolveDefaultFontFamily,
+	withMixedHomeState,
 } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxThemeColorRef } from 'pptx-viewer-core';
 
@@ -15,11 +16,12 @@ import { tagRibbonGroup } from '../ribbon-tagging';
 import { createSharedHomeStrip } from './shared-strip';
 
 export interface FontGroupHandlers {
-	toggleBold(): void;
-	toggleItalic(): void;
-	toggleUnderline(): void;
-	toggleStrikethrough(): void;
-	toggleTextShadow(): void;
+	/** `mixed`: only some selected elements have the format, so it goes on. */
+	toggleBold(mixed?: boolean): void;
+	toggleItalic(mixed?: boolean): void;
+	toggleUnderline(mixed?: boolean): void;
+	toggleStrikethrough(mixed?: boolean): void;
+	toggleTextShadow(mixed?: boolean): void;
 	setFontFamily(family: string): void;
 	setFontSize(size: number): void;
 	changeFontSize(delta: number): void;
@@ -37,6 +39,8 @@ export interface FontGroupState {
 	text: TextFormatState;
 	/** The selected element, whose font the family and size fields show. */
 	element?: PptxElement | undefined;
+	/** Every selected element, whose disagreements the controls show. */
+	selection?: readonly PptxElement[] | undefined;
 	/** Its selected cells, for a table. */
 	selectedCells?: readonly TableCellRef[] | undefined;
 	/** Theme major/minor latin faces, leading the font dropdown. */
@@ -58,7 +62,11 @@ export interface FontGroup {
 
 const FONT_STEP = 2;
 
-type FontAction = (value: string | number | undefined, ref?: PptxThemeColorRef) => void;
+type FontAction = (
+	value: string | number | undefined,
+	ref?: PptxThemeColorRef,
+	mixed?: boolean,
+) => void;
 
 const EMPTY_TEXT: TextFormatState = {
 	bold: false,
@@ -108,11 +116,11 @@ export function createFontGroup(
 			: handlers.setFontSize(Number(value)),
 	);
 	const actions: Record<string, FontAction> = {
-		'home.font.bold': () => handlers.toggleBold(),
-		'home.font.italic': () => handlers.toggleItalic(),
-		'home.font.underline': () => handlers.toggleUnderline(),
-		'home.font.strikethrough': () => handlers.toggleStrikethrough(),
-		'home.font.shadow': () => handlers.toggleTextShadow(),
+		'home.font.bold': (_value, _ref, mixed) => handlers.toggleBold(mixed),
+		'home.font.italic': (_value, _ref, mixed) => handlers.toggleItalic(mixed),
+		'home.font.underline': (_value, _ref, mixed) => handlers.toggleUnderline(mixed),
+		'home.font.strikethrough': (_value, _ref, mixed) => handlers.toggleStrikethrough(mixed),
+		'home.font.shadow': (_value, _ref, mixed) => handlers.toggleTextShadow(mixed),
 		'home.font.increaseFontSize': () => handlers.changeFontSize(FONT_STEP),
 		'home.font.decreaseFontSize': () => handlers.changeFontSize(-FONT_STEP),
 		'home.font.clearFormatting': () => handlers.clearFormatting(),
@@ -121,14 +129,23 @@ export function createFontGroup(
 		'home.font.fontColor': (value, ref) => handlers.setTextColor(String(value), ref),
 		'home.font.highlightColor': (value) => handlers.setHighlightColor(String(value)),
 	};
-	const strip = createSharedHomeStrip(doc, t, 'font', ({ id, value, ref }) =>
-		actions[id]?.(value, ref),
+	const strip = createSharedHomeStrip(doc, t, 'font', ({ id, value, ref, mixed }) =>
+		actions[id]?.(value, ref, mixed),
 	);
 	// One group, two rows: family, size and the size steps above the character formatting.
 	row.append(picker.el, strip.el);
 	el.append(formatting);
 
 	let last: FontGroupState = { canFormat: false, editable: false, text: EMPTY_TEXT };
+	const showMixed = (controls: RibbonHomeViewState['controls']) => {
+		const { element, selection = [], selectedCells, themeFonts } = last;
+		return withMixedHomeState(controls, {
+			selection,
+			label: t('pptx.formatPane.mixed'),
+			themeFonts,
+			table: element?.type === 'table' ? { id: element.id, cells: selectedCells } : undefined,
+		});
+	};
 	const live = createLiveFont();
 	let stopLive: (() => void) | undefined;
 	const renderPicker = (): void => {
@@ -138,19 +155,21 @@ export function createFontGroup(
 		// The font of the text a pick changes; a field is empty where that text has several.
 		const font = live.read({ element: last.element, themeFonts, cells: last.selectedCells });
 		picker.set(
-			fontPickerHomeControls(
-				{
-					enabled: last.editable && last.canFormat,
-					fontFamily:
-						font.fontFamily ??
-						text.fontFamily ??
-						resolveDefaultFontFamily(text.placeholderType, themeFonts),
-					fontSize: font.fontSize ?? text.fontSize,
-					themeFonts,
-					embeddedFonts: last.embeddedFontFamilies,
-					customFonts: last.customFontFamilies,
-				},
-				t,
+			showMixed(
+				fontPickerHomeControls(
+					{
+						enabled: last.editable && last.canFormat,
+						fontFamily:
+							font.fontFamily ??
+							text.fontFamily ??
+							resolveDefaultFontFamily(text.placeholderType, themeFonts),
+						fontSize: font.fontSize ?? text.fontSize,
+						themeFonts,
+						embeddedFonts: last.embeddedFontFamilies,
+						customFonts: last.customFontFamilies,
+					},
+					t,
+				),
 			),
 		);
 	};
@@ -161,22 +180,24 @@ export function createFontGroup(
 		const { canFormat, editable, text, recentColors, themeColorMap } = state;
 		const enabled = editable && canFormat;
 		strip.set(
-			fontHomeControls({
-				enabled,
-				bold: Boolean(text.bold),
-				italic: Boolean(text.italic),
-				underline: Boolean(text.underline),
-				strikethrough: Boolean(text.strikethrough),
-				shadow: Boolean(text.hasTextShadow),
-				characterSpacing: text.characterSpacing,
-				fontColor: {
-					value: text.color ?? '#000000',
-					ref: text.colorRef,
-					themeColors: themeColorMap,
-					recent: recentColors,
-				},
-				highlight: { value: text.highlightColor ?? '#ffff00', recent: recentColors },
-			}),
+			showMixed(
+				fontHomeControls({
+					enabled,
+					bold: Boolean(text.bold),
+					italic: Boolean(text.italic),
+					underline: Boolean(text.underline),
+					strikethrough: Boolean(text.strikethrough),
+					shadow: Boolean(text.hasTextShadow),
+					characterSpacing: text.characterSpacing,
+					fontColor: {
+						value: text.color ?? '#000000',
+						ref: text.colorRef,
+						themeColors: themeColorMap,
+						recent: recentColors,
+					},
+					highlight: { value: text.highlightColor ?? '#ffff00', recent: recentColors },
+				}),
+			),
 		);
 	};
 	update(last);

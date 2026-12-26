@@ -152,7 +152,14 @@ export function ShapeTextPanels({
 								min={6}
 								max={200}
 								step='any'
-								value={ts?.fontSize !== undefined ? textFontSizePxToPt(ts.fontSize) : 18}
+								{...mixed.look('textSize', 'number')}
+								value={
+									mixed.is('textSize')
+										? ''
+										: ts?.fontSize !== undefined
+											? textFontSizePxToPt(ts.fontSize)
+											: 18
+								}
 								onChange={(e) =>
 									onUpdateTextStyle({ fontSize: textFontSizePtToPx(Number(e.target.value)) })
 								}
@@ -187,31 +194,26 @@ export function ShapeTextPanels({
 						<div className='flex gap-1 col-span-2'>
 							<TextFormatToggle
 								label='B'
+								control='bold'
 								active={Boolean(ts?.bold)}
 								disabled={!canEdit}
-								onClick={() => onUpdateTextStyle({ bold: !ts?.bold })}
+								onChange={(bold) => onUpdateTextStyle({ bold })}
 							/>
 							<TextFormatToggle
 								label='I'
+								control='italic'
 								active={Boolean(ts?.italic)}
 								disabled={!canEdit}
 								italic
-								onClick={() =>
-									onUpdateTextStyle({
-										italic: !ts?.italic,
-									})
-								}
+								onChange={(value) => onUpdateTextStyle({ italic: value })}
 							/>
 							<TextFormatToggle
 								label='U'
+								control='underline'
 								active={Boolean(ts?.underline)}
 								disabled={!canEdit}
 								underline
-								onClick={() =>
-									onUpdateTextStyle({
-										underline: !ts?.underline,
-									})
-								}
+								onChange={(value) => onUpdateTextStyle({ underline: value })}
 							/>
 						</div>
 					</div>
@@ -252,32 +254,40 @@ export function ShapeTextPanels({
 
 interface TextFormatToggleProps {
 	label: string;
+	/** The format; one the selection disagrees on is half pressed, and a click switches it on. */
+	control: 'bold' | 'italic' | 'underline';
 	active: boolean;
 	disabled: boolean;
 	italic?: boolean;
 	underline?: boolean;
-	onClick: () => void;
+	onChange: (on: boolean) => void;
 }
 
 function TextFormatToggle({
 	label,
+	control,
 	active,
 	disabled,
 	italic,
 	underline,
-	onClick,
+	onChange,
 }: TextFormatToggleProps): React.ReactElement {
+	const mixed = useMixedControls();
+	const half = mixed.is(control);
 	return (
 		<button
 			type='button'
+			{...mixed.look(control, 'select')}
+			aria-pressed={half ? 'mixed' : active}
 			disabled={disabled}
 			className={cn(
 				'px-2 py-1 rounded text-[11px] transition-colors max-md:min-w-[44px]! max-md:min-h-[44px]!',
 				italic && 'italic',
 				underline && 'underline',
-				active ? 'bg-primary text-white' : 'bg-muted hover:bg-accent',
+				active && !half ? 'bg-primary text-white' : 'bg-muted hover:bg-accent',
+				half && 'outline-dashed outline-1 -outline-offset-2',
 			)}
-			onClick={onClick}
+			onClick={() => onChange(half || !active)}
 		>
 			{label}
 		</button>

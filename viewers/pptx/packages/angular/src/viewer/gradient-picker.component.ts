@@ -34,11 +34,12 @@ import {
 	shapeFillPatch,
 	formatEditPatch,
 } from 'ooxml-ui/pptx';
-import type { ShapeFillAction, ThemeColorPickerCommit } from 'ooxml-ui/pptx';
+import type { MixedControl, ShapeFillAction, ThemeColorPickerCommit } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
 import { hasShapeProperties } from 'pptx-viewer-core';
 
 import { LoadContentService } from './load-content.service';
+import { injectMixedControls, MixedControlDirective } from './mixed-control.directive';
 import { RecentColorsService } from './recent-colors.service';
 import { ThemeColorSwatchGridComponent } from './theme-color-swatch-grid.component';
 
@@ -46,7 +47,7 @@ import { ThemeColorSwatchGridComponent } from './theme-color-swatch-grid.compone
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],
 	selector: 'pptx-gradient-picker',
 	standalone: true,
-	imports: [TranslatePipe, ThemeColorSwatchGridComponent],
+	imports: [TranslatePipe, MixedControlDirective, ThemeColorSwatchGridComponent],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	template: `
 		<div class="pptx-ng-grad">
@@ -61,6 +62,7 @@ import { ThemeColorSwatchGridComponent } from './theme-color-swatch-grid.compone
 							class="pptx-ng-grad__color"
 							type="color"
 							[attr.aria-label]="'pptx.gradient.stops' | translate"
+							[pptxMixed]="control('color', stop.index)"
 							[value]="stop.color"
 							(change)="onStopColor($event, stop.index)"
 						/>
@@ -72,7 +74,8 @@ import { ThemeColorSwatchGridComponent } from './theme-color-swatch-grid.compone
 							max="100"
 							step="1"
 							[attr.aria-label]="'pptx.gradient.position' | translate"
-							[value]="stop.position"
+							[pptxMixed]="control('position', stop.index)"
+							[value]="mixed(control('position', stop.index)) ? '' : stop.position"
 							(change)="onPosition($event, stop.index)"
 						/>
 						<input
@@ -83,7 +86,8 @@ import { ThemeColorSwatchGridComponent } from './theme-color-swatch-grid.compone
 							max="100"
 							step="1"
 							[attr.aria-label]="'pptx.strokeEffects.fillOpacity' | translate"
-							[value]="stop.opacity"
+							[pptxMixed]="control('opacity', stop.index)"
+							[value]="mixed(control('opacity', stop.index)) ? '' : stop.opacity"
 							(change)="onOpacity($event, stop.index)"
 						/>
 						<button
@@ -110,14 +114,19 @@ import { ThemeColorSwatchGridComponent } from './theme-color-swatch-grid.compone
 							step="1"
 							data-testid="fill-gradient-stop-brightness"
 							[attr.aria-label]="'pptx.gradient.brightness' | translate"
+							[pptxMixed]="control('brightness', stop.index)"
 							[value]="stop.brightness"
 							(change)="onBrightness($event, stop.index)"
 						/>
-						<span class="pptx-ng-grad__brightness-value">{{ stop.brightness }}%</span>
+						<span class="pptx-ng-grad__brightness-value">{{
+							mixed(control('brightness', stop.index))
+								? ('pptx.formatPane.mixed' | translate)
+								: stop.brightness + '%'
+						}}</span>
 					</label>
 					<pptx-theme-color-swatch-grid
-						[selectedRef]="stop.colorRef"
-						[selectedHex]="stop.color"
+						[selectedRef]="mixed(control('color', stop.index)) ? undefined : stop.colorRef"
+						[selectedHex]="mixed(control('color', stop.index)) ? undefined : stop.color"
 						(pick)="onStopThemePick($event, stop.index)"
 					/>
 				</div>
@@ -253,6 +262,15 @@ export class GradientPickerComponent {
 	 * EditorStateService.updateElement(slideIndex, element().id, patch).
 	 */
 	readonly patch = output<Partial<PptxElement>>();
+
+	protected readonly mixed = injectMixedControls();
+	/** The control of one stop, as {@link MixedControlDirective} and `mixed` name it. */
+	protected control(
+		field: 'color' | 'position' | 'opacity' | 'brightness',
+		index: number,
+	): MixedControl {
+		return `stop:${field}:${index}`;
+	}
 
 	/** Optional: absent in a standalone unit test with no viewer-level DI tree. */
 	private readonly recentColors = inject(RecentColorsService, { optional: true });

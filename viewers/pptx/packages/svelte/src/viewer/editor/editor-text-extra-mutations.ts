@@ -25,10 +25,10 @@ function textStyleBase(el: PptxElement): TextStyle {
 	return hasTextProperties(el) ? (el.textStyle ?? {}) : {};
 }
 
-/** Toggle the strikethrough flag. */
-export function toggleStrikethroughPatch(el: PptxElement): Partial<PptxElement> {
+/** Toggle the strikethrough flag; where the selection is `mixed` on it, it goes on. */
+export function toggleStrikethroughPatch(el: PptxElement, mixed = false): Partial<PptxElement> {
 	const { strikethrough } = textStyleFlagsOf(elementAtLiveSelection(el));
-	return wholeTextStylePatch(el, { strikethrough: strikethrough !== 'on' });
+	return wholeTextStylePatch(el, { strikethrough: mixed || strikethrough !== 'on' });
 }
 
 /**

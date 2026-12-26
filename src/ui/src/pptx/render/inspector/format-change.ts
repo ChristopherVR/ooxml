@@ -20,7 +20,9 @@ export type TextRewrite = (element: PptxElement) => Partial<PptxElement>;
 /** The intended change of a formatting edit. */
 export interface FormatChange {
 	/** Shape-style fields as the control set them (a key present with `undefined` clears it). */
-	readonly shapeStyle?: Partial<ShapeStyle>;
+	readonly shapeStyle?: Partial<ShapeStyle> | undefined;
+	/** A shape bevel to give to each element, which keeps the rest of its 3-D format. */
+	readonly bevel?: Partial<NonNullable<ShapeStyle['shape3d']>>;
 	/** An outline colour pick, evaluated per element (a shape with no line gets one). */
 	readonly stroke?: { readonly color: string; readonly ref?: PptxThemeColorRef | undefined };
 	/** Text-style fields: run properties reach every run, body properties the body. */

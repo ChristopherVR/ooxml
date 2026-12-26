@@ -59,6 +59,7 @@ button.b[data-size=large] svg.chev { width:9px; height:9px; margin-top:-1px; }
 button.b:hover:not(:disabled) { background:var(--pptx-accent,#33334d); }
 button.b:active:not(:disabled) { background:color-mix(in srgb,var(--pptx-accent,#33334d) 70%,var(--pptx-primary,#6366f1)); }
 button.b[aria-pressed=true] { background:color-mix(in srgb,var(--pptx-primary,#6366f1) 22%,transparent); box-shadow:inset 0 0 0 1px var(--pptx-primary,#6366f1); }
+button.b[aria-pressed=mixed] { outline:1px dashed var(--pptx-primary,#6366f1); outline-offset:-2px; }
 button.b:disabled { opacity:.4; cursor:default; }
 button.b:focus-visible { outline:2px solid var(--pptx-ring,#818cf8); outline-offset:-2px; }
 /* Row placement for the shared buttons that sit among native controls (see home-rows-css). */
@@ -95,6 +96,7 @@ input.num:focus-visible { outline:2px solid var(--pptx-ring,#818cf8); outline-of
 .popup.grid .heading { grid-column:1 / -1; padding:6px 2px 2px; }
 .popup.grid button.item.cell { width:30px; min-width:0; height:30px; padding:0; justify-content:center; border-radius:4px; }
 .popup.grid button.item.cell svg { width:20px; height:20px; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+.bar[data-mixed] { background-image:repeating-linear-gradient(90deg,GrayText 0 2px,transparent 2px 4px) !important; }
 .popup .heading { padding:6px 12px 2px; font-size:10px; font-weight:600; color:var(--pptx-muted-foreground,#94a3b8); }
 .popup[role=dialog] .heading { padding:4px 0 2px; }
 .popup hr { margin:4px 0; border:0; height:1px; background:var(--pptx-border,#475569); }
@@ -141,6 +143,7 @@ button.b[hidden] { display:none !important; }
 	.popup button.tile[aria-current=true], .popup button.sw[aria-pressed=true] { outline:2px solid Highlight; }
 	.cluster { border:1px solid ButtonText; }
 	button.b[aria-pressed=true] { outline:2px solid Highlight; outline-offset:-2px; }
+	button.b[aria-pressed=mixed] { outline:2px dashed Highlight; outline-offset:-2px; }
 	button.b:disabled { color:GrayText; }
 }
 `;

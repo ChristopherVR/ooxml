@@ -17,6 +17,8 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { useLiveFont } from '../../composables/useLiveFont';
+import { useMixedHome } from '../../composables/useMixedHome';
+import { homeTableOf } from './home-table';
 import type { TableCellEditorState } from './ribbon-types';
 
 interface Props {
@@ -80,30 +82,31 @@ const canFormat = computed(
 		),
 );
 /** The font of the text a pick changes; a field is empty where that text has several. */
-const liveFont = useLiveFont(() => {
-	const table = props.tableEditorState;
-	return {
-		element: props.selectedElement,
-		themeFonts: props.themeFonts,
-		cells: table
-			? (table.selectedCells ?? [{ row: table.rowIndex, col: table.columnIndex }])
-			: undefined,
-	};
-});
+const liveFont = useLiveFont(() => ({
+	element: props.selectedElement,
+	themeFonts: props.themeFonts,
+	cells: homeTableOf(props.selectedElement, props.tableEditorState)?.cells,
+}));
+const showMixed = useMixedHome(() => ({
+	table: homeTableOf(props.selectedElement, props.tableEditorState),
+	themeFonts: props.themeFonts,
+}));
 const fontFamily = computed(() => liveFont.value.fontFamily ?? fontInfo.value.fontFamily);
 const fontSize = computed(() => String(liveFont.value.fontSize ?? fontInfo.value.fontSize));
 
 const fontState = computed(() => ({
-	controls: fontPickerHomeControls(
-		{
-			enabled: canFormat.value,
-			fontFamily: fontFamily.value,
-			fontSize: fontSize.value,
-			themeFonts: props.themeFonts,
-			embeddedFonts: props.embeddedFontFamilies,
-			customFonts: props.customFontFamilies,
-		},
-		t,
+	controls: showMixed(
+		fontPickerHomeControls(
+			{
+				enabled: canFormat.value,
+				fontFamily: fontFamily.value,
+				fontSize: fontSize.value,
+				themeFonts: props.themeFonts,
+				embeddedFonts: props.embeddedFontFamilies,
+				customFonts: props.customFontFamilies,
+			},
+			t,
+		),
 	),
 	// The locale is read so a language switch re-translates the shared labels.
 	locale: locale.value,

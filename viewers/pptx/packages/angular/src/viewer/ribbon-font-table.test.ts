@@ -34,6 +34,13 @@ describe('ribbon Font group on a table', () => {
 		expect(cells[1]!.style?.bold).toBe(false);
 	});
 
+	it('switches bold on for all where the selection is mixed on it', () => {
+		const patch = tableFontRequestPatch(table, null, 'home.font.bold', undefined, true);
+		const cells = (patch as Partial<TablePptxElement>).tableData!.rows[0]!.cells;
+		expect(cells[0]!.textRuns).toEqual([{ text: 'a', bold: true }]);
+		expect(cells[1]!.style?.bold).toBe(true);
+	});
+
 	it('sets the size on the whole table with no cell selected, in points', () => {
 		const patch = tableFontRequestPatch(table, null, 'home.font.fontSize', 20);
 		const cells = (patch as Partial<TablePptxElement>).tableData!.rows[0]!.cells;

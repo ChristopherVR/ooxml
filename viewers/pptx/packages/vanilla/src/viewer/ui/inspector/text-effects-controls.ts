@@ -46,9 +46,12 @@ export function createTextEffectsControls(
 		const input = doc.createElement('input');
 		input.type = 'number';
 		input.min = String(min);
-		input.addEventListener('change', () =>
-			(body ? applyBody : apply)({ [key]: Number(input.value) }),
-		);
+		input.addEventListener('change', () => {
+			// A box that is empty because the selection disagrees changes nothing.
+			if (input.value || input.dataset.mixed === undefined) {
+				(body ? applyBody : apply)({ [key]: Number(input.value) });
+			}
+		});
 		field(label, input);
 		return input;
 	};
@@ -114,14 +117,17 @@ export function createTextEffectsControls(
 			columns.value = String(style.columnCount ?? 1);
 			columnSpacing.value = String(style.columnSpacing ?? 0);
 			outlineColor.value = style.textOutlineColor ?? '#000000';
-			outlineWidth.value = String(style.textOutlineWidth ?? 0);
 			const selection = next.selection ?? [];
+			outlineWidth.value = isControlMixed(selection, 'textOutlineWidth')
+				? ''
+				: String(style.textOutlineWidth ?? 0);
 			effects.update(selectionTarget(next.textStyle, selection, textStyleTarget), !next.canText);
 			strike.indeterminate = isControlMixed(selection, 'strikethrough');
 			strike.checked = Boolean(style.strikethrough) && !strike.indeterminate;
 			const mixedLabel = t('pptx.formatPane.mixed');
 			for (const [input, control] of [
 				[outlineColor, 'textOutlineColor'],
+				[outlineWidth, 'textOutlineWidth'],
 				[highlight, 'highlightColor'],
 			] as const) {
 				showMixedControl(input, isControlMixed(selection, control), mixedLabel);

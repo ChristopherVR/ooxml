@@ -35,6 +35,7 @@ import { RecentColorsService } from './recent-colors.service';
 import { fontHomeAction } from './ribbon-font-home';
 import { tableFontCells, tableFontRequestPatch, tableFontStyle } from './ribbon-font-table';
 import { homeLanguage, homeTranslator } from './ribbon-home-lang';
+import { injectMixedHome } from './ribbon-home-mixed';
 /**
  * ribbon-font-controls.component.ts: the ribbon's reusable Font control group,
  * shared by the Home and Text tabs. A thin adapter: the family/size fields are
@@ -95,6 +96,7 @@ export class RibbonFontControlsComponent {
 	private readonly recentColors = inject(RecentColorsService, { optional: true });
 	private readonly tableSelection = inject(TableSelectionService, { optional: true });
 	private readonly language = homeLanguage(this.translation);
+	private readonly showMixed = injectMixedHome(() => this.slideIndex());
 
 	/**
 	 * Theme major/minor latin faces. Read from DI rather than taken as inputs
@@ -153,57 +155,65 @@ export class RibbonFontControlsComponent {
 		const style = this.curStyle();
 		const translate = homeTranslator(this.translation, this.language, ['font']);
 		return {
-			controls: fontHomeControls({
-				enabled: this.enabled(),
-				bold: Boolean(style?.bold),
-				italic: Boolean(style?.italic),
-				underline: Boolean(style?.underline),
-				strikethrough: Boolean(style?.strikethrough),
-				shadow: Boolean(style?.textShadowColor),
-				characterSpacing: this.curCharSpacing(),
-				fontColor: {
-					value: this.curColor(),
-					ref: this.curColorRef(),
-					themeColors: this.loader?.themeColorMap(),
-					recent: this.recentColors?.recent(),
-				},
-				highlight: { value: this.curHighlight(), recent: this.recentColors?.recent() },
-			}),
+			controls: this.showMixed(
+				fontHomeControls({
+					enabled: this.enabled(),
+					bold: Boolean(style?.bold),
+					italic: Boolean(style?.italic),
+					underline: Boolean(style?.underline),
+					strikethrough: Boolean(style?.strikethrough),
+					shadow: Boolean(style?.textShadowColor),
+					characterSpacing: this.curCharSpacing(),
+					fontColor: {
+						value: this.curColor(),
+						ref: this.curColorRef(),
+						themeColors: this.loader?.themeColorMap(),
+						recent: this.recentColors?.recent(),
+					},
+					highlight: { value: this.curHighlight(), recent: this.recentColors?.recent() },
+				}),
+				{ table: this.table() },
+			),
 			translate,
 		};
 	}
 
 	/** The font of the text a pick changes; a field is empty where that text has several. */
-	private readonly liveFont = injectLiveFont(() => {
+	private readonly liveFont = injectLiveFont(() => ({
+		element: this.selectedElement(),
+		themeFonts: this.themeFonts(),
+		cells: this.table()?.cells,
+	}));
+
+	/** The selected table and its selected cells. */
+	private table() {
 		const element = this.selectedElement();
-		return {
-			element,
-			themeFonts: this.themeFonts(),
-			cells:
-				element?.type === 'table'
-					? tableFontCells(element, this.tableSelection?.selection())
-					: undefined,
-		};
-	});
+		return element?.type === 'table'
+			? { id: element.id, cells: tableFontCells(element, this.tableSelection?.selection()) }
+			: undefined;
+	}
 
 	/** Font family and size fields. */
 	protected pickerView() {
 		const translate = homeTranslator(this.translation, this.language, ['font-picker']);
 		return {
-			controls: fontPickerHomeControls(
-				{
-					enabled: this.enabled(),
-					fontFamily: this.liveFont().fontFamily ?? this.curFontFamily(),
-					fontSize: this.liveFont().fontSize ?? this.curFontSize(),
-					themeFonts: this.themeFonts(),
-					embeddedFonts: (this.loader?.embeddedFonts() ?? []).map((font) => font.name),
-					// The host's fonts (the `fonts` input) first, then those added in Options.
-					customFonts: mergeHostFontFamilies(
-						this.fontsService?.hostFontFamilies(),
-						this.customFonts?.registeredFamilies(),
-					),
-				},
-				translate,
+			controls: this.showMixed(
+				fontPickerHomeControls(
+					{
+						enabled: this.enabled(),
+						fontFamily: this.liveFont().fontFamily ?? this.curFontFamily(),
+						fontSize: this.liveFont().fontSize ?? this.curFontSize(),
+						themeFonts: this.themeFonts(),
+						embeddedFonts: (this.loader?.embeddedFonts() ?? []).map((font) => font.name),
+						// The host's fonts (the `fonts` input) first, then those added in Options.
+						customFonts: mergeHostFontFamilies(
+							this.fontsService?.hostFontFamilies(),
+							this.customFonts?.registeredFamilies(),
+						),
+					},
+					translate,
+				),
+				{ table: this.table(), themeFonts: this.themeFonts() },
 			),
 			translate,
 		};
@@ -214,9 +224,15 @@ export class RibbonFontControlsComponent {
 	}
 
 	/** A selected table formats every run of its selected cells (shared op). */
-	private tableRequest(id: string, value: unknown): boolean {
+	private tableRequest(id: string, value: unknown, mixed?: boolean): boolean {
 		const element = this.selectedElement();
-		const patch = tableFontRequestPatch(element, this.tableSelection?.selection(), id, value);
+		const patch = tableFontRequestPatch(
+			element,
+			this.tableSelection?.selection(),
+			id,
+			value,
+			mixed,
+		);
 		if (!element || !patch) {
 			return false;
 		}
@@ -237,8 +253,8 @@ export class RibbonFontControlsComponent {
 	}
 
 	protected fontRequest(event: Event): void {
-		const { id, value, ref } = (event as RibbonHomeRequestEvent).detail;
-		if (this.tableRequest(id, value)) {
+		const { id, value, ref, mixed } = (event as RibbonHomeRequestEvent).detail;
+		if (this.tableRequest(id, value, mixed)) {
 			if (id === 'home.font.fontColor' || id === 'home.font.highlightColor') {
 				this.recentColors?.push(String(value));
 			}
@@ -246,9 +262,9 @@ export class RibbonFontControlsComponent {
 		}
 		const action = fontHomeAction(id);
 		if (action?.kind === 'toggle') {
-			this.toggleStyle(action.flag);
+			this.toggleStyle(action.flag, mixed);
 		} else if (action?.kind === 'shadow') {
-			this.toggleShadow();
+			this.toggleShadow(mixed);
 		} else if (action?.kind === 'step') {
 			this.stepFontSize(action.direction);
 		} else if (action?.kind === 'clear') {
@@ -266,8 +282,9 @@ export class RibbonFontControlsComponent {
 		}
 	}
 
-	protected toggleShadow(): void {
-		const has = Boolean(this.selectedStyle()?.textShadowColor);
+	/** `mixed`: some selected elements have it already, and the others get it too. */
+	protected toggleShadow(mixed = false): void {
+		const has = !mixed && Boolean(this.selectedStyle()?.textShadowColor);
 		this.patch(
 			has
 				? {
@@ -296,8 +313,11 @@ export class RibbonFontControlsComponent {
 		);
 	}
 
-	protected toggleStyle(key: 'bold' | 'italic' | 'underline' | 'strikethrough'): void {
-		this.patch({ [key]: !this.selectedStyle()?.[key] });
+	protected toggleStyle(
+		key: 'bold' | 'italic' | 'underline' | 'strikethrough',
+		mixed = false,
+	): void {
+		this.patch({ [key]: mixed || !this.selectedStyle()?.[key] });
 	}
 	/** Step the selection's font size up or down through the FONT_SIZES ladder. */
 	protected stepFontSize(direction: 1 | -1): void {

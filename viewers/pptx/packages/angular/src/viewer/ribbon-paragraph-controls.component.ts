@@ -38,6 +38,7 @@ import { LoadContentService } from './load-content.service';
  */
 import { dispatchGalleryResult, galleryContextFor } from './ribbon-gallery-helpers';
 import { homeLanguage, homeTranslator } from './ribbon-home-lang';
+import { injectMixedHome } from './ribbon-home-mixed';
 import {
 	isTextElement,
 	patchTextStyle,
@@ -68,6 +69,7 @@ export class RibbonParagraphControlsComponent {
 	private readonly listScope = inject(ListConversionScopeService, { optional: true });
 	private readonly tableSelection = inject(TableSelectionService, { optional: true });
 	private readonly language = homeLanguage(this.translation);
+	private readonly showMixed = injectMixedHome(() => this.slideIndex());
 
 	readonly slideIndex = input<number>(0);
 	readonly selectedElement = input<PptxElement | null>(null);
@@ -86,8 +88,11 @@ export class RibbonParagraphControlsComponent {
 		return element ? elementBulletKind(element) : 'none';
 	});
 
-	/** Toggle the paragraph list style (bullet / numbered) off when already set. */
-	protected toggleList(kind: 'bullet' | 'numbered'): void {
+	/**
+	 * Toggle the paragraph list style (bullet / numbered) off when already set. `mixed`: some
+	 * selected elements have this list already, and the others get it too.
+	 */
+	protected toggleList(kind: 'bullet' | 'numbered', mixed = false): void {
 		if (!this.canEdit()) {
 			return;
 		}
@@ -97,7 +102,7 @@ export class RibbonParagraphControlsComponent {
 		}
 		// The list kind is unknown until an IME has finished its characters.
 		const target = () => this.selectedElement()?.id;
-		if (deferWhileComposing(target, () => this.toggleList(kind))) {
+		if (deferWhileComposing(target, () => this.toggleList(kind, mixed))) {
 			return;
 		}
 		const result = getInlineEditorSelectionResult(element.textSegments, { preserveCaret: true });
@@ -108,17 +113,19 @@ export class RibbonParagraphControlsComponent {
 			return;
 		}
 		const current = selectionBulletKind(element, result.selection, result.snapshot?.textSegments);
-		this.patch({ listType: current === kind ? 'none' : kind });
+		this.patch({ listType: current === kind && !mixed ? 'none' : kind });
 	}
 	/** State for the shared Paragraph strip: lists, indent, alignment, spacing, direction, columns. */
 	protected paragraphView() {
 		const style = this.paragraphStyle() ?? this.curStyle() ?? undefined;
 		const enabled = this.canEdit() && this.isText();
-		const controls = paragraphHomeControls({
-			enabled,
-			list: this.listKind() as 'bullet' | 'numbered' | 'none',
-			...paragraphHomeFormat(style),
-		});
+		const controls = this.showMixed(
+			paragraphHomeControls({
+				enabled,
+				list: this.listKind() as 'bullet' | 'numbered' | 'none',
+				...paragraphHomeFormat(style),
+			}),
+		);
 		// Align Text also anchors the text of table cells, so a table keeps its galleries available.
 		const galleries = this.canEdit() && (this.isText() || this.selectedElement()?.type === 'table');
 		return {
@@ -134,10 +141,10 @@ export class RibbonParagraphControlsComponent {
 		return galleryContextFor(this.selectedElement(), this.loader, this.tableSelection?.selection());
 	}
 	protected paragraphRequest(event: Event): void {
-		const { id, value } = (event as RibbonHomeRequestEvent).detail;
+		const { id, value, mixed } = (event as RibbonHomeRequestEvent).detail;
 		if (id === 'home.paragraph.bullets' || id === 'home.paragraph.numbering') {
 			if (value === undefined) {
-				this.toggleList(id === 'home.paragraph.bullets' ? 'bullet' : 'numbered');
+				this.toggleList(id === 'home.paragraph.bullets' ? 'bullet' : 'numbered', mixed);
 			} else {
 				this.pickList(id, String(value));
 			}

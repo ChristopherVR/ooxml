@@ -2,7 +2,7 @@ import { html } from 'lit';
 import { OfficeElement, controlStyles } from '../../base';
 import { defineElement } from '../../registry';
 import { openOfficeAddIns, officeAddInsMount } from '../../ribbon/add-in-dialog';
-import { canRequestHome, homeLabel } from '../render';
+import { canRequestHome, homeControlKey, homeLabel } from '../render';
 import type { RibbonHomeFamily, RibbonHomeIntent, RibbonHomeViewState } from '../render';
 import type { HomeLayoutArtwork } from './ribbon-home-layout';
 import { attachRibbonHomeStyles } from './ribbon-home-styles';
@@ -57,7 +57,11 @@ export function definePptxRibbonHome(
 		private readonly view = createRibbonHomeView(
 			this.ownerDocument,
 			family,
-			(intent) => {
+			(picked) => {
+				const half =
+					picked.value === undefined &&
+					this.model.controls[homeControlKey(picked)]?.pressed === 'mixed';
+				const intent: RibbonHomeIntent = half ? { ...picked, mixed: true } : picked;
 				if (canRequestHome(family, this.model, intent)) {
 					if (intent.id === 'home.addIns.addIns') {
 						const host = officeAddInsMount(this);

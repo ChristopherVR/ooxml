@@ -11,11 +11,14 @@
  * context and every trigger renders disabled.
  */
 import type { RibbonGalleryApplyResult, RibbonGalleryContext } from 'ooxml-ui/pptx';
+import type { PptxElement } from 'pptx-viewer-core';
 import { createContext, useContext } from 'react';
 
 export interface RibbonGalleryCommands {
 	/** What `buildRibbonGallery` / `applyRibbonGalleryItem` read. */
 	context: RibbonGalleryContext;
+	/** Every selected element: a Home tab command reaches all of them. */
+	selection?: readonly PptxElement[];
 	/** False on a read-only deck: every gallery trigger disables. */
 	editable: boolean;
 	/** Route a pick's result onto the viewer's update + history paths. */

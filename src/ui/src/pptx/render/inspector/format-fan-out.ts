@@ -36,6 +36,7 @@ import { shapeStylePatch, strokeColorChange, wholeTextStylePatch } from '../insp
 import { describeFormatPatch, formatChangeOf } from './format-change';
 import type { FormatChange } from './format-change';
 import { isLineFormatElement } from './format-sections';
+import { objectFieldsForElement } from './object-field-change';
 import { pictureLayoutChange, pictureLayoutPatch } from './picture-layout-fields';
 import { pictureShapeFillPatch, shapeFillStyleOf } from './picture-shape-fill';
 import { shapeFillModeChange, shapeFillModeOf } from './shape-fill-fields';
@@ -281,9 +282,10 @@ export function planFormatFanOut(
 			return [];
 		}
 		// A size or indent step starts from what this element has.
-		const textStyle = change.textStyle && textChangeForElement(change.textStyle, element);
+		const made = objectFieldsForElement(change, primary, element);
+		const textStyle = made.textStyle && textChangeForElement(made.textStyle, element);
 		const own = {
-			...planFor(textStyle ? { ...change, textStyle } : change, primary, element),
+			...planFor(textStyle ? { ...made, textStyle } : made, primary, element),
 			...change.rewrite?.(element),
 		};
 		return isEmpty(own) ? [] : [{ id: element.id, patch: own }];

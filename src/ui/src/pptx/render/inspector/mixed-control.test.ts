@@ -34,6 +34,60 @@ describe('controls a binding draws itself', () => {
 		expect(isControlMixed([solid, gradient], 'fillColor')).toBe(true);
 	});
 
+	it('compares the formats of the runs, and a table only on what a cell has', () => {
+		const run = (style: object) => ({ textStyle: {}, textSegments: [{ text: 'x', style }] });
+		const a = element('a', run({ highlightColor: '#ffff00', underlineStyle: 'dbl', bold: true }));
+		const b = element('b', run({ textOutlineWidth: 2, fontSize: 32 }));
+		for (const control of [
+			'highlightColor',
+			'underlineStyle',
+			'textOutlineWidth',
+			'textSize',
+			'bold',
+		] as const) {
+			expect(isControlMixed([a, b], control), control).toBe(true);
+			expect(isControlMixed([a, { ...a, id: 'c' }], control), control).toBe(false);
+		}
+		const cells = [{ text: 'x', style: { bold: true, fontSize: 18 } }];
+		const table = element('t', { tableData: { columnWidths: [1], rows: [{ cells }] } }, 'table');
+		expect(isControlMixed([a, table], 'highlightColor')).toBe(false);
+		// 18 points, the size text has that names none.
+		expect(isControlMixed([a, table], 'textSize')).toBe(false);
+		expect(isControlMixed([b, table], 'bold')).toBe(true);
+	});
+
+	it('compares each value of the 3-D format of text', () => {
+		const text3d = (value: object) => element('a', { textStyle: { text3d: value } });
+		const thin = text3d({ extrusionHeight: 12700, bevelTopType: 'circle', bevelTopWidth: 12700 });
+		const deep = text3d({ extrusionHeight: 25400, bevelTopType: 'circle', bevelTopWidth: 25400 });
+		expect(isControlMixed([thin, deep], 'text3d')).toBe(false);
+		expect(isControlMixed([thin, deep], 'extrusionDepth')).toBe(true);
+		expect(isControlMixed([thin, deep], 'bevelTopType')).toBe(false);
+		expect(isControlMixed([thin, deep], 'bevelTopWidth')).toBe(true);
+	});
+
+	it('compares a gradient stop by stop', () => {
+		const gradient = (...colors: string[]) =>
+			element('a', {
+				shapeStyle: {
+					fillMode: 'gradient',
+					fillGradientStops: colors.map((color, index) => ({
+						color,
+						position: (index * 100) / (colors.length - 1),
+					})),
+				},
+			});
+		const [a, b] = [gradient('#ff0000', '#ffffff'), gradient('#0000ff', '#ffffff')];
+		expect(isControlMixed([a, b], 'stop:color:0')).toBe(true);
+		expect(isControlMixed([a, b], 'stop:color:1')).toBe(false);
+		expect(isControlMixed([a, b], 'stop:position:0')).toBe(false);
+		// One that is not there, and another kind of fill, have no value in common with it.
+		const three = gradient('#ff0000', '#00ff00', '#ffffff');
+		expect(isControlMixed([three, a], 'stop:opacity:2')).toBe(true);
+		const solid = element('s', { shapeStyle: { fillMode: 'solid', fillColor: '#ff0000' } });
+		expect(isControlMixed([a, solid], 'stop:color:0')).toBe(true);
+	});
+
 	it('says so on the control, and takes it back', () => {
 		expect(mixedControlAttributes(false, 'color', 'Mixed')).toEqual({});
 		const input = document.createElement('input');

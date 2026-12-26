@@ -6,6 +6,7 @@ import { expect, it, vi } from 'vitest';
 
 import { createInitialViewerState, createStore } from '../state';
 import { createApplyToSelected } from './editor-apply-to-selected';
+import { toggleTextProp } from './editor-format-mutations';
 import { createGalleryActions } from './editor-gallery-actions';
 import { createEditorOps } from './editor-operations';
 import { createTextActions } from './editor-text-actions';
@@ -174,4 +175,10 @@ it('formats only the text being typed', () => {
 	actions.changeCase('upper');
 	surface.remove();
 	expect(list()[1]).toBe(caption);
+});
+
+it('switches a format the selection is mixed on on, not off as the primary alone would', () => {
+	expect(toggleTextProp(box('a', 18, { textStyle: { bold: true } }), 'bold', true)).toMatchObject({
+		textStyle: { bold: true },
+	});
 });

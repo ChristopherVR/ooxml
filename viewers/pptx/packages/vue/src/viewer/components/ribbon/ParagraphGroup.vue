@@ -27,6 +27,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { useLiveParagraphStyle } from '../../composables/useLiveParagraphStyle';
+import { useMixedHome } from '../../composables/useMixedHome';
 import { useRibbonGalleryHost } from '../../composables/useRibbonGalleryHost';
 import { getEffectiveTextStyle } from './effective-text-style';
 import type { TableCellEditorState } from './ribbon-types';
@@ -41,6 +42,7 @@ interface Props {
 const props = defineProps<Props>();
 const { t, locale } = useI18n();
 const gallery = useRibbonGalleryHost();
+const showMixed = useMixedHome();
 
 const hasSel = computed(() => Boolean(props.selectedElement));
 const canMut = computed(() => hasSel.value && props.canEdit);
@@ -80,7 +82,8 @@ function currentListKind() {
 		: undefined;
 }
 
-function toggleList(kind: 'bullet' | 'numbered'): void {
+/** `mixed`: some selected elements have this list already, and the others get it too. */
+function toggleList(kind: 'bullet' | 'numbered', mixed = false): void {
 	if (!canMut.value || !canFormat.value) {
 		return;
 	}
@@ -92,7 +95,7 @@ function toggleList(kind: 'bullet' | 'numbered'): void {
 	if (
 		deferWhileComposing(
 			() => props.selectedElement?.id,
-			() => toggleList(kind),
+			() => toggleList(kind, mixed),
 		)
 	) {
 		return;
@@ -101,16 +104,18 @@ function toggleList(kind: 'bullet' | 'numbered'): void {
 	if (current === undefined) {
 		return;
 	}
-	props.onUpdateTextStyle({ listType: current === kind ? 'none' : kind });
+	props.onUpdateTextStyle({ listType: current === kind && !mixed ? 'none' : kind });
 }
 
 const paragraphState = computed(() => ({
 	controls: withHomeGalleries(
-		paragraphHomeControls({
-			enabled: enabled.value,
-			list: listKind.value === 'mixed' ? 'none' : listKind.value,
-			...paragraphHomeFormat(paragraphStyle.value ?? effectiveTs.value),
-		}),
+		showMixed(
+			paragraphHomeControls({
+				enabled: enabled.value,
+				list: listKind.value === 'mixed' ? 'none' : listKind.value,
+				...paragraphHomeFormat(paragraphStyle.value ?? effectiveTs.value),
+			}),
+		),
 		homeGalleryControls('paragraph', gallery.context.value, enabled.value),
 		enabled.value,
 	),
@@ -128,7 +133,7 @@ function request(event: RibbonHomeRequestEvent): void {
 		case 'home.paragraph.bullets':
 		case 'home.paragraph.numbering':
 			if (value === undefined) {
-				toggleList(id === 'home.paragraph.bullets' ? 'bullet' : 'numbered');
+				toggleList(id === 'home.paragraph.bullets' ? 'bullet' : 'numbered', event.detail.mixed);
 			} else {
 				const result = homeGalleryApply('paragraph', id, String(value), gallery.context.value);
 				if (result && gallery.editable?.value !== false) {

@@ -55,6 +55,8 @@ export interface HomeTabSyncState {
 	currentLayoutPath?: string;
 	/** The selected cells of a selected table; none selected, all of them. */
 	selectedCells?: readonly TableCellRef[] | undefined;
+	/** Every selected element: the Font and Paragraph groups format all of them. */
+	selection?: readonly PptxElement[] | undefined;
 	/** Theme major/minor latin faces, leading the font dropdown. */
 	themeFonts?: { heading?: string; body?: string };
 	/** Families the deck embeds, offered as their own dropdown group. */
@@ -210,6 +212,7 @@ export function createHomeTab(doc: Document, t: Translator, deps: HomeTabDeps): 
 			layoutPreviews,
 			currentLayoutPath,
 			selectedCells,
+			selection,
 			themeFonts,
 			embeddedFontFamilies,
 			customFontFamilies,
@@ -232,6 +235,7 @@ export function createHomeTab(doc: Document, t: Translator, deps: HomeTabDeps): 
 				editable,
 				text,
 				element: selectedElement,
+				selection,
 				selectedCells,
 				themeFonts,
 				embeddedFontFamilies,
@@ -239,7 +243,7 @@ export function createHomeTab(doc: Document, t: Translator, deps: HomeTabDeps): 
 				recentColors,
 				themeColorMap,
 			});
-			paragraph.update({ canFormat, editable, text, element: selectedElement });
+			paragraph.update({ canFormat, editable, text, element: selectedElement, selection });
 			editing.update({ editable });
 			addIns.state = { controls: {}, translate: t };
 			drawing.update({

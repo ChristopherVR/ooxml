@@ -20,7 +20,7 @@ import { caseRewrite, describeTextRewrite, listRewrite } from './text-rewrite';
 import { keepFontSizeStep } from './text-step-change';
 
 /** Whether text is being typed: a command is then about that text, not about the selection. */
-function isTextBeingEdited(): boolean {
+export function isTextBeingEdited(): boolean {
 	return typeof document !== 'undefined' && document.querySelector(INLINE_EDITOR_SELECTOR) !== null;
 }
 

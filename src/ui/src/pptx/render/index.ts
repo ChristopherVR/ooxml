@@ -2085,6 +2085,8 @@ export * from './ribbon-draw-state';
 export * from './ribbon-insert-state';
 export * from './ribbon-insert-layout';
 export * from './ribbon-home-state';
+export { homeToggleValue, withMixedHomeState } from './ribbon-home-mixed';
+export type { HomeMixedInput } from './ribbon-home-mixed';
 export * from './ribbon-drawing-arrange';
 export * from './ribbon-view-state';
 export * from './view-color-mode';

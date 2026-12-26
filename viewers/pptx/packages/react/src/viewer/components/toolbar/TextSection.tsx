@@ -94,6 +94,8 @@ export function TextSection(p: TextSectionProps): React.ReactElement {
 					<FontPickerGroup
 						// A table needs a selected cell for the family and size boxes to mean anything.
 						enabled={p.canEdit && (isTextEl || (isTable && Boolean(p.tableEditorState)))}
+						element={p.selectedElement}
+						tableEditorState={p.tableEditorState}
 						fontFamily={font.fontFamily ?? fallback.fontFamily}
 						fontSize={String(font.fontSize ?? fallback.fontSize)}
 						themeFonts={p.themeFonts}

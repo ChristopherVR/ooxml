@@ -29,6 +29,8 @@ import {
 } from 'ooxml-ui/pptx';
 import type { BevelPresetType, Text3DStyle } from 'pptx-viewer-core';
 
+import { injectMixedControls, MixedControlDirective } from './mixed-control.directive';
+
 /** The three `Text3DStyle` fields one bevel block owns. */
 export interface Text3DBevelKeys {
 	readonly type: 'bevelTopType' | 'bevelBottomType';
@@ -67,7 +69,7 @@ export function bevelSizePatch(
 	selector: 'pptx-text-3d-bevel-section',
 	standalone: true,
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [TranslatePipe],
+	imports: [TranslatePipe, MixedControlDirective],
 	template: `
 		<div class="bevel">
 			<span class="bevel__title">{{ label() }}</span>
@@ -77,6 +79,7 @@ export function bevelSizePatch(
 					<pptx-ui-select
 						class="bevel__select"
 						[disabled]="disabled()"
+						[pptxMixed]="keys().type"
 						[value]="bevelType()"
 						[attr.aria-label]="label() + ' ' + ('pptx.text3d.bevelType' | translate)"
 						(change)="onType($event)"
@@ -97,7 +100,8 @@ export function bevelSizePatch(
 						[max]="maxPt"
 						step="1"
 						[disabled]="disabled()"
-						[value]="widthPt()"
+						[pptxMixed]="keys().width"
+						[value]="mixed(keys().width) ? '' : widthPt()"
 						[attr.aria-label]="label() + ' ' + ('pptx.text3d.bevelWidth' | translate)"
 						(change)="onSize($event, 'width')"
 					/>
@@ -111,7 +115,8 @@ export function bevelSizePatch(
 						[max]="maxPt"
 						step="1"
 						[disabled]="disabled()"
-						[value]="heightPt()"
+						[pptxMixed]="keys().height"
+						[value]="mixed(keys().height) ? '' : heightPt()"
 						[attr.aria-label]="label() + ' ' + ('pptx.text3d.bevelHeight' | translate)"
 						(change)="onSize($event, 'height')"
 					/>
@@ -178,6 +183,7 @@ export class Text3DBevelSectionComponent {
 	/** A partial `Text3DStyle` change for the parent to merge and commit. */
 	readonly bevelChange = output<Partial<Text3DStyle>>();
 
+	protected readonly mixed = injectMixedControls();
 	protected readonly bevelPresets = BEVEL_PRESETS;
 	protected readonly maxPt = TEXT_3D_MAX_BEVEL_PT;
 
@@ -193,10 +199,13 @@ export class Text3DBevelSectionComponent {
 	}
 
 	protected onSize(event: Event, dimension: 'width' | 'height'): void {
-		const raw = Number((event.target as HTMLInputElement).value);
-		if (!Number.isFinite(raw)) {
+		const { value } = event.target as HTMLInputElement;
+		const key = this.keys()[dimension];
+		const raw = Number(value);
+		// A box that is empty because the selection disagrees changes nothing.
+		if (!Number.isFinite(raw) || (value === '' && this.mixed(key))) {
 			return;
 		}
-		this.bevelChange.emit(bevelSizePatch(this.keys()[dimension], raw));
+		this.bevelChange.emit(bevelSizePatch(key, raw));
 	}
 }

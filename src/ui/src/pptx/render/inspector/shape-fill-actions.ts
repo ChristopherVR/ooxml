@@ -32,9 +32,9 @@ import type { ShapeFillMode, ShapeFillTarget } from './shape-fill-fields';
 import {
 	addShapeFillStop,
 	editShapeFillStop,
+	gradientStopEditPatch,
 	removeShapeFillStop,
 	shapeFillStopsOf,
-	shapeFillStopsPatch,
 } from './shape-fill-stops';
 
 /** One stop row of the gradient stop list. */
@@ -175,14 +175,15 @@ function stopBrightnessPatch(
 	brightness: number,
 	context: ShapeFillActionContext,
 ): Partial<ShapeStyle> | undefined {
-	const stops = shapeFillStopsOf(style);
-	const stop = stops[index];
-	if (!stop || !Number.isFinite(brightness)) {
-		return undefined;
-	}
-	const next = stops.slice();
-	next[index] = withGradientStopBrightness(stop, brightness, context.themeColorMap);
-	return shapeFillStopsPatch(next);
+	return gradientStopEditPatch(style, (own) => {
+		const stops = shapeFillStopsOf(own);
+		const stop = stops[index];
+		if (!stop || !Number.isFinite(brightness)) {
+			return undefined;
+		}
+		stops[index] = withGradientStopBrightness(stop, brightness, context.themeColorMap);
+		return stops;
+	});
 }
 
 /**

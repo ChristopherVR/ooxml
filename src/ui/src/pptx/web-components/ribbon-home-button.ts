@@ -111,8 +111,15 @@ export function syncHomeButton(
 			button.dataset.active = String(current.pressed);
 		}
 	}
+	if (current?.description && !options.caret) {
+		button.setAttribute('aria-description', current.description);
+		button.title = `${hint} (${current.description})`;
+	} else {
+		button.removeAttribute('aria-description');
+	}
 	const bar = button.querySelector<HTMLElement>('.bar');
 	if (bar) {
+		bar.toggleAttribute('data-mixed', Boolean(current?.colour?.mixed));
 		bar.style.backgroundColor = typeof current?.value === 'string' ? current.value : '';
 	}
 }

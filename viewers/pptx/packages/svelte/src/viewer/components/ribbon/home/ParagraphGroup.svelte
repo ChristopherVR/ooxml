@@ -5,7 +5,7 @@
 	 * their library galleries, indent, alignment, line spacing, text direction and
 	 * columns. List state comes from semantic paragraph bullets; the rest shows the
 	 * paragraphs being edited, or all of them. Every edit goes through
-	 * `EditorState.patchSelectedText` (a list button formats the primary element only); gallery picks go through the ribbon gallery host.
+	 * `EditorState.patchSelectedText`; gallery picks go through the ribbon gallery host.
 	 */
 	import type { TextStyle } from 'pptx-viewer-core';
 	import { hasTextProperties } from 'pptx-viewer-core';
@@ -26,6 +26,7 @@
 	import { refocusViewerRoot } from '../anchored-popup';
 	import { useRibbonGalleryHost } from '../galleries/ribbon-gallery-host';
 	import { homeGalleryId } from './home-adapter';
+	import { mixedHome } from './mixed-home';
 	import {
 		adjustIndentPatch,
 		setAlignPatch,
@@ -49,11 +50,15 @@
 	const galleries = $derived(active || (editor.editable && el?.type === 'table'));
 	const state = $derived({
 		controls: withHomeGalleries(
-			paragraphHomeControls({
+			mixedHome(
+				paragraphHomeControls({
 				enabled: active,
 				list: listKind === 'bullet' || listKind === 'numbered' ? listKind : 'none',
 				...paragraphHomeFormat(style),
 			}),
+				editor,
+				t,
+			),
 			homeGalleryControls('paragraph', host?.context() ?? { element: el ?? null }, galleries),
 			galleries,
 		),
@@ -82,7 +87,7 @@
 				editor.patchSelectedText((current, snapshot) =>
 					toggleListTypePatch(current, kind, snapshot, {
 						listConversionScope: editor.listConversionScope,
-					}),
+					}, event.detail.mixed),
 				);
 				return;
 			}

@@ -171,7 +171,11 @@ export function createShapeFillControls(
 		disabled: boolean,
 	): void => {
 		stopsContainer.replaceChildren();
+		const selection = state.selection ?? [];
+		const mixedLabel = t('pptx.formatPane.mixed');
 		for (const stop of stops) {
+			const isMixed = (field: 'color' | 'position' | 'opacity' | 'brightness') =>
+				isControlMixed(selection, `stop:${field}:${stop.index}`);
 			const row = createEl(doc, 'div', 'pptxv-inspector-row');
 			row.dataset.testid = 'fill-gradient-stop';
 			const color = makeColorControl(
@@ -189,14 +193,16 @@ export function createShapeFillControls(
 				max: 100,
 				onCommit: (value) => act({ type: 'stopPosition', index: stop.index, position: value }),
 			});
-			position.setValue(stop.position);
+			position.setValue(isMixed('position') ? undefined : stop.position);
+			position.setMixed(isMixed('position'), mixedLabel);
 			const opacity = makeNumberField(doc, {
 				label: t('pptx.strokeEffects.fillOpacity'),
 				min: 0,
 				max: 100,
 				onCommit: (value) => act({ type: 'stopOpacity', index: stop.index, opacity: value }),
 			});
-			opacity.setValue(stop.opacity);
+			opacity.setValue(isMixed('opacity') ? undefined : stop.opacity);
+			opacity.setMixed(isMixed('opacity'), mixedLabel);
 			const remove = makeButton(doc, {
 				label: t('pptx.gradient.removeStop'),
 				text: '✕',
@@ -213,6 +219,8 @@ export function createShapeFillControls(
 				.querySelector('input')
 				?.setAttribute('data-testid', 'fill-gradient-stop-brightness');
 			brightness.setValue(stop.brightness);
+			brightness.setMixed(isMixed('brightness'), mixedLabel);
+			color.setMixed(isMixed('color'), mixedLabel);
 			color.setDisabled(disabled);
 			position.setDisabled(disabled);
 			opacity.setDisabled(disabled);
@@ -223,7 +231,10 @@ export function createShapeFillControls(
 				act({ type: 'stopColor', index: stop.index, hex: commit.hex, ref: commit.ref }),
 			);
 			theme.setThemeColorMap(state.themeColorMap);
-			theme.setSelected(stop.colorRef, stop.color);
+			theme.setSelected(
+				isMixed('color') ? undefined : stop.colorRef,
+				isMixed('color') ? undefined : stop.color,
+			);
 			theme.setDisabled(disabled);
 			stopsContainer.append(row, brightness.el, theme.el);
 		}

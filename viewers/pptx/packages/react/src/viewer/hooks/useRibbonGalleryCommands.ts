@@ -225,7 +225,14 @@ export function useRibbonGalleryCommands(
 	);
 	const endPreview = useCallback(() => deckStyle?.endPreview(), [deckStyle]);
 	return useMemo(
-		() => ({ context, editable, dispatch, preview, endPreview }),
-		[context, editable, dispatch, preview, endPreview],
+		() => ({
+			context,
+			...(selectedElements && { selection: selectedElements }),
+			editable,
+			dispatch,
+			preview,
+			endPreview,
+		}),
+		[context, selectedElements, editable, dispatch, preview, endPreview],
 	);
 }

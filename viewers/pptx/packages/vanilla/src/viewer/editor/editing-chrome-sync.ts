@@ -204,6 +204,7 @@ export function createEditingChromeSync(deps: EditingChromeSyncDeps): () => void
 			recentColors: currentRecentColors(state),
 			themeColorMap: state.colorScheme ? buildThemeColorMap(state.colorScheme) : undefined,
 			selectedCells: el?.type === 'table' ? selectedCells(state) : undefined,
+			selection: el ? selectedElements(state) : [],
 			canMergeShapes: editingVisible && canMergeShapes(selectedElements(state)),
 			canCrop: state.selectedElementIds.length === 1 && canCropElement(el),
 			cropActive: state.cropSession !== null,

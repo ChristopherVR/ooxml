@@ -3,6 +3,8 @@ import { BEVEL_PRESETS, TEXT_3D_MAX_BEVEL_PT, clampText3dPt, text3dEmuToPt } fro
 import type { BevelPresetType } from 'pptx-viewer-core';
 import { useI18n } from 'vue-i18n';
 
+import { useMixedControls } from '../../composables/useMixedControls';
+
 /**
  * Text3DBevelSection: one bevel editor (type / width / height), reused for the
  * top and bottom bevels of `Text3DProperties`. Widths and heights are shown in
@@ -11,6 +13,8 @@ import { useI18n } from 'vue-i18n';
  */
 const props = defineProps<{
 	label: string;
+	/** The bevel it edits: where the selection disagrees on it, its controls look mixed. */
+	edge: 'bevelTop' | 'bevelBottom';
 	bevelType: BevelPresetType | undefined;
 	bevelWidth: number | undefined;
 	bevelHeight: number | undefined;
@@ -24,21 +28,31 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const mixed = useMixedControls();
 
 const INPUT_CLS = 'bg-muted border border-border rounded px-2 py-1 max-md:min-h-[44px]';
+
+/** The number typed; undefined for none, as in a box emptied because the selection disagrees. */
+function sizeOf(event: Event, side: 'Width' | 'Height'): number | undefined {
+	const { value } = event.target as HTMLInputElement;
+	const size = Number(value);
+	return Number.isFinite(size) && (value !== '' || !mixed.is(`${props.edge}${side}`))
+		? size
+		: undefined;
+}
 
 function onType(event: Event): void {
 	emit('typeChange', (event.target as HTMLSelectElement).value as BevelPresetType);
 }
 function onWidth(event: Event): void {
-	const v = Number((event.target as HTMLInputElement).value);
-	if (Number.isFinite(v)) {
+	const v = sizeOf(event, 'Width');
+	if (v !== undefined) {
 		emit('widthChange', clampText3dPt(v, TEXT_3D_MAX_BEVEL_PT));
 	}
 }
 function onHeight(event: Event): void {
-	const v = Number((event.target as HTMLInputElement).value);
-	if (Number.isFinite(v)) {
+	const v = sizeOf(event, 'Height');
+	if (v !== undefined) {
 		emit('heightChange', clampText3dPt(v, TEXT_3D_MAX_BEVEL_PT));
 	}
 }
@@ -53,6 +67,7 @@ function onHeight(event: Event): void {
 				<pptx-ui-select
 					:aria-label="t('pptx.text3d.bevelType')"
 					:class="INPUT_CLS"
+					v-bind="mixed.look(`${props.edge}Type`, 'select')"
 					:value="props.bevelType ?? 'none'"
 					:disabled="props.disabled"
 					@change="onType"
@@ -71,7 +86,8 @@ function onHeight(event: Event): void {
 					step="1"
 					:class="INPUT_CLS"
 					:disabled="props.disabled"
-					:value="text3dEmuToPt(props.bevelWidth)"
+					v-bind="mixed.look(`${props.edge}Width`, 'number')"
+					:value="mixed.is(`${props.edge}Width`) ? '' : text3dEmuToPt(props.bevelWidth)"
 					@input="onWidth"
 				/>
 			</label>
@@ -84,7 +100,8 @@ function onHeight(event: Event): void {
 					step="1"
 					:class="INPUT_CLS"
 					:disabled="props.disabled"
-					:value="text3dEmuToPt(props.bevelHeight)"
+					v-bind="mixed.look(`${props.edge}Height`, 'number')"
+					:value="mixed.is(`${props.edge}Height`) ? '' : text3dEmuToPt(props.bevelHeight)"
 					@input="onHeight"
 				/>
 			</label>

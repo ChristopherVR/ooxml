@@ -6,7 +6,9 @@
 import { mount } from '@vue/test-utils';
 import { registerPptxWebControls } from 'ooxml-ui/pptx';
 import { describe, expect, it } from 'vitest';
+import { computed } from 'vue';
 
+import { RibbonGalleryHostKey } from '../../composables/useRibbonGalleryHost';
 import FontHomeControls from './FontHomeControls.vue';
 
 registerPptxWebControls();
@@ -52,6 +54,25 @@ describe('fontDecorationControls', () => {
 		expect(wrapper.emitted('format')).toBeUndefined();
 		await wrapper.setProps({ disabled: false });
 		expect(button('bold').disabled).toBeFalsy();
+		wrapper.unmount();
+	});
+});
+
+describe('a selection that disagrees', () => {
+	it('half presses Bold and says so with the event', () => {
+		const box = (id: string, bold: boolean) => ({ id, type: 'text', textStyle: { bold } });
+		const selection = computed(() => [box('a', true), box('b', false)]);
+		const host = { context: computed(() => ({})), selection, dispatch: () => undefined };
+		const wrapper = mount(FontHomeControls, {
+			props: { disabled: false, textStyle: { bold: true } },
+			global: { provide: { [RibbonGalleryHostKey as symbol]: host } },
+		});
+		const bold = wrapper.element.querySelector<HTMLButtonElement>(
+			'[data-ribbon-control="home.font.bold"]',
+		)!;
+		expect(bold.getAttribute('aria-pressed')).toBe('mixed');
+		bold.click();
+		expect(wrapper.emitted('format')).toStrictEqual([['bold', true]]);
 		wrapper.unmount();
 	});
 });

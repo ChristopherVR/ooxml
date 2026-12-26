@@ -6,6 +6,7 @@ import {
 	paragraphHomeFormat,
 	registerPptxWebControls,
 	withHomeGalleries,
+	withMixedHomeState,
 	createLiveParagraphs,
 } from 'ooxml-ui/pptx';
 import type { PptxElement, TextStyle } from 'pptx-viewer-core';
@@ -19,8 +20,9 @@ import { tagRibbonGroup } from '../ribbon-tagging';
 import { createSharedHomeStrip } from './shared-strip';
 
 export interface ParagraphGroupHandlers {
-	toggleBulletList(): void;
-	toggleNumberedList(): void;
+	/** `mixed`: only some selected elements have the list, so it goes on. */
+	toggleBulletList(mixed?: boolean): void;
+	toggleNumberedList(mixed?: boolean): void;
 	increaseIndent(): void;
 	decreaseIndent(): void;
 	setTextAlign(align: TextStyle['align']): void;
@@ -35,6 +37,8 @@ export interface ParagraphGroupState {
 	text: TextFormatState;
 	/** The selected element, whose paragraphs the group shows while they are edited. */
 	element?: PptxElement | undefined;
+	/** Every selected element, whose disagreements the controls show. */
+	selection?: readonly PptxElement[] | undefined;
 }
 
 export interface ParagraphGroup {
@@ -71,7 +75,7 @@ export function createParagraphGroup(
 	label.textContent = t('pptx.ribbon.paragraph');
 	el.append(row, label);
 
-	const strip = createSharedHomeStrip(doc, t, 'paragraph', ({ id, value }) => {
+	const strip = createSharedHomeStrip(doc, t, 'paragraph', ({ id, value, mixed }) => {
 		if (value !== undefined) {
 			if (id === 'home.paragraph.lineSpacing') {
 				handlers.setLineSpacing(Number(value));
@@ -85,9 +89,9 @@ export function createParagraphGroup(
 			return;
 		}
 		if (id === 'home.paragraph.bullets') {
-			handlers.toggleBulletList();
+			handlers.toggleBulletList(mixed);
 		} else if (id === 'home.paragraph.numbering') {
-			handlers.toggleNumberedList();
+			handlers.toggleNumberedList(mixed);
 		}
 		const action = paragraphHomeAction(id);
 		if (action?.kind === 'indent') {
@@ -112,10 +116,14 @@ export function createParagraphGroup(
 			align: text?.align,
 			lineSpacing: text?.lineSpacing,
 		};
-		const base = paragraphHomeControls({
+		const controls = paragraphHomeControls({
 			enabled: last.enabled,
 			list: text?.listType === 'bullet' || text?.listType === 'numbered' ? text.listType : 'none',
 			...paragraphHomeFormat(style),
+		});
+		const base = withMixedHomeState(controls, {
+			selection: last.selection ?? [],
+			label: t('pptx.formatPane.mixed'),
 		});
 		strip.set(
 			withHomeGalleries(
@@ -130,8 +138,8 @@ export function createParagraphGroup(
 
 	return {
 		el,
-		update({ canFormat, editable, text, element }) {
-			last = { enabled: editable && canFormat, editable, text, element };
+		update({ canFormat, editable, text, element, selection }) {
+			last = { enabled: editable && canFormat, editable, text, element, selection };
 			render();
 		},
 	};

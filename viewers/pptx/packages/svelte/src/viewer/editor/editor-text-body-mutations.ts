@@ -42,12 +42,12 @@ export function hasTextShadow(el: PptxElement | undefined): boolean {
  * Off clears every shadow field rather than only the colour: leaving a stale
  * blur/offset behind would make the next "on" inherit settings the user never
  * chose. The on-values are React's, so a deck shadowed in one binding looks the
- * same in the others.
+ * same in the others. Where the selection is `mixed` on it, it goes on.
  */
-export function toggleTextShadowPatch(el: PptxElement): Partial<PptxElement> {
+export function toggleTextShadowPatch(el: PptxElement, mixed = false): Partial<PptxElement> {
 	return wholeTextStylePatch(
 		el,
-		hasTextShadow(el)
+		!mixed && hasTextShadow(el)
 			? {
 					textShadowColor: undefined,
 					textShadowBlur: undefined,

@@ -42,11 +42,12 @@ import { tableTextChangeCasePatch, tableTextFormatPatch } from './editor-table-t
  * itself, only the selection/history wiring shared by the whole action set.
  */
 export interface TextActions {
-	toggleBold(): void;
-	toggleItalic(): void;
-	toggleUnderline(): void;
-	toggleStrikethrough(): void;
-	toggleTextShadow(): void;
+	/** `mixed`, here and for the lists: only some selected elements have it, so it goes on. */
+	toggleBold(mixed?: boolean): void;
+	toggleItalic(mixed?: boolean): void;
+	toggleUnderline(mixed?: boolean): void;
+	toggleStrikethrough(mixed?: boolean): void;
+	toggleTextShadow(mixed?: boolean): void;
 	changeFontSize(delta: number): void;
 	/** Ctrl+Shift+>/< and Ctrl+]/[: step through PowerPoint's font-size ladder. */
 	stepFontSize(direction: 'increase' | 'decrease'): void;
@@ -59,8 +60,8 @@ export interface TextActions {
 	clearFormatting(): void;
 	/** Set (not toggle) character/paragraph style fields on the selection, e.g. the title-bar search. */
 	patchSelectedTextStyle(patch: Partial<TextStyle>): void;
-	toggleBulletList(): void;
-	toggleNumberedList(): void;
+	toggleBulletList(mixed?: boolean): void;
+	toggleNumberedList(mixed?: boolean): void;
 	increaseIndent(): void;
 	decreaseIndent(): void;
 	setTextAlign(align: TextStyle['align']): void;
@@ -82,21 +83,24 @@ export function createTextActions(
 	// A selected table formats every run of its selected cells (shared op).
 	const table = tableTextFormatPatch.bind(null, store);
 	const formatText = (build: Parameters<ApplyToSelected>[0]) => applyToSelected(build, 'text');
-	const toggle = (key: 'bold' | 'italic' | 'underline' | 'strikethrough') =>
+	const toggle = (key: 'bold' | 'italic' | 'underline' | 'strikethrough', mixed = false) =>
 		formatText(
-			(el) => table(el, (current) => ({ [key]: !current[key] })) ?? toggleTextProp(el, key),
+			(el) =>
+				table(el, (current) => ({ [key]: mixed || !current[key] })) ??
+				toggleTextProp(el, key, mixed),
 		);
 	const tableSize = (pt: number) => ({ fontSize: Math.min(400, Math.max(1, pt)) });
 	return {
-		toggleBold: () => toggle('bold'),
-		toggleItalic: () => toggle('italic'),
-		toggleUnderline: () => toggle('underline'),
-		toggleStrikethrough: () => toggle('strikethrough'),
-		toggleTextShadow: () =>
+		toggleBold: (mixed) => toggle('bold', mixed),
+		toggleItalic: (mixed) => toggle('italic', mixed),
+		toggleUnderline: (mixed) => toggle('underline', mixed),
+		toggleStrikethrough: (mixed) => toggle('strikethrough', mixed),
+		toggleTextShadow: (mixed) =>
 			formatText(
 				(el) =>
-					table(el, (current) => tableTextShadowUpdate(Boolean(current.textShadowColor))) ??
-					toggleTextShadow(el),
+					table(el, (current) =>
+						tableTextShadowUpdate(!mixed && Boolean(current.textShadowColor)),
+					) ?? toggleTextShadow(el, mixed),
 			),
 		changeFontSize: (delta) =>
 			formatText(
@@ -159,10 +163,10 @@ export function createTextActions(
 					})) ?? clearFormatting(el),
 			),
 		patchSelectedTextStyle: (patch) => formatText((el) => patchTextStyle(el, patch)),
-		toggleBulletList: () =>
-			formatText((el, snapshot) => toggleListType(el, 'bullet', snapshot, listOptions())),
-		toggleNumberedList: () =>
-			formatText((el, snapshot) => toggleListType(el, 'numbered', snapshot, listOptions())),
+		toggleBulletList: (mixed) =>
+			formatText((el, snapshot) => toggleListType(el, 'bullet', snapshot, listOptions(), mixed)),
+		toggleNumberedList: (mixed) =>
+			formatText((el, snapshot) => toggleListType(el, 'numbered', snapshot, listOptions(), mixed)),
 		increaseIndent: () => formatText((el) => adjustIndent(el, 1)),
 		decreaseIndent: () => formatText((el) => adjustIndent(el, -1)),
 		setTextAlign: (align) => formatText((el) => setTextAlign(el, align)),

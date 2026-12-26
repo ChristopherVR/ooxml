@@ -175,6 +175,7 @@ export function AdvancedTextFormatting({
 							</span>
 							<WebSelect
 								aria-label={t('pptx.textProperties.underlineStyle')}
+								{...mixed.look('underlineStyle', 'select')}
 								value={ts?.underlineStyle || 'sng'}
 								disabled={!canEdit}
 								onChange={(e) =>
@@ -216,7 +217,8 @@ export function AdvancedTextFormatting({
 								min={0}
 								max={10}
 								step={0.5}
-								value={ts?.textOutlineWidth ?? 0}
+								{...mixed.look('textOutlineWidth', 'number')}
+								value={mixed.is('textOutlineWidth') ? '' : (ts?.textOutlineWidth ?? 0)}
 								onChange={(e) =>
 									onUpdateTextStyle({
 										textOutlineWidth: parseFloat(e.target.value) || 0,

@@ -73,7 +73,8 @@ export function Text3DProperties({
 								min={0}
 								max={100}
 								step={1}
-								value={emuToPt(t3d?.extrusionHeight)}
+								{...mixed.look('extrusionDepth', 'number')}
+								value={mixed.is('extrusionDepth') ? '' : emuToPt(t3d?.extrusionHeight)}
 								onChange={(e) => {
 									const v = Number(e.target.value);
 									if (Number.isFinite(v)) {
@@ -104,6 +105,7 @@ export function Text3DProperties({
 			{hasExtrusion && (
 				<BevelSection
 					label={t('pptx.text3d.bevelTop')}
+					edge='bevelTop'
 					bevelType={t3d?.bevelTopType}
 					bevelWidth={t3d?.bevelTopWidth}
 					bevelHeight={t3d?.bevelTopHeight}
@@ -122,6 +124,7 @@ export function Text3DProperties({
 			{hasExtrusion && (
 				<BevelSection
 					label={t('pptx.text3d.bevelBottom')}
+					edge='bevelBottom'
 					bevelType={t3d?.bevelBottomType}
 					bevelWidth={t3d?.bevelBottomWidth}
 					bevelHeight={t3d?.bevelBottomHeight}
@@ -142,6 +145,7 @@ export function Text3DProperties({
 					<span className='text-muted-foreground'>{t('pptx.text3d.material')}</span>
 					<WebSelect
 						aria-label={t('pptx.text3d.material')}
+						{...mixed.look('textMaterial', 'select')}
 						value={t3d?.presetMaterial ?? ''}
 						onChange={(e) => {
 							const v = e.target.value;
@@ -167,6 +171,8 @@ export function Text3DProperties({
 
 interface BevelSectionProps {
 	label: string;
+	/** The bevel it edits: where the selection disagrees on it, its controls look mixed. */
+	edge: 'bevelTop' | 'bevelBottom';
 	bevelType: BevelPresetType | undefined;
 	bevelWidth: number | undefined;
 	bevelHeight: number | undefined;
@@ -178,6 +184,7 @@ interface BevelSectionProps {
 
 function BevelSection({
 	label,
+	edge,
 	bevelType,
 	bevelWidth,
 	bevelHeight,
@@ -186,6 +193,7 @@ function BevelSection({
 	onHeightChange,
 	t,
 }: BevelSectionProps): React.ReactElement {
+	const mixed = useMixedControls();
 	return (
 		<div className='space-y-1 pl-4'>
 			<span className='text-[11px] text-muted-foreground'>{label}</span>
@@ -194,6 +202,7 @@ function BevelSection({
 					<span className='text-muted-foreground'>{t('pptx.text3d.bevelType')}</span>
 					<WebSelect
 						aria-label={t('pptx.text3d.bevelType')}
+						{...mixed.look(`${edge}Type`, 'select')}
 						value={bevelType ?? 'none'}
 						onChange={(e) => onTypeChange(e.target.value as BevelPresetType)}
 						className={INPUT_CLS}
@@ -212,7 +221,8 @@ function BevelSection({
 						min={0}
 						max={50}
 						step={1}
-						value={emuToPt(bevelWidth)}
+						{...mixed.look(`${edge}Width`, 'number')}
+						value={mixed.is(`${edge}Width`) ? '' : emuToPt(bevelWidth)}
 						onChange={(e) => {
 							const v = Number(e.target.value);
 							if (Number.isFinite(v)) {
@@ -229,7 +239,8 @@ function BevelSection({
 						min={0}
 						max={50}
 						step={1}
-						value={emuToPt(bevelHeight)}
+						{...mixed.look(`${edge}Height`, 'number')}
+						value={mixed.is(`${edge}Height`) ? '' : emuToPt(bevelHeight)}
 						onChange={(e) => {
 							const v = Number(e.target.value);
 							if (Number.isFinite(v)) {

@@ -4,6 +4,7 @@
 		describeFontSizeStep,
 		fontHomeControls,
 		homeSnapshotTranslator,
+		homeToggleValue,
 		tableTextShadowUpdate,
 		textColorOf,
 		transformInlineListCase,
@@ -12,6 +13,7 @@
 	import { useTranslator } from '../../../../i18n/context';
 	import type { EditorState } from '../../../editor/editor-state.svelte';
 	import FontPickerGroup from './FontPickerGroup.svelte';
+	import { mixedHome } from './mixed-home';
 	import {
 		tableTextChangeCasePatch,
 		tableTextFormatOf,
@@ -48,7 +50,8 @@
 	);
 	const style = $derived(element && hasTextProperties(element) ? element.textStyle : undefined);
 	const state = $derived({
-		controls: fontHomeControls({
+		controls: mixedHome(
+			fontHomeControls({
 			enabled: active,
 			bold: Boolean(table?.bold ?? style?.bold),
 			italic: Boolean(table?.italic ?? style?.italic),
@@ -67,11 +70,14 @@
 				recent: editor.mruColors,
 			},
 		}),
+			editor,
+			t,
+		),
 		translate: homeSnapshotTranslator(['font'], t),
 	});
 
 	/** Table cells take the character formats through the shared range op. */
-	function requestTable(name: string, value: unknown): boolean {
+	function requestTable(name: string, value: unknown, intent: RibbonHomeRequestEvent['detail']): boolean {
 		if (!table) {
 			return false;
 		}
@@ -87,9 +93,9 @@
 				case 'italic':
 				case 'underline':
 				case 'strikethrough':
-					return { [name]: !current[name] };
+					return { [name]: homeToggleValue(intent, current[name]) };
 				case 'shadow':
-					return tableTextShadowUpdate(Boolean(current.textShadowColor));
+					return tableTextShadowUpdate(!homeToggleValue(intent, Boolean(current.textShadowColor)));
 				case 'clearFormatting':
 					return {
 						bold: false,
@@ -125,8 +131,8 @@
 	}
 
 	function request(event: RibbonHomeRequestEvent): void {
-		const { id, value, ref } = event.detail;
-		if (requestTable(id.replace('home.font.', ''), value)) {
+		const { id, value, ref, mixed } = event.detail;
+		if (requestTable(id.replace('home.font.', ''), value, event.detail)) {
 			return;
 		}
 		switch (id.replace('home.font.', '')) {
@@ -134,14 +140,14 @@
 			case 'italic':
 			case 'underline': {
 				const flag = id.replace('home.font.', '') as 'bold' | 'italic' | 'underline';
-				editor.patchSelectedText((current) => toggleTextFlagPatch(current, flag));
+				editor.patchSelectedText((current) => toggleTextFlagPatch(current, flag, mixed));
 				break;
 			}
 			case 'strikethrough':
-				editor.patchSelectedText((current) => toggleStrikethroughPatch(current));
+				editor.patchSelectedText((current) => toggleStrikethroughPatch(current, mixed));
 				break;
 			case 'shadow':
-				editor.patchSelectedText((current) => toggleTextShadowPatch(current));
+				editor.patchSelectedText((current) => toggleTextShadowPatch(current, mixed));
 				break;
 			case 'increaseFontSize':
 				editor.patchSelectedText((current) => adjustFontSizePatch(current, 2));

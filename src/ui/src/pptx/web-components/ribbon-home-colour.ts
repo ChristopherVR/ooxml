@@ -12,6 +12,7 @@ import {
 	themeSwatchCommit,
 } from '../render';
 import type { RibbonHomeColourModel, RibbonHomeColourSpec, RibbonHomeViewState } from '../render';
+import { watchMixedColorPicks } from '../render/mixed-color-pick';
 
 export type HomeColourPick = (hex: string, ref?: PptxThemeColorRef) => void;
 
@@ -125,6 +126,11 @@ export function paintHomeColour(
 		input.className = 'custom-input';
 		input.tabIndex = -1;
 		input.value = /^#[0-9a-f]{6}$/iu.test(current ?? '') ? (current as string) : '#000000';
+		if (model?.mixed) {
+			// Black, which the hidden input holds, must be a pick here as well.
+			watchMixedColorPicks();
+			input.dataset.mixed = '';
+		}
 		input.addEventListener('change', () => pick(input.value));
 		const button = doc.createElement('button');
 		button.type = 'button';

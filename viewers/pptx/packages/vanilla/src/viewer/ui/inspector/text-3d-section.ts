@@ -1,5 +1,10 @@
 import { BEVEL_PRESETS, isControlMixed, MATERIAL_PRESETS, showMixedControl } from 'ooxml-ui/pptx';
-import type { BevelPresetType, MaterialPresetType, Text3DStyle } from 'pptx-viewer-core';
+import type {
+	BevelPresetType,
+	MaterialPresetType,
+	PptxElement,
+	Text3DStyle,
+} from 'pptx-viewer-core';
 
 import type { Translator } from '../../i18n';
 import { createEl } from '../../render';
@@ -33,7 +38,11 @@ function createBevelBlock(
 	t: Translator,
 	label: string,
 	commit: (patch: Partial<Text3DStyle>) => void,
-	keys: { type: keyof Text3DStyle; width: keyof Text3DStyle; height: keyof Text3DStyle },
+	keys: {
+		type: 'bevelTopType' | 'bevelBottomType';
+		width: 'bevelTopWidth' | 'bevelBottomWidth';
+		height: 'bevelTopHeight' | 'bevelBottomHeight';
+	},
 ) {
 	const el = createEl(doc, 'div', 'pptxv-text3d-bevel');
 	const caption = createEl(doc, 'span', 'pptxv-text3d-bevel-label');
@@ -60,10 +69,18 @@ function createBevelBlock(
 	el.append(caption, type.el, width.el, height.el);
 	return {
 		el,
-		update(style: Text3DStyle | undefined, disabled: boolean) {
-			type.setValue((style?.[keys.type] as BevelPresetType | undefined) ?? 'none');
-			width.setValue(emuToPt(style?.[keys.width] as number | undefined));
-			height.setValue(emuToPt(style?.[keys.height] as number | undefined));
+		update(style: Text3DStyle | undefined, disabled: boolean, selection: readonly PptxElement[]) {
+			const mixedLabel = t('pptx.formatPane.mixed');
+			type.setValue(style?.[keys.type] ?? 'none');
+			type.setMixed(isControlMixed(selection, keys.type), mixedLabel);
+			for (const [field, key] of [
+				[width, keys.width],
+				[height, keys.height],
+			] as const) {
+				const mixed = isControlMixed(selection, key);
+				field.setValue(mixed ? undefined : emuToPt(style?.[key]));
+				field.setMixed(mixed, mixedLabel);
+			}
 			type.setDisabled(disabled);
 			width.setDisabled(disabled);
 			height.setDisabled(disabled);
@@ -159,15 +176,18 @@ export function createText3DSection(
 			);
 			enabled.setDisabled(!state.canText);
 			options.hidden = !hasExtrusion;
-			depth.setValue(emuToPt(current?.extrusionHeight));
+			const mixedDepth = isControlMixed(selection, 'extrusionDepth');
+			depth.setValue(mixedDepth ? undefined : emuToPt(current?.extrusionHeight));
+			depth.setMixed(mixedDepth, t('pptx.formatPane.mixed'));
 			depth.setDisabled(!hasExtrusion);
 			color.value = /^#[0-9a-fA-F]{6}$/u.test(current?.extrusionColor ?? '')
 				? (current?.extrusionColor as string)
 				: '#888888';
 			color.disabled = !hasExtrusion;
-			top.update(current, !hasExtrusion);
-			bottom.update(current, !hasExtrusion);
+			top.update(current, !hasExtrusion, selection);
+			bottom.update(current, !hasExtrusion, selection);
 			material.setValue(current?.presetMaterial ?? '');
+			material.setMixed(isControlMixed(selection, 'textMaterial'), t('pptx.formatPane.mixed'));
 			material.setDisabled(!hasExtrusion);
 		},
 	};

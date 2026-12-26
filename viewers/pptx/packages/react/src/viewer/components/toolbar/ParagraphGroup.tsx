@@ -15,6 +15,7 @@ import { useLiveParagraphStyle } from '../../hooks/useLiveParagraphStyle';
 import { useTranslation } from '../../i18n/use-translation';
 import { useRibbonGalleryCommands } from '../ribbon-gallery-context';
 import { groupAttr } from './PowerPointRibbonControls';
+import { useMixedHome } from './use-mixed-home';
 import { WebHomeControls } from './WebHomeControls';
 
 export interface ParagraphGroupProps {
@@ -40,18 +41,21 @@ export function ParagraphGroup(p: ParagraphGroupProps): React.ReactElement {
 	// The paragraphs being edited; a table has none of its own and shows its cells' style.
 	const paragraphStyle = useLiveParagraphStyle(selectedElement) ?? effectiveTs;
 	const enabled = canMut && canFormat;
+	const showMixed = useMixedHome(selectedElement, null);
 	const controls = useMemo(
 		() =>
 			withHomeGalleries(
-				paragraphHomeControls({
-					enabled,
-					list: p.bulletKind === 'mixed' ? 'none' : p.bulletKind,
-					...paragraphHomeFormat(paragraphStyle),
-				}),
+				showMixed(
+					paragraphHomeControls({
+						enabled,
+						list: p.bulletKind === 'mixed' ? 'none' : p.bulletKind,
+						...paragraphHomeFormat(paragraphStyle),
+					}),
+				),
 				homeGalleryControls('paragraph', commands?.context ?? { element: null }, enabled),
 				Boolean(commands?.editable) && enabled,
 			),
-		[enabled, p.bulletKind, paragraphStyle, commands?.context, commands?.editable],
+		[showMixed, enabled, p.bulletKind, paragraphStyle, commands?.context, commands?.editable],
 	);
 	const request = useCallback(
 		(id: string, _part?: string, intent?: RibbonHomeIntent) => {
@@ -63,7 +67,13 @@ export function ParagraphGroup(p: ParagraphGroupProps): React.ReactElement {
 				case 'home.paragraph.bullets':
 				case 'home.paragraph.numbering':
 					if (value === undefined) {
-						onToggleBullets(id === 'home.paragraph.bullets' ? 'bullet' : 'numbered');
+						const kind = id === 'home.paragraph.bullets' ? 'bullet' : 'numbered';
+						if (intent?.mixed) {
+							// Some selected elements have this list already: the others get it too.
+							onUpdateTextStyle({ listType: kind });
+						} else {
+							onToggleBullets(kind);
+						}
 					} else if (commands?.editable) {
 						const result = homeGalleryApply('paragraph', id, String(value), commands.context);
 						if (result) {
