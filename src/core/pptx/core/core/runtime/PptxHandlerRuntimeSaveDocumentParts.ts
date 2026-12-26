@@ -47,6 +47,7 @@ import {
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveDataSerialization';
 import { buildFabricatedDrawingXml } from './smartart-fabrication-drawing';
 import { restoreSmartArtParts } from './smartart-part-sources';
+import { MAX_SMARTART_NODES } from '../builders/smart-art-text-helpers';
 import { bindSmartArtDrawingShapes } from './smartart-shape-binding';
 import { applySmartArtLayoutIdentity, resolveSmartArtSaveLayout } from './smartart-save-geometry';
 import { withOrderedTableParagraphs } from './table-paragraph-save-order';
@@ -101,6 +102,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			mergeSmartArtPointXml,
 			restoreSmartArtTransitions,
 			synthesizeNewSmartArtStructuralPoints,
+			unreadSmartArtNodeIds,
 			withoutDeletedDiagramNodes,
 			withoutDiagramPresentation,
 			writeDiagramDirection,
@@ -153,9 +155,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 			try {
 				// A deleted node takes along what the part held for it alone.
+				const unread = this.unreadSmartArtNodes(existingXml, unreadSmartArtNodeIds);
 				const currentXml = withoutDeletedDiagramNodes(
 					existingXml,
-					new Set(smartArtData.nodes.map((node) => node.id)),
+					new Set([...smartArtData.nodes.map((node) => node.id), ...unread]),
 				);
 				const parsed = this.parser.parse(currentXml) as XmlObject;
 				const dataModel = this.xmlLookupService.getChildByLocalName(parsed, 'dataModel');
@@ -221,6 +224,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 						existingPts,
 						smartArtData.nodes,
 						smartArtData.clearDirectNodeFormatting,
+						unread,
 					);
 					const mergedPts = this.ensureArray(ptList[ptKey]) as XmlObject[];
 					applySmartArtNodeCoherent3DOff(mergedPts, existingCxns, smartArtData.nodes);
@@ -401,6 +405,19 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 
 		this.pendingSmartArtUpdates = undefined;
+	}
+
+	/** The nodes of a data part that has more than the model holds; almost none has. */
+	private unreadSmartArtNodes(
+		dataXml: string,
+		idsOf: (points: XmlObject[]) => Set<string>,
+	): Set<string> {
+		const count = dataXml.match(/<(?:[\w.-]+:)?pt[\s>]/gu)?.length ?? 0;
+		if (count <= MAX_SMARTART_NODES) return new Set();
+		const lookup = this.xmlLookupService;
+		const model = lookup.getChildByLocalName(this.parser.parse(dataXml) as XmlObject, 'dataModel');
+		const points = lookup.getChildByLocalName(model, 'ptLst');
+		return idsOf(lookup.getChildrenArrayByLocalName(points, 'pt'));
 	}
 
 	/** The part a relationship of the slide leads to, when there is one. */

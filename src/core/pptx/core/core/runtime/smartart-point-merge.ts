@@ -5,6 +5,7 @@ import type {
 	PptxSmartArtTextParagraph,
 	PptxSmartArtTextRun,
 } from '../../types/smart-art';
+import { MAX_SMARTART_NODES } from '../builders/smart-art-text-helpers';
 import { applySmartArtPointAttributes } from '../../utils/smartart-data-model-attributes';
 import {
 	applySmartArtNodeStyleToPoint,
@@ -152,6 +153,15 @@ function stripPrefix(key: string): string {
 }
 
 /**
+ * The content points the reader left out of the model, which holds the first
+ * {@link MAX_SMARTART_NODES}. Not being in the model does not make them deleted.
+ */
+export function unreadSmartArtNodeIds(points: readonly XmlObject[]): Set<string> {
+	const ids = points.filter((point) => point && isContentPoint(point)).map(pointModelId);
+	return new Set(ids.filter(Boolean).slice(MAX_SMARTART_NODES));
+}
+
+/**
  * Surgically merge in-memory content nodes into the EXISTING parsed point
  * list, preserving every non-content point (doc / pres / parTrans / sibTrans)
  * and every point's `prSet` / `spPr` / `extLst` untouched.
@@ -160,7 +170,7 @@ function stripPrefix(key: string): string {
  *  - Update the text of existing content points matched by `@_modelId`.
  *  - Append newly-added content points (those whose id is not already present),
  *    preserving their `nodeType` when set.
- *  - Drop content points whose `@_modelId` is no longer in `nodes`.
+ *  - Drop content points whose `@_modelId` is no longer in `nodes`, unless `unread` names them.
  *  - Leave all non-content points exactly where they are, in order.
  *
  * @param existingPts Parsed `dgm:pt` objects from the loaded data model.
@@ -171,6 +181,7 @@ export function mergeSmartArtPointXml(
 	existingPts: XmlObject[],
 	nodes: PptxSmartArtNode[],
 	clearDirectFormatting = false,
+	unread?: ReadonlySet<string>,
 ): XmlObject[] {
 	const desiredById = new Map<string, PptxSmartArtNode>();
 	for (const node of nodes) {
@@ -196,7 +207,8 @@ export function mergeSmartArtPointXml(
 		const modelId = pointModelId(pt);
 		const desired = modelId.length > 0 ? desiredById.get(modelId) : undefined;
 		if (!desired) {
-			// Content point whose model id was deleted: drop it.
+			// Content point whose model id was deleted: drop it. One the model never had stays.
+			if (unread?.has(modelId)) merged.push(pt);
 			continue;
 		}
 
