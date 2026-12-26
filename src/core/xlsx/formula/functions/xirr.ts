@@ -116,9 +116,22 @@ export function leadingZeroRate(times: number[], origin: number, guess: number):
 	return rate;
 }
 
-/** Solve in log(1 + rate), keeping every trial in the discount function's domain.
- * Changing the origin to the first nonzero flow multiplies XNPV by a positive
- * factor. It avoids underflow when a leading blank put the start date years away. */
+/** Excel gives up after 100 tries; about 28 of them halve the bracket, the rest double the guess. */
+const MAX_DOUBLINGS = 71;
+/** Excel finds a rate of -99.9999995% and none of -99.9999998%: nearer -100% is `#NUM!`. */
+const MIN_DISCOUNT = 2.5e-9;
+
+/**
+ * XIRR the way Excel 16 searches, recovered from the low digits of the rates it returns
+ * (`__fixtures__/excel-xirr.json`, `excel-xirr-search.json`): the sum of the flows picks the side of
+ * zero. When it has the sign of the first flow, the rate is a loss, looked for in `[-g, 0]` and then
+ * ever nearer -100%; otherwise it is a gain, looked for in `[0, g]`, `[g, 2g]`, `[2g, 4g]`..., never
+ * from a negative guess. `g` is the size of the guess. The first bracket that holds a sign change is
+ * halved, so a schedule with several rates ends at the one that Excel ends at.
+ *
+ * Trials discount to the first date (to the last one for a loss), which multiplies XNPV by a positive
+ * factor and keeps it finite.
+ */
 export function xirrRate(
 	values: number[],
 	times: number[],
@@ -137,71 +150,64 @@ export function xirrRate(
 	if (first === last || !scale || !values.some((v) => v < 0) || !values.some((v) => v > 0))
 		fail(ERR.NUM);
 	if (leading) return leadingZeroRate(times, leading.origin, guess);
-	// Accelerate convergence for a unique positive root and a non-negative guess.
-	// If the first cash flow is opposite to all later flows and dominates at high rates,
-	// then the sign at zero tells us which side the root is on.
-	const initialSign = Math.sign(values[0]!);
-	const bisectRegularly =
-		guess >= 0 &&
-		times[0] === first &&
-		values.every(
-			(value, index) => index === 0 || (times[index]! > first && Math.sign(value) !== initialSign),
-		) &&
-		Math.sign(values.reduce((total, value) => total + value / scale, 0)) === -initialSign;
+
 	const span = (last - first) / 365;
-	const minimum = Math.log(Number.EPSILON / 2);
-	const maximum = Math.log(Number.MAX_VALUE);
-	const start = Math.log1p(guess);
-	let x = start;
-	let previous: { x: number; y: number } | undefined;
-	let low: { x: number; y: number } | undefined;
-	let high: { x: number; y: number } | undefined;
-	let search = 0;
-	for (let attempt = 0; attempt < 100; attempt++) {
+	// Orient XNPV so that it falls through a rate: positive below it, negative above it.
+	const orientation = -Math.sign(values[0]!) / scale;
+	const evaluate = (rate: number) => {
 		chargeWork(values.length * 3);
+		const x = Math.log1p(rate);
 		let y = 0,
-			slope = 0,
-			magnitude = 0;
+			slope = 0;
 		for (let i = 0; i < times.length; i++) {
 			const years = (times[i]! - first) / 365;
-			// Scale the function and its analytic derivative by the same factor.
-			const weight = Math.exp((x < 0 ? span - years : -years) * x);
-			const term = (values[i]! / scale) * weight;
+			// A loss compounds without bound: scale the function and its derivative down by one factor.
+			const weight = rate < 0 ? Math.exp((span - years) * x) : (1 + rate) ** -years;
+			const term = values[i]! * orientation * weight;
 			y += term;
 			slope -= years * term;
-			magnitude += Math.abs(term);
 		}
-		const delta = y / slope;
-		if (magnitude && (y === 0 || (Math.abs(delta) < 1e-12 && Math.abs(y) < magnitude * 1e-10))) {
-			const rate = Math.expm1(x);
-			if (Number.isFinite(rate) && rate > -1) return rate;
-			fail(ERR.NUM);
+		return { y, slope };
+	};
+
+	const size = Math.abs(guess) || 1e-5;
+	const total = values.reduce((sum, value) => sum + value, 0) * orientation;
+	let low: number, high: number;
+	if (total > 0 || (total === 0 && guess >= 0)) {
+		if (guess < 0) fail(ERR.NUM);
+		low = 0;
+		high = size;
+		for (let doubled = 0; !(evaluate(high).y <= 0); doubled++) {
+			if (doubled === MAX_DOUBLINGS || !Number.isFinite(high * 2)) fail(ERR.NUM);
+			low = high;
+			high *= 2;
 		}
-		if (low && high) {
-			if (Math.sign(y) === Math.sign(low.y)) low = { x, y };
-			else high = { x, y };
-		} else if (previous && Math.sign(y) !== Math.sign(previous.y)) {
-			[low, high] = previous.x < x ? [previous, { x, y }] : [{ x, y }, previous];
+	} else {
+		// A guess of 100% or more starts the search for a loss at or below -100%. Excel fails there, or
+		// returns a rate below -100% when every flow is whole years from the first; neither is a rate.
+		if (size >= 1) fail(ERR.NUM);
+		low = -size;
+		high = 0;
+		while (!(evaluate(low).y >= 0)) {
+			high = low;
+			low = (low - 1) / 2;
+			if (1 + low < MIN_DISCOUNT) fail(ERR.NUM);
 		}
-		let next = x - delta;
-		if (low && high) {
-			// Newton can stay near a bracket edge for many steps on long schedules.
-			// Alternating with bisection guarantees the bracket keeps shrinking.
-			if ((bisectRegularly && attempt % 2 === 0) || !(next > low.x && next < high.x))
-				next = (low.x + high.x) / 2;
-		} else if (
-			!(next >= minimum && next <= maximum) ||
-			next === x ||
-			next === previous?.x ||
-			attempt >= 24
-		) {
-			// Search on both sides of the supplied guess when Newton stalls.
-			const step = 0.125 * 2 ** Math.floor(search / 2);
-			next = Math.max(minimum, Math.min(maximum, start + (search++ % 2 ? step : -step)));
-			if (step > 2 * (maximum - minimum)) break;
-		}
-		previous = { x, y };
-		x = next;
 	}
-	fail(ERR.NUM);
+
+	// Halve in the rate itself, as Excel does and as far as it does; two Newton steps, kept inside
+	// that last bracket, then give the remaining digits.
+	for (let halved = 0; high - low > 1e-8 * (1 + low); halved++) {
+		if (halved === 100) fail(ERR.NUM);
+		const middle = (low + high) / 2;
+		if (evaluate(middle).y > 0) low = middle;
+		else high = middle;
+	}
+	let rate = (low + high) / 2;
+	for (let step = 0; step < 2; step++) {
+		const { y, slope } = evaluate(rate);
+		const next = Math.expm1(Math.log1p(rate) - y / slope);
+		if (!Number.isNaN(next)) rate = Math.min(high, Math.max(low, next));
+	}
+	return rate;
 }
