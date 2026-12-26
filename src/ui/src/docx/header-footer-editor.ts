@@ -23,6 +23,7 @@ import { renderStoryPreview } from './story-render';
 import type { PictureSource } from './picture-paint';
 import { translateUiText } from './localization';
 import { wordPastePlugin } from './word-paste';
+import { paragraphDropPlugin } from './paragraph-drop';
 import { PasteController, pasteOptionsPlugin } from './paste-options';
 
 export type HeaderFooterSlotName = 'default' | 'first' | 'even';
@@ -143,6 +144,7 @@ export function openBlocksEditor(
 			plugins: [
 				history(),
 				keyboardCaretPlugin(),
+				paragraphDropPlugin(),
 				wordPastePlugin(
 					() => options.contextModel?.() ?? model,
 					() => (paste.option === 'merge' ? 'merge' : 'source'),
