@@ -97,6 +97,10 @@ function problems(data: string, drawing: string): string[] {
 const words = (shapes: PptxSmartArtData['drawingShapes'] = []) =>
 	shapes.map((shape) => (shape.text ?? '').replace(/\s+/gu, ' ').trim());
 
+/** Which shapes of a drawing show a picture, in drawing order. */
+const pictures = (shapes: PptxSmartArtData['drawingShapes'] = []) =>
+	shapes.map((shape) => Boolean(shape.fillImageUrl));
+
 describe('a SmartArt drawing laid out again', () => {
 	it.each(decks)('%s keeps its shapes over two saves', async (name) => {
 		const original = await open(source(name));
@@ -109,6 +113,7 @@ describe('a SmartArt drawing laid out again', () => {
 
 		const reopened = await open(once);
 		expect(words(reopened.element.smartArtData.drawingShapes)).toEqual(words(expected));
+		expect(pictures(reopened.element.smartArtData.drawingShapes)).toEqual(pictures(expected));
 		expect(reopened.element.smartArtData.nodes.map((node) => node.text)).toEqual(
 			smartArtData.nodes.map((node) => node.text),
 		);
