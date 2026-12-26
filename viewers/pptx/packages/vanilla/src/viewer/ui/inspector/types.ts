@@ -54,6 +54,8 @@ export interface InspectorHandlers {
 	 * inspector keeps a private one when absent (tests, a standalone inspector).
 	 */
 	formatPane?: import('ooxml-ui/pptx').FormatPaneController;
+	/** The host's resolved UI customisation, read when the inspector is built. */
+	getCustomization?: (() => import('ooxml-ui/pptx').ResolvedCustomization) | undefined;
 	/** Select an element from the Elements (layer-order) tab. */
 	selectElement(id: string): void;
 	/** Open the full Document Properties dialog from the Properties tab. */

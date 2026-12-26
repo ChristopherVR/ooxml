@@ -30,7 +30,7 @@ L'onglet Propriétés est un volet Format composé de sections réductibles choi
 sélection (Police et Paragraphe pour une zone de texte, Remplissage et Contour pour une forme,
 Image, Tableau, Graphique, Organiser, Taille et position, ...). Masquez des sections avec
 `inspector.hiddenSections` et placez des sections en tête avec
-`inspector.sectionOrder` :
+`inspector.sectionOrder` ; la touche Tab suit cet ordre :
 
 ```ts
 const customization: ViewerCustomization = {

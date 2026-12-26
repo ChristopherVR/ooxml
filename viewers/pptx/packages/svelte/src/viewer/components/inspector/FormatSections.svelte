@@ -26,6 +26,7 @@
 	import { useTranslator } from '../../../i18n/context';
 	import { provideFormatSelection } from '../../state/live-paragraphs';
 	import { controllerState } from '../../state/controller-state';
+	import { useViewerCustomization } from '../../state/viewer-customization.svelte';
 
 	const {
 		elements,
@@ -43,7 +44,10 @@
 	const t = useTranslator();
 	provideFormatSelection(() => elements);
 	const paneState = $derived(controllerState(pane));
-	const views = $derived(resolveFormatSections(elements));
+	const customization = useViewerCustomization();
+	const views = $derived(
+		resolveFormatSections(elements, { order: customization.resolved.formatSectionOrder }),
+	);
 	const category = $derived(resolveFormatCategory(elements));
 	let container: HTMLDivElement | undefined = $state();
 

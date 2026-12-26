@@ -242,7 +242,8 @@ export interface ViewerCustomization {
 	/**
 	 * Hide individual cards in the no-selection property inspector, and hide or
 	 * reorder the Format pane's collapsible sections (`hiddenSections`,
-	 * `sectionOrder`: listed ids move to the front in that order).
+	 * `sectionOrder`: listed ids move to the front in that order, also for
+	 * the keyboard and a screen reader).
 	 */
 	inspector?: {
 		hiddenCards?: readonly import('./inspector-customization').InspectorCardId[];

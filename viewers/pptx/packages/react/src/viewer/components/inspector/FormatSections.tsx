@@ -16,6 +16,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 
 import { useController } from '../../hooks/useController';
 import { useTranslation } from '../../i18n/use-translation';
+import { useViewerCustomizationContext } from '../viewer-customization-context';
 import { useFormatPane } from './format-pane-context';
 import { FormatSelectionContext } from './format-selection-context';
 
@@ -97,7 +98,8 @@ export function FormatSections({
 	const { t } = useTranslation();
 	const pane = useFormatPane();
 	const state = useController(pane);
-	const views = useMemo(() => resolveFormatSections(elements), [elements]);
+	const order = useViewerCustomizationContext().formatSectionOrder;
+	const views = useMemo(() => resolveFormatSections(elements, { order }), [elements, order]);
 	const mixed = useMemo(
 		() => new Map(views.map((view) => [view.id, formatMixedProps(elements, view.id, t)])),
 		[elements, views, t],

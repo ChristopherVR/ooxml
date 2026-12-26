@@ -9,7 +9,8 @@ import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
-import { planFormatFanOut } from 'ooxml-ui/pptx';
+import { planFormatFanOut, resolveCustomization } from 'ooxml-ui/pptx';
+import type { FormatSectionId } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -22,6 +23,7 @@ import {
 } from './format-sections.component';
 import { IsMobileService } from './is-mobile';
 import { declareSignalFields } from './signal-inputs.test-support';
+import { ViewerCustomizationService } from './viewer-customization.service';
 import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 
 type SectionHost = HTMLElement & { open: boolean; label: string; mixed: boolean };
@@ -62,7 +64,7 @@ beforeAll(() => {
 });
 afterEach(() => TestBed.resetTestingModule());
 
-function open(): {
+function open(sectionOrder: readonly FormatSectionId[] = []): {
 	fixture: ComponentFixture<HostComponent>;
 	inspector: ViewerInspectorPanelService;
 } {
@@ -72,6 +74,10 @@ function open(): {
 			provideTranslateService({ fallbackLang: 'en' }),
 			IsMobileService,
 			ViewerInspectorPanelService,
+			{
+				provide: ViewerCustomizationService,
+				useValue: { resolved: signal(resolveCustomization({ inspector: { sectionOrder } })) },
+			},
 		],
 	});
 	const translate = TestBed.inject(TranslateService);
@@ -104,6 +110,12 @@ describe('Angular Format pane sections', () => {
 		expect(section(fixture, 'sizePosition').open).toBe(false);
 		expect(section(fixture, 'fill').querySelector('.fill-body')).not.toBeNull();
 		expect(section(fixture, 'sizePosition').querySelector('.size-body')).not.toBeNull();
+	});
+
+	it('puts the sections of the host first in the document, so Tab follows them', () => {
+		const { fixture } = open(['sizePosition', 'font']);
+		const ids = sections(fixture).map((node) => node.dataset.pptxFormatSection);
+		expect(ids.slice(0, 4)).toEqual(['sizePosition', 'font', 'fill', 'outline']);
 	});
 
 	it('remembers a toggled section for the next element of the same category', () => {

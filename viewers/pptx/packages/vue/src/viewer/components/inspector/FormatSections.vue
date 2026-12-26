@@ -26,6 +26,7 @@ import { useI18n } from 'vue-i18n';
 import { injectFormatPane } from '../../composables/format-pane-context';
 import { FormatSelectionKey } from '../../composables/format-selection-context';
 import { useController } from '../../composables/useController';
+import { useResolvedCustomization } from '../../composables/useViewerCustomization';
 
 const props = defineProps<{
 	/** The selection, primary first (empty for the slide). */
@@ -45,7 +46,10 @@ const { t } = useI18n();
 provide(FormatSelectionKey, () => props.elements);
 const pane = injectFormatPane();
 const state = useController(pane);
-const views = computed(() => resolveFormatSections(props.elements));
+const customization = useResolvedCustomization();
+const views = computed(() =>
+	resolveFormatSections(props.elements, { order: customization.value.formatSectionOrder }),
+);
 const category = computed(() => resolveFormatCategory(props.elements));
 const root = ref<HTMLElement | null>(null);
 

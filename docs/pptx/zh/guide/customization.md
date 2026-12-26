@@ -17,7 +17,7 @@ const customization: ViewerCustomization = {
 
 卡片 id 为 `presentation`、`theme`、`themeOverride`、`slideSize`、`slideTransition`、`notesHandout`、`document`、`tags`、`slide`、`slideBackground` 和 `templateBackground`。每个 id 会在绑定提供该卡片的所有位置将其隐藏。`updateCustomization({ inspector: { hiddenCards: [] } })` 可实时恢复这些卡片。卡片可见性按每个查看器独立设置，与检查器的打开和关闭无关。
 
-属性选项卡是一个“格式”窗格，包含为当前选择内容而定的可折叠分节（文本框为“字体”和“段落”，形状为“填充”和“轮廓”，另有“图片”、“表格”、“图表”、“排列”、“大小和位置”等）。使用 `inspector.hiddenSections` 隐藏分节，使用 `inspector.sectionOrder` 将分节移至前面：
+属性选项卡是一个“格式”窗格，包含为当前选择内容而定的可折叠分节（文本框为“字体”和“段落”，形状为“填充”和“轮廓”，另有“图片”、“表格”、“图表”、“排列”、“大小和位置”等）。使用 `inspector.hiddenSections` 隐藏分节，使用 `inspector.sectionOrder` 将分节移至前面，Tab 键也按此顺序移动：
 
 ```ts
 const customization: ViewerCustomization = {

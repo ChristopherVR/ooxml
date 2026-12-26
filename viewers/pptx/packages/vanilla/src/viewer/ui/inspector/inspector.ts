@@ -115,6 +115,7 @@ export function createInspector(
 		body,
 		() => setActiveTab('properties'),
 		(patch) => handlers.patchSelectedElement(patch),
+		handlers.getCustomization?.()?.formatSectionOrder,
 	);
 	body.appendChild(format.el);
 	const into = format.into;

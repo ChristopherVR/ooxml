@@ -46,6 +46,7 @@ import type { PptxElement } from 'pptx-viewer-core';
 
 import { controllerSignal } from './controller-signal';
 import { homeLanguage, ngxTranslate } from './ribbon-home-lang';
+import { injectResolvedCustomization } from './viewer-customization.service';
 import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 
 /** One section body: `<ng-template pptxFormatSection="fill">...</ng-template>`. */
@@ -112,7 +113,10 @@ export class FormatSectionsComponent {
 	@ContentChildren(FormatSectionTemplateDirective)
 	private bodies?: QueryList<FormatSectionTemplateDirective>;
 
-	protected readonly views = computed(() => resolveFormatSections(this.elements()));
+	private readonly customization = injectResolvedCustomization();
+	protected readonly views = computed(() =>
+		resolveFormatSections(this.elements(), { order: this.customization().formatSectionOrder }),
+	);
 	private readonly translation = inject(TranslateService, { optional: true });
 	private readonly language = homeLanguage(this.translation);
 	/** Per section, the fields the selection disagrees on. */

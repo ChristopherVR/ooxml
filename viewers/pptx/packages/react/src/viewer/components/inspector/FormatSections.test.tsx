@@ -4,14 +4,15 @@
  * for the selection, open state kept per category in the viewer's controller,
  * and launcher requests that expand and focus a section.
  */
-import { createFormatPaneController, planFormatFanOut } from 'ooxml-ui/pptx';
-import type { FormatPaneController } from 'ooxml-ui/pptx';
+import { createFormatPaneController, planFormatFanOut, resolveCustomization } from 'ooxml-ui/pptx';
+import type { FormatPaneController, FormatSectionId } from 'ooxml-ui/pptx';
 import type { PptxElement, TablePptxElement } from 'pptx-viewer-core';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ViewerCustomizationContext } from '../viewer-customization-context';
 import { ElementInspectorBody } from './ElementInspectorBody';
 import { FormatPaneContext } from './format-pane-context';
 
@@ -51,22 +52,27 @@ function render(
 	selected: PptxElement,
 	selection: PptxElement[] = [selected],
 	onUpdateElement: (patch: Partial<PptxElement>) => void = () => undefined,
+	sectionOrder: readonly FormatSectionId[] = [],
 ): void {
 	act(() => {
 		root.render(
-			<FormatPaneContext.Provider value={pane}>
-				<ElementInspectorBody
-					selectedElement={selected}
-					selectedElements={selection}
-					canEdit
-					slides={[]}
-					customShows={[]}
-					onUpdateElement={onUpdateElement}
-					onUpdateElementStyle={vi.fn()}
-					onUpdateTextStyle={vi.fn()}
-					onMoveLayer={vi.fn()}
-				/>
-			</FormatPaneContext.Provider>,
+			<ViewerCustomizationContext.Provider
+				value={resolveCustomization({ inspector: { sectionOrder } })}
+			>
+				<FormatPaneContext.Provider value={pane}>
+					<ElementInspectorBody
+						selectedElement={selected}
+						selectedElements={selection}
+						canEdit
+						slides={[]}
+						customShows={[]}
+						onUpdateElement={onUpdateElement}
+						onUpdateElementStyle={vi.fn()}
+						onUpdateTextStyle={vi.fn()}
+						onMoveLayer={vi.fn()}
+					/>
+				</FormatPaneContext.Provider>
+			</ViewerCustomizationContext.Provider>,
 		);
 	});
 }
@@ -90,6 +96,14 @@ describe('React Format pane sections', () => {
 		expect(
 			section('sizePosition')!.querySelector('[data-pptx-inspector-section="transform"]'),
 		).not.toBeNull();
+	});
+
+	it('puts the sections of the host first in the document, so Tab follows them', () => {
+		render(createFormatPaneController(), shape('a'), undefined, undefined, [
+			'sizePosition',
+			'font',
+		]);
+		expect(sectionIds().slice(0, 4)).toEqual(['sizePosition', 'font', 'fill', 'outline']);
 	});
 
 	it('remembers a toggled section for the next element of the same category', () => {

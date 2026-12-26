@@ -32,7 +32,8 @@ Die Registerkarte Eigenschaften ist ein Formatbereich mit einklappbaren
 Abschnitten, die zur Auswahl passen (Schriftart und Absatz für ein Textfeld,
 Füllung und Kontur für eine Form, Bild, Tabelle, Diagramm, Anordnen, Größe und
 Position, ...). Blenden Sie Abschnitte mit `inspector.hiddenSections` aus und
-verschieben Sie Abschnitte mit `inspector.sectionOrder` an den Anfang:
+verschieben Sie Abschnitte mit `inspector.sectionOrder` an den Anfang; die Tabulatortaste
+folgt dieser Reihenfolge:
 
 ```ts
 const customization: ViewerCustomization = {

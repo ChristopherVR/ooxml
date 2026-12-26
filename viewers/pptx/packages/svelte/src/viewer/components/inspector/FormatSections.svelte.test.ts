@@ -1,10 +1,12 @@
+import { resolveCustomization } from 'ooxml-ui/pptx';
+import type { FormatSectionId } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { EditorState } from '../../editor/editor-state.svelte';
 import { ChromeUiState } from '../../state/chrome-ui.svelte';
-import InspectorPanel from './InspectorPanel.svelte';
+import InspectorPanelHarness from './InspectorPanelHarness.svelte';
 
 /**
  * The Properties tab as a selection-aware Format pane: the shared section
@@ -35,7 +37,10 @@ const shape = (id: string, fillColor = '#ff0000'): PptxElement =>
 		textStyle: {},
 	}) as PptxElement;
 
-function setup(elements: PptxElement[]): {
+function setup(
+	elements: PptxElement[],
+	sectionOrder: readonly FormatSectionId[] = [],
+): {
 	editor: EditorState;
 	ui: ChromeUiState;
 	target: HTMLElement;
@@ -46,7 +51,10 @@ function setup(elements: PptxElement[]): {
 	const ui = new ChromeUiState(true);
 	const target = document.createElement('div');
 	document.body.appendChild(target);
-	const instance = mount(InspectorPanel, { target, props: { editor, ui } });
+	const instance = mount(InspectorPanelHarness, {
+		target,
+		props: { editor, ui, resolved: resolveCustomization({ inspector: { sectionOrder } }) },
+	});
 	flushSync();
 	cleanup = () => {
 		unmount(instance);
@@ -82,6 +90,12 @@ describe('Svelte Format pane sections', () => {
 		expect(
 			section(target, 'sizePosition')!.querySelector('[data-pptx-inspector-section="transform"]'),
 		).not.toBeNull();
+	});
+
+	it('puts the sections of the host first in the document, so Tab follows them', () => {
+		const { editor, target } = setup([shape('a')], ['sizePosition', 'font']);
+		select(editor, 'a');
+		expect(sectionIds(target).slice(0, 4)).toEqual(['sizePosition', 'font', 'fill', 'outline']);
 	});
 
 	it('remembers a toggled section for the next element of the same category', () => {

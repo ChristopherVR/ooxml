@@ -4,13 +4,14 @@
  * and launcher requests that expand and focus a section.
  */
 import { mount } from '@vue/test-utils';
-import { createFormatPaneController, planFormatFanOut } from 'ooxml-ui/pptx';
+import { createFormatPaneController, planFormatFanOut, resolveCustomization } from 'ooxml-ui/pptx';
 import type { FormatPaneController } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { nextTick } from 'vue';
+import { nextTick, shallowRef } from 'vue';
 
 import { FormatPaneKey } from '../../composables/format-pane-context';
+import { ViewerCustomizationKey } from '../../composables/useViewerCustomization';
 import InspectorPane from './InspectorPane.vue';
 
 type SectionHost = HTMLElement & { open: boolean; label: string; mixed: boolean };
@@ -68,6 +69,23 @@ describe('Vue Format pane sections', () => {
 		expect(
 			section(root, 'sizePosition')!.querySelector('[data-pptx-inspector-section="transform"]'),
 		).not.toBeNull();
+	});
+
+	it('puts the sections of the host first in the document, so Tab follows them', () => {
+		const customization = resolveCustomization({
+			inspector: { sectionOrder: ['sizePosition', 'font'] },
+		});
+		const wrapper = mount(InspectorPane, {
+			props: { element: shape('a') },
+			global: { provide: { [ViewerCustomizationKey as symbol]: shallowRef(customization) } },
+		});
+		wrappers.push(wrapper);
+		expect(sectionIds(wrapper.element).slice(0, 4)).toEqual([
+			'sizePosition',
+			'font',
+			'fill',
+			'outline',
+		]);
 	});
 
 	it('remembers a toggled section for the next element of the same category', async () => {

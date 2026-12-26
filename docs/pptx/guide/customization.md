@@ -29,7 +29,7 @@ The Properties tab is a Format pane of collapsible sections chosen for the
 selection (Font and Paragraph for a text box, Fill and Outline for a shape,
 Picture, Table, Chart, Arrange, Size and position, ...). Hide sections with
 `inspector.hiddenSections` and move sections to the front with
-`inspector.sectionOrder`:
+`inspector.sectionOrder`, which the Tab key follows too:
 
 ```ts
 const customization: ViewerCustomization = {

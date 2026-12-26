@@ -153,16 +153,17 @@ test('a host hides and reorders Format pane sections through customization', asy
 	// Size and position is drawn first, above the sections the selection opens.
 	const top = async (id: string) => (await formatSection(page, id).boundingBox())!.y;
 	await expect.poll(async () => (await top('sizePosition')) < (await top('arrange'))).toBe(true);
-	const first = await inspector(page)
+	const [document, drawn] = await inspector(page)
 		.locator('[data-pptx-format-sections] > [data-pptx-format-section]:visible')
-		.evaluateAll(
-			(nodes) =>
-				nodes
-					.map((node) => ({
-						id: node.getAttribute('data-pptx-format-section'),
-						y: node.getBoundingClientRect().top,
-					}))
-					.sort((a, b) => a.y - b.y)[0]?.id,
-		);
-	expect(first).toBe('sizePosition');
+		.evaluateAll((nodes) => {
+			const all = nodes.map((node) => ({
+				id: node.getAttribute('data-pptx-format-section'),
+				y: node.getBoundingClientRect().top,
+			}));
+			const idsOf = (list: typeof all) => list.map((entry) => entry.id);
+			return [idsOf(all), idsOf([...all].sort((a, b) => a.y - b.y))];
+		});
+	expect(drawn![0]).toBe('sizePosition');
+	// The Tab key follows the document, so it goes through the sections as they are drawn.
+	expect(document).toEqual(drawn);
 });

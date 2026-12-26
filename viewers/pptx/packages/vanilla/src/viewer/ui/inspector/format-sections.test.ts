@@ -7,8 +7,9 @@ import {
 	createFormatPaneController,
 	planFormatFanOut,
 	registerPptxWebControls,
+	resolveCustomization,
 } from 'ooxml-ui/pptx';
-import type { FormatPaneController } from 'ooxml-ui/pptx';
+import type { FormatPaneController, FormatSectionId } from 'ooxml-ui/pptx';
 import type { PptxElement, TablePptxElement } from 'pptx-viewer-core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -35,11 +36,12 @@ const shape = (id: string, fillColor = '#ff0000'): PptxElement =>
 beforeAll(() => registerPptxWebControls());
 afterEach(() => document.body.replaceChildren());
 
-function mount(pane: FormatPaneController) {
+function mount(pane: FormatPaneController, sectionOrder: readonly FormatSectionId[] = []) {
 	const comments = createTestCommentsPanel([], true);
 	const handlers = new Proxy(
 		{
 			formatPane: pane,
+			getCustomization: () => resolveCustomization({ inspector: { sectionOrder } }),
 			commentsPanel: () => comments.panel,
 			patchSelectedElement: vi.fn(),
 		} as unknown as InspectorHandlers,
@@ -109,6 +111,12 @@ describe('vanilla Format pane sections', () => {
 			section('sizePosition').querySelector('[data-pptx-inspector-section="transform"]'),
 		).not.toBeNull();
 		expect(section('slide').hidden).toBe(true);
+	});
+
+	it('puts the sections of the host first in the document, so Tab follows them', () => {
+		const { select } = mount(createFormatPaneController(), ['sizePosition', 'font']);
+		select(shape('a'));
+		expect(shownIds().slice(0, 4)).toEqual(['sizePosition', 'font', 'fill', 'outline']);
 	});
 
 	it('remembers a toggled section for the next element of the same category', () => {

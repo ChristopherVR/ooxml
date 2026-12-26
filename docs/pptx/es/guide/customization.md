@@ -17,7 +17,7 @@ const customization: ViewerCustomization = {
 
 Los ids de tarjeta son `presentation`, `theme`, `themeOverride`, `slideSize`, `slideTransition`, `notesHandout`, `document`, `tags`, `slide`, `slideBackground` y `templateBackground`. Cada id oculta esa tarjeta allí donde el enlace la ofrece. `updateCustomization({ inspector: { hiddenCards: [] } })` restaura las tarjetas en caliente. La visibilidad de las tarjetas se limita a cada visualizador, con independencia de la apertura y el cierre del inspector.
 
-La pestaña Propiedades es un panel Formato de secciones plegables elegidas según la selección (Fuente y Párrafo para un cuadro de texto, Relleno y Contorno para una forma, Imagen, Tabla, Gráfico, Organizar, Tamaño y posición, ...). Oculte secciones con `inspector.hiddenSections` y mueva secciones al principio con `inspector.sectionOrder`:
+La pestaña Propiedades es un panel Formato de secciones plegables elegidas según la selección (Fuente y Párrafo para un cuadro de texto, Relleno y Contorno para una forma, Imagen, Tabla, Gráfico, Organizar, Tamaño y posición, ...). Oculte secciones con `inspector.hiddenSections` y mueva secciones al principio con `inspector.sectionOrder`; la tecla Tab sigue ese mismo orden:
 
 ```ts
 const customization: ViewerCustomization = {

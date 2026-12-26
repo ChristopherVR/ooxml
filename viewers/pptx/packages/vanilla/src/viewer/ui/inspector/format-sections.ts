@@ -50,6 +50,8 @@ export function createFormatSections(
 	onRequest: () => void,
 	/** Applies the primary element's value of a mixed field to the selection. */
 	onPatch: (patch: Partial<PptxElement>) => void,
+	/** The sections the host moves to the front. */
+	order?: readonly FormatSectionId[],
 ): FormatSections {
 	const el = createEl(doc, 'div', 'pptxv-format-sections');
 	el.setAttribute('role', 'group');
@@ -123,7 +125,7 @@ export function createFormatSections(
 		layout(elements) {
 			selection = elements;
 			category = resolveFormatCategory(elements);
-			views = resolveFormatSections(elements);
+			views = resolveFormatSections(elements, order && { order });
 			el.setAttribute('data-pptx-format-sections', category);
 			const ids = new Set(views.map((view) => view.id));
 			for (const [id, host] of hosts) {

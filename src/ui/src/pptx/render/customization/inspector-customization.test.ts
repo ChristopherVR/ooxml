@@ -26,20 +26,19 @@ describe('inspector customization (#61)', () => {
 		controller.api.setCustomization({});
 		expect(css()).toBe('');
 	});
-	it('hides and reorders Format pane sections', () => {
-		const css = ribbonCustomizationCss(
-			resolveCustomization({
-				inspector: {
-					hiddenSections: ['effects', 'bogus"]{}' as never],
-					sectionOrder: ['sizePosition', 'arrange'],
-				},
-			}),
-			'v1',
-		);
+	it('hides Format pane sections, and leaves their order to the section list', () => {
+		const resolved = resolveCustomization({
+			inspector: {
+				hiddenSections: ['effects', 'bogus"]{}' as never],
+				sectionOrder: ['sizePosition', 'arrange', 'sizePosition'],
+			},
+		});
+		const css = ribbonCustomizationCss(resolved, 'v1');
 		expect(css).toContain('[data-pptx-ribbon-scope="v1"] [data-pptx-format-section="effects"]');
 		expect(css).not.toContain('bogus');
-		expect(css).toContain('[data-pptx-format-section="sizePosition"] {\n\torder: -2;');
-		expect(css).toContain('[data-pptx-format-section="arrange"] {\n\torder: -1;');
+		// Drawn first by a style alone, a section would keep its old place for the Tab key.
+		expect(css).not.toContain('order:');
+		expect(resolved.formatSectionOrder).toEqual(['sizePosition', 'arrange']);
 	});
 	it('ignores unrecognized card ids from untyped hosts', () => {
 		expect(

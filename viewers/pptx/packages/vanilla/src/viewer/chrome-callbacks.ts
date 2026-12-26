@@ -340,6 +340,7 @@ export function buildChromeCallbacks(
 	const formatPane = (run: () => void): void => deps.getEditActions().inFormatPane(run);
 	const inspectorHandlers: ChromeOptions['inspectorHandlers'] = {
 		...(deps.formatPane ? { formatPane: deps.formatPane } : {}),
+		getCustomization: deps.getCustomization,
 		selectElement: (id) => deps.selectElement(id),
 		openDocumentProperties: () => deps.openDocumentProperties(),
 		getChartFollowDataPoint: () => deps.getChartFollowDataPoint(),

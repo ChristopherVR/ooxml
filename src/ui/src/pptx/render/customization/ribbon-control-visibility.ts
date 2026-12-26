@@ -191,24 +191,7 @@ export function ribbonCustomizationCss(resolved: ResolvedCustomization, scope?: 
 		const prefix = safeScope ? `[${RIBBON_SCOPE_ATTR}="${safeScope}"] ` : '';
 		selectors.push(`${prefix}[${RIBBON_CONTROL_REPLACED_ATTR}]`);
 	}
-	const order = formatSectionOrderCss(resolved, safeScope);
-	if (selectors.length === 0) {
-		return order;
-	}
-	return `${selectors.join(',\n')} {\n\tdisplay: none !important;\n}\n${order}`;
-}
-
-/**
- * Move the host's `inspector.sectionOrder` sections to the front of the
- * Format pane: the section list is a flex column, so a negative `order`
- * places a listed section ahead of the rest, which keep their own order.
- */
-function formatSectionOrderCss(resolved: ResolvedCustomization, scope: string | undefined): string {
-	const ids = resolved.formatSectionOrder.filter((id) => FORMAT_SECTION_IDS.includes(id));
-	return ids
-		.map(
-			(id, index) =>
-				`${attrSelector(scope, FORMAT_SECTION_ATTRIBUTE, id)} {\n\torder: ${index - ids.length};\n}\n`,
-		)
-		.join('');
+	return selectors.length === 0
+		? ''
+		: `${selectors.join(',\n')} {\n\tdisplay: none !important;\n}\n`;
 }
