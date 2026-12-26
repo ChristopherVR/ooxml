@@ -72,7 +72,7 @@ describe('resolveRevealedDrawingShapes', () => {
 			connector: { nodeId, role: 'Name10' },
 		});
 		const drawn = [line('l2', 'n2'), line('l3', 'n3'), ...shapes];
-		const build = { kind: 'diagram' as const, mode: 'byOne' as const, progress: 0.7 };
+		const build = { kind: 'diagram' as const, mode: 'byOne' as const, progress: 0.6 };
 		expect(resolveRevealedDrawingShapes(drawn, nodes, { build }).map((s) => s.id)).toStrictEqual([
 			'l2',
 			's1',

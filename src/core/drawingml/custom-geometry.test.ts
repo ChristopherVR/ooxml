@@ -55,6 +55,29 @@ it('evaluates cached SmartArt paths through the same shared reader', () => {
 	expect(drawing.shapes[0]?.paths?.[0]?.commands[0]).toEqual({ op: 'M', x: 50, y: 0 });
 });
 
+it('reads a level or upright line, whose frame has no height or width', () => {
+	const line = (width: number, height: number) =>
+		parseCustomGeometry(
+			parseXml(
+				`<a:custGeom xmlns:a="${ns}"><a:pathLst><a:path><a:moveTo><a:pt x="0" y="0"/></a:moveTo><a:lnTo><a:pt x="${width}" y="${height}"/></a:lnTo></a:path></a:pathLst></a:custGeom>`,
+			).documentElement,
+			width,
+			height,
+		);
+	expect(line(200, 0)).toEqual([
+		{
+			width: 200,
+			height: 1,
+			commands: [
+				{ op: 'M', x: 0, y: 0 },
+				{ op: 'L', x: 200, y: 0 },
+			],
+		},
+	]);
+	expect(line(0, 80)?.[0]).toMatchObject({ width: 1, height: 80 });
+	expect(line(0, 0)).toBeUndefined();
+});
+
 it('keeps shape guide coordinates independent of differing local path dimensions', () => {
 	const source = custom.replace('<a:path>', '<a:path w="100" h="40">');
 	const paths = parseCustomGeometry(parseXml(source).documentElement, 200, 80)!;

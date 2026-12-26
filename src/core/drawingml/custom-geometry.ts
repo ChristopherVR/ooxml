@@ -42,6 +42,9 @@ export function parseCustomGeometry(
 	// Guides use the shape extent. Each path's w/h controls only that path's local scaling.
 	const contextWidth = width;
 	const contextHeight = height;
+	// A level or upright line has a frame without height or width: its path has no extent to scale.
+	const isLine = width >= 0 && height >= 0 && width + height > 0;
+	const ownExtent = (extent: number) => (extent === 0 && isLine ? 1 : extent);
 	const vars = createBuiltinVariables({ w: contextWidth, h: contextHeight });
 	for (const list of ['avLst', 'gdLst']) {
 		const parent = first(custom, list, NS.a);
@@ -103,8 +106,12 @@ export function parseCustomGeometry(
 					return undefined;
 			}
 		}
-		const pathWidth = path.hasAttribute('w') ? Number(path.getAttribute('w')) : contextWidth;
-		const pathHeight = path.hasAttribute('h') ? Number(path.getAttribute('h')) : contextHeight;
+		const pathWidth = path.hasAttribute('w')
+			? Number(path.getAttribute('w'))
+			: ownExtent(contextWidth);
+		const pathHeight = path.hasAttribute('h')
+			? Number(path.getAttribute('h'))
+			: ownExtent(contextHeight);
 		if (![pathWidth, pathHeight].every((n) => Number.isFinite(n) && n > 0)) return undefined;
 		paths.push({
 			commands,

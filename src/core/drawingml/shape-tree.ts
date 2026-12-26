@@ -89,9 +89,12 @@ function parseShape(
 	const { geometry, adjustments, paths, issue } = parseDrawingGeometry(spPr);
 	if (issue) issues.push({ code: issue, message: `Shape ${modelId}: ${issue}.` });
 	// A degenerate frame is a stale producer extent, except for `line` geometry, whose rails and
-	// stems (Timeline and others) are cached with a zero height or width by design.
+	// stems (Timeline and others) are cached with a zero height or width by design, and a path that
+	// is only level or upright (the straight connectors of Radial Cluster).
 	const frame = applyGroup(transform.frame, group);
-	if ((frame.width <= 0 || frame.height <= 0) && geometry !== 'line') return undefined;
+	const { width, height } = frame;
+	const isLevelPath = !!paths?.length && width >= 0 && height >= 0 && width + height > 0;
+	if ((width <= 0 || height <= 0) && geometry !== 'line' && !isLevelPath) return undefined;
 
 	const shape: DiagramDrawingShape = {
 		modelId,

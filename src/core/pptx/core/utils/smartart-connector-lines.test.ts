@@ -77,10 +77,11 @@ describe('SmartArt connector lines', () => {
 			...drawing.matchAll(/<dsp:sp modelId="([^"]+)">(?:(?!<\/dsp:sp>).)*<a:custGeom>/gsu),
 		].map((match) => match[1]!);
 		expect(drawn).toHaveLength(2);
+		const pointOf = (id: string | undefined) =>
+			model.split('<dgm:pt ').find((text) => text.startsWith(`modelId="${id}"`)) ?? '';
 		for (const id of drawn) {
-			const point = model.split('<dgm:pt ').find((text) => text.startsWith(`modelId="${id}"`));
-			const transition = /presAssocID="([^"]+)"/u.exec(point ?? '')?.[1];
-			expect(model).toMatch(new RegExp(`modelId="${transition}"[^>]*type="parTrans"`, 'u'));
+			const transition = /presAssocID="([^"]+)"/u.exec(pointOf(id))?.[1];
+			expect(pointOf(transition)).toMatch(/^[^>]*type="parTrans"/u);
 		}
 
 		const reloaded = await new PptxHandler().load(
