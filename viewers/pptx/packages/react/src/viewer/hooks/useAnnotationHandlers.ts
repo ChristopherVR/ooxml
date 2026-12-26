@@ -102,6 +102,10 @@ export function useAnnotationHandlers(input: UseAnnotationHandlersInput): Annota
 				if (promptKeepInkAnnotations) {
 					pendingModeAfterAnnotationsRef.current = nextMode;
 					setShowKeepAnnotationsDialog(true);
+					// A full screen shows the slide only, not the question.
+					if (document.fullscreenElement) {
+						void document.exitFullscreen().catch(() => undefined);
+					}
 				} else {
 					// Option off: discard the ink silently, no dialog (PowerPoint parity).
 					annotations.clearAllAnnotations();
