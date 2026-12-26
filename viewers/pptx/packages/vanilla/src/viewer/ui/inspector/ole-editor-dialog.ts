@@ -1,14 +1,5 @@
 import { buildOleContentUpdatePatch, buildOleEditDialogDescriptor } from 'ooxml-ui/pptx';
 import type { OleNestedDeckSlideDetail, OlePptxElement, OleSheetGrid } from 'pptx-viewer-core';
-import {
-	applyOleDocumentParagraphEdit,
-	applyOleNestedDeckElementTextEdit,
-	applyOleSheetCellEdit,
-	getOleDocumentParagraphs,
-	getOleNestedDeckDetail,
-	getOleSheetGrid,
-	replaceOleFile,
-} from 'pptx-viewer-core';
 
 import type { Translator } from '../../i18n';
 import { createEl } from '../../render';
@@ -72,10 +63,17 @@ export function openOleEditorDialog(
 	const loading = createEl(doc, 'p', 'pptxv-ole-edit-loading');
 	loading.textContent = t('pptx.ole.editDialog.loading');
 	const error = createEl(doc, 'p', 'pptxv-ole-edit-error');
-	error.textContent = t('pptx.ole.editDialog.saveError');
 	error.hidden = true;
 	const content = createEl(doc, 'div', 'pptxv-ole-edit-content');
 	shell.body.append(loading, error, content);
+
+	/** The codecs download with the first use; after a failure the next use asks for them again. */
+	const contentTools = async (): Promise<typeof import('./ole-content-tools')> => {
+		error.textContent = t('pptx.common.loadFailed');
+		const tools = await import('./ole-content-tools');
+		error.textContent = t('pptx.ole.editDialog.saveError');
+		return tools;
+	};
 
 	// The per-cell/paragraph/element handlers below settle after their own
 	// awaits (a re-encode or a full deck save/load round-trip), which can
@@ -98,6 +96,7 @@ export function openOleEditorDialog(
 			renderOleSheetGrid(doc, t, grid, (row, col, value) => {
 				void (async () => {
 					try {
+						const { applyOleSheetCellEdit, getOleSheetGrid } = await contentTools();
 						const updated = await applyOleSheetCellEdit(current, { row, col, value });
 						commit(updated);
 						const refreshed = await getOleSheetGrid(updated);
@@ -118,6 +117,8 @@ export function openOleEditorDialog(
 			renderOleDocumentEditor(doc, t, paragraphs, (index, text) => {
 				void (async () => {
 					try {
+						const { applyOleDocumentParagraphEdit, getOleDocumentParagraphs } =
+							await contentTools();
 						const updated = await applyOleDocumentParagraphEdit(current, index, text);
 						commit(updated);
 						const refreshed = await getOleDocumentParagraphs(updated);
@@ -138,6 +139,8 @@ export function openOleEditorDialog(
 			renderOleDeckEditor(doc, t, slides, (slideIndex, elementId, text) => {
 				void (async () => {
 					try {
+						const { applyOleNestedDeckElementTextEdit, getOleNestedDeckDetail } =
+							await contentTools();
 						const updated = await applyOleNestedDeckElementTextEdit(
 							current,
 							slideIndex,
@@ -165,11 +168,11 @@ export function openOleEditorDialog(
 		const kind = descriptor.contentTab?.kind;
 		try {
 			if (kind === 'sheet') {
-				renderSheet(await getOleSheetGrid(element));
+				renderSheet(await (await contentTools()).getOleSheetGrid(element));
 			} else if (kind === 'document') {
-				renderDocument(await getOleDocumentParagraphs(element));
+				renderDocument(await (await contentTools()).getOleDocumentParagraphs(element));
 			} else if (kind === 'deck') {
-				renderDeck(await getOleNestedDeckDetail(element));
+				renderDeck(await (await contentTools()).getOleNestedDeckDetail(element));
 			} else {
 				showUnsupported();
 			}
@@ -193,6 +196,7 @@ export function openOleEditorDialog(
 		void (async () => {
 			try {
 				const buffer = new Uint8Array(await file.arrayBuffer());
+				const { replaceOleFile } = await contentTools();
 				const updated = await replaceOleFile(current, buffer, file.name);
 				commit(updated);
 				shell.close();

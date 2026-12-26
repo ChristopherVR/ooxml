@@ -143,6 +143,17 @@ describe('openOleEditorDialog', () => {
 		);
 	});
 
+	it('opens at once and says that it is loading until the content tools are there', async () => {
+		const element = await makeXlsxElement();
+		openOleEditorDialog(document, createTranslator(), element, { onUpdateElement: vi.fn() });
+		const loading = document.querySelector<HTMLElement>('.pptxv-ole-edit-loading');
+		expect(loading?.hidden).toBe(false);
+		expect(loading?.textContent).toBe(translationsEn['pptx.ole.editDialog.loading']);
+		expect(document.querySelector('table input')).toBeNull();
+		await waitUntil(() => loading?.hidden === true);
+		expect(document.querySelector('table input')).not.toBeNull();
+	});
+
 	it('loads document paragraphs into editable textareas', async () => {
 		const element = await makeDocxElement();
 		openOleEditorDialog(document, createTranslator(), element, { onUpdateElement: vi.fn() });
