@@ -41,6 +41,11 @@ const formatJson = json(
 	(value) => isObject(value) && (value.commentIds == null || Array.isArray(value.commentIds)),
 );
 const listJson = json(Array.isArray);
+const inkJson = json(
+	(value) =>
+		isObject(value) &&
+		listOf((stroke) => isObject(stroke) && typeof stroke.path === 'string')(value.strokes),
+);
 
 const forms = (names: readonly string[], form: Form): Record<string, Form> =>
 	Object.fromEntries(names.map((name) => [name, form]));
@@ -96,8 +101,9 @@ const FORMS: Readonly<Record<string, Readonly<Record<string, Form>>>> = {
 	image: {
 		...forms(['placement', 'inlineEffectExtentPx', 'transform', 'pictureFill'], objectJson),
 		...forms(['effects', 'frameFill', 'outline', 'geometry', 'picture3d'], objectJson),
-		...forms(['textBoxContent', 'diagram', 'chart', 'payload', 'shape', 'ink'], objectJson),
-		...forms(['legacyInk', 'watermark', 'pictureWatermark'], objectJson),
+		...forms(['textBoxContent', 'diagram', 'chart', 'payload', 'shape'], objectJson),
+		...forms(['ink', 'legacyInk'], inkJson),
+		...forms(['watermark', 'pictureWatermark'], objectJson),
 		...forms(['signatureLine', 'webVideo', 'linkedPicture'], objectJson),
 		textBoxText: listJson,
 	},
@@ -135,8 +141,10 @@ function formOf(type: string, name: string): Form {
 export const soundAttributes = (type: string, attrs: Fields): Fields =>
 	once(attrs, () => {
 		const wrong = Object.keys(attrs).filter((name) => {
-			const value = attrs[name] ?? '';
-			return value !== '' && !(isJson(value) && formOf(type, name)(value));
+			const value = attrs[name] ?? undefined;
+			// Only this mark has an empty text where it says nothing.
+			if (value === undefined || (value === '' && type === 'contentControl')) return false;
+			return !(isJson(value) && formOf(type, name)(value));
 		});
 		leftOut.count += wrong.length;
 		if (type === 'table' && isObject(attrs.propertyRevision)) {

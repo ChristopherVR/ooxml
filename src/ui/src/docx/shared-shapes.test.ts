@@ -17,13 +17,14 @@ import { shapeSpecOf } from './print-float-locate';
 import { schema } from './schema';
 import { selectedShape } from './shape-commands';
 import * as sharedBody from './shared-body';
+import * as sharedSettings from './shared-settings';
 import { bookmarkStories } from './story-bookmarks';
 import { paintShape } from './story-render';
 import { selectedTextBox, textBoxDrawingAttrs } from './text-box-commands';
 import { editableTextBox } from './text-box-story';
 import { textBoxStoryAttrs } from './text-box-story-open';
 
-beforeAll(() => checkSharedBodies(sharedBody));
+beforeAll(() => checkSharedBodies(sharedBody, sharedSettings));
 
 const odd = { toString: 1, valueOf: 1 };
 const drawing = (shape: unknown, textBoxContent?: unknown, more: object = {}) =>

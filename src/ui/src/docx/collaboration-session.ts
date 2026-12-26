@@ -52,7 +52,7 @@ export class CollaborationSession {
 
 	private stack() {
 		const stack = docxCollaborationStack();
-		checkSharedBodies(stack.sharedBody);
+		checkSharedBodies(stack.sharedBody, stack.sharedSettings);
 		this.shared = true;
 		return stack;
 	}

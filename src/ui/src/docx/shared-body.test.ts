@@ -8,8 +8,9 @@ import { checkSharedBodies, docToModel, modelToDoc } from './model-adapter';
 import { WRONG_VALUES } from './__fixtures__/wrong-values';
 import { schema } from './schema';
 import * as sharedBody from './shared-body';
+import * as sharedSettings from './shared-settings';
 
-beforeAll(() => checkSharedBodies(sharedBody));
+beforeAll(() => checkSharedBodies(sharedBody, sharedSettings));
 
 const model = () => ({
 	...createDocument(),

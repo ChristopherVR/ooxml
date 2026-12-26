@@ -289,8 +289,14 @@ const convertedFrom = new WeakMap<DocumentModel, ProseMirrorNode>();
 
 /** The checks of a shared body (`shared-body.ts`), once the collaboration code is loaded. */
 let bodyChecks: typeof import('./shared-body') | undefined;
-export const checkSharedBodies = (checks: typeof import('./shared-body')): void => {
+/** The checks of the theme, styles and page setup of a shared document. */
+let settingChecks: typeof import('./shared-settings') | undefined;
+export const checkSharedBodies = (
+	checks: typeof import('./shared-body'),
+	settings: typeof import('./shared-settings'),
+): void => {
 	bodyChecks = checks;
+	settingChecks = settings;
 };
 /**
  * The attributes of a paragraph as the page and the ribbon may read them: a co-author's editor can
@@ -311,7 +317,7 @@ export function docToModel(
 ): DocumentModel {
 	const sound = bodyChecks?.soundNode(doc) ?? doc;
 	const before = previousDoc && (bodyChecks?.soundNode(previousDoc) ?? previousDoc);
-	let model = convertDocToModel(sound, prior, before);
+	let model = convertDocToModel(sound, prior, before, shared ? settingChecks : undefined);
 	if (shared && bodyChecks) {
 		const blocks = bodyChecks.savableBody(model.blocks);
 		if (blocks !== model.blocks) model = { ...model, blocks };
@@ -324,6 +330,7 @@ function convertDocToModel(
 	doc: ReturnType<typeof modelToDoc>,
 	prior: DocumentModel,
 	previousDoc?: ProseMirrorNode,
+	checks?: typeof import('./shared-settings'),
 ): DocumentModel {
 	// Fast path for in-place top-level paragraph edits (typing/formatting without structural or
 	// doc-attribute changes): avoids walking all blocks, nested tables, and reparsing section JSON.
@@ -545,21 +552,24 @@ function convertDocToModel(
 		doc.attrs.bibliographySources,
 		prior.packageInformation?.bibliography?.part,
 	);
-	const sectionLayout =
-		typeof doc.attrs.sections === 'string'
-			? sectionsFromLayout(sectionLayoutOf(doc), priorSections, blocks)
-			: keepHeaderFooterSections(priorSections, blocks, doc).sections;
+	const attrs = checks?.soundSettings(doc.attrs, prior) ?? doc.attrs;
+	const layout = typeof doc.attrs.sections === 'string' ? sectionLayoutOf(doc) : undefined;
+	const readableLayout =
+		layout && checks ? checks.soundSections(layout, priorSections, blocks) : layout;
+	const sectionLayout = readableLayout
+		? sectionsFromLayout(readableLayout, priorSections, blocks)
+		: keepHeaderFooterSections(priorSections, blocks, doc).sections;
 	const sections =
 		typeof doc.attrs.sectionParts === 'string' && sectionLayout
 			? restoreSectionParts(sectionLayout, doc.attrs.sectionParts, blocks)
 			: sectionLayout;
 	const threads = commentThreadsFromDoc(doc);
 	const mailMerge: DocumentModel['mailMerge'] = previousDoc
-		? (doc.attrs.mailMerge ?? undefined)
+		? (attrs.mailMerge ?? undefined)
 		: priorMailMerge;
 	return {
 		...(previousDoc && previousDoc.attrs.styleCatalogs !== doc.attrs.styleCatalogs
-			? withStyleCatalogs(rest, doc)
+			? withStyleCatalogs(rest, { attrs })
 			: rest),
 		...(threads === undefined
 			? priorComments !== undefined

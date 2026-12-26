@@ -41,11 +41,14 @@ const WRITABLE = new Set([
 	'formatRevision',
 ]);
 
+/** Whether a save can change the field `key` of a section the file has. */
+export const isWritableSectionField = (key: string): boolean => WRITABLE.has(key);
+
 function assertWritable(section: SectionProperties, base: SectionProperties | undefined) {
 	if (!base) return;
 	for (const key of new Set([...Object.keys(section), ...Object.keys(base)]))
 		if (
-			!WRITABLE.has(key) &&
+			!isWritableSectionField(key) &&
 			JSON.stringify(section[key as keyof SectionProperties]) !==
 				JSON.stringify(base[key as keyof SectionProperties])
 		)

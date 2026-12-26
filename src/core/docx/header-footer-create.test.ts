@@ -94,13 +94,18 @@ describe('creating headers and footers', () => {
 		expect(Buffer.from(saved).equals(Buffer.from(original))).toBe(true);
 	});
 
-	it('rejects a part name that could escape the word folder', async () => {
+	it('saves a part whose name could escape the word folder inside it', async () => {
 		const loaded = await loadDocx(await plainPackage());
 		const model = structuredClone(loaded.model);
 		must(model.sections?.[0], 'section').footers = {
 			default: { partName: '../evil.xml', blocks: [pageNumber('f1')] },
 		};
-		await expect(loaded.save(model)).rejects.toThrow(/Unsupported footer part name/);
+		const bytes = await loaded.save(model);
+		const names = Object.keys((await JSZip.loadAsync(bytes)).files);
+		expect(names).toContain('word/footer1.xml');
+		expect(names.join()).not.toContain('evil');
+		const { model: again } = await loadDocx(bytes);
+		expect(again.sections?.[0]?.footers?.default?.partName).toBe('word/footer1.xml');
 	});
 
 	it('saves a new document with a footer instead of refusing it', async () => {

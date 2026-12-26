@@ -43,6 +43,33 @@ function editHeader(model: DocumentModel, edit: (paragraph: Paragraph) => void) 
 }
 
 describe('header and footer editing', () => {
+	it('gives a new part a free name where it has none that a part can have', async () => {
+		const loaded = await loadDocx(await fixture());
+		const model = cloneModel(loaded.model);
+		const part = (partName: string, text: string) => ({
+			partName,
+			blocks: [{ type: 'paragraph' as const, id: text, runs: [{ text }] }],
+		});
+		const [one, two] = [at(model.sections, 0), at(model.sections, 1)];
+		one.headers = { ...one.headers, first: part('word/document.xml', 'top') };
+		one.footers = { ...one.footers, first: part('word/document.xml', 'bottom') };
+		// A footer cannot be the part of a header, not even of one the file has.
+		two.footers = { default: part('word/header1.xml', 'kept') };
+		two.headers = { ...two.headers, even: part('../up.xml', 'even') };
+		two.headers.default = one.headers.default!;
+		const { model: again } = await loadDocx(await loaded.save(model));
+		const textOf = (slot: { blocks: DocumentModel['blocks'] } | undefined) =>
+			expectParagraph(must(slot, 'part').blocks[0])
+				.runs.map(({ text }) => text)
+				.join('');
+		const sections = must(again.sections, 'sections');
+		expect(textOf(sections[0]!.headers?.first)).toBe('top');
+		expect(textOf(sections[0]!.footers?.first)).toBe('bottom');
+		expect(textOf(sections[1]!.headers?.even)).toBe('even');
+		expect(textOf(sections[1]!.footers?.default)).toBe('kept');
+		expect(textOf(sections[1]!.headers?.default)).toBe('Draft');
+	});
+
 	it('removes a local reference when linking and preserves copied XML and relationships when unlinking', async () => {
 		const input = await JSZip.loadAsync(await fixture());
 		const sourceXml = (await input.file('word/header1.xml')!.async('string')).replace(

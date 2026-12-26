@@ -42,6 +42,7 @@ import {
 	applyHeaderFooterEdits,
 	createHeaderFooterParts,
 	headerFooterRelationships,
+	withNewPartNames,
 } from './write-header-footer';
 import { applyNoteEdits } from './write-notes';
 import { writeNewRelationships } from './part-relationships';
@@ -224,6 +225,7 @@ export async function saveDocx(
 		);
 	}
 	// Header/footer parts the model added exist (with their relationships) before the body is written.
+	model = withNewPartNames(model, binding?.base, sourceEntries);
 	const created = await createHeaderFooterParts(zip, model, binding?.base, docPrIds);
 	const existingRelationships = parseRelationships(
 		await zip.file(documentRelationshipsPart(zip))?.async('string'),

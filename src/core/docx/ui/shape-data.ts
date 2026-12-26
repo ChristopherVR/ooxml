@@ -171,6 +171,26 @@ const layer = part(
 
 const crop = part(numbers('cropLeft', 'cropTop', 'cropRight', 'cropBottom'));
 
+const samples = when(
+	(value) => Array.isArray(value) && value.every((item) => number(item) === item),
+);
+const ink = part(
+	{
+		strokes: items(
+			part(
+				{
+					...each(['path', 'color'], string),
+					...numbers('width', 'opacity', 'startTimestamp', 'durationMs'),
+					...each(['pressures', 'tiltAngles', 'tiltMagnitudes'], samples),
+				},
+				['path', 'color', 'width', 'opacity'],
+			),
+		),
+		...numbers('width', 'height'),
+	},
+	['strokes', 'width', 'height'],
+);
+
 /** How a picture is drawn, on its own or in a group. */
 const PICTURE = {
 	transform: part(numbers('rotation')),
@@ -204,6 +224,8 @@ const PICTURE = {
 	}),
 	inlineEffectExtentPx: all(number, 'left', 'top', 'right', 'bottom'),
 	linkedPicture: part({ url: string, crop }, ['url']),
+	ink,
+	legacyInk: ink,
 } satisfies { readonly [Name in keyof InlineImage]?: Reader };
 const picture = part({ ...each(['partName', 'altText'], string), ...PICTURE });
 /** What a chart is named by; painting it takes anything else (`docxChartPaint`). */

@@ -226,7 +226,7 @@ const drawing = part(DRAWING);
 function checkedImage(image: TextRun['image']): TextRun['image'] {
 	if (!isPicture(image)) return undefined;
 	const read = drawing(image) as NonNullable<TextRun['image']>;
-	return image!.shape && !read.shape ? undefined : read;
+	return (image!.shape && !read.shape) || (image!.ink && !read.ink) ? undefined : read;
 }
 
 function checkedRun(given: TextRun): TextRun {

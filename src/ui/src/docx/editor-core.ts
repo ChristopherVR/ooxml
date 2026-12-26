@@ -754,7 +754,7 @@ export class EditorCore {
 	}
 
 	/** What was left out before now (loading a file counts too), and the session that was told so. */
-	private leftOutSeen = Infinity;
+	private leftOutSeen: number | undefined;
 	private leftOutReported: unknown;
 
 	/** `stored`: what is shown is a version of the open file, and whether edits are left to save. */
@@ -767,6 +767,7 @@ export class EditorCore {
 			return;
 		}
 		if (remote) transaction.setMeta(REMOTE_TRANSACTION_META, true);
+		this.leftOutSeen ??= leftOut.count;
 		const previousDoc = view.state.doc;
 		const previousParts = view.state.doc.attrs.sectionParts;
 		const previousNotes = view.state.doc.attrs.noteParts;
@@ -805,12 +806,15 @@ export class EditorCore {
 		// non-body parts as the basis for conversion.
 		const incomingModel = modelForAcceptedEdit(transaction);
 		if (incomingModel) this.model = incomingModel;
+		const attrs = this.collab.shared
+			? docxCollaborationStack().sharedSettings.soundSettings(next.doc.attrs, this.model)
+			: next.doc.attrs;
 		const stylesChanged = previousDoc.attrs.styleCatalogs !== next.doc.attrs.styleCatalogs;
-		if (stylesChanged) this.model = withStyleCatalogs(this.model, next.doc);
+		if (stylesChanged) this.model = withStyleCatalogs(this.model, { attrs });
 		const themeChanged = previousDoc.attrs.documentTheme !== next.doc.attrs.documentTheme;
 		if (themeChanged) {
 			const { theme: _old, ...rest } = this.model;
-			const theme: DocumentModel['theme'] | null = next.doc.attrs.documentTheme;
+			const theme: DocumentModel['theme'] | null = attrs.documentTheme;
 			this.model = theme ? { ...rest, theme } : rest;
 		}
 		view.updateState(next);

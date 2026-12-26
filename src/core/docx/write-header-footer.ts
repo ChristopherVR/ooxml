@@ -77,6 +77,47 @@ export function newHeaderFooterParts(
 }
 
 /**
+ * `model` with a name of its own for each new header or footer part: one that no part can have, or
+ * that another part of the package has, or none, is replaced by a free one, so that its text is
+ * saved.
+ */
+export function withNewPartNames(
+	model: DocumentModel,
+	base: DocumentModel | undefined,
+	names: Iterable<string>,
+): DocumentModel {
+	const taken = new Set(Array.from(names, (name) => name.toLowerCase()));
+	const given = new Map<string, string>();
+	for (const section of base?.sections ?? [])
+		for (const kind of KINDS)
+			for (const content of Object.values(section[kind] ?? {}))
+				if (content?.partName) given.set(kind + content.partName, content.partName);
+	let changed = false;
+	const sections = model.sections?.map((section, index) => {
+		const next = { ...section };
+		for (const kind of KINDS)
+			for (const [slot, content] of Object.entries(section[kind] ?? {})) {
+				if (!content) continue;
+				const { partName } = content;
+				const key = kind + (partName || `${slot} ${index}`);
+				let name = given.get(key) ?? partName ?? '';
+				if (!given.has(key)) {
+					if (!/^word\/[\w-]+\.xml$/.test(name) || taken.has(name.toLowerCase()))
+						for (let n = 1; taken.has(name) || n === 1; n++)
+							name = `word/${PART_KINDS[kind].relation}${n}.xml`;
+					taken.add(name.toLowerCase());
+					given.set(key, name);
+				}
+				if (name === partName) continue;
+				changed = true;
+				next[kind] = { ...next[kind], [slot]: { ...content, partName: name } };
+			}
+		return next;
+	});
+	return changed ? { ...model, sections: sections! } : model;
+}
+
+/**
  * A copied header's relationships, each ink part copied for it: ink edited in the copy must not
  * change the header it was copied from, which shares nothing else that is edited in place.
  */
@@ -128,12 +169,6 @@ export async function createHeaderFooterParts(
 	);
 	for (const { partName, kind } of newHeaderFooterParts(model, base)) {
 		const info = PART_KINDS[kind];
-		if (!/^word\/[A-Za-z0-9_-]+\.xml$/.test(partName))
-			throw new Error(`Unsupported ${info.relation} part name: ${partName}`);
-		if (zip.file(partName))
-			throw new Error(
-				`Cannot add ${info.relation} part ${partName}: the package already contains a part with that name that no section references.`,
-			);
 		zip.file(
 			partName,
 			`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:${info.root} xmlns:w="${WORD_NS}" xmlns:r="${RELATIONSHIPS}"/>`,

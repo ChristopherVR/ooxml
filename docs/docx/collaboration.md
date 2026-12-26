@@ -283,13 +283,18 @@ editor.addEventListener('document-warning', (event) => {
 What a co-author's editor sends is checked, in the body as in a note, header, footer or
 page setup. A value the document cannot hold is left out of the model, and with it of
 what you save or print, and the editor [says so](#notices). The value itself stays in the
-shared document. Mail merge, themes, styles and document properties are not checked this way yet.
+shared document. Themes, styles, mail merge settings and page setup are checked the same way: what is
+no color, font, format or setting stays as the document had it before, a section break that ends at a
+table is left out, and a document always keeps one section. A header or footer whose part has a name
+that no part of a file can have, or that another part has, is saved under a free name with its text.
+A picture whose image never arrives is saved as its text.
 
 The shape, the text box and the look of a drawing are also checked before the page draws them.
 A drawing is drawn without a fill, line, effect, path or group member that cannot be read, a
 picture without a border, effect, crop, outline or turn that cannot be read, and legacy WordArt
 without a text that is longer than a file can hold. A drawing whose shape is no shape is not
-drawn or saved. The data of a chart, SmartArt and ink are not checked field by field yet.
+drawn or saved, and neither is ink without strokes. The data of a chart and of SmartArt are not
+checked field by field: a save that they would stop writes the drawing as its text.
 
 Editors of an earlier version can stay in the room, but they know these lists only
 whole. What such an editor changes in one replaces the whole list as it last saw it: a

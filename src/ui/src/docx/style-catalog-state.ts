@@ -21,7 +21,7 @@ function renumbered(
 }
 
 /** Catalog changes are root attributes so undo and redo restore the whole edit atomically. */
-export function withStyleCatalogs(model: DocumentModel, doc: Node): DocumentModel {
+export function withStyleCatalogs(model: DocumentModel, doc: Pick<Node, 'attrs'>): DocumentModel {
 	const change:
 		| (StyleCatalogs & { numberingToInstall?: DocumentModel['numberingCatalog'] })
 		| null = doc.attrs.styleCatalogs;

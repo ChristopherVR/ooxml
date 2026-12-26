@@ -502,6 +502,7 @@ export {
 } from './design-defaults';
 export * from './design-schemes';
 export { wordThemeXml } from './theme-save';
+export { isWritableSectionField } from './write-sections';
 export {
 	SIGNATURE_LINE_SIZE_PT,
 	documentSignatureLines,
