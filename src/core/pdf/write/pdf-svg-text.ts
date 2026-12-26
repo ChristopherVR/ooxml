@@ -207,22 +207,6 @@ function paintRotatedGlyphs(
 	return true;
 }
 
-/** A run as invisible text, stretched to the width the visible text takes. */
-function paintLayerRun(
-	page: PdfVectorPage,
-	run: Run,
-	x: number,
-	baseline: number,
-	advance: number,
-	layer: SvgTextLayer,
-): void {
-	const text = layer.visualText(run.source);
-	const natural = layer.font.width(text) * run.size;
-	if (!text || !(natural > 0)) return;
-	const scale = advance > 0 ? Math.min(400, Math.max(25, (advance / natural) * 100)) : 100;
-	page.embeddedText(layer.font, run.size, x, baseline, text, { scale, invisible: true });
-}
-
 function drawRow(
 	page: PdfVectorPage,
 	row: Element,
@@ -353,7 +337,7 @@ function drawRow(
 			wordSpacing * (run.text.match(/ /g) ?? []).length +
 			distribute * [...run.text].length;
 		if (layer) {
-			paintLayerRun(page, run, x, baseline, advance, layer);
+			layer.paint(page, { source: run.source, size: run.size, x, baseline, advance });
 			x += advance;
 			continue;
 		}

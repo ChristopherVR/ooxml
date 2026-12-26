@@ -12,6 +12,7 @@ import {
 	collectSvgImages,
 	convertSvgPage,
 	drawSvgTextLayer,
+	loadSvgRegions,
 	type SvgPageConversion,
 } from 'ooxml-core/pdf/write';
 import { rasterizePage } from './viewer-export';
@@ -150,6 +151,7 @@ export async function exportDocumentPdfDetailed(
 				if (!fontSet.has(family)) missing.add(primaryFontFamily(family) || 'sans-serif');
 				return family;
 			},
+			await loadSvgRegions(parsed),
 		);
 		if (options.pdfA) converted = archivedPage(converted, [...missing]);
 		if (converted.page) {

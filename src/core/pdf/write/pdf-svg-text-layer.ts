@@ -2,20 +2,31 @@
  * The text of a page SVG as an invisible layer (render mode 3) over a picture of that page, so a
  * page the PDF cannot draw as vectors still has selectable, searchable text. The layer uses the
  * glyphless `PdfTextLayerFont`, so it needs no font for the characters and conforms to PDF/A.
+ * Loaded only for such a page (`drawSvgTextLayer`).
  */
 import { composeAffine, IDENTITY_AFFINE, type AffineMatrix } from '../../geometry/affine';
 import { childElements } from './pdf-svg-dom';
 import { drawSvgText, type SvgFontFamilyMapper } from './pdf-svg-text';
 import { parseTransform, PdfFallback } from './pdf-svg-style';
 import { viewBoxMatrix } from './pdf-svg-viewbox';
+import { visualText } from './pdf-visual-text';
 import type { PdfFontSet } from './pdf-embedded-font';
 import type { PdfTextLayerFont } from './pdf-text-layer-font';
 import type { PdfVectorPage } from './pdf-vector';
 
-/** How `drawSvgText` writes a layer: its font, and the characters in the order they are drawn. */
+/** A piece of text in one style, and the width the visible text takes. */
+interface LayerRun {
+	source: string;
+	size: number;
+	x: number;
+	baseline: number;
+	advance: number;
+}
+
+/** How `drawSvgText` writes a layer: the font it measures with, and what writes each run. */
 export interface SvgTextLayer {
 	readonly font: PdfTextLayerFont;
-	readonly visualText: (source: string) => string;
+	paint(page: PdfVectorPage, run: LayerRun): void;
 }
 
 /** Past this many elements the rest of the page keeps its picture only. */
@@ -33,15 +44,26 @@ function childMatrix(element: Element, matrix: AffineMatrix): AffineMatrix | und
 	return composeAffine(composeAffine(own, [1, 0, 0, 1, x, y]), view);
 }
 
-/** Writes the text of `svg` (user units of one inch, y down, as `convertSvgPage` takes it). */
-export async function drawSvgTextLayer(
+/** Invisible text in the order it is drawn, stretched to the width of the visible text. */
+const textLayer = (font: PdfTextLayerFont): SvgTextLayer => ({
+	font,
+	paint(page, { source, size, x, baseline, advance }) {
+		const text = visualText(source);
+		const natural = font.width(text) * size;
+		if (!text || !(natural > 0)) return;
+		const scale = advance > 0 ? Math.min(400, Math.max(25, (advance / natural) * 100)) : 100;
+		page.embeddedText(font, size, x, baseline, text, { scale, invisible: true });
+	},
+});
+
+/** What `drawSvgTextLayer` does once this file is loaded. */
+export function paintSvgTextLayer(
 	page: PdfVectorPage,
 	svg: Element,
 	fonts: PdfFontSet,
 	familyOf?: SvgFontFamilyMapper,
-): Promise<void> {
-	const { visualText } = await import('./pdf-visual-text');
-	const layer: SvgTextLayer = { font: fonts.textLayer, visualText };
+): void {
+	const layer = textLayer(fonts.textLayer);
 	const pending: { element: Element; matrix: AffineMatrix }[] = [];
 	const queue = (parent: Element, matrix: AffineMatrix) => {
 		for (const element of childElements(parent).reverse()) pending.push({ element, matrix });

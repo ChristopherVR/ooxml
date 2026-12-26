@@ -1,4 +1,4 @@
-/** Text in drawing order, for the invisible layer; loaded only with a page that needs the layer. */
+/** Text in drawing order, for the invisible layer (`pdf-svg-text-layer.ts`), its only user. */
 import { bidiVisualOrder, visualBidiText } from '../../text/bidi';
 import { bidiLevels, firstStrongDirection } from '../../text/bidi-levels';
 import { needsBidi, withoutBidiControls } from '../../text/bidi-scan';

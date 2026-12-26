@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { buildVectorPdf, convertSvgPage, parseSvgMarkup } from './index';
+import { buildVectorPdf, convertSvgPage, loadSvgRegions, parseSvgMarkup } from './index';
+
+/** A page the way an exporter converts it: with what its patterns need. */
+const convert = async (svg: Element, size: number) =>
+	convertSvgPage(svg, size, size, new Map(), undefined, undefined, await loadSvgRegions(svg));
 
 const latin1 = (bytes: Uint8Array) => new TextDecoder('latin1').decode(bytes);
 
@@ -27,7 +31,7 @@ async function regions(options: Options = {}) {
 		</pattern></defs>
 		<path d="M 1 1 L 3 1 L 3 2 L 1 2 Z" ${options.path ?? 'fill="url(#p)"'}/></svg>`,
 	);
-	return convertSvgPage(svg!, 4, 4, new Map());
+	return convert(svg!, 4);
 }
 
 describe('gradient regions of an SVG pattern', () => {
@@ -101,7 +105,7 @@ describe('gradient regions of an SVG pattern', () => {
 			`<svg xmlns="http://www.w3.org/2000/svg"><defs><pattern id="p" patternUnits="objectBoundingBox" patternContentUnits="objectBoundingBox" width="1" height="1"><path d="M 0 0 L 1 0 L 1 1 z" fill="#ff0000"/></pattern></defs>
 			<path d="M 0 1 L 2 1" fill="none" stroke="url(#p)"/></svg>`,
 		);
-		const { page, fallback } = convertSvgPage(svg!, 2, 2, new Map());
+		const { page, fallback } = await convert(svg!, 2);
 		expect(fallback).toEqual([]);
 		expect(page!.content).not.toMatch(/^S$|^sh$/m);
 	});
@@ -116,11 +120,35 @@ describe('gradient regions of an SVG pattern', () => {
 			expect((await regions(options)).fallback[0]).toMatch(/pattern fill/);
 	});
 
+	it('leaves the page to a picture when the code for regions was not passed', async () => {
+		const pattern = (paint: string) =>
+			parseSvgMarkup(
+				`<svg xmlns="http://www.w3.org/2000/svg"><defs><pattern id="p" patternUnits="objectBoundingBox" patternContentUnits="objectBoundingBox" width="1" height="1"><path d="M 0 0 L 1 0 L 1 1 z" fill="#ff0000"/></pattern></defs><path d="M 0 0 L 2 0 L 2 2 Z" ${paint}/></svg>`,
+			);
+		for (const paint of ['fill="url(#p)"', 'fill="none" stroke="url(#p)"']) {
+			const svg = (await pattern(paint))!;
+			const { page, fallback } = convertSvgPage(svg, 2, 2, new Map());
+			expect(page).toBeUndefined();
+			expect(fallback[0]).toMatch(/pattern fill/);
+			expect((await convert(svg, 2)).fallback).toEqual([]);
+		}
+	});
+
+	it('loads the code for regions only for a drawing that may hold some', async () => {
+		const load = async (body: string) =>
+			loadSvgRegions(
+				(await parseSvgMarkup(`<svg xmlns="http://www.w3.org/2000/svg">${body}</svg>`))!,
+			);
+		expect(await load('<pattern id="p" data-office-pattern="image"/>')).toBeUndefined();
+		expect(await load('<rect width="1" height="1"/>')).toBeUndefined();
+		expect(await load('<pattern patternContentUnits="objectBoundingBox"/>')).toBeDefined();
+	});
+
 	it('refuses more regions than an Office gradient can have', async () => {
 		const many = '<path d="M 0 0 L 1 0 L 1 1 z" fill="#ff0000"/>'.repeat(1025);
 		const svg = await parseSvgMarkup(
 			`<svg xmlns="http://www.w3.org/2000/svg"><defs><pattern id="p" patternUnits="objectBoundingBox" patternContentUnits="objectBoundingBox" width="1" height="1">${many}</pattern></defs><path d="M 0 0 L 2 0 L 2 2 Z" fill="url(#p)"/></svg>`,
 		);
-		expect(convertSvgPage(svg!, 2, 2, new Map()).fallback[0]).toMatch(/pattern fill/);
+		expect((await convert(svg!, 2)).fallback[0]).toMatch(/pattern fill/);
 	});
 });

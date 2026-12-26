@@ -5,6 +5,7 @@ import {
 	buildVectorPdf,
 	collectSvgImages,
 	convertSvgPage,
+	loadSvgRegions,
 	pdfPictureResource,
 } from 'ooxml-core/pdf/write';
 import { assertViewableDocument, copySnapshotScene } from 'ooxml-core/visio/ui';
@@ -45,7 +46,15 @@ it('exports triangle regions as clipped axial shadings, not a picture of the pag
 		style.lineGradient = gradient;
 		const { svg, width, height } = exportPageSvg(document, 0);
 		const parsed = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
-		const { page, fallback, degraded } = convertSvgPage(parsed, width, height, new Map());
+		const { page, fallback, degraded } = convertSvgPage(
+			parsed,
+			width,
+			height,
+			new Map(),
+			undefined,
+			undefined,
+			await loadSvgRegions(parsed),
+		);
 		expect([fallback, degraded]).toEqual([[], []]);
 		expect(page!.shadings.size).toBe(4);
 		expect([...page!.shadings.values()].every(({ kind }) => kind === 'axial')).toBe(true);

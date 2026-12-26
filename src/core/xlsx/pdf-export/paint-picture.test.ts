@@ -190,3 +190,12 @@ it('reports soft edges, 3-D and the shadow of a picture that shows what is under
 		false,
 	);
 });
+
+it('draws the gradient regions of an SVG picture as shadings', async () => {
+	const svg =
+		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 1"><defs><linearGradient id="g"><stop offset="0" stop-color="#ff0000"/><stop offset="1" stop-color="#0000ff"/></linearGradient><pattern id="p" patternUnits="objectBoundingBox" patternContentUnits="objectBoundingBox" width="1" height="1"><path d="M 0 0 L 0 1 L 1 1 z" fill="url(#g)"/><path d="M 0 0 L 1 0 L 1 1 z" fill="url(#g)"/></pattern></defs><rect width="2" height="1" fill="url(#p)"/></svg>';
+	const { book } = pictureBook({}, new TextEncoder().encode(svg), 'image/svg+xml');
+	const { bytes, report } = await exportXlsxPdf(book);
+	expect(report.notes.filter((note) => note.includes('SVG picture'))).toEqual([]);
+	expect(new TextDecoder('latin1').decode(bytes).match(/\/ShadingType 2/g)).toHaveLength(2);
+});

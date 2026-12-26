@@ -61,6 +61,24 @@ const sharedPdfWriter: NonNullable<Options['esbuildPlugins']>[number] = {
 	},
 };
 
+/**
+ * What the PDF writer loads on demand for an SVG page (`pdf/write/pdf-svg-on-demand.ts`) are chunks
+ * that take the rest of the writer from its own entry, which has loaded by then. Importing the
+ * modules themselves would split the entry into the parts they share, which costs every host more
+ * than the chunks save.
+ */
+const pdfWriteOnDemand: NonNullable<Options['esbuildPlugins']>[number] = {
+	name: 'pdf-write-on-demand',
+	setup(build) {
+		build.onResolve({ filter: /^\.\/pdf-/ }, (args) =>
+			args.path !== './pdf-visual-text' &&
+			/[\\/]pdf[\\/]write[\\/]pdf-svg-(?:regions|text-layer)\.ts$/.test(args.importer)
+				? { path: 'ooxml-core/pdf/write', external: true }
+				: undefined,
+		);
+	},
+};
+
 /** The e-mail printer appends attached Office files with the areas' own entries, loaded on demand. */
 const emailEngines: NonNullable<Options['esbuildPlugins']>[number] = {
 	name: 'email-engines',
@@ -812,7 +830,7 @@ const configs: Options[] = [
 		format: ['esm'],
 		splitting: true,
 		external: [...shared.external, 'ooxml-core/xml'],
-		esbuildPlugins: [siblingEntries, sharedPdfWriter],
+		esbuildPlugins: [siblingEntries, sharedPdfWriter, pdfWriteOnDemand],
 		esbuildOptions(options) {
 			options.chunkNames = 'pdf/write/chunks/[name]-[hash]';
 		},

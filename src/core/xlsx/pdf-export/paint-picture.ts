@@ -4,6 +4,7 @@ import { rotateDelta } from '../../geometry/element-transform';
 import {
 	collectSvgImages,
 	drawSvgSubtree,
+	loadSvgRegions,
 	optimizePdfPicture,
 	pathOperators,
 	parseSvgMarkup,
@@ -102,6 +103,7 @@ export async function prepareWorksheetPicture(
 		else svg = undefined;
 	}
 	const images = new Map<string, PdfImageResource>();
+	const regions = svg && (await loadSvgRegions(svg));
 	if (svg) {
 		for (const href of collectSvgImages(svg)) {
 			const image = pdfDataPictureResource(href);
@@ -193,7 +195,8 @@ export async function prepareWorksheetPicture(
 					page.save();
 					page.concat([1, 0, 0, 1, x - left * width, y - top * height]);
 					page.concat(viewBoxMatrix(svg, width, height));
-					for (const note of drawSvgSubtree(page, svg, images, fonts)) warn(PDF_SVG_NOTES[note]);
+					const notes = drawSvgSubtree(page, svg, images, fonts, 1, true, undefined, regions);
+					for (const note of notes) warn(PDF_SVG_NOTES[note]);
 					page.restore();
 				});
 				page.restore();

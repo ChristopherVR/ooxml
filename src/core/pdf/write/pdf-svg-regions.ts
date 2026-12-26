@@ -2,6 +2,7 @@
  * An SVG `<pattern>` that fills the bounding box once with adjoining regions, each in a flat colour
  * or a gradient of its own (Visio's rectangular and path gradients). PDF has no such paint: a fill
  * is drawn as one clipped shading per region, and an outline takes the same drawing as a tile.
+ * Loaded only for a drawing that has such a pattern (`loadSvgRegions`).
  */
 import { composeAffine, IDENTITY_AFFINE, type AffineMatrix } from '../../geometry/affine';
 import { mapShading, type PdfPathPaintOptions } from './pdf-drawing';
@@ -9,7 +10,7 @@ import { pathOperators, parsePath, type PathSegment } from './pdf-path';
 import { childElements } from './pdf-svg-dom';
 import { gradientPaint, isGradient, pathBounds, type GradientPaint } from './pdf-svg-gradient';
 import { number, parseColor, parseTransform, urlId } from './pdf-svg-style';
-import type { PdfShading, PdfVectorPage } from './pdf-vector';
+import { PdfVectorPage, type PdfShading } from './pdf-vector';
 
 type Point = readonly [x: number, y: number];
 
@@ -168,7 +169,7 @@ function grown(points: readonly Point[], bleed: number): Point[] {
  * Paints the regions in the current space, one clipped shading each. Regions of one opacity reach
  * a little under each other and are painted opaque, so the caller applies `opacity` to the whole.
  */
-export function paintRegions(
+function paintRegions(
 	page: PdfVectorPage,
 	{ regions, opacity }: RegionPaint,
 	placement: AffineMatrix,
@@ -196,16 +197,14 @@ export function paintRegions(
 }
 
 /** The bleed in the units of `page`'s current space. */
-export function regionBleed(page: PdfVectorPage): number {
+function regionBleed(page: PdfVectorPage): number {
 	const [a, b, c, d] = page.currentTransform();
 	const scale = Math.sqrt(Math.abs(a * d - b * c));
 	return scale > 0 ? BLEED / scale : 0;
 }
 
 /** A mask of one opacity, for a group whose overlapping parts must not add up. */
-export const constantMask = (
-	opacity: number,
-): { shading: PdfShading; matrices: AffineMatrix[] } => ({
+const constantMask = (opacity: number): { shading: PdfShading; matrices: AffineMatrix[] } => ({
 	shading: {
 		kind: 'axial',
 		coords: [0, 0, 1, 0],
@@ -213,3 +212,50 @@ export const constantMask = (
 	},
 	matrices: [],
 });
+
+/** Fills a path of the current space with the regions of `paint`. */
+export function fillRegions(
+	page: PdfVectorPage,
+	paint: RegionPaint,
+	path: {
+		segments: readonly PathSegment[];
+		bounds: [number, number, number, number];
+		evenOdd: boolean;
+		opacity: number;
+	},
+	options?: PdfPathPaintOptions,
+): void {
+	const asked = path.opacity * (paint.opacity ?? 1);
+	const alpha = options?.mapOpacity?.(asked) ?? asked;
+	if (!(alpha > 0) || !paint.regions.length) return;
+	const draw = () => {
+		const bleed = regionBleed(page);
+		page.save();
+		for (const operator of pathOperators(path.segments)) page.op(operator);
+		page.op(path.evenOdd ? 'W* n' : 'W n');
+		for (const placement of paint.placements) paintRegions(page, paint, placement, bleed, options);
+		page.restore();
+	};
+	// The regions overlap a little, so their opacity is that of the group they form.
+	if (alpha < 1) page.maskedGroup(path.bounds, constantMask(alpha), draw);
+	else draw();
+}
+
+/**
+ * What sets the regions as the colour of an outline: a tile that repeats past the bounding box, as
+ * in SVG. `undefined` when the shape has no area for one.
+ */
+export function regionStroke(
+	page: PdfVectorPage,
+	paint: RegionPaint,
+	options?: PdfPathPaintOptions,
+): (() => void) | undefined {
+	const placement = paint.placements[0];
+	if (!placement) return undefined;
+	return () => {
+		const tile = new PdfVectorPage(1, 1);
+		const size = Math.sqrt(Math.abs(placement[0] * placement[3]));
+		paintRegions(tile, paint, IDENTITY_AFFINE, regionBleed(page) / size, options);
+		page.strokePattern(tile, [placement]);
+	};
+}

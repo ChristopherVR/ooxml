@@ -6,19 +6,14 @@
  * use a picture of the page instead.
  */
 import type { PdfFontSet } from './pdf-embedded-font';
-import { IDENTITY_AFFINE, type AffineMatrix } from '../../geometry/affine';
+import type { AffineMatrix } from '../../geometry/affine';
 import { PdfVectorPage, type PdfImageResource } from './pdf-vector';
 import { isRectanglePath, pathEnds, pathOperators, parsePath, type PathSegment } from './pdf-path';
 import { mapShading, paintPdfImage, paintPdfPath, type PdfPathPaintOptions } from './pdf-drawing';
 import { drawSvgText, type SvgFontFamilyMapper } from './pdf-svg-text';
 import { gradientPaint, isGradient, pathBounds, type GradientPaint } from './pdf-svg-gradient';
-import {
-	constantMask,
-	paintRegions,
-	regionBleed,
-	regionPaint,
-	type RegionPaint,
-} from './pdf-svg-regions';
+import type { SvgRegions } from './pdf-svg-on-demand';
+import type { RegionPaint } from './pdf-svg-regions';
 import { PDF_SVG_NOTES, type PdfSvgNoteCode } from './pdf-svg-notes';
 import { childElements, descendantElements, elementId } from './pdf-svg-dom';
 import { basicShapePath } from './pdf-svg-shapes';
@@ -109,6 +104,7 @@ class Converter {
 		readonly allowPathClip = true,
 		readonly allowPatterns = true,
 		readonly pathPaint?: PdfPathPaintOptions,
+		readonly regions?: SvgRegions,
 	) {}
 	slot: SvgSlotPainter | undefined;
 	/** Set while a glow group is drawn: the halo width in the group's units. */
@@ -210,33 +206,10 @@ class Converter {
 		const target = this.#byId(urlId(value));
 		// As for outlines: a tile has no room for a pattern of its own, and a glow has one colour.
 		if (!target || !this.allowPatterns || this.#glow !== undefined) return undefined;
-		const paint = regionPaint(target, bounds, (id) => this.#byId(id));
+		const paint = this.regions?.regionPaint(target, bounds, (id) => this.#byId(id));
 		if (paint?.spreadApproximated) this.degraded.add('gradientSpreadApproximated');
 		this.#nodes += paint?.regions.length ?? 0;
 		return paint;
-	}
-	#fillRegions(
-		paint: RegionPaint,
-		segments: readonly PathSegment[],
-		bounds: [number, number, number, number],
-		opacity: number,
-		evenOdd: boolean,
-	): void {
-		const asked = opacity * (paint.opacity ?? 1);
-		const alpha = this.pathPaint?.mapOpacity?.(asked) ?? asked;
-		if (!(alpha > 0) || !paint.regions.length) return;
-		const draw = () => {
-			const bleed = regionBleed(this.page);
-			this.page.save();
-			for (const operator of pathOperators(segments)) this.page.op(operator);
-			this.page.op(evenOdd ? 'W* n' : 'W n');
-			for (const placement of paint.placements)
-				paintRegions(this.page, paint, placement, bleed, this.pathPaint);
-			this.page.restore();
-		};
-		// The regions overlap a little, so their opacity is that of the group they form.
-		if (alpha < 1) this.page.maskedGroup(bounds, constantMask(alpha), draw);
-		else draw();
 	}
 	walk(element: Element, alpha: number): void {
 		if (++this.#nodes > MAX_NODES) throw new PdfFallback('too many drawing nodes');
@@ -455,7 +428,12 @@ class Converter {
 			this.page.restore();
 		}
 		if (regions && bounds)
-			this.#fillRegions(regions, segments, bounds, alpha * fillOpacity, evenOdd);
+			this.regions?.fillRegions(
+				this.page,
+				regions,
+				{ segments, bounds, evenOdd, opacity: alpha * fillOpacity },
+				this.pathPaint,
+			);
 		const line = outline && {
 			width,
 			cap: cap === 'round' ? 1 : cap === 'square' ? 2 : 0,
@@ -483,7 +461,7 @@ class Converter {
 		this.page.restore();
 		const setPaint = along
 			? () => this.page.strokeShading(mapShading(along.shading, this.pathPaint), along.matrices)
-			: tiled && this.#strokeTile(tiled);
+			: tiled && this.regions?.regionStroke(this.page, tiled, this.pathPaint);
 		if (setPaint && line && stroke) {
 			const asked = alpha * stroke.a * strokeOpacity;
 			const opacity = this.pathPaint?.mapOpacity?.(asked) ?? asked;
@@ -508,18 +486,6 @@ class Converter {
 			} else draw();
 		}
 		if (outline) this.#markers(element, segments, alpha);
-	}
-	/** Sets regions as the outline's colour: a tile that repeats past the bounding box, as in SVG. */
-	#strokeTile(paint: RegionPaint): (() => void) | undefined {
-		const placement = paint.placements[0];
-		if (!placement) return undefined;
-		return () => {
-			const tile = new PdfVectorPage(1, 1);
-			const size = Math.sqrt(Math.abs(placement[0] * placement[3]));
-			const bleed = regionBleed(this.page) / size;
-			paintRegions(tile, paint, IDENTITY_AFFINE, bleed, this.pathPaint);
-			this.page.strokePattern(tile, [placement]);
-		};
 	}
 	/** Set while a marker is drawn: its own shapes carry none, so a marker cannot hold itself. */
 	#marking = false;
@@ -579,7 +545,8 @@ class Converter {
 
 /**
  * Convert the static page SVG to a PDF page `widthIn` x `heightIn` inches. Never throws for
- * unsupported content: it returns `fallback` reasons instead.
+ * unsupported content: it returns `fallback` reasons instead. Pass `loadSvgRegions(svg)` for a page
+ * that may hold gradient regions; without it a page with some reports them as a `fallback`.
  */
 export function convertSvgPage(
 	svg: Element,
@@ -588,9 +555,20 @@ export function convertSvgPage(
 	images: ReadonlyMap<string, PdfImageResource>,
 	fonts?: PdfFontSet,
 	familyOf?: SvgFontFamilyMapper,
+	regions?: SvgRegions,
 ): SvgPageConversion {
 	const page = new PdfVectorPage(widthIn * 72, heightIn * 72);
-	const converter = new Converter(svg, page, images, fonts, familyOf);
+	const converter = new Converter(
+		svg,
+		page,
+		images,
+		fonts,
+		familyOf,
+		true,
+		true,
+		undefined,
+		regions,
+	);
 	try {
 		// SVG user space is y-down inches: map it to PDF points, origin bottom left.
 		page.concat([72, 0, 0, -72, 0, page.height]);
@@ -611,7 +589,7 @@ export function convertSvgPage(
  * Draw the children of one `<svg>` root into `page` in the page's current space (SVG user
  * units). Throws `PdfFallback` for content the vector path cannot represent, so a caller can
  * draw that subtree as a picture instead; returns what was simplified, as codes
- * (`PDF_SVG_NOTES` has their English).
+ * (`PDF_SVG_NOTES` has their English). `regions` is as for `convertSvgPage`.
  */
 export function drawSvgSubtree(
 	page: PdfVectorPage,
@@ -621,6 +599,7 @@ export function drawSvgSubtree(
 	alpha = 1,
 	allowPathClip = true,
 	pathPaint?: PdfPathPaintOptions,
+	regions?: SvgRegions,
 ): PdfSvgNoteCode[] {
 	const converter = new Converter(
 		svg,
@@ -631,6 +610,7 @@ export function drawSvgSubtree(
 		allowPathClip,
 		true,
 		pathPaint,
+		regions,
 	);
 	for (const child of childElements(svg)) converter.walk(child, alpha);
 	return [...converter.degraded];
