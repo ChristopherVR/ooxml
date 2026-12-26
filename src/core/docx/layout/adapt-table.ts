@@ -495,6 +495,8 @@ export function adaptTable(
 						lastColumn: start + span - 1,
 						rowCount: table.rows.length,
 						columnCount,
+						first: cellIndex === 0,
+						last: cellIndex === row.length - 1,
 						...(spacing?.[rowIndex] !== undefined ? { separate: true as const } : {}),
 					},
 					model.tableStyles,

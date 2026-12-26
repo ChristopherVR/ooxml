@@ -127,6 +127,8 @@ export function tableCellViews(
 					lastColumn: column + colspan - 1,
 					rowCount: block.rows.length,
 					columnCount,
+					first: columnIndex === 0,
+					last: columnIndex === row.length - 1,
 					...(spacing ? { separate: true as const } : {}),
 				},
 				tableStyles,

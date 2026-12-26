@@ -18,11 +18,9 @@ const KNOWN_TO_DIFFER = [
 	'random-02',
 	'random-06',
 	'random-14',
-	'random-16',
 	'random-38',
 	'held-out-22',
 	'held-out-39',
-	'held-out-52',
 	'held-out-55',
 ];
 

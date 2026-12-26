@@ -30,6 +30,12 @@ export interface CellPlacement {
 	lastColumn: number;
 	rowCount: number;
 	columnCount: number;
+	/**
+	 * The cell is the first or last of its row: it has the table's outer border on that side, also
+	 * beside columns the row leaves out (measured, Word 16.0.20625). By column when not given.
+	 */
+	first?: boolean;
+	last?: boolean;
 	/** The row has cell spacing: the table's outer borders are not the cell's, on any side. */
 	separate?: true;
 }
@@ -85,8 +91,8 @@ export function resolveCellVisuals(
 	const boundary: Record<Side, boolean> = {
 		top: outer && placement.row === 0,
 		bottom: outer && placement.lastRow === placement.rowCount - 1,
-		left: outer && placement.column === 0,
-		right: outer && placement.lastColumn === placement.columnCount - 1,
+		left: outer && (placement.first ?? placement.column === 0),
+		right: outer && (placement.last ?? placement.lastColumn === placement.columnCount - 1),
 	};
 	const borders = {} as Record<Side, TableBorderSide>;
 	for (const side of ['top', 'bottom', 'left', 'right'] as const) {

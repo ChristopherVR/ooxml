@@ -14,6 +14,7 @@ Measured:
 - The first cell of a row is at the right. `left` and `start` alike mean the side where the rows start, the right one: in the borders of the table and its cells, in `w:jc` and in `w:tblInd`, which counts from the right margin and only without another alignment.
 - The cell margins are not turned round: a left margin is at the left of the cell.
 - `w:gridBefore` leaves columns out at the right.
+- The first and last cell of every row have the outer borders of the table, also beside columns the row leaves out. (`../../table-gap-borders.test.ts` has the same for a table from left to right.)
 - A `w:bidiVisual` in a table style, in its own properties or for the whole table, changes nothing, and Word leaves it out when it saves.
 - Turning a table round (`Rows.TableDirection`) writes `w:bidiVisual` and leaves the borders, the alignment and the indent as they are.
 - `Borders(wdBorderLeft)` of a cell is the one seen at the left: Word writes `w:right`.
