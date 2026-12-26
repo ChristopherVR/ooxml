@@ -542,7 +542,8 @@ Numeric collection indexes start at one.
   editor uses this for a button whose macro is in another workbook, after asking the user (see
   [Macros in a linked workbook](embedding.md#macros-in-a-linked-workbook)). Give both hosts the same
   `application` object to share `Application.EnableEvents`, and `VbaRunner` a `settle` callback to
-  let the open workbook's event handlers end before the linked macro goes on.
+  let the open workbook's event handlers end before the linked macro goes on. An `allowed` callback is
+  asked before each request of a run; false stops the Worker before the request does anything.
 - In editable sessions, PowerPoint can replace supported shape text, and Visio can replace
   plain shape text and set supported ShapeSheet cell results. These writes go through the
   editor's edit and undo commands. A stale object or a document change can stop a write.

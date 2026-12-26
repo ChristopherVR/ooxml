@@ -53,9 +53,17 @@ async function setup(
 		return object;
 	};
 	const lines: string[] = [];
+	let receive: ((data: unknown) => void) | undefined;
 	const runner = new VbaRunner({
 		start: () => {
-			const real = channel();
+			const worker = channel();
+			const real = {
+				...worker,
+				onMessage(listener: (data: unknown) => void) {
+					receive = listener;
+					return worker.onMessage(listener);
+				},
+			};
 			if (!forged) return real;
 			return {
 				...real,
@@ -97,7 +105,9 @@ End Sub`,
 		})),
 	});
 	expect(loaded.diagnostics).toEqual([]);
-	return { runner, lines };
+	/** Has the runner stop its Worker, as for any message that is none of the protocol. */
+	const stop = () => receive!({ type: 'nonsense' });
+	return { runner, lines, stop };
 }
 
 describe('controls of a document module', () => {
@@ -157,6 +167,23 @@ End Sub`,
 		expect(result.ok).toBe(false);
 		expect((await runner.run('Main.CommandButton1_Click')).ok).toBe(true);
 	});
+});
+
+it('finds no handler, and raises no error, after the Worker was stopped', async () => {
+	const { runner, lines, stop } = await setup(
+		{ Sheet1: ['CommandButton1', 'Box'] },
+		`Private Sub CommandButton1_Click()
+ Debug.Print "button"
+End Sub`,
+	);
+	expect((await runner.fireControl('Sheet1', 'CommandButton1', 'Click')).ok).toBe(true);
+	stop();
+	expect(await runner.fireControl('Sheet1', 'Box', 'Click')).toEqual({
+		status: 'completed',
+		ok: true,
+	});
+	expect((await runner.fireControl('Sheet1', 'CommandButton1', 'Click')).ok).toBe(true);
+	expect(lines).toEqual(['button', 'button']);
 });
 
 describe('controlOwners', () => {

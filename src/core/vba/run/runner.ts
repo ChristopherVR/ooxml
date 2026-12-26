@@ -84,6 +84,11 @@ export interface VbaRunnerOptions {
 	 * another project returns when their handlers have ended. The run's time limit waits meanwhile.
 	 */
 	readonly settle?: () => Promise<void> | undefined;
+	/**
+	 * Asked before each host request and dialog of a run: false stops the Worker, and the request does
+	 * nothing. For a host whose permission to run macros can end while one runs.
+	 */
+	readonly allowed?: () => boolean;
 	/** Debug.Print lines (the Immediate window). */
 	readonly debug?: (text: string) => void;
 	/** Explicit debug runs only. Close the debugger when the signal aborts. */
@@ -452,6 +457,8 @@ export class VbaRunner {
 			const name = owner?.controls?.find((each) => same(each, control));
 			if (!owner || !name || !VBA_CONTROL_EVENTS.includes(event)) return nothing;
 			const handler = `${name}_${event}`;
+			// A stopped Worker took the list of procedures along. One that does not start reports below.
+			await this.#ensureLoaded().catch(() => undefined);
 			if (
 				this.#loaded &&
 				!this.#loaded.procedures.some((p) => same(p.module, owner.module) && same(p.name, handler))
@@ -749,6 +756,10 @@ export class VbaRunner {
 		if (!this.#running || this.#runEnded.signal.aborted) return false;
 		if (this.#answering) {
 			this.#stop('The macro Worker sent another request before its previous request completed.');
+			return false;
+		}
+		if (this.#options.allowed?.() === false) {
+			this.#stop('Macros may no longer run here.');
 			return false;
 		}
 		this.#answering = true;
