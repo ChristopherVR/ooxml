@@ -51,7 +51,8 @@ it('passes the directory on to the pane, and takes it away again', () => {
 
 it('shares a mention with the others in the room and keeps it in the file', async () => {
 	const hub = createMemoryHub();
-	const [a, b] = [0, 1].map((index) => {
+	// Both are in the room before either editor joins it: a session alone has nobody to sync with.
+	const room = [0, 1].map((index) => {
 		const session = createCollabSession({
 			roomId: 'mentions',
 			provider: transportProvider({ transport: hub.createTransport('mentions') }),
@@ -60,6 +61,9 @@ it('shares a mention with the others in the room and keeps it in the file', asyn
 			teardown: false,
 		});
 		sessions.push(session);
+		return session;
+	});
+	const [a, b] = room.map((session, index) => {
 		const editor = mount();
 		editor.startYjsCollaboration(session, {
 			documentId: 'mentions-source',

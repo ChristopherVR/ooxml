@@ -267,8 +267,8 @@ mark.match {
 .unseen {
 	position: absolute;
 	overflow: hidden;
-	width: 1px;
-	height: 1px;
+	width: var(--office-space-px);
+	height: var(--office-space-px);
 	clip-path: inset(50%);
 	white-space: nowrap;
 }
@@ -305,6 +305,7 @@ button:focus-visible {
 		outline: var(--office-border-width-thick) solid Highlight;
 	}
 	.person[aria-selected='true'],
+	.person[aria-selected='true'] .email,
 	mark.match {
 		forced-color-adjust: none;
 		background: Highlight;
