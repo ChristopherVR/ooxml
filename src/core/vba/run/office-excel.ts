@@ -1,7 +1,7 @@
 import type { CellAddress, CellRange } from '../../xlsx/address';
 import type { RangeSearch } from '../../xlsx/edit/range-search';
 import { findConstants } from './excel-find';
-import { excelEvents } from './excel-events';
+import { excelEvents, type ExcelApplicationState } from './excel-events';
 import { excelFunctions } from './excel-functions';
 import { specialCellConstants } from './excel-special-cells';
 import { combineRanges, unionAreas } from './excel-areas';
@@ -107,6 +107,8 @@ export function excelVbaHost(
 		readonly selection?: (activeCell: boolean) => CellRange | readonly CellRange[] | undefined;
 		/** The workbook the project belongs to, when a button of this one runs a macro of another. */
 		readonly linked?: ExcelLinkedBook;
+		/** Shared by the hosts of one editor, so a linked macro can turn events off for this workbook. */
+		readonly application?: ExcelApplicationState;
 	},
 ): VbaOfficeHost {
 	return (objects) => {

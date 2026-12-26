@@ -1,6 +1,10 @@
 import type { FileRecovery } from '../files/file-recovery';
 import { clearSaveNotice } from '../files/save-conflicts';
-import type { CloudFileProvider, DocumentStorage } from 'ooxml-core/embedding';
+import {
+	resolveActiveContent,
+	type CloudFileProvider,
+	type DocumentStorage,
+} from 'ooxml-core/embedding';
 /**
  * The editor's state and the `EditorContext` every UI module receives: the workbook and its edit
  * session, the active sheet and selection, the command and dialog registries, and the public
@@ -80,6 +84,9 @@ import { provideContextMenuHost } from './context-menu/host-api';
 import { openWorkflow, workflowAvailable } from './host-open';
 import { ProductVba } from '../vba/product';
 import { canEditNow, commitPending } from './host-workflows';
+import { workbookVbaSource } from './vba-source';
+import { linkedMacroRun, linkedMacrosAllowed } from './linked-macro-run';
+import type { LinkedMacros } from './linked-macros';
 import {
 	EMPTY_EXCEL_CUSTOMIZATION,
 	provideCustomization,
@@ -97,6 +104,10 @@ export interface ShellHooks {
 export class EditorCore {
 	readonly vba: ProductVba;
 	vbaNotices?: HTMLElement;
+	/** The workbooks opened for one of their macros; none before the user opened the first. */
+	linkedMacros: LinkedMacros | undefined;
+	/** One Application for this workbook's macros and those of the linked ones. */
+	vbaApplication = { enableEvents: true };
 	recovery?: FileRecovery;
 	workbook: Workbook | undefined;
 	session: EditSession | undefined;
@@ -241,6 +252,10 @@ export class EditorCore {
 					}
 				: null,
 		);
+		this.vba.released = () => {
+			this.linkedMacros?.dispose();
+			this.linkedMacros = undefined;
+		};
 		this.dirty = new DirtyState((dirty) => {
 			emit(host, 'dirty-change', { dirty });
 			this.requestRender();
@@ -327,7 +342,9 @@ export class EditorCore {
 			},
 			session: () => core.session,
 			macroShortcut: (key) =>
-				canEditNow(core) && !core.collab.wanted ? core.vba.macroShortcut(key) : undefined,
+				canEditNow(core) && !core.collab.wanted && !core.linkedMacros?.busy
+					? core.vba.macroShortcut(key)
+					: undefined,
 			buttonMacros: () =>
 				canEditNow(core) && !core.collab.wanted ? core.vba.buttonMacros() : undefined,
 			hasVbaEdits: () => core.vba.hasProjectChanges,
@@ -335,6 +352,8 @@ export class EditorCore {
 				const book = core.workbook;
 				const sheet = core.activeSheet;
 				if (!canEditNow(core) || core.collab.wanted || !commitPending(core)) return false;
+				// As a click while a macro runs: nothing starts and nothing waits.
+				if (core.linkedMacros?.busy) return true;
 				return (
 					book === core.workbook &&
 					sheet === core.activeSheet &&
@@ -343,6 +362,8 @@ export class EditorCore {
 					core.vba.runAssignedMacro(name)
 				);
 			},
+			linkedMacro: (macro) => linkedMacroRun(core, macro),
+			linkedMacrosAllowed: () => linkedMacrosAllowed(core),
 			workbook: () => core.workbook,
 			activeSheet: () => core.activeSheet,
 			setActiveSheet: (index) => core.setActiveSheet(index),
@@ -449,6 +470,7 @@ export class EditorCore {
 		{ calculate = true, sameFile = false }: { calculate?: boolean; sameFile?: boolean } = {},
 	): boolean {
 		this.vba.document();
+		this.vbaApplication = { enableEvents: true };
 		this.loading = false;
 		if (!sameFile) this.recovery?.reset();
 		// The room is bound to the old edit session: leave it, and rejoin below only when the host
@@ -502,26 +524,8 @@ export class EditorCore {
 		this.selectionSheet = undefined;
 		this.shownSheet = workbook?.sheets[this.activeSheet];
 		this.moduleSheets = workbook?.sheets.slice() ?? [];
-		const descriptor = workbook?.vba;
-		if (descriptor?.hasProject || descriptor?.suspicious) {
-			const parts = workbook?.source?.parts;
-			this.vba.document(
-				{
-					suspicious: !parts || !descriptor.trusted || descriptor.suspicious,
-					read: async () => {
-						const { readVbaProjectParts } = await import('ooxml-core/vba');
-						const read = parts && (await readVbaProjectParts(parts));
-						if (read && read.status !== 'none') return read;
-						return {
-							status: 'untrusted',
-							suspicion: descriptor.suspicion,
-							message: 'The workbook VBA project cannot be resolved.',
-						};
-					},
-				},
-				true,
-			);
-		}
+		const project = workbookVbaSource(workbook);
+		if (project) this.vba.document(project, true);
 		this.selection.set(initialSelection(this.activeSheet, workbook));
 		// Restoring the same A1 selection as the previous workbook is silent.
 		this.selectionSheet = this.shownSheet;
@@ -794,10 +798,15 @@ export class EditorCore {
 	/** Replaces the customisation; false when it is the same object. */
 	setCustomization(value: ExcelCustomization | null): boolean {
 		if (value === this.customizationInput) return false;
-		this.customizationInput = value;
 		const external = this.customization.allowExternalContent;
+		const active = resolveActiveContent(this.customizationInput?.activeContent);
+		this.customizationInput = value;
 		this.customization = resolveExcelCustomization(value);
-		if (external !== this.customization.allowExternalContent) this.gridController?.invalidate();
+		if (
+			external !== this.customization.allowExternalContent ||
+			active.linkedMacros !== resolveActiveContent(value?.activeContent).linkedMacros
+		)
+			this.gridController?.invalidate();
 		// `capabilities.edit` is a lock of its own: the host's switch is left as it was.
 		this.#applyReadOnly();
 		this.requestRender();

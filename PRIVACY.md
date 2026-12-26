@@ -126,10 +126,12 @@ saved in the workbook, and Refresh passes them to `connections.refresh`. A file 
 sent anywhere. Power Query (M) scripts are carried in the file and never run. Nothing new is kept on
 the device.
 
-`purpose` is always `values` today: Edit Links reads the cells of the linked file. `macro` is set
-aside for a button whose macro is in another workbook. No editor asks for it yet. When one does, it
-will be only after the user has clicked the button and confirmed a dialog that names the macro and
-the stored link target: opening, showing or scrolling a workbook never resolves a link.
+`purpose` is `values` when Edit Links reads the cells of the linked file, and `macro` for a button,
+picture, shape or chart whose macro is in another workbook. The spreadsheet editor asks for `macro`
+only after the user has clicked the object and confirmed a dialog that names the macro, the file and
+the stored link target: opening, showing or scrolling a workbook never resolves a link. Without a
+provider the user picks the file, which is read in the browser and not sent anywhere. The file is kept
+in memory only while the workbook is open.
 `customization.activeContent.linkedMacros: false` turns that off, and `disable-macros` does too.
 
 ## Screenshots and screen recordings

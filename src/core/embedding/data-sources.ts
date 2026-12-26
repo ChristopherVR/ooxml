@@ -4,6 +4,7 @@
  * refreshed supplies these providers (its own backend, a file picker, a service), and a missing
  * provider turns the command off with a reason. See `PRIVACY.md`.
  */
+import type { FileOrigin } from './active-content';
 
 /** The workbook a link points at, as the host resolved it. */
 export interface LinkedWorkbookFile {
@@ -11,6 +12,11 @@ export interface LinkedWorkbookFile {
 	bytes: Uint8Array;
 	/** A file name, so the reader can tell the format. */
 	name?: string;
+	/**
+	 * Where a file for `macro` came from. `internet` blocks its macros: its message bar is red and has
+	 * no Enable Content.
+	 */
+	origin?: FileOrigin;
 }
 
 /** What the editor knows about the link whose values it wants. */
@@ -21,8 +27,8 @@ export interface LinkedWorkbookRequest {
 	index: number;
 	/**
 	 * What the file is for: `values` (Edit Links reads its cells) or `macro` (a button names a macro
-	 * in it, and the user chose to open it), so a host can answer one and refuse the other. No
-	 * editor asks for `macro` yet.
+	 * in it, and the user chose to open it), so a host can answer one and refuse the other. Only the
+	 * spreadsheet editor asks for `macro`.
 	 */
 	purpose: 'values' | 'macro';
 	signal?: AbortSignal;

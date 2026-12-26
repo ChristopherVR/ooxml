@@ -172,6 +172,7 @@ export const vbaStringsZhCN: VbaUiStrings = {
 	trustSigned: '宏已被禁用。此工程由 {publisher} 签名，但该发布者不受信任。',
 	trustSignedUnknown: '宏已被禁用。此工程已签名，但其发布者不受信任。',
 	trustSuspicious: '此 VBA 工程看起来不安全，因此无法启用其宏。',
+	trustFile: '{file}：{message}',
 	trustInternet: '由于此文件来自不受信任的来源，宏已被阻止。',
 	dismissMacroWarning: '关闭宏警告',
 	enableContent: '启用内容',

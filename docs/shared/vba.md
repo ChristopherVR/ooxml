@@ -539,7 +539,10 @@ Numeric collection indexes start at one.
   one. Unlike Excel, the linked workbook is read-only: changing, selecting or activating anything in
   it raises 1004. It is not recalculated, the functions that use the formula engine take ranges of
   the open workbook only, and changes in the open workbook raise no events in it. The spreadsheet
-  editor does not use this yet, so a button that names a macro in another workbook runs nothing.
+  editor uses this for a button whose macro is in another workbook, after asking the user (see
+  [Macros in a linked workbook](embedding.md#macros-in-a-linked-workbook)). Give both hosts the same
+  `application` object to share `Application.EnableEvents`, and `VbaRunner` a `settle` callback to
+  let the open workbook's event handlers end before the linked macro goes on.
 - In editable sessions, PowerPoint can replace supported shape text, and Visio can replace
   plain shape text and set supported ShapeSheet cell results. These writes go through the
   editor's edit and undo commands. A stale object or a document change can stop a write.

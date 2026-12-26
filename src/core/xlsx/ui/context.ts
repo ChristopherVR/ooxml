@@ -4,6 +4,7 @@ import type {
 	CellAddress,
 	CellRange,
 	EditSession,
+	KeptMacro,
 	RemoteRange,
 	SheetView,
 	SplitPane,
@@ -101,6 +102,13 @@ export interface EditorContext {
 	session(): EditSession | undefined;
 	/** Activate a worksheet button or drawing in the current document's VBA session. */
 	runAssignedMacro?(name: string): boolean;
+	/**
+	 * How to run a macro kept for another workbook: the call asks the user before anything is opened.
+	 * Undefined when the macro names no single linked workbook or this editor may not run it now.
+	 */
+	linkedMacro?(macro: KeptMacro): (() => void) | undefined;
+	/** Whether `linkedMacro` can answer now: the document, the host and its options allow it. */
+	linkedMacrosAllowed?(): boolean;
 	/** Qualified local names offered for assignment by the enabled workbook. */
 	buttonMacros?(): readonly string[] | undefined;
 	/** Includes a new VBA project that has not reached the source package yet. */

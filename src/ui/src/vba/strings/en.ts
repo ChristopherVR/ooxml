@@ -188,6 +188,7 @@ export const vbaStringsEn = {
 	trustSignedUnknown:
 		'Macros have been disabled. The project is signed, but its publisher is not trusted.',
 	trustSuspicious: 'This VBA project looks unsafe, so its macros cannot be enabled.',
+	trustFile: '{file}: {message}',
 	trustInternet: 'Macros are blocked because this file came from an untrusted source.',
 	dismissMacroWarning: 'Dismiss macro warning',
 	enableContent: 'Enable Content',

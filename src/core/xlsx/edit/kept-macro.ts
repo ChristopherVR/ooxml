@@ -3,7 +3,7 @@ import type { DrawingObject } from '../model';
 import { buttonAssignment } from '../read/form-button';
 import { drawingMacroFrames, foreignAssignment } from './drawing-macros';
 
-/** A saved macro assignment this editor shows and keeps, and never runs. */
+/** A saved macro assignment that names no macro of this workbook. */
 export interface KeptMacro {
 	/** The assignment as the file stores it, without the leading book qualifier when it has one. */
 	name: string;

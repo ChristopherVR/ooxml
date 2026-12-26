@@ -23,8 +23,8 @@ export interface ActiveContentCustomization {
 	/** Read when the message bar is shown and again when the user selects Enable Content. */
 	readonly fileOrigin?: FileOrigin | undefined;
 	/**
-	 * `false` keeps a button whose macro is in another workbook inert. No editor opens a linked
-	 * workbook for a macro yet, so today such a button is inert either way.
+	 * `false` keeps a button whose macro is in another workbook inert. Otherwise the spreadsheet
+	 * editor asks before it opens that workbook, whose macros then need their own Enable Content.
 	 */
 	readonly linkedMacros?: boolean | undefined;
 	/** No editor runs ActiveX controls yet: they are shown as pictures whatever this says. */

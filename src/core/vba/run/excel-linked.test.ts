@@ -9,6 +9,7 @@ import {
 	type Workbook,
 } from '../../xlsx/index';
 import { excelHostExtras } from './excel/index';
+import type { ExcelApplicationState } from './excel-events';
 import type { ExcelLinkedBook } from './excel-linked';
 import { VbaHostError, VbaHostObjects } from './host-objects';
 import { excelVbaHost, type VbaWorksheetPort } from './office-excel';
@@ -286,5 +287,104 @@ Debug.Print Err.Number`);
 			objects.dispatch({ object: owner.id!, op: 'call', member: 'Activate', args: [] }),
 		).rejects.toMatchObject({ number: 1004 });
 		expect(written).toEqual([]);
+	});
+});
+
+describe('one Application for several projects', () => {
+	/** A host over one blank sheet whose Change handler reports the cells. */
+	async function project(
+		application: ExcelApplicationState,
+		code: string,
+		settle?: () => Promise<void>,
+	) {
+		const { workbook, edit } = book(['Data']);
+		const sheet = workbook.sheets[0]!;
+		const objects = new VbaHostObjects();
+		const host = excelVbaHost({
+			name: () => 'Budget.xlsm',
+			readOnly: () => false,
+			sheets: () => [
+				{
+					identity: sheet,
+					name: sheet.name,
+					codeName: 'Sheet1',
+					index: 1,
+					read: (row, col) => sheet.rows.get(row)?.get(col)?.value ?? null,
+					write: (range, values) =>
+						void edit.setRangeValues(0, range.start, values as CellValue[][]),
+				},
+			],
+			activeSheet: () => 0,
+			application,
+		})(objects);
+		const lines: string[] = [];
+		const made = new VbaRunner({
+			start: channel,
+			objects,
+			debug: (text) => lines.push(text.trim()),
+			...(settle ? { settle } : {}),
+		});
+		stops.push(made);
+		await made.load({
+			...host,
+			documentObjects: [{ module: 'Sheet1', object: host.documentObject!('Sheet1', 'Worksheet')! }],
+			modules: [
+				{
+					name: 'Sheet1',
+					kind: 'document',
+					source: `Private Sub Worksheet_Change(ByVal Target As Range)
+ Debug.Print "changed"
+End Sub`,
+				},
+				{ name: 'Module1', kind: 'standard', source: code },
+			],
+		});
+		const areas = [{ start: { row: 0, col: 0 }, end: { row: 0, col: 0 } }];
+		return {
+			runner: made,
+			lines,
+			raised: () => host.worksheetEvents!({ kind: 'Change', sheet, areas }),
+		};
+	}
+	const stops: VbaRunner[] = [];
+	afterEach(() => {
+		for (const each of stops.splice(0)) each.dispose();
+	});
+
+	it('shares EnableEvents, as Excel keeps it for all open workbooks', async () => {
+		const application = { enableEvents: true };
+		const code = `Sub Off()
+ Application.EnableEvents = False
+End Sub
+Sub Show()
+ Debug.Print Application.EnableEvents
+End Sub`;
+		const linked = await project(application, code);
+		const caller = await project(application, code);
+		expect(caller.raised()).toHaveLength(1);
+		expect((await linked.runner.run('Off')).ok).toBe(true);
+		expect(caller.raised()).toEqual([]);
+		await caller.runner.run('Show');
+		expect(caller.lines).toEqual(['False']);
+	});
+
+	it('goes on only once the handlers of another project have ended', async () => {
+		const order: string[] = [];
+		const { runner: made } = await project(
+			{ enableEvents: false },
+			`Sub Go()
+ Range("A1").Value2 = 1
+ Debug.Print "next"
+End Sub`,
+			async () => {
+				order.push('start');
+				await new Promise((resolve) => setTimeout(resolve, 5));
+				order.push('end');
+				throw new Error('A handler failed.');
+			},
+		);
+		expect((await made.run('Go')).ok).toBe(true);
+		expect(order.length).toBeGreaterThan(1);
+		expect(order.filter((_, i) => i % 2 === 0).every((step) => step === 'start')).toBe(true);
 	});
 });

@@ -5,8 +5,10 @@ export const PROVIDER_TIMEOUT_MS = 60_000;
 export async function callProvider<T>(
 	run: (signal: AbortSignal) => Promise<T>,
 	timeoutMs = PROVIDER_TIMEOUT_MS,
+	cancelled?: AbortSignal,
 ): Promise<T> {
 	const controller = new AbortController();
+	cancelled?.addEventListener('abort', () => controller.abort(), { once: true });
 	const timer = setTimeout(() => controller.abort(), timeoutMs);
 	try {
 		return await Promise.race([

@@ -182,6 +182,7 @@ export const vbaStringsJa: VbaUiStrings = {
 	trustSignedUnknown:
 		'マクロが無効にされました。このプロジェクトは署名されていますが、発行元が信頼されていません。',
 	trustSuspicious: 'この VBA プロジェクトは安全でない可能性があるため、マクロを有効にできません。',
+	trustFile: '{file}: {message}',
 	trustInternet:
 		'このファイルは信頼されていないソースから取得されたため、マクロがブロックされています。',
 	dismissMacroWarning: 'マクロの警告を閉じる',

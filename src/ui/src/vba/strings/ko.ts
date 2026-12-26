@@ -181,6 +181,7 @@ export const vbaStringsKo: VbaUiStrings = {
 		'매크로를 사용할 수 없도록 설정했습니다. 이 프로젝트는 서명되었지만 게시자를 신뢰할 수 없습니다.',
 	trustSuspicious:
 		'이 VBA 프로젝트는 안전하지 않은 것으로 보여 매크로를 사용하도록 설정할 수 없습니다.',
+	trustFile: '{file}: {message}',
 	trustInternet: '이 파일은 신뢰할 수 없는 원본에서 왔으므로 매크로가 차단되었습니다.',
 	dismissMacroWarning: '매크로 경고 닫기',
 	enableContent: '콘텐츠 사용',

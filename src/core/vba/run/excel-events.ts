@@ -21,18 +21,27 @@ export type VbaWorksheetEvent =
 	  }
 	| { readonly kind: 'Activate' | 'Deactivate'; readonly sheet: object };
 
+/**
+ * `Application.EnableEvents`, which Excel keeps for the application and not for one workbook. A
+ * host that runs the macros of several workbooks gives them all the same object.
+ */
+export interface ExcelApplicationState {
+	enableEvents: boolean;
+}
+
 export function excelEvents(
 	objects: VbaHostObjects,
 	input: {
 		sheets(): readonly VbaWorksheetPort[];
 		activeSheet(): number;
 		selection?(activeCell: boolean): CellRange | readonly CellRange[] | undefined;
+		application?: ExcelApplicationState;
 	},
 	workbook: () => VbaWireObject,
 	worksheet: (sheet: VbaWorksheetPort) => VbaWireObject,
 	multiple: (sheet: VbaWorksheetPort, areas: readonly CellRange[]) => VbaWireObject,
 ) {
-	let enabled = true;
+	const state = input.application ?? { enableEvents: true };
 	// In a running macro the events travel with the current host reply. An editor
 	// action has its own list so it never consumes the reply to an unrelated call.
 	function emit(
@@ -41,7 +50,7 @@ export function excelEvents(
 		areas?: readonly CellRange[],
 		out?: VbaHostEvent[],
 	) {
-		if (!enabled) return;
+		if (!state.enableEvents) return;
 		const owner = () => worksheet(sheet);
 		let target: VbaWireObject | undefined;
 		const args = () => (areas ? [(target ??= multiple(sheet, areas))] : []);
@@ -54,17 +63,17 @@ export function excelEvents(
 	};
 	return {
 		get enabled() {
-			return enabled;
+			return state.enableEvents;
 		},
 		set enabled(value: boolean) {
-			enabled = value;
+			state.enableEvents = value;
 		},
 		changed: (sheet: VbaWorksheetPort, areas: readonly CellRange[]) => emit(sheet, 'Change', areas),
 		select(sheet: VbaWorksheetPort, apply: () => void, areas: readonly CellRange[]) {
-			if (!enabled || !objects.watching) return apply();
+			if (!state.enableEvents || !objects.watching) return apply();
 			const before = selection();
 			apply();
-			if (!enabled) return;
+			if (!state.enableEvents) return;
 			const after = selection() ?? areas;
 			if (
 				before &&
@@ -75,11 +84,11 @@ export function excelEvents(
 			if (after.length) emit(sheet, 'SelectionChange', unionAreas(after));
 		},
 		switchSheet(apply: () => void) {
-			if (!enabled || !objects.watching) return apply();
+			if (!state.enableEvents || !objects.watching) return apply();
 			const index = input.activeSheet();
 			const before = input.sheets()[index];
 			apply();
-			if (!enabled) return;
+			if (!state.enableEvents) return;
 			const next = input.activeSheet();
 			if (index === next) return;
 			const after = input.sheets()[next];
@@ -88,7 +97,7 @@ export function excelEvents(
 			if (after) emit(after, 'Activate');
 		},
 		workbookEvents(action: VbaWorkbookEvent): readonly VbaHostEvent[] {
-			if (!enabled || !objects.watching) return [];
+			if (!state.enableEvents || !objects.watching) return [];
 			const out: VbaHostEvent[] = [];
 			objects.notify(
 				workbook,
@@ -109,7 +118,7 @@ export function excelEvents(
 			return out;
 		},
 		worksheetEvents(action: VbaWorksheetEvent): readonly VbaHostEvent[] {
-			if (!enabled || !objects.watching) return [];
+			if (!state.enableEvents || !objects.watching) return [];
 			const sheet = input.sheets().find((s) => (s.identity ?? s) === action.sheet);
 			if (!sheet || ('areas' in action && !action.areas.length)) return [];
 			const out: VbaHostEvent[] = [];

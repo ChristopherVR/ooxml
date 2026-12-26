@@ -15,14 +15,20 @@ import {
 	type CellRange,
 	type Worksheet,
 } from 'ooxml-core/xlsx';
-import { calcVbaHost, excelVbaHost, VbaHostError } from 'ooxml-core/vba/run';
+import { calcVbaHost, excelVbaHost, VbaHostError, type ExcelLinkedBook } from 'ooxml-core/vba/run';
 import { excelHostExtras } from 'ooxml-core/vba/run/excel';
 import type { EditorCore } from './editor-core';
 import { canEditNow, commitPending } from './host-workflows';
 
 const NAVIGATION_PROBES = 100_000;
 
-export function workbookVbaHost(core: EditorCore, signal?: AbortSignal, basic = false) {
+/** `linked` is the workbook the macros belong to when a button of this one runs them. */
+export function workbookVbaHost(
+	core: EditorCore,
+	signal?: AbortSignal,
+	basic = false,
+	linked?: ExcelLinkedBook,
+) {
 	const source = core.workbook;
 	const readOnly = () =>
 		!!signal?.aborted ||
@@ -126,6 +132,8 @@ export function workbookVbaHost(core: EditorCore, signal?: AbortSignal, basic = 
 	};
 	const host = basic ? calcVbaHost : excelVbaHost;
 	return host({
+		...(linked ? { linked } : {}),
+		application: core.vbaApplication,
 		name: () => {
 			current();
 			return core.fileName;

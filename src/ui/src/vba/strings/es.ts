@@ -187,6 +187,7 @@ export const vbaStringsEs: VbaUiStrings = {
 		'Las macros se han deshabilitado. El proyecto está firmado, pero su editor no es de confianza.',
 	trustSuspicious:
 		'Este proyecto de VBA parece peligroso, por lo que sus macros no se pueden habilitar.',
+	trustFile: '{file}: {message}',
 	trustInternet:
 		'Las macros están bloqueadas porque este archivo procede de un origen no confiable.',
 	dismissMacroWarning: 'Cerrar aviso de macros',

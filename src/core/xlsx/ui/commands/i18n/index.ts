@@ -24,6 +24,7 @@ import { PIVOT_DATE_FILTER_STRINGS } from './pivot-date-filters';
 import { PIVOT_CALCULATED_ITEM_STRINGS } from './pivot-calculated-items';
 import { PIVOT_FIELDS_STRINGS } from './pivot-fields';
 import { PIVOT_DESIGN_STRINGS } from './pivot-design';
+import { LINKED_MACRO_STRINGS } from './linked-macros';
 import { SLICER_STRINGS } from './slicers';
 import { PRINT_LAYOUT_STRINGS } from './print-layout';
 import { SMARTART_STRINGS } from './smartart';
@@ -57,6 +58,7 @@ export const COMMAND_TABLES: readonly Translations[] = [
 	WHAT_IF_STRINGS,
 	CONNECTION_STRINGS,
 	SMARTART_STRINGS,
+	LINKED_MACRO_STRINGS,
 	DRAW_STRINGS,
 	FILTER_STRINGS,
 	AUDIT_STRINGS,

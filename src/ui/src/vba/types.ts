@@ -155,6 +155,8 @@ export interface VbaTrustModel {
 	publisher?: string;
 	/** Translated text that replaces the default message (the host's own "from the internet" text). */
 	message?: string;
+	/** Names the file the bar is about, when it is not the document it stands over. */
+	file?: string;
 	/** Procedures that would run on their own once content is enabled (`Workbook_Open`, `AutoOpen`). */
 	autoExec?: readonly string[];
 }

@@ -19,6 +19,14 @@ export const VBA_TRUST_EVENTS = {
 
 /** The message bar state for a trust model: who may enable, and the wording. */
 export function vbaTrustBarState(model: VbaTrustModel, t: VbaTranslate): OfficeMessageBarState {
+	const state = stateOf(model, t);
+	if (!model.file) return state;
+	// Isolated, so a right-to-left name cannot reorder the warning.
+	const file = `\u2068${model.file}\u2069`;
+	return { ...state, message: t('trustFile', { file, message: state.message }) };
+}
+
+function stateOf(model: VbaTrustModel, t: VbaTranslate): OfficeMessageBarState {
 	const close = t('dismissMacroWarning');
 	switch (model.kind) {
 		case 'signed-untrusted':
@@ -94,6 +102,13 @@ export class OfficeUiVbaTrustBar extends OfficeElement {
 		const message = this.renderRoot.querySelector('office-ui-message-bar');
 		const action = message?.shadowRoot?.querySelector<HTMLElement>('button.action');
 		(action ?? this.renderRoot.querySelector<HTMLElement>('button.details'))?.focus();
+	}
+
+	/** `focusConsent` for a bar that was only just added. */
+	async focusWhenShown(): Promise<void> {
+		await this.updateComplete;
+		await this.renderRoot.querySelector<OfficeElement>('office-ui-message-bar')?.updateComplete;
+		if (this.isConnected) this.focusConsent();
 	}
 
 	private toggleDetails(open = !this.detailsOpen): void {

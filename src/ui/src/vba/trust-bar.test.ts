@@ -34,6 +34,15 @@ describe('office-ui-vba-trust-bar', () => {
 		expect(close().getAttribute('aria-label')).toBe('Dismiss macro warning');
 	});
 
+	it('names the file when the bar is not about the open document', () => {
+		const { text, action } = mount({ kind: 'disabled', file: 'Tools.xlsm' });
+		expect(text()).toContain('\u2068Tools.xlsm\u2069: Macros have been disabled.');
+		expect(action()).not.toBeNull();
+		const blocked = mount({ kind: 'internet', file: 'Tools.xlsm' }, 'fr');
+		expect(blocked.text()).toContain('Tools.xlsm\u2069 : Les macros sont bloquées');
+		expect(blocked.action()).toBeNull();
+	});
+
 	it('names the publisher of a signed but untrusted project', () => {
 		const { text, action } = mount({ kind: 'signed-untrusted', publisher: 'Contoso Ltd' });
 		expect(text()).toContain('signed by Contoso Ltd');

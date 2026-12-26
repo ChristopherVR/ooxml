@@ -76,6 +76,11 @@ export interface VbaRunnerOptions {
 	readonly objects?: VbaHostObjects;
 	/** MsgBox and InputBox; without it both raise error 445 in the macro. */
 	readonly ui?: VbaRunUi;
+	/**
+	 * Called after each host request, before the macro goes on: a host whose document raised events in
+	 * another project returns when their handlers have ended. The run's time limit waits meanwhile.
+	 */
+	readonly settle?: () => Promise<void> | undefined;
 	/** Debug.Print lines (the Immediate window). */
 	readonly debug?: (text: string) => void;
 	/** Explicit debug runs only. Close the debugger when the signal aborts. */
@@ -811,6 +816,12 @@ export class VbaRunner {
 								ok: false,
 								error: { number: 440, description: 'Automation error' },
 							};
+		}
+		const settled = this.#options.settle?.();
+		if (settled) {
+			const resume = this.#deadline.pause();
+			await settled.catch(() => undefined);
+			resume();
 		}
 		if (channel === this.#channel && !signal.aborted) {
 			this.#answering = false;

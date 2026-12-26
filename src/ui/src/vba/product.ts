@@ -35,6 +35,8 @@ export class ProductVba {
 	readonly #events = new AbortController();
 	readonly #observer?: MutationObserver;
 	#observing = false;
+	/** Called whenever the document is closed, replaced, disconnected or may no longer run macros. */
+	released?: () => void;
 
 	constructor(
 		readonly element: HTMLElement,
@@ -175,6 +177,15 @@ export class ProductVba {
 	/** A button press never starts a session or queues a run behind a consent prompt. */
 	runAssignedMacro(name: string): boolean {
 		return this.enabled && !!this.#active?.runAssignedMacro(name);
+	}
+
+	/** A macro or a handler of this document runs. */
+	get busy(): boolean {
+		return this.#active?.busy === true;
+	}
+
+	whenIdle(): Promise<void> | undefined {
+		return this.#active?.whenIdle();
 	}
 
 	/** The exit and entry macros of the form fields a user moved between; see the session. */
@@ -339,6 +350,7 @@ export class ProductVba {
 
 	dispose(): void {
 		this.#observe();
+		this.released?.();
 		this.#generation++;
 		this.#draft = this.#active?.editedProject ?? this.#draft;
 		this.#session = undefined;

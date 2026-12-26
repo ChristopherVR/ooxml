@@ -234,11 +234,11 @@ Enable Content, for the open document only. `customization.activeContent` is the
 four products. It only narrows what is allowed: no value enables macros, and the `disable-macros`
 attribute overrides it.
 
-| Field          | Values                                  | Effect                                                                                                                                      |
-| -------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fileOrigin`   | `'internet'`, `'local'` or unset        | `'internet'` treats the file as Office treats one with the Mark of the Web: the bar is red, has no Enable Content, and nothing can run      |
-| `linkedMacros` | `true` (default), `false`               | `false` keeps buttons whose macro is in another workbook inert. No editor opens a linked workbook for a macro yet, so they are inert anyway |
-| `activeX`      | `'user'` (default), `'off'`, `'prompt'` | Reserved for ActiveX controls, which no editor runs yet: they are shown as pictures                                                         |
+| Field          | Values                                  | Effect                                                                                                                                 |
+| -------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `fileOrigin`   | `'internet'`, `'local'` or unset        | `'internet'` treats the file as Office treats one with the Mark of the Web: the bar is red, has no Enable Content, and nothing can run |
+| `linkedMacros` | `true` (default), `false`               | `false` keeps buttons whose macro is in another workbook inert. Otherwise the spreadsheet editor can open that workbook, see below     |
+| `activeX`      | `'user'` (default), `'off'`, `'prompt'` | Reserved for ActiveX controls, which no editor runs yet: they are shown as pictures                                                    |
 
 A browser cannot see where a file came from, so only the host can say so. Set the section before
 loading the file; the origin is checked again when the user selects Enable Content. A value the
@@ -248,6 +248,28 @@ editors do not know counts as the strictest one.
 editor.customization = { activeContent: { fileOrigin: 'internet' } };
 await editor.load(attachment, 'Invoice.xlsm');
 ```
+
+### Macros in a linked workbook
+
+In Excel a button, picture, shape or chart can be assigned a macro of another workbook. The
+spreadsheet editor runs it in these steps:
+
+1. The user clicks the object. A dialog names the macro, the workbook and the full link address.
+   Nothing is requested before the user selects Open.
+2. The file comes from `dataSources.linkedWorkbooks.resolve` with `purpose: 'macro'`. Without that
+   provider the user picks the file, which must have the name the link has. A provider can return
+   `origin: 'internet'` with the file to block its macros.
+3. The linked workbook gets a message bar of its own, which names the file. Its macros run only after
+   Enable Content on that bar, and only from the bytes that were read then. Enabling it never
+   enables the macros of the open workbook, or the reverse.
+4. Another click runs the macro on the open workbook. The linked workbook itself is not shown and
+   cannot be changed.
+
+Event handlers of the open workbook run for the macro's changes only while its own macros are
+enabled, and `Application.EnableEvents` applies to both workbooks. At most four linked workbooks are
+open at a time. A linked workbook with the name of the open one is refused, as in Excel. A linked
+workbook cannot open further ones. All of them are released when the workbook is closed or replaced,
+becomes read-only or shared, or when the host turns macros or linked macros off.
 
 ## Add-in ribbon tabs
 

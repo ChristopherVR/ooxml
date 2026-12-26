@@ -42,6 +42,7 @@ export interface VbaRunBridgeOptions {
 	readonly onFormsMissing?: () => void;
 	readonly start?: () => VbaWorkerChannel | Promise<VbaWorkerChannel>;
 	readonly limits?: Partial<VbaRunLimits>;
+	readonly settle?: () => Promise<void> | undefined;
 	readonly officeHost?: (
 		signal: AbortSignal,
 		basic?: boolean,
@@ -77,6 +78,7 @@ export class VbaRunBridge {
 			objects: this.#objects,
 			...(options.limits ? { limits: options.limits } : {}),
 			debug: options.debug,
+			...(options.settle && { settle: options.settle }),
 			...(options.onPause && { onPause: options.onPause }),
 			ui: {
 				msgBox: (prompt, buttons, title, signal) => {

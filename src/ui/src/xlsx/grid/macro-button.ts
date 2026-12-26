@@ -1,6 +1,7 @@
 import {
 	drawingMacro,
 	groupDrawingMacros,
+	groupKeptMacros,
 	keptMacro,
 	type KeptMacro,
 	type DrawingObject,
@@ -10,12 +11,14 @@ import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { h } from './dom';
 import type { GridView } from './grid-view';
 
-/** Why a saved assignment does nothing here. */
+/** What a saved assignment that is no local macro does here, or why it does nothing. */
 export function keptMacroReason(ctx: EditorContext, macro: KeptMacro): string {
 	return ctx.t(
-		macro.kind === 'workbook'
-			? 'The macro {name} is in another workbook. It does not run in this editor and is kept when you save.'
-			: 'The macro assignment {name} is an expression. It does not run in this editor and is kept when you save.',
+		ctx.linkedMacro?.(macro)
+			? 'The macro {name} is in another workbook. You are asked before that workbook is opened.'
+			: macro.kind === 'workbook'
+				? 'The macro {name} is in another workbook. It does not run in this editor and is kept when you save.'
+				: 'The macro assignment {name} is an expression. It does not run in this editor and is kept when you save.',
 		{ name: macro.name },
 	);
 }
@@ -32,7 +35,12 @@ export function macroButton(
 ) {
 	const workbook = view.workbook();
 	const sheet = view.sheet();
-	const kept = name === null ? keptMacro(drawing) : undefined;
+	const keptNow = () =>
+		name === null
+			? member
+				? groupKeptMacros(drawing).get(member)
+				: keptMacro(drawing)
+			: undefined;
 	const button = h(view.doc, 'button', 'xg-macro-button', { type: 'button', 'aria-label': label });
 	button.addEventListener('click', (event) => {
 		event.stopPropagation();
@@ -56,6 +64,9 @@ export function macroButton(
 				name !== (member ? groupDrawingMacros(drawing).get(member) : drawingMacro(drawing)))
 		)
 			return;
+		const kept = keptNow();
+		const linked = kept && view.ctx.linkedMacro?.(kept);
+		if (linked) return linked();
 		if (!name || !view.ctx.runAssignedMacro?.(name))
 			view.ctx.toast(
 				kept
@@ -75,12 +86,13 @@ export function paintDrawingMacro(
 	view: GridView,
 	node: HTMLElement,
 	drawing: DrawingObject,
-	name: string,
+	macro: string | KeptMacro,
 	target?: { member: ShapeNode; slot: SVGForeignObjectElement },
 ) {
-	const label = view.ctx.t('Run macro {name}', { name });
+	const name = typeof macro === 'string' ? macro : null;
+	const label = view.ctx.t('Run macro {name}', { name: name ?? (macro as KeptMacro).name });
 	const button = macroButton(view, node, drawing, name, label, target?.member);
-	button.title = label;
+	button.title = typeof macro === 'string' ? label : keptMacroReason(view.ctx, macro);
 	button.classList.add('xg-drawing-action');
 	button.addEventListener('dblclick', (event) => event.stopPropagation());
 	// An image role hides its children from assistive technology.

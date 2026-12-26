@@ -78,6 +78,13 @@ export interface VbaDocumentSessionOptions {
 	/** The host's `customization.activeContent`, read each time it matters. */
 	readonly activeContent?: () => ActiveContentCustomization | null | undefined;
 	readonly startWorker?: () => VbaWorkerChannel | Promise<VbaWorkerChannel>;
+	/**
+	 * Set when the macros belong to a file that another document opened: its message bar names that
+	 * file, takes the focus when it asks, and gives it back here once answered.
+	 */
+	readonly opened?: { readonly file: string; readonly returnFocus: () => void };
+	/** See `VbaRunnerOptions.settle`. */
+	readonly settle?: () => Promise<void> | undefined;
 	readonly officeHost?: (
 		signal: AbortSignal,
 		basic?: boolean,
@@ -139,6 +146,7 @@ export class VbaDocumentSession {
 			},
 			...(options.startWorker ? { start: options.startWorker } : {}),
 			...(options.officeHost ? { officeHost: options.officeHost } : {}),
+			...(options.settle ? { settle: options.settle } : {}),
 		});
 	}
 
@@ -390,7 +398,8 @@ export class VbaDocumentSession {
 				: asked;
 		const bar = this.#trustBars.get(host) ?? this.#createTrustBar(host);
 		this.#trustBars.set(host, bar);
-		bar.model = model;
+		const file = this.options.opened?.file;
+		bar.model = file ? { ...model, file } : model;
 		bar.locale = this.options.locale();
 		if (bar.parentElement !== host) host.append(bar);
 		return bar;
@@ -405,6 +414,7 @@ export class VbaDocumentSession {
 		const restoreFocus = () => {
 			if (host === this.#editor) this.#editor.codePane?.focusCode();
 			if (host === this.#macros) this.#macros.focusName();
+			if (host === this.options.notices) this.options.opened?.returnFocus();
 		};
 		bar.addEventListener(
 			VBA_TRUST_EVENTS.enable,
@@ -765,12 +775,24 @@ export class VbaDocumentSession {
 		if (!this.#enabled) {
 			this.#showTrust();
 			this.options.onNotice(this.#enableReason);
+			if (this.options.opened) void this.#trustBars.get(this.options.notices)?.focusWhenShown();
 			return true;
 		}
 		const macro = this.#macroNamed(name);
 		if (!macro) return false;
 		void this.#execute(() => this.#runner.run(macro));
 		return true;
+	}
+
+	/** A macro of this document runs, or its handlers do. */
+	get busy(): boolean {
+		return this.#busy;
+	}
+
+	/** Until no macro and no handler of this document runs; undefined when none does. */
+	whenIdle(): Promise<void> | undefined {
+		if (!this.#busy || this.#disposed) return undefined;
+		return this.#idle.then(() => this.whenIdle());
 	}
 
 	/** The one macro a file's assignment names, or nothing when none or several match. */

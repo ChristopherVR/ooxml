@@ -10,12 +10,12 @@ import {
 	controlValueAtFraction,
 	controlPreviewSvg,
 	formControlSvg,
-	groupDrawingMacros,
 	shapeSvg,
 	turnedBox,
 	shapeEquationTargets,
 	type FormControlAction,
 	type FormControlObject,
+	type KeptMacro,
 	type DrawingObject,
 	type ShapeNode,
 } from 'ooxml-core/xlsx';
@@ -25,6 +25,9 @@ import type { GridView } from './grid-view';
 import { trackPointerGesture } from '../../pointer-gesture';
 import { macroButton, paintDrawingMacro } from './macro-button';
 import { mountShapeEquations } from './shape-equations';
+
+/** A member of a group and the macro a click on it runs: a local one, or one of a linked workbook. */
+export type DrawingAction = readonly [ShapeNode, string | KeptMacro];
 
 /**
  * Paints a shape, connector or group into `node`, which has the anchor's box. A shape turned near a
@@ -38,13 +41,13 @@ export function paintShape(
 	idPrefix: string,
 	member?: NonNullable<Parameters<typeof shapeSvg>[3]>['member'],
 	picture?: NonNullable<Parameters<typeof shapeSvg>[3]>['picture'],
-	group?: DrawingObject,
+	macros?: { group: DrawingObject; actions: readonly DrawingAction[] },
 	bevel?: NonNullable<Parameters<typeof shapeSvg>[3]>['bevel'],
 ): void {
 	node.classList.add('xg-shape');
 	node.setAttribute('aria-label', shape.description || shape.name || '');
 	const equations: NonNullable<NonNullable<Parameters<typeof shapeSvg>[3]>['equations']> = [];
-	const actions = group ? [...groupDrawingMacros(group)] : [];
+	const actions = macros?.actions ?? [];
 	const own = turnedBox({ x: 0, y: 0, w: box.w, h: box.h }, shape.rotation);
 	const svg = svgNode(
 		view.doc,
@@ -60,7 +63,7 @@ export function paintShape(
 		}),
 	);
 	node.setAttribute('role', equations.length ? 'group' : 'img');
-	if (group && actions.length) {
+	if (macros && actions.length) {
 		svg.removeAttribute('role');
 		svg.removeAttribute('aria-label');
 		// Keep foreground shapes in the hit test when they cover an action.
@@ -70,7 +73,8 @@ export function paintShape(
 			'foreignObject[data-drawing-action]',
 		)) {
 			const action = actions[Number(slot.dataset.drawingAction)];
-			if (action) paintDrawingMacro(view, node, group, action[1], { member: action[0], slot });
+			if (action)
+				paintDrawingMacro(view, node, macros.group, action[1], { member: action[0], slot });
 		}
 	}
 	if (equations.length) {

@@ -12,7 +12,7 @@ import { groupElement, pairGroupChildren } from './group-tree';
 export const groupDrawingMacros = (drawing: DrawingObject): ReadonlyMap<ShapeNode, string> =>
 	memberMacros(drawing, (raw) => buttonAssignment(raw) ?? undefined, drawingMacro);
 
-/** The members' assignments that are no local procedure: shown and kept, never run. */
+/** The members' assignments that are no local procedure. */
 export const groupKeptMacros = (drawing: DrawingObject): ReadonlyMap<ShapeNode, KeptMacro> =>
 	memberMacros(drawing, keptMacroOf, keptMacro);
 

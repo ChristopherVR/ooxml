@@ -188,6 +188,7 @@ export const vbaStringsFr: VbaUiStrings = {
 	trustSignedUnknown:
 		"Les macros ont été désactivées. Le projet est signé, mais son éditeur n'est pas approuvé.",
 	trustSuspicious: 'Ce projet VBA semble dangereux, ses macros ne peuvent donc pas être activées.',
+	trustFile: '{file} : {message}',
 	trustInternet: "Les macros sont bloquées, car ce fichier provient d'une source non fiable.",
 	dismissMacroWarning: 'Fermer l’avertissement sur les macros',
 	enableContent: 'Activer le contenu',

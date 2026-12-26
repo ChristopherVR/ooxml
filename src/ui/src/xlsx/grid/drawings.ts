@@ -18,6 +18,7 @@ import {
 	createRefEvaluator,
 	currentXlsxGeometryKit,
 	drawingMacro,
+	groupDrawingMacros,
 	groupKeptMacros,
 	keptMacro,
 	drawingNeedsGeometry,
@@ -44,7 +45,7 @@ import type { GridView } from './grid-view';
 import { paintTimeline, periodAt, timelineOf } from './timeline';
 import { paintSlicer, slicerClickResult, slicerOf, type SlicerUiState } from './slicer';
 import { loadSmartArtKit, loadedSmartArtKit } from '../smartart-loader';
-import { paintFormControl, paintShape, pressFormControl } from './shapes';
+import { paintFormControl, paintShape, pressFormControl, type DrawingAction } from './shapes';
 import { linkedPicturesAllowed, paintLinkedPicture } from './linked-picture';
 import { keptMacroReason, paintDrawingMacro } from './macro-button';
 import { loadChartPainter, loadedChartPainter, type ChartPainter } from './chart-painter';
@@ -201,6 +202,7 @@ export class DrawingLayer {
 			!view.ctx.collaborationActive?.() &&
 			!view.ctx.host.hasAttribute('disable-macros') &&
 			(view.workbook()?.vba?.trusted || view.ctx.hasVbaEdits?.());
+		const linkable = !!view.ctx.linkedMacrosAllowed?.();
 		sheet?.drawings.forEach((drawing, index) => {
 			if (drawingHidden(drawing)) return;
 			const macro =
@@ -301,21 +303,27 @@ export class DrawingLayer {
 						? `rotate(${drawing.rotation ?? 0}deg) scale(${drawing.flipH ? -1 : 1}, ${drawing.flipV ? -1 : 1})`
 						: '';
 				const multi = drawing.kind === 'slicer' && this.#slicerState(drawing.name).multi;
-				const groupActions =
-					!!actions && drawing.kind === 'unsupported' && drawing.shape?.kind === 'group';
-				const sig = `${drawing.kind}:${Math.round(box.w)}x${Math.round(box.h)}:${this.#generation}:${multi}:${open}:${macro ?? ''}:${groupActions}:${linkedPicturesAllowed(view.ctx)}`;
+				const isGroup = drawing.kind === 'unsupported' && drawing.shape?.kind === 'group';
+				const sig = `${drawing.kind}:${Math.round(box.w)}x${Math.round(box.h)}:${this.#generation}:${multi}:${open}:${macro ?? ''}:${!!actions}:${linkable}:${linkedPicturesAllowed(view.ctx)}`;
 				if (node.xgSig !== sig) {
 					node.xgSig = sig;
+					const groupActions: DrawingAction[] = isGroup
+						? [
+								...(actions ? groupDrawingMacros(drawing) : []),
+								...[...groupKeptMacros(drawing)].filter(([, item]) => view.ctx.linkedMacro?.(item)),
+							]
+						: [];
 					this.#paint(node, drawing, box, groupActions);
-					if (macro && drawing.kind !== 'formControl')
-						paintDrawingMacro(view, node, drawing, macro);
 					// An action kept from another workbook explains itself on hover.
 					const own = keptMacro(drawing);
+					const action = macro ?? (own && view.ctx.linkedMacro?.(own) ? own : undefined);
+					if (action && drawing.kind !== 'formControl')
+						paintDrawingMacro(view, node, drawing, action);
 					const kept = own ? [own] : [...groupKeptMacros(drawing).values()].slice(0, 5);
 					if (kept.length)
 						node.title = kept.map((item) => keptMacroReason(view.ctx, item)).join('\n');
 					node.xgActions =
-						groupActions || macro
+						groupActions.length || action
 							? node.querySelectorAll<HTMLButtonElement>('.xg-drawing-action')
 							: undefined;
 				}
@@ -329,7 +337,12 @@ export class DrawingLayer {
 			}
 	}
 
-	#paint(node: HTMLElement, drawing: DrawingObject, box: Box, groupActions: boolean): void {
+	#paint(
+		node: HTMLElement,
+		drawing: DrawingObject,
+		box: Box,
+		groupActions: readonly DrawingAction[],
+	): void {
 		if (
 			drawingNeedsGeometry(drawing) ||
 			(drawing.kind === 'image' && pictureNeedsStyleSvg(drawing))
@@ -449,7 +462,7 @@ export class DrawingLayer {
 				`xs${view.sheetIndex()}_${node.dataset.index}_`,
 				(member, at) => this.#memberSvg(member, at, pictures),
 				(partName, contentType) => this.#fillPicture(partName, contentType),
-				groupActions ? drawing : undefined,
+				groupActions.length ? { group: drawing, actions: groupActions } : undefined,
 				picture3d?.shapeBevelLighting,
 			);
 			if (pictures.length)
