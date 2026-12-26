@@ -14,18 +14,35 @@ import {
  * The host supplies the package so this format boundary cannot accidentally load Node codecs.
  * Invoke only inside a disposable worker with a parent-owned deadline and cancellation.
  */
-export type VisioMetafileTreeConverter = (
-	bytes: ArrayBuffer,
-	options: {
-		dpiScale: number;
-		maxWidth: number;
-		maxHeight: number;
-		maxCanvasDimension: number;
-		exactRasterOps: false;
-		includeSize: true;
-		idPrefix: string;
-	},
-) => Promise<unknown>;
+export interface VisioMetafileTreeConverter {
+	(
+		bytes: ArrayBuffer,
+		options: {
+			dpiScale: number;
+			maxWidth: number;
+			maxHeight: number;
+			maxCanvasDimension: number;
+			exactRasterOps: false;
+			includeSize: true;
+			idPrefix: string;
+		},
+	): Promise<unknown>;
+	/**
+	 * Draws an EMF or WMF as a PNG, normally emf-converter's `convertMetafile`; null when it cannot
+	 * be read. Used for the saved preview of an embedded object that has no admitted vector form.
+	 */
+	toPng?(
+		bytes: Uint8Array,
+		options: {
+			dpiScale: number;
+			maxWidth: number;
+			maxHeight: number;
+			maxCanvasDimension: number;
+			maxRecords: number;
+			timeoutMs: number;
+		},
+	): Promise<Uint8Array | null>;
+}
 export type VisioMetafileConversionResult =
 	| { status: 'ok'; vector: VisioForeignVector }
 	| {

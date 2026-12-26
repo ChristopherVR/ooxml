@@ -1,5 +1,9 @@
 import JSZip from 'jszip';
-import { describe, expect, it } from 'vitest';
+import { convertMetafile } from 'emf-converter';
+import { describe, expect, it, vi } from 'vitest';
+import { decodePng } from '../drawingml/raster-decode';
+import { WMF } from '../email/test-support/metafiles';
+import type { VisioMetafileTreeConverter } from './convert-metafile';
 import { editVsdx } from './edit';
 import { emf, record } from './emf-admission.test-fixtures';
 import { classifyVisioOleEmbedding, readVisioEmbeddedObject } from './ole-object';
@@ -125,6 +129,52 @@ describe('embedded OLE objects', () => {
 			await drawing({ preview: { name: 'image1.wmf', bytes: new Uint8Array([1, 2, 3]) } }),
 		);
 		expect(codes(wmf.model)).toContain('ole-object-wmf-preview');
+	});
+
+	const converter: VisioMetafileTreeConverter = Object.assign(
+		async () => {
+			throw new Error('no vector');
+		},
+		{
+			toPng: async (bytes: Uint8Array, options: object) =>
+				(await convertMetafile(bytes, { ...options, format: 'png' }))?.data ?? null,
+		},
+	);
+
+	it.each([
+		['WMF', 'image1.wmf', WMF],
+		['EMF without an admitted vector form', 'image1.emf', emf([record(43, [0, 0, 90, 90])])],
+	])('draws a saved %s preview with the converter of the host', async (_name, name, bytes) => {
+		const source = await drawing({ preview: { name, bytes } });
+		const model = await parseVsdx(source, { metafileConverter: converter });
+		const object = model.pages[0]!.shapes[0]!;
+		expect(object.image).toMatchObject({ mimeType: 'image/png', width: 2, height: 1 });
+		expect(decodePng(object.image!.bytes)!.width).toBe(object.image!.pixelWidth);
+		expect(codes(model)).toContain('ole-object-preview-pixels');
+		expect(codes(model).filter((code) => /^emf-|wmf/.test(code))).toEqual([]);
+		// The stored preview is untouched by an edit.
+		const edited = await editVsdx(source, [
+			{ type: 'move-shape', pageId: '0', shapeId: '1', x: 3, y: 3 },
+		]);
+		const zip = await JSZip.loadAsync(edited.bytes);
+		expect(await zip.file(`visio/media/${name}`)!.async('uint8array')).toEqual(bytes);
+	});
+
+	it('shows the file icon for a preview that is not a metafile, fails or runs out of time', async () => {
+		const read = async (bytes: Uint8Array, toPng: VisioMetafileTreeConverter['toPng']) => {
+			const model = await parseVsdx(await drawing({ preview: { name: 'image1.wmf', bytes } }), {
+				metafileConverter: Object.assign(async () => null, { toPng: toPng! }),
+			});
+			expect(model.pages[0]!.shapes[0]!.image).toBeUndefined();
+			expect(codes(model)).toContain('ole-object-wmf-preview');
+		};
+		const never = vi.fn(async () => null);
+		await read(Uint8Array.of(1, 2, 3), never);
+		expect(never).not.toHaveBeenCalled();
+		await read(WMF, async () => Uint8Array.of(1, 2, 3));
+		await read(WMF, async () => {
+			throw new DOMException('late', 'TimeoutError');
+		});
 	});
 
 	it('refuses binary OLE containers and macro-enabled documents with the reason', async () => {

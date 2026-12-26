@@ -24,10 +24,18 @@ export function createEditWorkerHandler(worker: DedicatedWorkerGlobalScope) {
 	let last: { bytes: Uint8Array; document: VisioDocument } | undefined;
 	const documentCache: VisioDocumentCache = {};
 	let usedMetafile = false;
-	const metafileConverter: typeof convertVisioMetafile = (...args) => {
-		usedMetafile = true;
-		return convertVisioMetafile(...args);
-	};
+	const metafileConverter: typeof convertVisioMetafile = Object.assign(
+		(...args: Parameters<typeof convertVisioMetafile>) => {
+			usedMetafile = true;
+			return convertVisioMetafile(...args);
+		},
+		{
+			toPng: (...args: Parameters<typeof convertVisioMetafile.toPng>) => {
+				usedMetafile = true;
+				return convertVisioMetafile.toPng(...args);
+			},
+		},
+	);
 	/** Answers the page's reply to `{ needs }` (characters the page's advances lacked). */
 	let reply: ((advances: readonly FaceAdvances[]) => void) | undefined;
 	const ask = (needs: string[]) =>

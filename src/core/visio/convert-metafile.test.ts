@@ -43,7 +43,12 @@ describe('bounded package conversion adapter', () => {
 		expect((await convertVisioMetafile(bytes, async () => tree())).status).toBe('ok');
 		expect(getter).not.toHaveBeenCalled();
 		expect(
-			(await convertVisioMetafile(new Uint8Array(new SharedArrayBuffer(128)), vi.fn())).status,
+			(
+				await convertVisioMetafile(
+					new Uint8Array(new SharedArrayBuffer(128)),
+					vi.fn<VisioMetafileTreeConverter>(),
+				)
+			).status,
 		).toBe('invalid');
 	});
 	it.each([

@@ -156,13 +156,26 @@ export async function readEmbeddedOleObject(
 		return { object };
 	}
 	const target = preview.target.toLowerCase();
-	if (target.endsWith('.emf')) {
-		const vector = await inspectVisioMetafilePart(pkg, preview.target, report, converter);
+	const emf = target.endsWith('.emf');
+	if (emf || target.endsWith('.wmf')) {
+		const notes: Parameters<Report>[] = [];
+		const keep: Report = (...note) => void notes.push(note);
+		const vector = emf && (await inspectVisioMetafilePart(pkg, preview.target, keep, converter));
+		if (!vector && converter?.toPng) {
+			const { drawMetafilePreview } = await import('./metafile-preview');
+			const image = await drawMetafilePreview(pkg, preview.target, converter);
+			if (image) {
+				report(
+					'ole-object-preview-pixels',
+					'The saved metafile preview is drawn as pixels, with the fonts of this device.',
+				);
+				return { object, image };
+			}
+		}
+		for (const note of notes) report(...note);
+		if (!emf)
+			report('ole-object-wmf-preview', 'The saved WMF preview is preserved. A file icon is shown.');
 		return vector ? { object, vector } : { object };
-	}
-	if (target.endsWith('.wmf')) {
-		report('ole-object-wmf-preview', 'The saved WMF preview is preserved. A file icon is shown.');
-		return { object };
 	}
 	const image = await readVisioImagePart(pkg, preview.target, report, options);
 	return image ? { object, image } : { object };
