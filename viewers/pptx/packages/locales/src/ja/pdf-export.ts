@@ -104,8 +104,6 @@ export const translations = {
 		'光彩は、半分の強さの境界がはっきりした輪郭 (ぼかしなし) で近似されます。',
 	'pptx.pdfExport.diagnostic.reflectionDropped': '反射とマスクされた図形は描画されません。',
 	'pptx.pdfExport.diagnostic.bevelDropped': '面取りの形状と照明は描画されません。',
-	'pptx.pdfExport.diagnostic.groupPerspectiveAffine':
-		'遠近法で回転されたグループの子要素には、投影の 1 つのアフィン近似が使用されます。',
 	'pptx.pdfExport.diagnostic.solid3dFlat':
 		'遠近法と奥行きは、投影された輪郭からフラット シェーディングで描画されます。テキストと図には投影の 1 つのアフィン近似が使用されます。',
 	'pptx.pdfExport.diagnostic.perspectiveParallel':

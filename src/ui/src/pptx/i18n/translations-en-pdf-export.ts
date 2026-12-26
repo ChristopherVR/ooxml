@@ -107,8 +107,6 @@ export const pdfExportTranslationsEn: Record<string, string> = {
 		'Glow is approximated by a hard-edged halo at half strength (no blur).',
 	'pptx.pdfExport.diagnostic.reflectionDropped': 'Reflections and masked shapes are not drawn.',
 	'pptx.pdfExport.diagnostic.bevelDropped': 'Bevel profiles and lighting are not drawn.',
-	'pptx.pdfExport.diagnostic.groupPerspectiveAffine':
-		'The children of a group turned with perspective use one affine fit of the projection.',
 	'pptx.pdfExport.diagnostic.solid3dFlat':
 		'Perspective and extrusion are drawn from the projected outline with flat shading; text and pictures use one affine fit of the projection.',
 	'pptx.pdfExport.diagnostic.perspectiveParallel':

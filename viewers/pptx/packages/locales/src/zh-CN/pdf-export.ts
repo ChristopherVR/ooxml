@@ -85,7 +85,6 @@ export const translations: Record<string, string> = {
 	'pptx.pdfExport.diagnostic.glowApproximated': '发光以半强度的硬边光晕近似表示（无模糊）。',
 	'pptx.pdfExport.diagnostic.reflectionDropped': '不绘制映像和蒙版形状。',
 	'pptx.pdfExport.diagnostic.bevelDropped': '不绘制棱台轮廓和光照。',
-	'pptx.pdfExport.diagnostic.groupPerspectiveAffine': '透视旋转组中的子对象使用投影的仿射近似。',
 	'pptx.pdfExport.diagnostic.solid3dFlat':
 		'透视和拉伸根据投影轮廓以平面着色绘制；文字和图片使用投影的仿射近似。',
 	'pptx.pdfExport.diagnostic.perspectiveParallel': '三维旋转以无透视的平行投影绘制。',

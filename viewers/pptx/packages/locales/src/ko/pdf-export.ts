@@ -100,8 +100,6 @@ export const translations = {
 		'네온은 절반 강도의 가장자리가 선명한 후광으로 근사됩니다(흐리게 없음).',
 	'pptx.pdfExport.diagnostic.reflectionDropped': '반사 및 마스크된 도형은 그려지지 않습니다.',
 	'pptx.pdfExport.diagnostic.bevelDropped': '입체 효과 프로필과 조명은 그려지지 않습니다.',
-	'pptx.pdfExport.diagnostic.groupPerspectiveAffine':
-		'원근감으로 회전한 그룹의 자식 개체는 투영에 대한 하나의 아핀 근사를 사용합니다.',
 	'pptx.pdfExport.diagnostic.solid3dFlat':
 		'원근감과 돌출은 투영된 윤곽선에서 평면 음영으로 그려지며, 텍스트와 그림은 투영에 대한 하나의 아핀 근사를 사용합니다.',
 	'pptx.pdfExport.diagnostic.perspectiveParallel':

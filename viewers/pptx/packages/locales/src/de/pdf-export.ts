@@ -110,8 +110,6 @@ export const translations: Record<string, string> = {
 		'Spiegelungen und maskierte Formen werden nicht gezeichnet.',
 	'pptx.pdfExport.diagnostic.bevelDropped':
 		'Abschrägungsprofile und Beleuchtung werden nicht gezeichnet.',
-	'pptx.pdfExport.diagnostic.groupPerspectiveAffine':
-		'Die Elemente einer perspektivisch gedrehten Gruppe verwenden eine affine Annäherung der Projektion.',
 	'pptx.pdfExport.diagnostic.solid3dFlat':
 		'Perspektive und Extrusion werden aus dem projizierten Umriss mit flacher Schattierung gezeichnet; Text und Bilder verwenden eine affine Annäherung der Projektion.',
 	'pptx.pdfExport.diagnostic.perspectiveParallel':

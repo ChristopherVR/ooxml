@@ -109,8 +109,6 @@ export const translations: Record<string, string> = {
 		'No se dibujan los reflejos ni las formas con máscara.',
 	'pptx.pdfExport.diagnostic.bevelDropped':
 		'No se dibujan los perfiles de bisel ni la iluminación.',
-	'pptx.pdfExport.diagnostic.groupPerspectiveAffine':
-		'Los elementos de un grupo girado con perspectiva usan un ajuste afín de la proyección.',
 	'pptx.pdfExport.diagnostic.solid3dFlat':
 		'La perspectiva y la extrusión se dibujan a partir del contorno proyectado con sombreado plano; el texto y las imágenes usan un ajuste afín de la proyección.',
 	'pptx.pdfExport.diagnostic.perspectiveParallel':

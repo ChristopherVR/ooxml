@@ -13,8 +13,6 @@ export const PDF_SVG_NOTES = {
 	glowApproximated: 'Glow is approximated by a hard-edged halo at half strength (no blur).',
 	reflectionDropped: 'Reflections and masked shapes are not drawn.',
 	bevelDropped: 'Bevel profiles and lighting are not drawn.',
-	groupPerspectiveAffine:
-		'The children of a group turned with perspective use one affine fit of the projection.',
 	solid3dFlat:
 		'Perspective and extrusion are drawn from the projected outline with flat shading; text and pictures use one affine fit of the projection (no convergence).',
 	perspectiveParallel: '3-D rotation is drawn as a parallel projection without perspective.',

@@ -112,8 +112,6 @@ export const translations: Record<string, string> = {
 		'Les réflexions et les formes masquées ne sont pas dessinées.',
 	'pptx.pdfExport.diagnostic.bevelDropped':
 		'Les profils de biseau et l’éclairage ne sont pas dessinés.',
-	'pptx.pdfExport.diagnostic.groupPerspectiveAffine':
-		'Les éléments d’un groupe tourné en perspective utilisent une approximation affine de la projection.',
 	'pptx.pdfExport.diagnostic.solid3dFlat':
 		'La perspective et l’extrusion sont dessinées à partir du contour projeté avec un ombrage plat ; le texte et les images utilisent une approximation affine de la projection.',
 	'pptx.pdfExport.diagnostic.perspectiveParallel':

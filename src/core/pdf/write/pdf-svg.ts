@@ -226,8 +226,6 @@ class Converter {
 			this.degraded.add('bevelDropped');
 			return;
 		}
-		if (element.hasAttribute('data-group3d-perspective'))
-			this.degraded.add('groupPerspectiveAffine');
 		if (element.hasAttribute('data-solid3d')) this.degraded.add('solid3dFlat');
 		else if (element.hasAttribute('data-perspective')) this.degraded.add('perspectiveParallel');
 		if (element.hasAttribute('data-embedded-chart')) throw new PdfFallback('embedded chart');
