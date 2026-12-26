@@ -17,6 +17,18 @@ export interface LiveShowControls {
 	disconnect(): void;
 }
 
+/** Where the keys of the show work again once the focused button is gone. */
+function focusBehind(button: HTMLElement): void {
+	let at: Node | null = button;
+	while (at) {
+		at = at.parentNode ?? (at instanceof ShadowRoot ? at.host : null);
+		if (at instanceof HTMLElement && at.hasAttribute('tabindex')) {
+			at.focus({ preventScroll: true });
+			return;
+		}
+	}
+}
+
 export function createLiveShowControls(doc: Document): LiveShowControls {
 	let source: LiveShowSource | undefined;
 	let stop: (() => void) | undefined;
@@ -53,6 +65,11 @@ export function createLiveShowControls(doc: Document): LiveShowControls {
 				toggle.setAttribute('aria-label', view?.label ?? '');
 				toggle.title = view?.hint ?? '';
 				const label = view?.notice?.update;
+				const root = update.getRootNode() as Partial<DocumentOrShadowRoot>;
+				if (label === undefined && root.activeElement === update) {
+					if (toggle.isConnected && !toggle.hidden) toggle.focus();
+					else focusBehind(update);
+				}
 				update.hidden = label === undefined;
 				update.textContent = label ?? '';
 				update.title = view?.notice?.text ?? '';

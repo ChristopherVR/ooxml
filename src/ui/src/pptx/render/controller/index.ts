@@ -224,6 +224,7 @@ export type { DeckSlideIds } from './presenter-deck-refresh';
 export {
 	createDefaultPresenterChannel,
 	deferredPresenterSessionHostDeps,
+	deferredSessionDecks,
 	hostAudienceDeckSession,
 	loadPresenterSessionDeck,
 	PresenterSessionHandoffError,

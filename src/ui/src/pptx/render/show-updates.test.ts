@@ -8,6 +8,7 @@ import {
 	decideShowUpdate,
 	shownSlideChange,
 	showUpdateNotice,
+	slideContinuity,
 	type LiveSlideShow,
 	type ShownSlideChange,
 } from './show-updates';
@@ -151,4 +152,17 @@ it('goes on at the step it is at while only the content of the slide changes', (
 	const timed = slide({ ...before, transition: { advanceAfterMs: 5 } });
 	expect(continuesPlayback(before, timed)).toBe(true);
 	expect(continuesAutoAdvance(before, timed)).toBe(false);
+});
+
+it('goes on only when the same slide got other content', () => {
+	const slide = (id: string, more: object = {}) =>
+		({ id, elements: [], ...more }) as unknown as PptxSlide;
+	const goesOn = slideContinuity('playback');
+	const first = slide('a');
+	expect(goesOn(first, true)).toBe(false);
+	// Nothing of the slide changed, so something else asks to start it again.
+	expect(goesOn(first, true)).toBe(false);
+	expect(goesOn(slide('a', { notes: 'New' }), true)).toBe(true);
+	expect(goesOn(slide('a'), false)).toBe(false);
+	expect(goesOn(slide('b'), false)).toBe(false);
 });

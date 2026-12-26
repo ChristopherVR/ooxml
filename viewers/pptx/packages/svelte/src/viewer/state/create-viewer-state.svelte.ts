@@ -50,6 +50,7 @@ import { provideFieldContext } from './field-context';
 import { createInspectorDeckActions, provideInspectorDeck } from './inspector-deck';
 import { provideLinkedContent } from './linked-content';
 import { useLiveDocument } from './live-document.svelte';
+import { useLiveShow } from './live-show.svelte';
 import { createNewPresentation, createOpenFile, createOpenRecentFile } from './open-file';
 import { PresentationLoader } from './presentation-loader.svelte';
 import { runQuickAccessCommand } from './quick-access-commands';
@@ -138,6 +139,7 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		options,
 		showEndOfShow: () => presentationCluster.presentation.showEndOfShow(),
 		loadAudienceDeck: (bytes) => loader.load(bytes, 'bootstrap'),
+		getLive: () => live.controller,
 	});
 
 	let contentChangeWaits = false;
@@ -473,11 +475,22 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 			editor.cropOps.active ||
 			editorUi.controller.editingId !== null ||
 			editorUi.controller.hasActivePointerInteraction() ||
-			viewer.isFullscreen,
+			editorUi.parityUi.rehearse.active,
+		options: () => editorUi.optionsState.store,
 		documents: cloudDocument,
 		translate: (key) => options.t(key),
 		notify: (toast) => editorUi.compatToasts.notify(toast),
 		onStatus: (status) => options.onlivestatus?.(status),
+	});
+	// oxlint-disable-next-line react-hooks/rules-of-hooks
+	useLiveShow({
+		live: live.controller,
+		viewer,
+		editor,
+		presenter,
+		presentation: presentationCluster.presentation,
+		annotations: editorUi.parityUi.annotations,
+		getRootEl: options.getRootEl,
 	});
 	/** The AutoSave switch: with a live file it turns its live changes on and off, too. */
 	function setAutosaveEnabled(enabled: boolean): void {

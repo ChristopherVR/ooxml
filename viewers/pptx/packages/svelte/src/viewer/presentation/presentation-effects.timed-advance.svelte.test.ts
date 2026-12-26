@@ -10,7 +10,7 @@ function stubController(advance: () => void): PresentationController {
 	return {
 		start: vi.fn(),
 		stop: vi.fn(),
-		onSlideChange: vi.fn(),
+		onSlideShown: vi.fn(),
 		advance,
 		elementStates: new Map(),
 		interactiveTriggerShapeIds: new Set(),

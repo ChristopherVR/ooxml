@@ -32,13 +32,14 @@ import {
 	HIGHLIGHT_CLEAR_STYLE,
 	mayLeaveSlideShow,
 	playDeckSound,
+	slideContinuity,
 	slideShowChrome,
 } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 
 import { AnimationPlaybackService } from './animation-playback.service';
 import { injectLinkedContentAllowed } from './external-content.service';
-import { followLiveShow, slideContinuity } from './live-show';
+import { followLiveShow } from './live-show';
 import { LoadContentService } from './load-content.service';
 import { PresentationAnnotationOverlayComponent } from './presentation-annotation-overlay.component';
 import { PresentationAnnotationsService } from './presentation-annotations.service';

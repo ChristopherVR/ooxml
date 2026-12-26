@@ -72,6 +72,29 @@ export function continuesAutoAdvance(
 	);
 }
 
+const CONTINUES = { playback: continuesPlayback, autoAdvance: continuesAutoAdvance };
+
+/**
+ * For a reactive scope that starts something with the slide: answers whether that slide only got
+ * other content since the last call, so that it goes on. `settings` are the other values that the
+ * scope starts it with; it also starts over when nothing of the slide changed.
+ */
+export function slideContinuity(
+	what: keyof typeof CONTINUES,
+): (slide: PptxSlide | null | undefined, ...settings: unknown[]) => boolean {
+	let last: { slide: PptxSlide | null | undefined; settings: unknown[] } | undefined;
+	return (slide, ...settings) => {
+		const old = last;
+		last = { slide, settings };
+		return (
+			old !== undefined &&
+			old.slide !== slide &&
+			settings.every((value, index) => value === old.settings[index]) &&
+			CONTINUES[what](old.slide, slide)
+		);
+	};
+}
+
 /** `now` keeps the objects of `before` that the version left alone. */
 export function shownSlideChange(
 	id: string | undefined,

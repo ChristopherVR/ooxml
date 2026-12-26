@@ -83,6 +83,11 @@ export class ViewerOptionsState {
 		this.#store.setValue(group, key, value);
 	}
 
+	/** The store itself, for the shared controllers. */
+	get store(): ViewerOptionsStore {
+		return this.#store;
+	}
+
 	/** Host locks + defaults (from the `customization` prop); see the shared store. */
 	setConstraints(constraints: ViewerOptionsConstraints): void {
 		this.#store.setConstraints(constraints);

@@ -89,8 +89,12 @@ it.each(['pptx-ui-presenter-console', 'pptx-ui-present-toolbar'])(
 		expect(host.shadowRoot!.querySelector('.live-status')!.textContent).toBe('updateWaiting');
 		update.click();
 		expect(updateShow).toHaveBeenCalledOnce();
+		// The keys of the show go on working when the pressed button is gone.
+		root.tabIndex = 0;
+		update.focus();
 		end();
 		expect(update.hidden).toBe(true);
+		expect(document.activeElement).toBe(tag === 'pptx-ui-presenter-console' ? host : root);
 	},
 );
 

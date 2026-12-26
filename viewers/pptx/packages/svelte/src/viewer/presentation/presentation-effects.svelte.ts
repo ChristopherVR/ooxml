@@ -3,6 +3,7 @@ import {
 	attachPresentationVisibilityPause,
 	resolveTransitionDurationMs,
 	ShowAutoAdvanceTimer,
+	slideContinuity,
 } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 import { untrack } from 'svelte';
@@ -59,9 +60,15 @@ export function usePresentationEffects(deps: PresentationEffectsDeps): void {
 	// (1) Lifecycle: enter/exit presentation and in-presentation slide changes.
 	let lastIndex = -1;
 	let wasPresenting = false;
+	let lastSlide: PptxSlide | undefined;
+	const playbackGoesOn = slideContinuity('playback');
 	$effect(() => {
 		const presenting = deps.getPresenting();
 		const index = deps.getCurrentIndex();
+		const slide = deps.getActiveSlide();
+		const goesOn = playbackGoesOn(slide);
+		const isOther = index !== lastIndex || slide !== lastSlide;
+		lastSlide = slide;
 		if (!presenting) {
 			if (wasPresenting) {
 				wasPresenting = false;
@@ -76,10 +83,10 @@ export function usePresentationEffects(deps: PresentationEffectsDeps): void {
 			untrack(() => deps.controller.start());
 			return;
 		}
-		if (index !== lastIndex) {
-			const previous = lastIndex;
-			lastIndex = index;
-			untrack(() => deps.controller.onSlideChange(previous, index));
+		const previous = lastIndex;
+		lastIndex = index;
+		if (isOther && !goesOn) {
+			untrack(() => deps.controller.onSlideShown(previous, index));
 		}
 	});
 
@@ -138,21 +145,24 @@ export function usePresentationEffects(deps: PresentationEffectsDeps): void {
 		deps.controller.advance(),
 	);
 	let slideDelayMs: number | undefined;
+	const timingGoesOn = slideContinuity('autoAdvance');
 	$effect(() => {
 		const slide = deps.getActiveSlide();
-		const after = resolveSlideAutoAdvanceMs({
-			presenting: deps.getPresenting(),
-			slide,
-			useTimings: deps.getUseTimings?.() ?? true,
-			endOfShow: deps.controller.endOfShowVisible,
-		});
+		const presenting = deps.getPresenting();
+		const useTimings = deps.getUseTimings?.() ?? true;
+		const endOfShow = deps.controller.endOfShowVisible;
+		if (timingGoesOn(slide, presenting, useTimings, endOfShow)) {
+			return;
+		}
+		const after = resolveSlideAutoAdvanceMs({ presenting, slide, useTimings, endOfShow });
 		// PowerPoint counts `After` from the end of the slide's own transition; arming at the
 		// start of a 0s timer cut every timed slide's entry transition short.
 		slideDelayMs =
 			after === undefined ? undefined : after + resolveTransitionDurationMs(slide?.transition);
+		// Ends what is pending for the slide before.
 		autoAdvance.schedule(slideDelayMs);
-		return () => autoAdvance.cancel();
 	});
+	$effect(() => () => autoAdvance.cancel());
 	$effect(() => autoAdvance.setPaused(deps.controller.autoAdvancePaused));
 
 	// (5) A hidden tab is a paused show: the shared handler pauses the stage's

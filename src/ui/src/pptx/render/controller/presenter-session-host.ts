@@ -168,6 +168,23 @@ export function deferredPresenterSessionHostDeps(
 	};
 }
 
+type SessionDecks = Pick<PresenterSessionControllerDeps, 'getCurrentDeck' | 'prepareAudienceDeck'>;
+
+/**
+ * The decks of the open presentation (`sessionDecks` of its live changes) for a controller that is
+ * created before them: each hook looks for them when it runs.
+ */
+export function deferredSessionDecks(read: () => SessionDecks | undefined): Required<SessionDecks> {
+	return {
+		getCurrentDeck: async () => read()?.getCurrentDeck?.(),
+		async prepareAudienceDeck(sessionId) {
+			const show = await read()?.prepareAudienceDeck?.(sessionId);
+			if (!show) throw new Error('No presentation is open');
+			return show;
+		},
+	};
+}
+
 /**
  * Audience: the deck the presenter handed to `sessionId`, through the host's `loadDeck` or the
  * IndexedDB default. Null when there is none.

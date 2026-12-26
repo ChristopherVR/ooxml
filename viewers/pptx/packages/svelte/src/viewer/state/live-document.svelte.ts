@@ -18,7 +18,7 @@ import type { ViewerState } from './viewer-state.svelte';
 
 export interface LiveDocumentDeps extends Pick<
 	LiveDocumentHost,
-	'root' | 'saved' | 'isBusy' | 'documents' | 'notify' | 'translate' | 'onStatus'
+	'root' | 'saved' | 'isBusy' | 'options' | 'documents' | 'notify' | 'translate' | 'onStatus'
 > {
 	loader: PresentationLoader;
 	editor: EditorState;
@@ -139,6 +139,7 @@ export function useLiveDocument(deps: LiveDocumentDeps): LiveDocumentState {
 		},
 		saved: deps.saved,
 		isBusy: deps.isBusy,
+		options: () => deps.options?.(),
 		serialize: () => editor.serialize(),
 		load: () => loader.getLoadOptions(),
 		translate: deps.translate,

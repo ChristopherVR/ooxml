@@ -1,8 +1,6 @@
 /** live-show.ts: a running slide show and the live changes of its presentation. */
 import { DestroyRef, inject } from '@angular/core';
-import { continuesAutoAdvance, continuesPlayback } from 'ooxml-ui/pptx';
 import type { RunningShow, ShowDeckChange } from 'ooxml-ui/pptx';
-import type { PptxSlide } from 'pptx-viewer-core';
 
 import { LiveDocumentService } from './live-document.service';
 import { PresenterWindowService } from './presenter-window.service';
@@ -28,26 +26,4 @@ export function followLiveShow(show: FollowedShow): void {
 	if (end) {
 		inject(DestroyRef).onDestroy(end);
 	}
-}
-
-const CONTINUES = { playback: continuesPlayback, autoAdvance: continuesAutoAdvance };
-
-/**
- * For an effect that starts something with the slide: answers whether the live changes only gave
- * that slide other content, so that it goes on. `settings` are the other values it starts with.
- */
-export function slideContinuity(
-	what: keyof typeof CONTINUES,
-): (slide: PptxSlide | undefined, ...settings: unknown[]) => boolean {
-	let last: { slide: PptxSlide | undefined; settings: unknown[] } | undefined;
-	return (slide, ...settings) => {
-		const old = last;
-		last = { slide, settings };
-		return (
-			old !== undefined &&
-			old.slide !== slide &&
-			settings.every((value, index) => value === old.settings[index]) &&
-			CONTINUES[what](old.slide, slide)
-		);
-	};
 }

@@ -10,6 +10,7 @@ import { Injectable } from '@angular/core';
 import {
 	createPresenterSessionController,
 	deferredPresenterSessionHostDeps,
+	deferredSessionDecks,
 	PRESENTATION_CHANNEL_NAME,
 	PRESENTATION_MESSAGE_ORIGIN,
 	PRESENTATION_NONCE_KEY,
@@ -79,10 +80,7 @@ export class PresenterWindowService {
 		...deferredPresenterSessionHostDeps(() => this.hostOptions()),
 		onHandoffError: (error) => this.reportHandoff(error),
 		getSource: () => this.content,
-		getCurrentDeck: async () => (await this.decks?.getCurrentDeck?.()) ?? null,
-		prepareAudienceDeck: (sessionId) =>
-			this.decks?.prepareAudienceDeck?.(sessionId) ??
-			Promise.reject(new Error('No presentation is open')),
+		...deferredSessionDecks(() => this.decks),
 		onAudienceSlide: (index) => this.onSlide(index),
 		onAudienceExit: () => this.onExit(),
 	});

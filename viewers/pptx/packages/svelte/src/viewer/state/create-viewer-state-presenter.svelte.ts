@@ -5,6 +5,7 @@ import {
 	hostAudienceDeckSession,
 	loadPresenterSessionDeck,
 } from 'ooxml-ui/pptx';
+import type { LiveDocumentController } from 'ooxml-ui/pptx';
 import { onDestroy, onMount, untrack } from 'svelte';
 
 import { PresenterSession } from '../presentation';
@@ -23,6 +24,8 @@ export interface PresenterClusterDeps {
 	showEndOfShow(): void;
 	/** Show the deck an audience window's host handed over (`presenterSession.loadDeck`). */
 	loadAudienceDeck(bytes: Uint8Array): Promise<unknown>;
+	/** The live changes of the presentation, which are created later. */
+	getLive?(): LiveDocumentController;
 }
 
 export interface PresenterCluster {
@@ -61,6 +64,7 @@ export function usePresenterCluster(deps: PresenterClusterDeps): PresenterCluste
 		getPresenterSession: () => options.getPresenterSession?.(),
 		onHandoffError: () => options.onerror?.(options.t('pptx.presenter.audienceHandoffFailed')),
 		getSource: options.getSource,
+		getDecks: () => deps.getLive?.().sessionDecks(() => options.getPresenterSession?.()),
 		onAudienceSlide: followPresenter,
 		// The presenter ended the session: close this tab, and when the browser
 		// refuses, leave the end-of-slide-show screen up instead of the editor.

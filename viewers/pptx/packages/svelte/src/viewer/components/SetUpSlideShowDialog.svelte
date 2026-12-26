@@ -1,6 +1,6 @@
 <script lang="ts">
 	import DialogFooter from './DialogFooter.svelte';
-	import { applySlideShowSettingsPatch } from 'ooxml-ui/pptx';
+	import { applySlideShowSettingsPatch, commitKeepSlidesUpdated } from 'ooxml-ui/pptx';
 	import type { PptxCustomShow, PptxPresentationProperties } from 'pptx-viewer-core';
 	import { untrack } from 'svelte';
 	import { useTranslator } from '../../i18n/context';
@@ -17,7 +17,7 @@
 	const option = (key: keyof PptxPresentationProperties, value: boolean) => {
 		patch({ [key]: value });
 	};
-	function save(): void { onsave($state.snapshot(draft)); onclose(); }
+	function save(): void { commitKeepSlidesUpdated(); onsave($state.snapshot(draft)); onclose(); }
 </script>
 
 <div class="backdrop" role="presentation">
@@ -46,6 +46,7 @@
 				<label><pptx-ui-checkbox checked={draft.showWithNarration === false} onchange={(event) => option('showWithNarration', !event.currentTarget.checked)}></pptx-ui-checkbox>{t('pptx.slideShow.showWithoutNarration')}</label>
 				<label><pptx-ui-checkbox checked={draft.showWithAnimation === false} onchange={(event) => option('showWithAnimation', !event.currentTarget.checked)}></pptx-ui-checkbox>{t('pptx.slideShow.showWithoutAnimation')}</label>
 				<label><pptx-ui-checkbox checked={draft.showSubtitles ?? false} onchange={(event) => option('showSubtitles', event.currentTarget.checked)}></pptx-ui-checkbox>{t('pptx.slideShow.showSubtitles')}</label>
+				<pptx-ui-keep-slides-updated></pptx-ui-keep-slides-updated>
 			</fieldset>
 		</div>
 		<footer><DialogFooter actions={[{ id: 'cancel', label: t('pptx.common.cancel') }, { id: 'ok', label: t('pptx.common.ok'), variant: 'primary' }]} onaction={(id) => (id === 'ok' ? save() : onclose())} /></footer>
@@ -53,5 +54,5 @@
 </div>
 
 <style>
-	.backdrop{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;background:#0009}.scrim{position:absolute;inset:0;border:0;background:transparent}section{position:relative;width:min(440px,calc(100vw - 32px));max-height:90vh;overflow:auto;border:1px solid var(--pptx-border, var(--office-border, #d1d5db));border-radius:12px;background:var(--pptx-card, var(--office-surface, #f3f4f6));color:inherit;box-shadow:0 24px 80px #0009}header,footer{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:1px solid var(--pptx-border, var(--office-border, #d1d5db))}h2{margin:0;font-size:14px}.body{display:grid;gap:16px;padding:18px}fieldset{display:grid;gap:7px;border:0;margin:0;padding:0}legend{margin-bottom:5px;color:var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280));font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}label{display:flex;align-items:center;gap:8px;font-size:12px}input,select{accent-color:var(--pptx-primary, var(--office-accent, #2563eb))}select,input[type=number]{border:1px solid var(--pptx-border, var(--office-border, #d1d5db));border-radius:5px;padding:4px;background:var(--pptx-muted, var(--office-surface, #f3f4f6));color:inherit}.range{display:flex;align-items:center;gap:8px;padding-left:24px}.range input{width:62px}button{border:1px solid var(--pptx-border, var(--office-border, #d1d5db));border-radius:6px;padding:6px 11px;background:var(--pptx-muted, var(--office-surface, #f3f4f6));color:inherit}header button{border:0;background:transparent;font-size:20px}footer{justify-content:flex-end;gap:8px;border-top:1px solid var(--pptx-border, var(--office-border, #d1d5db));border-bottom:0}@media(max-width:600px){section{position:fixed;inset:auto 0 0;width:100%;max-height:88dvh;border-radius:16px 16px 0 0}}
+	.backdrop{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;background:#0009}.scrim{position:absolute;inset:0;border:0;background:transparent}section{position:relative;width:min(440px,calc(100vw - 32px));max-height:90vh;overflow:auto;border:1px solid var(--pptx-border, var(--office-border, #d1d5db));border-radius:12px;background:var(--pptx-card, var(--office-surface, #f3f4f6));color:inherit;box-shadow:0 24px 80px #0009}header,footer{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:1px solid var(--pptx-border, var(--office-border, #d1d5db))}h2{margin:0;font-size:14px}.body{display:grid;gap:16px;padding:18px}fieldset{display:grid;gap:7px;border:0;margin:0;padding:0}legend{margin-bottom:5px;color:var(--pptx-muted-foreground, var(--office-muted-foreground, #6b7280));font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}label{display:flex;align-items:center;gap:8px;font-size:12px}pptx-ui-keep-slides-updated{font-size:12px}input,select{accent-color:var(--pptx-primary, var(--office-accent, #2563eb))}select,input[type=number]{border:1px solid var(--pptx-border, var(--office-border, #d1d5db));border-radius:5px;padding:4px;background:var(--pptx-muted, var(--office-surface, #f3f4f6));color:inherit}.range{display:flex;align-items:center;gap:8px;padding-left:24px}.range input{width:62px}button{border:1px solid var(--pptx-border, var(--office-border, #d1d5db));border-radius:6px;padding:6px 11px;background:var(--pptx-muted, var(--office-surface, #f3f4f6));color:inherit}header button{border:0;background:transparent;font-size:20px}footer{justify-content:flex-end;gap:8px;border-top:1px solid var(--pptx-border, var(--office-border, #d1d5db));border-bottom:0}@media(max-width:600px){section{position:fixed;inset:auto 0 0;width:100%;max-height:88dvh;border-radius:16px 16px 0 0}}
 </style>

@@ -596,6 +596,27 @@ export class PresentationController {
 		stopDeckSound();
 	}
 
+	/** Where the live changes of the presentation moved the slide on screen. */
+	#followed: { index: number; slideId: string | undefined } | undefined;
+
+	/** The slides change under the show, whose slide is at `index` of `slides` then. */
+	follow(index: number, slides: readonly { readonly id: string }[]): void {
+		this.#followed = { index, slideId: slides[index]?.id };
+	}
+
+	/** Another slide, or one with other effects, is on screen: the show goes on from it. */
+	onSlideShown(previousIndex: number, nextIndex: number): void {
+		const followed = this.#followed;
+		this.#followed = undefined;
+		const isFollowing =
+			followed?.index === nextIndex && followed.slideId === this.#currentSlide()?.id;
+		if (previousIndex === nextIndex || isFollowing) {
+			this.playback.reset();
+		} else {
+			this.onSlideChange(previousIndex, nextIndex);
+		}
+	}
+
 	/**
 	 * The presented slide changed: reset the new slide's builds and, when the
 	 * incoming slide carries a real transition, play it over the frame.
