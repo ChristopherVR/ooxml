@@ -32,6 +32,7 @@ import { isDrawingWrap, saveDrawingWrap } from './drawing-layout-default';
 import type { EditorCore } from './editor-core';
 import { focusView } from './focus-view';
 import { editSelectedMember, selectedGroupMember } from './group-member-plugin';
+import { isNoteStory } from './note-story';
 import { floatOrigin } from './picture-format-commands';
 import { parsePlacement, shapeSpecOf } from './print-float-locate';
 import { tablePropertiesContext } from './table-properties';
@@ -286,6 +287,14 @@ export function runArrange(
 	const image = drawingImage(node);
 	if (!node || !image) return;
 	if (node.attrs.vmlFloat && ((!node.attrs.vmlPicture && key === 'rotate') || value === 'inline'))
+		return;
+	// The positions and wrapping styles that would make a note's drawing float.
+	if (
+		(key === 'wrap' || key === 'position' || key === 'order') &&
+		(key === 'position' || isDrawingWrap(value)) &&
+		value !== 'inline' &&
+		isNoteStory(view.state)
+	)
 		return;
 	const placement = image.placement;
 	if (key === 'rotate') {

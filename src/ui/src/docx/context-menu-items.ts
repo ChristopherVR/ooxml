@@ -7,6 +7,7 @@ import { linkAtSelection } from './link-commands';
 import { selectedFields } from './field-commands';
 import { pictureWrapOf, selectedPicturePos, VML_EDIT_REASON } from './picture-format-commands';
 import { noteReferenceAtSelection, type NoteKind } from './note-commands';
+import { isNoteStory, NOTE_WRAP_REASON } from './note-story';
 import type { EditorLocale, LocalizationKey } from './localization';
 import { repeatingItemLabel } from './repeating-item-labels';
 import {
@@ -60,6 +61,8 @@ export interface MenuState {
 	/** The Wrap Text choice of the selected picture; set only while a picture is selected. */
 	pictureWrap?: DrawingWrap;
 	vmlFloat?: true;
+	/** A picture of a footnote or endnote, which cannot float. */
+	staysInline?: true;
 	/** The caret touches a note reference or is in a note's text: Convert to Endnote/Footnote. */
 	onNote?: { kind: NoteKind; id: string } | undefined;
 	/** The repeating section item the caret is in. */
@@ -225,8 +228,11 @@ export function computeMenuItems(state: MenuState): MenuItem[] {
 				id: `picture-wrap-${wrap}`,
 				label,
 				command: { kind: 'ribbon', action: { type: 'picture', key: 'wrap', value: wrap } } as const,
-				disabled: state.readOnly || (state.vmlFloat === true && wrap === 'inline'),
+				disabled:
+					state.readOnly ||
+					(wrap === 'inline' ? state.vmlFloat === true : state.staysInline === true),
 				...(state.vmlFloat && wrap === 'inline' ? { reason: VML_EDIT_REASON } : {}),
+				...(state.staysInline && wrap !== 'inline' ? { reason: NOTE_WRAP_REASON } : {}),
 				checked: state.pictureWrap === wrap,
 				...(index === 0 ? { heading: 'Wrap text' as const } : {}),
 			})),
@@ -275,11 +281,17 @@ function selectionInTable(view: EditorView): boolean {
 	return false;
 }
 
-function pictureWrapState(view: EditorView): Pick<MenuState, 'pictureWrap' | 'vmlFloat'> {
+function pictureWrapState(
+	view: EditorView,
+): Pick<MenuState, 'pictureWrap' | 'vmlFloat' | 'staysInline'> {
 	const pos = selectedPicturePos(view.state);
 	const node = pos === undefined ? null : view.state.doc.nodeAt(pos);
 	return node
-		? { pictureWrap: pictureWrapOf(node), ...(node.attrs.vmlFloat ? { vmlFloat: true } : {}) }
+		? {
+				pictureWrap: pictureWrapOf(node),
+				...(node.attrs.vmlFloat ? { vmlFloat: true } : {}),
+				...(isNoteStory(view.state) ? { staysInline: true } : {}),
+			}
 		: {};
 }
 

@@ -146,13 +146,13 @@
 }
 
 /* Pictures: selection outline and proportional resize handle */
-.dve-paper .dve-picture {
+:is(.dve-paper, .dve-header-footer-editor) .dve-picture {
 	position: relative;
 	display: inline-block;
 	max-width: 100%;
 	line-height: 0;
 }
-.dve-paper .dve-picture-selected {
+:is(.dve-paper, .dve-header-footer-editor) .dve-picture-selected {
 	outline: 2px solid var(--word);
 	outline-offset: 1px;
 }
@@ -226,29 +226,30 @@
 /* Floating pictures on the editing surface (picture-float-style.ts): at their anchor's position,
  * in front of or behind the text, on a line of their own, or floated with the text beside them. */
 .dve-paper .ProseMirror,
-.dve-header-footer-body {
+.dve-header-footer-body,
+.dve-header-footer-editor {
 	isolation: isolate;
 }
-.dve-paper :is(.dve-picture, .dve-shape).dve-float-absolute,
-.dve-header-footer-body :is(.dve-picture, .dve-shape).dve-float-absolute {
+:is(.dve-paper, .dve-header-footer-body, .dve-header-footer-editor)
+	:is(.dve-picture, .dve-shape).dve-float-absolute {
 	position: absolute;
 	z-index: 2;
 }
-.dve-paper :is(.dve-picture, .dve-shape).dve-float-behind,
-.dve-header-footer-body :is(.dve-picture, .dve-shape).dve-float-behind {
+:is(.dve-paper, .dve-header-footer-body, .dve-header-footer-editor)
+	:is(.dve-picture, .dve-shape).dve-float-behind {
 	z-index: -1;
 }
-.dve-paper :is(.dve-picture, .dve-shape).dve-float-line,
-.dve-header-footer-body :is(.dve-picture, .dve-shape).dve-float-line {
+:is(.dve-paper, .dve-header-footer-body, .dve-header-footer-editor)
+	:is(.dve-picture, .dve-shape).dve-float-line {
 	display: block;
 	width: fit-content;
 }
-.dve-paper :is(.dve-picture, .dve-shape).dve-float-side-left,
-.dve-header-footer-body :is(.dve-picture, .dve-shape).dve-float-side-left {
+:is(.dve-paper, .dve-header-footer-body, .dve-header-footer-editor)
+	:is(.dve-picture, .dve-shape).dve-float-side-left {
 	float: left;
 }
-.dve-paper :is(.dve-picture, .dve-shape).dve-float-side-right,
-.dve-header-footer-body :is(.dve-picture, .dve-shape).dve-float-side-right {
+:is(.dve-paper, .dve-header-footer-body, .dve-header-footer-editor)
+	:is(.dve-picture, .dve-shape).dve-float-side-right {
 	float: right;
 }
 .dve-picture-frame {
@@ -256,14 +257,18 @@
 	overflow: visible;
 }
 
+/* The frame has the picture's margins and side; the image in it only fills it. */
+:is(.dve-paper, .dve-header-footer-body, .dve-header-footer-editor) .dve-picture > .dve-image {
+	float: none;
+	margin: 0;
+}
+
 /* Floating pictures: an approximation of Word's text wrapping */
-.dve-paper .dve-float-left,
-.dve-header-footer-body .dve-float-left {
+:is(.dve-paper, .dve-header-footer-body, .dve-header-footer-editor) .dve-float-left {
 	float: left;
 	margin: 2px 12px 6px 0;
 }
-.dve-paper .dve-float-right,
-.dve-header-footer-body .dve-float-right {
+:is(.dve-paper, .dve-header-footer-body, .dve-header-footer-editor) .dve-float-right {
 	float: right;
 	margin: 2px 0 6px 12px;
 }

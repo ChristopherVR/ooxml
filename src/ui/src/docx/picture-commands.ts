@@ -5,6 +5,7 @@ import { Fragment, Slice } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import type { InlineImage, PendingMediaPart } from 'ooxml-core/docx';
 import { rasterizeSvg } from '../picture-svg';
+import { isNoteStory } from './note-story';
 import { schema } from './schema';
 import { wordYjsPluginKey } from 'ooxml-core/docx/ui';
 
@@ -131,7 +132,9 @@ export function insertPictures(view: EditorView, images: readonly InlineImage[])
 	if (!images.length) return false;
 	const history = wordYjsPluginKey.getState(view.state);
 	history?.stopCapturing();
-	const defaultWrap = defaultDrawingWrap(view.dom.ownerDocument, 'picture');
+	const defaultWrap = isNoteStory(view.state)
+		? undefined
+		: defaultDrawingWrap(view.dom.ownerDocument, 'picture');
 	let height = nextFloatHeight(view.state.doc);
 	const nodes = images.map((source) => {
 		const image = defaultWrap && !source.payload ? setDrawingWrap(source, defaultWrap) : source;

@@ -52,8 +52,11 @@ export function attachPrintStoryEditing(host: PrintStoryHost): () => void {
 	const controller = new AbortController();
 	let editing: HTMLElement | undefined;
 	let cues: MutationObserver | undefined;
+	/** The story's floating drawings on the page, which the open editor draws itself. */
+	let hidden: HTMLElement[] = [];
 	const finish = () => {
 		editing = undefined;
+		for (const element of hidden.splice(0)) element.style.visibility = '';
 		cues?.disconnect();
 		cues = undefined;
 		removeStoryCues(host.pages);
@@ -127,6 +130,10 @@ export function attachPrintStoryEditing(host: PrintStoryHost): () => void {
 			}
 			host.holdLayout(true, Number(sheet.dataset.pageIndex));
 			const target = container;
+			// The page that the editor's floating drawings are placed on (`picture-float-style.ts`).
+			target.style.setProperty('--dve-page-width', `${sheet.offsetWidth}px`);
+			target.style.setProperty('--dve-margin-left', `${sheet.dataset.marginLeft}px`);
+			target.style.setProperty('--dve-margin-right', `${sheet.dataset.marginRight}px`);
 			const opened = host.parts.editOnPage({
 				container: target,
 				kind: area.kind,
@@ -141,6 +148,10 @@ export function attachPrintStoryEditing(host: PrintStoryHost): () => void {
 				return;
 			}
 			editing = target;
+			hidden = [
+				...sheet.querySelectorAll<HTMLElement>(`:scope > .dve-print-float[data-story="${kind}"]`),
+			];
+			for (const element of hidden) element.style.visibility = 'hidden';
 			host.pages.classList.add(EDITING);
 			showCues({ sheet, kind: area.kind });
 			event.preventDefault();

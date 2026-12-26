@@ -37,29 +37,24 @@
 .dve-crop-lt {
 	left: -3px;
 	top: -3px;
-	cursor: nwse-resize;
 }
 .dve-crop-rt {
 	right: -3px;
 	top: -3px;
-	cursor: nesw-resize;
 }
 .dve-crop-rb {
 	right: -3px;
 	bottom: -3px;
-	cursor: nwse-resize;
 }
 .dve-crop-lb {
 	left: -3px;
 	bottom: -3px;
-	cursor: nesw-resize;
 }
 .dve-crop-t,
 .dve-crop-b {
 	left: calc(50% - 9px);
 	width: 18px;
 	height: 6px;
-	cursor: ns-resize;
 }
 .dve-crop-t {
 	top: -3px;
@@ -72,7 +67,6 @@
 	top: calc(50% - 9px);
 	width: 6px;
 	height: 18px;
-	cursor: ew-resize;
 }
 .dve-crop-l {
 	left: -3px;

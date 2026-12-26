@@ -542,6 +542,8 @@ export class EditorCore {
 			keepOpenWithin: () => [
 				this.shell.toolbar,
 				this.shell.searchPanel?.element,
+				// Its commands act on the open story, a right-clicked picture of it for one.
+				this.shell.contextMenu?.element,
 				this.inserts.linkDialog.element,
 				this.inserts.pictureDialog.element,
 				this.inserts.compressDialog.element,

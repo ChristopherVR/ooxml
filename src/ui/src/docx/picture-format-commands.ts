@@ -25,6 +25,7 @@ import {
 	violatesControlLock,
 	wordYjsPluginKey,
 } from 'ooxml-core/docx/ui';
+import { isNoteStory } from './note-story';
 import { schema } from './schema';
 import { patchPictureEffects, type PictureEffectPatch } from 'ooxml-core/drawingml';
 
@@ -179,6 +180,7 @@ export function setPictureWrap(view: EditorView, wrap: DrawingWrap, at?: number)
 	const node = pos === undefined ? undefined : view.state.doc.nodeAt(pos);
 	if (pos === undefined || !isPictureNode(node) || pictureWrapOf(node) === wrap) return false;
 	if (node.attrs.vmlFloat && wrap === 'inline') return false;
+	if (wrap !== 'inline' && isNoteStory(view.state)) return false;
 	const origin = node.attrs.anchored ? undefined : floatOrigin(view, pos);
 	return applyPicture(view, pos, setDrawingWrap(pictureOf(node), wrap, origin));
 }

@@ -10,6 +10,7 @@ import type { RibbonIcon } from './ribbon-icons';
 import { group, menuSelect, stack, tool } from './ribbon-parts';
 import { textDirectionCellAvailable } from './table-properties';
 import { VML_EDIT_REASON } from './picture-format-commands';
+import { isNoteStory, NOTE_WRAP_REASON } from './note-story';
 
 export const WRAPS: Array<[string, string]> = [
 	['inline', 'In Line with Text'],
@@ -151,19 +152,20 @@ export function syncArrange(
 	locale: EditorLocale,
 	printLayout: boolean,
 ) {
-	const positions = drawingPositions(state);
-	const node = positions.length ? state.doc.nodeAt(state.selection.from) : null;
+	const selected = drawingPositions(state);
+	const node = selected.length ? state.doc.nodeAt(state.selection.from) : null;
 	const drawing = editable && Boolean(node);
 	const floated = drawing && Boolean(node?.attrs.anchored);
 	const vml = node?.attrs.vmlFloat === true;
+	const inNote = isNoteStory(state);
 	const lockedVml = vml && !node?.attrs.vmlPicture;
 	const spec = node ? shapeSpecOf(node) : undefined;
 	const reason: LocalizationKey = editable ? 'Select a drawing first.' : 'Editing is unavailable.';
 	const parent = node && state.doc.resolve(state.selection.from).parent;
 	const groupable =
-		positions.length >= 2 &&
-		positions.length <= 100 &&
-		positions.every((pos) => {
+		selected.length >= 2 &&
+		selected.length <= 100 &&
+		selected.every((pos) => {
 			const item = state.doc.nodeAt(pos);
 			const shape = item && shapeSpecOf(item);
 			return (
@@ -179,7 +181,7 @@ export function syncArrange(
 			);
 		});
 	const ungroupable =
-		positions.length === 1 &&
+		selected.length === 1 &&
 		Boolean(
 			spec?.groupCanUngroup &&
 			!(spec.rotation || spec.flipH || spec.flipV) &&
@@ -187,8 +189,7 @@ export function syncArrange(
 			!node?.attrs.title,
 		);
 	const alignable =
-		positions.length > 0 &&
-		positions.every((pos) => Boolean(state.doc.nodeAt(pos)?.attrs.anchored));
+		selected.length > 0 && selected.every((pos) => Boolean(state.doc.nodeAt(pos)?.attrs.anchored));
 	for (const control of toolbar.querySelectorAll<HTMLSelectElement>('select[data-arrange]')) {
 		const key = control.dataset.arrange;
 		let unavailable: LocalizationKey | undefined;
@@ -229,7 +230,11 @@ export function syncArrange(
 			disableOption('fix', !floated || !printLayout, reason);
 			disableOption('points', true, 'Wrap point editing is unavailable.');
 		}
-		if (key === 'wrap' || key === 'position') disableOption('inline', vml, VML_EDIT_REASON);
+		if (key === 'wrap' || key === 'position') {
+			disableOption('inline', vml, VML_EDIT_REASON);
+			for (const [value] of key === 'wrap' ? WRAPS : positions)
+				if (value !== 'inline') disableOption(value, inNote, NOTE_WRAP_REASON);
+		}
 		if (key === 'order')
 			for (const value of ['forward', 'first', 'backward', 'last']) disableOption(value, !floated);
 		if (key === 'align')
@@ -240,7 +245,7 @@ export function syncArrange(
 			] as const)
 				disableOption(
 					value,
-					positions.length < count,
+					selected.length < count,
 					value === 'selected' ? 'Select two or more floating drawings.' : undefined,
 				);
 		if (key === 'group') {

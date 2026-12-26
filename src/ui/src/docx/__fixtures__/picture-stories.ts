@@ -263,6 +263,29 @@ export async function openPackage(bytes: Uint8Array) {
 	return { editor, core, view, root, errors, select, change, save, picturePositions };
 }
 
+/** Opens the in-place editor of a header, footer or note. */
+export function openStory(
+	{ core }: Awaited<ReturnType<typeof openPackage>>,
+	story: 'header' | 'footer' | 'footnote' | 'endnote',
+) {
+	const container = document.createElement('div');
+	document.body.append(container);
+	const closed = () => {};
+	if (story === 'header' || story === 'footer')
+		core.parts.editOnPage({
+			container,
+			kind: `${story}s`,
+			slot: 'default',
+			sectionIndex: 0,
+			blocks: core.model.sections![0]![`${story}s`]!.default!.blocks,
+			closed,
+		});
+	else core.parts.editNoteOnPage({ container, kind: story, id: '1', closed });
+	const view = core.parts.activeView();
+	if (!view) throw new Error(`${story} did not open`);
+	return view;
+}
+
 /** The pictures of `blocks`, those in table cells included. */
 export function picturesIn(blocks: readonly Block[] | undefined): InlineImage[] {
 	return (blocks ?? []).flatMap((block) =>

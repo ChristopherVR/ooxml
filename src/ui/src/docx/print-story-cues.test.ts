@@ -98,6 +98,23 @@ describe('customization.headerFooterCues', () => {
 		expect(cues(pages)).toEqual([]);
 	});
 
+	it('leaves the floating drawings of the open story to its editor', () => {
+		const { pages, open, close } = setup({ cues: false });
+		const float = (story?: string) => {
+			const element = document.createElement('div');
+			element.className = 'dve-print-float';
+			if (story) element.dataset.story = story;
+			pages.firstElementChild!.append(element);
+			return element;
+		};
+		const [header, footer, body] = [float('header'), float('footer'), float()];
+		open(0);
+		expect(header!.style.visibility).toBe('hidden');
+		expect([footer!.style.visibility, body!.style.visibility]).toEqual(['', '']);
+		close();
+		expect(header!.style.visibility).toBe('');
+	});
+
 	it('marks pages Print Layout draws while the story is open', async () => {
 		const { pages, open } = setup({ cues: true });
 		open(1);

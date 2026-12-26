@@ -53,6 +53,7 @@ const labels = [
 	'Select a floating drawing.',
 	'Select two or more floating shapes in one paragraph.',
 	'Wrap point editing is unavailable.',
+	'Drawings in footnotes and endnotes stay in line with the text.',
 	'Switch to Print Layout to arrange drawings.',
 	'Drawing name',
 	'Select two or more floating drawings.',

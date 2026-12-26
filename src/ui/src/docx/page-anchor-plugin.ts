@@ -88,11 +88,19 @@ export function placePageAnchors(root: HTMLElement): void {
 	if (!drawings.length) return;
 	const paper = root.closest<HTMLElement>('.dve-paper') ?? root;
 	const style = paper.style;
-	const page = {
-		heightPx: length(style, '--dve-page-height', 1056),
-		marginTopPx: length(style, '--dve-margin-top', 96),
-		marginBottomPx: length(style, '--dve-margin-bottom', 96),
-	};
+	// A header or footer edited in place on its Print Layout page.
+	const sheet = root.closest<HTMLElement>('.dve-print-page[data-margin-top]');
+	const page = sheet
+		? {
+				heightPx: sheet.offsetHeight,
+				marginTopPx: Number(sheet.dataset.marginTop),
+				marginBottomPx: Number(sheet.dataset.marginBottom),
+			}
+		: {
+				heightPx: length(style, '--dve-page-height', 1056),
+				marginTopPx: length(style, '--dve-margin-top', 96),
+				marginBottomPx: length(style, '--dve-margin-bottom', 96),
+			};
 	const box = root.getBoundingClientRect();
 	const zoom = root.offsetWidth ? box.width / root.offsetWidth || 1 : 1;
 	const top = (element: Element) => (element.getBoundingClientRect().top - box.top) / zoom;
@@ -112,7 +120,9 @@ export function placePageAnchors(root: HTMLElement): void {
 		const paragraph = drawing.closest('p, li, td, th') ?? drawing.parentElement;
 		if (!paragraph) continue;
 		const y = top(paragraph);
-		const start = paragraphTopOnPage(y, breaks, page);
+		const start = sheet
+			? (paragraph.getBoundingClientRect().top - sheet.getBoundingClientRect().top) / zoom
+			: paragraphTopOnPage(y, breaks, page);
 		const size = paragraph.getBoundingClientRect().height / zoom;
 		const line =
 			anchor.relativeFromV === 'line' ? anchorLine(drawing, paragraph, start, zoom) : undefined;

@@ -430,6 +430,15 @@ const entries = [
 		'배치 점 편집을 사용할 수 없습니다.',
 	],
 	[
+		'Drawings in footnotes and endnotes stay in line with the text.',
+		'Les dessins des notes de bas de page et de fin restent alignés sur le texte.',
+		'Zeichnungen in Fuß- und Endnoten bleiben mit Text in Zeile.',
+		'Los dibujos de las notas al pie y al final permanecen en línea con el texto.',
+		'脚注和尾注中的绘图始终为嵌入型。',
+		'脚注と文末脚注の図形は行内に配置されます。',
+		'각주와 미주의 그리기 개체는 텍스트 줄 안에 유지됩니다.',
+	],
+	[
 		'Switch to Print Layout to arrange drawings.',
 		'Passez en mode Page pour organiser les dessins.',
 		'Wechseln Sie zum Drucklayout, um Zeichnungen anzuordnen.',

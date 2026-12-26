@@ -11,6 +11,7 @@ import {
 	imageRel,
 	noisePng,
 	openPackage,
+	openStory,
 	packageOf,
 	paragraph,
 	pictureRun,
@@ -23,26 +24,6 @@ import { acceptAllChanges, rejectAllChanges } from './review-commands';
 
 setUpEditors();
 const CHANGED = /^word\/media\/dve-/;
-type Opened = Awaited<ReturnType<typeof openPackage>>;
-/** Opens the in-place editor of a header, footer or note. */
-function openStory({ core }: Opened, story: 'header' | 'footer' | 'footnote' | 'endnote') {
-	const container = document.createElement('div');
-	document.body.append(container);
-	const closed = () => {};
-	if (story === 'header' || story === 'footer')
-		core.parts.editOnPage({
-			container,
-			kind: `${story}s`,
-			slot: 'default',
-			sectionIndex: 0,
-			blocks: core.model.sections![0]![`${story}s`]!.default!.blocks,
-			closed,
-		});
-	else core.parts.editNoteOnPage({ container, kind: story, id: '1', closed });
-	const view = core.parts.activeView();
-	if (!view) throw new Error(`${story} did not open`);
-	return view;
-}
 function copy(view: EditorView): string {
 	return view.serializeForClipboard(view.state.selection.content()).dom.innerHTML;
 }

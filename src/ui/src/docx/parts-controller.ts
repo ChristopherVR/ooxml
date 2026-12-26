@@ -29,6 +29,7 @@ import type { PictureSource } from './picture-paint';
 import { buildNotesElement } from './notes-view';
 import { bookmarkAnchorsPlugin } from './bookmark-anchors';
 import { attachNoteEditing, withMark, withoutMark } from './note-editor';
+import { noteStoryPlugin } from './note-story';
 import { convertNotesInView, insertNote, type NoteKind } from './note-commands';
 import {
 	hasEditableText,
@@ -164,7 +165,7 @@ export class PartsController {
 				},
 				closed: story.closed,
 			},
-			true,
+			'header',
 		);
 		return true;
 	}
@@ -198,6 +199,7 @@ export class PartsController {
 				},
 				closed: story.closed,
 			},
+			'note',
 		);
 		return true;
 	}
@@ -210,9 +212,9 @@ export class PartsController {
 		blocks: Block[],
 		change: (blocks: Block[]) => void,
 		story: { opened(view: EditorView): void; closed(): void },
-		header = false,
+		kind?: 'header' | 'note',
 	): void {
-		const base = this.editorOptions(header);
+		const base = this.editorOptions(kind);
 		openBlocksEditor(container, container, blocks, change, {
 			...base,
 			activate: (view) => {
@@ -285,7 +287,8 @@ export class PartsController {
 		);
 	}
 
-	private editorOptions(header = false): InlineEditorOptions {
+	private editorOptions(kind?: 'header' | 'note'): InlineEditorOptions {
+		const header = kind === 'header';
 		return {
 			contextModel: () => this.host.model(),
 			addStyles: (catalogs) => {
@@ -302,6 +305,7 @@ export class PartsController {
 				}),
 			},
 			plugins: [
+				...(kind === 'note' ? [noteStoryPlugin()] : []),
 				...this.host.plugins(),
 				protectionPlugin(this.host),
 				// Typing in a header, footer or note is recorded like typing in the body, as in Word.
@@ -323,6 +327,7 @@ export class PartsController {
 				),
 			],
 			keepOpenWithin: () => this.host.keepOpenWithin(),
+			selectionChanged: () => this.host.refreshControls?.(),
 			activate: (view) => {
 				this.active = view;
 				this.shownEnd = this.host.model().sections?.slice(0, -1)[this.shownSection]?.endsAtBlockId;
@@ -440,9 +445,9 @@ export class PartsController {
 					change: (slot, blocks) => this.updateHeaderFooter(kind, slot, blocks),
 					editable,
 					editor: {
-						...this.editorOptions(true),
+						...this.editorOptions('header'),
 						activate: (view) => {
-							this.editorOptions(true).activate?.(view);
+							this.editorOptions('header').activate?.(view);
 							const slot = view.dom.closest<HTMLElement>('[data-slot]')?.dataset
 								.slot as HeaderFooterSlotName;
 							this.headerContext = { kind, slot };
@@ -461,9 +466,9 @@ export class PartsController {
 				change: (kind, id, blocks) => this.updateNote(kind, id, blocks),
 				editable,
 				editor: {
-					...this.editorOptions(),
+					...this.editorOptions('note'),
 					activate: (view) => {
-						this.editorOptions().activate?.(view);
+						this.editorOptions('note').activate?.(view);
 						const item = view.dom.closest<HTMLElement>('li[data-docx-note-id]');
 						const kind = item?.dataset.docxNoteKind;
 						if (item && (kind === 'footnote' || kind === 'endnote'))

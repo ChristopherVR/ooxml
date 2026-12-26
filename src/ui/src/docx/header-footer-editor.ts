@@ -41,6 +41,8 @@ export interface InlineEditorOptions {
 	plugins?: Plugin[];
 	/** Reports the editor becoming the ribbon's target, and closing. */
 	activate?(view: EditorView): void;
+	/** The caret or selection moved without an edit, so the ribbon can follow it. */
+	selectionChanged?(): void;
 	deactivate?(view: EditorView): void;
 	/** Focus moving into these (the ribbon, dialogs) keeps the editor open. */
 	keepOpenWithin?(): (Element | undefined)[];
@@ -168,13 +170,24 @@ export function openBlocksEditor(
 			const applied = view.state.apply(transaction);
 			const repaired = assignMissingParagraphIds(applied);
 			view.updateState(repaired ? applied.apply(repaired) : applied);
-			if (!transaction.docChanged || transaction.getMeta(REMOTE_TRANSACTION_META)) return;
+			if (!transaction.docChanged) {
+				if (transaction.selectionSet || transaction.storedMarksSet) options.selectionChanged?.();
+				return;
+			}
+			if (transaction.getMeta(REMOTE_TRANSACTION_META)) return;
 			model = docToModel(view.state.doc, model);
 			change(structuredClone(model.blocks));
 		},
 	});
+	// Focus can reach the main text from the ribbon or a menu that kept this editor open.
+	const root = host.getRootNode();
+	const elsewhere = ({ target }: Event) => {
+		if (target instanceof Element && target.matches('.ProseMirror') && !host.contains(target))
+			close();
+	};
 	const close = () => {
 		if (!container.classList.contains('dve-header-footer-editing')) return;
+		root.removeEventListener('focusin', elsewhere);
 		container.classList.remove('dve-header-footer-editing');
 		options.deactivate?.(view);
 		view.destroy();
@@ -195,6 +208,7 @@ export function openBlocksEditor(
 		const keepOpen = (options.keepOpenWithin?.() ?? []).some((element) => element?.contains(next));
 		if (!host.contains(next) && !keepOpen) close();
 	});
+	root.addEventListener('focusin', elsewhere);
 	options.activate?.(view);
 	options.registerClose?.(close, (shown) => {
 		model = { ...model, blocks: structuredClone(shown) };
