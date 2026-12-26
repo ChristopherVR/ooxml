@@ -37,6 +37,14 @@ describe('ribbon control catalogue', () => {
 });
 
 describe('ribbon group / control customisation', () => {
+	it('hides the menu arrow of a split button with the button', () => {
+		const css = ribbonCustomizationCss(
+			resolveCustomization({ ribbon: { hiddenButtons: ['review.ink.hideInk'] } }),
+		);
+		expect(css).toContain('[data-ribbon-control="review.ink.hideInk"]');
+		expect(css).toContain('[data-ribbon-control="review.ink.hideInk#menu"]');
+	});
+
 	it('splits hiddenButtons into toolbar actions and catalogued controls', () => {
 		const resolved = resolveCustomization({
 			ribbon: {

@@ -22,6 +22,7 @@ import { HOME_DRAWING_ARRANGE_ITEMS } from '../ribbon-drawing-arrange';
 import { FORMAT_SECTION_ATTRIBUTE, FORMAT_SECTION_IDS } from '../inspector/format-sections';
 import { INSPECTOR_CARD_IDS } from './inspector-customization';
 import type { ResolvedCustomization } from './customization-resolve';
+import { RIBBON_SPLIT_COMMAND_IDS, ribbonMenuArrowId } from '../ribbon-command-view';
 import { RIBBON_CONTROL_IDS, RIBBON_GROUP_IDS, RIBBON_GROUPS } from './ribbon-control-ids';
 import type { RibbonCatalogTabId, RibbonControlId, RibbonGroupId } from './ribbon-control-ids';
 import { RIBBON_CONTROL_REPLACED_ATTR } from './ribbon-control-regions-types';
@@ -176,6 +177,9 @@ export function ribbonCustomizationCss(resolved: ResolvedCustomization, scope?: 
 	for (const id of resolved.hiddenRibbonControls) {
 		if (isRibbonControlId(id)) {
 			selectors.push(attrSelector(safeScope, RIBBON_CONTROL_ATTR, id));
+			if (RIBBON_SPLIT_COMMAND_IDS.has(id)) {
+				selectors.push(attrSelector(safeScope, RIBBON_CONTROL_ATTR, ribbonMenuArrowId(id)));
+			}
 			if (id.startsWith(`${SMART_ART_ARRANGE_GROUP}.`)) {
 				// The embedded Arrange strip keeps its Home IDs in every binding.
 				const group = attrSelector(safeScope, RIBBON_GROUP_ATTR, SMART_ART_ARRANGE_GROUP);

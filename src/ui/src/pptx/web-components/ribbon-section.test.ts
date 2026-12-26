@@ -58,4 +58,83 @@ describe('shared keyed command sections', () => {
 		expect(requested).toEqual([]);
 		root.remove();
 	});
+
+	describe('the menu of Hide Ink', () => {
+		function mount(ink?: { onSlide: boolean; inDeck: boolean }) {
+			const root = document.createElement('div');
+			root.setAttribute('data-pptx-editor-chrome', '');
+			const section = document.createElement('pptx-ui-ribbon-section');
+			root.append(section);
+			document.body.append(root);
+			const requested: string[] = [];
+			section.addEventListener('command-request', (event) =>
+				requested.push((event as CustomEvent<{ id: string }>).detail.id),
+			);
+			const draw = (state = ink) => {
+				section.groups = buildReviewRibbon((key) => key, {
+					editable: true,
+					spellCheck: false,
+					...(state ? { ink: state } : {}),
+				});
+			};
+			draw();
+			const arrow = () => section.querySelector('[data-ribbon-control="review.ink.hideInk#menu"]');
+			const press = () => arrow()!.shadowRoot!.querySelector<HTMLButtonElement>('button')!.click();
+			const menu = () => root.querySelector('pptx-ui-context-menu');
+			return { root, requested, draw, arrow, press, menu };
+		}
+
+		it('is absent until the binding runs its commands', () => {
+			const { root, arrow } = mount();
+			expect(arrow()).toBeNull();
+			root.remove();
+		});
+
+		it('opens from a named arrow and sends the chosen row, leaving Hide Ink alone', async () => {
+			const { root, requested, draw, arrow, press, menu } = mount({ onSlide: false, inDeck: true });
+			const button = arrow()!.shadowRoot!.querySelector('button')!;
+			expect(button.getAttribute('aria-label')).toBe('Delete ink');
+			expect(button.getAttribute('aria-expanded')).toBe('false');
+			expect(button.querySelector('svg.glyph')).not.toBeNull();
+			press();
+			draw();
+			await (menu() as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+			await (arrow() as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+			expect(button.getAttribute('aria-expanded')).toBe('true');
+			const rows = [...menu()!.shadowRoot!.querySelectorAll<HTMLButtonElement>('.item')];
+			expect(rows.map(({ textContent, disabled }) => [textContent, disabled])).toEqual([
+				['Delete All Ink on This Slide', true],
+				['Delete All Ink in This Presentation', false],
+			]);
+			rows[1]!.click();
+			expect(requested).toEqual(['review.ink.deleteAll']);
+			expect(menu()).toBeNull();
+			expect(root.hasAttribute('data-pptx-hide-ink')).toBe(false);
+			root.remove();
+		});
+
+		it('closes on a second press of the arrow, a press elsewhere and when it goes away', async () => {
+			const { root, arrow, press, menu } = mount({ onSlide: true, inDeck: true });
+			const pointer = (target: EventTarget) =>
+				target.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true }));
+			const later = () => new Promise((resolve) => setTimeout(resolve));
+			const open = async () => {
+				press();
+				await (menu() as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+			};
+			await open();
+			pointer(arrow()!);
+			await later();
+			press();
+			expect(menu()).toBeNull();
+			await open();
+			pointer(document.body);
+			await later();
+			expect(menu()).toBeNull();
+			await open();
+			root.querySelector('pptx-ui-ribbon-section')!.groups = [];
+			expect(menu()).toBeNull();
+			root.remove();
+		});
+	});
 });

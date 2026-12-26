@@ -7,6 +7,14 @@ export interface RibbonCommandMenu {
 	items: readonly { id: string; label: string; disabled?: boolean; title?: string }[];
 }
 
+/** The id of the arrow the ribbon section draws beside a command with a {@link RibbonCommandMenu}. */
+export const ribbonMenuArrowId = (id: string): string => `${id}#menu`;
+
+/** Commands that can have an arrow, for the rule that hides one with its command. */
+export const RIBBON_SPLIT_COMMAND_IDS: ReadonlySet<string> = new Set<RibbonControlId>([
+	'review.ink.hideInk',
+]);
+
 /** A host supplies translated labels and controlled state; shared owns markup. */
 export interface RibbonCommandView {
 	id: RibbonControlId;
