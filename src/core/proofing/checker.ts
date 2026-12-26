@@ -42,6 +42,8 @@ export interface ProofingCheckerOptions {
 	paragraphs(): Iterable<ProofingParagraph>;
 	/** Where the user is typing. The word there is left alone until the caret moves away from it. */
 	typing?(): { readonly paragraph: string; readonly at: number } | undefined;
+	/** An input method is composing: its half-written text goes nowhere until the next `update()`. */
+	composing?(): boolean;
 	/** What the document hides (Hide spelling errors, Hide grammar errors): not asked for either. */
 	hidden?(): { readonly spelling?: boolean; readonly grammar?: boolean };
 	/** False for a word to pass over without asking (Ignore words that contain numbers). */
@@ -77,7 +79,7 @@ export interface ProofingChecker {
 /** A pause in typing before anything is asked. */
 const PAUSE_MS = 600;
 const WORDS = 100;
-const PASSAGES = 6;
+const PASSAGES = 20;
 /** Characters of the passages asked together; a longer passage goes alone, up to the limit. */
 const BATCH_TEXT = 4_000;
 const PASSAGE_TEXT = 20_000;
@@ -97,6 +99,9 @@ interface Word {
 interface Known extends ReadParagraph {
 	readonly words: readonly Word[];
 	readonly keys: readonly string[];
+	/** The `lost` count of the answers at which every word, or every passage, had its answer. */
+	spelling?: number;
+	grammar?: number;
 }
 interface Kept {
 	text: string;
@@ -117,6 +122,8 @@ export function createProofingChecker(options: ProofingCheckerOptions): Proofing
 	const ignoredWords = new Set<string>();
 	const ignoredRules = new Set<string>();
 	const added = new Set<string>();
+	/** Passages that wait for their answer with marks from before, which it can take away. */
+	const waiting = new Set<string>();
 
 	const know = (paragraph: ProofingParagraph): Known => {
 		let known = read.get(paragraph);
@@ -155,15 +162,13 @@ export function createProofingChecker(options: ProofingCheckerOptions): Proofing
 	};
 
 	/** The caret's index in the paragraph's text while a word is typed there. */
-	const typedAt = (paragraph: ProofingParagraph, known: Known): number | undefined => {
-		const typing = options.typing?.();
+	const typedAt = (
+		paragraph: ProofingParagraph,
+		known: Known,
+		typing = options.typing?.(),
+	): number | undefined => {
 		if (typing?.paragraph !== paragraph.id) return undefined;
-		for (let index = 0; index <= known.text.length; index++) {
-			const here =
-				known.place(index) === typing.at || (index > 0 && known.place(index - 1) + 1 === typing.at);
-			if (here && atWord(known.text, index, true)) return index;
-		}
-		return undefined;
+		return known.indexes(typing.at).find((index) => atWord(known.text, index, true));
 	};
 	const holds = (range: { start: number; end: number }, index: number | undefined): boolean =>
 		index !== undefined && range.start <= index && index <= range.end;
@@ -172,23 +177,42 @@ export function createProofingChecker(options: ProofingCheckerOptions): Proofing
 		end: part.start + part.text.length,
 	});
 
-	/** Walks the document once for one service; `take` collects what has no answer yet. */
-	const walker = (kind: ProofingFinding['kind'], asked: boolean) => {
+	/**
+	 * Walks the document once for one service; `take` collects what has no answer yet. Paragraphs
+	 * that have all of theirs are passed over: after each pause in typing most of a document is.
+	 */
+	const walker = (
+		kind: ProofingFinding['kind'],
+		asked: boolean,
+		answers: { readonly lost: number },
+		answered: (known: Known) => boolean,
+	) => {
 		let walk: Iterator<ProofingParagraph> | undefined;
+		let looked = 0;
 		return {
-			restart: () => (walk = undefined),
+			restart(): void {
+				walk = undefined;
+				looked = 0;
+			},
 			collect(take: (known: Known, typed: number | undefined) => boolean): void {
-				if (!asked || options.hidden?.()[kind]) return;
+				if (!asked || options.composing?.() || options.hidden?.()[kind]) return;
+				const typing = options.typing?.();
 				walk ??= options.paragraphs()[Symbol.iterator]();
 				for (let step = walk.next(); !step.done; step = walk.next()) {
 					const known = know(step.value);
-					if (!take(known, typedAt(step.value, known))) return;
+					looked += known.passages.length;
+					if (looked > DOCUMENT_PASSAGES) return;
+					if (known[kind] === answers.lost) continue;
+					if (answered(known)) known[kind] = answers.lost;
+					else if (!take(known, typing && typedAt(step.value, known, typing))) return;
 				}
 			},
 		};
 	};
 
-	const spelling = walker('spelling', Boolean(providers.spelling));
+	const spelling = walker('spelling', Boolean(providers.spelling), words, (known) =>
+		known.words.every((word) => words.get(word.key) !== undefined),
+	);
 	let left: Word[] = [];
 	const wordLane = new Lane<{ language: string; words: string[] }>({
 		next() {
@@ -225,8 +249,9 @@ export function createProofingChecker(options: ProofingCheckerOptions): Proofing
 		},
 	});
 
-	const grammar = walker('grammar', Boolean(providers.grammar));
-	let looked = 0;
+	const grammar = walker('grammar', Boolean(providers.grammar), passages, (known) =>
+		known.keys.every((key) => passages.get(key) !== undefined),
+	);
 	const passageLane = new Lane<PassagePart[]>({
 		next() {
 			const batch = new Map<string, PassagePart>();
@@ -239,8 +264,7 @@ export function createProofingChecker(options: ProofingCheckerOptions): Proofing
 					batch.set(key, part);
 					size += part.text.length;
 				});
-				looked += known.passages.length;
-				return batch.size < PASSAGES && size < BATCH_TEXT && looked < DOCUMENT_PASSAGES;
+				return batch.size < PASSAGES && size < BATCH_TEXT;
 			});
 			return batch.size ? [...batch.values()] : undefined;
 		},
@@ -251,19 +275,17 @@ export function createProofingChecker(options: ProofingCheckerOptions): Proofing
 			),
 		answered(batch, answer) {
 			const answers = Array.isArray(answer) ? (answer as unknown[]) : [];
-			batch.forEach((part, index) =>
-				passages.set(
-					Answers.key(part.language, part.text),
-					readFindings(part.text, answers[index]),
-				),
-			);
-			// An answer without findings can still take marks away.
-			options.changed();
+			let changed = false;
+			batch.forEach((part, index) => {
+				const key = Answers.key(part.language, part.text);
+				const findings = readFindings(part.text, answers[index]);
+				passages.set(key, findings);
+				// An answer without findings can still take marks away.
+				if (waiting.delete(key) || findings.length) changed = true;
+			});
+			if (changed) options.changed();
 		},
-		restart() {
-			looked = 0;
-			grammar.restart();
-		},
+		restart: () => grammar.restart(),
 	});
 
 	const start = (delay: number): void => {
@@ -276,7 +298,11 @@ export function createProofingChecker(options: ProofingCheckerOptions): Proofing
 		entry.findings = known.passages.flatMap((part, index) => {
 			const answer = passages.get(known.keys[index]!);
 			const { start: from, end } = endOf(part);
-			if (!answer) return entry.findings.filter((old) => old.start >= from && old.end <= end);
+			if (!answer) {
+				const before = entry.findings.filter((old) => old.start >= from && old.end <= end);
+				if (before.length) waiting.add(known.keys[index]!);
+				return before;
+			}
 			return answer.map((found) => ({
 				...found,
 				start: from + found.start,
@@ -295,36 +321,31 @@ export function createProofingChecker(options: ProofingCheckerOptions): Proofing
 			const hidden = options.hidden?.() ?? {};
 			const typed = typedAt(paragraph, known);
 			const found: (ProofingFinding & { language: string })[] = [];
-			if (!hidden.spelling)
-				for (const word of known.words) {
-					const suggestions = words.get(word.key);
-					if (suggestions) found.push({ ...word, kind: 'spelling', suggestions });
-				}
+			/** Ignored findings leave their place to another one. */
+			const add = (finding: ProofingFinding & { language: string }): void => {
+				const { start: from, end, kind } = finding;
+				const text = known.text.slice(from, end);
+				const passed =
+					kind === 'spelling'
+						? ignoredWords.has(text) || added.has(text)
+						: ignoredRules.has(ruleOf(finding.rule, text));
+				if (hidden[kind] || passed || holds(finding, typed)) return;
+				if (entry.ignored.some((place) => place.start === from && place.end === end)) return;
+				found.push(finding);
+			};
+			for (const word of known.words) {
+				const suggestions = words.get(word.key);
+				if (suggestions) add({ ...word, kind: 'spelling', suggestions });
+			}
 			for (const finding of providers.grammar ? inContext(known, entry) : [])
-				if (
-					!hidden[finding.kind] &&
-					!found.some((other) => other.start < finding.end && finding.start < other.end)
-				)
-					found.push({
+				if (!found.some((other) => other.start < finding.end && finding.start < other.end))
+					add({
 						...finding,
 						language:
 							known.passages.filter((part) => part.start <= finding.start).at(-1)?.language ??
 							language,
 					});
 			return found
-				.filter((finding) => {
-					const text = known.text.slice(finding.start, finding.end);
-					if (finding.kind === 'spelling' ? ignoredWords.has(text) || added.has(text) : false)
-						return false;
-					if (finding.kind === 'grammar' && ignoredRules.has(ruleOf(finding.rule, text)))
-						return false;
-					return (
-						!holds(finding, typed) &&
-						!entry.ignored.some(
-							(place) => place.start === finding.start && place.end === finding.end,
-						)
-					);
-				})
 				.sort((a, b) => a.start - b.start)
 				.map(({ start: first, end, kind, suggestions, message, rule, language: own }) => ({
 					paragraph: paragraph.id,
@@ -341,7 +362,10 @@ export function createProofingChecker(options: ProofingCheckerOptions): Proofing
 				}));
 		},
 		ignore(mark) {
-			kept.get(mark.paragraph)?.ignored.push({ start: mark.start, end: mark.end });
+			const entry = kept.get(mark.paragraph);
+			// The text can have changed while the menu was open.
+			if (entry?.text.slice(mark.start, mark.end) !== mark.text) return;
+			entry.ignored.push({ start: mark.start, end: mark.end });
 			options.changed();
 		},
 		ignoreAll(mark) {
@@ -356,6 +380,9 @@ export function createProofingChecker(options: ProofingCheckerOptions): Proofing
 			options.changed();
 		},
 		refresh() {
+			// What is being answered now was asked of the dictionary as it was.
+			wordLane.stop();
+			passageLane.stop();
 			words.clear();
 			passages.clear();
 			added.clear();

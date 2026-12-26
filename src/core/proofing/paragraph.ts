@@ -32,6 +32,8 @@ export interface ReadParagraph {
 	readonly passages: readonly PassagePart[];
 	/** The editor's position of the character `index`. */
 	place(index: number): number;
+	/** The characters the editor's position `at` stands before, or right after. */
+	indexes(at: number): number[];
 }
 
 export const NOT_CHECKED = '\uFFFC';
@@ -40,14 +42,14 @@ const NO_LANGUAGE = new Set(['x-none', 'zxx', 'none']);
 
 export function readParagraph(paragraph: ProofingParagraph, language: string): ReadParagraph {
 	let text = '';
-	const places: { start: number; at: number }[] = [];
+	const places: { start: number; at: number; length: number }[] = [];
 	const passages: { text: string; language: string; start: number }[] = [];
 	for (const stretch of paragraph.stretches) {
 		const own = stretch.language || language;
 		const skip = stretch.skip || NO_LANGUAGE.has(own.toLowerCase());
 		const part = skip ? NOT_CHECKED : stretch.text;
 		if (!part) continue;
-		places.push({ start: text.length, at: stretch.at });
+		places.push({ start: text.length, at: stretch.at, length: part.length });
 		const last = passages.at(-1);
 		// A space or a full stop in another language does not cut a sentence in two.
 		if (last && (skip || last.language === own || !/[\p{L}\p{N}]/u.test(part))) last.text += part;
@@ -65,5 +67,9 @@ export function readParagraph(paragraph: ProofingParagraph, language: string): R
 			}
 			return found ? found.at + index - found.start : index;
 		},
+		indexes: (position) =>
+			places
+				.filter(({ at, length }) => at <= position && position <= at + length)
+				.map(({ start, at }) => start + position - at),
 	};
 }
