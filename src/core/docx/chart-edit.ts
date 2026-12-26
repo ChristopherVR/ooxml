@@ -13,7 +13,7 @@ import type { ChartSpace } from '../chart/model';
 import { readChartFormatting } from '../chart/read-formatting';
 import { writeChartSpace } from '../chart/write-space';
 import { parseXml } from '../xml/index';
-import { CHART_NOTICE, type DocxChart } from './chart';
+import { CHART_NOTICE, type DocxChart } from './chart-model';
 import { isDocxChartEditable } from './chart-model';
 
 export { isDocxChartEditable };

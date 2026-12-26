@@ -11,7 +11,7 @@ import { createChartExSpace, type CreateChartExOptions } from '../chart/ex/creat
 import type { ChartExSpace } from '../chart/ex/model';
 import { chartExDataChanged, chartExSpaceWorkbookWrites } from '../chart/ex/workbook-writes';
 import { chartExSummaryFromModel } from '../chart/render/summary-from-chartex';
-import { CHART_NOTICE, type DocxChart } from './chart';
+import { CHART_NOTICE, type DocxChart } from './chart-model';
 import { isDocxChartExEditable } from './chart-model';
 
 export { isDocxChartExEditable };
