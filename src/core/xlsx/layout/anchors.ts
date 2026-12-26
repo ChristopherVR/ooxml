@@ -5,8 +5,9 @@
 import { EMU_PER_PIXEL } from '../../units/constants';
 import type { DrawingAnchor, Worksheet } from '../model';
 import { createGridMetrics, type GridMetrics } from './metrics';
+import { planeBox } from './right-to-left';
 
-/** A rectangle on the grid plane in pixels at the metrics' zoom (origin: top-left of A1). */
+/** A rectangle on the grid plane in pixels at the metrics' zoom (origin: the first corner of A1). */
 export interface PixelBox {
 	x: number;
 	y: number;
@@ -58,19 +59,19 @@ export function anchorToPixelBox(
 	const from = markerPoint(metrics, anchor.from, f);
 	if (anchor.to) {
 		const to = markerPoint(metrics, anchor.to, f);
-		return {
+		return planeBox(metrics, {
 			x: from.x,
 			y: from.y,
 			w: Math.max(minEdge, to.x - from.x),
 			h: Math.max(minEdge, to.y - from.y),
-		};
+		});
 	}
-	return {
+	return planeBox(metrics, {
 		x: from.x,
 		y: from.y,
 		w: ((anchor.ext?.cx ?? DEFAULT_ANCHOR_EXTENT_EMU) / EMU_PER_PIXEL) * f,
 		h: ((anchor.ext?.cy ?? DEFAULT_ANCHOR_EXTENT_EMU) / EMU_PER_PIXEL) * f,
-	};
+	});
 }
 
 function pointMarker(metrics: GridMetrics, px: number, py: number, f: number): Marker {
@@ -91,10 +92,11 @@ function pointMarker(metrics: GridMetrics, px: number, py: number, f: number): M
  */
 export function pixelBoxToAnchor(
 	sheet: Worksheet,
-	box: PixelBox,
+	placed: PixelBox,
 	metrics: GridMetrics = createGridMetrics(sheet),
 	like: DrawingAnchor | AnchorKind = 'oneCell',
 ): DrawingAnchor {
+	const box = planeBox(metrics, placed);
 	const f = zoomFactor(metrics);
 	const kind = typeof like === 'string' ? like : anchorKind(like);
 	const next: DrawingAnchor = { from: pointMarker(metrics, box.x, box.y, f) };

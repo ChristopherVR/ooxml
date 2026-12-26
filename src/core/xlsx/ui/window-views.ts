@@ -18,7 +18,7 @@ import type { Selection, WindowViews } from './context';
 export interface WindowPlace {
 	/** The sheet the window shows; its index follows sheets that are moved or deleted. */
 	sheet: Worksheet | undefined;
-	/** Pixels, as the grid's scroller holds them. */
+	/** Pixels, as the grid's scroller holds them: below 0 across for a right-to-left sheet. */
 	scrollLeft: number;
 	scrollTop: number;
 	selection?: Selection;

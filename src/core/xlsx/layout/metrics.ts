@@ -29,6 +29,11 @@ export interface GridMetrics {
 	lastCol: number;
 	isRowHidden(r: number): boolean;
 	isColHidden(c: number): boolean;
+	/**
+	 * Boxes on the plane run from the right (`right-to-left.ts`). `colLeft` and `colAt` measure from
+	 * the leading edge of column A all the same.
+	 */
+	rightToLeft?: boolean;
 }
 
 export interface GridMetricsOptions {
@@ -43,6 +48,8 @@ export interface GridMetricsOptions {
 	extraRows?: number;
 	/** Columns beyond the used range included in the scroll extent (default 20). */
 	extraCols?: number;
+	/** Lay the plane out from the right, for what is shown on screen (default false). */
+	rightToLeft?: boolean | undefined;
 }
 
 /** Normalizes a zoom given as percent or factor to percent within Excel's 10%-400% range. */
@@ -195,5 +202,6 @@ function gridMetrics(
 		totalHeight: (maxRow = lastRow) => rows.start(Math.min(maxRow, MAX_ROW) + 1),
 		isRowHidden: (r) => rows.size(r) === 0,
 		isColHidden: (c) => cols.size(c) === 0,
+		...(options.rightToLeft && { rightToLeft: true }),
 	};
 }

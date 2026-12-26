@@ -51,9 +51,11 @@ export function paintChrome(
 	const fw = Math.min(g.frozenW, g.cellsW);
 	const fh = Math.min(g.frozenH, g.cellsH);
 	const { colHeaders, rowHeaders } = nodes;
+	const fixed = g.origin('corner').ox;
+	const main = g.origin('main').ox;
 	const panes: PaneSpec[] = [
-		[colHeaders.frozen, g.headerW, 0, fw, g.headerH, vis.frozenCols, g.fixedOx, 'col'],
-		[colHeaders.scroll, g.headerW + fw, 0, g.cellsW - fw, g.headerH, vis.cols, g.mainOx, 'col'],
+		[colHeaders.frozen, g.headerW, 0, fw, g.headerH, vis.frozenCols, fixed, 'col'],
+		[colHeaders.scroll, g.headerW + fw, 0, g.cellsW - fw, g.headerH, vis.cols, main, 'col'],
 		[rowHeaders.frozen, 0, g.headerH, g.headerW, fh, vis.frozenRows, g.fixedOy, 'row'],
 		[rowHeaders.scroll, 0, g.headerH + fh, g.headerW, g.cellsH - fh, vis.rows, g.mainOy, 'row'],
 	];
@@ -61,7 +63,7 @@ export function paintChrome(
 		if (layoutChanged) {
 			pane.box.hidden = !show || w <= 0 || hgt <= 0;
 			if (!pane.box.hidden) {
-				place(pane.box, x, y, w, hgt);
+				place(pane.box, g.side(x, w), y, w, hgt);
 				if (axis === 'col') pane.layer.element.style.height = `${hgt}px`;
 				else pane.layer.element.style.width = `${w}px`;
 			}
@@ -80,7 +82,7 @@ export function paintChrome(
 	}
 	if (!layoutChanged) return;
 	nodes.corner.hidden = !show;
-	if (show) place(nodes.corner, 0, 0, g.headerW, g.headerH);
+	if (show) place(nodes.corner, g.side(0, g.headerW), 0, g.headerW, g.headerH);
 	const rowsFixed = g.split ? g.split.y > 0 : g.fRows > 0;
 	const colsFixed = g.split ? g.split.x > 0 : g.fCols > 0;
 	for (const bar of [nodes.freezeH, nodes.freezeV]) bar.classList.toggle('xg-split-bar', !!g.split);
@@ -90,5 +92,5 @@ export function paintChrome(
 	const t = g.split ? SPLIT_BAR : 1;
 	const o = g.split ? Math.floor(SPLIT_BAR / 2) : 1;
 	if (rowsFixed) place(nodes.freezeH, 0, g.headerH + g.frozenH - o, g.width, t);
-	if (colsFixed) place(nodes.freezeV, g.headerW + g.frozenW - o, 0, t, g.height);
+	if (colsFixed) place(nodes.freezeV, g.side(g.headerW + g.frozenW - o, t), 0, t, g.height);
 }

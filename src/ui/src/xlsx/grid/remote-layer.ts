@@ -15,7 +15,8 @@ class RemoteLayer {
 		this.element = h(doc, 'div', 'xg-remote-layer');
 	}
 
-	render(boxes: readonly RemoteSelectionBox[]): void {
+	/** `lead`: the pixel an outline takes before its box, on the side the columns start at. */
+	render(boxes: readonly RemoteSelectionBox[], lead: number): void {
 		boxes.forEach((box, index) => {
 			let node = this.#nodes[index];
 			if (!node) {
@@ -25,7 +26,7 @@ class RemoteLayer {
 				this.element.append(node);
 			}
 			node.hidden = false;
-			place(node, box.x - 1, box.y - 1, box.w + 1, box.h + 1);
+			place(node, box.x - lead, box.y - 1, box.w + 1, box.h + 1);
 			node.style.borderColor = box.color;
 			node.dataset.clientId = String(box.clientId);
 			node.dataset.tag = box.tag;
@@ -60,7 +61,7 @@ export function installRemoteSelections(view: GridView): () => void {
 					tagHeight: TAG_HEIGHT,
 				})
 			: [];
-		for (const layer of layers) layer.render(boxes);
+		for (const layer of layers) layer.render(boxes, view.metrics.rightToLeft ? 0 : 1);
 	};
 	view.hooks.add(hook);
 	const stop = ctx.onRemoteSelectionsChange?.(() => view.schedule());

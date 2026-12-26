@@ -2,7 +2,11 @@
 // final text (#### for numbers that do not fit, repeated text for `fill`) and how far text spills
 // into empty neighbours (core `overflowExtent`). Pure apart from the injected view and measurer.
 import {
+	mirroredBorders,
+	mirroredText,
 	overflowExtent,
+	planeX,
+	rangePlaneBox,
 	type CellRange,
 	type CellView,
 	type GridMetrics,
@@ -91,10 +95,8 @@ function makeItem(
 	merge: CellRange | undefined,
 ): CellItem {
 	const { metrics } = input;
-	const x = metrics.colLeft(col);
-	const y = metrics.rowTop(row);
-	const w = merge ? metrics.colLeft(merge.end.col + 1) - x : metrics.colWidth(col);
-	const h = merge ? metrics.rowTop(merge.end.row + 1) - y : metrics.rowHeight(row);
+	const at = { row, col };
+	const { x, y, w, h } = rangePlaneBox(metrics, merge ?? { start: at, end: at });
 	const item: CellItem = {
 		key: `${row}:${col}`,
 		row,
@@ -103,7 +105,7 @@ function makeItem(
 		y,
 		w,
 		h,
-		view,
+		view: metrics.rightToLeft ? { ...view, borders: mirroredBorders(view.borders) } : view,
 		text: view.text,
 		textLeft: 0,
 		textWidth: w,
@@ -139,10 +141,10 @@ function makeItem(
 			row,
 			col,
 			measured + 2 * PADDING,
-			view.hAlign,
+			(metrics.rightToLeft ? mirroredText(view) : view).hAlign,
 		);
-		item.textLeft = extent.left - x;
 		item.textWidth = extent.right - extent.left;
+		item.textLeft = planeX(metrics, extent.left, item.textWidth) - x;
 		item.overflowing = extent.startCol !== col || extent.endCol !== col;
 	}
 	return item;
@@ -179,8 +181,10 @@ export function buildItems(input: BuildInput): CellItem[] {
 	}
 	const firstCol = cols[0] ?? 0;
 	const lastCol = cols[cols.length - 1] ?? firstCol;
-	const viewLeft = input.metrics.colLeft(firstCol);
-	const viewRight = input.metrics.colLeft(lastCol + 1);
+	const from = input.metrics.colLeft(firstCol);
+	const viewWidth = input.metrics.colLeft(lastCol + 1) - from;
+	const viewLeft = planeX(input.metrics, from, viewWidth);
+	const viewRight = viewLeft + viewWidth;
 	const checkOverflowCell = (row: number, col: number, cell: { value: unknown }): void => {
 		if (typeof cell.value !== 'string' || cell.value === '') return;
 		const view = input.view(row, col);

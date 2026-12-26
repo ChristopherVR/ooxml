@@ -82,7 +82,8 @@ export function installAuditArrows(view: GridView): () => void {
 
 	const visible = (b: Box): boolean => {
 		const g = view.geometry;
-		return b.x + b.w > g.headerW && b.y + b.h > g.headerH && b.x < g.width && b.y < g.height;
+		const lead = g.side(b.x, b.w);
+		return lead + b.w > g.headerW && b.y + b.h > g.headerH && lead < g.width && b.y < g.height;
 	};
 
 	const draw = (a: TraceArrow, out: SVGElement[]): void => {
@@ -94,20 +95,21 @@ export function installAuditArrows(view: GridView): () => void {
 			if (a.kind === 'precedents' && a.to.sheet === sheet) {
 				if (!visible(toBox)) return;
 				const cy = toBox.y + toBox.h / 2;
-				const ix = Math.max(g.headerW + 2, toBox.x - 70);
+				const at = g.side(toBox.x, toBox.w);
+				const ix = Math.max(g.headerW + 2, at - 70);
 				out.push(
-					sheetIcon(ix, cy - ICON * 0.4),
-					...arrow(ix + ICON, cy, toBox.x + 2, cy, BLACK, true),
+					sheetIcon(g.side(ix, ICON), cy - ICON * 0.4),
+					...arrow(g.side(ix + ICON), cy, g.side(at + 2), cy, BLACK, true),
 				);
 			} else if (a.kind === 'dependents' && a.from.sheet === sheet) {
 				const fromBox = g.rangeBox(a.from.range);
 				if (!visible(fromBox)) return;
 				const cy = fromBox.y + fromBox.h / 2;
-				const ix = fromBox.x + fromBox.w + 50;
+				const cx = g.past(fromBox, -4);
 				out.push(
-					node('circle', { cx: fromBox.x + fromBox.w - 4, cy, r: 3, fill: BLACK }),
-					...arrow(fromBox.x + fromBox.w - 4, cy, ix, cy, BLACK, true),
-					sheetIcon(ix, cy - ICON * 0.4),
+					node('circle', { cx, cy, r: 3, fill: BLACK }),
+					...arrow(cx, cy, g.past(fromBox, 50), cy, BLACK, true),
+					sheetIcon(g.past(fromBox, 50, ICON), cy - ICON * 0.4),
 				);
 			}
 			return;
@@ -131,7 +133,7 @@ export function installAuditArrows(view: GridView): () => void {
 					'stroke-width': 1.5,
 				}),
 			);
-		const sx = first.x + Math.min(first.w, 12) / 2 + 2;
+		const sx = g.side(g.side(first.x, first.w) + Math.min(first.w, 12) / 2 + 2);
 		const sy = first.y + first.h / 2;
 		const tx = toBox.x + toBox.w / 2;
 		const ty = toBox.y + toBox.h / 2;

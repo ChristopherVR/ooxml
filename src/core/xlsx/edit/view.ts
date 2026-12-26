@@ -73,7 +73,8 @@ export function setSheetView(ctx: EditContext, s: number, patch: Partial<SheetVi
 			structural:
 				'topLeft' in patch
 					? true
-					: patch.zoom !== undefined || 'mode' in patch || 'freeze' in patch || 'split' in patch
+					: patch.zoom !== undefined ||
+						  ['mode', 'freeze', 'split', 'rightToLeft'].some((key) => key in patch)
 						? 'layout'
 						: false,
 		},

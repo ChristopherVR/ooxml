@@ -207,6 +207,18 @@ export class GridView {
 		return sheet && sheetViewOf(this.ctx, sheet);
 	}
 
+	/**
+	 * How far the columns are scrolled from their first one. The scroller of a right-to-left sheet
+	 * runs from right to left itself, where browsers count `scrollLeft` down from 0.
+	 */
+	get scrollX(): number {
+		const { scrollLeft } = this.scroller;
+		return this.metrics?.rightToLeft ? 0 - scrollLeft : scrollLeft;
+	}
+	set scrollX(value: number) {
+		this.scroller.scrollLeft = this.metrics.rightToLeft ? 0 - value : value;
+	}
+
 	zoom(): number {
 		const sheet = this.sheet();
 		return (sheet && this.#zoomOverride.get(sheet)) ?? this.sheetView()?.zoom ?? 100;
@@ -234,11 +246,16 @@ export class GridView {
 			this.#sheetRef = sheet;
 			for (const q of QUADRANTS) this.quads[q].cells.clear();
 		}
-		this.metrics = createGridMetrics(sheet ?? EMPTY_SHEET, { zoom: this.zoom() });
+		const { scrollX } = this;
+		const rightToLeft = this.sheetView()?.rightToLeft;
+		const turned = !!rightToLeft !== this.root.hasAttribute('data-rtl');
+		this.root.toggleAttribute('data-rtl', !!rightToLeft);
+		this.metrics = createGridMetrics(sheet ?? EMPTY_SHEET, { zoom: this.zoom(), rightToLeft });
 		this.extentRow = same ? Math.max(this.metrics.lastRow, this.extentRow) : this.metrics.lastRow;
 		this.extentCol = same ? Math.max(this.metrics.lastCol, this.extentCol) : this.metrics.lastCol;
 		this.clearViews();
 		this.#layout();
+		if (turned) this.scrollX = scrollX;
 		this.paint();
 	}
 
@@ -252,6 +269,8 @@ export class GridView {
 
 	/** Drops cached cell views (after any model change) and schedules a repaint. */
 	invalidate(): void {
+		// A collaborator turned the sheet: every box moves, not only the views.
+		if (!this.sheetView()?.rightToLeft !== !this.metrics.rightToLeft) return this.rebuild();
 		this.clearViews();
 		this.schedule();
 	}
@@ -327,7 +346,7 @@ export class GridView {
 			headerH: hh,
 			width,
 			height,
-			scrollLeft: this.scroller.scrollLeft,
+			scrollLeft: this.scrollX,
 			scrollTop: this.scroller.scrollTop,
 			split: this.splitState(),
 		});
@@ -395,7 +414,7 @@ export class GridView {
 	showTopLeft(cell: CellAddress): void {
 		if (!this.sheetView()?.split) return this.reveal(cell.row, cell.col);
 		this.ensureExtent(cell.row, cell.col);
-		this.scroller.scrollLeft = this.metrics.colLeft(cell.col);
+		this.scrollX = this.metrics.colLeft(cell.col);
 		this.scroller.scrollTop = this.metrics.rowTop(cell.row);
 		this.schedule();
 	}
@@ -408,11 +427,13 @@ export class GridView {
 		this.scroller.scrollTop = 0;
 		this.rebuild();
 		const { cellsW, cellsH } = this.geometry;
+		// The scroller of a right-to-left sheet counts down from 0; the distance is the same.
+		const scrollX = Math.abs(place.scrollLeft);
 		this.ensureExtent(
 			this.metrics.rowAt(place.scrollTop + cellsH),
-			this.metrics.colAt(place.scrollLeft + cellsW),
+			this.metrics.colAt(scrollX + cellsW),
 		);
-		this.scroller.scrollLeft = place.scrollLeft;
+		this.scrollX = scrollX;
 		this.scroller.scrollTop = place.scrollTop;
 		this.schedule();
 	}
@@ -425,7 +446,8 @@ export class GridView {
 		if (!split || !scroll || event.ctrlKey) return;
 		const { x, y } = this.clientToView(event.clientX, event.clientY);
 		const g = this.geometry;
-		const inLeft = split.x > 0 && x >= g.headerW && x < g.headerW + split.x;
+		const lead = g.side(x);
+		const inLeft = split.x > 0 && lead >= g.headerW && lead < g.headerW + split.x;
 		const inTop = split.y > 0 && y >= g.headerH && y < g.headerH + split.y;
 		if (!inLeft && !inTop) return;
 		const swap = event.shiftKey && !event.deltaX;
@@ -436,7 +458,7 @@ export class GridView {
 			dy *= 40;
 		}
 		// The left panes share columns, the top panes share rows: only the other axis is native.
-		if (inLeft) scroll.left = Math.max(0, scroll.left + dx);
+		if (inLeft) scroll.left = Math.max(0, scroll.left + (this.metrics.rightToLeft ? -dx : dx));
 		else this.scroller.scrollLeft += dx;
 		if (inTop) scroll.top = Math.max(0, scroll.top + dy);
 		else this.scroller.scrollTop += dy;
@@ -480,7 +502,7 @@ export class GridView {
 		this.ensureExtent(row, col);
 		this.geometry = this.#geometry();
 		const next = scrollToReveal(this.geometry, row, col);
-		if (next.left !== this.scroller.scrollLeft) this.scroller.scrollLeft = next.left;
+		if (next.left !== this.scrollX) this.scrollX = next.left;
 		if (next.top !== this.scroller.scrollTop) this.scroller.scrollTop = next.top;
 		this.schedule();
 	}
@@ -495,14 +517,14 @@ export class GridView {
 		const before = this.#paintedMode;
 		if (before && before.sheet === sheet && before.kind !== g.mode) {
 			if (before.kind === 'freeze' && g.mode === 'split') {
-				this.scroller.scrollLeft = before.ox;
+				this.scrollX = before.ox;
 				this.scroller.scrollTop = before.oy;
 			} else if (g.mode === 'freeze') {
-				this.scroller.scrollLeft = Math.max(0, before.ox - g.fixedOx - g.frozenW);
+				this.scrollX = Math.max(0, before.ox - g.fixedOx - g.frozenW);
 				this.scroller.scrollTop = Math.max(0, before.oy - g.fixedOy - g.frozenH);
 			} else if (before.kind === 'freeze') {
 				// The frozen cells scroll again, from where they were.
-				this.scroller.scrollLeft = before.ox - before.w;
+				this.scrollX = before.ox - before.w;
 				this.scroller.scrollTop = before.oy - before.h;
 			}
 			g = this.#geometry();

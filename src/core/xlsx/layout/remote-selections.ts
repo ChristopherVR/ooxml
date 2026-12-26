@@ -4,6 +4,7 @@
 import { formatCursorLabel } from '../../collab/identity';
 import type { CellRange } from '../address';
 import type { GridMetrics } from './metrics';
+import { rangePlaneBox } from './right-to-left';
 
 /** A collaborator's selection resolved to a local sheet (`ooxml-core/xlsx/collab` produces it). */
 export interface RemoteRange {
@@ -60,10 +61,10 @@ export function layoutRemoteSelections(
 		if (top > options.maxRow || left > options.maxCol) continue;
 		const bottom = Math.min(Math.max(start.row, end.row), options.maxRow);
 		const right = Math.min(Math.max(start.col, end.col), options.maxCol);
-		const x = metrics.colLeft(left);
-		const y = metrics.rowTop(top);
-		const w = metrics.colLeft(right + 1) - x;
-		const h = metrics.rowTop(bottom + 1) - y;
+		const { x, y, w, h } = rangePlaneBox(metrics, {
+			start: { row: top, col: left },
+			end: { row: bottom, col: right },
+		});
 		// Hidden rows or columns only: nothing on screen to outline.
 		if (w <= 0 || h <= 0) continue;
 		boxes.push({

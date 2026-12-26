@@ -4,23 +4,17 @@
 // drawings inside the boxes are not turned over.
 import type { PixelBox } from '../layout/anchors';
 import type { PrintMergeSpan } from '../layout/print-merges';
-import type { BordersView, CellView } from '../layout/types';
+import { mirroredBorders, planeBox } from '../layout/right-to-left';
 import type { PrintAxis } from './paint-merged-borders';
 
-/** Left and right swapped, as the side a text overflows to decides which columns it reaches. */
-export function mirroredText<T extends Pick<CellView, 'hAlign'>>(view: T): T {
-	if (view.hAlign !== 'left' && view.hAlign !== 'right') return view;
-	return { ...view, hAlign: view.hAlign === 'left' ? 'right' : 'left' };
-}
-
-/** A cell's `left` border is on its leading edge (`start` in ISO 29500 Strict), here the right. */
-function mirroredBorders({ left, right, ...edges }: BordersView): BordersView {
-	return { ...edges, ...(right && { left: right }), ...(left && { right: left }) };
-}
+const RIGHT_TO_LEFT = { rightToLeft: true };
 
 /** Where the boxes of a page `width` wide (its headings included) lie in a right-to-left sheet. */
 export function rightToLeftPage(width: number) {
-	const box = (from: PixelBox): PixelBox => ({ ...from, x: width - from.x - from.w });
+	const box = (from: PixelBox): PixelBox => {
+		const placed = planeBox(RIGHT_TO_LEFT, from);
+		return { ...placed, x: width + placed.x };
+	};
 	return {
 		box,
 		borders: mirroredBorders,

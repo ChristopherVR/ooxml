@@ -1,7 +1,15 @@
 // Pure pane geometry: where the frozen and scrolling quadrants sit, how a cell maps to view
 // pixels and back (hit testing), and header sizes. View coordinates have (0,0) at the top-left of
-// the grid element, headers included. Cell coordinates come from the core's GridMetrics.
-import { revealInSplit, type CellRange, type FreezePane, type GridMetrics } from '../../index';
+// the grid element, headers included. Cell coordinates come from the core's GridMetrics. In a
+// right-to-left sheet the headings and column A are at the right edge: distances are worked out from
+// that leading edge as for any other sheet, and `side` turns them into view coordinates and back.
+import {
+	planeX,
+	revealInSplit,
+	type CellRange,
+	type FreezePane,
+	type GridMetrics,
+} from '../../index';
 import { freezeEdges } from '../../freeze';
 import type { SplitPaneName } from '../../model';
 
@@ -93,33 +101,41 @@ export class GridGeometry {
 		return Math.max(0, this.height - this.headerH);
 	}
 
+	/**
+	 * The view x of something `w` wide that starts `x` from the edge the columns start at, or the
+	 * distance to that edge of something at view x. Left-to-right sheets have both alike.
+	 */
+	side(x: number, w = 0): number {
+		return this.metrics.rightToLeft ? this.width - x - w : x;
+	}
+
+	/** The cell area (no headers) in view coordinates. */
+	get cells(): Box {
+		const { cellsW, headerH } = this;
+		return { x: this.side(this.headerW, cellsW), y: headerH, w: cellsW, h: this.cellsH };
+	}
+
 	/** The box of a quadrant in view coordinates, clipped to the element. */
 	box(q: Quadrant): Box {
 		const fw = Math.min(this.frozenW, this.cellsW);
 		const fh = Math.min(this.frozenH, this.cellsH);
 		const left = q === 'corner' || q === 'left';
 		const top = q === 'corner' || q === 'top';
+		const w = left ? fw : Math.max(0, this.cellsW - fw);
 		return {
-			x: this.headerW + (left ? 0 : fw),
+			x: this.side(this.headerW + (left ? 0 : fw), w),
 			y: this.headerH + (top ? 0 : fh),
-			w: left ? fw : Math.max(0, this.cellsW - fw),
+			w,
 			h: top ? fh : Math.max(0, this.cellsH - fh),
 		};
 	}
 
-	/** Plane offset of a quadrant: a cell at (colLeft, rowTop) shows at box + (left - ox, top - oy). */
+	/** Plane offset of a quadrant: a box at plane (x, y) shows at the quadrant's box + (x - ox, y - oy). */
 	origin(q: Quadrant): { ox: number; oy: number } {
 		const scrollX = q === 'main' || q === 'top';
 		const scrollY = q === 'main' || q === 'left';
-		const s = this.split;
-		if (s) {
-			return {
-				ox: scrollX ? this.scrollLeft : s.left,
-				oy: scrollY ? this.scrollTop : s.top,
-			};
-		}
 		return {
-			ox: scrollX ? this.mainOx : this.fixedOx,
+			ox: planeX(this.metrics, scrollX ? this.mainOx : this.fixedOx, this.box(q).w),
 			oy: scrollY ? this.mainOy : this.fixedOy,
 		};
 	}
@@ -129,7 +145,7 @@ export class GridGeometry {
 		return this.split ? 'split' : this.fRows > 0 || this.fCols > 0 ? 'freeze' : 'none';
 	}
 
-	/** Plane offset of the left edge of the right panes (the scrolling ones). */
+	/** How far into the columns the scrolling panes start. */
 	get mainOx(): number {
 		return this.split ? this.scrollLeft : this.fixedOx + this.frozenW + this.scrollLeft;
 	}
@@ -146,6 +162,21 @@ export class GridGeometry {
 
 	/** View x of a column's left edge. */
 	colX(col: number): number {
+		return this.side(this.colLead(col), this.metrics.colWidth(col));
+	}
+
+	/** View x of something `w` wide, `gap` pixels after the edge a column starts at. */
+	colEdge(col: number, gap = 0, w = 0): number {
+		return this.side(this.colLead(col) + gap, w);
+	}
+
+	/** View x of something `w` wide, `gap` pixels after the edge a box ends at. */
+	past(box: Pick<Box, 'x' | 'w'>, gap: number, w = 0): number {
+		return this.side(this.side(box.x, box.w) + box.w + gap, w);
+	}
+
+	/** Distance of a column from the edge the columns start at. */
+	private colLead(col: number): number {
 		const left = this.metrics.colLeft(col);
 		if (this.split)
 			return (
@@ -187,36 +218,34 @@ export class GridGeometry {
 
 	/** View rectangle of a range (spanning panes is approximated from its top-left cell's pane). */
 	rangeBox(range: CellRange): Box {
-		const x = this.colX(range.start.col);
 		const y = this.rowY(range.start.row);
 		const w = this.metrics.colLeft(range.end.col + 1) - this.metrics.colLeft(range.start.col);
 		const h = this.metrics.rowTop(range.end.row + 1) - this.metrics.rowTop(range.start.row);
-		return { x, y, w, h };
+		return { x: this.side(this.colLead(range.start.col), w), y, w, h };
 	}
 
 	/** The plane position (the sheet's own pixels, at this zoom) under a view point in the cells. */
 	planeAt(x: number, y: number): { x: number; y: number } {
-		const cx = Math.max(0, x - this.headerW);
 		const cy = Math.max(0, y - this.headerH);
-		const px = this.split
-			? cx < this.frozenW
-				? cx + this.split.left
-				: cx - this.frozenW + this.scrollLeft
-			: this.fixedOx + cx + (cx < this.frozenW ? 0 : this.scrollLeft);
 		const py = this.split
 			? cy < this.frozenH
 				? cy + this.split.top
 				: cy - this.frozenH + this.scrollTop
 			: this.fixedOy + cy + (cy < this.frozenH ? 0 : this.scrollTop);
-		return { x: px, y: py };
+		return { x: planeX(this.metrics, this.columnsAt(x)), y: py };
+	}
+
+	/** How far into the columns a view x is (clamped into the cell area). */
+	private columnsAt(x: number): number {
+		const cx = Math.max(0, this.side(x) - this.headerW);
+		if (this.split)
+			return cx < this.frozenW ? cx + this.split.left : cx - this.frozenW + this.scrollLeft;
+		return this.fixedOx + cx + (cx < this.frozenW ? 0 : this.scrollLeft);
 	}
 
 	/** Column under a view x (clamped into the cell area). */
 	colAtX(x: number): number {
-		const cx = Math.max(0, x - this.headerW);
-		if (this.split && cx < this.frozenW) return this.metrics.colAt(cx + this.split.left);
-		if (this.split) return this.metrics.colAt(cx - this.frozenW + this.scrollLeft);
-		return this.metrics.colAt(this.fixedOx + cx + (cx < this.frozenW ? 0 : this.scrollLeft));
+		return this.metrics.colAt(this.columnsAt(x));
 	}
 
 	rowAtY(y: number): number {
@@ -229,7 +258,7 @@ export class GridGeometry {
 	hit(x: number, y: number): Hit {
 		if (x < 0 || y < 0 || x > this.width || y > this.height)
 			return { area: 'outside', row: -1, col: -1 };
-		const inHeaderX = x < this.headerW;
+		const inHeaderX = this.side(x) < this.headerW;
 		const inHeaderY = y < this.headerH;
 		if (inHeaderX && inHeaderY) return { area: 'corner', row: -1, col: -1 };
 		if (inHeaderY) return { area: 'col-header', row: -1, col: this.colAtX(x) };
@@ -237,24 +266,27 @@ export class GridGeometry {
 		return { area: 'cell', row: this.rowAtY(y), col: this.colAtX(x) };
 	}
 
-	/** Pane under the pointer, including frozen panes; independent of overlapping split cells. */
+	/**
+	 * Pane under the pointer, including frozen panes; independent of overlapping split cells. As in
+	 * the file, the `left` panes are the ones the columns start in, in either direction.
+	 */
 	paneAt(x: number, y: number): SplitPaneName | undefined {
 		if (this.mode === 'none') return undefined;
-		const right = this.frozenW > 0 && x >= this.headerW + this.frozenW;
+		const right = this.frozenW > 0 && this.side(x) >= this.headerW + this.frozenW;
 		const bottom = this.frozenH > 0 && y >= this.headerH + this.frozenH;
 		return bottom ? (right ? 'bottomRight' : 'bottomLeft') : right ? 'topRight' : 'topLeft';
 	}
 
 	/**
-	 * A column border near `x` in the column header (for resizing): the column whose right edge
-	 * is within `slop` pixels, or undefined.
+	 * A column border near `x` in the column header (for resizing): the column that ends within
+	 * `slop` pixels, or undefined.
 	 */
 	colBorderAt(x: number, slop = 4): number | undefined {
 		const col = this.colAtX(x);
-		const right = this.colX(col) + this.metrics.colWidth(col);
-		if (Math.abs(x - right) <= slop) return col;
-		const left = this.colX(col);
-		if (Math.abs(x - left) <= slop && col > 0) {
+		const at = this.side(x);
+		const start = this.colLead(col);
+		if (Math.abs(at - start - this.metrics.colWidth(col)) <= slop) return col;
+		if (Math.abs(at - start) <= slop && col > 0) {
 			let prev = col - 1;
 			while (prev > 0 && this.metrics.colWidth(prev) === 0) prev--;
 			return prev;

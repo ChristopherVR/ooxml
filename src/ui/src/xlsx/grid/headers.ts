@@ -1,6 +1,6 @@
 // Row and column headers of one pane (frozen or scrolling part), keyed by index and recycled.
 // Headers of selected rows/columns are highlighted ('part'), fully selected ones darker ('full').
-import { columnLabel, type GridMetrics } from 'ooxml-core/xlsx';
+import { columnLabel, planeX, type GridMetrics } from 'ooxml-core/xlsx';
 import { h } from './dom';
 
 export type HeaderAxis = 'row' | 'col';
@@ -42,8 +42,8 @@ export class HeaderLayer {
 				this.#nodes.set(index, node);
 				node.xgSig = undefined;
 			}
-			const pos = row ? metrics.rowTop(index) : metrics.colLeft(index);
 			const size = row ? metrics.rowHeight(index) : metrics.colWidth(index);
+			const pos = row ? metrics.rowTop(index) : planeX(metrics, metrics.colLeft(index), size);
 			const st = state(index);
 			const label = row || numericColumns ? String(index + 1) : columnLabel(index);
 			const sig = `${pos},${size},${st},${fontPx},${label}`;

@@ -1,7 +1,7 @@
 // Selection overlay of one quadrant, in plane coordinates: shaded ranges with the active cell cut
 // out, the green outline and fill handle, the copy marquee (marching ants), the coloured
 // reference boxes of the formula being edited and the fill-drag preview.
-import type { CellRange, GridMetrics } from 'ooxml-core/xlsx';
+import { planeBox, planeX, type CellRange, type GridMetrics } from 'ooxml-core/xlsx';
 import type { Selection } from 'ooxml-core/xlsx/ui';
 import { h, place } from './dom';
 import { isSingleCell } from 'ooxml-core/xlsx/ui';
@@ -19,6 +19,7 @@ export interface OverlayState {
 	maxCol: number;
 }
 
+/** Measured from the leading edge of column A; placed on the plane when it is drawn. */
 interface Rect {
 	x: number;
 	y: number;
@@ -71,6 +72,8 @@ export class SelectionLayer {
 
 	render(metrics: GridMetrics, state: OverlayState): void {
 		const { selection, maxRow, maxCol } = state;
+		const put = (node: HTMLElement, x: number, y: number, w: number, hgt: number) =>
+			place(node, planeX(metrics, x, w), y, w, hgt);
 		const ranges = selection?.ranges ?? [];
 		const active = state.activeRange
 			? rectOf(metrics, state.activeRange, maxRow, maxCol)
@@ -81,8 +84,8 @@ export class SelectionLayer {
 			for (const range of ranges) {
 				const r = rectOf(metrics, range, maxRow, maxCol);
 				const node = this.#pooled(this.#shades, i++, 'xg-shade');
-				place(node, r.x, r.y, r.w, r.h);
-				node.style.clipPath = active ? cutout(r, active) : '';
+				put(node, r.x, r.y, r.w, r.h);
+				node.style.clipPath = active ? cutout(planeBox(metrics, r), planeBox(metrics, active)) : '';
 			}
 		for (let j = i; j < this.#shades.length; j++) {
 			const node = this.#shades[j];
@@ -94,34 +97,34 @@ export class SelectionLayer {
 		let handleAt: Rect | undefined;
 		if (single) {
 			const r = rectOf(metrics, last, maxRow, maxCol);
-			place(this.#outline, r.x - 1, r.y - 1, r.w + 1, r.h + 1);
+			put(this.#outline, r.x - 1, r.y - 1, r.w + 1, r.h + 1);
 			handleAt = r;
 		}
 		this.#active.hidden = !active || Boolean(single && last && isSingleCell(last));
 		if (active && !this.#active.hidden)
-			place(this.#active, active.x - 1, active.y - 1, active.w + 1, active.h + 1);
+			put(this.#active, active.x - 1, active.y - 1, active.w + 1, active.h + 1);
 		if (single && last && isSingleCell(last) && active) {
-			place(this.#outline, active.x - 1, active.y - 1, active.w + 1, active.h + 1);
+			put(this.#outline, active.x - 1, active.y - 1, active.w + 1, active.h + 1);
 			handleAt = active;
 		}
 		this.#handle.hidden = !state.showHandle || !handleAt;
 		if (handleAt && state.showHandle)
-			place(this.#handle, handleAt.x + handleAt.w - 4, handleAt.y + handleAt.h - 4, 7, 7);
+			put(this.#handle, handleAt.x + handleAt.w - 4, handleAt.y + handleAt.h - 4, 7, 7);
 		this.#ants.hidden = !state.copyRange;
 		if (state.copyRange) {
 			const r = rectOf(metrics, state.copyRange, maxRow, maxCol);
-			place(this.#ants, r.x - 1, r.y - 1, r.w + 1, r.h + 1);
+			put(this.#ants, r.x - 1, r.y - 1, r.w + 1, r.h + 1);
 		}
 		this.#preview.hidden = !state.fillPreview;
 		if (state.fillPreview) {
 			const r = rectOf(metrics, state.fillPreview, maxRow, maxCol);
-			place(this.#preview, r.x - 1, r.y - 1, r.w + 1, r.h + 1);
+			put(this.#preview, r.x - 1, r.y - 1, r.w + 1, r.h + 1);
 		}
 		let k = 0;
 		for (const ref of state.references ?? []) {
 			const r = rectOf(metrics, ref.range, maxRow, maxCol);
 			const node = this.#pooled(this.#refs, k++, 'xg-refbox');
-			place(node, r.x - 1, r.y - 1, r.w + 1, r.h + 1);
+			put(node, r.x - 1, r.y - 1, r.w + 1, r.h + 1);
 			node.style.borderColor = ref.color;
 			node.style.backgroundColor = `color-mix(in srgb, ${ref.color} 12%, transparent)`;
 		}

@@ -1,6 +1,6 @@
 // Gridlines of one quadrant: one thin line per visible row and column (a few dozen nodes),
 // reused by index. Filled and merged cells paint over them, as in Excel.
-import type { GridMetrics } from 'ooxml-core/xlsx';
+import { planeX, type GridMetrics } from 'ooxml-core/xlsx';
 import { h } from './dom';
 
 export class GridlineLayer {
@@ -40,7 +40,7 @@ export class GridlineLayer {
 			}
 			node.className = vertical ? 'xg-gl xg-gl-v' : 'xg-gl xg-gl-h';
 			node.hidden = false;
-			node.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${hgt}px`;
+			node.style.cssText = `left:${planeX(metrics, x, w)}px;top:${y}px;width:${w}px;height:${hgt}px`;
 			i++;
 		};
 		for (const col of cols) line(metrics.colLeft(col + 1) - 1, top, 1, bottom - top, true);

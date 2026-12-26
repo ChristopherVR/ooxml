@@ -6,7 +6,7 @@ export const GRID_CSS = `
 .xg-root{position:relative;overflow:hidden;width:100%;height:100%;min-height:0;outline:none;
 	background:var(--xve-sheet-bg, var(--office-paper, #fff));color:#000;font-family:var(--xve-font, var(--office-font, system-ui, sans-serif));
 	-webkit-user-select:none;user-select:none;contain:strict}
-.xg-scroller{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y}
+.xg-scroller{position:absolute;inset:0;direction:ltr;overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y}
 .xg-space{position:relative}
 .xg-view{position:sticky;left:0;top:0;overflow:hidden;cursor:cell;touch-action:pan-x pan-y}
 .xg-q,.xg-hbox{position:absolute;overflow:hidden}
@@ -163,6 +163,19 @@ export const GRID_CSS = `
 .xg-fc-item:hover,.xg-fc-on{background:#0078d7;color:#fff}
 .xg-obj-unsupported{background:repeating-linear-gradient(45deg,#f6f6f6,#f6f6f6 6px,#ececec 6px,#ececec 12px);border:1px dashed #aaa;
 	font-size:11px;color:#555;display:flex;align-items:center;justify-content:center;text-align:center}
+/* A right-to-left sheet: the scroller itself runs from the right (the vertical scroll bar goes to the left), its content does not. */
+[data-rtl]>.xg-scroller{direction:rtl}
+[data-rtl] .xg-view{left:auto;right:0;direction:ltr}
+[data-rtl] .xg-b{left:0}
+[data-rtl] .xg-t.xg-over{background-position:100% 0}
+[data-rtl] .xg-cm{right:auto;left:0;border-left:0;border-right:6px solid transparent}
+[data-rtl] .xg-er{left:auto;right:0;border-right:0;border-left:6px solid transparent}
+[data-rtl] :is(.xg-hd,.xg-corner){border-right:0;border-left:1px solid var(--xve-header-line, var(--office-border, #d4d4d4))}
+[data-rtl] .xg-hdr-row .xg-hd-sel{box-shadow:inset 2px 0 0 var(--xve-selection-border, var(--office-accent, #217346))}
+[data-rtl] .xg-hdr-row{cursor:w-resize}
+[data-rtl] .xg-corner::after{right:auto;left:3px;border-left:0;border-right:9px solid transparent}
+[data-rtl] .xg-remote-tag{left:auto;right:-2px;border-radius:2px 2px 0 2px}
+[data-rtl] .xg-remote[data-tag="inside"] .xg-remote-tag{left:auto;right:0;border-radius:0 0 0 2px}
 .xg-obj.xg-smartart{overflow:visible}
 .xg-obj.xg-smartart office-ui-smartart{display:block;pointer-events:none}
 .xg-smartart-placeholder{background:#fafafa;border:1px dashed #aaa;font-size:11px;color:#333;padding:4px;overflow:auto}

@@ -69,7 +69,8 @@ export function installPageBreakPreview(view: GridView): () => void {
 				: grab.edge === 'left' || grab.edge === 'right';
 		if (horizontal) {
 			const col = g.colAtX(x);
-			return x > g.colX(col) + view.metrics.colWidth(col) / 2 ? col + 1 : col;
+			const middle = g.side(g.colEdge(col)) + view.metrics.colWidth(col) / 2;
+			return g.side(x) > middle ? col + 1 : col;
 		}
 		const row = g.rowAtY(y);
 		return y > g.rowY(row) + view.metrics.rowHeight(row) / 2 ? row + 1 : row;
@@ -124,7 +125,7 @@ export function installPageBreakPreview(view: GridView): () => void {
 				boundary = target(grab, e.clientX, e.clientY);
 				const g = view.geometry;
 				if (axis === 'row') place(ghost, g.headerW, g.rowY(boundary) - 1, g.cellsW, 3);
-				else place(ghost, g.colX(boundary) - 1, g.headerH, 3, g.cellsH);
+				else place(ghost, g.colEdge(boundary, -1, 3), g.headerH, 3, g.cellsH);
 			};
 			const finish = (e: PointerEvent, commit: boolean) => {
 				node.removeEventListener('pointermove', move);
@@ -155,9 +156,9 @@ export function installPageBreakPreview(view: GridView): () => void {
 		}
 		const g = view.geometry;
 		const out: HTMLElement[] = [];
-		const x0 = g.headerW;
+		const x0 = g.side(g.headerW, g.width - g.headerW);
 		const y0 = g.headerH;
-		const x1 = g.width;
+		const x1 = x0 + g.width - g.headerW;
 		const y1 = g.height;
 		const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 		if (data.area) {
@@ -180,11 +181,15 @@ export function installPageBreakPreview(view: GridView): () => void {
 			const border = h(doc, 'div', 'xgpb-area');
 			place(border, box.x - 1, box.y - 1, box.w + 2, box.h + 2);
 			out.push(border);
+			// The print area starts and ends with its columns, whichever side they run from.
+			const [near, far]: PrintAreaEdge[] = g.metrics.rightToLeft
+				? ['right', 'left']
+				: ['left', 'right'];
 			const edges: [PrintAreaEdge, number, number, number, number, 'row' | 'col'][] = [
 				['top', box.x, box.y - GRAB / 2, box.w, GRAB, 'row'],
 				['bottom', box.x, box.y + box.h - GRAB / 2, box.w, GRAB, 'row'],
-				['left', box.x - GRAB / 2, box.y, GRAB, box.h, 'col'],
-				['right', box.x + box.w - GRAB / 2, box.y, GRAB, box.h, 'col'],
+				[near!, box.x - GRAB / 2, box.y, GRAB, box.h, 'col'],
+				[far!, box.x + box.w - GRAB / 2, box.y, GRAB, box.h, 'col'],
 			];
 			for (const [edge, x, y, w, hh, axis] of edges) {
 				if (x + w < x0 || y + hh < y0 || x > x1 || y > y1) continue;
@@ -202,7 +207,7 @@ export function installPageBreakPreview(view: GridView): () => void {
 		}
 		for (const line of data.lines) {
 			const row = line.axis === 'row';
-			const where = row ? g.rowY(line.before) : g.colX(line.before);
+			const where = row ? g.rowY(line.before) : g.colEdge(line.before);
 			if (where < (row ? y0 : x0) || where > (row ? y1 : x1)) continue;
 			const area = data.area ? g.rangeBox(data.area) : undefined;
 			const from = row ? (area?.x ?? x0) : (area?.y ?? y0);
@@ -213,7 +218,10 @@ export function installPageBreakPreview(view: GridView): () => void {
 				`xgpb-line xgpb-${line.axis} ${line.manual ? 'xgpb-manual' : 'xgpb-auto'}`,
 			);
 			if (row) place(mark, from, where - 1, length, line.manual ? 3 : 0);
-			else place(mark, where - 1, from, line.manual ? 3 : 0, length);
+			else {
+				const w = line.manual ? 3 : 0;
+				place(mark, g.colEdge(line.before, -1, w), from, w, length);
+			}
 			out.push(mark);
 			out.push(
 				row
