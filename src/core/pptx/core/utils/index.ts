@@ -98,50 +98,6 @@ export {
 
 export { replaceOleEmbedding, encodeOle10Native } from './ole-embedded-replace';
 export { detectOlePayloadEditorKind, type OlePayloadEditorKind } from './ole-payload-kind';
-export {
-	readOleSheetGrid,
-	writeOleSheetCellEdit,
-	type OleSheetGrid,
-	type OleSheetRow,
-	type OleSheetCell,
-} from './ole-sheet-xlsx-editor';
-export { readOleXlsGrid, writeOleXlsNumericCellEdit } from './ole-sheet-xls-biff8';
-export { writeOleXlsStringCellEdit } from './ole-sheet-xls-biff8-writer';
-export {
-	readOleDocumentParagraphs,
-	writeOleDocumentParagraphEdit,
-} from './ole-document-docx-editor';
-export { readOleDocParagraphs, writeOleDocParagraphEdit } from './ole-document-doc-editor';
-export {
-	readOleNestedDeckDetail,
-	readOleNestedDeckFirstSlideTextLines,
-	writeOleNestedDeckElementText,
-	type OleNestedDeckSlideDetail,
-	type OleNestedDeckTextElement,
-} from './ole-nested-deck-editor';
-export { encodePng, decodePngDimensions } from './png-encoder';
-export { encodeCompressedPng } from './png-encoder-compressed';
-export { zlibDeflate } from './deflate-encode';
-export { RasterCanvas, rgb, type RasterColor } from './raster-canvas';
-export { renderOleIconPng, oleObjectTypeToGlyph, type OleIconGlyph } from './ole-icon-raster';
-export {
-	renderOleSheetPreviewPng,
-	renderOleDocumentPreviewPng,
-	renderOleDeckPreviewPng,
-} from './ole-content-preview-raster';
-export {
-	resolveOleEditorKindFromPayload,
-	getOleSheetGrid,
-	getOleDocumentParagraphs,
-	getOleNestedDeckBytes,
-	getOleNestedDeckDetail,
-	applyOleSheetCellEdit,
-	applyOleDocumentParagraphEdit,
-	applyOleNestedDeckBytes,
-	applyOleNestedDeckElementTextEdit,
-	replaceOleFile,
-	setOleObjectName,
-} from './ole-edit-api';
 
 export { projectSmartArtNodeText } from './smartart-node-text-projection';
 export { decomposeSmartArt, computeSmartArtElementsWithoutCache } from './smartart-decompose';
@@ -549,14 +505,6 @@ export {
 	hasDirectSubstitution,
 	buildFontFamilyString,
 } from './font-substitution';
-
-export {
-	validatePptx,
-	repairPptx,
-	type ValidationIssue,
-	type ValidationResult,
-	type RepairResult,
-} from './pptx-validator';
 
 export {
 	reResolveSlideColors,

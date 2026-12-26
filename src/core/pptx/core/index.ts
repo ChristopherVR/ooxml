@@ -21,6 +21,7 @@ export * from './builders';
 export * from './core';
 export * from './services';
 export * from './utils';
+export * from './utils/host-tools';
 export * from './openxml';
 
 // Legacy PowerPoint 97-2003 (.ppt) import. Not through `./ppt`: its barrel names the parser, which
