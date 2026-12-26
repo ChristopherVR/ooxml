@@ -86,7 +86,9 @@ export function InspectorCommentsSection({
 		<div className='space-y-3'>
 			<div className='flex items-center justify-between'>
 				<div className={HEADING_CLS}>{t('pptx.comments.slideComments')}</div>
-				<div className='text-[11px] text-muted-foreground'>{comments.length}</div>
+				<div className='text-[11px] text-muted-foreground' data-pptx-comments-count=''>
+					{comments.length}
+				</div>
 			</div>
 
 			{comments.length === 0 ? (

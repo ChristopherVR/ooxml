@@ -48,6 +48,18 @@ test('comments of others are new until their slide was seen, also after a reload
 	await expect(unreadSlides(page)).toHaveCount(2);
 	await expect(thumbnail(page, THREAD_SLIDE)).toHaveAccessibleDescription(/unread comments/u);
 	await expect(thumbnail(page, 1)).toHaveAccessibleDescription('');
+	// The dot is under the slide's number, which is on the right in a right-to-left page.
+	const dotEdge = (dir: string) =>
+		unreadSlides(page)
+			.first()
+			.evaluate((slide, value) => {
+				document.documentElement.dir = value;
+				const { left, right } = getComputedStyle(slide, '::after');
+				document.documentElement.dir = '';
+				return parseFloat(left) < parseFloat(right) ? 'left' : 'right';
+			}, dir);
+	expect(await dotEdge('ltr')).toBe('left');
+	expect(await dotEdge('rtl')).toBe('right');
 
 	await thumbnail(page, THREAD_SLIDE).click();
 	await ensureCommentsListShowing(page, QUESTION);
@@ -58,6 +70,31 @@ test('comments of others are new until their slide was seen, also after a reload
 	await expect(unreadCount(page)).toHaveAttribute('badge', '1');
 	await expect(chips(page)).toHaveCount(2);
 	await expect(unreadSlides(page)).toHaveCount(1);
+
+	// No text of the pane is under its Close button.
+	const pane = page.locator('[data-pptx-comments-panel]:visible').first();
+	expect(
+		await pane.evaluate((panel) => {
+			const close = panel.querySelector('[data-pptx-comment-close]')!.getBoundingClientRect();
+			const walker = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT);
+			const under: string[] = [];
+			const range = document.createRange();
+			for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+				range.selectNodeContents(node);
+				const box = range.getBoundingClientRect();
+				if (
+					node.textContent!.trim() &&
+					box.right > close.left &&
+					box.left < close.right &&
+					box.bottom > close.top &&
+					box.top < close.bottom
+				) {
+					under.push(node.textContent!.trim());
+				}
+			}
+			return under;
+		}),
+	).toStrictEqual([]);
 
 	await thumbnail(page, 1).click();
 	await thumbnail(page, THREAD_SLIDE).click();

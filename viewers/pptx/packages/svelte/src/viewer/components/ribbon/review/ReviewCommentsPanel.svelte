@@ -167,7 +167,7 @@
 				<span class="pptx-svelte-comments-eyebrow">{t('pptx.ribbon.tab.review')}</span>
 				<h3 id="pptx-svelte-comments-title">{t('pptx.comments.slideComments')}</h3>
 			</div>
-			<span class="pptx-svelte-comments-count">{comments.length}</span>
+			<span class="pptx-svelte-comments-count" data-pptx-comments-count>{comments.length}</span>
 		</div>
 	{/if}
 

@@ -19,6 +19,10 @@ ${COMMENTS} > button[data-pptx-comment-close] {
   inline-size: 30px; block-size: 30px; padding: 0; border: 0; border-radius: 4px;
   color: inherit; background: transparent; cursor: pointer;
 }
+/* The number of comments ends its row, where the Close button is. */
+${COMMENTS} > button[data-pptx-comment-close] ~ * [data-pptx-comments-count] {
+  margin-inline-end: 36px;
+}
 ${COMMENTS} > button[data-pptx-comment-close]:hover { background: var(--pptx-accent); }
 ${COMMENTS} > button[data-pptx-comment-close] svg {
   display: block; inline-size: 16px; block-size: 16px;
@@ -40,6 +44,9 @@ ${COMMENTS} button[data-pptx-comment-post]:disabled { opacity: .45; cursor: defa
 ${COMMENTS} button[data-pptx-comment-post]:hover:enabled { filter: brightness(.92); }
 @media (max-width: 767px), (pointer: coarse) {
   ${COMMENTS} > button[data-pptx-comment-close] { inline-size: 44px; block-size: 44px; }
+  ${COMMENTS} > button[data-pptx-comment-close] ~ * [data-pptx-comments-count] {
+    margin-inline-end: 50px;
+  }
   ${COMMENTS} button[data-pptx-comment-post] { min-block-size: 44px; }
 }
 @media (min-width: 768px) {

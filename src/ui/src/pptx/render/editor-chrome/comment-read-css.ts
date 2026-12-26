@@ -46,7 +46,7 @@ export const EDITOR_COMMENT_READ_CSS = `
     top: auto;
     right: auto;
     bottom: 4px;
-    left: 6px;
+    inset-inline-start: 6px;
   }
   @media (forced-colors: active) {
     button[${UNREAD_COMMENT_ATTRIBUTE}]::after,
