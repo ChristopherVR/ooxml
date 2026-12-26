@@ -116,6 +116,15 @@ describe('cached Visio paragraph and text styles', () => {
 		expect(bullets[2]!.glyph).toBeUndefined();
 		expect(text.defaultTabStop).toBe(0.25);
 	});
+	it('reads the character scale and leaves out 100% and values that are none', async () => {
+		const rows = [0.7, 1, 0, -1].map((scale, index) => row(index, '', cell('FontScale', scale)));
+		const text = await parseText(
+			section('Character', rows.join('')),
+			'<cp IX="0"/>a<cp IX="1"/>b<cp IX="2"/>c<cp IX="3"/>d',
+			'',
+		);
+		expect(text.runs.map((run) => run.fontScale)).toEqual([0.7, undefined, undefined, undefined]);
+	});
 	it('inherits default DocumentSheet styles and implicit style zero', async () => {
 		const styles = `<StyleSheets><StyleSheet ID="0">${section('Character', row(0, '', cell('Font', 'Georgia') + cell('Size', 0.3)))}</StyleSheet><StyleSheet ID="2">${section('Character', row(0, '', cell('Font', 'Verdana')))}</StyleSheet></StyleSheets>`;
 		expect((await parseText('', 'Text', styles)).fontFamily).toBe('Georgia');

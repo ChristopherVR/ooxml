@@ -54,6 +54,7 @@ const sameStyle = (a: VisioTextRun, b: VisioTextRun): boolean =>
 	a.underline === b.underline &&
 	!!a.strikethrough === !!b.strikethrough &&
 	(a.letterSpacing ?? 0) === (b.letterSpacing ?? 0) &&
+	(a.fontScale ?? 1) === (b.fontScale ?? 1) &&
 	a.position === b.position &&
 	a.positionSize === b.positionSize &&
 	a.textCase === b.textCase;

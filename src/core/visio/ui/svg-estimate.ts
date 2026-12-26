@@ -62,6 +62,9 @@ export function visioShapeSvgBytes(
 		characters += run.text.length;
 		// The painted font-family is the substitute list, not the bare family.
 		bytes += run.text.length * (512 + fontLength(run.fontFamily) * 6 + run.color.length * 6);
+		// Condensed and expanded letters are drawn in text elements of their own.
+		if ('fontScale' in run && run.fontScale)
+			bytes += run.text.length * (1024 + (fontLength(text.fontFamily) + text.color.length) * 6);
 	}
 	const lineCount = Math.min(5000, characters + (text.paragraphs?.length ?? 1));
 	bytes += lineCount * (640 + (text.backgroundColor ? 512 + text.backgroundColor.length * 6 : 0));

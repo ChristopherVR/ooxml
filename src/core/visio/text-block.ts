@@ -63,6 +63,7 @@ function bulletRun(
 		fontSize: bullet.fontSize,
 		color: first.color,
 		...(first.opacity === undefined ? {} : { opacity: first.opacity }),
+		...(first.fontScale === undefined ? {} : { fontScale: first.fontScale }),
 		bold: !bullet.glyph && first.bold,
 		italic: !bullet.glyph && first.italic,
 		underline: false,

@@ -205,6 +205,8 @@ export interface VisioTextRun {
 	strikethrough?: boolean;
 	/** Char.Letterspace in inches; omitted when zero. */
 	letterSpacing?: number;
+	/** Char.FontScale, the width of the letters as a share of their own; omitted at 1. */
+	fontScale?: number;
 	/** Char.Pos; omitted for normal baseline text. */
 	position?: 'superscript' | 'subscript';
 	/** Char.Case display transform; the stored text keeps its own case. */
@@ -281,6 +283,7 @@ export interface VisioText {
 	strikethrough?: boolean;
 	/** Default character extras (Char row 0), as on VisioTextRun. */
 	letterSpacing?: number;
+	fontScale?: number;
 	position?: 'superscript' | 'subscript';
 	textCase?: 'all-caps' | 'initial-caps' | 'small-caps';
 	language?: number;

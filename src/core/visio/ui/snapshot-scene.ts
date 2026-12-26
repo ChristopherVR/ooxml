@@ -11,7 +11,7 @@ import type {
 import { ForeignVectorBudget } from './foreign-vector-budget';
 import { VISIO_PAGE_LAYOUT_DEFAULTS } from '../page-layout';
 import type { VisioPageLayout } from '../page-layout';
-const RUN_EXTRAS = ['letterSpacing', 'position', 'textCase', 'language'] as const;
+const RUN_EXTRAS = ['letterSpacing', 'fontScale', 'position', 'textCase', 'language'] as const;
 const RUN_MEASURES = [
 	'ascent',
 	'hanAscent',
