@@ -13,6 +13,22 @@ import { isNote, parseJson as parse } from './note-data';
 export const ROOM_LISTS = ['noteParts', 'sectionParts', 'sections'] as const;
 type RoomList = (typeof ROOM_LISTS)[number];
 
+/** Where the text of notes, headers and footers is shared letter by letter (`docx/shared-content`). */
+export interface StoryStore {
+	/** The record `entry` of `key` with the text that everybody wrote in it. */
+	entry(key: string, entry: string, records: Y.Map<string>): string;
+	/** Gives `key`, which says `entry` before this person's first edit of it, a text to share. */
+	begin(key: string, entry: string, records: Y.Map<string>): void;
+	/** Writes what an edit made of the text of `key`. */
+	write(key: string, entry: string): void;
+	/** Says that the records this editor writes agree with the texts. */
+	announce(): void;
+	observe(listener: () => void): () => void;
+	/** Told of each text this person writes in. */
+	onWrite?: ((text: Y.XmlFragment) => void) | undefined;
+	destroy(): void;
+}
+
 /** The text of an attribute taken apart, with whatever is no entry left out. */
 interface EntryTexts {
 	/** The JSON of each entry by its record's key, `name:id`. */
@@ -66,21 +82,25 @@ export class SharedList {
 	/** The last few texts taken apart: an edit asks for the same two again and again. */
 	private readonly known = new Map<unknown, EntryTexts>();
 	private readonly notes: boolean;
+	private readonly unwatch: (() => void) | undefined;
 
 	constructor(
 		private readonly attributes: Y.Map<unknown>,
 		readonly attribute: RoomList,
 		private readonly body: Y.XmlFragment,
+		private readonly stories?: StoryStore,
 	) {
 		this.notes = attribute === 'noteParts';
 		const name = `docx:${this.notes ? 'notes' : attribute}`;
 		this.records = attributes.doc!.getMap(name);
 		this.recorded = attributes.doc!.getMap(`${name}:recorded`);
 		for (const map of this.maps()) map.observe(this.changed);
+		this.unwatch = stories?.observe(this.changed);
 	}
 
 	destroy(): void {
 		for (const map of this.maps()) map.unobserve(this.changed);
+		this.unwatch?.();
 	}
 
 	private maps(): Y.Map<unknown>[] {
@@ -118,7 +138,13 @@ export class SharedList {
 	/** The entry a record holds, when it is the one its key names. */
 	private recordOf(key: string): string | undefined {
 		const entry = parse(this.records.get(key));
-		return this.holds(key, entry) ? JSON.stringify(entry) : undefined;
+		return this.holds(key, entry) ? this.withText(key, JSON.stringify(entry)) : undefined;
+	}
+
+	/** `entry` with what everybody wrote in it, where that can be read. */
+	private withText(key: string, entry: string): string {
+		const text = this.stories?.entry(key, entry, this.records) ?? entry;
+		return text === entry || this.holds(key, parse(text)) ? text : entry;
 	}
 
 	/** The document's list with every editor's entries in it. */
@@ -132,9 +158,9 @@ export class SharedList {
 		const found = new Map<string, string[]>(names.map((name) => [name, []]));
 		const add = (key: string, entry: string) => {
 			const name = listNameOf(key);
-			const list = found.get(name);
-			if (list) list.push(entry);
-			else found.set(name, [entry]);
+			const list = found.get(name) ?? [];
+			list.push(entry);
+			found.set(name, list);
 		};
 		let body: Set<string> | undefined;
 		const referenced = (key: string) => (body ??= referencedIn(this.body)).has(key);
@@ -143,7 +169,8 @@ export class SharedList {
 			// One without its record was taken out, or an older editor gave its id to a note of its own.
 			if (record === undefined) {
 				if (!this.recorded.has(key) || (this.notes && referenced(key))) add(key, entry);
-			} else add(key, older || record === entry ? entry : (this.recordOf(key) ?? entry));
+			} else if (record === entry) add(key, this.withText(key, entry));
+			else add(key, older ? entry : (this.recordOf(key) ?? entry));
 		}
 		// One the attribute lacks was added by someone else at the same time. A note may instead have
 		// been deleted by an older editor, which leaves its record: it counts while it is referred to.
@@ -172,7 +199,11 @@ export class SharedList {
 		const before = this.textsOf(previous).entries;
 		const after = this.textsOf(next).entries;
 		this.write(() => {
-			for (const [key, entry] of after) if (before.get(key) !== entry) this.records.set(key, entry);
+			for (const [key, entry] of after)
+				if (before.get(key) !== entry) {
+					this.records.set(key, entry);
+					this.stories?.write(key, entry);
+				}
 			// The text of a header stays on record: someone else may give the header to a section meanwhile.
 			for (const key of before.keys())
 				if (!after.has(key) && listNameOf(key) !== 'content') this.records.delete(key);
@@ -191,10 +222,16 @@ export class SharedList {
 		const before = this.textsOf(previous).entries;
 		const after = this.textsOf(next).entries;
 		const raw = this.attributes.get(this.attribute);
+		const changed = [...new Set([...before.keys(), ...after.keys()])].filter(
+			(key) => before.get(key) !== after.get(key),
+		);
+		// Before the records are written: who wrote them last says whether their text counts.
+		this.begin(changed.map((key) => [key, (before.get(key) ?? after.get(key))!]));
 		this.write(() => {
-			for (const key of new Set([...before.keys(), ...after.keys()])) {
+			this.stories?.announce();
+			for (const key of changed) {
 				const entry = before.get(key);
-				if (entry === after.get(key) || this.recorded.has(key)) continue;
+				if (this.recorded.has(key)) continue;
 				this.recorded.set(key, true);
 				if (entry !== undefined) this.records.set(key, entry);
 			}
@@ -206,12 +243,14 @@ export class SharedList {
 	settle(): void {
 		const value = this.value();
 		if (!this.behind || typeof value !== 'string') return;
+		const late = [...this.textsOf(value).entries].filter(([key, entry]) => {
+			const record = this.records.get(key);
+			return record !== entry && (record !== undefined || this.recorded.has(key));
+		});
+		this.begin(late);
 		this.write(() => {
-			for (const [key, entry] of this.textsOf(value).entries) {
-				const record = this.records.get(key);
-				if (record !== entry && (record !== undefined || this.recorded.has(key)))
-					this.records.set(key, entry);
-			}
+			if (late.length) this.stories?.announce();
+			for (const [key, entry] of late) this.records.set(key, entry);
 			this.writeAttribute(value);
 		});
 	}
@@ -237,12 +276,28 @@ export class SharedList {
 	}
 
 	private write(action: () => void): void {
-		this.writing = true;
-		try {
+		this.alone(() =>
 			this.attributes.doc!.transact(() => {
 				action();
 				this.cached = undefined;
+			}),
+		);
+	}
+
+	/** Gives the entries a text to share, in updates of their own that are nobody's edit. */
+	private begin(entries: readonly (readonly [string, string])[]): void {
+		const { stories } = this;
+		if (stories)
+			this.alone(() => {
+				for (const [key, entry] of entries) stories.begin(key, entry, this.records);
 			});
+	}
+
+	/** Runs what must not be shown before all of it is written. */
+	private alone(action: () => void): void {
+		this.writing = true;
+		try {
+			action();
 		} finally {
 			this.writing = false;
 		}

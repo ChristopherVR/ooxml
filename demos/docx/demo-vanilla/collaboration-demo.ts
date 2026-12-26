@@ -65,6 +65,11 @@ if (new URLSearchParams(location.search).get('mode') === 'yjs') {
 		try {
 			for (const [id, batch] of queue) {
 				const result = authority.submit(batch);
+				// All of it was typed in what the other deleted; its editor knows that by now.
+				if (result.status === 'rejected' && result.reason === 'rebase-conflict') {
+					queue.delete(id);
+					continue;
+				}
 				if (result.status === 'rejected')
 					throw new Error(`Authority rejected an edit: ${result.reason}`);
 				for (const peer of peers) {

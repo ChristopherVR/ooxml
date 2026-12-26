@@ -28,29 +28,15 @@ export type ClientReceiveResult =
 const MAX_RECENT_BATCHES = 1_000;
 const LISTS_META = 'docx-shared-lists';
 
-function fromSendable(
-	data: NonNullable<ReturnType<typeof sendableSteps>>,
-	config: CollaborationConfig,
-	batchId: string,
-): StepBatch {
-	return freezeBatch({
-		protocol: 1,
-		sessionId: config.sessionId,
-		batchId,
-		version: data.version,
-		clientId: config.clientId,
-		steps: data.steps.map((step) => step.toJSON()),
-	});
-}
-
 /** Client-side plugin and transport helpers. It does not open a network connection. */
 export class CollaborationClient {
 	readonly plugin: Plugin;
 	readonly sessionId: string;
 	readonly clientId: string;
-	private readonly config: CollaborationConfig;
 	private sequence = 0;
 	private pending?: StepBatch | undefined;
+	/** How many steps of that batch still have a place in the document. */
+	private left = 0;
 	private readonly received = new IdempotencyCache(MAX_RECENT_BATCHES);
 
 	constructor(config: CollaborationConfig) {
@@ -58,7 +44,6 @@ export class CollaborationClient {
 			throw new Error('Collaboration sessionId and clientId must be non-empty strings');
 		const version = config.version ?? 0;
 		if (!Number.isSafeInteger(version) || version < 0) throw new Error('Invalid starting version');
-		this.config = { ...config, version };
 		this.sessionId = config.sessionId;
 		this.clientId = config.clientId;
 		const { spec } = collab({ clientID: config.clientId, version });
@@ -103,7 +88,15 @@ export class CollaborationClient {
 			throw new Error('EditorState uses a different collaboration client ID');
 		// Batch IDs are scoped by clientId in the protocol cache, so keep this
 		// identifier bounded even when clientId itself uses the full 160 chars.
-		this.pending = fromSendable(sendable, this.config, String(++this.sequence));
+		this.pending = freezeBatch({
+			protocol: 1,
+			sessionId: this.sessionId,
+			batchId: String(++this.sequence),
+			version: sendable.version,
+			clientId: this.clientId,
+			steps: sendable.steps.map((step) => step.toJSON()),
+		});
+		this.left = sendable.steps.length;
 		return this.pending;
 	}
 
@@ -120,19 +113,14 @@ export class CollaborationClient {
 		if (order === 'stale' || order === 'out-of-order') return { status: order };
 		let own: readonly Step[] | undefined;
 		if (batch.clientId === this.clientId) {
-			const sendable = sendableSteps(state);
+			own = sendableSteps(state)?.steps.slice(0, steps.length) ?? [];
 			// A server of an earlier version leaves out what a step says it is about.
 			const text = (sent: readonly Step[]) =>
-				JSON.stringify(sent.map((step) => ({ ...(step.toJSON() as object), own: undefined })));
-			if (
-				!this.pending ||
-				this.pending.batchId !== batch.batchId ||
-				!sendable ||
-				sendable.steps.length < steps.length ||
-				text(sendable.steps.slice(0, steps.length)) !== text(steps)
-			)
+				JSON.stringify(
+					sent.map((step) => ({ ...(step.toJSON() as object), own: undefined, from: undefined })),
+				);
+			if (this.pending?.batchId !== batch.batchId || text(own) !== text(steps))
 				return { status: 'invalid', reason: 'Unexpected or mismatched acknowledgement' };
-			own = sendable.steps.slice(0, steps.length);
 		}
 		let transaction: Transaction;
 		try {
@@ -155,8 +143,16 @@ export class CollaborationClient {
 			};
 		}
 		this.received.remember(batch.clientId, batch.batchId, fingerprint, undefined);
-		if (batch.clientId === this.clientId && this.pending?.batchId === batch.batchId)
-			this.pending = undefined;
+		if (own) this.left = 0;
+		else if (this.pending) {
+			const rebased = transaction.getMeta('rebased') as number;
+			const placed = sendableSteps(state)!
+				.steps.slice(0, this.left)
+				.filter((step, index) => step.map(transaction.mapping.slice(rebased - index)));
+			this.left = Math.min(placed.length, transaction.steps.length - rebased - steps.length);
+		}
+		// The server has nothing to accept of a batch whose steps all lost their place.
+		if (!this.left) this.pending = undefined;
 		return { status: 'applied', transaction };
 	}
 }

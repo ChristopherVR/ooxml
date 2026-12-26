@@ -5,6 +5,7 @@ export * from './collaboration-authority';
 export * from './collaboration-identity';
 export * from './collaboration-protocol';
 export * from './collaboration';
+export { provideStoryMerge } from './list-step';
 export * from './comment-commands';
 export { shownCommentContent, withCommentParagraphs } from '../comment-paragraphs';
 export type { CommentBlock, CommentItem, CommentPicture } from '../comment-content-model';

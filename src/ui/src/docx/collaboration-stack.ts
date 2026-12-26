@@ -9,6 +9,7 @@ import {
 	CollaborationClient,
 	equationEdited,
 	ownMarkup,
+	provideStoryMerge,
 	refreshWordYjsPresence,
 	withOwnMarkup,
 	wordRoomContents,
@@ -22,6 +23,7 @@ import {
 	withSavedNumbers,
 	WordYjsLists,
 } from 'ooxml-core/docx/shared-lists';
+import { mergeStories, RoomStories } from 'ooxml-core/docx/shared-content';
 import { EditorPresence } from './editor-presence';
 import { clearLeftOut, reportLeftOut } from './left-out-notice';
 import { reportReplacedChanges } from './replaced-changes';
@@ -39,14 +41,17 @@ export const docxCollaborationStack = {
 	WordYjsLists,
 	equationEdited,
 	installRoomLists,
+	mergeStories,
 	openCollaborationSession,
 	ownMarkup,
+	provideStoryMerge,
 	refreshWordYjsPresence,
 	reportLeftOut,
 	reportReplacedChanges,
 	sharedBody,
 	sharedSettings,
 	sharedListsPlugin,
+	RoomStories,
 	SharedDrawings,
 	withFileLists,
 	withKnownLists,

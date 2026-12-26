@@ -15,7 +15,7 @@ import { guardDeletedNodeSelection } from './yjs-node-selection';
 import { jsonFields } from './json-values';
 import { wordYjsDocumentAttributes } from './yjs-document-attributes';
 import { pageCorrections } from './section-part-data';
-import { onlyNumbersNotes, ROOM_LISTS, SharedList } from './yjs-shared-list';
+import { onlyNumbersNotes, ROOM_LISTS, SharedList, type StoryStore } from './yjs-shared-list';
 import type { EditorView } from 'prosemirror-view';
 import {
 	initProseMirrorDoc,
@@ -45,6 +45,12 @@ export interface WordYjsOptions {
 	initialMedia?: ReadonlyMap<string, PendingMediaPart>;
 	/** Comment threads from the creator's matching source package. */
 	initialComments?: readonly Comment[];
+	/**
+	 * Shares the text of notes, headers and footers letter by letter (`RoomStories` of
+	 * `ooxml-core/docx/shared-content`). Without it, of two people who edit one at once one keeps
+	 * their text, as in an editor of an earlier version.
+	 */
+	stories?: (doc: Y.Doc) => StoryStore;
 }
 
 export {
@@ -64,6 +70,7 @@ export class WordYjsCollaboration {
 	readonly fragment: Y.XmlFragment;
 	readonly media: WordYjsMedia;
 	private readonly lists: readonly SharedList[];
+	private readonly stories: StoryStore | undefined;
 	/** Whether the room got its text from here: it was empty before. */
 	readonly created: boolean;
 	readonly comments: WordYjsComments;
@@ -138,9 +145,10 @@ export class WordYjsCollaboration {
 		}
 		const lists: SharedList[] = [];
 		this.lists = lists;
+		const stories = (this.stories = options.stories?.(session.doc));
 		try {
 			for (const name of ROOM_LISTS)
-				lists.push(new SharedList(this.attributes, name, this.fragment));
+				lists.push(new SharedList(this.attributes, name, this.fragment, stories));
 			if (this.created)
 				seedRoom(
 					session,
@@ -156,6 +164,7 @@ export class WordYjsCollaboration {
 				);
 		} catch (error) {
 			for (const list of lists) list.destroy();
+			stories?.destroy();
 			throw error;
 		}
 		this.sharedComments =
@@ -180,6 +189,7 @@ export class WordYjsCollaboration {
 					transaction.meta.get('addToHistory') !== false && !onlyNumbersNotes(transaction),
 			},
 		);
+		if (stories) stories.onWrite = (text) => this.undoManager.addToScope(text);
 		session.doc.on('afterTransaction', this.ensureTextContainers);
 	}
 
@@ -222,6 +232,7 @@ export class WordYjsCollaboration {
 					() => this.session.canWrite(),
 					this.lists,
 					(action) => this.commitWithText(action),
+					this.stories,
 				),
 				...(this.sharedInlineComments ? [this.comments.inlineAnchors.plugin()] : []),
 				new Plugin({
@@ -337,5 +348,6 @@ export class WordYjsCollaboration {
 		this.session.doc.off('afterTransaction', this.ensureTextContainers);
 		this.undoManager.destroy();
 		for (const list of this.lists) list.destroy();
+		this.stories?.destroy();
 	}
 }

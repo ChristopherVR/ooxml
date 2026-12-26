@@ -347,6 +347,7 @@ const shared = {
 		'drawingml/model-import/index': 'drawingml/model-import/index.ts',
 		'docx/picture-look-edit/index': 'docx/picture-look-edit/index.ts',
 		'docx/shared-lists/index': 'docx/shared-lists/index.ts',
+		'docx/shared-content/index': 'docx/shared-content/index.ts',
 		'drawingml/word-art-edit/index': 'drawingml/word-art-edit/index.ts',
 		'diagram/index': 'diagram/index.ts',
 		'diagram/builtin/index': 'diagram/builtin/index.ts',

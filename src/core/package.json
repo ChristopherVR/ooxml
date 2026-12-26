@@ -459,6 +459,11 @@
 			"import": "./dist/docx/shared-lists/index.mjs",
 			"require": "./dist/docx/shared-lists/index.cjs"
 		},
+		"./docx/shared-content": {
+			"types": "./dist/docx/shared-content/index.d.ts",
+			"import": "./dist/docx/shared-content/index.mjs",
+			"require": "./dist/docx/shared-content/index.cjs"
+		},
 		"./docx/ui": {
 			"types": "./dist/docx/ui/index.d.ts",
 			"import": "./dist/docx/ui/index.mjs",

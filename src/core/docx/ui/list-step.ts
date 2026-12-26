@@ -9,6 +9,7 @@ import {
 	type StepResult,
 	type Transform,
 } from 'prosemirror-transform';
+import type { Block, Note } from '../model';
 import { parseJson } from './note-data';
 import { sectionLayoutLists, sectionPartLists } from './section-part-data';
 
@@ -86,6 +87,30 @@ export const entriesByKey = (lists: Lists): Map<string, Entry> =>
 const textsOf = (lists: Lists): Map<string, string> =>
 	new Map([...entriesByKey(lists)].map(([key, entry]) => [key, JSON.stringify(entry)]));
 
+/** What two authors made of the text `base`, or undefined where one of the three is no text. */
+type StoryMerge = (base: unknown, mine: unknown, theirs: unknown) => Block[] | undefined;
+let mergeStories: StoryMerge | undefined;
+/** Gives what puts two versions of one text together (`ooxml-core/docx/shared-content`). */
+export const provideStoryMerge = (merge: StoryMerge | undefined): void => {
+	mergeStories = merge;
+};
+
+const blocksOf = (entry: Entry | undefined): unknown =>
+	(entry as Partial<Note> | undefined)?.blocks;
+
+/**
+ * `entry`, a note, header or footer, with the change from the text `from` to that of `to` made in
+ * it. Undefined where that cannot be, and one of the two has to stay.
+ */
+export function withText(
+	entry: Entry | undefined,
+	from: unknown,
+	to: Entry | undefined,
+): Entry | undefined {
+	const blocks = mergeStories?.(from, blocksOf(to), blocksOf(entry));
+	return blocks && ({ ...entry, blocks } as Entry);
+}
+
 /** The part that a section's header or footer names. */
 const partNameOf = (slot: Entry): unknown =>
 	(slot as Entry & { part?: { partName?: unknown } }).part?.partName;
@@ -133,7 +158,8 @@ export function changedEntries(attr: string, from: unknown, to: unknown): Readon
 
 /**
  * `current` with the change from `base` to `value` made to the entries of `own`. One that somebody
- * changed or deleted since `base` stays as it is, unless the change takes it out.
+ * changed or deleted since `base` stays as it is, unless the change takes it out; the change is made
+ * in a text that somebody wrote in.
  */
 function changeEntries(
 	{ read, write }: ListCodec,
@@ -144,7 +170,8 @@ function changeEntries(
 ): unknown {
 	const [lists, target] = [read(current) ?? noLists(), read(value) ?? noLists()];
 	if ('' in lists !== '' in target) return value;
-	const [before, now] = [textsOf(read(base) ?? {}), textsOf(lists)];
+	const from = read(base) ?? {};
+	const [before, now, earlier] = [textsOf(from), textsOf(lists), entriesByKey(from)];
 	const changed = noLists();
 	for (const name of new Set([...Object.keys(lists), ...Object.keys(target)])) {
 		const wanted = new Map((target[name] ?? []).map((entry) => [entry.id, entry]));
@@ -157,7 +184,8 @@ function changeEntries(
 			if (!own.has(key) || !before.has(key)) return [entry];
 			const next = wanted.get(entry.id);
 			if (!next) return [];
-			return [now.get(key) === before.get(key) ? next : entry];
+			if (now.get(key) === before.get(key)) return [next];
+			return [withText(entry, blocksOf(earlier.get(key)), next) ?? entry];
 		});
 		if (lists[name] || added.length)
 			changed[name] = name
@@ -177,6 +205,8 @@ export class ListAttrStep extends DocAttrStep {
 		private readonly base?: unknown,
 		/** The entries the step is about, where that is not all that differ. */
 		readonly own?: ReadonlySet<string>,
+		/** The text that the notes, headers and footers among those had for the author of the step. */
+		readonly from?: Readonly<Record<string, unknown>>,
 	) {
 		super(attr, value);
 	}
@@ -187,7 +217,7 @@ export class ListAttrStep extends DocAttrStep {
 
 	/** The same step, with the list it changes as it really was. */
 	over(earlier: unknown): ListAttrStep {
-		const step = new ListAttrStep(this.attr, this.value, this.base, this.own);
+		const step = new ListAttrStep(this.attr, this.value, this.base, this.own, this.from);
 		step.earlier = earlier;
 		return step;
 	}
@@ -203,13 +233,28 @@ export class ListAttrStep extends DocAttrStep {
 		return changeEntries(codecOf(this.attr), this.base, current, this.value, own);
 	}
 
+	/** `list` with the texts that the step changed as its author had them: undoing goes back to those. */
+	private withTexts(list: unknown): unknown {
+		const { read, write } = codecOf(this.attr);
+		const { from } = this;
+		const lists = from && read(list);
+		if (!lists) return list;
+		for (const [name, entries] of Object.entries(lists))
+			lists[name] = entries.map((entry) => {
+				const blocks = from[`${name}:${entry.id}`];
+				return blocks ? ({ ...entry, blocks } as Entry) : entry;
+			});
+		return write(lists);
+	}
+
 	override apply(doc: Node): StepResult {
 		return new DocAttrStep(this.attr, this.result(doc.attrs[this.attr])).apply(doc);
 	}
 
 	override invert(doc: Node): ListAttrStep {
 		const current: unknown = doc.attrs[this.attr];
-		return new ListAttrStep(this.attr, this.earlier ?? current, this.result(current), this.own);
+		const before = this.withTexts(this.earlier ?? current);
+		return new ListAttrStep(this.attr, before, this.result(current), this.own);
 	}
 
 	/**
@@ -222,7 +267,12 @@ export class ListAttrStep extends DocAttrStep {
 		const changed = changedEntries(this.attr, current, value);
 		// An undo leaves entries alone that somebody changed since: it is not about those.
 		const own = this.own && new Set([...changed].filter((key) => this.own!.has(key)));
-		const step = new ListAttrStep(this.attr, value, undefined, own ?? changed);
+		const about = own ?? changed;
+		const from: Record<string, unknown> = {};
+		if (mergeStories && about.size)
+			for (const [key, entry] of entriesByKey(codecOf(this.attr).read(current) ?? {}))
+				if (about.has(key)) from[key] = blocksOf(entry);
+		const step = new ListAttrStep(this.attr, value, undefined, about, from);
 		step.rounds = this.rounds;
 		return step;
 	}
@@ -230,15 +280,23 @@ export class ListAttrStep extends DocAttrStep {
 	/** Editors and servers of an earlier version read a plain step in it. */
 	override toJSON(): unknown {
 		const json: object = super.toJSON();
-		return this.own && this.base === undefined ? { ...json, own: [...this.own] } : json;
+		return this.own && this.base === undefined
+			? { ...json, own: [...this.own], from: this.from }
+			: json;
 	}
 }
 
 /** The received `step`, which `json` says more of than a plain one holds: what it is about. */
 export function receivedStep(step: Step, json: unknown): Step {
-	const own = (json as { own?: unknown } | null)?.own;
+	const { own, from } = (json ?? {}) as { own?: unknown; from?: unknown };
 	return step instanceof DocAttrStep && isListAttribute(step.attr) && Array.isArray(own)
-		? new ListAttrStep(step.attr, step.value, undefined, new Set(entryKeys(step.attr, own)))
+		? new ListAttrStep(
+				step.attr,
+				step.value,
+				undefined,
+				new Set(entryKeys(step.attr, own)),
+				from && typeof from === 'object' ? (from as Record<string, unknown>) : undefined,
+			)
 		: step;
 }
 

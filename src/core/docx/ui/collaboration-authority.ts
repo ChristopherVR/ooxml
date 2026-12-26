@@ -1,6 +1,5 @@
 import type { Node as ProseMirrorNode, Schema } from 'prosemirror-model';
 import { Step, Transform } from 'prosemirror-transform';
-import { expectDefined } from './defined';
 import { IdempotencyCache, classifyVersion } from '../../collab/ordering';
 import { isValidId } from '../../collab/validation';
 import { freezeBatch, parseBatch, type StepBatch } from './collaboration-protocol';
@@ -16,20 +15,14 @@ export type AuthorityResult =
 	| { status: 'accepted' | 'duplicate'; batch: StepBatch }
 	| { status: 'rejected'; reason: string };
 
+const rejected = (reason: string): AuthorityResult => ({ status: 'rejected', reason });
+
 type RecordStep = { version: number; clientId: string; step: Step };
 const MAX_CACHED_REQUESTS = 5_000;
 
 /** ProseMirror's own collab rebase uses this hook, but `prosemirror-transform` does not type it. */
 interface MirroringMapping {
 	setMirror(from: number, to: number): void;
-}
-function hasMirror(mapping: object): mapping is MirroringMapping {
-	return typeof (mapping as Partial<MirroringMapping>).setMirror === 'function';
-}
-function setMirror(transform: Transform, from: number, to: number) {
-	if (!hasMirror(transform.mapping))
-		throw new Error('prosemirror-transform Mapping.setMirror is unavailable.');
-	transform.mapping.setMirror(from, to);
 }
 
 /** Small in-memory reference authority. A host should replace it with its server and persistence. */
@@ -65,17 +58,17 @@ export class CollaborationAuthority {
 
 	submit(input: unknown): AuthorityResult {
 		const parsed = parseBatch(input, this.schema);
-		if (typeof parsed === 'string') return { status: 'rejected', reason: parsed };
+		if (typeof parsed === 'string') return rejected(parsed);
 		const { batch, steps, fingerprint } = parsed;
-		if (batch.sessionId !== this.sessionId) return { status: 'rejected', reason: 'wrong-session' };
+		if (batch.sessionId !== this.sessionId) return rejected('wrong-session');
 		const prior = this.requests.check(batch.clientId, batch.batchId, fingerprint);
 		if (prior.status === 'duplicate') return { status: 'duplicate', batch: prior.value };
-		if (prior.status === 'reused') return { status: 'rejected', reason: 'batch-id-reused' };
+		if (prior.status === 'reused') return rejected('batch-id-reused');
 		if (classifyVersion(batch.version, this.version) === 'out-of-order')
-			return { status: 'rejected', reason: 'out-of-order' };
+			return rejected('out-of-order');
 		const oldestVersion = this.records[0]?.version ?? this.version;
 		if (batch.version < oldestVersion || !this.documents.has(batch.version))
-			return { status: 'rejected', reason: 'stale' };
+			return rejected('stale');
 
 		const baseDoc = this.documents.get(batch.version)!;
 		const committed: Step[] = [];
@@ -84,37 +77,35 @@ export class CollaborationAuthority {
 			const local = new Transform(baseDoc);
 			for (const step of steps) {
 				const result = local.maybeStep(step);
-				if (result.failed) return { status: 'rejected', reason: `step-failed: ${result.failed}` };
+				if (result.failed) return rejected(`step-failed: ${result.failed}`);
 			}
 
 			transform = new Transform(local.doc);
 			for (let index = steps.length - 1; index >= 0; index--) {
-				const step = expectDefined(steps[index], 'local step');
-				const result = transform.maybeStep(
-					step.invert(expectDefined(local.docs[index], 'document before local step')),
-				);
-				if (result.failed) return { status: 'rejected', reason: 'could-not-rebase-local-steps' };
+				const result = transform.maybeStep(steps[index]!.invert(local.docs[index]!));
+				if (result.failed) return rejected('could-not-rebase-local-steps');
 			}
 			for (const record of this.records.filter((item) => item.version >= batch.version)) {
 				const result = transform.maybeStep(record.step);
-				if (result.failed) return { status: 'rejected', reason: 'authority-history-invalid' };
+				if (result.failed) return rejected('authority-history-invalid');
 			}
 
 			let mapFrom = steps.length;
 			for (const step of steps) {
 				const mapped = step.map(transform.mapping.slice(mapFrom));
 				mapFrom--;
-				if (!mapped) return { status: 'rejected', reason: 'rebase-conflict' };
-				const result = transform.maybeStep(mapped);
-				if (result.failed) return { status: 'rejected', reason: 'rebase-conflict' };
-				setMirror(transform, mapFrom, transform.steps.length - 1);
+				// Its place is gone, as is the text typed in a row that somebody deleted meanwhile. The
+				// author leaves the step out as well, once they receive what took the place away.
+				if (!mapped || transform.maybeStep(mapped).failed) continue;
+				(transform.mapping as unknown as MirroringMapping).setMirror(
+					mapFrom,
+					transform.steps.length - 1,
+				);
 				committed.push(mapped);
 			}
+			if (!committed.length) return rejected('rebase-conflict');
 		} catch (cause) {
-			return {
-				status: 'rejected',
-				reason: cause instanceof Error ? `invalid-step: ${cause.message}` : 'invalid-step',
-			};
+			return rejected(cause instanceof Error ? `invalid-step: ${cause.message}` : 'invalid-step');
 		}
 
 		const committedBatch = freezeBatch({
@@ -129,11 +120,8 @@ export class CollaborationAuthority {
 		for (const [index, step] of committed.entries()) {
 			this.records.push({ version: this.version, clientId: batch.clientId, step });
 			this.version++;
-			const doc =
-				index === committed.length - 1
-					? transform.doc
-					: expectDefined(transform.docs[committedStart + index + 1], 'committed document');
-			this.documents.set(this.version, doc);
+			// The last one has no document after it but the result.
+			this.documents.set(this.version, transform.docs[committedStart + index + 1] ?? transform.doc);
 		}
 		this.requests.remember(batch.clientId, batch.batchId, fingerprint, committedBatch);
 		this.pruneHistory();

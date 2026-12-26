@@ -283,7 +283,7 @@ for (const [name, pair] of [
 			},
 		);
 
-		it('leave a note the other changed since as it is when undoing', async () => {
+		it("leave the other's words in a note that both changed when undoing", async () => {
 			const people = pair();
 			people.meet();
 			change(people.a, '1', 'by Ada');
@@ -291,7 +291,12 @@ for (const [name, pair] of [
 			change(people.b, '1', 'by Bob');
 			await both(people, ['by Bob']);
 			undoing(people.a, 'Mod-z');
-			await both(people, ['by Bob']);
+			people.meet();
+			await Promise.resolve();
+			// Bob wrote his name over that of Ada; the rest was still hers.
+			const [text] = await savedNotes(people.a, 'footnote');
+			expect(['SharedBob', 'BobShared']).toContain(text);
+			await both(people, [text!]);
 		});
 
 		it('keep their own comments, bookmarks and content controls', async () => {

@@ -239,7 +239,7 @@ describe('headers and footers', () => {
 		expect(texts(people)).toEqual(['by Ada,by Bob', 'by Ada,by Bob']);
 	});
 
-	it('leaves one that the other changed since as it is', () => {
+	it("takes back their own words of one that the other changed since, and leaves the other's", () => {
 		const people = pair();
 		write(people.ada, 'headers', 'by Ada');
 		people.meet();
@@ -247,7 +247,10 @@ describe('headers and footers', () => {
 		people.meet();
 		press(people.ada, 'Mod-z');
 		people.meet();
-		expect(texts(people)).toEqual(['by Bob,F', 'by Bob,F']);
+		// Bob wrote his name over that of Ada; the rest was still hers.
+		const [one, two] = texts(people);
+		expect(['BobH,F', 'HBob,F']).toContain(one);
+		expect(two).toBe(one);
 	});
 
 	it('keeps both edits made at once', () => {

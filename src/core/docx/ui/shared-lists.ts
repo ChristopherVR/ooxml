@@ -14,6 +14,7 @@ import {
 	listNameOf,
 	noLists,
 	withParents,
+	withText,
 	type Entry,
 	type Lists,
 } from './list-step';
@@ -24,7 +25,7 @@ interface Known {
 	/** The entry, or as it was before it was deleted where that is known: an answer needs it. */
 	entry: Entry | undefined;
 	gone: boolean;
-	/** The last change of it is this person's. */
+	/** The last change of it is this person's, or one of those that its text is made of. */
 	mine: boolean;
 }
 type Changes = ReadonlyMap<string, Known>;
@@ -52,9 +53,18 @@ function addStep(
 	if (!own.length) return;
 	const [entries, earlier] = [entriesByKey(lists), entriesByKey(read(before) ?? {})];
 	for (const key of own) {
-		const entry = entries.get(key) ?? changes.get(key)?.entry ?? earlier.get(key);
+		const known = changes.get(key);
+		const [entry, last] = [entries.get(key), known?.entry ?? earlier.get(key)];
+		// The author of the step wrote in the text as it was for them; what others wrote is in it too.
+		const from = step instanceof ListAttrStep ? step.from?.[key] : undefined;
+		const merged = withText(last, from, entry);
 		changes.delete(key);
-		changes.set(key, { entry, gone: !entries.has(key), mine });
+		changes.set(key, {
+			entry: merged ?? entry ?? last,
+			gone: !entry,
+			// Everybody who wrote in a text sees to it that the document has all of it.
+			mine: mine || (!!merged && !!known?.mine),
+		});
 	}
 }
 

@@ -76,6 +76,7 @@ export class CollaborationSession {
 		if (this.active) throw new Error('Stop the current collaboration session first.');
 		const stack = this.stack();
 		this.noteOwn(own);
+		stack.provideStoryMerge(stack.mergeStories);
 		this.client = new stack.CollaborationClient(config);
 		this.presence = new stack.EditorPresence(config, this.element, this.getView);
 		this.ids = createCollaborationIdGenerator(config.clientId);
@@ -108,10 +109,15 @@ export class CollaborationSession {
 			const lists = new stack.WordYjsLists(session, file);
 			this.lists = lists;
 			// Text whose lists come later would lose them for everybody if this failed in between.
-			this.yjs = new stack.WordYjsCollaboration(session, doc, options, (room) => {
-				const target = room === session ? lists : new stack.WordYjsLists(room, file);
-				if (seed) target.publish(seed);
-			});
+			this.yjs = new stack.WordYjsCollaboration(
+				session,
+				doc,
+				{ ...options, stories: (room) => new stack.RoomStories(room) },
+				(room) => {
+					const target = room === session ? lists : new stack.WordYjsLists(room, file);
+					if (seed) target.publish(seed);
+				},
+			);
 			session.awareness.setLocalStateField('user', {
 				name: session.identity.userName,
 				color: session.identity.userColor,

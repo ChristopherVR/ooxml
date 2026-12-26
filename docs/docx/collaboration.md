@@ -155,17 +155,24 @@ of each header or footer, which of them a section shows, each section break and 
 setting of a section. The size
 and orientation of a page count as one setting, and so does its line numbering.
 Changes to different entries are all kept. Of two changes to the same entry at the
-same time one stays, the same one for everybody, so two people typing in one header,
-footer or note at once keep one version of its text. A header that several sections
+same time one stays, the same one for everybody, except in the text of a header, footer
+or note: what several people write in one at once is put together letter by letter, with
+the formatting and the table cells, as in the body. A header that several sections
 use has one text in all of them. A new header or footer part gets a random name
 (`word/header1839201746.xml`), so parts made at the same time stay apart. Undo takes
-back one's own changes only. An open header, footer or note stays open and shows what
-a co-author changed in it.
+back one's own changes only. When one person changes the rows or columns of a table in a
+header, footer or note while another writes in it, both are kept; of two who change its rows
+at once one has their arrangement, and the text of the other's new cells is in the last cell.
+An open header, footer or note stays open and shows what a co-author changed in it.
 
 In a table a row can be added above or below while others edit too, unless the table
 has merged cells. Every other table command is off, with its reason: it would build
 the table anew or take cells out, and with them what a co-author is typing there.
 Undoing an added row removes the text others typed in it.
+
+An editor of an earlier version in the same session has every header, footer and note whole.
+What is written there while it is writing in the same one can keep one version, as before;
+whatever it writes after it has the others' text is kept, and everybody sees the same.
 
 ### Lists
 
@@ -381,11 +388,11 @@ const state = EditorState.create({ doc: canonicalDoc, plugins: [history(), clien
 
 For the custom element, call `editor.startCollaboration({ sessionId, clientId, version })` after loading the matching model snapshot. Keep each receiver mounted while it participates: `receiveCollaboration` applies through the live editor view. Listen for `collaboration-send`; submit each `StepBatch` to the authority and deliver its accepted batch to every editor with `receiveCollaboration(batch)`. Rejections such as `stale`, `out-of-order`, or `wrong-session` should trigger host-level recovery rather than being silently dropped.
 
-After local transactions, call `client.createPendingBatch(state)`. It returns `null` when there are no unconfirmed steps, and otherwise returns an immutable envelope. Keep retrying that exact envelope until the authority accepts it; do not start another request while it is in flight. The method returns the same envelope until its matching accepted batch is received.
+After local transactions, call `client.createPendingBatch(state)`. It returns `null` when there are no unconfirmed steps, and otherwise returns an immutable envelope. Keep retrying that exact envelope until the authority accepts it; do not start another request while it is in flight. The method returns the same envelope until its matching accepted batch is received, or until nothing of it has a place in the document any more: an authority rejects a batch whose text was all typed in what somebody else deleted (`rebase-conflict`), and once that deletion is received the client goes on with what was typed since. Of a batch that lost only a part, the authority commits the rest.
 
 The host submits the envelope to its authority and relays the accepted `batch` to every participant, including the sender. The `version` on an accepted batch is the authority version immediately before the batch's steps. Participants pass the envelope to `client.receive(state, batch)`. On `applied`, dispatch the returned transaction through the editor's usual state-update path. This lets ordinary model updates, status events, and save behavior run for remote changes too. Applying remote batches does not consult the view's read-only setting; that setting blocks local edits only.
 
-Relay each step as it is. A step that sets the comments, notes, headers or footers holds the whole list and an `own` field naming the entries it changed; editors need that field to put back what another author's list, written at the same time, left out. An authority that rebuilds steps should keep it (`CollaborationAuthority` does). Without it, crossing changes can still be lost.
+Relay each step as it is. A step that sets the comments, notes, headers or footers holds the whole list, an `own` field naming the entries it changed and a `from` field with the text that those notes, headers and footers had before. Editors need `own` to put back what another author's list, written at the same time, left out, and `from` to put together what two authors wrote in one text. An authority that rebuilds steps should keep both (`CollaborationAuthority` does). Without them, crossing changes can still be lost.
 
 The protocol accepts at most 500 steps and 1,000,000 serialized JSON characters per batch. The reference `CollaborationAuthority` is an in-memory ordering and rebase implementation. It accepts current-version requests and maps stale requests through intervening accepted steps. Its default history retains 2,000 steps, and it caches 5,000 request acknowledgements for retries. A stale request older than retained history is rejected; a future version is rejected as out of order. The client remembers the most recent 1,000 received batch IDs to ignore duplicates. Hosts should provide catch-up or reload from their canonical snapshot after a gap, expired version, or rejected oversized batch.
 

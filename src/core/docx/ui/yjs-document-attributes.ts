@@ -5,7 +5,7 @@ import type * as Y from 'yjs';
 import { ySyncPluginKey } from 'y-prosemirror';
 import { isJson, jsonOf } from './json-values';
 import { pageCorrections } from './section-part-data';
-import type { SharedList } from './yjs-shared-list';
+import type { SharedList, StoryStore } from './yjs-shared-list';
 
 /**
  * Document attributes kept out of the room: comment threads have their own shared maps, and the
@@ -52,6 +52,7 @@ export function wordYjsDocumentAttributes(
 	lists: readonly SharedList[],
 	/** Writes to the room as part of the undo step of the text change just made. */
 	commitWithText: (action: (transaction: Y.Transaction) => void) => void,
+	stories?: StoryStore,
 ): Plugin {
 	const listOf = (key: string) => lists.find(({ attribute }) => attribute === key);
 	const patch = (state: EditorState, only?: string) => {
@@ -126,6 +127,7 @@ export function wordYjsDocumentAttributes(
 			};
 			attrs.observe(changed);
 			for (const list of lists) list.records.observe(changed);
+			const unwatch = stories?.observe(() => changed(true));
 			return {
 				update: (next, previous) => {
 					// A note counts while the body refers to it, so a reference that is pasted, moved or
@@ -136,6 +138,7 @@ export function wordYjsDocumentAttributes(
 				},
 				destroy: () => {
 					attrs.unobserve(changed);
+					unwatch?.();
 					for (const list of lists) list.records.unobserve(changed);
 				},
 			};
