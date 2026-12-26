@@ -432,4 +432,47 @@ describe('a text box moves a word that does not fit, unless a justified line squ
 		expect(await boxLines(text, 'left')).toEqual(['Ref :sampleexample-', 'margincolumn']);
 		expect(await boxLines(text, 'both')).toEqual([text]);
 	});
+
+	it('moves a full-page-tall table in an autofitted wrapping text box onto a fresh page without continuation', async () => {
+		const rows = Array.from(
+			{ length: 40 },
+			(_, index) =>
+				`<w:tr><w:trPr><w:trHeight w:val="500"/></w:trPr><w:tc><w:tcPr><w:tcW w:w="4000" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>Row ${index + 1}</w:t></w:r></w:p></w:tc></w:tr>`,
+		).join('');
+		const intro = Array.from(
+			{ length: 5 },
+			(_, index) => `<w:p><w:r><w:t>Intro ${index + 1}</w:t></w:r></w:p>`,
+		).join('');
+		const tallBox: FixtureBox = {
+			id: 1,
+			name: 'TallTableBox',
+			x: 0,
+			y: 0,
+			width: 5,
+			height: 2,
+			autofit: 'spAutoFit',
+			content: `<w:tbl><w:tblPr><w:tblW w:w="4000" w:type="dxa"/></w:tblPr><w:tblGrid><w:gridCol w:w="4000"/></w:tblGrid>${rows}</w:tbl><w:p/>`,
+		};
+		const zip = await JSZip.loadAsync(await textBoxLayoutFixture([tallBox]));
+		const doc = await zip.file('word/document.xml')!.async('string');
+		zip.file(
+			'word/document.xml',
+			doc
+				.replace('<w:body>', `<w:body>${intro}`)
+				.replace('positionH relativeFrom="page"', 'positionH relativeFrom="column"')
+				.replace('positionV relativeFrom="page"', 'positionV relativeFrom="paragraph"')
+				.replace('<wp:wrapNone/>', '<wp:wrapSquare wrapText="bothSides"/>'),
+		);
+		const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		const { pages } = layoutDocumentModel(model, createEstimatedMeasurer());
+		expect(pages).toHaveLength(2);
+		expect(pages[0]?.floats).toBeUndefined();
+		const placed = pages[1]?.floats ?? [];
+		expect(placed).toHaveLength(1);
+		const box = must(placed[0], 'tall table box');
+		expect(box.yPx).toBe(pages[1]!.marginTopPx);
+		expect(box.heightPx).toBeGreaterThan(pages[1]!.heightPx);
+		const table = layoutOf(box).blocks.find((block) => block.kind === 'table');
+		expect(table?.kind === 'table' && table.rows).toHaveLength(40);
+	});
 });

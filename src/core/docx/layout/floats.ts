@@ -467,8 +467,10 @@ export function floatExceedsBottomLimit(
 		keepWrappingFloatsAboveBottomMargin && (!autoFit || crowdedAnchor || containsTable);
 	const limit = usesBottomMargin ? page.heightPx - page.marginBottomPx : page.heightPx;
 	if (autoFit) {
-		// Ordinary autofitted text boxes can use the bottom margin. Move the anchor when the
-		// box would pass the paper edge and there is room on a fresh page.
+		// Ordinary autofitted text boxes can use the bottom margin. Move the anchor when the box
+		// passes its limit on this page and fits on a fresh one. Word 2013 layout moves a box too
+		// tall for any page as well, once, while older modes keep it and shift it up (Word
+		// 16.0.20625, boxes of 40 to 120 lines after 0 and 5 paragraphs, modes 14 and 15).
 		const fresh = pageFrames(
 			page,
 			column,
@@ -476,7 +478,8 @@ export function floatExceedsBottomLimit(
 			anchor,
 		);
 		const placed = placeInFrames(float, fresh);
-		if (placed.yPx + placed.heightPx > limit) return false;
+		const gainsRoom = keepWrappingFloatsAboveBottomMargin && placed.yPx < yPx - 1e-6;
+		if (!gainsRoom && placed.yPx + placed.heightPx > limit) return false;
 	}
 	// Positioned well below its paragraph, the object moves up to end at the bottom margin instead
 	// (float-bottom-margin.ts, which also places it with its siblings).

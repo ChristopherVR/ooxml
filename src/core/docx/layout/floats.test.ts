@@ -485,6 +485,63 @@ describe('pictures in pagination', () => {
 		expect(pages[page]?.floats?.[0]?.blockId).toBe('textbox');
 	});
 
+	it.each([false, true])(
+		'moves an oversized autofitted wrapping box (table: %s) to a fresh page without splitting it',
+		(withTable) => {
+			const filler: LayoutParagraph = {
+				kind: 'paragraph',
+				id: 'filler',
+				runs: [{ text: 'Intro' }],
+			};
+			const box = anchoredIn('tall-textbox', {
+				heightPx: 1200,
+				wrap: 'square',
+				textBox: { blocks: [], autofit: 'shape' },
+				...(withTable
+					? {
+							textBoxLayout: {
+								widthPx: 300,
+								heightPx: 1200,
+								frame: { xPx: 0, yPx: 0, widthPx: 300, heightPx: 1200 },
+								blocks: [
+									{
+										kind: 'table',
+										blockId: 't1',
+										yPx: 0,
+										heightPx: 1200,
+										rows: [],
+									},
+								],
+							},
+						}
+					: {}),
+			});
+			const data = input([filler, box]);
+			at(data.sections, 0).keepWrappingFloatsAboveBottomMargin = true;
+			const { pages } = layoutDocument(data, measurer);
+			expect(pages).toHaveLength(2);
+			expect(at(pages, 0).floats).toBeUndefined();
+			expect(at(pages, 1).floats).toHaveLength(1);
+			expect(at(pages, 1).floats?.[0]).toMatchObject({
+				blockId: 'tall-textbox',
+				yPx: 100,
+				heightPx: 1200,
+			});
+		},
+	);
+
+	it('keeps an oversized autofitted wrapping box on its page before Word 2013 layout', () => {
+		const filler: LayoutParagraph = { kind: 'paragraph', id: 'filler', runs: [{ text: 'Intro' }] };
+		const box = anchoredIn('tall-textbox', {
+			heightPx: 1200,
+			wrap: 'square',
+			textBox: { blocks: [], autofit: 'shape' },
+		});
+		const { pages } = layoutDocument(input([filler, box]), measurer);
+		expect(pages).toHaveLength(1);
+		expect(at(pages, 0).floats?.[0]?.blockId).toBe('tall-textbox');
+	});
+
 	it('keeps a wrapping float that reaches the paper edge in legacy layout', () => {
 		const filler: LayoutParagraph = {
 			kind: 'paragraph',
