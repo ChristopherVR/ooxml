@@ -128,7 +128,7 @@ it('disables Group and Ungroup for read-only, single, busy and inadmissible sele
 	expect(view.button('group-shapes').disabled).toBe(true);
 	view.commands.render(view.controller.state);
 	expect(view.button('group-shapes').disabled).toBe(false);
-	// A connector glued to a shape outside the selection cannot go into the group.
+	// A connector may stay glued to a top-level shape outside the selection.
 	await view.controller.applyEdits([
 		{
 			type: 'create-line',
@@ -142,9 +142,16 @@ it('disables Group and Ungroup for read-only, single, busy and inadmissible sele
 		},
 	]);
 	select(view, ['2', '5']);
+	expect(view.button('group-shapes').disabled).toBe(false);
+	// Not to a shape inside another group.
+	await view.controller.applyEdits([
+		{ type: 'create-rectangle', pageId: '1', shapeId: '6', x: 6, y: 3, width: 1, height: 1 },
+		{ type: 'group-shapes', pageId: '1', shapeId: '7', memberIds: ['3', '6'] },
+	]);
+	select(view, ['2', '5']);
 	expect(view.button('group-shapes').disabled).toBe(true);
 	view.commands.run({ type: 'grouping', operation: 'group' });
-	expect(view.edits).toHaveLength(edits + 1);
+	expect(view.edits).toHaveLength(edits + 2);
 	view.dispose();
 	view.controller.destroy();
 });

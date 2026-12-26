@@ -1567,7 +1567,7 @@ the shape concerned is itself a container.
 
 Still refused, with a plain reason:
 
-- Grouping a line of a stencil, or a connector without the shapes it is glued to.
+- Grouping a line of a stencil, or a connector glued to a shape inside another group.
 - Pasting a stencil shape into another drawing, or onto another page: the
   clipboard needs the same master and the same page settings.
 - Ungrouping a rotated or flipped group that holds connectors with bends, or a group that a

@@ -153,7 +153,7 @@ it('ungroups a connector with its shapes and groups them again as Visio saved th
 	expect((await placed(moved)).flat()).toEqual(before.flat().map(([x, y]) => [x! + 1, y! + 1.5]));
 });
 
-it('groups connectors drawn here and refuses one that would leave a shape behind', async () => {
+it('groups connectors drawn here and refuses one glued into another group', async () => {
 	const blank = await createVsdx();
 	const pageId = (await parseVsdx(blank)).pages[0]!.id;
 	for (const route of ['straight', 'right-angle', 'curved'] as const) {
@@ -177,9 +177,15 @@ it('groups connectors drawn here and refuses one that would leave a shape behind
 		).bytes;
 		const before = await placed(drawn);
 		const page = (await parseVsdx(drawn)).pages[0]!;
-		expect(visioGroupCommand(page, ['1', '3', '4'])).toBeUndefined();
+		// The connector may stay glued to a top-level shape outside the group.
+		const partly = (await editVsdx(drawn, [visioGroupCommand(page, ['1', '3', '4'])!])).bytes;
+		expect(await placed(partly)).toEqual(before);
+		expect((await parseVsdx(partly)).pages[0]!.connectors).toHaveLength(2);
+		// Not to one inside another group.
+		const nested = (await editVsdx(drawn, [visioGroupCommand(page, ['2', '4'])!])).bytes;
+		expect(visioGroupCommand((await parseVsdx(nested)).pages[0]!, ['1', '3'])).toBeUndefined();
 		await expect(
-			editVsdx(drawn, [{ type: 'group-shapes', pageId, shapeId: '9', memberIds: ['1', '3', '4'] }]),
+			editVsdx(nested, [{ type: 'group-shapes', pageId, shapeId: '9', memberIds: ['1', '3'] }]),
 		).rejects.toMatchObject({ code: 'UNSUPPORTED_GROUP_EDIT' });
 		const grouped = (await editVsdx(drawn, [visioGroupCommand(page, ['1', '2', '3'])!])).bytes;
 		expect(await placed(grouped)).toEqual(before);
