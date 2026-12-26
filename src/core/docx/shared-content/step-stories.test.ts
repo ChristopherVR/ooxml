@@ -35,7 +35,11 @@ class Person {
 		readonly name: string,
 		private readonly authority: CollaborationAuthority,
 	) {
-		this.client = new CollaborationClient({ sessionId: 's', clientId: name });
+		this.client = new CollaborationClient({
+			sessionId: 's',
+			clientId: name,
+			version: authority.currentVersion,
+		});
 		this.state = EditorState.create({
 			doc: authority.doc,
 			plugins: [history({ newGroupDelay: 0 }), this.client.plugin],
@@ -73,6 +77,7 @@ function session(count: number) {
 	return {
 		people,
 		send,
+		join: () => people[people.push(new Person(`p${people.length}`, authority)) - 1]!,
 		settle() {
 			for (let round = 0; round < 40; round++) {
 				let busy = false;
@@ -134,6 +139,25 @@ it('agrees when people undo while everything is in flight', () => {
 		// Nobody deleted a letter of what was there first, and undoing takes no letter of others.
 		expect(text.replace(/\d/g, '')).toBe('note');
 	}
+});
+
+it('comes to rest with somebody who joined between two changes that crossed', () => {
+	const { people, send, settle, join } = session(3);
+	const [a, b, c] = people as [Person, Person, Person];
+	a.write('noteA');
+	b.write('noteB');
+	c.write('noteC');
+	const crossing = [b, c].map((person) => person.client.createPendingBatch(person.state));
+	expect(crossing).not.toContain(null);
+	send(a);
+	send(b);
+	for (const person of people) while (person.inbox.length) person.receive();
+	const late = join();
+	const text = settle();
+	expect(people.map((person) => person.text)).toEqual([text, text, text, text]);
+	for (const letter of 'ABC') expect(text.split(letter)).toHaveLength(2);
+	late.write(`${late.text}!`);
+	expect(settle()).toBe(`${text}!`);
 });
 
 it('takes back only what the person typed, with batches in flight', () => {

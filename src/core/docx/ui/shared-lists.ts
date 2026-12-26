@@ -27,6 +27,8 @@ interface Known {
 	gone: boolean;
 	/** The last change of it is this person's, or one of those that its text is made of. */
 	mine: boolean;
+	/** How often steps that only put entries back said more of it since. */
+	doubt?: number;
 }
 type Changes = ReadonlyMap<string, Known>;
 /** The entries that confirmed steps changed since this editor joined, the last changed one last. */
@@ -65,6 +67,26 @@ function addStep(
 			// Everybody who wrote in a text sees to it that the document has all of it.
 			mine: mine || (!!merged && !!known?.mine),
 		});
+	}
+}
+
+/** So often such a step can say something older, as each person who wrote sends its own. */
+const MAX_DOUBT = 5;
+
+/**
+ * Notes where `step`, which only puts entries back, says more than is known. Whoever joined between
+ * two changes that crossed never got the first, and would put back their own version for as long as
+ * the others do. After some rounds everybody takes the longer text of the two.
+ */
+function weigh(attribute: Attribute, changes: Map<string, Known>, step: DocAttrStep): void {
+	const entries = entriesByKey(codecOf(attribute).read(step.value) ?? {});
+	for (const [key, known] of changes) {
+		const entry = entries.get(key);
+		const said = JSON.stringify(entry) ?? '';
+		const own = known.gone ? '' : JSON.stringify(known.entry);
+		if (said.length < own.length || (said.length === own.length && said <= own)) continue;
+		const doubt = (known.doubt ?? 0) + 1;
+		changes.set(key, { ...known, doubt, ...(doubt >= MAX_DOUBT && { entry, gone: false }) });
 	}
 }
 
@@ -130,6 +152,7 @@ export function confirmLists(
 					withChanges(attribute, step.value, changes),
 					false,
 				);
+			else if ((step as Partial<ListAttrStep>).own?.size === 0) weigh(attribute, changes, step);
 			else addStep(attribute, changes, step, docs[index]?.attrs[attribute], !!returned);
 		});
 		for (const key of changes.keys()) {
