@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_THEME } from '../workbook';
 import { INDEXED_COLORS, mixColors, resolveColor, themeColor } from './colors';
-import { applyTint, hls240ToRgb, parseHex, rgbToHls240 } from './tint';
+import { applyTint, hls240ToRgb, rgbToHls240 } from './tint';
 
 /** Theme tints exactly as Excel stores them (multiples of 1/32767). */
 const LIGHTER_40 = 0.39997558519241921;
@@ -32,26 +32,19 @@ describe('applyTint', () => {
 		expect(applyTint('ff00aa', undefined)).toBe('#FF00AA');
 	});
 
-	it('stays within 3 per channel of 252 colours read back from Excel 16', () => {
+	it('gives every colour read back from Excel 16', () => {
 		const path = fileURLToPath(new URL('./__fixtures__/excel-tints.txt', import.meta.url));
 		const rows = readFileSync(path, 'utf8')
 			.trim()
 			.split(/\r?\n/)
 			.map((l) => l.trim().split(' '));
-		let exact = 0;
-		let total = 0;
 		for (const [base = '', tintText = '0', expected = ''] of rows) {
-			// Excel stores a tint as a multiple of 1/32767, so COM inputs like 0.3 are quantized.
-			const tint = Math.round(Number(tintText) * 32767) / 32767;
-			const got = parseHex(applyTint(base, tint)) ?? [];
-			const want = parseHex(expected) ?? [];
-			const diff = Math.max(...got.map((v, i) => Math.abs(v - (want[i] ?? 0))));
-			expect(diff, `${base} ${tintText}`).toBeLessThanOrEqual(3);
-			total++;
-			if (diff === 0) exact++;
+			// Excel cuts a tint set through COM to a multiple of 1/32767; the long ones already are.
+			const step = Number(tintText) * 32767;
+			const tint = (tintText.length > 6 ? Math.round(step) : Math.trunc(step)) / 32767;
+			expect(applyTint(base, tint), `${base} ${tintText}`).toBe(`#${expected}`);
 		}
-		expect(total).toBe(270);
-		expect(exact).toBeGreaterThanOrEqual(225);
+		expect(rows).toHaveLength(270);
 	});
 });
 

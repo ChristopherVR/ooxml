@@ -60,7 +60,7 @@ it('resolves theme colours, double underline, super and subscript', () => {
 	const run = (code: string) =>
 		renderHeaderFooterRuns(code, { ...context, themeColors }).sections.center[0]!.style;
 	expect(run('&K05+000x').color).toBe('#E97132');
-	// Excel's tinted colours differ from this tint arithmetic by at most 2 per channel.
+	// These two were read from Excel's print; the tint there is a percentage of its own.
 	const near = (css: string | undefined, expected: string) =>
 		[1, 3, 5].every(
 			(i) =>

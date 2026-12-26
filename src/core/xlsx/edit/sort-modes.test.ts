@@ -110,14 +110,14 @@ describe('sort on cell colour, font colour and icon', () => {
 });
 
 describe('custom lists and case sensitivity', () => {
-	it('orders by the built-in weekday list, unlisted values after', () => {
+	it('orders by the built-in weekday list, unlisted values after it, before it descending', () => {
 		const wb = createWorkbook();
 		['H', 'Wed', 'Mon', 'Foo', 'Sun'].forEach((v, i) => putCell(sheetOf(wb), i, 0, { value: v }));
 		const customList = BUILT_IN_SORT_LISTS[0]!;
 		sortRows(sheetOf(wb), R('A1:A5'), [{ col: 0, customList }], true);
 		expect(col(wb, 0, 1, 4)).toEqual(['Sun', 'Mon', 'Wed', 'Foo']);
 		sortRows(sheetOf(wb), R('A1:A5'), [{ col: 0, customList, descending: true }], true);
-		expect(col(wb, 0, 1, 4)).toEqual(['Wed', 'Mon', 'Sun', 'Foo']);
+		expect(col(wb, 0, 1, 4)).toEqual(['Foo', 'Wed', 'Mon', 'Sun']);
 	});
 
 	it('ranks a user list in the order typed', () => {

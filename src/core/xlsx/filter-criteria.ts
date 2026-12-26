@@ -6,6 +6,7 @@ import { showsIconSet } from './conditional-icons';
 import { displayText } from './display-text';
 import { inDateGroup, inDynamicPeriod, todaySerial } from './filter-dynamic';
 import { compileWildcard } from './formula/functions/wildcard';
+import { compareText } from './formula/text-compare';
 import { resolveColor } from './layout/colors';
 import { SOLID, fillMatches, fontMatches } from './color-match';
 import type { ConditionalFormatResult } from './layout/types';
@@ -54,20 +55,22 @@ function wildcardTest(pattern: string): ((text: string) => boolean) | undefined 
 	return (text) => matcher.test(text);
 }
 
-const rank = (v: Cell['value']): number =>
-	typeof v === 'number' ? 0 : typeof v === 'string' ? 1 : 2;
-
-function compare(cell: Cell | undefined, text: string, operand: string): number {
-	const value = cell?.value ?? null;
-	const asNumber = operand.trim() === '' ? NaN : Number(operand);
-	if (typeof value === 'number' && !Number.isNaN(asNumber)) return value - asNumber;
-	if (typeof value === 'string') {
-		const a = value.toLowerCase();
-		const b = operand.toLowerCase();
-		return a < b ? -1 : a > b ? 1 : 0;
-	}
-	// A number against text, or a boolean: numbers sort before text before booleans.
-	return rank(value) - (Number.isNaN(asNumber) ? 1 : 0);
+/**
+ * How a cell compares with an operand, or `undefined` when the two are of different types: Excel 16
+ * compares numbers with numbers, texts with texts and logicals with logicals only, so `> 10` never
+ * shows a text (measured, `behaviour-excel.test.ts`).
+ */
+function comparison(operand: string): (value: Cell['value']) => number | undefined {
+	// A pattern only says whether a text matches: every other text counts as greater (measured).
+	const wild = wildcardTest(operand);
+	if (wild) return (value) => (typeof value === 'string' ? (wild(value) ? 0 : 1) : undefined);
+	const number = operand.trim() === '' ? NaN : Number(operand);
+	if (!Number.isNaN(number))
+		return (value) => (typeof value === 'number' ? value - number : undefined);
+	const logical = /^(?:true|false)$/i.test(operand) ? operand.toLowerCase() === 'true' : undefined;
+	if (logical !== undefined)
+		return (value) => (typeof value === 'boolean' ? Number(value) - Number(logical) : undefined);
+	return (value) => (typeof value === 'string' ? compareText(value, operand) : undefined);
 }
 
 function conditionTest(
@@ -75,26 +78,31 @@ function conditionTest(
 	condition: CustomFilterCondition,
 ): (cell: Cell | undefined) => boolean {
 	const { operator, value: operand } = condition;
-	if (operand === ' ' && (operator === 'notEqual' || operator === 'equal')) {
-		const blank = (cell: Cell | undefined) =>
-			cell?.value === null || cell?.value === undefined || cell.value === '';
+	const blank = (cell: Cell | undefined) =>
+		cell?.value === null || cell?.value === undefined || cell.value === '';
+	if (operand === ' ' && (operator === 'notEqual' || operator === 'equal'))
 		return operator === 'notEqual' ? (cell) => !blank(cell) : blank;
-	}
-	const wild = operator === 'equal' || operator === 'notEqual' ? wildcardTest(operand) : undefined;
-	return (cell) => {
-		const empty = cell?.value === null || cell?.value === undefined || cell.value === '';
-		if (empty)
-			return operator === 'notEqual' ? operand !== '' : operator === 'equal' && operand === '';
-		if (wild) {
-			const hit = wild(displayText(workbook, cell));
+	const order = comparison(operand);
+	if (operator === 'equal' || operator === 'notEqual') {
+		const wild = !!wildcardTest(operand);
+		const lower = operand.toLowerCase();
+		const numeric = !Number.isNaN(Number(operand)) && operand.trim() !== '';
+		return (cell) => {
+			const value = cell?.value ?? null;
+			let hit = order(value) === 0;
+			if (!wild) {
+				if (blank(cell)) return operator === 'notEqual' ? operand !== '' : operand === '';
+				// A text that reads like the number equals it, but `<>` hides the numbers only (measured).
+				if (operator === 'equal' || !numeric || typeof value !== 'string')
+					hit ||= displayText(workbook, cell).toLowerCase() === lower;
+			}
 			return operator === 'equal' ? hit : !hit;
-		}
-		const cmp = compare(cell, displayText(workbook, cell), operand);
+		};
+	}
+	return (cell) => {
+		const cmp = order(cell?.value ?? null);
+		if (cmp === undefined) return false;
 		switch (operator) {
-			case 'equal':
-				return cmp === 0;
-			case 'notEqual':
-				return cmp !== 0;
 			case 'lessThan':
 				return cmp < 0;
 			case 'lessThanOrEqual':
@@ -229,13 +237,14 @@ export function compileAutoFilter(
 					return iconId === undefined ? !icon : icon?.set === iconSet && icon.index === iconId;
 				});
 		} else if (column.values || column.blank || column.dateGroups?.length) {
-			const values = new Set(column.values ?? []);
+			// Excel lists and matches the values whatever their case.
+			const values = new Set((column.values ?? []).map((value) => value.toLowerCase()));
 			const groups = column.dateGroups ?? [];
 			tests.push((row) => {
 				const cell = cellOf(row);
 				const text = displayText(workbook, cell);
 				if (text === '') return !!column.blank;
-				if (values.has(text)) return true;
+				if (values.has(text.toLowerCase())) return true;
 				const n = numeric(cell);
 				return n !== undefined && groups.some((g) => inDateGroup(g, n, workbook.date1904));
 			});

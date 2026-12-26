@@ -67,24 +67,16 @@ export function viewWithState(current: SheetView, patch: ViewStatePatch): SheetV
 export function shiftViewFreeze(view: SheetView, shift: AxisShift): void {
 	const { freeze } = view;
 	if (!freeze) return;
-	const key = shift.axis === 'row' ? 'rows' : 'cols';
+	const rows = shift.axis === 'row';
+	const key = rows ? 'rows' : 'cols';
 	const frozen = freeze[key];
 	const edges = freezeEdges(freeze);
-	const from = shift.axis === 'row' ? edges.top : edges.left;
-	if (shift.at >= from + frozen) return;
-	// Cells inserted or deleted before a pane that starts further down move the pane with its cells.
-	const removed = shift.count < 0 ? shift.at - shift.count : shift.at;
-	const before =
-		shift.at >= from ? 0 : shift.count > 0 ? shift.count : shift.at - Math.min(removed, from);
-	const inside =
-		shift.count > 0
-			? shift.at >= from
-				? shift.count
-				: 0
-			: Math.max(shift.at, from) - Math.max(from, Math.min(removed, from + frozen));
-	const next = { rows: freeze.rows, cols: freeze.cols, [key]: frozen + inside };
-	view.freeze = freezeFrom(next.rows, next.cols, {
-		row: edges.top + (shift.axis === 'row' ? before : 0),
-		col: edges.left + (shift.axis === 'row' ? 0 : before),
-	});
+	const end = rows ? edges.bottom : edges.right;
+	if (!frozen || shift.at >= end) return;
+	// The window keeps its first cell and the boundary its place among the cells, so the pane grows
+	// and shrinks with everything inserted or deleted before the boundary, also above the window. One
+	// row or column stays frozen (measured in Excel 16, `excel-view-behaviour.json`).
+	const change = shift.count > 0 ? shift.count : Math.max(shift.count, shift.at - end);
+	const next = { rows: freeze.rows, cols: freeze.cols, [key]: Math.max(1, frozen + change) };
+	view.freeze = freezeFrom(next.rows, next.cols, freeze.start);
 }

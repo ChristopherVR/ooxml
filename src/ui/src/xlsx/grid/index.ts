@@ -292,6 +292,10 @@ export function mountGrid(ctx: EditorContext, container: HTMLElement): () => voi
 				col: view.metrics.colLeft(col) > 0 ? col : 0,
 			};
 		},
+		lastVisible: () => ({
+			row: view.geometry.rowAtY(view.geometry.height - 1),
+			col: view.geometry.colAtX(view.geometry.width - 1),
+		}),
 		splitAt: (active) => view.splitAt(active),
 		mode: () => editor.bridge.state().mode,
 		closePopups: () => {

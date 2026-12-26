@@ -40,8 +40,8 @@ describe('compareCellValues', () => {
 	it('keeps blanks last in both directions', () => {
 		const values: CellValue[] = [null, 3, '', 1];
 		values.sort((a, b) => compareCellValues(a, b, true));
-		expect(values.slice(0, 2)).toEqual([3, 1]);
-		expect(values.slice(2).every((v) => v === null || v === '')).toBe(true);
+		// The empty text of a formula is a text, not a blank (measured in Excel 16).
+		expect(values).toEqual(['', 3, 1, null]);
 	});
 	it('compares text case-insensitively', () => {
 		expect(compareCellValues('apple', 'APPLE')).toBe(0);

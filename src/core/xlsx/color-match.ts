@@ -1,7 +1,7 @@
 // Whether a cell shows the colour a sort level or colour filter asks for. Excel saves that colour
 // as RGB (Data > Sort and Filter by Color write `<fgColor rgb>` in the level's format), resolved
-// by its own tint arithmetic; a cell filled with a tinted theme colour must still match it even
-// where `applyTint` lands a few steps off Excel (see `layout/tint.ts`: within 3 per channel).
+// from the tint; `applyTint` gives the same RGB. Files of ooxml-core up to 3.4 hold what an earlier
+// tint arithmetic gave, up to 3 per channel off, and must keep matching the cells they meant.
 import { parseArgbHex } from '../color/hex-rgb';
 import { resolveColor } from './layout/colors';
 import type { ConditionalFormatResult } from './layout/types';
@@ -12,7 +12,7 @@ import { styleAt } from './styles';
 export const SOLID = (fill: Fill | undefined) =>
 	fill?.type === 'pattern' && fill.pattern !== 'none' ? (fill.fgColor ?? fill.bgColor) : undefined;
 
-/** How far `applyTint` may land from Excel on one channel (measured, `layout/tint.ts`). */
+/** How far a colour an earlier release saved may be from the one a tint gives. */
 const TINT_TOLERANCE = 3;
 
 function near(a: string, b: string): boolean {

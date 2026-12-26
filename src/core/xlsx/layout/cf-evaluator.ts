@@ -58,8 +58,6 @@ export interface ConditionalFormatOptions {
 	statsCache?: ConditionalStatsCache;
 }
 
-const GRAPHIC_RULES = new Set(['colorScale', 'dataBar', 'iconSet']);
-
 interface Entry {
 	format: ConditionalFormat;
 	rule: ConditionalRule;
@@ -345,10 +343,10 @@ export function createConditionalFormatEvaluator(
 				value ??= getValue(sheet, row, col);
 				if (!apply(entry, value, row, col, result)) continue;
 				any = true;
-				// "Stop If True" on a matching rule holds back every lower-priority rule. Excel 16
-				// ignores it on colour scales, data bars and icon sets even when the file sets it, by
-				// its DisplayFormat. Its PDF does stop there (16.0.20625), which is not followed yet.
-				if (entry.rule.stopIfTrue && !GRAPHIC_RULES.has(entry.rule.type)) break;
+				// "Stop If True" on a matching rule holds back every lower-priority rule. A file can set
+				// it on colour scales, data bars and icon sets too: Excel 16 stops there on the screen
+				// and in its PDF (16.0.20625), though its DisplayFormat says the rules below apply.
+				if (entry.rule.stopIfTrue) break;
 			}
 			return any ? result : undefined;
 		},

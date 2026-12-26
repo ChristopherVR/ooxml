@@ -58,6 +58,8 @@ export interface GridController {
 	setZoom(percent: number): void;
 	/** The first cell shown at the top left of the window, frozen panes included. */
 	firstVisible?(): CellAddress;
+	/** The last cell shown at the bottom right of the window, also when only part of it shows. */
+	lastVisible?(): CellAddress;
 	/** The split View > Split makes with `active` selected, and the first cell of its scrolling pane. */
 	splitAt?(active: CellAddress): { split: SplitPane; topLeft: CellAddress } | undefined;
 	/**

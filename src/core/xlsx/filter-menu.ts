@@ -154,7 +154,9 @@ export function filterMenuModel(
 		const text = displayText(workbook, cell);
 		if (text === '') blanks = { checked: (blanks?.checked ?? false) || checked };
 		else {
-			const known = seen.get(text);
+			// One entry for texts that differ only in case, as the criteria match them.
+			const key = text.toLowerCase();
+			const known = seen.get(key);
 			if (known) known.checked ||= checked;
 			else {
 				let date: { year: number; month: number; day: number } | undefined;
@@ -165,7 +167,7 @@ export function filterMenuModel(
 					const d = serialToDate(Math.floor(cell.value), workbook.date1904);
 					date = { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() };
 				}
-				seen.set(text, {
+				seen.set(key, {
 					text,
 					checked,
 					...(typeof cell?.value === 'number' ? { number: cell.value } : {}),

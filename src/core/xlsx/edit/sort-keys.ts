@@ -41,7 +41,8 @@ function rank(value: CellValue): number {
 	return 4;
 }
 
-const isBlank = (value: CellValue): boolean => value === null || value === '';
+/** A formula's empty text is a text to a sort: it comes before every other one (measured). */
+const isBlank = (value: CellValue): boolean => value === null;
 
 export interface CompareOptions {
 	caseSensitive?: boolean;
@@ -85,7 +86,8 @@ function listRank(lookup: ListLookup, value: CellValue, caseSensitive: boolean):
  * Compares two cell values as Excel's sort does. Blanks always sort last, whatever the direction;
  * text compares as formulas do (`compareText`, measured against Data > Sort), case-insensitively
  * unless `caseSensitive` (lower case first), and values found
- * in a custom list come first, in list order.
+ * in a custom list come first, in list order. Descending is the reverse of all that but the blanks:
+ * the unlisted values first, then the list from its end (measured, `behaviour-excel.test.ts`).
  */
 export function compareCellValues(
 	a: CellValue,
@@ -119,9 +121,7 @@ function compareRanked(
 	if (blankA || blankB) return blankA === blankB ? 0 : blankA ? 1 : -1;
 	let result: number;
 	if (ia >= 0 || ib >= 0) {
-		// Listed values precede unlisted ones; the direction flips the list order only.
-		if (ia < 0 || ib < 0) return ia >= 0 ? -1 : 1;
-		result = ia - ib;
+		result = ia < 0 || ib < 0 ? (ia >= 0 ? -1 : 1) : ia - ib;
 	} else {
 		const ra = rank(a);
 		const rb = rank(b);

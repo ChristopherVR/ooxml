@@ -38,8 +38,10 @@ describe('Stop If True on every rule type', () => {
 	});
 
 	// Excel 16, files saved with each rule first and stopIfTrue="1", then "=TRUE" bold: above
-	// average holds back the bold rule on A9; a data bar, an icon set and a colour scale do not.
-	it('stops after an average rule but not after graphic rules', () => {
+	// average holds back the bold rule on A9. A data bar, an icon set (also one of icons of the
+	// user's own choice) and a colour scale do so too on the screen (a picture of the range, build
+	// 20625) and in the PDF, while DisplayFormat reports the bold; a text they do not apply to is bold.
+	it('stops after average rules and graphic rules', () => {
 		const later: ConditionalRule = {
 			type: 'expression',
 			formula: 'TRUE',
@@ -82,7 +84,18 @@ describe('Stop If True on every rule type', () => {
 				stopIfTrue: true,
 			},
 		];
-		for (const rule of graphic) expect(bold(rule), rule.type).toBe(true);
+		for (const rule of graphic) {
+			expect(bold(rule), rule.type).toBeUndefined();
+			const free = { ...rule };
+			delete free.stopIfTrue;
+			expect(bold(free), rule.type).toBe(true);
+			const text = sheetWith([rule, later]);
+			putCell(text.sheets[0]!, 8, 0, { value: 'text' });
+			expect(
+				createConditionalFormatEvaluator(text, 0, evaluate).at(8, 0)?.style?.font?.bold,
+				rule.type,
+			).toBe(true);
+		}
 	});
 });
 
@@ -128,7 +141,7 @@ describe('No Cell Icon precedence', () => {
 	// Excel 16.0.20625, a PDF of a hand-written file: custom x14 icons [3Flags 2, NoIcons, 5Boxes 4]
 	// at priority 1 above 3Signs at priority 2 leave the cell with 1 without an icon, with and
 	// without stopIfTrue. Without it the fill rule below still applies.
-	it('holds back the icon rules below, whatever stopIfTrue says, and no style rule', () => {
+	it('holds back the icon rules below, and the style rules with stopIfTrue only', () => {
 		const thresholds = [0, 1, 2].map((n) => ({ type: 'num' as const, value: String(n) }));
 		const wb = createWorkbook();
 		const sheet = wb.sheets[0]!;
@@ -158,13 +171,9 @@ describe('No Cell Icon precedence', () => {
 				undefined,
 				{ set: '5Boxes', index: 4 },
 			]);
-			// With stopIfTrue Excel's PDF and its DisplayFormat disagree on the fill (cf-evaluator.ts).
-			if (!stopIfTrue)
-				expect([0, 1, 2].map((r) => ev.at(r, 0)?.style?.fill)).toEqual([
-					RED.fill,
-					RED.fill,
-					RED.fill,
-				]);
+			// With stopIfTrue the fill rule is held back, also where the icon is none (measured).
+			const fill = stopIfTrue ? undefined : RED.fill;
+			expect([0, 1, 2].map((r) => ev.at(r, 0)?.style?.fill)).toEqual([fill, fill, fill]);
 		}
 	});
 });

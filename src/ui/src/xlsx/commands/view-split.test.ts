@@ -60,6 +60,30 @@ describe('View > Split', () => {
 		expect(ws.view.freeze).toEqual({ rows: 0, cols: 1, start: { row: 0, col: 3 } });
 	});
 
+	it('freezes half of the window when the active cell is its first cell or outside it', async () => {
+		// Excel 16 shows D50:AG96 and freezes 23 rows and 15 columns (excel-view-behaviour.json).
+		const ctx = createTestContext(createWorkbook(), {
+			grid: {
+				firstVisible: () => ({ row: 49, col: 3 }),
+				lastVisible: () => ({ row: 95, col: 32 }),
+			},
+		});
+		ctx.commands.registerAll(allCommands());
+		const ws = ctx.workbook()!.sheets[0]!;
+		const half = { rows: 23, cols: 15, start: { row: 49, col: 3 } };
+		for (const cell of ['D50', 'A1', 'F10', 'B55', 'F500', 'CA55']) {
+			ctx.select(cell);
+			await ctx.commands.run('view.freeze-panes');
+			expect(ws.view.freeze, cell).toEqual(half);
+			await ctx.commands.run('view.freeze-panes');
+			expect(ws.view.freeze, cell).toBeUndefined();
+		}
+		// In the first row or column of the window only the other axis freezes.
+		ctx.select('F50');
+		await ctx.commands.run('view.freeze-panes');
+		expect(ws.view.freeze).toEqual({ rows: 0, cols: 2, start: { row: 0, col: 3 } });
+	});
+
 	it('freezes hidden rows and columns with the first one that shows', async () => {
 		const ctx = setup();
 		const ws = ctx.workbook()!.sheets[0]!;

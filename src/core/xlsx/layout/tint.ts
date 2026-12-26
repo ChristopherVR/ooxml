@@ -3,12 +3,10 @@ import { parseArgbHex, rgbToUpperHex } from '../../color/hex-rgb';
 /**
  * Excel's colour tint (`<color theme="4" tint="0.39997"/>`). Excel converts the base colour to
  * HLS on the Windows integer scale (`HLSMAX` 240, as `ColorRGBToHLS` does), scales the luminance
- * (`L * (1 + tint)` to darken, `L * (1 - tint) + HLSMAX * tint` to lighten) and converts back
- * with the same integer arithmetic.
- *
- * Measured against 252 colours read back from Excel 16 through COM (see
- * `__fixtures__/excel-tints.txt`): 211 match exactly, the rest are within 3 per channel. The
- * standard palette tints of the theme colours (the "Lighter 40%" family) all match.
+ * (`L * (1 + tint)` to darken, `L * (1 - tint) + (HLSMAX - HLSMAX * (1 - tint))` to lighten, as
+ * ECMA-376 18.3.1.15 gives it, each product cut to an integer) and converts back with the same
+ * integer arithmetic. All colours read back from Excel 16 match: 252 of an older palette
+ * (`__fixtures__/excel-tints.txt`) and 240 of the current one (`excel-view-behaviour.json`).
  */
 
 const HLSMAX = 240;
@@ -88,6 +86,9 @@ export function applyTint(hex: string, tint: number | undefined): string {
 	if (!tint) return toHexColor(rgb);
 	const t = Math.max(-1, Math.min(1, tint));
 	const hls = rgbToHls240(...rgb);
-	const l = t < 0 ? Math.trunc(hls.l * (1 + t)) : Math.round(hls.l * (1 - t) + HLSMAX * t);
+	const l =
+		t < 0
+			? Math.trunc(hls.l * (1 + t))
+			: Math.trunc(hls.l * (1 - t)) + HLSMAX - Math.trunc(HLSMAX * (1 - t));
 	return toHexColor(hls240ToRgb({ ...hls, l: Math.max(0, Math.min(HLSMAX, l)) }));
 }

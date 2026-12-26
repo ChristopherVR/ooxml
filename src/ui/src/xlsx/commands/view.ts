@@ -71,6 +71,26 @@ function freezeFirst(ctx: EditorContext, axis: 'row' | 'col'): void {
 	freeze(ctx, axis === 'row' ? count : 0, axis === 'col' ? count : 0, first);
 }
 
+/**
+ * Freezes the visible rows above and columns left of `active`. The first cell of the window, and one
+ * scrolled out of it, freeze half of the rows and columns the window shows, as in Excel 16.
+ */
+function freezeAt(ctx: EditorContext, active: CellAddress): void {
+	const first = firstVisible(ctx);
+	const last = ctx.grid()?.lastVisible?.();
+	const outside =
+		active.row < first.row ||
+		active.col < first.col ||
+		(last && (active.row > last.row || active.col > last.col));
+	let rows = active.row - first.row;
+	let cols = active.col - first.col;
+	if (outside || (!rows && !cols)) {
+		rows = Math.max(1, Math.floor(((last?.row ?? first.row) - first.row + 1) / 2));
+		cols = Math.max(1, Math.floor(((last?.col ?? first.col) - first.col + 1) / 2));
+	}
+	freeze(ctx, rows, cols, first);
+}
+
 const split = (ctx: EditorContext): boolean => !!activeView(ctx)?.split;
 
 /** View > Split: splits the window above and left of the active cell, or removes the split. */
@@ -188,12 +208,7 @@ export function viewCommands(): Command[] {
 				const t = target(ctx);
 				if (!t) return;
 				if (frozen(ctx)) return freeze(ctx, 0, 0);
-				// The visible rows above and columns left of the active cell. A cell scrolled out of the
-				// window freezes everything before it.
-				const first = firstVisible(ctx);
-				const row = first.row <= t.active.row ? first.row : 0;
-				const col = first.col <= t.active.col ? first.col : 0;
-				freeze(ctx, t.active.row - row, t.active.col - col, { row, col });
+				freezeAt(ctx, t.active);
 			},
 		}),
 		viewing({

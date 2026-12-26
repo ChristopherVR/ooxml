@@ -3,7 +3,7 @@
 // These tests hold the lookup to the scan it replaces:
 //  - fixed cases for duplicate list items (the first wins), whitespace (the value is trimmed, the
 //    list item is not), blanks (last in both directions), values not in the list (after the listed
-//    ones, numbers included), case sensitivity, descending order and two levels with lists;
+//    ones, numbers included, and before them descending, as in Excel), case sensitivity, descending order and two levels with lists;
 //  - seeded random sorts equal a sort by a verbatim copy of the comparator it replaces;
 //  - 20,000 rows by a 1024-item list of 250-character items sort well inside 2 s, and so do
 //    20,000 unlisted texts that share their first 246 characters.
@@ -64,20 +64,18 @@ describe('custom-list sort: list positions', () => {
 		]);
 		// ' Tue' in the list matches no trimmed value, so 'Tue' is unlisted and follows 'Mon'.
 		expect(sortColumn(['Tue', 'Mon'], { customList: [' Tue', 'Mon'] })).toEqual(['Mon', 'Tue']);
-		// A list item '' matches a value of spaces only (not blank: a blank cell is null or '').
+		// A list item '' matches a value of spaces only (a blank cell is null).
 		expect(sortColumn(['b', '   '], { customList: ['', 'b'] })).toEqual(['   ', 'b']);
 		expect(sortColumn(['   ', 'b'], { customList: ['b'] })).toEqual(['b', '   ']);
 	});
 
 	it('keeps blank cells last in both directions', () => {
-		const values: CellValue[] = ['b', null, 'zz', 'a', '', 'b'];
+		const values: CellValue[] = ['b', null, 'zz', 'a', null, 'b'];
 		const list = ['b', 'a'];
 		const up = sortColumn(values, { customList: list });
-		expect(up.slice(0, 4)).toEqual(['b', 'b', 'a', 'zz']);
-		expect(up.slice(4).every((v) => v === null || v === '')).toBe(true);
+		expect(up).toEqual(['b', 'b', 'a', 'zz', null, null]);
 		const down = sortColumn(values, { customList: list, descending: true });
-		expect(down.slice(0, 4)).toEqual(['a', 'b', 'b', 'zz']);
-		expect(down.slice(4).every((v) => v === null || v === '')).toBe(true);
+		expect(down).toEqual(['zz', 'a', 'b', 'b', null, null]);
 	});
 
 	it('puts values not in the list after the listed ones, in their own order', () => {
@@ -94,17 +92,17 @@ describe('custom-list sort: list positions', () => {
 			true,
 			{ error: '#N/A' },
 		]);
-		// Descending reverses the list order and the unlisted order; listed still come first.
+		// Descending is the reverse of all of it: Excel 16 puts the unlisted values first.
 		expect(sortColumn(values, { customList: list, descending: true })).toEqual([
-			'2',
-			'y',
-			'z',
 			{ error: '#N/A' },
 			true,
 			'a',
 			3,
 			2,
 			1,
+			'2',
+			'y',
+			'z',
 		]);
 	});
 
@@ -173,7 +171,7 @@ function refRank(value: CellValue): number {
 	if (isCellError(value)) return 3;
 	return 4;
 }
-const refBlank = (value: CellValue): boolean => value === null || value === '';
+const refBlank = (value: CellValue): boolean => value === null;
 function refListIndex(list: readonly string[], value: CellValue, caseSensitive: boolean): number {
 	if (typeof value !== 'string') return -1;
 	const text = value.trim();
@@ -195,8 +193,7 @@ function refCompare(
 	const ia = list ? refListIndex(list, a, caseSensitive) : -1;
 	const ib = list ? refListIndex(list, b, caseSensitive) : -1;
 	if (ia >= 0 || ib >= 0) {
-		if (ia < 0 || ib < 0) return ia >= 0 ? -1 : 1;
-		result = ia - ib;
+		result = ia < 0 || ib < 0 ? (ia >= 0 ? -1 : 1) : ia - ib;
 	} else {
 		const ra = refRank(a);
 		const rb = refRank(b);

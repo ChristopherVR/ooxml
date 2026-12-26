@@ -54,9 +54,9 @@ describe('built-in table styles', () => {
 		expect(header.fill).toEqual({ background: '#4472C4' });
 		expect(header.font.bold).toBe(true);
 		expect(header.font.color.toUpperCase()).toBe('#FFFFFF');
-		// Accent 1 lightened by 80% (Excel shows D9E1F2; the shared tint rounds one step off).
+		// Accent 1 lightened by 80%, as Excel shows it.
 		const band = view(workbook, 1, 1).fill;
-		expect(band).toEqual({ background: expect.stringMatching(/^#D[9A]E[12]F[23]$/i) });
+		expect(band).toEqual({ background: '#D9E1F2' });
 		expect(view(workbook, 2, 1).fill).toBeUndefined();
 		expect(view(workbook, 3, 1).fill).toEqual(band);
 		expect(view(workbook, 1, 1).borders.top?.color.toUpperCase()).toBe('#8EA9DB');

@@ -50,6 +50,15 @@ describe('filter menu model', () => {
 		]);
 	});
 
+	it('lists texts that differ only in case once and filters them together, as Excel does', () => {
+		const { workbook, session, sheet } = setup();
+		session.setCellInput(0, 4, 0, 'B');
+		const model = filterMenuModel(workbook, sheet, sheet.autoFilter!, 0);
+		expect(model.values.map((v) => v.text)).toEqual(['a', 'b']);
+		session.setFilterCriteria(0, 0, checklistCriteria(model, new Set(['b']), false)!);
+		expect(hidden(sheet)).toEqual([2]);
+	});
+
 	it('reflects other columns and the own criteria in the checklist', () => {
 		const { workbook, session, sheet } = setup();
 		session.setFilterCriteria(0, 1, { top10: { top: true, percent: false, value: 2 } });

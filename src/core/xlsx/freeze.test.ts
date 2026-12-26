@@ -44,20 +44,23 @@ describe('panes frozen in a scrolled window', () => {
 		expect(wb.sheets[0]!.view.freeze).toEqual({ rows: 5, cols: 0, start: { row: 49, col: 0 } });
 	});
 
-	it('moves with its cells when rows are inserted or deleted', () => {
+	it('grows and shrinks at its boundary when rows are inserted or deleted, as in Excel', () => {
 		const wb = createWorkbook();
 		const session = createEditSession(wb);
 		session.setFreeze(0, freeze);
 		expect(wb.sheets[0]!.view.freeze).toEqual(freeze);
 		session.insertRows(0, 10, 2);
-		expect(wb.sheets[0]!.view.freeze).toEqual({ rows: 5, cols: 2, start: { row: 51, col: 3 } });
+		// Excel keeps the window's first cell (D50) and moves the boundary with its cells.
+		expect(wb.sheets[0]!.view.freeze).toEqual({ rows: 7, cols: 2, start: { row: 49, col: 3 } });
 		session.insertRows(0, 53, 1);
-		expect(wb.sheets[0]!.view.freeze).toEqual({ rows: 6, cols: 2, start: { row: 51, col: 3 } });
-		// Rows 50 to 53 go: two above the pane (index 49 and 50) and two in it.
-		session.deleteRows(0, 49, 4);
+		expect(wb.sheets[0]!.view.freeze).toEqual({ rows: 8, cols: 2, start: { row: 49, col: 3 } });
+		session.deleteRows(0, 47, 4);
 		expect(wb.sheets[0]!.view.freeze).toEqual({ rows: 4, cols: 2, start: { row: 49, col: 3 } });
 		session.insertRows(0, 60, 1);
 		expect(wb.sheets[0]!.view.freeze).toEqual({ rows: 4, cols: 2, start: { row: 49, col: 3 } });
+		// One row stays frozen when every frozen one goes.
+		session.deleteRows(0, 39, 21);
+		expect(wb.sheets[0]!.view.freeze).toEqual({ rows: 1, cols: 2, start: { row: 49, col: 3 } });
 	});
 
 	it('paints and hits the frozen cells at the top left of the window', () => {

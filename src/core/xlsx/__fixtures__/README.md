@@ -76,3 +76,11 @@ calculated items beside filters, more axis fields and calculated fields, a calcu
 number-grouped field, error and empty texts, formats, conditional formats, a date report filter and
 timelines. `native-pivot-options-evidence.json` holds the cells Excel computed.
 `xlsx/pivot/options.test.ts` and `scripts/xlsx-acceptance-pivot-options.ts` use them.
+
+## excel-view-behaviour.xlsx, excel-view-behaviour.json
+
+Recorded from Excel 16.0 build 20625 (generator: `scripts/office/xlsx/record-xlsx-view-behaviour.ps1`):
+one sheet per value, custom-list and left-to-right sort and per filter criterion over a column of
+mixed values, with the row orders and visible rows in the JSON, which also holds the panes Freeze
+Panes makes in a scrolled window, how inserts and deletes move them, and the RGB of 240 tinted theme
+colours. `xlsx/edit/behaviour-excel.test.ts` uses them.
