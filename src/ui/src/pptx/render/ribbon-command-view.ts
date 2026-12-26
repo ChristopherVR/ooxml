@@ -1,5 +1,12 @@
 import type { RibbonControlId, RibbonGroupId } from './customization';
 
+/** The rows of a split button's menu. Each one is sent as a `command-request` with its own id. */
+export interface RibbonCommandMenu {
+	/** Accessible name of the arrow and of its menu. */
+	label: string;
+	items: readonly { id: string; label: string; disabled?: boolean; title?: string }[];
+}
+
 /** A host supplies translated labels and controlled state; shared owns markup. */
 export interface RibbonCommandView {
 	id: RibbonControlId;
@@ -15,6 +22,8 @@ export interface RibbonCommandView {
 	/** Opens a menu or panel: draws PowerPoint's drop-down chevron after the label. */
 	caret?: boolean;
 	badge?: number;
+	/** The drop-down half of a split button; the command itself still runs on a press. */
+	menu?: RibbonCommandMenu;
 	/** Commands with the same column share a vertical stack. */
 	column?: number;
 }

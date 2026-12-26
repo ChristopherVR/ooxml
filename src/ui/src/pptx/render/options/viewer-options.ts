@@ -20,6 +20,8 @@ export type QuickAccessPosition = 'above' | 'below';
 export type FeedbackSoundScheme = 'modern' | 'classic';
 export type OptionsPrintWhat = 'slides' | 'handouts' | 'notes' | 'outline';
 export type OptionsPrintColorMode = 'color' | 'grayscale' | 'blackAndWhite';
+/** When a comment counts as read: its slide was viewed, it was selected, or only on Mark All as Read. */
+export type CommentReadTrigger = 'slide' | 'comment' | 'manual';
 
 export interface ViewerGeneralOptions {
 	displayOptimization: DisplayOptimization;
@@ -142,6 +144,11 @@ export interface ViewerAdvancedOptions {
 	pdfIncludeHiddenSlides: boolean;
 	/** File > Save as PDF: one picture per slide (the earlier export) instead of vector pages. */
 	pdfSlidesAsPictures: boolean;
+	/** Mark unread comments in the comments pane, on the slide and in the thumbnails. */
+	showUnreadComments: boolean;
+	commentReadTrigger: CommentReadTrigger;
+	/** Keep which comments were read on this device; off keeps it until the viewer closes. */
+	rememberReadComments: boolean;
 }
 
 export interface ViewerRibbonOptions {
@@ -256,6 +263,9 @@ export const DEFAULT_VIEWER_OPTIONS: ViewerOptions = {
 		printFrameSlides: false,
 		pdfIncludeHiddenSlides: false,
 		pdfSlidesAsPictures: false,
+		showUnreadComments: true,
+		commentReadTrigger: 'slide',
+		rememberReadComments: true,
 	},
 	ribbon: { hiddenTabIds: [], tabLayout: '' },
 	quickAccess: {

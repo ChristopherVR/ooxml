@@ -171,6 +171,16 @@ export const translations = {
 	'pptx.options.advanced.printHiddenSlides': 'Imprimer les diapositives masquées',
 	'pptx.options.advanced.printScaleToFit': "Mettre à l'échelle de la feuille",
 	'pptx.options.advanced.printFrameSlides': 'Encadrer les diapositives',
+	'pptx.options.advanced.comments': 'Commentaires',
+	'pptx.options.advanced.showUnreadComments': 'Signaler les commentaires non lus',
+	'pptx.options.advanced.commentReadTrigger': 'Marquer un commentaire comme lu',
+	'pptx.options.commentReadTrigger.slide': 'Quand j’affiche sa diapositive',
+	'pptx.options.commentReadTrigger.comment': 'Quand je le sélectionne',
+	'pptx.options.commentReadTrigger.manual': 'Uniquement avec Marquer tout comme lu',
+	'pptx.options.advanced.rememberReadComments':
+		'Mémoriser sur cet appareil les commentaires que j’ai lus',
+	'pptx.options.advanced.rememberReadCommentsInfo':
+		'Conserve un code calculé à partir de l’auteur et de l’heure de chaque commentaire, ainsi que le jour où il a été vu pour la dernière fois. Aucun nom, texte ou nom de fichier n’est conservé. Désactiver cette option supprime les données conservées.',
 	'pptx.options.advanced.pdf': 'Enregistrer au format PDF',
 	'pptx.options.advanced.pdfIncludeHiddenSlides': 'Inclure les diapositives masquées',
 	'pptx.options.advanced.pdfSlidesAsPictures': 'Enregistrer les diapositives comme images',

@@ -99,4 +99,15 @@ export const translations = {
 	'pptx.review.noProofingService': 'ホスト アプリでこの校正サービスが構成されていません。',
 	'pptx.review.markAllReadHint':
 		'このビューアーのコメントには既読状態がないため、既読にするものはありません',
+	'pptx.review.markAllReadTitle': 'このプレゼンテーションのすべてのコメントを既読にします',
+	'pptx.review.allCommentsReadHint': '未読のコメントはありません',
+	'pptx.review.deleteInkMenu': 'インクの削除',
+	'pptx.review.deleteInkSlide': 'このスライドのすべてのインクを削除',
+	'pptx.review.deleteInkAll': 'このプレゼンテーションのすべてのインクを削除',
+	'pptx.review.noInkHint': '削除するインクがありません',
+	'pptx.comments.new': '新規',
+	'pptx.comments.unread': '未読のコメント',
+	'pptx.comments.slideUnread': 'スライドに未読のコメントがあります',
+	'pptx.comments.allMarkedRead': 'すべてのコメントを既読にしました',
+	'pptx.comments.newArrived': '新しいコメントが追加されました',
 } as const;

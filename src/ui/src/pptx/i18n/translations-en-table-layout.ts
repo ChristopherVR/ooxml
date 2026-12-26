@@ -99,4 +99,15 @@ export const tableLayoutTranslationsEn: Record<string, string> = {
 	'pptx.review.noProofingService': 'Your host did not configure this proofing service.',
 	'pptx.review.markAllReadHint':
 		'Comments in this viewer keep no read state, so there is nothing to mark',
+	'pptx.review.markAllReadTitle': 'Mark every comment in this presentation as read',
+	'pptx.review.allCommentsReadHint': 'There are no unread comments',
+	'pptx.review.deleteInkMenu': 'Delete ink',
+	'pptx.review.deleteInkSlide': 'Delete All Ink on This Slide',
+	'pptx.review.deleteInkAll': 'Delete All Ink in This Presentation',
+	'pptx.review.noInkHint': 'There is no ink to delete',
+	'pptx.comments.new': 'New',
+	'pptx.comments.unread': 'Unread comment',
+	'pptx.comments.slideUnread': 'Slide has unread comments',
+	'pptx.comments.allMarkedRead': 'All comments are marked as read',
+	'pptx.comments.newArrived': 'New comments were added',
 };

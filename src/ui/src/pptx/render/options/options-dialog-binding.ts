@@ -80,6 +80,11 @@ export interface PptxOptionsDialogInput {
 	 * model; without a context the built-in body stays.
 	 */
 	regionContext?: ViewerRegionContext | null;
+	/**
+	 * The binding runs the comment read-state controller, so the Comments section of Advanced has
+	 * an effect. Omitted, or with read state off in the customization, that section is left out.
+	 */
+	commentReadState?: boolean;
 }
 
 export interface PptxOptionsDialogBinding {
@@ -94,6 +99,19 @@ function lockedOptionKeys(tabs: readonly ViewerOptionsTabDefinition[]): Readonly
 			for (const control of section.controls)
 				if (control.readOnly) keys.add(optionValueKey(control.group, control.key));
 	return keys;
+}
+
+/** `tabs` without the sections that need something this binding does not supply. */
+function suppliedTabs(
+	tabs: readonly ViewerOptionsTabDefinition[],
+	commentReadState: boolean,
+): readonly ViewerOptionsTabDefinition[] {
+	if (commentReadState) return tabs;
+	return tabs.map((tab) =>
+		tab.sections.some((section) => section.needs)
+			? { ...tab, sections: tab.sections.filter((section) => !section.needs) }
+			: tab,
+	);
 }
 
 const DEFAULT_VALUES = flattenViewerOptions(DEFAULT_VIEWER_OPTIONS);
@@ -117,6 +135,7 @@ export function bindPptxOptionsDialog(
 		languageKey?: string;
 		ai: boolean;
 		macrosDisabled: boolean | undefined;
+		readState: boolean;
 	} | null = null;
 	let opened = false;
 	let lockedKeys: ReadonlySet<string> = new Set();
@@ -201,6 +220,8 @@ export function bindPptxOptionsDialog(
 			syncRegion(input);
 			const tabs = customizeOptionsTabs(VIEWER_OPTIONS_TABS, input.customization);
 			const ai = input.aiEnabled && isOptionsPageVisible(input.customization, AI_OPTIONS_CATEGORY);
+			const readState =
+				input.commentReadState === true && input.customization.commentReadState.enabled;
 			const macroHost = editor?.closest('[data-office-vba]');
 			const macrosDisabled = macroHost?.hasAttribute('disable-macros');
 			if (
@@ -209,18 +230,20 @@ export function bindPptxOptionsDialog(
 				last.t !== input.t ||
 				last.languageKey !== input.languageKey ||
 				last.ai !== ai ||
-				last.macrosDisabled !== macrosDisabled
+				last.macrosDisabled !== macrosDisabled ||
+				last.readState !== readState
 			) {
 				last = {
 					tabs,
 					t: input.t,
 					ai,
 					macrosDisabled,
+					readState,
 					...(input.languageKey ? { languageKey: input.languageKey } : {}),
 				};
 				dialog.heading = input.t('pptx.options.title');
 				dialog.labels = pptxOptionsLabels(input.t);
-				const categories = buildPptxOptionCategories(tabs, input.t, ai);
+				const categories = buildPptxOptionCategories(suppliedTabs(tabs, readState), input.t, ai);
 				const locale = input.t('pptx.addIns.manifestLocale');
 				const addIns = categories.find(({ id }) => id === 'addIns');
 				const trust = categories.find(({ id }) => id === 'trust');

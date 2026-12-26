@@ -284,6 +284,11 @@ export interface ViewerCustomization {
 	proofing?: import('ooxml-core/embedding').ProofingProviders;
 	/** What the host allows of the macros and controls a presentation carries. */
 	activeContent?: import('ooxml-core/embedding').ActiveContentCustomization;
+	/** How comments work for the person at the screen. */
+	comments?: {
+		/** Unread comments and Review > Mark All as Read: off, or kept by the host. */
+		readState?: import('ooxml-core/embedding').CommentReadStateOptions;
+	};
 	/** Headless hooks into a dialog: its starting draft, its validation and what it applies. */
 	dialogHooks?: ViewerDialogHookMap;
 	/** Host UI that replaces built-in regions (settings, inspector, panels, pages). */

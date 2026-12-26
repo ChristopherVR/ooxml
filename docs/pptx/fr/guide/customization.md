@@ -1468,6 +1468,7 @@ Reproduire la mise en forme utilise `home.clipboard.formatPainter`. Format Smart
 | `advanced.imageQuality`          | Taille et qualité de l'image                             |
 | `advanced.chart`                 | Graphique                                                |
 | `advanced.display`               | Affichage                                                |
+| `advanced.comments`              | Commentaires                                             |
 | `advanced.slideShow`             | Diaporama                                                |
 | `advanced.print`                 | Imprimer                                                 |
 | `advanced.pdf`                   | Enregistrer au format PDF                                |
@@ -1544,6 +1545,9 @@ Reproduire la mise en forme utilise `home.clipboard.formatPainter`. Format Smart
 | `advanced.printFrameSlides`                  | boolean | `false`                    | Encadrer les diapositives                                                            |
 | `advanced.pdfIncludeHiddenSlides`            | boolean | `false`                    | Inclure les diapositives masquées                                                    |
 | `advanced.pdfSlidesAsPictures`               | boolean | `false`                    | Enregistrer les diapositives sous forme d'images                                     |
+| `advanced.showUnreadComments`                | boolean | `true`                     | Signaler les commentaires non lus                                                    |
+| `advanced.commentReadTrigger`                | string  | `'slide'`                  | Marquer un commentaire comme lu                                                      |
+| `advanced.rememberReadComments`              | boolean | `true`                     | Mémoriser sur cet appareil les commentaires que j’ai lus                             |
 | `quickAccess.visible`                        | boolean | `true`                     | Afficher la barre d'outils Accès rapide                                              |
 | `quickAccess.position`                       | string  | `'above'`                  | Position de la barre d'outils                                                        |
 | `quickAccess.showCommandLabels`              | boolean | `false`                    | Toujours afficher les libellés des commandes                                         |

@@ -105,4 +105,15 @@ export const translations: Record<string, string> = {
 		'L’application hôte n’a pas configuré ce service de vérification.',
 	'pptx.review.markAllReadHint':
 		'Les commentaires de cette visionneuse n’ont pas d’état de lecture : rien à marquer',
+	'pptx.review.markAllReadTitle': 'Marquer comme lus tous les commentaires de cette présentation',
+	'pptx.review.allCommentsReadHint': 'Il n’y a aucun commentaire non lu',
+	'pptx.review.deleteInkMenu': 'Supprimer les entrées manuscrites',
+	'pptx.review.deleteInkSlide': 'Supprimer toutes les entrées manuscrites de cette diapositive',
+	'pptx.review.deleteInkAll': 'Supprimer toutes les entrées manuscrites de cette présentation',
+	'pptx.review.noInkHint': 'Il n’y a aucune entrée manuscrite à supprimer',
+	'pptx.comments.new': 'Nouveau',
+	'pptx.comments.unread': 'Commentaire non lu',
+	'pptx.comments.slideUnread': 'La diapositive contient des commentaires non lus',
+	'pptx.comments.allMarkedRead': 'Tous les commentaires sont marqués comme lus',
+	'pptx.comments.newArrived': 'De nouveaux commentaires ont été ajoutés',
 };

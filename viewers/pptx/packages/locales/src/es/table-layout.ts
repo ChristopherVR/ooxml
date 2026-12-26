@@ -102,4 +102,15 @@ export const translations: Record<string, string> = {
 		'La aplicación anfitriona no ha configurado este servicio de corrección.',
 	'pptx.review.markAllReadHint':
 		'Los comentarios de este visor no guardan estado de lectura, así que no hay nada que marcar',
+	'pptx.review.markAllReadTitle': 'Marcar como leídos todos los comentarios de esta presentación',
+	'pptx.review.allCommentsReadHint': 'No hay comentarios sin leer',
+	'pptx.review.deleteInkMenu': 'Eliminar entradas de lápiz',
+	'pptx.review.deleteInkSlide': 'Eliminar todas las entradas de lápiz de esta diapositiva',
+	'pptx.review.deleteInkAll': 'Eliminar todas las entradas de lápiz de esta presentación',
+	'pptx.review.noInkHint': 'No hay entradas de lápiz que eliminar',
+	'pptx.comments.new': 'Nuevo',
+	'pptx.comments.unread': 'Comentario sin leer',
+	'pptx.comments.slideUnread': 'La diapositiva tiene comentarios sin leer',
+	'pptx.comments.allMarkedRead': 'Todos los comentarios están marcados como leídos',
+	'pptx.comments.newArrived': 'Se agregaron comentarios nuevos',
 };

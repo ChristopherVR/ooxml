@@ -54,4 +54,49 @@ describe('review command contract', () => {
 		expect(command('review.language.translate', proofing).disabled).toBeFalsy();
 		expect(command('review.proofing.spelling', proofing).pressed).toBeUndefined();
 	});
+
+	const find = (id: string, state: Partial<Parameters<typeof buildReviewRibbon>[1]>) =>
+		buildReviewRibbon((key) => key, { editable: true, spellCheck: false, ...state })
+			.flatMap((group) => group.commands)
+			.find((entry) => entry.id === id)!;
+
+	it('keeps Mark All as Read disabled, with its reason, until a binding tracks read state', () => {
+		expect(find('review.compare.markAllRead', {})).toMatchObject({
+			disabled: true,
+			title: 'Comments in this viewer keep no read state, so there is nothing to mark',
+		});
+	});
+
+	it('enables Mark All as Read while something is unread, also in a read-only deck', () => {
+		const markAll = (unread: number, showBadge = true) =>
+			find('review.compare.markAllRead', {
+				editable: false,
+				commentReadState: { unread, showBadge },
+			});
+		expect(markAll(0)).toMatchObject({ disabled: true, title: 'There are no unread comments' });
+		expect(markAll(0).badge).toBeUndefined();
+		// The badge is hidden from assistive technology, so the count is in the description too.
+		expect(markAll(3)).toMatchObject({
+			badge: 3,
+			title: 'Mark every comment in this presentation as read (3)',
+		});
+		expect(markAll(3).disabled).toBeFalsy();
+		expect(markAll(3, false).badge).toBeUndefined();
+	});
+
+	it('gives Hide Ink a delete menu only when a binding runs it', () => {
+		expect(find('review.ink.hideInk', {}).menu).toBeUndefined();
+		const rows = (editable: boolean, onSlide: boolean, inDeck: boolean) =>
+			find('review.ink.hideInk', { editable, ink: { onSlide, inDeck } }).menu!.items;
+		expect(rows(true, false, true)).toEqual([
+			{
+				id: 'review.ink.deleteSlide',
+				label: 'Delete All Ink on This Slide',
+				disabled: true,
+				title: 'There is no ink to delete',
+			},
+			{ id: 'review.ink.deleteAll', label: 'Delete All Ink in This Presentation' },
+		]);
+		expect(rows(false, true, true).every((row) => row.disabled)).toBe(true);
+	});
 });

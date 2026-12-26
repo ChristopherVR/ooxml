@@ -20,6 +20,8 @@
  *
  * @module render/customization/customization-resolve
  */
+import { resolveCommentReadState } from 'ooxml-core/embedding';
+
 import type { BackstagePage } from '../backstage';
 import type { BackstageCardId } from '../backstage-cards';
 import type { CanvasContextMenuCommandId } from '../canvas-context-menu-commands';
@@ -111,6 +113,8 @@ export interface ResolvedCustomization {
 	proofing: import('ooxml-core/embedding').ProofingProviders;
 	/** The host's `activeContent` as given; empty without any. */
 	activeContent: import('ooxml-core/embedding').ActiveContentCustomization;
+	/** Whether, and where, the comments a person has read are remembered. */
+	commentReadState: import('ooxml-core/embedding').ResolvedCommentReadState;
 }
 
 function addAll<T>(target: Set<T>, values: readonly T[] | undefined): void {
@@ -230,6 +234,7 @@ export function resolveCustomization(
 		hostBackstagePages: c.backstage?.extraPages ?? [],
 		proofing: c.proofing ?? {},
 		activeContent: c.activeContent ?? {},
+		commentReadState: resolveCommentReadState(c.comments?.readState, !features.has('comments')),
 	};
 }
 

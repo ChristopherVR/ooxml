@@ -1264,6 +1264,7 @@ El menú Organizar de Inicio pasó a Dibujo. Los ajustes existentes `hiddenGroup
 | `advanced.imageQuality`          | Tamaño y calidad de imagen                            |
 | `advanced.chart`                 | Gráfico                                               |
 | `advanced.display`               | Pantalla                                              |
+| `advanced.comments`              | Comentarios                                           |
 | `advanced.slideShow`             | Presentación con diapositivas                         |
 | `advanced.print`                 | Imprimir                                              |
 | `advanced.pdf`                   | Guardar como PDF                                      |
@@ -1340,6 +1341,9 @@ El menú Organizar de Inicio pasó a Dibujo. Los ajustes existentes `hiddenGroup
 | `advanced.printFrameSlides`                  | boolean | `false`                        | Enmarcar diapositivas                                                   |
 | `advanced.pdfIncludeHiddenSlides`            | boolean | `false`                        | Incluir diapositivas ocultas                                            |
 | `advanced.pdfSlidesAsPictures`               | boolean | `false`                        | Guardar diapositivas como imágenes                                      |
+| `advanced.showUnreadComments`                | boolean | `true`                         | Mostrar qué comentarios están sin leer                                  |
+| `advanced.commentReadTrigger`                | string  | `'slide'`                      | Marcar un comentario como leído                                         |
+| `advanced.rememberReadComments`              | boolean | `true`                         | Recordar en este dispositivo qué comentarios he leído                   |
 | `quickAccess.visible`                        | boolean | `true`                         | Mostrar la barra de herramientas de acceso rápido                       |
 | `quickAccess.position`                       | string  | `'above'`                      | Posición de la barra de herramientas                                    |
 | `quickAccess.showCommandLabels`              | boolean | `false`                        | Mostrar siempre las etiquetas de los comandos                           |

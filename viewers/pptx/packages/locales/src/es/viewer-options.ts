@@ -166,6 +166,16 @@ export const translations = {
 	'pptx.options.advanced.printHiddenSlides': 'Imprimir diapositivas ocultas',
 	'pptx.options.advanced.printScaleToFit': 'Ajustar al tamaño del papel',
 	'pptx.options.advanced.printFrameSlides': 'Enmarcar diapositivas',
+	'pptx.options.advanced.comments': 'Comentarios',
+	'pptx.options.advanced.showUnreadComments': 'Mostrar qué comentarios están sin leer',
+	'pptx.options.advanced.commentReadTrigger': 'Marcar un comentario como leído',
+	'pptx.options.commentReadTrigger.slide': 'Cuando veo su diapositiva',
+	'pptx.options.commentReadTrigger.comment': 'Cuando lo selecciono',
+	'pptx.options.commentReadTrigger.manual': 'Solo con Marcar todo como leído',
+	'pptx.options.advanced.rememberReadComments':
+		'Recordar en este dispositivo qué comentarios he leído',
+	'pptx.options.advanced.rememberReadCommentsInfo':
+		'Guarda un código creado con el autor y la hora de cada comentario, y el día en que se vio por última vez. No se guardan nombres, textos ni nombres de archivo. Al desactivar esta opción se elimina lo guardado.',
 	'pptx.options.advanced.pdf': 'Guardar como PDF',
 	'pptx.options.advanced.pdfIncludeHiddenSlides': 'Incluir diapositivas ocultas',
 	'pptx.options.advanced.pdfSlidesAsPictures': 'Guardar las diapositivas como imágenes',

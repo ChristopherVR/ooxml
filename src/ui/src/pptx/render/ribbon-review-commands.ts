@@ -1,6 +1,9 @@
 import type { ProofingProviders } from 'ooxml-core/embedding';
 import type { RibbonCommandView, RibbonGroupView } from './ribbon-command-view';
 
+/** The commands of Hide Ink's menu, sent as `command-request` ids. */
+export type InkDeleteCommandId = 'review.ink.deleteSlide' | 'review.ink.deleteAll';
+
 export interface ReviewRibbonState {
 	editable: boolean;
 	spellCheck: boolean;
@@ -22,6 +25,16 @@ export interface ReviewRibbonState {
 	canNavigateComments?: boolean;
 	/** A comment is current (reached with Previous / Next, or picked in the panel). */
 	hasActiveComment?: boolean;
+	/**
+	 * Unread comments in the whole presentation (`CommentReadController.ribbonState()`). Omitted by
+	 * a binding without read state, which leaves Mark All as Read disabled with that reason.
+	 */
+	commentReadState?: { unread: number; showBadge: boolean };
+	/**
+	 * Whether there is ink that can be deleted (`inkToDelete`). Omitted by a binding that does not
+	 * run the delete commands, which leaves Hide Ink without its menu.
+	 */
+	ink?: { onSlide: boolean; inDeck: boolean };
 }
 
 type Translate = (key: string) => string;
@@ -55,6 +68,60 @@ export function buildReviewRibbon(t: Translate, state: ReviewRibbonState): Ribbo
 						'Your host did not configure this proofing service.',
 					),
 				};
+	const readState = state.commentReadState;
+	const markAllRead: Partial<RibbonCommandView> = !readState
+		? {
+				disabled: true,
+				title: label(
+					'pptx.review.markAllReadHint',
+					'Comments in this viewer keep no read state, so there is nothing to mark',
+				),
+			}
+		: readState.unread === 0
+			? {
+					disabled: true,
+					title: label('pptx.review.allCommentsReadHint', 'There are no unread comments'),
+				}
+			: {
+					title: `${label(
+						'pptx.review.markAllReadTitle',
+						'Mark every comment in this presentation as read',
+					)} (${readState.unread})`,
+					...(readState.showBadge ? { badge: readState.unread } : {}),
+				};
+	const inkRow = (id: InkDeleteCommandId, key: string, fallback: string, present: boolean) => ({
+		id,
+		label: label(key, fallback),
+		...(state.editable && present
+			? {}
+			: {
+					disabled: true,
+					...(present
+						? {}
+						: { title: label('pptx.review.noInkHint', 'There is no ink to delete') }),
+				}),
+	});
+	const inkMenu: Partial<RibbonCommandView> = state.ink
+		? {
+				menu: {
+					label: label('pptx.review.deleteInkMenu', 'Delete ink'),
+					items: [
+						inkRow(
+							'review.ink.deleteSlide',
+							'pptx.review.deleteInkSlide',
+							'Delete All Ink on This Slide',
+							state.ink.onSlide,
+						),
+						inkRow(
+							'review.ink.deleteAll',
+							'pptx.review.deleteInkAll',
+							'Delete All Ink in This Presentation',
+							state.ink.inDeck,
+						),
+					],
+				},
+			}
+		: {};
 	return [
 		group('review.proofing', 'pptx.review.proofing', 'Proofing', [
 			command('review.proofing.spelling', 'pptx.review.spelling', 'Spelling', 'spelling', {
@@ -91,13 +158,13 @@ export function buildReviewRibbon(t: Translate, state: ReviewRibbonState): Ribbo
 			}),
 		]),
 		group('review.compare', 'pptx.review.changes', 'Changes', [
-			command('review.compare.markAllRead', 'pptx.review.markAllRead', 'Mark All as Read', 'copy', {
-				disabled: true,
-				title: label(
-					'pptx.review.markAllReadHint',
-					'Comments in this viewer keep no read state, so there is nothing to mark',
-				),
-			}),
+			command(
+				'review.compare.markAllRead',
+				'pptx.review.markAllRead',
+				'Mark All as Read',
+				'copy',
+				markAllRead,
+			),
 			command('review.compare.compare', 'pptx.ribbon.compare', 'Compare', 'compare', {
 				disabled: !state.editable || !state.canCompare,
 				hidden: !state.canCompare,
@@ -180,7 +247,7 @@ export function buildReviewRibbon(t: Translate, state: ReviewRibbonState): Ribbo
 		]),
 		group('review.ink', 'pptx.review.ink', 'Ink', [
 			// The section element runs this one and keeps its pressed state (`ink-visibility.ts`).
-			command('review.ink.hideInk', 'pptx.review.hideInk', 'Hide Ink', 'eyeOff'),
+			command('review.ink.hideInk', 'pptx.review.hideInk', 'Hide Ink', 'eyeOff', inkMenu),
 		]),
 	];
 }

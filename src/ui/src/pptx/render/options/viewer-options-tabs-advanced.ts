@@ -98,6 +98,23 @@ export const ADVANCED_TAB: ViewerOptionsTabDefinition = {
 			],
 		},
 		{
+			id: 'comments',
+			titleKey: 'pptx.options.advanced.comments',
+			needs: 'commentReadState',
+			controls: [
+				toggle('advanced', 'showUnreadComments', 'pptx.options.advanced.showUnreadComments'),
+				select(
+					'advanced',
+					'commentReadTrigger',
+					'pptx.options.advanced.commentReadTrigger',
+					choices('pptx.options.commentReadTrigger', ['slide', 'comment', 'manual']),
+				),
+				toggle('advanced', 'rememberReadComments', 'pptx.options.advanced.rememberReadComments', {
+					infoKey: 'pptx.options.advanced.rememberReadCommentsInfo',
+				}),
+			],
+		},
+		{
 			id: 'slideShow',
 			titleKey: 'pptx.options.advanced.slideShow',
 			controls: [

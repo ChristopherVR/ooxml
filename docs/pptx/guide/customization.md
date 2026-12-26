@@ -1608,6 +1608,7 @@ Format Painter uses `home.clipboard.formatPainter`. SmartArt Format retains
 | `advanced.imageQuality`          | Image Size and Quality                  |
 | `advanced.chart`                 | Chart                                   |
 | `advanced.display`               | Display                                 |
+| `advanced.comments`              | Comments                                |
 | `advanced.slideShow`             | Slide Show                              |
 | `advanced.print`                 | Print                                   |
 | `advanced.pdf`                   | Save as PDF                             |
@@ -1684,6 +1685,9 @@ Format Painter uses `home.clipboard.formatPainter`. SmartArt Format retains
 | `advanced.printFrameSlides`                  | boolean | `false`          | Frame slides                                                     |
 | `advanced.pdfIncludeHiddenSlides`            | boolean | `false`          | Include hidden slides                                            |
 | `advanced.pdfSlidesAsPictures`               | boolean | `false`          | Save slides as pictures                                          |
+| `advanced.showUnreadComments`                | boolean | `true`           | Show which comments are unread                                   |
+| `advanced.commentReadTrigger`                | string  | `'slide'`        | Mark a comment as read                                           |
+| `advanced.rememberReadComments`              | boolean | `true`           | Remember on this device which comments I have read               |
 | `ribbon.tabLayout`                           | string  | `''`             | (not shown in the dialog)                                        |
 | `quickAccess.visible`                        | boolean | `true`           | Show Quick Access Toolbar                                        |
 | `quickAccess.position`                       | string  | `'above'`        | Toolbar Position                                                 |

@@ -1502,6 +1502,7 @@ Arrange-Steuerelement-IDs.
 | `advanced.imageQuality`          | Bildgröße und -qualität                          |
 | `advanced.chart`                 | Diagramm                                         |
 | `advanced.display`               | Anzeige                                          |
+| `advanced.comments`              | Kommentare                                       |
 | `advanced.slideShow`             | Bildschirmpräsentation                           |
 | `advanced.print`                 | Drucken                                          |
 | `advanced.pdf`                   | Als PDF speichern                                |
@@ -1578,6 +1579,9 @@ Arrange-Steuerelement-IDs.
 | `advanced.printFrameSlides`                  | boolean | `false`              | Folien einrahmen                                                                            |
 | `advanced.pdfIncludeHiddenSlides`            | boolean | `false`              | Ausgeblendete Folien einschließen                                                           |
 | `advanced.pdfSlidesAsPictures`               | boolean | `false`              | Folien als Bilder speichern                                                                 |
+| `advanced.showUnreadComments`                | boolean | `true`               | Ungelesene Kommentare kennzeichnen                                                          |
+| `advanced.commentReadTrigger`                | string  | `'slide'`            | Kommentar als gelesen markieren                                                             |
+| `advanced.rememberReadComments`              | boolean | `true`               | Auf diesem Gerät merken, welche Kommentare ich gelesen habe                                 |
 | `quickAccess.visible`                        | boolean | `true`               | Symbolleiste für den Schnellzugriff anzeigen                                                |
 | `quickAccess.position`                       | string  | `'above'`            | Position der Symbolleiste                                                                   |
 | `quickAccess.showCommandLabels`              | boolean | `false`              | Befehlsbeschriftungen immer anzeigen                                                        |

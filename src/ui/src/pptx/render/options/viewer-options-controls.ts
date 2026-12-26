@@ -72,6 +72,11 @@ export interface ViewerOptionsSection {
 	descriptionKey?: string;
 	/** Marks a bespoke block a binding renders itself (e.g. the theme picker). */
 	special?: 'themePicker' | 'clearCache' | 'shortcutReference' | 'customFonts';
+	/**
+	 * Shown only while the binding supplies this (see `PptxOptionsDialogInput`), so a viewer never
+	 * offers settings nothing reads.
+	 */
+	needs?: 'commentReadState';
 	controls: readonly ViewerOptionsControl[];
 }
 

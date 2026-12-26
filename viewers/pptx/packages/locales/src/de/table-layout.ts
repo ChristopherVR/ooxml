@@ -106,4 +106,15 @@ export const translations: Record<string, string> = {
 		'Die Hostanwendung hat diesen Korrekturdienst nicht konfiguriert.',
 	'pptx.review.markAllReadHint':
 		'Kommentare haben in diesem Viewer keinen Lesestatus, daher gibt es nichts zu markieren',
+	'pptx.review.markAllReadTitle': 'Alle Kommentare in dieser Präsentation als gelesen markieren',
+	'pptx.review.allCommentsReadHint': 'Es gibt keine ungelesenen Kommentare',
+	'pptx.review.deleteInkMenu': 'Freihand löschen',
+	'pptx.review.deleteInkSlide': 'Alle Freihandeingaben auf dieser Folie löschen',
+	'pptx.review.deleteInkAll': 'Alle Freihandeingaben in dieser Präsentation löschen',
+	'pptx.review.noInkHint': 'Es sind keine Freihandeingaben zum Löschen vorhanden',
+	'pptx.comments.new': 'Neu',
+	'pptx.comments.unread': 'Ungelesener Kommentar',
+	'pptx.comments.slideUnread': 'Folie enthält ungelesene Kommentare',
+	'pptx.comments.allMarkedRead': 'Alle Kommentare sind als gelesen markiert',
+	'pptx.comments.newArrived': 'Neue Kommentare wurden hinzugefügt',
 };

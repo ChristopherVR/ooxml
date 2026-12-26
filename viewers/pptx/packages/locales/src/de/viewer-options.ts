@@ -154,6 +154,16 @@ export const translations = {
 	'pptx.options.advanced.printHiddenSlides': 'Ausgeblendete Folien drucken',
 	'pptx.options.advanced.printScaleToFit': 'An Papierformat anpassen',
 	'pptx.options.advanced.printFrameSlides': 'Folien einrahmen',
+	'pptx.options.advanced.comments': 'Kommentare',
+	'pptx.options.advanced.showUnreadComments': 'Ungelesene Kommentare kennzeichnen',
+	'pptx.options.advanced.commentReadTrigger': 'Kommentar als gelesen markieren',
+	'pptx.options.commentReadTrigger.slide': 'Wenn ich seine Folie anzeige',
+	'pptx.options.commentReadTrigger.comment': 'Wenn ich ihn auswähle',
+	'pptx.options.commentReadTrigger.manual': 'Nur mit „Alle als gelesen markieren“',
+	'pptx.options.advanced.rememberReadComments':
+		'Auf diesem Gerät merken, welche Kommentare ich gelesen habe',
+	'pptx.options.advanced.rememberReadCommentsInfo':
+		'Speichert einen Code aus Autor und Zeit jedes Kommentars sowie den Tag, an dem er zuletzt gesehen wurde. Namen, Texte und Dateinamen werden nicht gespeichert. Beim Deaktivieren werden die gespeicherten Daten gelöscht.',
 	'pptx.options.advanced.pdf': 'Als PDF speichern',
 	'pptx.options.advanced.pdfIncludeHiddenSlides': 'Ausgeblendete Folien einschließen',
 	'pptx.options.advanced.pdfSlidesAsPictures': 'Folien als Bilder speichern',
