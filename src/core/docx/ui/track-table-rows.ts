@@ -5,7 +5,7 @@
 // change that rejecting leaves in place; other structure edits (deleting a column, merging and
 // splitting cells) are not tracked. In a shared document rows and cells come and go one by one, and
 // are recorded the same.
-import { Fragment, type Node } from 'prosemirror-model';
+import { Fragment, Slice, type Node } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import { ReplaceStep, type Step } from 'prosemirror-transform';
 import type { Revision } from '../model';
@@ -72,6 +72,19 @@ function markRow(row: Node, kind: RowKind, { author, date, nextId }: Marker): No
 	const cells = row.children.map(markBlock);
 	const properties = { ...(row.attrs.properties as object | null), revision: revision() };
 	return row.type.create({ ...row.attrs, properties }, cells, row.marks);
+}
+
+/** `slice` with the rows of the tables it brings whole marked inserted, as Word records a new table. */
+export function withInsertedRows(slice: Slice, marker: Marker): Slice {
+	const { content, openStart, openEnd } = slice;
+	const blocks = content.content.map((node, index) =>
+		node.type.name !== 'table' ||
+		(index === 0 && openStart > 0) ||
+		(index === content.childCount - 1 && openEnd > 0)
+			? node
+			: node.copy(Fragment.from(node.children.map((row) => markRow(row, 'insert', marker)))),
+	);
+	return new Slice(Fragment.from(blocks), openStart, openEnd);
 }
 
 /** What a deleted `row` leaves: itself, marked deleted, or nothing when it was a tracked insertion. */

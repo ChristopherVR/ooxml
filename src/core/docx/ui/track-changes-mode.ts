@@ -9,7 +9,7 @@ import { trackRunFormatting } from './track-run-formatting';
 import { trackParagraphFormatting } from './track-paragraph-formatting';
 import { trackSectionFormatting } from './track-section-formatting';
 import { trackTableFormatting } from './table-property-revision';
-import { trackTableStructure } from './track-table-rows';
+import { trackTableStructure, withInsertedRows } from './track-table-rows';
 import {
 	canonicalHardBreak,
 	canonicalizeHardBreaks,
@@ -186,7 +186,11 @@ function applyTrackedReplace(
 		transform.replace(
 			insertAt,
 			insertAt,
-			new Slice(withMark(slice.content, mark), slice.openStart, slice.openEnd),
+			withInsertedRows(new Slice(withMark(slice.content, mark), slice.openStart, slice.openEnd), {
+				author,
+				date,
+				nextId: nextRevisionId,
+			}),
 		);
 		const added = transform.mapping.slice(before);
 		trackInsertedParagraphMarks(
