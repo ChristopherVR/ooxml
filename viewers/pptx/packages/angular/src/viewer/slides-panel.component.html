@@ -22,6 +22,7 @@
 					@let slide = item.slide;
 					@let i = item.index;
 					@let hidden = hiddenCue(slide, i);
+					@let unread = unreadCue(i);
 					@if (item.sectionStart) {
 						<header
 							class="pptx-ng-section-header"
@@ -93,9 +94,15 @@
 								data-pptx-chrome="slide-row"
 								[attr.aria-current]="i === activeIndex() ? 'true' : null"
 								[attr.aria-label]="'pptx.slidesPanel.goToSlide' | translate: { n: i + 1 }"
-								[attr.aria-describedby]="hidden.labelId ?? null"
+								[attr.aria-describedby]="describedBy(hidden.labelId, unread.labelId) ?? null"
+								[attr.data-pptx-slide-unread]="unread.marker ?? null"
 								(click)="onThumbClick($event, i)"
 							>
+								@if (unread.unread) {
+									<span [id]="unread.labelId" [class]="unreadLabelClass">{{
+										unreadLabelKey | translate
+									}}</span>
+								}
 								<!-- Slide number badge (left column). Struck through with the shared
 								     diagonal slash when the slide is hidden, which is PowerPoint's own
 								     cue and, unlike the dimming, is not a colour-only signal. -->

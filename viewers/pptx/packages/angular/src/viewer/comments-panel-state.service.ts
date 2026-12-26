@@ -4,6 +4,7 @@ import { createCommentsPanelController, INITIAL_COMMENTS_PANEL_STATE } from 'oox
 import type { CommentsPanelController, CommentsPanelState } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 
+import { CommentReadStateService } from './comment-read-state.service';
 import { EditorStateService } from './editor-state.service';
 
 /** What the viewer supplies once its own signals exist. */
@@ -23,6 +24,7 @@ export interface CommentsPanelHost {
 @Injectable()
 export class CommentsPanelStateService {
 	private readonly editor = inject(EditorStateService);
+	private readonly read = inject(CommentReadStateService, { optional: true });
 	private readonly host = signal<CommentsPanelHost | null>(null);
 	private readonly snapshot = signal<CommentsPanelState>(INITIAL_COMMENTS_PANEL_STATE);
 
@@ -31,6 +33,7 @@ export class CommentsPanelStateService {
 		canEdit: () => this.host()?.canEdit() ?? false,
 		authorName: () => this.host()?.authorName() ?? 'You',
 		selectedElementId: () => this.host()?.selectedElementId(),
+		wrote: (comment) => this.read?.controller.wrote(comment),
 		// The controller changes one slide's comments per command: write that slide, one
 		// history entry, through the editor's own slide patch.
 		commit: (next: PptxSlide[]) => {

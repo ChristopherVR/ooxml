@@ -18,8 +18,16 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import type { CommentMarkerDescriptor } from 'ooxml-ui/pptx';
-import { activateCommentMarker, buildCommentMarkers, COMMENT_MARKER_SIZE } from 'ooxml-ui/pptx';
+import {
+	activateCommentMarker,
+	buildCommentMarkers,
+	COMMENT_MARKER_SIZE,
+	UNREAD_COMMENT_LABEL_KEY,
+	UNREAD_LABEL_CLASS,
+} from 'ooxml-ui/pptx';
 import type { PptxComment } from 'pptx-viewer-core';
+
+import { injectCommentRead } from './comment-read-state.service';
 
 @Component({
 	selector: 'pptx-comment-markers-overlay',
@@ -37,9 +45,16 @@ import type { PptxComment } from 'pptx-viewer-core';
 				[title]="marker.title"
 				[attr.aria-label]="marker.title"
 				[attr.data-pptx-comment-marker]="marker.commentId"
+				[attr.data-pptx-comment-unread]="marker.unread.marker ?? null"
+				[attr.aria-describedby]="marker.unread.labelId ?? null"
 				(click)="onMarkerClick($event, marker.commentId)"
 			>
 				{{ marker.label }}
+				@if (marker.unread.unread) {
+					<span [id]="marker.unread.labelId" [class]="unreadLabelClass">{{
+						translate.instant(unreadLabelKey)
+					}}</span>
+				}
 			</button>
 		}
 	`,
@@ -81,7 +96,10 @@ export class CommentMarkersOverlayComponent {
 	/** Emits the clicked comment's id (the host opens its comments panel). */
 	readonly markerClick = output<string>();
 
-	private readonly translate = inject(TranslateService);
+	protected readonly translate = inject(TranslateService);
+	private readonly read = injectCommentRead();
+	protected readonly unreadLabelClass = UNREAD_LABEL_CLASS;
+	protected readonly unreadLabelKey = UNREAD_COMMENT_LABEL_KEY;
 
 	protected readonly size = COMMENT_MARKER_SIZE;
 	protected readonly half = COMMENT_MARKER_SIZE / 2;
@@ -92,6 +110,7 @@ export class CommentMarkersOverlayComponent {
 			this.canvasSize().width,
 			this.canvasSize().height,
 			this.translate.instant('pptx.comments.unknownAuthor'),
+			this.read().isNewThread,
 		),
 	);
 

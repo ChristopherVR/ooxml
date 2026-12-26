@@ -28,6 +28,7 @@ import { AutosaveService } from './autosave.service';
 import { ChartFormatPaneService } from './chart-format-pane.service';
 import { ChartPartSelectionService } from './chart-part-selection.service';
 import { CollaborationService } from './collaboration.service';
+import { CommentReadStateService } from './comment-read-state.service';
 import { CommentsPanelStateService } from './comments-panel-state.service';
 import { CustomFontsService } from './custom-fonts.service';
 import { EditorStateService } from './editor-state.service';
@@ -142,4 +143,5 @@ export const POWER_POINT_VIEWER_PROVIDERS = [
 	PictureCropService,
 	ReviewCommentsNavigationService,
 	CommentsPanelStateService,
+	CommentReadStateService,
 ] as const;

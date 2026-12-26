@@ -23,6 +23,7 @@ import {
 	createDeferredRows,
 	createRailFollow,
 	createVirtualWindow,
+	describedBy,
 	focusCurrentRow,
 	railHasFocus,
 	EDITOR_THUMBNAIL_WIDTH,
@@ -33,6 +34,9 @@ import {
 	HIDDEN_SLIDE_LABEL_KEY,
 	HIDDEN_SLIDE_SLASH_GRADIENT,
 	hiddenSlideCue,
+	UNREAD_LABEL_CLASS,
+	UNREAD_SLIDE_LABEL_KEY,
+	unreadSlideCue,
 	openSlidesPaneLayoutGallery,
 	sectionAddAfterSlideIndex,
 	SLIDE_VIRTUALIZATION_THRESHOLD,
@@ -40,6 +44,7 @@ import {
 import type {
 	CanvasSize,
 	HiddenSlideCue,
+	UnreadCue,
 	SectionContextMenuCommandId,
 	SlidesPaneLayoutGalleryRequest,
 } from 'ooxml-ui/pptx';
@@ -52,6 +57,7 @@ import type {
 	PptxTheme,
 } from 'pptx-viewer-core';
 
+import { injectCommentRead } from './comment-read-state.service';
 import { EditorStateService } from './editor-state.service';
 import { FieldContextService } from './field-context.service';
 import { LoadContentService } from './load-content.service';
@@ -600,6 +606,16 @@ export class SlidesPanelComponent {
 	 */
 	readonly slashGradient = HIDDEN_SLIDE_SLASH_GRADIENT;
 	readonly dimOpacity = HIDDEN_SLIDE_DIM_OPACITY;
+
+	private readonly read = injectCommentRead();
+	readonly unreadLabelClass = UNREAD_LABEL_CLASS;
+	readonly unreadLabelKey = UNREAD_SLIDE_LABEL_KEY;
+	readonly describedBy = describedBy;
+
+	/** The dot on a card whose slide has comments the user has not read. */
+	unreadCue(index: number): UnreadCue {
+		return unreadSlideCue(this.read().unreadBySlide[index], 'rail', index);
+	}
 
 	/**
 	 * The shared rail/sorter cue for one card. A hidden slide is still LISTED

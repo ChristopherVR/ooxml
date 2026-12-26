@@ -62,7 +62,9 @@ describe('slides panel hidden-slide cue', () => {
 		expect(PANEL_TEMPLATE).toContain(
 			'[attr.aria-label]="\'pptx.slidesPanel.goToSlide\' | translate: { n: i + 1 }"',
 		);
-		expect(PANEL_TEMPLATE).toContain('[attr.aria-describedby]="hidden.labelId ?? null"');
+		expect(PANEL_TEMPLATE).toContain(
+			'[attr.aria-describedby]="describedBy(hidden.labelId, unread.labelId) ?? null"',
+		);
 		expect(PANEL_TEMPLATE).toContain('class="pptx-ng-spanel-hidden" [id]="hidden.labelId"');
 		expect(PANEL_TEMPLATE).toContain('hiddenLabelKey | translate');
 		expect(hiddenSlideCue(true, 'rail', 1).labelId).toBe('pptx-hidden-slide-rail-1');

@@ -30,6 +30,8 @@ import {
 	attachCommentsTaskPane,
 	createCommentsPanelController,
 	INITIAL_COMMENTS_PANEL_STATE,
+	NEW_COMMENT_CHIP_CLASS,
+	NEW_COMMENT_LABEL_KEY,
 } from 'ooxml-ui/pptx';
 import type { CommentsPanelController, CommentsPanelState } from 'ooxml-ui/pptx';
 import type { PptxComment, PptxCommentMention, PptxModernCommentAuthor } from 'pptx-viewer-core';
@@ -37,6 +39,7 @@ import { formatCommentTimestamp } from 'pptx-viewer-core';
 
 import { CommentBodyComponent } from './comment-body.component';
 import { CommentMentionTextareaComponent } from './comment-mention-textarea.component';
+import { injectCommentRead } from './comment-read-state.service';
 import { CommentsPanelStateService } from './comments-panel-state.service';
 
 export interface CommentSubmission {
@@ -98,6 +101,10 @@ export class CommentsPanelComponent implements AfterViewInit, OnDestroy {
 	private readonly state = computed<CommentsPanelState>(
 		() => this.panel?.state() ?? INITIAL_COMMENTS_PANEL_STATE,
 	);
+	/** Which comments the user has not read. */
+	protected readonly read = injectCommentRead();
+	protected readonly newChipClass = NEW_COMMENT_CHIP_CLASS;
+	protected readonly newLabelKey = NEW_COMMENT_LABEL_KEY;
 	protected readonly slideId = computed(() => this.panel?.slideId() ?? '');
 	protected readonly canEdit = computed(() => this.panel?.canEdit() ?? false);
 	private slideIndex(): number {

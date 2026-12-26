@@ -15,12 +15,15 @@ import {
 	commentCounts,
 	findCommentLocation,
 	isReviewCommentCommand,
+	reviewClearState,
+	runReviewClearCommand,
 	runReviewCommentCommand,
 	runReviewProofing,
 	trackActiveComment,
 } from 'ooxml-ui/pptx';
 import type { ReviewCommentsHost, RibbonCommandRequestEvent } from 'ooxml-ui/pptx';
 
+import { CommentReadStateService, injectCommentRead } from './comment-read-state.service';
 import { EditorStateService } from './editor-state.service';
 import { ReviewCommentsNavigationService } from './review-comments-navigation.service';
 import { injectResolvedCustomization } from './viewer-customization.service';
@@ -39,6 +42,8 @@ export class RibbonReviewSectionComponent {
 	private readonly editor = inject(EditorStateService, { optional: true });
 	private readonly nav = inject(ReviewCommentsNavigationService, { optional: true });
 	private readonly customization = injectResolvedCustomization();
+	private readonly read = inject(CommentReadStateService, { optional: true })?.controller;
+	private readonly readState = injectCommentRead();
 	private readonly panel = inject(ViewerInspectorPanelService, { optional: true });
 	/** The comment Previous / Next / Delete act on; follows the user's own picks in the panel. */
 	private readonly activeCommentId = signal<string | null>(null);
@@ -109,6 +114,10 @@ export class RibbonReviewSectionComponent {
 			canComments: true,
 			commentsOpen: this.commentsOpen,
 			...this.commentState(),
+			...reviewClearState(
+				{ read: this.readState(), host: this.commentsHost ?? undefined },
+				this.customization(),
+			),
 		}),
 	);
 	private commentState(): {
@@ -136,6 +145,14 @@ export class RibbonReviewSectionComponent {
 			origin: event.currentTarget as Element,
 		});
 		if (proofed) {
+			return;
+		}
+		const cleared = runReviewClearCommand(id, {
+			read: this.read,
+			host: this.commentsHost ?? undefined,
+			editable: this.canEdit,
+		});
+		if (cleared) {
 			return;
 		}
 		if (isReviewCommentCommand(id)) {

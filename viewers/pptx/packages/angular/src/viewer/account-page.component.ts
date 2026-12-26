@@ -38,6 +38,7 @@ import type { AccountAuthConfig, LocalStorageUsageSummary, ViewerProfile } from 
 import { map, merge, startWith } from 'rxjs';
 
 import { PPTX_ANGULAR_VIEWER_VERSION } from '../internal/version';
+import { injectResolvedCustomization } from './viewer-customization.service';
 import { ViewerFileIOService } from './viewer-file-io.service';
 
 @Component({
@@ -54,6 +55,7 @@ export class AccountPageComponent {
 	readonly accountAuth = input<AccountAuthConfig | undefined>(undefined);
 
 	private readonly translate = inject(TranslateService);
+	private readonly customization = injectResolvedCustomization();
 	/** The viewer's file IO, for the host `storage` (absent when rendered standalone). */
 	private readonly fileIO = inject(ViewerFileIOService, { optional: true });
 
@@ -114,7 +116,10 @@ export class AccountPageComponent {
 		if (!confirmed) {
 			return;
 		}
-		await clearAllLocalViewerData(this.fileIO?.storage());
+		await clearAllLocalViewerData(
+			this.fileIO?.storage(),
+			this.customization().commentReadState.provider,
+		);
 		this.profile.set(DEFAULT_VIEWER_PROFILE);
 		this.cleared.set(true);
 		await this.refreshUsage();

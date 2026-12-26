@@ -233,6 +233,7 @@ export class SettingsDialogComponent {
 			languageKey: String(this.translations()),
 			customization: this.customization(),
 			aiEnabled: this.aiExportVisible(),
+			commentReadState: true,
 			regionContext: this.regionContext(),
 		};
 	}

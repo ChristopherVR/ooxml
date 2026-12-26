@@ -166,6 +166,7 @@ import { CollaborationCursorsComponent } from './collaboration-cursors.component
 import { CollaborationStatusIndicatorComponent } from './collaboration-status-indicator.component';
 import { CollaborationService } from './collaboration.service';
 import { CommentMarkersOverlayComponent } from './comment-markers-overlay.component';
+import { CommentReadStateService } from './comment-read-state.service';
 import { CommentsPanelStateService } from './comments-panel-state.service';
 import { CommentsPanelComponent } from './comments-panel.component';
 import { CompatToastsComponent } from './compat-toasts.component';
@@ -3010,6 +3011,15 @@ export class PowerPointViewerComponent
 			authorName: () => this.commentAuthorName(),
 			selectedElementId: () => this.editor.selectedIds()[0],
 		});
+		inject(CommentReadStateService).attach({
+			activeSlideIndex: () => this.activeSlideIndex(),
+			viewing: () =>
+				!this.presentationMode.presenting() &&
+				!this.showMasterView() &&
+				!this.showSorter() &&
+				!this.showReadingView(),
+			author: () => this.chosenAuthorName(),
+		});
 		inject(ElementRenderErrors, { self: true }).reporter = () => this.onElementRenderError();
 		this.regions.attach(() => ({
 			viewer: this,
@@ -5082,7 +5092,11 @@ export class PowerPointViewerComponent
 	 * back to Options > General > "User name" before the generic "You".
 	 */
 	private commentAuthorName(): string {
-		return this.authorName() || this.viewerOpts.options().general.userName || 'You';
+		return this.chosenAuthorName() ?? 'You';
+	}
+
+	private chosenAuthorName(): string | undefined {
+		return this.authorName() || this.viewerOpts.options().general.userName || undefined;
 	}
 
 	/**

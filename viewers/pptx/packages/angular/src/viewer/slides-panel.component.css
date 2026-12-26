@@ -116,6 +116,7 @@
 /* ── Thumbnail button ── */
 
 .pptx-ng-spanel-thumb-btn {
+	position: relative;
 	display: flex;
 	align-items: center;
 	gap: 0.25rem;

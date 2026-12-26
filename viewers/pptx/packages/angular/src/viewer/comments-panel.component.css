@@ -63,6 +63,13 @@
 	margin-bottom: 4px;
 }
 
+.pptx-ng-comments__who {
+	display: flex;
+	align-items: baseline;
+	gap: 6px;
+	min-width: 0;
+}
+
 .pptx-ng-comments__author {
 	font-size: 13px;
 	font-weight: 600;

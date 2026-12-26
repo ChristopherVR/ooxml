@@ -13,11 +13,17 @@
 					class="pptx-ng-comments__item"
 					[class.pptx-ng-comments__item--resolved]="comment.resolved"
 					[attr.data-comment-id]="comment.id"
+					[attr.data-pptx-comment-unread]="read().isNew(comment) || null"
 				>
 					<div class="pptx-ng-comments__meta">
-						<span class="pptx-ng-comments__author">{{
-							comment.author || ('pptx.comments.unknownAuthor' | translate)
-						}}</span>
+						<span class="pptx-ng-comments__who">
+							<span class="pptx-ng-comments__author">{{
+								comment.author || ('pptx.comments.unknownAuthor' | translate)
+							}}</span>
+							@if (read().isNew(comment)) {
+								<span [class]="newChipClass">{{ newLabelKey | translate }}</span>
+							}
+						</span>
 						@if (formatTimestamp(comment.createdAt); as ts) {
 							<time class="pptx-ng-comments__time">{{ ts }}</time>
 						}
@@ -55,11 +61,20 @@
 					@if (comment.replies && comment.replies.length > 0) {
 						<ul class="pptx-ng-comments__replies">
 							@for (replyItem of comment.replies; track replyItem.id) {
-								<li class="pptx-ng-comments__reply" [attr.data-comment-id]="replyItem.id">
+								<li
+									class="pptx-ng-comments__reply"
+									[attr.data-comment-id]="replyItem.id"
+									[attr.data-pptx-comment-unread]="read().isNew(replyItem) || null"
+								>
 									<div class="pptx-ng-comments__meta">
-										<span class="pptx-ng-comments__reply-author">{{
-											replyItem.author || ('pptx.comments.unknownAuthor' | translate)
-										}}</span>
+										<span class="pptx-ng-comments__who">
+											<span class="pptx-ng-comments__reply-author">{{
+												replyItem.author || ('pptx.comments.unknownAuthor' | translate)
+											}}</span>
+											@if (read().isNew(replyItem)) {
+												<span [class]="newChipClass">{{ newLabelKey | translate }}</span>
+											}
+										</span>
 										@if (formatTimestamp(replyItem.createdAt); as replyTs) {
 											<time class="pptx-ng-comments__time">{{ replyTs }}</time>
 										}
