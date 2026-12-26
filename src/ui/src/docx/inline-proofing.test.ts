@@ -3,10 +3,19 @@ import { createDocument, type DocumentModel } from 'ooxml-core/docx';
 import type { ProofingProviders } from 'ooxml-core/embedding';
 import { TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import './component';
 import type { DocxEditorElement } from './component';
 
+// jsdom lays nothing out, and the menu asks where the marked word is.
+const { getClientRects, getBoundingClientRect } = Range.prototype;
+beforeAll(() => {
+	Object.assign(Range.prototype, {
+		getClientRects: () => [],
+		getBoundingClientRect: () => new DOMRect(),
+	});
+});
+afterAll(() => void Object.assign(Range.prototype, { getClientRects, getBoundingClientRect }));
 beforeEach(() => void vi.useFakeTimers({ shouldAdvanceTime: true }));
 afterEach(() => {
 	document.body.replaceChildren();

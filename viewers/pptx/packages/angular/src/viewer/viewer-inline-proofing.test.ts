@@ -1,7 +1,8 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import type { InlineProofingOptions } from 'ooxml-ui/pptx';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { setupViewerInlineProofing } from './viewer-inline-proofing';
 
@@ -12,6 +13,7 @@ vi.mock('ooxml-ui/pptx', async (load) => ({
 	attachInlineProofing: attach,
 }));
 
+beforeAll(() => TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting()));
 afterEach(() => vi.clearAllMocks());
 
 describe('Angular inline proofing wiring', () => {

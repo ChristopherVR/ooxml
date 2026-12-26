@@ -57,5 +57,6 @@ it('reads a paragraph again only when it or the styles changed', () => {
 	const node = schema.nodes.paragraph!.create({ id: 'p' }, [text('one')]);
 	const first = paragraphs.read(node, 'body', model);
 	expect(paragraphs.read(node, 'body', { ...model })).toBe(first);
-	expect(paragraphs.read(node, 'body', { ...model, paragraphStyles: {} as never })).not.toBe(first);
+	const paragraphStyles = { docDefaults: {}, styles: {}, warnings: [] };
+	expect(paragraphs.read(node, 'body', { ...model, paragraphStyles })).not.toBe(first);
 });

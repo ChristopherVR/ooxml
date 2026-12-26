@@ -317,7 +317,8 @@ it('shows more without asking the provider twice, and its ideas after all of our
 	const elements = [title, { ...body, height: 380, text: list.join('\n'), textSegments }];
 	view = { ...view, slideCount: 1, slide: { ...view.slide!, elements: elements as PptxElement[] } };
 	start();
-	await vi.waitFor(() => expect(suggest).toHaveBeenCalledTimes(1), 4_000);
+	// Asked after our ideas are drawn, and a diagram's first drawing loads code.
+	await vi.waitFor(() => expect(suggest).toHaveBeenCalledTimes(1), 20_000);
 	const more = () => pane().shadowRoot!.querySelector<HTMLElement>('.more');
 	await vi.waitFor(() => expect(more()).not.toBeNull(), 4_000);
 	const ours = ideas().length;
