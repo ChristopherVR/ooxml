@@ -157,11 +157,21 @@ function parseBehavior(
 			: cBhvr?.['@_accumulate'] === 'none'
 				? 'none'
 				: undefined;
+	const xfrmType: 'pt' | 'img' | undefined =
+		cBhvr?.['@_xfrmType'] === 'pt' ? 'pt' : cBhvr?.['@_xfrmType'] === 'img' ? 'img' : undefined;
+	const override: 'normal' | 'childStyle' | undefined =
+		cBhvr?.['@_override'] === 'normal'
+			? 'normal'
+			: cBhvr?.['@_override'] === 'childStyle'
+				? 'childStyle'
+				: undefined;
 	const base = {
 		attrNames: readAttrNames(cBhvr),
 		timing: readTiming(cBhvr?.['p:cTn'] as XmlObject | undefined),
 		...(cBhvr?.['@_additive'] !== undefined ? { additive: String(cBhvr['@_additive']) } : {}),
 		...(accumulate !== undefined ? { accumulate } : {}),
+		...(xfrmType !== undefined ? { xfrmType } : {}),
+		...(override !== undefined ? { override } : {}),
 	};
 	switch (tag) {
 		case 'p:animClr':

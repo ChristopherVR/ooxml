@@ -121,6 +121,43 @@ describe('extractBehaviors', () => {
 		expect(extractBehaviors({})).toBeUndefined();
 		expect(extractBehaviors(undefined)).toBeUndefined();
 	});
+
+	it('parses p:cBhvr override and xfrmType attributes and ignores unknown values', () => {
+		const behaviors = must(
+			extractBehaviors({
+				'p:animScale': [
+					{
+						'p:cBhvr': cBhvr(
+							undefined,
+							{ '@_dur': '500' },
+							{ '@_override': 'childStyle', '@_xfrmType': 'img' },
+						),
+						'p:to': { '@_x': '120000', '@_y': '120000' },
+					},
+					{
+						'p:cBhvr': cBhvr(
+							undefined,
+							{ '@_dur': '500' },
+							{ '@_override': 'normal', '@_xfrmType': 'pt' },
+						),
+						'p:to': { '@_x': '100000', '@_y': '100000' },
+					},
+					{
+						'p:cBhvr': cBhvr(
+							undefined,
+							{ '@_dur': '500' },
+							{ '@_override': 'bogus', '@_xfrmType': 'bogus' },
+						),
+						'p:to': { '@_x': '100000', '@_y': '100000' },
+					},
+				],
+			}),
+		);
+		expect(behaviors[0]).toMatchObject({ override: 'childStyle', xfrmType: 'img' });
+		expect(behaviors[1]).toMatchObject({ override: 'normal', xfrmType: 'pt' });
+		expect(behaviors[2]?.override).toBeUndefined();
+		expect(behaviors[2]?.xfrmType).toBeUndefined();
+	});
 });
 
 describe('effect timing from composed behaviours', () => {

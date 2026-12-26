@@ -43,6 +43,10 @@ interface BehaviorBase {
 	additive?: string;
 	/** `p:cBhvr/@accumulate` (`none` or `always`). */
 	accumulate?: 'none' | 'always';
+	/** `p:cBhvr/@xfrmType` (`pt` or `img`). */
+	xfrmType?: 'pt' | 'img';
+	/** `p:cBhvr/@override` (`normal` or `childStyle`). */
+	override?: 'normal' | 'childStyle';
 	timing: PptxAnimationBehaviorTiming;
 }
 

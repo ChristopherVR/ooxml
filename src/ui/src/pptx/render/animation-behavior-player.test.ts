@@ -286,6 +286,79 @@ describe('buildBehaviorKeyframes', () => {
 		expect(reset.css).not.toContain('rotate(1080deg)');
 		expect(reset.css).toContain('rotate(360deg)');
 	});
+
+	it('propagates override="childStyle" in frames and keyframes, and honours later override="normal"', () => {
+		const behaviors: PptxAnimationBehavior[] = [
+			{
+				kind: 'animScale',
+				attrNames: [],
+				to: { x: 1.5, y: 1.5 },
+				override: 'childStyle',
+				timing: { durationMs: 500 },
+			},
+			{
+				kind: 'animRot',
+				attrNames: ['r'],
+				by: 90,
+				override: 'normal',
+				timing: { delayMs: 500, durationMs: 500 },
+			},
+		];
+		const player = createBehaviorPlayer({ presetClass: 'emph', durationMs: 1000, behaviors }, BOX)!;
+		expect(player.frameAt(250).overrideChildStyle).toBe(true);
+		expect(player.frameAt(750).overrideChildStyle).toBeUndefined();
+
+		const built = buildBehaviorKeyframes(
+			{ presetClass: 'emph', durationMs: 1000, behaviors },
+			1,
+			BOX,
+		)!;
+		expect(built.css).toContain('--pptx-anim-override-child-style: 1;');
+		const finalLine = built.css.split('\n').find((line) => line.trim().startsWith('100%'));
+		expect(finalLine).not.toContain('--pptx-anim-override-child-style');
+	});
+
+	it('tracks xfrmType="img" vs "pt" in transform/motion playback and keyframes', () => {
+		const imgMotion: PptxAnimationBehavior = {
+			kind: 'animMotion',
+			attrNames: ['ppt_x', 'ppt_y'],
+			from: { x: 0, y: 0 },
+			to: { x: 0.2, y: 0 },
+			xfrmType: 'img',
+			timing: { durationMs: 500 },
+		};
+		const ptScale: PptxAnimationBehavior = {
+			kind: 'animScale',
+			attrNames: [],
+			to: { x: 2, y: 2 },
+			xfrmType: 'pt',
+			timing: { delayMs: 500, durationMs: 500 },
+		};
+		const player = createBehaviorPlayer(
+			{ presetClass: 'emph', durationMs: 1000, behaviors: [imgMotion, ptScale] },
+			BOX,
+		)!;
+		expect(player.frameAt(250)).toMatchObject({ dx: 0.1, xfrmType: 'img' });
+		expect(player.frameAt(750)).toMatchObject({ dx: 0.2, scaleX: 1.5, xfrmType: 'pt' });
+
+		const imgBuilt = buildBehaviorKeyframes(
+			{ presetClass: 'emph', durationMs: 500, behaviors: [imgMotion] },
+			2,
+			BOX,
+		)!;
+		expect(imgBuilt.css).toContain('will-change: transform;');
+
+		const ptBuilt = buildBehaviorKeyframes(
+			{
+				presetClass: 'emph',
+				durationMs: 500,
+				behaviors: [{ ...ptScale, timing: { durationMs: 500 } }],
+			},
+			3,
+			BOX,
+		)!;
+		expect(ptBuilt.css).not.toContain('will-change: transform;');
+	});
 });
 
 describe('buildTimeline with behaviour trees', () => {

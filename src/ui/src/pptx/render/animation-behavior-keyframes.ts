@@ -67,7 +67,9 @@ function declarations(frame: BehaviorFrame, usage: Usage): string {
 	const mask = usage.wipeEdge
 		? ` ${maskEdgePartialDecl(usage.wipeEdge, frame.wipe?.revealed ?? 1)}`
 		: '';
-	return `opacity: ${fmt(frame.opacity, 3)}; transform: ${parts.join(' ')};${mask}`;
+	const imgXfrm = frame.xfrmType === 'img' ? ' will-change: transform;' : '';
+	const override = frame.overrideChildStyle ? ' --pptx-anim-override-child-style: 1;' : '';
+	return `opacity: ${fmt(frame.opacity, 3)}; transform: ${parts.join(' ')};${mask}${imgXfrm}${override}`;
 }
 
 /** Naming and units for {@link buildBehaviorKeyframes}. */

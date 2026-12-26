@@ -41,6 +41,10 @@ export interface BehaviorFrame {
 	opacity: number;
 	/** Element-local wipe reveal (see `maskEdgePartialDecl`), when the tree has one. */
 	wipe?: { edge: RevealEdge; revealed: number };
+	/** True when an applied behaviour specifies `override="childStyle"` (ECMA-376 19.7.17). */
+	overrideChildStyle?: boolean;
+	/** Transform target mode (`pt` or `img`, ECMA-376 19.7.19) when specified on an applied behaviour. */
+	xfrmType?: 'pt' | 'img';
 }
 
 export interface BehaviorPlayer {
@@ -222,6 +226,8 @@ export function createBehaviorPlayer(
 				shearX: toNumber(values.xshear, 0),
 				opacity: hidden ? 0 : Math.max(0, Math.min(1, state.opacity * styleOpacity)),
 				...(state.wipe ? { wipe: state.wipe } : {}),
+				...(state.overrideChildStyle ? { overrideChildStyle: true } : {}),
+				...(state.xfrmType ? { xfrmType: state.xfrmType } : {}),
 			};
 		},
 	};

@@ -51,6 +51,10 @@ export interface BehaviorAccum {
 	opacity: number;
 	/** An element-local `wipe` reveal, when one is running or has run. */
 	wipe?: { edge: RevealEdge; revealed: number };
+	/** True when an applied behaviour carries `override="childStyle"` (ECMA-376 19.7.17). */
+	overrideChildStyle: boolean;
+	/** Transform target mode from `p:cBhvr/@xfrmType` (`pt` or `img`, ECMA-376 19.7.19). */
+	xfrmType?: 'pt' | 'img';
 }
 
 const ZERO_BASED = new Set(['r', 'style.rotation', 'xshear']);
@@ -129,6 +133,14 @@ function applyEntry(
 	aspect: number,
 ): void {
 	const { behavior } = entry;
+	if (behavior.override === 'childStyle') {
+		state.overrideChildStyle = true;
+	} else if (behavior.override === 'normal') {
+		state.overrideChildStyle = false;
+	}
+	if (behavior.xfrmType !== undefined) {
+		state.xfrmType = behavior.xfrmType;
+	}
 	const repeats = behavior.accumulate === 'always' && iteration > 0 ? iteration : 0;
 	switch (behavior.kind) {
 		case 'set':
@@ -231,6 +243,7 @@ export function createAccumulator(
 		motionX: 0,
 		motionY: 0,
 		opacity: 1,
+		overrideChildStyle: false,
 	});
 	const run = (timeMs: number, count: number): BehaviorAccum => {
 		const state = fresh();
