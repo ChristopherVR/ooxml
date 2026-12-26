@@ -87,10 +87,23 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       against Office's pixels); the built-in catalogue has 176 layouts
       (`diagram/builtin/catalog.ts`), not yet checked against Office's gallery.
 
-- [ ] **P1** Saving a re-laid-out Hierarchy or Half Circle Organization Chart in PowerPoint gives
-      several `dsp:sp` shapes the same model id, and the cached drawing loses shapes on reload (14
-      to 12 in a five-node Hierarchy; `smartart-fabrication-drawing.ts`). The text stays in the data
-      part. Deleting a node leaves its unused presentation and transition points in the data part.
+- [ ] **P3** SmartArt saved by the PowerPoint editor: for layouts the editor draws with a simpler
+      arrangement (among them Basic Process, Continuous, Radial and Text Cycle, Gear, Half Circle
+      and Name and Title Organization Chart, Labeled and Table Hierarchy) and for some edits of
+      Circle Accent Timeline, the saved drawing has fewer shapes than the layout. PowerPoint then
+      does not use it and lays the diagram out itself, with the right shapes, order and text. The
+      same happens to a Titled Matrix after Add Shape Above or Below, for a cause not found.
+      `presStyleCnt` and `presStyleIdx` are not recounted after a node is added or deleted, with no
+      effect seen in PowerPoint (`diagram/write/shape-presentation.ts`,
+      `diagram/write/presentation-tree.ts`, `diagram/write/remove-points.ts`).
+- [ ] **P2** SmartArt in Word and Excel: an edited diagram keeps the presentation tree from before
+      the edit (`diagram/write/cache.ts`, `diagram/write/data-edit.ts`). PowerPoint went back to the
+      old order from such a tree when a diagram was resized; Word and Excel are not measured.
+- [ ] **P3** SmartArt laid out by the editor differs from PowerPoint's own layout by more than 10 pt
+      for Stacked List, Picture Strips, Circle Accent Timeline, Horizontal Hierarchy, Pyramid List
+      and a Basic Cycle of two shapes.
+- [ ] **P3** A SmartArt diagram on a slide layout or master is kept but cannot be edited: its data
+      is not read.
 
 - [ ] **P1** Inline spelling uses the browser. Review > Spelling, Thesaurus and Translate in Word,
       Excel, PowerPoint and Visio use a host's proofing providers (`customization.proofing`), with

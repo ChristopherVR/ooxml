@@ -4461,6 +4461,31 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Editing and slide show
 
+- [x] **P1** A SmartArt drawing laid out again keeps every shape the editor draws. Each `dsp:sp` has
+      its own presentation point with a place in the tree, shapes without words have no text body,
+      and a deleted node takes only its own points and connections along. Evidence: PowerPoint
+      16.0.20625 opened 415 of 415 edited gallery files without repair and used the saved drawing in
+      311 (46 before); the others it lays out itself. Tests: `smartart-drawing-points.test.ts`,
+      `smartart-saved-tree.test.ts`, `shape-presentation.test.ts`.
+
+- [x] **P1** Changes of the order of a SmartArt reach the slide and the file: Move Up and Down, Add
+      Before, After, Above and Below, Promote and Demote write `srcOrd` and the parent, and
+      PowerPoint keeps the new order when it lays the diagram out again after a resize. Evidence:
+      `SmartArt.AllNodes` (order, level, text) matched in 415 of 415 files. Tests:
+      `node-ops.test.ts`, `smartart-saved-tree.test.ts`.
+
+- [x] **P2** A SmartArt layout switch waits for the layout library. One shared helper
+      (`smartart-layout-switch.ts`) serves all five bindings: the last choice wins, it is one undo
+      step, and Undo, a slide change or closing the viewer cancels it. The saved file no longer
+      holds the earlier layout's presentation points. Tests: `smartart-layout-switch.test.ts`,
+      `remove-points.test.ts`, `e2e/pptx/smartart-layout-switch.spec.ts`.
+
+- [x] **P2** SmartArt pictures survive edits made in quick succession, and the saved drawing keeps
+      them. Evidence: PowerPoint used the drawing of two picture layouts after redrawing, moving,
+      adding, deleting and switching layout (12 of 12 files, 2 before). Tests:
+      `smartart-reflow-picture-rebuild.test.ts`, `smartart-picture-reflow.test.ts`,
+      `smartart-saved-tree.test.ts`.
+
 - [x] **P2** Keep Slides Updated works in all five bindings where the host's storage reports live
       changes (`render/show-updates.ts`, `render/show-gate.ts`, `render/controller/live-show.ts`). A
       version that others stored comes in during a show once nothing moves and no timings are
