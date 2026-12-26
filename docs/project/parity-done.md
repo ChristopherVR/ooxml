@@ -463,12 +463,14 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `src/core/text/truetype/cff-outline.test.ts`,
       `src/core/pdf/write/pdf-opentype-exports.test.ts`.
 
-- [x] **P2** VBA debugger Worker protocol and `VbaRunner` wire `vba-interpreter`'s `onPause`
-      `DebugInspector` (`inspectVariables`, `assignPaused`, and live paused `evaluate` for module
-      variables, objects, arrays, UDTs and expressions, with strict depth/count/length wire bounds;
-      `src/core/vba/run/debug.ts`, `protocol.ts`, `validate.ts`, `runner.ts`, `worker/session.ts`).
-      Editor UI for expanding and editing values remains open. Evidence:
-      `src/core/vba/run/inspect.test.ts`.
+- [x] **P2** VBA debugger object/array/UDT expansion, inline editing of suspended variables, and
+      live paused watch evaluation: wired end-to-end from `vba-interpreter`'s `onPause`
+      `DebugInspector` through the Worker protocol and `VbaRunner` (`inspectVariables`,
+      `assignPaused`, live `evaluate`; `src/core/vba/run/debug.ts`, `protocol.ts`, `validate.ts`,
+      `runner.ts`, `worker/session.ts`) into `<office-ui-vba-editor>` (`src/ui/src/vba/session/run.ts`,
+      `editor/debugger.ts`, `editor/debug-panel.ts`, all 7 locales). Evidence:
+      `src/core/vba/run/inspect.test.ts`, `src/ui/src/vba/session/debug.test.ts`,
+      `src/ui/src/vba/editor/vba-editor.test.ts`.
 
 ### Screen capture and slide creation
 
@@ -4920,13 +4922,21 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `PptxHandlerRuntimeSavePipeline.ts`). Evidence:
       `src/core/pptx/__tests__/integration/template-shape-undo-save.test.ts`.
 
-- [x] **P3** PowerPoint animation playback parses and honours `p:cBhvr/@override` (`childStyle` /
-      `normal`) and `p:cBhvr/@xfrmType` (`pt` / `img`) alongside `accumulate="always"`
-      (`src/core/pptx/core/services/native-animation-behaviors.ts`,
-      `src/ui/src/pptx/render/animation-behavior-accumulate.ts`, `animation-behavior-player.ts`,
-      `animation-behavior-keyframes.ts`). Animations pane UI controls remain open. Evidence:
-      `src/core/pptx/core/services/native-animation-behaviors.test.ts`,
-      `src/ui/src/pptx/render/animation-behavior-player.test.ts`.
+- [x] **P3** PowerPoint animation common behaviour attributes (`additive`, `accumulate`, `xfrmType`,
+      `override`, `calcMode`): parsed and honoured in playback (`native-animation-behaviors.ts`,
+      `animation-behavior-accumulate.ts`, `animation-behavior-player.ts`,
+      `animation-behavior-keyframes.ts`) and editable in the Animations pane across all five
+      bindings (React, Vue, Svelte, Angular, Vanilla) and all locales
+      (`src/ui/src/pptx/render/animation-behavior-attributes.ts`,
+      `controller/animation-pane-controller.ts`, `web-components/animation-effect-rows.ts`).
+      Evidence: `native-animation-behaviors.test.ts`, `animation-behavior-player.test.ts`,
+      `animation-pane-controller.test.ts`, `ribbon-animations.test.ts`, and all five binding
+      `AnimationPanel` test suites.
+
+- [x] **P2** Pasting a slide with speaker notes into another PowerPoint deck that has a notes master
+      gives the pasted notes that deck's single `notesMaster1.xml` (`import-slide-package.ts`).
+      Confirmed against native PowerPoint 16.0.20625 via `Slides.InsertFromFile` (2026-12-26).
+      Evidence: `import-slide-package.test.ts`.
 
 ## Visio
 
@@ -5368,10 +5378,13 @@ An item here works within the scope it describes. It is not a claim of Office pa
 - [x] **P1** A batch of edits may delete a group among other edits, run as several transactions
       within the time of one. Evidence: `src/core/visio/edit-delete-runs.test.ts`.
 
-- [x] **P1** Lines and connectors with a free end can be grouped and move and turn with the group,
-      and stencil shapes leave a turned or flipped group with their pin, angle and flips on the
-      page. Resizing a group that holds such a line is still refused. Evidence:
-      `src/core/visio/edit-group-free-ends.test.ts`, `src/core/visio/ui/shape-group.test.ts`.
+- [x] **P1** Lines and connectors with a free end can be grouped and move, turn and resize with the
+      group (free ends scale proportionally with the group's width and height as measured in Visio
+      16.0 via COM, `Sheet.N!Width*frac` / `Sheet.N!Height*frac`, while glued ends follow their
+      glued siblings; `edit-group-resize.ts`, `ui/shape-resize.ts`), and stencil shapes leave a
+      turned or flipped group with their pin, angle and flips on the page. Evidence:
+      `src/core/visio/edit-group-free-ends.test.ts`, `src/core/visio/ui/shape-group.test.ts`,
+      `src/core/visio/ui/shape-resize.test.ts`.
 
 ### Ribbon
 

@@ -132,13 +132,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       shortcuts. Step Into opens the editor after consent. Native reopen remains open
       (`src/ui/src/vba/session/`).
 
-- [ ] **P2** The VBA editor (`<office-ui-vba-editor>`) still needs UI for object/array/UDT
-      expansion and editing suspended variables (`src/ui/src/vba/editor/debug-panel.ts`,
-      `debugger.ts`). The Worker protocol and `VbaRunner` now expose `inspectVariables`,
-      `assignPaused` and live paused `evaluate` over `vba-interpreter`'s `onPause` inspector
-      (`src/core/vba/run/inspect.test.ts`); wiring those controls into the editor pane remains open
-      ([what is missing](../shared/vba.md#what-the-debugger-cannot-do)).
-
 - [ ] **P1** VBA editor (`<office-ui-vba-editor>`: Project Explorer, highlighted code pane with
       line numbers, Object and Procedure boxes, squiggles and error list, Find and Replace, insert,
       remove and rename modules, undo and redo, Run Sub and Reset, Immediate window with an input
@@ -1545,15 +1538,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       there: PowerPoint's icon and exact layout, and blocked poster
       frames, fills and backgrounds, which stay empty.
 
-- [ ] **P3** The common behaviour attributes (`additive`, `accumulate`, `xfrmType`, `override`) and
-      `calcmode` of an imported effect can be set from code (`editNativeBehaviorAttributes`,
-      `animation-behavior-attributes-edit.test.ts`), and the slide show plays `accumulate="always"`
-      (`animation-behavior-accumulate.ts`), `override="childStyle"` and `xfrmType` (`pt`/`img`;
-      `native-animation-behaviors.ts`, `animation-behavior-keyframes.ts`), but they have no control
-      in the Animations pane. A whole-diagram `p:bldDgm`, a theme's
-      `a:extraClrSchemeLst` and a layout's `a:themeOverride` are kept but cannot be edited;
-      `coherent3DOff` can only be cleared, and a video's reference cannot be retargeted or linked to
-      an external clip.
+- [ ] **P3** A whole-diagram `p:bldDgm`, a theme's `a:extraClrSchemeLst` and a layout's
+      `a:themeOverride` are kept but cannot be edited; `coherent3DOff` can only be cleared, and a
+      video's reference cannot be retargeted or linked to an external clip.
 
 - [ ] **P2** PowerPoint chart edits still saved only by the object-tree writers
       (`chart-neutral-save-plan.ts` leaves them unclaimed): any part the neutral parser cannot
@@ -2090,11 +2077,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       type checks that content of a shared room gets (any page can write the clipboard), the newer
       copy winning over what the viewer copied earlier, and an entry in `PRIVACY.md`.
 
-- [ ] **P2** Pasting a slide with speaker notes into another PowerPoint deck that has a notes master
-      gives the pasted notes that deck's notes master, since a presentation has one
-      (`import-slide-package.ts`, verified in `import-slide-package.test.ts`). Not yet confirmed in
-      PowerPoint.
-
 - [ ] **P1** Picture Format: Compress, Change Picture, Reset Picture (and size), Picture Border,
       Alt Text and Arrange work in all five bindings (`e2e/pptx/picture-format-commands.spec.ts`);
       Picture Layout converts the selected pictures into one of the built-in picture SmartArt
@@ -2338,8 +2320,7 @@ installed Visio 16 build is used to check that saved files open without repair.
       one transaction with other kinds of edits; ungrouping a turned group that holds connectors
       with bends, whose result in Visio was not recorded.
 
-- [ ] **P1** Grouping still refused (`edit-group-free-ends.test.ts`): resizing a group that holds a
-      line with a free end (how Visio scales that end was not recorded), grouping a connector glued
+- [ ] **P1** Grouping still refused (`edit-group-free-ends.test.ts`): grouping a connector glued
       to a shape outside the group (whether Visio routes it again when the outer shape moves was not
       recorded), lines that together have no height or no width (the box Visio gives them was not
       recorded), or a line of a stencil that is not the Dynamic connector, and a group holding one;
