@@ -84,6 +84,20 @@ describe('applyChartElementFormatToSpPr', () => {
 		).toBeUndefined();
 	});
 
+	it('writes no number that XML cannot hold for a hostile angle', () => {
+		const shadow = { '@_dir': '1e999', '@_sx': 'NaN', 'a:srgbClr': { '@_val': 'FF0000' } };
+		const spPr: XmlObject = { 'a:effectLst': { 'a:outerShdw': shadow } };
+		const format = readChartElementFormatFromSpPr(spPr, local, () => '#FF0000')!;
+		expect(format.effects?.shadow).toEqual({
+			color: '#FF0000',
+			blur: 0,
+			distance: 0,
+			angle: 0,
+		});
+		const saved = applyChartElementFormatToSpPr(spPr, format, local);
+		expect(JSON.stringify(saved)).not.toMatch(/NaN|Infinity|null/u);
+	});
+
 	it('keeps the place of a scaled or skewed shadow', () => {
 		const shadow = {
 			color: '#000000',

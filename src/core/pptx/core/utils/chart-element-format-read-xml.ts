@@ -195,12 +195,13 @@ function readEffects(
 	if (shadow) {
 		const color = resolve(shadow) ?? '#000000';
 		const transparency = transparencyOf(shadow, localName);
+		const direction = Number(shadow['@_dir'] ?? 0);
 		effects.shadow = {
 			color,
 			...(transparency !== undefined ? { transparency } : {}),
 			blur: points(shadow['@_blurRad'] ?? 0) ?? 0,
 			distance: points(shadow['@_dist'] ?? 0) ?? 0,
-			angle: round((Number(shadow['@_dir'] ?? 0) || 0) / 60000),
+			angle: round(Number.isFinite(direction) ? direction / 60000 : 0),
 			...shadowPlacement(
 				Object.fromEntries(
 					SHADOW_PLACEMENT.map(([field, name]) => [field, Number(shadow[`@_${name}`] ?? NaN)]),
