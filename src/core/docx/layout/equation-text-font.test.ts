@@ -82,6 +82,21 @@ describe('the font of normal text in an equation', () => {
 		expect(drawn(zone(run), { fontFamily: 'Arial' }).get('x')).toBeUndefined();
 	});
 
+	it('keeps the letters of a mathematical run in the math font, also with m:nor turned off', () => {
+		// Word 16.0.20625's PDF: italic letters of a run that names Georgia are Cambria Math ones, and
+		// with m:nor they are Georgia. (A digit, or a letter of `m:sty="p"`, is drawn in Georgia
+		// without m:nor too, which is not done here: docs/project/parity-checklist.md.)
+		const mathRun =
+			'<m:r><w:rPr><w:rFonts w:ascii="Georgia" w:hAnsi="Georgia"/></w:rPr><m:t>xyz</m:t></m:r>';
+		const norOffRun =
+			'<m:r><m:rPr><m:nor m:val="0"/></m:rPr><w:rPr><w:rFonts w:ascii="Georgia" w:hAnsi="Georgia"/></w:rPr><m:t>uvw</m:t></m:r>';
+		const norRun = normal('abc', 'w:ascii="Georgia" w:hAnsi="Georgia"');
+		const fonts = drawn(zone(mathRun, norOffRun, norRun), { fontFamily: 'Arial' });
+		expect(fonts.get('xyz')).toBeUndefined();
+		expect(fonts.get('uvw')).toBeUndefined();
+		expect(fonts.get('abc')).toBe('Georgia');
+	});
+
 	it('takes its width from the measurer', () => {
 		const omml = zone(normal('ab'));
 		const width = (charWidthFactor: number) =>
