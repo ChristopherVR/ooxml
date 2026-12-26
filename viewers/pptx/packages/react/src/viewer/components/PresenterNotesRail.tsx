@@ -189,6 +189,14 @@ export function PresenterNotesRail({
 							setNotesDraft(event.target.value);
 							setIsTyping(true);
 						}}
+						onKeyDown={(event) => {
+							// Out of the field, which stores the text, and not out of the show.
+							if (event.key !== 'Escape') {
+								return;
+							}
+							event.nativeEvent.stopImmediatePropagation();
+							event.currentTarget.blur();
+						}}
 						onBlur={() => {
 							setIsTyping(false);
 							onUpdateNotes(notesDraft);

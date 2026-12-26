@@ -54,7 +54,11 @@ function slide(id: string, hidden = false): PptxSlide {
 	return { id, slideNumber: 1, elements: [], hidden } as unknown as PptxSlide;
 }
 
-function renderRail(slides: PptxSlide[], current: number): void {
+function renderRail(
+	slides: PptxSlide[],
+	current: number,
+	onUpdateNotes?: (notes: string) => void,
+): void {
 	act(() => {
 		root.render(
 			<PresenterNotesRail
@@ -65,6 +69,7 @@ function renderRail(slides: PptxSlide[], current: number): void {
 				now={0}
 				elapsed={0}
 				onMove={() => undefined}
+				{...(onUpdateNotes && { onUpdateNotes })}
 			/>,
 		);
 	});
@@ -81,6 +86,21 @@ function previewedSlideId(): string | null {
 }
 
 describe('the presenter notes rail', () => {
+	it('stores the notes on Escape, which leaves the field and not the show', () => {
+		const onUpdateNotes = vi.fn();
+		const onKey = vi.fn();
+		renderRail([slide('a')], 0, onUpdateNotes);
+		const field = container.querySelector('textarea')!;
+		window.addEventListener('keydown', onKey);
+		act(() => {
+			field.focus();
+			field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		});
+		window.removeEventListener('keydown', onKey);
+		expect(onUpdateNotes).toHaveBeenCalledOnce();
+		expect(onKey).not.toHaveBeenCalled();
+	});
+
 	it('disables Previous only on the first slide', () => {
 		renderRail([slide('a'), slide('b')], 0);
 		expect(navButton('prev')?.disabled).toBeTruthy();

@@ -56,6 +56,23 @@ describe('slide-show chrome shortcuts', () => {
 		expect(showAllSlides).toHaveBeenCalledOnce();
 	});
 
+	it('leaves Space to the button of Presenter View that Tab moved to', () => {
+		const { handlers } = harness();
+		const button = document.body.appendChild(document.createElement('button'));
+		button.dataset.pptxPresenterControl = 'pen';
+		document.addEventListener('keydown', handlers.onKeydown);
+		const pressSpace = (): boolean => {
+			const event = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+			button.dispatchEvent(event);
+			return event.defaultPrevented;
+		};
+		const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true });
+		document.body.dispatchEvent(tab);
+		expect(pressSpace()).toBeFalsy();
+		document.removeEventListener('keydown', handlers.onKeydown);
+		button.remove();
+	});
+
 	it('leaves both chords alone outside a running show', () => {
 		const { handlers, toggleChrome, showAllSlides } = harness({
 			viewer: {

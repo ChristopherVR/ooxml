@@ -131,3 +131,58 @@ test('the keys of the slide show work in the console', async ({ page }) => {
 	await page.keyboard.press('Escape');
 	await expect(control(page, 'timer-toggle')).toHaveCount(0);
 });
+
+test('Enter and Space press the button that Tab moved to, and go on after a click', async ({
+	page,
+}) => {
+	await openPresenterView(page);
+	const pen = control(page, 'pen');
+	await pen.click();
+	await expect(pen).toHaveAttribute('aria-pressed', 'true');
+	await page.keyboard.press('Shift+Tab');
+	await page.keyboard.press('Tab');
+	await expect(pen).toBeFocused();
+	await page.keyboard.press('Space');
+	await expect(pen).toHaveAttribute('aria-pressed', 'false');
+	await page.keyboard.press('Enter');
+	await expect(pen).toHaveAttribute('aria-pressed', 'true');
+	await pen.click();
+	await expect(pen).toHaveAttribute('aria-pressed', 'false');
+	await control(page, 'laser').click();
+	await page.keyboard.press('Space');
+	await expect(control(page, 'laser')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('the keys go on after the list of all slides, which Escape closes first', async ({ page }) => {
+	await openPresenterView(page);
+	const list = page.locator('[data-pptx-presenter-navigator]').first();
+	const position = (index: number) =>
+		expect(page.getByText(new RegExp(`slide\\s*${index} (?:/|of) 7`, 'iu')).first()).toBeVisible();
+	await control(page, 'all-slides').click();
+	await list.getByRole('button').nth(3).click();
+	await expect(list).toBeHidden();
+	await position(3);
+	await page.keyboard.press('ArrowRight');
+	await position(4);
+	await page.keyboard.press('Control+s');
+	await expect(list).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(list).toBeHidden();
+	await expect(control(page, 'timer-toggle')).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(control(page, 'timer-toggle')).toHaveCount(0);
+});
+
+test('notes that can be written in the console get the keys', async ({ page }) => {
+	await openPresenterView(page);
+	const field = page.locator('[data-pptx-presenter-notes] textarea').first();
+	test.skip((await field.count()) === 0, 'This binding shows the notes as text.');
+	await field.fill('');
+	await field.pressSequentially('be back at 3');
+	await expect(field).toHaveValue('be back at 3');
+	await expect(control(page, 'blackout-black')).toHaveAttribute('aria-pressed', 'false');
+	await page.keyboard.press('Escape');
+	await expect(field).not.toBeFocused();
+	await expect(control(page, 'timer-toggle')).toBeVisible();
+	await expect(field).toHaveValue('be back at 3');
+});

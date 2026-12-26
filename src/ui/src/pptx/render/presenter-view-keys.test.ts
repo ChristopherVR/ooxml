@@ -1,8 +1,13 @@
-import { expect, it } from 'vitest';
+// @vitest-environment happy-dom
+import { afterEach, expect, it, vi } from 'vitest';
 
 import type { PresentationKeyAction } from './presentation-keymap';
 import type { PresentationSnapshot } from './presentation-session-types';
-import { presenterKeyPatch } from './presenter-view-keys';
+import {
+	leavePresenterList,
+	presenterKeyPatch,
+	takePresenterControlKey,
+} from './presenter-view-keys';
 
 const snapshot: PresentationSnapshot = {
 	slideIndex: 1,
@@ -48,4 +53,72 @@ it('erases the ink of the slide on screen only', () => {
 it('leaves the other keys to the show', () => {
 	expect(patch({ action: 'next' })).toBeUndefined();
 	expect(patch({ action: 'end' })).toBeUndefined();
+});
+
+afterEach(() => document.body.replaceChildren());
+
+/** Presses the keys in `target`; whether the console took the last one. */
+function take(target: Element, ...keys: string[]): boolean {
+	let isTaken = false;
+	const listen = (event: KeyboardEvent) => (isTaken = takePresenterControlKey(event));
+	document.addEventListener('keydown', listen);
+	for (const key of keys)
+		target.dispatchEvent(
+			new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true }),
+		);
+	document.removeEventListener('keydown', listen);
+	return isTaken;
+}
+function find(html: string, selector: string): Element {
+	document.body.innerHTML = html;
+	return document.body.querySelector(selector)!;
+}
+
+it('leaves Enter and Space to a button of the console that Tab moved to, not to a clicked one', () => {
+	const html = '<button data-pptx-presenter-control="pen"></button>';
+	const clicked = find(html, 'button');
+	expect(take(document.body, 'b')).toBe(false);
+	expect(take(clicked, ' ')).toBe(false);
+	expect(take(clicked, 'Enter')).toBe(false);
+	const reached = find(html, 'button');
+	take(document.body, 'Tab', 'Shift');
+	expect(take(reached, ' ')).toBe(true);
+	expect(take(reached, 'Enter')).toBe(true);
+	expect(take(reached, 'b')).toBe(false);
+	expect(take(reached, 'ArrowRight')).toBe(false);
+});
+
+it('leaves every key but Escape to the notes while someone writes them', () => {
+	const field = find(
+		'<section data-pptx-presenter-notes><textarea></textarea></section>',
+		'textarea',
+	);
+	for (const key of ['b', ' ', '3', 'ArrowRight', 'Enter'])
+		expect(take(field, key), key).toBe(true);
+	expect(take(field, 'Escape')).toBe(false);
+});
+
+it('goes on with the show when the focus stayed where the show was started', () => {
+	const button = find('<button></button>', 'button');
+	take(document.body, 'Tab');
+	expect(take(button, ' ')).toBe(false);
+	expect(take(find('<input />', 'input'), 'ArrowRight')).toBe(false);
+});
+
+it('closes the list of all slides with Escape before the show, and gives the focus back', () => {
+	const list = find(
+		'<div tabindex="-1"><div data-pptx-presenter-navigator><button></button><button></button></div></div>',
+		'[data-pptx-presenter-navigator]',
+	);
+	const [close, tile] = list.querySelectorAll('button');
+	const onClose = vi.fn(() => {
+		leavePresenterList(list);
+		list.remove();
+	});
+	close!.addEventListener('click', onClose);
+	tile!.focus();
+	expect(take(document.body, 'Escape')).toBe(true);
+	expect(onClose).toHaveBeenCalledOnce();
+	expect(document.activeElement).toBe(document.body.firstElementChild);
+	expect(take(document.body, 'Escape')).toBe(false);
 });

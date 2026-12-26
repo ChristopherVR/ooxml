@@ -6,6 +6,7 @@ import {
 	createWheelStepBuffer,
 	mapPresentationKey,
 	mapPresentationWheel,
+	takePresenterControlKey,
 } from 'ooxml-ui/pptx';
 import { useRef } from 'react';
 
@@ -102,6 +103,9 @@ export function usePresentationKeyboard(input: UsePresentationKeyboardInput): vo
 		}
 
 		const handleKeyDown = (event: KeyboardEvent) => {
+			if (takePresenterControlKey(event)) {
+				return;
+			}
 			const mapped = mapPresentationKey(event, keyBufferRef.current);
 			if (mapped.action === 'none') {
 				return;

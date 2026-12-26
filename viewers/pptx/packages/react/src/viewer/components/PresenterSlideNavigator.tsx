@@ -23,7 +23,10 @@ export function PresenterSlideNavigator(props: {
 }): ReactElement {
 	const { t } = useTranslation();
 	return (
-		<div className={`${PRESENTER_CONSOLE_CLASSES.navigator} text-foreground`}>
+		<div
+			className={`${PRESENTER_CONSOLE_CLASSES.navigator} text-foreground`}
+			data-pptx-presenter-navigator
+		>
 			<header className='mb-4 flex items-center justify-between border-b border-border pb-4'>
 				<div>
 					<p className='text-xs uppercase tracking-[0.22em] text-sky-300'>

@@ -1,4 +1,8 @@
-import { PRESENTER_LAYOUT_METRICS, PRESENTER_NAVIGATOR_LABEL_KEYS } from 'ooxml-ui/pptx';
+import {
+	leavePresenterList,
+	PRESENTER_LAYOUT_METRICS,
+	PRESENTER_NAVIGATOR_LABEL_KEYS,
+} from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 
 import type { Translator } from '../i18n';
@@ -35,6 +39,7 @@ export function buildPresenterNavigator(options: PresenterNavigatorOptions): HTM
 	const { doc, t } = options;
 	const root = doc.createElement('div');
 	root.className = 'pptxv-presenter-navigator';
+	root.dataset.pptxPresenterNavigator = '';
 	root.setAttribute('role', 'dialog');
 	root.setAttribute('aria-label', t(PRESENTER_NAVIGATOR_LABEL_KEYS.title));
 
@@ -53,7 +58,10 @@ export function buildPresenterNavigator(options: PresenterNavigatorOptions): HTM
 	close.setAttribute('aria-label', closeLabel);
 	close.title = closeLabel;
 	close.textContent = closeLabel;
-	close.addEventListener('click', options.close);
+	close.addEventListener('click', () => {
+		leavePresenterList(root);
+		options.close();
+	});
 	header.append(title, close);
 
 	const grid = doc.createElement('div');
@@ -91,7 +99,10 @@ export function buildPresenterNavigator(options: PresenterNavigatorOptions): HTM
 		caption.className = 'pptxv-presenter-navigator-caption';
 		caption.textContent = String(index + 1);
 		tile.append(preview, caption);
-		tile.addEventListener('click', () => options.select(index));
+		tile.addEventListener('click', () => {
+			leavePresenterList(root);
+			options.select(index);
+		});
 		grid.append(tile);
 	});
 

@@ -14,7 +14,11 @@
 	 * hatch), so the navigator has to offer them too.
 	 */
 	import type { PptxSlide } from 'pptx-viewer-core';
-	import { PRESENTER_LAYOUT_METRICS, PRESENTER_NAVIGATOR_LABEL_KEYS } from 'ooxml-ui/pptx';
+	import {
+		leavePresenterList,
+		PRESENTER_LAYOUT_METRICS,
+		PRESENTER_NAVIGATOR_LABEL_KEYS,
+	} from 'ooxml-ui/pptx';
 	import type { CanvasSize } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../i18n/context';
@@ -37,14 +41,17 @@
 	} = $props();
 
 	const t = useTranslator();
+	let list = $state<HTMLElement>();
 	const tileScale = $derived(
 		canvasSize.width > 0 ? PRESENTER_LAYOUT_METRICS.navigatorTileWidth / canvasSize.width : 1,
 	);
 </script>
 
 <div
+	bind:this={list}
 	class="pptx-svelte-presenter-navigator"
 	role="dialog"
+	data-pptx-presenter-navigator="list"
 	aria-label={t(PRESENTER_NAVIGATOR_LABEL_KEYS.title)}
 >
 	<header>
@@ -53,7 +60,10 @@
 			type="button"
 			data-pptx-presenter-navigator="close"
 			aria-label={t(PRESENTER_NAVIGATOR_LABEL_KEYS.close)}
-			onclick={onclose}
+			onclick={() => {
+				leavePresenterList(list);
+				onclose();
+			}}
 		>
 			{t(PRESENTER_NAVIGATOR_LABEL_KEYS.close)}
 		</button>
@@ -66,7 +76,10 @@
 				class:hidden={item.hidden}
 				aria-current={index === current}
 				aria-label={t('pptx.presenter.slideLabel', { current: index + 1, total: slides.length })}
-				onclick={() => onselect(index)}
+				onclick={() => {
+					leavePresenterList(list);
+					onselect(index);
+				}}
 			>
 				<div style={`width:${canvasSize.width * tileScale}px;height:${canvasSize.height * tileScale}px`}>
 					<SlideStage slide={item} {canvasSize} {mediaDataUrls} scale={tileScale} />

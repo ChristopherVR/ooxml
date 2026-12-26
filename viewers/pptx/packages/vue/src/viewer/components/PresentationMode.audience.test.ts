@@ -69,6 +69,30 @@ describe('presentationMode slide-show chrome by role', () => {
 		wrapper.unmount();
 	});
 
+	it('leaves Space to the button of the console that Tab moved to', async () => {
+		const wrapper = mount(PresentationMode, {
+			props: {
+				slides: [makeSlide('s1'), makeSlide('s2')],
+				canvasSize,
+				mediaDataUrls: new Map<string, string>(),
+				startIndex: 0,
+				startInPresenterView: true,
+			},
+			attachTo: document.body,
+		});
+		await nextTick();
+		const button = document
+			.querySelector('pptx-ui-presenter-console')!
+			.shadowRoot!.querySelector<HTMLElement>('[data-pptx-presenter-control="pen"]')!;
+		const isShowKey = (): boolean =>
+			!button.dispatchEvent(
+				new KeyboardEvent('keydown', { key: ' ', bubbles: true, composed: true, cancelable: true }),
+			);
+		document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+		expect(isShowKey()).toBeFalsy();
+		wrapper.unmount();
+	});
+
 	it('only mirrors in an audience display (#1138)', async () => {
 		window.history.replaceState(null, '', '#pptx-audience&nonce=audience-test');
 		const wrapper = mountMode();

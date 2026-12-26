@@ -62,6 +62,27 @@ function pressF5(
 	return event.defaultPrevented;
 }
 
+it('leaves Space to the button of Presenter View that Tab moved to', () => {
+	const { root, handlers, detach } = harness();
+	const button = root.appendChild(document.createElement('button'));
+	button.dataset.pptxPresenterControl = 'pen';
+	const press = (target: Element, key: string): void => {
+		target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+	};
+	try {
+		press(root, 'Tab');
+		press(button, ' ');
+		expect(handlers.next).not.toHaveBeenCalled();
+		press(root, ' ');
+		// After a click it goes on with the show.
+		press(button, ' ');
+		expect(handlers.next).toHaveBeenCalledTimes(2);
+	} finally {
+		detach();
+		root.remove();
+	}
+});
+
 describe('the F5/Shift+F5 start-show keys', () => {
 	it('a bare F5 starts the show from the beginning and prevents the reload', () => {
 		const { root, handlers, detach } = harness({

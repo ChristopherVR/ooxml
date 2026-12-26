@@ -256,6 +256,17 @@ describe('vanilla presenter view', () => {
 		expect(navigator?.querySelector('[data-preview-slide-id="s2"]')).toBeTruthy();
 	});
 
+	it('gives the focus back to the viewer when a slide is picked in the navigator', () => {
+		harness = mount([slide('s1'), slide('s2')]);
+		harness.container.tabIndex = -1;
+		control(harness.container, 'all-slides')?.click();
+		const tile = harness.container.querySelector<HTMLElement>('.pptxv-presenter-navigator-tile')!;
+		tile.focus();
+		tile.click();
+		expect(harness.container.querySelector('.pptxv-presenter-navigator')).toBeNull();
+		expect(document.activeElement).toBe(harness.container);
+	});
+
 	it('advances the show when the big pane is clicked', () => {
 		harness = mount([slide('s1'), slide('s2')]);
 		harness.container.querySelector<HTMLElement>('.pptxv-presenter-main')?.click();

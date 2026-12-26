@@ -12,6 +12,7 @@ import {
 	createWheelStepBuffer,
 	mapPresentationKey,
 	mapPresentationWheel,
+	takePresenterControlKey,
 } from 'ooxml-ui/pptx';
 import type { PresentationKeyAction } from 'ooxml-ui/pptx';
 import type { Ref } from 'vue';
@@ -54,7 +55,7 @@ export function usePresentationKeyboard(options: UsePresentationKeyboardOptions)
 		// An audience display mirrors the presenter's screen. If its own keyboard
 		// navigated, a stray key moved it off the presenter's slide and the next
 		// snapshot yanked it back, which reads as the display refusing to advance.
-		if (!acceptsPresentationInput()) {
+		if (!acceptsPresentationInput() || takePresenterControlKey(event)) {
 			return;
 		}
 		const mapped = mapPresentationKey(event, keyBuffer);

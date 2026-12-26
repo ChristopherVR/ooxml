@@ -10,6 +10,7 @@ import {
 	mapPresentationWheel,
 	mapSlideShowStartKey,
 	mayLeaveSlideShow,
+	takePresenterControlKey,
 } from 'ooxml-ui/pptx';
 
 import type { EditorController } from '../editor/editor-controller.svelte';
@@ -78,7 +79,7 @@ function handleShowKey(event: KeyboardEvent, deps: ViewportHandlersDeps): void {
 	// An audience display mirrors the presenter's screen. If its own keyboard
 	// navigated, a stray key moved it off the presenter's slide and the next
 	// snapshot yanked it back, which reads as the display refusing to advance.
-	if (!acceptsPresentationInput()) {
+	if (!acceptsPresentationInput() || takePresenterControlKey(event)) {
 		return;
 	}
 	const mapped = mapPresentationKey(event, keyBuffer);

@@ -6,13 +6,11 @@
  */
 import {
 	createPresentationKeyBuffer,
-	eventOwnsSpaceKey,
 	firstShowSlideIndex,
-	isEditorTextInputTarget,
-	isKeyOwnedByControl,
 	lastShowSlideIndex,
 	mapPresentationKey,
 	presenterKeyPatch,
+	takePresenterControlKey,
 } from 'ooxml-ui/pptx';
 import type { PresentationSnapshot } from 'ooxml-ui/pptx';
 
@@ -32,16 +30,6 @@ export interface PresenterViewKeysDeps {
 	end(): void;
 }
 
-/** Whether the focused control needs this key: text is typed in it, or Enter and Space press it. */
-function isForControl(event: KeyboardEvent): boolean {
-	const isPress = event.key === 'Enter' || event.key === ' ';
-	return (
-		isKeyOwnedByControl(event) ||
-		(event.key !== 'Escape' && isEditorTextInputTarget(event.target)) ||
-		(isPress && eventOwnsSpaceKey(event))
-	);
-}
-
 /** Answers with the key handler for as long as the viewer lives. */
 export function createPresenterViewKeys(
 	deps: PresenterViewKeysDeps,
@@ -54,7 +42,7 @@ export function createPresenterViewKeys(
 	};
 
 	return (event) => {
-		if (isForControl(event)) {
+		if (takePresenterControlKey(event)) {
 			return;
 		}
 		const mapped = mapPresentationKey(event, buffer);

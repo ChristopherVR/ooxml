@@ -118,7 +118,11 @@ describe('the keys of Presenter View', () => {
 	it('leaves keys to a focused button or text field', () => {
 		const view = setup();
 		const button = document.body.appendChild(document.createElement('button'));
-		const field = document.body.appendChild(document.createElement('textarea'));
+		button.dataset['pptxPresenterControl'] = 'pen';
+		const notes = document.body.appendChild(document.createElement('section'));
+		notes.dataset['pptxPresenterNotes'] = '';
+		const field = notes.appendChild(document.createElement('textarea'));
+		view.press('Tab');
 		expect(view.press('Enter', {}, button).defaultPrevented).toBe(false);
 		expect(view.press('b', {}, field).defaultPrevented).toBe(false);
 		expect(view.press('b', {}, button).defaultPrevented).toBe(true);
