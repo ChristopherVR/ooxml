@@ -58,7 +58,7 @@ export class Attention {
 		if (view.composing || story?.composing) return true;
 		// A text box is edited apart from the text around it, which would close with a change there.
 		if (story && !parts.activeStoryKey()) return true;
-		if (mailings?.state.preview || core.pendingWordDesign) return true;
+		if (mailings?.state.preview || core.pendingWordDesign || vba.busy) return true;
 		// Macros that were edited are only in the editor: File > Save asks what to do with them.
 		if (vba.hasProjectChanges || core.loaded?.encryptedSource) return true;
 		return core.collab.active || core.room.busy || !!core.room.wanted;

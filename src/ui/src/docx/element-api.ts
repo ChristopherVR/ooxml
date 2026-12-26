@@ -23,6 +23,7 @@ import {
 	type RibbonActionId,
 	type RibbonActionInput,
 } from 'ooxml-core/docx/ui';
+import { macrosIdle, writeBetweenMacros } from '../vba/session/turns';
 import { emit } from './events';
 import { focusText, selectionRangeOf, textSelection, type DocxTextRange } from './text-focus';
 import { revealTarget } from './reveal';
@@ -471,9 +472,26 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 		return this.serializeDocument(false, options?.copy ? 'copy' : undefined);
 	}
 
-	protected async serializeDocument(
+	/** The document between two macros: one that runs may have written only half of its changes. */
+	protected serializeDocument(
 		recovery: boolean,
 		kind?: 'document' | 'template' | 'doc' | 'copy',
+	): Promise<Uint8Array> {
+		const { core } = this;
+		const generation = core.fileGeneration;
+		return writeBetweenMacros(
+			core.vba,
+			() => this.#serialize(recovery, kind),
+			() => {
+				if (generation !== core.fileGeneration)
+					throw new Error('The document changed during save.');
+			},
+		);
+	}
+
+	async #serialize(
+		recovery: boolean,
+		kind: 'document' | 'template' | 'doc' | 'copy' | undefined,
 	): Promise<Uint8Array> {
 		const { core } = this;
 		const pending = core.pendingWordDesign;
@@ -557,6 +575,9 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 		const generation = this.core.fileGeneration;
 		let edited = false;
 		const changed = () => (edited = true);
+		// What a macro that runs still writes is in the saved bytes.
+		const running = macrosIdle(this.core.vba);
+		if (running) await running;
 		this.addEventListener('document-change', changed);
 		try {
 			const bytes = await this.saveBytes();

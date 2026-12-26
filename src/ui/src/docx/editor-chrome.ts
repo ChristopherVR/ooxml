@@ -79,6 +79,8 @@ export interface ChromeHost {
 	/** Opens the open file again from the storage it came from. */
 	reopen?(bytes: Uint8Array, fileName: string): Promise<void>;
 	save(kind?: 'document' | 'template' | 'doc' | 'copy'): Promise<Uint8Array>;
+	/** Until no macro of the document runs; undefined when none does. */
+	macrosIdle?(): Promise<void> | undefined;
 	/** The document as a PDF (File > Export > Create a PDF), with the Options step's choices. */
 	exportPdf(options?: EditorPdfOptions): Promise<{ bytes: Uint8Array }>;
 	/** What the PDF Options step can offer (current page, selection). */
@@ -485,18 +487,25 @@ export class EditorChrome {
 		const converting =
 			reason === 'saveAs' && template !== (this.host.wordExtension?.() ?? 'docx').startsWith('dot');
 		const copyOnly = converting || this.host.saveCopyOnly?.() === true;
-		const previous = this.state;
+		let previous = this.state;
 		const acknowledge = recovery?.saveAcknowledgement();
+		const endSave = this.beginSave();
+		this.setSaveState('saving');
 		let changes = false;
 		const changed = () => (changes = true);
+		element.addEventListener('document-change', changed);
+		const running = this.host.macrosIdle?.();
+		if (running) {
+			await running;
+			// What the macro still wrote is in the saved bytes, so it is no later edit.
+			if (changes) previous = 'dirty';
+			changes = false;
+		}
 		// A room joined meanwhile may show other content than the bytes saved.
 		const live = this.host.live?.();
 		let edits = live?.edits;
 		const edited = () =>
 			changes || live?.edits !== edits || this.host.fileGeneration?.() !== generation;
-		const endSave = this.beginSave();
-		this.setSaveState('saving');
-		element.addEventListener('document-change', changed);
 		try {
 			const bytes = await (converting
 				? this.host.save(template ? 'template' : 'document')

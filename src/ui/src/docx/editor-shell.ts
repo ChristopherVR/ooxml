@@ -28,6 +28,7 @@ import { attachPrintFloatSelection } from './print-float-selection';
 import { attachPrintStoryEditing } from './print-story-editing';
 import { moveCursorToBlock } from './print-layout-cursor';
 import { ReviewController } from './review-controller';
+import { macrosIdle } from '../vba/session/turns';
 import { assertReplaceable } from '../files/content-replacement';
 import { EditorChrome, type OpenedCloudFile } from './editor-chrome';
 import { dispatchDocumentError } from './editor-host';
@@ -116,6 +117,7 @@ function createChrome(core: EditorCore, api: ShellApi): EditorChrome {
 		},
 		...(core.recovery ? { recovery: core.recovery } : {}),
 		save: (kind) => api.saveBytes(kind),
+		macrosIdle: () => macrosIdle(core.vba),
 		saveFailed: () => core.collab.drawings?.notSaved(),
 		exportPdf: (options) => api.exportPdf(options),
 		pdfContext: () => editorPdfContext(core),
