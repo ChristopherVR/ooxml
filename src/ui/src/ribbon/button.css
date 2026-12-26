@@ -162,7 +162,9 @@ svg.glyph:not([data-painted]) {
 		border-color: GrayText;
 	}
 	button[aria-pressed='true'],
+	button[aria-pressed='true']:hover:not(:disabled),
 	button[aria-expanded='true'],
+	button[aria-expanded='true']:hover:not(:disabled),
 	:host([active]) button,
 	:host([icon-only][tall][active]) button {
 		/* No text backplate: it would paint Canvas behind the HighlightText label. */

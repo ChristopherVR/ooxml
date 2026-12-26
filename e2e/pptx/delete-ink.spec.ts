@@ -46,3 +46,31 @@ test('deletes the ink of the slide or of the presentation, one undo each', async
 	await thumbnail(page, 1).click();
 	await expect(ink(page)).toHaveCount(before);
 });
+
+test('the open menu arrow stays visible under the pointer in a contrast theme', async ({
+	page,
+}) => {
+	await page.emulateMedia({ forcedColors: 'active', colorScheme: 'dark' });
+	await loadDeck(page, fixture('ink-contentpart.pptx'));
+	await openRibbonTab(page, 'Review');
+	const arrow = openMenu(page);
+	await arrow.click();
+	await arrow.hover();
+	await expect(arrow).toHaveAttribute('aria-expanded', 'true');
+	const paint = () =>
+		arrow.evaluate((button) => {
+			const probe = document.createElement('i');
+			probe.style.cssText =
+				'forced-color-adjust:none;color:HighlightText;background-color:Highlight;';
+			document.body.append(probe);
+			const wanted = getComputedStyle(probe);
+			const icon = getComputedStyle(button.querySelector('svg')!);
+			const same = [
+				getComputedStyle(button).backgroundColor === wanted.backgroundColor,
+				icon.color === wanted.color,
+			];
+			probe.remove();
+			return same;
+		});
+	await expect.poll(paint).toStrictEqual([true, true]);
+});
