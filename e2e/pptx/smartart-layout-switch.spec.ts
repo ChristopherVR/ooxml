@@ -100,8 +100,10 @@ test('one Undo takes a finished layout switch back and no more', async ({ page }
 	await expect(layoutButton(page, 'cycle')).toHaveAttribute('aria-pressed', 'true');
 	await page.locator('[data-pptx-viewport]').first().focus();
 	await page.keyboard.press('Control+z');
-	await expect(layoutButton(page, 'cycle')).toHaveAttribute('aria-pressed', 'false');
 	await expect(slideStage(page)).toContainText('Kept text');
+	// Undo may leave nothing selected, and the inspector shows the layout of a selected diagram.
+	await selectElement(page, elementWithText(page, 'Kept text'));
+	await expect(layoutButton(page, 'cycle')).toHaveAttribute('aria-pressed', 'false');
 });
 
 for (const [name, leave] of [
@@ -134,7 +136,7 @@ test('a failed download says so and leaves the diagram as it was', async ({ page
 	const before = await savedDiagram(page);
 	await selectElement(page, elementWithText(page, 'Alpha'));
 	await layoutButton(page, 'cycle').click();
-	const dialog = page.getByRole('dialog').filter({ hasText: /could not be loaded/iu });
+	const dialog = page.getByRole('alertdialog').filter({ hasText: /could not be loaded/iu });
 	await expect(dialog).toBeVisible();
 	await expect(progress(page)).toHaveCount(0);
 	await dialog.getByRole('button', { name: 'Cancel' }).click();
