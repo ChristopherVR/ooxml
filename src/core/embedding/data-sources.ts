@@ -19,6 +19,12 @@ export interface LinkedWorkbookRequest {
 	target: string;
 	/** Zero-based link index. */
 	index: number;
+	/**
+	 * What the file is for: `values` (Edit Links reads its cells) or `macro` (a button names a macro
+	 * in it, and the user chose to open it), so a host can answer one and refuse the other. No
+	 * editor asks for `macro` yet.
+	 */
+	purpose: 'values' | 'macro';
 	signal?: AbortSignal;
 }
 

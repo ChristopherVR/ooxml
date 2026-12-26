@@ -115,7 +115,8 @@ A workbook can link a picture at a web address instead of embedding it.
 
 Edit Links, Queries & Connections, Refresh and Get Data make no request of their own. Update Values
 and Refresh call the host's optional `customization.dataSources` providers: `linkedWorkbooks.resolve`
-receives the link target stored in the workbook (a path or address) and returns file bytes, and
+receives the link target stored in the workbook (a path or address) and what the file is for
+(`purpose`, see below) and returns file bytes, and
 `connections.refresh` receives the connection's name, kind, source and query name (never a
 connection password) and returns a table. `getData.load` receives only which Get Data entry the user
 chose (web, database or other) and returns a table for a new sheet. What a provider fetches, and where from, is the host's
@@ -124,6 +125,12 @@ values. When the host returns a `connection` with that table, its name, descript
 saved in the workbook, and Refresh passes them to `connections.refresh`. A file the user picks with Change Source > Browse or Get Data is read in the browser and not
 sent anywhere. Power Query (M) scripts are carried in the file and never run. Nothing new is kept on
 the device.
+
+`purpose` is always `values` today: Edit Links reads the cells of the linked file. `macro` is set
+aside for a button whose macro is in another workbook. No editor asks for it yet. When one does, it
+will be only after the user has clicked the button and confirmed a dialog that names the macro and
+the stored link target: opening, showing or scrolling a workbook never resolves a link.
+`customization.activeContent.linkedMacros: false` turns that off, and `disable-macros` does too.
 
 ## Screenshots and screen recordings
 
@@ -617,7 +624,9 @@ Hyperlinks and in-product help links open only when the reader follows them.
 The suite stores macro-enabled files in the same per-profile IndexedDB document library as its
 other Office files. Saving keeps VBA source in the document package. Enable Content grants consent
 for the open document session only. Hosts can set `disable-macros` on embedded editors to turn off
-the VBA interface and execution.
+the VBA interface and execution. With `customization.activeContent.fileOrigin: 'internet'` a host marks
+a file as from the internet, and its macros cannot be enabled. Neither the consent nor the origin
+is stored.
 
 Reading, listing and editing a document's VBA project (`ooxml-core/vba`) happens in memory and
 makes no request. Running a macro makes none either:

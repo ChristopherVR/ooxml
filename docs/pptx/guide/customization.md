@@ -739,6 +739,22 @@ const customization = {
 Spelling walks the text and notes of the whole deck from the current slide. Thesaurus and Translate
 use the text selected in a shape. Each service gets text only after the user starts its command.
 
+## Macros and controls in files
+
+`activeContent` says what you allow of the macros and controls a presentation carries. It never
+enables anything: macros still wait for Enable Content, and the `disable-macros` attribute overrides
+it.
+
+```ts
+const customization: ViewerCustomization = {
+	activeContent: { fileOrigin: 'internet' },
+};
+```
+
+`fileOrigin: 'internet'` blocks the macros of the file, as PowerPoint does for a file with the Mark
+of the Web: the message bar is red and has no Enable Content. The other fields are described in the
+[embedding guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/embedding.md#macros-and-controls-in-files).
+
 ## Dialog hooks
 
 `dialogHooks` lets you change what a dialog works with and keep its UI. Each

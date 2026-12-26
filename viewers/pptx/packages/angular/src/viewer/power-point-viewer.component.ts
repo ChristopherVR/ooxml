@@ -2921,6 +2921,7 @@ export class PowerPointViewerComponent
 				slides: () => this.editor.slides(),
 				editingText: () => this.canvasEditing.editingId() !== null,
 				updateElements: (updates) => this.updateElements(updates),
+				activeContent: () => this.customizationService.resolved().activeContent,
 				onChange: () => {
 					this.editor.dirty.set(true);
 					this.vbaEdit.update((value) => value + 1);

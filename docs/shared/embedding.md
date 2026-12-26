@@ -20,6 +20,7 @@ page is the map across products.
 | Add your own ribbon tab                                | `ribbonAddIns`               | `ribbonAddIns`               | `ribbonAddIns`                                             | `ribbonAddIns`                   |
 | Own where files are saved and opened                   | `storage`, `file-command`    | `storage`, `file-command`    | `storage`, `onOpenFile`                                    | `storage`, `file-command`        |
 | Supply data for Excel links and connections            | not offered                  | `customization.dataSources`  | not offered                                                | not offered                      |
+| Block macros in files from the internet                | `activeContent.fileOrigin`   | `activeContent.fileOrigin`   | `customization.activeContent.fileOrigin`                   | `activeContent.fileOrigin`       |
 | Share a live document                                  | `collaboration`              | `collaboration`              | `collaboration`                                            | `collaboration`                  |
 | Let your own assistant read and edit the open document | live tools                   | live tools                   | live tools                                                 | live tools                       |
 | Compose only some parts of the UI                      | building blocks              | building blocks              | building blocks                                            | building blocks                  |
@@ -225,6 +226,28 @@ viewer.setCustomization({ regions: { 'dialog.options': 'acme-settings' } });
 
 Mounting a React, Vue or Angular component into a region is covered in the PowerPoint guide
 (`docs/pptx/guide/customization.md`, "Mounting a framework component").
+
+## Macros and controls in files
+
+Every editor opens a file with macros under a message bar and runs nothing until the user selects
+Enable Content, for the open document only. `customization.activeContent` is the same section in all
+four products. It only narrows what is allowed: no value enables macros, and the `disable-macros`
+attribute overrides it.
+
+| Field          | Values                                  | Effect                                                                                                                                      |
+| -------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fileOrigin`   | `'internet'`, `'local'` or unset        | `'internet'` treats the file as Office treats one with the Mark of the Web: the bar is red, has no Enable Content, and nothing can run      |
+| `linkedMacros` | `true` (default), `false`               | `false` keeps buttons whose macro is in another workbook inert. No editor opens a linked workbook for a macro yet, so they are inert anyway |
+| `activeX`      | `'user'` (default), `'off'`, `'prompt'` | Reserved for ActiveX controls, which no editor runs yet: they are shown as pictures                                                         |
+
+A browser cannot see where a file came from, so only the host can say so. Set the section before
+loading the file; the origin is checked again when the user selects Enable Content. A value the
+editors do not know counts as the strictest one.
+
+```ts
+editor.customization = { activeContent: { fileOrigin: 'internet' } };
+await editor.load(attachment, 'Invoice.xlsm');
+```
 
 ## Add-in ribbon tabs
 

@@ -32,7 +32,7 @@ describe('Edit Links > Check Status', () => {
 		expect(await check()).toBe('Source available.');
 		expect(resolve).toHaveBeenCalledTimes(1);
 		expect(resolve).toHaveBeenCalledWith(
-			expect.objectContaining({ target: link.target, index: 0 }),
+			expect.objectContaining({ target: link.target, index: 0, purpose: 'values' }),
 		);
 		expect(externalLinksOf(workbook)[0]).toBe(link);
 	});

@@ -263,7 +263,9 @@ When consent is required, Run Sub and F5 bring focus to that button. After enabl
 use Run Sub or F5 again to run the procedure at the caret. Choose Details to see which open
 handlers run when you enable content. Consent applies to the current document session.
 Untrusted packages show a warning without an Enable Content button. Embedded editors can set
-the `disable-macros` attribute.
+the `disable-macros` attribute, or mark a file as from the internet with
+`customization.activeContent.fileOrigin`, which shows the red bar without that button (see
+[Macros and controls in files](embedding.md#macros-and-controls-in-files)).
 
 ### Stepping through a macro
 

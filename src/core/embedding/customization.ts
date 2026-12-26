@@ -14,6 +14,7 @@ import type { HostBackstagePage } from './backstage';
 import type { PeopleDirectoryProvider } from './people';
 import type { EditorCapabilities } from './capabilities';
 import type { HostAccountProfile, HostHelpLinks } from './host-account';
+import type { ActiveContentCustomization } from './active-content';
 import type { HostMenuCommand } from './menu-commands';
 import type { ProofingProviders } from './proofing';
 
@@ -60,6 +61,8 @@ export interface EditorCustomization<
 	 * `@` stays plain text. The editor makes no request itself; the provider is the host's.
 	 */
 	people?: PeopleDirectoryProvider;
+	/** What the host allows of the macros and controls a document carries; it only ever narrows. */
+	activeContent?: ActiveContentCustomization;
 }
 
 /** Right-click menu customisation every product supports. */

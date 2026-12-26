@@ -1814,6 +1814,7 @@ watchEffect(
 			slides: () => slides.value,
 			editingText: () => !!inlineEdit.inlineEditingElementId.value,
 			updateElements: (updates) => exposedHandle.updateElements(updates),
+			activeContent: () => customization.resolved.value.activeContent,
 			onChange: () => {
 				autosave.isDirty.value = true;
 			},

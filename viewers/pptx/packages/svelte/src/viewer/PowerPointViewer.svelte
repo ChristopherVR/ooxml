@@ -313,6 +313,7 @@
 			slides: () => editor.slides,
 			editingText: () => vm.controller.editingId !== null,
 			updateElements: (updates) => vm.deck.updateElements(updates),
+			activeContent: () => customization.resolved.activeContent,
 			onChange: () => {
 				editor.dirty = true;
 				vm.autosaveCtl.markVbaEdited();

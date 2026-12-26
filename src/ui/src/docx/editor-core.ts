@@ -336,6 +336,7 @@ export class EditorCore {
 							this.shell.chrome?.fileName ?? this.pendingFileName ?? DEFAULT_FILE_NAME,
 						locale: () => this.locale,
 						readOnly: () => this.readOnly || this.collab.active,
+						activeContent: () => this.viewOptions.customizationInput?.activeContent,
 						officeHost: async (signal, basic) =>
 							(await import('./vba-host')).documentVbaHost(this, signal, basic ? 'writer' : 'word'),
 						onChange: () => this.notifyChange(),

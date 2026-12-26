@@ -282,6 +282,8 @@ export interface ViewerCustomization {
 	 * switches the browser's checker and the other commands stay disabled.
 	 */
 	proofing?: import('ooxml-core/embedding').ProofingProviders;
+	/** What the host allows of the macros and controls a presentation carries. */
+	activeContent?: import('ooxml-core/embedding').ActiveContentCustomization;
 	/** Headless hooks into a dialog: its starting draft, its validation and what it applies. */
 	dialogHooks?: ViewerDialogHookMap;
 	/** Host UI that replaces built-in regions (settings, inspector, panels, pages). */

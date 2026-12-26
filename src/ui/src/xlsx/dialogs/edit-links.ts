@@ -239,7 +239,12 @@ export function openEditLinks(ctx: EditorContext): Promise<undefined> {
 			requireCurrent(ctx, t, pick.index, pick.link);
 			const file = provider
 				? await callProvider((signal) =>
-						provider.resolve({ target: pick.link.target, index: pick.index, signal }),
+						provider.resolve({
+							target: pick.link.target,
+							index: pick.index,
+							purpose: 'values',
+							signal,
+						}),
 					)
 				: await pickLinkFile(ctx, pick.link);
 			if (!current() || (!provider && !file)) return;

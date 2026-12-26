@@ -421,6 +421,7 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 		slides: () => state.slidesRef.current,
 		editingText: () => !!state.inlineEditingElementIdRef.current,
 		updateElements: (updates, mayCommit) => updateElements(updates, undefined, mayCommit),
+		activeContent: () => input.customization?.activeContent,
 		onChange: () => {
 			state.setIsDirty(true);
 			refreshVba((value) => value + 1);

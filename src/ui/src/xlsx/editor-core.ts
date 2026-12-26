@@ -215,6 +215,7 @@ export class EditorCore {
 						fileName: () => this.fileName,
 						locale: () => this.locale,
 						readOnly: () => this.readOnly || !!this.collab.wanted,
+						activeContent: () => this.customizationInput?.activeContent,
 						officeHost: async (signal, basic) =>
 							(await import('./vba-host')).workbookVbaHost(this, signal, basic),
 						documentModules: () =>

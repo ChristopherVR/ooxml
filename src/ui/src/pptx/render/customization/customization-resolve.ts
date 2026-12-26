@@ -109,6 +109,8 @@ export interface ResolvedCustomization {
 	hostBackstagePages: readonly HostBackstagePage[];
 	/** The host's proofing services; empty without any. */
 	proofing: import('ooxml-core/embedding').ProofingProviders;
+	/** The host's `activeContent` as given; empty without any. */
+	activeContent: import('ooxml-core/embedding').ActiveContentCustomization;
 }
 
 function addAll<T>(target: Set<T>, values: readonly T[] | undefined): void {
@@ -227,6 +229,7 @@ export function resolveCustomization(
 		regions: resolveRegions(c, panels, dialogs, pages),
 		hostBackstagePages: c.backstage?.extraPages ?? [],
 		proofing: c.proofing ?? {},
+		activeContent: c.activeContent ?? {},
 	};
 }
 

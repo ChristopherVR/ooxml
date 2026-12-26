@@ -482,6 +482,7 @@ export class VisioViewerElement extends BaseElement {
 						fileName: () => this.#fileName,
 						locale: () => this.#locale(),
 						readOnly: () => !this.canEdit || !!this.collaboration,
+						activeContent: () => this.#custom.input?.activeContent,
 						officeHost: async (signal) =>
 							(await import('./vba-host')).drawingVbaHost(
 								this.controller,

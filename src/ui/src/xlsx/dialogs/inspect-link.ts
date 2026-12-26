@@ -76,7 +76,9 @@ export async function inspectLink(
 ): Promise<string | undefined> {
 	const provider = ctx.dataSources?.()?.linkedWorkbooks;
 	const file = provider
-		? await callProvider((signal) => provider.resolve({ target: link.target, index, signal }))
+		? await callProvider((signal) =>
+				provider.resolve({ target: link.target, index, purpose: 'values', signal }),
+			)
 		: await pickLinkFile(ctx, link);
 	if (!current()) return;
 	if (!file) return provider ? ctx.t('Error: the source could not be found.') : undefined;

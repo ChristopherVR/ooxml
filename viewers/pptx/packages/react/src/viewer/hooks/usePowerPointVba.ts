@@ -25,6 +25,7 @@ export function usePowerPointVba(
 				if (!write) throw new Error('The presentation is read-only.');
 				await write(updates, mayCommit);
 			},
+			activeContent: () => latest.current.activeContent?.(),
 			onChange: () => latest.current.onChange(),
 		});
 		session.current = mounted;

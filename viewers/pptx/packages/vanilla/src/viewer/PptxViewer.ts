@@ -479,6 +479,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			slides: () => this.getSlides(),
 			editingText: () => !!this.container.querySelector('[data-inline-editor]'),
 			updateElements: (updates) => this.updateElements(updates),
+			activeContent: () => this.customization.getResolved().activeContent,
 			onChange: () => {
 				this.store.set({ dirty: true });
 				options.onChange?.();

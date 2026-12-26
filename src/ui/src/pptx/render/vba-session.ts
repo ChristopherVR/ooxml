@@ -5,7 +5,7 @@ import {
 	type PptxHandler,
 	type PptxSlide,
 } from 'ooxml-core/pptx';
-import { hasUntrustedVbaProject } from 'ooxml-core/embedding';
+import { hasUntrustedVbaProject, type ActiveContentCustomization } from 'ooxml-core/embedding';
 import type { PresentationShapePort, VbaOfficeHost, VbaOfficeShape } from 'ooxml-core/vba/run';
 import { ProductVba } from '../../vba/product';
 import { canDrillDown, canInteractWithElement } from './element-locks';
@@ -24,6 +24,8 @@ type PowerPointVbaOptions = {
 		mayCommit: () => boolean,
 	) => Promise<void>;
 	readonly editingText?: () => boolean;
+	/** The resolved `customization.activeContent` of the viewer. */
+	readonly activeContent?: () => ActiveContentCustomization | undefined;
 	readonly onChange: () => void;
 };
 
@@ -267,6 +269,7 @@ export function mountPowerPointVba(host: HTMLElement, options: PowerPointVbaOpti
 				fileName: () => options.name() ?? '',
 				locale: options.locale,
 				readOnly: options.readOnly,
+				activeContent: () => options.activeContent?.(),
 				onChange: () => {
 					revision = {};
 					options.onChange();

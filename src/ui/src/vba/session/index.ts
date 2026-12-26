@@ -21,6 +21,7 @@ import type {
 	VbaWorkbookEvent,
 	VbaWorksheetEvent,
 } from 'ooxml-core/vba/run';
+import { resolveActiveContent, type ActiveContentCustomization } from 'ooxml-core/embedding';
 import { alertDialog, confirmDialog } from '../../controls';
 import {
 	isVbaMacroName,
@@ -74,6 +75,8 @@ export interface VbaDocumentSessionOptions {
 		name: string,
 		procedures: readonly string[],
 	) => (() => void) | undefined;
+	/** The host's `customization.activeContent`, read each time it matters. */
+	readonly activeContent?: () => ActiveContentCustomization | null | undefined;
 	readonly startWorker?: () => VbaWorkerChannel | Promise<VbaWorkerChannel>;
 	readonly officeHost?: (
 		signal: AbortSignal,
@@ -303,8 +306,17 @@ export class VbaDocumentSession {
 		this.refresh();
 	}
 
+	/** The host says that this file came from the internet: nothing here may enable it. */
+	get #blocked(): boolean {
+		return resolveActiveContent(this.options.activeContent?.()).macros !== 'prompt';
+	}
+
 	get #t() {
 		return vbaTranslator(vbaUiStrings(this.options.locale()));
+	}
+
+	get #enableReason(): string {
+		return this.#t(this.#blocked ? 'trustInternet' : 'enableToRun');
 	}
 
 	get #ability(): VbaSessionAbility {
@@ -314,7 +326,7 @@ export class VbaDocumentSession {
 				canEdit: false,
 				editReason: this.#t('basicReadOnly'),
 				canRun: !!this.#basic.project && this.#enabled && !this.#busy,
-				...(!this.#enabled ? { runReason: this.#t('enableToRun') } : {}),
+				...(!this.#enabled ? { runReason: this.#enableReason } : {}),
 			};
 		const denied =
 			this.#read.status === 'untrusted'
@@ -334,7 +346,7 @@ export class VbaDocumentSession {
 			...(this.#worksheetError
 				? { runReason: this.#worksheetError, editReason: this.#worksheetError }
 				: !this.#enabled
-					? { runReason: denied ?? this.#t(project ? 'enableToRun' : 'macrosDisabled') }
+					? { runReason: denied ?? (project ? this.#enableReason : this.#t('macrosDisabled')) }
 					: {}),
 			...(project?.locked
 				? { editReason: this.#t('projectLocked') }
@@ -358,7 +370,7 @@ export class VbaDocumentSession {
 	#showTrustIn(host: HTMLElement): OfficeUiVbaTrustBar | undefined {
 		if (this.#enabled) return;
 		const selection = this.#basic?.project;
-		const model = selection
+		const asked = selection
 			? {
 					kind: 'disabled' as const,
 					autoExec: [],
@@ -370,7 +382,12 @@ export class VbaDocumentSession {
 					}),
 				}
 			: trustModelOf(this.#read, this.options.product, this.#t);
-		if (!model) return;
+		if (!asked) return;
+		// A project that is unsafe on its own keeps saying so.
+		const model =
+			this.#blocked && asked.kind !== 'suspicious'
+				? { kind: 'internet' as const, autoExec: asked.autoExec ?? [] }
+				: asked;
 		const bar = this.#trustBars.get(host) ?? this.#createTrustBar(host);
 		this.#trustBars.set(host, bar);
 		bar.model = model;
@@ -402,6 +419,7 @@ export class VbaDocumentSession {
 					(host === this.#macros && !this.#macros.open)
 				)
 					return;
+				if (this.#blocked) return this.#showTrust();
 				const revision = this.#revision;
 				this.#enabled = true;
 				this.#clearTrust();
@@ -746,7 +764,7 @@ export class VbaDocumentSession {
 			return false;
 		if (!this.#enabled) {
 			this.#showTrust();
-			this.options.onNotice(this.#t('enableToRun'));
+			this.options.onNotice(this.#enableReason);
 			return true;
 		}
 		const macro = this.#macroNamed(name);
