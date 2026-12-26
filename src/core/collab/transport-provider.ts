@@ -224,6 +224,7 @@ export function createTransportProvider(
 	awareness.on('update', onAwarenessUpdate);
 
 	return {
+		confirmsSync: transport.confirmsSync === true,
 		get status() {
 			return status;
 		},

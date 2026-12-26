@@ -155,7 +155,7 @@ export function createCollabSession<P extends object = object>(
 			}, options.connectionTimeoutMs ?? CONNECTION_TIMEOUT_MS);
 		if (status === 'connected') {
 			refusal = undefined;
-			gate.arm();
+			if (!provider.confirmsSync) gate.arm();
 		}
 	});
 	provider.on('synced', (synced) => {
@@ -255,7 +255,7 @@ export function createCollabSession<P extends object = object>(
 	};
 	// External providers can already have completed their handshake before we subscribed.
 	if (provider.synced) gate.open();
-	else if (provider.status === 'connected') gate.arm();
+	else if (provider.status === 'connected' && !provider.confirmsSync) gate.arm();
 	if (options.autoConnect !== false && provider.status !== 'connected') provider.connect();
 	return session;
 }

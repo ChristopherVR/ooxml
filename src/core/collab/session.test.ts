@@ -1,3 +1,4 @@
+import * as encoding from 'lib0/encoding';
 import * as Y from 'yjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { applyUpdateSafe } from './codec';
@@ -5,8 +6,10 @@ import { collaborationStateOf } from './embedding';
 import { UpdateRefusedError } from './refusal';
 import { adaptYjsProvider } from './external-provider';
 import { createMemoryHub } from './memory-transport';
+import { INITIAL_SYNC_GRACE_MS } from './policy';
 import { createCollabSession, type CollabSession } from './session';
-import { transportProvider } from './transport-provider';
+import { MESSAGE_SYNC, transportProvider } from './transport-provider';
+import { createWebSocketTransport, type WebSocketLike } from './websocket-transport';
 
 interface Cursor {
 	page: number;
@@ -309,6 +312,60 @@ describe('write gating', () => {
 		const viewer = join(hub, 'Viewer', { user: { name: 'Viewer', role: 'viewer' } });
 		expect(viewer.synced).toBe(true);
 		expect(viewer.canWrite()).toBe(false);
+	});
+
+	it('waits for server sync instead of opening the write gate after the 3s mesh grace period', () => {
+		vi.useFakeTimers();
+		let socket: WebSocketLike | null = null;
+		class SlowSocket implements WebSocketLike {
+			binaryType = '';
+			readyState = 1;
+			onopen: ((event: unknown) => void) | null = null;
+			onclose: ((event: { reason?: string; code?: number }) => void) | null = null;
+			onerror: ((event: unknown) => void) | null = null;
+			onmessage: ((event: { data: unknown }) => void) | null = null;
+			constructor() {
+				socket = this;
+			}
+			send() {}
+			close() {}
+		}
+		const ready = vi.fn();
+		const session = createCollabSession<Cursor>({
+			roomId: 'room-1',
+			provider: transportProvider({
+				transport: createWebSocketTransport({
+					url: 'wss://collab.example/room-1',
+					WebSocket: SlowSocket,
+				}),
+			}),
+			user: { name: 'Ada' },
+			heartbeatMs: 0,
+			onReady: ready,
+		});
+		open.push(session);
+		socket!.onopen?.({});
+		expect(session.status).toBe('connected');
+		expect(session.synced).toBe(false);
+		vi.advanceTimersByTime(INITIAL_SYNC_GRACE_MS * 3);
+		expect(session.gate.isOpen()).toBe(false);
+		expect(session.canWrite()).toBe(false);
+		expect(ready).not.toHaveBeenCalled();
+
+		// Server answers SYNC_STEP2 after > 3 seconds.
+		const serverDoc = new Y.Doc();
+		serverDoc.getText('t').insert(0, 'existing');
+		const encoder = encoding.createEncoder();
+		encoding.writeVarUint(encoder, MESSAGE_SYNC);
+		encoding.writeVarUint(encoder, 1); // SYNC_STEP2
+		encoding.writeVarUint8Array(encoder, Y.encodeStateAsUpdate(serverDoc));
+		socket!.onmessage?.({ data: encoding.toUint8Array(encoder) });
+
+		expect(session.synced).toBe(true);
+		expect(session.canWrite()).toBe(true);
+		expect(ready).toHaveBeenCalledWith({ synced: true });
+		expect(session.doc.getText('t').toString()).toBe('existing');
+		serverDoc.destroy();
 	});
 
 	it('rejects an invalid room id up front', () => {

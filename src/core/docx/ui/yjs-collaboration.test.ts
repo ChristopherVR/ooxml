@@ -4,8 +4,10 @@ import * as Y from 'yjs';
 import {
 	createCollabSession,
 	createMemoryHub,
+	createWebSocketTransport,
 	transportProvider,
 	type CollabSession,
+	type WebSocketLike,
 } from '../../collab/index';
 import { WordYjsCollaboration } from './yjs-collaboration';
 import { markSpecs } from './schema-marks';
@@ -213,6 +215,43 @@ describe('Word room bootstrap', () => {
 		bindings.push(binding);
 		expect(a!.synced).toBe(false);
 		expect(a!.doc.getXmlFragment('docx:body').length).toBeGreaterThan(0);
+	});
+	it('refuses seedWithoutSync when the provider confirms sync from a server', () => {
+		class StubSocket implements WebSocketLike {
+			binaryType = '';
+			readyState = 1;
+			onopen = null;
+			onclose = null;
+			onerror = null;
+			onmessage = null;
+			send() {}
+			close() {}
+		}
+		const session = createCollabSession({
+			roomId: 'word',
+			provider: transportProvider({
+				transport: createWebSocketTransport({
+					url: 'wss://collab.example/word',
+					WebSocket: StubSocket,
+				}),
+			}),
+			user: { name: 'Ada' },
+			autoConnect: false,
+			heartbeatMs: 0,
+			teardown: false,
+		});
+		sessions.push(session);
+		session.gate.open();
+		const initial = schema.node('doc', null, [schema.node('paragraph', null, [schema.text('Hi')])]);
+		expect(
+			() =>
+				new WordYjsCollaboration(session, initial, {
+					documentId: 'package-id',
+					initializeIfEmpty: true,
+					seedWithoutSync: true,
+				}),
+		).toThrow(/initial provider synchronization/);
+		expect(session.doc.getXmlFragment('docx:body').length).toBe(0);
 	});
 	describe('where something throws', () => {
 		const initial = schema.node('doc', null, schema.node('paragraph', null, schema.text('Text')));

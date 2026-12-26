@@ -62,6 +62,7 @@ describe('external Yjs provider lifecycle', () => {
 		const source = mockProvider({ wsconnecting: true });
 		const adapter = adaptYjsProvider(source.provider);
 		expect(adapter.status).toBe('connecting');
+		expect(adapter.confirmsSync).toBe(true);
 		adapter.connect();
 		expect(source.provider.connect).not.toHaveBeenCalled();
 		adapter.destroy();
@@ -70,5 +71,14 @@ describe('external Yjs provider lifecycle', () => {
 		adapter.disconnect();
 		expect(source.provider.destroy).toHaveBeenCalledOnce();
 		expect([...source.listeners.values()].every((entries) => entries.size === 0)).toBe(true);
+	});
+
+	it('marks WebSocket providers as confirming sync and WebRTC providers as mesh', () => {
+		const ws = adaptYjsProvider(mockProvider({ wsconnected: false }).provider);
+		const rtc = adaptYjsProvider(mockProvider({ connected: false }).provider);
+		expect(ws.confirmsSync).toBe(true);
+		expect(rtc.confirmsSync).toBe(false);
+		ws.destroy();
+		rtc.destroy();
 	});
 });

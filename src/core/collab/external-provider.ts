@@ -48,6 +48,7 @@ export function adaptYjsProvider(provider: YjsProviderLike): SyncProvider {
 		},
 	});
 	let destroyed = false;
+	const confirmsSync = 'wsconnected' in provider || 'wsconnecting' in provider;
 	let status: ConnectionStatus =
 		provider.wsconnected || provider.connected
 			? 'connected'
@@ -93,6 +94,7 @@ export function adaptYjsProvider(provider: YjsProviderLike): SyncProvider {
 		events.emit('error', cause instanceof Error ? cause : new Error('Provider connection error'));
 	});
 	return {
+		confirmsSync,
 		get status() {
 			return status;
 		},

@@ -31,6 +31,11 @@ export interface TransportHandlers {
 
 /** A bidirectional, ordered-enough byte channel. Reconnect policy belongs to the transport. */
 export interface Transport {
+	/**
+	 * True when a server always answers the initial sync handshake (even for an empty room), so the
+	 * session waits for `synced` instead of falling back to the mesh grace timer.
+	 */
+	readonly confirmsSync?: boolean;
 	connect: (handlers: TransportHandlers) => void;
 	/** Send to the room. Silently dropped while closed; the provider re-syncs on the next `open`. */
 	send: (data: Uint8Array) => void;
@@ -50,6 +55,11 @@ export interface ProviderEvents {
 export interface SyncProvider {
 	readonly status: ConnectionStatus;
 	readonly synced: boolean;
+	/**
+	 * True when a server always signals initial `synced` (even for an empty room), so the session
+	 * does not open its write gate or seed the room before `synced` arrives.
+	 */
+	readonly confirmsSync?: boolean;
 	connect: () => void;
 	disconnect: () => void;
 	/** Request another state exchange without closing the connection, when supported. */

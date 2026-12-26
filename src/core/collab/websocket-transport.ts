@@ -174,6 +174,7 @@ export function createWebSocketTransport(options: WebSocketTransportOptions): Tr
 	};
 
 	return {
+		confirmsSync: true,
 		connect(next) {
 			handlers = next;
 			generation++;

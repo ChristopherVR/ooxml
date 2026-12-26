@@ -102,7 +102,12 @@ export class WordYjsCollaboration {
 	) {
 		if (
 			!session.synced &&
-			!(options.seedWithoutSync && options.initializeIfEmpty && session.gate.isOpen())
+			!(
+				options.seedWithoutSync &&
+				options.initializeIfEmpty &&
+				session.gate.isOpen() &&
+				!session.provider.confirmsSync
+			)
 		)
 			throw new Error('Wait for initial provider synchronization before joining Word.');
 		if (!options.documentId.trim()) throw new Error('A matching source documentId is required.');

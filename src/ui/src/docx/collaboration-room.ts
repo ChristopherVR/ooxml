@@ -148,7 +148,8 @@ export class DocxRoom {
 		this.#changed();
 		try {
 			const create = options.intent !== 'join';
-			await this.#until(opened.session, create);
+			const allowWithoutSync = create && !opened.session.provider.confirmsSync;
+			await this.#until(opened.session, allowWithoutSync);
 			if (epoch !== this.#epoch) return;
 			if (!this.host.ready()) {
 				this.leave();
@@ -159,7 +160,7 @@ export class DocxRoom {
 			this.host.join(opened.session, {
 				documentId: options.roomId || opened.session.roomId,
 				initializeIfEmpty: create,
-				...(create && !opened.session.synced ? { seedWithoutSync: true } : {}),
+				...(allowWithoutSync && !opened.session.synced ? { seedWithoutSync: true } : {}),
 			});
 		} catch (cause) {
 			if (epoch === this.#epoch) this.leave();
@@ -167,8 +168,8 @@ export class DocxRoom {
 		}
 	}
 
-	/** Resolves once the room exchanged state, or (for a creator) once the write gate opened. */
-	#until(session: CollabSession, create: boolean): Promise<void> {
+	/** Resolves once the room exchanged state, or (for a mesh creator) once the write gate opened. */
+	#until(session: CollabSession, allowWithoutSync: boolean): Promise<void> {
 		return new Promise<void>((resolve) => {
 			const stops: Array<() => void> = [];
 			const done = () => {
@@ -177,7 +178,7 @@ export class DocxRoom {
 				resolve();
 			};
 			const check = () => {
-				if (session.synced || (create && session.gate.isOpen())) done();
+				if (session.synced || (allowWithoutSync && session.gate.isOpen())) done();
 			};
 			this.#cancelWait = done;
 			stops.push(session.on('synced', check), session.on('ready', check));

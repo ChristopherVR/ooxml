@@ -1,14 +1,18 @@
 // @vitest-environment jsdom
 // The shared embedding contract on <docx-editor>: the `collaboration` property joins a room over
 // the in-memory hub, reports state through `collaboration-change`, and cleans up by ownership.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as Y from 'yjs';
 import { createDocument } from 'ooxml-core/docx';
 import {
 	createCollabSession,
 	createMemoryHub,
+	INITIAL_SYNC_GRACE_MS,
+	MESSAGE_SYNC,
 	transportProvider,
 	UPDATE_REFUSAL_MESSAGES,
 	type CollabSession,
+	type WebSocketLike,
 } from 'ooxml-core/collab';
 import { collabStrings } from 'ooxml-core/i18n';
 import type { EditorView } from 'prosemirror-view';
@@ -21,6 +25,8 @@ const sessions: CollabSession[] = [];
 const editors: DocxEditorElement[] = [];
 
 afterEach(() => {
+	vi.useRealTimers();
+	vi.unstubAllGlobals();
 	for (const editor of editors.splice(0)) {
 		editor.stopCollaboration(true);
 		editor.remove();
@@ -289,5 +295,154 @@ describe('docx-editor collaboration while removed', () => {
 		expect(a.collaborationState.active).toBe(true);
 		expect(textOf(a)).toBe(textOf(b));
 		expect(textOf(a)).toContain('away');
+	});
+});
+
+describe('delayed server initial sync', () => {
+	function encodeStep2(doc: Y.Doc): Uint8Array {
+		const payload = Y.encodeStateAsUpdate(doc);
+		const length: number[] = [];
+		let n = payload.byteLength;
+		while (n > 0x7f) {
+			length.push(0x80 | (n & 0x7f));
+			n >>>= 7;
+		}
+		length.push(n);
+		const out = new Uint8Array(2 + length.length + payload.byteLength);
+		out[0] = MESSAGE_SYNC;
+		out[1] = 1; // SYNC_STEP2
+		out.set(length, 2);
+		out.set(payload, 2 + length.length);
+		return out;
+	}
+
+	it('does not seed an existing server room when the server answers after 3 seconds', async () => {
+		// Build the existing room state on a server doc with distinct text and page setup.
+		const hub = createMemoryHub();
+		const existingEditor = mount();
+		const existingDoc = createDocument();
+		existingDoc.page = { ...existingDoc.page, width: 960, height: 720 };
+		existingDoc.blocks = [{ type: 'paragraph', id: 'p-existing', runs: [{ text: 'Server room' }] }];
+		existingEditor.documentModel = existingDoc;
+		const existingSession = hostSession(hub, 'Existing');
+		existingSession.gate.open();
+		existingEditor.startYjsCollaboration(existingSession, {
+			documentId: 'slow-room',
+			initializeIfEmpty: true,
+			seedWithoutSync: true,
+		});
+		const serverDoc = new Y.Doc();
+		Y.applyUpdate(serverDoc, Y.encodeStateAsUpdate(existingSession.doc));
+
+		// Stub a WebSocket that connects immediately but delays its SYNC_STEP2 beyond 3 seconds.
+		const sent: Uint8Array[] = [];
+		let socket: WebSocketLike | null = null;
+		class SlowServerSocket implements WebSocketLike {
+			binaryType = '';
+			readyState = 1;
+			onopen: ((event: unknown) => void) | null = null;
+			onclose: ((event: { reason?: string; code?: number }) => void) | null = null;
+			onerror: ((event: unknown) => void) | null = null;
+			onmessage: ((event: { data: unknown }) => void) | null = null;
+			constructor() {
+				socket = this;
+			}
+			send(data: Uint8Array) {
+				sent.push(data.slice());
+			}
+			close() {}
+		}
+		vi.stubGlobal('WebSocket', SlowServerSocket);
+		vi.useFakeTimers();
+
+		const joiner = mount();
+		const localDoc = createDocument();
+		localDoc.page = { ...localDoc.page, width: 612, height: 792 };
+		localDoc.blocks = [{ type: 'paragraph', id: 'p-local', runs: [{ text: 'Local draft' }] }];
+		joiner.documentModel = localDoc;
+
+		joiner.collaboration = {
+			roomId: 'slow-room',
+			serverUrl: 'wss://collab.example/docx',
+			intent: 'create',
+		};
+		expect(socket).not.toBeNull();
+		socket!.onopen?.({});
+		expect(joiner.collaborationState).toMatchObject({
+			active: true,
+			status: 'connected',
+			synced: false,
+		});
+		const sentAtOpen = sent.length;
+
+		// Wait past the 3-second mesh grace period while the server still has not answered.
+		await vi.advanceTimersByTimeAsync(INITIAL_SYNC_GRACE_MS + 2_000);
+		expect(joiner.collaborationState.synced).toBe(false);
+		expect(sent.length).toBe(sentAtOpen);
+
+		// Now the server finally answers SYNC_STEP2 with the existing room state.
+		socket!.onmessage?.({ data: encodeStep2(serverDoc) });
+		await Promise.resolve();
+		await Promise.resolve();
+
+		expect(joiner.collaborationState.synced).toBe(true);
+		expect(textOf(joiner)).toBe('Server room');
+		expect(textOf(joiner)).not.toContain('Local draft');
+		expect(joiner.documentModel!.page.width).toBe(960);
+		expect(joiner.documentModel!.page.height).toBe(720);
+		// No SYNC_UPDATE (type 0, sub-type 2) seeding the local draft was sent to the server.
+		expect(sent.slice(sentAtOpen).some((msg) => msg[0] === MESSAGE_SYNC && msg[1] === 2)).toBe(
+			false,
+		);
+		serverDoc.destroy();
+	});
+
+	it('seeds a genuinely empty server room once the delayed SYNC_STEP2 arrives', async () => {
+		let socket: WebSocketLike | null = null;
+		const sent: Uint8Array[] = [];
+		class SlowEmptyServerSocket implements WebSocketLike {
+			binaryType = '';
+			readyState = 1;
+			onopen: ((event: unknown) => void) | null = null;
+			onclose: ((event: { reason?: string; code?: number }) => void) | null = null;
+			onerror: ((event: unknown) => void) | null = null;
+			onmessage: ((event: { data: unknown }) => void) | null = null;
+			constructor() {
+				socket = this;
+			}
+			send(data: Uint8Array) {
+				sent.push(data.slice());
+			}
+			close() {}
+		}
+		vi.stubGlobal('WebSocket', SlowEmptyServerSocket);
+		vi.useFakeTimers();
+
+		const creator = mount();
+		const localDoc = createDocument();
+		localDoc.page = { ...localDoc.page, width: 840, height: 600 };
+		localDoc.blocks = [{ type: 'paragraph', id: 'p-new', runs: [{ text: 'Fresh document' }] }];
+		creator.documentModel = localDoc;
+
+		creator.collaboration = {
+			roomId: 'empty-slow-room',
+			serverUrl: 'wss://collab.example/docx',
+			intent: 'create',
+		};
+		socket!.onopen?.({});
+		await vi.advanceTimersByTimeAsync(INITIAL_SYNC_GRACE_MS + 2_000);
+		expect(creator.collaborationState.synced).toBe(false);
+
+		const emptyServerDoc = new Y.Doc();
+		socket!.onmessage?.({ data: encodeStep2(emptyServerDoc) });
+		await Promise.resolve();
+		await Promise.resolve();
+
+		expect(creator.collaborationState.synced).toBe(true);
+		expect(textOf(creator)).toBe('Fresh document');
+		expect(creator.documentModel!.page.width).toBe(840);
+		// Creator seeded the empty room and sent a SYNC_UPDATE to the server.
+		expect(sent.some((msg) => msg[0] === MESSAGE_SYNC && msg[1] === 2)).toBe(true);
+		emptyServerDoc.destroy();
 	});
 });
