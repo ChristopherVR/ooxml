@@ -326,6 +326,7 @@ const shared = {
 		'i18n/index': 'i18n/index.ts',
 		'i18n/japanese-korean': 'i18n/japanese-korean.ts',
 		'ai/index': 'ai/index.ts',
+		'proofing/index': 'proofing/index.ts',
 		'speech/index': 'speech/index.ts',
 		'ribbon/index': 'ribbon/index.ts',
 		'embedding/index': 'embedding/index.ts',

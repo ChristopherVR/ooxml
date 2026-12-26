@@ -139,6 +139,11 @@
 			"import": "./dist/ai/index.mjs",
 			"require": "./dist/ai/index.cjs"
 		},
+		"./proofing": {
+			"types": "./dist/proofing/index.d.ts",
+			"import": "./dist/proofing/index.mjs",
+			"require": "./dist/proofing/index.cjs"
+		},
 		"./speech": {
 			"types": "./dist/speech/index.d.ts",
 			"import": "./dist/speech/index.mjs",
