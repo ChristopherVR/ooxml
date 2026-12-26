@@ -2102,9 +2102,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       type checks that content of a shared room gets (any page can write the clipboard), the newer
       copy winning over what the viewer copied earlier, and an entry in `PRIVACY.md`.
 
-- [ ] **P2** In a shared PowerPoint room, the files of an element that was deleted stay in the room
-      as text and keep counting against its file budget (`editor/render/collaboration-sync.ts`).
-
 - [ ] **P2** Pasting a slide with speaker notes into another PowerPoint deck that has a notes master
       gives the pasted notes that deck's notes master, since a presentation has one
       (`import-slide-package.ts`, verified in `import-slide-package.test.ts`). Not yet confirmed in

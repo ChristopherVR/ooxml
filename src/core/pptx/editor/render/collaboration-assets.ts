@@ -9,11 +9,10 @@
  * same element: `writeAssetFields` only touches the assets map when the
  * stored payload actually differs from the incoming value.
  *
- * Known, accepted cost: asset entries are NOT garbage-collected when the
- * element that referenced them is deleted outright (only an explicit
- * field-clear removes its entry, via the `else` branch below). A long-lived
- * room's `pptx:assets` map can only grow. No sweep is implemented in this
- * pass; correct GC across concurrent/offline peers is a separate problem.
+ * Asset entries are pruned when their referencing element or slide is removed
+ * (`pruneUnusedAssets`, called from `reconcileSlidesInYDoc` and `writeSlidesToYDoc`),
+ * so deleted elements do not leave text behind in `pptx:assets` or consume the
+ * room's file budget.
  */
 
 import { sharedValue } from './collaboration-media-token';
@@ -176,6 +175,19 @@ export function reconcileAssetFields(
 				if (existingRef === key) assets.delete(existingRef);
 			}
 		}
+	}
+}
+
+/** Delete any entries in `assets` that are no longer referenced by any slide element. */
+export function pruneUnusedAssets(assets: YMapLike, referenced: ReadonlySet<string>): void {
+	const unused: string[] = [];
+	assets.forEach((_value, key) => {
+		if (!referenced.has(key)) {
+			unused.push(key);
+		}
+	});
+	for (const key of unused) {
+		assets.delete(key);
 	}
 }
 

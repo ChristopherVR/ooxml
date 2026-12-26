@@ -37,9 +37,11 @@ import {
 	getAssetsMap,
 	isAssetRefKey,
 	isAssetVersionKey,
+	pruneUnusedAssets,
 	readAssetFields,
 	writeAssetFields,
 } from './collaboration-assets';
+import { filesInUse } from './collaboration-media-scan';
 import {
 	isEditNoteKey,
 	holdAwaited,
@@ -853,6 +855,7 @@ export function writeSlidesToYDoc(
 				if (arr.length > 0) arr.delete(0, arr.length);
 				roomEdits(ydoc).clear();
 				arr.push(replacement);
+				pruneUnusedAssets(assets, filesInUse(ydoc).assets);
 			}, origin),
 		media.dataUrlIds(),
 	);

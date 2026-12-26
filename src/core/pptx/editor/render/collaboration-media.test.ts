@@ -949,6 +949,40 @@ describe('collaboration media: files inserted at this page count against the bud
 		expect(codes(joiner)).toEqual([]);
 	});
 
+	it('prunes deleted element assets from the room and frees their file budget', () => {
+		const { sharer, joiner } = room();
+		configureCollaborationMedia(asDoc(sharer), { maxBytes: 100 * KB });
+		const firstData = file(60 * KB, 'application/pdf', 'A');
+		const secondData = file(60 * KB, 'application/pdf', 'B');
+		const first = picture(file(4, 'image/png'), { id: 'first', oleEmbeddedData: firstData });
+		const second = picture(file(4, 'image/png'), { id: 'second', oleEmbeddedData: secondData });
+
+		publish(sharer, first);
+		const firstKey = assetKey('first', 'oleEmbeddedData', 's1');
+		expect(getAssetsMap(asDoc(sharer)).get(firstKey)).toBe(firstData);
+		expect(getAssetsMap(asDoc(joiner)).get(firstKey)).toBe(firstData);
+
+		// Deleting the element removes its asset from pptx:assets on both sides.
+		publish(sharer);
+		expect(getAssetsMap(asDoc(sharer)).get(firstKey)).toBeUndefined();
+		expect(getAssetsMap(asDoc(joiner)).get(firstKey)).toBeUndefined();
+
+		// The freed budget now allows a new 60 KB asset to fit without being withheld.
+		publish(sharer, second);
+		expect(readSlidesFromYDoc(asDoc(joiner))[0]!.elements).toMatchObject([
+			{ id: 'second', oleEmbeddedData: secondData },
+		]);
+		expect(codes(joiner)).toEqual([]);
+		expect(codes(sharer)).toEqual([]);
+
+		// Deleting the entire slide also removes its assets from pptx:assets.
+		const secondKey = assetKey('second', 'oleEmbeddedData', 's1');
+		expect(getAssetsMap(asDoc(sharer)).get(secondKey)).toBe(secondData);
+		reconcileSlidesInYDoc([], asDoc(sharer), factories);
+		expect(getAssetsMap(asDoc(sharer)).get(secondKey)).toBeUndefined();
+		expect(getAssetsMap(asDoc(joiner)).get(secondKey)).toBeUndefined();
+	});
+
 	it('tells a paste what the room still takes, only while its slides are shown there', () => {
 		const { sharer } = room();
 		configureCollaborationMedia(asDoc(sharer), { maxBytes: 100 * KB });

@@ -4892,6 +4892,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `PptxHandlerRuntimeSaveSlideWriter.ts`). Evidence:
       `src/core/pptx/__tests__/integration/collaboration-alternate-content-save.test.ts`.
 
+- [x] **P2** In a shared PowerPoint room, deleting an element or slide prunes its unreferenced
+      entries from `pptx:assets` in the same transaction so they no longer remain as text or count
+      against the room's file budget (`src/core/pptx/editor/render/collaboration-assets.ts`,
+      `collaboration-sync.ts`, `collaboration-reconcile.ts`). Evidence:
+      `src/core/pptx/editor/render/collaboration-media.test.ts`.
+
 ## Visio
 
 ### File format and model

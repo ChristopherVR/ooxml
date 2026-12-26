@@ -26,8 +26,9 @@
 
 import type { PptxElement, PptxSlide } from 'ooxml-core/pptx';
 
-import { getAssetsMap, reconcileAssetFields } from './collaboration-assets';
+import { getAssetsMap, pruneUnusedAssets, reconcileAssetFields } from './collaboration-assets';
 import { type CollaborationMedia, collaborationMedia } from './collaboration-media';
+import { filesInUse } from './collaboration-media-scan';
 import { type EditPlace, isLoggedKey, type RoomEdits, roomEdits } from './collaboration-edits';
 import { forgetLiveText } from './collaboration-live-text';
 import { isLeftAlone, keptText, roomTextOf } from './collaboration-kept-values';
@@ -457,6 +458,7 @@ export function reconcileSlidesInYDoc(
 					update: (map, slide) => reconcileSlideYMap(map, slide, factories, assets, media, edits),
 				});
 				edits.finish(arr, origin);
+				pruneUnusedAssets(assets, filesInUse(ydoc).assets);
 			}, origin),
 		media.dataUrlIds(),
 	);
