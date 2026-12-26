@@ -1,5 +1,6 @@
 import { XmlObject } from '../../types';
-import type { PptxThemeColorScheme, PptxThemeFontScheme } from '../../types';
+import type { PptxSmartTagType, PptxThemeColorScheme, PptxThemeFontScheme } from '../../types';
+import { buildSmartTagListXml, SMART_TAGS_REL_TYPE } from '../../utils/smart-tags-parser';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeThemeLoading';
 import {
 	applyColorSchemeToMap,
@@ -207,6 +208,87 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 		this.zip.file(overridePath, this.builder.build(data));
 		return true;
+	}
+
+	/**
+	 * Author, update, or remove the presentation's `p:smartTags` recognizer
+	 * part (`ppt/smartTags/tag1.xml`) and its `p:presentation/p:smartTags`
+	 * reference. Passing an empty list removes any existing smart-tags part
+	 * and reference.
+	 */
+	public async updateSmartTagTypes(types: readonly PptxSmartTagType[]): Promise<void> {
+		const pres = this.presentationData?.['p:presentation'] as XmlObject | undefined;
+		if (!pres) {
+			return;
+		}
+		const relsPath = 'ppt/_rels/presentation.xml.rels';
+		const relsFile = this.zip.file(relsPath);
+		const relsData = relsFile
+			? (this.parser.parse(await relsFile.async('string')) as XmlObject)
+			: ({
+					Relationships: {
+						'@_xmlns': 'http://schemas.openxmlformats.org/package/2006/relationships',
+					},
+				} as XmlObject);
+		const relRoot = (relsData['Relationships'] ?? {}) as XmlObject;
+		const existingRels = relRoot['Relationship'];
+		const rels: XmlObject[] = Array.isArray(existingRels)
+			? [...existingRels]
+			: existingRels
+				? [existingRels as XmlObject]
+				: [];
+
+		const existingNode = pres['p:smartTags'] as XmlObject | undefined;
+		const existingRelId = String(existingNode?.['@_r:id'] ?? '').trim();
+		const existingRelIndex = rels.findIndex(
+			(r) =>
+				(existingRelId && String(r['@_Id'] ?? '').trim() === existingRelId) ||
+				String(r['@_Type'] ?? '').trim() === SMART_TAGS_REL_TYPE,
+		);
+
+		if (types.length === 0) {
+			delete pres['p:smartTags'];
+			if (existingRelIndex >= 0) {
+				const target = String(rels[existingRelIndex]?.['@_Target'] ?? '').trim();
+				if (target) {
+					const partPath = target.startsWith('ppt/') ? target : `ppt/${target.replace(/^\//, '')}`;
+					this.zip.remove(partPath);
+				}
+				rels.splice(existingRelIndex, 1);
+				if (rels.length === 0) delete relRoot['Relationship'];
+				else relRoot['Relationship'] = rels.length === 1 ? rels[0] : rels;
+				relsData['Relationships'] = relRoot;
+				this.zip.file(relsPath, this.builder.build(relsData));
+			}
+			return;
+		}
+
+		let relId = existingRelId;
+		let targetRel = 'smartTags/tag1.xml';
+		if (existingRelIndex >= 0) {
+			relId = String(rels[existingRelIndex]?.['@_Id'] ?? relId).trim();
+			const existingTarget = String(rels[existingRelIndex]?.['@_Target'] ?? '').trim();
+			if (existingTarget) targetRel = existingTarget;
+		} else {
+			const usedIds = new Set(rels.map((r) => String(r['@_Id'] ?? '').trim()));
+			let nextNum = 1;
+			while (usedIds.has(`rId${nextNum}`)) nextNum++;
+			relId = `rId${nextNum}`;
+			rels.push({
+				'@_Id': relId,
+				'@_Type': SMART_TAGS_REL_TYPE,
+				'@_Target': targetRel,
+			});
+			relRoot['Relationship'] = rels.length === 1 ? rels[0] : rels;
+			relsData['Relationships'] = relRoot;
+			this.zip.file(relsPath, this.builder.build(relsData));
+		}
+
+		const partPath = targetRel.startsWith('ppt/')
+			? targetRel
+			: `ppt/${targetRel.replace(/^\//, '')}`;
+		this.zip.file(partPath, buildSmartTagListXml(types));
+		pres['p:smartTags'] = { '@_r:id': relId };
 	}
 
 	/**

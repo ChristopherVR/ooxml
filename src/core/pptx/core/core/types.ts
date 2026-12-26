@@ -523,6 +523,7 @@ export interface IPptxHandlerRuntime {
 			fontScheme?: PptxThemeFontScheme;
 		},
 	): Promise<boolean>;
+	updateSmartTagTypes(types: readonly import('../types').PptxSmartTagType[]): Promise<void>;
 	applyTheme(
 		colorScheme: PptxThemeColorScheme,
 		fontScheme: PptxThemeFontScheme,

@@ -112,4 +112,23 @@ describe('p:smartTags (preserve only) and p:custDataLst/p:tags (authored) refere
 		expect(presentationXml).toContain(`<p:tags r:id="${relMatch![1]}"/>`);
 		expect(presentationXml).not.toContain('<p:smartTags');
 	});
+
+	it('parses, edits, and removes p:smartTags recognizer types via updateSmartTagTypes', async () => {
+		const { handler, data } = await buildDeckWithSmartTagsAndCustDataTags();
+		expect(data.smartTags?.types).toStrictEqual([{ namespaceUri: 'urn:example', name: 'Example' }]);
+
+		await handler.updateSmartTagTypes([
+			{ namespaceUri: 'urn:custom', name: 'Ticker', url: 'https://example.com/ticker' },
+		]);
+		const updated = await handler.save(data.slides);
+		const reloaded = await new PptxHandler().load(updated.buffer as ArrayBuffer);
+		expect(reloaded.smartTags?.types).toStrictEqual([
+			{ namespaceUri: 'urn:custom', name: 'Ticker', url: 'https://example.com/ticker' },
+		]);
+
+		await handler.updateSmartTagTypes([]);
+		const cleared = await handler.save(data.slides);
+		const reloadedCleared = await new PptxHandler().load(cleared.buffer as ArrayBuffer);
+		expect(reloadedCleared.smartTags).toBeUndefined();
+	});
 });

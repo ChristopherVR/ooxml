@@ -645,11 +645,30 @@ export interface PptxPhotoAlbum {
  * only captures enough to preserve an authored reference losslessly: the
  * relationship id and, when resolvable, the target part path.
  */
+/**
+ * One recognizer entry (`p:smartTagType`) inside a presentation smart-tags
+ * recognizer part (`ppt/smartTags/tag*.xml`, ECMA-376 Part 1, S19.2.1.42).
+ */
+export interface PptxSmartTagType {
+	/** Recognizer namespace URI (`@namespaceuri`). */
+	namespaceUri: string;
+	/** Recognizer local name (`@name`). */
+	name: string;
+	/** Optional recognizer download/info URL (`@url`). */
+	url?: string | undefined;
+}
+
+/**
+ * Presentation-level smart tags reference (`p:presentation/p:smartTags`,
+ * CT_SmartTags, ECMA-376 Part 1, S19.2.1.42).
+ */
 export interface PptxSmartTagsReference {
 	/** Relationship id from `p:smartTags/@r:id`. */
 	relId: string;
 	/** Resolved ZIP path of the referenced recognizer part, when resolvable. */
 	targetPath?: string;
+	/** Parsed `p:smartTagType` entries from the referenced recognizer part. */
+	types?: PptxSmartTagType[] | undefined;
 	/** Raw `p:smartTags` XML retained for lossless round-trip. */
 	rawXml?: XmlObject | undefined;
 }

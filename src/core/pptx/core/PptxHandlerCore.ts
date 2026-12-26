@@ -479,6 +479,17 @@ export class PptxHandlerCore {
 	}
 
 	/**
+	 * Author, update, or remove the presentation's `p:smartTags` recognizer
+	 * part (`ppt/smartTags/tag1.xml`) and its `p:presentation/p:smartTags`
+	 * reference.
+	 */
+	public async updateSmartTagTypes(
+		types: readonly import('./types').PptxSmartTagType[],
+	): Promise<void> {
+		await this.runtime.updateSmartTagTypes(types);
+	}
+
+	/**
 	 * Update the theme’s font scheme (heading + body typefaces).
 	 *
 	 * @param fontScheme - A {@link PptxThemeFontScheme} with font family names.
