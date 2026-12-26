@@ -41,10 +41,16 @@ export interface DesignerHost {
 	/** Puts `elements` on the slide in one undo step and selects nothing. */
 	apply(slideId: string, elements: PptxElement[]): void;
 	/**
-	 * The Format pane, which Designer takes the place of. It is really closed meanwhile: a command
-	 * that opens it then does so, instead of finding it open behind Designer.
+	 * The panes Designer takes the place of: Format, Comments, Selection. They are really closed
+	 * meanwhile: a command for one then opens it, instead of closing it unseen behind Designer.
 	 */
-	formatPane?: { isOpen(): boolean; setOpen(isOpen: boolean): void };
+	panes?: readonly DesignerNeighbour[];
+}
+
+/** Another pane of the viewer, as Designer closes it and gives it back. */
+export interface DesignerNeighbour {
+	isOpen(): boolean;
+	setOpen(isOpen: boolean): void;
 }
 
 export interface DesignerState {
@@ -64,21 +70,23 @@ export function createDesignerController(host: DesignerHost): DesignerController
 	const store = createControllerStore<DesignerState>({ isOpen: false });
 	let session: DesignerSession | undefined;
 	let loading: AbortController | undefined;
-	let hasClosedFormat = false;
-	/** A binding may tell only after its next render that the Format pane is closed. */
-	let isFormatClosed = false;
+	/** What Designer closed, to give it back. */
+	let closed: DesignerNeighbour[] = [];
+	/** A binding may tell only after its next render that these are closed. */
+	const closing = new Set<DesignerNeighbour>();
 	const isOffered = (): boolean => host.options()?.enabled !== false;
 
-	/** `isReplaced`: by a pane that opened, so the Format pane stays closed. */
+	/** `isReplaced`: by a pane that opened, so the others stay closed. */
 	const end = (isReplaced: boolean): void => {
 		loading?.abort();
 		loading = undefined;
 		session?.end();
 		session = undefined;
 		if (store.getSnapshot().isOpen) store.set({ isOpen: false });
-		const isBack = hasClosedFormat && !isReplaced;
-		hasClosedFormat = false;
-		if (isBack) host.formatPane?.setOpen(true);
+		const back = isReplaced ? [] : closed;
+		closed = [];
+		closing.clear();
+		for (const pane of back) pane.setOpen(true);
 	};
 	const close = (): void => end(false);
 
@@ -98,9 +106,10 @@ export function createDesignerController(host: DesignerHost): DesignerController
 		loading = undefined;
 		if (!code) return close();
 		session = code.startDesignerSession(host, close, () => end(true));
-		hasClosedFormat = host.formatPane?.isOpen() ?? false;
-		isFormatClosed = !hasClosedFormat;
-		if (hasClosedFormat) host.formatPane?.setOpen(false);
+		closed = (host.panes ?? []).filter((pane) => pane.isOpen());
+		// All of them first: closing one may call sync() at once.
+		for (const pane of closed) closing.add(pane);
+		for (const pane of closed) pane.setOpen(false);
 	};
 
 	return {
@@ -116,11 +125,11 @@ export function createDesignerController(host: DesignerHost): DesignerController
 			// Read here even while the pane loads: a reactive scope then runs again for all of it.
 			host.view();
 			host.locale();
-			const isFormatOpen = host.formatPane?.isOpen() ?? false;
+			const opened = (host.panes ?? []).filter((pane) => pane.isOpen());
 			if (!isOffered()) return close();
 			if (!session) return;
-			if (isFormatOpen && isFormatClosed) return end(true);
-			isFormatClosed ||= !isFormatOpen;
+			if (opened.some((pane) => !closing.has(pane))) return end(true);
+			for (const pane of closing) if (!opened.includes(pane)) closing.delete(pane);
 			session.update();
 		},
 		dispose: () => end(true),

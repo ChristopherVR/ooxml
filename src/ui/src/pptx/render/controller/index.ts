@@ -88,6 +88,7 @@ export { createDesignerController } from './designer-controller';
 export type {
 	DesignerController,
 	DesignerHost,
+	DesignerNeighbour,
 	DesignerState,
 	DesignerView,
 } from './designer-controller';

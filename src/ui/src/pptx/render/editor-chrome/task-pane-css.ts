@@ -59,7 +59,7 @@ ${COMMENTS} button[data-pptx-comment-post]:hover:enabled { filter: brightness(.9
     min-block-size: 0;
   }
   ${BODY} > ${PANE} :is(${INSPECTOR}, ${SELECTION}) { inline-size: 100% !important; min-inline-size: 0; }
-  ${BODY}${PANES('add-in')} > ${PANE}:not(${ADD_IN}),
+  ${BODY}${PANES('add-in')}:not(${PANES('designer')}) > ${PANE}:not(${ADD_IN}),
   ${BODY}${PANES('designer')} > ${PANE}:not(${DESIGNER}),
   ${BODY}${PANES('selection')} > ${SLOT('comments')}:not(${SLOT('selection')}) {
     display: none;

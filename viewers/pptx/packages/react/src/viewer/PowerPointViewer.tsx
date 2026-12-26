@@ -1583,8 +1583,10 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			translate: t,
 			ops: editorOps.ops,
 			markDirty: history.markDirty,
-			isFormatPaneOpen: state.isInspectorPaneOpen,
-			setFormatPaneOpen: state.setIsInspectorPaneOpen,
+			panes: [
+				[state.isInspectorPaneOpen, state.setIsInspectorPaneOpen],
+				[state.isSelectionPaneOpen, state.setIsSelectionPaneOpen],
+			],
 		});
 		const ribbonGalleries = useRibbonGalleryCommands({
 			deckStyle: galleryDeckStyle,

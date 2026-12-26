@@ -14,6 +14,7 @@ import { controllerSignal } from './controller-signal';
 import { EditorStateService } from './editor-state.service';
 import { LoadContentService } from './load-content.service';
 import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
+import type { InspectorToolPanel } from './viewer-inspector-panel.service';
 
 export interface DesignerBinding extends Pick<DesignerHost, 'root' | 'options' | 'locale'> {
 	activeSlide(): number;
@@ -28,6 +29,8 @@ export class DesignerService {
 	private readonly translate = inject(TranslateService);
 	private readonly inspector = inject(ViewerInspectorPanelService);
 	private binding: DesignerBinding | undefined;
+	/** The tool panel that Designer took the place of. */
+	private closedPanel: InspectorToolPanel | null = null;
 
 	private readonly controller = createDesignerController({
 		root: () => this.binding?.root() ?? null,
@@ -49,10 +52,22 @@ export class DesignerService {
 		locale: () => this.binding?.locale(),
 		translate: (key) => this.translate.instant(key),
 		apply: (slideId, elements) => this.editor.replaceSlideElements(slideId, elements),
-		formatPane: {
-			isOpen: () => !this.inspector.formatPanelClosed(),
-			setOpen: (isOpen) => this.inspector.formatPanelClosed.set(!isOpen),
-		},
+		panes: [
+			{
+				isOpen: () => !this.inspector.formatPanelClosed(),
+				setOpen: (isOpen) => this.inspector.formatPanelClosed.set(!isOpen),
+			},
+			{
+				// Comments, Selection, Accessibility and Signatures: one of them at a time.
+				isOpen: () => this.inspector.activePanel() !== null,
+				setOpen: (isOpen) => {
+					if (!isOpen) {
+						this.closedPanel = this.inspector.activePanel();
+					}
+					this.inspector.activePanel.set(isOpen ? this.closedPanel : null);
+				},
+			},
+		],
 	});
 
 	private readonly state = controllerSignal(this.controller);

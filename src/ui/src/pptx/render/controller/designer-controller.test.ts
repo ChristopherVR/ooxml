@@ -16,11 +16,7 @@ afterEach(() => {
 	root.remove();
 });
 
-function create(
-	options: DesignerOptions = {},
-	canEdit = true,
-	formatPane?: DesignerHost['formatPane'],
-) {
+function create(options: DesignerOptions = {}, canEdit = true, panes?: DesignerHost['panes']) {
 	document.body.append(root);
 	const view = vi.fn(() => ({
 		slide: undefined,
@@ -38,7 +34,7 @@ function create(
 		locale: () => 'en',
 		translate: (key) => key,
 		apply: vi.fn(),
-		...(formatPane && { formatPane }),
+		...(panes && { panes }),
 	});
 	return { controller, view };
 }
@@ -57,39 +53,70 @@ it('opens and closes the pane and tells the ribbon', async () => {
 	expect(heard).toHaveBeenCalledTimes(2);
 });
 
-it('closes the Format pane while it is open, and gives it back unless another pane took over', async () => {
+it('closes the other panes while it is open, and gives them back unless one took over', async () => {
 	document.body.append(root);
 	const body = root.appendChild(document.createElement('div'));
 	body.setAttribute('data-pptx-chrome', 'body');
-	let isFormatOpen = true;
-	const { controller } = create({}, true, {
-		isOpen: () => isFormatOpen,
-		setOpen: (isOpen) => (isFormatOpen = isOpen),
-	});
+	const open = { format: true, comments: true, selection: false };
+	const names = ['format', 'comments', 'selection'] as const;
+	const { controller } = create(
+		{},
+		true,
+		names.map((name) => ({
+			isOpen: () => open[name],
+			setOpen: (isOpen: boolean) => {
+				open[name] = isOpen;
+				controller.sync();
+			},
+		})),
+	);
+	const isOver = () =>
+		vi.waitFor(() => expect(open).toEqual({ format: false, comments: false, selection: false }), {
+			timeout: 5_000,
+		});
 	controller.toggle();
-	await vi.waitFor(() => expect(isFormatOpen).toBe(false), 5_000);
+	await isOver();
+	expect(controller.getSnapshot().isOpen).toBe(true);
 	controller.toggle();
-	expect(isFormatOpen).toBe(true);
+	expect(open).toEqual({ format: true, comments: true, selection: false });
 
 	controller.toggle();
-	await vi.waitFor(() => expect(isFormatOpen).toBe(false), 5_000);
+	await isOver();
 	const other = document.createElement('div');
 	other.setAttribute(BODY_SLOT_ATTRIBUTE, 'pane');
 	body.append(other);
 	await vi.waitFor(() => expect(controller.getSnapshot().isOpen).toBe(false));
-	expect(isFormatOpen).toBe(false);
+	expect(open.format).toBe(false);
 
-	// A command that opens the Format pane closes Designer.
-	isFormatOpen = true;
+	// A command that opens one of them closes Designer.
+	for (const name of names) {
+		controller.toggle();
+		await vi.waitFor(() => expect(pane()).not.toBeNull(), 5_000);
+		open[name] = true;
+		controller.sync();
+		expect(controller.getSnapshot().isOpen).toBe(false);
+		expect(open).toEqual({ format: false, comments: false, selection: false, [name]: true });
+		open[name] = false;
+	}
+	body.remove();
+});
+
+it('waits for a pane that tells only after a render that it is closed', async () => {
+	let isTold = true;
+	let isClosing = false;
+	const { controller } = create({}, true, [
+		{ isOpen: () => isTold, setOpen: (isOpen) => (isClosing = !isOpen) },
+	]);
 	controller.toggle();
-	await vi.waitFor(() => expect(isFormatOpen).toBe(false), 5_000);
+	await vi.waitFor(() => expect(isClosing).toBe(true), 5_000);
 	controller.sync();
 	expect(controller.getSnapshot().isOpen).toBe(true);
-	isFormatOpen = true;
+	isTold = false;
+	controller.sync();
+	expect(controller.getSnapshot().isOpen).toBe(true);
+	isTold = true;
 	controller.sync();
 	expect(controller.getSnapshot().isOpen).toBe(false);
-	expect(isFormatOpen).toBe(true);
-	body.remove();
 });
 
 it('does not open for a read-only deck or when the host turned it off', () => {

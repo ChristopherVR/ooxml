@@ -135,6 +135,35 @@ test.describe('Designer', () => {
 		await expect(inspector(page)).toBeVisible();
 	});
 
+	for (const other of [
+		{ name: 'Comments', tab: 'Review', control: 'review.comments.showComments' },
+		{ name: 'Selection', tab: 'View', control: 'view.show.selectionPane' },
+	]) {
+		test(`gives way to the ${other.name} pane and brings it back`, async ({ page }) => {
+			const otherPane = page
+				.locator('[data-pptx-comments-panel], [data-pptx-selection-pane]')
+				.first();
+			const press = async (tab: string, control: string) => {
+				await openRibbonTab(page, tab);
+				await page.locator(`[data-ribbon-control="${control}"]`).first().click();
+			};
+			await open(page);
+			await press(other.tab, other.control);
+			await expect(otherPane).toBeVisible();
+			await press('Design', 'design.designer.designIdeas');
+			await expect(ideas(page).first()).toBeVisible();
+			await expect(otherPane).toBeHidden();
+			await pane(page).getByRole('button', { name: 'Close' }).click();
+			await expect(otherPane).toBeVisible();
+			// Its command opens it over Designer, and does not close it unseen.
+			await press('Design', 'design.designer.designIdeas');
+			await expect(ideas(page).first()).toBeVisible();
+			await press(other.tab, other.control);
+			await expect(pane(page)).toHaveCount(0);
+			await expect(otherPane).toBeVisible();
+		});
+	}
+
 	test('is gone when the host turns it off', async ({ page }) => {
 		await open(page, { designer: { enabled: false } });
 		await expect(command(page)).toBeHidden();

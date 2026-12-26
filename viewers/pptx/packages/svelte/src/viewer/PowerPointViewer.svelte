@@ -314,10 +314,16 @@
 		isPresenting: () => viewer.isFullscreen || vm.presenterMode,
 		peerSlides: () => collab.remotePresences.map((peer) => peer.activeSlideIndex),
 		options: () => customization.resolved.designer,
-		formatPane: {
-			isOpen: () => vm.chromeUi.inspectorOpen,
-			setOpen: (isOpen) => (vm.chromeUi.inspectorOpen = isOpen),
-		},
+		panes: [
+			{
+				isOpen: () => vm.chromeUi.inspectorOpen,
+				setOpen: (isOpen) => (vm.chromeUi.inspectorOpen = isOpen),
+			},
+			{
+				isOpen: () => parityUi.selectionPaneOpen,
+				setOpen: (isOpen) => (parityUi.selectionPaneOpen = isOpen),
+			},
+		],
 		locale: () => themeLocale.effectiveLocale,
 		translate: (key) => t(key),
 	});

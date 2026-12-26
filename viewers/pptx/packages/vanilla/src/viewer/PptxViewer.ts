@@ -698,6 +698,12 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		this.designer = attachDesigner({
 			store: this.store,
 			getEditor: () => this.editor,
+			comments: {
+				isOpen: () =>
+					this.lifecycle.chrome.root.querySelector('[data-pptx-comments-panel]') !== null,
+				// Only ever told to change: this toggles.
+				setOpen: () => this.parityWorkflows.openComments(true),
+			},
 			root: () => this.lifecycle.chrome.root,
 			options: () => this.getResolvedCustomization().designer,
 			locale: () => this.getLocale(),

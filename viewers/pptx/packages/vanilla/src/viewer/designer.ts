@@ -1,5 +1,5 @@
 import { createDesignerController } from 'ooxml-ui/pptx';
-import type { DesignerController, DesignerHost } from 'ooxml-ui/pptx';
+import type { DesignerController, DesignerHost, DesignerNeighbour } from 'ooxml-ui/pptx';
 import { buildThemeColorMap } from 'pptx-viewer-core';
 
 import type { EditorController } from './editor';
@@ -11,6 +11,8 @@ export interface DesignerDeps extends Pick<
 > {
 	store: Store<ViewerState>;
 	getEditor(): Pick<EditorController, 'commitSlides'>;
+	/** The Comments pane, which is not in the store. */
+	comments: DesignerNeighbour;
 }
 
 /**
@@ -24,10 +26,13 @@ export function attachDesigner(deps: DesignerDeps): DesignerController {
 		options: deps.options,
 		locale: deps.locale,
 		translate: deps.translate,
-		formatPane: {
-			isOpen: () => store.get().inspectorOpen,
-			setOpen: (inspectorOpen) => store.set({ inspectorOpen }),
-		},
+		panes: [
+			{
+				isOpen: () => store.get().inspectorOpen,
+				setOpen: (inspectorOpen) => store.set({ inspectorOpen }),
+			},
+			deps.comments,
+		],
 		view() {
 			const state = store.get();
 			const slide = state.slides[state.currentSlide];

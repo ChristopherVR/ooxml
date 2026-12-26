@@ -18,8 +18,8 @@ export interface UseDesignerInput {
 	translate: (key: string) => string;
 	ops: Pick<ElementOperations, 'clearSelection' | 'updateActiveElements'>;
 	markDirty: () => void;
-	isFormatPaneOpen: boolean;
-	setFormatPaneOpen: (isOpen: boolean) => void;
+	/** The Format pane (Comments is a tab of it) and the Selection pane. */
+	panes: readonly [open: boolean, setOpen: (isOpen: boolean) => void][];
 }
 
 interface DesignerLink {
@@ -52,10 +52,10 @@ export function useDesigner(input: UseDesignerInput): DesignerLink {
 				ops.clearSelection();
 				markDirty();
 			},
-			formatPane: {
-				isOpen: () => latest.current.isFormatPaneOpen,
-				setOpen: (isOpen) => latest.current.setFormatPaneOpen(isOpen),
-			},
+			panes: input.panes.map((_, index) => ({
+				isOpen: () => latest.current.panes[index]?.[0] ?? false,
+				setOpen: (isOpen) => latest.current.panes[index]?.[1](isOpen),
+			})),
 		}),
 	);
 	useEffect(() => controller.sync());
