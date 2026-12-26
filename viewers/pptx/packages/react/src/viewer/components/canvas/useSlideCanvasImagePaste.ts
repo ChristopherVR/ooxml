@@ -1,4 +1,4 @@
-import { attachEditorImagePaste, attachInlineRichPaste } from 'ooxml-ui/pptx';
+import { attachEditorImagePaste, attachInlineProofing, attachInlineRichPaste } from 'ooxml-ui/pptx';
 import { useLayoutEffect, useRef } from 'react';
 
 import type { SlideCanvasProps } from './canvas-types';
@@ -65,4 +65,12 @@ export function useSlideCanvasImagePaste(input: Input): void {
 		}
 		return attachInlineRichPaste(root, richText);
 	}, [richText, input.zoom.canvasViewportRef]);
+	const proofing = input.imagePaste?.proofing;
+	useLayoutEffect(() => {
+		const root = input.zoom.canvasViewportRef.current;
+		if (!root || !proofing) {
+			return;
+		}
+		return attachInlineProofing(root, proofing);
+	}, [proofing, input.zoom.canvasViewportRef]);
 }

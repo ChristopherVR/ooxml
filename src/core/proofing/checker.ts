@@ -44,6 +44,8 @@ export interface ProofingCheckerOptions {
 	typing?(): { readonly paragraph: string; readonly at: number } | undefined;
 	/** What the document hides (Hide spelling errors, Hide grammar errors): not asked for either. */
 	hidden?(): { readonly spelling?: boolean; readonly grammar?: boolean };
+	/** False for a word to pass over without asking (Ignore words that contain numbers). */
+	checks?(word: string): boolean;
 	/** The marks changed. */
 	changed(): void;
 }
@@ -125,7 +127,7 @@ export function createProofingChecker(options: ProofingCheckerOptions): Proofing
 				keys: text.passages.map((part) => Answers.key(part.language, part.text)),
 				words: text.passages.flatMap((part) =>
 					spellingTokens(part.text)
-						.filter(({ word }) => !UNSPACED.test(word))
+						.filter(({ word }) => !UNSPACED.test(word) && options.checks?.(word) !== false)
 						.map(({ word, start }) => ({
 							word,
 							start: part.start + start,

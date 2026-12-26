@@ -46,11 +46,18 @@ export const customDictionaryAction = (
 		? { label: DICTIONARY_LABEL[normalizeLocale(locale, LOCALES, 'en')], run }
 		: undefined;
 
-/** What Check spelling as you type does: the browser's own checker, or the host's services. */
-export const spellingInfo = (locale: string, { asYouType, spelling, grammar }: ProofingProviders) =>
+/** That Check spelling as you type sends the text to the host's services, when it does. */
+export const hostSpellingInfo = (
+	locale: string,
+	{ asYouType, spelling, grammar }: ProofingProviders,
+): string | undefined =>
 	asYouType && (spelling || grammar)
 		? HOST_CHECKS[normalizeLocale(locale, LOCALES, 'en')]
-		: "Uses your browser's spell checker while you edit.";
+		: undefined;
+
+/** What Check spelling as you type does: the browser's own checker, or the host's services. */
+export const spellingInfo = (locale: string, providers: ProofingProviders) =>
+	hostSpellingInfo(locale, providers) ?? "Uses your browser's spell checker while you edit.";
 
 export function proofingCategory(
 	context: OptionsContext,

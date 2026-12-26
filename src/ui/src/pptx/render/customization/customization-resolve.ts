@@ -224,7 +224,11 @@ export function resolveCustomization(
 		hiddenOptionsSections: new Set(c.options?.hiddenSections ?? []),
 		hiddenSettings: new Set(c.options?.hiddenSettings ?? []),
 		lockedSettings: { ...c.options?.locked },
-		defaultSettings: { ...c.options?.defaults },
+		defaultSettings: {
+			// A host that asks for checks while typing means them to be on until the reader says no.
+			...(c.proofing?.asYouType && { 'proofing.checkSpellingAsYouType': true }),
+			...c.options?.defaults,
+		},
 		hiddenBackstagePages: pages,
 		hiddenBackstageCards: cards,
 		hiddenElementCommands: elementCommands,

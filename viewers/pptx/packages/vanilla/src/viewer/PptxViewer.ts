@@ -773,6 +773,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			flushInlineTextInput: () => this.sessions.flushCollaborationLivePatch(),
 			getKeyboardCustomization: () => this.customization.getResolved().keyboard,
 			getCustomization: () => this.customization.getResolved(),
+			getProofingOptions: () => this.optionsController?.getOptions().proofing,
 			requestHostDialog: (request) => this.requestHostDialog(request),
 		});
 		this.editor.attachChrome();

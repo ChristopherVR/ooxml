@@ -263,3 +263,13 @@ it('takes nothing on trust from a service', async () => {
 		{ kind: 'grammar', suggestions: ['The'] },
 	]);
 });
+
+it('passes over the words the editor names without asking', async () => {
+	const { asked, spelling } = dictionary();
+	const { texts } = check({ spelling }, [paragraph('a', 'x1x woxrd')], {
+		checks: (word) => !/\d/.test(word),
+	});
+	await vi.advanceTimersByTimeAsync(1_000);
+	expect(asked).toEqual([{ words: ['woxrd'], language: 'en-US' }]);
+	expect(texts()).toEqual([['woxrd']]);
+});

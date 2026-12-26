@@ -1,4 +1,8 @@
-import type { EditorImagePasteOptions, InlineRichPasteOptions } from 'ooxml-ui/pptx';
+import type {
+	EditorImagePasteOptions,
+	InlineProofingOptions,
+	InlineRichPasteOptions,
+} from 'ooxml-ui/pptx';
 import type { ImagePptxElement, TextPptxElement } from 'pptx-viewer-core';
 import { useMemo, useRef } from 'react';
 
@@ -15,6 +19,8 @@ export type CanvasImagePasteHandlers = Pick<
 > & {
 	/** Rich text paste into the inline text editor (shared `attachInlineRichPaste`). */
 	richText?: InlineRichPasteOptions;
+	/** Marks what the host's proofing services find there (shared `attachInlineProofing`). */
+	proofing?: InlineProofingOptions | undefined;
 };
 
 /** Prepare live editor commands; the mounted SlideCanvas owns the listener lifetime. */

@@ -74,6 +74,7 @@ import { createEditActions } from './editor-edit-ops';
 import type { FindReplaceActions } from './editor-find-replace-actions';
 import { createFindReplaceActions } from './editor-find-replace-actions';
 import { attachCanvasImagePaste } from './editor-image-paste';
+import { attachCanvasInlineProofing } from './editor-inline-proofing';
 import { attachCanvasInlineRichPaste } from './editor-inline-rich-paste';
 import { createEditorKeydownHandler } from './editor-keyboard';
 import { selectionInteractivity } from './editor-lock-gates';
@@ -141,6 +142,8 @@ export interface EditorControllerDeps {
 	getKeyboardCustomization?: () => ResolvedKeyboardCustomization | undefined;
 	/** The host's resolved UI customisation (Edit Points gating, hidden commands). */
 	getCustomization?: () => ResolvedCustomization | undefined;
+	/** File > Options > Proofing, for the checks while typing. */
+	getProofingOptions?: () => import('ooxml-ui/pptx').ViewerProofingOptions | undefined;
 	/**
 	 * Offer a dialog to the host before the viewer opens its own: the building blocks
 	 * (`createViewerBuildingBlocks`) turn these into host requests. Returns true when the host
@@ -738,11 +741,14 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 
 	let detachImagePaste: (() => void) | undefined;
 	let detachRichPaste: (() => void) | undefined;
+	let detachProofing: (() => void) | undefined;
 	const detachChrome = (): void => {
 		detachImagePaste?.();
 		detachImagePaste = undefined;
 		detachRichPaste?.();
 		detachRichPaste = undefined;
+		detachProofing?.();
+		detachProofing = undefined;
 		interactions.closeInline(true);
 		interactions.closeInline(false);
 		attachedWrap?.removeEventListener('pointerdown', onStagePointerDown);
@@ -922,6 +928,14 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 				pushHistory: () => ops.pushHistory(),
 				previewElement: (id, patch) => ops.previewElement(id, patch),
 				commitChange: () => ops.commitChange(),
+			});
+			detachProofing = attachCanvasInlineProofing(attachedRoot, {
+				store,
+				inlineElementId: () => interactions.inlineElementId(),
+				getHandler: deps.getHandler,
+				getCustomization: deps.getCustomization,
+				getProofingOptions: deps.getProofingOptions,
+				getTranslator: deps.getTranslator,
 			});
 			attachedWrap.addEventListener('pointerdown', onStagePointerDown);
 			attachedWrap.addEventListener('pointermove', interactions.onStagePointerMove);

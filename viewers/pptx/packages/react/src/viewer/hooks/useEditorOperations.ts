@@ -19,6 +19,7 @@ import type {
 	ListConversionScope,
 	ResolvedCustomization,
 	ResolvedKeyboardCustomization,
+	ViewerOptionsStore,
 } from 'ooxml-ui/pptx';
 import type { PptxHandler, PptxSlide, PptxElement, TextStyle } from 'pptx-viewer-core';
 import type React from 'react';
@@ -39,6 +40,7 @@ import { useElementOperations } from './useElementOperations';
 import type { ElementOperations } from './useElementOperations';
 import { useFindReplace } from './useFindReplace';
 import { useFormatPainterEditing } from './useFormatPainterEditing';
+import { useInlineProofing } from './useInlineProofing';
 import { useInlineRichTextPaste } from './useInlineRichTextPaste';
 import { useInsertElements } from './useInsertElements';
 import type { InsertElementHandlers } from './useInsertElements';
@@ -93,6 +95,8 @@ export interface UseEditorOperationsInput {
 	keyboard?: ResolvedKeyboardCustomization;
 	/** Host UI customisation; without it nothing copied leaves the page as elements. */
 	customization?: ResolvedCustomization;
+	/** File > Options; without it a host's proofing services are not asked while typing. */
+	optionsStore?: ViewerOptionsStore;
 	/** Host `listConversionScope`: bare-caret Bullets / Numbering reach; forwarded to the text ops. */
 	listConversionScope?: ListConversionScope;
 }
@@ -312,9 +316,15 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 		setInlineEditingText: state.setInlineEditingText,
 		updateElementById: ops.updateElementById,
 	});
+	const proofing = useInlineProofing({
+		handlerRef,
+		customization: input.customization,
+		optionsStore: input.optionsStore,
+		getEditingElement: richTextPaste.getEditingElement,
+	});
 	const imagePaste = useMemo(
-		() => ({ ...canvasImagePaste, richText: richTextPaste }),
-		[canvasImagePaste, richTextPaste],
+		() => ({ ...canvasImagePaste, richText: richTextPaste, proofing }),
+		[canvasImagePaste, richTextPaste, proofing],
 	);
 
 	// "Edit Text" from the element context menu is the same effect as

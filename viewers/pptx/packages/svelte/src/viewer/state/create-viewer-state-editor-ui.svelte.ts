@@ -16,6 +16,7 @@ import { useCanvasImagePaste } from '../editor/canvas-image-paste.svelte';
 import { EditorController } from '../editor/editor-controller.svelte';
 import { FindReplaceState } from '../editor/editor-find-replace.svelte';
 import type { EditorState } from '../editor/editor-state.svelte';
+import { useInlineProofing } from '../editor/inline-proofing.svelte';
 import { useInlineRichTextPaste } from '../editor/inline-rich-paste.svelte';
 import type { PresentationController } from '../presentation';
 import { ChromeUiState } from './chrome-ui.svelte';
@@ -226,6 +227,14 @@ export function useEditorUiCluster(deps: EditorUiClusterDeps): EditorUiCluster {
 		closeInline: () => controller.closeInline(),
 		enterInlineEdit: (id) => controller.enterInlineEdit(id),
 		applyElementPatch: (id, patch) => editor.applyElementPatch(id, patch),
+	});
+	// oxlint-disable-next-line react-hooks/rules-of-hooks
+	useInlineProofing(() => options.getRootEl() ?? null, {
+		getEditingElement: () => controller.editingElement,
+		getDocument: () => loader.handler,
+		getProviders: () => options.getCustomization?.().proofing ?? {},
+		getOptions: () => optionsState.options.proofing,
+		translate: (key) => options.t(key),
 	});
 
 	const findReplace = new FindReplaceState({

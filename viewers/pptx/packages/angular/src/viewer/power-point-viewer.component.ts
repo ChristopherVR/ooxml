@@ -283,7 +283,8 @@ import { type HostDocumentName, ViewerFileIOService } from './viewer-file-io.ser
 import { ViewerFindReplaceService } from './viewer-find-replace.service';
 import { ViewerFormatPainterService } from './viewer-format-painter.service';
 import { setupViewerImagePaste } from './viewer-image-paste';
-import { setupViewerInlineRichPaste } from './viewer-inline-rich-paste';
+import { setupViewerInlineProofing } from './viewer-inline-proofing';
+import { editingElement, setupViewerInlineRichPaste } from './viewer-inline-rich-paste';
 import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 import { ViewerKeyboardService } from './viewer-keyboard.service';
 import { ViewerMobileSheetService } from './viewer-mobile-sheet.service';
@@ -3902,6 +3903,17 @@ export class PowerPointViewerComponent
 			closeEdit: () => this.canvasEditing.editingId.set(null),
 			enterEdit: (id) => this.canvasEditing.onTextEditStart(id),
 			updateElement: (slideIndex, id, patch) => this.editor.updateElement(slideIndex, id, patch),
+		});
+		setupViewerInlineProofing(() => this.viewerRoot()?.nativeElement, {
+			getEditingElement: () =>
+				editingElement({
+					activeSlide: () => this.activeSlide(),
+					editingId: () => this.canvasEditing.editingId(),
+				}),
+			getDocument: () => this.loader.getHandler(),
+			getProviders: () => this.customizationService.resolved().proofing,
+			getOptions: () => this.viewerOpts.store.getOptions().proofing,
+			translate: (key) => this.translateService.instant(key) as string,
 		});
 		// Paste into selected table cells (none being edited): tab-separated text
 		// fills cells from the top-left selected cell (shared listener).

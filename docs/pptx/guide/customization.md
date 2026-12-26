@@ -797,7 +797,19 @@ const customization = {
 ```
 
 Spelling walks the text and notes of the whole deck from the current slide. Thesaurus and Translate
-use the text selected in a shape. Each service gets text only after the user starts its command.
+use the text selected in a shape. Each service gets text only after the user starts its command,
+unless you also set `asYouType: true`: then the text box being edited is checked while it is typed,
+with `spelling` and, if you pass it, `grammar`.
+
+- Misspelled words get a red wavy line and grammar a blue double line. Right-click one, or press
+  Alt+F7 to go to the next, for suggestions, Ignore Once, Ignore All and Add to Dictionary. One
+  suggestion is one step to undo.
+- `asYouType` turns on File > Options > Proofing > Check spelling as you type, which says where the
+  text goes. The user can turn it off, and `options.defaults` can start with it off.
+- The marks are never saved, copied, exported or shared. The browser's own checker is off meanwhile.
+- Table cells, notes and text that is only shown are not marked.
+
+The services are described in the [embedding guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/embedding.md#marking-spelling-and-grammar-as-people-type).
 
 ## Macros and controls in files
 

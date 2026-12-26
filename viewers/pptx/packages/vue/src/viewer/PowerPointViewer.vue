@@ -215,6 +215,7 @@ import { useHostFonts } from './composables/useHostFonts';
 import { useHyperlinkDialog } from './composables/useHyperlinkDialog';
 import { useInkDrawing } from './composables/useInkDrawing';
 import { useInlineEditing } from './composables/useInlineEditing';
+import { useInlineProofing } from './composables/useInlineProofing';
 import { useInlineRichTextPaste } from './composables/useInlineRichTextPaste';
 import { useInsertElementDialogs } from './composables/useInsertElementDialogs';
 import { useInspectorDeckActions } from './composables/useInspectorDeckActions';
@@ -2621,6 +2622,13 @@ useInlineRichTextPaste(viewerRootRef, {
 	cancelInlineEdit: inlineEdit.cancelInlineEdit,
 	enterInlineEdit: inlineEdit.enterInlineEdit,
 	updateElement: (id, patch) => ops.updateElement(id, patch),
+});
+useInlineProofing(viewerRootRef, {
+	getEditingElement: () => inlineEdit.inlineEditingElement.value,
+	getDocument: () => handler.value,
+	getProviders: () => customization.resolved.value.proofing,
+	getOptions: () => optionsStore.getOptions().proofing,
+	translate: (key) => t(key),
 });
 
 function hasActivePointerInteraction(): boolean {

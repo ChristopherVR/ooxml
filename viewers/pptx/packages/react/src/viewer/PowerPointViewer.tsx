@@ -1305,6 +1305,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 				applyAutoCorrectToEdit(text, previous, viewerOptions.proofing),
 			keyboard: customizationResolved.keyboard,
 			customization: customizationResolved,
+			optionsStore,
 			listConversionScope,
 		});
 		// Merge Shapes + on-canvas picture crop, shared by ribbon, menu and canvas.

@@ -48,7 +48,8 @@ export interface InlineRichPasteResult {
 	format: TextPasteFormat;
 }
 
-function currentBody(
+/** The text in the editor as runs, and where the selection is in it. */
+export function currentBody(
 	root: HTMLElement,
 	element: PptxElement & { textSegments?: TextSegment[]; textStyle?: TextStyle },
 ): { draft: InlineTextEditSnapshot; range: { start: number; end: number } } | undefined {

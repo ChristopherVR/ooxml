@@ -49,6 +49,7 @@ network request must update this file in the same commit.
 | Word: Online Video search                          | The host's `onlineVideoSearch` provider (YouTube's API with the optional adapter); result thumbnails from the addresses it returns                                 | No (host must provide one)                                                            | Leave `onlineVideoSearch` unset                                                                                                        |
 | Word, Excel: @mention people search                | The host's `customization.people` provider: the text typed after the `@`                                                                                           | No (host must provide one)                                                            | Leave `customization.people` unset                                                                                                     |
 | Word: spelling and grammar while typing            | The host's `customization.proofing` services: the words and paragraphs of the document                                                                             | No (host must provide one and set `asYouType`)                                        | Leave `asYouType` unset, or turn off "Check spelling as you type" (Options > Proofing)                                                 |
+| PowerPoint: spelling and grammar while typing      | The host's `customization.proofing` services: the words and paragraphs of the text box being edited                                                                | No (host must provide one and set `asYouType`)                                        | Leave `asYouType` unset, or turn off "Check spelling as you type" (Options > Proofing)                                                 |
 | Word: INCLUDETEXT and INCLUDEPICTURE fields        | Nothing by the editor. Update Field, the Field dialog and "Update fields before printing" give the file name to the host's `fieldFileSource`, which decides        | No (host must provide it, and is then asked for each file)                            | Leave `fieldFileSource` unset                                                                                                          |
 | Host-supplied document URLs                        | The URL the host passes                                                                                                                                            | Only when the host passes one                                                         | Pass bytes instead                                                                                                                     |
 | Host font files (`fonts`, every product)           | Only the `src` URL of a `{ family, src }` entry the host names                                                                                                     | Only when the host passes a URL entry                                                 | Pass bytes or a `FontFace` instead                                                                                                     |
@@ -82,6 +83,14 @@ spelling as you type", which says where the text goes. Answers and the words pas
 All stay in memory until the document closes. The browser's own checker is off meanwhile. If the
 provider fails, it is asked again after 5 seconds, then less and less often, and the document stays
 unmarked.
+
+PowerPoint sends less: only the text of the shape or text box being edited, while it is edited, with
+its language and without runs marked "Do not check spelling or grammar". Slides, notes and tables
+that are only shown are not sent. For a host that sets `asYouType`, File > Options > Proofing >
+"Check spelling as you type" starts on, unless the host set another default or the reader had
+already chosen; turned off, nothing is sent and nothing is marked. A presentation that cannot be
+edited has no open text box, so nothing of it is sent. Older browsers that cannot draw the marks
+keep their own checker and send nothing to the host.
 
 In Excel, the Help tab buttons (`customization.help`) and File > Account (`customization.account`) open a
 host-given `https:` or `mailto:` link, or run a host callback, only when the user clicks; the

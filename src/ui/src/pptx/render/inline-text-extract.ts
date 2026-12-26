@@ -37,11 +37,16 @@ export function isHeldEmptyRun(node: Element): boolean {
 	);
 }
 
-export function readEditableText(root: Node): string {
+export function readEditableText(
+	root: Node,
+	/** Hears where each text node starts in the text. */
+	onText?: (node: Text, start: number) => void,
+): string {
 	let out = '';
 	const walk = (node: Node): void => {
 		for (const child of Array.from(node.childNodes)) {
 			if (child.nodeType === 3) {
+				onText?.(child as Text, out.length);
 				out += child.nodeValue ?? '';
 				continue;
 			}

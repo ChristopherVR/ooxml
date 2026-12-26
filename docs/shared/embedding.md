@@ -526,14 +526,21 @@ UTF-16 units of the passage's `text`, where U+FFFC stands for whatever is not ch
   is asked again after 5 seconds, then less and less often.
 - Read-only and protected documents are not checked. See [PRIVACY.md](https://github.com/ChristopherVR/ooxml/blob/main/PRIVACY.md#proofing-providers-and-excels-host-links).
 
-| Product | Marks the text while it is typed                                       |
-| ------- | ---------------------------------------------------------------------- |
-| Word    | Yes: the main text, and headers, footers and notes while they are open |
-| Excel   | No, as in Excel. Review > Spelling asks the service                    |
-| Visio   | Not yet: its text box is marked by the browser's own checker           |
+| Product    | Marks the text while it is typed                                                          |
+| ---------- | ----------------------------------------------------------------------------------------- |
+| Word       | Yes: the main text, and headers, footers and notes while they are open                    |
+| PowerPoint | Yes: the shape or text box being edited. Table cells and notes keep the browser's checker |
+| Excel      | No, as in Excel. Review > Spelling asks the service                                       |
+| Visio      | Not yet: its text box is marked by the browser's own checker                              |
 
-The [Word demo](https://christophervr.github.io/ooxml/docx/demo/?sample=1&proofing=1) opens with a
-sample service that runs in the page.
+In PowerPoint, `asYouType` also turns on File > Options > Proofing > Check spelling as you type,
+which is off otherwise. Set `options.defaults['proofing.checkSpellingAsYouType']` to `false` to
+leave it off until the user wants it. The marks are drawn with the browser's custom highlights
+(Chrome and Edge 105, Safari 17.2, Firefox 149); an older browser keeps its own checker.
+
+The [Word demo](https://christophervr.github.io/ooxml/docx/demo/?sample=1&proofing=1) and the
+[PowerPoint demo](https://christophervr.github.io/ooxml/pptx/demo/?proofing=1) open with a sample
+service that runs in the page.
 
 ## Framework handles
 

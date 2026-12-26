@@ -13,14 +13,19 @@ export interface InlineRichPasteHost {
 	updateElement(slideIndex: number, id: string, patch: Partial<PptxElement>): void;
 }
 
+/** The element whose text is edited, in the slide's own coordinates. */
+export function editingElement(
+	host: Pick<InlineRichPasteHost, 'activeSlide' | 'editingId'>,
+): PptxElement | null | undefined {
+	const id = host.editingId();
+	const elements = host.activeSlide()?.elements;
+	return id && elements ? slideSpaceElement(elements, id) : null;
+}
+
 /** The binding half of the shared rich text paste: close, write one history step, reopen. */
 export function inlineRichPasteOptions(host: InlineRichPasteHost): InlineRichPasteOptions {
 	return {
-		getEditingElement: () => {
-			const id = host.editingId();
-			const elements = host.activeSlide()?.elements;
-			return id && elements ? slideSpaceElement(elements, id) : null;
-		},
+		getEditingElement: () => editingElement(host),
 		cancelEdit: () => {
 			if (host.editingId() !== null) {
 				host.closeEdit();

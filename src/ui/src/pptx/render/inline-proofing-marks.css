@@ -1,0 +1,22 @@
+/* Marks in the text box being edited (CSS Custom Highlight API), so nothing is added to its text.
+   Spelling is wavy and grammar double: the two differ by more than their colour. */
+::highlight(ooxml-spelling-mark) {
+	text-decoration: underline wavy #d13438 max(1px, 0.05em);
+}
+::highlight(ooxml-grammar-mark) {
+	text-decoration: underline double #2f6fd0 max(1px, 0.05em);
+}
+@media (forced-colors: active) {
+	::highlight(ooxml-spelling-mark) {
+		text-decoration: underline dotted LinkText max(2px, 0.08em);
+	}
+	::highlight(ooxml-grammar-mark) {
+		text-decoration-color: LinkText;
+	}
+}
+@media print {
+	::highlight(ooxml-spelling-mark),
+	::highlight(ooxml-grammar-mark) {
+		text-decoration: none;
+	}
+}

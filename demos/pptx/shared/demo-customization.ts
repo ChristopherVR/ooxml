@@ -12,6 +12,8 @@
  * narrows it to its binding's exported type at the call site.
  */
 
+import { sampleProofing, wantsSampleProofing } from '../../sample-proofing';
+
 /** Read `?customization=` from `search` (the page query string). */
 export function parseDemoCustomization(search: string): Record<string, unknown> | undefined {
 	const raw = new URLSearchParams(search).get('customization');
@@ -33,12 +35,15 @@ export function parseDemoCustomization(search: string): Record<string, unknown> 
  * The customisation for the current page, or `undefined` when none was given. Only a development
  * server and the build for the browser tests take one: on the public demos a link that somebody
  * sends must not change privacy and trust settings, such as online speech recognition or linked
- * web content.
+ * web content. Everywhere, `?proofing=1` adds the sample services that mark spelling and grammar
+ * while a text box is edited: they are part of the page and send nothing.
  */
 export function currentDemoCustomization(
 	development: boolean,
 ): Record<string, unknown> | undefined {
-	return development && typeof window !== 'undefined'
-		? parseDemoCustomization(window.location.search)
-		: undefined;
+	if (typeof window === 'undefined') {
+		return undefined;
+	}
+	const customization = development ? parseDemoCustomization(window.location.search) : undefined;
+	return wantsSampleProofing() ? { ...customization, proofing: sampleProofing() } : customization;
 }
