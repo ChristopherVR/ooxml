@@ -103,8 +103,7 @@ export const translations: Record<string, string> = {
 		'Utilisez Précédent ou Suivant pour sélectionner d’abord un commentaire',
 	'pptx.review.noProofingService':
 		'L’application hôte n’a pas configuré ce service de vérification.',
-	'pptx.review.markAllReadHint':
-		'Les commentaires de cette visionneuse n’ont pas d’état de lecture : rien à marquer',
+	'pptx.review.readStateOffHint': 'Les commentaires non lus ne sont pas signalés ici',
 	'pptx.review.markAllReadTitle': 'Marquer comme lus tous les commentaires de cette présentation',
 	'pptx.review.allCommentsReadHint': 'Il n’y a aucun commentaire non lu',
 	'pptx.review.deleteInkMenu': 'Supprimer les entrées manuscrites',

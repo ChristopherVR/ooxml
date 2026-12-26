@@ -97,8 +97,7 @@ export const tableLayoutTranslationsEn: Record<string, string> = {
 	'pptx.review.noCommentsHint': 'This presentation has no comments',
 	'pptx.review.noSelectedCommentHint': 'Use Previous or Next to select a comment first',
 	'pptx.review.noProofingService': 'Your host did not configure this proofing service.',
-	'pptx.review.markAllReadHint':
-		'Comments in this viewer keep no read state, so there is nothing to mark',
+	'pptx.review.readStateOffHint': 'Unread comments are not marked here',
 	'pptx.review.markAllReadTitle': 'Mark every comment in this presentation as read',
 	'pptx.review.allCommentsReadHint': 'There are no unread comments',
 	'pptx.review.deleteInkMenu': 'Delete ink',

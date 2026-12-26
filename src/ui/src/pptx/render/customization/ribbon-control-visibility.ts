@@ -22,7 +22,11 @@ import { HOME_DRAWING_ARRANGE_ITEMS } from '../ribbon-drawing-arrange';
 import { FORMAT_SECTION_ATTRIBUTE, FORMAT_SECTION_IDS } from '../inspector/format-sections';
 import { INSPECTOR_CARD_IDS } from './inspector-customization';
 import type { ResolvedCustomization } from './customization-resolve';
-import { RIBBON_SPLIT_COMMAND_IDS, ribbonMenuArrowId } from '../ribbon-command-view';
+import {
+	RIBBON_MENU_ROWS,
+	RIBBON_SPLIT_COMMAND_IDS,
+	ribbonMenuArrowId,
+} from '../ribbon-command-view';
 import { RIBBON_CONTROL_IDS, RIBBON_GROUP_IDS, RIBBON_GROUPS } from './ribbon-control-ids';
 import type { RibbonCatalogTabId, RibbonControlId, RibbonGroupId } from './ribbon-control-ids';
 import { RIBBON_CONTROL_REPLACED_ATTR } from './ribbon-control-regions-types';
@@ -72,12 +76,19 @@ export const RIBBON_CONTROL_ALIASES: Readonly<Record<string, readonly RibbonCont
 	).map((row) => row.attrs['data-ribbon-control']),
 };
 
-/** True unless the host hid this control, an alias that covers it, or the group it sits in. */
+/**
+ * True unless the host hid this control, an alias that covers it, the split button whose menu it is
+ * in, or the group it sits in.
+ */
 export function isRibbonControlVisible(
 	resolved: Pick<ResolvedCustomization, 'hiddenRibbonControls' | 'hiddenRibbonGroups'>,
 	id: RibbonControlId,
 ): boolean {
-	if (resolved.hiddenRibbonControls.has(id)) {
+	const button = RIBBON_MENU_ROWS.get(id);
+	if (
+		resolved.hiddenRibbonControls.has(id) ||
+		(button && resolved.hiddenRibbonControls.has(button))
+	) {
 		return false;
 	}
 	for (const [alias, covered] of Object.entries(RIBBON_CONTROL_ALIASES)) {

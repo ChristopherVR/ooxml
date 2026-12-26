@@ -1242,6 +1242,8 @@ Reproduire la mise en forme utilise `home.clipboard.formatPainter`. Format Smart
 | `review.protect.readOnly`                         | Lecture seule                                                                              |
 | `review.protect.restrictPermission`               | Restreindre les autorisations                                                              |
 | `review.ink.hideInk`                              | Masquer l'encre                                                                            |
+| `review.ink.deleteSlide`                          | Supprimer toutes les entrées manuscrites de la diapositive (menu)                          |
+| `review.ink.deleteAll`                            | Supprimer toutes les entrées manuscrites de la présentation (menu)                         |
 | `view.presentationViews.normal`                   | Normal                                                                                     |
 | `view.presentationViews.outline`                  | Mode Plan                                                                                  |
 | `view.presentationViews.slideSorter`              | Trieuse de diapositives                                                                    |

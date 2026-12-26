@@ -104,8 +104,7 @@ export const translations: Record<string, string> = {
 		'Wählen Sie zuerst mit „Zurück“ oder „Weiter“ einen Kommentar aus',
 	'pptx.review.noProofingService':
 		'Die Hostanwendung hat diesen Korrekturdienst nicht konfiguriert.',
-	'pptx.review.markAllReadHint':
-		'Kommentare haben in diesem Viewer keinen Lesestatus, daher gibt es nichts zu markieren',
+	'pptx.review.readStateOffHint': 'Ungelesene Kommentare werden hier nicht markiert',
 	'pptx.review.markAllReadTitle': 'Alle Kommentare in dieser Präsentation als gelesen markieren',
 	'pptx.review.allCommentsReadHint': 'Es gibt keine ungelesenen Kommentare',
 	'pptx.review.deleteInkMenu': 'Freihand löschen',

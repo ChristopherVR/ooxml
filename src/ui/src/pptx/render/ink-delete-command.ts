@@ -11,6 +11,7 @@
 import type { PptxElement, PptxSlide } from 'ooxml-core/pptx';
 import { deleteSlideInk, hasDeletableInk } from 'ooxml-core/pptx/editor/ink/delete-ink';
 
+import type { ResolvedCustomization } from './customization';
 import type { ReviewCommentsHost } from './review-comment-commands';
 import type { InkDeleteCommandId, ReviewRibbonState } from './ribbon-review-commands';
 
@@ -30,13 +31,18 @@ function hasInk({ elements }: Pick<PptxSlide, 'elements'>): boolean {
 	return found;
 }
 
-/** For `ReviewRibbonState.ink`. */
+/** For `ReviewRibbonState.ink`; `customization` leaves the rows out that the host hid. */
 export function inkToDelete(
 	slides: readonly Pick<PptxSlide, 'elements'>[],
 	currentSlide: number,
+	customization?: Pick<ResolvedCustomization, 'hiddenRibbonControls'>,
 ): NonNullable<ReviewRibbonState['ink']> {
 	const slide = slides[currentSlide];
-	return { onSlide: !!slide && hasInk(slide), inDeck: slides.some(hasInk) };
+	return {
+		onSlide: !!slide && hasInk(slide),
+		inDeck: slides.some(hasInk),
+		...(customization ? { hidden: customization.hiddenRibbonControls } : {}),
+	};
 }
 
 /**

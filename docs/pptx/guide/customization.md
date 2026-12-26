@@ -755,6 +755,37 @@ const customization: ViewerCustomization = {
 of the Web: the message bar is red and has no Enable Content. The other fields are described in the
 [embedding guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/embedding.md#macros-and-controls-in-files).
 
+## Unread comments
+
+Comments and replies by other people are marked as new until the person at the screen has read them:
+in the comments pane, on the slide and on its thumbnail. Review > Mark All as Read clears the marks of
+the whole presentation. This is never written into the file or into a shared session. It is kept on
+the device, as short hashes; `comments.readState` changes that:
+
+```ts
+customization = {
+	comments: {
+		readState: {
+			// false: no marks and nothing stored; Mark All as Read is disabled.
+			enabled: true,
+			// Keep it on your server instead, so it follows the person between devices.
+			provider: {
+				read: (keys, { signal } = {}) => api.readComments(keys, signal),
+				markRead: (keys) => api.markCommentsRead(keys),
+			},
+		},
+	},
+	// The same choices people have in File > Options > Advanced > Comments.
+	options: {
+		defaults: { 'advanced.commentReadTrigger': 'manual' },
+		locked: { 'advanced.rememberReadComments': false },
+	},
+};
+```
+
+A person's own comments are never new. They are recognised by the name you pass (`authorName`, the
+collaboration `userName`) or the one set in Options, so pass one where people have accounts.
+
 ## Dialog hooks
 
 `dialogHooks` lets you change what a dialog works with and keep its UI. Each
@@ -1379,6 +1410,8 @@ Format Painter uses `home.clipboard.formatPainter`. SmartArt Format retains
 | `review.protect.readOnly`                         | Read-only                                                                     |
 | `review.protect.restrictPermission`               | Restrict Permission                                                           |
 | `review.ink.hideInk`                              | Hide Ink                                                                      |
+| `review.ink.deleteSlide`                          | Delete All Ink on This Slide (Hide Ink menu)                                  |
+| `review.ink.deleteAll`                            | Delete All Ink in This Presentation (Hide Ink menu)                           |
 | `view.presentationViews.normal`                   | Normal                                                                        |
 | `view.presentationViews.outline`                  | Outline View                                                                  |
 | `view.presentationViews.slideSorter`              | Slide Sorter                                                                  |

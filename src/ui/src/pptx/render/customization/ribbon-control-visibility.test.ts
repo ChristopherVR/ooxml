@@ -45,6 +45,12 @@ describe('ribbon group / control customisation', () => {
 		expect(css).toContain('[data-ribbon-control="review.ink.hideInk#menu"]');
 	});
 
+	it('counts a menu row as hidden with the split button it is reached from', () => {
+		const resolved = resolveCustomization({ ribbon: { hiddenButtons: ['review.ink.hideInk'] } });
+		expect(isRibbonControlVisible(resolved, 'review.ink.deleteAll')).toBe(false);
+		expect(isRibbonControlVisible(resolveCustomization({}), 'review.ink.deleteAll')).toBe(true);
+	});
+
 	it('splits hiddenButtons into toolbar actions and catalogued controls', () => {
 		const resolved = resolveCustomization({
 			ribbon: {

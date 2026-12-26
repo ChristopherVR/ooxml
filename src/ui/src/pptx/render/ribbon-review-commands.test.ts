@@ -60,10 +60,10 @@ describe('review command contract', () => {
 			.flatMap((group) => group.commands)
 			.find((entry) => entry.id === id)!;
 
-	it('keeps Mark All as Read disabled, with its reason, until a binding tracks read state', () => {
+	it('keeps Mark All as Read disabled, with a plain reason, while the host has read state off', () => {
 		expect(find('review.compare.markAllRead', {})).toMatchObject({
 			disabled: true,
-			title: 'Comments in this viewer keep no read state, so there is nothing to mark',
+			title: 'Unread comments are not marked here',
 		});
 	});
 
@@ -98,5 +98,15 @@ describe('review command contract', () => {
 			{ id: 'review.ink.deleteAll', label: 'Delete All Ink in This Presentation' },
 		]);
 		expect(rows(false, true, true).every((row) => row.disabled)).toBe(true);
+	});
+
+	it('leaves the ink rows out that the host hid, and the menu with the last one', () => {
+		const menu = (...hidden: string[]) =>
+			find('review.ink.hideInk', { ink: { onSlide: true, inDeck: true, hidden: new Set(hidden) } })
+				.menu;
+		expect(menu('review.ink.deleteAll')!.items.map(({ id }) => id)).toEqual([
+			'review.ink.deleteSlide',
+		]);
+		expect(menu('review.ink.deleteAll', 'review.ink.deleteSlide')).toBeUndefined();
 	});
 });

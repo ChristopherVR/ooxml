@@ -1039,6 +1039,8 @@ const portal: ViewerCustomization = {
 | `review.protect.readOnly`                         | Read-only                                                                     |
 | `review.protect.restrictPermission`               | Restrict Permission                                                           |
 | `review.ink.hideInk`                              | Hide Ink                                                                      |
+| `review.ink.deleteSlide`                          | Delete All Ink on This Slide (Hide Ink menu)                                  |
+| `review.ink.deleteAll`                            | Delete All Ink in This Presentation (Hide Ink menu)                           |
 | `view.presentationViews.normal`                   | Normal                                                                        |
 | `view.presentationViews.outline`                  | Outline View                                                                  |
 | `view.presentationViews.slideSorter`              | Slide Sorter                                                                  |

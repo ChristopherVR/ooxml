@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { buildReviewRibbon } from '../render';
 import { registerPptxWebControls } from './index';
+import { runRibbonControl } from './ribbon-command-run';
 
 registerPptxWebControls();
 describe('shared keyed command sections', () => {
@@ -81,7 +82,7 @@ describe('shared keyed command sections', () => {
 			const arrow = () => section.querySelector('[data-ribbon-control="review.ink.hideInk#menu"]');
 			const press = () => arrow()!.shadowRoot!.querySelector<HTMLButtonElement>('button')!.click();
 			const menu = () => root.querySelector('pptx-ui-context-menu');
-			return { root, requested, draw, arrow, press, menu };
+			return { root, section, requested, draw, arrow, press, menu };
 		}
 
 		it('is absent until the binding runs its commands', () => {
@@ -110,6 +111,17 @@ describe('shared keyed command sections', () => {
 			expect(requested).toEqual(['review.ink.deleteAll']);
 			expect(menu()).toBeNull();
 			expect(root.hasAttribute('data-pptx-hide-ink')).toBe(false);
+			root.remove();
+		});
+
+		it('runs a row for command search, or opens the menu when the row is disabled', async () => {
+			const { root, section, requested, menu } = mount({ onSlide: false, inDeck: true });
+			expect(runRibbonControl(root, 'ribbon:review.ink.deleteAll')).toBe(true);
+			await vi.waitFor(() => expect(requested).toEqual(['review.ink.deleteAll']));
+			expect(menu()).toBeNull();
+			section.runMenuRow('review.ink.deleteSlide');
+			expect(requested).toEqual(['review.ink.deleteAll']);
+			expect(menu()).not.toBeNull();
 			root.remove();
 		});
 

@@ -26,15 +26,15 @@ export interface ReviewRibbonState {
 	/** A comment is current (reached with Previous / Next, or picked in the panel). */
 	hasActiveComment?: boolean;
 	/**
-	 * Unread comments in the whole presentation (`CommentReadState.ribbon`). Omitted by
-	 * a binding without read state, which leaves Mark All as Read disabled with that reason.
+	 * Unread comments in the whole presentation (`CommentReadState.ribbon`). Undefined while the
+	 * host has read state off, which leaves Mark All as Read disabled with that reason.
 	 */
 	commentReadState?: { unread: number; showBadge: boolean };
 	/**
-	 * Whether there is ink that can be deleted (`inkToDelete`). Omitted by a binding that does not
-	 * run the delete commands, which leaves Hide Ink without its menu.
+	 * Whether there is ink that can be deleted, and the rows the host hid (`inkToDelete`). Omitted
+	 * by a binding that does not run the delete commands, which leaves Hide Ink without its menu.
 	 */
-	ink?: { onSlide: boolean; inDeck: boolean };
+	ink?: { onSlide: boolean; inDeck: boolean; hidden?: ReadonlySet<string> };
 }
 
 type Translate = (key: string) => string;
@@ -72,10 +72,7 @@ export function buildReviewRibbon(t: Translate, state: ReviewRibbonState): Ribbo
 	const markAllRead: Partial<RibbonCommandView> = !readState
 		? {
 				disabled: true,
-				title: label(
-					'pptx.review.markAllReadHint',
-					'Comments in this viewer keep no read state, so there is nothing to mark',
-				),
+				title: label('pptx.review.readStateOffHint', 'Unread comments are not marked here'),
 			}
 		: readState.unread === 0
 			? {
@@ -101,26 +98,25 @@ export function buildReviewRibbon(t: Translate, state: ReviewRibbonState): Ribbo
 						: { title: label('pptx.review.noInkHint', 'There is no ink to delete') }),
 				}),
 	});
-	const inkMenu: Partial<RibbonCommandView> = state.ink
-		? {
-				menu: {
-					label: label('pptx.review.deleteInkMenu', 'Delete ink'),
-					items: [
-						inkRow(
-							'review.ink.deleteSlide',
-							'pptx.review.deleteInkSlide',
-							'Delete All Ink on This Slide',
-							state.ink.onSlide,
-						),
-						inkRow(
-							'review.ink.deleteAll',
-							'pptx.review.deleteInkAll',
-							'Delete All Ink in This Presentation',
-							state.ink.inDeck,
-						),
-					],
-				},
-			}
+	const { ink } = state;
+	const inkRows = ink
+		? [
+				inkRow(
+					'review.ink.deleteSlide',
+					'pptx.review.deleteInkSlide',
+					'Delete All Ink on This Slide',
+					ink.onSlide,
+				),
+				inkRow(
+					'review.ink.deleteAll',
+					'pptx.review.deleteInkAll',
+					'Delete All Ink in This Presentation',
+					ink.inDeck,
+				),
+			].filter(({ id }) => !ink.hidden?.has(id))
+		: [];
+	const inkMenu: Partial<RibbonCommandView> = inkRows.length
+		? { menu: { label: label('pptx.review.deleteInkMenu', 'Delete ink'), items: inkRows } }
 		: {};
 	return [
 		group('review.proofing', 'pptx.review.proofing', 'Proofing', [

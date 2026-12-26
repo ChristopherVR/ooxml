@@ -1038,6 +1038,8 @@ El menú Organizar de Inicio pasó a Dibujo. Los ajustes existentes `hiddenGroup
 | `review.protect.readOnly`                         | Solo lectura                                                                      |
 | `review.protect.restrictPermission`               | Restringir permisos                                                               |
 | `review.ink.hideInk`                              | Ocultar entrada de lápiz                                                          |
+| `review.ink.deleteSlide`                          | Eliminar todas las entradas de lápiz de esta diapositiva (menú)                   |
+| `review.ink.deleteAll`                            | Eliminar todas las entradas de lápiz de esta presentación (menú)                  |
 | `view.presentationViews.normal`                   | Normal                                                                            |
 | `view.presentationViews.outline`                  | Vista Esquema                                                                     |
 | `view.presentationViews.slideSorter`              | Clasificador de diapositivas                                                      |

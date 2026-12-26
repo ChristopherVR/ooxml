@@ -70,6 +70,9 @@ export const COMMAND_SEARCH_KEYWORDS: Readonly<Record<string, readonly string[]>
 	'slideShow.startSlideShow.fromBeginning': ['present', 'presentation', 'play', 'start show'],
 	'slideShow.startSlideShow.fromCurrent': ['present', 'presentation', 'play'],
 	'review.proofing.spelling': ['spell check', 'spellcheck', 'typo'],
+	'review.compare.markAllRead': ['unread comments', 'new comments'],
+	'review.ink.deleteSlide': ['remove ink', 'drawing', 'pen'],
+	'review.ink.deleteAll': ['remove ink', 'drawing', 'pen'],
 	'view.presentationViews.notesPage': ['notes', 'speaker notes'],
 	'view.show.notes': ['speaker notes'],
 	'view.masterViews.slideMaster': ['master', 'template'],
@@ -121,9 +124,15 @@ function displayLabel(label: string): string {
 		.trim();
 }
 
+/** Commands whose name in the catalogue is not the name of their label. */
+const LABEL_KEYS: Readonly<Record<string, string>> = {
+	'review.ink.deleteSlide': 'pptx.review.deleteInkSlide',
+	'review.ink.deleteAll': 'pptx.review.deleteInkAll',
+};
+
 /** A control's own translation key, when the ribbon names its label after the control. */
-function controlLabelKey(control: string): string {
-	return `pptx.ribbon.${control}`;
+function controlLabelKey(id: string): string {
+	return LABEL_KEYS[id] ?? `pptx.ribbon.${id.split('.')[2] ?? ''}`;
 }
 
 function buildRibbonEntries(): RibbonSearchEntry[] {
@@ -134,9 +143,8 @@ function buildRibbonEntries(): RibbonSearchEntry[] {
 			continue;
 		}
 		for (const control of group.controls) {
-			const name = control.id.split('.')[2] ?? '';
 			entries.push({
-				labelKey: controlLabelKey(name),
+				labelKey: controlLabelKey(control.id),
 				label: displayLabel(control.label),
 				command: `${RIBBON_SEARCH_COMMAND_PREFIX}${control.id}`,
 				location: [tabKey, group.label],

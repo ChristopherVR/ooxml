@@ -1276,6 +1276,8 @@ Arrange-Steuerelement-IDs.
 | `review.protect.readOnly`                         | Schreibgeschützt                                                                                |
 | `review.protect.restrictPermission`               | Berechtigung einschränken                                                                       |
 | `review.ink.hideInk`                              | Freihand ausblenden                                                                             |
+| `review.ink.deleteSlide`                          | Alle Freihandeingaben auf dieser Folie löschen (Menü von Freihand ausblenden)                   |
+| `review.ink.deleteAll`                            | Alle Freihandeingaben in dieser Präsentation löschen (Menü von Freihand ausblenden)             |
 | `view.presentationViews.normal`                   | Normal                                                                                          |
 | `view.presentationViews.outline`                  | Gliederungsansicht                                                                              |
 | `view.presentationViews.slideSorter`              | Foliensortierung                                                                                |

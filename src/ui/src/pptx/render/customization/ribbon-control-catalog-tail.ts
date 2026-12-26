@@ -111,7 +111,14 @@ export const RIBBON_CATALOG_TAIL_TABS = {
 			label: 'Protect',
 			controls: { readOnly: 'Read-only', restrictPermission: 'Restrict Permission' },
 		},
-		ink: { label: 'Ink', controls: { hideInk: 'Hide Ink' } },
+		ink: {
+			label: 'Ink',
+			controls: {
+				hideInk: 'Hide Ink',
+				deleteSlide: 'Delete All Ink on This Slide (Hide Ink menu)',
+				deleteAll: 'Delete All Ink in This Presentation (Hide Ink menu)',
+			},
+		},
 	},
 	view: {
 		presentationViews: {

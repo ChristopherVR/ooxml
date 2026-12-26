@@ -1,4 +1,6 @@
 import { RIBBON_SEARCH_COMMAND_PREFIX } from '../render/command-search-ribbon';
+import { RIBBON_MENU_ROWS, ribbonMenuArrowId } from '../render/ribbon-command-view';
+import type { PptxUiRibbonSectionElement } from './ribbon-section';
 import { ribbonTabButtons } from './ribbon-tabs';
 
 /** Frames to wait for a binding to draw the tab a command lives on. */
@@ -41,11 +43,18 @@ export function runRibbonControl(root: ParentNode, command: string): boolean {
 	if (!command.startsWith(RIBBON_SEARCH_COMMAND_PREFIX)) {
 		return false;
 	}
-	const id = command.slice(RIBBON_SEARCH_COMMAND_PREFIX.length);
+	const row = command.slice(RIBBON_SEARCH_COMMAND_PREFIX.length);
+	// A row of a split button's menu has no element of its own until the menu is open.
+	const button = RIBBON_MENU_ROWS.get(row);
+	const id = button ? ribbonMenuArrowId(button) : row;
 	const tab = id.split('.')[0] ?? '';
 	const view = (root as Node).ownerDocument?.defaultView ?? globalThis.window;
 	const press = (control: HTMLElement): void => {
 		openCollapsedGroup(control);
+		if (button) {
+			control.closest<PptxUiRibbonSectionElement>('pptx-ui-ribbon-section')?.runMenuRow(row);
+			return;
+		}
 		const target = pressable(control);
 		target.focus({ preventScroll: true });
 		target.click();

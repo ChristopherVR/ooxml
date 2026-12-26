@@ -96,7 +96,7 @@ export const translations = {
 	'pptx.review.noCommentsHint': '이 프레젠테이션에는 메모가 없습니다',
 	'pptx.review.noSelectedCommentHint': '먼저 이전 또는 다음을 사용하여 메모를 선택하세요',
 	'pptx.review.noProofingService': '호스트 앱에 이 언어 교정 서비스가 구성되지 않았습니다.',
-	'pptx.review.markAllReadHint': '이 뷰어의 메모에는 읽음 상태가 없으므로 표시할 항목이 없습니다',
+	'pptx.review.readStateOffHint': '여기에서는 읽지 않은 메모를 표시하지 않습니다',
 	'pptx.review.markAllReadTitle': '이 프레젠테이션의 모든 메모를 읽은 상태로 표시합니다',
 	'pptx.review.allCommentsReadHint': '읽지 않은 메모가 없습니다',
 	'pptx.review.deleteInkMenu': '잉크 삭제',

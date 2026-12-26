@@ -97,7 +97,7 @@ export const translations: Record<string, string> = {
 	'pptx.review.noCommentsHint': '此演示文稿没有批注',
 	'pptx.review.noSelectedCommentHint': '请先使用“上一条”或“下一条”选择批注',
 	'pptx.review.noProofingService': '宿主应用未配置此校对服务。',
-	'pptx.review.markAllReadHint': '此查看器中的批注没有已读状态，因此无需标记',
+	'pptx.review.readStateOffHint': '此处不标记未读批注',
 	'pptx.review.markAllReadTitle': '将此演示文稿中的所有批注标记为已读',
 	'pptx.review.allCommentsReadHint': '没有未读批注',
 	'pptx.review.deleteInkMenu': '删除墨迹',

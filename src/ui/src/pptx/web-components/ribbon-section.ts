@@ -26,6 +26,8 @@ const HIDE_INK = 'review.ink.hideInk';
 
 export interface PptxUiRibbonSectionElement extends HTMLElement {
 	groups: readonly RibbonGroupView[];
+	/** Run a row of a split button's menu; one that is disabled opens the menu, with its reason. */
+	runMenuRow(id: string): void;
 }
 
 declare global {
@@ -82,6 +84,19 @@ export function definePptxRibbonSection(registry: CustomElementRegistry): void {
 				else setInkHidden(this, !inkHidden(this));
 			});
 		}
+		#request(id: string): void {
+			this.dispatchEvent(
+				new CustomEvent('command-request', { detail: { id }, bubbles: true, composed: true }),
+			);
+		}
+		runMenuRow(id: string): void {
+			for (const [arrow, menu] of this.#menus) {
+				const row = menu.items.find((item) => item.id === id);
+				if (!row) continue;
+				if (!row.disabled) this.#request(id);
+				else if (this.#openMenu !== arrow) this.#toggleMenu(arrow);
+			}
+		}
 		#arrow(id: string): Element | null {
 			return this.querySelector(`[data-ribbon-control="${CSS.escape(id)}"]`);
 		}
@@ -97,14 +112,7 @@ export function definePptxRibbonSection(registry: CustomElementRegistry): void {
 				arrow,
 				this.#root ?? this.ownerDocument.body,
 				menu,
-				(row) =>
-					this.dispatchEvent(
-						new CustomEvent('command-request', {
-							detail: { id: row },
-							bubbles: true,
-							composed: true,
-						}),
-					),
+				(row) => this.#request(row),
 				() => {
 					this.#closeMenu = undefined;
 					this.#openMenu = undefined;

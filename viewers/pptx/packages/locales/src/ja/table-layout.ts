@@ -97,8 +97,7 @@ export const translations = {
 	'pptx.review.noCommentsHint': 'このプレゼンテーションにはコメントがありません',
 	'pptx.review.noSelectedCommentHint': '先に [前へ] または [次へ] でコメントを選択してください',
 	'pptx.review.noProofingService': 'ホスト アプリでこの校正サービスが構成されていません。',
-	'pptx.review.markAllReadHint':
-		'このビューアーのコメントには既読状態がないため、既読にするものはありません',
+	'pptx.review.readStateOffHint': 'ここでは未読のコメントは表示されません',
 	'pptx.review.markAllReadTitle': 'このプレゼンテーションのすべてのコメントを既読にします',
 	'pptx.review.allCommentsReadHint': '未読のコメントはありません',
 	'pptx.review.deleteInkMenu': 'インクの削除',
