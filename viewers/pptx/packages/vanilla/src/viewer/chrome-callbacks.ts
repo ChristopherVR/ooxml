@@ -1,4 +1,9 @@
-import type { CoachController, DesignerController, RibbonViewZoom } from 'ooxml-ui/pptx';
+import type {
+	CoachController,
+	DesignerController,
+	NarrationStart,
+	RibbonViewZoom,
+} from 'ooxml-ui/pptx';
 import {
 	EMPTY_RESOLVED_CUSTOMIZATION,
 	FREEFORM_TOOL_IDS,
@@ -163,6 +168,8 @@ export interface ChromeCallbackDeps {
 	designer: DesignerController;
 	/** Slide Show > Rehearse with Coach. */
 	coach: CoachController;
+	/** Record > From Beginning and From Current Slide; rehearses where the deck is only read. */
+	recordShow(from: NarrationStart): void;
 	/** Switch the Draw ribbon tab's active tool. */
 	setDrawTool(tool: DrawTool): void;
 	/** Arm (or, with null, disarm) the Freeform: Shape / Curve drawing tool. */
@@ -291,6 +298,7 @@ export function buildChromeCallbacks(
 			toggleHideSlide: () => deps.toggleHideCurrentSlide(),
 			startRehearsal: () => deps.startRehearsal(),
 			rehearseWithCoach: () => deps.coach.start(),
+			record: (from) => deps.recordShow(from),
 			openCustomShows: () => deps.openCustomShows(),
 			toggleSubtitles: () => deps.toggleSubtitles(),
 			openSubtitleSettings: () => deps.openSetUpSlideShow(),

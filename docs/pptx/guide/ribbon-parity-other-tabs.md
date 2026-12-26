@@ -86,8 +86,8 @@ Evidence: `record/`.
 | Every command was a small icon-beside-label row, PowerPoint uses large buttons | High     | Fixed in all five bindings (they each forced `compact`)                                                                       |
 | Group names "Camera" and "Manage"                                              | Low      | Fixed: "Cameo" and "Edit"                                                                                                     |
 | No chevron on Cameo, Clear Recording, Reset to Cameo                           | Low      | Fixed                                                                                                                         |
-| Preview, Screen Recording, Audio, Save as Show, Export to Video are missing    | Medium   | Not fixed: the viewer records through the existing rehearsal flow only; unbacked disabled buttons were not added              |
-| Cameo, Clear, Reset to Cameo and Learn More do nothing                         | Medium   | Not fixed: listed disabled (`ribbon-record-commands.ts`), so recorded timings and narration cannot be cleared from the ribbon |
+| Preview, Screen Recording, Audio, Save as Show, Export to Video are missing    | Medium   | Not fixed: From Beginning and From Current Slide record the narration of a show; unbacked disabled buttons were not added |
+| Cameo, Clear, Reset to Cameo and Learn More do nothing                         | Medium   | Partly fixed: Clear Recording clears timings or narrations, of the current slide or all slides; Learn More stays disabled, and the camera is not recorded into a Cameo |
 
 ## Review
 

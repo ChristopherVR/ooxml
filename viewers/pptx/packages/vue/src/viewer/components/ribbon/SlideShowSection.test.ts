@@ -2,6 +2,7 @@ import { mount, DOMWrapper } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CoachKey } from '../../composables/useCoach';
+import { NarrationKey } from '../../composables/useNarration';
 import SlideShowSection from './SlideShowSection.vue';
 
 const customShowControls = {
@@ -20,16 +21,21 @@ function mountSlideShowSection(
 	hiddenActions?: string[],
 	onPresentFromBeginning: () => void = () => {},
 	rehearseWithCoach?: () => void,
+	narration?: { record: (from: string) => void; canEdit: () => boolean },
+	onEnterRehearsalMode: () => void = () => {},
 ) {
 	return mount(SlideShowSection, {
-		...(rehearseWithCoach && {
-			global: { provide: { [CoachKey as symbol]: rehearseWithCoach } },
-		}),
+		global: {
+			provide: {
+				...(rehearseWithCoach && { [CoachKey as symbol]: rehearseWithCoach }),
+				...(narration && { [NarrationKey as symbol]: narration }),
+			},
+		},
 		props: {
 			onPresent: () => {},
 			onPresentFromBeginning,
 			onEnterPresenterView: () => {},
-			onEnterRehearsalMode: () => {},
+			onEnterRehearsalMode,
 			onOpenSetUpSlideShow: () => {},
 			onToggleHideSlide: () => {},
 			activeSlideHidden: false,
@@ -80,6 +86,21 @@ describe('slideShowSection', () => {
 			.element.click();
 		expect(start).toHaveBeenCalledOnce();
 		wrapper.unmount();
+	});
+
+	it('records the narration from the current slide, and rehearses where it is only read', () => {
+		const record = vi.fn();
+		const rehearse = vi.fn();
+		for (const isEditable of [true, false]) {
+			const narration = { record, canEdit: () => isEditable };
+			const wrapper = mountSlideShowSection(undefined, undefined, undefined, narration, rehearse);
+			commandButtons(wrapper)
+				.find((button) => button.text() === 'Record')!
+				.element.click();
+			wrapper.unmount();
+		}
+		expect(record).toHaveBeenCalledExactlyOnceWith('current');
+		expect(rehearse).toHaveBeenCalledOnce();
 	});
 
 	it('keeps callbacks local and current after remounting one of two adapters', async () => {

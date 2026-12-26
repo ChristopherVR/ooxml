@@ -4,13 +4,18 @@ import type { RecordTarget, RibbonCommandRequestEvent } from 'ooxml-ui/pptx';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-const props = defineProps<{
-	onRecordFromBeginning: () => void;
-	onRecordFromCurrent: () => void;
-	getTarget?: (() => RecordTarget | undefined) | undefined;
-}>();
+const props = withDefaults(
+	defineProps<{
+		onRecordFromBeginning: () => void;
+		onRecordFromCurrent: () => void;
+		/** False where nothing can be put on the slides. */
+		canRecord?: boolean;
+		getTarget?: (() => RecordTarget | undefined) | undefined;
+	}>(),
+	{ canRecord: true, getTarget: undefined },
+);
 const { t } = useI18n();
-const groups = computed(() => buildRecordRibbon(t, props.getTarget?.()));
+const groups = computed(() => buildRecordRibbon(t, props.getTarget?.(), props.canRecord));
 function request(event: Event): void {
 	const id = (event as RibbonCommandRequestEvent).detail.id;
 	if (id === 'record.record.fromBeginning') {

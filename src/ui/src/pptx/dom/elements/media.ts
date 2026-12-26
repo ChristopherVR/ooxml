@@ -19,6 +19,7 @@ import {
 	isCrossSlideAudio,
 	registerCrossSlideAudio,
 	scheduleMediaTrimAndFade,
+	silenceNarration,
 	startMediaAutoplay,
 } from '../../index';
 import type { MediaPlaybackSource, MediaTrimFadeSource } from '../../index';
@@ -192,6 +193,7 @@ export const renderMediaElement: ElementRenderer = (element, zIndex, context) =>
 			applyMediaPlaybackAttributes(audio, element);
 			return el;
 		}
+		if (context.presenting) silenceNarration(audio, element, context.playNarrations !== false);
 		applyMediaPresentingState(audio, context.presenting, element);
 		attachAuthoringBar(el, audio);
 		wireMediaFullscreenOverlay(doc, el, audio, element, context, baseStyle);

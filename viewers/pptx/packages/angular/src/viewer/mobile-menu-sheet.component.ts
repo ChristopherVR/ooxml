@@ -22,6 +22,7 @@
  *   openSorter    : open the slide-sorter overlay
  *   toggleNotes   : toggle the speaker-notes panel
  *   present       : start the fullscreen presentation
+ *   record        : record the narration from the current slide
  *   exportPng     : export current slide as PNG
  *   exportPdf     : export deck as PDF
  *   exportGif     : export deck as animated GIF
@@ -237,6 +238,9 @@ export class MobileMenuSheetComponent {
 	/** Start the fullscreen presentation mode. */
 	readonly present = output<void>();
 
+	/** Record the narration from the current slide. */
+	readonly record = output<void>();
+
 	/** Open another presentation (File ▸ Open). */
 	readonly openFile = output<void>();
 
@@ -284,6 +288,7 @@ export class MobileMenuSheetComponent {
 				openSorter: () => this.openSorter.emit(),
 				toggleNotes: () => this.toggleNotes.emit(),
 				present: () => this.present.emit(),
+				record: () => this.record.emit(),
 				exportPng: () => this.exportPng.emit(),
 				exportPdf: () => this.exportPdf.emit(),
 				exportGif: () => this.exportGif.emit(),

@@ -56,7 +56,7 @@ import { PresentationLoader } from './presentation-loader.svelte';
 import { runQuickAccessCommand } from './quick-access-commands';
 import { provideRenderContext, renderContextSourceFor } from './render-context';
 import { provideRendering3DFlags } from './rendering-3d-flags-context';
-import { provideShowMediaControls } from './show-media-controls';
+import { providePlayNarrations, provideShowMediaControls } from './show-media-controls';
 import { provideTableCellSelection } from './table-cell-selection-context';
 import { provideViewerCloudFiles } from './viewer-cloud-files-context';
 import { ViewerState } from './viewer-state.svelte';
@@ -299,6 +299,7 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 	provideShowMediaControls(() =>
 		readSlideShowOption(editor.presentationProperties, 'mediaControls'),
 	);
+	providePlayNarrations(() => readSlideShowOption(editor.presentationProperties, 'playNarrations'));
 	loader.translate = (key, params) => options.t(key, params);
 	loader.getPreviewOptions = () => ({
 		getRoot: options.getRootEl,

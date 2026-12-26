@@ -24,6 +24,7 @@ import {
 	attachMediaControlBar,
 	isCrossSlideAudio,
 	safeImageSrc,
+	silenceNarration,
 	scheduleMediaTrimAndFade,
 	startMediaAutoplay,
 } from 'ooxml-ui/pptx';
@@ -36,7 +37,7 @@ import { useI18n } from 'vue-i18n';
 import { registerCrossSlideAudio } from '../composables/cross-slide-audio';
 import { useElementHitTargetStyle } from '../composables/element-hit-target';
 import { getContainerStyle, getImageSrc } from '../composables/element-style';
-import { ShowMediaControlsKey } from '../composables/show-media-controls';
+import { PlayNarrationsKey, ShowMediaControlsKey } from '../composables/show-media-controls';
 import { useMediaFullscreen } from '../composables/useMediaFullscreen';
 
 const props = defineProps<{
@@ -144,6 +145,17 @@ watch(
 
 onBeforeUnmount(() => cancelTrimFade?.());
 
+/** Slide Show > Play Narrations: off, a running show keeps the narration unheard. */
+const playNarrations = inject(PlayNarrationsKey, true);
+watch(
+	[mediaEl, () => props.presenting, () => toValue(playNarrations)] as const,
+	([el, presenting, isHeard]) => {
+		if (el && presenting && props.element.type === 'media')
+			silenceNarration(el, props.element, isHeard);
+	},
+	{ immediate: true },
+);
+
 /**
  * `fullScrn` full-slide playback overlay (issue wave item 10): the shared
  * trigger + style live in `pptx-viewer-shared` (`media-fullscreen.ts`); this
@@ -201,7 +213,10 @@ const posterSrc = computed(() =>
 		: imageSrc.value,
 );
 
-/** `<a:videoFile>` loop / autoplay flags parsed off the slide. */
+/**
+ * Loop / autoplay flags parsed off the slide. A sound plays by itself in a show only: in the editor,
+ * where a video at least is muted, every narration of the deck would start at once.
+ */
 const shouldLoop = computed(() => mediaPlaybackAttributes(playbackSource.value).loop);
 const shouldAutoPlay = computed(
 	() => props.element.type === 'media' && props.element.autoPlay === true,
@@ -372,7 +387,7 @@ const hitTargetStyle = useElementHitTargetStyle(
 			:src="mediaSrc"
 			:controls="showControls"
 			:loop="shouldLoop"
-			:autoplay="shouldAutoPlay"
+			:autoplay="shouldAutoPlay && presenting"
 			:style="{ width: '100%', pointerEvents: interactive ? 'none' : 'auto' }"
 		/>
 		<template v-else-if="fallback.poster && posterSrc">

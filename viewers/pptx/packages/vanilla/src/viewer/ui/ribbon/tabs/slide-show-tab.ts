@@ -11,6 +11,7 @@ import type { Translator } from '../../../i18n';
 import { createEl } from '../../../render';
 import { wrapRibbonGroup } from '../ribbon-tagging';
 import type { RibbonSlideShowHandlers } from '../ribbon-types';
+import { recordShow } from './record-tab';
 import { createSubtitleSettingsControl } from './subtitle-settings-control';
 
 export interface SlideShowTab {
@@ -40,7 +41,7 @@ export function createSlideShowTab(
 		'slideShow.setUp.setUpSlideShow': handlers.openSetUp,
 		'slideShow.setUp.hideSlide': handlers.toggleHideSlide,
 		'slideShow.setUp.rehearseTimings': handlers.startRehearsal,
-		'slideShow.setUp.record': handlers.startRehearsal,
+		'slideShow.setUp.record': () => recordShow(handlers, 'current'),
 	};
 	const commands = new Map<RibbonControlId, HTMLElement>();
 	for (const descriptor of SLIDE_SHOW_COMMAND_GROUPS) {

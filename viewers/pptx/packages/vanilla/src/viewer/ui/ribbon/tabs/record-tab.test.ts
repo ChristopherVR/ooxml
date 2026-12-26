@@ -28,4 +28,27 @@ describe('record shared commands', () => {
 		}
 		expect(startRehearsal).toHaveBeenCalledTimes(2);
 	});
+
+	it('records the narration where the viewer can, and not in a presentation that is only read', () => {
+		const record = vi.fn();
+		const startRehearsal = vi.fn();
+		const el = createRecordTab(document, createTranslator(), {
+			startRehearsal,
+			record,
+		} as unknown as RibbonSlideShowHandlers);
+		const button = (id: string) =>
+			el
+				.querySelector(`[data-ribbon-control="record.record.${id}"]`)!
+				.shadowRoot!.querySelector('button')!;
+		button('fromBeginning').click();
+		button('fromCurrent').click();
+		expect(record.mock.calls).toStrictEqual([['beginning'], ['current']]);
+		expect(startRehearsal).not.toHaveBeenCalled();
+		el.sync(false);
+		expect(
+			el
+				.querySelector('[data-ribbon-control="record.record.fromBeginning"]')!
+				.hasAttribute('disabled'),
+		).toBe(true);
+	});
 });

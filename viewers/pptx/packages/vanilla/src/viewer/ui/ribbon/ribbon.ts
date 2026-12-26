@@ -57,7 +57,7 @@ import { createFileTab } from './tabs/file-tab';
 import { createHelpTab } from './tabs/help-tab';
 import type { InsertTab } from './tabs/insert-tab';
 import { createInsertTab } from './tabs/insert-tab';
-import { createRecordTab } from './tabs/record-tab';
+import { createRecordTab, recordShow } from './tabs/record-tab';
 import { createReviewTab } from './tabs/review-tab';
 import { createSlideShowTab } from './tabs/slide-show-tab';
 import type { TransitionsTab } from './tabs/transitions-tab';
@@ -112,7 +112,7 @@ export function createRibbon(
 		},
 		hiddenActions,
 		{
-			startRecording: () => handlers.slideShow.startRehearsal(),
+			startRecording: () => recordShow(handlers.slideShow, 'current'),
 			...(isFeatureEnabled(resolved(), 'comments') && {
 				openComments: () => handlers.nav.openComments(true),
 			}),

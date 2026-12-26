@@ -172,7 +172,7 @@ import { ViewerPresenterSessionKey } from './composables/presenter-session-host'
 import { RecentColorsKey } from './composables/recent-colors-context';
 import { Rendering3DFlagsKey } from './composables/rendering-3d-flags';
 import { RibbonAddInsKey } from './composables/ribbon-add-ins';
-import { ShowMediaControlsKey } from './composables/show-media-controls';
+import { PlayNarrationsKey, ShowMediaControlsKey } from './composables/show-media-controls';
 import { TableThemeKey, tableThemeContextFor } from './composables/table-theme';
 import { ThemeColorMapKey } from './composables/theme-color-map-context';
 import { useAccessibility } from './composables/useAccessibility';
@@ -230,6 +230,7 @@ import { useMasterViewWiring } from './composables/useMasterViewWiring';
 import { useMergeShapes } from './composables/useMergeShapes';
 import { useMobileChrome } from './composables/useMobileChrome';
 import { useMultiSelectOps } from './composables/useMultiSelectOps';
+import { provideNarration } from './composables/useNarration';
 import { provideOutlineAuthoring } from './composables/useOutlineAuthoring';
 import { usePackageBackedSlides } from './composables/usePackageBackedSlides';
 import { usePasswordProtection } from './composables/usePasswordProtection';
@@ -738,6 +739,9 @@ provide(RecentColorsKey, recentColors);
 // Slide Show > Show Media Controls, read by the media of a running show.
 provide(ShowMediaControlsKey, () =>
 	readSlideShowOption(presentationProperties.value, 'mediaControls'),
+);
+provide(PlayNarrationsKey, () =>
+	readSlideShowOption(presentationProperties.value, 'playNarrations'),
 );
 
 // The deck's real theme palette for every colour picker's "Theme Colors"
@@ -2386,6 +2390,20 @@ provideCoach({
 	slides: () => slides.value,
 	startShow: () => presentation.presentFromBeginning(),
 	options: () => customization.resolved.value.coach,
+	locale: () => locale.value,
+	translate: (key) => t(key),
+});
+provideNarration({
+	live: liveDocument.controller,
+	root: () => viewerRootRef.value,
+	slides: () => slides.value,
+	canvasSize: () => canvasSize.value,
+	canEdit: () => canEditEffective.value,
+	startShow: (from) =>
+		from === 'beginning' ? presentation.presentFromBeginning() : presentation.startPresenting(),
+	commitSlides(next) {
+		if (commitDeck(next)) autosave.isDirty.value = true;
+	},
 	locale: () => locale.value,
 	translate: (key) => t(key),
 });

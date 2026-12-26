@@ -10,6 +10,12 @@
 	font-size: var(--office-font-size-md);
 	line-height: var(--office-line-height);
 }
+/* A show on a phone or a tablet has its button to leave in that corner. */
+@media (width < 640px), (pointer: coarse) {
+	:host {
+		inset-block-start: 60px;
+	}
+}
 /* In Presenter View over the top of the slide, away from the buttons of the console. */
 :host([data-in-console]) {
 	inset-block-start: 64px;

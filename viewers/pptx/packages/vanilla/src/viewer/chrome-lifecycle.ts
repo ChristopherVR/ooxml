@@ -20,6 +20,7 @@ import {
 } from 'ooxml-ui/pptx';
 import type {
 	CoachController,
+	NarrationStart,
 	DesignerController,
 	FreeformToolKind,
 	PresentationPointerState,
@@ -1061,6 +1062,7 @@ export interface ChromeHost {
 	/** Design > Designer. */
 	designer: DesignerController;
 	coach: CoachController;
+	recordShow(from: NarrationStart): void;
 }
 
 /** Build `mountChrome`'s deps from the live viewer instance. */
@@ -1245,6 +1247,7 @@ export function buildMountChromeDeps(host: ChromeHost): MountChromeDeps {
 		applyPresentationTheme: (presetId) => host.applyPresentationTheme(presetId),
 		designer: host.designer,
 		coach: host.coach,
+		recordShow: (from) => host.recordShow(from),
 		setDrawTool: (tool) => host.editor.setDrawTool(tool),
 		setDrawColor: (color, committed) => host.editor.setDrawColor(color, committed),
 		setDrawWidth: (width) => host.editor.setDrawWidth(width),

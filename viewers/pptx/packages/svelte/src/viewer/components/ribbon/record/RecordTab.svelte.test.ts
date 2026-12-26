@@ -11,7 +11,7 @@ afterEach(() => {
 	cleanup = undefined;
 });
 
-function mountTab(): {
+function mountTab(isEditable = false): {
 	target: HTMLElement;
 	onfrombeginning: ReturnType<typeof vi.fn>;
 	onfromcurrent: ReturnType<typeof vi.fn>;
@@ -20,6 +20,7 @@ function mountTab(): {
 	const onfrombeginning = vi.fn();
 	const onfromcurrent = vi.fn();
 	const editor = new EditorState({ getCurrent: () => 0, getHandler: () => null });
+	editor.editable = isEditable;
 	const instance = mount(RecordTab, {
 		target,
 		props: { editor, canvasSize: { width: 960, height: 540 }, onfrombeginning, onfromcurrent },
@@ -38,7 +39,7 @@ function byName(target: HTMLElement, name: string): HTMLButtonElement | undefine
 
 describe('recordTab', () => {
 	it('starts recording from the beginning or current slide', () => {
-		const { target, onfrombeginning, onfromcurrent } = mountTab();
+		const { target, onfrombeginning, onfromcurrent } = mountTab(true);
 
 		byName(target, 'From Beginning')?.click();
 		byName(target, 'From Current Slide')?.click();
@@ -47,14 +48,21 @@ describe('recordTab', () => {
 		expect(onfromcurrent).toHaveBeenCalledOnce();
 	});
 
-	it('disables editing commands in a read-only presentation', () => {
+	it('disables recording and editing commands in a read-only presentation', () => {
 		const { target } = mountTab();
 
 		expect(target.querySelectorAll('pptx-ui-ribbon-section > pptx-ui-ribbon-group')).toHaveLength(
 			4,
 		);
 
-		for (const name of ['Cameo', 'Clear Recording', 'Reset to Cameo', 'Learn More']) {
+		for (const name of [
+			'From Beginning',
+			'From Current Slide',
+			'Cameo',
+			'Clear Recording',
+			'Reset to Cameo',
+			'Learn More',
+		]) {
 			const button = byName(target, name);
 			expect(button, `${name} is missing from the Record tab`).toBeDefined();
 			expect(button?.disabled, `${name} should be disabled`).toBeTruthy();

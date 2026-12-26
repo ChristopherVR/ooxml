@@ -24,6 +24,7 @@
 	import { useTranslator } from '../../../i18n/context';
 	import type { ChromeUiState } from '../../state/chrome-ui.svelte';
 	import { controllerState } from '../../state/controller-state';
+	import { useRecordNarration } from '../../state/narration';
 	import { useViewerOptions } from '../../state/viewer-options-context';
 	import SignatureStatusBadge from '../SignatureStatusBadge.svelte';
 	import type { RibbonTabId } from './ribbon-tabs';
@@ -66,6 +67,7 @@
 	} = $props();
 
 	const t = useTranslator();
+	const record = useRecordNarration();
 	const optionsState = useViewerOptions();
 	// svelte-ignore state_referenced_locally
 	const displayState = ribbonDisplay ? controllerState(ribbonDisplay) : undefined;
@@ -111,7 +113,7 @@
 				class="pptx-svelte-ribbon-record"
 				title={t('pptx.titleBar.record')}
 				aria-label={t('pptx.titleBar.record')}
-				onclick={onrecord}
+				onclick={() => record('current', onrecord)}
 			>
 				<span class="pptx-svelte-ribbon-record-dot" aria-hidden="true"></span>
 				<span>{t('pptx.titleBar.record')}</span>

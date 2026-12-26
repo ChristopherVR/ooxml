@@ -17,3 +17,19 @@ export function provideShowMediaControls(getShown: () => boolean): void {
 export function getShowMediaControlsGetter(): () => boolean {
 	return getContext<(() => boolean) | undefined>(ShowMediaControlsKey) ?? (() => true);
 }
+
+/**
+ * The deck's Slide Show > Play Narrations (`p:showPr/@showNarration`): whether a running show lets
+ * the narration of its slides be heard. On outside a viewer, PowerPoint's default.
+ */
+const PlayNarrationsKey = Symbol('pptx-svelte-play-narrations');
+
+/** Provide the getter to the component subtree. */
+export function providePlayNarrations(isOn: () => boolean): void {
+	setContext(PlayNarrationsKey, isOn);
+}
+
+/** The getter for this subtree. Call at component init. */
+export function getPlayNarrationsGetter(): () => boolean {
+	return getContext<(() => boolean) | undefined>(PlayNarrationsKey) ?? (() => true);
+}

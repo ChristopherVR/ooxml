@@ -56,6 +56,7 @@
 	import { createViewerState } from './state/create-viewer-state.svelte';
 	import { useHostFonts } from './state/host-fonts.svelte';
 	import { provideCoach } from './state/coach';
+	import { provideNarration } from './state/narration';
 	import { provideDesigner } from './state/designer.svelte';
 	import { ThemeLocaleState } from './state/theme-locale.svelte';
 	import { controllerState } from './state/controller-state';
@@ -334,9 +335,28 @@
 		slides: () => editor.slides,
 		startShow() {
 			vm.presentation.firstSlide();
+			vm.setActiveMobileSheet(null);
 			vm.onFullscreenToggle();
 		},
 		options: () => customization.resolved.coach,
+		locale: () => themeLocale.effectiveLocale,
+		translate: (key) => t(key),
+	});
+	provideNarration({
+		live: vm.liveController,
+		root: () => rootEl ?? null,
+		slides: () => editor.slides,
+		canvasSize: () => loader.canvasSize,
+		canEdit: () => editor.editable,
+		startShow(from) {
+			if (from === 'beginning') {
+				vm.presentation.firstSlide();
+			}
+			// The menu of a phone would count as a question that is still open after the show.
+			vm.setActiveMobileSheet(null);
+			vm.onFullscreenToggle();
+		},
+		commitSlides: (slides) => editor.commitSlides(slides, t('pptx.ribbon.tab.record')),
 		locale: () => themeLocale.effectiveLocale,
 		translate: (key) => t(key),
 	});

@@ -28,6 +28,7 @@ export interface MobileMenuRowActions {
 	openSorter: () => void;
 	toggleNotes: () => void;
 	present: () => void;
+	record: () => void;
 	exportPng: () => void;
 	exportPdf: () => void;
 	exportGif: () => void;
@@ -105,6 +106,18 @@ export function buildMobileMenuRows(
 			disabled: noSlides,
 			emit: actions.present,
 		},
+		...(editable
+			? [
+					{
+						key: 'record',
+						labelKey: 'pptx.ribbon.tab.record',
+						svgPath:
+							'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z M5 11a7 7 0 0 0 14 0 M12 18v3',
+						disabled: noSlides,
+						emit: actions.record,
+					},
+				]
+			: []),
 		...(hidden('export')
 			? []
 			: [

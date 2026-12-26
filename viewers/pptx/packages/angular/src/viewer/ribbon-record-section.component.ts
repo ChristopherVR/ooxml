@@ -34,7 +34,7 @@ export class RibbonRecordSectionComponent {
 	readonly recordFromCurrent = output<void>();
 	protected readonly groups = computed(() => {
 		this.translations();
-		return buildRecordRibbon(this.t, this.target());
+		return buildRecordRibbon(this.t, this.target(), this.canEdit());
 	});
 	private readonly t = (key: string): string => this.translate.instant(key) as string;
 	private readonly target = (): RecordTarget | undefined => {

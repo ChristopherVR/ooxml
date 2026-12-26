@@ -20,6 +20,9 @@ describe('record section', () => {
 		expect(onRecordFromCurrent).toHaveBeenCalledOnce();
 		expect(wrapper.findAll('pptx-ui-ribbon-section > pptx-ui-ribbon-group')).toHaveLength(4);
 		expect(wrapper.findAll('pptx-ui-ribbon-command[disabled]')).toHaveLength(4);
+		// A presentation that is only read has no slides to put a narration on.
+		await wrapper.setProps({ canRecord: false });
+		expect(wrapper.findAll('pptx-ui-ribbon-command[disabled]')).toHaveLength(6);
 		wrapper.unmount();
 	});
 });

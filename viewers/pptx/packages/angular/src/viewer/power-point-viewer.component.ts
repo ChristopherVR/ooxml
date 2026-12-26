@@ -209,6 +209,7 @@ import { MobilePresenterViewComponent } from './mobile-presenter-view.component'
 import { MobileSlidesSheetComponent } from './mobile-slides-sheet.component';
 import { MobileToolbarComponent } from './mobile-toolbar.component';
 import { MotionPathOverlayComponent } from './motion-path-overlay.component';
+import { NarrationService } from './narration.service';
 import { NotesPageViewComponent } from './notes-page-view.component';
 import type { NotesPageDeck } from './notes-page-view.component';
 import { NotesPanelComponent } from './notes-panel.component';
@@ -535,9 +536,9 @@ const noopClose = (): void => undefined;
 						(present)="presentationMode.present()"
 						(presentFromBeginning)="presentationMode.presentFromBeginning()"
 						(presenter)="presentationMode.presentPresenter()"
-						(record)="presentationMode.startRehearsalFromCurrent()"
-						(recordFromBeginning)="presentationMode.startRehearsalFromBeginning()"
-						(recordFromCurrent)="presentationMode.startRehearsalFromCurrent()"
+						(record)="recordFromCurrent()"
+						(recordFromBeginning)="recordFromBeginning()"
+						(recordFromCurrent)="recordFromCurrent()"
 						(spellCheckChange)="spellCheck.set($event)"
 						(rehearseTimings)="presentationMode.startRehearsalFromCurrent()"
 						(toggleSubtitles)="presentationMode.toggleSubtitles()"
@@ -1504,6 +1505,7 @@ const noopClose = (): void => undefined;
 					(toggleNotes)="mobileSheetSvc.toggleNotes()"
 					(insertText)="mobileSheetSvc.onMobileInsert()"
 					(present)="presentationMode.present()"
+					(record)="recordFromCurrent()"
 					(openFile)="fileIO.openFile()"
 					(savePptx)="fileIO.saveAsPptx()"
 					(exportPng)="xport.exportPng()"
@@ -3042,6 +3044,11 @@ export class PowerPointViewerComponent
 		inject(CoachService).bind({
 			root: () => this.viewerRoot()?.nativeElement ?? null,
 			options: () => this.customizationService.resolved().coach,
+			locale: () => this.displayLanguage() ?? undefined,
+		});
+		this.narration.bind({
+			root: () => this.viewerRoot()?.nativeElement ?? null,
+			canEdit: () => this.canEdit(),
 			locale: () => this.displayLanguage() ?? undefined,
 		});
 		inject(ElementRenderErrors, { self: true }).reporter = () => this.onElementRenderError();
@@ -4822,6 +4829,14 @@ export class PowerPointViewerComponent
 				this.mainEl()?.nativeElement.querySelector<HTMLElement>('[data-inline-editor]')?.blur(),
 			commitSlides: (next, label) => this.editor.applyReplacement(next, label),
 		});
+	}
+
+	private readonly narration = inject(NarrationService);
+	protected recordFromBeginning(): void {
+		this.narration.start('beginning', () => this.presentationMode.startRehearsalFromBeginning());
+	}
+	protected recordFromCurrent(): void {
+		this.narration.start('current', () => this.presentationMode.startRehearsalFromCurrent());
 	}
 
 	/** Update one or more properties of an element by ID. */

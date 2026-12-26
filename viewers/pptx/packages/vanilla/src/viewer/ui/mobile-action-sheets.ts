@@ -21,6 +21,7 @@ import type { Translator } from '../i18n';
 import { disposePptxRenderStage } from '../render';
 import { createEl } from '../render';
 import type { RibbonHandlers } from './ribbon/ribbon-types';
+import { recordShow } from './ribbon/tabs/record-tab';
 
 /** Paint one slide at `scale`, the same callback the desktop rail is given. */
 export type MobileThumbnailRenderer = (slide: PptxSlide, scale: number) => HTMLElement;
@@ -234,7 +235,7 @@ export function createMobileActionSheets(
 			add.append(draft, submit);
 			body.appendChild(add);
 		} else {
-			const buttons: readonly [string, () => void, ToolbarActionId | null][] = [
+			const buttons: [string, () => void, ToolbarActionId | null][] = [
 				[t('pptx.ribbon.insert'), () => openSheet('insert'), null],
 				[t('pptx.presenter.previousSlide'), handlers.nav.prev, 'navigation'],
 				[t('pptx.presenter.nextSlide'), handlers.nav.next, 'navigation'],
@@ -243,6 +244,13 @@ export function createMobileActionSheets(
 				[t('pptx.notes.title'), handlers.nav.toggleNotes, 'notes'],
 				[t('pptx.statusBar.slideShow'), handlers.nav.togglePresentation, 'fullscreen'],
 			];
+			if (editable && slides.length > 0) {
+				const record = () => {
+					close();
+					recordShow(handlers.slideShow, 'current');
+				};
+				buttons.push([t('pptx.ribbon.tab.record'), record, 'fullscreen']);
+			}
 			for (const [label, run, actionId] of buttons) {
 				if (actionId && isActionHidden(actionId, hiddenActions)) {
 					continue;

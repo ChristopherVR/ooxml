@@ -172,6 +172,8 @@ export interface RibbonSlideShowHandlers {
 	toggleHideSlide(): void;
 	startRehearsal(): void;
 	rehearseWithCoach(): void;
+	/** Records the narration, or rehearses where the presentation is only read. */
+	record?(from: import('ooxml-ui/pptx').NarrationStart): void;
 	openCustomShows(): void;
 	toggleSubtitles(): void;
 	openSubtitleSettings(): void;

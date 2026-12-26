@@ -11,6 +11,7 @@ function open(hiddenActions?: Parameters<typeof createMobileActionSheets>[5]) {
 	const handlers = {
 		nav: { toggleNotes: vi.fn() },
 		insert: { insert: vi.fn() },
+		slideShow: { record: vi.fn() },
 	} as unknown as RibbonHandlers;
 	const source = document.createElement('pptx-ui-ribbon-insert');
 	source.state = {
@@ -63,6 +64,20 @@ describe('mobile action sheets bottom bar adapter', () => {
 		insert?.click();
 		expect(sheets.el.querySelector('pptx-ui-mobile-insert')).not.toBeNull();
 		expect(handlers.insert.insert).not.toHaveBeenCalled();
+	});
+
+	it('records from the menu, where the presentation can be edited', () => {
+		const { sheets, handlers } = open();
+		const record = () =>
+			[...sheets.el.querySelectorAll('button')].find((button) => button.textContent === 'Record');
+		sheets.setEditable(false);
+		sheets.toggle('menu');
+		expect(record()).toBeUndefined();
+		sheets.toggle('menu');
+		sheets.setEditable(true);
+		sheets.toggle('menu');
+		record()?.click();
+		expect(handlers.slideShow.record).toHaveBeenCalledExactlyOnceWith('current');
 	});
 
 	it('toggles the notes drawer through the handlers', () => {

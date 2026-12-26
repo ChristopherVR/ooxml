@@ -305,6 +305,7 @@ export function createRenderController(deps: RenderControllerDeps): RenderContro
 			pieChart3D: deps.getPieChart3D(),
 			presenting,
 			showMediaControls: readSlideShowOption(state.presentationProperties, 'mediaControls'),
+			playNarrations: readSlideShowOption(state.presentationProperties, 'playNarrations'),
 			slides: state.slides,
 			currentSlideIndex: state.currentSlide,
 			onZoomClick: deps.onZoomClick,

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { EditorState } from '../../../editor/editor-state.svelte';
 import { COACH_KEY } from '../../../state/coach';
+import { NARRATION_KEY } from '../../../state/narration';
 import SlideShowTab from './SlideShowTab.svelte';
 
 /**
@@ -118,6 +119,21 @@ describe('slideShowTab', () => {
 		const target = mountTab({}, new Map([[COACH_KEY, start]]));
 		buttons(target).get('Rehearse with Coach')!.click();
 		expect(start).toHaveBeenCalledOnce();
+	});
+
+	it('records the narration from the current slide, and rehearses where it is only read', () => {
+		const record = vi.fn();
+		const onrehearse = vi.fn();
+		for (const isEditable of [true, false]) {
+			const narration = { record, canEdit: () => isEditable };
+			buttons(mountTab({ onrehearse }, new Map([[NARRATION_KEY, narration]])))
+				.get('Record')!
+				.click();
+			cleanup?.();
+			cleanup = undefined;
+		}
+		expect(record).toHaveBeenCalledExactlyOnceWith('current');
+		expect(onrehearse).toHaveBeenCalledOnce();
 	});
 
 	it('toggles the active slide with Hide Slide and reflects its pressed state', () => {

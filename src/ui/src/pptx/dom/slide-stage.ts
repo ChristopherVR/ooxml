@@ -109,6 +109,8 @@ export interface SlideStageOptions {
 	presenting?: boolean;
 	/** The deck's Show Media Controls; see `ElementRenderContext.showMediaControls`. */
 	showMediaControls?: boolean;
+	/** The deck's Play Narrations; see `ElementRenderContext.playNarrations`. */
+	playNarrations?: boolean;
 	/** Full deck and active index used by presentation Zoom elements. */
 	slides?: readonly PptxSlide[];
 	currentSlideIndex?: number;
@@ -244,6 +246,7 @@ export function renderSlideStage(options: SlideStageOptions): HTMLElement {
 		pieChart3D: options.pieChart3D ?? false,
 		presenting: options.presenting ?? false,
 		showMediaControls: options.showMediaControls,
+		playNarrations: options.playNarrations,
 		interactive,
 		onSmartArtNodeTextChange: modelCallback(options.onSmartArtNodeTextChange, model),
 		onSmartArtNodeFillChange: modelCallback(options.onSmartArtNodeFillChange, model),

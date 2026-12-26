@@ -10,6 +10,7 @@ function noopActions(): MobileMenuRowActions {
 		openSorter: vi.fn(),
 		toggleNotes: vi.fn(),
 		present: vi.fn(),
+		record: vi.fn(),
 		exportPng: vi.fn(),
 		exportPdf: vi.fn(),
 		exportGif: vi.fn(),
@@ -81,5 +82,17 @@ describe('buildMobileMenuRows', () => {
 			noopActions(),
 		);
 		expect(rows.find((row) => row.key === 'insert-text')).toBeUndefined();
+	});
+
+	it('records from the phone menu, where the presentation can be edited', () => {
+		const actions = noopActions();
+		const record = (canEdit: boolean) =>
+			buildMobileMenuRows(
+				{ slideCount: 3, exporting: false, showNotes: false, canEdit, hiddenActions: [] },
+				actions,
+			).find((row) => row.key === 'record');
+		expect(record(false)).toBeUndefined();
+		record(true)?.emit();
+		expect(actions.record).toHaveBeenCalledOnce();
 	});
 });

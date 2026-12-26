@@ -12,6 +12,7 @@
  */
 import { computed } from 'vue';
 
+import { useRecordNarration } from '../../composables/useNarration';
 import { toCustomShowsControlsProps } from './custom-show-controls-props';
 import HelpSection from './HelpSection.vue';
 import RecordSection from './RecordSection.vue';
@@ -25,6 +26,7 @@ interface Props extends RibbonProps {}
 const props = defineProps<Props>();
 
 const s = computed(() => props.toolbarSection);
+const record = useRecordNarration(() => props.onEnterRehearsalMode);
 </script>
 
 <template>
@@ -63,8 +65,9 @@ const s = computed(() => props.toolbarSection);
 	<RecordSection
 		v-if="s === 'record'"
 		:get-target="props.canEdit ? props.getGraphicTarget : undefined"
-		:on-record-from-beginning="props.onEnterRehearsalMode ?? (() => {})"
-		:on-record-from-current="props.onEnterRehearsalMode ?? (() => {})"
+		:can-record="props.canEdit"
+		:on-record-from-beginning="() => record('beginning')"
+		:on-record-from-current="() => record('current')"
 	/>
 
 	<ViewSection

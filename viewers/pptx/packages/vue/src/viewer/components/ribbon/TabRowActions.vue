@@ -2,8 +2,8 @@
 /**
  * TabRowActions: Vue port of React's `toolbar/TabRowActions.tsx`.
  *
- * Right-side actions on the ribbon tab row: Record (starts rehearsal mode,
- * records slide timings), then Comments and Share, drawn by the shared
+ * Right-side actions on the ribbon tab row: Record (records the narration
+ * from the current slide), then Comments and Share, drawn by the shared
  * `pptx-ui-ribbon-actions` (the element Word and Excel put at the same place).
  * Share reads pressed while a collaboration session is connected.
  *
@@ -21,6 +21,7 @@ import type { ToolbarActionId } from 'ooxml-ui/pptx';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { useRecordNarration } from '../../composables/useNarration';
 import { useToolbarVisibility } from '../../composables/useToolbarVisibility';
 import { useResolvedCustomization } from '../../composables/useViewerCustomization';
 
@@ -40,6 +41,7 @@ interface Props {
 const props = defineProps<Props>();
 const { t } = useI18n();
 const { isHidden } = useToolbarVisibility(() => props.hiddenActions);
+const record = useRecordNarration(() => props.onEnterRehearsalMode);
 const customization = useResolvedCustomization();
 const state = computed(() =>
 	buildTabRowActionsState({
@@ -63,7 +65,7 @@ const state = computed(() =>
 			:class="TRA.record"
 			:title="t('pptx.titleBar.record')"
 			:aria-label="t('pptx.titleBar.record')"
-			@click="props.onEnterRehearsalMode()"
+			@click="record('current')"
 		>
 			<span :class="TRA.recordDot" aria-hidden="true" />
 			<span>{{ t('pptx.titleBar.record') }}</span>

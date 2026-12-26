@@ -46,6 +46,7 @@
 		scheduleMediaTrimAndFade,
 		shouldRenderHitTarget,
 		shouldShowMediaFullscreenStopButton,
+		silenceNarration,
 		startMediaAutoplay,
 	} from 'ooxml-ui/pptx';
 	import type { MediaControlBar } from 'ooxml-ui/pptx';
@@ -53,7 +54,7 @@
 
 	import { useTranslator } from '../../i18n/context';
 	import { registerCrossSlideAudio, resolveMediaView } from '../render';
-	import { getShowMediaControlsGetter } from '../state/show-media-controls';
+	import { getPlayNarrationsGetter, getShowMediaControlsGetter } from '../state/show-media-controls';
 	import {
 		getContainerStyle,
 		getElementHitTargetStyle,
@@ -220,6 +221,14 @@
 			});
 		} else if (!el.paused) {
 			el.pause();
+		}
+	});
+
+	// Slide Show > Play Narrations: off, a running show keeps the narration unheard.
+	const getPlayNarrations = getPlayNarrationsGetter();
+	$effect(() => {
+		if (mediaEl && media && presenting) {
+			silenceNarration(mediaEl, media, getPlayNarrations());
 		}
 	});
 

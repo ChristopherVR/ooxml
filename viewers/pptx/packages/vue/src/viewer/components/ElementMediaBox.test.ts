@@ -4,7 +4,7 @@ import type { MediaPptxElement } from 'pptx-viewer-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 
-import { ShowMediaControlsKey } from '../composables/show-media-controls';
+import { PlayNarrationsKey, ShowMediaControlsKey } from '../composables/show-media-controls';
 import ElementMediaBox from './ElementMediaBox.vue';
 
 function makeMedia(overrides: Partial<MediaPptxElement> = {}): MediaPptxElement {
@@ -27,9 +27,15 @@ function mountMedia(
 	// The control bar measures its host only while it is in the page, as it is in a viewer.
 	attachTo?: HTMLElement,
 	showMediaControls = true,
+	playNarrations = true,
 ) {
 	return mount(ElementMediaBox, {
-		global: { provide: { [ShowMediaControlsKey as symbol]: showMediaControls } },
+		global: {
+			provide: {
+				[ShowMediaControlsKey as symbol]: showMediaControls,
+				[PlayNarrationsKey as symbol]: playNarrations,
+			},
+		},
 		...(attachTo && { attachTo }),
 		props: {
 			selected: surface.selected ?? false,
@@ -42,6 +48,37 @@ function mountMedia(
 		},
 	});
 }
+
+describe('elementMediaBox narration', () => {
+	const audio = (isNarration: boolean) =>
+		makeMedia({
+			mediaType: 'audio',
+			mediaData: 'data:audio/wav;base64,AAAA',
+			autoPlay: true,
+			isNarration,
+		});
+	const sound = (wrapper: ReturnType<typeof mountMedia>) =>
+		wrapper.get('audio').element as HTMLAudioElement;
+
+	it('starts by itself in a show and not in the editor', () => {
+		const editor = mountMedia(audio(true));
+		expect(sound(editor).autoplay).toBe(false);
+		editor.unmount();
+		const show = mountMedia(audio(true), { presenting: true, interactive: false });
+		expect(sound(show).autoplay).toBe(true);
+		show.unmount();
+	});
+
+	it('is silent in a show without Play Narrations, and another sound is not', async () => {
+		for (const isNarration of [true, false]) {
+			const surface = { presenting: true, interactive: false };
+			const show = mountMedia(audio(isNarration), surface, undefined, true, false);
+			await nextTick();
+			expect(sound(show).muted).toBe(isNarration);
+			show.unmount();
+		}
+	});
+});
 
 describe('elementMediaBox playback settings', () => {
 	it("honours the deck's authored volume and playback speed", async () => {

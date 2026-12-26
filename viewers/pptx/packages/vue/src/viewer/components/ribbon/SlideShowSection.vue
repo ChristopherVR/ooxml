@@ -8,6 +8,7 @@ import type {
 import { useI18n } from 'vue-i18n';
 
 import { useRehearseWithCoach } from '../../composables/useCoach';
+import { useRecordNarration } from '../../composables/useNarration';
 import { useToolbarVisibility } from '../../composables/useToolbarVisibility';
 import type { SlideShowSectionProps } from './slide-show-section-props';
 import SubtitleSettingsControl from './SubtitleSettingsControl.vue';
@@ -15,6 +16,7 @@ import SubtitleSettingsControl from './SubtitleSettingsControl.vue';
 const props = defineProps<SlideShowSectionProps>();
 const { t } = useI18n();
 const rehearseWithCoach = useRehearseWithCoach();
+const record = useRecordNarration(() => props.onEnterRehearsalMode);
 const { isHidden } = useToolbarVisibility(() => props.hiddenActions);
 const optionLabels = () =>
 	Object.fromEntries(SLIDE_SHOW_OPTIONS.map((option) => [option.id, t(option.labelKey)]));
@@ -32,7 +34,7 @@ function requestCommand(event: Event): void {
 		'slideShow.setUp.setUpSlideShow': props.onOpenSetUpSlideShow,
 		'slideShow.setUp.hideSlide': props.onToggleHideSlide,
 		'slideShow.setUp.rehearseTimings': props.onEnterRehearsalMode,
-		'slideShow.setUp.record': props.onEnterRehearsalMode,
+		'slideShow.setUp.record': () => record('current'),
 	};
 	actions[(event as RibbonCommandRequestEvent).detail.id]?.();
 }

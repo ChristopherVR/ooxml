@@ -67,6 +67,7 @@ import {
 	withSaveFailureToast,
 	NEW_WHILE_SHARED_TOAST,
 	createCoachController,
+	createNarrationController,
 	writeStoredViewerPrefs,
 	confirmExternalHyperlinkDialog,
 	createPresenterSessionController,
@@ -96,6 +97,7 @@ import type {
 	ElementUpdateOptions,
 	PresentationSnapshot,
 	PresenterSessionController,
+	NarrationStart,
 	Rendering3DFlags,
 	ResolvedCustomization,
 	RibbonAddInTab,
@@ -358,6 +360,22 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			void this.enterPresentation();
 		},
 		options: () => this.getResolvedCustomization().coach,
+		locale: () => this.getLocale(),
+		translate: (key) => this.t(key),
+	});
+	private readonly narration = createNarrationController({
+		live: this.live,
+		root: () => this.lifecycle.chrome.root,
+		slides: () => this.store.get().slides,
+		canvasSize: () => this.store.get().canvasSize,
+		canEdit: () => this.canMutate(),
+		startShow: (from) => {
+			if (from === 'beginning') {
+				this.goToSlide(this.firstShowSlideIndex());
+			}
+			void this.enterPresentation();
+		},
+		commitSlides: (slides) => this.editor.commitSlides(slides),
 		locale: () => this.getLocale(),
 		translate: (key) => this.t(key),
 	});
@@ -1927,6 +1945,15 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		}
 	}
 
+	/** Record > From Beginning and From Current Slide. */
+	recordShow(from: NarrationStart): void {
+		if (this.canMutate()) {
+			this.narration.start(from);
+		} else {
+			this.startRehearsal();
+		}
+	}
+
 	startRehearsal(): void {
 		this.parityWorkflows.startRehearsal();
 	}
@@ -3011,6 +3038,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		this.detachLiveShow?.();
 		this.designer.dispose();
 		this.coach.dispose();
+		this.narration.dispose();
 		this.showCaptions?.detach();
 		this.presenterSession.dispose();
 		this.renderer.disposePackageDisplay();

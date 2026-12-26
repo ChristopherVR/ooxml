@@ -4,6 +4,7 @@
     import { useTranslator } from '../../../../i18n/context';
     import type { EditorState } from '../../../editor/editor-state.svelte';
     import { useRehearseWithCoach } from '../../../state/coach';
+    import { useRecordNarration } from '../../../state/narration';
     import SubtitleSettingsControl from './SubtitleSettingsControl.svelte';
 
 	const {
@@ -41,6 +42,7 @@
 	} = $props();
     const t = useTranslator();
     const rehearseWithCoach = useRehearseWithCoach();
+    const record = useRecordNarration();
     const optionLabels = $derived(Object.fromEntries(SLIDE_SHOW_OPTIONS.map(option => [option.id, t(option.labelKey)])));
     function commitOptions(event: Event): void {
         if (!editor?.editable) {return;}
@@ -57,7 +59,7 @@
             'slideShow.setUp.setUpSlideShow': onsetup,
             'slideShow.setUp.hideSlide': onhideslide,
             'slideShow.setUp.rehearseTimings': onrehearse,
-            'slideShow.setUp.record': onrehearse,
+            'slideShow.setUp.record': () => record('current', onrehearse),
         };
         actions[(event as RibbonCommandRequestEvent).detail.id]?.();
     }

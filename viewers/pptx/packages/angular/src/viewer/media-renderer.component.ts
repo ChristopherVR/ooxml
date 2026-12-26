@@ -30,6 +30,7 @@ import {
 	readSlideShowOption,
 	scheduleMediaTrimAndFade,
 	shouldRenderHitTarget,
+	silenceNarration,
 	startMediaAutoplay,
 } from 'ooxml-ui/pptx';
 import type { MediaControlBar, MediaFallbackVisual, MediaSurface } from 'ooxml-ui/pptx';
@@ -386,6 +387,16 @@ export class MediaRendererComponent {
 		effect(() => {
 			const selected = this.selected();
 			controlBar?.setSelected(selected);
+		});
+
+		// Slide Show > Play Narrations: off, a running show keeps the narration unheard.
+		effect(() => {
+			const el = this.mediaElRef()?.nativeElement;
+			const media = asMediaElement(this.element());
+			const isHeard = readSlideShowOption(this.loader?.presentationProperties(), 'playNarrations');
+			if (el && media && this.presenting()) {
+				silenceNarration(el, media, isHeard);
+			}
 		});
 
 		// Presentation autoplay: once the media node is in the DOM and this is the

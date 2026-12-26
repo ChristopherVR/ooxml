@@ -5,8 +5,10 @@ import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 
 import { registerPptxWebControls } from '../../../../../../src/ui/src/pptx/web-components';
 import { RibbonRecordSectionComponent } from './ribbon-record-section.component';
+import { declareSignalFields } from './signal-inputs.test-support';
 
 beforeAll(() => {
+	declareSignalFields(RibbonRecordSectionComponent, import.meta.dirname);
 	TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
 	registerPptxWebControls();
 });
@@ -24,6 +26,10 @@ test('routes both native Record commands and keeps unsupported controls disabled
 	fixture.componentInstance.recordFromCurrent.subscribe(current);
 	fixture.detectChanges();
 	const target = fixture.nativeElement as HTMLElement;
+	// A presentation that is only read has no slides to put a narration on.
+	expect(target.querySelectorAll('pptx-ui-ribbon-command[disabled]')).toHaveLength(6);
+	fixture.componentRef.setInput('canEdit', true);
+	fixture.detectChanges();
 	expect(target.querySelectorAll('pptx-ui-ribbon-section > pptx-ui-ribbon-group')).toHaveLength(4);
 	expect(target.querySelectorAll('pptx-ui-ribbon-command[disabled]')).toHaveLength(4);
 	for (const id of ['record.record.fromBeginning', 'record.record.fromCurrent']) {

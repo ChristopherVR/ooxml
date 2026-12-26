@@ -47,6 +47,7 @@ import { ListConversionScopeService } from './list-conversion-scope.service';
 import { LiveDocumentService } from './live-document.service';
 import { LoadContentService } from './load-content.service';
 import { LoadNoticesService } from './load-notices.service';
+import { NarrationService } from './narration.service';
 import { OutlineAuthoringService } from './outline-authoring.service';
 import { PictureCropService } from './picture-crop.service';
 import { PrintService } from './print.service';
@@ -100,6 +101,7 @@ export const POWER_POINT_VIEWER_PROVIDERS = [
 	LiveDocumentService,
 	DesignerService,
 	CoachService,
+	NarrationService,
 	ChartPartSelectionService,
 	ChartFormatPaneService,
 	TableSelectionService,
