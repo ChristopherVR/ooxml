@@ -1,18 +1,23 @@
 import type { PptxElement } from '../../core/types';
+import { isTemplateElementId } from '../render/element';
 import { canInteractWithElement } from '../render/element-locks';
 
 /** Ink drawn here (`ink`), or read from an InkML part (`contentPart`). */
 const isInk = (element: PptxElement): boolean =>
 	element.type === 'ink' || (element.type === 'contentPart' && element.inkStrokes !== undefined);
 
-/** A locked drawing, or one in a locked group, stays, as it does when the user selects all. */
-const isLocked = (element: PptxElement): boolean => !canInteractWithElement(element, 'select');
+/**
+ * A locked drawing, or one in a locked group, stays, as it does when the user selects all. So does
+ * what belongs to a layout or master: a slide of a shared session can carry it among its own.
+ */
+const isKept = (element: PptxElement): boolean =>
+	!canInteractWithElement(element, 'select') || isTemplateElementId(element.id);
 
 /** Whether {@link deleteSlideInk} would remove something. */
 export function hasDeletableInk(elements: readonly PptxElement[]): boolean {
 	return elements.some(
 		(element) =>
-			!isLocked(element) &&
+			!isKept(element) &&
 			(isInk(element) || (element.type === 'group' && hasDeletableInk(element.children))),
 	);
 }
@@ -25,7 +30,7 @@ export function hasDeletableInk(elements: readonly PptxElement[]): boolean {
 export function deleteSlideInk(elements: readonly PptxElement[]): PptxElement[] | undefined {
 	if (!hasDeletableInk(elements)) return undefined;
 	return elements.flatMap((element): PptxElement[] => {
-		if (isLocked(element)) return [element];
+		if (isKept(element)) return [element];
 		if (isInk(element)) return [];
 		if (element.type !== 'group') return [element];
 		const children = deleteSlideInk(element.children);

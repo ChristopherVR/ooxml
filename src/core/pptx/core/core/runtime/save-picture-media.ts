@@ -14,20 +14,23 @@ import { elements, parseXml, type XmlElement } from '../../../../xml';
 import type { PptxElement, PptxSlide, XmlObject } from '../../types';
 
 /**
- * Per part, the relationships of the pictures, sounds and videos it named before a save of this
+ * Per part, the relationships of the pictures, ink, sounds and videos it named before a save of this
  * session wrote it. A clip has two, for Office 2007 and for 2010, to the same part.
  */
 export type ShownPictures = Map<string, Set<string>>;
 
 const PICTURE_RELATIONSHIP = /\/(?:image|hdphoto)$/iu;
 const CAPTION_RELATIONSHIP = /\/(?:mediaCaptions|captions?|subtitles)$/iu;
+const INK_RELATIONSHIP = /\/customXml$/iu;
 const MEDIA_RELATIONSHIP =
-	/\/(?:image|hdphoto|audio|video|media|mediaCaptions|captions?|subtitles)$/iu;
+	/\/(?:image|hdphoto|audio|video|media|mediaCaptions|captions?|subtitles|customXml)$/iu;
 const PICTURE_PART = /^ppt\/media\/[^/]+\.(?:png|jpe?g|gif|webp|bmp|tiff?|emf|wmf|svg|wdp)$/iu;
 /** A clip can have any extension; its relationship says what it is. */
 const CLIP_PART = /^ppt\/media\/[^/]+$/iu;
 /** A closed-caption track lives under `ppt/media/` or `ppt/captions/`. */
 const CAPTION_PART = /^ppt\/(?:media|captions)\/[^/]+$/iu;
+/** The strokes of a drawing. Any other custom XML part belongs to an add-in and stays. */
+const INK_PART = /^ppt\/ink\/[^/]+\.xml$/iu;
 const REFERENCES = ['embed', 'link', 'id', 'pict'] as const;
 
 /**
@@ -73,14 +76,16 @@ function targetPart(source: string, relationship: Relationship): string | undefi
 	return relationship.mode === 'Internal' && target ? resolvePartPath(source, target) : undefined;
 }
 
-/** The picture, clip or caption track a relationship of `owner` names, when it names no other part. */
+/** The picture, clip, caption track or ink part a relationship of `owner` names, when it names no other part. */
 function mediaPart(zip: JSZip, owner: string, relationship: Relationship): string | undefined {
 	if (!MEDIA_RELATIONSHIP.test(relationship.type)) return undefined;
 	const kind = PICTURE_RELATIONSHIP.test(relationship.type)
 		? PICTURE_PART
 		: CAPTION_RELATIONSHIP.test(relationship.type)
 			? CAPTION_PART
-			: CLIP_PART;
+			: INK_RELATIONSHIP.test(relationship.type)
+				? INK_PART
+				: CLIP_PART;
 	const part = targetPart(owner, relationship);
 	return part && kind.test(part) && !zip.file(relationshipsPartFor(part)) ? part : undefined;
 }
@@ -93,7 +98,7 @@ export interface DetachedPictures {
 }
 
 /**
- * Remove detached picture, sound and video parts from the export: those a slide with a replaced picture does not
+ * Remove detached picture, ink, sound and video parts from the export: those a slide with a replaced picture does not
  * show, and those of `detached` that nothing names any more. Keep the editor's archive and source
  * relationships intact because its undo history can still refer to the original blips.
  */

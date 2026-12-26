@@ -122,6 +122,41 @@ it('leaves out a clip with both of its relationships, unless one is still named'
 	expect(media(timed)).toEqual(['ppt/media/clip.xyz']);
 });
 
+it('leaves out the strokes of deleted ink, but no other custom XML part', async () => {
+	const type = TYPE.replace(/image$/u, 'customXml');
+	const zip = new JSZip();
+	const slide = 'ppt/slides/slide1.xml';
+	const before =
+		'<p:sld xmlns:p="p" xmlns:r="r"><p:contentPart r:id="rId1"/><p:contentPart r:id="rId2"/><p:custData r:id="rId3"/></p:sld>';
+	const inkRels = rels('../ink/ink1.xml', '../ink/ink2.xml', '../../customXml/item1.xml');
+	zip.file(slide, '<p:sld xmlns:p="p" xmlns:r="r"/>');
+	zip.file('ppt/slides/_rels/slide1.xml.rels', inkRels.replaceAll(TYPE, type));
+	// A copy of the slide still draws the second one.
+	zip.file('ppt/slides/_rels/slide2.xml.rels', rels('../ink/ink2.xml').replaceAll(TYPE, type));
+	for (const name of ['ppt/ink/ink1.xml', 'ppt/ink/ink2.xml', 'customXml/item1.xml'])
+		zip.file(name, '<x/>');
+	const shown = new Map<string, Set<string>>();
+	noteShownPictures(
+		shown,
+		slide,
+		before,
+		['ink/ink1.xml', 'ink/ink2.xml', 'item1.xml'].map((target, index) => ({
+			'@_Id': `rId${index + 1}`,
+			'@_Type': type,
+			'@_Target': `../${target}`,
+		})),
+	);
+	const output = await archiveWithEditedPictures(zip, [], { shown, removed: new Map() });
+	expect(output.file('ppt/ink/ink1.xml')).toBeNull();
+	expect(output.file('ppt/ink/ink2.xml')).not.toBeNull();
+	expect(output.file('customXml/item1.xml')).not.toBeNull();
+	const left = await output.file('ppt/slides/_rels/slide1.xml.rels')!.async('string');
+	expect(left).not.toContain('ink/');
+	expect(left).toContain('customXml/item1.xml');
+	// The open deck keeps them for an undo.
+	expect(zip.file('ppt/ink/ink1.xml')).not.toBeNull();
+});
+
 it('notes only the pictures and clips the markup names', () => {
 	const shown = new Map<string, Set<string>>();
 	const relationship = (id: string, type = TYPE) => ({ '@_Id': id, '@_Type': type });
