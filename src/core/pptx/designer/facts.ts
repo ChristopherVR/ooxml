@@ -9,7 +9,7 @@
  */
 import { isTemplateElement } from '../core/utils/element-utils';
 import type { ImagePptxElement, PicturePptxElement, PptxElement } from '../core/types';
-import { isTextElement, paragraphsOf, type DesignParagraph } from './text';
+import { hasUprightText, isTextElement, paragraphsOf, type DesignParagraph } from './text';
 import { DESIGN_DECORATION_NAME, type DesignInput, type NoDesignReason } from './types';
 
 export type DesignPicture = ImagePptxElement | PicturePptxElement;
@@ -38,6 +38,8 @@ export const MAX_DESIGN_PICTURES = 4;
 /** Smallest picture side, in pixels of the file, that PowerPoint documents for Designer. */
 export const MIN_PICTURE_SIDE = 200;
 const MAX_PARAGRAPHS = 24;
+/** Longer text fits no arrangement, and measuring it again and again would hold up the page. */
+const MAX_TEXT = 10_000;
 /** Longest text that reads as a title or a subtitle. */
 const MAX_LINE = 120;
 
@@ -136,12 +138,15 @@ export function readSlideFacts(input: DesignInput): SlideFacts | NoDesignReason 
 	if (titles.length > 1 || bodies.length > 1 || objects.length > 1) return 'tooMuchContent';
 	if (objects.length > 0 && (bodies.length > 0 || pictures.length > 0)) return 'tooMuchContent';
 	if (content.some(isLocked)) return 'locked';
-	// A turned frame or a picture drawn past its frame cannot be fitted into a box as it is.
-	if (content.some((element) => element.rotation)) return 'unsupportedContent';
+	// A turned frame or text that runs down the slide cannot be fitted into a box as it is.
+	if (content.some((element) => element.rotation || !hasUprightText(element)))
+		return 'unsupportedContent';
 	if (pictures.some((picture) => isTooSmall(picture, input))) return 'pictureTooSmall';
 	const body = bodies[0];
 	const paragraphs = body ? paragraphsOf(body) : [];
 	if (paragraphs.length > MAX_PARAGRAPHS) return 'tooMuchContent';
+	const lengths = [...titles, ...bodies].flatMap(paragraphsOf).map(({ text }) => text.length);
+	if (lengths.reduce((sum, length) => sum + length, 0) > MAX_TEXT) return 'tooMuchContent';
 	const hasOnlyText = pictures.length === 0 && objects.length === 0;
 	const isSubtitle = body?.placeholderType?.toLowerCase() === 'subtitle';
 	const isShort = paragraphs.length === 1 && paragraphs[0]!.text.length <= MAX_LINE;

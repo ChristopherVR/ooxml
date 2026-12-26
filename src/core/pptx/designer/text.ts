@@ -25,6 +25,10 @@ export interface DesignParagraph {
 	spacing: number;
 	/** Line height as a multiple of the font's own. */
 	lineSpacing: number;
+	/** Line height that does not depend on the font, px. */
+	exactLine?: number | undefined;
+	/** Space the paragraph leaves on both sides, px. */
+	margins: number;
 }
 
 /** 18 pt, the size of text that sets none. */
@@ -33,6 +37,8 @@ const DEFAULT_INSET_X = 9.6;
 const DEFAULT_INSET_Y = 4.8;
 /** The height of a line as a multiple of the font size. */
 const LINE_HEIGHT = 1.2;
+/** Space between the text columns an idea sets, px. */
+export const COLUMN_SPACING = 24;
 /** Estimated widths are raised by this much. */
 const CAUTION = 1.05;
 
@@ -42,6 +48,12 @@ const WIDE = /[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE6F
 
 export function isTextElement(element: PptxElement): element is TextPptxElement | ShapePptxElement {
 	return element.type === 'text' || element.type === 'shape';
+}
+
+/** Whether the text runs in lines across the slide, not down it. */
+export function hasUprightText(element: PptxElement): boolean {
+	const direction = isTextElement(element) ? element.textStyle?.textDirection : undefined;
+	return direction === undefined || direction === 'horizontal';
 }
 
 function paragraphOf(
@@ -55,6 +67,7 @@ function paragraphOf(
 		segments.find((segment) => segment.paragraphLevel !== undefined)?.paragraphLevel ?? 0;
 	const first = segments[0]?.style;
 	const inherited = box?.inheritedParagraphSpacing?.[level];
+	const exactPt = first?.lineSpacingExactPt ?? inherited?.lineSpacingExactPt;
 	const sizes = segments
 		.map((segment) => segment.style.fontSize)
 		.filter((size): size is number => typeof size === 'number' && size > 0);
@@ -68,6 +81,8 @@ function paragraphOf(
 			(first?.paragraphSpacingBefore ?? inherited?.paragraphSpacingBefore ?? 0) +
 			(first?.paragraphSpacingAfter ?? inherited?.paragraphSpacingAfter ?? 0),
 		lineSpacing: first?.lineSpacing ?? inherited?.lineSpacing ?? box?.lineSpacing ?? 1,
+		exactLine: exactPt === undefined ? undefined : (exactPt * 4) / 3,
+		margins: Math.max(0, first?.paragraphMarginLeft ?? 0) + (first?.paragraphMarginRight ?? 0),
 	};
 }
 
@@ -130,7 +145,7 @@ function lineCount(
 
 export interface TextRoom {
 	width: number;
-	/** Text columns side by side in that width. */
+	/** Text columns side by side in that width; without it, those the element has. */
 	columns?: number | undefined;
 	/** Factor on every font size. */
 	scale?: number | undefined;
@@ -139,23 +154,28 @@ export interface TextRoom {
 /** Height the element's text needs in `room`, insets included; `undefined` when a word does not fit. */
 export function textHeight(element: PptxElement, room: TextRoom): number | undefined {
 	if (!isTextElement(element)) return 0;
-	const { columns = 1, scale = 1 } = room;
+	const { scale = 1 } = room;
 	const style = element.textStyle;
+	const columns = Math.max(1, room.columns ?? style?.columnCount ?? 1);
 	const insetX =
 		(style?.bodyInsetLeft ?? DEFAULT_INSET_X) + (style?.bodyInsetRight ?? DEFAULT_INSET_X);
 	const insetY =
 		(style?.bodyInsetTop ?? DEFAULT_INSET_Y) + (style?.bodyInsetBottom ?? DEFAULT_INSET_Y);
-	const gaps = (columns - 1) * (style?.columnSpacing ?? 0);
+	const spacing = room.columns === undefined ? (style?.columnSpacing ?? 0) : COLUMN_SPACING;
+	const gaps = (columns - 1) * spacing;
 	const width = (room.width - insetX - gaps) / columns;
 	let height = 0;
 	let tallest = 0;
 	for (const paragraph of paragraphsOf(element)) {
 		const fontSize = paragraph.fontSize * scale;
 		// Room for the indent of each level.
-		const indent = paragraph.level > 0 || columns > 1 ? (paragraph.level + 1) * fontSize : 0;
+		const levels = paragraph.level > 0 || columns > 1 ? (paragraph.level + 1) * fontSize : 0;
+		const indent = Math.max(levels, paragraph.margins);
 		const lines = lineCount(paragraph.text, width - indent, fontSize, paragraph.isBold);
 		if (lines === undefined) return undefined;
-		const own = lines * fontSize * LINE_HEIGHT * Math.max(0.9, paragraph.lineSpacing);
+		const line =
+			paragraph.exactLine ?? fontSize * LINE_HEIGHT * Math.max(0.9, paragraph.lineSpacing);
+		const own = lines * line;
 		height += own + paragraph.spacing;
 		tallest = Math.max(tallest, own + paragraph.spacing);
 	}

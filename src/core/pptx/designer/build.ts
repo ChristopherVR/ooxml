@@ -8,11 +8,19 @@
  *
  * @module pptx/designer/build
  */
+import { resolveThemeColorRef } from '../core/color/theme-color-ref';
 import type { PptxElement, ShapePptxElement } from '../core/types';
 import { isTemplateElement } from '../core/utils/element-utils';
-import { colorsBehind, readableText } from './color';
+import {
+	colorsBehind,
+	hasPaintedText,
+	isFullyOn,
+	ownBackground,
+	readableText,
+	sharedArea,
+} from './color';
 import type { DesignPicture, SlideFacts } from './facts';
-import { isTextElement, textHeight } from './text';
+import { COLUMN_SPACING, isTextElement, textHeight } from './text';
 import {
 	DESIGN_DECORATION_NAME,
 	type DesignBox,
@@ -23,6 +31,8 @@ import {
 
 /** The largest part of the visible picture an idea may crop away. */
 export const MAX_CROP_LOSS = 0.35;
+/** The largest part of a picture at the back that coloured areas may cover. */
+const MAX_COVERED = 0.6;
 const TEXT_SCALES = [1, 0.9, 0.8, 0.7, 0.6] as const;
 /** Smallest title and text sizes an idea shrinks to: 24 and 14 pt, in px. */
 const MIN_TITLE_SIZE = 32;
@@ -150,8 +160,10 @@ function placeText(
 			...sized,
 			textStyle: {
 				...sized.textStyle,
-				...(columns !== undefined && { columnCount: columns, columnSpacing: 24 }),
+				...(columns !== undefined && { columnCount: columns, columnSpacing: COLUMN_SPACING }),
 				...(verticalAlign && { vAlign: verticalAlign }),
+				// Text that never wraps would run out of its new box.
+				...(sized.textStyle?.textWrap === 'none' && { textWrap: 'square' as const }),
 			},
 		},
 	};
@@ -214,6 +226,9 @@ export function buildDesign(facts: SlideFacts, plan: DesignPlan): BuiltDesign | 
 			if (crop && (crop.loss > MAX_CROP_LOSS || element.locks?.noCrop)) return undefined;
 			cropLoss = Math.max(cropLoss, crop?.loss ?? 0);
 			built.set(id, crop?.element ?? fitPicture(element, placement, facts));
+		} else if (placement.isBehind) {
+			// Only a picture makes a background: anything else would be hidden.
+			return undefined;
 		} else if (element === object) {
 			const placed = placeObject(element, placement);
 			if (!placed) return undefined;
@@ -233,6 +248,11 @@ export function buildDesign(facts: SlideFacts, plan: DesignPlan): BuiltDesign | 
 	// needs a coloured area under all of it: nothing is known about the picture's own colours.
 	const front = [...built.values(), ...fixed];
 	const backdrops = [...placements.values()].filter(({ isBehind }) => isBehind);
+	for (const [index, box] of backdrops.entries()) {
+		const covered = decorations.reduce((sum, area) => sum + sharedArea(box, area), 0);
+		if (covered > box.width * box.height * MAX_COVERED) return undefined;
+		if (backdrops.slice(index + 1).some((other) => overlaps(box, other))) return undefined;
+	}
 	const isBackdrop = ({ id }: PptxElement): boolean => placements.get(id)?.isBehind === true;
 	for (const [index, element] of front.entries()) {
 		if (isBackdrop(element)) continue;
@@ -240,27 +260,44 @@ export function buildDesign(facts: SlideFacts, plan: DesignPlan): BuiltDesign | 
 			return undefined;
 		}
 	}
+	const underneath = [...(input.templateElements ?? []), ...facts.elements].filter(
+		(element) => isTemplateElement(element) && !element.hidden && !element.placeholderType,
+	);
 	for (const element of front) {
 		if (!isTextElement(element) || plan.smartArt?.elementId === element.id) continue;
+		const own = ownBackground(element);
+		if (own === 'own') continue;
+		const isOnArea = decorations.some((area) => overlaps(area, element));
+		if (isOnArea && (own === 'mixed' || hasPaintedText(element))) return undefined;
+		if (!decorations.some((area) => isFullyOn(element, area))) {
+			// The colours of what the layout draws are not known: text may only stay on it.
+			const from = facts.elements.find(({ id }) => id === element.id);
+			const onLayout = underneath.filter((shape) => overlaps(shape, element));
+			if (onLayout.some((shape) => !from || !overlaps(shape, from))) return undefined;
+			if (onLayout.length > 0 || own === 'mixed' || hasPaintedText(element)) {
+				if (isOnArea || backdrops.some((box) => overlaps(box, element))) return undefined;
+				continue;
+			}
+		}
 		const behind = colorsBehind(element, decorations, input);
 		const isOnPicture = backdrops.some((box) => overlaps(box, element));
-		if (isOnPicture && !decorations.some((area) => covers(area, element))) return undefined;
+		if (isOnPicture && !decorations.some((area) => isFullyOn(element, area))) return undefined;
 		if (!behind) {
-			if (decorations.some((area) => overlaps(area, element))) return undefined;
+			if (isOnArea) return undefined;
 			continue;
 		}
 		const readable = readableText(element, behind, input);
 		if (!readable) return undefined;
 		if (readable !== element) built.set(element.id, readable);
 	}
-	// A diagram draws its own shapes, but its loose text expects the slide's colour behind it.
-	const diagram = plan.smartArt && built.get(plan.smartArt.elementId);
+	// A diagram, chart or table draws its own shapes, but its loose text expects the slide's colour.
+	const diagram = built.get(plan.smartArt?.elementId ?? object?.id ?? '');
 	if (diagram && [...decorations, ...backdrops].some((area) => overlaps(area, diagram))) {
 		return undefined;
 	}
 
 	const shapes = decorations.map((decoration, index) => {
-		const [color] = colorsBehind(decoration, [decoration], input) ?? [];
+		const color = resolveThemeColorRef(decoration.fill, input.themeColorMap);
 		return color && decorationShape(decoration, `design-${index + 1}`, color);
 	});
 	if (!shapes.every((shape) => shape !== undefined && shape !== '')) return undefined;
@@ -277,13 +314,4 @@ export function buildDesign(facts: SlideFacts, plan: DesignPlan): BuiltDesign | 
 			...slide.filter((element) => !isTemplateElement(element) && !isBackdrop(element)),
 		],
 	};
-}
-
-function covers(area: DesignBox, box: DesignBox): boolean {
-	return (
-		area.x <= box.x + 0.5 &&
-		area.y <= box.y + 0.5 &&
-		area.x + area.width >= box.x + box.width - 0.5 &&
-		area.y + area.height >= box.y + box.height - 0.5
-	);
 }

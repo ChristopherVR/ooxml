@@ -45,6 +45,11 @@ export interface DesignInput {
 				'backgroundColor' | 'backgroundImage' | 'backgroundGradient' | 'backgroundPattern'
 			>
 		>;
+	/**
+	 * What the layout and the master draw under the slide, when `slide.elements` leaves it out.
+	 * Ideas put no text on it that was not there before; it is never part of an idea.
+	 */
+	templateElements?: readonly PptxElement[] | undefined;
 	width: number;
 	height: number;
 	/** The slide's resolved theme colours (`themeColorMap`); ideas need them to check contrast. */

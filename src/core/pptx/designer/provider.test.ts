@@ -80,6 +80,41 @@ describe('a provider’s plans', () => {
 		expect(result).toEqual({ ideas: [], reason: 'noFit', isPartial: false });
 	});
 
+	describe('with a picture at the back', () => {
+		const full = { x: 0, y: 0, width: 1280, height: 720, isBehind: true, isCropped: true };
+		const back = { elementId: 'p1', ...full };
+		const area = { ...plan.decorate[0], height: 280 };
+		const answer = async (elements: Parameters<typeof slide>[0], own: unknown) =>
+			(await suggestDesigns(slide(elements), { providerPlans: [own], hasOnlyProviderPlans: true }))
+				.ideas.length;
+
+		it('are offered when all of the text is on a coloured area', async () => {
+			const place = [{ elementId: 'title', ...box }, back];
+			expect(await answer([title(), picture('p1')], { place, decorate: [area] })).toBe(1);
+		});
+
+		it('cannot hide text, another picture or the picture itself', async () => {
+			const text = { place: [{ elementId: 'title', ...box, isBehind: true }], decorate: [area] };
+			expect(await answer([title()], text)).toBe(0);
+			const two = {
+				place: [{ elementId: 'title', ...box }, back, { ...back, elementId: 'p2' }],
+				decorate: [area],
+			};
+			expect(await answer([title(), picture('p1'), picture('p2')], two)).toBe(0);
+			const covered = {
+				place: [{ elementId: 'title', ...box }, back],
+				decorate: [{ ...area, height: 720 }],
+			};
+			expect(await answer([title(), picture('p1')], covered)).toBe(0);
+		});
+
+		it('cannot leave the corners of the text outside of a round area', async () => {
+			const place = [{ elementId: 'title', ...box }, back];
+			const round = { ...area, shape: 'ellipse', x: 40, y: 40, width: 1200, height: 200 };
+			expect(await answer([title(), picture('p1')], { place, decorate: [round] })).toBe(0);
+		});
+	});
+
 	it('reads anything but a list as no plans', () => {
 		for (const answer of [undefined, {}, 'plans', 4]) expect(readDesignPlans(answer)).toEqual([]);
 	});

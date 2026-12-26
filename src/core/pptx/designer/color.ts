@@ -6,7 +6,7 @@
  */
 import { contrastRatio } from '../../color/contrast';
 import { resolveThemeColorRef } from '../core/color/theme-color-ref';
-import type { PptxElement, PptxThemeColorRef } from '../core/types';
+import type { PptxElement, PptxThemeColorRef, ShapeStyle } from '../core/types';
 import { isTextElement, paragraphsOf } from './text';
 import type { DesignBox, DesignDecoration, DesignInput } from './types';
 
@@ -29,10 +29,31 @@ function slideColor({ slide, themeColorMap }: DesignInput): string | undefined {
 	return own ? undefined : resolveThemeColorRef({ scheme: 'bg1' }, themeColorMap);
 }
 
-function sharedArea(a: DesignBox, b: DesignBox): number {
+export function sharedArea(a: DesignBox, b: DesignBox): number {
 	const width = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
 	const height = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
 	return width > 0 && height > 0 ? width * height : 0;
+}
+
+/** Whether `area` is under all of `box`: a round shape leaves the corners of its frame free. */
+export function isFullyOn(box: DesignBox, area: DesignDecoration): boolean {
+	const slack = 0.5;
+	const radius =
+		area.shape === 'ellipse'
+			? { x: area.width / 2, y: area.height / 2 }
+			: area.shape === 'roundRect'
+				? { x: Math.min(area.width, area.height) / 6, y: Math.min(area.width, area.height) / 6 }
+				: { x: 0, y: 0 };
+	return [box.x + slack, box.x + box.width - slack].every((x) =>
+		[box.y + slack, box.y + box.height - slack].every((y) => {
+			if (x < area.x || x > area.x + area.width || y < area.y || y > area.y + area.height)
+				return false;
+			// How far the corner reaches into the rounded part, as a share of the radius.
+			const inX = Math.max(area.x + radius.x - x, x - (area.x + area.width - radius.x), 0);
+			const inY = Math.max(area.y + radius.y - y, y - (area.y + area.height - radius.y), 0);
+			return inX === 0 || inY === 0 || (inX / radius.x) ** 2 + (inY / radius.y) ** 2 <= 1;
+		}),
+	);
 }
 
 /** The colours `box` lies on, or `undefined` when it touches one that is not known. */
@@ -49,11 +70,37 @@ export function colorsBehind(
 		const color = resolveThemeColorRef(decoration.fill, input.themeColorMap);
 		if (!color) return undefined;
 		colors.push(color);
-		if (share > 0.995) return colors;
+		if (isFullyOn(box, decoration)) return colors;
 	}
 	const under = slideColor(input);
 	if (!under) return undefined;
 	return [...colors, under];
+}
+
+/**
+ * What the element's text lies on by itself: `own` for a fill that hides whatever is behind it,
+ * `mixed` for one that lets it through, so that the colour is not known.
+ */
+export function ownBackground({ shapeStyle }: { shapeStyle?: ShapeStyle | undefined }) {
+	const { fillMode, fillColor, fillOpacity = 1, fillGradient } = shapeStyle ?? {};
+	if (fillMode === 'none' || fillOpacity <= 0) return undefined;
+	const isPainted = (fillColor && fillColor !== 'transparent') || fillGradient;
+	if (!isPainted && fillMode !== 'pattern' && fillMode !== 'image') return undefined;
+	const stops = shapeStyle?.fillGradientStops ?? [];
+	const isOpaque = fillOpacity >= 1 && stops.every(({ opacity = 1 }) => opacity >= 1);
+	return isOpaque ? 'own' : 'mixed';
+}
+
+/** Whether some of the text is painted with a gradient, pattern or picture instead of a colour. */
+export function hasPaintedText(element: PptxElement): boolean {
+	return (
+		isTextElement(element) &&
+		(element.textSegments ?? []).some(
+			({ style, text }) =>
+				text.trim() !== '' &&
+				(style.textFillGradient ?? style.textFillPattern ?? style.textFillBlipXml) !== undefined,
+		)
+	);
 }
 
 const isReadable = (color: string | undefined, behind: readonly string[]): boolean =>

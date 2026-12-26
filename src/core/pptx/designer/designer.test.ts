@@ -249,6 +249,12 @@ describe('no ideas', () => {
 			slide([title(), { ...picture('v'), type: 'media' } as PptxElement]),
 		],
 		[
+			'text that runs down the slide',
+			'unsupportedContent',
+			slide([title(), { ...body(POINTS), textStyle: { textDirection: 'eaVert' } } as PptxElement]),
+		],
+		['a book', 'tooMuchContent', slide([title(), body(['word '.repeat(200_000), 'and more'])])],
+		[
 			'text for three slides',
 			'noFit',
 			slide([title(), body(Array.from({ length: 20 }, () => 'Many words '.repeat(30)))]),
@@ -262,6 +268,95 @@ describe('no ideas', () => {
 			slide([text('title', ['Growth'], { fontSize: 48 }), text('list', POINTS)]),
 		);
 		expect(families(ideas)).toContain('listSmartArt');
+	});
+});
+
+describe('text on what is behind it', () => {
+	const styled = (element: PptxElement, more: object): PptxElement =>
+		({ ...element, ...more }) as PptxElement;
+	const titleOf = ({ elements }: DesignIdea) => {
+		const element = elements.find(({ id }) => id === 'title');
+		if (!element || !('textSegments' in element)) throw new Error('Expected a title');
+		return element;
+	};
+
+	it('keeps its colour on a fill of its own', async () => {
+		const own = styled(
+			text('title', ['Growth'], { fontSize: 48, color: '#FFFFFF', placeholder: 'title' }),
+			{
+				type: 'shape',
+				shapeStyle: { fillMode: 'solid', fillColor: '#202020' },
+			},
+		);
+		const { ideas } = await suggest(slide([own, body(POINTS)]));
+		expect(ideas.length).toBeGreaterThan(0);
+		// White on white by the slide's colour, but it never lies on that.
+		for (const idea of ideas) expect(titleOf(idea).textSegments?.[0]?.style.color).toBe('#FFFFFF');
+	});
+
+	it('stays off coloured areas when it is painted with a gradient', async () => {
+		const own = title();
+		if (!('textSegments' in own)) throw new Error('Expected a title');
+		const painted = styled(own, {
+			textSegments: own.textSegments?.map((segment) => ({
+				...segment,
+				style: { ...segment.style, textFillGradient: 'linear-gradient(#000, #333)' },
+			})),
+		});
+		const { ideas } = await suggest(slide([painted, body(POINTS)]));
+		expect(ideas.length).toBeGreaterThan(0);
+		for (const family of ['titleBand', 'titlePanel'] as const)
+			expect(families(ideas)).not.toContain(family);
+	});
+
+	it('is not put on a shape of the layout that it was not on', async () => {
+		// The text starts at 100 px; the ideas' own margin is narrower.
+		const edge = {
+			type: 'shape',
+			id: 'layout-edge',
+			x: 0,
+			y: 0,
+			width: 95,
+			height: 720,
+			shapeStyle: { fillColor: '#101010' },
+		} as PptxElement;
+		const input = slide([title(), body(POINTS)], { templateElements: [edge] });
+		const { ideas } = await suggest(input);
+		expect(ideas.length).toBeGreaterThan(0);
+		for (const { elements, addedIds, smartArt } of ideas) {
+			expect(elements.some(({ id }) => id === edge.id)).toBe(false);
+			const areas = elements.filter(({ id }) => addedIds.includes(id));
+			for (const element of elements) {
+				if (addedIds.includes(element.id) || element.id === smartArt?.elementId) continue;
+				const isOnArea = areas.some(
+					(area) => area.x <= element.x && area.x + area.width >= element.x + element.width,
+				);
+				if (!isOnArea) expect(overlaps(element, edge)).toBe(false);
+			}
+		}
+	});
+
+	it('wraps in its new box, also when it did not before', async () => {
+		const loose = text('title', ['A title that is as long as the slide is wide'], { fontSize: 40 });
+		const input = slide([
+			styled(loose, { textStyle: { fontSize: 40, color: '#000000', textWrap: 'none' } }),
+			text('list', POINTS),
+		]);
+		const { ideas } = await suggest(input);
+		expect(ideas.length).toBeGreaterThan(0);
+		for (const idea of ideas) expect(titleOf(idea).textStyle?.textWrap).toBe('square');
+	});
+
+	it('is measured with its exact line height', async () => {
+		const tall = body(POINTS);
+		if (!('textSegments' in tall)) throw new Error('Expected text');
+		const segments = tall.textSegments?.map((segment) => ({
+			...segment,
+			style: { ...segment.style, lineSpacingExactPt: 200 },
+		}));
+		const input = slide([title(), styled(tall, { textSegments: segments })]);
+		// Three lines of 267 px do not fit on the slide; only a diagram has lines of its own.
+		for (const { smartArt } of (await suggest(input)).ideas) expect(smartArt).toBeDefined();
 	});
 });
 
