@@ -53,7 +53,8 @@ test('keeps the marks under their words when Print Layout is zoomed', async ({ p
 			mark.boundingBox(),
 			editor.locator('.dve-print-page').first().boundingBox(),
 		]);
-		return (box!.x - sheet!.x) / sheet!.width;
+		// Marks and pages are drawn anew by a zoom, and are briefly not there.
+		return box && sheet ? (box.x - sheet.x) / sheet.width : Number.NaN;
 	};
 	const before = await place();
 	await editor.getByRole('button', { name: 'Zoom in', exact: true }).click();
