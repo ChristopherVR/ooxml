@@ -103,14 +103,15 @@ describe('createSlideShowTab', () => {
 	it('disables the options the shared descriptor list marks unsupported', () => {
 		const t = createTranslator();
 		const tab = createSlideShowTab(document, t, makeHandlers());
-		// Keep Slides Updated and Show Media Controls have no backing state in any
-		// binding, so they render disabled rather than toggling and doing nothing.
-		for (const label of [t('pptx.slideShow.keepUpdated'), t('pptx.slideShow.mediaControls')]) {
-			const input = control(tab, label) as HTMLInputElement;
-			expect(input.disabled).toBeTruthy();
-			expect(input.checked).toBeFalsy();
-		}
-		for (const label of [t('pptx.slideShow.useTimings'), t('pptx.slideShow.playNarrations')]) {
+		// Keep Slides Updated has no backing state in any binding, so it renders disabled.
+		const keepUpdated = control(tab, t('pptx.slideShow.keepUpdated')) as HTMLInputElement;
+		expect(keepUpdated.disabled).toBeTruthy();
+		expect(keepUpdated.checked).toBeFalsy();
+		for (const label of [
+			t('pptx.slideShow.useTimings'),
+			t('pptx.slideShow.playNarrations'),
+			t('pptx.slideShow.mediaControls'),
+		]) {
 			expect((control(tab, label) as HTMLInputElement).disabled).toBeFalsy();
 		}
 	});

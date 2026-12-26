@@ -9,12 +9,10 @@
  * attributes that the playback path already reads; deciding the mapping here
  * means the checkbox state and the show's behaviour cannot disagree.
  *
- * Two entries are declared UNSUPPORTED rather than quietly inert. "Keep Slides
- * Updated" is a co-authoring/Broadcast feature no binding implements, and
- * "Show Media Controls" is an application preference PowerPoint does not store
- * in the package at all and nothing in this viewer reads. A control that cannot
- * do anything renders disabled, because a checkbox that toggles and changes
- * nothing is worse than one that admits it is unavailable.
+ * One entry is declared UNSUPPORTED rather than quietly inert. "Keep Slides
+ * Updated" is a co-authoring/Broadcast feature no binding implements.
+ * "Show Media Controls" maps onto `p14:showMediaCtrls` (`showMediaControls`)
+ * in `ppt/presProps.xml`, defaulting to on when absent, matching PowerPoint.
  *
  * @module render/ribbon-slide-show-options
  */
@@ -39,15 +37,15 @@ export const SLIDE_SHOW_OPTIONS: readonly SlideShowOptionDescriptor[] = [
 	{ id: 'keepUpdated', labelKey: 'pptx.slideShow.keepUpdated', unsupported: true },
 	{ id: 'useTimings', labelKey: 'pptx.slideShow.useTimings', unsupported: false },
 	{ id: 'playNarrations', labelKey: 'pptx.slideShow.playNarrations', unsupported: false },
-	{ id: 'mediaControls', labelKey: 'pptx.slideShow.mediaControls', unsupported: true },
+	{ id: 'mediaControls', labelKey: 'pptx.slideShow.mediaControls', unsupported: false },
 ];
 
 /**
  * Whether a checkbox reads as ticked for the given deck.
  *
- * Both supported flags default to ON when the deck says nothing, matching
- * PowerPoint ("Using timings, if present" and narration are the defaults).
- * Unsupported entries always read as off.
+ * All supported flags default to ON when the deck says nothing, matching
+ * PowerPoint ("Using timings, if present", narration, and media controls are
+ * the defaults). Unsupported entries always read as off.
  */
 export function readSlideShowOption(
 	properties: PptxPresentationProperties | undefined,
@@ -58,6 +56,8 @@ export function readSlideShowOption(
 			return properties?.advanceMode !== 'manual';
 		case 'playNarrations':
 			return properties?.showWithNarration !== false;
+		case 'mediaControls':
+			return properties?.showMediaControls !== false;
 		default:
 			return false;
 	}
@@ -77,6 +77,8 @@ export function slideShowOptionChange(
 			return { advanceMode: checked ? 'useTimings' : 'manual' };
 		case 'playNarrations':
 			return { showWithNarration: checked };
+		case 'mediaControls':
+			return { showMediaControls: checked };
 		default:
 			return null;
 	}
