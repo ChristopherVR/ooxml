@@ -4,6 +4,7 @@
  *
  * @module on-demand
  */
+export { pickMicrosoftForm } from '../form/microsoft-forms';
 export { startTableDrawTool } from './dom/table-draw-tool';
 export { convertTextToSmartArt } from './render/ribbon-galleries/convert-to-smartart';
 export { tableStrokePatch } from './render/ribbon-galleries/table-draw-stroke';
@@ -15,7 +16,10 @@ export {
 	pickPhotoAlbum,
 	pickReuseSlides,
 } from './web-components/ribbon-deck-insert';
-export { recordCameraClip } from './web-components/record-camera-clip';
+export { createCameoElement } from './web-components/cameo-insert';
+export { clearRecording } from './web-components/clear-recording';
+export { openRecordDialog } from './web-components/ribbon-record-dialog';
+export { pickScreenshot } from './web-components/ribbon-capture';
 export { pickScreenRecording } from './web-components/ribbon-screen-recording';
 export { recordAudioClip } from './web-components/record-audio-clip';
 export { pickLocalObject } from './web-components/ribbon-local-object';

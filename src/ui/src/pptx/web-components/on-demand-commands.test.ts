@@ -263,6 +263,7 @@ it.each([
 	[{ kind: 'zoom', value: 'slide' }, 'Zoom', 'Slide Zoom'],
 	[{ kind: 'workflow', value: 'photoAlbum' }, 'Photo Album', 'Photo Album'],
 	[{ kind: 'workflow', value: 'reuseSlides' }, 'Reuse Slides', 'Reuse Slides'],
+	[{ kind: 'graphic', value: 'forms' }, 'Forms', 'Forms'],
 ] as const)('Insert %o: opens its dialog after a retry', async (intent, title, heading) => {
 	const slides = ['1', '2'].map((id) => ({ id, rId: '', slideNumber: Number(id), elements: [] }));
 	const state = {

@@ -2,7 +2,6 @@ import type { PptxElement, TextPptxElement } from 'ooxml-core/pptx';
 import { pickOfficeSymbol } from '../../form/symbol-picker';
 import { pickOfficeIcon } from '../../form/icon-picker';
 import { renderLocalSvg } from '../../form/local-svg';
-import { pickMicrosoftForm } from '../../form/microsoft-forms';
 import { generateElementId } from '../render/element-clipboard';
 import { captureInlineSymbolCaret } from '../render/inline-symbol';
 import { WORDART_STYLES } from '../render/ribbon-galleries/wordart-styles-gallery';
@@ -19,8 +18,6 @@ import {
 } from '../render/ribbon-insert-state';
 import { createInsertDialogFrame } from '../../dialog/insert-dialog-frame';
 import { loadForCommand, loadOnDemand } from '../on-demand-loader';
-import { pickScreenshot } from './ribbon-capture';
-import { createCameoElement } from './cameo-insert';
 import css from './ribbon-graphic-insert.css?raw';
 
 export type InsertText = (
@@ -99,7 +96,7 @@ export function createGraphicInsert(
 	};
 }
 
-/** The pickers of 3D Models, Object, Zoom, Photo Album, Reuse Slides and the recorders, which load when one is first opened. */
+/** The pickers that few people use (see `on-demand-loader`), which load when one is first opened. */
 const loadPickers = (host: HTMLElement, title: string, text: InsertText) =>
 	loadForCommand(loadOnDemand, { host, title, translate: (key) => text(key, key) });
 
@@ -122,8 +119,10 @@ async function runInsertWorkflow(
 			return code?.pickLocalObject(host, target.canvasSize, workflow, text);
 		}
 		case 'screenshot':
-		case 'screenClipping':
-			return pickScreenshot(host, target.canvasSize, workflow === 'screenClipping', text);
+		case 'screenClipping': {
+			const code = await loadPickers(host, text('pptx.insert.screenshot', 'Screenshot'), text);
+			return code?.pickScreenshot(host, target.canvasSize, workflow === 'screenClipping', text);
+		}
 		case 'screenRecording':
 			return loadPickers(host, text('pptx.insert.screenRecording', 'Screen Recording'), text).then(
 				(code) => code?.pickScreenRecording(host, target.canvasSize, text),
@@ -190,14 +189,13 @@ async function pickGraphic(
 	}
 	if (kind === 'wordArt') return pickWordArt(host, target, text);
 	if (kind === 'cameo') {
-		return createCameoElement(
-			host.ownerDocument,
-			target.canvasSize,
-			text('pptx.insert.cameo', 'Cameo'),
-		);
+		const heading = text('pptx.insert.cameo', 'Cameo');
+		const code = await loadPickers(host, heading, text);
+		return code?.createCameoElement(host.ownerDocument, target.canvasSize, heading);
 	}
 	if (kind === 'forms') {
-		const form = await pickMicrosoftForm(host, (label) => text(`pptx.forms.${label}`, label));
+		const code = await loadPickers(host, text('pptx.insert.forms', 'Forms'), text);
+		const form = await code?.pickMicrosoftForm(host, (label) => text(`pptx.forms.${label}`, label));
 		if (!form) return undefined;
 		const element = newGraphicText(target, form.title, form.title, 26);
 		element.height = 48;

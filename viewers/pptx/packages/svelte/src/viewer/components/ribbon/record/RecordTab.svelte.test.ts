@@ -54,7 +54,7 @@ describe('recordTab', () => {
 			4,
 		);
 
-		for (const name of ['Cameo', 'Clear timings', 'Reset to Cameo', 'Learn More']) {
+		for (const name of ['Cameo', 'Clear Recording', 'Reset to Cameo', 'Learn More']) {
 			const button = byName(target, name);
 			expect(button, `${name} is missing from the Record tab`).toBeDefined();
 			expect(button?.disabled, `${name} should be disabled`).toBeTruthy();

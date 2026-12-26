@@ -7,16 +7,13 @@
  */
 import type { PptxSlide } from 'ooxml-core/pptx';
 
-import { loadForCommand } from '../../on-demand-loader';
 import type { CanvasSize } from '../../types';
 import type { LiveDocumentController } from './live-document-controller';
+import { createShowSession, type ShowSession, type ShowSessionHost } from './show-session';
 
 export type NarrationStart = 'beginning' | 'current';
 
-export interface NarrationHost {
-	/** The viewer's root element, which the dialogs open in. */
-	root(): HTMLElement | null;
-	slides(): readonly PptxSlide[];
+export interface NarrationHost extends ShowSessionHost {
 	canvasSize(): CanvasSize;
 	/** Whether the presentation may be changed. */
 	canEdit(): boolean;
@@ -27,41 +24,16 @@ export interface NarrationHost {
 	/** Replace the slides in one undo step. */
 	commitSlides(slides: PptxSlide[]): void;
 	locale(): string | undefined;
-	translate(key: string): string;
 }
 
-export interface NarrationController {
-	/** Opens the first dialog; nothing listens before the user starts the recording there. */
-	start(from: NarrationStart): void;
-	/** The viewer is gone: the microphone is let go. */
-	dispose(): void;
-}
+/** Lets go of the microphone when the viewer is gone. */
+export type NarrationController = ShowSession<NarrationStart>;
 
-export function createNarrationController(host: NarrationHost): NarrationController {
-	let current: AbortController | undefined;
-	const run = async (from: NarrationStart, root: HTMLElement, own: AbortController) => {
-		const { signal } = own;
-		const code = await loadForCommand(() => import('../../narration/narration-session'), {
-			host: root,
-			title: host.translate('pptx.ribbon.tab.record'),
-			translate: (key) => host.translate(key),
-			signal,
-		});
-		await code?.recordNarration(host, root, from, signal);
-	};
-	return {
-		start(from) {
-			const root = host.root();
-			if (current || !root || !host.slides().length || !host.canEdit()) return;
-			const own = (current = new AbortController());
-			void run(from, root, own).finally(() => {
-				own.abort();
-				if (current === own) current = undefined;
-			});
-		},
-		dispose() {
-			current?.abort();
-			current = undefined;
-		},
-	};
-}
+export const createNarrationController = (host: NarrationHost): NarrationController =>
+	createShowSession<NarrationStart, typeof import('../../narration/narration-session')>(
+		host,
+		'pptx.ribbon.tab.record',
+		() => host.canEdit(),
+		() => import('../../narration/narration-session'),
+		(code, root, signal, from) => code.recordNarration(host, root, from, signal),
+	);
