@@ -95,6 +95,22 @@ describe('buildParagraphs autofit + bullet typeface', () => {
 		);
 	});
 
+	it("paints a bullet with no buClr in its text's colour, not the body's", () => {
+		const paragraph = (bulletInfo: Record<string, unknown>) =>
+			buildParagraphs(
+				textEl(
+					[
+						{ text: '• ', style: { color: '#000000' }, bulletInfo: { char: '•', ...bulletInfo } },
+						{ text: 'Light text', style: { color: '#FFFFFF' } },
+					],
+					{ textStyle: { color: '#000000' } },
+				),
+			)[0].bulletStyle.color;
+		expect(paragraph({})).toBe('#FFFFFF');
+		expect(paragraph({ color: '#FF0000' })).toBe('#FF0000');
+		expect(paragraph({ color: '#FF0000', colorInherit: true })).toBe('#FFFFFF');
+	});
+
 	it("takes the marker's weight from its own segment, not the bold body", () => {
 		// A bold heading whose core-inserted marker segment is regular: the marker
 		// must not inherit the body's 700, or it paints (and measures) heavier

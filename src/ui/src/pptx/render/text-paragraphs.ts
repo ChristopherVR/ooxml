@@ -257,7 +257,14 @@ export function buildParagraphs(
 				(indent.textIndentPx >= 0 || indent.marginLeftPx !== undefined || bullet !== undefined)
 					? indent.textIndentPx
 					: undefined;
-			const bulletStyle = buildBulletMarkerStyle(bullet, firstSeg, fontScale, textIndentPx);
+			const firstText = paraSegments.find((seg) => seg !== markerSegment && seg.text?.trim());
+			const bulletStyle = buildBulletMarkerStyle(
+				bullet,
+				firstSeg,
+				fontScale,
+				textIndentPx,
+				firstText?.style?.color,
+			);
 			const spacing = resolveParagraphSpacing({
 				paragraphLevel: firstSeg?.paragraphLevel,
 				paraProps: propsCarrier?.paragraphProperties,

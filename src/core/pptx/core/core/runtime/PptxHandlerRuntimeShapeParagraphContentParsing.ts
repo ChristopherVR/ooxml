@@ -174,11 +174,16 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			// resolved `algn` on every bulleted paragraph. The marker's alignment
 			// must always match its own paragraph, never the placeholder default.
 			bulletStyle.align = paraAlign;
-			if (paragraphBulletInfo.sizePts === undefined) {
-				const firstRunSize = this.resolveFirstRunFontSize(p, paraAlign, ctx);
-				if (firstRunSize !== undefined) {
-					bulletStyle.fontSize = firstRunSize;
-				}
+			const firstRun = this.resolveFirstRunStyle(p, paraAlign, ctx);
+			if (paragraphBulletInfo.sizePts === undefined && typeof firstRun?.fontSize === 'number') {
+				bulletStyle.fontSize = firstRun.fontSize;
+			}
+			// A bullet without its own `a:buClr` has the colour of the text it stands before.
+			if (firstRun?.color && !firstRun.hyperlink) {
+				const { color, colorXml, colorRef } = firstRun;
+				delete bulletStyle.colorXml;
+				delete bulletStyle.colorRef;
+				Object.assign(bulletStyle, { color }, colorXml && { colorXml }, colorRef && { colorRef });
 			}
 			if (bulletText) {
 				parts.push(bulletText);
@@ -600,27 +605,24 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	}
 
 	/**
-	 * Font size (px) of the first text run in a paragraph, or `undefined` when
-	 * that first run inherits its size.
+	 * What the first text run of a paragraph sets itself, or `undefined` when it sets nothing.
 	 *
-	 * Used as the base for unsized and percentage-sized bullets. Only `a:r`
-	 * and `a:fld` carry renderable text; `a:br` does not.
+	 * The base of a bullet's size and colour. Only `a:r` and `a:fld` carry renderable text;
+	 * `a:br` does not.
 	 */
-	protected resolveFirstRunFontSize(
+	protected resolveFirstRunStyle(
 		p: XmlObject,
 		paraAlign: TextStyle['align'],
 		ctx: ShapeTextParsingContext,
-	): number | undefined {
+	): TextStyle | undefined {
 		for (const [tag, node] of paragraphContentEntries(p, PARAGRAPH_CONTENT_TAGS).entries) {
 			if (tag !== 'a:r' && tag !== 'a:fld') {
 				continue;
 			}
 			const runProps = (node as XmlObject | undefined)?.['a:rPr'] as XmlObject | undefined;
-			if (!runProps) {
-				return undefined;
-			}
-			const style = this.extractTextRunStyle(runProps, paraAlign, ctx.slideRelationshipMap);
-			return typeof style.fontSize === 'number' ? style.fontSize : undefined;
+			return runProps
+				? this.extractTextRunStyle(runProps, paraAlign, ctx.slideRelationshipMap)
+				: undefined;
 		}
 		return undefined;
 	}

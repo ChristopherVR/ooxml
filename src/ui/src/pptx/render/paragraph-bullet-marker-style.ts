@@ -19,13 +19,16 @@ export function buildBulletMarkerStyle(
 	firstSeg: TextSegment | undefined,
 	fontScale: number,
 	textIndentPx: number | undefined,
+	/** The colour of the paragraph's first text run, which a bullet without `a:buClr` has too. */
+	textColor?: string | undefined,
 ): RunStyle {
 	const bulletStyle: RunStyle = {};
 	if (!bullet) {
 		return bulletStyle;
 	}
-	if (bullet.color) {
-		bulletStyle.color = bullet.color;
+	const color = bullet.color ?? textColor;
+	if (color) {
+		bulletStyle.color = color;
 	}
 	if (bullet.fontFamily) {
 		// A weight or style variant named as its own family ("Lato Light Italic") falls back to

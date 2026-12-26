@@ -84,7 +84,7 @@ export function resolveParagraphBullet(
 		return undefined;
 	}
 
-	const color = info.color;
+	const color = info.colorInherit ? undefined : info.color;
 	const fontFamily = info.fontFamily;
 	const sizePts = typeof info.sizePts === 'number' ? info.sizePts : undefined;
 	const sizePercent = typeof info.sizePercent === 'number' ? info.sizePercent : undefined;
