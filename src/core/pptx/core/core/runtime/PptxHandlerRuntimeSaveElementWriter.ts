@@ -44,7 +44,7 @@ import { packageSaveCopy } from './package-save-copy';
 import type { SaveSlideContext } from './PptxHandlerRuntimeSaveElementEmbedding';
 import { CHART_CONTENT_TYPE, CHART_RELATIONSHIP_TYPE } from './PptxHandlerRuntimeSaveShapeXml';
 import { frameExtentWidth, scaleTableGridToFrame } from './table-column-width-save';
-import { collapseOrderedXmlChildren, replaceXmlNodeContents } from './template-group-node';
+import { collapseOrderedXmlChildren } from './template-group-node';
 
 export type { SaveSlideContext };
 
@@ -421,13 +421,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	/**
 	 * Write an edited layout/master group back into the part it came from.
 	 *
-	 * `buildGroupShapeXml` returns a NEW node, while every other element type
-	 * reaches the template writer as its own `rawXml` patched in place. The
-	 * rebuilt group is therefore folded back into that same node before it is
-	 * attached, so `ensureTemplateShapeAttached` recognises it as the shape
-	 * already in the tree rather than appending a duplicate `<p:grpSp>`. A
-	 * group with no `rawXml` (one the user created inside the master view) has
-	 * nothing to fold into and is appended.
+	 * `buildGroupShapeXml` returns a new node, which replaces the original node
+	 * in the layout/master tree via `attachInheritedShape` without mutating the
+	 * shared `rawXml` held by undo snapshots or copies.
 	 */
 	private attachTemplateGroupShape(
 		el: GroupPptxElement,
@@ -439,9 +435,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			return;
 		}
 		collapseOrderedXmlChildren(grpXml);
-		const raw = el.rawXml as XmlObject | undefined;
-		const attached = raw ? replaceXmlNodeContents(raw, grpXml) : grpXml;
-		el.rawXml = this.attachInheritedShape(el, attached, templateSpTree, ctx);
+		el.rawXml = this.attachInheritedShape(el, grpXml, templateSpTree, ctx);
 	}
 
 	/** Non-visual property containers that hold a `p:cNvPr`. */
@@ -611,9 +605,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 
 		let shape = el.rawXml as XmlObject | undefined;
-		// The slide's own elements have markup that no undo step shares by now. An inherited one keeps
-		// the node it is found by in its part, but not when it is a table: too much would be lost.
-		if (ownTemplate && el.type === 'table') shape = packageSaveCopy(shape);
+		// Give inherited template elements their own markup copy before mutation so undo snapshots
+		// and copies sharing `rawXml` stay untouched; `ensureTemplateShapeAttached` replaces the
+		// original node in the layout/master tree.
+		if (ownTemplate && shape && el.type !== 'group') shape = packageSaveCopy(shape);
 		if (ownTemplate && el.type === 'group') giveElementsOwnMarkup(el.children);
 
 		// Image embedding

@@ -8,6 +8,12 @@ import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRunti
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	/**
+	 * Tracks the latest attached node per `(spTree, element.id)` so an undone
+	 * inherited template edit (whose `rawXml` still points to the pre-edit node,
+	 * even across a rename) replaces the right slot in the template tree.
+	 */
+	private readonly attachedTemplateNodes = new WeakMap<XmlObject, Map<string, XmlObject>>();
+	/**
 	 * Recursively walk an XML object tree and deduplicate extension list entries
 	 * by `@_uri`. When multiple `a:ext` or `p:ext` entries share the same URI,
 	 * only the last one is kept (which reflects the most recently written state).
@@ -291,6 +297,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (siblings.includes(shape)) return shape;
 		let at = siblings.indexOf(el.rawXml as XmlObject);
 		if (at < 0) {
+			const previous = this.attachedTemplateNodes.get(spTree)?.get(el.id);
+			if (previous) at = siblings.indexOf(previous);
+		}
+		if (at < 0) {
 			const same = siblings.filter((node) => this.isSameShapeIdentity(key, node, shape));
 			if (same.length > 1 || this.templateElementBaselines.isRefused(el.id)) {
 				// Which of several shapes with one id and name is meant is not known: leave them all, and
@@ -317,6 +327,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			siblings.push(shape);
 		}
 		spTree[key] = siblings;
+		let byId = this.attachedTemplateNodes.get(spTree);
+		if (!byId) {
+			byId = new Map();
+			this.attachedTemplateNodes.set(spTree, byId);
+		}
+		byId.set(el.id, shape);
 		return shape;
 	}
 }

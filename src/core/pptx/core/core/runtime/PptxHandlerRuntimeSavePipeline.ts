@@ -323,11 +323,15 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// the editor resolves its target slide's part from its index.
 		const slidePaths = slides.map((slide) => slide.id);
 		const fingerprints = new SlideFingerprintPass();
+		const skippedTemplateElements: PptxElement[] = [];
 		for (const slide of slides) {
 			if (this.canSkipSlideSave(slide, fingerprints)) {
 				// Its part still has what an earlier save lost, also when nobody saw that notice.
 				this.compatibilityService.repeatUnread({ slideId: slide.id });
 				if (this.hasRefusedParts) await this.keepRefusedComments(slide.id, saveSession);
+				for (const el of slide.elements) {
+					if (this.isTemplateElementId(el.id)) skippedTemplateElements.push(el);
+				}
 				continue;
 			}
 			// A write mutates the model and yields. The next slide must inspect current values.
@@ -338,7 +342,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		this.compatibilityService.endSave();
 		// The layout/master parts patched above are flushed further down; from
 		// here on the copies written this save are what those parts hold.
-		this.templateElementBaselines.commitSave();
+		this.templateElementBaselines.commitSave(skippedTemplateElements);
 
 		// ── Post-processing ──────────────────────────────────────
 

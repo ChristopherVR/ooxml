@@ -138,18 +138,16 @@ function renewCopiedGroupMembers(children: readonly PptxElement[], given: Given)
 	return renewed;
 }
 
-function giveMarkup(element: PptxElement, given: Given, byNode: boolean): void {
+function giveMarkup(element: PptxElement, given: Given): void {
 	given.elements.add(element);
 	given.elementIds.add(element.id);
 	const original = element.rawXml as XmlObject | undefined;
 	if (original) {
 		const shared = given.taken.has(original);
 		given.taken.add(original);
-		if (!byNode || shared || element.type === 'table') {
-			const raw = copyMarkup(original, element.type === 'group');
-			copyEnvelope(raw, given.envelopes);
-			element.rawXml = raw;
-		}
+		const raw = copyMarkup(original, element.type === 'group');
+		copyEnvelope(raw, given.envelopes);
+		element.rawXml = raw;
 		const creation = creationIdNode(element.rawXml as XmlObject);
 		const id = creation && String(creation['@_id']).toUpperCase();
 		const repeated = id !== undefined && given.creationIds.has(id);
@@ -178,17 +176,15 @@ function giveMarkup(element: PptxElement, given: Given, byNode: boolean): void {
 		if (hasRepeatedMembers(element.children)) {
 			element.children = renewCopiedGroupMembers(element.children, given);
 		}
-		for (const child of element.children) giveMarkup(child, given, false);
+		for (const child of element.children) giveMarkup(child, given);
 	}
 }
 
 /**
- * Give the elements that are written into one part markup of their own, before anything reads their
- * ids. With `byNode`, for a layout or master, an element keeps the node it has unless an element
- * before it has it too: the slides that show the shape find it by that node. A table does not: what
- * it would lose is more, and it can be found by its id and name.
+ * Give the elements that are written into one part (slide, layout, or master) markup of their own,
+ * before anything reads their ids or mutates their XML.
  */
-export function giveElementsOwnMarkup(elements: readonly PptxElement[], byNode = false): void {
+export function giveElementsOwnMarkup(elements: readonly PptxElement[]): void {
 	const given: Given = {
 		elements: new Set(),
 		taken: new Set(),
@@ -197,7 +193,7 @@ export function giveElementsOwnMarkup(elements: readonly PptxElement[], byNode =
 		creationIds: new Set(),
 		envelopes: new Map(),
 	};
-	for (const element of elements) giveMarkup(element, given, byNode);
+	for (const element of elements) giveMarkup(element, given);
 }
 
 /** Write a shape's id in the file, also where its alternatives for older readers name it. */

@@ -170,14 +170,24 @@ export class TemplateElementBaselineTracker {
 	/**
 	 * Promote the signatures written during this save to baselines, and mark
 	 * every other copy of the same id that still matched the previous baseline
-	 * as stale.
+	 * as stale (including copies on slides skipped by `canSkipSlideSave`).
 	 */
-	commitSave(): void {
+	commitSave(skippedElements?: readonly PptxElement[]): void {
 		for (const [id, signature] of this.pending) {
 			const previous = this.baselines.get(id);
 			for (const copy of this.seen.get(id) ?? []) {
 				if (copy.signature !== signature && copy.signature === previous) {
 					this.stale.add(copy.element);
+				}
+			}
+			if (previous !== undefined && skippedElements) {
+				for (const element of skippedElements) {
+					if (element.id === id && !this.stale.has(element)) {
+						const copySignature = templateElementSignature(element);
+						if (copySignature !== signature && copySignature === previous) {
+							this.stale.add(element);
+						}
+					}
 				}
 			}
 			this.baselines.set(id, signature);

@@ -10,6 +10,7 @@ import type {
 import { resolveGroupChildBoxEmu, resolveGroupTightRewrap } from './group-tight-rewrap';
 import type { GroupChildSpaceOwner } from './group-xfrm-preservation';
 import { ancestorScaleOf, childSpaceOwnerOf } from './group-xfrm-preservation';
+import { packageSaveCopy } from './package-save-copy';
 import type { SaveSlideContext } from './PptxHandlerRuntimeSaveElementEmbedding';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveElements';
 import type { SlideShapeCollectors } from './PptxHandlerRuntimeSaveElementWriter';
@@ -208,7 +209,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		};
 		const rawExtLst = rawGroupXml?.['p:extLst'];
 		if (rawExtLst !== undefined) {
-			grpXml['p:extLst'] = rawExtLst;
+			grpXml['p:extLst'] = packageSaveCopy(rawExtLst);
 		}
 
 		// What an `<a:grpFill/>` child of THIS group inherits: the group's own

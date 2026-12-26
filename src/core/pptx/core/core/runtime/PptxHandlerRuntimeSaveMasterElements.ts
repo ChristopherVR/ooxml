@@ -128,7 +128,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (!spTree) {
 			return;
 		}
-		giveElementsOwnMarkup(elements, true);
+		giveElementsOwnMarkup(elements);
 
 		const relsPath = this.getAuxiliaryMasterRelsPath(partPath);
 		const relsData = await this.loadAuxiliaryMasterRels(relsPath, constants);
