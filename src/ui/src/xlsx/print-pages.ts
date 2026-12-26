@@ -1,10 +1,12 @@
 import {
+	alignsRight,
 	cellView,
 	createGridMetrics,
 	createPrintMergeIndex,
 	formatAddress,
 	mirroredBorders,
 	paginateWorksheet,
+	startsAtRight,
 	tableStyles,
 	type PrintPage,
 	type Workbook,
@@ -55,11 +57,24 @@ export function pageTable(
 					let css = cellCss(view);
 					// Only the columns run the other way, not the text in them.
 					if (rtl && !view.rtl) css += ';direction:ltr';
+					let text = escapeHtml(view.text);
+					// The box cuts long text off where its own direction ends, but it has to keep the side
+					// the text is at; the text then brings the direction it is shown in.
+					const atRight = alignsRight(view);
+					if (
+						view.overflow &&
+						(view.hAlign === 'left' || atRight) &&
+						atRight !== !!view.rtl &&
+						(view.rtl || startsAtRight(view.text))
+					) {
+						css += `;direction:${atRight ? 'rtl' : 'ltr'}`;
+						text = `<span dir="${view.rtl ? 'rtl' : 'ltr'}">${text}</span>`;
+					}
 					if (gridLines)
 						for (const side of ['top', 'right', 'bottom', 'left'] as const)
 							if (!view.borders[side]) css += `;border-${side}:1px solid #d9d9d9`;
 					const span = `${merge && merge.colspan > 1 ? ` colspan="${merge.colspan}"` : ''}${merge && merge.rowspan > 1 ? ` rowspan="${merge.rowspan}"` : ''}`;
-					return `<td${span} style="${escapeHtml(css)}">${escapeHtml(view.text)}</td>`;
+					return `<td${span} style="${escapeHtml(css)}">${text}</td>`;
 				})
 				.join('');
 			return `<tr style="height:${metrics.rowHeight(row)}px">${headings ? `<th>${row + 1}</th>` : ''}${cells}</tr>`;

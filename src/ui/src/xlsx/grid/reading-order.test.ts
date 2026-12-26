@@ -106,6 +106,30 @@ describe('text read right to left', () => {
 		expect(parseFloat(host.style.left)).toBeCloseTo(cell.x - 1, 0);
 	});
 
+	it('prints the start of a text that is cut off, on the side it is at', () => {
+		const cell = (...options: Parameters<typeof book>) => {
+			const html = buildPrintHtml(book(...options), 0, 'T');
+			const doc = new DOMParser().parseFromString(html, 'text/html');
+			return [...doc.querySelectorAll('td')].find((td) => td.textContent)!;
+		};
+		const latin = cell('a long text!', { readingOrder: 2 });
+		expect(latin.style.textAlign).toBe('left');
+		// The last declaration counts: the box runs to the right, the text from the right.
+		expect(latin.style.direction).toBe('ltr');
+		expect(latin.querySelector('span')!.dir).toBe('rtl');
+		const hebrew = cell(HEBREW, { readingOrder: 1 });
+		expect(hebrew.style.textAlign).toBe('right');
+		expect(hebrew.style.direction).toBe('rtl');
+		expect(hebrew.querySelector('span')!.dir).toBe('ltr');
+		for (const [text, alignment] of [
+			[HEBREW, undefined],
+			['abc', undefined],
+			['abc', { horizontal: 'right' }],
+			['abc', { readingOrder: 2, wrapText: true }],
+		] as const)
+			expect(cell(text, alignment).querySelector('span')).toBeNull();
+	});
+
 	it('prints as it is shown', () => {
 		const style = (...options: Parameters<typeof book>) => {
 			const html = buildPrintHtml(book(...options), 0, 'T');
