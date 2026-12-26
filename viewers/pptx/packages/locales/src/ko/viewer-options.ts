@@ -57,6 +57,8 @@ export const translations = {
 	'pptx.options.proofing.flagRepeatedWords': '반복되는 단어 표시',
 	'pptx.options.proofing.spellingViewer': '뷰어에서 맞춤법 검사 시',
 	'pptx.options.proofing.checkSpellingAsYouType': '입력할 때 자동으로 맞춤법 검사',
+	'pptx.options.proofing.checkSpellingAsYouTypeInfo':
+		'호스트가 이를 위한 검사 서비스를 제공하면 편집하는 동안 텍스트가 그 서비스로 전송됩니다.',
 	'pptx.options.proofing.hideSpellingErrors': '맞춤법 오류 숨기기',
 	'pptx.options.save.label': '저장',
 	'pptx.options.save.description': '문서를 저장하는 방법을 사용자 지정합니다.',

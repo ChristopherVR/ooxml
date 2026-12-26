@@ -53,6 +53,8 @@ export const translations = {
 	'pptx.options.proofing.flagRepeatedWords': '标记重复的单词',
 	'pptx.options.proofing.spellingViewer': '在查看器中更正拼写时',
 	'pptx.options.proofing.checkSpellingAsYouType': '键入时检查拼写',
+	'pptx.options.proofing.checkSpellingAsYouTypeInfo':
+		'如果宿主为此提供了校对服务，编辑时文本会发送到该服务。',
 	'pptx.options.proofing.hideSpellingErrors': '隐藏拼写错误',
 	'pptx.options.save.label': '保存',
 	'pptx.options.save.description': '自定义文档的保存方式。',

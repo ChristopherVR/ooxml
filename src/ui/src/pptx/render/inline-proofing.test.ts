@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { resolveCustomization } from './customization/customization-resolve';
 import { attachInlineProofing, type InlineProofingOptions } from './inline-proofing';
+import { inlineCheckerOf } from './inline-proofing-owners';
 import { DEFAULT_VIEWER_OPTIONS, type ViewerProofingOptions } from './options/viewer-options';
 
 /** The highlights a browser keeps for the page, which jsdom does not have. */
@@ -95,10 +96,11 @@ async function open(
 		checkSpellingAsYouType: true,
 		...options,
 	};
+	const host = { proofing };
 	const wiring: InlineProofingOptions = {
 		getEditingElement: () => element,
 		getDocument: () => 'deck',
-		getProviders: () => proofing,
+		getProviders: () => host.proofing,
 		getOptions: () => settings,
 		translate: () => 'en',
 	};
@@ -124,7 +126,7 @@ async function open(
 		editor.dispatchEvent(event);
 		return event;
 	};
-	return { root, editor, settings, marks, menu, choose, altF7, detach };
+	return { root, editor, settings, host, marks, menu, choose, altF7, detach };
 }
 
 const run = (text: string, style: TextSegment['style'] = {}): TextSegment => ({ text, style });
@@ -186,6 +188,58 @@ describe('marks in the text box being edited', () => {
 		await settle();
 		expect(box.marks('spelling')).toEqual([]);
 		box.detach();
+	});
+
+	it('sends no field, and nothing of a text its runs do not account for', async () => {
+		const { proofing, words } = service({ grammar: undefined });
+		const box = await open([run('teh '), { ...run('wich'), fieldType: 'slidenum' }], proofing);
+		expect(words.map((word) => word.split(':')[1])).toEqual(['teh']);
+		box.detach();
+	});
+
+	it('leaves the browser its spelling check when the host has only grammar', async () => {
+		const { proofing } = service({ spelling: undefined });
+		const box = await open([run('teh first, she go')], proofing);
+		expect(box.marks('grammar')).toEqual(['she go']);
+		expect(box.editor.spellcheck).toBe(true);
+		box.detach();
+	});
+
+	it('leaves everything to a browser that cannot draw the marks', async () => {
+		vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+			'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:142.0) Gecko/20100101 Firefox/142.0',
+		);
+		const { proofing, words } = service();
+		const box = await open([run('teh')], proofing);
+		vi.restoreAllMocks();
+		expect(words).toEqual([]);
+		expect(box.editor.spellcheck).toBe(true);
+		box.detach();
+	});
+
+	it('asks a new service of the host, not the one it took away', async () => {
+		const first = service();
+		const second = service();
+		const box = await open([run('teh')], first.proofing);
+		const asked = first.words.length;
+		box.host.proofing = second.proofing;
+		box.editor.firstChild!.textContent = 'teh wich';
+		await settle();
+		expect(first.words).toHaveLength(asked);
+		expect(second.words.map((word) => word.split(':')[1])).toEqual(['teh', 'wich']);
+		box.detach();
+	});
+
+	it('shares the words passed over with the Spelling dialog of the same viewer', async () => {
+		const { proofing } = service({ grammar: undefined });
+		const box = await open([run('teh and teh')], proofing);
+		const inside = box.root.appendChild(document.createElement('button'));
+		inlineCheckerOf(inside)!.ignoredWords.add('teh');
+		box.editor.firstChild!.textContent = 'teh and more teh';
+		await settle();
+		expect(box.marks('spelling')).toEqual([]);
+		box.detach();
+		expect(inlineCheckerOf(inside)).toBeUndefined();
 	});
 
 	it('selects the next finding with Alt+F7 and applies a suggestion', async () => {

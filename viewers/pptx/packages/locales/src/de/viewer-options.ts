@@ -57,6 +57,8 @@ export const translations = {
 	'pptx.options.proofing.flagRepeatedWords': 'Wiederholte Wörter kennzeichnen',
 	'pptx.options.proofing.spellingViewer': 'Bei der Rechtschreibkorrektur im Viewer',
 	'pptx.options.proofing.checkSpellingAsYouType': 'Rechtschreibung während der Eingabe überprüfen',
+	'pptx.options.proofing.checkSpellingAsYouTypeInfo':
+		'Wenn Ihr Host dafür einen Prüfdienst bereitstellt, wird der Text beim Bearbeiten an diesen Dienst gesendet.',
 	'pptx.options.proofing.hideSpellingErrors': 'Rechtschreibfehler ausblenden',
 	'pptx.options.save.label': 'Speichern',
 	'pptx.options.save.description': 'Passen Sie an, wie Dokumente gespeichert werden.',

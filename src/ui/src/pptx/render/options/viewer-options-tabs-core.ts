@@ -134,6 +134,7 @@ export const PROOFING_TAB: ViewerOptionsTabDefinition = {
 					'proofing',
 					'checkSpellingAsYouType',
 					'pptx.options.proofing.checkSpellingAsYouType',
+					{ infoKey: 'pptx.options.proofing.checkSpellingAsYouTypeInfo' },
 				),
 				toggle('proofing', 'hideSpellingErrors', 'pptx.options.proofing.hideSpellingErrors', {
 					indent: true,

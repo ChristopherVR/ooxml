@@ -1,6 +1,7 @@
 /** The text of an inline editor for `ooxml-core/proofing`, and the way back to its DOM. */
 import type { ProofingParagraph, ProofingStretch } from 'ooxml-core/proofing';
-import type { PptxElement } from 'ooxml-core/pptx';
+import type { PptxElement, TextPptxElement } from 'ooxml-core/pptx';
+import { remapTextToSegments } from 'ooxml-core/pptx/editor/render/remap-text';
 import type { InlineEditorTools } from './inline-proofing';
 
 export interface InlineText extends InlineRuns {
@@ -27,15 +28,21 @@ function runsOf(
 	text: string,
 	before: InlineRuns | undefined,
 ): readonly Run[] {
-	const segments = currentBody(editor, element)?.draft.textSegments;
-	if (!segments && before?.text === text) return before.runs;
-	const base = 'textStyle' in element ? element.textStyle : undefined;
-	if (!segments || segmentsBodyText(segments) !== text)
-		return [{ text, language: base?.language, skip: base?.noProof }];
+	const draft = currentBody(editor, element)?.draft.textSegments;
+	if (!draft && before?.text === text) return before.runs;
+	const { textSegments, textStyle: base } = element as Pick<
+		TextPptxElement,
+		'textSegments' | 'textStyle'
+	>;
+	const segments = draft ?? remapTextToSegments(text, textSegments, base);
+	// Text nobody can say of whether it is to be checked goes nowhere.
+	if (segmentsBodyText(segments) !== text) return [{ text, skip: true }];
 	return segments.map((segment) => ({
 		text: segmentsBodyText([segment]),
 		language: segment.style?.language ?? base?.language,
-		skip: segment.style?.noProof ?? base?.noProof,
+		skip:
+			Boolean(segment.fieldType || segment.equationXml) ||
+			(segment.style?.noProof ?? base?.noProof),
 	}));
 }
 

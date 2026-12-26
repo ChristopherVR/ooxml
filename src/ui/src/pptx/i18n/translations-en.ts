@@ -3752,6 +3752,8 @@ export const translationsEn: Record<string, string> = {
 	'pptx.options.proofing.flagRepeatedWords': 'Flag repeated words',
 	'pptx.options.proofing.spellingViewer': 'When correcting spelling in the viewer',
 	'pptx.options.proofing.checkSpellingAsYouType': 'Check spelling as you type',
+	'pptx.options.proofing.checkSpellingAsYouTypeInfo':
+		"The text goes to your host's proofing service while you edit, if it has one.",
 	'pptx.options.proofing.hideSpellingErrors': 'Hide spelling errors',
 	'pptx.options.save.label': 'Save',
 	'pptx.options.save.description': 'Customize how documents are saved.',

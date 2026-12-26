@@ -167,7 +167,10 @@ function hideEntryPoints(targets: EntryTargets, entry: EntryPoints | undefined):
 	addAll(targets.cards, entry.cards);
 }
 
-/** Normalise `customization` (undefined means "customise nothing"). */
+/**
+ * Normalise `customization` (undefined means "customise nothing"). A host that asks for checks
+ * while typing means them to be on until the reader says no.
+ */
 export function resolveCustomization(
 	customization: ViewerCustomization | undefined,
 ): ResolvedCustomization {
@@ -225,7 +228,6 @@ export function resolveCustomization(
 		hiddenSettings: new Set(c.options?.hiddenSettings ?? []),
 		lockedSettings: { ...c.options?.locked },
 		defaultSettings: {
-			// A host that asks for checks while typing means them to be on until the reader says no.
 			...(c.proofing?.asYouType && { 'proofing.checkSpellingAsYouType': true }),
 			...c.options?.defaults,
 		},

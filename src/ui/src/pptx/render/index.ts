@@ -1056,7 +1056,6 @@ export * from './ink-delete-command';
 export * from './review-clear-commands';
 export * from './ribbon-review-commands';
 export * from './review-proofing';
-export * from './inline-proofing';
 export * from './ribbon-home-commands';
 // Transitions > Preview: replays the slide's transition on the editing stage,
 // which is the one thing that button does in every binding.
@@ -1681,6 +1680,7 @@ export { pasteNewerCopy } from './newer-copy';
 export { pasteFromSystemClipboard } from './system-clipboard-paste';
 export * from './html-text-paste';
 export * from './inline-rich-paste';
+export * from './inline-proofing';
 export * from './inline-caret-offset';
 export * from './system-clipboard-copy';
 export * from './header-footer-dialog';

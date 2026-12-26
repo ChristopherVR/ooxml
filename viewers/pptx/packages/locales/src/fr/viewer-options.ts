@@ -66,6 +66,8 @@ export const translations = {
 	'pptx.options.proofing.spellingViewer':
 		'Lors de la correction orthographique dans la visionneuse',
 	'pptx.options.proofing.checkSpellingAsYouType': "Vérifier l'orthographe au cours de la frappe",
+	'pptx.options.proofing.checkSpellingAsYouTypeInfo':
+		'Si votre hôte fournit un service de vérification pour cela, le texte est envoyé à ce service pendant la saisie.',
 	'pptx.options.proofing.hideSpellingErrors': "Masquer les fautes d'orthographe",
 	'pptx.options.save.label': 'Enregistrement',
 	'pptx.options.save.description': "Personnalisez l'enregistrement des documents.",

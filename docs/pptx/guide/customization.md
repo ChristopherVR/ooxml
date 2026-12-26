@@ -806,7 +806,8 @@ with `spelling` and, if you pass it, `grammar`.
   suggestion is one step to undo.
 - `asYouType` turns on File > Options > Proofing > Check spelling as you type, which says where the
   text goes. The user can turn it off, and `options.defaults` can start with it off.
-- The marks are never saved, copied, exported or shared. The browser's own checker is off meanwhile.
+- The marks are never saved, copied, exported or shared. The browser's own checker is off meanwhile,
+  unless you pass only `grammar`.
 - Table cells, notes and text that is only shown are not marked.
 
 The services are described in the [embedding guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/embedding.md#marking-spelling-and-grammar-as-people-type).

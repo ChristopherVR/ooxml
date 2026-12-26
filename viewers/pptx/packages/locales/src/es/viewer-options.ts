@@ -62,6 +62,8 @@ export const translations = {
 	'pptx.options.proofing.flagRepeatedWords': 'Marcar palabras repetidas',
 	'pptx.options.proofing.spellingViewer': 'Al corregir la ortografía en el visor',
 	'pptx.options.proofing.checkSpellingAsYouType': 'Revisar ortografía mientras se escribe',
+	'pptx.options.proofing.checkSpellingAsYouTypeInfo':
+		'Si su host proporciona un servicio de corrección para esto, el texto se envía a ese servicio mientras edita.',
 	'pptx.options.proofing.hideSpellingErrors': 'Ocultar errores de ortografía',
 	'pptx.options.save.label': 'Guardar',
 	'pptx.options.save.description': 'Personalice la forma en que se guardan los documentos.',

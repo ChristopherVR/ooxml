@@ -4,7 +4,6 @@ import type {
 	OfficeOptionsLabels,
 } from '../../../dialog/options-dialog';
 import { addInOptionsSection } from '../../../dialog/options-add-ins';
-import { hostSpellingInfo } from '../../../dialog/options-proofing';
 import { openOfficeAddIns } from '../../../ribbon/add-in-dialog';
 import { macroSettingsSection } from '../../../vba/options';
 import {
@@ -113,17 +112,6 @@ function suppliedTabs(
 			? { ...tab, sections: tab.sections.filter((section) => !section.needs) }
 			: tab,
 	);
-}
-
-/** Says at Check spelling as you type that the text goes to the host's services. */
-function explainSpelling(categories: readonly OfficeOptionCategory[], info: string): void {
-	const key = optionValueKey('proofing', 'checkSpellingAsYouType');
-	const proofing = categories.find(({ id }) => id === 'proofing');
-	if (!proofing) return;
-	proofing.sections = proofing.sections.map((section) => ({
-		...section,
-		controls: section.controls.map((one) => (one.key === key ? { ...one, info } : one)),
-	}));
 }
 
 const DEFAULT_VALUES = flattenViewerOptions(DEFAULT_VIEWER_OPTIONS);
@@ -257,8 +245,6 @@ export function bindPptxOptionsDialog(
 				dialog.labels = pptxOptionsLabels(input.t);
 				const categories = buildPptxOptionCategories(suppliedTabs(tabs, readState), input.t, ai);
 				const locale = input.t('pptx.addIns.manifestLocale');
-				const hostChecks = hostSpellingInfo(locale, input.customization.proofing);
-				if (hostChecks) explainSpelling(categories, hostChecks);
 				const addIns = categories.find(({ id }) => id === 'addIns');
 				const trust = categories.find(({ id }) => id === 'trust');
 				const addInText = (label: string) => {

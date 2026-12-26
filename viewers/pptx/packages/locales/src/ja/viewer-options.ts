@@ -59,6 +59,8 @@ export const translations = {
 	'pptx.options.proofing.flagRepeatedWords': '繰り返す単語にフラグを付ける',
 	'pptx.options.proofing.spellingViewer': 'ビューアーのスペル チェック',
 	'pptx.options.proofing.checkSpellingAsYouType': '入力時にスペル チェックを行う',
+	'pptx.options.proofing.checkSpellingAsYouTypeInfo':
+		'このためのサービスをホストが用意している場合、編集中のテキストはそのサービスに送信されます。',
 	'pptx.options.proofing.hideSpellingErrors': 'スペル ミスを表示しない',
 	'pptx.options.save.label': '保存',
 	'pptx.options.save.description': 'ドキュメントの保存方法をカスタマイズします。',

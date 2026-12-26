@@ -16,6 +16,7 @@ import {
 	isFindBreak,
 	type FindTextTarget,
 } from 'ooxml-core/pptx/editor/render/find-replace';
+import { inlineCheckerOf } from './inline-proofing-owners';
 import type { InlineSelection } from './inline-symbol';
 import type { ReviewCommentsHost } from './review-comment-commands';
 
@@ -163,7 +164,16 @@ export function openReviewProofing(
 		closed: () => input.selection?.release(),
 	};
 	if (command === 'spelling') {
-		openSpelling(context, new DeckSpelling(input.host, input.editable));
+		// The marks in the text pass over the same words, and see a changed dictionary at once.
+		const marks = inlineCheckerOf(input.origin);
+		openSpelling(
+			{
+				...context,
+				ignoredWords: marks?.ignoredWords,
+				dictionaryClosed: () => marks?.refresh(),
+			},
+			new DeckSpelling(input.host, input.editable),
+		);
 		return;
 	}
 	const source = sourceOf(input.selection, input.editable);
