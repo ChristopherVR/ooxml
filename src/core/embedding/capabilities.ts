@@ -11,29 +11,33 @@
  * export should not hand the bytes to the browser.
  */
 
-/** Capability ids every editor understands the same way. A product honours a subset. */
+/**
+ * Capability ids every editor understands the same way. A product honours a subset. They are
+ * described here because a bundle keeps comments inside an array.
+ *
+ * - `edit`: changing the document. `false` opens it read-only, whatever the edit prop says.
+ * - `export`: saving a copy in another format (File > Export, Save As, Download).
+ * - `print`: File > Print, the Print commands and Ctrl+P.
+ * - `share`: sharing the document with other people (File > Share, Share buttons).
+ * - `copy`: copying content out (Copy, Cut and their shortcuts).
+ * - `comment`: adding and editing comments.
+ * - `review`: tracked changes, turning tracking on, accepting and rejecting.
+ * - `find`: Find and Replace.
+ * - `open`: File > New and File > Open.
+ * - `save`: File > Save.
+ * - `settings`: File > Options and Customize Ribbon.
+ */
 export const EDITOR_CAPABILITY_IDS = [
-	/** Changing the document. `false` opens it read-only, whatever the edit prop says. */
 	'edit',
-	/** Saving a copy in another format (File > Export, Save As, Download). */
 	'export',
-	/** Printing (File > Print, the Print commands and Ctrl+P). */
 	'print',
-	/** Sharing the document with other people (File > Share, Share buttons). */
 	'share',
-	/** Copying content out (Copy, Cut and their shortcuts). */
 	'copy',
-	/** Adding and editing comments. */
 	'comment',
-	/** Tracked changes: turning tracking on, accepting and rejecting. */
 	'review',
-	/** Find and Replace. */
 	'find',
-	/** File > New and File > Open. */
 	'open',
-	/** File > Save. */
 	'save',
-	/** File > Options and Customize Ribbon. */
 	'settings',
 ] as const;
 
