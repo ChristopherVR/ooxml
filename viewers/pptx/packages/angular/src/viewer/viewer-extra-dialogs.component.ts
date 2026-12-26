@@ -54,6 +54,7 @@ import { ShortcutPanelComponent } from './shortcut-panel.component';
 import { SignatureStrippedDialogComponent } from './signature-stripped-dialog.component';
 import { VersionHistoryPanelComponent } from './version-history-panel.component';
 import { ViewerCompareService } from './viewer-compare.service';
+import { ViewerCustomShowsService } from './viewer-custom-shows.service';
 import { ViewerCustomizationService } from './viewer-customization.service';
 import { ViewerDialogsService } from './viewer-dialogs.service';
 import {
@@ -95,7 +96,7 @@ import { ViewerOptionsService } from './viewer-options.service';
 
 		<pptx-set-up-slide-show-dialog
 			[open]="svc.showSetUpSlideShow()"
-			[properties]="svc.presentationProperties()"
+			[properties]="loader.presentationProperties()"
 			[customShows]="customShows()"
 			[slideCount]="editor.slides().length"
 			(save)="onSlideShowSave($event)"
@@ -226,6 +227,7 @@ export class ViewerExtraDialogsComponent {
 	protected readonly viewerOpts = inject(ViewerOptionsService);
 	protected readonly compare = inject(ViewerCompareService);
 	protected readonly editor = inject(EditorStateService);
+	private readonly customShowsCtl = inject(ViewerCustomShowsService);
 	protected readonly loader = inject(LoadContentService);
 	private readonly fonts = inject(EmbeddedFontsService);
 	private readonly rendering3D = inject(Rendering3DService);
@@ -337,9 +339,11 @@ export class ViewerExtraDialogsComponent {
 		this.svc.showEquation.set(false);
 	}
 
-	/** Persist the slide-show settings for this session. */
+	/** Store the settings of the show in the presentation; its custom show is the one that runs. */
 	onSlideShowSave(properties: PptxPresentationProperties): void {
-		this.svc.presentationProperties.set(properties);
+		this.loader.presentationProperties.set(properties);
+		this.editor.dirty.set(true);
+		this.customShowsCtl.seedFromDeck();
 		this.svc.showSetUpSlideShow.set(false);
 	}
 

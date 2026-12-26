@@ -17,7 +17,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { describeFontEmbedding } from 'ooxml-ui/pptx';
 import type { CompareResult } from 'ooxml-ui/pptx';
-import type { PptxPresentationProperties } from 'pptx-viewer-core';
 
 import { LoadContentService } from './load-content.service';
 
@@ -34,8 +33,6 @@ export class ViewerDialogsService {
 	// ── Set Up Slide Show ──────────────────────────────────────────────────
 	/** Set-up-slide-show dialog visibility. */
 	readonly showSetUpSlideShow = signal(false);
-	/** In-session presentation properties (advance mode, loop, subtitles, ...). */
-	readonly presentationProperties = signal<PptxPresentationProperties>({});
 
 	// ── Password protection ────────────────────────────────────────────────
 	/** Password-protection dialog visibility. */
