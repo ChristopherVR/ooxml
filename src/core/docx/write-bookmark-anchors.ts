@@ -67,10 +67,18 @@ export function bookmarkIds(
 	};
 }
 
-function newMarker(doc: XmlDocument, edge: TextAnchor['edge'], id: string, name: string) {
+function newMarker(
+	doc: XmlDocument,
+	{ edge, name, colFirst, colLast }: Omit<TextAnchor, 'offset'>,
+	id: string,
+) {
 	const element = makeW(doc, edge === 'start' ? 'bookmarkStart' : 'bookmarkEnd');
 	element.setAttributeNS(WORD_NS, 'w:id', id);
-	if (edge === 'start') element.setAttributeNS(WORD_NS, 'w:name', name);
+	if (edge === 'start') {
+		element.setAttributeNS(WORD_NS, 'w:name', name);
+		if (colFirst !== undefined) element.setAttributeNS(WORD_NS, 'w:colFirst', String(colFirst));
+		if (colLast !== undefined) element.setAttributeNS(WORD_NS, 'w:colLast', String(colLast));
+	}
 	return element;
 }
 
@@ -96,13 +104,12 @@ export function anchoredBookmarkMarkers(
 		paragraph.bookmarks ?? [],
 		length,
 	);
-	const wanted = anchors.map(({ name, edge, offset }) => ({
-		name,
-		edge,
-		position: Math.min(Math.max(0, offset), length),
+	const wanted = anchors.map((anchor) => ({
+		...anchor,
+		position: Math.min(Math.max(0, anchor.offset), length),
 	}));
 	return matchEdgeMarkers(read, identify, wanted).map(({ edge, source }) => ({
-		element: source?.element ?? newMarker(doc, edge.edge, ids.idFor(edge.name), edge.name),
+		element: source?.element ?? newMarker(doc, edge, ids.idFor(edge.name)),
 		position: edge.position,
 		// Only smart tag and custom XML edges are restored from where they were read.
 		source: edge.position,
@@ -112,12 +119,14 @@ export function anchoredBookmarkMarkers(
 	}));
 }
 
-const BLOCKS = new Set(['p', 'tbl', 'sdt', 'customXml', 'sectPr']);
+const BLOCKS = new Set(['p', 'tbl', 'tr', 'tc', 'sdt', 'customXml', 'sectPr']);
+/** What a paragraph can be the last of, with the end after it (Word ends a column bookmark so). */
+const TABLE_PARTS = new Set(['tbl', 'tr', 'tc']);
 
 /**
  * Removes the end Word wrote between blocks, after `node`, for a bookmark the edit deleted: a
  * whole-paragraph bookmark's end follows the paragraph mark (`block` anchors), and would otherwise
- * be left without its start.
+ * be left without its start. The end of table columns follows the last row or the table.
  */
 export function dropDeletedBlockEnds(
 	node: XmlElement,
@@ -132,15 +141,20 @@ export function dropDeletedBlockEnds(
 			.map((anchor) => anchor.name),
 	);
 	if (!gone.size) return;
-	for (let sibling = node.nextSibling; sibling;) {
-		const next = sibling.nextSibling;
-		if (sibling.nodeType === 1) {
-			const element = sibling as XmlElement;
-			if (element.namespaceURI === WORD_NS && BLOCKS.has(element.localName)) break;
-			const id = named(element, 'bookmarkEnd') ? getW(element, 'id') : undefined;
-			const name = id === undefined ? undefined : ids.nameOf(id);
-			if (name && gone.has(name)) element.parentNode?.removeChild(element);
+	let last: XmlElement | null = node;
+	while (last) {
+		for (let sibling = last.nextSibling; sibling;) {
+			const next = sibling.nextSibling;
+			if (sibling.nodeType === 1) {
+				const element = sibling as XmlElement;
+				if (element.namespaceURI === WORD_NS && BLOCKS.has(element.localName)) return;
+				const id = named(element, 'bookmarkEnd') ? getW(element, 'id') : undefined;
+				const name = id === undefined ? undefined : ids.nameOf(id);
+				if (name && gone.has(name)) element.parentNode?.removeChild(element);
+			}
+			sibling = next;
 		}
-		sibling = next;
+		const parent: XmlElement | null = last.parentNode as XmlElement | null;
+		last = parent?.namespaceURI === WORD_NS && TABLE_PARTS.has(parent.localName) ? parent : null;
 	}
 }

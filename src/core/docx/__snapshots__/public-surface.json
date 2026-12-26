@@ -674,6 +674,7 @@
 	"withValue",
 	"withWordDesignDefaults",
 	"withoutBookmarks",
+	"withoutFrameBookmarks",
 	"withoutPictureImageLayer",
 	"wordClipboardPicture",
 	"wordClipboardPictures",

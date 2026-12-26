@@ -1,5 +1,5 @@
-import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import { TextSelection, type Transaction } from 'prosemirror-state';
+import type { Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
+import { Selection, SelectionRange, TextSelection, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import {
 	anchorStartNames,
@@ -13,6 +13,8 @@ import {
 } from 'ooxml-core/docx/ui';
 import { BOOKMARK_ANCHORS } from './bookmark-anchors';
 import { readableParagraph } from './model-adapter';
+import { fromRanges } from './table-cell-selection';
+import { slotsOf } from './table-restructure';
 
 export const MAX_BOOKMARK_LENGTH = 40;
 
@@ -36,6 +38,8 @@ export interface BookmarkRange {
 	name: string;
 	from: number;
 	to: number;
+	colFirst?: number;
+	colLast?: number;
 }
 
 export const isHiddenBookmark = (name: string) => name.startsWith('_');
@@ -77,7 +81,13 @@ export function bookmarkRanges(doc: ProseMirrorNode): BookmarkRange[] {
 	for (const anchor of anchors) {
 		if (anchor.edge !== 'start') continue;
 		const end = ends.get(anchor.name) ?? doc.resolve(anchor.pos).end();
-		ranges.push({ name: anchor.name, from: anchor.pos, to: Math.max(anchor.pos, end) });
+		ranges.push({
+			name: anchor.name,
+			from: anchor.pos,
+			to: Math.max(anchor.pos, end),
+			...(anchor.colFirst !== undefined && { colFirst: anchor.colFirst }),
+			...(anchor.colLast !== undefined && { colLast: anchor.colLast }),
+		});
 	}
 	return ranges.sort((a, b) => a.from - b.from || a.to - b.to);
 }
@@ -198,15 +208,91 @@ export function deleteBookmark(view: EditorView, name: string): boolean {
 	return true;
 }
 
+/**
+ * The cells Word selects for a bookmark of columns `colFirst`..`colLast` from row `startRow` to
+ * `endRow`: the numbers count the cells of the first row (not its grid columns), and in the other
+ * rows the cells under those are taken (Word 16.0.20625, merged cells and `w:gridBefore` included).
+ */
+function columnRanges(
+	doc: ProseMirrorNode,
+	table: ProseMirrorNode,
+	tablePos: number,
+	rows: { startRow: number; endRow: number },
+	columns: { colFirst: number; colLast: number },
+): SelectionRange[] {
+	const { startRow, endRow } = rows;
+	const slots = slotsOf(table);
+	const top = slots[startRow] ?? [];
+	const left = top[columns.colFirst];
+	const right = top[Math.min(columns.colLast, top.length - 1)];
+	if (!left || !right) return [];
+	const ranges: SelectionRange[] = [];
+	table.forEach((row, rowOffset, rowIndex) => {
+		if (rowIndex < startRow || rowIndex > endRow) return;
+		// A cell that continues from a row above has no node here.
+		const own = (slots[rowIndex] ?? []).filter((slot) => slot.offset === 0);
+		row.forEach((cell, offset, index) => {
+			const slot = own[index];
+			if (!slot || slot.col + slot.span <= left.col || slot.col >= right.col + right.span) return;
+			const cellPos = tablePos + rowOffset + offset + 2;
+			ranges.push(
+				new SelectionRange(
+					Selection.near(doc.resolve(cellPos + 1), 1).$from,
+					Selection.near(doc.resolve(cellPos + cell.nodeSize - 1), -1).$from,
+				),
+			);
+		});
+	});
+	return ranges;
+}
+
+/** Whether `$pos` is before the first character of the row it is in, in the table at `depth`. */
+function atRowStart($pos: ResolvedPos, depth: number): boolean {
+	for (let inner = depth + 1; inner <= $pos.depth; inner++) if ($pos.index(inner) > 0) return false;
+	return $pos.parentOffset === 0;
+}
+
+/**
+ * The selection for `range` in `doc`: the cells of its columns when it has `colFirst` and
+ * `colLast` and is in a table, otherwise the text between `from` and `to`.
+ */
+export function bookmarkSelection(doc: ProseMirrorNode, range: BookmarkRange): Selection {
+	const from = Math.max(0, Math.min(range.from, doc.content.size));
+	const to = Math.max(from, Math.min(range.to, doc.content.size));
+	const $from = doc.resolve(from);
+	const $to = doc.resolve(to);
+	const { colFirst, colLast } = range;
+	if (colFirst !== undefined && colLast !== undefined && colFirst <= colLast) {
+		// The innermost table that holds both ends, else the innermost one of the start.
+		const tables: number[] = [];
+		for (let depth = $from.depth; depth > 0; depth--)
+			if ($from.node(depth).type.name === 'table') tables.push(depth);
+		const holds = (depth: number) => $to.depth > depth && $to.start(depth) === $from.start(depth);
+		const depth = tables.find(holds) ?? tables[0];
+		if (depth !== undefined) {
+			const table = $from.node(depth);
+			const startRow = $from.index(depth);
+			let endRow = holds(depth) ? $to.index(depth) : table.childCount - 1;
+			// An end at the start of a row is after the row above it.
+			if (endRow > startRow && holds(depth) && atRowStart($to, depth)) endRow--;
+			const ranges = columnRanges(
+				doc,
+				table,
+				$from.before(depth),
+				{ startRow, endRow },
+				{ colFirst, colLast },
+			);
+			if (ranges.length) return fromRanges(ranges, doc);
+		}
+	}
+	return from === to ? TextSelection.near($from) : TextSelection.between($from, $to);
+}
+
 /** Bookmark > Go To (and Go To on the Find menu): selects the bookmark and scrolls to it. */
 export function goToBookmark(view: EditorView, name: string): boolean {
 	const range = bookmarkRanges(view.state.doc).find((item) => item.name === name);
 	if (!range) return false;
-	const { doc } = view.state;
-	const selection =
-		range.from === range.to
-			? TextSelection.near(doc.resolve(range.from))
-			: TextSelection.between(doc.resolve(range.from), doc.resolve(range.to));
+	const selection = bookmarkSelection(view.state.doc, range);
 	view.dispatch(view.state.tr.setSelection(selection).scrollIntoView());
 	view.focus();
 	return true;

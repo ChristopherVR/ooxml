@@ -18,6 +18,10 @@ export interface TextAnchor {
 	 * after its paragraph mark for an end. Such markers stay where they are on save.
 	 */
 	block?: true;
+	/** First 0-based table column (`w:colFirst`) of a table-column bookmark, on its `start` anchor. */
+	colFirst?: number;
+	/** Last 0-based table column (`w:colLast`) of a table-column bookmark, on its `start` anchor. */
+	colLast?: number;
 }
 
 /** A paragraph's anchors and the runs they were placed among. */
@@ -93,7 +97,9 @@ export function sameAnchorList(
 				anchor.name === other.name &&
 				anchor.edge === other.edge &&
 				anchor.offset === other.offset &&
-				Boolean(anchor.block) === Boolean(other.block)
+				Boolean(anchor.block) === Boolean(other.block) &&
+				anchor.colFirst === other.colFirst &&
+				anchor.colLast === other.colLast
 			);
 		})
 	);
@@ -121,6 +127,9 @@ export function withWholeParagraphRanges(
 
 const NO_ANCHORS: readonly TextAnchor[] = [];
 
+const isColumn = (value: unknown) =>
+	value === undefined || (Number.isInteger(value) && (value as number) >= 0);
+
 /** The anchors in an editor attribute, where a co-author's editor can have put anything. */
 export function storedAnchors(value: unknown): readonly TextAnchor[] {
 	if (!Array.isArray(value)) return NO_ANCHORS;
@@ -128,6 +137,8 @@ export function storedAnchors(value: unknown): readonly TextAnchor[] {
 		typeof item?.name === 'string' &&
 		Number.isInteger(item.offset) &&
 		item.offset! >= 0 &&
-		(item.edge === 'start' || item.edge === 'end');
+		(item.edge === 'start' || item.edge === 'end') &&
+		isColumn(item.colFirst) &&
+		isColumn(item.colLast);
 	return value.every(isAnchor) ? value : value.filter(isAnchor);
 }

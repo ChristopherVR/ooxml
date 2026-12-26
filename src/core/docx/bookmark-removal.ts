@@ -1,9 +1,28 @@
-// Takes bookmarks out of a story: every edge and name of them, in its paragraphs, table cells and
-// text boxes. The editor does this itself in the story it shows (`bookmark-commands.ts`); this is
-// for the stories that are only in the model.
+// Takes bookmarks out of a story: every edge and name of them, in its paragraphs, table cells,
+// text boxes and group shapes. The editor does this itself in the story it shows
+// (`bookmark-commands.ts`); this is for the stories that are only in the model.
 import { mapBlockParagraphsDeep } from './document-paragraphs';
 import type { Block, Paragraph, TextRun } from './model';
 import { anchorsCurrent, paragraphAnchors } from './text-anchors';
+import type { TextFrame } from './text-box-bookmarks';
+
+/** A drawing or group member without the bookmarks `matches` accepts, or itself when it has none. */
+export function withoutFrameBookmarks<T extends TextFrame>(
+	frame: T,
+	matches: (name: string) => boolean,
+): T {
+	const { textBoxContent: content, shape } = frame;
+	const blocks = content && withoutBookmarks(content.blocks, matches);
+	const members = shape?.groupChildren;
+	const groupChildren = members?.map((member) => withoutFrameBookmarks(member, matches));
+	const regrouped = groupChildren?.some((member, index) => member !== members?.[index]);
+	if (blocks === content?.blocks && !regrouped) return frame;
+	return {
+		...frame,
+		...(content && { textBoxContent: { ...content, blocks } }),
+		...(regrouped && { shape: { ...shape, groupChildren } }),
+	};
+}
 
 /**
  * `blocks` without the bookmarks `matches` accepts, their text staying. Returns `blocks` itself
@@ -11,21 +30,13 @@ import { anchorsCurrent, paragraphAnchors } from './text-anchors';
  */
 export function withoutBookmarks(blocks: Block[], matches: (name: string) => boolean): Block[] {
 	let changed = false;
-	const inBoxes = (runs: TextRun[]): TextRun[] => {
-		let edited = false;
-		const next = runs.map((run) => {
-			const content = run.image?.textBoxContent;
-			if (!content) return run;
-			const inner = withoutBookmarks(content.blocks, matches);
-			if (inner === content.blocks) return run;
-			edited = true;
-			return { ...run, image: { ...run.image!, textBoxContent: { ...content, blocks: inner } } };
-		});
-		return edited ? next : runs;
-	};
 	const visit = (paragraph: Paragraph): Paragraph => {
 		const { bookmarkAnchors } = paragraph;
-		const runs = inBoxes(paragraph.runs);
+		const drawn = paragraph.runs.map((run) => {
+			const image = run.image && withoutFrameBookmarks(run.image, matches);
+			return image === run.image ? run : { ...run, image };
+		}) as TextRun[];
+		const runs = drawn.some((run, index) => run !== paragraph.runs[index]) ? drawn : paragraph.runs;
 		const names = paragraph.bookmarks?.filter((name) => !matches(name));
 		const anchors = bookmarkAnchors?.anchors.filter(({ name }) => !matches(name));
 		const fewer =

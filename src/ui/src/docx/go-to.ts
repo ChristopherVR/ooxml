@@ -2,7 +2,7 @@ import { headingLevel, type DocumentModel, type Paragraph } from 'ooxml-core/doc
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { NodeSelection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { bookmarkRanges } from './bookmark-commands';
+import { bookmarkRanges, bookmarkSelection } from './bookmark-commands';
 
 export type GoToKind = 'heading' | 'bookmark' | 'table' | 'graphic';
 
@@ -14,6 +14,8 @@ export interface GoToTarget {
 	node?: boolean;
 	/** The end of a range to select (a bookmark), when the target is one. */
 	to?: number;
+	colFirst?: number;
+	colLast?: number;
 }
 
 const clip = (text: string) => {
@@ -34,7 +36,13 @@ export function goToTargets(
 	if (kind === 'bookmark')
 		return bookmarkRanges(doc)
 			.filter((range) => !range.name.startsWith('_'))
-			.map((range) => ({ label: range.name, pos: range.from, to: range.to }));
+			.map((range) => ({
+				label: range.name,
+				pos: range.from,
+				to: range.to,
+				...(range.colFirst !== undefined && { colFirst: range.colFirst }),
+				...(range.colLast !== undefined && { colLast: range.colLast }),
+			}));
 	let tables = 0;
 	let pictures = 0;
 	doc.descendants((node, pos) => {
@@ -73,9 +81,17 @@ export function goToTarget(view: EditorView, target: GoToTarget): boolean {
 		? doc.nodeAt(target.pos)?.type.name === 'image'
 			? NodeSelection.create(doc, target.pos)
 			: undefined
-		: end !== undefined && end > target.pos && end <= doc.content.size
-			? TextSelection.between(doc.resolve(target.pos), doc.resolve(end))
-			: TextSelection.near(doc.resolve(target.pos));
+		: target.colFirst !== undefined && target.colLast !== undefined
+			? bookmarkSelection(doc, {
+					name: target.label,
+					from: target.pos,
+					to: end ?? target.pos,
+					colFirst: target.colFirst,
+					colLast: target.colLast,
+				})
+			: end !== undefined && end > target.pos && end <= doc.content.size
+				? TextSelection.between(doc.resolve(target.pos), doc.resolve(end))
+				: TextSelection.near(doc.resolve(target.pos));
 	if (!selection) return false;
 	view.dispatch(view.state.tr.setSelection(selection).scrollIntoView());
 	view.focus();

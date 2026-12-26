@@ -7,6 +7,7 @@ import {
 	type DocumentModel,
 	type InlineImage,
 	type Paragraph,
+	type ShapeSpec,
 	type TextRun,
 } from 'ooxml-core/docx';
 import { anchorsCurrent, paragraphAnchors, type TextAnchor } from 'ooxml-core/docx/ui';
@@ -76,6 +77,25 @@ const box = (blocks: Block[]): TextRun => ({
 		shape: { preset: 'rect', editable: false, textEditable: false },
 		textBoxText: ['In boxed text'],
 		textBoxContent: { blocks },
+	} as InlineImage,
+});
+
+const group = (groupChildren: NonNullable<ShapeSpec['groupChildren']>): TextRun => ({
+	text: '',
+	image: {
+		relId: '',
+		partName: '',
+		contentType: 'application/octet-stream',
+		widthPx: 200,
+		heightPx: 100,
+		unsupported: 'Drawing object',
+		shape: {
+			preset: 'rect',
+			editable: false,
+			textEditable: false,
+			groupExtent: { xPx: 0, yPx: 0, widthPx: 200, heightPx: 100 },
+			groupChildren,
+		},
 	} as InlineImage,
 });
 
@@ -188,6 +208,82 @@ describe('the bookmarks of every story', () => {
 		expect(bookmarkStories(core).goTo('boxed')).toBe(true);
 		expect(view!.state.selection).toBeInstanceOf(NodeSelection);
 		expect(bookmarkStories(core).remove('boxed')).toBe(false);
+	});
+
+	it('lists, jumps to and removes bookmarks inside nested text boxes and group shapes', () => {
+		const core = open();
+		const nestedBox = box([marked('nb1', 'In nestedBox here', 'nestedBox')]);
+		const groupBox = group([
+			{
+				xPx: 0,
+				yPx: 0,
+				widthPx: 100,
+				heightPx: 50,
+				shape: { preset: 'rect', editable: false, textEditable: false },
+				textBoxContent: { blocks: [marked('gb1', 'In groupBox here', 'groupBox')] },
+			},
+			{
+				xPx: 0,
+				yPx: 50,
+				widthPx: 100,
+				heightPx: 50,
+				shape: {
+					preset: 'rect',
+					editable: false,
+					textEditable: false,
+					groupExtent: { xPx: 0, yPx: 0, widthPx: 100, heightPx: 50 },
+					groupChildren: [
+						{
+							xPx: 0,
+							yPx: 0,
+							widthPx: 100,
+							heightPx: 50,
+							shape: { preset: 'rect', editable: false, textEditable: false },
+							textBoxContent: { blocks: [marked('ng1', 'In deepGroup here', 'deepGroup')] },
+						},
+					],
+				},
+			},
+		]);
+		const [first] = core.model.blocks as Paragraph[];
+		editor!.documentModel = {
+			...core.model,
+			blocks: [
+				first!,
+				{
+					type: 'paragraph',
+					id: 'b2',
+					runs: [
+						{ text: 'Outer ' },
+						box([
+							marked('x1', 'In boxed text ', 'boxed'),
+							{ type: 'paragraph', id: 'x2', runs: [nestedBox] },
+						]),
+						groupBox,
+					],
+				},
+			],
+		};
+		const stories = bookmarkStories(core);
+		expect(stories.list()).toEqual([
+			'main',
+			'boxed',
+			'nestedBox',
+			'groupBox',
+			'deepGroup',
+			'heading',
+			'noted',
+		]);
+
+		expect(stories.goTo('groupBox')).toBe(true);
+		expect(core.view!.state.selection).toBeInstanceOf(NodeSelection);
+
+		expect(stories.goTo('nestedBox')).toBe(true);
+		expect(core.parts.activeView()).toBeDefined();
+
+		expect(stories.remove('nestedBox')).toBe(true);
+		expect(stories.remove('deepGroup')).toBe(true);
+		expect(stories.list()).toEqual(['main', 'boxed', 'groupBox', 'heading', 'noted']);
 	});
 });
 

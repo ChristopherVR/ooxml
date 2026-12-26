@@ -545,7 +545,7 @@ export {
 	modelBookmarkNames,
 	type GlossaryCopyOptions,
 } from './glossary-copy';
-export { withoutBookmarks } from './bookmark-removal';
+export { withoutBookmarks, withoutFrameBookmarks } from './bookmark-removal';
 export { readGlossaryEntryContent } from './glossary-entry-loader';
 export type {
 	GlossaryEntryContent,

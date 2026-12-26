@@ -148,7 +148,9 @@ const PARAGRAPH: Readonly<Record<string, Reader>> = {
 					typeof anchor.name === 'string' &&
 					anchor.name.length <= MAX_ANCHOR_NAME &&
 					(anchor.edge === 'start' || anchor.edge === 'end') &&
-					isUnsignedInteger(anchor.offset),
+					isUnsignedInteger(anchor.offset) &&
+					(anchor.colFirst === undefined || isUnsignedInteger(anchor.colFirst)) &&
+					(anchor.colLast === undefined || isUnsignedInteger(anchor.colLast)),
 			)(value.anchors) !== undefined,
 	),
 };

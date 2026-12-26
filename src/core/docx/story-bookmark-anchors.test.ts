@@ -1,7 +1,9 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
-import { loadDocx } from './index';
+import { loadDocx, withoutBookmarks, withoutFrameBookmarks } from './index';
+import { textBoxBookmarks } from './text-box-bookmarks';
 import type { DocumentModel, Paragraph } from './model';
+import { expectParagraph, expectTable } from './test-support/access';
 import { paragraphAnchors, type TextAnchor } from './text-anchors';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -115,5 +117,153 @@ describe('bookmarks in headers, footers and notes', () => {
 			'word/header1.xml',
 		);
 		expect(xml).toMatch(/Number One <\/w:t>.*w:name="two".*>two<\/w:t>.*bookmarkEnd w:id="3"/s);
+	});
+});
+
+const A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
+const WP = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing';
+const WPS = 'http://schemas.microsoft.com/office/word/2010/wordprocessingShape';
+const WPG = 'http://schemas.microsoft.com/office/word/2010/wordprocessingGroup';
+
+const wspXml = (id: number, story: string) =>
+	`<wps:wsp xmlns:wps="${WPS}"><wps:cNvPr id="${id}" name="Box ${id}"/><wps:cNvSpPr txBox="1"/><wps:spPr><a:xfrm xmlns:a="${A}"><a:off x="0" y="0"/><a:ext cx="914400" cy="457200"/></a:xfrm><a:prstGeom xmlns:a="${A}" prst="rect"><a:avLst/></a:prstGeom></wps:spPr><wps:txbx><w:txbxContent>${story}</w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp>`;
+
+const drawingXml = (id: number, uri: string, inner: string) =>
+	`<w:r><w:drawing><wp:inline xmlns:wp="${WP}" distT="0" distB="0" distL="0" distR="0"><wp:extent cx="914400" cy="914400"/><wp:docPr id="${id}" name="Drawing ${id}"/><a:graphic xmlns:a="${A}"><a:graphicData uri="${uri}">${inner}</a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+
+async function loadBody(bodyXml: string) {
+	const zip = new JSZip();
+	zip.file(
+		'word/document.xml',
+		`<w:document xmlns:w="${W}" xmlns:r="${R}"><w:body>${bodyXml}<w:sectPr/></w:body></w:document>`,
+	);
+	return loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+}
+
+describe('bookmarks in nested text boxes, groups and table columns', () => {
+	it('collects and removes bookmarks inside nested text boxes and group shapes', async () => {
+		const nestedBox = drawingXml(
+			2,
+			WPS,
+			wspXml(20, `<w:p>${start(1, 'innerBox')}${run('Inner')}${end(1)}</w:p>`),
+		);
+		const outerBox = drawingXml(1, WPS, wspXml(10, `<w:p>${run('Outer ')}${nestedBox}</w:p>`));
+		const grouped = drawingXml(
+			3,
+			WPG,
+			`<wpg:wgp xmlns:wpg="${WPG}"><wpg:cNvGrpSpPr/><wpg:grpSpPr><a:xfrm xmlns:a="${A}"><a:off x="0" y="0"/><a:ext cx="914400" cy="914400"/><a:chOff x="0" y="0"/><a:chExt cx="914400" cy="914400"/></a:xfrm></wpg:grpSpPr>` +
+				wspXml(30, `<w:p>${start(2, 'inGroup')}${run('Grouped')}${end(2)}</w:p>`) +
+				`<wpg:grpSp><wpg:cNvGrpSpPr/><wpg:grpSpPr><a:xfrm xmlns:a="${A}"><a:off x="0" y="0"/><a:ext cx="914400" cy="914400"/><a:chOff x="0" y="0"/><a:chExt cx="914400" cy="914400"/></a:xfrm></wpg:grpSpPr>${wspXml(
+					31,
+					`<w:p>${start(3, 'nestedGroup')}${run('Nested group')}${end(3)}</w:p>`,
+				)}</wpg:grpSp>` +
+				`</wpg:wgp>`,
+		);
+		const { model } = await loadBody(`<w:p>${outerBox}${grouped}</w:p>`);
+		const host = expectParagraph(model.blocks[0]);
+		expect(textBoxBookmarks(host)).toEqual(['innerBox', 'inGroup', 'nestedGroup']);
+
+		const stripped = withoutBookmarks(model.blocks, (name) => name === 'nestedGroup');
+		expect(textBoxBookmarks(expectParagraph(stripped[0]))).toEqual(['innerBox', 'inGroup']);
+
+		const groupImage = expectParagraph(stripped[0]).runs[1]!.image!;
+		const clearedGroup = withoutFrameBookmarks(groupImage, (name) => name === 'inGroup');
+		expect(
+			textBoxBookmarks({
+				...host,
+				runs: [{ text: '', image: clearedGroup }],
+			}),
+		).toEqual([]);
+	});
+
+	it('preserves colFirst and colLast on table-column bookmarks through load and save', async () => {
+		const row = (cells: string[]) =>
+			`<w:tr>${cells.map((cell) => `<w:tc>${cell}</w:tc>`).join('')}</w:tr>`;
+		const { model, save } = await loadBody(
+			`<w:tbl><w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="2000"/><w:gridCol w:w="2000"/></w:tblGrid>` +
+				row([
+					`<w:p>${run('A1')}</w:p>`,
+					`<w:p><w:bookmarkStart w:id="1" w:name="ColMid" w:colFirst="1" w:colLast="1"/>${run('B1')}</w:p>`,
+					`<w:p>${run('C1')}</w:p>`,
+				]) +
+				row([
+					`<w:p>${run('A2')}</w:p>`,
+					`<w:p>${run('B2')}<w:bookmarkEnd w:id="1"/></w:p>`,
+					`<w:p>${run('C2')}</w:p>`,
+				]) +
+				`</w:tbl>` +
+				`<w:tbl><w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="2000"/></w:tblGrid>` +
+				`<w:bookmarkStart w:id="2" w:name="ColBlock" w:colFirst="1" w:colLast="1"/>` +
+				row([`<w:p>${run('X1')}</w:p>`, `<w:p>${run('Y1')}</w:p>`]) +
+				row([`<w:p>${run('X2')}</w:p>`, `<w:p>${run('Y2')}</w:p>`]) +
+				`<w:bookmarkEnd w:id="2"/>` +
+				`<w:tr><w:tc><w:p><w:bookmarkStart w:id="3" w:name="BadCols" w:colFirst="2" w:colLast="1"/>${run('Z')}<w:bookmarkEnd w:id="3"/></w:p></w:tc></w:tr>` +
+				`</w:tbl>`,
+		);
+
+		const firstTable = expectTable(model.blocks[0]);
+		expect(firstTable.rows[0]![1]!.paragraphs[0]!.bookmarkAnchors?.anchors).toEqual([
+			{ name: 'ColMid', edge: 'start', offset: 0, colFirst: 1, colLast: 1 },
+		]);
+
+		const secondTable = expectTable(model.blocks[1]);
+		expect(model.blockBookmarks).toContainEqual(['ColBlock', 't1-r0c0p0']);
+		expect(secondTable.rows[0]![0]!.paragraphs[0]!.bookmarkAnchors?.anchors).toContainEqual({
+			name: 'ColBlock',
+			edge: 'start',
+			offset: 0,
+			block: true,
+			colFirst: 1,
+			colLast: 1,
+		});
+		expect(secondTable.rows[2]![0]!.paragraphs[0]!.bookmarkAnchors?.anchors).toEqual([
+			{ name: 'BadCols', edge: 'start', offset: 0 },
+			{ name: 'BadCols', edge: 'end', offset: 1 },
+		]);
+
+		const nextP = { ...firstTable.rows[0]![1]!.paragraphs[0]!, runs: [{ text: 'B1 edited' }] };
+		const savedModel: DocumentModel = {
+			...model,
+			blocks: [
+				{
+					...firstTable,
+					rows: [
+						[
+							firstTable.rows[0]![0]!,
+							{ ...firstTable.rows[0]![1]!, paragraphs: [nextP] },
+							firstTable.rows[0]![2]!,
+						],
+						firstTable.rows[1]!,
+					],
+				},
+				secondTable,
+			],
+		};
+		const savedBytes = await save(savedModel);
+		const reloaded = await loadDocx(savedBytes);
+		const reloadedTable = expectTable(reloaded.model.blocks[0]);
+		expect(reloadedTable.rows[0]![1]!.paragraphs[0]!.bookmarkAnchors?.anchors).toEqual([
+			{ name: 'ColMid', edge: 'start', offset: 0, colFirst: 1, colLast: 1 },
+		]);
+	});
+
+	// Word 16.0.20625 writes the end of a column bookmark after its last row, or after the table.
+	it('removes the end of a deleted column bookmark after a row and after the table', async () => {
+		const row = (first: string) =>
+			`<w:tr><w:tc><w:p>${first}${run('A')}</w:p></w:tc><w:tc><w:p>${run('B')}</w:p></w:tc></w:tr>`;
+		const columns = (id: number, name: string) =>
+			`<w:bookmarkStart w:id="${id}" w:name="${name}" w:colFirst="1" w:colLast="1"/>`;
+		const { model, save } = await loadBody(
+			`<w:tbl><w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="2000"/></w:tblGrid>` +
+				`${row(columns(1, 'Rows') + columns(2, 'Whole') + columns(3, 'Kept'))}<w:bookmarkEnd w:id="1"/>` +
+				`${row('')}</w:tbl><w:bookmarkEnd w:id="2"/><w:bookmarkEnd w:id="3"/><w:p>${run('after')}</w:p>`,
+		);
+		const blocks = withoutBookmarks(model.blocks, (name) => name !== 'Kept');
+		const zip = await JSZip.loadAsync(await save({ ...model, blocks }));
+		const xml = await zip.file('word/document.xml')!.async('string');
+		expect(xml.match(/<w:bookmark(Start|End) [^>]*>/g)).toEqual([
+			columns(3, 'Kept'),
+			'<w:bookmarkEnd w:id="3"/>',
+		]);
 	});
 });

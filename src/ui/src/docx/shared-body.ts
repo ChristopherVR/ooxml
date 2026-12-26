@@ -47,6 +47,10 @@ const forms = (names: readonly string[], form: Form): Record<string, Form> =>
 
 const CONTROLS = { contentControl: isObject, outerContentControls: listOf(isObject) };
 
+/** A column of a table-column bookmark, which only some anchors have. */
+const isColumn = (value: unknown): boolean =>
+	value === undefined || (Number.isInteger(value) && Number(value) >= 0);
+
 /** The attributes of each node and mark that are more than a plain value. */
 const FORMS: Readonly<Record<string, Readonly<Record<string, Form>>>> = {
 	// The other attributes of the document are lists and packages of their own.
@@ -69,7 +73,9 @@ const FORMS: Readonly<Record<string, Readonly<Record<string, Form>>>> = {
 				isObject(anchor) &&
 				typeof anchor.name === 'string' &&
 				Number.isInteger(anchor.offset) &&
-				(anchor.edge === 'start' || anchor.edge === 'end'),
+				(anchor.edge === 'start' || anchor.edge === 'end') &&
+				isColumn(anchor.colFirst) &&
+				isColumn(anchor.colLast),
 		),
 	},
 	table: {

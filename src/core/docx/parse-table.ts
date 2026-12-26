@@ -100,8 +100,9 @@ function parseConditionalEdges(
 /** Reads a comment range edge written in a table outside its paragraphs, in document order. */
 type AnchorReader = (edge: XmlElement) => void;
 const COMMENT_EDGES = ['commentRangeStart', 'commentRangeEnd'];
+const BOOKMARK_EDGES = ['bookmarkStart', 'bookmarkEnd'];
 
-/** The rows of a table or cells of a row, each read by `read`, and the comment edges between them. */
+/** The rows of a table or cells of a row, each read by `read`, and the range edges between them. */
 function readInOrder<T>(
 	parent: XmlElement,
 	level: 'row' | 'cell',
@@ -109,10 +110,24 @@ function readInOrder<T>(
 	read: (entry: FlatBlock, index: number) => T,
 ): T[] {
 	const result: T[] = [];
-	const names = [level === 'row' ? 'tr' : 'tc', ...COMMENT_EDGES];
-	for (const entry of flatChildren(parent, names, level))
-		if (COMMENT_EDGES.includes(entry.element.localName)) readAnchor?.(entry.element);
-		else result.push(read(entry, result.length));
+	const bookmarks = blockBookmarkReader();
+	let lastBlock: Block | undefined;
+	const names = [level === 'row' ? 'tr' : 'tc', ...COMMENT_EDGES, ...BOOKMARK_EDGES];
+	for (const entry of flatChildren(parent, names, level)) {
+		const { localName } = entry.element;
+		if (COMMENT_EDGES.includes(localName)) readAnchor?.(entry.element);
+		else if (localName === 'bookmarkStart') bookmarks.marker(entry.element);
+		else if (localName === 'bookmarkEnd') readBlockBookmarkEnd(entry.element, lastBlock);
+		else {
+			const item = read(entry, result.length);
+			// Bookmarks are placed by paragraphs: those of a row or cell are read as a table's.
+			const cells = [item].flat() as TableCell[];
+			lastBlock = { type: 'table', id: '', rows: [cells] };
+			bookmarks.block(lastBlock);
+			result.push(item);
+		}
+	}
+	bookmarks.end();
 	return result;
 }
 

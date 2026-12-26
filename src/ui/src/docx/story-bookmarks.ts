@@ -2,22 +2,30 @@
 // headers, footers, footnotes and endnotes, and of the text boxes anchored in them. A name is used
 // once in a document, so a bookmark added in one story leaves the others. Loaded with the dialog
 // or the panel that lists them.
-import { withoutBookmarks } from 'ooxml-core/docx';
+import {
+	createDocument,
+	withoutBookmarks,
+	withoutFrameBookmarks,
+	type Block,
+	type GroupShapeChild,
+} from 'ooxml-core/docx';
 import {
 	dispatchIsolatedCommand,
 	expectDefined,
 	findStories,
 	findStoryKey,
 	isSharedDocument,
+	shapeOf,
 	textBoxOf,
 	type FindStory,
 } from 'ooxml-core/docx/ui';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import { TextSelection, type Transaction } from 'prosemirror-state';
+import { NodeSelection, type Transaction } from 'prosemirror-state';
 import {
 	addBookmark,
 	bookmarkNameProblem,
 	bookmarkRanges,
+	bookmarkSelection,
 	deleteBookmark,
 	goToBookmark,
 	isHiddenBookmark,
@@ -28,6 +36,7 @@ import {
 	type BookmarkRange,
 } from './bookmark-commands';
 import type { EditorCore } from './editor-core';
+import { modelToDoc } from './model-adapter';
 import { writeHeaderFooter, writeNotes } from './parts-story-writes';
 import { editorSearchStories } from './search-story-host';
 import { storyDoc } from './search-stories';
@@ -51,21 +60,77 @@ interface PlacedBookmark extends BookmarkRange {
 	story?: PartStory;
 	/** Where the text box is in the body, or in the header's, footer's or note's editor. */
 	box?: number;
+	/** Set when the bookmark sits inside a nested text box or a group shape. */
+	nested?: true;
+	/** Where the drawing that holds it is in the text box at `box`; not set in a group. */
+	nestedPos?: number;
+}
+
+interface BoxBookmark extends BookmarkRange {
+	nested?: true;
+	nestedPos?: number;
 }
 
 const BODY = 'main';
 const boxKey = (owner: string, pos: number) => `${owner}/box:${pos}`;
 
-const boxes = new WeakMap<ProseMirrorNode, BookmarkRange[]>();
+const boxes = new WeakMap<ProseMirrorNode, BoxBookmark[]>();
+const blockDocs = new WeakMap<readonly Block[], ProseMirrorNode | null>();
 
-/** The bookmarks of a text box, at the positions its in-place editor has. */
-function boxBookmarks(node: ProseMirrorNode): BookmarkRange[] {
-	const { textBoxContent } = node.attrs;
-	if (typeof textBoxContent !== 'string' || !textBoxContent.includes('"bookmark')) return [];
+function blocksDoc(blocks: readonly Block[]): ProseMirrorNode | undefined {
+	let doc = blockDocs.get(blocks);
+	if (doc === undefined) {
+		doc = null;
+		try {
+			doc = modelToDoc({ ...createDocument(), blocks: [...blocks] });
+		} catch {
+			// Content a co-author's editor wrote in a form this one cannot show.
+		}
+		blockDocs.set(blocks, doc);
+	}
+	return doc ?? undefined;
+}
+
+/**
+ * The bookmarks of a text box or group shape, at the positions of their own story docs,
+ * walking nested text boxes and group children recursively.
+ */
+function boxBookmarks(node: ProseMirrorNode): BoxBookmark[] {
+	const { textBoxContent, shape } = node.attrs;
+	const hasBox = typeof textBoxContent === 'string' && textBoxContent.includes('"bookmark');
+	const hasGroup = typeof shape === 'string' && shape.includes('"bookmark');
+	if (!hasBox && !hasGroup) return [];
 	const known = boxes.get(node);
 	if (known) return known;
-	const doc = textBoxDoc(node);
-	const ranges = doc ? bookmarkRanges(doc) : [];
+	const ranges: BoxBookmark[] = [];
+	const collectDoc = (doc: ProseMirrorNode, nested: boolean) => {
+		for (const range of bookmarkRanges(doc))
+			ranges.push(nested ? { ...range, nested: true } : range);
+		doc.descendants((child, childPos) => {
+			if (child.type.name !== 'image') return true;
+			// `nestedPos` is a place in the outermost text box: the drawing there that holds it.
+			for (const { nestedPos: _inner, ...range } of boxBookmarks(child))
+				ranges.push({ ...range, nested: true, ...(!nested && { nestedPos: childPos }) });
+			return false;
+		});
+	};
+	if (hasBox) {
+		const doc = textBoxDoc(node);
+		if (doc) collectDoc(doc, false);
+	}
+	if (hasGroup) {
+		const visitGroup = (children: readonly GroupShapeChild[]) => {
+			for (const child of children) {
+				if (child.textBoxContent?.blocks.length) {
+					const childDoc = blocksDoc(child.textBoxContent.blocks);
+					if (childDoc) collectDoc(childDoc, true);
+				}
+				if (child.shape?.groupChildren) visitGroup(child.shape.groupChildren);
+			}
+		};
+		const parsed = shapeOf(shape);
+		if (parsed?.groupChildren) visitGroup(parsed.groupChildren);
+	}
 	boxes.set(node, ranges);
 	return ranges;
 }
@@ -82,7 +147,12 @@ function documentBookmarks(core: EditorCore): PlacedBookmark[] {
 		doc.descendants((node, pos) => {
 			if (node.type.name !== 'image') return true;
 			for (const range of boxBookmarks(node))
-				found.push({ ...range, ...place, key: boxKey(key, pos), box: pos });
+				found.push({
+					...range,
+					...place,
+					key: range.nested ? `${boxKey(key, pos)}/nested` : boxKey(key, pos),
+					box: pos,
+				});
 			return false;
 		});
 	};
@@ -125,10 +195,13 @@ function takeOut(
 	if (main) removeBookmark(tr, name);
 	for (const pos of inBody) {
 		const node = tr.doc.nodeAt(pos);
-		const content = textBoxOf(node?.attrs.textBoxContent);
-		if (!content) continue;
-		const blocks = withoutBookmarks(content.blocks, matches);
-		tr.setNodeAttribute(pos, 'textBoxContent', JSON.stringify({ ...content, blocks }));
+		if (!node) continue;
+		const textBoxContent = textBoxOf(node.attrs.textBoxContent);
+		const shape = shapeOf(node.attrs.shape);
+		const frame = { ...(textBoxContent && { textBoxContent }), ...(shape && { shape }) };
+		const next = withoutFrameBookmarks(frame, matches);
+		for (const name of ['textBoxContent', 'shape'] as const)
+			if (next[name] !== frame[name]) tr.setNodeAttribute(pos, name, JSON.stringify(next[name]));
 	}
 	let { model } = core;
 	const shared = isSharedDocument(expectDefined(core.view, 'the body').state);
@@ -152,17 +225,24 @@ function takeOut(
 }
 
 /** Selects a text box of the body and, where it can be edited in place, the bookmark in it. */
-function goToBox(core: EditorCore, pos: number, { from, to }: BookmarkRange): boolean {
+function goToBox(core: EditorCore, pos: number, placed: PlacedBookmark): boolean {
 	if (!core.view?.state.doc.nodeAt(pos)) return false;
 	const inner = showTextBox(core, pos);
 	if (!inner) return true;
-	const { doc, tr } = inner.state;
-	const size = doc.content.size;
-	const selection = TextSelection.between(
-		doc.resolve(Math.min(from, size)),
-		doc.resolve(Math.min(to, size)),
-	);
-	inner.dispatch(tr.setSelection(selection).scrollIntoView());
+	if (placed.nested) {
+		if (
+			placed.nestedPos !== undefined &&
+			inner.state.doc.nodeAt(placed.nestedPos)?.type.name === 'image'
+		)
+			inner.dispatch(
+				inner.state.tr
+					.setSelection(NodeSelection.create(inner.state.doc, placed.nestedPos))
+					.scrollIntoView(),
+			);
+		return true;
+	}
+	const selection = bookmarkSelection(inner.state.doc, placed);
+	inner.dispatch(inner.state.tr.setSelection(selection).scrollIntoView());
 	return true;
 }
 
@@ -217,8 +297,13 @@ export function bookmarkStories(core: EditorCore): BookmarkStories {
 			if (key === activeKey(core)) return goToBookmark(view, name);
 			if (story) {
 				// The text box of a header or note has no editor of its own: it is selected there.
-				if (box === undefined) stories.showStory(story, from, to);
-				else stories.showStory(story, box, box + 1);
+				if (box === undefined) {
+					stories.showStory(story, from, to);
+					if (placed.colFirst !== undefined && placed.colLast !== undefined) {
+						const active = core.parts.activeView();
+						if (active) goToBookmark(active, name);
+					}
+				} else stories.showStory(story, box, box + 1);
 				return true;
 			}
 			if (box !== undefined) return goToBox(core, box, placed);

@@ -19,6 +19,17 @@ interface Edge {
 	block?: true;
 }
 
+type ColumnRange = Required<Pick<TextAnchor, 'colFirst' | 'colLast'>>;
+
+/** The table columns a `w:bookmarkStart` is limited to. */
+function columnRange(start: XmlElement): ColumnRange | undefined {
+	const [colFirst, colLast] = ['colFirst', 'colLast'].map((name) => {
+		const value = getW(start, name) ?? '';
+		return /^\d{1,9}$/.test(value) ? Number(value) : NaN;
+	}) as [number, number];
+	return colFirst <= colLast ? { colFirst, colLast } : undefined;
+}
+
 /** Bookmark markers of paragraphs just parsed, until `resolveBookmarkAnchors` names them. */
 const pending = new WeakMap<Paragraph, Edge[]>();
 /** Paragraphs whose markers could not be placed: they keep their markers as they were read. */
@@ -89,10 +100,12 @@ export function resolveBookmarkAnchors(
 	between: DocumentModel['blockBookmarks'],
 ): void {
 	const names = new Map<string, string>();
+	const columns = new Map<string, ColumnRange | undefined>();
 	for (const start of starts) {
 		const id = getW(start, 'id');
 		const name = getW(start, 'name');
 		if (id !== undefined && name && !names.has(id)) names.set(id, name);
+		if (name && !columns.has(name)) columns.set(name, columnRange(start));
 	}
 	const opened = new Map<string, string[]>();
 	for (const [name, paragraphId] of between ?? [])
@@ -107,6 +120,7 @@ export function resolveBookmarkAnchors(
 			edge: 'start',
 			offset: 0,
 			block: true,
+			...columns.get(name),
 		}));
 		for (const edge of edges ?? []) {
 			const name = edge.name ?? names.get(edge.id);
@@ -116,6 +130,7 @@ export function resolveBookmarkAnchors(
 				edge: edge.edge,
 				offset: edge.offset,
 				...(edge.block && { block: true as const }),
+				...(edge.edge === 'start' && columns.get(name)),
 			});
 		}
 		if (anchors.length) paragraph.bookmarkAnchors = paragraphAnchors(paragraph.runs, anchors);
