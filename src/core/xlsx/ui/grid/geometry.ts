@@ -48,6 +48,9 @@ export interface Hit {
 	col: number;
 }
 
+/** Less than any pixel, more than the rounding of the widest sheet's coordinates. */
+const HAIR = 1e-4;
+
 export class GridGeometry {
 	readonly metrics: GridMetrics;
 	/** The first row and column after the frozen ones; 0 when none are frozen. */
@@ -107,6 +110,14 @@ export class GridGeometry {
 	 */
 	side(x: number, w = 0): number {
 		return this.metrics.rightToLeft ? this.width - x - w : x;
+	}
+
+	/**
+	 * `side` for the pixel whose left edge is at view x, which is what a pointer reports: seen from
+	 * the right that edge is the pixel's end, and a hair less is still inside.
+	 */
+	private under(x: number): number {
+		return this.metrics.rightToLeft ? this.side(x) - HAIR : x;
 	}
 
 	/** The cell area (no headers) in view coordinates. */
@@ -236,16 +247,16 @@ export class GridGeometry {
 	}
 
 	/** How far into the columns a view x is (clamped into the cell area). */
-	private columnsAt(x: number): number {
-		const cx = Math.max(0, this.side(x) - this.headerW);
-		if (this.split)
-			return cx < this.frozenW ? cx + this.split.left : cx - this.frozenW + this.scrollLeft;
-		return this.fixedOx + cx + (cx < this.frozenW ? 0 : this.scrollLeft);
+	private columnsAt(x: number, lead = this.side(x)): number {
+		const cx = Math.max(0, lead - this.headerW);
+		const fixed = this.under(x) - this.headerW < this.frozenW;
+		if (this.split) return fixed ? cx + this.split.left : cx - this.frozenW + this.scrollLeft;
+		return this.fixedOx + cx + (fixed ? 0 : this.scrollLeft);
 	}
 
 	/** Column under a view x (clamped into the cell area). */
 	colAtX(x: number): number {
-		return this.metrics.colAt(this.columnsAt(x));
+		return this.metrics.colAt(this.columnsAt(x, this.under(x)));
 	}
 
 	rowAtY(y: number): number {
@@ -258,7 +269,7 @@ export class GridGeometry {
 	hit(x: number, y: number): Hit {
 		if (x < 0 || y < 0 || x > this.width || y > this.height)
 			return { area: 'outside', row: -1, col: -1 };
-		const inHeaderX = this.side(x) < this.headerW;
+		const inHeaderX = this.under(x) < this.headerW;
 		const inHeaderY = y < this.headerH;
 		if (inHeaderX && inHeaderY) return { area: 'corner', row: -1, col: -1 };
 		if (inHeaderY) return { area: 'col-header', row: -1, col: this.colAtX(x) };
@@ -272,7 +283,7 @@ export class GridGeometry {
 	 */
 	paneAt(x: number, y: number): SplitPaneName | undefined {
 		if (this.mode === 'none') return undefined;
-		const right = this.frozenW > 0 && this.side(x) >= this.headerW + this.frozenW;
+		const right = this.frozenW > 0 && this.under(x) >= this.headerW + this.frozenW;
 		const bottom = this.frozenH > 0 && y >= this.headerH + this.frozenH;
 		return bottom ? (right ? 'bottomRight' : 'bottomLeft') : right ? 'topRight' : 'topLeft';
 	}

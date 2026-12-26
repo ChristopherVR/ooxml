@@ -61,6 +61,15 @@ describe('the geometry of a right-to-left window', () => {
 		}
 	});
 
+	it.each(Object.keys(windows))('gives each pixel of the %s window to what it shows', (name) => {
+		const { ltr, rtl } = pair(windows[name]);
+		// The pointer reports the left edge of a pixel, in either direction.
+		for (let x = 0; x < 530; x++) {
+			for (const y of [5, 30, 200]) expect(rtl.hit(529 - x, y)).toEqual(ltr.hit(x, y));
+			expect(rtl.paneAt(529 - x, 30)).toBe(ltr.paneAt(x, 30));
+		}
+	});
+
 	it('starts the columns at the headings on the right', () => {
 		const { rtl } = pair();
 		expect(rtl.hit(529, 100).area).toBe('row-header');
