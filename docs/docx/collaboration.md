@@ -32,12 +32,12 @@ There is also a [single-page demo](/demo/collaboration.html){target="_self"} wit
 
 ## What is and is not supported
 
-| Supported                                                                     | Not supported                                                                                       |
-| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Ordered, validated ProseMirror step batches through an authority              | A hosted server, networking, authentication or persistence (the host owns these)                    |
-| Yjs text/formatting merging, relative cursors, comment threads and local undo | Concurrent editing of styles and the text of one note, header or footer                             |
-| Notes, headers, footers, page setup, section breaks and new lists, one by one | Table commands other than adding a row; mail merge, themes and reference tables while collaborating |
-| A reference in-memory authority for tests and the local demo                  |                                                                                                     |
+| Supported                                                                     | Not supported                                                                               |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Ordered, validated ProseMirror step batches through an authority              | A hosted server, networking, authentication or persistence (the host owns these)            |
+| Yjs text/formatting merging, relative cursors, comment threads and local undo | Concurrent editing of one style; merging one note, header or footer with an earlier version |
+| Notes, headers, footers, page setup, section breaks and new lists, one by one | Merging, splitting, moving and distributing cells; mail merge, themes and reference tables  |
+| A reference in-memory authority for tests and the local demo                  |                                                                                             |
 
 ## Yjs mode
 
@@ -160,7 +160,8 @@ or note: what several people write in one at once is put together letter by lett
 the formatting and the table cells, as in the body. A header that several sections
 use has one text in all of them. A new header or footer part gets a random name
 (`word/header1839201746.xml`), so parts made at the same time stay apart. Undo takes
-back one's own changes only. When one person changes the rows or columns of a table in a
+back one's own changes only: of a new paragraph in a note or header, what others wrote in it stays.
+When one person changes the rows or columns of a table in a
 header, footer or note while another writes in it, both are kept; of two who change its rows
 at once one has their arrangement, and the text of the other's new cells is in the last cell.
 An open header, footer or note stays open and shows what a co-author changed in it.
@@ -173,7 +174,9 @@ row sees to that as soon as it has both changes. If that editor is gone by then,
 cell short or long, which the file can hold. What a co-author types at that moment in a row, column
 or table that somebody deletes is deleted with it, as in a paragraph of the body, and undoing the
 deletion brings back what the deleting person saw. Undoing an added row or column removes the text
-others typed in it.
+others typed in it. With Track Changes on, an added or deleted row and an added column are recorded
+as in a document of one person. When two people each delete one of the last two columns, the table
+has no cell left: the file is saved without it, and undoing either change brings that column back.
 
 Merging, splitting and moving cells stay off, with their reason, and so do the row and column
 commands of a table with merged cells. Merging moves text from one cell to another, and what a
@@ -405,7 +408,7 @@ The host submits the envelope to its authority and relays the accepted `batch` t
 
 Relay each step as it is. A step that sets the comments, notes, headers or footers holds the whole list, an `own` field naming the entries it changed and a `from` field with the text that those notes, headers and footers had before. Editors need `own` to put back what another author's list, written at the same time, left out, and `from` to put together what two authors wrote in one text. An authority that rebuilds steps should keep both (`CollaborationAuthority` does). Without them, crossing changes can still be lost.
 
-The protocol accepts at most 500 steps and 1,000,000 serialized JSON characters per batch. The reference `CollaborationAuthority` is an in-memory ordering and rebase implementation. It accepts current-version requests and maps stale requests through intervening accepted steps. Its default history retains 2,000 steps, and it caches 5,000 request acknowledgements for retries. A stale request older than retained history is rejected; a future version is rejected as out of order. The client remembers the most recent 1,000 received batch IDs to ignore duplicates. Hosts should provide catch-up or reload from their canonical snapshot after a gap, expired version, or rejected oversized batch.
+The protocol accepts at most 500 steps and 1,000,000 serialized JSON characters per batch. `createPendingBatch` sends more than that, after a long time without a connection, as several batches, one after the other; one step that is longer by itself cannot be sent. The reference `CollaborationAuthority` is an in-memory ordering and rebase implementation. It accepts current-version requests and maps stale requests through intervening accepted steps. Its default history retains 2,000 steps, and it caches 5,000 request acknowledgements for retries. A stale request older than retained history is rejected; a future version is rejected as out of order. The client remembers the most recent 1,000 received batch IDs to ignore duplicates. Hosts should provide catch-up or reload from their canonical snapshot after a gap, expired version, or rejected oversized batch.
 
 ## Presence
 
