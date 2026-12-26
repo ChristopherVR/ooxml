@@ -24,6 +24,7 @@ export interface MediaTimingData {
 	startMode?: MediaPptxElement['startMode'];
 	playAcrossSlides?: boolean | undefined;
 	hideWhenNotPlaying?: boolean | undefined;
+	isNarration?: boolean | undefined;
 	bookmarks?: MediaBookmark[] | undefined;
 	/** Playback speed multiplier (1 = normal). From p14:media/@spd (percentage * 1000). */
 	playbackSpeed?: number | undefined;

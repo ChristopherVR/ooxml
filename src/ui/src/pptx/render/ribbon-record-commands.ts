@@ -1,6 +1,9 @@
 import type { RibbonGroupView } from './ribbon-command-view';
 import type { PptxSlide } from 'ooxml-core/pptx';
-import { containsCameraClip } from 'ooxml-core/pptx/editor/render/slide-operations';
+import {
+	containsCameraClip,
+	containsNarration,
+} from 'ooxml-core/pptx/editor/render/slide-operations';
 import { slideHasCameo, type RibbonGraphicTarget } from './ribbon-insert-state';
 import { ribbonGroupViews, type SlideShowRibbonGroup } from './ribbon-slide-show-commands';
 
@@ -82,7 +85,7 @@ export function recordScopeAvailable(
 	const canApply = (slide: PptxSlide) => {
 		if (id === 'record.camera.cameo') return !slideHasCameo(slide);
 		if (id === 'record.manage.reset') return containsCameraClip(slide.elements);
-		return slide.transition?.advanceAfterMs !== undefined;
+		return slide.transition?.advanceAfterMs !== undefined || containsNarration(slide.elements);
 	};
 	if (id !== 'record.camera.cameo' && !target.commitSlides) return false;
 	const current = target.slides[target.slideIndex];
@@ -94,11 +97,15 @@ export function recordScopeAvailable(
 export function buildRecordRibbon(
 	t: (key: string) => string,
 	target?: RecordTarget,
+	/** False where nothing can be put on the slides. */
+	canRecord = true,
 ): RibbonGroupView[] {
 	return ribbonGroupViews(t, RECORD_COMMAND_GROUPS).map((group) => ({
 		...group,
 		commands: group.commands.map((command) => {
 			const id = command.id;
+			if (id === 'record.record.fromBeginning' || id === 'record.record.fromCurrent')
+				return canRecord ? command : { ...command, disabled: true };
 			if (
 				id !== 'record.camera.cameo' &&
 				id !== 'record.manage.clear' &&

@@ -8,6 +8,7 @@ import {
 	nextShowSlideIndex,
 	previousShowSlideIndex,
 } from './presentation-show-order';
+import { isRecordingShow } from './recording-show';
 import type { ShowSlideArrival } from './show-auto-advance';
 import type { ZoomExcursion } from './zoom-return-navigation';
 import {
@@ -49,7 +50,10 @@ export interface ShowForwardInput {
 	endOfShow: boolean;
 	/** A click, tap or swipe on the slide (keyboard and buttons are never gated). */
 	fromClick?: boolean;
-	/** Set Up Slide Show > "Loop continuously until 'Esc'" (or a kiosk show). */
+	/**
+	 * Set Up Slide Show > "Loop continuously until 'Esc'" (or a kiosk show). A show that is being
+	 * recorded ends all the same: another round would record over the first one.
+	 */
 	loop: boolean;
 	/** File > Options > Advanced > "End with black slide" (PowerPoint's default is on). */
 	endWithBlackSlide: boolean;
@@ -116,7 +120,7 @@ export function resolveShowForward(input: ShowForwardInput): ShowForwardStep {
 		if (input.returnFromSubShow?.()) {
 			return { kind: 'resumed' };
 		}
-		if (input.loop) {
+		if (input.loop && !isRecordingShow()) {
 			return goOrWait(firstShowSlideIndex(order), input);
 		}
 		return input.endWithBlackSlide ? { kind: 'end-screen' } : { kind: 'exit' };

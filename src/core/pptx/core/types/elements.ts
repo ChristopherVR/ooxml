@@ -490,6 +490,8 @@ export interface MediaPptxElement extends PptxElementBase {
 	playAcrossSlides?: boolean | undefined;
 	/** Hide the element when media is not actively playing. */
 	hideWhenNotPlaying?: boolean | undefined;
+	/** The sound is a slide's narration (`p:audio/@isNarration`), not one somebody inserted. */
+	isNarration?: boolean | undefined;
 	/** Named time bookmarks within the clip. */
 	bookmarks?: MediaBookmark[] | undefined;
 	/** Playback speed multiplier (1 = normal, 2 = double, 0.5 = half). */

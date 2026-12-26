@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { useRecordNarration } from '../hooks/useNarration';
 import type { ToolbarSection } from '../types';
 import { AnimationsSection } from './toolbar/AnimationsSection';
 import { TransitionsSection } from './toolbar/DesignTransitionsReviewSection';
@@ -21,6 +22,7 @@ export function ToolbarLateTabs({
 	p: ToolbarProps;
 	section: ToolbarSection | null;
 }): React.ReactElement {
+	const record = useRecordNarration(p.onEnterRehearsalMode);
 	return (
 		<>
 			{section === 'transitions' && (
@@ -71,8 +73,9 @@ export function ToolbarLateTabs({
 			{section === 'record' && (
 				<RecordSection
 					getTarget={p.canEdit ? p.getGraphicTarget : undefined}
-					onRecordFromBeginning={p.onEnterRehearsalMode ?? (() => {})}
-					onRecordFromCurrent={p.onEnterRehearsalMode ?? (() => {})}
+					canRecord={p.canEdit}
+					onRecordFromBeginning={() => record('beginning')}
+					onRecordFromCurrent={() => record('current')}
 				/>
 			)}
 

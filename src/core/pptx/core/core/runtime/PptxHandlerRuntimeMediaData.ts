@@ -257,6 +257,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			if (timing.hideWhenNotPlaying !== undefined) {
 				el.hideWhenNotPlaying = timing.hideWhenNotPlaying;
 			}
+			if (timing.isNarration) el.isNarration = true;
 
 			// Load poster frame image data if available
 			if (timing.posterFramePath) {

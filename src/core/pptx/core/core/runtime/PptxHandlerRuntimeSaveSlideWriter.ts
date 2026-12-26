@@ -335,13 +335,17 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					constants.slideCommentRelationshipType,
 				);
 
-		if (slide.transition !== undefined) {
-			this.embedTransitionSound(slide.transition, {
+		const { transition } = slide;
+		if (transition) {
+			this.slidesWithSavedTransition.add(slide.id);
+			this.embedTransitionSound(transition, {
 				saveSession,
 				slideRelationshipRegistry,
 				slideAudioRelationshipType: constants.slideAudioRelationshipType,
 				slideId: slide.id,
 			});
+		}
+		if (transition || this.slidesWithSavedTransition.has(slide.id)) {
 			// `CT_Slide` allows ONE `p:transition`, and PowerPoint 2010+ keeps it
 			// inside a slide-root `mc:AlternateContent` envelope whenever it
 			// carries p14/p15/p159 markup. Assigning a direct child on top of
@@ -349,8 +353,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			// `p:timing` and so out of schema sequence too.
 			reconcileSlideTransition({
 				slideNode,
-				transitionNode: this.buildSlideTransitionXml(slide.transition),
-				sourceNode: slide.transition.rawTransition,
+				transitionNode: transition && this.buildSlideTransitionXml(transition),
+				sourceNode: transition?.rawTransition,
 				getLocalName: (key) => this.compatibilityService.getXmlLocalName(key),
 			});
 		}

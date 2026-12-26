@@ -8,24 +8,13 @@
  */
 import type { CoachReport } from 'ooxml-core/speech';
 
-import { hasOpenDialog } from '../live/editor-busy';
 import type { CoachHost } from '../render/controller/coach-controller';
-import { focusSlidePane } from '../render/slide-keyboard-focus';
+import { focusRibbonCommand, questionsAnswered } from './after-show';
 import { defineCoachReport, type PptxUiCoachReport } from './coach-report';
 import { setUpRehearsal } from './coach-setup';
 import { loadCoachText, type CoachText } from './coach-text';
 import { runRehearsal } from './rehearsal';
 import { reportSections } from './report-sections';
-
-/** How long a question after the show may take to come up, ms. */
-const ASK_MS = 200;
-
-/** The show may have asked what to do with its ink: the report comes after the answer. */
-async function questionsAnswered(page: Document, signal: AbortSignal): Promise<void> {
-	do {
-		await new Promise((resolve) => setTimeout(resolve, ASK_MS));
-	} while (!signal.aborted && hasOpenDialog(page));
-}
 
 /** Resolves with whether the speaker wants to rehearse again. */
 function showReport(
@@ -78,11 +67,5 @@ export async function rehearseWithCoach(
 		if (report && !(await showReport(root, text, report, signal))) break;
 	}
 	if (signal.aborted) return;
-	// A slide show may have built the ribbon anew, so the focus goes back to the command by its name,
-	// or to the slide where another tab is open now.
-	const command = root
-		.querySelector(`[data-ribbon-control="slideShow.setUp.rehearseWithCoach"]`)
-		?.shadowRoot?.querySelector('button');
-	command?.focus();
-	if (!command?.matches(':focus')) focusSlidePane(root);
+	focusRibbonCommand(root, 'slideShow.setUp.rehearseWithCoach');
 }

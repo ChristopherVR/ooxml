@@ -48,6 +48,22 @@ export function removeCameraClips(elements: PptxElement[]): PptxElement[] {
 	});
 }
 
+/**
+ * Whether a sound is the narration of its slide. The file says so (`p:audio/@isNarration`, ECMA-376
+ * `CT_TLMediaNodeAudio`); a sound somebody inserted has the attribute off or not at all, whatever
+ * its name and wherever it lies.
+ */
+export function isNarration(element: PptxElement): boolean {
+	return element.type === 'media' && element.mediaType === 'audio' && element.isNarration === true;
+}
+
+export function containsNarration(elements: readonly PptxElement[]): boolean {
+	return elements.some(
+		(element) =>
+			isNarration(element) || (element.type === 'group' && containsNarration(element.children)),
+	);
+}
+
 /** Clear timed advances while preserving transition effects and click behavior. */
 export function clearSlideTimings(slides: readonly PptxSlide[], slideIndex?: number): PptxSlide[] {
 	return slides.map((slide, index) => {

@@ -287,6 +287,26 @@ the recognition, and the coach then says that they may send the voice away.
 `coach: { enabled: false }` removes the command. `allowsDeviceSpeech: false` leaves out the
 recognition on the device and its download. A viewer in an `<iframe>` needs `allow="microphone"`.
 
+### Recording a slide show
+
+Record > From Beginning and From Current Slide (also Record on the Slide Show tab and beside the tabs)
+ask for the microphone only after the person chose Start recording in the first dialog. It is on while
+that slide show runs, a bar over the show says so, and it is let go when the show ends in any way,
+when the microphone is unplugged, or when the viewer goes away. A break turns its sound off; so does
+a page that is hidden, until it is shown again. **The sound is recorded and converted on the device and
+sent nowhere.** It is held in memory until the person keeps it, which also happens when the last dialog is
+closed, or discards it.
+
+A kept recording is embedded in the presentation, one sound for each slide, and from then on goes
+wherever the presentation goes: into the saved file, into the copy that AutoSave and recovery keep on the
+device, and to the others in a shared session, unless it is too large for that session. The first dialog says
+that others in a shared session get it. When live captions are on at the same time, their own rule
+(above) holds, and the bar says that they may send the voice away. A viewer in an `<iframe>`
+needs `allow="microphone"`.
+
+Record > Clear Recording takes the narration off the slides. As with other deleted media, an undo can
+bring it back until the presentation is closed.
+
 ### Design Ideas
 
 Design > Design Ideas makes its ideas on the device. The pane, its texts and, for a list, the SmartArt

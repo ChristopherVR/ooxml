@@ -50,6 +50,8 @@ export const ENTRIES: readonly { module: string; register: readonly string[] }[]
 	{ module: 'pptx/coach/coach-start.ts', register: ['defineCoachStart'] },
 	{ module: 'pptx/coach/coach-bar.ts', register: ['defineCoachBar'] },
 	{ module: 'pptx/coach/coach-report.ts', register: ['defineCoachReport'] },
+	{ module: 'pptx/narration/narration-start.ts', register: ['defineNarrationStart'] },
+	{ module: 'pptx/narration/narration-result.ts', register: ['defineNarrationResult'] },
 	{ module: 'docx/index.ts', register: ['registerDocxEditor'] },
 	{ module: 'xlsx/index.ts', register: ['defineXlsxEditor'] },
 	{ module: 'visio/index.ts', register: ['registerVisioViewer'] },

@@ -1,6 +1,7 @@
 /**
- * The sound of the microphone while a rehearsal runs, as blocks of samples. Nothing is recorded: a
- * block is gone after the listeners measured it.
+ * The microphone while a slide show runs, for a rehearsal with the coach and for a narration: its
+ * sound as blocks of samples, which are gone after the listeners measured them. Only a narration
+ * takes the stream itself and records it.
  *
  * @module coach/microphone
  */
@@ -14,6 +15,8 @@ const BLOCK_MS = 100;
 export type MicrophoneFailure = 'denied' | 'noMicrophone' | 'unsupported';
 
 export interface Microphone extends SpeechSound {
+	/** For a recorder; `stop` ends it too. */
+	readonly stream: MediaStream;
 	/** Gives silence while the speaker takes a break. */
 	mute(isMuted: boolean): void;
 	/** Lets go of the microphone. Once is enough, more often does no harm. */
@@ -22,16 +25,19 @@ export interface Microphone extends SpeechSound {
 	onLost: (() => void) | undefined;
 }
 
-/** Asks for the microphone. Call it only after the user started a rehearsal. */
+/** A level the browser evens out would say nothing about the speaker. */
+const MEASURED: MediaTrackConstraints = { autoGainControl: false };
+
+/** Asks for the microphone. Call it only after the user started a rehearsal or a recording. */
 export async function openMicrophone(
 	view: Window & typeof globalThis,
+	audio: MediaTrackConstraints = MEASURED,
 ): Promise<Microphone | MicrophoneFailure> {
 	const devices = view.navigator.mediaDevices as MediaDevices | undefined;
 	if (!devices?.getUserMedia || !view.AudioContext) return 'unsupported';
 	let stream: MediaStream;
 	try {
-		// A level the browser evens out would say nothing about the speaker.
-		stream = await devices.getUserMedia({ audio: { autoGainControl: false } });
+		stream = await devices.getUserMedia({ audio });
 	} catch (error) {
 		const name = (error as { name?: unknown } | undefined)?.name;
 		return name === 'NotAllowedError' || name === 'SecurityError' ? 'denied' : 'noMicrophone';
@@ -68,6 +74,7 @@ function listenTo(stream: MediaStream, context: AudioContext, letGo: () => void)
 		listeners.forEach((listen) => listen(block));
 	}, BLOCK_MS);
 	const microphone: Microphone = {
+		stream,
 		sampleRate,
 		onLost: undefined,
 		subscribe(listener) {

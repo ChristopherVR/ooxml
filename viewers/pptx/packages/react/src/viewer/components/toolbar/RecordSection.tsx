@@ -8,6 +8,8 @@ import { WebRibbonSection } from './WebRibbonSection';
 interface RecordSectionProps {
 	onRecordFromBeginning: () => void;
 	onRecordFromCurrent: () => void;
+	/** False where nothing can be put on the slides. */
+	canRecord?: boolean | undefined;
 	getTarget?: (() => RecordTarget | undefined) | undefined;
 }
 export function RecordSection(props: RecordSectionProps): React.ReactElement {
@@ -22,6 +24,9 @@ export function RecordSection(props: RecordSectionProps): React.ReactElement {
 		} else runRecordRibbonAction(host, id, () => live.current?.(), t);
 	};
 	return (
-		<WebRibbonSection groups={buildRecordRibbon(t, props.getTarget?.())} onCommand={request} />
+		<WebRibbonSection
+			groups={buildRecordRibbon(t, props.getTarget?.(), props.canRecord)}
+			onCommand={request}
+		/>
 	);
 }

@@ -11,7 +11,8 @@ import { getSpeechRecognitionCtor } from '../render/presentation-subtitles';
 import { SUBTITLE_LANGUAGES } from '../render/subtitle-settings';
 import { defineCoachStart, type CoachStartView, type PptxUiCoachStart } from './coach-start';
 import type { CoachText } from './coach-text';
-import { openMicrophone, type Microphone } from './microphone';
+import type { Microphone } from './microphone';
+import { createMicrophoneRequest } from './microphone-request';
 import { deviceSpeech, installDeviceSpeech, knowsLanguage, type WordSource } from './words';
 
 export interface Rehearsal {
@@ -47,7 +48,7 @@ export function setUpRehearsal(
 	const show = (change: Partial<CoachStartView>): void => {
 		dialog.view = { ...(dialog.view as CoachStartView), ...change };
 	};
-	let ready: Microphone | undefined;
+	const request = createMicrophoneRequest(view, () => dialog.isConnected, show);
 	let asked = 0;
 
 	/** Looks at what `language` allows. */
@@ -88,31 +89,15 @@ export function setUpRehearsal(
 		const end = (rehearsal?: Rehearsal): void => {
 			asked++;
 			signal.removeEventListener('abort', abort);
-			if (!rehearsal) ready?.stop();
+			if (!rehearsal) request.drop();
 			dialog.remove();
 			resolve(rehearsal);
 		};
 		const abort = (): void => end();
 		const start = async (): Promise<void> => {
 			if (dialog.view?.isBusy) return;
-			show({ failure: undefined, isBusy: true });
-			const microphone = ready ?? (await openMicrophone(view));
-			if (!dialog.isConnected) {
-				if (typeof microphone !== 'string') microphone.stop();
-				return;
-			}
-			if (typeof microphone === 'string') return show({ failure: microphone, isBusy: false });
-			ready = microphone;
-			microphone.onLost = () => {
-				microphone.stop();
-				ready = undefined;
-				show({ failure: 'noMicrophone', isReady: false });
-			};
-			// The question about the microphone may have taken longer than a click lets a page go to
-			// full screen: then a second one does.
-			if (view.navigator.userActivation?.isActive === false) {
-				return show({ isReady: true, isBusy: false });
-			}
+			const microphone = await request.ask();
+			if (!microphone) return;
 			const { choice, device } = dialog.view as CoachStartView;
 			const { language, showsTips, usesProvider, usesOnline } = choice;
 			last.language = language;

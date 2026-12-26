@@ -1,3 +1,7 @@
+import type { MediaPptxElement } from 'ooxml-core/pptx';
+
+import { isRecordingShow } from './recording-show';
+
 /**
  * Presentation-mode media autoplay.
  *
@@ -80,6 +84,19 @@ export function applyMediaPlaybackAttributes(
 	el.loop = attributes.loop;
 	el.volume = attributes.volume;
 	el.playbackRate = attributes.playbackRate;
+}
+
+/**
+ * Keeps a narration unheard when Slide Show > Play Narrations is off, and while another one is being
+ * recorded. It runs on in silence, so that effects which wait for its end still come. Muting is for
+ * the narration alone: any other sound keeps what the reader set on its control bar.
+ */
+export function silenceNarration(
+	el: HTMLMediaElement,
+	element: Pick<MediaPptxElement, 'isNarration'>,
+	playNarrations: boolean,
+): void {
+	if (element.isNarration) el.muted = !playNarrations || isRecordingShow();
 }
 
 /** Which surface a slide is being painted on, as far as a media element cares. */

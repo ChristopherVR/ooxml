@@ -19,9 +19,12 @@ import type { MediaPptxElement } from 'ooxml-core/pptx';
 import { registerPersistentAudio } from './media-persistent-audio';
 import { mediaPlaybackAttributes } from './media-playback';
 
-/** Whether `element` is audio a show plays through the persistent manager, not its slide. */
+/**
+ * Whether `element` is audio a show plays through the persistent manager, not its slide. A narration
+ * belongs to its slide, and only there can a show silence it.
+ */
 export function isCrossSlideAudio(element: MediaPptxElement): boolean {
-	return element.playAcrossSlides === true && element.mediaType === 'audio';
+	return element.playAcrossSlides === true && element.mediaType === 'audio' && !element.isNarration;
 }
 
 /**

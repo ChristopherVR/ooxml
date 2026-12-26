@@ -13,15 +13,15 @@ import {
 
 import type { CoachHost } from '../render/controller/coach-controller';
 import { areCaptionsListening } from '../render/presentation-subtitles';
+import type { RunningShow } from '../render/controller/live-show';
 import { defineCoachBar, type CoachBarView, type PptxUiCoachBar } from './coach-bar';
 import type { Rehearsal } from './coach-setup';
 import type { CoachText } from './coach-text';
+import { followShow, placeShowBar } from './follow-show';
 import { slideParagraphs } from './slide-paragraphs';
 import { listenForWords } from './words';
 
 const LOOK_MS = 200;
-/** How long a show may take to come up, ms. */
-const START_MS = 10_000;
 const TIP_MS = 6000;
 
 const tipText = ({ t }: CoachText, { kind, word = '', suggestion }: CoachTip): string =>
@@ -115,18 +115,9 @@ export function runRehearsal(
 		takesBreak = !takesBreak;
 		update();
 	};
-	const mount = (): void => {
-		const place = page.fullscreenElement ?? page.body;
-		// A full screen element inside a shadow root shows its own children only.
-		const target =
-			page.fullscreenElement?.shadowRoot?.fullscreenElement ??
-			(place === page.documentElement ? page.body : place);
-		if (bar.parentNode !== target) target.append(bar);
-		bar.toggleAttribute('data-in-console', !!page.querySelector('[data-pptx-presenter-slide]'));
-	};
-	const look = (): void => {
-		mount();
-		const id = host.live.runningShow()?.slideId();
+	const look = (running: RunningShow): void => {
+		placeShowBar(page, bar);
+		const id = running.slideId();
 		// A slide that Keep Slides Updated brought in counts, but has no text to compare with.
 		if (id !== undefined && !places.has(id)) places.set(id, slides.length + places.size);
 		const index = id === undefined ? undefined : places.get(id);
@@ -142,32 +133,7 @@ export function runRehearsal(
 	};
 
 	return new Promise((resolve) => {
-		const startedAt = performance.now();
 		let hasStarted = false;
-		const end = (report?: CoachReport): void => {
-			clearInterval(timer);
-			signal.removeEventListener('abort', abort);
-			page.removeEventListener('visibilitychange', update);
-			rest();
-			bar.remove();
-			microphone.stop();
-			resolve(report);
-		};
-		const abort = (): void => end();
-		const timer = setInterval(() => {
-			const running = host.live.runningShow();
-			const isRunning = running !== undefined && !running.isOver?.() && root.isConnected;
-			if (isRunning && !hasStarted) {
-				hasStarted = true;
-				page.addEventListener('visibilitychange', update);
-				update();
-			}
-			if (isRunning) look();
-			else if (hasStarted) {
-				rest();
-				end(coach.report(now()));
-			} else if (performance.now() - startedAt > START_MS) end();
-		}, LOOK_MS);
 		microphone.onLost = () => {
 			failure = text.t('noMicrophone');
 			hasMicrophone = false;
@@ -176,12 +142,26 @@ export function runRehearsal(
 		};
 		bar.addEventListener('coach-pause', pause);
 		bar.addEventListener('coach-stop', () => host.live.runningShow()?.end?.());
-		signal.addEventListener('abort', abort);
-		try {
-			host.startShow();
-		} catch {
-			// The dialog comes back and says that the show did not start.
-			end();
-		}
+		followShow({
+			root,
+			signal,
+			live: host.live,
+			everyMs: LOOK_MS,
+			startShow: () => host.startShow(),
+			onStart() {
+				hasStarted = true;
+				page.addEventListener('visibilitychange', update);
+				update();
+			},
+			onLook: look,
+			onEnd(how) {
+				page.removeEventListener('visibilitychange', update);
+				rest();
+				const report = how === 'over' ? coach.report(now()) : undefined;
+				bar.remove();
+				microphone.stop();
+				resolve(report);
+			},
+		});
 	});
 }

@@ -7,6 +7,7 @@ import {
 import type { ToolbarActionId } from 'ooxml-ui/pptx';
 import React, { useEffect, useRef } from 'react';
 
+import { useRecordNarration } from '../../hooks/useNarration';
 import { useToolbarVisibility } from '../../hooks/useToolbarVisibility';
 import { useTranslation } from '../../i18n/use-translation';
 import { useCollaboration } from '../collaboration';
@@ -24,12 +25,13 @@ export interface TabRowActionsProps {
 }
 
 /**
- * Right-side actions on the ribbon tab row: Record (starts rehearsal mode), then Comments and
+ * Right-side actions on the ribbon tab row: Record (from the current slide), then Comments and
  * Share, drawn by the shared `pptx-ui-ribbon-actions` (the element Word and Excel put at the
  * same place). Share reads pressed while a collaboration session is connected.
  */
 export function TabRowActions(p: TabRowActionsProps): React.ReactElement {
 	const { t } = useTranslation();
+	const record = useRecordNarration(p.onEnterRehearsalMode);
 	const collab = useCollaboration();
 	const isCollaborating = Boolean(collab && collab.status === 'connected');
 	const { isHidden } = useToolbarVisibility(p.hiddenActions);
@@ -66,7 +68,7 @@ export function TabRowActions(p: TabRowActionsProps): React.ReactElement {
 			{p.onEnterRehearsalMode && !isHidden('record') && (
 				<button
 					type='button'
-					onClick={p.onEnterRehearsalMode}
+					onClick={() => record('current')}
 					className={TRA.record}
 					title={t('pptx.titleBar.record')}
 					aria-label={t('pptx.titleBar.record')}

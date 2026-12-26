@@ -4,6 +4,7 @@ import type { PptxPresentationProperties } from 'pptx-viewer-core';
 import React from 'react';
 
 import { useRehearseWithCoach } from '../../hooks/useCoach';
+import { useRecordNarration } from '../../hooks/useNarration';
 import { useToolbarVisibility } from '../../hooks/useToolbarVisibility';
 import { useTranslation } from '../../i18n/use-translation';
 import type { ViewerMode } from '../../types';
@@ -47,6 +48,7 @@ export function SlideShowSection(p: SlideShowSectionProps): React.ReactElement {
 	const { t } = useTranslation();
 	const { isHidden } = useToolbarVisibility(p.hiddenActions);
 	const rehearseWithCoach = useRehearseWithCoach();
+	const record = useRecordNarration(p.onEnterRehearsalMode);
 	const actions: Partial<Record<RibbonControlId, (() => void) | undefined>> = {
 		'slideShow.startSlideShow.fromBeginning':
 			p.onPresentFromBeginning ?? (() => p.onSetMode('present')),
@@ -58,7 +60,7 @@ export function SlideShowSection(p: SlideShowSectionProps): React.ReactElement {
 		'slideShow.setUp.setUpSlideShow': p.onOpenSetUpSlideShow,
 		'slideShow.setUp.hideSlide': p.onToggleHideSlide,
 		'slideShow.setUp.rehearseTimings': p.onEnterRehearsalMode,
-		'slideShow.setUp.record': p.onEnterRehearsalMode,
+		'slideShow.setUp.record': () => record('current'),
 	};
 	const request = (id: RibbonControlId) => actions[id]?.();
 	return (

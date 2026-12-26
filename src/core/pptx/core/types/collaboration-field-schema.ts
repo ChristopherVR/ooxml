@@ -193,6 +193,7 @@ export const ELEMENT_FIELD_KIND: Record<AnyElementKey, CollabFieldKind> = {
 	startMode: 'scalar',
 	playAcrossSlides: 'scalar',
 	hideWhenNotPlaying: 'scalar',
+	isNarration: 'scalar',
 	bookmarks: 'complex',
 	playbackSpeed: 'scalar',
 	metadata: 'complex',

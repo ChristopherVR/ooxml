@@ -118,6 +118,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					delete mediaNode['@_fullScrn'];
 				}
 
+				if (media.isNarration && mediaTag === 'p:audio') mediaNode['@_isNarration'] = '1';
+				else if (['1', 'true'].includes(String(mediaNode['@_isNarration'])))
+					delete mediaNode['@_isNarration'];
+
 				// Volume (0-1 → 0-100000)
 				if (media.volume !== undefined && Number.isFinite(media.volume)) {
 					cMediaNode['@_vol'] = String(Math.round(Math.min(1, Math.max(0, media.volume)) * 100000));
@@ -188,6 +192,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					media.loop,
 					media.fullScreen,
 					media.hideWhenNotPlaying,
+					media.isNarration,
 					media.rewindAfterPlaying,
 					media.playAcrossSlides,
 				].some((value) => value !== undefined),

@@ -95,7 +95,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				// it directly off `nvPr` and sets those fields on the element).
 				// This map now carries only the genuine `p:cMediaNode`/`p:cTn`
 				// flags: fullScreen, loop, volume, autoPlay, playAcrossSlides,
-				// hideWhenNotPlaying, posterFramePath.
+				// hideWhenNotPlaying, isNarration, posterFramePath.
 				result.set(shapeId, {
 					...(fullScreen && { fullScreen: true }),
 					...(timing.loop && { loop: true }),
@@ -109,6 +109,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 						Object.keys(start).length === 1 && { startMode: 'click' as const }),
 					...(playAcrossSlides && { playAcrossSlides: true }),
 					...(hideWhenNotPlaying && { hideWhenNotPlaying: true }),
+					...(mediaTag === 'p:audio' &&
+						['1', 'true'].includes(String(mediaNode['@_isNarration'])) && { isNarration: true }),
 				});
 			}
 		}

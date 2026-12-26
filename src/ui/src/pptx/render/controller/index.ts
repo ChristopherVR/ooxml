@@ -86,6 +86,8 @@ export type {
 } from './save-progress-controller';
 export { createCoachController } from './coach-controller';
 export type { CoachController, CoachHost } from './coach-controller';
+export { createNarrationController } from './narration-controller';
+export type { NarrationController, NarrationHost, NarrationStart } from './narration-controller';
 export { createDesignerController } from './designer-controller';
 export type {
 	DesignerController,

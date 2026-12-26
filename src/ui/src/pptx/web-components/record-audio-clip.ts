@@ -2,30 +2,11 @@ import type { PptxElement } from 'ooxml-core/pptx';
 import { showOfficeServiceDialog } from '../../dialog/office-service-dialog';
 import type { Translator } from '../i18n/translator';
 import { mediaElementFromFile } from '../render/building-blocks/media-element-from-file';
-import { encodeWav } from '../render/effect-sound-wav-encoder';
 import type { CanvasSize } from '../types';
 import { createClipRecorder } from './clip-recorder';
+import { recordedWav } from './recorded-wav';
 
-/** Speech at this rate takes under 3 MB a minute. */
-const SAMPLE_RATE = 24_000;
 const MAX_MINUTES = 10;
-
-/**
- * What the browser recorded, as a WAV file: browsers record in formats that PowerPoint cannot play
- * (WebM), and which of the others they write differs.
- */
-async function wavFile(recorded: Blob[], view: Window & typeof globalThis): Promise<File | null> {
-	const context = new view.OfflineAudioContext(1, 1, SAMPLE_RATE);
-	const audio = await context.decodeAudioData(await new Blob(recorded).arrayBuffer());
-	if (!audio.length) return null;
-	const samples = audio.getChannelData(0).slice();
-	for (let channel = 1; channel < audio.numberOfChannels; channel++)
-		audio.getChannelData(channel).forEach((value, at) => (samples[at]! += value));
-	if (audio.numberOfChannels > 1)
-		samples.forEach((value, at) => (samples[at] = value / audio.numberOfChannels));
-	const bytes = encodeWav(samples, audio.sampleRate);
-	return new File([bytes.slice().buffer], 'audio.wav', { type: 'audio/wav' });
-}
 
 /**
  * Insert > Audio > Record Audio: a dialog that records the microphone. Resolves the audio object to
@@ -76,7 +57,7 @@ export function recordAudioClip(
 			isCurrent,
 			async insert(recorded) {
 				status.textContent = t('pptx.common.loading');
-				const file = recorded.length ? await wavFile(recorded, view) : null;
+				const file = recorded.length ? (await recordedWav(recorded, view))?.file : undefined;
 				const clip = file && (await mediaElementFromFile(file, canvasSize, doc));
 				if (!clip) return false;
 				// Closed while the recording was converted.

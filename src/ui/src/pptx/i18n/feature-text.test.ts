@@ -4,6 +4,8 @@ import { loadCoachText } from '../coach/coach-text';
 import { loadDesignerText } from '../designer/designer-text';
 import { strings as coach } from '../coach/strings/en';
 import { strings as designer } from '../designer/strings/en';
+import { loadNarrationText } from '../narration/narration-text';
+import { strings as narration } from '../narration/strings/en';
 import { loadFeatureText } from './feature-text';
 
 const holes = (text: string) => [...new Set(text.match(/\{\w+\}/gu))].sort();
@@ -14,6 +16,7 @@ describe('texts of features that load on demand', () => {
 		for (const [english, load] of [
 			[designer, loadDesignerText],
 			[coach, loadCoachText],
+			[narration, loadNarrationText],
 		] as const) {
 			const text = await load(locale);
 			expect(text.lang).toBe(locale);

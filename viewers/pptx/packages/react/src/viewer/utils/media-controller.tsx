@@ -1,12 +1,14 @@
 import {
 	mediaPlaybackAttributes,
 	registerCrossSlideAudio,
+	silenceNarration,
 	scheduleMediaTrimAndFade,
 	shouldShowMediaFullscreenStopButton,
 } from 'ooxml-ui/pptx';
 import type { MediaPptxElement } from 'pptx-viewer-core';
-import React, { useRef, useEffect, useCallback, useState } from 'react';
+import React, { useContext, useRef, useEffect, useCallback, useState } from 'react';
 
+import { PlayNarrationsContext } from '../components/elements/show-media-controls-context';
 import { useTranslation } from '../i18n/use-translation';
 import { useMediaControlBar } from './use-media-control-bar';
 
@@ -82,6 +84,12 @@ export function PresentationMediaController({
 			el.volume = playbackVolume;
 		}
 	}, [playbackVolume]);
+
+	const playNarrations = useContext(PlayNarrationsContext);
+	useEffect(() => {
+		if (mediaRef.current && isPresentationMode)
+			silenceNarration(mediaRef.current, element, playNarrations);
+	}, [element, isPresentationMode, playNarrations]);
 
 	// Apply playback speed
 	useEffect(() => {

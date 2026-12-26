@@ -1,5 +1,7 @@
 import type { PptxSlide } from 'ooxml-core/pptx';
 
+import { isRecordingShow } from './recording-show';
+
 export interface PresentationLoopInput {
 	loopContinuously?: boolean;
 	showType?: string;
@@ -15,13 +17,14 @@ export function shouldLoopContinuously(input: PresentationLoopInput): boolean {
  * whose transition sets `advanceOnClick` to false is advanced solely by timings
  * or by explicit navigation (keyboard, on-screen next/prev buttons). An
  * undefined flag defaults to allowed, preserving the historical
- * click-to-advance behaviour.
+ * click-to-advance behaviour. Somebody who records a narration always turns the
+ * page: the timings of that show are the ones being made.
  *
  * Only the click / tap / swipe advance may consult this. Keyboard, on-screen
  * next/prev buttons and timed auto-advance must never be gated by it.
  */
 export function isClickAdvanceAllowed(slide: PptxSlide | undefined): boolean {
-	return slide?.transition?.advanceOnClick !== false;
+	return slide?.transition?.advanceOnClick !== false || isRecordingShow();
 }
 
 /**
@@ -32,7 +35,7 @@ export function isClickAdvanceAllowed(slide: PptxSlide | undefined): boolean {
  * honoured unless the show is explicitly set to manual advance
  * (`PptxPresentationProperties.advanceMode === 'manual'`, surfaced here as
  * `useTimings: false`); an unset flag keeps them, matching PowerPoint's default
- * "Using timings, if present".
+ * "Using timings, if present". A show that is being recorded has none.
  *
  * This pairs with {@link isClickAdvanceAllowed}: a slide authored with
  * `advClick="0" advTm="…"` is advanced ONLY by this timer, so a binding that
@@ -43,7 +46,7 @@ export function resolveAutoAdvanceDelayMs(
 	slide: PptxSlide | undefined,
 	options?: { useTimings?: boolean },
 ): number | undefined {
-	if (options?.useTimings === false) {
+	if (options?.useTimings === false || isRecordingShow()) {
 		return undefined;
 	}
 	const advanceAfterMs = slide?.transition?.advanceAfterMs;

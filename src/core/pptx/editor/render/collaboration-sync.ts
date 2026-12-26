@@ -216,6 +216,7 @@ export const SCALAR_ELEMENT_KEYS: ReadonlySet<string> = new Set([
 	'startMode',
 	'playAcrossSlides',
 	'hideWhenNotPlaying',
+	'isNarration',
 	'playbackSpeed',
 	'mediaMissing',
 	'isLinked',
