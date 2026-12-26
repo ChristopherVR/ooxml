@@ -6,7 +6,7 @@ import { checkedCommentRuns } from '../comment-runs';
 import type { Comment } from '../model';
 import { jsonFields } from './json-values';
 import { ListAttrStep } from './list-step';
-import { parseJson } from './note-data';
+import { parseJsonList } from './note-data';
 
 /** Local history only. Yjs rooms keep independent thread records in their dedicated maps. */
 export const commentHistoryAttributes = { commentThreads: { default: null } };
@@ -43,7 +43,7 @@ export function checkedComments(value: unknown): Comment[] {
 
 /** Undefined where the document holds no list, which leaves the comments of the prior model. */
 export function commentThreadsFromDoc(doc: Node): Comment[] | undefined {
-	const value = parseJson(doc.attrs.commentThreads);
+	const value = parseJsonList(doc.attrs.commentThreads);
 	return Array.isArray(value) ? value.flatMap(checkedComments) : undefined;
 }
 

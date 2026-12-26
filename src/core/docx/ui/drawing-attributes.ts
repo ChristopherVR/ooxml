@@ -2,7 +2,7 @@
 // co-author's editor can write anything into them, and the document of the editor keeps what it was
 // sent.
 import type { InlineImage } from '../inline-model';
-import { parseJson } from './note-data';
+import { parseJson } from './parse-json';
 import type { DrawingField } from './shape-data';
 import { DRAWING } from './story-data';
 

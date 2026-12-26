@@ -2,10 +2,10 @@
 // is no note is left out before anything reads its blocks.
 import type { DocumentModel, Note } from '../model';
 import { isBlock } from './block-structure';
-import { parseJson } from './parse-json';
+import { parseJsonList } from './parse-json';
 import { checkedBlocks } from './story-data';
 
-export { parseJson };
+export { parseJsonList };
 
 export const NOTE_KINDS = ['footnotes', 'endnotes'] as const;
 export type NoteParts = Pick<DocumentModel, (typeof NOTE_KINDS)[number]>;
@@ -16,7 +16,7 @@ export const isNote = (value: unknown): value is Note =>
 	(value as Note).blocks.every((block) => isBlock(block));
 
 export function parseNoteParts(text: unknown): NoteParts {
-	const lists = parseJson(text) as Record<string, unknown> | null | undefined;
+	const lists = parseJsonList(text) as Record<string, unknown> | null | undefined;
 	const parts: NoteParts = {};
 	for (const kind of NOTE_KINDS) {
 		const notes = lists?.[kind];

@@ -384,10 +384,13 @@ describe('the blocks of notes, headers and footers', () => {
 				'"x"',
 			);
 			const block = open!.repeat(depth) + JSON.stringify(paragraph()) + close!.repeat(depth);
-			return parseNoteParts(`{"footnotes":[{"id":"1","blocks":[${block}]}]}`);
+			const whole = JSON.stringify({ id: '2', blocks: [paragraph()] });
+			return parseNoteParts(`{"footnotes":[{"id":"1","blocks":[${block}]},${whole}]}`);
 		};
-		expect(nested(20).footnotes).toHaveLength(1);
-		expect(nested(1000).footnotes).toEqual([]);
+		expect(nested(20).footnotes).toHaveLength(2);
+		// The other notes stay, however deep it goes.
+		for (const depth of [150, 1000, 4000])
+			expect(nested(depth).footnotes?.map(({ id }) => id)).toEqual(['2']);
 	});
 
 	it('keeps tables and paragraphs in controls in a cell, and controls of rows', async () => {

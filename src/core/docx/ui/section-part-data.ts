@@ -9,7 +9,7 @@ import { sectionLayoutJson, sectionsOf } from '../section-layout';
 import { Checker, type ValidationIssue } from '../validate-issues';
 import { validateSection } from '../validate-structure';
 import { noLists, type Entry, type ListCodec, type Lists } from './list-step';
-import { isNote, parseJson } from './note-data';
+import { isNote, parseJsonList } from './note-data';
 import { checkedBlocks, leftOut, revision } from './story-data';
 
 export type SectionParts = Pick<SectionProperties, 'endsAtBlockId' | 'headers' | 'footers'>;
@@ -35,7 +35,7 @@ type SectionPart = Partial<Pick<Note, 'blocks'>> & { partName?: string };
 
 /** The sections of `text` with their headers and footers, undefined where it is no list of them. */
 export function parseSectionParts(text: unknown): SectionParts[] | undefined {
-	const value = parseJson(text);
+	const value = parseJsonList(text);
 	if (!Array.isArray(value)) return undefined;
 	/** One package part has one content, however many sections use it. */
 	const contents = new Map<unknown, SectionPart['blocks']>();
@@ -149,7 +149,7 @@ let checked: { text: unknown; json: string } | undefined;
 /** The sections of a layout text, undefined where it is no list of them. */
 export function parseLayout(text: unknown): SectionProperties[] | undefined {
 	if (!checked || checked.text !== text) {
-		const value = parseJson(text);
+		const value = parseJsonList(text);
 		if (!Array.isArray(value)) return undefined;
 		checked = { text, json: JSON.stringify(value.filter(isObject).map(checkedLayout)) };
 	}

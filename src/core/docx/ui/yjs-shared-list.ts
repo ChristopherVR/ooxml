@@ -7,7 +7,7 @@
 // let the copy made by one person's first edit win over the other person's edit of that entry.
 import * as Y from 'yjs';
 import { codecOf, entryKeys, isEntry, listNameOf, type Lists } from './list-step';
-import { isNote, parseJson as parse } from './note-data';
+import { isNote, parseJsonList as parse } from './note-data';
 
 /** Those whose entries are shared one by one; comment threads have maps of their own. */
 export const ROOM_LISTS = ['noteParts', 'sectionParts', 'sections'] as const;

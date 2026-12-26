@@ -10,7 +10,7 @@ import {
 	type Transform,
 } from 'prosemirror-transform';
 import type { Block, Note } from '../model';
-import { parseJson } from './note-data';
+import { parseJsonList } from './note-data';
 import { sectionLayoutLists, sectionPartLists } from './section-part-data';
 
 export type Entry = { id: string; parentId?: unknown };
@@ -49,7 +49,7 @@ export const noLists = (): Lists => Object.create(null) as Lists;
 const LISTS: ListCodec = {
 	/** The lists a text holds by name (a bare list has none), without whatever is no entry. */
 	read(text) {
-		const value = parseJson(text);
+		const value = parseJsonList(text);
 		if (!value || typeof value !== 'object') return undefined;
 		const lists = noLists();
 		for (const [name, list] of Object.entries(Array.isArray(value) ? { '': value } : value))
