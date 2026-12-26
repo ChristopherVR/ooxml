@@ -151,10 +151,13 @@ export async function findDesignIdeas(
 		signal,
 		...(plans !== undefined && { providerPlans: plans, hasOnlyProviderPlans: true }),
 	});
+	/** The layouts that show every line of a list; a provider can name any. */
+	let offered: ReadonlySet<string> = new Set();
 	let convert: Awaited<ReturnType<typeof loadOnDemand>>['convertTextToSmartArt'] | undefined;
 	if (ideas.some(({ smartArt }) => smartArt)) {
 		try {
-			const [code] = await Promise.all([loadOnDemand(), requireSmartArtBuiltinLayouts()]);
+			const [code, layouts] = await Promise.all([loadOnDemand(), requireSmartArtBuiltinLayouts()]);
+			offered = new Set(layouts.listTextSmartArtLayouts().map((layout) => layout.id));
 			convert = code.convertTextToSmartArt;
 		} catch {
 			// Offline, say: the ideas without a diagram are still good.
@@ -164,6 +167,7 @@ export async function findDesignIdeas(
 		const { id, family, smartArt } = idea;
 		let elements = applyDesignIdea(idea, generateElementId);
 		if (smartArt) {
+			if (!offered.has(smartArt.layoutId)) return [];
 			const list = elements.find((element) => element.id === smartArt.elementId);
 			const result = list && convert?.(list, smartArt.layoutId, input.themeColorMap);
 			if (result?.kind !== 'replaceElement') return [];
