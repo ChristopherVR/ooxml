@@ -54,6 +54,29 @@ describe('queryPattern', () => {
 		);
 		expect(replaceText('cost $5', { text: 'cost' }, '$&')).toBe('$& $5');
 	});
+	it('takes as little as it can for a wildcard, as Excel does', () => {
+		const cases = [
+			['x aa b aa b y', 'a*b', 'x - - y'],
+			['aXbXcX', '*X', '---'],
+			['aXbXcX', 'X*', 'a-'],
+			['abab', '*', '-'],
+			['a1b2a3b4', 'a?b', '-2-4'],
+			['aabb', 'a*b*', '-'],
+			['aabb', 'a**b', '-b'],
+			['abcabc', '*b*c', '--'],
+			['a~b', '~~', 'a-b'],
+		];
+		expect(cases.map(([text, query]) => replaceText(text!, { text: query! }, '-'))).toEqual(
+			cases.map(([, , result]) => result),
+		);
+		expect(replaceText('abc', { text: 'a*c', wholeCell: true }, '-')).toBe('-');
+		expect(replaceText('xabc', { text: 'a*c', wholeCell: true }, '-')).toBe('xabc');
+	});
+	it('leaves text alone that would no longer fit a cell', () => {
+		const full = 'a'.repeat(32_767);
+		expect(replaceText(full, { text: 'a' }, 'bb')).toBe(full);
+		expect(replaceText(full, { text: 'a' }, 'b')).toBe('b'.repeat(32_767));
+	});
 });
 
 describe('findAll', () => {

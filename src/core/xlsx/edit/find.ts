@@ -9,23 +9,76 @@ import { formulaBarText } from './input-text';
 import { editNoteText } from './formatted-text';
 import type { FindMatch, FindQuery } from './types';
 
-/** A regular expression for a find query (Excel wildcards `*`, `?`, `~` unless turned off). */
-export function queryPattern(query: FindQuery, global = false): RegExp | undefined {
-	if (!query.text) return undefined;
-	let source = '';
+/** The most characters a cell holds. A replacement that would exceed it leaves the cell alone. */
+const MAX_CELL_TEXT = 32_767;
+/** The most text one Replace All writes. */
+const MAX_REPLACED_TEXT = 32_000_000;
+
+/**
+ * The sources of the pieces of a query between its `*` wildcards. Unicode mode folds case by the
+ * simple case folding Excel matches with (the Kelvin sign is k, final sigma is sigma, sharp s is
+ * not ss) and reads '?' as one whole character.
+ */
+function querySources(query: FindQuery): string[] {
+	const pieces = [''];
+	const add = (source: string) => void (pieces[pieces.length - 1] += source);
 	const wildcards = query.wildcards ?? true;
 	for (let i = 0; i < query.text.length; i++) {
 		const ch = query.text[i] ?? '';
-		if (wildcards && ch === '~' && i + 1 < query.text.length) {
-			source += escapeRegex(query.text[++i] ?? '');
-		} else if (wildcards && ch === '*') source += '[\\s\\S]*';
-		else if (wildcards && ch === '?') source += '[\\s\\S]';
-		else source += escapeRegex(ch);
+		if (wildcards && ch === '~' && i + 1 < query.text.length)
+			add(escapeRegex(query.text[++i] ?? ''));
+		else if (wildcards && ch === '*') pieces.push('');
+		else if (wildcards && ch === '?') add('[\\s\\S]');
+		else add(escapeRegex(ch));
 	}
+	return pieces;
+}
+
+/** A regular expression for a find query (Excel wildcards `*`, `?`, `~` unless turned off). */
+export function queryPattern(query: FindQuery, global = false): RegExp | undefined {
+	if (!query.text) return undefined;
+	let source = querySources(query).join('[\\s\\S]*');
 	if (query.wholeCell) source = `^(?:${source})$`;
-	// Unicode mode folds case by the simple case folding Excel matches with (the Kelvin sign is k,
-	// final sigma is sigma, sharp s is not ss) and reads '?' as one whole character.
 	return new RegExp(source, `${query.matchCase ? '' : 'i'}u${global ? 'g' : ''}`);
+}
+
+interface QueryMatcher {
+	/** Where the first match at or after `from` starts and ends. */
+	next(text: string, from: number): readonly [start: number, end: number] | undefined;
+}
+
+/**
+ * Matches a query without backtracking: every piece between two `*` takes its first place after the
+ * one before it. As in Excel a `*` then stands for as little as it can: replacing `a*b` in
+ * `ab ab` replaces twice. One expression for the whole query would try every split of a long text
+ * between its `*`, and a macro or a file can bring both.
+ */
+function queryMatcher(query: FindQuery): QueryMatcher | undefined {
+	if (!query.text) return undefined;
+	const sources = querySources(query);
+	const flags = `${query.matchCase ? '' : 'i'}ug`;
+	const last = sources.length - 1;
+	const pieces = sources.map((source, i) => {
+		if (!source) return undefined;
+		const head = query.wholeCell && i === 0 ? '^' : '';
+		const tail = query.wholeCell && i === last ? '$' : '';
+		return new RegExp(`${head}(?:${source})${tail}`, flags);
+	});
+	return {
+		next(text, from) {
+			let start = pieces[0] ? undefined : from;
+			let at = from;
+			for (const piece of pieces) {
+				if (!piece) continue;
+				piece.lastIndex = at;
+				const found = piece.exec(text);
+				if (!found) return undefined;
+				start ??= found.index;
+				at = found.index + found[0].length;
+			}
+			return [start ?? from, pieces[last] ? at : text.length];
+		},
+	};
 }
 
 const escapeRegex = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -52,8 +105,8 @@ function cellSearchText(workbook: Workbook, query: FindQuery, cell: Cell | undef
 
 /** Every cell matching the query, sheet by sheet, in row (or column) order. */
 export function findAll(workbook: Workbook, query: FindQuery): FindMatch[] {
-	const pattern = queryPattern(query);
-	if (!pattern) return [];
+	const matcher = queryMatcher(query);
+	if (!matcher) return [];
 	const indices = query.sheet !== undefined ? [query.sheet] : workbook.sheets.map((_s, i) => i);
 	const matches: FindMatch[] = [];
 	const range = query.sheet === undefined ? undefined : query.range;
@@ -65,7 +118,7 @@ export function findAll(workbook: Workbook, query: FindQuery): FindMatch[] {
 			forEachCell(sheet, (cell, row, col) => {
 				if (range && !rangeContains(range, { row, col })) return;
 				const text = cellSearchText(workbook, query, cell);
-				if (text && pattern.test(text)) matches.push({ sheet: s, row, col, text });
+				if (text && matcher.next(text, 0)) matches.push({ sheet: s, row, col, text });
 			});
 			continue;
 		}
@@ -76,7 +129,7 @@ export function findAll(workbook: Workbook, query: FindQuery): FindMatch[] {
 		for (const [row, col] of positions) {
 			if (range && !rangeContains(range, { row, col })) continue;
 			const text = searchText(workbook, query, s, row, col);
-			if (text && pattern.test(text)) matches.push({ sheet: s, row, col, text });
+			if (text && matcher.next(text, 0)) matches.push({ sheet: s, row, col, text });
 		}
 	}
 	if (query.order === 'columns' && query.lookIn !== 'comments') {
@@ -85,11 +138,26 @@ export function findAll(workbook: Workbook, query: FindQuery): FindMatch[] {
 	return matches;
 }
 
-/** `text` with every match of the query replaced (the whole text for a whole-cell query). */
+/**
+ * `text` with every match of the query replaced (the whole text for a whole-cell query). Text that
+ * would no longer fit a cell stays as it is, as in Excel.
+ */
 export function replaceText(text: string, query: FindQuery, replacement: string): string {
-	const pattern = queryPattern(query, true);
-	if (!pattern) return text;
-	return text.replace(pattern, (match) => (match === '' ? '' : replacement));
+	const matcher = queryMatcher(query);
+	if (!matcher) return text;
+	let result = '';
+	let at = 0;
+	while (at <= text.length) {
+		const found = matcher.next(text, at);
+		if (!found || found[0] === found[1]) break;
+		result += text.slice(at, found[0]) + replacement;
+		if (query.lookIn !== 'comments' && result.length > MAX_CELL_TEXT) return text;
+		at = found[1];
+	}
+	const next = result + text.slice(at);
+	return query.lookIn !== 'comments' && next.length > MAX_CELL_TEXT && next.length > text.length
+		? text
+		: next;
 }
 
 /** Dynamic-array results are recreated by their anchor, so replacing never edits them. */
@@ -130,10 +198,14 @@ function applyReplace(
 	matches: FindMatch[],
 ): number {
 	let changed = 0;
+	let written = 0;
 	for (const match of matches) {
 		const sheet = sheetAt(ctx.workbook, match.sheet);
 		const next = replaceText(match.text, query, replacement);
 		if (next === match.text) continue;
+		written += next.length;
+		if (written > MAX_REPLACED_TEXT)
+			throw new RangeError('Too much text to replace at once. Select fewer cells.');
 		if (query.lookIn === 'comments') {
 			const comment = sheet.comments.find(
 				(c) => c.address.row === match.row && c.address.col === match.col,
@@ -192,9 +264,8 @@ export function replaceOne(
 ): boolean {
 	const q = replaceQuery(query);
 	if (q.lookIn !== 'comments' && isSpilledAt(ctx.workbook, at)) return false;
-	const pattern = queryPattern(q);
 	const text = searchText(ctx.workbook, q, at.sheet, at.row, at.col);
-	if (!pattern || !text || !pattern.test(text)) return false;
+	if (!text || !queryMatcher(q)?.next(text, 0)) return false;
 	const match: FindMatch = { ...at, text };
 	if (replaceText(text, q, replacement) === text) return false;
 	ctx.run(
