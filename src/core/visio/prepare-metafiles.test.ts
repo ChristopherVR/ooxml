@@ -357,7 +357,8 @@ it('inherits converted master media and suppresses it when a local foreign objec
 		y: 0.3,
 		width: 2,
 		height: 1,
-		opacity: 0.75,
+		// Visio leaves metafiles opaque, whatever their Transparency cell says.
+		opacity: 1,
 	});
 	expect(model.pages[0]!.shapes[1]!.foreignVector).toBeUndefined();
 });
