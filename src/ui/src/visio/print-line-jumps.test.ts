@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseVsdx, visioLineJumpPaths } from 'ooxml-core/visio';
 import { copySnapshotScene } from 'ooxml-core/visio/ui';
 import { createPrintSnapshot } from './print-snapshot';
-import { fixture, shape, cell } from '../../../core/visio/test-fixtures';
+import { fixture, shape, cell, straightLine } from '../../../core/visio/test-fixtures';
 
 describe('Visio line jumps in print snapshots', () => {
 	it.each([true, false])(
@@ -16,7 +16,8 @@ describe('Visio line jumps in print snapshots', () => {
 						cell('EndX', x2) +
 						cell('EndY', y2) +
 						(route ? cell('ShapeRouteStyle', 16) : '') +
-						cell('ConLineJumpStyle', 3),
+						cell('ConLineJumpStyle', 3) +
+						straightLine(Math.hypot(x2 - x1, y2 - y1)),
 				);
 			const glue = route
 				? ''

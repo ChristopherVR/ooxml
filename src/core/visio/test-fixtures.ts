@@ -17,6 +17,14 @@ export const rectangle = section(
 		row(4, 'RelLineTo', cell('X', 0) + cell('Y', 1)) +
 		row(5, 'RelLineTo', cell('X', 0) + cell('Y', 0)),
 );
+/** The geometry of a straight line, which Visio saves with every line it draws. */
+export const straightLine = (length: number) =>
+	section(
+		'Geometry',
+		cell('NoFill', 1) +
+			row(1, 'MoveTo', cell('X', 0) + cell('Y', 0)) +
+			row(2, 'LineTo', cell('X', length) + cell('Y', 0)),
+	);
 export const shape = (id: string, contents = rectangle, attributes = '') =>
 	`<Shape ID="${id}" ${attributes}>${contents}</Shape>`;
 export const relation = (id: string, type: string, target: string, mode = '') =>

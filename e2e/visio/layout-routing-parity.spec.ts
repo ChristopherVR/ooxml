@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { fixture, shape, cell } from '../../src/core/visio/test-fixtures';
+import { fixture, shape, cell, straightLine } from '../../src/core/visio/test-fixtures';
 import { openDemo } from './demo-page';
 import { readFileSync } from 'node:fs';
 
@@ -44,7 +44,8 @@ test('Layout and Routing edits native jump settings, undo and printed gaps', asy
 				cell('BeginY', y1) +
 				cell('EndX', x2) +
 				cell('EndY', y2) +
-				cell('ShapeRouteStyle', 16),
+				cell('ShapeRouteStyle', 16) +
+				straightLine(Math.hypot(x2 - x1, y2 - y1)),
 		);
 	const bytes = await fixture({
 		pages: [
@@ -141,7 +142,8 @@ test('connector jump overrides are editable in Format Shape with page jumps disa
 				cell('BeginY', y1) +
 				cell('EndX', x2) +
 				cell('EndY', y2) +
-				cell('ShapeRouteStyle', 16),
+				cell('ShapeRouteStyle', 16) +
+				straightLine(Math.hypot(x2 - x1, y2 - y1)),
 		);
 	const bytes = await fixture({
 		pages: [

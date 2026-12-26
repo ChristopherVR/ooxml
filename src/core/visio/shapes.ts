@@ -301,8 +301,6 @@ export function normalizeShapes(
 					break;
 				}
 			}
-			if (!geometry.length && oneD && !hasGeometry)
-				geometry.push({ path: `M 0 0 L ${width} 0`, fill: false, stroke: true });
 			if (
 				!geometry.length &&
 				!hasGeometry &&
