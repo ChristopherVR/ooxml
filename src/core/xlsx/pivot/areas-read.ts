@@ -10,7 +10,7 @@ import type {
 	PivotTable,
 } from '../model';
 import { att } from '../read/xml-util';
-import { VALUES_REFERENCE } from './areas';
+import { VALUES_REFERENCE } from './values-axis';
 
 const REVISION = 'http://schemas.microsoft.com/office/spreadsheetml/2014/revision';
 const AREA =

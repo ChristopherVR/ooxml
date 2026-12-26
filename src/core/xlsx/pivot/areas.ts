@@ -6,9 +6,7 @@ import { pivotColumnFields, pivotRowFields, pivotValuesIndex } from './axes';
 import { pivotItems, pivotValueKey } from './data';
 import { groupLabelsOf } from './groups';
 import { pivotMeasures } from './measures';
-
-/** The value fields, where a reference names a field (an unsigned -2). */
-export const VALUES_REFERENCE = 4_294_967_294;
+import { VALUES_REFERENCE } from './values-axis';
 
 /** Whether the look of the report's cells belongs to the report: it keeps formats for its parts. */
 export const pivotKeepsLook = (pivot: PivotTable): boolean =>

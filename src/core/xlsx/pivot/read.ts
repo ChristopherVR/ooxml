@@ -1,5 +1,5 @@
 import { RELATIONSHIP_TYPES } from '../../opc/index';
-import { parseXml } from '../../xml/index';
+import { NS, first, parseXml } from '../../xml/index';
 import { parseRange, rangesIntersect } from '../address';
 import type { PivotTable, Workbook, Worksheet } from '../model';
 import type { SourceIndex } from '../read/package';
@@ -12,12 +12,12 @@ import { readPivotDefinition } from './read-definition';
 import { readSlicerCacheId } from './item-filters-read';
 
 /** Admits the supported layout only when its cached cell output agrees with its cache. */
-export function readPivotTables(
+export async function readPivotTables(
 	workbook: Workbook,
 	source: SourceIndex,
 	warn: (message: string) => void,
 	slicers: SlicerRefs,
-): ReadonlySet<string> {
+): Promise<ReadonlySet<string>> {
 	const carried = new Set<number>();
 	const reserved = new Set<number>();
 	const seen = new Set<string>();
@@ -46,11 +46,16 @@ export function readPivotTables(
 				const part = source.target(sheet.partName, rel);
 				if (!part) continue;
 				try {
-					const name = att(parseXml(source.text(part) ?? '<x/>').documentElement, 'name') ?? '';
+					const root = parseXml(source.text(part) ?? '<x/>').documentElement;
+					const name = att(root, 'name') ?? '';
 					if (slicers.blocked.has(pivotKey(sheet.sheetId, name)))
 						throw new Error('Unsupported slicer connection');
 					// Several reports on one cache each read it; slicers may connect any of them.
-					const pivot = readPivotDefinition(workbook, source, part);
+					// Few reports have formats of their own, so what reads them loads for those only.
+					const areas = ['formats', 'conditionalFormats'].some((list) => first(root, list, NS.x))
+						? await import('./areas-read')
+						: undefined;
+					const pivot = readPivotDefinition(workbook, source, part, areas?.readPivotAreas);
 					if (
 						pivot.conditionalFormats?.some(
 							({ priority }) =>

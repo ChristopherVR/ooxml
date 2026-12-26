@@ -2,6 +2,9 @@ import type { XmlElement } from '../../xml/index';
 import { attrs } from '../write/xml-out';
 import type { PivotGrid } from './aggregate';
 
+/** The value fields, where a reference names a field (an unsigned -2). */
+export const VALUES_REFERENCE = 4_294_967_294;
+
 /**
  * Selected reports retain the full cache axis lists; hierarchy tuples use their item indexes.
  * The Values level (`null`) holds measure indexes and keeps them.

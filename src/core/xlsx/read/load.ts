@@ -234,7 +234,7 @@ export async function loadXlsx(
 	liftPrintAreas(workbook);
 	readFilteredRows(workbook);
 	const slicerRefs = readSlicers(workbook, source);
-	const preservedCaches = readPivotTables(workbook, source, warn, slicerRefs);
+	const preservedCaches = await readPivotTables(workbook, source, warn, slicerRefs);
 	settleSlicers(workbook, warn, preservedCaches);
 	const prepared = prepareWorkbookFormulas(workbook);
 	if (prepared) await prepared;

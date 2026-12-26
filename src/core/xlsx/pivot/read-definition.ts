@@ -11,7 +11,7 @@ import { pivotDateFilterFields } from './date-condition';
 import { readFieldGroups } from './group-read';
 import { numberGroupLabels } from './groups';
 import { readDateGroups } from './date-group-read';
-import { readPivotAreas } from './areas-read';
+import type { readPivotAreas } from './areas-read';
 import { readPivotCellTexts } from './cell-texts';
 import { fieldSubtotalsOf } from './subtotal-read';
 import { readItemFilters, readSlicerCacheId } from './item-filters-read';
@@ -33,6 +33,8 @@ export function readPivotDefinition(
 	workbook: Workbook,
 	source: SourceIndex,
 	part: string,
+	/** Reads the formats the report keeps for parts of itself, when it has any. */
+	readAreas?: typeof readPivotAreas,
 ): PivotTable {
 	const xml = source.text(part)!;
 	const root = parseXml(xml).documentElement;
@@ -257,7 +259,7 @@ export function readPivotDefinition(
 	const cellTexts = readPivotCellTexts(root);
 	const pivot: PivotTable = {
 		...(cellTexts ? { cellTexts } : {}),
-		...readPivotAreas(
+		...readAreas?.(
 			root,
 			tableFields,
 			axisNames,
