@@ -31,8 +31,7 @@ const box: Step = {
 /** What each picture of the first page draws: the colour of its SVG, or the bytes of its PNG. */
 async function drawn(bytes: Uint8Array): Promise<string[]> {
 	expect(await faultsIn(bytes)).toEqual([]);
-	return (await parseVsdx(bytes)).pages[0]!.shapes
-		.flatMap(({ image }) => image ?? [])
+	return (await parseVsdx(bytes)).pages[0]!.shapes.flatMap(({ image }) => image ?? [])
 		.map(({ mimeType, bytes: data }) =>
 			mimeType === 'image/svg+xml'
 				? /fill="(\w+)"/.exec(new TextDecoder().decode(data))![1]!
