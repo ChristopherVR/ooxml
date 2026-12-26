@@ -8,7 +8,12 @@ import {
 } from 'ooxml-core/pdf/write';
 import { prepareVisioCharts } from './chart-painter';
 import { exportPageSvg } from './export-svg';
-import { collectSvgImages, convertSvgPage, type SvgPageConversion } from 'ooxml-core/pdf/write';
+import {
+	collectSvgImages,
+	convertSvgPage,
+	drawSvgTextLayer,
+	type SvgPageConversion,
+} from 'ooxml-core/pdf/write';
 import { rasterizePage } from './viewer-export';
 import { drawingFontFamily, primaryFontFamily } from './font-stack';
 import { decodePdfImage } from '../export/pdf-image';
@@ -104,8 +109,8 @@ function archivedPage(
  * 14 standard fonts (not embedded) unless the host passes `fonts`, which are subset and embedded.
  * Gradients are PDF shadings, in outlines too; shadows, glows and blurred reflections are small
  * pictures, and soft edges and the fade of a reflection are soft masks. A page the vector path cannot represent (text no
- * supplied font covers, charts, region gradients) becomes a picture page. The report says which and why
- * (`PdfPageReport.degraded` and `fallback`). With `pdfA`, a page that would break PDF/A is a picture too.
+ * supplied font covers, charts) becomes a picture page with its text as an invisible, selectable layer
+ * over the picture. The report says which and why (`PdfPageReport.degraded` and `fallback`). With `pdfA`, a page that would break PDF/A is a picture too.
  */
 export async function exportDocumentPdfDetailed(
 	doc: Document,
@@ -176,6 +181,8 @@ export async function exportDocumentPdfDetailed(
 			filter: 'DCTDecode',
 		});
 		page.restore();
+		// The picture shows the text; this layer keeps it selectable and readable by assistive tools.
+		drawSvgTextLayer(page, parsed, fontSet, drawingFontFamily);
 		pages.push(page);
 		reports.push({
 			index,
@@ -193,7 +200,11 @@ export async function exportDocumentPdfDetailed(
 	const bytes = buildVectorPdf(pages, conformant ? { pdfA: true, pdfALevel: 'U' } : {});
 	const families = new Set((options.fonts ?? []).map((file) => file.family));
 	const embedded = new Set(
-		pages.flatMap((page) => [...page.embeddedFonts.values()].map((font) => font.family)),
+		pages.flatMap((page) =>
+			[...page.embeddedFonts.values()]
+				.filter((font) => font !== fontSet.textLayer)
+				.map((font) => font.family),
+		),
 	);
 	return {
 		blob: new Blob([bytes], { type: 'application/pdf' }),

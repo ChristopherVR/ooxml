@@ -571,9 +571,16 @@ export class PdfVectorPage {
 	}
 	/** Set a repeating vector tile as the fill paint in the current user space. */
 	fillPattern(tile: PdfVectorPage, matrices: readonly AffineMatrix[] = []): void {
+		this.op(`/Pattern cs /${this.#tilePattern(tile, matrices)} scn`);
+	}
+	/** Set a repeating vector tile as the stroke paint in the current user space. */
+	strokePattern(tile: PdfVectorPage, matrices: readonly AffineMatrix[] = []): void {
+		this.op(`/Pattern CS /${this.#tilePattern(tile, matrices)} SCN`);
+	}
+	#tilePattern(tile: PdfVectorPage, matrices: readonly AffineMatrix[]): string {
 		const name = `P${this.patterns.size}`;
 		this.patterns.set(name, { tile, matrix: this.#patternMatrix(matrices) });
-		this.op(`/Pattern cs /${name} scn`);
+		return name;
 	}
 	/**
 	 * Draws content as one group seen through a soft mask, both in the current space. The content

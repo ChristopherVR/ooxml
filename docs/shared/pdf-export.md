@@ -96,18 +96,23 @@ writes the PDF/UA-1 identification schema (`pdfuaid:part` = 1) in XMP and sets
 `report.pdfUa.issues`.
 
 The Visio viewer's File > Export > PDF has the same box. It never leaves a page in a standard font:
-a page whose text no supplied font covers becomes a picture, and a file with a page PDF/A does not
+a page whose text no supplied font covers becomes a picture with its text as an invisible layer (it
+stays selectable and searchable), and a file with a page PDF/A does not
 allow (`pdfAPageIssues`: a side over 200 inches) is written without the PDF/A claim.
 
 #### Validating with veraPDF
 
-`scripts/checks/pdfa-validate.mjs` exports a corpus with `pdfA: true` and validates it with
-[veraPDF](https://verapdf.org), the open-source reference validator. The corpus
+`scripts/checks/pdfa-validate.mjs` exports two corpora with `pdfA: true` and validates them with
+[veraPDF](https://verapdf.org), the open-source reference validator. The Word corpus
 (`src/core/docx/pdf-export/__fixtures__/pdfa-corpus.ts`) covers embedded fonts with accented and
 non-WinAnsi characters, Unicode and XML-special metadata, a PNG with alpha and a JPEG, a table,
 hyperlinks and links to bookmarks, the outline, the structure tree, headers, footers, a footnote,
 tracked changes and comment notes (markup), a chart, shapes and a text box, a translucent text
-watermark and a gradient fill. It also explicitly requests and validates PDF/A-1b, PDF/A-2b and
+watermark and a gradient fill. A second corpus
+(`src/ui/src/visio/__fixtures__/pdfa-corpus.ts`, written as `visio-*.pdf`) covers the Visio export:
+shapes with text, linear, radial and region gradients in fills and outlines (opaque, translucent and
+fading), arrowheads, a shadow, a glow, soft edges, a reflection, and a page kept as a picture with a
+text layer. The script also explicitly requests and validates PDF/A-1b, PDF/A-2b and
 PDF/A-3b. The PDF/A-3b case includes an associated invoice XML file and a declared XMP extension
 schema. A control file in standard fonts must fail.
 

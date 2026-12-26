@@ -1,6 +1,10 @@
+import { bidiVisualOrder, visualBidiText } from '../../text/bidi';
+import { bidiLevels, firstStrongDirection } from '../../text/bidi-levels';
+import { needsBidi, withoutBidiControls } from '../../text/bidi-scan';
 import { deviceGlyphAdjustments } from './pdf-static-text';
 import type { PdfVectorPage } from './pdf-vector';
 import type { PdfFontSet } from './pdf-embedded-font';
+import type { PdfTextLayerFont } from './pdf-text-layer-font';
 import { PDF_SYMBOL_FONT, pdfTextWidth } from './pdf-fonts';
 import { resolvePdfTextFont, type PdfTextFont } from './pdf-drawing-font';
 import { paintPdfText } from './pdf-drawing';
@@ -9,7 +13,10 @@ import { inherited, number, parseColor, PdfFallback, resolveCurrentColor } from 
 
 interface Run {
 	text: string;
-	font: PdfTextFont;
+	/** The characters of the document; `text` holds their codes in a standard font. */
+	source: string;
+	/** Absent only in a text layer, for characters no font has. */
+	font: PdfTextFont | undefined;
 	size: number;
 	color: { r: number; g: number; b: number; a: number };
 	alpha: number;
@@ -71,6 +78,7 @@ function baselineShift(value: string | null): number {
  * Draw one SVG `<text>` as real PDF text, row by row (the renderer's `tspan` rows carry x, y
  * and anchor; their `tspan` children are the styled runs). The page space is y-down, so each
  * run uses a flipped text matrix. Positions inside a row use approximate standard-font widths.
+ * With `layer` the same text is written invisibly in that font (`pdf-svg-text-layer.ts`).
  */
 export function drawSvgText(
 	page: PdfVectorPage,
@@ -78,14 +86,15 @@ export function drawSvgText(
 	alpha: number,
 	fonts?: PdfFontSet,
 	familyOf: SvgFontFamilyMapper = asWritten,
+	layer?: PdfTextLayerFont,
 ): void {
 	const rows = childElements(text).filter((child) => child.localName === 'tspan');
 	if (!rows.length) {
-		if (text.textContent) drawRow(page, text, [text], alpha, fonts, familyOf);
+		if (text.textContent) drawRow(page, text, [text], alpha, fonts, familyOf, undefined, layer);
 		return;
 	}
 	if (rows.every((row) => !childElements(row).some((child) => child.localName === 'tspan'))) {
-		drawFlatSpans(page, text, rows, alpha, fonts, familyOf);
+		drawFlatSpans(page, text, rows, alpha, fonts, familyOf, layer);
 		return;
 	}
 	let count = 0;
@@ -93,7 +102,7 @@ export function drawSvgText(
 		const spans = childElements(row).filter((child) => child.localName === 'tspan');
 		count += spans.length || 1;
 		if (count > MAX_RUNS) throw new PdfFallback('too much text');
-		drawRow(page, row, spans.length ? spans : [row], alpha, fonts, familyOf);
+		drawRow(page, row, spans.length ? spans : [row], alpha, fonts, familyOf, undefined, layer);
 	}
 }
 
@@ -104,12 +113,13 @@ function drawFlatSpans(
 	alpha: number,
 	fonts: PdfFontSet | undefined,
 	familyOf: SvgFontFamilyMapper,
+	layer: PdfTextLayerFont | undefined,
 ): void {
 	if (spans.length > MAX_RUNS) throw new PdfFallback('too much text');
 	let x = number(text.getAttribute('x'), 0);
 	let y = number(text.getAttribute('y'), 0);
 	let line: Element[] = [];
-	const paint = () => drawRow(page, text, line, alpha, fonts, familyOf, { x, y });
+	const paint = () => drawRow(page, text, line, alpha, fonts, familyOf, { x, y }, layer);
 	for (const span of spans) {
 		if (span.hasAttribute('x') || span.hasAttribute('y')) {
 			if (line.length) {
@@ -126,7 +136,7 @@ function drawFlatSpans(
 }
 
 function linkInkBounds(run: Run): [ascent: number, descent: number, left: number] {
-	if (run.font.kind === 'standard') return [0.75 * run.size, 0.2 * run.size, 0];
+	if (run.font?.kind !== 'embedded') return [0.75 * run.size, 0.2 * run.size, 0];
 	const font = run.font.font.font;
 	let top = 0;
 	let bottom = 0;
@@ -154,7 +164,7 @@ function paintRotatedGlyphs(
 	deviceFontSize: number,
 	rotation: number,
 ): boolean {
-	if (run.font.kind !== 'embedded' || run.underline || run.strike || run.link) return false;
+	if (run.font?.kind !== 'embedded' || run.underline || run.strike || run.link) return false;
 	const [a, b, c, d, e, f] = page.currentTransform();
 	const scale = Math.hypot(a, b);
 	const determinant = a * d - b * c;
@@ -200,6 +210,43 @@ function paintRotatedGlyphs(
 	return true;
 }
 
+/** Characters that PDF/A does not let a font map back to: a byte order mark and noncharacters. */
+const UNMAPPED = /[\0\uFEFF\uFFFE\uFFFF]/gu;
+
+/**
+ * `text` in the order it is drawn from left to right. Readers take glyphs in that order and put
+ * right-to-left words back into reading order themselves.
+ */
+function visualText(text: string): string {
+	if (!needsBidi(text)) return text;
+	const levels = bidiLevels(text, firstStrongDirection(text) ?? 'ltr');
+	const parts: { level: number; text: string }[] = [];
+	for (let index = 0; index < text.length; index++) {
+		const last = parts.at(-1);
+		if (last?.level === levels[index]) last!.text += text[index];
+		else parts.push({ level: levels[index]!, text: text[index]! });
+	}
+	return bidiVisualOrder(parts.map((part) => part.level))
+		.map((index) => visualBidiText(parts[index]!.text, parts[index]!.level % 2 ? 'rtl' : 'ltr'))
+		.join('');
+}
+
+/** A run as invisible text, stretched to the width the visible text takes. */
+function paintLayerRun(
+	page: PdfVectorPage,
+	run: Run,
+	x: number,
+	baseline: number,
+	advance: number,
+	layer: PdfTextLayerFont,
+): void {
+	const text = visualText(withoutBidiControls(run.source.replace(UNMAPPED, '')));
+	const natural = layer.width(text) * run.size;
+	if (!text || !(natural > 0)) return;
+	const scale = advance > 0 ? Math.min(400, Math.max(25, (advance / natural) * 100)) : 100;
+	page.embeddedText(layer, run.size, x, baseline, text, { scale, invisible: true });
+}
+
 function drawRow(
 	page: PdfVectorPage,
 	row: Element,
@@ -208,6 +255,7 @@ function drawRow(
 	fonts: PdfFontSet | undefined,
 	familyOf: SvgFontFamilyMapper,
 	origin?: { x: number; y: number },
+	layer?: PdfTextLayerFont,
 ): void {
 	let shift = 0;
 	const pairPlacement = row.getAttribute('data-pdf-pair-placement') === 'true';
@@ -228,12 +276,12 @@ function drawRow(
 		const italic = (inherited(span, 'font-style') ?? '') === 'italic';
 		const symbols = symbolFont(span);
 		const font = symbols ?? resolvePdfTextFont(raw, family, bold, italic, fonts);
-		if (!font) throw new PdfFallback('text outside the WinAnsi character set');
+		if (!font && !layer) throw new PdfFallback('text outside the WinAnsi character set');
 		const letterSpacing = number(span.getAttribute('letter-spacing'));
 		const decoration = inherited(span, 'text-decoration') ?? '';
-		const encoded = font.kind === 'embedded' ? raw : font.encoded;
+		const encoded = font?.kind === 'standard' ? font.encoded : raw;
 		const characters = [...encoded];
-		const face = font.kind === 'embedded' ? font.font : undefined;
+		const face = font?.kind === 'embedded' ? font.font : undefined;
 		const pairAdjustments =
 			face && inherited(span, 'font-kerning') === 'normal'
 				? characters.slice(1).map((right, i) => face.kern(characters[i]!, right) * 1000)
@@ -245,7 +293,9 @@ function drawRow(
 				: undefined;
 		const kerning = glyphPlacements ? undefined : pairAdjustments;
 		const glyphWidth =
-			(font.kind === 'embedded' ? font.font.width(raw) : pdfTextWidth(encoded, font.baseFont)) *
+			(font?.kind === 'standard'
+				? pdfTextWidth(encoded, font.baseFont)
+				: (face ?? layer!).width(raw)) *
 				size +
 			((kerning?.reduce((sum, value) => sum + value, 0) ?? 0) * size) / 1000;
 		const requestedWidth =
@@ -262,6 +312,7 @@ function drawRow(
 		spaces += (encoded.match(/ /g) ?? []).length;
 		runs.push({
 			text: encoded,
+			source: raw,
 			font,
 			size,
 			color,
@@ -301,7 +352,7 @@ function drawRow(
 	const proportional =
 		ratio >= 0.01 &&
 		ratio <= 100 &&
-		single?.font.kind === 'embedded' &&
+		single?.font?.kind === 'embedded' &&
 		!single.kerning &&
 		!single.letterSpacing &&
 		!wordSpacing &&
@@ -325,6 +376,13 @@ function drawRow(
 			run.width +
 			wordSpacing * (run.text.match(/ /g) ?? []).length +
 			distribute * [...run.text].length;
+		if (layer) {
+			paintLayerRun(page, run, x, baseline, advance, layer);
+			x += advance;
+			continue;
+		}
+		const { font } = run;
+		if (!font) continue;
 		if (
 			rotationGrid > 0 &&
 			deviceFontSize > 0 &&
@@ -334,9 +392,9 @@ function drawRow(
 			continue;
 		}
 		const adjustments =
-			deviceFontSize > 0 && run.font.kind === 'embedded'
+			deviceFontSize > 0 && font.kind === 'embedded'
 				? deviceGlyphAdjustments(
-						run.font.font,
+						font.font,
 						run.text,
 						deviceFontSize,
 						'truncateFontAdvances',
@@ -360,6 +418,7 @@ function drawRow(
 				: [x, baseline];
 		paintPdfText(page, {
 			...run,
+			font,
 			size: proportional ? run.size * ratio : run.size,
 			x: paintX,
 			baseline: paintY,

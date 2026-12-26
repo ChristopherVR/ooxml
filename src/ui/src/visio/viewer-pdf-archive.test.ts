@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import type { VisioDocument } from 'ooxml-core/visio';
+import { PdfVectorPage } from 'ooxml-core/pdf/write';
 import { demoDocument } from 'ooxml-core/visio/ui';
 import { syntheticTrueType } from '../../../core/text/truetype/test-support/synthetic-truetype';
 import { exportDocumentPdfDetailed } from './viewer-pdf';
@@ -64,7 +65,28 @@ it('draws a page as a picture when no supplied font covers its text', async () =
 	expect(pages[0]!.fallback).toEqual([
 		'PDF/A needs every font embedded, and no supplied font covers all of its text',
 	]);
-	expect(text).not.toContain('/BaseFont');
+	// Only the text layer's glyphless font: the words of the page stay selectable over its picture.
+	expect(text.match(/\/BaseFont \/\S+/g)!.every((name) => name.endsWith('TextLayer'))).toBe(true);
+});
+
+it('keeps the text of a picture page selectable', async () => {
+	const model = scene();
+	model.pages[0]!.shapes[0]!.text.plainText = '\u4E2D\u6587';
+	const layer = vi.spyOn(PdfVectorPage.prototype, 'embeddedText');
+	try {
+		const { pages, embeddedFonts } = await written(model, { pdfA: false });
+		expect(pages[0]!.mode).toBe('picture');
+		const words = layer.mock.calls.map(([font, , , , text, spacing]) => {
+			expect([font.family, spacing?.invisible]).toEqual(['TextLayer', true]);
+			return text;
+		});
+		expect(words).toContain('\u4E2D\u6587');
+		expect(words).toContain('Review and release');
+		// The layer is not a font the host supplied.
+		expect(embeddedFonts).toEqual([]);
+	} finally {
+		layer.mockRestore();
+	}
 });
 
 it('makes no claim for a page larger than PDF/A allows', async () => {

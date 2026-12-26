@@ -21,6 +21,7 @@ export * from './pdf-svg-shadow';
 export * from './pdf-svg-shapes';
 export * from './pdf-svg-style';
 export * from './pdf-svg-text';
+export * from './pdf-svg-text-layer';
 export * from './pdf-svg-viewbox';
 export * from './pdf-text-layer-font';
 export * from './pdf-static-text';

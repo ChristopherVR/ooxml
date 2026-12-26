@@ -8,6 +8,7 @@ import {
 	pdfPictureResource,
 } from 'ooxml-core/pdf/write';
 import { assertViewableDocument, copySnapshotScene } from 'ooxml-core/visio/ui';
+import { centreGradient, outlineGradient } from './__fixtures__/pdfa-corpus';
 import { createVsdxFixture } from './__fixtures__/fixture.mjs';
 import { exportPageSvg } from './export-svg';
 import { renderPage } from './render-svg';
@@ -34,6 +35,26 @@ it('renders triangle regions through shared gradient stops and captures immutabl
 	expect(snapshot.pages[0]!.svg).toContain('#ff0000');
 	expect(snapshot.pages[0]!.svg).not.toContain('#00ff00');
 	live.dispose();
+});
+
+it('exports triangle regions as clipped axial shadings, not a picture of the page', async () => {
+	const document = await parseVsdx(await createVsdxFixture('Regions'));
+	for (const gradient of [centreGradient(), outlineGradient()]) {
+		const { style } = document.pages[0]!.shapes[0]!;
+		style.fillGradient = gradient;
+		style.lineGradient = gradient;
+		const { svg, width, height } = exportPageSvg(document, 0);
+		const parsed = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
+		const { page, fallback, degraded } = convertSvgPage(parsed, width, height, new Map());
+		expect([fallback, degraded]).toEqual([[], []]);
+		expect(page!.shadings.size).toBe(4);
+		expect([...page!.shadings.values()].every(({ kind }) => kind === 'axial')).toBe(true);
+		expect(
+			[...page!.patterns.values()].map((pattern) =>
+				'tile' in pattern ? pattern.tile.shadings.size : 0,
+			),
+		).toEqual([4]);
+	}
 });
 
 it('shares normalized radial stops between live, export and immutable print snapshots', async () => {

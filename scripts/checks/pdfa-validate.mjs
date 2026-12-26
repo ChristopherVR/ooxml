@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
- * Validates the Word PDF export's PDF/A output with veraPDF, the open-source reference
- * validator (https://verapdf.org). It exports the corpus in
- * `src/core/docx/pdf-export/__fixtures__/pdfa-corpus.ts` with `pdfA: true` (through its Vitest file,
- * so the sources run as the tests run them). It checks the basic profiles against their
- * requested flavours and runs the legacy corpus against the selected flavours.
+ * Validates the PDF/A output of the Word and Visio PDF exports with veraPDF, the open-source
+ * reference validator (https://verapdf.org). It exports the corpora in
+ * `src/core/docx/pdf-export/__fixtures__/pdfa-corpus.ts` and
+ * `src/ui/src/visio/__fixtures__/pdfa-corpus.ts` (`visio-*.pdf`) with `pdfA: true` (through their
+ * Vitest files, so the sources run as the tests run them). It checks the basic profiles against
+ * their requested flavours and runs the other files against the selected flavours.
  *
  *   VERAPDF=/path/to/verapdf node scripts/checks/pdfa-validate.mjs [options]
  *
@@ -15,8 +16,8 @@
  *                        corpus's synthetic font; `--fonts synthetic` always uses that one.
  *
  * Exits with 1 when an explicit PDF/A-1b, PDF/A-2b or PDF/A-3b case fails validation, when a
- * legacy corpus file fails PDF/A-2b, or when the standard-fonts control passes PDF/A-2b.
- * Other results on the legacy corpus are informational. See docs/shared/pdf-export.md for
+ * other corpus file fails PDF/A-2b, or when the standard-fonts control passes PDF/A-2b.
+ * The other flavours of those files are informational. See docs/shared/pdf-export.md for
  * installing veraPDF.
  */
 import { spawnSync } from 'node:child_process';
@@ -120,14 +121,19 @@ export function summariseReport(report) {
 	});
 }
 
-function exportCorpus(out, fonts) {
+/** The Vitest files that write a corpus, and the package each runs in. */
+export const CORPORA = [
+	{ cwd: 'src/core', file: 'docx/pdf-export/pdfa-corpus.test.ts' },
+	{ cwd: 'src/ui', file: 'src/visio/pdfa-corpus.test.ts' },
+];
+
+function exportCorpora(out, fonts) {
 	const env = { ...process.env, PDFA_CORPUS_DIR: out, PDFA_FONTS: fonts.join(delimiter) };
-	const run = spawn('bunx', ['vitest', 'run', 'docx/pdf-export/pdfa-corpus'], {
-		cwd: join(ROOT, 'src/core'),
-		env,
-		stdio: 'inherit',
-	});
-	return run.status === 0;
+	return CORPORA.every(
+		({ cwd, file }) =>
+			spawn('bunx', ['vitest', 'run', file], { cwd: join(ROOT, cwd), env, stdio: 'inherit' })
+				.status === 0,
+	);
 }
 
 /**
@@ -169,10 +175,10 @@ function main() {
 			: SYSTEM_FONTS.filter((file) => existsSync(file)).slice(0, 1);
 	const out = resolve(options.out ?? mkdtempSync(join(tmpdir(), 'ooxml-pdfa-')));
 	mkdirSync(out, { recursive: true });
-	console.log(`Exporting the corpus to ${out} (fonts: ${fonts.join(', ') || 'synthetic'})`);
-	const exported = exportCorpus(out, fonts);
+	console.log(`Exporting the corpora to ${out} (fonts: ${fonts.join(', ') || 'synthetic'})`);
+	const exported = exportCorpora(out, fonts);
 	if (!exported) {
-		console.error('The corpus test failed: the export report disagrees (see above).');
+		console.error('A corpus test failed: the export report disagrees (see above).');
 		return 1;
 	}
 	const files = readdirSync(out)

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { findVeraPdf, parseArgs, summariseReport } from './pdfa-validate.mjs';
+import { CORPORA, findVeraPdf, parseArgs, summariseReport } from './pdfa-validate.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./pdfa-validate.mjs', import.meta.url));
 
@@ -18,6 +18,15 @@ test('parseArgs always validates PDF/A-2b and reads fonts from the environment',
 	assert.equal(parseArgs(['--fonts', 'synthetic'], { PDFA_FONTS: 'a.ttf' }).synthetic, true);
 	assert.deepEqual(parseArgs(['--fonts', 'synthetic'], { PDFA_FONTS: 'a.ttf' }).fonts, []);
 	assert.throws(() => parseArgs(['--nope'], {}), /Unknown option/);
+});
+
+test('the corpora of Word and Visio exist', () => {
+	assert.deepEqual(
+		CORPORA.map(({ cwd }) => cwd),
+		['src/core', 'src/ui'],
+	);
+	for (const { cwd, file } of CORPORA)
+		assert.ok(existsSync(fileURLToPath(new URL(`../../${cwd}/${file}`, import.meta.url))), file);
 });
 
 test('findVeraPdf accepts the command or its install folder', (t) => {

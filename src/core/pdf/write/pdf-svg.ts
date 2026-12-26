@@ -6,12 +6,19 @@
  * use a picture of the page instead.
  */
 import type { PdfFontSet } from './pdf-embedded-font';
-import type { AffineMatrix } from '../../geometry/affine';
+import { IDENTITY_AFFINE, type AffineMatrix } from '../../geometry/affine';
 import { PdfVectorPage, type PdfImageResource } from './pdf-vector';
 import { isRectanglePath, pathEnds, pathOperators, parsePath, type PathSegment } from './pdf-path';
 import { mapShading, paintPdfImage, paintPdfPath, type PdfPathPaintOptions } from './pdf-drawing';
 import { drawSvgText, type SvgFontFamilyMapper } from './pdf-svg-text';
 import { gradientPaint, isGradient, pathBounds, type GradientPaint } from './pdf-svg-gradient';
+import {
+	constantMask,
+	paintRegions,
+	regionBleed,
+	regionPaint,
+	type RegionPaint,
+} from './pdf-svg-regions';
 import { PDF_SVG_NOTES, type PdfSvgNoteCode } from './pdf-svg-notes';
 import { childElements, descendantElements, elementId } from './pdf-svg-dom';
 import { basicShapePath } from './pdf-svg-shapes';
@@ -195,6 +202,42 @@ class Converter {
 		// Differing stop opacities go into the mask the outline is seen through (see `#path`).
 		return { ...paint, opacity: paint.variableOpacity ? 1 : (paint.shading.stops[0]!.a ?? 1) };
 	}
+	/** A fill or outline made of several gradients (`pdf-svg-regions.ts`). */
+	#regions(
+		value: string | null,
+		bounds: [number, number, number, number] | undefined,
+	): RegionPaint | undefined {
+		const target = this.#byId(urlId(value));
+		// As for outlines: a tile has no room for a pattern of its own, and a glow has one colour.
+		if (!target || !this.allowPatterns || this.#glow !== undefined) return undefined;
+		const paint = regionPaint(target, bounds, (id) => this.#byId(id));
+		if (paint?.spreadApproximated) this.degraded.add('gradientSpreadApproximated');
+		this.#nodes += paint?.regions.length ?? 0;
+		return paint;
+	}
+	#fillRegions(
+		paint: RegionPaint,
+		segments: readonly PathSegment[],
+		bounds: [number, number, number, number],
+		opacity: number,
+		evenOdd: boolean,
+	): void {
+		const asked = opacity * (paint.opacity ?? 1);
+		const alpha = this.pathPaint?.mapOpacity?.(asked) ?? asked;
+		if (!(alpha > 0) || !paint.regions.length) return;
+		const draw = () => {
+			const bleed = regionBleed(this.page);
+			this.page.save();
+			for (const operator of pathOperators(segments)) this.page.op(operator);
+			this.page.op(evenOdd ? 'W* n' : 'W n');
+			for (const placement of paint.placements)
+				paintRegions(this.page, paint, placement, bleed, this.pathPaint);
+			this.page.restore();
+		};
+		// The regions overlap a little, so their opacity is that of the group they form.
+		if (alpha < 1) this.page.maskedGroup(bounds, constantMask(alpha), draw);
+		else draw();
+	}
 	walk(element: Element, alpha: number): void {
 		if (++this.#nodes > MAX_NODES) throw new PdfFallback('too many drawing nodes');
 		const name = element.localName;
@@ -374,13 +417,16 @@ class Converter {
 		const bounds = pathBounds(segments);
 		const fillValue = resolveCurrentColor(element, element.getAttribute('fill') ?? '#000000');
 		const pattern = this.#pattern(fillValue);
-		const painted = pattern ? null : this.#paint(fillValue, bounds, true);
+		const regions = pattern ? undefined : this.#regions(fillValue, bounds);
+		const painted = pattern || regions ? null : this.#paint(fillValue, bounds, true);
 		const gradient = painted && 'shading' in painted ? painted : undefined;
 		const fill = gradient ? { r: 0, g: 0, b: 0, a: gradient.opacity } : (painted as Rgba | null);
 		const strokeValue = resolveCurrentColor(element, element.getAttribute('stroke'));
 		const along = this.#strokeGradient(strokeValue, bounds);
-		const flat = along
-			? { r: 0, g: 0, b: 0, a: along.opacity }
+		const tiled = along ? undefined : this.#regions(strokeValue, bounds);
+		const shaded = along ?? tiled;
+		const flat = shaded
+			? { r: 0, g: 0, b: 0, a: shaded.opacity ?? 1 }
 			: (this.#paint(strokeValue) as Rgba | null);
 		// A glow is a halo: the shape's own colour, stroked wide.
 		const stroke = this.#glow !== undefined ? (fill ?? flat) : flat;
@@ -408,6 +454,8 @@ class Converter {
 			this.page.op(evenOdd ? 'f*' : 'f');
 			this.page.restore();
 		}
+		if (regions && bounds)
+			this.#fillRegions(regions, segments, bounds, alpha * fillOpacity, evenOdd);
 		const line = outline && {
 			width,
 			cap: cap === 'round' ? 1 : cap === 'square' ? 2 : 0,
@@ -426,26 +474,29 @@ class Converter {
 					: fill && { fill: { ...fill, a: fill.a * fillOpacity } }),
 				...(line &&
 					stroke &&
-					!along && {
+					!shaded && {
 						stroke: { ...line, color: { ...stroke, a: stroke.a * strokeOpacity } },
 					}),
 			},
 			this.pathPaint,
 		);
 		this.page.restore();
-		if (along && line) {
-			const asked = alpha * along.opacity * strokeOpacity;
+		const setPaint = along
+			? () => this.page.strokeShading(mapShading(along.shading, this.pathPaint), along.matrices)
+			: tiled && this.#strokeTile(tiled);
+		if (setPaint && line && stroke) {
+			const asked = alpha * stroke.a * strokeOpacity;
 			const opacity = this.pathPaint?.mapOpacity?.(asked) ?? asked;
 			const draw = () => {
 				this.page.save();
 				if (opacity < 1) this.page.alpha(1, opacity);
-				this.page.strokeShading(mapShading(along.shading, this.pathPaint), along.matrices);
+				setPaint();
 				this.page.lineStyle(line.width, line.cap, line.join, line.dash);
 				for (const operator of pathOperators(segments)) this.page.op(operator);
 				this.page.op('S');
 				this.page.restore();
 			};
-			if (along.variableOpacity && bounds) {
+			if (along?.variableOpacity && bounds) {
 				// A mitred corner reaches up to 10 half widths out (the PDF default limit), a cap one width.
 				const reach = line.join === 0 ? line.width * 5 : line.width;
 				const [x, y, w, h] = bounds;
@@ -457,6 +508,18 @@ class Converter {
 			} else draw();
 		}
 		if (outline) this.#markers(element, segments, alpha);
+	}
+	/** Sets regions as the outline's colour: a tile that repeats past the bounding box, as in SVG. */
+	#strokeTile(paint: RegionPaint): (() => void) | undefined {
+		const placement = paint.placements[0];
+		if (!placement) return undefined;
+		return () => {
+			const tile = new PdfVectorPage(1, 1);
+			const size = Math.sqrt(Math.abs(placement[0] * placement[3]));
+			const bleed = regionBleed(this.page) / size;
+			paintRegions(tile, paint, IDENTITY_AFFINE, bleed, this.pathPaint);
+			this.page.strokePattern(tile, [placement]);
+		};
 	}
 	/** Set while a marker is drawn: its own shapes carry none, so a marker cannot hold itself. */
 	#marking = false;
