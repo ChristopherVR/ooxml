@@ -50,6 +50,7 @@ Both tabs include Arrange. Artistic effects and background removal authoring rem
 - Merged cells, column widths and row heights, hidden rows and columns, frozen panes, zoom, gridlines.
 - Right-to-left sheets (Page Layout > Sheet Right-to-Left): column A and the row headings are at the right edge, on screen, in Page Layout view, in print and in the PDF. Arrow keys move the way they point; Tab and Home follow the columns.
 - Text direction of a cell (Format Cells > Alignment): Context follows the first strong character, Left-to-Right and Right-to-Left set it. General text starts at the side it is read from, and wrapping, indents, overflow, rich text, the cell editor, print and the PDF follow. Numbers, dates, logical values and errors keep their alignment. The formula bar does not follow it.
+- Conditional formatting icons, the ruler and the left and right header and footer sections stay where they are when a sheet runs right to left.
 - Conditional formatting: cell rules, text rules, "A Date Occurring" (today, last 7 days, this month, ...), top and bottom, above average, duplicates, colour scales, data bars, icon sets, with a Rules Manager that edits, reorders and deletes rules.
 - Data validation, with the list drop-down offered in the grid.
 - Comments and threaded replies (shown, edited, resolved and reopened with undo), hyperlinks.
