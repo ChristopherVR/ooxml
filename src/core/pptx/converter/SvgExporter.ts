@@ -63,6 +63,7 @@ import {
 	type SvgTextWidthOverride,
 } from './svg-text-lines';
 import type { drawPlacedLine } from './svg-placed-line';
+import type { SvgVerticalText } from './svg-vertical-text';
 import { layoutSvgParagraphs, type SvgPhysicalTextLine } from './svg-text-paragraphs';
 import {
 	renderChartSvg,
@@ -150,6 +151,8 @@ export interface SvgExportOptions {
 	decorationStyle?: (style: TextStyle, underline: boolean) => string | undefined;
 	/** Draws a line that holds highlights or equations. */
 	placedLine?: typeof drawPlacedLine;
+	/** Lays out East Asian vertical and stacked text; without it such text is drawn horizontally. */
+	verticalText?: SvgVerticalText | undefined;
 	/** Draws glows, soft edges, reflections and the like; without it only plain shadows are drawn. */
 	effects?: SvgEffects;
 	/** Asked while drawing: once it answers `true`, the remaining objects are left out. */
@@ -208,6 +211,7 @@ function resolveDefaults(opts?: SvgExportOptions) {
 		equation: opts?.placedLine && opts.physicalTextSize ? opts.equation : undefined,
 		decorationStyle: opts?.decorationStyle,
 		placedLine: opts?.placedLine,
+		verticalText: opts?.verticalText,
 		effects: opts?.effects,
 		outOfTime: opts?.outOfTime,
 		fieldText: opts?.fieldText,
@@ -692,7 +696,14 @@ function renderText(
 			bodyInsetBottom: (style?.bodyInsetBottom ?? 4) + textArea.bottom,
 		};
 	const direction = style?.textDirection;
+	// WordArt glyphs lie along paths, which only turn as a whole.
+	const vertical =
+		defaults.physicalTextSize && !style?.textWarpPreset
+			? defaults.verticalText?.(direction, defaults.measureText)
+			: undefined;
+	const measure = vertical ? vertical.measure : defaults.measureText;
 	const sideways =
+		!!vertical ||
 		direction === 'vertical' ||
 		direction === 'vertical270' ||
 		(direction === 'eaVert' && ![...text].some(isEastAsianChar));
@@ -792,7 +803,9 @@ function renderText(
 			fontFamily,
 			fontSize: baseFontSize * fontScale,
 			fontScale,
-			measure: defaults.measureText,
+			measure,
+			breakWords: !!vertical,
+			stacked: vertical?.stacked,
 		});
 	const fontScale = fitted
 		? (style?.autoFitFontScale ??
@@ -806,6 +819,7 @@ function renderText(
 							bodyStyle: style,
 							lineSpacingReduction,
 							columns,
+							pitch: vertical?.pitch,
 						},
 						physicalLines,
 					)))
@@ -837,6 +851,13 @@ function renderText(
 			},
 			true,
 		)}>`;
+	/** The theme's colour for a link whose run names no colour. */
+	const linkColor = (run: TextStyle) =>
+		(run.hyperlinkTargetSlideIndex !== undefined || run.hyperlink) &&
+		!run.authoredRunStyle?.color &&
+		!run.hyperlinkExtensionXml
+			? defaults.hyperlinkColor
+			: undefined;
 	const span = (seg: TextSegment, lineStart = false, fittedWidth?: number, dy = 0) => {
 		const segStyle = seg.style;
 		const segAttrs: Record<string, string | number | undefined> = {};
@@ -868,14 +889,9 @@ function renderText(
 			const link =
 				target !== undefined ? `ppaction://hlinksldjump?slideIndex=${target}` : segStyle.hyperlink;
 			if (!defaults.forBrowser) segAttrs['data-pdf-text-link'] = link;
-			if (
-				link &&
-				defaults.hyperlinkColor &&
-				!segStyle.authoredRunStyle?.color &&
-				!segStyle.hyperlinkExtensionXml
-			) {
+			if (link && linkColor(segStyle)) {
 				segAttrs.fill = defaults.hyperlinkColor;
-				underline = true;
+				underline = !(seg as SvgTextSegment).cells;
 			}
 		}
 		const singleStrike = segStyle.strikethrough === true && segStyle.strikeType !== 'dblStrike';
@@ -916,9 +932,10 @@ function renderText(
 			}
 		}
 
+		const { cells } = seg as SvgTextSegment;
 		const advance =
 			fittedWidth ??
-			defaults.substituteTextWidth?.(seg.text, {
+			(cells ? undefined : defaults.substituteTextWidth)?.(seg.text, {
 				family: segStyle.fontFamily ?? fontFamily,
 				size: segStyle.fontSize ?? fontSize,
 				bold: !!segStyle.bold,
@@ -929,7 +946,12 @@ function renderText(
 			segAttrs.lengthAdjust = 'spacingAndGlyphs';
 		}
 
-		return `<tspan${attrs(segAttrs, true)}>${escXml(seg.text)}</tspan>`;
+		return (cells ?? [seg])
+			.map((cell) => {
+				if (cell !== seg) Object.assign(segAttrs, cell, { text: undefined });
+				return `<tspan${attrs(segAttrs, true)}>${escXml(cell.text)}</tspan>`;
+			})
+			.join('');
 	};
 	const orient = (markup: string) => {
 		if (!sideways || !markup) return markup;
@@ -988,6 +1010,7 @@ function renderText(
 			bodyStyle: style,
 			lineSpacingReduction,
 			columns,
+			pitch: vertical?.pitch,
 		};
 		if (onHeight && !sideways) {
 			const total = svgTextHeight(lines, geometry);
@@ -996,9 +1019,9 @@ function renderText(
 				total / lines.length,
 			);
 		}
-		const places = placeSvgTextLines(lines, geometry);
+		const places = (vertical?.place ?? placeSvgTextLines)(lines, geometry);
 		const measureRun = (run: TextSegment) =>
-			measureSvgTextRun(run.text, run, fontSize, fontFamily, defaults.measureText);
+			measureSvgTextRun(run.text, run, fontSize, fontFamily, measure);
 		const drawPlainRuns = (
 			runs: readonly TextSegment[],
 			x: number,
@@ -1030,6 +1053,11 @@ function renderText(
 		const drawLine = (line: SvgPhysicalTextLine, baseline: number) => {
 			const { runs, x, anchor } = line;
 			const rtl = defaults.forBrowser && line.rtl;
+			if (vertical)
+				return vertical.draw(
+					{ runs, x, anchor, baseline, rtl: line.rtl, fontSize, color },
+					{ fontFamily, measure: measureRun, drawRuns, placed: defaults.placedLine, linkColor },
+				);
 			return defaults.placedLine &&
 				runs.some((run) => run.style.highlightColor || (run as SvgTextSegment).drawing)
 				? defaults.placedLine(
@@ -1048,7 +1076,7 @@ function renderText(
 					const side = line.rtl ? 'end' : 'start';
 					const marker = !bullet
 						? ''
-						: (bullet.run as SvgTextSegment).drawing
+						: vertical || (bullet.run as SvgTextSegment).drawing
 							? drawLine(
 									{ ...line, runs: [bullet.run], x: bullet.x + shift, anchor: side, rtl: false },
 									baseline,

@@ -21,6 +21,7 @@ import { flattenElementsDeep } from '../core/utils/flatten-elements';
 import { designTextWidthEm } from '../../text/font-metrics/advance-width';
 import { usesStaticChart } from '../converter/static-chart-types';
 import { drawPlacedLine } from '../converter/svg-placed-line';
+import { usesSvgVerticalText } from '../converter/svg-text-runs';
 import type { SvgTextMeasurer } from '../converter/svg-text-lines';
 import { substituteFieldText } from '../core/utils/text-field-substitution';
 import { pptxPdfPictureKind } from './picture-mime';
@@ -96,6 +97,7 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 		printFields,
 		pictures,
 		equations,
+		vertical,
 	] = await Promise.all([
 		import('../converter'),
 		hasElement(usesStaticChart) ? import('../converter/static-chart') : undefined,
@@ -142,6 +144,15 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 				Boolean(element.textSegments?.some(({ equationXml }) => equationXml !== undefined)),
 		)
 			? import('./equations')
+			: undefined,
+		hasElement((element) =>
+			element.type === 'table'
+				? !!element.tableData?.rows.some(({ cells }) =>
+						cells.some(({ style }) => usesSvgVerticalText(style?.textDirection)),
+					)
+				: 'textStyle' in element && usesSvgVerticalText(element.textStyle?.textDirection),
+		)
+			? import('../converter/svg-vertical-text')
 			: undefined,
 	]);
 	const openType =
@@ -232,6 +243,7 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 					wrapSmartArtLabels: !!options.fonts?.length,
 					physicalTextSize: true,
 					placedLine: drawPlacedLine,
+					...(vertical && { verticalText: vertical.svgVerticalText }),
 					...(equation && { equation }),
 					textPaths: false,
 					hyperlinkColor: data.theme?.colorScheme?.hlink ?? data.themeColorMap?.hlink,

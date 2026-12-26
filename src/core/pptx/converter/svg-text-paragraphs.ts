@@ -67,6 +67,10 @@ interface Options {
 	fontFamily: string;
 	fontScale: number;
 	measure?: SvgTextMeasurer | undefined;
+	/** Break a word that is longer than a line. */
+	breakWords?: boolean | undefined;
+	/** Text follows a long marker directly, not from the next tab stop. */
+	stacked?: boolean | undefined;
 }
 
 /** PowerPoint's implicit DrawingML text tab interval, in slide pixels. */
@@ -101,6 +105,8 @@ export function layoutSvgParagraphs(options: Options): SvgPhysicalTextLine[] {
 		fontScale,
 		measure,
 		prepare,
+		breakWords = false,
+		stacked,
 	} = options;
 	const paragraphs = splitParagraphs(segments);
 	return paragraphs.flatMap(({ segments: paragraph, terminator }, paragraphIndex) => {
@@ -140,13 +146,15 @@ export function layoutSvgParagraphs(options: Options): SvgPhysicalTextLine[] {
 			const bodyAt = indent > 0 ? start : margin + shift;
 			bullet = { run, x: fromEdge(markerAt) };
 			prepared.shift();
-			start = afterBullet(
-				bodyAt,
-				markerAt,
-				advance,
-				own?.tabStops ?? body?.tabStops,
-				own?.defaultTabSize ?? body?.defaultTabSize,
-			);
+			start = stacked
+				? Math.max(bodyAt, markerAt + advance)
+				: afterBullet(
+						bodyAt,
+						markerAt,
+						advance,
+						own?.tabStops ?? body?.tabStops,
+						own?.defaultTabSize ?? body?.defaultTabSize,
+					);
 		}
 		const width = (offset: number) =>
 			body?.textWrap === 'none'
@@ -155,6 +163,7 @@ export function layoutSvgParagraphs(options: Options): SvgPhysicalTextLine[] {
 		const lines = svgTextLines(prepared, width(margin), fontSize, fontFamily, measure, {
 			firstLineWidth: width(start),
 			breakAfterHyphen: true,
+			breakWords,
 			eastAsianBreaks: svgEastAsianBreaks({
 				eaLineBreak: own?.eaLineBreak ?? body?.eaLineBreak,
 				latinLineBreak: own?.latinLineBreak ?? body?.latinLineBreak,

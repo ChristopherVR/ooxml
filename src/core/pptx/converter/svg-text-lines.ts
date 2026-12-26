@@ -118,9 +118,9 @@ export interface SvgTextLineSpacing {
 	emptyLineSize?: number | undefined;
 }
 
-type SvgLine = TextSegment[] | { runs: TextSegment[]; spacing: SvgTextLineSpacing };
+export type SvgLine = TextSegment[] | { runs: TextSegment[]; spacing: SvgTextLineSpacing };
 
-interface SvgTextGeometry {
+export interface SvgTextGeometry {
 	boxHeight: number;
 	defaultFontSize: number;
 	defaultFontFamily?: string;
@@ -129,6 +129,10 @@ interface SvgTextGeometry {
 	lineSpacingReduction?: number | undefined;
 	/** Columns the lines flow through, one after another. Default 1. */
 	columns?: number | undefined;
+	/** The single line space of a line, when it is not 1.2 times the text size. */
+	pitch?:
+		| ((lines: readonly SvgLine[], index: number, geometry: SvgTextGeometry) => number)
+		| undefined;
 }
 
 /** The columns of a text body (`a:bodyPr/@numCol`), which the format caps at 16. */
@@ -138,7 +142,7 @@ export function svgTextColumnCount(body: TextStyle | undefined): number {
 }
 
 /** Fills one column after another; what is too much for all of them stays in the last one. */
-function flowLines(metrics: ReturnType<typeof lineMetrics>, room: number, columns: number) {
+export function flowLines(metrics: ReturnType<typeof lineMetrics>, room: number, columns: number) {
 	let column = 0;
 	let y = 0;
 	let tallest = 0;
@@ -213,9 +217,9 @@ export function fitSvgText(
 	return minimum;
 }
 
-function lineMetrics(lines: readonly SvgLine[], geometry: SvgTextGeometry) {
+export function lineMetrics(lines: readonly SvgLine[], geometry: SvgTextGeometry) {
 	const { bodyStyle, defaultFontFamily, defaultFontSize, lineSpacingReduction = 0 } = geometry;
-	return lines.map((entry) => {
+	return lines.map((entry, index) => {
 		const runs = Array.isArray(entry) ? entry : entry.runs;
 		const spacing = Array.isArray(entry) ? undefined : entry.spacing;
 		const size =
@@ -231,11 +235,11 @@ function lineMetrics(lines: readonly SvgLine[], geometry: SvgTextGeometry) {
 			paragraph?.lineSpacingExactPt ??
 			(paragraph?.lineSpacing === undefined ? fallback?.lineSpacingExactPt : undefined);
 		const ratio = paragraph?.lineSpacing ?? fallback?.lineSpacing ?? 1;
+		const natural = geometry.pitch?.(lines, index, geometry) ?? size * POWERPOINT_SINGLE_LINE_PITCH;
 		const pitch =
 			exactPoints !== undefined && Number.isFinite(exactPoints) && exactPoints > 0
 				? (Math.round(exactPoints) || exactPoints) * PIXELS_PER_POINT
-				: size *
-					POWERPOINT_SINGLE_LINE_PITCH *
+				: natural *
 					Math.max(0.001, (Number.isFinite(ratio) && ratio > 0 ? ratio : 1) - lineSpacingReduction);
 		const family =
 			runs.find(({ style }) => (style.fontSize ?? defaultFontSize) === size)?.style.fontFamily ??
@@ -254,6 +258,7 @@ function lineMetrics(lines: readonly SvgLine[], geometry: SvgTextGeometry) {
 		const spaceBefore = (spacing?.spaceBefore ?? 0) + over;
 		return {
 			size,
+			natural,
 			pitch,
 			spaceBefore,
 			paragraphBefore: spacing?.spaceBefore ?? 0,

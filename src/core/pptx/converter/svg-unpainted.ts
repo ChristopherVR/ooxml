@@ -1,8 +1,8 @@
-import { isEastAsianChar } from '../../text/east-asian';
 import type { PptxElement } from '../core/types/elements';
 import type { ShapeStyle } from '../core/types/shape-style';
 import type { TextSegment, TextStyle } from '../core/types/text';
 import { hasTextPicture } from './svg-text-picture';
+import { usesSvgVerticalText } from './svg-text-runs';
 
 /**
  * `missing`: content the file lacks, shows as a stand-in or cannot be read as authored.
@@ -11,15 +11,8 @@ import { hasTextPicture } from './svg-text-picture';
 export type SvgWarningKind = 'missing' | 'approximated';
 
 const RUBY = 'Phonetic guides are not drawn.';
-const VERTICAL_EAST_ASIAN = 'Vertical East Asian text is drawn as horizontal text.';
-const VERTICAL_MONGOLIAN = 'Vertical Mongolian text is drawn as horizontal text.';
-const STACKED = 'Stacked text is drawn as horizontal text.';
-const MISSING: ReadonlySet<string> = new Set([
-	RUBY,
-	VERTICAL_EAST_ASIAN,
-	VERTICAL_MONGOLIAN,
-	STACKED,
-]);
+const VERTICAL_WORDART = 'WordArt with vertical text is drawn as horizontal WordArt.';
+const MISSING: ReadonlySet<string> = new Set([RUBY]);
 
 const drawn = (value: number | undefined) => value !== undefined && value !== 0;
 
@@ -95,11 +88,7 @@ export function unpaintedFormatting(
 	) {
 		const body = element.textStyle;
 		found.push(
-			body?.textDirection === 'eaVert' &&
-				[...(element.text ?? '')].some(isEastAsianChar) &&
-				VERTICAL_EAST_ASIAN,
-			body?.textDirection === 'mongolianVert' && VERTICAL_MONGOLIAN,
-			body?.textDirection?.startsWith('wordArtVert') && STACKED,
+			body?.textWarpPreset && usesSvgVerticalText(body.textDirection) && VERTICAL_WORDART,
 			// The fill of the text is on its runs when it has any.
 			...(body ? textEffects(body, !element.textSegments?.length) : []),
 			...segmentEffects(element.textSegments),
@@ -109,11 +98,7 @@ export function unpaintedFormatting(
 		for (const { cells } of element.tableData?.rows ?? [])
 			for (const { style, textSegments } of cells) {
 				found.push(...segmentEffects(textSegments));
-				if (style)
-					found.push(
-						style.cell3D && '3-D formatting is drawn flat.',
-						style.textDirection?.startsWith('wordArtVert') && STACKED,
-					);
+				found.push(style?.cell3D && '3-D formatting is drawn flat.');
 			}
 	return [...new Set(found.filter((message) => typeof message === 'string'))].map((message) => ({
 		message,

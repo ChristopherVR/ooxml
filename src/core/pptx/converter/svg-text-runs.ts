@@ -20,9 +20,15 @@ export interface SvgTextSegment extends TextSegment {
 	drawing?: SvgEquationDrawing;
 	/** How far a superscript (up, negative) or subscript is moved from the baseline. */
 	baselineShift?: number;
+	/** Characters set one by one, each centred on its own `x`. */
+	cells?: readonly { text: string; x: number; y: number }[];
 	/** Takes its place in the line without being seen; another copy of the line shows it. */
 	invisible?: boolean;
 }
+
+/** Text with upright characters, set by `svg-vertical-text.ts`; `vert` and `vert270` turn whole lines. */
+export const usesSvgVerticalText = (direction: string | undefined): boolean =>
+	/^(?:eaVert|mongolianVert|wordArtVert(?:Rtl)?)$/u.test(direction ?? '');
 
 /** The character a drawn equation occupies while its line is laid out. */
 const OBJECT_CHARACTER = '\uFFFC';

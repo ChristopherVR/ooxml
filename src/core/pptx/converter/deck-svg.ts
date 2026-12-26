@@ -13,6 +13,7 @@ import { svgEffects } from './svg-effects';
 import { svgDecorationStyle } from './svg-decoration-style';
 import { drawPlacedLine } from './svg-placed-line';
 import { unpaintedFormatting, type SvgWarningKind } from './svg-unpainted';
+import { svgVerticalText } from './svg-vertical-text';
 import { withoutIllegalXml } from './svg-xml';
 import { SvgExporter, TOO_DEEP, TOO_SLOW, type SvgMarkupLimits } from './SvgExporter';
 
@@ -171,6 +172,7 @@ export async function exportDeckSvg(
 			forBrowser: true,
 			decorationStyle: svgDecorationStyle,
 			placedLine: drawPlacedLine,
+			verticalText: svgVerticalText,
 			effects: svgEffects,
 			outOfTime,
 			...(equations && {
