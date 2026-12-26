@@ -1,6 +1,6 @@
 import type { DefinedName } from './model';
-import type { RefSpec, SheetPrefix } from './formula/ast';
-import { safeTokens } from './formula/ref-text';
+import { FormulaError, type RefSpec, type SheetPrefix } from './formula/ast';
+import { isNameStartCode, readPrefix, readReference } from './formula/lexemes';
 
 /** A local name shadows the global one. Never use an ambiguous name as an edit target. */
 export function uniqueDefinedName(
@@ -19,19 +19,25 @@ export function uniqueDefinedName(
  * Callers must also check whether the workbook qualifier belongs to their source. */
 export function fixedTarget(formula: string): { prefix: SheetPrefix; ref: RefSpec } | undefined {
 	if (formula.length > 8192) return;
-	const tokens = safeTokens(formula.trim().replace(/^=/, ''));
-	const token = tokens?.length === 1 && tokens[0];
-	if (
-		!token ||
-		token.kind !== 'ref' ||
-		!token.ref ||
-		token.spill ||
-		!token.prefix?.sheet ||
-		token.prefix.sheet2 !== undefined
-	)
-		return;
-	const { start, end, kind } = token.ref;
+	const source = formula.trim().replace(/^=/, '');
+	const sheet = sheetPrefix(source);
+	if (!sheet?.prefix.sheet || sheet.prefix.sheet2 !== undefined) return;
+	const found = readReference(source, sheet.length);
+	// Anything after it (a spill mark, an operator, a field) makes it another expression.
+	if (!found || sheet.length + found.length !== source.length) return;
+	const { start, end, kind } = found.ref;
 	if (kind !== 'rows' && !(start.colAbs && end.colAbs)) return;
 	if (kind !== 'cols' && !(start.rowAbs && end.rowAbs)) return;
-	return { prefix: token.prefix, ref: token.ref };
+	return { prefix: sheet.prefix, ref: found.ref };
+}
+
+function sheetPrefix(source: string) {
+	// A name in quotes, a workbook index, or a name as the formula tokenizer starts one.
+	if (!/^['[\d]/.test(source) && !isNameStartCode(source.charCodeAt(0))) return undefined;
+	try {
+		return readPrefix(source, 0);
+	} catch (error) {
+		if (error instanceof FormulaError) return undefined;
+		throw error;
+	}
 }
