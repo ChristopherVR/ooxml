@@ -50,7 +50,7 @@ export function styleSheet(
 		category === 'LineStyle'
 			? /^(Line|BeginArrow|EndArrow|Rounding|QuickStyleLine)/
 			: category === 'FillStyle'
-				? /^(Fill|Shdw|QuickStyleFill|QuickStyleEffectsMatrix|RotateGradientWithShape|UseGroupGradient)/
+				? /^(Fill|Shdw|ShapeShdw|QuickStyleFill|QuickStyleShadowColor|QuickStyleEffectsMatrix|RotateGradientWithShape|UseGroupGradient)/
 				: /^(LeftMargin|RightMargin|TopMargin|BottomMargin|VerticalAlign|TextBkgnd|TextBkgndTrans|QuickStyleFont.*)$/;
 	const themeSelectors =
 		/^(ThemeIndex|ColorSchemeIndex|EffectSchemeIndex|ConnectorSchemeIndex|FontSchemeIndex|VariationColorIndex|VariationStyleIndex|QuickStyleType|QuickStyleVariation|LockWidth|LockHeight|LockAspect)$/;

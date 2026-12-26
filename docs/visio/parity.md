@@ -2334,8 +2334,11 @@ ShdwPattern, ShdwForegnd (black), ShdwForegndTrans 60%, ShapeShdwType 1,
 ShapeShdwOffsetX/Y (3 pt) and ShapeShdwBlur (4 pt, 8 pt for Center) on the shape.
 The parser now models a saved simple shadow (colour, opacity, page offset, blur)
 and the SVG renderer draws it beneath the geometry as an offset, blurred copy
-mapped through the shape's rotation and flips; themed shadow cells, oblique and
-scaled shadows are diagnosed, not drawn. Bevel and 3-D Rotation stay disabled
+mapped through the shape's rotation and flips; oblique and scaled shadows are
+diagnosed and drawn as plain offset shadows. Since 2026-12-27 each themed shadow
+cell is read from the theme on its own, `ShapeShdwShow` is followed for groups and
+their members, and a clear or translucent fill casts no more shadow than it covers
+(`fills-shadows-native.test.ts`, recorded from Visio 16). Bevel and 3-D Rotation stay disabled
 with their reasons (Glow, Soft Edges and Reflection: see above).
 
 Both edits use the existing admission: local, unlayered, ungrouped non-master

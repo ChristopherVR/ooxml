@@ -159,6 +159,21 @@ export function themePaintContext(
 		base: quickColor(colorTheme, cellNumber(cells, `QuickStyle${category}Color`), variant, report),
 	};
 }
+/** What a colour of the selected effect style is read against: `phClr` is the shadow's colour. */
+export function themeShadowColors(
+	cells: Cells,
+	resources: ThemeResources,
+): { colors: ReadonlyMap<string, ThemeColorSource>; base: string | undefined } {
+	const id = inheritedIndex(cells, resources.pageCells, 'ColorSchemeIndex', 0);
+	const theme = themeFor(resources.themes ?? [], id, 'colorId');
+	if (!theme) return { colors: new Map(), base: undefined };
+	const variant = inheritedIndex(cells, resources.pageCells, 'VariationColorIndex', 0);
+	// The default of Visio's own styles: the first variant colour.
+	const color = cells.has('QuickStyleShadowColor')
+		? cellNumber(cells, 'QuickStyleShadowColor')
+		: 100;
+	return { colors: theme.colors, base: quickColor(theme, color, variant, () => {}) };
+}
 /** Resolve only saved theme selectors, never ShapeSheet formula text. */
 export function themeColor(
 	cells: Cells,

@@ -17,6 +17,7 @@ import { readConnectorJumps } from './connector-jumps';
 import { VisioPackageError } from './package';
 import { MODEL_HEAP } from './memory-budget';
 import { shapeStyle, shapeText, type Resources } from './style';
+import { shadowScope } from './shadow';
 import {
 	emptySheet,
 	mergeSheets,
@@ -350,7 +351,12 @@ export function normalizeShapes(
 				),
 				...shapeSections(sheet, original, masterId !== undefined, report),
 				geometry,
-				style: shapeStyle(paintSheet, context.resources, report, width, height, geometry),
+				style: shadowScope(
+					shapeStyle(paintSheet, context.resources, report, width, height, geometry),
+					paintSheet.cells,
+					type === 'Group' || shape.children.length > 0,
+					depth > 0,
+				),
 				text: shapeText(
 					paintSheet,
 					shape.text,

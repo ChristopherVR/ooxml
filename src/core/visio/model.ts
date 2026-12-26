@@ -91,6 +91,8 @@ export interface VisioShadow {
 	offsetX: number;
 	offsetY: number;
 	blur: number;
+	/** Set on a group whose shadow is that of all it draws, its members and their shadows. */
+	group?: true;
 }
 /** A glow around the shape outline; size is the glow radius in inches. */
 export interface VisioGlow {

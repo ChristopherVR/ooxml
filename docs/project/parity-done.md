@@ -5509,6 +5509,16 @@ An item here works within the scope it describes. It is not a claim of Office pa
       the security corpus case in `visio-ole-objects.ts`, `picture-format-insertion.spec.ts`,
       `object-preview.spec.ts`.
 
+- [x] **P1** Visio gradients over fill pattern 0, and shadows. A fill gradient that is on is painted
+      whatever the fill pattern is, with saved stops or those of the theme; a line gradient still
+      needs a line pattern. A shadow takes each themed cell (color, transparency, offset, blur)
+      from the theme on its own, also through a style, a shadow of type 0 is placed by the page,
+      and `ShapeShdwShow` decides about group members and the shadow of a whole group. A clear fill
+      casts none, a translucent one or a fading gradient casts as much as it covers. SVG and PDF
+      export follow. Evidence: `fills-shadows-native.test.ts` with `fills-shadows-native.json`,
+      recorded from Visio 16 by `record-visio-fills-shadows.ps1`; `shadow.test.ts`;
+      `render-shadow.test.ts`.
+
 - [x] **P1** Visio groups with stencil lines and bent connectors. Lines computed from their two ends
       are grouped, and turned or flipped groups that hold right-angle or curved connectors, labels
       or stencil lines are ungrouped as Visio 16 does it. Evidence:

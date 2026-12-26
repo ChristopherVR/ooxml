@@ -1,0 +1,1119 @@
+{
+  "application": "Microsoft Visio",
+  "version": "16.0",
+  "build": 20625,
+  "cases": [
+    {
+      "page": "gradient",
+      "name": "Fill pattern 0 gradient 0 stops saved",
+      "colors": {
+        "left": "#00ffff",
+        "middle": "#00ffff",
+        "right": "#00ffff"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Fill pattern 1 gradient 0 stops saved",
+      "colors": {
+        "left": "#ffff00",
+        "middle": "#ffff00",
+        "right": "#ffff00"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Fill pattern 5 gradient 0 stops saved",
+      "colors": {
+        "left": "#000000",
+        "middle": "#e9e900",
+        "right": "#000000"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Fill pattern 0 gradient 1 stops saved",
+      "colors": {
+        "left": "#f70049",
+        "middle": "#b900bb",
+        "right": "#4700f8"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Fill pattern 1 gradient 1 stops saved",
+      "colors": {
+        "left": "#f70049",
+        "middle": "#b900bb",
+        "right": "#4700f8"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Fill pattern 5 gradient 1 stops saved",
+      "colors": {
+        "left": "#f7004a",
+        "middle": "#b800bc",
+        "right": "#4600f8"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Fill pattern 0 gradient 0 stops one",
+      "colors": {
+        "left": "#00ffff",
+        "middle": "#00ffff",
+        "right": "#00ffff"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Fill pattern 1 gradient 0 stops one",
+      "colors": {
+        "left": "#ffff00",
+        "middle": "#ffff00",
+        "right": "#ffff00"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Fill pattern 5 gradient 0 stops one",
+      "colors": {
+        "left": "#000000",
+        "middle": "#e9e900",
+        "right": "#000000"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Fill pattern 0 gradient 1 stops one",
+      "colors": {
+        "left": "#00ffff",
+        "middle": "#00ffff",
+        "right": "#00ffff"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Fill pattern 1 gradient 1 stops one",
+      "colors": {
+        "left": "#00ffff",
+        "middle": "#00ffff",
+        "right": "#00ffff"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Fill pattern 5 gradient 1 stops one",
+      "colors": {
+        "left": "#00ffff",
+        "middle": "#00ffff",
+        "right": "#00ffff"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Fill pattern 0 gradient 0 stops none",
+      "colors": {
+        "left": "#00ffff",
+        "middle": "#00ffff",
+        "right": "#00ffff"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Fill pattern 1 gradient 0 stops none",
+      "colors": {
+        "left": "#ffff00",
+        "middle": "#ffff00",
+        "right": "#ffff00"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Fill pattern 5 gradient 0 stops none",
+      "colors": {
+        "left": "#000000",
+        "middle": "#e9e900",
+        "right": "#000000"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Fill pattern 0 gradient 1 stops none",
+      "colors": {
+        "left": "#ffffff",
+        "middle": "#ffffff",
+        "right": "#ffffff"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Fill pattern 1 gradient 1 stops none",
+      "colors": {
+        "left": "#ffffff",
+        "middle": "#ffffff",
+        "right": "#ffffff"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Fill pattern 5 gradient 1 stops none",
+      "colors": {
+        "left": "#ffffff",
+        "middle": "#ffffff",
+        "right": "#ffffff"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Line pattern 0 gradient 0 stops saved",
+      "colors": {
+        "lineLeft": "#00ffff",
+        "lineRight": "#00ffff",
+        "middle": "#00ffff"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Line pattern 1 gradient 0 stops saved",
+      "colors": {
+        "lineLeft": "#0000ff",
+        "lineRight": "#0000ff",
+        "middle": "#00ffff"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Line pattern 5 gradient 0 stops saved",
+      "colors": {
+        "lineLeft": "#00ffff",
+        "lineRight": "#0000ff",
+        "middle": "#00ffff"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Line pattern 0 gradient 1 stops saved",
+      "colors": {
+        "lineLeft": "#00ffff",
+        "lineRight": "#00ffff",
+        "middle": "#00ffff"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Line pattern 1 gradient 1 stops saved",
+      "colors": {
+        "lineLeft": "#f00064",
+        "lineRight": "#5f00f1",
+        "middle": "#00ffff"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Line pattern 5 gradient 1 stops saved",
+      "colors": {
+        "lineLeft": "#00ffff",
+        "lineRight": "#5e00f2",
+        "middle": "#00ffff"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Line pattern 0 gradient 0 stops one",
+      "colors": {
+        "lineLeft": "#00ffff",
+        "lineRight": "#00ffff",
+        "middle": "#00ffff"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Line pattern 1 gradient 0 stops one",
+      "colors": {
+        "lineLeft": "#0000ff",
+        "lineRight": "#0000ff",
+        "middle": "#00ffff"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Line pattern 5 gradient 0 stops one",
+      "colors": {
+        "lineLeft": "#00ffff",
+        "lineRight": "#0000ff",
+        "middle": "#00ffff"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Line pattern 0 gradient 1 stops one",
+      "colors": {
+        "lineLeft": "#00ffff",
+        "lineRight": "#00ffff",
+        "middle": "#00ffff"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Line pattern 1 gradient 1 stops one",
+      "colors": {
+        "lineLeft": "#00ffff",
+        "lineRight": "#00ffff",
+        "middle": "#00ffff"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Line pattern 5 gradient 1 stops one",
+      "colors": {
+        "lineLeft": "#00ffff",
+        "lineRight": "#00ffff",
+        "middle": "#00ffff"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Line pattern 0 gradient 0 stops none",
+      "colors": {
+        "lineLeft": "#00ffff",
+        "lineRight": "#00ffff",
+        "middle": "#00ffff"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Line pattern 1 gradient 0 stops none",
+      "colors": {
+        "lineLeft": "#0000ff",
+        "lineRight": "#0000ff",
+        "middle": "#00ffff"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Line pattern 5 gradient 0 stops none",
+      "colors": {
+        "lineLeft": "#00ffff",
+        "lineRight": "#0000ff",
+        "middle": "#00ffff"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Line pattern 0 gradient 1 stops none",
+      "colors": {
+        "lineLeft": "#00ffff",
+        "lineRight": "#00ffff",
+        "middle": "#00ffff"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Line pattern 1 gradient 1 stops none",
+      "colors": {
+        "lineLeft": "#ffffff",
+        "lineRight": "#ffffff",
+        "middle": "#00ffff"
+      }
+    },
+    {
+      "page": "gradient",
+      "name": "Line pattern 5 gradient 1 stops none",
+      "colors": {
+        "lineLeft": "#00ffff",
+        "lineRight": "#ffffff",
+        "middle": "#00ffff"
+      }
+    },
+    {
+      "page": "show",
+      "name": "shape show 0",
+      "colors": {
+        "beside": "#ff0000",
+        "fill": "#ffff00"
+      }
+    },
+    {
+      "page": "show",
+      "name": "shape show 1",
+      "colors": {
+        "beside": "#ff0000",
+        "fill": "#ffff00"
+      }
+    },
+    {
+      "page": "show",
+      "name": "shape show 2",
+      "colors": {
+        "beside": "#ff0000",
+        "fill": "#ffff00"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 0 group shadow 1 show 0 member shadow 1 show 0",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ff0000",
+        "member": "#00a000"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 0 group shadow 1 show 0 member shadow 1 show 1",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ff0000",
+        "member": "#ffffff"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 0 group shadow 1 show 0 member shadow 1 show 2",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ff0000",
+        "member": "#00a000"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 0 group shadow 1 show 1 member shadow 1 show 0",
+      "colors": {
+        "again": "#ff0000",
+        "group": "#ff0000",
+        "member": "#00a000"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 0 group shadow 1 show 1 member shadow 1 show 1",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ff0000",
+        "member": "#ff0000"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 0 group shadow 1 show 1 member shadow 1 show 2",
+      "colors": {
+        "again": "#ff0000",
+        "group": "#ff0000",
+        "member": "#00a000"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 0 group shadow 1 show 2 member shadow 1 show 0",
+      "colors": {
+        "again": "#ff0000",
+        "group": "#ff0000",
+        "member": "#00a000"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 0 group shadow 1 show 2 member shadow 1 show 1",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ff0000",
+        "member": "#ff0000"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 0 group shadow 1 show 2 member shadow 1 show 2",
+      "colors": {
+        "again": "#ff0000",
+        "group": "#ff0000",
+        "member": "#00a000"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 0 group shadow 1 show 0 member shadow 0 show 0",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ff0000",
+        "member": "#ffffff"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 0 group shadow 1 show 0 member shadow 0 show 1",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ff0000",
+        "member": "#ffffff"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 0 group shadow 1 show 0 member shadow 0 show 2",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ff0000",
+        "member": "#ffffff"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 0 group shadow 1 show 1 member shadow 0 show 0",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ff0000",
+        "member": "#ff0000"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 0 group shadow 1 show 1 member shadow 0 show 1",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ff0000",
+        "member": "#ff0000"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 0 group shadow 1 show 1 member shadow 0 show 2",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ff0000",
+        "member": "#ff0000"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 0 group shadow 1 show 2 member shadow 0 show 0",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ff0000",
+        "member": "#ff0000"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 0 group shadow 1 show 2 member shadow 0 show 1",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ff0000",
+        "member": "#ff0000"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 0 group shadow 1 show 2 member shadow 0 show 2",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ff0000",
+        "member": "#ff0000"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 0 group shadow 0 show 0 member shadow 1 show 0",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ffffff",
+        "member": "#00a000"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 0 group shadow 0 show 0 member shadow 1 show 1",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ffffff",
+        "member": "#ffffff"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 0 group shadow 0 show 0 member shadow 1 show 2",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ffffff",
+        "member": "#00a000"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 0 group shadow 0 show 1 member shadow 1 show 0",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ffffff",
+        "member": "#00a000"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 0 group shadow 0 show 1 member shadow 1 show 1",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ffffff",
+        "member": "#ffffff"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 0 group shadow 0 show 1 member shadow 1 show 2",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ffffff",
+        "member": "#00a000"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 0 group shadow 0 show 2 member shadow 1 show 0",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ffffff",
+        "member": "#00a000"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 0 group shadow 0 show 2 member shadow 1 show 1",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ffffff",
+        "member": "#ffffff"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 0 group shadow 0 show 2 member shadow 1 show 2",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ffffff",
+        "member": "#00a000"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 1 group shadow 1 show 0 member shadow 1 show 0",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ff0000",
+        "member": "#00a000"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 1 group shadow 1 show 0 member shadow 1 show 1",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ff0000",
+        "member": "#ffffff"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 1 group shadow 1 show 0 member shadow 1 show 2",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ff0000",
+        "member": "#00a000"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 1 group shadow 1 show 1 member shadow 1 show 0",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ffffff",
+        "member": "#00a000"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 1 group shadow 1 show 1 member shadow 1 show 1",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ffffff",
+        "member": "#ffffff"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 1 group shadow 1 show 1 member shadow 1 show 2",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ffffff",
+        "member": "#00a000"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 1 group shadow 1 show 2 member shadow 1 show 0",
+      "colors": {
+        "again": "#ff0000",
+        "group": "#ff0000",
+        "member": "#00a000"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 1 group shadow 1 show 2 member shadow 1 show 1",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ff0000",
+        "member": "#ff0000"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 1 group shadow 1 show 2 member shadow 1 show 2",
+      "colors": {
+        "again": "#ff0000",
+        "group": "#ff0000",
+        "member": "#00a000"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 1 group shadow 1 show 0 member shadow 0 show 0",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ff0000",
+        "member": "#ffffff"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 1 group shadow 1 show 0 member shadow 0 show 1",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ff0000",
+        "member": "#ffffff"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 1 group shadow 1 show 0 member shadow 0 show 2",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ff0000",
+        "member": "#ffffff"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 1 group shadow 1 show 1 member shadow 0 show 0",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ffffff",
+        "member": "#ffffff"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 1 group shadow 1 show 1 member shadow 0 show 1",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ffffff",
+        "member": "#ffffff"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 1 group shadow 1 show 1 member shadow 0 show 2",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ffffff",
+        "member": "#ffffff"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 1 group shadow 1 show 2 member shadow 0 show 0",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ff0000",
+        "member": "#ff0000"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 1 group shadow 1 show 2 member shadow 0 show 1",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ff0000",
+        "member": "#ff0000"
+      }
+    },
+    {
+      "page": "show",
+      "name": "nested 1 group shadow 1 show 2 member shadow 0 show 2",
+      "colors": {
+        "again": "#ffffff",
+        "group": "#ff0000",
+        "member": "#ff0000"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "fill none line 0 shadow 0%",
+      "colors": {
+        "beside": "#ffffff",
+        "clear": "#ffffff",
+        "lineShadow": "#ffffff",
+        "under": "#ffffff",
+        "underLine": "#ffffff"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "fill none line 0 shadow 50%",
+      "colors": {
+        "beside": "#ffffff",
+        "clear": "#ffffff",
+        "lineShadow": "#ffffff",
+        "under": "#ffffff",
+        "underLine": "#ffffff"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "fill none line 1 shadow 0%",
+      "colors": {
+        "beside": "#ffffff",
+        "clear": "#ffffff",
+        "lineShadow": "#ff0000",
+        "under": "#ffffff",
+        "underLine": "#ff0000"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "fill none line 1 shadow 50%",
+      "colors": {
+        "beside": "#ffffff",
+        "clear": "#ffffff",
+        "lineShadow": "#ff8080",
+        "under": "#ffffff",
+        "underLine": "#ff8080"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "fill 0% line 0 shadow 0%",
+      "colors": {
+        "beside": "#ff0000",
+        "clear": "#ffff00",
+        "lineShadow": "#ffffff",
+        "under": "#ffff00",
+        "underLine": "#ffffff"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "fill 0% line 0 shadow 50%",
+      "colors": {
+        "beside": "#ff8080",
+        "clear": "#ffff00",
+        "lineShadow": "#ffffff",
+        "under": "#ffff00",
+        "underLine": "#ffffff"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "fill 0% line 1 shadow 0%",
+      "colors": {
+        "beside": "#ff0000",
+        "clear": "#ffff00",
+        "lineShadow": "#ff0000",
+        "under": "#ffff00",
+        "underLine": "#ff0000"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "fill 0% line 1 shadow 50%",
+      "colors": {
+        "beside": "#ff8080",
+        "clear": "#ffff00",
+        "lineShadow": "#ff8080",
+        "under": "#ffff00",
+        "underLine": "#ff8080"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "fill 50% line 0 shadow 0%",
+      "colors": {
+        "beside": "#ff8080",
+        "clear": "#ffff80",
+        "lineShadow": "#ff9090",
+        "under": "#ffbf40",
+        "underLine": "#ffffff"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "fill 50% line 0 shadow 50%",
+      "colors": {
+        "beside": "#ffc0c0",
+        "clear": "#ffff80",
+        "lineShadow": "#ffd8d8",
+        "under": "#ffdf60",
+        "underLine": "#ffffff"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "fill 50% line 1 shadow 0%",
+      "colors": {
+        "beside": "#ff8080",
+        "clear": "#ffff80",
+        "lineShadow": "#ff0000",
+        "under": "#ffbf40",
+        "underLine": "#ff0000"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "fill 50% line 1 shadow 50%",
+      "colors": {
+        "beside": "#ffc0c0",
+        "clear": "#ffff80",
+        "lineShadow": "#ff8080",
+        "under": "#ffdf60",
+        "underLine": "#ff8080"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "fill 99% line 0 shadow 0%",
+      "colors": {
+        "beside": "#fffcfc",
+        "clear": "#fffffc",
+        "lineShadow": "#ffffff",
+        "under": "#fffcf9",
+        "underLine": "#ffffff"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "fill 99% line 0 shadow 50%",
+      "colors": {
+        "beside": "#fffefe",
+        "clear": "#fffffc",
+        "lineShadow": "#ffffff",
+        "under": "#fffefb",
+        "underLine": "#ffffff"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "fill 99% line 1 shadow 0%",
+      "colors": {
+        "beside": "#fffcfc",
+        "clear": "#fffffc",
+        "lineShadow": "#ff0000",
+        "under": "#fffcf9",
+        "underLine": "#ff0000"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "fill 99% line 1 shadow 50%",
+      "colors": {
+        "beside": "#fffefe",
+        "clear": "#fffffc",
+        "lineShadow": "#ff8080",
+        "under": "#fffefb",
+        "underLine": "#ff8080"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "fill 100% line 0 shadow 0%",
+      "colors": {
+        "beside": "#ffffff",
+        "clear": "#ffffff",
+        "lineShadow": "#ffffff",
+        "under": "#ffffff",
+        "underLine": "#ffffff"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "fill 100% line 0 shadow 50%",
+      "colors": {
+        "beside": "#ffffff",
+        "clear": "#ffffff",
+        "lineShadow": "#ffffff",
+        "under": "#ffffff",
+        "underLine": "#ffffff"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "fill 100% line 1 shadow 0%",
+      "colors": {
+        "beside": "#ffffff",
+        "clear": "#ffffff",
+        "lineShadow": "#ff0000",
+        "under": "#ffffff",
+        "underLine": "#ff0000"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "fill 100% line 1 shadow 50%",
+      "colors": {
+        "beside": "#ffffff",
+        "clear": "#ffffff",
+        "lineShadow": "#ff8080",
+        "under": "#ffffff",
+        "underLine": "#ff8080"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "gradient to clear",
+      "colors": {
+        "left": "#ff2828",
+        "middle": "#ff8181",
+        "right": "#ffdfdf"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "line clear 50%",
+      "colors": {
+        "beside": "#ffffff",
+        "lineShadow": "#ff8080"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "line clear 99%",
+      "colors": {
+        "beside": "#ffffff",
+        "lineShadow": "#fffcfc"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "line clear 100%",
+      "colors": {
+        "beside": "#ffffff",
+        "lineShadow": "#ff0000"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "line clear 100% fill 0% blur 0 pt",
+      "colors": {
+        "beside": "#ff0000",
+        "lineShadow": "#ff0000"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "line clear 100% fill 50% blur 0 pt",
+      "colors": {
+        "beside": "#ff8080",
+        "lineShadow": "#ffffff"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "line clear 100% fill 100% blur 0 pt",
+      "colors": {
+        "beside": "#ffffff",
+        "lineShadow": "#ffffff"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "line clear 100% fill none blur 4 pt",
+      "colors": {
+        "beside": "#ffffff",
+        "lineShadow": "#ffffff"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "line clear 100% fill 0% blur 4 pt",
+      "colors": {
+        "beside": "#ff0000",
+        "lineShadow": "#fffefe"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "line clear 100% fill 50% blur 4 pt",
+      "colors": {
+        "beside": "#ff8080",
+        "lineShadow": "#ffffff"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "line clear 100% fill 100% blur 4 pt",
+      "colors": {
+        "beside": "#ffffff",
+        "lineShadow": "#ffffff"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "page shadow",
+      "colors": {
+        "own": "#ffffff",
+        "page": "#ff0000"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "text fill none line 0",
+      "colors": {
+        "textShadow": "#ff0000"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "text fill none line 1",
+      "colors": {
+        "textShadow": "#ff0000"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "text fill 0% line 0",
+      "colors": {
+        "textShadow": "#ffff00"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "text fill 0% line 1",
+      "colors": {
+        "textShadow": "#ffff00"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "text fill 100% line 0",
+      "colors": {
+        "textShadow": "#ffffff"
+      }
+    },
+    {
+      "page": "opacity",
+      "name": "text fill 100% line 1",
+      "colors": {
+        "textShadow": "#ffffff"
+      }
+    }
+  ]
+}

@@ -163,7 +163,16 @@ export function copySnapshotScene(model: VisioDocument): VisioDocument {
 			...result,
 			...gradients,
 			...(source.shadow
-				? { shadow: fields(source.shadow, ['color', 'opacity', 'offsetX', 'offsetY', 'blur']) }
+				? {
+						shadow: fields(source.shadow, [
+							'color',
+							'opacity',
+							'offsetX',
+							'offsetY',
+							'blur',
+							'group',
+						]),
+					}
 				: {}),
 			...(source.glow ? { glow: fields(source.glow, ['color', 'opacity', 'size']) } : {}),
 			...(source.softEdges === undefined ? {} : { softEdges: source.softEdges }),

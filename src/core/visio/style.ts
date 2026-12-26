@@ -1,5 +1,5 @@
 import { editableTextFieldIndices } from './text-field-editability';
-import { savedShapeGradient } from './saved-fill-gradient';
+import { onlyFillStop, savedShapeGradient } from './saved-fill-gradient';
 import { legacyFillGradient } from './legacy-fill-gradient';
 import { cachedFillPattern } from './fill-pattern';
 import { clampUnitInterval } from '../color/color-primitives';
@@ -26,7 +26,7 @@ import {
 } from './bevel-3d';
 import { isUndrawnBevelMaterial } from './bevel-shading';
 import { themeSolid } from './theme-solid';
-import { themeColor, type ThemeResources } from './theme-resolve';
+import { rootThemeSelected, themeColor, type ThemeResources } from './theme-resolve';
 import { textBackground } from './text-background';
 import { characterExtras } from './text-character';
 import { textFieldDisplay } from './text-field-display';
@@ -103,27 +103,30 @@ export function shapeStyle(
 ): VisioStyle {
 	const cells = sheet.cells,
 		pattern = number(cells, 'FillPattern', 1, report);
-	const savedGradient =
-		pattern !== 0
-			? savedShapeGradient(
-					sheet,
-					width,
-					height,
-					(stops) => color(stops, 'GradientStopColor', '', resources, report),
-					report,
-					geometry,
-				)
-			: undefined;
+	// Visio paints a fill gradient that is on over any fill pattern, 0 (no fill) included. A line
+	// gradient needs a line: LinePattern 0 draws nothing.
+	const savedGradient = savedShapeGradient(
+		sheet,
+		width,
+		height,
+		(stops) => color(stops, 'GradientStopColor', '', resources, report),
+		report,
+		geometry,
+	);
 	const legacyGradient = savedGradient
 		? undefined
 		: legacyFillGradient(cells, width, height, (name) => color(cells, name, '', resources, report));
 	const fillGradient =
-		savedGradient ??
-		legacyGradient ??
-		(pattern === 1 ? themeLinearGradient(sheet, resources, width, height, report) : undefined);
-	const fillPattern = fillGradient
-		? undefined
-		: cachedFillPattern(cells, (name) => color(cells, name, '', resources, report));
+		savedGradient ?? legacyGradient ?? themeLinearGradient(sheet, resources, width, height, report);
+	const onlyStop =
+		fillGradient || !rootThemeSelected(cells, resources) ? undefined : onlyFillStop(sheet);
+	const unfilled =
+		onlyStop === 'none' ||
+		(pattern === 0 && !fillGradient && number(cells, 'FillGradientEnabled', 0) !== 1);
+	const fillPattern =
+		fillGradient || onlyStop
+			? undefined
+			: cachedFillPattern(cells, (name) => color(cells, name, '', resources, report));
 	const lineGradient =
 		number(cells, 'LinePattern', 1) !== 0
 			? savedShapeGradient(
@@ -168,6 +171,7 @@ export function shapeStyle(
 		(name, fallback) => color(cells, name, fallback, resources, report),
 		report,
 		themedEffects,
+		resources.pageCells,
 	);
 	const effects = shapeEffects(
 		cells,
@@ -207,9 +211,10 @@ export function shapeStyle(
 	// The geometry reader reports a bad value; here it is only shown to the user.
 	const rounding = number(cells, 'Rounding', 0, () => {});
 	return {
-		fill:
-			pattern === 0
-				? 'none'
+		fill: unfilled
+			? 'none'
+			: onlyStop
+				? color(onlyStop, 'GradientStopColor', '#ffffff', resources, report)
 				: color(cells, 'FillForegnd', '#ffffff', resources, report, cells, !!fillGradient),
 		...(fillGradient ? { fillGradient } : {}),
 		...(fillPattern ? { fillPattern } : {}),
@@ -221,11 +226,9 @@ export function shapeStyle(
 			Math.max(0, number(cells, 'LineWeight', 0.01, report)),
 		...(cap === undefined ? {} : { lineCap: cap }),
 		...(themeSolidLinePattern(cells, resources) ?? linePattern(cells, report, cap)),
-		// Saved and legacy stop transparencies already supply the fill opacity.
+		// The stops of a gradient carry their own transparency: Visio ignores FillForegndTrans.
 		fillOpacity:
-			savedGradient || legacyGradient || fillPattern
-				? 1
-				: opacity(number(cells, 'FillForegndTrans', 0, report)),
+			fillGradient || fillPattern ? 1 : opacity(number(cells, 'FillForegndTrans', 0, report)),
 		lineOpacity: lineGradient ? 1 : opacity(number(cells, 'LineColorTrans', 0, report)),
 		startArrow: themedBegin?.code ?? number(cells, 'BeginArrow', 0, report),
 		endArrow: themedEnd?.code ?? number(cells, 'EndArrow', 0, report),

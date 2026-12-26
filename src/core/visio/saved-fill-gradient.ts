@@ -117,4 +117,16 @@ export function savedShapeGradient(
 	return gradient;
 }
 
+/**
+ * The only stop of a fill gradient where no theme gives the others: Visio 16 fills the shape with
+ * its color. A gradient whose other stops are deleted has nothing to blend and paints nothing.
+ */
+export function onlyFillStop(sheet: Sheet): Cells | 'none' | undefined {
+	if (number(sheet.cells, 'FillGradientEnabled', 0) !== 1) return undefined;
+	const rows = sectionRows(sheet, 'FillGradient');
+	const saved = rows.filter((row) => row.cells.get('GradientStopColor')?.value !== 'Themed');
+	if (saved.length !== 1) return undefined;
+	return rows.length === 1 ? 'none' : saved[0]!.cells;
+}
+
 export { savedShapeGradient as savedFillGradient };

@@ -31,7 +31,7 @@ import {
 } from 'ooxml-core/visio/ui';
 import { createTextLayoutBudget, type TextLayoutBudget } from './text-layout';
 import { renderText } from './render-text';
-import { renderShadow } from './render-shadow';
+import { renderShadow, type ShadowContext } from './render-shadow';
 import { renderShapeEffects } from './render-effects';
 import { flatContent, groupChildrenWrapper, renderBevel, rotation3dWrapper } from './render-bevel';
 import { renderSolid, solidRender } from './render-solid';
@@ -59,11 +59,7 @@ export interface RenderOptions {
 	/** Optional viewer display state. Export/print snapshot APIs deliberately use saved display. */
 	layerVisibilityOverrides?: readonly LayerVisibilityOverride[];
 }
-interface RenderContext {
-	pageHeight: number;
-	defs: SVGDefsElement;
-	warnings: Set<string>;
-	resources: RenderResources;
+interface RenderContext extends ShadowContext {
 	nodes: number;
 	textBudget: TextLayoutBudget;
 	vectorBudget: ForeignVectorBudget;
@@ -160,6 +156,8 @@ function renderPageCore(
 		interactive: !options.static && options.interactive !== false,
 		static: options.static === true,
 		jumps: new Map(),
+		drawn: new Map(),
+		castCost: 0,
 	};
 	try {
 		for (const layer of pages) {
@@ -213,8 +211,8 @@ function drawShape(
 		);
 		if (description) group.setAttribute('aria-description', description);
 	}
-	if (shown) {
-		const title = svgElement('title');
+	const title = shown ? svgElement('title') : undefined;
+	if (title) {
 		// Visio shows the Comment cell as the shape's ScreenTip.
 		title.textContent = shape.screenTip || shape.accessibilityTitle || label || shape.name;
 		group.append(title);
@@ -232,20 +230,20 @@ function drawShape(
 	const children = () => {
 		// A turned group turns its children with it.
 		const host = groupChildrenWrapper(shape, world);
-		if (host) group.append(host);
+		if (host) {
+			group.append(host);
+			context.drawn.get(shape)!.host = host;
+		}
 		for (const child of shape.children) drawShape(child, host ?? group, context, pageId, world);
 	};
-	if (shape.kind === 'group' && shape.groupDisplayMode === 0) {
-		children();
-		return;
-	}
-	if (shape.kind === 'group' && shape.groupDisplayMode === 2) {
-		children();
-		own();
-		return;
-	}
-	own();
-	children();
+	context.drawn.set(shape, { paths: [], shown });
+	const mode = shape.kind === 'group' ? shape.groupDisplayMode : undefined;
+	if (mode === 0 || mode === 2) children();
+	if (mode !== 0) own();
+	if (mode !== 0 && mode !== 2) children();
+	// A group that casts the shadow of all it draws lies on it as a whole.
+	const shadow = shape.style.shadow?.group ? renderShadow(shape, world, context) : undefined;
+	if (shadow) title!.after(shadow);
 }
 function drawOwn(
 	shape: VisioShape,
@@ -293,7 +291,7 @@ function drawOwn(
 					shape.height,
 				])
 			: 'none';
-	const paths: SVGPathElement[] = [];
+	const paths = context.drawn.get(shape)!.paths;
 	const arrows = new Map<SVGPathElement, readonly ArrowGlyph[]>();
 	const jumps = context.jumps.get(shape);
 	for (const [index, geometry] of shape.geometry.entries()) {
@@ -337,7 +335,7 @@ function drawOwn(
 	}
 	const effects = renderShapeEffects(shape, paths, defs, world, arrows);
 	for (const layer of effects.below) group.insertBefore(layer, paths[0]!);
-	const shadow = renderShadow(shape, paths, defs, world);
+	const shadow = shape.style.shadow?.group ? undefined : renderShadow(shape, world, context);
 	if (shadow) group.insertBefore(shadow, effects.below[0] ?? paths[0]!);
 	const bevel = renderBevel(shape, paths, defs, world, solid?.bounds);
 	if (bevel) group.append(bevel);

@@ -7,7 +7,7 @@
 import type { VisioGlow, VisioReflection, VisioShadow } from './model';
 import type { Cells } from './sheet';
 import { colorChoice, drawingPaint, themeChild, themeChildren } from './theme-color';
-import { themeFormat, type ThemeResources } from './theme-resolve';
+import { themeFormat, themeShadowColors, type ThemeResources } from './theme-resolve';
 
 export interface ThemeEffects {
 	shadow?: VisioShadow;
@@ -31,7 +31,8 @@ export function themeEffects(cells: Cells, resources: ThemeResources): ThemeEffe
 	if (!list) return undefined;
 	const result: ThemeEffects = {};
 	const shadow = themeChildren(list, 'outerShdw')[0];
-	const shadowPaint = shadow && paint(shadow);
+	const context = shadow && themeShadowColors(cells, resources);
+	const shadowPaint = context && drawingPaint(colorChoice(shadow), context.colors, context.base);
 	if (shadow && shadowPaint) {
 		const distance = clamp(measure(shadow, 'dist'), 0, 100 * EMU) / EMU;
 		const angle = (measure(shadow, 'dir') / 60_000) * (Math.PI / 180);

@@ -1,6 +1,6 @@
 import { elements } from '../xml/index';
 import type { VisioLinearGradient } from './model';
-import { number, sectionRows, type Report, type Sheet } from './sheet';
+import { number, sectionRows, type Cells, type Report, type Sheet } from './sheet';
 import { themePaintContext, type ThemeResources } from './theme-resolve';
 import {
 	colorChoice,
@@ -34,6 +34,10 @@ export function linearGradientEndpoints(
 		end: [width / 2 + dx * half, height / 2 + dy * half],
 	};
 }
+/** On, or left to a theme whose fill then decides. */
+const fillGradientOn = (cells: Cells): boolean =>
+	cells.get('FillGradientEnabled')?.value === 'Themed' ||
+	number(cells, 'FillGradientEnabled', 0) === 1;
 /** Only complete, unscaled, shape-rotating linear themes are normalized. */
 export function themeLinearGradient(
 	sheet: Sheet,
@@ -43,9 +47,11 @@ export function themeLinearGradient(
 	report: Report,
 ): VisioLinearGradient | undefined {
 	const cells = sheet.cells;
-	if (cells.get('FillForegnd')?.value !== 'Themed') return undefined;
-	const enabled = cells.get('FillGradientEnabled');
-	if (enabled && enabled.value !== 'Themed' && number(cells, 'FillGradientEnabled', 0) !== 1)
+	// A gradient that is on covers the fill color and pattern, whatever they are. Without the cell
+	// only a themed solid fill can stand for the theme's gradient.
+	if (cells.has('FillGradientEnabled')) {
+		if (!fillGradientOn(cells)) return undefined;
+	} else if (cells.get('FillForegnd')?.value !== 'Themed' || number(cells, 'FillPattern', 1) !== 1)
 		return undefined;
 	const context = themePaintContext(cells, 'Fill', resources, report);
 	if (!context || context.selected.localName !== 'gradFill') return undefined;

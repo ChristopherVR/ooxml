@@ -35,6 +35,17 @@ const FILL_PROPERTIES = [
 	'RotateGradientWithShape',
 	'UseGroupGradient',
 ];
+/** A cell of these that is `Themed` where no effect theme applies is the root's: no shadow. */
+const SHADOW_PROPERTIES = [
+	'ShdwPattern',
+	'ShdwForegnd',
+	'ShdwForegndTrans',
+	'ShapeShdwType',
+	'ShapeShdwOffsetX',
+	'ShapeShdwOffsetY',
+	'ShapeShdwScaleFactor',
+	'ShapeShdwBlur',
+];
 // Parsed root sheets are immutable during normalization. Cache missing rows as well.
 const rootCharacters = new WeakMap<Sheet, Cells | undefined>();
 function rootCharacterCells(root: Sheet): Cells | undefined {
@@ -83,6 +94,8 @@ export function rootThemeSheet(sheet: Sheet, resources: ThemeResources, report?:
 		cells = replaceThemed(cells, root.cells, ['LineColor', 'FillForegnd', 'FillBkgnd'], report);
 	if (lineRoot) cells = replaceThemed(cells, root.cells, LINE_PROPERTIES, report);
 	if (fillRoot) cells = replaceThemed(cells, root.cells, FILL_PROPERTIES, report);
+	if (colorRoot || integer(sheet.cells.get('QuickStyleEffectsMatrix')?.value) === 0)
+		cells = replaceThemed(cells, root.cells, SHADOW_PROPERTIES, report);
 	let sections = sheet.sections;
 	if (fillRoot) {
 		for (const [key, section] of sheet.sections) {

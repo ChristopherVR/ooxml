@@ -273,11 +273,13 @@ describe('saved horizontal fill gradients', () => {
 		expect(style.fillGradient).toBeUndefined();
 		expect(diagnostics.map((d) => d.code)).toContain('unsupported-saved-fill-gradient');
 	});
-	it.each([cell('FillPattern', 0), cell('FillGradientEnabled', 0)])(
-		'respects disabled fills/gradients: %s',
-		async (overrides) => {
-			const { style } = await parse(overrides);
-			expect(style.fillGradient).toBeUndefined();
-		},
-	);
+	it('respects a gradient that is off', async () => {
+		const { style } = await parse(cell('FillGradientEnabled', 0));
+		expect(style.fillGradient).toBeUndefined();
+	});
+	it('paints a gradient that is on over fill pattern 0, as Visio does', async () => {
+		const { style } = await parse(cell('FillPattern', 0));
+		expect(style.fillGradient?.stops).toHaveLength(2);
+		expect(style.fill).not.toBe('none');
+	});
 });

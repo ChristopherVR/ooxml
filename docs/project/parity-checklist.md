@@ -2239,6 +2239,16 @@ installed Visio 16 build is used to check that saved files open without repair.
       defines is read as an input (`edit-recalculate-inherited.ts`), but one the edit changes, or
       whose master formula names another sheet, still refuses the edit.
 
+- [ ] **P2** Visio fills and shadows that still differ from Visio 16
+      (`fills-shadows-native.md` has the recorded behaviour). The text of a shape with fill pattern 0
+      casts a shadow in Visio and none here. The shadow of a group leaves out the text, pictures and
+      arrowheads of its members. Oblique and scaled shadows are drawn as plain offset shadows. A
+      hatched fill with partly clear colors casts an even shadow of their mean strength (not
+      recorded). A theme gradient with an angle, direction or stop of its own falls back to its base
+      color. A line gradient that is on without stops of its own is drawn in the line color, where
+      Visio paints it white in a drawing without a theme, and nothing when only one stop is left. In
+      a PDF, a blurred member shadow inside a group's shadow has a hard edge.
+
 - [ ] **P1** Legacy `.vsd` is preview only (no groups, masters, styles, connections, layers or
       text formats; no conversion or editing). `.vdx` opens as a read-only preview
       (`src/core/visio/load/vdx.ts`): it is converted to a temporary package with its pages,
