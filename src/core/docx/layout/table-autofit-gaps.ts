@@ -1,70 +1,87 @@
 import type { LayoutTableRow } from './input';
-import { gridPrefixSums } from './grid-sums';
 import type { AutofitColumn } from './table-autofit-distribute';
+import type { PreferredSpan } from './table-autofit-spans';
 
-interface Gap {
+/** The place of a gap among the columns. */
+export interface GapColumns {
 	start: number;
 	span: number;
-	widthPx: number;
+	widthPx?: number | undefined;
+	fraction?: number | undefined;
+}
+
+const isWidth = (value: number | undefined): value is number =>
+	value !== undefined && value > 0 && Number.isFinite(value);
+
+/**
+ * The gaps that rows leave before and after their cells, the last one of each place: Word takes
+ * its width, not the widest (`table-autofit-gaps.test.ts`). `columnAt` maps a grid column.
+ */
+export function rowGaps(
+	rows: readonly LayoutTableRow[],
+	rowEnds: readonly number[],
+	count: number,
+	columnAt: (gridColumn: number) => number,
+): GapColumns[] {
+	const gaps = new Map<string, GapColumns>();
+	for (const [index, row] of rows.entries()) {
+		if (row.fixedGrid || (!row.gridBefore && !row.gridAfter)) continue;
+		for (const [from, columns, widthPx, fraction] of [
+			[0, row.gridBefore ?? 0, row.widthBeforePx, row.widthBeforeFraction],
+			[rowEnds[index]!, row.gridAfter ?? 0, row.widthAfterPx, row.widthAfterFraction],
+		] as const) {
+			const start = columnAt(from);
+			const span = columnAt(from + columns) - start;
+			// One width that is no number would turn every column into one.
+			if (!(span > 0) || start + span > count) continue;
+			if (isWidth(widthPx)) gaps.set(`${start}:${span}`, { start, span, widthPx });
+			else if (isWidth(fraction)) gaps.set(`${start}:${span}`, { start, span, fraction });
+		}
+	}
+	return [...gaps.values()];
 }
 
 /**
- * AutoFit gaps in Word 16 (table-autofit-gaps.test.ts). The last width for a given gap
- * competes with the widths of actual cells, but a gap cannot give an automatic column
- * a preferred width on its own. A gap spanning several preferred columns adds any
- * shortfall to the last one. Return spans still needing the merged cell calculation.
+ * What the gaps ask of the columns in Word 16 (`table-autofit-gaps.test.ts`). A gap never gives an
+ * automatic column a width: only where a cell prefers one does the gap compete with it, by its
+ * width or by its share of the table. A gap over several columns that prefer widths adds what
+ * they lack to the last one; as a share it says nothing. Returns the gaps to treat as merged cells,
+ * over columns that only merged cells cover.
  */
-export function applyRowGapWidths(
-	rows: LayoutTableRow[],
-	rowEnds: number[],
+export function applyRowGaps(
+	gaps: readonly GapColumns[],
 	columns: AutofitColumn[],
-	ownCell: boolean[],
-	hasMergedCells: boolean,
-	/** The text width that percentage gaps are a share of (17.4.86); unknown for a nested table. */
-	textWidthPx?: number,
-): Gap[] {
-	const gaps = new Map<string, Gap>();
-	const share = (fraction: number | undefined) =>
-		fraction === undefined || textWidthPx === undefined ? undefined : fraction * textWidthPx;
-	for (const [index, row] of rows.entries()) {
-		if (row.fixedGrid || (!row.gridBefore && !row.gridAfter)) continue;
-		for (const [start, span, widthPx] of [
-			[0, row.gridBefore ?? 0, row.widthBeforePx ?? share(row.widthBeforeFraction)],
-			[rowEnds[index]!, row.gridAfter ?? 0, row.widthAfterPx ?? share(row.widthAfterFraction)],
-		] as const) {
-			if (!span || start + span > columns.length) continue;
-			// One width that is no number would turn every column into one.
-			if (widthPx === undefined || !Number.isFinite(widthPx) || widthPx < 0) continue;
-			gaps.set(`${start}:${span}`, { start, span, widthPx });
-		}
-	}
-	if (!gaps.size) return [];
-	// Word drops a leading or trailing gap shared by every row. A zero preference
-	// keeps it out of the extra space in a wider table.
-	if (!hasMergedCells)
-		columns.forEach((column, index) => {
-			if (!ownCell[index]) column.preferredPx = 0;
-		});
-	// Measure every gap against the original cells, even when different gaps overlap.
-	const widths = gridPrefixSums(columns.map((column) => column.preferredPx ?? 0));
-	const fixed = gridPrefixSums(columns.map((column) => Number(column.preferredPx !== undefined)));
-	const occupied = gridPrefixSums(ownCell.map(Number));
-	const merged: Gap[] = [];
-	for (const gap of gaps.values()) {
-		const { start, span, widthPx } = gap;
+	/** Columns with a cell of their own. */
+	ownCell: readonly boolean[],
+): PreferredSpan[] {
+	if (!gaps.length) return [];
+	// Every gap is measured against the cells, even where gaps overlap.
+	const cells = columns.map((column) => ({ ...column }));
+	const merged: PreferredSpan[] = [];
+	for (const { start, span, widthPx, fraction } of gaps) {
 		const end = start + span;
 		const last = columns[end - 1]!;
-		if (occupied[end] === occupied[start]) {
-			if (!hasMergedCells) continue;
-			if (span === 1) last.preferredPx = widthPx;
-			else merged.push(gap);
+		const own = cells[end - 1]!;
+		if (!ownCell.slice(start, end).includes(true)) {
+			if (span === 1) {
+				if (fraction !== undefined) last.preferredFraction = fraction;
+				else last.preferredPx = widthPx!;
+			} else if (widthPx !== undefined) merged.push({ start, end, widthPx });
 			continue;
 		}
-		if (last.preferredFraction !== undefined || (span === 1 && fixed[end] === fixed[start]))
+		if (span === 1) {
+			if (own.preferredPx === undefined && own.preferredFraction === undefined) continue;
+			if (fraction !== undefined)
+				last.preferredFraction = Math.max(own.preferredFraction ?? 0, fraction);
+			else last.preferredPx = Math.max(own.preferredPx ?? own.maxPx, widthPx!);
 			continue;
-		if (fixed[end - 1]! - fixed[start]! !== span - 1) continue;
-		const remaining = widthPx - (widths[end - 1]! - widths[start]!);
-		if (remaining > (last.preferredPx ?? 0)) last.preferredPx = remaining;
+		}
+		if (widthPx === undefined || own.preferredFraction !== undefined) continue;
+		const before = cells.slice(start, end - 1);
+		if (!before.every((column) => column.preferredPx !== undefined && !column.preferredFraction))
+			continue;
+		const left = widthPx - before.reduce((sum, column) => sum + column.preferredPx!, 0);
+		if (left > (last.preferredPx ?? 0)) last.preferredPx = left;
 	}
 	return merged;
 }

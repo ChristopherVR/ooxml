@@ -24,7 +24,7 @@ function short(before: number, after: number, left: number, right: number, width
 		size ? `<w:w${name} w:w="${size}" w:type="dxa"/>` : '';
 	return `<w:tr><w:trPr>${property('Before', before)}${property('After', after)}${gap('Before', left)}${gap('After', right)}</w:trPr>${cell(width)}</w:tr>`;
 }
-/** A row that starts after one column, whose width is a share of the text width in 1/50 percent. */
+/** A row that starts after one column, whose width is a share of the table in 1/50 percent. */
 const afterShare = (fiftieths: number, width: number) =>
 	`<w:tr><w:trPr><w:gridBefore w:val="1"/><w:gridAfter w:val="1"/><w:wBefore w:w="${fiftieths}" w:type="pct"/></w:trPr>${cell(width)}</w:tr>`;
 const centered = (left: number, right: number) => short(1, 1, left, right, 3000);
@@ -72,10 +72,26 @@ describe('Word AutoFit row gaps', () => {
 		await checkGrid(preferred + short(0, 2, 0, 5000, 1500), [1500, 3000, 2000]);
 		await checkGrid(full(1500, undefined, 1500) + short(2, 0, 4500, 0, 1500), [1500, 3000, 1500]);
 	});
-	it('reads a percentage gap as a share of the text width (ECMA-376 17.4.86)', async () => {
-		// 20% of the 9360-twip text column is wider than the cell's 1500; 10% is not.
-		await checkGrid(preferred + afterShare(1000, 3000), [1872, 3000, 1500]);
-		await checkGrid(preferred + afterShare(500, 3000), [1500, 3000, 1500]);
+	it('makes a percentage gap the share of the table that its column takes (Word 16)', async () => {
+		// The row leaves a third column without a width of its own: it keeps the grid's 1000 twips.
+		// 20% must hold the cell's 1500 twips, so the table is 7500 wide; 10% fills the page.
+		await checkGrid(preferred + afterShare(1000, 3000), [1500, 4000, 2000]);
+		await checkGrid(preferred + afterShare(500, 3000), [936, 5616, 2808]);
+	});
+	it('keeps the grid width of a gap that has none, and ignores one of zero or auto', async () => {
+		const row = (gap: string) =>
+			`<w:tr><w:trPr><w:gridBefore w:val="1"/><w:gridAfter w:val="1"/>${gap}</w:trPr>${cell(500)}</w:tr>`;
+		const cells = full(500, 500, 500);
+		await checkGrid(cells + row(''), [1000, 500, 1000]);
+		await checkGrid(cells + row('<w:wBefore w:w="0" w:type="nil"/>'), [1000, 500, 1000]);
+		for (const [w, type] of [
+			[0, 'dxa'],
+			[0, 'auto'],
+			[700, 'auto'],
+		] as const) {
+			const gap = (name: string) => `<w:${name} w:w="${w}" w:type="${type}"/>`;
+			await checkGrid(cells + row(gap('wBefore') + gap('wAfter')), [500, 500, 500]);
+		}
 	});
 	it('ignores a share that is no width, however the model came by it', async () => {
 		await checkGrid(preferred + afterShare(1e300, 3000), [1500, 3000, 1500]);

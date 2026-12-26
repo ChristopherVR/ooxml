@@ -90,10 +90,11 @@ existing edges. Freeform Draw Table and the Eraser are unavailable. Formula resu
 are cached on insertion. See `table-tabs.spec.ts`,
 `table-cell-alignment.spec.ts`, and the core table edit tests.
 
-Print Layout and PDF use Word's AutoFit rules for explicit twip widths on leading and
-trailing gaps in ordinary rows. A left-aligned automatic table in compatibility mode 15
-can use the extra room from a negative indent. Percentage and implicit gap widths
-and conflicting merged-cell widths still need work. Cell spacing (`w:tblCellSpacing`) is sized
+Print Layout and PDF use Word's AutoFit rules for leading and trailing gaps (twips,
+percentages and gaps without a width), for merged cells whose preferred width differs from
+that of their columns, and for percentage columns beside others. A left-aligned automatic
+table in compatibility mode 15 can use the extra room from a negative indent. Automatic and
+percentage columns of a table nested in a fixed table still need work. Cell spacing (`w:tblCellSpacing`) is sized
 and drawn as Word saves and exports it, and Table Properties sets it.
 
 Toolbar/context-menu clipboard commands retain

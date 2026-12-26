@@ -198,7 +198,7 @@ export function stackCellBlocks(
 	if (!starts)
 		blocks.forEach((source, index) => {
 			if (source.kind !== 'table') return;
-			const block = resolveTableAutofit(source, width, measurer, note);
+			const block = resolveTableAutofit(source, width, measurer);
 			const profile = nestedFrameProfile(block, block.widthPx ?? width);
 			const painted =
 				(block.widthPx ?? width) + (profile ? (profile.leftPx + profile.rightPx) / 2 : 0);
@@ -206,7 +206,7 @@ export function stackCellBlocks(
 			if (placement) beside.set(index, placement);
 		});
 	const placeBeside = (index: number, frameTop: number) => {
-		const block = resolveTableAutofit(blocks[index] as LayoutTable, width, measurer, note);
+		const block = resolveTableAutofit(blocks[index] as LayoutTable, width, measurer);
 		const frame = layOutFrame(block, beside.get(index)!.xPx, frameTop);
 		taken.push(
 			nestedFloatExclusion(
@@ -237,7 +237,7 @@ export function stackCellBlocks(
 			continue;
 		}
 		// A nested AutoFit table sizes its columns for the cell's content width.
-		const block = resolveTableAutofit(source, width, measurer, note);
+		const block = resolveTableAutofit(source, width, measurer);
 		const tableWidth = block.widthPx ?? width;
 		const profile = nestedFrameProfile(block, tableWidth);
 		const reserveBorders = profile !== undefined;

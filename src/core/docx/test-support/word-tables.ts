@@ -22,6 +22,8 @@ export interface WordTableCase {
 	styles?: string;
 	body: string;
 	grid: number[];
+	/** The grid of a table in the first cell. */
+	nestedGrid?: number[];
 	pages?: WordPage[];
 }
 

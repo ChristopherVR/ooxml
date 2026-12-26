@@ -25,7 +25,7 @@ export const TWIP_PX = 1 / 15;
 /** Content width of a cell holding only an empty paragraph (measured: 6 twips). */
 const EMPTY_CONTENT_PX = 6 * TWIP_PX;
 /** Word stops a cell's maximum, margins included, at 22 inches (31680 twips; modes 14 and 15). */
-const MAX_CONTENT_PX = 31680 * TWIP_PX;
+export const MAX_CONTENT_PX = 31680 * TWIP_PX;
 
 const ceilTwips = (px: number) => Math.ceil(px / TWIP_PX - 1e-6) * TWIP_PX;
 

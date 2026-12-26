@@ -575,10 +575,13 @@ export interface LayoutTableRow {
 	/** `w:gridBefore` / `w:gridAfter`: grid columns left empty before the first and after the last cell. */
 	gridBefore?: number;
 	gridAfter?: number;
-	/** `w:wBefore` / `w:wAfter`: preferred widths of those empty columns, for AutoFit. */
+	/**
+	 * `w:wBefore` / `w:wAfter`: preferred widths of those empty columns, for AutoFit. A gap without
+	 * one has the width of its `w:tblGrid` columns here.
+	 */
 	widthBeforePx?: number;
 	widthAfterPx?: number;
-	/** The same as fractions of the page's text width, when the document gives percentages. */
+	/** The same as shares of the table (Word 16; ECMA-376 17.4.86 has the text width). */
 	widthBeforeFraction?: number;
 	widthAfterFraction?: number;
 }

@@ -229,6 +229,9 @@ export function border(
 const lengthPx = (value: Twips | undefined): number | undefined =>
 	value !== undefined && value > 0 && Number.isFinite(value) ? twipsToPx(value) : undefined;
 
+const hasGapWidth = (width: Twips | undefined, share: number | undefined): boolean =>
+	width !== undefined || share !== undefined;
+
 /** Row height, keep-together and repeat-as-header flags for pagination. */
 function rowLayout(
 	props: NonNullable<Table['rowProperties']>[number] | undefined,
@@ -450,6 +453,13 @@ export function adaptTable(
 		const overrides = rowOverrides[rowIndex];
 		const props = table.rowProperties?.[rowIndex];
 		const layout = rowLayout(props);
+		// A gap without a width of its own keeps that of its grid columns (Word 16).
+		if (props?.gridBefore && !hasGapWidth(props.widthBeforeTwips, props.widthBeforePercent))
+			layout.widthBeforePx = gridWidth(0, props.gridBefore) ?? 0;
+		if (props?.gridAfter && !hasGapWidth(props.widthAfterTwips, props.widthAfterPercent)) {
+			const end = (gridIndexes[rowIndex]!.at(-1) ?? 0) + (row.at(-1)?.gridSpan ?? 1);
+			layout.widthAfterPx = gridWidth(end, props.gridAfter) ?? 0;
+		}
 		// A conditional style supplies the default; an explicit row setting wins.
 		if (props?.header === undefined && row.length && tableStyleFor(rowIndex, 0, look).header)
 			layout.isHeader = true;

@@ -308,8 +308,11 @@ function parseRowProperties(row: XmlElement): TableRowProperties {
 		['wAfter', 'widthAfterTwips', 'widthAfterPercent'],
 	] as const) {
 		const element = first(trPr, name);
-		const width = (getW(element, 'type') ?? 'dxa') === 'dxa' ? dxa(getW(element, 'w')) : undefined;
-		if (width !== undefined && width > 0) result[key] = width;
+		const type = getW(element, 'type') ?? 'dxa';
+		// `auto` is a gap of no width to Word, while one without a width keeps its grid columns.
+		const written = type === 'dxa' ? getW(element, 'w') : type === 'auto' ? '0' : undefined;
+		const width = dxa(written);
+		if (width !== undefined && width >= 0) result[key] = width;
 		const percent = percentWidth(element);
 		if (percent !== undefined) result[percentKey] = percent;
 	}

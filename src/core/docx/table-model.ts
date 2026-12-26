@@ -84,10 +84,13 @@ export interface TableRowProperties {
 	gridBefore?: number;
 	/** `w:gridAfter`: grid columns left empty after the row's last cell. */
 	gridAfter?: number;
-	/** `w:wBefore` and `w:wAfter` in twips (`type="dxa"`): the widths of those empty columns. */
+	/**
+	 * `w:wBefore` and `w:wAfter` in twips (`type="dxa"`): the widths of those empty columns. 0 is
+	 * also `type="auto"`; without a width Word keeps that of the grid columns.
+	 */
 	widthBeforeTwips?: Twips;
 	widthAfterTwips?: Twips;
-	/** The same as fractions of the page's text width (`type="pct"`), when they are not in twips. */
+	/** The same as shares of the table (`type="pct"`), when they are not in twips. */
 	widthBeforePercent?: number;
 	widthAfterPercent?: number;
 	heightTwips?: Twips;

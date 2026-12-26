@@ -153,6 +153,7 @@ def main():
     word = own_word()
     try:
         recorded['wordBuild'] = word.Build
+        line_colours = recorded.get('lineColours', [])
         with tempfile.TemporaryDirectory() as folder:
             for name, case in recorded['cases'].items():
                 if not wanted.search(name):
@@ -167,9 +168,12 @@ def main():
                     document.SaveAs2(str(saved), 12, AddToRecentFiles=False)
                 finally:
                     document.Close(0)
-                case['grid'] = saved_grids(saved)[0]
+                grids = saved_grids(saved)
+                case['grid'] = grids[0]
+                if len(grids) > 1 and not case.get('draw'):
+                    case['nestedGrid'] = grids[1]
                 if case.get('draw'):
-                    case['pages'] = drawn_pages(source.with_suffix('.pdf'), recorded['lineColours'])
+                    case['pages'] = drawn_pages(source.with_suffix('.pdf'), line_colours)
                 print(name, case['grid'])
     finally:
         word.Quit(0)

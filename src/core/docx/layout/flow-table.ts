@@ -38,7 +38,7 @@ export function tableKeepStartHeight(
 	measurer: TextMeasurer,
 	note: (message: string) => void,
 ): number {
-	const table = resolveTableAutofit(source, columnWidth, measurer, note);
+	const table = resolveTableAutofit(source, columnWidth, measurer);
 	const [firstRow] = table.rows;
 	if (!firstRow) return 0;
 	const width = table.widthPx ?? columnWidth;
@@ -119,7 +119,7 @@ export function placeTable(
 	if (firstBlock?.kind === 'paragraph' && firstBlock.pageBreakBefore && cursor.hasPageContent)
 		cursor.newPage();
 	// AutoFit columns are sized for the text column the table starts in.
-	const table = resolveTableAutofit(source, cursor.columnWidthPx, measurer, note);
+	const table = resolveTableAutofit(source, cursor.columnWidthPx, measurer);
 	const framedGroups = paragraphFramedTableGroups(table);
 	if (framedGroups) {
 		for (const [index, group] of framedGroups.entries())

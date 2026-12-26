@@ -1,4 +1,5 @@
 // Shares a table width between AutoFit columns (see table-autofit.ts for the measured rules).
+import { percentColumns, percentNeed, percentWidths } from './table-autofit-percent';
 
 export interface AutofitColumn {
 	/** Content minimum and maximum, cell margins included (CSS pixels, whole twips). */
@@ -12,21 +13,13 @@ export interface AutofitColumn {
 	marginPx?: number;
 }
 
-/** A percentage-width cell that covers one or more adjacent grid columns. */
-export interface AutofitPercentSegment {
-	span: number;
-	fraction: number;
-}
-
 export interface AutofitTarget {
-	/** Repeated cell geometry whose authored percentage spans can be kept intact. */
-	percentSegments?: AutofitPercentSegment[];
 	/** Room in the text column. */
 	availablePx: number;
 	/** The table's preferred width (`w:tblW` dxa or pct), when it has one. */
 	targetPx?: number;
 	/**
-	 * Room for an automatic-width table whose columns all have percentage widths, when it differs
+	 * Room for an automatic-width table with percentage columns, when it differs
 	 * from `availablePx`: under the legacy cell margins, both outer cell margins of the text column.
 	 */
 	percentRoomPx?: number;
@@ -81,22 +74,6 @@ export function capToTotal(widths: number[], total: number): number[] {
 }
 
 /**
- * The width of an automatic-width table whose every column has a percentage width: the narrowest
- * table in which each column's share holds its content at its maximum, within the text column.
- * Word then lays the table out at that width, as if it were the table's preferred width, so
- * shares that add up to less than the whole grow in proportion.
- */
-function percentTableWidth(
-	contentMax: number[],
-	fractions: number[],
-	available: number,
-): number | undefined {
-	if (!fractions.every((fraction) => fraction > 0)) return undefined;
-	const need = Math.max(...contentMax.map((width, index) => width / fractions[index]!));
-	return Math.min(available, need);
-}
-
-/**
  * Columns whose longest words do not fit the room: Word keeps each column's cell margins and
  * shares the rest in proportion to those words (measured, `table-word-layout` q17-q19).
  */
@@ -111,86 +88,23 @@ function breakWords(min: number[], margins: number[], room: number): number[] {
 	);
 }
 
-/**
- * Where every row uses the same cell boundaries, a spanning cell can keep its whole percentage
- * share. Word uses the final cell for the remainder when all cells still fit their content.
- */
-function percentSegmentWidths(
-	segments: AutofitPercentSegment[],
-	min: number[],
-	contentMax: number[],
-	tableWidth: number,
-): number[] | undefined {
-	const result: number[] = [];
-	let start = 0;
-	let remaining = tableWidth;
-	for (const [index, { span, fraction }] of segments.entries()) {
-		const end = start + span;
-		const width = index === segments.length - 1 ? remaining : Math.round(tableWidth * fraction);
-		const ownMin = min.slice(start, end);
-		const minTotal = ownMin.reduce((sum, value) => sum + value, 0);
-		if (width < minTotal) return undefined;
-		const weights = contentMax.slice(start, end).map((value, i) => value - ownMin[i]!);
-		const weightTotal = weights.reduce((sum, value) => sum + value, 0);
-		for (const part of roundToTotal(
-			ownMin.map((value, i) => {
-				const share = weightTotal > 0 ? weights[i]! / weightTotal : 1 / span;
-				return value + (width - minTotal) * share;
-			}),
-		))
-			result.push(part);
-		remaining -= width;
-		start = end;
-	}
-	return result;
-}
-
 /** Column widths in whole twips. */
 export function distributeColumns(columns: AutofitColumn[], target: AutofitTarget): number[] {
 	if (!columns.length) return [];
 	const available = toTwips(target.availablePx);
 	const min = columns.map((column) => toTwips(column.minPx));
 	const contentMax = columns.map((column, index) => Math.max(min[index]!, toTwips(column.maxPx)));
-	// A percentage column takes its share of the table width; an automatic-width table is as wide
-	// as the other columns at their maximum need, within the text column.
-	const fractions = columns.map((column) =>
-		column.preferredPx === undefined ? (column.preferredFraction ?? 0) : 0,
-	);
+	const percent = percentColumns(columns, toTwips);
 	const tableWidth =
 		target.targetPx !== undefined
 			? toTwips(target.targetPx)
-			: percentTableWidth(
-					contentMax,
-					fractions,
+			: percent &&
+				Math.min(
 					target.percentRoomPx === undefined ? available : toTwips(target.percentRoomPx),
+					Math.round(percentNeed(percent)),
 				);
-	if (target.targetPx !== undefined && tableWidth !== undefined && target.percentSegments) {
-		const widths = percentSegmentWidths(target.percentSegments, min, contentMax, tableWidth);
-		if (widths) return widths;
-	}
-	const fractionSum = Math.min(
-		0.99,
-		fractions.reduce((sum, value) => sum + value, 0),
-	);
-	const percentBase =
-		tableWidth ??
-		Math.min(
-			available,
-			columns.reduce(
-				(sum, column, index) =>
-					fractions[index]
-						? sum
-						: sum + Math.max(contentMax[index]!, toTwips(column.preferredPx ?? 0)),
-				0,
-			) /
-				(1 - fractionSum),
-		);
-	const preferred = columns.map((column, index) =>
-		column.preferredPx !== undefined
-			? toTwips(column.preferredPx)
-			: fractions[index]
-				? fractions[index]! * percentBase
-				: undefined,
+	const preferred = columns.map(({ preferredPx }) =>
+		preferredPx !== undefined ? toTwips(preferredPx) : undefined,
 	);
 	const fixed = preferred.map((value) => value !== undefined);
 	const max = contentMax.map((value, index) =>
@@ -210,6 +124,7 @@ export function distributeColumns(columns: AutofitColumn[], target: AutofitTarge
 			);
 		return roundToTotal(min);
 	}
+	if (percent) return roundToTotal(percentWidths(percent, limit));
 	if (sum(max) <= limit) {
 		if (tableWidth === undefined) return roundToTotal(max);
 		// A table wider than its content grows the automatic columns in proportion to their
