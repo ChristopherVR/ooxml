@@ -9,6 +9,7 @@ import {
 	inputByLabel,
 	tick,
 } from '../commands/test-support';
+import { allCommands } from '../commands/index';
 import { registerSimpleDialogs } from './simple';
 import { registerToolDialogs } from './register-tools';
 
@@ -80,4 +81,19 @@ it('does not ask without criteria', async () => {
 	expect(await shiftUp(ctx)).toBe('up');
 	expect(ctx.root.querySelector('[data-dialog="confirm"]')).toBeNull();
 	expect(far(ctx)[1]).toBe('far 2');
+});
+
+it('keeps the hidden rows when Entire row or Delete Sheet Rows deletes the rows around them', async () => {
+	const left = ['far 1', 'far 3', 'far 5', 'far 6', undefined, undefined];
+	const ctx = setup('C2:C4');
+	ctx.commands.registerAll(allCommands());
+	const run = ctx.dialogs.open('delete-cells');
+	inputByLabel(dialogEl(ctx, 'delete-cells'), 'Entire row').click();
+	clickButton(dialogEl(ctx, 'delete-cells'), 'OK');
+	expect(await run).toBe('row');
+	expect(far(ctx)).toEqual(left);
+	ctx.session()!.undo();
+	expect(far(ctx)[1]).toBe('far 2');
+	await ctx.commands.run('cells.delete-rows');
+	expect(far(ctx)).toEqual(left);
 });

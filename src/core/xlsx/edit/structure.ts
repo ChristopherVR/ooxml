@@ -69,6 +69,13 @@ function inheritFormats(sheet: Worksheet, axis: Axis, at: number, count: number)
 	}
 }
 
+/** Deletes rows inside an edit that is already open; a table whose body goes keeps a blank row. */
+export function deleteRowSpan(ctx: EditContext, sheet: Worksheet, shift: AxisShift): void {
+	const empty = emptiedTableBodies(sheet, shift);
+	applyAxisShift(ctx, sheet, shift, empty.size ? new Set(empty.keys()) : undefined);
+	if (empty.size) restoreTableBodies(ctx.workbook, sheet, empty);
+}
+
 /** Performs one undoable axis edit after its boundary preflight succeeds. */
 function shiftAxis(
 	ctx: EditContext,

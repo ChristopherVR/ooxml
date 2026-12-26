@@ -259,7 +259,8 @@ export interface EditSession {
 	insertCellsShift(sheet: number, range: CellRange, direction: 'down' | 'right'): void;
 	/**
 	 * While a filter of the sheet or of a table is active, Shift Up deletes the visible rows of the
-	 * range whole, as Excel does after asking: `shiftUpDeletesRows` tells a host how many.
+	 * range whole, as Excel does after asking: `shiftUpDeletesRows` tells a host how many. For whole
+	 * rows it leaves those the filter hides, where `deleteRows` takes every row it is given.
 	 */
 	deleteCellsShift(sheet: number, range: CellRange, direction: 'up' | 'left'): void;
 	setColumnWidth(

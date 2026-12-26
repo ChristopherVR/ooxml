@@ -14,7 +14,8 @@ import {
 	isFilteredTable,
 	refusesFilterShift,
 } from './shift-band';
-import { applyAxisShift, deleteColumns, deleteRows, insertColumns, insertRows } from './structure';
+import { deleteColumns, deleteRows, deleteRowSpan, insertColumns, insertRows } from './structure';
+import { emptiedTableBodies } from './table-body-delete';
 import { sweepingSlicers } from '../slicer/kept';
 import { clearHyperlinks } from './clipboard-links';
 import { clearRow } from './table-rows';
@@ -52,9 +53,8 @@ const MAX_FILTER_DELETE_SPANS = 128;
  * With active criteria in the filter of the worksheet or of a table Excel turns every Shift Up of the
  * sheet into a delete of whole rows, wherever the selection is and whatever else the rows hold: the
  * visible rows of the selection, or all of them when none is visible (`excel-filter-shift-up.json`,
- * `excel-filter-shift-up-objects.json`). It refuses a selection that reaches a filtered table, and
- * one that takes rows above the header from over only some of the filter's columns. Undefined when
- * no criteria are active.
+ * `excel-filter-shift-up-objects.json`). It refuses cells that reach a filtered table, and cells
+ * above the header over only some of the filter's columns. Undefined when no criteria are active.
  */
 function filteredUpDeleteSpans(
 	sheet: Worksheet,
@@ -67,7 +67,8 @@ function filteredUpDeleteSpans(
 	if (!tables.length && !filter?.columns?.some(hasFilterCriteria)) return undefined;
 	const { shift, band } = bandOf(range, direction);
 	const zone = bandZone(shift, band);
-	if (tables.some((table) => rangesIntersect(table.range, zone))) return 'refused';
+	if (!isWholeRows(range) && tables.some((table) => rangesIntersect(table.range, zone)))
+		return 'refused';
 	const { row: first } = range.start;
 	const { row: last } = range.end;
 	const hidden: number[] = [];
@@ -143,10 +144,12 @@ function deleteFilteredRows(
 ): void {
 	const first = spans[0];
 	if (!first) return;
-	// Every span before the first change: a PivotTable or an array formula in one refuses them all.
+	// Every span before the first change: a PivotTable, an array formula or the header of a table in
+	// one refuses them all.
 	for (const { at, count } of spans) {
 		const shift: AxisShift = { axis: 'row', at, count: -count };
 		assertInsertFits(sheet, shift);
+		emptiedTableBodies(sheet, shift);
 		ctx.arrays?.requireShift(s, shift);
 	}
 	if (spans.length === 1) return deleteRows(ctx, s, first.at, first.count);
@@ -167,7 +170,7 @@ function deleteFilteredRows(
 			sweepingSlicers(ctx.workbook, () => {
 				for (let i = spans.length - 1; i >= 0; i--) {
 					const { at, count } = spans[i]!;
-					applyAxisShift(ctx, sheet, { axis: 'row', at, count: -count });
+					deleteRowSpan(ctx, sheet, { axis: 'row', at, count: -count });
 				}
 			}),
 		{ sheet: s, structural: true },
@@ -350,11 +353,11 @@ export function deleteCellsShift(
 ): void {
 	const r = normalizeRange(range);
 	if (direction === 'up') {
-		if (isWholeRows(r)) return deleteRows(ctx, s, r.start.row, r.end.row - r.start.row + 1);
 		const sheet = sheetAt(ctx.workbook, s);
 		const filtered = filteredUpDeleteSpans(sheet, r, direction);
 		if (filtered === 'refused') throw new Error(FILTERED_RANGE_ERROR);
 		if (filtered) return deleteFilteredRows(ctx, s, sheet, filtered);
+		if (isWholeRows(r)) return deleteRows(ctx, s, r.start.row, r.end.row - r.start.row + 1);
 	}
 	if (direction === 'left') {
 		if (isWholeColumns(r)) return deleteColumns(ctx, s, r.start.col, r.end.col - r.start.col + 1);

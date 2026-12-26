@@ -1,5 +1,5 @@
 // Insert and Delete (Ctrl++ / Ctrl+-): shift cells, or insert / delete entire rows or columns.
-import { bandShiftAllowed, bandShiftUnmerges, shiftUpDeletesRows } from 'ooxml-core/xlsx';
+import { bandShiftAllowed, bandShiftUnmerges, MAX_COL, shiftUpDeletesRows } from 'ooxml-core/xlsx';
 import { target } from 'ooxml-core/xlsx/ui';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { radios } from './fields';
@@ -61,7 +61,14 @@ export function openCellShift(
 			const cols = r.end.col - r.start.col + 1;
 			if (value === 'row') {
 				if (mode === 'insert') session.insertRows(sheet, r.start.row, rows);
-				else session.deleteRows(sheet, r.start.row, rows);
+				else {
+					// Not `deleteRows`: while a filter is on, the rows it hides stay.
+					const whole = {
+						start: { row: r.start.row, col: 0 },
+						end: { row: r.end.row, col: MAX_COL },
+					};
+					session.deleteCellsShift(sheet, whole, 'up');
+				}
 			} else if (value === 'column') {
 				if (mode === 'insert') session.insertColumns(sheet, r.start.col, cols);
 				else session.deleteColumns(sheet, r.start.col, cols);

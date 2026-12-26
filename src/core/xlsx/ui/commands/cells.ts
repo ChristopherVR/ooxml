@@ -1,6 +1,6 @@
 // Home > Cells: insert and delete (cells, rows, columns, sheets) and the Format menu (row height,
 // column width, autofit, hide and unhide, sheet organisation, protection, Format Cells).
-import { nextSheetName, type Color } from '../../index';
+import { MAX_COL, nextSheetName, type Color } from '../../index';
 import type { Command } from '../commands';
 import { sheetBaseName } from '../localization';
 import type { EditorContext } from '../context';
@@ -103,8 +103,15 @@ export function cellCommands(): Command[] {
 			icon: icon('deleteCells'),
 			lock: 'deleteRows',
 			run: (ctx) => {
-				const r = rowsCount(ctx);
-				if (r) r.t.session.deleteRows(r.t.sheet, r.at, r.count);
+				const t = target(ctx);
+				if (!t) return;
+				const { start, end } = t.range;
+				// Not `deleteRows`: while a filter is on, the rows it hides stay.
+				t.session.deleteCellsShift(
+					t.sheet,
+					{ start: { row: start.row, col: 0 }, end: { row: end.row, col: MAX_COL } },
+					'up',
+				);
 			},
 		}),
 		editing({

@@ -8,4 +8,4 @@ Filters over a column that mixes numbers, text and logical values now show the r
 
 Freeze Panes freezes half of the window when the active cell is its first cell or scrolled out of it, and a frozen pane keeps its place when rows above it come or go. Theme tints have exactly Excel's colours, and Stop If True on a colour scale, data bar or icon set holds back the rules below it.
 
-Delete > Shift Cells Up on a filtered sheet now removes the same rows as in Excel wherever the selection is: whole rows, and only the visible ones, also when the selection runs past the filter's last row or the rows hold a table. It asks first and says how many rows go, since cells beside the selection go with them.
+Delete > Shift Cells Up on a filtered sheet now removes the same rows as in Excel wherever the selection is: whole rows, and only the visible ones, also when the selection runs past the filter's last row or the rows hold a table. It asks first and says how many rows go, since cells beside the selection go with them. Deleting whole rows of a filtered list now leaves the rows the filter hides, as in Excel.

@@ -33,8 +33,11 @@ const { cases } = JSON.parse(
 	),
 ) as { cases: Case[] };
 const range = (address: string) => parseRange(address)!;
-/** What differs from Excel: a refusal where it deletes, and a merge that is kept whole. */
-const APART = ['array-whole', 'table-filter-across', 'merge-selected'];
+/**
+ * What differs from Excel: a refusal where it deletes a whole array formula or makes a data row the
+ * header of a table, and a merge that is kept whole.
+ */
+const APART = ['array-whole', 'table-whole', 'table-filter-across', 'merge-selected'];
 
 function setup({ name, at, was }: Case) {
 	const workbook = createWorkbook({ sheets: ['Data', 'Source'] });
@@ -124,6 +127,39 @@ describe('Shift Up with active criteria and something else in the rows', () => {
 		expect(() => session.deleteCellsShift(0, range('C3:C5'), 'up')).toThrow(/array/);
 		expect(column(sheet, 26)).toEqual(before);
 		expect(session.canUndo()).toBe(false);
+	});
+
+	// Recorded from the same Excel with `Rows(...).Delete`: the first row of the sheet each row holds.
+	it.each([
+		['3:7', [1, 2, 4, 6, 8, 9], [3, 4]],
+		['4:6', [1, 2, 3, 4, 6, 7], [4, 5]],
+		['4:4', [1, 2, 3, 5, 6, 7], [5]],
+		['3:12', [1, 2, 4, 6, 13, 14], [3, 4]],
+		['2:5', [1, 4, 6, 7, 8, 9], []],
+	] as const)('keeps the hidden rows when whole rows %s go', (rows, left, hidden) => {
+		for (const name of ['sheet', 'table-filter']) {
+			const { sheet, session } = setup({ ...cases[0]!, name, at: '', was: [4, 6] });
+			const before = column(sheet, 26);
+			const run = () => session.deleteCellsShift(0, range(rows), 'up');
+			// A table keeps its header while rows of it stay.
+			if (name === 'table-filter' && rows === '2:5') {
+				expect(run).toThrow(/headers/);
+				expect(column(sheet, 26)).toEqual(before);
+				continue;
+			}
+			run();
+			expect(column(sheet, 26).slice(0, 6)).toEqual(left);
+			expect(hiddenRows(sheet)).toEqual(hidden);
+			session.undo();
+			expect(column(sheet, 26)).toEqual(before);
+		}
+	});
+
+	it('takes every row it is given without criteria, hidden or not', () => {
+		const { sheet, session } = setup({ ...cases[0]!, name: 'sheet', at: '', was: [4, 6] });
+		delete sheet.autoFilter!.columns;
+		session.deleteCellsShift(0, range('3:7'), 'up');
+		expect(column(sheet, 26).slice(0, 4)).toEqual([1, 2, 8, 9]);
 	});
 
 	it('counts no whole rows without criteria, or for whole rows', () => {
