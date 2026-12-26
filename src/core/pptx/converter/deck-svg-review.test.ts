@@ -20,6 +20,11 @@ const shape = (more: object) => ({ ...box, type: 'shape', shapeType: 'rect', ...
 
 it.each([
 	[
+		'a line inside the edge',
+		shape({ shapeStyle: { strokeColor: '#FF0000', strokeWidth: 8, lineAlignment: 'in' } }),
+		'Lines inside the edge of a shape are drawn on it.',
+	],
+	[
 		'3-D SmartArt',
 		{
 			...box,

@@ -23,6 +23,9 @@ function shapeEffects(style: ShapeStyle): (string | false | undefined)[] {
 		(style.scene3d ?? style.shape3d) && '3-D formatting is drawn flat.',
 		(style.dagDuotone ?? style.dagFillOverlayColor ?? style.shapeFillOverlayColor) &&
 			'Effect overlays are not drawn.',
+		style.lineAlignment === 'in' &&
+			drawn(style.strokeWidth) &&
+			'Lines inside the edge of a shape are drawn on it.',
 	];
 }
 
