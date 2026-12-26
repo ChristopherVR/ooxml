@@ -177,8 +177,11 @@ export interface Alignment {
 	indent?: number;
 	/** 0-90 counter-clockwise, 91-180 clockwise (90 + n), 255 vertical stacked text. */
 	textRotation?: number;
+	/** `READING_ORDER`; 0 or nothing follows the text (Context). */
 	readingOrder?: number;
 }
+
+export const READING_ORDER = { leftToRight: 1, rightToLeft: 2 } as const;
 
 export interface Protection {
 	locked?: boolean;

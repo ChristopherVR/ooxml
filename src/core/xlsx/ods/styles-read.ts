@@ -15,6 +15,7 @@ import type {
 	Font,
 	Workbook,
 } from '../model';
+import { READING_ORDER } from '../model';
 import { NS, attr, is, kids, lengthToPoints } from './odf';
 import { readNumberStyles } from './number-styles-read';
 
@@ -149,6 +150,9 @@ function applyAlignment(props: Props): Alignment | undefined {
 	if (props.get('cell:shrink-to-fit') === 'true') out.shrinkToFit = true;
 	const margin = lengthToPoints(props.get('para:margin-left'));
 	if (margin && margin > 0) out.indent = Math.max(1, Math.round(margin / 10));
+	const mode = props.get('para:writing-mode') ?? props.get('cell:writing-mode');
+	if (mode === 'rl-tb' || mode === 'rl') out.readingOrder = READING_ORDER.rightToLeft;
+	else if (mode === 'lr-tb' || mode === 'lr') out.readingOrder = READING_ORDER.leftToRight;
 	const angle = Number.parseFloat(props.get('cell:rotation-angle') ?? '');
 	if (Number.isFinite(angle) && angle !== 0) {
 		const deg = ((Math.round(angle) % 360) + 360) % 360;

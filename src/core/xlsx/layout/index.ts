@@ -58,7 +58,7 @@ export {
 	rangePlaneBox,
 	screenKey,
 } from './right-to-left';
-export { LEFT_TO_RIGHT, RIGHT_TO_LEFT, alignsRight, readsRightToLeft } from './reading-order';
+export { alignsRight, readsRightToLeft } from './reading-order';
 export { applyTint, hls240ToRgb, parseHex, rgbToHls240, toHexColor, type Hls } from './tint';
 export { INDEXED_COLORS, THEME_SLOTS, mixColors, resolveColor, themeColor } from './colors';
 export type {

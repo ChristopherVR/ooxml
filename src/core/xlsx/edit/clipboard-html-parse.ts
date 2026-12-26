@@ -7,6 +7,7 @@ import type {
 	Hyperlink,
 	VerticalAlignment,
 } from '../model';
+import { READING_ORDER } from '../model';
 import { type StylePatch, patchStyle } from '../styles';
 import { parseCellInput } from './deps';
 import type { ClipboardCell, ClipboardCells } from './types';
@@ -83,7 +84,19 @@ function stylePatchFromCss(css: Map<string, string>, inner: string): StylePatch 
 	const vName = css.get('vertical-align') ?? '';
 	const h = Object.hasOwn(H_ALIGN, hName) ? H_ALIGN[hName] : undefined;
 	const v = Object.hasOwn(V_ALIGN, vName) ? V_ALIGN[vName] : undefined;
-	if (h || v) patch.alignment = { ...(h ? { horizontal: h } : {}), ...(v ? { vertical: v } : {}) };
+	const direction = css.get('direction');
+	const order =
+		direction === 'rtl'
+			? READING_ORDER.rightToLeft
+			: direction === 'ltr'
+				? READING_ORDER.leftToRight
+				: undefined;
+	if (h || v || order)
+		patch.alignment = {
+			...(h && { horizontal: h }),
+			...(v && { vertical: v }),
+			...(order && { readingOrder: order }),
+		};
 	const numFmt = css.get('mso-number-format');
 	if (numFmt) patch.numFmt = decodeNumberFormat(numFmt);
 	return patch;

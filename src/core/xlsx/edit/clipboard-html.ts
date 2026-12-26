@@ -1,5 +1,6 @@
 import type { CellRange } from '../address';
 import type { CellStyle, Color, Hyperlink, ThemePalette } from '../model';
+import { READING_ORDER } from '../model';
 import { htmlHref } from './clipboard-links';
 import type { ClipboardCells } from './types';
 
@@ -59,6 +60,9 @@ function cssFor(style: CellStyle | undefined, theme: ThemePalette): string {
 	const v = style.alignment?.vertical;
 	if (v) css.push(`vertical-align:${v === 'center' ? 'middle' : v}`);
 	if (style.alignment?.wrapText) css.push('white-space:normal');
+	const order = style.alignment?.readingOrder;
+	if (order === READING_ORDER.leftToRight || order === READING_ORDER.rightToLeft)
+		css.push(`direction:${order === READING_ORDER.rightToLeft ? 'rtl' : 'ltr'}`);
 	if (style.numFmt !== 'General')
 		css.push(`mso-number-format:"${style.numFmt.replace(/\\/g, '\\\\').replace(/"/g, '\\0022')}"`);
 	return css.join(';');

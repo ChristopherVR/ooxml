@@ -136,6 +136,29 @@ describe('Format Cells: Alignment and Protection tabs', () => {
 		expect(styleOf(ctx).alignment).toBeUndefined();
 	});
 
+	it('sets the text direction, with undo, and goes back to Context', async () => {
+		const ctx = setup();
+		ctx.select('A1');
+		const choose = async (name: string) => {
+			const result = ctx.dialogs.open('format-cells', { tab: 'alignment' });
+			const dialog = await waitForDialog(ctx, 'format-cells');
+			const list = inputByLabel<HTMLSelectElement>(dialog, 'Text direction:');
+			const before = list.selectedOptions[0]!.textContent;
+			setValue(list, [...list.options].find((option) => option.textContent === name)!.value);
+			clickButton(dialog, 'OK');
+			await result;
+			return before;
+		};
+		expect(await choose('Right-to-Left')).toBe('Context');
+		expect(styleOf(ctx).alignment).toEqual({ readingOrder: 2 });
+		expect(await choose('Left-to-Right')).toBe('Right-to-Left');
+		expect(styleOf(ctx).alignment).toEqual({ readingOrder: 1 });
+		expect(await choose('Context')).toBe('Left-to-Right');
+		expect(styleOf(ctx).alignment).toBeUndefined();
+		ctx.session()!.undo();
+		expect(styleOf(ctx).alignment).toEqual({ readingOrder: 1 });
+	});
+
 	it('unlocks cells', async () => {
 		const ctx = setup();
 		const result = ctx.dialogs.open('format-cells', { tab: 'protection' });

@@ -4,15 +4,13 @@
 // sheet does not matter. General text is aligned to the side it starts at.
 import { firstStrongDirection } from '../../text/bidi-levels';
 import { needsBidi } from '../../text/bidi-scan';
+import { READING_ORDER } from '../model';
 import type { CellView } from './types';
-
-export const LEFT_TO_RIGHT = 1;
-export const RIGHT_TO_LEFT = 2;
 
 /** Whether `text` is read right to left in a cell with this `readingOrder`. */
 export function readsRightToLeft(text: string, readingOrder?: number): boolean {
-	if (readingOrder === LEFT_TO_RIGHT || readingOrder === RIGHT_TO_LEFT)
-		return readingOrder === RIGHT_TO_LEFT;
+	if (readingOrder === READING_ORDER.rightToLeft) return true;
+	if (readingOrder === READING_ORDER.leftToRight) return false;
 	return needsBidi(text) && firstStrongDirection(text) === 'rtl';
 }
 

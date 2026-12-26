@@ -12,6 +12,7 @@ import type {
 	Font,
 	Workbook,
 } from '../model';
+import { READING_ORDER } from '../model';
 import { NumberStyleWriter } from './number-styles-write';
 import { esc } from './odf';
 
@@ -155,6 +156,9 @@ export function createStyleWriter(workbook: Workbook): WrittenStyles {
 		else if (h === 'center' || h === 'centerContinuous') para.push(' fo:text-align="center"');
 		else if (h === 'justify' || h === 'distributed') para.push(' fo:text-align="justify"');
 		if (a?.indent) para.push(` fo:margin-left="${Math.min(a.indent, 250) * 10}pt"`);
+		if (a?.readingOrder === READING_ORDER.rightToLeft) para.push(' style:writing-mode="rl-tb"');
+		else if (a?.readingOrder === READING_ORDER.leftToRight)
+			para.push(' style:writing-mode="lr-tb"');
 		if (para.length) props.push(`<style:paragraph-properties${para.join('')}/>`);
 		const name = `ce${id}`;
 		xml.push(

@@ -8,6 +8,7 @@ import { createEditSession } from '../edit/session';
 import type { EditSession } from '../edit/types';
 import type { ImageObject, Workbook } from '../model';
 import { loadXlsx } from '../read/load';
+import { styleAt } from '../styles';
 import { createWorkbook } from '../workbook';
 import { saveXlsx } from '../write/save';
 import { LEFT_OUT_MESSAGE } from '../../collab/refusal';
@@ -141,6 +142,20 @@ describe('sharing sheet settings', () => {
 			expect(sheet(p).view.rightToLeft).toBe(false);
 			expect(getCell(sheet(p), 0, 0)?.value).toBe('x');
 		}
+	});
+
+	it('shares the text direction of a cell, and its undo', () => {
+		const [a, b] = pair();
+		const at = { row: 0, col: 0 };
+		const order = (p: Peer) =>
+			styleAt(p.edit.workbook, getCell(sheet(p), 0, 0)?.styleId).alignment?.readingOrder;
+		a.edit.setCellInput(0, 0, 0, 'x');
+		a.edit.applyStyle(0, [{ start: at, end: at }], { alignment: { readingOrder: 2 } });
+		sync(a, b);
+		expect([order(a), order(b)]).toEqual([2, 2]);
+		a.binding.undo();
+		sync(a, b);
+		expect([order(a), order(b)]).toEqual([undefined, undefined]);
 	});
 
 	it('keeps the start of frozen panes when an older editor writes them without it', () => {
