@@ -97,4 +97,21 @@ describe('soft shadows in the SVG converter', () => {
 			color: { r: 0, g: 0, b: 0, a: 1 },
 		});
 	});
+
+	it('lays a stretched and skewed shadow where its matrix says', async () => {
+		const drop = (matrix: string) =>
+			`<svg ${SVG}><defs><filter id="s"><feDropShadow dx="0" dy="0" stdDeviation="0" flood-color="#000000" data-matrix="${matrix}"/></filter></defs>` +
+			`<rect x="20" y="20" width="50" height="30" fill="#ff0000" filter="url(#s)"/></svg>`;
+		// The corners go to x + y and 2 * y: a box from (40 40) to (120 100).
+		const { content } = await draw(drop('1 0 1 2 0 0'));
+		const placed = /\n([\d.]+) 0 0 -([\d.]+) ([\d.]+) \S+ cm\n\/Im0 Do/u.exec(content)!;
+		expect(Number(placed[3])).toBeGreaterThan(36);
+		expect(Number(placed[3])).toBeLessThanOrEqual(40);
+		expect(Number(placed[1])).toBeGreaterThanOrEqual(80);
+		expect(Number(placed[2])).toBeLessThan(70);
+		// Anything but six numbers is not a matrix, and the shift counts.
+		const plain = await draw(drop('0 0'));
+		expect((await draw(drop('1 0 1 2 0 NaN'))).content).toBe(plain.content);
+		expect((await draw(drop('1 0 1 2 0 0 9'))).content).toBe(plain.content);
+	});
 });

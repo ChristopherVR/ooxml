@@ -2,8 +2,8 @@
  * Soft shadows for the SVG to PDF converter: a Gaussian blur filter on a shadow group (Visio's
  * `data-shadow`, a chart format shadow) and an `feDropShadow` filter on a shape (chart series)
  * are painted as a blurred silhouette (`pdf-blur-mask.ts`) instead of being dropped or drawn
- * hard-edged. Only geometry is blurred: a subtree holding text or pictures is left to the
- * caller, which reports it.
+ * hard-edged. A subtree holding pictures that show what is behind them is left to the caller,
+ * which reports it.
  */
 import { drawBlurredSilhouette, type SilhouettePart } from './pdf-blur-mask';
 import type { PdfCidFont } from './pdf-cid-font';
@@ -17,11 +17,18 @@ import { number, parseColor, parseTransform, PdfFallback, urlId, type Rgba } fro
 import { drawSvgText, type SvgFontFamilyMapper } from './pdf-svg-text';
 import { PdfVectorPage, type PdfTextSpacing } from './pdf-vector';
 
+/** Where a drop shadow lies: `matrix` replaces the shift for a stretched or skewed one. */
+export interface ShadowPlace {
+	dx: number;
+	dy: number;
+	matrix?: number[];
+}
+
 /** What a filter does that the converter can paint. */
 export type SvgShadowFilter =
 	/** `spread` widens the shapes by that much on every side before the blur (a glow). */
 	| { kind: 'blur'; sigma: number; spread?: number }
-	| { kind: 'drop'; sigma: number; dx: number; dy: number; color: Rgba };
+	| ({ kind: 'drop'; sigma: number; color: Rgba } & ShadowPlace);
 
 /** How the element was handled: drawn as its blurred self, given a shadow beneath, or not. */
 export type SvgShadowResult = 'replaced' | 'under' | 'none';
@@ -49,6 +56,19 @@ const deviation = (value: string | null): number => {
 		.filter((v) => Number.isFinite(v) && v >= 0);
 	return values.length ? Math.max(...values) : 0;
 };
+
+/** The `data-matrix` of an `feDropShadow` (six numbers), which our own exporters write. */
+export function shadowMatrix(drop: Element): Pick<ShadowPlace, 'matrix'> {
+	const matrix = drop.getAttribute('data-matrix')?.split(' ').map(Number);
+	return matrix?.length === 6 && matrix.every(Number.isFinite) ? { matrix } : {};
+}
+
+/** A silhouette moved to where its shadow lies. */
+export const cast = (
+	parts: readonly SilhouettePart[],
+	{ dx, dy, matrix = [1, 0, 0, 1, dx, dy] }: ShadowPlace,
+): SilhouettePart[] =>
+	parts.map((part) => ({ ...part, matrix: part.matrix ? compose(matrix, part.matrix) : matrix }));
 
 /** The filter as a blur or a drop shadow, or `undefined` for anything else. */
 export function readShadowFilter(filter: Element | undefined): SvgShadowFilter | undefined {
@@ -84,6 +104,7 @@ export function readShadowFilter(filter: Element | undefined): SvgShadowFilter |
 			sigma: deviation(only.getAttribute('stdDeviation') ?? '2'),
 			dx: number(only.getAttribute('dx'), 2),
 			dy: number(only.getAttribute('dy'), 2),
+			...shadowMatrix(only),
 			color: { ...color, a: color.a * number(only.getAttribute('flood-opacity'), 1) },
 		};
 	}
@@ -131,6 +152,8 @@ export interface CollectContext {
 	familyOf?: SvgFontFamilyMapper | undefined;
 	/** Finds a definition by id; gradients and picture clips are `other` or unread without it. */
 	resolve?: ((id: string | undefined) => Element | undefined) | undefined;
+	/** Whether a picture covers its whole box; without this no unclipped picture casts a shadow. */
+	opaque?: ((picture: Element) => boolean) | undefined;
 }
 
 export const emptyCollected = (): Collected => ({
@@ -176,8 +199,14 @@ class SvgTextRecorder extends PdfVectorPage {
 	}
 }
 
-const holdsPicture = (element: Element): boolean =>
-	childElements(element).some((child) => child.localName === 'image' || holdsPicture(child));
+const pictureIn = (element: Element): Element | undefined => {
+	if (element.localName === 'image') return element;
+	for (const child of childElements(element)) {
+		const picture = pictureIn(child);
+		if (picture) return picture;
+	}
+	return undefined;
+};
 
 /** The outline of a clip path's single shape, or `undefined` for anything else. */
 function clipOutline(
@@ -192,7 +221,7 @@ function clipOutline(
 	return (d && parsePath(d)) || undefined;
 }
 
-/** The shapes and text an element draws, in its own space; `false` when it draws pictures. */
+/** The shapes and text an element draws, in its own space; `false` for see-through pictures. */
 export function collect(
 	element: Element,
 	matrix: readonly number[],
@@ -209,13 +238,24 @@ export function collect(
 	if (depth > 64) return false;
 	// The root's own opacity is in the caller's `opacity` already.
 	const own = depth ? alpha * number(element.getAttribute('opacity'), 1) : alpha;
-	if (name === 'g' && resolve && holdsPicture(element)) {
+	const picture = pictureIn(element);
+	const outline = (segments: PathSegment[]) => {
+		into.parts.push({ segments, fill: 'nonzero', matrix });
+		return into.paints.push({ fill: 'other', stroke: undefined }) > 0;
+	};
+	if (name === 'g' && resolve && picture) {
 		// A picture fill covers the outline it is clipped to.
 		const segments = clipOutline(element, resolve);
-		if (!segments) return false;
-		into.parts.push({ segments, fill: 'nonzero', matrix });
-		into.paints.push({ fill: 'other', stroke: undefined });
-		return true;
+		if (segments) return outline(segments);
+	}
+	if (picture && name !== 'g') {
+		const [x, y, width, height] = ['x', 'y', 'width', 'height'].map((side) =>
+			number(element.getAttribute(side)),
+		);
+		return (
+			!!context.opaque?.(picture) &&
+			outline(parsePath(`M${x} ${y}h${width}v${height}h${-width!}Z`) ?? [])
+		);
 	}
 	if (name === 'g' || name === 'svg') {
 		for (const child of childElements(element)) {
@@ -287,18 +327,17 @@ const sameColor = (a: Rgba, b: Rgba) =>
 function drawStandardTextShadow(
 	page: PdfVectorPage,
 	runs: readonly StandardTextRun[],
-	dx: number,
-	dy: number,
+	{ dx, dy, matrix: [a, b, c, d, e, f] = [1, 0, 0, 1, dx, dy] }: ShadowPlace,
 	sigma: number,
 	color: Rgba,
 	opacity: number,
 ): void {
 	const copies = 8;
-	const offsets: [number, number][] = [[dx, dy]];
+	const offsets: [number, number][] = [[e!, f!]];
 	if (sigma > 0)
 		for (let index = 0; index < copies; index++) {
 			const angle = (index / copies) * 2 * Math.PI;
-			offsets.push([dx + Math.cos(angle) * sigma, dy + Math.sin(angle) * sigma]);
+			offsets.push([e! + Math.cos(angle) * sigma, f! + Math.sin(angle) * sigma]);
 		}
 	const each = 1 - Math.pow(1 - Math.min(0.999, opacity), 1 / offsets.length);
 	page.op('/Span <</ActualText ()>> BDC');
@@ -308,7 +347,7 @@ function drawStandardTextShadow(
 	for (const [ox, oy] of offsets) {
 		for (const run of runs) {
 			page.save();
-			page.concat(compose([1, 0, 0, 1, ox, oy], run.matrix));
+			page.concat(compose([a!, b!, c!, d!, ox, oy], run.matrix));
 			page.text(run.font, run.size, run.x, run.y, run.text, run.spacing);
 			page.restore();
 		}
@@ -357,27 +396,26 @@ export function paintSvgShadow(
 			drawStandardTextShadow(
 				page,
 				collected.standardText,
-				0,
-				0,
+				{ dx: 0, dy: 0 },
 				filter.sigma,
 				color,
 				color.a * opacity,
 			);
 		return 'replaced';
 	}
-	if (collected.parts.length) {
-		const shifted = collected.parts.map((part) => ({
-			...part,
-			matrix: compose([1, 0, 0, 1, filter.dx, filter.dy], part.matrix ?? identity),
-		}));
-		drawBlurredSilhouette(page, shifted, filter.sigma, filter.color, filter.color.a * opacity);
-	}
+	if (collected.parts.length)
+		drawBlurredSilhouette(
+			page,
+			cast(collected.parts, filter),
+			filter.sigma,
+			filter.color,
+			filter.color.a * opacity,
+		);
 	if (collected.standardText.length)
 		drawStandardTextShadow(
 			page,
 			collected.standardText,
-			filter.dx,
-			filter.dy,
+			filter,
 			filter.sigma,
 			filter.color,
 			filter.color.a * opacity,

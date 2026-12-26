@@ -239,6 +239,10 @@ class Converter {
 			fonts: this.fonts,
 			familyOf: this.familyOf,
 			resolve: (id) => this.#byId(id),
+			opaque: (picture) => {
+				const image = this.images.get(imageHref(this.root, picture) ?? '');
+				return !!image && !image.alpha;
+			},
 		};
 		let opacity = alpha * number(element.getAttribute('opacity'), 1);
 		const transforms = parseTransform(element.getAttribute('transform'));

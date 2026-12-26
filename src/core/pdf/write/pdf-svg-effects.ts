@@ -18,22 +18,23 @@ import { gaussianBlur, morphology } from './pdf-raster';
 import { childElements } from './pdf-svg-dom';
 import { gradientPaint, isGradient, type GradientPaint } from './pdf-svg-gradient';
 import {
+	cast,
 	collect,
 	compose,
 	emptyCollected,
 	type Collected,
 	type CollectContext,
+	shadowMatrix,
 	type PartPaint,
+	type ShadowPlace,
 } from './pdf-svg-shadow';
 import { number, parseColor, PdfFallback, urlId, type Rgba } from './pdf-svg-style';
 import type { PdfSoftMask, PdfVectorPage } from './pdf-vector';
 
 const IDENTITY = [1, 0, 0, 1, 0, 0] as const;
 
-interface ShadowEffect {
+interface ShadowEffect extends ShadowPlace {
 	kind: 'outer' | 'inner';
-	dx: number;
-	dy: number;
 	sigma: number;
 	color: Rgba;
 }
@@ -78,6 +79,7 @@ export function readShapeEffects(filter: Element | undefined): ShapeEffect[] | u
 				dy: value(at, 'dy'),
 				sigma: value(at, 'stdDeviation'),
 				color,
+				...shadowMatrix(nodes[at]!),
 			});
 			at += 1;
 		} else if (
@@ -160,12 +162,6 @@ function softened(
 	return raster;
 }
 
-const shift = (parts: readonly SilhouettePart[], dx: number, dy: number): SilhouettePart[] =>
-	parts.map((part) => ({
-		...part,
-		matrix: compose([1, 0, 0, 1, dx, dy], part.matrix ?? IDENTITY),
-	}));
-
 /** The band an inner shadow darkens: inside the outline, outside its shifted, blurred copy. */
 function innerBand(
 	parts: readonly SilhouettePart[],
@@ -175,7 +171,7 @@ function innerBand(
 	const raster = emptyRaster(parts, 1, 0);
 	if (!raster || !coverParts(raster, parts)) return undefined;
 	const hole: CoverageRaster = { ...raster, data: new Float32Array(raster.data.length) };
-	coverParts(hole, shift(parts, effect.dx, effect.dy));
+	coverParts(hole, cast(parts, effect));
 	gaussianBlur(hole.data, raster.width, raster.height, pixels(raster, effect.sigma));
 	for (let index = 0; index < raster.data.length; index++)
 		raster.data[index] = raster.data[index]! * (1 - Math.min(1, hole.data[index]!));
@@ -219,7 +215,7 @@ export function paintShapeEffectChain(
 			return;
 		}
 		if (effect.kind === 'outer')
-			picture(softened(shift(parts, effect.dx, effect.dy), 0, effect.sigma), effect.color);
+			picture(softened(cast(parts, effect), 0, effect.sigma), effect.color);
 		else if (effect.kind === 'glow')
 			picture(softened(parts, effect.spread, effect.sigma), effect.color);
 		paint(count - 1);

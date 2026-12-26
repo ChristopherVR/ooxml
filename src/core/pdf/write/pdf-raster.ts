@@ -250,7 +250,11 @@ export function strokeCoverage(
 			for (let x = x0; x <= x1; x++) {
 				const px = x + 0.5 - ax;
 				const py = y + 0.5 - ay;
-				const t = lengthSquared ? Math.max(0, Math.min(1, (px * dx + py * dy) / lengthSquared)) : 0;
+				const along = lengthSquared ? (px * dx + py * dy) / lengthSquared : 0;
+				// An open line ends flat, as SVG lines do unless they ask for another cap.
+				if (!line.closed && ((along < 0 && !index) || (along > 1 && index + 2 === points.length)))
+					continue;
+				const t = Math.max(0, Math.min(1, along));
 				const distance = Math.hypot(px - t * dx, py - t * dy);
 				const value = Math.max(0, Math.min(1, half + 0.5 - distance));
 				const at = y * width + x;
