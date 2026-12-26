@@ -93,4 +93,12 @@ describe('smartArt 3D parsing (scene3d/sp3d) against ground truth', () => {
 		expect(shape?.shape3d).toBeUndefined();
 		expect(shape?.text3d).toBeUndefined();
 	});
+
+	it('intense effect (slide 5): cached shapes carry the shadow their style takes from the theme', async () => {
+		const effects = (await loadSmartArt(4)).drawingShapes?.[0]?.effects;
+		expect(effects?.shadowColor).toBe('#000000');
+		expect(Object.keys(effects ?? {}).filter((key) => /^effect|3d$/u.test(key))).toEqual([]);
+		// The flat style names an effect too, which the theme leaves empty.
+		expect((await loadSmartArt(0)).drawingShapes?.[0]?.effects).toBeUndefined();
+	});
 });

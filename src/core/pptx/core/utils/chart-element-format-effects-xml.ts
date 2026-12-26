@@ -5,7 +5,7 @@
  *
  * @module utils/chart-element-format-effects-xml
  */
-import type { PptxChartElementEffects, XmlObject } from '../types';
+import type { PptxChartElementEffects, PptxChartElementShadow, XmlObject } from '../types';
 import type { LocalName } from './chart-element-format-xml-util';
 import {
 	asObject,
@@ -27,6 +27,33 @@ const EFFECT_ORDER = [
 	'softEdge',
 ];
 
+/** The fields of a scaled or skewed shadow, by attribute. */
+export const SHADOW_PLACEMENT = [
+	['scaleX', 'sx'],
+	['scaleY', 'sy'],
+	['skewX', 'kx'],
+	['skewY', 'ky'],
+] as const;
+
+type ShadowPlacement = Pick<
+	PptxChartElementShadow,
+	(typeof SHADOW_PLACEMENT)[number][0] | 'alignment'
+>;
+
+/** The placement of a scaled or skewed shadow; nothing for one the size of its object. */
+export function shadowPlacement(
+	fields: Partial<Record<(typeof SHADOW_PLACEMENT)[number][0], number | undefined>>,
+	alignment: string,
+): ShadowPlacement {
+	const placement: ShadowPlacement = {};
+	for (const [field, name] of SHADOW_PLACEMENT) {
+		const value = fields[field];
+		if (value !== undefined && Number.isFinite(value) && value !== (name[0] === 's' ? 100000 : 0))
+			placement[field] = value;
+	}
+	return Object.keys(placement).length > 0 ? { ...placement, alignment } : placement;
+}
+
 /** Apply `effects` to `parent/a:effectLst`, whose position follows `parentOrder`. */
 export function applyChartEffects(
 	parent: XmlObject,
@@ -47,7 +74,13 @@ export function applyChartEffects(
 					'@_blurRad': pt(s.blur),
 					'@_dist': pt(s.distance),
 					'@_dir': String(Math.round((((s.angle % 360) + 360) % 360) * 60000)),
-					'@_algn': 'tl',
+					...Object.fromEntries(
+						SHADOW_PLACEMENT.filter(([field]) => s[field] !== undefined).map(([field, name]) => [
+							`@_${name}`,
+							String(s[field]),
+						]),
+					),
+					'@_algn': s.alignment ?? 'tl',
 					'@_rotWithShape': '0',
 					...chartElementColorXml(s.color, s.transparency),
 				},

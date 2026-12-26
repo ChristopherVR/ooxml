@@ -126,6 +126,16 @@ export interface PptxChartElementShadow {
 	distance: number;
 	/** Direction in degrees, clockwise from the positive x axis. */
 	angle: number;
+	/** Horizontal scale in 1000ths of a percent, when it is not 100 %. */
+	scaleX?: number;
+	/** Vertical scale in 1000ths of a percent, when it is not 100 %. */
+	scaleY?: number;
+	/** Horizontal skew in 60000ths of a degree. */
+	skewX?: number;
+	/** Vertical skew in 60000ths of a degree. */
+	skewY?: number;
+	/** The point of the object a scaled or skewed shadow is fixed at (`tl` through `br`). */
+	alignment?: string;
 }
 
 /** `a:glow`. */

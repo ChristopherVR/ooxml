@@ -323,6 +323,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// Cached 3D (scene3d/sp3d) for bevel/scene quick styles, and the rarer
 		// text-body extrusion (`a:bodyPr/a:sp3d`). See `smartart-drawing-shape-3d`.
 		const shape3d = extractDrawingShape3d(spPr, txBody, this.drawingShapeStyleDeps());
+		const effects = this.parseSmartArtEffects(
+			spPr,
+			this.xmlLookupService.getChildByLocalName(sp, 'style'),
+		);
 
 		return {
 			id,
@@ -351,6 +355,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			...(textFrameRotation !== undefined && { textFrameRotation }),
 			...customGeometry,
 			...shape3d,
+			...(effects && { effects }),
 		};
 	}
 

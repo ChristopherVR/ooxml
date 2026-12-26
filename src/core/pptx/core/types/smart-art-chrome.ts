@@ -8,6 +8,7 @@
  */
 
 import type { XmlObject } from './common';
+import type { ShapeStyle } from './shape-style';
 
 /**
  * Background / outline extracted from `dgm:bg` and `dgm:whole`.
@@ -41,6 +42,8 @@ export interface PptxSmartArtChrome {
 	outlineColor?: string;
 	/** Outline stroke width in points. */
 	outlineWidth?: number;
+	/** Effects of the drawing as a whole (`dgm:whole/a:effectLst`); read only. */
+	effects?: Partial<ShapeStyle>;
 }
 
 /**

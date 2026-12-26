@@ -15,6 +15,7 @@ import type {
 	DiagramStyleIntensity,
 } from '../../../diagram/index';
 import type { PptxCustomPathProperties } from './geometry';
+import type { ShapeStyle } from './shape-style';
 import type { PptxSmartArtChrome } from './smart-art-chrome';
 import type {
 	PptxSmartArtLayoutDefinition,
@@ -114,6 +115,11 @@ export interface PptxSmartArtDrawingShape extends DiagramShapeView, PptxCustomPa
 	 * presentation point of both. Not known for a shape read from a file: its id is that point.
 	 */
 	presentation?: { pointId: string; role: string } | undefined;
+	/**
+	 * Shadow, glow, soft edges, blur and reflection of a cached shape, its own or else those its
+	 * `dsp:style` takes from the theme. Read only: a save keeps the part's own effects.
+	 */
+	effects?: Partial<ShapeStyle> | undefined;
 	/**
 	 * 3D scene (camera/light rig/backdrop) from `dsp:spPr/a:scene3d`, when this
 	 * cached shape carries its own per-shape camera. Bevel quick styles

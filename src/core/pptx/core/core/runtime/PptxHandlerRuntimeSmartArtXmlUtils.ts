@@ -4,6 +4,7 @@ import type {
 	PptxSmartArtColorTransform,
 	PptxSmartArtNodeStyle,
 	PptxSmartArtTextRun,
+	ShapeStyle,
 } from '../../types';
 import {
 	buildSmartArtColorLists,
@@ -203,9 +204,48 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					chrome.outlineWidth = widthRaw / 12700; // EMU to pt
 				}
 			}
+			const effects = this.parseSmartArtEffects(whole);
+			if (effects) {
+				chrome.effects = effects;
+			}
 		}
 
-		return chrome.backgroundColor || chrome.outlineColor ? chrome : undefined;
+		return chrome.backgroundColor || chrome.outlineColor || chrome.effects ? chrome : undefined;
+	}
+
+	/**
+	 * The effects of `properties` (a `dsp:spPr` or `dgm:whole`), or without an effect list those
+	 * the style's `a:effectRef` takes from the theme.
+	 */
+	protected parseSmartArtEffects(
+		properties: XmlObject,
+		shapeStyle?: XmlObject,
+	): Partial<ShapeStyle> | undefined {
+		const style: ShapeStyle = {};
+		const effectRef = this.xmlLookupService.getChildByLocalName(shapeStyle, 'effectRef');
+		if (this.xmlLookupService.getChildByLocalName(properties, 'effectLst')) {
+			Object.assign(
+				style,
+				this.extractShadowStyle(properties),
+				this.extractInnerShadowStyle(properties),
+				this.extractGlowStyle(properties),
+				this.extractSoftEdgeStyle(properties),
+				this.extractReflectionStyle(properties),
+				this.extractBlurStyle(properties),
+			);
+		} else if (effectRef) {
+			this.resolveThemeEffectRef(effectRef, style);
+		}
+		const effects = Object.fromEntries(
+			Object.entries(style).filter(
+				([key, value]) => value !== undefined && !/^(?:effect|shape3d|scene3d)|Xml$/u.test(key),
+			),
+		) as Partial<ShapeStyle>;
+		if (Object.keys(effects).length === 0) {
+			return undefined;
+		}
+		// Tells a reader that the shadow's lengths are those of the format.
+		return effects.shadowColor ? { ...effects, outerShadowXml: {} } : effects;
 	}
 
 	/**

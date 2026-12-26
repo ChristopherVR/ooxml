@@ -10,6 +10,7 @@ import type {
 	PptxChartElementLine,
 	XmlObject,
 } from '../types';
+import { shadowPlacement } from './chart-element-format-effects-xml';
 import { chartGradientFromNeutral } from './chart-from-neutral-paint';
 
 const round = (value: number) => Math.round(value * 100) / 100;
@@ -92,6 +93,15 @@ export function chartFormatFromNeutral(
 					blur: round((effect.blurRadiusEmu ?? 0) / 12700),
 					distance: round((effect.distanceEmu ?? 0) / 12700),
 					angle: round((effect.directionAngle ?? 0) / 60000),
+					...shadowPlacement(
+						{
+							scaleX: effect.scaleX,
+							scaleY: effect.scaleY,
+							skewX: effect.skewXAngle,
+							skewY: effect.skewYAngle,
+						},
+						effect.alignment ?? 'b',
+					),
 				};
 			if (effect.kind === 'glow')
 				effects.glow ??= {

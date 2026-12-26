@@ -26,6 +26,7 @@ import type {
 import { readChartThreeD } from './chart-element-format-3d-xml';
 import type { ChartShapeProperties } from '../../../chart/index';
 import { chartFormatFromNeutral } from './chart-from-neutral-format';
+import { SHADOW_PLACEMENT, shadowPlacement } from './chart-element-format-effects-xml';
 import { findChartAxisNode } from './chart-element-format-targets';
 import { readChartTextFormat } from './chart-element-format-text-xml';
 
@@ -200,6 +201,12 @@ function readEffects(
 			blur: points(shadow['@_blurRad'] ?? 0) ?? 0,
 			distance: points(shadow['@_dist'] ?? 0) ?? 0,
 			angle: round((Number(shadow['@_dir'] ?? 0) || 0) / 60000),
+			...shadowPlacement(
+				Object.fromEntries(
+					SHADOW_PLACEMENT.map(([field, name]) => [field, Number(shadow[`@_${name}`] ?? NaN)]),
+				),
+				String(shadow['@_algn'] ?? 'b'),
+			),
 		};
 	}
 	const glow = child(list, 'glow', localName);

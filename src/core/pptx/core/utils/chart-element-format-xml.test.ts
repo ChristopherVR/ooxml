@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { XmlObject } from '../types';
+import { shadowPlacement } from './chart-element-format-effects-xml';
 import { applyChartElementFormatToSpPr } from './chart-element-format-xml';
 
 const local = (key: string) => key.replace(/^.*:/u, '');
@@ -70,5 +71,28 @@ describe('applyChartElementFormatToSpPr', () => {
 		expect(
 			applyChartElementFormatToSpPr(spPr, { reset: true, line: { kind: 'none' } }, local),
 		).toEqual({ 'a:ln': { 'a:noFill': {} } });
+	});
+
+	it('keeps the place of a scaled or skewed shadow', () => {
+		const shadow = {
+			color: '#000000',
+			transparency: 60,
+			blur: 4,
+			distance: 0,
+			angle: 0,
+			scaleY: 23000,
+			skewX: -1200000,
+			alignment: 'bl',
+		};
+		const out = applyChartElementFormatToSpPr({}, { effects: { shadow } }, local)!;
+		const outer = (out['a:effectLst'] as XmlObject)['a:outerShdw'] as XmlObject;
+		expect(outer).toMatchObject({ '@_sy': '23000', '@_kx': '-1200000', '@_algn': 'bl' });
+		expect(outer).not.toHaveProperty('@_sx');
+		expect(shadowPlacement({ scaleX: 100000, scaleY: 23000, skewX: -1200000 }, 'bl')).toEqual({
+			scaleY: 23000,
+			skewX: -1200000,
+			alignment: 'bl',
+		});
+		expect(shadowPlacement({ scaleX: 100000, skewY: 0, scaleY: Number.NaN }, 'bl')).toEqual({});
 	});
 });
