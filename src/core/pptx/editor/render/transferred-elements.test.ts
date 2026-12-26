@@ -265,6 +265,14 @@ describe('packElements', () => {
 		expect(await pack(deck, element as unknown as PptxElement)).toBeUndefined();
 	});
 
+	it('looks through a long text that only starts like a picture in time', async () => {
+		const deck = await open(fixture(CHARTS));
+		const box = { id: 'a', type: 'text', x: 0, y: 0, width: 9, height: 9 };
+		const start = performance.now();
+		await pack(deck, { ...box, text: `data:${'a'.repeat(400_000)}` } as PptxElement);
+		expect(performance.now() - start).toBeLessThan(5000);
+	});
+
 	it('says which table loses its style', async () => {
 		const deck = await open(fixture('e2e/table-styling.pptx'));
 		const table = deck.slides

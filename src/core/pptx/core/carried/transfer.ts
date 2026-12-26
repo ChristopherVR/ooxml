@@ -89,7 +89,7 @@ export function* allElements(elements: readonly PptxElement[]): Generator<PptxEl
 	}
 }
 
-const dataUrl = /^data:([^;,]+)[^,]*,/iu;
+const dataUrl = /^data:([^;,]+)(?:;[^,]*)?,/iu;
 
 function plainDataUrl(url: string): string {
 	const type = dataUrl.exec(url)?.[1]?.toLowerCase() ?? '';
