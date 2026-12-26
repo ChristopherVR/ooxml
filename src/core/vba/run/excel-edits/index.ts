@@ -80,6 +80,10 @@ export const excelEditExtras: ExcelEditExtras = {
 		const host: ClipboardHost = {
 			place: (value) => refs.reference(value),
 			changed: events.changed,
+			removed(sheet, area) {
+				context.objects.settle?.(true);
+				events.changed(sheet, area);
+			},
 			follow(sheet, area) {
 				if (sheet.select && same(sheet, active()))
 					events.select(sheet, () => sheet.select!(area, false, [area]), [area]);
@@ -91,10 +95,8 @@ export const excelEditExtras: ExcelEditExtras = {
 					const { copied } = stateOf(run);
 					return copied ? officeLong(copied.cut ? 2 : 1) : boolean(false);
 				},
-				let(value, _args, _base, run) {
-					if (flag(value)) throw new VbaHostError(1004);
-					release(stateOf(run));
-				},
+				// Excel ends the copy whatever is written, True included.
+				let: (_value, _args, _base, run) => release(stateOf(run)),
 			},
 			// Nothing a macro does here asks a question, so there is none to skip. A question about
 			// something outside the workbook belongs to the editor, which this never reaches.

@@ -13,11 +13,11 @@ import type { VbaWorksheetPort } from '../office-excel';
 import type { VbaWireValue } from '../wire';
 import { boolean, choose, code, flag, NULL, text, unsupported } from './arguments';
 import {
-	attempt,
 	bounded,
 	format,
 	formatEach,
 	isLarge,
+	keepProtection,
 	open,
 	permit,
 	permitMerges,
@@ -226,7 +226,12 @@ export function formatting(sheet: VbaWorksheetPort, areas: readonly CellRange[])
 				const edit = open(sheet);
 				permit(edit, 'formatCells');
 				bounded(edit, areas);
-				attempt(() => edit.session.applyCellStyle(edit.index, [...areas], text(value)));
+				const name = text(value);
+				together(edit, () =>
+					keepProtection(edit, areas, () =>
+						edit.session.applyCellStyle(edit.index, [...areas], name),
+					),
+				);
 			},
 		},
 	};

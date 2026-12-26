@@ -14,12 +14,15 @@ import {
 	colsIn,
 	fail,
 	isLarge,
+	MAX_CELLS,
+	MAX_ROWS,
 	open,
 	permit,
 	permitCells,
 	permitMerges,
 	rowsIn,
 	together,
+	TOO_LARGE,
 	visited,
 	wholeColumns,
 	wholeRows,
@@ -83,6 +86,22 @@ function moved(source: CellRange, area: CellRange, down: boolean): CellRange | u
 	return { start: shift(source.start), end: shift(source.end) };
 }
 
+/** Inserted rows and columns take the formats before them: that work counts like any other. */
+function insertable({ sheet }: ExcelSheetEdit, areas: readonly CellRange[]): void {
+	let rows = 0;
+	let made = 0;
+	for (const area of areas) {
+		if (wholeRows(area)) {
+			rows += rowsIn(area);
+			for (const cell of sheet.rows.get(area.start.row - 1)?.values() ?? [])
+				if (cell.styleId) made += rowsIn(area);
+		} else if (wholeColumns(area))
+			for (const cells of sheet.rows.values())
+				if (cells.get(area.start.col - 1)?.styleId) made += colsIn(area);
+	}
+	if (rows > MAX_ROWS || made > MAX_CELLS) throw fail(TOO_LARGE);
+}
+
 function insertOne(edit: ExcelSheetEdit, area: CellRange, down: boolean, below: boolean): void {
 	const whole = down ? wholeRows(area) : wholeColumns(area);
 	const count = down ? rowsIn(area) : colsIn(area);
@@ -128,6 +147,7 @@ export function cells(
 		const down = vertical(area, shift, [-4121, -4161]);
 		permit(edit, insertRight(area));
 		bounded(edit, [area]);
+		insertable(edit, [area]);
 		const after = from.index === edit.index ? moved(source, area, down) : source;
 		if (!after) throw fail('Copied cells cannot be inserted into themselves.');
 		together(edit, () => {
@@ -142,7 +162,7 @@ export function cells(
 		const contents = what === 'all' || what === 'contents';
 		bounded(edit, areas);
 		if (what !== 'contents') permit(edit, action);
-		if (contents) permitCells(edit, parts);
+		if (contents || what === 'formats') permitCells(edit, parts);
 		if (contents || what === 'formats') permitMerges(edit, areas);
 		together(edit, () => {
 			for (const area of areas) {
@@ -157,7 +177,14 @@ export function cells(
 	const large = (what: ClearWhat): Member => {
 		const all = clear(what, 'formatCells');
 		return {
-			run: (_args, base) => (isLarge(open(sheet), areas) ? all() : (base(), TRUE)),
+			run(_args, base) {
+				const edit = open(sheet);
+				if (isLarge(edit, areas)) return all();
+				// Excel clears no format of a locked cell, even where the sheet allows formats.
+				if (what === 'formats') permitCells(edit, areas);
+				base();
+				return TRUE;
+			},
 		};
 	};
 	return {
@@ -176,6 +203,7 @@ export function cells(
 					return { area, down: vertical(area, shift, [-4121, -4161]) };
 				});
 				bounded(edit, areas);
+				insertable(edit, areas);
 				together(edit, () => {
 					for (const { area, down } of list) insertOne(edit, area, down, below === 1);
 				});
@@ -197,16 +225,16 @@ export function cells(
 				});
 				bounded(edit, areas);
 				// A protected sheet lets only rows and columns of unlocked cells go.
-				permitCells(
-					edit,
-					areas.flatMap((area) => visited(edit, area) ?? []),
-				);
+				permitCells(edit, [
+					...areas.flatMap((area) => visited(edit, area) ?? []),
+					...areas.flatMap((area) => farEnd(area) ?? []),
+				]);
 				together(edit, () => {
 					for (const { area, up } of list)
 						edit.session.deleteCellsShift(edit.index, area, up ? 'up' : 'left');
 				});
 				release(stateOf(run));
-				host.changed(sheet, areas, true);
+				host.removed(sheet, areas);
 				return TRUE;
 			},
 		},
@@ -218,6 +246,14 @@ export function cells(
 		ClearHyperlinks: { run: clear('hyperlinks', 'insertHyperlinks') },
 	};
 }
+
+/** The last cells of whole rows or columns, which have no cell of their own but may be locked. */
+const farEnd = (area: CellRange): CellRange | undefined =>
+	wholeRows(area)
+		? { ...area, start: { row: area.start.row, col: MAX_COL } }
+		: wholeColumns(area)
+			? { ...area, start: { row: MAX_ROW, col: area.start.col } }
+			: undefined;
 
 const insertRight = (area: CellRange): string | undefined =>
 	wholeRows(area) ? 'insertRows' : wholeColumns(area) ? 'insertColumns' : undefined;

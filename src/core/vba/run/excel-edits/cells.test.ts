@@ -100,6 +100,62 @@ Range("E1").AutoFill Range("E1:E9"), xlFillFormats`,
 		expect(style(8, 4).font.bold).toBe(true);
 	});
 
+	it('fills whole rows and columns from the edge of the sheet', async () => {
+		const { result, value } = await runInBook(
+			`Columns("A:C").FillRight
+Rows(5).FillDown`,
+			{ seed: (session) => session.setCellValue(0, 3, 0, 7) },
+		);
+		expect(result).toMatchObject({ ok: true });
+		expect([value(3, 1), value(3, 2), value(3, 3), value(4, 2)]).toEqual([7, 7, null, 7]);
+		// Row 1 is blank, and so is the last row of the sheet.
+		const blank: TestBookOptions['seed'] = (session) => session.setCellValue(0, 3, 0, 7);
+		expect((await runInBook('Columns("A").FillDown', { seed: blank })).value(3, 0)).toBeNull();
+		expect((await runInBook('Columns("A").FillUp', { seed: blank })).value(3, 0)).toBeNull();
+	});
+
+	it('refuses text beyond the 255 characters Replace takes', async () => {
+		expect(
+			await errorsOf(
+				[
+					'Range("A1").Replace "1", String(256, "b")',
+					'Range("A1").Replace String(256, "b"), "1"',
+					'Range("A1").Replace "1", String(255, "b")',
+				],
+				{ seed: numbers },
+			),
+		).toEqual([5, 5, 0]);
+	});
+
+	it('refuses rows and columns whose inherited formats are too many', async () => {
+		const seed: TestBookOptions['seed'] = (session) =>
+			session.applyStyle(0, [{ start: { row: 0, col: 0 }, end: { row: 0, col: 25 } }], {
+				font: { bold: true },
+			});
+		expect(
+			await errorsOf(
+				['Rows("2:15000").Insert', 'Rows("2:200000").Insert', 'Rows("2:300").Insert'],
+				{
+					seed,
+				},
+			),
+		).toEqual([1004, 1004, 0]);
+	});
+
+	it('deletes no locked row and clears no format of a locked cell', async () => {
+		expect(
+			await errorsOf(['Rows(9).Delete', 'Range("A1").ClearFormats', 'Columns("A").ClearFormats'], {
+				seed(session) {
+					numbers!(session);
+					session.workbook.sheets[0]!.protection = {
+						sheet: true,
+						allow: ['deleteRows', 'formatCells'],
+					};
+				},
+			}),
+		).toEqual([1004, 1004, 1004]);
+	});
+
 	it('refuses wrong destinations and names the types it does not have', async () => {
 		const { lines } = await runInBook(
 			`On Error Resume Next

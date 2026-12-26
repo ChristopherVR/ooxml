@@ -2,6 +2,7 @@
 import { rangeContains, rangeSize, type CellRange } from '../../../xlsx/address';
 import type { SortKey } from '../../../xlsx/edit/sort-keys';
 import { guessHeader } from '../../../xlsx/guess-header';
+import type { ExcelSheetEdit } from '../excel-extras';
 import type { RangeReferences } from '../excel-range';
 import { VbaHostError, type VbaHostHandler, type VbaHostObjects } from '../host-objects';
 import { officeIndex, officeLong } from '../office';
@@ -9,7 +10,16 @@ import type { VbaWorksheetPort } from '../office-excel';
 import type { VbaHostClass, VbaHostMember } from '../protocol';
 import type { VbaWireObject, VbaWireValue } from '../wire';
 import { boolean, code, flag, given, TRUE, unsupported } from './arguments';
-import { attempt, bounded, open, permit, permitCells, visited } from './edit';
+import {
+	attempt,
+	bounded,
+	fromEdge,
+	open,
+	permit,
+	permitCells,
+	wholeColumns,
+	wholeRows,
+} from './edit';
 import { method, properties, reading, type Members } from './members';
 
 export const sortConstants = {
@@ -102,13 +112,27 @@ function between(value: number, low: number, high: number): number {
 	return value;
 }
 
+/** Whole rows or columns that begin blank have no labels, whatever Header says, as in Excel. */
+function blankStart({ sheet }: ExcelSheetEdit, asked: CellRange, across: boolean): boolean {
+	const { start, end } = asked;
+	if (across ? !wholeRows(asked) : !wholeColumns(asked)) return false;
+	const filled = (row: number, col: number) => {
+		const cell = sheet.rows.get(row)?.get(col);
+		return cell?.formula !== undefined || (cell?.value ?? null) !== null;
+	};
+	if (across) {
+		for (let row = start.row; row <= end.row; row++) if (filled(row, start.col)) return false;
+	} else for (let col = start.col; col <= end.col; col++) if (filled(start.row, col)) return false;
+	return true;
+}
+
 function sortCells(sheet: VbaWorksheetPort, asked: CellRange, state: SortState): void {
 	const { fields, header, matchCase, orientation } = state;
 	const edit = open(sheet);
 	permit(edit, 'sort');
 	if (!fields.length) throw new VbaHostError(1004);
 	bounded(edit, [asked]);
-	const area = visited(edit, asked);
+	const area = fromEdge(edit, asked);
 	if (!area) return;
 	const across = orientation === 2;
 	const keys = fields.map(({ key, descending, list }): SortKey => {
@@ -120,7 +144,9 @@ function sortCells(sheet: VbaWorksheetPort, asked: CellRange, state: SortState):
 		};
 	});
 	permitCells(edit, [area]);
-	const labels = header === 1 || (header === 0 && !across && guessHeader(edit.sheet, area));
+	const labels =
+		(header === 1 || (header === 0 && !across && guessHeader(edit.sheet, area))) &&
+		!blankStart(edit, asked, across);
 	attempt(() =>
 		edit.session.sort(edit.index, area, keys, labels, {
 			leftToRight: across,

@@ -16,7 +16,16 @@ import type { VbaWorksheetPort } from '../office-excel';
 import type { VbaHostClass } from '../protocol';
 import type { VbaWireObject, VbaWireValue } from '../wire';
 import { code, double, given, NULL, TRUE } from './arguments';
-import { formatEach, meet, open, permit, together, visited, wholeColumns, wholeRows } from './edit';
+import {
+	formatEach,
+	formattable,
+	meet,
+	open,
+	together,
+	visited,
+	wholeColumns,
+	wholeRows,
+} from './edit';
 import { themeIndex, tintOf } from './fonts';
 import { method, properties, reading } from './members';
 import { usedRange } from '../../../xlsx/cells';
@@ -321,7 +330,7 @@ export function rangeBorders(
 ) {
 	const write = (indexes: readonly number[], changes: readonly Change[]) => {
 		const edit = open(sheet);
-		permit(edit, 'formatCells');
+		formattable(edit, areas);
 		together(edit, () => {
 			for (const index of indexes)
 				for (const strip of strips(areas, index))

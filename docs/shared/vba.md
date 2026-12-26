@@ -576,11 +576,16 @@ shared or linked workbook.
 | `Application`          | `CutCopyMode`, `DisplayAlerts`, `ScreenUpdating`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 - **Limits.** One call formats, copies, sorts or fills up to 100,000 cells and sizes or hides up to
-  20,000 rows; more raises error 1004. A whole row or column counts only the used part of the sheet,
-  and takes a format as a whole instead of cell by cell. Reading alignment, fonts or borders of a
-  range keeps the limit of 4,096 cells.
+  20,000 rows; more raises error 1004. All areas of a range count together, and so do the formats that
+  inserted rows and columns take from the ones before them. A whole row or column counts only the used
+  part of the sheet, and takes a format as a whole instead of cell by cell. Reading alignment, fonts or
+  borders of a range keeps the limit of 4,096 cells.
+- **Protected sheets.** A member does what the sheet's protection allows, within the limits Excel sets
+  for macros: `AutoFilter` and `ShowAllData` are refused even where filtering is allowed, and
+  `ClearFormats` on locked cells even where formatting is. A style or a paste never unlocks a cell. A
+  copy of a cell with a hidden formula holds its result, not the formula.
 - **Copy and paste.** `Copy` and `Cut` without a destination remember the cells until the macro ends,
-  cells are inserted or deleted, or `CutCopyMode` is set to False. The system clipboard is neither
+  cells are inserted or deleted, or `CutCopyMode` is set (to True as well, as in Excel). The system clipboard is neither
   read nor written, so a macro cannot paste what you copied before it started. Unlike Excel, a paste
   takes the cells as they are when it happens.
 - **Alerts.** `DisplayAlerts` and `ScreenUpdating` can be read and set, and last for the run. No
@@ -593,7 +598,9 @@ shared or linked workbook.
   `AddIndent = True`,
   `Replace` with formats, and `Sheets.Add` of anything but a worksheet. Wrong arguments raise 1004,
   as in Excel.
-- **Differences.** `Replace` does not remember its options for the next call. `Range("A1:B2,B2:C3")`
+- **Differences.** `Replace` does not remember its options for the next call and raises one `Change` for
+  all the cells it changed, where Excel raises one for each. `FillDown` and `FillRight` on whole columns
+  and rows stop at the end of the used area. `Range("A1:B2,B2:C3")`
   joins overlapping areas. Cutting a whole column does not move its width. Adding or deleting a sheet
   lets the macro go on, but the public variables of the project start over once it has ended.
 
@@ -605,7 +612,8 @@ through its documented object model.
 Bind document modules to the corresponding `documentObjects` from the Excel host.
 After a successful VBA value or formula write or `ClearContents`, the runner calls
 `Worksheet_Change(Target)` and then `Workbook_SheetChange(Sh, Target)` when present.
-A multi-area edit supplies a single range. Formatting and rejected edits produce no
+A multi-area edit supplies a single range; `Cut` raises one for the cells it left and then one for
+the cells it filled. Formatting and rejected edits produce no
 change notification. Insert, Delete, a paste, a fill and `Replace` raise one, and a sort or a filter
 none, as in Excel. Set `Application.EnableEvents = False` before writing from a handler
 that would otherwise call itself, then restore the previous setting on every exit path.
@@ -619,15 +627,18 @@ up to 64 actions while handlers run. Remote changes, recalculation, formatting a
 undo or redo do not generate cell change events.
 
 `Worksheet_Calculate` and `Workbook_SheetCalculate(Sh)` run for each sheet with formulas that an edit
-computed: before `Change` when a value was entered, and after it when cells moved or were pasted.
+computed: before `Change` when a value was entered or cells were deleted, and after it when cells were
+inserted, pasted, cut or replaced. What was computed while `EnableEvents` was off raises nothing later.
+A copied sheet raises none, unlike in Excel.
 Formatting raises neither. `Workbook_NewSheet(Sh)` runs for a sheet that you or a macro insert, not
 for a copy.
 
 A double-click or right-click on cells runs `Worksheet_BeforeDoubleClick(Target, Cancel)` or
 `Worksheet_BeforeRightClick(Target, Cancel)` and then the workbook's `SheetBeforeDoubleClick` or
 `SheetBeforeRightClick`. `Cancel = True` in either keeps the editor from editing the cell or opening
-its menu, and so does a handler that fails. The editor waits only when the project has such a handler. Clicks made by a script on
-the page never run one, and neither does the keyboard's menu key.
+its menu, and so does a handler that fails. The editor waits only when the project has such a handler.
+Double-clicks count in the normal and the page layout view. Clicks made by a script on the page never
+run a handler, and neither does the keyboard's menu key.
 
 Changing the selection through a macro raises
 [`Worksheet_SelectionChange(Target)`](https://learn.microsoft.com/en-us/office/vba/api/excel.worksheet.selectionchange)

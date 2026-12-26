@@ -13,6 +13,7 @@ import { effectiveStyleId } from '../../../xlsx/layout/cell-view';
 import type { StylePatch } from '../../../xlsx/styles';
 import type { CellStyle } from '../../../xlsx/model';
 import type { ExcelSheetEdit } from '../excel-extras';
+import { UNSET } from '../excel-font-values';
 import { MAX_RANGE_ITEMS } from '../excel-values';
 import { VbaHostError } from '../host-objects';
 import type { VbaWorksheetPort } from '../office-excel';
@@ -100,6 +101,23 @@ export function visited(edit: ExcelSheetEdit, area: CellRange): CellRange | unde
 	return wholeColumns(area) || wholeRows(area) ? meet(area, usedRange(edit.sheet)) : area;
 }
 
+/**
+ * The cells a command that starts from the first line reads: a whole row or column begins at the
+ * edge of the sheet, blank or not, and ends with the used area. The other direction stays in full.
+ */
+export function fromEdge(edit: ExcelSheetEdit, area: CellRange): CellRange | undefined {
+	const columns = wholeColumns(area);
+	const rows = wholeRows(area);
+	if (!columns && !rows) return area;
+	const used = usedRange(edit.sheet);
+	if (!used) return undefined;
+	const row = columns ? used.end.row : area.end.row;
+	const col = rows ? used.end.col : area.end.col;
+	const part = { start: area.start, end: { row, col } };
+	if (rangeSize(part) > MAX_CELLS) throw fail(TOO_LARGE);
+	return part;
+}
+
 /** Refuses areas whose cells are more than one call may visit. */
 export function bounded(edit: ExcelSheetEdit, areas: readonly CellRange[]): void {
 	let cells = 0;
@@ -118,7 +136,7 @@ export function isLarge(edit: ExcelSheetEdit, areas: readonly CellRange[]): bool
 }
 
 /** Refuses areas that are more than one call may format. */
-function formattable(edit: ExcelSheetEdit, areas: readonly CellRange[]): void {
+export function formattable(edit: ExcelSheetEdit, areas: readonly CellRange[]): void {
 	permit(edit, 'formatCells');
 	bounded(edit, areas);
 	let rows = 0;
@@ -132,18 +150,20 @@ export function format(edit: ExcelSheetEdit, areas: readonly CellRange[], patch:
 	attempt(() => edit.session.applyStyle(edit.index, [...areas], patch));
 }
 
-/**
- * A change that depends on the format a cell has; undefined leaves the cell alone. Cells of one
- * format change together: first the columns or rows as a whole, then the cells that differ.
- */
-export function formatEach(
+interface FormatStep {
+	readonly ranges: CellRange[];
+	readonly patch: StylePatch | undefined;
+	readonly key: string;
+}
+
+/** What `change` asks of the cells as they are now, to apply in this order. */
+function stepsFor(
 	edit: ExcelSheetEdit,
 	areas: readonly CellRange[],
 	change: (style: CellStyle) => StylePatch | undefined,
-): void {
-	formattable(edit, areas);
-	const { sheet, book, session, index } = edit;
-	const steps: { ranges: CellRange[]; patch: StylePatch | undefined; key: string }[] = [];
+): FormatStep[] {
+	const { sheet, book } = edit;
+	const steps: FormatStep[] = [];
 	const memo = new Map<number, { patch: StylePatch | undefined; key: string }>();
 	const add = (id: number, range: CellRange, from = 0) => {
 		let made = memo.get(id);
@@ -205,6 +225,21 @@ export function formatEach(
 			}
 		}
 	}
+	return steps;
+}
+
+/**
+ * A change that depends on the format a cell has; undefined leaves the cell alone. Cells of one
+ * format change together: first the columns or rows as a whole, then the cells that differ.
+ */
+export function formatEach(
+	edit: ExcelSheetEdit,
+	areas: readonly CellRange[],
+	change: (style: CellStyle) => StylePatch | undefined,
+): void {
+	formattable(edit, areas);
+	const { session, index } = edit;
+	const steps = stepsFor(edit, areas, change);
 	// Every cell takes the same change, so the bands alone say it.
 	if (new Set(steps.map((step) => step.key)).size < 2) {
 		const patch = steps[0]?.patch;
@@ -214,4 +249,22 @@ export function formatEach(
 	together(edit, () => {
 		for (const { ranges, patch } of steps) if (patch) session.applyStyle(index, ranges, patch);
 	});
+}
+
+/**
+ * Runs an edit that brings formats of its own. On a protected sheet the cells stay as locked and
+ * as hidden as they were, as in Excel: no format may open a cell the user locked.
+ */
+export function keepProtection(
+	edit: ExcelSheetEdit,
+	areas: readonly CellRange[],
+	apply: () => void,
+): void {
+	const { sheet, session, index } = edit;
+	if (!sheet.protection?.sheet) return apply();
+	const before = stepsFor(edit, areas, ({ protection }) => ({
+		protection: { locked: protection?.locked ?? UNSET, hidden: protection?.hidden ?? UNSET },
+	}));
+	apply();
+	for (const { ranges, patch } of before) if (patch) session.applyStyle(index, ranges, patch);
 }

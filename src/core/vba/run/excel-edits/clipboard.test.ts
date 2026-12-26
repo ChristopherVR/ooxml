@@ -141,6 +141,36 @@ Debug.Print Err.Number`,
 		expect([book.value(0, 2), book.value(1, 2), book.value(0, 0)]).toEqual([null, 1, 1]);
 	});
 
+	it('gives the result and not the formula of a hidden cell on a protected sheet', async () => {
+		const { result, value, formula } = await runInBook('Range("A1").Copy Range("C1")', {
+			seed(session) {
+				session.setCellInput(0, 0, 0, '=1+1');
+				session.applyStyle(0, [{ start: { row: 0, col: 0 }, end: { row: 0, col: 0 } }], {
+					protection: { hidden: true },
+				});
+				session.applyStyle(0, [{ start: { row: 0, col: 2 }, end: { row: 0, col: 2 } }], {
+					protection: { locked: false },
+				});
+				session.workbook.sheets[0]!.protection = { sheet: true };
+			},
+		});
+		expect(result).toMatchObject({ ok: true });
+		expect([value(0, 2), formula(0, 2)]).toEqual([2, undefined]);
+	});
+
+	it('bounds a repeated row even when it is empty, and ends the copy for any CutCopyMode', async () => {
+		const { lines } = await runInBook(
+			`On Error Resume Next
+Rows(5).Copy Rows("6:1048576")
+Debug.Print Err.Number
+Range("A1").Copy
+Application.CutCopyMode = True
+Debug.Print Application.CutCopyMode`,
+			{ seed },
+		);
+		expect(lines).toEqual(['1004', 'False']);
+	});
+
 	it('changes nothing when the editor refuses', async () => {
 		expect(
 			await errorsOf(

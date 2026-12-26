@@ -14,12 +14,16 @@ import type { ClipboardHost } from './clipboard';
 import {
 	bounded,
 	colsIn,
+	fail,
+	fromEdge,
 	open,
 	permitCells,
 	permitMerges,
 	rowsIn,
 	together,
-	visited,
+	TOO_LARGE,
+	wholeColumns,
+	wholeRows,
 } from './edit';
 import { method, type Member, type Members } from './members';
 
@@ -71,6 +75,25 @@ function lineAndRange(area: CellRange, way: 'Down' | 'Right' | 'Up' | 'Left') {
 		all = cut(area, { [forward ? near : far]: line });
 	}
 	return { source: cut(all, { [near]: line, [far]: line }), all };
+}
+
+/** What a fill of an area writes. The last line of a whole row or column lies past what is used. */
+function fillable(
+	edit: ExcelSheetEdit,
+	area: CellRange,
+	way: 'Down' | 'Right' | 'Up' | 'Left',
+): CellRange | undefined {
+	const part = fromEdge(edit, area);
+	if (!part || part === area) return part;
+	const along = way === 'Down' || way === 'Up' ? 'row' : 'col';
+	if (along === 'row' ? !wholeColumns(area) : !wholeRows(area)) return part;
+	if (way === 'Down' || way === 'Right') {
+		// The first line alone is in use: Excel repeats it to the end of the sheet.
+		if (part.start[along] === part.end[along]) throw fail(TOO_LARGE);
+		return part;
+	}
+	const last = Math.min(part.end[along] + 1, area.end[along]);
+	return { start: part.start, end: { ...part.end, [along]: last } };
 }
 
 /** A lane of one number, which only a series asked for by name counts on from. */
@@ -127,7 +150,7 @@ export function fills(
 		run() {
 			const edit = open(sheet);
 			bounded(edit, areas);
-			const parts = areas.flatMap((area) => visited(edit, area) ?? []);
+			const parts = areas.flatMap((area) => fillable(edit, area, way) ?? []);
 			permitCells(edit, parts);
 			permitMerges(edit, parts);
 			const lanes = parts.map((part) => lineAndRange(part, way));
@@ -212,6 +235,9 @@ export function fills(
 				const by = code(order, 1);
 				if ((asked !== 1 && asked !== 2) || (by !== 1 && by !== 2)) throw new VbaHostError(1004);
 				const text = spell(what!);
+				const instead = spell(replacement!);
+				// Excel's own limit, which also bounds how fast repeated calls let text grow.
+				if (text.length > 255 || instead.length > 255) throw new VbaHostError(5);
 				const edit = open(sheet);
 				bounded(edit, areas);
 				if (text === '') {
@@ -232,9 +258,10 @@ export function fills(
 				const cells = found.map((at): CellRange => ({ start: at, end: at }));
 				permitCells(edit, cells);
 				together(edit, () => {
-					for (const query of queries) edit.session.replaceAll(query, spell(replacement!));
+					for (const query of queries) edit.session.replaceAll(query, instead);
 				});
-				host.changed(sheet, joined(cells));
+				// What depends on the cells is computed once they have changed, as in Excel.
+				host.changed(sheet, joined(cells), true);
 				return TRUE;
 			},
 		},

@@ -92,6 +92,30 @@ Debug.Print Range("C500000").HorizontalAlignment & " " & Range("B9").NumberForma
 		]);
 	});
 
+	it('leaves a locked cell locked when a style would open it', async () => {
+		const { result, style } = await runInBook('Range("A1").Style = "Open"', {
+			seed(session) {
+				const { styles, namedStyles, sheets } = session.workbook;
+				namedStyles!.push({
+					name: 'Open',
+					style: { ...styles[0]!, numFmt: '0.00', protection: { locked: false } },
+				});
+				sheets[0]!.protection = { sheet: true, allow: ['formatCells'] };
+			},
+		});
+		expect(result).toMatchObject({ ok: true });
+		expect(style(0, 0).numFmt).toBe('0.00');
+		expect(style(0, 0).protection?.locked).not.toBe(false);
+	});
+
+	it('counts the cells of all areas before it draws borders', async () => {
+		expect(
+			await errorsOf([
+				'Union(Range("A1:CV900"), Range("A1001:CV1900")).Borders.LineStyle = xlContinuous',
+			]),
+		).toEqual([1004]);
+	});
+
 	it('sets fonts by theme, palette and style name', async () => {
 		const { lines, style } = await runInBook(
 			`With Range("A1").Font

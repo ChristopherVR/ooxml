@@ -47,6 +47,18 @@ Debug.Print ActiveSheet.Sort.SortFields.Count & " " & ActiveSheet.Sort.SortField
 		expect(lines).toEqual(['1 $A$2:$A$5']);
 	});
 
+	it('sorts whole columns from row 1, where blank cells are no labels', async () => {
+		const run = (row: number) =>
+			runInBook('Columns("A").Sort Key1:=Range("A1"), Header:=xlYes', {
+				seed: (session) =>
+					session.setRangeValues(0, { row, col: 0 }, [['title'], ['pear'], ['fig']]),
+			});
+		const top = await run(0);
+		expect(top.result).toMatchObject({ ok: true });
+		expect(names(top.value)).toEqual(['title', 'fig', 'pear', null, null]);
+		expect(names((await run(1)).value)).toEqual(['fig', 'pear', 'title', null, null]);
+	});
+
 	it('refuses a sort without a key, outside its keys, or beyond this editor', async () => {
 		expect(
 			await errorsOf(
@@ -84,6 +96,24 @@ Range("A1:B5").AutoFilter 1, Array("fig", "pear"), xlFilterValues`,
 		expect(result).toMatchObject({ ok: true });
 		expect(lines).toEqual(['True False $A$1:$B$5', 'True', 'False', 'False True']);
 		expect(hidden(ws)).toEqual([2, 4]);
+	});
+
+	it('changes no filter of a protected sheet, except turning it off where that is allowed', async () => {
+		const statements = [
+			'Range("A1:B5").AutoFilter 1, "fig"',
+			'Range("A1:B5").AutoFilter',
+			'ActiveSheet.ShowAllData',
+			'ActiveSheet.AutoFilterMode = False',
+		];
+		const protect = (allow: string[]): TestBookOptions => ({
+			seed(session) {
+				list!(session);
+				session.setAutoFilter(0, { start: { row: 0, col: 0 }, end: { row: 4, col: 1 } });
+				session.workbook.sheets[0]!.protection = { sheet: true, allow };
+			},
+		});
+		expect(await errorsOf(statements, protect(['autoFilter']))).toEqual([1004, 1004, 1004, 0]);
+		expect(await errorsOf(statements, protect([]))).toEqual([1004, 1004, 1004, 1004]);
 	});
 
 	it('refuses fields outside the list and what it does not have, by name', async () => {

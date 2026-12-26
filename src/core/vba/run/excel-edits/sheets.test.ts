@@ -133,6 +133,47 @@ Application.EnableEvents = True`,
 		expect(lines).toEqual([]);
 	});
 
+	it('raises Calculate and Change in the order of Excel', async () => {
+		const { lines } = await runInBook(
+			`Range("A1").Cut Range("C1")
+Debug.Print "-"
+Range("A2").Replace "1", "2"
+Debug.Print "-"
+Range("D9").Delete xlShiftUp`,
+			{
+				seed(session) {
+					session.setRangeValues(0, { row: 0, col: 0 }, [[1], [1]]);
+					session.setCellInput(0, 0, 5, '=A1+A2');
+				},
+				sheet: `Private Sub Worksheet_Change(ByVal Target As Range)
+Debug.Print Target.Address
+End Sub
+Private Sub Worksheet_Calculate()
+Debug.Print "calculate"
+End Sub`,
+			},
+		);
+		expect(lines).toEqual([
+			...['$A$1', '$C$1', 'calculate', '-'],
+			...['$A$2', 'calculate', '-', 'calculate', '$D$9'],
+		]);
+	});
+
+	it('forgets what was computed while EnableEvents was off', async () => {
+		const { result, lines, value } = await runInBook('Range("A1").Value = 5', {
+			seed: (session) => session.setCellInput(0, 0, 5, '=A1*2'),
+			sheet: `Private Sub Worksheet_Calculate()
+Debug.Print "calculate"
+Application.EnableEvents = False
+Range("A1").Value = Range("A1").Value + 1
+Application.EnableEvents = True
+End Sub`,
+		});
+		expect(result).toMatchObject({ ok: true });
+		expect(lines).toEqual(['calculate']);
+		expect(value(0, 5)).toBe(12);
+	});
+
 	it('raises one Change with the cells an edit touched', async () => {
 		const { lines } = await runInBook(
 			`Range("A1:A2").Copy Range("C1")

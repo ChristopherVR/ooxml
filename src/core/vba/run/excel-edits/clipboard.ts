@@ -20,6 +20,7 @@ import {
 	bounded,
 	colsIn,
 	fail,
+	keepProtection,
 	MAX_CELLS,
 	MAX_ROWS,
 	open,
@@ -100,6 +101,8 @@ export interface ClipboardHost {
 	place(range: VbaWireValue): Place;
 	/** `moved` cells raise Change before what depends on them is computed. */
 	changed(sheet: VbaWorksheetPort, areas: readonly CellRange[], moved?: boolean): void;
+	/** Cells that others moved over: what depends on them is computed before Change. */
+	removed(sheet: VbaWorksheetPort, areas: readonly CellRange[]): void;
 	/** Selects what was pasted, when its sheet is the one on screen. */
 	follow(sheet: VbaWorksheetPort, area: CellRange): void;
 }
@@ -127,7 +130,31 @@ export function take({ cut, sheet, areas }: Pick<Copied, 'cut' | 'sheet' | 'area
 				? edit.session.copyAreas(edit.index, [...areas])
 				: edit.session.copy(edit.index, area),
 	);
-	return { edit, payload, area };
+	return { edit, payload: cut ? payload : withoutHidden(edit, payload), area };
+}
+
+/** A protected sheet gives the results of its hidden formulas and not the formulas, as in Excel. */
+function withoutHidden({ sheet }: ExcelSheetEdit, payload: ClipboardPayload) {
+	if (!sheet.protection?.sheet) return payload;
+	const data = payload.cells.data.map((line) =>
+		line.map((cell) => {
+			if (cell?.formula === undefined || !cell.style?.protection?.hidden) return cell;
+			const { formula: _formula, legacyFormula: _legacy, ...result } = cell;
+			return result;
+		}),
+	);
+	return { ...payload, cells: { ...payload.cells, data } };
+}
+
+/** Pasted cells of a protected sheet stay unlocked, and take formats only where it allows them. */
+function allowed({ sheet }: ExcelSheetEdit, { numbers, ...request }: Paste): Paste | undefined {
+	if (!sheet.protection?.sheet || sheet.protection.allow?.includes('formatCells'))
+		return { ...request, ...(numbers && { numbers }) };
+	const { mode = 'all' } = request;
+	if (mode === 'formats') return undefined;
+	return mode === 'all' || mode === 'noBorders' || mode === 'mergeFormats'
+		? { ...request, mode: 'formulas' }
+		: request;
 }
 
 /** Whole columns or rows take the place of what was there, with their formats and sizes. */
@@ -196,7 +223,6 @@ export function paste(
 	const { payload, area } = source;
 	const edit = open(to.sheet);
 	if (edit.session !== source.edit.session) throw unsupported('Copying between two workbooks');
-	const { numbers, ...options } = request;
 	const single = from.areas.length === 1;
 	const columns = single && wholeColumns(area);
 	const banded = columns || (single && wholeRows(area));
@@ -214,9 +240,12 @@ export function paste(
 				? rowsIn(target)
 				: 1;
 		const times = asked % size ? 1 : asked / size;
+		// Repeating an empty row costs as much as repeating a full one.
+		if (!columns && size * times > MAX_ROWS) throw fail(TOO_LARGE);
 		const extent = visited(source.edit, area);
 		if (extent && rangeSize(extent) * times > MAX_CELLS) throw fail(TOO_LARGE);
 		filled = bandOf(start, size * times, columns);
+		const { numbers, ...options } = request;
 		together(edit, () => {
 			for (let i = 0; i < times; i++) pasteBand(edit, source, start + i * size, columns, options);
 			if (numbers) numberFormats(edit, filled, payload);
@@ -249,14 +278,22 @@ export function paste(
 		else if (banded) permit(edit);
 		else permitCells(edit, [filled]);
 		if (request.mode !== 'widths') permitMerges(edit, [filled]);
+		const asked = from.cut ? request : allowed(edit, request);
+		if (!asked) return filled;
+		const { numbers: formats, ...options } = asked;
+		const apply = () =>
+			void edit.session.paste(edit.index, one ? target.start : target, payload, options);
 		together(edit, () => {
-			edit.session.paste(edit.index, one ? target.start : target, payload, options);
-			if (numbers) numberFormats(edit, filled, payload, request.transpose);
+			// Cut cells keep their own: they were unlocked, and so were the cells they replace.
+			if (from.cut || request.mode === 'widths') apply();
+			else keepProtection(edit, [filled], apply);
+			if (formats) numberFormats(edit, filled, payload, request.transpose);
 		});
 	}
-	if (request.mode !== 'widths') host.changed(to.sheet, [filled], true);
+	// Excel names the cells that were cut before the ones they went to.
 	if (from.cut && !(edit.index === source.edit.index && rangesIntersect(area, filled)))
 		host.changed(from.sheet, [area], true);
+	if (request.mode !== 'widths') host.changed(to.sheet, [filled], true);
 	return filled;
 }
 

@@ -175,7 +175,9 @@ const active = ({ autoFilter }: Worksheet) =>
 	);
 
 function showAll(edit: ExcelSheetEdit): void {
-	permit(edit, 'autoFilter');
+	// As in Excel, no protection lets a macro change what a filter shows, not even one that lets
+	// the user do so.
+	permit(edit);
 	const { sheet, session, index } = edit;
 	const filter = sheet.autoFilter;
 	const columns = active(sheet);
@@ -194,7 +196,7 @@ export function rangeFilter(sheet: VbaWorksheetPort, areas: readonly CellRange[]
 				if (!area || areas.length > 1) throw new VbaHostError(1004);
 				if (given(subField)) throw unsupported('Range.AutoFilter with SubField');
 				const edit = open(sheet);
-				permit(edit, 'autoFilter');
+				permit(edit);
 				const { session, index } = edit;
 				const table = edit.sheet.tables.find(({ range }) => rangeContains(range, area.start));
 				if (!given(field)) {
