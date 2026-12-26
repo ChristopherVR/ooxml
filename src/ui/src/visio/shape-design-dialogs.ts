@@ -8,7 +8,7 @@ import {
 	type VisioShapeLock,
 	type VisioShapeSpecial,
 } from 'ooxml-core/visio';
-import { editErrorMessage, isEditCancellation } from 'ooxml-core/visio/ui';
+import { editErrorMessage, isEditCancellation, VISIO_TEXT_LANGUAGES } from 'ooxml-core/visio/ui';
 import { canEditDiagram, type ViewerController, type ViewerState } from './controller';
 import {
 	shapeDesignText,
@@ -41,8 +41,10 @@ interface Target {
 }
 
 /**
- * Visio's Shape Name, Protection and Protect Document dialogs. Shape Name saves the name and the texts
- * kept with the shape in one undo step. Protection covers every selected shape in one step too: a box the shapes do not agree on is shown undecided and is left alone until it is clicked.
+ * Visio's Shape Name, Protection and Protect Document dialogs. Shape Name saves the name, the texts
+ * and the language kept with the shape in one undo step. Protection covers every selected shape in
+ * one step too: a box the shapes do not agree on is shown undecided and is left alone until it is
+ * clicked.
  */
 export class ShapeDesignDialogs {
 	readonly name: ViewerDialog;
@@ -57,6 +59,8 @@ export class ShapeDesignDialogs {
 		SpecialField,
 		{ caption: HTMLElement; input: HTMLInputElement | HTMLTextAreaElement }
 	>();
+	readonly #languageLabel: HTMLSpanElement;
+	readonly #languageSelect: HTMLSelectElement;
 	readonly #boxes = new Map<VisioShapeLock, { caption: HTMLElement; input: HTMLInputElement }>();
 	readonly #sets: HTMLButtonElement[];
 	readonly #note: HTMLElement;
@@ -103,6 +107,12 @@ export class ShapeDesignDialogs {
 			this.#special.set(field, { caption, input });
 			this.name.body.append(row);
 		}
+		const languageRow = doc.createElement('label');
+		this.#languageLabel = doc.createElement('span');
+		this.#languageSelect = doc.createElement('select');
+		this.#languageSelect.name = 'shape-language';
+		languageRow.append(this.#languageLabel, this.#languageSelect);
+		this.name.body.append(languageRow);
 
 		this.protection = dialog('shape-protection-dialog', 'Protection');
 		const boxes = <Key extends string>(
@@ -189,6 +199,25 @@ export class ShapeDesignDialogs {
 		copyright.title = copyright.readOnly
 			? t('The copyright of a shape cannot be changed once it is set.')
 			: '';
+		this.#languageLabel.textContent = t('Language');
+		const language = currentLanguage(shape);
+		const known = VISIO_TEXT_LANGUAGES.some((item) => item.id === language);
+		const doc = this.root.ownerDocument;
+		this.#languageSelect.replaceChildren(
+			...[
+				{ id: 0, label: t('(not set)') },
+				...(known || !language
+					? []
+					: [{ id: language, label: t('Language {id}', { id: String(language) }) }]),
+				...VISIO_TEXT_LANGUAGES,
+			].map(({ id, label }) => {
+				const option = doc.createElement('option');
+				option.value = String(id);
+				option.textContent = label;
+				return option;
+			}),
+		);
+		this.#languageSelect.value = String(language);
 		this.name.show();
 		this.#nameInput.focus();
 		this.#nameInput.select();
@@ -248,6 +277,7 @@ export class ShapeDesignDialogs {
 				([field]) => [field, this.#special.get(field)!.input.value] as const,
 			);
 			const changed = texts.filter(([field, value]) => value !== (shape.special?.[field] ?? ''));
+			const language = Number(this.#languageSelect.value);
 			const target = { pageId, shapeId: shape.id };
 			return [
 				...(name === currentName(shape)
@@ -255,6 +285,9 @@ export class ShapeDesignDialogs {
 					: [{ type: 'set-shape-name' as const, ...target, name }]),
 				...(changed.length
 					? [{ type: 'set-shape-special' as const, ...target, ...Object.fromEntries(changed) }]
+					: []),
+				...(Number.isInteger(language) && language !== currentLanguage(shape)
+					? [{ type: 'format-text' as const, ...target, language }]
 					: []),
 			];
 		}
@@ -291,6 +324,7 @@ export class ShapeDesignDialogs {
 					{
 						'set-shape-name': 'Renamed the shape.',
 						'set-shape-special': 'Updated the shape information.',
+						'format-text': 'Updated the shape information.',
 					}[edits[0]!.type as string] ?? 'Protection changed.',
 				),
 			);
@@ -335,3 +369,7 @@ export class ShapeDesignDialogs {
 /** What Visio calls a shape nobody named. */
 const currentName = (shape: VisioShape): string =>
 	shape.name === `Shape ${shape.id}` ? `Sheet.${shape.id}` : shape.name;
+
+/** The shape's current text language (Char.LangID), or 0 when unset. */
+const currentLanguage = (shape: VisioShape): number =>
+	(shape.text.runs[0] ?? shape.text).language ?? 0;

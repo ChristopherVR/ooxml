@@ -64,6 +64,9 @@ export const SHAPE_DESIGN_STRINGS: Readonly<
 		'Data 1': 'Daten 1',
 		'Data 2': 'Daten 2',
 		'Data 3': 'Daten 3',
+		Language: 'Sprache',
+		'(not set)': '(nicht festgelegt)',
+		'Language {id}': 'Sprache {id}',
 		'Updated the shape information.': 'Shape-Informationen aktualisiert.',
 		'The copyright of a shape cannot be changed once it is set.':
 			'Das Copyright eines Shapes kann nach dem Festlegen nicht mehr geändert werden.',
@@ -134,6 +137,9 @@ export const SHAPE_DESIGN_STRINGS: Readonly<
 		'Data 1': 'Datos 1',
 		'Data 2': 'Datos 2',
 		'Data 3': 'Datos 3',
+		Language: 'Idioma',
+		'(not set)': '(sin definir)',
+		'Language {id}': 'Idioma {id}',
 		'Updated the shape information.': 'Se actualizó la información de la forma.',
 		'The copyright of a shape cannot be changed once it is set.':
 			'El copyright de una forma no se puede cambiar una vez establecido.',
@@ -202,6 +208,9 @@ export const SHAPE_DESIGN_STRINGS: Readonly<
 		'Data 1': 'Données 1',
 		'Data 2': 'Données 2',
 		'Data 3': 'Données 3',
+		Language: 'Langue',
+		'(not set)': '(non défini)',
+		'Language {id}': 'Langue {id}',
 		'Updated the shape information.': 'Informations de la forme mises à jour.',
 		'The copyright of a shape cannot be changed once it is set.':
 			'Le copyright d’une forme ne peut plus être modifié une fois défini.',
@@ -270,6 +279,9 @@ export const SHAPE_DESIGN_STRINGS: Readonly<
 		'Data 1': '数据 1',
 		'Data 2': '数据 2',
 		'Data 3': '数据 3',
+		Language: '语言',
+		'(not set)': '（未设置）',
+		'Language {id}': '语言 {id}',
 		'Updated the shape information.': '已更新形状信息。',
 		'The copyright of a shape cannot be changed once it is set.': '形状的版权一经设置便无法更改。',
 		'A text field of the shape shows this Data text; change the field first.':
@@ -336,6 +348,9 @@ export const SHAPE_DESIGN_STRINGS: Readonly<
 		'Data 1': 'データ 1',
 		'Data 2': 'データ 2',
 		'Data 3': 'データ 3',
+		Language: '言語',
+		'(not set)': '(未設定)',
+		'Language {id}': '言語 {id}',
 		'Updated the shape information.': '図形の情報を更新しました。',
 		'The copyright of a shape cannot be changed once it is set.':
 			'図形の著作権は、一度設定すると変更できません。',
@@ -403,6 +418,9 @@ export const SHAPE_DESIGN_STRINGS: Readonly<
 		'Data 1': '데이터 1',
 		'Data 2': '데이터 2',
 		'Data 3': '데이터 3',
+		Language: '언어',
+		'(not set)': '(설정 안 됨)',
+		'Language {id}': '언어 {id}',
 		'Updated the shape information.': '셰이프 정보를 업데이트했습니다.',
 		'The copyright of a shape cannot be changed once it is set.':
 			'셰이프의 저작권은 한 번 설정하면 변경할 수 없습니다.',

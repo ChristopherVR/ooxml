@@ -137,6 +137,55 @@ it('saves the texts of the Shape Name dialog with the name in one undo step', as
 	view.dispose();
 });
 
+it('shows and edits the shape language in Shape Name, alone or with the name in one undo step', async () => {
+	const view = await setup();
+	await view.controller.load(
+		await fixture({
+			document: '<DocumentSettings/>',
+			pages: [
+				{
+					id: '0',
+					contents: `<Shapes>${shape('1', `${cells(2)}<Text>Pump</Text>`)}</Shapes>`,
+				},
+			],
+		}),
+	);
+	view.controller.selectShapes([one]);
+	const target = () => view.controller.state.document!.pages[0]!.shapes[0]!;
+	const select = () =>
+		view.root.querySelector<HTMLSelectElement>('.shape-name-dialog [name="shape-language"]')!;
+	const nameInput = () =>
+		view.root.querySelector<HTMLInputElement>('.shape-name-dialog [name="shape-name"]')!;
+
+	await view.show('name');
+	expect(select().value).toBe('0');
+	// Change only the language.
+	select().value = '1036';
+	view.press('name', 'ok');
+	await vi.waitFor(() => expect(view.feedback.at(-1)).toBe('Updated the shape information.'));
+	expect(target().text.runs[0]!.language).toBe(1036);
+
+	// Reopen: pre-selects the shape's current language; change both name and language in one batch.
+	await view.show('name');
+	expect(select().value).toBe('1036');
+	nameInput().value = 'Valve';
+	select().value = '1031';
+	view.press('name', 'ok');
+	await vi.waitFor(() => expect(view.feedback.at(-1)).toBe('Renamed the shape.'));
+	expect(target().name).toBe('Valve');
+	expect(target().text.runs[0]!.language).toBe(1031);
+
+	// One undo reverts both the rename and the language change together.
+	await view.controller.undo();
+	expect(target().name).toBe('Shape 1');
+	expect(target().text.runs[0]!.language).toBe(1036);
+
+	// Second undo reverts the initial language edit.
+	await view.controller.undo();
+	expect(target().text.runs[0]!.language).toBeUndefined();
+	view.dispose();
+});
+
 it('has every text in every language', () => {
 	const keys = Object.keys(SHAPE_DESIGN_STRINGS.de).sort();
 	for (const label of Object.values(VISIO_LOCK_LABELS)) expect(keys).toContain(label);
