@@ -9,6 +9,7 @@ import { shapeChain, worldFrame } from './edit-connector-world';
 import { VisioPackage } from './package';
 import { parseVsdx } from './parser';
 import { attribute, children } from './sheet';
+import { drawnPoints } from './stencil-line-test-fixtures';
 import { visioMovementShape } from './ui/shape-move';
 import { visioResizeShape } from './ui/shape-resize';
 import { visioRotationShape } from './ui/shape-rotation';
@@ -293,10 +294,110 @@ it('ungroups a turned group with a straight connector, which stays on its shapes
 	expect((await parseVsdx(loose)).pages[0]!.connectors).toHaveLength(2);
 });
 
-it('will not ungroup a turned group that holds a bent connector', async () => {
+/** The connector's vertices on the page, whatever it sits in. */
+const route = async (bytes: Uint8Array, id: string) =>
+	drawnPoints((await parseVsdx(bytes)).pages[0]!, id);
+
+it('keeps the route of a bent connector that leaves a turned group, as Visio had laid it out', async () => {
 	const turned = (await editVsdx(await source(), [turn])).bytes;
-	expect(visioUngroupCommand((await parseVsdx(turned)).pages[0]!, ['4'])).toBeUndefined();
-	await expect(editVsdx(turned, [{ type: 'ungroup-shape', ...group }])).rejects.toMatchObject({
+	await check(turned, reference.turned);
+	const before = await placed(turned);
+	const command = visioUngroupCommand((await parseVsdx(turned)).pages[0]!, ['4'])!;
+	const loose = (await editVsdx(turned, [command])).bytes;
+	expect(await placed(loose)).toEqual(before);
+	// The bend Visio 16 stored in the group's frame, seen from the page, is where the bend stays.
+	const [cos, sin] = [Math.cos(0.5), Math.sin(0.5)];
+	const root = await (await VisioPackage.open(turned)).readXml(pagePath);
+	const frame = worldFrame(shapeChain(root, '4')!).transform;
+	const [beginX, beginY, , , bendX, bendY] = reference.turned;
+	const x = beginX! + bendX!,
+		y = beginY! + bendY!;
+	const [first, bend, last] = await route(loose, '3');
+	expect(bend![0]).toBeCloseTo(cos * x - sin * y + frame[4], 5);
+	expect(bend![1]).toBeCloseTo(sin * x + cos * y + frame[5], 5);
+	// It leaves the first shape straight up and enters the second level.
+	expect(bend![0]).toBeCloseTo(first![0]!, 9);
+	expect(bend![1]).toBeCloseTo(last![1]!, 9);
+	const page = (await parseVsdx(loose)).pages[0]!;
+	expect(page.connectors).toHaveLength(2);
+	// The connector is one of the page again: it follows its shapes.
+	const { pinX, pinY } = page.shapes.find((shape) => shape.id === '2')!.rotation!;
+	const moved = await editVsdx(loose, [
+		{ type: 'move-shape', pageId: '0', shapeId: '2', x: pinX + 1, y: pinY },
+	]);
+	expect((await placed(moved.bytes))[2]![1]).not.toEqual(before[2]![1]);
+});
+
+it('keeps the route of a connector drawn here through a half turn', async () => {
+	const blank = await createVsdx();
+	const box = (shapeId: string, x: number, y: number): VisioEdit => ({
+		type: 'create-rectangle',
+		pageId: '0',
+		shapeId,
+		x,
+		y,
+		width: 1,
+		height: 1,
+	});
+	const drawn = (
+		await editVsdx(blank, [
+			box('1', 2, 2),
+			box('2', 6, 5),
+			{
+				type: 'create-line',
+				pageId: '0',
+				shapeId: '3',
+				beginX: 2,
+				beginY: 2,
+				endX: 6,
+				endY: 5,
+				route: 'right-angle',
+				connect: { begin: '1', end: '2' },
+			},
+		])
+	).bytes;
+	const command = visioGroupCommand((await parseVsdx(drawn)).pages[0]!, ['1', '2', '3'])!;
+	const turned = (
+		await editVsdx(drawn, [
+			command,
+			{ type: 'rotate-shape', pageId: '0', shapeId: command.shapeId, angle: Math.PI },
+		])
+	).bytes;
+	const before = await route(turned, '3');
+	expect(before.length).toBeGreaterThan(2);
+	const ungroup = visioUngroupCommand((await parseVsdx(turned)).pages[0]!, [command.shapeId])!;
+	const after = await route((await editVsdx(turned, [ungroup])).bytes, '3');
+	expect(after).toHaveLength(before.length);
+	for (const [index, point] of after.entries()) {
+		expect(point[0]).toBeCloseTo(before[index]![0]!, 9);
+		expect(point[1]).toBeCloseTo(before[index]![1]!, 9);
+	}
+});
+
+it.each([
+	[
+		'whose bends do not run along the page',
+		(xml: string) => {
+			// The first angle in the page is the group's.
+			return xml.replace("<Cell N='Angle' V='0'", "<Cell N='Angle' V='0.5'");
+		},
+	],
+	[
+		'with text',
+		(xml: string) => xml.replace(/(<Shape ID='3'[^]*?)<\/Shape>/, '$1<Text>label</Text></Shape>'),
+	],
+])('will not ungroup a turned group that holds a bent connector %s', async (reason, change) => {
+	let bytes: Uint8Array;
+	if (reason === 'with text')
+		bytes = (await editVsdx(await source(change(original)), [turn])).bytes;
+	else {
+		// Turned in the file without laying the connector out again.
+		const xml = change(original);
+		expect(xml).not.toBe(original);
+		bytes = await source(xml);
+	}
+	expect(visioUngroupCommand((await parseVsdx(bytes)).pages[0]!, ['4'])).toBeUndefined();
+	await expect(editVsdx(bytes, [{ type: 'ungroup-shape', ...group }])).rejects.toMatchObject({
 		code: 'UNSUPPORTED_GROUP_EDIT',
 	});
 });

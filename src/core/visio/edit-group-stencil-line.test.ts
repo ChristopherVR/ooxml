@@ -2,7 +2,6 @@ import JSZip from 'jszip';
 import { expect, it, describe } from 'vitest';
 import { editVsdx, type VisioEdit } from './edit';
 import { visioPointGlue } from './edit-connector-glue';
-import type { VisioPage, VisioShape } from './model';
 import { VisioPackage } from './package';
 import { parseVsdx } from './parser';
 import { shapeChain } from './edit-connector-world';
@@ -11,6 +10,7 @@ import {
 	BOX_LINE,
 	c,
 	DOUBLE_LINE,
+	drawnPoints,
 	GLUED,
 	lineDrawing,
 	ROTATED_LINE,
@@ -27,28 +27,6 @@ const run = async (bytes: Uint8Array, ...edits: VisioEdit[]) =>
 	(await editVsdx(bytes, edits)).bytes;
 const model = async (bytes: Uint8Array) => (await parseVsdx(bytes)).pages[0]!;
 
-/** The points a shape is drawn through on the page, whatever groups it sits in. */
-function drawn(page: VisioPage, id: string): number[][] {
-	const find = (shapes: readonly VisioShape[], trail: VisioShape[]): VisioShape[] | undefined => {
-		for (const item of shapes) {
-			const found = item.id === id ? [...trail, item] : find(item.children, [...trail, item]);
-			if (found) return found;
-		}
-		return undefined;
-	};
-	const chain = find(page.shapes, [])!;
-	return chain.at(-1)!.geometry.flatMap(({ path }) =>
-		[...path.matchAll(/[ML]\s*([-\d.eE+]+)[\s,]+([-\d.eE+]+)/g)].map((match) => {
-			let point = [Number(match[1]), Number(match[2])];
-			for (const { transform: m } of [...chain].reverse())
-				point = [
-					m[0] * point[0]! + m[2] * point[1]! + m[4],
-					m[1] * point[0]! + m[3] * point[1]! + m[5],
-				];
-			return point;
-		}),
-	);
-}
 const near = (actual: number[][], expected: number[][]) => {
 	expect(actual).toHaveLength(expected.length);
 	actual.flat().forEach((value, index) => expect(value).toBeCloseTo(expected.flat()[index]!, 6));
@@ -90,9 +68,9 @@ const ungroup = async (bytes: Uint8Array, id: string) =>
 describe.each(FORMS)('a stencil line drawn as a %s in a group', (_, form) => {
 	it('is drawn where it was, moves with the group and comes out in place', async () => {
 		const bytes = await lineDrawing(form);
-		const before = drawn(await model(bytes), '3');
+		const before = drawnPoints(await model(bytes), '3');
 		const { id, bytes: grouped } = await group(bytes);
-		near(drawn(await model(grouped), '3'), before);
+		near(drawnPoints(await model(grouped), '3'), before);
 		const cells = await own(grouped);
 		// The ends are points of the group and the pin is still the master's formula of them.
 		expect(cells.get('BeginX')!.f).toBe(visioPointGlue('1', 1));
@@ -111,9 +89,9 @@ describe.each(FORMS)('a stencil line drawn as a %s in a group', (_, form) => {
 			y: pinY + 2,
 		});
 		const shifted = before.map(([x, y]) => [x! + 1, y! + 2]);
-		near(drawn(await model(moved), '3'), shifted);
+		near(drawnPoints(await model(moved), '3'), shifted);
 		const loose = await ungroup(moved, id);
-		near(drawn(await model(loose), '3'), shifted);
+		near(drawnPoints(await model(loose), '3'), shifted);
 		expect((await model(loose)).connectors).toHaveLength(2);
 		// Straight back out, the line has the values it started with.
 		const back = await own(await ungroup(grouped, id));
@@ -151,12 +129,12 @@ describe.each(FORMS)('a stencil line drawn as a %s in a group', (_, form) => {
 			shapeId: id,
 			angle: Math.PI / 2,
 		});
-		const quarter = drawn(await model(bytes), '3').map(([x, y]) => [
+		const quarter = drawnPoints(await model(bytes), '3').map(([x, y]) => [
 			at.pinX - (y! - at.pinY),
 			at.pinY + (x! - at.pinX),
 		]);
-		near(drawn(await model(turned), '3'), quarter);
-		const loose = drawn(await model(await ungroup(turned, id)), '3');
+		near(drawnPoints(await model(turned), '3'), quarter);
+		const loose = drawnPoints(await model(await ungroup(turned, id)), '3');
 		// The box form names its corners from the lower left, so its path may run the other way.
 		near(loose, quarter);
 	});
@@ -165,7 +143,7 @@ describe.each(FORMS)('a stencil line drawn as a %s in a group', (_, form) => {
 it('follows a shape outside the group it is glued to', async () => {
 	const { bytes } = await group(await lineDrawing(FORMS[0]![1]), ['1', '3']);
 	const moved = await run(bytes, { type: 'move-shape', ...PAGE, shapeId: '2', x: 6, y: 7 });
-	const points = drawn(await model(moved), '3');
+	const points = drawnPoints(await model(moved), '3');
 	near(points, [
 		[2.5, 6],
 		[5.5, 7],

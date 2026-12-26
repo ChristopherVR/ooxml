@@ -13,6 +13,8 @@ import {
 import { shiftGroupConnector } from './edit-group-connector';
 import { rerouteConnector, routeOf } from './edit-connector-reroute';
 import { isNativeGlueCell } from './edit-connector-glue';
+import { ungroupedRoute } from './edit-group-route';
+import type { VisioRoutePoint } from './connector-route';
 import { assertStencilLinePath, isStencilLine, stencilLinePath } from './edit-stencil-line';
 import { effectiveCells } from './edit-stencil-connector';
 import {
@@ -238,8 +240,8 @@ export function groupVisioShapes(
  * (`instances`) takes its page pin as a local value. Out of a rotated or flipped group its angle
  * and flips change as those of a plain member do; they are returned, with its pin in place, for
  * the caller to write, which refreshes what its master computes.
- * A straight connector is drawn again between its ends. What Visio makes of the bends of another
- * route, which would no longer run along the page, was not recorded.
+ * Out of such a group a straight connector is drawn again between its ends, and a right-angle one
+ * keeps its route when that runs along the page (`ungroupedRoute`).
  */
 export function ungroupVisioShape(
 	root: Element,
@@ -319,11 +321,18 @@ export function ungroupVisioShape(
 	const [a, b, c, d, e, f] = parent.matrix;
 	const oneFlip = parent.flipX !== parent.flipY;
 	const turned = parent.angle !== 0 || parent.flipX || parent.flipY;
-	if (turned && members.some((member) => groupConnector(member) && routeOf(member) !== 'straight'))
-		fail(
-			'UNSUPPORTED_GROUP_EDIT',
-			'A rotated or flipped group that holds bent connectors cannot be ungrouped yet.',
-		);
+	const routes = new Map<Element, readonly VisioRoutePoint[]>();
+	if (turned)
+		for (const member of members) {
+			const route = groupConnector(member) && routeOf(member);
+			if (!route || route === 'straight') continue;
+			if (route === 'curved')
+				fail(
+					'UNSUPPORTED_GROUP_EDIT',
+					'A rotated or flipped group that holds curved connectors cannot be ungrouped yet.',
+				);
+			routes.set(member, ungroupedRoute(member, parent.matrix));
+		}
 	const plans = members.map((member) => {
 		const box = transformOf(member, instances);
 		let angle = parent.angle + (oneFlip ? -box.angle : box.angle);
@@ -408,6 +417,7 @@ export function ungroupVisioShape(
 			if (line)
 				rerouteConnector(new Map([[edit.pageId, root]]), edit.pageId, line, check, {
 					free: pageEnds.get(member)!,
+					...(routes.has(member) ? { path: routes.get(member)! } : {}),
 				});
 			// A drawing beside the run of its ends would come out mirrored from a flipped group.
 			const path = linePaths.get(member);

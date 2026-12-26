@@ -1573,8 +1573,12 @@ Still refused, with a plain reason:
   refused. Visio's own save of such a group was not recorded.)
 - Pasting a stencil shape into another drawing, or onto another page: the
   clipboard needs the same master and the same page settings.
-- Ungrouping a rotated or flipped group that holds connectors with bends, or a group that a
-  connector is glued to.
+- Ungrouping a group that a connector is glued to, or a rotated or flipped group that holds a
+  connector with bends. (Update 2026-12-27: a right-angle connector whose runs lie along the page,
+  as Visio routes it in such a group, now keeps its route when the group is ungrouped. Still
+  refused in a rotated or flipped group: a curved connector, one with a label or a line jump, and
+  one whose bends run at an angle to the page. `scripts/office/visio/record-visio-group-lines.ps1`
+  records what Visio does with these, and with a stencil line in a group; it has not been run.)
 - Change Shape when a connector is glued to a connection point of the shape,
   when a glued connector would have to follow another size, or when the shape
   changed its master's outline by hand. A drawn shape still changes to a Basic

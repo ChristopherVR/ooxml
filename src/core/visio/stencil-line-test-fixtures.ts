@@ -1,6 +1,7 @@
 import { escapeXmlAttr } from '../opc/signature/xml-utils';
 import { finiteNumberText } from '../units/finite';
 import { fixture, shape } from './test-fixtures';
+import type { VisioPage, VisioShape } from './model';
 import { visioPointGlue } from './edit-connector-glue';
 
 export const c = (name: string, value: string | number, formula = '', unit = '') =>
@@ -119,3 +120,26 @@ const section = (index: number, y: number) =>
 /** The turned form as saved over the run of `GLUED`, with one path at each distance from the run. */
 export const turnedLine = (...offsets: number[]) =>
 	TURNED + ENDS + offsets.map((y, index) => section(index, y)).join('');
+
+/** The points a shape is drawn through on the page, whatever groups it sits in. */
+export function drawnPoints(page: VisioPage, id: string): number[][] {
+	const find = (shapes: readonly VisioShape[], trail: VisioShape[]): VisioShape[] | undefined => {
+		for (const item of shapes) {
+			const found = item.id === id ? [...trail, item] : find(item.children, [...trail, item]);
+			if (found) return found;
+		}
+		return undefined;
+	};
+	const chain = find(page.shapes, [])!;
+	return chain.at(-1)!.geometry.flatMap(({ path }) =>
+		[...path.matchAll(/[ML]\s*([-\d.eE+]+)[\s,]+([-\d.eE+]+)/g)].map((match) => {
+			let point = [Number(match[1]), Number(match[2])];
+			for (const { transform: m } of [...chain].reverse())
+				point = [
+					m[0] * point[0]! + m[2] * point[1]! + m[4],
+					m[1] * point[0]! + m[3] * point[1]! + m[5],
+				];
+			return point;
+		}),
+	);
+}

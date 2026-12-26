@@ -1,5 +1,6 @@
 import type { VisioPage, VisioShape } from '../model';
 import type { VisioGroupShapesEdit, VisioUngroupShapeEdit } from '../edit-group-commands';
+import { composeMatrix } from '../edit-connector-world';
 import { visioShapePageBounds } from './diagram-parts';
 import { visioStencilShape } from './formatting';
 import { connectorsFromShape, hasLockedLayer, topShapeById } from './page-shape-index';
@@ -105,6 +106,20 @@ const straight = (shape: VisioShape): boolean =>
 	shape.geometry.length > 0 &&
 	shape.geometry.every(({ path }) => /^\s*M[\d\s,.eE+-]*L[\d\s,.eE+-]*$/.test(path));
 
+/** A right-angle connector without a label whose runs are level or plumb on the page. */
+function runsAlongPage(shape: VisioShape, group: VisioShape): boolean {
+	const path = shape.geometry.length === 1 ? shape.geometry[0]!.path : '';
+	if (shape.text.plainText.trim() || !/^\s*M[\d\s,.eEL+-]*$/.test(path)) return false;
+	const values = path.match(/[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?/g)?.map(Number) ?? [];
+	const [a, b, c, d] = composeMatrix(group.transform, shape.transform);
+	for (let index = 2; index + 1 < values.length; index += 2) {
+		const x = values[index]! - values[index - 2]!,
+			y = values[index + 1]! - values[index - 1]!;
+		if (Math.min(Math.abs(a * x + c * y), Math.abs(b * x + d * y)) > 1e-6) return false;
+	}
+	return true;
+}
+
 /** Ungroup exactly one selected top-level group. */
 export function visioUngroupCommand(
 	page: VisioPage,
@@ -113,9 +128,11 @@ export function visioUngroupCommand(
 	const id = shapeIds.length === 1 ? shapeIds[0]! : undefined;
 	const group = id === undefined ? undefined : visioMovableGroup(page, id);
 	if (!group || page.connectors.some((connection) => connection.toShapeId === id)) return undefined;
-	// A turned or flipped group cannot let go of a connector with bends.
+	// A turned or flipped group lets go of a bent connector only when its runs lie along the page.
 	if (
-		group.children.some((member) => member.kind === 'connector' && !straight(member)) &&
+		group.children.some(
+			(member) => member.kind === 'connector' && !straight(member) && !runsAlongPage(member, group),
+		) &&
 		[1, 0, 0, 1].some((value, index) => Math.abs(group.transform[index]! - value) > 1e-9)
 	)
 		return undefined;

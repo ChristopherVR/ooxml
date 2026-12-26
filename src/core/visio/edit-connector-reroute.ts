@@ -118,6 +118,8 @@ export function rerouteConnector(
 		free?: Partial<Record<End, VisioRoutePoint>>;
 		route?: VisioConnectorRoute;
 		obstacles?: readonly VisioRouteBox[];
+		/** The right-angle route to lay it out along, in page points, instead of finding one. */
+		path?: readonly VisioRoutePoint[];
 	} = {},
 ): readonly string[] {
 	const root = roots.get(pageId)!;
@@ -147,8 +149,11 @@ export function rerouteConnector(
 		return target ? glueSites(root, target) : [{ point: options.free?.[end] ?? stored(end) }];
 	};
 	// An org chart reporting line leaves the bottom of the manager and enters the subordinate's top.
-	const org = stencil ? orgChartSites(root, shape, glue, sites) : undefined;
-	const chosen = org ?? chooseSites(sites('begin'), sites('end'));
+	const { path } = options;
+	const org = stencil && !path ? orgChartSites(root, shape, glue, sites) : undefined;
+	const chosen = path
+		? { begin: { point: path[0]! }, end: { point: path.at(-1)! } }
+		: (org ?? chooseSites(sites('begin'), sites('end')));
 	const routed = isRoutedStencilLine(shape);
 	if (isStencilLine(shape) && !routed) {
 		// A line master draws one straight run; its style is the master's, not a routing choice.
@@ -188,7 +193,7 @@ export function rerouteConnector(
 		return [];
 	if (options.route) setRouteCells(shape, options.route);
 	const obstacles =
-		route === 'right-angle'
+		route === 'right-angle' && !path
 			? (options.obstacles ??
 				connectorObstacles(
 					root,
@@ -204,6 +209,7 @@ export function rerouteConnector(
 			: [];
 	// Visio spaces a right-angle route apart from the unrelated connectors it would run on.
 	const space = (vertices: VisioRoutePoint[]) => {
+		if (path) return path.map(inParent);
 		const spaced =
 			route === 'right-angle'
 				? spaceConnectorRoute(root, glue, vertices, obstacles, org ? {} : slidingEnds(chosen))
@@ -221,7 +227,9 @@ export function rerouteConnector(
 				route,
 				// Visio's own side choice first; the general router when that path is blocked.
 				space(
-					(org ? undefined : stencilConnectorPath(walk('begin'), walk('end'), route, obstacles)) ??
+					(org || path
+						? undefined
+						: stencilConnectorPath(walk('begin'), walk('end'), route, obstacles)) ??
 						routeVertices(route, chosen, obstacles),
 				),
 				check,
