@@ -96,12 +96,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `src/ui/src/visio/viewer-thesaurus.test.ts`. Open: a built-in grammar engine, dictionaries of
       our own (none ship, by choice), and marking a provider's findings in the text.
 
-- [ ] **P2** The Word, Excel, PowerPoint and e-mail PDF exports embed only fonts with TrueType
-      outlines. The shared writer also embeds OpenType fonts with CFF outlines, CID-keyed ones
-      included (`pdf/write/pdf-embedded-font.ts`, its `openType` option), but only the Visio export
-      asks for it; the others need their measuring and glyph outlines (`text/truetype/outline.ts`) to read
-      CFF first.
-
 - [ ] **P2** E-mail to PDF (`ooxml-core/email`, [e-mail import](../shared/email.md)) lays HTML bodies
       out with tables (`colspan` and `rowspan`), boxes, backgrounds, `cid:` / `data:` background
       pictures, solid, dashed, dotted and double borders, simple left and right floats, flex

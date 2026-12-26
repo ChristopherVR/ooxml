@@ -8,6 +8,8 @@ import { INDENT_PX_PER_LEVEL } from '../layout/units';
 import { calcDrawingCoordinate } from '../../drawingml/print-font-size';
 import {
 	buildVectorPdf,
+	hasOpenTypeFont,
+	loadOpenTypeReader,
 	pdfALevel,
 	PdfVectorPage,
 	staticPdfFonts,
@@ -188,11 +190,14 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 	const calcPivots = calcProfile
 		? workbook.sheets.map((_, index) => calcPivotPrint(workbook, index, calcSource))
 		: [];
+	const openType =
+		options.openType ?? (hasOpenTypeFont(options.fonts) ? await loadOpenTypeReader() : undefined);
 	// The refreshed report and separately selected source sheets use the same reference device.
 	const fonts = staticPdfFonts(
 		calcProfile
 			? {
 					...options,
+					...(openType && { openType }),
 					truncateWidths: true,
 					fontSubstitutions: {
 						'Aptos Narrow': 'Arial Narrow',
@@ -202,7 +207,7 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 						...options.fontSubstitutions,
 					},
 				}
-			: options,
+			: { ...options, ...(openType && { openType }) },
 		pairKerning,
 	);
 	const pages: PdfVectorPage[] = [];

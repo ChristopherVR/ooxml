@@ -305,6 +305,21 @@ export interface OpenTypeReader {
 	readonly cidKeyed: (table: Uint8Array, glyphCount: number) => CidKeyedCff | undefined;
 }
 
+/** Whether any supplied font file is an OpenType CFF font (including inside WOFF or TTC). */
+export function hasOpenTypeFont(fonts?: readonly PdfFontFile[]): boolean {
+	return !!fonts?.some(({ data }) => {
+		const raw = sfntFromWebFont(data);
+		if (raw.length < 12) return false;
+		const isTag = (at: number, a: number, b: number, c: number, d: number) =>
+			raw[at] === a && raw[at + 1] === b && raw[at + 2] === c && raw[at + 3] === d;
+		const base =
+			isTag(0, 0x74, 0x74, 0x63, 0x66) && raw.length >= 16
+				? new DataView(raw.buffer, raw.byteOffset, raw.byteLength).getUint32(12)
+				: 0;
+		return base + 4 <= raw.length && isTag(base, 0x4f, 0x54, 0x54, 0x4f);
+	});
+}
+
 /** What `PdfFontSet` needs to take OpenType fonts, loaded by the exports that offer that. */
 export async function loadOpenTypeReader(): Promise<OpenTypeReader> {
 	const [{ cffKeying }, { readCidKeyedCff }] = await Promise.all([

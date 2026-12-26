@@ -56,9 +56,13 @@ export async function renderEmailPdf(
 	if (!(margin >= 0 && 2 * margin < Math.min(size.width, size.height) - 72))
 		throw new RangeError('The page margin leaves no room for text.');
 	const fontSize = Math.min(Math.max(options.fontSize ?? 11, 4), 72);
+	const openType = writer.hasOpenTypeFont(options.fonts)
+		? await writer.loadOpenTypeReader()
+		: undefined;
 	const fonts = staticPdfFonts({
 		...(options.fonts && { fonts: options.fonts }),
 		...(options.pdfA && { pdfA: true }),
+		...(openType && { openType }),
 	});
 	const flow = new PdfFlow(
 		writer,

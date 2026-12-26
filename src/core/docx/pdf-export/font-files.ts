@@ -15,6 +15,7 @@ import {
 	parseTrueType,
 	type TrueTypeFont,
 } from '../../text/index';
+import type { CffKeying } from '../../text/truetype/cff';
 import { sfntFromWebFont } from '../../text/truetype/woff';
 import { familyKeys, wordDefaultFaces, wordSymbolFace } from '../word-default-faces';
 
@@ -49,10 +50,14 @@ export class DocxPdfFontFiles {
 	readonly #mapping: ReadonlyMap<string, string>;
 	readonly #matches = new Map<string, DocxPdfFontMatch | undefined>();
 
-	constructor(files: readonly PdfFontFile[], substitutions: Readonly<Record<string, string>> = {}) {
+	constructor(
+		files: readonly PdfFontFile[],
+		substitutions: Readonly<Record<string, string>> = {},
+		cff?: CffKeying,
+	) {
 		this.faces = files.flatMap((file) => {
 			// A WOFF 1.0 web font is measured from its unpacked sfnt, as the PDF embeds it.
-			const font = parseTrueType(sfntFromWebFont(file.data));
+			const font = parseTrueType(sfntFromWebFont(file.data), { cff });
 			return font ? [{ family: file.family, bold: !!file.bold, italic: !!file.italic, font }] : [];
 		});
 		for (const face of this.faces) {

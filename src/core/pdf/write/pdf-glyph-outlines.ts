@@ -83,6 +83,14 @@ export function glyphSegments(
 		cx = x;
 		cy = y;
 	};
+	const cubic = (x1: number, y1: number, x2: number, y2: number, x: number, y: number) => {
+		const [mx1, my1] = local(x1, y1);
+		const [mx2, my2] = local(x2, y2);
+		const [mx3, my3] = local(x, y);
+		out.push({ t: 'C', x1: mx1, y1: my1, x2: mx2, y2: my2, x: mx3, y: my3 });
+		cx = x;
+		cy = y;
+	};
 	for (const command of glyphOutlinePath(font.font, glyph)) {
 		if (command.t === 'Z') out.push({ t: 'Z' });
 		else if (command.t === 'M') {
@@ -100,6 +108,18 @@ export function glyphSegments(
 				out.push({ t: 'L', x, y });
 			}
 			[cx, cy] = [command.x, command.y];
+		} else if (command.t === 'C') {
+			if (options.bend) {
+				// Two halves (de Casteljau) keep a bent cubic close to the bent outline.
+				const [ax, ay] = [(cx + command.x1) / 2, (cy + command.y1) / 2];
+				const [bx, by] = [(command.x1 + command.x2) / 2, (command.y1 + command.y2) / 2];
+				const [dx, dy] = [(command.x2 + command.x) / 2, (command.y2 + command.y) / 2];
+				const [ex, ey] = [(ax + bx) / 2, (ay + by) / 2];
+				const [fx, fy] = [(bx + dx) / 2, (by + dy) / 2];
+				const [mx, my] = [(ex + fx) / 2, (ey + fy) / 2];
+				cubic(ax, ay, ex, ey, mx, my);
+				cubic(fx, fy, dx, dy, command.x, command.y);
+			} else cubic(command.x1, command.y1, command.x2, command.y2, command.x, command.y);
 		} else if (options.bend) {
 			// Two halves (de Casteljau) keep a bent curve close to the bent outline.
 			const mx = (cx + 2 * command.cx + command.x) / 4;

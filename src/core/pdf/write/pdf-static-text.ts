@@ -1,5 +1,6 @@
 import {
 	PdfFontSet,
+	type OpenTypeReader,
 	type PdfEmbeddedFont,
 	type PdfFontFile,
 	type PdfPairKerning,
@@ -14,6 +15,8 @@ export interface StaticPdfFontOptions {
 	pdfA?: boolean;
 	/** Truncate embedded advances to whole thousandths of an em for the Calc print device. */
 	truncateWidths?: boolean;
+	/** Readers for OpenType CFF font tables (`loadOpenTypeReader`). */
+	openType?: OpenTypeReader;
 }
 
 export function staticPdfFonts(
@@ -30,6 +33,7 @@ export function staticPdfFonts(
 	return new RankedPdfFontSet(options.fonts, {
 		embedAll: options.pdfA === true,
 		truncateWidths: options.truncateWidths === true,
+		...(options.openType && { openType: options.openType }),
 		...(pairKerning && { pairKerning }),
 		substitute: (family) => substitutions.get(family.trim().toLowerCase()),
 	});

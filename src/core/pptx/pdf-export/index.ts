@@ -1,7 +1,9 @@
 import {
 	collectSvgImages,
 	descendantElements,
+	hasOpenTypeFont,
 	IDENTITY,
+	loadOpenTypeReader,
 	optimizePdfPicture,
 	parseSvgMarkup,
 	pdfCssTextWidth,
@@ -142,7 +144,9 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 			? import('./equations')
 			: undefined,
 	]);
-	const fonts = staticPdfFonts(options);
+	const openType =
+		options.openType ?? (hasOpenTypeFont(options.fonts) ? await loadOpenTypeReader() : undefined);
+	const fonts = staticPdfFonts({ ...options, ...(openType && { openType }) });
 	const substituteTextWidth = (text: string, style: Parameters<SvgTextMeasurer>[1]) => {
 		if (fonts.prefers(style.family) || style.italic) return undefined;
 		const em = designTextWidthEm(text, firstFamily(style.family), style.bold);

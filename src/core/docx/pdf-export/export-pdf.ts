@@ -29,7 +29,12 @@ import {
 	type OversizedCantSplitRow,
 	type TextMeasurer,
 } from '../layout/index';
-import type { PdfFontFile, PdfPairKerning } from '../../pdf/write/pdf-embedded-font';
+import {
+	hasOpenTypeFont,
+	loadOpenTypeReader,
+	type PdfFontFile,
+	type PdfPairKerning,
+} from '../../pdf/write/pdf-embedded-font';
 import { DocxPdfFontSet } from './pdf-font-set';
 import { buildVectorPdf, PdfVectorPage, type PdfVectorOptions } from '../../pdf/write/pdf-vector';
 import { DocxPdfFontFiles } from './font-files';
@@ -344,7 +349,8 @@ export async function exportDocxPdf(
 				...(await (await import('../embedded-fonts')).embeddedFontFiles(model, supplied)),
 			]
 		: supplied;
-	const files = new DocxPdfFontFiles(fonts, options.fontSubstitutions);
+	const openType = hasOpenTypeFont(fonts) ? await loadOpenTypeReader() : undefined;
+	const files = new DocxPdfFontFiles(fonts, options.fontSubstitutions, openType?.keying);
 	// The symbol fonts' glyph tables load with the export, not with the docx entry points.
 	const [symbols, extras, { DocxPdfDrawings }, englishHyphenation] = await Promise.all([
 		import('../../text/symbol-fonts'),
@@ -452,6 +458,7 @@ export async function exportDocxPdf(
 		new DocxPdfFontSet(fonts, {
 			roundWidths: roundWordPdfAdvance,
 			embedAll: !!(options.pdfA || options.pdfUa),
+			...(openType && { openType }),
 			substitute: (family) =>
 				files.match(family, model.fontFallbacks?.get(family.toLowerCase()))?.family,
 			symbolGlyph,

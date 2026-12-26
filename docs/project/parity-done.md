@@ -456,6 +456,13 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `e2e/a11y/forced-colors.spec.ts`,
       `viewers/pptx/packages/react/src/styles/forced-colors.test.ts` (and the Vue and Angular ones).
 
+- [x] **P2** Word, Excel, PowerPoint and e-mail PDF exports embed OpenType fonts with CFF outlines
+      (name-keyed and CID-keyed) on demand via `hasOpenTypeFont` and `loadOpenTypeReader`, and
+      `glyphOutlinePath` (`src/core/text/truetype/cff-outline.ts`, `outline.ts`) and
+      `pdf-glyph-outlines.ts` decode and map Type 2 CFF cubic outlines. Evidence:
+      `src/core/text/truetype/cff-outline.test.ts`,
+      `src/core/pdf/write/pdf-opentype-exports.test.ts`.
+
 ### Screen capture and slide creation
 
 - [x] Word, Excel and PowerPoint insert a screenshot from the browser's shared-surface picker.

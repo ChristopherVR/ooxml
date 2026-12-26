@@ -4,12 +4,14 @@
  * instructions are ignored, as PDF viewers ignore them. DOM-free; malformed data yields the
  * commands read so far, never an exception.
  */
+import { cffGlyphOutlinePath } from './cff-outline';
 import type { TrueTypeFont } from './parse';
 
 export type GlyphPathCommand =
 	| { t: 'M'; x: number; y: number }
 	| { t: 'L'; x: number; y: number }
 	| { t: 'Q'; cx: number; cy: number; x: number; y: number }
+	| { t: 'C'; x1: number; y1: number; x2: number; y2: number; x: number; y: number }
 	| { t: 'Z' };
 
 interface Point {
@@ -161,6 +163,10 @@ function contourCommands(points: readonly Point[], out: GlyphPathCommand[]): voi
 
 /** The outline of `glyph` in font units (y up), as path commands; empty for a blank glyph. */
 export function glyphOutlinePath(font: TrueTypeFont, glyph: number): GlyphPathCommand[] {
+	const cff = font.tables.get('CFF ');
+	if (cff && !font.tables.has('glyf')) {
+		return cffGlyphOutlinePath(font.data.subarray(cff.offset, cff.offset + cff.length), glyph);
+	}
 	const out: GlyphPathCommand[] = [];
 	for (const contour of glyphContours(font, glyph)) contourCommands(contour, out);
 	return out;
