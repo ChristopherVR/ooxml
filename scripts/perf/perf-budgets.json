@@ -66,6 +66,7 @@
 		"package/ooxml-core/vba": 143360,
 		"package/ooxml-core/vba/run": 98304,
 		"package/ooxml-core/vba/run/excel": 109568,
+		"package/ooxml-core/vba/run/excel-edits": 135168,
 		"package/ooxml-core/vba/worker": 300032,
 		"package/ooxml-core/vba/worker-source": 206848,
 		"package/ooxml-core/visio": 620544,

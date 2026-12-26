@@ -94,6 +94,8 @@ try {
 		'dist/vba/worker-source/index.mjs',
 		'dist/vba/run/excel/index.mjs',
 		'dist/vba/run/excel/index.cjs',
+		'dist/vba/run/excel-edits/index.mjs',
+		'dist/vba/run/excel-edits/index.cjs',
 	]) {
 		assert(files.has(file), `the package is missing ${file}`);
 		const text = await readFile(path.join(root, file), 'utf8');
@@ -109,16 +111,18 @@ try {
 		// A bundler comment names the source file `vba/run/excel-values.ts`; an import or a
 		// reference to the entry would be `vba/run/excel'`, `vba/run/excel/` or `excelHostExtras`.
 		assert(
-			!/vba\/run\/excel(?:['"/]|\/index)|excelHostExtras/.test(text),
+			!/vba\/run\/excel(?:-edits)?(?:['"/]|\/index)|excelHostExtras|excelEditExtras/.test(text),
 			`${file} reaches vba/run/excel`,
 		);
 	}
-	const excelEntry = await readFile(path.join(root, 'dist/vba/run/excel/index.mjs'), 'utf8');
-	assert(
-		/from\s*["']ooxml-core\/vba\/run["']/.test(excelEntry) &&
-			!/class VbaHostError/.test(excelEntry),
-		'the Excel host parts must import VbaHostError from ooxml-core/vba/run',
-	);
+	for (const file of ['dist/vba/run/excel/index.mjs', 'dist/vba/run/excel-edits/index.mjs']) {
+		const excelEntry = await readFile(path.join(root, file), 'utf8');
+		assert(
+			/from\s*["']ooxml-core\/vba\/run["']/.test(excelEntry) &&
+				!/class VbaHostError/.test(excelEntry),
+			`${file} must import VbaHostError from ooxml-core/vba/run`,
+		);
+	}
 	assert(
 		!('vba-interpreter' in (manifest.dependencies ?? {})),
 		'vba-interpreter must stay inlined',

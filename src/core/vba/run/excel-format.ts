@@ -9,13 +9,16 @@ import { VbaHostError, type VbaHostObjects } from './host-objects';
 import { officeLong } from './office';
 import { color, colorKey } from './excel-format-values';
 import { fontMembers, fontPatch, flag, readFont, underlineConstants } from './excel-font-values';
-import type { ExcelCharactersExtras, ExcelInteriorExtras } from './excel-extras';
+import type { ExcelCharactersExtras, ExcelExtend, ExcelInteriorExtras } from './excel-extras';
 import type { VbaWorksheetPort } from './office-excel';
 import type { VbaWireObject, VbaWireValue } from './wire';
 
 export { underlineConstants };
 
-export function defineFormatClasses(objects: VbaHostObjects, interior?: readonly string[]) {
+export function defineFormatClasses(
+	objects: Pick<VbaHostObjects, 'defineClass'>,
+	interior?: readonly string[],
+) {
 	for (const name of ['Font', 'Interior']) {
 		const fields = name === 'Font' ? fontMembers : (interior ?? ['Color']);
 		objects.defineClass({
@@ -57,6 +60,7 @@ export function rangeFormat(
 	},
 	application: () => VbaWireObject,
 	parent: () => VbaWireObject,
+	extend: ExcelExtend,
 ) {
 	const read = (field: string): VbaWireValue => {
 		if (!sheet.cellStyle) throw new VbaHostError(438);
@@ -133,21 +137,28 @@ export function rangeFormat(
 	const object = (name: 'Font' | 'Interior') => {
 		const field = (key: string) => (name === 'Interior' ? 'Fill' : key);
 		const interior = name === 'Interior' ? input.extras?.interior : undefined;
-		return objects.add(name, {
-			get: (key) =>
-				key === 'Application'
-					? application()
-					: key === 'Parent'
-						? parent()
-						: interior
-							? interior.read(sheet, key, common)
-							: read(field(key)),
-			let: (key, _args, value) => {
-				if (!interior) return write(field(key), value);
-				if (input.readOnly()) throw new VbaHostError(1004);
-				interior.write(sheet, areas, key, value);
-			},
-		});
+		return objects.add(
+			name,
+			extend(
+				name,
+				{
+					get: (key) =>
+						key === 'Application'
+							? application()
+							: key === 'Parent'
+								? parent()
+								: interior
+									? interior.read(sheet, key, common)
+									: read(field(key)),
+					let: (key, _args, value) => {
+						if (!interior) return write(field(key), value);
+						if (input.readOnly()) throw new VbaHostError(1004);
+						interior.write(sheet, areas, key, value);
+					},
+				},
+				{ sheet, areas },
+			),
+		);
 	};
 	return {
 		getters: {

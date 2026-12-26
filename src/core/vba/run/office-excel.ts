@@ -2,6 +2,7 @@ import type { CellAddress, CellRange } from '../../xlsx/address';
 import type { RangeSearch } from '../../xlsx/edit/range-search';
 import { findConstants } from './excel-find';
 import { excelEvents, type ExcelApplicationState } from './excel-events';
+import type { ExcelSheetEdit } from './excel-extras';
 import { excelFunctions } from './excel-functions';
 import { specialCellConstants } from './excel-special-cells';
 import { combineRanges, unionAreas } from './excel-areas';
@@ -94,6 +95,11 @@ export interface VbaWorksheetPort {
 		options: { fill: boolean; r1c1: boolean; dynamic: boolean },
 	): void;
 	clearContents?(range: CellRange): void;
+	/**
+	 * The sheet as the editor's commands change it, for `extras.edits`. It throws when a macro may
+	 * not change the workbook now: read-only, shared, closed or replaced.
+	 */
+	edit?(): ExcelSheetEdit;
 }
 
 /** The open workbook, its visible sheet and bounded A1 cell values. */
@@ -104,7 +110,6 @@ export function excelVbaHost(
 		 * only this workbook's cells; the host must refuse (throw) once the workbook is not the open one.
 		 */
 		readonly evaluate?: (formula: string) => CellValue[][];
-		readonly selection?: (activeCell: boolean) => CellRange | readonly CellRange[] | undefined;
 		/** The workbook the project belongs to, when a button of this one runs a macro of another. */
 		readonly linked?: ExcelLinkedBook;
 		/** Shared by the hosts of one editor, so a linked macro can turn events off for this workbook. */
@@ -185,35 +190,38 @@ export function excelVbaHost(
 				if (input.isAddin?.()) throw new VbaHostError(91);
 				return get(args);
 			};
-		const application: VbaWireObject = objects.add('Application', {
-			let: (member, args, value) => {
-				if (member === 'EnableEvents') {
-					events.enabled = excelFlag(value);
-					return;
-				}
-				return active.assign(currentSheet)(member, args, value);
-			},
-			get: officeGetters({
-				Name: () => officeText('Microsoft Excel'),
-				EnableEvents: () => ({ t: 'boolean', v: events.enabled }),
-				...functions,
-				Selection: () => selection(false),
-				Union: (args) => combineRanges(refs, args, false, multiple),
-				Intersect: (args) => combineRanges(refs, args, true, multiple),
-				ActiveCell: () => selection(true),
-				ActiveWorkbook: () => activeWorkbook,
-				Workbooks: ([index]) =>
-					index && index.t !== 'missing' ? officeItem(open(), index, openBook) : workbooks,
-				ThisWorkbook: () => project.workbook,
-				Names: visible(active.names()),
-				ActiveSheet: () =>
-					input.isAddin?.() ? { t: 'object', id: null } : tabs.getters.ActiveSheet(),
-				Sheets: visible(tabs.getters.Sheets),
-				Charts: visible(tabs.getters.Charts),
-				Worksheets: visible(tabs.getters.Worksheets),
-				...active.sheetRanges(currentSheet),
+		const application: VbaWireObject = objects.add(
+			'Application',
+			active.extend('Application', {
+				let: (member, args, value) => {
+					if (member === 'EnableEvents') {
+						events.enabled = excelFlag(value);
+						return;
+					}
+					return active.assign(currentSheet)(member, args, value);
+				},
+				get: officeGetters({
+					Name: () => officeText('Microsoft Excel'),
+					EnableEvents: () => ({ t: 'boolean', v: events.enabled }),
+					...functions,
+					Selection: () => selection(false),
+					Union: (args) => combineRanges(refs, args, false, multiple),
+					Intersect: (args) => combineRanges(refs, args, true, multiple),
+					ActiveCell: () => selection(true),
+					ActiveWorkbook: () => activeWorkbook,
+					Workbooks: ([index]) =>
+						index && index.t !== 'missing' ? officeItem(open(), index, openBook) : workbooks,
+					ThisWorkbook: () => project.workbook,
+					Names: visible(active.names()),
+					ActiveSheet: () =>
+						input.isAddin?.() ? { t: 'object', id: null } : tabs.getters.ActiveSheet(),
+					Sheets: visible(tabs.getters.Sheets),
+					Charts: visible(tabs.getters.Charts),
+					Worksheets: visible(tabs.getters.Worksheets),
+					...active.sheetRanges(currentSheet),
+				}),
 			}),
-		});
+		);
 		return {
 			constants: objects.defineEnum({
 				xlSheetVisible: -1,
@@ -222,6 +230,7 @@ export function excelVbaHost(
 				...xlDirection,
 				...underlineConstants,
 				...input.extras?.interior?.constants,
+				...input.extras?.edits?.constants,
 				...referenceStyles,
 				...sheetTypes,
 				...findConstants,

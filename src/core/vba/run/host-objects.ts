@@ -67,6 +67,10 @@ export class VbaHostObjects {
 		return this.#subscribers.size > 0;
 	}
 
+	expects(event: string): boolean {
+		return [...this.#subscribers.keys()].some((key) => key.endsWith(event));
+	}
+
 	/** Only retain events for the current project's bound document handlers. */
 	watch(
 		documents: VbaLoadRequest['documentObjects'],
@@ -105,7 +109,11 @@ export class VbaHostObjects {
 		if (!this.#subscribers.size) return;
 		const module = this.#subscribers.get(owner().id + ':' + event.toLowerCase());
 		if (!module) return;
-		if (out.length >= 16) throw new VbaHostError(7);
+		if (out.length >= 16) {
+			// The edit is done, and no later event tells less than this one.
+			if (event.endsWith('Calculate')) return;
+			throw new VbaHostError(7);
+		}
 		out.push({ module, event, args: args() });
 	}
 
@@ -127,7 +135,11 @@ export class VbaHostObjects {
 		this.#events.push({ module, event: 'Activate', args: [], modal: true });
 	}
 
-	takeEvents(): VbaHostEvent[] {
+	/** Adds the events that follow from what a call did, or keeps them for its end (`later`). */
+	settle?: (later?: boolean) => void;
+
+	takeEvents(answered = false): VbaHostEvent[] {
+		if (answered) this.settle?.();
 		const events = this.#events;
 		this.#events = [];
 		return events;

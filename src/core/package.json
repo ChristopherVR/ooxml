@@ -244,6 +244,11 @@
 			"import": "./dist/vba/run/excel/index.mjs",
 			"require": "./dist/vba/run/excel/index.cjs"
 		},
+		"./vba/run/excel-edits": {
+			"types": "./dist/vba/run/excel-edits/index.d.ts",
+			"import": "./dist/vba/run/excel-edits/index.mjs",
+			"require": "./dist/vba/run/excel-edits/index.cjs"
+		},
 		"./vba/worker": {
 			"types": "./dist/vba/worker/index.d.ts",
 			"import": "./dist/vba/worker/index.mjs",

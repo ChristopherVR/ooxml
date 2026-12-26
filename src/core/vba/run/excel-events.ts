@@ -4,7 +4,7 @@ import { unionAreas } from './excel-areas';
 import type { VbaHostObjects } from './host-objects';
 import type { VbaWorksheetPort } from './office-excel';
 import type { VbaHostEvent } from './protocol';
-import type { VbaWireObject } from './wire';
+import type { VbaWireObject, VbaWireValue } from './wire';
 
 /** Explicit workbook commands, with a fresh ByRef Cancel for each attempt. */
 export type VbaWorkbookEvent =
@@ -15,11 +15,15 @@ export type VbaWorkbookEvent =
 /** An editor action on the worksheet identified by its port or stable identity. */
 export type VbaWorksheetEvent =
 	| {
-			readonly kind: 'Change' | 'SelectionChange';
+			/** The `Before` events ask: a handler that sets Cancel keeps the editor from acting. */
+			readonly kind: 'Change' | 'SelectionChange' | 'BeforeDoubleClick' | 'BeforeRightClick';
 			readonly sheet: object;
 			readonly areas: readonly CellRange[];
 	  }
-	| { readonly kind: 'Activate' | 'Deactivate'; readonly sheet: object };
+	| {
+			readonly kind: 'Activate' | 'Deactivate' | 'Calculate' | 'NewSheet';
+			readonly sheet: object;
+	  };
 
 /**
  * `Application.EnableEvents`, which Excel keeps for the application and not for one workbook. A
@@ -53,9 +57,17 @@ export function excelEvents(
 		if (!state.enableEvents) return;
 		const owner = () => worksheet(sheet);
 		let target: VbaWireObject | undefined;
-		const args = () => (areas ? [(target ??= multiple(sheet, areas))] : []);
-		if (sheet.codeName) objects.notify(owner, kind, args, out);
-		objects.notify(workbook, 'Sheet' + kind, () => [owner(), ...args()], out);
+		const args = (): VbaWireValue[] =>
+			areas
+				? [
+						(target ??= multiple(sheet, areas)),
+						...(kind.startsWith('B') ? [{ t: 'boolean', v: false } as const] : []),
+					]
+				: [];
+		// A new sheet has no handlers of its own yet, and its event is the workbook's.
+		const added = kind === 'NewSheet';
+		if (sheet.codeName && !added) objects.notify(owner, kind, args, out);
+		objects.notify(workbook, added ? kind : 'Sheet' + kind, () => [owner(), ...args()], out);
 	}
 	const selection = () => {
 		const picked = input.selection?.(false);
@@ -68,7 +80,12 @@ export function excelEvents(
 		set enabled(value: boolean) {
 			state.enableEvents = value;
 		},
-		changed: (sheet: VbaWorksheetPort, areas: readonly CellRange[]) => emit(sheet, 'Change', areas),
+		emit,
+		/** Excel computes a value before it raises Change, and moved cells after it (`moved`). */
+		changed(sheet: VbaWorksheetPort, areas: readonly CellRange[], moved?: boolean) {
+			objects.settle?.(moved);
+			emit(sheet, 'Change', areas);
+		},
 		select(sheet: VbaWorksheetPort, apply: () => void, areas: readonly CellRange[]) {
 			if (!state.enableEvents || !objects.watching) return apply();
 			const before = selection();

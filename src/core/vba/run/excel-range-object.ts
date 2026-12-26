@@ -1,6 +1,6 @@
 import type { CellRange } from '../../xlsx/address';
 import { areaCollection, boundedAreas, editAreas, sheetAreas, unionAreas } from './excel-areas';
-import type { ExcelHostExtras } from './excel-extras';
+import type { ExcelExtend, ExcelHostExtras } from './excel-extras';
 import { rangeFormat } from './excel-format';
 import { excelFind } from './excel-find';
 import type { excelEvents } from './excel-events';
@@ -34,6 +34,7 @@ export function excelRanges(
 	application: () => VbaWireObject,
 	worksheet: (sheet: VbaWorksheetPort) => VbaWireObject,
 	{ changed, select }: Pick<ReturnType<typeof excelEvents>, 'changed' | 'select'>,
+	extend: ExcelExtend,
 ) {
 	const find = excelFind(refs, (sheet, area) => range(sheet, area));
 	function multiple(
@@ -120,6 +121,7 @@ export function excelRanges(
 			input,
 			application,
 			(): VbaWireObject => handle,
+			extend,
 		);
 		const handler: VbaHostHandler = {
 			get: officeGetters({
@@ -272,7 +274,10 @@ export function excelRanges(
 			},
 		};
 		refs.remember(handler, sheet, areas);
-		const handle: VbaWireObject = objects.add('Range', handler);
+		const handle: VbaWireObject = objects.add(
+			'Range',
+			extend('Range', handler, { sheet, areas, unit }),
+		);
 		return handle;
 	};
 	const sheetRanges = (sheet: () => VbaWorksheetPort) => ({

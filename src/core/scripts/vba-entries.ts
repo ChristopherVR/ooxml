@@ -20,11 +20,15 @@ export const vbaEntries = {
 };
 
 /**
- * `vba/run/excel` holds Excel's larger host parts. It is built on its own so that it can take
+ * `vba/run/excel` holds Excel's larger host parts and `vba/run/excel-edits` the members its macro
+ * recorder writes most. They are built on their own so that they can take
  * the run entry's `VbaHostError` instead of a second copy: the page tells host errors apart with
- * `instanceof`, and a copy would turn error 1004 into a failed run. `vba/run` never imports it.
+ * `instanceof`, and a copy would turn error 1004 into a failed run. `vba/run` never imports them.
  */
-export const vbaExcelEntry = { 'vba/run/excel/index': 'vba/run/excel/index.ts' };
+export const vbaExcelEntry = {
+	'vba/run/excel/index': 'vba/run/excel/index.ts',
+	'vba/run/excel-edits/index': 'vba/run/excel-edits/index.ts',
+};
 
 export const vbaRunClasses: EsbuildPlugin = {
 	name: 'vba-run-classes',

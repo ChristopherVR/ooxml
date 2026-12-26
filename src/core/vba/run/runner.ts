@@ -849,7 +849,7 @@ export class VbaRunner {
 		try {
 			const value = await work();
 			if (signal.aborted) return;
-			const events = objects?.takeEvents();
+			const events = objects?.takeEvents(true);
 			reply = {
 				type: 'reply',
 				call,

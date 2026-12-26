@@ -1,6 +1,7 @@
 import type { SheetState, Worksheet } from '../../xlsx/model';
 import { VbaHostError, type VbaHostObjects } from './host-objects';
 import { officeCollection, officeGetters, officeItem, officeLong, officeText } from './office';
+import type { ExcelExtend } from './excel-extras';
 import type { VbaWorksheetPort } from './office-excel';
 import type { VbaWireObject, VbaWireValue } from './wire';
 
@@ -38,6 +39,7 @@ export function excelSheets(
 	worksheet: (sheet: VbaWorksheetPort) => VbaWireObject,
 	workbook: () => VbaWireObject,
 	application: () => VbaWireObject,
+	extend: ExcelExtend,
 ) {
 	const handles = new WeakMap<object, VbaWireObject>();
 	const carried = () => input.carriedTabs?.() ?? [];
@@ -90,6 +92,7 @@ export function excelSheets(
 	) {
 		const all = officeCollection(objects, name, items, make, {
 			getters: { Application: application, Parent: workbook },
+			extend,
 		});
 		return ([index]: readonly VbaWireValue[]) =>
 			index && index.t !== 'missing' ? officeItem(items(), index, make) : all;

@@ -1,4 +1,4 @@
-import { VbaHostError, type VbaHostObjects } from './host-objects';
+import { VbaHostError, type VbaHostHandler, type VbaHostObjects } from './host-objects';
 import type { VbaHostEvent, VbaHostMember } from './protocol';
 import type { VbaWorkbookEvent, VbaWorksheetEvent } from './excel-events';
 import type { VbaWireObject, VbaWireValue } from './wire';
@@ -40,7 +40,7 @@ export function officeReadClass(objects: VbaHostObjects, name: string, members: 
 }
 
 export function officeCollectionClass(
-	objects: VbaHostObjects,
+	objects: Pick<VbaHostObjects, 'defineClass'>,
 	name: string,
 	extraMembers: readonly VbaHostMember[] = [],
 ) {
@@ -62,9 +62,11 @@ export function officeCollection<T extends { readonly name: string }>(
 	options: {
 		readonly error?: number;
 		readonly getters?: Readonly<Record<string, Getter>>;
+		/** Completes the handler with members of its own; see `ExcelExtend`. */
+		readonly extend?: (cls: string, handler: VbaHostHandler) => VbaHostHandler;
 	} = {},
 ): VbaWireObject {
-	return objects.add(className, {
+	const handler: VbaHostHandler = {
 		get: officeGetters({
 			Count: () => officeLong(items().length),
 			Item: ([index]) => officeItem(items(), index, wrap, options.error),
@@ -75,7 +77,8 @@ export function officeCollection<T extends { readonly name: string }>(
 			if (entries.length > COLLECTION_LIMIT) throw new VbaHostError(7);
 			return entries.map(wrap);
 		},
-	});
+	};
+	return objects.add(className, options.extend?.(className, handler) ?? handler);
 }
 
 export function officeItem<T extends { readonly name: string }>(

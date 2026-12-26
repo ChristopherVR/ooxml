@@ -17,7 +17,8 @@ type SheetChange =
 	| 'merge'
 	| 'write'
 	| 'writeFormulas'
-	| 'clearContents';
+	| 'clearContents'
+	| 'edit';
 
 /** The sheets of a linked workbook: what a macro reads, and nothing it could change. */
 export type VbaLinkedSheetPort = Omit<VbaWorksheetPort, SheetChange>;
@@ -27,7 +28,10 @@ export type VbaLinkedSheetPort = Omit<VbaWorksheetPort, SheetChange>;
  * of its macros. `ThisWorkbook` and the document modules are this workbook; `ActiveWorkbook`,
  * `ActiveSheet`, `Selection` and unqualified ranges stay the workbook on screen.
  */
-export interface ExcelLinkedBook extends Omit<ExcelBookInput, 'sheets' | 'readOnly' | 'extras'> {
+export interface ExcelLinkedBook extends Omit<
+	ExcelBookInput,
+	'sheets' | 'readOnly' | 'extras' | 'edits'
+> {
 	readonly sheets: () => readonly VbaLinkedSheetPort[];
 	/** Evaluates a formula over this workbook's own cells, as `evaluate` does for the other one. */
 	readonly evaluate?: (formula: string) => CellValue[][];
@@ -50,6 +54,7 @@ const refused: Readonly<Record<SheetChange, PropertyDescriptor>> = {
 	write: { value: refuse },
 	writeFormulas: { value: refuse },
 	clearContents: { value: refuse },
+	edit: { value: refuse },
 };
 
 /**

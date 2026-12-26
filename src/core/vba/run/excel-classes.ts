@@ -5,7 +5,19 @@ import type { ExcelHostExtras } from './excel-extras';
 import { functionMembers as baseFunctionMembers } from './excel-functions';
 
 /** The product object model available to this workbook's interpreter. */
-export function defineExcelClasses(objects: VbaHostObjects, extras?: ExcelHostExtras): void {
+export function defineExcelClasses(
+	host: Pick<VbaHostObjects, 'defineClass'>,
+	extras?: ExcelHostExtras,
+): void {
+	const edits = extras?.edits;
+	const objects: typeof host = {
+		defineClass: (cls) =>
+			host.defineClass({
+				...cls,
+				members: [...cls.members, ...(edits?.members[cls.name] ?? [])],
+			}),
+	};
+	edits?.classes.forEach((cls) => host.defineClass(cls));
 	defineFormatClasses(objects, extras?.interior?.members);
 	extras?.characters?.classes.forEach((cls) => objects.defineClass(cls));
 	const functionMembers = [...baseFunctionMembers, ...(extras?.functions?.members ?? [])];
