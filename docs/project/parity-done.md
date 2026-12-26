@@ -8,6 +8,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ## Shared layer and every product
 
+- [x] **P2** DrawingML `interpretDrawingEffectDag` (`src/core/drawingml/effect-dag.ts`) now
+      extracts solid `a:fill/a:solidFill` onto `DrawingEffectDagPaint.fill` without an
+      approximation warning and preserves `clrChange` and alpha threshold/invert operations in
+      `colorOps`. Evidence: `src/core/drawingml/effect-dag.test.ts`.
+
 - [x] **P1** SmartArt connector lines in PowerPoint and in saved caches: the straight and bent lines
       the layout engine routes are drawn after an edit in PowerPoint, written to the drawing part
       and bound to a presentation point of their `parTrans` transition, and kept in the caches of

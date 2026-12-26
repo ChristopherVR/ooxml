@@ -1951,12 +1951,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Effect DAGs (`a:effectDag`) are painted as one effect list plus colour operations
       (`interpretDrawingEffectDag`, `src/core/drawingml/effect-dag.ts`): effects and colour operations
       inside `a:cont` and `a:blend` containers are found, `alphaModFix` and `alphaRepl` alpha
-      multiplies, `clrRepl` paints the shape in its one colour, and the first of each list effect
-      and colour operation is painted. Still approximated, and listed per shape in
+      multiplies, `clrRepl` paints the shape in its one colour, solid `a:fill/a:solidFill` extracts
+      onto `paint.fill`, `clrChange` and alpha threshold/invert ops preserve in `colorOps`, and the
+      first of each list effect and colour operation is painted. Still approximated, and listed per shape in
       `effectDagApproximations`: sibling outputs are not composited separately, `a:alphaMod` masks
       are reduced to their alpha, non-`over` blends paint as `over`, `a:xfrm`/`a:relOff` are
-      reported but not applied, and `a:effect` references, `a:fill`, `clrChange` and the alpha
-      threshold operations are not painted. Compositing siblings, blends and offsets needs a filter
+      reported but not applied, and `a:effect` references, non-solid `a:fill`, and renderer-side
+      `clrChange`/alpha-threshold painting remain unapplied. Compositing siblings, blends and offsets needs a filter
       graph per shape in place of the one effect list the model holds. The committed decks hold no
       effect DAG, so this is unit-tested against the schema (`effect-dag.test.ts`), not checked
       against PowerPoint output.
