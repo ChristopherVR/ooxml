@@ -95,8 +95,13 @@ export async function readVisioImage(
 	const svg = (await pkg.relationships(sourcePart)).get(svgRelationshipId(id!));
 	if (svg?.mode === 'Internal' && svg.type === IMAGE && /\.svg$/i.test(svg.target)) {
 		// The PNG stands in for an original that is not static artwork.
-		const image = await readVisioImagePart(pkg, svg.target, report, options, sourcePart);
+		const image = await readVisioImagePart(pkg, svg.target, () => {}, options, sourcePart);
 		if (image?.mimeType === 'image/svg+xml') return { ...image, sourceMimeType: 'image/png' };
+		report(
+			'picture-original-ignored',
+			'The SVG kept beside a picture cannot be drawn here; the picture itself is shown.',
+			{ part: sourcePart },
+		);
 	}
 	return readVisioImagePart(pkg, rel.target, report, options, sourcePart);
 }

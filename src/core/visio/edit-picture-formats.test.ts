@@ -116,6 +116,30 @@ describe('Visio picture format round trips', () => {
 		zip.file('visio/media/image2.svg', svgPicture('<script/>'));
 		const model = await parseVsdx(await zip.generateAsync({ type: 'uint8array' }));
 		expect(model.pages[0]?.shapes[0]?.image).toMatchObject({ mimeType: 'image/png', bytes: drawn });
+		// The picture is there: nothing says that it was left out.
+		const codes = model.diagnostics.map(({ code }) => code);
+		expect(codes).toContain('picture-original-ignored');
+		expect(codes).not.toContain('unsupported-image');
+	});
+
+	it('never draws an SVG that lost its picture over a new one', async () => {
+		const { bytes } = await editVsdx(await createVsdx(), [
+			{ ...insertPicture(svgPicture()), raster: drawn },
+		]);
+		const zip = await JSZip.loadAsync(bytes);
+		// Another program renumbered the PNG and left the SVG under the next free id.
+		const part = 'visio/pages/_rels/page1.xml.rels';
+		const rels = await zip.file(part)!.async('string');
+		zip.file(part, rels.replace('"rId1Svg"', '"rId2Svg"'));
+		const source = await zip.generateAsync({ type: 'uint8array' });
+		const next = { ...insertPicture(drawn), shapeId: '2' };
+		const plain = await parseVsdx((await editVsdx(source, [next])).bytes);
+		expect(plain.pages[0]!.shapes.map(({ image }) => image?.mimeType)).toEqual([
+			'image/png',
+			'image/png',
+		]);
+		const svg = await editVsdx(source, [{ ...next, image: svgPicture(), raster: drawn }]);
+		expect((await parseVsdx(svg.bytes)).pages[0]!.shapes[1]!.image?.mimeType).toBe('image/svg+xml');
 	});
 
 	it('says that an SVG without a drawn PNG is blank in Visio, and refuses other pairs', async () => {

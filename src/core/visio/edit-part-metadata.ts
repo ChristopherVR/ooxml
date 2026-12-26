@@ -66,6 +66,8 @@ export function appendRelationship(rels: Element, type: string, target: string):
 			(node) => node.getAttribute('Id') ?? '',
 		),
 	);
+	// An SVG left behind by its picture (`svg-original.ts`) would be drawn over a new one.
+	for (const taken of [...ids]) if (/Svg$/.test(taken)) ids.add(taken.slice(0, -3));
 	const id = nextRelationshipId(ids);
 	const relationship = rels.ownerDocument!.createElementNS(rels.namespaceURI, 'Relationship');
 	relationship.setAttribute('Id', id);
