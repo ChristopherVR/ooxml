@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { signedTwips } from '../index';
 import type { LayoutParagraph } from './index';
 import { layoutParagraph, type LineHole } from './paragraph-layout';
-import { lineBoxesFor, type Exclusion } from './wrap';
+import { lineBoxesFor, FLOATING_TABLE_MIN_SIDE_WIDTH_PX, type Exclusion } from './wrap';
 
 // ECMA-376 20.4.2.17 `wrapText="bothSides"`: text wraps around both sides of the object. Several
 // such pictures on one line leave a strip between each pair.
@@ -30,8 +30,23 @@ describe('the strips several pictures leave on a line', () => {
 		});
 	});
 
-	it('joins two pictures with too little space between them', () => {
-		expect(at0(picture(100, 100), picture(230, 100)).holes).toEqual([{ startPx: 100, endPx: 330 }]);
+	it('keeps a strip between two pictures once it is 18 pt (24 px) wide, and joins narrower ones', () => {
+		expect(at0(picture(100, 100), picture(224, 100)).holes).toEqual([
+			{ startPx: 100, endPx: 200 },
+			{ startPx: 224, endPx: 324 },
+		]);
+		expect(at0(picture(100, 100), picture(223, 100)).holes).toEqual([{ startPx: 100, endPx: 323 }]);
+	});
+
+	it('uses a narrow outer side of a bothSides picture once it is 18 pt wide', () => {
+		expect(at0(picture(24, 100))).toMatchObject({
+			leftInsetPx: 0,
+			rightInsetPx: 0,
+			holes: [{ startPx: 24, endPx: 124 }],
+		});
+		const narrow = at0(picture(23, 100));
+		expect(narrow).toMatchObject({ leftInsetPx: 123, rightInsetPx: 0 });
+		expect(narrow.holes).toBeUndefined();
 	});
 
 	it('starts after a picture at the margin and still runs past the next one', () => {
@@ -49,11 +64,38 @@ describe('the strips several pictures leave on a line', () => {
 		);
 		expect(box.holes).toBeUndefined();
 		expect(box.gapBeforePx).toBe(30);
+		// Margin-aligned pictures keep an 18 pt (24 px) strip and move below a narrower one.
+		expect(at0(picture(0, 200), picture(224, 376))).toMatchObject({
+			leftInsetPx: 200,
+			rightInsetPx: 376,
+			gapBeforePx: 0,
+		});
+		expect(at0(picture(0, 200), picture(223, 377)).gapBeforePx).toBe(40);
 	});
 
-	it('leaves floating tables on the larger side of each', () => {
-		const box = at0(picture(100, 100, { fromTable: true }), picture(400, 100, { fromTable: true }));
-		expect(box.holes).toBeUndefined();
+	it('fills strips between two floating tables or text frames', () => {
+		const table = (xPx: number) =>
+			picture(xPx, 100, { fromTable: true, minSideWidthPx: FLOATING_TABLE_MIN_SIDE_WIDTH_PX });
+		expect(at0(table(100), table(400)).holes).toEqual([
+			{ startPx: 100, endPx: 200 },
+			{ startPx: 400, endPx: 500 },
+		]);
+		// Floating tables need strictly more than 18 pt (24 px) between them.
+		expect(at0(table(100), table(225)).holes).toEqual([
+			{ startPx: 100, endPx: 200 },
+			{ startPx: 225, endPx: 325 },
+		]);
+		expect(at0(table(100), table(224)).holes).toEqual([{ startPx: 100, endPx: 324 }]);
+
+		const frame = (xPx: number) => picture(xPx, 100, { fromTextFrame: true, minSideWidthPx: 24 });
+		expect(at0(frame(100), frame(400)).holes).toEqual([
+			{ startPx: 100, endPx: 200 },
+			{ startPx: 400, endPx: 500 },
+		]);
+		expect(at0(frame(100), frame(224)).holes).toEqual([
+			{ startPx: 100, endPx: 200 },
+			{ startPx: 224, endPx: 324 },
+		]);
 	});
 });
 

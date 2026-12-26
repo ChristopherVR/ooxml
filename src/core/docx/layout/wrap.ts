@@ -7,6 +7,11 @@ const SIDE_DISTANCE_PX = 12;
 /** Narrower than this, a side is left empty and the line moves below the picture. */
 const MIN_SIDE_WIDTH_PX = 48;
 /**
+ * Word 16 fills a strip between two pictures, or the narrower side of a `bothSides` picture once
+ * the wider side fits, starting at 18 pt (24 px).
+ */
+const STRIP_MIN_WIDTH_PX = 24;
+/**
  * An empty paragraph's mark goes beside a picture once the side is 18 pt wide, whatever the
  * mark's size (R-cote-etroit-2: sides of 17 and 18 pt, marks of 11, 18 and 36 pt; M-51).
  */
@@ -505,11 +510,10 @@ export function lineBoxesFor(
 		let rightInsetPx = 0;
 		let gapBeforePx = 0;
 		let closestBottomPx = Infinity;
-		let minimumSidePx = 0;
+		let minimumStripPx = 0;
+		let strictStrip = false;
 		let restrictedSide = false;
-		let overlappingTables = 0;
 		let overlappingTextBoxes = 0;
-		let picturesOnly = true;
 		let pageSpanningWrap = false;
 		let ownBottomClampedWrap = false;
 		let clearsLegacyFloatingTable = false;
@@ -535,9 +539,10 @@ export function lineBoxesFor(
 			if (exclusion.textSide) restrictedSide = true;
 			const minSide =
 				exclusion.minSideWidthPx ?? (markOnly ? MARK_MIN_SIDE_WIDTH_PX : MIN_SIDE_WIDTH_PX);
+			const minStrip = exclusion.fromTextFrame
+				? minSide
+				: (exclusion.minSideWidthPx ?? STRIP_MIN_WIDTH_PX);
 			closestBottomPx = Math.min(closestBottomPx, exclusion.yPx + exclusion.heightPx);
-			minimumSidePx = Math.max(minimumSidePx, minSide);
-			if (exclusion.fromTable) overlappingTables++;
 			if (exclusion.textBox) overlappingTextBoxes++;
 			const tooNarrow = exclusion.fromTable
 				? Math.max(left, right) <= minSide + 1e-6
@@ -585,12 +590,13 @@ export function lineBoxesFor(
 				}
 				continue;
 			}
-			if (exclusion.fromTable || exclusion.fromTextFrame) picturesOnly = false;
-			else besideWrappedDrawing = true;
+			minimumStripPx = Math.max(minimumStripPx, minStrip);
+			if (exclusion.fromTable) strictStrip = true;
+			if (!exclusion.fromTable && !exclusion.fromTextFrame) besideWrappedDrawing = true;
 			beside.push({ start, end });
 			const bothFit = exclusion.fromTable
-				? Math.min(left, right) > minSide + 1e-6
-				: Math.min(left, right) + 1e-6 >= minSide;
+				? Math.min(left, right) > minStrip + 1e-6
+				: Math.min(left, right) + 1e-6 >= minStrip;
 			if (exclusion.bothSides && bothFit) {
 				shared.push({ start, end });
 				continue;
@@ -598,15 +604,16 @@ export function lineBoxesFor(
 			if (left >= right) rightInsetPx = Math.max(rightInsetPx, columnWidthPx - start);
 			else leftInsetPx = Math.max(leftInsetPx, end);
 		}
-		// Pictures with room on both sides let a line continue past them. Among several, or beside an
-		// object that takes one side, text fills each strip they leave that is wide enough.
+		const stripFits = (widthPx: number) =>
+			strictStrip ? widthPx > minimumStripPx + 1e-6 : widthPx + 1e-6 >= minimumStripPx;
+		// Objects with room on both sides (pictures, floating tables and text frames) let a line
+		// continue past them, filling each strip they leave that is wide enough.
 		let holes: { startPx: number; endPx: number }[] | undefined;
-		let noStrip = false;
 		if (shared.length === 1 && !leftInsetPx && !rightInsetPx)
 			holes = [{ startPx: shared[0]!.start, endPx: shared[0]!.end }];
-		else if (shared.length && picturesOnly) {
-			const strips = freeSpans(shared, leftInsetPx, columnWidthPx - rightInsetPx).filter(
-				(strip) => strip.end - strip.start + 1e-6 >= minimumSidePx,
+		else if (shared.length) {
+			const strips = freeSpans(shared, leftInsetPx, columnWidthPx - rightInsetPx).filter((strip) =>
+				stripFits(strip.end - strip.start),
 			);
 			if (strips.length) {
 				leftInsetPx = strips[0]!.start;
@@ -614,9 +621,8 @@ export function lineBoxesFor(
 				holes = strips
 					.slice(1)
 					.map((strip, index) => ({ startPx: strips[index]!.end, endPx: strip.start }));
-			} else noStrip = true;
+			}
 		}
-		// Otherwise (floating tables and text frames) a line takes the larger side of each.
 		if (!holes)
 			for (const { start, end } of shared) {
 				if (start >= columnWidthPx - end)
@@ -624,16 +630,15 @@ export function lineBoxesFor(
 				else leftInsetPx = Math.max(leftInsetPx, end);
 			}
 		const pitch = track?.emptyMarkHeightPx;
-		// Adjacent tables or one-sided wraps can leave too little space. Retry at the next
-		// lower edge so the shorter table can clear before the taller one.
+		// Adjacent wraps on opposite sides can leave too little space; retry at the nearer bottom
+		// edge so the shorter object can clear before the taller one.
 		if (
-			(overlappingTables > 1 ||
-				restrictedSide ||
-				(noStrip && !(pitch && overlappingTextBoxes > 1))) &&
+			(beside.length > 1 || restrictedSide) &&
+			!(pitch && overlappingTextBoxes > 1) &&
 			!gapBeforePx &&
 			leftInsetPx &&
 			rightInsetPx &&
-			columnWidthPx - leftInsetPx - rightInsetPx < minimumSidePx
+			!stripFits(columnWidthPx - leftInsetPx - rightInsetPx)
 		)
 			gapBeforePx = closestBottomPx - top;
 		// Word 16 retries an empty mark at the next whole line position below the nearer box
@@ -645,8 +650,8 @@ export function lineBoxesFor(
 			!gapBeforePx &&
 			leftInsetPx &&
 			rightInsetPx &&
-			columnWidthPx - leftInsetPx - rightInsetPx < minimumSidePx &&
-			widestFreeSpanPx(beside, columnWidthPx) < minimumSidePx
+			!stripFits(columnWidthPx - leftInsetPx - rightInsetPx) &&
+			widestFreeSpanPx(beside, columnWidthPx) < minimumStripPx
 		)
 			gapBeforePx = Math.max(1, Math.ceil((closestBottomPx - top) / pitch - 1e-6)) * pitch;
 		return {
