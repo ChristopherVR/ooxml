@@ -49,7 +49,8 @@ export function reconcileBuildList(
 	animations: readonly PptxElementAnimation[],
 ): void {
 	const controlled = animations.filter((anim) => anim.sequence !== undefined);
-	if (controlled.length === 0) {
+	const controlledDgm = animations.filter((anim) => anim.diagramBuild !== undefined);
+	if (controlled.length === 0 && controlledDgm.length === 0) {
 		return;
 	}
 
@@ -108,21 +109,57 @@ export function reconcileBuildList(
 		}
 	}
 
-	if (!changed) {
-		return;
+	const dgmNodes: XmlObject[] = bldLst ? [...ensureArray(bldLst['p:bldDgm'])] : [];
+	let dgmChanged = false;
+	for (const anim of controlledDgm) {
+		const idx = dgmNodes.findIndex(
+			(node) => node['@_spid'] !== undefined && String(node['@_spid']) === anim.elementId,
+		);
+		const current = idx >= 0 ? dgmNodes[idx] : undefined;
+		if (anim.diagramBuild === null) {
+			if (current) {
+				dgmNodes.splice(idx, 1);
+				dgmChanged = true;
+			}
+			continue;
+		}
+		const merged: XmlObject = current ? { ...current } : {};
+		merged['@_spid'] = anim.elementId;
+		if (merged['@_grpId'] === undefined) {
+			merged['@_grpId'] = '0';
+		}
+		merged['@_bld'] = anim.diagramBuild;
+		if (!current) {
+			dgmNodes.push(merged);
+			dgmChanged = true;
+		} else if (!sameNode(current, merged)) {
+			dgmNodes[idx] = merged;
+			dgmChanged = true;
+		}
 	}
 
-	if (nodes.length === 0) {
-		if (bldLst) {
-			delete bldLst['p:bldP'];
-			if (Object.keys(bldLst).length === 0) {
-				delete rawTiming['p:bldLst'];
-			}
-		}
+	if (!changed && !dgmChanged) {
 		return;
 	}
 
 	const nextBldLst = bldLst ?? {};
-	nextBldLst['p:bldP'] = nodes.length === 1 ? nodes[0] : nodes;
-	rawTiming['p:bldLst'] = nextBldLst;
+	if (changed) {
+		if (nodes.length === 0) {
+			delete nextBldLst['p:bldP'];
+		} else {
+			nextBldLst['p:bldP'] = nodes.length === 1 ? nodes[0] : nodes;
+		}
+	}
+	if (dgmChanged) {
+		if (dgmNodes.length === 0) {
+			delete nextBldLst['p:bldDgm'];
+		} else {
+			nextBldLst['p:bldDgm'] = dgmNodes.length === 1 ? dgmNodes[0] : dgmNodes;
+		}
+	}
+	if (Object.keys(nextBldLst).length === 0) {
+		delete rawTiming['p:bldLst'];
+	} else {
+		rawTiming['p:bldLst'] = nextBldLst;
+	}
 }

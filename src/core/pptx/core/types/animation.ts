@@ -1044,8 +1044,13 @@ export interface PptxElementAnimation {
 	repeatMode?: PptxAnimationRepeatMode | undefined;
 	/** Direction for directional effects (fly in/out, wipe, etc.). */
 	direction?: PptxAnimationDirection | undefined;
-	/** Sequence mode — animate as one object or by paragraph/word/letter. */
+	/** Sequence mode - animate as one object or by paragraph/word/letter. */
 	sequence?: PptxAnimationSequence | undefined;
+	/**
+	 * Whole-diagram `p:bldDgm/@bld` build mode (e.g. `'whole'`, `'depthByNode'`,
+	 * `'breadthByLvl'`, `'allAtOnce'`), or `null` to remove the `p:bldDgm` entry.
+	 */
+	diagramBuild?: string | null | undefined;
 	/** What happens after the animation finishes playing. */
 	afterAnimation?: PptxAfterAnimationAction | undefined;
 	/** Dim-to color hex (used when afterAnimation is "dimToColor"). */

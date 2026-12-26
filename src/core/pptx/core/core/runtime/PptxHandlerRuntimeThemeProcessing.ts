@@ -4,8 +4,10 @@ import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRunti
 import {
 	applyColorSchemeToMap,
 	applyColorSchemeToThemeXml,
+	applyExtraColorSchemeToThemeXml,
 	applyFontSchemeToMap,
 	applyFontSchemeToThemeXml,
+	applyThemeOverrideToXml,
 } from './theme-scheme-edit';
 
 const THEME_PART_PATTERN = /^ppt\/theme\/theme\d+\.xml$/;
@@ -171,6 +173,40 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			root['@_name'] = name;
 			return true;
 		});
+	}
+
+	/**
+	 * Update an alternate colour scheme inside `a:extraClrSchemeLst` by 0-based
+	 * index or `a:clrScheme/@name`.
+	 */
+	public async updateExtraColorScheme(
+		target: number | string,
+		colorScheme: PptxThemeColorScheme,
+		options?: { name?: string; themePaths?: readonly string[] },
+	): Promise<boolean> {
+		const written = await this.rewriteThemeParts(options?.themePaths, (data) =>
+			applyExtraColorSchemeToThemeXml(data, target, colorScheme, options?.name),
+		);
+		return written.length > 0;
+	}
+
+	/**
+	 * Update a layout's `a:themeOverride` part (`ppt/theme/themeOverride*.xml`)
+	 * in the zip with new colour and/or font scheme overrides.
+	 */
+	public async updateLayoutThemeOverride(
+		overridePath: string,
+		patch: {
+			colorScheme?: PptxThemeColorScheme;
+			fontScheme?: PptxThemeFontScheme;
+		},
+	): Promise<boolean> {
+		const data = await this.readThemePart(overridePath);
+		if (!data || !applyThemeOverrideToXml(data, patch)) {
+			return false;
+		}
+		this.zip.file(overridePath, this.builder.build(data));
+		return true;
 	}
 
 	/**

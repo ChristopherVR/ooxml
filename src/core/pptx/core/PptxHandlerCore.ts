@@ -453,6 +453,32 @@ export class PptxHandlerCore {
 	}
 
 	/**
+	 * Update an alternate colour scheme inside `a:extraClrSchemeLst` by 0-based
+	 * index or scheme name.
+	 */
+	public async updateExtraColorScheme(
+		target: number | string,
+		colorScheme: PptxThemeColorScheme,
+		options?: { name?: string; themePaths?: readonly string[] },
+	): Promise<boolean> {
+		return this.runtime.updateExtraColorScheme(target, colorScheme, options);
+	}
+
+	/**
+	 * Update a layout's `a:themeOverride` part (`ppt/theme/themeOverride*.xml`)
+	 * with new colour and/or font scheme overrides.
+	 */
+	public async updateLayoutThemeOverride(
+		overridePath: string,
+		patch: {
+			colorScheme?: PptxThemeColorScheme;
+			fontScheme?: PptxThemeFontScheme;
+		},
+	): Promise<boolean> {
+		return this.runtime.updateLayoutThemeOverride(overridePath, patch);
+	}
+
+	/**
 	 * Update the theme’s font scheme (heading + body typefaces).
 	 *
 	 * @param fontScheme - A {@link PptxThemeFontScheme} with font family names.

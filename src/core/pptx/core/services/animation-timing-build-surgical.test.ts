@@ -116,6 +116,27 @@ describe('reconcileBuildList', () => {
 		expect(sp2['@_autoUpdateAnimBg']).toBe('0');
 	});
 
+	it('updates and clears p:bldDgm when diagramBuild is edited while keeping other attributes', () => {
+		const rawTiming: XmlObject = {
+			'p:tnLst': {},
+			'p:bldLst': {
+				'p:bldDgm': { '@_spid': 'dgm1', '@_grpId': '2', '@_bld': 'whole', '@_bg': '1' },
+			},
+		};
+		reconcileBuildList(rawTiming, [
+			{ elementId: 'dgm1', entrance: 'fadeIn', diagramBuild: 'depthByNode' },
+		]);
+		expect((rawTiming['p:bldLst'] as XmlObject)['p:bldDgm']).toStrictEqual({
+			'@_spid': 'dgm1',
+			'@_grpId': '2',
+			'@_bld': 'depthByNode',
+			'@_bg': '1',
+		});
+
+		reconcileBuildList(rawTiming, [{ elementId: 'dgm1', entrance: 'fadeIn', diagramBuild: null }]);
+		expect(rawTiming['p:bldLst']).toBeUndefined();
+	});
+
 	it('never reads or writes unrelated p:bldLst children (p:bldDgm)', () => {
 		const bldDgm: XmlObject = { '@_spid': 'dgm1', '@_bg': '1' };
 		const bldLst: XmlObject = { 'p:bldDgm': bldDgm };

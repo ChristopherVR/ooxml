@@ -279,4 +279,41 @@ describe('p:sldLayout theme override (a:themeOverride)', () => {
 		const moved = reloaded.slides[0]!.elements.find((element) => element.name === 'Accent1Box');
 		expect(moved?.x).toBeCloseTo(box.x);
 	});
+
+	it('edits a theme extraClrSchemeLst entry and a layout themeOverride part on save', async () => {
+		const { handler: extraHandler, data: extraData } = await buildDeckWithExtraClrScheme();
+		const updatedExtra = await extraHandler.updateExtraColorScheme('Variant', {
+			...BASE_COLOR_SCHEME,
+			accent1: '#224466',
+		});
+		expect(updatedExtra).toBe(true);
+		const savedExtra = await extraHandler.save(extraData.slides);
+		const extraThemeXml = await (
+			await JSZip.loadAsync(savedExtra)
+		)
+			.file('ppt/theme/theme1.xml')!
+			.async('string');
+		expect(extraThemeXml).toContain('name="Variant"');
+		expect(extraThemeXml).toContain('val="224466"');
+
+		const { handler: ovHandler, data: ovData } = await buildDeckWithLayoutThemeOverride();
+		const updatedOverride = await ovHandler.updateLayoutThemeOverride(
+			'ppt/theme/themeOverride1.xml',
+			{
+				colorScheme: { ...BASE_COLOR_SCHEME, accent1: '#654321' },
+				fontScheme: { majorFont: { latin: 'Georgia' }, minorFont: { latin: 'Verdana' } },
+			},
+		);
+		expect(updatedOverride).toBe(true);
+		const savedOv = await ovHandler.save(ovData.slides);
+		const reloadedOv = await new PptxHandler().load(savedOv.buffer as ArrayBuffer);
+		expect(accent1FillOf(reloadedOv)?.toUpperCase()).toBe('#654321');
+		const ovXml = await (
+			await JSZip.loadAsync(savedOv)
+		)
+			.file('ppt/theme/themeOverride1.xml')!
+			.async('string');
+		expect(ovXml).toContain('typeface="Georgia"');
+		expect(ovXml).toContain('typeface="Verdana"');
+	});
 });

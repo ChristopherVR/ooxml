@@ -511,6 +511,18 @@ export interface IPptxHandlerRuntime {
 		scope: BackgroundStyleScope,
 	): BackgroundStyleApplication | undefined;
 	commitMasterBackgroundStyle(index: number): Promise<boolean>;
+	updateExtraColorScheme(
+		target: number | string,
+		colorScheme: PptxThemeColorScheme,
+		options?: { name?: string; themePaths?: readonly string[] },
+	): Promise<boolean>;
+	updateLayoutThemeOverride(
+		overridePath: string,
+		patch: {
+			colorScheme?: PptxThemeColorScheme;
+			fontScheme?: PptxThemeFontScheme;
+		},
+	): Promise<boolean>;
 	applyTheme(
 		colorScheme: PptxThemeColorScheme,
 		fontScheme: PptxThemeFontScheme,

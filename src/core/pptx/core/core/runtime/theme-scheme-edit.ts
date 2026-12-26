@@ -149,3 +149,87 @@ export function applyFontSchemeToMap(
 		map['mn-cs'] = fontScheme.minorFont.latin;
 	}
 }
+
+/**
+ * Rewrite one alternate colour scheme inside `a:theme/a:extraClrSchemeLst`,
+ * matched by 0-based index or `a:clrScheme/@name`.
+ *
+ * @returns `false` when `a:extraClrSchemeLst` has no matching entry
+ */
+export function applyExtraColorSchemeToThemeXml(
+	data: XmlObject,
+	target: number | string,
+	colorScheme: PptxThemeColorScheme,
+	name?: string,
+): boolean {
+	const root = data['a:theme'] as XmlObject | undefined;
+	const list = root?.['a:extraClrSchemeLst'] as XmlObject | undefined;
+	const raw = list?.['a:extraClrScheme'];
+	if (!raw) {
+		return false;
+	}
+	const entries = (Array.isArray(raw) ? raw : [raw]) as XmlObject[];
+	const entry =
+		typeof target === 'number'
+			? entries[target]
+			: entries.find(
+					(candidate) =>
+						String((candidate['a:clrScheme'] as XmlObject | undefined)?.['@_name'] ?? '') ===
+						target,
+				);
+	if (!entry) {
+		return false;
+	}
+	const clrScheme = (entry['a:clrScheme'] ?? {}) as XmlObject;
+	if (name !== undefined) {
+		clrScheme['@_name'] = name;
+	}
+	for (const key of THEME_COLOR_SCHEME_KEYS) {
+		clrScheme[`a:${key}`] = buildSrgbClrNode(colorScheme[key]);
+	}
+	entry['a:clrScheme'] = clrScheme;
+	return true;
+}
+
+/**
+ * Rewrite `a:clrScheme` and/or `a:fontScheme` inside an `a:themeOverride`
+ * document (`ppt/theme/themeOverride*.xml`).
+ *
+ * @returns `false` when the document has no `a:themeOverride` root or nothing to edit
+ */
+export function applyThemeOverrideToXml(
+	data: XmlObject,
+	patch: {
+		colorScheme?: PptxThemeColorScheme;
+		fontScheme?: PptxThemeFontScheme;
+	},
+): boolean {
+	const root = data['a:themeOverride'] as XmlObject | undefined;
+	if (!root || (!patch.colorScheme && !patch.fontScheme)) {
+		return false;
+	}
+	if (patch.colorScheme) {
+		const clrScheme = (root['a:clrScheme'] ?? {}) as XmlObject;
+		for (const key of THEME_COLOR_SCHEME_KEYS) {
+			clrScheme[`a:${key}`] = buildSrgbClrNode(patch.colorScheme[key]);
+		}
+		root['a:clrScheme'] = clrScheme;
+	}
+	if (patch.fontScheme) {
+		const fntScheme = (root['a:fontScheme'] ?? {}) as XmlObject;
+		if (patch.fontScheme.majorFont?.latin) {
+			fntScheme['a:majorFont'] = applyLatinTypeface(
+				fntScheme['a:majorFont'] as XmlObject | undefined,
+				patch.fontScheme.majorFont.latin,
+			);
+		}
+		if (patch.fontScheme.minorFont?.latin) {
+			fntScheme['a:minorFont'] = applyLatinTypeface(
+				fntScheme['a:minorFont'] as XmlObject | undefined,
+				patch.fontScheme.minorFont.latin,
+			);
+		}
+		root['a:fontScheme'] = fntScheme;
+	}
+	return true;
+}
