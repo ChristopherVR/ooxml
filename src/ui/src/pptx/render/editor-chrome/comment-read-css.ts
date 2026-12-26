@@ -41,9 +41,12 @@ export const EDITOR_COMMENT_READ_CSS = `
     background: #0f6cbd;
     pointer-events: none;
   }
+  /* Under the slide's number: the preview's corners have the comment count and other marks. */
   [${UNREAD_SLIDE_ATTRIBUTE}]::after {
-    top: 4px;
-    right: 4px;
+    top: auto;
+    right: auto;
+    bottom: 4px;
+    left: 6px;
   }
   @media (forced-colors: active) {
     button[${UNREAD_COMMENT_ATTRIBUTE}]::after,
