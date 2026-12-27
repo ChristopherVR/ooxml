@@ -153,4 +153,17 @@ describe('right-to-left text of a page SVG', () => {
 		await draw(line(`${ALEF} 12 a (`.repeat(3000), RTL));
 		expect(performance.now() - started).toBeLessThan(10_000);
 	});
+
+	it('keeps a line on its path, in display order', async () => {
+		const svg = await parse(
+			`<text font-family="Test" direction="rtl"><textPath href="#bend" startOffset="50%">${ALEF}${BET} (12)</textPath></text>`,
+		);
+		await prepareSvgText(svg, new PdfFontSet([{ family: 'Test', data }]));
+		const [text] = childElements(svg);
+		const [path, extra] = childElements(text!);
+		expect(extra).toBeUndefined();
+		expect(path!.localName).toBe('textPath');
+		expect(path!.getAttribute('href')).toBe('#bend');
+		expect(path!.textContent).toBe(`(12) ${BET}${ALEF}`);
+	});
 });

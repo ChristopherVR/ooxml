@@ -219,6 +219,20 @@ function directedRow(row: Element, writer: Writer): Element | undefined {
 	return made;
 }
 
+/**
+ * A line along a path, whose letters are placed one by one from the start of the path: its text in
+ * display order. The letters keep their own shapes, so Arabic ones are not joined.
+ */
+function directedPath(text: Element, path: Element, writer: Writer): Element | undefined {
+	const parts = lineParts(path, [path], writer);
+	if (!parts) return undefined;
+	const made = text.cloneNode(false) as Element;
+	const line = path.cloneNode(false) as Element;
+	line.textContent = parts.map((part) => part.text).join('');
+	made.appendChild(line);
+	return made;
+}
+
 /** Puts every line of `svg` that is not simply written from left to right in display order. */
 export function directSvgText(
 	svg: Element,
@@ -230,8 +244,10 @@ export function directSvgText(
 	for (const text of descendantElements(svg)) {
 		if (text.localName !== 'text' || text.hasAttribute(DONE)) continue;
 		const rows = tspansOf(text);
+		const path = childElements(text).find((child) => child.localName === 'textPath');
 		let made: Element | undefined;
-		if (rows.some((row) => tspansOf(row).length)) {
+		if (path) made = directedPath(text, path, writer);
+		else if (rows.some((row) => tspansOf(row).length)) {
 			made = text.cloneNode(false) as Element;
 			for (const row of rows) made.appendChild(directedRow(row, writer) ?? row.cloneNode(true));
 		} else made = directedRow(text, writer);
