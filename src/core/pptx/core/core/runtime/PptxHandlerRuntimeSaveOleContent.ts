@@ -2,6 +2,7 @@ import type JSZip from 'jszip';
 import { resolvePartPath } from '../../../../opc/relationships';
 import type { OlePptxElement, PptxElement, XmlObject } from '../../types';
 import { parseDataUrlToBytes } from '../../utils/data-url-utils';
+import { clipParts, noteClipPart } from '../../utils/new-picture-parts';
 import { findAllOleObjNodes, olePayloadId } from '../../utils/ole-alternate-content';
 import { writeOleParts, type PendingOleContentUpdate } from './save-ole-parts';
 import { findVmlOlePreviewRelationshipId, rebindVmlOlePreview } from '../../utils/vml-ole-preview';
@@ -38,6 +39,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			preview: string | undefined;
 			name: string | undefined;
 			path: string | undefined;
+			slide: string;
 			created?: { frame: XmlObject; source: string; target: string } | undefined;
 			image?: { path: string; target: string } | undefined;
 		}
@@ -70,6 +72,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			preview: el.previewImageData,
 			name: el.oleEmbeddedFileName,
 			path: el.oleTarget && olePartPath(ctx.slide.id, el.oleTarget),
+			slide: ctx.slide.id,
 			created,
 			image:
 				typeof target === 'string' && target
@@ -109,6 +112,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					el.previewImageData !== saved.preview ||
 					el.oleEmbeddedFileName !== saved.name;
 				if (!el.oleContentDirty) delete el.oleFileReplacement;
+				// The part of another type that took the place of one the room carries.
+				if (target && clipParts(this.zip).has(saved.path!))
+					noteClipPart(this.zip, olePartPath(saved.slide, target));
 			}
 		}
 		this.stagedOle = undefined;

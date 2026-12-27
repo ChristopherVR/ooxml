@@ -27,7 +27,7 @@ import { elementRelationshipIds } from '../core/runtime/element-relationship-ids
 import type { PptxChartData, PptxElement } from '../types';
 import { deepCloneData } from '../utils/clone-utils';
 import { fetchUrlToBytes, parseDataUrlToBytes } from '../utils/data-url-utils';
-import { newPicturePart } from '../utils/new-picture-parts';
+import { newPicturePart, noteClipPart } from '../utils/new-picture-parts';
 import { chartDigest, digestOf } from './chart-digest';
 import { deckRecord, needsPlacing, type PlacedParts } from './copy-source';
 import { detach, type LeftOutReason } from './detach';
@@ -39,7 +39,7 @@ import {
 	type CarriedPart,
 } from './format';
 import { readXmlPart, removeNodes } from './gather';
-import { extensionOf, mayLinkOut, partKind, type PartKind } from './part-kinds';
+import { extensionOf, isEmbeddedFile, mayLinkOut, partKind, type PartKind } from './part-kinds';
 import { relativeTarget, renameParts } from './part-names';
 
 export interface PlaceCarriedInput {
@@ -120,6 +120,8 @@ class Placer {
 			if (kind.shared) name = newPicturePart(zip, bytes, extension, () => this.#allocate(first));
 			else zip.file((name = this.#allocate(first)), bytes);
 			await ensureContentTypeOverride(zip, name, type);
+			// The room carries the file: an earlier version that nothing shows any more can go.
+			if (this.input.shared && isEmbeddedFile(entry.type)) noteClipPart(zip, name);
 		}
 		this.names.set(entry.part, name);
 		return name;

@@ -383,6 +383,46 @@ describe('the write-back of the owner', () => {
 	}, 45_000);
 });
 
+describe('an embedded file that is edited, brought back and deleted', () => {
+	it('leaves no earlier version in the file of somebody without the original', async () => {
+		const author = await person(read('../e2e/ole-editable.pptx'));
+		const joiner = await person(undefined);
+		connect(author.doc, joiner.doc);
+		author.share();
+		await settled(() => expect(joiner.slides[0]?.elements).toHaveLength(6));
+		const before = author.slides;
+		const text = new TextEncoder().encode('another file');
+		const change = async (edit: (element: PptxElement) => Promise<PptxElement[]>) => {
+			const [slide, ...others] = before;
+			const elements = (await Promise.all(slide!.elements.map(edit))).flat();
+			return [{ ...slide!, elements }, ...others];
+		};
+		const isPackage = (element: PptxElement) =>
+			element.type === 'ole' && element.oleTarget?.endsWith('.bin') === true;
+		const edited = await change(async (element) =>
+			isPackage(element) && element.type === 'ole'
+				? [await replaceOleFile(element, text, 'other.txt')]
+				: [element],
+		);
+		const deleted = await change(async (element) => (isPackage(element) ? [] : [element]));
+		const files = async (slides: PptxSlide[]) => {
+			author.edit(slides);
+			const count = slides[0]!.elements.length;
+			await settled(() => expect(joiner.slides[0]?.elements).toHaveLength(count));
+			await new Promise((resolve) => setTimeout(resolve, 300));
+			const { zip, lost } = await joiner.save();
+			expect(lost).toStrictEqual([]);
+			return zip.file(/^ppt\/embeddings\//u).length;
+		};
+
+		expect(await files(before)).toBe(6);
+		expect(await files(edited)).toBe(6);
+		expect(await files(before)).toBe(6);
+		expect(await files(deleted)).toBe(5);
+		expect(await files(edited)).toBe(6);
+	}, 60_000);
+});
+
 describe('the room', () => {
 	it('sends nobody a part they have, and no part for a move', async () => {
 		const author = await person(read(DIAGRAMS));
