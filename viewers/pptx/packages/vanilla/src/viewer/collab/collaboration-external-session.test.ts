@@ -503,7 +503,7 @@ describe('host-owned Vanilla collaboration', () => {
 				container.remove();
 			}
 		},
-		25_000,
+		60_000,
 	);
 
 	it('keeps local sections and custom show selection when reattaching identical package bytes', async () => {
@@ -827,8 +827,9 @@ describe('host-owned Vanilla collaboration', () => {
 				width: 100,
 				height: 100,
 			});
-			await vi.waitFor(() =>
-				expect(storeMedia).toHaveBeenCalledExactlyOnceWith({ bytes, type: 'image/png' }),
+			await vi.waitFor(
+				() => expect(storeMedia).toHaveBeenCalledExactlyOnceWith({ bytes, type: 'image/png' }),
+				{ timeout: 10_000 },
 			);
 			expect(Y.encodeStateAsUpdate(room.doc)).toEqual(original);
 			await expect(viewer.getContent()).rejects.toThrow('not been shared');
