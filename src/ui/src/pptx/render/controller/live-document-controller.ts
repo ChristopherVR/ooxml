@@ -115,6 +115,12 @@ export interface LiveDocumentController extends PptxController<LiveDocumentState
 	loading(): void;
 	/** The whole presentation is there. */
 	loaded(): void;
+	/**
+	 * Calls `listener` when another presentation takes the place of the open one, until the returned
+	 * function is called. Slides of different files have the same ids: whatever goes on with the open
+	 * slides must end then.
+	 */
+	onReplaced(listener: () => void): () => void;
 	/** A save the user asked for succeeded: `storage` holds the open presentation. */
 	saved(storage: DocumentStorage): void;
 	/** Shows the version as changes; `false` when it has to be opened instead. */
@@ -283,6 +289,7 @@ export function createLiveDocumentController(host: LiveDocumentHost): LiveDocume
 	/** Not in this task: a viewer may tell from a reactive scope, which must not depend on the deck. */
 	const syncSoon = (): void => void Promise.resolve().then(() => controller.sync());
 
+	const replaced = new Set<() => void>();
 	let seen = 0;
 	let wasDirty = false;
 	const controller: LiveDocumentController = {
@@ -334,11 +341,20 @@ export function createLiveDocumentController(host: LiveDocumentHost): LiveDocume
 		loading() {
 			isLoading = true;
 			stop();
+			// Not in this task, as above. In a room, the slides stay those of the room.
+			if (replaced.size)
+				void Promise.resolve().then(() => {
+					if (!host.view().isShared) for (const listener of [...replaced]) listener();
+				});
 		},
 		loaded() {
 			isLoading = false;
 			home = undefined;
 			syncSoon();
+		},
+		onReplaced(listener) {
+			replaced.add(listener);
+			return () => void replaced.delete(listener);
 		},
 		saved({ live }) {
 			// Of a storage that was replaced meanwhile this says nothing new.

@@ -41,6 +41,8 @@ export function createMicrophoneRequest(
 				return undefined;
 			}
 			ready = microphone;
+			// Nothing is heard before the show runs, which unmutes it.
+			microphone.mute(true);
 			microphone.onLost = () => {
 				microphone.stop();
 				ready = undefined;

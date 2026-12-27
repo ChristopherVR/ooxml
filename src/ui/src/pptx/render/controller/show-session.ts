@@ -7,12 +7,19 @@
 import type { PptxSlide } from 'ooxml-core/pptx';
 
 import { loadForCommand } from '../../on-demand-loader';
+import type { LiveDocumentController } from './live-document-controller';
 
 export interface ShowSessionHost {
 	/** The viewer's root element, which the dialogs open in. */
 	root(): HTMLElement | null;
 	slides(): readonly PptxSlide[];
 	translate(key: string): string;
+	/**
+	 * Tells which slide of the show is on screen, when the show is over, and when another
+	 * presentation is opened.
+	 */
+	live: Pick<LiveDocumentController, 'runningShow'> &
+		Partial<Pick<LiveDocumentController, 'onReplaced'>>;
 }
 
 export interface ShowSession<T> {
@@ -20,6 +27,18 @@ export interface ShowSession<T> {
 	start(how: T): void;
 	/** The viewer is gone: the microphone is let go. */
 	dispose(): void;
+}
+
+/**
+ * What others store waits until this is over: a version that takes the place of the open slides
+ * right after the show would take what was just recorded with it.
+ */
+function holdDeck({ body }: Document): () => void {
+	const mark = body.ownerDocument.createElement('span');
+	mark.dataset['pptxHeldText'] = '';
+	mark.style.position = 'absolute';
+	body.append(mark);
+	return () => mark.remove();
 }
 
 export function createShowSession<T, Code>(
@@ -45,7 +64,12 @@ export function createShowSession<T, Code>(
 			const root = host.root();
 			if (current || !root || !host.slides().length || !mayStart()) return;
 			const own = (current = new AbortController());
+			const release = holdDeck(root.ownerDocument);
+			// The slides of the next presentation may have the same ids.
+			const forget = host.live.onReplaced?.(() => own.abort());
 			void follow(root, own, how).finally(() => {
+				release();
+				forget?.();
 				own.abort();
 				if (current === own) current = undefined;
 			});

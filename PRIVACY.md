@@ -292,7 +292,8 @@ recognition on the device and its download. A viewer in an `<iframe>` needs `all
 Record > From Beginning and From Current Slide (also Record on the Slide Show tab and beside the tabs)
 ask for the microphone only after the person chose Start recording in the first dialog. It is on while
 that slide show runs, a bar over the show says so, and it is let go when the show ends in any way,
-when the microphone is unplugged, or when the viewer goes away. A break turns its sound off; so does
+when the microphone is unplugged, when another presentation is opened, or when the viewer goes away.
+Where the browser wants a second click before a full screen, the microphone is muted until then. A break turns its sound off; so does
 a page that is hidden, until it is shown again. **The sound is recorded and converted on the device and
 sent nowhere.** It is held in memory until the person keeps it, which also happens when the last dialog is
 closed, or discards it.

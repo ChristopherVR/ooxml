@@ -15,6 +15,8 @@ import { createNarrationController, type NarrationController } from './narration
 let controller: NarrationController | undefined;
 let sound: FakeSound;
 let show: RunningShow | undefined;
+/** Another presentation takes the place of the open one. */
+let replace: (() => void) | undefined;
 let slideId: string;
 let now = 0;
 const decode = vi.fn();
@@ -55,7 +57,7 @@ beforeEach(() => {
 });
 afterEach(() => {
 	controller?.dispose();
-	controller = show = undefined;
+	controller = show = replace = undefined;
 	vi.restoreAllMocks();
 	decode.mockReset();
 	document.body.replaceChildren();
@@ -80,7 +82,16 @@ function create(slides = [slide('a'), slide('b')]) {
 		canvasSize: () => ({ width: 960, height: 540 }),
 		canEdit: () => deck.canEdit,
 		startShow,
-		live: { runningShow: () => show },
+		live: {
+			runningShow: () => show,
+			onReplaced: (listener) => {
+				replace = listener;
+				// The controller of the test before may still be on its way out.
+				return () => {
+					if (replace === listener) replace = undefined;
+				};
+			},
+		},
 		commitSlides,
 		locale: () => 'en',
 		translate: (key) => key,
@@ -246,4 +257,35 @@ it('lets go of the microphone when the viewer goes away during the show', async 
 	expect(document.querySelector('pptx-ui-coach-bar')).toBeNull();
 	expect(isRecordingShow()).toBe(false);
 	expect(commitSlides).not.toHaveBeenCalled();
+});
+
+it('ends when another presentation is opened, whose slides may have the same ids', async () => {
+	const { controller, commitSlides } = create();
+	controller.start('beginning');
+	const bar = await record();
+	// What others stored waits meanwhile.
+	expect(document.querySelectorAll('[data-pptx-held-text]')).toHaveLength(1);
+	now += 3000;
+	replace?.();
+	expect(sound.track.stop).toHaveBeenCalled();
+	expect(bar.isConnected).toBe(false);
+	await vi.waitFor(() => expect(replace).toBeUndefined());
+	expect(document.querySelector('[data-pptx-held-text]')).toBeNull();
+	expect(document.querySelector('pptx-ui-narration-result')).toBeNull();
+	expect(commitSlides).not.toHaveBeenCalled();
+});
+
+it('hears nothing while the dialog waits for a second click', async () => {
+	Object.assign(navigator, { userActivation: { isActive: false } });
+	const { controller, startShow } = create();
+	controller.start('beginning');
+	const dialog = await find<PptxUiNarrationStart>('pptx-ui-narration-start');
+	send(dialog, 'narration-start');
+	await vi.waitFor(() => expect(dialog.view?.isReady).toBe(true));
+	expect(sound.track.enabled).toBe(false);
+	expect(startShow).not.toHaveBeenCalled();
+	Object.assign(navigator, { userActivation: { isActive: true } });
+	await record();
+	expect(sound.track.enabled).toBe(true);
+	expect(sound.getUserMedia).toHaveBeenCalledOnce();
 });

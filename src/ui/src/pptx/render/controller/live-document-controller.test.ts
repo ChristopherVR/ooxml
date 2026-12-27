@@ -42,6 +42,27 @@ it('reads the presentation also while it loads, so that a reactive scope sees it
 	controller.dispose();
 });
 
+it('tells when another presentation takes the place of the open one, but not in a room', async () => {
+	const { controller, host } = setup({ start: vi.fn() });
+	const isOver = vi.fn();
+	const forget = controller.onReplaced(isOver);
+	controller.loading();
+	expect(isOver).not.toHaveBeenCalled();
+	await Promise.resolve();
+	expect(isOver).toHaveBeenCalledOnce();
+	const view = host.view();
+	vi.spyOn(host, 'view').mockReturnValue({ ...view, isShared: true });
+	controller.loading();
+	await Promise.resolve();
+	expect(isOver).toHaveBeenCalledOnce();
+	vi.mocked(host.view).mockReturnValue(view);
+	forget();
+	controller.loading();
+	await Promise.resolve();
+	expect(isOver).toHaveBeenCalledOnce();
+	controller.dispose();
+});
+
 it('does not read the presentation in the scope that tells of its load', async () => {
 	const { controller, fields } = setup({ start: vi.fn() });
 	controller.loading();

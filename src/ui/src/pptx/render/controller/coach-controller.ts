@@ -6,14 +6,11 @@
  */
 import type { CoachHostOptions } from 'ooxml-core/speech';
 
-import type { LiveDocumentController } from './live-document-controller';
 import { createShowSession, type ShowSessionHost } from './show-session';
 
 export interface CoachHost extends ShowSessionHost {
 	/** Slide Show > From Beginning. */
 	startShow(): void;
-	/** Tells which slide of the show is on screen, and when the show is over. */
-	live: Pick<LiveDocumentController, 'runningShow'>;
 	/** `customization.coach`. */
 	options(): CoachHostOptions | undefined;
 	locale(): string | undefined;
