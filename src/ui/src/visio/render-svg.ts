@@ -104,6 +104,20 @@ interface RenderContext extends ShadowContext {
 	hairline: number | undefined;
 	/** Geometry paths with line jumps, for the connectors that cross another one. */
 	jumps: Map<VisioShape, string[]>;
+	/** What the inner walls of extruded shapes may still cost. */
+	walls: { pairs: number };
+}
+const MAX_NODES = 50_000;
+/** Counts nodes about to be drawn for a page; false, with a notice, where it has no room for them. */
+export function admitNodes(context: Pick<RenderContext, 'nodes' | 'warnings'>, count = 1): boolean {
+	if (context.nodes + count > MAX_NODES) {
+		context.warnings.add(
+			'Some drawing content was omitted because it exceeds the safe rendering node limit.',
+		);
+		return false;
+	}
+	context.nodes += count;
+	return true;
 }
 const validatedDocuments = new WeakSet<VisioDocument>();
 
@@ -197,6 +211,8 @@ function renderPageCore(
 		hairline: options.hairline,
 		static: options.static === true,
 		jumps: new Map(),
+		// About half a second.
+		walls: { pairs: 60_000_000 },
 		drawn: new Map(),
 		castCost: 0,
 		copied: 0,
@@ -236,12 +252,7 @@ function drawShape(
 	scene?: Scene,
 ): void {
 	if (!hasVisibleShapeContent(shape, context.visible, context.renderable)) return;
-	if (++context.nodes > 50_000) {
-		context.warnings.add(
-			'Some drawing content was omitted because it exceeds the safe rendering node limit.',
-		);
-		return;
-	}
+	if (!admitNodes(context)) return;
 	// A group its layers hide draws nothing itself; it only places the members that still show.
 	const shown = context.visible?.get(shape) ?? !shape.hidden;
 	const label = shown && !shape.text.hidden ? shape.text.plainText : '';
@@ -399,12 +410,7 @@ function drawOwn(
 		paths.push(area);
 	}
 	for (const [index, geometry] of shape.geometry.entries()) {
-		if (++context.nodes > 50_000) {
-			warnings.add(
-				'Some drawing content was omitted because it exceeds the safe rendering node limit.',
-			);
-			return;
-		}
+		if (!admitNodes(context)) return;
 		const stroked = geometry.stroke && shape.style.linePattern !== 0;
 		const path = outlinePath(
 			pathData(geometry, index),
@@ -464,6 +470,7 @@ function drawOwn(
 			paths
 				.filter((path) => path.getAttribute('fill') !== 'none')
 				.map((path) => path.getAttribute('d') ?? ''),
+			context,
 		);
 		if (sides?.dataset.solid) over = sides;
 		else if (sides) group.insertBefore(sides, paths[0] ?? null);

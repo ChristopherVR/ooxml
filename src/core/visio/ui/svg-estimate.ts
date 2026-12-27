@@ -4,14 +4,49 @@ import { visioRenderedGradientStopCount } from '../native-gradient-stops';
 import { inspectForeignVectorResource } from './foreign-vector-budget';
 import { visioGradientInstances } from './gradient-details';
 
-/** The most bytes the outlines of a shape take, with the gradients and hatch they are painted with. */
+/** How often an outline of a custom pattern is written at most: the effects of its shape repeat it. */
+const PATTERN_COPIES = 6;
+
+/**
+ * How often the path data of a shape's outlines is written: for each outline, for the area they fill
+ * together and for the effects, which draw both again. What the shadow or glow of a group repeats of
+ * its members has limits of its own (`effect-budget.ts`).
+ */
+function pathCopies({ style, geometry }: VisioShape): number {
+	const { glow, shadow, bevel, contour, extrusion } = style;
+	let copies = 1;
+	// The repeats of a pattern are cut to the area, which is there for the pointer as well.
+	if (geometry.some(({ pattern }) => pattern?.fill)) copies += 2;
+	else if (
+		geometry.some(({ path, fill }) => fill && (geometry.length > 1 || path.includes('M', 1)))
+	)
+		copies++;
+	// A glow follows area and line apart, and casts a shadow as well.
+	const halo = glow ? 2 : 0;
+	copies += halo;
+	if (shadow) copies += 2 + halo;
+	if (bevel) copies++;
+	if (contour) copies += 2;
+	// Every edge is a side of its own, and a contour draws those again.
+	if (extrusion) copies += contour ? 8 : 4;
+	return copies;
+}
+
+/** Path data has nothing to escape; what a host gives in place of it may. */
+const pathBytes = (path: string): number => path.length * (/[^\w .,+-]/.test(path) ? 6 : 1);
+
+/**
+ * The most bytes the outlines of a shape take, with the gradients and hatch they are painted with,
+ * when their path data is written `copies` times.
+ */
 export function visioOutlineSvgBytes(
 	style: VisioStyle,
 	outlines: readonly { path: string }[],
+	copies = PATTERN_COPIES,
 ): number {
 	let bytes = 0;
 	for (const { path } of outlines)
-		bytes += 4096 + path.length * 6 + style.lineColor.length * 24 + style.fill.length * 6;
+		bytes += 4096 + pathBytes(path) * copies + style.lineColor.length * 24 + style.fill.length * 6;
 	for (const gradient of [style.fillGradient, style.lineGradient]) {
 		if (!gradient) continue;
 		let stops = (visioRenderedGradientStopCount(gradient) - gradient.stops.length) * (256 + 7 * 6);
@@ -24,22 +59,25 @@ export function visioOutlineSvgBytes(
 
 /**
  * The most bytes one shape can take in a page's SVG, without its members and custom patterns. An
- * upper bound that allocates nothing. `images` holds the pictures counted already, which are written
- * once, and `fontLength` gives the length of the font list painted for a family.
+ * estimate that allocates nothing; the export also measures the page itself before it writes it.
+ * `images` holds the pictures counted already, which are written once, and `fontLength` gives the
+ * length of the font list painted for a family. `pattern` marks one of `visioPatternShapes`.
  */
 export function visioShapeSvgBytes(
 	shape: VisioShape,
 	images: Map<Uint8Array, Set<string>>,
 	fontLength: (family: string) => number,
+	pattern = false,
 ): number {
 	// A group its layers hide still places the members that show.
 	if (shape.hidden) return visioHidesMembers(shape) ? 0 : 1024 + shape.name.length * 6;
 	const { style, text } = shape;
+	const copies = pattern ? PATTERN_COPIES : pathCopies(shape);
 	let bytes = 1024 + ((text.hidden ? '' : text.plainText) || shape.name).length * 6;
 	if (shape.kind === 'group' && shape.groupDisplayMode === 0) return bytes;
-	bytes += visioOutlineSvgBytes(style, shape.geometry);
+	bytes += visioOutlineSvgBytes(style, shape.geometry, copies);
 	if (shape.oleObject && !shape.image && !shape.foreignVector) bytes += 1536;
-	bytes += (shape.pictureClip?.length ?? 0) * 6;
+	bytes += pathBytes(shape.pictureClip ?? '') * copies;
 	if (shape.image) {
 		bytes += 1536;
 		const { image } = shape;

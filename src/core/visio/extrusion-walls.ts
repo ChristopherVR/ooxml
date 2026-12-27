@@ -7,8 +7,16 @@ export interface Wall {
 	x: number;
 	y: number;
 }
-/** Every edge is compared with every other one up to here; past it, each outline counts as solid. */
+/**
+ * Every edge is compared with every other one up to here, and they may cut each other into four times
+ * as many pieces; past either, each outline counts as solid.
+ */
 const MAX_COMPARED = 1000;
+const MAX_PIECES = 4 * MAX_COMPARED;
+/** How many pairs of edges a page may still compare; without any left, each outline counts as solid. */
+export interface WallBudget {
+	pairs: number;
+}
 /** How far from an edge its two sides are looked at, as a share of its length. */
 const BESIDE = 1e-4;
 
@@ -58,16 +66,35 @@ function encloses(edges: readonly Wall[], x: number, y: number): boolean {
  * The walls around the area that closed outlines enclose together with the even-odd rule. Those of a
  * hole face into it, and outlines that cross each other or themselves change sides where they do.
  */
-export function wallsAround(outlines: readonly (readonly Point2[])[]): Wall[] {
+export function wallsAround(
+	outlines: readonly (readonly Point2[])[],
+	budget: WallBudget = { pairs: Infinity },
+): Wall[] {
 	const edges = outlines.flatMap(edgesOf);
-	if (edges.length > MAX_COMPARED) return edges;
-	return edges.flatMap((edge) => {
+	const spend = (times: number) => {
+		const pairs = times * edges.length;
+		if (pairs > budget.pairs) return false;
+		budget.pairs -= pairs;
+		return true;
+	};
+	if (edges.length > MAX_COMPARED || !spend(edges.length)) return edges;
+	const cuts: number[][] = [];
+	let pieces = 0;
+	// All crossings come first: a star of n points has about n * n of them, each with a look around it.
+	for (const edge of edges) {
+		const at = crossings(edge, edges);
+		pieces += at.length - 1;
+		if (pieces > MAX_PIECES) return edges;
+		cuts.push(at);
+	}
+	if (!spend(2 * pieces)) return edges;
+	return edges.flatMap((edge, index) => {
 		const { from, to, x, y } = edge;
 		const along = (t: number): Point2 => ({
 			x: from.x + (to.x - from.x) * t,
 			y: from.y + (to.y - from.y) * t,
 		});
-		const at = crossings(edge, edges);
+		const at = cuts[index]!;
 		return at.slice(1).flatMap((end, i): Wall[] => {
 			const start = at[i]!;
 			if (end - start < 1e-6) return [];

@@ -7,16 +7,21 @@ import type { SecurityCase } from '../case';
 export const cases: SecurityCase[] = [
 	{
 		name: 'a long polyline in a master that many shapes use leaves the drawing readable',
-		limits: { ms: 3_000, heapMb: 256 },
+		limits: { ms: 3_000, heapMb: 512 },
 		async run() {
-			const points = Array.from({ length: 4000 }, (_, i) => `${i % 2},${i / 4000}`).join(',');
+			// About as long as the text of a polyline may be.
+			const digits = (value: number) => value.toFixed(20);
+			const points = Array.from(
+				{ length: 4000 },
+				(_, i) => `${digits(i % 2)},${digits(i / 4000)}`,
+			).join(',');
 			const outline = section(
 				'Geometry',
 				row(1, 'MoveTo', cell('X', 0) + cell('Y', 0)) +
 					row(2, 'PolylineTo', cell('X', 1) + cell('Y', 1) + cell('A', `POLYLINE(0,0,${points})`)),
 			);
 			const uses = Array.from(
-				{ length: 1000 },
+				{ length: 20_000 },
 				(_, i) =>
 					`<Shape ID="${i + 1}" Type="Shape" Master="2">${cell('PinX', 1)}${cell('PinY', 1)}</Shape>`,
 			);
@@ -30,9 +35,9 @@ export const cases: SecurityCase[] = [
 			return {
 				shapes: shapes.length,
 				drawn: shapes.filter((item) => item.geometry.length).length,
-				notices: [...new Set(model.diagnostics.map(({ code }) => code))],
+				notices: model.diagnostics.filter(({ code }) => code === 'geometry-limit').length,
 			};
 		},
-		expected: { shapes: 1000, drawn: 62, notices: ['geometry-limit', 'cached-values-only'] },
+		expected: { shapes: 20_000, drawn: 62, notices: 1 },
 	},
 ];

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { exportPageSvg, MAX_SVG_EXPORT_BYTES } from './export-svg';
+import { estimatePageSvgBytes, exportPageSvg, MAX_SVG_EXPORT_BYTES } from './export-svg';
 import { demoDocument } from 'ooxml-core/visio/ui';
 import { mountViewer } from './binding';
 import { RenderResources } from './render-resources';
@@ -302,6 +302,62 @@ describe('embedded raster resources and export bounds', () => {
 		create.mockRestore();
 		delete model.pages[0]!.shapes[0]!.style.fillGradient!.interpolation;
 		expect(() => exportPageSvg(model, 0, { maxBytes: 64_000 })).not.toThrow();
+	});
+	/** A page of shapes that are each drawn with these long outlines. */
+	const longOutlines = (count: number, sections = 1) => {
+		const model = scene();
+		const [page] = model.pages;
+		const [shape] = page!.shapes;
+		shape!.text = { ...shape!.text, plainText: '', runs: [], paragraphs: [] };
+		const points = Array.from(
+			{ length: 4000 },
+			(_, i) => `${(Math.cos(i) / 3 + 0.5).toFixed(15)} ${(Math.sin(i) / 3 + 0.5).toFixed(15)}`,
+		);
+		const path = `M ${points.join(' L ')}`;
+		shape!.geometry = Array.from({ length: sections }, () => ({ path, fill: true, stroke: true }));
+		page!.shapes = Array.from({ length: count }, (_, i) => ({ ...shape!, id: `long${i}` }));
+		page!.connectors = [];
+		return { model, page: page!, length: path.length };
+	};
+	it('writes as many long outlines as fit the file, each counted once', () => {
+		const { model, length } = longOutlines(60);
+		const { byteLength } = exportPageSvg(model);
+		expect(byteLength).toBeGreaterThan(60 * length);
+		expect(byteLength).toBeLessThan(MAX_SVG_EXPORT_BYTES);
+		expect(() => exportPageSvg(model, 0, { maxBytes: 60 * length })).toThrow('amplification');
+	});
+	it.each([
+		['nothing else', {}],
+		[
+			'a shadow',
+			{ shadow: { color: '#000000', opacity: 0.4, offsetX: 0.1, offsetY: 0.1, blur: 0.1 } },
+		],
+		['a glow', { glow: { color: '#ff0000', opacity: 0.5, size: 0.1 } }],
+		[
+			'both',
+			{
+				fillOpacity: 0.5,
+				shadow: { color: '#000000', opacity: 0.4, offsetX: 0.1, offsetY: 0.1, blur: 0.1 },
+				glow: { color: '#ff0000', opacity: 0.5, size: 0.1 },
+			},
+		],
+		['a bevel', { bevel: { type: 1, width: 0.1, height: 0.1 } }],
+		[
+			'depth',
+			{
+				bevel: { type: 1, width: 0.1, height: 0.1 },
+				extrusion: { depth: 0.5, color: '#336699' },
+				contour: { size: 0.05, color: '#663399' },
+				rotation3d: { x: 0.5, y: 0.4, z: 0, perspective: 0.8, keepTextFlat: false },
+			},
+		],
+	])('estimates no less than it writes of outlines with %s', (_, style) => {
+		for (const sections of [1, 2]) {
+			const { model, page } = longOutlines(1, sections);
+			Object.assign(page.shapes[0]!.style, style);
+			const { byteLength } = exportPageSvg(model);
+			expect(byteLength).toBeLessThan(estimatePageSvgBytes(model, page, MAX_SVG_EXPORT_BYTES));
+		}
 	});
 	it('preflights escaped path amplification before renderer allocation', () => {
 		const model = scene();

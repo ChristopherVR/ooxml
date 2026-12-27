@@ -134,10 +134,14 @@ describe('limits of custom patterns', () => {
 		// As the export adds it up before it draws.
 		const images = new Map<Uint8Array, Set<string>>();
 		const size = page!.shapes
-			.flatMap((item) => [item, ...visioPatternShapes(item)])
+			.flatMap((item) => [
+				{ item, pattern: false },
+				...visioPatternShapes(item).map((of) => ({ item: of, pattern: true })),
+			])
 			.reduce(
-				(sum, item) =>
-					sum + visioShapeSvgBytes(item, images, (font) => getSubstituteFontFamily(font).length),
+				(sum, { item, pattern }) =>
+					sum +
+					visioShapeSvgBytes(item, images, (font) => getSubstituteFontFamily(font).length, pattern),
 				0,
 			);
 		const notices = model.diagnostics.reduce(

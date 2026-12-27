@@ -23,6 +23,7 @@ import { readVisioAnnotations, readVisioComments, type VisioComment } from './co
 import { readVisioValidation, type VisioValidation } from './validation';
 import { metadata } from './metadata';
 import { loadOnDemand } from './load-on-demand';
+import { polylineBudget } from './polyline-budget';
 import { measureRunFonts } from './run-measures';
 import {
 	alternativeTextMetadata,
@@ -213,11 +214,14 @@ export async function parseVsdxWithSheets(
 	delete resources.pageCells;
 	delete resources.fieldContext;
 	let geometryCount = 0,
-		polylineVertices = 0,
 		textCount = 0,
 		expansionCount = 0,
 		textRuns = 0,
 		paragraphCount = 0;
+	const polylines = polylineBudget(maxGeometry / 2, (vertices) => {
+		checkTime();
+		chargeHeap(vertices * MODEL_HEAP.geometry);
+	});
 	const context: ShapeContext = {
 		metadataBudget: createMetadataBudget(options.metadata),
 		layerBudget: createLayerBudget(),
@@ -260,13 +264,7 @@ export async function parseVsdxWithSheets(
 				throw new VisioPackageError('GEOMETRY_LIMIT', 'Geometry command limit exceeded.');
 			chargeHeap(MODEL_HEAP.geometry);
 		},
-		admitPolyline: (vertices) => {
-			checkTime();
-			if (polylineVertices + vertices > maxGeometry / 2) return false;
-			polylineVertices += vertices;
-			chargeHeap(vertices * MODEL_HEAP.geometry);
-			return true;
-		},
+		polylines,
 		consumeParagraph: () => {
 			checkTime();
 			if (++paragraphCount > maxParagraphs)
@@ -492,6 +490,11 @@ export async function parseVsdxWithSheets(
 	}
 	checkTime();
 	if (!only) validateBackgrounds(pages, report);
+	if (polylines.omitted())
+		report(
+			'geometry-limit',
+			`The long polylines of this drawing exceed the safe limit. Left out, with their geometry sections: ${polylines.omitted()}.`,
+		);
 	const tooLargeToEdit = only
 		? undefined
 		: editSizeRefusal(

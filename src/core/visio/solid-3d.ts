@@ -12,7 +12,7 @@
  * between the front outline and the back outline. Side faces take the default light's brightness for
  * their direction; highlights, other lights and materials are not reproduced on them.
  */
-import { wallsAround } from './extrusion-walls';
+import { wallsAround, type WallBudget } from './extrusion-walls';
 import { parsePath } from '../geometry/absolute-svg-path';
 
 export interface Point2 {
@@ -171,6 +171,8 @@ export function extrudePaths(
 	projection: Projection,
 	depth: number,
 	inside: -1 | 0 | 1 = 0,
+	/** What the holes of all shapes on a page may cost together. */
+	budget?: WallBudget,
 ): Extrusion | undefined {
 	const sides: ExtrusionFace[] = [];
 	const { eye } = projection;
@@ -189,7 +191,7 @@ export function extrudePaths(
 		}
 	}
 	const back = outlines.map((points) => points.map((p) => projection.point(p.x, p.y, -depth)));
-	for (const { from: p, to: q, x, y } of wallsAround(outlines)) {
+	for (const { from: p, to: q, x, y } of wallsAround(outlines, budget)) {
 		const inner = x * (eye.x - p.x) + y * (eye.y - p.y) <= 1e-3;
 		if (inner && !inside) continue;
 		sides.push({

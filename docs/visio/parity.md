@@ -2935,8 +2935,9 @@ is still not pixel-identical to Visio: the numbers below are fits to a handful o
   `f -> infinity` case (unit-tested). A shape with perspective or an extrusion is drawn from its
   projected, flattened outline (`solid-3d.ts`, `render-solid.ts`), so the outline is polylines.
 - All filled sections are one even-odd area (`hole-effects-native.md`): a hole has walls inside it, and
-  walls change sides where outlines cross (`extrusion-walls.ts`, up to 1,000 edges a shape; past
-  that each outline counts as solid).
+  walls change sides where outlines cross (`extrusion-walls.ts`, up to 1,000 edges and 4,000 pieces
+  between crossings a shape, and 60 million compared pairs of edges a page; past that each outline
+  counts as solid). The paths of a solid count towards the 50,000 nodes of a page.
 - Extrusion: runs away from the viewer; the back outline is the same shape at `z = -depth`, and the
   visible side faces are back-face culled and painted far to near. Offsets match Visio at the angles
   measured (depth 30 pt, 35 degrees: 0.4 in * sin 35 in picture). Side brightness is a fit to four

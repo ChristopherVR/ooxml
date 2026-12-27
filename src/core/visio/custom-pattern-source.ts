@@ -122,7 +122,7 @@ export function readPatternSource(
 				pageSize,
 				chargeHeap,
 				consumeExpansion: () => spend(),
-				admitPolyline: undefined,
+				polylines: undefined,
 				consumeGeometry: () => spend(),
 				consumeCurveWork: spend,
 				consumeText: () => undefined,

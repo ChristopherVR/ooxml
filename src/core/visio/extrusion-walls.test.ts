@@ -42,6 +42,26 @@ describe('the walls of an extruded area', () => {
 	it('are missing where two boxes touch', () => {
 		expect(facingRight([box(0, 2), box(2, 4, 0, 2)])).toEqual([[4, 0, 2]]);
 	});
+	/** A star whose edges nearly all cross each other. */
+	const star = (count: number) =>
+		Array.from({ length: count }, (_, i) => {
+			const angle = (2 * Math.PI * i * ((count - 1) / 2)) / count;
+			return { x: Math.cos(angle), y: Math.sin(angle) };
+		});
+	it('are not worked out for very many crossings', () => {
+		expect(wallsAround([star(31)]).length).toBeGreaterThan(31 * 20);
+		expect(wallsAround([star(999)])).toHaveLength(999);
+	});
+	it('are not worked out once a page has compared too many edges', () => {
+		const budget = { pairs: 300 };
+		const ring = [box(0, 4), box(1, 3)];
+		const holes = Array.from({ length: 3 }, () =>
+			wallsAround(ring, budget).filter((wall) => wall.x > 0.99 && wall.from.x === 1),
+		);
+		// Each takes 8 edges against 8, and against both sides of 8 pieces.
+		expect(holes.map((walls) => walls.length)).toEqual([1, 0, 0]);
+		expect(budget.pairs).toBeLessThan(300 - 64 * 3 + 1);
+	});
 	it('are not worked out against each other for very many edges', () => {
 		const boxes = Array.from({ length: 20_000 }, (_, i) => box(i * 2, i * 2 + 1, 0, 1));
 		expect(wallsAround(boxes)).toHaveLength(80_000);
