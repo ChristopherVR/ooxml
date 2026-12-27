@@ -1624,12 +1624,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       relationship id alone: its save is refused with an error that names the object
       (`element-source-parts.ts`), and nothing says so before that.
 
-- [ ] **P1** Convert to SmartArt while someone else types in the text box at the same moment: the
-      diagram has the text as it was at the conversion (see "PowerPoint limits" in
-      `docs/shared/collab.md`). Speaker notes two people type at once, and a table line drawn or
-      erased while someone types in a cell, are merged now (`collaboration-edits.ts`,
-      `collaboration-edits.test.ts`, `notes-field-session.test.ts`).
-
 - [ ] **P1** `.ppt` export turns video and non-WAV audio into pictures.
 
 - [ ] **P1** Clipboard interop with desktop Office is partial. Done: HTML (`text/html`, CF_HTML)
@@ -1676,14 +1670,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       one and added one before sharing. Rows, columns and paragraphs have no id in the room to merge
       them by (`src/core/pptx/editor/render/collaboration-grid-match.ts`, `docs/shared/collab.md`).
 
-- [ ] **P2** In a shared deck, two people who change the same word or number of a text box at the
-      same moment can get a mix of both (150 and 125 become 155): Yjs merges that text letter by
-      letter. Speaker notes, edits not published yet and merges of saved files keep one whole
-      version of the word, or ask (`text/merge-three-way.test.ts`,
-      `pptx/editor/render/collaboration-rebase.test.ts`; `docs/shared/collab.md`).
-
-- [ ] **P2** In a shared deck, two people who break a paragraph at the same place while both type in it
-      can end up with words twice or, more rarely, with words missing.
+- [ ] **P3** In a shared deck, when someone made several edits that were not shared yet in the place
+      of a word somebody else changed, a removed word can be there again, or an edit can go, with
+      the notice. A letter can also stand apart when three people edit around one word
+      (`docs/shared/collab.md`).
+- [ ] **P3** In a shared deck, when two people change the same word in Chinese, Japanese or Thai,
+      both versions stay next to each other and nobody is told.
+- [ ] **P3** In a shared deck, whoever starts typing in the place of a word after the first letters
+      of somebody else's version arrived writes next to it, and both stay.
 
 - [ ] **P3** Somebody who joins a shared deck while a table, chart or group is still arriving sees none
       there until the rest of it has come, and a copy of the slide made at that moment lacks it.

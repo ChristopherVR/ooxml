@@ -4609,6 +4609,13 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Editing and slide show
 
+- [x] **P1** In a shared deck, a word or number two people change at once stays one whole version,
+      the same for everybody, and the other author is told. Two people who break or join a paragraph
+      at one place keep every word once. Converting a text box to SmartArt takes along what others
+      type meanwhile, and speaker notes two people type at once are merged. In random sessions of
+      two people typing, 0.3% ended with any fault (68% before). Everybody in the room needs this
+      version. Evidence: `src/core/pptx/editor/render/shared-text/*.test.ts`, `collaboration-rebase.test.ts`
+      (2026-12-27).
 - [x] **P1** Hebrew and Arabic in the PDFs of PowerPoint and Visio are written in the order they are
       shown, with joined letters and mirrored brackets, in the text layer too, so a search finds
       them. Which side a sign at the end of a line takes was measured in PowerPoint 16. Evidence:
