@@ -141,9 +141,12 @@ export function usesRestructure(ctx: RestructureContext | undefined): boolean {
 	return Boolean(ctx && (ctx.nested || ctx.table.attrs.structureEditable === false));
 }
 
-/** With the cursor in one cell Word goes by its first row, also when it is merged with those below. */
-const cursorRow = ({ selected, rect }: RestructureContext): number | undefined =>
-	selected.length === 1 ? rect.firstRow : undefined;
+/**
+ * With the cursor in one cell Word goes by its first row, also when it is merged with those below;
+ * a cell that is selected as a whole (its `mergeRect` is the `rect`) counts with all its rows.
+ */
+const cursorRow = ({ selected, rect, mergeRect }: RestructureContext): number | undefined =>
+	selected.length === 1 && mergeRect !== rect ? rect.firstRow : undefined;
 
 type Outcome = Table | 'table' | undefined;
 

@@ -6,12 +6,13 @@ import JSZip from 'jszip';
 import { loadDocx, type Table } from 'ooxml-core/docx';
 import { loadWordTableTools, tableStructureGuardPlugin } from 'ooxml-core/docx/ui';
 import { history } from 'prosemirror-history';
-import { EditorState, TextSelection } from 'prosemirror-state';
+import { EditorState, SelectionRange, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { createCellsDialog } from './cells-dialog';
 import { docToModel, modelToDoc } from './model-adapter';
 import { schema } from './schema';
 import { canExecuteTableCommand, executeTableCommand } from './table-commands';
+import { fromRanges } from './table-cell-selection';
 import { cellTab } from './table-navigation';
 import { restructureWith } from './table-restructure-commands';
 import { tableAt } from './test-support';
@@ -123,7 +124,19 @@ describe('Delete Cells and Insert Cells', () => {
 		expect(radios.map((radio) => radio.disabled)).toEqual([true, true, false, false]);
 		expect(radios[2]!.checked).toBe(true);
 		dialog.element.querySelector<HTMLButtonElement>('.dve-dialog-primary')!.click();
-		// The caret's cell spans two rows, so Delete entire row takes both.
+		// The caret's cell spans two rows; Delete entire row takes the first of them.
+		expect(texts((await ctx.save()).table)).toEqual([
+			['', 'r2c2', 'r2c3'],
+			['r3c1', 'r3c2', 'r3c3'],
+		]);
+	});
+
+	it('takes all the rows of a merged cell that is selected as a whole', async () => {
+		const ctx = await setup(MERGED, 'r1c1');
+		const { $from } = ctx.view.state.selection;
+		const cell = new SelectionRange($from, ctx.view.state.doc.resolve($from.end()));
+		ctx.view.dispatch(ctx.view.state.tr.setSelection(fromRanges([cell], ctx.view.state.doc)));
+		expect(executeTableCommand(ctx.view, 'deleteRow')).toBe(true);
 		expect(texts((await ctx.save()).table)).toEqual([['r3c1', 'r3c2', 'r3c3']]);
 	});
 });
