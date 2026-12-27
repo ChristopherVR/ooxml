@@ -1,4 +1,51 @@
-import type { XmlObject } from '../../types';
+import type JSZip from 'jszip';
+
+import { resolvePartPath } from '../../../../opc/relationships';
+import type { PptxSlide, XmlObject } from '../../types';
+import { isSharedSlide } from '../../utils/shared-model';
+
+const LAYOUT_PART = /^ppt\/slideLayouts\/[\w.-]{1,200}\.xml$/u;
+
+const nameOf = (layout: XmlObject | undefined): string =>
+	String(
+		((layout?.['p:sldLayout'] as XmlObject | undefined)?.['p:cSld'] as XmlObject | undefined)?.[
+			'@_name'
+		] ?? '',
+	)
+		.trim()
+		.toLowerCase();
+
+/**
+ * The layout `slide` is saved with. Layouts are not shared, so a slide of a shared deck can name one
+ * that this file does not have, and a relationship to nothing makes a file PowerPoint does not open:
+ * the layout of the same name stands in, else the one the slide has here, else the first.
+ */
+export function layoutInFile(
+	slide: PptxSlide,
+	zip: JSZip,
+	layouts: ReadonlyMap<string, XmlObject>,
+	relationships: readonly XmlObject[],
+): string | undefined {
+	const { layoutPath, layoutName } = slide;
+	if (!layoutPath) return undefined;
+	const isLayout = (path: string): boolean =>
+		(layouts.has(path) || LAYOUT_PART.test(path) || !isSharedSlide(slide)) && !!zip.file(path);
+	if (isLayout(layoutPath)) return layoutPath;
+	const wanted = layoutName?.trim().toLowerCase();
+	const here = relationships
+		.filter((rel) => String(rel['@_Type']).endsWith('/slideLayout'))
+		.map((rel) => resolvePartPath(slide.id, String(rel['@_Target'])));
+	const known = [...layouts.keys()];
+	return (
+		(wanted && known.find((path) => nameOf(layouts.get(path)) === wanted && isLayout(path))) ||
+		here.find(isLayout) ||
+		known.find(isLayout) ||
+		Object.keys(zip.files).find(isLayoutPart) ||
+		layoutPath
+	);
+}
+
+const isLayoutPart = (path: string): boolean => LAYOUT_PART.test(path);
 
 /** Persist the selected layout for both newly attached and existing slides. */
 export function updateSlideLayoutRelationship(
