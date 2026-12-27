@@ -12,13 +12,15 @@ export interface PictureFilterRequest {
 	filter: Required<Pick<VisioImage, 'blur' | 'sharpen' | 'denoise'>>;
 }
 /** `null` when the picture cannot be filtered. */
-export type PictureFilterResponse = Pick<
-	VisioImage,
-	'bytes' | 'mimeType' | 'pixelWidth' | 'pixelHeight'
-> | null;
+export type PictureFilterResponse =
+	| (Pick<VisioImage, 'bytes' | 'mimeType' | 'pixelWidth' | 'pixelHeight'> & {
+			/** A photo with less of its colour detail, for a file without room for `bytes`. */
+			smaller?: Uint8Array;
+	  })
+	| null;
 
 /** The picture with its filters, decoded and encoded by the browser. */
-async function filtered(request: PictureFilterRequest): Promise<PictureFilterResponse> {
+export async function filterPicture(request: PictureFilterRequest): Promise<PictureFilterResponse> {
 	const { decodePng, filterVisioPixels, jpegScansTooOften, VISIO_FILTER_PIXELS } =
 		await loadVisioPictureFilters();
 	const { mimeType, filter } = request;
@@ -49,22 +51,30 @@ async function filtered(request: PictureFilterRequest): Promise<PictureFilterRes
 		}
 	filterVisioPixels(data.data, width, height, filter);
 	context.putImageData(data, 0, 0);
-	const blob = await canvas.convertToBlob(
-		jpeg ? { type: 'image/jpeg', quality: 0.95 } : { type: 'image/png' },
-	);
+	const encoded = async (type: 'image/jpeg' | 'image/png', quality?: number) => {
+		const blob = await canvas.convertToBlob({ type, ...(quality && { quality }) });
+		return new Uint8Array(await blob.arrayBuffer());
+	};
+	const size = { pixelWidth: width, pixelHeight: height };
+	if (!jpeg) return { bytes: await encoded('image/png'), mimeType: 'image/png', ...size };
+	// Below the best quality browsers halve the colours of a JPEG, which sharpening makes plain to see.
 	return {
-		bytes: new Uint8Array(await blob.arrayBuffer()),
-		mimeType: jpeg ? 'image/jpeg' : 'image/png',
-		pixelWidth: width,
-		pixelHeight: height,
+		bytes: await encoded('image/jpeg', 1),
+		smaller: await encoded('image/jpeg', 0.95),
+		mimeType: 'image/jpeg',
+		...size,
 	};
 }
 
 if (visioWorkerScope) {
 	const worker = visioWorkerScope;
 	worker.addEventListener('message', (event: MessageEvent<PictureFilterRequest>) => {
-		void filtered(event.data).then(
-			(result) => worker.postMessage(result, result ? [result.bytes.buffer] : []),
+		void filterPicture(event.data).then(
+			(result) =>
+				worker.postMessage(
+					result,
+					result ? [result.bytes, result.smaller].flatMap((part) => part?.buffer ?? []) : [],
+				),
 			() => worker.postMessage(null),
 		);
 	});

@@ -116,6 +116,10 @@ export const koBackstage: Readonly<Record<string, string>> = {
 	'SVG export requested. This is an approximate snapshot.':
 		'SVG 내보내기를 요청했습니다. 근사 스냅숏입니다.',
 	'Preparing the PDF...': 'PDF 준비 중...',
+	'Preparing the SVG...': 'SVG 준비 중...',
+	'Preparing to print...': '인쇄 준비 중...',
+	'The file is ready, but the blur, sharpening or noise reduction of a picture is not in it.':
+		'파일이 준비되었지만 그림의 흐림, 선명도 또는 노이즈 제거 효과는 포함되지 않았습니다.',
 	'Preparing the PNG...': 'PNG 준비 중...',
 	'PNG export requested. Pages are pictures of the approximate rendering.':
 		'PNG 내보내기를 요청했습니다. 페이지는 근사 렌더링을 그림으로 만든 것입니다.',

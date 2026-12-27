@@ -115,6 +115,10 @@ export const deBackstage: Readonly<Record<string, string>> = {
 	'SVG export requested. This is an approximate snapshot.':
 		'SVG-Export angefordert. Dies ist eine ungefähre Momentaufnahme.',
 	'Preparing the PDF...': 'PDF wird vorbereitet...',
+	'Preparing the SVG...': 'SVG wird vorbereitet...',
+	'Preparing to print...': 'Druck wird vorbereitet...',
+	'The file is ready, but the blur, sharpening or noise reduction of a picture is not in it.':
+		'Die Datei ist fertig, aber die Weichzeichnung, Schärfung oder Rauschminderung eines Bildes fehlt darin.',
 	'Preparing the PNG...': 'PNG wird vorbereitet...',
 	'PNG export requested. Pages are pictures of the approximate rendering.':
 		'PNG-Export angefordert. Seiten sind Bilder der ungefähren Darstellung.',

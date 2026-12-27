@@ -118,6 +118,10 @@ export const jaBackstage: Readonly<Record<string, string>> = {
 	'SVG export requested. This is an approximate snapshot.':
 		'SVG のエクスポートを要求しました。これはおおよそのスナップショットです。',
 	'Preparing the PDF...': 'PDF を準備しています...',
+	'Preparing the SVG...': 'SVG を準備しています...',
+	'Preparing to print...': '印刷の準備をしています...',
+	'The file is ready, but the blur, sharpening or noise reduction of a picture is not in it.':
+		'ファイルは作成されましたが、図のぼかし、シャープネス、またはノイズ除去は含まれていません。',
 	'Preparing the PNG...': 'PNG を準備しています...',
 	'PNG export requested. Pages are pictures of the approximate rendering.':
 		'PNG のエクスポートを要求しました。ページはおおよその描画を画像にしたものです。',

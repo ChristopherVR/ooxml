@@ -12,6 +12,9 @@ export const picturePainter = (): Painter | undefined => painter;
 export const loadPicturePainter = async (): Promise<Painter> =>
 	(painter ??= await import('./picture-painter'));
 
+/** Whether an exported page has pictures shown without their blur, sharpening or noise reduction. */
+export const hasPlainPictures = (svg: string): boolean => svg.includes(' data-picture-filter=');
+
 /**
  * Has the pictures that were drawn plain painted, or marks them in static output, for
  * `bakePictureFilters`: blur, sharpen, denoise and the size in pixels. A picture that stays plain is

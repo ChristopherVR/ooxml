@@ -108,6 +108,10 @@ export const zhCNBackstage: Readonly<Record<string, string>> = {
 	'Combining edits…': '正在合并编辑…',
 	'SVG export requested. This is an approximate snapshot.': '已请求导出 SVG。这是近似快照。',
 	'Preparing the PDF...': '正在准备 PDF...',
+	'Preparing the SVG...': '正在准备 SVG...',
+	'Preparing to print...': '正在准备打印...',
+	'The file is ready, but the blur, sharpening or noise reduction of a picture is not in it.':
+		'文件已准备好，但其中不包含图片的模糊、锐化或降噪效果。',
 	'Preparing the PNG...': '正在准备 PNG...',
 	'PNG export requested. Pages are pictures of the approximate rendering.':
 		'已请求导出 PNG。页面为近似渲染的图片。',

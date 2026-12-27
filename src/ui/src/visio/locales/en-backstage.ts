@@ -114,6 +114,10 @@ export const enBackstage: Readonly<Record<string, string>> = {
 	'SVG export requested. This is an approximate snapshot.':
 		'SVG export requested. This is an approximate snapshot.',
 	'Preparing the PDF...': 'Preparing the PDF...',
+	'Preparing the SVG...': 'Preparing the SVG...',
+	'Preparing to print...': 'Preparing to print...',
+	'The file is ready, but the blur, sharpening or noise reduction of a picture is not in it.':
+		'The file is ready, but the blur, sharpening or noise reduction of a picture is not in it.',
 	'Preparing the PNG...': 'Preparing the PNG...',
 	'PNG export requested. Pages are pictures of the approximate rendering.':
 		'PNG export requested. Pages are pictures of the approximate rendering.',

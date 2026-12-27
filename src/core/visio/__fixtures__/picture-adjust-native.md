@@ -55,10 +55,13 @@ too, and read no gamma: Brightness 0.75 painted 64 as 128 instead of 192.
 ## Filters
 
 `picture-filters-native.*` come from `record-visio-picture-filters.ps1`: noise, edges and single pixels
-of 40 by 30, a see-through picture of the same size and four small ones, 27 settings of the cells in
-all. `picture-filters.test.ts` holds the kernels to them. Each picture was exported alone with 100
-export pixels for one of its own, and the middle one of them kept: an export of the whole page places
-a picture up to two pixels off. Even so the export smooths a little. At the middle of a pixel it takes
+of 40 by 30, a see-through picture of the same size, four small ones and the first one as a JPEG, 34
+settings of the cells in all. `picture-filters.test.ts` holds the kernels to the 27 of a PNG, and
+`e2e/visio/picture-filters.spec.ts` the pictures of a browser to all of them: our own JPEG decoder
+smooths colours another way than Visio, so that even a neutral JPEG is 7.9 levels off with it. Each picture was exported alone with 100
+export pixels for one of its own (200 for a small one, as Visio rounds the size of a small export, 900
+to 896), and the middle one of them kept: an export of the whole page places a picture up to two pixels
+off. Even so the export smooths a little. At the middle of a pixel it takes
 0.8644 of it, 0.0938 of the next ones and -0.026 of the second next ones, in both directions, on
 colours multiplied by the opacity. The test does the same to our pixels. The weights were fitted to about
 300 earlier exports.
@@ -73,6 +76,11 @@ by 10, Sharpen 1 does nothing at 6 by 6 and works at 7 by 7.
   pixel sees the ones done before it. First come the top and bottom rows from the left, then the left
   and right columns from the bottom, which does the corners a second time, then the pixels inside, row by
   row from the bottom and from left to right. The opacity stays.
+  This holds for pictures with a colour of its own in each pixel. **Not settled**: in an opaque PNG or
+  GIF with a palette Visio changes only a few pixels, 81 of 1200 in noise of 8 colours and 28 of 1200 in
+  noise of 32, most of them along the borders and in some rows, partly to colours that are not in the
+  palette. The median here is 25 levels off there, no Denoise at all 3.3 and 1.7. The same pixels
+  without a palette match (0.5), and so do Blur (0.4) and Sharpen (1.2) with one.
 - **Blur**: the whole weights `round((26 - 25b) exp(-i^2 / (128 b^2)))`, `i = 0, 1, ...` while above 0,
   horizontally towards the left neighbours and then vertically towards the lower ones, starting half
   the length (rounded down) on the other side. At 1 it is the mean of 10 pixels. Under about 0.045 it

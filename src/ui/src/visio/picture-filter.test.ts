@@ -1,67 +1,26 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { VisioDocument, VisioImage } from 'ooxml-core/visio';
-import { demoDocument, VISIO_PICTURE_FILTER_NOTE as FILTER_NOTE } from 'ooxml-core/visio/ui';
-import { exportPageSvg } from './export-svg';
+import type { VisioDocument } from 'ooxml-core/visio';
+import { VISIO_PICTURE_FILTER_NOTE as FILTER_NOTE } from 'ooxml-core/visio/ui';
+import { exportPageSvg, writePageSvg } from './export-svg';
 import { loadPicturePainter } from './picture-filter';
 import { filterHold } from './picture-filter-store';
-import type { PictureFilterRequest, PictureFilterResponse } from './picture-filter-worker';
+import {
+	created,
+	drawing,
+	FakeWorker,
+	filtered,
+	requests,
+	reread,
+	revoked,
+	settle,
+	stubFiltering,
+} from './picture-filter.fixtures';
 import { createPrintSnapshot } from './print-snapshot';
 import { markValidatedDocument, renderValidatedPage, type RenderResult } from './render-svg';
 import { masterPreview } from './shapes-document';
 import { rasterFixture } from './__fixtures__/raster-fixtures.mjs';
 
-/** Records what the page asks for; a test answers. */
-class FakeWorker {
-	static all: FakeWorker[] = [];
-	onmessage?: (event: { data: PictureFilterResponse }) => void;
-	onerror?: (event: Event) => void;
-	sent: PictureFilterRequest[] = [];
-	terminated = false;
-	constructor() {
-		FakeWorker.all.push(this);
-	}
-	postMessage(request: PictureFilterRequest) {
-		this.sent.push(request);
-	}
-	terminate() {
-		this.terminated = true;
-	}
-	answer(data: PictureFilterResponse = filtered()) {
-		this.onmessage!({ data });
-	}
-}
-/** What the worker makes of the picture: other bytes of an equally valid file. */
-const filtered = (size = 200) =>
-	rasterFixture('image/png', size) as NonNullable<PictureFilterResponse>;
-const requests = () => FakeWorker.all.flatMap((worker) => worker.sent);
-const settle = () => new Promise((resolve) => setTimeout(resolve));
-
-function drawing(...pictures: Partial<VisioImage>[]): VisioDocument {
-	const model = structuredClone(demoDocument) as VisioDocument;
-	const page = model.pages[0]!;
-	const [shape] = page.shapes;
-	page.shapes = pictures.map((over, index) => ({
-		...shape!,
-		children: [],
-		id: String(index + 1),
-		image: { ...rasterFixture(), x: 0, y: 0, width: 1, height: 1, ...over } as VisioImage,
-	}));
-	page.connectors = [];
-	model.pages = [page];
-	return model;
-}
-/** The drawing as an edit leaves it: read again, into new arrays. */
-const reread = (model: VisioDocument): VisioDocument => ({
-	...model,
-	pages: model.pages.map((page) => ({
-		...page,
-		shapes: page.shapes.map((shape) => ({
-			...shape,
-			image: { ...shape.image!, bytes: Uint8Array.from(shape.image!.bytes) },
-		})),
-	})),
-});
 const live: RenderResult[] = [];
 function show(model: VisioDocument, onWarning?: (message: string) => void) {
 	markValidatedDocument(model);
@@ -72,23 +31,8 @@ function show(model: VisioDocument, onWarning?: (message: string) => void) {
 const hrefs = (root: ParentNode) =>
 	[...root.querySelectorAll('image')].map((node) => node.getAttribute('href'));
 
-const created: string[] = [];
-const revoked: string[] = [];
 beforeEach(async () => {
-	created.length = revoked.length = 0;
-	FakeWorker.all = [];
-	vi.stubGlobal('Worker', FakeWorker);
-	vi.stubGlobal('OffscreenCanvas', class {});
-	vi.stubGlobal(
-		'URL',
-		Object.assign(class extends URL {}, {
-			createObjectURL: () => {
-				created.push(`blob:${created.length + 1}`);
-				return created.at(-1)!;
-			},
-			revokeObjectURL: (url: string) => revoked.push(url),
-		}),
-	);
+	stubFiltering();
 	await loadPicturePainter();
 });
 afterEach(async () => {
@@ -124,6 +68,19 @@ describe('a picture with a blur, sharpening or noise reduction', () => {
 		const [first, second, third] = hrefs(page.svg);
 		expect(first).toBe(second);
 		expect(third).not.toBe(first);
+	});
+
+	it('works out two pictures of the same size apart', async () => {
+		const model = drawing({ blur: 0.5 }, { blur: 0.5 });
+		const { bytes } = model.pages[0]!.shapes[1]!.image!;
+		model.pages[0]!.shapes[1]!.image!.bytes = bytes.map((value, i) =>
+			i === bytes.length - 1 ? value ^ 1 : value,
+		);
+		show(model);
+		await settle();
+		FakeWorker.all[0]!.answer();
+		await settle();
+		expect(requests()).toHaveLength(2);
 	});
 
 	it('keeps it when the page is drawn anew after an edit, which reads new bytes', async () => {
@@ -233,7 +190,7 @@ describe('the filtered pictures in output', () => {
 		expect(embedded(after.svg)).toEqual([filtered().bytes.length]);
 		expect(exportPageSvg(model).svg).toBe(after.svg);
 		// Output that can wait puts them in itself.
-		expect(exportPageSvg(model, 0, { paintedBytes: 0 }).svg).toContain('data-picture-filter');
+		expect(writePageSvg(model, 0, {}, 0).svg).toContain('data-picture-filter');
 	});
 
 	it('leave the plain picture where the file has no room for them', async () => {
@@ -250,6 +207,19 @@ describe('the filtered pictures in output', () => {
 			filtered(2000).bytes.length,
 		]);
 		expect(result.diagnostics.map((note) => note.message)).toContain(FILTER_NOTE);
+	});
+
+	it('are the smaller form of a photo where all of the exact ones have no room', async () => {
+		const model = drawing({ blur: 0.5 }, { sharpen: 1 });
+		const page = show(model);
+		await settle();
+		for (const size of [60_000, 70_000])
+			FakeWorker.all[0]!.answer({ ...filtered(size), smaller: filtered(size / 10).bytes });
+		await page.ready;
+		const sizes = (maxBytes?: number) =>
+			embedded(exportPageSvg(model, 0, maxBytes ? { maxBytes } : {}).svg);
+		expect(sizes()).toEqual([60_000, 70_000]);
+		expect(sizes(150_000)).toEqual([6000, 7000]);
 	});
 
 	it('never push a print snapshot past its limit', async () => {

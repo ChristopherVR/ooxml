@@ -1,7 +1,7 @@
 import type { VisioDocument } from 'ooxml-core/visio';
 import type { VisioOutput } from 'ooxml-core/visio/ui';
-import { exportPageSvg } from './export-svg';
-import { loadPicturePainter } from './picture-filter';
+import { writePageSvg } from './export-svg';
+import { hasPlainPictures, loadPicturePainter } from './picture-filter';
 
 /** Raster resolution of PNG output and of PDF picture-page fallbacks; large pages are scaled down to the canvas cap. */
 export const EXPORT_DPI = 150;
@@ -23,19 +23,21 @@ export async function rasterizePage(
 	pageIndex: number,
 	output: VisioOutput,
 	dpi = EXPORT_DPI,
+	missed?: () => void,
 ): Promise<HTMLCanvasElement> {
 	// A page that does not exist is refused by the export.
 	const { width = 1, height = 1 } = model.pages[pageIndex] ?? {};
 	const size = rasterSize(width, height, dpi);
-	const exported = exportPageSvg(model, pageIndex, { output, paintedBytes: 0, hairline: width / size.width });
+	const exported = writePageSvg(model, pageIndex, { output, hairline: width / size.width }, 0);
 	const view = doc.defaultView;
 	if (!view) throw new Error('Exporting needs a browser window.');
-	const svg = exported.svg.includes(' data-picture-filter=')
+	const svg = hasPlainPictures(exported.svg)
 		? await loadPicturePainter().then(
 				(painter) => painter.bakedSvg(exported.svg),
 				() => exported.svg,
 			)
 		: exported.svg;
+	if (hasPlainPictures(svg)) missed?.();
 	const url = view.URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
 	try {
 		const image = new view.Image();
@@ -68,11 +70,16 @@ const blob = (canvas: HTMLCanvasElement, type: string, quality?: number) =>
 		),
 	);
 
-/** The current page as a PNG picture, without what does not print, as Visio writes it. */
+/**
+ * The current page as a PNG picture, without what does not print, as Visio writes it. `missed` hears
+ * of pictures without their blur, sharpening or noise reduction.
+ */
 export async function exportPagePng(
 	doc: Document,
 	model: VisioDocument,
 	pageIndex: number,
+	missed?: () => void,
 ): Promise<Blob> {
-	return blob(await rasterizePage(doc, model, pageIndex, 'picture'), 'image/png');
+	const canvas = await rasterizePage(doc, model, pageIndex, 'picture', EXPORT_DPI, missed);
+	return blob(canvas, 'image/png');
 }

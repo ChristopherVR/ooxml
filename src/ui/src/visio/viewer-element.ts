@@ -140,6 +140,7 @@ import {
 	editSizeLimit,
 } from 'ooxml-core/visio/ui';
 import { registerViewerControls } from './office-ui';
+import { hasPlainPictures, loadPicturePainter } from './picture-filter';
 import { exportPageSvg, type SvgExportOptions, type SvgExportResult } from './export-svg';
 import { pdfOptionsFor } from './viewer-pdf-options';
 import type { PdfFontFile } from 'ooxml-core/pdf/write';
@@ -772,7 +773,13 @@ export class VisioViewerElement extends BaseElement {
 					this.#downloading = false;
 				}
 			},
-			exportSvg: () => this.exportSvg(),
+			exportSvg: async () => {
+				const { document: model, pageIndex } = this.controller.state;
+				const result = this.exportSvg();
+				if (!hasPlainPictures(result.svg)) return result;
+				const painter = await loadPicturePainter().catch(() => undefined);
+				return painter?.exportPaintedSvg(model!, pageIndex) ?? result;
+			},
 			printPage: () => {
 				const { document: model, pageIndex } = this.controller.state;
 				if (!model) return undefined;
@@ -786,7 +793,9 @@ export class VisioViewerElement extends BaseElement {
 				// What writes a file loads on first use, so opening a drawing never downloads it.
 				if (format === 'png') {
 					const { exportPagePng } = await import('./viewer-export');
-					return { blob: await exportPagePng(doc, model, pageIndex), pageIndex };
+					let plain = false;
+					const blob = await exportPagePng(doc, model, pageIndex, () => (plain = true));
+					return { blob, pageIndex, plain };
 				}
 				const { exportDocumentPdfDetailed } = await import('./viewer-pdf');
 				const result = await exportDocumentPdfDetailed(doc, model, {

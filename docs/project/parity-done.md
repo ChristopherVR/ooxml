@@ -6300,14 +6300,16 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `src/core/pdf/write/pdf-svg-clip.test.ts` and the security corpus (`cases/email-drawings.ts`).
 
 - [x] **P2** The Blur, Sharpen and Denoise cells of a Visio picture, its own or from its master, change
-      its pixels as in Visio 16's PNG export: on the page, in print, PNG and PDF, and in SVG once the
-      page shows them. They are worked out in a worker when the picture is painted, so reading and
-      saving a drawing never touch them, and once for all uses of a picture with the same cells. The
-      plain picture shows until then. Limits, all told in a notice, are in the open list. Evidence:
-      `src/core/visio/picture-filters.test.ts` (27 settings recorded from Visio 16, mean difference
-      under 1.5 of 255 levels), `src/ui/src/visio/picture-filter.test.ts` and
-      `e2e/visio/picture-filters.spec.ts` (page, SVG and the pixels in the PDF, edits, undo, Compress
-      Pictures, freed URLs).
+      its pixels as in Visio 16's PNG export, for a JPEG and for a PNG without a palette: on the page, in
+      print, PNG and PDF, and in SVG once the page shows them (File > Export waits for them). They are
+      worked out in a worker when the picture is painted, so reading and saving a drawing never touch
+      them, and once for all uses of a picture with the same cells. The plain picture shows until then.
+      The limits, and Denoise with a palette, are in the open list. Evidence:
+      `src/core/visio/picture-filters.test.ts` (27 settings of a PNG recorded from Visio 16, mean
+      difference under 1.5 of 255 levels), `e2e/visio/picture-filters.spec.ts` (those and 7 of a JPEG on
+      the page, in SVG and in the pixels of a PDF; edits, undo, Compress Pictures, freed URLs),
+      `src/ui/src/visio/picture-filter.test.ts` and `src/ui/src/visio/viewer-filtered-pictures.test.ts`
+      (the commands of the File tab).
 
 ## Review history
 

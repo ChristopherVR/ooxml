@@ -32,12 +32,6 @@ export interface SvgExportOptions {
 	 * of the page. No solid line is thinner.
 	 */
 	hairline?: number;
-	/**
-	 * How large the file may get with blurred, sharpened or denoised pictures in place of the plain
-	 * ones; `maxBytes` unless told, and 0 leaves them plain.
-	 * @internal
-	 */
-	paintedBytes?: number;
 }
 export interface SvgExportResult {
 	readonly svg: string;
@@ -66,6 +60,19 @@ export function exportPageSvg(
 	pageIndex = 0,
 	options: SvgExportOptions = {},
 ): SvgExportResult {
+	return writePageSvg(model, pageIndex, options);
+}
+
+/**
+ * @internal `exportPageSvg` with a limit on how large the file may get with blurred, sharpened or
+ * denoised pictures in place of the plain ones: `maxBytes` unless told, and 0 leaves them plain.
+ */
+export function writePageSvg(
+	model: VisioDocument,
+	pageIndex: number,
+	options: SvgExportOptions,
+	paintedBytes?: number,
+): SvgExportResult {
 	const maxBytes = options.maxBytes ?? MAX_SVG_EXPORT_BYTES;
 	if (!Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > MAX_SVG_EXPORT_BYTES)
 		throw new Error('SVG maxBytes must be a positive integer no greater than 16 MiB.');
@@ -84,9 +91,7 @@ export function exportPageSvg(
 	const size = estimatePageSvgBytes(model, page, maxBytes);
 	if (typeof document === 'undefined' || typeof XMLSerializer === 'undefined')
 		throw new Error('SVG export requires a browser DOM and XMLSerializer.');
-	model =
-		picturePainter()?.paintedScene(model, pageIndex, size, options.paintedBytes ?? maxBytes) ??
-		model;
+	model = picturePainter()?.paintedScene(model, pageIndex, size, paintedBytes ?? maxBytes) ?? model;
 	page = model.pages[pageIndex]!;
 	const firstId = lastUniqueId();
 	const rendered = renderPage(model, page, { static: true, hairline });

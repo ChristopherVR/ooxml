@@ -8,7 +8,7 @@ import {
 } from 'ooxml-core/visio';
 import { pictureUrl } from 'ooxml-core/opc';
 import { hasVisioPictureFilter, readVisioPictureFilter } from 'ooxml-core/visio/ui';
-import { estimatePageSvgBytes } from './export-svg';
+import { estimatePageSvgBytes, writePageSvg, type SvgExportResult } from './export-svg';
 import {
 	filterHold,
 	findFiltered,
@@ -29,7 +29,8 @@ const MAX_PICTURE_BYTES = 8 * 1024 * 1024;
 
 function withPixels(image: VisioImage, pixels: FilteredPixels): VisioImage {
 	const { blur: _b, sharpen: _s, denoise: _d, sourceMimeType: _m, ...plain } = image;
-	return { ...plain, ...pixels };
+	const { smaller: _, ...shown } = pixels;
+	return { ...plain, ...shown };
 }
 
 /** The filtered picture when it is worked out, held for the page that draws it. */
@@ -79,8 +80,8 @@ const encoded = (bytes: Uint8Array) => 4 * Math.ceil(bytes.byteLength / 3);
 
 /**
  * The drawing with the pictures of a page that are worked out already, for an export that cannot
- * wait. `size` is the estimate for the page with the plain pictures. A picture that would take the
- * file past `maxBytes` stays plain.
+ * wait. `size` is the estimate for the page with the plain pictures. The file stays under `maxBytes`:
+ * without room for all of them it has their smaller forms, and those past the limit stay plain.
  */
 export function paintedScene(
 	model: VisioDocument,
@@ -89,29 +90,45 @@ export function paintedScene(
 	maxBytes: number,
 ): VisioDocument {
 	const ready = new Map<VisioImage, FilteredPixels>();
-	const growth = new Map<FilteredPixels, number>();
+	/** The stored picture of each, and all that is shown of it, `undefined` for the plain one. */
+	const stored = new Map<FilteredPixels, Uint8Array>();
+	const shown = new Map<Uint8Array, Set<FilteredPixels | undefined>>();
 	const layers = new Set(getVisioPageLayers(model, model.pages[pageIndex]!.id));
 	const visit = (shapes: readonly VisioShape[]) => {
 		for (const { image, children } of shapes) {
-			const result = image && hasVisioPictureFilter(image) && findFiltered(image)?.result;
-			if (result && result.bytes.byteLength <= MAX_PICTURE_BYTES) {
-				ready.set(image, result);
-				growth.set(result, encoded(result.bytes) - encoded(image.bytes));
+			if (image) {
+				const result = hasVisioPictureFilter(image) ? findFiltered(image)?.result : undefined;
+				if (result) ready.set(image, result);
+				if (result) stored.set(result, image.bytes);
+				shown.set(image.bytes, (shown.get(image.bytes) ?? new Set()).add(result));
 			}
 			visit(children);
 		}
 	};
 	for (const layer of layers) visit(layer.shapes);
-	const taken = new Set<FilteredPixels>();
+	/** What the file grows by; endless for more than a drawing may hold as one picture. */
+	const growth = (bytes: Uint8Array, plain: Uint8Array) => {
+		if (bytes.byteLength > MAX_PICTURE_BYTES) return Infinity;
+		const saved = shown.get(plain)!.size === 1 ? encoded(plain) : 0;
+		return Math.max(0, encoded(bytes) - saved);
+	};
 	let room = maxBytes - size;
-	for (const [result, more] of [...growth].sort((a, b) => a[1] - b[1]))
-		if ((room -= Math.max(0, more)) >= 0) taken.add(result);
+	const fits =
+		[...stored].reduce((sum, [{ bytes }, plain]) => sum + growth(bytes, plain), 0) <= room;
+	const taken = new Map<FilteredPixels, FilteredPixels>();
+	for (const [result, plain] of stored) {
+		const bytes = fits ? result.bytes : (result.smaller ?? result.bytes);
+		const more = growth(bytes, plain);
+		if (more > room) continue;
+		room -= more;
+		taken.set(result, { ...result, bytes });
+	}
 	if (!taken.size) return model;
 	const swap = (shape: VisioShape): VisioShape => {
-		const result = shape.image && ready.get(shape.image);
+		const result = shape.image && taken.get(ready.get(shape.image)!);
 		return {
 			...shape,
-			...(result && taken.has(result) && { image: withPixels(shape.image!, result) }),
+			...(result && { image: withPixels(shape.image!, result) }),
 			children: shape.children.map(swap),
 		};
 	};
@@ -122,7 +139,6 @@ export function paintedScene(
 		),
 	};
 	try {
-		// The plain picture may still be needed as well, for a shape with other cells.
 		estimatePageSvgBytes(painted, painted.pages[pageIndex]!, maxBytes);
 		return painted;
 	} catch {
@@ -179,16 +195,39 @@ export async function bakePictureFilters(svg: Element, hold: FilterHold): Promis
 			picture.removeAttribute('data-picture-filter');
 		}
 	}
+	if (uses.size) {
+		const used = new Set<string | undefined>();
+		for (const use of svg.querySelectorAll('use'))
+			used.add(use.getAttributeNS(XLINK, 'href')?.slice(1));
+		for (const symbol of stored.keys()) if (!used.has(symbol.id)) symbol.remove();
+	}
 	return all;
 }
 
+const parsed = (svg: string): Element =>
+	new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
+
 /** {@link bakePictureFilters} on the text of an exported page. */
 export async function bakedSvg(svg: string): Promise<string> {
-	const root = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
+	const root = parsed(svg);
 	const hold = filterHold();
 	try {
 		await bakePictureFilters(root, hold);
 		return new XMLSerializer().serializeToString(root);
+	} finally {
+		dropFiltered(hold);
+	}
+}
+
+/** The page as `exportPageSvg` writes it once its pictures are worked out. */
+export async function exportPaintedSvg(
+	model: VisioDocument,
+	pageIndex: number,
+): Promise<SvgExportResult> {
+	const hold = filterHold();
+	try {
+		await bakePictureFilters(parsed(writePageSvg(model, pageIndex, {}, 0).svg), hold);
+		return writePageSvg(model, pageIndex, {});
 	} finally {
 		dropFiltered(hold);
 	}

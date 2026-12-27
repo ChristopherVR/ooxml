@@ -471,10 +471,10 @@ describe('no printing, mounting or mutable-byte validation bypass', () => {
 	});
 	it('fails atomically if a later export fails and still checks actual aggregate byte totals', () => {
 		const model = scene(),
-			real = exporter.exportPageSvg,
+			real = exporter.writePageSvg,
 			nodeCount = document.body.childNodes.length;
 		const exporting = vi
-			.spyOn(exporter, 'exportPageSvg')
+			.spyOn(exporter, 'writePageSvg')
 			.mockImplementationOnce((...args) => real(...args))
 			.mockImplementationOnce(() => {
 				throw new Error('late failure');

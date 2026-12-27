@@ -8,7 +8,7 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-it.each([false, true])('reports SVG file errors, with embedding handling: %s', (handled) => {
+it.each([false, true])('reports SVG file errors, with embedding handling: %s', async (handled) => {
 	const error = new Error('This drawing could not be downloaded.');
 	vi.stubGlobal(
 		'URL',
@@ -29,7 +29,7 @@ it.each([false, true])('reports SVG file errors, with embedding handling: %s', (
 	element.openBackstage('export');
 	const root = element.shadowRoot!;
 	root.querySelector<HTMLButtonElement>('[data-backstage-action="export-svg"]')!.click();
-	expect(reports).toEqual([error]);
+	await vi.waitFor(() => expect(reports).toEqual([error]));
 	const status = root.querySelector('[data-status]')!.textContent;
 	if (handled) expect(status).not.toContain(error.message);
 	else expect(status).toContain(error.message);

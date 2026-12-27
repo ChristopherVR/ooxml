@@ -4,14 +4,14 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { VisioViewerElement } from 'ooxml-ui/visio';
 import native from '../../src/core/visio/__fixtures__/picture-filters-native.json' with { type: 'json' };
 import { openDemo } from './demo-page';
-import { fileBackstage } from './ribbon';
+import { exportSvgCommand, fileBackstage } from './ribbon';
 
 const fixture = (name: string) =>
 	readFileSync(
 		new URL(`../../src/core/visio/__fixtures__/picture-filters-native.${name}`, import.meta.url),
 	);
-// Visio 16's own export of 27 pictures, a page of 6 by 5 cells of 50 by 50 picture pixels.
-const [PAGE_WIDTH, PAGE_HEIGHT] = [300, 250];
+// Visio 16's own export of 34 pictures, a page of 6 by 6 cells of 50 by 50 picture pixels.
+const [PAGE_WIDTH, PAGE_HEIGHT] = [300, 300];
 const NOTICE = 'The blur, sharpening or noise reduction of a picture is not shown.';
 
 interface Pixels {
@@ -177,7 +177,8 @@ test('blurred, sharpened and denoised pictures look as in Visio on the page, in 
 	expect(
 		wrong(
 			names.map((_, index) => cutOut(drawn!, index)),
-			/^$/,
+			// Those are drawn at twice the size of the others.
+			/^(small|tall|wide|seven)/,
 			2,
 		),
 	).toEqual([]);
@@ -191,6 +192,23 @@ test('blurred, sharpened and denoised pictures look as in Visio on the page, in 
 	// A see-through picture has its opacity apart in a PDF.
 	expect(wrong(best, /glass/, 1.5)).toEqual([]);
 	expect(errors).toEqual([]);
+});
+
+test('File > Export > SVG waits for the pictures of a drawing that was just opened', async ({
+	page,
+}) => {
+	await openDemo(page);
+	const viewer = await openDrawing(page, 'filters.vsdx', fixture('vsdx'));
+	const command = await exportSvgCommand(viewer);
+	const downloading = page.waitForEvent('download');
+	await command.click();
+	const chunks: Buffer[] = [];
+	for await (const chunk of (await (await downloading).createReadStream())!)
+		chunks.push(Buffer.from(chunk));
+	const svg = Buffer.concat(chunks).toString('utf8');
+	expect(svg).toContain('<image');
+	expect(svg).not.toContain('data-picture-filter');
+	expect(svg).not.toContain(NOTICE);
 });
 
 test('a filtered picture follows edits, undo and pages without being worked out again', async ({

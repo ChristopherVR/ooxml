@@ -116,6 +116,10 @@ export const esBackstage: Readonly<Record<string, string>> = {
 	'SVG export requested. This is an approximate snapshot.':
 		'Exportación a SVG solicitada. Es una instantánea aproximada.',
 	'Preparing the PDF...': 'Preparando el PDF...',
+	'Preparing the SVG...': 'Preparando el SVG...',
+	'Preparing to print...': 'Preparando la impresión...',
+	'The file is ready, but the blur, sharpening or noise reduction of a picture is not in it.':
+		'El archivo está listo, pero no incluye el desenfoque, la nitidez o la reducción de ruido de una imagen.',
 	'Preparing the PNG...': 'Preparando el PNG...',
 	'PNG export requested. Pages are pictures of the approximate rendering.':
 		'Exportación a PNG solicitada. Las páginas son imágenes de la representación aproximada.',

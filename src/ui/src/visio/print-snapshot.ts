@@ -1,6 +1,6 @@
 import { getVisioPageLayers, type VisioDocument, type VisioShape } from 'ooxml-core/visio';
 import type { CompatibilityNote } from 'ooxml-core/visio/ui';
-import { estimatePageSvgBytes, exportPageSvg, MAX_SVG_EXPORT_BYTES } from './export-svg';
+import { estimatePageSvgBytes, writePageSvg, MAX_SVG_EXPORT_BYTES } from './export-svg';
 import { assertViewableDocument, visioPatternShapes } from 'ooxml-core/visio/ui';
 import { copySnapshotScene, visioOutputDocument } from 'ooxml-core/visio/ui';
 import { visioGradientInstances, visioRenderedGradientStopCount } from 'ooxml-core/visio/ui';
@@ -241,10 +241,12 @@ export function createPrintSnapshot(
 		const pageId = model.pages[pageIndex]!.id;
 		// A filtered picture can be larger than the plain one; it leaves the later pages their room.
 		later -= estimates[index]!;
-		const result = exportPageSvg(model, pageIndex, {
-			maxBytes: limits.maxPageBytes,
-			paintedBytes: Math.min(limits.maxPageBytes, limits.maxTotalBytes - usage.svgBytes - later),
-		});
+		const result = writePageSvg(
+			model,
+			pageIndex,
+			{ maxBytes: limits.maxPageBytes },
+			Math.min(limits.maxPageBytes, limits.maxTotalBytes - usage.svgBytes - later),
+		);
 		add('svgBytes', result.byteLength, limits.maxTotalBytes);
 		pages.push(
 			Object.freeze({

@@ -20,7 +20,13 @@ function Save-Noise([string]$path,[bool]$seeThrough,[int]$columns,[int]$rows) {
   $alpha=if(-not $seeThrough) {255} elseif($x -lt 12) {Next-Value 256} elseif($y -lt 15) {255} else {6*$x}
   $bitmap.SetPixel($x,$y,[Drawing.Color]::FromArgb($alpha,$color[0],$color[1],$color[2]))
  } }
- $bitmap.Save($path,[Drawing.Imaging.ImageFormat]::Png); $bitmap.Dispose()
+ if($path -like '*.jpg') {
+  $quality=[Drawing.Imaging.EncoderParameters]::new(1)
+  $quality.Param[0]=[Drawing.Imaging.EncoderParameter]::new([Drawing.Imaging.Encoder]::Quality,[long]95)
+  $codec=[Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
+  $bitmap.Save($path,$codec,$quality)
+ } else { $bitmap.Save($path,[Drawing.Imaging.ImageFormat]::Png) }
+ $bitmap.Dispose()
 }
 $noise=Join-Path $directory 'noise.png'; Save-Noise $noise $false $width $height
 $glass=Join-Path $directory 'glass.png'; Save-Noise $glass $true $width $height
@@ -28,6 +34,7 @@ $small=Join-Path $directory 'small.png'; Save-Noise $small $false 9 9
 $tall=Join-Path $directory 'tall.png'; Save-Noise $tall $false 9 30
 $wide=Join-Path $directory 'wide.png'; Save-Noise $wide $false 40 9
 $seven=Join-Path $directory 'seven.png'; Save-Noise $seven $false 7 7
+$photo=Join-Path $directory 'photo.jpg'; Save-Noise $photo $false $width $height
 $sizes=@{$small=@(9,9);$tall=@(9,30);$wide=@(40,9);$seven=@(7,7)}
 
 $cases=@(@{name='neutral';cells=@{}})
@@ -48,6 +55,13 @@ $cases+=@{name='tall blur 1';file=$tall;cells=@{Blur=1}}
 $cases+=@{name='wide blur 1';file=$wide;cells=@{Blur=1}}
 $cases+=@{name='seven sharpen 1';file=$seven;cells=@{Sharpen=1}}
 $cases+=@{name='from the master';master=$true;cells=@{}}
+$cases+=@{name='jpeg neutral';file=$photo;cells=@{}}
+$cases+=@{name='jpeg blur 0.05';file=$photo;cells=@{Blur=0.05}}
+$cases+=@{name='jpeg blur 0.5';file=$photo;cells=@{Blur=0.5}}
+$cases+=@{name='jpeg sharpen 0.3';file=$photo;cells=@{Sharpen=0.3}}
+$cases+=@{name='jpeg sharpen 1';file=$photo;cells=@{Sharpen=1}}
+$cases+=@{name='jpeg denoise 0.5';file=$photo;cells=@{Denoise=0.5}}
+$cases+=@{name='jpeg all three';file=$photo;cells=@{Denoise=1;Blur=0.3;Sharpen=1}}
 
 $app=New-Object -ComObject Visio.InvisibleApp
 $document=$null
@@ -59,7 +73,8 @@ try {
  $document.Creator=''; $document.Company=''
  $page=$document.Pages.Item(1)
  $rows=[int][math]::Ceiling($cases.Count/$columns)
- # Every picture pixel is a tenth of an inch, each picture has a cell of 50 by 50 of them.
+ # Every picture pixel is a tenth of an inch (a fifth in a small one), each picture has a cell of
+ # 5 by 5 inches.
  $pageWidth=$columns*5; $pageHeight=$rows*5
  $page.PageSheet.CellsU('PageWidth').FormulaU="$pageWidth in"
  $page.PageSheet.CellsU('PageHeight').FormulaU="$pageHeight in"
@@ -72,7 +87,9 @@ try {
   $across,$down=if($sizes[$file]){$sizes[$file]}else{$width,$height}
   $shape=$page.Import($file)
   $shape.CellsU('LockAspect').FormulaU='0'
-  $shape.CellsU('Width').FormulaU="$($across/10) in"; $shape.CellsU('Height').FormulaU="$($down/10) in"
+  # Small ones are twice as large: Visio rounds the size of their export.
+  $inch=if($sizes[$file]){5}else{10}
+  $shape.CellsU('Width').FormulaU="$($across/$inch) in"; $shape.CellsU('Height').FormulaU="$($down/$inch) in"
   if($case.master) {
    $shape.CellsU('Blur').FormulaU='0.5'
    $master=$document.Masters.Drop($shape,0,0)
@@ -81,12 +98,12 @@ try {
   }
   $shape.Name=$case.name
   $left=0.5+($index%$columns)*5; $top=$pageHeight-0.5-[math]::Floor($index/$columns)*5
-  $shape.CellsU('PinX').FormulaU="$($left+$across/20) in"; $shape.CellsU('PinY').FormulaU="$($top-$down/20) in"
+  $shape.CellsU('PinX').FormulaU="$($left+$across/$inch/2) in"; $shape.CellsU('PinY').FormulaU="$($top-$down/$inch/2) in"
   foreach($cell in @($case.cells.Keys)) { $shape.CellsU($cell).FormulaU=[string]$case.cells[$cell] }
   $index++
  }
  # An export places a picture up to two of its own pixels off and resamples it, so each picture is
- # exported alone with 100 by 100 pixels for one of its own, and the middle one of them is taken.
+ # exported alone with 100 or 200 pixels for one of its own, and the middle one of them is taken.
  $app.Settings.SetRasterExportResolution(3,1000,1000,0)
  $large=Join-Path $directory 'large.png'
  $picked=[Drawing.Bitmap]::new($columns*50,$rows*50,[Drawing.Imaging.PixelFormat]::Format24bppRgb)
@@ -98,7 +115,7 @@ try {
    $file=$cases[$index].file
    $across,$down=if($file -and $sizes[$file]){$sizes[$file]}else{$width,$height}
    foreach($y in 0..($down-1)) { foreach($x in 0..($across-1)) {
-    $picked.SetPixel(50*($index%$columns)+5+$x,50*[math]::Floor($index/$columns)+5+$y,$image.GetPixel(100*$x+50,100*$y+50))
+    $picked.SetPixel(50*($index%$columns)+5+$x,50*[math]::Floor($index/$columns)+5+$y,$image.GetPixel([int][math]::Floor(($x+0.5)*$image.Width/$across),[int][math]::Floor(($y+0.5)*$image.Height/$down)))
    } }
   } finally { $image.Dispose() }
  }

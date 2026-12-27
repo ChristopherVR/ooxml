@@ -37,6 +37,7 @@ import {
 } from './viewer-pdf-options';
 import type { HostFontsOption } from '../fonts/host-fonts';
 import { registerFrameFonts } from '../fonts/frame-fonts';
+import { hasPlainPictures } from './picture-filter';
 import type { RenderResult } from './render-svg';
 
 /** How long a print frame stays when the browser never reports afterprint. */
@@ -62,7 +63,8 @@ export interface BackstageHost {
 	/** Until no macro of the drawing runs; undefined when none does. */
 	macrosIdle?(): Promise<void> | undefined;
 	exportLegacyCopy?(edits: readonly LegacyVsdEdit[]): Promise<Uint8Array>;
-	exportSvg(): { svg: string; pageIndex: number };
+	/** Once its pictures are worked out; those that stay plain are marked in it. */
+	exportSvg(): Promise<{ svg: string; pageIndex: number }>;
 	/** The current page with what prints, not what shows; undefined without a drawing. */
 	printPage(): RenderResult | undefined;
 	/**
@@ -72,7 +74,13 @@ export interface BackstageHost {
 	exportPicture(
 		format: 'pdf' | 'png',
 		pdf?: PdfRangeChoice,
-	): Promise<{ blob: Blob; pageIndex: number; report?: PdfReportSummary }>;
+	): Promise<{
+		blob: Blob;
+		pageIndex: number;
+		report?: PdfReportSummary;
+		/** A PNG with pictures that lack their blur, sharpening or noise reduction. */
+		plain?: boolean;
+	}>;
 	closeDocument(): void;
 	showOptions(): void;
 	announce(message: string | undefined): void;
@@ -139,6 +147,9 @@ const DISCARD = {
 	'close this drawing': 'Discard unsaved changes and close this drawing?',
 } as const;
 
+const PLAIN_PICTURES =
+	'The file is ready, but the blur, sharpening or noise reduction of a picture is not in it.';
+
 export class ViewerBackstage {
 	readonly #root: Backstage;
 	readonly #ribbon: Ribbon;
@@ -152,6 +163,8 @@ export class ViewerBackstage {
 	#savedEdits: number | undefined;
 	#asking = false;
 	#previewed: RenderResult | undefined;
+	/** The page to print, while its pictures are worked out. */
+	#printing: RenderResult | undefined;
 	/** Asks again about what changed while the file picker was open. */
 	#pickedMayOpen: (() => Promise<boolean>) | undefined;
 	#newDrawing: ReturnType<typeof wireNewDrawing> | undefined;
@@ -324,6 +337,8 @@ export class ViewerBackstage {
 			for (const url of this.#urls) URL.revokeObjectURL(url);
 			this.#urls.clear();
 			this.#previewed?.dispose();
+			this.#printing?.dispose();
+			this.#printing = undefined;
 		};
 	}
 	#announce(command: VisioFileCommand): boolean {
@@ -646,15 +661,20 @@ export class ViewerBackstage {
 			if (this.#endSave(save)) this.host.saveProgress?.(undefined, false);
 		}
 	}
-	#exportSvg(): void {
+	async #exportSvg(): Promise<void> {
+		this.hide();
+		this.#say('Preparing the SVG...');
 		try {
-			const result = this.host.exportSvg();
+			const result = await this.host.exportSvg();
 			this.#save(
 				new Blob([result.svg], { type: 'image/svg+xml;charset=utf-8' }),
 				`${this.#base()}-page-${result.pageIndex + 1}.svg`,
 			);
-			this.hide();
-			this.#say('SVG export requested. This is an approximate snapshot.');
+			this.#say(
+				hasPlainPictures(result.svg)
+					? PLAIN_PICTURES
+					: 'SVG export requested. This is an approximate snapshot.',
+			);
 		} catch (error) {
 			this.#reportFileFailure(error);
 		}
@@ -675,7 +695,7 @@ export class ViewerBackstage {
 		} else this.hide();
 		this.#say(format === 'pdf' ? 'Preparing the PDF...' : 'Preparing the PNG...');
 		try {
-			const { blob, pageIndex, report } = await this.host.exportPicture(format, choice);
+			const { blob, pageIndex, report, plain } = await this.host.exportPicture(format, choice);
 			const name = format === 'pdf' ? this.#base() : `${this.#base()}-page-${pageIndex + 1}`;
 			this.#save(blob, `${name}.${format}`);
 			if (report) {
@@ -687,7 +707,9 @@ export class ViewerBackstage {
 			);
 			this.#say(
 				format === 'png'
-					? 'PNG export requested. Pages are pictures of the approximate rendering.'
+					? plain
+						? PLAIN_PICTURES
+						: 'PNG export requested. Pages are pictures of the approximate rendering.'
 					: report?.pdfA?.conformant === false
 						? 'PDF export requested, but the file is not PDF/A; see the report on the Export page.'
 						: degraded?.length
@@ -713,10 +735,24 @@ export class ViewerBackstage {
 		// The preview shows a copy, so it is given the page again.
 		void page?.ready?.then(show);
 	}
-	#print(): void {
+	async #print(): Promise<void> {
+		// Asked again while it waits, it prints once.
+		this.#printing?.dispose();
+		this.#printing = undefined;
 		const page = this.host.root.ownerDocument.body && this.host.printPage();
-		if (page?.ready) void page.ready.then(() => this.#printPage(page));
-		else if (page) this.#printPage(page);
+		if (!page) return;
+		if (page.ready) {
+			const source = this.host.sourceGeneration?.();
+			this.#printing = page;
+			this.#say('Preparing to print...');
+			await page.ready;
+			// The viewer went away, or a later request took over.
+			if (this.#printing !== page) return;
+			this.#printing = undefined;
+			this.host.announce(undefined);
+			if (source !== this.host.sourceGeneration?.()) return page.dispose();
+		}
+		this.#printPage(page);
 	}
 	#printPage(page: RenderResult): void {
 		const doc = this.host.root.ownerDocument;

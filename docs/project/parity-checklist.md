@@ -2442,10 +2442,15 @@ installed Visio 16 build is used to check that saved files open without repair.
       set is not offered.
 
 - [ ] **P3** The blur, sharpening and noise reduction of a Visio picture are left out, with a notice, of
-      an SVG export or print snapshot made before the page shows them (both answer at once, and the
-      pixels are worked out in a worker), of pictures past 40 million pixels on one page, where they
-      would take an SVG file past its size limit, and of a picture drawn from the SVG kept beside its
-      PNG. Picture Format has no controls for them.
+      what `exportSvg` and a print snapshot give before the page shows them (both answer at once, and the
+      pixels are worked out in a worker; the commands of the File tab wait), of pictures past 40 million
+      pixels on one page, of those an SVG file has no room for, and of a picture drawn from the SVG kept
+      beside its PNG. A large photo may be in an SVG file with half of its colour detail. Picture Format
+      has no controls for them.
+
+- [ ] **P3** The Denoise cell changes a PNG or GIF with a palette far more than Visio 16 does (25 of 255
+      levels off in noise, against 2 to 3 without it). Visio changes 2 to 7 percent of the pixels, by a
+      rule that is not known (`src/core/visio/__fixtures__/picture-adjust-native.md`).
 
 - [ ] **P3** Gamma and Transparency of a Visio picture have no control in Picture Format, only their
       ShapeSheet cells.

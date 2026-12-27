@@ -5,7 +5,7 @@ import type { PictureFilterRequest, PictureFilterResponse } from './picture-filt
 export const MAX_FILTERED_PIXELS = 40_000_000;
 
 /** What takes the place of the stored picture. */
-export type FilteredPixels = Pick<VisioImage, 'bytes' | 'mimeType' | 'pixelWidth' | 'pixelHeight'>;
+export type FilteredPixels = NonNullable<PictureFilterResponse>;
 
 /** One picture with one setting of the cells, worked out once for all who hold it. */
 export interface FilterWork {
@@ -30,6 +30,9 @@ export const filterHold = (): FilterHold => ({ works: new Set(), pixels: 0 });
 const works = new Set<FilterWork>();
 let worker: Worker | undefined;
 let current: FilterWork | undefined;
+/** The worker has answered once; one that fails before that cannot start here, so none is tried again. */
+let answered = false;
+let unavailable = false;
 
 function sameBytes(work: FilterWork, bytes: Uint8Array): boolean {
 	const known = work.image.bytes;
@@ -59,6 +62,7 @@ export function findFiltered(image: VisioImage): FilterWork | undefined {
  */
 export function takeFiltered(image: VisioImage, hold: FilterHold): FilterWork | undefined {
 	if (
+		unavailable ||
 		image.mimeType === 'image/svg+xml' ||
 		typeof Worker === 'undefined' ||
 		typeof OffscreenCanvas === 'undefined'
@@ -124,6 +128,13 @@ function finish(result?: FilteredPixels): void {
 	next();
 }
 
+/** No picture will be worked out: each stays plain. */
+function giveUp(): void {
+	unavailable = true;
+	stop();
+	for (const work of works) if (!work.settled) work.settle();
+}
+
 /** One picture at a time, in the order of the page. The worker ends with the last one. */
 function next(): void {
 	if (current) return;
@@ -138,11 +149,14 @@ function next(): void {
 			});
 			worker = started;
 			started.onmessage = ({ data }: MessageEvent<PictureFilterResponse>) => {
-				if (started === worker) finish(data ?? undefined);
+				if (started !== worker) return;
+				answered = true;
+				finish(data ?? undefined);
 			};
 			started.onerror = (event) => {
 				event.preventDefault();
 				if (started !== worker) return;
+				if (!answered) return giveUp();
 				started.terminate();
 				worker = undefined;
 				finish();
@@ -156,6 +170,7 @@ function next(): void {
 			filter: { blur, sharpen, denoise },
 		} satisfies PictureFilterRequest);
 	} catch {
-		finish();
+		if (answered) finish();
+		else giveUp();
 	}
 }

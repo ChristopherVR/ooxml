@@ -7,7 +7,7 @@ import {
 	type PdfImageResource,
 } from 'ooxml-core/pdf/write';
 import { prepareVisioCharts } from './chart-painter';
-import { exportPageSvg } from './export-svg';
+import { writePageSvg } from './export-svg';
 import { withCopies } from './pdf-copies';
 import {
 	collectSvgImages,
@@ -152,7 +152,7 @@ async function exportPages(
 	const reports: PdfPageReport[] = [];
 	for (const index of indexes) {
 		const source = model.pages[index]!;
-		const exported = exportPageSvg(model, index, { output: 'print', paintedBytes: 0 });
+		const exported = writePageSvg(model, index, { output: 'print' }, 0);
 		const parsed = new DOMParser().parseFromString(exported.svg, 'image/svg+xml').documentElement;
 		const images = new Map<string, PdfImageResource>();
 		const unfiltered: string[] = [];

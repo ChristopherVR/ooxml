@@ -85,7 +85,9 @@ describe('the Blur, Sharpen and Denoise cells of a picture', async () => {
 		return { mean: sum / (ours.width * ours.height * 3), most };
 	}
 
-	it.each(native.cases.map((item) => item.name))('paints %s as Visio 16 does', (name) => {
+	// Those of a JPEG are in `e2e/visio/picture-filters.spec.ts`, with the decoder of a browser.
+	const names = native.cases.map((item) => item.name).filter((name) => !name.startsWith('jpeg'));
+	it.each(names)('paints %s as Visio 16 does', (name) => {
 		const { mean, most } = difference(name);
 		expect(mean).toBeLessThan(1.5);
 		expect(most).toBeLessThan(12);
