@@ -129,15 +129,9 @@ function find<T>(key: string, of: (parts: CopiedParts) => ReadonlyMap<string, T>
 export const copiedImage = (stamp: string) => find(stamp, ({ images }) => images);
 export const copiedDrawing = (token: string) => find(token, ({ drawings }) => drawings);
 
-type PasteTools = typeof import('./pasted-parts');
+export type PasteTools = typeof import('./pasted-parts');
 let tools: PasteTools | undefined;
-let loading: Promise<PasteTools | undefined> | undefined;
 
-/** The code that brings the copied parts into a document, loaded when text is first selected. */
+/** The code that brings the copied parts into a document, once `paste-tools.ts` has loaded it. */
 export const pasteTools = (): PasteTools | undefined => tools;
-export const loadPasteTools = (): Promise<PasteTools | undefined> =>
-	(loading ??= import('./pasted-parts').then(
-		(loaded) => (tools = loaded),
-		// Offline: the next copy tries again.
-		() => (loading = undefined),
-	));
+export const setPasteTools = (loaded: PasteTools): PasteTools => (tools = loaded);

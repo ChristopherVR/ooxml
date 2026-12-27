@@ -3,7 +3,8 @@
 import { Slice } from 'prosemirror-model';
 import { TextSelection, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { COPY_ATTRIBUTE, keepReceived, loadPasteTools } from './copied-parts';
+import { COPY_ATTRIBUTE, keepReceived } from './copied-parts';
+import { loadPasteTools } from './paste-tools';
 import { pasteOptionsFor } from './paste-options';
 
 interface Place {

@@ -24,7 +24,7 @@ import { CollaborationAuthority, DocxEditorElement } from './index';
 import { addBookmark } from './bookmark-commands';
 import { addComment } from './comment-commands';
 import { editorBindings } from './editor-commands';
-import { loadPasteTools } from './copied-parts';
+import { loadPasteTools } from './paste-tools';
 import { modelToDoc } from './model-adapter';
 import { convertNotesInView, insertNote, type NoteKind } from './note-commands';
 import { notesTransaction } from './parts-story-writes';

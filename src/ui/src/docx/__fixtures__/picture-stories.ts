@@ -7,7 +7,7 @@ import { NodeSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { afterEach, beforeAll, vi } from 'vitest';
 import type { EditorCore } from '../editor-core';
-import { loadPasteTools } from '../copied-parts';
+import { loadPasteTools } from '../paste-tools';
 import { registerDocxEditor, type DocxEditorElement } from '../index';
 
 /** Call once in a test file that mounts the editor. */

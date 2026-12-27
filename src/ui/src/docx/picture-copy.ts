@@ -28,9 +28,9 @@ import {
 	COPY_ATTRIBUTE,
 	COPY_FORMAT,
 	keepCopy,
-	loadPasteTools,
 	pasteTools,
 } from './copied-parts';
+import { loadPasteTools } from './paste-tools';
 import { copyDrawing, DRAWING, picturesIn } from './drawing-copy';
 import type { PasteMedia } from './drawing-paste';
 import { blockClipboardSpecs } from './paragraph-clipboard';
