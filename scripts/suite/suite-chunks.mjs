@@ -4,7 +4,7 @@
  * Vite gives every chunk with a dynamic import the full list of files that import needs, so the
  * browser can fetch them in parallel. With the packages compiled from source the chunks are small
  * and many, and those lists are what the first screens download most of: the page's main chunk
- * lists every file of the four editors. Two things keep them short:
+ * lists every file of the four editors. Three things keep them short:
  *
  * - A chunk that is only shared code (no module of its own to name it) is named by its hash
  *   alone, and by as few characters of it as the bundler takes for this many chunks: the lists name
@@ -14,6 +14,7 @@
  * - The assistant's automation bundle, which the chat page and the model providers import on the
  *   first tool call, is imported through a small chunk of its own that holds its list. The call
  *   waits for that chunk first, which is short next to the model's reply.
+ * - A list names only what is not loaded yet when the import runs (`withoutLoadedChunks`).
  */
 /** Shared chunks the request checks (`suite-requests-check.mjs`) look for by name. */
 const NAMED = new Set(['opc', 'jszip', 'yjs', 'xpath', 'teams', 'automation', 'builtin']);
@@ -54,6 +55,43 @@ export function deferredImports() {
 			if (!id.startsWith(`\0${PREFIX}`)) return undefined;
 			return `export const load = () => import('${id.slice(PREFIX.length + 1)}');`;
 		},
+	};
+}
+
+/**
+ * Leaves out of a lazy import's list what is there before it runs: the chunks that the importing
+ * chunk itself imports. Vite lists them all the same, and skips them only when the import runs.
+ */
+export function withoutLoadedChunks() {
+	let chunks = {};
+	const loaded = new Map();
+	const loadedWith = (fileName) => {
+		if (!loaded.has(fileName)) {
+			const found = new Set();
+			const pending = [fileName];
+			while (pending.length) {
+				const next = pending.pop();
+				if (found.has(next)) continue;
+				found.add(next);
+				pending.push(...(chunks[next]?.imports ?? []));
+			}
+			loaded.set(fileName, found);
+		}
+		return loaded.get(fileName);
+	};
+	return {
+		plugin: {
+			name: 'suite-loaded-chunks',
+			generateBundle: {
+				order: 'pre',
+				handler(_options, bundle) {
+					chunks = bundle;
+					loaded.clear();
+				},
+			},
+		},
+		/** The files of `deps` that a lazy import in the chunk `hostId` has to fetch. */
+		missing: (deps, hostId) => deps.filter((file) => !loadedWith(hostId).has(file)),
 	};
 }
 

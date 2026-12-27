@@ -12,6 +12,7 @@ import {
 	chunkFileNames,
 	deferredImports,
 	onlyUsedAiSdk,
+	withoutLoadedChunks,
 	withoutUnusedPdfParts,
 } from './suite-chunks.mjs';
 
@@ -28,6 +29,7 @@ export async function bundleSuite(outfile, { logLevel = 'info', onChunk } = {}) 
 	if (dirname(chunks) !== output) throw new Error('Invalid generated asset directory');
 	await rm(chunks, { recursive: true, force: true });
 	const workers = suiteWorkers();
+	const loaded = withoutLoadedChunks();
 	const boot = join(ROOT, 'viewers/office-suite/src/boot.js');
 	const application = createRequire(join(ROOT, 'viewers/office-suite/package.json'));
 	const { build } = await import(pathToFileURL(application.resolve('vite')).href);
@@ -40,6 +42,7 @@ export async function bundleSuite(outfile, { logLevel = 'info', onChunk } = {}) 
 		plugins: [
 			packageSources(ROOT),
 			workers.plugin,
+			loaded.plugin,
 			deferredImports(),
 			withoutUnusedPdfParts(),
 			onlyUsedAiSdk(),
@@ -66,7 +69,13 @@ export async function bundleSuite(outfile, { logLevel = 'info', onChunk } = {}) 
 			emptyOutDir: false,
 			target: 'es2022',
 			chunkSizeWarningLimit: 4000,
-			modulePreload: workers.modulePreload,
+			modulePreload: {
+				resolveDependencies: (file, deps, context) =>
+					loaded.missing(
+						workers.modulePreload.resolveDependencies(file, deps, context),
+						context.hostId,
+					),
+			},
 			rolldownOptions: {
 				input: boot,
 				output: {

@@ -5,7 +5,12 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { Script } from 'node:vm';
-import { AI_SDK_NAMES, chunkFileNames, deferredImports } from './suite-chunks.mjs';
+import {
+	AI_SDK_NAMES,
+	chunkFileNames,
+	deferredImports,
+	withoutLoadedChunks,
+} from './suite-chunks.mjs';
 import { packageSources, sourceOf } from './suite-source.mjs';
 import { suiteWorkers } from './suite-workers.mjs';
 
@@ -188,6 +193,18 @@ test('workers become entries of the page build and preload nothing', () => {
 	assert.deepEqual(resolveFor('suite-assets/shared.js'), []);
 	assert.deepEqual(resolveFor('suite-assets/main.js'), deps);
 	assert.equal(plugin.transform.call(context, 'new Worker(url)', importer), undefined);
+});
+
+test('a lazy import lists only the chunks its own chunk has not loaded', () => {
+	const { plugin, missing } = withoutLoadedChunks();
+	const chunk = (...imports) => ({ type: 'chunk', imports });
+	plugin.generateBundle.handler(
+		{},
+		{ 'main.js': chunk('a.js'), 'a.js': chunk('b.js', 'main.js'), 'b.js': chunk() },
+	);
+	const deps = ['lazy.js', 'b.js', 'c.js', 'a.js', 'lazy.css'];
+	assert.deepEqual(missing(deps, 'main.js'), ['lazy.js', 'c.js', 'lazy.css']);
+	assert.deepEqual(missing(deps, 'b.js'), ['lazy.js', 'c.js', 'a.js', 'lazy.css']);
 });
 
 test('the suite has every part of the AI SDK that the assistant uses', () => {
