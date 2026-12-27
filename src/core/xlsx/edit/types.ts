@@ -454,6 +454,12 @@ export interface EditSession {
 	recoverWorksheetModules?(): number;
 	/** Insert a local 3D model or Office document; returns its drawing index. */
 	insertLocalObject(sheet: number, input: import('./local-object').LocalObjectInsertion): number;
+	/** Stores an embedded document that was edited, with the picture of its new content. */
+	replaceEmbeddedObject(
+		sheet: number,
+		index: number,
+		update: import('./local-object').EmbeddedObjectUpdate,
+	): void;
 	addWordArt(
 		sheet: number,
 		anchor: DrawingAnchor,

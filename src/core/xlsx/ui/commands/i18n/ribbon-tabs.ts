@@ -219,6 +219,14 @@ export const RIBBON_TAB_STRINGS: Translations = {
 		'オブジェクトの挿入',
 		'개체 삽입',
 	],
+	'Edit Object': [
+		'Modifier l’objet',
+		'Objekt bearbeiten',
+		'Editar objeto',
+		'编辑对象',
+		'オブジェクトの編集',
+		'개체 편집',
+	],
 	'Embedded Object': [
 		'Objet incorporé',
 		'Eingebettetes Objekt',
@@ -261,14 +269,6 @@ export const RIBBON_TAB_STRINGS: Translations = {
 			'このモデルは挿入できません。有効な GLB 2.0、OBJ、STL、PLY、3MF ファイルを 1 つ選択してください (最大 32 MB)。',
 			'이 모델을 삽입할 수 없습니다. 올바른 GLB 2.0, OBJ, STL, PLY 또는 3MF 파일 하나를 선택하세요(최대 32MB).',
 		],
-	'Choose a valid Word, Excel or PowerPoint file.': [
-		'Choisissez un fichier Word, Excel ou PowerPoint valide.',
-		'Wählen Sie eine gültige Word-, Excel- oder PowerPoint-Datei.',
-		'Elija un archivo válido de Word, Excel o PowerPoint.',
-		'请选择有效的 Word、Excel 或 PowerPoint 文件。',
-		'有効な Word、Excel、または PowerPoint ファイルを選択してください。',
-		'유효한 Word, Excel 또는 PowerPoint 파일을 선택하세요.',
-	],
 	Transform: ['Transformation', 'Transformieren', 'Transformar', '转换', '変形', '변환'],
 	WordArt: ['WordArt', 'WordArt', 'WordArt', '艺术字', 'ワードアート', 'WordArt'],
 	'Edit WordArt': [
