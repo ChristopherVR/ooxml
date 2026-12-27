@@ -281,3 +281,42 @@ test('pasting a copied text box at once gives a second one', async ({ page }) =>
 	expect(xml.match(/<wp:inline/g)).toHaveLength(2);
 	expect(xml.match(/<w:t>Copied<\/w:t>/g)!.length).toBeGreaterThanOrEqual(2);
 });
+
+for (const framework of ['vanilla', 'react'])
+	test(`WordArt that was made in Word opens on a double-click in ${framework}`, async ({
+		page,
+	}) => {
+		const wps = 'http://schemas.microsoft.com/office/word/2010/wordprocessingShape';
+		const outline =
+			'<w14:textOutline w14:w="12700" w14:cmpd="dbl"><w14:solidFill><w14:schemeClr w14:val="accent2"/></w14:solidFill><w14:prstDash w14:val="dash"/></w14:textOutline>';
+		const zip = new JSZip();
+		zip.file(
+			'word/document.xml',
+			`<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:wps="${wps}" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"><w:body><w:p><w:r><w:drawing><wp:inline><wp:extent cx="2540000" cy="762000"/><wp:docPr id="7" name="WordArt 7"/><a:graphic><a:graphicData uri="${wps}"><wps:wsp><wps:cNvSpPr txBox="1"/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="2540000" cy="762000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></wps:spPr><wps:txbx><w:txbxContent><w:p><w:r><w:rPr><w:sz w:val="64"/>${outline}</w:rPr><w:t>Style 1</w:t></w:r></w:p></w:txbxContent></wps:txbx><wps:bodyPr rot="0"><a:prstTxWarp prst="textWave1"><a:avLst/></a:prstTxWarp></wps:bodyPr></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p><w:sectPr/></w:body></w:document>`,
+		);
+		await page.goto(`/?framework=${framework}`);
+		await reopenDocument(
+			page,
+			'made-in-word.docx',
+			await zip.generateAsync({ type: 'nodebuffer' }),
+		);
+		const editor = page.locator('docx-editor');
+		const art = editor.locator('.ProseMirror [data-word-art-transform="textWave1"]');
+		await expect(art).toHaveAttribute('aria-label', 'Style 1');
+		const box = editor.locator('.ProseMirror .dve-shape');
+		await box.click();
+		await box.dblclick();
+		const picker = editor.locator('office-ui-dialog[open]');
+		const text = picker.getByRole('textbox', { name: 'WordArt text' });
+		await expect(text).toHaveValue('Style 1');
+		await text.fill('Sales');
+		await picker.getByRole('button', { name: 'OK', exact: true }).click();
+		await expect(art).toHaveAttribute('aria-label', 'Sales');
+		const pending = page.waitForEvent('download');
+		await saveButton(page).click();
+		const saved = await JSZip.loadAsync(await readFile((await (await pending).path())!));
+		const xml = await saved.file('word/document.xml')!.async('string');
+		expect(xml).toContain('Sales</w:t>');
+		expect(xml).toContain(outline);
+		expect(xml).toContain('prst="textWave1"');
+	});
