@@ -30,6 +30,22 @@ function isParted(units: readonly Unit[], from: number, step: number, own: numbe
 	return isSpaced(units[place]) && (isGone || units[place]!.client !== own);
 }
 
+/**
+ * Whether what is gone of a word was a word by itself until the break or space next to it went, and
+ * nothing was typed in it: whoever took it out meant that one.
+ */
+function isTakenOutWhole(units: readonly Unit[], at: readonly number[]): boolean {
+	const parts: number[][] = [[]];
+	at.forEach((place, index) => {
+		const between = index > 0 ? units.slice(at[index - 1]! + 1, place) : [];
+		if (between.some((unit) => !isLetter(unit))) {
+			parts.push([]);
+		}
+		parts.at(-1)!.push(place);
+	});
+	return parts.every((part) => new Set(part.map((place) => units[place]!.alive)).size === 1);
+}
+
 export class TypedWords {
 	readonly #page: TextPage;
 	/** The letter each of this page's went on from, where Yjs has it behind deleted ones. */
@@ -84,6 +100,7 @@ export class TypedWords {
 			if (
 				alive.length === 0 ||
 				alive.length === at.length ||
+				isTakenOutWhole(units, at) ||
 				!at.every(
 					(place) =>
 						ids.has(units[place]!.client) &&

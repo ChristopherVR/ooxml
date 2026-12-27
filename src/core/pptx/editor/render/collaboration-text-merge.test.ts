@@ -1791,4 +1791,25 @@ describe('mergeDeltaIntoYText', () => {
 		expect(ytext.toString()).toBe('one \ntwo three');
 		expect(events).toStrictEqual([[{ retain: 4 }, { insert: '\n', attributes: { pb: '1' } }]]);
 	});
+
+	it('joins paragraphs without writing their words again', () => {
+		const doc = new Y.Doc();
+		const paragraphs = (...lines: string[]): DeltaOp[] =>
+			segs(
+				...lines.flatMap((text, index) => [
+					...(index > 0 ? [{ text: '\n', style: {}, isParagraphBreak: true }] : []),
+					{ text, style: {} },
+				]),
+			);
+		const ytext = makeYText(doc, 't', paragraphs('one', 'two', 'three', 'four'));
+		const written: unknown[] = [];
+		ytext.observe(({ delta }) =>
+			written.push(...delta.filter((op) => op.insert !== undefined || op.delete !== undefined)),
+		);
+		doc.transact(() =>
+			mergeDeltaIntoYText(asEditable(ytext), paragraphs('one', 'twothree', 'four')),
+		);
+		expect(ytext.toString()).toBe('one\ntwothree\nfour');
+		expect(written).toStrictEqual([{ delete: 1 }]);
+	});
 });

@@ -41,8 +41,9 @@ const MAX_COMPARISONS = 20_000_000;
 /**
  * The stretches of a change in which the letters that are still there are looked for: the word, or
  * each paragraph. None goes over a paragraph end, or letters of one word would be found in another
- * paragraph, and what is put in at that end would come into the middle of it. Nothing with more
- * paragraphs than before, or fewer.
+ * paragraph, and what is put in at that end would come into the middle of it. With more paragraphs
+ * than before, or fewer, only when they are the same letters joined or broken: then each one is
+ * where it was, and what the other did to one of them still counts.
  */
 function partsOf(was: string, now: string): TextChange[] {
 	const words = wordParts(was, now);
@@ -51,7 +52,10 @@ function partsOf(was: string, now: string): TextChange[] {
 	}
 	const [old, next] = [was.split(PARAGRAPH_END), now.split(PARAGRAPH_END)];
 	if (old.length !== next.length) {
-		return [];
+		const letters = (text: string): string => text.replace(/\s/gu, '');
+		return letters(was) === letters(now)
+			? [{ fromStart: 0, fromEnd: was.length, toStart: 0, toEnd: now.length }]
+			: [];
 	}
 	let [from, to] = [0, 0];
 	return old.map((text, at) => {

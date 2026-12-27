@@ -68,3 +68,35 @@ describe('enter behind a space', () => {
 		expect(end(one, other)).toStrictEqual(Array(2).fill('Total 120 new \neuro net'));
 	});
 });
+
+describe('two paragraphs that somebody joins', () => {
+	it.each([
+		[
+			'takes one of them out',
+			'one\ntwo\nthree\nfour',
+			'one\ntwothree\nfour',
+			'one\ntwo\nfour',
+			/^one\ntwo ?four$/u,
+		],
+		[
+			'puts one between them',
+			'one\ntwo\nthree',
+			'one\ntwothree',
+			'one\ntwo\nnew\nthree',
+			/^one\ntwo ?new\nthree$/u,
+		],
+	])('keeps what somebody else does who %s', (_name, start, joined, other, wanted) => {
+		for (const [first, second] of [
+			[0, 1],
+			[1, 0],
+		] as const) {
+			const people = room(start) as [Person, Person];
+			people[first].publish(joined);
+			people[second].publish(other);
+			const [text, same] = end(...people);
+			expect(text).toMatch(wanted);
+			expect(same).toBe(text);
+			expect(people.some(({ isTold }) => isTold)).toBeFalsy();
+		}
+	});
+});

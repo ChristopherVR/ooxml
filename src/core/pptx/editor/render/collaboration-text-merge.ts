@@ -173,6 +173,18 @@ function changedSpans(from: string[], to: string[]): Span[] {
 			const [was, now] = [old.slice(at, end), next.slice(toAt, toEnd)];
 			const [from, to] = [start + at, toStart + toAt];
 			const parts = wordParts(was, now);
+			if (was.includes('\n') && was.replaceAll('\n', '') === now) {
+				// Only joined: whoever takes one of the paragraphs out, or puts one between them, still can.
+				for (
+					let place = was.indexOf('\n'), gone = 0;
+					place >= 0;
+					place = was.indexOf('\n', place + 1)
+				) {
+					const toAt = to + place - gone++;
+					spans.push({ at: from + place, end: from + place + 1, toAt, toEnd: toAt });
+				}
+				continue;
+			}
 			if (parts.length === 0) {
 				spans.push({ at: from, end: start + end, toAt: to, toEnd: toStart + toEnd });
 			}

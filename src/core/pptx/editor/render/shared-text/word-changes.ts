@@ -92,7 +92,7 @@ export function wordChanges(
 		// No letter came or went, only what is between words. A space often goes on its own before a
 		// break is put there: that did not make one word of the two, nor two of one.
 		const isWhole = was.every((item) => letters(item).every(({ alive }) => alive));
-		if (isTyping && typed.length === 0 && isWhole) {
+		if (typed.length === 0 && was.length > 0 && isWhole) {
 			continue;
 		}
 		// A sign in front of it can have been typed first.
