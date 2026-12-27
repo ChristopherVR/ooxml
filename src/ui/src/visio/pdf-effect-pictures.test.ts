@@ -191,6 +191,29 @@ describe('effects of a PDF page that have no outlines to blur', () => {
 		expect(Math.max(...(await size(longest / 10_000)))).toBe(1024);
 	});
 
+	it('are painted for the soft edges of a custom pattern, which has a clip, and no other', async () => {
+		const { model, shape } = only('effects', 'glow', 'apart');
+		const own = shape.children[0] ?? shape;
+		const box = 'M 0 0 L 2 0 L 2 2 L 0 2 Z',
+			hole = 'M 0.5 0.5 L 1.5 0.5 L 1.5 1.5 L 0.5 1.5 Z';
+		const { glow: _, ...style } = own.style;
+		const soft = { ...own, id: 's', style: { ...style, softEdges: 0.1 }, children: [] };
+		soft.geometry = [box, hole].map((path) => ({ path, fill: true, stroke: false }));
+		model.pages[0]!.shapes = [soft];
+		const plain = printed(model);
+		expect(plain.querySelector('[data-soft-edges]')).not.toBeNull();
+		expect((await bake(plain)).pictures).toHaveLength(0);
+		soft.geometry[0]!.pattern = { fill: [{ path: box, evenOdd: false, style }] };
+		const svg = printed(model);
+		const { pictures, left } = await bake(svg);
+		expect([pictures.length, left]).toEqual([1, false]);
+		expect(svg.querySelector('[data-soft-edges],[clip-path]')).toBeNull();
+		const { documentElement: part } = new DOMParser().parseFromString(painted[0]!, 'image/svg+xml');
+		expect(part.querySelector('clipPath path')!.getAttribute('d')).toContain('1.5');
+		// In enough detail for the pattern: 200 pixels to an inch of at least two inches.
+		expect(Number(part.getAttribute('width'))).toBeGreaterThan(400);
+	});
+
 	it('are painted once when one is part of another', async () => {
 		const { model, shape } = only('effects', 'glow', 'text, picture, arrow');
 		const { shape: soft } = only('effects', 'more', 'reflected member, soft shadow, glow');

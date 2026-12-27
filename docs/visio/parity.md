@@ -923,8 +923,8 @@ test saves and reopens the settings.
   blurred image of the widened shape, a reflection fades out through a luminosity mask (its blur is
   a picture), and soft edges are a blurred mask over the vector shape. The glow of a group is an
   image too (`pdf-copies.ts`). What the writer has no outlines of (a glow around a picture, or around text in a
-  standard font, and a blurred reflection of those) the browser paints into an image of the same
-  detail, for up to 200 effects a page (`pdf-effect-pictures.ts`). Past that, for a picture next to text in
+  standard font, a blurred reflection of those, and a custom pattern with soft edges) the browser
+  paints into an image of the same detail (200 pixels to an inch for the pattern), for up to 200 effects a page (`pdf-effect-pictures.ts`). Past that, for a picture next to text in
   a supplied font, and when the browser paints nothing, it is simplified and the report says so.
 - **Hatch fills.** The PDF repeats Visio's 8 × 8 PNG tile at six points per repeat, including
   its transparency and page-aligned axes. Surrounding paths stay vector and text stays
