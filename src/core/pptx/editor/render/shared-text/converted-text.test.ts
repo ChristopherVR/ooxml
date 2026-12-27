@@ -1,11 +1,13 @@
 /** Convert to SmartArt while somebody else types in the text box: the diagram gets what was typed. */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 
 import type { PptxSmartArtData, TextSegment } from '../../../index';
 import { createRoomBaseline } from '../collaboration-reconcile';
 import { withTypedText } from './converted-text';
-import { meet, type Person, room } from './test-support/shared-people';
+import { leaveAll, meet, type Person, room } from './test-support/shared-people';
+
+afterEach(leaveAll);
 
 const TEXT = 'alpha beta\ngamma\ndelta';
 

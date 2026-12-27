@@ -1,0 +1,152 @@
+/**
+ * typed-version.ts: the word this page is changing letter by letter, until it is done with it.
+ *
+ * Two people who type 150 and 725 in the place of one number find out about each other after the
+ * first letters. Were one of the two taken out right then, that person's other letters would go
+ * into the number that stays. So both stand there until the one that has to go is written.
+ */
+import type { TextPage } from './text-page';
+import { isLetter, isWithin, type Range, type Unit, unitsOf, type YText } from './text-units';
+
+/** Nothing more comes. */
+const DELAY = 1500;
+/** Clocks set aside for the letters still to come: far more than a word has. */
+const MAX_OPEN = 300;
+
+interface Open {
+	readonly textId: string;
+	readonly text: YText;
+	/** Where its letters are: another one for what is typed after a repair. */
+	readonly ranges: readonly Range[];
+	readonly targets: readonly Range[];
+	readonly timer: ReturnType<typeof setTimeout>;
+	/** This page took all its letters out again, to type others. */
+	readonly isEmpty: boolean;
+}
+
+/**
+ * The clock of the last letter of the word that was begun with `range`. What was typed in front of
+ * it or behind it, and now has a space between, is another word.
+ */
+function lastOf(units: readonly Unit[], range: Range): number {
+	let [first, last] = [Infinity, range.clock];
+	let run: number[] = [];
+	const read = (): void => {
+		const start = Math.min(...run);
+		if (start < first) {
+			[first, last] = [start, Math.max(...run)];
+		}
+		run = [];
+	};
+	for (const unit of units) {
+		if (unit.alive && !isLetter(unit)) {
+			read();
+		} else if (unit.alive && !unit.isNew && isWithin(range, unit)) {
+			run.push(unit.clock);
+		}
+	}
+	read();
+	return last;
+}
+
+export class TypedVersion {
+	readonly #page: TextPage;
+	readonly #onDone: () => void;
+	#open: Open | undefined;
+
+	constructor(page: TextPage, onDone: () => void) {
+		this.#page = page;
+		this.#onDone = onDone;
+	}
+
+	get text(): { readonly textId: string; readonly text: YText } | undefined {
+		return this.#open;
+	}
+
+	#timer(): Open['timer'] {
+		const timer = setTimeout(this.#onDone, DELAY);
+		(timer as { unref?: () => void }).unref?.();
+		return timer;
+	}
+
+	/** The letters from `clock` on stand for `targets`. Inside a transaction. */
+	start(textId: string, text: YText, clock: number, targets: readonly Range[]): void {
+		this.finish();
+		const ranges = [this.#note(textId, clock, targets)];
+		this.#open = { textId, text, ranges, targets, timer: this.#timer(), isEmpty: false };
+	}
+
+	#note(textId: string, clock: number, targets: readonly Range[]): Range {
+		const range = { client: this.#page.clientID, clock, length: MAX_OPEN };
+		this.#page.notes.add(textId, { kind: 'changing', ...range, targets });
+		return range;
+	}
+
+	/** This page wrote something else since `clock`, to set a text right. Inside a transaction. */
+	skip(clock: number): void {
+		const open = this.#open;
+		if (open) {
+			const { ranges, targets, textId } = open;
+			const last = ranges.at(-1)!;
+			const length = Math.max(clock - last.clock, 1);
+			this.#page.notes.add(textId, { kind: 'changed', ...last, length, targets });
+			const next = this.#note(textId, this.#page.clock(), targets);
+			this.#open = { ...open, ranges: [...ranges.slice(0, -1), { ...last, length }, next] };
+		}
+	}
+
+	/** Whether all that was just done is one more letter of it, or one less. */
+	follow(textId: string, units: readonly Unit[]): boolean {
+		const open = this.#open;
+		if (open?.textId !== textId) {
+			return false;
+		}
+		const isOf = (unit: Unit | undefined): boolean =>
+			unit !== undefined && open.ranges.some((range) => isWithin(range, unit));
+		if (
+			!open.isEmpty &&
+			!units.some((unit) => isOf(unit) && !unit.isNew && (unit.alive || unit.isGone))
+		) {
+			// Somebody else took it out.
+			return false;
+		}
+		const touches = (from: number, step: number): boolean => {
+			for (let place = from + step; units[place]; place += step) {
+				const unit = units[place]!;
+				if (isOf(unit) && !unit.isNew) {
+					return true;
+				}
+				// Of another version of the word, that came between.
+				if (unit.alive && !isLetter(unit)) {
+					return false;
+				}
+			}
+			return false;
+		};
+		const isMore = units.every((unit, place) =>
+			unit.isNew && unit.alive
+				? isLetter(unit) && isOf(unit) && (touches(place, -1) || touches(place, 1))
+				: !unit.isGone || isOf(unit),
+		);
+		if (isMore) {
+			clearTimeout(open.timer);
+			const isEmpty = !units.some((unit) => unit.alive && isOf(unit));
+			this.#open = { ...open, isEmpty, timer: this.#timer() };
+		}
+		return isMore;
+	}
+
+	/** It is written, without what the transaction of `units` put in. Inside a transaction. */
+	finish(units?: readonly Unit[]): void {
+		const open = this.#open;
+		if (!open) {
+			return;
+		}
+		clearTimeout(open.timer);
+		this.#open = undefined;
+		const { ranges, targets, text, textId } = open;
+		const range = ranges.at(-1)!;
+		const length = lastOf(units ?? unitsOf(text) ?? [], range) + 1 - range.clock;
+		this.#page.notes.add(textId, { kind: 'changed', ...range, length, targets });
+	}
+}

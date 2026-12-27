@@ -103,8 +103,11 @@ export class Person {
 		reconcileSlidesInYDoc(deck(text), this.doc as unknown as YDocLike, factories);
 	}
 
-	/** Type `letters` one by one in place of the `gone` ones at `at`. */
-	type(at: number, letters: string, gone = 0): void {
+	/**
+	 * Type `letters` one by one in place of the `gone` ones at `at`. After each letter of it the
+	 * caller goes on, and what then comes from others moves the caret.
+	 */
+	*typing(at: number, letters: string, gone = 0): Generator<void, void> {
 		const { body } = this;
 		this.#undo ??= new Y.UndoManager(body, { trackedOrigins: new Set([LOCAL]) });
 		const write = (run: () => void): void =>
@@ -116,8 +119,18 @@ export class Person {
 			body.delete(at, gone);
 			body.insert(at, letters.slice(0, 1), {});
 		});
-		for (let index = 1; index < letters.length; index++) {
-			write(() => body.insert(at + index, letters.charAt(index), {}));
+		for (const letter of letters.slice(1)) {
+			const caret = Y.createRelativePositionFromTypeIndex(body, at + 1, -1);
+			yield;
+			at = Y.createAbsolutePositionFromRelativePosition(caret, this.doc)!.index;
+			write(() => body.insert(at, letter, {}));
+		}
+	}
+
+	/** The same without anything in between. */
+	type(at: number, letters: string, gone = 0): void {
+		for (const _letter of this.typing(at, letters, gone)) {
+			// Nobody else does anything.
 		}
 	}
 
@@ -125,9 +138,21 @@ export class Person {
 		this.#undo?.undo();
 	}
 
+	/** Type nothing more: what comes from others now is not in the way of it. */
+	finish(): void {
+		sharedTextsOf(this.doc)?.finish();
+	}
+
 	leave(): void {
 		this.#leave?.();
 	}
+}
+
+const everybody: Person[] = [];
+
+/** Ends the sessions of all rooms, for `afterEach`. */
+export function leaveAll(): void {
+	everybody.splice(0).forEach((person) => person.leave());
 }
 
 /** Everybody gets what the others wrote, until nobody has anything new. */
@@ -146,6 +171,7 @@ export function room(text: string, count = 2, released: readonly number[] = []):
 		{ length: count },
 		(_, index) => new Person(10 + index, released.includes(index)),
 	);
+	everybody.push(...people);
 	people[0]!.publish(text);
 	meet(...people);
 	return people;

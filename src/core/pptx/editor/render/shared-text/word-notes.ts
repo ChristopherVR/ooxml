@@ -11,14 +11,14 @@
 import { forget, keyOf } from './text-page';
 import { type GoneRange, isWithin, type Range, type YId } from './text-units';
 
-export type NoteKind = 'changed' | 'undone' | 'deleted' | 'edge' | 'typing' | 'joined';
-const KINDS: readonly NoteKind[] = ['changed', 'undone', 'deleted', 'edge', 'typing', 'joined'];
+const KINDS = ['changed', 'undone', 'deleted', 'edge', 'typing', 'joined', 'changing'] as const;
+export type NoteKind = (typeof KINDS)[number];
 
 export interface WordNote extends Range {
 	/**
 	 * `undone`: put back by an undo or redo. `edge`: typed in front of the word, `typing`: and that
 	 * person may yet make another word of it. `joined`: taken out from between two words, to make
-	 * one of them.
+	 * one of them. `changing`: as `changed`, by somebody who is still typing it.
 	 */
 	readonly kind: NoteKind;
 	/** The letters it stands for. */
@@ -63,7 +63,7 @@ function readNote(value: unknown, client: number, clock: number): WordNote | und
 		return undefined;
 	}
 	const [kind, length, ...rest] = value as number[];
-	const name = KINDS[kind ?? KINDS.length];
+	const name = KINDS[kind ?? KINDS.length] as NoteKind | undefined;
 	if (name === undefined || length === undefined) {
 		return undefined;
 	}
@@ -120,7 +120,8 @@ export class WordNotes {
 					this.addGap({ client, clock: clock + at });
 				}
 			}
-		} else {
+		} else if (notes.get(key)?.kind !== 'changing' || this.#map.get(key) !== undefined) {
+			// Of one that is written now, Yjs may know that this is over before it has what is next.
 			notes.delete(key);
 		}
 		return textId;
@@ -173,7 +174,8 @@ export class WordNotes {
 	#forgetOldest(): void {
 		const oldest: string[] = [];
 		this.#map.forEach((_value, key) => {
-			if (oldest.length < MAX_IN_ROOM / 10) {
+			// Who takes part is known for as long as the room is there.
+			if (oldest.length < MAX_IN_ROOM / 10 && !MEMBER.test(key)) {
 				oldest.push(key);
 			}
 		});

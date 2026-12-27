@@ -56,6 +56,7 @@ it('keeps one whole number of two that are typed, and says so to the other one',
 	};
 	type(ann, '150');
 	type(bob, '725');
+	people.forEach(({ doc }) => sharedTextsOf(doc)?.finish());
 	for (let round = 0; round < 3; round++) {
 		const updates = people.map(({ doc }) => Y.encodeStateAsUpdate(doc));
 		people.forEach(({ doc }) => updates.forEach((update) => Y.applyUpdate(doc, update, 'remote')));

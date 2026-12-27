@@ -25,6 +25,7 @@ import {
 	type YTransaction,
 } from './text-units';
 import { TypedAhead } from './typed-ahead';
+import { TypedVersion } from './typed-version';
 import { TypedWords } from './typed-words';
 import { undoneWords } from './undone-words';
 import { type WordChanges, wordChanges } from './word-changes';
@@ -33,6 +34,9 @@ import { type NotesMap, type WordNote, WordNotes, YDOC_TEXTS_KEY } from './word-
 
 /** Letters of this page's that are remembered after they went. */
 const MAX_LETTERS = 2000;
+
+/** Whoever types on does not take the notice away before anybody could have read it. */
+const NOTICE_TIME = 5000;
 
 /** Origin of what sets a text right: nobody's own edit, so no undo history has it. */
 export const TEXT_REPAIR_ORIGIN = 'pptx-viewer:text-repair';
@@ -61,6 +65,8 @@ export interface SharedTextDoc {
 	readonly _transaction: YTransaction | null;
 	readonly store: {
 		readonly clients: ReadonlyMap<number, readonly { readonly id: YId; readonly length: number }[]>;
+		/** What came before something that it needs. */
+		readonly pendingStructs?: unknown;
 	};
 	getMap(name: string): unknown;
 	transact(run: (transaction: YTransaction) => void, origin?: unknown): void;
@@ -81,12 +87,15 @@ class RoomTexts implements SharedTexts, TextPage {
 	readonly #breaks = new TextBreaks(this);
 	readonly #typed = new TypedWords(this);
 	readonly #ahead = new TypedAhead(this, () => this.finish());
+	readonly #version = new TypedVersion(this, () => this.finish());
 	/** What others are shown of a text whose words are not settled, until it changes. */
 	readonly #shown = new WeakMap<YText, readonly DeltaOp[] | false>();
 	/** The texts this page writes in. */
 	readonly #own = new Map<string, YText>();
+	/** Those of them that are to be looked at once nothing is missing any more. */
+	readonly #waiting = new Set<string>();
 	/** The word of this page's that lost last in a text. */
-	readonly #lost = new Map<string, string>();
+	readonly #lost = new Map<string, { readonly notice: string; readonly time: number }>();
 	readonly #listen = (transaction: YTransaction): void => this.#changed(transaction);
 	#noted: YTransaction | undefined;
 	/** The notes that just came. */
@@ -120,7 +129,13 @@ class RoomTexts implements SharedTexts, TextPage {
 	}
 
 	repair(run: (transaction: YTransaction) => void): void {
-		this.#doc.transact(run, TEXT_REPAIR_ORIGIN);
+		this.#doc.transact((transaction) => {
+			const clock = this.clock();
+			run(transaction);
+			if (this.clock() > clock) {
+				this.#version.skip(clock);
+			}
+		}, TEXT_REPAIR_ORIGIN);
 		// While observers are called, this page only hears of its own change after them.
 		this.#units = undefined;
 	}
@@ -185,6 +200,10 @@ class RoomTexts implements SharedTexts, TextPage {
 		if (transaction.local && isUndo(transaction.origin)) {
 			this.#noteUndone(transaction);
 		}
+		if (!this.#doc.store.pendingStructs) {
+			this.#waiting.forEach((id) => changed.add(id));
+			this.#waiting.clear();
+		}
 		for (const id of changed) {
 			const text = this.#own.get(id);
 			if (text?._item?.deleted) {
@@ -243,7 +262,7 @@ class RoomTexts implements SharedTexts, TextPage {
 
 	lost(text: unknown): string | undefined {
 		const id = isYText(text) ? textIdOf(text) : undefined;
-		return id === undefined ? undefined : this.#lost.get(id);
+		return id === undefined ? undefined : this.#lost.get(id)?.notice;
 	}
 
 	/** Take out what lost, and put a space between words that came together. */
@@ -256,10 +275,15 @@ class RoomTexts implements SharedTexts, TextPage {
 			return;
 		}
 		const { ids } = this;
-		const { out, losers } = wordConflicts(units, notes, this.notes);
+		// The note about letters that are here may be what is missing.
+		const isWaiting = Boolean(this.#doc.store.pendingStructs);
+		const { out, losers } = wordConflicts(units, isWaiting ? [] : notes, this.notes);
+		if (isWaiting) {
+			this.#waiting.add(textId);
+		}
 		for (const [client, notice] of [...(lost ?? []), ...losers]) {
 			if (ids.has(client) && !(transaction && isStillThere(units, out))) {
-				this.#lost.set(textId, notice);
+				this.#lost.set(textId, { notice, time: Date.now() });
 			}
 		}
 		const { gaps } = this.notes;
@@ -350,13 +374,19 @@ class RoomTexts implements SharedTexts, TextPage {
 	/** Returns whether the letters belong to those being typed in front of a word. */
 	#noteText(textId: string, text: YText, transaction: YTransaction, isTyping: boolean): boolean {
 		this.#own.set(textId, text);
-		this.#lost.delete(textId);
+		if (Date.now() - (this.#lost.get(textId)?.time ?? 0) > NOTICE_TIME) {
+			this.#lost.delete(textId);
+		}
 		const units = unitsOf(text, transaction);
 		if (!units?.some(({ isNew, isGone }) => isNew || isGone)) {
 			return false;
 		}
 		this.#breaks.note(text, units);
 		this.#typed.note(units);
+		if (isTyping && this.#version.follow(textId, units)) {
+			return false;
+		}
+		this.#version.finish(textId === this.#version.text?.textId ? units : undefined);
 		const { clientID: client, notes } = this;
 		const { gaps, members } = notes;
 		const changes = wordChanges(units, {
@@ -375,10 +405,18 @@ class RoomTexts implements SharedTexts, TextPage {
 			const length = this.clock() - clock;
 			text.delete(to, word.text.length - 1);
 			text.delete(from, 1);
-			notes.add(textId, { kind: 'changed', client, clock, length, targets });
+			if (isTyping) {
+				this.#version.start(textId, text, clock, targets);
+			} else {
+				notes.add(textId, { kind: 'changed', client, clock, length, targets });
+			}
 		}
 		for (const { kind, range, targets } of changes.notes) {
-			notes.add(textId, { kind, ...range, targets });
+			if (isTyping && kind === 'changed') {
+				this.#version.start(textId, text, range.clock, targets);
+			} else {
+				notes.add(textId, { kind, ...range, targets });
+			}
 		}
 		this.#noteGone(textId, changes);
 		if (changes.edge) {
@@ -396,16 +434,25 @@ class RoomTexts implements SharedTexts, TextPage {
 	}
 
 	finish(): void {
-		const open = this.#ahead.text;
-		if (open && !this.#doc._transaction) {
-			this.repair(() => this.#ahead.finish());
-			if (!open.text._item?.deleted) {
-				this.#settle(open.textId, open.text);
+		const open = [this.#ahead.text, this.#version.text].flatMap((item) => item ?? []);
+		if (open.length === 0 || this.#doc._transaction) {
+			return;
+		}
+		this.repair(() => {
+			this.#ahead.finish();
+			this.#version.finish();
+		});
+		for (const { textId, text } of open) {
+			if (!text._item?.deleted) {
+				this.#settle(textId, text);
 			}
 		}
 	}
 
 	#noteUndone(transaction: YTransaction): void {
+		if (this.#version.text) {
+			this.repair(() => this.#version.finish());
+		}
 		for (const type of transaction.changed.keys()) {
 			const textId = isYText(type) && !type._item?.deleted ? textIdOf(type) : undefined;
 			const text = type as YText;

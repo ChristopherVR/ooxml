@@ -78,9 +78,15 @@ type Ranges = ReadonlyMap<number, readonly { clock: number; len: number }[]>;
 const holds = (ranges: Ranges, client: number, clock: number): boolean =>
 	ranges.get(client)?.some((item) => clock >= item.clock && clock < item.clock + item.len) ?? false;
 
-/** Undefined for a text this cannot be done for. */
+const idKey = ({ client, clock }: YId): string => `${client}.${clock}`;
+
+/**
+ * Undefined for a text this cannot be done for. A mark where a format starts or ends
+ * (`content.key`) is written together with a letter next to it, and stands for that.
+ */
 export function unitsOf(text: YText, transaction?: YTransaction): Unit[] | undefined {
 	const units: Unit[] = [];
+	const marks = new Set<string>();
 	for (let item = text._start; item; item = item.right) {
 		const { content, deleted, id, length, origin, rightOrigin } = item;
 		if (
@@ -91,6 +97,7 @@ export function unitsOf(text: YText, transaction?: YTransaction): Unit[] | undef
 			return undefined;
 		}
 		if (typeof content.key === 'string') {
+			marks.add(idKey(id));
 			continue;
 		}
 		const { str } = content;
@@ -115,7 +122,29 @@ export function unitsOf(text: YText, transaction?: YTransaction): Unit[] | undef
 			});
 		}
 	}
-	return units;
+	return marks.size > 0 ? withoutMarks(units, marks) : units;
+}
+
+function withoutMarks(units: readonly Unit[], marks: ReadonlySet<string>): Unit[] {
+	const letterAt = (id: YId | null, step: number): YId | null => {
+		let found = id;
+		while (found && marks.has(idKey(found))) {
+			found = { client: found.client, clock: found.clock + step };
+		}
+		return found;
+	};
+	let last: Unit | undefined;
+	let [origin, rightOrigin]: (YId | null)[] = [null, null];
+	return units.map((unit) => {
+		// The letters of one piece have the same.
+		if (unit.origin !== last?.origin || unit.rightOrigin !== last?.rightOrigin) {
+			[origin, rightOrigin] = [letterAt(unit.origin, -1), letterAt(unit.rightOrigin, 1)];
+		}
+		last = unit;
+		return origin === unit.origin && rightOrigin === unit.rightOrigin
+			? unit
+			: { ...unit, origin: origin!, rightOrigin: rightOrigin! };
+	});
 }
 
 /** One word, as places in the list of units. */

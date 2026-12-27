@@ -41,6 +41,22 @@ export function lettersAhead(
 	return found;
 }
 
+/** The letters of words that somebody is still changing, each with the note about its word. */
+export function lettersOpen(
+	units: readonly Unit[],
+	notes: readonly WordNote[],
+): ReadonlyMap<number, WordNote> {
+	const found = new Map<number, WordNote>();
+	const open = notes.filter(({ kind }) => kind === 'changing');
+	(open.length > 0 ? units : []).forEach((unit, place) => {
+		const note = open.find((item) => isWithin(item, unit));
+		if (note) {
+			found.set(place, note);
+		}
+	});
+	return found;
+}
+
 /** Whether a letter with this note only stood in front of the word that `changed` is about. */
 export const isAheadOf = (ahead: WordNote | undefined, changed: WordNote): boolean =>
 	ahead !== undefined &&
@@ -56,6 +72,7 @@ export function wordStarts(
 ): Set<number> {
 	const starts = new Set<number>();
 	const ahead = lettersAhead(units, notes);
+	const open = lettersOpen(units, notes);
 	// The text as it was, and as it is: what was just written between two letters is not in both.
 	let [was, is] = [-1, -1];
 	const check = (from: number, place: number): void => {
@@ -64,6 +81,8 @@ export function wordStarts(
 		const isNew = units[from]?.isNew || units[place]!.isNew;
 		if (
 			(note && note !== ahead.get(place)) ||
+			// Nobody else's letters are part of a word that is not written yet.
+			(from >= 0 && open.get(from) !== open.get(place)) ||
 			(!isNew && metUnaware(units, from, place, { notes, members, gaps }))
 		) {
 			starts.add(place);

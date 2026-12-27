@@ -97,6 +97,7 @@ export function runSession(seed: number, options: SessionOptions = {}): SessionR
 			meet(people[below(count)]!, people[below(count)]!);
 		}
 	}
+	people.forEach((person) => person.finish());
 	meet(...people);
 	const texts = people.map(({ text }) => text);
 	const words = wordsOf(texts[0]!);

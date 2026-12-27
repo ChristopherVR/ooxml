@@ -1,14 +1,17 @@
 /** Several people change one text at the same moment: every word stays whole, and is there once. */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 
-import { meet, type Person, room } from './test-support/shared-people';
+import { leaveAll, meet, type Person, room } from './test-support/shared-people';
 import { shareTexts } from './shared-texts';
+
+afterEach(leaveAll);
 
 const START = 'alpha beta 150\ngamma delta';
 const textsOf = (people: readonly Person[]): string[] => people.map(({ text }) => text);
 /** What everybody has in the end, when they all have the same. */
 function result(...people: Person[]): string {
+	people.forEach((person) => person.finish());
 	meet(...people);
 	const [first, ...others] = textsOf(people);
 	expect(others).toStrictEqual(others.map(() => first));
@@ -29,6 +32,37 @@ describe('two people change one word at the same moment', () => {
 		expect(['Total 150 euro', 'Total 125 euro']).toContain(text);
 		// Only the one whose number went is told.
 		expect([ann.isTold, bob.isTold]).toStrictEqual([text.includes('125'), text.includes('150')]);
+	});
+
+	it.each([
+		['numbers', 'Total 120 euro', '150', '725'],
+		['words', 'Total old euro', 'silver', 'clever'],
+		['of which one starts like the other', 'Total 120 euro', '1250', '12'],
+	])('keeps one of two that see each letter of the other: %s', (_name, start, one, other) => {
+		const [ann, bob] = room(start) as [Person, Person];
+		const hands = [ann.typing(6, one, 3), bob.typing(6, other, 3)];
+		let isMore = true;
+		while (isMore) {
+			isMore = hands.map((hand) => !hand.next().done).includes(true);
+			meet(ann, bob);
+		}
+		const text = result(ann, bob);
+		expect([one, other].map((word) => `Total ${word} euro`)).toContain(text);
+		const isFirst = text === `Total ${one} euro`;
+		expect([ann.isTold, bob.isTold]).toStrictEqual([!isFirst, isFirst]);
+	});
+
+	it('leaves the word before the place alone where somebody types who had changed one there', () => {
+		const [ann, bob] = room('alpha gamma delta') as [Person, Person];
+		ann.type(6, 'gone', 5);
+		meet(ann, bob);
+		bob.publish('alpha mine gone delta');
+		meet(ann, bob);
+		bob.publish('alpha mine delta');
+		meet(ann, bob);
+		ann.type(11, 'n');
+		meet(ann, bob);
+		expect(result(ann, bob)).toMatch(/^alpha mine n ?delta$/u);
 	});
 
 	it('says nothing when both wrote the same', () => {
@@ -113,6 +147,19 @@ describe('two people break and type in one paragraph', () => {
 		bob.publish('one two theirs three');
 		const words = result(ann, bob).split(/\s+/u).filter(Boolean).sort();
 		expect(words).toStrictEqual(['mine', 'one', 'theirs', 'three', 'two']);
+	});
+
+	it('puts one space there, also when each letter comes by itself', () => {
+		const [ann, bob] = room('one end') as [Person, Person];
+		const hands = [ann.typing(3, ' mine'), bob.typing(3, ' theirs')];
+		let isMore = true;
+		while (isMore) {
+			isMore = hands.map((hand) => !hand.next().done).includes(true);
+			meet(ann, bob);
+		}
+		const text = result(ann, bob);
+		expect(text.split(/\s+/u).sort()).toStrictEqual(['end', 'mine', 'one', 'theirs']);
+		expect(text).not.toMatch(/ {3}/u);
 	});
 
 	it('puts a space between words that two people typed at one place', () => {

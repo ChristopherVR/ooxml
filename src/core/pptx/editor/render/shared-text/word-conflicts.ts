@@ -175,6 +175,10 @@ class ConflictSearch implements Conflicts {
 				}
 				continue;
 			}
+			if (word.note.kind === 'changing') {
+				// What its author types next would go into the other one.
+				continue;
+			}
 			word.at.forEach((place) => this.out.add(place));
 			const { kind, client, clock } = word.note;
 			if (kind !== 'undone' && textOf(word) !== textOf(better)) {
@@ -229,12 +233,25 @@ class ConflictSearch implements Conflicts {
 				added.push(place);
 			}
 		}
-		const isApart = this.#units
-			.slice(at.at(-1), added[0] ?? 0)
-			.some((unit) => unit.alive && !isLetter(unit));
-		if (!isApart) {
+		// Either may be in front of the other.
+		const isApart = [
+			[at.at(-1), added[0] ?? 0],
+			[added.at(-1) ?? 0, at[0]],
+		].some(([from, to]) =>
+			this.#units.slice(from, to).some((unit) => unit.alive && !isLetter(unit)),
+		);
+		if (!isApart && !this.#isBeforeWord(added)) {
 			added.forEach((place) => this.#lose(place, note));
 		}
+	}
+
+	/** Whether the letters were written in front of the word that comes after them. */
+	#isBeforeWord(added: readonly number[]): boolean {
+		return added.some((place) => {
+			const { rightOrigin } = this.#units[place]!;
+			const [next] = rightOrigin ? this.#places.of({ ...rightOrigin, length: 1 }) : [];
+			return next !== undefined && !added.includes(next) && !this.#isGap(next);
+		});
 	}
 
 	/** What was written between two letters of the old word. */

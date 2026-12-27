@@ -1,7 +1,8 @@
 /** missing-spaces.ts: words of two people that came together, although nobody meant one word. */
-import { isLetter, isWithin, type Unit } from './text-units';
+import { isLetter, isWithin, shareLetters, type Unit } from './text-units';
 import { isOneWord, type WordNote } from './word-notes';
-import { lettersAhead, metUnaware } from './words-ahead';
+import { versionsOf } from './word-versions';
+import { lettersAhead, lettersOpen, metUnaware } from './words-ahead';
 
 export interface SpaceContext {
 	/** This page's ids. */
@@ -11,6 +12,23 @@ export interface SpaceContext {
 	readonly out: ReadonlySet<number>;
 	readonly notes: readonly WordNote[];
 	readonly gaps: ReadonlySet<string>;
+}
+
+/** Tells of two letters whether they are of two versions of one word, of which one is not written yet. */
+function openVersions(
+	units: readonly Unit[],
+	notes: readonly WordNote[],
+): (a: number, b: number) => boolean {
+	const open = lettersOpen(units, notes);
+	if (open.size === 0) {
+		return () => false;
+	}
+	const versions = versionsOf(notes.filter(({ kind }) => kind !== 'edge' && kind !== 'typing'));
+	const at = (place: number) => versions.find(({ note }) => isWithin(note, units[place]!));
+	return (a, b) => {
+		const [one, other] = open.has(a) || open.has(b) ? [at(a), at(b)] : [];
+		return one !== undefined && other !== undefined && shareLetters(one.roots, other.roots);
+	};
 }
 
 /**
@@ -24,6 +42,7 @@ export function missingSpaces(
 ): number[] {
 	const deleted = notes.filter(({ kind }) => kind === 'deleted');
 	const ahead = lettersAhead(units, notes);
+	const isUndecided = openVersions(units, notes);
 	const found: number[] = [];
 	let before = -1;
 	units.forEach((unit, place) => {
@@ -40,11 +59,11 @@ export function missingSpaces(
 		const gone = units
 			.slice(from + 1, place)
 			.filter((item) => item.isGone && item.char !== '' && !isLetter(item));
-		const isOther = isOwn && !own.has(last!.client);
 		if (
-			(gone.length === 0 && !isOther) ||
+			(gone.length === 0 && isOwn === own.has(last!.client)) ||
 			// Somebody is about to type one, or will say that it is one word.
 			ahead.has(from) ||
+			isUndecided(from, place) ||
 			isOneWord(notes, last!, unit)
 		) {
 			return;
@@ -66,7 +85,21 @@ export function missingSpaces(
 		// Two people deleted the same word, each with the space on another side of it.
 		const deleters = deletersOf(gone.length > 0 ? units.slice(from + 1, place) : []);
 		const isDeletedTwice = !isPutBack && deleters.size > 1 && own.has(Math.min(...deleters));
-		const isUnknown = isOther && metUnaware(units, from, place, { notes, members, gaps });
+		// The one before, who may be typing still, but for a space that this one took out: above.
+		const isCut = (): boolean =>
+			deleted.some(
+				({ client, clock, targets }) =>
+					client === last!.client &&
+					clock > last!.clock &&
+					units
+						.slice(from + 1, place)
+						.some((item) => targets.some((range) => range.isGap && isWithin(range, item))),
+			);
+		const isUnknown =
+			!isOwn &&
+			own.has(last!.client) &&
+			metUnaware(units, from, place, { notes, members, gaps }) &&
+			!isCut();
 		if (isDeletedBetween || isDeletedTwice || isUnknown) {
 			found.push(place);
 		}
