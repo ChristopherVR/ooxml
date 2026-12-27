@@ -61,3 +61,18 @@ it('fills the text background with one rectangle behind all lines', () => {
 it('draws initial capitals without touching the letters after an apostrophe', () => {
 	expect(visioDisplayText("it's a test", { textCase: 'initial-caps' })).toBe("It's A Test");
 });
+
+it('keeps the space where a line wraps in the text, but out of its alignment', () => {
+	for (const horizontalAlign of ['left', 'center', 'right'] as const) {
+		const value = { ...text([run('Typed on canvas')]), width: 0.8, horizontalAlign };
+		const lines = [...renderText(value, new Set()).querySelectorAll('text > tspan')];
+		expect(lines.map((line) => line.textContent).join('')).toBe('Typed on canvas');
+		if (horizontalAlign === 'left') continue;
+		expect(lines.map((line) => line.textContent)).toEqual(['Typed on', ' ', 'canvas']);
+		// It starts where the letters end.
+		const end = 0.8 / (horizontalAlign === 'center' ? 2 : 1);
+		const half = horizontalAlign === 'center' ? (8 * 0.15 * 0.55) / 2 : 0;
+		expect(Number(lines[1]!.getAttribute('x'))).toBeCloseTo(end + half);
+		expect(lines[1]!.getAttribute('y')).toBe(lines[0]!.getAttribute('y'));
+	}
+});

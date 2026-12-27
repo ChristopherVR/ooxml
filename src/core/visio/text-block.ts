@@ -14,6 +14,8 @@ export interface VisioPlacedLine extends VisioTextLine {
 	paragraph: VisioParagraph;
 	/** The run its paragraph mark belongs to. */
 	mark: VisioTextRun;
+	/** The spaces at its end are left out of `runs`. */
+	trimmed: boolean;
 	/** Its index in the paragraph, and whether it is the paragraph's last. */
 	index: number;
 	last: boolean;
@@ -157,6 +159,7 @@ export function layoutVisioText(text: VisioText, hooks: VisioTextBlockHooks): Vi
 			lines.push({
 				...line,
 				runs: trims ? withoutHanging(line.runs) : line.runs,
+				trimmed: trims && line.hanging > 0,
 				paragraph,
 				mark,
 				index,

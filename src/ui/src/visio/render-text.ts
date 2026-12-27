@@ -140,6 +140,17 @@ export function renderText(
 			}
 			appendRuns(row, line.runs, text);
 			node.append(row);
+			if (line.trimmed) {
+				// A place of its own keeps it out of the alignment; without it a copy, a search or a
+				// screen reader joins the words on both sides of the break.
+				const space = svgElement('tspan');
+				space.textContent = ' ';
+				const right = { start: line.width, middle: line.width / 2, end: 0 }[line.anchor];
+				space.setAttribute('x', String(line.x + right));
+				space.setAttribute('y', lineY);
+				space.setAttribute('text-anchor', 'start');
+				node.append(space);
+			}
 		}
 		if (line.bullet) {
 			const bullet = svgElement('text');

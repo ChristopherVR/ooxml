@@ -15,6 +15,8 @@ import {
 } from './text-layout';
 export interface PositionedLine {
 	runs: VisioTextRun[];
+	/** The spaces at its end are left out of `runs`. */
+	trimmed: boolean;
 	/** What the line is aligned by: without the spaces that hang at its end, but with them in rtl. */
 	width: number;
 	/** The line's box, `y` being its baseline. */
@@ -96,6 +98,7 @@ export function layoutParagraphs(
 					: 'start';
 			return {
 				runs: line.runs,
+				trimmed: line.trimmed,
 				width,
 				top: line.top,
 				height: line.height,
