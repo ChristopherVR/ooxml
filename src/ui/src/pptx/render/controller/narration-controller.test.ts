@@ -60,7 +60,7 @@ beforeEach(() => {
 afterEach(async () => {
 	controller?.dispose();
 	// It uses the page until then, which goes after the last test.
-	await vi.waitFor(() => expect(open).toBe(0), 10_000);
+	await vi.waitUntil(() => open === 0, 10_000);
 	controller = show = replace = undefined;
 	vi.restoreAllMocks();
 	decode.mockReset();
