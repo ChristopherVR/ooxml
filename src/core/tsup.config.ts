@@ -549,6 +549,8 @@ const configs: Options[] = [
 			...shared.esbuildPlugins,
 			docxWriterInline,
 			lazyHintedFaces('automation/index'),
+			// PDF export uses the writer that the other entries share.
+			sharedPdfWriter,
 		],
 		esbuildOptions(options) {
 			options.chunkNames = 'automation/[name]-[hash]';
