@@ -6,17 +6,18 @@ import { rasterFixture } from './__fixtures__/raster-fixtures.mjs';
 afterEach(() => vi.unstubAllGlobals());
 
 /** The browser's decoder and encoder for a picture of one pixel; `encoded` is what is asked of it. */
-function stubBrowser() {
+function stubBrowser(size = 1, pixels = [1, 2, 3, 255]) {
+	const written: number[][] = [];
 	const encoded: unknown[] = [];
-	const decode = vi.fn(async () => ({ width: 1, height: 1, close() {} }));
+	const decode = vi.fn(async () => ({ width: size, height: size, close() {} }));
 	vi.stubGlobal('createImageBitmap', decode);
 	vi.stubGlobal(
 		'OffscreenCanvas',
 		class {
 			getContext = () => ({
 				drawImage() {},
-				putImageData() {},
-				getImageData: () => ({ data: new Uint8ClampedArray([1, 2, 3, 255]) }),
+				putImageData: ({ data }: ImageData) => void written.push([...data]),
+				getImageData: () => ({ data: new Uint8ClampedArray(pixels) }),
 			});
 			async convertToBlob(options: { quality?: number }) {
 				encoded.push(options);
@@ -24,7 +25,7 @@ function stubBrowser() {
 			}
 		},
 	);
-	return { decode, encoded };
+	return { decode, encoded, written };
 }
 const request = (over: Partial<PictureFilterRequest>): PictureFilterRequest => ({
 	...(rasterFixture('image/jpeg') as PictureFilterRequest),
@@ -53,4 +54,37 @@ it('keeps the colours of a photo in full, with a smaller form beside it', async 
 	const png = await filterPicture(request(rasterFixture() as Partial<PictureFilterRequest>));
 	expect(encoded.slice(2)).toEqual([{ type: 'image/png' }]);
 	expect(png).not.toHaveProperty('smaller');
+});
+
+it('does not denoise an opaque picture with a palette, which Visio hardly changes', async () => {
+	const SIZE = 12;
+	const grey = (i: number) => (i * 67) % 256;
+	const pixels = Array.from({ length: SIZE * SIZE }, (_, i) => [grey(i), grey(i), grey(i), 255]);
+	const png = (colourType: number) => {
+		const bytes = new Uint8Array(60);
+		bytes[25] = colourType;
+		return { bytes, mimeType: 'image/png', pixelWidth: SIZE, pixelHeight: SIZE } as const;
+	};
+	const run = async (
+		picture: Partial<PictureFilterRequest>,
+		filter: Partial<PictureFilterRequest['filter']>,
+		alpha = 255,
+	) => {
+		const from = pixels.flatMap(([r, g, b]) => [r!, g!, b!, alpha]);
+		const { written } = stubBrowser(SIZE, from);
+		const result = await filterPicture(
+			request({ ...picture, filter: { blur: 0, sharpen: 0, denoise: 0, ...filter } }),
+		);
+		return result && written[0]!;
+	};
+	const denoise = { denoise: 0.5 };
+	const gif = { ...png(3), mimeType: 'image/gif' } as const;
+	expect(await run(png(3), denoise)).toBeNull();
+	expect(await run(gif, denoise)).toBeNull();
+	// The other cells still work, and pictures without a palette or that are see-through are denoised.
+	const sharp = { sharpen: 0.5 };
+	expect(await run(png(3), { ...denoise, ...sharp })).toEqual(await run(png(3), sharp));
+	expect(await run(png(2), { ...denoise, ...sharp })).not.toEqual(await run(png(2), sharp));
+	expect(await run(png(2), denoise)).not.toEqual(pixels.flat());
+	expect(await run(gif, denoise, 128)).not.toBeNull();
 });

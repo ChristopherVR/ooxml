@@ -723,7 +723,8 @@ in an Image section; the viewer draws them with an SVG colour transfer. Since 20
 is the one Visio 16 uses and Gamma is drawn too, and Blur, Sharpen and Denoise change the pixels as
 in Visio (`src/core/visio/__fixtures__/picture-adjust-native.md`). A worker does that when the page is
 painted, for up to 40 million pixels a page; the plain picture shows until it is ready, and a notice
-says where it stays. Denoise is too strong on a PNG or GIF with a palette. Crop to Square and Reset
+says where it stays. Denoise leaves an opaque PNG or GIF with a palette
+as it is, which Visio changes a little. Crop to Square and Reset
 Crop write `Width`, `Height`, `PinX/Y`, `ImgOffsetX/Y` and `ImgWidth/Height` (inches) and keep the
 picture's scale. Free-drag cropping is not offered.
 

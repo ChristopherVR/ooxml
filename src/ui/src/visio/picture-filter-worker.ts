@@ -19,11 +19,16 @@ export type PictureFilterResponse =
 	  })
 	| null;
 
+/** The colour type stands at a fixed place, in the header that comes first. */
+const pngWithPalette = ({ mimeType, bytes }: PictureFilterRequest) =>
+	mimeType === 'image/png' && bytes[25] === 3;
+
 /** The picture with its filters, decoded and encoded by the browser. */
 export async function filterPicture(request: PictureFilterRequest): Promise<PictureFilterResponse> {
 	const { decodePng, filterVisioPixels, jpegScansTooOften, VISIO_FILTER_PIXELS } =
 		await loadVisioPictureFilters();
-	const { mimeType, filter } = request;
+	const { mimeType } = request;
+	let { filter } = request;
 	const bytes = Uint8Array.from(request.bytes);
 	const jpeg = mimeType === 'image/jpeg';
 	const { pixelWidth, pixelHeight } = request;
@@ -39,11 +44,16 @@ export async function filterPicture(request: PictureFilterRequest): Promise<Pict
 	context.drawImage(bitmap, 0, 0, width, height);
 	bitmap.close();
 	const data = context.getImageData(0, 0, width, height);
+	const seeThrough = data.data.some((value, i) => i % 4 === 3 && value < 255);
+	// Visio hardly changes an opaque picture with a palette when it denoises it, by a rule that is not
+	// known: leaving it as it is comes much nearer than the median.
+	if (filter.denoise && !seeThrough && (mimeType === 'image/gif' || pngWithPalette(request))) {
+		if (!filter.blur && !filter.sharpen) return null;
+		filter = { ...filter, denoise: 0 };
+	}
 	// A canvas keeps no colour under a see-through pixel, but the filters mix it in.
 	const exact =
-		mimeType === 'image/png' && scale === 1 && data.data.some((v, i) => i % 4 === 3 && v < 255)
-			? decodePng(bytes)
-			: undefined;
+		mimeType === 'image/png' && scale === 1 && seeThrough ? decodePng(bytes) : undefined;
 	if (exact?.alpha)
 		for (let i = 0; i < pixels; i++) {
 			data.data.set(exact.rgb.subarray(i * 3, i * 3 + 3), i * 4);

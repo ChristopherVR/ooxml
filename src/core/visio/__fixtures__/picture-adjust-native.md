@@ -79,7 +79,8 @@ by 10, Sharpen 1 does nothing at 6 by 6 and works at 7 by 7.
   This holds for pictures with a colour of its own in each pixel. **Not settled**: in an opaque PNG or
   GIF with a palette Visio changes only a few pixels, 81 of 1200 in noise of 8 colours and 28 of 1200 in
   noise of 32, most of them along the borders and in some rows, partly to colours that are not in the
-  palette. The median here is 25 levels off there, no Denoise at all 3.3 and 1.7. The same pixels
+  palette. The median is 25 levels off there and no Denoise at all 3.3 and 1.7, so the viewer
+  leaves such a picture as it is. The same pixels
   without a palette match (0.5), and so do Blur (0.4) and Sharpen (1.2) with one.
 - **Blur**: the whole weights `round((26 - 25b) exp(-i^2 / (128 b^2)))`, `i = 0, 1, ...` while above 0,
   horizontally towards the left neighbours and then vertically towards the lower ones, starting half

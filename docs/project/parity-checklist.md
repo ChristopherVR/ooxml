@@ -2448,9 +2448,9 @@ installed Visio 16 build is used to check that saved files open without repair.
       beside its PNG. A large photo may be in an SVG file with half of its colour detail. Picture Format
       has no controls for them.
 
-- [ ] **P3** The Denoise cell changes a PNG or GIF with a palette far more than Visio 16 does (25 of 255
-      levels off in noise, against 2 to 3 without it). Visio changes 2 to 7 percent of the pixels, by a
-      rule that is not known (`src/core/visio/__fixtures__/picture-adjust-native.md`).
+- [ ] **P3** The Denoise cell leaves an opaque PNG or GIF with a palette as it is, with the notice when
+      it is the only such cell. Visio 16 changes 2 to 7 percent of its pixels, by a rule that is not
+      known: 2 to 3 of 255 levels off in noise, and 25 with the rule of other pictures (`src/core/visio/__fixtures__/picture-adjust-native.md`).
 
 - [ ] **P3** Gamma and Transparency of a Visio picture have no control in Picture Format, only their
       ShapeSheet cells.
