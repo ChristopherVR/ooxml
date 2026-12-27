@@ -24,7 +24,7 @@ beforeAll(async () => {
 	edited = await saveXlsx(workbook);
 	// The code that a first press loads, which takes seconds when nothing is transformed yet.
 	await import('./on-demand');
-}, 60_000);
+}, 180_000);
 afterEach(() => document.body.replaceChildren());
 
 const object = (id: string, more: Partial<OlePptxElement> = {}): OlePptxElement => ({

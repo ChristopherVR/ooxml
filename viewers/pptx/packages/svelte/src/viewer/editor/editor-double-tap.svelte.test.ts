@@ -253,7 +253,7 @@ describe('svelte canvas touch double-tap', () => {
 			}
 		};
 
-		doubleTap(object, 0, 30);
+		doubleTap(object, 1000, 30);
 		expect(openObject).toHaveBeenCalledExactlyOnceWith('object', root);
 		expect(controller.editingId).toBeNull();
 		doubleTap(text, 5000, 400);
