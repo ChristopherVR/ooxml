@@ -5283,6 +5283,15 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Ribbon
 
+- [x] **P1** Insert > Object in Word, Excel and PowerPoint: Create New (worksheet, presentation,
+      document, Visio drawing), Create from File and Display as icon. An object shows its first
+      range, page or slide, opens in the editor the host supplies (the Office app has all four, up
+      to three deep), and each save replaces file and picture as one undo step; without an editor
+      the page says so and offers a copy. Objects that Excel saved open too. Word and PowerPoint
+      share an object with its file. Evidence: `src/core/office-object`, `src/ui/src/office-object`,
+      `e2e/{docx,xlsx,pptx}/embedded-object.spec.ts`, `e2e/a11y/office-embedded-object.spec.ts`,
+      `xlsx/**/local-object.test.ts`; 22 saved files opened in desktop Office with the right content
+      (2026-12-27).
 - [x] **P1** Insert WordArt creates editable text with a preset from the WordArt Styles gallery.
 
 - [x] **P1** Formatting while PowerPoint text is being typed keeps the typed text in all five

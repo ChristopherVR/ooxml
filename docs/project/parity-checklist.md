@@ -592,8 +592,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       write); and with an earlier release in the room, a mixed report that an inserted row moves can
       stay without its mark (`xlsx/collab/pivot-merges.ts`).
 
-- [ ] **P1** Insert still needs stock models, interactive 3D controls, desktop OLE activation,
-      Create New and link-to-file. The model formats left are under PowerPoint's Insert line.
+- [ ] **P1** Insert still needs stock models, interactive 3D controls, desktop OLE activation and
+      link-to-file (a page does not know a file's path; it needs a host that supplies one). Embedded
+      objects do not reach the others in a shared workbook (the editor says so), and copying one
+      with Ctrl+C and Ctrl+V makes no second object. The model formats left are under PowerPoint's
+      Insert line.
 
 - [ ] **P1** Data: Get Data reads text, CSV and workbooks itself. From Web, From Database and From
       Other Sources need a host provider (`customization.dataSources.getData`, which returns a table
@@ -1509,8 +1512,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       over one in a header or footer preview. The Node verifier asks an OCSP responder about an
       ECDSA certificate only with `{ checkRevocation: true }`, and no real responder has been asked.
 
-- [ ] **P1** Insert still needs stock models, interactive 3D controls, Create New and link-to-file.
-      The model formats left are under PowerPoint's Insert line.
+- [ ] **P1** Insert still needs stock models, interactive 3D controls and link-to-file (a page does
+      not know a file's path; it needs a host that supplies one). The model formats left are under
+      PowerPoint's Insert line.
 
 - [ ] **P2** View: Window group; Review: Block Authors (Hide Ink is a button of Review > Ink that hides
       the drawings on screen for this document, not in the file or in print; Thesaurus and
@@ -2067,8 +2071,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       the list editor does not know: from reading the code, paragraph formats then stop being drawn
       until the edit ends, and in a shared deck the edit is cancelled (not tried yet).
 
-- [ ] **P1** PowerPoint Insert still lacks stock 3D assets, desktop OLE activation, Create New,
-      link-to-file, live previews of newly inserted objects.
+- [ ] **P1** PowerPoint Insert still lacks stock 3D assets, desktop OLE activation and link-to-file
+      (a page does not know a file's path; it needs a host that supplies one). EMF pictures inside
+      an object's preview are drawn as gray frames.
 
 - [ ] **P2** Word, Excel and PowerPoint, Insert > 3D Models: FBX is not read (the picker says so).
       In a 3MF, composite and multiple properties, beam lattices and slices are left out (a file
