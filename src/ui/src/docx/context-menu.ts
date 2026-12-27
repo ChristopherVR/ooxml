@@ -13,6 +13,7 @@ import { computeMenuItems, menuStateFromView, type MenuItem } from './context-me
 import { removeLink } from './link-commands';
 import { toggleFieldCodes } from './field-commands';
 import { selectPictureAt } from './picture-format-commands';
+import { selectObjectAt } from './arrange-selection';
 import { translate, type EditorLocale } from './localization';
 import type { RibbonAction } from './ribbon-action';
 import type { NoteKind } from './note-commands';
@@ -218,7 +219,7 @@ export function createContextMenu(host: ContextMenuHost): ContextMenu {
 		event.preventDefault();
 		if (performance.now() - keyOpenedAt < KEY_ECHO_MS) return;
 		const view = host.view();
-		if (view) selectPictureAt(view, event.target);
+		if (view && !selectPictureAt(view, event.target)) selectObjectAt(view, event.target);
 		const { clientX, clientY } = event;
 		// Let the browser and ProseMirror move the caret to the click before reading the selection.
 		setTimeout(() => open(clientX, clientY), 0);

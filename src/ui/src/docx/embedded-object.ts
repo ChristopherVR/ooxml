@@ -86,7 +86,7 @@ export async function insertOfficeObject(
 			return at === undefined;
 		});
 		if (!picked.created || at === undefined) return;
-		view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, at)));
+		// The caret stays after the object, so that the next insertion does not replace it.
 		await openEmbeddedObject(view, at, locale, host, stage);
 	} catch {
 		host.reportError(new Error(translate(locale, 'Could not insert the selected file.')));
@@ -139,6 +139,8 @@ export async function openEmbeddedObject(
 		const history = wordYjsPluginKey.getState(view.state);
 		history?.stopCapturing();
 		const { widthPx, heightPx } = node.attrs;
+		const { selection } = view.state;
+		const selected = selection instanceof NodeSelection && selection.from === at;
 		view.dispatch(
 			closeHistory(
 				view.state.tr.setNodeMarkup(at, undefined, {
@@ -160,7 +162,8 @@ export async function openEmbeddedObject(
 			return shown === undefined;
 		});
 		if (shown === undefined) return false;
-		view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, shown)));
+		if (selected)
+			view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, shown)));
 		({ doc } = view.state);
 		target = { node: doc.nodeAt(shown)!, pos: shown };
 		host.refresh?.();

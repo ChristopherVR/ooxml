@@ -12,10 +12,22 @@ export function isArrangeDrawing(
 /** Placeholders of VML or OLE markup, whose source has no drawing to describe. */
 const LEGACY_PLACEHOLDER = /^(?:Legacy|Horizontal line)/;
 
+const isOfficeObject = (node: ProseMirrorNode | null): boolean =>
+	String(node?.attrs.payload ?? '').includes('"kind":"officePackage"');
+
 /** Whether the selection is an embedded Office file, which Edit Object opens. */
 export const isOfficeObjectSelected = (selection: Selection | undefined): boolean =>
-	selection instanceof NodeSelection &&
-	String(selection.node.attrs.payload ?? '').includes('"kind":"officePackage"');
+	selection instanceof NodeSelection && isOfficeObject(selection.node);
+
+/** Selects the embedded Office file under a right click, before its menu shows. */
+export function selectObjectAt(view: EditorView, target: EventTarget | null): void {
+	const dom = target instanceof Element && target.closest('.dve-picture');
+	if (!dom || !view.dom.contains(dom)) return;
+	const { state } = view;
+	const pos = view.posAtDOM(dom, 0);
+	const at = [pos, pos - 1].find((each) => isOfficeObject(state.doc.nodeAt(each)));
+	if (at !== undefined) view.dispatch(state.tr.setSelection(NodeSelection.create(state.doc, at)));
+}
 
 /** The selected object, when alternative text can be written for it. */
 export function describedDrawing(selection: Selection): ProseMirrorNode | undefined {
