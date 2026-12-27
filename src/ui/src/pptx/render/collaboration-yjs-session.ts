@@ -77,29 +77,41 @@ export function createYjsFactories(Y: YjsModuleLike, doc: unknown): YjsFactories
 	};
 }
 
-/** Only a session has more than one person in a text, so nothing else loads this. */
-const loadSharedTexts = () =>
-	loadCollaborationModule(
-		'ooxml-core/pptx/editor/render/shared-text/shared-texts',
-		() => import('ooxml-core/pptx/editor/render/shared-text/shared-texts'),
-	);
+/**
+ * Keeps words whole that several people change in the texts of a document, until the result is
+ * called. Only a session has more than one person in a text, so nothing else loads this. Without it
+ * the texts are merged letter by letter, which is no reason not to open the session.
+ */
+async function loadShareTexts(): Promise<(doc: unknown) => () => void> {
+	try {
+		const { shareTexts } = await loadCollaborationModule(
+			'ooxml-core/pptx/editor/render/shared-text/shared-texts',
+			() => import('ooxml-core/pptx/editor/render/shared-text/shared-texts'),
+		);
+		return (doc) => {
+			try {
+				return shareTexts(doc, reflowSmartArtData);
+			} catch {
+				return () => {};
+			}
+		};
+	} catch {
+		return () => () => {};
+	}
+}
 
 /**
- * Keep words whole that several people change in the texts of `doc`, as soon as the code for it is
- * here and until the result is called: for a binding that attaches to a host's session by itself.
+ * The same as soon as the code for it is here: for a binding that attaches to a host's session by
+ * itself.
  */
 export function shareSessionTexts(doc: unknown): () => void {
 	let isOver = false;
 	let leaveTexts: (() => void) | undefined;
-	loadSharedTexts().then(
-		({ shareTexts }) => {
-			if (!isOver) {
-				leaveTexts = shareTexts(doc, reflowSmartArtData);
-			}
-		},
-		// Without it the texts are merged letter by letter.
-		() => {},
-	);
+	void loadShareTexts().then((shareTexts) => {
+		if (!isOver) {
+			leaveTexts = shareTexts(doc);
+		}
+	});
 	return () => {
 		isOver = true;
 		leaveTexts?.();
@@ -116,11 +128,11 @@ export async function openCollaborationYSession(
 	modules: CollabYjsModules,
 ): Promise<CollabYSession> {
 	const Y = (await loadCollaborationModule('yjs', () => modules.loadYjs())) as YjsModuleLike;
-	const { shareTexts } = await loadSharedTexts();
+	const shareTexts = await loadShareTexts();
 	const external = config.externalSession;
 	if (external) {
 		const borrowed = borrowExternalCollaborationAwareness(external.awareness);
-		const leaveTexts = shareTexts(external.doc, reflowSmartArtData);
+		const leaveTexts = shareTexts(external.doc);
 		return {
 			doc: external.doc,
 			factories: createYjsFactories(Y, external.doc),
@@ -132,7 +144,7 @@ export async function openCollaborationYSession(
 		};
 	}
 	const doc = new Y.Doc() as YDocInstance;
-	const leaveTexts = shareTexts(doc, reflowSmartArtData);
+	const leaveTexts = shareTexts(doc);
 	try {
 		const provider = modules.createProvider
 			? await modules.createProvider(transport, config, doc)
