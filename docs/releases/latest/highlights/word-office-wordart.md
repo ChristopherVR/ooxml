@@ -9,9 +9,9 @@ choose Insert > WordArt, and change its text, fill, outline, shadow or transform
 not show, such as a dashed outline or a reflection, stays as it was, and with Track Changes on a new
 text is recorded letter by letter.
 
-![Six WordArt objects from Word on a page, one selected with its yellow handle](../assets/word-office-wordart.webp)
+![Six WordArt objects on a page, one selected with its yellow handle](../assets/word-office-wordart.webp)
 
-_WordArt with styles from Word's own gallery. The yellow handle changes the curve._
+_WordArt stored the way Word stores it. The yellow handle changes the curve._
 
-Gradients run from corner to corner or in rings from the middle, as in Word, with their transparency, on the page and in the exported PDF. WordArt from Excel can be edited in Excel in the
-same way.
+Gradients run from corner to corner or in rings from the middle, as in Word, with their transparency,
+on the page and in the exported PDF. WordArt from Excel can be edited in Excel in the same way.
