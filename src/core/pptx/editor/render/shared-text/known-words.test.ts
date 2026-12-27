@@ -18,6 +18,7 @@ const unit = (
 	alive: true,
 	isNew: false,
 	isGone: false,
+	isSymbol: false,
 });
 
 describe('KnownWords', () => {
