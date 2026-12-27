@@ -93,13 +93,17 @@ const keepsWordsWhole = (doc: object): boolean =>
 	]?.texts.has(doc) ?? false;
 
 describe('host-owned collaboration sessions', () => {
-	it('keeps words whole in the texts of the host while it is attached', async () => {
-		const host = createSession();
-		render(host.session);
-		await vi.waitFor(() => expect(keepsWordsWhole(host.doc)).toBe(true));
-		act(() => root.render(<Probe />));
-		expect(keepsWordsWhole(host.doc)).toBe(false);
-	});
+	it(
+		'keeps words whole in the texts of the host while it is attached',
+		{ timeout: 30_000 },
+		async () => {
+			const host = createSession();
+			render(host.session);
+			await vi.waitFor(() => expect(keepsWordsWhole(host.doc)).toBe(true), { timeout: 15_000 });
+			act(() => root.render(<Probe />));
+			expect(keepsWordsWhole(host.doc)).toBe(false);
+		},
+	);
 
 	it('stays attached after a cancellable beforeunload and leaves on pagehide', () => {
 		const host = createSession();

@@ -1,7 +1,7 @@
 /** A session keeps the words whole that two people change in an open editor at the same moment. */
 import type { PptxSlide } from 'ooxml-core/pptx';
 import { sharedTextsOf } from 'ooxml-core/pptx/editor/render/collaboration-shared-texts';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
 import type { CollaborationConfig } from '../types';
@@ -82,4 +82,26 @@ it('leaves the document alone when the session is over', async () => {
 	expect(sharedTextsOf(session.doc)).toBeDefined();
 	session.dispose();
 	expect(sharedTextsOf(session.doc)).toBeUndefined();
+});
+
+it('opens the session of a host at once, and keeps its words whole until it is over', async () => {
+	const openHost = (doc: Y.Doc): Promise<CollabYSession> =>
+		openCollaborationYSession(
+			{
+				...config,
+				externalSession: { doc, awareness: { clientID: 1, getLocalState: () => null } },
+			} as never,
+			'websocket',
+			{ loadYjs: () => Promise.resolve(Y) } as never,
+		);
+	const doc = new Y.Doc();
+	const closed = await openHost(doc);
+	closed.dispose();
+	const session = await openHost(doc);
+	expect(session.doc).toBe(doc);
+	await vi.waitFor(() => expect(sharedTextsOf(doc)).toBeDefined(), { timeout: 15_000 });
+	session.dispose();
+	expect(sharedTextsOf(doc)).toBeUndefined();
+	expect(doc.isDestroyed).toBe(false);
+	doc.destroy();
 });

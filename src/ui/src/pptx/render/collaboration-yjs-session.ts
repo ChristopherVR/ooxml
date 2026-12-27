@@ -101,8 +101,8 @@ async function loadShareTexts(): Promise<(doc: unknown) => () => void> {
 }
 
 /**
- * The same as soon as the code for it is here: for a binding that attaches to a host's session by
- * itself.
+ * The same as soon as the code for it is here: for a host's session, which is there already and
+ * opens without waiting for that.
  */
 export function shareSessionTexts(doc: unknown): () => void {
 	let isOver = false;
@@ -127,12 +127,13 @@ export async function openCollaborationYSession(
 	transport: CollaborationTransport,
 	modules: CollabYjsModules,
 ): Promise<CollabYSession> {
-	const Y = (await loadCollaborationModule('yjs', () => modules.loadYjs())) as YjsModuleLike;
-	const shareTexts = await loadShareTexts();
 	const external = config.externalSession;
+	// Beside Yjs, not after it. It never fails.
+	const loading = external ? undefined : loadShareTexts();
+	const Y = (await loadCollaborationModule('yjs', () => modules.loadYjs())) as YjsModuleLike;
 	if (external) {
 		const borrowed = borrowExternalCollaborationAwareness(external.awareness);
-		const leaveTexts = shareTexts(external.doc);
+		const leaveTexts = shareSessionTexts(external.doc);
 		return {
 			doc: external.doc,
 			factories: createYjsFactories(Y, external.doc),
@@ -143,6 +144,7 @@ export async function openCollaborationYSession(
 			},
 		};
 	}
+	const shareTexts = await loading!;
 	const doc = new Y.Doc() as YDocInstance;
 	const leaveTexts = shareTexts(doc);
 	try {
