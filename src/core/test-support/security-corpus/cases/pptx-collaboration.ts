@@ -1,8 +1,11 @@
+import { strToU8, zipSync } from 'fflate';
 import JSZip from 'jszip';
 import * as Y from 'yjs';
 
 import { readCarried, writeCarried } from '../../../pptx/core/carried/format';
+import { digestOf } from '../../../pptx/core/carried/chart-digest';
 import { completeElement } from '../../../pptx/core/carried/complete';
+import { checkedText, hasMacros } from '../../../pptx/core/carried/source-parts';
 import { PresentationBuilder } from '../../../pptx/core/builders/sdk/PresentationBuilder';
 import { guardSharedContent } from '../../../pptx/core/core/runtime/shared-content-guard';
 import { SharedPresentationSave } from '../../../pptx/core/core/runtime/shared-presentation-save';
@@ -750,6 +753,42 @@ export const cases: readonly SecurityCase[] = [
 			parts: ['ppt/charts/chart1.xml'],
 			links: ['https://example.com/'],
 		},
+	},
+	{
+		name: 'an embedded file whose macros have another name, and a part exchanged by a peer, are refused',
+		limits: { ms: 1_000, heapMb: 64 },
+		run() {
+			const book = (type: string, encode = strToU8) =>
+				zipSync({
+					'[Content_Types].xml': encode(`<Override PartName="/xl/a" ContentType="${type}"/>`),
+				});
+			const wide = (text: string) =>
+				Uint8Array.from([...text].flatMap((c) => [c.charCodeAt(0), 0]));
+			const macros = [
+				book('application/vnd.ms-office.vbaProject'),
+				book('application/vnd.ms-excel.sheet.macroEnabled.main+xml', wide),
+				book('application/xml'),
+			].map((bytes) => hasMacros('book.xlsx', bytes));
+
+			const type = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart';
+			// Length and CRC-32 of `<chartSpace/>`.
+			const description = JSON.stringify([['chart', 'xml', '13 3870889042', []]]);
+			const text = (data: string) =>
+				`${description}\n${writeCarried(
+					{ v: 1, relations: [{ id: 'r', type, part: 'p0.xml' }], links: [] },
+					[{ part: 'p0.xml', type, data: btoa(data) }],
+				)}`;
+			const digest = digestOf(description).slice(0, 32);
+			const taken = ['<chartSpace/>', '<userShapes/>'].map(
+				(data) => checkedText(digest, text(data)) !== undefined,
+			);
+			return {
+				macros,
+				taken,
+				other: checkedText('b'.repeat(32), text('<chartSpace/>')) === undefined,
+			};
+		},
+		expected: { macros: [true, true, false], taken: [true, false], other: true },
 	},
 	{
 		name: 'a number from a peer that no file could state never decides how much is drawn',

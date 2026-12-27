@@ -82,12 +82,14 @@ export class PartGatherer {
 
 	/**
 	 * `held` names the fields of the element that have the bytes of a part already; the text gets no
-	 * longer than `maxLength`.
+	 * longer than `maxLength`. With `verbatim` a part keeps its bytes: what it names that is not taken
+	 * goes when the text is placed.
 	 */
 	constructor(
 		private readonly reader: PartReader,
 		private readonly held: ReadonlyMap<string, CarriedField>,
 		private readonly maxLength = MAX_CARRIED_LENGTH,
+		private readonly verbatim = false,
 	) {}
 
 	get parts(): ReadonlyMap<string, CarriedPart> {
@@ -195,7 +197,9 @@ export class PartGatherer {
 		this.#put(
 			branch,
 			{ part, type, ...(relations.length > 0 && { relations }) },
-			changed || read.normalized ? new TextEncoder().encode(buildXml(read.document)) : bytes,
+			!this.verbatim && (changed || read.normalized)
+				? new TextEncoder().encode(buildXml(read.document))
+				: bytes,
 		);
 	}
 

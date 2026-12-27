@@ -20,6 +20,7 @@ import {
 	packPart,
 	readRoomParts,
 	rememberFile,
+	roomText,
 	WANTED,
 } from './collaboration-parts-store';
 import {
@@ -39,6 +40,8 @@ const STAND_IN_MS = 1500;
 const LOOKS = 9;
 /** After this long without an answer a part counts as missing. */
 export const GIVE_UP_MS = 15_000;
+/** How often this page answers for one part: it is asked again after space was made for others. */
+const MAX_ANSWERS = 5;
 /** A description is small; one of this size goes in even when files have filled the room. */
 const SMALL = 16 * 1024;
 
@@ -71,6 +74,7 @@ export function startPartsSession(
 	const since = new Map<string, number>();
 	/** When this page first saw somebody ask for something. */
 	const asked = new Map<string, number>();
+	const answers = new Map<string, number>();
 	/** Parts that were too large, asked for again once the room had space. */
 	const retried = new Set<string>();
 	let told: MissingParts = new Map();
@@ -222,7 +226,8 @@ export function startPartsSession(
 			),
 		);
 		for (const digest of open) {
-			if (map().get(BUNDLE + digest) instanceof Uint8Array) continue;
+			const times = answers.get(digest) ?? 0;
+			if (times >= MAX_ANSWERS) continue;
 			const first = asked.get(digest) ?? Date.now();
 			asked.set(digest, first);
 			const wait = mine.has(digest) ? 0 : first + STAND_IN_MS * (1 + Math.random()) - Date.now();
@@ -230,19 +235,27 @@ export function startPartsSession(
 				schedule(wait);
 				continue;
 			}
-			const packed = room.deck.bundles.get(digest);
-			const text = packed ? undefined : await ownText(room.deck, digest, true);
+			const text = await ownText(room.deck, digest, true);
+			const packed = text === undefined ? room.deck.bundles.get(digest) : undefined;
 			if (disposed) return;
-			if (!packed && text === undefined) continue;
+			if (text === undefined && !(packed && roomText(digest, packed))) continue;
+			// Asked for although it is there: then it can be something else.
+			const isThere = (): boolean => {
+				const entry = map().get(BUNDLE + digest);
+				return entry instanceof Uint8Array && roomText(digest, entry) !== undefined;
+			};
+			answers.set(digest, times + 1);
+			if (isThere()) {
+				write(() => map().delete(WANTED + digest));
+				continue;
+			}
 			const bytes = packed ?? (text ? packPart(text) : undefined);
 			const isFull = (): boolean =>
 				bytes !== undefined && bytes.length > (media.space()?.left ?? Infinity);
 			if (isFull()) makeSpace();
 			write(() => {
-				const entry = map().get(BUNDLE + digest);
-				if (!(entry instanceof Uint8Array)) {
-					map().set(BUNDLE + digest, bytes && !isFull() ? bytes : (bytes?.length ?? 0));
-				}
+				map().delete(BUNDLE + digest);
+				map().set(BUNDLE + digest, bytes && !isFull() ? bytes : (bytes?.length ?? 0));
 				map().delete(WANTED + digest);
 			});
 		}

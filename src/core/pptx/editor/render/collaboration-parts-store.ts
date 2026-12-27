@@ -6,10 +6,10 @@ import { deflateSync } from 'fflate';
 
 import { inflateRawCapped } from '../../../opc/inflate-raw';
 import type { ElementCopySource } from '../../core/carried/copy-source';
-import { MAX_CARRIED_LENGTH } from '../../core/carried/format';
+import { MAX_CARRIED_LENGTH, MAX_HEADER_LENGTH } from '../../core/carried/format';
 import { isPartDigest, readManifest } from '../../core/carried/part-manifest';
 import type { OwnSource } from '../../core/carried/shared-parts';
-import { SourceParts } from '../../core/carried/source-parts';
+import { checkedText, SourceParts } from '../../core/carried/source-parts';
 import type { DeckParts, RoomParts } from './collaboration-parts';
 
 export const MANIFEST = 'm:';
@@ -24,11 +24,23 @@ export const packPart = (text: string): Uint8Array =>
 
 export function unpackPart(bytes: Uint8Array): string | undefined {
 	try {
-		const text = inflateRawCapped(bytes, MAX_CARRIED_LENGTH, () => new Error('too large'));
+		const most = MAX_CARRIED_LENGTH + MAX_HEADER_LENGTH;
+		const text = inflateRawCapped(bytes, most, () => new Error('too large'));
 		return new TextDecoder('utf-8', { fatal: true }).decode(text);
 	} catch {
 		return undefined;
 	}
+}
+
+/** Entries that are not what they were sent as. */
+const wrong = new WeakSet<Uint8Array>();
+
+/** The text of the part with `digest` in `bytes`, an entry of the room; `undefined` when it is not that. */
+export function roomText(digest: string, bytes: Uint8Array): string | undefined {
+	const packed = wrong.has(bytes) ? undefined : unpackPart(bytes);
+	const text = packed && checkedText(digest, packed);
+	if (!text) wrong.add(bytes);
+	return text || undefined;
 }
 
 /**
@@ -78,7 +90,15 @@ export function readRoomParts({ map, slides, deck }: RoomParts): void {
 	map().forEach((value, key) => {
 		const name = key.slice(2);
 		if (key.startsWith(BUNDLE)) {
-			if (value instanceof Uint8Array && value.length <= MAX_BUNDLE_BYTES && isPartDigest(name))
+			const known = deck.bundles.get(name);
+			if (known && !wrong.has(known)) return;
+			deck.bundles.delete(name);
+			if (
+				value instanceof Uint8Array &&
+				value.length <= MAX_BUNDLE_BYTES &&
+				isPartDigest(name) &&
+				!wrong.has(value)
+			)
 				deck.bundles.set(name, value);
 		} else if (key.startsWith(MANIFEST) && typeof value === 'string') {
 			if (texts.get(name) !== value) {
