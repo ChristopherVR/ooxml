@@ -6302,6 +6302,18 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `src/ui/src/visio/metafile-lines-native.test.ts`, `src/ui/src/visio/viewer-export.test.ts`, `e2e/visio/metafile-lines-native.spec.ts`,
       recorded from Visio 16 (`metafile-lines-native.md`).
 
+- [x] **P2** Metafile pictures with text, bitmaps, EMF+ or many records, and WMF pictures, are drawn in a
+      Visio drawing, on the page, in SVG and in PDF, in the frame their header declares, as in Visio 16;
+      so are the simple ones drawn as shapes, whose ink used to fill the whole shape. 0.2 to 1.2% of the
+      pixels differ from Visio's PNG. Evidence: `src/core/visio/metafile-pictures-native.test.ts`,
+      `metafile-adjustments-native.test.ts` and `metafile-drawing.test.ts`, recorded from Visio 16
+      (`metafile-pictures-native.md`), `convert-metafile.test.ts` and the security corpus
+      (`cases/visio-metafiles.ts`).
+
+- [x] **P2** A bitmap with an opacity in its fourth byte is shown with it, as in Visio 16, for every version
+      of the header. Evidence: `src/core/visio/bitmap-transparency-native.test.ts`
+      (`bitmap-transparency-native.md`).
+
 - [x] **P3** A metafile picture that clips its own contents is drawn as vectors in a Visio PDF. The
       PDF writer places a clip path by its `transform` and that of its shape, and cuts it by the clip
       paths they name in turn, for every product that writes PDFs from SVG. A clip path of several

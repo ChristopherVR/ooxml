@@ -4,18 +4,44 @@
 
 The Visio editor and viewer inject the released `emf-converter` browser package on demand in
 their shared worker entry. The UI sets a deadline for each job and terminates its worker on
-timeout or cancellation. Edit workers that convert a metafile also terminate after returning
-the result. The non-worker fallback never injects a converter.
+timeout or cancellation. An edit worker keeps the pictures it converted, by the content of the
+part, so an edit converts only what changed; one that uses host fonts ends after its result and
+keeps nothing. The non-worker fallback never injects a converter.
 
 ## Metafiles kept as pictures
 
 A metafile outside the vector subset below (text, bitmaps, EMF+, WMF, more records) is replayed by the same converter and
-kept as an SVG picture on `image`, with `sourceMimeType: 'image/x-emf'`. It is shown only as an image, where a browser runs no
-script and loads nothing. Its markup is limited to still drawing elements, `data:` pictures and local references, and is checked
-again when a scene is validated. Limits: 16 MiB and 500,000 records of input, 8 MiB of markup per metafile; 1,024
-metafiles, 64 MiB of input, 32 MiB of markup and five seconds of conversion per document. A metafile past a limit is left out.
+kept as an SVG picture on `image`, with `sourceMimeType: 'image/x-emf'`. On the page it is shown only as an image, where a
+browser runs no script and loads nothing. An exported SVG file holds it as a `data:` picture.
 
-The picture covers the frame in the EMF header, as in Visio, not the bounds of what is drawn.
+Its markup is built and checked by `metafile-markup.ts`, and checked again when a scene is validated: still drawing elements,
+names without a prefix except the declarations of SVG and XLink and `xml:space`, the entities `&amp;`, `&lt;`, `&gt;` and
+`&quot;`, raster `data:` pictures and references inside the picture. An SVG picture inside it is refused; the converter
+writes none.
+
+Limits: 16 MiB and 500,000 records of input and 8 MiB of markup per metafile; 1,024 metafiles, 64 MiB of input and 32 MiB of
+markup per document; 64 MiB of markup per page, each placement counted, which bounds the time a page takes to draw. These
+pictures do not count as decoded pixels, since their size says nothing about their cost.
+
+**Time.** A metafile may take two seconds and all pictures of a drawing four, saved previews and bitmaps included; loading the
+converter does not count. The converter looks at the clock between two records only, so `metafile-work.ts` first refuses what
+one record could keep it busy with. The limits were measured at 1,500 by 1,500 pixels:
+
+- 256 KiB of coordinates for a plain figure, 32 KiB for one with a dashed line
+- 8 KiB (about 2,000 points) for a clip path, a hatch or pattern, or a figure with a raster operation, whose time grows with the
+  square of the points
+- 64 triangles in a gradient fill. A path gradient with many points is painted at a lower resolution, down to 512 pixels a side
+- 4 MiB for a metafile inside a picture, all of it counted as one figure
+- Raster operations are worked out exactly up to 25 million pixels times figures; past that the browser mixes the colours
+
+A metafile past any limit is left out and stays in the file. The notice says why: `emf-picture-size`, `-work`, `-time`,
+`-unreadable`, `-output`, `-content`, `-converter` or `-budget`, or `emf-page-limit`.
+
+The picture covers the frame in the EMF header, as in Visio, not the bounds of what is drawn. The same holds for the vector
+path below. A WMF that carries the EMF it was made from, as Office writes them, is drawn from that EMF.
+
+Visio ignores brightness, contrast, gamma, transparency, blur, sharpen and denoise for a metafile, and so do we; Brightness and
+Contrast are disabled for one, and so is Crop, which we cannot do for a metafile yet.
 
 ## Admission and retention
 
@@ -25,7 +51,7 @@ This section describes the vector path, for metafiles simple enough to become sh
 - The bounded classic EMF parser checks record framing, payloads, object references, graphics state and work before conversion. This path converts only inputs the parser admits.
 - The admitted vector subset includes basic shapes, validated polygons, selected mapping and clipping records, and bounded pen and brush objects. Text, bitmap drawing, EMF+, WMF, nested formats and unresolved record semantics are kept as pictures.
 - At most eight unique conversion attempts and 1 MiB aggregate input per document; repeated references reuse the validated result
-- At most 256 KiB, 512 records, 4096 inspected points and 2048 by 2048 pixels per converted asset
+- At most 256 KiB, 512 records, 4096 inspected points and 2048 by 2048 pixels per converted asset; the output has to have the size of the frame
 - Output sanitizer rejects unknown tags, attributes, URLs, markup, fonts, images and non-inert styles. The retained scene contains only validated numeric geometry, paint, and bounded clips
 - Conversion output ceilings: 2048 nodes, 20,000 path operands, 10,000 commands and 256 KiB characters, including bounded expansion
 - Retained output bounds do not constitute a peak converter heap limit. Browser workers provide termination, not a hard memory quota. Narrow input admission and the fixed converter options constrain this exposure
