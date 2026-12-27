@@ -210,6 +210,23 @@ export const cases: readonly SecurityCase[] = [
 		expected: true,
 	},
 	{
+		// Each line replaced its element in the page, which numbers all of its children again.
+		name: 'many right-to-left lines are put in display order for a PDF in linear time',
+		limits: { ms: 15_000, heapMb: 768 },
+		async run() {
+			const line = [
+				{ text: '\u05d0 (', style: {} },
+				{ text: '\n', style: {}, isParagraphBreak: true },
+			];
+			const textSegments = Array.from({ length: 40_000 }, () => line).flat();
+			const text = { ...box, type: 'text', text: '', textStyle: { rtl: true }, textSegments };
+			const { report } = await exportPptxPdf(deckOf(slideOf([text])));
+			// Without a font that has the letters, the text is left out and said to be.
+			return report.omitted.map(({ kind, slides }) => ({ kind, slides }));
+		},
+		expected: [{ kind: 'drawing', slides: [1] }],
+	},
+	{
 		name: 'East Asian text on one line is laid out in linear time',
 		limits: { ms: 2_000, heapMb: 192 },
 		async run() {
