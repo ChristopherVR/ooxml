@@ -138,6 +138,39 @@ describe('vector page conversion', () => {
 		expect(result.page!.content).toMatch(/W n\n2 0 0 1 0 0 cm\n\/Sh0 sh/);
 	});
 
+	it.each(['href', 'xlink:href'])('takes the stops of the gradient that %s names', (name) => {
+		const stops =
+			'<stop offset="0" stop-color="#ff0000"/><stop offset="0.5" stop-color="#00ff00"/><stop offset="1" stop-color="#0000ff"/>';
+		const pdf = (defs: string) => {
+			const result = convertSvgPage(
+				parse(
+					`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><defs>${defs}</defs><path d="M 0 0 L 2 0 L 2 1 L 0 1 Z" fill="url(#l)" stroke="url(#l)"/></svg>`,
+				),
+				2,
+				2,
+				new Map(),
+			);
+			expect(result.fallback).toEqual([]);
+			expect(result.degraded).toEqual([]);
+			return latin1(buildVectorPdf([result.page!]));
+		};
+		const place = 'id="l" x1="0" y1="0" x2="1" y2="0"';
+		const own = pdf(`<linearGradient ${place}>${stops}</linearGradient>`);
+		expect(own).toContain('/ShadingType 2');
+		expect(
+			pdf(
+				`<linearGradient id="colors">${stops}</linearGradient><linearGradient ${place} ${name}="#colors"/>`,
+			),
+		).toBe(own);
+		// A reference to itself or to nothing has no colors and must not hang.
+		const parsed = (target: string) =>
+			parse(
+				`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><defs><linearGradient ${place} ${name}="${target}"/></defs><path d="M 0 0 L 2 0 L 2 1 Z" fill="url(#l)"/></svg>`,
+			);
+		for (const target of ['#l', '#none'])
+			expect(() => convertSvgPage(parsed(target), 2, 2, new Map())).not.toThrow();
+	});
+
 	it('combines path opacity and transparent gradient stops without masking the outline', () => {
 		const svg = parse(
 			`<svg xmlns="http://www.w3.org/2000/svg"><defs>

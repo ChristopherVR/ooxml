@@ -3,7 +3,7 @@ import type { CompatibilityNote } from 'ooxml-core/visio/ui';
 import { estimatePageSvgBytes, writePageSvg, MAX_SVG_EXPORT_BYTES } from './export-svg';
 import { assertViewableDocument, visioPatternShapes } from 'ooxml-core/visio/ui';
 import { copySnapshotScene, visioOutputDocument } from 'ooxml-core/visio/ui';
-import { visioGradientInstances, visioRenderedGradientStopCount } from 'ooxml-core/visio/ui';
+import { visioGradientInstances, VisioGradientStopCounter } from 'ooxml-core/visio/ui';
 import { FOREIGN_VECTOR_SCENE_LIMITS, inspectForeignVectorResource } from 'ooxml-core/visio/ui';
 
 /** Application guardrails, not printer capabilities or Microsoft Visio limits. */
@@ -285,6 +285,7 @@ function validationCost(model: VisioDocument): {
 		work = model.pages.length,
 		vectorWork = 0;
 	const images = new Set<Uint8Array>();
+	const stopCounter = new VisioGradientStopCounter();
 	const strings = (...values: (string | undefined)[]): void => {
 		for (const value of values) work += 1 + (value?.length ?? 0);
 	};
@@ -317,9 +318,7 @@ function validationCost(model: VisioDocument): {
 					work += 3 * gradients;
 					strings(stop.color);
 				}
-				if (gradient)
-					work +=
-						gradients * 10 * (visioRenderedGradientStopCount(gradient) - gradient.stops.length);
+				if (gradient) work += 10 * stopCounter.addSampled(gradient);
 			}
 			for (const run of shape.text.runs) {
 				work += 8;

@@ -1,22 +1,33 @@
 import type { VisioShape, VisioStyle } from '../model';
 import { visioHidesMembers } from '../visibility';
-import { visioRenderedGradientStopCount } from '../native-gradient-stops';
+import {
+	visioRenderedGradientStopCount,
+	type VisioGradientStopCounter,
+} from '../native-gradient-stops';
 import { inspectForeignVectorResource } from './foreign-vector-budget';
 import { visioGradientInstances } from './gradient-details';
 
-/** The most bytes the outlines of a shape take, with the gradients and hatch they are painted with. */
+/**
+ * The most bytes the outlines of a shape take, with the gradients and hatch they are painted with.
+ * `stopCounter` counts the colors sampled for a gradient once for all outlines that share them.
+ */
 export function visioOutlineSvgBytes(
 	style: VisioStyle,
 	outlines: readonly { path: string }[],
+	stopCounter?: VisioGradientStopCounter,
 ): number {
 	let bytes = 0;
 	for (const { path } of outlines)
 		bytes += 4096 + path.length * 6 + style.lineColor.length * 24 + style.fill.length * 6;
 	for (const gradient of [style.fillGradient, style.lineGradient]) {
 		if (!gradient) continue;
-		let stops = (visioRenderedGradientStopCount(gradient) - gradient.stops.length) * (256 + 7 * 6);
+		const instances = visioGradientInstances(gradient);
+		const sampled = stopCounter
+			? stopCounter.addSampled(gradient)
+			: instances * (visioRenderedGradientStopCount(gradient) - gradient.stops.length);
+		let stops = 0;
 		for (const stop of gradient.stops) stops += 256 + stop.color.length * 6;
-		bytes += visioGradientInstances(gradient) * (1024 + stops);
+		bytes += instances * (1024 + stops) + sampled * (256 + 7 * 6);
 	}
 	if (style.fillPattern) bytes += 1536 + 4 * Math.ceil(style.fillPattern.bytes.byteLength / 3);
 	return bytes;
@@ -31,13 +42,14 @@ export function visioShapeSvgBytes(
 	shape: VisioShape,
 	images: Map<Uint8Array, Set<string>>,
 	fontLength: (family: string) => number,
+	stopCounter?: VisioGradientStopCounter,
 ): number {
 	// A group its layers hide still places the members that show.
 	if (shape.hidden) return visioHidesMembers(shape) ? 0 : 1024 + shape.name.length * 6;
 	const { style, text } = shape;
 	let bytes = 1024 + ((text.hidden ? '' : text.plainText) || shape.name).length * 6;
 	if (shape.kind === 'group' && shape.groupDisplayMode === 0) return bytes;
-	bytes += visioOutlineSvgBytes(style, shape.geometry);
+	bytes += visioOutlineSvgBytes(style, shape.geometry, stopCounter);
 	if (shape.oleObject && !shape.image && !shape.foreignVector) bytes += 1536;
 	bytes += (shape.pictureClip?.length ?? 0) * 6;
 	if (shape.image) {

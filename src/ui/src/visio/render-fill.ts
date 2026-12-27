@@ -3,10 +3,12 @@ import type {
 	VisioMatrix,
 	VisioLinearGradient,
 	VisioRadialGradient,
+	VisioGradientPaint,
 } from 'ooxml-core/visio';
 import {
 	visioFillPatternTransform,
 	visioRenderedGradientStops,
+	visioSampledStopsKey,
 	visioStrokeGradient,
 } from 'ooxml-core/visio/ui';
 import { safeColor, svgElement, matrix, uniqueId } from './render-svg';
@@ -45,7 +47,7 @@ export function fillPaint(
 	if (!style.fillGradient) return safeColor(style.fill, '#fff');
 	const paint = style.fillGradient;
 	if (paint.type === 'regions') {
-		const stops = visioRenderedGradientStops(paint);
+		const { stops, interpolation } = paint;
 		const pattern = svgElement('pattern');
 		pattern.id = uniqueId('visio-fill');
 		pattern.setAttribute('patternUnits', 'objectBoundingBox');
@@ -75,6 +77,7 @@ export function fillPaint(
 						start: shapeCoordinates ? region.start : [0, 0],
 						end: shapeCoordinates ? region.end : [1, 0],
 						stops,
+						...(interpolation && { interpolation }),
 					},
 					defs,
 					resources,
@@ -109,7 +112,7 @@ export function linePaint(
 	);
 }
 
-/** All gradient kinds share the existing stop, color and alpha serialization. */
+/** All gradient kinds share the existing stop, color and alpha serialization. Equal ones are written once. */
 function gradientPaint(
 	paint: VisioLinearGradient | VisioRadialGradient,
 	defs: SVGDefsElement,
@@ -117,33 +120,21 @@ function gradientPaint(
 	normalized = false,
 	rotation?: number,
 ): string {
-	const stops = visioRenderedGradientStops(paint);
-	let dedupKey: string | undefined;
-	if (paint.type === 'radial') {
-		if (paint.coordinateSpace !== 'local') {
-			let stopKey = '';
-			for (let i = 0; i < stops.length; i++) {
-				const s = stops[i]!;
-				stopKey += `|${s.offset},${safeColor(s.color)},${s.opacity}`;
-			}
-			dedupKey = `r|${paint.center[0]}|${paint.center[1]}|${paint.radius}${stopKey}`;
-		}
-	} else {
+	const sampled = paint.interpolation === 'sigma-gamma22';
+	if (paint.type === 'linear') {
 		normalized ||= paint.boundingBoxAngle !== undefined;
 		rotation ??= paint.boundingBoxAngle;
-		if (normalized) {
-			let stopKey = '';
-			for (let i = 0; i < stops.length; i++) {
-				const s = stops[i]!;
-				stopKey += `|${s.offset},${safeColor(s.color)},${s.opacity}`;
-			}
-			dedupKey = `l|${paint.start[0]}|${paint.start[1]}|${paint.end[0]}|${paint.end[1]}|${rotation ?? ''}${stopKey}`;
-		}
 	}
-	if (dedupKey) {
-		const cached = resources.cachedGradient(dedupKey);
-		if (cached) return cached;
-	}
+	const place =
+		paint.type === 'radial'
+			? ['r', paint.coordinateSpace, ...paint.center, paint.radius]
+			: ['l', normalized, ...paint.start, ...paint.end, rotation];
+	const colors = sampled
+		? [visioSampledStopsKey(paint)]
+		: paint.stops.map((stop) => `${stop.offset},${safeColor(stop.color)},${stop.opacity}`);
+	const dedupKey = [...place, sampled, ...colors].join('|');
+	const cached = resources.cachedGradient(dedupKey);
+	if (cached) return cached;
 	const gradient = svgElement(paint.type === 'radial' ? 'radialGradient' : 'linearGradient');
 	gradient.id = uniqueId('visio-fill');
 	if (paint.type === 'radial') {
@@ -163,15 +154,42 @@ function gradientPaint(
 		if (rotation !== undefined)
 			gradient.setAttribute('gradientTransform', `rotate(${rotation} 0.5 0.5)`);
 	}
-	for (const color of stops) {
+	if (sampled) {
+		const list = sampledStops(paint, defs, resources);
+		if (resources.portable)
+			gradient.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', list);
+		else gradient.setAttribute('href', list);
+	} else appendStops(gradient, paint);
+	defs.append(gradient);
+	const paintUrl = `url(#${gradient.id})`;
+	resources.rememberGradient(dedupKey, paintUrl);
+	return paintUrl;
+}
+
+/** The sampled colors of `paint`, written once for all gradients that blend the same two colors. */
+function sampledStops(
+	paint: VisioGradientPaint,
+	defs: SVGDefsElement,
+	resources: RenderResources,
+): string {
+	const key = `stops|${visioSampledStopsKey(paint)}`;
+	const cached = resources.cachedGradient(key);
+	if (cached) return cached;
+	const list = svgElement('linearGradient');
+	list.id = uniqueId('visio-stops');
+	appendStops(list, paint);
+	defs.append(list);
+	const reference = `#${list.id}`;
+	resources.rememberGradient(key, reference);
+	return reference;
+}
+
+function appendStops(gradient: SVGElement, paint: VisioGradientPaint): void {
+	for (const color of visioRenderedGradientStops(paint)) {
 		const stop = svgElement('stop');
 		stop.setAttribute('offset', String(color.offset));
 		stop.setAttribute('stop-color', safeColor(color.color));
 		stop.setAttribute('stop-opacity', String(color.opacity));
 		gradient.append(stop);
 	}
-	defs.append(gradient);
-	const paintUrl = `url(#${gradient.id})`;
-	if (dedupKey) resources.rememberGradient(dedupKey, paintUrl);
-	return paintUrl;
 }

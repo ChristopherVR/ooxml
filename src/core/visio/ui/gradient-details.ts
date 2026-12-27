@@ -1,7 +1,7 @@
 import type { VisioFillGradient } from '../model';
 import {
 	canUseVisioSigmaInterpolation,
-	visioRenderedGradientStopCount,
+	type VisioGradientStopCounter,
 } from '../native-gradient-stops';
 
 /** Number of independently rendered gradients sharing the normalized stops. */
@@ -14,6 +14,7 @@ export function assertVisioFillGradient(
 	gradient: VisioFillGradient,
 	finite: (value: number, label: string, minimum: number, maximum: number) => void,
 	label: (value: string, limit: number) => void,
+	counter: VisioGradientStopCounter,
 ): number {
 	if (
 		!['linear', 'radial', 'regions'].includes(gradient.type) ||
@@ -92,5 +93,5 @@ export function assertVisioFillGradient(
 		if (stop.offset < offset) throw new Error('Gradient stops must be ordered.');
 		offset = stop.offset;
 	}
-	return visioRenderedGradientStopCount(gradient) * visioGradientInstances(gradient);
+	return counter.add(gradient, visioGradientInstances(gradient));
 }

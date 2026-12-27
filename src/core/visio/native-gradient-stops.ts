@@ -28,6 +28,32 @@ export function visioRenderedGradientStops(paint: VisioGradientPaint): VisioGrad
 	return sigmaGradientStops(paint.stops)!;
 }
 
+/**
+ * Counts the stops a drawing's gradients are written with. The renderer writes a sampled list once
+ * and lets every gradient with the same two colors refer to it; saved stops stay in each gradient.
+ */
+export class VisioGradientStopCounter {
+	#sampled = new Set<string>();
+	/** Stops to add for `instances` gradients painting with `paint`. A reference counts as one. */
+	add(paint: VisioGradientPaint, instances: number): number {
+		if (paint.interpolation !== 'sigma-gamma22') return paint.stops.length * instances;
+		return this.addSampled(paint) + instances;
+	}
+	/** Stops of the sampled list `paint` needs; 0 when it has none or an earlier paint wrote it. */
+	addSampled(paint: VisioGradientPaint): number {
+		if (paint.interpolation !== 'sigma-gamma22') return 0;
+		const key = visioSampledStopsKey(paint);
+		if (this.#sampled.has(key)) return 0;
+		this.#sampled.add(key);
+		return visioRenderedGradientStopCount(paint);
+	}
+}
+
+/** The same for all paints that sample the same two colors. */
+export function visioSampledStopsKey(paint: VisioGradientPaint): string {
+	return paint.stops.map((stop) => stop.color.toLowerCase()).join('|');
+}
+
 /** Native raster stroke paint projects through physical bounds including line width. */
 export function visioStrokeGradient(
 	source: VisioFillGradient | undefined,
