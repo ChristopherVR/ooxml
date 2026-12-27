@@ -19,10 +19,6 @@ export interface OfficeCloudLinkLabels {
 	missing: string;
 	invalid: string;
 	failed: string;
-	/** The storage is not connected. */
-	disconnected: string;
-	disconnectedText: string;
-	device: string;
 }
 
 export const DEFAULT_CLOUD_LINK_LABELS: OfficeCloudLinkLabels = {
@@ -41,8 +37,4 @@ export const DEFAULT_CLOUD_LINK_LABELS: OfficeCloudLinkLabels = {
 	missing: 'Paste a link to the file first.',
 	invalid: 'This is not a link. Copy the whole address, starting with https://.',
 	failed: '{provider} could not open this file. Check sign-in, the link and your access.',
-	disconnected: '{provider} is not connected',
-	disconnectedText:
-		'Your host or administrator turns on Microsoft sign-in. You can still open files from this device.',
-	device: 'Open from this device',
 };

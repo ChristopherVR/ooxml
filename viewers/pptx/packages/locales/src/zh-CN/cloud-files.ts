@@ -25,6 +25,8 @@ export const translations = {
 	'pptx.cloudFiles.cancel': '取消',
 	'pptx.cloudFiles.folder': '文件夹',
 	'pptx.cloudFiles.failed': '出了点问题。',
+	'pptx.cloudFiles.retry': '重试',
+	'pptx.cloudFiles.unavailable': '无法显示你的文件。请检查网络连接。',
 	'pptx.cloudFiles.connectedHeading': '已连接的服务',
 	'pptx.cloudFiles.connectedDescription': '链接你的存储，以便在所有应用中打开和保存文件。',
 	'pptx.cloudFiles.connectedNotConnected': '未连接',

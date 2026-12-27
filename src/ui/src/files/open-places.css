@@ -45,6 +45,36 @@
 .panel {
 	min-width: 0;
 }
+.failed {
+	display: grid;
+	gap: var(--office-space-3);
+	justify-items: center;
+	padding: var(--office-space-6) var(--office-space-3);
+	font-size: var(--office-font-size-md);
+	text-align: center;
+}
+.failed p {
+	min-height: 1lh;
+	margin: 0;
+	color: var(--office-danger);
+}
+.failed button {
+	min-height: var(--office-control-height-lg);
+	padding: 0 var(--office-space-4);
+	border: var(--office-border-width) solid var(--office-control-border);
+	border-radius: var(--office-radius);
+	background: none;
+	color: var(--office-foreground);
+	font: inherit;
+	cursor: pointer;
+}
+.failed button:hover {
+	background: var(--office-selected);
+}
+.failed button:focus-visible {
+	outline: var(--office-focus-width) solid var(--office-ring);
+	outline-offset: var(--office-focus-offset);
+}
 slot[hidden] {
 	display: none;
 }

@@ -25,6 +25,8 @@ export const translations = {
 	'pptx.cloudFiles.cancel': '취소',
 	'pptx.cloudFiles.folder': '폴더',
 	'pptx.cloudFiles.failed': '문제가 발생했습니다.',
+	'pptx.cloudFiles.retry': '다시 시도',
+	'pptx.cloudFiles.unavailable': '파일을 표시할 수 없습니다. 연결을 확인하세요.',
 	'pptx.cloudFiles.connectedHeading': '연결된 서비스',
 	'pptx.cloudFiles.connectedDescription': '저장소를 연결하여 모든 앱에서 파일을 열고 저장하세요.',
 	'pptx.cloudFiles.connectedNotConnected': '연결되지 않음',

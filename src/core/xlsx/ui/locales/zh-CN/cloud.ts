@@ -3,14 +3,9 @@
 export const cloud: Record<string, string> = {
 	'This device': '此设备',
 	Places: '位置',
-	Recent: '最近',
-	Location: '位置',
-	Files: '文件',
 	Name: '名称',
-	Modified: '修改时间',
 	Size: '大小',
 	Loading: '正在加载',
-	Folder: '文件夹',
 	'This workbook is read-only because the file cannot be edited.':
 		'此工作簿为只读，因为该文件无法编辑。',
 	Account: '帐户',

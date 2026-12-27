@@ -5,8 +5,7 @@ form {
 	display: grid;
 	gap: var(--office-space-1-5);
 }
-label,
-h3 {
+label {
 	margin: 0;
 	font-size: inherit;
 	font-weight: var(--office-font-weight-bold);
@@ -35,10 +34,6 @@ input[aria-invalid='true'] {
 }
 p {
 	margin: 0;
-}
-h3 + p {
-	margin-top: var(--office-space-1);
-	color: var(--office-muted-foreground);
 }
 .problem:empty,
 .status:empty {

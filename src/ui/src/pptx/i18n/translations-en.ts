@@ -4271,6 +4271,8 @@ export const translationsEn: Record<string, string> = {
 	'pptx.cloudFiles.cancel': 'Cancel',
 	'pptx.cloudFiles.folder': 'Folder',
 	'pptx.cloudFiles.failed': 'Something went wrong.',
+	'pptx.cloudFiles.retry': 'Try again',
+	'pptx.cloudFiles.unavailable': 'Your files could not be shown. Check your connection.',
 	'pptx.cloudFiles.connectedHeading': 'Connected services',
 	'pptx.cloudFiles.connectedDescription':
 		'Link your storage to open and save files from every app.',

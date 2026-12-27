@@ -26,6 +26,9 @@ export const translations = {
 	'pptx.cloudFiles.cancel': 'Abbrechen',
 	'pptx.cloudFiles.folder': 'Ordner',
 	'pptx.cloudFiles.failed': 'Es ist ein Fehler aufgetreten.',
+	'pptx.cloudFiles.retry': 'Erneut versuchen',
+	'pptx.cloudFiles.unavailable':
+		'Ihre Dateien konnten nicht angezeigt werden. Überprüfen Sie Ihre Verbindung.',
 	'pptx.cloudFiles.connectedHeading': 'Verbundene Dienste',
 	'pptx.cloudFiles.connectedDescription':
 		'Verknüpfen Sie Ihren Speicher, um Dateien in allen Apps zu öffnen und zu speichern.',

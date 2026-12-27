@@ -3,14 +3,9 @@
 export const cloud: Record<string, string> = {
 	'This device': 'このデバイス',
 	Places: '場所',
-	Recent: '最近使用したアイテム',
-	Location: '場所',
-	Files: 'ファイル',
 	Name: '名前',
-	Modified: '更新日時',
 	Size: 'サイズ',
 	Loading: '読み込み中',
-	Folder: 'フォルダー',
 	'This workbook is read-only because the file cannot be edited.':
 		'ファイルを編集できないため、このブックは読み取り専用です。',
 	Account: 'アカウント',

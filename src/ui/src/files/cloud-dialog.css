@@ -3,6 +3,8 @@
 :host {
 	--office-dialog-width: min(520px, calc(100vw - 32px));
 	--office-dialog-max-width: var(--office-dialog-width);
+	/* A margin on the smallest phone too. */
+	--office-dialog-min-width: 0;
 	--office-dialog-max-height: calc(100dvh - 32px);
 	/* Above the popovers of an editor the dialog is opened from. */
 	z-index: 1201;
@@ -92,7 +94,8 @@ footer {
 ::slotted(button.primary:hover) {
 	background: var(--office-accent-hover);
 }
-::slotted(button:disabled) {
+/* `aria-disabled` keeps the focus on a button that waits. */
+::slotted(button[aria-disabled='true']) {
 	opacity: 0.55;
 	cursor: default;
 }

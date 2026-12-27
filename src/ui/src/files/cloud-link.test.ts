@@ -63,23 +63,29 @@ describe('office-ui-cloud-link', () => {
 
 	it('shows progress, then keeps the link and the reason when it fails', async () => {
 		let fail!: (reason: Error) => void;
+		const opened = vi.fn();
 		const { find, submit, closed } = show({
 			link: LINK,
 			opener: (_link, { onProgress }) => {
+				opened();
 				onProgress(1, 4);
 				return new Promise((_resolve, reject) => (fail = reject));
 			},
 		});
 		submit();
 		expect(find('[role=status]').textContent).toContain('Opening from OneDrive (25%)');
-		expect(find<HTMLButtonElement>('#onedrive-open-submit').disabled).toBe(true);
+		// Not `disabled`: that would drop the focus out of the dialog.
+		expect(find('#onedrive-open-submit').getAttribute('aria-disabled')).toBe('true');
+		expect(find<HTMLButtonElement>('#onedrive-open-submit').disabled).toBe(false);
+		submit();
+		expect(opened).toHaveBeenCalledOnce();
 		fail(new Error(''));
 		await settled();
 		expect(find('[role=alert]').textContent).toBe(
 			'OneDrive could not open this file. Check sign-in, the link and your access.',
 		);
 		expect(find<HTMLInputElement>('#onedrive-link').value).toBe(LINK);
-		expect(find<HTMLButtonElement>('#onedrive-open-submit').disabled).toBe(false);
+		expect(find('#onedrive-open-submit').getAttribute('aria-disabled')).toBe('false');
 		expect(closed).not.toHaveBeenCalled();
 	});
 
@@ -107,16 +113,5 @@ describe('office-ui-cloud-link', () => {
 		element.close();
 		expect(signal.aborted).toBe(true);
 		expect(closed).toHaveBeenCalledOnce();
-	});
-
-	it('offers this device when the storage is not connected', () => {
-		const { element, find, closed } = show({ disconnected: true });
-		const device = vi.fn();
-		element.addEventListener('office-cloud-link-device', device);
-		expect(find('#onedrive-link')).toBeNull();
-		expect(find('h3').textContent).toBe('OneDrive is not connected');
-		find('button').click();
-		expect(closed).toHaveBeenCalledOnce();
-		expect(device).toHaveBeenCalledOnce();
 	});
 });

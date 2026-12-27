@@ -61,6 +61,7 @@ export class OfficeUiCloudFiles extends OfficeElement implements CloudFilesViewM
 		next: { state: true },
 		loading: { state: true },
 		error: { state: true },
+		listError: { state: true },
 		query: { state: true },
 		opening: { state: true },
 		progress: { state: true },
@@ -78,6 +79,7 @@ export class OfficeUiCloudFiles extends OfficeElement implements CloudFilesViewM
 	declare next: string | undefined;
 	declare loading: boolean;
 	declare error: string;
+	declare listError: string;
 	declare query: string;
 	declare opening: string | undefined;
 	declare progress: { loaded: number; total?: number } | undefined;
@@ -103,6 +105,7 @@ export class OfficeUiCloudFiles extends OfficeElement implements CloudFilesViewM
 		this.next = undefined;
 		this.loading = false;
 		this.error = '';
+		this.listError = '';
 		this.query = '';
 		this.opening = undefined;
 		this.progress = undefined;
@@ -165,6 +168,7 @@ export class OfficeUiCloudFiles extends OfficeElement implements CloudFilesViewM
 		this.entries = [];
 		this.next = undefined;
 		this.error = '';
+		this.listError = '';
 		this.query = '';
 		this.opening = undefined;
 		this.loading = false;
@@ -188,6 +192,7 @@ export class OfficeUiCloudFiles extends OfficeElement implements CloudFilesViewM
 		this.listAbort = controller;
 		this.loading = true;
 		this.error = '';
+		this.listError = '';
 		if (!append) {
 			this.entries = [];
 			this.next = undefined;
@@ -203,7 +208,7 @@ export class OfficeUiCloudFiles extends OfficeElement implements CloudFilesViewM
 			this.entries = append ? [...this.entries, ...listing.entries] : listing.entries;
 			this.next = listing.next;
 		} catch (error) {
-			if (!controller.signal.aborted) this.error = messageOf(error, this.text.failed);
+			if (!controller.signal.aborted) this.listError = messageOf(error, this.text.failed);
 		} finally {
 			if (this.listAbort === controller) this.loading = false;
 		}
@@ -278,6 +283,12 @@ export class OfficeUiCloudFiles extends OfficeElement implements CloudFilesViewM
 
 	loadMore(): void {
 		void this.load(true);
+	}
+
+	/** Load what failed again. The button goes away with its message, so focus moves to the list. */
+	async retry(): Promise<void> {
+		this.renderRoot.querySelector<HTMLElement>('.list')?.focus();
+		await this.load(this.entries.length > 0);
 	}
 
 	choose(id: string): void {

@@ -314,12 +314,38 @@ describe('office-ui-cloud-files', () => {
 		expect(names(element)).toHaveLength(3);
 	});
 
-	it('shows a listing that failed in the place of the list', async () => {
-		const provider = fakeProvider({ list: () => Promise.reject(new Error('Try again.')) });
+	it('shows a listing that failed in the place of the list, and tries it again', async () => {
+		const list = vi
+			.fn(async () => ({ entries: [{ id: 'a', name: 'A.docx', type: 'file', kind: 'docx' }] }))
+			.mockRejectedValueOnce(new Error('No connection'));
+		const provider = fakeProvider({ list: list as unknown as CloudFileProvider['list'] });
 		provider.signedIn = true;
 		const element = await mount(provider);
 		const root = element.shadowRoot!;
-		expect(root.querySelector('[role=alert]')!.textContent).toBe('Try again.');
-		expect(root.querySelector('.list')!.matches(':empty')).toBe(true);
+		expect(root.querySelector('.list [role=alert]')!.textContent).toBe('No connection');
+		button(element, '[data-action=retry]').click();
+		expect(root.activeElement).toBe(root.querySelector('.list'));
+		await settle();
+		expect(names(element)).toEqual(['A.docx']);
+		expect(root.querySelector('.list [role=alert]')).toBeNull();
+	});
+
+	it('keeps the files it has when the next page fails, and tries that page again', async () => {
+		const entry = (name: string) => ({ id: name, name, type: 'file', kind: 'docx' });
+		const list = vi
+			.fn()
+			.mockResolvedValueOnce({ entries: [entry('A.docx')], next: '2' })
+			.mockRejectedValueOnce(new Error('No connection'))
+			.mockResolvedValueOnce({ entries: [entry('B.docx')] });
+		const provider = fakeProvider({ list: list as unknown as CloudFileProvider['list'] });
+		provider.signedIn = true;
+		const element = await mount(provider);
+		button(element, '.more').click();
+		await settle();
+		expect(names(element)).toEqual(['A.docx']);
+		button(element, '[data-action=retry]').click();
+		await settle();
+		expect(names(element)).toEqual(['A.docx', 'B.docx']);
+		expect(list.mock.calls[2]![1].page).toBe('2');
 	});
 });

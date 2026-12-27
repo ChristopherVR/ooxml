@@ -1,13 +1,17 @@
 import { normalizeOfficeLocale, type OfficeLocale } from 'ooxml-core/i18n';
 import type { OfficeCloudFilesLabels } from './cloud-files-labels';
 
+/** The words that load on demand; `load-failure-words.ts` has the others. */
+type CloudFilesWords = Omit<OfficeCloudFilesLabels, 'retry' | 'unavailable'>;
+
 /**
  * The words of `<office-ui-cloud-files>` in every language of the products but English, its default.
- * `<office-ui-open-places>` loads them with the first cloud place; a product passes only the words
- * it wants different.
+ * `<office-ui-open-places>` loads them with the first cloud place. Word, Excel and Visio pass only
+ * the words they want different; PowerPoint passes all of them from its own dictionary, which hosts
+ * can override key by key.
  */
 export const CLOUD_FILES_TRANSLATIONS: Readonly<
-	Record<Exclude<OfficeLocale, 'en'>, OfficeCloudFilesLabels>
+	Record<Exclude<OfficeLocale, 'en'>, CloudFilesWords>
 > = {
 	de: {
 		signInHeading: 'Bei {provider} anmelden',
@@ -180,9 +184,7 @@ export const CLOUD_FILES_TRANSLATIONS: Readonly<
 };
 
 /** The words of a language tag (`de-DE` reads `de`), or nothing for English and unknown ones. */
-export function cloudFilesTranslation(
-	locale: string | undefined,
-): OfficeCloudFilesLabels | undefined {
+export function cloudFilesTranslation(locale: string | undefined): CloudFilesWords | undefined {
 	const language = normalizeOfficeLocale(locale);
 	return language === 'en' ? undefined : CLOUD_FILES_TRANSLATIONS[language];
 }

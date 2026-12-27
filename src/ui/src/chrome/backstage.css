@@ -4,7 +4,7 @@
 	z-index: 30;
 	display: none;
 	min-width: 0;
-	background: var(--office-background);
+	background: var(--office-backstage-background);
 	color: var(--office-foreground);
 	font-family: var(--office-font);
 }

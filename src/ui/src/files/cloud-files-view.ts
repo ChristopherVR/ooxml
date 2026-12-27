@@ -31,7 +31,10 @@ export interface CloudFilesViewModel {
 	readonly entries: readonly CloudEntry[];
 	readonly next: string | undefined;
 	readonly loading: boolean;
+	/** Why opening a file, or signing in, failed. */
 	readonly error: string;
+	/** Why the list, or its next page, could not be loaded. */
+	readonly listError: string;
 	readonly query: string;
 	readonly opening: string | undefined;
 	readonly progress: { loaded: number; total?: number } | undefined;
@@ -41,6 +44,7 @@ export interface CloudFilesViewModel {
 	show(view: CloudFilesView): void;
 	enter(crumbIndex: number): void;
 	loadMore(): void;
+	retry(): void;
 	choose(providerId: string): void;
 	signIn(): void;
 	signOut(): void;
@@ -85,8 +89,12 @@ function list(vm: CloudFilesViewModel) {
 	if (vm.loading && vm.entries.length === 0)
 		return html`<div class="head" role="status">${text.loading}</div
 			>${[1, 2, 3, 4].map(() => html`<div class="skeleton"></div>`)}`;
+	const failed = vm.listError
+		? html`<p role="alert">${vm.listError}</p
+				><button type="button" data-action="retry" @click=${vm.retry}>${text.retry}</button>`
+		: undefined;
 	if (vm.entries.length === 0) {
-		if (vm.error) return nothing;
+		if (failed) return html`<div class="empty">${glyph('warning')}${failed}</div>`;
 		const searched = vm.view === 'search';
 		return html`<div class="empty"
 			>${glyph(searched ? 'search' : 'folder')}<p
@@ -103,11 +111,13 @@ function list(vm: CloudFilesViewModel) {
 			>${vm.entries.map((entry, index) => row(vm, entry, index))}</ul
 		>
 		${
-			vm.next
-				? html`<button class="more" type="button" ?disabled=${vm.loading} @click=${vm.loadMore}
-						>${text.loadMore}</button
-					>`
-				: nothing
+			failed
+				? html`<div class="more problem">${failed}</div>`
+				: vm.next
+					? html`<button class="more" type="button" ?disabled=${vm.loading} @click=${vm.loadMore}
+							>${text.loadMore}</button
+						>`
+					: nothing
 		}
 	`;
 }
@@ -236,6 +246,7 @@ export function renderBrowser(
 ) {
 	return html`${toolbar(vm, provider, account)}${vm.view === 'files' ? crumbs(vm) : nothing}<div
 			class="list"
+			tabindex="-1"
 			aria-busy=${vm.loading ? 'true' : 'false'}
 			>${list(vm)}</div
 		><div class="foot"

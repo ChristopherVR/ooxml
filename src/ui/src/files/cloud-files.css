@@ -136,9 +136,9 @@ nav button[aria-current='page'] {
 	min-height: 0;
 	overflow: auto;
 }
-/* Nothing to list but an error: it takes the place of the list. */
-.list:empty {
-	display: none;
+/* Focused only from code, after Try again. */
+.list:focus {
+	outline: none;
 }
 .head,
 .row,
@@ -234,7 +234,7 @@ ul {
 .foot {
 	position: sticky;
 	bottom: 0;
-	background: var(--office-background);
+	background: var(--office-backstage-background);
 }
 .foot > :not(:empty) {
 	margin-top: var(--office-space-3);
@@ -291,6 +291,17 @@ ul {
 }
 .more {
 	margin-top: var(--office-space-2);
+}
+.problem {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--office-space-3);
+	padding: 0 var(--office-space-3);
+}
+.problem p,
+.empty p[role='alert'] {
+	color: var(--office-danger);
 }
 @media (max-width: 640px) {
 	.head > :not(:first-child),

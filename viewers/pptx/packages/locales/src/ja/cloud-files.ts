@@ -26,6 +26,8 @@ export const translations = {
 	'pptx.cloudFiles.cancel': 'キャンセル',
 	'pptx.cloudFiles.folder': 'フォルダー',
 	'pptx.cloudFiles.failed': '問題が発生しました。',
+	'pptx.cloudFiles.retry': '再試行',
+	'pptx.cloudFiles.unavailable': 'ファイルを表示できませんでした。接続を確認してください。',
 	'pptx.cloudFiles.connectedHeading': '接続済みサービス',
 	'pptx.cloudFiles.connectedDescription':
 		'ストレージをリンクすると、すべてのアプリからファイルを開いたり保存したりできます。',

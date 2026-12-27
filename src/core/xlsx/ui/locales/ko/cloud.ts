@@ -3,14 +3,9 @@
 export const cloud: Record<string, string> = {
 	'This device': '이 장치',
 	Places: '위치',
-	Recent: '최근 항목',
-	Location: '위치',
-	Files: '파일',
 	Name: '이름',
-	Modified: '수정한 날짜',
 	Size: '크기',
 	Loading: '로드하는 중',
-	Folder: '폴더',
 	'This workbook is read-only because the file cannot be edited.':
 		'파일을 편집할 수 없으므로 이 통합 문서는 읽기 전용입니다.',
 	Account: '계정',

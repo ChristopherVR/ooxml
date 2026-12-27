@@ -221,6 +221,8 @@ export const OFFICE_TOKENS = {
 	'--office-options-check-size': '16px',
 	'--office-info-size': '15px',
 	'--office-selection-bar-width': '3px',
+	// The page beside the rail, which can differ from the background that fields take.
+	'--office-backstage-background': 'var(--office-background, #ffffff)',
 	'--office-backstage-nav-width': '200px',
 	'--office-backstage-nav-background': 'var(--office-accent, #2563eb)',
 	'--office-backstage-nav-foreground': 'var(--office-accent-foreground, #ffffff)',

@@ -4,6 +4,7 @@ import { OfficeElement, controlStyles } from '../base';
 import { definer } from '../registry';
 import { lazyModule } from '../lazy-module';
 import type { OfficeCloudFilesLabels } from './cloud-files-labels';
+import { loadFailureWords } from './load-failure-words';
 import css from './open-places.css?raw';
 
 /** The labels of the place switcher; the browser's own labels pass through `labels` too. */
@@ -55,6 +56,7 @@ export class OfficeUiOpenPlaces extends OfficeElement {
 		locale: { type: String },
 		selected: { type: String },
 		translations: { state: true },
+		browser: { state: true },
 	};
 	declare providers: readonly CloudFileProvider[];
 	declare accept: readonly CloudFileKind[] | undefined;
@@ -62,6 +64,8 @@ export class OfficeUiOpenPlaces extends OfficeElement {
 	declare locale: string | undefined;
 	declare selected: string;
 	declare private translations: Translations | undefined;
+	/** How loading the browser's code goes; `retrying` keeps the message's place. */
+	declare private browser: 'loaded' | 'failed' | 'retrying';
 
 	constructor() {
 		super();
@@ -71,16 +75,43 @@ export class OfficeUiOpenPlaces extends OfficeElement {
 		this.locale = undefined;
 		this.selected = DEVICE_PLACE;
 		this.translations = undefined;
+		this.browser = 'loaded';
 	}
 
 	/** The browser's words: the product's own, else those of the language. */
-	private get browserLabels(): Partial<OfficeCloudFilesLabels> {
-		return { ...this.translations?.cloudFilesTranslation(this.locale), ...this.labels };
+	private get browserLabels() {
+		return {
+			...loadFailureWords(this.locale),
+			...this.translations?.cloudFilesTranslation(this.locale),
+			...this.labels,
+		};
 	}
 
-	protected override willUpdate(): void {
+	private loadBrowser(): Promise<void> {
+		return withCloudFiles(
+			({ defineCloudFiles }) => {
+				defineCloudFiles();
+				this.browser = 'loaded';
+			},
+			() => {
+				this.browser = 'failed';
+			},
+		);
+	}
+
+	/** Try again. The button goes away when that works, so focus moves to the place's tab. */
+	private async retry(): Promise<void> {
+		if (this.browser === 'retrying') return;
+		this.browser = 'retrying';
+		await this.loadBrowser();
+		await this.updateComplete;
+		if (!this.renderRoot.querySelector('.failed')) this.focusPlace(this.place);
+	}
+
+	protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
 		if (this.place === DEVICE_PLACE) return;
-		void withCloudFiles(({ defineCloudFiles }) => defineCloudFiles());
+		// Going to a place tries again too; any other update leaves a failure as it is.
+		if (this.browser === 'loaded' || changed.has('selected')) void this.loadBrowser();
 		if (!this.translations && this.locale && !this.locale.startsWith('en'))
 			void withTranslations((translations) => {
 				this.translations = translations;
@@ -105,10 +136,11 @@ export class OfficeUiOpenPlaces extends OfficeElement {
 			this.selected = id;
 			this.fire('office-open-place-change', { place: id });
 		}
-		if (focus)
-			void this.updateComplete.then(() =>
-				this.renderRoot.querySelector<HTMLElement>(`[data-place="${CSS.escape(id)}"]`)?.focus(),
-			);
+		if (focus) void this.updateComplete.then(() => this.focusPlace(id));
+	}
+
+	private focusPlace(id: string): void {
+		this.renderRoot.querySelector<HTMLElement>(`[data-place="${CSS.escape(id)}"]`)?.focus();
 	}
 
 	private onKeydown(event: KeyboardEvent): void {
@@ -125,6 +157,26 @@ export class OfficeUiOpenPlaces extends OfficeElement {
 		if (next < 0) return;
 		event.preventDefault();
 		this.choose(places[next]!.id, true);
+	}
+
+	private failure() {
+		const { retry, unavailable } = this.browserLabels;
+		const retrying = this.browser === 'retrying';
+		return html`<div class="failed"
+			><p role="alert">${retrying ? nothing : unavailable}</p
+			><button type="button" aria-disabled=${retrying ? 'true' : 'false'} @click=${this.retry}
+				>${retry}</button
+			></div
+		>`;
+	}
+
+	private files(provider: CloudFileProvider) {
+		return html`<office-ui-cloud-files
+			.providers=${[provider]}
+			.accept=${this.accept ?? ['docx', 'xlsx', 'pptx', 'vsdx']}
+			.labels=${this.browserLabels}
+			.locale=${this.locale}
+		></office-ui-cloud-files>`;
 	}
 
 	protected override render() {
@@ -152,14 +204,7 @@ export class OfficeUiOpenPlaces extends OfficeElement {
 				)}</div
 			><div id="panel" class="panel" role="tabpanel" aria-labelledby=${`place-${current}`}
 				>${
-					provider
-						? html`<office-ui-cloud-files
-								.providers=${[provider]}
-								.accept=${this.accept ?? ['docx', 'xlsx', 'pptx', 'vsdx']}
-								.labels=${this.browserLabels}
-								.locale=${this.locale}
-							></office-ui-cloud-files>`
-						: nothing
+					provider ? (this.browser === 'loaded' ? this.files(provider) : this.failure()) : nothing
 				}<slot ?hidden=${provider !== undefined}></slot
 			></div>`;
 	}

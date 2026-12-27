@@ -3,14 +3,9 @@
 export const cloud: Record<string, string> = {
 	'This device': 'Este dispositivo',
 	Places: 'Ubicaciones',
-	Recent: 'Recientes',
-	Location: 'Ubicación',
-	Files: 'Archivos',
 	Name: 'Nombre',
-	Modified: 'Modificado',
 	Size: 'Tamaño',
 	Loading: 'Cargando',
-	Folder: 'Carpeta',
 	'This workbook is read-only because the file cannot be edited.':
 		'Este libro es de solo lectura porque el archivo no se puede editar.',
 	Account: 'Cuenta',

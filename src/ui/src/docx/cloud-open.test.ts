@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_CLOUD_FILES_LABELS } from '../files/cloud-files-labels';
 import { cloudFilesTranslation } from '../files/cloud-files-translations';
+import { loadFailureWords } from '../files/load-failure-words';
 import { createDocument, saveDocx } from 'ooxml-core/docx';
 import type {
 	CloudEntry,
@@ -172,10 +173,10 @@ describe('<docx-editor> cloud file places', () => {
 
 describe('cloud file labels', () => {
 	it('are shared by the products and cover every language of the editor', () => {
-		const names = Object.keys(DEFAULT_CLOUD_FILES_LABELS);
+		const names = new Set(Object.keys(DEFAULT_CLOUD_FILES_LABELS));
 		for (const locale of Object.keys(strings).filter((name) => name !== 'en')) {
-			const labels = cloudFilesTranslation(locale)!;
-			expect(Object.keys(labels), locale).toEqual(names);
+			const labels = { ...cloudFilesTranslation(locale), ...loadFailureWords(locale) };
+			expect(new Set(Object.keys(labels)), locale).toEqual(names);
 			for (const value of Object.values(labels)) expect(value.trim()).not.toBe('');
 		}
 	});

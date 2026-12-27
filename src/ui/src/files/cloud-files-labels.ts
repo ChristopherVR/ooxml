@@ -1,4 +1,5 @@
 import type { CloudEntry, CloudFileKind } from 'ooxml-core/embedding';
+import { LOAD_FAILURE_WORDS } from './load-failure-words';
 
 /** Every user-visible string of `<office-ui-cloud-files>`; set `labels` (partial) to localise. */
 export interface OfficeCloudFilesLabels {
@@ -34,6 +35,10 @@ export interface OfficeCloudFilesLabels {
 	cancel: string;
 	folder: string;
 	failed: string;
+	/** Beside a list, or the browser itself, that could not be loaded. */
+	retry: string;
+	/** The browser's own code could not be loaded. */
+	unavailable: string;
 }
 
 export const DEFAULT_CLOUD_FILES_LABELS: OfficeCloudFilesLabels = {
@@ -63,6 +68,7 @@ export const DEFAULT_CLOUD_FILES_LABELS: OfficeCloudFilesLabels = {
 	cancel: 'Cancel',
 	folder: 'Folder',
 	failed: 'Something went wrong.',
+	...LOAD_FAILURE_WORDS.en,
 };
 
 export function fillLabel(template: string, values: Record<string, string>): string {

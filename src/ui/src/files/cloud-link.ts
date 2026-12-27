@@ -29,10 +29,9 @@ const isWebLink = (text: string) => URL.canParse(text) && /^https:\/\/\S+$/iu.te
  * `<office-ui-cloud-link>`: the "Open from OneDrive" dialog of a host that opens files by link. It
  * is open while connected. Properties: `provider` (the storage's name), `link` (filled in),
  * `reference` (the storage takes any reference, not only web links), `live` (edits save by
- * themselves), `disconnected` (the storage is not set up: explains that instead), `labels`
- * (partial) and `opener`, which downloads the file. The dialog stays open with the error when that
- * fails and closes when it succeeds; closing it earlier aborts the download. Events:
- * `office-cloud-link-closed`, and `office-cloud-link-device` for "Open from this device".
+ * themselves), `labels` (partial) and `opener`, which downloads the file. The dialog stays open with
+ * the error when that fails and closes when it succeeds; closing it earlier aborts the opener's
+ * `signal`. Event: `office-cloud-link-closed`.
  */
 export class OfficeUiCloudLink extends OfficeElement {
 	static override styles = controlStyles(css);
@@ -41,7 +40,6 @@ export class OfficeUiCloudLink extends OfficeElement {
 		link: { type: String },
 		reference: { type: Boolean },
 		live: { type: Boolean },
-		disconnected: { type: Boolean },
 		labels: { attribute: false },
 		opener: { attribute: false },
 		problem: { state: true },
@@ -52,7 +50,6 @@ export class OfficeUiCloudLink extends OfficeElement {
 	declare link: string;
 	declare reference: boolean;
 	declare live: boolean;
-	declare disconnected: boolean;
 	declare labels: Partial<OfficeCloudLinkLabels>;
 	declare opener: OfficeCloudLinkOpener | undefined;
 	declare private problem: string;
@@ -66,7 +63,6 @@ export class OfficeUiCloudLink extends OfficeElement {
 		this.link = '';
 		this.reference = false;
 		this.live = false;
-		this.disconnected = false;
 		this.labels = {};
 		this.opener = undefined;
 		this.problem = '';
@@ -187,23 +183,8 @@ export class OfficeUiCloudLink extends OfficeElement {
 				slot="footer"
 				class="primary"
 				form="onedrive-open-form"
-				?disabled=${opening}
+				aria-disabled=${opening ? 'true' : 'false'}
 				>${this.text('open')}</button
-			>`;
-	}
-
-	private notice() {
-		return html`<h3>${this.text('disconnected')}</h3>
-			<p>${this.text('disconnectedText')}</p>
-			<button
-				slot="footer"
-				class="primary"
-				type="button"
-				@click=${() => {
-					this.close();
-					this.fire('office-cloud-link-device', undefined);
-				}}
-				>${this.text('device')}</button
 			>`;
 	}
 
@@ -213,7 +194,7 @@ export class OfficeUiCloudLink extends OfficeElement {
 			heading=${this.text('heading')}
 			close-label=${this.text('close')}
 			@office-dialog-closed=${this.onClosed}
-			>${this.disconnected ? this.notice() : this.form()}</office-ui-cloud-dialog
+			>${this.form()}</office-ui-cloud-dialog
 		>`;
 	}
 }
