@@ -180,7 +180,9 @@ export function layoutSvgParagraphs(options: Options): SvgPhysicalTextLine[] {
 			const lead = fromEdge(first ? start : margin);
 			const from = rtl ? left + trailing : lead;
 			const end = rtl ? lead : right - trailing;
-			const anchor = align === 'center' ? 'middle' : align === 'right' ? 'end' : 'start';
+			// Justified lines are not stretched; right-to-left ones start at the right all the same.
+			const toEnd = align === 'right' || (rtl && align !== undefined && align !== 'left');
+			const anchor = align === 'center' ? 'middle' : toEnd ? 'end' : 'start';
 			const emptySize = terminator?.style.fontSize ?? carrier?.style.fontSize;
 			const x = anchor === 'middle' ? (from + end) / 2 : anchor === 'end' ? end : from;
 			if (first && bullet && anchor !== (rtl ? 'end' : 'start')) {

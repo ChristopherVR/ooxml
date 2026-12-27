@@ -77,6 +77,38 @@ it('aligns a right-to-left paragraph as the slide does, and breaks it in reading
 	expect(left[1]!.x).toBeLessThan(90);
 });
 
+it('starts justified right-to-left lines at the right', async () => {
+	const [line] = await linesOf(
+		(await exportPptxPdf(await deck([box(ALEF, { rtl: true, align: 'justify' })]), { fonts }))
+			.bytes,
+	);
+	expect(line!.x).toBeGreaterThan(250);
+});
+
+it('writes the number of a right-to-left paragraph before its point', async () => {
+	const { svgs } = await exportDeckSvg(
+		await deck([
+			box(
+				'',
+				{ rtl: true, align: 'right' },
+				{
+					textSegments: [
+						{
+							text: '1. ',
+							style: { fontSize: 20, fontFamily: 'Test' },
+							bulletInfo: { autoNumType: 'arabicPeriod', paragraphIndex: 0 },
+						},
+						{ text: `${ALEF} a`, style: { fontSize: 20, fontFamily: 'Test' } },
+					],
+					paragraphIndents: [{ marginLeft: 30, indent: -30 }],
+				},
+			),
+		]),
+	);
+	// The point follows the number, which in this direction is to the left of it.
+	expect(svgs[0]).toMatch(/<text[^>]*direction="rtl"[^>]*><tspan[^>]*>1\.<\/tspan><\/text>/u);
+});
+
 it('leaves out text no font has and says so', async () => {
 	const { report } = await exportPptxPdf(await deck([box(ALEF)]));
 	expect(report.omitted).toEqual([

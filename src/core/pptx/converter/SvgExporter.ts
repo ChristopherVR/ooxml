@@ -1138,10 +1138,10 @@ function renderText(
 						? ''
 						: vertical || (bullet.run as SvgTextSegment).drawing
 							? drawLine(
-									{ ...line, runs: [bullet.run], x: bullet.x + shift, anchor: side, rtl: false },
+									{ ...line, runs: [bullet.run], x: bullet.x + shift, anchor: side },
 									baseline,
 								)
-							: drawRuns([bullet.run], bullet.x + shift, side, baseline, false);
+							: drawRuns([bullet.run], bullet.x + shift, side, baseline, line.rtl);
 					const markup =
 						marker + (line.runs.length ? drawLine({ ...line, x: line.x + shift }, baseline) : '');
 					host?.budget.spend(markup);
