@@ -11,6 +11,7 @@ export { applyShapeName, applyShapeProtection, applyShapeSpecial } from './edit-
 export { assertDeletedUnreferenced } from './edit-delete-references';
 export { replaceInstanceMaster } from './edit-instance-replace';
 export { editInRuns } from './edit-delete-runs';
+export { editVsdxPageTheme } from './edit-page-theme';
 export { applySwimlaneEdit, swimlaneDeleteTargets } from './edit-swimlane-ops';
 export { drawCustomPatterns } from './custom-patterns';
 export { readVisioShapeSheet } from './shape-sheet';

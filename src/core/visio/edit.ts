@@ -75,7 +75,6 @@ import { isVisioObjectEdit } from './edit-chart-object-commands';
 import { isVisioGroupEdit } from './edit-group-commands';
 import { groupVisioShapes, ungroupVisioShape } from './edit-group';
 import { autoSizePageIds, growAutoSizePages } from './edit-page-auto-size';
-import { editVsdxPageTheme } from './edit-page-theme';
 import { isVisioValidationEdit } from './edit-validation-commands';
 import { isVisioCommentEdit, type VisioCommentEdit } from './edit-comment-commands';
 import { editVsdxComments } from './edit-comments';
@@ -645,7 +644,16 @@ async function runTransaction(
 	if (theme) {
 		if (allCommands.length !== 1)
 			fail('EDIT_MIXED_THEME_TRANSACTION', 'A page theme edit requires its own transaction.');
-		return editVsdxPageTheme(pkg, parts, pages, theme, limits, maxOutput, deadline, check);
+		return (await loadOnDemand()).editVsdxPageTheme(
+			pkg,
+			parts,
+			pages,
+			theme,
+			limits,
+			maxOutput,
+			deadline,
+			check,
+		);
 	}
 	if (allCommands.some(isVisioDataEdit)) {
 		if (!allCommands.every(isVisioDataEdit))
