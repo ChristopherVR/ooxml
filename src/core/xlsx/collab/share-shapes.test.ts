@@ -100,6 +100,24 @@ describe('sharing shapes', () => {
 		expect(shapeAt(a, 1).text?.text).toBe('late');
 	});
 
+	it('saves the place of a turned shape that two people resized at once', async () => {
+		const [a, b] = await pair();
+		a.edit.rotateDrawing(0, 0, 90);
+		sync(a, b);
+		const box = (rows: number, cols: number): DrawingAnchor => ({
+			from: { row: 20, col: 2, rowOffset: 0, colOffset: 0 },
+			to: { row: 20 + rows, col: 2 + cols, rowOffset: 0, colOffset: 0 },
+		});
+		a.edit.setDrawingAnchor(0, 0, box(2, 6));
+		b.edit.setDrawingAnchor(0, 0, box(14, 1));
+		sync(a, b);
+		expect(drawingsOf(a)[0]?.anchor).toEqual(drawingsOf(b)[0]?.anchor);
+		for (const p of [a, b])
+			expect(drawingsOf(await loadXlsx(await saveXlsx(p.edit.workbook)))[0]?.anchor).toEqual(
+				drawingsOf(p)[0]?.anchor,
+			);
+	});
+
 	it('carries WordArt and saves what the others drew', async () => {
 		const [a, b] = await pair();
 		a.edit.addWordArt(0, at(8, 1), { text: 'Word', style: STYLE });

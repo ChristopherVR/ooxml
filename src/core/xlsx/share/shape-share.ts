@@ -11,7 +11,7 @@ import type {
 	Worksheet,
 } from '../model';
 import type { ShapeNode } from '../model-shapes';
-import { reanchorTurned, swapsAnchorSides } from '../layout/turned-box';
+import { reanchorTurned, repairTurnedAnchors, swapsAnchorSides } from '../layout/turned-box';
 import { drawingContent } from '../read/drawing';
 import { readShapeNode } from '../read/shape';
 import { att, boolAttr } from '../read/xml-util';
@@ -148,18 +148,29 @@ function encodeShape(drawing: ShapeDrawing, codecs: ShapeCodecs): Content | unde
 	return content;
 }
 
-/** The shapes whose place is of before someone else turned them, or the other way round. */
+/** The angle that the place of a received shape is for, where its sides are or should be swapped. */
 const turns = new WeakMap<DrawingObject, number>();
 
-/** Turns the places on `sheet` that a move and a turn at the same moment left behind. */
+/**
+ * Turns the places on `sheet` that a move and a turn at the same moment left behind. The size in
+ * the markup of a turned shape has to fit its place, or a reader takes the place for one that is
+ * not swapped yet.
+ */
 export function settleTurns(sheet: Worksheet): boolean {
 	let changed = false;
 	for (const drawing of sheet.drawings) {
 		const from = turns.get(drawing);
 		if (from === undefined || !isShapeDrawing(drawing)) continue;
 		turns.delete(drawing);
-		drawing.anchor = reanchorTurned(sheet, drawing.anchor, from, drawing.shape.rotation);
-		changed = true;
+		const { anchor, shape } = drawing;
+		drawing.anchor = reanchorTurned(sheet, anchor, from, shape.rotation);
+		changed ||= drawing.anchor !== anchor;
+		const asRead = { ...drawing };
+		repairTurnedAnchors(sheet, [asRead]);
+		if (asRead.anchor === drawing.anchor) continue;
+		const { width, height } = shape.frame;
+		shape.frame = { ...shape.frame, width: height, height: width };
+		if (drawing.sourceXml) drawing.shapeEdit = { ...drawing.shapeEdit, extent: true };
 	}
 	return changed;
 }
@@ -289,7 +300,7 @@ export function shapeSpec(codecs: ShapeCodecs): PartSpec<ShapeDrawing> {
 				shape,
 			};
 			noteContent(drawing, content);
-			if (swapsAnchorSides(shape.rotation) !== !!turned) turns.set(drawing, turned ? 90 : 0);
+			if (turned || swapsAnchorSides(shape.rotation)) turns.set(drawing, turned ? 90 : 0);
 			return drawing;
 		},
 		natural: (raw) => {
