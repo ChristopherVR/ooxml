@@ -4,6 +4,8 @@ import { documentMimeType } from '../../../../embedding/storage';
 import { relativePartTarget } from '../../../../opc/clone-part-graph';
 import { RELATIONSHIP_TYPES } from '../../../../opc/relationship-types';
 import { officeMainTypeForExtension } from '../../../../opc/vba-content-types';
+import { noteClipPart } from '../../utils/new-picture-parts';
+import { isSharedSlide } from '../../utils/shared-model';
 import type { SaveSlideContext } from './PptxHandlerRuntimeSaveElementEmbedding';
 import { isOleRelationshipType } from './save-shape-xml-ole';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveOleContent';
@@ -83,6 +85,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 		const extension = safeExtension(el, parsed.extension);
 		const partPath = this.nextOleEmbeddingPath(extension);
+		// The room carries the file itself: a part that an edit or an undo leaves unused can go.
+		if (isSharedSlide(ctx.slide)) noteClipPart(this.zip, partPath);
 
 		const office = extension === 'xlsb' || !!officeMainTypeForExtension(extension);
 		const supplied = el.oleEmbeddedMimeType ?? dataUrlMimeType(el.oleEmbeddedData);

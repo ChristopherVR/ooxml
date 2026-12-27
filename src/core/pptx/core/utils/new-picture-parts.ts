@@ -41,8 +41,8 @@ export function newPicturePart(
 }
 
 /**
- * The parts that saves made for the sounds and videos of a shared session, with their posters. The
- * session carries such a clip itself and never names its part, so a part of these that nothing
+ * The parts that saves made for the sounds, videos and embedded files of a shared session, with the
+ * posters of clips. The session carries such an item itself and never names its part, so a part of these that nothing
  * shows can go. A picture of the deck is named by its part and stays (`save-picture-media`).
  */
 const clipPartsOf = new WeakMap<JSZip, Set<string>>();
