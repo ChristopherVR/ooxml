@@ -25,6 +25,7 @@ import type {
 	StoryMargins,
 } from './input';
 import type { LayoutColumnBox, LayoutFootnoteBox, LayoutLine, LayoutPageBox } from './result';
+import { withoutOwnPastPageBreak } from './page-break-anchors';
 import { floatExclusion, lineBoxesFor, type Exclusion } from './wrap';
 import { pageFrames, paragraphStartWraps, placeInFrames } from './floats';
 import { holdOnPage } from './turned-frame';
@@ -152,14 +153,7 @@ export class SectionFlow {
 			reflowCache.set(key, result);
 			return result;
 		};
-		this.blocks = section.blocks.map((block, index) =>
-			block.kind === 'paragraph' &&
-			block.floats?.length &&
-			(!section.endsDocument || index < section.blocks.length - 1) &&
-			block.runs.some((run) => run.breakAfter === 'page')
-				? { ...block, allowWrappingPictureContinuation: true }
-				: block,
-		);
+		this.blocks = section.blocks;
 		this.measurer = measurer;
 		this.note = note;
 		const separatorCache = new Map<string, NonNullable<LayoutPageBox['footnoteSeparator']>>();
@@ -552,6 +546,8 @@ export class SectionFlow {
 						suppressHyphenOnLines,
 					)
 				: this.paragraphLayout(index);
+		if (exclusions && block.floats?.length)
+			exclusions = withoutOwnPastPageBreak(block, plain.lines[0]?.sourceStart ?? 0, exclusions);
 		const topPx = page.marginTopPx + this.cursor.y + spacingBeforePx;
 		const ownWraps = start
 			? undefined

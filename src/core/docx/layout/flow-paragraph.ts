@@ -5,7 +5,7 @@ import { anchorFloatsPassBottomMargin } from './float-bottom-margin';
 import type { ParagraphLayoutResult } from './paragraph-layout';
 import type { LayoutParagraph, LayoutSection } from './input';
 import type { LayoutColumnBox, LayoutFootnoteBox, LayoutLine, LayoutParagraphBox } from './result';
-import { inFlow, offsetParagraphFrame } from './result';
+import { offsetParagraphFrame } from './result';
 import { tokenPosition, type TokenPosition } from './text-breaks';
 import { expectDefined } from '../expect-defined';
 import { PAGE_BOTTOM_TOLERANCE_PX } from './units';
@@ -57,14 +57,6 @@ export interface ParagraphPlacement {
 	footnotes?: (lines: readonly LayoutLine[], includeUnanchored: boolean) => LayoutFootnoteBox[];
 }
 
-function precedingInFlowBlockIndex(blocks: LayoutColumnBox['blocks'], before: number): number {
-	for (let index = before - 1; index >= 0; index--) {
-		const block = blocks[index];
-		if (block && inFlow(block)) return index;
-	}
-	return -1;
-}
-
 /**
  * Places one paragraph's lines into `cursor`, splitting across page/column
  * boundaries as needed. Honors `pageBreakBefore`, the keep-together height
@@ -79,22 +71,17 @@ export function placeParagraph(
 ): void {
 	const { paragraph, requiredTogetherPx, reflow } = placement;
 	const spacingAfterPx = placement.spacingAfterPx ?? placement.layout.spacingAfterPx;
-	const absorbsFinalPageBreak =
-		placement.endsDocument || paragraph.terminalSectionPageBreak === 'absorb';
+	const absorbsFinalPageBreak = placement.endsDocument || paragraph.finalPageBreak === 'absorb';
 	// Compatibility modes before 15 keep the space before of a `pageBreakBefore` paragraph.
 	const dropsSpaceBefore = () =>
 		cursor.atContinuationTop && !(paragraph.pageBreakBefore && placement.keepSpaceBeforePageBreak);
 	let spacingBeforePx = dropsSpaceBefore() ? 0 : placement.spacingBeforePx;
-	// Retain the empty paragraph line after a terminal column break in the measured modes,
-	// and after a page break carrying the mark across a legacy section boundary.
+	// Retain the empty paragraph line after a terminal column break in the measured modes.
 	const trailingBreakLine = (result: ParagraphLayoutResult): ParagraphLayoutResult => {
 		const end = result.lines.length - 1;
 		const last = result.lines[end];
-		const followsColumnBreak =
-			placement.trimLeadingColumnBreak && result.columnBreakAfterLine.has(end);
-		const followsPageBreak =
-			paragraph.terminalSectionPageBreak === 'splitMark' && result.pageBreakAfterLine.has(end);
-		if (!last || (!followsColumnBreak && !followsPageBreak)) return result;
+		if (!last || !placement.trimLeadingColumnBreak || !result.columnBreakAfterLine.has(end))
+			return result;
 		return {
 			...result,
 			contentHeightPx: result.contentHeightPx + last.heightPx,
@@ -114,16 +101,10 @@ export function placeParagraph(
 	let column: LayoutColumnBox = cursor.column;
 	let pageIndex = cursor.page.index;
 	if (paragraph.pageBreakBefore && cursor.hasPageContent) cursor.newPage();
-	const lastPageBreak = paragraph.allowWrappingPictureContinuation
-		? [...layout.pageBreakAfterLine].at(-1)
-		: undefined;
-	const continuation = lastPageBreak === undefined ? [] : layout.lines.slice(lastPageBreak + 1);
-	// A drawing-only continuation is already opening its own page.
-	const continuationStart = continuation.every(({ fragments }) =>
-		fragments.every(({ text, object }) => !text && !object),
-	)
-		? continuation[0]?.sourceStart
-		: undefined;
+	// What is anchored past the paragraph's first page break belongs to a later page.
+	const [firstPageBreak] = layout.pageBreakAfterLine;
+	const laterPageStart =
+		firstPageBreak === undefined ? undefined : layout.lines[firstPageBreak + 1]?.sourceStart;
 	const floats = paragraph.floats;
 	const crowdedAnchor =
 		placement.keepWrappingFloatsAboveBottomMargin &&
@@ -136,9 +117,9 @@ export function placeParagraph(
 		(cursor.hasPageContent &&
 			floats?.some(
 				(float) =>
-					(continuationStart === undefined ||
+					(laterPageStart === undefined ||
 						float.sourceOffset === undefined ||
-						float.sourceOffset < continuationStart) &&
+						float.sourceOffset < laterPageStart) &&
 					floatExceedsBottomLimit(
 						cursor.page,
 						cursor.column,
@@ -168,9 +149,9 @@ export function placeParagraph(
 				layout.lines,
 				floats.filter(
 					(float) =>
-						continuationStart === undefined ||
+						laterPageStart === undefined ||
 						float.sourceOffset === undefined ||
-						float.sourceOffset < continuationStart,
+						float.sourceOffset < laterPageStart,
 				),
 				layout.preWrapLines,
 			))
@@ -386,7 +367,6 @@ export function placeParagraph(
 					layout.pageBreakAfterLine.has(i) &&
 					line.sourceStart === line.sourceEnd &&
 					line.fragments.every((fragment) => !fragment.text && !fragment.object) &&
-					!paragraph.floats?.length &&
 					!paragraph.footnotes?.length
 				) {
 					collapsedPageBreak = line;
@@ -460,30 +440,6 @@ export function placeParagraph(
 		}
 		if (placedCount === 0) {
 			if (!cursor.atColumnTop || cursor.hasPrecedingBand || movesPastWrapGap) {
-				// A stand-alone break owns a line. Keep the existing boundary if an empty paragraph
-				// separates it from a table: that paragraph already occupies the separator line.
-				if (
-					layout.lines.length === 1 &&
-					layout.pageBreakAfterLine.has(0) &&
-					!paragraph.floats?.length &&
-					!paragraph.footnotes?.length &&
-					layout.lines[0]?.fragments.every((fragment) => !fragment.text && !fragment.object)
-				) {
-					if (absorbsFinalPageBreak) return;
-					const blocks = cursor.column.blocks;
-					const previousIndex = precedingInFlowBlockIndex(blocks, blocks.length);
-					const previous = blocks[previousIndex];
-					if (
-						previous?.kind === 'paragraph' &&
-						!previous.frame &&
-						previous.lines.length === 1 &&
-						previous.lines[0]?.fragments.every((fragment) => !fragment.text && !fragment.object) &&
-						blocks[precedingInFlowBlockIndex(blocks, previousIndex)]?.kind === 'table'
-					) {
-						cursor.newPage();
-						return;
-					}
-				}
 				if (forced === 'page' || (cursor.atColumnTop && cursor.hasPrecedingBand)) {
 					cursor.newPage();
 					if (firstSegment && dropsSpaceBefore()) spacingBeforePx = 0;

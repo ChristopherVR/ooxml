@@ -354,29 +354,38 @@ describe('pictures in pagination', () => {
 		expect(at(result.pages, 1).floats?.[0]).toMatchObject({ blockId: 'late', yPx: 200 });
 	});
 
-	it('opens a page for page-relative text boxes after a break even without trailing text', () => {
-		const paragraph: LayoutParagraph = {
-			kind: 'paragraph',
-			id: 'anchors',
-			runs: [
-				{ text: '', sourceLength: 1 },
-				{ text: '', breakAfter: 'page', sourceLength: 1 },
-				{ text: '', sourceLength: 1 },
-				{ text: '', sourceLength: 1 },
-			],
-			floats: [0, 2, 3].map((sourceOffset, index) => ({
-				...picture,
-				index,
-				sourceOffset,
-				relativeFromV: 'page',
-				textBox: { blocks: [] },
-			})),
-		};
-		const data = input([paragraph]);
-		at(data.sections, 0).endsDocument = true;
-		const { pages } = layoutDocument(data, measurer);
-		expect(pages.map((page) => page.floats?.map((float) => float.index))).toEqual([[0], [1, 2]]);
-	});
+	// Word 16 leaves what is anchored after a last page break on the break's page, unless the file
+	// splits the break from its paragraph mark (compatibility modes before 15).
+	it.each([
+		{ finalPageBreak: undefined, expected: [[0, 1, 2]] },
+		{ finalPageBreak: 'splitMark' as const, expected: [[0], [1, 2]] },
+	])(
+		'places text boxes after a last page break ($finalPageBreak)',
+		({ finalPageBreak, expected }) => {
+			const paragraph: LayoutParagraph = {
+				kind: 'paragraph',
+				id: 'anchors',
+				...(finalPageBreak ? { finalPageBreak } : {}),
+				runs: [
+					{ text: '', sourceLength: 1 },
+					{ text: '', breakAfter: 'page', sourceLength: 1 },
+					{ text: '', sourceLength: 1 },
+					{ text: '', sourceLength: 1 },
+				],
+				floats: [0, 2, 3].map((sourceOffset, index) => ({
+					...picture,
+					index,
+					sourceOffset,
+					relativeFromV: 'page',
+					textBox: { blocks: [] },
+				})),
+			};
+			const data = input([paragraph]);
+			at(data.sections, 0).endsDocument = true;
+			const { pages } = layoutDocument(data, measurer);
+			expect(pages.map((page) => page.floats?.map((float) => float.index))).toEqual(expected);
+		},
+	);
 
 	it('does not create a trailing page for a picture without text after the break', () => {
 		const data = input([
@@ -396,12 +405,13 @@ describe('pictures in pagination', () => {
 		expect(pages[0]?.floats).toHaveLength(1);
 	});
 
-	it('places a paragraph-relative picture on the page after its break and wraps the next paragraph', () => {
+	it('takes a picture past a split page break to the new page and wraps the next paragraph', () => {
 		const data = input([
 			{ kind: 'paragraph', id: 'before', runs: [{ text: Array(35).fill('Before').join('\n') }] },
 			{
 				kind: 'paragraph',
 				id: 'anchor',
+				finalPageBreak: 'splitMark',
 				runs: [
 					{ text: '', breakAfter: 'page', sourceLength: 1 },
 					{ text: '', sourceLength: 1 },

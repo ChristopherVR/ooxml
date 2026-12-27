@@ -248,6 +248,17 @@ function joinHiddenMarkParagraphs(
 	return dropped;
 }
 
+/** The run whose `kind` break is the last thing the paragraph shows, or -1. */
+function finalBreakRun({ runs }: LayoutParagraph, kind: 'page' | 'column'): number {
+	let index = runs.length - 1;
+	while (
+		index >= 0 &&
+		(runs[index]!.hidden || !(runs[index]!.breakAfter || runs[index]!.object || runs[index]!.text))
+	)
+		index--;
+	return runs[index]?.breakAfter === kind ? index : -1;
+}
+
 function sectionBreak(
 	type: SectionProperties['type'],
 	note: (message: string) => void,
@@ -1476,23 +1487,13 @@ export function adaptDocumentModel(
 			(nextSection.pageWidthTwips !== section.pageWidthTwips ||
 				nextSection.pageHeightTwips !== section.pageHeightTwips);
 		const terminalParagraph = slice.at(markerId ? -2 : -1);
-		const splitTerminalPageMark =
+		const splitsPageBreakMark =
 			compatibility.generation === 'legacy' && model.splitPageBreakAndParagraphMark;
-		// A section that starts on a new page takes over a terminal manual page break.
-		const ignoredBreak =
-			nextSectionStart === 'continuous'
-				? 'column'
-				: nextSectionStart && !splitTerminalPageMark
-					? 'page'
-					: undefined;
-		let ignoredBreakRun = -1;
-		if (ignoredBreak && terminalParagraph?.kind === 'paragraph') {
-			for (let runIndex = terminalParagraph.runs.length - 1; runIndex >= 0; runIndex--) {
-				const run = terminalParagraph.runs[runIndex];
-				if (run?.breakAfter === ignoredBreak) ignoredBreakRun = runIndex;
-				if (run?.breakAfter || run?.object || run?.text) break;
-			}
-		}
+		// A continuous section takes over a terminal column break.
+		const ignoredBreakRun =
+			nextSectionStart === 'continuous' && terminalParagraph?.kind === 'paragraph'
+				? finalBreakRun(terminalParagraph, 'column')
+				: -1;
 		return {
 			...(footnoteSeparators ? { footnoteSeparators } : {}),
 			...(modernFootnoteSeparator ? { modernFootnoteSeparator: true } : {}),
@@ -1556,9 +1557,7 @@ export function adaptDocumentModel(
 			...(keepSpaceBeforePageBreak ? { keepSpaceBeforePageBreak: true } : {}),
 			...(keepNextParagraphsWhole ? { keepNextParagraphsWhole: true as const } : {}),
 			...(!nextSection ? { endsDocument: true as const } : {}),
-			...(ignoredBreakRun !== -1 && ignoredBreak === 'column'
-				? { endsWithIgnoredColumnBreak: true as const }
-				: {}),
+			...(ignoredBreakRun !== -1 ? { endsWithIgnoredColumnBreak: true as const } : {}),
 			...(suppressTrackBottomHyphenation ? { suppressTrackBottomHyphenation } : {}),
 			...(keepWrappingFloatsAboveBottomMargin ? { keepWrappingFloatsAboveBottomMargin: true } : {}),
 			...(spacingAfterAboveNotes ? { spacingAfterAboveNotes: true as const } : {}),
@@ -1598,15 +1597,7 @@ export function adaptDocumentModel(
 							const runs = [...block.runs];
 							const { breakAfter: _break, ...rest } = runs[ignoredBreakRun]!;
 							runs[ignoredBreakRun] = rest;
-							const emptyPageMarker =
-								ignoredBreak === 'page' &&
-								!markerId &&
-								!block.floats?.length &&
-								!block.footnotes?.length &&
-								!runs.some((run) => run.text || run.object || run.breakAfter);
-							return [
-								{ ...block, runs, ...(emptyPageMarker ? { beforePageSectionBreak: true } : {}) },
-							];
+							return [{ ...block, runs }];
 						}
 						if (block.kind !== 'paragraph') return [block];
 						if (
@@ -1618,14 +1609,17 @@ export function adaptDocumentModel(
 							return [];
 						}
 						if (block.id !== markerId) {
-							const legacy = compatibility.generation === 'legacy';
-							if (!nextSectionStart || block.id !== section.endsAtBlockId) return [block];
-							if (splitTerminalPageMark)
-								return [{ ...block, terminalSectionPageBreak: 'splitMark' }];
-							// Legacy Word also consumes a trailing page break at a continuous boundary.
-							return nextSectionStart !== 'continuous' || legacy
-								? [{ ...block, terminalSectionPageBreak: 'absorb' }]
-								: [block];
+							if (splitsPageBreakMark)
+								return finalBreakRun(block, 'page') === -1
+									? [block]
+									: [{ ...block, finalPageBreak: 'splitMark' }];
+							// A section that starts a page takes over the page of a last page break, and so
+							// does a continuous one before mode 15.
+							const absorbs =
+								nextSectionStart === 'continuous'
+									? block.id === section.endsAtBlockId && compatibility.generation === 'legacy'
+									: nextSectionStart && sourceBlock === terminalParagraph;
+							return absorbs ? [{ ...block, finalPageBreak: 'absorb' }] : [block];
 						}
 						// A section can consist of a single formatted mark, at the top of a new page or
 						// between two continuous breaks. Its line stays above the following continuous
@@ -1635,6 +1629,14 @@ export function adaptDocumentModel(
 							if (nextSectionStart !== 'continuous') droppedMarks.set(index, block);
 							return [];
 						}
+						// Before mode 15 the mark takes no line under the table either (Word 16, modes 12 and 14
+						// and no mode; the font size, spacing and columns do not matter).
+						if (
+							nextSectionStart === 'continuous' &&
+							!changesPaper &&
+							compatibility.generation === 'legacy'
+						)
+							return [];
 						// A continuous break to another paper size still starts a new page: its mark
 						// stays on the table's page like a new-page mark (M-74 p. 16).
 						if (nextSectionStart === 'continuous' && !changesPaper)

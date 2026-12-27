@@ -53,18 +53,21 @@ it('uses one page boundary when the marker fits or is followed by text in its pa
 	expect(leading).toEqual([expect.stringContaining('Line 20'), 'Next']);
 });
 
-it('does not manufacture a trailing blank PDF page from a terminal standalone break', async () => {
+// Word 16.0.20625 moves the break's line to the next page here as well (modes 12, 14 and 15).
+it('ends with a blank page when the last break has no room on the page', async () => {
 	const pages = await renderedPages(15, 20, paragraph(pageBreak));
-	expect(pages).toEqual([expect.stringContaining('Line 20')]);
+	expect(pages).toEqual([expect.stringContaining('Line 20'), '']);
+	const fitting = await renderedPages(15, 19, paragraph(pageBreak));
+	expect(fitting).toEqual([expect.stringContaining('Line 19')]);
 });
 
 it.each(['', '<w:bookmarkStart w:id="0" w:name="separator"/><w:bookmarkEnd w:id="0"/>'])(
-	'retains a filled page boundary when an empty table separator already owns the line (%s)',
+	'moves an overflowing break after a table to its own page, with or without a separator (%s)',
 	async (mark) => {
 		const after = paragraph(pageBreak) + paragraph(text('Next'));
 		const withSeparator = await renderedPages(14, 17, table + paragraph(mark) + after);
 		const withoutSeparator = await renderedPages(14, 18, table + after);
-		expect(withSeparator).toEqual([expect.stringContaining('Table row'), 'Next']);
+		expect(withSeparator).toEqual([expect.stringContaining('Table row'), '', 'Next']);
 		expect(withoutSeparator).toEqual([expect.stringContaining('Table row'), '', 'Next']);
 	},
 );

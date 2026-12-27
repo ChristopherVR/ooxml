@@ -430,8 +430,12 @@ export interface LayoutParagraph {
 	pageBreakBefore?: boolean;
 	/** An empty page section marker that must never spill onto a page of its own. */
 	beforePageSectionBreak?: true;
-	/** A manual page break at this section boundary either ends here or carries the mark over. */
-	terminalSectionPageBreak?: 'absorb' | 'splitMark';
+	/**
+	 * What a page break after the paragraph's last text does: `absorb` leaves the new page to the
+	 * section that starts there, `splitMark` takes the mark and the objects after the break to it
+	 * (`w:splitPgBreakAndParaMark`). Otherwise the mark stays on the break's line.
+	 */
+	finalPageBreak?: 'absorb' | 'splitMark';
 	/** `w:keepNext`: keep this paragraph on the same page as the block after it. */
 	keepNext?: boolean;
 	/** `w:keepLines`: never split this paragraph's own lines across pages. */
@@ -440,8 +444,6 @@ export interface LayoutParagraph {
 	widowControl?: boolean;
 	/** Floating pictures anchored in this paragraph. */
 	floats?: LayoutFloat[];
-	/** Page flow can open a continuation for a wrapping picture after this paragraph's last break. */
-	allowWrappingPictureContinuation?: true;
 	/** Custom tab stops (`w:tabs`). */
 	tabStops?: LayoutTabStop[];
 	defaultTabStopPx?: number;

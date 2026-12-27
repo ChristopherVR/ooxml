@@ -705,13 +705,18 @@ function measureParagraph(
 			}
 		const [firstPlaced] = placed;
 		// The first line of a paragraph starts at its first character, even when that is an anchor or
-		// field code that draws nothing in the line (Word reports offset 0 there too).
+		// field code that draws nothing in the line (Word reports offset 0 there too). In the same way
+		// a line after a page or column break starts at the break: Word puts a picture anchored
+		// between the break and the text on the new page.
+		const before = tokens[(typeof firstToken === 'number' ? firstToken : firstToken.index) - 1];
 		const start =
 			lines.length === 0 && startToken === 0
 				? 0
-				: firstPlaced
-					? globalOffset(firstPlaced.token)
-					: 0;
+				: before?.kind === 'pageBreak' || before?.kind === 'columnBreak'
+					? globalOffset(before, 1)
+					: firstPlaced
+						? globalOffset(firstPlaced.token)
+						: 0;
 		const last = placed.at(-1)?.token;
 		const end = last
 			? globalOffset(last, last.kind === 'word' || last.kind === 'space' ? last.text.length : 1)

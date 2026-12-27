@@ -30,7 +30,6 @@ import {
 	runFontSizePt,
 	twipsToPx,
 } from './units';
-import { wrapsText } from './wrap';
 
 export function fontOf(run: LayoutRun): LayoutFontSpec {
 	const spec: LayoutFontSpec = {
@@ -367,32 +366,6 @@ export function tokenizeParagraph(paragraph: LayoutParagraph): {
 	const runOffsets: number[] = [];
 	let cursor = 0;
 	let hasTags = false;
-	let pastPageBreak = false;
-	const lastFlowRun = paragraph.allowWrappingPictureContinuation
-		? paragraph.runs.reduce(
-				(last, run, index) =>
-					!run.hidden && (run.text || run.object || run.breakAfter) ? index : last,
-				-1,
-			)
-		: -1;
-	const wrappingContinuation =
-		lastFlowRun >= 0 && paragraph.runs[lastFlowRun]?.breakAfter === 'page';
-	const pageTextBoxOffsets =
-		paragraph.floats &&
-		new Set(
-			paragraph.floats
-				.filter((float) => float.relativeFromV === 'page' && float.textBox)
-				.map((float) => float.sourceOffset),
-		);
-	const wrappingOffsets =
-		wrappingContinuation &&
-		new Set(
-			paragraph.floats
-				?.filter(
-					(float) => float.contentType.startsWith('image/') && !float.textBox && wrapsText(float),
-				)
-				.map((float) => float.sourceOffset),
-		);
 	paragraph.runs.forEach((run, runIndex) => {
 		const start = tokens.length;
 		runOffsets.push(cursor);
@@ -424,22 +397,22 @@ export function tokenizeParagraph(paragraph: LayoutParagraph): {
 				),
 			);
 			glueAcrossRuns(paragraph, tokens, start);
-			// Word reserves a continuation line for a wrapping picture left after the last break.
-			if (
-				pastPageBreak &&
-				tokens.length === start &&
-				(pageTextBoxOffsets?.has(cursor) ||
-					(runIndex > lastFlowRun && wrappingOffsets && wrappingOffsets.has(cursor)))
-			)
-				tokens.push({ kind: 'word', text: '', runIndex, sourceStart: 0 });
 		}
 		if (run.breakAfter) appendBreakMarker(tokens, runIndex, run.text.length, run.breakAfter);
-		if (run.breakAfter === 'page') pastPageBreak = true;
 		// A list label maps to the start of the paragraph's text for click-to-cursor.
 		if (run.synthetic) {
 			for (const token of tokens) if (token.runIndex === runIndex) token.sourceStart = 0;
 		} else cursor += sourceLengthOf(run);
 	});
+	// The mark's own line on the page after the break; what is anchored past the break goes with it.
+	const last = tokens.at(-1);
+	if (paragraph.finalPageBreak === 'splitMark' && last)
+		tokens.push({
+			kind: 'word',
+			text: '',
+			runIndex: last.runIndex,
+			sourceStart: sourceLengthOf(paragraph.runs[last.runIndex]!),
+		});
 	glueSpacesAtNoBreakCharacters(tokens);
 	if (hasTags) glueControlTags(tokens, paragraph);
 	applyAutoSpace(paragraph, tokens);
