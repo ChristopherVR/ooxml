@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Two people who edit offline and then meet: what each added is kept, and no id stands for two
 // things. Both ways to share a document are covered, the Yjs room and the step session.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import * as Y from 'yjs';
 import { createDocument, saveDocx } from 'ooxml-core/docx';
@@ -19,15 +19,18 @@ import {
 	wordYjsPluginKey,
 } from 'ooxml-core/docx/ui';
 import type { EditorView } from 'prosemirror-view';
-import { TextSelection } from 'prosemirror-state';
+import { AllSelection, TextSelection } from 'prosemirror-state';
 import { CollaborationAuthority, DocxEditorElement } from './index';
 import { addBookmark } from './bookmark-commands';
 import { addComment } from './comment-commands';
 import { editorBindings } from './editor-commands';
+import { loadPasteTools } from './copied-parts';
 import { modelToDoc } from './model-adapter';
 import { convertNotesInView, insertNote, type NoteKind } from './note-commands';
 import { notesTransaction } from './parts-story-writes';
 import { acceptAllChanges, rejectAllChanges } from './review-commands';
+
+beforeAll(async () => void (await loadPasteTools()));
 
 const editors: DocxEditorElement[] = [];
 const sessions: CollabSession[] = [];
@@ -297,6 +300,48 @@ for (const [name, pair] of [
 			const [text] = await savedNotes(people.a, 'footnote');
 			expect(['SharedBob', 'BobShared']).toContain(text);
 			await both(people, [text!]);
+		});
+
+		it('see the notes and comments that text from another document brings', async () => {
+			const people = pair();
+			const { a, b, meet } = people;
+			meet();
+			const other = mount();
+			other.documentModel = {
+				...other.documentModel!,
+				blocks: [
+					{
+						type: 'paragraph',
+						id: 'o1',
+						runs: [
+							{ text: 'Brought' },
+							{ text: '', noteReference: { kind: 'footnote', id: '1' } },
+							{ text: ' here', commentIds: ['0'] },
+						],
+					},
+				],
+				footnotes: [note('1', 'Elsewhere')],
+				comments: [{ id: '0', author: 'Eve', text: 'from Eve' }],
+			};
+			const from = viewOf(other);
+			from.dispatch(from.state.tr.setSelection(new AllSelection(from.state.doc)));
+			const { dom } = from.serializeForClipboard(from.state.selection.content());
+			const paste = (editor: DocxEditorElement) => {
+				const view = viewOf(editor);
+				const at = view.state.doc.firstChild!.nodeSize + 3;
+				view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at)));
+				view.pasteHTML(dom.innerHTML, new Event('paste') as ClipboardEvent);
+			};
+			paste(a);
+			paste(b);
+			await both(people, ['Shared', 'Elsewhere', 'Elsewhere']);
+			for (const editor of [a, b]) {
+				const zip = await JSZip.loadAsync(await editor.saveBytes());
+				const comments = await zip.file('word/comments.xml')!.async('string');
+				expect(comments.match(/from Eve/g)).toHaveLength(2);
+			}
+			while (undoing(a, 'Mod-z'));
+			await both(people, ['Shared', 'Elsewhere']);
 		});
 
 		it('keep their own comments, bookmarks and content controls', async () => {

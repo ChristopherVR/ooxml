@@ -16,6 +16,12 @@ import type { ShapeSpec } from './shape-model';
 export interface DrawingCopyOptions extends GlossaryCopyOptions {
 	/** A picture in a text box as the document can show and save it; undefined when it cannot. */
 	picture(image: InlineImage): InlineImage | undefined;
+	/** The document's list for one of where the copy comes from; undefined when it has none. */
+	list?(numId: number): number | undefined;
+	/** The id of a tracked change in the copy. */
+	revision?(id: string): string;
+	/** The document's comment for one of where the copy comes from; undefined when it has none. */
+	comment?(id: string): string | undefined;
 }
 
 /** Groups in one another: more than any drawing has. */
@@ -119,6 +125,34 @@ function own(image: InlineImage): InlineImage | undefined {
 	};
 }
 
+/** Copies the blocks of a story; `onLost` is told of a drawing or picture that is left out. */
+function copyWith(
+	blocks: readonly Block[],
+	prefix: string,
+	options: DrawingCopyOptions,
+	isStory: boolean,
+	onLost: () => void,
+): Block[] {
+	const copyRun = (run: TextRun): TextRun | undefined => {
+		const { commentIds, noteReference, link, image: held, ...rest } = run;
+		if (noteReference) return undefined;
+		for (const key of ['revision', 'formatRevision', 'insertion'] as const) {
+			const change = rest[key];
+			if (change && options.revision) change.id = options.revision(change.id);
+		}
+		const comments = commentIds?.flatMap((id) => options.comment?.(id) ?? []);
+		const made = withLink(comments?.length ? { ...rest, commentIds: comments } : rest, link);
+		if (!held) return made;
+		const image = isModelledDrawing(held) ? own(held) : options.picture(held);
+		if (image) return { ...made, image };
+		onLost();
+		return made;
+	};
+	const copy = new GlossaryCopy(prefix, options, options.list);
+	const source = structuredClone(blocks) as Block[];
+	return isStory ? copy.story(source, copyRun) : copy.blocks(source, copyRun);
+}
+
 /**
  * A copy of the shape, text box, chart or linked picture `image`, for a document it may not come from; undefined
  * when saving could not write it whole. `prefix` starts the ids of the paragraphs in it.
@@ -129,15 +163,18 @@ export function drawingCopy(
 	options: DrawingCopyOptions,
 ): InlineImage | undefined {
 	let whole = true;
-	const copyRun = (run: TextRun): TextRun | undefined => {
-		const { commentIds: _comments, noteReference, link, image: held, ...rest } = run;
-		if (noteReference) return undefined;
-		if (!held) return withLink(rest, link);
-		const next = isModelledDrawing(held) ? own(held) : options.picture(held);
-		whole &&= Boolean(next);
-		return withLink(next ? { ...rest, image: next } : rest, link);
-	};
 	const holder: Block = { type: 'paragraph', id: '', runs: [{ text: '', image }] };
-	const [copy] = new GlossaryCopy(prefix, options).blocks([structuredClone(holder)], copyRun);
+	const [copy] = copyWith([holder], prefix, options, false, () => (whole = false));
 	return whole && copy?.type === 'paragraph' ? copy.runs[0]?.image : undefined;
 }
+
+/**
+ * A copy of the text of a note, for a document it may not come from: every paragraph has an id that
+ * begins with `prefix`, and what saving could not write is left out, which `onLost` is told.
+ */
+export const storyCopy = (
+	blocks: readonly Block[],
+	prefix: string,
+	options: DrawingCopyOptions,
+	onLost: () => void = () => {},
+): Block[] => copyWith(blocks, prefix, options, true, onLost);

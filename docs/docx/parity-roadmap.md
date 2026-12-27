@@ -110,8 +110,11 @@ Word field stays a field; fields that fetch files or run commands, form fields a
 selection cuts paste their result. An INCLUDETEXT, USERNAME, MACROBUTTON or EMBED field copied or
 dragged within the open document stays a field there; between the body and a header, footer or note
 it leaves its result as text. Merge Formatting follows Microsoft's description: it keeps
-emphasis that is on a part of the text and takes the formatting before the caret. Headers,
-footers and notes take the styles and pictures too, while copied notes stay text there. Paste
+emphasis that is on a part of the text and takes the formatting before the caret. Text copied in
+one document of a page brings its notes, comments, bookmarks, styles and lists into another
+(`copied-notes.spec.ts`, and [Copy text to another document](/editing#copy-text-to-another-document)
+for the limits). Headers, footers and notes take the styles and pictures too; the notes of Word's own
+HTML stay text there, and those of text copied in this editor are left out, as in Word. Paste
 Special offers a copied PNG or SVG picture. Pictures Word refers to by local path only cannot be
 recovered.
 

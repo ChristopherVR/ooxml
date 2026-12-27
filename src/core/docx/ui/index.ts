@@ -16,6 +16,9 @@ export {
 	COPIED_COMMENTS_META,
 	commentLifecyclePlugin,
 	type CommentThreadStore,
+	pastedCommentsOf,
+	type PastedComments,
+	wholeComments,
 } from './comment-lifecycle';
 export * from './yjs-collaboration';
 export * from './yjs-media';
@@ -70,7 +73,16 @@ export * from './hard-break-command';
 export * from './link-commands';
 export * from './run-format-command';
 export * from './note-parts';
-export { drawingCopy } from '../drawing-copy';
+export { levelsForCopy } from '../list-levels';
+export { drawingCopy, storyCopy } from '../drawing-copy';
+export { copiedRanges, type CutRanges } from './cut-anchors';
+export { fromRoom, isPasteOrDrop } from './pasted-ranges';
+export {
+	noteReferenceText,
+	withoutReferences,
+	withReferences,
+	type PastedReferences,
+} from './pasted-references';
 export { isModelledDrawing } from '../placeholder-drawing';
 export { runWithDrawingText } from './shared-drawing-markup';
 export { equationEdited, ownMarkup, withOwnMarkup, type OwnMarkup } from './shared-markup';
@@ -91,6 +103,7 @@ export { isEffectOff } from '../text-effect-color';
 export * from './character-border';
 export * from './node-numbering';
 export * from './paragraph-attributes';
+export { blockControlsOf, wholeBlockControls } from './content-control-paste';
 export * from './review-schema';
 export * from './review-settings';
 export * from './command-history';

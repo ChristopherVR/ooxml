@@ -60,26 +60,29 @@ function referenceFormatting(
 	};
 }
 
-/**
- * Create the reference and number mark together, reserving ids of separator stories. `shared` is
- * whether others edit the document too.
- */
+/** An id for a new note, reserving those of separator stories, and where the model keeps it. */
+export function newNoteId(model: DocumentModel, kind: NoteKind, shared: boolean) {
+	const key = kind === 'footnote' ? 'footnotes' : 'endnotes';
+	const reserved = specialNoteIds(model, kind);
+	const id = shared
+		? sharedNoteId([...(model[key] ?? []).map((note) => note.id), ...reserved])
+		: nextNoteId(model[key], reserved);
+	return { key, id, prefix: `${kind === 'footnote' ? 'fn' : 'en'}${id}-p` } as const;
+}
+
+/** Create the reference and number mark together. `shared` is whether others edit the document too. */
 export function createNote(
 	model: DocumentModel,
 	kind: NoteKind,
 	body?: Paragraph[],
 	shared = false,
 ) {
-	const key = kind === 'footnote' ? 'footnotes' : 'endnotes';
-	const reserved = specialNoteIds(model, kind);
-	const id = shared
-		? sharedNoteId([...(model[key] ?? []).map((note) => note.id), ...reserved])
-		: nextNoteId(model[key], reserved);
+	const { key, id, prefix } = newNoteId(model, kind, shared);
 	const formatting = referenceFormatting(model, kind);
 	const textStyle = STYLES[kind].text;
 	const paragraph: Paragraph = {
 		type: 'paragraph',
-		id: `${kind === 'footnote' ? 'fn' : 'en'}${id}-p0`,
+		id: `${prefix}0`,
 		runs: [{ text: '', noteMark: kind, ...formatting }, { text: ' ' }],
 		...(model.paragraphStyles?.styles[textStyle] ? { style: textStyle } : {}),
 	};
@@ -93,7 +96,7 @@ export function createNote(
 		id,
 		blocks: [
 			{ ...paragraph, ...first, id: paragraph.id, runs: paragraph.runs },
-			...rest.map((block, i) => ({ ...block, id: `${paragraph.id.slice(0, -1)}${i + 1}` })),
+			...rest.map((block, i) => ({ ...block, id: `${prefix}${i + 1}` })),
 		],
 	};
 	return { key, note, format: JSON.stringify(formatting) } as const;

@@ -68,14 +68,19 @@ function paragraphFormatting(css: Declarations, name: string): ParagraphFormatti
 /** Resolve names once per paste. The caller commits the new catalogs with the inserted content. */
 export class WordPasteStyles {
 	readonly created = new Set<string>();
+	/** The created style that a created one is based on. */
+	readonly needed = new Map<string, string>();
 	private readonly resolved = new Map<string, string | undefined>();
 
 	constructor(
 		public catalogs: StyleCatalogs,
-		private readonly allowCreate: boolean,
+		readonly canCreate: boolean,
 	) {}
 
-	insertedCatalogs(used: ReadonlySet<string>): StyleCatalogs | undefined {
+	insertedCatalogs(inserted: ReadonlySet<string>): StyleCatalogs | undefined {
+		const used = new Set(inserted);
+		// A set also visits what is added on the way.
+		for (const id of used) if (this.needed.has(id)) used.add(this.needed.get(id)!);
 		const discarded = [...this.created].filter((id) => !used.has(id));
 		if (discarded.length === this.created.size) return undefined;
 		if (!discarded.length) return this.catalogs;
@@ -110,7 +115,7 @@ export class WordPasteStyles {
 			return match;
 		}
 		if (
-			!this.allowCreate ||
+			!this.canCreate ||
 			!css ||
 			this.created.size >= 64 ||
 			name.length > 128 ||

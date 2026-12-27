@@ -81,6 +81,32 @@ on your own comment changes the text around them. A line you delete stays as a b
 that joins two paragraphs is refused with your draft kept. A comment with fields, tracked changes,
 content controls or text boxes stays read-only.
 
+## Copy text to another document
+
+Text you copy in one document and paste into another one that is open on the same page brings what
+belongs to it:
+
+| In the copied text              | In the other document                                                                                                       |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Footnotes and endnotes          | New notes with the same text, formatting, links, pictures and tables. The notes that were there stay.                       |
+| Comments                        | A new comment with its replies, author and date, when all the text it is on was copied. Otherwise the comment stays behind. |
+| Bookmarks                       | The bookmark, when all of it was copied and the document has none with that name.                                           |
+| Styles                          | The document's own style with that name. A style it does not have is added, with the ones it is based on.                   |
+| Lists                           | One new list for all the pasted items, with the same numbering format.                                                      |
+| Tracked changes, block controls | The same, with ids of their own.                                                                                            |
+
+In the same document a copy of a note is a new note, and text that you cut and paste keeps its note. A
+header, a footer, a note and a text box cannot hold notes, so the numbers are left out there, as in
+Word. **Keep Text Only** pastes the number of a note as text.
+
+A section break is not copied, only the text around it. A list never joins one of the other
+document, a picture bullet becomes a character, and a control loses its link to data stored in the
+file it came from. While several people edit one document, a style that it does not have is not added,
+and its text is plain.
+
+After the page is loaded again, and in another browser tab, a note reference is pasted as its number,
+and comments, bookmarks and lists do not come along.
+
 ## Fields in pasted and dragged text
 
 A field that reads a file, names the user or runs a macro (such as INCLUDETEXT, INCLUDEPICTURE, LINK,

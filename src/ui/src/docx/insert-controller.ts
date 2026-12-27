@@ -467,6 +467,7 @@ export class InsertController {
 			...this.pictureLookHost(),
 			model: () => this.host.model(),
 			source: () => (imported ? other : this.openDocument),
+			imported,
 		});
 	}
 

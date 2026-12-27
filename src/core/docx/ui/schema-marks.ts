@@ -84,7 +84,12 @@ export const markSpecs = {
 	italic: { parseDOM: [{ tag: 'em' }, { tag: 'i' }], toDOM: () => ['em', 0] },
 	underline: { parseDOM: [{ tag: 'u' }], toDOM: () => ['u', 0] },
 	strike: {
-		parseDOM: [{ tag: 's' }, { tag: 'del' }, { style: 'text-decoration=line-through' }],
+		// A tracked deletion is a mark of its own (`review-schema.ts`).
+		parseDOM: [
+			{ tag: 's' },
+			{ tag: 'del:not([data-revision-id])' },
+			{ style: 'text-decoration=line-through' },
+		],
 		toDOM: () => ['s', 0],
 	},
 	highlight: {

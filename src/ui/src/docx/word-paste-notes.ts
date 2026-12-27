@@ -1,12 +1,12 @@
 import { DOMParser, type Node } from 'prosemirror-model';
-import type { DocumentModel, Note, Paragraph, TextRun } from 'ooxml-core/docx';
+import type { Block, DocumentModel, Note, Paragraph, TextRun } from 'ooxml-core/docx';
 import {
 	appendInlineNode,
 	notePartsJson,
 	paragraphFromAttrs,
 	restoreNoteParts,
 } from 'ooxml-core/docx/ui';
-import { createNote, type NoteKind } from './note-commands';
+import { createNote, newNoteId, type NoteKind } from './note-commands';
 
 /** Hold pasted stories separately until the body edit has actually accepted their references. */
 export class PastedWordNotes {
@@ -24,8 +24,23 @@ export class PastedWordNotes {
 		this.model = { ...model, ...this.original };
 	}
 
-	get size(): number {
-		return this.staged.size;
+	/** Whether a pasted reference is to a note that this paste adds. */
+	has = ({ attrs }: Node): boolean => this.staged.has(`${attrs.kind}:${attrs.id}`);
+
+	/** The document has a note `id` before this paste. */
+	isThere = (kind: NoteKind, id: string): boolean =>
+		this.original[`${kind}s`]?.some((note) => note.id === id) === true;
+
+	/** Adds a copy of a note: `blocks` makes its text, with ids that begin with the prefix it gets. */
+	copy(kind: NoteKind, blocks: (prefix: string) => Block[]): string {
+		const { key, id, prefix } = newNoteId(this.model, kind, this.shared);
+		this.stage(kind, key, { id, blocks: blocks(prefix) });
+		return id;
+	}
+
+	private stage(kind: NoteKind, key: 'footnotes' | 'endnotes', note: Note): void {
+		this.model[key] = [...(this.model[key] ?? []), note];
+		this.staged.set(`${kind}:${note.id}`, { key, note });
 	}
 
 	add(kind: NoteKind, normalizedHtml: string) {
@@ -43,22 +58,22 @@ export class PastedWordNotes {
 		if (!paragraphs.length || paragraphs.length !== parsed.childCount) return;
 		const { note, key, format } = createNote(this.model, kind, paragraphs, this.shared);
 		if (!Number.isSafeInteger(Number(note.id))) return;
-		this.model[key] = [...(this.model[key] ?? []), note];
-		this.staged.set(`${kind}:${note.id}`, { key, note });
+		this.stage(kind, key, note);
 		return { id: note.id, format };
 	}
 
+	/** The notes of the document with those of `references` this paste adds; `styles` gets theirs. */
 	insertedParts(references: ReadonlySet<string>, styles: Set<string>): string | undefined {
 		const parts = { ...this.original };
 		let changed = false;
 		for (const id of references) {
 			const story = this.staged.get(id);
 			if (!story) continue;
-			for (const block of story.note.blocks) {
-				if (block.type !== 'paragraph') continue;
-				if (block.style) styles.add(block.style);
-				for (const run of block.runs) if (run.style) styles.add(run.style);
-			}
+			// Also those of tables and text boxes in it.
+			for (const [, style] of JSON.stringify(story.note.blocks).matchAll(
+				/"style":("(?:[^"\\]|\\.)*")/g,
+			))
+				styles.add(JSON.parse(style!));
 			parts[story.key] = [...(parts[story.key] ?? []), story.note];
 			changed = true;
 		}

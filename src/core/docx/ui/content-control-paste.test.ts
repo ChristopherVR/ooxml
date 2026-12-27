@@ -5,6 +5,7 @@ import type { EditorView } from 'prosemirror-view';
 import type { ContentControl } from '../model';
 import { markSpecs } from './schema-marks';
 import { contentControlPlugin } from './content-control-guard';
+import { blockControlsOf, wholeBlockControls } from './content-control-paste';
 import { freshControlId } from '../content-control-model';
 import { randomIdSource } from '../../opc/reproducible';
 import { controlFromData, controlFromValue, controlSpans } from './content-control-spans';
@@ -423,5 +424,69 @@ describe('freshControlId', () => {
 		} finally {
 			random.mockRestore();
 		}
+	});
+});
+
+describe('block controls of copied text', () => {
+	const blocks = new Schema({
+		nodes: {
+			doc: { content: 'paragraph+' },
+			paragraph: {
+				content: 'text*',
+				attrs: { contentControl: { default: null }, outerContentControls: { default: null } },
+			},
+			text: {},
+		},
+		marks: markSpecs,
+	});
+	const control = (id: string): ContentControl => ({ id, level: 'block', kind: 'richText' });
+	const line = (text: string, ...around: string[]) => {
+		const controls = around.map(control);
+		const contentControl = controls.pop() ?? null;
+		return blocks.node(
+			'paragraph',
+			{ contentControl, outerContentControls: controls.length ? controls : null },
+			[blocks.text(text)],
+		);
+	};
+	const doc = blocks.node('doc', null, [line('one', '1'), line('two', '1', '2'), line('out')]);
+	const ids = (node: ProseMirrorNode) => blockControlsOf(node).map(({ id }) => id);
+	const paste = (at: number, ...nodes: ProseMirrorNode[]) => {
+		const selection = TextSelection.create(doc, at);
+		const state = EditorState.create({ doc, selection });
+		return plugin.props
+			.transformPasted!.call(
+				plugin,
+				new Slice(Fragment.from(nodes), 1, 1),
+				{ state, dragging: null } as unknown as EditorView,
+				false,
+			)
+			.content.content.map(ids);
+	};
+
+	it('are whole when all their blocks are selected', () => {
+		// "one" is at 1 to 4 and "two" at 6 to 9.
+		expect([...wholeBlockControls(doc, 1, 9)]).toEqual(['1', '2']);
+		expect([...wholeBlockControls(doc, 6, 9)]).toEqual(['2']);
+		expect([...wholeBlockControls(doc, 2, 9)]).toEqual(['2']);
+		expect([...wholeBlockControls(doc, 7, 14)]).toEqual([]);
+	});
+
+	it('get an id of their own beside the ones they were copied from', () => {
+		const [first, second, third] = paste(14, line('a', '1'), line('b', '1', '2'), line('c', '5'));
+		expect(first).toHaveLength(1);
+		expect(['1', '2']).not.toContain(first![0]);
+		expect(second).toHaveLength(2);
+		// The two paragraphs are still in one control.
+		expect(second![0]).toBe(first![0]);
+		expect(['1', '2', first![0]]).not.toContain(second![1]);
+		expect(third).toEqual(['5']);
+	});
+
+	it('are in those around the caret', () => {
+		expect(paste(7, line('a'), line('b', '5'))).toEqual([
+			['1', '2'],
+			['1', '2', '5'],
+		]);
 	});
 });

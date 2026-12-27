@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { drawingCopy } from './drawing-copy';
+import { drawingCopy, storyCopy } from './drawing-copy';
 import { isModelledDrawing } from './placeholder-drawing';
 import { createDocument, loadDocx, saveDocx, type InlineImage, type Paragraph } from './index';
 import type { ShapeSpec } from './shape-model';
@@ -123,3 +123,55 @@ describe('drawingCopy', () => {
 });
 
 const LIMITED = { code: 'CHART_POINTS_LIMITED', message: '' } as never;
+
+describe('storyCopy', () => {
+	it('names the styles, lists, comments and changes of the document it goes to', () => {
+		const source: Paragraph = {
+			...line('a', {
+				commentIds: ['1', '2'],
+				style: 'Loud',
+				revision: { kind: 'insert', author: 'A', id: '1' },
+			}),
+			style: 'Callout',
+			numbering: { numId: 4, level: 1 },
+		};
+		const before = structuredClone(source);
+		const [made] = storyCopy(
+			[source, line('b', { noteReference: { kind: 'footnote', id: '1' } })],
+			'n-',
+			{
+				picture: () => undefined,
+				style: (kind, id) => (id === 'Loud' ? undefined : `${kind} ${id}`),
+				list: (numId) => numId + 10,
+				comment: (id) => (id === '2' ? 'c2' : undefined),
+				revision: (id) => `r${id}`,
+			},
+		) as Paragraph[];
+		expect(source).toEqual(before);
+		expect(made).toMatchObject({
+			id: expect.stringMatching(/^n-/),
+			style: 'paragraph Callout',
+			numbering: { numId: 14, level: 1 },
+		});
+		expect(made!.runs[0]).toMatchObject({ text: 'a', commentIds: ['c2'], revision: { id: 'r1' } });
+		expect(made!.runs[0]).not.toHaveProperty('style');
+	});
+
+	it('leaves out a drawing that cannot be written and keeps the text', () => {
+		let lost = 0;
+		const [made] = storyCopy(
+			[
+				{
+					...line('a'),
+					runs: [{ text: 'a' }, { text: '', image: { ...base, unsupported: 'SmartArt' } }],
+				},
+			],
+			'n-',
+			{ picture: () => undefined },
+			() => lost++,
+		) as Paragraph[];
+		expect(lost).toBe(1);
+		expect(made!.runs.map(({ text }) => text).join('')).toBe('a');
+		expect(made!.runs.some(({ image }) => image)).toBe(false);
+	});
+});

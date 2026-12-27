@@ -18,7 +18,7 @@ import { edgeAssoc, RANGE_RULES, type RangeRules } from '../range-rules';
 import { sameAnchorList, sortAnchors, storedAnchors, type TextAnchor } from '../text-anchors';
 import { changedRanges } from './changed-ranges';
 import { cutRanges, pastedCut, type CutRanges } from './cut-anchors';
-import { fromRoom } from './pasted-ranges';
+import { fromRoom, isPasteOrDrop } from './pasted-ranges';
 import { rangesInReplacedBlocks } from './replaced-blocks';
 import { anchorsAfterRoomUndo, rebasedAnchors, receivedSteps } from './shared-anchors';
 import { jsonOf } from './json-values';
@@ -344,6 +344,7 @@ export function anchorMappingPlugin(options: {
 	const { key, attr, cleared, derive, stepMaps, rules = RANGE_RULES.bookmark } = options;
 	const event = (trs: readonly Transaction[], name: string) =>
 		trs.some((tr) => tr.getMeta('uiEvent') === name);
+	let brought: CutRanges | null = null;
 	return new Plugin<CutRanges | null>({
 		key,
 		// The ranges the last cut took, for a paste of its text to bring back.
@@ -354,6 +355,10 @@ export function anchorMappingPlugin(options: {
 				if (meta) return meta.cut;
 				return tr.getMeta('uiEvent') === 'cut' ? null : value;
 			},
+		},
+		/** The ranges of text that was copied elsewhere and is about to be pasted here. */
+		bringRanges: (ranges: CutRanges | null) => {
+			brought = ranges;
 		},
 		/** Undo in a room changes the text alone, and the room calls this after it. */
 		afterRoomUndo: (before: ProseMirrorNode, state: EditorState) =>
@@ -382,8 +387,11 @@ export function anchorMappingPlugin(options: {
 				return null;
 			}
 			const anchors = collectAnchors(oldState.doc, attr);
-			const cut = rules.paste === 'cut' ? (key.getState(newState) as CutRanges | null) : null;
-			const pasting = cut !== null && event(trs, 'paste');
+			const incoming = trs.some(isPasteOrDrop) ? brought : null;
+			brought = null;
+			const cut =
+				incoming ?? (rules.paste === 'cut' ? (key.getState(newState) as CutRanges | null) : null);
+			const pasting = cut !== null && (incoming !== null || event(trs, 'paste'));
 			// Undoing or redoing the deletion of a whole paragraph brings the paragraph back with its
 			// anchors. Those the document had meanwhile follow the text as in any edit: the rest of the
 			// undone edit can be beside a range that someone else made since.

@@ -55,6 +55,8 @@ function settledTable(node: Node, model: DocumentModel, depth: number): Node {
 		{
 			...tableFormatAttrs(table, tableStyles, theme),
 			id: table.id,
+			contentControl: node.attrs.contentControl,
+			outerContentControls: node.attrs.outerContentControls,
 			structureEditable: plain && !depth,
 			restructurable: !plain || depth > 0,
 		},

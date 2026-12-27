@@ -19,6 +19,8 @@ export interface GlossaryCopyOptions {
 	keepLists?: boolean | ((numId: number) => boolean) | undefined;
 	/** The entry goes in as text, so its paragraph is in no list. */
 	asText?: boolean | undefined;
+	/** The document's style for one of where the copy comes from; undefined when it has none. */
+	style?: ((kind: 'paragraph' | 'character', id: string) => string | undefined) | undefined;
 	/** Last look at a story in the copy that is not its body: a note or a text box. */
 	checkStory?: ((blocks: Block[]) => Block[]) | undefined;
 }
@@ -79,13 +81,13 @@ export class GlossaryCopy {
 			const made = copyRun(run, inBody);
 			if (made) {
 				if (made.image) made.image = this.editableBox(made.image, copyRun);
-				runs.push(this.withOwnField(made, id));
+				runs.push(this.styled('character', this.withOwnField(made, id)));
 			}
 			const [old, now] = starts.at(-1)!;
 			starts.push([old + positionText(run).length, now + (made ? positionText(made).length : 0)]);
 		}
 		const copy = mapMergeTextBoxes(
-			{ ...rest, id, runs: runs.length ? runs : [{ text: '' }] },
+			this.styled('paragraph', { ...rest, id, runs: runs.length ? runs : [{ text: '' }] }),
 			(inner) => this.story(inner, copyRun),
 		);
 		const list = numbering && this.list(numbering);
@@ -103,6 +105,13 @@ export class GlossaryCopy {
 			if (anchors.length) copy.bookmarkAnchors = paragraphAnchors(copy.runs, anchors);
 		}
 		return copy;
+	}
+
+	private styled<T extends { style?: string }>(kind: 'paragraph' | 'character', part: T): T {
+		if (!part.style || !this.options.style) return part;
+		const { style, ...rest } = part;
+		const own = this.options.style(kind, style);
+		return (own ? { ...part, style: own } : rest) as T;
 	}
 
 	/** Two copies of a field are two fields, also when the entry gave its field no identity. */

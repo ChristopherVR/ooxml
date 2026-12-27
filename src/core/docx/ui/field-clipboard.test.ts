@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { Fragment, Schema, Slice, type Mark, type Node } from 'prosemirror-model';
-import { CopiedFields, fieldClipboardSlice, pastedFieldSlice } from './field-clipboard';
+import { EditorState, TextSelection } from 'prosemirror-state';
+import {
+	copiedFieldSlice,
+	CopiedFields,
+	fieldClipboardSlice,
+	pastedFieldSlice,
+} from './field-clipboard';
 import { markSpecs } from './schema-marks';
 import {
 	fieldMarkerNodeSpec,
@@ -289,5 +295,30 @@ describe('pasted fields that reach outside the document', () => {
 		const paragraph = paste(begin, ...field('PAGE').slice(1));
 		expect(paragraph.childCount).toBe(5);
 		expect(inlineNodeRun(paragraph.firstChild!)?.field).toBeUndefined();
+	});
+});
+
+describe('a simple field in copied text', () => {
+	const shown = runToInlineNodes(
+		{ text: '12', field: { instr: 'PAGEREF Here', simple: true } },
+		schema,
+	)[0]!;
+	// "a" is at 1, the field at 2 to 4, "b" at 4.
+	const doc = schema.node('doc', null, [
+		schema.node('paragraph', null, [schema.text('a'), shown, schema.text('b')]),
+	]);
+	it.each([
+		['is a field when text around it is copied too', 1, 5, 'PAGEREF Here'],
+		['is a field with text on one side', 1, 4, 'PAGEREF Here'],
+		['is text when a part of it is copied', 1, 3, undefined],
+		['is text when only what it shows is copied', 2, 4, undefined],
+	])('%s', (_name, from, to, instr) => {
+		const state = EditorState.create({ doc, selection: TextSelection.create(doc, from, to) });
+		const { content } = copiedFieldSlice(state.selection.content(), state);
+		const instructions = content.firstChild!.children.map(
+			(node) => inlineNodeRun(node)?.field?.instr,
+		);
+		expect(instructions.find(Boolean)).toBe(instr);
+		expect(content.firstChild!.textContent).toBe(doc.textBetween(from, to));
 	});
 });

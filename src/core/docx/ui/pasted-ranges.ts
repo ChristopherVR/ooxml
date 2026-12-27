@@ -1,5 +1,9 @@
 import type { Transaction } from 'prosemirror-state';
 
+/** Whether a transaction is a paste, or a drop, which brings text in the same way. */
+export const isPasteOrDrop = (tr: Transaction): boolean =>
+	/^(?:paste|drop)$/.test(String(tr.getMeta('uiEvent')));
+
 /** Where a paste among `transactions` put its content, in the document after all of them. */
 export function pastedRanges(
 	transactions: readonly Transaction[],

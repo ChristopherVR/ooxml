@@ -52,7 +52,17 @@ const DISMISS = 'dismiss';
 /** Emphasis, which Merge Formatting keeps where it is on a part of the pasted text only. */
 const EMPHASIS_MARKS = ['bold', 'italic', 'underline', 'strike'];
 /** What Merge Formatting always keeps, as it is more than the text's look (see below for the last). */
-const CONTENT_MARKS = ['verticalAlign', 'link', 'field', 'runProperties'];
+const CONTENT_MARKS = [
+	'verticalAlign',
+	'link',
+	'field',
+	'contentControl',
+	'inlineCommentAnchors',
+	'comment',
+	'insertion',
+	'deletion',
+	'runProperties',
+];
 /** Run properties that say what the text is (a symbol, a tab), or that belong to its field. */
 const CONTENT_PROPERTIES = new Set([
 	'symbol',
@@ -160,11 +170,12 @@ function mergeFragment(
 			nodes.push(node.copy(content));
 			return;
 		}
-		// The text takes the paragraph formatting of where it lands; lists stay lists.
+		// The text takes the paragraph formatting of where it lands; lists and controls stay.
 		const attrs = node.type.create().attrs;
+		const { numId, ilvl, contentControl, outerContentControls } = node.attrs;
 		nodes.push(
 			node.type.create(
-				{ ...attrs, style, numId: node.attrs.numId, ilvl: node.attrs.ilvl },
+				{ ...attrs, style, numId, ilvl, contentControl, outerContentControls },
 				content,
 				node.marks,
 			),

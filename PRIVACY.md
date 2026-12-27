@@ -126,6 +126,23 @@ A document can link a picture at a web address instead of embedding it.
   never requested directly; where a server redirects a request cannot be checked.
 - **Shared rooms:** the address travels with the document; each participant's host decides.
 
+## Text copied in Word
+
+Nothing is sent over the network by Copy, Paste or dragging. Copy writes the selected text to the
+clipboard of the operating system, as plain text and as HTML, which other programs on the device,
+and pages that you let read it, can read.
+
+- The HTML says more than the text shows, so that a paste in the editor is complete: the formatting
+  and style names of the selected paragraphs and tables, field instructions, the author and date of
+  tracked changes, the numbers of notes and comments, and the settings (such as title and tag) of
+  content controls that are selected as a whole.
+- It does not hold the text of footnotes, endnotes and comments, style and list definitions, or
+  shapes and charts. It holds a random name for the copy instead. Those parts, and the document as it
+  was, stay in the memory of the page for its last eight copies and drags, also after that document
+  is closed, and are gone when the page is closed or loaded again.
+- That name means nothing to another page, and nothing that another page puts on the clipboard can
+  stand for a note, comment or tracked change of the open document.
+
 ## Excel linked pictures
 
 A workbook can link a picture at a web address instead of embedding it.

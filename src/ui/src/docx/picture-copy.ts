@@ -10,6 +10,7 @@ import {
 	type PendingMediaPart,
 } from 'ooxml-core/docx';
 import { isImportedName } from 'ooxml-core/docx/layout';
+import { wholeBlockControls } from 'ooxml-core/docx/ui';
 import {
 	DOMSerializer,
 	Fragment,
@@ -17,21 +18,27 @@ import {
 	type DOMOutputSpec,
 	type Node as ProseMirrorNode,
 } from 'prosemirror-model';
-import { Plugin } from 'prosemirror-state';
+import { Plugin, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import {
 	copiedDrawing,
-	copyDrawing,
-	DRAWING,
-	drawingPaste,
-	forgetCopiedDrawings,
-	loadDrawingPaste,
-} from './drawing-copy';
+	copiedImage,
+	copiedNotes,
+	copiedParts,
+	COPY_ATTRIBUTE,
+	keepCopy,
+	loadPasteTools,
+	pasteTools,
+} from './copied-parts';
+import { copyDrawing, DRAWING, picturesIn } from './drawing-copy';
+import type { PasteMedia } from './drawing-paste';
+import { blockClipboardSpecs } from './paragraph-clipboard';
 import { tableClipboardSpecs } from './table-clipboard';
 import { equationClipboardSpec } from './equation-schema';
 import { translate, type EditorLocale } from './localization';
 import { PICTURE_TYPES } from './picture-commands';
 import { schema } from './schema';
+import { pasteReferences } from './word-paste';
 
 export interface PictureCopyHost {
 	media(partName: string): Uint8Array | undefined;
@@ -40,23 +47,25 @@ export interface PictureCopyHost {
 	pendingMedia: Map<string, PendingMediaPart>;
 	/** What stands for the open document: another one once another is loaded. */
 	source(): object;
+	/** What is shown is imported content, which has styles, lists and notes of its own. */
+	imported?: boolean;
 	model(): DocumentModel;
 	locale(): EditorLocale;
 	reportError(error: Error): void;
 }
 
 const stamp = (bytes: Uint8Array) => `${crc32(bytes) >>> 0}-${bytes.length}`;
-/** The images of the last copy made on this page, by stamp, for a paste into another editor. */
-const copied = new Map<string, Uint8Array>();
 
 export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 	const base = DOMSerializer.fromSchema(schema);
+	let copy: ReturnType<typeof keepCopy> | undefined;
+	let wholeControls: ReadonlySet<string> = new Set();
 	/** Keeps the image of `partName` for a paste, and names it. */
 	const keep = (partName: string): string | undefined => {
 		const bytes = partName ? host.media(partName) : undefined;
 		if (!bytes) return undefined;
 		const mark = stamp(bytes);
-		copied.set(mark, bytes);
+		copy?.parts.images.set(mark, bytes);
 		return mark;
 	};
 	const image = (node: ProseMirrorNode) => {
@@ -66,7 +75,7 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 			Record<string, string>,
 			...unknown[],
 		];
-		const drawing = copyDrawing(node, host.source(), keep);
+		const drawing = copy && copyDrawing(node, copy.parts, keep);
 		if (drawing)
 			return [
 				tag,
@@ -85,8 +94,10 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 	};
 	/** Brings the copied image `mark` into this document; its part, or undefined. */
 	const bring = (partName: string, contentType: string, mark: string): string | undefined => {
-		const bytes = copied.get(mark);
+		const bytes = copiedImage(mark);
 		if (!bytes) return undefined;
+		// Pasted again, it is the image that is here already.
+		for (const [name, part] of host.pendingMedia) if (part.bytes === bytes) return name;
 		try {
 			// A type this editor does not insert itself (EMF) keeps the extension it has.
 			const known = Boolean(PICTURE_TYPES[contentType]);
@@ -102,6 +113,7 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 			return undefined;
 		}
 	};
+	const media: PasteMedia = { has, bring };
 	/** The pasted picture as this document can show and save it, or undefined. */
 	const adopt = (node: ProseMirrorNode): ProseMirrorNode | undefined => {
 		const { relId, partName, contentType, pictureFill } = node.attrs;
@@ -130,12 +142,11 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 		fragment.forEach((node) => {
 			const id = node.type === schema.nodes.image ? String(node.attrs.relId) : '';
 			const next = id.startsWith(`${DRAWING}#`)
-				? (drawingPaste()?.pastedDrawing(node, copiedDrawing(node), {
+				? (pasteTools()?.pastedDrawing(node, copiedDrawing(id.slice(DRAWING.length + 1)), {
 						view,
 						model: host.model(),
-						source: host.source(),
-						has,
-						bring,
+						references: pasteReferences(view),
+						...media,
 					}) ?? 'unknown')
 				: id.includes('#')
 					? (adopt(node) ?? 'unknown')
@@ -147,18 +158,60 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 		});
 		return Fragment.from(nodes);
 	};
-	let dragged = false;
-	return new Plugin({
-		props: {
-			clipboardSerializer: new DOMSerializer(
-				{
-					...base.nodes,
-					...tableClipboardSpecs(base.nodes),
-					image,
-					equation: equationClipboardSpec,
-				},
-				base.marks,
+	const serializer = new DOMSerializer(
+		{
+			...blockClipboardSpecs(
+				{ ...base.nodes, ...tableClipboardSpecs(base.nodes) },
+				() => wholeControls,
 			),
+			image,
+			equation: equationClipboardSpec,
+		},
+		base.marks,
+	);
+	const serialize = serializer.serializeFragment.bind(serializer);
+	serializer.serializeFragment = (fragment, options, target) => {
+		const dom = serialize(fragment, options, target);
+		if (!target && copy?.parts.model && dom.firstChild?.nodeType === 1)
+			(dom.firstChild as Element).setAttribute(COPY_ATTRIBUTE, copy.token);
+		return dom;
+	};
+	let dragged = false;
+	/** Where a paste waits for its code, as the text changes meanwhile. */
+	let waiting: { from: number; to: number } | undefined;
+	const pasteWhenLoaded = (view: EditorView, html: string, event: ClipboardEvent) => {
+		const { from, to } = view.state.selection;
+		const at = (waiting = { from, to });
+		void loadPasteTools().then(() => {
+			if (waiting !== at || view.isDestroyed || !view.editable) return;
+			waiting = undefined;
+			const { state } = view;
+			const typed = state.selection.from - at.from;
+			const start = TextSelection.between(state.doc.resolve(at.from), state.doc.resolve(at.to));
+			if (!state.selection.eq(start)) view.dispatch(state.tr.setSelection(start));
+			view.pasteHTML(html, event);
+			// The caret stays behind what was typed while the paste was waiting.
+			if (typed > 0) {
+				const caret = view.state.doc.resolve(view.state.selection.to + typed);
+				view.dispatch(view.state.tr.setSelection(TextSelection.near(caret, -1)));
+			}
+		});
+	};
+	return new Plugin({
+		pasteMedia: media,
+		pasteSource: () => host.source(),
+		state: {
+			init: () => null,
+			apply: (tr) => {
+				if (waiting && tr.docChanged) {
+					waiting.from = tr.mapping.map(waiting.from, -1);
+					waiting.to = tr.mapping.map(waiting.to, -1);
+				}
+				return null;
+			},
+		},
+		props: {
+			clipboardSerializer: serializer,
 			// What is dragged is written like a copy, but the clipboard still holds the last one.
 			handleDOMEvents: {
 				dragstart: () => {
@@ -169,24 +222,31 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 				paste: (view, event) => {
 					if (!view.editable) return false;
 					const html = event.clipboardData?.getData('text/html') ?? '';
-					if (drawingPaste() || !html.includes(`data-rel-id="${DRAWING}#`)) return false;
+					if (pasteTools() || !copiedParts(html)) return false;
 					event.preventDefault();
-					const { doc, selection } = view.state;
-					// Only where it was asked for: the document may have changed or been locked since.
-					void loadDrawingPaste().then(() => {
-						if (view.isDestroyed || !view.editable) return;
-						if (view.state.doc === doc && selection.eq(view.state.selection))
-							view.pasteHTML(html, event);
-					});
+					pasteWhenLoaded(view, html, event);
 					return true;
 				},
 			},
-			transformCopied: (slice) => {
-				if (!dragged) {
-					copied.clear();
-					forgetCopiedDrawings();
-				}
+			transformCopied: (slice, view) => {
+				copy = keepCopy(
+					dragged ? 'drag' : 'copy',
+					view.state,
+					host.source(),
+					host.imported ? undefined : host.model(),
+				);
 				dragged = false;
+				void loadPasteTools();
+				const { parts } = copy;
+				wholeControls = wholeBlockControls(parts.doc, parts.from, parts.to);
+				const ids = new Set<string>();
+				slice.content.descendants(({ type, attrs }) => {
+					if (type === schema.nodes.noteReference) ids.add(`${attrs.kind}s ${attrs.id}`);
+				});
+				if (ids.size)
+					for (const [kind, notes] of Object.entries(copiedNotes(parts)))
+						for (const note of notes ?? [])
+							if (ids.has(`${kind} ${note.id}`)) picturesIn(note.blocks, keep, parts.pictures);
 				return slice;
 			},
 			transformPasted: (slice, view) => {

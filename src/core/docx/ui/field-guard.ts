@@ -8,7 +8,12 @@ import {
 } from './field-atomic';
 import { AttrStep } from 'prosemirror-transform';
 import { changedRanges, type ChangedRange } from './changed-ranges';
-import { CopiedFields, fieldClipboardSlice, pastedFieldSlice } from './field-clipboard';
+import {
+	CopiedFields,
+	copiedFieldSlice,
+	fieldClipboardSlice,
+	pastedFieldSlice,
+} from './field-clipboard';
 import { inlineNodeRun } from './run-adapter';
 import type { ExtraRunProperties } from './run-extra-mark';
 import {
@@ -94,9 +99,9 @@ export function fieldGuardPlugin(atomic: () => boolean = () => false): Plugin {
 					return true;
 				},
 			},
-			transformCopied: (slice) => own.remember(fieldClipboardSlice(slice)),
+			transformCopied: (slice, view) => own.remember(copiedFieldSlice(slice, view.state)),
 			transformPasted: (slice, view) => {
-				const copied = fieldClipboardSlice(pastedFieldSlice(slice, own));
+				const copied = fieldClipboardSlice(pastedFieldSlice(slice, own), () => true);
 				return atomic() ? copied : simpleFieldPasteSlice(copied, view?.state);
 			},
 			handleTextInput: (view, from, to, text) => {

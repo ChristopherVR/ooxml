@@ -211,8 +211,8 @@ export function readClipboardCell(value: unknown): ClipboardCell {
 }
 
 /** The JSON of one of the attributes above; undefined for one that is none, or far too long. */
-export function parseClipboardData(text: string | null | undefined): unknown {
-	if (!text || text.length > 20_000) return undefined;
+export function parseClipboardData(text: string | null | undefined, longest = 20_000): unknown {
+	if (!text || text.length > longest) return undefined;
 	try {
 		return JSON.parse(text);
 	} catch {

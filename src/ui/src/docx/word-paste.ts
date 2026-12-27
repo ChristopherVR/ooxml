@@ -17,7 +17,23 @@ import {
 import { Fragment, Slice, type Node } from 'prosemirror-model';
 import { Plugin, PluginKey, type EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { isSharedDocument, NotePartsStep, readTablesOfHtml } from 'ooxml-core/docx/ui';
+import {
+	isPasteOrDrop,
+	isSharedDocument,
+	NotePartsStep,
+	pastedCommentsOf,
+	readTablesOfHtml,
+	withoutReferences,
+	withReferences,
+	type PastedReferences,
+} from 'ooxml-core/docx/ui';
+import {
+	copiedParts,
+	keptDrag,
+	newRevisionIds,
+	pasteTools,
+	type CopiedParts,
+} from './copied-parts';
 import { knownLists } from './known-lists';
 import { pasteBlocksInCell, settlePastedTables } from './pasted-tables';
 import { PastedWordNotes } from './word-paste-notes';
@@ -62,24 +78,78 @@ export function wordHtmlForPaste(
 export const wordPasteKey = new PluginKey('dveWordPaste');
 
 /** Styles and notes a paste would add to the document, until the edit is accepted. */
-interface StagedParts {
+export interface StagedParts {
 	doc: Node;
 	styles: WordPasteStyles;
 	notes?: PastedWordNotes | undefined;
 }
 
-/** The staged catalogs and notes the content between `from` and `to` of `doc` really uses. */
-function insertedParts(staged: StagedParts, doc: Node, from: number, to: number) {
+/** The staged catalogs and notes that `doc` really uses. */
+function insertedParts(staged: StagedParts, doc: Node) {
 	// The slice can merge into the destination paragraph and lose its first style.
 	const used = new Set<string>();
 	const references = new Set<string>();
-	doc.nodesBetween(from, to, (node) => {
+	doc.descendants((node) => {
 		if (node.type.name === 'paragraph') used.add(node.attrs.style);
 		if (node.type.name === 'noteReference') references.add(`${node.attrs.kind}:${node.attrs.id}`);
+		if (typeof node.attrs.format === 'string')
+			used.add(/"style":"([^"\\]*)"/.exec(node.attrs.format)?.[1] ?? '');
 		for (const mark of node.marks) if (mark.type.name === 'characterStyle') used.add(mark.attrs.id);
 	});
 	const notes = staged.notes?.insertedParts(references, used);
 	return { notes, catalogs: staged.styles.insertedCatalogs(used) };
+}
+
+/** What the text being pasted in `view` names, in this document's terms; undefined when unknown. */
+export const pasteReferences = (view: EditorView): PastedReferences | undefined =>
+	wordPasteKey.get(view.state)?.spec.references(view);
+
+/**
+ * `html` with only the kinds of the nodes that ProseMirror says are around what it holds: their
+ * attributes are read by no parse rule, and only this page's own copies are known to be right.
+ */
+function withPlainContext(html: string): string {
+	return html.replace(
+		/(data-pm-slice\s*=\s*)(?:"([^"]*)"|'([^']*)'|[^\s>]+)/gi,
+		(_all, name: string, double?: string, single?: string) => {
+			const [, open, context] =
+				/^(\d+ \d+(?: -\d+)? )(.*)$/s.exec((double ?? single ?? '').replaceAll('&quot;', '"')) ??
+				[];
+			let kinds: unknown[] = [];
+			try {
+				const read: unknown = JSON.parse(context ?? '[]');
+				if (Array.isArray(read))
+					kinds = read.slice(0, 32).map((each, at) => (at % 2 ? null : each));
+			} catch {
+				// Not one that this editor wrote.
+			}
+			const safe = kinds.every((kind) => kind === null || /^\w+$/.test(String(kind)));
+			return `${name}'${open ?? '0 0 '}${safe ? JSON.stringify(kinds) : '[]'}'`;
+		},
+	);
+}
+
+/** The last pasted paragraph is the one it goes into: the text after it there keeps its look. */
+function endingIn(slice: Slice, { $to }: EditorState['selection']): Slice {
+	const { content, openStart, openEnd } = slice;
+	const last = content.lastChild;
+	const target = $to.parent;
+	if (
+		content.childCount < 2 ||
+		!openEnd ||
+		last?.type.name !== 'paragraph' ||
+		target.type !== last.type ||
+		$to.parentOffset === target.content.size
+	)
+		return slice;
+	// Its ranges are placed by what follows the text, and the change of its end stays with it.
+	const { id, bookmarkAnchors, bookmarks, permissions } = last.attrs;
+	const own = { ...target.attrs, id, bookmarkAnchors, bookmarks, permissions };
+	return new Slice(
+		content.replaceChild(content.childCount - 1, last.type.create(own, last.content, last.marks)),
+		openStart,
+		openEnd,
+	);
 }
 
 /** `slice`, which goes into `doc`, without the lists that are none there. */
@@ -104,30 +174,56 @@ export function withoutUnknownLists(slice: Slice, model: DocumentModel, doc: Nod
  * Normalises pasted Word HTML; `mode` is read at each paste. `documentParts` says where the styles
  * and notes of the copied text go: `true` keeps both in this editor's own document (the body), a
  * function receives the styles, just after the paste, for an editor of a header, footer or note
- * (Word has no notes there, so theirs stay text), and `false` adds neither.
+ * (Word has no notes there: the references are left out), `'notes'` adds no styles (a room, which
+ * does not share them), and `false` adds neither.
  */
 export function wordPastePlugin(
 	model: () => DocumentModel,
 	mode: () => WordPasteMode = () => 'source',
 	pictures?: () => readonly (InlineImage | undefined)[] | undefined,
-	documentParts: boolean | ((catalogs: StyleCatalogs) => void) = false,
+	documentParts: boolean | 'notes' | ((catalogs: StyleCatalogs) => void) = false,
 ): Plugin {
 	let fromWord = false;
 	let copiedHere = false;
 	let pending: StagedParts | undefined;
+	let from: CopiedParts | undefined;
+	let known: PastedReferences | undefined;
+	/** The text that is dropped is a copy of what is dragged (Ctrl, or Option on a Mac). */
+	let dropsCopy = false;
 	const story = typeof documentParts === 'function' ? documentParts : undefined;
+	const stage = (view: EditorView): StagedParts => {
+		const target = model();
+		const allowParts = Boolean(documentParts) && !target.protection?.enforced;
+		const { doc } = view.state;
+		const styles = new WordPasteStyles(
+			styleCatalogsOf(target),
+			allowParts && documentParts !== 'notes',
+		);
+		const notes =
+			allowParts && !story
+				? new PastedWordNotes(doc, view.dom.ownerDocument, target, isSharedDocument(view.state))
+				: undefined;
+		known = undefined;
+		// What an earlier paste, which was not made, would have brought.
+		pastedCommentsOf(view.state)?.bring([]);
+		for (const { spec } of view.state.plugins) spec.bringRanges?.(null);
+		return (pending = { doc, styles, notes });
+	};
 	return new Plugin({
 		key: wordPasteKey,
+		/** For a drawing in the text too, whose own text names the same things. */
+		references: (view: EditorView) => {
+			if (known || !from || !pending) return known;
+			return (known = pasteTools()?.referencesInto(view, from, pending, model(), Boolean(story)));
+		},
 		...(story && {
 			view: () => ({
 				update(view: EditorView, previous: EditorState) {
 					const staged = pending;
+					if (view.state.doc === previous.doc) return;
 					pending = undefined;
-					if (!staged || staged.doc !== previous.doc || view.state.doc === previous.doc) return;
-					const from = previous.selection.from;
-					const to = view.state.selection.to;
-					if (from > to) return;
-					const { catalogs } = insertedParts(staged, view.state.doc, from, to);
+					if (staged?.doc !== previous.doc) return;
+					const { catalogs } = insertedParts(staged, view.state.doc);
 					if (catalogs) story(catalogs);
 				},
 			}),
@@ -142,61 +238,69 @@ export function wordPastePlugin(
 				model().protection?.enforced ||
 				oldState.doc.attrs.styleCatalogs !== next.doc.attrs.styleCatalogs ||
 				oldState.doc.attrs.noteParts !== next.doc.attrs.noteParts ||
-				!transactions.some((tr) => tr.docChanged && tr.getMeta('uiEvent') === 'paste')
+				!transactions.some((tr) => tr.docChanged && isPasteOrDrop(tr))
 			)
 				return null;
-			const from = oldState.selection.from;
-			const to = next.selection.to;
-			if (from > to) return null;
-			const { notes, catalogs } = insertedParts(staged, next.doc, from, to);
+			const { notes, catalogs } = insertedParts(staged, next.doc);
 			const tr = next.tr;
 			if (notes) tr.step(new NotePartsStep(notes));
 			if (catalogs) tr.setDocAttribute('styleCatalogs', catalogs);
 			return tr.docChanged ? tr : null;
 		},
 		props: {
+			handleDOMEvents: {
+				drop: (view, event) => {
+					const copies = view.someProp('dragCopies', (test) => test(event));
+					dropsCopy =
+						copies ?? (/Mac|iP(?:hone|ad)/.test(navigator.platform) ? event.altKey : event.ctrlKey);
+					return false;
+				},
+			},
 			handlePaste: (view, _event, slice) => pasteBlocksInCell(view, slice),
 			transformPastedHTML: (html, view) => {
-				pending = undefined;
 				copiedHere = html.includes('data-pm-slice');
-				const target = model();
-				const allowParts = Boolean(documentParts) && !target.protection?.enforced;
-				const styles = new WordPasteStyles(styleCatalogsOf(target), allowParts);
-				const notes =
-					allowParts && !story
-						? new PastedWordNotes(
-								view.state.doc,
-								view.dom.ownerDocument,
-								target,
-								isSharedDocument(view.state),
-							)
-						: undefined;
-				const normalized = wordHtmlForPaste(html, target, mode(), pictures?.(), styles, notes);
-				if (allowParts && (styles.created.size || notes?.size))
-					pending = { doc: view.state.doc, styles, notes };
+				const { styles, notes } = stage(view);
+				const normalized = wordHtmlForPaste(html, model(), mode(), pictures?.(), styles, notes);
 				fromWord = normalized !== null;
-				return normalized ?? readTablesOfHtml(html);
+				from = fromWord ? undefined : copiedParts(html);
+				return normalized ?? readTablesOfHtml(from ? html : withPlainContext(html));
 			},
-			transformPasted: (pasted, view) => {
-				// What is dragged here stays in its list, also in one that only others know: the number is
-				// that of the paragraph in this document.
-				const { $from, empty } = view.state.selection;
-				const slice = view.dragging
-					? pasted
-					: settlePastedTables(
-							withoutUnknownLists(pasted, model(), view.state.doc),
-							model(),
-							copiedHere,
-							view.state.selection,
+			transformPasted: (pasted, view, plain) => {
+				const { state, dragging } = view;
+				if (plain || (dragging && !dropsCopy)) return pasted;
+				const ours = dragging ? keptDrag() : from;
+				if (dragging) {
+					stage(view);
+					from = ours;
+				}
+				const references = pasteReferences(view);
+				const { catalogs } = pending?.styles ?? { catalogs: {} };
+				const named = references
+					? withReferences(pasted, references)
+					: withoutReferences(
+							pasted,
+							catalogs,
+							(node) => pending?.notes?.has(node) === true,
+							newRevisionIds(),
 						);
+				from = undefined;
+				if (dragging) return named;
+				const { $from, empty } = state.selection;
+				const settled = settlePastedTables(
+					withoutUnknownLists(named, model(), state.doc),
+					model(),
+					copiedHere,
+					state.selection,
+				);
+				const slice = copiedHere ? endingIn(settled, state.selection) : settled;
 				copiedHere = false;
-				const word = fromWord;
+				const whole = fromWord || (ours && slice.content.childCount > 1);
 				fromWord = false;
 				// Into an empty paragraph, Word's first pasted paragraph keeps its own list and
 				// style: the slice starts with a whole paragraph instead of merging into it.
 				const first = slice.content.firstChild;
 				if (
-					!word ||
+					!whole ||
 					!empty ||
 					slice.openStart === 0 ||
 					$from.parent.type.name !== 'paragraph' ||

@@ -19,6 +19,7 @@ import { imageNodeSpec } from 'ooxml-core/docx/ui';
 import { controlFromData, jsonOf, markSpecs } from 'ooxml-core/docx/ui';
 import { nestedPreviewDom } from './nested-preview-dom';
 import { equationNodeSpec } from './equation-schema';
+import { controlsFromDom, paragraphFromDom } from './paragraph-clipboard';
 import { cellFromDom, rowFromDom, tableFromDom } from './table-clipboard';
 import type { ContentControl } from 'ooxml-core/docx';
 
@@ -252,6 +253,8 @@ export const schema = new Schema({
 						bookmarks: (el as HTMLElement).dataset.bookmarks
 							? (el as HTMLElement).dataset.bookmarks!.split(',')
 							: [],
+						...paragraphFromDom(el as HTMLElement),
+						...controlsFromDom(el as HTMLElement),
 					}),
 				},
 			],
@@ -351,7 +354,9 @@ export const schema = new Schema({
 				 */
 				copiedFrom: { default: null },
 			},
-			parseDOM: [{ tag: 'table', getAttrs: tableFromDom }],
+			parseDOM: [
+				{ tag: 'table', getAttrs: (el) => ({ ...tableFromDom(el), ...controlsFromDom(el) }) },
+			],
 			toDOM: (node) => {
 				// Columns come from the table grid, as in Word and Print Layout, not from cell widths.
 				let columns = 0;

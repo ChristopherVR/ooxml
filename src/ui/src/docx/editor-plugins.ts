@@ -57,7 +57,7 @@ function pastePlugins(host: BodyPluginHost): Plugin[] {
 			() => host.model(),
 			() => (controller.option === 'merge' ? 'merge' : 'source'),
 			() => controller.payload?.pictures,
-			!host.yjs,
+			host.yjs ? 'notes' : true,
 		),
 		pasteOptionsPlugin(controller),
 		inkPastePlugin(),

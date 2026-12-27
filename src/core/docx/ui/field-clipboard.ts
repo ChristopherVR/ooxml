@@ -1,5 +1,7 @@
 import { Fragment, Slice, type Node } from 'prosemirror-model';
+import type { EditorState } from 'prosemirror-state';
 import { fieldRefusedInPaste } from '../field-from-outside';
+import { fieldResultRanges } from './field-results';
 import { inlineRunProperties, updatedInlineRunAttributes } from './inline-run-properties';
 
 /**
@@ -225,16 +227,37 @@ function wholeFields(slice: Slice, allows?: (content: string | undefined) => boo
 
 /**
  * Incomplete field fragments become literals; complete complex fields retain their markers and
- * result, without their identity.
+ * result, without their identity. A field without markers has only its result in the slice, so
+ * `isWhole` tells whether the one at a position of the slice is all there.
  */
-export function fieldClipboardSlice(slice: Slice): Slice {
+export function fieldClipboardSlice(
+	slice: Slice,
+	isWhole: (pos: number) => boolean = () => false,
+): Slice {
 	const complete = wholeFields(slice);
 	return projectFields(
 		slice,
 		complete,
-		({ simple }, pos) => !simple && complete.has(pos),
+		({ simple }, pos) => (simple ? isWhole(pos) : complete.has(pos)),
 		withoutIdentity,
 	);
+}
+
+/**
+ * `slice`, copied from the selection of `state`, with the fields that are whole in it. A selection
+ * of just what a field shows is its text, as with a field that has markers.
+ */
+export function copiedFieldSlice(slice: Slice, { doc, selection }: EditorState): Slice {
+	const { from, to } = selection;
+	const cut = fieldResultRanges(doc).filter(
+		(range) =>
+			range.mark.attrs.simple &&
+			(range.from < from || range.to > to || (range.from === from && range.to === to)),
+	);
+	return fieldClipboardSlice(slice, (pos) => {
+		const at = pos - slice.openStart + from;
+		return !cut.some((range) => at < range.to && at >= Math.max(from, range.from));
+	});
 }
 
 /**

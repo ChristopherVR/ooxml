@@ -1,9 +1,9 @@
 // A pasted content control gets a new id when the document already has a control with its id.
 // Ids are unique in a document (ECMA-376 17.5.2.18: Word gives a repeated one a new id when it
 // opens the file), and a copy pasted beside its source must be operated and saved as itself.
-// Text pasted inside a control joins it, as typed text does, so that control keeps its id. Block
-// controls keep their ids: the writer joins a new block to the control of the block before it by
-// id, as it does for a paragraph typed at the end of one.
+// Text pasted inside a control joins it, as typed text does, so that control keeps its id: the
+// writer joins a new block to the control of the block before it by id, as it does for a paragraph
+// typed at the end of one.
 // A pasted control keeps its verbatim properties only when this editor is where they come from, the
 // rule content-control-sources.ts applies to an inline control's `w:sdtPr`. HTML from another page
 // brings more: a cell's control in `data-sdt`, and in its slice context (`data-pm-slice`) any
@@ -26,6 +26,9 @@ type Verbatim = 'sourceXml' | 'endSourceXml';
 const VERBATIM: readonly Verbatim[] = ['sourceXml', 'endSourceXml'];
 /** What is checked here of an inline control: `pastedControlSources` checks its `sourceXml`. */
 const INLINE: readonly Verbatim[] = ['endSourceXml'];
+
+/** Block controls around one another: more than any document has. */
+const MAX_AROUND = 16;
 
 const sourcesOf = (
 	control: ContentControl | undefined,
@@ -56,6 +59,34 @@ export function nodeControlOf(
 	}
 }
 
+/** The controls around a paragraph or a table, outermost first; those that are none are left out. */
+export function blockControlsOf({ attrs }: ProseMirrorNode): ContentControl[] {
+	const { contentControl: own, outerContentControls: outer } = attrs;
+	if (!own) return [];
+	const around: unknown[] = Array.isArray(outer) ? outer.slice(0, MAX_AROUND) : [];
+	return [...around, own].flatMap((each) => controlFromValue(each, 'block') ?? []);
+}
+
+/**
+ * The block controls that `from`..`to` of `doc` holds whole, by id: Word copies a control with what
+ * is in it, and the text alone of a part of it.
+ */
+export function wholeBlockControls(
+	doc: ProseMirrorNode,
+	from: number,
+	to: number,
+): ReadonlySet<string> {
+	const whole = new Map<string, boolean>();
+	doc.descendants((node, pos) => {
+		if (node.isInline) return false;
+		if (!/^(?:paragraph|table)$/.test(node.type.name)) return true;
+		const inside = pos + 1 >= from && pos + node.nodeSize - 1 <= to;
+		for (const { id } of blockControlsOf(node)) whole.set(id, inside && whole.get(id) !== false);
+		return node.type.name === 'table';
+	});
+	return new Set([...whole].flatMap(([id, inside]) => (inside ? [id] : [])));
+}
+
 /** The attributes of `node` with `control` as the control it holds, or with none. */
 function attrsWithControl(node: ProseMirrorNode, control: ContentControl | undefined): Attrs {
 	if (node.type.name !== 'tableRow') return { ...node.attrs, contentControl: control ?? null };
@@ -83,9 +114,34 @@ export function otherControlSourcesOf(slice: Slice): string[] {
 	slice.content.descendants((node) => {
 		const holds = nodeControlOf(node);
 		if (holds) sources.push(...sourcesOf(controlFromValue(holds.value, holds.level)));
+		if (holds?.level === 'block')
+			for (const each of blockControlsOf(node).slice(0, -1)) sources.push(...sourcesOf(each));
 		for (const control of controlsOf(node)) sources.push(...sourcesOf(control, INLINE));
 	});
 	return sources;
+}
+
+/** The blocks of `slice` in the block controls around the caret, as text typed there is. */
+function insideControls(slice: Slice, { $from }: EditorView['state']['selection']): Slice {
+	const around = blockControlsOf($from.parent);
+	if (!around.length) return slice;
+	const ids = new Set(around.map(({ id }) => id));
+	const nodes = slice.content.content.map((node) => {
+		if (!/^(?:paragraph|table)$/.test(node.type.name)) return node;
+		const own = blockControlsOf(node).filter(({ id }) => !ids.has(id));
+		const chain = [...around, ...own].slice(-MAX_AROUND);
+		const outer = chain.slice(0, -1);
+		return node.type.create(
+			{
+				...node.attrs,
+				contentControl: chain.at(-1),
+				outerContentControls: outer.length ? outer : null,
+			},
+			node.content,
+			node.marks,
+		);
+	});
+	return new Slice(Fragment.fromArray(nodes), slice.openStart, slice.openEnd);
 }
 
 /**
@@ -101,7 +157,8 @@ export function pastedControlSlice(
 	plain = false,
 	copied: ReadonlySet<string> = new Set(),
 ): Slice {
-	if (!view || plain || view.dragging?.move) return slice;
+	if (!view || view.dragging?.move) return slice;
+	if (plain) return insideControls(slice, view.state.selection);
 	const { doc, selection, storedMarks } = view.state;
 	const spans = everyControlSpan(doc);
 	const inDocument = new Set(spans.map((span) => span.control.id));
@@ -136,6 +193,7 @@ export function pastedControlSlice(
 	const taken = new Set(inDocument);
 	slice.content.descendants((node) => {
 		for (const { id } of controlsOf(node)) taken.add(id);
+		for (const { id } of node.isInline ? [] : blockControlsOf(node)) taken.add(id);
 		const id = (node.attrs.contentControl as ContentControl | null | undefined)?.id;
 		const row = rowControlOf(node)?.id;
 		for (const found of [id, row]) if (found) taken.add(found);
@@ -151,7 +209,8 @@ export function pastedControlSlice(
 		}
 		return { ...control, id };
 	};
-	/** The control a pasted node holds, as it is taken; block controls keep their ids. */
+	if (!view.dragging) for (const { id } of blockControlsOf(selection.$from.parent)) joined.add(id);
+	/** The control a pasted node holds, as it is taken. */
 	const pastedControl = (
 		value: unknown,
 		level: ContentControl['level'],
@@ -159,7 +218,7 @@ export function pastedControlSlice(
 		const control = controlFromValue(value, level);
 		if (!control) return undefined;
 		const kept = withOwnSources(control, VERBATIM);
-		return level === 'block' ? kept : withNewId(kept);
+		return level === 'block' && joined.has(kept.id) ? kept : withNewId(kept);
 	};
 	const inlineOf = (node: ProseMirrorNode): ProseMirrorNode => {
 		const pasted = controlsOf(node);
@@ -175,9 +234,17 @@ export function pastedControlSlice(
 		const holds = nodeControlOf(node);
 		const pasted = holds?.value == null ? undefined : pastedControl(holds.value, holds.level);
 		const changed = holds?.value != null && pasted !== holds.value;
-		if (!changed && content === node.content) return node;
+		const around: unknown = node.attrs.outerContentControls;
+		if (!changed && !around && content === node.content) return node;
+		const attrs = changed ? attrsWithControl(node, pasted) : node.attrs;
+		const outer =
+			pasted && around
+				? blockControlsOf(node)
+						.slice(0, -1)
+						.map((each) => pastedControl(each, 'block')!)
+				: [];
 		return node.type.create(
-			changed ? attrsWithControl(node, pasted) : node.attrs,
+			around ? { ...attrs, outerContentControls: outer.length ? outer : null } : attrs,
 			content,
 			node.marks,
 		);
@@ -193,5 +260,7 @@ export function pastedControlSlice(
 		return changed ? Fragment.fromArray(nodes) : fragment;
 	};
 	const content = fragmentOf(slice.content);
-	return content === slice.content ? slice : new Slice(content, slice.openStart, slice.openEnd);
+	const pasted =
+		content === slice.content ? slice : new Slice(content, slice.openStart, slice.openEnd);
+	return view.dragging ? pasted : insideControls(pasted, selection);
 }

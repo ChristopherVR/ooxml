@@ -10,7 +10,7 @@ import { CARRIES_ANCHORS_META } from './anchor-mapping';
 import { commentIdsFromNode } from './comment-anchors';
 import { hasInlineRunAttributes } from './inline-formatting';
 import { commentThreadsFromDoc, setCommentThreads } from './comment-history';
-import { fromRoom, pastedRanges } from './pasted-ranges';
+import { fromRoom, isPasteOrDrop, pastedRanges } from './pasted-ranges';
 import { DERIVED_TRANSACTION_META, trackChangesPluginKey } from './track-changes-mode';
 import type { Comment } from '../model';
 
@@ -74,6 +74,26 @@ function coverage(doc: Node, from: number, to: number, into = new Map<string, nu
 	});
 	return into;
 }
+
+/** The comments that `from`..`to` of `doc` holds all anchored text of: Word copies only those. */
+export function wholeComments(doc: Node, from: number, to: number): ReadonlySet<string> {
+	const all = coverage(doc, 0, doc.content.size);
+	const whole = [...coverage(doc, from, to)].filter(([id, count]) => count === all.get(id));
+	return new Set(whole.map(([id]) => id));
+}
+
+/** How a paste brings the comments of text that was copied from another document. */
+export interface PastedComments {
+	/** The threads the document has; undefined where comments are left alone. */
+	threads(state: EditorState): readonly Comment[] | undefined;
+	newId(): string;
+	/** The threads of the paste about to be made: those it really anchors are added with it. */
+	bring(threads: readonly Comment[]): void;
+}
+
+/** The comments of the editor with `state`; undefined where it keeps none (a header or a note). */
+export const pastedCommentsOf = (state: EditorState): PastedComments | undefined =>
+	state.plugins.find((plugin) => plugin.spec.pastedComments)?.spec.pastedComments;
 
 let pasteSerial = 0;
 
@@ -209,8 +229,30 @@ export function commentLifecyclePlugin(store?: CommentThreadStore): Plugin {
 	const threadsOf = (state: EditorState) =>
 		store ? store.threads(state) : commentThreadsFromDoc(state.doc);
 	const key = new PluginKey<Change | null>('docx-comment-lifecycle');
+	let brought: readonly Comment[] = [];
+	const pastedComments: PastedComments = {
+		threads: threadsOf,
+		newId: store?.newId ?? pasteId,
+		bring: (threads) => {
+			brought = threads;
+		},
+	};
+	/** The brought threads that `doc` anchors; `inline` gets where its objects have them. */
+	const arrived = (doc: Node, inline: Map<string, number[]>): Comment[] => {
+		if (!brought.length) return [];
+		const there = anchored(doc);
+		const threads = brought.filter(({ id, parentId }) => there.has(parentId ?? id));
+		const roots = new Set(threads.map(({ id }) => id));
+		doc.descendants((node, pos) => {
+			if (!node.isInline || node.isText || !hasInlineRunAttributes(node)) return;
+			for (const id of commentIdsFromNode(node))
+				if (roots.has(id)) inline.set(id, [...(inline.get(id) ?? []), pos]);
+		});
+		return threads;
+	};
 	return new Plugin<Change | null>({
 		key,
+		pastedComments,
 		// The threads an edit leaves, for the store to commit once the edit is applied.
 		state: {
 			init: (): Change | null => null,
@@ -248,13 +290,16 @@ export function commentLifecyclePlugin(store?: CommentThreadStore): Plugin {
 				return null;
 			const threads = threadsOf(newState);
 			if (!threads) return null;
+			const inline = new Map<string, number[]>();
+			const incoming = transactions.some(isPasteOrDrop) ? arrived(newState.doc, inline) : [];
+			brought = [];
 			const kept = store && keptByTracking(transactions, key.getState(newState), newState);
 			if (kept) return newState.tr.setMeta(key, kept);
 			const tr = newState.tr;
-			const inline = new Map<string, number[]>();
-			const pasted = pasteComments(tr, transactions, threads, store?.newId ?? pasteId, inline);
+			const copies = pasteComments(tr, transactions, threads, pastedComments.newId, inline);
 			// Text can name a comment the document does not have: the copy then names none.
-			if (!threads.length) return tr.docChanged ? tr : null;
+			if (!threads.length && !incoming.length) return tr.docChanged ? tr : null;
+			const pasted = incoming.length ? [...(copies ?? threads), ...incoming] : copies;
 			let current = pasted ?? threads;
 			const candidates = transactions.some((item) => item.getMeta('uiEvent') === 'cut')
 				? new Set<string>()

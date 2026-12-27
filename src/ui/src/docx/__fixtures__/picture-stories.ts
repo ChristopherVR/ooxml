@@ -7,6 +7,7 @@ import { NodeSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { afterEach, beforeAll, vi } from 'vitest';
 import type { EditorCore } from '../editor-core';
+import { loadPasteTools } from '../copied-parts';
 import { registerDocxEditor, type DocxEditorElement } from '../index';
 
 /** Call once in a test file that mounts the editor. */
@@ -25,7 +26,7 @@ export function setUpEditors(): void {
 }
 
 const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-const NS = [
+export const NS = [
 	'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"',
 	'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"',
 	'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"',
@@ -78,8 +79,10 @@ export const pictureRun = (drawing: DrawingXml) => `<w:r>${drawingXml(drawing)}<
 export const textRun = (text: string) => `<w:r><w:t xml:space="preserve">${text}</w:t></w:r>`;
 export const paragraph = (content: string) => `<w:p>${content}</w:p>`;
 
-const relationship = (id: string, type: string, target: string, external = false) =>
-	`<Relationship Id="${id}" Type="${R}/${type}" Target="${target}"${external ? ' TargetMode="External"' : ''}/>`;
+const attribute = (text: string) =>
+	text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
+export const relationship = (id: string, type: string, target: string, external = false) =>
+	`<Relationship Id="${attribute(id)}" Type="${R}/${attribute(type)}" Target="${attribute(target)}"${external ? ' TargetMode="External"' : ''}/>`;
 export const imageRel = (id: string, target: string) => relationship(id, 'image', target);
 export const externalRel = (id: string, type: string, target: string) =>
 	relationship(id, type, target, true);
@@ -108,6 +111,8 @@ export async function packageOf({ body, bodyRels, settings = '', parts = {} }: P
 		'word/footnotes.xml': 'footnotes',
 		'word/endnotes.xml': 'endnotes',
 		'word/comments.xml': 'comments',
+		'word/styles.xml': 'styles',
+		'word/numbering.xml': 'numbering',
 	};
 	const overrides = ['word/document.xml', ...Object.keys(parts)]
 		.filter((name) => name === 'word/document.xml' || types[name])
@@ -224,7 +229,7 @@ export async function openPackage(bytes: Uint8Array) {
 	const editor = document.createElement('docx-editor') as DocxEditorElement;
 	document.body.append(editor);
 	// Loaded on first use: what the tests wait for is the command and not its module.
-	await import('../picture-change');
+	await Promise.all([import('../picture-change'), loadPasteTools()]);
 	await editor.load(bytes);
 	const errors: string[] = [];
 	editor.addEventListener('document-error', (event) => {

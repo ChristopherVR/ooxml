@@ -11,7 +11,7 @@ export const inlineRunFormattingAttrs: Record<string, AttributeSpec> = Object.fr
 );
 
 /** The properties in an attribute's JSON; a co-author's editor can put any text there. */
-function propertiesOf(json: unknown): Record<string, unknown> {
+export function propertiesOf(json: unknown): Record<string, unknown> {
 	try {
 		const value: unknown = typeof json === 'string' ? JSON.parse(json) : {};
 		return value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
