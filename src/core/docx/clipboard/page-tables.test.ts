@@ -186,9 +186,8 @@ describe('the tables of a page', () => {
 
 	it('leaves a copy of this editor to its own attributes', () => {
 		const own = `<table ${TABLE_DATA}="{&quot;cellSpacing&quot;:40}" style="border:9px solid red"><tbody><tr><td ${CELL_DATA}="{}" style="background:red"><p>a</p></td></tr></tbody></table>`;
-		const html = readTablesOfHtml(own);
-		expect(table(html)).toEqual({ cellSpacing: 40 });
-		expect(html).not.toContain('red');
+		expect(readTablesOfHtml(own)).toBe(own);
+		expect(table(own)).toEqual({ cellSpacing: 40 });
 	});
 });
 
