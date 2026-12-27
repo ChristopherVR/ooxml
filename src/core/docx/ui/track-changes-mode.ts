@@ -9,6 +9,7 @@ import { trackRunFormatting } from './track-run-formatting';
 import { trackParagraphFormatting } from './track-paragraph-formatting';
 import { trackSectionFormatting } from './track-section-formatting';
 import { trackTableFormatting } from './table-property-revision';
+import { RESTRUCTURE_TABLE_META } from './table-structure-guard';
 import { trackTableStructure, withInsertedRows } from './track-table-rows';
 import {
 	canonicalHardBreak,
@@ -209,6 +210,15 @@ function applyTrackedReplace(
 	return change;
 }
 
+/** `tracked` with the comments again that went with the text it keeps. */
+function keepingThreads(tracked: Transaction, transactions: readonly Transaction[]): Transaction {
+	for (const tr of [...transactions].reverse())
+		if (tr.getMeta(DERIVED_TRANSACTION_META))
+			for (const [index, step] of [...tr.steps.entries()].reverse())
+				if (step instanceof DocAttrStep) tracked.step(step.invert(tr.docs[index]!));
+	return tracked.setMeta(trackChangesPluginKey, { tracked: true, replay: true });
+}
+
 /** Names link both move sides; shared client identity avoids per-second counter collisions. */
 const nextMoveName = () => `move${createClientId().replaceAll('-', '')}`;
 
@@ -333,9 +343,9 @@ export function trackChangesPlugin(
 				idGenerator('revision'),
 			);
 			if (table === 'untracked') return null;
-			if (table) return table.setMeta(trackChangesPluginKey, { tracked: true, replay: true });
+			if (table) return keepingThreads(table, transactions);
 			const boundary = trackParagraphBoundary(steps, oldState, newState, author, date, idGenerator);
-			if (boundary) return boundary.setMeta(trackChangesPluginKey, { tracked: true, replay: true });
+			if (boundary) return keepingThreads(boundary, transactions);
 			if (!steps.length || !steps.every((step) => step instanceof ReplaceStep)) {
 				if (newState.doc.attrs.trackFormatting === false && !forcesFormatting()) return null;
 				const formatting =
@@ -423,6 +433,8 @@ export function trackChangesPlugin(
 			replayControlSteps(result, controlSteps, places, new Set(insertionIds), new Set(deletionIds));
 			// The guards judged this edit when it was made; what they let past, they let past here.
 			if (controlSteps.length) result.setMeta(CONTROL_EDIT_META, true);
+			if (relevant.some((tr) => tr.getMeta(RESTRUCTURE_TABLE_META)))
+				result.setMeta(RESTRUCTURE_TABLE_META, true);
 			result.setMeta(trackChangesPluginKey, meta);
 			return result;
 		},

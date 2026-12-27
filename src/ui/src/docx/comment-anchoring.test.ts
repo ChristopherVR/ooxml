@@ -155,6 +155,27 @@ describe('comment ranges in the editor', () => {
 		expect(xml).toContain(`${start(0)}<w:r><w:t>bb</w:t></w:r></w:p>`);
 		expect(xml).toContain(`<w:r><w:t>bb</w:t></w:r>${end(0)}`);
 	});
+	it('keeps the comment of text whose deletion is tracked until that is accepted', async () => {
+		const bytes = await docx(
+			`<w:p>${run('aaa ')}${start(0)}${run('bbb')}${end(0)}${run(' ccc')}</w:p><w:p>${run('ddd')}</w:p>`,
+		);
+		for (const whole of [false, true]) {
+			const { editor, view } = await open(bytes);
+			view.dispatch(view.state.tr.setDocAttribute('trackChanges', true));
+			const from = at(view, 'bbb');
+			view.dispatch(
+				whole
+					? view.state.tr.delete(0, view.state.doc.child(0).nodeSize)
+					: view.state.tr.delete(from, from + 3),
+			);
+			expect(view.state.doc.textContent).toBe('aaa bbb cccddd');
+			expect(await bodyOf(await editor.saveBytes())).toContain('<w:delText>bbb</w:delText>');
+			expect(comments(editor)).toHaveLength(1);
+			acceptAllChanges(view);
+			expect(view.state.doc.textContent).toBe(whole ? 'ddd' : 'aaa  cccddd');
+			expect(comments(editor)).toHaveLength(0);
+		}
+	});
 	it('resolving a change that takes the whole range deletes the comment, as Word does', async () => {
 		const tracked = (kind: 'del' | 'ins', text: string) =>
 			`<w:${kind} w:id="9" w:author="B" w:date="2026-12-10T00:00:00Z"><w:r><w:${kind === 'del' ? 'delText' : 't'}>${text}</w:${kind === 'del' ? 'delText' : 't'}></w:r></w:${kind}>`;

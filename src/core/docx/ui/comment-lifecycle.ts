@@ -11,6 +11,7 @@ import { commentIdsFromNode } from './comment-anchors';
 import { hasInlineRunAttributes } from './inline-formatting';
 import { commentThreadsFromDoc, setCommentThreads } from './comment-history';
 import { fromRoom, pastedRanges } from './pasted-ranges';
+import { DERIVED_TRANSACTION_META, trackChangesPluginKey } from './track-changes-mode';
 import type { Comment } from '../model';
 
 /**
@@ -174,6 +175,30 @@ function pasteComments(
 	return [...threads, ...copies];
 }
 
+/** What an edit does to the threads: those it leaves, those there were, and the pasted anchors. */
+interface Change {
+	next: readonly Comment[];
+	previous: readonly Comment[];
+	inline: PastedInlineComments;
+}
+
+/** No change, when Track Changes put the text back whose comments `change` takes away. */
+function keptByTracking(
+	transactions: readonly Transaction[],
+	change: Change | null | undefined,
+	{ doc }: EditorState,
+): Change | undefined {
+	const tracked = transactions.some(
+		(tr) => (tr.getMeta(trackChangesPluginKey) as { replay?: boolean } | undefined)?.replay,
+	);
+	if (!tracked || !change || change.next.length >= change.previous.length) return undefined;
+	const left = new Set(change.next.map(({ id }) => id));
+	const there = anchored(doc);
+	return change.previous.some(({ id }) => !left.has(id) && there.has(id))
+		? { ...change, next: change.previous }
+		: undefined;
+}
+
 const pasteId = () => `dve-comment-paste-${Date.now().toString(36)}-${++pasteSerial}`;
 
 /**
@@ -183,11 +208,6 @@ const pasteId = () => `dve-comment-paste-${Date.now().toString(36)}-${++pasteSer
 export function commentLifecyclePlugin(store?: CommentThreadStore): Plugin {
 	const threadsOf = (state: EditorState) =>
 		store ? store.threads(state) : commentThreadsFromDoc(state.doc);
-	type Change = {
-		next: readonly Comment[];
-		previous: readonly Comment[];
-		inline: PastedInlineComments;
-	};
 	const key = new PluginKey<Change | null>('docx-comment-lifecycle');
 	return new Plugin<Change | null>({
 		key,
@@ -228,6 +248,8 @@ export function commentLifecyclePlugin(store?: CommentThreadStore): Plugin {
 				return null;
 			const threads = threadsOf(newState);
 			if (!threads) return null;
+			const kept = store && keptByTracking(transactions, key.getState(newState), newState);
+			if (kept) return newState.tr.setMeta(key, kept);
 			const tr = newState.tr;
 			const inline = new Map<string, number[]>();
 			const pasted = pasteComments(tr, transactions, threads, store?.newId ?? pasteId, inline);
@@ -248,7 +270,8 @@ export function commentLifecyclePlugin(store?: CommentThreadStore): Plugin {
 			if (current === threads) return null;
 			if (store) return tr.setMeta(key, { next: current, previous: threads, inline });
 			setCommentThreads(tr, current);
-			return tr;
+			// Tracked, the text stays and so does its comment.
+			return pasted ? tr : tr.setMeta(DERIVED_TRANSACTION_META, true);
 		},
 	});
 }
