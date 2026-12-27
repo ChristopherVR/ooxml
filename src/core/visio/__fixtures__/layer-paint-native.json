@@ -1,0 +1,712 @@
+{
+	"application": "Microsoft Visio",
+	"version": "16.0",
+	"build": 20625,
+	"cases": [
+		{
+			"name": "on red",
+			"shapeId": "2",
+			"colors": {
+				"line": "#ff0000",
+				"fill": "#ffffff",
+				"text": "#ff0000"
+			}
+		},
+		{
+			"name": "on red,same",
+			"shapeId": "3",
+			"colors": {
+				"line": "#ff0000",
+				"fill": "#ffffff",
+				"text": "#ff0000"
+			}
+		},
+		{
+			"name": "on red,half",
+			"shapeId": "4",
+			"colors": {
+				"line": "#ff0000",
+				"fill": "#ffffff",
+				"text": "#ff0000"
+			}
+		},
+		{
+			"name": "on half,red",
+			"shapeId": "5",
+			"colors": {
+				"line": "#e36464",
+				"fill": "#e3e3e3",
+				"text": "#f17272"
+			}
+		},
+		{
+			"name": "on red,index",
+			"shapeId": "6",
+			"colors": {
+				"line": "#0000ff",
+				"fill": "#00ff00",
+				"text": "#00a0a0"
+			}
+		},
+		{
+			"name": "on index,index2",
+			"shapeId": "7",
+			"colors": {
+				"line": "#ff0000",
+				"fill": "#ffffff",
+				"text": "#ff0000"
+			}
+		},
+		{
+			"name": "on red,blue",
+			"shapeId": "8",
+			"colors": {
+				"line": "#0000ff",
+				"fill": "#00ff00",
+				"text": "#00a0a0"
+			}
+		},
+		{
+			"name": "on red,plain",
+			"shapeId": "9",
+			"colors": {
+				"line": "#0000ff",
+				"fill": "#00ff00",
+				"text": "#00a0a0"
+			}
+		},
+		{
+			"name": "on red,40",
+			"shapeId": "10",
+			"colors": {
+				"line": "#ff0000",
+				"fill": "#ffffff",
+				"text": "#ff0000"
+			}
+		},
+		{
+			"name": "on 40",
+			"shapeId": "11",
+			"colors": {
+				"line": "#0000ff",
+				"fill": "#00ff00",
+				"text": "#00a0a0"
+			}
+		},
+		{
+			"name": "on red,hidden-blue",
+			"shapeId": "12",
+			"colors": {
+				"line": "#0000ff",
+				"fill": "#00ff00",
+				"text": "#00a0a0"
+			}
+		},
+		{
+			"name": "on theme",
+			"shapeId": "13",
+			"colors": {
+				"line": "#9dbb61",
+				"fill": "#ffffff",
+				"text": "#9dbb61"
+			}
+		},
+		{
+			"name": "on theme,theme-copy",
+			"shapeId": "14",
+			"colors": {
+				"line": "#9dbb61",
+				"fill": "#ffffff",
+				"text": "#9dbb61"
+			}
+		},
+		{
+			"name": "on index",
+			"shapeId": "15",
+			"colors": {
+				"line": "#ff0000",
+				"fill": "#ffffff",
+				"text": "#ff0000"
+			}
+		},
+		{
+			"name": "on black",
+			"shapeId": "16",
+			"colors": {
+				"line": "#000000",
+				"fill": "#ffffff",
+				"text": "#000000"
+			}
+		},
+		{
+			"name": "on white",
+			"shapeId": "17",
+			"colors": {
+				"line": "#ffffff",
+				"fill": "#000000",
+				"text": "#ffffff"
+			}
+		},
+		{
+			"name": "on white-index",
+			"shapeId": "18",
+			"colors": {
+				"line": "#ffffff",
+				"fill": "#000000",
+				"text": "#ffffff"
+			}
+		},
+		{
+			"name": "on near-white",
+			"shapeId": "19",
+			"colors": {
+				"line": "#fefefe",
+				"fill": "#ffffff",
+				"text": "#fefefe"
+			}
+		},
+		{
+			"name": "on white-half",
+			"shapeId": "20",
+			"colors": {
+				"line": "#e3e3e3",
+				"fill": "#646464",
+				"text": "#b1b1b1"
+			}
+		},
+		{
+			"name": "white fill 0",
+			"shapeId": "21",
+			"colors": {
+				"line": "#ffffff",
+				"fill": "#c8c8c8",
+				"text": "#ffffff"
+			}
+		},
+		{
+			"name": "white fill 8",
+			"shapeId": "22",
+			"colors": {
+				"line": "#ffffff",
+				"fill": "#ffffff",
+				"text": "#ffffff"
+			}
+		},
+		{
+			"name": "gradient fill over 0",
+			"shapeId": "23",
+			"colors": {
+				"line": "#ff0000",
+				"fill": "#ffffff",
+				"text": "#ff0000"
+			}
+		},
+		{
+			"name": "gradient fill over 1",
+			"shapeId": "24",
+			"colors": {
+				"line": "#ff0000",
+				"fill": "#ffffff",
+				"text": "#ff0000"
+			}
+		},
+		{
+			"name": "gradient fill over 8",
+			"shapeId": "25",
+			"colors": {
+				"line": "#ff0000",
+				"fill": "#ffffff",
+				"text": "#ff0000"
+			}
+		},
+		{
+			"name": "gradient fill without stops",
+			"shapeId": "26",
+			"colors": {
+				"line": "#ff0000",
+				"fill": "#ffffff",
+				"text": "#ff0000"
+			}
+		},
+		{
+			"name": "gradient line",
+			"shapeId": "27",
+			"colors": {
+				"line": "#ff0000",
+				"fill": "#ffffff",
+				"text": "#ff0000"
+			}
+		},
+		{
+			"name": "text background 0% on ",
+			"shapeId": "28",
+			"colors": {
+				"line": "#0000ff",
+				"fill": "#c8c8c8",
+				"background": "#00ff00"
+			}
+		},
+		{
+			"name": "text background 50% on ",
+			"shapeId": "29",
+			"colors": {
+				"line": "#0000ff",
+				"fill": "#c8c8c8",
+				"background": "#64e364"
+			}
+		},
+		{
+			"name": "text background 0% on red",
+			"shapeId": "30",
+			"colors": {
+				"line": "#ff0000",
+				"fill": "#c8c8c8",
+				"background": "#ffffff"
+			}
+		},
+		{
+			"name": "text background 50% on red",
+			"shapeId": "31",
+			"colors": {
+				"line": "#ff0000",
+				"fill": "#c8c8c8",
+				"background": "#ffffff"
+			}
+		},
+		{
+			"name": "text background 99% on red",
+			"shapeId": "32",
+			"colors": {
+				"line": "#ff0000",
+				"fill": "#c8c8c8",
+				"background": "#ffffff"
+			}
+		},
+		{
+			"name": "text background 100% on red",
+			"shapeId": "33",
+			"colors": {
+				"line": "#ff0000",
+				"fill": "#c8c8c8",
+				"background": "#c8c8c8"
+			}
+		},
+		{
+			"name": "text background 0% on half",
+			"shapeId": "34",
+			"colors": {
+				"line": "#e36464",
+				"fill": "#c8c8c8",
+				"background": "#e3e3e3"
+			}
+		},
+		{
+			"name": "text background 50% on half",
+			"shapeId": "35",
+			"colors": {
+				"line": "#e36464",
+				"fill": "#c8c8c8",
+				"background": "#e3e3e3"
+			}
+		},
+		{
+			"name": "text background 0% on white",
+			"shapeId": "36",
+			"colors": {
+				"line": "#ffffff",
+				"fill": "#c8c8c8",
+				"background": "#000000"
+			}
+		},
+		{
+			"name": "no text background",
+			"shapeId": "37",
+			"colors": {
+				"line": "#ff0000",
+				"fill": "#c8c8c8",
+				"background": "#c8c8c8"
+			}
+		},
+		{
+			"name": "defined fill on ",
+			"shapeId": "38",
+			"colors": {
+				"black": "#ffff00",
+				"own": "#ffc800",
+				"white": "#00ff00"
+			}
+		},
+		{
+			"name": "defined fill on red",
+			"shapeId": "39",
+			"colors": {
+				"black": "#ff0000",
+				"own": "#ffc800",
+				"white": "#ffffff"
+			}
+		},
+		{
+			"name": "defined fill on half",
+			"shapeId": "40",
+			"colors": {
+				"black": "#ff6400",
+				"own": "#ffc800",
+				"white": "#ffe37f"
+			}
+		},
+		{
+			"name": "defined fill on white",
+			"shapeId": "41",
+			"colors": {
+				"black": "#ffffff",
+				"own": "#ffc800",
+				"white": "#000000"
+			}
+		},
+		{
+			"name": "group on  member on ",
+			"shapeId": "44",
+			"colors": {
+				"line": "#0000ff",
+				"fill": "#00ff00",
+				"member": "#ffc000",
+				"memberLine": "#0000ff"
+			}
+		},
+		{
+			"name": "group on red member on ",
+			"shapeId": "47",
+			"colors": {
+				"line": "#ff0000",
+				"fill": "#ffffff",
+				"member": "#ffc000",
+				"memberLine": "#0000ff"
+			}
+		},
+		{
+			"name": "group on  member on red",
+			"shapeId": "50",
+			"colors": {
+				"line": "#0000ff",
+				"fill": "#00ff00",
+				"member": "#ffffff",
+				"memberLine": "#ff0000"
+			}
+		},
+		{
+			"name": "group on red member on blue",
+			"shapeId": "53",
+			"colors": {
+				"line": "#ff0000",
+				"fill": "#ffffff",
+				"member": "#ffffff",
+				"memberLine": "#0000ff"
+			}
+		},
+		{
+			"name": "group on red,blue member on red",
+			"shapeId": "56",
+			"colors": {
+				"line": "#0000ff",
+				"fill": "#00ff00",
+				"member": "#ffffff",
+				"memberLine": "#ff0000"
+			}
+		},
+		{
+			"name": "picture on ",
+			"shapeId": "57",
+			"colors": {
+				"line": "#0000ff",
+				"picture": "#2850dc"
+			}
+		},
+		{
+			"name": "picture on red",
+			"shapeId": "58",
+			"colors": {
+				"line": "#ff0000",
+				"picture": "#2850dc"
+			}
+		},
+		{
+			"name": "picture on half",
+			"shapeId": "59",
+			"colors": {
+				"line": "#e36464",
+				"picture": "#2850dc"
+			}
+		},
+		{
+			"name": "shadow on red",
+			"shapeId": "60",
+			"colors": {
+				"shadow": "#00a000"
+			}
+		},
+		{
+			"name": "shadow on half",
+			"shapeId": "61",
+			"colors": {
+				"shadow": "#64b464"
+			}
+		},
+		{
+			"name": "shadow of a half clear shape on ",
+			"shapeId": "62",
+			"colors": {
+				"shadow": "#64b464"
+			}
+		},
+		{
+			"name": "glow on red",
+			"shapeId": "63",
+			"colors": {
+				"glow": "#0ca30c"
+			}
+		},
+		{
+			"name": "solid on red",
+			"shapeId": "64",
+			"colors": {
+				"contour": "#a000a0",
+				"fill": "#ffffff",
+				"side": "#001200"
+			}
+		},
+		{
+			"name": "reflection on red",
+			"shapeId": "65",
+			"colors": {
+				"line": "#ff0000",
+				"fill": "#ffffff",
+				"reflected": "#f91717",
+				"reflectedText": "#d98888"
+			}
+		},
+		{
+			"name": "bevel on red",
+			"shapeId": "66",
+			"colors": {
+				"fill": "#ffffff"
+			}
+		},
+		{
+			"name": "arrows on ",
+			"shapeId": "67",
+			"colors": {
+				"line": "#0000ff",
+				"start": "#0000ff",
+				"end": "#0000ff"
+			}
+		},
+		{
+			"name": "arrows on red",
+			"shapeId": "68",
+			"colors": {
+				"line": "#ff0000",
+				"start": "#ff0000",
+				"end": "#ff0000"
+			}
+		},
+		{
+			"name": "connector on red",
+			"shapeId": "69",
+			"colors": {
+				"line": "#ff0000"
+			}
+		},
+		{
+			"name": "instance on red",
+			"shapeId": "70",
+			"colors": {
+				"line": "#ff0000",
+				"fill": "#ffffff",
+				"text": "#ff0000"
+			}
+		},
+		{
+			"name": "master with a layer",
+			"shapeId": "71",
+			"colors": {
+				"line": "#a000a0",
+				"fill": "#ffffff",
+				"text": "#a000a0"
+			}
+		}
+	],
+	"themedFills": {
+		"type 2 matrix 1": "#ffffff",
+		"type 2 matrix 2": "#ffffff",
+		"type 2 matrix 3": "#ffffff",
+		"type 2 matrix 4": "#ffbfbf",
+		"type 2 matrix 5": "#ffffff",
+		"type 2 matrix 6": "#ffffff",
+		"type 3 matrix 1": "#ffffff",
+		"type 3 matrix 2": "#ffffff",
+		"type 3 matrix 3": "#ffffff",
+		"type 3 matrix 4": "#ffffff",
+		"type 3 matrix 5": "#ffffff",
+		"type 3 matrix 6": "#ffffff",
+		"type 1 matrix 1": "#ffffff",
+		"type 1 matrix 2": "#ffffff",
+		"type 1 matrix 3": "#ff1515",
+		"type 1 matrix 4": "#ffffff",
+		"type 1 matrix 5": "#ffffff",
+		"type 1 matrix 6": "#ffffff",
+		"matrix 0": "#ffffff",
+		"matrix 7": "#ffffff",
+		"matrix 100": "#ffffff",
+		"matrix 101": "#ffffff",
+		"matrix 102": "#ffffff",
+		"matrix 103": "#ffbfbf",
+		"style variant 1 matrix 101": "#ffffff",
+		"style variant 3 matrix 101": "#ffffff",
+		"style variant 4 matrix 101": "#ffffff",
+		"color 0": "#ffffff",
+		"color 1": "#ffffff",
+		"color 7": "#ffffff",
+		"color 8": "#ffffff",
+		"color 50": "#ffffff",
+		"color 100": "#ffffff",
+		"color 106": "#ffffff",
+		"color 200": "#ffffff",
+		"color 206": "#ffffff",
+		"color 300": "#ffffff",
+		"color variant 1 101": "#ffffff",
+		"color variant 1 106": "#ffffff",
+		"color variant 3 101": "#ffffff",
+		"color variant 3 106": "#ffffff",
+		"color variant 4 101": "#ffffff",
+		"color variant 4 106": "#ffffff",
+		"variation 2 pale": "#ffffff",
+		"variation 2 matrix 6": "#ffffff",
+		"variation 2 dark fill": "#ffffff",
+		"variation 2 own fill": "#ffffff",
+		"variation 4 pale": "#ffffff",
+		"variation 4 matrix 6": "#ffffff",
+		"variation 4 dark fill": "#ffffff",
+		"variation 4 own fill": "#ffffff",
+		"variation 8 pale": "#ffffff",
+		"variation 8 matrix 6": "#ffffff",
+		"variation 8 dark fill": "#ffffff",
+		"variation 8 own fill": "#ffffff",
+		"variation 14 pale": "#ffffff",
+		"variation 14 matrix 6": "#ffffff",
+		"variation 14 dark fill": "#ffffff",
+		"variation 14 own fill": "#ffffff",
+		"gradient own angle": "#ffffff",
+		"gradient own direction": "#ffffff",
+		"gradient own first stop": "#ffffff",
+		"gradient own two stops": "#ffffff",
+		"gradient own two stops only": "#ffffff",
+		"gradient own color": "#ffffff",
+		"gradient over pattern 0": "#ffffff",
+		"gradient off": "#ffffff",
+		"gradient on over a solid": "#ffffff",
+		"gradient on over a solid, pattern 0": "#ffffff",
+		"gradient on over a solid, own color": "#ffffff",
+		"gradient on over a solid, two stops": "#ffffff",
+		"gradient on, stop past the next": "#ffffff",
+		"hatch own pattern": "#ffffff",
+		"hatch own color": "#ffbfbf",
+		"own transparency": "#ffffff",
+		"line own color": "#ffffff",
+		"line own weight": "#ffffff",
+		"line own pattern": "#ffffff",
+		"line own corners": "#ffffff",
+		"line gradient own angle": "#ffffff",
+		"line gradient on over a solid": "#ffffff",
+		"text own color": "#ffffff",
+		"effects matrix 2": "#ffffff",
+		"effects matrix 3": "#ffffff",
+		"effects matrix 4": "#ffffff",
+		"effects matrix 5": "#ffffff",
+		"glow of the FillStyle": "#ffffff",
+		"glow of the LineStyle": "#ffffff",
+		"soft edge of the FillStyle": "#ffffff",
+		"soft edge of the LineStyle": "#ffffff",
+		"reflection of the FillStyle": "#ffffff",
+		"reflection of the LineStyle": "#ffffff",
+		"bevel of the FillStyle": "#ffffff",
+		"bevel of the LineStyle": "#ffffff",
+		"connector matrix 1": "#ffffff",
+		"connector matrix 2": "#ffffff",
+		"connector matrix 3": "#ffffff",
+		"connector matrix 4": "#ffffff",
+		"connector type 1": "#ffffff",
+		"connector type 2": "#ffffff",
+		"connector type 3": "#ffffff",
+		"connector object 0": "#ffffff",
+		"connector object 1": "#ffffff",
+		"connector object 4": "#ffffff",
+		"connector object 6": "#ffffff",
+		"other theme color 2": "#ffffff",
+		"other theme color 100": "#ffffff",
+		"other theme color 102": "#ffffff",
+		"other theme color 202": "#ffffff",
+		"other theme matrix 1": "#ffffff",
+		"other effects matrix 1": "#ffffff",
+		"other theme matrix 2": "#ffffff",
+		"other effects matrix 2": "#ffffff",
+		"other theme matrix 6": "#ffffff",
+		"other effects matrix 6": "#ffffff",
+		"other theme matrix 101": "#ffffff",
+		"other effects matrix 101": "#ffffff",
+		"without a theme index, matrix 101": "#ffffff",
+		"other theme index, matrix 101": "#ffffff",
+		"member of a group with nothing": "#ffffff",
+		"member of a group with the other theme": "#ffffff",
+		"member of a group with the other colors": "#ffffff",
+		"member of a group with the other effects": "#ffffff",
+		"member of a group with a variant": "#ffffff",
+		"member of a group with a variant of the other theme": "#ffffff",
+		"member of a group with the other theme, against its own": "#ffffff",
+		"member of a group with no theme": "#ffffff",
+		"connector own end": "#ffffff",
+		"scheme 34 type 2 matrix 0": "#ffffff",
+		"scheme 34 type 1 matrix 0": "#ffffff",
+		"scheme 34 type 1 matrix 4": "#ffffff",
+		"scheme 34 type 1 matrix 6": "#ffffff",
+		"scheme 60 type 2 matrix 0": "#ffffff",
+		"scheme 60 type 1 matrix 0": "#ffffff",
+		"scheme 60 type 1 matrix 4": "#ffffff",
+		"scheme 60 type 1 matrix 6": "#ffffff",
+		"only EffectSchemeIndex 34, matrix 0": "#ffffff",
+		"only ConnectorSchemeIndex 34, matrix 0": "#ffffff",
+		"unknown ColorSchemeIndex, type 2": "#ffffff",
+		"unknown ColorSchemeIndex, type 1": "#ffffff",
+		"unknown EffectSchemeIndex, type 2": "#ffffff",
+		"unknown EffectSchemeIndex, type 1": "#ffffff",
+		"unknown ConnectorSchemeIndex, type 2": "#ffffff",
+		"unknown ConnectorSchemeIndex, type 1": "#ffffff",
+		"colors alone, type 2 matrix 0, color 2": "#ffffff",
+		"colors alone, type 2 matrix 1, color 2": "#ffffff",
+		"colors alone, type 2 matrix 2, color 2": "#ffffff",
+		"colors alone, type 2 matrix 3, color 2": "#ffffff",
+		"colors alone, type 2 matrix 4, color 2": "#ffffff",
+		"colors alone, type 2 matrix 5, color 2": "#ffffff",
+		"colors alone, type 2 matrix 6, color 2": "#ffffff",
+		"colors alone, type 2 matrix 0, color 3": "#ffffff",
+		"colors alone, type 2 matrix 1, color 3": "#ffffff",
+		"colors alone, type 2 matrix 2, color 3": "#ffffff",
+		"colors alone, type 2 matrix 3, color 3": "#ffffff",
+		"colors alone, type 2 matrix 4, color 3": "#ffffff",
+		"colors alone, type 2 matrix 5, color 3": "#ffffff",
+		"colors alone, type 2 matrix 6, color 3": "#ffffff",
+		"colors alone, type 1 matrix 0, color 2": "#ffffff",
+		"colors alone, type 1 matrix 1, color 2": "#ffffff",
+		"colors alone, type 1 matrix 2, color 2": "#ffffff",
+		"colors alone, type 1 matrix 3, color 2": "#ffffff",
+		"colors alone, type 1 matrix 4, color 2": "#ffffff",
+		"colors alone, type 1 matrix 0, color 3": "#ffffff",
+		"colors alone, type 1 matrix 1, color 3": "#ffffff",
+		"colors alone, type 1 matrix 2, color 3": "#ffffff",
+		"colors alone, type 1 matrix 3, color 3": "#ffffff",
+		"colors alone, type 1 matrix 4, color 3": "#ffffff",
+		"selectors of the FillStyle": "#ffffff",
+		"selectors of the LineStyle": "#ffffff",
+		"selectors of the TextStyle": "#ffffff",
+		"selectors behind a FillStyle without a fill": "#ffffff"
+	}
+}

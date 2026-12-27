@@ -9,7 +9,7 @@ import { readSheet } from './sheet';
 import { parseXml } from '../xml/index';
 import { cell, fixture, rectangle, row, section, shape, xml } from './test-fixtures';
 import reference from './__fixtures__/layer-colors-native.json';
-import type { VisioShape } from './model';
+import type { VisioLayer, VisioShape } from './model';
 
 export async function layerPaintFixture(): Promise<Uint8Array> {
 	return fixture({
@@ -144,7 +144,7 @@ describe('native single-layer paint context', () => {
 			parseXml(xml('Shape', cell('FillForegnd', '#00ff00') + section('Character', '')))
 				.documentElement,
 		);
-		const layers = new Map([
+		const layers = new Map<string, VisioLayer>([
 			[
 				'0',
 				{
@@ -164,7 +164,12 @@ describe('native single-layer paint context', () => {
 		expect(painted.sections.get('Character:0')!.rows.get('0')!.cells.get('Color')!.value).toBe(
 			'#ff0000',
 		);
-		expect(layerPaintSheet(sheet, ['0', '1'], layers)).toBe(sheet);
+		// An ID without a layer does not count; a layer without a color keeps the shape's own.
+		expect(layerPaintSheet(sheet, ['1'], layers)).toBe(sheet);
+		expect(layerPaintSheet(sheet, ['1', '0'], layers)).toEqual(painted);
+		layers.set('1', { id: '1', name: 'Plain', visible: true, printable: true, locked: false });
+		for (const members of [['1'], ['0', '1'], ['1', '0']])
+			expect(layerPaintSheet(sheet, members, layers)).toBe(sheet);
 	});
 	it('keeps cached source colors intact through move, save and reparse', async () => {
 		const source = await layerPaintFixture();
@@ -178,15 +183,6 @@ describe('native single-layer paint context', () => {
 			expect(await original.async('string')).toContain(value);
 			expect(await changed.async('string')).toContain(value);
 		}
-	});
-	it('reports unverified colored group and text-background paint', async () => {
-		const zip = await JSZip.loadAsync(await layerPaintFixture());
-		const page = await zip.file('visio/pages/page1.xml')!.async('string');
-		zip.file('visio/pages/page1.xml', page.replace('<Shape ID="1"', '<Shape ID="1" Type="Group"'));
-		const document = await parseVsdx(await zip.generateAsync({ type: 'uint8array' }));
-		expect(
-			document.diagnostics.some((item) => item.code === 'unverified-layer-group-text-paint'),
-		).toBe(true);
 	});
 });
 

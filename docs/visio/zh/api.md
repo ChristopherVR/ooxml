@@ -98,7 +98,7 @@ viewer.destroy(); // idempotent; later commands reject
 
 使用共享的“图层”控件，或任何已挂载的/原生句柄的 `setLayerVisibility(pageId, layerId, visible)` 来覆盖显示可见性。`visible: null` 会恢复某个已保存的标志；`resetLayerVisibility(pageId?)` 会重置一个源页面或整个文档。源页面 ID 用于区分前景和背景图层。冻结的覆盖项可在 `controller.state.layerVisibilityOverrides` 中获得。
 
-图层更改会同步渲染、选择和搜索，而不改变文档。参考线、NoShow 以及描述不完整的旧版隐藏形状无法通过图层覆盖显示出来。无障碍面板最多显示 200 个唯一图层，并会提示被截断；API 最多允许 25,000 个文档范围的覆盖项。导出和打印产物继续使用绘图中已保存的设置：参见[导出会省略什么](#what-an-export-leaves-out)。
+图层更改会同步渲染、选择和搜索，而不改变文档。参考线、NoShow 以及描述不完整的旧版隐藏形状无法通过图层覆盖显示出来。无障碍面板最多显示 200 个唯一图层，并会提示被截断；API 最多允许 25,000 个文档范围的覆盖项。导出和打印产物继续使用绘图中已保存的设置：参见[导出会省略什么](#what-an-export-leaves-out)。形状会像在 Visio 中一样以其图层的颜色绘制；更改该颜色尚未实现。
 
 ## 功能区加载项选项卡 {#ribbon-add-in-tabs}
 

@@ -5824,6 +5824,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
       rectangle follow the same rule (`visibility.ts`; `layer-visibility-native.test.ts` with a
       drawing from `record-visio-layer-visibility.ps1`, `viewer-layers.test.ts`).
 
+- [x] **P2** Shapes are painted in the color of their layers as Visio 16 paints them, themed shapes,
+      groups, pictures, connectors and stencil shapes included: on several layers of the same color,
+      black behind white on a white layer, white behind text that has a background, and in the parts
+      of a fill pattern the drawing defines. View, SVG, PDF and print share it (`layer-paint.ts`;
+      `layer-paint-native.test.ts` with a drawing from `record-visio-layer-paint.ps1`).
+
 - [x] **P2** Pictures are clipped to the outline their `ClippingPath` cell names, such as the round
       portraits of Visio's org charts: raster and metafile pictures, with rotation, flips, crop and
       transparency, on screen and in SVG, PDF and print. 35 generated pictures were compared with

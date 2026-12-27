@@ -60,6 +60,7 @@ export function pageLayers(sheet: Sheet, resources: Resources, report: Report): 
 				? {}
 				: {
 						color: color(row.cells, 'Color', '#000000', resources, report),
+						...(/^\d+$/.test(colorValue) ? { colorIndex: Number(colorValue) } : {}),
 						colorOpacity: Math.max(0, Math.min(1, 1 - number(row.cells, 'ColorTrans', 0, report))),
 					}),
 		};

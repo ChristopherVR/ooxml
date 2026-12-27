@@ -1696,6 +1696,11 @@ COM instance stalled when opening both the edited file and Visio's own original.
 The stalled test instances were closed; the existing user application was untouched.
 This is not evidence of native save/reopen parity.
 
+A later recording (2026-12-27, `record-visio-layer-paint.ps1` and
+`src/core/visio/__fixtures__/layer-paint-native.md`) supersedes two statements above. A shape on
+several layers takes their color when it is the same one, and groups, pictures and text backgrounds
+are verified and no longer diagnosed.
+
 Local checks: 1,994 core Visio tests passed (41 optional skips with only this native
 corpus enabled), followed by seven focused tests after adding three regressions;
 710 shared UI tests passed (six optional skips). Strict core and viewer typechecks,

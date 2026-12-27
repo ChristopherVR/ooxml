@@ -2263,8 +2263,8 @@ installed Visio 16 build is used to check that saved files open without repair.
       behaviour). A gradient that does not turn with its shape (`RotateGradientWithShape` 0) and a
       theme line gradient with a direction are not drawn as gradients. The reflection of a group is
       not drawn for its members. A line thinner than a pixel is drawn paler than Visio's export
-      draws it. A layer's color does not replace the colors of its shapes. The Format Shape pane
-      reads the theme of a group member from the page, not from its group. Visio paints its own
+      draws it. The Format Shape pane reads the theme of a group member from the page, not from its
+      group. Visio paints its own
       themes (scheme IDs below 60) from built-in copies: the background color of a hatch that a
       shape sets over such a theme is a guess (`approximate-theme-background`), and a drawing whose
       theme part was changed or left out looks different. A drawing made by an earlier version of
@@ -2408,6 +2408,17 @@ installed Visio 16 build is used to check that saved files open without repair.
 
 - [ ] **P3** Gamma and Transparency of a Visio picture have no control in Picture Format, only their
       ShapeSheet cells.
+
+- [ ] **P3** On a shape painted in the color of its layer, the Format Shape pane, the Text dialog and
+      Format Painter read that color, not the shape's own, which Visio keeps in its cells. Nothing is
+      written until one of them is changed or painted onto another shape. The color of a layer cannot be
+      changed (`src/core/visio/__fixtures__/layer-paint-native.md` has what Visio 16 paints).
+
+- [ ] **P3** The shadow of a half transparent shape is even here; Visio 16 casts the fill and the line
+      one over the other, so that it is darker where they overlap. The reflection of such a shape is as
+      strong as that of an opaque one here and paler in Visio, which also reflects the text. A classic
+      gradient (fill patterns 25 to 40) follows Visio's SVG export, while its PNG export reaches the
+      background color sooner (`layer-paint-native.md`).
 
 - [ ] **P3** A picture whose clip outline has geometry rows the viewer cannot draw, or passes the
       limits in `picture-clip.ts`, keeps its rectangular frame, with a notice. Corners that cannot be

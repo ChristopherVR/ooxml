@@ -292,22 +292,6 @@ export function normalizeShapes(
 			const membership = shapeLayers(sheet, context.layers, report, context.layerBudget);
 			const themedSheet = themeSheet(sheet, context.resources, report);
 			const paintSheet = layerPaintSheet(themedSheet, membership.layerIds, context.layers);
-			if (paintSheet !== themedSheet && (shape.image || shape.foreignVector))
-				report(
-					'unverified-layer-foreign-paint',
-					'Colored-layer rendering of embedded images and foreign vectors has not been verified against Visio.',
-				);
-			const textBackdrop = sheet.cells.get('TextBkgnd')?.value;
-			if (
-				paintSheet !== themedSheet &&
-				(type === 'Group' ||
-					shape.children.length ||
-					(textBackdrop !== undefined && textBackdrop !== '0' && textBackdrop !== '255'))
-			)
-				report(
-					'unverified-layer-group-text-paint',
-					'Colored-layer group inheritance and text backgrounds have not been verified against Visio.',
-				);
 			const cachedNoShow = number(sheet.cells, 'NoShow', sheet.cells.has('NoShow') ? NaN : 0);
 			const nonPrinting = number(sheet.cells, 'NonPrinting', NaN);
 			const toPage = composeAffine(parentToPage, transformDetails.transform);

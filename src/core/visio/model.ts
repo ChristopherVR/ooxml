@@ -377,6 +377,8 @@ export interface VisioLayer {
 	printable: boolean;
 	locked: boolean;
 	color?: string;
+	/** The palette index `color` is saved as; absent for a color saved by value. */
+	colorIndex?: number;
 	colorOpacity?: number;
 }
 /** Summary of normalized layer Print flags, not a shape printing decision or mixed-layer policy. */

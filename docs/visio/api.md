@@ -227,7 +227,8 @@ layers hide what the group draws but not its members, which follow their own lay
 be revealed by a layer override. The accessible panel shows at most 200 unique
 layers and announces truncation; the API allows at most 25,000 document-scoped
 overrides. Exports and print artifacts continue to use what the drawing has saved: see
-[What an export leaves out](#what-an-export-leaves-out).
+[What an export leaves out](#what-an-export-leaves-out). Shapes are painted
+in the color of their layers as in Visio; changing that color is not implemented.
 
 ## Ribbon add-in tabs
 

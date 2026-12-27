@@ -186,7 +186,8 @@ documento. Las guías, NoShow y las formas ocultas heredadas descritas de forma 
 mostrarse mediante una anulación de capa. El panel accesible muestra como máximo 200 capas únicas
 y anuncia el truncamiento; la API permite como máximo 25 000 anulaciones con alcance de documento.
 Las exportaciones y los artefactos de impresión siguen usando lo que el dibujo tiene guardado: véase
-[Qué omite una exportación](#what-an-export-leaves-out).
+[Qué omite una exportación](#what-an-export-leaves-out). Las
+formas se pintan con el color de sus capas como en Visio; cambiar ese color no está implementado.
 
 ## Pestañas de complementos de la cinta {#ribbon-add-in-tabs}
 

@@ -2,13 +2,40 @@ import { clampUnitInterval } from '../color/color-primitives';
 import type { VisioLayer } from './model';
 import { number, sectionRows, type Cells, type Sheet } from './sheet';
 
-/** Native single-layer paint context, without modifying source or inherited sheets. */
+/**
+ * The layer whose color a shape takes. Visio gives it only when all the layers of the shape have the
+ * same one, hidden layers included, and tells a palette index from the same color given by value.
+ * The transparency is that of the first. IDs without a layer on the page do not count.
+ */
+function paintLayer(
+	members: readonly string[],
+	layers: ReadonlyMap<string, VisioLayer>,
+): VisioLayer | undefined {
+	let first: VisioLayer | undefined;
+	for (const id of members) {
+		const layer = layers.get(id);
+		if (!layer) continue;
+		first ??= layer;
+		if (
+			layer.color?.toLowerCase() !== first.color?.toLowerCase() ||
+			layer.colorIndex !== first.colorIndex
+		)
+			return undefined;
+	}
+	return first;
+}
+
+/**
+ * The cells of a shape as Visio 16 paints them on a colored layer, without modifying source or
+ * inherited sheets (`layer-paint-native.md`). Lines, text and the foreground of a pattern take the
+ * color of the layer; what is behind them turns white, or black on a white layer.
+ */
 export function layerPaintSheet(
 	sheet: Sheet,
 	members: readonly string[],
 	layers: ReadonlyMap<string, VisioLayer>,
 ): Sheet {
-	const layer = members.length === 1 ? layers.get(members[0]!) : undefined;
+	const layer = paintLayer(members, layers);
 	if (!layer?.color) return sheet;
 	const transparency = 1 - clampUnitInterval(layer.colorOpacity ?? 1);
 	const paintCells = (original: Cells, foreground: string): Cells => {
@@ -18,18 +45,30 @@ export function layerPaintSheet(
 		return cells;
 	};
 	const cells = new Map(sheet.cells);
+	const background = layer.color.toLowerCase() === '#ffffff' ? '#000000' : '#ffffff';
+	// A gradient that is on is painted as a solid fill, whatever pattern lies under it.
+	const gradient = number(cells, 'FillGradientEnabled', 0) === 1;
+	const pattern = gradient ? 1 : number(cells, 'FillPattern', 1);
+	if (gradient) cells.set('FillPattern', { value: '1' });
+	// A pattern the drawing defines (254) takes its black parts from the background color.
+	const custom = pattern === 254;
 	for (const [name, value] of [
 		['LineColor', layer.color],
 		['LineColorTrans', String(transparency)],
-		['FillForegnd', number(cells, 'FillPattern', 1) <= 1 ? '#ffffff' : layer.color],
-		['FillBkgnd', '#ffffff'],
+		['FillForegnd', pattern <= 1 || custom ? background : layer.color],
+		['FillBkgnd', custom ? layer.color : background],
 		['FillForegndTrans', String(transparency)],
 		['FillBkgndTrans', String(transparency)],
-		// Native colored layers use the legacy fill pattern, not modern cached stop colors.
 		['FillGradientEnabled', '0'],
 		['LineGradientEnabled', '0'],
 	])
 		cells.set(name!, { value: value! });
+	const backdrop = cells.get('TextBkgnd')?.value ?? '0';
+	// A text background that is entirely clear stays so; any other takes the layer's transparency.
+	if (backdrop !== '0' && backdrop !== '255' && number(cells, 'TextBkgndTrans', 0) < 1) {
+		cells.set('TextBkgnd', { value: background });
+		cells.set('TextBkgndTrans', { value: String(transparency) });
+	}
 	const sections = new Map(sheet.sections);
 	for (const [key, section] of sections) {
 		if (section.name !== 'Character' || section.deleted) continue;

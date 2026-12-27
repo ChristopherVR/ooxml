@@ -48,7 +48,7 @@ What the scene resolves, in brief (the ledger has the full table):
 - Pages with background chains; groups, rotation, flips and pins; master cells, sections and rows with child inheritance and deletion; style chains and document defaults.
 - Move/line rows, relative Beziers, arcs, ellipses, literal `POLYLINE`, bounded positive-weight NURBS and cached spline sequences (with approximation diagnostics), and saved corner radius on axis-aligned rectangles and orthogonal line chains ([connector rounding evidence](../../../docs/visio/dev/connector-rounding.md)).
 - Cached and themed colours, fills, line widths, caps and patterns, Quick Style selectors, DrawingML theme colours and variants, linear gradients with up to 32 stops, arrowheads.
-- Text runs, fonts, paragraphs, bullets, margins and text backdrops; layer membership and visibility; Shape Data and inert hyperlink metadata; embedded PNG, GIF and JPEG with validated signatures.
+- Text runs, fonts, paragraphs, bullets, margins and text backdrops; layer membership, visibility and colour (`layer-paint-native.md` in `__fixtures__`); Shape Data and inert hyperlink metadata; embedded PNG, GIF and JPEG with validated signatures.
 
 Conventions consumers rely on:
 
@@ -58,7 +58,7 @@ Conventions consumers rely on:
 - Suppress line properties, arrowheads included, when geometry has `stroke: false` or the effective `linePattern` is 0.
 - Only cached values, supported theme records and numeric literals are used; no formula runs as code, and no macro, add-on, hyperlink, external data or network resource is executed or fetched. Shape Data dates stay serial days.
 
-Unsupported: theme effects and transforms beyond the resolved set, radial and non-horizontal saved gradients (solid fallback plus diagnostic), hatch rendering, layer colour overrides, nonliteral splines, most foreign and vector records, OLE objects, APNG, uncommon JPEG coding and clipping a picture to an outline with unsupported geometry rows. Native visual equivalence is not established.
+Unsupported: theme effects and transforms beyond the resolved set, radial and non-horizontal saved gradients (solid fallback plus diagnostic), hatch rendering, nonliteral splines, most foreign and vector records, OLE objects, APNG, uncommon JPEG coding and clipping a picture to an outline with unsupported geometry rows. Native visual equivalence is not established.
 
 ## Editing contract
 

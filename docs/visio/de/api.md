@@ -208,7 +208,9 @@ ausgeblendete Formen lassen sich durch eine Ebenenüberschreibung nicht
 einblenden. Das barrierefreie Panel zeigt höchstens 200 eindeutige Ebenen und
 meldet eine Kürzung; die API erlaubt höchstens 25.000 dokumentbezogene
 Überschreibungen. Exporte und Druckartefakte verwenden weiterhin, was die Zeichnung
-gespeichert hat: siehe [Was ein Export auslässt](#what-an-export-leaves-out).
+gespeichert hat: siehe [Was ein Export auslässt](#what-an-export-leaves-out). Formen
+werden wie in Visio in der Farbe ihrer Ebenen gezeichnet; das Ändern dieser Farbe ist nicht
+implementiert.
 
 ## Add-in-Registerkarten im Menüband {#ribbon-add-in-tabs}
 

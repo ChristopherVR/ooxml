@@ -185,7 +185,9 @@ document. Les repères, NoShow et les formes masquées héritées décrites de f
 révélés par un remplacement de calque. Le panneau accessible affiche au plus 200 calques uniques
 et signale la troncature ; l'API autorise au plus 25 000 remplacements
 à l'échelle du document. Les exports et les artefacts d'impression continuent d'utiliser ce que le dessin a
-enregistré : voir [Ce qu'un export omet](#what-an-export-leaves-out).
+enregistré : voir [Ce qu'un export omet](#what-an-export-leaves-out). Les
+formes sont peintes dans la couleur de leurs calques comme dans Visio ; la modification de cette couleur
+n'est pas implémentée.
 
 ## Onglets de compléments du ruban {#ribbon-add-in-tabs}
 
