@@ -969,9 +969,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ### Editing and behaviour
 
-- [ ] **P1** Footnotes and endnotes pasted from another document that is open in this editor show
-      the text of the target document's notes: the clipboard carries the numbers of the notes, not
-      what they say.
 - [ ] **P1** Mail merge: the headless engine (`ooxml-core/docx/mail-merge`,
       `docs/docx/dev/mail-merge.md`) reads CSV, TSV, `.xlsx` and host-supplied recipients, filters
       and sorts them, evaluates MERGEFIELD, NEXT, NEXTIF, SKIPIF, MERGEREC, MERGESEQ, ASK, FILLIN
@@ -999,11 +996,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       outside the body switches to Draft, as Find does. Going to a bookmark in a text box inside a
       text box or a group selects the drawing that holds it. Open: one in a text box of a header or
       note selects the box, and a plain text box, edited by its dialog, takes none. Also open: a cut
-      bookmark comes back only when the same text is pasted in this editor (not from another window
-      or application), and a deleted table-column bookmark whose start is between rows, which Word
-      does not write, comes back on save. In a shared document, undoing an edit that itself moved a
-      paragraph's bookmarks restores the list they had, without a bookmark that a co-author has
-      since added to that paragraph.
+      or copied bookmark comes along when all of its text was selected and the target has none of
+      that name, also in another tab; it does not from another application or through the ribbon's
+      Paste between tabs, and a deleted table-column bookmark whose start is between rows, which
+      Word does not write, comes back on save. In a shared document, undoing an edit that itself
+      moved a paragraph's bookmarks restores the list they had, without a bookmark that a co-author
+      has since added to that paragraph.
 
 - [ ] **P2** Find and Replace search the main document, headers and footers (with their text
       boxes), footnotes and endnotes (with theirs), comments and body text boxes in turn; a match in
@@ -1062,20 +1060,26 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       in its code, and a field the selection cuts still paste as their result. Merge Formatting
       follows Microsoft's published rule: emphasis on a part of the text stays and the text takes
       the direct formatting and character style before the caret; it has not been compared with
-      Word's own output. Header, footer and note editors import styles and pictures; copied notes
-      stay text there, as Word has no notes in those stories. Paste Special adds a copied PNG or
-      SVG picture. Open: local picture references without clipboard bytes cannot be recovered, and
-      the formats a browser does not expose (OLE objects, metafiles, Paste Link).
+      Word's own output. Header, footer and note editors import styles and pictures; the notes of
+      Word's own HTML stay text there, and those of text copied in this editor are left out, as in
+      Word. Text copied in this editor does not bring a section break or a table style, its lists
+      never join one of the target, and a control loses its data binding. In a shared document a
+      missing style is not added. Between tabs the ribbon's Paste brings only the text; Ctrl+V
+      brings all. Paste Special adds a copied PNG or SVG picture. Open: local picture references
+      without clipboard bytes cannot be recovered, and the formats a browser does not expose (OLE
+      objects, metafiles, Paste Link).
 
-- [ ] **P2** A shape, group, text box or chart that is copied or cut in the Word editor is pasted as
-      itself, with its text, pictures and comment, here or in another editor on the same page
-      (`docx/drawing-copy.ts`, `src/ui/src/docx/drawing-copy.ts`, `drawing-paste.test.ts`; no
-      browser test and not compared with Word). Open: what saving cannot write anew is left out of
-      the paste with a message (SmartArt, legacy VML shapes, floating WordArt, drawing canvases,
-      groups that hold a picture or a chart, shapes with their own gradient, picture fill or effects,
-      charts with drawn shapes, picture fills or more points than were read); a pasted chart gets a
-      new workbook with its data alone; paste between browser tabs or after a reload. An equation
-      that holds a tracked change, a field or a link is left out of the paste.
+- [ ] **P2** A shape, group, text box, WordArt or chart that is copied or cut in the Word editor is
+      pasted as itself, with its text, pictures and comment, in the same document, in another editor
+      on the page or in another browser tab (`docx/drawing-copy.ts`,
+      `src/ui/src/docx/drawing-copy.ts`, `drawing-paste.test.ts`, `copied-between-windows.spec.ts`).
+      Open: drawings that only their markup describes (a shadow or other effects on a box, gradient
+      or picture fills of a shape, Word 2003 WordArt, drawing canvases, groups that hold a picture
+      or a chart) are pasted in their own document only, and another one refuses them with a
+      message; SmartArt can be moved but not copied; charts with drawn shapes, picture fills or more
+      points than were read are refused; a pasted chart gets a new workbook with its data alone; a
+      copied box of that kind repeats the bookmarks in it. An equation that holds a tracked change,
+      a field or a link is left out of the paste.
 
 - [ ] **P1** Pictures: Picture Format > Crop with Word's crop handles (drag a side or corner, drag
       the picture under the crop, Enter, Escape or a click elsewhere applies it as one undo step),

@@ -3084,6 +3084,19 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Editing and behaviour
 
+- [x] **P1** Text copied in the Word editor brings its footnotes and endnotes into another document,
+      on the same page or in another browser tab, as new notes with their formatting, links,
+      pictures and tables. Comments with replies, whole bookmarks, tracked changes, lists and
+      missing styles come along (`docx/ui/pasted-references.ts`, `src/ui/src/docx/pasted-parts.ts`,
+      `copied-transfer.ts`; `copied-text.test.ts`, `copied-transfer.test.ts`,
+      `copied-notes.spec.ts`, `copied-between-windows.spec.ts`). Files saved after such pastes were
+      opened in Word (2026-12-27). Off with `customization.copyBetweenWindows: false`.
+- [x] **P2** Enter in the paragraph that ends a section, or several paragraphs pasted into it, keeps
+      the section break behind the last of them, as in Word (`section-end-edits.test.ts`).
+- [x] **P1** WordArt from Word 2003, SmartArt, text boxes with a shadow or effects and groups with a
+      picture keep their markup when they move (Enter in front of them, dragging, cut and paste).
+      Before, the saved file had a relationship without a target and Word refused it
+      (`docx/moved-drawings.ts`, `moved-drawings.test.ts`, `drawing-paste.test.ts`; opened in Word).
 - [x] **P2** Word tables: column borders, table edges and row heights are dragged with mouse, touch
       or pen in the editing view and Print Layout, with Shift, Ctrl, a double-click to fit, Escape,
       one undo step and Track Changes. 160 of 165 random tables match Word 16 within 2 twips a
