@@ -1,5 +1,5 @@
 /** Legacy VSD import uses the shared binary codec, never an OOXML conversion. */
-import { parseVsd, type VsdDocument } from '@christophervr/ole2';
+import { readVsdDrawing, type VsdPageData } from '@christophervr/ole2/vsd-reader';
 import { transform } from './geometry';
 import { decodeVisioPlainText } from './plain-text';
 import { legacyGeometry, legacyTree } from './legacy-geometry';
@@ -30,7 +30,7 @@ function limit(value: number | undefined, fallback: number): number {
  * Missing geometry, group ownership and foreign objects are not guessed.
  */
 function normalizeLegacyVsd(
-	document: VsdDocument,
+	document: { readonly pages: readonly VsdPageData[] },
 	check: () => void,
 	options: ParseLegacyVsdOptions = {},
 ): VisioDocument {
@@ -90,7 +90,6 @@ function normalizeLegacyVsd(
 			if (
 				!t ||
 				shape.coordinateSpace !== 'shape-local' ||
-				shape.transformCoordinateSpace !== 'parent-local' ||
 				![t.pinX, t.pinY, t.width, t.height, t.localPinX, t.localPinY, t.angle].every(
 					Number.isFinite,
 				) ||
@@ -101,16 +100,21 @@ function normalizeLegacyVsd(
 					'LEGACY_SHAPE_GEOMETRY',
 					`Legacy shape ${shapeId} has no usable explicit transform.`,
 				);
-			const geometry = legacyGeometry(
-				shape,
-				t.width,
-				t.height,
-				(code, message) => report(code, message, context),
-				() => {
-					if (++geometryCount > maxGeometry)
-						throw new VisioPackageError('LIMIT_GEOMETRY', 'Legacy geometry limit exceeded.');
-				},
-			);
+			// As in a VSDX file: a ruler guide, an endless line, is kept but neither drawn nor printed.
+			const guide = shape.kind === 'guide';
+			if (guide) report('hidden-guide', 'Guide shapes are retained but hidden.', context);
+			const geometry = guide
+				? []
+				: legacyGeometry(
+						shape,
+						t.width,
+						t.height,
+						(code, message) => report(code, message, context),
+						() => {
+							if (++geometryCount > maxGeometry)
+								throw new VisioPackageError('LIMIT_GEOMETRY', 'Legacy geometry limit exceeded.');
+						},
+					);
 			const storedText = shape.text ?? '';
 			if (/[\u0000-\u0008\u000b-\u001f\u007f\ufffc]/u.test(storedText))
 				throw new VisioPackageError(
@@ -166,7 +170,7 @@ function normalizeLegacyVsd(
 			return {
 				id: shapeId,
 				name: `Shape ${shapeId}`,
-				kind: shape.kind,
+				kind: shape.kind === 'guide' ? 'shape' : shape.kind,
 				rotation: { pinX: t.pinX, pinY: t.pinY, angle: t.angle },
 				width: t.width,
 				height: t.height,
@@ -183,7 +187,10 @@ function normalizeLegacyVsd(
 					endArrow: 0,
 				},
 				text,
-				hidden: false,
+				hidden: guide,
+				...(guide
+					? { visibility: { layerHidden: false, guide, layerPrintSummary: 'unknown' as const } }
+					: {}),
 				children: [],
 			};
 		});
@@ -205,7 +212,8 @@ function normalizeLegacyVsd(
 	return { format: 'vsd', pages, diagnostics: diagnostics.finish() };
 }
 
-/** Use the same source and deadlines for an explicit binary copy and the preview. */
+/** Use the same deadlines for an explicit binary copy and the preview. Only the reader of ole2 is
+ * needed for the preview; its document class also brings every editor. */
 export function openLegacyVsd(
 	input: Uint8Array | ArrayBuffer,
 	options: ParseLegacyVsdOptions = {},
@@ -221,10 +229,9 @@ export function openLegacyVsd(
 			throw new VisioPackageError('LIMIT_RUNTIME', 'Legacy Visio processing deadline exceeded.');
 	};
 	try {
-		const document = parseVsd(bytes);
-		const scene = normalizeLegacyVsd(document, check, options);
+		const scene = normalizeLegacyVsd(readVsdDrawing(bytes), check, options);
 		check();
-		return { document, scene, check };
+		return { scene, check };
 	} catch (error) {
 		if (error instanceof VisioPackageError) throw error;
 		throw new VisioPackageError(

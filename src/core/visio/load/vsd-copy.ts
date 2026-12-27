@@ -1,3 +1,4 @@
+import { parseVsd } from '@christophervr/ole2/ole2-document';
 import { fitsLegacyText, preserveLegacyStorages } from '../../vba/legacy-preservation';
 import { openLegacyVsd, type ParseLegacyVsdOptions } from '../legacy';
 import { VisioPackageError } from '../package-common';
@@ -18,7 +19,7 @@ function refuse(): never {
 	);
 }
 
-type Drawing = ReturnType<typeof openLegacyVsd>['document'];
+type Drawing = ReturnType<typeof parseVsd>;
 
 function applyEdit(document: Drawing, edit: LegacyVsdEdit): void {
 	const pages = document.pages.filter((item) => String(item.id) === edit.pageId);
@@ -59,8 +60,9 @@ export function editLegacyVsdCopy(
 	edits: readonly LegacyVsdEdit[] | LegacyVsdEdit,
 	options: ParseLegacyVsdOptions,
 ): Uint8Array {
-	const { document, check } = openLegacyVsd(bytes, options);
+	const { check } = openLegacyVsd(bytes, options);
 	try {
+		const document = parseVsd(bytes);
 		for (const edit of 'type' in edits ? [edits] : edits) {
 			check();
 			applyEdit(document, edit);

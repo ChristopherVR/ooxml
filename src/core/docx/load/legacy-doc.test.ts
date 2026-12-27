@@ -113,14 +113,13 @@ describe('legacy .doc', () => {
 		await expect(loaded.save()).rejects.toThrow(/cannot be preserved in the original \.doc format/);
 	});
 
-	it('rejects formatting and page-layout edits it cannot represent safely', async () => {
+	it('saves a formatting change and rejects a page-layout edit it cannot represent', async () => {
 		const formatted = await loadLegacyDoc(new Uint8Array(await readFile(fixture)));
 		const first = formatted.model.blocks[0];
 		if (first?.type !== 'paragraph') throw new Error('fixture has no paragraph');
 		first.runs[0]!.bold = true;
-		await expect(formatted.save()).rejects.toThrow(
-			/cannot be preserved in the original \.doc format/,
-		);
+		const saved = await loadLegacyDoc(await formatted.save());
+		expect(saved.model.blocks).toEqual(formatted.model.blocks);
 
 		const pageChanged = await loadLegacyDoc(new Uint8Array(await readFile(fixture)));
 		pageChanged.model.page.marginTop += 1;

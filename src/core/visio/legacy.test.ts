@@ -1,20 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { VsdDocument } from '@christophervr/ole2';
-import { parseVsd } from '@christophervr/ole2';
+import { readVsdDrawing, type VsdDrawingData } from '@christophervr/ole2/vsd-reader';
 import { parseLegacyVsd } from './legacy';
 import { loadVisio } from './load';
 import { parseVsdx } from './parser';
 import { fixture, shape, rectangle } from './test-fixtures';
 
-vi.mock('@christophervr/ole2', async (importOriginal) => ({
-	...(await importOriginal<typeof import('@christophervr/ole2')>()),
-	parseVsd: vi.fn(),
+vi.mock('@christophervr/ole2/vsd-reader', async (importOriginal) => ({
+	...(await importOriginal<typeof import('@christophervr/ole2/vsd-reader')>()),
+	readVsdDrawing: vi.fn(),
 }));
 
 function drawing(
 	overrides: Record<string, unknown> = {},
 	page: Record<string, unknown> = {},
-): VsdDocument {
+): VsdDrawingData {
 	return {
 		pages: [
 			{
@@ -28,7 +27,6 @@ function drawing(
 						id: 7,
 						kind: 'shape',
 						coordinateSpace: 'shape-local',
-						transformCoordinateSpace: 'parent-local',
 						parentId: 0xffffffff,
 						masterPageId: 0xffffffff,
 						masterShapeId: 0xffffffff,
@@ -57,14 +55,14 @@ function drawing(
 				...page,
 			},
 		],
-	} as unknown as VsdDocument;
+	} as unknown as VsdDrawingData;
 }
 const cfbHeader = Uint8Array.of(0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1);
 const normalizeLegacyVsd = (
-	document: VsdDocument,
+	document: VsdDrawingData,
 	options: Parameters<typeof parseLegacyVsd>[1] = {},
 ) => {
-	vi.mocked(parseVsd).mockReturnValue(document);
+	vi.mocked(readVsdDrawing).mockReturnValue(document);
 	return parseLegacyVsd(cfbHeader, options);
 };
 
@@ -101,6 +99,30 @@ describe('legacy VSD scene adapter', () => {
 			expect(shape.text.runs.map((run) => run.text).join('')).toBe(text);
 		},
 	);
+	it('keeps a ruler guide hidden, as the VSDX reader does', () => {
+		const line = { kind: 'infiniteLine', id: 0, x: 0, y: 0, secondX: 1, secondY: 0 };
+		const { pages, diagnostics } = normalizeLegacyVsd(
+			drawing({ kind: 'guide', geometrySections: [{ rows: [line] }] }),
+		);
+		expect(pages[0]!.shapes[0]).toMatchObject({
+			kind: 'shape',
+			hidden: true,
+			geometry: [],
+			visibility: { guide: true },
+		});
+		expect(diagnostics.map((d) => d.code)).toContain('hidden-guide');
+	});
+
+	it('refuses a curve it does not draw instead of drawing a straight line', () => {
+		const rows = [
+			{ kind: 'moveTo', id: 0, x: 0, y: 0 },
+			{ kind: 'splineKnot', id: 1, x: 4, y: 2, knot: 0 },
+		];
+		expect(() => normalizeLegacyVsd(drawing({ geometrySections: [{ rows }] }))).toThrow(
+			/no supported explicit geometry/,
+		);
+	});
+
 	it('preserves legacy text lacking a structural terminator', () => {
 		const shape = normalizeLegacyVsd(drawing({ text: 'abc' })).pages[0]!.shapes[0]!;
 		expect(shape.text.plainText).toBe('abc');
@@ -138,7 +160,6 @@ describe('legacy VSD scene adapter', () => {
 		{ geometry: [], text: '' },
 		{ transform: undefined },
 		{ coordinateSpace: 'page-local' },
-		{ transformCoordinateSpace: 'page-local' },
 		{ geometry: [{ kind: 'lineTo', x: 1, y: 1 }] },
 		{ geometry: [{ kind: 'moveTo', x: NaN, y: 0 }] },
 		{ text: 'unresolved\u001efield' },
@@ -190,7 +211,7 @@ describe('legacy VSD scene adapter', () => {
 			flipY: false,
 		};
 		expect(() => normalizeLegacyVsd(drawing({ transform }))).toThrow('overflows');
-		vi.mocked(parseVsd).mockReturnValue(drawing());
+		vi.mocked(readVsdDrawing).mockReturnValue(drawing());
 		const clock = vi.spyOn(Date, 'now').mockReturnValueOnce(0).mockReturnValueOnce(20_000);
 		try {
 			expect(() => parseLegacyVsd(cfbHeader)).toThrow('deadline');
@@ -199,19 +220,19 @@ describe('legacy VSD scene adapter', () => {
 		}
 	});
 	it('delegates binary decoding to ole2 and applies input/runtime bounds', () => {
-		vi.mocked(parseVsd).mockReturnValue(drawing());
+		vi.mocked(readVsdDrawing).mockReturnValue(drawing());
 		expect(parseLegacyVsd(cfbHeader).format).toBe('vsd');
-		expect(parseVsd).toHaveBeenCalledWith(cfbHeader);
+		expect(readVsdDrawing).toHaveBeenCalledWith(cfbHeader);
 		expect(() => parseLegacyVsd(cfbHeader, { limits: { maxInputBytes: 1 } })).toThrow(
 			'input exceeds',
 		);
-		vi.mocked(parseVsd).mockImplementation(() => {
+		vi.mocked(readVsdDrawing).mockImplementation(() => {
 			throw new Error('unsupported-version');
 		});
 		expect(() => parseLegacyVsd(cfbHeader)).toThrow('unsupported-version');
 	});
 	it('loads CFB as legacy VSD, retains ZIP VSDX behavior and parser options', async () => {
-		vi.mocked(parseVsd).mockReturnValue(drawing());
+		vi.mocked(readVsdDrawing).mockReturnValue(drawing());
 		expect((await loadVisio(cfbHeader.buffer)).format).toBe('vsd');
 		const bytes = await fixture({
 			pages: [{ id: '0', contents: `<Shapes>${shape('1', rectangle)}</Shapes>` }],

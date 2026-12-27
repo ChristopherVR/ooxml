@@ -150,7 +150,7 @@ export async function loadLegacyDoc(
 				project: import('../../vba/project').VbaProjectModel,
 			) {
 				const revision = project.editRevision;
-				const copy = saveBinary(model);
+				const copy = await saveBinary(model);
 				const { replaceLegacyProject } = await import('../../vba/legacy-copy');
 				if (revision !== project.editRevision)
 					throw new LegacyDocError('The VBA project changed while saving the Word document.');

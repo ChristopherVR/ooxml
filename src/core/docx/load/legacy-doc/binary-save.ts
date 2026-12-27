@@ -1,14 +1,14 @@
 // The binary codecs and their exclusive-run checks live in ole2. Bind only plain
 // main-story paragraphs to their original character positions. A table, field or
 // comment elsewhere must never make a repeated paragraph match the wrong text.
-import { DocDocument, type ParsedDocParagraph } from '@christophervr/ole2/doc-document';
+import type { DocDocument, ParsedDocParagraph } from '@christophervr/ole2/doc-document';
 import type { DocBlock } from '@christophervr/ole2/doc-model-types';
 import { fitsLegacyText, preserveLegacyStorages } from '../../../vba/legacy-preservation';
 import {
 	readOleDocParagraphs,
 	tryWriteOleDocParagraphEdit,
 } from '@christophervr/ole2/ole-document-doc-editor';
-import type { DocumentModel, Paragraph, TextRun } from '../../model';
+import type { DocumentModel, TextRun } from '../../model';
 import { LegacyDocError } from './error';
 
 const refuse = (message: string) =>
@@ -142,21 +142,37 @@ export function binaryDocSaver(
 		};
 	});
 
-	return (next: DocumentModel = model): Uint8Array => {
+	return async (next: DocumentModel = model): Promise<Uint8Array> => {
 		if (shape(next) !== initialShape) throw unsupported();
+		const now = next.blocks.map((block) =>
+			block.type === 'paragraph'
+				? { align: block.align, runs: block.runs.map(direct) }
+				: { align: undefined, runs: [] },
+		);
+		// The document class brings every .doc editor, so it is loaded by the first save that needs it.
+		const reformatted = before.some(
+			(source, i) =>
+				source &&
+				(source.align !== now[i]!.align ||
+					source.runs.some((run, j) => formatChanged(run, now[i]!.runs[j]!))),
+		);
+		const { DocDocument } = reformatted
+			? await import('@christophervr/ole2/doc-document')
+			: { DocDocument: undefined };
 		const edits: { index: number; text: string; mixed: boolean }[] = [];
 		let formatted: DocDocument | undefined;
 		try {
 			for (const [i, originalBlock] of before.entries()) {
 				if (!originalBlock) continue;
 				const { index, cp, rtl, align, runs } = originalBlock;
-				const block = next.blocks[i] as Paragraph;
-				const values = block.runs.map(direct);
+				const block = now[i]!;
+				const values = block.runs;
 				const textChanged = values.some((r, j) => r.text !== runs[j]!.text);
 				const format = values.some((r, j) => formatChanged(runs[j]!, r));
 				if (!textChanged && !format && block.align === align) continue;
 				if (index === undefined) throw unsupported();
 				if (format || block.align !== align) {
+					if (!DocDocument) throw unsupported();
 					formatted ??= new DocDocument(original);
 					const paragraph = formatted.paragraphs[index];
 					if (!paragraph || cp === undefined || paragraph.text !== filePara[index])

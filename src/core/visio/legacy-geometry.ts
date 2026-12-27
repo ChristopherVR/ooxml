@@ -1,4 +1,4 @@
-import type { VsdGeometryRow, VsdPage, VsdShape } from '@christophervr/ole2';
+import type { VsdGeometryRow, VsdPageData, VsdShapeData } from '@christophervr/ole2/vsd-reader';
 import { geometryPaths } from './geometry';
 import type { VisioShape } from './model';
 import { VisioPackageError } from './package-common';
@@ -13,6 +13,9 @@ function coordinates(values: Record<string, number>): Cells {
 	}
 	return result;
 }
+
+/** The rows the path compiler is given here; ole2 also reads curves, which are still refused. */
+const DRAWN = new Set<VsdGeometryRow['kind']>(['moveTo', 'lineTo', 'arcTo', 'ellipse']);
 
 function geometryRow(row: VsdGeometryRow) {
 	if (row.kind === 'ellipse')
@@ -35,7 +38,7 @@ function geometryRow(row: VsdGeometryRow) {
 /** Adapt the stored rows to the same path compiler as VSDX. ole2's flat
  * move/line projection cannot represent sections, arcs or visibility flags. */
 export function legacyGeometry(
-	shape: VsdShape,
+	shape: VsdShapeData,
 	width: number,
 	height: number,
 	report: Report,
@@ -57,6 +60,7 @@ export function legacyGeometry(
 		if (part.noShow) continue;
 		if (
 			part.unsupported ||
+			part.rows.some((row) => !DRAWN.has(row.kind)) ||
 			(!part.rows.length && shape.kind !== 'group' && !shape.text) ||
 			(part.rows.length && !['moveTo', 'ellipse'].includes(part.rows[0]!.kind))
 		)
@@ -84,7 +88,7 @@ export function legacyGeometry(
 
 /** VSD transforms use parent coordinates. Assemble each shape exactly once
  * in the order resolved by the binary reader, irrespective of record order. */
-export function legacyTree(page: VsdPage, flat: VisioShape[], maxDepth: number): VisioShape[] {
+export function legacyTree(page: VsdPageData, flat: VisioShape[], maxDepth: number): VisioShape[] {
 	const fail = (): never => {
 		throw new VisioPackageError('LEGACY_SHAPE_DEPENDENCY', 'Legacy group ownership is unresolved.');
 	};
