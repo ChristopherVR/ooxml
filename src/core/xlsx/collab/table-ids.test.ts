@@ -312,3 +312,21 @@ describe('tables that two people add at the same moment', () => {
 		expect([...a.errors, ...b.errors]).toEqual([]);
 	});
 });
+
+it('saves a copied sheet with a table for whoever does not have its file', async () => {
+	const workbook = createWorkbook();
+	addTable(createEditSession(workbook), 0);
+	const a = peer(await loadXlsx(await saveXlsx(workbook)), undefined, 1);
+	const b = peer(createWorkbook(), a, 2);
+	a.edit.duplicateSheet(0);
+	sync(a, b);
+	// The part a table was copied from is one of the file of whoever copied it.
+	expect(JSON.stringify([...a.doc.getMap('xlsx:tables').values()])).not.toContain('xl/tables');
+	for (const p of [a, b]) {
+		const saved = await loadXlsx(await saveXlsx(p.edit.workbook));
+		expect(saved.sheets.map(({ tables }) => tables.map(({ name }) => name))).toEqual([
+			['Table1'],
+			['Table1_2'],
+		]);
+	}
+});

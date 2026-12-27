@@ -320,14 +320,20 @@ export const tableSpec: PartSpec<Table> = {
 	// The connection of a table added by Get Data is in the local workbook only, and its number may
 	// name another connection in a collaborator's copy.
 	encode: (item) => {
-		const { hostQuery: _query, ...table } = asShared(item, item);
+		// So does the part that a copied table was made from.
+		const { hostQuery: _query, copiedFrom: _from, ...table } = asShared(item, item);
 		const shared = withoutPart(table);
 		return isTable(shared) ? shared : undefined;
 	},
 	// Criteria of a shown view belong to the view of one user, and parts to one package.
 	decode: (raw, refuse) => {
 		if (!isTable(raw)) return undefined;
-		const { partName: _part, hostQuery: _query, ...table } = clone(raw) as unknown as Table;
+		const {
+			partName: _part,
+			hostQuery: _query,
+			copiedFrom: _from,
+			...table
+		} = clone(raw) as unknown as Table;
 		for (const column of table.columns) delete column.viewCriteria;
 		if (!optional(table.sortState, isSort)) {
 			delete table.sortState;
@@ -337,7 +343,7 @@ export const tableSpec: PartSpec<Table> = {
 	},
 	natural: (e) => String((e as { displayName?: unknown }).displayName),
 	adopt: (decoded, local) => {
-		keepLocal(decoded, local, ['partName', 'hostQuery']);
+		keepLocal(decoded, local, ['partName', 'hostQuery', 'copiedFrom']);
 	},
 };
 
