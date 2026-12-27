@@ -66,12 +66,12 @@ export function imageSvg(
 	const across = crop ? 1 - crop.left - crop.right : 1;
 	const down = crop ? 1 - crop.top - crop.bottom : 1;
 	if (!crop || across <= 0 || down <= 0)
-		return `<image ${frame} preserveAspectRatio="none" href="${url}"/>`;
+		return `<image ${frame} preserveAspectRatio="none" href="${escapeSvg(url)}"/>`;
 	const w = box.w / across;
 	const h = box.h / down;
 	return (
 		`<svg ${frame}><image x="${px(-crop.left * w)}" y="${px(-crop.top * h)}" width="${px(w)}" ` +
-		`height="${px(h)}" preserveAspectRatio="none" href="${url}"/></svg>`
+		`height="${px(h)}" preserveAspectRatio="none" href="${escapeSvg(url)}"/></svg>`
 	);
 }
 
@@ -100,7 +100,7 @@ export function svgDocument(
 	return {
 		svg:
 			`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${view}">` +
-			`<rect x="${px(area.x)}" y="${px(area.y)}" width="${w}" height="${h}" fill="${background}"/>` +
+			`<rect x="${px(area.x)}" y="${px(area.y)}" width="${w}" height="${h}" fill="${escapeSvg(background)}"/>` +
 			`${content}</svg>`,
 		widthPx: w,
 		heightPx: h,
