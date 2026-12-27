@@ -58,6 +58,8 @@ test('Text dialog, Text Block tool, Symbol, Field and Spelling edit and export t
 	await expect(viewer.locator('[command="text-block"]')).toHaveAttribute('pressed', 'true');
 	const frame = paper.locator('[data-text-block-frame]');
 	await expect(frame).toHaveCount(1);
+	// The page may be drawn again between finding the frame and measuring it.
+	await expect.poll(() => frame.boundingBox()).not.toBeNull();
 	const box = (await frame.boundingBox())!;
 	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
 	await page.mouse.down();
