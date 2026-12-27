@@ -65,6 +65,35 @@ describe('two people change one word at the same moment', () => {
 		expect(result(ann, bob)).toMatch(/^alpha mine n ?delta$/u);
 	});
 
+	it.each(['publish', 'type'] as const)(
+		'keeps none of a word that lost and that its author had changed twice: %s',
+		(how) => {
+			for (const isTurned of [false, true]) {
+				const people = room('one gamma two') as [Person, Person];
+				const [ann, bob] = isTurned ? ([people[1], people[0]] as const) : people;
+				const write = (person: Person, word: string, gone: number): void =>
+					how === 'publish' ? person.publish(`one ${word} two`) : person.type(4, word, gone);
+				write(ann, 'mole', 5);
+				write(ann, 'mice', 4);
+				write(bob, 'lion', 5);
+				expect(result(ann, bob)).toMatch(/^one (mice|lion) two$/u);
+			}
+		},
+	);
+
+	it('waits for what is still missing before it takes a word out', () => {
+		const [ann, bob] = room('Total 120 euro') as [Person, Person];
+		const updates: Uint8Array[] = [];
+		bob.doc.on('update', (update: Uint8Array) => updates.push(update));
+		ann.type(6, '150', 3);
+		ann.finish();
+		bob.type(6, '725', 3);
+		bob.finish();
+		updates.push(...updates.splice(0, 1));
+		updates.reverse().forEach((update) => Y.applyUpdate(ann.doc, update, 'remote'));
+		expect(result(ann, bob)).toMatch(/^Total (150|725) euro$/u);
+	});
+
 	it('says nothing when both wrote the same', () => {
 		const [ann, bob] = room('Total 120 euro') as [Person, Person];
 		ann.publish('Total 125 euro');

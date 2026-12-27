@@ -13,6 +13,7 @@ import {
 	type YTransaction,
 } from './text-units';
 import { isOneWord, type WordNote } from './word-notes';
+import { wordConflicts } from './word-conflicts';
 import { isAheadOf, lettersAhead, wordStarts } from './words-ahead';
 
 const MAX_FOLLOWED = 2000;
@@ -147,6 +148,12 @@ export class TypedWords {
 					word.some((own) => keyOf(own) === keyOf(rightOrigin)),
 			);
 		};
+		let out: ReadonlySet<number> | undefined;
+		// It goes as a whole when the other one's version stays, so all of it has to be where it was.
+		const isLosing = (unit: Unit): boolean => {
+			out ??= wordConflicts(units, noted, notes).out;
+			return out.has(units.indexOf(unit));
+		};
 		for (let index = alive.length - 1; index > 1; index--) {
 			const unit = alive[index]!;
 			if (!isOwn(unit) || !unit.origin || !alive[index - 1]!.isNew) {
@@ -165,7 +172,8 @@ export class TypedWords {
 					keyOf(unit.origin) === keyOf(last) ||
 					this.#before.get(keyOf(unit)) === keyOf(last) ||
 					isOneWord(noted, last, unit)
-				)
+				) ||
+				isLosing(unit)
 			) {
 				continue;
 			}

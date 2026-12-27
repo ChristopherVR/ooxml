@@ -82,11 +82,11 @@ const idKey = ({ client, clock }: YId): string => `${client}.${clock}`;
 
 /**
  * Undefined for a text this cannot be done for. A mark where a format starts or ends
- * (`content.key`) is written together with a letter next to it, and stands for that.
+ * (`content.key`) is no letter: what was written next to it was written next to its neighbour.
  */
 export function unitsOf(text: YText, transaction?: YTransaction): Unit[] | undefined {
 	const units: Unit[] = [];
-	const marks = new Set<string>();
+	const marks = new Map<string, Neighbours>();
 	for (let item = text._start; item; item = item.right) {
 		const { content, deleted, id, length, origin, rightOrigin } = item;
 		if (
@@ -96,8 +96,13 @@ export function unitsOf(text: YText, transaction?: YTransaction): Unit[] | undef
 		) {
 			return undefined;
 		}
+		const before = origin && marks.get(idKey(origin));
+		if (before && origin.client === id.client && origin.clock + 1 === id.clock) {
+			// Written after the mark in one go.
+			before.rightOrigin = id;
+		}
 		if (typeof content.key === 'string') {
-			marks.add(idKey(id));
+			marks.set(idKey(id), { origin, rightOrigin });
 			continue;
 		}
 		const { str } = content;
@@ -125,11 +130,17 @@ export function unitsOf(text: YText, transaction?: YTransaction): Unit[] | undef
 	return marks.size > 0 ? withoutMarks(units, marks) : units;
 }
 
-function withoutMarks(units: readonly Unit[], marks: ReadonlySet<string>): Unit[] {
-	const letterAt = (id: YId | null, step: number): YId | null => {
+interface Neighbours {
+	origin: YId | null;
+	rightOrigin: YId | null;
+}
+
+function withoutMarks(units: readonly Unit[], marks: ReadonlyMap<string, Neighbours>): Unit[] {
+	const letterAt = (id: YId | null, side: keyof Neighbours): YId | null => {
 		let found = id;
-		while (found && marks.has(idKey(found))) {
-			found = { client: found.client, clock: found.clock + step };
+		for (let mark = found && marks.get(idKey(found)); mark;) {
+			found = mark[side];
+			mark = found && marks.get(idKey(found));
 		}
 		return found;
 	};
@@ -138,7 +149,10 @@ function withoutMarks(units: readonly Unit[], marks: ReadonlySet<string>): Unit[
 	return units.map((unit) => {
 		// The letters of one piece have the same.
 		if (unit.origin !== last?.origin || unit.rightOrigin !== last?.rightOrigin) {
-			[origin, rightOrigin] = [letterAt(unit.origin, -1), letterAt(unit.rightOrigin, 1)];
+			[origin, rightOrigin] = [
+				letterAt(unit.origin, 'origin'),
+				letterAt(unit.rightOrigin, 'rightOrigin'),
+			];
 		}
 		last = unit;
 		return origin === unit.origin && rightOrigin === unit.rightOrigin

@@ -182,7 +182,9 @@ function isIn(
 	client: number,
 	gaps: ReadonlySet<string>,
 ): boolean {
-	if (id.client !== client || gaps.has(`${id.client}.${id.clock}`)) {
+	// Behind a break is the mark where its format ends, which looks like a letter once it is gone.
+	const isGap = [id.clock, id.clock - 1].some((clock) => gaps.has(`${id.client}.${clock}`));
+	if (id.client !== client || isGap) {
 		return false;
 	}
 	let isFound = false;
