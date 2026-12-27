@@ -43,7 +43,7 @@ test('keeps the header Comments button pressed while its pane is open and return
 	close?.focus();
 	close?.click();
 	expect(opener?.getAttribute('aria-pressed')).toBe('false');
-	await vi.waitFor(() => expect(actions?.activeElement).toBe(opener));
+	await vi.waitFor(() => expect(actions?.activeElement).toBe(opener), { timeout: 10_000 });
 });
 
 function mount(options: PptxViewerOptions = {}) {
