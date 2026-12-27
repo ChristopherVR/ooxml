@@ -231,8 +231,9 @@ export interface PptxHandlerSaveOptions extends ReproducibleSaveOptions {
 	sharedSession?: boolean;
 	/**
 	 * The bytes take the place of the file that everybody in the shared session works on. When the
-	 * original data of an object did not reach this person, such a save fails and names the object. Any
-	 * other save leaves that data out and reports `SAVE_SHARED_PART_LEFT_OUT`.
+	 * original data of an object from a file did not reach this person, and their own file has nothing in
+	 * its place, such a save fails and names the object. Any other save, and a picture that was too large
+	 * to share, leaves that data out and reports `SAVE_SHARED_PART_LEFT_OUT`.
 	 */
 	replacesSharedFile?: boolean;
 	/**
