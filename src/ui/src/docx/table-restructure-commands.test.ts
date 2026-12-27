@@ -4,6 +4,7 @@ import JSZip from 'jszip';
 import { loadDocx, type Table, type TableCell } from 'ooxml-core/docx';
 import { tableStructureGuardPlugin, trackChangesPlugin } from 'ooxml-core/docx/ui';
 import { history, redo, undo } from 'prosemirror-history';
+import { Fragment } from 'prosemirror-model';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { bookmarkAnchorsPlugin } from './bookmark-anchors';
@@ -446,4 +447,14 @@ describe('a row covered entirely by vertical merges', () => {
 			['|', '|'],
 		]);
 	});
+});
+
+it('saves no row that two people together left without cells', async () => {
+	const { loaded, view } = await setup(SIMPLE, 'a');
+	const [table] = view.state.doc.children;
+	const empty = table!.child(0).copy();
+	const rows = [empty, table!.child(1), empty];
+	const doc = view.state.doc.copy(Fragment.from(table!.copy(Fragment.from(rows))));
+	const { blocks } = docToModel(doc, loaded.model, view.state.doc);
+	expect(layout(blocks[0] as Table)).toEqual([['c', 'd']]);
 });

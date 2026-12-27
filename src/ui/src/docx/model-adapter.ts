@@ -38,6 +38,7 @@ import {
 	tablePropertiesFromNode,
 } from './table-model-adapter';
 import { withOwnIds } from './table-copy';
+import { withoutEmptyRows } from './table-restructure';
 import { sectionLayoutJson, sectionsFromLayout } from 'ooxml-core/docx';
 import { sectionsOf } from './section-commands';
 import { sectionLayoutOf, sectionPartsJson, restoreSectionParts } from 'ooxml-core/docx/ui';
@@ -454,7 +455,8 @@ function convertDocToModel(
 		return id;
 	};
 
-	const convertTable = (node: ProseMirrorNode, held?: Table): Table => {
+	const convertTable = (table: ProseMirrorNode, held?: Table): Table => {
+		const node = withoutEmptyRows(table);
 		const id = String(node.attrs.id || `t-edit-${++nextId}`);
 		// A copy has a new id; its structure comes from the table it was copied from.
 		const copiedFrom = node.attrs.copiedFrom;

@@ -5,7 +5,7 @@
 // back as editor nodes that keep the content of every surviving cell.
 import type { Table, TableCell } from 'ooxml-core/docx';
 import { rowSpanOf, continuationsOf, tableGrid, writtenCellSpacing } from 'ooxml-core/docx/ui';
-import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
 import { schema } from './schema';
 
 /** One position of a row: a cell node, or a cell the vertical merge above it continues through. */
@@ -87,6 +87,13 @@ export function slotsOf(table: ProseMirrorNode): Slot[][] {
 		rows.push(slots);
 	});
 	return rows;
+}
+
+/** Without the rows that have no cell: two people took out the columns that the other left. */
+export function withoutEmptyRows(table: ProseMirrorNode): ProseMirrorNode {
+	if (table.children.every((row) => row.childCount)) return table;
+	const slots = slotsOf(table);
+	return table.copy(Fragment.from(table.children.filter((_, row) => slots[row]!.length)));
 }
 
 const json = <T>(value: unknown): T | undefined => {
