@@ -171,7 +171,12 @@ export async function decodeTiffJpeg(picture: TiffPicture, jpeg: TiffJpeg): Prom
 			info.pixelHeight > jpeg.blockHeight
 		)
 			return invalidJpeg();
-		const pixels = await decodeInspectedJpeg(stream, info, picture.photometric === 6);
+		const pixels = await decodeInspectedJpeg(
+			stream,
+			info,
+			picture.photometric === 6,
+			picture.strips.length,
+		);
 		const stride = pixels.width * 3;
 		for (let y = 0; y < rows; y++)
 			rgb.set(

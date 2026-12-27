@@ -1,12 +1,13 @@
 import { createVsdx } from '../../../visio/create-document';
-import { editVsdx } from '../../../visio/edit';
+import { editVsdx, type VisioEdit } from '../../../visio/edit';
 import { emf, record, setWord } from '../../../visio/emf-admission.test-fixtures';
 import { bmpPicture, svgPicture, tiffPicture } from '../../../visio/picture-test-fixtures';
+import { manyScanJpeg } from '../../many-scan-jpeg';
 import type { SecurityCase } from '../case';
 
-async function insert(bytes: Uint8Array) {
+async function insert(bytes: Uint8Array, ...then: VisioEdit[]) {
 	try {
-		await editVsdx(await createVsdx(), [
+		const inserted = await editVsdx(await createVsdx(), [
 			{
 				type: 'insert-picture',
 				pageId: '0',
@@ -18,6 +19,7 @@ async function insert(bytes: Uint8Array) {
 				y: 1,
 			},
 		]);
+		if (then.length) await editVsdx(inserted.bytes, then);
 		return 'accepted';
 	} catch (error) {
 		return error instanceof Error && 'code' in error ? [error.code, error.message] : 'unexpected';
@@ -62,5 +64,17 @@ export const cases: readonly SecurityCase[] = [
 		limits: { ms: 2500, heapMb: 64 },
 		run: () => insert(setWord(emf([record(43, [1, 1, 20, 20])]), 112, 0)),
 		expected: ['INVALID_PICTURE', 'Record must progress, align, and fit entirely within input.'],
+	},
+	{
+		name: 'compressing a picture refuses a JPEG with too many scans before decoding it',
+		limits: { ms: 2500, heapMb: 128 },
+		run: () =>
+			insert(manyScanJpeg(1600, 1248, 50_000), {
+				type: 'compress-picture',
+				pageId: '0',
+				shapeId: '1',
+				targetPpi: 96,
+			}),
+		expected: ['INVALID_PICTURE', 'Select an embedded PNG, JPEG, GIF or TIFF picture.'],
 	},
 ];
