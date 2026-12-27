@@ -89,7 +89,9 @@ export function renderMediaElement(
 	// identically in every binding (two of them simply dropped it, and a looping
 	// two-second clip that plays once looks exactly like a video that never ran).
 	const shouldLoop = mediaPlaybackAttributes(element).loop;
-	const shouldAutoPlay = options?.autoPlay === true || element.autoPlay === true;
+	// Only the show starts a clip by itself: its own flag says how it starts there, and in the editor
+	// a narration would be heard each time its slide is opened.
+	const shouldAutoPlay = options?.autoPlay === true;
 	const isFullScreen = options?.fullScreen === true;
 	const isPresentationMode = options?.isPresentationMode === true;
 	const showTransport = options?.showTransport ?? !isPresentationMode;

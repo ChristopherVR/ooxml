@@ -72,3 +72,18 @@ describe('renderMediaElement online video', () => {
 		expect(node.querySelector('iframe')).toBeNull();
 	});
 });
+
+it('leaves a clip that starts by itself quiet until the show', () => {
+	const sound = media({
+		mediaType: 'audio',
+		mediaData: 'data:audio/wav;base64,UklGRg==',
+		autoPlay: true,
+	});
+	expect(paint(sound).querySelector('audio')!.autoplay).toBeFalsy();
+	act(() => {
+		root.render(
+			<>{renderMediaElement(sound, new Map(), { autoPlay: true, isPresentationMode: true })}</>,
+		);
+	});
+	expect(container.querySelector('audio')!.autoplay).toBeTruthy();
+});
