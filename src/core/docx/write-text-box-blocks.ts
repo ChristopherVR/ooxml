@@ -2,6 +2,7 @@
 // The content of a newly inserted text box or shape: its model blocks (`textBoxContent.blocks`)
 // written into `w:txbxContent` by the body's block writer, and the text body settings the model
 // holds (insets, anchor, `wrap="none"`, autofit) written onto `wps:bodyPr`.
+import { applyWordArtWarp } from '../drawingml/word-art-write';
 import type { InlineImage, ParagraphStyleCatalog } from './model';
 import type { RelationshipAllocator } from './relationship-allocator';
 import type { ShapeSpec } from './shape-model';
@@ -37,6 +38,7 @@ function applyBodySettings(
 	if (content.anchor) body.setAttribute('anchor', content.anchor);
 	if (content.vertical) body.setAttribute('vert', content.vertical);
 	if (content.wrap === 'none') body.setAttribute('wrap', 'none');
+	if (content.textWarp) applyWordArtWarp(body, content.textWarp);
 	if (content.autofit) {
 		for (const child of Array.from(body.childNodes))
 			if (isElement(child) && child.namespaceURI === A_NS && AUTOFIT_NAMES.has(child.localName))

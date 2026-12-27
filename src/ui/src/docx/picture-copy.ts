@@ -10,7 +10,7 @@ import {
 	type PendingMediaPart,
 } from 'ooxml-core/docx';
 import { isImportedName } from 'ooxml-core/docx/layout';
-import { wholeBlockControls } from 'ooxml-core/docx/ui';
+import { inlineNodeRun, isKeptDrawing, isRepeatable, wholeBlockControls } from 'ooxml-core/docx/ui';
 import {
 	DOMSerializer,
 	Fragment,
@@ -150,6 +150,7 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 				? (pasteTools()?.pastedDrawing(node, copiedDrawing(id.slice(DRAWING.length + 1)), {
 						view,
 						model: host.model(),
+						source: host.source(),
 						references: pasteReferences(view),
 						...media,
 					}) ?? 'unknown')
@@ -180,6 +181,27 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 		if (!target && copy?.parts.model && dom.firstChild?.nodeType === 1)
 			(dom.firstChild as Element).setAttribute(COPY_ATTRIBUTE, copy.token);
 		return dom;
+	};
+	const reportMissing = (unwritable: boolean) =>
+		host.reportError(
+			new Error(
+				translate(
+					host.locale(),
+					unwritable
+						? 'A drawing could not be pasted: this editor cannot make a complete copy of it.'
+						: 'A picture could not be pasted: copy it again.',
+				),
+			),
+		);
+	/** Whether `content` has a drawing that is only in the file once (`isRepeatable`). */
+	const holdsSingleDrawing = (content: Fragment): boolean => {
+		let found = false;
+		content.descendants((node) => {
+			const image = inlineNodeRun(node)?.image;
+			found ||= Boolean(image && isKeptDrawing(image) && !isRepeatable(image));
+			return !found;
+		});
+		return found;
 	};
 	let dragged = false;
 	const waiting = waitingPastes({
@@ -276,21 +298,16 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 							if (ids.has(`${kind} ${note.id}`)) picturesIn(note.blocks, keep, parts.pictures);
 				return slice;
 			},
+			handleDrop: (_view, _event, slice, moved) => {
+				if (moved || !holdsSingleDrawing(slice.content)) return false;
+				reportMissing(true);
+				return true;
+			},
 			transformPasted: (slice, view) => {
 				if (!view.editable) return slice;
 				const missing = new Set<'unknown' | 'unwritable'>();
 				const content = adoptAll(slice.content, view, (reason) => missing.add(reason));
-				if (missing.size)
-					host.reportError(
-						new Error(
-							translate(
-								host.locale(),
-								missing.has('unwritable')
-									? 'A drawing could not be pasted: this editor cannot make a complete copy of it.'
-									: 'A picture could not be pasted: copy it again.',
-							),
-						),
-					);
+				if (missing.size) reportMissing(missing.has('unwritable'));
 				return missing.size || !content.eq(slice.content)
 					? new Slice(content, slice.openStart, slice.openEnd)
 					: slice;

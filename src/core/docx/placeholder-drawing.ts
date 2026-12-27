@@ -30,7 +30,7 @@ export function placeholderDrawingKind(image: InlineImage): string | undefined {
 
 /** Whether `image` is drawn from its model and not from a part: a shape, a chart, a linked picture. */
 export const isModelledDrawing = (image: InlineImage): boolean =>
-	Boolean(image.unsupported) &&
+	Boolean(image.unsupported || image.shape) &&
 	!image.partName &&
 	!image.ink &&
 	!image.watermark &&

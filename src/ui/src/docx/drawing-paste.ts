@@ -5,6 +5,7 @@ import { withoutPictureImageLayer, type DocumentModel, type InlineImage } from '
 import {
 	drawingCopy,
 	inlineRunFormattingAttrs,
+	isRepeatable,
 	runToInlineNodes,
 	type PastedReferences,
 } from 'ooxml-core/docx/ui';
@@ -24,6 +25,8 @@ export interface PasteMedia {
 export interface DrawingTarget extends PasteMedia {
 	view: EditorView;
 	model: DocumentModel;
+	/** What stands for the document (`CopiedParts.source`). */
+	source: object;
 	/** What the text of the drawing names; undefined when nobody knows where that comes from. */
 	references: PastedReferences | undefined;
 }
@@ -60,12 +63,15 @@ export function pastedDrawing(
 	target: DrawingTarget,
 ): Node | 'unknown' | 'unwritable' {
 	if (!drawing) return 'unknown';
-	const { view, model, references } = target;
-	const image = drawingCopy(drawing.image, `paste-${newToken()}-`, {
+	const { view, model, references, source } = target;
+	// The file of this document has the markup of what only that describes.
+	const inFile = drawing.source === source && isRepeatable(drawing.image);
+	const copy = drawingCopy(drawing.image, `paste-${newToken()}-`, {
 		...entryCopyOptions(view, model, false, () => {}),
 		...(references && { style: references.style, list: references.list }),
 		picture: (held) => adoptPicture(held, drawing.pictures.get(held.partName), target),
 	});
+	const image = copy ?? (inFile ? drawing.image : undefined);
 	const made = image && runToInlineNodes({ text: '', image }, schema)[0];
 	if (!made) return 'unwritable';
 	// The run around the drawing is what the clipboard says, with the comments on it.

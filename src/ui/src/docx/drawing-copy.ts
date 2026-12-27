@@ -31,12 +31,12 @@ export function picturesIn(
  */
 export function copyDrawing(
 	node: Node,
-	{ drawings }: CopiedParts,
+	{ drawings, source }: CopiedParts,
 	stamp: (partName: string) => string | undefined,
 ): string | undefined {
 	const image = inlineNodeRun(node)?.image;
 	if (!image || !isModelledDrawing(image)) return undefined;
 	const token = newToken();
-	drawings.set(token, { image, pictures: picturesIn(image.textBoxContent, stamp) });
+	drawings.set(token, { image, pictures: picturesIn(image.textBoxContent, stamp), source });
 	return `${DRAWING}#${token}`;
 }

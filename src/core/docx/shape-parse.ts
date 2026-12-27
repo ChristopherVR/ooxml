@@ -98,13 +98,20 @@ const LINE_CHILDREN = new Set([
 ]);
 const FILLS = new Set(['solidFill', 'noFill']);
 
+/** Whether an `a:extLst` only remembers what is not shown: the fill or line a shape had before it had none. */
+const isHiddenOnly = (list: XmlElement): boolean =>
+	elementsOf(list).every((ext) =>
+		elementsOf(ext).every(({ localName }) => localName.startsWith('hidden')),
+	);
+
 /** Whether `spPr` holds only what the shape model writes: transform, preset, a plain fill and outline. */
-function spPrIsSimple(spPr: XmlElement): boolean {
+function spPrIsSimple(spPr: XmlElement, withoutHidden = false): boolean {
 	return elementsOf(spPr).every((item) => {
 		if (item.namespaceURI !== A_NS) return false;
 		if (item.localName === 'xfrm' || item.localName === 'prstGeom' || item.localName === 'custGeom')
 			return true;
 		if (FILLS.has(item.localName)) return true;
+		if (item.localName === 'extLst') return withoutHidden && isHiddenOnly(item);
 		if (item.localName !== 'ln') return false;
 		return elementsOf(item).every(
 			(part) => part.namespaceURI === A_NS && LINE_CHILDREN.has(part.localName),
@@ -180,8 +187,7 @@ export function parseShapeElement(
 		: textBox
 			? undefined
 			: shapeParagraphs(wsp);
-	const writable = !drawingShape && spPrIsSimple(spPr);
-	const simple = writable && !textBox;
+	const simple = !drawingShape && !textBox && spPrIsSimple(spPr);
 	const plain = simple ? plainText(wsp) : { plain: false };
 	return {
 		preset: geometry.geometry,
@@ -200,7 +206,7 @@ export function parseShapeElement(
 		...(plain.plain && plain.color ? { textColor: plain.color } : {}),
 		...transform(spPr),
 		editable: simple,
-		...(textBox ? { textBoxFrame: writable } : {}),
+		...(textBox ? { textBoxFrame: !drawingShape && spPrIsSimple(spPr, true) } : {}),
 		textEditable: plain.plain,
 	};
 }

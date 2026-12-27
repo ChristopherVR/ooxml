@@ -85,6 +85,7 @@ export {
 	type PastedReferences,
 } from './pasted-references';
 export { isModelledDrawing } from '../placeholder-drawing';
+export { isKeptDrawing, isRepeatable } from '../kept-drawing';
 export { runWithDrawingText } from './shared-drawing-markup';
 export { equationEdited, ownMarkup, withOwnMarkup, type OwnMarkup } from './shared-markup';
 export { pastedEquation } from '../equation-content';

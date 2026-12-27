@@ -31,9 +31,9 @@ const MAX_GROUPS = 32;
 const isWritten = (shape: ShapeSpec) =>
 	shape.editable === true && !shape.legacyVml && !shape.vmlPaths && !shape.textPath;
 
-/** Whether the text of a shape is written as it is: bent and decorated lines are not. */
-const isPlainStory = (content: TextBoxContent | undefined) =>
-	!content?.textWarp && !content?.wordArt;
+/** Whether the text of a shape is written from its paragraphs: WordArt without any is not. */
+const hasOwnText = (content: TextBoxContent | undefined) =>
+	!content?.wordArt || content.blocks.length > 0;
 
 function isWritableGroup({ groupChildren, sourceOnly }: ShapeSpec, depth = 0): boolean {
 	return (
@@ -43,7 +43,7 @@ function isWritableGroup({ groupChildren, sourceOnly }: ShapeSpec, depth = 0): b
 		groupChildren.every(
 			({ shape, textBoxContent }) =>
 				shape &&
-				isPlainStory(textBoxContent) &&
+				hasOwnText(textBoxContent) &&
 				(shape.groupChildren ? isWritableGroup(shape, depth + 1) : isWritten(shape)),
 		)
 	);
@@ -58,12 +58,19 @@ function isWritableShape(image: InlineImage): boolean {
 	if (shape.groupChildren) return isWritableGroup(shape);
 	// The writer of simple text boxes knows WordArt, and the frame that Insert > Text Box draws.
 	if (textBoxEditable && (textBoxContent?.wordArt || shape.textBoxFrame === undefined)) return true;
-	return (isWritten(shape) || shape.textBoxFrame === true) && isPlainStory(textBoxContent);
+	return (isWritten(shape) || shape.textBoxFrame === true) && hasOwnText(textBoxContent);
 }
 
-/** The text of a box on its own: a copy is not the next box of the chain it was taken from. */
-function story({ link: _chain, ...content }: TextBoxContent): TextBoxContent | undefined {
-	if (!content.blocks.length && !content.wordArt) return undefined;
+/**
+ * The text of a box on its own: a copy is not the next box of the chain it was taken from. The look
+ * of WordArt made in Word is in its paragraphs; `ownWordArt` has a writer that needs its style.
+ */
+function story(
+	{ link: _chain, wordArt, ...text }: TextBoxContent,
+	ownWordArt = false,
+): TextBoxContent | undefined {
+	if (!text.blocks.length && !wordArt) return undefined;
+	const content = { ...text, ...(ownWordArt && wordArt && { wordArt }) };
 	const model = { ...createDocument(), blocks: content.blocks };
 	const blocks = listRevisions(model).length ? acceptAllRevisions(model).blocks : content.blocks;
 	// `wps:bodyPr` without an anchor is at the top; new shapes are written centred.
@@ -117,7 +124,7 @@ function own(image: InlineImage): InlineImage | undefined {
 	if (image.linkedPicture) return framedByImage(image) ? undefined : base;
 	if (image.diagram || image.legacyInk || !isWritableShape(image)) return undefined;
 	const { textBoxContent, ...frame } = base;
-	const content = textBoxContent && story(textBoxContent);
+	const content = textBoxContent && story(textBoxContent, image.textBoxEditable);
 	return {
 		...frame,
 		shape: groupStories(image.shape!),

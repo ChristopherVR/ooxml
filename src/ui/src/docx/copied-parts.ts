@@ -10,6 +10,8 @@ export interface CopiedDrawing {
 	image: InlineImage;
 	/** What the images of the pictures in it are, by their part. */
 	pictures: ReadonlyMap<string, string>;
+	/** What stands for the document it was copied from; undefined for another window's. */
+	source?: object;
 }
 
 export interface CopiedParts {

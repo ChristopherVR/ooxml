@@ -72,6 +72,24 @@ describe('drawingCopy', () => {
 		expect(copy(group({ groupChildren: [{ ...member, picture }] }))).toBeUndefined();
 	});
 
+	it('writes the bend of WordArt that Word made, and reads it back', async () => {
+		const bent = box(line('Bent'));
+		bent.textBoxContent = {
+			...bent.textBoxContent!,
+			wordArt: { fill: 'solid' } as never,
+			textWarp: { preset: 'textCanUp', guides: [] },
+		};
+		const made = copy(bent)!;
+		// The look of it is in its paragraphs: the writer of this editor's own WordArt is not asked.
+		expect(made.textBoxContent).not.toHaveProperty('wordArt');
+		const model = createDocument();
+		model.blocks = [{ type: 'paragraph', id: 'p', runs: [{ text: '', image: made }] }];
+		const { blocks } = (await loadDocx(await saveDocx(model))).model;
+		const read = (blocks[0] as Paragraph).runs[0]!.image!.textBoxContent!;
+		expect(read.textWarp?.preset).toBe('textCanUp');
+		expect((read.blocks[0] as Paragraph).runs[0]!.text).toBe('Bent');
+	});
+
 	it("saves a copy of Word's chart with its own part, keeping the first", async () => {
 		const source = readFileSync(path.join(import.meta.dirname, '__fixtures__/chart.docx'));
 		const loaded = await loadDocx(source);

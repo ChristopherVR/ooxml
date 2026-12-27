@@ -239,19 +239,43 @@ describe('a drawing that is not pasted', () => {
 		'<a:gradFill><a:gsLst><a:gs pos="0"><a:srgbClr val="FFFFFF"/></a:gs><a:gs pos="100000"><a:srgbClr val="000000"/></a:gs></a:gsLst></a:gradFill><a:effectLst><a:outerShdw blurRad="5"><a:srgbClr val="000000"/></a:outerShdw></a:effectLst>';
 	const member =
 		'<pic:pic><pic:blipFill><a:blip r:embed="rId1"/></pic:blipFill><pic:spPr/></pic:pic>';
-	it.each([
-		['effects the writer does not know', drawing(WPS, wsp(gradient))],
-		['a picture in a group', drawing(WPG, group(wsp(PAINT) + member))],
-		['a member that is not read', drawing(WPG, group(`${wsp(PAINT)}<wpg:contentPart/>`))],
-		[
-			'SmartArt',
-			drawing(
-				'http://schemas.openxmlformats.org/drawingml/2006/diagram',
-				'<dgm:relIds xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" r:dm="a" r:lo="b" r:qs="c" r:cs="d"/>',
-			),
-		],
-	])('says so for %s', async (_name, object) => {
+	const smartArt = drawing(
+		'http://schemas.openxmlformats.org/drawingml/2006/diagram',
+		'<dgm:relIds xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" r:dm="a" r:lo="b" r:qs="c" r:cs="d"/>',
+	);
+	const inFile: [string, string][] = [
+		['effects the writer does not know', drawing(WPS, wsp(gradient), true)],
+		['a picture in a group', drawing(WPG, group(wsp(PAINT) + member), true)],
+		['a member that is not read', drawing(WPG, group(`${wsp(PAINT)}<wpg:contentPart/>`), true)],
+	];
+	it.each([...inFile, ['SmartArt', smartArt]])('says so for %s', async (_name, object) => {
+		const from = await openPackage(await holding(object));
+		const to = await openPackage(
+			await packageOf({ body: paragraph(textRun('Other')), bodyRels: '' }),
+		);
+		pasteAtEnd(to.view, copy(from.view));
+		expect(drawings(to.view)).toHaveLength(0);
+		expect(to.errors).toEqual([expect.stringContaining('complete copy')]);
+		await to.save();
+	});
+
+	it.each(inFile)('%s is pasted in its own document, as its file has it', async (_name, object) => {
 		const opened = await openPackage(await holding(object));
+		pasteAtEnd(opened.view, copy(opened.view));
+		expect(drawings(opened.view)).toHaveLength(2);
+		expect(opened.errors).toEqual([]);
+		const { zip } = await opened.save();
+		const xml = await zip.file('word/document.xml')!.async('string');
+		// The copy declares what the drawing names on the drawing itself.
+		const bare = xml.replaceAll(/ xmlns:\w+="[^"]*"/g, '');
+		const [first, second] = [...bare.matchAll(/<a:graphic>.*?<\/a:graphic>/gs)].map(([it]) => it);
+		expect(first).toBeDefined();
+		expect(second).toBe(first);
+		expect(new Set(xml.match(/<wp:docPr id="\d+"/g)).size).toBe(2);
+	});
+
+	it('SmartArt is not pasted twice in one document, whose parts it has', async () => {
+		const opened = await openPackage(await holding(smartArt));
 		pasteAtEnd(opened.view, copy(opened.view));
 		expect(drawings(opened.view)).toHaveLength(1);
 		expect(opened.errors).toEqual([expect.stringContaining('complete copy')]);
