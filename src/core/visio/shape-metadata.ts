@@ -1,5 +1,6 @@
 import { isSafeHyperlinkHref } from '../opc/safe-href';
 import { metadata } from './metadata';
+import { VISIO_MAX_SHAPE_TEXT } from './scene-limits';
 import { VisioPackageError } from './package';
 import type { Cells, Report, Row, Sheet } from './sheet';
 import { visioIsoDateSerial } from './date-cache';
@@ -77,7 +78,7 @@ export function createMetadataBudget(options: VisioMetadataOptions = {}): VisioM
 				throw new VisioPackageError('METADATA_LIMIT', 'Shape metadata row budget exceeded.');
 		},
 		retain(value) {
-			metadata(value, 8192, 'Shape metadata string');
+			metadata(value, VISIO_MAX_SHAPE_TEXT, 'Shape metadata string');
 			characters += value.length;
 			if (characters > maxCharacters)
 				throw new VisioPackageError('METADATA_LIMIT', 'Shape metadata character budget exceeded.');
