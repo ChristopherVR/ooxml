@@ -10,14 +10,7 @@ import { writeManifest } from '../../core/carried/part-manifest';
 import { unmetParts } from '../../core/carried/shared-parts';
 import { foreignSounds, slideSoundIds, soundSourceOf } from '../../core/carried/slide-sounds';
 import type { PptxElement } from '../../core/types';
-import { collaborationMedia } from './collaboration-media';
-import {
-	eachElement,
-	type MissingPart,
-	type PartsViewer,
-	type RoomParts,
-	YDOC_PARTS_KEY,
-} from './collaboration-parts';
+import type { PartsViewer, RoomParts } from './collaboration-parts';
 import {
 	BUNDLE,
 	MANIFEST,
@@ -29,7 +22,12 @@ import {
 	rememberFile,
 	WANTED,
 } from './collaboration-parts-store';
-import type { YDocLike, YMapLike, YTransactionLike } from './collaboration-sync';
+import {
+	type MissingPart,
+	type MissingParts,
+	missingWarnings,
+} from './collaboration-parts-warnings';
+import type { YMapLike, YTransactionLike } from './collaboration-sync';
 
 export const PARTS_ORIGIN = 'pptx-viewer:parts';
 
@@ -37,6 +35,8 @@ export const PARTS_ORIGIN = 'pptx-viewer:parts';
 const PAUSE_MS = 300;
 /** Who described the slide answers at once; anybody else only when they do not. */
 const STAND_IN_MS = 1500;
+/** How often to look whether this person's own file is open by now, each time after twice as long. */
+const LOOKS = 9;
 /** After this long without an answer a part counts as missing. */
 export const GIVE_UP_MS = 15_000;
 /** A description is small; one of this size goes in even when files have filled the room. */
@@ -55,17 +55,16 @@ interface Need {
 	readonly isMedia?: boolean | undefined;
 }
 
-const sameMissing = (a: RoomParts['missing'], b: RoomParts['missing']): boolean =>
+const sameMissing = (a: MissingParts, b: MissingParts): boolean =>
 	JSON.stringify([...a].map(([id, of]) => [id, [...of]])) ===
 	JSON.stringify([...b].map(([id, of]) => [id, [...of]]));
 
 export function startPartsSession(
-	ydoc: YDocLike,
 	room: RoomParts,
 	viewer: PartsViewer,
 ): { touch: () => void; dispose: () => void } {
-	const map = (): PartsMap => ydoc.getMap(YDOC_PARTS_KEY) as PartsMap;
-	const media = collaborationMedia(ydoc);
+	const { ydoc, media } = room;
+	const map = (): PartsMap => room.map();
 	/** Slide parts this page described. */
 	const described = new Set<string>();
 	/** When this page first lacked something. */
@@ -74,11 +73,13 @@ export function startPartsSession(
 	const asked = new Map<string, number>();
 	/** Parts that were too large, asked for again once the room had space. */
 	const retried = new Set<string>();
+	let told: MissingParts = new Map();
 	let needs: { key: string; list: Need[] } | undefined;
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let due = Infinity;
 	let running = false;
 	let disposed = false;
+	let looks = 0;
 
 	const schedule = (delay: number): void => {
 		const at = Date.now() + delay;
@@ -137,10 +138,7 @@ export function startPartsSession(
 					list.push({ digest, slideId, elementId: hasOwn ? '' : element.id, source, isMedia });
 		};
 		for (const slide of room.slides) {
-			const elements: PptxElement[] = [];
-			eachElement(slide.elements, (element) => elements.push(element));
-			eachElement(slide.notesShapes, (element) => elements.push(element));
-			for (const element of elements) await add(element, slide.id);
+			for (const element of room.elementsOf(slide)) await add(element, slide.id);
 			const source = soundSourceOf(slide);
 			const own = await ownSlide(room.deck, source);
 			// The slide stands for its sounds, which have no name.
@@ -191,8 +189,9 @@ export function startPartsSession(
 		if (viewer.mayWrite && wanted.size > 0)
 			write(() => wanted.forEach((digest) => map().set(WANTED + digest, 1)));
 		// One notice, once every answer is here or overdue.
-		if (!isOpen && !sameMissing(missing, room.missing)) {
-			room.missing = missing;
+		if (!isOpen && !sameMissing(missing, told)) {
+			told = missing;
+			room.warningsFor = missingWarnings(missing, room.elementsOf);
 			media.readAgain();
 		}
 	}
@@ -259,8 +258,10 @@ export function startPartsSession(
 		try {
 			if (room.deck.files.length === 0) rememberFile(room.deck, viewer.source());
 			if (viewer.mayWrite) await describeOwn();
-			readRoomParts(ydoc, room);
+			readRoomParts(room);
 			if (room.deck.files.length > 0) await askFor(await findNeeds());
+			// The room can be here first. A save looks once more (`touch`).
+			else if (looks < LOOKS) schedule(PAUSE_MS * 2 ** looks++);
 			if (viewer.mayWrite && !disposed) await answer();
 		} catch {
 			// A part of the file cannot be read: a save says what it leaves out.

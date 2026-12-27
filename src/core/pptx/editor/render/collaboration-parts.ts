@@ -8,26 +8,20 @@
  * text, or only its size when it is too large for the room). A part nobody asks for is never sent.
  *
  * This file is what every room needs of it: which slides this page brings, and what is missing. The
- * work is in `collaboration-parts-session.ts`, loaded when a viewer shows a room.
+ * work is in `collaboration-parts-work.ts`, loaded when a viewer shows a room or a save needs it.
  */
 import type { PptxCompatibilityWarning, PptxElement, PptxSlide } from 'ooxml-core/pptx';
 
 import type { ElementCopySource } from '../../core/carried/copy-source';
+import { elementName } from '../../core/carried/element-name';
 import type { PartManifest } from '../../core/carried/part-manifest';
 import type { SourceParts } from '../../core/carried/source-parts';
 import { isTemplateElementId } from '../../core/utils/group-ops';
-import { elementName } from '../../core/utils/shape-ids';
-import type { YDocLike } from './collaboration-sync';
-
-export const YDOC_PARTS_KEY = 'pptx:parts';
-
-/**
- * Warning code for an object whose original data nobody in the session has sent, or is too large to
- * send.
- */
-export const REMOTE_PART_MISSING = 'COLLABORATION_PART_MISSING';
-
-export type MissingPart = 'missing' | 'withheld';
+import { REMOTE_PART_MISSING } from '../../core/utils/remote-value-code';
+import { type CollaborationMedia, collaborationMedia, YDOC_PARTS_KEY } from './collaboration-media';
+import { mediaTokenId } from './collaboration-media-token';
+import { REMOTE_MEDIA_WITHHELD } from './collaboration-remote-values';
+import type { YDocLike, YMapLike } from './collaboration-sync';
 
 /** What an open deck knows of parts, for every room it is in; it ends with the deck. */
 export interface DeckParts {
@@ -61,8 +55,18 @@ interface Session {
 	dispose: () => void;
 }
 
-/** What this page knows of the parts in one room. */
+/**
+ * What this page knows of the parts in one room, with what `collaboration-parts-work.ts` needs of the
+ * room. That file gets it here and imports none of it: each import would be one more file to load.
+ */
 export interface RoomParts {
+	readonly ydoc: YDocLike;
+	readonly map: () => YMapLike;
+	readonly media: CollaborationMedia;
+	/** What the room has for a value that may be a token of its media. */
+	readonly file: (value: unknown) => ReturnType<CollaborationMedia['resolve']> | undefined;
+	/** The elements of a slide that are saved, those of its notes page and of groups included. */
+	readonly elementsOf: (slide: PptxSlide) => PptxElement[];
 	/** The slide parts that elements of the room are from. */
 	readonly known: Set<string>;
 	/** Those among them that this page brought, and has not described yet. */
@@ -70,8 +74,8 @@ export interface RoomParts {
 	/** The slides as they were last read or written here. */
 	slides: readonly PptxSlide[];
 	deck: DeckParts;
-	/** By slide and element. */
-	missing: ReadonlyMap<string, ReadonlyMap<string, MissingPart>>;
+	/** What to say about a slide of the room: which of its objects lack their parts. */
+	warningsFor?: (slide: PptxSlide, index: number) => Omit<PptxCompatibilityWarning, 'code'>[];
 	session?: Session | undefined;
 }
 
@@ -80,75 +84,71 @@ const rooms = new WeakMap<object, RoomParts>();
 export function roomParts(ydoc: object): RoomParts {
 	let room = rooms.get(ydoc);
 	if (!room) {
+		const doc = ydoc as YDocLike;
+		const media = collaborationMedia(doc);
 		room = {
+			ydoc: doc,
+			map: () => doc.getMap(YDOC_PARTS_KEY),
+			media,
+			file(value) {
+				const id = mediaTokenId(value);
+				return id === undefined ? undefined : media.resolve(id);
+			},
+			elementsOf,
 			known: new Set(),
 			brought: new Set(),
 			slides: [],
 			deck: noDeckParts(),
-			missing: new Map(),
 		};
 		rooms.set(ydoc, room);
 	}
 	return room;
 }
 
-/** Every element of a slide that is saved, groups included: what a layout shows is not. */
-export function eachElement(
-	elements: readonly PptxElement[] | undefined,
-	visit: (element: PptxElement) => void,
-): void {
-	for (const element of Array.isArray(elements) ? (elements as readonly PptxElement[]) : []) {
-		if (isTemplateElementId(element.id)) continue;
-		visit(element);
-		if (element.type === 'group') eachElement(element.children, visit);
-	}
-}
+/** What a layout shows is not saved with the slide. */
+const saved = (elements: readonly PptxElement[] | undefined): PptxElement[] =>
+	(Array.isArray(elements) ? (elements as readonly PptxElement[]) : [])
+		.filter(({ id }) => !isTemplateElementId(id))
+		.flatMap((element) =>
+			element.type === 'group' ? [element, ...saved(element.children)] : [element],
+		);
 
-function eachSource(slides: readonly PptxSlide[], visit: (part: string) => void): void {
-	const note = ({ relationshipSourcePath: source, carriedParts }: PptxElement): void => {
-		if (typeof source === 'string' && carriedParts === undefined) visit(source);
-	};
-	for (const slide of slides) {
-		// Its transition and animations can play sounds.
-		visit(slide.sourceSlideId ?? slide.id);
-		eachElement(slide.elements, note);
-		eachElement(slide.notesShapes, note);
-	}
-}
+const elementsOf = ({ elements, notesShapes }: PptxSlide): PptxElement[] => [
+	...saved(elements),
+	...saved(notesShapes),
+];
 
-/** The room has these slides. */
-export function noteSlidesRead(ydoc: object, slides: readonly PptxSlide[], deck: DeckParts): void {
-	const room = roomParts(ydoc);
-	eachSource(slides, (part) => room.known.add(part));
-	room.slides = slides;
-	room.deck = deck;
-	room.session?.touch();
-}
-
-/** The room is about to get these slides; `isNew` when they are of another file than it had. */
-export function noteSlidesWritten(
-	ydoc: YDocLike,
+/**
+ * The room has these slides, or is about to get them from this page: then `isNew` tells whether they
+ * are of another file than it had.
+ */
+export function noteSlides(
+	ydoc: object,
 	slides: readonly PptxSlide[],
 	deck: DeckParts,
-	isNew: boolean,
+	isNew?: boolean,
 ): void {
 	const room = roomParts(ydoc);
 	if (isNew && room.deck !== deck) {
 		room.known.clear();
 		room.brought.clear();
 		// At once: the names of the slides stay, and would lead to parts of the file before.
-		const map = ydoc.getMap(YDOC_PARTS_KEY);
-		const old: string[] = [];
+		const map = room.map();
 		map.forEach((_value, key) => {
-			if (key.startsWith('m:')) old.push(key);
+			if (key.startsWith('m:')) map.delete(key);
 		});
-		for (const key of old) map.delete(key);
 	}
-	eachSource(slides, (part) => {
-		if (room.known.has(part)) return;
+	const note = (part: unknown): void => {
+		if (typeof part !== 'string' || room.known.has(part)) return;
 		room.known.add(part);
-		room.brought.add(part);
-	});
+		if (isNew !== undefined) room.brought.add(part);
+	};
+	for (const slide of slides) {
+		// Its transition and animations can play sounds.
+		note(slide.sourceSlideId ?? slide.id);
+		for (const element of elementsOf(slide))
+			if (element.carriedParts === undefined) note(element.relationshipSourcePath);
+	}
 	room.slides = slides;
 	room.deck = deck;
 	room.session?.touch();
@@ -159,11 +159,11 @@ export function attachRoomParts(ydoc: YDocLike, viewer: PartsViewer): () => void
 	const room = roomParts(ydoc);
 	let left = false;
 	let own: Session | undefined;
-	import('./collaboration-parts-session').then(
+	import('./collaboration-parts-work').then(
 		({ startPartsSession }) => {
 			if (left) return;
 			room.session?.dispose();
-			room.session = own = startPartsSession(ydoc, room, viewer);
+			room.session = own = startPartsSession(room, viewer);
 		},
 		// Without it nothing is asked for or answered: a save says what it is without.
 		() => {},
@@ -175,41 +175,21 @@ export function attachRoomParts(ydoc: YDocLike, viewer: PartsViewer): () => void
 	};
 }
 
-/** Characters and bytes the parts take of what the room holds. */
-export function partsSize(ydoc: YDocLike): number {
-	let size = 0;
-	ydoc.getMap(YDOC_PARTS_KEY).forEach((value) => {
-		size += (value as { length?: number } | undefined)?.length ?? 0;
-	});
-	return size;
-}
-
-/** Say on a slide read from the room which of its elements lack their parts. */
+/** Say on a slide read from the room which of its elements lack their parts or files. */
 export function warnMissingParts(ydoc: object, slide: PptxSlide, index: number): void {
-	const missing = rooms.get(ydoc)?.missing.get(slide.id);
-	if (!missing) return;
-	const names = new Map<string, string | undefined>();
-	eachElement([...slide.elements, ...(slide.notesShapes ?? [])], (element) => {
-		names.set(element.id, elementName(element));
-	});
-	const warnings = [...missing].flatMap(([elementId, reason]): PptxCompatibilityWarning[] => {
-		// A sound is told of under the slide itself.
-		if (!names.has(elementId) && elementId !== slide.id) return [];
-		return [
-			{
-				code: REMOTE_PART_MISSING,
-				message: `The original data of the object is ${reason}.`,
-				severity: 'warning',
-				scope: 'element',
-				slideId: slide.id,
-				elementId,
-				place: {
-					slide: index + 1,
-					...(names.has(elementId) ? { name: names.get(elementId) } : { isSound: true }),
-					...(reason === 'withheld' && { tooLarge: true }),
-				},
-			},
+	for (const warning of slide.warnings ?? []) {
+		if (!warning.code.startsWith('COLLABORATION_MEDIA')) continue;
+		const element = elementsOf(slide).find(({ id }) => id === warning.elementId);
+		warning.place = {
+			slide: index + 1,
+			name: element && elementName(element),
+			...(warning.code === REMOTE_MEDIA_WITHHELD && { tooLarge: true }),
+		};
+	}
+	const found = rooms.get(ydoc)?.warningsFor?.(slide, index);
+	if (found?.length)
+		slide.warnings = [
+			...(slide.warnings ?? []),
+			...found.map((warning) => ({ ...warning, code: REMOTE_PART_MISSING })),
 		];
-	});
-	if (warnings.length > 0) slide.warnings = [...(slide.warnings ?? []), ...warnings];
 }

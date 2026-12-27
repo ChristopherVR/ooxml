@@ -587,7 +587,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		room?: Allowance,
 		styles?: HostTableStyles,
 	): Promise<AdoptedElements> {
-		const { adoptElements } = await import('../../carried/adopt');
+		const { adoptElements } = await import('../../carried/insert');
 		const tableStyles = {
 			loaded: this.loadedTableStyles,
 			read: async () => (this.loadedTableStyles = await this.parseTableStyles()),

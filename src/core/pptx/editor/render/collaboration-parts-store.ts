@@ -10,8 +10,7 @@ import { MAX_CARRIED_LENGTH } from '../../core/carried/format';
 import { isPartDigest, readManifest } from '../../core/carried/part-manifest';
 import type { OwnSource } from '../../core/carried/shared-parts';
 import { SourceParts } from '../../core/carried/source-parts';
-import { type DeckParts, type RoomParts, YDOC_PARTS_KEY } from './collaboration-parts';
-import type { YDocLike } from './collaboration-sync';
+import type { DeckParts, RoomParts } from './collaboration-parts';
 
 export const MANIFEST = 'm:';
 export const WANTED = 'w:';
@@ -72,11 +71,11 @@ export async function ownText(
 const read = new WeakMap<DeckParts, Map<string, string>>();
 
 /** Take in what the room says about its slides, and the parts it holds. */
-export function readRoomParts(ydoc: YDocLike, { slides, deck }: RoomParts): void {
+export function readRoomParts({ map, slides, deck }: RoomParts): void {
 	let texts = read.get(deck);
 	if (!texts) read.set(deck, (texts = new Map()));
 	const files = new Map(slides.map(({ id, packageFingerprint }) => [id, packageFingerprint]));
-	ydoc.getMap(YDOC_PARTS_KEY).forEach((value, key) => {
+	map().forEach((value, key) => {
 		const name = key.slice(2);
 		if (key.startsWith(BUNDLE)) {
 			if (value instanceof Uint8Array && value.length <= MAX_BUNDLE_BYTES && isPartDigest(name))

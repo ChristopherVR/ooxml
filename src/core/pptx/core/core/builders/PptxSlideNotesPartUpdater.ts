@@ -2,13 +2,12 @@ import type { XMLBuilder, XMLParser } from 'fast-xml-parser';
 import type JSZip from 'jszip';
 
 import type { CompatibilityWarningInput } from '../../services';
-import { SHARED_PART_LEFT_OUT } from '../../carried/copy-source';
-import type { PptxElement, PptxSlide, XmlObject } from '../../types';
+import type { PptxSlide, XmlObject } from '../../types';
 import { partRelsPath } from '../../utils/part-rels-path';
+import { notesObjects } from '../../utils/shared-model';
 import { canonicalJson } from '../runtime/table-style-xml-helpers';
 import {
 	addsNotesBody,
-	foreignNotesShapes,
 	notesShapesChanged,
 	recoverNotesShapes,
 	rewrittenNotesShapes,
@@ -112,7 +111,7 @@ export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 			if (
 				!hasText(slide) &&
 				!notesShapesChanged(slide.notesShapes, undefined) &&
-				foreignNotesShapes(slide).length === 0
+				!notesObjects.has(slide)
 			) {
 				return;
 			}
@@ -153,8 +152,9 @@ export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 		const textChanged =
 			(isKnown && read.content !== content) ||
 			(hasText(slide) && (!isKnown || addsNotesBody(slide.notesShapes, shapes)));
-		const foreign = markup ? foreignNotesShapes(slide, shapes, shapeTree(notesPart())) : [];
-		if (!textChanged && !shapesChanged && foreign.length === 0) {
+		const objects = markup ? notesObjects.get(slide) : undefined;
+		const foreign = objects?.(shapes, shapeTree(notesPart()));
+		if (!textChanged && !shapesChanged && !foreign) {
 			return;
 		}
 
@@ -179,7 +179,7 @@ export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 		const known = relationships.length;
 		const notesXmlObject = notesPart();
 		const tree = shapeTree(notesXmlObject);
-		const brought = await this.bringObjects(init, foreign, relationships);
+		const brought = await foreign?.(init.zip, relationships, this.reporter(init));
 		const placed =
 			(shapesChanged || brought) && tree
 				? writeNotesPageShapes(tree, slide.notesShapes, shapes, brought)
@@ -207,26 +207,9 @@ export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 		}
 	}
 
-	/** The markup of objects that only another person's file has, with what it needs in this one. */
-	private async bringObjects(
-		init: PptxSlideNotesPartUpdaterInput,
-		elements: readonly PptxElement[],
-		relationships: XmlObject[],
-	): Promise<ReadonlyMap<PptxElement, XmlObject> | undefined> {
-		if (elements.length === 0) return undefined;
-		const { foreignNotesObjects } = await import('../../carried/notes-objects');
-		const { nodes, lost } = await foreignNotesObjects(init.zip, elements, relationships);
-		for (const { id, name } of lost) {
-			init.compatibilityReporter.reportWarning({
-				code: SHARED_PART_LEFT_OUT,
-				message: `Element '${id}' of the notes page could not be saved whole.`,
-				scope: 'save',
-				slideId: init.slide.id,
-				elementId: id,
-				place: { slide: init.slide.slideNumber, name },
-			});
-		}
-		return nodes;
+	private reporter(init: PptxSlideNotesPartUpdaterInput) {
+		return (warning: CompatibilityWarningInput) =>
+			init.compatibilityReporter.reportWarning(warning);
 	}
 
 	/** The objects of a part that is not as this session last read or wrote it. */
@@ -309,7 +292,7 @@ export class PptxSlideNotesPartUpdater implements IPptxSlideNotesPartUpdater {
 						tree,
 						init.slide.notesShapes,
 						undefined,
-						await this.bringObjects(init, foreignNotesShapes(init.slide), relationships),
+						await notesObjects.get(init.slide)?.()?.(init.zip, relationships, this.reporter(init)),
 					)
 				: new Map();
 		init.updateNotesXmlText(

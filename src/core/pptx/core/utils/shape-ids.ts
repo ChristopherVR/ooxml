@@ -145,12 +145,6 @@ export function findCnvPrNode(rawXml: XmlObject | undefined): XmlObject | undefi
 	return undefined;
 }
 
-/** The name of an element: what the model has, else what its own markup says (a video has no other). */
-export function elementName({ name, rawXml }: PptxElement): string | undefined {
-	const own = name || findCnvPrNode(rawXml)?.['@_name'];
-	return own ? String(own) : undefined;
-}
-
 function flattenElements(elements: readonly PptxElement[], out: PptxElement[]): void {
 	for (const element of elements) {
 		out.push(element);

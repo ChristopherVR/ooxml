@@ -16,7 +16,6 @@ import {
 import type { PptxSlide, XmlObject } from '../types';
 import { deepCloneData } from '../utils/clone-utils';
 import { newPicturePart } from '../utils/new-picture-parts';
-import { visitXmlObjects } from '../utils/shape-ids';
 import { extensionOf, partKind, plainType } from './part-kinds';
 import type { OwnSource } from './shared-parts';
 import type { PartManifest } from './part-manifest';
@@ -31,13 +30,18 @@ export interface SlideSound {
 	readonly bytes: Uint8Array;
 }
 
+/** Call `visit` for every node below `value` that embeds a part. */
+function eachEmbed(value: unknown, visit: (node: XmlObject, id: string) => void): void {
+	if (typeof value !== 'object' || value === null) return;
+	const id = (value as XmlObject)[EMBED];
+	if (typeof id === 'string') visit(value as XmlObject, id);
+	for (const child of Object.values(value)) eachEmbed(child, visit);
+}
+
 export function slideSoundIds({ rawTiming, transition }: PptxSlide): Set<string> {
 	const ids = new Set<string>();
 	if (typeof transition?.soundRId === 'string') ids.add(transition.soundRId);
-	if (rawTiming)
-		visitXmlObjects(rawTiming, (node) => {
-			if (typeof node[EMBED] === 'string') ids.add(node[EMBED]);
-		});
+	eachEmbed(rawTiming, (_node, id) => ids.add(id));
 	return ids;
 }
 
@@ -70,7 +74,7 @@ function removeSounds(node: XmlObject, lost: ReadonlySet<string>): boolean {
 			if (typeof entry !== 'object' || entry === null) return true;
 			if (key.endsWith(':audio')) {
 				let plays = false;
-				visitXmlObjects(entry as XmlObject, (at) => (plays ||= lost.has(String(at[EMBED]))));
+				eachEmbed(entry, (_node, id) => (plays ||= lost.has(id)));
 				return !plays;
 			}
 			return !removeSounds(entry as XmlObject, lost);
@@ -146,8 +150,8 @@ export async function placeSlideSounds(
 		point(effect);
 	if (slide.rawTiming) {
 		removeSounds(slide.rawTiming, lost);
-		visitXmlObjects(slide.rawTiming, (node) => {
-			const now = placed.get(String(node[EMBED]));
+		eachEmbed(slide.rawTiming, (node, id) => {
+			const now = placed.get(id);
 			if (now) node[EMBED] = now.id;
 		});
 	}

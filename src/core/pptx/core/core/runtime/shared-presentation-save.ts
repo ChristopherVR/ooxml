@@ -7,6 +7,7 @@ import {
 	containsSharedModel,
 	isReceived,
 	isSharedSlide,
+	notesObjects,
 	originsOf,
 	shareModel,
 	type SharedParts,
@@ -120,7 +121,10 @@ export class SharedPresentationSave {
 
 	/** Give the copies what this file lacks of the parts their elements name. */
 	async complete(source: ElementCopySource | undefined, forEveryone: boolean): Promise<void> {
-		this.parts = await this.origins?.complete?.(this.slides, source, forEveryone);
+		const parts = await this.origins?.complete?.(this.slides, source, forEveryone);
+		if (!parts) return;
+		this.parts = parts;
+		for (const [slide, objects] of parts.notes) notesObjects.set(slide, objects);
 	}
 
 	/** Take content that would act out of the copies; the room and the editor keep it. */

@@ -22,7 +22,7 @@ import { MAX_PICTURE_EDIT_BYTES } from '../../core/utils/picture-raster-header';
 import { isCustomerDataType, isOwnPartPlace } from '../../core/utils/own-part';
 import { withGeometryInRange } from '../../core/utils/number-ranges';
 import { hasOnlyXmlNames } from '../../core/utils/raw-markup-names';
-import { REMOTE_VALUE_REJECTED } from '../../core/utils/remote-value-code';
+import { REMOTE_PART_MISSING, REMOTE_VALUE_REJECTED } from '../../core/utils/remote-value-code';
 import { shareModel } from '../../core/utils/shared-model';
 import { safeIdToken } from '../../../opc/part-name';
 import {
@@ -33,7 +33,6 @@ import {
 	type ResourceRule,
 } from '../../../opc/safe-resource-url';
 import { mediaTokenId } from './collaboration-media-token';
-import { REMOTE_PART_MISSING } from './collaboration-parts';
 import { dropInvalidNested, type MediaCheck, takeFields } from './collaboration-remote-nested';
 import {
 	ELEMENT_OWN,
@@ -42,7 +41,7 @@ import {
 	SLIDE_RESOURCES,
 } from './collaboration-resource-fields';
 
-export { REMOTE_VALUE_REJECTED };
+export { REMOTE_PART_MISSING, REMOTE_VALUE_REJECTED };
 
 /** Warning code for a picture or media file a peer could not share because it is too large. */
 export const REMOTE_MEDIA_WITHHELD = 'COLLABORATION_MEDIA_WITHHELD';

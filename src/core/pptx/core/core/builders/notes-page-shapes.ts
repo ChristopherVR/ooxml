@@ -6,9 +6,8 @@
  * of the part stays as it is, including the objects the model does not hold (tables, groups,
  * charts).
  */
-import type { PptxElement, PptxSlide, XmlObject } from '../../types';
+import type { PptxElement, XmlObject } from '../../types';
 import { notesTextBoxBody, notesTextBoxText } from '../../utils/notes-text-box';
-import { isSharedSlide } from '../../utils/shared-model';
 import { notesShapeRole } from '../runtime/notes-body-shapes';
 import {
 	asObject,
@@ -115,32 +114,6 @@ const keptIds = (
 	new Set(
 		elements ? entries.values() : [...(known?.keys() ?? [])].filter((id) => !isAddedNotesId(id)),
 	);
-
-/**
- * The objects that only the file of another person in a shared deck has. `tree` is the page as it is
- * here, if there is one; the slide picture and the notes are on every page.
- */
-export function foreignNotesShapes(
-	slide: PptxSlide,
-	known?: KnownNotesShapes,
-	tree?: XmlObject,
-): PptxElement[] {
-	if (!slide.notesShapes || !isSharedSlide(slide)) return [];
-	const entries = entryIds(slide.notesShapes, known);
-	const here = new Set(
-		tree && [...nodesOf(tree, 'p:sp'), ...nodesOf(tree, 'p:pic')].map((node) => nodeIdOf(node)),
-	);
-	return slide.notesShapes.filter((element) => {
-		const id = nodeIdOf(element.rawXml);
-		return (
-			id !== '' &&
-			!isAddedNotesShape(element) &&
-			!isPageHolder(element.rawXml!) &&
-			!known?.has(entries.get(element)!) &&
-			!here.has(id)
-		);
-	});
-}
 
 /** Whether `elements` say something else than the part does. */
 export function notesShapesChanged(
@@ -262,7 +235,7 @@ function highestId(value: unknown): number {
 
 /**
  * Bring `tree` (the part's `p:spTree`) in line with `elements`, and return what it now holds.
- * `foreign` is the markup for {@link foreignNotesShapes}.
+ * `foreign` is the markup of those that only another person's file has.
  */
 export function writeNotesPageShapes(
 	tree: XmlObject,

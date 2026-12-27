@@ -60,7 +60,7 @@ import {
 	type MediaValueIssue,
 	parseInbound,
 } from './collaboration-media-values';
-import { noteSlidesRead, noteSlidesWritten, warnMissingParts } from './collaboration-parts';
+import { noteSlides, warnMissingParts } from './collaboration-parts';
 import { isPlainValue } from './collaboration-plain-value';
 import {
 	droppedEditWarning,
@@ -91,7 +91,7 @@ export * from './collaboration-assets';
 export { YDOC_EDIT_STEPS_KEY, YDOC_EDITS_KEY } from './collaboration-edits';
 export * from './collaboration-media';
 export * from './collaboration-package';
-export { attachRoomParts, type PartsViewer, REMOTE_PART_MISSING } from './collaboration-parts';
+export { attachRoomParts, type PartsViewer } from './collaboration-parts';
 export * from './collaboration-remote-values';
 export * from './collaboration-text-codec';
 
@@ -908,7 +908,7 @@ function readRoom(
 		warnMissingParts(ydoc, slide, slides.length);
 		slides.push(slide);
 	}
-	noteSlidesRead(ydoc, slides, values.parts);
+	noteSlides(ydoc, slides, values.parts);
 	return slides;
 }
 
@@ -940,7 +940,7 @@ export function notePublishing(ydoc: YDocLike, slides: readonly PptxSlide[]): vo
 		values.startOver(ydoc);
 	}
 	values.publishing(slides);
-	noteSlidesWritten(ydoc, slides, values.parts, isNew);
+	noteSlides(ydoc, slides, values.parts, isNew);
 }
 
 /**

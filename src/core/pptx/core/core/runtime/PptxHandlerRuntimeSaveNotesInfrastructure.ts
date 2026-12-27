@@ -4,8 +4,9 @@ import {
 	defaultNotesStyleXml,
 	type AuxiliaryMasterPage,
 } from '../../utils/auxiliary-master-defaults';
+import { notesObjects } from '../../utils/shared-model';
 import type { PptxSaveConstants } from '../factories';
-import { foreignNotesShapes, notesShapesChanged } from '../builders/notes-page-shapes';
+import { notesShapesChanged } from '../builders/notes-page-shapes';
 import { saveEnvironmentOf } from '../../../../opc/reproducible';
 import { parseRelationships, resolvePartPath } from '../../../../opc/relationships';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveViewProperties';
@@ -49,7 +50,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					Boolean(slide.notes) ||
 					Boolean(slide.notesSegments?.some((segment) => segment.text)) ||
 					notesShapesChanged(slide.notesShapes, undefined) ||
-					foreignNotesShapes(slide).length > 0,
+					notesObjects.has(slide),
 			);
 		if (
 			!needsNotes ||

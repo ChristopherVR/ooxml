@@ -48,7 +48,7 @@ import { noteShownPictures } from './save-picture-media';
 import { applyShapeIdMapToSlide } from './save-structural-id-gate';
 import { fingerprintSlide, slideMatchesFingerprint } from './slide-fingerprint';
 import type { SlideFingerprintPass } from './slide-fingerprint';
-import { layoutInFile, updateSlideLayoutRelationship } from './slide-layout-relationship';
+import { updateSlideLayoutRelationship } from './slide-layout-relationship';
 import { buildOrderedSlideXml, SpTreeChildOrderTracker } from './slide-save-xml-order';
 import { reconcileSlideTiming } from './slide-timing-reconcile';
 import { reconcileSlideTransition } from './slide-transition-reconcile';
@@ -295,11 +295,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const slideRelationships = this.ensureArray(slideRelsRoot['Relationship']) as XmlObject[];
 		const markupBefore = await this.zip.file(slide.id)?.async('string');
 		noteShownPictures(this.shownPictures, slide.id, markupBefore, slideRelationships);
-		const layoutPath = layoutInFile(slide, this.zip, this.layoutXmlMap, slideRelationships);
-		if (layoutPath) slide.layoutPath = layoutPath;
 		updateSlideLayoutRelationship(
 			slideRelationships,
-			layoutPath,
+			slide.layoutPath,
 			constants.slideLayoutRelationshipType,
 		);
 		this.relaidSlides.delete(slide.id);

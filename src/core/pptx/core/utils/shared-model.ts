@@ -1,8 +1,8 @@
+import type JSZip from 'jszip';
 import { sharedWeakMap } from '../../../opc/shared-state';
 import type { ElementCopySource } from '../carried/copy-source';
-import type { SlideSounds } from '../carried/slide-sounds';
-import type { PptxElement, PptxSlide } from '../types';
-import type { WarningPlace } from '../types/metadata';
+import type { CompatibilityWarningInput } from '../services';
+import type { PptxElement, PptxSlide, XmlObject } from '../types';
 
 // The editor codec and the package writer ship in separate bundles. Track identities without
 // adding fields to frozen editor state or to the wire format. Include the subtrees that survive
@@ -16,7 +16,7 @@ export interface ValueOrigins {
 	/**
 	 * Give `slides`, private copies about to be saved, the parts of other people's files that their
 	 * elements name and the file in `source` does not have. A save `forEveryone`, which replaces the
-	 * file of the session, is refused when some are not to be had.
+	 * file of the session, is refused when some are not to be had (`replacesSharedFile`).
 	 */
 	complete?: (
 		slides: readonly PptxSlide[],
@@ -25,18 +25,35 @@ export interface ValueOrigins {
 	) => Promise<SharedParts>;
 }
 
-/** The elements that got parts for a save. */
+/** What a save does with the parts that slides of a shared deck got for it. */
 export interface SharedParts {
-	readonly completed: ReadonlySet<PptxElement>;
-	/** Those that are saved with less than their author has. */
-	readonly incomplete: readonly {
-		readonly slideId: string;
-		readonly elementId: string;
-		readonly place: WarningPlace;
-	}[];
-	/** The sounds slides play themselves that this file does not have. */
-	readonly sounds: ReadonlyMap<PptxSlide, SlideSounds>;
+	/** What is saved with less than its author has. */
+	readonly warnings: readonly CompatibilityWarningInput[];
+	/** Note that a part of `element` has no place in the package; `false` when it did not get any. */
+	leftOut: (element: PptxElement) => boolean;
+	/** For {@link notesObjects}. */
+	readonly notes: ReadonlyMap<PptxSlide, NotesObjects>;
+	/** Put the sounds that `slides` play themselves into `zip`, which has their parts by now. */
+	placeSounds: (zip: JSZip, slides: readonly PptxSlide[]) => Promise<void>;
 }
+
+/**
+ * What makes the markup of the objects of a notes page that are not in `tree`, the page as it is
+ * here, nor among those it is `known` to have had. It adds to the `relationships` of the page.
+ */
+export type NotesObjects = (
+	known?: ReadonlyMap<string, unknown>,
+	tree?: XmlObject,
+) =>
+	| ((
+			zip: JSZip,
+			relationships: XmlObject[],
+			report: (warning: CompatibilityWarningInput) => void,
+	  ) => Promise<ReadonlyMap<PptxElement, XmlObject>>)
+	| undefined;
+
+/** By slide about to be saved, for those with objects that only another person's file may have. */
+export const notesObjects = sharedWeakMap<PptxSlide, NotesObjects>('pptx.notesObjects.v1');
 
 /** `origins`: the session the model belongs to. Sharing it again without keeps the one it has. */
 export function shareModel<T extends PptxElement | PptxSlide>(model: T, origins?: ValueOrigins): T {

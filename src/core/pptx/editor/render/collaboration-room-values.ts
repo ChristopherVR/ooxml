@@ -19,7 +19,7 @@ import {
 	type SharedParts,
 	type ValueOrigins,
 } from '../../core/utils/shared-model';
-import { type DeckParts, noDeckParts } from './collaboration-parts';
+import { type DeckParts, noDeckParts, roomParts } from './collaboration-parts';
 import { decodeDelta, type DeltaOp } from './collaboration-text-codec';
 
 interface Facts {
@@ -83,8 +83,14 @@ export class RoomValues implements ValueOrigins {
 		source: ElementCopySource | undefined,
 		forEveryone: boolean,
 	): Promise<SharedParts> {
-		const { completeSharedSlides } = await import('./collaboration-parts-save');
-		return completeSharedSlides(this, slides, source, forEveryone);
+		const { completeSharedSlides } = await import('./collaboration-parts-work');
+		return completeSharedSlides(
+			this.parts,
+			this.rooms().map(roomParts),
+			slides,
+			source,
+			forEveryone,
+		);
 	}
 
 	/** Another file was opened in the room. */

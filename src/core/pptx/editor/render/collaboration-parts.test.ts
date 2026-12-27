@@ -15,7 +15,9 @@ import { asDoc, factories, pixel } from '../../__tests__/helpers/package-collabo
 import { PptxHandler } from '../../core/PptxHandler';
 import type { ChartPptxElement, PptxSlide } from '../../core/types';
 import { configureCollaborationMedia } from './collaboration-media';
-import { attachRoomParts, REMOTE_PART_MISSING, YDOC_PARTS_KEY } from './collaboration-parts';
+import { YDOC_PARTS_KEY } from './collaboration-media';
+import { attachRoomParts } from './collaboration-parts';
+import { REMOTE_MEDIA_WITHHELD, REMOTE_PART_MISSING } from './collaboration-remote-values';
 import { packPart, unpackPart } from './collaboration-parts-store';
 import { reconcileSlidesInYDoc } from './collaboration-reconcile';
 import { observeYDocSlides, readSlidesFromYDoc, writeSlidesToYDoc } from './collaboration-sync';
@@ -41,13 +43,15 @@ afterEach(() => {
 interface Options {
 	maxBytes?: number;
 	mayWrite?: boolean;
+	/** Whether their file is open by now. */
+	isOpen?: () => boolean;
 	/** A client of a release that knows nothing of parts. */
 	isOld?: boolean;
 }
 
 /** Somebody with `file` open, or with a new presentation. */
 async function person(file: Uint8Array<ArrayBuffer> | undefined, options: Options = {}) {
-	const { maxBytes, mayWrite = true, isOld } = options;
+	const { maxBytes, mayWrite = true, isOpen = () => true, isOld } = options;
 	const opened = file
 		? new PptxHandler()
 		: (await PptxHandler.create({ initialSlideCount: 1 })).handler;
@@ -57,7 +61,10 @@ async function person(file: Uint8Array<ArrayBuffer> | undefined, options: Option
 	if (maxBytes !== undefined) configureCollaborationMedia(room, { maxBytes });
 	const leave = isOld
 		? () => {}
-		: attachRoomParts(room, { source: () => opened.copySource(), mayWrite });
+		: attachRoomParts(room, {
+				source: () => (isOpen() ? opened.copySource() : undefined),
+				mayWrite,
+			});
 	const sent: Uint8Array[] = [];
 	doc.on('update', (update: Uint8Array, origin: unknown) => {
 		if (origin !== NETWORK) sent.push(update);
@@ -72,8 +79,10 @@ async function person(file: Uint8Array<ArrayBuffer> | undefined, options: Option
 			me.slides = slides;
 			reconcileSlidesInYDoc(slides, room, factories, 'local');
 		},
-		async save(sharedSession = false) {
-			const zip = await JSZip.loadAsync(await opened.save(me.slides, { sharedSession }));
+		/** As every binding saves in a room; `replacesSharedFile` is the write-back of its owner. */
+		async save(replacesSharedFile = false) {
+			const options = { sharedSession: true, replacesSharedFile };
+			const zip = await JSZip.loadAsync(await opened.save(me.slides, options));
 			const lost = opened.getCompatibilityWarnings().filter(({ code }) => code === LEFT_OUT);
 			return { zip, lost: lost.map(({ place }) => place) };
 		},
@@ -185,6 +194,22 @@ describe('a joiner without the file', () => {
 		expect(await zip.file(chart!)!.async('string')).toContain('<c:v>777</c:v>');
 	}, 30_000);
 
+	it('gets the parts also when its own file opens after the room', async () => {
+		let isOpen = false;
+		const author = await person(read(DIAGRAMS));
+		const joiner = await person(undefined, { isOpen: () => isOpen });
+		connect(author.doc, joiner.doc);
+		author.share();
+		await settled(() => expect(joiner.parts('m').size).toBe(5));
+		expect(joiner.parts('w').size + joiner.parts('b').size).toBe(0);
+		isOpen = true;
+
+		const { zip, lost } = await joiner.save();
+
+		expect(lost).toStrictEqual([]);
+		expect(partsIn(zip, 'ppt/embeddings/')).toHaveLength(1);
+	}, 30_000);
+
 	it('is told once what did not reach it, and by the save again', async () => {
 		const author = await person(read(DIAGRAMS), { maxBytes: 100 });
 		const joiner = await person(undefined, { maxBytes: 100 });
@@ -195,10 +220,30 @@ describe('a joiner without the file', () => {
 		expect(joiner.missing()[4]).toStrictEqual({ slide: 6, name: 'Chart 1', tooLarge: true });
 		const { zip, lost } = await joiner.save();
 		expect(lost.map((place) => place?.slide)).toStrictEqual([2, 3, 4, 5, 6]);
+		expect(lost[4]).toStrictEqual({ slide: 6, name: 'Chart 1', tooLarge: true });
 		expect(await dangling(zip)).toStrictEqual([]);
 		expect(partsIn(zip, 'ppt/charts/').length).toBeGreaterThan(0);
 		// Its file would replace the one of everybody.
 		await expect(joiner.save(true)).rejects.toThrow("'Diagram 1' needs a part of the original");
+	}, 30_000);
+
+	it('is told the names of files that are too large, and saves the slides without them', async () => {
+		const author = await person(read('ole-embedded-media.pptx'), { maxBytes: 100 });
+		const joiner = await person(undefined, { maxBytes: 100 });
+		connect(author.doc, joiner.doc);
+		author.share();
+		await settled(() => expect(joiner.missing()).toHaveLength(4));
+
+		const pictures = joiner.slides
+			.flatMap(({ warnings }) => warnings ?? [])
+			.filter(({ code }) => code === REMOTE_MEDIA_WITHHELD);
+		expect(pictures.map(({ place }) => place)).toStrictEqual([
+			{ slide: 3, name: 'Object 1', tooLarge: true },
+		]);
+		const { zip, lost } = await joiner.save();
+		expect(lost).toStrictEqual(joiner.missing());
+		expect(lost[3]).toStrictEqual({ slide: 5, name: 'sample-audio', tooLarge: true });
+		expect(await dangling(zip)).toStrictEqual([]);
 	}, 30_000);
 
 	it('gives a chart it copied to another slide parts of its own', async () => {

@@ -5,17 +5,23 @@
 import type { PptxElement, PptxSlide } from 'ooxml-core/pptx';
 
 import { completeElement, type PartSupply } from '../../core/carried/complete';
-import type { ElementCopySource } from '../../core/carried/copy-source';
-import { CARRIED_FIELDS } from '../../core/carried/format';
+import { type ElementCopySource, SHARED_PART_LEFT_OUT } from '../../core/carried/copy-source';
+import { elementName } from '../../core/carried/element-name';
+import { CARRIED_FIELDS, readCarried } from '../../core/carried/format';
+import { notesObjectsOf } from '../../core/carried/notes-objects';
+import { layoutInFile } from '../../core/carried/shared-layout';
 import { unmetParts } from '../../core/carried/shared-parts';
-import { readCarried } from '../../core/carried/format';
-import { foreignSounds, type SlideSound, soundSourceOf } from '../../core/carried/slide-sounds';
+import {
+	foreignSounds,
+	placeSlideSounds,
+	type SlideSound,
+	soundSourceOf,
+} from '../../core/carried/slide-sounds';
+import { elementRelationshipIds } from '../../core/core/runtime/element-relationship-ids';
 import { parseDataUrlToBytes } from '../../core/utils/data-url-utils';
-import { elementName } from '../../core/utils/shape-ids';
-import type { SharedParts } from '../../core/utils/shared-model';
-import { collaborationMedia } from './collaboration-media';
-import { mediaTokenId } from './collaboration-media-token';
-import { roomParts, YDOC_PARTS_KEY } from './collaboration-parts';
+import type { CompatibilityWarningInput } from '../../core/services';
+import type { NotesObjects, SharedParts } from '../../core/utils/shared-model';
+import type { DeckParts, RoomParts } from './collaboration-parts';
 import {
 	BUNDLE,
 	MANIFEST,
@@ -26,8 +32,6 @@ import {
 	rememberFile,
 	unpackPart,
 } from './collaboration-parts-store';
-import type { RoomValues } from './collaboration-room-values';
-import type { YDocLike } from './collaboration-sync';
 
 /** How long a save waits for parts and files that are on their way. */
 const WAIT_MS = 6000;
@@ -67,23 +71,21 @@ function placesOf(slides: readonly PptxSlide[]): Places {
 }
 
 export async function completeSharedSlides(
-	values: RoomValues,
+	deck: DeckParts,
+	rooms: readonly RoomParts[],
 	slides: readonly PptxSlide[],
 	source: ElementCopySource | undefined,
 	forEveryone: boolean,
 ): Promise<SharedParts> {
-	const deck = values.parts;
-	const docs = values.rooms() as YDocLike[];
 	rememberFile(deck, source);
+	for (const room of rooms) if (room.deck === deck) room.session?.touch();
 	const readRooms = (): void => {
-		for (const ydoc of docs)
-			if (roomParts(ydoc).deck === deck) readRoomParts(ydoc, roomParts(ydoc));
+		for (const room of rooms) if (room.deck === deck) readRoomParts(room);
 	};
 	const resolve = (token: string): string | undefined => {
-		const id = mediaTokenId(token);
-		for (const ydoc of id === undefined ? [] : docs) {
-			const file = collaborationMedia(ydoc).resolve(id!);
-			if ('url' in file) return file.url;
+		for (const room of rooms) {
+			const file = room.file(token);
+			if (file && 'url' in file) return file.url;
 		}
 		return undefined;
 	};
@@ -96,16 +98,14 @@ export async function completeSharedSlides(
 
 	/** Whether something is needed that can still come. */
 	const isWaiting = async (): Promise<boolean> => {
-		const live = docs.filter((ydoc) => roomParts(ydoc).session);
+		const live = rooms.filter(({ session }) => session);
 		if (live.length === 0) return false;
-		const isPending = (token: unknown): boolean => {
-			const id = mediaTokenId(token);
-			if (id === undefined) return false;
-			const files = live.map((ydoc) => collaborationMedia(ydoc).resolve(id));
-			return files.some((file) => 'missing' in file && file.missing === 'pending');
-		};
-		const has = (key: string): boolean =>
-			live.some((ydoc) => ydoc.getMap(YDOC_PARTS_KEY).get(key) !== undefined);
+		const isPending = (token: unknown): boolean =>
+			live.some((room) => {
+				const file = room.file(token);
+				return !!file && 'missing' in file && file.missing === 'pending';
+			});
+		const has = (key: string): boolean => live.some(({ map }) => map().get(key) !== undefined);
 		const canCome = async (digest: string | undefined, from: string): Promise<boolean> => {
 			// Whoever brought the slide describes it a moment later, unless their release cannot.
 			if (digest === undefined) return !deck.given.has(MANIFEST + from);
@@ -146,17 +146,48 @@ export async function completeSharedSlides(
 		},
 		resolve,
 	};
-	const completed = new Set<PptxElement>();
-	const incomplete: SharedParts['incomplete'][number][] = [];
+	const warnings: CompatibilityWarningInput[] = [];
+	const warn = (
+		slideId: string,
+		elementId: string,
+		place: NonNullable<CompatibilityWarningInput['place']>,
+	): void => {
+		warnings.push({
+			code: SHARED_PART_LEFT_OUT,
+			message: `Element '${elementId}' came from the shared presentation, and a part of it could not be saved.`,
+			scope: 'save',
+			slideId,
+			elementId,
+			place,
+		});
+	};
+	/** Whether a file or part of it is in none of the rooms because it is too large for them. */
+	const isTooLarge = (element: PptxElement, slide: number): boolean => {
+		const parts = deck.manifests.get(element.relationshipSourcePath ?? '')?.parts;
+		const sizes = [...(parts ? elementRelationshipIds(element) : [])].flatMap((id) =>
+			rooms.map((room) => room.map().get(BUNDLE + parts?.get(id)?.digest)),
+		);
+		const told = slides[slide - 1]?.warnings ?? [];
+		return (
+			told.some(({ elementId, place }) => elementId === element.id && place?.tooLarge) ||
+			sizes.some((size) => typeof size === 'number' && size > 0)
+		);
+	};
+	/** The elements that got parts, until something of them is told to be missing. */
+	const completed = new Map<PptxElement, (() => void) | undefined>();
 	for (const { slideId, slide, element } of places) {
 		const { id } = element;
 		const name = elementName(element);
 		const state = await completeElement(element, supply);
 		if (state === undefined) continue;
-		completed.add(element);
+		const tell = (): void => {
+			completed.set(element, undefined);
+			warn(slideId, id, { slide, name, ...(isTooLarge(element, slide) && { tooLarge: true }) });
+		};
+		completed.set(element, tell);
 		if (state === 'complete') continue;
 		if (forEveryone) refuse(`'${name ?? id}'`);
-		incomplete.push({ slideId, elementId: id, place: { slide, name } });
+		tell();
 	}
 	const sounds = new Map<PptxSlide, Map<string, SlideSound | undefined>>();
 	for (const [index, slide] of slides.entries()) {
@@ -171,5 +202,27 @@ export async function completeSharedSlides(
 		}
 		if (found.size > 0) sounds.set(slide, found);
 	}
-	return { completed, incomplete, sounds };
+	const layouts = new Map<string, Promise<string>>();
+	const notes = new Map<PptxSlide, NotesObjects>();
+	for (const [index, slide] of slides.entries()) {
+		const objects = notesObjectsOf(slide, index + 1);
+		if (objects) notes.set(slide, objects);
+		const layoutPath = source && (await layoutInFile(slide, source.files, layouts));
+		if (layoutPath) slide.layoutPath = layoutPath;
+	}
+	return {
+		warnings,
+		notes,
+		leftOut(element) {
+			completed.get(element)?.();
+			return completed.has(element);
+		},
+		async placeSounds(zip, saved) {
+			for (const [index, slide] of saved.entries()) {
+				const found = sounds.get(slide);
+				if (found && (await placeSlideSounds(zip, slide, found)))
+					warn(slide.id, slide.id, { slide: index + 1, isSound: true });
+			}
+		},
+	};
 }

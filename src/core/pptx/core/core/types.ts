@@ -230,6 +230,12 @@ export interface PptxHandlerSaveOptions extends ReproducibleSaveOptions {
 	 */
 	sharedSession?: boolean;
 	/**
+	 * The bytes take the place of the file that everybody in the shared session works on. When the
+	 * original data of an object did not reach this person, such a save fails and names the object. Any
+	 * other save leaves that data out and reports `SAVE_SHARED_PART_LEFT_OUT`.
+	 */
+	replacesSharedFile?: boolean;
+	/**
 	 * Keep the pictures and clips that nothing shows any more. For bytes that another handler opens to go on
 	 * with the same deck (`continueFrom`): an undo there can still bring them back. A
 	 * save with `sharedSession` keeps them too.

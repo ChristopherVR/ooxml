@@ -64,12 +64,13 @@ import {
 	newMediaId,
 	rememberMediaUrl,
 } from './collaboration-media-token';
-import { partsSize } from './collaboration-parts';
 import type { YDeepObserver, YDocLike, YMapLike, YTransactionLike } from './collaboration-sync';
 
 export { MAX_MEDIA_REFERENCE_LENGTH, MAX_SHARED_MEDIA_BYTES } from './collaboration-media-entry';
 
 export const YDOC_MEDIA_KEY = 'pptx:media';
+/** The parts of the original file that somebody lacks (`collaboration-parts.ts`). */
+export const YDOC_PARTS_KEY = 'pptx:parts';
 
 /**
  * The budget of a peer-to-peer (y-webrtc) room. y-webrtc sends a joiner the whole room in one
@@ -317,7 +318,10 @@ function createCollaborationMedia(doc: YDocLike): CollaborationMediaBridge {
 
 	const budget = (): number => options.maxBytes ?? MAX_SHARED_MEDIA_BYTES;
 	const bytesUsed = (files = filesInUse(doc)): number => {
-		let total = files.text + partsSize(doc);
+		let total = files.text;
+		doc.getMap(YDOC_PARTS_KEY).forEach((value) => {
+			total += (value as { length?: number } | undefined)?.length ?? 0;
+		});
 		map().forEach((value, key) => {
 			total += files.ids.has(key) ? entrySize(value) : 0;
 		});
