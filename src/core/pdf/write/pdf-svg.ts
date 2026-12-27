@@ -10,10 +10,9 @@ import type { AffineMatrix } from '../../geometry/affine';
 import { PdfVectorPage, type PdfImageResource } from './pdf-vector';
 import { isRectanglePath, pathEnds, pathOperators, parsePath, type PathSegment } from './pdf-path';
 import { mapShading, paintPdfImage, paintPdfPath, type PdfPathPaintOptions } from './pdf-drawing';
-import { drawSvgTextOnPath, paintSvgLetters } from './pdf-svg-letters';
 import { drawSvgText, type SvgFontFamilyMapper } from './pdf-svg-text';
 import { gradientPaint, isGradient, pathBounds, type GradientPaint } from './pdf-svg-gradient';
-import type { SvgRegions } from './pdf-svg-on-demand';
+import type { SvgLetters, SvgRegions } from './pdf-svg-on-demand';
 import type { RegionPaint } from './pdf-svg-regions';
 import { PDF_SVG_NOTES, type PdfSvgNoteCode } from './pdf-svg-notes';
 import { childElements, descendantElements, elementId } from './pdf-svg-dom';
@@ -108,6 +107,7 @@ class Converter {
 		readonly regions?: SvgRegions,
 	) {}
 	slot: SvgSlotPainter | undefined;
+	letters: SvgLetters | undefined;
 	/** Set while a glow group is drawn: the halo width in the group's units. */
 	#glow: number | undefined;
 	resetLayer(): void {
@@ -237,6 +237,7 @@ class Converter {
 			fonts: this.fonts,
 			familyOf: this.familyOf,
 			resolve: (id) => this.#byId(id),
+			letters: this.letters,
 			opaque: (picture) => {
 				const image = this.images.get(imageHref(this.root, picture) ?? '');
 				return !!image && !image.alpha;
@@ -331,14 +332,21 @@ class Converter {
 		}
 	}
 	#text(element: Element, opacity: number): void {
-		const { page, fonts, familyOf } = this;
+		const { page, fonts, familyOf, letters } = this;
+		if (!letters) return drawSvgText(page, element, opacity, fonts, familyOf);
 		const byId = (id: string | undefined) => this.#byId(id);
-		const onPath = drawSvgTextOnPath(page, element, opacity, fonts, familyOf, byId, (run, frame) =>
-			paintSvgLetters(page, element, run, byId, frame),
+		const onPath = letters.drawSvgTextOnPath(
+			page,
+			element,
+			opacity,
+			fonts,
+			familyOf,
+			byId,
+			(run, frame) => letters.paintSvgLetters(page, element, run, byId, frame),
 		);
 		if (onPath) return;
 		drawSvgText(page, element, opacity, fonts, familyOf, undefined, (target, text, run) =>
-			paintSvgLetters(target, text, run, byId),
+			letters.paintSvgLetters(target, text, run, byId),
 		);
 	}
 	#nestedSvg(element: Element, opacity: number): void {
@@ -641,7 +649,8 @@ export function drawSvgSubtree(
 
 /**
  * Paints top-level SVG layers independently and keeps the layers the writer supports. `slot` paints
- * what the caller left room for (`SvgSlotPainter`).
+ * what the caller left room for (`SvgSlotPainter`). Pass `loadSvgLetters(svg)` for text that is
+ * WordArt.
  */
 export function drawSvgLayers(
 	page: PdfVectorPage,
@@ -651,9 +660,11 @@ export function drawSvgLayers(
 	alpha = 1,
 	familyOf?: SvgFontFamilyMapper,
 	slot?: SvgSlotPainter,
+	letters?: SvgLetters,
 ): { omitted: string[]; notes: string[] } {
 	const converter = new Converter(svg, page, images, fonts, familyOf);
 	converter.slot = slot;
+	converter.letters = letters;
 	const omitted: string[] = [];
 	for (const child of childElements(svg)) {
 		try {

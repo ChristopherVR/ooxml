@@ -43,7 +43,7 @@ import { wordPdfPx } from './pdf-units';
 import { effectiveTextScalePercent } from '../simple-types';
 import type { WordFragmentPlacement } from './pdf-word-advances';
 import type { SmallCapsPdfLine } from './pdf-word-small-caps';
-import { paintRunEffects, paintsRunEffects } from './pdf-run-effects';
+import type { RunEffects } from './pdf-run-effects';
 import { paintFlatTextScene } from './pdf-text-scenes';
 import {
 	hasLegacyEffects,
@@ -124,6 +124,7 @@ export class DocxPdfText {
 	#lineHasLeader = false;
 	/** Off for text whose look its text box paints. */
 	plain = false;
+	effects: RunEffects | undefined;
 	/** How the letters of a text effect's layer are written. */
 	#mode: PdfTextSpacing | undefined;
 	#smallCapsLine: SmallCapsPdfLine | undefined;
@@ -327,16 +328,22 @@ export class DocxPdfText {
 							part,
 						);
 				}
-			} else if (!this.plain && !fragment.leader && paintsRunEffects(fragment)) {
+			} else if (!this.plain && !fragment.leader && this.effects?.paintsRunEffects(fragment)) {
 				const { sizePx } = font;
 				const box: [number, number, number, number] = [
 					...([x, baseline - sizePx * 0.93, fragment.widthPx, sizePx * 1.17] as const),
 				];
-				paintRunEffects(page, fragment.textEffects!, box, this.report, (target, mode) => {
-					this.#mode = mode;
-					this.#text(target, text, font, x, baseline, fragment, gapPx);
-					this.#mode = undefined;
-				});
+				this.effects.paintRunEffects(
+					page,
+					fragment.textEffects!,
+					box,
+					this.report,
+					(target, mode) => {
+						this.#mode = mode;
+						this.#text(target, text, font, x, baseline, fragment, gapPx);
+						this.#mode = undefined;
+					},
+				);
 			} else if (hasLegacyEffects(fragment.textEffects) && !fragment.leader)
 				for (const layer of legacyEffectLayers(fragment.textEffects, font.sizePx)) {
 					if (layer.outlined) {

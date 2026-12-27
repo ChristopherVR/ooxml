@@ -11,6 +11,12 @@ import type { DocxPdfReportBuilder } from './pdf-report';
 import { paintRunShadow, TextRecorder } from './pdf-text-recorder';
 import { paintGradient, rgb } from './pdf-word-art-geometry';
 
+/** What paints the effects: it comes with the drawings (`pdf-drawings.ts`). */
+export type RunEffects = Pick<
+	typeof import('./pdf-run-effects'),
+	'paintsRunEffects' | 'paintRunEffects'
+>;
+
 const EMU_PER_PX = 9525;
 
 /** Whether the run's effects paint more than letters of its colour. */

@@ -4,6 +4,7 @@
 import {
 	collectSvgImages,
 	drawSvgLayers,
+	loadSvgLetters,
 	parseSvgMarkup,
 	pdfDataPictureResource,
 	type PdfFontSet,
@@ -49,13 +50,23 @@ export async function svgPainter(
 		const image = pdfDataPictureResource(href);
 		if (image) images.set(href, image);
 	}
+	const letters = await loadSvgLetters(svg);
 	return (page, x, y, warn) => {
 		page.save();
 		page.concat([1, 0, 0, 1, x, y]);
-		const result = drawSvgLayers(page, svg, images, fonts, 1, familyOf, (slot, target) => {
-			const member = members?.get(slot);
-			member?.paint(target, member.box.x, member.box.y, warn);
-		});
+		const result = drawSvgLayers(
+			page,
+			svg,
+			images,
+			fonts,
+			1,
+			familyOf,
+			(slot, target) => {
+				const member = members?.get(slot);
+				member?.paint(target, member.box.x, member.box.y, warn);
+			},
+			letters,
+		);
 		over?.(page, warn);
 		page.restore();
 		for (const reason of result.omitted) omit(kind, reason);

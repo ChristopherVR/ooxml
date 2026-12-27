@@ -37,6 +37,7 @@ import {
 	readShapeRectangles,
 	type ShapeRectangle,
 } from './pdf-shape-rectangles';
+import { paintRunEffects, paintsRunEffects } from './pdf-run-effects';
 import type { WordArtDocument } from '../ui/office-word-art';
 import type { DocxPdfHooks } from './pdf-hooks';
 import type { DecodedPicture, DocxPdfPicture, DocxPdfPictures } from './pdf-pictures';
@@ -124,7 +125,9 @@ export class DocxPdfDrawings {
 		readonly text: DocxPdfText,
 		readonly report: DocxPdfReportBuilder,
 		readonly fontFiles: readonly PdfFontFile[],
-	) {}
+	) {
+		text.effects = { paintRunEffects, paintsRunEffects };
+	}
 
 	/** Parses the object's SVG and loads its pictures, so painting stays synchronous. */
 	async prepare(object: DocxPdfPicture): Promise<void> {

@@ -6,7 +6,7 @@
  * which reports it.
  */
 import { paintPdfText } from './pdf-drawing';
-import { drawSvgTextOnPath } from './pdf-svg-letters';
+import type { SvgLetters } from './pdf-svg-on-demand';
 import { drawBlurredSilhouette, type SilhouettePart } from './pdf-blur-mask';
 import type { PdfCidFont } from './pdf-cid-font';
 import { PdfEmbeddedFont, type PdfFontSet } from './pdf-embedded-font';
@@ -156,6 +156,8 @@ export interface CollectContext {
 	resolve?: ((id: string | undefined) => Element | undefined) | undefined;
 	/** Whether a picture covers its whole box; without this no unclipped picture casts a shadow. */
 	opaque?: ((picture: Element) => boolean) | undefined;
+	/** Reads text along a path, which is straight without it. */
+	letters?: SvgLetters | undefined;
 }
 
 export const emptyCollected = (): Collected => ({
@@ -277,7 +279,7 @@ export function collect(
 		const recorder = new SvgTextRecorder();
 		const byId = resolve ?? (() => undefined);
 		if (
-			!drawSvgTextOnPath(recorder, element, own, fonts, familyOf, byId, (run) =>
+			!context.letters?.drawSvgTextOnPath(recorder, element, own, fonts, familyOf, byId, (run) =>
 				paintPdfText(recorder, run),
 			)
 		)

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { drawSvgSubtree } from './pdf-svg';
+import { drawSvgLayers } from './pdf-svg';
 import { parseSvgMarkup } from './pdf-svg-dom';
+import { loadSvgLetters } from './pdf-svg-on-demand';
 import { PdfVectorPage } from './pdf-vector';
 
 const DEFS =
@@ -10,7 +11,18 @@ const DEFS =
 async function draw(text: string) {
 	const page = new PdfVectorPage(400, 400);
 	const markup = `<svg xmlns="http://www.w3.org/2000/svg">${DEFS}${text}</svg>`;
-	const notes = drawSvgSubtree(page, (await parseSvgMarkup(markup))!, new Map());
+	const svg = (await parseSvgMarkup(markup))!;
+	const letters = await loadSvgLetters(svg);
+	const { notes } = drawSvgLayers(
+		page,
+		svg,
+		new Map(),
+		undefined,
+		1,
+		undefined,
+		undefined,
+		letters,
+	);
 	return { notes, content: page.content };
 }
 
