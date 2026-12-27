@@ -53,7 +53,7 @@ export {
 export * from './field-guard';
 export * from './table-structure-guard';
 export { cellKeyOf, keysOf, slotsOf, type Slot } from './table-slots';
-export { cellTextSelectionPlugin } from './cell-text-selection';
+export { cellTextSelectionPlugin, replaceInCell } from './cell-text-selection';
 export * from '../table-grid';
 export * from '../table-structure';
 export { DEFAULT_TABLE_LOOK } from '../table-defaults';

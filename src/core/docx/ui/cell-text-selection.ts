@@ -20,6 +20,19 @@ function endOf($to: ResolvedPos): number {
 	return end;
 }
 
+/**
+ * Puts what starts with whole blocks, or holds tables, in place of `$from` to `to` in one cell.
+ * Replacing the selection would put a table that comes first outside of the cell and take the cell
+ * away. A table, or a whole paragraph, at the start of a paragraph leaves no empty one before it.
+ */
+export function replaceInCell(tr: Transaction, $from: ResolvedPos, to: number, slice: Slice): void {
+	const first = slice.content.firstChild;
+	const isWhole = !slice.openStart || (first !== null && isTable(first));
+	const before = isWhole && !$from.parentOffset ? $from.before() : $from.pos;
+	if ($from.pos === to && before < to && !slice.openEnd) tr.insert(before, slice.content);
+	else tr.replace(before, to, slice);
+}
+
 class CellTextSelection extends TextSelection {
 	/** Takes away what is selected (`onlyFirst`: in the first of several cells). */
 	private clear(tr: Transaction, onlyFirst: boolean): void {
@@ -69,12 +82,24 @@ class CellTextSelection extends TextSelection {
 
 	override replace(tr: Transaction, content = Slice.empty): void {
 		this.clear(tr, content.size > 0);
-		if (content.size) tr.replaceSelection(content);
+		if (content.size) this.put(tr, content, () => tr.replaceSelection(content));
 	}
 
 	override replaceWith(tr: Transaction, node: Node): void {
 		this.clear(tr, true);
-		tr.replaceSelectionWith(node, false);
+		const content = new Slice(Fragment.from(node), 0, 0);
+		this.put(tr, content, () => tr.replaceSelectionWith(node, false));
+	}
+
+	/** Puts tables into the cell that was cleared; other content goes the usual way (`replace`). */
+	private put(tr: Transaction, content: Slice, replace: () => void): void {
+		const { $from } = tr.selection;
+		const inCell = $from.depth > 1 && $from.node(-1).type.name === 'tableCell';
+		if (!inCell || !content.content.content.some(isTable)) return replace();
+		const since = tr.steps.length;
+		replaceInCell(tr, $from, $from.pos, content);
+		const end = tr.doc.resolve(tr.mapping.slice(since).map($from.pos));
+		tr.setSelection(TextSelection.near(end, end.parent.inlineContent ? 1 : -1));
 	}
 }
 

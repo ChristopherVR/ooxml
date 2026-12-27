@@ -94,6 +94,21 @@ describe('where a pasted table goes', () => {
 		expect((await saved(editor)).xml.match(/<w:tbl>/g)).toHaveLength(2);
 	});
 
+	it('stays in the first of the cells it is pasted over', async () => {
+		const plain = TABLE.replaceAll(/<w:vMerge[^>]*>/g, '');
+		for (const html of [PLAIN, `<p>x</p>${PLAIN}`]) {
+			const { view, editor } = await open(plain + p('end'));
+			select(view, 'one', 'two', 1);
+			paste(view, html);
+			const [row, next] = view.state.doc.firstChild!.children;
+			const before = html === PLAIN ? [] : ['x'];
+			expect(shape(row!.firstChild!)).toEqual([...before, [['1', '2']], '']);
+			expect(shape(row!.lastChild!)).toBe('two');
+			expect(shape(next!)).toEqual(['', 'three']);
+			expect((await saved(editor)).table.rows.map((cells) => cells.length)).toEqual([2, 2]);
+		}
+	});
+
 	it('and so do paragraphs, into a cell of a table with merged cells', async () => {
 		const { view, editor } = await open(TABLE + p('end'));
 		select(view, 'three', 'three', 2, 2);

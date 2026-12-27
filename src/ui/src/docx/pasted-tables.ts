@@ -12,6 +12,7 @@ import {
 	readClipboardCell,
 	readClipboardRow,
 	readClipboardTable,
+	replaceInCell,
 	RESTRUCTURE_TABLE_META,
 	tableCellViews,
 } from 'ooxml-core/docx/ui';
@@ -179,12 +180,7 @@ export function pasteBlocksInCell(view: EditorView, slice: Slice): boolean {
 	)
 		return false;
 	const { tr } = state;
-	// A table, or a whole paragraph, at the start of a paragraph leaves no empty one before it.
-	const isWhole = isTable(children[0]!) || !slice.openStart;
-	const before = isWhole && !$from.parentOffset ? $from.before() : $from.pos;
-	const empty = $from.pos === $to.pos;
-	if (empty && before < $from.pos && !slice.openEnd) tr.insert(before, slice.content);
-	else tr.replace(before, $to.pos, slice);
+	replaceInCell(tr, $from, $to.pos, slice);
 	const end = tr.doc.resolve(tr.mapping.map($to.pos));
 	tr.setSelection(Selection.near(end, end.parent.inlineContent ? 1 : -1))
 		.scrollIntoView()
