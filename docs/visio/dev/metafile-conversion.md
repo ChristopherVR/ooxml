@@ -28,15 +28,15 @@ of a document 64 million (`metafile-pixels.ts`). They are counted from the heade
 and again when a scene is validated.
 
 **Time.** All pictures of a drawing share nine seconds, saved previews and bitmaps included; loading the converter does not
-count (`metafile-schedule.ts`). With the first metafile, all those of the masters and of the pages that are read are drawn.
-Each gets a tenth of a second first (up to 0.4 s of what quicker ones left), the smallest file first and those over 1 MiB
-not at all. Those that were late then get up to two seconds each, in the same order, until the time is used up. So a picture
-that takes less than a tenth of a second is drawn behind some 80 slow ones, not behind any number of them, and one that takes
+count (`metafile-schedule.ts`). With the first metafile, all those that shapes of the masters and of the pages being read show are drawn.
+Each gets a tenth of a second first (up to 0.4 s of what quicker ones left), the smallest file first and those over
+256 KiB not at all: they may hold a photo, which the converter encodes in one step, past that time and for nothing. Those that were late then get up to two seconds each, in the same order, until the time is used up. So a picture
+of up to 256 KiB that takes less than a tenth of a second is drawn behind some 80 slow ones, not behind any number of them, and one that takes
 longer is lost behind about four.
 
-On a computer four times slower than the one we measure on, nine seconds draw some 70 drawings and clip arts and three photos
-of 1,600 by 1,200 pixels, or four such photos alone; a fifth is left out. Such a photo takes 0.4 s where we measure, most of it
-for the converter's own PNG encoder. The time does not count towards the ten seconds a read has, and leaves six of the fifteen seconds of the
+On a computer four times slower than the one we measure on, nine seconds draw 67 drawings and clip arts and six photos of
+1,600 by 1,200 pixels in 16 colors, which take 0.27 s each where we measure. In 24-bit color they take 0.35 to
+0.45 s, most of it for the converter's own PNG encoder, and one to three of the six can be missing. The time does not count towards the ten seconds a read has, and leaves six of the fifteen seconds of the
 parsing worker for the rest of the drawing, as much as before. A host that allows a read less time gives pictures nine tenths
 of it.
 

@@ -124,9 +124,10 @@ export async function inspectVisioMetafilePart(
 		}
 	}
 	if (converter) {
-		// The read depends on this part, also when it was drawn ahead.
-		pkg.has(rel.target);
 		await state.tail;
+		// The read depends on this part, also when it was drawn ahead. Not earlier: what is read
+		// ahead is not recorded, and nor would this be meanwhile.
+		pkg.has(rel.target);
 	}
 	let pending = state.results.get(rel.target);
 	if (!pending) {

@@ -153,7 +153,7 @@ export class VisioPackage {
 			return [...noted].sort().map((path) => [path, this.printOf(path)]);
 		};
 	}
-	/** Runs `work`, which reads ahead, without noting its parts in a record. */
+	/** Runs `work`, which reads ahead, without noting its parts, or any others until it is done. */
 	async unrecorded<T>(work: () => Promise<T>): Promise<T> {
 		const { noted } = this;
 		this.noted = undefined;

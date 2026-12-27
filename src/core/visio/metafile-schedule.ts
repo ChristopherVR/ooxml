@@ -1,14 +1,16 @@
 import { NS } from '../xml/index';
+import { VISIO_CHART_OBJECT_MAX_BYTES } from './edit-chart-object-commands';
 import type { VisioPackage } from './package';
 import { indexedPart, related, visioXml } from './parts';
 import { pictureMemory } from './picture-memory';
-import { attribute, children } from './sheet';
+import { readEmbeddedEquationPreview } from './prepare-equation-object';
+import { attribute, child, children, yes } from './sheet';
 
 /** The time one read of a drawing may spend on its metafiles, which its bitmaps use as well. */
 export const VISIO_METAFILE_TIME = Object.freeze({
 	/**
-	 * On a computer four times slower than ours that is some 70 drawings and clip arts with three or
-	 * four photos of two million pixels, which take 0.4 s each on ours. It does not count towards the deadline of the read (10 s), so a drawing is never refused for its pictures, and
+	 * On a computer four times slower than ours that is some 70 drawings and clip arts with six photos
+	 * of two million pixels in 16 colors, or three to five in 24-bit color. It does not count towards the deadline of the read (10 s), so a drawing is never refused for its pictures, and
 	 * leaves 6 of the 15 seconds of the parsing worker for the rest of the drawing.
 	 */
 	totalMs: 9000,
@@ -22,8 +24,11 @@ export const VISIO_METAFILE_TIME = Object.freeze({
 	/** What all later reads of an edited drawing may spend on pictures that were late before. */
 	againMs: 4000,
 });
-/** A larger metafile holds a photo, which the first try is too short for. */
-const FIRST_BYTES = 1024 * 1024;
+/**
+ * A larger metafile may hold a photo. The converter encodes one in a single step, past the time of
+ * the first try, and then has nothing to show for it.
+ */
+const FIRST_BYTES = 256 * 1024;
 
 export interface MetafileJob {
 	part: string;
@@ -34,15 +39,53 @@ export interface MetafileJob {
 	tried?: number;
 }
 
-const isMetafileName = (part: string) => /\.[ew]mf$/i.test(part);
+/** The data of the foreign shapes of a master or page, groups included. */
+function foreignData(sheet: Element): Element[] {
+	return children(child(sheet, 'Shapes'), 'Shape').flatMap((shape) => {
+		if (yes(attribute(shape, 'Del'))) return [];
+		const own = child(shape, 'ForeignData');
+		return [...(own ? [own] : []), ...foreignData(shape)];
+	});
+}
 
-/** The metafiles of the masters and of the pages that are read, in the order of the document. */
+/** True for an object that is shown as the chart or the equations in it, not as its preview. */
+async function drawsItself(pkg: VisioPackage, sheet: string, data: Element, object: string) {
+	if (yes(attribute(data, 'ShowAsIcon'))) return false;
+	if (await readEmbeddedEquationPreview(pkg, sheet, data, () => undefined)) return true;
+	if (pkg.getPartByteLength(object) > VISIO_CHART_OBJECT_MAX_BYTES) return false;
+	// A zip stores the names of its parts as they are.
+	return new TextDecoder('latin1').decode(await pkg.readBytes(object)).includes('xl/charts/');
+}
+
+/** The metafile a foreign shape shows. */
+async function metafileOf(
+	pkg: VisioPackage,
+	sheet: string,
+	data: Element,
+): Promise<{ part: string; preview?: boolean } | undefined> {
+	const type = attribute(data, 'ForeignType');
+	const refs = children(data, 'Rel');
+	const id = refs.length === 1 ? refs[0]!.getAttributeNS(NS.r, 'id') : undefined;
+	const rel = id ? (await pkg.relationships(sheet)).get(id) : undefined;
+	if (rel?.mode !== 'Internal') return undefined;
+	if (type === 'EnhMetaFile' || type === 'MetaFile')
+		return rel.type === `${NS.r}/image` ? { part: rel.target } : undefined;
+	const zipped = rel.type === `${NS.r}/package`;
+	if (type !== 'Object' || (!zipped && rel.type !== `${NS.r}/oleObject`)) return undefined;
+	const saved = [...(await pkg.relationships(rel.target)).values()].find(
+		(candidate) => candidate.type === `${NS.r}/image` && candidate.mode === 'Internal',
+	);
+	if (!saved || !/\.[ew]mf$/i.test(saved.target)) return undefined;
+	if (zipped && (await drawsItself(pkg, sheet, data, rel.target))) return undefined;
+	return { part: saved.target, preview: true };
+}
+
+/**
+ * The metafiles that the masters and the pages that are read show. One that cannot be read here is
+ * left to the shape that shows it.
+ */
 export async function visioMetafileJobs(pkg: VisioPackage, most: number): Promise<MetafileJob[]> {
 	const jobs = new Map<string, MetafileJob>();
-	const add = (part: string, preview?: boolean) => {
-		if (jobs.size < most && isMetafileName(part) && pkg.has(part) && !jobs.has(part))
-			jobs.set(part, { part, size: pkg.getPartByteLength(part), ...(preview && { preview }) });
-	};
 	const { pages } = pictureMemory(pkg);
 	const document = await related(pkg, '', 'document');
 	for (const [type, root, name] of [
@@ -54,13 +97,10 @@ export async function visioMetafileJobs(pkg: VisioPackage, most: number): Promis
 		for (const node of children(await visioXml(pkg, index, root), name)) {
 			if (type === 'pages' && pages && !pages.includes(attribute(node, 'ID') ?? '')) continue;
 			const sheet = await indexedPart(pkg, index, node, name.toLowerCase());
-			for (const rel of (await pkg.relationships(sheet)).values()) {
-				if (rel.mode !== 'Internal') continue;
-				if (rel.type === `${NS.r}/image`) add(rel.target);
-				else if (rel.type === `${NS.r}/package` || rel.type === `${NS.r}/oleObject`)
-					for (const saved of (await pkg.relationships(rel.target)).values())
-						if (saved.type === `${NS.r}/image` && saved.mode === 'Internal')
-							add(saved.target, true);
+			for (const data of foreignData(await visioXml(pkg, sheet, `${name}Contents`))) {
+				const found = await metafileOf(pkg, sheet, data).catch(() => undefined);
+				if (!found || jobs.size >= most || jobs.has(found.part)) continue;
+				jobs.set(found.part, { ...found, size: pkg.getPartByteLength(found.part) });
 			}
 		}
 	}

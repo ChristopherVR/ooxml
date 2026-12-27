@@ -1,9 +1,12 @@
+import { readFile } from 'node:fs/promises';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VisioMetafileTreeConverter } from './convert-metafile';
 import { encodePng } from '../drawingml/raster-encode';
+import { gridChartWorkbook, parseChartGrid } from '../xlsx/ui/dialogs/grid-chart';
+import { editVsdx } from './edit';
 import { emf, record } from './emf-admission.test-fixtures';
 import { parseVsdx, type VisioDocumentCache } from './index';
-import { VISIO_METAFILE_TIME } from './metafile-schedule';
+import { VISIO_METAFILE_TIME, visioMetafileJobs } from './metafile-schedule';
 import type { VisioShape } from './model';
 import { VisioPackage } from './package';
 import { fixture, relations, shape } from './test-fixtures';
@@ -13,22 +16,31 @@ const SLOW = 1e9;
 interface Picture {
 	/** What drawing it takes on this computer. */
 	ms: number;
-	/** A photo: more bytes than are tried first. */
+	/** A photo of 0.9 MB. The converter encodes it in one step, and only then looks at its time. */
 	photo?: true;
+	/** The converter gives its result however late it is. */
+	late?: true;
 	/** The saved picture of an embedded object. */
 	object?: true;
 	/** The converter has only pixels for it. */
 	pixels?: true;
 	on?: 'master' | 'second page';
+	/** The page refers to it, and no shape does. */
+	unused?: true;
 }
 const many = (count: number, picture: Picture) => Array<Picture>(count).fill(picture);
-const metafile = ({ ms, photo, pixels }: Picture, index: number) =>
+const metafile = ({ ms, photo, late, pixels }: Picture, index: number) =>
 	emf([
 		// A comment with EMF+ records, so that it is drawn as a picture.
 		record(70, [4, 0x2b464d45]),
-		record(39, [ms, pixels ? 1 : 0, index, 0]),
+		record(39, [ms, pixels ? 1 : 0, photo || late ? 1 : 0, late ? 1 : 0, index]),
 		...(photo
-			? [record(70, [1.2e6, ...Array.from({ length: 3e5 }, (_, at) => Math.imul(at, 0x9e3779b1))])]
+			? [
+					record(70, [
+						9e5,
+						...Array.from({ length: 225_000 }, (_, at) => Math.imul(at, 0x9e3779b1)),
+					]),
+				]
 			: []),
 	]);
 
@@ -37,8 +49,8 @@ function drawing(pictures: readonly Picture[]) {
 	const places = [undefined, 'second page', 'master'] as const;
 	const shapes = places.map((place) =>
 		pictures
-			.map(({ on, object }, index) =>
-				on === place
+			.map(({ on, object, unused }, index) =>
+				on === place && !unused
 					? shape(
 							String(index + 1),
 							`<ForeignData ForeignType="${object ? 'Object' : 'EnhMetaFile'}"><Rel r:id="m${index}"/></ForeignData>`,
@@ -90,8 +102,11 @@ function drawing(pictures: readonly Picture[]) {
 
 let clock = 0;
 let spent = 0;
+/** One for a test, as an editor has, or its reads would not share the cache. */
+let ordinary: ReturnType<typeof converterOf>;
 beforeEach(() => {
 	clock = 1_000_000;
+	ordinary = converterOf();
 	vi.spyOn(Date, 'now').mockImplementation(() => clock);
 });
 afterEach(() => void vi.restoreAllMocks());
@@ -99,17 +114,18 @@ afterEach(() => void vi.restoreAllMocks());
 /** Takes the time each picture states, on a computer `slower` times as slow. */
 function converterOf(slower = 1) {
 	const work = (bytes: ArrayBuffer, timeoutMs: number) => {
-		const [ms, pixels] = new Uint32Array(bytes.slice(132, 140));
-		const takes = Math.min(ms! * slower, timeoutMs);
+		const [ms, pixels, whole, late] = new Uint32Array(bytes.slice(132, 148));
+		const takes = whole ? ms! * slower : Math.min(ms! * slower, timeoutMs);
 		clock += takes;
 		spent += takes;
-		if (takes === timeoutMs) throw new DOMException('late', 'TimeoutError');
-		return pixels === 1;
+		if (takes >= timeoutMs && !late) throw new DOMException('late', 'TimeoutError');
+		return pixels ? 0 : 1 + (ms! % 100);
 	};
 	return Object.assign(
-		vi.fn<VisioMetafileTreeConverter>(async (bytes, { timeoutMs }) =>
-			work(bytes, timeoutMs!) ? null : { tag: 'svg', attrs: { width: 4, height: 4 }, children: [] },
-		),
+		vi.fn<VisioMetafileTreeConverter>(async (bytes, { timeoutMs }) => {
+			const width = work(bytes, timeoutMs!);
+			return width ? { tag: 'svg', attrs: { width, height: 4 }, children: [] } : null;
+		}),
 		{
 			toPng: vi.fn<NonNullable<VisioMetafileTreeConverter['toPng']>>(
 				async (bytes, { timeoutMs }) => {
@@ -128,12 +144,15 @@ async function read(
 ) {
 	const { slower, ...rest } = options;
 	spent = 0;
-	const metafileConverter = converterOf(slower);
+	const metafileConverter = slower ? converterOf(slower) : ordinary;
+	metafileConverter.mockClear();
 	const model = await parseVsdx(await drawing(pictures), { metafileConverter, ...rest });
 	const shapes = model.pages.flatMap((page) => page.shapes);
+	const instance = shapes.find(({ id }) => id === '900');
 	return {
-		shown: shapes.filter(({ id }) => id !== '900').map(drawn),
-		master: shapes.some((item) => item.id === '900' && [item, ...item.children].some(drawn)),
+		shown: shapes.filter((item) => item !== instance).map(drawn),
+		/** The width of the picture of the master, which tells which one it is. */
+		master: instance && [instance, ...instance.children].find(drawn)?.image?.pixelWidth,
 		calls: metafileConverter.mock.calls.length,
 		ms: spent,
 	};
@@ -156,6 +175,44 @@ describe('the time of the metafiles of a drawing', () => {
 		expect(shown).toEqual(pictures.map(() => true));
 		// More than the drawing itself has left: this time does not count towards its deadline.
 		expect(ms).toBeGreaterThan(6000);
+	});
+	it('is not spent twice on photos, which the first try is too short for', async () => {
+		const photos = many(6, { ms: 180, photo: true });
+		expect(await read(photos)).toMatchObject({ calls: 6, ms: 6 * 180 });
+	});
+	it('is not lost on a picture that is late but there', async () => {
+		const { shown, calls } = await read([{ ms: 450, late: true }]);
+		expect([shown, calls]).toEqual([[true], 1]);
+	});
+	it('goes to no picture that is not shown', async () => {
+		const pictures = [{ ms: 20 }, ...many(6, { ms: SLOW, unused: true })];
+		expect(await read(pictures)).toMatchObject({ shown: [true], calls: 1, ms: 20 });
+	});
+	it('goes to no preview of a chart or an equation that is drawn itself', async () => {
+		vi.restoreAllMocks();
+		const native = await readFile(
+			new URL('./__fixtures__/word-equation-native.vsdx', import.meta.url),
+		);
+		const workbook = await gridChartWorkbook(parseChartGrid('M\tS\nJan\t1\nFeb\t2'), 'column', {
+			title: 'Sales',
+		});
+		const { pages } = await parseVsdx(native);
+		const { bytes } = await editVsdx(native, [
+			{
+				type: 'insert-chart-object',
+				pageId: pages[0]!.id,
+				shapeId: '77',
+				x: 4,
+				y: 5,
+				width: 6,
+				height: 4,
+				workbook: workbook!,
+				preview: metafile({ ms: 20 }, 0),
+			},
+		]);
+		const pkg = await VisioPackage.open(bytes);
+		expect(pkg.paths().filter((part) => part.startsWith('visio/media/'))).toHaveLength(2);
+		expect(await visioMetafileJobs(pkg, 10)).toEqual([]);
 	});
 	it('is less when the host allows less', async () => {
 		const model = await parseVsdx(await drawing(many(9, { ms: SLOW })), {
@@ -219,11 +276,22 @@ describe('edits of a drawing with slow metafiles', () => {
 			{ ms: 1500, on: 'master', photo: true },
 		];
 		const first = await read(pictures, { documentCache });
-		expect([first.shown.at(-1), first.master]).toEqual([false, false]);
+		expect([first.shown.at(-1), first.master]).toEqual([false, undefined]);
 		await read(pictures, { documentCache });
 		const third = await read(pictures, { documentCache });
-		expect([third.shown.at(-1), third.master]).toEqual([true, true]);
-		expect((await read(pictures, { documentCache })).master).toBe(true);
+		expect([third.shown.at(-1), third.master]).toEqual([true, 1]);
+		expect((await read(pictures, { documentCache })).master).toBe(1);
+	});
+	it('show the new picture of a master, and read the others once', async () => {
+		const documentCache: VisioDocumentCache = {};
+		const masters = (ms: number): Picture[] => [{ ms, on: 'master' }, { ms: 10 }];
+		expect((await read(masters(20), { documentCache })).master).toBe(21);
+		const { entry } = documentCache;
+		expect(await read(masters(20), { documentCache })).toMatchObject({ master: 21, calls: 0 });
+		// A changed picture of a page leaves the masters as they were read.
+		await read([masters(20)[0]!, { ms: 11 }], { documentCache });
+		expect(documentCache.entry).toBe(entry);
+		expect(await read(masters(30), { documentCache })).toMatchObject({ master: 31 });
 	});
 });
 

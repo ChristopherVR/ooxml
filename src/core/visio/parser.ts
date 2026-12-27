@@ -61,7 +61,10 @@ import { readVisioFieldProperties } from './text-field-context';
 import { visioWallClock } from './text-fields';
 
 export interface ParseVsdxOptions {
-	/** Trusted converter package injection. Only supply inside a disposable, externally timed worker. */
+	/**
+	 * Trusted converter package injection. Only supply inside a disposable, externally timed worker:
+	 * its time does not count towards `limits.maxRuntimeMs`, so a read may take up to 90% longer.
+	 */
 	metafileConverter?: VisioMetafileTreeConverter;
 	limits?: Partial<VisioPackageLimits>;
 	images?: VisioImageOptions;
