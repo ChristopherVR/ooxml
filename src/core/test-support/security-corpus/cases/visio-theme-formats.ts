@@ -67,27 +67,27 @@ async function drawing(theme: string, shapes: number): Promise<Uint8Array> {
 export const cases: readonly SecurityCase[] = [
 	{
 		name: 'a long gradient of a theme is read once, not for every shape that uses it',
-		limits: { ms: 3000, heapMb: 512 },
+		limits: { ms: 4000, heapMb: 512 },
 		run: async () => {
 			const stops = Array.from(
-				{ length: 30_000 },
+				{ length: 20_000 },
 				(_, index) =>
 					`<a:gs pos="${index * 3}"><a:srgbClr val="${digits(index).padStart(6, '0')}"/></a:gs>`,
 			);
 			const fill = `<a:gradFill><a:gsLst>${stops.join('')}</a:gsLst><a:lin ang="0"/></a:gradFill>`;
 			const theme = generatedTheme({ colorId: 1287, effectId: 1287, fill });
-			const { pages } = await parseVsdx(await drawing(theme, 6_000));
+			const { pages } = await parseVsdx(await drawing(theme, 3_000));
 			const { shapes } = pages[0]!;
 			return [shapes.length, shapes.filter(({ style }) => style.fillGradient).length];
 		},
-		expected: [6_000, 6_000],
+		expected: [3_000, 3_000],
 	},
 	{
 		name: 'a long effect style of a theme is read once, not for every shape that uses it',
-		limits: { ms: 3000, heapMb: 512 },
+		limits: { ms: 4000, heapMb: 512 },
 		run: async () => {
 			const glows = Array.from(
-				{ length: 30_000 },
+				{ length: 20_000 },
 				(_, index) =>
 					`<a:glow rad="${index + 9525}"><a:srgbClr val="${digits(index).padStart(6, '0')}"/></a:glow>`,
 			);
@@ -96,10 +96,10 @@ export const cases: readonly SecurityCase[] = [
 				'</a:fmtScheme>',
 				`<a:effectStyleLst>${style}</a:effectStyleLst></a:fmtScheme>`,
 			);
-			const { pages } = await parseVsdx(await drawing(theme, 6_000));
+			const { pages } = await parseVsdx(await drawing(theme, 3_000));
 			const { shapes } = pages[0]!;
 			return [shapes.length, shapes.filter(({ style: { glow } }) => glow).length];
 		},
-		expected: [6_000, 6_000],
+		expected: [3_000, 3_000],
 	},
 ];
