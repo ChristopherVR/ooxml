@@ -1,4 +1,5 @@
 import { assertVisioFillGradient } from './gradient-details';
+import { isDrawnMetafile, VISIO_METAFILE_PAGE_BYTES } from '../metafile-drawing';
 import { inspectMetafileImage } from '../metafile-markup';
 import { inspectVisioRasterImage, inspectVisioPicture, VISIO_RASTER_IMAGE_LIMITS } from '../media';
 import { VISIO_COMMENT_LIMIT, VISIO_COMMENT_TEXT_LIMIT } from '../comments';
@@ -65,6 +66,8 @@ export function assertViewableDocument(model: VisioDocument): void {
 		paragraphCount = 0,
 		gradientStops = 0;
 	const imageResources = new Map<Uint8Array, VisioImage>();
+	/** The metafile artwork of each page, by the shape identities of the page. */
+	const metafileBytes = new Map<Set<string>, number>();
 	const vectorBudget = new ForeignVectorBudget();
 	let metadataBytes = 0;
 	const detailBudget = { rows: 0, characters: 0 };
@@ -418,15 +421,23 @@ export function assertViewableDocument(model: VisioDocument): void {
 				!(image.bytes instanceof Uint8Array)
 			)
 				throw new Error('Unsupported embedded image.');
-			imageBytes += image.bytes.byteLength;
+			// The parser leaves metafiles out of a page that has too many; this is for other scenes.
+			const metafile = isDrawnMetafile(image);
+			if (metafile) {
+				const drawn = (metafileBytes.get(ids) ?? 0) + image.bytes.byteLength;
+				metafileBytes.set(ids, drawn);
+				if (drawn > VISIO_METAFILE_PAGE_BYTES)
+					throw new Error('The scene exceeds safe metafile limits.');
+			} else imageBytes += image.bytes.byteLength;
 			if (image.bytes.byteLength > 8 * 1024 * 1024 || imageBytes > 64 * 1024 * 1024)
 				throw new Error('The scene exceeds safe image limits.');
 			finite(image.pixelWidth, 'image width', 1, 16_384);
 			finite(image.pixelHeight, 'image height', 1, 16_384);
-			drawnPixels += image.pixelWidth * image.pixelHeight;
+			const pixels = metafile ? 0 : image.pixelWidth * image.pixelHeight;
+			drawnPixels += pixels;
 			if (!imageResources.has(image.bytes)) {
 				imageResources.set(image.bytes, image);
-				uniquePixels += image.pixelWidth * image.pixelHeight;
+				uniquePixels += pixels;
 			} else {
 				const previous = imageResources.get(image.bytes)!;
 				if (
@@ -457,10 +468,7 @@ export function assertViewableDocument(model: VisioDocument): void {
 	// browser decoding/export. Validate each shared resource once per pass, after cheap
 	// aggregate checks. Never cache by byte identity across calls: typed arrays can mutate.
 	for (const image of imageResources.values()) {
-		const drawn =
-			image.sourceMimeType === 'image/x-emf' && image.mimeType === 'image/svg+xml'
-				? inspectMetafileImage(image.bytes)
-				: undefined;
+		const drawn = isDrawnMetafile(image) ? inspectMetafileImage(image.bytes) : undefined;
 		const actual: ReturnType<typeof inspectVisioPicture> = drawn
 			? { ...drawn, mimeType: 'image/svg+xml' }
 			: inspectVisioPicture(image.bytes);

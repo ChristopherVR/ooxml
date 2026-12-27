@@ -55,6 +55,7 @@ import {
 } from './sheet';
 import { listVisioMasters } from './master-list';
 import { adoptSwimlaneContents } from './swimlane-membership';
+import { limitMetafileDrawing } from './metafile-drawing';
 import { readVisioStencilWindows } from './stencil-windows';
 import { readVisioFieldProperties } from './text-field-context';
 import { visioWallClock } from './text-fields';
@@ -403,6 +404,7 @@ export async function parseVsdxWithSheets(
 		delete context.visitSheet;
 		normalizeVisioPageGeometry(shapes, drawingToPageScale, checkTime);
 		adoptSwimlaneContents(shapes);
+		limitMetafileDrawing(shapes, localReport);
 		const seen = new Set<string>();
 		const visit = (items: typeof shapes): void => {
 			for (const shape of items) {
