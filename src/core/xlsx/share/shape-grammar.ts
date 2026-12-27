@@ -42,7 +42,9 @@ const TYPES: Record<string, (value: string) => boolean> = {
 	U: matches(/^\{[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\}$/i),
 	H: matches(/^[\da-f]{64}$/),
 	// A cell or a name, of this workbook.
-	R: matches(/^=?(?:(?:'(?:[^'[\]]|''){1,64}'|[^\s'!"[\](),;]{1,64})!)?[$.\w]{1,255}$/),
+	R: matches(
+		/^=?(?:(?:'(?:[^'[\]:\\/?*]|''){1,64}'|[^\s'!"[\](),;:\\/?*|]{1,64})!)?[$.\w]{1,255}$/,
+	),
 	t: (value) => isXmlText(value, 32_767),
 	P: (value) => (presets ??= new Set<string>(ST_SHAPE_TYPE_VALUES)).has(value),
 };

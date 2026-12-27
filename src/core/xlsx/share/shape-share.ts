@@ -198,7 +198,8 @@ const isSharedShape = (raw: unknown): raw is SharedShape =>
 /** Makes `target` the drawing `next`: the object a list was given stays the one it holds. */
 function become(target: ShapeDrawing, next: ShapeDrawing, content: Content): void {
 	for (const key of Object.keys(target)) delete (target as unknown as Record<string, unknown>)[key];
-	Object.assign(target, next);
+	// Edits change a shape in place, and another drawing may have been made from the same one.
+	Object.assign(target, next, { shape: structuredClone(next.shape) });
 	noteContent(target, content);
 }
 

@@ -371,6 +371,7 @@ export function readKeyed<T extends object>(
 	const entries = [...map.entries()]
 		.filter((pair): pair is [string, Entry] => isEntry(pair[1]))
 		.sort((a, b) => a[1].i - b[1].i || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+	const known = new Set(entries.map(([key]) => key));
 	const unclaimed = new Set<T>(local);
 	const encodedOf = new Map<T, unknown>();
 	const encode = (item: T): unknown => {
@@ -384,6 +385,9 @@ export function readKeyed<T extends object>(
 		exact = new Map();
 		loose = new Map();
 		for (const item of local) {
+			// One with an entry of its own is not another that looks the same.
+			const key = ids.byItem.get(item);
+			if (key !== undefined && ids.byKey.get(key) === item && known.has(key)) continue;
 			const encoded = encode(item);
 			if (encoded === undefined) continue;
 			push(exact, JSON.stringify(encoded), item);

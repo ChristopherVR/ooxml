@@ -151,6 +151,8 @@ const HOSTILE: [string, object][] = [
 	['a macro', { assignedMacro: 'Auto_Open' }],
 	['a link to another file', { linkedCell: '[1]Sheet1!A1' }],
 	['a link to a program', { linkedCell: "cmd|'/c calc'!A1" }],
+	['a link to a program without quotes', { linkedCell: 'cmd|x!A1' }],
+	['a link to a path', { linkedCell: "'\\\\host\\share\\book.xlsx'!Name" }],
 	['a formula for a list', { listRange: 'A1+HYPERLINK("x")' }],
 	['a type nobody knows', { controlType: 'constructor' }],
 	['an ActiveX control', { activeX: true }],

@@ -193,11 +193,11 @@ export function treeXml([name, attrs, ...content]: Tree, root = false, xfrm = ''
 	return inner.length ? `${out}>${inner.join('')}</${tag}>` : `${out}/>`;
 }
 
-/** The first element of `tree` with this name. */
+/** The first element of `tree` with this name. A peer can have sent anything as its children. */
 export function find(tree: Tree, name: string): Tree | undefined {
 	if (tree[0] === name) return tree;
 	for (const child of tree.slice(2)) {
-		const found = typeof child === 'string' ? undefined : find(child as Tree, name);
+		const found = Array.isArray(child) ? find(child as Tree, name) : undefined;
 		if (found) return found;
 	}
 	return undefined;

@@ -100,6 +100,31 @@ describe('sharing shapes', () => {
 		expect(shapeAt(a, 1).text?.text).toBe('late');
 	});
 
+	it.each([
+		[1, 2],
+		[2, 1],
+	])('keeps two equal shapes apart that clients %i and %i drew at once', async (first, second) => {
+		const bytes = await fileOf(basics);
+		const a = peer(await loadXlsx(bytes), undefined, first);
+		const b = peer(await loadXlsx(bytes), a, second);
+		sync(a, b);
+		a.edit.addShape(0, at(2, 5), { kind: 'textBox', text: 'new', name: 'Text' });
+		b.edit.addShape(0, at(8, 5), { kind: 'textBox', text: 'new', name: 'Text' });
+		sync(a, b);
+		for (const [p, other] of [
+			[a, b],
+			[b, a],
+		] as const) {
+			p.edit.rotateDrawing(0, 2, 45);
+			sync(a, b);
+			for (const book of [p, other, await loadXlsx(await saveXlsx(p.edit.workbook))])
+				expect([2, 3].map((index) => shapeAt(book, index).rotation ?? 0)).toEqual([
+					p === a ? 45 : 90,
+					0,
+				]);
+		}
+	});
+
 	it('saves the place of a turned shape that two people resized at once', async () => {
 		const [a, b] = await pair();
 		a.edit.rotateDrawing(0, 0, 90);
@@ -215,6 +240,12 @@ const nested = (node: Node): Node => {
 const HOSTILE: [string, (node: Node) => unknown][] = [
 	['a macro', ({ t, ...node }) => ({ ...node, t: [t[0], { macro: 'Evil' }, ...t.slice(2)] })],
 	['an unknown element', ({ t, ...node }) => ({ ...node, t: [...t, ['script', 0]] })],
+	['a child that is nothing', (node) => ({ ...node, t: ['sp', 0, null] })],
+	['a child that is a number', (node) => ({ ...node, t: ['sp', 0, 5] })],
+	[
+		'a link to a program',
+		({ t, ...node }) => ({ ...node, t: [t[0], { textlink: 'cmd|x!A0' }, ...t.slice(2)] }),
+	],
 	['markup of its own', (node) => ({ ...node, sourceXml: '<x/>' })],
 	['too much text', (node) => ({ ...node, n: 'x'.repeat(2_000_000) })],
 	['too many levels', nested],
