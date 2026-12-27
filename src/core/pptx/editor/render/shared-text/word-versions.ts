@@ -31,8 +31,19 @@ function findIn(list: readonly WordNote[], { clock, length }: Range): WordNote |
 	return found && found.clock < clock + length ? found : undefined;
 }
 
-export function versionsOf(notes: readonly WordNote[]): Version[] {
-	const written = notes.filter(({ length }) => length > 0).sort(compareIds);
+const found = new WeakMap<readonly WordNote[], readonly Version[]>();
+
+/** The versions in `notes`, in the order of their letters. A list is only looked at once. */
+export function versionsOf(notes: readonly WordNote[]): readonly Version[] {
+	const versions = found.get(notes) ?? findVersions(notes);
+	found.set(notes, versions);
+	return versions;
+}
+
+function findVersions(notes: readonly WordNote[]): Version[] {
+	const written = notes
+		.filter(({ kind, length }) => length > 0 && kind !== 'edge' && kind !== 'typing')
+		.sort(compareIds);
 	const byClient = new Map<number, WordNote[]>();
 	for (const note of written) {
 		const list = byClient.get(note.client);

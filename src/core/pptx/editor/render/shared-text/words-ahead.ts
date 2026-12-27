@@ -4,6 +4,7 @@
  * Most often they become another word: "big " in front of "world". Until that person is done, nobody
  * takes "bigworld" for one word, or a change to "world" would count as one to what is being typed.
  */
+import type { GapIds } from './gap-ids';
 import { isLetter, isWithin, shareLetters, type Unit, type YId } from './text-units';
 import type { WordNote } from './word-notes';
 
@@ -68,7 +69,7 @@ export function wordStarts(
 	units: readonly Unit[],
 	notes: readonly WordNote[],
 	members: ReadonlySet<number>,
-	gaps: ReadonlySet<string> = new Set(),
+	gaps: GapIds = new Set<YId>(),
 ): Set<number> {
 	const starts = new Set<number>();
 	const ahead = lettersAhead(units, notes);
@@ -108,7 +109,7 @@ export function wordStarts(
 interface MetContext {
 	readonly notes: readonly WordNote[];
 	readonly members: ReadonlySet<number>;
-	readonly gaps: ReadonlySet<string>;
+	readonly gaps: GapIds;
 }
 
 /**
@@ -145,7 +146,7 @@ function knewNext(
 	from: number,
 	unit: Unit,
 	notes: readonly WordNote[],
-	gaps: ReadonlySet<string>,
+	gaps: GapIds,
 ): boolean {
 	const { client } = units[from]!;
 	let first = from;
@@ -180,10 +181,10 @@ function isIn(
 	from: number,
 	step: number,
 	client: number,
-	gaps: ReadonlySet<string>,
+	gaps: GapIds,
 ): boolean {
 	// Behind a break is the mark where its format ends, which looks like a letter once it is gone.
-	const isGap = [id.clock, id.clock - 1].some((clock) => gaps.has(`${id.client}.${clock}`));
+	const isGap = [id.clock, id.clock - 1].some((clock) => gaps.has({ client: id.client, clock }));
 	if (id.client !== client || isGap) {
 		return false;
 	}
@@ -198,7 +199,7 @@ function isIn(
 			return true;
 		}
 		// The mark of a paragraph end that is gone looks like a letter that is gone.
-		if (isFound && gaps.has(`${unit.client}.${unit.clock}`)) {
+		if (isFound && gaps.has(unit)) {
 			return false;
 		}
 	}

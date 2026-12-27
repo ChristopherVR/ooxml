@@ -140,7 +140,7 @@ export class TypedWords {
 		const isKnown = (last: Unit, unit: Unit, between: readonly Unit[]): boolean => {
 			const word = units
 				.slice(units.indexOf(last) + 1, units.indexOf(unit) + 1)
-				.filter((own) => ids.has(own.client) && !notes.gaps.has(keyOf(own)));
+				.filter((own) => ids.has(own.client) && !notes.gaps.has(own));
 			return between.some(
 				({ client, rightOrigin }) =>
 					!notes.members.has(client) &&

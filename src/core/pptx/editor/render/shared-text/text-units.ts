@@ -78,15 +78,13 @@ type Ranges = ReadonlyMap<number, readonly { clock: number; len: number }[]>;
 const holds = (ranges: Ranges, client: number, clock: number): boolean =>
 	ranges.get(client)?.some((item) => clock >= item.clock && clock < item.clock + item.len) ?? false;
 
-const idKey = ({ client, clock }: YId): string => `${client}.${clock}`;
-
 /**
  * Undefined for a text this cannot be done for. A mark where a format starts or ends
  * (`content.key`) is no letter: what was written next to it was written next to its neighbour.
  */
 export function unitsOf(text: YText, transaction?: YTransaction): Unit[] | undefined {
 	const units: Unit[] = [];
-	const marks = new Map<string, Neighbours>();
+	const marks: Marks = new Map();
 	for (let item = text._start; item; item = item.right) {
 		const { content, deleted, id, length, origin, rightOrigin } = item;
 		if (
@@ -96,13 +94,15 @@ export function unitsOf(text: YText, transaction?: YTransaction): Unit[] | undef
 		) {
 			return undefined;
 		}
-		const before = origin && marks.get(idKey(origin));
-		if (before && origin.client === id.client && origin.clock + 1 === id.clock) {
+		const before =
+			origin?.client === id.client && origin.clock + 1 === id.clock && markAt(marks, origin);
+		if (before) {
 			// Written after the mark in one go.
 			before.rightOrigin = id;
 		}
 		if (typeof content.key === 'string') {
-			marks.set(idKey(id), { origin, rightOrigin });
+			const own = marks.get(id.client) ?? new Map<number, Neighbours>();
+			marks.set(id.client, own.set(id.clock, { origin, rightOrigin }));
 			continue;
 		}
 		const { str } = content;
@@ -135,12 +135,16 @@ interface Neighbours {
 	rightOrigin: YId | null;
 }
 
-function withoutMarks(units: readonly Unit[], marks: ReadonlyMap<string, Neighbours>): Unit[] {
+type Marks = Map<number, Map<number, Neighbours>>;
+
+const markAt = (marks: Marks, id: YId | null): Neighbours | undefined =>
+	id ? marks.get(id.client)?.get(id.clock) : undefined;
+
+function withoutMarks(units: readonly Unit[], marks: Marks): Unit[] {
 	const letterAt = (id: YId | null, side: keyof Neighbours): YId | null => {
 		let found = id;
-		for (let mark = found && marks.get(idKey(found)); mark;) {
+		for (let mark = markAt(marks, found); mark; mark = markAt(marks, found)) {
 			found = mark[side];
-			mark = found && marks.get(idKey(found));
 		}
 		return found;
 	};

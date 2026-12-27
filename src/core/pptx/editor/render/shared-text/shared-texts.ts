@@ -9,6 +9,7 @@ import type { DeltaOp } from '../collaboration-text-codec';
 import { type SharedTexts, setSharedTexts, setTakeInText } from '../collaboration-shared-texts';
 import type { PptxSmartArtData, TextSegment } from '../../../index';
 import { withTypedText } from './converted-text';
+import { Places } from './letter-places';
 import { missingSpaces } from './missing-spaces';
 import { TextBreaks } from './text-breaks';
 import { forget, indexAt, insertParts, keyOf, sliceOf, type TextPage } from './text-page';
@@ -89,7 +90,7 @@ class RoomTexts implements SharedTexts, TextPage {
 	readonly #ahead = new TypedAhead(this, () => this.finish());
 	readonly #version = new TypedVersion(this, () => this.finish());
 	/** What others are shown of a text whose words are not settled, until it changes. */
-	readonly #shown = new WeakMap<YText, readonly DeltaOp[] | false>();
+	#shown = new WeakMap<YText, readonly DeltaOp[] | false>();
 	/** The texts this page writes in. */
 	readonly #own = new Map<string, YText>();
 	/** Those of them that are to be looked at once nothing is missing any more. */
@@ -160,7 +161,7 @@ class RoomTexts implements SharedTexts, TextPage {
 			// Not what this page took out itself, or is known to be gone for another reason.
 			const char =
 				this.#letters.get(key) ??
-				(this.notes.gaps.has(key) ? ' ' : this.ids.has(unit.client) ? '' : unit.char);
+				(this.notes.gaps.has(unit) ? ' ' : this.ids.has(unit.client) ? '' : unit.char);
 			const isGone =
 				char !== '' &&
 				this.#fresh.some(({ targets }) => targets.some((range) => isWithin(range, unit)));
@@ -171,9 +172,12 @@ class RoomTexts implements SharedTexts, TextPage {
 	#changed(transaction: YTransaction): void {
 		this.#units = undefined;
 		const changed = new Set<string>();
+		// The texts in which nothing was to go before this page itself wrote there.
+		const clean = new Set<YText>();
 		this.#fresh = [];
 		for (const [type, keys] of transaction.changed) {
 			if (type === this.#map) {
+				this.#shown = new WeakMap();
 				for (const key of keys) {
 					const id = key === null ? undefined : this.notes.changed(key);
 					if (id !== undefined) {
@@ -182,6 +186,9 @@ class RoomTexts implements SharedTexts, TextPage {
 					}
 				}
 			} else if (isYText(type)) {
+				if (transaction.local && this.#shown.get(type) === false) {
+					clean.add(type);
+				}
 				this.#shown.delete(type);
 				// Yjs forgets them itself, but only when it calls the observers, and this comes before that.
 				if (!transaction.local && type._searchMarker) {
@@ -216,6 +223,10 @@ class RoomTexts implements SharedTexts, TextPage {
 					this.#typed.restore(id, text, transaction);
 					this.#typed.rejoin(id, text, transaction);
 					this.#breaks.keep(text);
+				}
+				if (this.#fresh.length === 0 && clean.has(text)) {
+					// Without a note nothing it wrote is in the place of anything.
+					this.#shown.set(text, false);
 				}
 				this.#settle(id, text, transaction.local ? undefined : transaction, losers);
 			}
@@ -277,7 +288,11 @@ class RoomTexts implements SharedTexts, TextPage {
 		const { ids } = this;
 		// The note about letters that are here may be what is missing.
 		const isWaiting = Boolean(this.#doc.store.pendingStructs);
-		const { out, losers } = wordConflicts(units, isWaiting ? [] : notes, this.notes);
+		const { out, losers } = wordConflicts(
+			units,
+			isWaiting || this.#shown.get(text) === false ? [] : notes,
+			this.notes,
+		);
 		if (isWaiting) {
 			this.#waiting.add(textId);
 		}
@@ -289,6 +304,9 @@ class RoomTexts implements SharedTexts, TextPage {
 		const { gaps } = this.notes;
 		const spaces = new Set(missingSpaces(units, { ids, members, out, notes, gaps }));
 		if (out.size === 0 && spaces.size === 0) {
+			if (!isWaiting) {
+				this.#shown.set(text, false);
+			}
 			return;
 		}
 		this.repair(() => {
@@ -313,7 +331,7 @@ class RoomTexts implements SharedTexts, TextPage {
 		for (const unit of this.units(text, transaction) ?? []) {
 			if (unit.isGone && unit.char !== '') {
 				if (!isLetter(unit)) {
-					this.notes.addGap(unit);
+					this.notes.gaps.add(unit);
 				} else if (!transaction.local && this.ids.has(unit.client) && !isExplained(unit)) {
 					this.#letters.set(keyOf(unit), unit.char);
 				} else {
@@ -331,19 +349,22 @@ class RoomTexts implements SharedTexts, TextPage {
 			this.#fresh.length > 0
 				? this.notes.of(textId).filter(({ client }) => this.ids.has(client))
 				: [];
-		const wasTaken = (unit: Unit): boolean =>
-			unit.isGone ||
-			(!unit.alive &&
-				own.some((note) => isWithin(note, unit)) &&
-				!own.some(
-					({ kind, targets }) =>
-						// These two are about the word next to them, which stays.
-						kind !== 'typing' && kind !== 'edge' && targets.some((range) => isWithin(range, unit)),
-				));
-		if (!units.some((unit) => this.ids.has(unit.client) && wasTaken(unit))) {
+		const places = new Places(own.length > 0 ? units : []);
+		const taken = new Set(own.flatMap((note) => places.of(note)));
+		for (const { kind, targets } of own) {
+			// These two are about the word next to them, which stays.
+			for (const range of kind === 'typing' || kind === 'edge' ? [] : targets) {
+				places.of(range).forEach((place) => taken.delete(place));
+			}
+		}
+		const wasTaken = (unit: Unit, place: number): boolean =>
+			unit.isGone || (!unit.alive && taken.has(place));
+		if (!units.some((unit, place) => this.ids.has(unit.client) && wasTaken(unit, place))) {
 			return new Map();
 		}
-		const were = units.map((unit) => (wasTaken(unit) ? { ...unit, alive: true } : unit));
+		const were = units.map((unit, place) =>
+			wasTaken(unit, place) ? { ...unit, alive: true } : unit,
+		);
 		return wordConflicts(were, this.notes.of(textId), this.notes).losers;
 	}
 

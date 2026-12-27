@@ -3,6 +3,7 @@
  * therefore writes again as a whole (see word-notes.ts).
  */
 import { changedWordAt, isSplitInto } from '../../../../text/words-first';
+import type { GapIds } from './gap-ids';
 import type { NoteKind, WordNote } from './word-notes';
 import { wordStarts } from './words-ahead';
 import {
@@ -50,7 +51,7 @@ export interface WordContext {
 	 */
 	readonly isTyping: boolean;
 	readonly members: ReadonlySet<number>;
-	readonly gaps: ReadonlySet<string>;
+	readonly gaps: GapIds;
 }
 
 export function wordChanges(

@@ -6,10 +6,10 @@
  * nothing more. And of any two versions the same one always goes, whatever else a page knows, so
  * two pages that each know a part cannot take out all of them.
  */
+import type { GapIds } from './gap-ids';
 import { KnownWords } from './known-words';
 import { Places } from './letter-places';
 import { isLetter, isWithin, overlaps, type Range, type Unit } from './text-units';
-import { keyOf } from './text-page';
 import type { WordNote } from './word-notes';
 import { compareVersions, type Version, versionsOf } from './word-versions';
 import { isAheadOf, lettersAhead } from './words-ahead';
@@ -38,7 +38,7 @@ const MAX_STEPS = 5_000_000;
 /** What is known of the room (`WordNotes`). */
 export interface RoomWords {
 	readonly members: ReadonlySet<number>;
-	readonly gaps: ReadonlySet<string>;
+	readonly gaps: GapIds;
 }
 
 interface Word extends Version {
@@ -61,7 +61,11 @@ class ConflictSearch implements Conflicts {
 	readonly losers = new Map<number, string>();
 	readonly #units: readonly Unit[];
 	readonly #members: ReadonlySet<number>;
-	readonly #gaps: ReadonlySet<string>;
+	readonly #gaps: GapIds;
+	/** The places of letters that live and of all spaces and the like: what there is to read. */
+	readonly #shown: number[] = [];
+	/** For each place, how many of those are before it. */
+	readonly #before: Uint32Array;
 	readonly #places: Places;
 	/** The letters that have a note of their own. */
 	readonly #written: ReadonlySet<number>;
@@ -74,6 +78,13 @@ class ConflictSearch implements Conflicts {
 		this.#members = members;
 		this.#gaps = gaps;
 		this.#places = new Places(units);
+		this.#before = new Uint32Array(units.length + 1);
+		units.forEach((unit, place) => {
+			if (unit.alive || this.#isGap(place)) {
+				this.#shown.push(place);
+			}
+			this.#before[place + 1] = this.#shown.length;
+		});
 		this.#written = new Set(
 			notes.flatMap((note) => (note.kind === 'edge' ? [] : this.#places.of(note))),
 		);
@@ -94,6 +105,15 @@ class ConflictSearch implements Conflicts {
 		for (let place = from + step; this.#units[place] && this.#steps > 0; place += step) {
 			this.#steps--;
 			yield place;
+		}
+	}
+
+	/** The same without the letters that are gone. */
+	*#walkShown(from: number, step: number): Generator<number, void> {
+		const first = step > 0 ? this.#before[from + 1]! : this.#before[from]! - 1;
+		for (let at = first; this.#shown[at] !== undefined && this.#steps > 0; at += step) {
+			this.#steps--;
+			yield this.#shown[at]!;
 		}
 	}
 
@@ -130,9 +150,9 @@ class ConflictSearch implements Conflicts {
 		const ends = isGone ? all : [...alive];
 		// Also between its letters: a word can be changed again inside it.
 		for (const [from, step] of [[ends[0]!, -1], ...ends.map((place) => [place, 1])] as const) {
-			for (const place of this.#walk(from, step)) {
+			for (const place of this.#walkShown(from, step)) {
 				const unit = this.#units[place]!;
-				if (alive.has(place) || (!unit.alive && !this.#isGap(place))) {
+				if (alive.has(place)) {
 					continue;
 				}
 				// Behind a space, also one that is gone, is another word.
@@ -147,7 +167,7 @@ class ConflictSearch implements Conflicts {
 
 	/** Take out all but one version of each word; returns those that stay. */
 	#keepBest(notes: readonly WordNote[]): Word[] {
-		const words = versionsOf(notes.filter(({ kind }) => kind !== 'edge' && kind !== 'typing'))
+		const words = versionsOf(notes)
 			.map((version) => ({ ...version, at: this.#wordAt(version.note) }))
 			.filter(({ at }) => at.length > 0)
 			.sort(compareVersions);
@@ -204,7 +224,7 @@ class ConflictSearch implements Conflicts {
 	/** Whether it is a space or the like, or was one before it went. */
 	#isGap(place: number): boolean {
 		const unit = this.#units[place]!;
-		return unit.char === '' ? this.#gaps.has(keyOf(unit)) : !isLetter(unit);
+		return unit.char === '' ? this.#gaps.has(unit) : !isLetter(unit);
 	}
 
 	/** Whether it was written behind something that is gone, which may have been a space. */
@@ -218,9 +238,9 @@ class ConflictSearch implements Conflicts {
 	#dropAdded({ note, at }: Word): void {
 		const last = Math.max(-1, ...this.#placesOf(note.targets));
 		const added: number[] = [];
-		for (const place of last < 0 ? [] : this.#walk(last, 1)) {
+		for (const place of last < 0 ? [] : this.#walkShown(last, 1)) {
 			const unit = this.#units[place]!;
-			if (this.out.has(place) || (!unit.alive && !this.#isGap(place))) {
+			if (this.out.has(place)) {
 				continue;
 			}
 			// Also a space that is gone: what came after it was another word.
@@ -312,7 +332,7 @@ class ConflictSearch implements Conflicts {
 			return;
 		}
 		const old = new Set(this.#placesOf(note.targets));
-		for (const place of this.#walk(Math.max(...typed), 1)) {
+		for (const place of this.#walkShown(Math.max(...typed), 1)) {
 			const unit = this.#units[place]!;
 			if (!unit.alive || this.out.has(place)) {
 				continue;

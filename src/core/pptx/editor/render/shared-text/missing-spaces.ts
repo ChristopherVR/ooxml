@@ -1,4 +1,5 @@
 /** missing-spaces.ts: words of two people that came together, although nobody meant one word. */
+import type { GapIds } from './gap-ids';
 import { isLetter, isWithin, shareLetters, type Unit } from './text-units';
 import { isOneWord, type WordNote } from './word-notes';
 import { versionsOf } from './word-versions';
@@ -11,7 +12,7 @@ export interface SpaceContext {
 	/** The letters that are about to go. */
 	readonly out: ReadonlySet<number>;
 	readonly notes: readonly WordNote[];
-	readonly gaps: ReadonlySet<string>;
+	readonly gaps: GapIds;
 }
 
 /** Tells of two letters whether they are of two versions of one word, of which one is not written yet. */
@@ -23,7 +24,7 @@ function openVersions(
 	if (open.size === 0) {
 		return () => false;
 	}
-	const versions = versionsOf(notes.filter(({ kind }) => kind !== 'edge' && kind !== 'typing'));
+	const versions = versionsOf(notes);
 	const at = (place: number) => versions.find(({ note }) => isWithin(note, units[place]!));
 	return (a, b) => {
 		const [one, other] = open.has(a) || open.has(b) ? [at(a), at(b)] : [];

@@ -8,7 +8,7 @@
  *
  * Everything here comes from other people: a note that is not as expected is no note.
  */
-import { forget, keyOf } from './text-page';
+import { KeptGaps } from './gap-ids';
 import { type GoneRange, isWithin, type Range, type YId } from './text-units';
 
 const KINDS = ['changed', 'undone', 'deleted', 'edge', 'typing', 'joined', 'changing'] as const;
@@ -89,10 +89,12 @@ const MEMBER = /^~(\d+)$/u;
 export class WordNotes {
 	readonly #map: NotesMap;
 	readonly #byText = new Map<string, Map<string, WordNote>>();
+	/** What `of` answered, until something changes. */
+	readonly #lists = new Map<string, readonly WordNote[]>();
 	/** Everybody whose page keeps these notes. */
 	readonly members = new Set<number>();
-	/** Spaces, signs and breaks that were deleted (`keyOf`), which Yjs does not remember. */
-	readonly gaps = new Set<string>();
+	/** Spaces, signs and breaks that were deleted. */
+	readonly gaps = new KeptGaps(MAX_GAPS);
 
 	constructor(map: NotesMap) {
 		this.#map = map;
@@ -110,6 +112,7 @@ export class WordNotes {
 		if (textId === undefined) {
 			return undefined;
 		}
+		this.#lists.delete(textId);
 		const note = readNote(this.#map.get(key), Number(client), Number(clock));
 		const notes = this.#byText.get(textId) ?? new Map<string, WordNote>();
 		if (note) {
@@ -117,7 +120,7 @@ export class WordNotes {
 			for (const { client, clock, length, isGap } of note.targets) {
 				const gaps = isGap ? Math.min(length, MAX_GAP) : 0;
 				for (let at = 0; at < gaps; at++) {
-					this.addGap({ client, clock: clock + at });
+					this.gaps.add({ client, clock: clock + at });
 				}
 			}
 		} else if (notes.get(key)?.kind !== 'changing' || this.#map.get(key) !== undefined) {
@@ -127,11 +130,6 @@ export class WordNotes {
 		return textId;
 	}
 
-	addGap(id: YId): void {
-		this.gaps.add(keyOf(id));
-		forget(this.gaps, MAX_GAPS);
-	}
-
 	/** The note of `key`, in a list. */
 	at(key: string): readonly WordNote[] {
 		const note = this.#byText.get(key.slice(0, key.indexOf('/')))?.get(key);
@@ -139,8 +137,12 @@ export class WordNotes {
 	}
 
 	of(textId: string): readonly WordNote[] {
-		const notes = this.#byText.get(textId);
-		return notes ? [...notes.values()].slice(-MAX_IN_TEXT) : [];
+		let list = this.#lists.get(textId);
+		if (!list) {
+			list = [...(this.#byText.get(textId)?.values() ?? [])].slice(-MAX_IN_TEXT);
+			this.#lists.set(textId, list);
+		}
+		return list;
 	}
 
 	join(client: number): void {
