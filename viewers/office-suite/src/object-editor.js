@@ -64,7 +64,7 @@ function confirmDiscard(name, parentName) {
  * imports of it here the first screen would list more chunks.
  */
 async function openObject(parent, detail, { changed, command, shell }) {
-	const { mountEditor, focusPlace, returnFocus } = shell;
+	const [mountEditor, focusPlace, returnFocus] = shell;
 	const depth = (parent.depth ?? 0) + 1;
 	if (parent.object) throw new Error(`Close ${parent.object.name} first.`);
 	if (depth > MAX_DEPTH)
@@ -220,7 +220,7 @@ async function openObject(parent, detail, { changed, command, shell }) {
 }
 
 /** Opens the object `detail` over the document of `session`, which stores it when it is saved. */
-export function openObjectIn(sessions, session, detail, shell) {
+export function openObjectIn(sessions, session, detail, ...shell) {
 	return openObject(session, detail, {
 		changed: () => sessions.update(),
 		command: (name, more) => sessions.command(name, session.doc.id, more),

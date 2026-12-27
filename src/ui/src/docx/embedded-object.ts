@@ -3,7 +3,7 @@ import type { InlineImage } from 'ooxml-core/docx';
 import { wordYjsPluginKey } from 'ooxml-core/docx/ui';
 import { closeHistory } from 'prosemirror-history';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import { NodeSelection } from 'prosemirror-state';
+import { NodeSelection, type Selection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import {
 	fittedObjectSize,
@@ -92,6 +92,21 @@ export async function insertOfficeObject(
 	} catch {
 		host.reportError(new Error(translate(locale, 'Could not insert the selected file.')));
 	}
+}
+
+/** The commands of the ribbon and the menu, unless the selection changed while this code loaded. */
+export async function runObjectCommand(
+	command: 'insert' | 'open',
+	view: EditorView | undefined,
+	selection: Selection | undefined,
+	locale: EditorLocale,
+	host: InsertControllerHost,
+	stage: NonNullable<Pending>,
+): Promise<void> {
+	if (!view || !selection || view.isDestroyed || !view.state.selection.eq(selection)) return;
+	await (command === 'insert'
+		? insertOfficeObject(view, locale, host, stage)
+		: openEmbeddedObject(view, selection.from, locale, host, stage));
 }
 
 /** Edit Object: opens the Office file at `pos` in the host's editor for it, or as a copy. */

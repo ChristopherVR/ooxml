@@ -290,7 +290,7 @@ export class InsertController {
 		} else if (action.type === 'insertIcon') {
 			if (view?.editable) this.pick((picks, host) => picks.insertIcon(view, host));
 		} else if (action.type === 'insertLocalDrawing') {
-			if (action.kind === 'object') void this.withObjects('insertOfficeObject');
+			if (action.kind === 'object') void this.withObjects('insert');
 			else if (view?.editable)
 				this.pick(async (_picks, { view: asked }) => {
 					const { insertLocalDrawing } = await import('./insert-local-drawing');
@@ -298,7 +298,7 @@ export class InsertController {
 					await insertLocalDrawing(view, this.locale, host, this.pendingMedia);
 				});
 		} else if (action.type === 'openObject') {
-			void this.withObjects('openEmbeddedObject');
+			void this.withObjects('open');
 		} else if (action.type === 'insertWordArt') {
 			void this.openWordArt();
 		} else if (action.type === 'pictureBullet') {
@@ -581,18 +581,14 @@ export class InsertController {
 	};
 
 	/** Inserts an object, or opens the selected one, with code that loads on first use. */
-	private async withObjects(command: 'insertOfficeObject' | 'openEmbeddedObject'): Promise<void> {
+	private async withObjects(command: 'insert' | 'open'): Promise<void> {
 		const view = this.host.view();
-		if (!view || (command === 'insertOfficeObject' && !view.editable)) return;
-		const { selection } = view.state;
+		const selection = view?.state.selection;
 		try {
-			const objects = await import('./embedded-object');
-			if (view.isDestroyed || !view.state.selection.eq(selection)) return;
-			await (command === 'insertOfficeObject'
-				? objects.insertOfficeObject(view, this.locale, this.host, this.stage)
-				: objects.openEmbeddedObject(view, selection.from, this.locale, this.host, this.stage));
+			const { runObjectCommand } = await import('./embedded-object');
+			await runObjectCommand(command, view, selection, this.locale, this.host, this.stage);
 		} catch (error) {
-			this.host.reportError(error instanceof Error ? error : new Error(String(error)));
+			this.host.reportError(error as Error);
 		}
 	}
 

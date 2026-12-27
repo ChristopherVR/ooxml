@@ -98,7 +98,15 @@ export class SuiteSessions {
 						else this.moved?.();
 					}
 				},
-				(command, detail) => this.run(session, command, detail),
+				// An embedded file that the document can store again opens over it (object-editor.js).
+				(command, detail) =>
+					detail?.update
+						? import('./object-editor.js')
+								.then((editor) =>
+									editor.openObjectIn(this, session, detail, mountEditor, focusPlace, returnFocus),
+								)
+								.catch(reportSuiteError)
+						: this.command(command, doc.id, detail),
 				// The slide or page in view, or the selection's formatting, changed (Simple view's bar).
 				() => {
 					if (!session.loading) this.moved?.();
@@ -129,22 +137,6 @@ export class SuiteSessions {
 			discard: () => this.discard(session),
 		});
 		return session.ready;
-	}
-	/**
-	 * A command of an open editor. An embedded file that its document can store again opens over
-	 * that document (object-editor.js); everything else is the workspace's.
-	 */
-	async run(session, command, detail) {
-		if (!detail?.update) return this.command(command, session.doc.id, detail);
-		await import('./object-editor.js')
-			.then((editor) =>
-				editor.openObjectIn(this, session, detail, {
-					mountEditor,
-					focusPlace,
-					returnFocus,
-				}),
-			)
-			.catch(reportSuiteError);
 	}
 	async save(id, { cloud = true } = {}) {
 		const s = await this.sessions.get(id)?.ready;

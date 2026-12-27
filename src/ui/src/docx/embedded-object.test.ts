@@ -3,12 +3,17 @@ import { createDocument, type PendingMediaPart } from 'ooxml-core/docx';
 import type { OpenEmbeddedDocumentDetail } from 'ooxml-core/embedding';
 import { createEditSession, loadXlsx, saveXlsx } from 'ooxml-core/xlsx';
 import { history, redo, undo } from 'prosemirror-history';
-import { EditorState, TextSelection } from 'prosemirror-state';
+import { EditorState, NodeSelection, TextSelection, type Selection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, expect, it, vi } from 'vitest';
 import { selectObjectAt } from './arrange-selection';
 import { computeMenuItems, menuStateFromView } from './context-menu-items';
-import { insertOfficeObject, officePackageOf, openEmbeddedObject } from './embedded-object';
+import {
+	insertOfficeObject,
+	officePackageOf,
+	openEmbeddedObject,
+	runObjectCommand,
+} from './embedded-object';
 import type { InsertControllerHost } from './insert-controller';
 import { schema } from './schema';
 
@@ -63,8 +68,10 @@ function editor() {
 	const object = () => view.state.doc.nodeAt(2);
 	const file = () => parts.get(officePackageOf(object())?.partName ?? '')?.bytes;
 	const open = () => openEmbeddedObject(view, 2, 'en', host, stage);
+	const run = (selection: Selection) =>
+		runObjectCommand('open', view, selection, 'en', host, stage);
 	const lock = () => view.setProps({ editable: () => false });
-	return { view, errors, opened, insert, object, file, open, lock };
+	return { view, errors, opened, insert, object, file, open, run, lock };
 }
 
 async function withText(bytes: Uint8Array, text: string): Promise<Uint8Array> {
@@ -110,6 +117,18 @@ it('stores an edit where the object is now, and refuses it once it is deleted', 
 	expect(officePackageOf(view.state.doc.nodeAt(6))).toBeDefined();
 	view.dispatch(view.state.tr.delete(6, 7));
 	await expect(opened[0]!.update!(first)).rejects.toThrow('Save a copy to keep your edits.');
+	view.destroy();
+});
+
+it('opens the selected object, unless another selection was made meanwhile', async () => {
+	const { view, opened, insert, run } = editor();
+	await insert();
+	const object = NodeSelection.create(view.state.doc, 2);
+	await run(object);
+	expect(opened).toHaveLength(1);
+	view.dispatch(view.state.tr.setSelection(object));
+	await run(view.state.selection);
+	expect(opened).toHaveLength(2);
 	view.destroy();
 });
 
