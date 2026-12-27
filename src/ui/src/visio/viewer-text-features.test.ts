@@ -76,7 +76,7 @@ it('opens the Text dialog from the Font and Paragraph launchers and writes only 
 			composed: true,
 		}),
 	);
-	expect(view.dialog('text-dialog').open).toBe(true);
+	await vi.waitFor(() => expect(view.dialog('text-dialog')?.open).toBe(true));
 	expect(
 		view.root.querySelector('[data-text-tab="paragraph"]')!.getAttribute('aria-selected'),
 	).toBe('true');
@@ -104,6 +104,27 @@ it('opens the Text dialog from the Font and Paragraph launchers and writes only 
 	expect(view.feedback.at(-1)).toBe('Updated text formatting.');
 	await view.controller.undo();
 	expect(view.shape().text.backgroundColor).toBeUndefined();
+	view.dispose();
+});
+
+it('opens one Text dialog for what is selected when it has loaded', async () => {
+	const view = await setup();
+	view.selection();
+	const open = () =>
+		view.launcher('font-dialog').dispatchEvent(
+			new CustomEvent('office-command', {
+				detail: { command: 'font-dialog' },
+				bubbles: true,
+				composed: true,
+			}),
+		);
+	open();
+	open();
+	await vi.waitFor(() => expect(view.dialog('text-dialog')?.open).toBe(true));
+	expect(view.root.querySelectorAll('.text-dialog')).toHaveLength(1);
+	view.dialogButton('text-dialog', 'Cancel');
+	open();
+	expect(view.dialog('text-dialog').open).toBe(true);
 	view.dispose();
 });
 
@@ -221,6 +242,7 @@ it('shows a language it does not offer in the Font tab and the Language dialog, 
 				composed: true,
 			}),
 		);
+		await vi.waitFor(() => expect(view.dialog('text-dialog')?.open).toBe(true));
 		view.press('language');
 		for (const name of ['text-language', 'language']) {
 			const select = view.input<HTMLSelectElement>(name);

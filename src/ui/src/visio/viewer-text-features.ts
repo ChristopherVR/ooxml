@@ -19,12 +19,8 @@ import type { ViewerInlineText } from './viewer-inline-text';
 import type { VisioTextFeature } from './ribbon-action';
 import type { RibbonCommand } from './ribbon-parts';
 import { visioFontChoices } from './font-choices';
-import {
-	createTextDialog,
-	fillOptions,
-	languageOptions,
-	type TextDialogView,
-} from './viewer-text-dialog';
+import { fillOptions, languageOptions } from './text-dialog-options';
+import type { TextDialogView } from './viewer-text-dialog';
 import { ViewerTextBlockTool } from './viewer-text-block';
 import { ViewerTextInsert } from './viewer-text-insert';
 import { InsertDialog } from './viewer-insert-dialog';
@@ -40,7 +36,8 @@ const NO_TRANSLATION = 'No translation service is configured.';
  * in the shape text editor; no dictionary is bundled.
  */
 export class ViewerTextFeatures {
-	#dialog: TextDialogView;
+	/** Loaded when it is first opened. */
+	#dialog: TextDialogView | undefined;
 	#language: InsertDialog;
 	#insert: ViewerTextInsert;
 	readonly textBlock: ViewerTextBlockTool;
@@ -63,7 +60,6 @@ export class ViewerTextFeatures {
 		},
 	) {
 		this.#targets = new TextDialogTargets(controller, text);
-		this.#dialog = createTextDialog(root, (button) => void this.#applyDialog(button));
 		this.#language = new InsertDialog(
 			root,
 			'language-dialog',
@@ -125,6 +121,8 @@ export class ViewerTextFeatures {
 				this.announce('Select shapes with local text to format.');
 				return;
 			}
+			// What is selected is read when the dialog is there: it can change while that loads.
+			if (feature !== 'language' && !this.#dialog) return void this.#loadDialog(feature);
 			try {
 				this.#initial = this.#targets.take(page, shapes);
 			} catch (error) {
@@ -132,10 +130,11 @@ export class ViewerTextFeatures {
 				return this.announce(editErrorMessage(error));
 			}
 			if (feature === 'language') return this.#openLanguage(this.#initial.language);
-			this.#dialog.error.textContent = '';
-			this.#dialog.write(this.#initial, visioFontChoices(state.document), this.#targets.scope);
-			this.#dialog.select(feature === 'paragraph-dialog' ? 'paragraph' : 'font');
-			this.#dialog.dialog.show();
+			const view = this.#dialog!;
+			view.error.textContent = '';
+			view.write(this.#initial, visioFontChoices(state.document), this.#targets.scope);
+			view.select(feature === 'paragraph-dialog' ? 'paragraph' : 'font');
+			view.dialog.show();
 			return;
 		}
 		if (!single || !state.selectedShape) {
@@ -148,6 +147,17 @@ export class ViewerTextFeatures {
 			shapeId: state.selectedShape.id,
 			...(editor ? { editor } : {}),
 		});
+	}
+	async #loadDialog(feature: 'text-dialog' | 'paragraph-dialog'): Promise<void> {
+		try {
+			const { createTextDialog } = await loadModule(() => import('./viewer-text-dialog'));
+			// A second click while it loads must not add a second dialog.
+			if (this.controller.destroyed || this.#dialog) return;
+			this.#dialog = createTextDialog(this.root, (button) => void this.#applyDialog(button));
+			if (this.#state().formattable) this.run(feature);
+		} catch (error) {
+			this.announce(editErrorMessage(error));
+		}
 	}
 	/** The one selected shape's text, or why Thesaurus cannot run. */
 	#thesaurusReason(): string {
@@ -263,24 +273,24 @@ export class ViewerTextFeatures {
 		}
 	}
 	async #applyDialog(button: string): Promise<void> {
-		if (button === 'Cancel') return this.#dialog.dialog.close();
+		const view = this.#dialog!;
+		if (button === 'Cancel') return view.dialog.close();
 		const initial = this.#initial;
 		if (!initial) return;
-		const next = this.#dialog.read(initial);
+		const next = view.read(initial);
 		const patch = visioTextDialogPatch(initial, next);
-		this.#dialog.error.textContent = '';
-		this.#dialog.busy(true);
+		view.error.textContent = '';
+		view.busy(true);
 		const applied =
-			!Object.keys(patch).length ||
-			(await this.#run(this.#dialog, patch, 'Updated text formatting.'));
-		this.#dialog.busy(false);
+			!Object.keys(patch).length || (await this.#run(view, patch, 'Updated text formatting.'));
+		view.busy(false);
 		if (!applied) return;
 		const page = this.controller.state.document?.pages[this.controller.state.pageIndex];
 		const shapes = page
 			? this.#targets.shapes.map((shape) => visioFormattingShape(page, shape.id)).filter((s) => !!s)
 			: [];
 		if (page && shapes.length) this.#initial = this.#targets.take(page, shapes);
-		if (button === 'OK') this.#dialog.dialog.close();
+		if (button === 'OK') view.dialog.close();
 	}
 	async #applyLanguage(button: string): Promise<void> {
 		if (button === 'Cancel') return this.#language.dialog.close();
@@ -331,7 +341,7 @@ export class ViewerTextFeatures {
 			this.root.removeEventListener('focusin', focus);
 			this.viewport.removeEventListener('pointerdown', pointer, true);
 			disposeBlock();
-			this.#dialog.dialog.close();
+			this.#dialog?.dialog.close();
 			this.#language.dialog.close();
 			this.#insert.close();
 		};
@@ -342,14 +352,14 @@ export class ViewerTextFeatures {
 		// Without a document the controller may be destroyed: never read its generations then.
 		if (!state.document) {
 			this.#insert.close();
-			this.#dialog.dialog.close();
+			this.#dialog?.dialog.close();
 			this.#language.dialog.close();
 		} else this.#insert.render();
 		const { page, editing, formattable, single } = this.#state();
 		if (state.document && this.#targets.stale) {
-			const stale = !this.#dialog.dialog.open && !this.#language.dialog.open;
+			const stale = !this.#dialog?.dialog.open && !this.#language.dialog.open;
 			if (stale || !canEditDiagram(state) || state.loading) {
-				this.#dialog.dialog.close();
+				this.#dialog?.dialog.close();
 				this.#language.dialog.close();
 			}
 		}

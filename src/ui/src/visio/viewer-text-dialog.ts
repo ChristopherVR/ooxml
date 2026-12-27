@@ -1,8 +1,5 @@
-import {
-	VISIO_BULLET_STYLES,
-	visioTextLanguages,
-	type VisioTextDialogValues,
-} from 'ooxml-core/visio/ui';
+import { VISIO_BULLET_STYLES, type VisioTextDialogValues } from 'ooxml-core/visio/ui';
+import { fillOptions, languageOptions } from './text-dialog-options';
 
 type Dialog = HTMLElement & { open: boolean; show(): void; close(): void };
 type Button = HTMLElement & { disabled: boolean };
@@ -187,23 +184,6 @@ const SCOPES: Record<TextDialogScope, string> = {
 		'Font and Character changes apply to the text typed next, Paragraph, Tabs and Bullets changes to the paragraph at the insertion point. Text Block settings apply to the whole shape.',
 };
 type Input = HTMLInputElement | HTMLSelectElement;
-
-/** Replaces the choices of a list. */
-export function fillOptions(
-	select: HTMLSelectElement,
-	options: readonly (readonly [value: string | number, label: string])[],
-): void {
-	select.replaceChildren(
-		...options.map(([value, label]) => {
-			const option = select.ownerDocument.createElement('option');
-			option.value = String(value);
-			option.textContent = label;
-			return option;
-		}),
-	);
-}
-export const languageOptions = (current: number) =>
-	visioTextLanguages(current).map(({ id, label }) => [id, label] as const);
 
 /** Visio's Text dialog on the shared office-ui-dialog: tabs, typed fields and footer buttons. */
 export function createTextDialog(root: ShadowRoot, press: (button: string) => void) {

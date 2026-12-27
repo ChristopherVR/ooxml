@@ -61,15 +61,19 @@ async function setup() {
 	);
 	controller.selectShape({ id: '1', name: 'Shape 1', pageId: '0' });
 	expect(editor.start()).toBe(true);
-	const dialog = root.querySelector<HTMLElement & { open: boolean }>('.text-dialog')!;
+	const dialog = () => root.querySelector<HTMLElement & { open: boolean }>('.text-dialog');
 	return {
 		edits,
 		controller,
 		editor,
 		features,
 		dialog,
+		open: async (feature: 'text-dialog' | 'paragraph-dialog') => {
+			features.run(feature);
+			await vi.waitFor(() => expect(dialog()?.open).toBe(true));
+		},
 		input: (name: string) => root.querySelector<HTMLInputElement>(`[name="text-${name}"]`)!,
-		hint: () => dialog.querySelector(':scope > .text-dialog-note')!.textContent,
+		hint: () => dialog()!.querySelector(':scope > .text-dialog-note')!.textContent,
 		press: (button: string) =>
 			root
 				.querySelector(`[command="text-dialog-${button}"]`)!
@@ -83,13 +87,13 @@ it('formats the selected text with what was typed, in one undo step, and keeps t
 	const view = await setup();
 	view.editor.input.value = 'one\ntwo!\nthree';
 	view.editor.input.setSelectionRange(4, 7);
-	view.features.run('paragraph-dialog');
+	await view.open('paragraph-dialog');
 	expect(view.hint()).toMatch(/selected text/);
 	view.input('lineSpacing').value = '2';
 	view.input('tabStops').value = '72 center';
 	view.input('fontStyle').value = 'bold';
 	view.press('ok');
-	await vi.waitFor(() => expect(view.dialog.open).toBe(false));
+	await vi.waitFor(() => expect(view.dialog()!.open).toBe(false));
 	expect(view.edits).toHaveLength(1);
 	expect(view.text().runs.map((run) => [run.text, run.bold])).toEqual([
 		['one\n', false],
@@ -110,7 +114,7 @@ it('formats the selected text with what was typed, in one undo step, and keeps t
 it('formats the paragraph at the insertion point, and the text typed next', async () => {
 	const view = await setup();
 	view.editor.input.setSelectionRange(5, 5);
-	view.features.run('text-dialog');
+	await view.open('text-dialog');
 	expect(view.hint()).toMatch(/text typed next/);
 	view.input('spaceAfter').value = '6';
 	view.input('fontStyle').value = 'italic';
@@ -139,11 +143,11 @@ it('formats the paragraph at the insertion point, and the text typed next', asyn
 it('formats whole shapes when no text is being edited', async () => {
 	const view = await setup();
 	await view.editor.commit(false);
-	view.features.run('text-dialog');
+	await view.open('text-dialog');
 	expect(view.hint()).toMatch(/whole text of every selected shape/);
 	view.input('spaceAfter').value = '6';
 	view.press('ok');
-	await vi.waitFor(() => expect(view.dialog.open).toBe(false));
+	await vi.waitFor(() => expect(view.dialog()!.open).toBe(false));
 	expect(view.text().paragraphs!.every((item) => item.spaceAfter > 0)).toBe(true);
 	view.dispose();
 });
