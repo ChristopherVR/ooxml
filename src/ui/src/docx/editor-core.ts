@@ -853,7 +853,8 @@ export class EditorCore {
 					previousNotes !== view.state.doc.attrs.noteParts) &&
 				!transaction.getMeta(HEADER_FOOTER_INPUT)
 			)
-				if (remote) this.parts.showChanges(this.shell.canvas, this.shell.paper);
+				if (remote || this.parts.openOnPage)
+					this.parts.showChanges(this.shell.canvas, this.shell.paper);
 				else this.parts.render(this.shell.canvas, this.shell.paper, true);
 		}
 		if (stored) this.notifyStored(stored);

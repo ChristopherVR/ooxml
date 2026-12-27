@@ -2,9 +2,15 @@ import type { DrawingBox } from 'ooxml-core/docx';
 import type { EditorView } from 'prosemirror-view';
 import type { EditorCore } from './editor-core';
 import { boxOf, countsAsFloat, isFloat } from './print-float-locate';
+import { storyFloatGeometry, type FloatGeometry } from './story-float-geometry';
 
-export function drawingGeometry(core: EditorCore, view: EditorView, pos: number) {
-	if (core.pages.viewMode !== 'print' || view !== core.view) return;
+export function drawingGeometry(
+	core: EditorCore,
+	view: EditorView,
+	pos: number,
+): FloatGeometry | undefined {
+	if (core.pages.viewMode !== 'print') return;
+	if (view !== core.view) return storyFloatGeometry(view, pos);
 	const node = view.state.doc.nodeAt(pos);
 	const $pos = view.state.doc.resolve(pos);
 	if (!node || $pos.depth === 0 || !isFloat(node)) return;

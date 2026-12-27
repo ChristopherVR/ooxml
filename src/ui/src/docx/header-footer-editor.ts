@@ -1,4 +1,4 @@
-import { EditorState, type Plugin, type Transaction } from 'prosemirror-state';
+import { EditorState, NodeSelection, type Plugin, type Transaction } from 'prosemirror-state';
 import { EditorView, type EditorProps } from 'prosemirror-view';
 import type { Node as DocumentNode } from 'prosemirror-model';
 import { history } from 'prosemirror-history';
@@ -220,8 +220,14 @@ export function openBlocksEditor(
 	options.activate?.(view);
 	options.registerClose?.(close, (shown) => {
 		model = { ...model, blocks: structuredClone(shown) };
+		const { selection } = view.state;
 		const tr = contentStep(view.state, modelToDoc(model));
-		if (tr) view.dispatch(tr);
+		if (!tr) return;
+		// A selected picture that the change redraws stays selected.
+		const at = tr.mapping.map(selection.from, -1);
+		if (selection instanceof NodeSelection && tr.doc.nodeAt(at)?.type.name === 'image')
+			tr.setSelection(NodeSelection.create(tr.doc, at));
+		view.dispatch(tr);
 	});
 	focusView(view);
 }

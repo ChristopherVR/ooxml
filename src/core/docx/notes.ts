@@ -1,9 +1,30 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 import type { Block, Note, TextRun } from './model';
 import { cellSourceBlocks } from './cell-blocks';
+import { mapBlockParagraphsDeep } from './document-paragraphs';
+import { setDrawingWrap } from './drawing-wrap';
 import { children, getW, parseXml, type XmlElement } from './xml';
 
 const skippedTypes = new Set(['separator', 'continuationSeparator']);
+
+/**
+ * Word lays a floating picture of a note out in line with the note's text, wherever its anchor would
+ * put it, and lets no picture there float (Word 16.0.20625). Its `wp:anchor` stays in the file. A
+ * legacy VML picture keeps its place, which cannot change.
+ */
+function drawingsInLine(blocks: Block[]): Block[] {
+	const floats = ({ image }: TextRun) => image?.anchored && !image.vmlFloat;
+	return mapBlockParagraphsDeep(blocks, (paragraph) =>
+		paragraph.runs.some(floats)
+			? {
+					...paragraph,
+					runs: paragraph.runs.map((run) =>
+						floats(run) ? { ...run, image: setDrawingWrap(run.image!, 'inline') } : run,
+					),
+				}
+			: paragraph,
+	);
+}
 
 /** Parses `word/footnotes.xml` or `word/endnotes.xml`, skipping Word's separator marks. */
 export function parseNotesPart(
@@ -23,7 +44,8 @@ export function parseNotesPart(
 			continue;
 		const id = getW(element, 'id');
 		if (!id) continue;
-		notes.push({ id, blocks: parseBlocks(element, `${idPrefix}${id}-`) });
+		const blocks = parseBlocks(element, `${idPrefix}${id}-`);
+		notes.push({ id, blocks: drawingsInLine(blocks) });
 	}
 	return notes;
 }

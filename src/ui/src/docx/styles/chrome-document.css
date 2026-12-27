@@ -156,6 +156,10 @@
 	outline: 2px solid var(--word);
 	outline-offset: 1px;
 }
+/* Its frame shows that it is selected; the browser would tint the whole picture as well. */
+.dve-picture-selected ::selection {
+	background: transparent;
+}
 .dve-picture-handle {
 	position: absolute;
 	right: -5px;
@@ -243,6 +247,11 @@
 	:is(.dve-picture, .dve-shape).dve-float-line {
 	display: block;
 	width: fit-content;
+}
+/* Over the paragraphs beside it, which are positioned and would take the presses on it. */
+:is(.dve-paper, .dve-header-footer-body, .dve-header-footer-editor)
+	:is(.dve-picture, .dve-shape).dve-float-side {
+	z-index: 1;
 }
 :is(.dve-paper, .dve-header-footer-body, .dve-header-footer-editor)
 	:is(.dve-picture, .dve-shape).dve-float-side-left {

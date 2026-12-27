@@ -61,14 +61,20 @@ export function moveBox(start: FloatBox, dx: number, dy: number): FloatBox {
 
 /**
  * The placement that puts a float at `box`: offsets from the frame origin, with any alignment
- * dropped (the offset now says where it is). Wrapping, anchoring and frames are kept.
+ * or percentage dropped (the offset now says where it is). Wrapping, anchoring and frames are kept.
  */
 export function placementAt(
 	placement: PicturePlacement | undefined,
 	box: FloatBox,
 	origin: { x: number; y: number },
 ): PicturePlacement {
-	const { align: _align, alignV: _alignV, ...rest } = placement ?? { wrap: 'none' as const };
+	const {
+		align: _align,
+		alignV: _alignV,
+		offsetXPercent: _percentX,
+		offsetYPercent: _percentY,
+		...rest
+	}: PicturePlacement = placement ?? { wrap: 'none' };
 	return {
 		...rest,
 		offsetXPx: Math.round(box.x - origin.x),

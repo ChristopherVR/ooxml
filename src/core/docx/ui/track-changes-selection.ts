@@ -1,4 +1,4 @@
-import { TextSelection, type Selection } from 'prosemirror-state';
+import { NodeSelection, TextSelection, type Selection } from 'prosemirror-state';
 import type { Node } from 'prosemirror-model';
 import { Mapping, type Mappable, type MapResult, type ReplaceStep } from 'prosemirror-transform';
 
@@ -50,7 +50,7 @@ export class ReplayMap {
 }
 
 /**
- * The selection an edit left on its new content (Change Case does), in the document that Track
+ * The selection an edit left on its new content (Change Case does, or a moved picture), in the document that Track
  * Changes makes of that edit: on the new content, not on the old one that stays there as deleted.
  * Undefined for a caret, which follows the edit by itself.
  */
@@ -59,6 +59,12 @@ export function replayedSelection(
 	doc: Node,
 	places: ReplayMap,
 ): Selection | undefined {
+	if (selection instanceof NodeSelection) {
+		const pos = places.map(selection.from);
+		return doc.nodeAt(pos)?.type === selection.node.type
+			? NodeSelection.create(doc, pos)
+			: undefined;
+	}
 	const single = selection instanceof TextSelection;
 	if (selection.empty || (!single && selection.ranges.length < 2)) return undefined;
 	const map = (pos: number, assoc?: number) => places.map(pos, assoc);

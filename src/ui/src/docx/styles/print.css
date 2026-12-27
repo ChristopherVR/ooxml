@@ -86,6 +86,14 @@
 	left: -5px;
 	top: calc(50% - 5px);
 }
+/* A floating drawing of an open header or footer has this frame in place of its own outline. */
+.dve-print-page:has(> .dve-print-float-frame) :is(.dve-picture-selected, .dve-shape-selected) {
+	outline: none;
+}
+.dve-print-page:has(> .dve-print-float-frame)
+	:is(.dve-picture-selected > .dve-picture-handle, .dve-shape-selected .dve-shape-handle) {
+	display: none;
+}
 /* Floating pictures sit in front of text unless anchored behind it (wp:anchor/@behindDoc). */
 .dve-print-float {
 	z-index: 2;

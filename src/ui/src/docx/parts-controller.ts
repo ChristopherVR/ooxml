@@ -7,7 +7,7 @@ import type {
 	StyleCatalogs,
 } from 'ooxml-core/docx';
 import type { FindStory } from 'ooxml-core/docx/ui';
-import { TextSelection, type Plugin, type Transaction } from 'prosemirror-state';
+import { NodeSelection, TextSelection, type Plugin, type Transaction } from 'prosemirror-state';
 import { closeHistory } from 'prosemirror-history';
 import { editorRedo, editorUndo } from './editor-commands';
 import { runStylesPlugin } from './run-styles';
@@ -38,6 +38,7 @@ import {
 	rangeAllows,
 	setSections,
 	type EditingUser,
+	wordYjsPluginKey,
 } from 'ooxml-core/docx/ui';
 import { trackChangesPlugin } from './track-changes-mode';
 import { effectiveHeaderFooter, withHeaderFooterLink } from './header-footer-link';
@@ -371,6 +372,11 @@ export class PartsController {
 			this.render(canvas, paper);
 	}
 
+	/** Whether a story is open on its Print Layout page, where a new preview would close it. */
+	get openOnPage(): boolean {
+		return Boolean(this.active?.dom.closest('.dve-print-page'));
+	}
+
 	/** The content of the open story as the document now has it, undefined when it has none. */
 	private activeBlocks(): Block[] | undefined {
 		const model = this.host.model();
@@ -392,8 +398,8 @@ export class PartsController {
 	}
 
 	/**
-	 * Shows headers, footers and notes that a co-author changed. An open one stays open, with their
-	 * change in it; the previews that came or went are built once it closes.
+	 * Shows headers, footers and notes that a co-author, or Undo while one is open on its page,
+	 * changed. An open one stays open, with the change in it; the previews that came or went are built once it closes.
 	 */
 	showChanges(canvas: HTMLElement | undefined, paper: HTMLElement | undefined): void {
 		const blocks = this.active && this.activeBlocks();
@@ -488,7 +494,10 @@ export class PartsController {
 				const size = this.active.state.doc.content.size;
 				this.active.dispatch(
 					this.active.state.tr.setSelection(
-						TextSelection.near(this.active.state.doc.resolve(Math.min(selection.from, size))),
+						selection instanceof NodeSelection &&
+							this.active.state.doc.nodeAt(selection.from)?.type === selection.node.type
+							? NodeSelection.create(this.active.state.doc, selection.from)
+							: TextSelection.near(this.active.state.doc.resolve(Math.min(selection.from, size))),
 					),
 				);
 			} else this.host.view()?.focus();
@@ -557,7 +566,13 @@ export class PartsController {
 		if (!view || !this.canEditStory(blocks)) return;
 		const model = this.host.model();
 		const tr = headerFooterTransaction(view.state, model, kind, slot, this.shownSection, blocks);
+		// Each change of a selected drawing is undone by itself, as in the body; typing is grouped.
+		const alone = this.active?.state.selection instanceof NodeSelection;
+		const room = alone ? wordYjsPluginKey.getState(view.state) : undefined;
+		room?.stopCapturing();
+		if (alone) closeHistory(tr);
 		view.dispatch(this.withPastedStyles(tr).setMeta(HEADER_FOOTER_INPUT, true));
+		room?.stopCapturing();
 	}
 
 	/** The footnote or endnote whose text editor is open, or undefined. */

@@ -126,6 +126,43 @@ test('a header picture is cropped with the handles and wrapped on its page', asy
 	await expect(drawn).toBeVisible();
 });
 
+test('a floating header picture is dragged, sized and nudged on its page', async ({ page }) => {
+	const editor = await open(page);
+	await openHeader(page, editor);
+	const picture = storyEditor(editor).locator('.dve-picture');
+	await picture.click({ button: 'right' });
+	await editor
+		.locator('office-ui-context-menu')
+		.getByRole('menuitemcheckbox', { name: 'Square', exact: true })
+		.click();
+	const handles = editor.locator('.dve-print-page > .dve-print-float-frame [data-float-handle]');
+	await expect(handles).toHaveCount(8);
+	const box = async (target: Locator) => (await target.boundingBox())!;
+	const drag = async (from: { x: number; y: number }, dx: number, dy: number) => {
+		await page.mouse.move(from.x, from.y);
+		await page.mouse.down();
+		await page.mouse.move(from.x + dx, from.y + dy, { steps: 4 });
+		await page.mouse.up();
+	};
+	const start = await box(picture);
+	await drag({ x: start.x + 80, y: start.y + 40 }, 60, 10);
+	await expect.poll(async () => Math.round((await box(picture)).x - start.x)).toBe(60);
+	await page.keyboard.press('ArrowRight');
+	await expect.poll(async () => Math.round((await box(picture)).x - start.x)).toBe(66);
+	const east = await box(editor.locator('[data-float-handle="e"]'));
+	await drag({ x: east.x + east.width / 2, y: east.y + east.height / 2 }, 40, 0);
+	await expect.poll(async () => Math.round((await box(picture)).width)).toBe(240);
+	// Undo takes back the last of them and leaves the header open on its page.
+	await page.keyboard.press('Control+z');
+	await expect.poll(async () => Math.round((await box(picture)).width)).toBe(200);
+	await expect(storyEditor(editor)).toBeVisible();
+	await expect(handles).toHaveCount(8);
+	await page.keyboard.press('Escape');
+	expect(await savedPart(editor, 'word/header1.xml')).toMatch(
+		/<wp:positionH[^>]*><wp:posOffset>(?!0<)\d+<\/wp:posOffset>/,
+	);
+});
+
 test('a footnote picture is cropped and stays in line with the text', async ({ page }) => {
 	const editor = await open(page);
 	const note = editor.locator('.dve-print-footnote .dve-print-line span', { hasText: 'Note' });

@@ -2,7 +2,6 @@ import { drawingField } from 'ooxml-core/docx/ui';
 import { NodeSelection, Selection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import {
-	CURSORS,
 	boxOf,
 	floatElements,
 	isFloat,
@@ -21,17 +20,10 @@ import {
 	isArrangeDrawing,
 	selectDrawing,
 } from './arrange-selection';
+import { floatFrame, nudgeOf, trackFloatDrag } from './float-frame';
 import { editShapeText } from './print-float-text';
 import { mountWordArtHandles } from './word-art-handles';
-import {
-	FLOAT_HANDLES,
-	NUDGE_PX,
-	moveBox,
-	placementAt,
-	resizeBox,
-	type FloatBox,
-	type FloatHandle,
-} from './print-float-geometry';
+import { moveBox, placementAt, type FloatBox, type FloatHandle } from './print-float-geometry';
 
 export { locateFloat, selectedFloat } from './print-float-locate';
 
@@ -50,7 +42,7 @@ export interface PrintFloats {
 	destroy(): void;
 }
 
-function drawingRotation(node: Located['node']): number {
+export function drawingRotation(node: Located['node']): number {
 	return (shapeSpecOf(node) ?? drawingField(node.attrs, 'transform'))?.rotation ?? 0;
 }
 
@@ -108,20 +100,8 @@ export function attachPrintFloatSelection(host: PrintFloatHost): PrintFloats {
 		const element = selected && floatElement(selected.blockId, selected.index);
 		const sheet = element?.closest<HTMLElement>('.dve-print-page');
 		if (!selected || !element || !sheet) return;
-		frame = document.createElement('div');
-		frame.className = 'dve-print-float-frame';
-		frame.setAttribute('aria-hidden', 'true');
 		const rotation = drawingRotation(selected.node);
-		const cursorOffset = Math.round(rotation / 45);
-		for (const [index, handle] of FLOAT_HANDLES.entries()) {
-			const grip = document.createElement('span');
-			grip.className = 'dve-print-float-handle';
-			grip.dataset.floatHandle = handle;
-			grip.style.cursor = CURSORS[FLOAT_HANDLES[(index + cursorOffset + 8) % 8] ?? handle];
-			frame.append(grip);
-		}
-		place(frame, boxOf(element));
-		if (rotation) frame.style.rotate = `${rotation}deg`;
+		frame = floatFrame(boxOf(element), rotation);
 		frameFor = element;
 		sheet.append(frame);
 		if (!rotation) {
@@ -241,34 +221,22 @@ export function attachPrintFloatSelection(host: PrintFloatHost): PrintFloats {
 		if (!view?.editable || !sheet) return;
 		const reopen =
 			!handle && wasSelected && Boolean(shapeSpecOf(located.node)?.text?.some(Boolean));
-		const scale = scaleOf(sheet);
-		const start = boxOf(element);
-		const rotation = drawingRotation(located.node);
 		const origin = originOf(element);
-		const lockAspect = !isShapeFloat(located.node) && !located.node.attrs.unsupported;
-		let box = start;
-		let moved = false;
-		const move = (moveEvent: PointerEvent) => {
-			const dx = (moveEvent.clientX - event.clientX) / scale;
-			const dy = (moveEvent.clientY - event.clientY) / scale;
-			if (!moved && Math.hypot(dx, dy) < 3) return;
-			moved = true;
-			box = handle
-				? resizeBox(start, handle, dx, dy, lockAspect, rotation)
-				: moveBox(start, dx, dy);
-			place(element, box);
-			if (frame) place(frame, box);
-		};
-		const finish = () => {
-			window.removeEventListener('pointermove', move);
-			window.removeEventListener('pointerup', finish);
-			window.removeEventListener('pointercancel', finish);
-			if (moved) commit(located, box, origin);
-			else if (reopen) editText(located, element);
-		};
-		window.addEventListener('pointermove', move);
-		window.addEventListener('pointerup', finish);
-		window.addEventListener('pointercancel', finish);
+		trackFloatDrag(event, {
+			scale: scaleOf(sheet),
+			start: boxOf(element),
+			handle,
+			rotation: drawingRotation(located.node),
+			lockAspect: !isShapeFloat(located.node) && !located.node.attrs.unsupported,
+			show(box) {
+				place(element, box);
+				if (frame) place(frame, box);
+			},
+			done(box) {
+				if (box) commit(located, box, origin);
+				else if (reopen) editText(located, element);
+			},
+		});
 	}
 
 	host.pages.addEventListener(
@@ -334,15 +302,8 @@ export function attachPrintFloatSelection(host: PrintFloatHost): PrintFloats {
 				event.stopImmediatePropagation();
 				return;
 			}
-			const step = event.ctrlKey ? 1 : NUDGE_PX;
-			const delta: Record<string, [number, number]> = {
-				ArrowLeft: [-step, 0],
-				ArrowRight: [step, 0],
-				ArrowUp: [0, -step],
-				ArrowDown: [0, step],
-			};
-			const move = delta[event.key];
-			if (!move || event.altKey || event.metaKey || event.shiftKey) return;
+			const move = nudgeOf(event);
+			if (!move) return;
 			event.preventDefault();
 			event.stopImmediatePropagation();
 			const element = floatElement(located.blockId, located.index);

@@ -4,13 +4,15 @@ import type { HeaderFooterSlotName } from './header-footer-editor';
 import { effectiveHeaderFooter } from './header-footer-link';
 import { newHeaderFooterId } from './header-footer-commands';
 import { headerFooterElement } from './print-header-footer';
+import { lazyModule } from '../lazy-module';
 import { HEADER_FOOTER_CUES, addStoryCues, removeStoryCues } from './print-story-cues';
 import type { EditorLocale } from './localization';
 
 export interface PrintStoryHost {
 	/** The `.dve-print-pages` element. */
 	pages: HTMLElement;
-	parts: Pick<PartsController, 'editOnPage' | 'closeOpenStory'>;
+	parts: Pick<PartsController, 'editOnPage' | 'closeOpenStory'> &
+		Partial<Pick<PartsController, 'activeView'>>;
 	model(): DocumentModel;
 	printActive(): boolean;
 	/** `page` is the zero-based index of the page the open editor lives on. */
@@ -20,6 +22,7 @@ export interface PrintStoryHost {
 }
 
 const EDITING = 'dve-print-story-editing';
+const withStoryFloats = lazyModule(() => import('./print-story-floats'));
 const isPages = (node: Node) =>
 	node instanceof HTMLElement &&
 	(node.classList.contains('dve-print-pages') || node.classList.contains('dve-print-page'));
@@ -54,8 +57,11 @@ export function attachPrintStoryEditing(host: PrintStoryHost): () => void {
 	let cues: MutationObserver | undefined;
 	/** The story's floating drawings on the page, which the open editor draws itself. */
 	let hidden: HTMLElement[] = [];
+	let detachFloats: (() => void) | undefined;
 	const finish = () => {
 		editing = undefined;
+		detachFloats?.();
+		detachFloats = undefined;
 		for (const element of hidden.splice(0)) element.style.visibility = '';
 		cues?.disconnect();
 		cues = undefined;
@@ -153,6 +159,16 @@ export function attachPrintStoryEditing(host: PrintStoryHost): () => void {
 			];
 			for (const element of hidden) element.style.visibility = 'hidden';
 			host.pages.classList.add(EDITING);
+			const view = host.parts.activeView?.();
+			if (view)
+				// Without it the drawings are still selected and changed from the ribbon.
+				void withStoryFloats(
+					({ attachPrintStoryFloats }) => {
+						if (editing === target && !view.isDestroyed)
+							detachFloats = attachPrintStoryFloats(target, view);
+					},
+					() => undefined,
+				);
 			showCues({ sheet, kind: area.kind });
 			event.preventDefault();
 			event.stopPropagation();
@@ -164,7 +180,13 @@ export function attachPrintStoryEditing(host: PrintStoryHost): () => void {
 		'pointerdown',
 		(event) => {
 			if (!editing || !(event.target instanceof Element)) return;
-			if (event.target.closest('.dve-header-footer-editing')) return;
+			// The handles of a drawing of the story are drawn on the page, beside it.
+			if (
+				event.target.closest(
+					'.dve-header-footer-editing, .dve-print-float-handle, .office-warp-handle',
+				)
+			)
+				return;
 			event.preventDefault();
 			event.stopImmediatePropagation();
 		},

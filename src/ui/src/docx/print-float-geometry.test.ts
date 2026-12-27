@@ -63,4 +63,13 @@ describe('float resize and move geometry', () => {
 			offsetYPx: 200,
 		});
 	});
+
+	it('drops a position given as a part of the page', () => {
+		const placement = { wrap: 'square', offsetXPercent: 0.1, offsetYPercent: 0.2 } as const;
+		expect(placementAt(placement, start, { x: 0, y: 50 })).toEqual({
+			wrap: 'square',
+			offsetXPx: 100,
+			offsetYPx: 150,
+		});
+	});
 });
