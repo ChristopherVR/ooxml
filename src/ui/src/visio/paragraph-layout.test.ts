@@ -26,7 +26,31 @@ describe('paragraph layout', () => {
 		expect(result.lines[0]!.x).toBe(2.06);
 		expect(result.lines[1]!.x).toBe(1.06);
 		expect(result.lines[0]!.height).toBe(0.4);
-		expect(result.height).toBeCloseTo(1.6);
+		expect(result.lines.map((line) => line.y)).toEqual([expect.closeTo(0.3), expect.closeTo(0.7)]);
+		// The space before the first paragraph and after the last one is not used.
+		expect(result.height).toBeCloseTo(0.8);
+	});
+	it('anchors lines without their hanging spaces, and starts a too wide one at its left edge', () => {
+		const text = structuredClone(demoDocument.pages[0]!.shapes[0]!.text);
+		text.plainText = 'ab  cd';
+		text.runs = [];
+		text.width = 3.5;
+		text.margins = { left: 0, right: 0.5, top: 0, bottom: 0 };
+		text.paragraphs = [
+			{ ...paragraph, end: 6, indentLeft: 0, indentFirst: 0, horizontalAlign: 'center' },
+		];
+		const lines = () =>
+			layoutParagraphs(text, (s) => s.length).lines.map((line) => [
+				line.runs.map((run) => run.text).join(''),
+				line.x,
+				line.width,
+			]);
+		expect(lines()).toEqual([
+			['ab', 1.5, 2],
+			['cd', 1.5, 2],
+		]);
+		text.width = 1;
+		expect(lines()[0]).toEqual(['a', 0.5, 1]);
 	});
 	it('preserves mixed run styles, direction and bullets in layout', () => {
 		const text = structuredClone(demoDocument.pages[0]!.shapes[0]!.text);

@@ -133,6 +133,8 @@ office-ui-status-bar.status .zoom-controls {
 	outline-offset: 2px;
 	background: transparent;
 	line-height: 1.2;
+	font-kerning: none;
+	font-variant-ligatures: none;
 	min-height: 0;
 }
 .paper [data-editing-text] text {

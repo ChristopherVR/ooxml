@@ -2,7 +2,7 @@ import { afterEach, expect, it } from 'vitest';
 import { parseVsdx } from 'ooxml-core/visio';
 import JSZip from 'jszip';
 import { renderText } from './render-text';
-import { wrapText } from './text-layout';
+import { layoutParagraphs } from './paragraph-layout';
 import { setupFormattingViewer as setup } from './__fixtures__/formatting-viewer';
 
 afterEach(() => document.body.replaceChildren());
@@ -240,9 +240,18 @@ it('retains neighboring strike styles when wrapping and merging text runs', () =
 		italic: false,
 		underline: false,
 	};
-	const lines = wrapText(
-		[run, { ...run, text: 'b', strikethrough: true }],
-		5,
+	const { lines } = layoutParagraphs(
+		{
+			...run,
+			plainText: 'ab',
+			runs: [run, { ...run, text: 'b', strikethrough: true }],
+			horizontalAlign: 'left',
+			verticalAlign: 'top',
+			transform: [1, 0, 0, 1, 0, 0],
+			width: 5,
+			height: 1,
+			margins: { left: 0, right: 0, top: 0, bottom: 0 },
+		},
 		(text) => text.length * 0.1,
 	);
 	expect(lines[0]!.runs).toHaveLength(2);

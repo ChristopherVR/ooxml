@@ -4,12 +4,7 @@ import {
 	createReferenceTextMeasurer,
 	type ReferenceTextMeasurer,
 } from '../fonts/reference-measure';
-import { runDisplaySize, runDisplayText, runSmallCaps, sameRunExtras } from './text-run-style';
-export interface TextLine {
-	runs: VisioTextRun[];
-	width: number;
-	height: number;
-}
+import { runDisplaySize, runDisplayText, runSmallCaps } from './text-run-style';
 export type MeasureText = (text: string, run: VisioTextRun) => number;
 export interface TextLayoutLimits {
 	maxCharacters: number;
@@ -155,6 +150,8 @@ export class TextLayoutBudget {
 export const createTextLayoutBudget = (options: Partial<TextLayoutLimits> = {}): TextLayoutBudget =>
 	TextLayoutBudget.create(options);
 
+/** Visio adds up the advances of the characters: it neither kerns nor joins them to ligatures. */
+const PLAIN_ADVANCES = { kerning: 'none', ligatures: 'none' } as const;
 let canvas: ReferenceTextMeasurer | null | undefined;
 export const measureBrowserText: MeasureText = (text, run) => {
 	if (canvas === undefined) {
@@ -172,96 +169,11 @@ export const measureBrowserText: MeasureText = (text, run) => {
 	// Measured at a reference size: the browser rounds 8 pt (10.6667 px) down to 10.66 px.
 	const font = (px: number) =>
 		`${run.italic ? 'italic ' : ''}${run.bold ? 'bold ' : ''}${px}px ${visioFontStack(run.fontFamily)}`;
-	const width = (value: string, scale: number) => reference.widthPerPx(value, font) * size * scale;
+	const width = (value: string, scale: number) =>
+		reference.widthPerPx(value, font, PLAIN_ADVANCES) * size * scale;
 	const pieces = runSmallCaps(text, run) ?? [{ text: runDisplayText(text, run), sizePx: 1 }];
 	return Math.max(
 		0,
 		pieces.reduce((sum, piece) => sum + width(piece.text, piece.sizePx), 0) + spacing,
 	);
 };
-
-/** Rendering-only greedy wrapping. Inject one budget across shapes to bound total UI-thread work. */
-export function wrapText(
-	runs: VisioTextRun[],
-	width: number,
-	measure: MeasureText = measureBrowserText,
-	firstLineIndent = 0,
-	budget: TextLayoutBudget = createTextLayoutBudget(),
-): TextLine[] {
-	if (!Number.isFinite(width) || !Number.isFinite(firstLineIndent) || runs.length > 10_000)
-		throw new TextLayoutBudgetError('Text layout has invalid dimensions or too many runs.');
-	const scope = budget.forShape();
-	// Reserve before tokenization or expensive browser shaping, not after work is already done.
-	scope.reserveCharacters(runs.reduce((count, run) => count + run.text.length, 0));
-	const boundedMeasure = (value: string, run: VisioTextRun) => scope.measure(value, run, measure);
-	const lines: TextLine[] = [];
-	const available = () => Math.max(0.001, width - (lines.length === 0 ? firstLineIndent : 0));
-	let line: TextLine = { runs: [], width: 0, height: 0 };
-	const finish = () => {
-		if (lines.length >= 5000)
-			throw new TextLayoutBudgetError('Text layout exceeds the safe line limit.');
-		scope.reserveLine();
-		lines.push(line);
-		line = { runs: [], width: 0, height: 0 };
-	};
-	const append = (text: string, run: VisioTextRun) => {
-		if (!text) return;
-		const size = boundedMeasure(text, run);
-		const last = line.runs.at(-1);
-		if (
-			last &&
-			last.fontFamily === run.fontFamily &&
-			last.fontSize === run.fontSize &&
-			last.color === run.color &&
-			last.bold === run.bold &&
-			last.italic === run.italic &&
-			last.underline === run.underline &&
-			!!last.strikethrough === !!run.strikethrough &&
-			sameRunExtras(last, run)
-		)
-			last.text += text;
-		else {
-			scope.reserveFragment();
-			line.runs.push({ ...run, text });
-		}
-		line.width += size;
-		line.height = Math.max(line.height, run.fontSize * 1.2);
-	};
-	for (const run of runs) {
-		const tokens = run.text.replace(/\r\n?/g, '\n').match(/\n|[^\S\n]+|[^\s]+/gu) ?? [];
-		for (const token of tokens) {
-			if (token === '\n') {
-				line.height = Math.max(line.height, run.fontSize * 1.2);
-				finish();
-				continue;
-			}
-			const whitespace = /^\s+$/u.test(token);
-			const size = boundedMeasure(token, run);
-			if (line.runs.length && line.width + size > available()) {
-				finish();
-				if (whitespace) continue;
-			}
-			if (size <= available() || width <= 0) {
-				append(token, run);
-				continue;
-			}
-			// Bound characters before this loop, and reuse glyph widths without splitting surrogate pairs.
-			let fragment = '',
-				fragmentWidth = 0;
-			for (const point of token) {
-				const pointWidth = boundedMeasure(point, run);
-				if (fragment && fragmentWidth + pointWidth > available()) {
-					append(fragment, run);
-					finish();
-					fragment = '';
-					fragmentWidth = 0;
-				}
-				fragment += point;
-				fragmentWidth += pointWidth;
-			}
-			append(fragment, run);
-		}
-	}
-	if (line.runs.length || !lines.length) finish();
-	return lines;
-}

@@ -2322,15 +2322,19 @@ installed Visio 16 build is used to check that saved files open without repair.
       closes the back of a turned shape without depth in plain dark; hides the side of a solid
       behind a flat card it stands on; and turned one group with a hidden member about the centre of
       the visible ones. A turned group of more than 400 members keeps its drawing order. The oblique
-      gallery
-      presets have no rotation cells and Visio's own gallery values were not read, a bottom bevel
+      gallery presets have no rotation cells and Visio's own gallery values were not read, a bottom bevel
       is read and reported (Visio 16 shows no change on the front), and the shipped Visio themes
       carry no `a:bevelT`, so the themed bevel path has no real-file evidence. PDF export leaves
       the bevel's light out and reports it. Firefox and Safari were not compared.
 
-- [ ] **P2** Shape text is measured and wrapped with browser fonts, so a block can run past its
-      saved text-box height where Visio fits it; the viewer reports it
-      (`src/ui/src/visio/render-text.ts`).
+- [ ] **P2** Shape text takes the lines, heights and breaks of Visio 16 (`text-lines-native.test.ts`),
+      measured with browser fonts, so a missing font still breaks lines elsewhere. Open: a line that
+      mixes typefaces is up to 3% higher in Visio, and 8 to 13% with a Chinese, Japanese or Korean
+      font on it (Visio adds the largest typographic ascent and descent, which a browser does not
+      tell); superscript and subscript use the offsets of Arial and Segoe UI for every font, where
+      Calibri and Times New Roman have their own; character scale (`Char.FontScale`) is not read; and the text
+      of a group is drawn behind its members, so a member with a fill hides it, where Visio draws
+      it in front (seen in organization chart, BPMN and UML class shapes).
 
 - [ ] **P2** A drawing's own rule sets run in the core (`checkVisioValidationRules`): RuleFilter and
       RuleTest with Microsoft's validation functions, agreeing with Visio 16 on every rule and

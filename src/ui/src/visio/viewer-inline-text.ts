@@ -529,6 +529,13 @@ export class ViewerInlineText {
 		const style = this.input.style;
 		style.fontFamily = text?.fontFamily ? visioFontStack(text.fontFamily) : '';
 		style.fontSize = `${Math.max(8, (text?.fontSize ?? 12 / 72) * 96 * zoom)}px`;
+		// The height of the drawing's own lines, unless they lie on top of each other.
+		const spacing = text?.paragraphs?.[0]?.lineSpacing;
+		style.lineHeight = !spacing?.value
+			? ''
+			: spacing.kind === 'exact'
+				? `${spacing.value * 96 * zoom}px`
+				: String(spacing.value);
 		style.color = text?.color ?? '';
 		style.textAlign =
 			text?.horizontalAlign === 'justify' ? 'justify' : (text?.horizontalAlign ?? 'center');

@@ -494,6 +494,12 @@ export {
 	type VisioTextMeasureStyle,
 	type VisioTextMeasurer,
 } from './text-extent';
+export {
+	layoutVisioText,
+	type VisioPlacedLine,
+	type VisioTextBlock,
+	type VisioTextBlockHooks,
+} from './text-block';
 export { visioFontAssumed } from './style';
 export { collectVisioWebfontRuns, type VisioWebfontRunOptions } from './webfont-runs';
 export { checkVisioAlternativeText, type VisioAccessibilityIssue } from './accessibility';

@@ -48,3 +48,14 @@ it('draws case, letter spacing and super/subscript runs and restores the baselin
 	expect(spans[3]!.hasAttribute('font-variant')).toBe(false);
 	expect(runDisplayText("it's a test", { textCase: 'initial-caps' })).toBe("It's A Test");
 });
+
+it('fills the text background with one rectangle behind all lines', () => {
+	const value = { ...text([run('one\nlonger line')]), backgroundColor: '#ff0000' };
+	const group = renderText({ ...value, verticalAlign: 'middle' }, new Set());
+	const [rectangle, ...others] = group.querySelectorAll('rect');
+	expect(others).toEqual([]);
+	// Two lines of 1.2 times 0.15, centred in the box, as wide as the longer one.
+	expect(Number(rectangle!.getAttribute('height'))).toBeCloseTo(0.36);
+	expect(Number(rectangle!.getAttribute('y'))).toBeCloseTo(0.32);
+	expect(Number(rectangle!.getAttribute('width'))).toBeCloseTo(11 * 0.15 * 0.55);
+});

@@ -77,7 +77,6 @@ describe('TEXTWIDTH and TEXTHEIGHT', () => {
 		expect(visioTextExtents(text('Process', { font: 'Wingdings' })).width()).toBeUndefined();
 		expect(visioTextExtents(text('Zażółć')).height(1)).toBeUndefined();
 		expect(visioTextExtents(text('Process', { italic: true })).width()).toBeUndefined();
-		expect(visioTextExtents(text('a\tb')).height(1)).toBeUndefined();
 		const bullet: VisioParagraph = {
 			start: 0,
 			end: 7,

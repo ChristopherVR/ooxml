@@ -4,7 +4,7 @@ import { visioSmallCapsRuns, type VisioTextRun } from 'ooxml-core/visio';
 const POSITION_SIZE = 2 / 3;
 const POSITION_OFFSET = 1 / 3;
 
-/** Displayed font size: super- and subscript runs shrink like Visio's defaults. */
+/** Displayed font size: super- and subscript runs shrink. */
 export const runDisplaySize = (run: VisioTextRun): number =>
 	run.position ? run.fontSize * POSITION_SIZE : run.fontSize;
 
@@ -32,9 +32,3 @@ export function runDisplayText(text: string, run: Pick<VisioTextRun, 'textCase'>
  */
 export const runSmallCaps = (text: string, run: Pick<VisioTextRun, 'textCase'>) =>
 	run.textCase === 'small-caps' ? visioSmallCapsRuns(text, 1) : undefined;
-
-/** Whether two runs draw identically, so wrapping may merge them. */
-export const sameRunExtras = (a: VisioTextRun, b: VisioTextRun): boolean =>
-	(a.letterSpacing ?? 0) === (b.letterSpacing ?? 0) &&
-	a.position === b.position &&
-	a.textCase === b.textCase;

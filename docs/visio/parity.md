@@ -1446,14 +1446,15 @@ writing a doubtful size:
   to the No Style root font, as in Visio.
 - A line that fits or overflows by less than the tolerance (0.05% with the
   built-in tables).
-- Bulleted paragraphs, tab characters, right-to-left paragraphs, superscript,
-  subscript and small caps.
+- Bulleted paragraphs. Without a browser also superscript, subscript, small caps
+  and all caps.
 - A size formula that needs more than arithmetic around the two text
   functions, another shape whose formulas read the resized shape, and a glued
   connector that cannot be laid out again.
 
-Not done: paragraph spacing and indents are applied as modelled but were not
-recorded from Visio. While typing, only the editing frame grows (around the
+The lines are those the drawing is painted with (`layoutVisioText`), so paragraph
+spacing, indents, tabs and line breaks follow the Visio 16 recordings of
+`scripts/office/visio/record-visio-text-lines.ps1` (`text-lines-native.test.ts`). While typing, only the editing frame grows (around the
 shape's middle, or away from the edge the text is aligned to); the shape takes
 its new size when the text is saved.
 
@@ -2463,8 +2464,9 @@ point, moving it drops them, and they are saved with the text as one undo step
 (`viewer-inline-text.test.ts`). The Tabs tab writes the stops (see the
 tab stops section above). Character scale and position offsets, double
 underline/strikethrough and the bullet font are not offered. The renderer now draws letter
-spacing, all/initial/small caps and super/subscript (Visio's default 2/3 size
-and 1/3 offset); text backgrounds were already drawn.
+spacing, all/initial/small caps and super/subscript (0.65 of the size, raised by
+0.477 or lowered by 0.14 of it, as Visio 16 draws Arial and Segoe UI). A text background
+is one rectangle behind all lines.
 
 Home > Tools > Text Block (Ctrl+Shift+4) frames the selected shape's text block
 with a movable body, eight resize handles and a rotation handle (whole degrees).

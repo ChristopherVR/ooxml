@@ -11,6 +11,34 @@ export interface VisioTabSegment {
 	decimal: number;
 }
 
+/** The stop a tab whose text so far ends at `at` goes to, both from the origin of the stops. */
+export function visioTabStop(
+	tabs: readonly VisioTabStop[],
+	at: number,
+	spacing = VISIO_DEFAULT_TAB_SPACING,
+): VisioTabStop {
+	return (
+		tabs.find((stop) => stop.position > at + 1e-9) ?? {
+			position: (Math.floor(at / spacing + 1e-9) + 1) * spacing,
+			align: 'left',
+		}
+	);
+}
+
+/**
+ * Where the text after a tab starts: at a left stop, around a centre stop, ending at a right stop
+ * or with its decimal point at a decimal one, but never before `edge`, the end of the text so far.
+ */
+export function visioTabPlace(stop: VisioTabStop, segment: VisioTabSegment, edge: number): number {
+	const before = {
+		left: 0,
+		center: segment.width / 2,
+		right: segment.width,
+		decimal: segment.decimal,
+	};
+	return Math.max(stop.position - before[stop.align], edge);
+}
+
 /**
  * Where each segment of a tabbed line starts. `origin` is the left edge tab positions are measured
  * from and `start` where the line's first segment begins (both on the same axis). A tab advances
@@ -27,28 +55,13 @@ export function visioTabStarts(
 	spacing = VISIO_DEFAULT_TAB_SPACING,
 ): number[] {
 	const starts: number[] = [];
-	let cursor = start;
+	let cursor = start - origin;
 	segments.forEach((segment, index) => {
-		let x = start;
-		if (index > 0) {
-			const edge = cursor + 1e-9;
-			const explicit = tabs.find((stop) => origin + stop.position > edge);
-			const stop = explicit ?? {
-				position: (Math.floor((cursor - origin) / spacing + 1e-9) + 1) * spacing,
-				align: 'left' as const,
-			};
-			const at = origin + stop.position;
-			x =
-				stop.align === 'center'
-					? at - segment.width / 2
-					: stop.align === 'right'
-						? at - segment.width
-						: stop.align === 'decimal'
-							? at - segment.decimal
-							: at;
-			x = Math.max(x, cursor);
-		}
-		starts.push(x);
+		const x =
+			index > 0
+				? visioTabPlace(visioTabStop(tabs, cursor, spacing), segment, cursor)
+				: start - origin;
+		starts.push(origin + x);
 		cursor = x + segment.width;
 	});
 	return starts;
