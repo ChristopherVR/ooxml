@@ -924,7 +924,8 @@ test saves and reopens the settings.
   a picture), and soft edges are a blurred mask over the vector shape. The glow of a group is an
   image too (`pdf-copies.ts`). What the writer has no outlines of (a glow around a picture, or around text in a
   standard font, and a blurred reflection of those) the browser paints into an image of the same
-  detail, for up to 200 effects a page (`pdf-effect-pictures.ts`); past that it is simplified and reported.
+  detail, for up to 200 effects a page (`pdf-effect-pictures.ts`). Past that, for a picture next to text in
+  a supplied font, and when the browser paints nothing, it is simplified and the report says so.
 - **Hatch fills.** The PDF repeats Visio's 8 × 8 PNG tile at six points per repeat, including
   its transparency and page-aligned axes. Surrounding paths stay vector and text stays
   selectable (`render-fill-pattern.test.ts`). Region gradients made of several triangles are
@@ -2313,10 +2314,15 @@ whose time does not grow with the size of the glow, and one blur. Text and
 pictures in it, and all of a reflection, repeat the drawing by reference. What the
 glows, reflections and soft shadows of a page may cost is limited by the area they
 paint, weighted by their blur: 20,000 square inches, and 20,000 repeated nodes
-(`effect-budget.ts`). A page that uses all of it is painted in under a second in
-Chromium without a graphics card, and in about two at 400%. What does not fit is
-left out, with a notice, and soft shadows take at most half of it: twenty glows of 180 pt around groups of nine inches do not,
-three hundred small groups with a glow, a shadow and a reflection do.
+(`effect-budget.ts`). Glows and reflections that use all of it are painted in about a
+second in Chromium without a graphics card, and in about two at 400%. Shadows of soft
+edges are slower: a page full of large ones takes two to three seconds. The soft edges of
+the shapes themselves are not limited, so eighty of them of eight inches a side take some twelve
+seconds. What does not fit is left out, or drawn sharp for the shadow of soft edges, with a
+notice, and soft shadows take at most half of it: twenty glows of 180 pt around groups of nine
+inches do not fit, three hundred small groups with a glow, a shadow and a reflection do.
+The filter of a group counts in parts of an inch (`applyFilter` in `render-effects.ts`),
+because WebKit rounds what such a filter takes in down to whole units.
 
 Since 2026-12-27 glow and soft edges are fitted to Visio 16 PNG exports at 300
 and 600 pixels per inch (`record-visio-glow.ps1`). Glow is the outline of the

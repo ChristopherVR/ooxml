@@ -2354,12 +2354,16 @@ installed Visio 16 build is used to check that saved files open without repair.
       purpose. The glow of a single shape turned in 3-D is slightly wider than Visio's. Two glows
       inside each other can lie a pixel off, since Visio rounds to whole pixels. The effects of a page may paint 20,000
       weighted square inches and repeat 20,000 nodes (`src/core/visio/ui/effect-budget.ts`); past that a
-      glow or reflection is left out and the shadow of soft edges is hard, with a notice. Soft shadows take their share of
+      glow or reflection is left out and the shadow of soft edges is hard, with a notice; the soft edges of the shapes themselves are not limited. Soft shadows take their share of
       that first, at most half. Within a glow, more than some thousand letters, or fewer if the glow is
       wide, glow as lines and not as letters, and so do pictures of many parts as their frame. In a PDF,
       a glow around text in a font the host supplies surrounds the whole box of a picture next to it, and
       past 200 effects with pictures or text on a page the rest are simplified: the glow of a picture
       follows its box, that of text is uneven, and a blurred reflection stays sharp, with a notice.
+
+- [ ] **P2** A Visio shape made with Combine (one outline with a hole, from two geometry sections) is
+      filled in its hole here, in the view and in every export; Visio 16 leaves it open. The renderer fills each
+      section by itself.
 
 - [ ] **P3** The text of a Visio group that is flipped vertically is upside down here; Visio 16 keeps it
       upright. A bevel lacks the bright line Visio paints along the top edge. Both are recorded in
