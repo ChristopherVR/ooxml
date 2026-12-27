@@ -1,15 +1,12 @@
 import { cachedFillPattern } from './fill-pattern';
 import type { VisioPatternPaint, VisioStyle } from './model';
-import {
-	outlines,
-	spend,
-	type Outline,
-	type PatternBudget,
-	type Placement,
-} from './custom-pattern-outline';
+import { spend, type PatternBudget } from './custom-pattern-budget';
+import { outlines, type Outline, type Placement } from './custom-pattern-outline';
 import type { PatternItem, PatternSource } from './custom-pattern-source';
 import { classicGradient, fittedGradient } from './custom-pattern-gradient';
+import { paintedStops } from './custom-pattern-use';
 import { number } from './sheet';
+import { visioOutlineSvgBytes } from './ui/svg-estimate';
 
 export interface Ink {
 	color: string;
@@ -109,19 +106,25 @@ export function patternPaints(
 	spend(budget, 'nodes', moved * source.nodes);
 	const parts = source.items.map((item) => outlines(item, places, budget));
 	const paints: VisioPatternPaint[] = [];
+	const add = (item: PatternItem, some: readonly Outline[]) => {
+		for (const paint of itemPaints(item, some, inks)) {
+			charge(paint, budget);
+			paints.push(paint);
+		}
+	};
 	if (overlapping && source.items.length > 1 && places.length * source.items.length <= 1000)
 		for (let i = 0; i < places.length; i++)
-			for (const [index, item] of source.items.entries())
-				paints.push(...itemPaints(item, [parts[index]![i]!], inks));
-	else
-		for (const [index, item] of source.items.entries())
-			paints.push(...itemPaints(item, parts[index]!, inks));
-	spend(budget, 'paints', paints.length);
-	for (const { path, style } of paints) {
-		const stops = style.fillGradient?.stops.length ?? 0;
-		spend(budget, 'characters', path.length);
-		spend(budget, 'stops', stops);
-		spend(budget, 'output', 6000 + path.length * 6 + stops * 320);
-	}
+			for (const [index, item] of source.items.entries()) add(item, [parts[index]![i]!]);
+	else for (const [index, item] of source.items.entries()) add(item, parts[index]!);
 	return paints;
+}
+
+/** Counts one outline towards every limit of the page and the drawing. */
+export function charge(paint: VisioPatternPaint, budget: PatternBudget): void {
+	const stops = paintedStops(paint.style.fillGradient);
+	spend(budget, 'paints', 1);
+	spend(budget, 'characters', paint.path.length);
+	spend(budget, 'stops', stops);
+	spend(budget, 'output', 1024 + visioOutlineSvgBytes(paint.style, [paint]));
+	budget.chargeHeap(1500 + stops * 100 + paint.path.length * 2);
 }

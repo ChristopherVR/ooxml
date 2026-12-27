@@ -33,6 +33,8 @@ export interface ShadowContext {
 }
 interface Drawn {
 	paths: SVGPathElement[];
+	/** Those of a custom line pattern, whose fills are as strong as the line. */
+	line?: Set<SVGPathElement>;
 	shown: boolean;
 	turned?: SVGGElement;
 	bounds?: SolidRender['bounds'] | undefined;
@@ -63,7 +65,7 @@ function silhouettes(
 	inGroup: boolean,
 ): SVGElement[] {
 	const { style } = shape;
-	const { paths: sources, turned } = context.drawn.get(shape) ?? {};
+	const { paths: sources, line: lines, turned } = context.drawn.get(shape) ?? {};
 	if (!sources?.length) return [];
 	const { defs, resources, pageHeight } = context;
 	const cast = visioShadowCast(style);
@@ -93,14 +95,15 @@ function silhouettes(
 		const d = source.getAttribute('d') ?? '';
 		// A shape's own shadow is drawn once; only the copies in groups can multiply.
 		if (inGroup && overspent(context, 1 + d.length / 256)) break;
+		const repeat = lines?.has(source);
 		const stroke = source.getAttribute('stroke');
-		const filled = source.getAttribute('fill') !== 'none' && cast.fill > 0;
+		const filled = source.getAttribute('fill') !== 'none' && (repeat ? cast.line : cast.fill) > 0;
 		const stroked = !!stroke && stroke !== 'none' && cast.line > 0;
 		const add = (withFill: boolean, withLine: boolean, opacity: number) => {
 			const path = svgElement('path');
 			path.setAttribute('d', d);
-			path.setAttribute('fill', withFill ? fill : 'none');
-			path.setAttribute('stroke', withLine ? line : 'none');
+			path.setAttribute('fill', withFill ? (repeat ? color : fill) : 'none');
+			path.setAttribute('stroke', withLine ? (repeat ? color : line) : 'none');
 			if (opacity < 1) path.setAttribute('opacity', String(opacity));
 			if (withLine)
 				for (const name of [
@@ -114,7 +117,9 @@ function silhouettes(
 				}
 			result.push(path);
 		};
-		if (filled && stroked && cast.fill === cast.line) add(true, true, cast.fill);
+		if (repeat) {
+			if (filled || stroked) add(filled, stroked, cast.line);
+		} else if (filled && stroked && cast.fill === cast.line) add(true, true, cast.fill);
 		else {
 			if (filled) add(true, false, cast.fill);
 			if (stroked) add(false, true, cast.line);

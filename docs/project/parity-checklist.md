@@ -2313,7 +2313,12 @@ installed Visio 16 build is used to check that saved files open without repair.
       shape where Visio's follows the visible parts; repeats that carry a gradient of their own can show a
       hairline between them; a shape with a 3-D rotation keeps the plain line and fill, with a notice;
       stencil previews show the plain line and fill; a formula that chooses between several masters
-      is reported and not evaluated. Patterns cannot be created, edited or picked in the editor.
+      is reported and not evaluated; a stretched pattern on a closed line starts with a mitred corner
+      where Visio's starts with a diagonal cut; at a sharp corner the repeats of a stretched or tiled
+      pattern can overlap in another order; a stretched pattern does not start again at an arc line
+      jump as Visio's does; with several shapes on the master's page, what lies outside the page is
+      not cut off; line ends on a line inside a pattern are not drawn; the lines of a hatch inside a
+      pattern lie further apart than Visio's. Patterns cannot be created, edited or picked in the editor.
 
 - [ ] **P3** In a Visio PDF, the glow of a line is round at flat and extended caps and runs on over
       dashes, soft edges leave arrowheads out, and arrowheads at a stray move-to row are missing:

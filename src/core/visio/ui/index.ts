@@ -23,6 +23,7 @@ export * from './shape-group';
 export * from './fill-pattern-transform';
 export { visioShadowCast } from '../shadow';
 export { visioGradientInstances } from './gradient-details';
+export { visioShapeSvgBytes } from './svg-estimate';
 export {
 	visioRenderedGradientStops,
 	visioStrokeGradient,

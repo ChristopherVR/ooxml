@@ -1,5 +1,13 @@
 import { VisioPackageError } from './package';
-import { emptySheet, mergeSheets, number, type Report, type Sheet } from './sheet';
+import {
+	attribute,
+	emptySheet,
+	mergeSheets,
+	number,
+	type Cells,
+	type Report,
+	type Sheet,
+} from './sheet';
 
 export interface StyleRecord {
 	sheet: Sheet;
@@ -69,4 +77,22 @@ export function styleSheet(
 	};
 	context.styleCache.set(key, result);
 	return result;
+}
+
+const THEME_SELECTOR =
+	/^(ColorSchemeIndex|EffectSchemeIndex|ConnectorSchemeIndex|FontSchemeIndex|VariationColorIndex|VariationStyleIndex)$/;
+/** The cells of a page, whose theme selectors also come from the styles its sheet names. */
+export function pageThemeCells(
+	pageSheet: Element | undefined,
+	own: Cells,
+	context: StyleContext,
+): Cells {
+	const cells: Cells = new Map();
+	for (const category of ['LineStyle', 'FillStyle', 'TextStyle']) {
+		const id = attribute(pageSheet, category);
+		if (id === undefined) continue;
+		for (const [name, cell] of styleSheet(id, category, context).cells)
+			if (THEME_SELECTOR.test(name)) cells.set(name, cell);
+	}
+	return new Map([...cells, ...own]);
 }

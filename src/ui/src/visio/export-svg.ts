@@ -9,8 +9,7 @@ import { compatibilityNotes, compatibilityText, type CompatibilityNote } from 'o
 import { visioFontStack } from './font-stack';
 import { renderPage, svgElement } from './render-svg';
 import { assertViewableDocument } from 'ooxml-core/visio/ui';
-import { inspectForeignVectorResource, visioHidesMembers } from 'ooxml-core/visio/ui';
-import { visioGradientInstances, visioRenderedGradientStopCount } from 'ooxml-core/visio/ui';
+import { visioHidesMembers, visioShapeSvgBytes } from 'ooxml-core/visio/ui';
 
 export const MAX_SVG_EXPORT_BYTES = 16 * 1024 * 1024;
 export interface SvgExportOptions {
@@ -120,6 +119,7 @@ export function estimatePageSvgBytes(
 	reserve(8192 + page.name.length * 36);
 	for (const note of model.diagnostics) reserve(384 + note.message.length * 36);
 	const images = new Map<Uint8Array, Set<string>>();
+	const fontLength = (family: string) => visioFontStack(family).length;
 	const stack: VisioShape[] = [];
 	for (const layer of getVisioPageLayers(model, page.id)) stack.push(...layer.shapes);
 	while (stack.length) {
@@ -127,71 +127,7 @@ export function estimatePageSvgBytes(
 		if (shape.hidden && visioHidesMembers(shape)) continue;
 		stack.push(...shape.children);
 		if (!shape.hidden) stack.push(...visioPatternShapes(shape));
-		if (shape.hidden) {
-			reserve(1024 + shape.name.length * 6);
-			continue;
-		}
-		reserve(1024 + ((shape.text.hidden ? '' : shape.text.plainText) || shape.name).length * 6);
-		if (shape.kind === 'group' && shape.groupDisplayMode === 0) continue;
-		for (const geometry of shape.geometry)
-			reserve(
-				4096 +
-					geometry.path.length * 6 +
-					shape.style.lineColor.length * 24 +
-					shape.style.fill.length * 6,
-			);
-		for (const gradient of [shape.style.fillGradient, shape.style.lineGradient]) {
-			const gradients = visioGradientInstances(gradient);
-			reserve(1024 * gradients);
-			for (const stop of gradient?.stops ?? []) reserve(gradients * (256 + stop.color.length * 6));
-			if (gradient)
-				reserve(
-					gradients *
-						(visioRenderedGradientStopCount(gradient) - gradient.stops.length) *
-						(256 + 7 * 6),
-				);
-		}
-		if (shape.style.fillPattern)
-			reserve(1536 + 4 * Math.ceil(shape.style.fillPattern.bytes.byteLength / 3));
-		if (shape.oleObject && !shape.image && !shape.foreignVector) reserve(1536);
-		reserve((shape.pictureClip?.length ?? 0) * 6);
-		if (shape.image) {
-			reserve(1536);
-			const image = shape.image;
-			const types = images.get(image.bytes) ?? new Set<string>();
-			if (!types.has(image.mimeType)) {
-				reserve(512 + 4 * Math.ceil(image.bytes.byteLength / 3));
-				types.add(image.mimeType);
-				images.set(image.bytes, types);
-			}
-		}
-		if (shape.foreignVector)
-			reserve(inspectForeignVectorResource(shape.foreignVector.vector).svgBytes);
-		if (shape.text.hidden || !shape.text.plainText) continue;
-		const text = shape.text;
-		const runs = text.runs.length
-			? text.runs
-			: [{ text: text.plainText, fontFamily: text.fontFamily, color: text.color }];
-		// Every character could be wrapped separately. Repeating long font/style values must be bounded.
-		let characters = 0;
-		for (const run of runs) {
-			characters += run.text.length;
-			// The painted font-family is the substitute list, not the bare family.
-			reserve(
-				run.text.length * (512 + visioFontStack(run.fontFamily).length * 6 + run.color.length * 6),
-			);
-		}
-		const lineCount = Math.min(5000, characters + (text.paragraphs?.length ?? 1));
-		reserve(lineCount * (640 + (text.backgroundColor ? 512 + text.backgroundColor.length * 6 : 0)));
-		for (const paragraph of text.paragraphs ?? [])
-			if (paragraph.bullet)
-				reserve(
-					512 +
-						(paragraph.bullet.text.length +
-							visioFontStack(paragraph.bullet.fontFamily).length +
-							text.color.length) *
-							6,
-				);
+		reserve(visioShapeSvgBytes(shape, images, fontLength));
 	}
 	return maxBytes - remaining;
 }

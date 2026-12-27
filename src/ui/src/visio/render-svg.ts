@@ -346,6 +346,7 @@ function drawOwn(
 		paths.push(...drawn.paths);
 		outlines.push(...drawn.outlines);
 		drawing.paths.push(...drawn.shadow);
+		for (const path of drawn.line) (drawing.line ??= new Set()).add(path);
 	}
 	const effects = renderShapeEffects(shape, outlines, defs, world, arrows);
 	for (const layer of effects.below) group.insertBefore(layer, paths[0]!);
@@ -365,7 +366,11 @@ function drawOwn(
 		if (sides?.dataset.solid) over = sides;
 		else if (sides) group.insertBefore(sides, paths[0] ?? null);
 	}
-	if (effects.geometryFilter) softenGeometry(paths, effects.geometryFilter);
+	if (effects.geometryFilter)
+		softenGeometry(
+			paths.filter((path) => path.dataset.geometry !== 'mark'),
+			effects.geometryFilter,
+		);
 	const raster = renderImage(shape, resources);
 	if (raster) flat.append(raster);
 	const chart = renderEmbeddedChart(shape);

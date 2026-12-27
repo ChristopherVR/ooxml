@@ -1,5 +1,6 @@
 import type { VisioPatternPaint } from './model';
-import { PatternLimit, type PatternBudget, type Placement } from './custom-pattern-outline';
+import { PatternLimit, type PatternBudget } from './custom-pattern-budget';
+import { firstAbove, type Placement } from './custom-pattern-outline';
 import { patternPaints, type PatternInks } from './custom-pattern-paint';
 import { lineRows, lineStrips, type Strip } from './custom-pattern-path';
 import type { PatternSource } from './custom-pattern-source';
@@ -24,6 +25,8 @@ const repeats = (length: number, tile: number) =>
  * - Tiled (16) and annotated (48): repeats keep their shape, centred on equal shares of the whole line,
  *   corners included, and turned with it. An annotated line is drawn below them.
  * - Stretched (32): one repeat covers the line, mitred at its corners.
+ *
+ * Where the line has a gap the pattern goes on straight across it.
  */
 export function linePatternPaints(
 	source: PatternSource,
@@ -38,22 +41,21 @@ export function linePatternPaints(
 	const places: Placement[] = [];
 	let overlapping = false;
 	const corners = mode === STRETCH ? 'join' : mode === 0 ? 'trim' : 'pass';
-	for (const part of lineRows(path))
-		for (const strip of lineStrips(part, half * scale, corners)) {
-			const count = mode === STRETCH ? 1 : repeats(strip.length, width * scale);
-			if (!((places.length + count) * Math.max(1, source.nodes) <= budget.nodes))
-				throw new PatternLimit();
-			budget.checkTime();
-			const step = strip.length / count;
-			const rigid = mode === TILE || mode === ANNOTATE;
-			if (rigid && step < width * scale * 0.999) overlapping = true;
-			for (let i = 0; i < count; i++)
-				places.push(
-					rigid
-						? tile(strip, (i + 0.5) * step, scale, source)
-						: stretched(strip, i * step, step, scale, source),
-				);
-		}
+	for (const strip of lineStrips(lineRows(path, budget), half * scale, corners)) {
+		const count = mode === STRETCH ? 1 : repeats(strip.length, width * scale);
+		if (!((places.length + count) * Math.max(1, source.nodes) <= budget.nodes))
+			throw new PatternLimit();
+		budget.checkTime();
+		const step = strip.length / count;
+		const rigid = mode === TILE || mode === ANNOTATE;
+		if (rigid && step < width * scale * 0.999) overlapping = true;
+		for (let i = 0; i < count; i++)
+			places.push(
+				rigid
+					? tile(strip, (i + 0.5) * step, scale, source)
+					: stretched(strip, i * step, step, scale, source),
+			);
+	}
 	return patternPaints(source, places, inks, budget, overlapping);
 }
 
@@ -81,11 +83,15 @@ function stretched(
 	scale: number,
 	{ width, half }: PatternSource,
 ): Placement {
-	if (!strip.straight)
+	if (!strip.straight) {
+		const { joints } = strip;
+		// Only its own: a long line has many repeats and many joints.
+		const own = joints.slice(firstAbove(joints, from), firstAbove(joints, from + step));
 		return {
 			at: ([x, y]) => strip.at(from + (x / width) * step, (y - half) * scale),
-			breaks: strip.joints.map((s) => ((s - from) / step) * width),
+			breaks: own.map((s) => ((s - from) / step) * width),
 		};
+	}
 	// One direction for the whole stretch, so that its repeats are the same but for a shift.
 	const [x0, y0] = strip.at(0, 0);
 	const [ax, ay] = strip.at(1, 0);

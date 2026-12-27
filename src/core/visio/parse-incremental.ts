@@ -4,6 +4,7 @@
 // reused as the same objects. The merge returns undefined whenever the result could differ from a
 // whole read (a limit that applies across pages, diagnostics that cannot be placed), and the
 // caller then reads the whole package.
+import { patternsMerge } from './custom-pattern-use';
 import type { VisioDocument, VisioDiagnostic, VisioShape } from './model';
 import { parseVsdx, type ParseVsdxOptions } from './parser';
 
@@ -47,6 +48,8 @@ export function mergeVisioPages(
 		(options.maxShapes ?? DEFAULT_MAX_SHAPES)
 	)
 		return undefined;
+	// Custom patterns share the limits of the drawing, so a page alone may show more of them.
+	if (!patternsMerge(pages, options.maxShapes)) return undefined;
 	const diagnostics = spliceDiagnostics(previous.diagnostics, partial.diagnostics, wanted);
 	if (!diagnostics) return undefined;
 	return { ...previous, pages, diagnostics };

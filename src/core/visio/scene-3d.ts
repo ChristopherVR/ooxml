@@ -146,6 +146,9 @@ const inchesPerUnit = (world: VisioMatrix) =>
 
 export const isTurned = ({ style: { rotation3d } }: VisioShape): boolean =>
 	!!rotation3d && (rotation3d.x !== 0 || rotation3d.y !== 0 || rotation3d.z !== 0);
+/** Whether a group makes its members one 3-D scene, unless it is in one itself. */
+export const startsScene = (shape: VisioShape): boolean =>
+	shape.kind === 'group' && (isTurned(shape) || !!shape.style.rotation3d?.perspective);
 const liftOf = (shape: VisioShape, unit: number) => (shape.style.rotation3d?.distance ?? 0) / unit;
 
 /** The shape's own camera, turning about its centre, with the shape lifted from the ground. */
@@ -170,9 +173,7 @@ export function childScene(
 			unit,
 			projection: placedProjection(scene.projection, shape.transform, liftOf(shape, unit)),
 		};
-	return isTurned(shape) || shape.style.rotation3d?.perspective
-		? { unit, projection: ownProjection(shape, unit) }
-		: undefined;
+	return startsScene(shape) ? { unit, projection: ownProjection(shape, unit) } : undefined;
 }
 /** The order to draw a group's members in: as saved, or far to near among solids in a scene. */
 export const drawingOrder = (shape: VisioShape, scene: Scene | undefined): readonly VisioShape[] =>

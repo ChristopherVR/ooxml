@@ -1,5 +1,6 @@
 import { composeAffine, IDENTITY_AFFINE, type AffineMatrix } from '../geometry/affine';
 import { parsePath, type PathSegment } from '../geometry/absolute-svg-path';
+import { keepHeap } from './custom-pattern-budget';
 import type { CustomPatternCell } from './custom-pattern-cells';
 import { createLayerBudget } from './layers';
 import type { MasterRecord } from './master-list';
@@ -8,6 +9,7 @@ import { VisioPackageError } from './package';
 import { createMetadataBudget } from './shape-metadata';
 import { normalizeShapes, type ShapeContext } from './shapes';
 import { attribute, child, number, readSheet, type Cells } from './sheet';
+import { pageThemeCells } from './style-inheritance';
 
 /** One outline of a pattern master, in drawing inches from the lower left of the repeated region. */
 export interface PatternItem {
@@ -45,15 +47,18 @@ const KIND: Record<CustomPatternCell, number> = {
 	FillPattern: 4,
 };
 const MAX_SHAPES = 500;
-const MAX_NODES = 20_000;
+export const MAX_SOURCE_WORK = 20_000;
 
 /** The master a cell names: `USE("name")`, also inside another function such as GUARD. */
 export function customPatternName(cells: Cells, cell: CustomPatternCell): string | undefined {
 	const source = cells.get(cell);
 	const formula = source?.formula === 'Inh' ? source.inheritedFormula : source?.formula;
 	if (!formula || formula.length > 4096) return undefined;
+	// A quote inside the name is written twice.
 	const names = new Set(
-		[...formula.matchAll(/\bUSE\(\s*"([^"]*)"\s*\)/gi)].map((match) => match[1]!),
+		[...formula.matchAll(/\bUSE\(\s*"((?:[^"]|"")*)"\s*\)/gi)].map((match) =>
+			match[1]!.replaceAll('""', '"'),
+		),
 	);
 	// A choice between several masters would need the formula evaluated.
 	return names.size === 1 ? [...names][0] : undefined;
@@ -78,14 +83,15 @@ export function findPatternMaster(
 /**
  * What a pattern master repeats. With one shape on the master page the region is that shape's box in
  * its own coordinates (turning the shape changes nothing); with several it is the master page.
- * `undefined` when the master is too large to repeat.
+ * There is no `source` when the master is too large to repeat; `work` is what reading it took.
  */
 export function readPatternSource(
 	{ record, flags }: { record: MasterRecord; flags: number },
 	context: ShapeContext,
-): PatternSource | undefined {
+): { source?: PatternSource; work: number } {
 	const sheets = new Map<string, Cells>();
-	const page = readSheet(child(record.node, 'PageSheet')).cells;
+	const pageSheet = child(record.node, 'PageSheet');
+	const page = readSheet(pageSheet).cells;
 	const size = (name: string) => {
 		const value = number(page, name, NaN);
 		return Number.isFinite(value) && value > 0 ? value : 1;
@@ -93,32 +99,36 @@ export function readPatternSource(
 	const pageSize = { width: size('PageWidth'), height: size('PageHeight') };
 	let work = 0;
 	const spend = (units = 1) => {
-		if ((work += units) > MAX_NODES) throw new PatternTooLarge();
+		if ((work += units) > MAX_SOURCE_WORK) throw new PatternTooLarge();
 	};
 	let roots: VisioShape[];
 	try {
-		roots = normalizeShapes(record.shapes, {
-			...context,
-			metadataBudget: createMetadataBudget(),
-			layerBudget: createLayerBudget(),
-			layers: new Map(),
-			report: () => undefined,
-			visitSheet: (id, effective) => void (id && sheets.set(id, effective.cells)),
-			patterned: undefined,
-			shapeCount: 0,
-			maxShapes: MAX_SHAPES,
-			pageSize,
-			chargeHeap: () => undefined,
-			consumeExpansion: () => spend(),
-			consumeGeometry: () => spend(),
-			consumeCurveWork: spend,
-			consumeText: () => undefined,
-			consumeParagraph: () => undefined,
-		});
+		roots = keepHeap(context.chargeHeap, (chargeHeap) =>
+			normalizeShapes(record.shapes, {
+				...context,
+				// The theme is that of the master's own page, on whichever page the pattern is used.
+				resources: { ...context.resources, pageCells: pageThemeCells(pageSheet, page, context) },
+				metadataBudget: createMetadataBudget(),
+				layerBudget: createLayerBudget(),
+				layers: new Map(),
+				report: () => undefined,
+				visitSheet: (id, effective) => void (id && sheets.set(id, effective.cells)),
+				patterned: undefined,
+				shapeCount: 0,
+				maxShapes: MAX_SHAPES,
+				pageSize,
+				chargeHeap,
+				consumeExpansion: () => spend(),
+				consumeGeometry: () => spend(),
+				consumeCurveWork: spend,
+				consumeText: () => undefined,
+				consumeParagraph: () => undefined,
+			}),
+		);
 	} catch (error) {
 		// A runtime limit is the caller's; anything else only costs this pattern.
 		if (error instanceof VisioPackageError && error.code === 'LIMIT_RUNTIME') throw error;
-		return undefined;
+		return { work };
 	}
 	const only = roots.length === 1 ? roots[0]! : undefined;
 	const box = only ?? pageSize;
@@ -150,7 +160,8 @@ export function readPatternSource(
 		if (shape.groupDisplayMode === 2) own();
 	};
 	for (const root of roots) visit(root, only ? IDENTITY_AFFINE : root.transform);
-	return source.nodes > MAX_NODES || !source.pin.every(Number.isFinite) ? undefined : source;
+	const usable = source.nodes <= MAX_SOURCE_WORK && source.pin.every(Number.isFinite);
+	return { work, ...(usable ? { source } : {}) };
 }
 
 class PatternTooLarge extends Error {}

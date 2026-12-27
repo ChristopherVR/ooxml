@@ -14,8 +14,10 @@ repeats. The region that repeats is the box of the master's one shape or group, 
   - Tiled (17): the repeats keep their shape and size and are centred on equal shares of the line, corners included.
   - Stretched (33): once over the whole line, mitred at the corners.
   - Annotated (49): as tiled, above the line itself.
-- **Fill patterns** start at the lower left of the shape and turn and mirror with it. Centred ones (4096) are drawn once
-  in the middle, stretched ones (8192) once in the middle, just large enough to cover the shape in proportion.
+  - Where the line has a gap (a section with a second MoveTo, or a line jump) each mode goes on straight across it.
+- **Fill patterns** start at the lower left of the box around all sections the shape shows, and turn and mirror with it.
+  Sections without a fill count, hidden ones (NoShow) and the width of the line do not. Centred ones (4096) are drawn
+  once in the middle of that box, stretched ones (8192) once in its middle, just large enough to cover it in proportion.
 - **Line ends** are 0.4, 0.6, 1, 1.4, 1.8, 4.6 or 9.6 line widths high for the sizes 0 to 6. The pin of the master's shape
   lies on the end point, and the line stops where the region begins. Upright ones (256) turn with the shape, not the line.
 - Black takes the line colour (the background colour in a fill), a white fill in a fill pattern the foreground colour.

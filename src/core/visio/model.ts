@@ -60,6 +60,16 @@ export interface VisioGeometryPattern {
 	/** Over the line: repeats along an annotated line, and line ends. */
 	over?: VisioPatternPaint[];
 }
+/** What custom patterns take of the limits of a drawing. */
+export interface VisioPatternUse {
+	work: number;
+	/** Outlines, gradient stops as painted, and characters of path data. */
+	paints: number;
+	stops: number;
+	characters: number;
+	/** A pattern was left out: it is too much for one shape or page, or for the drawing as a whole. */
+	omitted?: 'page' | 'drawing';
+}
 export interface VisioGradientPaint {
 	stops: { offset: number; color: string; opacity: number }[];
 	/** Native opaque two-stop interpolation; source stops remain unchanged. */
@@ -624,6 +634,8 @@ export interface VisioPage {
 	 * source-backed geometry edits continue to accept drawing inches. Omitted means 1.
 	 */
 	drawingToPageScale?: number;
+	/** @internal What the page's custom patterns take; `mergeVisioPages` adds it up. */
+	patternUse?: VisioPatternUse;
 	/** Cached print and drawing-scale settings; absent when none are usable. */
 	pageSetup?: VisioPageSetup;
 	/** Stored line jump, grid and ruler cells; `visioPageLayout(page)` adds Visio's defaults. */

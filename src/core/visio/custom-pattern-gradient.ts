@@ -1,5 +1,5 @@
 import { sigmaGradientStops } from '../color/sigma-gradient-stops';
-import type { Box, Outline } from './custom-pattern-outline';
+import { NO_BOX, type Box, type Outline } from './custom-pattern-outline';
 import type { PatternItem } from './custom-pattern-source';
 import { legacyFillGradient } from './legacy-fill-gradient';
 import type { VisioFillGradient, VisioLinearGradient } from './model';
@@ -73,7 +73,7 @@ const union = (boxes: readonly Outline[]): Box =>
 			Math.max(all[2], box[2]),
 			Math.max(all[3], box[3]),
 		],
-		[Infinity, Infinity, -Infinity, -Infinity],
+		NO_BOX,
 	);
 
 /** Repeats of an item that share one gradient, or one colour where it repeats too finely. */

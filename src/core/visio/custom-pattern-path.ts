@@ -1,5 +1,6 @@
 import { parsePath } from '../geometry/absolute-svg-path';
 import { openPathPoint, type OpenPathPiece } from '../geometry/open-path';
+import { spend, type PatternBudget } from './custom-pattern-budget';
 
 export type Xy = readonly [number, number];
 /** Part of a line between two distances along it, with the offset one inch to its left at each. */
@@ -25,7 +26,7 @@ export interface Strip {
 	length: number;
 	/** The stretch is one straight row: the map is a turn and a shift. */
 	straight: boolean;
-	/** Distances where the direction may change at once. */
+	/** Distances where the direction may change at once, in order. */
 	joints: number[];
 	at: (s: number, v: number) => Xy;
 }
@@ -42,7 +43,8 @@ function direction(from: Xy, to: Xy): Xy | undefined {
 	const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
 	return length > 1e-9 ? [(to[0] - from[0]) / length, (to[1] - from[1]) / length] : undefined;
 }
-function row(piece: OpenPathPiece): Row | undefined {
+function row(piece: OpenPathPiece, budget: PatternBudget): Row | undefined {
+	spend(budget, 'work', 1);
 	const { from, to, controls } = piece;
 	if (!controls) {
 		const along = direction(from, to);
@@ -65,6 +67,7 @@ function row(piece: OpenPathPiece): Row | undefined {
 	for (let i = 1; i < turns.length; i++)
 		turn += Math.acos(Math.max(-1, Math.min(1, dot(turns[i - 1]!, turns[i]!))));
 	const steps = Math.min(96, 8 + Math.ceil(turn / 0.05));
+	spend(budget, 'work', steps);
 	const samples = Array.from({ length: steps + 1 }, (_, i) => openPathPoint(piece, i / steps));
 	const chords = samples.slice(1).map((point, i) => direction(samples[i]!, point) ?? start);
 	const normal = (i: number): Xy => {
@@ -83,20 +86,22 @@ function row(piece: OpenPathPiece): Row | undefined {
 	return s > 0 ? { length: s, straight: false, from: start, to: end, intervals } : undefined;
 }
 
-/** The rows of each part of a path. A closed part ends where it starts and is not joined there. */
-export function lineRows(d: string): Row[][] {
-	const parts: Row[][] = [];
+/**
+ * The rows of a geometry section, in the order of the line. A closed line ends where it starts and is
+ * not joined there. Where the section starts again somewhere else Visio draws its pattern straight on
+ * to there, also across the gap of a line jump.
+ */
+export function lineRows(d: string, budget: PatternBudget): Row[] {
+	const rows: Row[] = [];
 	let start: Xy = [0, 0],
-		cursor: Xy = start,
-		current: Row[] = [];
+		cursor: Xy = start;
 	const add = (to: Xy, controls?: readonly [Xy, Xy]) => {
-		const next = row({ from: cursor, to, move: false, ...(controls ? { controls } : {}) });
-		if (next) current.push(next);
+		const next = row({ from: cursor, to, move: false, ...(controls ? { controls } : {}) }, budget);
+		if (next) rows.push(next);
 		cursor = to;
 	};
 	for (const segment of parsePath(d) ?? []) {
 		if (segment.t === 'Z') add(start);
-		else if (segment.t === 'L') add([segment.x, segment.y]);
 		else if (segment.t === 'C')
 			add(
 				[segment.x, segment.y],
@@ -106,13 +111,13 @@ export function lineRows(d: string): Row[][] {
 				],
 			);
 		else {
-			if (current.length) parts.push(current);
-			current = [];
-			start = cursor = [segment.x, segment.y];
+			const to: Xy = [segment.x, segment.y];
+			if (segment.t === 'L' || rows.length) add(to);
+			cursor = to;
+			if (segment.t === 'M') start = to;
 		}
 	}
-	if (current.length) parts.push(current);
-	return parts;
+	return rows;
 }
 
 /** The offset of both sides at a joint: their outlines meet there. */
@@ -132,14 +137,19 @@ function strip(
 	const joints: number[] = [];
 	let offset = -startTrim;
 	for (const [index, part] of rows.entries()) {
-		const own = part.intervals.map((at) => ({ ...at, s0: at.s0 + offset, s1: at.s1 + offset }));
+		// A row belongs to one stretch only, so its intervals are moved in place.
+		const own = part.intervals;
+		for (const at of own) {
+			at.s0 += offset;
+			at.s1 += offset;
+			intervals.push(at);
+		}
 		const [before, after] = [rows[index - 1], rows[index + 1]];
 		if (before) {
 			if (mitred) own[0]!.o0 = mitre(before, part);
 			joints.push(offset);
 		}
 		if (after && mitred) own.at(-1)!.o1 = mitre(part, after);
-		intervals.push(...own);
 		offset += part.length;
 	}
 	const length = offset - endTrim;
@@ -162,7 +172,7 @@ function strip(
 }
 
 /**
- * The stretches of one part of a line, cut at its corners as Visio does for a pattern of this half
+ * The stretches of a line, cut at its corners as Visio does for a pattern of this half
  * width: with `trim` both sides of a corner end early, so that they meet at the inside of the turn;
  * with `join` the stretch goes on around it, mitred. Where a row is too short for that, or the corner
  * too sharp, the stretch simply ends in the corner. With `pass` corners do not count at all.

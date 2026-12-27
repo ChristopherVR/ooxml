@@ -38,7 +38,7 @@ import { readVisioPageSetup } from './page-setup';
 import { readVisioPageLayout } from './page-layout';
 import { readVisioDocumentProtection } from './document-protection';
 import { readVisioSnapGlue } from './snap-glue';
-import { styleSheet } from './style-inheritance';
+import { pageThemeCells } from './style-inheritance';
 import {
 	attribute,
 	child,
@@ -327,7 +327,7 @@ export async function parseVsdxWithSheets(
 	const fieldProperties = await readVisioFieldProperties(pkg);
 	const now = visioWallClock(new Date());
 	let editCells = 0;
-	let drawPatterns: ReturnType<typeof import('./custom-patterns').customPatterns> | undefined;
+	let patterns: import('./custom-patterns').CustomPatterns | undefined;
 	for (const page of pageNodes) {
 		const id = metadata(attribute(page, 'ID') ?? '', 256, 'Page ID');
 		if (!id || pageIds.has(id))
@@ -342,20 +342,7 @@ export async function parseVsdxWithSheets(
 		context.report = localReport;
 		const sheet = readSheet(child(page, 'PageSheet'));
 		reportCachedErrors(sheet, localReport);
-		// PageSheet theme selectors also inherit its explicitly referenced styles.
-		const pageCells = new Map<string, { value?: string; formula?: string }>();
-		for (const category of ['LineStyle', 'FillStyle', 'TextStyle']) {
-			const styleId = attribute(child(page, 'PageSheet'), category);
-			if (styleId === undefined) continue;
-			for (const [name, cell] of styleSheet(styleId, category, context).cells)
-				if (
-					/^(ColorSchemeIndex|EffectSchemeIndex|ConnectorSchemeIndex|FontSchemeIndex|VariationColorIndex|VariationStyleIndex)$/.test(
-						name,
-					)
-				)
-					pageCells.set(name, cell);
-		}
-		resources.pageCells = new Map([...pageCells, ...sheet.cells]);
+		resources.pageCells = pageThemeCells(child(page, 'PageSheet'), sheet.cells, context);
 		const theme = visioPageTheme(resources.themes, resources.pageCells);
 		const themeSchemes = visioPageThemeSchemes(resources.themes, resources.pageCells);
 		comments.push(...readVisioAnnotations(sheet, id));
@@ -486,11 +473,11 @@ export async function parseVsdxWithSheets(
 		};
 		pages.push(result);
 		if (context.patterned?.size && !sheetOf) {
-			drawPatterns ??= (await loadOnDemand().catch(() => undefined))?.customPatterns(
+			patterns ??= (await loadOnDemand().catch(() => undefined))?.customPatterns(
 				masterRecords,
 				context,
 			);
-			if (drawPatterns) drawPatterns(result, context.patterned, localReport);
+			if (patterns) patterns.draw(result, context.patterned, localReport);
 			else
 				localReport(
 					'unsupported-custom-pattern',
@@ -498,6 +485,7 @@ export async function parseVsdxWithSheets(
 				);
 		}
 	}
+	patterns?.finish(pages, report);
 	checkTime();
 	if (!only) validateBackgrounds(pages, report);
 	const tooLargeToEdit = only

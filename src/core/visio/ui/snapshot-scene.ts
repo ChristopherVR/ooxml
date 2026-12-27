@@ -346,6 +346,7 @@ export function copySnapshotScene(model: VisioDocument): VisioDocument {
 						}),
 				geometry: list(shape.geometry, 'geometry', 100_000, (geometry) => ({
 					...fields(geometry, ['path', 'fill', 'stroke']),
+					...(geometry.ends ? { ends: [...geometry.ends] as const } : {}),
 					...(geometry.pattern ? { pattern: pattern(geometry.pattern) } : {}),
 				})),
 				style: style(shape.style),

@@ -1,41 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { editVsdx } from './edit';
-import type { VisioShape } from './model';
 import { parseVsdx } from './parser';
-import { cell, fixture, rectangle, shape, straightLine } from './test-fixtures';
-
-const box = (width: number, height = width) =>
-	cell('PinX', width / 2) +
-	cell('PinY', height / 2) +
-	cell('Width', width) +
-	cell('Height', height);
-const use = (name: string) => `USE(&quot;${name}&quot;)`;
-const line = (length: number, cells: string) =>
-	shape('1', box(length, 0) + cell('LineWeight', 0.1) + cells + straightLine(length));
-const ink = cell('FillForegnd', '#000000') + cell('FillPattern', 1) + cell('LinePattern', 0);
-
-/** A drawing with one shape and pattern masters of one box each, in the size and cells given. */
-async function draw(
-	contents: string,
-	masters: { name: string; flags: number | string; shapes?: string; size?: number }[],
-	pageCells = '',
-) {
-	const bytes = await fixture({
-		pages: [{ id: '0', contents: `<Shapes>${contents}</Shapes>`, pageCells }],
-		masters: masters.map(({ name, flags, shapes, size = 0.2 }, index) => ({
-			id: String(index + 1),
-			attributes: `Name="${name}" NameU="${name}" MasterType="2" PatternFlags="${flags}" Hidden="1"`,
-			sheet: cell('PageWidth', 2) + cell('PageHeight', 2),
-			shapes: shapes ?? shape('5', box(size) + ink + rectangle),
-		})),
-	});
-	const model = await parseVsdx(bytes);
-	const first = model.pages[0]!.shapes[0]! as VisioShape;
-	const notices = model.diagnostics
-		.filter(({ message }) => /custom/i.test(message))
-		.map(({ code, message, shapeId }) => ({ code, message, shapeId }));
-	return { bytes, model, shape: first, pattern: first.geometry[0]!.pattern, notices };
-}
+import { box, draw, ink, line, use } from './pattern-test-fixtures';
+import { cell, rectangle, relation, relations, section, row, shape } from './test-fixtures';
+import { bmpPicture } from './picture-test-fixtures';
 
 describe('custom patterns', () => {
 	it('repeats a line pattern a whole number of times, in the colour of the line', async () => {
@@ -138,6 +106,87 @@ describe('custom patterns', () => {
 		expect(x0).toBeCloseTo(0.05, 9);
 		expect(x1).toBeCloseTo(-0.01, 9);
 	});
+	it('reads a quote in the name of a master, which its formula doubles', async () => {
+		const { pattern, notices } = await draw(
+			line(1, cell('LinePattern', 254, use('a &quot;&quot;b&quot;&quot; c'))),
+			[{ name: 'a &quot;b&quot; c', flags: 1 }],
+		);
+		expect([pattern!.line!.length, notices]).toEqual([1, []]);
+	});
+	it('starts a fill at the lower left of all sections the shape shows', async () => {
+		const part = (x: number, y: number, cells: string, index: number) =>
+			section(
+				'Geometry',
+				cells +
+					[
+						[0, 0],
+						[0.4, 0],
+						[0.4, 0.4],
+						[0, 0.4],
+						[0, 0],
+					]
+						.map(([dx, dy], i) =>
+							row(i + 1, i ? 'LineTo' : 'MoveTo', cell('X', x + dx!) + cell('Y', y + dy!)),
+						)
+						.join(''),
+				index,
+			);
+		const origin = async (flags: string) => {
+			const { shape: drawn } = await draw(
+				shape(
+					'1',
+					box(2) +
+						cell('FillPattern', 254, use('dots')) +
+						part(0.15, 0.25, flags, 0) +
+						part(1, 1.1, '', 1),
+				),
+				[{ name: 'dots', flags: 4, size: 0.4, shapes: shape('5', box(0.4) + ink + rectangle) }],
+			);
+			const [x, y] = drawn.geometry
+				.at(-1)!
+				.pattern!.fill![0]!.path.match(/[\d.]+/g)!
+				.map(Number);
+			// The first repeat that reaches the second section.
+			return [((x! + 1e-6) % 0.4).toFixed(2), ((y! + 1e-6) % 0.4).toFixed(2)];
+		};
+		expect(await origin('')).toEqual(['0.15', '0.25']);
+		// One without a fill counts, a hidden one does not.
+		expect(await origin(cell('NoFill', 1))).toEqual(['0.15', '0.25']);
+		expect(await origin(cell('NoShow', 1))).toEqual(['0.20', '0.30']);
+	});
+	it('keeps the plain paint where a master only holds a picture, and nothing where it is empty', async () => {
+		const image = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image';
+		const picture = shape(
+			'5',
+			box(0.4) +
+				cell('LinePattern', 0) +
+				'<ForeignData ForeignType="Bitmap" CompressionType="DIB"><Rel r:id="rId1"/></ForeignData>',
+			'Type="Foreign"',
+		);
+		const filled = shape('1', box(1) + cell('FillPattern', 254, use('it')) + rectangle);
+		const only = await draw(filled, [{ name: 'it', flags: 4, shapes: picture }], '', (zip) => {
+			zip.file('visio/media/image1.bmp', bmpPicture());
+			zip.file(
+				'visio/masters/_rels/master1.xml.rels',
+				relations(
+					relation('rId1', 'image', '../media/image1.bmp').replace(
+						/Type="[^"]*"/,
+						`Type="${image}"`,
+					),
+				),
+			);
+		});
+		expect(only.pattern).toBeUndefined();
+		expect(only.notices[0]!.message).toBe(
+			'A custom fill pattern is not drawn: its master only holds a picture; the foreground color is shown.',
+		);
+		const blank = shape(
+			'5',
+			box(0.4) + cell('LinePattern', 0) + cell('FillPattern', 0) + rectangle,
+		);
+		const empty = await draw(filled, [{ name: 'it', flags: 4, shapes: blank }]);
+		expect([empty.pattern, empty.notices]).toEqual([{ fill: [] }, []]);
+	});
 	it('leaves a shape turned in 3-D as it was, with a notice', async () => {
 		const { pattern, notices } = await draw(
 			line(1, cell('LinePattern', 254, use('dots')) + cell('RotationXAngle', 0.5)),
@@ -145,6 +194,22 @@ describe('custom patterns', () => {
 		);
 		expect(pattern).toBeUndefined();
 		expect(notices[0]!.message).toContain('3-D rotation');
+	});
+	it('leaves the members of a group turned in 3-D as they were, with a notice', async () => {
+		const member = shape('2', box(1) + cell('FillPattern', 254, use('dots')) + rectangle);
+		const group = (cells: string) =>
+			shape('1', box(1) + cells + rectangle + `<Shapes>${member}</Shapes>`, 'Type="Group"');
+		const read = async (cells: string) => {
+			const drawn = await draw(group(cells), [{ name: 'dots', flags: 4 }]);
+			return { ...drawn, pattern: drawn.shape.children[0]!.geometry[0]!.pattern };
+		};
+		expect((await read('')).pattern).toBeDefined();
+		const turned = await read(cell('RotationXAngle', 0.5));
+		expect(turned.pattern).toBeUndefined();
+		expect(turned.notices[0]).toMatchObject({
+			shapeId: '2',
+			message: expect.stringContaining('3-D rotation'),
+		});
 	});
 	it('keeps the pattern of an edited shape', async () => {
 		const { bytes, pattern } = await draw(

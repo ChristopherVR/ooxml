@@ -12,11 +12,14 @@ export interface DrawnGeometry {
 	outlines: SVGPathElement[];
 	/** Without the fill of a custom fill pattern, whose shadow Visio leaves out. */
 	shadow: SVGPathElement[];
+	/** The repeats of a custom line and its ends, which are as strong as the line. */
+	line: SVGPathElement[];
 }
 
 /**
  * Adds a geometry's custom patterns around its own path `base`: fill repeats below it, clipped to
- * the geometry, and line repeats and line ends above. `base` stays for the pointer and the selection.
+ * the geometry, and line repeats and line ends above. `base` stays for the pointer, and a copy that the
+ * canvas styles can colour lies on top for the selection, the keyboard focus and a connector's target.
  */
 export function drawPattern(
 	base: SVGPathElement,
@@ -32,7 +35,7 @@ export function drawPattern(
 	},
 	world: VisioMatrix,
 ): DrawnGeometry {
-	if (!pattern) return { paths: [base], outlines: [base], shadow: [base] };
+	if (!pattern) return { paths: [base], outlines: [base], shadow: [base], line: [] };
 	const { defs, resources, pageHeight } = context;
 	const draw = (paints: readonly VisioPatternPaint[] = []) =>
 		paints.map(({ path: d, style: own }) =>
@@ -66,5 +69,15 @@ export function drawPattern(
 	// Unpainted parts still take the pointer.
 	if (context.interactive && (pattern.fill || pattern.line))
 		base.setAttribute('pointer-events', filled && style.fill !== 'none' ? 'all' : 'stroke');
-	return { paths: [...below, base, ...above], outlines, shadow: [base, ...above] };
+	const paths = [...below, base, ...above];
+	if (context.interactive) {
+		const mark = svgElement('path');
+		mark.dataset.geometry = 'mark';
+		mark.setAttribute('d', base.getAttribute('d')!);
+		mark.setAttribute('fill', 'none');
+		mark.setAttribute('stroke-width', '0.025');
+		mark.setAttribute('pointer-events', 'none');
+		paths.push(mark);
+	}
+	return { paths, outlines, shadow: [base, ...above], line: above };
 }

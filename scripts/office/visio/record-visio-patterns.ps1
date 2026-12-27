@@ -120,8 +120,27 @@ try {
         $shape.CellsSRC(10, 0, 0).FormulaU = '1'
         $shape
     }
+    # A box of 1 by 0.7 in whose sections are lists of (tag, x, y[, bow]) rows, filled unless $open.
+    function New-Sections($sections, [switch]$open) {
+        $shape = New-Box
+        $shape.DeleteSection(10)
+        for ($s = 0; $s -lt $sections.Count; $s++) {
+            $shape.AddSection(10 + $s) | Out-Null
+            $shape.AddRow(10 + $s, 0, 137) | Out-Null
+            $rows = $sections[$s]
+            for ($r = 0; $r -lt $rows.Count; $r++) {
+                $shape.AddRow(10 + $s, $r + 1, $rows[$r][0]) | Out-Null
+                for ($c = 1; $c -lt $rows[$r].Count; $c++) { $shape.CellsSRC(10 + $s, $r + 1, $c - 1).FormulaForceU = "$($rows[$r][$c]) in" }
+            }
+            $shape.CellsSRC(10 + $s, 0, 0).FormulaU = [string][int][bool]$open
+        }
+        $shape
+    }
+    function Get-BoxRows([double]$x0, [double]$y0, [double]$x1, [double]$y1) {
+        , @(@(138, $x0, $y0), @(139, $x1, $y0), @(139, $x1, $y1), @(139, $x0, $y1), @(139, $x0, $y0))
+    }
     function New-Box { $o = Get-Origin; $k = $script:scale; $page.DrawRectangle($o[0] * $k, $o[1] * $k, ($o[0] + 1) * $k, ($o[1] + 0.7) * $k) }
-    function Get-LineCells([string]$name) { @{ LinePattern = "USE(`"$name`")"; LineWeight = '0.2 in'; LineColor = 'RGB(0,128,0)' } }
+    function Get-LineCells([string]$name, [string]$weight = '0.2 in') { @{ LinePattern = "USE(`"$name`")"; LineWeight = $weight; LineColor = 'RGB(0,128,0)' } }
     function Get-EndCells([string]$name, [int]$size, [string]$weight = '0.08 in') {
         @{ EndArrow = "USE(`"$name`")"; EndArrowSize = $size; LineWeight = $weight; LineColor = 'RGB(0,128,0)' }
     }
@@ -183,11 +202,42 @@ try {
     Add-Case (New-Line 0 0.3 0.8 0.3) 'end at scale' (Get-EndCells 'end' 5)
     Add-Case (New-Line 0 0.3 0.8 0.3) 'end scaled at scale' (Get-EndCells 'end scaled' 5)
     $pages += $page
+
+    $page = $document.Pages.Add()
+    $page.Name = 'sections'
+    $script:index = 0
+    $script:scale = 1
+    Set-Cells $page.PageSheet @{ PageScale = '1 in'; DrawingScale = '1 in'; PageWidth = '8 in'; PageHeight = '5.6 in' }
+    Add-VisioFrame $page 8 5.6
+    # One section in two parts, with a gap between them.
+    $gap = @(@($move, 0, 0.1), @($to, 0.5, 0.1), @($move, 0.6, 0.5), @($to, 1.1, 0.5))
+    foreach ($name in 'bent', 'tiled', 'stretched', 'annotated') { Add-Case (New-Sections @(, $gap) -open) "$name gap" (Get-LineCells $name) }
+    Add-Case (New-Sections @(, @(@($move, 0, 0.3), @($to, 0.4, 0.3), @($move, 0.7, 0.3), @($to, 1.1, 0.3))) -open) 'bent gap ahead' (Get-LineCells 'bent')
+    $inset = Get-BoxRows 0.2 0.15 0.9 0.6
+    $first = Get-BoxRows 0.1 0.1 0.45 0.4
+    $second = Get-BoxRows 0.6 0.3 0.95 0.65
+    foreach ($name in 'tiles', 'tiles centred', 'tiles stretched') {
+        Add-Case (New-Sections @(, $inset)) "$name inset" (Get-FillCells $name)
+        Add-Case (New-Sections @($first, $second)) "$name two sections" (Get-FillCells $name)
+        $one = New-Sections @($first, $second)
+        $one.CellsSRC(10, 0, 0).FormulaU = '1'
+        Add-Case $one "$name one section filled" (Get-FillCells $name)
+        Add-Case (New-Sections @(, @(@($move, 0.2, 0.2), @($arc, 0.9, 0.2, -0.3), @($to, 0.2, 0.2)))) "$name arc" (Get-FillCells $name)
+        Add-Case (New-Sections @($first, $second)) "$name turned sections" ((Get-FillCells $name) + @{ Angle = '20 deg'; FlipX = 1 })
+    }
+    Add-Case (New-Sections @(, ($first + $second)) -open) 'bent closed parts' (Get-LineCells 'bent' '0.1 in')
+    Add-Case (New-Sections @(, ($first + $second)) -open) 'tiled closed parts' (Get-LineCells 'tiled' '0.1 in')
+    Add-Case (New-Sections @(, ($first + $second)) -open) 'stretched closed parts' (Get-LineCells 'stretched' '0.1 in')
+    Add-Case (New-Sections @(, $gap) -open) 'end gap' (Get-EndCells 'end' 4)
+    $hidden = New-Sections @($first, $second)
+    $hidden.CellsSRC(10, 0, 2).FormulaU = '1'
+    Add-Case $hidden 'tiles hidden section' (Get-FillCells 'tiles')
+    $pages += $page
     foreach ($name in $gone) { $document.Masters.ItemU($name).Delete() }
 
-    $names = 'lines', 'fills', 'scaled'
+    $names = 'lines', 'fills', 'scaled', 'sections'
     $images = @{}
-    for ($i = 0; $i -lt 3; $i++) {
+    for ($i = 0; $i -lt $pages.Count; $i++) {
         $path = Join-Path $OutputDirectory ($names[$i] + '.png')
         Export-VisioPagePng $app $pages[$i] $path $ppi
         $images[$pages[$i].Name] = Read-VisioPng $path $ppi

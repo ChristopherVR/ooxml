@@ -1,7 +1,7 @@
 import { layoutVisioArrowPath, visioArrowPlacement } from './arrow-path';
 import type { VisioFilledArrow } from './filled-arrow';
 import type { VisioGeometry, VisioPatternPaint } from './model';
-import type { PatternBudget } from './custom-pattern-outline';
+import type { PatternBudget } from './custom-pattern-budget';
 import { patternPaints, type PatternInks } from './custom-pattern-paint';
 import { lineRows } from './custom-pattern-path';
 import type { PatternSource } from './custom-pattern-source';
@@ -28,10 +28,14 @@ function cut(end: CustomEnd | undefined): VisioFilledArrow | undefined {
 }
 
 /** A straight line shorter than its cuts runs between them all the same, the other way round. */
-function crossedLine(path: string, start: number, end: number): string | undefined {
-	const [rows, ...others] = lineRows(path);
-	const [row, ...more] = rows ?? [];
-	if (!row?.straight || more.length || others.length || start + end < row.length) return undefined;
+function crossedLine(
+	path: string,
+	start: number,
+	end: number,
+	budget: PatternBudget,
+): string | undefined {
+	const [row, ...more] = lineRows(path, budget);
+	if (!row?.straight || more.length || start + end < row.length) return undefined;
 	const { p0, o0 } = row.intervals[0]!;
 	const at = (s: number) => [p0[0] + o0[1] * s, p0[1] - o0[0] * s].join(' ');
 	return `M ${at(start)} L ${at(row.length - end)}`;
@@ -50,7 +54,7 @@ export function lineEndPaints(
 	budget: PatternBudget,
 ): { path: string; paints: VisioPatternPaint[] } {
 	const cuts = [cut(ends.start), cut(ends.end)] as const;
-	const crossed = crossedLine(path, cuts[0]?.setback ?? 0, cuts[1]?.setback ?? 0);
+	const crossed = crossedLine(path, cuts[0]?.setback ?? 0, cuts[1]?.setback ?? 0, budget);
 	const layout = crossed ? undefined : layoutVisioArrowPath(path, ...cuts, geometry.ends);
 	const line = layout?.path ?? path;
 	const paints: VisioPatternPaint[] = [];

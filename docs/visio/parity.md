@@ -2607,9 +2607,12 @@ optional native-capture cases skipped and no failures, in 7.4 minutes.
 
 Since 2026-12-27 patterns that a drawing defines itself are drawn: line patterns, fill
 patterns and line ends whose cell holds 254 and `USE("name")`. The core reads the named
-master when a drawing has one (`custom-patterns.ts`, a chunk of its own) and adds the repeats
-to the shape's geometry as outlines, following the master's `PatternFlags` as measured in
-Visio 16 (`custom-patterns-native.md`). The cells and the masters are kept as they are on
+master when a drawing has one (`custom-patterns.ts`, in the chunk with other code only some drawings need) and adds the
+repeats to the shape's geometry as outlines, following the master's `PatternFlags` as measured
+in Visio 16 (`custom-patterns-native.md`): fill patterns start at the lower left of the box
+around all sections the shape shows, and line patterns run straight across a gap in the line.
+What patterns may add is limited for each shape, page and drawing. A pattern over a limit
+leaves the plain paint, with a notice. The cells and the masters are kept as they are on
 save. The open differences are in the parity checklist.
 
 ## Fixed-size Text Tool and logical text, 2026-10-09

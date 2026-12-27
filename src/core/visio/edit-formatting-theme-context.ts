@@ -7,14 +7,13 @@ import {
 	emptySheet,
 	mergeSheets,
 	type Report,
-	type Cells,
 	type Sheet,
 } from './sheet';
 import { effectiveShapeCell, uniqueFormattingCells } from './edit-style-admission';
 import { executableCellFormula } from './cell-formula';
 import { analyzeVisioFormula, evaluateVisioFormula, visioFormulaCachedValue } from './formula';
 import { related, visioXml } from './parts';
-import { styleSheet, type StyleRecord } from './style-inheritance';
+import { pageThemeCells, styleSheet, type StyleRecord } from './style-inheritance';
 import { loadVisioThemes } from './theme';
 import type { ThemeResources } from './theme-resolve';
 import { rootThemeSheet } from './theme-root';
@@ -98,28 +97,19 @@ export async function shapeThemeContext(
 		(node) => attribute(node, 'ID') === pageId,
 	);
 	const pageSheet = child(page, 'PageSheet');
-	const pageCells: Cells = new Map();
 	if (pageSheet) uniqueFormattingCells(pageSheet);
 	for (const name of ['LineStyle', 'FillStyle', 'TextStyle'] as const) {
 		const id = attribute(pageSheet, name);
-		if (id !== undefined && pageSheet) {
+		if (id !== undefined && pageSheet)
 			for (const selector of selectors)
 				scalar(effectiveShapeCell(pageSheet, document, selector, name));
-			for (const [key, value] of styleSheet(id, name, context).cells)
-				if (
-					/^(ColorSchemeIndex|EffectSchemeIndex|ConnectorSchemeIndex|FontSchemeIndex|VariationColorIndex|VariationStyleIndex)$/.test(
-						key,
-					)
-				)
-					pageCells.set(key, value);
-		}
 	}
 	for (const node of children(pageSheet, 'Cell'))
 		if (selectors.includes(attribute(node, 'N') ?? '')) scalar(node);
 	const root = styles.get('0');
 	const resources = {
 		themes: await loadVisioThemes(pkg, documentPath, report),
-		pageCells: new Map([...pageCells, ...readSheet(pageSheet).cells]),
+		pageCells: pageThemeCells(pageSheet, readSheet(pageSheet).cells, context),
 		...(root?.attributes.get('NameU') === 'No Style' ? { rootSheet: root.sheet } : {}),
 	};
 	sheet = rootThemeSheet(sheet, resources, report);
