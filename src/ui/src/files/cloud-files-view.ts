@@ -2,6 +2,7 @@ import { html, nothing } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import type { CloudAccount, CloudEntry, CloudFileProvider } from 'ooxml-core/embedding';
 
+import { glyph } from '../glyph';
 import {
 	entryBadge,
 	fillLabel,
@@ -17,7 +18,10 @@ export interface CloudFilesCrumb {
 	readonly name: string;
 }
 
-/** What `<office-ui-cloud-files>` renders from: its state plus the actions the template calls. */
+/**
+ * What `<office-ui-cloud-files>` renders from: its state plus the actions the template calls. Lit
+ * calls a listener with the element as `this`, so an action can be passed as it is.
+ */
 export interface CloudFilesViewModel {
 	readonly text: OfficeCloudFilesLabels;
 	readonly providers: readonly CloudFileProvider[];
@@ -67,7 +71,7 @@ function row(vm: CloudFilesViewModel, entry: CloudEntry, index: number) {
 			><span
 				class="icon ${entry.type === 'folder' ? 'folder' : (entry.kind ?? 'other')}"
 				aria-hidden="true"
-				>${entryBadge(entry)}</span
+				>${entry.type === 'folder' ? glyph('folder') : entryBadge(entry)}</span
 			><span class="title"
 				><b>${entry.name}</b>${place ? html`<small>${place}</small>` : nothing}</span
 			></span
@@ -79,11 +83,17 @@ function row(vm: CloudFilesViewModel, entry: CloudEntry, index: number) {
 function list(vm: CloudFilesViewModel) {
 	const { text } = vm;
 	if (vm.loading && vm.entries.length === 0)
-		return html`<div aria-hidden="true"
-			><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div
-		></div>`;
-	if (vm.entries.length === 0 && !vm.error)
-		return html`<div class="empty">${vm.view === 'search' ? text.emptySearch : text.empty}</div>`;
+		return html`<div class="head" role="status">${text.loading}</div
+			>${[1, 2, 3, 4].map(() => html`<div class="skeleton"></div>`)}`;
+	if (vm.entries.length === 0) {
+		if (vm.error) return nothing;
+		const searched = vm.view === 'search';
+		return html`<div class="empty"
+			>${glyph(searched ? 'search' : 'folder')}<p
+				>${searched ? text.emptySearch : text.empty}</p
+			></div
+		>`;
+	}
 	return html`
 		<div class="head" aria-hidden="true"
 			><span>${text.name}</span><span>${text.modified}</span
@@ -106,8 +116,9 @@ function list(vm: CloudFilesViewModel) {
 export function renderSignedOut(vm: CloudFilesViewModel, provider: CloudFileProvider) {
 	const { text } = vm;
 	const values = { provider: provider.label };
-	return html`<div class="signin"
-		><h2>${fillLabel(text.signInHeading, values)}</h2><p>${fillLabel(text.signInText, values)}</p
+	return html`<div class="empty signin"
+		>${glyph('lock')}<h2>${fillLabel(text.signInHeading, values)}</h2
+		><p>${fillLabel(text.signInText, values)}</p
 		><button type="button" class="primary" @click=${vm.signIn}>${text.signIn}</button
 		><div class="error" role="alert">${vm.error}</div></div
 	>`;
@@ -115,13 +126,13 @@ export function renderSignedOut(vm: CloudFilesViewModel, provider: CloudFileProv
 
 function toolbar(vm: CloudFilesViewModel, provider: CloudFileProvider, account: CloudAccount) {
 	const { text } = vm;
-	const tab = (view: CloudFilesView, label: string) =>
+	const tab = (view: CloudFilesView, label: string, icon: string) =>
 		html`<button
 			type="button"
 			data-view=${view}
 			aria-pressed=${vm.view === view ? 'true' : 'false'}
 			@click=${() => vm.show(view)}
-			>${label}</button
+			>${glyph(icon)}${label}</button
 		>`;
 	const switcher =
 		vm.providers.length > 1
@@ -146,20 +157,20 @@ function toolbar(vm: CloudFilesViewModel, provider: CloudFileProvider, account: 
 			></office-ui-search>`
 		: nothing;
 	const signOut = provider.signOut
-		? html`<button type="button" data-action="sign-out" @click=${vm.signOut}
+		? html`<button type="button" class="quiet" data-action="sign-out" @click=${vm.signOut}
 				>${text.signOut}</button
 			>`
 		: nothing;
 	return html`<div class="bar"
 		>${switcher}<div class="tabs"
-			>${provider.recent ? tab('recent', text.recent) : nothing}${tab('files', text.myFiles)}</div
-		>${search}<span class="grow"></span><span class="account">${account.name}</span> ${signOut}</div
+			>${provider.recent ? tab('recent', text.recent, 'clock') : nothing}${tab('files', text.myFiles, 'folder')}</div
+		>${search}<div class="who"><span class="account">${account.name}</span> ${signOut}</div></div
 	>`;
 }
 
 function linkField(vm: CloudFilesViewModel) {
 	const { text } = vm;
-	return html`<form class="bar link" @submit=${vm.openLink}
+	return html`<form class="link" @submit=${vm.openLink}
 		><input
 			type="text"
 			aria-label=${text.openLink}
@@ -175,17 +186,21 @@ function statusLine(vm: CloudFilesViewModel) {
 	if (!vm.opening) return nothing;
 	const entry = vm.entries.find((candidate) => candidate.id === vm.opening);
 	const name = entry?.name ?? text.openLink;
-	const percent =
-		progress?.total && progress.total > 0
-			? Math.min(100, Math.round((progress.loaded / progress.total) * 100))
-			: undefined;
-	const message =
-		percent === undefined
-			? fillLabel(text.opening, { name })
-			: fillLabel(text.openingPercent, { name, percent: String(percent) });
+	const percent = progress?.total
+		? Math.min(100, Math.round((progress.loaded / progress.total) * 100))
+		: undefined;
+	const message = fillLabel(percent === undefined ? text.opening : text.openingPercent, {
+		name,
+		percent: String(percent),
+	});
 	return html`<div class="status"
 		><span role="status" data-progress=${ifDefined(percent)}>${message}</span
-		><button type="button" data-action="cancel" @click=${vm.cancel}>${text.cancel}</button></div
+		>${percent === undefined ? nothing : html`<progress aria-hidden="true" max="100" value=${percent}></progress>`}<button
+			type="button"
+			data-action="cancel"
+			@click=${vm.cancel}
+			>${text.cancel}</button
+		></div
 	>`;
 }
 
@@ -210,15 +225,21 @@ function crumbs(vm: CloudFilesViewModel) {
 	>`;
 }
 
-/** The signed-in browser: toolbar, optional link field, breadcrumb, listing and open status. */
+/**
+ * The signed-in browser: toolbar, breadcrumb and the listing, which scrolls when the host bounds the
+ * element's height. The open status, errors and the link field stay in view below it.
+ */
 export function renderBrowser(
 	vm: CloudFilesViewModel,
 	provider: CloudFileProvider,
 	account: CloudAccount,
 ) {
-	return html`<div aria-busy=${vm.loading ? 'true' : 'false'}
-		>${toolbar(vm, provider, account)}${provider.openLink ? linkField(vm) : nothing}${
-			vm.view === 'files' ? crumbs(vm) : nothing
-		}${list(vm)}${statusLine(vm)} <div class="error" role="alert">${vm.error}</div></div
-	>`;
+	return html`${toolbar(vm, provider, account)}${vm.view === 'files' ? crumbs(vm) : nothing}<div
+			class="list"
+			aria-busy=${vm.loading ? 'true' : 'false'}
+			>${list(vm)}</div
+		><div class="foot"
+			>${statusLine(vm)}<div class="error" role="alert">${vm.error}</div
+			>${provider.openLink ? linkField(vm) : nothing}</div
+		>`;
 }

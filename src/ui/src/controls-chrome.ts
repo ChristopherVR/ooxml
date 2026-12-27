@@ -14,7 +14,6 @@ import { defineRadio } from './form/radio';
 import { defineRibbonToggle } from './ribbon/ribbon-toggle';
 import { defineSearchField } from './form/search-field';
 import { defineBackstage } from './chrome/backstage';
-import { defineCloudFiles } from './files/cloud-files';
 import { defineOpenPlaces } from './files/open-places';
 import { defineConnectedServices } from './files/connected-services';
 import { defineFindBar } from './chrome/find-bar';
@@ -105,7 +104,6 @@ export {
 	defineProgressDialog,
 	defineMessageDialog,
 	defineShareDialog,
-	defineCloudFiles,
 	defineOpenPlaces,
 	defineConnectedServices,
 };
@@ -131,8 +129,9 @@ export { saveProgressLabel, saveProgressStepChanged } from './files/save-progres
 
 /**
  * The controls `registerControls` defines: every control of `ooxml-ui/controls` except the chart editing
- * ones (the Format pane and the Edit Data sheet), which bring the chart engine and its captions.
- * Each product defines those where it mounts them, when a chart is first edited.
+ * ones (the Format pane and the Edit Data sheet), which bring the chart engine and its captions, and
+ * the cloud file browser. Each product defines the chart ones where it mounts them, when a chart is
+ * first edited; `<office-ui-open-places>` loads the browser when a cloud place is first shown.
  */
 export const CHROME_DEFINERS = [
 	defineIcon,
@@ -183,16 +182,11 @@ export const CHROME_DEFINERS = [
 	defineProgressDialog,
 	defineMessageDialog,
 	defineShareDialog,
-	defineCloudFiles,
 	defineOpenPlaces,
 	defineConnectedServices,
 ] as const;
 
-/**
- * Defines every control of `ooxml-ui/controls` except `office-ui-chart-format-pane` and
- * `office-ui-chart-data-sheet`: call `defineChartFormatPane` and `defineChartDataSheet` before
- * mounting those (`registerOfficeUi` defines them too). Idempotent, SSR-safe (no-op without a DOM).
- */
+/** Defines the controls above. The public `registerControls` (`controls.ts`) adds the browser. */
 export function registerControls(registry?: CustomElementRegistry): void {
 	for (const define of CHROME_DEFINERS) define(registry);
 }

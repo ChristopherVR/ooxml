@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import {
 	OFFICE_UI_TAGS,
 	defineOfficeAddInsDialog,
+	defineOfficeCloudDialog,
 	defineOfficeProofingDialog,
 	defineOfficeRibbonCustomizer,
 	defineOfficeSaveConflict,
@@ -18,6 +19,7 @@ let manifest: ReturnType<typeof buildManifest>;
 beforeAll(async () => {
 	registerOfficeUi();
 	await defineOfficeAddInsDialog();
+	await defineOfficeCloudDialog();
 	await defineOfficeProofingDialog();
 	await defineOfficeRibbonCustomizer();
 	await defineOfficeSaveConflict();

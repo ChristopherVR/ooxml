@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { CloudFileProvider } from 'ooxml-core/embedding';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DEVICE_PLACE, OfficeUiOpenPlaces, defineOpenPlaces } from './open-places';
 
@@ -63,6 +63,29 @@ describe('office-ui-open-places', () => {
 		expect(browser.providers.map((p) => p.id)).toEqual(['onedrive']);
 		expect(element.shadowRoot!.querySelector('slot')!.hidden).toBe(true);
 		expect(places).toEqual(['onedrive']);
+	});
+
+	it("speaks the host's language, except where the product has words of its own", async () => {
+		const element = await mount([provider()]);
+		element.locale = 'de-DE';
+		element.labels = { files: 'Zeichnungen' };
+		tabs(element)[1]!.click();
+		const browser = () =>
+			element.shadowRoot!.querySelector('office-ui-cloud-files') as unknown as {
+				labels: Record<string, string>;
+			};
+		await vi.waitFor(() => expect(browser().labels['signIn']).toBe('Anmelden'));
+		expect(browser().labels['files']).toBe('Zeichnungen');
+	});
+
+	it('loads the cloud browser with the first cloud place', async () => {
+		const element = await mount([provider()]);
+		tabs(element)[1]!.click();
+		await customElements.whenDefined('office-ui-cloud-files');
+		const browser = element.shadowRoot!.querySelector('office-ui-cloud-files')!;
+		expect(browser.shadowRoot!.querySelector('.signin h2')!.textContent).toBe(
+			'Sign in to OneDrive',
+		);
 	});
 
 	it('moves between places with the arrow keys and labels from the host', async () => {

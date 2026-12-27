@@ -46,7 +46,7 @@ const LINK_ID = '\u0000link';
  * bubbling, composed `office-cloud-file-open` event with `{ providerId, file }`; a failure shows
  * inline and emits nothing. In-flight listings are aborted when the user navigates away.
  */
-export class OfficeUiCloudFiles extends OfficeElement {
+export class OfficeUiCloudFiles extends OfficeElement implements CloudFilesViewModel {
 	static override styles = controlStyles(css);
 	static override properties = {
 		providers: { attribute: false },
@@ -109,7 +109,8 @@ export class OfficeUiCloudFiles extends OfficeElement {
 		this.focusIndex = 0;
 	}
 
-	private get text(): OfficeCloudFilesLabels {
+	/** What follows up to `render` without `private` is what the template reads and calls. */
+	get text(): OfficeCloudFilesLabels {
 		return { ...DEFAULT_CLOUD_FILES_LABELS, ...this.labels };
 	}
 
@@ -208,21 +209,21 @@ export class OfficeUiCloudFiles extends OfficeElement {
 		}
 	}
 
-	private show(view: View): void {
+	show(view: View): void {
 		this.view = view;
 		void this.load();
 	}
 
-	private enter(index: number): void {
-		const root = this.path.slice(0, index + 1);
-		this.path = root;
+	enter(index: number): void {
+		this.path = this.path.slice(0, index + 1);
 		this.show('files');
 	}
 
-	private async signIn(): Promise<void> {
+	/** Sign in or out: the provider does the work, then the listing starts over. */
+	private async changeAccount(change: () => Promise<unknown> | undefined): Promise<void> {
 		this.error = '';
 		try {
-			await this.provider?.signIn();
+			await change();
 			this.syncAccount();
 		} catch (error) {
 			this.error = messageOf(error, this.text.failed);
@@ -230,17 +231,15 @@ export class OfficeUiCloudFiles extends OfficeElement {
 		this.requestUpdate();
 	}
 
-	private async signOut(): Promise<void> {
-		try {
-			await this.provider?.signOut?.();
-			this.syncAccount();
-		} catch (error) {
-			this.error = messageOf(error, this.text.failed);
-		}
-		this.requestUpdate();
+	signIn(): void {
+		void this.changeAccount(() => this.provider?.signIn());
 	}
 
-	private onSearchInput(event: Event): void {
+	signOut(): void {
+		void this.changeAccount(() => this.provider?.signOut?.());
+	}
+
+	search(event: Event): void {
 		this.query = (event.target as HTMLInputElement).value;
 		clearTimeout(this.searchTimer);
 		this.searchTimer = setTimeout(() => {
@@ -249,7 +248,7 @@ export class OfficeUiCloudFiles extends OfficeElement {
 		}, this.searchDelay);
 	}
 
-	private accepted(entry: CloudEntry): boolean {
+	accepted(entry: CloudEntry): boolean {
 		return (
 			entry.type === 'folder' || (entry.kind !== undefined && this.accept.includes(entry.kind))
 		);
@@ -265,9 +264,28 @@ export class OfficeUiCloudFiles extends OfficeElement {
 		void this.run(entry.id, (options) => this.provider!.open(entry, options));
 	}
 
-	private async openLink(link: string): Promise<void> {
-		if (this.opening || !link.trim()) return;
-		await this.run(LINK_ID, (options) => this.provider!.openLink!(link.trim(), options));
+	openLink(event: Event): void {
+		event.preventDefault();
+		const link = (event.target as HTMLFormElement).querySelector('input')!.value.trim();
+		if (this.opening || !link) return;
+		void this.run(LINK_ID, (options) => this.provider!.openLink!(link, options));
+	}
+
+	select(index: number, entry: CloudEntry): void {
+		this.focusIndex = index;
+		this.activate(entry);
+	}
+
+	loadMore(): void {
+		void this.load(true);
+	}
+
+	choose(id: string): void {
+		this.active = id;
+	}
+
+	cancel(): void {
+		this.openAbort?.abort();
 	}
 
 	private async run(
@@ -305,7 +323,7 @@ export class OfficeUiCloudFiles extends OfficeElement {
 		}
 	}
 
-	private onKeydown(event: KeyboardEvent): void {
+	keydown(event: KeyboardEvent): void {
 		const last = this.entries.length - 1;
 		const move: Record<string, number> = {
 			ArrowDown: this.focusIndex + 1,
@@ -325,52 +343,11 @@ export class OfficeUiCloudFiles extends OfficeElement {
 		}
 	}
 
-	/** The template's view of this element: its state and bound actions. */
-	private viewModel(): CloudFilesViewModel {
-		return {
-			text: this.text,
-			providers: this.providers,
-			locale: this.locale,
-			view: this.view,
-			path: this.path,
-			entries: this.entries,
-			next: this.next,
-			loading: this.loading,
-			error: this.error,
-			query: this.query,
-			opening: this.opening,
-			progress: this.progress,
-			focusIndex: this.focusIndex,
-			accepted: (entry) => this.accepted(entry),
-			select: (index, entry) => {
-				this.focusIndex = index;
-				this.activate(entry);
-			},
-			show: (view) => this.show(view),
-			enter: (index) => this.enter(index),
-			loadMore: () => void this.load(true),
-			choose: (id) => {
-				this.active = id;
-			},
-			signIn: () => void this.signIn(),
-			signOut: () => void this.signOut(),
-			search: (event) => this.onSearchInput(event),
-			openLink: (event) => {
-				event.preventDefault();
-				const input = (event.currentTarget as HTMLFormElement).querySelector('input');
-				if (input) void this.openLink(input.value);
-			},
-			cancel: () => this.openAbort?.abort(),
-			keydown: (event) => this.onKeydown(event),
-		};
-	}
-
 	protected override render() {
 		const p = this.provider;
 		if (!p) return nothing;
 		const account = p.account();
-		const vm = this.viewModel();
-		return account ? renderBrowser(vm, p, account) : renderSignedOut(vm, p);
+		return account ? renderBrowser(this, p, account) : renderSignedOut(this, p);
 	}
 }
 

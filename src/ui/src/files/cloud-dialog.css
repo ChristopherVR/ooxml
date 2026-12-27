@@ -1,0 +1,137 @@
+/* The storage dialogs on top of the shared dialog: a mark beside the title, space instead of rules
+   between the parts, and the buttons of the footer. */
+:host {
+	--office-dialog-width: min(520px, calc(100vw - 32px));
+	--office-dialog-max-width: var(--office-dialog-width);
+	--office-dialog-max-height: calc(100dvh - 32px);
+	/* Above the popovers of an editor the dialog is opened from. */
+	z-index: 1201;
+}
+:host([size='large']) {
+	--office-dialog-width: min(760px, calc(100vw - 32px));
+}
+.box {
+	background: var(--office-popover);
+	color: var(--office-popover-foreground);
+	box-shadow: var(--office-shadow-lg);
+}
+:host([size='large']) .box {
+	height: min(640px, calc(100dvh - 32px));
+}
+header {
+	gap: var(--office-space-3);
+	padding: var(--office-space-5) var(--office-space-6) 0;
+	border: 0;
+}
+h2 {
+	flex: 1;
+	min-width: 0;
+	font-size: var(--office-font-size-xl);
+	overflow-wrap: anywhere;
+}
+.mark {
+	flex: none;
+	box-sizing: border-box;
+	width: 36px;
+	height: 36px;
+	padding: var(--office-space-1-5);
+	border-radius: var(--office-radius-md);
+	background: color-mix(in srgb, var(--office-accent) 14%, transparent);
+	fill: none;
+	stroke: var(--office-accent-ink);
+	stroke-width: 1.7;
+	stroke-linejoin: round;
+}
+.close {
+	margin-inline-end: calc(-1 * var(--office-space-1-5));
+	color: var(--office-muted-foreground);
+}
+.close:hover {
+	background: var(--office-selected);
+	color: var(--office-foreground);
+}
+.body {
+	padding: var(--office-space-4) var(--office-space-6) var(--office-space-3);
+	font-size: var(--office-font-size-md);
+}
+:host([size='large']) .body {
+	display: flex;
+	flex: 1;
+	min-height: 0;
+	overflow: hidden;
+	padding-bottom: var(--office-space-4);
+}
+:host([size='large']) ::slotted(:not([slot])) {
+	flex: 1;
+	min-width: 0;
+}
+footer {
+	flex-wrap: wrap;
+	padding: var(--office-space-3) var(--office-space-6) var(--office-space-6);
+	border: 0;
+}
+::slotted(button) {
+	min-width: 88px;
+	min-height: var(--office-control-height-lg);
+	padding: var(--office-space-1) var(--office-space-4);
+	border: var(--office-border-width) solid var(--office-control-border);
+	border-radius: var(--office-radius);
+	background: none;
+	color: inherit;
+	font: 600 var(--office-font-size-md) / 1.2 var(--office-font);
+	cursor: pointer;
+}
+::slotted(button:hover) {
+	background: var(--office-selected);
+}
+::slotted(button.primary) {
+	border-color: var(--office-accent);
+	background: var(--office-accent);
+	color: var(--office-accent-foreground);
+}
+::slotted(button.primary:hover) {
+	background: var(--office-accent-hover);
+}
+::slotted(button:disabled) {
+	opacity: 0.55;
+	cursor: default;
+}
+::slotted(button:focus-visible) {
+	outline: var(--office-focus-width) solid var(--office-ring);
+	outline-offset: var(--office-focus-offset);
+}
+@media (max-width: 640px) {
+	header {
+		padding: var(--office-space-4) var(--office-space-4) 0;
+	}
+	.body {
+		padding: var(--office-space-4) var(--office-space-4) var(--office-space-2);
+	}
+	footer {
+		padding: var(--office-space-3) var(--office-space-4) var(--office-space-4);
+	}
+	::slotted(button) {
+		flex: 1;
+		min-height: var(--office-target-size-touch);
+	}
+	:host([size='large']) {
+		--office-dialog-width: 100vw;
+		--office-dialog-max-height: 100dvh;
+	}
+	:host([size='large']) .box {
+		height: 100dvh;
+		border: 0;
+		border-radius: 0;
+	}
+}
+@media (forced-colors: active) {
+	.mark {
+		stroke: CanvasText;
+	}
+	::slotted(button.primary) {
+		forced-color-adjust: none;
+		border-color: Highlight;
+		background: Highlight;
+		color: HighlightText;
+	}
+}

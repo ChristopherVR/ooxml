@@ -1,5 +1,6 @@
 /* Backstage: the shared office-ui-backstage draws the frame; these colour it and style the pages. */
 .dve-backstage {
+	--office-background: var(--surface);
 	--office-backstage-nav-width: 220px;
 	--office-backstage-nav-background: var(--word);
 	--office-backstage-nav-foreground: var(
@@ -8,7 +9,6 @@
 	);
 	--office-backstage-item-hover: var(--word-strong);
 	z-index: 40;
-	background: var(--surface);
 }
 .dve-backstage-content {
 	overflow: auto;

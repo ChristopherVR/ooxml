@@ -2,7 +2,7 @@ import { html, nothing } from 'lit';
 import type { CloudFileKind, CloudFileProvider } from 'ooxml-core/embedding';
 import { OfficeElement, controlStyles } from '../base';
 import { definer } from '../registry';
-import { defineCloudFiles } from './cloud-files';
+import { lazyModule } from '../lazy-module';
 import type { OfficeCloudFilesLabels } from './cloud-files-labels';
 import css from './open-places.css?raw';
 
@@ -24,6 +24,11 @@ export const DEVICE_PLACE = 'device';
 
 export type OfficeOpenPlaceChangeEvent = CustomEvent<{ place: string }>;
 
+/** The cloud file browser downloads when a cloud place is first shown, not with the editor. */
+const withCloudFiles = lazyModule(() => import('./cloud-files'));
+const withTranslations = lazyModule(() => import('./cloud-files-translations'));
+type Translations = typeof import('./cloud-files-translations');
+
 const KEY_STEPS: Record<string, number> = {
 	ArrowLeft: -1,
 	ArrowRight: 1,
@@ -36,7 +41,8 @@ const KEY_STEPS: Record<string, number> = {
  * place: "This device" shows the element's light-DOM children (the product's Browse button and
  * recent list, unchanged), and each `CloudFileProvider` shows `<office-ui-cloud-files>` for it.
  * Without providers it shows only its children, with no tabs. Properties: `providers`, `accept`,
- * `labels` (`thisDevice`, `places` and every cloud browser label), `locale`, `selected` (a place
+ * `labels` (`thisDevice`, `places` and any cloud browser label that differs from the shared words of
+ * the language), `locale`, `selected` (a place
  * id: `device` or a provider id). Choosing a tab emits `office-open-place-change` `{ place }`;
  * opening a file bubbles the browser's `office-cloud-file-open` `{ providerId, file }` unchanged.
  */
@@ -48,12 +54,14 @@ export class OfficeUiOpenPlaces extends OfficeElement {
 		labels: { attribute: false },
 		locale: { type: String },
 		selected: { type: String },
+		translations: { state: true },
 	};
 	declare providers: readonly CloudFileProvider[];
 	declare accept: readonly CloudFileKind[] | undefined;
 	declare labels: Partial<OfficeOpenPlacesLabels>;
 	declare locale: string | undefined;
 	declare selected: string;
+	declare private translations: Translations | undefined;
 
 	constructor() {
 		super();
@@ -62,6 +70,21 @@ export class OfficeUiOpenPlaces extends OfficeElement {
 		this.labels = {};
 		this.locale = undefined;
 		this.selected = DEVICE_PLACE;
+		this.translations = undefined;
+	}
+
+	/** The browser's words: the product's own, else those of the language. */
+	private get browserLabels(): Partial<OfficeCloudFilesLabels> {
+		return { ...this.translations?.cloudFilesTranslation(this.locale), ...this.labels };
+	}
+
+	protected override willUpdate(): void {
+		if (this.place === DEVICE_PLACE) return;
+		void withCloudFiles(({ defineCloudFiles }) => defineCloudFiles());
+		if (!this.translations && this.locale && !this.locale.startsWith('en'))
+			void withTranslations((translations) => {
+				this.translations = translations;
+			});
 	}
 
 	private get places(): { id: string; label: string }[] {
@@ -133,7 +156,7 @@ export class OfficeUiOpenPlaces extends OfficeElement {
 						? html`<office-ui-cloud-files
 								.providers=${[provider]}
 								.accept=${this.accept ?? ['docx', 'xlsx', 'pptx', 'vsdx']}
-								.labels=${this.labels}
+								.labels=${this.browserLabels}
 								.locale=${this.locale}
 							></office-ui-cloud-files>`
 						: nothing
@@ -142,6 +165,4 @@ export class OfficeUiOpenPlaces extends OfficeElement {
 	}
 }
 
-export const defineOpenPlaces = definer('office-ui-open-places', () => OfficeUiOpenPlaces, [
-	defineCloudFiles,
-]);
+export const defineOpenPlaces = definer('office-ui-open-places', () => OfficeUiOpenPlaces);

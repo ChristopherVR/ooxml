@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_CLOUD_FILES_LABELS } from '../files/cloud-files-labels';
+import { cloudFilesTranslation } from '../files/cloud-files-translations';
 import { createDocument, saveDocx } from 'ooxml-core/docx';
 import type {
 	CloudEntry,
@@ -10,7 +12,6 @@ import type {
 import type { EditorView } from 'prosemirror-view';
 import type { EditorChrome } from './editor-chrome';
 import { DocxEditorElement, registerDocxEditor } from './index';
-import { cloudFileLabels } from './cloud-labels';
 import { strings } from './localization-strings';
 
 registerDocxEditor();
@@ -85,10 +86,8 @@ describe('<docx-editor> cloud file places', () => {
 		tabs()[1]!.click();
 		const files = switcher.shadowRoot!.querySelector('office-ui-cloud-files') as Updating & {
 			accept: string[];
-			labels: Record<string, string>;
 		};
 		expect(files.accept).toEqual(['docx']);
-		expect(files.labels.signIn).toBe('Sign in');
 	});
 
 	it('loads an opened file, saves through its own storage and returns to the host storage', async () => {
@@ -172,13 +171,13 @@ describe('<docx-editor> cloud file places', () => {
 });
 
 describe('cloud file labels', () => {
-	it('define every label in every locale', () => {
-		for (const locale of Object.keys(strings) as Array<keyof typeof strings>) {
-			const labels = cloudFileLabels(locale);
-			expect(Object.keys(labels)).toHaveLength(26);
+	it('are shared by the products and cover every language of the editor', () => {
+		const names = Object.keys(DEFAULT_CLOUD_FILES_LABELS);
+		for (const locale of Object.keys(strings).filter((name) => name !== 'en')) {
+			const labels = cloudFilesTranslation(locale)!;
+			expect(Object.keys(labels), locale).toEqual(names);
 			for (const value of Object.values(labels)) expect(value.trim()).not.toBe('');
 		}
-		expect(cloudFileLabels('de').signIn).toBe('Anmelden');
 	});
 });
 

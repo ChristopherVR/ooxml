@@ -313,4 +313,13 @@ describe('office-ui-cloud-files', () => {
 		await settle();
 		expect(names(element)).toHaveLength(3);
 	});
+
+	it('shows a listing that failed in the place of the list', async () => {
+		const provider = fakeProvider({ list: () => Promise.reject(new Error('Try again.')) });
+		provider.signedIn = true;
+		const element = await mount(provider);
+		const root = element.shadowRoot!;
+		expect(root.querySelector('[role=alert]')!.textContent).toBe('Try again.');
+		expect(root.querySelector('.list')!.matches(':empty')).toBe(true);
+	});
 });

@@ -1,4 +1,4 @@
-import { html, type PropertyValues } from 'lit';
+import { html, nothing, type PropertyValues } from 'lit';
 import { OfficeElement, controlStyles, flag } from '../base';
 import { glyph } from '../glyph';
 import { definer } from '../registry';
@@ -178,6 +178,11 @@ export class OfficeUiDialog extends OfficeElement {
 		else if (changed.get('open') !== undefined) this.onClose();
 	}
 
+	/** What a subclass draws before the heading. */
+	protected get mark(): unknown {
+		return nothing;
+	}
+
 	protected override render() {
 		return html`
 			<div class="backdrop" @click=${() => this.requestClose('backdrop')}></div>
@@ -189,8 +194,8 @@ export class OfficeUiDialog extends OfficeElement {
 				aria-labelledby="title"
 				tabindex="-1"
 			>
-				<header>
-					<h2 id="title">${this.heading}</h2>
+				<header role="presentation">
+					${this.mark}<h2 id="title">${this.heading}</h2>
 					<button
 						class="close"
 						type="button"
@@ -200,7 +205,7 @@ export class OfficeUiDialog extends OfficeElement {
 					>
 				</header>
 				<div class="body" part="body"><slot></slot></div>
-				<footer ?hidden=${this.querySelector('[slot="footer"]') === null}>
+				<footer role="presentation" ?hidden=${this.querySelector('[slot="footer"]') === null}>
 					<slot name="footer" @slotchange=${() => this.requestUpdate()}></slot>
 				</footer>
 			</div>

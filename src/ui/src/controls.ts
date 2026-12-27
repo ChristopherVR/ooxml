@@ -5,6 +5,7 @@ import { defineReadOnlyBanner } from './notices/read-only-banner';
 import { defineSignatureStatus } from './notices/signature-status';
 import { defineMessageBar } from './notices/message-bar';
 import { defineRadio } from './form/radio';
+export { defineOfficeCloudDialog } from './files/define-cloud-dialog';
 export {
 	OFFICE_COLOR_SWATCHES,
 	OFFICE_COLOR_SWATCH_HEXES,
@@ -66,9 +67,17 @@ import { defineChartDataSheet } from './chart/data-sheet';
 import { defineProgressDialog } from './dialog/progress-dialog';
 import { defineMessageDialog } from './dialog/message-dialog';
 import { defineShareDialog } from './dialog/share-dialog';
-import { CHROME_DEFINERS } from './controls-chrome';
+import { CHROME_DEFINERS, registerControls as registerChrome } from './controls-chrome';
 
-export { registerControls } from './controls-chrome';
+/**
+ * Defines every control of `ooxml-ui/controls` except `office-ui-chart-format-pane` and
+ * `office-ui-chart-data-sheet`: call `defineChartFormatPane` and `defineChartDataSheet` before
+ * mounting those (`registerOfficeUi` defines them too). Idempotent, SSR-safe (no-op without a DOM).
+ */
+export function registerControls(registry?: CustomElementRegistry): void {
+	registerChrome(registry);
+	defineCloudFiles(registry);
+}
 
 export {
 	defineAccount,
@@ -336,13 +345,13 @@ export {
 	type UnavailableKind,
 } from './dialog/options-categories';
 
-/** `chrome` and the chart editing controls (a call, so a bundle that never reads it drops both). */
-function withChartEditing<T extends readonly unknown[]>(chrome: T) {
-	return [...chrome, defineChartFormatPane, defineChartDataSheet] as const;
+/** `chrome` and what it leaves out (a call, so a bundle that never reads it drops all of it). */
+function withLazyControls<T extends readonly unknown[]>(chrome: T) {
+	return [...chrome, defineCloudFiles, defineChartFormatPane, defineChartDataSheet] as const;
 }
 
 /** Every control of this entry. */
-export const CONTROL_DEFINERS = /* @__PURE__ */ withChartEditing(CHROME_DEFINERS);
+export const CONTROL_DEFINERS = /* @__PURE__ */ withLazyControls(CHROME_DEFINERS);
 
 export {
 	OfficeUiChartFormatPane,

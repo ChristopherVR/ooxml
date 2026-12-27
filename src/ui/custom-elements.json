@@ -1456,6 +1456,84 @@
 		},
 		{
 			"kind": "javascript-module",
+			"path": "files/cloud-dialog.ts",
+			"declarations": [
+				{
+					"kind": "class",
+					"name": "OfficeUiCloudDialog",
+					"tagName": "office-ui-cloud-dialog",
+					"customElement": true,
+					"description": "`<office-ui-cloud-dialog>`: the frame every storage dialog shares (open from a link, browse, the sign-in step of a demo). It is `<office-ui-dialog>` (heading, close button, Escape, backdrop, focus kept inside and given back) with a cloud before its title and its actions, plain `<button slot=\"footer\">`s, in the shared button look (`class=\"primary\"` for the main one). `size=\"large\"` gives a browser of files a fixed height to scroll in; on a phone it takes the whole screen.",
+					"attributes": [
+						{
+							"name": "close-label"
+						},
+						{
+							"name": "dismissible"
+						},
+						{
+							"name": "heading"
+						},
+						{
+							"name": "open"
+						},
+						{
+							"name": "size"
+						}
+					],
+					"members": [
+						{
+							"kind": "field",
+							"name": "closeLabel",
+							"type": {
+								"text": "string"
+							},
+							"attribute": "close-label"
+						},
+						{
+							"kind": "field",
+							"name": "dismissible",
+							"type": {
+								"text": "string"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "heading",
+							"type": {
+								"text": "string"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "open",
+							"type": {
+								"text": "boolean"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "size",
+							"type": {
+								"text": "string"
+							}
+						}
+					],
+					"events": []
+				}
+			],
+			"exports": [
+				{
+					"kind": "custom-element-definition",
+					"name": "office-ui-cloud-dialog",
+					"declaration": {
+						"name": "OfficeUiCloudDialog"
+					}
+				}
+			]
+		},
+		{
+			"kind": "javascript-module",
 			"path": "files/cloud-files.ts",
 			"declarations": [
 				{
@@ -3136,7 +3214,7 @@
 					"name": "OfficeUiOpenPlaces",
 					"tagName": "office-ui-open-places",
 					"customElement": true,
-					"description": "`<office-ui-open-places>`: the places of File > Open, the same in every product. A tab per place: \"This device\" shows the element's light-DOM children (the product's Browse button and recent list, unchanged), and each `CloudFileProvider` shows `<office-ui-cloud-files>` for it. Without providers it shows only its children, with no tabs. Properties: `providers`, `accept`, `labels` (`thisDevice`, `places` and every cloud browser label), `locale`, `selected` (a place id: `device` or a provider id). Choosing a tab emits `office-open-place-change` `{ place }`; opening a file bubbles the browser's `office-cloud-file-open` `{ providerId, file }` unchanged.",
+					"description": "`<office-ui-open-places>`: the places of File > Open, the same in every product. A tab per place: \"This device\" shows the element's light-DOM children (the product's Browse button and recent list, unchanged), and each `CloudFileProvider` shows `<office-ui-cloud-files>` for it. Without providers it shows only its children, with no tabs. Properties: `providers`, `accept`, `labels` (`thisDevice`, `places` and any cloud browser label that differs from the shared words of the language), `locale`, `selected` (a place id: `device` or a provider id). Choosing a tab emits `office-open-place-change` `{ place }`; opening a file bubbles the browser's `office-cloud-file-open` `{ providerId, file }` unchanged.",
 					"attributes": [
 						{
 							"name": "locale"
@@ -3171,6 +3249,10 @@
 							"type": {
 								"text": "string"
 							}
+						},
+						{
+							"kind": "field",
+							"name": "translations"
 						}
 					],
 					"events": [

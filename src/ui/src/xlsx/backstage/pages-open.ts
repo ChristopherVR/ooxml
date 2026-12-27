@@ -1,7 +1,6 @@
 /** File > Open: this device, plus one place per cloud provider the host passed. */
 import { defineOpenPlaces } from '../../controls-chrome';
 import type { OfficeCloudFileOpenEvent, OfficeUiOpenPlaces } from '../../controls';
-import { cloudLabels } from './cloud-labels';
 import { heading, paragraph, primary, runFile, type PageContext } from './parts';
 
 /** Which place the Open page last showed, so a re-render (locale, sign-in) keeps it. */
@@ -32,7 +31,7 @@ export function renderOpen(page: PageContext): void {
 	const places = doc.createElement('office-ui-open-places') as OfficeUiOpenPlaces;
 	places.providers = providers;
 	places.accept = ['xlsx'];
-	places.labels = { ...cloudLabels(t), thisDevice: t('This device'), places: t('Places') };
+	places.labels = { thisDevice: t('This device'), places: t('Places') };
 	places.locale = host.options().locale;
 	places.selected = lastPlace.get(host) ?? places.selected;
 	places.addEventListener('office-open-place-change', (event) =>

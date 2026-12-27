@@ -301,10 +301,8 @@ describe('File > Open page places', () => {
 		tabs[1]!.click();
 		const cloud = places.shadowRoot!.querySelector('office-ui-cloud-files') as HTMLElement & {
 			accept: string[];
-			labels: { signIn: string };
 		};
 		expect(cloud.accept).toEqual(['xlsx']);
-		expect(cloud.labels.signIn).toBe('Sign in');
 		const { file } = await cloudFile();
 		cloud.dispatchEvent(
 			new CustomEvent('office-cloud-file-open', {

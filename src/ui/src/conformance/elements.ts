@@ -27,6 +27,7 @@ export const ENTRIES: readonly { module: string; register: readonly string[] }[]
 		register: [
 			'registerOfficeUi',
 			'defineOfficeAddInsDialog',
+			'defineOfficeCloudDialog',
 			'defineOfficeRibbonCustomizer',
 			'defineOfficeProofingDialog',
 			'defineOfficeSaveConflict',
@@ -45,6 +46,8 @@ export const ENTRIES: readonly { module: string; register: readonly string[] }[]
 			'defineTeamsContentPreview',
 		],
 	},
+	// The entry of the Office suite, which alone opens files by link.
+	{ module: 'files.ts', register: ['defineCloudLink'] },
 	{ module: 'pptx/index.ts', register: ['registerPptxWebControls', 'defineThreeViewElement'] },
 	{ module: 'pptx/designer/designer-pane.ts', register: ['defineDesignerPane'] },
 	{ module: 'pptx/coach/coach-start.ts', register: ['defineCoachStart'] },
