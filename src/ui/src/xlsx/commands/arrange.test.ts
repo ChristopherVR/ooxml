@@ -121,7 +121,7 @@ it('groups a shape, a picture and a chart, keeps a chart-holding group from turn
 	}
 });
 
-it('does not group or ungroup charts while the workbook is shared', () => {
+it('does not group or ungroup charts in a shared workbook where not all see groups', () => {
 	const ctx = createTestContext();
 	const stop = installCommands(ctx);
 	try {
@@ -153,7 +153,7 @@ it('does not group or ungroup charts while the workbook is shared', () => {
 	}
 });
 
-it('does not group or ungroup pictures while the workbook is shared', () => {
+it('does not group or ungroup pictures in a shared workbook where not all see groups', () => {
 	const ctx = createTestContext();
 	const stop = installCommands(ctx);
 	try {
@@ -174,6 +174,41 @@ it('does not group or ungroup pictures while the workbook is shared', () => {
 		expect(ctx.commands.isEnabled('arrange.ungroup')).toBe(true);
 		ctx.collaborationActive = () => true;
 		expect(ctx.commands.isEnabled('arrange.ungroup')).toBe(false);
+	} finally {
+		stop();
+	}
+});
+
+it('groups, ungroups and regroups pictures while everybody in the shared workbook sees groups', () => {
+	const ctx = createTestContext();
+	const stop = installCommands(ctx);
+	try {
+		const session = ctx.session()!;
+		const at = (row: number) => ({
+			from: { row, col: 1, rowOffset: 0, colOffset: 0 },
+			ext: { cx: 900000, cy: 500000 },
+		});
+		session.addShape(0, at(1), { kind: 'preset', preset: 'rect', name: 'Box' });
+		session.addImage(0, PNG, 'image/png', at(12), 'Logo');
+		ctx.collaborationActive = () => true;
+		const asked: (readonly number[])[] = [];
+		let everybody = true;
+		ctx.canGroupShared = (_sheet, drawings) => {
+			asked.push(drawings);
+			return everybody;
+		};
+		setDrawingSelection(ctx, [0, 1]);
+		expect(ctx.commands.isEnabled('arrange.group')).toBe(true);
+		expect(asked[0]).toEqual([0, 1]);
+		session.groupDrawings(0, [0, 1], 'G');
+		setDrawingSelection(ctx, [0]);
+		expect(ctx.commands.isEnabled('arrange.ungroup')).toBe(true);
+		session.ungroupDrawing(0, 0);
+		setDrawingSelection(ctx, [0, 1]);
+		expect(ctx.commands.isEnabled('arrange.regroup')).toBe(true);
+		everybody = false;
+		expect(ctx.commands.isEnabled('arrange.group')).toBe(false);
+		expect(ctx.commands.isEnabled('arrange.regroup')).toBe(false);
 	} finally {
 		stop();
 	}

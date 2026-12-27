@@ -250,6 +250,11 @@ export class XlsxCollaboration {
 		};
 	}
 
+	/** Whether grouping or ungrouping these drawings leaves them in sight of everybody. */
+	canGroup(sheet: number, drawings: readonly number[]): boolean {
+		return this.#active?.binding.canGroup(sheet, drawings) ?? true;
+	}
+
 	remoteSelections(): readonly RemoteRange[] {
 		return this.#active?.binding.remoteSelections() ?? [];
 	}

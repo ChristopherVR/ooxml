@@ -40,12 +40,13 @@ const hasTransformableSelection = (ctx: EditorContext) => {
 	return selected.length > 0 && selected.every((index) => canRotateDrawing(sheet?.drawings[index]));
 };
 const SHARED_CHART =
-	'Charts and pictures cannot be grouped or ungrouped while the workbook is shared.';
-/** Group members are not shared in collaboration, so a chart or picture moved into or out of one would vanish for peers. */
+	'Charts and pictures can only be grouped or ungrouped while everybody in the shared workbook can see the group.';
+/** A chart or picture moved into or out of a group would vanish for whoever does not get the group. */
 const sharedChart = (ctx: EditorContext, selected: readonly number[]) => {
 	if (!ctx.collaborationActive?.()) return false;
-	const sheet = target(ctx)?.ws;
-	return selected.some((index) => drawingHasSharedMember(sheet?.drawings[index]));
+	const t = target(ctx);
+	if (!t || ctx.canGroupShared?.(t.sheet, selected)) return false;
+	return selected.some((index) => drawingHasSharedMember(t.ws.drawings[index]));
 };
 const ROTATE_UNAVAILABLE =
 	'Select pictures, shapes or groups to rotate or flip. Charts, SmartArt and form controls cannot be rotated.';
@@ -151,11 +152,19 @@ export function arrangeCommands(): Command[] {
 			id: 'arrange.regroup',
 			label: 'Regroup',
 			lock: locked,
-			unavailable: 'Select the drawings you just ungrouped to regroup them.',
+			unavailable: (ctx) =>
+				sharedChart(ctx, selectedDrawings(ctx))
+					? SHARED_CHART
+					: 'Select the drawings you just ungrouped to regroup them.',
 			enabled: (ctx) => {
 				const t = target(ctx);
 				const workbook = ctx.workbook();
-				return !!t && !!workbook && canRegroupDrawings(workbook, t.sheet, selectedDrawings(ctx));
+				return (
+					!!t &&
+					!!workbook &&
+					canRegroupDrawings(workbook, t.sheet, selectedDrawings(ctx)) &&
+					!sharedChart(ctx, selectedDrawings(ctx))
+				);
 			},
 			run: (ctx) => {
 				const t = target(ctx);

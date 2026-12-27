@@ -419,6 +419,7 @@ export class EditorCore {
 			dataSources: () => core.customizationInput?.dataSources,
 			locale: () => core.locale,
 			collaborationActive: () => core.collab.active,
+			canGroupShared: (sheet, drawings) => core.collab.canGroup(sheet, drawings),
 			history: () => core.collab.history() ?? core.session,
 			isCollaborating: () => core.collab.busy,
 			remoteSelections: () => core.collab.remoteSelections(),

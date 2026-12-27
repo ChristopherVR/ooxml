@@ -316,14 +316,15 @@ export const DRAWING_FORMAT_STRINGS = {
 		'グループ解除するグループを選択してください。',
 		'그룹 해제할 그룹을 선택하세요.',
 	],
-	'Charts and pictures cannot be grouped or ungrouped while the workbook is shared.': [
-		'Les graphiques et les images ne peuvent pas être groupés ou dissociés tant que le classeur est partagé.',
-		'Diagramme und Bilder können nicht gruppiert oder getrennt werden, solange die Arbeitsmappe freigegeben ist.',
-		'Los gráficos y las imágenes no se pueden agrupar ni desagrupar mientras el libro está compartido.',
-		'工作簿共享期间，无法组合或取消组合图表和图片。',
-		'ブックが共有されている間は、グラフと図をグループ化またはグループ解除できません。',
-		'통합 문서가 공유 중일 때는 차트와 그림을 그룹화하거나 그룹 해제할 수 없습니다.',
-	],
+	'Charts and pictures can only be grouped or ungrouped while everybody in the shared workbook can see the group.':
+		[
+			'Les graphiques et les images ne peuvent être groupés ou dissociés que si toutes les personnes dans le classeur partagé peuvent voir le groupe.',
+			'Diagramme und Bilder können nur gruppiert oder getrennt werden, wenn alle in der freigegebenen Arbeitsmappe die Gruppe sehen können.',
+			'Los gráficos y las imágenes solo se pueden agrupar o desagrupar si todas las personas del libro compartido pueden ver el grupo.',
+			'只有当共享工作簿中的每个人都能看到该组合时，才能组合或取消组合图表和图片。',
+			'共有ブックの全員がグループを表示できる場合にのみ、グラフと図をグループ化またはグループ解除できます。',
+			'공유 통합 문서의 모든 사용자가 그룹을 볼 수 있을 때만 차트와 그림을 그룹화하거나 그룹 해제할 수 있습니다.',
+		],
 	'Select the drawings you just ungrouped to regroup them.': [
 		'Sélectionnez les dessins que vous venez de dissocier pour les regrouper.',
 		'Wählen Sie die soeben getrennten Zeichnungen aus, um sie erneut zu gruppieren.',
