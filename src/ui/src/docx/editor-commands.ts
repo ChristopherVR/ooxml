@@ -5,8 +5,7 @@ import type { Command } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { undo, redo } from 'prosemirror-history';
 import { isSharedDocument, wordYjsPluginKey, wordYjsUndo, wordYjsRedo } from 'ooxml-core/docx/ui';
-import { baseKeymap, chainCommands } from 'prosemirror-commands';
-import { expectDefined } from 'ooxml-core/docx/ui';
+import { baseKeymap, chainCommands, createParagraphNear, splitBlock } from 'prosemirror-commands';
 import { toggleFormat } from './toggle-commands';
 import { keymap } from 'prosemirror-keymap';
 import type { RibbonAction } from './ribbon';
@@ -79,6 +78,12 @@ function alignBindings(): Record<string, Command> {
 	};
 }
 
+/**
+ * The base keymap's Enter also lifts an empty paragraph out of what is around it, which here is a
+ * table cell: a second Enter in one would cut its table in two.
+ */
+const newParagraph = chainCommands(createParagraphNear, splitBlock);
+
 /** ProseMirror bindings the editor adds on top of the base keymap; the help dialog lists these. */
 export const editorBindings: Record<string, Command> = {
 	'Mod-z': editorUndo,
@@ -90,10 +95,7 @@ export const editorBindings: Record<string, Command> = {
 	'Mod-Shift-k': (_state, _dispatch, view) =>
 		runIfEditable(view, (v) => applyFontFormat(v, { smallCaps: true })),
 	'Shift-Enter': insertHardBreak,
-	Enter: chainCommands(
-		exitListOnEmptyEnter,
-		expectDefined(baseKeymap.Enter, 'the base Enter command'),
-	),
+	Enter: chainCommands(exitListOnEmptyEnter, newParagraph),
 	Tab: chainCommands(indentListItem, cellTab(1)),
 	'Shift-Tab': chainCommands(outdentListItem, cellTab(-1)),
 	'Mod-Enter': insertPageBreak,
@@ -132,11 +134,7 @@ export function editorKeymap(showSearch: () => void, getModel?: () => DocumentMo
 		ArrowDown: cellVertical(1),
 		...(getModel && {
 			Enter: editable(
-				chainCommands(
-					exitListOnEmptyEnter,
-					splitWithFollowingStyle(getModel),
-					expectDefined(baseKeymap.Enter, 'the base Enter command'),
-				),
+				chainCommands(exitListOnEmptyEnter, splitWithFollowingStyle(getModel), newParagraph),
 			),
 		}),
 		'Mod-f': () => {

@@ -106,6 +106,15 @@ describe.each([false, true])('the cells of a table (merged: %s)', (merged) => {
 		expect(xml).toContain('<w:noWrap/>');
 	});
 
+	it('take one empty paragraph after another at their end', async () => {
+		const { editor, view } = await open(merged);
+		select(view, 'A2', 2);
+		for (let times = 0; times < 3; times++) press(view, 'Enter');
+		view.dispatch(view.state.tr.insertText('new'));
+		expect(shape(view)).toEqual(['Before', [['A1/A2///new', 'B1/B2'], ...rest], 'After']);
+		expect((await saved(editor)).cells[0]).toEqual(['A1/A2///new', 'B1/B2']);
+	});
+
 	it('are emptied by Delete over several of them, in one undo step', async () => {
 		const { editor, view } = await open(merged);
 		select(view, 'A1', 1, 'B1');
