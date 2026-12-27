@@ -74,10 +74,29 @@ const setupAction = (command: Record<string, unknown>) =>
 		type: 'page-setup';
 	};
 
+/** Page Setup, once its code has loaded and it is open. */
+const setupDialog = (root: ShadowRoot) =>
+	vi.waitFor(() => {
+		const dialog = root.querySelector<HTMLElement & { open: boolean }>('.page-setup-dialog');
+		if (!dialog?.open) throw new Error('Page Setup is not open.');
+		return dialog;
+	});
+
+it('loads Page Setup when it is opened, for the page it was opened on', async () => {
+	const ui = await setup();
+	expect(ui.root.querySelector('.page-setup-dialog')).toBeNull();
+	ui.run(setupAction({ op: 'dialog', tab: 'print' }));
+	ui.controller.setDocument(null);
+	await import('./viewer-page-setup-dialog');
+	await Promise.resolve();
+	expect(ui.root.querySelector('.page-setup-dialog')).toBeNull();
+	ui.dispose();
+});
+
 it('edits saved jump settings through Layout and Routing as one undoable transaction', async () => {
 	const ui = await setup();
 	ui.run(setupAction({ op: 'dialog', tab: 'layout' }));
-	const dialog = ui.root.querySelector('.page-setup-dialog')!;
+	const dialog = await setupDialog(ui.root);
 	expect(dialog.querySelector('[data-setup-tab="layout"]')!.getAttribute('aria-selected')).toBe(
 		'true',
 	);
@@ -291,7 +310,7 @@ it('routes the page context menu to the existing dialog and cancels without edit
 	expect(button.hasAttribute('data-unsupported')).toBe(false);
 	expect(button.disabled).toBe(false);
 	button.shadowRoot!.querySelector('button')!.click();
-	const dialog = ui.root.querySelector<HTMLElement & { open: boolean }>('.page-setup-dialog')!;
+	const dialog = await setupDialog(ui.root);
 	expect(menu.open).toBe(false);
 	expect(dialog.open).toBe(true);
 	expect(dialog.querySelector('[data-setup-tab="print"]')!.getAttribute('aria-selected')).toBe(
@@ -308,12 +327,13 @@ it('routes the page context menu to the existing dialog and cancels without edit
 it('keeps context menu dialog routing inert without editable source or a document', async () => {
 	const ui = await setup(false);
 	const button = ui.root.querySelector('[command="ctx-page-setup"]')!;
-	const dialog = ui.root.querySelector<HTMLElement & { open: boolean }>('.page-setup-dialog')!;
 	button.shadowRoot!.querySelector('button')!.click();
-	expect(dialog.open).toBe(false);
+	await import('./viewer-page-setup-dialog');
+	expect(ui.root.querySelector('.page-setup-dialog')).toBeNull();
 	ui.controller.setDocument(null);
 	button.shadowRoot!.querySelector('button')!.click();
-	expect(dialog.open).toBe(false);
+	await Promise.resolve();
+	expect(ui.root.querySelector('.page-setup-dialog')).toBeNull();
 	expect(ui.edits).toEqual([]);
 	ui.dispose();
 });
@@ -328,7 +348,7 @@ it('retains protected page settings when a context dialog edit is refused', asyn
 	zip.file(path, protectedXml);
 	await ui.controller.load(await zip.generateAsync({ type: 'uint8array' }));
 	ui.root.querySelector('[command="ctx-page-setup"]')!.shadowRoot!.querySelector('button')!.click();
-	const dialog = ui.root.querySelector<HTMLElement & { open: boolean }>('.page-setup-dialog')!;
+	const dialog = await setupDialog(ui.root);
 	expect(dialog.open).toBe(true);
 	dialog.querySelector<HTMLElement & { value: string }>('[data-setup-field="size-mode"]')!.value =
 		'custom';
@@ -348,7 +368,7 @@ it('retains protected page settings when a context dialog edit is refused', asyn
 it('commits the Page Setup dialog as one page transaction', async () => {
 	const ui = await setup();
 	ui.run(setupAction({ op: 'dialog', tab: 'scale' }));
-	const dialog = ui.root.querySelector<HTMLElement & { open: boolean }>('.page-setup-dialog')!;
+	const dialog = await setupDialog(ui.root);
 	expect(dialog.open).toBe(true);
 	const field = (name: string) =>
 		dialog.querySelector<HTMLElement & { value: string }>(`[data-setup-field="${name}"]`)!;
@@ -386,7 +406,7 @@ it.each([
 		const ui = await setup();
 		try {
 			ui.run(setupAction({ op: 'dialog', tab: 'print' }));
-			const dialog = ui.root.querySelector('.page-setup-dialog')!;
+			const dialog = await setupDialog(ui.root);
 			const input = dialog.querySelector<HTMLInputElement>(`[data-setup-field="${field}"]`)!;
 			const modeField = tab === 'size' ? 'size-mode' : tab === 'scale' ? 'scale-mode' : undefined;
 			if (modeField) {
@@ -424,7 +444,7 @@ it.each([
 it('follows later printer changes only while the drawing uses printer paper size', async () => {
 	const ui = await setup();
 	ui.run(setupAction({ op: 'dialog', tab: 'size' }));
-	const dialog = ui.root.querySelector('.page-setup-dialog')!;
+	const dialog = await setupDialog(ui.root);
 	const field = (id: string) =>
 		dialog.querySelector<HTMLElement & { value: string }>(`[data-setup-field="${id}"]`)!;
 	const change = (id: string, value: string) => {

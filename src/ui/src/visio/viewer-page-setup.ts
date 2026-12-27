@@ -2,6 +2,8 @@ import { canEditDiagram } from './controller';
 import { visioPageLayout, type VisioEdit, type VisioPage } from 'ooxml-core/visio';
 import {
 	VISIO_PAPER_SIZES,
+	editErrorMessage,
+	loadModule,
 	visioFitToDrawingEdits,
 	visioMatchingPaperSize,
 	visioNewPageId,
@@ -12,10 +14,10 @@ import {
 } from 'ooxml-core/visio/ui';
 import type { OfficeUiGallery } from '../ribbon/gallery';
 import type { ViewerController, ViewerState } from './controller';
-import type { VisioPageSetupCommand } from './page-setup-action';
+import type { VisioPageSetupCommand, VisioPageSetupTab } from './page-setup-action';
 import type { RibbonCommand } from './ribbon-parts';
 import { backgroundsState, bordersState, syncDecorationGallery } from './ribbon-page-setup';
-import { ViewerPageSetupDialog } from './viewer-page-setup-dialog';
+import type { ViewerPageSetupDialog } from './viewer-page-setup-dialog';
 import { drawPageBreaks } from './viewer-page-breaks';
 import { ViewerRulerGrid } from './viewer-ruler-grid';
 import { ViewerSnapGlue } from './viewer-snap-glue';
@@ -29,7 +31,8 @@ type Edit = (run: () => Promise<void>, message: string) => void;
  */
 export class ViewerPageSetup {
 	#breaks = false;
-	readonly dialog: ViewerPageSetupDialog;
+	#dialog: ViewerPageSetupDialog | undefined;
+	#disposed = false;
 	/** View > Show > Ruler & Grid, and the page's grid and ruler values. */
 	readonly rulerGrid: ViewerRulerGrid;
 	/** View > Visual Aids > Snap & Glue. */
@@ -40,12 +43,30 @@ export class ViewerPageSetup {
 		private readonly edit: Edit,
 		private readonly announce: (message: string) => void,
 	) {
-		this.dialog = new ViewerPageSetupDialog(root, controller, announce);
 		this.rulerGrid = new ViewerRulerGrid(root, controller, announce);
 		this.snapGlue = new ViewerSnapGlue(root, controller, announce);
 	}
 	get pageBreaks(): boolean {
 		return this.#breaks;
+	}
+	/** Page Setup, whose code loads when it is first opened. */
+	async #open(tab?: VisioPageSetupTab): Promise<void> {
+		const generation = this.controller.documentGeneration;
+		const shown = () => this.controller.state.document?.pages[this.controller.state.pageIndex]?.id;
+		const page = shown();
+		if (!page || !canEditDiagram(this.controller.state)) return;
+		try {
+			const { ViewerPageSetupDialog: Dialog } = await loadModule(
+				() => import('./viewer-page-setup-dialog'),
+			);
+			// The reader may have moved on while it loaded.
+			if (this.#disposed || generation !== this.controller.documentGeneration || shown() !== page)
+				return;
+			this.#dialog ??= new Dialog(this.root, this.controller, this.announce);
+			this.#dialog.show(tab);
+		} catch (error) {
+			this.announce(editErrorMessage(error));
+		}
 	}
 	#refusal(state: ViewerState): string | undefined {
 		if (!state.document?.pages[state.pageIndex]) return 'Open a drawing first.';
@@ -66,7 +87,7 @@ export class ViewerPageSetup {
 			this.#breaks = !this.#breaks;
 			return this.render(state);
 		}
-		if (command.op === 'dialog') return this.dialog.show(command.tab);
+		if (command.op === 'dialog') return void this.#open(command.tab);
 		const refusal = this.#refusal(state);
 		if (refusal !== undefined || !page || !state.document) return this.announce(refusal ?? '');
 		switch (command.op) {
@@ -139,22 +160,24 @@ export class ViewerPageSetup {
 		);
 	}
 	wire(): () => void {
+		this.#disposed = false;
 		const listener = (event: Event) => {
 			if ((event as CustomEvent<{ command?: unknown }>).detail?.command === 'page-setup-dialog')
-				this.dialog.show();
+				void this.#open();
 		};
 		this.root.addEventListener('office-command', listener);
 		const disposeRulerGrid = this.rulerGrid.wire();
 		const disposeSnapGlue = this.snapGlue.wire();
 		return () => {
 			this.root.removeEventListener('office-command', listener);
-			this.dialog.close();
+			this.#disposed = true;
+			this.#dialog?.close();
 			disposeRulerGrid();
 			disposeSnapGlue();
 		};
 	}
 	render(state: ViewerState): void {
-		this.dialog.render(state);
+		this.#dialog?.render(state);
 		this.rulerGrid.render(state);
 		this.snapGlue.render(state);
 		const page = state.document?.pages[state.pageIndex];
