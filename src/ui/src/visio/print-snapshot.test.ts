@@ -114,7 +114,7 @@ describe('immutable, display-based print artifacts', () => {
 		const result = createPrintSnapshot(model, { pageIndices: [0, 1] });
 		for (const [index, type] of ['png', 'jpeg'].entries()) {
 			const xml = parse(result.pages[index]!.svg);
-			expect(xml.querySelectorAll('#visio-export-image-1')).toHaveLength(1);
+			expect(xml.querySelectorAll('[id^="visio-export-image-"]')).toHaveLength(1);
 			expect(
 				xml.querySelector('image')!.getAttributeNS('http://www.w3.org/1999/xlink', 'href'),
 			).toMatch(new RegExp(`^data:image/${type};base64,`));
@@ -403,7 +403,8 @@ describe('no printing, mounting or mutable-byte validation bypass', () => {
 			return create(namespace, name, options);
 		});
 		const result = createPrintSnapshot(model, { pageIndices: [0, 1] });
-		const stableIds = (svg: string) => svg.replace(/(visio-(?:fill|image-clip)-)\d+/g, '$1id');
+		const stableIds = (svg: string) =>
+			svg.replace(/(visio-(?:fill|image-clip|export-image)-)\d+/g, '$1id');
 		expect({ ...result.usage, svgBytes: 0 }).toEqual({ ...before.usage, svgBytes: 0 });
 		expect(
 			result.pages.map((page) => ({ ...page, byteLength: 0, svg: stableIds(page.svg) })),

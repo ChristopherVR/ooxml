@@ -1,6 +1,6 @@
 import { pictureUrl } from 'ooxml-core/opc';
 import type { VisioImage } from 'ooxml-core/visio';
-import { svgElement } from './render-svg';
+import { svgElement, uniqueId } from './render-svg';
 
 const MAX_EMBEDDED_BYTES = 16 * 1024 * 1024;
 /** One reference per shared core image resource, with explicit per-render disposal. */
@@ -10,7 +10,6 @@ export class RenderResources {
 	#gradients = new Map<string, string>();
 	#disposed = false;
 	#embeddedBytes = 0;
-	#imageId = 0;
 	constructor(private readonly definitions?: SVGDefsElement) {}
 	get portable(): boolean {
 		return !!this.definitions;
@@ -45,7 +44,7 @@ export class RenderResources {
 					throw new Error('Embedded raster resources exceed the safe SVG export limit.');
 				this.#embeddedBytes += size;
 				const symbol = svgElement('symbol');
-				symbol.id = `visio-export-image-${++this.#imageId}`;
+				symbol.id = uniqueId('visio-export-image');
 				symbol.setAttribute('viewBox', '0 0 1 1');
 				symbol.setAttribute('preserveAspectRatio', 'none');
 				const node = svgElement('image');

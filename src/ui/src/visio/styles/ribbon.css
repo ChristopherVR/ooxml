@@ -214,8 +214,10 @@ office-ui-status-item[value=''] {
 	touch-action: none;
 }
 /* Connector tool: the shape under the pointer is the glue target (Visio's green glue box). */
-.viewport .paper [data-connect-target='true'] > path[data-geometry],
-.viewport .paper [data-connect-target='true'] > [data-soft-edges] > path[data-geometry] {
+.viewport
+	.paper
+	[data-connect-target='true']
+	path[data-geometry]:not([data-connect-target='true'] [data-shape-id] *) {
 	/* Drawing units (inches), like the canvas focus stroke; wins over a focused shape's dashes. */
 	stroke: var(--_vv-accent) !important;
 	stroke-width: 0.05 !important;

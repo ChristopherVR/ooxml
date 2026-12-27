@@ -39,7 +39,7 @@ describe('custom patterns', () => {
 		const [outline] = shape.geometry;
 		const base = paths.find((path) => path.getAttribute('d') === outline!.path)!;
 		expect(paint(base)).toEqual(['none', 'none']);
-		expect(base.getAttribute('pointer-events')).toBe('all');
+		expect(base.getAttribute('style')).toContain('var(--visio-hit, all)');
 		const tiles = paths.filter((path) => path.hasAttribute('clip-path'));
 		expect(tiles.map((path) => paint(path)[0])).toEqual(['#ffc800', '#006400', '#b4dcff']);
 		for (const tile of tiles) {
@@ -51,7 +51,7 @@ describe('custom patterns', () => {
 	it('draws a line pattern instead of the line, which still takes the pointer', () => {
 		const { paths, warnings, dispose } = draw('bent bends', { interactive: true });
 		expect(paint(paths[0]!)).toEqual(['none', 'none']);
-		expect(paths[0]!.getAttribute('pointer-events')).toBe('stroke');
+		expect(paths[0]!.getAttribute('style')).toContain('var(--visio-hit, stroke)');
 		expect(paths.slice(1).map((path) => paint(path)[0])).toEqual(['#ffc800', '#008000', '#ff0000']);
 		expect([...warnings].join(' ')).not.toMatch(/pattern|Arrowhead/);
 		dispose();

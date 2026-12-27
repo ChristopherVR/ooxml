@@ -9,9 +9,8 @@ import {
 	visioRenderedGradientStops,
 	visioStrokeGradient,
 } from 'ooxml-core/visio/ui';
-import { safeColor, svgElement, matrix } from './render-svg';
+import { safeColor, svgElement, matrix, uniqueId } from './render-svg';
 import type { RenderResources } from './render-resources';
-let gradientId = 0;
 export function fillPaint(
 	style: Pick<VisioStyle, 'fill' | 'fillPattern' | 'fillGradient'>,
 	defs: SVGDefsElement,
@@ -22,7 +21,7 @@ export function fillPaint(
 	if (style.fillPattern) {
 		const paint = style.fillPattern,
 			pattern = svgElement('pattern');
-		pattern.id = `visio-fill-${++gradientId}`;
+		pattern.id = uniqueId('visio-fill');
 		pattern.setAttribute('data-office-pattern', 'image');
 		pattern.setAttribute('patternUnits', 'userSpaceOnUse');
 		pattern.setAttribute('width', String(paint.width));
@@ -48,7 +47,7 @@ export function fillPaint(
 	if (paint.type === 'regions') {
 		const stops = visioRenderedGradientStops(paint);
 		const pattern = svgElement('pattern');
-		pattern.id = `visio-fill-${++gradientId}`;
+		pattern.id = uniqueId('visio-fill');
 		pattern.setAttribute('patternUnits', 'objectBoundingBox');
 		pattern.setAttribute('patternContentUnits', 'objectBoundingBox');
 		pattern.setAttribute('width', '1');
@@ -146,7 +145,7 @@ function gradientPaint(
 		if (cached) return cached;
 	}
 	const gradient = svgElement(paint.type === 'radial' ? 'radialGradient' : 'linearGradient');
-	gradient.id = `visio-fill-${++gradientId}`;
+	gradient.id = uniqueId('visio-fill');
 	if (paint.type === 'radial') {
 		gradient.setAttribute(
 			'gradientUnits',

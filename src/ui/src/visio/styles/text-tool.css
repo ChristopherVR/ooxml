@@ -38,10 +38,8 @@
 .text-box-draft-frame {
 	pointer-events: none;
 }
-.paper [data-shape-id][data-selected='true'] > [data-text-hit],
-.paper [data-shape-id]:focus-visible > [data-text-hit],
-.paper [role='button'][data-selected='true'] [data-text-hit],
-.paper [role='button']:focus-visible [data-text-hit] {
+.paper [data-selected='true'] [data-text-hit]:not([data-selected='true'] [data-shape-id] *),
+.paper [data-shape-id]:focus-visible [data-text-hit]:not(:focus-visible [data-shape-id] *) {
 	stroke: var(--_vv-accent);
 	stroke-width: 1px;
 }

@@ -1,0 +1,66 @@
+import { padVisioBox, type VisioBox } from 'ooxml-core/visio/ui';
+
+/**
+ * What the effects of a page may cost. A browser paints a filter or a mask pixel by pixel, so its
+ * time grows with the area it covers and, zoomed in, with the reach of its blur; nodes that are
+ * drawn again cost what nodes cost. Measured in Chromium without a graphics card
+ * (`docs/visio/parity.md`): a page that uses all of it is painted in about a second at 100% and two
+ * at 400%.
+ */
+const MAX_AREA = 20_000;
+/** What an inch of blur adds, as a share of the area. */
+const BLUR = 2.5;
+/** What any filter costs, however small, in square inches. */
+const SMALLEST = 5;
+const MAX_COPIED = 20_000;
+
+export const EFFECTS_OMITTED =
+	'Some glows and reflections were omitted because they exceed the safe drawing limit.';
+
+export interface EffectBudget {
+	/** Width and height of the page in inches. */
+	page: readonly [width: number, height: number];
+	warnings: Set<string>;
+	/** Shapes and paths drawn, and what was drawn again for a glow, a reflection or a shadow. */
+	nodes: number;
+	copied: number;
+	castCost: number;
+	/** Square inches that filters and masks paint, weighted by their blur. */
+	area: number;
+}
+/** Everything painted so far, copies included. */
+export const spentSoFar = ({ nodes, copied, castCost, area }: EffectBudget) => ({
+	nodes: nodes + copied + castCost,
+	area,
+});
+export type Spent = ReturnType<typeof spentSoFar>;
+
+/** What a filter over a box of the page costs; what lies beside the page is not painted. */
+export function effectArea(
+	{ page: [width, height] }: EffectBudget,
+	box: VisioBox,
+	blur: number,
+): number {
+	const [left, bottom, right, top] = padVisioBox(box, blur);
+	const across = Math.min(right, width) - Math.max(left, 0),
+		up = Math.min(top, height) - Math.max(bottom, 0);
+	return SMALLEST + Math.max(0, across) * Math.max(0, up) * (1 + BLUR * blur);
+}
+
+/** How many more nodes a page has room to draw again. */
+export const roomForCopies = ({ copied }: EffectBudget): number => MAX_COPIED - copied;
+
+/** Counts an effect. False, with a note, once that is too much for the page. */
+export function admitEffect(
+	budget: EffectBudget,
+	{ nodes = 0, area = 0 }: Partial<Spent>,
+	omitted = EFFECTS_OMITTED,
+): boolean {
+	if (nodes > roomForCopies(budget) || budget.area + area > MAX_AREA) {
+		budget.warnings.add(omitted);
+		return false;
+	}
+	budget.copied += nodes;
+	budget.area += area;
+	return true;
+}

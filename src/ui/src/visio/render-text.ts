@@ -1,5 +1,6 @@
 import { visioCasedPieces, type VisioText, type VisioTextRun } from 'ooxml-core/visio';
 import { visioFontStack } from './font-stack';
+import { boxPath, note } from './render-silhouette';
 import { matrix, safeColor, svgElement } from './render-svg';
 import {
 	createTextLayoutBudget,
@@ -84,21 +85,32 @@ function appendUnderlinedRuns(
 	}
 }
 
+/** Where a line of text begins and ends. */
+function lineEnds(line: ParagraphLayout['lines'][number]): [start: number, end: number] {
+	const filled = line.align === 'distributed' || (line.align === 'justify' && !line.last);
+	const width = filled ? line.availableWidth : line.width;
+	const x = line.x - { start: 0, middle: width / 2, end: width }[line.anchor];
+	return [x, x + width];
+}
+
+/** The boxes of the letters of each line, about as high as they are, as path data. */
+const linesPath = ({ lines, top }: ParagraphLayout, size: number): string =>
+	lines
+		.map((line) => {
+			const [start, end] = lineEnds(line);
+			return boxPath([start, top + line.y - 0.65 * size, end, top + line.y]);
+		})
+		.join(' ');
+
 /** One rectangle behind the whole block: as wide as its widest line, all its lines high. */
 function appendBackground(
 	group: SVGElement,
 	text: VisioText,
 	{ lines, height, top }: ParagraphLayout,
 ): void {
-	let left = Infinity,
-		right = -Infinity;
-	for (const line of lines) {
-		const filled = line.align === 'distributed' || (line.align === 'justify' && !line.last);
-		const width = filled ? line.availableWidth : line.width;
-		const x = line.x - { start: 0, middle: width / 2, end: width }[line.anchor];
-		left = Math.min(left, x);
-		right = Math.max(right, x + width);
-	}
+	const ends = lines.map(lineEnds);
+	const left = Math.min(...ends.map(([start]) => start)),
+		right = Math.max(...ends.map(([, end]) => end));
 	const rectangle = svgElement('rect');
 	rectangle.setAttribute('x', String(left));
 	rectangle.setAttribute('y', String(top));
@@ -237,6 +249,6 @@ export function renderText(
 	if (layout.overflows) warnings.add('Text exceeds its saved text-box height.');
 	group.append(behind);
 	if (underlines.firstChild) group.append(underlines);
-	group.append(node);
+	group.append(note(node, { frame: () => linesPath(layout, text.fontSize) }));
 	return group;
 }

@@ -225,11 +225,12 @@ describe('embedded raster resources and export bounds', () => {
 		expect(Uint8Array.from(atob(data.split(',')[1]!), (point) => point.charCodeAt(0))).toEqual(
 			original.image!.bytes,
 		);
+		const { id } = xml.querySelector('symbol')!;
 		expect(
 			Array.from(xml.querySelectorAll('use'), (node) =>
 				node.getAttributeNS('http://www.w3.org/1999/xlink', 'href'),
 			),
-		).toEqual(['#visio-export-image-1', '#visio-export-image-1']);
+		).toEqual([`#${id}`, `#${id}`]);
 		expect(xml.querySelector('use')?.getAttribute('transform')).toBe(
 			'translate(0.1 0.8999999999999999) scale(1 -1)',
 		);

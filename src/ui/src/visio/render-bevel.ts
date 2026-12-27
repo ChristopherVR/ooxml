@@ -7,9 +7,7 @@ import {
 	type SolidRender,
 } from 'ooxml-core/visio/ui';
 import { append, effectGroup, setAttributes } from './render-effects';
-import { svgElement } from './render-svg';
-
-let bevelId = 0;
+import { svgElement, uniqueId } from './render-svg';
 
 /**
  * Bevel: the shape's filled geometry becomes a height field and is lit by the filter `bevelFilter`
@@ -36,7 +34,7 @@ export function renderBevel(
 				composeVisioTransform(world, projectionMatrix(solid.projection, shape.width, shape.height)),
 		);
 	if (!plan) return undefined;
-	const id = `visio-bevel-${++bevelId}`;
+	const id = uniqueId('visio-bevel');
 	const filter = append(defs, 'filter', {
 		id,
 		filterUnits: 'userSpaceOnUse',

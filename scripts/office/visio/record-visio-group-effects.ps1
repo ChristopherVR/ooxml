@@ -1,6 +1,8 @@
+# Windows PowerShell 5.1 never comes back from opening the second drawing.
+#Requires -Version 7
 # Glow, reflection and soft edges set on a group, on its members and on both, as PNG exports of a
 # drawing this script makes. The same cases are drawn once per effect, one page each; the page `mixed`
-# has several effects at once and other special cases. A second drawing has the effects of a theme.
+# has several effects at once and other special cases, and `more` shadows, bevels, turned and thin members. A second drawing has the effects of a theme.
 # Uses an invisible Visio instance of its own.
 param(
     [string]$OutputDirectory = (Join-Path $env:TEMP ('visio-group-effects-' + [guid]::NewGuid())),
@@ -162,6 +164,38 @@ try {
     New-Case 'group itself hidden, glow' { $g = New-Group (Apart); Add-Outline $g 0.1 -0.1 0.8 0.5; Set-Cells $g @{ DisplayMode = '0' }; Set-Cells $g $gl; $g } | Out-Null
     New-Case 'soft edges and shadow' { $s = New-Box 0.9 1.4 1.2 0.8; Set-Cells $s $shadow; Set-Cells $s @{ SoftEdgesSize = '10 pt' }; $s } | Out-Null
     Export-VisioPagePng $app $page (Join-Path $OutputDirectory 'mixed.png') $PixelsPerInch
+
+    # What a group casts a shadow of once it has an effect, and what else effects repeat.
+    New-Page 'more' $document.Pages.Add()
+    $own = $shadow.Clone(); $own.ShapeShdwShow = 0
+    $never = $shadow.Clone(); $never.ShapeShdwShow = 2
+    $turn = @{ RotationXAngle = '40 deg'; RotationType = 1 }
+    New-Case 'own shadow' { $g = New-Group (Apart); Add-Outline $g 0.1 -0.1 0.8 0.5; Set-Cells $g $own; $g } | Out-Null
+    New-Case 'own shadow, glow' { $g = New-Group (Apart); Add-Outline $g 0.1 -0.1 0.8 0.5; Set-Cells $g $own; Set-Cells $g $gl; $g } | Out-Null
+    New-Case 'own shadow, reflection' { $g = New-Group (Apart); Add-Outline $g 0.1 -0.1 0.8 0.5; Set-Cells $g $own; Set-Cells $g $re; $g } | Out-Null
+    New-Case 'own shadow, soft edges' { $g = New-Group (Apart); Add-Outline $g 0.1 -0.1 0.8 0.5; Set-Cells $g $own; Set-Cells $g $effects.soft.group; $g } | Out-Null
+    New-Case 'own shadow, glow, no geometry' { $g = New-Group (Apart); Set-Cells $g $own; Set-Cells $g $gl; $g } | Out-Null
+    New-Case 'own shadow, reflection, no geometry' { $g = New-Group (Apart); Set-Cells $g $own; Set-Cells $g $re; $g } | Out-Null
+    New-Case 'own shadow, no geometry' { $g = New-Group (Apart); Set-Cells $g $own; $g } | Out-Null
+    New-Case 'shadow 2, glow' { $g = New-Group (Apart); Set-Cells $g $never; Set-Cells $g $gl; $g } | Out-Null
+    New-Case 'member shadow, own shadow, glow' { $g = New-Group (Apart $own); Set-Cells $g $own; Set-Cells $g $gl; $g } | Out-Null
+    New-Case 'inner own shadow, glow' { $i = New-Group (Apart); Set-Cells $i $own; Set-Cells $i $gl; New-Group @($i, (New-Box 0.3 2.3 0.3 0.3)) } | Out-Null
+    New-Case 'inner own shadow, outer glow' { $i = New-Group (Apart); Set-Cells $i $own; $g = New-Group @($i, (New-Box 0.3 2.3 0.3 0.3)); Set-Cells $g $gl; $g } | Out-Null
+    New-Case 'soft shadow of a member, glow' { $g = New-Group (Apart $own); Set-Cells $g.Shapes.Item(1) @{ ShapeShdwBlur = '16 pt'; ShdwForegndTrans = '50%' }; Set-Cells $g $gl; $g } | Out-Null
+    New-Case 'text of a turned group, glow' { $g = New-Group (Apart); Add-Outline $g 0.1 -0.1 0.8 0.5; Set-Cells $g $large; $g.Text = 'Abc'; Set-Cells $g $turn; Set-Cells $g $gl; $g } | Out-Null
+    New-Case 'turned member, glow' { $s = New-Box 0.9 1.4 1.2 0.8 $large; $s.Text = 'Abc'; Set-Cells $s $turn; $g = New-Group @($s, (New-Box 0.3 2.3 0.3 0.3)); Set-Cells $g $gl; $g } | Out-Null
+    New-Case 'bevel, reflection' { $s = New-Box 0.9 1.4 1.2 0.8; Set-Cells $s @{ BevelTopType = 1; BevelTopWidth = '12 pt'; BevelTopHeight = '12 pt' }; Set-Cells $s $re; $s } | Out-Null
+    New-Case 'bevel in a group, reflection' { $s = New-Box 0.9 1.4 1.2 0.8; Set-Cells $s @{ BevelTopType = 1; BevelTopWidth = '12 pt'; BevelTopHeight = '12 pt'; Angle = '30 deg' }; $g = New-Group @($s, (New-Box 0.3 2.3 0.3 0.3)); Set-Cells $g $re; $g } | Out-Null
+    New-Case 'bevel, both reflected' { $s = New-Box 0.9 1.7 1.2 0.6; Set-Cells $s @{ BevelTopType = 1; BevelTopWidth = '12 pt'; BevelTopHeight = '12 pt' }; Set-Cells $s $rm; $g = New-Group @($s, (New-Box 0.3 2.3 0.3 0.3)); Set-Cells $g $re; $g } | Out-Null
+    New-Case 'dashed line, glow' { $l = $page.DrawLine($left + 0.7, $bottom + 1.8, $left + 2.3, $bottom + 1.8); Set-Cells $l @{ LinePattern = 2; LineWeight = '6 pt' }; $g = New-Group @($l, (New-Box 0.7 2.3 0.3 0.3)); Set-Cells $g $gl; $g } | Out-Null
+    New-Case 'text box, reflection' { $s = New-Box 0.9 1.4 1.2 0.8 $large; $s.Text = 'Abc'; Set-Cells $s @{ FillPattern = 0; LinePattern = 0 }; Set-Cells $s $re; $s } | Out-Null
+    New-Case 'picture, large glow' { $i = $page.Import($picture); Set-Cells $i @{ PinX = "$($left + 1.5) in"; PinY = "$($bottom + 1.6) in"; Width = '1 in'; Height = '1 in' }; Set-Cells $i $gl; Set-Cells $i @{ GlowSize = '40 pt' }; $i } | Out-Null
+    New-Case 'picture, shadow' { $i = $page.Import($picture); Set-Cells $i @{ PinX = "$($left + 1.5) in"; PinY = "$($bottom + 1.6) in"; Width = '1 in'; Height = '1 in' }; Set-Cells $i $own; $i } | Out-Null
+    New-Case 'thin lines, large glow' { $l = $page.DrawLine($left + 0.8, $bottom + 1.2, $left + 2.2, $bottom + 2.0); $k = $page.DrawLine($left + 0.8, $bottom + 2.0, $left + 1.4, $bottom + 2.0); $g = New-Group @($l, $k); Set-Cells $g $gl; Set-Cells $g @{ GlowSize = '30 pt' }; $g } | Out-Null
+    New-Case 'text, large glow' { $s = New-Box 0.9 1.4 1.2 0.8 $large; $s.Text = 'Abc'; Set-Cells $s @{ FillPattern = 0; LinePattern = 0 }; $g = New-Group @($s, (New-Box 0.9 2.3 0.2 0.2)); Set-Cells $g $gl; Set-Cells $g @{ GlowSize = '30 pt' }; $g } | Out-Null
+    New-Case 'reflected member, soft shadow, glow' { $g = New-Group (Apart $rm); Set-Cells $g $shadow; Set-Cells $g @{ ShapeShdwBlur = '6 pt' }; Set-Cells $g $gl; $g } | Out-Null
+    New-Case 'extruded member, glow' { $s = New-Box 0.9 1.4 1.0 0.7; Set-Cells $s @{ BevelDepthSize = '30 pt'; RotationXAngle = '35 deg'; RotationYAngle = '-20 deg'; RotationType = 1 }; $g = New-Group @($s, (New-Box 0.3 2.3 0.3 0.3)); Set-Cells $g $gl; $g } | Out-Null
+    Export-VisioPagePng $app $page (Join-Path $OutputDirectory 'more.png') $PixelsPerInch
     $document.SaveAs((Join-Path $OutputDirectory 'group-effects-native.vsdx')) | Out-Null
 
     $copy = Join-Path $OutputDirectory 'group-effects-theme-native.vsdx'

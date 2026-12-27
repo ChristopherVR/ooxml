@@ -17,6 +17,7 @@ import { visioDrawsArrowheads, visioLineJumpPaths } from 'ooxml-core/visio';
 import { fillPaint, linePaint } from './render-fill';
 import { renderImage } from './render-image';
 import { renderEmbeddedChart } from './render-embedded-chart';
+import { pictureFrame } from './render-picture-clip';
 import { renderForeignVectorShape } from './render-foreign-vector-shape';
 import {
 	ForeignVectorBudget,
@@ -38,10 +39,12 @@ import {
 import { createTextLayoutBudget, type TextLayoutBudget } from './text-layout';
 import { renderText } from './render-text';
 import { outlinePath } from './render-outline';
-import { drawPattern } from './render-pattern';
-import { renderShadow } from './render-shadow';
+import { drawPattern, takePointer } from './render-pattern';
+import { castsWhole, renderShadow } from './render-shadow';
 import { renderShapeEffects } from './render-effects';
-import { drawnSoFar, renderGroupGlow, renderReflection, type CopyContext } from './render-copies';
+import { spentSoFar } from './render-budget';
+import { renderGroupGlow, renderReflection, type CopyContext } from './render-copies';
+import { note } from './render-silhouette';
 import { flatContent, renderBevel, rotation3dWrapper } from './render-bevel';
 import { renderSolid } from './render-solid';
 
@@ -49,6 +52,9 @@ const NS = 'http://www.w3.org/2000/svg';
 export function svgElement<K extends keyof SVGElementTagNameMap>(name: K): SVGElementTagNameMap[K] {
 	return document.createElementNS(NS, name);
 }
+// An id has to differ from those of another export too: two SVG files in one HTML page share theirs.
+let lastId = 1e11 + Math.floor(Math.random() * 8e11);
+export const uniqueId = (name: string): string => `${name}-${++lastId}`;
 export function safeColor(value: string, fallback = '#273c46'): string {
 	return /^(#[\da-f]{3,8}|[a-z]+|(?:rgb|hsl)a?\([\d.,%\s+-]+\))$/i.test(value) ? value : fallback;
 }
@@ -151,6 +157,7 @@ function renderPageCore(
 	root.setAttribute('transform', `translate(0 ${page.height}) scale(1 -1)`);
 	svg.append(root);
 	const context: RenderContext = {
+		page: [page.width, page.height],
 		pageHeight: page.height,
 		defs,
 		warnings: new Set(),
@@ -165,8 +172,8 @@ function renderPageCore(
 		jumps: new Map(),
 		drawn: new Map(),
 		castCost: 0,
-		castGlows: 0,
 		copied: 0,
+		area: 0,
 	};
 	try {
 		for (const layer of pages) {
@@ -244,17 +251,16 @@ function drawShape(
 			drawShape(child, group, context, pageId, world, inner);
 	};
 	context.drawn.set(shape, { paths: [], shown });
-	const before = drawnSoFar(context);
+	const before = spentSoFar(context);
 	const mode = shape.kind === 'group' ? shape.groupDisplayMode : undefined;
 	if (mode === 0 || mode === 2) children();
 	if (mode !== 0) own();
 	if (mode !== 0 && mode !== 2) children();
 	// Visio paints nothing at all of a group with an effect and DisplayMode 0; its members stay here.
 	const whole = shown && mode !== 0;
-	if (whole) renderGroupGlow(shape, group, world, context, before);
+	if (whole) renderGroupGlow(shape, group, world, context);
 	// A group that casts the shadow of all it draws lies on it as a whole.
-	const shadow =
-		title && shape.style.shadow?.group ? renderShadow(shape, world, context) : undefined;
+	const shadow = title && castsWhole(shape) ? renderShadow(shape, world, context) : undefined;
 	if (shadow) title!.after(shadow);
 	if (whole) renderReflection(shape, group, world, context, before);
 }
@@ -295,7 +301,7 @@ function drawOwn(
 		hit.setAttribute('width', String(shape.text.width));
 		hit.setAttribute('height', String(shape.text.height));
 		hit.setAttribute('fill', 'transparent');
-		hit.setAttribute('pointer-events', 'all');
+		takePointer(hit, 'all');
 		hit.setAttribute('vector-effect', 'non-scaling-stroke');
 		flat.append(hit);
 	}
@@ -360,13 +366,14 @@ function drawOwn(
 		.flat()
 		.map(({ path }) => visioPathBox(path, VISIO_IDENTITY_TRANSFORM));
 	drawing.reach = Math.max(0, ...reaches.map((box) => (box ? box[2] - box[0] : 0)));
-	const effects = renderShapeEffects(shape, outlines, defs, world, arrows);
-	const glow = effects.glow?.(safeColor(shape.style.glow!.color, '#000000'));
+	for (const [path, glyphs] of arrows) note(path, { arrows: glyphs });
+	const effects = renderShapeEffects(shape, outlines, defs, world, arrows, context);
+	const glow = effects.glow?.draw(safeColor(shape.style.glow!.color, '#000000'));
 	if (glow) {
 		drawing.glow = effects.glow!;
 		group.insertBefore(glow, paths[0]!);
 	}
-	const shadow = shape.style.shadow?.group ? undefined : renderShadow(shape, world, context);
+	const shadow = castsWhole(shape) ? undefined : renderShadow(shape, world, context);
 	if (shadow) group.insertBefore(shadow, glow ?? paths[0]!);
 	const bevel = renderBevel(shape, outlines, defs, world, solid);
 	if (bevel) group.append(bevel);
@@ -390,7 +397,7 @@ function drawOwn(
 	const raster = renderImage(shape, resources);
 	if (raster) flat.append(raster);
 	const chart = renderEmbeddedChart(shape);
-	if (chart) flat.append(chart);
+	if (chart) flat.append(note(chart, { frame: () => pictureFrame(shape) }));
 	const vector = renderForeignVectorShape(shape, context.vectorBudget);
 	if (vector) flat.append(vector);
 	if (!shape.text.hidden && shape.text.plainText) {

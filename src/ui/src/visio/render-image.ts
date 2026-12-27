@@ -2,9 +2,8 @@ import type { VisioImage, VisioShape } from 'ooxml-core/visio';
 import { visioPictureTone } from 'ooxml-core/visio/ui';
 import type { RenderResources } from './render-resources';
 import { clipPicture } from './render-picture-clip';
-import { svgElement } from './render-svg';
+import { svgElement, uniqueId } from './render-svg';
 
-let filterId = 0;
 /** The PDF export finds these filters by their id. */
 export const TONE_FILTER_PREFIX = 'visio-image-adjust-';
 
@@ -14,7 +13,7 @@ function toneFilter(image: VisioImage): SVGFilterElement | undefined {
 	if (!tone) return undefined;
 	const { slope, intercept, exponent } = tone;
 	const filter = svgElement('filter') as SVGFilterElement;
-	filter.id = `${TONE_FILTER_PREFIX}${++filterId}`;
+	filter.id = uniqueId(TONE_FILTER_PREFIX.slice(0, -1));
 	filter.setAttribute('color-interpolation-filters', 'sRGB');
 	const transfer = (attributes: Record<string, string | number>) => {
 		const step = svgElement('feComponentTransfer');

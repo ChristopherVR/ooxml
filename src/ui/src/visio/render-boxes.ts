@@ -8,6 +8,7 @@ import {
 	type SolidRender,
 	type VisioBox,
 } from 'ooxml-core/visio/ui';
+import type { Halo } from './render-effects';
 
 /** What was drawn for a shape, for the effects that repeat it. */
 export interface Drawn {
@@ -22,12 +23,7 @@ export interface Drawn {
 	/** How far the arrowheads reach beyond the outline. */
 	reach?: number;
 	text?: SVGElement;
-	/** The glow again in another colour, for the shadow it casts. */
-	glow?: (color: string) => SVGElement;
-	/** How many effects that copy what they hold lie inside each other here. */
-	copies?: number;
-	/** Nodes such an effect paints again. */
-	cost?: number;
+	glow?: Halo;
 	boxes?: DrawnBoxes;
 }
 export type DrawnShapes = Map<VisioShape, Drawn>;

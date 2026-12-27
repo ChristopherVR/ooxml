@@ -2251,8 +2251,8 @@ installed Visio 16 build is used to check that saved files open without repair.
 
 - [ ] **P2** Visio fills and shadows that still differ from Visio 16
       (`fills-shadows-native.md` has the recorded behaviour). The text of a shape with fill pattern 0
-      casts a shadow in Visio and none here. The shadow of a group leaves out the text, pictures and
-      arrowheads of its members. Oblique and scaled shadows are drawn as plain offset shadows, and
+      casts a shadow in Visio and none here, and so does a picture, around what is opaque in it. The shadow
+      of a group leaves out the text, pictures and arrowheads of its members. Oblique and scaled shadows are drawn as plain offset shadows, and
       inner shadows are left out. A hatched fill casts an even shadow, where Visio casts the hatch
       itself in the shadow color. A group whose `DisplayMode` comes from a style draws its own
       geometry behind its members, not in front. A line gradient that is on without stops of its own is drawn in the line color, where
@@ -2323,11 +2323,14 @@ installed Visio 16 build is used to check that saved files open without repair.
       Visio when its group has a glow, a reflection or the shadow of all it draws, and a group with
       `DisplayMode` 0 vanishes with its members when it has one; here the first stays hidden and the
       second shows its members without the effect. The shadow of a group leaves out the reflections of its
-      members, and a shape with soft edges casts a hard shadow. In a PDF, a glow surrounds the whole box of
-      a picture and leaves out the reflections of members, the glow of text is uneven in a standard font and
-      thin in a group with more than 64 texts, and a blurred reflection stays sharp, with a notice, when it
-      holds a picture, a glow or text in a standard font. A page repeats at most 20,000 nodes for these effects,
-      four inside each other; past that the glow or reflection is left out, with a notice.
+      members unless the group glows, and a shape with soft edges casts a hard shadow. Visio paints the glow
+      of a group turned in 3-D narrower. In a PDF, a glow surrounds the whole box of a picture and leaves
+      out the reflections of members, the glow of text is uneven in a standard font and thin in a group with
+      more than 64 texts, and a blurred reflection stays sharp, with a notice, when it holds a picture, a
+      glow or text in a standard font. The effects of a page may paint 20,000 weighted square inches and
+      repeat 20,000 nodes (`src/ui/src/visio/render-budget.ts`); past that a glow or reflection is left out,
+      with a notice. Within a glow, more than some thousand letters, or fewer if the glow is wide, glow as
+      lines and not as letters, and so do pictures of many parts as their frame.
 
 - [ ] **P2** Patterns a drawing defines itself (`USE("name")`), measured against Visio 16 on 2026-12-27
       (`custom-patterns-native.md`), are drawn; what is left: pictures inside a pattern are not drawn,

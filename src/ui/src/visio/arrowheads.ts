@@ -6,10 +6,8 @@ import {
 	type VisioGeometryEnd,
 	type VisioStyle,
 } from 'ooxml-core/visio';
-import { safeColor, svgElement } from './render-svg';
+import { safeColor, svgElement, uniqueId } from './render-svg';
 import type { RenderResources } from './render-resources';
-
-let markerId = 0;
 
 /** One line end as drawn: a glyph in local y-up inches, with its tip at the origin. */
 export interface ArrowGlyph {
@@ -95,7 +93,7 @@ function arrowMarker(
 	const existing = resources?.cachedMarker(key);
 	if (existing) return existing;
 	const marker = svgElement('marker');
-	marker.id = `visio-arrow-${++markerId}`;
+	marker.id = uniqueId('visio-arrow');
 	for (const [name, value] of [
 		['viewBox', '-1 -1 2 2'],
 		['refX', String(arrow.setback ? -arrow.setback : 0)],

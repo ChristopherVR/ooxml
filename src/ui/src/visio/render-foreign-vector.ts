@@ -5,9 +5,9 @@ import {
 	type VisioForeignVectorCommand,
 } from 'ooxml-core/visio';
 import { ForeignVectorBudget } from 'ooxml-core/visio/ui';
+import { uniqueId } from './render-svg';
 
 const NS = 'http://www.w3.org/2000/svg';
-let nextResource = 0;
 const pathData = (commands: readonly VisioForeignVectorCommand[]) =>
 	commands
 		.map(({ command, values }) => `${command}${values.length ? ' ' + values.join(' ') : ''}`)
@@ -22,7 +22,7 @@ export function renderForeignVector(
 	const element = <K extends keyof SVGElementTagNameMap>(tag: K) => owner.createElementNS(NS, tag);
 	const root = element('svg'),
 		defs = element('defs'),
-		prefix = `visio-vector-${++nextResource}-`;
+		prefix = `${uniqueId('visio-vector')}-`;
 	root.setAttribute('viewBox', `0 0 ${scene.width} ${scene.height}`);
 	root.setAttribute('width', String(scene.width));
 	root.setAttribute('height', String(scene.height));

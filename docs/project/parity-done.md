@@ -6232,7 +6232,9 @@ An item here works within the scope it describes. It is not a claim of Office pa
 - [x] **P2** The glow of a group is painted once around all it draws (members, their text, pictures,
       arrowheads, shadows and own effects), and a reflection, of a group or of one shape, mirrors all of
       that towards the bottom of the page however the shape is turned, for effects from the theme, a style or
-      a master too. Soft edges of a group change its own geometry only, as before. Evidence:
+      a master too. A group with a shadow of its own geometry casts that of all it draws once it has a glow
+      or a reflection, the glow included and beneath it. The mirrored bevel of a shape is lit as in the
+      shape. Soft edges of a group change its own geometry only, as before. Evidence:
       `src/ui/src/visio/render-copies.test.ts` and, against Visio 16's PNG exports,
       `e2e/visio/group-effects.spec.ts` (`group-effects-native.md`).
 

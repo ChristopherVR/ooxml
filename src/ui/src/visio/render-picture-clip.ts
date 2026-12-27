@@ -1,7 +1,10 @@
 import type { VisioShape } from 'ooxml-core/visio';
-import { svgElement } from './render-svg';
+import { note } from './render-silhouette';
+import { svgElement, uniqueId } from './render-svg';
 
-let clipId = 0;
+/** The outline a picture is cut to, as path data. */
+export const pictureFrame = ({ pictureClip, width, height }: VisioShape): string =>
+	pictureClip ?? `M 0 0 H ${width} V ${height} H 0 Z`;
 
 /**
  * Cut `picture` to the outline the shape names for it (`pictureClip`), or else to the shape's
@@ -18,7 +21,7 @@ export function clipPicture(
 		defs = svgElement('defs'),
 		clip = svgElement('clipPath'),
 		cropped = svgElement('g');
-	clip.id = `${prefix}-${++clipId}`;
+	clip.id = uniqueId(prefix);
 	clip.setAttribute('clipPathUnits', 'userSpaceOnUse');
 	if (shape.pictureClip === undefined) {
 		const frame = svgElement('rect');
@@ -35,5 +38,5 @@ export function clipPicture(
 	cropped.setAttribute('clip-path', `url(#${clip.id})`);
 	cropped.append(picture);
 	group.append(defs, cropped);
-	return group;
+	return note(group, { frame: () => pictureFrame(shape) });
 }

@@ -15,27 +15,33 @@ import {
 import { drawnBoxes, shapeBox, type Drawn, type DrawnShapes } from './render-boxes';
 import { fillPaint, linePaint } from './render-fill';
 import { append, bounds, effectGroup, glowsWhole, scale, setAttributes } from './render-effects';
+import { admitEffect, effectArea, type EffectBudget } from './render-budget';
 import type { RenderResources } from './render-resources';
-import { matrix, safeColor, svgElement } from './render-svg';
+import { note } from './render-silhouette';
+import { matrix, safeColor, svgElement, uniqueId } from './render-svg';
 
-let shadowId = 0;
 /** Bounds what nested groups that each cast the shadow of all their members can add to a page. */
 const MAX_CAST_COST = 20_000;
-/** Glows of members in the shadow of their group: each needs a filter, far slower than an outline. */
-const MAX_CAST_GLOWS = 100;
 
 const OMITTED = 'Some shadows were omitted because they exceed the safe drawing limit.';
 
 /** What casting shadows needs from the page being drawn. */
-export interface ShadowContext {
+export interface ShadowContext extends EffectBudget {
 	defs: SVGDefsElement;
 	resources: RenderResources;
 	pageHeight: number;
-	warnings: Set<string>;
 	drawn: DrawnShapes;
-	castCost: number;
-	castGlows: number;
 }
+
+/**
+ * Whether a group casts the shadow of all it draws. Visio also does so for a group that casts the
+ * shadow of its own geometry (`shadowScope`), once it has a glow or a reflection; one without
+ * geometry then still casts none.
+ */
+export const castsWhole = ({ kind, geometry, style }: VisioShape): boolean =>
+	!!style.shadow &&
+	(!!style.shadow.group ||
+		(kind === 'group' && geometry.length > 0 && !!(style.glow || style.reflection)));
 
 /** Counts work done again for the copies in a group's shadow. True once a page is over the limit. */
 function overspent(context: ShadowContext, cost: number): boolean {
@@ -45,14 +51,8 @@ function overspent(context: ShadowContext, cost: number): boolean {
 	return true;
 }
 /** The shadow of the glow of a member, while the page has room for it. */
-function memberGlow(context: ShadowContext, { glow, cost = 1 }: Drawn, color: string) {
-	if (!glow) return [];
-	if (++context.castGlows > MAX_CAST_GLOWS) {
-		context.warnings.add(OMITTED);
-		return [];
-	}
-	return overspent(context, cost) ? [] : [glow(color)];
-}
+const memberGlow = (context: ShadowContext, { glow }: Drawn, color: string) =>
+	glow && !overspent(context, 1) && admitEffect(context, glow, OMITTED) ? [glow.draw(color)] : [];
 
 const inColor = (gradient: VisioFillGradient, color: string): VisioFillGradient => ({
 	...gradient,
@@ -99,7 +99,7 @@ function silhouettes(
 	const result: SVGElement[] = [];
 	// The glow casts a shadow with the shape.
 	if (glow && !glowsWhole(shape))
-		result.push(...(inGroup ? memberGlow(context, drawn, color) : [glow(color)]));
+		result.push(...(inGroup ? memberGlow(context, drawn, color) : [glow.draw(color)]));
 	for (const source of sources) {
 		const d = source.getAttribute('d') ?? '';
 		// A shape's own shadow is drawn once; only the copies in groups can multiply.
@@ -171,7 +171,7 @@ function groupSilhouettes(
 	}
 	const drawn = context.drawn.get(shape);
 	if (!drawn?.glow || !glowsWhole(shape)) return [...own, ...members];
-	const halo = member ? memberGlow(context, drawn, color) : [drawn.glow(color)];
+	const halo = member ? memberGlow(context, drawn, color) : [drawn.glow.draw(color)];
 	return [...halo, ...own, ...members];
 }
 
@@ -216,7 +216,8 @@ function castShadow(
 	const at = placed(world, shadow);
 	if (!at) return undefined;
 	const color = safeColor(shadow.color, '#000000');
-	const parts = shadow.group
+	const whole = castsWhole(shape);
+	const parts = whole
 		? groupSilhouettes(shape, world, color, context, inGroup)
 		: silhouettes(shape, world, color, context, inGroup);
 	if (!parts.length) return undefined;
@@ -225,20 +226,22 @@ function castShadow(
 	const { blur } = at;
 	if (blur > 0) {
 		const filter = svgElement('filter');
-		filter.id = `visio-shadow-${++shadowId}`;
+		filter.id = uniqueId('visio-shadow');
 		// User-space bounds keep blurred shadows of zero-height lines visible.
-		const box = shadow.group ? groupBox(shape, world, context) : ownBox(shape, context, !inGroup);
+		const box = whole ? groupBox(shape, world, context) : ownBox(shape, context, !inGroup);
 		const halo = (shape.style.glow?.size ?? 0) / scale(world);
 		bounds(filter, box, blur * 3 + halo + Math.max(box[2] - box[0], box[3] - box[1]) * 0.05);
 		append(filter, 'feGaussianBlur', { stdDeviation: blur / 2 });
 		context.defs.append(filter);
 		group.setAttribute('filter', `url(#${filter.id})`);
+		note(group, { reach: blur * 0.75 });
+		context.area += effectArea(context, moveVisioBox(box, world), shadow.blur);
 	}
 	group.append(...parts);
 	return group;
 }
 
-/** The shadow of a drawn shape, to go beneath it; a `group` shadow needs its members drawn too. */
+/** The shadow of a drawn shape, to go beneath it; that of a whole group needs its members drawn too. */
 export const renderShadow = (
 	shape: VisioShape,
 	world: VisioMatrix,

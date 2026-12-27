@@ -68,10 +68,13 @@
 }
 /*
  * A selection with no frame or endpoint handles (several shapes, a group, a glued connector) is
- * marked on the shapes themselves; a framed shape keeps its own outline, as in Visio.
+ * marked on the shapes themselves; a framed shape keeps its own outline, as in Visio. Only its own
+ * outlines are, wherever an effect has wrapped them, and not those of its members.
  */
-.viewport:not([data-selection-frame]) .paper [data-selected='true'] > [data-geometry],
-.viewport:not([data-selection-frame]) .paper [role='button'][data-selected='true'] [data-geometry] {
+.viewport:not([data-selection-frame])
+	.paper
+	[data-selected='true']
+	[data-geometry]:not([data-selected='true'] [data-shape-id] *) {
 	stroke: var(--_vv-accent) !important;
 	stroke-width: 0.025 !important;
 }

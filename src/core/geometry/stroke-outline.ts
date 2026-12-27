@@ -36,13 +36,17 @@ const distance = (a: Point, b: Point) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 /** The line without repeated points; a closed one does not repeat its first point at the end. */
 function distinct({ points, closed }: Polyline): Polyline {
 	const kept = points.filter((point, index) => !index || distance(point, points[index - 1]!) > 0);
-	while (closed && kept.length > 1 && distance(kept[0]!, kept.at(-1)!) === 0) kept.pop();
+	while (closed && kept.length > 1 && !distance(kept[0]!, kept.at(-1)!)) kept.pop();
 	return { points: kept, closed };
 }
 
 /** The dashes of a line as lines of their own; undefined when there are too many. */
-function dashed(line: Polyline, dash: readonly number[], phase: number): Polyline[] | undefined {
-	const pattern = dash.length % 2 ? [...dash, ...dash] : [...dash];
+export function dashed(
+	line: Polyline,
+	dash: readonly number[],
+	phase: number,
+): Polyline[] | undefined {
+	const pattern = dash.length % 2 ? [...dash, ...dash] : dash;
 	const period = pattern.reduce((sum, value) => sum + value, 0);
 	if (!(period > 0)) return [line];
 	const points = line.closed ? [...line.points, line.points[0]!] : line.points;
@@ -170,7 +174,7 @@ export function strokeOutline(
 			for (const [index, [dx, dy]] of directions.entries()) {
 				const [a, b] = [points[index]!, points[(index + 1) % points.length]!];
 				const square = !closed && style.cap === 2 ? half : 0;
-				const start = index === 0 ? square : 0;
+				const start = index ? 0 : square;
 				const end = index === count - 1 ? square : 0;
 				const [ax, ay] = [a[0] - dx * start, a[1] - dy * start];
 				const [bx, by] = [b[0] + dx * end, b[1] + dy * end];

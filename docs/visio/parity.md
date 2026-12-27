@@ -2298,8 +2298,18 @@ gradient mask. Bevel and 3-D Rotation stay disabled: they need a 3-D renderer.
 Since 2026-12-27 the glow of a group goes once around everything its members
 draw, and reflections include text, arrowheads and members and always fall
 towards the bottom of the page. Both were compared with Visio 16 PNG exports
-(`record-visio-group-effects.ps1`, `group-effects-native.md`). They repeat the
-drawing by reference, up to 20,000 nodes on a page.
+(`record-visio-group-effects.ps1`, `group-effects-native.md`). A group with a
+shadow of its own geometry casts the shadow of all it draws once it has one of them.
+
+The glow of a group is drawn as one silhouette of its members with wider lines,
+whose time does not grow with the size of the glow, and one blur. Text and
+pictures in it, and all of a reflection, repeat the drawing by reference. What the
+glows, reflections and soft shadows of a page may cost is limited by the area they
+paint, weighted by their blur: 20,000 square inches, and 20,000 repeated nodes
+(`render-budget.ts`). A page that uses all of it is painted in under a second in
+Chromium without a graphics card, and in about two at 400%. What does not fit is
+left out, with a notice: twenty glows of 180 pt around groups of nine inches do not,
+three hundred small groups with a glow, a shadow and a reflection do.
 
 Since 2026-12-27 glow and soft edges are fitted to Visio 16 PNG exports at 300
 and 600 pixels per inch (`record-visio-glow.ps1`). Glow is the outline of the
@@ -2308,7 +2318,7 @@ blurred with a deviation of a sixth of it; GlowColorTrans scales it evenly. Soft
 edges shrink the shape by 0.86 of SoftEdgesSize and blur with a deviation of a
 third of it, over all outlines of the shape together. Neither depends on the
 export resolution or the drawing scale. Visio rounds to whole pixels, so sizes of
-a few points differ from it by up to a pixel. The glow of a group is not drawn.
+a few points differ from it by up to a pixel.
 
 The Effects menu's Options commands open the Format Shape dialog (shared
 `office-ui-dialog`) with Fill (colour, transparency), Line (colour, width, dash

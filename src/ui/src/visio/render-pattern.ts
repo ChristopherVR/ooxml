@@ -2,9 +2,15 @@ import type { VisioGeometry, VisioMatrix, VisioPatternPaint, VisioStyle } from '
 import { fillPaint } from './render-fill';
 import { outlinePath } from './render-outline';
 import type { RenderResources } from './render-resources';
-import { safeColor, svgElement } from './render-svg';
+import { note } from './render-silhouette';
+import { safeColor, svgElement, uniqueId } from './render-svg';
 
-let clipId = 0;
+/**
+ * Lets an unpainted part take the pointer where it is drawn, but not where a reflection shows it
+ * again: there `--visio-hit` is `none`.
+ */
+export const takePointer = (node: SVGElement, how: 'all' | 'stroke'): void =>
+	node.style.setProperty('pointer-events', `var(--visio-hit, ${how})`);
 
 /** What one geometry section draws: all of its paths, and those its effects follow. */
 export interface DrawnGeometry {
@@ -52,12 +58,15 @@ export function drawPattern(
 	const outlines = [base, ...above];
 	if (pattern.fill) {
 		const clip = svgElement('clipPath');
-		clip.id = `visio-pattern-${++clipId}`;
+		clip.id = uniqueId('visio-pattern');
 		const edge = svgElement('path');
 		edge.setAttribute('d', path);
 		clip.append(edge);
 		defs.append(clip);
-		for (const node of below) node.setAttribute('clip-path', `url(#${clip.id})`);
+		for (const [index, node] of below.entries()) {
+			node.setAttribute('clip-path', `url(#${clip.id})`);
+			note(node, { fills: index ? '' : path });
+		}
 		// Glow and reflection take the filled outline for the repeats.
 		const whole = svgElement('path');
 		whole.setAttribute('d', path);
@@ -68,7 +77,7 @@ export function drawPattern(
 	if (pattern.line) base.setAttribute('stroke', 'none');
 	// Unpainted parts still take the pointer.
 	if (context.interactive && (pattern.fill || pattern.line))
-		base.setAttribute('pointer-events', filled && style.fill !== 'none' ? 'all' : 'stroke');
+		takePointer(base, filled && style.fill !== 'none' ? 'all' : 'stroke');
 	const paths = [...below, base, ...above];
 	if (context.interactive) {
 		const mark = svgElement('path');

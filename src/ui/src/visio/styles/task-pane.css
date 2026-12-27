@@ -140,6 +140,13 @@ office-ui-status-bar.status .zoom-controls {
 .paper [data-editing-text] :is(text, .underlines) {
 	visibility: hidden;
 }
+/* What shows the text again keeps the old one: the reflection of the shape or of a group it is in, and
+   the letters in the glow of such a group. */
+.paper [data-editing-text] > [data-reflection],
+.paper [data-reflection]:has(~ * [data-editing-text]),
+.paper [data-glow]:has(~ * [data-editing-text], ~ [data-editing-text]) use {
+	visibility: hidden;
+}
 
 /* File > Info lists what the drawing shows approximately. */
 .backstage-notes-list {
