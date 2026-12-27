@@ -24,6 +24,7 @@ import {
 	tableRevisionResolver,
 } from './table-property-revision';
 import { cellMarkOf, cellMarkRanges, resolveCellMarks } from './table-cell-marks';
+import { RESTRUCTURE_TABLE_META } from './table-structure-guard';
 import { resolveRowRanges, rowRevisionRanges, withRowRanges } from './review-table-rows';
 import {
 	paragraphFormattingRevision,
@@ -257,7 +258,8 @@ function linkedRanges(view: EditorView, range: RevisionRange): RevisionRange[] {
 
 /** Applies accept or reject to ranges in one transaction, mapping positions as text is removed. */
 function resolveRanges(view: EditorView, ranges: RevisionRange[], mode: 'accept' | 'reject') {
-	let tr = view.state.tr;
+	// Rows and paragraphs of tables with merged cells come and go too.
+	let tr = view.state.tr.setMeta(RESTRUCTURE_TABLE_META, true);
 	for (const range of ranges) {
 		if (range.kind === 'paragraphMark' || CELL_MARKS.has(range.kind) || range.rowPos !== undefined)
 			continue;

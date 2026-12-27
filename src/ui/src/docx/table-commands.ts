@@ -1,4 +1,4 @@
-import { expectDefined, isSharedDocument } from 'ooxml-core/docx/ui';
+import { cellKeyOf, expectDefined, isSharedDocument, keysOf } from 'ooxml-core/docx/ui';
 import { Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
 import { Selection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -88,6 +88,9 @@ export function paragraphIdFactory(view: EditorView): () => string {
 	const ids = new Set<string>();
 	view.state.doc.descendants((node) => {
 		if (typeof node.attrs.id === 'string' && node.attrs.id) ids.add(node.attrs.id);
+		// Merged cells keep the names of the cells they run through.
+		if (node.type === schema.nodes.tableCell)
+			for (const key of [cellKeyOf(node), ...keysOf(node)]) ids.add(key);
 	});
 	// Two people who each add a row count from the same cells.
 	const own = isSharedDocument(view.state) ? `${Math.random().toString(36).slice(2)}-` : '';

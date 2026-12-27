@@ -5,6 +5,7 @@ import type { Node } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import type { Revision } from '../model';
 import { clearInlineTextRevisions, restoreRunInsertions } from './review-inline-revisions';
+import { removeTableRow } from './table-slots';
 import { rowRevisionOf } from './track-table-rows';
 
 export interface RowRange {
@@ -97,7 +98,7 @@ export function resolveRowRanges(
 			const table = $row.parent;
 			// The table's last row takes the table along.
 			if (table.childCount === 1) tr.delete($row.before(), $row.after());
-			else tr.delete(pos, pos + row.nodeSize);
+			else removeTableRow(tr, pos);
 			continue;
 		}
 		const markType = row.type.schema.marks[revision.kind === 'insert' ? 'insertion' : 'deletion'];

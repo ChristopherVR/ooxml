@@ -3,6 +3,8 @@ import type { EditorState, Transaction } from 'prosemirror-state';
 import { AttrStep, type Step } from 'prosemirror-transform';
 import type { Revision } from '../model';
 import { jsonOf } from './json-values';
+import { cellKeyOf } from './table-slots';
+import { RESTRUCTURE_TABLE_META } from './table-structure-guard';
 
 /**
  * A table's tracked property change in the editor: Word's one "Formatted Table" revision covers
@@ -28,6 +30,8 @@ export interface TablePriorAttributes {
 	table: Record<string, unknown>;
 	rows: Record<string, unknown>[];
 	cells: Record<string, unknown>[][];
+	/** What names each cell (`cellKeyOf`): rows and columns come and go while the change waits. */
+	keys?: string[][];
 }
 
 /** Attributes that identify, structure or wrap a table rather than format it. */
@@ -56,8 +60,10 @@ function comparable(attributes: TablePriorAttributes): TablePriorAttributes {
 		for (const key of ROW_OWN) delete properties[key];
 		return { ...row, properties: Object.keys(properties).length ? properties : null };
 	});
-	return { ...attributes, rows };
+	return { table: attributes.table, rows, cells: attributes.cells };
 }
+
+const same = (a: unknown, b: unknown) => jsonOf(a ?? null) === jsonOf(b ?? null);
 
 const propertiesOf = (node: Node): Record<string, unknown> =>
 	Object.fromEntries(Object.entries(node.attrs).filter(([key]) => !NOT_PROPERTIES.has(key)));
@@ -71,19 +77,54 @@ export const tablePropertyRevisionOf = (node: Node): TablePropertyRevision | und
 export function tablePriorAttributes(table: Node): TablePriorAttributes {
 	const rows: Record<string, unknown>[] = [];
 	const cells: Record<string, unknown>[][] = [];
+	const keys = table.children.map((row) => row.children.map(cellKeyOf));
 	table.forEach((row) => {
 		rows.push(structuredClone(propertiesOf(row)));
 		const own: Record<string, unknown>[] = [];
 		row.forEach((cell) => own.push(structuredClone(propertiesOf(cell))));
 		cells.push(own);
 	});
-	return { table: structuredClone(propertiesOf(table)), rows, cells };
+	return { table: structuredClone(propertiesOf(table)), rows, cells, keys };
 }
 
-const same = (a: unknown, b: unknown) => jsonOf(a ?? null) === jsonOf(b ?? null);
+/** What the columns of a table make of it and of its cells. */
+const OF_COLUMNS = ['grid', 'layoutGrid', 'widthTwips', 'widthPercent'];
+const withoutWidths = (attributes: Record<string, unknown>) =>
+	Object.fromEntries(Object.entries(attributes).filter(([key]) => !OF_COLUMNS.includes(key)));
+const columnsIn = (grid: unknown): number =>
+	typeof grid === 'string' ? grid.split(',').length : 0;
+
+/**
+ * `prior` for the rows and cells `table` has now: those that came since have none, and one with
+ * other columns keeps the widths it has.
+ */
+function priorFor(table: Node, prior: TablePriorAttributes): TablePriorAttributes {
+	const now = table.children.map((row) => row.children.map(cellKeyOf));
+	if (!prior.keys || same(prior.keys, now)) return prior;
+	const places = new Map(
+		prior.keys.flatMap((row, r) => row.map((key, c) => [key, [r, c] as const] as const)),
+	);
+	const sized = columnsIn(prior.table.grid) === columnsIn(table.attrs.grid);
+	const own = (attributes: Record<string, unknown> = {}) =>
+		sized ? attributes : withoutWidths(attributes);
+	const placeOf = (key: string) => places.get(key) ?? [-1, -1];
+	return {
+		table: own(prior.table),
+		rows: now.map(
+			(keys) => prior.rows[placeOf(keys.find((key) => places.has(key)) ?? '')[0]] ?? {},
+		),
+		cells: now.map((keys) =>
+			keys.map((key) => {
+				const [row, cell] = placeOf(key);
+				return own(prior.cells[row]?.[cell]);
+			}),
+		),
+	};
+}
 
 /** `table`'s node with its rows and cells carrying `prior`'s attributes, for a model conversion. */
-export function withPriorAttributes(table: Node, prior: TablePriorAttributes): Node {
+export function withPriorAttributes(table: Node, recorded: TablePriorAttributes): Node {
+	const prior = priorFor(table, recorded);
 	const rows: Node[] = [];
 	table.forEach((row, _offset, rowIndex) => {
 		const cells: Node[] = [];
@@ -105,7 +146,7 @@ export function withPriorAttributes(table: Node, prior: TablePriorAttributes): N
 
 /** A row's prior attributes, keeping its own insertion, deletion and control as they are now. */
 function priorRow(row: Node, prior: Record<string, unknown> | undefined): Record<string, unknown> {
-	if (!prior) return {};
+	if (!prior || !('properties' in prior)) return {};
 	const now = (row.attrs.properties ?? {}) as Record<string, unknown>;
 	const before = { ...((prior.properties ?? {}) as Record<string, unknown>) };
 	for (const key of ROW_OWN)
@@ -115,7 +156,8 @@ function priorRow(row: Node, prior: Record<string, unknown> | undefined): Record
 }
 
 /** Writes `prior`'s attributes back onto the table at `pos` (a rejected recorded change). */
-function restorePrior(tr: Transaction, pos: number, table: Node, prior: TablePriorAttributes) {
+function restorePrior(tr: Transaction, pos: number, table: Node, recorded: TablePriorAttributes) {
+	const prior = priorFor(table, recorded);
 	const assign = (at: number, node: Node, attrs: Record<string, unknown>) => {
 		for (const [key, value] of Object.entries(attrs))
 			if (!same(node.attrs[key], value)) tr.setNodeAttribute(at, key, value);
@@ -232,5 +274,6 @@ export function trackTableFormatting(
 		if (!same(revision, tablePropertyRevisionOf(after)))
 			tr.setNodeAttribute(pos, 'propertyRevision', revision);
 	}
-	return tr.docChanged ? tr : null;
+	// The table can be in a cell of one with merged cells.
+	return tr.docChanged ? tr.setMeta(RESTRUCTURE_TABLE_META, true) : null;
 }

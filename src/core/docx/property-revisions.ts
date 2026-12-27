@@ -228,7 +228,13 @@ export function tablePropertyRevisions(table: Table): Revision[] {
 }
 
 const gridColumns = (table: Table) =>
-	Math.max(0, ...table.rows.map((row) => row.reduce((sum, cell) => sum + (cell.gridSpan ?? 1), 0)));
+	Math.max(
+		0,
+		...table.rows.map((row, index) => {
+			const { gridBefore = 0, gridAfter = 0 } = table.rowProperties?.[index] ?? {};
+			return row.reduce((sum, cell) => sum + (cell.gridSpan ?? 1), gridBefore + gridAfter);
+		}),
+	);
 
 /**
  * Accepts (keeps the current properties) or rejects (restores each snapshot) every property change

@@ -15,6 +15,7 @@ import {
 	tablePropertyRevisionOf,
 	type TablePropertyRevision,
 } from './table-property-revision';
+import { keysOf, removeTableRow } from './table-slots';
 import { RESTRUCTURE_TABLE_META } from './table-structure-guard';
 
 type RowKind = 'insert' | 'delete';
@@ -182,6 +183,11 @@ export function trackTableStructure(
 	)
 		return undefined;
 	const oldIds = paragraphIds(before);
+	// A deleted row can leave the rest of its merged cells to the next one, which is not new then.
+	before.descendants((node) => {
+		if (node.type.name === 'tableCell') for (const key of keysOf(node)) oldIds.add(key);
+		return node.type.name !== 'paragraph';
+	});
 	const newIds = paragraphIds(after);
 	const inserted = new Set(isTable ? after.children.filter((row) => disjoint(row, oldIds)) : []);
 	const deleted = new Set(before.children.filter((row) => !isTable || disjoint(row, newIds)));
@@ -193,11 +199,17 @@ export function trackTableStructure(
 		return withRows(edit, from, end, after.copy(Fragment.from(rows)));
 	}
 	if (deleted.size && !inserted.size) {
-		const rows = before.children.flatMap((row) =>
-			deleted.has(row) ? deletedRow(row, marker) : row,
-		);
+		const isOwn = (row: Node) => deleted.has(row) && rowRevisionOf(row)?.kind === 'insert';
+		const own = before.children.flatMap((row, index) => (isOwn(row) ? index : []));
 		// Rows that were all tracked insertions go for good, and the table with them.
-		return rows.length ? withRows(edit, from, end, before.copy(Fragment.from(rows))) : 'untracked';
+		if (own.length === deleted.size) return 'untracked';
+		const rows = before.children.flatMap((row) =>
+			deleted.has(row) && !isOwn(row) ? deletedRow(row, marker) : row,
+		);
+		const tr = withRows(edit, from, end, before.copy(Fragment.from(rows)));
+		for (const index of own.reverse())
+			removeTableRow(tr, tr.doc.resolve(from + 1).posAtIndex(index));
+		return tr;
 	}
 	return isTable && gridLength(after) > gridLength(before)
 		? withColumn(edit, from, before)

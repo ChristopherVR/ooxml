@@ -90,16 +90,22 @@ export function withTableRevision(
 	if (table.grid || prior.grid)
 		table.gridRevision = revision('tableChange', '-grid', { grid: prior.grid ?? null });
 	const rows = (table.rowProperties ??= []);
+	// Rows and columns come and go while the change waits: a new one has no earlier properties.
+	const places = new Map(
+		prior.rows.flatMap((row, r) => row.map((cell) => [cellKey(cell), { row: r, cell }] as const)),
+	);
 	table.rows.forEach((row, rowIndex) => {
 		const properties = (rows[rowIndex] ??= {});
-		const before = prior.rowProperties?.[rowIndex] ?? {};
+		const place = row.map((cell) => places.get(cellKey(cell))).find(Boolean);
+		if (!place) return;
+		const before = prior.rowProperties?.[place.row] ?? {};
 		properties.formatRevision = revision(
 			'rowChange',
 			`-r${rowIndex}`,
 			fields(before, ROW_PROPERTY_KEYS),
 		);
 		row.forEach((cell, cellIndex) => {
-			const priorCell = prior.rows[rowIndex]?.[cellIndex];
+			const priorCell = places.get(cellKey(cell))?.cell;
 			if (priorCell)
 				cell.formatRevision = revision(
 					'cellChange',

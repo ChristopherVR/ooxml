@@ -470,7 +470,7 @@ function convertDocToModel(
 			(prior.structureEditable === false ||
 				(node.attrs.structureEditable === false && node.attrs.restructurable))
 		) {
-			const table = { ...convertStructuredTable(node, prior, asParagraph, convertTable), id };
+			const table = { ...convertStructuredTable(node, prior, asParagraph, convertNested), id };
 			return prior.id === id ? table : withOwnIds(table, prior, freshId);
 		} else {
 			const {
@@ -497,7 +497,7 @@ function convertDocToModel(
 				id,
 				...(style && { style }),
 				...tablePropertiesFromNode(node, prior),
-				rows: convertSimpleTable(node, asParagraph, convertTable, prior),
+				rows: convertSimpleTable(node, asParagraph, convertNested, prior),
 				...tableFormattingFromNode(node),
 				...(prior?.structureEditable !== undefined || node.attrs.structureEditable === false
 					? { structureEditable: node.attrs.structureEditable === true }
@@ -507,6 +507,14 @@ function convertDocToModel(
 			} as Table;
 		}
 	};
+
+	const convertNested = (node: ProseMirrorNode, held?: Table): Table =>
+		withTableRevision(
+			node,
+			convertTable(node, held),
+			convertTable,
+			held ?? priorTables.get(String(node.attrs.id)),
+		);
 
 	const blocks: Block[] = [];
 	doc.forEach((node) => {

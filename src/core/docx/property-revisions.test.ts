@@ -3,6 +3,8 @@ import { resolve } from 'node:path';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { loadDocx } from './index';
+import type { Table } from './model';
+import { resolveTablePropertyRevisions } from './property-revisions';
 import {
 	acceptAllRevisions,
 	acceptRevision,
@@ -12,6 +14,7 @@ import {
 } from './revision-commands';
 import { expectTable } from './test-support/access';
 import { indexWordElements, warningsFor } from './parse-warnings';
+import { twips } from './units';
 import { parseXml, WORD_NS } from './xml';
 
 // Saved by Word 16 with Track Changes on (`__fixtures__/property-revisions/generate.ps1`), with
@@ -88,6 +91,28 @@ describe('table and section property revisions', () => {
 		expect(rejected.gridRevision).toBeUndefined();
 		const accepted = expectTable(acceptRevision(loaded.model, entry!.id).blocks[0]);
 		expect(accepted.rows[0]![0]!.shadingFill).toBe('#FFFF00');
+	});
+
+	it('puts the columns back in a table none of whose rows fills the grid', () => {
+		const cell = (id: string) => ({ paragraphs: [{ type: 'paragraph' as const, id, runs: [] }] });
+		const table: Table = {
+			type: 'table',
+			id: 't',
+			grid: [3000, 1000, 2000].map(twips),
+			gridRevision: {
+				kind: 'tableChange',
+				id: 'g',
+				author: 'A',
+				previousProperties: { grid: [2000, 2000, 2000] },
+			},
+			rows: [
+				[cell('a'), cell('b')],
+				[cell('c'), cell('d')],
+			],
+			rowProperties: [{ gridAfter: 1 }, { gridBefore: 1 }],
+		};
+		resolveTablePropertyRevisions(table, 'reject');
+		expect(table.grid).toEqual([2000, 2000, 2000]);
 	});
 
 	it('filters Accept All by formatting and by reviewer', async () => {

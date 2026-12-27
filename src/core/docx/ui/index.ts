@@ -29,6 +29,7 @@ export * from './field-atomic';
 export { pastedFieldSlice } from './field-clipboard';
 export * from './field-guard';
 export * from './table-structure-guard';
+export { cellKeyOf, keysOf, slotsOf, type Slot } from './table-slots';
 export * from '../table-grid';
 export * from '../table-structure';
 export { DEFAULT_TABLE_LOOK } from '../table-defaults';
