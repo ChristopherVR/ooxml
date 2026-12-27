@@ -6,6 +6,7 @@ import {
 	invertVisioTransform,
 	placedShadow,
 	shadowGradient,
+	shadowHatch,
 	moveVisioBox,
 	visioShadowCast,
 	turnMatrix,
@@ -33,7 +34,7 @@ import {
 } from './render-effects';
 import type { RenderResources } from './render-resources';
 import { note } from './render-silhouette';
-import { matrix, safeColor, strokedSize, svgElement, uniqueId } from './render-svg';
+import { matrix, safeColor, svgElement, uniqueId } from './render-svg';
 
 /** Bounds what nested groups that each cast the shadow of all their members can add to a page. */
 const MAX_CAST_COST = 20_000;
@@ -60,20 +61,6 @@ function overspent(context: ShadowContext, cost: number): boolean {
 const memberGlow = (context: ShadowContext, { glow }: Drawn, color: string) =>
 	glow && !overspent(context, 1) && admitEffect(context, glow, OMITTED) ? [glow.draw(color)] : [];
 
-/** Gives a hatch that is transparent somewhere the shadow's colour and keeps its transparency. */
-function recolor(color: string, defs: SVGDefsElement): string {
-	const filter = svgElement('filter');
-	filter.id = uniqueId('visio-shadow');
-	const flood = svgElement('feFlood');
-	flood.setAttribute('flood-color', color);
-	const keep = svgElement('feComposite');
-	keep.setAttribute('in2', 'SourceAlpha');
-	keep.setAttribute('operator', 'in');
-	filter.append(flood, keep);
-	defs.append(filter);
-	return `url(#${filter.id})`;
-}
-
 /** Copies of a shape's own paths in one colour, each as strong as the paint it stands for. */
 function silhouettes(
 	shape: VisioShape,
@@ -91,14 +78,18 @@ function silhouettes(
 	const fillGradient = shadowGradient(style.fillGradient, color);
 	const lineGradient = shadowGradient(style.lineGradient, color);
 	const page = [defs, resources, world, pageHeight] as const;
-	const fill = fillGradient ? fillPaint({ fill: color, fillGradient }, ...page) : color;
+	// The lines of a hatch cast the shadow, not the gaps between them.
+	const hatch = shadowHatch(style, color);
+	const fill = hatch
+		? fillPaint({ fill: color, fillPattern: hatch.tile }, ...page)
+		: fillGradient
+			? fillPaint({ fill: color, fillGradient }, ...page)
+			: color;
+	// The tile of a hatch is see-through by itself.
+	const fillStrength = hatch ? 1 : cast.fill;
 	const line = lineGradient
-		? linePaint({ ...style, lineColor: color, lineGradient }, ...page, strokedSize(shape))
+		? linePaint({ ...style, lineColor: color, lineGradient }, ...page, [shape.width, shape.height])
 		: color;
-	const hatched =
-		style.fillPattern &&
-		((style.fillForegroundOpacity ?? 1) < 1 || (style.fillBackgroundOpacity ?? 1) < 1);
-	let hatchFilter: string | undefined;
 	let result: SVGElement[] = [];
 	for (const source of sources) {
 		const d = source.getAttribute('d') ?? '';
@@ -114,6 +105,7 @@ function silhouettes(
 			const rule = source.getAttribute('fill-rule');
 			if (withFill && rule) path.setAttribute('fill-rule', rule);
 			path.setAttribute('fill', withFill ? (repeat ? color : fill) : 'none');
+			if (withFill && hatch && !repeat) path.setAttribute('data-even-fill', hatch.even);
 			path.setAttribute('stroke', withLine ? (repeat ? color : line) : 'none');
 			if (opacity < 1) path.setAttribute('opacity', String(opacity));
 			if (withLine)
@@ -130,17 +122,9 @@ function silhouettes(
 		};
 		if (repeat) {
 			if (filled || stroked) add(filled, stroked, cast.line);
-		} else if (hatched && filled) {
-			// Its lines cast the shadow, not the gaps between them.
-			const path = svgElement('path');
-			path.setAttribute('d', d);
-			path.setAttribute('fill', source.getAttribute('fill')!);
-			path.setAttribute('filter', (hatchFilter ??= recolor(color, defs)));
-			result.push(path);
-			if (stroked) add(false, true, cast.line);
-		} else if (filled && stroked && cast.fill === cast.line) add(true, true, cast.fill);
+		} else if (filled && stroked && fillStrength === cast.line) add(true, true, fillStrength);
 		else {
-			if (filled) add(true, false, cast.fill);
+			if (filled) add(true, false, fillStrength);
 			if (stroked) add(false, true, cast.line);
 		}
 	}

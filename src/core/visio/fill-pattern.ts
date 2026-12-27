@@ -37,26 +37,29 @@ export function fillPatternPixels(
 	return pixels;
 }
 
+/** The tile of one of Visio's hatches, from its pixels. */
+export const fillPatternTile = (pixels: Uint8Array): VisioFillPattern => ({
+	width: 1 / 12,
+	height: 1 / 12,
+	mimeType: 'image/png',
+	pixelWidth: 8,
+	pixelHeight: 8,
+	bytes: encodePng(8, 8, pixels),
+});
+
 export function cachedFillPattern(
 	cells: Cells,
 	resolve: (name: string) => string,
 ): VisioFillPattern | undefined {
-	if (!FILL_PATTERN_TILES[number(cells, 'FillPattern', 1)]) return undefined;
+	const pattern = number(cells, 'FillPattern', 1);
+	// Only a hatch asks for its colours, which can report a theme colour that is not known.
+	if (!FILL_PATTERN_TILES[pattern]) return undefined;
 	const pixels = fillPatternPixels(
-		number(cells, 'FillPattern', 1),
+		pattern,
 		resolve('FillForegnd'),
 		resolve('FillBkgnd'),
 		1 - number(cells, 'FillForegndTrans', 0),
 		1 - number(cells, 'FillBkgndTrans', 0),
 	);
-	return pixels
-		? {
-				width: 1 / 12,
-				height: 1 / 12,
-				mimeType: 'image/png',
-				pixelWidth: 8,
-				pixelHeight: 8,
-				bytes: encodePng(8, 8, pixels),
-			}
-		: undefined;
+	return pixels && fillPatternTile(pixels);
 }

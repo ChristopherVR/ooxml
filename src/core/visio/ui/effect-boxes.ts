@@ -1,5 +1,13 @@
 import { visioArrowPlacement } from '../arrow-path';
-import type { VisioFillGradient, VisioMatrix, VisioShadow, VisioShape } from '../model';
+import { fillPatternPixels, fillPatternTile } from '../fill-pattern';
+import type {
+	VisioFillGradient,
+	VisioFillPattern,
+	VisioMatrix,
+	VisioShadow,
+	VisioShape,
+	VisioStyle,
+} from '../model';
 import type { SolidRender } from '../scene-3d';
 import { composeVisioTransform } from './fill-pattern-transform';
 import { joinVisioBoxes, moveVisioBox, padVisioBox, visioPathBox, type VisioBox } from './path-box';
@@ -111,6 +119,24 @@ export const shadowGradient = (
 	gradient?.stops.some((stop) => stop.opacity < 1)
 		? { ...gradient, stops: gradient.stops.map((stop) => ({ ...stop, color })) }
 		: undefined;
+
+/**
+ * The hatch of a shadow: that of the shape in one colour (`#rrggbb`), and the colour with the opacity
+ * it has on average, for a PDF that has to blur it. None if it covers the shape evenly.
+ */
+export function shadowHatch(
+	style: VisioStyle,
+	color: string,
+): { tile: VisioFillPattern; even: string } | undefined {
+	const { fillForegroundOpacity: front = 1, fillBackgroundOpacity: back = 1 } = style;
+	if (!style.fillPattern || front === back || !/^#[\da-f]{6}$/i.test(color)) return undefined;
+	const pixels = fillPatternPixels(style.fillPatternIndex ?? 1, color, color, front, back);
+	if (!pixels) return undefined;
+	let cover = 0;
+	for (let alpha = 3; alpha < pixels.length; alpha += 4) cover += pixels[alpha]! / 64;
+	const even = color + Math.round(cover).toString(16).padStart(2, '0');
+	return { tile: fillPatternTile(pixels), even };
+}
 
 /** Where a shadow falls in the shape's own inches: offsets are page inches (Y up). */
 export function placedShadow(world: VisioMatrix, shadow: VisioShadow) {

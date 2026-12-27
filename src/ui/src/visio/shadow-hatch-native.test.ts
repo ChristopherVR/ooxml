@@ -1,7 +1,10 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { inflateSync } from 'node:zlib';
 import { expect, it } from 'vitest';
 import { parseVsdx } from 'ooxml-core/visio';
+import { collectSvgImages, convertSvgPage, pdfPictureResource } from 'ooxml-core/pdf/write';
+import { exportPageSvg } from './export-svg';
 import { renderPage } from './render-svg';
 
 /** Strength of a shadow path's fill or line at `x` inches from the left of the shape. */
@@ -44,14 +47,56 @@ it('lets only the lines of a hatch cast a shadow, as Visio does', async () => {
 			expect(at('stroke', x), `${name}, line`).toBeCloseTo(line[index]!, 1);
 		});
 	}
-	// The tile of the hatch is only given the colour.
+	// The shadow has a tile of its own: no filter, which a PDF would leave out.
 	const hatch = shadow('hatch').querySelector('path')!;
-	const filter = /^url\(#(.+)\)$/.exec(hatch.getAttribute('filter')!)![1];
-	expect(svg.querySelector(`[id="${filter}"] feFlood`)!.getAttribute('flood-color')).toBe(
-		'#c00000',
-	);
-	expect(svg.querySelector(`pattern[id="${hatch.getAttribute('fill')!.slice(5, -1)}"]`)).not.toBe(
-		null,
+	expect(hatch.hasAttribute('filter')).toBe(false);
+	expect(hatch.getAttribute('opacity')).toBeNull();
+	const tile = (path: Element) =>
+		svg.querySelector(`[id="${path.getAttribute('fill')!.slice(5, -1)}"]`)!;
+	expect(tile(hatch).localName).toBe('pattern');
+	const own = [...shadow('hatch').parentElement!.querySelectorAll('path')].find(
+		(path) => !path.closest('[data-shadow]') && path.getAttribute('fill')!.startsWith('url('),
+	)!;
+	expect(tile(hatch).querySelector('image')!.getAttribute('href')).not.toBe(
+		tile(own).querySelector('image')!.getAttribute('href'),
 	);
 	dispose();
+});
+
+it('gives the hatch of a shadow its colour in a PDF too, and leaves a hole open', async () => {
+	const fixture = resolve(process.cwd(), '../core/visio/__fixtures__/shadow-hatch-native.vsdx');
+	const model = await parseVsdx(new Uint8Array(await readFile(fixture)));
+	const page = model.pages[0]!;
+	page.shapes = page.shapes.filter((shape) => shape.nameU === 'hatch');
+	page.shapes[0]!.geometry.push({
+		path: 'M .3 .2 L .6 .2 L .6 .4 L .3 .4 Z',
+		fill: true,
+		stroke: false,
+	});
+	const { svg, width, height } = exportPageSvg(model);
+	const root = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
+	const images = new Map(
+		collectSvgImages(root).map((href) => {
+			const bytes = Uint8Array.from(atob(href.split(',')[1]!), (char) => char.charCodeAt(0));
+			return [href, pdfPictureResource(bytes)!] as const;
+		}),
+	);
+	const result = convertSvgPage(root, width, height, images);
+	expect([result.fallback, result.degraded]).toEqual([[], []]);
+	const [shadow, own] = [...result.page!.patterns.values()].map((pattern) => {
+		const [image] = 'tile' in pattern ? pattern.tile!.images.values() : [];
+		const { data } = image!;
+		const pixels = image!.filter ? inflateSync(data) : data;
+		const colors = new Set<string>();
+		for (let at = 0; at < 64; at++)
+			if (image!.alpha!.data[at]) colors.add([...pixels.subarray(at * 3, at * 3 + 3)].join());
+		return [...colors];
+	});
+	expect(shadow).toEqual(['192,0,0']);
+	expect(own).not.toEqual(shadow);
+	expect(root.querySelector('[data-shadow] path')!.getAttribute('data-even-fill')).toMatch(
+		/^#c00000[0-9a-f]{2}$/,
+	);
+	// Both fills are even-odd: the second section is a hole.
+	expect(result.page!.content.match(/^f\*$/gm)).toHaveLength(2);
 });
