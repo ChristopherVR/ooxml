@@ -8,6 +8,7 @@
 // earlier one's top (Word 16, mode 15; fixtures/anchored-box-bottom-margin). Also here: where a
 // column-relative drawing is measured from when floats narrow its anchor line.
 import type { LayoutFloatBox } from './result';
+import { roomOf } from './turned-frame';
 
 /** One twip in CSS pixels: Word leaves the moved drawing overlapping by this much. */
 const TWIP_PX = 1 / 15;
@@ -28,7 +29,7 @@ const overlaps = (a: Placed, b: Placed) =>
 	b.yPx < a.yPx + a.heightPx - SLACK_PX;
 
 /** A drawing already on the page, as far as moving another one clear of it is concerned. */
-export type OverlapBlocker = Placed & Pick<LayoutFloatBox, 'allowOverlap' | 'inCell'>;
+export type OverlapBlocker = Placed & Pick<LayoutFloatBox, 'allowOverlap' | 'inCell' | 'onSide'>;
 
 /**
  * `position` moved clear of the boxes already placed on the page, as Word moves a drawing that may
@@ -38,10 +39,11 @@ export type OverlapBlocker = Placed & Pick<LayoutFloatBox, 'allowOverlap' | 'inC
 export function clearOfOverlaps<T extends Placed>(
 	position: T,
 	allowOverlap: false | undefined,
-	placed: readonly OverlapBlocker[],
+	others: readonly OverlapBlocker[],
 	columnRightPx: number,
 	bottomLimitPx?: number,
 ): T {
+	const placed = others.map(roomOf);
 	const next = { ...position };
 	let rising = false;
 	for (let guard = 0; guard <= placed.length; guard++) {
@@ -79,7 +81,7 @@ export function wrappedLineStartPx(
 	line: { topPx: number; bottomPx: number },
 ): number {
 	let start = column.startPx;
-	for (const box of placed) {
+	for (const box of placed.map(roomOf)) {
 		if (box.wrap === undefined || box.wrap === 'none' || box.wrap === 'topAndBottom') continue;
 		if (box.inCell || box.yPx >= line.bottomPx || box.yPx + box.heightPx <= line.topPx) continue;
 		// Only a float on the left of the column pushes the text start.

@@ -265,6 +265,8 @@ export interface LayoutFloat extends LayoutObject {
 	/** `allowOverlap="0"` (float-overlap.ts). */
 	allowOverlap?: false;
 	layoutInCell?: false;
+	/** On its side: the size and offsets are those of its frame turned a quarter (`turned-frame.ts`). */
+	turned?: true;
 	/** In All Markup, how the tracked insertion, deletion or move holding the anchor is drawn. */
 	reviewStyle?: import('../review-colors').InlineRevisionStyle;
 }

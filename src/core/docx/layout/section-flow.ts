@@ -27,6 +27,7 @@ import type {
 import type { LayoutColumnBox, LayoutFootnoteBox, LayoutLine, LayoutPageBox } from './result';
 import { floatExclusion, lineBoxesFor, type Exclusion } from './wrap';
 import { pageFrames, paragraphStartWraps, placeInFrames } from './floats';
+import { holdOnPage } from './turned-frame';
 import { expectDefined } from '../expect-defined';
 import { tokenPosition, type TokenPosition } from './text-breaks';
 
@@ -563,9 +564,12 @@ export class SectionFlow {
 			// Compute from this pass's cursor, not from the preceding pass's anchored positions (#646).
 			// For wrapping, start at the spaced text top so the space before falls below the float (#642).
 			const frames = pageFrames(page, this.cursor.column, { topPx, heightPx: 0 });
-			const own = ownWraps.map((float) =>
-				floatExclusion({ ...float, ...placeInFrames(float, frames) }, block.id),
-			);
+			const own = ownWraps.map((float) => {
+				const placed = placeInFrames(float, frames);
+				const { story, keepWrappingFloatsAboveBottomMargin: mode15 } = this.section;
+				const held = story ? placed : holdOnPage(float, placed, frames, mode15);
+				return floatExclusion({ ...float, ...held }, block.id);
+			});
 			exclusions = exclusions ? [...exclusions, ...own] : own;
 		}
 		if (!exclusions) return plain;

@@ -3,6 +3,7 @@ import type { LayoutColumnBox, LayoutFloatBox, LayoutLine, LayoutPageBox } from 
 import { pxToTwips, twipsToPx } from './units';
 import { floatExclusion, wrapSideWidths, wrapsText } from './wrap';
 import { drawingSizePage, sizeRelativeFloat } from './float-relative-size';
+import { holdOnPage, quarterTurned } from './turned-frame';
 
 export const FLOAT_WRAP_NOTE =
 	'Tight and Through wrapping use the outside edges of the saved outline on each line. Gaps inside the outline and wrapping around several pictures on the same line may differ from Word.';
@@ -372,7 +373,12 @@ export function placeBodyFloat(
 	frames: FloatFrames,
 	keepWrappingFloatsAboveBottomMargin: boolean,
 ): FloatPlacement {
-	const position = placeInPageFrames(float, frames);
+	const position = holdOnPage(
+		float,
+		placeInPageFrames(float, frames),
+		frames,
+		keepWrappingFloatsAboveBottomMargin,
+	);
 	const pageBottom = frames.pageV.start + frames.pageV.size;
 	const legacySquarePaperClamp =
 		!keepWrappingFloatsAboveBottomMargin &&
@@ -547,7 +553,8 @@ export function floatBox(
 	position: FloatPlacement,
 	inCell = false,
 ): LayoutFloatBox {
-	const { widthPx, heightPx } = position;
+	// What is drawn is the frame before the turn.
+	const { xPx, yPx, widthPx, heightPx } = float.turned ? quarterTurned(position) : position;
 	const drawing = position.paint ?? float;
 	return {
 		blockId,
@@ -555,10 +562,11 @@ export function floatBox(
 		originXPx: position.originXPx,
 		originYPx: position.originYPx,
 		...(float.relativeFromV !== undefined ? { relativeFromV: float.relativeFromV } : {}),
-		xPx: position.xPx,
-		yPx: position.yPx,
+		xPx,
+		yPx,
 		widthPx,
 		heightPx,
+		...(float.turned ? { onSide: true } : {}),
 		partName: float.partName,
 		...(float.altText ? { altText: float.altText } : {}),
 		...(float.transform ? { transform: float.transform } : {}),

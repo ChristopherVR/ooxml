@@ -95,7 +95,7 @@ describe('the wrap polygon of a turned or flipped drawing', () => {
 			},
 		};
 		const [float] = paragraphFloats({ runs: [{ text: '', image }] } as Paragraph);
-		const box = { ...float!, xPx: 200, yPx: 100, widthPx: 192, heightPx: 96 };
+		const box = { ...float!, turned: undefined, xPx: 200, yPx: 100, widthPx: 192, heightPx: 96 };
 		const at = lineBoxesFor([floatExclusion(box as never)], 0, 0, 800);
 		return (top: number) => {
 			const hole = at(top, 24).holes?.[0];

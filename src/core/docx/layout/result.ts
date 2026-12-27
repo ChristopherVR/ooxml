@@ -519,6 +519,8 @@ export interface LayoutFloatBox {
 		/** The clockwise turn of the drawing, which its polygon follows. */
 		rotation?: number;
 	};
+	/** On its side: it takes the room of its frame turned a quarter (`turned-frame.ts`). */
+	onSide?: true;
 	/** Laid out in its table cell: the cell's text wraps around it, the page's other text does not. */
 	inCell?: true;
 	/**

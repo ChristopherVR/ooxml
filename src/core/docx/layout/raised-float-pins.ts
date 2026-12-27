@@ -1,4 +1,5 @@
 import type { LayoutFloatBox, LayoutPageBox } from './result';
+import { roomOf } from './turned-frame';
 
 /** Where a picture that rises above its own paragraph was first placed, by `blockId:index`. */
 export type RaisedFloatPins = Map<string, { pageIndex: number; yPx: number; originYPx: number }>;
@@ -20,14 +21,14 @@ export function pinRaisedFloats(
 	for (const page of pages)
 		for (const float of page.floats ?? []) {
 			const rel = float.relativeFromV;
-			if ((rel !== undefined && rel !== 'paragraph') || float.yPx >= float.originYPx - 1e-6)
+			if ((rel !== undefined && rel !== 'paragraph') || roomOf(float).yPx >= float.originYPx - 1e-6)
 				continue;
 			const key = `${float.blockId}:${float.index}`;
 			const pin = pins.get(key);
 			// The picture pushes the text before its anchor by its own height at most: an anchor
 			// that moved further was moved by something else (3046: top-and-bottom pictures higher
 			// on the page), and the picture follows it.
-			const reach = float.heightPx + (float.wrapVerticalPx?.bottom ?? 0) + 1e-6;
+			const reach = roomOf(float).heightPx + (float.wrapVerticalPx?.bottom ?? 0) + 1e-6;
 			const moved = pin ? float.originYPx - pin.originYPx : 0;
 			if (pin && pin.pageIndex === page.index && moved > 1e-6 && moved <= reach) {
 				shifts.set(key, pin.yPx - float.yPx);

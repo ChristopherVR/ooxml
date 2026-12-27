@@ -12,6 +12,7 @@ import { reviewSourceLength } from './review-display';
 import type { TextBoxLayouts } from './text-box-layout';
 import type { TextMeasurer } from './measure';
 import { flippedPoints } from '../wrap-outline';
+import { turnedFloat } from './turned-frame';
 
 const EMU_PER_TWIP = EMU_PER_POINT / TWIPS_PER_POINT;
 
@@ -112,7 +113,7 @@ export function paragraphFloats(
 							shortDateFormat,
 						)
 				: undefined;
-		floats.push({
+		const float: LayoutFloat = {
 			index: floats.length,
 			sourceOffset: offset,
 			...(placement?.relativeHeight !== undefined
@@ -164,7 +165,9 @@ export function paragraphFloats(
 				const style = reviewStyle?.(run);
 				return style ? { reviewStyle: style } : {};
 			})(),
-		});
+		};
+		const drawn = image.vmlFloat ? undefined : (image.shape ?? image.transform);
+		floats.push(turnedFloat(float, drawn?.rotation));
 	}
 	return floats;
 }

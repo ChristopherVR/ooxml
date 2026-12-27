@@ -2,6 +2,7 @@ import type { LineBoxFn } from './paragraph-layout';
 import type { LayoutFloatBox, LayoutPageBox } from './result';
 import type { Point } from '../../geometry/element-transform';
 import { turnedPoints } from '../wrap-outline';
+import { quarterTurned, roomOf } from './turned-frame';
 
 /** Word's default distance between wrapped text and a picture's sides (`distL`/`distR`, 1/8 in). */
 const SIDE_DISTANCE_PX = 12;
@@ -87,7 +88,7 @@ export function floatExclusion(
 		| 'wrapVerticalPx'
 		| 'wrapPolygon'
 	> &
-		Partial<Pick<LayoutFloatBox, 'chart' | 'transform'>>,
+		Partial<Pick<LayoutFloatBox, 'chart' | 'transform' | 'onSide'>> & { turned?: true },
 	anchorParagraphId?: string,
 	{ vertical = true }: { vertical?: boolean } = {},
 ): Exclusion {
@@ -100,21 +101,23 @@ export function floatExclusion(
 		? authored.rotation
 		: contoured && ((float.chart?.rotation ?? float.transform?.rotation ?? 0) % 360 || undefined);
 	const points = authored?.vertices ?? (turn ? CORNERS : undefined);
-	const vertices = points && turnedPoints(float, points, turn || 0);
+	// A contour is drawn from the frame before the turn, and other wrapping goes around the turned one.
+	const frame = !contoured ? roomOf(float) : float.turned ? quarterTurned(float) : float;
+	const vertices = points && turnedPoints(frame, points, turn || 0);
 	// Text also keeps `distT`/`distB` (plus the effect extent) clear above and below the object, in
 	// the body as in a footer (3316: a top-and-bottom logo's 36 pt distB puts the title 36 pt lower).
 	// `vertical: false` leaves it to the caller (text boxes in the body, the legacy shared anchor).
 	const spacing = vertical ? float.wrapVerticalPx : undefined;
-	let top = float.yPx - (spacing?.top ?? 0);
-	let bottom = float.yPx + float.heightPx + (spacing?.bottom ?? 0);
+	let top = frame.yPx - (spacing?.top ?? 0);
+	let bottom = frame.yPx + frame.heightPx + (spacing?.bottom ?? 0);
 	for (const point of vertices ?? []) {
 		top = Math.min(top, point.y);
 		bottom = Math.max(bottom, point.y);
 	}
 	return {
-		xPx: float.xPx - left,
+		xPx: frame.xPx - left,
 		yPx: top,
-		widthPx: float.widthPx + left + right,
+		widthPx: frame.widthPx + left + right,
 		heightPx: bottom - top,
 		topAndBottom: float.wrap === 'topAndBottom',
 		...(anchorParagraphId !== undefined && { anchorParagraphId }),
@@ -203,13 +206,13 @@ function sameContour(a: Exclusion['contour'], b: Exclusion['contour']): boolean 
 /** A picture positioned from its paragraph that starts at or below that paragraph's top. */
 export function belowOwnAnchorTop(float: LayoutFloatBox): boolean {
 	const rel = float.relativeFromV;
-	return (rel === undefined || rel === 'paragraph') && float.yPx >= float.originYPx - 1e-6;
+	return (rel === undefined || rel === 'paragraph') && roomOf(float).yPx >= float.originYPx - 1e-6;
 }
 
 /** A picture positioned from its paragraph that starts above that paragraph's top. */
 function risesAboveOwnAnchor(float: LayoutFloatBox): boolean {
 	const rel = float.relativeFromV;
-	return (rel === undefined || rel === 'paragraph') && float.yPx < float.originYPx - 1e-6;
+	return (rel === undefined || rel === 'paragraph') && roomOf(float).yPx < float.originYPx - 1e-6;
 }
 
 export function floatExclusions(floats: readonly LayoutFloatBox[]): Exclusion[] {
