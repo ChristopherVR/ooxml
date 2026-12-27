@@ -6,6 +6,10 @@ import { defineConfig } from 'tsup';
 
 const PACKAGE = dirname(fileURLToPath(import.meta.url));
 
+/** A stylesheet without its comments, which are for its source. Text in quotes stays as it is. */
+export const withoutComments = (css: string): string =>
+	css.replace(/("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|\s*\/\*[^]*?\*\//g, (_, text = '') => text);
+
 // Component styles are real .css files imported as text (`import css from './x.css?raw'`), the
 // same spelling Vite and Vitest use.
 export const rawCss = {
@@ -29,7 +33,7 @@ export const rawCss = {
 				// OpenTeams ships its shadow-root styles as strings inside the JavaScript package.
 				const css = args.path.startsWith('src/teams/')
 					? transform({ filename: args.path, code, minify: true }).code
-					: code;
+					: withoutComments(code.toString());
 				return { contents: `export default ${JSON.stringify(css.toString())};`, loader: 'js' };
 			},
 		);
