@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { drawSvgSubtree } from './pdf-svg';
-import { childElements, parseSvgMarkup } from './pdf-svg-dom';
-import { readShadowFilter } from './pdf-svg-shadow';
+import { parsePath } from './pdf-path';
+import { childElements, descendantElements, parseSvgMarkup } from './pdf-svg-dom';
+import { collect, emptyCollected, readShadowFilter } from './pdf-svg-shadow';
 import { PdfVectorPage } from './pdf-vector';
 
 const SVG = 'xmlns="http://www.w3.org/2000/svg"';
@@ -10,6 +11,12 @@ async function draw(markup: string) {
 	const page = new PdfVectorPage(400, 400);
 	const notes = drawSvgSubtree(page, (await parseSvgMarkup(markup))!, new Map());
 	return { page, notes, content: page.content };
+}
+
+function drawnBy(element: Element, resolve: (id: string | undefined) => Element | undefined) {
+	const into = emptyCollected();
+	expect(collect(element, [1, 0, 0, 1, 0, 0], into, 1, { resolve })).toBe(true);
+	return into;
 }
 
 describe('soft shadows in the SVG converter', () => {
@@ -41,6 +48,19 @@ describe('soft shadows in the SVG converter', () => {
 		expect(page.alphas.get('GS0')).toEqual({ fill: 0.4, stroke: 0.4 });
 		// The silhouette is shifted by the shadow offset: its box starts at 20 + 3 - 3 deviations.
 		expect(content).toMatch(/\n[\d.]+ 0 0 -[\d.]+ 17 \S+ cm\n\/Im0 Do/);
+	});
+
+	it('takes the outline a tiled picture is clipped to', async () => {
+		const svg = (await parseSvgMarkup(
+			`<svg ${SVG}><g id="tile"><image width="4" height="2" href="data:,"/></g><pattern id="p"><use href="#tile"/></pattern>` +
+				`<clipPath id="c"><path d="M0 0L9 9L0 9Z"/></clipPath>` +
+				`<g id="fill" clip-path="url(#c)"><rect width="50" height="30" fill="url(#p)"/></g></svg>`,
+		))!;
+		const byId = (id: string | undefined) =>
+			descendantElements(svg).find((element) => element.getAttribute('id') === id);
+		const { parts } = drawnBy(byId('fill')!, byId);
+		expect(parts).toHaveLength(1);
+		expect(parts[0]!.segments).toEqual(parsePath('M0 0L9 9L0 9Z'));
 	});
 
 	it('reports a widened blur whose spread it cannot draw', async () => {

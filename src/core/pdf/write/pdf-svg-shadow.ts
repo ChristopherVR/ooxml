@@ -217,19 +217,23 @@ class SvgTextRecorder extends PdfVectorPage {
 	}
 }
 
-const pictureIn = (element: Element): Element | undefined => {
-	if (element.localName === 'image') return element;
-	for (const child of childElements(element)) {
-		const picture = pictureIn(child);
-		if (picture) return picture;
-	}
-	return undefined;
-};
-
 /** The id of what a pattern repeats, when it is made of copies (`svg-background-tile.ts`). */
 export function repeatedId(pattern: Element): string | undefined {
 	const [copy] = childElements(pattern);
 	return copy?.localName === 'use' ? hrefOf(copy)?.slice(1) : undefined;
+}
+
+/** The first picture an element draws, or repeats as its fill. */
+function pictureIn(element: Element, resolve: CollectContext['resolve']): Element | undefined {
+	if (element.localName === 'image') return element;
+	const tile = resolve?.(urlId(element.getAttribute('fill')));
+	const source = tile?.localName === 'pattern' && resolve?.(repeatedId(tile));
+	if (source) return pictureIn(source, undefined);
+	for (const child of childElements(element)) {
+		const picture = pictureIn(child, resolve);
+		if (picture) return picture;
+	}
+	return undefined;
 }
 
 /** The outline of a clip path's single shape, or `undefined` for anything else. */
@@ -262,7 +266,7 @@ export function collect(
 	if (depth > 64) return false;
 	// The root's own opacity is in the caller's `opacity` already.
 	const own = depth ? alpha * number(element.getAttribute('opacity'), 1) : alpha;
-	const picture = pictureIn(element);
+	const picture = pictureIn(element, resolve);
 	const outline = (segments: PathSegment[]) => {
 		into.parts.push({ segments, fill: 'nonzero', matrix });
 		return into.paints.push({ fill: 'other', stroke: undefined }) > 0;
@@ -272,6 +276,7 @@ export function collect(
 		const segments = clipOutline(element, resolve);
 		if (segments) return outline(segments);
 	}
+	// What repeats a picture is as see-through as the picture.
 	if (picture && name !== 'g') {
 		const [x, y, width, height] = ['x', 'y', 'width', 'height'].map((side) =>
 			number(element.getAttribute(side)),
@@ -324,11 +329,6 @@ export function collect(
 	const segments = d === undefined ? [] : parsePath(d);
 	if (!segments) throw new PdfFallback('path data');
 	if (!segments.length) return true;
-	// A tiled picture is as see-through as its picture.
-	const tile = resolve?.(urlId(element.getAttribute('fill')));
-	const source = tile?.localName === 'pattern' && resolve?.(repeatedId(tile));
-	const repeated = source ? pictureIn(source) : undefined;
-	if (repeated && !context.opaque?.(repeated)) return false;
 	const paint = (value: string | null): Rgba | GradientPaint | 'other' | null => {
 		const id = urlId(value);
 		if (id || value?.trim().startsWith('url(')) {
