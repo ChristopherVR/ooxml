@@ -800,15 +800,16 @@ export class EditorCore {
 							this.collab.ids,
 							{
 								doc: previousDoc,
+								undone: isHistoryTransaction(transaction),
 								maps: result.transactions.flatMap(({ mapping }) => mapping.maps),
 							},
 						)
 					: assignMissingParagraphIds(applied, result.transactions);
 		// The paragraphs a paste or merge put in a table with merged cells need their names too.
 		repaired?.setMeta(RESTRUCTURE_TABLE_META, true);
-		// After an undo it belongs to that: an edit of its own would take away what is left to redo.
-		if (repaired && isHistoryTransaction(transaction))
-			repaired.setMeta('appendedTransaction', transaction);
+		// It belongs to the edit, also in the history: after an undo, an edit of its own would take
+		// away what is left to redo, and undone alone it would leave an id twice.
+		repaired?.setMeta('appendedTransaction', transaction);
 		const next = repaired ? applied.apply(repaired) : applied;
 		// Filter the edit against the mounted protection rules, then retain the incoming model's
 		// non-body parts as the basis for conversion.

@@ -67,6 +67,33 @@ describe('collaboration document identities', () => {
 		expect(after(state.tr.delete(5, 10).replace(1, 1, slice))).toEqual(['two:b', 'one:a', three]);
 	});
 
+	it('leaves the id of a paragraph that ends a section to the part with its end', () => {
+		const base = createDocument();
+		const page = base.sections![0]!;
+		const doc = modelToDoc({
+			...base,
+			blocks: [text('a', 'one'), text('b', 'two'), text('c', 'three')],
+			sections: [
+				{ ...page, endsAtBlockId: 'b' },
+				{ ...page, endsAtBlockId: 'c' },
+			],
+		});
+		const state = EditorState.create({ doc });
+		const after = (tr: typeof state.tr, undone = false) => {
+			const edited = state.apply(tr);
+			const from = { doc, maps: tr.mapping.maps, undone };
+			const repair = repairCollaborativeDocumentIds(edited, 'peer', undefined, from);
+			return (repair ? edited.apply(repair) : edited).doc.children.map(
+				(node) => `${node.textContent}:${node.attrs.id.length === 1 ? node.attrs.id : 'new'}`,
+			);
+		};
+		expect(after(state.tr.split(7))).toEqual(['one:a', 't:new', 'wo:b', 'three:c']);
+		expect(after(state.tr.join(5))).toEqual(['onetwo:b', 'three:c']);
+		expect(after(state.tr.join(10))).toEqual(['one:a', 'twothree:b']);
+		// An undo puts back the paragraphs with the ids that they had.
+		expect(after(state.tr.split(7), true)).toEqual(['one:a', 't:b', 'wo:new', 'three:c']);
+	});
+
 	it('repairs ids that were repeated before the edit, whatever is typed', () => {
 		const paragraph = (id: string, value: string) =>
 			schema.nodes.paragraph.create({ id }, [schema.text(value)]);

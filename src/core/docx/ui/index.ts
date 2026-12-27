@@ -67,6 +67,7 @@ export * from './field-results';
 export { emptySimpleFieldResult } from './simple-field-input';
 export * from './header-footer-history';
 export { sectionLayoutOf } from './section-part-data';
+export { sectionEndsAfter } from './section-ends';
 export { drawingField, shapeOf, textBoxOf } from './drawing-attributes';
 export { checkedBlocks, leftOut } from './story-data';
 export * from './hard-break-command';

@@ -15,6 +15,7 @@ import {
 import { commentIdsFromNode } from './comment-anchors';
 import { withoutCommentAnchors } from './comment-commands';
 import { CONTROL_EDIT_META } from './content-control-commands';
+import { sectionEndsAfter } from './section-ends';
 import { MOVED_BLOCKS_META } from './shared-document';
 import { UNRECORDED_META } from './track-changes-mode';
 
@@ -28,6 +29,8 @@ export function createCollaborationIdGenerator(clientId: string): (kind: string)
 export interface EditFrom {
 	doc: Node;
 	maps: readonly StepMap[];
+	/** It is an undo or a redo, which puts back the ids that were there. */
+	undone?: boolean;
 }
 
 const hasId = (node: Node) => node.type.name === 'paragraph' || node.type.name === 'table';
@@ -72,7 +75,8 @@ function idsAfter({ doc: before, maps }: EditFrom, blocks: readonly Block[]): Ma
 /**
  * Repairs missing or duplicate block IDs on local transactions. Of blocks with one id, the one that
  * had it before the edit `from` keeps it, wherever a copy was put; without `from`, the first does.
- * With `from`, a paragraph that the edit took out and put in elsewhere has its own id there too.
+ * With `from`, a paragraph that the edit took out and put in elsewhere has its own id there too, and
+ * the id of one that ends a section is that of the paragraph with its end.
  */
 export function repairCollaborativeDocumentIds(
 	state: EditorState,
@@ -82,16 +86,23 @@ export function repairCollaborativeDocumentIds(
 ): Transaction | null {
 	const blocks: Block[] = [];
 	const reserved = new Set<string>();
+	const ends =
+		from && !from.undone
+			? sectionEndsAfter(from.doc, state.doc, from.maps)
+			: new Map<number, string>();
 	let repeated = false;
 	state.doc.descendants((node, pos) => {
 		if (!hasId(node)) return;
 		const id = String(node.attrs.id || '');
 		blocks.push({ node, pos, id });
-		if (!id || reserved.has(id)) repeated = true;
+		if (!id || reserved.has(id) || (ends.get(pos) ?? id) !== id) repeated = true;
 		reserved.add(id);
 	});
 	if (!repeated) return null;
 	const kept = from ? idsAfter(from, blocks) : new Map<number, string>();
+	const ending = new Set(ends.values());
+	for (const [pos, id] of kept) if (ending.has(id)) kept.delete(pos);
+	for (const [pos, id] of ends) kept.set(pos, id);
 	const taken = new Set(kept.values());
 	for (const id of taken) reserved.add(id);
 	const gone: Node[] = [];

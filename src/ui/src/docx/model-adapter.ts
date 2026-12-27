@@ -1,5 +1,6 @@
 import { styleCatalogsOf } from 'ooxml-core/docx';
 import { withStyleCatalogs } from './style-catalog-state';
+import { isHistoryTransaction } from 'prosemirror-history';
 import { EditorState, Transaction } from 'prosemirror-state';
 import { ReplaceStep } from 'prosemirror-transform';
 import type {
@@ -42,7 +43,12 @@ import { withOwnIds } from './table-copy';
 import { withoutEmptyRows } from './table-restructure';
 import { sectionLayoutJson, sectionsFromLayout } from 'ooxml-core/docx';
 import { sectionsOf } from './section-commands';
-import { sectionLayoutOf, sectionPartsJson, restoreSectionParts } from 'ooxml-core/docx/ui';
+import {
+	restoreSectionParts,
+	sectionEndsAfter,
+	sectionLayoutOf,
+	sectionPartsJson,
+} from 'ooxml-core/docx/ui';
 import { notePartsJson, restoreNoteParts } from 'ooxml-core/docx/ui';
 import { commentThreadsFromDoc } from 'ooxml-core/docx/ui';
 import {
@@ -650,10 +656,19 @@ export function assignMissingParagraphIds(
 	type Found = { pos: number; attrs: ProseMirrorNode['attrs'] };
 	const found = { paragraph: new Map<string, Found[]>(), table: new Map<string, Found[]>() };
 	const missing: Found[] = [];
+	// An undo or a redo puts back the ids that were there.
+	const before = transactions?.some(isHistoryTransaction) ? undefined : transactions?.[0]?.before;
+	const maps = transactions?.flatMap(({ mapping }) => mapping.maps) ?? [];
+	const ends = before ? sectionEndsAfter(before, state.doc, maps) : new Map<number, string>();
+	const ending = new Set(ends.values());
+	const moved: (readonly [pos: number, attrs: Found['attrs']])[] = [];
 	state.doc.descendants((node, pos) => {
 		const kind = node.type.name;
 		if (kind !== 'paragraph' && kind !== 'table') return;
-		const id = String(node.attrs.id || '');
+		const own = String(node.attrs.id || '');
+		const end = ends.get(pos);
+		if (end !== undefined && end !== own) moved.push([pos, { ...node.attrs, id: end }]);
+		const id = end ?? (kind === 'paragraph' && ending.has(own) ? '' : own);
 		if (!id) {
 			if (kind === 'paragraph') missing.push({ pos, attrs: node.attrs });
 			return;
@@ -666,7 +681,7 @@ export function assignMissingParagraphIds(
 		[...found[kind]].filter(([, list]) => list.length > 1);
 	const paragraphs = repeated('paragraph');
 	const tables = repeated('table');
-	if (missing.length === 0 && paragraphs.length === 0 && tables.length === 0) return null;
+	if (![missing, paragraphs, tables, moved].some(({ length }) => length)) return null;
 	// A copy (Ctrl+drag, an internal paste) repeats the ids of what it copied. The node that was
 	// already there keeps its id, and with it its source, wherever the copy lands; each copy gets
 	// its own id, as the save refuses repeated ones. Without that history the first one keeps it.
@@ -677,6 +692,7 @@ export function assignMissingParagraphIds(
 			return nodes.filter((node) => node !== keep);
 		});
 	let transaction = state.tr;
+	for (const [pos, attrs] of moved) transaction = transaction.setNodeMarkup(pos, undefined, attrs);
 	const rename = (items: Found[], prefix: string, taken: ReadonlyMap<string, unknown>) => {
 		const used = new Set<string>();
 		let next = 1;
