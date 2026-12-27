@@ -89,6 +89,7 @@ export class CollaborationDocument {
 			doc,
 			(path) => this.#deps.getMediaDataUrls?.().get(path),
 			this.#config,
+			() => this.#deps.getHandler?.(),
 		);
 		const config = this.#config;
 		if (!config) {

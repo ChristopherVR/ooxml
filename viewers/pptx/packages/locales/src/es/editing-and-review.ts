@@ -365,6 +365,14 @@ export const translations = {
 		'Una imagen o un vídeo que compartió un colaborador es demasiado grande para enviarlo a todos los participantes de la sesión, por lo que no se muestra.',
 	'pptx.compatibility.collaborationMediaUnsent':
 		'Un archivo de esta diapositiva es demasiado grande para enviarlo a todos los participantes de la sesión. Usted lo conserva; los demás no lo ven.',
+	'pptx.compatibility.collaborationPartMissing':
+		'Los datos originales de algunos objetos no le han llegado. En una copia que guarde ahora se verán igual, pero los gráficos y los archivos incrustados pueden perder sus datos. Pida a quien tenga el archivo original que se una a la sesión.',
+	'pptx.compatibility.saveSharedPartLeftOut':
+		'Algunos objetos se guardaron sin sus datos originales, que no le han llegado. Guarde de nuevo cuando esté presente quien tenga el archivo original.',
+	'pptx.compatibility.objectOnSlide': 'Diapositiva {{number}}: {{name}}',
+	'pptx.compatibility.objectOnSlideTooLarge':
+		'Diapositiva {{number}}: {{name}} (demasiado grande para esta sesión)',
+	'pptx.compatibility.soundOnSlide': 'Diapositiva {{number}}: sonido',
 	'pptx.compatibility.collaborationValueRejected':
 		'Se omitió contenido enviado por un colaborador porque no está permitido aquí, como un vínculo o un tipo de archivo no seguro.',
 	'pptx.slideImport.fontsLeftOut':

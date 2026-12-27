@@ -363,6 +363,14 @@ export const translations = {
 		'Ein Bild oder Video, das ein Mitbearbeiter freigegeben hat, ist zu groß, um es an alle in der Sitzung zu senden, und wird daher nicht angezeigt.',
 	'pptx.compatibility.collaborationMediaUnsent':
 		'Eine Datei auf dieser Folie ist zu groß, um sie an alle in der Sitzung zu senden. Sie behalten sie, die anderen sehen sie nicht.',
+	'pptx.compatibility.collaborationPartMissing':
+		'Die Originaldaten einiger Objekte haben Sie nicht erreicht. In einer Kopie, die Sie jetzt speichern, sehen sie gleich aus, aber Diagramme und eingebettete Dateien können ihre Daten verlieren. Bitten Sie die Person mit der Originaldatei, der Sitzung beizutreten.',
+	'pptx.compatibility.saveSharedPartLeftOut':
+		'Einige Objekte wurden ohne ihre Originaldaten gespeichert, weil diese Sie nicht erreicht haben. Speichern Sie erneut, wenn die Person mit der Originaldatei hier ist.',
+	'pptx.compatibility.objectOnSlide': 'Folie {{number}}: {{name}}',
+	'pptx.compatibility.objectOnSlideTooLarge':
+		'Folie {{number}}: {{name}} (zu groß für diese Sitzung)',
+	'pptx.compatibility.soundOnSlide': 'Folie {{number}}: Sound',
 	'pptx.compatibility.collaborationValueRejected':
 		'Inhalte, die ein Mitbearbeiter gesendet hat, wurden ausgelassen, weil sie hier nicht zulässig sind, etwa ein unsicherer Link oder Dateityp.',
 	'pptx.slideImport.fontsLeftOut':

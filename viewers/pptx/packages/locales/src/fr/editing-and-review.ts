@@ -366,6 +366,14 @@ export const translations = {
 		"Une image ou une vidéo partagée par un collaborateur est trop volumineuse pour être envoyée à tous les participants de la session ; elle n'est donc pas affichée.",
 	'pptx.compatibility.collaborationMediaUnsent':
 		'Un fichier de cette diapositive est trop volumineux pour être envoyé à tous les participants de la session. Vous le conservez ; les autres ne le voient pas.',
+	'pptx.compatibility.collaborationPartMissing':
+		"Les données d'origine de certains objets ne vous sont pas parvenues. Dans une copie enregistrée maintenant, ils gardent leur apparence, mais les graphiques et les fichiers incorporés peuvent perdre leurs données. Demandez à la personne qui a le fichier d'origine de rejoindre la session.",
+	'pptx.compatibility.saveSharedPartLeftOut':
+		"Certains objets ont été enregistrés sans leurs données d'origine, qui ne vous sont pas parvenues. Enregistrez à nouveau quand la personne qui a le fichier d'origine sera présente.",
+	'pptx.compatibility.objectOnSlide': 'Diapositive {{number}} : {{name}}',
+	'pptx.compatibility.objectOnSlideTooLarge':
+		'Diapositive {{number}} : {{name}} (trop volumineux pour cette session)',
+	'pptx.compatibility.soundOnSlide': 'Diapositive {{number}} : son',
 	'pptx.compatibility.collaborationValueRejected':
 		"Du contenu envoyé par un collaborateur a été ignoré, car il n'est pas autorisé ici, par exemple un lien ou un type de fichier non sécurisé.",
 	'pptx.slideImport.fontsLeftOut':

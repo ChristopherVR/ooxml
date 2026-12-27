@@ -208,6 +208,7 @@ export function createCollaborationController(
 			room,
 			(path) => store.get().mediaDataUrls.get(path),
 			config,
+			deps.getHandler,
 		);
 		presence = createPresenceController(
 			store,

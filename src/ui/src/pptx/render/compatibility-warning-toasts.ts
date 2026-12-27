@@ -23,6 +23,7 @@ import {
 	REMOTE_MEDIA_UNREADABLE,
 	REMOTE_MEDIA_UNSENT,
 	REMOTE_MEDIA_WITHHELD,
+	REMOTE_PART_MISSING,
 	REMOTE_VALUE_REJECTED,
 } from 'ooxml-core/pptx/editor/render/collaboration-sync';
 
@@ -33,6 +34,15 @@ export interface CompatibilityWarningSource {
 	readonly slideId?: string;
 	readonly elementId?: string;
 	readonly xmlPath?: string;
+	/** The object it is about; such places are listed under the message. */
+	readonly place?: Place | undefined;
+}
+
+interface Place {
+	readonly slide: number;
+	readonly name?: string | undefined;
+	readonly isSound?: true | undefined;
+	readonly tooLarge?: true | undefined;
 }
 
 export interface CompatibilityWarningToast {
@@ -109,6 +119,7 @@ const CODE_MESSAGE_KEYS: Readonly<Record<string, string>> = {
 	SAVE_IMAGE_PAYLOAD_UNSUPPORTED: 'pptx.compatibility.saveImagePayloadUnsupported',
 	SAVE_MEDIA_PAYLOAD_UNSUPPORTED: 'pptx.compatibility.saveMediaPayloadUnsupported',
 	SAVE_CARRIED_PART_LEFT_OUT: 'pptx.compatibility.saveCarriedPartLeftOut',
+	SAVE_SHARED_PART_LEFT_OUT: 'pptx.compatibility.saveSharedPartLeftOut',
 	SAVE_ELEMENT_SKIPPED: 'pptx.compatibility.saveElementSkipped',
 	SAVE_SLIDE_JUMP_TARGET_MISSING: 'pptx.compatibility.saveSlideJumpTargetMissing',
 	SAVE_SHAPE_ADJUSTMENT_INVALID_GUIDE: 'pptx.compatibility.saveShapeAdjustmentInvalid',
@@ -131,10 +142,19 @@ const CODE_MESSAGE_KEYS: Readonly<Record<string, string>> = {
 	[REMOTE_MEDIA_UNSENT]: 'pptx.compatibility.collaborationMediaUnsent',
 	[REMOTE_EDIT_DROPPED]: 'pptx.compatibility.collaborationEditDropped',
 	[REMOTE_MEDIA_UNREADABLE]: 'pptx.compatibility.collaborationMediaUnreadable',
+	[REMOTE_PART_MISSING]: 'pptx.compatibility.collaborationPartMissing',
 };
 
 /** Fallback key for a warning code with no entry in {@link CODE_MESSAGE_KEYS}. */
 const GENERIC_MESSAGE_KEY = 'pptx.compatibility.generic';
+
+/** A line of the details: which object it is about. */
+function placeLine({ slide, name, isSound, tooLarge }: Place): ToastMessagePart {
+	const params = { number: String(slide), name: name ?? '' };
+	if (isSound) return { key: 'pptx.compatibility.soundOnSlide', params };
+	if (!name) return { key: 'pptx.compare.slideNumber', params };
+	return { key: `pptx.compatibility.objectOnSlide${tooLarge ? 'TooLarge' : ''}`, params };
+}
 
 /**
  * Map `getCompatibilityWarnings()` output to the toast list a binding should
@@ -150,9 +170,12 @@ const GENERIC_MESSAGE_KEY = 'pptx.compatibility.generic';
 export function compatibilityWarningToasts(
 	warnings: readonly CompatibilityWarningSource[],
 ): CompatibilityWarningToast[] {
-	const seen = new Map<string, CompatibilityWarningToast>();
+	const seen = new Map<string, CompatibilityWarningToast & { details?: ToastMessagePart[] }>();
 	for (const warning of warnings) {
-		if (seen.has(warning.code)) {
+		const line = warning.place && placeLine(warning.place);
+		const known = seen.get(warning.code);
+		if (known) {
+			if (line) known.details?.push(line);
 			continue;
 		}
 		const messageKey = CODE_MESSAGE_KEYS[warning.code];
@@ -162,6 +185,7 @@ export function compatibilityWarningToasts(
 			severity: warning.severity,
 			messageKey: messageKey ?? GENERIC_MESSAGE_KEY,
 			params: messageKey ? undefined : { code: warning.code },
+			...(line && { details: [line] }),
 		});
 	}
 	return [...seen.values()];
@@ -219,7 +243,8 @@ interface SlideWarningsSource {
  * picture or media file a peer could not share because it is too large
  * (`COLLABORATION_MEDIA_WITHHELD`, `COLLABORATION_MEDIA_UNSENT` for who has it) or this participant could not read from the
  * host's storage (`COLLABORATION_MEDIA_UNREADABLE`), or for this person's own unshared change to a
- * table, chart, group, notes or comments that could not be kept (`COLLABORATION_EDIT_DROPPED`).
+ * table, chart, group, notes or comments that could not be kept (`COLLABORATION_EDIT_DROPPED`), or
+ * for objects whose original data did not arrive (`COLLABORATION_PART_MISSING`).
  * Returns a function to call with each newly adopted slide list: it gives the
  * toast to show when the list carries a rejection not reported before, and
  * `undefined` otherwise, so a dismissed toast only returns for new content.
@@ -231,14 +256,17 @@ export function createRemoteValueNotifier(): (
 	const reported = new Set<string>();
 	return (slides) => {
 		let fresh: CompatibilityWarningSource | undefined;
-		for (const warning of remoteValueWarnings(slides)) {
+		const warnings = remoteValueWarnings(slides);
+		for (const warning of warnings) {
 			const key = `${warning.slideId ?? ''}|${warning.elementId ?? ''}|${warning.message ?? ''}`;
 			if (!reported.has(key)) {
 				reported.add(key);
 				fresh ??= warning;
 			}
 		}
-		return fresh ? compatibilityWarningToasts([fresh])[0] : undefined;
+		// The toast takes the place of the one before, so it lists every object.
+		const code = fresh?.code;
+		return fresh && compatibilityWarningToasts(warnings.filter((other) => other.code === code))[0];
 	};
 }
 
@@ -253,6 +281,7 @@ export function remoteValueWarnings(
 				warning.code === REMOTE_MEDIA_WITHHELD ||
 				warning.code === REMOTE_MEDIA_UNSENT ||
 				warning.code === REMOTE_EDIT_DROPPED ||
+				warning.code === REMOTE_PART_MISSING ||
 				warning.code === REMOTE_MEDIA_UNREADABLE,
 		),
 	);

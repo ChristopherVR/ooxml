@@ -87,6 +87,7 @@ export function useYjsDocumentSync(input: UseYjsDocumentSyncInput): void {
 				doc,
 				(path) => latestMedia.current.mediaDataUrls?.get(path),
 				latestMedia.current.config,
+				() => latestMedia.current.getHandler?.(),
 			);
 		}
 	}, [

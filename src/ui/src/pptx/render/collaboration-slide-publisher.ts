@@ -1,6 +1,7 @@
-import type { PptxSlide } from 'ooxml-core/pptx';
+import type { PptxHandler, PptxSlide } from 'ooxml-core/pptx';
 import {
 	attachCollaborationMedia,
+	attachRoomParts,
 	prepareSlidesForHostMedia,
 	readSlidesForExport,
 } from 'ooxml-core/pptx/editor/render/collaboration-sync';
@@ -21,14 +22,18 @@ import {
 } from './collaboration-sync';
 import { rememberRoomSlides, withPendingNotes } from './notes/pending-notes';
 
-/** @internal Install media callbacks for this attachment, leaving any core policy intact on release. */
+/**
+ * @internal Install media callbacks for this attachment, leaving any core policy intact on release.
+ * `openDeck` gives the handler of the open file, whose parts others in the room can lack.
+ */
 export function configureViewerCollaborationMedia(
 	doc: YDocLike,
 	localMediaUrl: (path: string) => string | undefined,
-	config?: Pick<CollaborationConfig, 'externalSession' | 'hostMedia'> | null,
+	config?: Pick<CollaborationConfig, 'externalSession' | 'hostMedia' | 'role'> | null,
+	openDeck?: () => object | null | undefined,
 ): () => void {
 	const host = config?.externalSession && config.hostMedia;
-	return attachCollaborationMedia(
+	const releaseMedia = attachCollaborationMedia(
 		doc,
 		host
 			? {
@@ -41,6 +46,14 @@ export function configureViewerCollaborationMedia(
 				}
 			: { localMediaUrl },
 	);
+	const releaseParts = attachRoomParts(doc, {
+		source: () => (openDeck?.() as Partial<Pick<PptxHandler, 'copySource'>> | null)?.copySource?.(),
+		mayWrite: config?.role !== 'viewer',
+	});
+	return () => {
+		releaseParts();
+		releaseMedia();
+	};
 }
 
 const unsettled = new WeakMap<YDocLike, Set<object>>();

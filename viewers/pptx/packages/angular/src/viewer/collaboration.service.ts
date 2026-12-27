@@ -230,6 +230,7 @@ export class CollaborationService {
 			room,
 			(path) => options.getMediaDataUrls?.().get(path),
 			config,
+			() => options.getHandler?.(),
 		);
 		const deps = {
 			slideSync: this.slideSync,

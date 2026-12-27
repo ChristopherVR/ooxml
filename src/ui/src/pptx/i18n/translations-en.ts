@@ -4554,6 +4554,14 @@ export const translationsEn: Record<string, string> = {
 		'A picture or video a collaborator shared is too large to send to everyone in the session, so it is not shown.',
 	'pptx.compatibility.collaborationMediaUnsent':
 		'A file on this slide is too large to send to everyone in the session. You keep it, the others do not see it.',
+	'pptx.compatibility.collaborationPartMissing':
+		'The original data of some objects has not reached you. In a copy you save now they look the same, but charts and embedded files can lose their data. Ask whoever has the original file to join.',
+	'pptx.compatibility.saveSharedPartLeftOut':
+		'Some objects were saved without their original data, which did not reach you. Save again when whoever has the original file is here.',
+	'pptx.compatibility.objectOnSlide': 'Slide {{number}}: {{name}}',
+	'pptx.compatibility.objectOnSlideTooLarge':
+		'Slide {{number}}: {{name}} (too large for this session)',
+	'pptx.compatibility.soundOnSlide': 'Slide {{number}}: sound',
 	'pptx.compatibility.collaborationValueRejected':
 		'Content a collaborator sent was left out because it is not allowed here, such as an unsafe link or file type.',
 	'pptx.slideImport.fontsLeftOut':

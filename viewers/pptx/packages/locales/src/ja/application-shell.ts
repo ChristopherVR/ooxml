@@ -267,6 +267,14 @@ export const translations = {
 		'共同編集者が共有した画像またはビデオは、セッションの全員に送信するには大きすぎるため表示されません。',
 	'pptx.compatibility.collaborationMediaUnsent':
 		'このスライドのファイルは、セッションの全員に送信するには大きすぎます。あなたの画面には残りますが、他の参加者には表示されません。',
+	'pptx.compatibility.collaborationPartMissing':
+		'一部のオブジェクトの元のデータがまだ届いていません。今コピーを保存すると、見た目は同じですが、グラフや埋め込みファイルのデータが失われることがあります。元のファイルを持っている人にセッションへの参加を依頼してください。',
+	'pptx.compatibility.saveSharedPartLeftOut':
+		'元のデータが届いていないため、一部のオブジェクトは元のデータなしで保存されました。元のファイルを持っている人が参加しているときに、もう一度保存してください。',
+	'pptx.compatibility.objectOnSlide': 'スライド {{number}}: {{name}}',
+	'pptx.compatibility.objectOnSlideTooLarge':
+		'スライド {{number}}: {{name}} (このセッションには大きすぎます)',
+	'pptx.compatibility.soundOnSlide': 'スライド {{number}}: サウンド',
 	'pptx.compatibility.collaborationValueRejected':
 		'共同編集者が送信したコンテンツは、安全でないリンクやファイルの種類など、ここでは許可されていないため除外されました。',
 	'pptx.slideImport.fontsLeftOut':

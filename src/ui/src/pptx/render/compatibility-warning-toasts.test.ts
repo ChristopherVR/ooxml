@@ -106,6 +106,53 @@ describe('compatibilityWarningToasts', () => {
 	});
 });
 
+describe('objects of a shared deck whose data did not arrive', () => {
+	const lost = (code: string, place?: object) =>
+		({ code, severity: 'warning', message: JSON.stringify(place), place }) as never;
+
+	it('names each of them under one message', () => {
+		const code = 'SAVE_SHARED_PART_LEFT_OUT';
+		const toasts = compatibilityWarningToasts([
+			lost(code, { slide: 2, name: 'Chart 1' }),
+			lost(code, { slide: 3, name: 'Film', tooLarge: true }),
+			lost(code, { slide: 4 }),
+			lost(code, { slide: 5, isSound: true }),
+		]);
+
+		expect(toasts).toHaveLength(1);
+		expect(toasts[0]).toMatchObject({
+			messageKey: 'pptx.compatibility.saveSharedPartLeftOut',
+			details: [
+				{ key: 'pptx.compatibility.objectOnSlide', params: { number: '2', name: 'Chart 1' } },
+				{ key: 'pptx.compatibility.objectOnSlideTooLarge', params: { number: '3', name: 'Film' } },
+				{ key: 'pptx.compare.slideNumber', params: { number: '4', name: '' } },
+				{ key: 'pptx.compatibility.soundOnSlide', params: { number: '5', name: '' } },
+			],
+		});
+	});
+
+	it('lists all of them again when one more is missing', () => {
+		const code = 'COLLABORATION_PART_MISSING';
+		const notice = createRemoteValueNotifier();
+		const first = lost(code, { slide: 1, name: 'Chart 1' });
+		const second = lost(code, { slide: 2, name: 'Object 1' });
+
+		expect(notice([{ id: 's1', warnings: [first] }])).toMatchObject({
+			messageKey: 'pptx.compatibility.collaborationPartMissing',
+			details: [{ params: { name: 'Chart 1' } }],
+		});
+		expect(notice([{ id: 's1', warnings: [first] }])).toBeUndefined();
+		expect(
+			notice([
+				{ id: 's1', warnings: [first] },
+				{ id: 's2', warnings: [second] },
+			]),
+		).toMatchObject({
+			details: [{ params: { name: 'Chart 1' } }, { params: { name: 'Object 1' } }],
+		});
+	});
+});
+
 describe('createRemoteValueNotifier', () => {
 	const rejected = (elementId: string) => ({
 		code: 'COLLABORATION_REMOTE_VALUE_REJECTED',

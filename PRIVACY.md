@@ -573,6 +573,10 @@ Sessions start only when the user (or host) starts one.
 - **What the room carries:** the slides, and the bytes of the pictures, poster frames, audio,
   video, 3D models and Office objects embedded in them, so a participant who has no copy of the
   file sees the same deck.
+  For a PowerPoint deck that includes the parts behind its charts, diagrams, objects, ink and
+  effect sounds, such as the whole workbook of a chart. They are sent only when a participant who
+  lacks them asks for them; what always goes to the room is a short list for each slide of the
+  names and digests of these parts. Embedded Office files with macros are not sent.
   Each participant turns those bytes into its own `blob:` or `data:` URLs; no URL of one page is
   sent to another. A room holds at most 16 MiB of such files (128 KiB in a peer-to-peer room,
   whose first message to a joiner must fit a WebRTC data channel), files inserted during the session
@@ -592,7 +596,8 @@ Sessions start only when the user (or host) starts one.
   viewer's borrowed collaboration session, the edit is not published until host storage succeeds;
   if it fails, new bytes do not fall back to the room. Existing room media remains readable. What an
   element pasted from another presentation brings along besides its pictures and clips, such as a
-  chart's workbook, is part of the slide and travels in the room in either case.
+  chart's workbook, is part of the slide and travels in the room in either case. So do the parts of
+  the original file, apart from its pictures and clips, when somebody lacks them.
   Omit `hostMedia` to leave viewer-managed host storage off; detaching releases that viewer's
   callbacks without removing a separate policy installed by the host in the core.
 

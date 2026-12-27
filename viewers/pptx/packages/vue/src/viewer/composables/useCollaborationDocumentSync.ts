@@ -138,6 +138,7 @@ export function useCollaborationDocumentSync(
 			nextDoc,
 			(path) => options.getMediaDataUrls?.().get(path),
 			config,
+			() => options.getHandler?.(),
 		);
 		publisher = createCollaborationSlidePublisher(
 			nextDoc,
