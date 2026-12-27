@@ -859,8 +859,10 @@ const noRegexMarkupRemoval = {
 	},
 };
 
-// A pattern that opens with an unbounded whitespace run: `\s*`, `\s+`, `[ \t]*`, `[\s:]+`.
-const LEADING_SPACE_RUN = /^(?:\\s|\[[^\]]*\\s[^\]]*\]|\[[ \\t]+\]| )(?:[*+]|\{\d+,\})/;
+// A pattern that opens with an unbounded whitespace run: `\s*`, `\s+`, `[\s:]+`, or a class of
+// nothing but white space, written out: `[ \t]*`, `[ \u2002\u2003]+`.
+const LEADING_SPACE_RUN =
+	/^(?:\\s|\[[^\]]*\\s[^\]]*\]|\[(?:\s|\\[tnrfv]|\\u(?:00[aA]0|1680|20(?:0[0-9aA]|2[89fF]|5[fF])|3000|[fF][eE][fF]{2})|\\x[aA]0)+\]| )(?:[*+]|\{\d+,\})/;
 
 // "Everything after the last slash": `[^/]*$`, `[^:]+$`.
 const TRAILING_SEGMENT = /^\[\^(?:\\.|[^\]\\])\][*+]\$$/;

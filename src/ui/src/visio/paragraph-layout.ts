@@ -15,7 +15,7 @@ import {
 } from './text-layout';
 export interface PositionedLine {
 	runs: VisioTextRun[];
-	/** Up to the last visible character: the spaces that hang at the end do not count. */
+	/** What the line is aligned by: without the spaces that hang at its end, but with them in rtl. */
 	width: number;
 	/** The line's box, `y` being its baseline. */
 	top: number;
@@ -24,6 +24,8 @@ export interface PositionedLine {
 	y: number;
 	availableWidth: number;
 	align: VisioParagraph['horizontalAlign'];
+	/** Which part of the line `x` is: its left side, its middle or its right side. */
+	anchor: 'start' | 'middle' | 'end';
 	direction: 'ltr' | 'rtl';
 	last: boolean;
 	bullet?: NonNullable<VisioParagraph['bullet']> & { x: number };
@@ -33,15 +35,9 @@ export interface PositionedLine {
 export interface ParagraphLayout extends Omit<VisioTextBlock, 'lines'> {
 	lines: PositionedLine[];
 }
-/** The runs without the spaces at their end, which would move an aligned line off its edge. */
-function withoutHanging(runs: VisioTextRun[]): VisioTextRun[] {
-	const kept = [...runs];
-	for (let last = kept.pop(); last; last = kept.pop()) {
-		const text = last.text.replace(/[ \u2002\u2003]+$/, '');
-		if (text) return [...kept, { ...last, text }];
-	}
-	return kept;
-}
+/** Text whose first letter is Hebrew, Arabic or of another right-to-left script. */
+const STARTS_RTL = /^\P{L}*[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/u;
+
 /** The lines of a text block as `layoutVisioText` breaks and places them, within a work budget. */
 export function layoutParagraphs(
 	text: VisioText,
@@ -77,20 +73,38 @@ export function layoutParagraphs(
 	});
 	return {
 		...block,
-		lines: block.lines.map(({ paragraph, index, left, right, ...line }) => {
-			const align = paragraph.horizontalAlign;
-			// A character wider than the line starts at its left edge, however it is aligned.
-			const end = left + Math.max(right - left, line.width);
+		lines: block.lines.map(({ paragraph, index, start, end, hanging, ...line }) => {
+			const { horizontalAlign: align, direction } = paragraph;
+			const rtl = direction === 'rtl';
+			// As Visio aligns them: a right-to-left line by all of it that fits, another by what shows.
+			const width = rtl
+				? Math.max(line.width, Math.min(line.width + hanging, end - start))
+				: line.width;
+			// A character wider than the line starts at its first edge, however it is aligned.
+			const free = Math.max(0, end - start - width);
+			const at = start + (align === 'center' ? free / 2 : align === 'right' ? free : 0);
+			const left = rtl ? text.width - at - width : at;
+			// The spaces that hang are on the side the line's own letters run to.
+			const anchor: PositionedLine['anchor'] = !rtl
+				? align === 'center'
+					? 'middle'
+					: align === 'right'
+						? 'end'
+						: 'start'
+				: STARTS_RTL.test(line.runs.map((run) => run.text).join(''))
+					? 'end'
+					: 'start';
 			return {
-				runs: align === 'left' ? line.runs : withoutHanging(line.runs),
-				width: line.width,
+				runs: line.runs,
+				width,
 				top: line.top,
 				height: line.height,
-				x: align === 'center' ? (left + end) / 2 : align === 'right' ? end : left,
+				x: left + { start: 0, middle: width / 2, end: width }[anchor],
 				y: line.baseline,
-				availableWidth: Math.max(0.001, right - left),
+				anchor,
+				availableWidth: Math.max(0.001, end - start),
 				align,
-				direction: paragraph.direction,
+				direction,
 				last: line.last,
 				tabs: { stops: paragraph.tabs ?? [], origin: text.margins.left },
 				...(index === 0 && paragraph.bullet

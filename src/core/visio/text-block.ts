@@ -1,10 +1,15 @@
 import type { VisioParagraph, VisioText, VisioTextRun } from './model';
+import { VISIO_LINE_SPACES } from './text-breaks';
 import { breakVisioLines, type VisioLineBreaking, type VisioTextLine } from './text-lines';
 
 /** Where the baseline of a line is: three quarters of the line's height below its top. */
 const BASELINE = 0.75;
 
-/** One line of a laid-out text block: inches from the block's left edge and its first line's top. */
+/**
+ * One line of a laid-out text block, in inches. `start` and `end` are the edges it lies between,
+ * from the edge its paragraph starts at: the left one of the box, or the right one for a
+ * right-to-left paragraph. The other values are from the top of the first line.
+ */
 export interface VisioPlacedLine extends VisioTextLine {
 	paragraph: VisioParagraph;
 	/** The run its paragraph mark belongs to. */
@@ -12,8 +17,8 @@ export interface VisioPlacedLine extends VisioTextLine {
 	/** Its index in the paragraph, and whether it is the paragraph's last. */
 	index: number;
 	last: boolean;
-	left: number;
-	right: number;
+	start: number;
+	end: number;
 	top: number;
 	height: number;
 	baseline: number;
@@ -64,6 +69,17 @@ const runsOf = (text: VisioText): readonly VisioTextRun[] =>
 				},
 			];
 
+/** The runs without the spaces at their end, found from the end: the text may be all spaces. */
+function withoutHanging(runs: readonly VisioTextRun[]): VisioTextRun[] {
+	const kept = [...runs];
+	for (let last = kept.pop(); last; last = kept.pop()) {
+		let end = last.text.length;
+		while (end && VISIO_LINE_SPACES.includes(last.text[end - 1]!)) end--;
+		if (end) return [...kept, { ...last, text: last.text.slice(0, end) }];
+	}
+	return kept;
+}
+
 /** Cuts runs at offsets, finding the first one by bisection. */
 function runSlicer(runs: readonly VisioTextRun[]) {
 	const offsets = [0];
@@ -112,36 +128,41 @@ export function layoutVisioText(text: VisioText, hooks: VisioTextBlockHooks): Vi
 	for (const [position, paragraph] of paragraphsOf(text).entries()) {
 		if (position > 0) y += after + paragraph.spaceBefore;
 		after = paragraph.spaceAfter;
-		const { left: margin, right: rightMargin } = text.margins;
+		// Right-to-left paragraphs mirror their indents, but the margins stay where they are.
+		const rtl = paragraph.direction === 'rtl';
+		const { left, right } = text.margins;
+		const [margin, endMargin] = rtl ? [right, left] : [left, right];
 		// Neither edge leaves the box, and a box narrower than its margins has no room, not less.
-		const right = Math.max(
+		const end = Math.max(
 			margin,
-			Math.min(text.width, text.width - rightMargin - paragraph.indentRight),
+			Math.min(text.width, text.width - endMargin - paragraph.indentRight),
 		);
 		const rest = Math.max(0, margin + paragraph.indentLeft);
-		const starts = [Math.max(0, rest + paragraph.indentFirst), rest].map((at) =>
-			Math.min(at, right),
-		);
+		const starts = [Math.max(0, rest + paragraph.indentFirst), rest].map((at) => Math.min(at, end));
 		const start = (index: number) => starts[Math.min(index, 1)]!;
+		// Hanging spaces would move a line off the edge it is anchored to.
+		const trims = rtl || paragraph.horizontalAlign !== 'left';
 		const { kind, value } = paragraph.lineSpacing;
 		const mark = runs.at(paragraph.end);
 		const broken = breakVisioLines(runs.slice(paragraph.start, paragraph.end), {
 			...hooks,
-			room: (index) => right - start(index),
+			room: (index) => end - start(index),
 			start: (index) => start(index) - margin,
 			tabs: paragraph.tabs ?? [],
+			rtl,
 			mark,
 		});
 		for (const [index, line] of broken.entries()) {
 			const height = kind === 'exact' ? value : value * line.size;
 			lines.push({
 				...line,
+				runs: trims ? withoutHanging(line.runs) : line.runs,
 				paragraph,
 				mark,
 				index,
 				last: index === broken.length - 1,
-				left: start(index),
-				right,
+				start: start(index),
+				end,
 				top: y,
 				height,
 				baseline: y + height * BASELINE,
@@ -153,5 +174,6 @@ export function layoutVisioText(text: VisioText, hooks: VisioTextBlockHooks): Vi
 	const { top, bottom } = text.margins;
 	const free = text.height - top - bottom - y;
 	const above = { top: 0, middle: free / 2, bottom: free }[text.verticalAlign];
-	return { lines, height: y, top: top + above, overflows: free < 0 };
+	// The heights are sums, so a text that just fits may come out a rounding error too high.
+	return { lines, height: y, top: top + above, overflows: free < -1e-6 };
 }

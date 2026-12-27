@@ -490,3 +490,40 @@ describe('a stencil shape whose text has several formats', () => {
 		view.end();
 	});
 });
+
+it('scales an exact line height with the size its text is shown at, which has a minimum', async () => {
+	const view = await setup();
+	await view.ui.controller.load(
+		await fixture({
+			pages: [
+				{
+					id: '1',
+					contents: `<Shapes>${shape(
+						'1',
+						`${cell('Width', 2)}${cell('Height', 1)}${rectangle}${section(
+							'Character',
+							`<Row IX="0">${cell('Size', 12 / 72)}</Row>`,
+						)}${section(
+							'Paragraph',
+							`<Row IX="0">${cell('SpLine', 15 / 72)}${cell('Flags', 1)}${cell('HorzAlign', 0)}</Row>`,
+						)}<Text>one\ntwo</Text>`,
+					)}</Shapes>`,
+				},
+			],
+		}),
+	);
+	view.ui.select(['1']);
+	const { style } = view.editor.input;
+	const ratio = () => Number.parseFloat(style.lineHeight) / Number.parseFloat(style.fontSize);
+	view.ui.controller.setZoom(0.25);
+	view.editor.start();
+	expect(style.fontSize).toBe('8px');
+	expect(ratio()).toBeCloseTo(1.25);
+	view.key({ key: 'Escape' });
+	view.ui.controller.setZoom(2);
+	view.editor.start();
+	expect(style.fontSize).toBe('32px');
+	expect(ratio()).toBeCloseTo(1.25);
+	expect([style.direction, style.textAlign]).toEqual(['rtl', 'right']);
+	view.end();
+});

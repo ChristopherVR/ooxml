@@ -1,4 +1,4 @@
-import { proofingLanguages } from '../languages';
+import { lineBreakingLanguages, proofingLanguages } from '../languages';
 import type { VisioShape } from '../model';
 import type { VisioTextFormatEdit } from '../edit-commands';
 import type { VisioTextCase, VisioTextPosition } from '../edit-formatting-text-commands';
@@ -55,6 +55,13 @@ export const VISIO_BULLET_STYLES: readonly { value: number; glyph: string; label
 export const VISIO_TEXT_LANGUAGES: readonly { id: number; label: string }[] = proofingLanguages.map(
 	({ id, label }) => ({ id, label }),
 );
+/** The languages offered for text in `current`: its own too, when it is not among them. */
+export function visioTextLanguages(current: number): readonly { id: number; label: string }[] {
+	if (!current || VISIO_TEXT_LANGUAGES.some(({ id }) => id === current))
+		return VISIO_TEXT_LANGUAGES;
+	const known = lineBreakingLanguages.find(({ id }) => id === current);
+	return [{ id: current, label: known?.label ?? `Language ${current}` }, ...VISIO_TEXT_LANGUAGES];
+}
 const points = (inches: number) => Number((inches * 72).toFixed(2));
 type TabStops = NonNullable<VisioTextFormatEdit['tabStops']>;
 const TAB_ALIGNS: readonly TabStops[number]['align'][] = ['left', 'center', 'right', 'decimal'];

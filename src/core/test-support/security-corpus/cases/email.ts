@@ -12,6 +12,7 @@ import {
 	rtfBody,
 } from '../../../email/index';
 import { msgRecurrence } from '../../../email/msg-recurrence';
+import { emailHtmlBlocks } from '../../../email/html-flow';
 import { readSmime } from '../../../email/smime';
 import { latin1 } from '../../../email/charsets';
 import { buildMsg } from '../../../email/test-support/msg-builder';
@@ -619,5 +620,15 @@ export const cases: readonly SecurityCase[] = [
 			return sizes;
 		},
 		expected: [true, true],
+	},
+	{
+		// The search for the white space at the end of a paragraph tried again from each space.
+		name: 'a long gap inside a preformatted line of a message body is passed over once',
+		limits: { ms: 1500, heapMb: 256 },
+		run() {
+			const { blocks } = emailHtmlBlocks(`<pre>${' '.repeat(100_000)}x</pre>`);
+			return JSON.stringify(blocks).match(/ {100000}x/)?.length;
+		},
+		expected: 1,
 	},
 ];

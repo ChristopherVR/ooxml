@@ -1,24 +1,21 @@
-import type { VisioText, VisioTextRun } from 'ooxml-core/visio';
+import { visioCasedPieces, type VisioText, type VisioTextRun } from 'ooxml-core/visio';
 import { visioFontStack } from './font-stack';
 import { matrix, safeColor, svgElement } from './render-svg';
 import type { TextLayoutBudget } from './text-layout';
 import { layoutParagraphs, type ParagraphLayout } from './paragraph-layout';
 import { layoutTabbedLine } from './tab-layout';
-import { runBaselineShift, runDisplaySize, runDisplayText, runSmallCaps } from './text-run-style';
+import { runBaselineShift, runDisplaySize } from './text-run-style';
 
 /** The run spans of one row of text, with super- and subscript baseline shifts. */
 function appendRuns(row: SVGElement, runs: readonly VisioTextRun[], text: VisioText): void {
 	let shift = 0;
 	for (const run of runs) {
 		// Small caps: capitals, the lowercase letters of the run at 0.8 of its size (one span each).
-		const pieces = runSmallCaps(run.text, run) ?? [
-			{ text: runDisplayText(run.text, run), sizePx: 1 },
-		];
-		for (const piece of pieces) {
+		for (const piece of visioCasedPieces(run.text, run)) {
 			const span = svgElement('tspan');
 			span.textContent = piece.text;
 			span.setAttribute('font-family', visioFontStack(run.fontFamily));
-			span.setAttribute('font-size', String(runDisplaySize(run) * piece.sizePx));
+			span.setAttribute('font-size', String(runDisplaySize(run) * piece.scale));
 			if (run.letterSpacing) span.setAttribute('letter-spacing', String(run.letterSpacing));
 			// Super/subscript: relative dy moves the baseline and the next run moves it back.
 			const target = runBaselineShift(run);
@@ -53,7 +50,7 @@ function appendBackground(
 	for (const line of lines) {
 		const filled = line.align === 'distributed' || (line.align === 'justify' && !line.last);
 		const width = filled ? line.availableWidth : line.width;
-		const x = line.x - (line.align === 'center' ? width / 2 : line.align === 'right' ? width : 0);
+		const x = line.x - { start: 0, middle: width / 2, end: width }[line.anchor];
 		left = Math.min(left, x);
 		right = Math.max(right, x + width);
 	}
@@ -124,18 +121,13 @@ export function renderText(
 			const row = svgElement('tspan');
 			row.setAttribute('x', String(line.x));
 			row.setAttribute('y', lineY);
-			row.setAttribute('direction', line.direction);
+			// The anchor is a side of the box; the letters take their direction from the text itself.
+			row.setAttribute('direction', 'ltr');
 			row.setAttribute('unicode-bidi', 'plaintext');
-			const right = line.align === 'right';
-			row.setAttribute(
-				'text-anchor',
-				line.align === 'center' ? 'middle' : right === (line.direction === 'rtl') ? 'start' : 'end',
-			);
+			row.setAttribute('text-anchor', line.anchor);
 			if (line.align === 'justify' && !line.last) {
-				const spaces = line.runs.reduce(
-					(count, run) => count + (run.text.match(/\s/gu)?.length ?? 0),
-					0,
-				);
+				const content = line.runs.map((run) => run.text).join('');
+				const spaces = content.trimEnd().match(/\s/gu)?.length;
 				if (spaces)
 					row.setAttribute(
 						'word-spacing',

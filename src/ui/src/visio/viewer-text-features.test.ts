@@ -204,6 +204,40 @@ it('inserts page and geometry fields that render as evaluated text and stay undo
 	view.dispose();
 });
 
+it('shows a language it does not offer in the Font tab and the Language dialog, and keeps it', async () => {
+	const view = await setup();
+	view.selection();
+	for (const [language, label] of [
+		[3076, 'Chinese (Hong Kong SAR)'],
+		[1039, 'Language 1039'],
+	] as const) {
+		await view.controller.applyEdits([
+			{ type: 'format-text', pageId: '1', shapeId: '1', language },
+		]);
+		view.launcher('font-dialog').dispatchEvent(
+			new CustomEvent('office-command', {
+				detail: { command: 'font-dialog' },
+				bubbles: true,
+				composed: true,
+			}),
+		);
+		view.press('language');
+		for (const name of ['text-language', 'language']) {
+			const select = view.input<HTMLSelectElement>(name);
+			expect([select.value, select.selectedOptions[0]?.textContent]).toEqual([
+				String(language),
+				label,
+			]);
+		}
+		const count = view.edits.length;
+		view.dialogButton('text-dialog', 'OK');
+		view.dialogButton('language-dialog', 'Cancel');
+		expect(view.edits).toHaveLength(count);
+		expect(view.shape().text.runs[0]!.language).toBe(language);
+	}
+	view.dispose();
+});
+
 it('marks the proofing language, keeps Thesaurus disabled without a service and starts Spelling in the editor', async () => {
 	const view = await setup();
 	expect(view.button('thesaurus').disabled).toBe(true);

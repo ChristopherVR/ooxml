@@ -484,6 +484,7 @@ export {
 	type VisioTextMeasureStyle,
 	type VisioTextMeasurer,
 } from './text-extent';
+export { visioCasedPieces, visioDisplayText, type VisioCasedPiece } from './text-case';
 export {
 	layoutVisioText,
 	type VisioPlacedLine,

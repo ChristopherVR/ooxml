@@ -52,7 +52,7 @@ What the scene resolves, in brief (the ledger has the full table):
 
 Conventions consumers rely on:
 
-- Paragraph offsets are UTF-16 offsets into `plainText`, excluding newlines. Exact line spacing is in inches; multiple spacing scales the largest font on a line. Text layout and raster decoding are the viewer's job.
+- Paragraph offsets are UTF-16 offsets into `plainText`, excluding newlines. Exact line spacing is in inches; multiple spacing scales the largest font on a line. `layoutVisioText` breaks and places the lines with the text measurer it is given; measuring, painting and raster decoding are the viewer's job.
 - `style.lineCap` maps directly to SVG `stroke-linecap`. `style.lineDash` holds dash/gap lengths in stroke-width multiples (multiply by the real `lineWidth`, no minimum floor); zero-length square-cap dots use `lineDashDotLength`. `visioLineDashLengths` (in `visio/ui`) applies both rules.
 - `visioSvgStrokeStyle` (in `visio/ui`) applies the native SVG export policy: an exactly zero saved weight draws at 0.75 pt.
 - Suppress line properties, arrowheads included, when geometry has `stroke: false` or the effective `linePattern` is 0.

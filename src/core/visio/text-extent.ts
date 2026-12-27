@@ -1,6 +1,7 @@
 import { designTextWidthEm } from '../text/font-metrics/advance-width';
 import type { VisioText, VisioTextRun } from './model';
 import { layoutVisioText } from './text-block';
+import { visioCasedPieces } from './text-case';
 
 /** What a measurer is told about a run. Sizes are inches, as in the model. */
 export type VisioTextMeasureStyle = Pick<
@@ -48,7 +49,23 @@ interface Measured {
 	width: number;
 	tolerance: number;
 }
+/**
+ * Text in its `Char.Case` is measured as it is drawn. Superscript and subscript stay unmeasured:
+ * Visio takes their size from the font (0.65 in Arial, two thirds in Calibri).
+ */
 function measure(text: string, style: VisioTextMeasureStyle): Measured | undefined {
+	if (style.position) return undefined;
+	if (style.textCase) {
+		const { textCase: _, ...plain } = style;
+		const total: Measured = { width: 0, tolerance: 0 };
+		for (const piece of visioCasedPieces(text, style)) {
+			const part = measure(piece.text, { ...plain, fontSize: style.fontSize * piece.scale });
+			if (!part) return undefined;
+			total.width += part.width;
+			total.tolerance = Math.max(total.tolerance, part.tolerance);
+		}
+		return total;
+	}
 	for (const measurer of installed ? [designTextMeasurer, installed] : [designTextMeasurer]) {
 		const width = measurer.width(text, style);
 		if (width !== undefined && Number.isFinite(width) && width >= 0)
@@ -119,12 +136,13 @@ export function visioTextExtents(text: VisioText): VisioTextExtents {
 				const { lines } = layout(maximum);
 				let widest = 0;
 				for (const line of lines) {
-					const right = Math.max(-text.margins.right, line.paragraph.indentRight);
+					const { direction, indentRight } = line.paragraph;
+					const margin = direction === 'rtl' ? text.margins.left : text.margins.right;
 					const mark = measured(' ', line.mark).width;
-					const end = line.left + line.width + (line.last ? line.hanging : 0) + mark + right;
-					widest = Math.max(widest, end);
+					const reach = line.start + line.width + (line.last ? line.hanging : 0) + mark;
+					widest = Math.max(widest, reach + Math.max(0, margin + indentRight));
 				}
-				return widest + text.margins.right;
+				return widest;
 			}),
 		height: (width) =>
 			Number.isFinite(width) && width > text.margins.left + text.margins.right

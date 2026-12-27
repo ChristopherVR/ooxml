@@ -23,6 +23,8 @@ export interface VisioLineBreaking {
 	tabs?: readonly VisioTabStop[];
 	/** Where the line with this index starts, from where its tab stops are measured. */
 	start?(index: number): number;
+	/** Whether the text belongs to a right-to-left paragraph, where few spaces hang. */
+	rtl?: boolean;
 	/** The run the paragraph mark belongs to: its size counts on the last line. */
 	mark: VisioTextRun;
 	/** Called before each line and each styled fragment is made, to bound them. */
@@ -52,6 +54,8 @@ const sameStyle = (a: VisioTextRun, b: VisioTextRun): boolean =>
  * (`scripts/office/visio/record-visio-text-lines.ps1`): greedily, at the breaks of
  * {@link visioTextUnits}. Spaces hang past the edge; a tab goes to the next line with the word
  * after it; a word wider than the line starts a line of its own and is cut between characters.
+ * In a right-to-left paragraph only the first space after a word hangs; any further one goes to the
+ * next line where it does not fit.
  */
 export function breakVisioLines(
 	runs: readonly VisioTextRun[],
@@ -61,6 +65,7 @@ export function breakVisioLines(
 		fits = exact,
 		tabs = [],
 		start = () => 0,
+		rtl = false,
 		mark,
 		line: onLine,
 		fragment,
@@ -189,6 +194,19 @@ export function breakVisioLines(
 			setTab(0);
 			// Only a line that is itself too narrow for its one character lets no space hang.
 			if (line.width && !fits(line.width, room(lines.length))) finish();
+			if (rtl) {
+				// One space after a word hangs, any other one needs its room.
+				let hangs = line.width > 0 && !line.hanging;
+				for (const space of run.text) {
+					const width = measure(space, run);
+					if (!hangs && line.runs.length && !fits(reach(width), room(lines.length))) finish();
+					hangs = false;
+					append(space, run);
+					segment += width;
+					line.hanging += width;
+				}
+				continue;
+			}
 			const width = measure(run.text, run);
 			append(run.text, run);
 			segment += width;

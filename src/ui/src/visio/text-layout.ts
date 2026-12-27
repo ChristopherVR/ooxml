@@ -1,10 +1,10 @@
-import type { VisioTextRun } from 'ooxml-core/visio';
+import { visioCasedPieces, type VisioTextRun } from 'ooxml-core/visio';
 import { visioFontStack } from './font-stack';
 import {
 	createReferenceTextMeasurer,
 	type ReferenceTextMeasurer,
 } from '../fonts/reference-measure';
-import { runDisplaySize, runDisplayText, runSmallCaps } from './text-run-style';
+import { runDisplaySize } from './text-run-style';
 export type MeasureText = (text: string, run: VisioTextRun) => number;
 export interface TextLayoutLimits {
 	maxCharacters: number;
@@ -152,6 +152,11 @@ export const createTextLayoutBudget = (options: Partial<TextLayoutLimits> = {}):
 
 /** Visio adds up the advances of the characters: it neither kerns nor joins them to ligatures. */
 const PLAIN_ADVANCES = { kerning: 'none', ligatures: 'none' } as const;
+/**
+ * Full-width forms: next to each other a browser can take them from another fallback font than
+ * alone (a yen sign and a digit in Arial are 1.68 em wide in Chromium, not 2).
+ */
+const FULL_WIDTH = /[\uff00-\uffef]/;
 let canvas: ReferenceTextMeasurer | null | undefined;
 export const measureBrowserText: MeasureText = (text, run) => {
 	if (canvas === undefined) {
@@ -159,7 +164,7 @@ export const measureBrowserText: MeasureText = (text, run) => {
 			typeof CanvasRenderingContext2D === 'undefined'
 				? null
 				: document.createElement('canvas').getContext('2d');
-		canvas = context && createReferenceTextMeasurer(context);
+		canvas = context && createReferenceTextMeasurer(context, document);
 	}
 	const count = Array.from(text).length;
 	const spacing = (run.letterSpacing ?? 0) * count;
@@ -170,10 +175,17 @@ export const measureBrowserText: MeasureText = (text, run) => {
 	const font = (px: number) =>
 		`${run.italic ? 'italic ' : ''}${run.bold ? 'bold ' : ''}${px}px ${visioFontStack(run.fontFamily)}`;
 	const width = (value: string, scale: number) =>
-		reference.widthPerPx(value, font, PLAIN_ADVANCES) * size * scale;
-	const pieces = runSmallCaps(text, run) ?? [{ text: runDisplayText(text, run), sizePx: 1 }];
+		(FULL_WIDTH.test(value) ? Array.from(value) : [value]).reduce(
+			(sum, part) => sum + reference.widthPerPx(part, font, PLAIN_ADVANCES),
+			0,
+		) *
+		size *
+		scale;
 	return Math.max(
 		0,
-		pieces.reduce((sum, piece) => sum + width(piece.text, piece.sizePx), 0) + spacing,
+		visioCasedPieces(text, run).reduce(
+			(sum, piece) => sum + width(piece.text, piece.scale),
+			spacing,
+		),
 	);
 };

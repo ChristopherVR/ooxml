@@ -65,7 +65,7 @@ export function trimParagraphTrailingSpaces<T extends TrimmableRun>(
 		) {
 			break;
 		}
-		const trimmed = last.text.replace(/[ 　]+$/u, '');
+		const trimmed = last.text.replace(/(?<![ 　])[ 　]+$/u, '');
 		changed = true;
 		if (trimmed.length > 0) {
 			out[out.length - 1] = { ...last, text: trimmed };

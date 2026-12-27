@@ -37,6 +37,15 @@ describe('trimParagraphTrailingSpaces (COM: audit-text slide 18)', () => {
 		expect(trimParagraphTrailingSpaces(tabbed, 'right', false)).toBe(tabbed);
 	});
 
+	it('trims a run with a long gap inside it in linear time', () => {
+		const text = `${' '.repeat(50_000)}x`;
+		const start = performance.now();
+		expect(trimParagraphTrailingSpaces([{ text: `${text}  ` }], 'right', false)).toEqual([
+			{ text },
+		]);
+		expect(performance.now() - start).toBeLessThan(500);
+	});
+
 	it('is applied by buildParagraphs', () => {
 		const element = {
 			id: 'e1',

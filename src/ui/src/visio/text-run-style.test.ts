@@ -1,7 +1,6 @@
 import { expect, it } from 'vitest';
-import type { VisioText, VisioTextRun } from 'ooxml-core/visio';
+import { visioDisplayText, type VisioText, type VisioTextRun } from 'ooxml-core/visio';
 import { renderText } from './render-text';
-import { runDisplayText } from './text-run-style';
 
 const run = (text: string, extra: Partial<VisioTextRun> = {}): VisioTextRun => ({
 	text,
@@ -46,7 +45,6 @@ it('draws case, letter spacing and super/subscript runs and restores the baselin
 	// Visio 16 draws small caps as capitals at 0.8 of the size, not as the font's small-cap glyphs.
 	expect(Number(spans[3]!.getAttribute('font-size'))).toBeCloseTo(0.12);
 	expect(spans[3]!.hasAttribute('font-variant')).toBe(false);
-	expect(runDisplayText("it's a test", { textCase: 'initial-caps' })).toBe("It's A Test");
 });
 
 it('fills the text background with one rectangle behind all lines', () => {
@@ -58,4 +56,8 @@ it('fills the text background with one rectangle behind all lines', () => {
 	expect(Number(rectangle!.getAttribute('height'))).toBeCloseTo(0.36);
 	expect(Number(rectangle!.getAttribute('y'))).toBeCloseTo(0.32);
 	expect(Number(rectangle!.getAttribute('width'))).toBeCloseTo(11 * 0.15 * 0.55);
+});
+
+it('draws initial capitals without touching the letters after an apostrophe', () => {
+	expect(visioDisplayText("it's a test", { textCase: 'initial-caps' })).toBe("It's A Test");
 });

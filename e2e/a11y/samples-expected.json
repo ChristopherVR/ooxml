@@ -36,19 +36,19 @@
 		"order-to-delivery-flowchart": [
 			{
 				"notice": "render: Text exceeds its saved text-box height.",
-				"gap": "Shape text is measured and wrapped with browser fonts"
+				"gap": "text can run past its saved text-box height"
 			}
 		],
 		"platform-architecture": [
 			{
 				"notice": "render: Text exceeds its saved text-box height.",
-				"gap": "Shape text is measured and wrapped with browser fonts"
+				"gap": "text can run past its saved text-box height"
 			}
 		],
 		"institute-org-chart": [
 			{
 				"notice": "render: Text exceeds its saved text-box height.",
-				"gap": "Shape text is measured and wrapped with browser fonts"
+				"gap": "text can run past its saved text-box height"
 			}
 		]
 	}

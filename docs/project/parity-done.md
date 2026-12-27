@@ -5510,10 +5510,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
       checklist.
 
 - [x] **P2** Visio text lines. Line height, baselines, space between paragraphs, vertical alignment,
-      indents, tabs and line breaks follow Visio 16, on the canvas, in SVG and PDF, and where a shape
-      takes its size from its text. In 18 recorded texts every line has Visio's words and is within
+      the indents of paragraphs without a bullet, tabs, line breaks (Japanese, Chinese and Thai rules
+      included) and the edges of right-to-left lines follow Visio 16, on the canvas, in SVG and PDF,
+      and where a shape takes its size from its text. In 18 recorded texts every line has Visio's words and is within
       0.1 pt of its place. Evidence: `text-lines-native.test.ts` with `text-lines-native.vsdx`, recorded by
-      `record-visio-text-lines.ps1`; `text-lines.test.ts`; `paragraph-layout.test.ts` in `ooxml-ui`.
+      `record-visio-text-lines.ps1`; `text-lines.test.ts`, `text-block.test.ts`; `paragraph-layout.test.ts` in `ooxml-ui`.
 
 - [x] **P1** Visio pictures and object previews. An inserted SVG is stored as a PNG with the SVG
       kept beside it. Visio 16 opens the file without a repair and shows the PNG; this editor draws

@@ -40,7 +40,7 @@ export class Builder {
 		const current = this.current;
 		if (!current) return;
 		const last = current.inlines.at(-1);
-		if (last?.kind === 'text') last.text = last.text.replace(/[ \t\n]+$/, '');
+		if (last?.kind === 'text') last.text = last.text.replace(/(?<![ \t\n])[ \t\n]+$/, '');
 		const visible = current.inlines.some(
 			(inline) =>
 				inline.kind !== 'text' || withoutBidiControls(inline.text).replace(/[ \t\n]+/g, '') !== '',

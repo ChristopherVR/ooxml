@@ -2342,14 +2342,22 @@ installed Visio 16 build is used to check that saved files open without repair.
       carry no `a:bevelT`, so the themed bevel path has no real-file evidence. PDF export leaves
       the bevel's light out and reports it. Firefox and Safari were not compared.
 
-- [ ] **P2** Shape text takes the lines, heights and breaks of Visio 16 (`text-lines-native.test.ts`),
-      measured with browser fonts, so a missing font still breaks lines elsewhere. Open: a line that
-      mixes typefaces is up to 3% higher in Visio, and 8 to 13% with a Chinese, Japanese or Korean
-      font on it (Visio adds the largest typographic ascent and descent, which a browser does not
-      tell); superscript and subscript use the offsets of Arial and Segoe UI for every font, where
-      Calibri and Times New Roman have their own; character scale (`Char.FontScale`) is not read; and the text
-      of a group is drawn behind its members, so a member with a fill hides it, where Visio draws
-      it in front (seen in organization chart, BPMN and UML class shapes).
+- [ ] **P2** Shape text takes the lines, heights and breaks of Visio 16
+      (`text-lines-native.test.ts`), measured with browser fonts, so a missing font still breaks
+      lines elsewhere, and text can run past its saved text-box height, which the viewer reports.
+      Open: the width of a bullet and the tab after it are ignored, so a bulleted paragraph breaks
+      at other words and its first line can be drawn over the bullet; Thai text breaks between the
+      words of the browser's dictionary, which joins and parts some compounds that Visio's does not;
+      the lines of a justified paragraph with tabs are not stretched, and tabs in a right-to-left
+      paragraph are not checked; a line that mixes typefaces is up to 3% higher in Visio, and 8 to
+      13% with a Chinese, Japanese or Korean font on it (Visio adds the largest typographic ascent
+      and descent, which a browser does not tell); superscript and subscript use the offsets of
+      Arial and Segoe UI for every font, where Calibri and Times New Roman have their own; character
+      scale (`Char.FontScale`) is not read; and the text of a group is drawn behind its members, so
+      a member with a fill hides it, where Visio draws it in front (seen in organization chart, BPMN
+      and UML class shapes); in a left-to-right paragraph Visio puts Hebrew words in order from the
+      left, where the browser runs them from the right; and the PDF export writes the letters of
+      Hebrew and Arabic text from the left (`pdf/write/pdf-svg-text.ts` does not reorder them).
 
 - [ ] **P2** A drawing's own rule sets run in the core (`checkVisioValidationRules`): RuleFilter and
       RuleTest with Microsoft's validation functions, agreeing with Visio 16 on every rule and

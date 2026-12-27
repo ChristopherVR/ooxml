@@ -22,11 +22,11 @@ it.each(Object.entries(recorded).map(([name, expected], page) => ({ name, expect
 		});
 		const placed = lines.map((line) => {
 			const free =
-				line.paragraph.horizontalAlign === 'center' ? (line.right - line.left - line.width) / 2 : 0;
+				line.paragraph.horizontalAlign === 'center' ? (line.end - line.start - line.width) / 2 : 0;
 			const content = line.runs.map((run) => run.text).join('');
 			return [
 				content.replace(/\s/g, ''),
-				(line.left + free) * 72,
+				(line.start + free) * 72,
 				(top + line.baseline) * 72,
 			] as const;
 		});

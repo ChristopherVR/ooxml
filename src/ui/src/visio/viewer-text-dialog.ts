@@ -1,6 +1,6 @@
 import {
 	VISIO_BULLET_STYLES,
-	VISIO_TEXT_LANGUAGES,
+	visioTextLanguages,
 	type VisioTextDialogValues,
 } from 'ooxml-core/visio/ui';
 
@@ -80,10 +80,6 @@ const TABS: readonly [TextDialogTab, string, readonly Field[]][] = [
 				key: 'language',
 				label: 'Language',
 				kind: 'select',
-				options: [
-					['0', '(not set)'],
-					...VISIO_TEXT_LANGUAGES.map(({ id, label }) => [String(id), label] as [string, string]),
-				],
 			},
 		],
 	],
@@ -192,6 +188,23 @@ const SCOPES: Record<TextDialogScope, string> = {
 };
 type Input = HTMLInputElement | HTMLSelectElement;
 
+/** Replaces the choices of a list. */
+export function fillOptions(
+	select: HTMLSelectElement,
+	options: readonly (readonly [value: string | number, label: string])[],
+): void {
+	select.replaceChildren(
+		...options.map(([value, label]) => {
+			const option = select.ownerDocument.createElement('option');
+			option.value = String(value);
+			option.textContent = label;
+			return option;
+		}),
+	);
+}
+export const languageOptions = (current: number) =>
+	visioTextLanguages(current).map(({ id, label }) => [id, label] as const);
+
 /** Visio's Text dialog on the shared office-ui-dialog: tabs, typed fields and footer buttons. */
 export function createTextDialog(root: ShadowRoot, press: (button: string) => void) {
 	const doc = root.ownerDocument;
@@ -260,15 +273,7 @@ export function createTextDialog(root: ShadowRoot, press: (button: string) => vo
 					event.preventDefault();
 					press('OK');
 				});
-			} else
-				input.replaceChildren(
-					...(field.options ?? []).map(([value, text]) => {
-						const option = doc.createElement('option');
-						option.value = value;
-						option.textContent = text;
-						return option;
-					}),
-				);
+			} else fillOptions(input as HTMLSelectElement, field.options ?? []);
 			wrapper.className = field.kind === 'check' ? 'text-dialog-check' : '';
 			wrapper.append(...(field.kind === 'check' ? [input, caption] : [caption, input]));
 			panel.append(wrapper);
@@ -316,15 +321,14 @@ export function createTextDialog(root: ShadowRoot, press: (button: string) => vo
 			scope: TextDialogScope = 'shapes',
 		): void {
 			hint.textContent = `${SCOPES[scope]} Source formulas and protection can refuse an edit.`;
-			const family = input('fontFamily') as HTMLSelectElement;
-			family.replaceChildren(
-				...[...new Set([values.fontFamily, ...fonts])].map((font) => {
-					const option = doc.createElement('option');
-					option.value = font;
-					option.textContent = font;
-					return option;
-				}),
+			fillOptions(
+				input('fontFamily') as HTMLSelectElement,
+				[...new Set([values.fontFamily, ...fonts])].map((font) => [font, font]),
 			);
+			fillOptions(input('language') as HTMLSelectElement, [
+				[0, '(not set)'],
+				...languageOptions(values.language),
+			]);
 			for (const [key, value] of Object.entries(values) as [Key, unknown][]) {
 				const field = inputs.get(key);
 				if (!field) continue;

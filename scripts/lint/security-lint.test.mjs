@@ -114,6 +114,11 @@ describe('security lint rules', () => {
 		],
 		[
 			'no-unanchored-trailing-match',
+			"export const f = (x: string) => x.replace(/[ \\u2002\\u2003]+$/, '');",
+			"export const f = (x: string) => x.replace(/^[ \\u2002\\u2003]+$/, '').replace(/[\\u2010-\\u2014]$/, '');",
+		],
+		[
+			'no-unanchored-trailing-match',
 			"export const f = (part: string) => part.replace(/[^/]*$/, 'numbering.xml');",
 			"export const f = (part: string) => `${part.slice(0, part.lastIndexOf('/') + 1)}numbering.xml`;",
 		],

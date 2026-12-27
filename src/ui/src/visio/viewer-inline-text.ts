@@ -528,17 +528,23 @@ export class ViewerInlineText {
 		const text = shape.text;
 		const style = this.input.style;
 		style.fontFamily = text?.fontFamily ? visioFontStack(text.fontFamily) : '';
-		style.fontSize = `${Math.max(8, (text?.fontSize ?? 12 / 72) * 96 * zoom)}px`;
-		// The height of the drawing's own lines, unless they lie on top of each other.
-		const spacing = text?.paragraphs?.[0]?.lineSpacing;
+		const inches = text?.fontSize || 12 / 72;
+		const size = Math.max(8, inches * 96 * zoom);
+		style.fontSize = `${size}px`;
+		// The height of the drawing's own lines, scaled as the text is where that has a minimum size.
+		// Lines that lie on top of each other are not edited so.
+		const { lineSpacing: spacing, direction } = text?.paragraphs?.[0] ?? {};
 		style.lineHeight = !spacing?.value
 			? ''
 			: spacing.kind === 'exact'
-				? `${spacing.value * 96 * zoom}px`
+				? `${(spacing.value / inches) * size}px`
 				: String(spacing.value);
 		style.color = text?.color ?? '';
+		style.direction = direction ?? '';
+		// Left is where a line starts: the right side of right-to-left text.
+		const align = text?.horizontalAlign ?? 'center';
 		style.textAlign =
-			text?.horizontalAlign === 'justify' ? 'justify' : (text?.horizontalAlign ?? 'center');
+			direction !== 'rtl' ? align : ({ left: 'right', right: 'left' }[align as string] ?? align);
 		this.input.dataset.verticalAlign = text?.verticalAlign ?? 'middle';
 	}
 	/** Cover the shape's drawn box and keep the text vertically placed as the shape aligns it. */

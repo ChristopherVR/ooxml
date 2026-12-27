@@ -28,3 +28,11 @@ export const proofingLanguages: readonly { id: number; tag: string; label: strin
 	{ id: 2052, tag: 'zh-CN', label: 'Chinese (Simplified)' },
 	{ id: 1028, tag: 'zh-TW', label: 'Chinese (Traditional)' },
 ];
+
+/** Languages the Text dialog does not offer, but whose text breaks its lines in its own way. */
+export const lineBreakingLanguages: readonly { id: number; tag: string; label: string }[] = [
+	{ id: 3076, tag: 'zh-HK', label: 'Chinese (Hong Kong SAR)' },
+	{ id: 5124, tag: 'zh-MO', label: 'Chinese (Macao SAR)' },
+	{ id: 4100, tag: 'zh-SG', label: 'Chinese (Singapore)' },
+	{ id: 1054, tag: 'th-TH', label: 'Thai' },
+];

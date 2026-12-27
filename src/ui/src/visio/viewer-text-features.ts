@@ -2,13 +2,13 @@ import { canEditDiagram } from './controller';
 import type { ProofingProviders } from 'ooxml-core/embedding';
 import type { VisioPage, VisioShape } from 'ooxml-core/visio';
 import {
-	VISIO_TEXT_LANGUAGES,
 	editErrorMessage,
 	isEditCancellation,
 	loadModule,
 	visioFormattingShape,
 	visioSelectionIsOnPage,
 	visioTextDialogPatch,
+	visioTextLanguages,
 	visioTextShape,
 	type VisioTextDialogPatch,
 	type VisioTextDialogValues,
@@ -19,7 +19,12 @@ import type { ViewerInlineText } from './viewer-inline-text';
 import type { VisioTextFeature } from './ribbon-action';
 import type { RibbonCommand } from './ribbon-parts';
 import { visioFontChoices } from './font-choices';
-import { createTextDialog, type TextDialogView } from './viewer-text-dialog';
+import {
+	createTextDialog,
+	fillOptions,
+	languageOptions,
+	type TextDialogView,
+} from './viewer-text-dialog';
 import { ViewerTextBlockTool } from './viewer-text-block';
 import { ViewerTextInsert } from './viewer-text-insert';
 import { InsertDialog } from './viewer-insert-dialog';
@@ -224,19 +229,7 @@ export class ViewerTextFeatures {
 	}
 	#openLanguage(current: number): void {
 		const select = this.#language.fields.get('language') as HTMLSelectElement;
-		const doc = this.root.ownerDocument;
-		const known = VISIO_TEXT_LANGUAGES.some((item) => item.id === current);
-		select.replaceChildren(
-			...[
-				...(known || !current ? [] : [{ id: current, label: `Language ${current}` }]),
-				...VISIO_TEXT_LANGUAGES,
-			].map(({ id, label }) => {
-				const option = doc.createElement('option');
-				option.value = String(id);
-				option.textContent = label;
-				return option;
-			}),
-		);
+		fillOptions(select, languageOptions(current));
 		select.value = String(current || 1033);
 		this.#language.error.textContent = '';
 		this.#language.dialog.show();
@@ -292,7 +285,7 @@ export class ViewerTextFeatures {
 	async #applyLanguage(button: string): Promise<void> {
 		if (button === 'Cancel') return this.#language.dialog.close();
 		const language = Number(this.#language.value('language'));
-		const label = VISIO_TEXT_LANGUAGES.find((item) => item.id === language)?.label ?? language;
+		const label = visioTextLanguages(language).find(({ id }) => id === language)?.label ?? language;
 		if (await this.#run(this.#language, { language }, `Marked the text as ${label}.`))
 			this.#language.dialog.close();
 	}

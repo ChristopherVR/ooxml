@@ -52,6 +52,52 @@ describe('paragraph layout', () => {
 		text.width = 1;
 		expect(lines()[0]).toEqual(['a', 0.5, 1]);
 	});
+	it('finds the spaces that hang at the end of a line in linear time', () => {
+		// A search for them that tries again from each space of a gap took a second in Node.
+		const text = structuredClone(demoDocument.pages[0]!.shapes[0]!.text);
+		text.plainText = `${' '.repeat(49_990)}x`;
+		text.runs = [];
+		text.width = 1e6;
+		text.paragraphs = [{ ...paragraph, end: text.plainText.length, horizontalAlign: 'center' }];
+		const start = performance.now();
+		const [line] = layoutParagraphs(text, (s) => s.length).lines;
+		expect(performance.now() - start).toBeLessThan(500);
+		expect(line!.runs[0]!.text).toBe(text.plainText);
+	});
+	it('anchors right-to-left lines as Visio does, their hanging spaces included', () => {
+		// Visio 16, Hebrew in a 72 pt box: a line of 63.2 pt with its space is at 8.86 to 72.07 for
+		// HorzAlign 0, 4.46 for 1 and 0.05 to 63.27 for 2.
+		const text = structuredClone(demoDocument.pages[0]!.shapes[0]!.text);
+		text.runs = [];
+		text.margins = { left: 0, right: 0, top: 0, bottom: 0 };
+		const place = (plain: string, horizontalAlign: 'left' | 'center' | 'right', width = 9) => {
+			text.plainText = plain;
+			text.width = width;
+			text.paragraphs = [
+				{
+					...paragraph,
+					end: plain.length,
+					indentLeft: 0,
+					indentFirst: 0,
+					direction: 'rtl',
+					horizontalAlign,
+				},
+			];
+			const [line] = layoutParagraphs(text, (s) => s.length).lines;
+			return [line!.anchor, line!.x, line!.width];
+		};
+		const hebrew = '\u05d0\u05d1\u05d2 \u05d3\u05d4 \u05d5\u05d6\u05d7\u05d8';
+		expect(place(hebrew, 'left')).toEqual(['end', 9, 7]);
+		expect(place(hebrew, 'center')).toEqual(['end', 8, 7]);
+		expect(place(hebrew, 'right')).toEqual(['end', 7, 7]);
+		expect(place('aaa bb cccc', 'center')).toEqual(['start', 1, 7]);
+		// A space with no room: the letters keep to the edge they start from.
+		expect(place(hebrew, 'left', 6.5)).toEqual(['end', 6.5, 6.5]);
+		expect(place(hebrew, 'right', 6.5)).toEqual(['end', 6.5, 6.5]);
+		expect(place('aaa bb cccc', 'left', 6.5)).toEqual(['start', 0, 6.5]);
+		// A letter wider than the box leaves it on the left.
+		expect(place(hebrew, 'right', 0.5)).toEqual(['end', 0.5, 1]);
+	});
 	it('preserves mixed run styles, direction and bullets in layout', () => {
 		const text = structuredClone(demoDocument.pages[0]!.shapes[0]!.text);
 		text.plainText = 'abc';

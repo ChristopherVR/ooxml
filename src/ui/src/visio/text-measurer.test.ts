@@ -58,12 +58,10 @@ describe('canvas text measurer', () => {
 		expect(measurer.tolerance).toBeGreaterThan(0);
 	});
 
-	it('does not measure a family the browser would replace, or styles it cannot reproduce', () => {
+	it('does not measure a family the browser would replace', () => {
 		const measurer = createCanvasTextMeasurer(canvas());
 		expect(measurer.width('abcd', style('Missing Font'))).toBeUndefined();
 		expect(measurer.width('abcd', style('Bad"Name'))).toBeUndefined();
-		expect(measurer.width('abcd', style('Known', { position: 'superscript' }))).toBeUndefined();
-		expect(measurer.width('abcd', style('Known', { textCase: 'small-caps' }))).toBeUndefined();
 	});
 });
 

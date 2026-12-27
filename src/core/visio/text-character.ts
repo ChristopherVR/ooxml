@@ -1,4 +1,4 @@
-import { proofingLanguages } from './languages';
+import { lineBreakingLanguages, proofingLanguages } from './languages';
 import type { VisioTextRun } from './model';
 import { number, type Cells, type Report } from './sheet';
 
@@ -8,17 +8,14 @@ const CASES = [undefined, 'all-caps', 'initial-caps'] as const;
 const SMALL_CAPS_BIT = 8;
 const POSITIONS = [undefined, 'superscript', 'subscript'] as const;
 
-/** Chinese languages beyond the ones the Text dialog offers: their text breaks as Chinese too. */
-const CHINESE = [
-	{ id: 3076, tag: 'zh-HK' },
-	{ id: 5124, tag: 'zh-MO' },
-	{ id: 4100, tag: 'zh-SG' },
-];
 /** `Char.LangID` as a Windows language identifier: Visio 16 saves the tag (`ja-JP`), older files the number. */
 function languageOf(cells: Cells, report: Report): number {
 	const tag = cells.get('LangID')?.value?.trim().toLowerCase();
 	if (!tag || !/^[a-z]{2,3}(-|$)/.test(tag)) return number(cells, 'LangID', 0, report);
-	return [...proofingLanguages, ...CHINESE].find((item) => item.tag.toLowerCase() === tag)?.id ?? 0;
+	return (
+		[...proofingLanguages, ...lineBreakingLanguages].find((item) => item.tag.toLowerCase() === tag)
+			?.id ?? 0
+	);
 }
 
 /** Character cells beyond font, size, colour and style bits; omitted at their defaults. */

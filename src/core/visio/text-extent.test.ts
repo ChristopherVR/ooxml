@@ -56,6 +56,21 @@ describe('TEXTWIDTH and TEXTHEIGHT', () => {
 		);
 	});
 
+	it.each([
+		['Arial', 'all-caps', 156.02],
+		['Arial', 'initial-caps', 120.71],
+		['Arial', 'small-caps', 129.08],
+		['Calibri', 'all-caps', 121.66],
+		['Calibri', 'initial-caps', 106.32],
+		['Calibri', 'small-caps', 100.74],
+	] as const)('measures %s in %s as it is drawn', (font, textCase, expected) => {
+		const value = text('Process of the order', { font });
+		value.runs[0]!.textCase = textCase;
+		expect(visioTextExtents(value).width()! * 72).toBeCloseTo(expected, 1);
+		value.runs[0]!.position = 'superscript';
+		expect(visioTextExtents(value).width()).toBeUndefined();
+	});
+
 	it('adds the margins, takes the widest line and wraps at the text block width', () => {
 		expect(visioTextExtents(text('Process', { margin: 4 })).width()! * 72).toBeCloseTo(47.859, 1);
 		expect(visioTextExtents(text('Two\nlines')).width()! * 72).toBeCloseTo(25.193, 1);
