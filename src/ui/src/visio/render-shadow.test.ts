@@ -118,6 +118,61 @@ describe('the shadow of a group', () => {
 		const right = Number(filter.getAttribute('x')) + Number(filter.getAttribute('width'));
 		expect(right).toBeGreaterThan(4);
 	});
+	it('turns with a member that is turned in 3-D', () => {
+		const { shadows } = draw(name(2), (group) => {
+			group.children[0]!.style.rotation3d = {
+				x: 1,
+				y: 0,
+				z: 0,
+				perspective: 0,
+				keepTextFlat: false,
+			};
+		});
+		const [a, b, c, d] = /matrix\((.*)\)/
+			.exec(
+				shadows[0]!
+					.querySelector('g > g[transform^="matrix"] > path')!
+					.parentElement!.getAttribute('transform')!,
+			)![1]!
+			.split(' ')
+			.map(Number);
+		expect([a, b, c, d].map((v) => Math.abs(Math.round(v! * 1000) / 1000))).toEqual([
+			0.54, 0, 0, 1,
+		]);
+	});
+	it('reaches members that a turned group draws outside their own box', () => {
+		const { svg, shadows } = draw(name(2), (group) => {
+			group.style.rotation3d = { x: 0.8, y: 0, z: 0, perspective: 0, keepTextFlat: false };
+			group.style.shadow!.blur = 0.1;
+			group.children[0]!.style.rotation3d = {
+				x: 0,
+				y: 0,
+				z: 0,
+				perspective: 0,
+				distance: 20,
+				keepTextFlat: false,
+			};
+		});
+		const id = /url\(#(.+)\)/.exec(shadows[0]!.getAttribute('filter')!)![1]!;
+		const filter = svg.querySelector(`#${id}`)!;
+		// Lifted 20 in and turned 0.8 rad, the member moves by 20 * sin(0.8) in.
+		expect(Number(filter.getAttribute('width'))).toBeGreaterThan(14.3);
+	});
+	it('leaves out the shadow of a member group that its layers hide', () => {
+		const copies = (hidden: boolean) =>
+			draw(name(2), (group) => {
+				const member = group.children[0]!;
+				const host = structuredClone(group);
+				Object.assign(host, { id: 'host', hidden, geometry: [], children: [member] });
+				const layerPrintSummary = 'unlayered' as const;
+				host.visibility = { layerHidden: hidden, guide: false, noShow: false, layerPrintSummary };
+				const { group: _whole, ...own } = group.style.shadow!;
+				host.style.shadow = own;
+				host.geometry = structuredClone(member.geometry);
+				group.children = [host];
+			}).shadows[0]!.querySelectorAll('[data-shadow]').length;
+		expect(copies(true)).toBe(copies(false) - 1);
+	});
 	it('stops at a limit in nested groups that draw nothing themselves', () => {
 		const started = performance.now();
 		const { warnings } = draw(name(2), (group) => {

@@ -1,4 +1,11 @@
-import type { VisioFillGradient, VisioMatrix, VisioShadow, VisioShape } from 'ooxml-core/visio';
+import {
+	turnMatrix,
+	type SolidRender,
+	type VisioFillGradient,
+	type VisioMatrix,
+	type VisioShadow,
+	type VisioShape,
+} from 'ooxml-core/visio';
 import { composeVisioTransform, visioShadowCast } from 'ooxml-core/visio/ui';
 import { fillPaint, linePaint } from './render-fill';
 import type { RenderResources } from './render-resources';
@@ -15,13 +22,20 @@ export interface ShadowContext {
 	pageHeight: number;
 	warnings: Set<string>;
 	/**
-	 * What was drawn for each shape: its paths, and the wrapper that turned them in 3-D. A group its
-	 * layers hide is not `shown`; it only places members that are.
+	 * What was drawn for each shape: its paths, the wrapper that turned them in 3-D and where a
+	 * projected outline can reach. A group its layers hide is not `shown`; it only places members
+	 * that are.
 	 */
-	drawn: Map<VisioShape, { paths: SVGPathElement[]; shown: boolean; turned?: SVGGElement }>;
+	drawn: Map<VisioShape, Drawn>;
 	castCost: number;
 	/** What each group covers with its members and their shadows, in its own inches. */
 	boxes: Map<VisioShape, Box>;
+}
+interface Drawn {
+	paths: SVGPathElement[];
+	shown: boolean;
+	turned?: SVGGElement;
+	bounds?: SolidRender['bounds'] | undefined;
 }
 type Box = readonly [left: number, bottom: number, right: number, top: number];
 
@@ -154,12 +168,6 @@ function placed(world: VisioMatrix, shadow: VisioShadow) {
 		blur: shadow.blur / Math.sqrt(Math.abs(det)),
 	};
 }
-const ownBox = ({ width, height }: VisioShape): Box => [
-	Math.min(0, width),
-	Math.min(0, height),
-	Math.max(0, width),
-	Math.max(0, height),
-];
 const around = (a: Box, b: Box): Box => [
 	Math.min(a[0], b[0]),
 	Math.min(a[1], b[1]),
@@ -167,11 +175,32 @@ const around = (a: Box, b: Box): Box => [
 	Math.max(a[3], b[3]),
 ];
 
+const mapped = (box: Box, [a, b, c, d, e, f]: VisioMatrix): Box => {
+	const corners = [box[0], box[2]].flatMap((x) =>
+		[box[1], box[3]].map((y) => [a * x + c * y + e, b * x + d * y + f] as const),
+	);
+	const [xs, ys] = [corners.map(([x]) => x), corners.map(([, y]) => y)];
+	return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+};
+/** Where a shape's own outline is, seen from inside or from outside the wrapper that turns it. */
+function ownBox(shape: VisioShape, context: ShadowContext, inside = false): Box {
+	const { bounds, turned } = context.drawn.get(shape) ?? {};
+	if (bounds) return [bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height];
+	const { width, height } = shape;
+	const box: Box = [
+		Math.min(0, width),
+		Math.min(0, height),
+		Math.max(0, width),
+		Math.max(0, height),
+	];
+	return turned && !inside ? mapped(box, turnMatrix(shape)) : box;
+}
+
 /** The local box of all a group draws: its members and their shadows can lie outside its own. */
 function groupBox(shape: VisioShape, world: VisioMatrix, context: ShadowContext): Box {
 	const known = context.boxes.get(shape);
 	if (known) return known;
-	let box = ownBox(shape);
+	let box = ownBox(shape, context);
 	for (const child of shape.children) {
 		const drawn = context.drawn.get(child);
 		if (!drawn) continue;
@@ -180,7 +209,7 @@ function groupBox(shape: VisioShape, world: VisioMatrix, context: ShadowContext)
 		const shadow = drawn.shown && child.style.shadow;
 		const at = shadow && placed(childWorld, shadow);
 		if (at) {
-			const [left, bottom, right, top] = shadow.group ? covered : ownBox(child);
+			const [left, bottom, right, top] = shadow.group ? covered : ownBox(child, context);
 			const pad = at.blur * 3;
 			covered = around(covered, [
 				left + at.x - pad,
@@ -189,12 +218,7 @@ function groupBox(shape: VisioShape, world: VisioMatrix, context: ShadowContext)
 				top + at.y + pad,
 			]);
 		}
-		const [a, b, c, d, e, f] = child.transform;
-		for (const x of [covered[0], covered[2]])
-			for (const y of [covered[1], covered[3]]) {
-				const corner = [a * x + c * y + e, b * x + d * y + f] as const;
-				box = around(box, [...corner, ...corner]);
-			}
+		box = around(box, mapped(covered, child.transform));
 	}
 	context.boxes.set(shape, box);
 	return box;
@@ -233,7 +257,7 @@ function castShadow(
 		// User-space bounds keep blurred shadows of zero-height lines visible.
 		const [left, bottom, right, top] = shadow.group
 			? groupBox(shape, world, context)
-			: ownBox(shape);
+			: ownBox(shape, context, !inGroup);
 		const pad = blur * 3 + Math.max(right - left, top - bottom) * 0.05;
 		filter.setAttribute('filterUnits', 'userSpaceOnUse');
 		filter.setAttribute('x', String(left - pad));
