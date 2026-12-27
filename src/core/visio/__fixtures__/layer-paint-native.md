@@ -18,16 +18,20 @@ What it does to a shape:
 
 - Lines, line ends, text and the foreground of a built-in pattern take the color. A plain fill and the background of
   a pattern turn white, or black on a layer that is exactly white (`RGB(254,254,254)` still gives white).
-- Fill pattern 0 stays empty. A fill gradient that is on becomes a plain fill over every pattern, 0 included, with or
-  without stops. A gradient line becomes a plain line.
+- Fill pattern 0 stays empty. A fill gradient that is on becomes a plain fill over a
+  built-in pattern, 0 included, with or without stops. Over a pattern the drawing defines, the pattern stays, on a layer
+  or not. A gradient line becomes a plain line.
 - A text background turns white too, with the transparency of the layer instead of its own. One that is 100%
   transparent stays away.
 - In a fill pattern the drawing defines, black parts take the layer color and white parts turn white. Without a layer
   color, black parts take `FillBkgnd` and white ones `FillForegnd`. Parts in another color keep it.
+- Where the master of such a pattern is missing, all of the fill is the layer color, on a white layer too. Under a
+  gradient that is on it is the plain fill instead. The viewer paints every pattern it cannot draw that way.
 - The transparency of the layer replaces that of the fill, line and text.
-- Pictures keep their colors and opacity. The colors of a shadow, glow, contour and extrusion stay; a shadow fades
+- Pictures, metafiles too, keep their colors and opacity. The colors of a shadow, glow, contour and extrusion stay; a shadow fades
   with the shape.
 - The color of a group is for what the group itself draws. Each member follows its own layers.
+- A master is drawn in the color of its own layer (`layeredMaster`).
 - Themed shapes behave like any other. `themedFills` has the fill Visio painted for every shape of
   `theme-paint-native.vsdx` on one red layer; the few that are not white are hatches.
 

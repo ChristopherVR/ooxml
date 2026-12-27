@@ -57,12 +57,18 @@ export function drawPatterns(
 	let boxes: SectionBoxes | undefined;
 	const drawFill = (geometry: VisioGeometry, source: PatternSource) => {
 		boxes ??= sectionBoxes(shape, budget);
+		const background: Ink = {
+			color: style.fillBackgroundColor ?? '#ffffff',
+			opacity: style.fillBackgroundOpacity ?? 1,
+		};
 		const fill: PatternInks = {
-			black: {
-				color: style.fillBackgroundColor ?? '#ffffff',
-				opacity: style.fillBackgroundOpacity ?? 1,
-			},
-			white: { color: style.fill, opacity: style.fillForegroundOpacity ?? 1 },
+			// The color of a layer, which the line has too, is that of the black parts.
+			...(shape.ownPaint
+				? { black: line, white: background }
+				: {
+						black: background,
+						white: { color: style.fill, opacity: style.fillForegroundOpacity ?? 1 },
+					}),
 			pen: 0,
 			pageScale,
 			approximate,

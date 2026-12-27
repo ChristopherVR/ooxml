@@ -8,7 +8,7 @@ import { visioShapeStructure } from './shape-structure';
 import { shapeLayers, type LayerBudget } from './layers';
 import { VISIO_METADATA_TEXT_LIMIT } from './edit-metadata-commands';
 import { VISIO_LOCK_CELLS, VISIO_LOCKS } from './shape-locks';
-import { layerPaintSheet } from './layer-paint';
+import { layerPaintSheet, ownPaint } from './layer-paint';
 import { customPatternCells, hasCustomPattern } from './custom-pattern-cells';
 import type { VisioGeometry, VisioLayer, VisioShape } from './model';
 import { shapeTransformDetails, geometryPaths } from './geometry';
@@ -66,6 +66,16 @@ function combinedStyleSheet(shape: RawShape, context: ShapeContext): Sheet {
 	}
 	return sheet;
 }
+
+type TextBudget = Pick<ShapeContext, 'consumeText' | 'consumeParagraph'>;
+/** The text of a shape on a colored layer is read twice, but counts once toward the text limits. */
+const ownPaintBudget = ({ checkTime, chargeHeap }: ShapeContext): TextBudget => ({
+	consumeText: () => {
+		checkTime();
+		chargeHeap(MODEL_HEAP.run);
+	},
+	consumeParagraph: checkTime,
+});
 
 export interface ShapeContext extends StyleContext {
 	visitSheet?: (
@@ -314,6 +324,29 @@ export function normalizeShapes(
 			);
 			if (context.patterned && hasCustomPattern(paintSheet.cells))
 				context.patterned.set(geometry, customPatternCells(paintSheet.cells));
+			const readPaint = (from: Sheet, note: Report, budget: TextBudget) => ({
+				style: shadowScope(
+					shapeStyle(from, context.resources, note, width, height, geometry),
+					from.cells,
+					type === 'Group' || shape.children.length > 0,
+					depth > 0,
+				),
+				text: shapeText(
+					from,
+					shape.text,
+					width,
+					height,
+					context.resources,
+					note,
+					budget.consumeText,
+					budget.consumeParagraph,
+					depth === 0 &&
+						masterId === undefined &&
+						!sheet.cells.get('LockTextEdit')?.error &&
+						!sheet.cells.get('LockTextEdit')?.formula &&
+						number(sheet.cells, 'LockTextEdit', 0, note) === 0,
+				),
+			});
 			let hasGeometry = false;
 			for (const s of sheet.sections.values()) {
 				if (s.name === 'Geometry') {
@@ -331,6 +364,10 @@ export function normalizeShapes(
 				type !== 'Guide'
 			)
 				report('missing-geometry', 'Shape has no supported cached geometry.');
+			const own =
+				paintSheet === themedSheet
+					? undefined
+					: readPaint(themedSheet, () => {}, ownPaintBudget(context));
 			return {
 				...shapeMetadata(sheet, report, context.metadataBudget),
 				...(oneD ? readConnectorJumps(sheet.cells, report) : {}),
@@ -363,27 +400,8 @@ export function normalizeShapes(
 				),
 				...shapeSections(sheet, original, masterId !== undefined, report),
 				geometry,
-				style: shadowScope(
-					shapeStyle(paintSheet, context.resources, report, width, height, geometry),
-					paintSheet.cells,
-					type === 'Group' || shape.children.length > 0,
-					depth > 0,
-				),
-				text: shapeText(
-					paintSheet,
-					shape.text,
-					width,
-					height,
-					context.resources,
-					report,
-					context.consumeText,
-					context.consumeParagraph,
-					depth === 0 &&
-						masterId === undefined &&
-						!sheet.cells.get('LockTextEdit')?.error &&
-						!sheet.cells.get('LockTextEdit')?.formula &&
-						number(sheet.cells, 'LockTextEdit', 0, report) === 0,
-				),
+				...readPaint(paintSheet, report, context),
+				...(own ? { ownPaint: ownPaint(own.style, own.text) } : {}),
 				hidden:
 					membership.hidden || type === 'Guide' || number(sheet.cells, 'NoShow', 0, report) !== 0,
 				visibility: {

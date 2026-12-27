@@ -1,5 +1,5 @@
 import { clampUnitInterval } from '../color/color-primitives';
-import type { VisioLayer } from './model';
+import type { VisioLayer, VisioOwnPaint, VisioStyle, VisioText } from './model';
 import { number, sectionRows, type Cells, type Sheet } from './sheet';
 
 /**
@@ -46,17 +46,16 @@ export function layerPaintSheet(
 	};
 	const cells = new Map(sheet.cells);
 	const background = layer.color.toLowerCase() === '#ffffff' ? '#000000' : '#ffffff';
-	// A gradient that is on is painted as a solid fill, whatever pattern lies under it.
+	const pattern = number(cells, 'FillPattern', 1);
+	// A gradient that is on is painted as a solid fill, whatever pattern lies under it. Only one the
+	// drawing defines (254) stays, and shows this fill where it cannot be drawn.
 	const gradient = number(cells, 'FillGradientEnabled', 0) === 1;
-	const pattern = gradient ? 1 : number(cells, 'FillPattern', 1);
-	if (gradient) cells.set('FillPattern', { value: '1' });
-	// A pattern the drawing defines (254) takes its black parts from the background color.
-	const custom = pattern === 254;
+	if (gradient && pattern !== 254) cells.set('FillPattern', { value: '1' });
 	for (const [name, value] of [
 		['LineColor', layer.color],
 		['LineColorTrans', String(transparency)],
-		['FillForegnd', pattern <= 1 || custom ? background : layer.color],
-		['FillBkgnd', custom ? layer.color : background],
+		['FillForegnd', gradient || pattern <= 1 ? background : layer.color],
+		['FillBkgnd', background],
 		['FillForegndTrans', String(transparency)],
 		['FillBkgndTrans', String(transparency)],
 		['FillGradientEnabled', '0'],
@@ -105,4 +104,22 @@ export function layerPaintSheet(
 			]),
 		});
 	return { cells, sections };
+}
+
+/** What `VisioShape.ownPaint` keeps of a shape read from its own cells. */
+export function ownPaint(style: VisioStyle, text: VisioText): VisioOwnPaint {
+	const { color, opacity, backgroundColor, backgroundOpacity } = text;
+	return {
+		style,
+		text: {
+			color,
+			...(opacity === undefined ? {} : { opacity }),
+			...(backgroundColor === undefined ? {} : { backgroundColor }),
+			...(backgroundOpacity === undefined ? {} : { backgroundOpacity }),
+		},
+		runs: text.runs.map(({ color, opacity }) => ({
+			color,
+			...(opacity === undefined ? {} : { opacity }),
+		})),
+	};
 }

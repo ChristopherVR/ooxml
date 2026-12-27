@@ -189,6 +189,7 @@
 			"colors": {
 				"line": "#ffffff",
 				"fill": "#ffffff",
+				"hatchBackground": "#000000",
 				"text": "#ffffff"
 			}
 		},
@@ -533,8 +534,148 @@
 				"fill": "#ffffff",
 				"text": "#a000a0"
 			}
+		},
+		{
+			"name": "missing pattern on ",
+			"shapeId": "72",
+			"colors": {
+				"line": "#0000ff",
+				"fill": "#00ff00",
+				"text": "#00a0a0"
+			}
+		},
+		{
+			"name": "missing pattern on red",
+			"shapeId": "73",
+			"colors": {
+				"line": "#ff0000",
+				"fill": "#ff0000",
+				"text": "#ff0000"
+			}
+		},
+		{
+			"name": "missing pattern on half",
+			"shapeId": "74",
+			"colors": {
+				"line": "#e36464",
+				"fill": "#e36464",
+				"text": "#f13232"
+			}
+		},
+		{
+			"name": "missing pattern on white",
+			"shapeId": "75",
+			"colors": {
+				"line": "#ffffff",
+				"fill": "#ffffff",
+				"text": "#ffffff"
+			}
+		},
+		{
+			"name": "missing pattern under a gradient on ",
+			"shapeId": "76",
+			"colors": {
+				"line": "#0000ff",
+				"fill": "#00f943",
+				"text": "#00a0a0"
+			}
+		},
+		{
+			"name": "missing pattern under a gradient on red",
+			"shapeId": "77",
+			"colors": {
+				"line": "#ff0000",
+				"fill": "#ffffff",
+				"text": "#ff0000"
+			}
+		},
+		{
+			"name": "missing pattern under a gradient on half",
+			"shapeId": "78",
+			"colors": {
+				"line": "#e36464",
+				"fill": "#e3e3e3",
+				"text": "#f17272"
+			}
+		},
+		{
+			"name": "missing pattern under a gradient on white",
+			"shapeId": "79",
+			"colors": {
+				"line": "#ffffff",
+				"fill": "#000000",
+				"text": "#ffffff"
+			}
+		},
+		{
+			"name": "defined fill under a gradient on ",
+			"shapeId": "80",
+			"colors": {
+				"black": "#ffff00",
+				"own": "#ffc800",
+				"white": "#00ff00"
+			}
+		},
+		{
+			"name": "defined fill under a gradient on red",
+			"shapeId": "81",
+			"colors": {
+				"black": "#ff0000",
+				"own": "#ffc800",
+				"white": "#ffffff"
+			}
+		},
+		{
+			"name": "defined fill under a gradient on half",
+			"shapeId": "82",
+			"colors": {
+				"black": "#ff6400",
+				"own": "#ffc800",
+				"white": "#ffe37f"
+			}
+		},
+		{
+			"name": "defined fill under a gradient on white",
+			"shapeId": "83",
+			"colors": {
+				"black": "#ffffff",
+				"own": "#ffc800",
+				"white": "#000000"
+			}
+		},
+		{
+			"name": "metafile on ",
+			"shapeId": "84",
+			"colors": {
+				"line": "#0000ff",
+				"blue": "#2850dc",
+				"black": "#000000"
+			}
+		},
+		{
+			"name": "metafile on red",
+			"shapeId": "85",
+			"colors": {
+				"line": "#ff0000",
+				"blue": "#2850dc",
+				"black": "#000000"
+			}
+		},
+		{
+			"name": "metafile on half",
+			"shapeId": "86",
+			"colors": {
+				"line": "#e36464",
+				"blue": "#2850dc",
+				"black": "#000000"
+			}
 		}
 	],
+	"layeredMaster": {
+		"line": "#a000a0",
+		"fill": "#ffffff",
+		"text": "#a000a0"
+	},
 	"themedFills": {
 		"type 2 matrix 1": "#ffffff",
 		"type 2 matrix 2": "#ffffff",

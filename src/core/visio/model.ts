@@ -411,6 +411,13 @@ export interface VisioShapeSpecial {
 	help?: string;
 	copyright?: string;
 }
+type VisioTextPaint = Pick<VisioTextRun, 'color' | 'opacity'>;
+/** The paint of a shape without the color of its layer. `runs` goes with those of the text. */
+export interface VisioOwnPaint {
+	style: VisioStyle;
+	text: VisioTextPaint & Pick<VisioText, 'backgroundColor' | 'backgroundOpacity'>;
+	runs: VisioTextPaint[];
+}
 export interface VisioShape {
 	id: string;
 	name: string;
@@ -431,6 +438,11 @@ export interface VisioShape {
 	geometry: VisioGeometry[];
 	style: VisioStyle;
 	text: VisioText;
+	/**
+	 * Only on a shape painted in the color of its layer, which `style` and `text` then hold: the
+	 * paint its own cells give it, for reading its formatting (`visioOwnPaint`).
+	 */
+	ownPaint?: VisioOwnPaint;
 	/**
 	 * Saved display suppression of what this shape itself draws. Its members are hidden too unless
 	 * only its layers hide it (`visioHidesMembers`).

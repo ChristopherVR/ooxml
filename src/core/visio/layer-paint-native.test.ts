@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { convertMetafileToSvgTree } from 'emf-converter';
 import JSZip from 'jszip';
 import { expect, it } from 'vitest';
 import { editVsdx } from './edit';
@@ -14,7 +15,7 @@ import themed from './__fixtures__/theme-paint-native.json';
 const read = (name: string) =>
 	new Uint8Array(readFileSync(new URL(`./__fixtures__/${name}`, import.meta.url)));
 const source = read('layer-paint-native.vsdx');
-const document = await parseVsdx(source);
+const document = await parseVsdx(source, { metafileConverter: convertMetafileToSvgTree });
 const shapes = new Map(document.pages[0]!.shapes.map((shape) => [shape.id, shape]));
 const BACKDROP = '#c8c8c8';
 
@@ -33,6 +34,15 @@ const fillOf = ({ style }: VisioShape): Paint =>
 const lineOf = ({ style }: VisioShape): Paint => [style.lineColor, style.lineOpacity];
 const textOf = ({ text }: VisioShape): Paint => [text.runs[0]!.color, text.runs[0]!.opacity ?? 1];
 
+/** The fills of a metafile, in the order they are painted. */
+const bands = ({ vector }: NonNullable<VisioShape['foreignVector']>) => {
+	const fills: string[] = [];
+	JSON.stringify(vector, (key, value: unknown) => {
+		if (key === 'fill' && typeof value === 'string' && value !== 'none') fills.push(value);
+		return value;
+	});
+	return fills;
+};
 /** What is painted at each point that the model alone decides. */
 const POINTS: Record<string, (shape: VisioShape) => number[]> = {
 	line: (shape) => over(lineOf(shape)),
@@ -45,26 +55,46 @@ const POINTS: Record<string, (shape: VisioShape) => number[]> = {
 	memberLine: ({ children }) => over(lineOf(children[0]!)),
 	shadow: ({ style }) => over([style.shadow!.color, style.shadow!.opacity * style.fillOpacity]),
 	contour: ({ style }) => over([style.contour!.color, 1]),
+	// The glow and the picture are only as sure as their color and opacity: painting is not run here.
+	glow: ({ style }) => over([style.glow!.color, style.glow!.opacity]),
+	picture: ({ image }) => over(['#2850dc', image!.opacity ?? 1]),
+	blue: ({ foreignVector }) => over([bands(foreignVector!)[0]!, foreignVector!.opacity]),
+	black: ({ foreignVector }) => over([bands(foreignVector!)[1]!, foreignVector!.opacity]),
+	hatchBackground: ({ style }) =>
+		over([style.fillBackgroundColor!, style.fillBackgroundOpacity ?? 1]),
 };
+/** Points that take the renderer to paint, which the parsed drawing says too little about. */
+const NOT_COMPARED: Record<string, string> = {
+	side: 'the light on the side of an extruded shape is approximate',
+	reflected: 'a reflection fades, and is drawn without the layer in mind',
+	reflectedText: 'the reflection leaves the text out',
+};
+/** How far a point may be from ours; the glow is already a little paler where it is sampled. */
+const TOLERANCE: Record<string, number> = { glow: 13 };
 const cases = recorded.cases.map((entry) => ({
 	name: entry.name,
 	shape: shapes.get(entry.shapeId)!,
 	colors: Object.entries(entry.colors as Record<string, string>),
 }));
 
-it.each(cases.filter(({ name }) => !/^(defined|white fill 8)/.test(name)))(
+it.each(cases.filter(({ name }) => !name.startsWith('defined')))(
 	'paints "$name" as Visio 16 does',
-	({ shape, colors }) => {
+	({ name, shape, colors }) => {
 		for (const [point, color] of colors) {
-			const ours = POINTS[point]?.(shape);
-			if (!ours) continue;
+			if (NOT_COMPARED[point]) continue;
+			// Not drawn as a color but as the gradient of the shape, which no layer paints.
+			if (name === 'missing pattern under a gradient on ' && point === 'fill') continue;
+			expect(Object.keys(POINTS)).toContain(point);
+			const ours = POINTS[point]!(shape);
 			const visio = channels(color);
 			const apart = Math.max(...ours.map((value, index) => Math.abs(value - visio[index]!)));
-			expect(apart, `${point}: ${ours.join()} against ${color}`).toBeLessThanOrEqual(2);
+			expect(apart, `${point}: ${ours.join()} against ${color}`).toBeLessThanOrEqual(
+				TOLERANCE[point] ?? 2,
+			);
 		}
-		if (colors.some(([point]) => point === 'fill')) {
+		if (shape.ownPaint) {
 			expect(shape.style.fillGradient).toBeUndefined();
-			expect(shape.style.fillPattern).toBeUndefined();
+			expect(!!shape.style.fillPattern).toBe(name === 'white fill 8');
 		}
 	},
 );
@@ -84,10 +114,11 @@ it.each(cases.filter(({ name }) => name.startsWith('defined')))(
 	},
 );
 
-it('draws a hatch in white on black on a white layer', () => {
-	const { style } = cases.find(({ name }) => name === 'white fill 8')!.shape;
-	expect(style.fillPattern).toBeDefined();
-	expect(style).toMatchObject({ fill: '#ffffff', fillBackgroundColor: '#000000' });
+it('previews a master in the color of its own layer', () => {
+	const [shape] = document.masters!.find(({ name }) => name === 'layered')!.shapes;
+	for (const [point, color] of Object.entries(recorded.layeredMaster))
+		expect(POINTS[point]!(shape!), point).toEqual(channels(color));
+	expect(shape!.ownPaint!.style).toMatchObject({ fill: '#00ff00', lineColor: '#0000ff' });
 });
 
 it('no longer reports groups, text backgrounds and pictures on a layer as unverified', () => {

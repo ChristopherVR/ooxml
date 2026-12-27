@@ -11,7 +11,18 @@ if(Test-Path -LiteralPath $directory){throw 'Use a fresh output directory.'}
 New-Item -ItemType Directory -Path $directory | Out-Null
 $raster=Join-Path $directory 'picture.png'
 $bitmap=[Drawing.Bitmap]::new(20,14);$graphics=[Drawing.Graphics]::FromImage($bitmap);$graphics.Clear([Drawing.Color]::FromArgb(40,80,220));$graphics.Dispose()
-$bitmap.Save($raster);$bitmap.Dispose()
+$bitmap.Save($raster)
+$metafile=Join-Path $directory 'picture.emf'
+# Two bands of 100 by 140 pixels in plain GDI records, which the viewer reads as well.
+$records=@(,@(37,2147483656))
+foreach($band in @(1,0,0xDC5028),@(2,100,0)){$records+=,@(39,$band[0],0,$band[2],0);$records+=,@(37,$band[0]);$records+=,@(43,$band[1],0,($band[1]+100),140)}
+$records+=,@(14,0,16,20)
+$length=108;foreach($record in $records){$length+=4+4*$record.Count}
+$stream=[IO.MemoryStream]::new();$writer=[IO.BinaryWriter]::new($stream)
+foreach($word in 1,108,0,0,199,139,0,0,5292,3704,0x464D4520,0x10000,$length,($records.Count+1),3,0,0,0,1000,1000,265,265,0,0,0,264600,264600){$writer.Write([uint32]$word)}
+foreach($record in $records){$writer.Write([uint32]$record[0]);$writer.Write([uint32](4+4*$record.Count));foreach($word in $record[1..($record.Count-1)]){$writer.Write([uint32]$word)}}
+[IO.File]::WriteAllBytes($metafile,$stream.ToArray());$writer.Dispose()
+$bitmap.Dispose()
 $themed=Join-Path $directory 'themed.vsdx';$list=Join-Path $directory 'themed.json'
 & node (Join-Path $PSScriptRoot 'create-visio-theme-drawing.mjs') $themed $list
 if($LASTEXITCODE){throw 'The themed drawing could not be made.'}
@@ -76,7 +87,9 @@ try {
   New-Box "on $members" $members | Out-Null
  }
  foreach($members in 'white','white-index','near-white','white-half'){New-Box "on $members" $members | Out-Null}
- foreach($pattern in 0,8){New-Box "white fill $pattern" 'white' @{FillPattern=$pattern} | Out-Null}
+ # The darkest pixel of an area is the background between the lines of a hatch.
+ $hatch=[ordered]@{line=@(0.3,-0.02);fill=@(0.12,0.35,'lightest');hatchBackground=@(0.12,0.35,'darkest');text=@(0.26,0.35)}
+ foreach($pattern in 0,8){New-Box "white fill $pattern" 'white' @{FillPattern=$pattern} $(if($pattern){$hatch}else{$points}) | Out-Null}
  foreach($pattern in 0,1,8){
   $shape=New-Box "gradient fill over $pattern" 'red' @{FillPattern=$pattern}
   Set-VisioNativeFillGradient $shape '0 deg' 'RGB(0,255,0)' 'RGB(0,0,255)' '0%' '0%'
@@ -163,6 +176,25 @@ try {
   $shape=$page.Drop($master,$script:x+0.45,$script:y+0.35)
   $shape.Name=$name;$script:cases[-1].shapeId=[string]$shape.ID
   if(-not $own){Set-Layers $shape 'red'}
+  if($own){$sheet=$master.Open();$masterFile=Join-Path $directory 'master.png';$sheet.Export($masterFile);$sheet.Close()}
+ }
+ # A pattern whose master is missing, a gradient over a pattern of the drawing, and a metafile.
+ foreach($gradient in $false,$true){
+  foreach($members in '','red','half','white'){
+   $shape=New-Box "missing pattern$(if($gradient){' under a gradient'}) on $members" $members @{FillPattern='USE("nope")'}
+   if($gradient){Set-VisioNativeFillGradient $shape '0 deg' 'RGB(0,255,0)' 'RGB(0,0,255)' '0%' '0%'}
+  }
+ }
+ foreach($members in '','red','half','white'){
+  $shape=New-Box "defined fill under a gradient on $members" $members @{LinePattern=0;FillPattern='USE("parts")'} $parts
+  Set-VisioNativeFillGradient $shape '0 deg' 'RGB(0,255,0)' 'RGB(0,0,255)' '0%' '0%'
+  $shape.Text=''
+ }
+ foreach($members in '','red','half'){
+  New-Case "metafile on $members" $members ([ordered]@{line=@(0.3,-0.02);blue=@(0.2,0.35);black=@(0.7,0.35)})
+  $shape=$page.Import($metafile)
+  Set-Cells $shape @{LockAspect=0;Width='0.9 in';Height='0.7 in';PinX=($script:x+0.45).ToString($invariant)+' in';PinY=($script:y+0.35).ToString($invariant)+' in';LinePattern=1;LineWeight='0.08 in';LineColor='RGB(0,0,255)'}
+  Set-Case $shape $script:cases[-1].name $members
  }
 
  $app.Settings.SetRasterExportResolution(3,150,150,0)
@@ -173,7 +205,13 @@ try {
    foreach($entry in $entries){
     $colors=[ordered]@{}
     foreach($key in $entry.points.Keys){
-     $color=$bitmap.GetPixel([int](($entry.x+$entry.points[$key][0])*$scale),[int](($height-$entry.y-$entry.points[$key][1])*$scale))
+     $at=$entry.points[$key]
+     $left=[int](($entry.x+$at[0])*$scale);$top=[int](($height-$entry.y-$at[1])*$scale)
+     $color=$bitmap.GetPixel($left,$top)
+     if($at.Count -gt 2){
+      $area=foreach($dx in -4..4){foreach($dy in -8..8){$bitmap.GetPixel($left+$dx,$top+$dy)}}
+      $color=$area | Sort-Object {$_.R+$_.G+$_.B} -Descending:($at[2] -eq 'lightest') | Select-Object -First 1
+     }
      $colors[$key]='#{0:x2}{1:x2}{2:x2}' -f $color.R,$color.G,$color.B
     }
     $colors
@@ -183,6 +221,8 @@ try {
  $file=Join-Path $directory 'layer-paint-visio.png';$page.Export($file)
  $colors=@(Read-Points $file $pageHeight $pageWidth $script:cases)
  $results=@(foreach($i in 0..($script:cases.Count-1)){[ordered]@{name=$script:cases[$i].name;shapeId=$script:cases[$i].shapeId;colors=$colors[$i]}})
+ # The export of a master is as large as its shape with its line, 0.98 by 0.78 inches.
+ $masterColors=@(Read-Points $masterFile 0.78 0.98 @(@{x=0.04;y=0.04;points=$points}))[0]
  $document.SaveAs((Join-Path $directory 'layer-paint-native.vsdx')) | Out-Null
  $document.Saved=$true;$document.Close();$document=$null
 
@@ -198,7 +238,7 @@ try {
   $sampled=@(Read-Points $file $drawing.heights[$number-1] $drawing.width $entries)
   foreach($i in 0..($entries.Count-1)){$fills[$entries[$i].name]=$sampled[$i].fill}
  }
- [ordered]@{application='Microsoft Visio';version=$app.Version;build=$app.Build;cases=$results;themedFills=$fills} | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $directory 'layer-paint-native.json') -Encoding utf8
+ [ordered]@{application='Microsoft Visio';version=$app.Version;build=$app.Build;cases=$results;layeredMaster=$masterColors;themedFills=$fills} | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $directory 'layer-paint-native.json') -Encoding utf8
 } finally {
  try {if($document){$document.Saved=$true;$document.Close()}} finally {$app.Quit()}
 }

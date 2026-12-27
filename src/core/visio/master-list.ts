@@ -1,4 +1,5 @@
 import type { VisioMaster } from './model';
+import { indexLayers, pageLayers } from './layers';
 import { followsConnectorEnds } from './connector-transform';
 import { metadata } from './metadata';
 import { VisioPackageError } from './package';
@@ -62,7 +63,8 @@ export function listVisioMasters(
 		if (yes(attribute(record.node, 'Hidden'))) continue;
 		const roots = record.shapes.filter((shape) => !shape.deleted);
 		const root = roots[0];
-		const cells = readSheet(child(record.node, 'PageSheet')).cells;
+		const sheet = readSheet(child(record.node, 'PageSheet'));
+		const { cells } = sheet;
 		const pageWidth = number(cells, 'PageWidth', NaN);
 		const pageHeight = number(cells, 'PageHeight', NaN);
 		// Each master has its own page. Never clip its infinite lines to the drawing's last page.
@@ -76,6 +78,13 @@ export function listVisioMasters(
 		else delete preview.pageSize;
 		let resolved: VisioMaster['shapes'] = [];
 		try {
+			// A master is painted in the color of its own layers. Whether they show is not looked at.
+			preview.layers = indexLayers(
+				pageLayers(sheet, context.resources, preview.report).map((layer) => ({
+					...layer,
+					visible: true,
+				})),
+			);
 			resolved = normalizeShapes(record.shapes, preview);
 		} catch (error) {
 			// A runtime limit is the caller's; anything else only costs this master its preview.
