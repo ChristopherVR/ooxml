@@ -139,7 +139,7 @@ export function layoutXml(context: ChartWriteContext, value: ChartLayout | undef
 	const manual = LAYOUT_FIELDS.map(([local, key]) => {
 		const value = layout[key];
 		if (value === undefined) return '';
-		const text = typeof value === 'number' ? chartNumber(value) : value;
+		const text = typeof value === 'number' ? chartNumber(value) : escapeAttribute(value);
 		return `<c:${local} val="${text}"/>`;
 	}).join('');
 	return elementXml('layout', manual ? `<c:manualLayout>${manual}</c:manualLayout>` : '');

@@ -6,6 +6,7 @@ import type { CssStyleMap } from './element-style-transform';
 import { getPictureShadowFilter } from './picture-frame';
 import { getResolvedShapeClipPath, isIdentityRectClip } from './shape-geometry';
 import { buildStrokeOutline } from './stroke-outline';
+import { escapeSvgAttr } from './visual-effects';
 
 /** Clip the artwork itself so the media transport can still appear beneath it. */
 export function mediaArtworkClipPath(element: PptxElement, fullscreen = false): string | undefined {
@@ -40,7 +41,7 @@ export function mediaFrameStyle(element: PptxElement, fullscreen = false): CssSt
 		shadow &&
 			`<mask id="m" maskUnits="userSpaceOnUse" ${area}><rect ${area} fill="#fff"/><path d="${d}"/></mask><g mask="url(#m)"><path d="${d}" style="filter:${shadow}"/></g>`,
 		outline &&
-			`<path d="${d}" fill="none" stroke="${outline.paint ? style?.strokeColor : outline.stroke}" stroke-width="${line}" stroke-dasharray="${outline.dashArray ?? 'none'}" stroke-linecap="${outline.lineCap}" stroke-linejoin="${outline.lineJoin}"/>`,
+			`<path d="${d}" fill="none" stroke="${escapeSvgAttr((outline.paint ? style?.strokeColor : outline.stroke) ?? 'none')}" stroke-width="${line}" stroke-dasharray="${outline.dashArray ?? 'none'}" stroke-linecap="${outline.lineCap}" stroke-linejoin="${outline.lineJoin}"/>`,
 		'</svg>',
 	];
 	return {

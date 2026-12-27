@@ -22,7 +22,9 @@ export function recordAudioClip(
 	const view = doc.defaultView!;
 	const dialog = showOfficeServiceDialog(
 		host,
-		t('pptx.insert.recordAudio').replace(/\s*(?:\.{3}|…)$/u, ''),
+		t('pptx.insert.recordAudio')
+			.replace(/(?:\.{3}|…)$/u, '')
+			.trimEnd(),
 		t('pptx.common.close'),
 	);
 	const status = doc.createElement('p');

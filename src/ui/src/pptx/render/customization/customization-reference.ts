@@ -55,7 +55,7 @@ export const REFERENCE_START_MARKER = '<!-- customization-reference:start -->';
 export const REFERENCE_END_MARKER = '<!-- customization-reference:end -->';
 
 function label(key: string): string {
-	return (translationsEn[key] ?? key).replaceAll('|', '\\|');
+	return (translationsEn[key] ?? key).replace(/[\\|]/gu, '\\$&');
 }
 
 function table(headers: readonly string[], rows: ReadonlyArray<readonly string[]>): string {

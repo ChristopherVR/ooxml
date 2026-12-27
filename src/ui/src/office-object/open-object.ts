@@ -107,7 +107,7 @@ export async function openOfficeObject(host: HTMLElement, object: OpenOfficeObje
 		'This page cannot edit "{name}" ({type}). You can save a copy and open it in another app. The object in this file stays as it is.',
 		{ name, type: t(kind) },
 	);
-	const command = object.contentCommand?.replace(/\s*(?:\.{3}|…)$/u, '');
+	const command = object.contentCommand?.replace(/(?:\.{3}|…)$/u, '').trimEnd();
 	const save = await confirmDialog({
 		host,
 		title: t('No editor for this object'),

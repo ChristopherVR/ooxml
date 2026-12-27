@@ -140,6 +140,7 @@ const QUOTED_VALUE_RE = /"[^"]*"|'[^']*'/gu;
  * whole.
  */
 function taggedMarkup(svg: string): string {
+	// oxlint-disable-next-line security/no-regex-markup-removal -- what is left is only searched for a stray bracket, never used
 	return /[<>]/u.test(svg.replace(TAG_RE, '')) ? svg : (svg.match(TAG_RE) ?? []).join('\n');
 }
 
