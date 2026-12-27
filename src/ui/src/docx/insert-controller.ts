@@ -67,7 +67,6 @@ import { captureScreenshotFile } from '../form/display-clipping';
 import { openOfficeAddIns } from '../ribbon/add-in-dialog';
 import { syncInstalledRibbonTabs } from '../ribbon/add-in-tabs';
 import { loadWordAddInSelection } from './add-in-selection-loader';
-import { insertTextBox, selectedTextBox, updateTextBox } from './text-box-commands';
 import { focusView } from './focus-view';
 import type { PictureChangeHost } from './picture-change';
 import type { PictureCompressHost } from './picture-compress';
@@ -300,7 +299,7 @@ export class InsertController {
 			if (view?.editable)
 				void insertLocalDrawing(view, action.kind, this.locale, this.host, this.pendingMedia);
 		} else if (action.type === 'insertWordArt') {
-			if (view?.editable) void this.insertWordArt(view);
+			void this.openWordArt();
 		} else if (action.type === 'pictureBullet') {
 			if (editable) this.bulletInput.click();
 		} else if (
@@ -785,54 +784,16 @@ export class InsertController {
 			setGraphicsFillAt(view, pos, patch);
 	}
 
-	private async insertWordArt(view: EditorView): Promise<void> {
-		const host = this.host.toolbar();
-		if (!host) return;
-		const t = (label: import('./localization').LocalizationKey) => translate(this.locale, label);
-		const box = selectedTextBox(view.state);
-		const current = box?.settings.wordArt ? box : undefined;
-		const currentNode = current ? view.state.doc.nodeAt(current.pos) : undefined;
-		const { pickWordArt } = await import('../form/word-art-picker');
-		if (this.host.view() !== view || !view.editable) return;
-		const selected = await pickWordArt(
-			host,
-			{
-				heading: t('WordArt'),
-				text: t('WordArt text'),
-				placeholder: t('Your text here'),
-				style: (index) => `${t('WordArt style')} ${index}`,
-				transform: t('Transform'),
-				preview: t('Preview'),
-				locale: this.locale,
-				confirm: current ? t('OK') : t('Insert'),
-				cancel: t('Cancel'),
-				close: t('Close'),
-			},
-			current?.settings.wordArt
-				? { text: current.settings.lines.join('\n'), style: current.settings.wordArt }
-				: undefined,
-			diagramColorTheme(this.host.model().theme),
-		);
-		if (!selected || this.host.view() !== view || !view.editable) return;
-		if (current) {
-			if (view.state.doc.nodeAt(current.pos) === currentNode) {
-				updateTextBox(view, current.pos, {
-					...current.settings,
-					lines:
-						selected.text === current.settings.lines.join('\n')
-							? current.settings.lines
-							: selected.text.split('\n'),
-					wordArt: selected.style,
-				});
-			}
-			return;
-		}
-		insertTextBox(view, {
-			lines: [selected.text],
-			widthPx: Math.min(550, Math.max(180, selected.text.length * 22 + 26)),
-			heightPx: selected.style.warp ? 115 : 70,
-			border: false,
-			wordArt: selected.style,
+	/** The WordArt dialog: for the selected WordArt, or for new one unless `edit`. */
+	async openWordArt(edit = false): Promise<void> {
+		const parent = this.host.toolbar();
+		const view = this.host.view();
+		if (!parent || !view?.editable) return;
+		const { openWordArtDialog } = await import('./word-art-dialog');
+		if (this.host.view() !== view) return;
+		await openWordArtDialog({
+			...{ parent, edit, locale: this.locale, document: this.host.model() },
+			view: () => this.host.view(),
 		});
 	}
 

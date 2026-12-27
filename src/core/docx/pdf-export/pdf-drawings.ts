@@ -37,6 +37,7 @@ import {
 	readShapeRectangles,
 	type ShapeRectangle,
 } from './pdf-shape-rectangles';
+import type { WordArtDocument } from '../ui/office-word-art';
 import type { DocxPdfHooks } from './pdf-hooks';
 import type { DecodedPicture, DocxPdfPicture, DocxPdfPictures } from './pdf-pictures';
 import type { DocxPdfReportBuilder } from './pdf-report';
@@ -114,6 +115,8 @@ export class DocxPdfDrawings {
 	#wordArt: typeof import('./pdf-word-art') | undefined;
 	/** Set by `exportDocxPdf` so text boxes tag lists and make links clickable. */
 	hooks: DocxPdfHooks | undefined;
+	/** Whose colours and styles WordArt made in Word uses. */
+	document: WordArtDocument = {};
 	constructor(
 		readonly pictures: DocxPdfPictures,
 		readonly text: DocxPdfText,
@@ -418,6 +421,7 @@ export class DocxPdfDrawings {
 		const previousOrigin = this.text.origin;
 		const style = object.textBox?.wordArt;
 		const textWarp = rotation ? undefined : object.textBox?.textWarp;
+		const office = textWarp && this.#wordArt?.officeWordArtLook(object.textBox, this.document);
 		// Horizontal text on the page uses its device grid even when a group scales the box.
 		const pageSpace =
 			pageAligned && !rotation && !object.chart?.rotation && !previousOrigin && !style && !textWarp;
@@ -440,6 +444,9 @@ export class DocxPdfDrawings {
 		const blocks = withTextColor(layout.blocks, object.chart?.textColor);
 		// Word's leader grid is the page's, also in a text box and along turned text (#441).
 		this.text.origin = pageSpace ? [undefined, 0, 0, length] : [rotation, ox, oy, length];
+		const { plain } = this.text;
+		// What the box or the warp paints of the letters' look is not painted with each run again.
+		this.text.plain ||= !!style || !!textWarp;
 		if (!styledEnvelope) {
 			// WordArt outline, glow, reflection and shadow on the lines, as `paintWordArtEffects` paints them.
 			const reflection = style && wordArtReflectionGeometry(style);
@@ -462,10 +469,12 @@ export class DocxPdfDrawings {
 				textWarp,
 				frame.widthPx,
 				frame.heightPx,
-				styledEnvelope ? style : undefined,
+				styledEnvelope ? style : office?.style,
+				office?.outlinePx,
 			);
 			hooks?.close();
 			if (!warped) this.report.note(STRAIGHT_WARP_NOTE);
+			this.text.plain = plain || !!style;
 		}
 		// `-webkit-text-stroke: 1px`.
 		const outline = wordArtRgb(style?.outline);
@@ -485,6 +494,7 @@ export class DocxPdfDrawings {
 		else paint();
 		hooks?.close();
 		this.text.origin = previousOrigin;
+		this.text.plain = plain;
 		page.restore();
 	}
 }

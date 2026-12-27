@@ -10,7 +10,7 @@ import {
 import type { TextBoxLayout } from 'ooxml-core/docx/layout';
 import { cssPictureUrl } from 'ooxml-core/opc';
 import type { PictureSource } from './picture-paint';
-import { paintWordArtEffects, textBoxContentElement, wordArtWarpElement } from './story-render';
+import { drawWordArt, paintWordArtEffects, textBoxContentElement } from './story-render';
 // Print Layout pictures: package media through `PictureUrl`, charts and shapes painted by the core
 // (`LayoutObject.chart`) with a shape's text box paragraphs over it (the lines the page engine laid
 // out, or the paragraphs flowed by CSS where it laid out none), and a placeholder box for anything
@@ -195,10 +195,8 @@ export function pictureElement(
 		element.style.width = `${object.widthPx}px`;
 		element.style.height = `${object.heightPx}px`;
 		if (object.chart.svg && object.chart.shape && object.textBox) {
-			const warp = wordArtWarpElement(object.textBox, object.widthPx, object.heightPx);
-			if (warp) {
-				element.append(warp);
-			} else if (object.textBoxLayout && textBoxLayer) {
+			let letters: HTMLElement;
+			if (object.textBoxLayout && textBoxLayer) {
 				const layer = textBoxLayer(object.textBoxLayout, object.chart.textColor);
 				// The shape's own rotation turns the text with the box, about the shape's centre.
 				if (object.chart.rotation) {
@@ -207,12 +205,17 @@ export function pictureElement(
 					layer.style.transform = `rotate(${object.chart.rotation}deg)`;
 				}
 				paintWordArtEffects(layer, object.textBox);
-				element.append(layer);
-			} else {
-				element.append(
-					textBoxContentElement(object.textBox, model, object.chart.textColor, pictureUrl),
-				);
-			}
+				letters = layer;
+			} else
+				letters = textBoxContentElement(object.textBox, model, object.chart.textColor, pictureUrl);
+			element.append(letters);
+			const { widthPx, heightPx, chart } = object;
+			drawWordArt(
+				letters,
+				object.textBox,
+				{ widthPx, heightPx, rotation: chart.rotation },
+				model,
+			);
 		}
 		if (object.chart.svg && object.chart.shape && object.groupTextBoxes?.length && textBoxLayer) {
 			for (const child of object.groupTextBoxes) {

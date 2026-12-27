@@ -1,0 +1,87 @@
+// @vitest-environment jsdom
+// WordArt that was made in Word: edited in the dialog, from Print Layout and Draft alike, as one
+// undo step, and recorded in its box while changes are tracked.
+import { describe, expect, it, vi } from 'vitest';
+import type { InlineImage, Paragraph } from 'ooxml-core/docx';
+import { undo } from 'prosemirror-history';
+import { NodeSelection } from 'prosemirror-state';
+import { openPackage, packageOf, setUpEditors } from './__fixtures__/picture-stories';
+import { selectedWordArt } from './word-art-selection';
+
+setUpEditors();
+
+const W14 = 'xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"';
+const WPS = 'http://schemas.microsoft.com/office/word/2010/wordprocessingShape';
+const EFFECTS = `<w14:textOutline ${W14} w14:w="12700" w14:cmpd="dbl"><w14:solidFill><w14:schemeClr w14:val="accent2"/></w14:solidFill><w14:prstDash w14:val="dash"/></w14:textOutline>`;
+const BOX = `<w:p><w:r><w:t>Before</w:t></w:r><w:r><w:drawing><wp:inline><wp:extent cx="2540000" cy="762000"/><wp:docPr id="7" name="WordArt 7"/><a:graphic><a:graphicData uri="${WPS}"><wps:wsp xmlns:wps="${WPS}"><wps:cNvSpPr txBox="1"/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="2540000" cy="762000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></wps:spPr><wps:txbx><w:txbxContent><w:p><w:r><w:rPr><w:sz w:val="64"/>${EFFECTS}</w:rPr><w:t>Style 1</w:t></w:r></w:p></w:txbxContent></wps:txbx><wps:bodyPr rot="0"><a:prstTxWarp prst="textWave1"><a:avLst/></a:prstTxWarp></wps:bodyPr></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+
+async function openWordArt(settings = '') {
+	const opened = await openPackage(await packageOf({ body: BOX, bodyRels: '', settings }));
+	const { view, core } = opened;
+	let at = -1;
+	view.state.doc.descendants((node, pos) => {
+		if (node.type.name === 'image') at = pos;
+	});
+	view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, at)));
+	const selected = () => selectedWordArt(view.state, core.model)!;
+	return { ...opened, at, selected };
+}
+const imageOf = (blocks: readonly unknown[]): InlineImage =>
+	(blocks[0] as Paragraph).runs.find((run) => run.image)!.image!;
+
+describe('WordArt made in Word', () => {
+	it('takes another text and colour in one undo step, and saves nothing else', async () => {
+		const { view, selected, save, at } = await openWordArt();
+		const before = view.state.doc.nodeAt(at)!;
+		const { text, style } = selected();
+		expect(text).toBe('Style 1');
+		expect(style.warp?.preset).toBe('textWave1');
+		selected().apply(view, { text: 'Sales', style: { ...style, outline: '00FF00' } });
+		expect(selected().text).toBe('Sales');
+		const { zip } = await save();
+		const xml = await zip.file('word/document.xml')!.async('string');
+		expect(xml).toMatch(/<w:t[^>]*>Sales<\/w:t>/);
+		expect(xml).toContain('<w14:srgbClr w14:val="00FF00"/>');
+		expect(xml).toContain('<w14:prstDash w14:val="dash"/>');
+		expect(xml).toContain('prst="textWave1"');
+		undo(view.state, view.dispatch);
+		expect(view.state.doc.nodeAt(at)!.eq(before)).toBe(true);
+	});
+
+	it('records a changed text inside the box while changes are tracked', async () => {
+		const { view, selected, save } = await openWordArt('<w:trackRevisions/>');
+		selected().apply(view, { text: 'Style 25', style: selected().style });
+		expect(selected().text).toBe('Style 25');
+		const { model, zip } = await save();
+		const xml = await zip.file('word/document.xml')!.async('string');
+		expect(xml.match(/<w:drawing>/g)).toHaveLength(1);
+		const [paragraph] = imageOf(model.blocks).textBoxContent!.blocks as Paragraph[];
+		expect(paragraph!.runs.map(({ text, revision }) => [text, revision?.kind])).toEqual([
+			['Style ', undefined],
+			['1', 'delete'],
+			['25', 'insert'],
+		]);
+	});
+
+	it('opens its dialog on a double-click in Draft, where the second press keeps it selected', async () => {
+		const { view, root, at } = await openWordArt();
+		const target = view.nodeDOM(at) as HTMLElement;
+		const press = new MouseEvent('mousedown', {
+			...{ bubbles: true, cancelable: true, composed: true, detail: 2 },
+		});
+		target.dispatchEvent(press);
+		expect(press.defaultPrevented).toBe(true);
+		target.dispatchEvent(
+			new MouseEvent('dblclick', { bubbles: true, cancelable: true, composed: true, detail: 2 }),
+		);
+		const dialog = await vi.waitFor(() => {
+			const found = [...root.querySelectorAll('office-ui-dialog')].find(
+				(item) => item.querySelector('input,textarea') && item.hasAttribute('open'),
+			);
+			if (!found) throw new Error('The dialog is not open.');
+			return found;
+		});
+		expect(dialog.querySelector<HTMLInputElement>('input,textarea')!.value).toBe('Style 1');
+		dialog.remove();
+	});
+});

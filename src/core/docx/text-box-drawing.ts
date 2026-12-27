@@ -10,6 +10,8 @@ import {
 	WORD_ART_SIZE_PT,
 	type WordArtStyle,
 } from '../drawingml/word-art';
+import { wordArtColorIn } from '../drawingml/word-art-gradient';
+import { WORD_2010_NS } from './ligatures';
 import { lineSources } from '../drawingml/text-lines';
 import type { TextEffectColor } from './text-effects';
 
@@ -47,7 +49,12 @@ function wordArtRun(text: string, style: WordArtStyle, previous: Partial<TextRun
 			textFill: {
 				color: {
 					[solid.kind === 'scheme' ? 'scheme' : 'srgb']: solid.value,
-					...Object.fromEntries(solid.transforms.map(({ name, value }) => [name, Number(value)])),
+					...Object.fromEntries(
+						wordArtColorIn(solid, WORD_2010_NS).transforms.map(({ name, value }) => [
+							name,
+							Number(value),
+						]),
+					),
 				} as TextEffectColor,
 			},
 		}),

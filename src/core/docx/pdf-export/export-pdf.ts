@@ -482,6 +482,7 @@ export async function exportDocxPdf(
 		...(options.jpegQuality !== undefined ? { jpegQuality: options.jpegQuality } : {}),
 	});
 	pictures.drawings = new DocxPdfDrawings(pictures, text, report, fonts);
+	pictures.drawings.document = model;
 	function* selectedPictures() {
 		for (const index of indices) {
 			yield* pagePictures(layout.pages[index]!);

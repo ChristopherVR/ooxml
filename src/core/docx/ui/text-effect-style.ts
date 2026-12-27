@@ -1,6 +1,9 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 import type { TextRun } from '../model';
 import { checkedTextEffects } from '../text-effect-data';
+import { wordArtGradientCss, wordArtGradientPaint } from '../../drawingml/word-art-gradient';
+import { resolveWordArtTheme } from '../../drawingml/word-art-theme';
+import { diagramColorTheme } from '../diagram-theme';
 import { isEffectOff, resolveTextEffectColor } from '../text-effect-color';
 import type { TextEffectColor } from '../text-effects';
 import type { ThemeCatalog } from '../theme-model';
@@ -42,8 +45,23 @@ function w14Paint(
 	theme?: ThemeCatalog,
 ) {
 	const css: string[] = [];
-	if (fill?.none) css.push('-webkit-text-fill-color:transparent');
-	else if (fill?.color) css.push(`color:${textEffectColorCss(fill.color, theme)}`);
+	const gradient =
+		fill?.gradient &&
+		wordArtGradientPaint(
+			resolveWordArtTheme({ fill: '000000', gradient: fill.gradient }, diagramColorTheme(theme)),
+		);
+	if (gradient)
+		css.push(
+			`background-image:${wordArtGradientCss(gradient)}`,
+			'-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent',
+		);
+	else if (fill?.none) css.push('-webkit-text-fill-color:transparent');
+	else if (fill?.color) {
+		const color = textEffectColorCss(fill.color, theme);
+		css.push(`color:${color}`);
+		// The run's plain colour, on an element inside this one, would hide its transparency.
+		if (color.length > 7) css.push(`-webkit-text-fill-color:${color}`);
+	}
 	if (outline && !outline.custom)
 		css.push(
 			`-webkit-text-stroke:${outline.none ? 0 : px(outline.widthEmu)} ${textEffectColorCss(outline.color, theme)}`,
@@ -80,7 +98,8 @@ export function typographyStyle(
  * size right and down, emboss draws a black copy 0.96 pt up and left of the text and a #999999 one
  * as far down and right, and engrave mirrors it. Emboss and engrave win over a shadow. The `w14`
  * fill, outline, shadow and glow follow; their shadow layers join the toggle effects'.
- * A reflection, a dash and a compound line are not drawn. `theme` resolves theme colours.
+ * A gradient fills the box of each piece of text. A reflection, a dash and a compound line are not
+ * drawn. `theme` resolves theme colours.
  */
 export function textEffectStyle(
 	run: Pick<
@@ -107,7 +126,13 @@ export function textEffectStyle(
 	else if (run.shadow) shadows.push('0.0417em 0.0417em 0 #c0c0c0');
 	const effects = checkedTextEffects(run);
 	shadows.push(...w14Shadows(effects, theme));
-	if (shadows.length) css.push(`text-shadow:${shadows.join(',')}`);
+	// A `text-shadow` would show through letters that are filled by their background.
+	if (shadows.length)
+		css.push(
+			effects.textFill?.gradient
+				? `filter:${shadows.map((shadow) => `drop-shadow(${shadow})`).join(' ')}`
+				: `text-shadow:${shadows.join(',')}`,
+		);
 	css.push(...w14Paint(effects, theme));
 	return css.join(';');
 }

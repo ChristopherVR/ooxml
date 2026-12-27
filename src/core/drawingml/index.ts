@@ -125,6 +125,7 @@ export type {
 } from './word-art';
 export * from './word-art-write';
 export * from './word-art-styles';
+export * from './word-art-effects';
 export * from './word-art-svg';
 export * from './word-art-layout';
 export { renderSvgPreview } from './svg-preview';

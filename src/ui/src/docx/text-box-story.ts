@@ -31,6 +31,12 @@ export function editableTextBox(node: ProseMirrorNode): TextBoxContent | undefin
 		: undefined;
 }
 
+/** Whether `node` is WordArt with a transform, which is edited in its dialog. */
+function isBentText({ attrs }: ProseMirrorNode): boolean {
+	const content = textBoxOf(attrs.textBoxContent);
+	return !!(content?.textWarp || content?.wordArt?.warp) && !attrs.vmlFloat && !attrs.vmlPicture;
+}
+
 export interface TextBoxStoryHost {
 	/** The `.dve-print-pages` element, and the paper of the continuous surface. */
 	pages: HTMLElement;
@@ -41,6 +47,8 @@ export interface TextBoxStoryHost {
 	printActive(): boolean;
 	holdLayout(held: boolean, page?: number): void;
 	reportError(cause: unknown): void;
+	/** Opens the dialog of the selected WordArt. */
+	editWordArt(): void;
 }
 
 /** The editor's surfaces for its text boxes, once it has them. */
@@ -56,6 +64,7 @@ export function textBoxStoryHost(core: EditorCore): TextBoxStoryHost | undefined
 		printActive: () => core.pages.viewMode === 'print',
 		holdLayout: (held, page) => core.shell.printLayout?.holdLayout(held, page),
 		reportError: (cause) => core.host.reportError(cause),
+		editWordArt: () => void core.inserts.openWordArt(true),
 	};
 }
 
@@ -113,19 +122,25 @@ export function attachTextBoxStories(host: TextBoxStoryHost): () => void {
 	const open = (event: MouseEvent) => {
 		const { target } = event;
 		if (!(target instanceof Element)) return;
+		const again = event.type === 'mousedown';
+		if (again && (event.detail < 2 || host.printActive())) return;
 		if (target.closest(`.${TEXT_BOX_EDITOR_CLASS}`)) {
 			// Inside the open editor: a double-click there selects a word, and nothing opens.
-			event.stopImmediatePropagation();
+			if (!again) event.stopImmediatePropagation();
 			return;
 		}
 		const view = host.view();
 		const selection = view?.state.selection;
 		if (!view?.editable || !(selection instanceof NodeSelection)) return;
 		const content = editableTextBox(selection.node);
-		const drawn = content && drawnBox(host, view, event);
-		if (!content || !drawn) return;
+		const bent = !content && isBentText(selection.node);
+		const drawn = (content || bent) && drawnBox(host, view, event);
+		if (!drawn) return;
 		event.preventDefault();
+		// The browser would select text at the second press, and the box would no longer be selected.
+		if (again) return;
 		event.stopImmediatePropagation();
+		if (!content) return host.editWordArt();
 		const { node } = selection;
 		const locate = redrawnBox(host, view, drawn);
 		void import('./text-box-story-open').then(
@@ -147,8 +162,9 @@ export function attachTextBoxStories(host: TextBoxStoryHost): () => void {
 			},
 		);
 	};
-	for (const surface of [host.pages, host.paper])
-		surface.addEventListener('dblclick', open, { capture: true, signal: controller.signal });
+	const options = { capture: true, signal: controller.signal };
+	for (const surface of [host.pages, host.paper]) surface.addEventListener('dblclick', open, options);
+	host.paper.addEventListener('mousedown', open, options);
 	return () => {
 		controller.abort();
 	};

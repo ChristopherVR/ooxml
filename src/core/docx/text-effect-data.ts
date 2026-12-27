@@ -1,6 +1,7 @@
 // What the `w14` text effects and typography of a run may hold. Pasted text and a document that
 // others edit can put anything there (see ui/run-properties-data.ts).
 import { flag, list, matching, object, when, within, type Reader } from './data-readers';
+import { normalizeWordArtGradient } from '../drawingml/word-art-gradient';
 import { isLigatures } from './ligatures';
 import type { TextRun } from './model';
 import { isNumberForm, isNumberSpacing } from './number-typography';
@@ -43,7 +44,7 @@ export const TEXT_EFFECT_FIELDS = {
 	textGlow: effect({ rad: emu }, { color }),
 	textReflection: effect({ blurRad: emu, dist: emu, endPos: percent, sy: scale }, { none: flag }),
 	textOutline: effect({ widthEmu: emu }, paint),
-	textFill: object(paint),
+	textFill: object({ ...paint, gradient: normalizeWordArtGradient as Reader }),
 	stylisticSets: list(MAX_STYLISTIC_SET, effect({ id: within(1, MAX_STYLISTIC_SET), on: flag })),
 	contextualAlternates: flag,
 };

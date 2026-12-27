@@ -98,7 +98,8 @@ const rename = (name: string, from: 0 | 1): string => {
 	const names = THEME_NAMES.find((pair) => pair[from] === base);
 	return names ? names[from ? 0 : 1] + digit : '';
 };
-const schemeName = (token: string): string => rename(token, 0);
+/** A `w:themeColor` value as DrawingML names it. */
+export const schemeColorName = (token: string): string => rename(token, 0);
 /** A DrawingML theme colour name as a `w:themeColor` value. */
 export const wordThemeColorName = (scheme: string): string => rename(scheme, 1);
 
@@ -129,7 +130,7 @@ export function readWordArtStyle(box: XmlElement | undefined): WordArtStyle | un
 		const attribute = (name: string) => node?.getAttributeNS(WORD_MAIN, name) || undefined;
 		const value = attribute('themeColor');
 		return value && !attribute('themeTint') && !attribute('themeShade')
-			? normalizeWordArtColor({ kind: 'scheme', value: schemeName(value), transforms: [] })
+			? normalizeWordArtColor({ kind: 'scheme', value: schemeColorName(value), transforms: [] })
 			: undefined;
 	};
 	const named = fills.length ? undefined : themed(colors[0]);

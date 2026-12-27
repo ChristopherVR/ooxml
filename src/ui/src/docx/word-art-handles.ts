@@ -17,7 +17,7 @@ const selectedNode = ({ state: { selection } }: EditorView) =>
 /** Adds the handles of the selected WordArt, if it has any, to `overlay`, placed over its box. */
 export function mountWordArtHandles(view: EditorView, overlay: HTMLElement): void {
 	const node = selectedNode(view);
-	if (!node || !String(node.attrs.textBoxContent).includes('"warp"')) return;
+	if (!node || !/warp"/i.test(String(node.attrs.textBoxContent))) return;
 	void withHandles(
 		({ showWordArtHandles }) => {
 			if (overlay.isConnected && !view.isDestroyed && selectedNode(view) === node)

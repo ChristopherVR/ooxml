@@ -3,31 +3,12 @@ import { appendSvg, createSvg, setSvgAttributes } from './svg-elements';
 import { WARP_PATH_GENERATORS } from './text-warp-path';
 import { WORD_ART_FONT, type WordArtStyle } from './word-art';
 import { wordArtGradientRadii, type WordArtGradientPaint } from './word-art-gradient';
-import { wordArtGlowGeometry, wordArtLayout, wordArtShadowGeometry } from './word-art-layout';
+import { wordArtShadowValues } from './word-art-effects';
+import { wordArtLayout } from './word-art-layout';
 
 export function wordArtTransforms(): string[] {
 	return ['textNoShape', ...Object.keys(WARP_PATH_GENERATORS)];
 }
-
-const alphaHex = (opacity: number) =>
-	Math.round(opacity * 255)
-		.toString(16)
-		.padStart(2, '0');
-
-/** The glow and outer shadow as CSS shadow values, the glow first. */
-function shadowValues(style: WordArtStyle, scale?: number): string[] {
-	const glow = wordArtGlowGeometry(style, scale);
-	const shadow = wordArtShadowGeometry(style, scale);
-	return [glow && { dx: 0, dy: 0, blur: glow.radius, ...glow }, shadow].flatMap((item) =>
-		item
-			? [`${item.dx}px ${item.dy}px ${item.blur}px #${item.color}${alphaHex(item.opacity)}`]
-			: [],
-	);
-}
-
-/** The same outer shadow (and glow, if any) in the style picker, worksheet drawing and document. */
-export const wordArtCssShadow = (style: WordArtStyle, scale = 1): string | undefined =>
-	shadowValues(style, scale).join(', ') || undefined;
 
 export interface WordArtSvgOptions {
 	id: string;
@@ -128,7 +109,7 @@ export function renderWordArtSvg(options: WordArtSvgOptions): string {
 			...(options.outlinePx === undefined && { 'paint-order': 'stroke fill' }),
 		});
 	}
-	const filters = shadowValues(options.style, options.scale).map(
+	const filters = wordArtShadowValues(options.style, options.scale).map(
 		(value) => `drop-shadow(${value})`,
 	);
 	if (filters.length) group.setAttribute('style', `filter:${filters.join(' ')}`);

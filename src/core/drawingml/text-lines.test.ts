@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { lineSources, spreadText } from './text-lines';
+import { lineSources } from './text-lines';
+import { spreadText } from './text-spread';
 
 describe('the look each line of an edited text box keeps', () => {
 	it.each([

@@ -12,6 +12,7 @@
  */
 import type { LayoutBlockBox } from '../layout/index';
 import { wordArtRgb, type DrawingTextWarp, type WordArtStyle } from '../../drawingml/index';
+import { wordArtGradientPaint, wordArtOpacity } from '../../drawingml/word-art-gradient';
 import { readWarpAdjustments } from '../../drawingml/warp-adjustments';
 import { createEnvelopeWarp, type EnvelopeWarp } from '../../drawingml/text-warp';
 import { PdfEmbeddedFont } from '../../pdf/write/pdf-embedded-font';
@@ -24,7 +25,7 @@ import { paintBlock } from './pdf-blocks';
 import type { DocxPdfPictures } from './pdf-pictures';
 import { DocxPdfText } from './pdf-text';
 import { TextRecorder, type RecordedRun } from './pdf-text-effects';
-import { rgb } from './pdf-word-art-geometry';
+import { paintGradient, rgb } from './pdf-word-art-geometry';
 import { paintWarpEffects, type WarpedRunPaint } from './pdf-text-warp-effects';
 
 /** A standard font's letter cell for the ink box: Helvetica's ascender and descender. */
@@ -32,6 +33,15 @@ const STANDARD_ASCENT = 0.718;
 const STANDARD_DESCENT = 0.207;
 
 type Bounds = [number, number, number, number];
+type PdfMatrix = [number, number, number, number, number, number];
+
+function inverse([a, b, c, d, e, f]: PdfMatrix): PdfMatrix {
+	const area = a * d - b * c || 1;
+	return [
+		...([d / area, -b / area, -c / area, a / area] as const),
+		...([(c * f - d * e) / area, (b * e - a * f) / area] as const),
+	];
+}
 
 /** One run's straight outlines (embedded font) or letter cells (standard font). */
 interface Prepared {
@@ -100,6 +110,8 @@ function placedLetters(
 	page: PdfVectorPage,
 	run: Extract<RecordedRun, { kind: 'standard' }>,
 	warp: EnvelopeWarp,
+	/** Fills each letter, as a clip, in place of the fill colour. */
+	fill?: (space: PdfMatrix) => void,
 ): void {
 	const advances = standardAdvances(run);
 	const step = Math.max(0.01, run.size / 20);
@@ -117,25 +129,26 @@ function placedLetters(
 		const along = [(right.x - left.x) / (2 * step), (right.y - left.y) / (2 * step)] as const;
 		const down = [(below.x - above.x) / (2 * step), (below.y - above.y) / (2 * step)] as const;
 		page.save();
-		page.concat([
-			along[0],
-			along[1],
-			down[0],
-			down[1],
+		const space: PdfMatrix = [
+			...along,
+			...down,
 			centre.x - (along[0] * advance) / 2,
 			centre.y - (along[1] * advance) / 2,
-		]);
+		];
+		page.concat(space);
 		page.text(run.font, run.size, 0, 0, char, {
 			...(run.spacing.scale !== undefined ? { scale: run.spacing.scale } : {}),
+			...(fill && { clipped: true }),
 		});
+		fill?.(space);
 		page.restore();
 	});
 }
 
 /** Whether a styled warp can use the laid-out text and its shared envelope. */
 export function canPaintStyledEnvelope(textWarp: DrawingTextWarp, style: WordArtStyle): boolean {
-	if (style.gradient || style.reflection || !(style.outline || style.shadow || style.glow))
-		return false;
+	const { gradient, outline, shadow, glow, reflection } = style;
+	if (reflection || !(gradient || outline || shadow || glow)) return false;
 	const [adj, adj2] = readWarpAdjustments(textWarp);
 	const warp = createEnvelopeWarp(textWarp.preset, 1, 1, adj, adj2, {
 		left: 0,
@@ -161,6 +174,8 @@ export function paintWarpedText(
 	width: number,
 	height: number,
 	style?: WordArtStyle,
+	/** The width of the outline of WordArt made in Word, which lies over the letters. */
+	outlinePx?: number,
 ): boolean {
 	const recorder = new TextRecorder();
 	const painter = { page: recorder, text, pictures };
@@ -184,33 +199,64 @@ export function paintWarpedText(
 			if (run.kind === 'embedded') {
 				if (run.font instanceof PdfEmbeddedFont)
 					runs.push({ segments: bentOutlines(run, run.font, warp) });
-			} else runs.push({ letters: (target) => placedLetters(target, run, warp) });
+			} else runs.push({ letters: (target, fill) => placedLetters(target, run, warp, fill) });
 		}
-		paintWarpEffects(page, runs, style);
+		paintWarpEffects(page, runs, style, outlinePx);
 		const fill = rgb(wordArtRgb(style.fill) ?? '26374A');
 		const color = wordArtRgb(style.outline);
 		const outline = color && rgb(color);
+		const stroke = (ops: readonly string[]) => {
+			for (const op of ops) page.op(op);
+			page.op('S');
+		};
+		const over = outlinePx !== undefined;
+		const opacity = wordArtOpacity(style.fillColor);
+		const gradient = wordArtGradientPaint(style);
+		const whole =
+			gradient &&
+			union(
+				runs.map((run): Bounds | undefined => {
+					if ('letters' in run) return [0, 0, width, height];
+					const box = pathBounds(run.segments);
+					return box && [box[0], box[1], box[0] + box[2], box[1] + box[3]];
+				}),
+			);
+		const bounds: Bounds = whole
+			? [whole[0], whole[1], whole[2] - whole[0], whole[3] - whole[1]]
+			: [0, 0, width, height];
 		for (const run of runs) {
 			page.save();
 			page.fillColor(fill.r, fill.g, fill.b);
 			if (outline) {
 				page.strokeColor(outline.r, outline.g, outline.b);
-				page.lineStyle(1, 0, 0);
+				page.lineStyle(outlinePx ?? 1, 0, over ? 1 : 0);
 			}
 			if ('letters' in run) {
-				if (outline) page.op('2 Tr');
+				if (outline && !gradient) page.op('2 Tr');
 				// The invisible unwarped lines carry the reading order.
 				page.op('/Span <</ActualText ()>> BDC');
-				run.letters(page);
+				if (gradient)
+					run.letters(page, (space) => paintGradient(page, gradient, bounds, inverse(space)));
+				else run.letters(page);
+				if (outline && gradient) {
+					page.op('1 Tr');
+					run.letters(page);
+				}
 				page.endMarked();
 			} else {
 				const ops = pathOperators(run.segments);
-				if (outline) {
-					for (const op of ops) page.op(op);
-					page.op('S');
-				}
+				if (outline && !over) stroke(ops);
+				page.save();
 				for (const op of ops) page.op(op);
-				page.op('f');
+				if (gradient) {
+					page.op('W n');
+					paintGradient(page, gradient, bounds);
+				} else {
+					if (opacity < 1) page.alpha(opacity);
+					page.op('f');
+				}
+				page.restore();
+				if (outline && over) stroke(ops);
 			}
 			page.restore();
 		}
@@ -237,6 +283,7 @@ export function paintWarpedText(
 export class DocxPdfInvisibleText extends DocxPdfText {
 	constructor(base: DocxPdfText) {
 		super(base.fonts, base.measurer, base.report, base.compatibility);
+		this.plain = true;
 		this.leaders = base.leaders;
 		this.origin = base.origin;
 	}

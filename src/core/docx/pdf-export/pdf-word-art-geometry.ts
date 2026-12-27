@@ -5,8 +5,8 @@
  * `pdf-word-art.ts`. DOM-free.
  */
 import type { TextBoxContent } from '../index';
-import type { WordArtLayout, WordArtLayoutLine } from '../../drawingml/index';
-import { wordArtGradientRadii } from '../../drawingml/word-art-gradient';
+import type { WordArtLayoutLine } from '../../drawingml/index';
+import { wordArtGradientRadii, type WordArtGradientPaint } from '../../drawingml/word-art-gradient';
 import type { GlyphPointMap } from '../../pdf/write/pdf-glyph-outlines';
 import { parsePath, type PathSegment } from '../../pdf/write/pdf-path';
 import { pathSampler, type PathPoint } from '../../pdf/write/pdf-path-sampler';
@@ -100,10 +100,11 @@ export const rgb = (hex: string) => cssRgba(hex) ?? { r: 0, g: 0, b: 0, a: 1 };
 /** Paints the fill (flat or the gradient over `bounds`) inside the current clip. */
 export function paintGradient(
 	page: PdfVectorPage,
-	layout: WordArtLayout,
+	gradient: WordArtGradientPaint,
 	bounds: [number, number, number, number],
+	/** From the space of `bounds` to the current one. */
+	space?: PdfShadingMatrices[number],
 ): void {
-	const gradient = layout.gradient!;
 	const start = gradient.stops[0]!;
 	const end = gradient.stops.at(-1)!;
 	// A PDF function runs from 0 to 1, so the end colours are held beyond the outer stops.
@@ -116,7 +117,10 @@ export function paintGradient(
 	const dx = Math.cos(angle) / 2;
 	const dy = Math.sin(angle) / 2;
 	const [width, height] = [bounds[2] || 1, bounds[3] || 1];
-	const matrices: PdfShadingMatrices = [[width, 0, 0, height, bounds[0], bounds[1]]];
+	const matrices: PdfShadingMatrices = [
+		...(space ? [space] : []),
+		[width, 0, 0, height, bounds[0], bounds[1]],
+	];
 	const { center } = gradient;
 	if (center) {
 		const { rx, ry } = wordArtGradientRadii(center, width / height);

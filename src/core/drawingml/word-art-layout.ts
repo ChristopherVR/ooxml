@@ -4,90 +4,22 @@
  * fill or gradient, the outline and the outer shadow. Shared by the SVG preview and
  * the PDF export, so both place the text the same way. DOM-free.
  */
-import { clampUnitInterval } from '../color/color-primitives';
 import { EMU_PER_PIXEL } from '../units/constants';
 import { buildWarpPath, WARP_PATH_GENERATORS } from './text-warp-path';
-import { WORD_ART_OUTLINE_EMU, WORD_ART_SHADOW, wordArtRgb, type WordArtStyle } from './word-art';
+import { WORD_ART_OUTLINE_EMU, wordArtRgb, type WordArtStyle } from './word-art';
+import {
+	wordArtGlowGeometry,
+	wordArtReflectionGeometry,
+	wordArtShadowGeometry,
+	type WordArtGlowGeometry,
+	type WordArtReflectionGeometry,
+	type WordArtShadowGeometry,
+} from './word-art-effects';
 import {
 	wordArtGradientPaint,
 	wordArtOpacity,
 	type WordArtGradientPaint,
 } from './word-art-gradient';
-
-/** WordArt's outer shadow in pixels: offset, CSS blur radius (twice the deviation) and alpha. */
-export interface WordArtShadowGeometry {
-	color: string;
-	dx: number;
-	dy: number;
-	blur: number;
-	opacity: number;
-}
-
-/** WordArt's outer glow in pixels: radius and alpha. */
-export interface WordArtGlowGeometry {
-	color: string;
-	radius: number;
-	opacity: number;
-}
-
-/** WordArt's reflection in pixels: blur, vertical fade, distance and vertical scale. */
-export interface WordArtReflectionGeometry {
-	blur: number;
-	startOpacity: number;
-	endOpacity: number;
-	distance: number;
-	scaleY: number;
-}
-
-/** A length in EMU as pixels at `scale`. */
-const px = (emu: number, scale: number) => (emu / EMU_PER_PIXEL) * scale;
-/** A value in 1/100000 units as a part of 1. */
-const part = (value: number) => clampUnitInterval(value / 100000);
-
-export function wordArtGlowGeometry(
-	style: WordArtStyle,
-	scale = 1,
-): WordArtGlowGeometry | undefined {
-	const glow = style.glow;
-	const color = glow && wordArtRgb(glow.color);
-	if (!glow || !color || !(glow.radiusEmu > 0)) return undefined;
-	return {
-		color,
-		radius: px(glow.radiusEmu, scale),
-		opacity: part(glow.opacity ?? 40000),
-	};
-}
-
-export function wordArtReflectionGeometry(
-	style: WordArtStyle,
-	scale = 1,
-): WordArtReflectionGeometry | undefined {
-	const reflection = style.reflection;
-	if (!reflection) return undefined;
-	return {
-		blur: px(reflection.blurRadiusEmu ?? 0, scale),
-		startOpacity: part(reflection.startOpacity ?? 50000),
-		endOpacity: part(reflection.endOpacity ?? 0),
-		distance: px(reflection.distanceEmu ?? 0, scale),
-		scaleY: -Math.abs(reflection.scaleY || 100000) / 100000,
-	};
-}
-
-export function wordArtShadowGeometry(
-	style: WordArtStyle,
-	scale = 1,
-): WordArtShadowGeometry | undefined {
-	const color = wordArtRgb(style.shadow);
-	if (!color) return undefined;
-	const offset = Math.SQRT1_2 * px(WORD_ART_SHADOW.dist, scale);
-	return {
-		color,
-		dx: offset,
-		dy: offset,
-		blur: px(WORD_ART_SHADOW.blurRad, scale),
-		opacity: part(WORD_ART_SHADOW.opacity),
-	};
-}
 
 /** One line: centred on `path` (offset by `offsetX`, `offsetY`), or at `x` on baseline `y`. */
 export type WordArtLayoutLine =
@@ -147,7 +79,9 @@ export function wordArtLayout(options: WordArtLayoutOptions): WordArtLayout | un
 		opacity: style.gradient ? 1 : wordArtOpacity(style.fillColor),
 		gradient: wordArtGradientPaint(style),
 		aspect: usePath ? width / height : (longest * 0.61) / (lines.length * 1.15),
-		outline: outline ? { color: outline, width: px(WORD_ART_OUTLINE_EMU, scale) } : undefined,
+		outline: outline
+			? { color: outline, width: (WORD_ART_OUTLINE_EMU / EMU_PER_PIXEL) * scale }
+			: undefined,
 		shadow: wordArtShadowGeometry(style, scale),
 		glow: wordArtGlowGeometry(style, scale),
 		reflection: wordArtReflectionGeometry(style, scale),

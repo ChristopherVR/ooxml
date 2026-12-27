@@ -281,6 +281,12 @@ export function wordArtGradientStops(
 	return { ...rest, stops: gradient.stops ?? [from, stop(100000, end)] };
 }
 
+/** The gradient of a paint with all its stops, so that it says everything without the fill. */
+export const wholeGradient = (
+	paint: GradientPaintSource | undefined,
+): WordArtGradient | undefined =>
+	paint?.gradient && { ...paint.gradient, stops: wordArtGradientStops(paint).stops };
+
 /** The gradient's colours and offsets; resolve theme colours before (`resolveWordArtTheme`). */
 export function wordArtGradientPaint(style: GradientPaintSource): WordArtGradientPaint | undefined {
 	const { angle, stops, path, focus = [0, 0, 100000, 100000] } = wordArtGradientStops(style);

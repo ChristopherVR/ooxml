@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { buildWarpPath } from './text-warp-path';
-import { wordArtLayout, wordArtShadowGeometry } from './word-art-layout';
-import { renderWordArtSvg, wordArtCssShadow } from './word-art-svg';
+import { wordArtCssShadow, wordArtShadowGeometry } from './word-art-effects';
+import { wordArtLayout } from './word-art-layout';
+import { renderWordArtSvg } from './word-art-svg';
 
 describe('wordArtLayout', () => {
 	it('fits one size and centres straight lines a line pitch apart', () => {

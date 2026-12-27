@@ -1,11 +1,10 @@
 // Draws the adjustment handles of a selected WordArt's transform (`word-art-handles.ts`); a drag or
 // key press is one undo step.
-import { NodeSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { textBoxOf } from 'ooxml-core/docx/ui';
 import { createWordArtHandles } from '../form/word-art-handles';
 import { localeOf } from './localization';
-import { selectedTextBox, updateTextBox } from './text-box-commands';
+import { selectedWordArt } from './word-art-selection';
 
 const EMU_PER_PX = 9525;
 
@@ -27,21 +26,27 @@ function insets(content: unknown): string {
  * added for text without a transform, a turned box or a protected document.
  */
 export function showWordArtHandles(view: EditorView, overlay: HTMLElement): void {
-	const box = selectedTextBox(view.state);
-	const wordArt = box?.settings.wordArt;
-	if (!box || !wordArt?.warp || !view.editable) return;
-	const { selection } = view.state;
-	const node = selection instanceof NodeSelection ? selection.node : undefined;
-	if (!node) return;
+	// The transform names no colour or font, so the document's need not be known.
+	const selected = selectedWordArt(view.state);
+	const warp = selected?.style.warp;
+	if (!selected || !warp || !view.editable) return;
+	const { node, pos, text, style } = selected;
 	const control = createWordArtHandles(document, {
 		locale: localeOf(view.dom),
-		onCommit: (warp) => {
-			if (view.isDestroyed || !view.editable || view.state.doc.nodeAt(box.pos) !== node) return;
-			updateTextBox(view, box.pos, { ...box.settings, wordArt: { ...wordArt, warp } }, true);
+		onCommit: (next) => {
+			if (view.isDestroyed || !view.editable || view.state.doc.nodeAt(pos) !== node) return;
+			selected.apply(view, { text, style: { ...style, warp: next } });
 		},
 	});
+	control.element.addEventListener('keydown', (event) => {
+		// Undo and Redo of the document.
+		if ((event.ctrlKey || event.metaKey) && /^[yz]$/i.test(event.key)) {
+			event.preventDefault();
+			view.someProp('handleKeyDown', (handle) => handle(view, event));
+		}
+	});
 	control.element.style.inset = insets(node.attrs.textBoxContent);
-	control.update(wordArt.warp);
+	control.update(warp);
 	overlay.replaceChildren(control.element);
 	control.resumeFocus();
 }

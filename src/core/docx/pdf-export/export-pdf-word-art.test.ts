@@ -100,7 +100,7 @@ describe('exportDocxPdf WordArt', () => {
 			gradient: { end: 'B7DDF5', angle: 0 },
 			outline: '103D63',
 			shadow: '45460D',
-			warp: { preset: 'textWave1', guides: [] },
+			warp: { preset: 'textArchUp', guides: [] },
 		});
 		const { bytes, report } = await exportDocxPdf(model, { measurer });
 		const pdf = inspect(bytes);
@@ -118,6 +118,16 @@ describe('exportDocxPdf WordArt', () => {
 		expect(pdf.content).toContain('/Span <</ActualText ()>> BDC');
 		expect(report.substitutedFonts).toContainEqual({ family: 'Arial', standardFont: 'Helvetica' });
 		expect(report.notes.join(' ')).toMatch(/placed and turned along the warp/);
+	});
+
+	it('bends gradient WordArt and fills it through its own outlines', async () => {
+		const model = await wordArtDocument('ABBA', {
+			fill: '1769A5',
+			gradient: { end: 'B7DDF5', angle: 0 },
+			warp: { preset: 'textWave1', guides: [] },
+		});
+		const { bytes } = await exportDocxPdf(model, { measurer, fonts: ARIAL });
+		expect(inspect(bytes).content).toMatch(/ c\n[^]*?h\nW n\n[^]*?\/Sh\d+ sh/);
 	});
 
 	it('outlines and shadows the laid-out lines of unwarped WordArt', async () => {

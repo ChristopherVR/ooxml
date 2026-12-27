@@ -11,68 +11,13 @@ import type {
 	WordArtReflectionGeometry,
 	WordArtShadowGeometry,
 } from '../../drawingml/index';
-import { drawBlurredSilhouette, type SilhouettePart } from '../../pdf/write/pdf-blur-mask';
-import type { PdfCidFont } from '../../pdf/write/pdf-cid-font';
-import { PdfEmbeddedFont } from '../../pdf/write/pdf-embedded-font';
-import { runOutlines } from '../../pdf/write/pdf-glyph-outlines';
-import { PdfVectorPage, type PdfTextSpacing } from '../../pdf/write/pdf-vector';
+import type { PdfVectorPage } from '../../pdf/write/pdf-vector';
 import { paintBlock } from './pdf-blocks';
 import type { DocxPdfPictures } from './pdf-pictures';
 import { cssRgba, DocxPdfText } from './pdf-text';
-import { wordArtSoftCopies } from './pdf-soft-copies';
+import { paintRunShadow, TextRecorder } from './pdf-text-recorder';
 
-const SHADOW_NOTE =
-	'Text shadows in a standard PDF font are drawn as faint offset copies, since the font has no outlines to blur; supply the font file for a blurred shadow.';
-
-/** A run of text as it was drawn, with the fill colour (DeviceRGB) set when it was. */
-export type RecordedRun = (
-	| { kind: 'embedded'; font: PdfCidFont }
-	| { kind: 'standard'; font: string }
-) & {
-	size: number;
-	x: number;
-	y: number;
-	text: string;
-	spacing: PdfTextSpacing;
-	fill: readonly [number, number, number];
-};
-
-/** A page that keeps the text runs drawn on it, for painting their shadows or warping them. */
-export class TextRecorder extends PdfVectorPage {
-	readonly runs: RecordedRun[] = [];
-	#fill: readonly [number, number, number] = [0, 0, 0];
-	readonly #saved: (readonly [number, number, number])[] = [];
-	constructor() {
-		super(1, 1);
-	}
-	override op(operator: string): void {
-		if (operator === 'q') this.#saved.push(this.#fill);
-		else if (operator === 'Q') this.#fill = this.#saved.pop() ?? this.#fill;
-	}
-	override fillColor(r: number, g: number, b: number): void {
-		this.#fill = [r, g, b];
-	}
-	override text(
-		font: string,
-		size: number,
-		x: number,
-		y: number,
-		text: string,
-		spacing: PdfTextSpacing = {},
-	): void {
-		this.runs.push({ kind: 'standard', font, size, x, y, text, spacing, fill: this.#fill });
-	}
-	override embeddedText(
-		font: PdfCidFont,
-		size: number,
-		x: number,
-		y: number,
-		text: string,
-		spacing: PdfTextSpacing = {},
-	): void {
-		this.runs.push({ kind: 'embedded', font, size, x, y, text, spacing, fill: this.#fill });
-	}
-}
+export { TextRecorder, type RecordedRun } from './pdf-text-recorder';
 
 /**
  * Paints the shadow of the text `blocks` draw (in the current space) beneath them. Returns
@@ -89,28 +34,7 @@ export function paintTextShadow(
 	// Pictures in the lines draw onto the recorder too, where they are dropped.
 	const painter = { page: recorder, text, pictures };
 	for (const block of blocks) paintBlock(painter, block, 0, 0);
-	const color = cssRgba(`#${shadow.color}`) ?? { r: 0, g: 0, b: 0, a: 1 };
-	const parts: SilhouettePart[] = [];
-	const standard: Extract<RecordedRun, { kind: 'standard' }>[] = [];
-	for (const run of recorder.runs) {
-		if (run.kind === 'standard') {
-			if (run.text.trim()) standard.push(run);
-		} else if (run.font instanceof PdfEmbeddedFont)
-			parts.push({
-				segments: runOutlines(run.font, run.size, run.x, run.y, run.text, run.spacing),
-				fill: 'nonzero',
-				matrix: [1, 0, 0, 1, shadow.dx, shadow.dy],
-			});
-	}
-	if (parts.length) drawBlurredSilhouette(page, parts, shadow.blur / 2, color, shadow.opacity);
-	if (!standard.length) return false;
-	text.report.note(SHADOW_NOTE);
-	wordArtSoftCopies(page, shadow, (dx, dy) => {
-		page.fillColor(color.r, color.g, color.b);
-		for (const run of standard)
-			page.text(run.font, run.size, run.x + dx, run.y + dy, run.text, run.spacing);
-	});
-	return true;
+	return paintRunShadow(page, recorder.runs, shadow, text.report);
 }
 
 /**
@@ -183,6 +107,7 @@ export class DocxPdfOutlineText extends DocxPdfText {
 		readonly outline: { color: string; width: number },
 	) {
 		super(base.fonts, base.measurer, base.report, base.compatibility);
+		this.plain = true;
 		this.leaders = base.leaders;
 		this.origin = base.origin;
 	}

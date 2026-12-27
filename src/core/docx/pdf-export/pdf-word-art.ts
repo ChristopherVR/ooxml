@@ -13,7 +13,13 @@ import {
 	WORD_ART_SIZE_PT,
 	wordArtLayout,
 	type WordArtLayout,
+	type WordArtStyle,
 } from '../../drawingml/index';
+import { wordArtOpacity } from '../../drawingml/word-art-gradient';
+import { resolveWordArtTheme } from '../../drawingml/word-art-theme';
+import { EMU_PER_PIXEL } from '../../units/constants';
+import { diagramColorTheme } from '../diagram-theme';
+import { officeWordArt, type WordArtDocument } from '../ui/office-word-art';
 import { drawBlurredSilhouette, type SilhouettePart } from '../../pdf/write/pdf-blur-mask';
 import type { PdfEmbeddedFont } from '../../pdf/write/pdf-embedded-font';
 import { encodeWinAnsi, pdfBaseFont, pdfLiteral, pdfTextWidth } from '../../pdf/write/pdf-fonts';
@@ -144,7 +150,7 @@ function outlineLines(page: PdfVectorPage, font: PdfEmbeddedFont, layout: WordAr
 		for (const op of ops) page.op(op);
 		if (gradient) {
 			page.op('W n');
-			paintGradient(page, layout, gradient);
+			paintGradient(page, layout.gradient!, gradient);
 		} else page.op('f');
 		page.restore();
 	}
@@ -273,7 +279,7 @@ function standardLines(
 		// A gradient fills the letters' clip; with an outline, mode 6 strokes them too.
 		text(slots, place, gradient ? (outline ? 6 : 7) : outline ? 2 : 0);
 		const bounds = gradient && cellBounds(slots, place, ASCENT * size, DESCENT * size);
-		if (bounds) paintGradient(page, layout, bounds);
+		if (bounds) paintGradient(page, layout.gradient!, bounds);
 		page.restore();
 	}
 }
@@ -323,6 +329,20 @@ export function paintWordArt(
 }
 
 /** Turns a text box by its shape's rotation: in this chunk so the export's entry loads one path. */
+/** How WordArt made in Word looks, when its letters have more than a colour. */
+export function officeWordArtLook(
+	content: TextBoxContent | undefined,
+	document: WordArtDocument,
+): { style: WordArtStyle; outlinePx: number } | undefined {
+	const look = content && !content.wordArt && officeWordArt(content, document);
+	if (!look) return undefined;
+	const style = resolveWordArtTheme(look.style, diagramColorTheme(document.theme));
+	const { gradient, outline, shadow, glow } = style;
+	return gradient || outline || shadow || glow || wordArtOpacity(style.fillColor) < 1
+		? { style, outlinePx: look.outlineEmu / EMU_PER_PIXEL }
+		: undefined;
+}
+
 export { turnTextBox } from './pdf-text-box-turn';
 /** Bends a text box's laid-out lines by its `prstTxWarp`: in this chunk for the same reason. */
 export { canPaintStyledEnvelope, DocxPdfInvisibleText, paintWarpedText } from './pdf-text-warp';

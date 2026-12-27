@@ -4,6 +4,8 @@
 import { declareIgnorableExtension, WORD_2010_NS } from './ligatures';
 import type { TextRun } from './model';
 import { parseInteger, parseOnOff } from './simple-types';
+import { readWordArtFill, wholeGradient } from '../drawingml/word-art-gradient';
+import { keepGradientFrame, wordArtFillElement } from '../drawingml/word-art-write';
 import { first } from '../xml/index';
 import { elements, WORD_NS, type XmlDocument, type XmlElement } from './xml';
 
@@ -89,7 +91,11 @@ export function parseTextEffects(props: XmlElement, result: Partial<TextRun>): v
 	const outline = child(props, 'textOutline');
 	if (outline) result.textOutline = { widthEmu: measure(outline, 'w', 9525), ...painted(outline) };
 	const fill = child(props, 'textFill');
-	if (fill) result.textFill = painted(fill);
+	if (fill) {
+		result.textFill = painted(fill);
+		const gradient = result.textFill.custom && wholeGradient(readWordArtFill(fill, WORD_2010_NS));
+		if (gradient) result.textFill.gradient = gradient;
+	}
 	const sets = child(props, 'stylisticSets');
 	const items = (sets ? elements(sets) : [])
 		.filter((item) => item.localName === 'styleSet')
@@ -167,20 +173,30 @@ export function writeTextEffects(
 		if (!key || !changed(key)) continue;
 		const value = run[key];
 		const old = child(props, name);
-		const { color, none, custom, widthEmu, ...sizes } = (value ?? {}) as Effect & Values;
+		const { color, none, custom, gradient, widthEmu, ...sizes } = (value ?? {}) as Effect &
+			Pick<NonNullable<TextRun['textFill']>, 'gradient'> &
+			Values;
 		if (widthEmu !== undefined) sizes.w = widthEmu;
 		// Declared only when something is written: a run without effects stays as it was.
 		if (value !== undefined) prefix ||= declareIgnorableExtension(doc, WORD_2010_NS, 'w14');
 		const was = prior[key] as Effect | undefined;
+		const turned =
+			!!gradient && JSON.stringify(gradient) !== JSON.stringify(prior.textFill?.gradient);
 		// The same effect at another size, or one the model cannot hold: the element stays.
-		if (value && old?.prefix && (custom || (NEW[name] && !none && !was?.none))) {
-			if (custom || JSON.stringify(was?.color) === JSON.stringify(color)) {
+		if (value && old?.prefix && !turned && (custom || (NEW[name] && !none && !was?.none))) {
+			const holder = name === 'textOutline' ? child(old, 'solidFill') : old;
+			const shown = holder && (child(holder, 'srgbClr') ?? child(holder, 'schemeClr'));
+			const same = custom || JSON.stringify(was?.color) === JSON.stringify(color);
+			const next = same ? undefined : colour(value as Effect);
+			if (same || (shown && next)) {
+				// Another colour alone leaves its dash, its join and where it lies.
+				if (shown && next) holder.replaceChild(next, shown);
 				set(old, sizes);
 				continue;
 			}
 		}
 		for (let node = old; node; node = child(props, name)) props.removeChild(node);
-		if (value === undefined || custom) continue;
+		if (value === undefined || (custom && !gradient)) continue;
 		const effect = value as Effect;
 		if (typeof value !== 'object')
 			props.appendChild(make(name, { val: typeof value === 'string' ? value : +value }));
@@ -193,7 +209,12 @@ export function writeTextEffects(
 				),
 			);
 		else if (/^text/.test(name)) {
-			const paint = none ? make('noFill', {}) : make('solidFill', {}, colour(effect));
+			const paint = none
+				? make('noFill', {})
+				: gradient
+					? wordArtFillElement(doc, { fill: gradient.end, gradient }, WORD_2010_NS, 'w14')
+					: make('solidFill', {}, colour(effect));
+			keepGradientFrame(paint, old && child(old, 'gradFill'));
 			const line =
 				name === 'textOutline' ? [make('prstDash', { val: 'solid' }), make('round', {})] : [];
 			props.appendChild(make(name, { ...NEW[name], ...sizes }, paint, ...line));

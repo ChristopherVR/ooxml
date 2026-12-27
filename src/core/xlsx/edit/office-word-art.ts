@@ -1,7 +1,8 @@
 // Changes WordArt made in Excel in its own markup: only what the WordArt commands changed is
 // written, on every run, so its font, size, widths, dashes, other effects and extensions stay.
 import type { DrawingColorTheme } from '../../drawingml/drawing-color';
-import { lineSources, spreadText } from '../../drawingml/text-lines';
+import { lineSources } from '../../drawingml/text-lines';
+import { spreadText } from '../../drawingml/text-spread';
 import {
 	WORD_ART_OUTLINE_EMU,
 	WORD_ART_REFLECTION_ATTRIBUTES,

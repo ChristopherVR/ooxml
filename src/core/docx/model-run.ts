@@ -275,8 +275,16 @@ export interface TextRun extends NumberTypography {
 		none?: true;
 		custom?: true;
 	};
-	/** `w14:textFill`: a solid colour or no fill; `custom` marks a gradient the XML keeps. */
-	textFill?: { color?: import('./text-effects').TextEffectColor; none?: true; custom?: true };
+	/**
+	 * `w14:textFill`: a solid colour or no fill; `custom` marks a gradient, which the XML keeps unless
+	 * another `gradient` is set. A gradient the model cannot hold has none.
+	 */
+	textFill?: {
+		color?: import('./text-effects').TextEffectColor;
+		none?: true;
+		custom?: true;
+		gradient?: import('../drawingml/word-art-gradient').WordArtGradient;
+	};
 	/** `w14:stylisticSets`: OpenType `ss01` to `ss20`, at most 20, each on or off. */
 	stylisticSets?: readonly { id: number; on: boolean }[];
 	/** `w14:cntxtAlts`: OpenType contextual alternates. */

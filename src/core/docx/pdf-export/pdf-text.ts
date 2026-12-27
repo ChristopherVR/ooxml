@@ -43,6 +43,7 @@ import { wordPdfPx } from './pdf-units';
 import { effectiveTextScalePercent } from '../simple-types';
 import type { WordFragmentPlacement } from './pdf-word-advances';
 import type { SmallCapsPdfLine } from './pdf-word-small-caps';
+import { paintRunEffects, paintsRunEffects } from './pdf-run-effects';
 import { paintFlatTextScene } from './pdf-text-scenes';
 import {
 	hasLegacyEffects,
@@ -121,8 +122,10 @@ export class DocxPdfText {
 	paragraphXPx = 0;
 	#line: LayoutLine | undefined;
 	#lineHasLeader = false;
-	/** Set while an outlined layer of a legacy text effect is drawn. */
-	#outline: 'stroked' | 'filled' | undefined;
+	/** Off for text whose look its text box paints. */
+	plain = false;
+	/** How the letters of a text effect's layer are written. */
+	#mode: PdfTextSpacing | undefined;
 	#smallCapsLine: SmallCapsPdfLine | undefined;
 	constructor(
 		readonly fonts: PdfFontSet,
@@ -324,6 +327,16 @@ export class DocxPdfText {
 							part,
 						);
 				}
+			} else if (!this.plain && !fragment.leader && paintsRunEffects(fragment)) {
+				const { sizePx } = font;
+				const box: [number, number, number, number] = [
+					...([x, baseline - sizePx * 0.93, fragment.widthPx, sizePx * 1.17] as const),
+				];
+				paintRunEffects(page, fragment.textEffects!, box, this.report, (target, mode) => {
+					this.#mode = mode;
+					this.#text(target, text, font, x, baseline, fragment, gapPx);
+					this.#mode = undefined;
+				});
 			} else if (hasLegacyEffects(fragment.textEffects) && !fragment.leader)
 				for (const layer of legacyEffectLayers(fragment.textEffects, font.sizePx)) {
 					if (layer.outlined) {
@@ -336,7 +349,7 @@ export class DocxPdfText {
 								wordPdfColorChannel(pen.b),
 							);
 						page.lineStyle(LEGACY_OUTLINE_WIDTH_PX, 0, 0);
-						this.#outline = layer.fill ? 'filled' : 'stroked';
+						this.#mode = layer.fill ? { emboldened: true } : { outlined: true };
 					}
 					// Offset by the matrix: Word's text placement would put the copy back on its grid.
 					page.save();
@@ -345,7 +358,7 @@ export class DocxPdfText {
 					this.#text(page, text, font, x, baseline, fragment, gapPx);
 					page.restore();
 					if (layer.outlined) {
-						this.#outline = undefined;
+						this.#mode = undefined;
 						page.restore();
 					}
 				}
@@ -626,8 +639,8 @@ export class DocxPdfText {
 			// The family has no bold face: thicken the regular one, as Word does.
 			const embolden = this.emboldenMissingBold && bold && !embedded.bold;
 			const options: PdfTextSpacing = {
-				...(embolden || this.#outline === 'filled' ? { emboldened: true } : {}),
-				...(this.#outline === 'stroked' ? { outlined: true } : {}),
+				...(embolden && !this.#mode ? { emboldened: true } : {}),
+				...this.#mode,
 				character: spacing,
 				...(kerning?.some(Boolean) ? { kerning } : {}),
 				...(glyphs ? { glyphs } : {}),
@@ -758,8 +771,7 @@ export class DocxPdfText {
 		// rounded size directly (its `Tj` has no per-glyph offsets).
 		const scale = fit(pdfTextWidth(written, base) * drawPx);
 		page.text(base, drawPx, x, y, space ? `${written} ` : written, {
-			...(this.#outline === 'stroked' ? { outlined: true } : {}),
-			...(this.#outline === 'filled' ? { emboldened: true } : {}),
+			...this.#mode,
 			character: spacing,
 			scale,
 			...(replacementText.length ? { replacementText } : {}),

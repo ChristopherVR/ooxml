@@ -3,12 +3,7 @@
 // node view and these previews use: a story preview runs no node views.
 import { DOMSerializer, type Node as ProseMirrorNode } from 'prosemirror-model';
 import { shapePaint } from 'ooxml-core/docx/layout';
-import {
-	renderWordArtSvg,
-	wordArtCssShadow,
-	WARP_PATH_GENERATORS,
-	WORD_ART_SIZE_PT,
-} from 'ooxml-core/drawingml';
+import { wordArtCssShadow } from 'ooxml-core/drawingml';
 import {
 	EMU_PER_PIXEL,
 	type Block,
@@ -17,7 +12,7 @@ import {
 	type TextBoxContent,
 	type ThemeCatalog,
 } from 'ooxml-core/docx';
-import { paragraphAttrs, shapeOf, textBoxOf } from 'ooxml-core/docx/ui';
+import { paragraphAttrs, shapeOf, textBoxOf, type WordArtDocument } from 'ooxml-core/docx/ui';
 import { renderDomSpec } from './render-dom-spec';
 import { schema } from './schema';
 import { runToInlineNodes } from './run-adapter';
@@ -26,7 +21,7 @@ import { linkedPictureOf } from './linked-picture';
 import { paintPicture, type PictureSource } from './picture-paint';
 import { placePicture, resolvePictureParts } from './picture-frame';
 import { inkNodeView } from './ink-view';
-import { bendWordArt } from '../word-art-envelope';
+import { lazyModule } from '../lazy-module';
 
 /** How story blocks are rendered. */
 export interface StoryRenderOptions {
@@ -150,45 +145,22 @@ export function paintWordArtEffects(element: HTMLElement, content: TextBoxConten
 	element.style.textShadow = wordArtCssShadow(style) ?? '';
 }
 
-let warpSequence = 0;
+const withWordArt = lazyModule(() => import('./word-art-drawing'));
 
-const insetPx = (content: TextBoxContent, side: keyof typeof DEFAULT_INSETS_EMU) =>
-	(content[side] ?? DEFAULT_INSETS_EMU[side]) / EMU_PER_PIXEL;
-
-export function wordArtWarpElement(
+/**
+ * Draws WordArt with a transform or a gradient of its own in place of `letters`, the element its
+ * paragraphs are shown in: they are what is seen until the module that draws it has loaded, and
+ * when it cannot be.
+ */
+export function drawWordArt(
+	letters: HTMLElement,
 	content: TextBoxContent,
-	width: number,
-	height: number,
-): HTMLElement | undefined {
-	const style = content.wordArt;
-	if (
-		!style ||
-		(!style.gradient && (!style.warp || !Object.hasOwn(WARP_PATH_GENERATORS, style.warp.preset)))
-	)
-		return undefined;
-	const paragraphs = content.blocks.flatMap((block) => (block.type === 'paragraph' ? [block] : []));
-	const lines = paragraphs.map((paragraph) => paragraph.runs.map((run) => run.text).join(''));
-	if (!lines.some(Boolean)) return undefined;
-	const element = document.createElement('div');
-	element.className = 'dve-text-box-content';
-	element.style.padding = '0';
-	element.innerHTML = renderWordArtSvg({
-		id: `dve-word-art-${++warpSequence}`,
-		style,
-		lines,
-		width,
-		height,
-		fontPx: (paragraphs[0]?.runs[0]?.fontSize ?? WORD_ART_SIZE_PT) * (96 / 72),
-		insets: {
-			left: insetPx(content, 'insetLeftEmu'),
-			top: insetPx(content, 'insetTopEmu'),
-			right: insetPx(content, 'insetRightEmu'),
-			bottom: insetPx(content, 'insetBottomEmu'),
-		},
-		wrap: content.wrap !== 'none',
-	});
-	void bendWordArt(element);
-	return element;
+	size: { widthPx: number; heightPx: number; rotation?: number | undefined },
+	document?: WordArtDocument,
+): void {
+	const { wordArt, textWarp } = content;
+	if (wordArt?.gradient || wordArt?.warp || textWarp)
+		void withWordArt((module) => module.drawWordArt(letters, content, size, document));
 }
 
 export function textBoxContentElement(
@@ -282,11 +254,12 @@ export function paintShape(
 			holder.append(document.importNode(parsed, true));
 		}
 	} else holder.textContent = String(node.attrs.unsupported ?? 'Shape');
-	if (svg && paint.textBox)
-		holder.append(
-			wordArtWarpElement(paint.textBox, width, height) ??
-				textBoxContentElement(paint.textBox, model, paint.chart?.textColor, pictureUrl),
-		);
+	if (svg && paint.textBox) {
+		const color = paint.chart?.textColor;
+		const letters = textBoxContentElement(paint.textBox, model, color, pictureUrl);
+		holder.append(letters);
+		drawWordArt(letters, paint.textBox, { widthPx: width, heightPx: height }, model);
+	}
 }
 
 /** A read-only shape for a story preview, drawn as the editing surface draws it. */

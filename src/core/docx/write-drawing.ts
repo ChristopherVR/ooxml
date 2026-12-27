@@ -1,4 +1,3 @@
-import { drawingKey } from './inline-source';
 import { writePictureFrame } from './write-picture-frame';
 import { setSvgPictureRelationship } from '../drawingml/svg-picture';
 import { applyPictureCrop } from '../drawingml/picture-crop';
@@ -16,7 +15,9 @@ import { buildWatermarkRun } from './watermark';
 import { buildPictureWatermarkRun } from './picture-watermark';
 import { buildSignatureLineRun } from './signature-line';
 import { applyWebVideo } from './web-video';
-import { buildTextBoxDrawing, patchTextBox } from './write-text-box';
+import { drawingKey } from './inline-source';
+import { applyWordArtWarp } from '../drawingml/word-art-write';
+import { buildTextBoxDrawing, patchTextBox, SHAPE_GRAPHIC_URI } from './write-text-box';
 import { blocksArePlainLines, writeTextBoxBlocks } from './write-text-box-blocks';
 import {
 	patchGroupStories,
@@ -276,6 +277,26 @@ function writeImageRun(
 			textBoxContent: image.textBoxContent!,
 			...(image.textBoxText && { textBoxText: image.textBoxText }),
 		};
+	const warp = image.textBoxContent?.textWarp;
+	const body = oldDrawing?.getElementsByTagNameNS(SHAPE_GRAPHIC_URI, 'bodyPr')[0];
+	if (
+		base?.textBoxContent &&
+		image.textBoxContent &&
+		body &&
+		JSON.stringify(warp) !== JSON.stringify(base.textBoxContent.textWarp)
+	) {
+		applyWordArtWarp(body, warp);
+		const { textWarp: _warp, wordArt: _style, ...content } = base.textBoxContent;
+		const { wordArt } = image.textBoxContent;
+		base = {
+			...base,
+			textBoxContent: {
+				...content,
+				...(warp && { textWarp: warp }),
+				...(wordArt && { wordArt }),
+			},
+		};
+	}
 	if (!base && oldDrawing)
 		throw new Error(
 			'Cannot safely insert a picture here: this position lines up with a different existing picture. Edit further away from surrounding pictures, then save.',

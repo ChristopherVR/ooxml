@@ -14,14 +14,20 @@ import { wordArtSoftCopies } from './pdf-soft-copies';
 
 export type WarpedRunPaint =
 	| { segments: PathSegment[] }
-	| { letters: (page: PdfVectorPage) => void };
+	| {
+			letters: (
+				page: PdfVectorPage,
+				fill?: (space: [number, number, number, number, number, number]) => void,
+			) => void;
+	  };
 
 export function paintWarpEffects(
 	page: PdfVectorPage,
 	runs: readonly WarpedRunPaint[],
 	style: WordArtStyle,
+	outlinePx = 1,
 ): void {
-	const outline = wordArtRgb(style.outline) ? 1 : undefined;
+	const outline = wordArtRgb(style.outline) ? outlinePx : undefined;
 	const blur = (effect: WordArtShadowGeometry) => {
 		const color = rgb(effect.color);
 		const parts = runs.flatMap<SilhouettePart>((run) =>
