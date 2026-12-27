@@ -4450,6 +4450,15 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Cloud storage integration
 
+- [x] **P1** Someone who joins a shared PowerPoint deck without the original file, or with an older
+      copy, saves its charts with their workbooks, SmartArt, embedded objects, ink, sounds, pictures
+      and clips complete. Parts are sent only when somebody asks for them (`pptx:parts`,
+      `collaboration-parts*.ts`), and answers are checked against their description. What cannot be
+      sent is named in a notice; the owner's write-back is refused only when an object from a file
+      is missing and the owner's file has nothing in its place. Evidence:
+      `collaboration-parts.test.ts`, `part-manifest.test.ts`, a security corpus case, the fixture
+      decks (all complete except those with media over the size limit, which is named), the five
+      demos, saved files opened in PowerPoint (2026-12-27).
 - [x] **P2** Optional shared host OneDrive connection resolves sharing links and saves native DOCX,
       XLSX, PPTX and VSDX through Graph and each editor's byte/storage contract. Sessions retain
       baseline/local/remote versions on content conflicts and support separate cloud-copy recovery;

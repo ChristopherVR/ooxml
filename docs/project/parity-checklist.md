@@ -1641,10 +1641,16 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       them for an undo. Other saves leave them out (`save-picture-media.ts`, including orphaned
       caption tracks of a deleted video).
 
-- [ ] **P1** Collaboration still relies on the base package for source parts. A client missing
-      an original chart or embedded object cannot reconstruct it from a peer's part name and
-      relationship id alone: its save is refused with an error that names the object
-      (`element-source-parts.ts`), and nothing says so before that.
+- [ ] **P2** A shared PowerPoint deck does not share layouts, masters or themes: someone who joins
+      without the file saves slides on the layout of the same name in their own file, else on
+      another. Charts, tables and groups on notes pages are not in the shared model. View-only
+      participants cannot ask for missing parts, and when only a client of an earlier release has
+      the file, objects are saved from what the slide shows, with a notice. A joiner's repeated
+      saves can keep chart and diagram parts that are no longer used, an object deleted in a shared
+      session stays in the owner's file, and an owner who has just rejoined may wait up to 6 s at a
+      save. Shared parts are checked against their description, which does not stop somebody who may
+      write to the room, and programs inside OLE containers are not inspected. 3D models are
+      unverified in this path.
 
 - [ ] **P1** `.ppt` export turns video and non-WAV audio into pictures.
 
