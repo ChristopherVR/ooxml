@@ -14,6 +14,7 @@ import {
 import { drawingField } from 'ooxml-core/docx/ui';
 import type { CropInsets } from 'ooxml-core/geometry';
 import { cssPictureUrl } from 'ooxml-core/opc';
+import css from './styles/picture-crop.css?raw';
 import { focusView } from './focus-view';
 import { isPictureNode, pictureOf, setPictureCropAt } from './picture-format-commands';
 import { drawnPictures } from './print-float-locate';
@@ -158,7 +159,9 @@ export function startCropMode(view: EditorView, pos: number, pages?: HTMLElement
 	const paint = cssPictureUrl(sourceOf(shownAs));
 	for (const layer of [ghost, shown]) if (paint) layer.style.backgroundImage = paint;
 	overlay.style.transform = pictureTransformCss(transform);
-	overlay.append(ghost, cropWindow);
+	const style = doc.createElement('style');
+	style.textContent = css;
+	overlay.append(style, ghost, cropWindow);
 	const handles = HANDLES.map((sides) => {
 		const handle = doc.createElement('span');
 		handle.className = `dve-crop-handle dve-crop-${sides.join('')}`;
