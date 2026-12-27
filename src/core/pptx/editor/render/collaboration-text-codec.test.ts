@@ -74,11 +74,6 @@ describe('encodeTextBody / decodeTextBody', () => {
 		{ insert: 'A\n\nB', attributes: undefined, expected: { text: 'A\n\nB', style: {} } },
 		{ insert: '\n\n', attributes: { pb: '0' }, expected: { text: '\n\n', style: {} } },
 		{
-			insert: '\nA\n',
-			attributes: { pb: '1' },
-			expected: { text: '\nA\n', style: {}, isParagraphBreak: true },
-		},
-		{
 			insert: '\r\n',
 			attributes: { lb: '1' },
 			expected: { text: '\r\n', style: {}, isLineBreak: true },
@@ -307,6 +302,11 @@ describe('encodeSegmentsToDelta', () => {
 			{ text: 'one', style: {} },
 			{ text: '', style: {}, isParagraphBreak: true },
 			{ text: 'two', style: {} },
+		]);
+		expect(decodeDelta([{ insert: '\nA\n', attributes: { pb: '1' } }])).toStrictEqual([
+			{ text: '', style: {}, isParagraphBreak: true },
+			{ text: 'A', style: {} },
+			{ text: '', style: {}, isParagraphBreak: true },
 		]);
 	});
 });

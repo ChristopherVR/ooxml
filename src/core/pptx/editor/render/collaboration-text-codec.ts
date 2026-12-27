@@ -276,8 +276,10 @@ export function decodeDelta(delta: DeltaOp[]): Record<string, unknown>[] {
 		}
 		// Two people who format around one break at the same moment can leave its mark on the words
 		// next to it, which are words all the same.
-		for (const part of op.insert.split(/(\n)/u)) {
-			if (part === '\n') {
+		for (const part of op.insert.split(/(\r?\n)/u)) {
+			if (part === '\r\n') {
+				segments.push({ ...structuredClone(seg), text: part });
+			} else if (part === '\n') {
 				// Y.Text coalesces adjacent equal-attribute breaks into one delta op.
 				// Each character still represents a separate paragraph or soft break.
 				segments.push(structuredClone(seg));

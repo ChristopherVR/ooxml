@@ -69,7 +69,8 @@ function keepsBothTexts(records: Fields[]): boolean {
 	if (wordClashes(base, mine, theirs).length) return false;
 	const edits = [...mine, ...theirs].sort(byPlace);
 	// The editor can keep two insertions at the same position. A host should choose their order.
-	if (edits.some((edit, i) => edit.start === edits[i - 1]?.start)) return false;
+	const starts = new Set(mine.map(({ start }) => start));
+	if (theirs.some(({ start }) => starts.has(start))) return false;
 	return withEdits(base, edits) === result;
 }
 
