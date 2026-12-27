@@ -40,6 +40,8 @@ export * from './render';
 export * from './three-view';
 export * from './export';
 export * from './web-components';
+export { isOpenableObject, openSlideObject } from './object-opening';
+export type { SlideObjectPorts } from './object-opening';
 export { createSmartArtLayoutSwitch } from './smartart-layout-switch';
 export type { SmartArtLayoutSwitch, SmartArtLayoutSwitchHost } from './smartart-layout-switch';
 export { runRecordRibbonAction } from './web-components/ribbon-record-actions';

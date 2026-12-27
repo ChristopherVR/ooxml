@@ -21,6 +21,8 @@ export interface StageInteractionsDeps {
 	onInlineTextInput?: (elementId: string | null, text: string) => void;
 	/** Push any queued live-preview frame out before a commit lands. */
 	flushInlineTextInput?: () => void;
+	/** Opens the file of an embedded object; true when the element holds one. */
+	openObject?(id: string): boolean;
 	onEditEquation?(id: string, omml: Record<string, unknown>): void;
 	onEyedropper?(color: string): void;
 	/** See `OpenInlineEditorOptions.onLiveFormatKey`; threaded straight through. */

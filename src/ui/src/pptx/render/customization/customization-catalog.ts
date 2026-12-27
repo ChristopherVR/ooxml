@@ -106,6 +106,7 @@ export const ELEMENT_CONTEXT_MENU_COMMAND_IDS = exhaustive<ContextMenuCommandId>
 	'duplicate',
 	'edit-text',
 	'edit-points',
+	'edit-object',
 	'bring-forward',
 	'send-backward',
 	'bring-front',

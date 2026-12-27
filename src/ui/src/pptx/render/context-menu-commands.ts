@@ -60,6 +60,7 @@ export type ContextMenuCommandId =
 	| 'duplicate'
 	| 'edit-text'
 	| 'edit-points'
+	| 'edit-object'
 	| 'bring-forward'
 	| 'send-backward'
 	| 'bring-front'
@@ -150,6 +151,8 @@ export interface ContextMenuContext {
 	 * binding does not support Edit Points.
 	 */
 	editPoints?: EditPointsAvailability;
+	/** The right-clicked object embeds a file that Edit Object opens (`isOpenableObject`). */
+	openableObject?: boolean;
 	/**
 	 * For a chart: the element the menu was opened on (`chartFormatTargetFromEvent`),
 	 * which names the format entry ("Format Data Series..."). Omitted means the chart area.
@@ -190,6 +193,7 @@ const LABEL_KEYS: Record<ContextMenuCommandId, string> = {
 	'merge-subtract': 'pptx.contextMenu.mergeSubtract',
 	'edit-text': 'pptx.contextMenu.editText',
 	'edit-points': 'pptx.contextMenu.editPoints',
+	'edit-object': 'pptx.contextMenu.editObject',
 	'save-as-picture': 'pptx.contextMenu.saveAsPicture',
 	'edit-alt-text': 'pptx.contextMenu.editAltText',
 	'size-and-position': 'pptx.contextMenu.sizeAndPosition',
@@ -274,6 +278,9 @@ export function buildContextMenuEntries(context: ContextMenuContext = {}): Conte
 	// shape's points are locked.
 	if (!hasMultiSelection && (editPoints === 'available' || editPoints === 'locked')) {
 		entries.push(entry('edit-points', editPoints === 'locked' ? { disabled: true } : {}));
+	}
+	if (!hasMultiSelection && context.openableObject) {
+		entries.push(entry('edit-object'));
 	}
 	if (!hasMultiSelection && (elementType === 'picture' || elementType === 'image')) {
 		entries.push(entry('crop', context.canCrop === false ? { disabled: true } : {}));

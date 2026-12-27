@@ -27,6 +27,7 @@ import {
 	isElementIdInteractive,
 	mergeHostFontFamilies,
 	newTextElement,
+	openSlideObject,
 	pendingSlidesIntact,
 	pushRecentColor,
 	slideSpaceElement,
@@ -734,6 +735,13 @@ export class EditorState {
 	duplicateSelected = (): string | null => this.elementOps.duplicateSelected();
 	applyElementPatch = (id: string, patch: Partial<PptxElement>): void =>
 		this.elementOps.applyElementPatch(id, patch);
+	/** Opens the file of an embedded object; false when the element holds none. */
+	openObject = (id: string, from: EventTarget | null): boolean =>
+		openSlideObject(from, this.elementById(id), {
+			find: (objectId) => this.elementById(objectId),
+			update: this.applyElementPatch,
+			translate: (key) => this.#deps.translate?.(key),
+		});
 	replaceElement = (id: string, elements: readonly PptxElement[]): void =>
 		this.elementOps.replaceElement(id, elements);
 	applyFormatPatch = (...args: Parameters<EditorElementController['applyFormatPatch']>): void =>

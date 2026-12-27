@@ -117,6 +117,7 @@ export const translations = {
 	'pptx.tags.title': 'Balises',
 	'pptx.tags.value': 'Valeur',
 	'pptx.contextMenu.ariaLabel': 'Menu contextuel',
+	'pptx.contextMenu.editObject': 'Modifier l’objet',
 	'pptx.contextMenu.editPoints': 'Modifier les points',
 	'pptx.editorToolbar.ariaLabel': "Barre d'outils de l'éditeur",
 	'pptx.editorToolbar.insert': 'Insérer',

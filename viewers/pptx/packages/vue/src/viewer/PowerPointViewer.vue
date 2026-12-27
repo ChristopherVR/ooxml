@@ -68,6 +68,7 @@ import {
 	MIN_ZOOM_SCALE,
 	observeElementHeight,
 	openPptxFile,
+	openSlideObject,
 	overlayInlineTextSnapshot,
 	resolve3DRenderingFlags,
 	isCopyAllowed,
@@ -1005,6 +1006,12 @@ const { requestElementEdit, onCanvasDoubleClick, onCanvasPointerDown, onEscape }
 		editTemplateMode,
 		findActiveElement,
 		openEquationEditorForElement: insertDialogs.openEquationEditorForElement,
+		openObject: (element) =>
+			openSlideObject(viewerRootRef.value, element, {
+				find: findActiveElement,
+				update: (id, patch) => ops.updateElement(id, patch),
+				translate: t,
+			}),
 		enterInlineEdit: inlineEdit.enterInlineEdit,
 		inlineEditingElementId: inlineEdit.inlineEditingElementId,
 		commitInlineEdit: inlineEdit.commitInlineEdit,

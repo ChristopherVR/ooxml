@@ -1,6 +1,7 @@
 import {
 	canInteractWithElement,
 	elementIdSelector,
+	isOpenableObject,
 	parentSelection,
 	resolveGroupDoubleClickTarget,
 	resolveGroupPressTarget,
@@ -37,6 +38,8 @@ export interface UseCanvasPointerOptions {
 	findActiveElement: (id: string) => PptxElement | undefined;
 	/** Opens the equation editor instead of inline text edit; true when it handled the element. */
 	openEquationEditorForElement: (element: PptxElement) => boolean;
+	/** Opens the file of an embedded object; true when the element holds one. */
+	openObject?: (element: PptxElement) => boolean;
 	enterInlineEdit: (id: string) => void;
 	inlineEditingElementId: Ref<string | null>;
 	commitInlineEdit: () => void;
@@ -148,7 +151,7 @@ export function useCanvasPointer(options: UseCanvasPointerOptions): UseCanvasPoi
 
 	function requestElementEdit(id: string): void {
 		const el = options.findActiveElement(id);
-		if (el && options.openEquationEditorForElement(el)) {
+		if (el && (options.openEquationEditorForElement(el) || options.openObject?.(el))) {
 			return;
 		}
 		options.enterInlineEdit(id);
@@ -182,6 +185,8 @@ export function useCanvasPointer(options: UseCanvasPointerOptions): UseCanvasPoi
 			(element.textSegments ?? []).some((segment) => segment.equationXml)
 		) {
 			requestElementEdit(id);
+		} else if (options.canEdit() && isOpenableObject(element)) {
+			options.openObject?.(element);
 		}
 	}
 

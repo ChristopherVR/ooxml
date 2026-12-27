@@ -14,6 +14,7 @@ import {
 	mapCustomizedEditorKey,
 	mapInlineTextFormatKey,
 	moveGuide,
+	openSlideObject,
 	parentSelection,
 	removeGuide,
 	savedPresentationFileName,
@@ -497,6 +498,18 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 		onCursorMove: deps.onCursorMove,
 		onInlineTextInput: deps.onInlineTextInput,
 		flushInlineTextInput: deps.flushInlineTextInput,
+		openObject: (id) => {
+			const find = (elementId: string) => findActiveElement(store.get(), elementId);
+			return openSlideObject(attachedWrap, find(id), {
+				find,
+				update: (elementId, patch) => {
+					ops.pushHistory();
+					ops.previewElement(elementId, patch);
+					ops.commitChange();
+				},
+				translate: deps.getTranslator(),
+			});
+		},
 		onEditEquation: (id, omml) => {
 			if (!deps.requestHostDialog?.({ kind: 'equation', existingOmml: omml ?? null })) {
 				deps.getChrome().ribbon?.openEquationEditor(id, omml);

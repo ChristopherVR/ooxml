@@ -5,8 +5,10 @@ import {
 	contextMenuInspectorAnchor,
 	createFormatPaneController,
 	customizeContextMenuEntries,
+	editSlideObjectText,
 	formatSectionForAnchor,
 	hasMultipleSelectedTableCells,
+	isOpenableObject,
 	mergeOperationForCommand,
 	resolveContextMenuElementId,
 	resolveEditPointsAvailability,
@@ -121,6 +123,7 @@ export function useContextMenu(input: UseContextMenuInput): UseContextMenuResult
 			editPoints: onEditPoints ? resolveEditPointsAvailability(contextElement.value) : undefined,
 			canMergeShapes: mergeCrop?.canMerge.value,
 			canCrop: canCropElement(contextElement.value),
+			openableObject: isOpenableObject(contextElement.value),
 			chartFormatTarget: contextChartTarget.value,
 		});
 		const entries = customization
@@ -243,6 +246,9 @@ export function useContextMenu(input: UseContextMenuInput): UseContextMenuResult
 				break;
 			case 'edit-text':
 				enterInlineEdit(target);
+				break;
+			case 'edit-object':
+				editSlideObjectText(document, target);
 				break;
 			case 'edit-points':
 				if (contextElement.value) {

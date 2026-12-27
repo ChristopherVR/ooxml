@@ -5,7 +5,11 @@
  * Handler logic is split across sub-hooks; this module composes them and
  * provides the context-menu dispatch.
  */
-import { contextMenuInspectorAnchor, formatSectionForAnchor } from 'ooxml-ui/pptx';
+import {
+	contextMenuInspectorAnchor,
+	editSlideObjectText,
+	formatSectionForAnchor,
+} from 'ooxml-ui/pptx';
 import type { FormatPaneController } from 'ooxml-ui/pptx';
 
 import type { ElementContextMenuAction } from '../types';
@@ -124,6 +128,9 @@ export function useElementManipulation(
 				if (selectedElement) {
 					onEditPoints?.(selectedElement.id);
 				}
+				break;
+			case 'edit-object':
+				editSlideObjectText(document, selectedElement?.id);
 				break;
 			case 'save-as-picture':
 				if (selectedElement) {

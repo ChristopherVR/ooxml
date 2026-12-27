@@ -58,6 +58,7 @@ import {
 	readListActivationSelection,
 	restoreEditorKeyboardFocus,
 	resolveConnectorEndpointUpdate,
+	isOpenableObject,
 	resolveGroupDoubleClickTarget,
 	resolveGroupPressTarget,
 	resolveStageEdgeBleeds,
@@ -1187,7 +1188,7 @@ export class SlideCanvasComponent implements SlideContext {
 		if (id !== pressedId && !(this.selectedIds().length === 1 && this.selectedIds()[0] === id)) {
 			this.elementSelect.emit({ id, additive: false });
 		}
-		if (!this.canTextEdit(id)) {
+		if (!this.canTextEdit(id) && !isOpenableObject(this.elementById(id))) {
 			return false;
 		}
 		// The release of the second press may already have opened this editor.

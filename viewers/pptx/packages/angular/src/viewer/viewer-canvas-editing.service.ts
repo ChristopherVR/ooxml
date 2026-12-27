@@ -15,14 +15,17 @@
  */
 
 import { inject, Injectable, signal } from '@angular/core';
+import { TranslateService } from '@ngx-translate/core';
 import {
 	buildInlineTextCommitPatch,
 	deferWhileComposing,
+	findCanvasElementNode,
 	getCellText,
 	type TextBoxBounds,
 	insertTextBoxForEditing,
 	newTextElement,
 	notesSlideIndex,
+	openSlideObject,
 	overlayInlineTextSnapshot,
 	reportInlineTextDraft,
 	slideSpaceElement,
@@ -69,6 +72,7 @@ interface CanvasEditingHost {
 export class ViewerCanvasEditingService {
 	private readonly editor = inject(EditorStateService);
 	private readonly dialogs = inject(ViewerDialogsService);
+	private readonly translate = inject(TranslateService, { optional: true });
 	private readonly formatPainter = inject(ViewerFormatPainterService);
 	private readonly collab = inject(CollaborationService);
 	private readonly autosave = inject(AutosaveService, { optional: true });
@@ -186,7 +190,8 @@ export class ViewerCanvasEditingService {
 
 	/**
 	 * Double-click text edit entry: equations open the equation editor instead
-	 * of the inline text editor (mirrors React's dbl-click-to-edit-equation).
+	 * of the inline text editor (mirrors React's dbl-click-to-edit-equation), and an
+	 * embedded file opens in its own editor.
 	 */
 	onTextEditStart(id: string): void {
 		this.inlineSnapshot = undefined;
@@ -200,6 +205,15 @@ export class ViewerCanvasEditingService {
 		const equation = segments?.find((segment) => segment.equationXml);
 		if (host.canEdit() && equation?.equationXml) {
 			this.dialogs.openEquationEdit(id, equation.equationXml);
+			return;
+		}
+		const opened = openSlideObject(findCanvasElementNode(document, id), element, {
+			find: (objectId) => this.findElement(host, objectId),
+			update: (objectId, patch) =>
+				this.editor.updateElement(host.activeSlideIndex(), objectId, patch),
+			translate: (key) => this.translate?.instant(key),
+		});
+		if (opened) {
 			return;
 		}
 		this.inlineSlideId = host.activeSlide()?.id;

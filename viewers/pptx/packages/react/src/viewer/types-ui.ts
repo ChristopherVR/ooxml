@@ -112,6 +112,7 @@ export type ElementContextMenuAction =
 	| 'edit-points'
 	| 'editHyperlink'
 	| 'edit-text'
+	| 'edit-object'
 	| 'save-as-picture'
 	| 'edit-alt-text'
 	| 'size-and-position'

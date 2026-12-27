@@ -116,6 +116,7 @@ export const translations = {
 	'pptx.tags.title': '태그',
 	'pptx.tags.value': '값',
 	'pptx.contextMenu.ariaLabel': '상황에 맞는 메뉴',
+	'pptx.contextMenu.editObject': '개체 편집',
 	'pptx.contextMenu.editPoints': '점 편집',
 	'pptx.editorToolbar.ariaLabel': '편집기 도구 모음',
 	'pptx.editorToolbar.insert': '삽입',

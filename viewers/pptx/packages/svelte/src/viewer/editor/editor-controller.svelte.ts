@@ -349,7 +349,7 @@ export class EditorController {
 		);
 		if (id && this.#editor.isElementInteractive(id)) {
 			// Caret at the END, as for any double-click (typing appends).
-			this.#requestElementEdit(this.#doubleClickTarget(id, event));
+			this.#openDoubleClicked(this.#doubleClickTarget(id, event));
 		}
 	};
 
@@ -515,6 +515,11 @@ export class EditorController {
 		this.enterInlineEdit(id);
 	}
 
+	/** An embedded file opens in its editor; anything else is edited as text. */
+	#openDoubleClicked(id: string): void {
+		if (!this.#editor.openObject(id, this.#deps.getStageRoot())) this.#requestElementEdit(id);
+	}
+
 	/**
 	 * Second tap of a touch double-tap: open the tapped thing for editing. A
 	 * table routes to the nearest cell (after a selection reflow
@@ -553,7 +558,7 @@ export class EditorController {
 				return true;
 			}
 		}
-		this.#requestElementEdit(targetId);
+		this.#openDoubleClicked(targetId);
 		return true;
 	}
 

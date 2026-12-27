@@ -5,6 +5,7 @@ import {
 	canInteractWithElement,
 	elementIdSelector,
 	filterInteractableIds,
+	openSlideObject,
 	resolveGroupDoubleClickTarget,
 	resolveGroupPressTarget,
 	resolveInlineEditAutoFitHeight,
@@ -16,6 +17,7 @@ import type { PptxElement, TextStyle } from 'pptx-viewer-core';
 /** useCanvasInteractions: Canvas interaction handlers for the PowerPoint editor. */
 import { useLayoutEffect, useRef } from 'react';
 
+import { useTranslation } from '../i18n/use-translation';
 import type {
 	CanvasContextMenuState,
 	CanvasSize,
@@ -153,6 +155,17 @@ export function useCanvasInteractions(
 		setPointerCommitNonce,
 		transformCommittedText,
 	} = input;
+
+	// An embedded file stays open in its editor across renders: its ports read the latest ones.
+	const { t } = useTranslation();
+	const latestObjects = useRef({ elementLookup, ops });
+	latestObjects.current = { elementLookup, ops };
+	const openObject = (from: EventTarget, el: PptxElement): boolean =>
+		openSlideObject(from, el, {
+			find: (id) => latestObjects.current.elementLookup.get(id),
+			update: (id, patch) => latestObjects.current.ops.updateElementById(id, patch),
+			translate: t,
+		});
 
 	// Track whether the mouseDown event just selected the element.
 	// This prevents the click handler from immediately entering inline editing
@@ -345,7 +358,7 @@ export function useCanvasInteractions(
 		if (!el) {
 			return;
 		}
-		if (openEquationEditorForElement(el)) {
+		if (openEquationEditorForElement(el) || (canEdit && openObject(e.currentTarget, el))) {
 			return;
 		}
 		if (hasTextProperties(el) && canInteractWithElement(el, 'textEdit')) {

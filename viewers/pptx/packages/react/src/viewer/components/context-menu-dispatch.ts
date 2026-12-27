@@ -2,6 +2,7 @@ import type { ContextMenuCommandId, ContextMenuContext } from 'ooxml-ui/pptx';
 import {
 	canCropElement,
 	hasMultipleSelectedTableCells,
+	isOpenableObject,
 	MERGE_SHAPES_MENU_ITEMS,
 } from 'ooxml-ui/pptx';
 import type { TablePptxElement } from 'pptx-viewer-core';
@@ -52,6 +53,7 @@ export function contextMenuContext(
 		aiEnabled: Boolean(props.onAskAi) && Boolean(props.onFixAi),
 		canMergeShapes: Boolean(shapeFormat?.canMergeShapes),
 		canCrop: canCropElement(props.selectedElement),
+		openableObject: isOpenableObject(props.selectedElement),
 	};
 }
 
@@ -116,6 +118,7 @@ export function contextMenuHandlers(
 		ungroup: andClose(() => onAction('ungroup')),
 		'edit-text': andClose(() => onAction('edit-text')),
 		'edit-points': andClose(() => onAction('edit-points')),
+		'edit-object': andClose(() => onAction('edit-object')),
 		'save-as-picture': andClose(() => onAction('save-as-picture')),
 		'edit-alt-text': andClose(() => onAction('edit-alt-text')),
 		'size-and-position': andClose(() => onAction('size-and-position')),

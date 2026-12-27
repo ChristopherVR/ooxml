@@ -22,6 +22,6 @@ export { openRecordDialog } from './web-components/ribbon-record-dialog';
 export { pickScreenshot } from './web-components/ribbon-capture';
 export { pickScreenRecording } from './web-components/ribbon-screen-recording';
 export { recordAudioClip } from './web-components/record-audio-clip';
-export { pickLocalObject } from './web-components/ribbon-local-object';
+export { openEmbeddedObject, pickLocalObject } from './web-components/ribbon-local-object';
 export { pickRibbonZoom } from './web-components/ribbon-zoom-picker';
 export { createPdfExportDialogView } from './web-components/pdf-export-dialog-view';

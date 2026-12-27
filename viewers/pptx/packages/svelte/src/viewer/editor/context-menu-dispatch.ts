@@ -16,9 +16,11 @@ import {
 	computeMergeCellRight,
 	computeSplitCell,
 	contextMenuInspectorAnchor,
+	editSlideObjectText,
 	hasMultipleSelectedTableCells,
 	insertTableElementColumn,
 	insertTableElementRow,
+	isOpenableObject,
 	mergeCells,
 	mergeOperationForCommand,
 	removeTableElementColumn,
@@ -176,6 +178,7 @@ export function buildEditorContextMenuEntries(deps: ContextMenuDispatchDeps): Co
 		hasClipboard: editor.hasClipboard,
 		// Offered for a shape, greyed for `a:spLocks/@noEditPoints`.
 		editPoints: resolveEditPointsAvailability(editor.selectedElement),
+		openableObject: isOpenableObject(editor.selectedElement),
 		// Merge Shapes on a mergeable multi-selection; Crop on a lone picture.
 		canMergeShapes: canMergeShapes(editor.selectedElements),
 		canCrop: canCropElement(editor.selectedElement),
@@ -342,6 +345,9 @@ export function runContextMenuCommand(
 			}
 			return;
 		}
+		case 'edit-object':
+			editSlideObjectText(document, editor.selectedElement?.id);
+			return;
 		case 'edit-points': {
 			const editPointsId = editor.selectedElement?.id;
 			if (editPointsId) {

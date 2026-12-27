@@ -23,7 +23,9 @@ import {
 	contextMenuViewItems,
 	customizeContextMenuEntries,
 	MERGE_SHAPES_LABEL_KEY,
+	editSlideObjectText,
 	isEditPointsEnabled,
+	isOpenableObject,
 	resolveEditPointsAvailability,
 } from 'ooxml-ui/pptx';
 import type { PptxElement, TablePptxElement } from 'pptx-viewer-core';
@@ -144,6 +146,7 @@ export class EditorContextMenuComponent {
 			editPoints: this.outline ? resolveEditPointsAvailability(this.selectedElement()) : undefined,
 			canMergeShapes: canMergeSelection(this.editor, this.slideIndex()),
 			canCrop: canCropElement(this.selectedElement()),
+			openableObject: isOpenableObject(this.selectedElement()),
 			chartFormatTarget:
 				this.selectedElement()?.type === 'chart'
 					? (this.chartFormat?.targetFor(this.selectedElement()) ?? null)
@@ -173,6 +176,7 @@ export class EditorContextMenuComponent {
 		ungroup: () => this.editor.ungroupSelected(this.slideIndex()),
 		remove: () => this.editor.deleteSelected(this.slideIndex()),
 		editText: () => this.editText.emit(),
+		editObject: () => editSlideObjectText(document, this.selectedElement()?.id),
 		editPoints: () => {
 			if (isEditPointsEnabled(this.customization())) {
 				this.outline?.startEditPoints(this.selectedElement());

@@ -116,6 +116,7 @@ export const translations = {
 	'pptx.tags.title': 'タグ',
 	'pptx.tags.value': '値',
 	'pptx.contextMenu.ariaLabel': 'コンテキスト メニュー',
+	'pptx.contextMenu.editObject': 'オブジェクトの編集',
 	'pptx.contextMenu.editPoints': '頂点の編集',
 	'pptx.editorToolbar.ariaLabel': 'エディター ツール バー',
 	'pptx.editorToolbar.insert': '挿入',

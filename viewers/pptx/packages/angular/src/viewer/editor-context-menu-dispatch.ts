@@ -87,6 +87,7 @@ export interface ContextMenuActions {
 	editText(): void;
 	/** "Edit Points": reshape the right-clicked shape's outline. */
 	editPoints(): void;
+	editObject(): void;
 	/** "Save as Picture": rasterise the right-clicked element and download it. */
 	saveAsPicture(): void;
 	/** "Edit Alt Text...": open the properties tab, focused on the Accessibility section. */
@@ -169,6 +170,9 @@ export function runContextMenuCommand(id: ContextMenuCommandId, actions: Context
 			break;
 		case 'edit-text':
 			actions.editText();
+			break;
+		case 'edit-object':
+			actions.editObject();
 			break;
 		case 'edit-points':
 			actions.editPoints();

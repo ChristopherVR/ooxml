@@ -65,7 +65,7 @@ import { SlideCanvasComponent } from './slide-canvas.component';
 					(transformStart)="beginStep()"
 					(transformUpdate)="updateTransform($event)"
 					(rotateUpdate)="updateTransform({ id: $event.id, box: { rotation: $event.rotation } })"
-					(textEditStart)="editingId.set($event.id)"
+					(textEditStart)="startTextEdit($event.id)"
 					(textCommit)="commitText($event)"
 					(textInput)="receiveInlineSnapshot($event)"
 					(listSession)="receiveListSession($event)"
@@ -204,6 +204,12 @@ export class MasterViewCanvasComponent {
 
 	protected readonly selectedIds = signal<readonly string[]>([]);
 	protected readonly editingId = signal<string | null>(null);
+
+	/** A double click also reports an embedded file, which has no text to edit in place. */
+	protected startTextEdit(id: string): void {
+		const element = this.pseudoSlide()?.elements.find((each) => each.id === id);
+		if (element?.type !== 'ole') this.editingId.set(id);
+	}
 	private readonly sizes = computed(() => ({
 		slide: this.canvasSize(),
 		notes: this.notesCanvasSize(),

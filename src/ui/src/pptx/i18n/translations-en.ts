@@ -1815,6 +1815,7 @@ export const translationsEn: Record<string, string> = {
 
 	// Context menu / editor toolbar (Angular/Vue-specific additions)
 	'pptx.contextMenu.ariaLabel': 'Context menu',
+	'pptx.contextMenu.editObject': 'Edit Object',
 	'pptx.contextMenu.editPoints': 'Edit Points',
 	'pptx.editPoints.addPoint': 'Add Point',
 	'pptx.editPoints.closePath': 'Close Path',

@@ -1,6 +1,7 @@
 import type { ContextMenuCommandId, ContextMenuTableContext } from 'ooxml-ui/pptx';
 import {
 	contextMenuInspectorAnchor,
+	editSlideObjectText,
 	hasMultipleSelectedTableCells,
 	mergeOperationForCommand,
 } from 'ooxml-ui/pptx';
@@ -176,6 +177,8 @@ export function runContextMenuCommand(
 			return cell ? actions.splitTableCell(cell) : undefined;
 		case 'edit-text':
 			return runOnSelectedElement(deps, (elementId) => startEditingElement(deps.doc, elementId));
+		case 'edit-object':
+			return editSlideObjectText(deps.doc, deps.store.get().selectedElementId);
 		case 'edit-points':
 			return runOnSelectedElement(deps, (elementId) => void deps.startEditPoints?.(elementId));
 		case 'save-as-picture':

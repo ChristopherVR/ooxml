@@ -258,6 +258,9 @@ export function createStageInteractions(deps: StageInteractionsDeps): StageInter
 			if (target !== id) {
 				ops.select(target);
 			}
+			if (deps.openObject?.(target)) {
+				return;
+			}
 			// Caret at the END, as for any double-click (typing appends).
 			enterInlineEdit(target);
 		}
