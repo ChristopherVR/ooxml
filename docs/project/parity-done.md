@@ -5603,10 +5603,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
 - [x] **P2** Lines that mix fonts, and superscript and subscript, by the numbers of each font. A line with
       several fonts (bold and italic faces, spaces, the paragraph mark, and the font each Chinese,
       Japanese or Korean letter is drawn in included) is as high as Visio 16 makes it, up to 18% more than
-      before, and raised and lowered letters have the size and offsets of their font, above one straight
-      underline: up to 6 pt off before at 30 pt, within 0.1 pt now. `TEXTWIDTH` and `TEXTHEIGHT` follow. The numbers of 62 common fonts of
+      before, and raised and lowered letters have the size and offsets of their font: up to 6 pt off
+      before at 30 pt, within 0.1 pt now. An underline below raised letters and the letters beside them is
+      one straight line, within 0.3 pt at 30 pt; what differs is in the checklist. `TEXTWIDTH` and `TEXTHEIGHT` follow. The numbers of 62 common fonts of
       Windows and Office are loaded with the first drawing that needs them. Evidence:
-      `visio/text-fonts-native.test.ts` and `e2e/visio/text-fonts.spec.ts` (canvas) against 38 texts in
+      `visio/text-fonts-native.test.ts` and `e2e/visio/text-fonts.spec.ts` (canvas) against 40 texts in
       `__fixtures__/text-fonts-native.*`, recorded by `record-visio-text-lines.ps1` on 2026-12-27;
       `viewer-inline-text.test.ts` in `ooxml-ui` for the in-place editor, which has one height for all
       lines. The baselines in the SVG and PDF exports of 35 of the texts were compared by hand (within 0.1 pt) and

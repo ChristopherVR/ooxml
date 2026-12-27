@@ -95,22 +95,9 @@ it('cuts a raised run where Asian letters begin and end, and keeps its text', ()
 	expect(cut('plain', { position: 'subscript' })).toHaveLength(1);
 });
 
-it('takes a letter after a cut for the start of a word only where it is one', () => {
-	const cut = (textCase: VisioTextRun['textCase']) =>
-		laidOutPieces(
-			measured('a\u6f22b \u00dfc \u6f22 b', {
-				position: 'superscript',
-				...(textCase && { textCase }),
-			}),
-		);
-	const initial = cut('initial-caps');
-	expect(initial.map(({ text }) => text).join('')).toBe('A\u6f22b SSc \u6f22 B');
-	expect(initial.some(({ textCase }) => textCase)).toBe(false);
-	// A line can begin inside a word too, so a run that stays whole has its capitals set as well.
-	const flat = laidOutPieces(measured('\u6f22abc def', { textCase: 'initial-caps' }));
-	expect(flat.map(({ text, textCase }) => [text, textCase])).toEqual([
-		['\u6f22abc Def', undefined],
-	]);
+it('leaves small and all capitals to each piece', () => {
+	const cut = (textCase: 'small-caps' | 'all-caps') =>
+		laidOutPieces(measured('a\u6f22b \u00dfc \u6f22 b', { position: 'superscript', textCase }));
 	// Small and all capitals do not depend on the letters around them.
 	for (const other of ['small-caps', 'all-caps'] as const)
 		expect(cut(other).map(({ text, textCase }) => [text, textCase])).toEqual([

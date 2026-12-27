@@ -1,7 +1,6 @@
 import { isEastAsianChar } from '../text/east-asian';
 import { PAGE_NAME } from './background-fields';
 import { loadModule } from './load-module';
-import { visioDisplayText } from './text-case';
 import type { VisioShape, VisioText, VisioTextRun } from './model';
 
 /** Whether a text has Chinese, Japanese or Korean characters. */
@@ -40,19 +39,11 @@ const ASIAN_SIZE = 0.667;
 const ASIAN_RISE = 0.3;
 const ASIAN_DROP = 0.14;
 
-/** A run with its initial capitals set: a piece of it, or a line, can start inside a word. */
-function withInitialCaps(run: VisioTextRun): VisioTextRun {
-	if (run.textCase !== 'initial-caps') return run;
-	const { textCase: _, ...plain } = run;
-	return { ...plain, text: visioDisplayText(run.text, run) };
-}
-
 /**
  * A run as it is laid out. A raised or lowered one is cut where it changes between Asian letters and
  * others: each has the size and shift of its own font. Any other run stays whole.
  */
-export function laidOutPieces(source: VisioTextRun): VisioTextRun[] {
-	const run = withInitialCaps(source);
+export function laidOutPieces(run: VisioTextRun): VisioTextRun[] {
 	if (!run.position || run.hanAscent === undefined || !eastAsian(run.text)) return [run];
 	const pieces: VisioTextRun[] = [];
 	let piece: VisioTextRun | undefined,

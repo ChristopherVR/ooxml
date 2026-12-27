@@ -66,7 +66,8 @@ export function masterPreview(master: VisioMaster): SVGSVGElement | undefined {
 		const { svg } = renderPage({ format: 'vsdx', pages: [page], diagnostics: [] }, page, {
 			interactive: false,
 		});
-		for (const node of svg.querySelectorAll('title, text, foreignObject')) node.remove();
+		for (const node of svg.querySelectorAll('title, text, .underlines, foreignObject'))
+			node.remove();
 		const box = visioMasterPreviewBox(master);
 		// A square view with a little room for the outline, y down as SVG is.
 		const side = Math.max(box.width, box.height) * 1.12;

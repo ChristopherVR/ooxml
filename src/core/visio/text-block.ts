@@ -1,5 +1,6 @@
 import type { VisioParagraph, VisioText, VisioTextRun } from './model';
 import { laidOutPieces } from './run-measures';
+import { withInitialCaps } from './text-case';
 import { VISIO_LINE_SPACES } from './text-breaks';
 import { breakVisioLines, type VisioLineBreaking, type VisioTextLine } from './text-lines';
 
@@ -125,7 +126,7 @@ function runSlicer(runs: readonly VisioTextRun[]) {
  * text out of the block.
  */
 export function layoutVisioText(text: VisioText, hooks: VisioTextBlockHooks): VisioTextBlock {
-	const runs = runSlicer(runsOf(text));
+	const runs = runSlicer(withInitialCaps(runsOf(text), text.fields));
 	const lines: VisioPlacedLine[] = [];
 	let y = 0,
 		after = 0;

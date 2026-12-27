@@ -4,7 +4,7 @@ import { runBaselineShift, runDisplaySize } from './text-run-style';
 
 /** Where the middle of an underline is below the baseline, and its thickness, by displayed size. */
 const UNDERLINE_AT = 0.1;
-const UNDERLINE_THICKNESS = 0.05;
+const UNDERLINE_THICKNESS = 0.06;
 
 /** A rectangle from the start of a row and from its baseline, down-positive. */
 export interface UnderlineRectangle {
@@ -15,23 +15,27 @@ export interface UnderlineRectangle {
 	run: VisioTextRun;
 }
 
+const isLowered = (run: VisioTextRun): boolean => run.position === 'subscript';
+
 /**
- * The underlines of a row that cross letters raised by different amounts. Visio 16 draws one straight
- * line below the lowest of them, where a browser gives each its own. Strikethrough is not among
- * them: Visio sets that by the letters of each font. The runs in `covered` need no line of their own.
+ * The underlines of a row that cross raised letters. Visio 16 draws one straight line below them and
+ * the letters beside them, at the lowest place one of those has it, where a browser gives each its
+ * own; lowered letters keep their own in Visio too. Strikethrough is not among them: Visio sets that
+ * by the letters of each font. The runs in `covered` need no line of their own. No line goes past
+ * `edge`, where the spaces at the end of the row begin.
  */
 export function levelUnderlines(
 	runs: readonly VisioTextRun[],
 	measure: MeasureText,
 	wordSpacing = 0,
+	edge = Infinity,
 ): { covered: ReadonlySet<VisioTextRun>; rectangles: UnderlineRectangle[] } {
 	const covered = new Set<VisioTextRun>();
 	const rectangles: UnderlineRectangle[] = [];
 	const groups: VisioTextRun[][] = [];
 	let last: VisioTextRun | undefined;
 	for (const run of runs) {
-		if (last?.underline && run.underline && run.position && run.position === last.position)
-			groups.at(-1)!.push(run);
+		if (last?.underline && run.underline && ![last, run].some(isLowered)) groups.at(-1)!.push(run);
 		else groups.push([run]);
 		last = run;
 	}
@@ -56,5 +60,6 @@ export function levelUnderlines(
 			x += width;
 		}
 	}
-	return { covered, rectangles };
+	for (const line of rectangles) line.width = Math.min(line.width, edge - line.x);
+	return { covered, rectangles: rectangles.filter(({ width }) => width > 0) };
 }

@@ -2372,8 +2372,10 @@ installed Visio 16 build is used to check that saved files open without repair.
       are drawn in a font the browser picks, and an Asian font that is not listed (Meiryo, MS Mincho,
       SimHei, DengXian, MingLiU, Batang) counts as one that is not installed; superscript and subscript in
       a font that is not listed have the size and offsets of Arial; an underline below
-      raised letters of two fonts is not one straight line where the line is distributed or has
-      right-to-left letters; character scale (`Char.FontScale`) is not read; and the text of a group is drawn behind its members, so
+      raised letters and those beside them is not one straight line where the line is distributed or has
+      right-to-left letters, and is up to 0.8 pt off where they have several sizes; a strikethrough
+      through letters of several fonts is not in steps, and is about 2 pt too high for Arial at 30 pt;
+      initial capitals start a word after a curly apostrophe, an underscore or a combining accent; character scale (`Char.FontScale`) is not read; and the text of a group is drawn behind its members, so
       a member with a fill hides it, where Visio draws it in front (seen in organization chart, BPMN
       and UML class shapes); and in a left-to-right paragraph Visio puts Hebrew words in order from
       the left, where the browser runs them from the right.

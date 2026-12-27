@@ -137,7 +137,7 @@ office-ui-status-bar.status .zoom-controls {
 	font-variant-ligatures: none;
 	min-height: 0;
 }
-.paper [data-editing-text] text {
+.paper [data-editing-text] :is(text, .underlines) {
 	visibility: hidden;
 }
 

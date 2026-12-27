@@ -57,14 +57,14 @@ function appendUnderlinedRuns(
 	text: VisioText,
 	under: SVGElement,
 	budget: TextLayoutBudget,
-	{ x, y, wordSpacing = 0 }: { x: number; y: number; wordSpacing?: number },
+	{ x, y, wordSpacing, edge }: { x: number; y: number; wordSpacing?: number; edge: number },
 ): void {
 	if (!runs.some((run) => run.underline && run.position) || runs.some((run) => RTL.test(run.text)))
 		return appendRuns(row, runs, text);
 	let level: ReturnType<typeof levelUnderlines>;
 	try {
 		const measure: MeasureText = (value, run) => budget.measure(value, run, measureBrowserText);
-		level = levelUnderlines(runs, measure, wordSpacing);
+		level = levelUnderlines(runs, measure, wordSpacing, edge);
 	} catch {
 		// Without room to measure, the letters keep their own lines.
 		return appendRuns(row, runs, text);
@@ -121,6 +121,9 @@ export function renderText(
 		`${matrix(text.transform)} translate(0 ${text.height}) scale(1 -1)`,
 	);
 	const behind = svgElement('g');
+	// Hidden and left out wherever `text` is (`task-pane.css`, `shapes-document.ts`).
+	const underlines = svgElement('g');
+	underlines.setAttribute('class', 'underlines');
 	const node = svgElement('text');
 	node.style.whiteSpace = 'pre';
 	// Painted as measured (`measureBrowserText`): plain advances, as Visio draws text.
@@ -129,17 +132,20 @@ export function renderText(
 	node.setAttribute('font-family', visioFontStack(text.fontFamily));
 	node.setAttribute('font-size', String(text.fontSize));
 	node.setAttribute('fill', safeColor(text.color));
-	if (text.outline) {
-		node.setAttribute('stroke', safeColor(text.outline));
-		node.setAttribute('stroke-width', String(1 / 72));
-		node.setAttribute('stroke-linejoin', 'round');
-		node.setAttribute('paint-order', 'stroke fill');
-	}
 	const effects = [
 		text.shadow ? 'drop-shadow(1px 1px 1px #0008)' : '',
 		text.glow ? 'drop-shadow(0 0 2px #ffc000)' : '',
 	].filter(Boolean);
-	if (effects.length) node.style.filter = effects.join(' ');
+	// The outline and effects of the letters are those of the lines below them too.
+	for (const part of [node, underlines]) {
+		if (text.outline) {
+			part.setAttribute('stroke', safeColor(text.outline));
+			part.setAttribute('stroke-width', String(1 / 72));
+			part.setAttribute('stroke-linejoin', 'round');
+			part.setAttribute('paint-order', 'stroke fill');
+		}
+		if (effects.length) part.style.filter = effects.join(' ');
+	}
 	let layout: ReturnType<typeof layoutParagraphs>;
 	try {
 		layout = layoutParagraphs(text, undefined, budget);
@@ -152,6 +158,8 @@ export function renderText(
 	for (const line of layout.lines) {
 		const tabbed = layoutTabbedLine(line);
 		const lineY = String(y + line.y);
+		// Only a left-aligned line keeps the spaces at its end, and Visio draws no line below those.
+		const edge = line.align === 'left' && line.direction === 'ltr' ? line.x + line.width : Infinity;
 		if (tabbed) {
 			for (const part of tabbed) {
 				const segment = svgElement('tspan');
@@ -159,9 +167,10 @@ export function renderText(
 				segment.setAttribute('y', lineY);
 				segment.setAttribute('direction', 'ltr');
 				segment.setAttribute('text-anchor', 'start');
-				appendUnderlinedRuns(segment, part.runs, text, behind, budget, {
+				appendUnderlinedRuns(segment, part.runs, text, underlines, budget, {
 					x: part.x,
 					y: y + line.y,
+					edge: edge - part.x,
 				});
 				node.append(segment);
 			}
@@ -190,10 +199,11 @@ export function renderText(
 			if (line.align === 'distributed') appendRuns(row, line.runs, text);
 			else {
 				const x = line.x - { start: 0, middle: line.width / 2, end: line.width }[line.anchor];
-				appendUnderlinedRuns(row, line.runs, text, behind, budget, {
+				appendUnderlinedRuns(row, line.runs, text, underlines, budget, {
 					x,
 					y: y + line.y,
 					wordSpacing,
+					edge: edge - x,
 				});
 			}
 			node.append(row);
@@ -225,6 +235,8 @@ export function renderText(
 		'Text metrics and automatic wrapping use browser fonts; lines can break elsewhere when a font is missing.',
 	);
 	if (layout.overflows) warnings.add('Text exceeds its saved text-box height.');
-	group.append(behind, node);
+	group.append(behind);
+	if (underlines.firstChild) group.append(underlines);
+	group.append(node);
 	return group;
 }

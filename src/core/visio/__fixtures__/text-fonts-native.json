@@ -706,5 +706,46 @@
 			]
 		],
 		"underline": 74.94
+	},
+	"a raised letter among underlined ones": {
+		"height": 44.0,
+		"parts": [
+			[
+				"E = mc",
+				30.0,
+				81.07
+			],
+			[
+				"2",
+				19.46,
+				66.74
+			],
+			[
+				"now",
+				30.0,
+				81.07
+			]
+		],
+		"underline": 84.18
+	},
+	"initial capitals across formats": {
+		"height": 44.0,
+		"parts": [
+			[
+				"A",
+				30.0,
+				81.07
+			],
+			[
+				"bc",
+				30.0,
+				81.07
+			],
+			[
+				"Def",
+				30.0,
+				81.07
+			]
+		]
 	}
 }

@@ -92,6 +92,20 @@ describe('the Document Stencil in the Shapes window', () => {
 		ui.dispose();
 	});
 
+	it('leaves the line below underlined text out of a preview, as it does the text', async () => {
+		const model = drawing();
+		const { text } = model.masters![0]!.shapes[0]!;
+		const run = { fontFamily: 'Arial', fontSize: 0.2, color: '#000', bold: false, italic: false };
+		text.runs = [
+			{ ...run, underline: true, text: 'E = mc' },
+			{ ...run, underline: true, text: '2', position: 'superscript' },
+		];
+		text.plainText = 'E = mc2';
+		const ui = await open(model);
+		const preview = ui.pane.querySelector('[data-master="document:2"] svg')!;
+		expect(preview.querySelector('text, .underline')).toBeNull();
+		ui.dispose();
+	});
 	it('drops shape and connector masters as instances', async () => {
 		const ui = await open(drawing());
 		ui.pane.querySelector<HTMLButtonElement>('[data-master="document:2"]')!.click();

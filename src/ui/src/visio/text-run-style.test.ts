@@ -200,6 +200,65 @@ it('keeps small capitals, letter spacing and the background of a raised run it c
 	expect(Number(box!.getAttribute('height'))).toBeCloseTo(1.2 * 0.15 * (0.88 + 1 - 0.776));
 });
 
+it('joins raised letters and the normal ones beside them, but not lowered ones', () => {
+	const u = { underline: true, positionSize: 0.65 };
+	const raised = { ...u, position: 'superscript', positionShift: 0.477 } as const;
+	const lowered = { ...u, position: 'subscript', positionShift: -0.138 } as const;
+	const lines = (runs: VisioTextRun[]) => {
+		const group = renderText(text(runs), new Set());
+		return {
+			boxes: boxes(group),
+			own: spans(group).map((span) => span.getAttribute('text-decoration')),
+			baseline: Number(group.querySelector('text > tspan')!.getAttribute('y')),
+		};
+	};
+	const letter = 0.15 * 0.55;
+	const joined = lines([run('E = mc', u), run('2', raised), run(' now', u)]);
+	expect(joined.own).toEqual([null, null, null]);
+	expect(joined.boxes).toHaveLength(1);
+	const [x, y, width, height] = joined.boxes[0]!;
+	expect(x).toBe(0);
+	expect(width).toBeCloseTo(10.65 * letter);
+	// Visio's is 3.16 pt below the baseline of the normal letters at 30 pt.
+	const middle = y! + height! / 2 - joined.baseline;
+	expect(Math.abs(middle / 0.15 - 3.16 / 30) * 30).toBeLessThan(0.3);
+	// H2O has three lines, and a raised letter before the lowered one is in the first.
+	const apart = lines([run('H', u), run('2', lowered), run('O', u)]);
+	expect(apart).toMatchObject({ boxes: [], own: Array(3).fill('underline') });
+	const both = lines([run('a', u), run('1', raised), run('2', lowered), run('b', u)]);
+	expect(both.own).toEqual([null, null, 'underline', 'underline']);
+	expect(both.boxes.map((box) => box[2])).toEqual([expect.closeTo(1.65 * letter)]);
+	// Another colour is a piece of its own at the same height; letters without a line end it.
+	const red = lines([run('a', u), run('1', { ...raised, color: '#ff0000' }), run('b')]);
+	expect(red.boxes).toHaveLength(2);
+	expect(red.boxes[1]![1]).toBe(red.boxes[0]![1]);
+	expect(red.own[2]).toBeNull();
+});
+
+it('ends that underline before the spaces at the end of a line', () => {
+	const u = { underline: true };
+	const raised = { ...u, ...RAISED };
+	const width = 2.65 * 0.15 * 0.55;
+	const runs = [run('ab', u), run('2', raised), run('  cdefg', u)];
+	const wrapped = renderText({ ...text(runs), width: 0.45 }, new Set());
+	expect(wrapped.querySelectorAll('text > tspan').length).toBeGreaterThan(1);
+	expect(boxes(wrapped).map((box) => box[2])).toEqual([expect.closeTo(width)]);
+	const last = renderText(text([run('ab', u), run('2', raised), run('  ', u)]), new Set());
+	expect(boxes(last).map((box) => box[2])).toEqual([expect.closeTo(width)]);
+});
+
+it('draws that underline with the outline and effects of the letters', () => {
+	const value = text([run('ab\u6f22', { ...RAISED, underline: true })]);
+	const group = renderText({ ...value, outline: '#00ff00', glow: true }, new Set());
+	const [lines, letters] = ['.underlines', ':scope > text'].map((selector) =>
+		group.querySelector<SVGElement>(selector)!,
+	);
+	expect(lines!.getAttribute('stroke')).toBe('#00ff00');
+	expect(lines!.style.filter).toBe(letters!.style.filter);
+	expect(lines!.style.filter).not.toBe('');
+	expect(renderText(text([run('ab')]), new Set()).querySelector('.underlines')).toBeNull();
+});
+
 it('measures that underline within the layout budget, or leaves it to the letters', () => {
 	const value = text([run('ab\u6f22 cd ef', { ...RAISED, underline: true })]);
 	const layout = createTextLayoutBudget();
