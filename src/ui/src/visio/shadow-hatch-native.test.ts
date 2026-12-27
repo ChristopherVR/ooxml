@@ -100,3 +100,21 @@ it('gives the hatch of a shadow its colour in a PDF too, and leaves a hole open'
 	// Both fills are even-odd: the second section is a hole.
 	expect(result.page!.content.match(/^f\*$/gm)).toHaveLength(2);
 });
+
+it('makes one tile for all shadows with the same hatch', async () => {
+	const fixture = resolve(process.cwd(), '../core/visio/__fixtures__/shadow-hatch-native.vsdx');
+	const model = await parseVsdx(new Uint8Array(await readFile(fixture)));
+	const page = model.pages[0]!;
+	const hatch = page.shapes.find((shape) => shape.nameU === 'hatch')!;
+	const copy = (id: string, color: string) => {
+		const shape = structuredClone(hatch);
+		// The shapes share their own tile, so the others are those of shadows.
+		shape.style.fillPattern = hatch.style.fillPattern!;
+		shape.style.shadow!.color = color;
+		return { ...shape, id };
+	};
+	page.shapes = [copy('1', '#c00000'), copy('2', '#c00000'), copy('3', '#00c000')];
+	const { svg } = exportPageSvg(model);
+	expect(svg.match(/<symbol /g)).toHaveLength(3);
+	expect(svg.match(/data-even-fill=/g)).toHaveLength(3);
+});

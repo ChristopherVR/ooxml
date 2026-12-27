@@ -1,5 +1,6 @@
 import { pictureUrl } from 'ooxml-core/opc';
-import type { VisioImage } from 'ooxml-core/visio';
+import type { VisioImage, VisioStyle } from 'ooxml-core/visio';
+import { shadowHatch } from 'ooxml-core/visio/ui';
 import { picturePainter } from './picture-filter';
 import type { FilterHold } from './picture-filter-store';
 import { svgElement, uniqueId } from './render-svg';
@@ -10,6 +11,7 @@ export class RenderResources {
 	#images = new Map<Uint8Array, Map<string, string>>();
 	#markers = new Map<string, string>();
 	#gradients = new Map<string, string>();
+	#hatches = new Map<string, ReturnType<typeof shadowHatch>>();
 	disposed = false;
 	#embeddedBytes = 0;
 	/** Pictures drawn without their blur, sharpening or noise reduction, and the nodes showing them. */
@@ -38,6 +40,14 @@ export class RenderResources {
 	}
 	rememberGradient(key: string, paintUrl: string): void {
 		this.#gradients.set(key, paintUrl);
+	}
+	/** The hatch of a shadow, made once for all shadows that have the same one. */
+	shadowHatch(style: VisioStyle, color: string): ReturnType<typeof shadowHatch> {
+		if (!style.fillPattern) return undefined;
+		const { fillPatternIndex, fillForegroundOpacity, fillBackgroundOpacity } = style;
+		const key = [fillPatternIndex, color, fillForegroundOpacity, fillBackgroundOpacity].join('|');
+		if (!this.#hatches.has(key)) this.#hatches.set(key, shadowHatch(style, color));
+		return this.#hatches.get(key);
 	}
 	imageUrl(image: VisioImage): string {
 		if (this.disposed) throw new Error('Render resources have been disposed.');
@@ -88,6 +98,7 @@ export class RenderResources {
 		this.#images.clear();
 		this.#markers.clear();
 		this.#gradients.clear();
+		this.#hatches.clear();
 	}
 }
 
