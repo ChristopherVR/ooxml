@@ -1,32 +1,32 @@
 import type { VisioImage, VisioShape } from 'ooxml-core/visio';
+import { visioPictureTone } from 'ooxml-core/visio/ui';
 import type { RenderResources } from './render-resources';
 import { clipPicture } from './render-picture-clip';
 import { svgElement } from './render-svg';
 
 let filterId = 0;
+/** The PDF export finds these filters by their id. */
+export const TONE_FILTER_PREFIX = 'visio-image-adjust-';
 
-/**
- * Picture Format > Brightness and Contrast as one colour transfer per channel: contrast scales
- * around mid grey, brightness shifts. Both are 0 to 1 with 0.5 neutral, as Visio stores them.
- */
-function adjustmentFilter(image: VisioImage): SVGFilterElement | undefined {
-	const brightness = image.brightness ?? 0.5,
-		contrast = image.contrast ?? 0.5;
-	if (brightness === 0.5 && contrast === 0.5) return undefined;
-	const slope = 1 + (contrast - 0.5) * 2;
-	const intercept = 0.5 * (1 - slope) + (brightness - 0.5);
+/** Brightness, contrast and gamma of a picture as colour transfers per channel. */
+function toneFilter(image: VisioImage): SVGFilterElement | undefined {
+	const tone = visioPictureTone(image);
+	if (!tone) return undefined;
+	const { slope, intercept, exponent } = tone;
 	const filter = svgElement('filter') as SVGFilterElement;
-	filter.id = `visio-image-adjust-${++filterId}`;
+	filter.id = `${TONE_FILTER_PREFIX}${++filterId}`;
 	filter.setAttribute('color-interpolation-filters', 'sRGB');
-	const transfer = svgElement('feComponentTransfer');
-	for (const channel of ['feFuncR', 'feFuncG', 'feFuncB'] as const) {
-		const func = svgElement(channel);
-		func.setAttribute('type', 'linear');
-		func.setAttribute('slope', String(slope));
-		func.setAttribute('intercept', String(intercept));
-		transfer.append(func);
-	}
-	filter.append(transfer);
+	const transfer = (attributes: Record<string, string | number>) => {
+		const step = svgElement('feComponentTransfer');
+		for (const channel of ['feFuncR', 'feFuncG', 'feFuncB'] as const) {
+			const func = svgElement(channel);
+			for (const [name, value] of Object.entries(attributes)) func.setAttribute(name, `${value}`);
+			step.append(func);
+		}
+		filter.append(step);
+	};
+	if (slope !== 1 || intercept !== 0) transfer({ type: 'linear', slope, intercept });
+	if (exponent !== 1) transfer({ type: 'gamma', amplitude: 1, exponent, offset: 0 });
 	return filter;
 }
 
@@ -81,7 +81,7 @@ export function renderImage(
 	node.setAttribute('transform', `translate(${x} ${y + height}) scale(1 -1)`);
 	node.setAttribute('preserveAspectRatio', 'none');
 	node.setAttribute('opacity', String(image.opacity ?? 1));
-	const filter = adjustmentFilter(image);
+	const filter = toneFilter(image);
 	if (filter) node.setAttribute('filter', `url(#${filter.id})`);
 	return clipPicture(shape, node, 'visio-image-clip', ...(filter ? [filter] : []));
 }

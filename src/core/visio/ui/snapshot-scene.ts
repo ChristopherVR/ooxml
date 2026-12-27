@@ -87,6 +87,7 @@ export function copySnapshotScene(model: VisioDocument): VisioDocument {
 				'sourceMimeType',
 				'brightness',
 				'contrast',
+				'gamma',
 				'pixelWidth',
 				'pixelHeight',
 				'opacity',

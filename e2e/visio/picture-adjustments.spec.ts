@@ -58,10 +58,10 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 		await menu.getByRole('button', { name: 'Compression', exact: true }).click();
 		await menu.getByText('Email (96 ppi)', { exact: true }).click();
 		await expect(status).toHaveText('Compressed the picture.');
-		const compressed = { width: 192, height: 96, contrast: 1 };
+		const compressed = { width: 192, height: 96, contrast: 0.75 };
 		expect(await pictureState(viewer)).toEqual(compressed);
 		await viewer.evaluate((node) => (node as VisioViewerElement).controller.undo());
-		expect(await pictureState(viewer)).toEqual({ width: 384, height: 192, contrast: 1 });
+		expect(await pictureState(viewer)).toEqual({ width: 384, height: 192, contrast: 0.75 });
 		await viewer.evaluate((node) => (node as VisioViewerElement).controller.undo());
 		expect(await pictureState(viewer)).toEqual({ width: 384, height: 192, contrast: 0.5 });
 		await viewer.evaluate(async (node) => {

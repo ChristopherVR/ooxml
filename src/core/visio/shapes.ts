@@ -15,6 +15,7 @@ import { shapeTransformDetails, geometryPaths } from './geometry';
 import { composeAffine, IDENTITY_AFFINE, type AffineMatrix } from '../geometry/affine';
 import { shapeConnections } from './shape-connections';
 import { shapeSections } from './shape-sections';
+import { adjustedPicture } from './picture-cells';
 import { visioPictureClip } from './picture-clip';
 import { readConnectorJumps } from './connector-jumps';
 import { VisioPackageError } from './package';
@@ -447,34 +448,21 @@ export function normalizeShapes(
 				...(pictureClip === undefined ? {} : { pictureClip }),
 				...(shape.image
 					? {
-							image: {
-								...shape.image,
-								opacity: Math.max(
-									0,
-									Math.min(1, 1 - number(sheet.cells, 'Transparency', 0, report)),
-								),
-								...pictureAdjustment(sheet, report),
-								x: number(sheet.cells, 'ImgOffsetX', 0, report),
-								y: number(sheet.cells, 'ImgOffsetY', 0, report),
-								width: Math.max(0, number(sheet.cells, 'ImgWidth', width, report)),
-								height: Math.max(0, number(sheet.cells, 'ImgHeight', height, report)),
-							},
+							image: adjustedPicture(
+								{
+									...shape.image,
+									x: number(sheet.cells, 'ImgOffsetX', 0, report),
+									y: number(sheet.cells, 'ImgOffsetY', 0, report),
+									width: Math.max(0, number(sheet.cells, 'ImgWidth', width, report)),
+									height: Math.max(0, number(sheet.cells, 'ImgHeight', height, report)),
+								},
+								sheet,
+								report,
+							),
 						}
 					: {}),
 			};
 		});
-}
-
-/** Picture Format > Adjust: Brightness and Contrast, reported only when they are not neutral. */
-function pictureAdjustment(sheet: Parameters<typeof visioShapeStructure>[0], report: Report) {
-	const fraction = (name: string) =>
-		Math.max(0, Math.min(1, number(sheet.cells, name, 0.5, report)));
-	const brightness = fraction('Brightness');
-	const contrast = fraction('Contrast');
-	return {
-		...(brightness === 0.5 ? {} : { brightness }),
-		...(contrast === 0.5 ? {} : { contrast }),
-	};
 }
 
 function structureOf(sheet: Parameters<typeof visioShapeStructure>[0]) {

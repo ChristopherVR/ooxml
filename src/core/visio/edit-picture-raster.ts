@@ -176,7 +176,7 @@ function imageFrame(shape: Element) {
 	};
 }
 
-/** Fit the visible luminance range to the linear transfer used by Visio's two adjustment cells.
+/** Fit the visible luminance range to the linear transfer of Visio's Brightness and Contrast.
  * The outer 1% at each end is ignored so a few outliers don't dominate the result.
  */
 function balance(raster: DecodedRaster, frame: ReturnType<typeof imageFrame>, check: () => void) {
@@ -212,10 +212,11 @@ function balance(raster: DecodedRaster, frame: ReturnType<typeof imageFrame>, ch
 		high = percentile(0.99);
 	if (low === high || (low === 0 && high === 255))
 		fail('PICTURE_BALANCED', 'No automatic adjustment is needed for this picture.');
-	// Output = 2 * contrast * (input - 0.5) + brightness. Keep both cells in [0, 1].
+	// The inverse of `visioPictureTone`: the slope is 0.5 / (1 - contrast), and the brightness b
+	// moves the middle of the range by (b - 0.5) * (slope + 1). Keep both cells in [0, 1].
 	const slope = Math.min(2, 255 / (high - low));
-	const brightness = Math.max(0, Math.min(1, 0.5 + slope * (0.5 - (low + high) / 510)));
-	return { brightness, contrast: slope / 2 };
+	const shift = (slope * (0.5 - (low + high) / 510)) / (slope + 1);
+	return { brightness: Math.max(0, Math.min(1, 0.5 + shift)), contrast: 1 - 0.5 / slope };
 }
 
 /** Compression returns the changed media part. Auto Balance leaves the image intact and returns

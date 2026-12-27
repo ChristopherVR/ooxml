@@ -79,6 +79,7 @@ export * from './format-painter';
 export * from './svg-stroke';
 export * from './page-size';
 export * from './page-setup';
+export { visioPictureTone, type VisioPictureTone } from './picture-tone';
 export * from './ruler-grid';
 export * from './insert';
 export * from './icon-insert';

@@ -6211,6 +6211,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
 - [x] **P1** Visio 16 follows our six built-in themes in a drawing made here (fill and line colors
       read back through COM). Evidence: `src/core/visio/edit-page-theme.test.ts`.
 
+- [x] **P1** The Brightness, Contrast, Gamma and Transparency cells of a Visio picture, its own or
+      from its master, give a PNG or JPEG the colours of Visio 16's PNG export, on the page, in SVG
+      and in PDF. Evidence: `src/core/visio/picture-cells.test.ts` and
+      `e2e/visio/picture-adjust-native.spec.ts` (page, SVG and the pixels in the PDF), recorded from
+      Visio 16 (`picture-adjust-native.md`).
+
 ## Review history
 
 - 2026-10-30: first edition, from a fan-out code review of all four products and the shared

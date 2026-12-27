@@ -55,7 +55,8 @@ export async function rgbaToPdfImage(
 
 /**
  * Draw `source` (an image, canvas or video frame) onto a canvas of at most `maxSide` pixels a
- * side and read it back. `undefined` when the pixels cannot be read (a tainted canvas).
+ * side and read it back. `undefined` when the pixels cannot be read (a tainted canvas). `adjust`
+ * may change the pixels first.
  */
 export async function drawableToPdfImage(
 	doc: Document,
@@ -63,6 +64,7 @@ export async function drawableToPdfImage(
 	naturalWidth: number,
 	naturalHeight: number,
 	maxSide = PDF_MAX_IMAGE_SIDE,
+	adjust?: (rgba: Uint8ClampedArray) => void,
 ): Promise<PdfImageResource | undefined> {
 	const view = doc.defaultView;
 	if (!view || !(naturalWidth > 0 && naturalHeight > 0)) return undefined;
@@ -77,6 +79,7 @@ export async function drawableToPdfImage(
 		if (!context) return undefined;
 		context.drawImage(source, 0, 0, width, height);
 		const rgba = context.getImageData(0, 0, width, height).data;
+		adjust?.(rgba);
 		return await rgbaToPdfImage(rgba, width, height, view);
 	} catch {
 		return undefined;
@@ -88,6 +91,7 @@ export async function decodePdfImage(
 	doc: Document,
 	href: string,
 	maxSide = PDF_MAX_IMAGE_SIDE,
+	adjust?: (rgba: Uint8ClampedArray) => void,
 ): Promise<PdfImageResource | undefined> {
 	const view = doc.defaultView;
 	if (!view || !(href.startsWith('data:image/') || href.startsWith('blob:'))) return undefined;
@@ -98,7 +102,14 @@ export async function decodePdfImage(
 			image.onerror = () => reject(new Error('picture'));
 			image.src = href;
 		});
-		return await drawableToPdfImage(doc, image, image.naturalWidth, image.naturalHeight, maxSide);
+		return await drawableToPdfImage(
+			doc,
+			image,
+			image.naturalWidth,
+			image.naturalHeight,
+			maxSide,
+			adjust,
+		);
 	} catch {
 		return undefined;
 	}

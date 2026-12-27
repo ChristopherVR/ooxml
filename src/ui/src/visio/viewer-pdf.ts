@@ -17,6 +17,7 @@ import {
 	type SvgPageConversion,
 } from 'ooxml-core/pdf/write';
 import { rasterizePage } from './viewer-export';
+import { bakePictureTones } from './pdf-picture-tone';
 import { drawingFontFamily, primaryFontFamily } from './font-stack';
 import { decodePdfImage } from '../export/pdf-image';
 
@@ -133,9 +134,11 @@ export async function exportDocumentPdfDetailed(
 		const source = model.pages[index]!;
 		const exported = exportPageSvg(model, index, { output: 'print' });
 		const parsed = new DOMParser().parseFromString(exported.svg, 'image/svg+xml').documentElement;
-		const hrefs = collectSvgImages(parsed).slice(0, MAX_IMAGES_PER_PAGE);
 		const images = new Map<string, PdfImageResource>();
+		await bakePictureTones(doc, parsed, images);
+		const hrefs = collectSvgImages(parsed).slice(0, MAX_IMAGES_PER_PAGE);
 		for (const href of hrefs) {
+			if (images.has(href)) continue;
 			const decoded = await decodePdfImage(doc, href);
 			if (decoded) images.set(href, decoded);
 		}

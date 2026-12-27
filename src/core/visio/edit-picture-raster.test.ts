@@ -7,6 +7,7 @@ import { createVsdx } from './create-document';
 import { editVsdx } from './edit';
 import { parseVsdx } from './parser';
 import { tiffPicture } from './picture-test-fixtures';
+import { visioPictureTone } from './ui/picture-tone';
 import { copySnapshotScene } from './ui/snapshot-scene';
 
 const target = { pageId: '0', shapeId: '1' };
@@ -76,7 +77,7 @@ it('uses physical inches on a scaled page and can balance the compressed JPEG in
 	expect((await shape(result.bytes)).image).toMatchObject({
 		pixelWidth: 96,
 		pixelHeight: 48,
-		contrast: 1,
+		contrast: 0.75,
 	});
 	expect([...result.changedParts].sort()).toEqual([
 		'visio/media/image1.jpeg',
@@ -95,8 +96,11 @@ it('balances only the visible opaque pixels and saves editable adjustments witho
 	]);
 	expect(result.changedParts).toEqual(['visio/pages/page1.xml']);
 	const saved = (await shape(result.bytes)).image!;
-	expect(saved.contrast).toBe(1);
-	expect(saved.brightness).toBeCloseTo(0.5 + (255 - 192) / 255);
+	expect(saved.contrast).toBe(0.75);
+	// The middle of 64 to 128 is painted mid grey, and the range twice as wide.
+	const { slope, intercept } = visioPictureTone(saved)!;
+	expect(slope * 64 + intercept * 255).toBeCloseTo(63.5, 0);
+	expect(slope * 128 + intercept * 255).toBeCloseTo(191.5, 0);
 	expect(saved.bytes).toEqual(image);
 	expect(copySnapshotScene(await parseVsdx(result.bytes)).pages[0]!.shapes[0]!.image).toEqual(
 		saved,
@@ -145,7 +149,7 @@ it.each([false, true])(
 			'visio/pages/page1.xml',
 		]);
 		const [first, second] = (await parseVsdx(result.bytes)).pages[0]!.shapes;
-		expect(first?.image).toMatchObject({ contrast: 1, pixelWidth: 192, pixelHeight: 96 });
+		expect(first?.image).toMatchObject({ contrast: 0.75, pixelWidth: 192, pixelHeight: 96 });
 		expect(second?.image).toMatchObject({ pixelWidth: 384, pixelHeight: 192 });
 		expect(second?.image?.bytes).toEqual(image);
 		expect(second?.image?.contrast).toBeUndefined();
@@ -267,7 +271,7 @@ it.each([
 	expect(saved.sourceMimeType).toBeUndefined();
 	expect(!!decodePng(saved.bytes)!.alpha).toBe(format === 'gif');
 	const both = await editVsdx(bytes, [compress, balance]);
-	expect((await shape(both.bytes)).image).toMatchObject({ mimeType: 'image/png', contrast: 1 });
+	expect((await shape(both.bytes)).image).toMatchObject({ mimeType: 'image/png', contrast: 0.75 });
 	// Auto Balance reads the picture and leaves it as it is.
 	const balanced = await editVsdx(bytes, [balance]);
 	expect(balanced.changedParts).toEqual(['visio/pages/page1.xml']);

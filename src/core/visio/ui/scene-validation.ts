@@ -432,6 +432,9 @@ export function assertViewableDocument(model: VisioDocument): void {
 			if (uniquePixels > 64_000_000 || drawnPixels > 256_000_000)
 				throw new Error('The scene exceeds aggregate decoded image limits.');
 			if (image.opacity !== undefined) finite(image.opacity, 'image opacity', 0, 1);
+			finite(image.brightness ?? 0, 'image brightness', 0, 1);
+			finite(image.contrast ?? 0, 'image contrast', 0, 1);
+			finite(image.gamma ?? 1, 'image gamma', 1 / 32, 1000);
 			if (image.pixelWidth * image.pixelHeight > VISIO_RASTER_IMAGE_LIMITS.maxPixels)
 				throw new Error('The scene exceeds safe image pixel limits.');
 			if (image.x !== undefined) finite(image.x, 'image position');

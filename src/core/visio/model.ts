@@ -302,9 +302,13 @@ export interface VisioImage {
 	pixelWidth: number;
 	pixelHeight: number;
 	opacity?: number;
-	/** Picture Format > Brightness and Contrast, 0 to 1 (0.5 neutral); absent means neutral. */
+	/**
+	 * Picture Format > Brightness and Contrast, 0 to 1 (0.5 neutral), and Gamma, 1/32 to 1000
+	 * (1 neutral); absent means neutral. `visioPictureTone` says what they do to a colour.
+	 */
 	brightness?: number;
 	contrast?: number;
+	gamma?: number;
 	/** Optional placement in local y-up inches, defaulting to the shape bounds. */
 	x?: number;
 	y?: number;

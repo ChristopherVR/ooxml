@@ -2390,6 +2390,19 @@ installed Visio 16 build is used to check that saved files open without repair.
       and Import Rules From copies the rule sets of another drawing. Visio's built-in Flowchart rule
       set is not offered.
 
+- [ ] **P2** The Blur, Sharpen and Denoise cells of a Visio picture are not drawn; a notice says so.
+      What Visio does is measured (`picture-adjust-native.md`), and a first version that changed the
+      pixels while the drawing was read was taken out again: ten photos of 2 megapixels took 4 s to
+      open instead of 0.04 s, a progressive JPEG of 286 KB took 19 s, a read of one page gave another
+      result than a read of the whole drawing, and larger pictures could push an SVG or PDF export
+      past 16 MiB. It has to happen when a picture is painted, off the main thread, for the page that
+      is shown, limited by pixels and JPEG scans known before decoding and not by time. SVG export is
+      synchronous today (`exportPageSvg`, `exportSvg` in every binding) and could not wait for it, and
+      the suite has about 2 KB of its JavaScript budget left.
+
+- [ ] **P3** Gamma and Transparency of a Visio picture have no control in Picture Format, only their
+      ShapeSheet cells.
+
 - [ ] **P3** A picture whose clip outline has geometry rows the viewer cannot draw, or passes the
       limits in `picture-clip.ts`, keeps its rectangular frame, with a notice. Corners that cannot be
       rounded are clipped sharp, also with a notice.
