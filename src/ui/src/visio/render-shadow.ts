@@ -15,9 +15,16 @@ import {
 import { drawnBoxes, shapeBox, type Drawn, type DrawnShapes } from './render-boxes';
 import { fillPaint, linePaint } from './render-fill';
 import { append, bounds, effectGroup, glowsWhole, scale, setAttributes } from './render-effects';
-import { admitEffect, effectArea, type EffectBudget } from './render-budget';
+import {
+	admitEffect,
+	effectArea,
+	SOFT_EDGES,
+	spentAgain,
+	spentSoFar,
+	type EffectBudget,
+} from './render-budget';
 import type { RenderResources } from './render-resources';
-import { note } from './render-silhouette';
+import { note, repeat } from './render-silhouette';
 import { matrix, safeColor, svgElement, uniqueId } from './render-svg';
 
 /** Bounds what nested groups that each cast the shadow of all their members can add to a page. */
@@ -28,6 +35,7 @@ const OMITTED = 'Some shadows were omitted because they exceed the safe drawing 
 /** What casting shadows needs from the page being drawn. */
 export interface ShadowContext extends EffectBudget {
 	defs: SVGDefsElement;
+	static: boolean;
 	resources: RenderResources;
 	pageHeight: number;
 	drawn: DrawnShapes;
@@ -133,10 +141,9 @@ function silhouettes(
 	}
 	if (drawn.soft && result.length) {
 		const box = moveVisioBox(ownBox(shape, context, true), world);
-		const area = effectArea(context, box, style.softEdges ?? 0);
-		if (!inGroup) context.shade += area;
-		// A copy in the shadow of a group keeps its edges sharp once the page has no room for more.
-		if (!inGroup || admitEffect(context, { area }, OMITTED)) {
+		const area = effectArea(context, box, style.softEdges ?? 0, SOFT_EDGES);
+		// It stays sharp once the page has no room for more.
+		if (admitEffect(context, { area }, OMITTED)) {
 			const soft = svgElement('g');
 			soft.setAttribute('filter', drawn.soft);
 			soft.append(...result);
@@ -154,7 +161,10 @@ function silhouettes(
 	return [wrapper];
 }
 
-/** All a group draws, in one colour: its own paths, its members' and the shadows of those. */
+/**
+ * All a group draws, in one colour: its own paths, its members' and the shadows and reflections of
+ * those.
+ */
 function groupSilhouettes(
 	shape: VisioShape,
 	world: VisioMatrix,
@@ -170,6 +180,7 @@ function groupSilhouettes(
 		// Only what was drawn: hidden members have no entry.
 		const drawn = context.drawn.get(child);
 		if (!drawn) continue;
+		const before = spentSoFar(context);
 		const childWorld = composeVisioTransform(world, child.transform);
 		const group = svgElement('g');
 		group.setAttribute('transform', matrix(child.transform));
@@ -179,7 +190,16 @@ function groupSilhouettes(
 			if (cast) group.append(cast);
 		}
 		group.append(...groupSilhouettes(child, childWorld, color, context, true));
-		if (group.childNodes.length) members.push(group);
+		if (!group.childNodes.length) continue;
+		members.push(group);
+		const { mirror } = drawn;
+		// Its reflection casts a shadow as well, which mirrors all of the above.
+		if (mirror && admitEffect(context, spentAgain(context, before, mirror.area), OMITTED)) {
+			const cast = svgElement('g');
+			cast.id = uniqueId('visio-drawn');
+			cast.append(...group.childNodes);
+			group.append(mirror.draw(cast), cast);
+		}
 	}
 	const drawn = context.drawn.get(shape);
 	if (!drawn?.glow || !glowsWhole(shape)) return [...own, ...members];

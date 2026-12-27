@@ -49,7 +49,7 @@ describe('the shadow of a shape with soft edges', () => {
 		expect(all('[data-shadow] [data-glow]')).toHaveLength(1);
 		expect(all(`${softened} [data-glow]`)).toEqual([]);
 	});
-	it('turns sharp in the shadow of a group once a page has too many of them', () => {
+	it('turns sharp once a page has too many of them', () => {
 		const { model, shape } = only('group shadow, soft member');
 		const page = model.pages[0]!;
 		const [soft] = shape.children;
@@ -63,8 +63,9 @@ describe('the shadow of a shape with soft edges', () => {
 		shape.children = Array.from({ length: 400 }, (_, index) => ({ ...wide, id: `s${index}` }));
 		page.shapes = [shape];
 		const { all, warnings } = draw({ model });
-		expect(all(softened).length).toBeGreaterThan(20);
-		expect(all(softened).length).toBeLessThan(200);
+		expect(all(softened).length).toBeGreaterThan(2);
+		// Each takes some 150 ms.
+		expect(all(softened).length).toBeLessThan(20);
 		expect(all('[data-shadow] path')).toHaveLength(400);
 		expect(warnings.join()).toMatch(/shadows were omitted/);
 	});
@@ -82,5 +83,51 @@ describe('the paint budget of a page', () => {
 		expect(all('[data-shadow]')).toHaveLength(6000);
 		expect(all('[data-glow]')).toHaveLength(2);
 		expect(warnings.join()).not.toMatch(/omitted/);
+	});
+});
+
+describe('the shadow of a group with a reflected member', () => {
+	const mirrored = '[data-shadow] [data-reflection]';
+	it.each([
+		'group shadow, blurred reflection',
+		'soft group shadow, reflected member',
+		'group shadow, reflected group',
+		'group shadow, reflected member with a shadow',
+		'group shadow and reflection, reflected member',
+	])('has the shadow of the reflection: %s', (name) => {
+		const { all, target } = draw(only(name));
+		const [cast, extra] = all(mirrored);
+		expect(extra).toBeUndefined();
+		const shown = target(cast!.querySelector('use')!);
+		// All the member casts, in the colour of the shadow, faded as the reflection itself.
+		expect(shown.closest('[data-shadow]')).toBe(cast!.closest('[data-shadow]'));
+		expect([...shown.querySelectorAll('path')].map((path) => path.getAttribute('fill'))).toEqual(
+			name.includes('group,') || name.endsWith('group')
+				? ['#000000', '#000000']
+				: name.endsWith('with a shadow')
+					? ['#000000', '#000000']
+					: ['#000000'],
+		);
+		const masks = all('[data-reflection]').map((node) => node.getAttribute('mask'));
+		expect(masks.filter((mask) => mask === cast!.getAttribute('mask'))).toHaveLength(2);
+		expect(cast!.getAttribute('style')).toMatch(/--visio-hit:\s*none/);
+	});
+	it('mirrors its own shadow and no reflection of that', () => {
+		expect(draw(only('one shape, reflection and shadow')).all(mirrored)).toEqual([]);
+	});
+	it('stays within what a page may repeat', () => {
+		const { model, shape } = only('group shadow and reflection, reflected member');
+		let outer = shape;
+		for (let level = 0; level < 40; level++)
+			outer = {
+				...structuredClone({ ...shape, children: [] }),
+				id: `n${level}`,
+				transform: [1, 0, 0, 1, 0, 0],
+				children: [outer],
+			};
+		model.pages[0]!.shapes = [outer];
+		const { all, warnings } = draw({ model });
+		expect(all('*').length).toBeLessThan(60_000);
+		expect(warnings.join()).toMatch(/omitted/);
 	});
 });

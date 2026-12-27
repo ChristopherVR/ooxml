@@ -10,6 +10,8 @@ import { padVisioBox, type VisioBox } from 'ooxml-core/visio/ui';
 const MAX_AREA = 20_000;
 /** What an inch of blur adds, as a share of the area. */
 const BLUR = 2.5;
+/** What soft edges cost beside a blur: a filter that shrinks a picture is that much slower. */
+export const SOFT_EDGES = 20;
 /** What any filter costs, however small, in square inches. */
 const SMALLEST = 5;
 const MAX_COPIED = 20_000;
@@ -36,17 +38,23 @@ export const spentSoFar = ({ nodes, copied, castCost, area, shade }: EffectBudge
 	area: area + shade,
 });
 export type Spent = ReturnType<typeof spentSoFar>;
+/** What it costs to show all painted since `before` once more, filters included, under one of `area`. */
+export function spentAgain(budget: EffectBudget, before: Spent, area: number): Spent {
+	const now = spentSoFar(budget);
+	return { nodes: now.nodes - before.nodes, area: now.area - before.area + area };
+}
 
 /** What a filter over a box of the page costs; what lies beside the page is not painted. */
 export function effectArea(
 	{ page: [width, height] }: EffectBudget,
 	box: VisioBox,
 	blur: number,
+	weight = 1,
 ): number {
 	const [left, bottom, right, top] = padVisioBox(box, blur);
 	const across = Math.min(right, width) - Math.max(left, 0),
 		up = Math.min(top, height) - Math.max(bottom, 0);
-	return SMALLEST + Math.max(0, across) * Math.max(0, up) * (1 + BLUR * blur);
+	return SMALLEST + Math.max(0, across) * Math.max(0, up) * (1 + BLUR * blur) * weight;
 }
 
 /** How many more nodes a page has room to draw again. */

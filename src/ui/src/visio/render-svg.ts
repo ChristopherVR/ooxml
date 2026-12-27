@@ -41,10 +41,10 @@ import { createTextLayoutBudget, type TextLayoutBudget } from './text-layout';
 import { renderText } from './render-text';
 import { outlinePath } from './render-outline';
 import { drawPattern, takePointer } from './render-pattern';
-import { castsWhole, renderShadow } from './render-shadow';
+import { castsWhole, renderShadow, type ShadowContext } from './render-shadow';
 import { renderShapeEffects } from './render-effects';
 import { spentSoFar } from './render-budget';
-import { renderGroupGlow, renderReflection, type CopyContext } from './render-copies';
+import { renderGroupGlow, renderReflection } from './render-copies';
 import { note } from './render-silhouette';
 import { flatContent, renderBevel, rotation3dWrapper } from './render-bevel';
 import { renderSolid } from './render-solid';
@@ -92,7 +92,7 @@ export interface RenderOptions {
 	/** Hears a warning that comes after the page is drawn. */
 	onWarning?: (message: string) => void;
 }
-interface RenderContext extends CopyContext {
+interface RenderContext extends ShadowContext {
 	textBudget: TextLayoutBudget;
 	vectorBudget: ForeignVectorBudget;
 	renderable: WeakMap<VisioShape, boolean>;
