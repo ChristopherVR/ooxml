@@ -66,15 +66,16 @@ function placed(element: Element): Matrix {
 	return result;
 }
 
-it('lights a bevel in unmirrored page pixels, so its face keeps the fill', async () => {
+it('lights a bevel in turned page pixels, so its face keeps the fill', async () => {
 	const { shape, svg, dispose } = await render();
 	for (const [name, colours] of Object.entries(measured.colours)) {
 		const bevel = shape(name).querySelector('[data-bevel]')!;
 		const [a, b, c, d] = placed(bevel);
-		// Chromium scales the light's height by the mean of the two scales: 0 under a mirrored axis.
-		expect(a, name).toBeCloseTo(1 / 96, 6);
-		expect(d, name).toBeCloseTo(1 / 96, 6);
-		expect(Math.abs(b) + Math.abs(c), name).toBeLessThan(1e-9);
+		// Chromium scales the light's height by the mean of the two scales: 0 under a mirrored axis,
+		// which the copy in a reflection has. Turned by 90 degrees it paints both upright first.
+		expect(b, name).toBeCloseTo(-1 / 96, 6);
+		expect(c, name).toBeCloseTo(1 / 96, 6);
+		expect(Math.abs(a) + Math.abs(d), name).toBeLessThan(1e-9);
 
 		// Work the filter out for the face and for the facets of a 45 degree chamfer.
 		const filter = svg.querySelector(/url\((#[^)]+)\)/.exec(bevel.getAttribute('filter')!)![1]!)!;
@@ -112,7 +113,7 @@ it('lights a bevel in unmirrored page pixels, so its face keeps the fill', async
 			left: [-s, 0],
 		};
 		for (const [side, [x, y]] of Object.entries(facets))
-			near(paint(x, y, s), colours[side as Side], 18, side);
+			near(paint(-y, x, s), colours[side as Side], 18, side);
 	}
 	dispose();
 });
