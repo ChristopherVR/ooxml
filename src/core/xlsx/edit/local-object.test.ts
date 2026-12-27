@@ -123,4 +123,52 @@ describe('local worksheet objects', () => {
 		expect(await removed.file(relPart)?.async('string')).toContain(legacyRel);
 		expect(await removed.file(legacyPart)?.async('string')).toBe('Legacy file payload');
 	});
+
+	it('stores an edited document and its new picture as one undo step', async () => {
+		const workbook = createWorkbook();
+		const session = createEditSession(workbook);
+		const format = embeddableOfficePackageFormat('xlsx');
+		if (!format) throw new Error('Missing XLSX embedding format');
+		const [before, after] = [Uint8Array.of(1), Uint8Array.of(2)];
+		const anchor = pictureAnchorAt({ row: 0, col: 0 }, 448, 200);
+		const bytes = await saveXlsx(createWorkbook());
+		session.insertLocalObject(0, {
+			kind: 'object',
+			name: 'Excel Worksheet',
+			bytes,
+			format,
+			preview: before,
+			showContent: true,
+			anchor,
+		});
+		const edited = await saveXlsx(createWorkbook({ sheets: ['Edited'] }));
+		const wider = pictureAnchorAt({ row: 0, col: 0 }, 512, 200);
+		session.replaceEmbeddedObject(0, 0, { bytes: edited, preview: after, anchor: wider });
+
+		const stored = async () => {
+			const saved = await loadXlsx(await saveXlsx(workbook));
+			const [object] = saved.sheets[0]?.drawings ?? [];
+			if (object?.kind !== 'embeddedObject') throw new Error('Missing embedded object');
+			const embeddings = [...(saved.source?.parts.keys() ?? [])].filter((part) =>
+				part.startsWith('xl/embeddings/'),
+			);
+			return {
+				embeddings: embeddings.length,
+				file: saved.source?.parts.get(object.partName),
+				picture: saved.source?.parts.get(object.previewPartName),
+				anchor: object.anchor,
+				showContent: object.showContent,
+			};
+		};
+		const old = { embeddings: 1, file: bytes, picture: before, anchor, showContent: true };
+		const next = { ...old, file: edited, picture: after, anchor: wider };
+		await expect(stored()).resolves.toEqual(next);
+		session.undo();
+		await expect(stored()).resolves.toEqual(old);
+		session.redo();
+		await expect(stored()).resolves.toEqual(next);
+		expect(() => session.replaceEmbeddedObject(0, 1, { bytes: edited, preview: after })).toThrow(
+			'not an object',
+		);
+	});
 });

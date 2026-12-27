@@ -89,3 +89,70 @@ it('saves native GLB and Office payloads with preview images, then keeps both af
 	expect(finalRuns[1]?.image?.widthPx).toBe(120);
 	expect(finalRuns[2]?.image?.widthPx).toBe(80);
 });
+
+it('gives an edited object its new file and picture, and keeps the rest of its markup', async () => {
+	const document = createDocument();
+	const png = Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10);
+	const format = must(embeddableOfficePackageFormat('docx'));
+	const first = await saveDocx(createDocument());
+	expectParagraph(document.blocks[0]).runs = [
+		{
+			text: '',
+			image: {
+				relId: '',
+				contentType: 'image/png',
+				widthPx: 96,
+				heightPx: 96,
+				partName: 'word/media/old.png',
+				title: 'Word Document',
+				payload: {
+					kind: 'officePackage',
+					partName: 'word/embeddings/old.docx',
+					progId: format.progId,
+					showContent: true,
+				},
+			},
+		},
+	];
+	const inserted = await saveDocx(
+		document,
+		new Map([
+			['word/media/old.png', { bytes: png, contentType: 'image/png' }],
+			['word/embeddings/old.docx', { bytes: first, contentType: format.mime }],
+		]),
+	);
+	const opened = await loadDocx(inserted);
+	const before = await (await JSZip.loadAsync(inserted)).file('word/document.xml')?.async('string');
+	const shape = must(before?.match(/ShapeID="[^"]+"/))[0];
+	const object = must(expectParagraph(opened.model.blocks[0]).runs[0]?.image);
+	expect(object.payload).toMatchObject({ kind: 'officePackage', showContent: true });
+
+	const edited = createDocument();
+	expectParagraph(edited.blocks[0]).runs = [{ text: 'Edited' }];
+	const second = await saveDocx(edited);
+	object.sourcePartName = object.partName;
+	object.partName = 'word/media/new.png';
+	object.payload = {
+		kind: 'officePackage',
+		partName: 'word/embeddings/new.docx',
+		progId: format.progId,
+		showContent: true,
+	};
+	const saved = await opened.save(
+		undefined,
+		new Map([
+			['word/media/new.png', { bytes: Uint8Array.of(...png, 1), contentType: 'image/png' }],
+			['word/embeddings/new.docx', { bytes: second, contentType: format.mime }],
+		]),
+	);
+	const zip = await JSZip.loadAsync(saved);
+	const xml = await zip.file('word/document.xml')?.async('string');
+	expect(xml?.match(/<o:OLEObject\b/g)).toHaveLength(1);
+	expect(xml).toContain(shape);
+	expect(xml).toContain('DrawAspect="Content"');
+	expect(await listEmbeddedPackages(saved)).toEqual([
+		{ path: 'word/embeddings/new.docx', name: 'new.docx', kind: 'docx', bytes: second },
+	]);
+	expect(zip.file('word/media/old.png')).toBeNull();
+	expect(zip.file('word/media/new.png')).not.toBeNull();
+});

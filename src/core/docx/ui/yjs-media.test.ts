@@ -62,6 +62,7 @@ it('shares the original bytes of local models and embedded Office packages with 
 	for (const [partName, contentType] of [
 		['word/media/local-model.glb', GLB_PART_CONTENT_TYPE],
 		['word/embeddings/object.docx', must(embeddableOfficePackageFormat('docx')).mime],
+		['word/embeddings/object.vsdx', must(embeddableOfficePackageFormat('vsdx')).mime],
 	] as const) {
 		source.publish(partName, { bytes, contentType });
 		expect(reader.get(partName)).toEqual({ bytes, contentType });

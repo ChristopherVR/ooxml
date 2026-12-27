@@ -5,6 +5,7 @@ import { PresentationBuilder } from '../../core/builders/sdk/PresentationBuilder
 import type { OlePptxElement, PptxElement } from '../../core/types/elements';
 import { applyOleSheetCellEdit } from '../../core/utils/ole-edit-api';
 import { readOleSheetGrid } from '../../core/utils/ole-sheet-xlsx-editor';
+import { shareModel } from '../../core/utils/shared-model';
 
 const MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -46,11 +47,8 @@ async function deck() {
 		oleEmbeddedMimeType: MIME,
 		oleEmbeddedData: await workbook(),
 	};
-	/** Saves the slide with these elements, as an editor's undo history hands them over. */
-	const save = async (...elements: PptxElement[]) => {
-		slide.elements = elements;
-		slide.isDirty = true;
-		const zip = await JSZip.loadAsync(await handler.save(data.slides));
+	const stored = async (bytes: Uint8Array) => {
+		const zip = await JSZip.loadAsync(bytes);
 		const parts = zip.file(/^ppt\/embeddings\//u);
 		const values = await Promise.all(
 			parts.map(async (part) => {
@@ -60,7 +58,18 @@ async function deck() {
 		);
 		return values.toSorted();
 	};
-	return { object, save };
+	/** Saves the slide with these elements, as an editor's undo history hands them over. */
+	const save = async (...elements: PptxElement[]) => {
+		slide.elements = elements;
+		slide.isDirty = true;
+		return stored(await handler.save(data.slides));
+	};
+	/** Saves it as a shared session does: every save gets the slides anew, without their parts. */
+	const saveShared = async (...elements: PptxElement[]) => {
+		const room = shareModel({ ...structuredClone(slide), elements, isDirty: true });
+		return stored(await handler.save([room], { sharedSession: true }));
+	};
+	return { object, save, saveShared };
 }
 
 it('saves the file of an embedded object again after an undo and a redo', async () => {
@@ -85,4 +94,14 @@ it('leaves out the file of an object that was deleted, and brings it back with a
 	await save(object);
 	expect(await save()).toEqual([]);
 	expect(await save(object)).toEqual(['10']);
+});
+
+it('keeps no earlier file of an object that is edited in a shared session', async () => {
+	const { object, saveShared } = await deck();
+	const fresh = () => structuredClone(object);
+	expect(await saveShared(fresh())).toEqual(['10']);
+	const edited = await applyOleSheetCellEdit(object, { row: 0, col: 0, value: '250' });
+	expect(await saveShared(structuredClone(edited))).toEqual(['250']);
+	expect(await saveShared(fresh())).toEqual(['10']);
+	expect(await saveShared()).toEqual([]);
 });
