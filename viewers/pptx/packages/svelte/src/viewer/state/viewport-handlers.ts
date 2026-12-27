@@ -185,6 +185,11 @@ export function createViewportHandlers(deps: ViewportHandlersDeps): ViewportHand
 			if (deps.viewer.isFullscreen && !mayLeaveSlideShow()) {
 				return;
 			}
+			// Escape pressed twice: the page has left full screen and is about to be told. Toggling
+			// again would start the show anew.
+			if (deps.viewer.isFullscreen && !isFullscreenActive()) {
+				return;
+			}
 			// Entering the show (every path funnels through here: the status-bar
 			// button, ribbon "From Current Slide", `setMode('present')`, the mobile
 			// toolbar): open on a slide the show actually includes rather than the

@@ -263,6 +263,18 @@ describe('onFullscreenToggle: presentation entry slide', () => {
 		expect(entryIndex).not.toHaveBeenCalled();
 		expect(goTo).not.toHaveBeenCalled();
 	});
+
+	it('does not start the show anew while the page is still leaving it', () => {
+		const root = document.createElement('div');
+		const requestFullscreen = vi.fn().mockResolvedValue(undefined);
+		Object.assign(root, { requestFullscreen });
+		const { handlers } = harness({ getRootEl: () => root });
+		// The state says a show runs; the document has no full-screen element any more.
+		Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: null });
+		handlers.onFullscreenToggle();
+		Reflect.deleteProperty(document, 'fullscreenElement');
+		expect(requestFullscreen).not.toHaveBeenCalled();
+	});
 });
 
 /**
