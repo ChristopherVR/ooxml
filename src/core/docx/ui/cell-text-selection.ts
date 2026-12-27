@@ -38,7 +38,8 @@ class CellTextSelection extends TextSelection {
 			table.forEach((row, rowOffset) =>
 				row.forEach((cell, offset) => {
 					const pos = start + 2 + rowOffset + offset;
-					if (pos >= reached || pos + cell.nodeSize <= from || (onlyFirst && within && done)) return;
+					if (pos >= reached || pos + cell.nodeSize <= from || (onlyFirst && within && done))
+						return;
 					done = true;
 					const lead = cell.firstChild!;
 					const kept = lead.isTextblock
