@@ -30,7 +30,7 @@ export const visioBoxPath = ([left, bottom, right, top]: VisioBox): string =>
 /** A `transform` attribute as the renderer writes it: with spaces and without rotations. */
 export function readVisioTransform(value: string | null): VisioMatrix {
 	let result: VisioMatrix = [1, 0, 0, 1, 0, 0];
-	for (const [, name, values] of value?.matchAll(/(\w+)\(([^)]*)\)/g) ?? []) {
+	for (const [, name, values] of value?.matchAll(/(matrix|scale|translate)\(([^()]*)\)/g) ?? []) {
 		const [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0] = values!.split(' ').map(Number);
 		result = composeVisioTransform(
 			result,

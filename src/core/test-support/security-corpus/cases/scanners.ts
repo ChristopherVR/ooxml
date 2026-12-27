@@ -12,6 +12,7 @@ import { PptxHandler } from '../../../pptx/core/PptxHandler';
 import { SvgExporter } from '../../../pptx/converter/SvgExporter';
 import { visioBackgroundFieldShapes } from '../../../visio/background-fields';
 import { demoDocument } from '../../../visio/ui/demo-document';
+import { readVisioTransform } from '../../../visio/ui/shape-box';
 import { createMemoryCubeProvider } from '../../../xlsx/formula/cube-memory';
 import { loadXlsx } from '../../../xlsx/read/load';
 import type { SecurityCase } from '../case';
@@ -150,6 +151,14 @@ export const cases: readonly SecurityCase[] = [
 			return { transforms: parseTransform('0'.repeat(150_000)).length };
 		},
 		expected: { transforms: 0 },
+	},
+	{
+		name: 'the transform of a drawn Visio shape is read in linear time when no call closes',
+		limits: { ms: 1_500, heapMb: 128 },
+		run() {
+			return ['0', '0(', 'matrix('].map((part) => readVisioTransform(part.repeat(150_000)));
+		},
+		expected: Array.from({ length: 3 }, () => [1, 0, 0, 1, 0, 0]),
 	},
 	{
 		name: 'a Visio page name field formula that never closes is read in linear time',
