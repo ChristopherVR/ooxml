@@ -144,7 +144,7 @@ test('explicit SVG download contains the current page and leaves selection uncha
 	await expect(page.locator('visio-viewer [data-status]')).toContainText('approximate snapshot');
 });
 
-test('isolated import renders the bounded embedded EMF subset and safely omits other records', async ({
+test('isolated import renders the bounded embedded EMF subset and keeps other records as a picture', async ({
 	page,
 	baseURL,
 }) => {
@@ -170,8 +170,10 @@ test('isolated import renders the bounded embedded EMF subset and safely omits o
 		buffer: await createMetafileFixture(true),
 	});
 	await expect(page.locator('#file-name')).toHaveText('unsupported.vsdx');
-	await expect(page.locator('visio-viewer [data-shape-id="emf"] svg')).toHaveCount(0);
-	await expect(page.locator('#notes')).toContainText('All EMF+ payloads are rejected');
+	// Records outside the subset are drawn as a picture instead of as shapes.
+	await expect(page.locator('visio-viewer [data-shape-id="emf"] svg path')).toHaveCount(0);
+	await expect(page.locator('visio-viewer [data-shape-id="emf"] image')).toHaveCount(1);
+	await expect(page.locator('#notes')).toContainText('replayed as a picture');
 	await loadSampleTemplate(page.locator('visio-viewer'));
 	await expect(page.locator('visio-viewer svg.paper')).toHaveAttribute(
 		'aria-label',

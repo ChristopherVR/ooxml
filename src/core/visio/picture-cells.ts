@@ -3,9 +3,11 @@ import { number, type Report, type Sheet } from './sheet';
 
 /**
  * The Image Properties cells of a picture, those that are not neutral. Visio ignores a fraction
- * outside 0 to 1, but holds Gamma to its lowest value.
+ * outside 0 to 1, but holds Gamma to its lowest value. It adjusts bitmaps only: a metafile keeps its
+ * colours and is never transparent (`metafile-adjustments-native.md`).
  */
 export function adjustedPicture(image: VisioImage, sheet: Sheet, report: Report): VisioImage {
+	if (image.sourceMimeType === 'image/x-emf') return { ...image, opacity: 1 };
 	const fraction = (name: string, neutral = 0) => {
 		const value = number(sheet.cells, name, neutral, report);
 		return value >= 0 && value <= 1 ? value : neutral;

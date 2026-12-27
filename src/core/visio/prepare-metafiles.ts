@@ -2,6 +2,8 @@ import { convertVisioMetafile, type VisioMetafileTreeConverter } from './convert
 import type { VisioForeignVector } from './foreign-vector';
 import { NS } from '../xml/index';
 import { inspectVisioEmfAdmission } from './emf-admission';
+import { convertMetafileToImage, VISIO_METAFILE_IMAGE_LIMITS } from './metafile-image';
+import type { VisioImage } from './model';
 import type { VisioPackage } from './package';
 import { children, type Report } from './sheet';
 
@@ -15,7 +17,20 @@ export const VISIO_METAFILE_CONVERSION_LIMITS = Object.freeze({
 	maxAssets: 8,
 	maxTotalBytes: 1024 * 1024,
 });
-type Prepared = { notes: readonly Note[]; vector?: VisioForeignVector };
+/** Budgets for metafiles kept as pictures, across the document. */
+export const VISIO_METAFILE_PICTURE_LIMITS = Object.freeze({
+	maxAssets: 1024,
+	maxTotalBytes: 64 * 1024 * 1024,
+	maxTotalOutput: 32 * 1024 * 1024,
+	/** Pictures past this time are left out, so that the drawing itself still opens in time. */
+	maxTotalMs: 5000,
+});
+/** A drawn metafile: shapes of the scene for the simplest ones, an SVG picture for the others. */
+export interface VisioDrawnMetafile {
+	vector?: VisioForeignVector;
+	image?: VisioImage;
+}
+type Prepared = { notes: readonly Note[] } & VisioDrawnMetafile;
 type Note = { code: string; message: string };
 interface State {
 	bytes: number;
@@ -23,6 +38,9 @@ interface State {
 	results: Map<string, Promise<Prepared>>;
 	conversionAssets: number;
 	conversionBytes: number;
+	pictureBytes: number;
+	pictureOutput: number;
+	pictureMs: number;
 	tail: Promise<void>;
 }
 const states = new WeakMap<VisioPackage, State>();
@@ -33,7 +51,7 @@ export async function inspectEmbeddedVisioMetafile(
 	foreignData: Element,
 	report: Report,
 	converter?: VisioMetafileTreeConverter,
-): Promise<VisioForeignVector | undefined> {
+): Promise<VisioDrawnMetafile | undefined> {
 	const refs = children(foreignData, 'Rel');
 	const id = refs.length === 1 ? refs[0]?.getAttributeNS(NS.r, 'id') : undefined;
 	const rel = id ? (await pkg.relationships(sourcePart)).get(id) : undefined;
@@ -61,7 +79,7 @@ export async function inspectVisioMetafilePart(
 	target: string,
 	report: Report,
 	converter?: VisioMetafileTreeConverter,
-): Promise<VisioForeignVector | undefined> {
+): Promise<VisioDrawnMetafile | undefined> {
 	const rel = { target };
 	let state = states.get(pkg);
 	if (!state) {
@@ -70,6 +88,9 @@ export async function inspectVisioMetafilePart(
 			records: 0,
 			conversionAssets: 0,
 			conversionBytes: 0,
+			pictureBytes: 0,
+			pictureOutput: 0,
+			pictureMs: 0,
 			results: new Map(),
 			tail: Promise.resolve(),
 		};
@@ -77,7 +98,10 @@ export async function inspectVisioMetafilePart(
 	}
 	let pending = state.results.get(rel.target);
 	if (!pending) {
-		if (state.results.size >= VISIO_METAFILE_INSPECTION_LIMITS.maxAssets) {
+		const { maxAssets } = converter
+			? VISIO_METAFILE_PICTURE_LIMITS
+			: VISIO_METAFILE_INSPECTION_LIMITS;
+		if (state.results.size >= maxAssets) {
 			report(
 				'emf-document-limit',
 				'Additional metafile parts were not inspected because the document asset limit was reached.',
@@ -86,7 +110,7 @@ export async function inspectVisioMetafilePart(
 			return;
 		}
 		const current = state;
-		pending = current.tail.then(() => inspectPart(pkg, rel.target, current, converter));
+		pending = current.tail.then(() => drawPart(pkg, rel.target, current, converter));
 		// Reserve a unique slot before yielding; duplicate calls share the same promise.
 		current.results.set(rel.target, pending);
 		current.tail = pending.then(
@@ -96,7 +120,41 @@ export async function inspectVisioMetafilePart(
 	}
 	const prepared = await pending;
 	for (const note of prepared.notes) report(note.code, note.message, { part: rel.target });
-	return prepared.vector;
+	return prepared;
+}
+
+async function drawPart(
+	pkg: VisioPackage,
+	part: string,
+	state: State,
+	converter?: VisioMetafileTreeConverter,
+): Promise<Prepared> {
+	const inspected = await inspectPart(pkg, part, state, converter);
+	if (inspected.vector || !converter) return inspected;
+	const size = pkg.getPartByteLength(part);
+	const limits = VISIO_METAFILE_PICTURE_LIMITS;
+	if (
+		size > VISIO_METAFILE_IMAGE_LIMITS.maxInputBytes ||
+		size > limits.maxTotalBytes - state.pictureBytes ||
+		state.pictureMs >= limits.maxTotalMs
+	)
+		return inspected;
+	state.pictureBytes += size;
+	const bytes = await pkg.readBytes(part);
+	const started = Date.now();
+	const image = await convertMetafileToImage(bytes, converter, limits.maxTotalMs - state.pictureMs);
+	state.pictureMs += Date.now() - started;
+	if (!image || image.bytes.length > limits.maxTotalOutput - state.pictureOutput) return inspected;
+	state.pictureOutput += image.bytes.length;
+	return {
+		notes: [
+			{
+				code: 'emf-picture-rendering',
+				message: 'Metafile replayed as a picture; Microsoft Visio fidelity is not established.',
+			},
+		],
+		image,
+	};
 }
 
 async function inspectPart(

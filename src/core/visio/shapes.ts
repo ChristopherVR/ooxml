@@ -423,10 +423,7 @@ export function normalizeShapes(
 					? {
 							foreignVector: {
 								vector: shape.foreignVector,
-								opacity: Math.max(
-									0,
-									Math.min(1, 1 - number(sheet.cells, 'Transparency', 0, report)),
-								),
+								opacity: 1,
 								x: number(sheet.cells, 'ImgOffsetX', 0, report),
 								y: number(sheet.cells, 'ImgOffsetY', 0, report),
 								width: Math.max(0, number(sheet.cells, 'ImgWidth', width, report)),

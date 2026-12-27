@@ -22,7 +22,9 @@ export interface VisioMetafileTreeConverter {
 			maxWidth: number;
 			maxHeight: number;
 			maxCanvasDimension: number;
-			exactRasterOps: false;
+			exactRasterOps?: false;
+			maxRecords?: number;
+			timeoutMs?: number;
 			includeSize: true;
 			idPrefix: string;
 		},
