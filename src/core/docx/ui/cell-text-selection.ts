@@ -13,6 +13,13 @@ function tableBelow($pos: ResolvedPos, depth: number): [number, number] | undefi
 	return undefined;
 }
 
+/** Where a range that ends at `$to` stops: a cell or table that it only reaches is not in it. */
+function endOf($to: ResolvedPos): number {
+	let end = $to.pos;
+	for (let depth = $to.depth; depth && $to.start(depth) === end; depth--) end = $to.before(depth);
+	return end;
+}
+
 class CellTextSelection extends TextSelection {
 	/** Takes away what is selected (`onlyFirst`: in the first of several cells). */
 	private clear(tr: Transaction, onlyFirst: boolean): void {
@@ -22,6 +29,7 @@ class CellTextSelection extends TextSelection {
 		const depth = within ? shared : shared + 1;
 		const first = tableBelow($from, within ? shared - 1 : depth);
 		const last = within ? undefined : tableBelow($to, depth);
+		const reached = endOf($to);
 		const since = tr.steps.length;
 		const map = (pos: number) => tr.mapping.slice(since).map(pos);
 		let done = false;
@@ -30,7 +38,7 @@ class CellTextSelection extends TextSelection {
 			table.forEach((row, rowOffset) =>
 				row.forEach((cell, offset) => {
 					const pos = start + 2 + rowOffset + offset;
-					if (pos >= to || pos + cell.nodeSize <= from || (onlyFirst && within && done)) return;
+					if (pos >= reached || pos + cell.nodeSize <= from || (onlyFirst && within && done)) return;
 					done = true;
 					const lead = cell.firstChild!;
 					const kept = lead.isTextblock

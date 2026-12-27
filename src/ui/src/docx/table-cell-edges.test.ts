@@ -32,8 +32,8 @@ async function open(merged: boolean) {
 	await editor.load(await docx(p('Before') + table(merged) + p('After')));
 	return { editor, view: (editor as unknown as { view: EditorView }).view };
 }
-/** Puts the caret `offset` characters into the text `text`, or selects from there to `to`. */
-function select(view: EditorView, text: string, offset: number, to?: string): void {
+/** Puts the caret `offset` characters into `text`, or selects from there to `end` in `to`. */
+function select(view: EditorView, text: string, offset: number, to?: string, end = 1): void {
 	const at = (wanted: string) => {
 		let found = -1;
 		view.state.doc.descendants((node, pos) => {
@@ -43,7 +43,7 @@ function select(view: EditorView, text: string, offset: number, to?: string): vo
 	};
 	const { doc, tr } = view.state;
 	const from = at(text) + offset;
-	view.dispatch(tr.setSelection(TextSelection.create(doc, from, to ? at(to) + 1 : from)));
+	view.dispatch(tr.setSelection(TextSelection.create(doc, from, to ? at(to) + end : from)));
 }
 function press(view: EditorView, key: string): void {
 	const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
@@ -143,6 +143,17 @@ describe.each([false, true])('the cells of a table (merged: %s)', (merged) => {
 			'fter',
 		]);
 		expect((await saved(editor)).cells).toHaveLength(2);
+	});
+
+	it('keep their text when the selection ends where they start', async () => {
+		const { view } = await open(merged);
+		// What Shift+Down or a triple click selects: the line before the table and its mark.
+		select(view, 'Before', 0, 'A1', 0);
+		press(view, 'Delete');
+		expect(shape(view)).toEqual(['', ...whole.slice(1)]);
+		select(view, 'A1', 0, 'B1', 0);
+		press(view, 'Delete');
+		expect(shape(view)).toEqual(['', [['', 'B1/B2'], ...rest], 'After']);
 	});
 
 	it('are left alone when an empty paragraph before the table is deleted', async () => {

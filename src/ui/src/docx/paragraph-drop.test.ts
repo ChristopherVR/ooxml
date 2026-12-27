@@ -199,7 +199,8 @@ describe('dragging a paragraph together with its paragraph mark', () => {
 			{ text: 'three', style: '', align: 'left' },
 		]);
 
-		// Paragraph followed by a table: dragging p1 + mark does not insert an empty table into p3.
+		// Paragraph followed by a table: dragging p1 + mark does not insert an empty table into p3. The
+		// table keeps its text and, as in Word, an empty paragraph before it.
 		const editor2 = document.createElement('docx-editor') as DocxEditorElement;
 		document.body.append(editor2);
 		editors.push(editor2);
@@ -226,15 +227,14 @@ describe('dragging a paragraph together with its paragraph mark', () => {
 		const tableCellStart = view2.state.doc.child(0).nodeSize + 4;
 		const p3Start = view2.state.doc.child(0).nodeSize + view2.state.doc.child(1).nodeSize + 1;
 		dropSelection(view2, 1, tableCellStart, p3Start);
-		expect(view2.state.doc.children.map((node) => node.type.name)).toEqual([
-			'table',
-			'paragraph',
-			'paragraph',
+		expect(view2.state.doc.children.map((node) => [node.type.name, node.textContent])).toEqual([
+			['paragraph', ''],
+			['table', 'cell'],
+			['paragraph', 'one'],
+			['paragraph', 'three'],
 		]);
-		expect(view2.state.doc.child(1).textContent).toBe('one');
-		expect(view2.state.doc.child(1).attrs.align).toBe('center');
-		expect(view2.state.doc.child(2).textContent).toBe('three');
-		expect(view2.state.doc.child(2).attrs.align).toBe('left');
+		expect(view2.state.doc.child(2).attrs.align).toBe('center');
+		expect(view2.state.doc.child(3).attrs.align).toBe('left');
 	});
 
 	it('preserves inline dragging when no paragraph mark is included', () => {
