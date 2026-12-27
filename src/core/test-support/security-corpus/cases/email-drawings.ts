@@ -22,6 +22,18 @@ const print = async (html: string) => {
 	return { omitted: report.omitted.map(({ kind }) => kind) };
 };
 
+/** `shapes` shapes cut by `levels` clip paths, each cut by the next, all or the last one long. */
+const clipChain = (levels: number, shapes: number, both: boolean) => {
+	const long = `M0 0${'L1 1'.repeat(1000)}Z`;
+	const clips = Array.from({ length: levels }, (_, index) => {
+		const last = index === levels - 1;
+		const next = last ? '' : ` clip-path="url(#c${index + 1})"`;
+		const d = both && !last ? 'M0 0L1 0L1 1Z' : long;
+		return `<clipPath id="c${index}"${next}><path${both ? next : ''} d="${d}"/></clipPath>`;
+	});
+	return `<svg width="9" height="9"><defs>${clips.join('')}</defs>${'<path clip-path="url(#c0)" d="M0 0L1 0L1 1Z"/>'.repeat(shapes)}</svg>`;
+};
+
 // A drawing is attacker markup that refers to itself. The PDF writer once followed a marker drawn
 // on its own shape until the stack ran out, and searched a drawing without ids again for every
 // reference. A mail body's drawings and direction controls nest and repeat the same way, so what
@@ -53,6 +65,24 @@ export const cases: readonly SecurityCase[] = [
 			print(
 				`<svg width="9" height="9"><linearGradient id="g">${'<stop offset="0"/>'.repeat(2000)}</linearGradient>${'<rect width="1" height="1" fill="url(#g)"/>'.repeat(2000)}</svg>`,
 			),
+		expected: { omitted: ['drawing'] },
+	},
+	{
+		name: 'clip paths cut by one another twice over are written within a budget',
+		limits: { ms: 3_000, heapMb: 384 },
+		run: () => print(clipChain(17, 1, true)),
+		expected: { omitted: ['drawing'] },
+	},
+	{
+		name: 'a long chain of clip paths that many shapes share is written within a budget',
+		limits: { ms: 3_000, heapMb: 384 },
+		run: () => print(clipChain(30, 1000, false)),
+		expected: { omitted: ['drawing'] },
+	},
+	{
+		name: 'the drawings of a mail share the budget of their clip paths',
+		limits: { ms: 6_000, heapMb: 512 },
+		run: () => print(`<div>${clipChain(8, 40, false)}</div>`.repeat(40)),
 		expected: { omitted: ['drawing'] },
 	},
 	{

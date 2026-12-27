@@ -29,7 +29,7 @@ import {
 	repeatedId,
 	type CollectContext,
 } from './pdf-svg-shadow';
-import { svgClipSteps, type SvgClipSource } from './pdf-svg-clip';
+import { SvgClips, writeSvgClips } from './pdf-svg-clip';
 import { viewBoxMatrix } from './pdf-svg-viewbox';
 import {
 	hrefOf,
@@ -118,6 +118,8 @@ class Converter {
 		readonly allowPatterns = true,
 		readonly pathPaint?: PdfPathPaintOptions,
 		readonly regions?: SvgRegions,
+		/** Shared with the tiles of this drawing's patterns. */
+		readonly clips = new SvgClips(page.clipWork),
 	) {}
 	slot: SvgSlotPainter | undefined;
 	letters: SvgLetters | undefined;
@@ -173,6 +175,9 @@ class Converter {
 				undefined,
 				true,
 				false,
+				undefined,
+				undefined,
+				this.clips,
 			);
 			for (const copy of childElements(pattern)) {
 				tile.save();
@@ -184,7 +189,18 @@ class Converter {
 			matrices.push([1, 0, 0, 1, x!, y!]);
 			return { tile, matrices };
 		}
-		const converter = new Converter(pattern, tile, new Map(), undefined, undefined, true, false);
+		const converter = new Converter(
+			pattern,
+			tile,
+			new Map(),
+			undefined,
+			undefined,
+			true,
+			false,
+			undefined,
+			undefined,
+			this.clips,
+		);
 		for (const child of childElements(pattern)) {
 			if (!['defs', 'rect', 'circle', 'line', 'polygon', 'path'].includes(child.localName))
 				throw new PdfFallback('unsupported Office pattern tile');
@@ -249,16 +265,8 @@ class Converter {
 		this.#nodes += paint?.regions.length ?? 0;
 		return paint;
 	}
-	#visit(): void {
-		if (++this.#nodes > MAX_NODES) throw new PdfFallback('too many drawing nodes');
-	}
-	readonly #clips: SvgClipSource = {
-		byId: (id) => this.#byId(id),
-		paths: () => this.allowPathClip,
-		visit: () => this.#visit(),
-	};
 	walk(element: Element, alpha: number): void {
-		this.#visit();
+		if (++this.#nodes > MAX_NODES) throw new PdfFallback('too many drawing nodes');
 		const name = element.localName;
 		if (SKIPPED.has(name) || element.getAttribute('display') === 'none') return;
 		const shadow = element.hasAttribute('data-shadow');
@@ -290,12 +298,12 @@ class Converter {
 		};
 		let opacity = alpha * number(element.getAttribute('opacity'), 1);
 		const transforms = parseTransform(element.getAttribute('transform'));
-		const clips = svgClipSteps(element, this.#clips);
+		const clips = this.clips.steps(element, (id) => this.#byId(id), this.allowPathClip);
 		const wrap = transforms.length > 0 || clips.length > 0;
 		if (wrap) {
 			this.page.save();
 			for (const matrix of transforms) this.page.concat(matrix);
-			for (const clip of clips) clip(this.page);
+			writeSvgClips(this.page, clips);
 		}
 		// A blurred shadow group is drawn as its soft silhouette; a drop shadow goes beneath.
 		let painted = soft ? paintSvgShadow(this.page, element, soft, opacity, context) : 'none';

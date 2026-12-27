@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseSvgMarkup } from './pdf-svg-dom';
-import { convertSvgPage } from './pdf-svg';
+import { convertSvgPage, drawSvgLayers } from './pdf-svg';
+import { PdfVectorPage } from './pdf-vector';
 
 /** What a page holding `body` writes, a point per unit and upside down, or why it cannot. */
 async function page(defs: string, body = '<path clip-path="url(#a)" d="M0 0L9 0L9 9Z"/>') {
@@ -54,7 +55,8 @@ describe('clip paths of a page SVG', () => {
 				`<clipPath id="c"><path d="M0 0L2 0L2 2Z"/></clipPath>`,
 		);
 		expect(clips(content)).toEqual([
-			'10 0 m 11 0 l 11 1 l h W n',
+			// The clip path's own clip lies in the space it is used in, without its transform.
+			'0 0 m 1 0 l 1 1 l h W n',
 			'10 5 m 12 5 l 12 7 l h W n',
 			'10 5 m 14 5 l 14 9 l h W n',
 		]);
@@ -71,17 +73,35 @@ describe('clip paths of a page SVG', () => {
 		expect((await page(defs)).fallback).toEqual(['Unsupported content: clip path.']);
 	});
 
-	it('bounds the work of a long chain of clips that many shapes share', async () => {
-		const chain = Array.from(
-			{ length: 30 },
-			(_, index) =>
-				`<clipPath id="${index ? `c${index}` : 'a'}" clip-path="url(#c${index + 1})">` +
-				`<path d="M0 0L1 0L1 1Z"/></clipPath>`,
-		).join('');
+	it.each([
+		['whose shapes are cut as well', 14, true, 1],
+		['that many shapes share', 30, false, 1000],
+	])('stops writing a chain of clips %s', async (_name, levels, both, shapes) => {
+		const long = `M0 0${'L1 1'.repeat(1000)}Z`;
+		const chain = Array.from({ length: levels }, (_, index) => {
+			const last = index === levels - 1;
+			const next = last ? '' : ` clip-path="url(#c${index + 1})"`;
+			const d = both && !last ? 'M0 0L1 0L1 1Z' : long;
+			return `<clipPath id="c${index}"${next}><path${both ? next : ''} d="${d}"/></clipPath>`;
+		}).join('');
 		const { fallback } = await page(
-			`${chain}<clipPath id="c30"><path d="M0 0L1 0L1 1Z"/></clipPath>`,
-			'<path clip-path="url(#a)" d="M0 0L1 0L1 1Z"/>'.repeat(9000),
+			chain,
+			'<path clip-path="url(#c0)" d="M0 0L1 0L1 1Z"/>'.repeat(shapes),
 		);
-		expect(fallback).toEqual(['Unsupported content: too many drawing nodes.']);
+		expect(fallback).toEqual(['Unsupported content: too many clip path segments.']);
+	});
+
+	it('counts the drawings of pages that share their work together', async () => {
+		const clip = '<clipPath id="a"><path d="M0 0L1 0L1 1Z"/></clipPath>';
+		const svg = (await parseSvgMarkup(
+			`<svg xmlns="http://www.w3.org/2000/svg">${clip}<path clip-path="url(#a)" d="M0 0L1 1"/></svg>`,
+		))!;
+		const work = { left: 12 };
+		const omitted = Array.from({ length: 3 }, () => {
+			const target = new PdfVectorPage(10, 10);
+			target.clipWork = work;
+			return drawSvgLayers(target, svg, new Map()).omitted.length;
+		});
+		expect(omitted).toEqual([0, 0, 1]);
 	});
 });

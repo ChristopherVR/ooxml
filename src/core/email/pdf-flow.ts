@@ -47,6 +47,8 @@ export class PdfFlow {
 	missingGlyphs = false;
 	/** Set when part of a drawing could not be printed. */
 	simplifiedDrawing = false;
+	/** What the clip paths of all drawings of the message may write, on whatever page they are. */
+	readonly #clipWork = { left: 500_000 };
 	readonly #cache = new Map<string, number>();
 	readonly #families = new Map<string, string>();
 	constructor(
@@ -73,6 +75,7 @@ export class PdfFlow {
 		if (this.pages.length >= this.maxPages)
 			throw new RangeError(`The message needs more than ${this.maxPages} pages.`);
 		this.page = new this.writer.PdfVectorPage(this.box.width, this.box.height);
+		this.page.clipWork = this.#clipWork;
 		// Lay out in a y-down space in points, like the other exporters.
 		this.page.concat([1, 0, 0, -1, 0, this.box.height]);
 		this.pages.push(this.page);
