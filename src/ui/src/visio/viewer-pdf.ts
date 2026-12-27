@@ -20,6 +20,7 @@ import {
 import { rasterizePage } from './viewer-export';
 import { VISIO_PICTURE_FILTER_NOTE } from 'ooxml-core/visio/ui';
 import { loadPicturePainter } from './picture-filter';
+import { bakeEffects } from './pdf-effect-pictures';
 import { bakePictureTones } from './pdf-picture-tone';
 import { drawingFontFamily, primaryFontFamily } from './font-stack';
 import { decodePdfImage } from '../export/pdf-image';
@@ -165,6 +166,8 @@ async function exportPages(
 			// Those of the last page were kept till now, since this one often has them too.
 			if (held.length > 1) held.shift()!();
 		}
+		// Effects show what is in the pictures, so these have their filters by now.
+		await bakeEffects(doc, parsed, images, fontSet);
 		await bakePictureTones(doc, parsed, images);
 		const hrefs = collectSvgImages(parsed).slice(0, MAX_IMAGES_PER_PAGE);
 		for (const href of hrefs) {

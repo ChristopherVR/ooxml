@@ -1,7 +1,7 @@
 import { dashedPath } from 'ooxml-core/visio/ui';
 import { append, setAttributes, wideStroke } from './render-effects';
 
-/** Text is widened by copies around it; a glow around more text than this keeps it narrow. */
+/** Text in a standard font is widened by copies around it; more of it than this stays narrow. */
 const MAX_WIDE_TEXT = 64;
 
 const amount = (element: Element, name: string) => Number(element.getAttribute(name)) || 0;
@@ -53,16 +53,19 @@ export function withCopies(svg: Element): Element {
 				if ((node.getAttribute(name) ?? 'none') !== 'none') node.setAttribute(name, color);
 		}
 		const texts = halo.querySelectorAll('text');
-		if (texts.length <= MAX_WIDE_TEXT)
-			for (const text of texts) {
-				const reach = amount(text.parentElement!, 'stroke-width') / 2;
+		for (const text of texts) {
+			const width = amount(text.parentElement!, 'stroke-width');
+			const reach = width / 2;
+			if (texts.length <= MAX_WIDE_TEXT)
 				for (let turn = 0; turn < 8; turn++) {
 					const [x, y] = [Math.cos((turn * Math.PI) / 4), Math.sin((turn * Math.PI) / 4)];
 					append(text.parentElement!, 'g', {
 						transform: `translate(${x * reach} ${y * reach})`,
 					}).append(text.cloneNode(true));
 				}
-			}
+			// Letters of a supplied font are widened by a line around their outlines.
+			setAttributes(text, { 'data-letters': '', stroke: color, 'stroke-width': width });
+		}
 	}
 	for (const filter of page.querySelectorAll('filter[id^="visio-group-glow-"]'))
 		filter.replaceChildren(filter.querySelector('feGaussianBlur')!);
