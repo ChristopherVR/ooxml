@@ -83,6 +83,16 @@ const pdfWriteOnDemand: NonNullable<Options['esbuildPlugins']>[number] = {
 	},
 };
 
+/** Zod's `z` holds its messages in 60 languages. The tools give them in English, its default. */
+const zodInEnglish: NonNullable<Options['esbuildPlugins']>[number] = {
+	name: 'zod-in-english',
+	setup(build) {
+		build.onLoad({ filter: /[\\/]zod[\\/]v4[\\/]locales[\\/]index\.js$/ }, () => ({
+			contents: "export { default as en } from './en.js';",
+		}));
+	},
+};
+
 /** The e-mail printer appends attached Office files with the areas' own entries, loaded on demand. */
 const emailEngines: NonNullable<Options['esbuildPlugins']>[number] = {
 	name: 'email-engines',
@@ -551,6 +561,7 @@ const configs: Options[] = [
 			...shared.esbuildPlugins,
 			docxWriterInline,
 			lazyHintedFaces('automation/index'),
+			zodInEnglish,
 			// PDF export uses the writer that the other entries share.
 			sharedPdfWriter,
 		],
