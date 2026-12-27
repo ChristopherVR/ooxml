@@ -207,9 +207,8 @@ zu ändern. Hilfslinien, NoShow und unvollständig beschriebene ältere
 ausgeblendete Formen lassen sich durch eine Ebenenüberschreibung nicht
 einblenden. Das barrierefreie Panel zeigt höchstens 200 eindeutige Ebenen und
 meldet eine Kürzung; die API erlaubt höchstens 25.000 dokumentbezogene
-Überschreibungen. SVG- und Druckartefakte verwenden weiterhin die gespeicherte
-Sichtbarkeit. Ebenenfarben, Bearbeitung und gespeicherte Druckrichtlinien sind
-nicht implementiert.
+Überschreibungen. Exporte und Druckartefakte verwenden weiterhin, was die Zeichnung
+gespeichert hat: siehe [Was ein Export auslässt](#what-an-export-leaves-out).
 
 ## Add-in-Registerkarten im Menüband {#ribbon-add-in-tabs}
 
@@ -395,7 +394,7 @@ else save(controller.exportVsdx().bytes);
 
 ## Statischer SVG-Export {#static-svg-export}
 
-`exportPageSvg(model, pageIndex, { maxBytes })` und das `exportSvg()` jedes
+`exportPageSvg(model, pageIndex, { maxBytes, output })` und das `exportSvg()` jedes
 eingehängten bzw. nativen Handles liefern einen Snapshot der aktuellen Seite,
 ohne Dokument, Auswahl oder Viewport zu ändern. Der Export umfasst unterstützte
 Hintergründe, eingebettete Rasterressourcen und sichtbare Kompatibilitätshinweise
@@ -409,6 +408,21 @@ wäre. Schriften werden nicht eingebettet, und Text und Layout bleiben
 näherungsweise. Die physischen Seitenabmessungen bleiben erhalten; nachgelagerte
 Rasterisierer müssen ihre Ausgabeabmessungen und Pixelfläche begrenzen, bevor
 sie eine Bildfläche anlegen. Diese Funktion schreibt nur SVG; Datei > Exportieren im Viewer schreibt Bildseiten als PNG und PDF. Datei > Drucken zeigt eine Vorschau der aktuellen Seite und druckt diese eine Seite über einen versteckten Rahmen; Visios Druckkacheln und gespeicherte Druckereinstellungen werden nicht angewendet.
+
+### Was ein Export auslässt {#what-an-export-leaves-out}
+
+Eine Ebene hat ein Kennzeichen für Sichtbar und eines für Drucken, und eine Form kann als `NonPrinting`
+(nicht druckbare Form) markiert sein. Wie in Visio 16:
+
+| `output`              | Verwendet von                       | Enthält                                                                    |
+| --------------------- | ----------------------------------- | -------------------------------------------------------------------------- |
+| `'screen'` (Standard) | SVG-Export, Miniaturansichten       | was angezeigt wird, unabhängig von den Druckkennzeichen                    |
+| `'picture'`           | PNG-Export                          | was angezeigt und gedruckt wird                                            |
+| `'print'`             | Drucken, `createPrintSnapshot`, PDF | was gedruckt wird, auch wenn seine Ebenen es auf dem Bildschirm ausblenden |
+
+Eine Form wird gedruckt, solange eine ihrer Ebenen gedruckt wird. Die Ebenen einer Gruppe lassen nur aus,
+was die Gruppe selbst zeichnet; ihre Mitglieder folgen den eigenen. Eine als `NonPrinting` markierte Gruppe
+wird mit ihren Mitgliedern ausgelassen.
 
 Optionale sekundäre Pixeltests unter Linux laufen nach dem Build mit
 `node scripts/test-svg-rasterization.mjs`, mit dem System-Python 3,
@@ -425,9 +439,10 @@ aktuelle Seite. Es lehnt einen Dokumentwechsel während der Vorbereitung ab, ohn
 den Ansichtszustand zu ändern. Es gibt keine Frames, Dialoge, Downloads oder
 Druckerbefehle.
 
-Der Snapshot nutzt die gespeicherte Anzeigedarstellung. Ebenen-Eigenschaften
-wie Drucken und NonPrinting sowie gespeicherte Druckereinstellungen werden nicht
-angewendet; Zeichnungsabmessungen sind weder Papierformat noch Druckmaßstab.
+Der Snapshot nutzt die gespeicherte Anzeigedarstellung und enthält, was gedruckt wird: Die
+Druckkennzeichen der Ebenen und `NonPrinting` werden angewendet (siehe
+[Was ein Export auslässt](#what-an-export-leaves-out)). Gespeicherte Druckereinstellungen
+werden nicht angewendet; Zeichnungsabmessungen sind weder Papierformat noch Druckmaßstab.
 Das Ergebnis nennt diese Einschränkungen. Schutzmechanismen begrenzen die
 gewählten Seiten, aggregierte Bytes, wiederholte Hintergründe, Rasterabmessungen,
 Text- und Pfadarbeit sowie wiederholte Validierung des gesamten Modells.

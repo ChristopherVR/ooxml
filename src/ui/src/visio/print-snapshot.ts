@@ -2,7 +2,7 @@ import { getVisioPageLayers, type VisioDocument, type VisioShape } from 'ooxml-c
 import type { CompatibilityNote } from 'ooxml-core/visio/ui';
 import { estimatePageSvgBytes, exportPageSvg, MAX_SVG_EXPORT_BYTES } from './export-svg';
 import { assertViewableDocument, visioPatternShapes } from 'ooxml-core/visio/ui';
-import { copySnapshotScene } from 'ooxml-core/visio/ui';
+import { copySnapshotScene, visioOutputDocument } from 'ooxml-core/visio/ui';
 import { visioGradientInstances, visioRenderedGradientStopCount } from 'ooxml-core/visio/ui';
 import { FOREIGN_VECTOR_SCENE_LIMITS, inspectForeignVectorResource } from 'ooxml-core/visio/ui';
 
@@ -80,7 +80,7 @@ export interface PrintSnapshot {
 }
 const LIMITATIONS = Object.freeze([
 	'This snapshot reproduces supported saved drawing display appearance, independent of viewport zoom, pan, selection, search highlighting and temporary viewer filters. It is not a guarantee of Microsoft Visio fidelity.',
-	'Saved print visibility, including per-layer Print and NonPrinting, is not applied. This snapshot preserves saved display visibility and does not reveal hidden content for printing.',
+	'What prints goes by the saved Print flag of each layer and the NonPrinting flag of each shape, not by what shows: content that only its layers hide is printed when one of them prints.',
 	'Saved printer settings are unsupported. Drawing dimensions are not printer paper, margins, orientation, tiling or print scale. This snapshot only prepares isolated drawing artifacts and does not print.',
 ]);
 const exceeded = (name: string): Error =>
@@ -171,7 +171,7 @@ export function createPrintSnapshot(
 	within(usage.validationWork, limits.maxValidationWork, 'whole-document validation work');
 	// All later bounds, rendering and metadata read the same detached state. DOM/serializer
 	// hooks can reenter a host and mutate its original document without changing this job.
-	model = copySnapshotScene(model);
+	model = visioOutputDocument(copySnapshotScene(model), pageIndices, 'print');
 	assertViewableDocument(model);
 	// Known-field getters may have changed the source while it was copied. Charge the larger
 	// validated scene, rather than letting a cheap original estimate undercount later exports.

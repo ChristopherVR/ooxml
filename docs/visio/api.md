@@ -226,8 +226,8 @@ document. As in Visio, a shape shows while any of its layers is visible, and a g
 layers hide what the group draws but not its members, which follow their own layers. Guides, NoShow and incompletely described legacy hidden shapes cannot
 be revealed by a layer override. The accessible panel shows at most 200 unique
 layers and announces truncation; the API allows at most 25,000 document-scoped
-overrides. SVG and print artifacts continue to use saved visibility. Layer
-colors, editing and saved print policy are not implemented.
+overrides. Exports and print artifacts continue to use what the drawing has saved: see
+[What an export leaves out](#what-an-export-leaves-out).
 
 ## Ribbon add-in tabs
 
@@ -429,7 +429,7 @@ else save(controller.exportVsdx().bytes);
 
 ## Static SVG export
 
-`exportPageSvg(model, pageIndex, { maxBytes })` and each mounted/native handle's
+`exportPageSvg(model, pageIndex, { maxBytes, output })` and each mounted/native handle's
 `exportSvg()` return a current-page snapshot without changing the document,
 selection or viewport. Export includes supported backgrounds, embedded raster
 resources and visible compatibility notes in SVG description/metadata. SVG export
@@ -441,6 +441,20 @@ can reject content whose eventual serialization would be smaller. Fonts are not
 embedded and text/layout remain approximate. Physical page dimensions are
 preserved; downstream rasterizers must cap their output dimensions and pixel area
 before allocating an image surface. This function writes SVG only; File > Export in the viewer writes picture-page PNG and PDF. File > Print shows a preview of the current page and prints that one sheet through a hidden frame; Visio's print tiling and saved printer settings are not applied.
+
+### What an export leaves out
+
+A layer has a Visible and a Print flag, and a shape can be marked `NonPrinting` (Behavior > Non-printing
+shape). As in Visio 16:
+
+| `output`             | Used by                           | Holds                                                   |
+| -------------------- | --------------------------------- | ------------------------------------------------------- |
+| `'screen'` (default) | SVG export, thumbnails            | what shows, whatever the print flags say                |
+| `'picture'`          | PNG export                        | what shows and prints                                   |
+| `'print'`            | Print, `createPrintSnapshot`, PDF | what prints, also when its layers hide it on the screen |
+
+A shape prints while any of its layers prints. The layers of a group leave out only what the group itself
+draws; its members follow their own. A group marked `NonPrinting` is left out with its members.
 
 Optional Linux secondary pixel tests run with
 `node scripts/test-svg-rasterization.mjs` after building, using system Python 3,
@@ -456,7 +470,8 @@ captures its current page. It rejects document replacement during preparation
 without changing view state. There are no frames, dialogs, downloads or printer
 commands.
 
-The snapshot uses saved display appearance. Layer Print, NonPrinting and saved
+The snapshot uses saved display appearance and holds what prints: the Print flag of each layer and
+`NonPrinting` are applied (see [What an export leaves out](#what-an-export-leaves-out)). Saved
 printer settings are not applied; drawing dimensions are not printer paper or
 print scale. The result includes these limitations. Guards bound selected pages,
 aggregate bytes, repeated backgrounds, raster dimensions, text/path work and

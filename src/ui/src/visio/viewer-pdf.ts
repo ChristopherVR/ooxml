@@ -107,7 +107,7 @@ function archivedPage(
 }
 
 /**
- * Pages as a PDF: vector paths, real (selectable) text and embedded pictures. Text uses the
+ * Pages as a PDF, with what prints rather than what shows (`visioOutputDocument`): vector paths, real (selectable) text and embedded pictures. Text uses the
  * 14 standard fonts (not embedded) unless the host passes `fonts`, which are subset and embedded.
  * Gradients are PDF shadings, in outlines too; shadows, glows and blurred reflections are small
  * pictures, and soft edges and the fade of a reflection are soft masks. A page the vector path cannot represent (text no
@@ -131,7 +131,7 @@ export async function exportDocumentPdfDetailed(
 	const reports: PdfPageReport[] = [];
 	for (const index of indexes) {
 		const source = model.pages[index]!;
-		const exported = exportPageSvg(model, index);
+		const exported = exportPageSvg(model, index, { output: 'print' });
 		const parsed = new DOMParser().parseFromString(exported.svg, 'image/svg+xml').documentElement;
 		const hrefs = collectSvgImages(parsed).slice(0, MAX_IMAGES_PER_PAGE);
 		const images = new Map<string, PdfImageResource>();
@@ -168,7 +168,7 @@ export async function exportDocumentPdfDetailed(
 			});
 			continue;
 		}
-		const canvas = await rasterizePage(doc, model, index);
+		const canvas = await rasterizePage(doc, model, index, 'print');
 		const jpeg = await new Promise<Blob>((resolve, reject) =>
 			canvas.toBlob(
 				(blob) => (blob ? resolve(blob) : reject(new Error('picture'))),

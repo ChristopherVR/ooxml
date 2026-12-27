@@ -1,4 +1,5 @@
 import type { VisioDocument } from 'ooxml-core/visio';
+import type { VisioOutput } from 'ooxml-core/visio/ui';
 import { exportPageSvg } from './export-svg';
 
 /** Raster resolution of PNG output and of PDF picture-page fallbacks; large pages are scaled down to the canvas cap. */
@@ -19,9 +20,10 @@ export async function rasterizePage(
 	doc: Document,
 	model: VisioDocument,
 	pageIndex: number,
+	output: VisioOutput,
 	dpi = EXPORT_DPI,
 ): Promise<HTMLCanvasElement> {
-	const exported = exportPageSvg(model, pageIndex);
+	const exported = exportPageSvg(model, pageIndex, { output });
 	const size = rasterSize(exported.width, exported.height, dpi);
 	const view = doc.defaultView;
 	if (!view) throw new Error('Exporting needs a browser window.');
@@ -59,11 +61,11 @@ const blob = (canvas: HTMLCanvasElement, type: string, quality?: number) =>
 		),
 	);
 
-/** The current page as a PNG picture. */
+/** The current page as a PNG picture, without what does not print, as Visio writes it. */
 export async function exportPagePng(
 	doc: Document,
 	model: VisioDocument,
 	pageIndex: number,
 ): Promise<Blob> {
-	return blob(await rasterizePage(doc, model, pageIndex), 'image/png');
+	return blob(await rasterizePage(doc, model, pageIndex, 'picture'), 'image/png');
 }

@@ -184,8 +184,8 @@ Les changements de calques synchronisent le rendu, la sélection et la recherche
 document. Les repères, NoShow et les formes masquées héritées décrites de façon incomplète ne peuvent pas être
 révélés par un remplacement de calque. Le panneau accessible affiche au plus 200 calques uniques
 et signale la troncature ; l'API autorise au plus 25 000 remplacements
-à l'échelle du document. Les artefacts SVG et d'impression continuent d'utiliser la visibilité enregistrée. Les couleurs de
-calque, l'édition et la politique d'impression enregistrée ne sont pas implémentées.
+à l'échelle du document. Les exports et les artefacts d'impression continuent d'utiliser ce que le dessin a
+enregistré : voir [Ce qu'un export omet](#what-an-export-leaves-out).
 
 ## Onglets de compléments du ruban {#ribbon-add-in-tabs}
 
@@ -352,7 +352,7 @@ else save(controller.exportVsdx().bytes);
 
 ## Export SVG statique {#static-svg-export}
 
-`exportPageSvg(model, pageIndex, { maxBytes })` et la méthode `exportSvg()` de chaque handle monté ou natif
+`exportPageSvg(model, pageIndex, { maxBytes, output })` et la méthode `exportSvg()` de chaque handle monté ou natif
 renvoient un instantané de la page courante sans modifier le document, la
 sélection ni la fenêtre d'affichage. L'export inclut les arrière-plans pris en charge, les ressources
 raster intégrées et des notes de compatibilité visibles dans la description et les métadonnées du SVG. L'export SVG
@@ -364,6 +364,20 @@ peuvent rejeter un contenu dont la sérialisation finale serait plus petite. Les
 intégrées et le texte et la mise en page restent approximatifs. Les dimensions physiques de la page sont
 préservées ; les rastériseurs en aval doivent plafonner leurs dimensions de sortie et la surface en pixels
 avant d'allouer une surface d'image. Cette fonction écrit uniquement du SVG ; Fichier > Exporter dans le visualiseur écrit des pages-images en PNG et PDF. Fichier > Imprimer affiche un aperçu de la page courante et imprime cette seule feuille via un cadre masqué ; le découpage d'impression de Visio et les paramètres d'imprimante enregistrés ne sont pas appliqués.
+
+### Ce qu'un export omet {#what-an-export-leaves-out}
+
+Un calque a un indicateur Visible et un indicateur Imprimer, et une forme peut être marquée `NonPrinting`
+(forme non imprimable). Comme dans Visio 16 :
+
+| `output`                | Utilisé par                          | Contient                                                        |
+| ----------------------- | ------------------------------------ | --------------------------------------------------------------- |
+| `'screen'` (par défaut) | Export SVG, miniatures               | ce qui s'affiche, quels que soient les indicateurs d'impression |
+| `'picture'`             | Export PNG                           | ce qui s'affiche et s'imprime                                   |
+| `'print'`               | Imprimer, `createPrintSnapshot`, PDF | ce qui s'imprime, même si ses calques le masquent à l'écran     |
+
+Une forme s'imprime tant que l'un de ses calques s'imprime. Les calques d'un groupe n'omettent que ce que le
+groupe dessine lui-même ; ses membres suivent les leurs. Un groupe marqué `NonPrinting` est omis avec ses membres.
 
 Des tests de pixels secondaires facultatifs sous Linux s'exécutent avec
 `node scripts/test-svg-rasterization.mjs` après le build, en utilisant Python 3 du système,
@@ -379,8 +393,9 @@ capture sa page courante. Elle rejette le remplacement du document pendant la pr
 sans modifier l'état de la vue. Il n'y a ni cadres, ni boîtes de dialogue, ni téléchargements, ni commandes
 d'imprimante.
 
-L'instantané utilise l'apparence d'affichage enregistrée. Les réglages d'impression de calque, NonPrinting et d'imprimante
-enregistrés ne sont pas appliqués ; les dimensions du dessin ne correspondent ni au format de papier de l'imprimante ni à
+L'instantané utilise l'apparence d'affichage enregistrée et contient ce qui s'imprime : l'indicateur d'impression de
+chaque calque et `NonPrinting` sont appliqués (voir [Ce qu'un export omet](#what-an-export-leaves-out)).
+Les réglages d'imprimante enregistrés ne sont pas appliqués ; les dimensions du dessin ne correspondent ni au format de papier de l'imprimante ni à
 l'échelle d'impression. Le résultat inclut ces limitations. Des garde-fous bornent les pages sélectionnées,
 les octets agrégés, les arrière-plans répétés, les dimensions des images raster, le travail sur le texte et les tracés, et
 les validations répétées du modèle entier. Les appelants peuvent abaisser les limites. Les SVG distincts doivent

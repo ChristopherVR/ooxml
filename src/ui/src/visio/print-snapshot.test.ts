@@ -61,7 +61,7 @@ describe('immutable, display-based print artifacts', () => {
 			expect(xml.documentElement.getAttribute('width')).toBe(`${page.drawingSize.width}in`);
 			expect(new TextEncoder().encode(page.svg).byteLength).toBe(page.byteLength);
 		}
-		expect(result.limitations.join(' ')).toMatch(/Saved print visibility.*not applied/);
+		expect(result.limitations.join(' ')).toMatch(/saved Print flag of each layer/);
 		expect(result.limitations.join(' ')).toContain('NonPrinting');
 		expect(result.limitations.join(' ')).toContain('Saved printer settings are unsupported');
 		expect(result.limitations.join(' ')).toContain('does not print');
@@ -129,6 +129,36 @@ describe('immutable, display-based print artifacts', () => {
 		const result = createPrintSnapshot(model, { pageIndices: [0] });
 		expect(parse(result.pages[0]!.svg).querySelector('g > title')).toBeNull();
 		expect(model.pages[0]!.shapes[0]!.hidden).toBe(true);
+	});
+	it('prints a layer that prints though it is hidden, and not one that only shows', () => {
+		const model = scene(1);
+		const [first] = model.pages[0]!.shapes;
+		const on = (id: string, layerHidden: boolean) => ({
+			...structuredClone(first!),
+			id,
+			accessibilityTitle: `Shape ${id}`,
+			hidden: layerHidden,
+			layerIds: [layerHidden ? '0' : '1'],
+			visibility: {
+				layerHidden,
+				guide: false,
+				noShow: false,
+				layerPrintSummary: layerHidden ? ('all-enabled' as const) : ('all-disabled' as const),
+			},
+		});
+		model.pages[0]!.shapes = [on('21', true), on('22', false)];
+		model.pages[0]!.layers = [
+			{ id: '0', name: 'Prints', visible: false, printable: true, locked: false },
+			{ id: '1', name: 'Shows', visible: true, printable: false, locked: false },
+		];
+		const shown = (svg: string) =>
+			['21', '22'].map((id) => svg.includes(`<title>Shape ${id}</title>`));
+		const printed = createPrintSnapshot(model, { pageIndices: [0] }).pages[0]!.svg;
+		expect(shown(printed)).toEqual([true, false]);
+		expect(shown(exportPageSvg(model, 0, { output: 'print' }).svg)).toEqual([true, false]);
+		expect(shown(exportPageSvg(model, 0, { output: 'picture' }).svg)).toEqual([false, false]);
+		// Visio's own SVG export holds what shows.
+		expect(shown(exportPageSvg(model, 0).svg)).toEqual([false, true]);
 	});
 });
 

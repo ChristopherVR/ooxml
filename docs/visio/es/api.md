@@ -185,8 +185,8 @@ Los cambios de capa sincronizan el renderizado, la selección y la búsqueda sin
 documento. Las guías, NoShow y las formas ocultas heredadas descritas de forma incompleta no pueden
 mostrarse mediante una anulación de capa. El panel accesible muestra como máximo 200 capas únicas
 y anuncia el truncamiento; la API permite como máximo 25 000 anulaciones con alcance de documento.
-El SVG y los artefactos de impresión siguen usando la visibilidad guardada. Los colores de capa, su edición y la
-política de impresión guardada no están implementados.
+Las exportaciones y los artefactos de impresión siguen usando lo que el dibujo tiene guardado: véase
+[Qué omite una exportación](#what-an-export-leaves-out).
 
 ## Pestañas de complementos de la cinta {#ribbon-add-in-tabs}
 
@@ -353,7 +353,7 @@ else save(controller.exportVsdx().bytes);
 
 ## Exportación SVG estática {#static-svg-export}
 
-`exportPageSvg(model, pageIndex, { maxBytes })` y el `exportSvg()` de cada manejador montado o nativo
+`exportPageSvg(model, pageIndex, { maxBytes, output })` y el `exportSvg()` de cada manejador montado o nativo
 devuelven una instantánea de la página actual sin modificar el documento,
 la selección ni la ventana de visualización. La exportación incluye los fondos admitidos, los recursos
 rasterizados incrustados y las notas de compatibilidad visibles en la descripción y los metadatos del SVG. La exportación SVG
@@ -365,6 +365,20 @@ pueden rechazar contenido cuya serialización final sería menor. Las fuentes no
 el texto y la maquetación siguen siendo aproximados. Se conservan las dimensiones físicas de la página;
 los rasterizadores posteriores deben limitar las dimensiones y el área en píxeles de su salida
 antes de reservar una superficie de imagen. Esta función solo escribe SVG; Archivo > Exportar en el visor escribe páginas como imagen en PNG y PDF. Archivo > Imprimir muestra una vista previa de la página actual e imprime esa hoja a través de un marco oculto; la división en páginas de impresión de Visio y los ajustes de impresora guardados no se aplican.
+
+### Qué omite una exportación {#what-an-export-leaves-out}
+
+Una capa tiene una marca Visible y una marca Imprimir, y una forma puede estar marcada como `NonPrinting`
+(forma no imprimible). Como en Visio 16:
+
+| `output`                    | Lo usan                              | Contiene                                                      |
+| --------------------------- | ------------------------------------ | ------------------------------------------------------------- |
+| `'screen'` (predeterminado) | Exportación SVG, miniaturas          | lo que se muestra, digan lo que digan las marcas de impresión |
+| `'picture'`                 | Exportación PNG                      | lo que se muestra y se imprime                                |
+| `'print'`                   | Imprimir, `createPrintSnapshot`, PDF | lo que se imprime, aunque sus capas lo oculten en pantalla    |
+
+Una forma se imprime mientras se imprima alguna de sus capas. Las capas de un grupo omiten solo lo que dibuja
+el propio grupo; sus miembros siguen las suyas. Un grupo marcado como `NonPrinting` se omite con sus miembros.
 
 Las pruebas secundarias opcionales de píxeles en Linux se ejecutan con
 `node scripts/test-svg-rasterization.mjs` tras compilar, con Python 3 del sistema,
@@ -380,8 +394,9 @@ captura su página actual. Rechaza el reemplazo del documento durante la prepara
 sin modificar el estado de la vista. No hay marcos, cuadros de diálogo, descargas ni comandos
 de impresora.
 
-La instantánea usa la apariencia de visualización guardada. Las opciones Imprimir y NonPrinting de las capas y la
-configuración de impresora guardada no se aplican; las dimensiones del dibujo no son el papel de la impresora ni
+La instantánea usa la apariencia de visualización guardada y contiene lo que se imprime: se aplican la marca Imprimir
+de cada capa y `NonPrinting` (véase [Qué omite una exportación](#what-an-export-leaves-out)). La
+configuración de impresora guardada no se aplica; las dimensiones del dibujo no son el papel de la impresora ni
 la escala de impresión. El resultado incluye estas limitaciones. Las protecciones acotan las páginas seleccionadas,
 los bytes agregados, los fondos repetidos, las dimensiones de los rásteres, el trabajo de texto y de trazados y
 las validaciones repetidas del modelo completo. Quien llama puede reducir los límites. Los SVG independientes deben

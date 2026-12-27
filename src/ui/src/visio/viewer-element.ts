@@ -4,6 +4,7 @@ import { assertLoadSize, createWorkerParser } from './worker-parser';
 import { createWorkerEditor } from './worker-editor';
 import { ViewerController, type ViewerState } from './controller';
 import { selectedShape } from './shape-inspector';
+import { renderPage } from './render-svg';
 import { PROTECTED_SHAPE_MESSAGE, wireViewerInputs } from './viewer-input';
 import { viewerStyles } from './styles';
 import { canvasAndRibbonStyles, visioThemeAliases } from './styles/index';
@@ -13,6 +14,7 @@ import { installOfficeUiThemeFor } from '../theme';
 import { ViewerTheme, inDarkOfficeTheme } from './viewer-theme';
 import {
 	normalizeVisioThemeMode,
+	visioOutputDocument,
 	type VisioThemeColors,
 	type VisioThemeMode,
 } from 'ooxml-core/visio/ui';
@@ -734,7 +736,6 @@ export class VisioViewerElement extends BaseElement {
 			);
 		this.#backstage = new ViewerBackstage({
 			root: this.#root,
-			viewport: this.#viewport,
 			fileName: () => this.#fileName,
 			locale: () => this.#locale(),
 			load: async (source, isStored) => {
@@ -773,6 +774,12 @@ export class VisioViewerElement extends BaseElement {
 				}
 			},
 			exportSvg: () => this.exportSvg(),
+			printPage: () => {
+				const { document: model, pageIndex } = this.controller.state;
+				if (!model) return undefined;
+				const output = visioOutputDocument(model, [pageIndex], 'print');
+				return renderPage(output, output.pages[pageIndex]!, { interactive: false });
+			},
 			exportPicture: async (format, choice) => {
 				const { document: model, pageIndex } = this.controller.state;
 				if (!model) throw new Error('Open a drawing before exporting.');
@@ -1536,7 +1543,7 @@ export class VisioViewerElement extends BaseElement {
 		if (!document) throw new Error('Open a document before exporting SVG.');
 		return exportPageSvg(document, pageIndex, options);
 	}
-	/** Prepare only the captured current drawing with saved display visibility. No frame, download, print dialog or state change. */
+	/** Prepare only the captured current drawing, with what prints. No frame, download, print dialog or state change. */
 	createPrintSnapshot(options?: CurrentPagePrintSnapshotOptions): PrintSnapshot {
 		this.#assertAlive();
 		if (

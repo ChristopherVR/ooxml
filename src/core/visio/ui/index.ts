@@ -13,6 +13,7 @@ export * from './foreign-vector-budget';
 export * from './scene-details';
 export * from './scene-validation';
 export * from './snapshot-scene';
+export { visioOutputDocument, type VisioOutput } from './output-scene';
 export * from './page-edit';
 export * from './line-edit';
 export * from './connection-points';

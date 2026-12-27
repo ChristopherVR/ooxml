@@ -8,6 +8,8 @@ import {
 	compatibilityNotes,
 	compatibilityText,
 	type CompatibilityNote,
+	visioOutputDocument,
+	type VisioOutput,
 	visioPatternShapes,
 } from 'ooxml-core/visio/ui';
 import { visioFontStack } from './font-stack';
@@ -19,6 +21,11 @@ export const MAX_SVG_EXPORT_BYTES = 16 * 1024 * 1024;
 export interface SvgExportOptions {
 	/** UTF-8 output ceiling. May lower, but never raise, the 16 MiB safety limit. */
 	maxBytes?: number;
+	/**
+	 * What the page is written for: `screen` (the default, also what Visio's own SVG holds) is what
+	 * shows, `picture` leaves out what does not print, and `print` goes by the print flags alone.
+	 */
+	output?: VisioOutput;
 }
 export interface SvgExportResult {
 	readonly svg: string;
@@ -53,6 +60,7 @@ export function exportPageSvg(
 	assertViewableDocument(model);
 	if (!Number.isSafeInteger(pageIndex) || pageIndex < 0 || pageIndex >= model.pages.length)
 		throw new Error('The SVG export page index is out of range.');
+	model = visioOutputDocument(model, [pageIndex], options.output ?? 'screen');
 	const page = model.pages[pageIndex]!;
 	// Keep drawing dimensions consistent even if host DOM/serializer hooks mutate the source.
 	const { width, height } = page;

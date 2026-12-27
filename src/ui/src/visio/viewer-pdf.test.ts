@@ -342,6 +342,37 @@ describe('PdfVectorPage', () => {
 	});
 });
 
+it('writes what prints, not what shows', async () => {
+	const model = scene();
+	const page = model.pages[0]!;
+	const on = (text: string, layerIds: string[], shows: boolean) => {
+		const shape = structuredClone(page.shapes[0]!);
+		shape.id = text;
+		shape.text.plainText = text;
+		shape.text.runs = [];
+		shape.layerIds = layerIds;
+		shape.hidden = !shows;
+		shape.visibility = {
+			layerHidden: !shows,
+			guide: false,
+			noShow: false,
+			layerPrintSummary: 'unknown',
+		};
+		return shape;
+	};
+	const never = on('Never', [], true);
+	never.visibility!.nonPrinting = true;
+	page.shapes = [on('Prints', ['0'], false), on('Shows', ['1'], true), never];
+	page.connectors = [];
+	page.layers = [
+		{ id: '0', name: 'Prints', visible: false, printable: true, locked: false },
+		{ id: '1', name: 'Shows', visible: true, printable: false, locked: false },
+	];
+	model.pages = [page];
+	const { blob } = await exportDocumentPdfDetailed(document, model);
+	expect(shown(streamText(new Uint8Array(await blob.arrayBuffer())))).toEqual(['Prints']);
+});
+
 describe('embedded fonts', () => {
 	const arial = 'C:/Windows/Fonts/arial.ttf';
 	const unicode = parse(

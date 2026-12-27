@@ -38,8 +38,9 @@ const invalid = () => new Error('The scene exceeds safe snapshot copy limits.');
  * @internal Copy a canonically validated scene without retaining any renderer-used mutable input.
  * The caller validates the result before use. Independent allocation caps also bound a host that
  * changes its arrays while fields are read. Shared raster buffers are copied once per invocation.
- * Inspector metadata, layers and unknown host properties are omitted; connector glue is retained
- * because static SVG needs it to identify dynamic connectors for line jumps.
+ * Inspector metadata and unknown host properties are omitted; connector glue is retained because
+ * static SVG needs it to identify dynamic connectors for line jumps, and layers because printing
+ * leaves out what they do not print.
  */
 export function copySnapshotScene(model: VisioDocument): VisioDocument {
 	const counts = new Map<string, number>();
@@ -335,6 +336,9 @@ export function copySnapshotScene(model: VisioDocument): VisioDocument {
 							]),
 						}
 					: {}),
+				...(shape.layerIds
+					? { layerIds: list(shape.layerIds, 'layer memberships', 100_000, (id) => id) }
+					: {}),
 				transform: matrix(shape.transform),
 				...(shape.lineEnds === undefined
 					? {}
@@ -384,6 +388,13 @@ export function copySnapshotScene(model: VisioDocument): VisioDocument {
 				'drawingSizeType',
 				'drawingResizeType',
 			]),
+			...(page.layers
+				? {
+						layers: list(page.layers, 'layers', 25_000, (layer) =>
+							fields(layer, ['id', 'name', 'visible', 'printable', 'locked']),
+						),
+					}
+				: {}),
 			...(page.theme
 				? {
 						theme: {

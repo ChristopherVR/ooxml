@@ -10,7 +10,7 @@ Which shapes Visio paints when a shape is on several layers, or when a group and
 - Select All takes no shape its layers hide, and no hidden group, even when a member of it shows.
 - A shape whose layers are all non-printing, and one with its own `NonPrinting` set, are missing from the PNG export
   although Visio shows them on screen. Visible and printable are decided apart: hidden and printable plus visible and
-  non-printing is exported. The renderer does not apply either flag.
+  non-printing is exported. `print-flags-native.md` has the measurement of every kind of output.
 - The PDF export goes by the print flags only: it holds every shape on a printable layer, hidden ones included.
 
 ![Visio 16, the renderer before the fix and after it](layer-visibility-native.png)

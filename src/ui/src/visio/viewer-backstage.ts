@@ -37,14 +37,16 @@ import {
 } from './viewer-pdf-options';
 import type { HostFontsOption } from '../fonts/host-fonts';
 import { registerFrameFonts } from '../fonts/frame-fonts';
+import type { RenderResult } from './render-svg';
 
 /** How long a print frame stays when the browser never reports afterprint. */
 const PRINT_FRAME_TIMEOUT_MS = 60_000;
+/** How long the printout waits for its pictures. */
+const PRINT_PICTURES_TIMEOUT_MS = 5000;
 
 /** What the backstage needs from the element; every action delegates to existing APIs. */
 export interface BackstageHost {
 	root: ShadowRoot;
-	viewport: HTMLElement;
 	fileName(): string;
 	/** The display language (`locale`, else the Options language, else the page's): see the translator. */
 	locale(): string;
@@ -61,6 +63,8 @@ export interface BackstageHost {
 	macrosIdle?(): Promise<void> | undefined;
 	exportLegacyCopy?(edits: readonly LegacyVsdEdit[]): Promise<Uint8Array>;
 	exportSvg(): { svg: string; pageIndex: number };
+	/** The current page with what prints, not what shows; undefined without a drawing. */
+	printPage(): RenderResult | undefined;
 	/**
 	 * A vector PDF of the chosen foreground pages with its per-page report, or a PNG of the
 	 * current page (viewer-export).
@@ -147,6 +151,7 @@ export class ViewerBackstage {
 	/** The opened file (`sourceGeneration`) that was saved with edits: no longer the original. */
 	#savedEdits: number | undefined;
 	#asking = false;
+	#previewed: RenderResult | undefined;
 	/** Asks again about what changed while the file picker was open. */
 	#pickedMayOpen: (() => Promise<boolean>) | undefined;
 	#newDrawing: ReturnType<typeof wireNewDrawing> | undefined;
@@ -286,6 +291,8 @@ export class ViewerBackstage {
 			() => {
 				this.#ribbon.setAttribute('file-expanded', 'false');
 				this.#ribbon.focusFile();
+				this.#previewed?.dispose();
+				this.#previewed = undefined;
 			},
 			options,
 		);
@@ -316,6 +323,7 @@ export class ViewerBackstage {
 			events.abort();
 			for (const url of this.#urls) URL.revokeObjectURL(url);
 			this.#urls.clear();
+			this.#previewed?.dispose();
 		};
 	}
 	#announce(command: VisioFileCommand): boolean {
@@ -690,18 +698,19 @@ export class ViewerBackstage {
 			this.#reportFileFailure(error);
 		}
 	}
-	/** The shared print preview shows an inert clone of the rendered page, never parsed markup. */
+	/** The shared print preview shows an inert clone of a rendered page, never parsed markup. */
 	#preview(): void {
 		const preview = this.#root.querySelector<HTMLElement & { pages: Node[] }>(
 			'office-ui-print-preview',
 		)!;
-		const paper = this.host.viewport.querySelector('svg.paper');
-		preview.pages = paper ? [paper] : [];
+		this.#previewed?.dispose();
+		this.#previewed = this.host.printPage();
+		preview.pages = this.#previewed ? [this.#previewed.svg] : [];
 	}
 	#print(): void {
 		const doc = this.host.root.ownerDocument;
-		const paper = this.host.viewport.querySelector('svg.paper');
-		if (!paper || !doc.body) return;
+		const page = doc.body && this.host.printPage();
+		if (!page) return;
 		const frame = doc.createElement('iframe');
 		frame.setAttribute('aria-hidden', 'true');
 		// The printout needs no script: the page's own window reads the frame's document and prints it.
@@ -710,18 +719,28 @@ export class ViewerBackstage {
 		doc.body.append(frame);
 		const target = frame.contentDocument;
 		const view = frame.contentWindow;
-		if (!target || !view) return frame.remove();
-		const clone = target.importNode(paper, true) as SVGSVGElement;
-		clone.removeAttribute('style');
-		clone.setAttribute('width', '100%');
+		if (!target || !view) {
+			page.dispose();
+			return frame.remove();
+		}
+		const paper = target.importNode(page.svg, true);
+		paper.setAttribute('width', '100%');
+		const pictures = [...paper.querySelectorAll('image')].map(
+			(picture) =>
+				new Promise((resolve) => {
+					picture.addEventListener('load', resolve);
+					picture.addEventListener('error', resolve);
+				}),
+		);
 		target.body.style.margin = '0';
-		target.body.append(clone);
+		target.body.append(paper);
 		const fonts = registerFrameFonts(target, this.host.fonts?.());
 		let safety: ReturnType<typeof setTimeout> | undefined;
 		const cleanup = () => {
 			clearTimeout(safety);
 			view.removeEventListener('afterprint', cleanup);
 			fonts?.dispose();
+			page.dispose();
 			frame.remove();
 		};
 		view.addEventListener('afterprint', cleanup, { once: true });
@@ -731,8 +750,15 @@ export class ViewerBackstage {
 			view.focus();
 			view.print();
 		};
-		// The host's faces load into the frame first, so the printout breaks lines as the page does.
-		if (fonts) void fonts.ready.then(print);
+		// The host's faces and the pictures load into the frame first, so the printout has them.
+		if (fonts || pictures.length)
+			void Promise.all([
+				fonts?.ready,
+				Promise.race([
+					Promise.all(pictures),
+					new Promise((resolve) => setTimeout(resolve, PRINT_PICTURES_TIMEOUT_MS)),
+				]),
+			]).then(print);
 		else print();
 	}
 	async #close(): Promise<void> {
