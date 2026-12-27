@@ -38,6 +38,11 @@ export function resolveParagraphMarkRange(
 		parseLayout(tr.doc.attrs.sections)?.some((section) => section.endsAtBlockId === current.id)
 	)
 		throw new Error('Cannot resolve a paragraph mark across a section boundary.');
+	// An empty paragraph before a table joins with nothing: it goes, as Word removes it.
+	if (!keepBreak && following?.type.name === 'table') {
+		tr.delete(pos, nextPos);
+		return;
+	}
 	const blocks = [current];
 	if (following?.type.name === 'paragraph')
 		blocks.push(paragraphFromAttrs(following.attrs, String(following.attrs.id), []));

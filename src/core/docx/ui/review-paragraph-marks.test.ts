@@ -101,10 +101,28 @@ it('keeps colliding paragraph revision ids from different authors separate', () 
 	expect(editor.state.doc.childCount).toBe(2);
 	expect(collectRevisionRanges(editor.state.doc).map((range) => range.author)).toEqual(['Bob']);
 });
-for (const boundary of ['last', 'table', 'section'])
+for (const [kind, text] of [
+	['insert', 'first'],
+	['insert', ''],
+	['delete', ''],
+] as const)
+	it(`resolves a ${kind} mark before a table, the paragraph holding "${text}"`, () => {
+		const first = paragraph('first', kind);
+		const table = schema.node('table', null, paragraph('last'));
+		const editor = view([text ? first : first.type.create(first.attrs), table]);
+		const initial = editor.state.doc;
+		expect((kind === 'insert' ? rejectAllChanges : acceptAllChanges)(editor)).toBe(true);
+		// Text cannot be joined with a table and keeps its break; an empty paragraph goes.
+		expect(editor.state.doc.children.map((node) => node.type.name)).toEqual(
+			text ? ['paragraph', 'table'] : ['table'],
+		);
+		expect(collectRevisionRanges(editor.state.doc)).toEqual([]);
+		expect(undo(editor.state, editor.dispatch.bind(editor))).toBe(true);
+		expect(editor.state.doc.eq(initial)).toBe(true);
+	});
+for (const boundary of ['last', 'section'])
 	it(`preserves the document when removing an unsupported ${boundary} boundary`, () => {
 		const nodes = [paragraph('first', 'insert')];
-		if (boundary === 'table') nodes.push(schema.node('table', null, paragraph('last')));
 		if (boundary === 'section') nodes.push(paragraph('last'));
 		const editor = view(nodes, boundary === 'section' ? '[{"endsAtBlockId":"first"}]' : null);
 		const initial = editor.state.doc;
