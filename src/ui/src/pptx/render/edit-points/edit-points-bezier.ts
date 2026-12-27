@@ -5,6 +5,7 @@
  *
  * @module render/edit-points/edit-points-bezier
  */
+import { cubicRange } from 'ooxml-core/geometry';
 import type { EditPoint } from './edit-points-types';
 
 /** A cubic from `p0` to `p3` with controls `p1`, `p2`. */
@@ -46,27 +47,6 @@ export function splitCubic(c: CubicBezier, t: number): [CubicBezier, CubicBezier
 	];
 }
 
-/** Parameters in (0, 1) where one coordinate of the cubic has a turning point. */
-function extremaParams(a: number, b: number, c: number, d: number): number[] {
-	// Derivative of the cubic in one axis: 3(qa t^2 + qb t + qc).
-	const qa = -a + 3 * b - 3 * c + d;
-	const qb = 2 * (a - 2 * b + c);
-	const qc = b - a;
-	const out: number[] = [];
-	if (Math.abs(qa) < 1e-12) {
-		if (Math.abs(qb) > 1e-12) {
-			out.push(-qc / qb);
-		}
-	} else {
-		const disc = qb * qb - 4 * qa * qc;
-		if (disc >= 0) {
-			const root = Math.sqrt(disc);
-			out.push((-qb + root) / (2 * qa), (-qb - root) / (2 * qa));
-		}
-	}
-	return out.filter((t) => t > 0 && t < 1);
-}
-
 /** Tight bounds of a cubic (not the looser hull of its control points). */
 export function cubicBounds(c: CubicBezier): {
 	minX: number;
@@ -74,23 +54,8 @@ export function cubicBounds(c: CubicBezier): {
 	maxX: number;
 	maxY: number;
 } {
-	const ts = [
-		0,
-		1,
-		...extremaParams(c.p0.x, c.p1.x, c.p2.x, c.p3.x),
-		...extremaParams(c.p0.y, c.p1.y, c.p2.y, c.p3.y),
-	];
-	let minX = Infinity;
-	let minY = Infinity;
-	let maxX = -Infinity;
-	let maxY = -Infinity;
-	for (const t of ts) {
-		const p = cubicPointAt(c, t);
-		minX = Math.min(minX, p.x);
-		minY = Math.min(minY, p.y);
-		maxX = Math.max(maxX, p.x);
-		maxY = Math.max(maxY, p.y);
-	}
+	const [minX, maxX] = cubicRange(c.p0.x, c.p1.x, c.p2.x, c.p3.x);
+	const [minY, maxY] = cubicRange(c.p0.y, c.p1.y, c.p2.y, c.p3.y);
 	return { minX, minY, maxX, maxY };
 }
 

@@ -1,5 +1,6 @@
 import type { VisioMatrix } from '../model';
 import { parsePath } from '../../geometry/absolute-svg-path';
+import { cubicRange } from '../../geometry/cubic-range';
 
 /** A box in inches, y up. */
 export type VisioBox = readonly [left: number, bottom: number, right: number, top: number];
@@ -28,24 +29,6 @@ export function moveVisioBox(box: VisioBox, [a, b, c, d, e, f]: VisioMatrix): Vi
 
 type Point = readonly [x: number, y: number];
 
-/** Where a cubic turns on one axis: the values at its ends and at the parameters in between. */
-function cubicRange(p: readonly [number, number, number, number]): number[] {
-	const [p0, p1, p2, p3] = p;
-	const values = [p0, p3];
-	// The derivative is a t^2 + b t + c.
-	const a = p3 - p0 + 3 * (p1 - p2),
-		b = 2 * (p0 - 2 * p1 + p2),
-		c = p1 - p0;
-	const root = Math.sqrt(b * b - 4 * a * c);
-	const turns = Math.abs(a) < 1e-12 ? [-c / b] : [(-b + root) / (2 * a), (-b - root) / (2 * a)];
-	for (const t of turns)
-		if (t > 0 && t < 1) {
-			const u = 1 - t;
-			values.push(u * u * u * p0 + 3 * u * t * (u * p1 + t * p2) + t * t * t * p3);
-		}
-	return values;
-}
-
 /**
  * The upright box around path data moved by `m`: where its curves reach, not where their control
  * points lie. `undefined` for data that draws nothing or cannot be read.
@@ -65,18 +48,26 @@ export function visioPathBox(path: string, m: VisioMatrix): VisioBox | undefined
 		if (segment.t === 'C') {
 			const one = at(segment.x1, segment.y1),
 				two = at(segment.x2, segment.y2);
-			const xs = cubicRange([from[0], one[0], two[0], to[0]]),
-				ys = cubicRange([from[1], one[1], two[1], to[1]]);
-			box = joinVisioBoxes(box, [
-				Math.min(...xs),
-				Math.min(...ys),
-				Math.max(...xs),
-				Math.max(...ys),
-			]);
+			const [left, right] = cubicRange(from[0], one[0], two[0], to[0]),
+				[bottom, top] = cubicRange(from[1], one[1], two[1], to[1]);
+			box = joinVisioBoxes(box, [left, bottom, right, top]);
 		} else if (segment.t === 'L') box = joinVisioBoxes(box, [...from, ...from]);
 		if (segment.t === 'M') start = to;
 		else box = joinVisioBoxes(box, [...to, ...to]);
 		from = to;
 	}
 	return box?.every(Number.isFinite) ? box : undefined;
+}
+
+/** Path data moved by `m`, as absolute segments. Data that cannot be read draws nothing. */
+export function moveVisioPath(path: string, [a, b, c, d, e, f]: VisioMatrix): string {
+	const at = (x: number, y: number) => `${a * x + c * y + e} ${b * x + d * y + f}`;
+	return (parsePath(path) ?? [])
+		.map((segment) => {
+			if (segment.t === 'Z') return 'Z';
+			const controls =
+				segment.t === 'C' ? `${at(segment.x1, segment.y1)} ${at(segment.x2, segment.y2)} ` : '';
+			return `${segment.t} ${controls}${at(segment.x, segment.y)}`;
+		})
+		.join(' ');
 }

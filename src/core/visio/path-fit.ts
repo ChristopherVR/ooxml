@@ -1,3 +1,5 @@
+import { cubicRange } from '../geometry/cubic-range';
+
 /** A point in any consistent planar coordinate system (inches). */
 export interface VisioPathPoint {
 	x: number;
@@ -189,17 +191,30 @@ export function visioPathSamples(
 	return result;
 }
 
-/** Bounding box of the drawn path (sampled for curves). */
+/** Bounding box of the drawn path (sampled for arcs). */
 export function visioPathBounds(
 	start: VisioPathPoint,
 	segments: readonly VisioPathSegment[],
 ): { minX: number; minY: number; maxX: number; maxY: number } {
-	const samples = visioPathSamples(start, segments, 32);
+	const xs = [start.x],
+		ys = [start.y];
+	let from = start;
+	for (const segment of segments) {
+		if (segment.kind === 'cubic') {
+			xs.push(...cubicRange(from.x, segment.x1, segment.x2, segment.x));
+			ys.push(...cubicRange(from.y, segment.y1, segment.y2, segment.y));
+		} else
+			for (const point of segment.kind === 'arc' ? visioArcSamples(from, segment, 64) : [segment]) {
+				xs.push(point.x);
+				ys.push(point.y);
+			}
+		from = segment;
+	}
 	return {
-		minX: Math.min(...samples.map((point) => point.x)),
-		minY: Math.min(...samples.map((point) => point.y)),
-		maxX: Math.max(...samples.map((point) => point.x)),
-		maxY: Math.max(...samples.map((point) => point.y)),
+		minX: Math.min(...xs),
+		minY: Math.min(...ys),
+		maxX: Math.max(...xs),
+		maxY: Math.max(...ys),
 	};
 }
 
