@@ -2254,7 +2254,11 @@ installed Visio 16 build is used to check that saved files open without repair.
       theme line gradient with a direction are not drawn as gradients. The reflection of a group is
       not drawn for its members. A line thinner than a pixel is drawn paler than Visio's export
       draws it. A layer's color does not replace the colors of its shapes. The Format Shape pane
-      reads the theme of a group member from the page, not from its group.
+      reads the theme of a group member from the page, not from its group. Visio paints its own
+      themes (scheme IDs below 60) from built-in copies: the background color of a hatch that a
+      shape sets over such a theme is a guess (`approximate-theme-background`), and a drawing whose
+      theme part was changed or left out looks different. A drawing made by an earlier version of
+      this app shows its theme here, but in Visio only after a theme is picked again.
 
 - [ ] **P1** Legacy `.vsd` is preview only (no groups, masters, styles, connections, layers or
       text formats; no conversion or editing). `.vdx` opens as a read-only preview

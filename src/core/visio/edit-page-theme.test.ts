@@ -260,6 +260,62 @@ describe('page theme edits', () => {
 		).rejects.toMatchObject({ code: 'INVALID_EDIT' });
 	});
 
+	it('makes a drawing of an earlier version follow the theme that is picked again', async () => {
+		// Those had no selectors in the root style, and a theme part Visio takes no notice of.
+		const themed = await editVsdx(await drawing(), [
+			{ type: 'set-page-theme', pageId: page, theme: 'harbor' },
+		]);
+		const zip = await JSZip.loadAsync(themed.bytes);
+		const read = (name: string) => zip.file(name)!.async('string');
+		const selector =
+			/<Cell N="(?:(?:Color|Effect|Connector|Font)SchemeIndex|(?:Theme|VariationColor|VariationStyle)Index)" V="65534"\/>/g;
+		const styles = await read('visio/document.xml');
+		const part = await read('visio/theme/theme1.xml');
+		const without = (xml: string, name: string) =>
+			xml.slice(0, xml.indexOf(`<vt:${name}>`)) +
+			xml.slice(xml.indexOf(`</vt:${name}>`) + 6 + name.length);
+		zip.file('visio/document.xml', styles.replace(selector, ''));
+		zip.file('visio/theme/theme1.xml', without(without(part, 'fillStyles'), 'themeScheme'));
+		const old = await zip.generateAsync({ type: 'uint8array' });
+		const { bytes } = await editVsdx(old, [
+			{ type: 'set-page-theme', pageId: page, theme: 'harbor' },
+		]);
+		const saved = await JSZip.loadAsync(bytes);
+		expect(await saved.file('visio/theme/theme1.xml')!.async('string')).toBe(part);
+		const now = await saved.file('visio/document.xml')!.async('string');
+		expect(now.match(selector)).toHaveLength(7);
+		// Visio's own root style names no theme on purpose.
+		const native = await JSZip.loadAsync(old);
+		const own = (await native.file('visio/document.xml')!.async('string')).replaceAll(
+			'"Normal"',
+			'"No Style"',
+		);
+		native.file('visio/document.xml', own);
+		const kept = await editVsdx(await native.generateAsync({ type: 'uint8array' }), [
+			{ type: 'set-page-theme', pageId: page, theme: 'harbor' },
+		]);
+		const left = await (
+			await JSZip.loadAsync(kept.bytes)
+		)
+			.file('visio/document.xml')!
+			.async('string');
+		expect(left.match(selector)).toBeNull();
+	});
+
+	it('shows what Visio shows when only the colors of a theme are picked', async () => {
+		const styled = await editVsdx(await drawing(), [
+			{ type: 'format-shape', pageId: page, shapeId: '1', quickStyle: { color: 100, matrix: 3 } },
+		]);
+		const { bytes } = await editVsdx(styled.bytes, [
+			{ type: 'set-page-theme', pageId: page, colors: 'harbor' },
+		]);
+		// Visio 16 for the first color of the variant (1F78B4) in matrix 3.
+		expect((await shapes(bytes))[0]!.style).toMatchObject({
+			fill: '#799cc4',
+			lineColor: '#186395',
+		});
+	});
+
 	it('refuses invalid commands, mixed transactions and variants without a theme', async () => {
 		expect(() => snapshotPageTheme({ type: 'set-page-theme', pageId: page })).toThrow();
 		expect(() =>

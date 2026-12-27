@@ -28,8 +28,9 @@ describe('Visio theme line widths and unresolved effects', () => {
 		for (const [type, matrix, width] of [
 			[1, 1, 1 / 72],
 			[3, 3, 1 / 72],
-			// Visio reads three formats of a connector scheme; past them a line is 0.75 pt wide.
-			[3, 4, 0.75 / 72],
+			// Past the three formats of a connector scheme, one of Visio's own IDs (42) gives the root
+			// style. This drawing has none, so the weight stays at its default.
+			[3, 4, 0.01],
 			[2, 4, 1 / 72],
 		] as const)
 			expect(

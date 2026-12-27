@@ -18,7 +18,8 @@ interface Recorded {
 }
 const url = new URL('./__fixtures__/theme-paint-native.vsdx', import.meta.url);
 const { pages, diagnostics } = await parseVsdx(new Uint8Array(readFileSync(url)));
-const shapes = pages[0]!.shapes;
+// Two corner marks follow the cases of a page.
+const shapes = pages.flatMap((page) => page.shapes.slice(0, -2));
 const cases = recorded.cases.map((entry, index) => ({
 	name: entry.name,
 	shape: entry.name.startsWith('member') ? shapes[index]!.children[0]! : shapes[index]!,
@@ -55,8 +56,7 @@ function gradient(actual: VisioFillGradient | undefined, rows: readonly Stop[]) 
 }
 
 it('covers every case, and understands each gradient', () => {
-	// Two corner marks follow the cases.
-	expect(shapes).toHaveLength(cases.length + 2);
+	expect(shapes).toHaveLength(cases.length);
 	expect(diagnostics.filter((entry) => /theme|unresolved/.test(entry.code))).toEqual([]);
 });
 
@@ -134,8 +134,9 @@ describe('the effects of a themed shape, as Visio 16 resolves them', () => {
 					({ shape: { style } }) =>
 						[style.glow, style.softEdges, style.reflection, style.bevel].filter(Boolean).length,
 				);
-		expect(found('of the FillStyle')).toEqual([1, 1, 1, 1]);
-		expect(found('of the LineStyle')).toEqual([0, 0, 0, 0]);
+		// The last of each is the style with Quick Style selectors, which has no effect of its own.
+		expect(found('of the FillStyle')).toEqual([1, 1, 1, 1, 0]);
+		expect(found('of the LineStyle')).toEqual([0, 0, 0, 0, 0]);
 	});
 });
 

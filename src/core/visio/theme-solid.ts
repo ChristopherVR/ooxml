@@ -8,7 +8,7 @@
  */
 import type { VisioBevel } from './bevel-3d';
 import type { Cells } from './sheet';
-import { colorChoice, drawingPaint, themeChild } from './theme-color';
+import { colorChoice, drawingPaint, NO_COLORS, perFormat, themeChild } from './theme-color';
 import { themeFormat, type ThemeResources } from './theme-resolve';
 
 const PRESETS = [
@@ -36,15 +36,23 @@ export interface ThemeSolid {
 	/** Contour width in inches and its colour, when the theme gives one. */
 	contour?: { size: number; color?: string };
 }
+const solidFormat = perFormat((style) => {
+	const solid = themeChild(style, 'sp3d');
+	return {
+		solid,
+		top: themeChild(solid, 'bevelT'),
+		contour: colorChoice(themeChild(solid, 'contourClr')),
+	};
+});
 export function themeSolid(
 	cells: Cells,
 	resources: ThemeResources,
 	placeholder: string,
 ): ThemeSolid | undefined {
-	const solid = themeChild(themeFormat(cells, 'Effects', resources), 'sp3d');
+	const style = themeFormat(cells, 'Effects', resources);
+	const { solid, top, contour } = (style && solidFormat(style, NO_COLORS, undefined)) ?? {};
 	if (!solid) return undefined;
 	const result: ThemeSolid = {};
-	const top = themeChild(solid, 'bevelT');
 	if (top) {
 		const type = PRESETS.indexOf(top.getAttribute('prst') ?? 'circle') + 1;
 		if (type > 0)
@@ -56,11 +64,7 @@ export function themeSolid(
 	}
 	const size = measure(solid, 'contourW', 0);
 	if (size > 0) {
-		const paint = drawingPaint(
-			colorChoice(themeChild(solid, 'contourClr')),
-			new Map(),
-			placeholder,
-		);
+		const paint = drawingPaint(contour, NO_COLORS, placeholder);
 		result.contour = { size, ...(paint ? { color: paint.color } : {}) };
 	}
 	return result;

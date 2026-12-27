@@ -44,7 +44,6 @@ export function styleSheet(
 			: category === 'FillStyle'
 				? 'EnableFillProps'
 				: 'EnableTextProps';
-	if (number(style.sheet.cells, enabledCell, 1, context.report) === 0) return emptySheet();
 	if (visited.size > 64)
 		throw new VisioPackageError('STYLE_DEPTH_LIMIT', 'Style inheritance depth limit exceeded.');
 	visited.add(key);
@@ -53,19 +52,22 @@ export function styleSheet(
 		parent !== undefined && parent !== id
 			? styleSheet(parent, category, context, visited)
 			: emptySheet();
+	// Visio 16 looks through a style that does not have the category, to the one it is based on.
+	if (number(style.sheet.cells, enabledCell, 1, context.report) === 0) {
+		context.styleCache.set(key, inherited);
+		return inherited;
+	}
 	const full = mergeSheets(inherited, style.sheet);
+	// Visio 16 takes the theme and Quick Style selectors from the FillStyle alone, those of the line
+	// and the text included (`theme-paint-native.md`).
 	const pattern =
 		category === 'LineStyle'
-			? /^(Line|BeginArrow|EndArrow|Rounding|QuickStyleLine)/
+			? /^(Line|BeginArrow|EndArrow|Rounding|Lock(Width|Height|Aspect)$)/
 			: category === 'FillStyle'
-				? /^(Fill|Shdw|ShapeShdw|QuickStyleFill|QuickStyleShadowColor|QuickStyleEffectsMatrix|RotateGradientWithShape|UseGroupGradient|Glow|SoftEdges|Reflection|Bevel)/
-				: /^(LeftMargin|RightMargin|TopMargin|BottomMargin|VerticalAlign|TextBkgnd|TextBkgndTrans|QuickStyleFont.*)$/;
-	const themeSelectors =
-		/^(ThemeIndex|ColorSchemeIndex|EffectSchemeIndex|ConnectorSchemeIndex|FontSchemeIndex|VariationColorIndex|VariationStyleIndex|QuickStyleType|QuickStyleVariation|LockWidth|LockHeight|LockAspect)$/;
+				? /^(Fill|Shdw|ShapeShdw|QuickStyle|(Color|Effect|Connector|Font)SchemeIndex$|(Theme|VariationColor|VariationStyle)Index$|RotateGradientWithShape|UseGroupGradient|Glow|SoftEdges|Reflection|Bevel|Lock(Width|Height|Aspect)$)/
+				: /^(LeftMargin|RightMargin|TopMargin|BottomMargin|VerticalAlign|TextBkgnd|TextBkgndTrans|Lock(Width|Height|Aspect))$/;
 	const result = {
-		cells: new Map(
-			[...full.cells].filter(([key]) => pattern.test(key) || themeSelectors.test(key)),
-		),
+		cells: new Map([...full.cells].filter(([key]) => pattern.test(key))),
 		sections: new Map(
 			[...full.sections].filter(
 				([, section]) =>

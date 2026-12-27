@@ -8,7 +8,7 @@
  */
 import type { Cells, Sheet } from './sheet';
 import type { VisioTheme } from './theme';
-import { drawingPaint, integer, type ThemeColorSource } from './theme-color';
+import { drawingPaint, integer, NO_COLORS, type ThemeColorSource } from './theme-color';
 
 export interface ThemeResources {
 	themes?: VisioTheme[];
@@ -56,18 +56,39 @@ function inheritedIndex(
 	if (cells.has(name) && local === undefined) return undefined;
 	if (local !== undefined && local !== 65534) return local;
 	const value = cellNumber(page, name);
-	return page?.has(name) && value === undefined ? undefined : (value ?? fallback);
+	if (page?.has(name) && value === undefined) return undefined;
+	// A page has nothing to inherit from: 65534 there, from its style, names no theme.
+	return value === undefined || value === 65534 ? fallback : value;
 }
+type SchemeKey = 'colorId' | 'effectId' | 'connectorId' | 'themeId';
+const SCHEME_KEYS = ['colorId', 'effectId', 'connectorId', 'themeId'] as const;
+const indexes = new WeakMap<readonly VisioTheme[], Map<string, VisioTheme>>();
 function themeFor(
-	themes: VisioTheme[],
+	themes: readonly VisioTheme[] | undefined,
 	id: number | undefined,
-	key: 'colorId' | 'effectId' | 'connectorId' | 'themeId',
+	key: SchemeKey,
 ): VisioTheme | undefined {
-	if (id === undefined || id === 0 || id >= 65534) return undefined;
-	// A page that mixes schemes makes Visio save a part for each mix, which repeats the shared ones.
-	// The repeats are the same; Visio 16 mostly takes the last part when they are made to differ.
-	return themes.filter((theme) => theme[key] === id).at(-1);
+	if (!themes || !namesTheme(id)) return undefined;
+	let index = indexes.get(themes);
+	if (!index) {
+		index = new Map();
+		// A page that mixes schemes makes Visio save a part for each mix, which repeats the shared
+		// ones. The repeats are the same; Visio 16 mostly takes the last when they are made to differ.
+		for (const theme of themes)
+			for (const name of SCHEME_KEYS)
+				if (theme[name] !== undefined) index.set(`${name}:${theme[name]}`, theme);
+		indexes.set(themes, index);
+	}
+	return index.get(`${key}:${id}`);
 }
+const namesTheme = (id: number | undefined): id is number =>
+	id !== undefined && id !== 0 && id < 65534;
+/**
+ * Scheme IDs below this are Visio's own themes. It has those built in and paints with them, whatever
+ * the part in the drawing says, and has other rules for them. Measured: 1 to 59 against 60 to 1000.
+ */
+export const FIRST_CUSTOM_SCHEME = 60;
+
 const QUICK_COLORS = [
 	'dk1',
 	'lt1',
@@ -102,17 +123,31 @@ function quickColor(
 	return drawingPaint(color ?? theme.colors.get('accent1'), theme.colors)?.color;
 }
 export type ThemeCategory = 'Fill' | 'Line' | 'Font' | 'Effects';
-export interface ThemeSelection {
-	/** The theme of the effect or connector scheme. */
-	theme: VisioTheme;
-	connector: boolean;
-	/** Whether the theme's line ends apply: to a connector that Visio routes, or by type 3. */
-	ends: boolean;
-	matrix: number;
-	/** Undefined when the scheme has no format for the matrix; Visio then uses a plain one. */
-	format: Element | undefined;
-}
-/** Select saved format indices independently of colors, except explicit root-format selection. */
+export type ThemeSelection =
+	/** The root style's own values, colours included. */
+	| { kind: 'root' }
+	/** The formats of a colour scheme that is chosen without an effect or connector scheme. */
+	| { kind: 'default'; connector: boolean; matrix: number }
+	| {
+			kind: 'theme';
+			/** The theme of the effect or connector scheme. */
+			theme: VisioTheme;
+			connector: boolean;
+			/** Whether the theme's line ends apply: to a connector that Visio routes, or by type 3. */
+			ends: boolean;
+			matrix: number;
+			/** Undefined when the scheme has no format for the matrix; Visio then uses a plain one. */
+			format: Element | undefined;
+	  };
+const SCHEMES = [
+	['ColorSchemeIndex', 'colorId'],
+	['EffectSchemeIndex', 'effectId'],
+	['ConnectorSchemeIndex', 'connectorId'],
+] as const;
+/**
+ * Select what a category is painted with. Undefined when no theme applies, or when it depends on
+ * something this drawing does not hold: a malformed index, or a theme of Visio's own left out.
+ */
 export function themeSelection(
 	cells: Cells,
 	category: ThemeCategory,
@@ -120,56 +155,70 @@ export function themeSelection(
 ): ThemeSelection | undefined {
 	// Root selection is authoritative even when its saved cache is absent or unusable.
 	if (rootThemeSelected(cells, resources) || !resources.themes?.length) return undefined;
+	const { themes, pageCells } = resources;
 	const type = cells.has('QuickStyleType') ? cellNumber(cells, 'QuickStyleType') : 0;
 	if (type === undefined) return undefined;
+	// One index that names no theme sends every shape back to the root style, connector or not.
+	for (const [name, key] of SCHEMES) {
+		const id = inheritedIndex(cells, pageCells, name, 0);
+		if (namesTheme(id) && id >= FIRST_CUSTOM_SCHEME && !themeFor(themes, id, key))
+			return { kind: 'root' };
+	}
 	const oneD = cellNumber(cells, 'OneD') === 1 || (cells.has('BeginX') && cells.has('EndX'));
 	// 0 goes by the shape, 1 and 3 are connectors, 2 and anything else is a two-dimensional shape.
 	const connector = type === 1 || type === 3 || (type === 0 && oneD);
 	const scheme = connector ? 'ConnectorSchemeIndex' : 'EffectSchemeIndex';
-	const theme = themeFor(
-		resources.themes,
-		inheritedIndex(cells, resources.pageCells, scheme, 0),
-		connector ? 'connectorId' : 'effectId',
-	);
-	if (!theme) return undefined;
+	const id = inheritedIndex(cells, pageCells, scheme, 0);
+	const theme = themeFor(themes, id, connector ? 'connectorId' : 'effectId');
+	const colorId = inheritedIndex(cells, pageCells, 'ColorSchemeIndex', 0);
+	const colored = themeFor(themes, colorId, 'colorId');
+	if (!theme && (id !== 0 || !colored)) return undefined;
+	if (!colored && namesTheme(colorId)) return undefined;
 	let matrix = cellNumber(cells, `QuickStyle${category}Matrix`);
 	if (matrix === undefined) return undefined;
 	if (matrix >= 100 && matrix <= 103) {
-		const variant = inheritedIndex(cells, resources.pageCells, 'VariationStyleIndex', 0) ?? -1;
+		const variant = inheritedIndex(cells, pageCells, 'VariationStyleIndex', 0) ?? -1;
 		// The variants belong to the theme as a whole; a drawing without that index has the scheme's.
-		const id = inheritedIndex(cells, resources.pageCells, 'ThemeIndex', undefined);
-		const whole = id === 0 ? undefined : (themeFor(resources.themes, id, 'themeId') ?? theme);
-		const style = whole?.variationStyles[variant]?.[matrix - 100];
+		const whole = inheritedIndex(cells, pageCells, 'ThemeIndex', undefined);
+		const source = whole === 0 ? undefined : (themeFor(themes, whole, 'themeId') ?? theme);
+		const style = source?.variationStyles[variant]?.[matrix - 100];
 		const name = category === 'Effects' ? 'effect' : category.toLowerCase();
 		matrix = integer(style?.getAttribute(`${name}Idx`)) ?? 1;
 	}
 	// Visio 16 takes the first format for an index or a variant there is none of.
 	if (matrix > 6) matrix = 1;
+	// Visio 16 reads no more than three paint formats of a connector scheme.
+	const last = connector && category !== 'Effects' ? 3 : 6;
+	const formatted = matrix >= 1 && matrix <= last;
+	if (!theme) return formatted ? { kind: 'default', connector, matrix } : { kind: 'root' };
+	if (!formatted && id! < FIRST_CUSTOM_SCHEME) return { kind: 'root' };
 	const list = {
 		Fill: connector ? theme.connectorFills : theme.fills,
 		Line: connector ? theme.connectorLines : theme.lines,
 		Font: connector ? theme.connectorFonts : theme.fonts,
 		Effects: connector ? theme.connectorEffects : theme.effects,
 	}[category];
-	// Visio 16 reads no more than three paint formats of a connector scheme.
-	const last = connector && category !== 'Effects' ? 3 : 6;
 	return {
+		kind: 'theme',
 		theme,
 		connector,
 		ends: type === 3 || (type === 0 && oneD && !!((cellNumber(cells, 'ObjType') ?? 0) & 2)),
 		matrix,
-		format: matrix >= 1 && matrix <= last ? list[matrix - 1] : undefined,
+		format: formatted ? list[matrix - 1] : undefined,
 	};
 }
-export const themeFormat = (
+export function themeFormat(
 	cells: Cells,
 	category: ThemeCategory,
 	resources: ThemeResources,
-): Element | undefined => themeSelection(cells, category, resources)?.format;
+): Element | undefined {
+	const selection = themeSelection(cells, category, resources);
+	return selection?.kind === 'theme' ? selection.format : undefined;
+}
 
 /**
  * The colour `phClr` stands for in a category's formats, and the scheme its other names refer to.
- * Both are empty without a colour scheme; the formats of an effect scheme still hold then.
+ * Both are empty without a colour scheme (ColorSchemeIndex names none).
  */
 export function themeBaseColor(
 	cells: Cells,
@@ -177,8 +226,8 @@ export function themeBaseColor(
 	resources: ThemeResources,
 ): { colors: ReadonlyMap<string, ThemeColorSource>; base: string | undefined } {
 	const id = inheritedIndex(cells, resources.pageCells, 'ColorSchemeIndex', 0);
-	const theme = themeFor(resources.themes ?? [], id, 'colorId');
-	if (!theme) return { colors: new Map(), base: undefined };
+	const theme = themeFor(resources.themes, id, 'colorId');
+	if (!theme) return { colors: NO_COLORS, base: undefined };
 	const variant = inheritedIndex(cells, resources.pageCells, 'VariationColorIndex', 0);
 	const name = `QuickStyle${category}Color`;
 	// The default of Visio's own styles: the first variant colour.

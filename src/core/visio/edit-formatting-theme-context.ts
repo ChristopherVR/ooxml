@@ -82,8 +82,10 @@ export async function shapeThemeContext(
 		}
 	const context = { styles, styleCache: new Map<string, Sheet>(), report, checkTime: check };
 	let sheet = emptySheet();
+	// Only the FillStyle passes on selectors.
+	for (const selector of selectors)
+		scalar(effectiveShapeCell(shape, document, selector, 'FillStyle'));
 	for (const name of ['LineStyle', 'FillStyle', 'TextStyle'] as const) {
-		for (const selector of selectors) scalar(effectiveShapeCell(shape, document, selector, name));
 		const id =
 			attribute(shape, name) ??
 			attribute(child(document, 'DocumentSheet'), name) ??
@@ -98,12 +100,9 @@ export async function shapeThemeContext(
 	);
 	const pageSheet = child(page, 'PageSheet');
 	if (pageSheet) uniqueFormattingCells(pageSheet);
-	for (const name of ['LineStyle', 'FillStyle', 'TextStyle'] as const) {
-		const id = attribute(pageSheet, name);
-		if (id !== undefined && pageSheet)
-			for (const selector of selectors)
-				scalar(effectiveShapeCell(pageSheet, document, selector, name));
-	}
+	if (pageSheet && attribute(pageSheet, 'FillStyle') !== undefined)
+		for (const selector of selectors)
+			scalar(effectiveShapeCell(pageSheet, document, selector, 'FillStyle'));
 	for (const node of children(pageSheet, 'Cell'))
 		if (selectors.includes(attribute(node, 'N') ?? '')) scalar(node);
 	const root = styles.get('0');

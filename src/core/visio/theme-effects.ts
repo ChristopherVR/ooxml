@@ -6,7 +6,14 @@
  */
 import type { VisioGlow, VisioReflection, VisioShadow } from './model';
 import type { Cells } from './sheet';
-import { colorChoice, drawingPaint, themeChild, themeChildren } from './theme-color';
+import {
+	colorChoice,
+	drawingPaint,
+	perFormat,
+	themeChild,
+	themeChildren,
+	type ThemeColorSource,
+} from './theme-color';
 import { themeBaseColor, themeFormat, type ThemeResources } from './theme-resolve';
 
 export interface ThemeEffects {
@@ -25,13 +32,31 @@ const measure = (node: Element, name: string, fallback = 0): number => {
 /** The effects of the selected theme effect style, or undefined when none is selected. */
 export function themeEffects(cells: Cells, resources: ThemeResources): ThemeEffects | undefined {
 	const style = themeFormat(cells, 'Effects', resources);
+	if (!style) return undefined;
+	// `phClr` is the Quick Style shadow colour, in a glow too.
+	const { colors, base } = themeBaseColor(cells, 'Shadow', resources);
+	const effects = effectFormat(style, colors, base);
+	if (!effects) return undefined;
+	const { shadow, glow, reflection } = effects;
+	// The shapes that use a format share what was read, so each gets its own copy.
+	return {
+		...effects,
+		...(shadow ? { shadow: { ...shadow } } : {}),
+		...(glow ? { glow: { ...glow } } : {}),
+		...(reflection ? { reflection: { ...reflection } } : {}),
+	};
+}
+const effectFormat = perFormat(readEffects);
+function readEffects(
+	style: Element,
+	colors: ReadonlyMap<string, ThemeColorSource>,
+	base: string | undefined,
+): ThemeEffects | undefined {
 	const list = themeChild(style, 'effectLst');
 	if (!list) return undefined;
 	const result: ThemeEffects = {};
 	const shadow = themeChildren(list, 'outerShdw')[0];
-	// `phClr` is the Quick Style shadow colour, in a glow too.
-	const context = themeBaseColor(cells, 'Shadow', resources);
-	const paint = (node: Element) => drawingPaint(colorChoice(node), context.colors, context.base);
+	const paint = (node: Element) => drawingPaint(colorChoice(node), colors, base);
 	const shadowPaint = shadow && paint(shadow);
 	if (shadow && shadowPaint) {
 		const distance = clamp(measure(shadow, 'dist'), 0, 100 * EMU) / EMU;

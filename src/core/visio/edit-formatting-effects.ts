@@ -153,21 +153,25 @@ export async function quickStyleWrites(
 	check: () => void,
 ): Promise<Map<string, FormattingRowContext>> {
 	const { sheet, resources } = await shapeThemeContext(pkg, document, shape, pageId, check);
+	// Visio 16 reads every selector of a style from the FillStyle of a shape.
 	const selectors: [string, number, FormattingWrite['category']][] = [
 		['QuickStyleFillColor', style.color, 'FillStyle'],
 		['QuickStyleShadowColor', style.color, 'FillStyle'],
-		['QuickStyleLineColor', style.color, 'LineStyle'],
-		['QuickStyleFontColor', style.color, 'TextStyle'],
+		['QuickStyleLineColor', style.color, 'FillStyle'],
+		['QuickStyleFontColor', style.color, 'FillStyle'],
 		['QuickStyleFillMatrix', style.matrix, 'FillStyle'],
 		['QuickStyleEffectsMatrix', style.matrix, 'FillStyle'],
-		['QuickStyleLineMatrix', style.matrix, 'LineStyle'],
-		['QuickStyleFontMatrix', style.matrix, 'TextStyle'],
+		['QuickStyleLineMatrix', style.matrix, 'FillStyle'],
+		['QuickStyleFontMatrix', style.matrix, 'FillStyle'],
 		['QuickStyleVariation', 0, 'FillStyle'],
 	];
 	const cells: Cells = new Map(sheet.cells);
 	for (const [name, value] of selectors) cells.set(name, { value: String(value) });
 	const theme = themePaint(cells, resources);
-	const themed = !!theme.fill?.color && !!theme.line?.color && !!theme.font?.color;
+	// A scheme without a format for this matrix shows the root style, not the picked color.
+	const themed = [theme.fill, theme.line, theme.font].every(
+		(part) => part && part !== 'root' && part.color,
+	);
 	for (const [name, value, category] of selectors) add(name, value, category);
 	const fallback = visioFallbackQuickStyle(style);
 	const paint = (name: string, category: FormattingWrite['category'], color: string) =>

@@ -6110,8 +6110,9 @@ An item here works within the scope it describes. It is not a claim of Office pa
 - [x] **P1** Fill, line, text and effect cells that follow the theme take the value Visio 16 gives
       them, cell by cell: Quick Style colors, matrices and variants, pattern fills, gradients with an
       angle, direction or stop of their own, line weight, cap, pattern, rounding and line ends, and
-      the scheme of the group a shape is in. A fill style passes on glow, soft edges, reflection and
-      bevel. Evidence: `src/core/visio/theme-paint-native.test.ts`, recorded from Visio 16
+      the scheme of the group a shape is in. A shape without a format, a color scheme chosen alone
+      and a scheme the drawing lacks look as in Visio too. A fill style passes on glow, soft edges,
+      reflection, bevel and every Quick Style choice. Evidence: `src/core/visio/theme-paint-native.test.ts`, recorded from Visio 16
       (`theme-paint-native.md`).
 
 - [x] **P1** Visio 16 follows our six built-in themes in a drawing made here (fill and line colors

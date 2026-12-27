@@ -49,6 +49,27 @@ export function parsedColorChoice(node: Element | undefined): DrawingColor | und
 	return visioColor(colorChoice(node));
 }
 
+type ColorMap = ReadonlyMap<string, ThemeColorSource>;
+/** The colour map of a drawing or format without one; always the same, so that results are kept. */
+export const NO_COLORS: ColorMap = new Map();
+/**
+ * `read`, run once for each format, colour map and base colour. Every shape of a drawing shares the
+ * formats of its theme, so that a long one must not be walked again for each of them.
+ */
+export function perFormat<T>(
+	read: (format: Element, colors: ColorMap, base: string | undefined) => T,
+): (format: Element, colors: ColorMap, base: string | undefined) => T {
+	const formats = new WeakMap<Element, WeakMap<ColorMap, Map<string | undefined, T>>>();
+	return (format, colors, base) => {
+		let byColors = formats.get(format);
+		if (!byColors) formats.set(format, (byColors = new WeakMap()));
+		let byBase = byColors.get(colors);
+		if (!byBase) byColors.set(colors, (byBase = new Map()));
+		if (!byBase.has(base)) byBase.set(base, read(format, colors, base));
+		return byBase.get(base)!;
+	};
+}
+
 /**
  * The transforms the shared resolver applies exactly as Visio 16 does, in any order. MS-VSDX
  * 2.3.4.2.22 declares hueMod unused, but Visio applies it. `gray` and `inv` differ and stay out.

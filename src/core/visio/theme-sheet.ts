@@ -7,7 +7,7 @@
 import { sectionRows, type Cells, type Report, type Row, type Sheet } from './sheet';
 import { GRADIENT_ROWS, type ThemeGradient } from './theme-gradient';
 import { themePaint, type ThemePaint } from './theme-paint';
-import { rootThemeSelected, type ThemeResources } from './theme-resolve';
+import { rootThemeSelected, themeSelection, type ThemeResources } from './theme-resolve';
 
 const THEMED = 'Themed';
 type Values = Readonly<Record<string, string | number | undefined>>;
@@ -24,20 +24,52 @@ function substitute(cells: Cells, values: Values, missing = false): Cells {
 	return result;
 }
 
-function plainValues({ fill, line }: ThemePaint): Values {
+const FILL_CELLS = [
+	'FillForegnd',
+	'FillBkgnd',
+	'FillPattern',
+	'FillForegndTrans',
+	'FillBkgndTrans',
+	'FillGradientEnabled',
+];
+const LINE_CELLS = [
+	'LineColor',
+	'LineColorTrans',
+	'LineWeight',
+	'LinePattern',
+	'LineCap',
+	'Rounding',
+	'BeginArrow',
+	'BeginArrowSize',
+	'EndArrow',
+	'EndArrowSize',
+	'LineGradientEnabled',
+];
+const EFFECT_CELL = /^(Shdw|ShapeShdw|Glow|SoftEdges|Reflection|Bevel)/;
+/** What the root style saves of these cells. One it does not save stays `Themed`. */
+const rootValues = (cells: Cells | undefined, names: readonly string[]): Values =>
+	Object.fromEntries(
+		names.map((name) => {
+			const value = cells?.get(name)?.value;
+			return [name, value === THEMED ? undefined : value];
+		}),
+	);
+
+function plainValues({ fill, line }: ThemePaint, root: Cells | undefined): Values {
 	return {
-		...(fill
-			? {
+		...(fill === 'root'
+			? rootValues(root, FILL_CELLS)
+			: fill && {
 					FillForegnd: fill.color,
 					FillBkgnd: fill.background,
 					FillPattern: fill.pattern,
 					FillForegndTrans: fill.transparency,
 					FillBkgndTrans: fill.backgroundTransparency,
 					FillGradientEnabled: fill.gradient ? 1 : 0,
-				}
-			: {}),
-		...(line
-			? {
+				}),
+		...(line === 'root'
+			? rootValues(root, LINE_CELLS)
+			: line && {
 					LineColor: line.color,
 					LineColorTrans: line.transparency,
 					LineWeight: line.weight,
@@ -49,8 +81,7 @@ function plainValues({ fill, line }: ThemePaint): Values {
 					EndArrow: line.arrows.end,
 					EndArrowSize: line.arrows.endSize,
 					LineGradientEnabled: line.gradient ? 1 : 0,
-				}
-			: {}),
+				}),
 	};
 }
 
@@ -155,9 +186,11 @@ export function themeSheet(sheet: Sheet, resources: ThemeResources, report: Repo
 	if (!resources.themes?.length || rootThemeSelected(sheet.cells, resources)) return sheet;
 	const paint = themePaint(sheet.cells, resources);
 	let result = sheet;
-	const values = plainValues(paint);
+	const root = resources.rootSheet;
+	const values = plainValues(paint, root?.cells);
 	// Older drawings have no FillGradientEnabled cell: a themed solid fill stands for the gradient.
 	const old =
+		!!paint.fill &&
 		!sheet.cells.has('FillGradientEnabled') &&
 		sheet.cells.get('FillForegnd')?.value === THEMED &&
 		(sheet.cells.get('FillPattern')?.value ?? '1') === '1';
@@ -166,21 +199,47 @@ export function themeSheet(sheet: Sheet, resources: ThemeResources, report: Repo
 		values,
 	);
 	if (cells !== sheet.cells) result = { cells, sections: sheet.sections };
+	const effects = themeSelection(sheet.cells, 'Effects', resources);
+	if (root && effects && !(effects.kind === 'theme' && effects.format)) {
+		const names = [...cells.keys()].filter((name) => EFFECT_CELL.test(name));
+		const plain = substitute(cells, rootValues(root.cells, names));
+		if (plain !== cells) result = { cells: plain, sections: sheet.sections };
+	}
 	for (const [name, part] of [
 		['Fill', paint.fill],
 		['Line', paint.line],
 	] as const) {
 		const enabled = `${name}GradientEnabled`;
 		const on = Number(result.cells.get(enabled)?.value) === 1;
-		if (part?.gradient !== null) {
-			if (part && on) result = gradientSheet(result, name, part.gradient, resources);
+		const gradient = part && part !== 'root' ? part.gradient : undefined;
+		if (gradient !== null) {
+			if (part && on) result = gradientSheet(result, name, gradient, resources);
 		} else if (on || old || sheet.cells.get(enabled)?.value === THEMED)
 			report(
 				'unsupported-theme-gradient',
 				'A theme gradient uses something that is not understood; its Quick Style color is used.',
 			);
 	}
-	return paint.font
-		? characterSheet(result, { Color: paint.font.color, Style: paint.font.style, ColorTrans: 0 })
-		: result;
+	const pattern = Number(result.cells.get('FillPattern')?.value);
+	if (
+		paint.fill &&
+		paint.fill !== 'root' &&
+		paint.fill.guessedBackground &&
+		sheet.cells.get('FillBkgnd')?.value === THEMED &&
+		pattern > 1 &&
+		Number(result.cells.get('FillGradientEnabled')?.value) !== 1
+	)
+		report(
+			'approximate-theme-background',
+			"The background of a fill pattern comes from Visio's own copy of the theme; a lighter shade of the fill color is used.",
+		);
+	if (!paint.font) return result;
+	if (paint.font !== 'root')
+		return characterSheet(result, {
+			Color: paint.font.color,
+			Style: paint.font.style,
+			ColorTrans: 0,
+		});
+	const text = root && sectionRows(root, 'Character')[0]?.cells;
+	return characterSheet(result, rootValues(text, ['Color', 'Style', 'ColorTrans']));
 }

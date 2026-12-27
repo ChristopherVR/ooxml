@@ -21,19 +21,21 @@ try {
  $app.AlertResponse=7
  # A read-only copy: the fixture stays the file the script wrote.
  $document=$app.Documents.OpenEx($source,0x82)
- $page=$document.Pages.Item(1)
  function Get-Color($cell){
   $text=$cell.ResultStr('')
   if($text -match 'RGB\((\d+), ?(\d+), ?(\d+)\)'){return '#{0:x2}{1:x2}{2:x2}' -f [int]$Matches[1],[int]$Matches[2],[int]$Matches[3]}
   $entry=$document.Colors.Item([int]$text)
   return '#{0:x2}{1:x2}{2:x2}' -f $entry.Red,$entry.Green,$entry.Blue
  }
- $file=Join-Path $directory 'visio.png';$page.Export($file)
- $bitmap=[Drawing.Bitmap]::FromFile($file)
  $cases=@()
- try {
+ foreach($number in 1,2){
+  # visio.png is the first page, which the picture beside the fixture shows; the second is visio2.png.
+  $page=$document.Pages.Item($number);$height=$drawing.heights[$number-1]
+  $file=Join-Path $directory $(if($number -eq 1){'visio.png'}else{'visio2.png'});$page.Export($file)
+  $bitmap=[Drawing.Bitmap]::FromFile($file)
+  try {
   $scale=$bitmap.Width/$drawing.width
-  foreach($case in $drawing.cases){
+  foreach($case in $drawing.cases | Where-Object page -eq $number){
    $shape=$page.Shapes.ItemFromID($case.id);$cells=[ordered]@{};$pixels=[ordered]@{}
    foreach($name in $colors){$cells[$name]=Get-Color $shape.CellsU($name)}
    foreach($name in $numbers){$cells[$name]=[Math]::Round($shape.CellsU($name).ResultIU,6)}
@@ -45,12 +47,13 @@ try {
     })
    }
    foreach($key in $points.Keys){
-    $color=$bitmap.GetPixel([int](($case.x+$points[$key][0])*$scale),[int](($drawing.height-$case.y-$points[$key][1])*$scale))
+    $color=$bitmap.GetPixel([int](($case.x+$points[$key][0])*$scale),[int](($height-$case.y-$points[$key][1])*$scale))
     $pixels[$key]='#{0:x2}{1:x2}{2:x2}' -f $color.R,$color.G,$color.B
    }
    $cases+=,[ordered]@{name=$case.name;cells=$cells;pixels=$pixels}
   }
- } finally {$bitmap.Dispose()}
+  } finally {$bitmap.Dispose()}
+ }
  # Each cell's most common value is written once, so that a case lists only what sets it apart.
  $common=[ordered]@{}
  foreach($name in @($cases[0].cells.Keys)){

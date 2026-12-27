@@ -60,6 +60,24 @@ export function pageSelectedTheme(
 	return matches.length === 1 ? matches[0] : undefined;
 }
 
+/**
+ * Give the root style of a drawing made here before 2026-12-27 the selectors it lacks: 65534, which
+ * follows the page. Without them Visio keeps every shape out of the page's theme. Visio's own root
+ * style, No Style, names no theme on purpose and is left alone.
+ */
+function letShapesFollow(document: Element): boolean {
+	const root = children(child(document, 'StyleSheets'), 'StyleSheet').find(
+		(style) => attribute(style, 'ID') === '0',
+	);
+	if (!root || attribute(root, 'NameU') !== 'Normal') return false;
+	const present = new Set(children(root, 'Cell').map((cell) => attribute(cell, 'N')));
+	const missing = [...SCHEME_CELLS, 'VariationColorIndex', 'VariationStyleIndex'].filter(
+		(name) => !present.has(name),
+	);
+	for (const name of missing) setCell(root, name, 65534);
+	return missing.length > 0;
+}
+
 /** Write the theme part, page selectors and recoloured shapes as one atomic package edit. */
 export async function editVsdxPageTheme(
 	pkg: VisioPackage,
@@ -108,6 +126,8 @@ export async function editVsdxPageTheme(
 	} else if (edit.theme || part) {
 		const source = visioBuiltInTheme((edit.theme ?? edit[part!])!);
 		await ensureBuiltInThemePart(pkg, parts, documentPath, themes, source, dirty, created, check);
+		const document = copy(await visioXml(pkg, documentPath, 'VisioDocument'));
+		if (letShapesFollow(document)) dirty.set(documentPath, document);
 		for (const name of part ? [PART_CELLS[part]] : SCHEME_CELLS)
 			setCell(sheet, name, source.schemeId);
 		// Fonts, effects and connectors change nothing else: they are read from the theme parts
@@ -182,7 +202,7 @@ export async function editVsdxPageTheme(
 			{
 				code: 'edit-page-theme-experimental',
 				message:
-					'The page theme selectors were changed and a built-in theme part was written when needed. Microsoft Visio reopen fidelity of the built-in themes is unverified.',
+					'The page theme selectors were changed and a built-in theme part was written when needed. Visio 16 follows the fill and line colors of the built-in themes; their fonts and effects were not compared.',
 			},
 		],
 	};

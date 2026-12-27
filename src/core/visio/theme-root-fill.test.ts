@@ -78,7 +78,7 @@ describe('explicit root fill format selection', () => {
 		});
 		expect(style).toMatchObject({ fill: '#abcdef', fillOpacity: 0.9 });
 	});
-	it.each(['', 'Themed', '65534', 'oops'])(
+	it.each(['', 'Themed', 'oops'])(
 		'does not infer root fill selection from unavailable selector %s',
 		async (selector) => {
 			const { style, diagnostics } = await parse({
@@ -97,14 +97,15 @@ describe('explicit root fill format selection', () => {
 			expect(diagnostics.some((d) => d.message.includes('FillPattern'))).toBe(true);
 		},
 	);
-	it('retains unsupported root hatch and gradient diagnostics', async () => {
+	it('paints the only stop for a root gradient without stops, over a root hatch', async () => {
 		const { style, diagnostics } = await parse({
 			root: cell('FillPattern', 2) + cell('FillForegndTrans', 0) + cell('FillGradientEnabled', 1),
 			local: cell('FillGradientEnabled', 'Themed'),
 		});
 		expect(style.fillGradient).toBeUndefined();
-		expect(diagnostics.map((d) => d.code)).toContain('unsupported-fill-pattern');
-		expect(diagnostics.map((d) => d.code)).toContain('unsupported-gradient');
+		// A gradient that is on without stops of its own is the one white stop of the root style.
+		expect(style.fill).toBe('#ffffff');
+		expect(diagnostics.map((d) => d.code)).not.toContain('unsupported-fill-pattern');
 	});
 	it('copies supported scalar fill caches immutably without adding absent cells', () => {
 		const root = emptySheet(),

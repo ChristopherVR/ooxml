@@ -1,8 +1,8 @@
 /**
  * The theme part a page edit selects from. A built-in theme is written into the drawing the first
  * time one of its schemes (colours, fonts, effects or connectors) is picked; a part of the same
- * name written before font schemes and effect styles existed is replaced by the current one, since
- * without them the picked fonts and effects would not show.
+ * name written before font schemes, effect styles or the parts Visio wants existed is replaced by
+ * the current one, since without them the picked schemes would not show.
  */
 import { NS, parseXml } from '../xml/index';
 import { RELATIONSHIP_TYPES } from '../opc/relationship-types';
@@ -37,7 +37,11 @@ export async function ensureBuiltInThemePart(
 		);
 	if (matches[0]) {
 		const current = matches[0];
-		if (current.fontId === undefined && current.part && parts.has(current.part))
+		if (
+			(current.fontId === undefined || current.themeId === undefined) &&
+			current.part &&
+			parts.has(current.part)
+		)
 			created.set(current.part, new TextEncoder().encode(visioThemeXml(source)));
 		return;
 	}

@@ -1,6 +1,7 @@
 /**
  * Writes the drawing `record-visio-theme-paint.ps1` measures: a theme of its own with a different
- * format in every matrix, and one shape per Quick Style selector, variation or override.
+ * format in every matrix, and one shape per Quick Style selector, variation or override. The second
+ * page has the shapes whose scheme is another kind: one of Visio's own IDs, none, or one left out.
  *
  *   node scripts/office/visio/create-visio-theme-drawing.mjs <output.vsdx> <cases.json>
  */
@@ -16,6 +17,11 @@ const VISIO_REL = 'http://schemas.microsoft.com/visio/2010/relationships';
 /** Visio keeps the first theme it reads under an ID for the whole session, so it is an unusual one. */
 const SCHEME = 1287,
 	OTHER = 1288;
+/** Visio paints the IDs below 60 with themes of its own. The first is one, the second is not. */
+const BUILT_IN = 34,
+	CUSTOM = 60;
+/** An ID no part of the drawing has. */
+const UNKNOWN = 1300;
 const header = '<?xml version="1.0" encoding="utf-8" standalone="yes"?>';
 
 const color = (value, ...transforms) => {
@@ -300,6 +306,16 @@ const OWN = {
 const sheet = (number, name, parent, inner) =>
 	`<StyleSheet ID="${number}" NameU="${name}" Name="${name}"${parent === undefined ? '' : ` LineStyle="${parent}" FillStyle="${parent}" TextStyle="${parent}"`}>${inner}</StyleSheet>`;
 const enabled = cells({ EnableLineProps: 1, EnableFillProps: 1, EnableTextProps: 1 });
+const quick = (matrix, paint = 2, more = {}) => ({
+	...Object.fromEntries(
+		['Fill', 'Line', 'Font', 'Shadow'].map((kind) => [`QuickStyle${kind}Color`, paint]),
+	),
+	...Object.fromEntries(
+		['Fill', 'Line', 'Font'].map((kind) => [`QuickStyle${kind}Matrix`, matrix]),
+	),
+	QuickStyleEffectsMatrix: 1,
+	...more,
+});
 const styles = [
 	sheet(0, 'No Style', undefined, cells(root) + sections(stopRow(0, 1, 0, 0), 0)),
 	sheet(
@@ -316,18 +332,32 @@ const styles = [
 	...Object.entries(OWN).map(([name, values], index) =>
 		sheet(index + 2, `Own ${name}`, 1, enabled + cells(values)),
 	),
+	// Selectors reach a shape through its FillStyle alone; a style without a category is looked through.
+	sheet(
+		6,
+		'Selectors',
+		1,
+		enabled +
+			cells({
+				...quick(6, 3, { QuickStyleLineMatrix: 3, QuickStyleFontMatrix: 5 }),
+				QuickStyleType: 2,
+				EffectSchemeIndex: OTHER,
+			}),
+	),
+	sheet(
+		7,
+		'No fill category',
+		6,
+		cells({
+			EnableLineProps: 1,
+			EnableFillProps: 0,
+			EnableTextProps: 1,
+			FillForegnd: '#00ff00',
+			QuickStyleFillMatrix: 1,
+		}),
+	),
 ].join('');
 
-const quick = (matrix, paint = 2, more = {}) => ({
-	...Object.fromEntries(
-		['Fill', 'Line', 'Font', 'Shadow'].map((kind) => [`QuickStyle${kind}Color`, paint]),
-	),
-	...Object.fromEntries(
-		['Fill', 'Line', 'Font'].map((kind) => [`QuickStyle${kind}Matrix`, matrix]),
-	),
-	QuickStyleEffectsMatrix: 1,
-	...more,
-});
 const cases = [];
 const add = (name, values, options = {}) => cases.push({ name, values, ...options });
 for (const type of [2, 3, 1])
@@ -428,11 +458,48 @@ for (const [name, group, member] of [
 	add(`member of a group with ${name}`, quick(101, 101, member), { group });
 add('connector own end', quick(2, 2, { ObjType: 2, EndArrow: 0 }), { line: true });
 
+// The second page.
+const first = cases.length;
+const single = { QuickStyleEffectsMatrix: 0 };
+for (const id of [BUILT_IN, CUSTOM]) {
+	add(`scheme ${id} type 2 matrix 0`, quick(0, 2, { ...pick(id), ...single, QuickStyleType: 2 }));
+	for (const matrix of [0, 4, 6])
+		add(
+			`scheme ${id} type 1 matrix ${matrix}`,
+			quick(matrix, 2, { ...pick(id), ...single, QuickStyleType: 1 }),
+		);
+}
+for (const [name, type] of [
+	['EffectSchemeIndex', 2],
+	['ConnectorSchemeIndex', 1],
+])
+	add(
+		`only ${name} ${BUILT_IN}, matrix 0`,
+		quick(0, 2, { [name]: BUILT_IN, ...single, QuickStyleType: type }),
+	);
+for (const name of schemes.slice(0, 3))
+	for (const type of [2, 1])
+		add(`unknown ${name}, type ${type}`, quick(2, 2, { [name]: UNKNOWN, QuickStyleType: type }));
+for (const paint of [2, 3])
+	for (let matrix = 0; matrix <= 6; matrix++)
+		add(
+			`colors alone, type 2 matrix ${matrix}, color ${paint}`,
+			quick(matrix, paint, { EffectSchemeIndex: 0, QuickStyleType: 2 }),
+		);
+for (const paint of [2, 3])
+	for (let matrix = 0; matrix <= 4; matrix++)
+		add(
+			`colors alone, type 1 matrix ${matrix}, color ${paint}`,
+			quick(matrix, paint, { ConnectorSchemeIndex: 0, QuickStyleType: 1 }),
+		);
+for (const by of ['FillStyle', 'LineStyle', 'TextStyle'])
+	add(`selectors of the ${by}`, {}, { style: { [by]: 6 } });
+add('selectors behind a FillStyle without a fill', {}, { style: { FillStyle: 7 } });
+
 const COLUMNS = 12,
 	STEP = 1.4;
-const rows = Math.ceil(cases.length / COLUMNS);
-const height = rows * STEP + 0.3,
-	width = COLUMNS * STEP + 0.3;
+const width = COLUMNS * STEP + 0.3;
+const sizes = [first, cases.length - first].map((count) => Math.ceil(count / COLUMNS) * STEP + 0.3);
 const point = (type, index, x, y) =>
 	`<Row T="${type}" IX="${index}"><Cell N="X" V="${x}"/><Cell N="Y" V="${y}"/></Row>`;
 const outline = (points, noFill) =>
@@ -455,9 +522,11 @@ const square = [
 const record = [];
 const shapes = cases.map(
 	({ name, values, section = '', character, style, line: isLine, group }, index) => {
-		const x = +(0.35 + STEP * (index % COLUMNS)).toFixed(4),
-			y = +(height - 0.3 - 1 - STEP * Math.floor(index / COLUMNS)).toFixed(4);
-		record.push({ id: index + 1, name, x, y });
+		const page = index < first ? 0 : 1,
+			place = page ? index - first : index;
+		const x = +(0.35 + STEP * (place % COLUMNS)).toFixed(4),
+			y = +(sizes[page] - 0.3 - 1 - STEP * Math.floor(place / COLUMNS)).toFixed(4);
+		record.push({ id: index + 1, page: page + 1, name, x, y });
 		if (group) {
 			const member = box(index + 1, 0, 0, 1, 1, values, `${outline(square, 0)}<Text>T</Text>`);
 			return box(index + 501, x, y, 1, 1, group, `<Shapes>${member}</Shapes>`).replace(
@@ -504,15 +573,18 @@ const shapes = cases.map(
 );
 // Corner marks pin the exported area to the whole page.
 const mark = { FillForegnd: '#000000', FillPattern: 1, FillGradientEnabled: 0, LinePattern: 0 };
-shapes.push(
-	box(901, 0, 0, 0.02, 0.02, mark, outline(square, 0)),
-	box(902, width - 0.02, height - 0.02, 0.02, 0.02, mark, outline(square, 0)),
+const contents = sizes.map((height, page) =>
+	[
+		...(page ? shapes.slice(first) : shapes.slice(0, first)),
+		box(901, 0, 0, 0.02, 0.02, mark, outline(square, 0)),
+		box(902, width - 0.02, height - 0.02, 0.02, 0.02, mark, outline(square, 0)),
+	].join(''),
 );
 
 const main = `xmlns="${V}" xmlns:r="${R}" xml:space="preserve"`;
 const relationships = (...list) =>
 	`${header}<Relationships xmlns="${PACKAGE}/relationships">${list.map(([rid, type, target]) => `<Relationship Id="${rid}" Type="${type}" Target="${target}"/>`).join('')}</Relationships>`;
-const page = {
+const pageCells = (height) => ({
 	PageWidth: width,
 	PageHeight: height,
 	ShdwOffsetX: 0.125,
@@ -524,9 +596,9 @@ const page = {
 	...Object.fromEntries([...schemes, 'ThemeIndex'].map((name) => [name, SCHEME])),
 	VariationColorIndex: 0,
 	VariationStyleIndex: 0,
-};
+});
 const parts = {
-	'[Content_Types].xml': `${header}<Types xmlns="${PACKAGE}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/visio/document.xml" ContentType="application/vnd.ms-visio.drawing.main+xml"/><Override PartName="/visio/pages/pages.xml" ContentType="application/vnd.ms-visio.pages+xml"/><Override PartName="/visio/pages/page1.xml" ContentType="application/vnd.ms-visio.page+xml"/><Override PartName="/visio/windows.xml" ContentType="application/vnd.ms-visio.windows+xml"/>${[1, 2].map((number) => `<Override PartName="/visio/theme/theme${number}.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>`).join('')}</Types>`,
+	'[Content_Types].xml': `${header}<Types xmlns="${PACKAGE}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/visio/document.xml" ContentType="application/vnd.ms-visio.drawing.main+xml"/><Override PartName="/visio/pages/pages.xml" ContentType="application/vnd.ms-visio.pages+xml"/><Override PartName="/visio/pages/page1.xml" ContentType="application/vnd.ms-visio.page+xml"/><Override PartName="/visio/pages/page2.xml" ContentType="application/vnd.ms-visio.page+xml"/><Override PartName="/visio/windows.xml" ContentType="application/vnd.ms-visio.windows+xml"/>${[1, 2, 3, 4].map((number) => `<Override PartName="/visio/theme/theme${number}.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>`).join('')}</Types>`,
 	'_rels/.rels': relationships(['rId1', `${VISIO_REL}/document`, 'visio/document.xml']),
 	'visio/document.xml': `${header}<VisioDocument ${main}><DocumentSettings TopPage="0" DefaultTextStyle="1" DefaultLineStyle="1" DefaultFillStyle="1"/><StyleSheets>${styles}</StyleSheets></VisioDocument>`,
 	'visio/_rels/document.xml.rels': relationships(
@@ -534,14 +606,26 @@ const parts = {
 		['rId2', `${R}/theme`, 'theme/theme1.xml'],
 		['rId3', `${VISIO_REL}/windows`, 'windows.xml'],
 		['rId4', `${R}/theme`, 'theme/theme2.xml'],
+		['rId5', `${R}/theme`, 'theme/theme3.xml'],
+		['rId6', `${R}/theme`, 'theme/theme4.xml'],
 	),
 	// Visio refuses the drawing without this part.
 	'visio/windows.xml': `${header}<Windows ClientWidth="800" ClientHeight="600" ${main}><Window ID="0" WindowType="Drawing" WindowState="1073741824" ContainerType="Page" Page="0" ViewScale="-1" ViewCenterX="1" ViewCenterY="1"/></Windows>`,
-	'visio/pages/pages.xml': `${header}<Pages ${main}><Page ID="0" NameU="Theme" Name="Theme"><PageSheet LineStyle="0" FillStyle="0" TextStyle="0">${cells(page)}</PageSheet><Rel r:id="rId1"/></Page></Pages>`,
-	'visio/pages/_rels/pages.xml.rels': relationships(['rId1', `${VISIO_REL}/page`, 'page1.xml']),
-	'visio/pages/page1.xml': `${header}<PageContents ${main}><Shapes>${shapes.join('')}</Shapes></PageContents>`,
+	'visio/pages/pages.xml': `${header}<Pages ${main}>${sizes.map((height, page) => `<Page ID="${page}" NameU="Theme ${page + 1}" Name="Theme ${page + 1}"><PageSheet LineStyle="0" FillStyle="0" TextStyle="0">${cells(pageCells(height))}</PageSheet><Rel r:id="rId${page + 1}"/></Page>`).join('')}</Pages>`,
+	'visio/pages/_rels/pages.xml.rels': relationships(
+		['rId1', `${VISIO_REL}/page`, 'page1.xml'],
+		['rId2', `${VISIO_REL}/page`, 'page2.xml'],
+	),
+	...Object.fromEntries(
+		contents.map((inner, page) => [
+			`visio/pages/page${page + 1}.xml`,
+			`${header}<PageContents ${main}><Shapes>${inner}</Shapes></PageContents>`,
+		]),
+	),
 	'visio/theme/theme1.xml': themePart(SCHEME),
 	'visio/theme/theme2.xml': themePart(OTHER),
+	'visio/theme/theme3.xml': themePart(BUILT_IN),
+	'visio/theme/theme4.xml': themePart(CUSTOM),
 };
 const zip = new JSZip();
 for (const [name, content] of Object.entries(parts))
@@ -551,4 +635,4 @@ writeFileSync(
 	output,
 	await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE', platform: 'DOS' }),
 );
-writeFileSync(list, JSON.stringify({ width, height, cases: record }));
+writeFileSync(list, JSON.stringify({ width, heights: sizes, cases: record }));

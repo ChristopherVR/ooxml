@@ -133,7 +133,8 @@ describe('Visio normalized line caps', () => {
 		const doc = await parseVsdx(
 			await themeFixture({
 				theme,
-				contents: cell('LineCap', 'Themed') + cell('QuickStyleType', 3),
+				contents:
+					cell('LineCap', 'Themed') + cell('QuickStyleType', 3) + cell('QuickStyleLineMatrix', 1),
 			}),
 		);
 		expect(doc.pages[0]!.shapes[0]!.style.lineCap).toBe('round');

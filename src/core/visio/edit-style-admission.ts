@@ -91,10 +91,9 @@ function formattingStyles(
 		seen.add(id);
 		const style = styles.get(id);
 		if (!style) fail('EDIT_PROTECTED_CELL', 'Formatting style ancestry cannot be resolved.');
-		// A disabled ancestor contributes no cells; enabled child overrides survive.
+		// A disabled style contributes no cells; Visio looks through it to the one it is based on.
 		// Protection still uses all categories, matching geometry admission.
-		if (gate && !categoryEnabled(style, category)) break;
-		result.push(style);
+		if (!gate || categoryEnabled(style, category)) result.push(style);
 		const parent = attribute(style, category);
 		id = parent !== id ? parent : undefined;
 	}

@@ -1,6 +1,7 @@
 import { elements } from '../xml/index';
 import type { VisioLinearGradient } from './model';
 import {
+	perFormat,
 	colorChoice,
 	drawingPaint,
 	integer,
@@ -79,16 +80,30 @@ function pathDirection(path: Element): number {
 	return Object.hasOwn(centres, key) ? centres[key]! : 0;
 }
 
-/** Undefined when a stop has no place or a colour that is not understood. */
-export function themeGradient(
+const stopLists = new WeakMap<Element, Element[] | null>();
+/** The stops of a list that count, kept so that a long list is walked once. */
+function stopNodes(list: Element | undefined): Element[] | null {
+	if (!list) return null;
+	let nodes = stopLists.get(list);
+	if (nodes === undefined) {
+		const all = elements(list);
+		nodes = themeChildren(list, 'gs').slice(0, GRADIENT_ROWS);
+		// Visio does not read a theme that has a gradient of one stop.
+		if (nodes.length < 2 || all.some((node) => node.localName !== 'gs')) nodes = null;
+		stopLists.set(list, nodes);
+	}
+	return nodes;
+}
+
+/** Shared by the shapes that use it: never change it. Undefined when a stop has no place or a colour that is not understood. */
+export const themeGradient = perFormat(readGradient);
+function readGradient(
 	fill: Element,
 	colors: ReadonlyMap<string, ThemeColorSource>,
 	base: string | undefined,
 ): ThemeGradient | undefined {
-	const list = themeChild(fill, 'gsLst');
-	const nodes = themeChildren(list, 'gs').slice(0, GRADIENT_ROWS);
-	// Visio does not read a theme that has a gradient of one stop.
-	if (nodes.length < 2 || elements(list!).some((node) => node.localName !== 'gs')) return undefined;
+	const nodes = stopNodes(themeChild(fill, 'gsLst'));
+	if (!nodes) return undefined;
 	const stops: ThemeGradient['stops'] = [];
 	for (const node of nodes) {
 		const position = integer(node.getAttribute('pos'));
