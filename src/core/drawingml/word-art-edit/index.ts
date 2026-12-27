@@ -6,10 +6,8 @@ export { mixHex } from '../picture-adjust-catalog';
 export { readWarpAdjustments } from '../warp-adjustments';
 export {
 	MAX_WORD_ART_GRADIENT_STOPS,
-	wordArtGradientCss,
 	wordArtGradientFrom,
 	wordArtGradientPaint,
-	wordArtGradientRadii,
 	wordArtOpacity,
 	wordArtGradientStops,
 	wordArtSolidFill,

@@ -123,6 +123,7 @@ export type {
 	WordArtStyle,
 	WordArtText,
 } from './word-art';
+export { wordArtGradientCss } from './word-art-gradient';
 export * from './word-art-write';
 export * from './word-art-styles';
 export * from './word-art-effects';

@@ -3,17 +3,14 @@ import {
 	wordArtTransforms,
 	renderWordArtSvg,
 	wordArtCssShadow,
+	wordArtGradientCss,
 	wordArtPaintEquals,
 	type DrawingColorTheme,
 	type DrawingTextWarp,
 	type WordArtStyle,
 	type WordArtText,
 } from 'ooxml-core/drawingml';
-import {
-	resolveWordArtTheme,
-	wordArtGradientCss,
-	wordArtGradientPaint,
-} from 'ooxml-core/drawingml/word-art-edit';
+import { resolveWordArtTheme, wordArtGradientPaint } from 'ooxml-core/drawingml/word-art-edit';
 import { defineDialog, type OfficeUiDialog } from '../dialog/dialog';
 import { defineDialogFooter, type OfficeDialogFooterState } from '../dialog/dialog-footer';
 import { bendWordArt } from '../word-art-envelope';
