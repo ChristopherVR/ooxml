@@ -13,11 +13,13 @@ import { describe, expect, it } from 'vitest';
 import {
 	externalRel,
 	imageRel,
+	NS,
 	noisePng,
 	openPackage,
 	packageOf,
 	paragraph,
 	picturesIn,
+	relationship,
 	setUpEditors,
 	textRun,
 } from './__fixtures__/picture-stories';
@@ -167,6 +169,26 @@ describe('a drawing that is copied and pasted', () => {
 		const [box] = imagesOf(model.blocks);
 		expect(box!.textBoxContent!.blocks[0]).not.toHaveProperty('numbering');
 		expect(to.errors).toEqual([]);
+	});
+
+	it('brings the styles of its text, with those they are based on', async () => {
+		const styled = `<w:p><w:pPr><w:pStyle w:val="Pull"/></w:pPr>${textRun('styled')}</w:p>`;
+		const styles = `<w:styles ${NS}><w:style w:type="paragraph" w:styleId="Base"><w:name w:val="Base"/></w:style><w:style w:type="paragraph" w:styleId="Pull"><w:name w:val="Pull"/><w:basedOn w:val="Base"/></w:style></w:styles>`;
+		const from = await openPackage(
+			await packageOf({
+				body: paragraph(drawing(WPS, wsp(PAINT, styled, { box: true }))),
+				bodyRels: relationship('rId2', 'styles', 'styles.xml'),
+				parts: { 'word/styles.xml': styles },
+			}),
+		);
+		const to = await openPackage(
+			await packageOf({ body: paragraph(textRun('Other')), bodyRels: '' }),
+		);
+		pasteAtEnd(to.view, copy(from.view));
+		const { model } = await to.save();
+		const [box] = imagesOf(model.blocks);
+		expect(box!.textBoxContent!.blocks[0]).toMatchObject({ style: 'Pull' });
+		expect(model.paragraphStyles!.styles).toMatchObject({ Pull: { basedOn: 'Base' }, Base: {} });
 	});
 
 	it.each([[false], [true]])(

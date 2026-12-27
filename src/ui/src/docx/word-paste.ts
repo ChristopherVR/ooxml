@@ -36,7 +36,7 @@ import {
 } from './copied-parts';
 import { knownLists } from './known-lists';
 import { pasteBlocksInCell, settlePastedTables } from './pasted-tables';
-import { PastedWordNotes } from './word-paste-notes';
+import { addStylesOf, PastedWordNotes } from './word-paste-notes';
 
 /** The id of the document's table style with this name, as Word finds it. */
 function tableStyleNamed(name: string, { tableStyles }: DocumentModel): string | undefined {
@@ -92,8 +92,10 @@ function insertedParts(staged: StagedParts, doc: Node) {
 	doc.descendants((node) => {
 		if (node.type.name === 'paragraph') used.add(node.attrs.style);
 		if (node.type.name === 'noteReference') references.add(`${node.attrs.kind}:${node.attrs.id}`);
-		if (typeof node.attrs.format === 'string')
-			used.add(/"style":"([^"\\]*)"/.exec(node.attrs.format)?.[1] ?? '');
+		if (node.isInline && !node.isText)
+			// The look of an object, and the text in a text box or shape.
+			for (const value of Object.values(node.attrs))
+				if (typeof value === 'string' && value.startsWith('{')) addStylesOf(value, used);
 		for (const mark of node.marks) if (mark.type.name === 'characterStyle') used.add(mark.attrs.id);
 	});
 	const notes = staged.notes?.insertedParts(references, used);

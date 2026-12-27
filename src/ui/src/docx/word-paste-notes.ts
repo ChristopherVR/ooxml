@@ -8,6 +8,12 @@ import {
 } from 'ooxml-core/docx/ui';
 import { createNote, newNoteId, type NoteKind } from './note-commands';
 
+/** Adds the styles that the blocks or the drawing in `json` name to `styles`. */
+export function addStylesOf(json: string, styles: Set<string>): void {
+	for (const [, style] of json.matchAll(/"style":("(?:[^"\\]|\\.)*")/g))
+		styles.add(JSON.parse(style!));
+}
+
 /** Hold pasted stories separately until the body edit has actually accepted their references. */
 export class PastedWordNotes {
 	private readonly model: DocumentModel;
@@ -70,10 +76,7 @@ export class PastedWordNotes {
 			const story = this.staged.get(id);
 			if (!story) continue;
 			// Also those of tables and text boxes in it.
-			for (const [, style] of JSON.stringify(story.note.blocks).matchAll(
-				/"style":("(?:[^"\\]|\\.)*")/g,
-			))
-				styles.add(JSON.parse(style!));
+			addStylesOf(JSON.stringify(story.note.blocks), styles);
 			parts[story.key] = [...(parts[story.key] ?? []), story.note];
 			changed = true;
 		}

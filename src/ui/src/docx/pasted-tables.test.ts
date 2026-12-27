@@ -102,6 +102,20 @@ describe('where a pasted table goes', () => {
 		expect((await saved(editor)).table.rows[1]![1]!.paragraphs).toHaveLength(2);
 	});
 
+	it('fills an empty cell with text and a table, without a line before them', async () => {
+		const target = `<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr>${cell('<w:p/>')}</w:tr></w:tbl>`;
+		const { view } = await open(p('text') + TABLE + p('end') + target + p('last'));
+		select(view, 'text', 'end');
+		const html = copy(view);
+		const { doc } = view.state;
+		const at = doc.content.size - doc.lastChild!.nodeSize - doc.child(3).nodeSize + 4;
+		view.dispatch(view.state.tr.setSelection(TextSelection.create(doc, at)));
+		paste(view, html);
+		expect(shape(view.state.doc.child(3))).toEqual([
+			[['text', [['one', 'two'], ['three']], 'end']],
+		]);
+	});
+
 	it.each([
 		['a plain table', TABLE.replaceAll(/<w:vMerge[^>]*>/g, ''), 'one'],
 		['a table with merged cells', TABLE, 'one'],

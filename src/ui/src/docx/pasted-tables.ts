@@ -179,8 +179,9 @@ export function pasteBlocksInCell(view: EditorView, slice: Slice): boolean {
 	)
 		return false;
 	const { tr } = state;
-	// A table at the start of a paragraph leaves no empty one before it.
-	const before = isTable(children[0]!) && !$from.parentOffset ? $from.before() : $from.pos;
+	// A table, or a whole paragraph, at the start of a paragraph leaves no empty one before it.
+	const isWhole = isTable(children[0]!) || !slice.openStart;
+	const before = isWhole && !$from.parentOffset ? $from.before() : $from.pos;
 	const empty = $from.pos === $to.pos;
 	if (empty && before < $from.pos && !slice.openEnd) tr.insert(before, slice.content);
 	else tr.replace(before, $to.pos, slice);
