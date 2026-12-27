@@ -17,6 +17,10 @@ its PNG exports as the black across a line, in pixels.
   down it. While the narrower of the two is under 1.5 pixels the whole line is one pixel wide, whichever way it runs.
 - **Filled shapes get no least width.** A bar a tenth of a pixel wide has a tenth of the color.
 - The lines of ordinary Visio shapes follow the same rule, the 1.5 pixels included.
+- **Dashes are counted from the saved width of the line**, also when that is under a pixel: at 96 pixels per inch a dash and
+  gap of pattern 2 take 3.8 pixels at 0.24 pt, 8 at 0.5 pt and 16 at 1 pt. A line of 0 pt has its dashes counted from one
+  pixel of the output, so they take 12 pixels at 96 and at 192 per inch. A dashed line that has a width is not widened to a
+  pixel but gets paler. Under about 0.13 pt Visio draws the dashes nearly without gaps.
 - **PDF export keeps the true width**, with a least width of 0.14 pt. For a metafile that is applied at the picture's own size
   and then shrinks with it, so there it only matters for a pen of width 0. SVG export puts the metafile itself into the file.
 
@@ -24,14 +28,17 @@ What we do:
 
 - On screen a line is at least one CSS pixel wide, at any zoom without drawing the page again (`--vv-hairline`). PNG export,
   and a PDF page that has to become a picture, use the pixels of that picture.
+- A line of 0 pt has its dashes counted from the same pixel. Other dashed lines are drawn as they are saved.
+- Where nobody sets `--vv-hairline`, as in a page that a host draws with `renderPage`, lines keep their saved width.
 - An SVG, a vector PDF page and a print keep the true width. An SVG has it in the plain `stroke-width` attribute.
 - Left: a width from 1 to 1.5 pixels is drawn as it is, for ordinary lines too. A pen of width 0 comes from the converter as a
   unit wide and grows with an enlarged picture. A thick pen of an uneven picture keeps its two widths where Visio falls back to one
-  pixel, and in a PNG its thin lines are up to 40% paler than in Visio at 4 to 1.
+  pixel. Presentation mode and stencil icons have no least width. Dashed lines under about 0.13 pt stay pale.
 
 ![Visio 16, the renderer before the fix and after it](metafile-lines-native.png)
 
 `metafile-lines-native.vsdx` is drawn by `scripts/office/visio/record-visio-metafile-lines.ps1` in an invisible Visio and
 contains no third-party content. `metafile-lines-native.json` has the widths at 96 and 192 pixels per inch; `pens` and `bars`
-are in the units of the metafile, a tenth of a millimeter. The other pens, the WMF, 300 pixels per inch and the PDF were measured
+are in the units of the metafile, a tenth of a millimeter. Its second page has the dashed lines: their numbers are the mean black
+along the line, its width by the share of it that is drawn. The other pens, the WMF, 300 pixels per inch and the PDF were measured
 once with files like it. Only output was measured; no Visio binary was inspected.

@@ -2475,11 +2475,14 @@ installed Visio 16 build is used to check that saved files open without repair.
       pixel wide (`metafile-lines-native.md`), in shapes and in metafile pictures. Presentation mode
       and stencil icons have no least width of a line yet. A metafile pen of width 0 grows with an
       enlarged picture, because the converter writes it as wide as a pen of width 1; in Visio it
-      stays one pixel.
+      stays one pixel. The least width on screen is one CSS pixel, so on a high-density screen thin
+      lines are two or more of its pixels wide. A dashed line of a tenth of a point or so is drawn
+      thin and pale, where Visio draws it nearly solid.
 
 - [ ] **P2** An EMF picture of more than 512 records is left out of a Visio drawing, with a warning, as
-      is one with text, bitmaps or EMF+ records (`src/core/visio/emf-admission.ts`). A detailed device
-      front passes 512 records easily.
+      is one with text, bitmaps or EMF+ records, one with dashed, dotted or inside-frame pens and one
+      that sets a world transform (`src/core/visio/emf-admission.ts`). A detailed device front passes
+      512 records easily.
 
 - [ ] **P3** The saved preview of an embedded object that is drawn as pixels (a WMF, or an EMF with
       text or pictures) shows its thin lines pale when it is much smaller than its natural size: it is

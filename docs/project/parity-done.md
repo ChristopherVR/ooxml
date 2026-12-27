@@ -6287,15 +6287,17 @@ An item here works within the scope it describes. It is not a claim of Office pa
 - [x] **P2** Thin lines of a metafile picture that is shown smaller than it was drawn stay at least a
       pixel wide, as in Visio 16, on the page at every zoom and in PNG export, also in a picture that
       is stretched unevenly or turned; they used to fade to grey. SVG, PDF and print keep the true
-      width, as Visio's PDF does. Evidence: `src/core/visio/ui/pen-scale.test.ts`,
-      `src/ui/src/visio/metafile-lines-native.test.ts`, `e2e/visio/metafile-lines-native.spec.ts`,
+      width, as Visio's PDF does. The dashes of a line without a width are counted from a pixel, on
+      screen and in a PNG. Evidence: `src/core/visio/ui/thin-line.test.ts`,
+      `src/ui/src/visio/metafile-lines-native.test.ts`, `src/ui/src/visio/viewer-export.test.ts`, `e2e/visio/metafile-lines-native.spec.ts`,
       recorded from Visio 16 (`metafile-lines-native.md`).
 
 - [x] **P3** A metafile picture that clips its own contents is drawn as vectors in a Visio PDF. The
       PDF writer places a clip path by its `transform` and that of its shape, and cuts it by the clip
       paths they name in turn, for every product that writes PDFs from SVG. A clip path of several
-      shapes still makes the page, or that part of it, a picture. Evidence:
-      `src/core/pdf/write/pdf-svg-clip.test.ts`.
+      shapes, or clips that need more than a million path segments on a page (half a million in all
+      the drawings of a mail), still make the page, or that part of it, a picture. Evidence:
+      `src/core/pdf/write/pdf-svg-clip.test.ts` and the security corpus (`cases/email-drawings.ts`).
 
 ## Review history
 

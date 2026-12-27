@@ -438,8 +438,11 @@ resources and visible compatibility notes in SVG description/metadata. SVG expor
 has no remote assets or automatic downloads. The demo downloads only after an
 explicit button press.
 
-For a page that will be drawn as a picture, `hairline` is the width of one of its pixels in inches: no line
-is then thinner, as in Visio's own PNG files. Without it lines keep their saved width.
+For a page that will be drawn as a picture, `hairline` is the width of one of its pixels in inches: no solid
+line is then thinner, as in Visio's own PNG files. Without it lines keep their saved width.
+It is a number from 1e-6 to the longer side of the page; anything else throws. `renderPage` takes `zoomed: true`
+from a host that keeps the CSS property `--vv-hairline` on the SVG at the width of a screen pixel in inches, and
+then keeps thin lines a pixel wide at every zoom.
 
 The UTF-8 ceiling is 16 MiB; callers can lower it. Conservative preflight checks
 can reject content whose eventual serialization would be smaller. Fonts are not

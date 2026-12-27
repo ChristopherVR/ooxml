@@ -72,6 +72,11 @@ export interface RenderOptions {
 	interactive?: boolean;
 	/** Static output embeds rasters and omits viewer selection semantics. Prefer exportPageSvg for bounded serialization. */
 	static?: boolean;
+	/**
+	 * The caller keeps the CSS property `--vv-hairline` on the drawing at the width of a screen pixel in
+	 * inches. Thin lines are then a pixel wide at every zoom; without it they keep their saved width.
+	 */
+	zoomed?: boolean;
 	/** Of a page drawn as a picture: the width of a pixel in inches, the least a line is drawn at. */
 	hairline?: number | undefined;
 	/** Optional viewer display state. Export/print snapshot APIs deliberately use saved display. */
@@ -83,6 +88,7 @@ interface RenderContext extends CopyContext {
 	renderable: WeakMap<VisioShape, boolean>;
 	visible: WeakMap<VisioShape, boolean> | undefined;
 	interactive: boolean;
+	zoomed: boolean;
 	hairline: number | undefined;
 	/** Geometry paths with line jumps, for the connectors that cross another one. */
 	jumps: Map<VisioShape, string[]>;
@@ -172,6 +178,7 @@ function renderPageCore(
 		renderable: new WeakMap(),
 		visible,
 		interactive: !options.static && options.interactive !== false,
+		zoomed: options.zoomed === true,
 		hairline: options.hairline,
 		static: options.static === true,
 		jumps: new Map(),

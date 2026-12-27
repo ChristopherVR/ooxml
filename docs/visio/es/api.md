@@ -364,7 +364,10 @@ no tiene recursos remotos ni descargas automáticas. La demostración solo desca
 un botón de forma explícita.
 
 Para una página que se va a dibujar como imagen, `hairline` es el ancho de uno de sus píxeles en pulgadas: ninguna
-línea será más fina, como en los PNG de Visio. Sin esta opción las líneas conservan su ancho guardado.
+línea continua será más fina, como en los PNG de Visio. Sin esta opción las líneas conservan su ancho guardado.
+Debe ser un número entre 1e-6 y el lado más largo de la página; cualquier otro valor produce un error. `renderPage`
+acepta `zoomed: true` de un host que mantiene en el SVG la propiedad CSS `--vv-hairline` con el ancho de un píxel de
+pantalla en pulgadas; así las líneas finas miden un píxel con cualquier zoom.
 
 El límite en UTF-8 es de 16 MiB; quien llama puede reducirlo. Las comprobaciones preliminares prudentes
 pueden rechazar contenido cuya serialización final sería menor. Las fuentes no se incrustan y

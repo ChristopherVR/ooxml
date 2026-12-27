@@ -8,10 +8,9 @@ import {
 import {
 	composeVisioTransform,
 	ForeignVectorBudget,
-	visioForeignLine,
+	visioForeignPen,
 	type VisioLineContext,
 } from 'ooxml-core/visio/ui';
-import { thinLine } from './render-outline';
 import { uniqueId } from './render-svg';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -60,6 +59,7 @@ export function renderForeignVector(
 		defs.append(path);
 	});
 	root.append(defs);
+	const pens = new Map<string, SVGPathElement[]>();
 	const draw = (item: VisioForeignVectorNode, parent: VisioMatrix): SVGElement => {
 		const world = composeVisioTransform(parent, item.matrix);
 		if (item.kind === 'group') {
@@ -88,7 +88,9 @@ export function renderForeignVector(
 		] as const)
 			path.setAttribute(name, String(value));
 		if (placed && paint.stroke !== 'none') {
-			thinLine(path, visioForeignLine(item.commands, world, paint.strokeWidth, placed.context));
+			const pen = visioForeignPen(item.commands, world, paint.strokeWidth, placed.context);
+			for (const name in pen.attributes) path.setAttribute(name, pen.attributes[name]!);
+			if (pen.style && !pens.get(pen.style)?.push(path)) pens.set(pen.style, [path]);
 		}
 		return path;
 	};
@@ -96,5 +98,12 @@ export function renderForeignVector(
 		? [placed.width / scene.width, 0, 0, placed.height / scene.height, 0, 0]
 		: [1, 0, 0, 1, 0, 0];
 	for (const item of scene.items) root.append(draw(item, size));
+	// Most lines of a picture are of one pen. They take its width from the root: a zoom then works it
+	// out once, and not for each of thousands of lines.
+	const [common] = [...pens].sort(([, a], [, b]) => b.length - a.length);
+	if (common) root.style.cssText = common[0];
+	for (const [style, paths] of pens)
+		for (const path of paths)
+			path.style.cssText = style === common?.[0] ? 'stroke-width: inherit' : style;
 	return root;
 }

@@ -80,4 +80,28 @@ describe('inert foreign vector renderer boundary', () => {
 		expect(page!.images.size).toBe(0);
 		expect(page!.content.match(/^W n$|h W n$/gm)?.length).toBeGreaterThanOrEqual(2);
 	});
+	it('widens a line by the scale of every group it is in', () => {
+		const line = () => ({
+			tag: 'path',
+			attrs: { d: 'M1 1 L1 9', fill: 'none', stroke: '#000000' },
+		});
+		const nested = (inner: object) => ({
+			tag: 'g',
+			attrs: { transform: 'matrix(0.5 0 0 0.5 0 0)' },
+			children: [inner],
+		});
+		const scene = sanitizeVisioForeignVectorTree({
+			...source(),
+			children: [line(), nested(line()), nested(nested(line()))],
+		});
+		// 30 by 20 units on 3 by 2 inches, and a fifth of an inch a pixel.
+		const svg = renderForeignVector(scene, document, undefined, {
+			width: 3,
+			height: 2,
+			context: { static: true, hairline: 0.2 },
+		});
+		expect(
+			[...svg.querySelectorAll('path')].map((path) => path.getAttribute('stroke-width')),
+		).toEqual(['2', '4', '8']);
+	});
 });

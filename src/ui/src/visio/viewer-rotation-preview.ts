@@ -28,6 +28,7 @@ export function createRotationPreview(
 			delete previewPage.backgroundPageId;
 			const next = renderPage({ ...model, pages: [previewPage] }, previewPage, {
 				interactive: false,
+				zoomed: true,
 			});
 			const defs = next.svg.querySelector(':scope > defs')!;
 			const root = next.svg.querySelector(':scope > g')!;

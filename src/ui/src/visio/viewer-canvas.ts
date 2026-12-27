@@ -163,6 +163,7 @@ export class ViewerCanvas {
 			this.#warnings = [];
 			if (state.document && page) {
 				const result = renderValidatedPage(state.document, page, {
+					zoomed: true,
 					layerVisibilityOverrides: state.layerVisibilityOverrides,
 				});
 				this.#warnings = result.warnings;

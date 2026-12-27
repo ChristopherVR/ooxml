@@ -406,8 +406,11 @@ in Beschreibung und Metadaten des SVG. Der SVG-Export hat keine entfernten
 Assets und keine automatischen Downloads. Die Demo lädt erst nach einem
 ausdrücklichen Klick auf die Schaltfläche herunter.
 
-Für eine Seite, die als Bild gezeichnet wird, gibt `hairline` die Breite eines Bildpixels in Zoll an: Keine Linie
+Für eine Seite, die als Bild gezeichnet wird, gibt `hairline` die Breite eines Bildpixels in Zoll an: Keine durchgezogene Linie
 ist dann dünner, wie in den PNG-Dateien von Visio. Ohne diese Angabe behalten Linien ihre gespeicherte Breite.
+Zulässig ist eine Zahl von 1e-6 bis zur längeren Seite der Seite, alles andere löst einen Fehler aus. `renderPage`
+nimmt `zoomed: true` von einem Host an, der die CSS-Eigenschaft `--vv-hairline` am SVG auf der Breite eines
+Bildschirmpixels in Zoll hält; dünne Linien bleiben dann bei jedem Zoom einen Pixel breit.
 
 Die UTF-8-Obergrenze beträgt 16 MiB; Aufrufer können sie senken. Konservative
 Vorabprüfungen können Inhalte ablehnen, deren spätere Serialisierung kleiner

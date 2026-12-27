@@ -108,10 +108,37 @@ try {
    $measured+=[ordered]@{picture='ordinary lines';dpi=$dpi;pens=@(foreach($line in $lines) { Measure-Width $line.x 0.8 0.1 })}
   } finally { $image.Dispose() }
  }
+ # A second page of dashed lines, which are only widened when they have no width of their own.
+ $second=$document.Pages.Add(); $second.Name='Dashes'
+ $second.PageSheet.CellsU('PageWidth').FormulaU='8 in'; $second.PageSheet.CellsU('PageHeight').FormulaU='2 in'
+ $frame=$second.DrawRectangle(0,0,8,2); $frame.CellsU('FillPattern').FormulaU='0'; $frame.CellsU('LineColor').FormulaU='RGB(200,200,200)'
+ $dashes=@()
+ foreach($index in 0..6) {
+  $points=@(0,0.24,0.5,0.75,1,1.5,2)[$index]; $y=1.8-0.25*$index
+  $line=$second.DrawLine(0.5,$y,7.5,$y)
+  $line.CellsU('LineWeight').FormulaU=$points.ToString([Globalization.CultureInfo]::InvariantCulture)+' pt'
+  $line.CellsU('LinePattern').FormulaU='2'; $line.CellsU('LineColor').FormulaU='RGB(0,0,0)'
+  $dashes+=[ordered]@{shapeId=[string]$line.ID;points=$points;y=$y}
+ }
+ foreach($dpi in 96,192) {
+  $app.Settings.SetRasterExportResolution(3,[double]$dpi,[double]$dpi,0)
+  $path=Join-Path $directory "dashes-$dpi.png"
+  $second.Export($path)
+  $image=[Drawing.Bitmap]::new($path)
+  try {
+   # The mean black across each line, in pixels: its width by the share of it that is drawn.
+   $means=foreach($dash in $dashes) {
+    $middle=(2-$dash.y)*$dpi; $sum=0.0; $first=[int](1*$dpi); $last=[int](7*$dpi)-1
+    foreach($column in $first..$last) { foreach($row in [int]($middle-0.06*$dpi)..[int]($middle+0.06*$dpi)) { $sum+=(255-$image.GetPixel($column,$row).G)/255 } }
+    [math]::Round($sum/($last-$first+1),2)
+   }
+   $measured+=[ordered]@{picture='dashed lines';dpi=$dpi;pens=@($means)}
+  } finally { $image.Dispose() }
+ }
  $document.SaveAs((Join-Path $directory 'metafile-lines.vsdx')) | Out-Null
  # For looking at by hand: what the drawing keeps in print.
  $document.ExportAsFixedFormat(1,(Join-Path $directory 'metafile-lines.pdf'),1,0)
- [ordered]@{application='Microsoft Visio';version=$app.Version;pens=@($pens | ForEach-Object { $_[0] });bars=@($bars | ForEach-Object { $_[0] });pictures=$pictures;lines=$lines;measured=$measured} |
+ [ordered]@{application='Microsoft Visio';version=$app.Version;pens=@($pens | ForEach-Object { $_[0] });bars=@($bars | ForEach-Object { $_[0] });pictures=$pictures;lines=$lines;dashes=$dashes;measured=$measured} |
   ConvertTo-Json -Depth 8 | Set-Content (Join-Path $directory 'evidence.json') -Encoding utf8
 } finally { if($document){$document.Saved=$true;$document.Close()};$app.Quit() }
 Write-Output $directory

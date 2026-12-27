@@ -1,4 +1,5 @@
 import type { VisioGeometry, VisioMatrix, VisioPatternPaint, VisioStyle } from 'ooxml-core/visio';
+import type { VisioLineContext } from 'ooxml-core/visio/ui';
 import { fillPaint } from './render-fill';
 import { outlinePath } from './render-outline';
 import type { RenderResources } from './render-resources';
@@ -31,9 +32,8 @@ export function drawPattern(
 	base: SVGPathElement,
 	{ pattern, fill: filled, path }: VisioGeometry,
 	style: VisioStyle,
-	context: {
+	context: VisioLineContext & {
 		interactive: boolean;
-		static: boolean;
 		warnings: Set<string>;
 		defs: SVGDefsElement;
 		resources: RenderResources;
