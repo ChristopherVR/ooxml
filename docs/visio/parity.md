@@ -1425,7 +1425,9 @@ Recorded from Visio 16: TEXTWIDTH is the widest line from the font's own
 advance widths, without hinting or kerning, plus the advance of one space and
 the left and right margins. TEXTHEIGHT is 120% of the font size per line
 (or the paragraph's own line spacing) plus the top and bottom margins, wrapped
-at the given width less the side margins.
+at the given width less the side margins. A line that mixes fonts takes more than its font
+size: the most any font on it has above the baseline plus the most any has below
+(`src/core/visio/__fixtures__/text-fonts-native.md`).
 
 Measured against 192 recorded strings (Calibri, Arial and Segoe UI, regular and
 bold, 8 to 24 pt, with and without margins): every width is within 0.011 pt of

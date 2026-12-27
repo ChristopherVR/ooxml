@@ -2364,11 +2364,14 @@ installed Visio 16 build is used to check that saved files open without repair.
       words of the browser's dictionary, which joins and parts some compounds that Visio's does not;
       the lines of a justified paragraph with tabs are not stretched, and tabs in a right-to-left
       paragraph are not checked; a line that mixes fonts has Visio's height only with the common
-      fonts of Windows and Office listed in `visio-font-measures.generated.ts`, is up to 13% lower with
-      any other, and up to 3% with an emoji, a check mark or a Thai letter that
-      its font lacks; Chinese, Japanese and Korean letters count with their `Char.AsianFont` but are
-      drawn in a font the browser picks; superscript and subscript in a font that is not listed have
-      the size and offsets of Arial; character scale (`Char.FontScale`) is not read; and the text of a group is drawn behind its members, so
+      fonts of Windows and Office listed in `visio-font-measures.generated.ts`: with any other font Visio's
+      line is up to 18% higher; so it is by up to 13% where a symbol (such as U+203B, U+2163, U+25C6 or
+      U+25A0) comes from the Asian font because the font of the text lacks it, by up to 3% where it, an
+      emoji or a Thai letter comes from another font, and by 1 to 4% beside a bullet, whose font does
+      not count here; Chinese, Japanese and Korean letters count with the font Visio picks, but
+      are drawn in a font the browser picks, and an Asian font that is not listed (Meiryo, MS Mincho,
+      SimHei, DengXian, MingLiU, Batang) counts as one that is not installed; superscript and subscript in
+      a font that is not listed have the size and offsets of Arial; character scale (`Char.FontScale`) is not read; and the text of a group is drawn behind its members, so
       a member with a fill hides it, where Visio draws it in front (seen in organization chart, BPMN
       and UML class shapes); and in a left-to-right paragraph Visio puts Hebrew words in order from
       the left, where the browser runs them from the right.
