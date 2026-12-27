@@ -17,11 +17,9 @@ import { PdfFontSet } from './pdf-embedded-font';
 import { encodeWinAnsi, pdfTextWidth } from './pdf-fonts';
 import { childElements, descendantElements } from './pdf-svg-dom';
 import { inherited, number } from './pdf-svg-style';
-import type { ShapedSpan, SvgFontFamilyMapper } from './pdf-svg-text';
+import { directedText, type ShapedSpan, type SvgFontFamilyMapper } from './pdf-svg-text';
 
 const SVG = 'http://www.w3.org/2000/svg';
-/** On a `<text>` that is in display order already. */
-const DONE = 'data-pdf-directed';
 /** Stands for a character of the Symbol font, whose code says nothing about its direction. */
 const OBJECT = '\ufffc';
 /** What the writer reads from a span itself, for a line whose text is not in a span. */
@@ -233,7 +231,11 @@ function directedPath(text: Element, path: Element, writer: Writer): Element | u
 	return made;
 }
 
-/** Puts every line of `svg` that is not simply written from left to right in display order. */
+/**
+ * Puts every line of `svg` that is not simply written from left to right in display order: the text
+ * gets a copy to draw instead, inside it. To replace it would take a time that grows with the square
+ * of their number in the DOM-free tree.
+ */
 export function directSvgText(
 	svg: Element,
 	shaped: Writer['shaped'],
@@ -242,7 +244,9 @@ export function directSvgText(
 ): void {
 	const writer: Writer = { shaped, fonts, familyOf };
 	for (const text of descendantElements(svg)) {
-		if (text.localName !== 'text' || text.hasAttribute(DONE)) continue;
+		// Not one this was done for, nor its copy.
+		if (text.localName !== 'text' || directedText(text) || text.parentElement?.localName === 'text')
+			continue;
 		const rows = tspansOf(text);
 		const path = childElements(text).find((child) => child.localName === 'textPath');
 		let made: Element | undefined;
@@ -251,8 +255,6 @@ export function directSvgText(
 			made = text.cloneNode(false) as Element;
 			for (const row of rows) made.appendChild(directedRow(row, writer) ?? row.cloneNode(true));
 		} else made = directedRow(text, writer);
-		if (!made) continue;
-		made.setAttribute(DONE, '');
-		text.parentNode!.replaceChild(made, text);
+		if (made) text.appendChild(made);
 	}
 }

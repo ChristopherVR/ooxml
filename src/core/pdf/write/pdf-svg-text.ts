@@ -93,6 +93,10 @@ function symbolFont(span: Element): PdfTextFont | undefined {
 
 const MAX_RUNS = 100_000;
 
+/** @internal The copy of `text` in display order that `pdf-svg-directed.ts` puts in it. */
+export const directedText = (text: Element) =>
+	childElements(text).find((child) => child.localName === 'text');
+
 const tspansOf = (element: Element) =>
 	childElements(element).filter((child) => child.localName === 'tspan');
 
@@ -132,13 +136,15 @@ function baselineShift(value: string | null): number {
  */
 export function drawSvgText(
 	page: PdfVectorPage,
-	text: Element,
+	element: Element,
 	alpha: number,
 	fonts?: PdfFontSet,
 	familyOf: SvgFontFamilyMapper = asWritten,
 	layer?: SvgTextLayer,
 	letters?: SvgRunPainter,
 ): void {
+	// `prepareSvgText` leaves the text as it is drawn in the text itself.
+	const text = directedText(element) ?? element;
 	let count = 0;
 	const draw = (row: Element, spans: Element[], origin?: { x: number; y: number }) => {
 		count += spans.length;

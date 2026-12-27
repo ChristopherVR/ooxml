@@ -3,6 +3,7 @@ import { syntheticTrueType } from '../../text/truetype/test-support/synthetic-tr
 import {
 	childElements,
 	descendantElements,
+	directedText,
 	drawSvgText,
 	parseSvgMarkup,
 	PdfFontSet,
@@ -154,13 +155,28 @@ describe('right-to-left text of a page SVG', () => {
 		expect(performance.now() - started).toBeLessThan(10_000);
 	});
 
+	it('orders a page once, however often it is asked to', async () => {
+		const svg = await parse(line(`${ALEF}${BET} ab`));
+		await prepareSvgText(svg);
+		const before = svg.textContent;
+		await prepareSvgText(svg);
+		expect(svg.textContent).toBe(before);
+	});
+
+	it('orders many lines in a time that grows with their number', async () => {
+		const started = performance.now();
+		const svg = await parse(line(ALEF).repeat(30_000));
+		await prepareSvgText(svg);
+		expect(performance.now() - started).toBeLessThan(10_000);
+	});
+
 	it('keeps a line on its path, in display order', async () => {
 		const svg = await parse(
 			`<text font-family="Test" direction="rtl"><textPath href="#bend" startOffset="50%">${ALEF}${BET} (12)</textPath></text>`,
 		);
 		await prepareSvgText(svg, new PdfFontSet([{ family: 'Test', data }]));
 		const [text] = childElements(svg);
-		const [path, extra] = childElements(text!);
+		const [path, extra] = childElements(directedText(text!)!);
 		expect(extra).toBeUndefined();
 		expect(path!.localName).toBe('textPath');
 		expect(path!.getAttribute('href')).toBe('#bend');
