@@ -17,11 +17,16 @@ for (const row of VISIO_FONT_MEASURES) {
 	}
 }
 
+/** What Visio 16 draws a font with that is not installed, whatever the drawing's default font. */
+const MISSING_FONT = 'calibri';
+
 const JAPANESE = /^(ms (p|ui )?gothic|yu gothic)/;
 const EAST_ASIAN = /^(ms (p|ui )?gothic|yu gothic|malgun|n?simsun$|microsoft (yahei|jhenghei))/;
 
 /**
- * Sets what is known of the fonts of a text's runs; a font that is not in the table stays unknown.
+ * Sets what is known of the fonts of a text's runs. Visio draws text in Calibri when its font is not
+ * installed (`missing-font-position-native.md`), so a font that is not in the table gets the numbers of
+ * Calibri. Chinese, Japanese or Korean text in such a font stays unknown: Windows picks its font.
  * `eastAsian` tells whether a text has, or can get, Chinese, Japanese or Korean characters. Those are
  * in the font of the run where it is a font for them. Else Hangul is in Malgun Gothic, and the
  * others are in the run's `Char.AsianFont`, a Chinese or Korean one for its ideographs only, or in the
@@ -32,7 +37,9 @@ export function setFontMeasures(
 	eastAsian: (text: string) => boolean,
 ): void {
 	for (const run of runs) {
-		const own = run.fontFamily.trim().toLowerCase();
+		const named = run.fontFamily.trim().toLowerCase();
+		if (!FACES.has(named) && eastAsian(run.text)) continue;
+		const own = FACES.has(named) ? named : MISSING_FONT;
 		const asian = run.asianFontFamily?.trim().toLowerCase() ?? '';
 		const face = `|${run.bold ? 'b' : ''}${run.italic ? 'i' : ''}`;
 		const measuresOf = (name: string) => FACES.get(name + face) ?? FACES.get(name);
