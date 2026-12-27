@@ -7,6 +7,8 @@ import type { InlineImage } from './model';
 import type { RelationshipAllocator } from './relationship-allocator';
 import { canReplacePictureImage } from './picture-change';
 import { applyPictureCrop } from '../drawingml/picture-crop';
+import { RELATIONSHIP_TYPES } from '../opc/index';
+import { OFFICE_VML_NS, VML_NS } from './drawing-payload';
 import { isElement, REL_NS, type XmlElement } from './xml';
 
 const A_NS = 'http://schemas.openxmlformats.org/drawingml/2006/main';
@@ -73,5 +75,46 @@ export function retargetPicture(
 		if (isElement(child) && child.localName === 'Fallback') container!.removeChild(child);
 	released.add(base.partName);
 	if (base.svgPartName && base.svgPartName !== image.svgPartName) released.add(base.svgPartName);
+	return true;
+}
+
+/**
+ * Points an embedded Office file that was edited at its new package and its new picture. The rest
+ * of the object, such as its position and its field codes, stays as it was read. Returns false
+ * (changing nothing) unless `image` is `base` with another version of the same kind of file.
+ */
+export function retargetOfficePackage(
+	object: XmlElement,
+	base: InlineImage,
+	image: InlineImage,
+	allocator: RelationshipAllocator | undefined,
+): boolean {
+	const [from, to] = [base.payload, image.payload];
+	if (
+		!allocator ||
+		object.localName !== 'object' ||
+		from?.kind !== 'officePackage' ||
+		to?.kind !== 'officePackage' ||
+		from.progId !== to.progId ||
+		!image.partName
+	)
+		return false;
+	const ole = object.getElementsByTagNameNS(OFFICE_VML_NS, 'OLEObject')[0];
+	const picture = object.getElementsByTagNameNS(VML_NS, 'imagedata')[0];
+	if (!ole || !picture) return false;
+	const released = (saveEnvironmentOf(object.ownerDocument).releasedMedia ??= new Set());
+	if (from.partName !== to.partName) {
+		const old = allocator.describe(ole.getAttributeNS(REL_NS, 'id') ?? '');
+		ole.setAttributeNS(
+			REL_NS,
+			'r:id',
+			allocator.addBinaryPart(RELATIONSHIP_TYPES.package, to.partName),
+		);
+		if (old) released.add(old);
+	}
+	if (base.partName !== image.partName) {
+		picture.setAttributeNS(REL_NS, 'r:id', allocator.addImage(image.partName));
+		released.add(base.partName);
+	}
 	return true;
 }

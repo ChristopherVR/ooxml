@@ -21,7 +21,7 @@ function supportedMediaPart(name: string, contentType: string): boolean {
 	if (Object.hasOwn(extensions, contentType))
 		return /^word\/media\/[^/\\]+\.(png|jpeg|jpg|gif|bmp|svg|tiff|emf|wmf)$/.test(name);
 	if (contentType === GLB_PART_CONTENT_TYPE) return /^word\/media\/[^/\\]+\.glb$/.test(name);
-	const extension = /^word\/embeddings\/[^/\\]+\.(docx|xlsx|pptx)$/.exec(name)?.[1];
+	const extension = /^word\/embeddings\/[^/\\]+\.(docx|xlsx|pptx|vsdx)$/.exec(name)?.[1];
 	return !!extension && embeddableOfficePackageFormat(extension)?.mime === contentType;
 }
 

@@ -16,7 +16,13 @@ export type InlineDrawingPayload =
 			/** Fits a new model to the default camera; an opened one keeps the scene of its source. */
 			metersPerModelUnit?: number;
 	  }
-	| { kind: 'officePackage'; partName: string; progId: string };
+	| {
+			kind: 'officePackage';
+			partName: string;
+			progId: string;
+			/** The picture shows the object's content; without it, an icon (`DrawAspect`). */
+			showContent?: true;
+	  };
 
 /**
  * A text box's `w:txbxContent`, read by the same block parser as the document body, with the

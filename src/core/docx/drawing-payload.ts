@@ -73,7 +73,12 @@ export function parseOleDrawing(node: XmlElement, context: DrawingContext): Inli
 	const progId = object?.getAttribute('ProgID');
 	const payload: InlineDrawingPayload | undefined =
 		partName && progId && object?.getAttribute('Type') === 'Embed'
-			? { kind: 'officePackage', partName, progId }
+			? {
+					kind: 'officePackage',
+					partName,
+					progId,
+					...(object.getAttribute('DrawAspect') === 'Content' ? { showContent: true } : {}),
+				}
 			: undefined;
 	const imagedata = firstChild(shape, 'imagedata', VML_NS);
 	const preview = previewFor(context, getR(imagedata, 'id'), 'ole');
