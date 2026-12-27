@@ -25,11 +25,14 @@ const slide = (id: string, elements: PptxElement[], advanceAfterMs?: number): Pp
 	...(advanceAfterMs !== undefined && { transition: { type: 'fade', advanceAfterMs } }),
 });
 const WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQAAAAA=';
+const PNG =
+	'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==';
 const recording = (seconds: number) => ({ dataUrl: WAV, mimeType: 'audio/wav', seconds });
 let made = 0;
 const object = {
 	canvasSize: { width: 1280, height: 720 },
 	name: 'Narration',
+	icon: PNG,
 	makeId: () => `new-${++made}`,
 };
 const ids = ({ elements }: PptxSlide) => elements.map(({ id }) => id);
@@ -106,8 +109,9 @@ async function reopen(handler: PptxHandler, slides: PptxSlide[]) {
 	const xml = await zip.file('ppt/slides/slide1.xml')!.async('string');
 	const next = new PptxHandler();
 	const data = await next.load(saved.slice().buffer);
-	const sounds = Object.keys(zip.files).filter((path) => path.endsWith('.wav'));
-	return { handler: next, slide: data.slides[0]!, xml, sounds };
+	const media = Object.keys(zip.files).filter((path) => /\/media\/./u.test(path));
+	const sounds = media.filter((path) => path.endsWith('.wav'));
+	return { handler: next, slide: data.slides[0]!, xml, sounds, media };
 }
 
 it('saves, reopens, replaces and clears a narration', async () => {
@@ -134,11 +138,13 @@ it('saves, reopens, replaces and clears a narration', async () => {
 	expect(second.slide.elements).toHaveLength(1);
 	expect(second.slide.transition?.advanceAfterMs).toBe(5000);
 	expect(second.sounds).toHaveLength(1);
+	// One icon, and none is left of the first recording.
+	expect(second.media).toHaveLength(2);
 
 	const cleared = await reopen(second.handler, clearNarrations([second.slide]));
 	expect(cleared.slide.elements).toHaveLength(0);
 	expect(cleared.xml).not.toContain('p:audio');
-	expect(cleared.sounds).toHaveLength(0);
+	expect(cleared.media).toHaveLength(0);
 	expect(cleared.slide.transition?.advanceAfterMs).toBe(5000);
 });
 
@@ -168,7 +174,7 @@ it('leaves no timing for a sound that was undone between two saves', async () =>
 	expect((await reopen(handler, told)).xml).toContain('<p:audio isNarration="1"');
 	const undone = await reopen(handler, [loaded]);
 	expect(undone.xml).not.toContain('p:timing');
-	expect(undone.sounds).toHaveLength(0);
+	expect(undone.media).toHaveLength(0);
 	expect((await reopen(handler, told)).xml).toContain('<p:audio isNarration="1"');
 	const cleared = await reopen(handler, clearNarrations(told));
 	expect(cleared.xml).not.toContain('p:timing');

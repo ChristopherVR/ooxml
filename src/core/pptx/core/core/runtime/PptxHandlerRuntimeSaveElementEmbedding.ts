@@ -500,6 +500,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		shape: XmlObject | undefined,
 		ctx: SaveSlideContext,
 	): XmlObject | undefined {
+		const hadShape = !!shape;
 		const mediaType = mediaElement.mediaType === 'audio' ? 'audio' : 'video';
 		const originalReference = parseDrawingMediaReference(getMediaReferenceContainer(shape));
 		let mediaRelationshipId =
@@ -767,13 +768,19 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				'p:extLst',
 			]);
 		}
-		if (shape?.['p:nvPicPr'] && !mediaElement.posterFramePath && mediaElement.posterFrameData) {
-			const poster = this.parseDataUrlToBytes(mediaElement.posterFrameData);
-			if (poster && ['png', 'jpg', 'jpeg'].includes(poster.extension)) {
+		// A new picture has its poster already.
+		if (hadShape && shape?.['p:nvPicPr'] && !mediaElement.posterFramePath) {
+			const poster = this.posterBytes(mediaElement);
+			if (poster) {
 				shape = rebindPictureBlip(shape, this.embedEditedPictureBytes(poster, ctx)) ?? shape;
 			}
 		}
 		return shape;
+	}
+
+	private posterBytes({ posterFrameData }: MediaPptxElement) {
+		const poster = posterFrameData ? this.parseDataUrlToBytes(posterFrameData) : null;
+		return poster && ['png', 'jpg', 'jpeg'].includes(poster.extension) ? poster : undefined;
 	}
 
 	private createMediaPicture(
@@ -782,7 +789,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		relationshipId: string,
 		ctx: SaveSlideContext,
 	): XmlObject {
-		const poster = this.parseDataUrlToBytes(TRANSPARENT_PNG_DATA_URL)!;
+		const poster = this.posterBytes(media) ?? this.parseDataUrlToBytes(TRANSPARENT_PNG_DATA_URL)!;
 		const picture = this.createPictureXml(
 			{ ...media, type: 'picture' },
 			this.embedEditedPictureBytes(poster, ctx),
