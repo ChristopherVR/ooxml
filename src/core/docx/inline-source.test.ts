@@ -21,6 +21,11 @@ describe('inlineSourceLookup', () => {
 		expect([1, 2, 3].map(sourceOf)).toEqual([0, 1, 2]);
 	});
 
+	it('takes a value that is undefined for one that is not there', () => {
+		const loose = { ...drawing(1), title: undefined } as unknown as InlineImage;
+		expect(drawingKey(loose)).toBe(drawingKey(drawing(1)));
+	});
+
 	it('tells drawings apart whatever the order of their values', () => {
 		expect(drawingKey(reordered(drawing(1)))).toBe(drawingKey(drawing(1)));
 		expect(drawingKey(drawing(2))).not.toBe(drawingKey(drawing(1)));

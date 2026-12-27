@@ -15,8 +15,13 @@ export function samePictureSource(a: InlineImage | undefined, b: InlineImage | u
 	);
 }
 
-/** What says that a drawing is unchanged, whatever the order its values were read in. */
-export const drawingKey = (image: InlineImage) => JSON.stringify(Object.entries(image).sort());
+/** What says that a drawing is unchanged, whatever the order of its values; `undefined` is no value. */
+export const drawingKey = (image: InlineImage) =>
+	JSON.stringify(
+		Object.entries(image)
+			.filter(([, value]) => value !== undefined)
+			.sort(),
+	);
 
 export function inlineSourceLookup(
 	runs: TextRun[],
