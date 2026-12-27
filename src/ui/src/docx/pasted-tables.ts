@@ -32,7 +32,10 @@ const controlOf = ({ attrs }: Node) =>
 const newId = () =>
 	`dve-paste-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
-function settledTable(node: Node, model: DocumentModel, nested: boolean): Node {
+/** Tables in tables that are pasted; browsers fail to lay out many more. */
+const MAX_NESTED = 20;
+
+function settledTable(node: Node, model: DocumentModel, depth: number): Node {
 	const { nodes } = node.type.schema;
 	const { tableStyles, theme } = model;
 	const { table, sources, plain } = pastedTable(
@@ -54,14 +57,14 @@ function settledTable(node: Node, model: DocumentModel, nested: boolean): Node {
 		{
 			...tableFormatAttrs(table, tableStyles, theme),
 			id: table.id,
-			structureEditable: plain && !nested,
-			restructurable: !plain || nested,
+			structureEditable: plain && !depth,
+			restructurable: !plain || depth > 0,
 		},
 		tableCellViews(table, tableStyles, theme).map((views, index) =>
 			nodes.tableRow!.create(
 				rowFormatAttrs(table.rowProperties?.[index]),
 				views.map(({ cell, colspan, rowspan, attrs }) => {
-					const content = settledContent(sources.get(cell)?.content ?? [], model);
+					const content = settledContent(sources.get(cell)?.content ?? [], model, depth + 1);
 					return nodes.tableCell!.create(
 						{
 							...cellFormatAttrs(cell, attrs),
@@ -84,10 +87,10 @@ function settledTable(node: Node, model: DocumentModel, nested: boolean): Node {
 }
 
 /** The content of a cell, whose first paragraph has the id that names it. */
-function settledContent(content: readonly Node[], model: DocumentModel): Node[] {
+function settledContent(content: readonly Node[], model: DocumentModel, depth: number): Node[] {
 	const { paragraph } = schema.nodes;
 	const first = content.find(({ type }) => type === paragraph);
-	const nodes = settledFragment(Fragment.from(content), model, true).content;
+	const nodes = settledFragment(Fragment.from(content), model, depth).content;
 	if (!nodes.length) return [paragraph.create({ id: newId() })];
 	return nodes.map((node) =>
 		node === first
@@ -96,12 +99,17 @@ function settledContent(content: readonly Node[], model: DocumentModel): Node[] 
 	);
 }
 
-function settledFragment(fragment: Fragment, model: DocumentModel, nested = false): Fragment {
+/** The text of a table that is too deep in others, without the table. */
+const withoutTables = (nodes: readonly Node[]): Node[] =>
+	nodes.flatMap((node) => (/^table/.test(node.type.name) ? withoutTables(node.children) : node));
+
+/** `depth`: how many tables the fragment is in. */
+function settledFragment(fragment: Fragment, model: DocumentModel, depth: number): Fragment {
 	let changed = false;
-	const nodes = fragment.content.map((node) => {
+	const nodes = fragment.content.flatMap((node) => {
 		if (node.type.name !== 'table') return node;
 		changed = true;
-		return settledTable(node, model, nested);
+		return depth < MAX_NESTED ? settledTable(node, model, depth) : withoutTables([node]);
 	});
 	return changed ? Fragment.from(nodes) : fragment;
 }
@@ -138,8 +146,8 @@ export function settlePastedTables(
 		parent.isTextblock &&
 		($from.parentOffset > 0 || $to.parentOffset === parent.content.size) &&
 		parent.type.create({ ...parent.attrs, id: '' });
-	const inCell = Array.from({ length: $from.depth }, (_, at) => $from.node(at)).some(isTable);
-	const content = settledFragment(slice.content, model, inCell);
+	const around = Array.from({ length: $from.depth }, (_, at) => $from.node(at)).filter(isTable);
+	const content = settledFragment(slice.content, model, around.length);
 	return new Slice(
 		after ? content.addToEnd(after) : content,
 		isTable(firstChild) ? 0 : slice.openStart,

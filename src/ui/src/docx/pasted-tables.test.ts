@@ -222,6 +222,20 @@ it.each(['a', 'd'])(
 	},
 );
 
+it('keeps the text of tables too deep in others, without those tables', async () => {
+	const { view } = await open(p('end'));
+	select(view, 'end', 'end', 0, 0);
+	const levels = Array.from({ length: 30 }, (_, level) => `[${level}]`);
+	paste(
+		view,
+		levels.map((text) => `<table><tr><td>${text}`).join('') + '</td></tr></table>'.repeat(30),
+	);
+	let tables = 0;
+	view.state.doc.descendants(({ type }) => void (tables += Number(type.name === 'table')));
+	expect(tables).toBe(20);
+	expect(view.state.doc.textContent).toBe(`${levels.join('')}end`);
+});
+
 it('keeps the look of a cell that Enter starts with a new paragraph', async () => {
 	const { editor, view } = await open(p('end'));
 	select(view, 'end', 'end', 0, 0);
