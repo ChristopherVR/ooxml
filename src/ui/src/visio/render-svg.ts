@@ -291,7 +291,7 @@ function drawShape(
 	if (mode !== 0 && mode !== 2) children();
 	// Visio paints nothing at all of a group with an effect and DisplayMode 0; its members stay here.
 	const whole = shown && mode !== 0;
-	if (whole) renderGroupGlow(shape, group, world, context);
+	if (whole) renderGroupGlow(shape, group, world, context, childScene(shape, world, scene));
 	// A group that casts the shadow of all it draws lies on it as a whole.
 	const shadow = title && castsWhole(shape) ? renderShadow(shape, world, context) : undefined;
 	if (shadow) title!.after(shadow);

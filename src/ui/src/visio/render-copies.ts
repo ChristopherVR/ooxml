@@ -9,6 +9,8 @@ import {
 	invertVisioTransform,
 	moveVisioBox,
 	padVisioBox,
+	planeMatrix,
+	type Scene,
 	type VisioBox,
 } from 'ooxml-core/visio/ui';
 import { drawnBoxes } from './render-boxes';
@@ -35,37 +37,51 @@ function gather(nodes: readonly Element[]): SVGGElement {
 	group.append(...nodes);
 	return group;
 }
+const sizeOf = ([left, bottom, right, top]: VisioBox) => (right - left) * (top - bottom) || 1;
+/** How much more a filter may paint in the plane of a turned group than on the page. */
+const MAX_LARGER = 6;
 const drawnNodes = (group: SVGGElement) =>
 	[...group.children].filter(({ localName }) => localName !== 'title' && localName !== 'desc');
 
 /**
  * The glow of a group, beneath all it draws: the silhouette of its own geometry and its members,
  * with their text, pictures, shadows and own effects, in one colour and blurred. Only the group's own
- * text has none. A picture glows the same way, around what is opaque in it.
+ * text has none. A picture glows the same way, around what is opaque in it. The glow of a group turned
+ * in 3-D is turned with it, and thinner.
  */
 export function renderGroupGlow(
 	shape: VisioShape,
 	group: SVGGElement,
 	world: VisioMatrix,
 	context: ShadowContext,
+	scene?: Scene,
 ): void {
 	const { glow } = shape.style;
 	const nodes = glow && glowsWhole(shape) ? drawnNodes(group) : [];
 	const inverse = invertVisioTransform(world);
 	const { painted } = nodes.length ? drawnBoxes(shape, world, context.drawn) : {};
 	if (!glow || !painted || !inverse) return;
+	let box = moveVisioBox(painted, inverse);
+	const plane = scene && planeMatrix(shape, scene);
+	const flat = plane && invertVisioTransform(plane);
+	const larger = flat ? (sizeOf(moveVisioBox(box, flat)) * scale(plane) ** 2) / sizeOf(box) : 1;
+	// Nearly edge-on, its plane is too large to paint a glow in.
+	const turned = larger < MAX_LARGER ? flat : undefined;
+	if (turned) box = moveVisioBox(box, turned);
 	const drawn = context.drawn.get(shape)!;
 	const size = glow.size / scale(world);
 	const skipped = drawn.text ? [drawn.text] : [];
 	const silhouette = new Silhouette(context, roomForCopies(context), skipped);
-	for (const node of nodes) silhouette.add(node, GLOW.spread * size);
+	const spread = (scene ? GLOW.turned : GLOW.spread) * size;
+	for (const node of nodes) silhouette.add(node, spread, turned);
 	const { outline } = silhouette;
 	if (!outline.hasChildNodes()) return;
 	// The room for the glow is in the box already.
-	const area = effectArea(context, padVisioBox(painted, -glow.size), glow.size) + silhouette.detail;
+	const area =
+		effectArea(context, padVisioBox(painted, -glow.size), glow.size, turned ? larger : 1) +
+		silhouette.detail;
 	if (!admitEffect(context, { nodes: silhouette.nodes, area })) return;
 	outline.id = uniqueId('visio-outline');
-	const box = moveVisioBox(painted, inverse);
 	const draw = (
 		color: string,
 		shown: Element = note(repeat(outline.id, context.static), { repeats: outline }),
@@ -80,6 +96,7 @@ export function renderGroupGlow(
 		append(filter, 'feComposite', { in2: 'halo', operator: 'in' });
 		const halo = effectGroup('glow');
 		setAttributes(halo, { opacity: glow.opacity, filter: `url(#${filter.id})` });
+		if (turned) halo.setAttribute('transform', matrix(plane!));
 		halo.append(shown);
 		return note(halo, { reach: FAINTEST * GLOW.blur * size, surrounds: [...nodes] });
 	};

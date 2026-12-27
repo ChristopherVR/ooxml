@@ -175,6 +175,16 @@ export function childScene(
 		};
 	return startsScene(shape) ? { unit, projection: ownProjection(shape, unit) } : undefined;
 }
+/** How a turned group flattens its own plane, as a matrix; with a perspective, as near its centre. */
+export function planeMatrix({ width, height }: VisioShape, { projection }: Scene): VisioMatrix {
+	const [x, y, step] = [width / 2, height / 2, 1e-3];
+	const at = projection.point(x, y);
+	const right = projection.point(x + step, y);
+	const up = projection.point(x, y + step);
+	const [a, b] = [(right.x - at.x) / step, (right.y - at.y) / step];
+	const [c, d] = [(up.x - at.x) / step, (up.y - at.y) / step];
+	return [a, b, c, d, at.x - a * x - c * y, at.y - b * x - d * y];
+}
 /** The order to draw a group's members in: as saved, or far to near among solids in a scene. */
 export const drawingOrder = (shape: VisioShape, scene: Scene | undefined): readonly VisioShape[] =>
 	scene ? sceneOrder(shape.children, scene.projection, scene.unit) : shape.children;

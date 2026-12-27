@@ -18,7 +18,7 @@ import { matrix, svgElement, uniqueId } from './render-svg';
  * opacity across the edge in its PNG exports (`scripts/office/visio/record-visio-glow.ps1`, sizes 1
  * to 40 pt at 300 and 600 dpi): the silhouette is widened or shrunk, then blurred.
  */
-export const GLOW = { spread: 0.45, blur: 1 / 6 };
+export const GLOW = { spread: 0.45, blur: 1 / 6, turned: 0.37 };
 /** Deviations of a blur until less than one part in 255 is left, which a glow around it still sees. */
 export const FAINTEST = 2.65;
 const SOFT = { shrink: 0.86, blur: 1 / 3 };

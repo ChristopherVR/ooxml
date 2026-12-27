@@ -30,6 +30,7 @@ export {
 	childScene,
 	drawingOrder,
 	isTurned,
+	planeMatrix,
 	solidRender,
 	turnMatrix,
 	type Scene,

@@ -151,3 +151,43 @@ describe('glows around each other', () => {
 		expect(((widest[0]! - widest[2]!) / 2) * 72).toBeGreaterThan(15.5);
 	});
 });
+
+describe('the glow of a group turned in 3-D', () => {
+	const values = (node: Element) =>
+		node.getAttribute('transform')!.slice(7, -1).split(' ').map(Number);
+	it.each([
+		['turned about x by 60, glow', [0.5, 0, 0, 1]],
+		['turned about y by 60, glow', [1, 0, 0, 0.5]],
+		['turned about z by 30, glow', [0.866, 0.5, 0.5, 0.866]],
+	] as const)('is flattened with the group: %s', (name, plane) => {
+		const [glow] = draw(only(name)).all('[data-glow]');
+		values(glow!)
+			.slice(0, 4)
+			.forEach((value, index) => expect(Math.abs(value)).toBeCloseTo(plane[index]!, 3));
+		// As wide on every side before that.
+		for (const path of glow!.querySelectorAll('path')) {
+			expect(Number(path.getAttribute('stroke-width'))).toBeGreaterThan((2 * 0.37 * 18) / 72);
+			expect(Number(path.getAttribute('stroke-width'))).toBeLessThan((2 * 0.37 * 18 + 1.5) / 72);
+		}
+	});
+	it('is painted on the page itself for a group seen nearly from its edge', () => {
+		const { model, shape } = only('turned about both, glow');
+		shape.style.rotation3d = { ...shape.style.rotation3d!, x: 1.569, y: 1 };
+		const { all, svg, find } = draw({ model });
+		const [glow] = all('[data-glow]');
+		expect(glow!.hasAttribute('transform')).toBe(false);
+		const filter = find(glow!.getAttribute('filter'));
+		expect(Number(filter.getAttribute('width'))).toBeLessThan(10);
+		expect(svg.outerHTML).not.toMatch(/NaN|Infinity/);
+	});
+	it('lies the same way in the shadow of the group', () => {
+		const { model, shape } = only('turned about x by 60, glow');
+		const { shape: other } = only('group shadow, soft member');
+		shape.style.shadow = other.style.shadow!;
+		const { all } = draw({ model });
+		const cast = all('[data-shadow] [data-glow]')[0];
+		const glow = all('[data-shape-id] > [data-glow]')[0];
+		expect(cast!.closest('[data-shadow]')).not.toBeNull();
+		expect(cast!.getAttribute('transform')).toBe(glow!.getAttribute('transform'));
+	});
+});
