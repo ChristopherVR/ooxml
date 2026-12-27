@@ -3,10 +3,13 @@
 # Glow, reflection and soft edges set on a group, on its members and on both, as PNG exports of a
 # drawing this script makes. The same cases are drawn once per effect, one page each; the page `mixed`
 # has several effects at once and other special cases, and `more` shadows, bevels, turned and thin members. A second drawing has the effects of a theme.
+# A third, of its own with `-Only edges`, has the shadows of soft edges and of reflections, groups that
+# do not show themselves, turned groups and glows inside each other.
 # Uses an invisible Visio instance of its own.
 param(
     [string]$OutputDirectory = (Join-Path $env:TEMP ('visio-group-effects-' + [guid]::NewGuid())),
     [int]$PixelsPerInch = 96,
+    [ValidateSet('effects', 'theme', 'edges')][string[]]$Only = @('effects', 'theme', 'edges'),
     # Its theme has a glow in format 2 and a reflection in format 4.
     [string]$ThemeDrawing = (Join-Path $PSScriptRoot '../../../src/core/visio/__fixtures__/theme-paint-native.vsdx')
 )
@@ -87,8 +90,14 @@ try {
         $script:cases += [ordered]@{ page = $script:page.Name; name = $name; left = $script:left; bottom = $script:bottom }
         $shape
     }
+    $gl = $effects.glow.group; $re = $effects.reflection.group; $rm = $effects.reflection.member
+    $large = @{ 'Char.Size' = '24 pt' }
+    $own = $shadow.Clone(); $own.ShapeShdwShow = 0
+    $never = $shadow.Clone(); $never.ShapeShdwShow = 2
+    $turn = @{ RotationXAngle = '40 deg'; RotationType = 1 }
+    if ('effects' -in $Only) {
     foreach ($effect in $effects.Keys) {
-        $on = $effects[$effect].group; $own = $effects[$effect].member
+        $on = $effects[$effect].group; $mine = $effects[$effect].member
         $page = if ($effect -eq 'glow') { $document.Pages.Item(1) } else { $document.Pages.Add() }
         New-Page $effect $page
         New-Case 'single' { $s = New-Box 0.9 1.4 1.2 0.8; Set-Cells $s $on; $s } | Out-Null
@@ -97,9 +106,9 @@ try {
         New-Case 'overlapping' { $g = New-Group @((New-Box 0.8 1.4 0.9 0.8), (New-Box 1.3 1.1 0.8 0.7 @{ FillForegnd = 'RGB(112,173,71)' })); Set-Cells $g $on; $g } | Out-Null
         New-Case 'own geometry' { $g = New-Group (Apart); Add-Outline $g 0.1 -0.1 0.8 0.5; Set-Cells $g $on; $g } | Out-Null
         New-Case 'own geometry only behind' { $g = New-Group (Apart); Add-Outline $g 0.1 -0.1 0.8 0.5; Set-Cells $g $on; Set-Cells $g @{ DisplayMode = '1' }; $g } | Out-Null
-        New-Case 'member effect, group effect' { $g = New-Group (Apart $own); Set-Cells $g $on; $g } | Out-Null
-        New-Case 'member effect only' { New-Group (Apart $own) } | Out-Null
-        New-Case 'nested, both' { $i = New-Group (Apart); Set-Cells $i $own; $g = New-Group @($i, (New-Box 1.8 2.1 0.5 0.4)); Set-Cells $g $on; $g } | Out-Null
+        New-Case 'member effect, group effect' { $g = New-Group (Apart $mine); Set-Cells $g $on; $g } | Out-Null
+        New-Case 'member effect only' { New-Group (Apart $mine) } | Out-Null
+        New-Case 'nested, both' { $i = New-Group (Apart); Set-Cells $i $mine; $g = New-Group @($i, (New-Box 1.8 2.1 0.5 0.4)); Set-Cells $g $on; $g } | Out-Null
         New-Case 'nested, outer only' { $i = New-Group (Apart); $g = New-Group @($i, (New-Box 1.8 2.1 0.5 0.4)); Set-Cells $g $on; $g } | Out-Null
         New-Case 'turned' { $g = New-Group (Apart); Set-Cells $g $on; Set-Cells $g @{ Angle = '30 deg' }; $g } | Out-Null
         New-Case 'flipped down' { $g = New-Group (Apart); Set-Cells $g $on; Set-Cells $g @{ FlipY = '1' }; $g } | Out-Null
@@ -135,8 +144,6 @@ try {
         New-Case 'member outside the box' { $g = New-Group (Apart); $g.Shapes.Item(2).CellsU('PinY').FormulaForceU = '-0.2 in'; Set-Cells $g $on; $g } | Out-Null
         Export-VisioPagePng $app $page (Join-Path $OutputDirectory "$effect.png") $PixelsPerInch
     }
-    $gl = $effects.glow.group; $re = $effects.reflection.group; $rm = $effects.reflection.member
-    $large = @{ 'Char.Size' = '24 pt' }
     New-Page 'mixed' $document.Pages.Add()
     New-Case 'glow and reflection' { $g = New-Group (Apart); Set-Cells $g $re; Set-Cells $g $gl; $g } | Out-Null
     New-Case 'glow, reflection and shadow' { $g = New-Group (Apart); Set-Cells $g $re; Set-Cells $g $gl; Set-Cells $g $shadow; $g } | Out-Null
@@ -167,9 +174,6 @@ try {
 
     # What a group casts a shadow of once it has an effect, and what else effects repeat.
     New-Page 'more' $document.Pages.Add()
-    $own = $shadow.Clone(); $own.ShapeShdwShow = 0
-    $never = $shadow.Clone(); $never.ShapeShdwShow = 2
-    $turn = @{ RotationXAngle = '40 deg'; RotationType = 1 }
     New-Case 'own shadow' { $g = New-Group (Apart); Add-Outline $g 0.1 -0.1 0.8 0.5; Set-Cells $g $own; $g } | Out-Null
     New-Case 'own shadow, glow' { $g = New-Group (Apart); Add-Outline $g 0.1 -0.1 0.8 0.5; Set-Cells $g $own; Set-Cells $g $gl; $g } | Out-Null
     New-Case 'own shadow, reflection' { $g = New-Group (Apart); Add-Outline $g 0.1 -0.1 0.8 0.5; Set-Cells $g $own; Set-Cells $g $re; $g } | Out-Null
@@ -197,7 +201,9 @@ try {
     New-Case 'extruded member, glow' { $s = New-Box 0.9 1.4 1.0 0.7; Set-Cells $s @{ BevelDepthSize = '30 pt'; RotationXAngle = '35 deg'; RotationYAngle = '-20 deg'; RotationType = 1 }; $g = New-Group @($s, (New-Box 0.3 2.3 0.3 0.3)); Set-Cells $g $gl; $g } | Out-Null
     Export-VisioPagePng $app $page (Join-Path $OutputDirectory 'more.png') $PixelsPerInch
     $document.SaveAs((Join-Path $OutputDirectory 'group-effects-native.vsdx')) | Out-Null
+    }
 
+    if ('theme' -in $Only) {
     $copy = Join-Path $OutputDirectory 'group-effects-theme-native.vsdx'
     Copy-Item $ThemeDrawing $copy
     $themed = $app.Documents.Open($copy)
@@ -219,6 +225,70 @@ try {
     New-Case 'theme format 4, one shape' { $s = New-Box 0.9 1.4 1.2 0.8 $none; Set-Cells $s $follow; Set-Cells $s @{ QuickStyleEffectsMatrix = '4' }; $s } | Out-Null
     Export-VisioPagePng $app $page (Join-Path $OutputDirectory 'theme.png') $PixelsPerInch
     $themed.Save() | Out-Null
+    }
+
+    if ('edges' -in $Only) {
+    # Drawn on a document of its own, so that the first two stay as they were recorded.
+    if ('effects' -in $Only) { $document.Saved = $true; $document.Close(); $document = $app.Documents.Add('') }
+    New-Page 'edges' $document.Pages.Item(1) 9
+    $soft = @{ SoftEdgesSize = '10 pt' }
+    $blurred = $shadow.Clone(); $blurred.ShapeShdwBlur = '6 pt'
+    $off = @{ DisplayMode = '0' }
+    function Whole($cells) { $g = New-Group (Apart $cells); Set-Cells $g $shadow; $g }
+    function Hidden($cells) { $g = New-Group (Apart); Add-Outline $g 0.1 -0.1 0.8 0.5; Set-Cells $g $off; Set-Cells $g $cells; $g }
+    function Turned($cells) { $g = New-Group (Apart); Set-Cells $g $gl; Set-Cells $g @{ RotationType = 1 }; Set-Cells $g $cells; $g }
+    function Around($inner, $cells) { $g = New-Group @($inner, (New-Box 0.4 2.3 0.2 0.2)); Set-Cells $g $cells; $g }
+    # The shadow of a reflection.
+    New-Case 'one shape, reflection and shadow' { $s = New-Box 0.9 1.4 1.2 0.8; Set-Cells $s $re; Set-Cells $s $shadow; $s } | Out-Null
+    New-Case 'soft group shadow, reflected member' { $g = Whole $rm; Set-Cells $g $blurred; $g } | Out-Null
+    New-Case 'group shadow, blurred reflection' { Whole ($rm + @{}) | ForEach-Object { $_.Shapes.Item(1).CellsU('ReflectionBlur').FormulaU = '8 pt'; $_ } } | Out-Null
+    New-Case 'group shadow, reflected group' { $i = New-Group (Apart); Set-Cells $i $re; Around $i $shadow } | Out-Null
+    New-Case 'see-through group shadow, reflected member' { $g = Whole $rm; Set-Cells $g @{ ShdwForegndTrans = '50%' }; $g } | Out-Null
+    New-Case 'group shadow, reflected member with a shadow' { $g = Whole ($rm + $own); $g } | Out-Null
+    New-Case 'group shadow and reflection, reflected member' { $g = Whole $rm; Set-Cells $g $re; $g } | Out-Null
+    # The shadow of soft edges.
+    New-Case 'soft edges 5 pt, shadow' { $s = New-Box 0.9 1.4 1.2 0.8 $shadow; Set-Cells $s @{ SoftEdgesSize = '5 pt' }; $s } | Out-Null
+    New-Case 'soft edges 20 pt, shadow' { $s = New-Box 0.9 1.4 1.2 0.8 $shadow; Set-Cells $s @{ SoftEdgesSize = '20 pt' }; $s } | Out-Null
+    New-Case 'soft edges, soft shadow' { $s = New-Box 0.9 1.4 1.2 0.8 $blurred; Set-Cells $s $soft; $s } | Out-Null
+    New-Case 'soft edges, see-through, shadow' { $s = New-Box 0.9 1.4 1.2 0.8 $shadow; Set-Cells $s $soft; Set-Cells $s @{ FillForegndTrans = '50%'; LinePattern = 0 }; $s } | Out-Null
+    New-Case 'soft edges, glow, shadow' { $s = New-Box 0.9 1.4 1.2 0.8 $shadow; Set-Cells $s $soft; Set-Cells $s $gl; Set-Cells $s @{ GlowSize = '10 pt' }; $s } | Out-Null
+    New-Case 'group shadow, soft member' { Whole $soft } | Out-Null
+    New-Case 'soft line, shadow' { $l = $page.DrawLine($left + 0.7, $bottom + 1.5, $left + 2.0, $bottom + 2.2); Set-Cells $l $shadow; Set-Cells $l @{ LineWeight = '16 pt'; SoftEdgesSize = '5 pt' }; $l } | Out-Null
+    New-Case 'soft edges with text, shadow' { $s = New-Box 0.9 1.4 1.2 0.8 $large; $s.Text = 'Abc'; Set-Cells $s $shadow; Set-Cells $s $soft; $s } | Out-Null
+    New-Case 'soft edges, turned, shadow' { $s = New-Box 0.9 1.4 1.2 0.8 $shadow; Set-Cells $s $soft; Set-Cells $s @{ Angle = '30 deg' }; $s } | Out-Null
+    # Groups that do not show themselves.
+    New-Case 'group itself hidden, shadow of all' { Hidden $shadow } | Out-Null
+    New-Case 'group itself hidden, own shadow' { Hidden $own } | Out-Null
+    New-Case 'group itself hidden, own shadow, no geometry' { $g = New-Group (Apart); Set-Cells $g $off; Set-Cells $g $own; $g } | Out-Null
+    New-Case 'group itself hidden, shadow 2' { Hidden $never } | Out-Null
+    New-Case 'group itself hidden, reflection' { Hidden $re } | Out-Null
+    New-Case 'group itself hidden, soft edges' { Hidden $soft } | Out-Null
+    New-Case 'group itself hidden, glow, no geometry' { $g = New-Group (Apart); Set-Cells $g $off; Set-Cells $g $gl; $g } | Out-Null
+    New-Case 'group itself hidden, glow, in a group' { Around (Hidden $gl) @{} } | Out-Null
+    New-Case 'group itself hidden, glow around it' { Around (Hidden @{}) $gl } | Out-Null
+    New-Case 'group itself hidden, clear glow' { Hidden ($gl + @{} | ForEach-Object { $c = $_.Clone(); $c.GlowColorTrans = '100%'; $c }) } | Out-Null
+    New-Case 'group itself hidden, glow of a member' { $g = New-Group (Apart $effects.glow.member); Set-Cells $g $off; $g } | Out-Null
+    # The glow of groups turned in 3-D.
+    New-Case 'turned about x by 0, glow' { Turned @{ RotationXAngle = '0 deg' } } | Out-Null
+    New-Case 'turned about x by 60, glow' { Turned @{ RotationXAngle = '60 deg' } } | Out-Null
+    New-Case 'turned about y by 60, glow' { Turned @{ RotationYAngle = '60 deg' } } | Out-Null
+    New-Case 'turned about both, glow' { Turned @{ RotationXAngle = '40 deg'; RotationYAngle = '40 deg' } } | Out-Null
+    New-Case 'turned about z by 30, glow' { Turned @{ RotationZAngle = '30 deg' } } | Out-Null
+    New-Case 'turned about x by 40, 9 pt glow' { Turned @{ RotationXAngle = '40 deg'; GlowSize = '9 pt' } } | Out-Null
+    New-Case 'one shape turned about x by 60, glow' { $s = New-Box 0.9 1.4 1.2 0.8; Set-Cells $s $gl; Set-Cells $s @{ RotationType = 1; RotationXAngle = '60 deg' }; $s } | Out-Null
+    # Glows around reflections and around each other.
+    New-Case 'group glow, half reflection' { $g = New-Group (Apart $rm); $g.Shapes.Item(1).CellsU('ReflectionSize').FormulaU = '50%'; Set-Cells $g $gl; $g } | Out-Null
+    New-Case 'group glow, blurred reflection' { $g = New-Group (Apart $rm); $g.Shapes.Item(1).CellsU('ReflectionBlur').FormulaU = '6 pt'; Set-Cells $g $gl; $g } | Out-Null
+    New-Case 'group glow, turned reflected member' { $g = New-Group (Apart $rm); $g.Shapes.Item(1).CellsU('Angle').FormulaU = '30 deg'; Set-Cells $g $gl; $g } | Out-Null
+    New-Case 'two glows' { $i = New-Group (Apart); Set-Cells $i @{ GlowSize = '9 pt'; GlowColor = 'RGB(0,0,255)'; GlowColorTrans = '0%' }; Around $i @{ GlowSize = '9 pt'; GlowColor = 'RGB(255,0,0)'; GlowColorTrans = '0%' } } | Out-Null
+    New-Case 'three glows' { $i = New-Group (Apart); Set-Cells $i @{ GlowSize = '9 pt'; GlowColor = 'RGB(0,0,255)'; GlowColorTrans = '0%' }
+        $m = New-Group @($i, (New-Box 2.1 2.3 0.2 0.2)); Set-Cells $m @{ GlowSize = '9 pt'; GlowColor = 'RGB(0,160,0)'; GlowColorTrans = '0%' }
+        Around $m @{ GlowSize = '9 pt'; GlowColor = 'RGB(255,0,0)'; GlowColorTrans = '0%' } } | Out-Null
+    New-Case 'text of a flipped group' { $g = New-Group (Apart); Set-Cells $g $large; $g.Text = 'Abc'; Set-Cells $g @{ FlipY = '1' }; $g } | Out-Null
+    New-Case 'bevel' { New-Box 0.9 1.4 1.2 0.8 @{ BevelTopType = 1; BevelTopWidth = '12 pt'; BevelTopHeight = '12 pt' } } | Out-Null
+    Export-VisioPagePng $app $page (Join-Path $OutputDirectory 'edges.png') $PixelsPerInch
+    $document.SaveAs((Join-Path $OutputDirectory 'group-effects-edges-native.vsdx')) | Out-Null
+    }
     [ordered]@{ application = 'Microsoft Visio'; version = $app.Version; build = $app.Build; cases = $cases } |
         ConvertTo-Json -Depth 5 | Set-Content (Join-Path $OutputDirectory 'evidence.json') -Encoding utf8
 } finally {
