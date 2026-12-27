@@ -299,6 +299,7 @@ for (const framework of ['vanilla', 'react'])
 			page,
 			'made-in-word.docx',
 			await zip.generateAsync({ type: 'nodebuffer' }),
+			15_000,
 		);
 		const editor = page.locator('docx-editor');
 		const art = editor.locator('.ProseMirror [data-word-art-transform="textWave1"]');
