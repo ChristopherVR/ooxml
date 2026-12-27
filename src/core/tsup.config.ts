@@ -32,8 +32,9 @@ const pdfWriteEntries = {
 };
 const xlsxPdfEntry = { 'xlsx/pdf-export/index': 'xlsx/pdf-export/index.ts' };
 const emailEntry = { 'email/index': 'email/index.ts' };
+const officeObjectEntry = { 'office-object/index': 'office-object/index.ts' };
 const coreRoot = dirname(fileURLToPath(import.meta.url));
-/** The published areas a relative import in the PDF writer resolves to, by their index file. */
+/** The published areas a relative import in the PDF writer (and in embedded objects) resolves to. */
 const SIBLING_ENTRIES = [
 	'docx',
 	'docx/layout',
@@ -45,6 +46,7 @@ const SIBLING_ENTRIES = [
 	'digest',
 	'xlsx',
 	'chart',
+	'visio',
 ];
 
 const sharedPdfWriter: NonNullable<Options['esbuildPlugins']>[number] = {
@@ -877,6 +879,27 @@ const configs: Options[] = [
 		format: ['cjs'],
 		splitting: false,
 		esbuildPlugins: [emailEngines, sharedPdfWriter],
+	},
+	// Embedded objects: a small entry whose chunks take each format from its own entry, loaded with
+	// the first object of that format. Built apart, so that no other entry is split for it.
+	{
+		...shared,
+		entry: officeObjectEntry,
+		format: ['esm'],
+		splitting: true,
+		esbuildPlugins: [siblingEntries],
+		external: [...shared.external, 'ooxml-core/pptx'],
+		esbuildOptions(options) {
+			options.chunkNames = 'office-object/chunks/[name]-[hash]';
+		},
+	},
+	{
+		...shared,
+		entry: officeObjectEntry,
+		format: ['cjs'],
+		splitting: false,
+		esbuildPlugins: [siblingEntries],
+		external: [...shared.external, 'ooxml-core/pptx'],
 	},
 	// VBA: the project model, the page's run protocol, the macro Worker and the Worker as script
 	// text (`scripts/vba-entries.ts`), each self-contained apart from the package transforms.

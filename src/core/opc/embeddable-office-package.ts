@@ -30,6 +30,15 @@ const OFFICE_PACKAGE_FORMATS = [
 			mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 		},
 	},
+	{
+		mainPart: 'visio/document.xml',
+		format: {
+			extension: 'vsdx',
+			type: 'visio',
+			progId: 'Visio.Drawing.15',
+			mime: 'application/vnd.ms-visio.drawing',
+		},
+	},
 ] as const;
 
 export type EmbeddableOfficePackage = (typeof OFFICE_PACKAGE_FORMATS)[number]['format'];
@@ -37,8 +46,7 @@ export type EmbeddableOfficePackage = (typeof OFFICE_PACKAGE_FORMATS)[number]['f
 export const MAX_LOCAL_OBJECT_BYTES = 32 * 1024 * 1024;
 
 function findOfficePackageFormat(extension: string) {
-	const normalized = extension.toLowerCase();
-	return OFFICE_PACKAGE_FORMATS.find(({ format }) => format.extension === normalized);
+	return OFFICE_PACKAGE_FORMATS.find(({ format }) => format.extension === extension.toLowerCase());
 }
 
 export function embeddableOfficePackageFormat(
@@ -64,6 +72,6 @@ export async function readEmbeddableOfficePackage(
 	const info = await inspectVbaPackage(zipPackageReader(zip), candidate.mainPart);
 	const declared = officeFileExtension(info.mainContentType);
 	if (info.hasMacros || info.suspicious || (declared && declared !== candidate.format.extension))
-		throw new Error('The object cannot be inserted under a macro-free file name.');
+		throw new Error('The object has macros or does not match its file type');
 	return candidate.format;
 }

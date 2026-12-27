@@ -9,6 +9,7 @@ export * from './capabilities';
 export * from './customization';
 export * from './proofing';
 export * from './comment-read-state';
+export * from './embedded-document';
 export * from './host-account';
 export * from './data-sources';
 export * from './menu-commands';

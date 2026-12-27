@@ -56,6 +56,8 @@ try {
 	for (const file of [
 		'dist/crypto/index.mjs',
 		'dist/crypto/index.cjs',
+		'dist/office-object/index.mjs',
+		'dist/office-object/index.cjs',
 		'dist/email/index.mjs',
 		'dist/email/index.cjs',
 		'dist/docx/load/index.mjs',

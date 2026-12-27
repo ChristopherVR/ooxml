@@ -344,6 +344,11 @@
 			"import": "./dist/pdf/write/index.mjs",
 			"require": "./dist/pdf/write/index.cjs"
 		},
+		"./office-object": {
+			"types": "./dist/office-object/index.d.ts",
+			"import": "./dist/office-object/index.mjs",
+			"require": "./dist/office-object/index.cjs"
+		},
 		"./email": {
 			"types": "./dist/email/index.d.ts",
 			"import": "./dist/email/index.mjs",
