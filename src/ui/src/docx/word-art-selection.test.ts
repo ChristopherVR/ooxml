@@ -6,7 +6,7 @@ import type { InlineImage, Paragraph } from 'ooxml-core/docx';
 import { undo } from 'prosemirror-history';
 import { NodeSelection } from 'prosemirror-state';
 import { openPackage, openStory, packageOf, setUpEditors } from './__fixtures__/picture-stories';
-import { selectedWordArt } from './word-art-selection';
+import { mergeWordArt, selectedWordArt, wordArtNow } from './word-art-selection';
 
 setUpEditors();
 
@@ -86,6 +86,30 @@ describe('WordArt made in Word', () => {
 		const [paragraph] = imageOf(model.blocks).textBoxContent!.blocks as Paragraph[];
 		const text = paragraph!.runs.map((run) => run.text).join('');
 		expect(text).toBe('Style 1\u{1F601}');
+	});
+
+	it('is found again after another person changed it or the text before it', async () => {
+		const { view, core, selected } = await openWordArt();
+		const opened = selected();
+		view.dispatch(view.state.tr.insertText('More. ', 1));
+		expect(wordArtNow(view.state, opened, core.model)?.pos).toBe(opened.pos + 6);
+		selected().apply(view, { text: 'Theirs', style: opened.style });
+		const now = wordArtNow(view.state, opened, core.model)!;
+		expect(now.text).toBe('Theirs');
+		const { warp: _warp, ...flat } = opened.style;
+		const style = { ...flat, outline: '00FF00' };
+		// Their text and transform stay, and the outline chosen meanwhile is added.
+		const merged = mergeWordArt(
+			{ ...now, style: { ...now.style, shadow: '112233' } },
+			{ ...opened, style: flat },
+			{ text: opened.text, style },
+		);
+		expect(merged).toMatchObject({
+			text: 'Theirs',
+			style: { outline: '00FF00', shadow: '112233', warp: { preset: 'textWave1' } },
+		});
+		view.dispatch(view.state.tr.delete(now.pos, now.pos + 1));
+		expect(wordArtNow(view.state, opened, core.model)).toBeUndefined();
 	});
 
 	it('says why its dialog does not open in a protected document', async () => {

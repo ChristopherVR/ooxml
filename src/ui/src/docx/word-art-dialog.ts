@@ -6,7 +6,7 @@ import { pickWordArt } from '../form/word-art-picker';
 import { refusesDrawingChange } from './drawing-refusal';
 import { translate, type LocalizationKey } from './localization';
 import { insertTextBox } from './text-box-commands';
-import { selectedWordArt } from './word-art-selection';
+import { mergeWordArt, selectedWordArt, wordArtNow } from './word-art-selection';
 
 export interface WordArtDialogHost {
 	parent: HTMLElement;
@@ -45,7 +45,8 @@ export async function openWordArtDialog(host: WordArtDialogHost): Promise<void> 
 	);
 	if (!selected || host.view() !== view || !view.editable) return;
 	if (current) {
-		if (view.state.doc.nodeAt(current.pos) === current.node) current.apply(view, selected);
+		const now = wordArtNow(view.state, current, host.document);
+		now?.apply(view, now === current ? selected : mergeWordArt(now, current, selected));
 		return;
 	}
 	insertTextBox(view, {

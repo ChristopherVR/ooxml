@@ -5,7 +5,7 @@ import { Fragment, Slice, type Node as ProseMirrorNode } from 'prosemirror-model
 import { createDocument, type TextBoxContent } from 'ooxml-core/docx';
 import type { EditorView } from 'prosemirror-view';
 import { closeHistory } from 'prosemirror-history';
-import type { WordArtText } from 'ooxml-core/drawingml';
+import type { WordArtStyle, WordArtText } from 'ooxml-core/drawingml';
 import {
 	changedText,
 	editOfficeWordArt,
@@ -78,6 +78,57 @@ function recordedText(
 	const { blocks } = docToModel(next, { ...createDocument(), blocks: content.blocks });
 	const recorded = JSON.stringify(blocks).includes('"revision"');
 	return recorded ? { ...content, blocks } : undefined;
+}
+
+/**
+ * The WordArt that was `opened` as `state` has it now: another person can have changed it, or the
+ * text before it. Undefined when it is gone.
+ */
+export function wordArtNow(
+	state: EditorState,
+	opened: SelectedWordArt,
+	document?: WordArtDocument,
+): SelectedWordArt | undefined {
+	const { doc } = state;
+	const { node, pos } = opened;
+	if (doc.nodeAt(pos) === node) return opened;
+	const same: number[] = [];
+	const named: number[] = [];
+	doc.descendants((item, at) => {
+		if (item === node) same.push(at);
+		else if (item.type === node.type && item.attrs.drawingName === node.attrs.drawingName)
+			named.push(at);
+	});
+	const [found, another] = same.length ? same : named;
+	if (found === undefined || another !== undefined) return undefined;
+	const { tr } = state;
+	return selectedWordArt(state.apply(tr.setSelection(NodeSelection.create(doc, found))), document);
+}
+
+/** `chosen` in a dialog that showed `opened`, where what the dialog left alone is as in `now`. */
+export function mergeWordArt(
+	now: WordArtText,
+	opened: WordArtText,
+	chosen: WordArtText,
+): WordArtText {
+	const from = (...keys: (keyof WordArtStyle)[]): Partial<WordArtStyle> => {
+		const parts = ({ style }: WordArtText) => keys.map((key) => style[key]);
+		const left = JSON.stringify(parts(chosen)) === JSON.stringify(parts(opened));
+		const { style } = left ? now : chosen;
+		return Object.fromEntries(keys.flatMap((key) => (style[key] ? [[key, style[key]]] : [])));
+	};
+	return {
+		text: chosen.text === opened.text ? now.text : chosen.text,
+		style: {
+			fill: chosen.style.fill,
+			...from('fill', 'fillColor', 'gradient'),
+			...from('outline'),
+			...from('shadow'),
+			...from('glow'),
+			...from('reflection'),
+			...from('warp'),
+		},
+	};
 }
 
 export function selectedWordArt(
