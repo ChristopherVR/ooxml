@@ -2,5 +2,5 @@
 // open header or footer, the handles of its floating drawings. One module, so the suite splits the
 // code they share with the pages only once.
 export * from './picture-crop-mode';
-export { startWrapPoints } from './wrap-points-mode';
+export { editWrapPoints } from './wrap-points-mode';
 export { attachPrintStoryFloats } from './print-story-floats';

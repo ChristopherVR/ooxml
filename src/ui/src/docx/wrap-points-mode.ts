@@ -2,12 +2,18 @@
 // shape. A corner is dragged, a drag of the line between two adds one, and Ctrl+click removes one.
 // Each corner is a button: arrow keys move it, Insert adds one after it, Delete removes it. Every
 // change is written at once, as one undo step; Escape, Enter or a press elsewhere ends the mode.
-import type { DocumentModel, DrawingTransform, PicturePlacement } from 'ooxml-core/docx';
+import {
+	setDrawingWrap,
+	type DrawingTransform,
+	type InlineImage,
+	type PicturePlacement,
+} from 'ooxml-core/docx';
 import { drawingField } from 'ooxml-core/docx/ui';
 import { interpolate } from 'ooxml-core/i18n';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import { refusesDrawingChange } from './drawing-refusal';
+import type { EditorCore } from './editor-core';
 import { focusView } from './focus-view';
 import { translate, type EditorLocale } from './localization';
 import { wrapPointStrings } from './locales/wrap-points';
@@ -25,7 +31,7 @@ import {
 	type WrapPoint,
 } from './wrap-points';
 
-export interface WrapPointsHost {
+interface WrapPointsHost {
 	view: EditorView;
 	/** The drawing, which already has a Tight or Through wrap. */
 	pos: number;
@@ -34,8 +40,6 @@ export interface WrapPointsHost {
 	/** The scrolled area the document is in, which the outline stays inside. */
 	canvas: HTMLElement | undefined;
 	locale: EditorLocale;
-	/** The restriction of the document, which can refuse every change. */
-	protection?: DocumentModel['protection'];
 	change(pos: number, placement: PicturePlacement): void;
 }
 
@@ -49,17 +53,45 @@ export function endWrapPoints(): void {
 
 /** More corners than any outline Word draws; each one is a button here. */
 const MAX_POINTS = 1000;
+/** The two wrappings whose text follows the outline. */
+const FOLLOWS = /^t(ight|hrough)$/;
 const followsPoints = (node: ProseMirrorNode | null | undefined): node is ProseMirrorNode => {
 	const placement = node?.type.name === 'image' && parsePlacement(node.attrs.placement);
 	return (
 		!!placement &&
-		/^t/.test(placement.wrap) &&
+		FOLLOWS.test(placement.wrap) &&
 		!((placement.wrapPolygon?.vertices.length ?? 0) > MAX_POINTS)
 	);
 };
 
-/** Shows the wrap points of the drawing at `host.pos`; false when it is not on the screen or has too many. */
-export function startWrapPoints(host: WrapPointsHost): boolean {
+/** Edit Wrap Points: any other wrapping than Tight or Through becomes Tight first, as in Word. */
+export function editWrapPoints(
+	core: EditorCore,
+	view: EditorView,
+	pos: number,
+	image: InlineImage,
+	change: WrapPointsHost['change'],
+): void {
+	if (refusesDrawingChange(view, pos, core.model.protection, core.locale)) return;
+	if (!FOLLOWS.test(image.placement?.wrap ?? '')) {
+		const { placement } = setDrawingWrap(image, 'tight');
+		if (placement) change(pos, placement);
+	}
+	startWrapPoints({
+		view,
+		pos,
+		pages:
+			core.pages.viewMode === 'print' && view === core.view
+				? core.shell.printLayout?.element
+				: undefined,
+		canvas: core.shell.canvas,
+		locale: core.locale,
+		change,
+	});
+}
+
+/** Shows the wrap points of the drawing at `host.pos`; none when it is not on the screen or has too many. */
+function startWrapPoints(host: WrapPointsHost): void {
 	endWrapPoints();
 	const { view, pages, canvas, locale } = host;
 	let { pos } = host;
@@ -71,8 +103,7 @@ export function startWrapPoints(host: WrapPointsHost): boolean {
 	};
 	const root = view.dom.getRootNode();
 	const framed = pages ?? view.dom.closest<HTMLElement>('.dve-print-pages');
-	if (refusesDrawingChange(view, pos, host.protection, locale)) return false;
-	if (!followsPoints(node) || !drawn()) return false;
+	if (!followsPoints(node) || !drawn()) return;
 	const doc = view.dom.ownerDocument;
 	const place = { xPx: 0, yPx: 0, widthPx: 1, heightPx: 1 };
 	let zoom = 1;
@@ -297,5 +328,4 @@ export function startWrapPoints(host: WrapPointsHost): boolean {
 	read();
 	layout();
 	corners[0]?.focus();
-	return true;
 }
