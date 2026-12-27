@@ -23,6 +23,7 @@ import { readVisioAnnotations, readVisioComments, type VisioComment } from './co
 import { readVisioValidation, type VisioValidation } from './validation';
 import { metadata } from './metadata';
 import { loadOnDemand } from './load-on-demand';
+import { measureRunFonts } from './run-measures';
 import {
 	alternativeTextMetadata,
 	createMetadataBudget,
@@ -544,6 +545,10 @@ export async function parseVsdxWithSheets(
 					'Custom patterns are not drawn: that part of the app could not be loaded.',
 				);
 	}
+	await measureRunFonts(
+		[...pages, ...documentMasters].map(({ shapes }) => shapes),
+		checkTime,
+	);
 	// The caller keeps the model, not the XML, unless a document cache holds on to its parts.
 	if (!cache) pkg.releaseXml();
 	return {

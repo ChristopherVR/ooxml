@@ -83,8 +83,8 @@ export interface BrowserTextMeasurer extends VisioTextMeasurer {
  *
  * A canvas silently draws a missing font with a fallback, which would measure a wrong size: a
  * family counts as installed only when it measures differently from both generic fallbacks, and
- * anything else is reported as not measurable. The core maps `Char.Case` and small caps to what is
- * drawn before it asks, and does not ask for superscript and subscript.
+ * anything else is reported as not measurable. The core maps `Char.Case`, small caps, superscript and
+ * subscript to what is drawn before it asks.
  *
  * `advances` are per-character advances the page measured for a host `FontFace` the worker
  * cannot load itself (`worker-fonts.ts`). A family they cover is measured only with them, never

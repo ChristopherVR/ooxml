@@ -127,6 +127,7 @@ export class TextLayoutBudget {
 						run.italic,
 						run.letterSpacing,
 						run.position,
+						run.positionSize,
 						run.textCase,
 						text,
 					])

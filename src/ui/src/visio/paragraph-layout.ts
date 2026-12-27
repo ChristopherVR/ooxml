@@ -36,6 +36,17 @@ export interface PositionedLine {
 }
 export interface ParagraphLayout extends Omit<VisioTextBlock, 'lines'> {
 	lines: PositionedLine[];
+	/** How much higher than text in one font its lines are where they mix fonts, 1 where none does. */
+	rise: number;
+}
+/** {@link ParagraphLayout.rise} of a text, for an editor that shows it in one font. */
+export function mixedFontRise(text: VisioText): number {
+	if (!text.runs.some((run) => run.ascent !== undefined)) return 1;
+	try {
+		return layoutParagraphs(text).rise;
+	} catch {
+		return 1; // More text than is laid out: it is not painted either.
+	}
 }
 /** Text whose first letter is Hebrew, Arabic or of another right-to-left script. */
 const STARTS_RTL = /^\P{L}*[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/u;
@@ -73,8 +84,10 @@ export function layoutParagraphs(
 		line: () => scope.reserveLine(),
 		fragment: () => scope.reserveFragment(),
 	});
+	const sum = (key: 'size' | 'extent') => block.lines.reduce((total, line) => total + line[key], 0);
 	return {
 		...block,
+		rise: sum('extent') / sum('size') || 1,
 		lines: block.lines.map(({ paragraph, index, start, end, hanging, ...line }) => {
 			const { horizontalAlign: align, direction } = paragraph;
 			const rtl = direction === 'rtl';

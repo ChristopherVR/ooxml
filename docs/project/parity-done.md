@@ -5600,6 +5600,16 @@ An item here works within the scope it describes. It is not a claim of Office pa
       0.1 pt of its place. Evidence: `text-lines-native.test.ts` with `text-lines-native.vsdx`, recorded by
       `record-visio-text-lines.ps1`; `text-lines.test.ts`, `text-block.test.ts`; `paragraph-layout.test.ts` in `ooxml-ui`.
 
+- [x] **P2** Lines that mix fonts, and superscript and subscript, by the numbers of each font. A line with
+      several fonts (bold and italic faces, spaces, the paragraph mark, and the Asian font of Chinese,
+      Japanese and Korean letters included) is as high as Visio 16 makes it, up to 13% more than before,
+      and raised and lowered letters have the size and offsets of their font: up to 6 pt off before at
+      30 pt, within 0.1 pt now. `TEXTWIDTH` and `TEXTHEIGHT` follow. The numbers of 56 common fonts of Windows
+      and Office are loaded with the first drawing that needs them; other fonts are drawn as before.
+      The canvas, SVG export and PDF export agree. Evidence: `visio/text-fonts-native.test.ts` and
+      `e2e/visio/text-fonts.spec.ts` against `__fixtures__/text-fonts-native.*`, recorded by
+      `record-visio-text-lines.ps1` on 2026-12-27.
+
 - [x] **P1** Visio pictures and object previews. An inserted SVG is stored as a PNG with the SVG
       kept beside it. Visio 16 opens the file without a repair and shows the PNG; this editor draws
       the SVG, also after a merge. Run-length, JPEG and PNG BMP files and the first image of a

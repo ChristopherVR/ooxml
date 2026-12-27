@@ -11,4 +11,6 @@ rectangle behind all lines. Right-to-left paragraphs start at the right, and Jap
 Thai text breaks by its own rules. SVG and PDF exports follow, and so do shapes that grow with their
 text.
 
-Lines that mix typefaces can still be slightly higher in Visio.
+Lines that mix fonts, Chinese, Japanese and Korean letters among them, are as high as Visio makes
+them, and superscript and subscript have the size and place Visio gives them in each font, for the
+common fonts of Windows and Office.

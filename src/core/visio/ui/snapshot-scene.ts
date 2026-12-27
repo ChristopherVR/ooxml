@@ -12,6 +12,7 @@ import { ForeignVectorBudget } from './foreign-vector-budget';
 import { VISIO_PAGE_LAYOUT_DEFAULTS } from '../page-layout';
 import type { VisioPageLayout } from '../page-layout';
 const RUN_EXTRAS = ['letterSpacing', 'position', 'textCase', 'language'] as const;
+const RUN_MEASURES = ['ascent', 'eastAsianAscent', 'positionSize', 'positionShift'] as const;
 
 /** Copy only named scalar fields, never arbitrary host properties or their getters. */
 function fields<T, K extends keyof T>(source: T, keys: readonly K[]): Pick<T, K> {
@@ -289,7 +290,15 @@ export function copySnapshotScene(model: VisioDocument): VisioDocument {
 					),
 				}),
 		runs: list(source.runs, 'text runs', 100_000, (run) => ({
-			...fields(run, ['text', 'fontFamily', 'fontSize', 'color', 'opacity', ...RUN_EXTRAS]),
+			...fields(run, [
+				'text',
+				'fontFamily',
+				'fontSize',
+				'color',
+				'opacity',
+				...RUN_EXTRAS,
+				...RUN_MEASURES,
+			]),
 			bold: !!run.bold,
 			italic: !!run.italic,
 			underline: !!run.underline,

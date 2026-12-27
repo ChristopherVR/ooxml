@@ -117,10 +117,11 @@ function runSlicer(runs: readonly VisioTextRun[]) {
 /**
  * Lays a text block out as Visio 16 does (`scripts/office/visio/record-visio-text-lines.ps1`). A
  * line is as high as its paragraph's line spacing says, of its own largest font size, paragraph
- * mark included; no font metric counts, and its baseline is at three quarters of that height.
+ * mark included, and its baseline is at three quarters of that height. Where a line mixes fonts, the
+ * most that one of them has above the baseline and the most that one has below it stand in for that
+ * size (`font-measures.ts`); a line with a font this is not known of is as high as in one font.
  * Space before the first paragraph and after the last one is not used, and an indent never moves
- * text out of the block. Lines that mix typefaces are up to a tenth higher in Visio (it adds the
- * largest typographic ascent and descent), which a browser cannot tell and is not done here.
+ * text out of the block.
  */
 export function layoutVisioText(text: VisioText, hooks: VisioTextBlockHooks): VisioTextBlock {
 	const runs = runSlicer(runsOf(text));
@@ -155,7 +156,7 @@ export function layoutVisioText(text: VisioText, hooks: VisioTextBlockHooks): Vi
 			mark,
 		});
 		for (const [index, line] of broken.entries()) {
-			const height = kind === 'exact' ? value : value * line.size;
+			const height = kind === 'exact' ? value : value * line.extent;
 			lines.push({
 				...line,
 				runs: trims ? withoutHanging(line.runs) : line.runs,

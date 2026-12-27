@@ -25,6 +25,7 @@ import { textBackground } from './text-background';
 import { characterExtras } from './text-character';
 import { textFieldDisplay } from './text-field-display';
 import type { VisioFieldContext } from './text-fields';
+import { eastAsian } from './run-measures';
 import { textParagraphs, type ParagraphMarker } from './paragraphs';
 import { decodeVisioPlainText } from './plain-text';
 import type { VisioStyle, VisioText, VisioTextField, VisioTextRun, VisioGeometry } from './model';
@@ -320,7 +321,14 @@ export function shapeText(
 		if (text) {
 			used.add(currentCells);
 			consume(text.length);
-			runs.push({ text, ...runStyle(currentCells, resources, report, cells) });
+			const asian = eastAsian(text, 'some')
+				? literalFont(currentCells.get('AsianFont')?.value, resources)
+				: undefined;
+			runs.push({
+				text,
+				...runStyle(currentCells, resources, report, cells),
+				...(asian ? { asianFontFamily: asian } : {}),
+			});
 			textOffset += text.length;
 		}
 	};

@@ -1,0 +1,340 @@
+{
+	"a word in another font": {
+		"height": 80.27,
+		"parts": [
+			[
+				"Read the file",
+				20.04,
+				39.53
+			],
+			[
+				"name.txt",
+				20.06,
+				63.72
+			],
+			[
+				"before the",
+				20.06,
+				63.72
+			],
+			[
+				"meeting",
+				20.06,
+				87.79
+			]
+		]
+	},
+	"a paragraph mark in another font": {
+		"height": 32.9,
+		"parts": [
+			[
+				"One line only",
+				20.04,
+				63.89
+			]
+		]
+	},
+	"two sizes in two fonts": {
+		"height": 68.0,
+		"parts": [
+			[
+				"Small text and",
+				20.06,
+				54.65
+			],
+			[
+				"Big",
+				30.02,
+				54.65
+			],
+			[
+				"text",
+				20.04,
+				81.67
+			]
+		]
+	},
+	"bold in the same font": {
+		"height": 80.16,
+		"parts": [
+			[
+				"Some",
+				30.0,
+				48.7
+			],
+			[
+				"bold",
+				30.0,
+				48.7
+			],
+			[
+				"words here",
+				30.02,
+				84.74
+			]
+		]
+	},
+	"italic in the same font": {
+		"height": 80.09,
+		"parts": [
+			[
+				"Some",
+				30.02,
+				48.67
+			],
+			[
+				"slanted",
+				30.02,
+				48.67
+			],
+			[
+				"words",
+				30.0,
+				84.72
+			]
+		]
+	},
+	"line spacing 150%, bottom": {
+		"height": 68.31,
+		"parts": [
+			[
+				"Mixed",
+				20.06,
+				73.68
+			],
+			[
+				"fonts",
+				20.06,
+				73.68
+			],
+			[
+				"on two",
+				20.06,
+				73.68
+			],
+			[
+				"lines of text",
+				20.04,
+				103.78
+			]
+		]
+	},
+	"exact line spacing": {
+		"height": 60.0,
+		"parts": [
+			[
+				"Mixed",
+				20.06,
+				51.14
+			],
+			[
+				"fonts",
+				20.06,
+				51.14
+			],
+			[
+				"on two",
+				20.06,
+				51.14
+			],
+			[
+				"lines of text",
+				20.06,
+				77.16
+			]
+		]
+	},
+	"a space in another font": {
+		"height": 32.9,
+		"parts": [
+			[
+				"Two",
+				20.04,
+				63.89
+			],
+			[
+				"words",
+				20.04,
+				63.89
+			]
+		]
+	},
+	"Japanese in its own font": {
+		"height": 35.12,
+		"parts": [
+			[
+				"Plan",
+				20.04,
+				64.44
+			],
+			[
+				"計画",
+				20.04,
+				64.44
+			],
+			[
+				"A",
+				20.04,
+				64.44
+			]
+		]
+	},
+	"Japanese without a font": {
+		"height": 34.63,
+		"parts": [
+			[
+				"Plan",
+				20.04,
+				64.32
+			],
+			[
+				"計画",
+				20.04,
+				64.32
+			],
+			[
+				"A",
+				20.04,
+				64.32
+			]
+		]
+	},
+	"Japanese letters only": {
+		"height": 58.5,
+		"parts": [
+			[
+				"計画あ",
+				20.06,
+				52.27
+			],
+			[
+				"Plan",
+				20.04,
+				76.92
+			]
+		]
+	},
+	"Korean": {
+		"height": 33.2,
+		"parts": [
+			[
+				"Plan",
+				20.04,
+				63.96
+			],
+			[
+				"계획",
+				20.04,
+				63.96
+			]
+		]
+	},
+	"Chinese run": {
+		"height": 34.01,
+		"parts": [
+			[
+				"Plan",
+				20.06,
+				64.15
+			],
+			[
+				"计划",
+				20.06,
+				64.15
+			],
+			[
+				"A",
+				20.06,
+				64.15
+			]
+		]
+	},
+	"superscript in Calibri": {
+		"height": 44.0,
+		"width": 164.54,
+		"parts": [
+			[
+				"E = mc",
+				30.0,
+				66.67
+			],
+			[
+				"2",
+				20.06,
+				57.65
+			],
+			[
+				"now",
+				30.0,
+				66.67
+			]
+		]
+	},
+	"subscript in Times New Roman": {
+		"height": 44.0,
+		"width": 127.75,
+		"parts": [
+			[
+				"H",
+				30.0,
+				66.67
+			],
+			[
+				"2",
+				19.46,
+				70.94
+			],
+			[
+				"O now",
+				30.0,
+				66.67
+			]
+		]
+	},
+	"superscript in Georgia, subscript in Cambria": {
+		"height": 44.08,
+		"parts": [
+			[
+				"a",
+				30.02,
+				66.67
+			],
+			[
+				"2",
+				19.46,
+				58.73
+			],
+			[
+				"b",
+				30.02,
+				66.67
+			],
+			[
+				"3",
+				20.06,
+				70.87
+			]
+		]
+	},
+	"superscript in Arial": {
+		"height": 44.0,
+		"width": 115.54,
+		"parts": [
+			[
+				"m",
+				30.0,
+				66.67
+			],
+			[
+				"2",
+				19.44,
+				52.34
+			],
+			[
+				"now",
+				30.0,
+				66.67
+			]
+		]
+	}
+}

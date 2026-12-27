@@ -211,6 +211,18 @@ export interface VisioTextRun {
 	textCase?: 'all-caps' | 'initial-caps' | 'small-caps';
 	/** Char.LangID, a Windows language identifier; omitted when unset or zero. */
 	language?: number;
+	/** Char.AsianFont, on a run that has Chinese, Japanese or Korean characters. */
+	asianFontFamily?: string;
+	/**
+	 * How much of the font size Visio puts above the baseline, the rest being below it, for the font
+	 * and for the one of the Chinese, Japanese and Korean characters. Only on the runs of a text that
+	 * mixes fonts, and only for the fonts this is known of.
+	 */
+	ascent?: number;
+	eastAsianAscent?: number;
+	/** The size of superscript or subscript and how far it is above the baseline, by font size. */
+	positionSize?: number;
+	positionShift?: number;
 }
 /** A text field's span in plainText. Display text is evaluated where supported. */
 export interface VisioTextField {

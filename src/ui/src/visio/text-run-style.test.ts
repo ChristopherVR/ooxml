@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { visioDisplayText, type VisioText, type VisioTextRun } from 'ooxml-core/visio';
+import { mixedFontRise } from './paragraph-layout';
 import { renderText } from './render-text';
 
 const run = (text: string, extra: Partial<VisioTextRun> = {}): VisioTextRun => ({
@@ -75,4 +76,33 @@ it('keeps the space where a line wraps in the text, but out of its alignment', (
 		expect(Number(lines[1]!.getAttribute('x'))).toBeCloseTo(end + half);
 		expect(lines[1]!.getAttribute('y')).toBe(lines[0]!.getAttribute('y'));
 	}
+});
+
+it('sizes and moves superscript and subscript by the numbers of their font', () => {
+	const calibri = { fontFamily: 'Calibri', positionSize: 0.667 };
+	const group = renderText(
+		text([
+			run('a', { position: 'superscript', positionShift: 0.3, ...calibri }),
+			run('b', { position: 'subscript', positionShift: -0.14, ...calibri }),
+		]),
+		new Set(),
+	);
+	const [up, down] = group.querySelectorAll('tspan tspan');
+	expect(Number(up!.getAttribute('font-size'))).toBeCloseTo(0.1);
+	expect(Number(up!.getAttribute('dy'))).toBeCloseTo(-0.045);
+	expect(Number(down!.getAttribute('dy'))).toBeCloseTo(0.045 + 0.021);
+});
+
+it('puts the lines of mixed fonts and the background behind them where the fonts reach', () => {
+	const mixed = text([
+		run('one ', { ascent: 0.776 }),
+		run('two', { fontFamily: 'Calibri', ascent: 0.75 }),
+	]);
+	const group = renderText({ ...mixed, backgroundColor: '#ff0000' }, new Set());
+	const height = 1.2 * 0.15 * (0.776 + 0.25);
+	expect(Number(group.querySelector('rect')!.getAttribute('height'))).toBeCloseTo(height, 6);
+	const [line] = group.querySelectorAll('text > tspan');
+	expect(Number(line!.getAttribute('y'))).toBeCloseTo(height * 0.75, 6);
+	expect(mixedFontRise(mixed)).toBeCloseTo(1.026, 6);
+	expect(mixedFontRise(text([run('one'), run('two', { bold: true })]))).toBe(1);
 });

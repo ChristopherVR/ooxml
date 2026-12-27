@@ -3,7 +3,17 @@ import type { VisioText, VisioTextRun } from '../model';
 const fail = (label: string): never => {
 	throw new Error(`The scene has an invalid ${label}.`);
 };
-type RunExtras = Pick<VisioTextRun, 'letterSpacing' | 'position' | 'textCase' | 'language'>;
+type RunExtras = Pick<
+	VisioTextRun,
+	| 'letterSpacing'
+	| 'position'
+	| 'textCase'
+	| 'language'
+	| 'ascent'
+	| 'eastAsianAscent'
+	| 'positionSize'
+	| 'positionShift'
+>;
 
 /** Character extras are bounded scalars or members of their closed vocabularies. */
 export function assertRunExtras(run: RunExtras): void {
@@ -24,6 +34,9 @@ export function assertRunExtras(run: RunExtras): void {
 		(!Number.isSafeInteger(run.language) || run.language <= 0 || run.language > 0xffff)
 	)
 		fail('text language');
+	for (const share of [run.ascent, run.eastAsianAscent, run.positionSize, run.positionShift])
+		if (share !== undefined && (!Number.isFinite(share) || Math.abs(share) > 1))
+			fail('font measure');
 }
 
 /** Field spans are ordered, non-overlapping and inside the plain text. */

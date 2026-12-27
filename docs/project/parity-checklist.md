@@ -2363,11 +2363,12 @@ installed Visio 16 build is used to check that saved files open without repair.
       at other words and its first line can be drawn over the bullet; Thai text breaks between the
       words of the browser's dictionary, which joins and parts some compounds that Visio's does not;
       the lines of a justified paragraph with tabs are not stretched, and tabs in a right-to-left
-      paragraph are not checked; a line that mixes typefaces is up to 3% higher in Visio, and 8 to
-      13% with a Chinese, Japanese or Korean font on it (Visio adds the largest typographic ascent
-      and descent, which a browser does not tell); superscript and subscript use the offsets of
-      Arial and Segoe UI for every font, where Calibri and Times New Roman have their own; character
-      scale (`Char.FontScale`) is not read; and the text of a group is drawn behind its members, so
+      paragraph are not checked; a line that mixes fonts has Visio's height only with the common
+      fonts of Windows and Office listed in `visio-font-measures.generated.ts`, is up to 13% lower with
+      any other, and up to 3% with an emoji, a check mark or a Thai letter that
+      its font lacks; Chinese, Japanese and Korean letters count with their `Char.AsianFont` but are
+      drawn in a font the browser picks; superscript and subscript in a font that is not listed have
+      the size and offsets of Arial; character scale (`Char.FontScale`) is not read; and the text of a group is drawn behind its members, so
       a member with a fill hides it, where Visio draws it in front (seen in organization chart, BPMN
       and UML class shapes); and in a left-to-right paragraph Visio puts Hebrew words in order from
       the left, where the browser runs them from the right.

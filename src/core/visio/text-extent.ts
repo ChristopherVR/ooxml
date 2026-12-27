@@ -6,7 +6,14 @@ import { visioCasedPieces } from './text-case';
 /** What a measurer is told about a run. Sizes are inches, as in the model. */
 export type VisioTextMeasureStyle = Pick<
 	VisioTextRun,
-	'fontFamily' | 'fontSize' | 'bold' | 'italic' | 'letterSpacing' | 'position' | 'textCase'
+	| 'fontFamily'
+	| 'fontSize'
+	| 'bold'
+	| 'italic'
+	| 'letterSpacing'
+	| 'position'
+	| 'positionSize'
+	| 'textCase'
 >;
 
 /**
@@ -50,11 +57,17 @@ interface Measured {
 	tolerance: number;
 }
 /**
- * Text in its `Char.Case` is measured as it is drawn. Superscript and subscript stay unmeasured:
- * Visio takes their size from the font (0.65 in Arial, two thirds in Calibri).
+ * Text in its `Char.Case` is measured as it is drawn, and so are superscript and subscript where
+ * their size is known, which Visio takes from the font (0.65 in Arial, two thirds in Calibri).
  */
 function measure(text: string, style: VisioTextMeasureStyle): Measured | undefined {
-	if (style.position) return undefined;
+	if (style.position) {
+		const { position: _, positionSize, ...plain } = style;
+		// How letter spacing goes with them was not recorded.
+		return positionSize && !style.letterSpacing
+			? measure(text, { ...plain, fontSize: style.fontSize * positionSize })
+			: undefined;
+	}
 	if (style.textCase) {
 		const { textCase: _, ...plain } = style;
 		const total: Measured = { width: 0, tolerance: 0 };

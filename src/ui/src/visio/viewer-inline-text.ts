@@ -1,6 +1,7 @@
 import { correctEditedText, type TextReplacementOptions } from 'ooxml-core/text';
 import { canEditDiagram } from './controller';
 import { visioFontStack } from './font-stack';
+import { mixedFontRise } from './paragraph-layout';
 import type { VisioEdit, VisioPage, VisioShape } from 'ooxml-core/visio';
 import {
 	editErrorMessage,
@@ -538,7 +539,7 @@ export class ViewerInlineText {
 			? ''
 			: spacing.kind === 'exact'
 				? `${(spacing.value / inches) * size}px`
-				: String(spacing.value);
+				: String(spacing.value * mixedFontRise(text!));
 		style.color = text?.color ?? '';
 		style.direction = direction ?? '';
 		// Left is where a line starts: the right side of right-to-left text.

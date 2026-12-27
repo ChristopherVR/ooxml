@@ -1,6 +1,7 @@
 import type { VisioTabStop } from './shape-sections-types';
 import type { VisioTextRun } from './model';
 import { visioTabPlace, visioTabStop } from './tab-stops';
+import { eastAsian } from './run-measures';
 import { SOFT_HYPHEN, visioTextUnits, type VisioTextUnit } from './text-breaks';
 
 /** Widths in inches, as everything here. */
@@ -12,6 +13,11 @@ export interface VisioTextLine {
 	hanging: number;
 	/** The largest font size on the line, its spaces and paragraph mark included. */
 	size: number;
+	/**
+	 * What its line spacing is a multiple of: that size, or more where fonts mix, being the most that
+	 * any of them has above the baseline and the most that any has below it.
+	 */
+	extent: number;
 }
 
 export interface VisioLineBreaking {
@@ -72,7 +78,23 @@ export function breakVisioLines(
 	}: VisioLineBreaking,
 ): VisioTextLine[] {
 	const lines: VisioTextLine[] = [];
-	let line: VisioTextLine = { runs: [], width: 0, hanging: 0, size: 0 };
+	const empty = (): VisioTextLine => ({ runs: [], width: 0, hanging: 0, size: 0, extent: 0 });
+	let line = empty();
+	// Above and below the baseline; not a number once a font on the line is unknown.
+	let above = 0,
+		below = 0;
+	/** Counts the fonts `text` is drawn in, or that of a mark without text. */
+	const count = (run: VisioTextRun, text = '') => {
+		const { fontSize: size, ascent = NaN, eastAsianAscent } = run;
+		const fonts: number[] = [];
+		if (eastAsianAscent !== undefined && eastAsian(text, 'some')) fonts.push(eastAsianAscent);
+		if (!fonts.length || !eastAsian(text, 'every')) fonts.push(ascent);
+		for (const share of fonts) {
+			above = Math.max(above, size * share);
+			below = Math.max(below, size * (1 - share));
+		}
+		line.size = Math.max(line.size, size);
+	};
 	// The text since the last tab, and where that tab leaves it: see `visioTabPlace`.
 	let stop: VisioTabStop | undefined,
 		edge = 0,
@@ -85,8 +107,10 @@ export function breakVisioLines(
 			line.runs = line.runs
 				.map((run) => ({ ...run, text: run.text.replaceAll(SOFT_HYPHEN, '') }))
 				.filter((run) => run.text);
+		line.extent = above + below || line.size;
 		lines.push(line);
-		line = { runs: [], width: 0, hanging: 0, size: 0 };
+		line = empty();
+		above = below = 0;
 		stop = undefined;
 		edge = segment = 0;
 		decimal = undefined;
@@ -98,7 +122,7 @@ export function breakVisioLines(
 			fragment?.();
 			line.runs.push({ ...run, text });
 		}
-		line.size = Math.max(line.size, run.fontSize);
+		count(run, text);
 	};
 	/** The line's width with `more` text after what it holds, hanging spaces included. */
 	const reach = (more: number) => {
@@ -185,7 +209,7 @@ export function breakVisioLines(
 		const run = unit.pieces[0]!;
 		if (unit.kind === 'break') {
 			setTab(0);
-			line.size = Math.max(line.size, run.fontSize);
+			count(run);
 			finish();
 		} else if (unit.kind === 'tab') {
 			setTab(0);
@@ -219,7 +243,7 @@ export function breakVisioLines(
 		}
 	}
 	setTab(0);
-	line.size = Math.max(line.size, mark.fontSize);
+	count(mark);
 	finish();
 	return lines;
 }
