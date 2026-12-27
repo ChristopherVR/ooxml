@@ -26,6 +26,8 @@ function previewBlip(node: XmlObject): XmlObject | undefined {
 /** Editing one embedded object must leave every other payload and image intact. */
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	protected readonly oleChanges = new Map<string, PendingOleContentUpdate>();
+	/** The payload that the last save which changed a part wrote there. */
+	private readonly writtenOle = new Map<string, string | undefined>();
 	private stagedOle?:
 		| { base: JSZip['files']; archive: JSZip; changed: Set<string>; targets: Map<string, string> }
 		| undefined;
@@ -40,6 +42,20 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			image?: { path: string; target: string } | undefined;
 		}
 	>();
+
+	/**
+	 * An undo or redo after a save brings back an object with another file than its part has now.
+	 * It is an edit like any other; so is a copy made before the part changed.
+	 */
+	protected markRestoredObjects(elements: readonly PptxElement[], source: string): void {
+		for (const el of elements) {
+			if (el.type === 'group') this.markRestoredObjects(el.children, source);
+			if (el.type !== 'ole' || !el.rawXml || !el.oleTarget || !el.oleEmbeddedData) continue;
+			const path = olePartPath(el.relationshipSourcePath ?? source, el.oleTarget);
+			if (path && this.writtenOle.has(path) && this.writtenOle.get(path) !== el.oleEmbeddedData)
+				el.oleContentDirty = true;
+		}
+	}
 
 	protected rememberOleEdit(
 		el: OlePptxElement,
@@ -76,6 +92,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			for (const [el, saved] of this.editedObjects) {
 				const target = saved.path && staged?.targets.get(saved.path);
 				if (target) el.oleTarget = target;
+				const { created } = saved;
+				const part = created ? olePartPath(created.source, created.target) : saved.path;
+				if (part && !target) this.writtenOle.set(part, saved.payload);
 				if (saved.created && !el.rawXml) {
 					el.rawXml = saved.created.frame;
 					el.relationshipSourcePath = saved.created.source;

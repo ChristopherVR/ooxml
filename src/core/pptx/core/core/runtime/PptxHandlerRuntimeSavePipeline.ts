@@ -163,6 +163,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		wrap?: (bytes: Uint8Array) => Promise<Uint8Array>,
 	): Promise<Uint8Array> {
 		validateSlideGeometry(slides);
+		for (const slide of slides) this.markRestoredObjects(slide.elements, slide.id);
 		this.saveFixedDate = validFixedDate(options?.fixedDate);
 		this.saveReproducible = Boolean(this.saveFixedDate || options?.ids);
 		this.saveSharedSession = options?.sharedSession === true;
