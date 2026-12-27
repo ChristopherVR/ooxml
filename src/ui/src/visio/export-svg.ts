@@ -16,7 +16,11 @@ import { visioFontStack } from './font-stack';
 import { picturePainter } from './picture-filter';
 import { lastUniqueId, renderPage, svgElement } from './render-svg';
 import { assertViewableDocument } from 'ooxml-core/visio/ui';
-import { visioHidesMembers, visioShapeSvgBytes } from 'ooxml-core/visio/ui';
+import {
+	VisioGradientStopCounter,
+	visioHidesMembers,
+	visioShapeSvgBytes,
+} from 'ooxml-core/visio/ui';
 
 export const MAX_SVG_EXPORT_BYTES = 16 * 1024 * 1024;
 export interface SvgExportOptions {
@@ -177,6 +181,7 @@ export function estimatePageSvgBytes(
 	for (const note of model.diagnostics) reserve(384 + note.message.length * 36);
 	const images = new Map<Uint8Array, Set<string>>();
 	const fontLength = (family: string) => visioFontStack(family).length;
+	const stopCounter = new VisioGradientStopCounter();
 	const stack: VisioShape[] = [];
 	for (const layer of getVisioPageLayers(model, page.id)) stack.push(...layer.shapes);
 	while (stack.length) {
@@ -184,7 +189,7 @@ export function estimatePageSvgBytes(
 		if (shape.hidden && visioHidesMembers(shape)) continue;
 		stack.push(...shape.children);
 		if (!shape.hidden) stack.push(...visioPatternShapes(shape));
-		reserve(visioShapeSvgBytes(shape, images, fontLength));
+		reserve(visioShapeSvgBytes(shape, images, fontLength, stopCounter));
 	}
 	return maxBytes - remaining;
 }

@@ -2,6 +2,7 @@ import { assertVisioFillGradient } from './gradient-details';
 import { inspectVisioRasterImage, inspectVisioPicture, VISIO_RASTER_IMAGE_LIMITS } from '../media';
 import { VISIO_COMMENT_LIMIT, VISIO_COMMENT_TEXT_LIMIT } from '../comments';
 import type { VisioDocument, VisioShape, VisioImage } from '../model';
+import { VisioGradientStopCounter } from '../native-gradient-stops';
 import { visioPatternShapes } from '../pattern-shapes';
 import { assertShapeDetails } from './scene-details';
 import { assertSceneDataRecordsets } from './scene-data';
@@ -65,6 +66,7 @@ export function assertViewableDocument(model: VisioDocument): void {
 		gradientStops = 0;
 	const imageResources = new Map<Uint8Array, VisioImage>();
 	const vectorBudget = new ForeignVectorBudget();
+	const stopCounter = new VisioGradientStopCounter();
 	let metadataBytes = 0;
 	const detailBudget = { rows: 0, characters: 0 };
 	const label = (value: string, limit = 4096) => {
@@ -307,7 +309,10 @@ export function assertViewableDocument(model: VisioDocument): void {
 				throw new Error('The scene exceeds safe raster byte limits.');
 		}
 		for (const gradient of [shape.style.fillGradient, shape.style.lineGradient])
-			if (gradient && (gradientStops += assertVisioFillGradient(gradient, finite, label)) > 100_000)
+			if (
+				gradient &&
+				(gradientStops += assertVisioFillGradient(gradient, finite, label, stopCounter)) > 100_000
+			)
 				throw new Error('The scene exceeds aggregate gradient stop limits.');
 		if (typeof shape.text.plainText !== 'string')
 			throw new Error('The scene has invalid plain text.');

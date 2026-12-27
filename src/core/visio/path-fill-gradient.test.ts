@@ -75,7 +75,15 @@ it('preserves normalized fan coordinates in snapshots and page scaling while cou
 	const gradient = shape.style.fillGradient;
 	if (gradient.type !== 'regions') throw new Error('Missing gradient');
 	gradient.interpolation = 'sigma-gamma22';
-	model.pages[0]!.shapes = Array.from({ length: 131 }, (_, id) => ({ ...shape, id: String(id) }));
+	const { regions } = gradient;
+	gradient.regions = Array.from({ length: 60 }, (_, i) => regions[i % regions.length]!);
+	// All of them share one list of 256 sampled stops, and each region is a gradient that refers to it.
+	const fit = Math.floor((100_000 - 256) / gradient.regions.length);
+	const copies = (length: number) =>
+		Array.from({ length }, (_, id) => ({ ...shape, id: String(id) }));
+	model.pages[0]!.shapes = copies(fit);
+	assertViewableDocument(model);
+	model.pages[0]!.shapes = copies(fit + 1);
 	expect(() => assertViewableDocument(model)).toThrow('gradient stop limits');
 	model.pages[0]!.shapes = [shape];
 	gradient.regions[0]!.angle = 1;

@@ -17,11 +17,17 @@ function libreOfficeShadeTint(channel: number, fraction: number, tint: boolean):
 	return Math.floor((Math.round((mixed / limit) ** (1 / 2.3) * limit) * 255) / limit);
 }
 
-/** Apply transforms in document order, keeping fractional channels until the final quantization. */
+const inGamut = (channel: number) => Math.min(255, Math.max(0, channel));
+
+/**
+ * Apply transforms in document order, keeping fractional channels until the final quantization.
+ * `clampEach` limits the channels to the sRGB gamut after every transform, as Visio does.
+ */
 export function orderedColorTransforms(
 	channels: { r: number; g: number; b: number },
 	transforms: DrawingColor['transforms'],
 	libreOfficeGamma = false,
+	clampEach = false,
 ): { r: number; g: number; b: number; alpha: number } {
 	let { r, g, b } = channels;
 	let alpha = 1;
@@ -70,6 +76,7 @@ export function orderedColorTransforms(
 				clampSaturation: false,
 			}));
 		}
+		if (clampEach) [r, g, b] = [inGamut(r), inGamut(g), inGamut(b)];
 	}
 	return { r, g, b, alpha };
 }

@@ -42,10 +42,13 @@ export {
 } from '../scene-3d';
 export { bevelFilter, type VisioBevelFilter } from '../bevel-lighting';
 export { visioShapeSvgBytes } from './svg-estimate';
+export { visioGradientArea } from '../gradient-area';
 export {
 	visioRenderedGradientStops,
 	visioStrokeGradient,
 	visioRenderedGradientStopCount,
+	VisioGradientStopCounter,
+	visioSampledStopsKey,
 } from '../native-gradient-stops';
 
 export * from './rotation-preview';

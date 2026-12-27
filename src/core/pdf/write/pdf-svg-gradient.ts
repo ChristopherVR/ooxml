@@ -6,8 +6,8 @@ import type { PdfSceneMatrix } from './pdf-scene-model';
  */
 import type { PdfShading } from './pdf-vector';
 import type { PathSegment } from './pdf-path';
-import { childElements } from './pdf-svg-dom';
-import { number, parseColor, parseTransform } from './pdf-svg-style';
+import { childElements, descendantElements, elementId } from './pdf-svg-dom';
+import { hrefOf, number, parseColor, parseTransform } from './pdf-svg-style';
 
 export interface GradientPaint {
 	shading: PdfShading;
@@ -56,14 +56,38 @@ function length(value: string | null, fallback: number, bbox: boolean): number {
 	return value.trim().endsWith('%') && bbox ? parsed / 100 : parsed;
 }
 
+/** The stops of a gradient: its own or, without any, those of the gradient its `href` names. */
+export function gradientStops(gradient: Element): Element[] {
+	const seen = new Set<Element>();
+	let source: Element | undefined = gradient;
+	while (isGradient(source) && !seen.has(source)) {
+		seen.add(source);
+		const stops = childElements(source).filter((child) => child.localName === 'stop');
+		if (stops.length) return stops;
+		const href = hrefOf(source);
+		source = href?.startsWith('#') ? elementNamed(source, href.slice(1)) : undefined;
+	}
+	return [];
+}
+
+/** The element with `id` in the drawing of `from`. Definitions mostly stand next to each other. */
+function elementNamed(from: Element, id: string): Element | undefined {
+	let root = from;
+	for (let parent = from.parentElement; parent; parent = parent.parentElement) {
+		const near = childElements(parent).find((child) => elementId(child) === id);
+		if (near) return near;
+		root = parent;
+	}
+	return descendantElements(root).find((child) => elementId(child) === id);
+}
+
 /** The gradient as a shading for a path with `bounds`; `undefined` when it cannot be drawn. */
 export function gradientPaint(
 	gradient: Element,
 	bounds: [number, number, number, number] | undefined,
 ): GradientPaint | undefined {
 	const units = gradient.getAttribute('gradientUnits') !== 'userSpaceOnUse';
-	const stops = childElements(gradient)
-		.filter((child) => child.localName === 'stop')
+	const stops = gradientStops(gradient)
 		.map((stop) => {
 			const raw = stop.getAttribute('offset') ?? '0';
 			const offset = raw.trim().endsWith('%') ? number(raw) / 100 : number(raw);

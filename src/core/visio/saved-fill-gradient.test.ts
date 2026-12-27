@@ -247,7 +247,6 @@ describe('saved horizontal fill gradients', () => {
 		cell('FillGradientAngle', 'invalid'),
 		cell('FillGradientAngle', 'Themed'),
 		cell('FillGradientAngle', 'bad'),
-		cell('RotateGradientWithShape', 0),
 		cell('RotateGradientWithShape', 'Themed'),
 		cell('UseGroupGradient', 1),
 		cell('Width', 0),

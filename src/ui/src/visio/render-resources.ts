@@ -32,7 +32,7 @@ export class RenderResources {
 	rememberMarker(key: string, id: string): void {
 		this.#markers.set(key, id);
 	}
-	/** Deduplicate identical `objectBoundingBox` gradients within a single page render pass. */
+	/** Deduplicate identical gradients and their sampled stop lists within a single page render pass. */
 	cachedGradient(key: string): string | undefined {
 		return this.#gradients.get(key);
 	}

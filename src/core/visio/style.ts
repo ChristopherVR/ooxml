@@ -1,4 +1,5 @@
 import { editableTextFieldIndices } from './text-field-editability';
+import { placeGradient, visioGradientArea } from './gradient-area';
 import { onlyFillStop, savedShapeGradient } from './saved-fill-gradient';
 import { legacyFillGradient } from './legacy-fill-gradient';
 import { cachedFillPattern } from './fill-pattern';
@@ -103,10 +104,19 @@ export function shapeStyle(
 		report,
 		geometry,
 	);
+	// The classic gradients are the fill patterns 25 to 40.
+	const area =
+		!savedGradient && pattern >= 25 && pattern <= 40
+			? visioGradientArea(geometry, 'fill', width, height)
+			: undefined;
 	const legacyGradient = savedGradient
 		? undefined
-		: legacyFillGradient(cells, width, height, (name) => color(cells, name, '', resources, report));
-	const fillGradient = savedGradient ?? legacyGradient;
+		: legacyFillGradient(cells, area?.width ?? width, area?.height ?? height, (name) =>
+				color(cells, name, '', resources, report),
+			);
+	const fillGradient =
+		savedGradient ??
+		(legacyGradient && area ? placeGradient(legacyGradient, area) : legacyGradient);
 	const onlyStop =
 		fillGradient || !rootThemeSelected(cells, resources) ? undefined : onlyFillStop(sheet);
 	const unfilled =
