@@ -15,7 +15,7 @@ import type { ChartObject, DrawingAnchor, DrawingObject, PictureFrameLook } from
 import type { Relationship } from '../../opc/index';
 import { xlsxChartKit } from '../chart-engine';
 import type { SourceIndex } from './package';
-import { embeddedPicture, type EmbeddedObjectDeclarations } from './local-object';
+import { embeddedObject, type EmbeddedObjectDeclarations } from './local-object';
 import { readDrawingEffectView } from './drawing-format';
 import { att, boolAttr } from './xml-util';
 
@@ -107,7 +107,7 @@ export function readPictureFrame(
 	if (name) image.name = name;
 	const descr = att(cNvPr, 'descr');
 	if (descr) image.description = descr;
-	return embeddedPicture(image, att(cNvPr, 'id'), ctx.embedded) ?? image;
+	return embeddedObject(ctx.source, image, att(cNvPr, 'id'), ctx.embedded) ?? image;
 }
 
 /**

@@ -103,18 +103,13 @@ export function retargetOfficePackage(
 	const picture = object.getElementsByTagNameNS(VML_NS, 'imagedata')[0];
 	if (!ole || !picture) return false;
 	const released = (saveEnvironmentOf(object.ownerDocument).releasedMedia ??= new Set());
-	if (from.partName !== to.partName) {
-		const old = allocator.describe(ole.getAttributeNS(REL_NS, 'id') ?? '');
-		ole.setAttributeNS(
-			REL_NS,
-			'r:id',
-			allocator.addBinaryPart(RELATIONSHIP_TYPES.package, to.partName),
-		);
+	const point = (node: XmlElement, id: string) => {
+		const old = allocator.describe(node.getAttributeNS(REL_NS, 'id') ?? '');
 		if (old) released.add(old);
-	}
-	if (base.partName !== image.partName) {
-		picture.setAttributeNS(REL_NS, 'r:id', allocator.addImage(image.partName));
-		released.add(base.partName);
-	}
+		node.setAttributeNS(REL_NS, 'r:id', id);
+	};
+	if (from.partName !== to.partName)
+		point(ole, allocator.addBinaryPart(RELATIONSHIP_TYPES.package, to.partName));
+	if (base.partName !== image.partName) point(picture, allocator.addImage(image.partName));
 	return true;
 }

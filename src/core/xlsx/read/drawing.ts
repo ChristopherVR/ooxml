@@ -6,7 +6,7 @@ import type { SourceIndex } from './package';
 import { readSlicerFrame } from '../slicer/frame';
 import { SMART_ART_GRAPHIC_URI, smartArtFrame } from './smart-art';
 import { readFormControlFrame } from './form-control';
-import { embeddedFrame, readModel3D, type EmbeddedObjectDeclarations } from './local-object';
+import { embeddedObject, readModel3D, type EmbeddedObjectDeclarations } from './local-object';
 import { nonVisual, readChartFrame, readPictureFrame, type FrameContext } from './drawing-frames';
 import { readLinkedPicture } from './linked-picture';
 import { readShapeNode } from './shape';
@@ -96,7 +96,7 @@ export function parseDrawing(
 	for (const anchorEl of elements(root)) {
 		if (anchorEl.localName === 'AlternateContent') {
 			const control = readFormControlFrame(anchorEl, readAnchor);
-			if (control) out.push(embeddedFrame(source, control, embedded) ?? control);
+			if (control) out.push(embeddedObject(source, control, control.shapeId, embedded) ?? control);
 			continue;
 		}
 		const content = drawingContent(anchorEl);

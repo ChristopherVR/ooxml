@@ -5,6 +5,7 @@ import type {
 	DrawingAnchor,
 	EmbeddedDocumentObject,
 	FormControlObject,
+	ImageObject,
 	Model3DObject,
 } from '../model';
 import type { SourceIndex } from './package';
@@ -53,13 +54,8 @@ interface EmbeddedDeclaration {
 	/** What holds the declaration in the list of the worksheet. */
 	node: XmlElement;
 	shapeId: number;
-	partName: string;
-	contentType: string;
-	progId: string;
-	previewPartName: string;
 	relationIds: string[];
-	showContent?: true;
-	properties?: Record<string, string>;
+	object: Omit<EmbeddedDocumentObject, 'name' | 'anchor' | 'previewContentType'>;
 }
 
 export function matchesOfficePackage(part: string, contentType: string, progId: string): boolean {
@@ -120,60 +116,47 @@ export function readEmbeddedDeclarations(
 		found.set(shapeId, {
 			node: entry,
 			shapeId,
-			...(properties.length ? { properties: Object.fromEntries(properties) } : {}),
-			...(aspect === 'DVASPECT_CONTENT' ? { showContent: true } : {}),
-			partName,
-			contentType,
-			progId,
-			previewPartName,
 			relationIds: [id, previewId],
+			object: {
+				kind: 'embeddedObject',
+				...(properties.length ? { properties: Object.fromEntries(properties) } : {}),
+				...(aspect === 'DVASPECT_CONTENT' ? { showContent: true } : {}),
+				partName,
+				contentType,
+				progId,
+				previewPartName,
+			},
 		});
 	}
 	return { found, read: new Set() };
 }
 
-export function embeddedPicture(
-	picture: import('../model').ImageObject,
-	id: string | undefined,
+/**
+ * The declared object that a picture or a frame of the drawing stands for. Our own files show the
+ * object with its picture. In those of Excel the drawing has only a hidden frame for it, like that
+ * of a form control; its picture is the one of the declaration and of the legacy VML shape.
+ */
+export function embeddedObject(
+	source: SourceIndex,
+	{ name, anchor, ...shown }: ImageObject | FormControlObject,
+	id: string | number | undefined,
 	objects: EmbeddedObjectDeclarations | undefined,
 ): EmbeddedDocumentObject | undefined {
 	const found = objects?.found.get(Number(id));
-	if (!found || found.previewPartName !== picture.partName) return undefined;
+	if (!found) return undefined;
+	const { object } = found;
+	const previewContentType = source.contentType(object.previewPartName);
+	if (
+		!previewContentType?.startsWith('image/') ||
+		(shown.kind === 'image' && shown.partName !== object.previewPartName)
+	)
+		return undefined;
 	objects?.read.add(found);
 	return {
-		...embedded(found, picture),
-		previewContentType: picture.contentType,
-		...(picture.sourceXml ? { sourceXml: picture.sourceXml } : {}),
+		...object,
+		name: name ?? object.partName.split('/').pop() ?? '',
+		anchor,
+		previewContentType,
+		...(shown.kind === 'image' && shown.sourceXml ? { sourceXml: shown.sourceXml } : {}),
 	};
-}
-
-const embedded = (
-	found: EmbeddedDeclaration,
-	{ name, anchor }: { name?: string; anchor: DrawingAnchor },
-) => ({
-	kind: 'embeddedObject' as const,
-	...(found.showContent ? { showContent: true as const } : {}),
-	...(found.properties ? { properties: found.properties } : {}),
-	name: name ?? found.partName.split('/').pop() ?? '',
-	anchor,
-	partName: found.partName,
-	progId: found.progId,
-	contentType: found.contentType,
-	previewPartName: found.previewPartName,
-});
-
-/**
- * An object as Excel saves it: the drawing has only a hidden frame for it, like that of a form
- * control, and its picture is the one of the declaration and of the legacy VML shape.
- */
-export function embeddedFrame(
-	source: SourceIndex,
-	frame: FormControlObject,
-	objects: EmbeddedObjectDeclarations | undefined,
-): EmbeddedDocumentObject | undefined {
-	const found = objects?.found.get(frame.shapeId);
-	const contentType = found && source.contentType(found.previewPartName);
-	if (!found || !contentType?.startsWith('image/')) return undefined;
-	objects?.read.add(found);
-	return { ...embedded(found, frame), previewContentType: contentType };
 }
