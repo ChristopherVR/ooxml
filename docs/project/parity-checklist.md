@@ -635,9 +635,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Match Word's vertical offsets for superscript and subscript glyphs. Native controls
       still differ in their baselines at some authored sizes.
 
-- [ ] **P2** Match modern bottom-of-page placement for footnote separators and notes with authored
-      spacing. Mode 15 controls still place the separator and note text about 10 pt below Word.
-
 - [ ] **P2** Word PDF export uses the host decoder for Adam7 PNGs and remaining uncommon
       BMP and TIFF encodings (such as floating-point or multi-strip non-baseline OJPEG).
       WMF and EMF fidelity depends on the converter's replay support. EMF
@@ -733,10 +730,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P2** Match the pie plot geometry, border and label positions in `outside_long_data_label`.
 
-- [ ] **P2** Pagination can leave an extra page when a manual break is followed by a new-page
-      section boundary. A page-relative text box can open a page after a break even without trailing
-      text; remaining floating anchor cases and page breaks in separate paragraphs before section
-      boundaries need more native comparisons (#504, #509).
+- [ ] **P2** An object taller than the text area: Word leaves nothing else on its page in mode 15
+      and puts the text line at the page foot in older modes.
+- [ ] **P2** Mode 15: a footnote split between its own spaced paragraphs is 3 to 8 pt off, and notes
+      of equal height in two columns balance 1, 2 | 3 in Word.
+- [ ] **P3** Mode 15: a floating table beside a wide or two-column section mark; text in an
+      unwrapped text box is 5 pt off when its paragraph holds a page break.
 
 - [ ] **P2** Match short-dash left and bottom table borders and their corners in PDF. Native
       controls with intersecting short dashes still differ at some endpoints.

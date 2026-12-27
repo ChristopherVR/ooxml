@@ -3402,6 +3402,16 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Layout and rendering
 
+- [x] **P2** Page breaks in their own paragraph, before a new-page section, at the end of a document
+      and under a table fall on Word's pages (4,240 documents measured in Word 16, modes 12, 14, 15
+      and none: 1,057 differed, 35 do). Before mode 15 a picture with text beside it is moved up to
+      the paper's edge. Evidence: `layout/page-break-anchors.test.ts`, `layout/floats.test.ts`,
+      `pdf-export/standalone-page-break.test.ts` (2026-12-27).
+- [x] **P2** Footnotes are spaced as one story, and the line spacing of mode 15 stays off them
+      (1,367 documents measured in Word 16: 364 differed, 22 do). The 10 pt offset of the notes that
+      was listed here could not be reproduced: 800 of 840 samples were within 0.6 pt before.
+      Evidence: `layout/note-spacing.test.ts`, `layout/space-after-above-footnotes.test.ts`
+      (2026-12-27).
 - [x] **P1** Single lines are as high as in Word: Print Layout adds the font's leading to the
       browser's font box (`office-font-leading.generated.ts`, `canvas-measurer.ts`). Arial 11 pt
       lines are 16.86 px apart on the page and in a text box, against 16.87 in Word 16, and a Letter
