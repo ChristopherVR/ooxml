@@ -137,6 +137,23 @@ describe('Edit Wrap Points', () => {
 		expect(points()).toHaveLength(0);
 	});
 
+	it('does not start on an outline with more points than anybody could edit', async () => {
+		const { core, view, points, placement } = await editing('body', 'through');
+		const pos = view.state.selection.from;
+		const give = (count: number) => {
+			const vertices = Array.from({ length: count }, (_, at) => ({ x: at % 2, y: at / count }));
+			const next = { ...placement(), wrapPolygon: { vertices, leftPx: 12, rightPx: 12 } };
+			endWrapPoints();
+			view.dispatch(view.state.tr.setNodeAttribute(pos, 'placement', JSON.stringify(next)));
+			runArrange(core, view, { key: 'wrap', value: 'points' });
+		};
+		give(1001);
+		await new Promise((resolve) => setTimeout(resolve));
+		expect(points()).toHaveLength(0);
+		give(40);
+		await vi.waitFor(() => expect(points()).toHaveLength(40));
+	});
+
 	it('keeps Through, undoes each change by itself and saves the points of a header', async () => {
 		const { core, points, placement, key, save } = await editing('header', 'through');
 		expect(placement().wrap).toBe('through');

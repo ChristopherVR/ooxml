@@ -71,9 +71,11 @@ const RECTANGLE = [
 	{ x: 0, y: 0 },
 ];
 
-/** A wrap polygon in Word's 21600-unit square: the placement's, or an unedited rectangle. */
+/** A wrap polygon in Word's 21600-unit square: the placement's, or a rectangle nobody edited. */
 function polygonElement(doc: XmlDocument, authored: PicturePlacement['wrapPolygon']): XmlElement {
-	const polygon = attrs(el(doc, 'wp:wrapPolygon'), { edited: authored ? '1' : '0' });
+	const polygon = attrs(el(doc, 'wp:wrapPolygon'), {
+		edited: authored && !authored.traced ? '1' : '0',
+	});
 	const unit = (part: number) => String(Math.round(part * 21600));
 	(authored?.vertices ?? RECTANGLE).forEach(({ x, y }, index) =>
 		polygon.appendChild(

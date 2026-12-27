@@ -7,9 +7,12 @@ import {
 	setDrawingWrap,
 	type InlineImage,
 	type Paragraph,
+	type PicturePlacement,
 } from './index';
 import { at } from './test-support/access';
 import { floatExclusion, lineBoxesFor } from './layout/wrap';
+import { wrapElement } from './write-drawing-wrap';
+import { parseXml, type XmlElement } from './xml';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const NS = [
@@ -199,6 +202,24 @@ describe('Wrap Text on a picture', () => {
 			{ x: 0, y: 0 },
 		]);
 		expect(same.xml).toContain(anchor(tight));
+	});
+
+	it('says of an outline only then that it is edited when somebody did', async () => {
+		const polygon = async (edited: string) =>
+			pictureOf(
+				await load(
+					anchor(
+						`<wp:wrapTight wrapText="left">${POLYGON.replace(' edited="0"', edited)}</wp:wrapTight>`,
+					),
+				),
+			).placement!;
+		const document = parseXml('<none/>');
+		const written = (placement: PicturePlacement) =>
+			(wrapElement(document, placement).firstChild as XmlElement).getAttribute('edited');
+		expect(written(await polygon(' edited="0"'))).toBe('0');
+		expect(written(await polygon(''))).toBe('0');
+		expect(written(await polygon(' edited="1"'))).toBe('1');
+		expect(written(await polygon(' edited="true"'))).toBe('1');
 	});
 
 	it('turns a floating picture back into an inline one the way Word writes it', async () => {

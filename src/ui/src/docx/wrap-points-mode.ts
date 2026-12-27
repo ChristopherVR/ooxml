@@ -44,10 +44,18 @@ export function endWrapPoints(): void {
 	active?.();
 }
 
-const followsPoints = (node: ProseMirrorNode | null | undefined): node is ProseMirrorNode =>
-	node?.type.name === 'image' && /^t/.test(parsePlacement(node.attrs.placement)?.wrap ?? '');
+/** More corners than any outline Word draws; each one is a button here. */
+const MAX_POINTS = 1000;
+const followsPoints = (node: ProseMirrorNode | null | undefined): node is ProseMirrorNode => {
+	const placement = node?.type.name === 'image' && parsePlacement(node.attrs.placement);
+	return (
+		!!placement &&
+		/^t/.test(placement.wrap) &&
+		!((placement.wrapPolygon?.vertices.length ?? 0) > MAX_POINTS)
+	);
+};
 
-/** Shows the wrap points of the drawing at `host.pos`; false when it is not on the screen. */
+/** Shows the wrap points of the drawing at `host.pos`; false when it is not on the screen or has too many. */
 export function startWrapPoints(host: WrapPointsHost): boolean {
 	endWrapPoints();
 	const { view, pages, canvas, locale } = host;

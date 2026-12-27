@@ -254,6 +254,8 @@ export interface PicturePlacement {
 		vertices: readonly import('../geometry/element-transform').Point[];
 		leftPx: number;
 		rightPx: number;
+		/** `edited="0"`: the outline that Word traced, which it traces again when the picture changes. */
+		traced?: true;
 	};
 	/**
 	 * `layoutInCell="0"`: an object anchored in a table cell is positioned on the page instead of in

@@ -617,6 +617,11 @@ function parsePlacement(anchor: XmlElement): PicturePlacement {
 				vertices,
 				leftPx: left ?? DEFAULT_WRAP_DISTANCE_PX,
 				rightPx: right ?? DEFAULT_WRAP_DISTANCE_PX,
+				...(/^(1|true|on)$/.test(
+					firstNS(wrapElement, WP_NS, 'wrapPolygon')?.getAttribute('edited') ?? '',
+				)
+					? {}
+					: { traced: true }),
 			};
 	}
 	return placement;

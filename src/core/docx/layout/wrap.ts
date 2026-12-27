@@ -159,6 +159,9 @@ function contourRange(contour: NonNullable<Exclusion['contour']>, top: number, b
 	return min <= max ? { start: min - contour.left, end: max + contour.right } : undefined;
 }
 
+/** Word's tallest page, 22 inches. */
+const TALLEST_PAGE_PX = 2112;
+
 /**
  * How far a line blocked by a wrap contour moves down. Word 16 retries it a step lower each time,
  * a step being the single line height of its text, until the contour leaves it room:
@@ -173,9 +176,10 @@ function contourStepGap(
 	stepPx: number,
 	blocks: (band: { start: number; end: number }) => boolean,
 ): number {
-	const bottom = Math.max(...contour.vertices.map((point) => point.y));
+	const bottom = contour.vertices.reduce((lowest, { y }) => Math.max(lowest, y), -Infinity);
 	let gap = stepPx;
-	while (top + gap < bottom - 1e-6) {
+	// A line moved by more than a page is not on it: a file can put a point at any distance.
+	while (top + gap < bottom - 1e-6 && gap < TALLEST_PAGE_PX) {
 		const band = contourRange(contour, top + gap, top + gap + heightPx);
 		if (!band || !blocks(band)) break;
 		gap += stepPx;
