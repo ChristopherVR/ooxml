@@ -203,10 +203,15 @@ describe('placed foreign vectors through the shared scene renderer', () => {
 				id: 'group',
 				kind: 'group' as const,
 				hidden: true,
-				visibility: { ...reason, layerPrintSummary: 'all-enabled' as const },
+				layerIds: ['layer'],
+				visibility: { ...reason, layerPrintSummary: 'all-disabled' as const },
 				children: [member],
 			};
 			group.text.plainText = 'Hidden words';
+			// Neither shown nor printed: paper follows the Print flag, not whether the layer shows.
+			model.pages[0]!.layers = [
+				{ id: 'layer', name: 'Hidden', visible: false, printable: false, locked: false },
+			];
 			model.pages[0]!.shapes = [group];
 			const drawn = render(model);
 			expect(drawn.querySelector('svg')).not.toBeNull();
@@ -219,7 +224,7 @@ describe('placed foreign vectors through the shared scene renderer', () => {
 			expect(render(model).querySelector('svg')).toBeNull();
 		},
 	);
-	it('temporary layer overrides affect live vectors while snapshots preserve saved display', () => {
+	it('temporary layer overrides affect live vectors while files and paper follow the saved flags', () => {
 		const model = scene(),
 			page = model.pages[0]!,
 			shape = page.shapes[0]!;
@@ -237,6 +242,8 @@ describe('placed foreign vectors through the shared scene renderer', () => {
 		});
 		expect(rendered.svg.querySelector('svg')).not.toBeNull();
 		expect(output.export(model).querySelector('svg')).toBeNull();
+		expect(output.print(model).querySelector('svg')).not.toBeNull();
+		page.layers[0]!.printable = false;
 		expect(output.print(model).querySelector('svg')).toBeNull();
 	});
 });
