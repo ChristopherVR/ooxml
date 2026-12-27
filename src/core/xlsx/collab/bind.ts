@@ -172,7 +172,13 @@ export function bindWorkbookSession(
 	const ownItems = new Set<unknown>();
 	/** Never in the transaction of an edit, which an undo takes back; `bare` just before one. */
 	const begin = (bare = false): void => {
-		const kinds = STAMPS.filter((stamp) => began.has(stamp) || !shares(shared, stamp));
+		const kinds = STAMPS.filter(
+			(stamp) =>
+				began.has(stamp) ||
+				!shares(shared, stamp) ||
+				// Here the first change of each setting needs what was there before, or its undo has none.
+				(stamp === 'look' && !shared.look.has('whole')),
+		);
 		if (!kinds.length) return;
 		withDefaultViews(workbook, () =>
 			doc.transact(

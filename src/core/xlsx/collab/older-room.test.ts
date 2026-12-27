@@ -386,6 +386,31 @@ describe('a room of an older build', () => {
 		}
 	});
 
+	it('takes back each first change of a setting once the look is shared', async () => {
+		const old = olderRoom(await file(), ['look']);
+		const a = peer(await file(), old, 1);
+		const b = peer(await file(), old, 2);
+		const { majorFont } = a.edit.workbook.theme;
+		b.edit.setTheme({ colors: Array.from({ length: 12 }, () => '777777') });
+		sync(a, b);
+		a.edit.setCalcMode('manual');
+		a.edit.setTheme({ majorFont: 'Georgia' });
+		sync(a, b);
+		for (const p of [a, b]) {
+			expect(p.edit.workbook.calcMode).toBe('manual');
+			expect(p.edit.workbook.theme.majorFont).toBe('Georgia');
+		}
+		a.room.undo();
+		a.room.undo();
+		sync(a, b);
+		for (const p of [a, b]) {
+			expect(p.edit.workbook.calcMode).toBeUndefined();
+			expect(p.edit.workbook.theme.majorFont).toBe(majorFont);
+			expect(p.edit.workbook.theme.colors[0]).toBe('777777');
+			expect(p.errors).toEqual([]);
+		}
+	});
+
 	it('deletes for everyone a custom view that everybody opened with the file', async () => {
 		const mine = () => file((edit) => edit.addCustomView({ name: 'Plain' }));
 		const bytes = await saveXlsx(await mine());
