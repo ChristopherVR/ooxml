@@ -1,10 +1,9 @@
 // What a selected floating object of a page is moved and sized with: its frame with eight handles,
-// the drag of a handle or of the object itself, and the arrow keys. Shared by the floats of the text
+// and the drag of a handle or of the object itself. Shared by the floats of the text
 // (`print-float-selection.ts`) and those of an open header or footer (`print-story-floats.ts`).
 import { CURSORS, place } from './print-float-locate';
 import {
 	FLOAT_HANDLES,
-	NUDGE_PX,
 	moveBox,
 	resizeBox,
 	type FloatBox,
@@ -63,17 +62,4 @@ export function trackFloatDrag(event: PointerEvent, drag: FloatDrag): void {
 	window.addEventListener('pointermove', move);
 	window.addEventListener('pointerup', finish);
 	window.addEventListener('pointercancel', finish);
-}
-
-/** How far an arrow key moves the selected object, 1 pixel with Ctrl; undefined for other keys. */
-export function nudgeOf(event: KeyboardEvent): readonly [number, number] | undefined {
-	if (event.altKey || event.metaKey || event.shiftKey) return undefined;
-	const step = event.ctrlKey ? 1 : NUDGE_PX;
-	const moves: Record<string, readonly [number, number]> = {
-		ArrowLeft: [-step, 0],
-		ArrowRight: [step, 0],
-		ArrowUp: [0, -step],
-		ArrowDown: [0, step],
-	};
-	return moves[event.key];
 }

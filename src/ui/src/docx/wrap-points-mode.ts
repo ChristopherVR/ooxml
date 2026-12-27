@@ -7,11 +7,10 @@ import { drawingField } from 'ooxml-core/docx/ui';
 import { interpolate } from 'ooxml-core/i18n';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
-import { nudgeOf } from './float-frame';
 import { focusView } from './focus-view';
 import { translate, type EditorLocale } from './localization';
 import { wrapPointStrings } from './locales/wrap-points';
-import { drawnPictures, parsePlacement, shapeSpecOf } from './print-float-locate';
+import { drawnPictures, nudgeOf, parsePlacement, shapeSpecOf } from './print-float-locate';
 import css from './styles/wrap-points.css?raw';
 import {
 	addWrapPoint,

@@ -169,3 +169,19 @@ export function drawnPictures(
 			picture.closest<HTMLElement>('.dve-print-line')?.dataset.blockId === block,
 	);
 }
+
+/** One arrow press moves a selected float by this much (Ctrl+arrow moves 1px). */
+const NUDGE_PX = 6;
+
+/** How far an arrow key moves the selected object, 1 pixel with Ctrl; undefined for other keys. */
+export function nudgeOf(event: KeyboardEvent): readonly [number, number] | undefined {
+	if (event.altKey || event.metaKey || event.shiftKey) return undefined;
+	const step = event.ctrlKey ? 1 : NUDGE_PX;
+	const moves: Record<string, readonly [number, number]> = {
+		ArrowLeft: [-step, 0],
+		ArrowRight: [step, 0],
+		ArrowUp: [0, -step],
+		ArrowDown: [0, step],
+	};
+	return moves[event.key];
+}

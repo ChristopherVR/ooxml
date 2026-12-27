@@ -7,6 +7,7 @@ import {
 	isFloat,
 	isShapeFloat,
 	locateFloat,
+	nudgeOf,
 	number,
 	parsePlacement,
 	place,
@@ -20,7 +21,7 @@ import {
 	isArrangeDrawing,
 	selectDrawing,
 } from './arrange-selection';
-import { floatFrame, nudgeOf, trackFloatDrag } from './float-frame';
+import { floatFrame, trackFloatDrag } from './float-frame';
 import { editShapeText } from './print-float-text';
 import { mountWordArtHandles } from './word-art-handles';
 import { moveBox, placementAt, type FloatBox, type FloatHandle } from './print-float-geometry';
@@ -45,6 +46,17 @@ export interface PrintFloats {
 export function drawingRotation(node: Located['node']): number {
 	return (shapeSpecOf(node) ?? drawingField(node.attrs, 'transform'))?.rotation ?? 0;
 }
+
+/** What the floats of an open header or footer are moved with too (`print-story-floats.ts`). */
+export const STORY_FLOAT_TOOLS = {
+	drawingRotation,
+	floatFrame,
+	mountWordArtHandles,
+	moveBox,
+	placementAt,
+	selectDrawing,
+	trackFloatDrag,
+};
 
 /**
  * Floating pictures, shapes and text boxes on Print Layout pages are selectable like in Word: a press selects the object

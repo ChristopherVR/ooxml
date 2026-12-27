@@ -3,13 +3,17 @@
 import { closeHistory } from 'prosemirror-history';
 import { NodeSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { selectDrawing } from './arrange-selection';
-import { floatFrame, nudgeOf, trackFloatDrag } from './float-frame';
-import { moveBox, placementAt, type FloatBox, type FloatHandle } from './print-float-geometry';
-import { isFloat, isShapeFloat, parsePlacement, place, shapeSpecOf } from './print-float-locate';
-import { drawingRotation } from './print-float-selection';
+import type { FloatBox, FloatHandle } from './print-float-geometry';
+import {
+	isFloat,
+	isShapeFloat,
+	nudgeOf,
+	parsePlacement,
+	place,
+	shapeSpecOf,
+} from './print-float-locate';
+import type { STORY_FLOAT_TOOLS } from './print-float-selection';
 import { storyFloatGeometry, type FloatGeometry } from './story-float-geometry';
-import { mountWordArtHandles } from './word-art-handles';
 
 const DRAWING = ':is(.dve-picture, .dve-shape):is([class*="dve-float-"])';
 
@@ -21,8 +25,24 @@ function preview(element: HTMLElement, from: FloatBox, box: FloatBox | undefined
 		: '';
 }
 
-/** `story` is the editor's element on the page; returns what detaches this again. */
-export function attachPrintStoryFloats(story: HTMLElement, view: EditorView): () => void {
+/**
+ * `story` is the editor's element on the page; returns what detaches this again. `tools` are those
+ * of the floats of the text, which the pages have loaded: importing them here would split them off.
+ */
+export function attachPrintStoryFloats(
+	story: HTMLElement,
+	view: EditorView,
+	tools: typeof STORY_FLOAT_TOOLS,
+): () => void {
+	const {
+		drawingRotation,
+		floatFrame,
+		mountWordArtHandles,
+		moveBox,
+		placementAt,
+		selectDrawing,
+		trackFloatDrag,
+	} = tools;
 	const controller = new AbortController();
 	const { signal } = controller;
 	const drawn: HTMLElement[] = [];

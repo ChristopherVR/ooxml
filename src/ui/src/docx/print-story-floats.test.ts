@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { everyStory, openPackage, openStory, setUpEditors } from './__fixtures__/picture-stories';
 import { runArrange } from './arrange-controller';
 import { setPictureWrap } from './picture-format-commands';
+import { STORY_FLOAT_TOOLS } from './print-float-selection';
 import { attachPrintStoryFloats } from './print-story-floats';
 
 setUpEditors();
@@ -46,7 +47,7 @@ async function floatingInHeader() {
 	});
 	opened.select(0, view);
 	expect(setPictureWrap(view, 'square')).toBe(true);
-	const detach = attachPrintStoryFloats(story, view);
+	const detach = attachPrintStoryFloats(story, view, STORY_FLOAT_TOOLS);
 	const save = async () => {
 		opened.core.parts.closeOpenStory(false);
 		return (await opened.save()).zip;

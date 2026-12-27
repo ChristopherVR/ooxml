@@ -12,8 +12,6 @@ export type FloatHandle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
 
 export const FLOAT_HANDLES: readonly FloatHandle[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 export const MIN_FLOAT_SIZE = 16;
-/** One arrow press moves a selected float by this much (Ctrl+arrow moves 1px). */
-export const NUDGE_PX = 6;
 
 /**
  * Resizes `start` by dragging `handle` by (`dx`, `dy`). Corner handles keep the aspect ratio when

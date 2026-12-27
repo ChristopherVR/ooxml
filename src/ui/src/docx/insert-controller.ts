@@ -147,7 +147,7 @@ export interface InsertControllerHost {
 }
 
 /** Crop's handles, loaded with the first Crop. */
-let cropMode: typeof import('./picture-crop-mode') | undefined;
+let cropMode: typeof import('./drawing-overlays') | undefined;
 const endCropMode = () => cropMode?.endCropMode();
 
 /** Picture, link, character style and hidden-text commands shared by every editor instance. */
@@ -554,7 +554,7 @@ export class InsertController {
 
 	private async startCropping(view: EditorView, pos: number): Promise<void> {
 		const node = view.state.doc.nodeAt(pos);
-		cropMode ??= await import('./picture-crop-mode');
+		cropMode ??= await import('./drawing-overlays');
 		if (view.isDestroyed || view.state.doc.nodeAt(pos) !== node) return;
 		if (!cropMode.startCropMode(view, pos, this.pagesOf(view)))
 			this.pictureDialog.open(pos, 'crop');

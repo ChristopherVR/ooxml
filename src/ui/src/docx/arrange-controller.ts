@@ -269,7 +269,7 @@ function editWrapPoints(
 		applyPlacement(tr, pos, setDrawingWrap(image, 'tight').placement);
 	commit(view, tr);
 	const { doc } = view.state;
-	void import('./wrap-points-mode').then(({ startWrapPoints }) => {
+	void import('./drawing-overlays').then(({ startWrapPoints }) => {
 		if (view.isDestroyed || view.state.doc !== doc) return;
 		startWrapPoints({
 			view,

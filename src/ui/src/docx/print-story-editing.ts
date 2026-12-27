@@ -5,6 +5,7 @@ import { effectiveHeaderFooter } from './header-footer-link';
 import { newHeaderFooterId } from './header-footer-commands';
 import { headerFooterElement } from './print-header-footer';
 import { lazyModule } from '../lazy-module';
+import { STORY_FLOAT_TOOLS } from './print-float-selection';
 import { HEADER_FOOTER_CUES, addStoryCues, removeStoryCues } from './print-story-cues';
 import type { EditorLocale } from './localization';
 
@@ -22,7 +23,7 @@ export interface PrintStoryHost {
 }
 
 const EDITING = 'dve-print-story-editing';
-const withStoryFloats = lazyModule(() => import('./print-story-floats'));
+const withStoryFloats = lazyModule(() => import('./drawing-overlays'));
 const isPages = (node: Node) =>
 	node instanceof HTMLElement &&
 	(node.classList.contains('dve-print-pages') || node.classList.contains('dve-print-page'));
@@ -165,7 +166,7 @@ export function attachPrintStoryEditing(host: PrintStoryHost): () => void {
 				void withStoryFloats(
 					({ attachPrintStoryFloats }) => {
 						if (editing === target && !view.isDestroyed)
-							detachFloats = attachPrintStoryFloats(target, view);
+							detachFloats = attachPrintStoryFloats(target, view, STORY_FLOAT_TOOLS);
 					},
 					() => undefined,
 				);
