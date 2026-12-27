@@ -173,9 +173,10 @@ it('sets the bullet of a right-to-left paragraph at the right, before its text',
 		[20, 'start'],
 		[50, 'start'],
 	]);
-	// The mirror image in the 200 px box. In right-to-left text `start` is the right end.
+	// The mirror image in the 200 px box. In right-to-left text `start` is the right end,
+	// and the marker has the direction too, or a number would have its full stop on the wrong side.
 	expect(await at(true)).toEqual([
-		[180, 'end'],
+		[180, 'start'],
 		[150, 'start'],
 	]);
 });
