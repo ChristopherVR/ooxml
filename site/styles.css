@@ -908,6 +908,59 @@ body[data-layout='office'] #actions-more {
 	   every fixed-position popup inside the editors, offsetting ribbon drop-downs by its origin. */
 	contain: style;
 }
+/* An embedded file being edited, over the document that holds it. */
+.object-editor {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	display: flex;
+	flex-direction: column;
+	background: var(--surface);
+	color: var(--text);
+}
+.object-editor:focus {
+	outline: none;
+}
+.object-bar {
+	flex: none;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 12px;
+	border-bottom: 1px solid var(--line);
+	background: var(--canvas);
+	font-size: 12px;
+}
+.object-bar > strong {
+	flex: 1;
+	min-width: 12em;
+	overflow-wrap: anywhere;
+}
+.object-bar > button {
+	min-height: 28px;
+	padding: 4px 12px;
+	border: 1px solid var(--line);
+	border-radius: 4px;
+	background: var(--surface);
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+.object-bar > button.primary {
+	border-color: var(--blue);
+	background: var(--blue);
+	color: var(--accent-fg);
+}
+.object-bar > button:focus-visible {
+	outline: 2px solid var(--accent-ink);
+	outline-offset: 2px;
+}
+.object-stage {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+}
 .document-loading {
 	display: grid;
 	place-items: center;

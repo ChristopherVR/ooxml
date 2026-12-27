@@ -1,6 +1,6 @@
 import { mountEditor, previewRefusal } from './editors.js';
 import { cloudReadOnly } from './cloud-files.js';
-import { VersionHistorySaveError } from './errors.js';
+import { reportSuiteError, VersionHistorySaveError } from './errors.js';
 import { lockInput, takeComposed, takeQueued } from './session-lock.js';
 import { openEditor } from './session-open.js';
 import { deepActive, focusPlace, holds, returnFocus } from './focus-place.js';
@@ -98,7 +98,7 @@ export class SuiteSessions {
 						else this.moved?.();
 					}
 				},
-				(command, detail) => this.command(command, doc.id, detail),
+				(command, detail) => this.run(session, command, detail),
 				// The slide or page in view, or the selection's formatting, changed (Simple view's bar).
 				() => {
 					if (!session.loading) this.moved?.();
@@ -130,6 +130,22 @@ export class SuiteSessions {
 		});
 		return session.ready;
 	}
+	/**
+	 * A command of an open editor. An embedded file that its document can store again opens over
+	 * that document (object-editor.js); everything else is the workspace's.
+	 */
+	async run(session, command, detail) {
+		if (!detail?.update) return this.command(command, session.doc.id, detail);
+		await import('./object-editor.js')
+			.then((editor) =>
+				editor.openObjectIn(this, session, detail, {
+					mountEditor,
+					focusPlace,
+					returnFocus,
+				}),
+			)
+			.catch(reportSuiteError);
+	}
 	async save(id, { cloud = true } = {}) {
 		const s = await this.sessions.get(id)?.ready;
 		if (!s) return this.store.get(id);
@@ -138,6 +154,8 @@ export class SuiteSessions {
 		const run = async () => {
 			if (s.preview) throw previewRefusal(s.doc.name);
 			if (s.incomplete) throw incompleteRefusal(s.doc.name);
+			// Edits of an embedded file that is open belong to the document being saved.
+			await s.object?.store();
 			await s.editor.flush?.();
 			await s.settle?.();
 			const version = s.version;
@@ -315,6 +333,7 @@ export class SuiteSessions {
 		if (session.incomplete) throw incompleteRefusal(session.doc.name);
 		const unlock = this.lock([id]);
 		try {
+			await session.object?.store();
 			await session.editor.flush?.();
 			const bytes = await session.editor.save({ copy: true });
 			const copyOnly =
@@ -356,7 +375,7 @@ export class SuiteSessions {
 	}
 	isEdited(id) {
 		const s = this.sessions.get(id);
-		return Boolean(s && (s.incomplete || s.version !== s.saved));
+		return Boolean(s && (s.incomplete || s.version !== s.saved || s.object?.edited()));
 	}
 	async readOnly(doc) {
 		const seen = new Set();
@@ -472,6 +491,7 @@ export class SuiteSessions {
 	}
 	/** Safe to call again: an editor that was still loading when its tab closed arrives later. */
 	discard(session) {
+		session.object?.dispose();
 		if (session.editor && !session.disposed) {
 			session.disposed = true;
 			session.editor.dispose();
