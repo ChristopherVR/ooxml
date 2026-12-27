@@ -98,7 +98,7 @@ describe('where a pasted table goes', () => {
 		const plain = TABLE.replaceAll(/<w:vMerge[^>]*>/g, '');
 		for (const html of [PLAIN, `<p>x</p>${PLAIN}`]) {
 			const { view, editor } = await open(plain + p('end'));
-			select(view, 'one', 'two', 1);
+			select(view, 'one', 'two', 0, 1);
 			paste(view, html);
 			const [row, next] = view.state.doc.firstChild!.children;
 			const before = html === PLAIN ? [] : ['x'];

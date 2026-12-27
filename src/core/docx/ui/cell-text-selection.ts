@@ -98,6 +98,13 @@ class CellTextSelection extends TextSelection {
 		if (!inCell || !content.content.content.some(isTable)) return replace();
 		const since = tr.steps.length;
 		replaceInCell(tr, $from, $from.pos, content);
+		// The cell was emptied, so that it may now end with the table: like in Word, a line follows.
+		const cell = $from.before(-1);
+		const { lastChild, nodeSize } = tr.doc.nodeAt(cell)!;
+		if (lastChild && isTable(lastChild)) {
+			const line = $from.parent.type.create({ ...$from.parent.attrs, id: '' });
+			tr.insert(cell + nodeSize - 1, line);
+		}
 		const end = tr.doc.resolve(tr.mapping.slice(since).map($from.pos));
 		tr.setSelection(TextSelection.near(end, end.parent.inlineContent ? 1 : -1));
 	}
