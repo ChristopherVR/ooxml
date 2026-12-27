@@ -106,3 +106,95 @@ it('puts the lines of mixed fonts and the background behind them where the fonts
 	expect(mixedFontRise(mixed)).toBeCloseTo(1.026, 6);
 	expect(mixedFontRise(text([run('one'), run('two', { bold: true })]))).toBe(1);
 });
+
+/** What Visio 16 takes for Arial and the Asian letters beside it. */
+const RAISED: Partial<VisioTextRun> = {
+	position: 'superscript',
+	positionSize: 0.65,
+	positionShift: 0.477,
+	ascent: 0.776,
+	hanAscent: 0.88,
+	kanaAscent: 0.88,
+	hangulAscent: 0.8,
+};
+const spans = (group: Element) => [...group.querySelectorAll('text tspan tspan')];
+const boxes = (group: Element) =>
+	[...group.querySelectorAll('rect.underline')].map((rect) =>
+		['x', 'y', 'width', 'height'].map((name) => Number(rect.getAttribute(name))),
+	);
+
+it('draws one straight underline below letters raised by different amounts', () => {
+	const underlined = { ...RAISED, underline: true };
+	const group = renderText(text([run('ab\u6f22cd ', underlined), run('e')]), new Set());
+	expect(spans(group).map((span) => span.textContent)).toEqual(['ab', '\u6f22', 'cd ', 'e']);
+	expect(spans(group).some((span) => span.hasAttribute('text-decoration'))).toBe(false);
+	const [[x, y, width, height] = [], ...others] = boxes(group);
+	expect(others).toEqual([]);
+	const baseline = Number(group.querySelector('text > tspan')!.getAttribute('y'));
+	expect(x).toBeCloseTo(0);
+	expect(width).toBeCloseTo((5 * 0.65 + 0.667) * 0.15 * 0.55);
+	// Visio's is 1.93 pt below the baseline of the Asian letters at 30 pt.
+	const middle = y! + height! / 2 - (baseline - 0.3 * 0.15);
+	expect(Math.abs(middle - (1.93 / 30) * 0.15) * 200).toBeLessThan(0.1);
+});
+
+it('leaves other underlines, and a strikethrough, to the letters', () => {
+	const decorations = (extra: Partial<VisioTextRun>, value = 'ab\u6f22cd') => {
+		const group = renderText(text([run(value, extra)]), new Set());
+		expect(boxes(group)).toEqual([]);
+		return spans(group).map((span) => span.getAttribute('text-decoration'));
+	};
+	expect(decorations({ ...RAISED, underline: true }, 'abcd')).toEqual(['underline']);
+	expect(decorations({ ...RAISED, underline: true }, '\u6f22')).toEqual(['underline']);
+	expect(decorations({ underline: true })).toEqual(['underline']);
+	expect(decorations({ ...RAISED, strikethrough: true })).toEqual(Array(3).fill('line-through'));
+	// A browser decides where right-to-left letters go.
+	expect(decorations({ ...RAISED, underline: true }, 'ab\u6f22\u05d0')).toHaveLength(3);
+});
+
+it('puts that underline under the letters in every alignment and after a tab', () => {
+	const underlined = { ...RAISED, underline: true };
+	const wide = (5 * 0.65 + 0.667) * 0.15 * 0.55;
+	for (const [horizontalAlign, left] of [
+		['left', 0],
+		['center', 2 - wide / 2],
+		['right', 4 - wide],
+	] as const) {
+		const value = { ...text([run('ab\u6f22cde', underlined)]), horizontalAlign };
+		expect(boxes(renderText(value, new Set()))[0]![0]).toBeCloseTo(left);
+	}
+	const tabbed = renderText(text([run('a\t'), run('b\u6f22', underlined)]), new Set());
+	const [, part] = tabbed.querySelectorAll('text > tspan');
+	expect(boxes(tabbed)[0]![0]).toBeCloseTo(Number(part!.getAttribute('x')));
+	// The spaces of a justified line are wider, and so is a line below them.
+	const justified = renderText(
+		{
+			...text([run('a '), run('b\u6f22 c dddddd', underlined)]),
+			width: 0.65,
+			horizontalAlign: 'justify',
+		},
+		new Set(),
+	);
+	const row = justified.querySelector('text > tspan')!;
+	const spacing = Number(row.getAttribute('word-spacing'));
+	expect(spacing).toBeGreaterThan(0);
+	const [[x, , width] = []] = boxes(justified);
+	expect(x).toBeCloseTo(2 * 0.15 * 0.55 + spacing);
+	expect(x! + width!).toBeGreaterThan(0.65 - 0.01);
+});
+
+it('keeps small capitals, letter spacing and the background of a raised run it cuts', () => {
+	const extra = { ...RAISED, letterSpacing: 0.02, textCase: 'small-caps' } as const;
+	const group = renderText(
+		{ ...text([run('Ab\u6f22c', extra)]), backgroundColor: '#ff0000' },
+		new Set(),
+	);
+	const drawn = spans(group);
+	expect(drawn.map((span) => span.textContent)).toEqual(['A', 'B', '\u6f22', 'C']);
+	expect(drawn.every((span) => span.getAttribute('letter-spacing') === '0.02')).toBe(true);
+	// Without a canvas every letter is as wide, small capitals too.
+	const size = (3 * 0.65 + 0.667) * 0.15 * 0.55;
+	const [box] = group.querySelectorAll('rect');
+	expect(Number(box!.getAttribute('width'))).toBeCloseTo(size + 4 * 0.02);
+	expect(Number(box!.getAttribute('height'))).toBeCloseTo(1.2 * 0.15 * (0.88 + 1 - 0.776));
+});

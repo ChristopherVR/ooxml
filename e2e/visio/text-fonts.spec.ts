@@ -6,7 +6,7 @@ import { openDemo } from './demo-page';
 const fixture = new URL('../../src/core/visio/__fixtures__/text-fonts-native', import.meta.url);
 const measured = JSON.parse(readFileSync(new URL(`${fixture.href}.json`), 'utf8')) as Record<
 	string,
-	{ parts: [text: string, size: number, baseline: number][] }
+	{ parts: [text: string, size: number, baseline: number][]; underline?: number }
 >;
 
 // The fonts' numbers reach the page through the loading worker and a chunk of their own.
@@ -21,7 +21,7 @@ test('paints lines that mix fonts, and raised and lowered letters, where Visio d
 	});
 	await expect(page.locator('#file-name')).toHaveText('fonts.vsdx');
 	const viewer = page.locator('visio-viewer');
-	for (const [index, [name, { parts }]] of Object.entries(measured).entries()) {
+	for (const [index, [name, { parts, underline }]] of Object.entries(measured).entries()) {
 		await viewer.evaluate(
 			(element, at) => (element as VisioViewerElement).controller.setPage(at),
 			index,
@@ -41,6 +41,15 @@ test('paints lines that mix fonts, and raised and lowered letters, where Visio d
 				});
 			}),
 		);
+		const lines = await viewer
+			.locator('svg.paper rect.underline')
+			.evaluateAll((rows) =>
+				rows.map(
+					(row) => (Number(row.getAttribute('y')) + Number(row.getAttribute('height')) / 2) * 72,
+				),
+			);
+		expect(lines, name).toHaveLength(underline ? 1 : 0);
+		if (underline) expect(Math.abs(lines[0]! - underline)).toBeLessThan(0.2);
 		for (const [text, size, baseline] of parts) {
 			const near = painted.filter(
 				(span) =>

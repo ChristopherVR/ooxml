@@ -1,6 +1,7 @@
 import type { VisioTabStop } from './shape-sections-types';
 import type { VisioTextRun } from './model';
 import { visioTabPlace, visioTabStop } from './tab-stops';
+import { fontShares } from './run-measures';
 import { SOFT_HYPHEN, visioTextUnits, type VisioTextUnit } from './text-breaks';
 
 /** Widths in inches, as everything here. */
@@ -83,9 +84,12 @@ export function breakVisioLines(
 	// Above and below the baseline; not a number once a font on the line is unknown.
 	let above = 0,
 		below = 0;
-	const count = ({ fontSize: size, ascent = NaN }: VisioTextRun) => {
-		above = Math.max(above, size * ascent);
-		below = Math.max(below, size * (1 - ascent));
+	const count = (run: VisioTextRun, text = '') => {
+		const size = run.fontSize;
+		for (const share of fontShares(run, text)) {
+			above = Math.max(above, size * (share ?? NaN));
+			below = Math.max(below, size * (1 - (share ?? NaN)));
+		}
 		line.size = Math.max(line.size, size);
 	};
 	// The text since the last tab, and where that tab leaves it: see `visioTabPlace`.
@@ -115,7 +119,7 @@ export function breakVisioLines(
 			fragment?.();
 			line.runs.push({ ...run, text });
 		}
-		count(run);
+		count(run, text);
 	};
 	/** The line's width with `more` text after what it holds, hanging spaces included. */
 	const reach = (more: number) => {

@@ -1,5 +1,5 @@
 import type { VisioParagraph, VisioText, VisioTextRun } from './model';
-import { fontPieces } from './run-measures';
+import { raisedPieces } from './run-measures';
 import { VISIO_LINE_SPACES } from './text-breaks';
 import { breakVisioLines, type VisioLineBreaking, type VisioTextLine } from './text-lines';
 
@@ -125,11 +125,7 @@ function runSlicer(runs: readonly VisioTextRun[]) {
  * text out of the block.
  */
 export function layoutVisioText(text: VisioText, hooks: VisioTextBlockHooks): VisioTextBlock {
-	const source = runsOf(text);
-	const marks = runSlicer(source);
-	const runs = source.some((run) => run.hanAscent !== undefined)
-		? runSlicer(source.flatMap(fontPieces))
-		: marks;
+	const runs = runSlicer(runsOf(text));
 	const lines: VisioPlacedLine[] = [];
 	let y = 0,
 		after = 0;
@@ -151,8 +147,9 @@ export function layoutVisioText(text: VisioText, hooks: VisioTextBlockHooks): Vi
 		// Hanging spaces would move a line off the edge it is anchored to.
 		const trims = rtl || paragraph.horizontalAlign !== 'left';
 		const { kind, value } = paragraph.lineSpacing;
-		const mark = marks.at(paragraph.end);
-		const broken = breakVisioLines(runs.slice(paragraph.start, paragraph.end), {
+		const mark = runs.at(paragraph.end);
+		const content = runs.slice(paragraph.start, paragraph.end);
+		const broken = breakVisioLines(content.flatMap(raisedPieces), {
 			...hooks,
 			room: (index) => end - start(index),
 			start: (index) => start(index) - margin,

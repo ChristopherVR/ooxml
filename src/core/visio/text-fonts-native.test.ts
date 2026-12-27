@@ -17,8 +17,8 @@ beforeAll(async () => {
 	// The recorded Asian letters are one em wide in each of their fonts.
 	setVisioTextMeasurer({
 		tolerance: 0.001,
-		width: (text, { fontSize }) =>
-			[...text].every(eastAsian) ? [...text].length * fontSize : undefined,
+		width: (text, { fontSize, letterSpacing = 0 }) =>
+			[...text].every(eastAsian) ? [...text].length * (fontSize + letterSpacing) : undefined,
 	});
 });
 afterAll(() => setVisioTextMeasurer(undefined));

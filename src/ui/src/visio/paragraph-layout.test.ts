@@ -153,6 +153,32 @@ describe('indexed and bounded paragraph layout', () => {
 		expect(budget.characters).toBe(count * 2);
 		expect(budget.measurements).toBe(1);
 	});
+	it('measures a word of several Asian fonts as often as one in a single font', () => {
+		const measurements = (shares: object, position?: 'superscript') => {
+			const text = structuredClone(demoDocument.pages[0]!.shapes[0]!.text);
+			text.plainText = '\u6f22\u3042'.repeat(7500);
+			text.width = 3;
+			delete text.paragraphs;
+			const run = {
+				text: text.plainText,
+				fontFamily: 'Calibri',
+				fontSize: 0.2,
+				color: '#000',
+				bold: false,
+				italic: false,
+				underline: false,
+				...shares,
+			};
+			text.runs = [position ? { ...run, position } : run];
+			const budget = createTextLayoutBudget();
+			const { lines } = layoutParagraphs(text, (value) => value.length * 0.1, budget);
+			expect(lines.length).toBeGreaterThan(400);
+			return [budget.measurements, budget.fragments];
+		};
+		const shares = { ascent: 0.75, hanAscent: 0.762, kanaAscent: 0.859, hangulAscent: 0.8 };
+		expect(measurements(shares)).toEqual(measurements({}));
+		expect(measurements(shares, 'superscript')).toEqual(measurements({}, 'superscript'));
+	});
 	it('rejects overlapping, reversed or nonintegral ranges before measuring', () => {
 		const text = structuredClone(demoDocument.pages[0]!.shapes[0]!.text);
 		text.plainText = 'abcdef';

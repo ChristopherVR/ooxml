@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { setFontMeasures } from './font-measures';
 import type { VisioTextRun } from './model';
-import { eastAsian, fontPieces } from './run-measures';
+import { eastAsian, fontShares, raisedPieces } from './run-measures';
 
 const measured = (text: string, extra: Partial<VisioTextRun> = {}): VisioTextRun => {
 	const run: VisioTextRun = {
@@ -71,22 +71,48 @@ it.each([
 	},
 );
 
-it('cuts a run where the font changes, and keeps its text', () => {
-	const run = measured('a\u6f22\ufe00\u3042\u3002\ud55c b', { position: 'superscript' });
-	const pieces = fontPieces(run);
-	expect(pieces.map((piece) => piece.text)).toEqual([
-		'a',
-		'\u6f22\ufe00',
-		'\u3042\u3002',
-		'\ud55c',
-		' b',
+it('counts each font a text of the run is drawn in once', () => {
+	const run = measured('a\u6f22', { asianFontFamily: 'Microsoft YaHei' });
+	const shares = (text?: string) => Array.from(fontShares(run, text));
+	expect(shares()).toEqual([0.75]);
+	expect(shares('a b')).toEqual([0.75]);
+	expect(shares('\u6f22\ufe00\u6f22')).toEqual([0.762]);
+	expect(shares('\u6f22\u3042\ud55c\u6f22 ')).toEqual([0.762, 0.859, 0.8, 0.75]);
+});
+
+it('cuts a raised run where Asian letters begin and end, and keeps its text', () => {
+	const cut = (text: string, extra: Partial<VisioTextRun>) =>
+		raisedPieces(measured(text, { fontFamily: 'Arial', ...extra }));
+	const pieces = cut('a\u6f22\ufe00\u3042\u3002\ud55c b', { position: 'superscript' });
+	expect(pieces.map((piece) => [piece.text, piece.positionSize, piece.positionShift])).toEqual([
+		['a', 0.65, 0.477],
+		['\u6f22\ufe00\u3042\u3002\ud55c', 0.667, 0.3],
+		[' b', 0.65, 0.477],
 	]);
-	expect(pieces.map((piece) => piece.ascent)).toEqual([0.75, 0.859, 0.859, 0.8, 0.75]);
-	const arial = fontPieces(measured('a\u6f22', { fontFamily: 'Arial', position: 'subscript' }));
-	expect(arial.map((piece) => [piece.positionSize, piece.positionShift])).toEqual([
-		[0.65, -0.138],
-		[0.667, -0.14],
-	]);
-	const plain = measured('plain');
-	expect(fontPieces(plain)).toEqual([plain]);
+	const lowered = cut('a\u6f22', { position: 'subscript' });
+	expect(lowered.map((piece) => piece.positionShift)).toEqual([-0.138, -0.14]);
+	expect(cut('a\u6f22', {})).toHaveLength(1);
+	expect(cut('plain', { position: 'subscript' })).toHaveLength(1);
+});
+
+it('takes a letter after a cut for the start of a word only where it is one', () => {
+	const cut = (textCase: VisioTextRun['textCase']) =>
+		raisedPieces(
+			measured('a\u6f22b \u00dfc \u6f22 b', {
+				position: 'superscript',
+				...(textCase && { textCase }),
+			}),
+		);
+	const initial = cut('initial-caps');
+	expect(initial.map(({ text }) => text).join('')).toBe('A\u6f22b SSc \u6f22 B');
+	expect(initial.some(({ textCase }) => textCase)).toBe(false);
+	// Small and all capitals do not depend on the letters around them.
+	for (const other of ['small-caps', 'all-caps'] as const)
+		expect(cut(other).map(({ text, textCase }) => [text, textCase])).toEqual([
+			['a', other],
+			['\u6f22', other],
+			['b \u00dfc ', other],
+			['\u6f22', other],
+			[' b', other],
+		]);
 });

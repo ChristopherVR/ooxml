@@ -21,12 +21,16 @@ One text per page, each for one rule of `font-measures.ts` and `layoutVisioText`
   recorded on Windows 11 in English and can differ on another computer. The table marks each font it
   has; a font it does not have is laid out as before, so it needs no default. An Asian font that is
   not installed gives the same result as none, and one that is not in the table counts as such:
-  Meiryo, MS Mincho, SimHei, DengXian, MingLiU and Batang were not installed, and no published numbers
-  for them were found.
+  Visio could not be recorded with Meiryo, MS Mincho, SimHei, DengXian, MingLiU or Batang here.
 - Superscript and subscript have the size and offsets of the font's `OS/2` table (Arial 0.65 and 0.477
   up, Georgia 0.65 and 0.265). Calibri, Cambria and the Asian fonts have two thirds, 0.3 up and
   0.14 down instead, whatever their table says. Asian letters in a raised Latin run have those of the
-  Asian font, so one run can have letters of two sizes.
+  Asian font, so one run can have letters of two sizes. Letter spacing does not change that: it is
+  added after each letter and the paragraph mark, in `TEXTWIDTH` as well.
+- Initial capitals go by the whole run: a letter after an ideograph does not start a word.
+- An underline below letters raised by different amounts is one straight line below the lowest
+  (`underline` in the JSON file, the middle of the line). A strikethrough is not: Visio sets it by the
+  letters of each font, raised or not, in Arial beside Yu Gothic about 2 pt apart at 30 pt.
 
 ![Visio 16, the renderer before the change and after it](text-fonts-native.png)
 
@@ -49,5 +53,10 @@ Also recorded, and not followed:
   UI Symbol, Cambria Math, Arial or Leelawadee UI (up to 3%). It takes the character list of each font.
 - An ideograph that the Asian font lacks: Malgun Gothic has the traditional forms, but not U+56FD or
   U+753B, which Visio takes from MS Gothic (5% more than here). A simplified Chinese character that MS Gothic
-  lacks, without an Asian font set, counts as Microsoft JhengHei, 2.8% more than here.
+  lacks counts as Microsoft JhengHei beside Calibri, 2.8% more than here without an Asian font and 0.9%
+  more with Yu Gothic, but as SimSun beside Times New Roman, 1.8% less.
+- Bopomofo counts as Microsoft JhengHei (2.8% more than here) and a radical such as U+2F00 as Yu Gothic
+  (1.9% more), whatever `Char.AsianFont` is. PMingLiU-ExtB as the Asian font lacks the usual ideographs,
+  and Yu Gothic takes its place beside Calibri (1.9% more).
+- A zero-width space in Courier New between Arial counts as Cambria Math, 0.9% less than here.
 - Ideographs outside the Basic Multilingual Plane come from MingLiU-ExtB, 5% less than here.

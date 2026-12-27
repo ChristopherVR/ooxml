@@ -63,8 +63,7 @@ interface Measured {
 function measure(text: string, style: VisioTextMeasureStyle): Measured | undefined {
 	if (style.position) {
 		const { position: _, positionSize, ...plain } = style;
-		// How letter spacing goes with them was not recorded.
-		return positionSize && !style.letterSpacing
+		return positionSize
 			? measure(text, { ...plain, fontSize: style.fontSize * positionSize })
 			: undefined;
 	}

@@ -648,5 +648,63 @@
 				81.07
 			]
 		]
+	},
+	"raised initial capitals": {
+		"height": 47.75,
+		"width": 100.62,
+		"parts": [
+			[
+				"漢",
+				20.04,
+				73.01
+			],
+			[
+				"abc Def",
+				19.46,
+				67.68
+			]
+		]
+	},
+	"raised letters with letter spacing": {
+		"height": 47.75,
+		"width": 116.72,
+		"parts": [
+			[
+				"ab",
+				19.46,
+				67.68
+			],
+			[
+				"計画",
+				20.04,
+				73.01
+			],
+			[
+				"cd",
+				19.46,
+				67.68
+			]
+		]
+	},
+	"raised and underlined": {
+		"height": 47.75,
+		"parts": [
+			[
+				"ab",
+				19.46,
+				67.68
+			],
+			[
+				"計画",
+				20.04,
+				73.01
+			],
+			[
+				"cd",
+				19.46,
+				67.68
+			]
+		],
+		"underline": 74.94
 	}
 }

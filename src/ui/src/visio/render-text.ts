@@ -1,13 +1,19 @@
 import { visioCasedPieces, type VisioText, type VisioTextRun } from 'ooxml-core/visio';
 import { visioFontStack } from './font-stack';
 import { matrix, safeColor, svgElement } from './render-svg';
-import type { TextLayoutBudget } from './text-layout';
+import { measureBrowserText, type TextLayoutBudget } from './text-layout';
+import { levelUnderlines } from './raised-underline';
 import { layoutParagraphs, type ParagraphLayout } from './paragraph-layout';
 import { layoutTabbedLine } from './tab-layout';
 import { runBaselineShift, runDisplaySize } from './text-run-style';
 
 /** The run spans of one row of text, with super- and subscript baseline shifts. */
-function appendRuns(row: SVGElement, runs: readonly VisioTextRun[], text: VisioText): void {
+function appendRuns(
+	row: SVGElement,
+	runs: readonly VisioTextRun[],
+	text: VisioText,
+	underlined?: ReadonlySet<VisioTextRun>,
+): void {
 	let shift = 0;
 	for (const run of runs) {
 		// Small caps: capitals, the lowercase letters of the run at 0.8 of its size (one span each).
@@ -25,17 +31,42 @@ function appendRuns(row: SVGElement, runs: readonly VisioTextRun[], text: VisioT
 			span.setAttribute('fill-opacity', String(run.opacity ?? text.opacity ?? 1));
 			if (run.bold) span.setAttribute('font-weight', 'bold');
 			if (run.italic) span.setAttribute('font-style', 'italic');
-			if (run.underline || run.strikethrough)
+			const underline = run.underline && !underlined?.has(run);
+			if (underline || run.strikethrough)
 				span.setAttribute(
 					'text-decoration',
-					run.underline
-						? run.strikethrough
-							? 'underline line-through'
-							: 'underline'
-						: 'line-through',
+					underline ? (run.strikethrough ? 'underline line-through' : 'underline') : 'line-through',
 				);
 			row.append(span);
 		}
+	}
+}
+
+/** Letters that a browser can place in another order than they are stored in. */
+const RTL = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/;
+
+/** Draws the runs of a row that starts at `x`, and in `under` the lines that `levelUnderlines` finds. */
+function appendUnderlinedRuns(
+	row: SVGElement,
+	runs: readonly VisioTextRun[],
+	text: VisioText,
+	under: SVGElement,
+	{ x, y, wordSpacing = 0 }: { x: number; y: number; wordSpacing?: number },
+): void {
+	if (!runs.some((run) => run.underline && run.position) || runs.some((run) => RTL.test(run.text)))
+		return appendRuns(row, runs, text);
+	const { covered, rectangles } = levelUnderlines(runs, measureBrowserText, wordSpacing);
+	appendRuns(row, runs, text, covered);
+	for (const { run, ...box } of rectangles) {
+		const line = svgElement('rect');
+		line.setAttribute('class', 'underline');
+		line.setAttribute('x', String(x + box.x));
+		line.setAttribute('y', String(y + box.y));
+		line.setAttribute('width', String(box.width));
+		line.setAttribute('height', String(box.height));
+		line.setAttribute('fill', safeColor(run.color));
+		line.setAttribute('fill-opacity', String(run.opacity ?? text.opacity ?? 1));
+		under.append(line);
 	}
 }
 
@@ -75,7 +106,7 @@ export function renderText(
 		'transform',
 		`${matrix(text.transform)} translate(0 ${text.height}) scale(1 -1)`,
 	);
-	const bullets = svgElement('g');
+	const behind = svgElement('g');
 	const node = svgElement('text');
 	node.style.whiteSpace = 'pre';
 	// Painted as measured (`measureBrowserText`): plain advances, as Visio draws text.
@@ -114,7 +145,7 @@ export function renderText(
 				segment.setAttribute('y', lineY);
 				segment.setAttribute('direction', 'ltr');
 				segment.setAttribute('text-anchor', 'start');
-				appendRuns(segment, part.runs, text);
+				appendUnderlinedRuns(segment, part.runs, text, behind, { x: part.x, y: y + line.y });
 				node.append(segment);
 			}
 		} else {
@@ -125,20 +156,25 @@ export function renderText(
 			row.setAttribute('direction', 'ltr');
 			row.setAttribute('unicode-bidi', 'plaintext');
 			row.setAttribute('text-anchor', line.anchor);
+			let wordSpacing = 0;
 			if (line.align === 'justify' && !line.last) {
 				const content = line.runs.map((run) => run.text).join('');
 				const spaces = content.trimEnd().match(/\s/gu)?.length;
-				if (spaces)
-					row.setAttribute(
-						'word-spacing',
-						String(Math.max(0, (line.availableWidth - line.width) / spaces)),
-					);
+				if (spaces) {
+					wordSpacing = Math.max(0, (line.availableWidth - line.width) / spaces);
+					row.setAttribute('word-spacing', String(wordSpacing));
+				}
 			}
 			if (line.align === 'distributed') {
 				row.setAttribute('textLength', String(line.availableWidth));
 				row.setAttribute('lengthAdjust', 'spacing');
 			}
-			appendRuns(row, line.runs, text);
+			// The browser spreads the letters of a distributed line itself, so it draws their lines too.
+			if (line.align === 'distributed') appendRuns(row, line.runs, text);
+			else {
+				const x = line.x - { start: 0, middle: line.width / 2, end: line.width }[line.anchor];
+				appendUnderlinedRuns(row, line.runs, text, behind, { x, y: y + line.y, wordSpacing });
+			}
 			node.append(row);
 			if (line.trimmed) {
 				// A place of its own keeps it out of the alignment; without it a copy, a search or a
@@ -161,13 +197,13 @@ export function renderText(
 			bullet.setAttribute('font-size', String(line.bullet.fontSize));
 			bullet.setAttribute('fill', safeColor(text.color));
 			bullet.setAttribute('fill-opacity', String(text.opacity ?? 1));
-			bullets.append(bullet);
+			behind.append(bullet);
 		}
 	}
 	warnings.add(
 		'Text metrics and automatic wrapping use browser fonts; lines can break elsewhere when a font is missing.',
 	);
 	if (layout.overflows) warnings.add('Text exceeds its saved text-box height.');
-	group.append(bullets, node);
+	group.append(behind, node);
 	return group;
 }

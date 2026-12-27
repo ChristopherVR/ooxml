@@ -1,6 +1,7 @@
 import { isEastAsianChar } from '../text/east-asian';
 import { PAGE_NAME } from './background-fields';
 import { loadModule } from './load-module';
+import { visioDisplayText } from './text-case';
 import type { VisioShape, VisioText, VisioTextRun } from './model';
 
 /** Whether a text has Chinese, Japanese or Korean characters. */
@@ -10,7 +11,7 @@ export const eastAsian = (text: string): boolean =>
 const HANGUL = /[\u1100-\u11ff\u3130-\u318f\ua960-\ua97f\uac00-\ud7ff]/;
 const HAN = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u{20000}-\u{3ffff}]/u;
 const VARIATION = /\p{Variation_Selector}/u;
-/** Which of a run's shares a character counts with. */
+/** Which of a run's shares a character counts with; a variation selector goes with its letter. */
 const shareOf = (char: string) =>
 	HANGUL.test(char)
 		? 'hangulAscent'
@@ -18,7 +19,18 @@ const shareOf = (char: string) =>
 			? 'hanAscent'
 			: isEastAsianChar(char)
 				? 'kanaAscent'
-				: 'ascent';
+				: VARIATION.test(char)
+					? undefined
+					: 'ascent';
+
+/** The `ascent` of each font that `text` of a run is drawn in, or that of the run without text. */
+export function fontShares(run: VisioTextRun, text = ''): Iterable<number | undefined> {
+	if (run.hanAscent === undefined) return [run.ascent];
+	const keys = new Set<ReturnType<typeof shareOf>>();
+	for (const char of text) keys.add(shareOf(char));
+	keys.delete(undefined);
+	return keys.size ? Array.from(keys, (key) => run[key!]) : [run.ascent];
+}
 
 /**
  * How Visio raises and lowers letters of every Chinese, Japanese and Korean font it was recorded
@@ -29,24 +41,27 @@ const ASIAN_RISE = 0.3;
 const ASIAN_DROP = 0.14;
 
 /**
- * A run cut where Visio changes to another font for the characters: each piece has the `ascent` of
- * its own font and, raised or lowered, its size and shift. A run nothing is known of stays whole.
+ * A raised or lowered run, cut where it changes between Asian letters and others: each has the size
+ * and shift of its own font. A piece can start inside a word, so initial capitals are set before the
+ * cut. Any other run stays whole.
  */
-export function fontPieces(run: VisioTextRun): VisioTextRun[] {
-	if (run.hanAscent === undefined || !eastAsian(run.text)) return [run];
+export function raisedPieces(run: VisioTextRun): VisioTextRun[] {
+	if (!run.position || run.hanAscent === undefined || !eastAsian(run.text)) return [run];
+	const { textCase, ...plain } = run;
+	const initial = textCase === 'initial-caps';
+	const whole = initial ? plain : run;
 	const pieces: VisioTextRun[] = [];
-	let piece: VisioTextRun | undefined, share: ReturnType<typeof shareOf> | undefined;
-	for (const char of run.text) {
-		const next = share && VARIATION.test(char) ? share : shareOf(char);
-		if (piece && next === share) {
+	let piece: VisioTextRun | undefined,
+		asian = false;
+	for (const char of initial ? visioDisplayText(run.text, run) : run.text) {
+		const share = shareOf(char);
+		if (piece && (!share || asian === (share !== 'ascent'))) {
 			piece.text += char;
 			continue;
 		}
-		share = next;
-		piece = { ...run, text: char };
-		const ascent = run[next];
-		if (ascent !== undefined) piece.ascent = ascent;
-		if (run.position && next !== 'ascent') {
+		asian = !!share && share !== 'ascent';
+		piece = { ...whole, text: char };
+		if (asian) {
 			piece.positionSize = ASIAN_SIZE;
 			piece.positionShift = run.position === 'superscript' ? ASIAN_RISE : -ASIAN_DROP;
 		}
