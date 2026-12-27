@@ -105,10 +105,10 @@ export function roomParts(ydoc: object): RoomParts {
 	return room;
 }
 
-/** What a layout shows is not saved with the slide. */
+/** What a layout shows is not saved with the slide, nor is an element that lacks an id. */
 const saved = (elements: readonly PptxElement[] | undefined): PptxElement[] =>
 	(Array.isArray(elements) ? (elements as readonly PptxElement[]) : [])
-		.filter(({ id }) => !isTemplateElementId(id))
+		.filter(({ id }) => typeof id === 'string' && !isTemplateElementId(id))
 		.flatMap((element) =>
 			element.type === 'group' ? [element, ...saved(element.children)] : [element],
 		);

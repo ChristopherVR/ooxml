@@ -559,6 +559,8 @@ describe('parts another client wrote', () => {
 		connect(author.doc, joiner.doc);
 		author.share();
 		await settled(() => expect(joiner.parts('b').size).toBe(15));
+		// They have read all of them by then, and not only received them.
+		expect((await joiner.save()).lost).toStrictEqual([]);
 		author.leave();
 		const parts = joiner.doc.getMap(YDOC_PARTS_KEY);
 		const chart = JSON.parse([...joiner.parts('m').values()].at(-1) as string) as { p: string[][] };
