@@ -59,13 +59,15 @@ const MAX_DISTINCT = 60_000;
 /**
  * The changes from `base` to `next` in whole words. One of several places for an insertion or a
  * deletion is always the first: " big" after "Hello" and "big " before "world" are the same. `same`
- * tells whether two characters of `next` are also alike in other ways, such as their format.
+ * tells whether two characters of `next` are also alike in other ways, such as their format, and
+ * `compare` finds the changes between texts with one character for each unit.
  */
 export function diffWords(
 	base: string,
 	next: string,
 	maxEdits?: number,
 	same: (a: number, b: number) => boolean = () => true,
+	compare = diffText,
 ): WordChange[] {
 	const ids = new Map<string, number>();
 	const read = (text: string) => {
@@ -93,7 +95,7 @@ export function diffWords(
 	};
 	const changes: WordChange[] = [];
 	let floor = 0;
-	for (let { fromStart, fromEnd, toStart, toEnd } of diffText(from.code, to.code, maxEdits)) {
+	for (let { fromStart, fromEnd, toStart, toEnd } of compare(from.code, to.code, maxEdits)) {
 		while (
 			fromStart > floor &&
 			(fromStart === fromEnd

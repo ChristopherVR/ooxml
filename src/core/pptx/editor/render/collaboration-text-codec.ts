@@ -266,19 +266,26 @@ export function decodeDelta(delta: DeltaOp[]): Record<string, unknown>[] {
 		// attribute; a literal newline TEXT run (no pb/lb) must keep its text or
 		// runs like "Project\nAtlas" collapse to "ProjectAtlas" on decode. The
 		// zero-width space is always the empty-run attribute holder.
-		const isBreakMarker = /^\n+$/u.test(op.insert) && (a.pb === '1' || a.lb === '1');
-		if (isBreakMarker) {
-			// Y.Text coalesces adjacent equal-attribute breaks into one delta op.
-			// Each character still represents a separate paragraph or soft break.
-			for (let index = 0; index < op.insert.length; index++) {
-				segments.push(structuredClone(seg));
+		const isBreak = a.pb === '1' || a.lb === '1';
+		if (!isBreak) {
+			if (op.insert !== '​') {
+				seg.text = op.insert;
 			}
+			segments.push(seg);
 			continue;
 		}
-		if (op.insert !== '​') {
-			seg.text = op.insert;
+		// Two people who format around one break at the same moment can leave its mark on the words
+		// next to it, which are words all the same.
+		for (const part of op.insert.split(/(\n)/u)) {
+			if (part === '\n') {
+				// Y.Text coalesces adjacent equal-attribute breaks into one delta op.
+				// Each character still represents a separate paragraph or soft break.
+				segments.push(structuredClone(seg));
+			} else if (part !== '') {
+				const { isParagraphBreak: _paragraph, isLineBreak: _line, ...run } = structuredClone(seg);
+				segments.push({ ...run, text: part === '​' ? '' : part });
+			}
 		}
-		segments.push(seg);
 	}
 	return segments;
 }

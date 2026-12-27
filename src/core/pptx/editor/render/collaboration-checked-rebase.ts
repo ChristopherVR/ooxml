@@ -1,5 +1,6 @@
 import { deepEqual } from '../../../opc/model-equality';
-import { byPlace, diffWords, withEdits, wordClashes } from '../../../text/words';
+import { byPlace, withEdits, wordClashes } from '../../../text/words';
+import { diffWordsFirst } from '../../../text/words-first';
 import { parseShapeId } from '../../core/utils/shape-ids';
 import type { PptxSlide, TextSegment } from '../../index';
 import { MAX_MERGED_LENGTH } from './collaboration-paragraphs';
@@ -63,8 +64,8 @@ function keepsBothTexts(records: Fields[]): boolean {
 	}
 	const [base, local, room, result] = texts;
 	if (base.length + local.length + room.length > MAX_MERGED_LENGTH) return false;
-	const mine = diffWords(base, local);
-	const theirs = diffWords(base, room);
+	const mine = diffWordsFirst(base, local);
+	const theirs = diffWordsFirst(base, room);
 	if (wordClashes(base, mine, theirs).length) return false;
 	const edits = [...mine, ...theirs].sort(byPlace);
 	// The editor can keep two insertions at the same position. A host should choose their order.

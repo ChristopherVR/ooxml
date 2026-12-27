@@ -24,7 +24,8 @@ import type { DeltaOp, YTextLike } from './collaboration-text-codec';
 import { isYTextLike } from './collaboration-text-codec';
 import { matchParagraphs, MAX_MERGED_LENGTH } from './collaboration-paragraphs';
 import { at } from '../../../geometry/indexed';
-import { diffWords, wordsOf } from '../../../text/words';
+import { wordsOf } from '../../../text/words';
+import { diffWordsFirst, wordParts } from '../../../text/words-first';
 
 /** Y.Text surface needed for in-place edits (delete/format on top of insert). */
 export interface YTextEditableLike extends YTextLike {
@@ -130,43 +131,67 @@ function changedSpans(from: string[], to: string[]): Span[] {
 	const spans: Span[] = [];
 	// Bound the extra Y.Text operations across the entire shape, not per paragraph.
 	let remaining = 200;
-	/** `span` is all that differs between the paragraphs at the two indexes. */
-	const addChanges = (span: Span, index: number, toIndex: number): void => {
-		if (remaining < 2 || span.end === span.at || span.toEnd === span.toAt) {
+	/**
+	 * `span` is all that differs between two stretches of paragraphs. They are compared by words, a
+	 * paragraph end being one: whoever breaks a paragraph writes the break and leaves the words alone,
+	 * or two people who both do so write the words after it twice.
+	 */
+	const addChanges = (
+		span: Span,
+		[index, end]: readonly [number, number],
+		[toIndex, toEnd]: readonly [number, number],
+	): void => {
+		if ((span.end === span.at && span.toEnd === span.toAt) || remaining < 1) {
 			spans.push(span);
 			return;
 		}
 		const [start, toStart] = [starts[index]!, toStarts[toIndex]!];
-		const [old, next] = [from[index]!, to[toIndex]!];
+		const old = from.slice(index, end).join('\n');
+		const next = to.slice(toIndex, toEnd).join('\n');
 		// Whole words: a letter that two different words share is not text that stayed, and a peer
 		// deleting the old word would take it out of the new one. Nor is the space between two words
 		// that were both replaced.
 		const changes: Span[] = [];
-		for (const edit of diffWords(old, next, remaining)) {
+		for (const edit of diffWordsFirst(old, next, remaining)) {
 			const last = changes.at(-1);
 			const toEnd = edit.toStart + edit.text.length;
-			if (last && wordsOf(old.slice(last.end, edit.start)).length === 0) {
+			const between = last && old.slice(last.end, edit.start);
+			const isInside = last && last.end > last.at && edit.end > edit.start;
+			if (last && isInside && !between!.includes('\n') && wordsOf(between!).length === 0) {
 				[last.end, last.toEnd] = [edit.end, toEnd];
 			} else {
 				changes.push({ at: edit.start, end: edit.end, toAt: edit.toStart, toEnd });
 			}
 		}
-		if (changes.length < 2) {
-			spans.push(span);
-			return;
-		}
 		remaining -= changes.length;
 		for (const { at, end, toAt, toEnd } of changes) {
-			spans.push(
-				changedSpan(old.slice(at, end), next.slice(toAt, toEnd), start + at, toStart + toAt),
-			);
+			const [was, now] = [old.slice(at, end), next.slice(toAt, toEnd)];
+			const [from, to] = [start + at, toStart + toAt];
+			const parts = wordParts(was, now);
+			if (parts.length === 0) {
+				spans.push({ at: from, end: start + end, toAt: to, toEnd: toStart + toEnd });
+			}
+			// The letters of the word that are still there stay, and what is around it is not part of it.
+			for (const { fromStart: i, fromEnd: j, toStart: k, toEnd: l } of parts) {
+				const part = changedSpan(was.slice(i, j), now.slice(k, l), from + i, to + k);
+				if (part.end > part.at || part.toEnd > part.toAt) {
+					spans.push(part);
+				}
+			}
 		}
 	};
 	if (inside(starts, whole.at, whole.end) && inside(toStarts, whole.toAt, whole.toEnd)) {
 		const holding = (offsets: readonly number[], place: number): number =>
 			offsets.filter((offset) => offset <= place).length - 1;
-		addChanges(whole, holding(starts, whole.at), holding(toStarts, whole.toAt));
-		return spans;
+		const [index, toIndex] = [holding(starts, whole.at), holding(toStarts, whole.toAt)];
+		// A line feed in a run looks like a paragraph end, but is none.
+		const isSamePart =
+			whole.at - (starts[index] ?? 0) === whole.toAt - (toStarts[toIndex] ?? 0) &&
+			(starts[index + 1] ?? 0) - whole.end === (toStarts[toIndex + 1] ?? 0) - whole.toEnd;
+		if (isSamePart) {
+			addChanges(whole, [index, index + 1], [toIndex, toIndex + 1]);
+			return spans;
+		}
 	}
 	let [place, toPlace] = [0, 0];
 	for (const match of matchParagraphs(from, to)) {
@@ -183,11 +208,7 @@ function changedSpans(from: string[], to: string[]): Span[] {
 			starts[match.from],
 			toStarts[match.to],
 		);
-		if (match.fromEnd === match.from + 1 && match.toEnd === match.to + 1) {
-			addChanges(span, match.from, match.to);
-		} else {
-			spans.push(span);
-		}
+		addChanges(span, [match.from, match.fromEnd], [match.to, match.toEnd]);
 		[place, toPlace] = [match.fromEnd, match.toEnd];
 	}
 	// The last ones have no break after them, so they take the one before.
@@ -202,7 +223,7 @@ function changedSpans(from: string[], to: string[]): Span[] {
 }
 
 /**
- * Insert the desired-text span [from, to) into `ytext`, carrying each desired
+ * Insert the desired-text span [from, to) into `ytext` at `at`, carrying each desired
  * op's attributes so no character inherits formatting from its neighbour.
  */
 function insertSpanWithAttrs(
@@ -210,9 +231,10 @@ function insertSpanWithAttrs(
 	desiredOps: DeltaOp[],
 	from: number,
 	to: number,
+	at = from,
 ): void {
 	let opStart = 0;
-	let index = from;
+	let index = at;
 	for (const op of desiredOps) {
 		if (typeof op.insert !== 'string') {
 			continue;
@@ -300,11 +322,17 @@ export function mergeDeltaIntoYText(ytext: YTextEditableLike, desiredOps: DeltaO
 			opsParagraphs(currentOps),
 			opsParagraphs(desiredOps),
 		)) {
-			// Everything before it is as desired already.
-			if (end > from) {
-				ytext.delete(toAt, end - from);
+			// Everything before it is as desired already. What replaces something goes in before that is
+			// taken out, and inside the word: next to it is where somebody else may be writing.
+			const isWordStart = toAt === 0 || !/[\p{L}\p{N}]/u.test(desiredText.charAt(toAt - 1));
+			const first = Math.min(end - from, isWordStart && toEnd > toAt ? 1 : 0);
+			insertSpanWithAttrs(ytext, desiredOps, toAt, toEnd, toAt + first);
+			if (end - from > first) {
+				ytext.delete(toEnd + first, end - from - first);
 			}
-			insertSpanWithAttrs(ytext, desiredOps, toAt, toEnd);
+			if (first > 0) {
+				ytext.delete(toAt, first);
+			}
 		}
 		if (opsText(ytext.toDelta()) !== desiredText) {
 			return false;

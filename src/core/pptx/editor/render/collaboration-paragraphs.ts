@@ -8,8 +8,9 @@
 import { diffText } from '../../../text/text-diff';
 import type { Alignment } from './collaboration-align';
 import { align } from './collaboration-align';
+import { linkParagraphs } from './collaboration-paragraph-links';
 
-/** Paragraphs `[from, fromEnd)` became `[to, toEnd)`: one each, or one split in two, or two joined. */
+/** Paragraphs `[from, fromEnd)` became `[to, toEnd)`: one each, or some split up or joined. */
 export interface ParagraphMatch {
 	from: number;
 	fromEnd: number;
@@ -100,7 +101,7 @@ export function matchParagraphs(
 		toEnd: to + 1,
 	});
 	const matches: ParagraphMatch[] = base.slice(0, start).map((_, index) => same(index, index));
-	for (const found of matchChanged(old, now)) {
+	for (const found of linkParagraphs(old, now, matchChanged(old, now))) {
 		matches.push({
 			from: found.from + start,
 			fromEnd: found.fromEnd + start,
@@ -128,7 +129,8 @@ function matchChanged(base: readonly string[], next: readonly string[]): Paragra
 	const alike = (from: number, to: number): number => {
 		const [a, b] = [base[from]!, next[to]!];
 		if (a === b) {
-			return a === '' ? 1 : KEPT;
+			// Any two empty ones are equal.
+			return a.trim() === '' ? 1 : KEPT;
 		}
 		const item = unnumbered(a);
 		if (item !== a && item !== '' && item === unnumbered(b)) {
@@ -177,20 +179,44 @@ function matchChanged(base: readonly string[], next: readonly string[]): Paragra
 			return;
 		}
 		const match = { from, fromEnd: from + 1, to, toEnd: to + 1 };
-		const [old, now] = [base[from]!, next[to]!];
+		let [old, now] = [base[from]!, next[to]!];
 		const free = (gap: 'base' | 'next', index: number): boolean =>
 			!taken[gap].has(index) &&
 			found.gaps.some(
 				(item) => item[gap].includes(index) && item[gap === 'base' ? 'next' : 'base'].length === 0,
 			);
-		if (free('next', to + 1) && belongs(old, now, next[to + 1]!, false)) {
-			taken.next.add(match.toEnd++);
-		} else if (free('next', to - 1) && belongs(old, now, next[to - 1]!, true)) {
-			taken.next.add(--match.to);
-		} else if (free('base', from + 1) && belongs(now, old, base[from + 1]!, false)) {
-			taken.base.add(match.fromEnd++);
-		} else if (free('base', from - 1) && belongs(now, old, base[from - 1]!, true)) {
-			taken.base.add(--match.from);
+		// Whoever broke it once may have done so again.
+		const grow = (gap: 'base' | 'next'): boolean => {
+			const list = gap === 'next' ? next : base;
+			const [start, end] = gap === 'next' ? [match.to, match.toEnd] : [match.from, match.fromEnd];
+			const [whole, part] = gap === 'next' ? [old, now] : [now, old];
+			for (const [index, isFirst] of [
+				[end, false],
+				[start - 1, true],
+			] as const) {
+				if (free(gap, index) && belongs(whole, part, list[index]!, isFirst)) {
+					taken[gap].add(index);
+					const both = isFirst ? `${list[index]!}\n${part}` : `${part}\n${list[index]!}`;
+					if (gap === 'next') {
+						now = both;
+						match[isFirst ? 'to' : 'toEnd'] += isFirst ? -1 : 1;
+					} else {
+						old = both;
+						match[isFirst ? 'from' : 'fromEnd'] += isFirst ? -1 : 1;
+					}
+					return true;
+				}
+			}
+			return false;
+		};
+		if (grow('next')) {
+			while (grow('next')) {
+				// As long as there is more.
+			}
+		} else {
+			while (grow('base')) {
+				// As long as there is more.
+			}
 		}
 		matches.push(match);
 	});

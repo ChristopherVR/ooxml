@@ -1772,4 +1772,23 @@ describe('mergeDeltaIntoYText', () => {
 		expect(ytextA.toString()).toBe('Hello Beta!');
 		expect(ytextB.toString()).toBe('Hello Beta!');
 	});
+
+	it('breaks a paragraph without writing the words after it again', () => {
+		const doc = new Y.Doc();
+		const ytext = makeYText(doc, 't', segs({ text: 'one two three', style: {} }));
+		const events: unknown[] = [];
+		ytext.observe((event) => events.push(event.delta));
+		doc.transact(() => {
+			mergeDeltaIntoYText(
+				asEditable(ytext),
+				segs(
+					{ text: 'one ', style: {} },
+					{ text: '', style: {}, isParagraphBreak: true },
+					{ text: 'two three', style: {} },
+				),
+			);
+		});
+		expect(ytext.toString()).toBe('one \ntwo three');
+		expect(events).toStrictEqual([[{ retain: 4 }, { insert: '\n', attributes: { pb: '1' } }]]);
+	});
 });

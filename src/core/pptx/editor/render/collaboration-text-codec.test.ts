@@ -301,4 +301,12 @@ describe('encodeSegmentsToDelta', () => {
 			);
 		}
 	});
+
+	it('keeps the words that carry the mark of a break beside them', () => {
+		expect(decodeDelta([{ insert: 'one\ntwo', attributes: { pb: '1' } }])).toStrictEqual([
+			{ text: 'one', style: {} },
+			{ text: '', style: {}, isParagraphBreak: true },
+			{ text: 'two', style: {} },
+		]);
+	});
 });
