@@ -11,5 +11,7 @@ it, glow included.
 
 Reflections of single shapes changed too: they include the text and the arrowheads, and they fall
 towards the bottom of the page when the shape is turned or flipped, as they do in Visio. SVG, PDF
-and print show the same, dashes and arrowheads included. In a PDF, a glow follows the box of a picture
-and not its clear parts, and leaves out the reflections inside a group.
+and print show the same, dashes and arrowheads included.
+
+Soft edges now soften the shadow of a shape as well, the shadow of a group holds the reflections
+inside it, and the glow of a group turned in 3-D turns with it.

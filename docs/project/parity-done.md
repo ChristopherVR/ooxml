@@ -6275,6 +6275,15 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `src/ui/src/visio/render-copies.test.ts` and, against Visio 16's PNG exports,
       `e2e/visio/group-effects.spec.ts` (`group-effects-native.md`).
 
+- [x] **P2** The shadow of a group holds the reflections of its members, a shape with soft edges casts a
+      soft shadow, the glow of a group turned in 3-D is turned with it, a glow around a reflection goes
+      round the corners where that ends, glows inside each other are as wide as in Visio 16, and soft
+      shadows leave room for the glows of a page. In a PDF, glows follow the opaque part of a picture and
+      the letters of a standard font and surround the reflections of members, and a blurred reflection of
+      such is blurred. Evidence: `src/ui/src/visio/render-effects-edges.test.ts`,
+      `src/ui/src/visio/pdf-effect-pictures.test.ts` and, against Visio 16's PNG exports, the `edges`
+      page of `e2e/visio/group-effects.spec.ts` (`group-effects-native.md`).
+
 - [x] **P1** Visio 16 follows our six built-in themes in a drawing made here (fill and line colors
       read back through COM). Evidence: `src/core/visio/edit-page-theme.test.ts`.
 

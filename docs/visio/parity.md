@@ -921,9 +921,10 @@ test saves and reopens the settings.
   A supported blurred shadow is a soft-masked image. Since 2026-12-22 (`pdf-svg-effects.test.ts`) a
   gradient outline is a shading pattern along the stroke, seen through a mask when its stops differ in opacity, a glow is a
   blurred image of the widened shape, a reflection fades out through a luminosity mask (its blur is
-  a picture), and soft edges are a blurred mask over the vector shape. A blurred reflection that
-  holds a hatch fill, a picture, a glow or text in a standard font is drawn sharp and reported. The glow of a
-  group is an image too, and leaves out the reflections of its members (`pdf-copies.ts`).
+  a picture), and soft edges are a blurred mask over the vector shape. The glow of a group is an
+  image too (`pdf-copies.ts`). What the writer has no outlines of (a glow around a picture, or around text in a
+  standard font, and a blurred reflection of those) the browser paints into an image of the same
+  detail, for up to 200 effects a page (`pdf-effect-pictures.ts`); past that it is simplified and reported.
 - **Hatch fills.** The PDF repeats Visio's 8 × 8 PNG tile at six points per repeat, including
   its transparency and page-aligned axes. Surrounding paths stay vector and text stays
   selectable (`render-fill-pattern.test.ts`). Region gradients made of several triangles are
@@ -2303,15 +2304,18 @@ draw, and reflections include text, arrowheads and members and always fall
 towards the bottom of the page. Both were compared with Visio 16 PNG exports
 (`record-visio-group-effects.ps1`, `group-effects-native.md`). A group with a
 shadow of its own geometry casts the shadow of all it draws once it has one of them.
+The shadow of a group holds the reflections of its members, soft edges soften the
+shadow too, and the glow of a group turned in 3-D is turned with it, widened by 0.37
+of its size and not by 0.45.
 
 The glow of a group is drawn as one silhouette of its members with wider lines,
 whose time does not grow with the size of the glow, and one blur. Text and
 pictures in it, and all of a reflection, repeat the drawing by reference. What the
 glows, reflections and soft shadows of a page may cost is limited by the area they
 paint, weighted by their blur: 20,000 square inches, and 20,000 repeated nodes
-(`render-budget.ts`). A page that uses all of it is painted in under a second in
+(`effect-budget.ts`). A page that uses all of it is painted in under a second in
 Chromium without a graphics card, and in about two at 400%. What does not fit is
-left out, with a notice: twenty glows of 180 pt around groups of nine inches do not,
+left out, with a notice, and soft shadows take at most half of it: twenty glows of 180 pt around groups of nine inches do not,
 three hundred small groups with a glow, a shadow and a reflection do.
 
 Since 2026-12-27 glow and soft edges are fitted to Visio 16 PNG exports at 300

@@ -2347,21 +2347,23 @@ installed Visio 16 build is used to check that saved files open without repair.
       glow of a filled shape with a dashed outline is an even band where Visio follows the dashes.
 
 - [ ] **P2** Glows and reflections of groups that still differ from Visio 16
-      (`group-effects-native.md` has the recorded behaviour). A member hidden by its layer comes back in
-      Visio when its group has a glow, a reflection or the shadow of all it draws, and a group with
-      `DisplayMode` 0 vanishes with its members when it has one; here the first stays hidden and the
-      second shows its members without the effect. The shadow of a group leaves out the reflections of its
-      members unless the group glows, and a shape with soft edges casts a hard shadow. Visio paints the glow
-      of a group turned in 3-D narrower. In a PDF, a glow surrounds the whole box of a picture and leaves
-      out the reflections of members, the glow of text is uneven in a standard font and thin in a group with
-      more than 64 texts, and a blurred reflection stays sharp, with a notice, when it holds a picture, a
-      glow or text in a standard font. The effects of a page may paint 20,000 weighted square inches and
-      repeat 20,000 nodes (`src/ui/src/visio/render-budget.ts`); past that a glow or reflection is left out,
-      with a notice. Within a glow, more than some thousand letters, or fewer if the glow is wide, glow as
-      lines and not as letters, and so do pictures of many parts as their frame. Soft shadows count
-      towards that and are never left out, so that a glow after some 3,800 of them is. The glow around the
-      reflection of a member ends in square corners, and the outermost of three glows inside each other is
-      a few pixels narrower than Visio's.
+      (`group-effects-native.md` has the recorded behaviour). On the page and in its PNG export, not in
+      its PDF, a group with `DisplayMode` 0 vanishes with its members when it has a glow, a reflection or
+      the shadow of all it draws; here its members are shown without the effect, as in Visio's PDF. A
+      member hidden by its layer comes back when its group has such an effect; here it stays hidden on
+      purpose. The glow of a single shape turned in 3-D is slightly wider than Visio's. Two glows
+      inside each other can lie a pixel off, since Visio rounds to whole pixels. The effects of a page may paint 20,000
+      weighted square inches and repeat 20,000 nodes (`src/core/visio/ui/effect-budget.ts`); past that a
+      glow or reflection is left out and the shadow of soft edges is hard, with a notice. Soft shadows take their share of
+      that first, at most half. Within a glow, more than some thousand letters, or fewer if the glow is
+      wide, glow as lines and not as letters, and so do pictures of many parts as their frame. In a PDF,
+      a glow around text in a font the host supplies surrounds the whole box of a picture next to it, and
+      past 200 effects with pictures or text on a page the rest are simplified: the glow of a picture
+      follows its box, that of text is uneven, and a blurred reflection stays sharp, with a notice.
+
+- [ ] **P3** The text of a Visio group that is flipped vertically is upside down here; Visio 16 keeps it
+      upright. A bevel lacks the bright line Visio paints along the top edge. Both are recorded in
+      `group-effects-edges-native.png`.
 
 - [ ] **P2** Patterns a drawing defines itself (`USE("name")`), measured against Visio 16 on 2026-12-27
       (`custom-patterns-native.md`), are drawn; what is left: pictures inside a pattern are not drawn,
