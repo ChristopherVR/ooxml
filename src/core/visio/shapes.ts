@@ -11,6 +11,7 @@ import { VISIO_LOCK_CELLS, VISIO_LOCKS } from './shape-locks';
 import { layerPaintSheet, ownPaint } from './layer-paint';
 import { customPatternCells, hasCustomPattern } from './custom-pattern-cells';
 import type { VisioGeometry, VisioLayer, VisioShape } from './model';
+import type { AdmitPolyline } from './complex-geometry';
 import { shapeTransformDetails, geometryPaths } from './geometry';
 import { composeAffine, IDENTITY_AFFINE, type AffineMatrix } from '../geometry/affine';
 import { shapeConnections } from './shape-connections';
@@ -107,6 +108,8 @@ export interface ShapeContext extends StyleContext {
 	chargeHeap: (bytes: number) => void;
 	consumeExpansion: () => void;
 	consumeGeometry: () => void;
+	/** Without it a long polyline counts as geometry, vertex by vertex. */
+	admitPolyline?: AdmitPolyline | undefined;
 	consumeCurveWork: (units: number) => void;
 	consumeText: (length: number) => void;
 	consumeParagraph: () => void;
@@ -300,6 +303,7 @@ export function normalizeShapes(
 							report,
 							context.consumeGeometry,
 							context.consumeCurveWork,
+							context.admitPolyline,
 						)
 					: undefined;
 			const membership = shapeLayers(sheet, context.layers, report, context.layerBudget);
@@ -324,6 +328,7 @@ export function normalizeShapes(
 								height: height > 0 ? height : 1,
 							}
 						: undefined,
+				context.admitPolyline,
 			);
 			if (context.patterned && hasCustomPattern(paintSheet.cells))
 				context.patterned.set(geometry, customPatternCells(paintSheet.cells));

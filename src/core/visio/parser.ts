@@ -213,6 +213,7 @@ export async function parseVsdxWithSheets(
 	delete resources.pageCells;
 	delete resources.fieldContext;
 	let geometryCount = 0,
+		polylineVertices = 0,
 		textCount = 0,
 		expansionCount = 0,
 		textRuns = 0,
@@ -258,6 +259,13 @@ export async function parseVsdxWithSheets(
 			if (++geometryCount > maxGeometry)
 				throw new VisioPackageError('GEOMETRY_LIMIT', 'Geometry command limit exceeded.');
 			chargeHeap(MODEL_HEAP.geometry);
+		},
+		admitPolyline: (vertices) => {
+			checkTime();
+			if (polylineVertices + vertices > maxGeometry / 2) return false;
+			polylineVertices += vertices;
+			chargeHeap(vertices * MODEL_HEAP.geometry);
+			return true;
 		},
 		consumeParagraph: () => {
 			checkTime();

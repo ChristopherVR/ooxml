@@ -1,3 +1,4 @@
+import type { AdmitPolyline } from './complex-geometry';
 import { geometryPaths } from './geometry';
 import { number, type Report, type Section, type Sheet } from './sheet';
 
@@ -46,6 +47,7 @@ export function visioPictureClip(
 	report: Report,
 	consume: () => void,
 	consumeWork: (units: number) => void,
+	admitPolyline?: AdmitPolyline,
 ): string | undefined {
 	const cell = sheet.cells.get('ClippingPath');
 	// Longer texts cannot name a section; do not scan them.
@@ -75,6 +77,8 @@ export function visioPictureClip(
 		},
 		consume,
 		consumeWork,
+		undefined,
+		admitPolyline,
 	).find((geometry) => geometry.fill)?.path;
 	if (path === undefined || guessed || !path.startsWith('M') || !bounded(path)) {
 		report(

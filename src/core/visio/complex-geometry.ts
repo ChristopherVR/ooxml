@@ -7,8 +7,11 @@ import { number, type Report, type Row } from './sheet';
 // https://learn.microsoft.com/en-us/office/vba/api/visio.page.drawnurbs
 const MAX_TEXT = 65_536;
 const MAX_POINTS = 256;
-/** A polyline costs one segment per vertex, which the caller's budget already bounds. */
+/** A polyline costs one segment per vertex, and its text up to 48 characters with full digits. */
 const MAX_VERTICES = 4096;
+const MAX_POLYLINE_TEXT = 200_000;
+/** Takes the vertices of a polyline of more than 256 points; false where the drawing has no room. */
+export type AdmitPolyline = (vertices: number) => boolean;
 // Keep digit runs separated by a required decimal point to avoid quadratic backtracking.
 const numeric = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
 type Point = { x: number; y: number };
@@ -17,13 +20,13 @@ const bounded = (n: number) => Number.isFinite(n) && Math.abs(n) <= 1e9;
 const validPoint = (p: Point) => bounded(p.x) && bounded(p.y);
 const command = (p: Point) => `L ${p.x === 0 ? 0 : p.x} ${p.y === 0 ? 0 : p.y}`;
 
-function literalData(row: Row, report: Report): number[] | undefined {
+function literalData(row: Row, report: Report, admit?: AdmitPolyline): number[] | undefined {
 	const polyline = row.type === 'PolylineTo' || row.type === 'PolyLineTo';
 	const cell = row.cells.get(polyline ? 'A' : 'E');
 	// `Inh` marks a cell inherited from the master: its value then carries the function text.
 	const inherited = cell?.formula?.trim().toLowerCase() === 'inh';
 	const text = inherited ? cell?.value : (cell?.formula ?? cell?.value);
-	if (!text || text.length > MAX_TEXT) {
+	if (!text || text.length > (polyline ? MAX_POLYLINE_TEXT : MAX_TEXT)) {
 		report(
 			'invalid-geometry',
 			'Missing or oversized literal geometry data; its geometry section was omitted.',
@@ -50,6 +53,14 @@ function literalData(row: Row, report: Report): number[] | undefined {
 		);
 		return;
 	}
+	const vertices = (tokens.length - 2) / 2;
+	if (polyline && vertices > MAX_POINTS && admit && !admit(vertices)) {
+		report(
+			'geometry-limit',
+			'The long polylines of this drawing exceed the safe limit; the geometry section of this one was omitted.',
+		);
+		return;
+	}
 	const values: number[] = [];
 	for (const token of tokens) {
 		const trimmed = token.trim();
@@ -70,7 +81,10 @@ function literalData(row: Row, report: Report): number[] | undefined {
 	return values;
 }
 
-/** Handles literal PolyLineTo/NURBSTo rows. Every emitted segment consumes the caller's budget. */
+/**
+ * Handles literal PolyLineTo/NURBSTo rows. Every emitted segment consumes the caller's budget, except
+ * those of a long polyline that `admitPolyline` has let in.
+ */
 export function geometryRow(
 	row: Row,
 	startX: number,
@@ -80,9 +94,10 @@ export function geometryRow(
 	report: Report,
 	consume: () => void,
 	consumeWork: (units: number) => void = () => {},
+	admitPolyline?: AdmitPolyline,
 ): string | undefined {
 	if (row.type !== 'PolylineTo' && row.type !== 'PolyLineTo' && row.type !== 'NURBSTo') return;
-	const values = literalData(row, report);
+	const values = literalData(row, report, admitPolyline);
 	if (!values) return;
 	const invalid = (message: string) => {
 		report('invalid-geometry', `${message}; its geometry section was omitted.`);
@@ -125,12 +140,8 @@ export function geometryRow(
 			points.push(end);
 		if (points.length > MAX_VERTICES)
 			return invalid(`Literal geometry exceeds ${MAX_VERTICES} vertices`);
-		return points
-			.map((p) => {
-				consume();
-				return command(p);
-			})
-			.join(' ');
+		if (!admitPolyline || count <= MAX_POINTS) for (const _ of points) consume();
+		return points.map(command).join(' ');
 	}
 	const degree = values[1]!;
 	if (!Number.isInteger(degree) || degree < 1 || degree > 25 || points.length + 2 <= degree)

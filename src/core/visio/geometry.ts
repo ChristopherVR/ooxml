@@ -1,5 +1,5 @@
 import { splineGeometry } from './spline-geometry';
-import { geometryRow } from './complex-geometry';
+import { geometryRow, type AdmitPolyline } from './complex-geometry';
 import { clipInfiniteLine, type InfiniteLineFrame } from './infinite-line';
 import {
 	roundedRectanglePath,
@@ -139,6 +139,7 @@ export function geometryPaths(
 	consume: () => void,
 	consumeWork: (units: number) => void = () => {},
 	frame?: InfiniteLineFrame,
+	admitPolyline?: AdmitPolyline,
 ): VisioGeometry[] {
 	const geometry: VisioGeometry[] = [];
 	const rounding = number(sheet.cells, 'Rounding', 0, report);
@@ -346,6 +347,7 @@ export function geometryPaths(
 						report,
 						consume,
 						consumeWork,
+						admitPolyline,
 					);
 					if (suffix) {
 						commands.push(suffix);
