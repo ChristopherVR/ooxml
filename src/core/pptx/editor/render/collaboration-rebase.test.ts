@@ -528,16 +528,29 @@ describe('typing by two people in one paragraph', () => {
 	});
 
 	it('keeps new words whole where the other put in a paragraph', () => {
-		// "\nDelta4w" became " Lo29w Le25w\nLa27w": letters of the old word are no part of a new one.
-		const text = (gamma: string, delta: string) =>
-			`\nBeta2w Li20w 61012 ${gamma}\n${delta}\nMi11wEta7w`;
-		const base = text('Gamma3w', 'Delta4w 49122 Epsilon5w');
-		const mine = text('\nGamma3w Lo29w Le25w', 'La27w 49122 Li26w');
-		const theirs = text('Gamma3w', '\nDelta4w 49122 Epsilon5w');
-		expect(merge(base, mine, theirs)).toStrictEqual({
-			text: text('\nGamma3w Lo29w Le25w', '\nLa27w 49122 Li26w'),
-			isTold: false,
-		});
+		const deck = (...lines: string[]) => {
+			const textSegments = lines.flatMap((text, index) => [
+				...(index > 0 ? [{ text: '\n', style: {}, isParagraphBreak: true }] : []),
+				{ text, style: {} },
+			]);
+			return [slide('a', [shape('s', { textSegments })])];
+		};
+		const merged = rebaseSlides(
+			deck('', 'Beta2w Li20w 61012 Gamma3w', 'Delta4w 49122 Epsilon5w', 'Mi11wEta7w'),
+			// The word behind the break was replaced together with it: no letter of it is in " Le25w".
+			deck('', 'Beta2w Li20w 61012 ', 'Gamma3w Lo29w Le25w', 'La27w 49122 Li26w', 'Mi11wEta7w'),
+			deck('', 'Beta2w Li20w 61012 Gamma3w', '', 'Delta4w 49122 Epsilon5w', 'Mi11wEta7w'),
+		);
+		const { textSegments } = merged[0]!.elements[0] as unknown as { textSegments: TextSegment[] };
+		const lines = textSegments.map((run) => (run.isParagraphBreak ? '\n' : run.text)).join('');
+		expect(lines.split('\n')).toStrictEqual([
+			'',
+			'Beta2w Li20w 61012 ',
+			'Gamma3w Lo29w Le25w',
+			'',
+			'La27w 49122 Li26w',
+			'Mi11wEta7w',
+		]);
 	});
 
 	it('keeps the formatting of the letters a changed word still has', () => {
