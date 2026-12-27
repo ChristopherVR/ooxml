@@ -1093,8 +1093,9 @@ statt eine zweifelhafte Größe zu schreiben:
   Schriftdesign wird wie in Visio zur Stammschrift von No Style aufgelöst.
 - Eine Zeile, die um weniger als die Toleranz hineinpasst oder überläuft (0,05 % bei
   den eingebauten Tabellen).
-- Absätze mit Aufzählungszeichen. Ohne Browser auch Hochstellung, Tiefstellung,
-  Kapitälchen und Großbuchstaben.
+- Absätze mit Aufzählungszeichen sowie Hochstellung und Tiefstellung, deren Größe Visio der
+  Schrift entnimmt. Kapitälchen, Großbuchstaben und große Anfangsbuchstaben werden so gemessen,
+  wie sie gezeichnet werden.
 - Eine Größenformel, die mehr als Arithmetik um die beiden Textfunktionen benötigt,
   eine andere Form, deren Formeln die in der Größe geänderte Form lesen, und ein
   verklebter Verbinder, der nicht neu geroutet werden kann.

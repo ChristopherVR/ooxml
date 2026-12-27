@@ -1004,8 +1004,9 @@ d'écrire une taille douteuse :
   en la police racine No Style, comme dans Visio.
 - Une ligne qui tient ou déborde de moins que la tolérance (0,05 % avec les
   tables intégrées).
-- Les paragraphes à puces. Sans navigateur, aussi l'exposant, l'indice, les petites majuscules
-  et les majuscules.
+- Les paragraphes à puces, ainsi que l'exposant et l'indice, dont Visio tire la taille de la
+  police. Les petites majuscules, les majuscules et les initiales en majuscule sont mesurées
+  telles qu'elles sont dessinées.
 - Une formule de taille qui demande plus que de l'arithmétique autour des deux fonctions
   de texte, une autre forme dont les formules lisent la forme redimensionnée, et un
   connecteur collé qui ne peut pas être de nouveau routé.

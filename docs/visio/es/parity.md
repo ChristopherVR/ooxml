@@ -1001,8 +1001,8 @@ escribir un tamaño dudoso:
   a la fuente raíz No Style, como en Visio.
 - Una línea que cabe o desborda por menos de la tolerancia (0,05 % con las
   tablas integradas).
-- Párrafos con viñetas. Sin navegador, también superíndice, subíndice, versalitas y
-  mayúsculas.
+- Párrafos con viñetas, y superíndice y subíndice, cuyo tamaño Visio toma de la fuente. Las
+  versalitas, las mayúsculas y las iniciales en mayúscula se miden tal como se dibujan.
 - Una fórmula de tamaño que necesita más que aritmética alrededor de las dos funciones de
   texto, otra forma cuyas fórmulas leen la forma redimensionada, y un conector
   pegado que no se puede volver a trazar.
