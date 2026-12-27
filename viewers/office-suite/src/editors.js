@@ -131,11 +131,9 @@ export async function mountEditor(
 	let accessReadOnly = cloudReadOnly(doc);
 	// Word, Excel and Visio announce New, Open and Save as the cancelable `file-command` event
 	// (`ooxml-core/embedding`); the suite takes them over so files stay in its profile storage.
-	// All editors open an embedded file with it. An object that is open over the document
-	// (object-editor.js) announces its commands from inside this host too, and has handled them.
+	// All editors open an embedded file with it.
 	host.addEventListener('file-command', (event) => {
 		const { detail } = event;
-		if (event.defaultPrevented) return;
 		// Word announces a named Save after Save As. Let its writer deliver
 		// those bytes to storage instead of saving over the library item.
 		if (doc.kind === 'docx' && detail.command === 'save' && detail.fileName) return;

@@ -365,6 +365,12 @@ export class SuiteSessions {
 		if (isClean && status.state === 'live') session.saved = session.version;
 		this.update();
 	}
+	/** What the user edits in this tab: the embedded file open over the document, else that. */
+	shown(id) {
+		let shown = this.sessions.get(id);
+		while (shown?.object) shown = shown.object;
+		return shown;
+	}
 	isEdited(id) {
 		const s = this.sessions.get(id);
 		return Boolean(s && (s.incomplete || s.version !== s.saved || s.object?.edited()));
@@ -446,6 +452,8 @@ export class SuiteSessions {
 			await s.ready;
 			// The user stays on the same cells, caret, slide or page, and keeps keyboard focus.
 			const place = focusPlace(s.node);
+			// An embedded file with edits stays open to save a copy: it has no place in the new content.
+			if (!s.object?.edited()) s.object?.dispose();
 			const back = s.editor.keep?.();
 			s.loading = true;
 			// What was asked for with the content of before is refused (cloud-live.js).

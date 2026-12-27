@@ -337,7 +337,7 @@ async function open(id, origin, { focus = false } = {}) {
 	);
 	history.replaceState(null, '', `#/file/${id}`);
 	if (focus && active === id && view === 'editor' && !matchMedia('(pointer: coarse)').matches)
-		sessions.sessions.get(id)?.editor?.focus?.();
+		sessions.shown(id)?.editor?.focus?.();
 }
 /** What the chat page and the assistant pane need from the shell. */
 const aiDeps = {

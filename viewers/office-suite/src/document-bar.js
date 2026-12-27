@@ -44,7 +44,8 @@ export function pressedState(value) {
  * function that redraws the bar.
  */
 export function mountDocumentBar({ sessions, active }) {
-	const view = () => sessions.sessions.get(active())?.editor?.view;
+	// An embedded file that is open covers its document: the bar is about what the user sees.
+	const view = () => sessions.shown(active())?.editor?.view;
 	$('doc-undo').innerHTML = icon('undo');
 	$('doc-redo').innerHTML = icon('redo');
 	$('doc-previous').innerHTML = icon('back');
@@ -111,7 +112,7 @@ export function mountDocumentBar({ sessions, active }) {
 			$('doc-title').innerHTML = title;
 			$('doc-title').title = session.doc.name;
 		}
-		const state = session.editor?.view?.state();
+		const state = view()?.state();
 		$('doc-view').hidden = !state;
 		if (!state) return;
 		$('doc-undo').disabled = !state.canUndo;

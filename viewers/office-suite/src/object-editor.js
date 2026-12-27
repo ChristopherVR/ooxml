@@ -5,18 +5,11 @@
  * object that is opened.
  */
 import { reportSuiteError } from './errors.js';
-import { displayLanguage } from './settings.js';
+import { displayLanguage, onSettings } from './settings.js';
 import { choose, download } from './ui.js';
 
 /** An object in an object in an object: deeper ones can still be opened as documents of their own. */
 const MAX_DEPTH = 3;
-
-/** Recovery keeps the document, which does not have these edits before they are stored in it. */
-const NO_RECOVERY = {
-	readRecovery: async () => undefined,
-	writeRecovery: async () => {},
-	clearRecovery: async () => {},
-};
 
 /** Why the editor's result cannot be the object: it would lose what the file held. */
 function requireWritable(editor, bytes, name) {
@@ -59,11 +52,12 @@ function confirmDiscard(name, parentName) {
 /**
  * Opens the object `detail` in `parent`, a session or another object: both have the `node` and
  * `editor` of their document, and as `object` the one that is open over it. `changed` runs when the
- * object has edits that are not in its document yet, and when they are stored; `command` gets the
- * file commands that are not about the object. `shell` is what the page has loaded already: with
- * imports of it here the first screen would list more chunks.
+ * object has edits that are not in its document yet, and when they are stored; `moved` when the
+ * selection or the undo history changes, for Simple view's bar; `command` gets the file commands
+ * that are not about the object. `shell` is what the page has loaded already: with imports of it
+ * here the first screen would list more chunks.
  */
-async function openObject(parent, detail, { changed, command, shell }) {
+async function openObject(parent, detail, { changed, moved, command, shell }) {
 	const [mountEditor, focusPlace, returnFocus] = shell;
 	const depth = (parent.depth ?? 0) + 1;
 	if (parent.object) throw new Error(`Close ${parent.object.name} first.`);
@@ -97,29 +91,45 @@ async function openObject(parent, detail, { changed, command, shell }) {
 	stage.className = 'object-stage';
 	stage.append(host);
 	node.append(bar, stage);
+	// What this editor asks for is handled here: the document below must not do it as well, such as
+	// Save As, which Word completes itself when nobody takes it.
+	node.addEventListener('file-command', (event) => event.stopPropagation());
+	const stopSettings = onSettings((_settings, keys) => {
+		if (keys.includes('locale')) Object.assign(host, displayLanguage());
+	});
 
 	let editor;
 	let version = 0;
 	let stored = 0;
+	/** What the user last stored; `recovering` while the document has later edits from AutoRecover. */
+	let kept = bytes;
+	let recovering = false;
 	let pending = Promise.resolve();
 	const object = {
 		name,
 		node: host,
 		depth,
-		edited: () => version !== stored || Boolean(object.object?.edited()),
-		/** Stores the edits, when there are any, in the document. */
-		store() {
+		edited: () => version !== stored || recovering || Boolean(object.object?.edited()),
+		/**
+		 * Stores the edits, when there are any, in the document. `recover` is for AutoRecover, whose
+		 * copies are of the document: the edits stay unsaved, and closing without saving undoes them.
+		 */
+		store({ recover = false } = {}) {
 			const result = pending.then(async () => {
-				await object.object?.store();
+				await object.object?.store({ recover });
 				if (!editor) return;
-				await editor.flush?.();
-				if (version === stored) return;
+				if (!recover) await editor.flush?.();
+				if (version === stored && (recover || !recovering)) return;
 				const at = version;
 				const saved = await editor.save();
 				requireWritable(editor, saved, name);
 				await update(saved);
 				stored = at;
-				if (version === at) editor.clean?.(name, saved);
+				recovering = recover;
+				if (!recover) {
+					kept = saved;
+					if (version === at) editor.clean?.(name, saved);
+				}
 				changed();
 			});
 			pending = result.catch(() => {});
@@ -130,6 +140,8 @@ async function openObject(parent, detail, { changed, command, shell }) {
 			if (parent.object === object) parent.object = undefined;
 			editor?.dispose();
 			editor = undefined;
+			object.editor = undefined;
+			stopSettings();
 			node.remove();
 			for (const child of covered) child.inert = false;
 		},
@@ -159,7 +171,15 @@ async function openObject(parent, detail, { changed, command, shell }) {
 		if (editor) download({ name, bytes: await editor.save({ copy: true }) });
 	});
 	button('Close without saving', async () => {
-		if (!object.edited() || (await confirmDiscard(name, parentName))) close();
+		// What is still being typed in a cell counts too.
+		await editor?.flush?.().catch(() => {});
+		if (object.edited()) {
+			if (!(await confirmDiscard(name, parentName))) return;
+			await pending;
+			// When the object is gone from the document, so is what AutoRecover stored there.
+			if (recovering) await update(kept).catch(() => {});
+		}
+		close();
 	});
 	button(
 		`Save and return to ${parentName}`,
@@ -173,33 +193,40 @@ async function openObject(parent, detail, { changed, command, shell }) {
 	parent.object = object;
 	for (const child of covered) child.inert = true;
 	parent.node.append(node);
+	// A long presentation shows before all of it is there; an edit made then would not be known.
+	host.inert = true;
 	try {
 		const mounted = await mountEditor(
 			host,
 			{ name, bytes, kind: format },
 			() => {
 				if (!editor) return;
+				const known = object.edited();
 				version++;
-				changed();
+				// Undo and redo change what the bar shows too.
+				(known ? moved : changed)();
 			},
 			async (kind, request) => {
 				try {
-					if (kind === 'save') return await object.store();
 					if (kind === 'close') return await object.store().then(close);
 					if (kind === 'new')
 						throw new Error(`Save and return to ${parentName} before you start a new file.`);
 					if (kind === 'share')
 						throw new Error(`Share ${parentName} to share this object with it.`);
 					if (kind === 'openEmbeddedDocument' && request.update)
-						return await openObject(object, request, { changed, command, shell });
+						return await openObject(object, request, { changed, moved, command, shell });
 				} catch (error) {
 					reportSuiteError(error);
 					throw error;
 				}
 				return command(kind, request);
 			},
-			undefined,
-			NO_RECOVERY,
+			() => editor && moved(),
+			{
+				readRecovery: async () => undefined,
+				writeRecovery: () => object.store({ recover: true }),
+				clearRecovery: async () => {},
+			},
 		);
 		if (parent.object !== object) {
 			mounted.dispose();
@@ -208,6 +235,8 @@ async function openObject(parent, detail, { changed, command, shell }) {
 		editor = mounted;
 		object.editor = mounted;
 		loader.remove();
+		host.inert = false;
+		moved();
 		mounted.focus?.();
 		// Word's place is the caret, so typing goes on at once, as in Office.
 		if (!node.contains(document.activeElement)) mounted.keep?.()(true);
@@ -223,6 +252,7 @@ async function openObject(parent, detail, { changed, command, shell }) {
 export function openObjectIn(sessions, session, detail, ...shell) {
 	return openObject(session, detail, {
 		changed: () => sessions.update(),
+		moved: () => sessions.moved?.(),
 		command: (name, more) => sessions.command(name, session.doc.id, more),
 		shell,
 	});
