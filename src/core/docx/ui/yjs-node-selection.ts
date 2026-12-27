@@ -16,14 +16,16 @@ export function guardDeletedNodeSelection(
 ): () => void {
 	const guard = () => {
 		const relative = binding.beforeTransactionSelection;
-		const selection = view.state.selection;
-		if (relative?.type !== 'node' || !(selection instanceof NodeSelection)) return;
+		// Undo leaves the selection of its step here, also when the cursor is in text by now.
+		if (relative?.type !== 'node') return;
+		const { selection } = view.state;
 		const current = initProseMirrorDoc(binding.type, view.state.schema);
 		const anchor = relative.anchor
 			? relativePositionToAbsolutePosition(doc, binding.type, relative.anchor, current.mapping)
 			: null;
 		const target = anchor === null ? undefined : current.doc.nodeAt(anchor);
-		if (target && NodeSelection.isSelectable(target) && target.type === selection.node.type) return;
+		const other = selection instanceof NodeSelection && target?.type !== selection.node.type;
+		if (target && NodeSelection.isSelectable(target) && !other) return;
 		binding.beforeTransactionSelection = { ...relative, type: 'text', head: relative.anchor };
 	};
 	doc.on('beforeObserverCalls', guard);

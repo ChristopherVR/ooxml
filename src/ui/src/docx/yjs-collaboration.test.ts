@@ -30,7 +30,7 @@ import './index';
 import { editorBindings } from './editor-commands';
 import type { EditorCore } from './editor-core';
 import { insertPicture } from './picture-commands';
-import { TextSelection } from 'prosemirror-state';
+import { NodeSelection, TextSelection } from 'prosemirror-state';
 import { toggleFormat } from './toggle-commands';
 import { addComment, commentIdsAtSelection } from './comment-commands';
 import { insertHardBreak } from './hard-break-command';
@@ -88,6 +88,24 @@ function start(
 }
 
 describe('Word Yjs collaboration', () => {
+	it('shows what the other types after Undo brought back the selection of a deleted picture', () => {
+		const a = mount();
+		const b = mount();
+		start(a, b, pair());
+		const [ada, bob] = [viewOf(a), viewOf(b)];
+		const room = wordYjsPluginKey.getState(ada.state)!;
+		ada.dispatch(ada.state.tr.insertText('last', 1));
+		ada.dispatch(ada.state.tr.insert(1, ada.state.schema.nodes.image!.create({ widthPx: 10 })));
+		room.stopCapturing();
+		ada.dispatch(ada.state.tr.setSelection(NodeSelection.create(ada.state.doc, 1)));
+		ada.dispatch(ada.state.tr.insertText('own ', 6));
+		bob.dispatch(bob.state.tr.delete(1, 2));
+		expect(room.undo()).toBe(true);
+		bob.dispatch(bob.state.tr.insertText('typed ', 1));
+		expect(bob.state.doc.textContent).toBe('typed last');
+		expect(ada.state.doc.textContent).toBe('typed last');
+	});
+
 	for (const viewer of [false, true])
 		it(`retains provider body and page updates in ${viewer ? 'read-only' : 'editing'} mounted peers`, async () => {
 			const peers = pair(viewer);
