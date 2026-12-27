@@ -13,7 +13,8 @@ import {
 } from '../../../opc/relationships';
 import { asDoc, factories, pixel } from '../../__tests__/helpers/package-collaboration';
 import { PptxHandler } from '../../core/PptxHandler';
-import type { ChartPptxElement, PptxSlide } from '../../core/types';
+import type { ChartPptxElement, PptxElement, PptxSlide } from '../../core/types';
+import { replaceOleFile } from '../../core/utils/ole-edit-api';
 import { configureCollaborationMedia } from './collaboration-media';
 import { YDOC_PARTS_KEY } from './collaboration-media';
 import { attachRoomParts } from './collaboration-parts';
@@ -335,6 +336,53 @@ it.each([
 	30_000,
 );
 
+describe('the write-back of the owner', () => {
+	it('goes on when somebody inserts a picture that is too large to share', async () => {
+		const owner = await person(read(DIAGRAMS), { maxBytes: 2000 });
+		const guest = await person(read(DIAGRAMS), { maxBytes: 2000 });
+		connect(owner.doc, guest.doc);
+		owner.share();
+		const [first, ...others] = guest.slides;
+		const large = `data:image/png;base64,${pixel.slice(pixel.indexOf(',') + 1).replace(/=+$/u, '')}${'A'.repeat(80_001)}`;
+		const picture = { type: 'image', id: 'large', name: 'Large', imageData: large };
+		const box = { x: 0, y: 0, width: 10, height: 10 };
+		const elements = [...first!.elements, { ...box, ...picture } as PptxElement];
+		guest.edit([{ ...first!, elements }, ...others]);
+		await settled(() => expect(owner.slides[0]?.elements).toHaveLength(elements.length));
+
+		const { zip, lost } = await owner.save(true);
+
+		expect(lost).toStrictEqual([{ slide: 1, name: 'Large', tooLarge: true }]);
+		expect(await dangling(zip)).toStrictEqual([]);
+	}, 30_000);
+
+	it('goes on after an object was replaced and the saved file opened again', async () => {
+		const author = await person(read('../e2e/ole-editable.pptx'));
+		author.share();
+		await settled(() => expect(author.parts('m').size).toBe(1));
+		const [slide] = author.slides;
+		const text = new TextEncoder().encode('another file');
+		const elements = await Promise.all(
+			slide!.elements.map((element) =>
+				element.type === 'ole' && element.oleTarget?.endsWith('.bin')
+					? replaceOleFile(element, text, 'other.txt')
+					: element,
+			),
+		);
+		author.edit([{ ...slide!, elements }]);
+		const saved = await author.save(true);
+		author.leave();
+
+		const owner = await person(await saved.zip.generateAsync({ type: 'uint8array' }));
+		connect(author.doc, owner.doc);
+		const { zip, lost } = await owner.save(true);
+
+		expect(lost).toStrictEqual([]);
+		expect(await dangling(zip)).toStrictEqual([]);
+		expect(owner.missing()).toStrictEqual([]);
+	}, 45_000);
+});
+
 describe('the room', () => {
 	it('sends nobody a part they have, and no part for a move', async () => {
 		const author = await person(read(DIAGRAMS));
@@ -464,6 +512,49 @@ describe('parts another client wrote', () => {
 		expect(partsIn(macros.zip, 'ppt/embeddings/')).toStrictEqual([]);
 		expect(macros.lost).toStrictEqual([{ slide: 6, name: 'Chart 1' }]);
 	}, 60_000);
+
+	it('are not taken when they are not what was asked for, and asked for again', async () => {
+		const author = await person(read(DIAGRAMS));
+		const joiner = await person(undefined);
+		connect(author.doc, joiner.doc);
+		author.share();
+		await settled(() => expect(joiner.parts('b').size).toBe(15));
+		author.leave();
+		const parts = joiner.doc.getMap(YDOC_PARTS_KEY);
+		const chart = JSON.parse([...joiner.parts('m').values()].at(-1) as string) as { p: string[][] };
+		const key = `b:${chart.p.find(([, , , names]) => String(names).includes('/chart'))![2]}`;
+		const text = unpackPart(parts.get(key) as Uint8Array)!;
+		parts.set(key, packPart(text.replace(/"data":"[^"]+"/u, '"data":"PGE+PC9hPg=="')));
+		const late = await person(undefined);
+		connect(joiner.doc, late.doc);
+		late.slides = readSlidesFromYDoc(asDoc(late.doc));
+
+		expect((await late.save()).lost).toStrictEqual([{ slide: 6, name: 'Chart 1' }]);
+		// The first joiner has the right one.
+		await settled(() => expect(unpackPart(parts.get(key) as Uint8Array)).toBe(text));
+		expect((await late.save()).lost).toStrictEqual([]);
+	}, 45_000);
+
+	it('are given out a few times only, however often somebody asks', async () => {
+		const author = await person(read(DIAGRAMS));
+		const joiner = await person(undefined);
+		connect(author.doc, joiner.doc);
+		author.share();
+		await settled(() => expect(joiner.parts('b').size).toBe(15));
+		joiner.leave();
+		const parts = joiner.doc.getMap(YDOC_PARTS_KEY);
+		const [key] = joiner.parts('b').keys();
+		const wanted = `w:${key!.slice(2)}`;
+		for (let times = 1; times < 5; times += 1) {
+			parts.delete(key!);
+			parts.set(wanted, 1);
+			await settled(() => expect(parts.has(key!)).toBe(true));
+		}
+		parts.delete(key!);
+		parts.set(wanted, 1);
+		await new Promise((resolve) => setTimeout(resolve, 1000));
+		expect(parts.has(key!)).toBe(false);
+	}, 45_000);
 
 	it('do no harm when they are damaged', async () => {
 		const { zip, lost } = await saved((map) => {

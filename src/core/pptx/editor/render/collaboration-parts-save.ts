@@ -7,7 +7,7 @@ import type { PptxElement, PptxSlide } from 'ooxml-core/pptx';
 import { completeElement, type PartSupply } from '../../core/carried/complete';
 import { type ElementCopySource, SHARED_PART_LEFT_OUT } from '../../core/carried/copy-source';
 import { elementName } from '../../core/carried/element-name';
-import { CARRIED_FIELDS, readCarried } from '../../core/carried/format';
+import { CARRIED_FIELDS, MAX_CARRIED_LENGTH, readCarried } from '../../core/carried/format';
 import { notesObjectsOf } from '../../core/carried/notes-objects';
 import { layoutInFile } from '../../core/carried/shared-layout';
 import { unmetParts } from '../../core/carried/shared-parts';
@@ -30,8 +30,14 @@ import {
 	ownText,
 	readRoomParts,
 	rememberFile,
-	unpackPart,
+	roomText,
 } from './collaboration-parts-store';
+
+/**
+ * The most characters of parts one save puts together: a few bytes from the room can unpack to a large
+ * part, and any number of elements can name it.
+ */
+const MAX_TEXT = 256 * 1024 * 1024;
 
 /** How long a save waits for parts and files that are on their way. */
 const WAIT_MS = 6000;
@@ -78,7 +84,10 @@ export async function completeSharedSlides(
 	forEveryone: boolean,
 ): Promise<SharedParts> {
 	rememberFile(deck, source);
-	for (const room of rooms) if (room.deck === deck) room.session?.touch();
+	const lookAgain = (): void => {
+		for (const room of rooms) if (room.deck === deck) room.session?.touch();
+	};
+	lookAgain();
 	const readRooms = (): void => {
 		for (const room of rooms) if (room.deck === deck) readRoomParts(room);
 	};
@@ -135,14 +144,26 @@ export async function completeSharedSlides(
 	for (const end = Date.now() + WAIT_MS; Date.now() < end && (await isWaiting()); readRooms())
 		await pause(LOOK_MS);
 
+	let left = MAX_TEXT;
+	const take = (text: string | null | undefined): string | undefined => {
+		if (!text || text.length > left) return undefined;
+		left -= text.length;
+		return text;
+	};
 	const supply: PartSupply = {
 		manifest: (part) => deck.manifests.get(part),
 		own: (part) => ownSlide(deck, part),
 		has: (part) => ownHas(deck, part),
-		ownText: (digest) => ownText(deck, digest, false),
+		ownText: async (digest) => take(await ownText(deck, digest, false)),
 		roomText(digest) {
 			const bundle = deck.bundles.get(digest);
-			return bundle && unpackPart(bundle);
+			if (!bundle || left <= 0) return undefined;
+			const text = roomText(digest, bundle);
+			if (text) return take(text);
+			// It had to be unpacked as well. Somebody else can still have the right one.
+			left -= MAX_CARRIED_LENGTH;
+			lookAgain();
+			return undefined;
 		},
 		resolve,
 	};
@@ -178,6 +199,9 @@ export async function completeSharedSlides(
 	for (const { slideId, slide, element } of places) {
 		const { id } = element;
 		const name = elementName(element);
+		// What was inserted during the session is in no file yet: that a picture is too large to share
+		// must not keep everybody's other work out of the file.
+		const isOfFile = element.relationshipSourcePath !== undefined;
 		const state = await completeElement(element, supply);
 		if (state === undefined) continue;
 		const tell = (): void => {
@@ -186,7 +210,7 @@ export async function completeSharedSlides(
 		};
 		completed.set(element, tell);
 		if (state === 'complete') continue;
-		if (forEveryone) refuse(`'${name ?? id}'`);
+		if (forEveryone && isOfFile && state !== 'own') refuse(`'${name ?? id}'`);
 		tell();
 	}
 	const sounds = new Map<PptxSlide, Map<string, SlideSound | undefined>>();

@@ -123,8 +123,10 @@ export function shownPart(
 	return url === undefined ? undefined : { url };
 }
 
-/** Whether what the element shows of a part is the part itself, so that nobody needs to send it. */
-export const isShownWhole = (part: string, type: string): boolean =>
+/** Whether what `element` shows of a part is the part itself, so that nobody needs to send it. */
+export const isShownWhole = (part: string, type: string, element: PptxElement): boolean =>
+	// A save writes the container again for a file that was edited or replaced.
+	(element.type === 'ole' && element.oleContentDirty === true && isEmbeddedFile(type)) ||
 	/^(?:media|video|audio|model3d)$/u.test(relationshipKind(type)) ||
 	(relationshipKind(type) === 'image' && SHOWN_AS_IS.test(extensionOf(part))) ||
 	// The bytes in an OLE container are not those of the file in it.
@@ -250,13 +252,13 @@ export function unmetParts(
 			if (isLink) return [];
 			if (part) {
 				const name = part.names[0]!;
-				const isShown = isShownWhole(name, part.type) && shownPart(element, name);
+				const isShown = isShownWhole(name, part.type, element) && shownPart(element, name);
 				return isShown
 					? []
 					: {
 							digest: part.digest,
 							hasOwn: hasOwn && !isEmbeddedFile(part.type),
-							isMedia: !isEmbeddedFile(part.type) && isShownWhole(name, part.type),
+							isMedia: !isEmbeddedFile(part.type) && isShownWhole(name, part.type, element),
 						};
 			}
 			const field = WHOLE_FIELD[element.type];

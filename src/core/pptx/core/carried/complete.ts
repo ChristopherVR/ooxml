@@ -119,6 +119,8 @@ class Assembly {
 			if (own || isPlainCarriedLink(link)) this.links.push({ ...link, from });
 			else this.hasGaps = true;
 		}
+		// A workbook that is too large for the text of its chart, for example.
+		if (read.parts.size < names.length) this.hasGaps = true;
 		this.relations.push({ id, type, part: first });
 		return true;
 	}
@@ -151,6 +153,8 @@ class Assembly {
 export type Completed =
 	/** Everything it names is with it now. */
 	| 'complete'
+	/** It stays with what this file has in the place of an embedded file: another version. */
+	| 'own'
 	/** Something nobody here has is missing, or only what is shown of it is there. */
 	| 'incomplete';
 
@@ -208,7 +212,10 @@ export async function completeElement(
 	const add = async ({ id, part }: ForeignPart): Promise<boolean> => {
 		if (!part) return false;
 		const name = part.names[0]!;
-		if (isShownWhole(name, part.type) && (await assembly.addShown(id, part.type, name, element)))
+		if (
+			isShownWhole(name, part.type, element) &&
+			(await assembly.addShown(id, part.type, name, element))
+		)
 			return true;
 		if (await fromText(id, part)) return true;
 		state = 'incomplete';
@@ -216,7 +223,9 @@ export async function completeElement(
 	};
 	for (const item of foreign) if (!item.isLink && (await add(item))) taken.add(item.id);
 	if (taken.size === 0 && foreign.every(({ hasOwn }) => hasOwn))
-		return foreign.some(({ part }) => part && isEmbeddedFile(part.type)) ? 'incomplete' : without;
+		return foreign.some(({ part }) => part && isEmbeddedFile(part.type))
+			? (without ?? 'own')
+			: without;
 
 	const lost: string[] = [];
 	const isKnown = ({ target }: CarriedLink): boolean =>
