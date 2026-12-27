@@ -6,7 +6,9 @@
 // comes from the paper's `--dve-page-width` and `--dve-margin-*` properties. Print Layout and PDF
 // export place every anchor exactly; this is the editing surface's approximation of them. Tight and
 // Through wrapping follow the authored wrap polygon through CSS `shape-outside`.
+import type { DrawingTransform } from '../drawing-arrange';
 import type { PicturePlacement } from '../inline-model';
+import { flippedPoints, turnedPoints } from '../wrap-outline';
 
 export interface PictureFloatStyle {
 	classes: string[];
@@ -14,6 +16,7 @@ export interface PictureFloatStyle {
 }
 
 const px = (value: number) => `${Math.round(value * 100) / 100}px`;
+const percent = (part: number) => `${Math.round(part * 10000) / 100}%`;
 const MARGIN_LEFT = 'var(--dve-margin-left, 96px)';
 const MARGIN_RIGHT = 'var(--dve-margin-right, 96px)';
 const PAGE_WIDTH = 'var(--dve-page-width, 816px)';
@@ -75,7 +78,12 @@ function parse(value: unknown): PicturePlacement | undefined {
  * bottom wrapping, and floated to the side it is nearer to (at its position, the text on the other
  * side) for square, tight and through wrapping. Undefined for a picture in line with text.
  */
-export function pictureFloatStyle(value: unknown, widthPx: number): PictureFloatStyle | undefined {
+export function pictureFloatStyle(
+	value: unknown,
+	widthPx: number,
+	heightPx = widthPx,
+	transform: DrawingTransform = {},
+): PictureFloatStyle | undefined {
 	const placement = parse(value);
 	if (!placement) return undefined;
 	const left = pictureLeft(placement, widthPx);
@@ -103,8 +111,12 @@ export function pictureFloatStyle(value: unknown, widthPx: number): PictureFloat
 		(placement.wrap === 'tight' || placement.wrap === 'through') && placement.wrapPolygon;
 	const outline: Record<string, string> = polygon
 		? {
-				'shape-outside': `polygon(${polygon.vertices
-					.map(({ x, y }) => `${Math.round(x * 10000) / 100}% ${Math.round(y * 10000) / 100}%`)
+				'shape-outside': `polygon(${turnedPoints(
+					{ xPx: 0, yPx: 0, widthPx, heightPx },
+					flippedPoints(polygon.vertices, transform),
+					transform.rotation,
+				)
+					.map(({ x, y }) => `${percent(x / widthPx)} ${percent(y / heightPx)}`)
 					.join(', ')}) content-box`,
 				'shape-margin': px(Math.max(polygon.leftPx, polygon.rightPx)),
 			}

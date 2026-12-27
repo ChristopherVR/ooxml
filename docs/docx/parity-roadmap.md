@@ -122,8 +122,8 @@ detail and limits of each feature already built.
 
 1. **Reliable layout.** Print Layout pages are editable (caret, selection, IME and
    stories). Work remains on caret placement at line
-   and page boundaries, hyphenation (smart-hyphenation pages still differ in glyph positions), rotated wrap
-   polygons, text between multiple pictures on one line, table autofit, floats inside table cells,
+   and page boundaries, hyphenation (smart-hyphenation pages still differ in glyph positions),
+   text between multiple pictures on one line, table autofit, floats inside table cells,
    text-box layout, vertical and East Asian text, complex scripts and font substitution
    against Word-rendered references.
 2. **Document preservation under richer edits.** Merge and split cells and row and
@@ -174,8 +174,8 @@ detail and limits of each feature already built.
    effect presets), Change Picture and Compress Pictures work with approximations of Office's own
    filters. Picture Layout and direct formatting of VML pictures remain open. Full Crop parity (Word's crop handles, Crop to Shape, crop by percent or length) is also still open.
    Position presets work in Draft, Web Layout and Print Layout. Align, Group and switching
-   between fixed and moving anchors still need Print Layout. Wrap
-   point editing, grouping pictures or formatted objects, vertically laid-out table cells in Print
+   between fixed and moving anchors still need Print Layout.
+   Grouping pictures or formatted objects, vertically laid-out table cells in Print
    Layout and PDF, and more coverage of page-anchored objects remain open.
    Other remaining work includes recalculating IF, `=`, DOCPROPERTY and INCLUDE fields,
    and Find & Replace in comments, text boxes inside stories and the host Find dialog. Review >

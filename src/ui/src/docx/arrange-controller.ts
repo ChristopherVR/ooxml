@@ -257,6 +257,38 @@ function openAltText(core: EditorCore, view: EditorView): void {
 	);
 }
 
+/** Edit Wrap Points: any other wrapping than Tight or Through becomes Tight first, as in Word. */
+function editWrapPoints(
+	core: EditorCore,
+	view: EditorView,
+	tr: Transaction,
+	pos: number,
+	image: InlineImage,
+): void {
+	if (image.placement?.wrap !== 'tight' && image.placement?.wrap !== 'through')
+		applyPlacement(tr, pos, setDrawingWrap(image, 'tight').placement);
+	commit(view, tr);
+	const { doc } = view.state;
+	void import('./wrap-points-mode').then(({ startWrapPoints }) => {
+		if (view.isDestroyed || view.state.doc !== doc) return;
+		startWrapPoints({
+			view,
+			pos,
+			pages:
+				core.pages.viewMode === 'print' && view === core.view
+					? core.shell.printLayout?.element
+					: undefined,
+			canvas: core.shell.canvas,
+			locale: core.locale,
+			change(at, placement) {
+				const change = view.state.tr;
+				applyPlacement(change, at, placement);
+				commit(view, change);
+			},
+		});
+	}, core.host.reportError);
+}
+
 export function runArrange(
 	core: EditorCore,
 	view: EditorView,
@@ -315,6 +347,9 @@ export function runArrange(
 		applyPlacement(tr, pos, setDrawingWrap(image, value, floatOrigin(view, pos)).placement);
 	} else if (key === 'position' && /^(top|center|bottom)-(left|center|right)$/.test(value)) {
 		applyPlacement(tr, pos, drawingPosition(image, value as DrawingPosition));
+	} else if (key === 'wrap' && value === 'points') {
+		if (image.anchored && !node.attrs.vmlFloat) editWrapPoints(core, view, tr, pos, image);
+		return;
 	} else if (key === 'wrap' && value === 'default') {
 		saveDrawingWrap(
 			view.dom.ownerDocument,

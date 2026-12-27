@@ -5,7 +5,7 @@ import { imageContentType, type DrawingFill } from 'ooxml-core/drawingml';
 import { docxPartOfHref, type InlineImage, type PicturePlacement } from 'ooxml-core/docx';
 import { dispatchDocumentError } from './editor-host';
 import { pageAnchorOf } from './page-anchor-plugin';
-import { pictureFloatStyle } from 'ooxml-core/docx/ui';
+import { drawingField, pictureFloatStyle, shapeOf } from 'ooxml-core/docx/ui';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { picturePaint } from '../picture-paint';
 
@@ -166,7 +166,12 @@ export function placePicture(
 	base: readonly string[] = ['dve-picture'],
 ): void {
 	const float = node.attrs.anchored
-		? (pictureFloatStyle(node.attrs.placement, Number(node.attrs.widthPx)) ?? {
+		? (pictureFloatStyle(
+				node.attrs.placement,
+				Number(node.attrs.widthPx),
+				Number(node.attrs.heightPx),
+				shapeOf(node.attrs) ?? drawingField(node.attrs, 'transform'),
+			) ?? {
 				classes: [],
 				style: {},
 			})

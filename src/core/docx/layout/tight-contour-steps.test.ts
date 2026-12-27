@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { floatExclusion, lineBoxesFor, sameExclusions } from './wrap';
 import { layoutDocument } from './layout';
+import { paragraphFloats } from './adapt-floats';
+import type { InlineImage, Paragraph } from '../index';
 import type { LayoutFloat, LayoutParagraph } from './input';
 import type { TextMeasurer } from './measure';
 
@@ -65,6 +67,62 @@ describe('a line under a tight wrap contour', () => {
 			expect(block.yPx + (block.lines[0]?.yPx ?? 0)).toBeCloseTo(expected, 3);
 		},
 	);
+});
+
+describe('the wrap polygon of a turned or flipped drawing', () => {
+	// Word 16: the text beside a picture whose polygon is a triangle on its base, 144 by 72 pt.
+	const lines = (transform: InlineImage['transform']) => {
+		const image: InlineImage = {
+			relId: 'rId1',
+			partName: 'word/media/a.png',
+			contentType: 'image/png',
+			widthPx: 192,
+			heightPx: 96,
+			anchored: true,
+			...(transform && { transform }),
+			placement: {
+				wrap: 'tight',
+				wrapText: 'bothSides',
+				wrapPolygon: {
+					vertices: [
+						{ x: 0.5, y: 0 },
+						{ x: 0, y: 1 },
+						{ x: 1, y: 1 },
+					],
+					leftPx: 0,
+					rightPx: 0,
+				},
+			},
+		};
+		const [float] = paragraphFloats({ runs: [{ text: '', image }] } as Paragraph);
+		const box = { ...float!, xPx: 200, yPx: 100, widthPx: 192, heightPx: 96 };
+		const at = lineBoxesFor([floatExclusion(box as never)], 0, 0, 800);
+		return (top: number) => {
+			const hole = at(top, 24).holes?.[0];
+			return hole && [Math.round(hole.startPx), Math.round(hole.endPx)];
+		};
+	};
+
+	it('stands on its base, on its point and on its side with the drawing', () => {
+		const upright = lines(undefined);
+		expect([upright(100), upright(172)]).toEqual([
+			[272, 320],
+			[200, 392],
+		]);
+		// On its point, the first line keeps clear of the whole upper side.
+		for (const upsideDown of [lines({ rotation: 180 }), lines({ flipV: true })])
+			expect([upsideDown(100), upsideDown(172)]).toEqual([
+				[200, 392],
+				[272, 320],
+			]);
+		const side = lines({ rotation: 90 });
+		expect([side(52), side(136), side(220)]).toEqual([
+			[248, 272],
+			[248, 344],
+			[248, 272],
+		]);
+		expect(lines({ flipH: true })(100)).toEqual([272, 320]);
+	});
 });
 
 describe('one-sided picture wrapping', () => {

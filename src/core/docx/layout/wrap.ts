@@ -1,6 +1,7 @@
 import type { LineBoxFn } from './paragraph-layout';
 import type { LayoutFloatBox, LayoutPageBox } from './result';
 import type { Point } from '../../geometry/element-transform';
+import { turnedPoints } from '../wrap-outline';
 
 /** Word's default distance between wrapped text and a picture's sides (`distL`/`distR`, 1/8 in). */
 const SIDE_DISTANCE_PX = 12;
@@ -86,7 +87,7 @@ export function floatExclusion(
 		| 'wrapVerticalPx'
 		| 'wrapPolygon'
 	> &
-		Partial<Pick<LayoutFloatBox, 'chart'>>,
+		Partial<Pick<LayoutFloatBox, 'chart' | 'transform'>>,
 	anchorParagraphId?: string,
 	{ vertical = true }: { vertical?: boolean } = {},
 ): Exclusion {
@@ -94,16 +95,12 @@ export function floatExclusion(
 	const authored = contoured ? float.wrapPolygon : undefined;
 	const left = authored?.leftPx ?? float.wrapSidesPx?.left ?? SIDE_DISTANCE_PX;
 	const right = authored?.rightPx ?? float.wrapSidesPx?.right ?? SIDE_DISTANCE_PX;
-	// Without an edited polygon, Word wraps a turned shape tightly around its turned outline.
-	const turn = contoured && !authored ? (float.chart?.rotation ?? 0) % 360 : 0;
-	const vertices = authored
-		? authored.vertices.map(({ x, y }) => ({
-				x: float.xPx + x * float.widthPx,
-				y: float.yPx + y * float.heightPx,
-			}))
-		: turn
-			? turnedCorners(float, turn)
-			: undefined;
+	// The polygon turns with its shape; without one, Word wraps around the turned outline.
+	const turn = authored
+		? authored.rotation
+		: contoured && ((float.chart?.rotation ?? float.transform?.rotation ?? 0) % 360 || undefined);
+	const points = authored?.vertices ?? (turn ? CORNERS : undefined);
+	const vertices = points && turnedPoints(float, points, turn || 0);
 	// Text also keeps `distT`/`distB` (plus the effect extent) clear above and below the object, in
 	// the body as in a footer (3316: a top-and-bottom logo's 36 pt distB puts the title 36 pt lower).
 	// `vertical: false` leaves it to the caller (text boxes in the body, the legacy shared anchor).
@@ -129,26 +126,12 @@ export function floatExclusion(
 	};
 }
 
-/** The corners of a box turned clockwise by `degrees` about its centre. */
-function turnedCorners(
-	box: Pick<LayoutFloatBox, 'xPx' | 'yPx' | 'widthPx' | 'heightPx'>,
-	degrees: number,
-): Point[] {
-	const angle = (degrees * Math.PI) / 180;
-	const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-	const cx = box.xPx + box.widthPx / 2;
-	const cy = box.yPx + box.heightPx / 2;
-	return [
-		[-1, -1],
-		[1, -1],
-		[1, 1],
-		[-1, 1],
-	].map(([sx, sy]) => {
-		const dx = (sx! * box.widthPx) / 2;
-		const dy = (sy! * box.heightPx) / 2;
-		return { x: cx + dx * cos - dy * sin, y: cy + dx * sin + dy * cos };
-	});
-}
+const CORNERS: readonly Point[] = [
+	{ x: 0, y: 0 },
+	{ x: 1, y: 0 },
+	{ x: 1, y: 1 },
+	{ x: 0, y: 1 },
+];
 
 /** Project a polygon's edges within the line's vertical band onto the horizontal axis. */
 function contourRange(contour: NonNullable<Exclusion['contour']>, top: number, bottom: number) {
@@ -166,8 +149,11 @@ function contourRange(contour: NonNullable<Exclusion['contour']>, top: number, b
 		if (b.y > top && b.y <= bottom) include(b.x);
 		const low = Math.min(a.y, b.y);
 		const high = Math.max(a.y, b.y);
+		// One that starts there takes its whole width at once: a triangle on its point, whose upper
+		// side is at the line's top (Word 16).
 		for (const edge of [top, bottom])
-			if (edge > low && edge < high) include(a.x + ((b.x - a.x) * (edge - a.y)) / (b.y - a.y));
+			if (edge >= low && edge < high && (edge > low || edge === top))
+				include(a.x + ((b.x - a.x) * (edge - a.y)) / (b.y - a.y));
 		a = b;
 	}
 	return min <= max ? { start: min - contour.left, end: max + contour.right } : undefined;

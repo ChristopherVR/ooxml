@@ -193,3 +193,36 @@ test('the crop handles turn with a rotated and flipped picture on the page', asy
 	await crop(page, editor, '.dve-crop-r', 50 * Math.cos(angle), 50 * Math.sin(angle));
 	expect(await savedPart(editor, 'word/document.xml')).toMatch(/<a:srcRect r="2[45]\d{3}"\/>/);
 });
+
+test('the wrap points of a header picture are dragged, added and removed', async ({ page }) => {
+	const editor = await open(page);
+	await openHeader(page, editor);
+	await storyEditor(editor).locator('.dve-picture').click({ button: 'right' });
+	const menu = editor.locator('office-ui-context-menu');
+	await menu.getByRole('menuitemcheckbox', { name: 'Square', exact: true }).click();
+	await storyEditor(editor).locator('.dve-picture').click({ button: 'right' });
+	await menu.getByRole('menuitem', { name: 'Edit Wrap Points', exact: true }).click();
+	const point = (index: number, count: number) =>
+		editor.getByRole('button', { name: `Wrap point ${index} of ${count}`, exact: true });
+	await expect(point(1, 4)).toBeFocused();
+	const box = (await point(1, 4).boundingBox())!;
+	await page.mouse.move(box.x + 5, box.y + 5);
+	await page.mouse.down();
+	await page.mouse.move(box.x + 55, box.y + 5, { steps: 4 });
+	await page.mouse.up();
+	await page.keyboard.press('Insert');
+	await expect(point(2, 5)).toBeFocused();
+	await page.keyboard.press('Shift+Tab');
+	await page.keyboard.press('Shift+Tab');
+	await expect(point(5, 5)).toBeFocused();
+	await page.keyboard.press('Delete');
+	await expect(point(4, 4)).toBeFocused();
+	// Escape ends the points and leaves the header open.
+	await page.keyboard.press('Escape');
+	await expect(editor.locator('.dve-wrap-point')).toHaveCount(0);
+	await expect(storyEditor(editor)).toBeVisible();
+	await page.keyboard.press('Escape');
+	expect(await savedPart(editor, 'word/header1.xml')).toMatch(
+		/<wp:wrapTight [^>]*><wp:wrapPolygon edited="1"><wp:start x="5\d{3}" y="0"\/><wp:lineTo x="2\d{3}" y="10800"\/><wp:lineTo x="0" y="21600"\/><wp:lineTo x="21600" y="21600"\/><wp:lineTo x="5\d{3}" y="0"\/><\/wp:wrapPolygon>/,
+	);
+});

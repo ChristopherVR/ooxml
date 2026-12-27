@@ -96,4 +96,24 @@ describe('pictureFloatStyle', () => {
 		expect(pictureFloatStyle(null, 10)).toBeUndefined();
 		expect(pictureFloatStyle('not json', 10)).toBeUndefined();
 	});
+
+	it('turns and flips the outline of Tight wrapping with the picture', () => {
+		const placement: PicturePlacement = {
+			wrap: 'tight',
+			wrapPolygon: {
+				vertices: [
+					{ x: 0.5, y: 0 },
+					{ x: 0, y: 1 },
+					{ x: 1, y: 1 },
+				],
+				leftPx: 5,
+				rightPx: 5,
+			},
+		};
+		const outline = (transform: object) =>
+			pictureFloatStyle(JSON.stringify(placement), 200, 100, transform)?.style['shape-outside'];
+		expect(outline({})).toBe('polygon(50% 0%, 0% 100%, 100% 100%) content-box');
+		expect(outline({ flipV: true })).toBe('polygon(50% 100%, 0% 0%, 100% 0%) content-box');
+		expect(outline({ rotation: 90 })).toBe('polygon(75% 50%, 25% -50%, 25% 150%) content-box');
+	});
 });

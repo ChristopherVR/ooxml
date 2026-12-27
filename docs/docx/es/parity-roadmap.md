@@ -99,7 +99,7 @@ Esta es la única lista viva de trabajo pendiente. La [lista de paridad terminad
 detalle y los límites de cada función ya construida.
 
 1. **Diseño fiable.** Las páginas de Diseño de impresión son editables (cursor, selección, IME e
-   historias). Queda trabajo en la colocación del cursor en los límites de línea y de página, el guionado (las páginas con guionado inteligente aún difieren en la posición de los glifos), los polígonos de ajuste girados, el texto entre varias imágenes en una misma línea, el autoajuste de tablas, objetos flotantes dentro de celdas de tabla,
+   historias). Queda trabajo en la colocación del cursor en los límites de línea y de página, el guionado (las páginas con guionado inteligente aún difieren en la posición de los glifos), el texto entre varias imágenes en una misma línea, el autoajuste de tablas, objetos flotantes dentro de celdas de tabla,
    diseño de cuadros de texto, texto vertical y de Asia oriental, escrituras complejas y sustitución de fuentes
    frente a referencias renderizadas por Word.
 2. **Conservación del documento con ediciones más ricas.** Existen la combinación y división de celdas y los comandos de fila y
@@ -147,8 +147,8 @@ detalle y los límites de cada función ya construida.
    Siguen pendientes Quitar fondo, las galerías completas de efectos artísticos y de color, la compresión, el reemplazo,
    el diseño de imagen y el formato directo de imágenes VML. La paridad completa del recorte (los controladores de recorte de Word, Recortar a forma, recorte por porcentaje o longitud) también sigue pendiente.
    Los ajustes de posición predefinidos funcionan en Borrador, Diseño web y Diseño de impresión. Alinear, Agrupar y el cambio
-   entre anclas fijas y móviles siguen necesitando Diseño de impresión. Siguen pendientes la edición
-   de puntos de ajuste, la agrupación de imágenes u objetos con formato, las celdas de tabla con texto vertical en Diseño
+   entre anclas fijas y móviles siguen necesitando Diseño de impresión. Siguen pendientes
+   la agrupación de imágenes u objetos con formato, las celdas de tabla con texto vertical en Diseño
    de impresión y PDF, y una mayor cobertura de los objetos anclados a la página.
    Otro trabajo pendiente incluye recalcular los campos IF, `=`, DOCPROPERTY e INCLUDE,
    y Buscar y reemplazar en comentarios, cuadros de texto dentro de las historias y el cuadro Buscar del anfitrión, y la inspección de accesibilidad. El contenido importado no admitido debe

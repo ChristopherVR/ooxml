@@ -95,7 +95,7 @@ export function buildArrangeGroup(kind?: 'picture' | 'shape') {
 				['move', 'Move with Text'],
 				['fix', 'Fix Position on Page'],
 				['default', 'Set as Default Layout'],
-				['points', 'Edit Wrap Points (unavailable)'],
+				['points', 'Edit Wrap Points'],
 			],
 			(value) =>
 				kind && isDrawingWrap(value)
@@ -228,7 +228,11 @@ export function syncArrange(
 				: 'Switch to Print Layout to arrange drawings.';
 			disableOption('move', !floated || !printLayout, reason);
 			disableOption('fix', !floated || !printLayout, reason);
-			disableOption('points', true, 'Wrap point editing is unavailable.');
+			disableOption(
+				'points',
+				!floated || vml,
+				vml ? VML_EDIT_REASON : 'Select a floating drawing.',
+			);
 		}
 		if (key === 'wrap' || key === 'position') {
 			disableOption('inline', vml, VML_EDIT_REASON);

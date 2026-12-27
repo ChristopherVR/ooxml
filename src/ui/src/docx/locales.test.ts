@@ -22,6 +22,7 @@ import { es } from './locales/es';
 import { fr } from './locales/fr';
 import { ja } from './locales/ja';
 import { ko } from './locales/ko';
+import { wrapPointStrings } from './locales/wrap-points';
 import { zhCN } from './locales/zh-CN';
 import { RIBBON_ACTION_LABELS } from 'ooxml-core/docx/ui';
 import { createRibbon, setRibbonLocale } from './ribbon';
@@ -348,5 +349,14 @@ describe('localized rendering', () => {
 		]);
 		localizeElement(host, 'en');
 		expect([...host.children].map((child) => child.textContent)).toEqual(texts);
+	});
+
+	it('has the strings of Edit Wrap Points, loaded with it, in every locale', () => {
+		for (const text of Object.values(wrapPointStrings)) {
+			expect(Object.keys(text).sort()).toEqual([...EDITOR_LOCALES].sort());
+			expect(new Set(Object.values(text)).size).toBe(EDITOR_LOCALES.length);
+			for (const value of Object.values(text))
+				expect(placeholders(value)).toEqual(placeholders(text.en));
+		}
 	});
 });

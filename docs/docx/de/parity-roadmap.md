@@ -100,7 +100,7 @@ Dies ist die einzige aktuelle Liste offener Arbeiten. Die [Liste der fertigen Pa
 Einzelheiten und Grenzen jeder bereits gebauten Funktion fest.
 
 1. **Zuverlässiges Layout.** Die Seiten des Drucklayouts sind bearbeitbar (Cursor, Auswahl, IME und
-   Textbereiche). Offen sind die Cursorplatzierung an Zeilen- und Seitengrenzen, Silbentrennung (Seiten mit intelligenter Silbentrennung unterscheiden sich noch in den Glyphenpositionen), gedrehte Umbruchpolygone, Text zwischen mehreren Bildern in einer Zeile, automatische Tabellenanpassung, frei positionierte Objekte in Tabellenzellen,
+   Textbereiche). Offen sind die Cursorplatzierung an Zeilen- und Seitengrenzen, Silbentrennung (Seiten mit intelligenter Silbentrennung unterscheiden sich noch in den Glyphenpositionen), Text zwischen mehreren Bildern in einer Zeile, automatische Tabellenanpassung, frei positionierte Objekte in Tabellenzellen,
    Textfeldlayout, vertikaler und ostasiatischer Text, komplexe Schriften und Schriftersetzung,
    jeweils gemessen an von Word dargestellten Referenzen.
 2. **Dokumenterhaltung bei umfangreicheren Bearbeitungen.** Zellen verbinden und teilen sowie Zeilen- und
@@ -148,8 +148,8 @@ Einzelheiten und Grenzen jeder bereits gebauten Funktion fest.
    Hintergrund entfernen, vollständige Kataloge für künstlerische Effekte und Farben, Komprimieren, Ersetzen, Bildlayout
    und die direkte Formatierung von VML-Bildern sind noch offen. Die vollständige Zuschneide-Parität (Word-Zuschneidegriffe, Auf Form zuschneiden, Zuschnitt in Prozent oder Länge) bleibt ebenfalls offen.
    Positionsvorgaben funktionieren in Entwurf, Weblayout und Drucklayout. Ausrichten, Gruppieren und der Wechsel
-   zwischen festen und mitbewegten Ankern brauchen weiterhin das Drucklayout. Das Bearbeiten von
-   Umbruchpunkten, das Gruppieren von Bildern oder formatierten Objekten, vertikal angeordnete Tabellenzellen im
+   zwischen festen und mitbewegten Ankern brauchen weiterhin das Drucklayout. Das
+   Gruppieren von Bildern oder formatierten Objekten, vertikal angeordnete Tabellenzellen im
    Drucklayout und im PDF sowie eine breitere Abdeckung von an der Seite verankerten Objekten sind noch offen.
    Weitere offene Arbeiten sind das Neuberechnen von IF-, `=`-, DOCPROPERTY- und INCLUDE-Feldern sowie **Suchen und Ersetzen** in Kommentaren, Textfeldern in Textbereichen und im Suchdialog des Hosts sowie die Barrierefreiheitsprüfung bleiben offen. Nicht unterstützte importierte Inhalte müssen
    sichtbar bleiben oder ausdrücklich gekennzeichnet und erhalten werden.

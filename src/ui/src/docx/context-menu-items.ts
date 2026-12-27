@@ -237,6 +237,13 @@ export function computeMenuItems(state: MenuState): MenuItem[] {
 				...(index === 0 ? { heading: 'Wrap text' as const } : {}),
 			})),
 			[
+				{
+					...link('picture-edit-points', 'Edit Wrap Points', {
+						kind: 'ribbon',
+						action: { type: 'arrange', key: 'wrap', value: 'points' },
+					}),
+					disabled: state.readOnly || Boolean(state.vmlFloat) || state.pictureWrap === 'inline',
+				},
 				link('picture-format', 'Format picture', {
 					kind: 'ribbon',
 					action: { type: 'formatPicture' },

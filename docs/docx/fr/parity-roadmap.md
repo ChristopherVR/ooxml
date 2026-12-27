@@ -98,7 +98,7 @@ Ceci est la seule liste à jour du travail restant. La [liste de la parité réa
 détail et les limites de chaque fonctionnalité déjà réalisée.
 
 1. **Mise en page fiable.** Les pages de Mise en page à l’impression sont modifiables (curseur, sélection, IME et
-   récits). Il reste à traiter le placement du curseur aux limites de ligne et de page, la césure (`autoHyphenation` est lu mais jamais appliqué), les polygones d'habillage pivotés, le texte entre plusieurs images sur une même ligne, l'ajustement automatique des tableaux, les objets flottants dans les cellules de tableau,
+   récits). Il reste à traiter le placement du curseur aux limites de ligne et de page, la césure (`autoHyphenation` est lu mais jamais appliqué), le texte entre plusieurs images sur une même ligne, l'ajustement automatique des tableaux, les objets flottants dans les cellules de tableau,
    la mise en page des zones de texte, le texte vertical et d'Asie orientale, les écritures complexes et la substitution de polices
    comparés à des références rendues par Word.
 2. **Préservation du document lors de modifications plus riches.** La fusion et le fractionnement de cellules ainsi que les commandes de lignes et
@@ -146,8 +146,8 @@ détail et les limites de chaque fonctionnalité déjà réalisée.
    La suppression de l'arrière-plan, les galeries complètes d'effets artistiques et de couleurs, la compression, le remplacement,
    la disposition de l'image et la mise en forme directe des images VML restent à faire. Le recadrage complet (poignées de recadrage de Word, Recadrer selon la forme, recadrage en pourcentage ou en longueur) reste aussi à faire.
    Les positions prédéfinies fonctionnent en Brouillon, en Web et en Mise en page à l’impression. Aligner, Grouper et le passage
-   entre ancres fixes et mobiles nécessitent encore Mise en page à l’impression. La modification
-   des points d'habillage, le regroupement d'images ou d'objets mis en forme, les cellules de tableau à disposition verticale en Mise en page
+   entre ancres fixes et mobiles nécessitent encore Mise en page à l’impression. Le
+   regroupement d'images ou d'objets mis en forme, les cellules de tableau à disposition verticale en Mise en page
    à l’impression et en PDF, et une meilleure couverture des objets ancrés à la page restent à faire.
    Les autres travaux restants comprennent le recalcul des champs IF, `=`, DOCPROPERTY et INCLUDE, la recherche et le remplacement
    dans les commentaires, les zones de texte des récits et la boîte de dialogue Rechercher de l'hôte, et l'inspection de l'accessibilité. Le contenu importé non pris en charge doit

@@ -515,7 +515,10 @@ export interface LayoutFloatBox {
 	wrapSidesPx?: { left: number; right: number };
 	/** Clear space above and below the object for wrapping text, from `distT`/`distB` and `effectExtent`. */
 	wrapVerticalPx?: { top: number; bottom: number };
-	wrapPolygon?: NonNullable<import('../inline-model').PicturePlacement['wrapPolygon']>;
+	wrapPolygon?: NonNullable<import('../inline-model').PicturePlacement['wrapPolygon']> & {
+		/** The clockwise turn of the drawing, which its polygon follows. */
+		rotation?: number;
+	};
 	/** Laid out in its table cell: the cell's text wraps around it, the page's other text does not. */
 	inCell?: true;
 	/**

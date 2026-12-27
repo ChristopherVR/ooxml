@@ -280,6 +280,15 @@ describe('picture Wrap Text and Crop', () => {
 			action: { type: 'picture', key: 'wrap', value: 'tight' },
 		});
 		expect(items.find((item) => item.id === 'picture-format')).toBeDefined();
+		const points = (state: object) =>
+			computeMenuItems({ ...base, ...state }).find((item) => item.id === 'picture-edit-points');
+		expect(points({ pictureWrap: 'square' })).toMatchObject({
+			disabled: false,
+			command: { action: { type: 'arrange', key: 'wrap', value: 'points' } },
+		});
+		expect(points({ pictureWrap: 'inline' })?.disabled).toBe(true);
+		expect(points({ pictureWrap: 'square', vmlFloat: true })?.disabled).toBe(true);
+		expect(points({ pictureWrap: 'square', readOnly: true })?.disabled).toBe(true);
 	});
 
 	it('offers Picture Format for VML floats even without a modeled picture fill', () => {

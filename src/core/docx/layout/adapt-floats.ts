@@ -11,6 +11,7 @@ import type { LayoutFloat } from './input';
 import { reviewSourceLength } from './review-display';
 import type { TextBoxLayouts } from './text-box-layout';
 import type { TextMeasurer } from './measure';
+import { flippedPoints } from '../wrap-outline';
 
 const EMU_PER_TWIP = EMU_PER_POINT / TWIPS_PER_POINT;
 
@@ -35,6 +36,21 @@ function floatArtwork(
 		...shapePaint(image, theme, textBoxes, undefined, shortDateFormat, measurer),
 		...smartArtPaint(image, theme, textBoxes, shortDateFormat, measurer),
 		...inkPaint(image),
+	};
+}
+
+/** The wrap polygon with the flips and turn of the drawing; VML coordinates stay as they are. */
+function drawnPolygon(
+	image: InlineImage,
+	polygon: NonNullable<LayoutFloat['wrapPolygon']>,
+): NonNullable<LayoutFloat['wrapPolygon']> {
+	const drawn = image.vmlFloat ? undefined : (image.shape ?? image.transform);
+	if (!drawn) return polygon;
+	const { rotation } = drawn;
+	return {
+		...polygon,
+		vertices: flippedPoints(polygon.vertices, drawn),
+		...(rotation ? { rotation } : {}),
 	};
 }
 
@@ -132,7 +148,9 @@ export function paragraphFloats(
 			...(placement?.truncateOffsetsToTwips && (placement.align || placement.alignV || relativeSize)
 				? { offsetFromEffectBounds: true }
 				: {}),
-			...(placement?.wrapPolygon ? { wrapPolygon: placement.wrapPolygon } : {}),
+			...(placement?.wrapPolygon
+				? { wrapPolygon: drawnPolygon(image, placement.wrapPolygon) }
+				: {}),
 			...(placement?.alignV ? { alignV: placement.alignV } : {}),
 			...(placement?.offsetYPx !== undefined
 				? { offsetYPx: anchorOffsetPx(placement.offsetYPx, placement.truncateOffsetsToTwips) }

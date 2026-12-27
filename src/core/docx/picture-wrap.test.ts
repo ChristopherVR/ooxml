@@ -159,6 +159,48 @@ describe('Wrap Text on a picture', () => {
 		expect(top.xml).toContain(`${EXTENT}<wp:wrapTopAndBottom/><wp:docPr`);
 	});
 
+	it('writes edited wrap points and keeps those nobody changed', async () => {
+		const edit = async (wrap: string, vertices: Array<{ x: number; y: number }>) => {
+			const loaded = await load(anchor(wrap));
+			const image = pictureOf(loaded);
+			at(runs(loaded), 1).image = {
+				...image,
+				placement: {
+					...image.placement!,
+					wrap: 'tight',
+					wrapPolygon: { vertices, leftPx: 12, rightPx: 12 },
+				},
+			};
+			const saved = await loaded.save(loaded.model);
+			const xml = await (await JSZip.loadAsync(saved)).file('word/document.xml')!.async('string');
+			return { xml, placement: pictureOf(await loadDocx(saved)).placement };
+		};
+		const triangle = [
+			{ x: 0.5, y: -0.25 },
+			{ x: 0, y: 1 },
+			{ x: 1.5, y: 1 },
+			{ x: 0.5, y: -0.25 },
+		];
+		const written =
+			'<wp:wrapPolygon edited="1"><wp:start x="10800" y="-5400"/><wp:lineTo x="0" y="21600"/><wp:lineTo x="32400" y="21600"/><wp:lineTo x="10800" y="-5400"/></wp:wrapPolygon>';
+		const tight = `<wp:wrapTight wrapText="left">${POLYGON}</wp:wrapTight>`;
+		const moved = await edit(tight, triangle);
+		expect(moved.xml).toContain(anchor(tight.replace(POLYGON, written)));
+		expect(moved.placement?.wrapPolygon?.vertices).toEqual(triangle);
+		const square = await edit('<wp:wrapSquare wrapText="bothSides"/>', triangle);
+		expect(square.xml).toContain(
+			anchor(`<wp:wrapTight wrapText="bothSides">${written}</wp:wrapTight>`),
+		);
+		// The same points, as the file has them: its own markup stays, also what is not modelled.
+		const same = await edit(tight, [
+			{ x: 0, y: 0 },
+			{ x: 0, y: 21007 / 21600 },
+			{ x: 18460 / 21600, y: 21007 / 21600 },
+			{ x: 0, y: 0 },
+		]);
+		expect(same.xml).toContain(anchor(tight));
+	});
+
 	it('turns a floating picture back into an inline one the way Word writes it', async () => {
 		const { xml, image } = await rewrap(anchor('<wp:wrapSquare wrapText="bothSides"/>'), 'inline');
 		expect(xml).toBe(

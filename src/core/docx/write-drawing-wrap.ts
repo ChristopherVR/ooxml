@@ -63,22 +63,27 @@ export function patchPictureExtent(
 	}
 }
 
-/** A rectangle wrap polygon in Word's 21600-unit square, marked unedited. */
-function rectanglePolygon(doc: XmlDocument): XmlElement {
-	const polygon = attrs(el(doc, 'wp:wrapPolygon'), { edited: '0' });
-	const points = [
-		['start', 0, 0],
-		['lineTo', 0, 21600],
-		['lineTo', 21600, 21600],
-		['lineTo', 21600, 0],
-		['lineTo', 0, 0],
-	] as const;
-	for (const [name, x, y] of points)
-		polygon.appendChild(attrs(el(doc, `wp:${name}`), { x: String(x), y: String(y) }));
+const RECTANGLE = [
+	{ x: 0, y: 0 },
+	{ x: 0, y: 1 },
+	{ x: 1, y: 1 },
+	{ x: 1, y: 0 },
+	{ x: 0, y: 0 },
+];
+
+/** A wrap polygon in Word's 21600-unit square: the placement's, or an unedited rectangle. */
+function polygonElement(doc: XmlDocument, authored: PicturePlacement['wrapPolygon']): XmlElement {
+	const polygon = attrs(el(doc, 'wp:wrapPolygon'), { edited: authored ? '1' : '0' });
+	const unit = (part: number) => String(Math.round(part * 21600));
+	(authored?.vertices ?? RECTANGLE).forEach(({ x, y }, index) =>
+		polygon.appendChild(
+			attrs(el(doc, index ? 'wp:lineTo' : 'wp:start'), { x: unit(x), y: unit(y) }),
+		),
+	);
 	return polygon;
 }
 
-/** The wrap element for a placement; tight and through reuse `polygon` when given one. */
+/** The wrap element for a placement; tight and through reuse the kept `polygon` when given one. */
 export function wrapElement(
 	doc: XmlDocument,
 	placement: PicturePlacement,
@@ -92,7 +97,7 @@ export function wrapElement(
 		case 'through': {
 			const wrap = el(doc, placement.wrap === 'tight' ? 'wp:wrapTight' : 'wp:wrapThrough');
 			wrap.setAttribute('wrapText', wrapText);
-			wrap.appendChild(polygon ?? rectanglePolygon(doc));
+			wrap.appendChild(polygon ?? polygonElement(doc, placement.wrapPolygon));
 			return wrap;
 		}
 		case 'topAndBottom':
@@ -119,12 +124,17 @@ export function positionElement(
 	return node;
 }
 
-/** Swaps the anchor's wrap element for `placement`'s and sets `behindDoc`. */
-function patchAnchorWrap(doc: XmlDocument, anchor: XmlElement, placement: PicturePlacement): void {
+/** Swaps the anchor's wrap element for `placement`'s and sets `behindDoc`; `edited` wrap points replace its polygon. */
+function patchAnchorWrap(
+	doc: XmlDocument,
+	anchor: XmlElement,
+	placement: PicturePlacement,
+	edited?: boolean,
+): void {
 	const children = wpChildren(anchor);
 	const old = children.find((child) => WRAP_NAMES.includes(child.localName));
 	const oldPolygon = old && wpChildren(old).find((child) => child.localName === 'wrapPolygon');
-	const next = wrapElement(doc, placement, oldPolygon);
+	const next = wrapElement(doc, placement, edited ? undefined : oldPolygon);
 	if (old) anchor.replaceChild(next, old);
 	else {
 		const after = children.find((child) => !BEFORE_WRAP.includes(child.localName));
@@ -243,6 +253,7 @@ export function applyDrawingWrap(
 	anchored: boolean,
 	placement: PicturePlacement | undefined,
 	relativeHeight = 251658240,
+	editedPoints?: boolean,
 ): boolean {
 	const holder = wpChildren(drawing).find(
 		(child) => child.localName === 'inline' || child.localName === 'anchor',
@@ -254,7 +265,7 @@ export function applyDrawingWrap(
 	}
 	const floating = placement ?? { wrap: 'none' as const };
 	if (holder.localName === 'inline') inlineToAnchor(doc, holder, floating, relativeHeight);
-	else patchAnchorWrap(doc, holder, floating);
+	else patchAnchorWrap(doc, holder, floating, editedPoints);
 	return true;
 }
 
@@ -269,6 +280,10 @@ function newRelativeHeight(drawing: XmlElement): number {
 	return 251658240 + ((Number(docPr?.getAttribute('id')) || 0) % 4096) * 1024;
 }
 
+/** The wrap points text follows; those of another wrapping are not in the file. */
+const pointsKey = (placement: PicturePlacement | undefined) =>
+	/^t/.test(placement?.wrap ?? '') ? JSON.stringify(placement?.wrapPolygon?.vertices) : undefined;
+
 interface WrapState {
 	anchored?: boolean | undefined;
 	placement?: PicturePlacement | undefined;
@@ -282,13 +297,16 @@ export function patchDrawingWrap(
 	base?: WrapState,
 ): void {
 	const next = wrapKey(image.anchored, image.placement);
-	if (next === (base ? wrapKey(base.anchored, base.placement) : 'inline')) return;
+	const points = pointsKey(image.placement);
+	const edited = Boolean(base && points && points !== pointsKey(base.placement));
+	if (!edited && next === (base ? wrapKey(base.anchored, base.placement) : 'inline')) return;
 	applyDrawingWrap(
 		drawing,
 		doc,
 		Boolean(image.anchored),
 		image.placement,
 		image.placement?.relativeHeight ?? newRelativeHeight(drawing),
+		edited,
 	);
 }
 

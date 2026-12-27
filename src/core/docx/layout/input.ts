@@ -246,7 +246,10 @@ export interface LayoutFloat extends LayoutObject {
 	/** Clear space left and right of a wrapping object (`distL`/`distR` plus `effectExtent`). */
 	wrapSidesPx?: { left: number; right: number };
 	wrapVerticalPx?: { top: number; bottom: number };
-	wrapPolygon?: NonNullable<import('../inline-model').PicturePlacement['wrapPolygon']>;
+	wrapPolygon?: NonNullable<import('../inline-model').PicturePlacement['wrapPolygon']> & {
+		/** The clockwise turn of the drawing, which its polygon follows. */
+		rotation?: number;
+	};
 	behindText?: boolean;
 	wrap?: string;
 	/** `wrapText` of a square, tight or through wrap (bothSides, left, right, largest). */
