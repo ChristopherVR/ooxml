@@ -1,5 +1,5 @@
 import type { VisioParagraph, VisioText, VisioTextRun } from './model';
-import { raisedPieces } from './run-measures';
+import { laidOutPieces } from './run-measures';
 import { VISIO_LINE_SPACES } from './text-breaks';
 import { breakVisioLines, type VisioLineBreaking, type VisioTextLine } from './text-lines';
 
@@ -149,7 +149,7 @@ export function layoutVisioText(text: VisioText, hooks: VisioTextBlockHooks): Vi
 		const { kind, value } = paragraph.lineSpacing;
 		const mark = runs.at(paragraph.end);
 		const content = runs.slice(paragraph.start, paragraph.end);
-		const broken = breakVisioLines(content.flatMap(raisedPieces), {
+		const broken = breakVisioLines(content.flatMap(laidOutPieces), {
 			...hooks,
 			room: (index) => end - start(index),
 			start: (index) => start(index) - margin,

@@ -27,7 +27,8 @@ One text per page, each for one rule of `font-measures.ts` and `layoutVisioText`
   0.14 down instead, whatever their table says. Asian letters in a raised Latin run have those of the
   Asian font, so one run can have letters of two sizes. Letter spacing does not change that: it is
   added after each letter and the paragraph mark, in `TEXTWIDTH` as well.
-- Initial capitals go by the whole run: a letter after an ideograph does not start a word.
+- Initial capitals go by the whole run: a letter after an ideograph does not start a word, not even
+  where a line begins with it.
 - An underline below letters raised by different amounts is one straight line below the lowest
   (`underline` in the JSON file, the middle of the line). A strikethrough is not: Visio sets it by the
   letters of each font, raised or not, in Arial beside Yu Gothic about 2 pt apart at 30 pt.

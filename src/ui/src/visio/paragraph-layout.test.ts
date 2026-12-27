@@ -154,9 +154,13 @@ describe('indexed and bounded paragraph layout', () => {
 		expect(budget.measurements).toBe(1);
 	});
 	it('measures a word of several Asian fonts as often as one in a single font', () => {
-		const measurements = (shares: object, position?: 'superscript') => {
+		const measurements = (count: number, shares: object, position?: 'superscript') => {
 			const text = structuredClone(demoDocument.pages[0]!.shapes[0]!.text);
-			text.plainText = '\u6f22\u3042'.repeat(7500);
+			// Words of 2,500 kanji with one to four kana after each, cut as Japanese is written.
+			const word = (_: unknown, i: number) =>
+				String.fromCharCode(0x4e00 + ((i * 7919) % 2500)) +
+				String.fromCharCode(0x3042 + ((i * 31) % 80)).repeat(1 + (i % 4));
+			text.plainText = Array.from({ length: count }, word).join('').slice(0, count);
 			text.width = 3;
 			delete text.paragraphs;
 			const run = {
@@ -176,8 +180,12 @@ describe('indexed and bounded paragraph layout', () => {
 			return [budget.measurements, budget.fragments];
 		};
 		const shares = { ascent: 0.75, hanAscent: 0.762, kanaAscent: 0.859, hangulAscent: 0.8 };
-		expect(measurements(shares)).toEqual(measurements({}));
-		expect(measurements(shares, 'superscript')).toEqual(measurements({}, 'superscript'));
+		expect(measurements(15_000, shares)).toEqual(measurements(15_000, {}));
+		expect(measurements(15_000, shares, 'superscript')).toEqual(
+			measurements(15_000, {}, 'superscript'),
+		);
+		// The most measurements of one shape are 10,000: this many letters stay well within them.
+		expect(measurements(30_000, shares)).toEqual(measurements(30_000, {}));
 	});
 	it('rejects overlapping, reversed or nonintegral ranges before measuring', () => {
 		const text = structuredClone(demoDocument.pages[0]!.shapes[0]!.text);

@@ -1,7 +1,12 @@
 import { visioCasedPieces, type VisioText, type VisioTextRun } from 'ooxml-core/visio';
 import { visioFontStack } from './font-stack';
 import { matrix, safeColor, svgElement } from './render-svg';
-import { measureBrowserText, type TextLayoutBudget } from './text-layout';
+import {
+	createTextLayoutBudget,
+	measureBrowserText,
+	type MeasureText,
+	type TextLayoutBudget,
+} from './text-layout';
 import { levelUnderlines } from './raised-underline';
 import { layoutParagraphs, type ParagraphLayout } from './paragraph-layout';
 import { layoutTabbedLine } from './tab-layout';
@@ -51,11 +56,20 @@ function appendUnderlinedRuns(
 	runs: readonly VisioTextRun[],
 	text: VisioText,
 	under: SVGElement,
+	budget: TextLayoutBudget,
 	{ x, y, wordSpacing = 0 }: { x: number; y: number; wordSpacing?: number },
 ): void {
 	if (!runs.some((run) => run.underline && run.position) || runs.some((run) => RTL.test(run.text)))
 		return appendRuns(row, runs, text);
-	const { covered, rectangles } = levelUnderlines(runs, measureBrowserText, wordSpacing);
+	let level: ReturnType<typeof levelUnderlines>;
+	try {
+		const measure: MeasureText = (value, run) => budget.measure(value, run, measureBrowserText);
+		level = levelUnderlines(runs, measure, wordSpacing);
+	} catch {
+		// Without room to measure, the letters keep their own lines.
+		return appendRuns(row, runs, text);
+	}
+	const { covered, rectangles } = level;
 	appendRuns(row, runs, text, covered);
 	for (const { run, ...box } of rectangles) {
 		const line = svgElement('rect');
@@ -99,7 +113,7 @@ function appendBackground(
 export function renderText(
 	text: VisioText,
 	warnings: Set<string>,
-	budget?: TextLayoutBudget,
+	budget: TextLayoutBudget = createTextLayoutBudget(),
 ): SVGGElement {
 	const group = svgElement('g');
 	group.setAttribute(
@@ -145,7 +159,10 @@ export function renderText(
 				segment.setAttribute('y', lineY);
 				segment.setAttribute('direction', 'ltr');
 				segment.setAttribute('text-anchor', 'start');
-				appendUnderlinedRuns(segment, part.runs, text, behind, { x: part.x, y: y + line.y });
+				appendUnderlinedRuns(segment, part.runs, text, behind, budget, {
+					x: part.x,
+					y: y + line.y,
+				});
 				node.append(segment);
 			}
 		} else {
@@ -173,7 +190,11 @@ export function renderText(
 			if (line.align === 'distributed') appendRuns(row, line.runs, text);
 			else {
 				const x = line.x - { start: 0, middle: line.width / 2, end: line.width }[line.anchor];
-				appendUnderlinedRuns(row, line.runs, text, behind, { x, y: y + line.y, wordSpacing });
+				appendUnderlinedRuns(row, line.runs, text, behind, budget, {
+					x,
+					y: y + line.y,
+					wordSpacing,
+				});
 			}
 			node.append(row);
 			if (line.trimmed) {

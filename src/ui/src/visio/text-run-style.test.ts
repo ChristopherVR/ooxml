@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import { visioDisplayText, type VisioText, type VisioTextRun } from 'ooxml-core/visio';
-import { mixedFontRise } from './paragraph-layout';
+import { layoutParagraphs, mixedFontRise } from './paragraph-layout';
 import { renderText } from './render-text';
+import { createTextLayoutBudget } from './text-layout';
 
 const run = (text: string, extra: Partial<VisioTextRun> = {}): VisioTextRun => ({
 	text,
@@ -197,4 +198,29 @@ it('keeps small capitals, letter spacing and the background of a raised run it c
 	const [box] = group.querySelectorAll('rect');
 	expect(Number(box!.getAttribute('width'))).toBeCloseTo(size + 4 * 0.02);
 	expect(Number(box!.getAttribute('height'))).toBeCloseTo(1.2 * 0.15 * (0.88 + 1 - 0.776));
+});
+
+it('measures that underline within the layout budget, or leaves it to the letters', () => {
+	const value = text([run('ab\u6f22 cd ef', { ...RAISED, underline: true })]);
+	const layout = createTextLayoutBudget();
+	layoutParagraphs(value, undefined, layout);
+	const used = layout.measurements;
+	const tight = renderText(value, new Set(), createTextLayoutBudget({ maxMeasurements: used }));
+	expect(boxes(tight)).toEqual([]);
+	expect(spans(tight).map((span) => span.getAttribute('text-decoration'))).toEqual(
+		Array(3).fill('underline'),
+	);
+	const more = createTextLayoutBudget({ maxMeasurements: used + 1 });
+	expect(boxes(renderText(value, new Set(), more))).toHaveLength(1);
+});
+
+it('does not take the start of a line inside a word for the start of a word', () => {
+	const extra = { hanAscent: 0.88, kanaAscent: 0.88, hangulAscent: 0.8, ascent: 0.776 };
+	const value = {
+		...text([run('\u6f22\u6f22\u6f22abc def', { ...extra, textCase: 'initial-caps' })]),
+		width: 0.3,
+	};
+	const lines = [...renderText(value, new Set()).querySelectorAll('text > tspan')];
+	const drawn = lines.map((line) => line.textContent!.trim()).filter(Boolean);
+	expect(drawn).toEqual(['\u6f22\u6f22\u6f22', 'abc', 'Def']);
 });

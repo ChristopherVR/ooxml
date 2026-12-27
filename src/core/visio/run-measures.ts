@@ -40,27 +40,31 @@ const ASIAN_SIZE = 0.667;
 const ASIAN_RISE = 0.3;
 const ASIAN_DROP = 0.14;
 
+/** A run with its initial capitals set: a piece of it, or a line, can start inside a word. */
+function withInitialCaps(run: VisioTextRun): VisioTextRun {
+	if (run.textCase !== 'initial-caps') return run;
+	const { textCase: _, ...plain } = run;
+	return { ...plain, text: visioDisplayText(run.text, run) };
+}
+
 /**
- * A raised or lowered run, cut where it changes between Asian letters and others: each has the size
- * and shift of its own font. A piece can start inside a word, so initial capitals are set before the
- * cut. Any other run stays whole.
+ * A run as it is laid out. A raised or lowered one is cut where it changes between Asian letters and
+ * others: each has the size and shift of its own font. Any other run stays whole.
  */
-export function raisedPieces(run: VisioTextRun): VisioTextRun[] {
+export function laidOutPieces(source: VisioTextRun): VisioTextRun[] {
+	const run = withInitialCaps(source);
 	if (!run.position || run.hanAscent === undefined || !eastAsian(run.text)) return [run];
-	const { textCase, ...plain } = run;
-	const initial = textCase === 'initial-caps';
-	const whole = initial ? plain : run;
 	const pieces: VisioTextRun[] = [];
 	let piece: VisioTextRun | undefined,
 		asian = false;
-	for (const char of initial ? visioDisplayText(run.text, run) : run.text) {
+	for (const char of run.text) {
 		const share = shareOf(char);
 		if (piece && (!share || asian === (share !== 'ascent'))) {
 			piece.text += char;
 			continue;
 		}
 		asian = !!share && share !== 'ascent';
-		piece = { ...whole, text: char };
+		piece = { ...run, text: char };
 		if (asian) {
 			piece.positionSize = ASIAN_SIZE;
 			piece.positionShift = run.position === 'superscript' ? ASIAN_RISE : -ASIAN_DROP;
