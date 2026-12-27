@@ -1183,6 +1183,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       buttons (menus, galleries, and commands the ribbon does not have) cannot be added to a group,
       and the groups of PowerPoint (drawn by each binding) and Visio (drawn when their tab first
       opens) stay on their tab. The file is our own format, not Office's `.exportedUI`.
+- [ ] **P3** Joining text over the end of a section: Delete at the end of a section's last paragraph
+      keeps the section break behind the joined text, where Word drops it; Backspace right after the
+      break joins the paragraphs, where Word deletes the last character before it. A deletion that
+      runs past the break was not compared with Word.
 
 ### Layout and rendering
 
