@@ -428,13 +428,13 @@ describe('the limits of repeated drawing', () => {
 });
 
 describe('the page for the PDF writer', () => {
-	it('says that the glow around text in a standard font is not blurred', async () => {
+	it('says that the glow around text in a standard font is simplified without a canvas', async () => {
 		const notes = async (name: string) => {
 			const { pages } = await exportDocumentPdfDetailed(document, only('glow', name).model);
 			return pages[0]!.degraded.join();
 		};
-		expect(await notes('filled member with text')).toMatch(/not blurred around text/);
-		expect(await notes('group text')).not.toMatch(/not blurred/);
+		expect(await notes('filled member with text')).toMatch(/simplified/);
+		expect(await notes('group text')).not.toMatch(/simplified/);
 	});
 	const page = (group: string, name: string) => {
 		const { svg } = exportPageSvg(only(group, name).model, 0);

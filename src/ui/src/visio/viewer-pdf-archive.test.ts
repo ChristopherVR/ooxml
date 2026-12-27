@@ -104,3 +104,17 @@ it('leaves an ordinary export as it was', async () => {
 	expect(text.startsWith('%PDF-1.4')).toBe(true);
 	expect(text).toContain('/BaseFont /Helvetica');
 });
+
+it('paints no effects for a page that becomes a picture', async () => {
+	const canvas = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+	const model = scene();
+	for (const page of model.pages)
+		for (const shape of page.shapes)
+			shape.style.glow = { color: '#ff0000', size: 0.1, opacity: 1 } as never;
+	const { pages } = await written(model);
+	expect(pages.map((page) => page.mode)).toEqual(['picture', 'picture']);
+	expect(canvas).not.toHaveBeenCalled();
+	await written(model, { fonts: [{ family: 'Acme', data }] });
+	expect(canvas).toHaveBeenCalled();
+	canvas.mockRestore();
+});

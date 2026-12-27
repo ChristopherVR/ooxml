@@ -76,8 +76,8 @@ export interface PdfExportResult {
 const MAX_PAGES = 2000;
 const MAX_IMAGES_PER_PAGE = 500;
 const MAX_NAMED_FONTS = 10;
-const SHARP_GLOW =
-	'The glow of a group is not blurred around text in a standard font, whose outlines are not known.';
+const SIMPLER_EFFECTS =
+	'Some glows, shadows and reflections with text or pictures are simplified: they follow the box of a picture or are not blurred.';
 
 /** The foreground page indexes a PDF export covers. */
 export function pdfPageIndexes(model: VisioDocument, options: PdfExportOptions = {}): number[] {
@@ -167,7 +167,10 @@ async function exportPages(
 			if (held.length > 1) held.shift()!();
 		}
 		// Effects show what is in the pictures, so these have their filters by now.
-		await bakeEffects(doc, parsed, images, fontSet);
+		// Without a font to embed, text makes the page a picture, which has its effects.
+		const archived =
+			options.pdfA && !fontSet.fonts.length && !!parsed.querySelector('text')?.textContent.trim();
+		const simpler = !archived && (await bakeEffects(doc, parsed, images, fontSet));
 		await bakePictureTones(doc, parsed, images);
 		const hrefs = collectSvgImages(parsed).slice(0, MAX_IMAGES_PER_PAGE);
 		for (const href of hrefs) {
@@ -183,9 +186,8 @@ async function exportPages(
 			return family;
 		};
 		await prepareSvgText(parsed, fontSet, familyOf);
-		const drawn = withCopies(parsed);
 		let converted = convertSvgPage(
-			drawn,
+			withCopies(parsed),
 			exported.width,
 			exported.height,
 			images,
@@ -193,8 +195,7 @@ async function exportPages(
 			familyOf,
 			await loadSvgRegions(parsed),
 		);
-		if (converted.page?.fonts.size && drawn.querySelector('[data-glow] text'))
-			converted = { ...converted, degraded: [...converted.degraded, SHARP_GLOW] };
+		if (simpler) converted.degraded.push(SIMPLER_EFFECTS);
 		if (options.pdfA) converted = archivedPage(converted, [...missing]);
 		if (converted.page) {
 			pages.push(converted.page);
