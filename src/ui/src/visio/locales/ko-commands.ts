@@ -409,6 +409,9 @@ export const koCommands: Readonly<Record<string, string>> = {
 	'Web (150 ppi)': '웹(150ppi)',
 	'Email (96 ppi)': '전자 메일(96ppi)',
 	'Compressed the picture.': '그림을 압축했습니다.',
+	'Brightness and contrast do not change a metafile picture.':
+		'밝기와 대비는 메타파일 그림을 변경하지 않습니다.',
+	'A metafile picture cannot be cropped here.': '메타파일 그림은 여기에서 자를 수 없습니다.',
 	'Select an embedded PNG, JPEG, GIF or TIFF picture.':
 		'포함된 PNG, JPEG, GIF 또는 TIFF 그림을 선택하세요.',
 	'Compression requires a picture used only once.': '압축하려면 한 번만 사용된 그림이어야 합니다.',

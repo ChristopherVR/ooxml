@@ -408,6 +408,10 @@ export const frCommands: Readonly<Record<string, string>> = {
 	'Web (150 ppi)': 'Web (150 ppp)',
 	'Email (96 ppi)': 'Courrier (96 ppp)',
 	'Compressed the picture.': 'Image compressée.',
+	'Brightness and contrast do not change a metafile picture.':
+		'La luminosité et le contraste ne modifient pas une image métafichier.',
+	'A metafile picture cannot be cropped here.':
+		'Une image métafichier ne peut pas être rognée ici.',
 	'Select an embedded PNG, JPEG, GIF or TIFF picture.':
 		'Sélectionnez une image PNG, JPEG, GIF ou TIFF incorporée.',
 	'Compression requires a picture used only once.':
