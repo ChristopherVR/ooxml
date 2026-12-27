@@ -4,7 +4,7 @@
  */
 
 import { diffText } from '../../../text/text-diff';
-import type { WordEdit } from '../../../text/words';
+import type { WordChange } from '../../../text/words';
 import { diffWordsFirst, wordParts } from '../../../text/words-first';
 import type { TextSegment } from '../../index';
 import { renumberAutoLists } from './bullet-toggle';
@@ -28,6 +28,7 @@ import {
 	settleWords,
 	startsOf,
 	type Version,
+	type VersionEdit,
 } from './collaboration-rebase-words';
 
 const lengthOf = (segments: readonly TextSegment[]): number =>
@@ -36,7 +37,11 @@ const lengthOf = (segments: readonly TextSegment[]): number =>
 /** Characters times edits the comparison may look at. */
 const MAX_COMPARISONS = 20_000_000;
 
-function changesOf(base: readonly Char[], next: readonly Char[], budget: number): Changes {
+function changesOf(
+	base: readonly Char[],
+	next: readonly Char[],
+	budget: number,
+): Changes & { edits: WordChange[] } {
 	const kept: (Char | undefined)[] = [];
 	const added = new Map<number, Added>();
 	const limit = Math.min(500, Math.floor(budget / (base.length + next.length + 1)));
@@ -52,7 +57,7 @@ function changesOf(base: readonly Char[], next: readonly Char[], budget: number)
 			kept.push(next[index + offset]);
 		}
 	};
-	for (const edit of edits) {
+	for (const [index, edit] of edits.entries()) {
 		const isInsertion = edit.start === edit.end;
 		// The letters that a changed word still has keep their place, and what others did to their format.
 		const old = textOf(base.slice(edit.start, edit.end));
@@ -83,20 +88,18 @@ function changesOf(base: readonly Char[], next: readonly Char[], budget: number)
 				const order = isInsertion ? 1 : start > edit.start ? 0 : 2;
 				const items = next.slice(edit.toStart + change.toStart, edit.toStart + change.toEnd);
 				const before = added.get(start);
-				added.set(
-					start,
-					before ? { ...before, items: [...before.items, ...items] } : { items, order },
-				);
+				const by = items.map(() => index);
+				added.set(start, {
+					items: [...(before?.items ?? []), ...items],
+					by: [...(before?.by ?? []), ...by],
+					order: before?.order ?? order,
+				});
 			}
 			offset = edit.toStart + change.toEnd - end;
 		}
 	}
 	keepUntil(base.length);
-	return {
-		kept,
-		added,
-		edits,
-	};
+	return { kept, added, edits };
 }
 
 /** `next` as a version of `base`, whose paragraphs have these `letters`. */
@@ -109,7 +112,7 @@ function versionOf(base: readonly Char[][], next: readonly Char[][], letters: st
 		added: new Map(),
 	});
 	const parts = [...base.map(() => part(true)), part(false)];
-	const allEdits: WordEdit[] = [];
+	const allEdits: VersionEdit[] = [];
 	const starts = startsOf(base);
 	const matches = matchParagraphs(letters, next.map(lettersOf));
 	let [place, budget] = [0, MAX_COMPARISONS];
@@ -121,8 +124,12 @@ function versionOf(base: readonly Char[][], next: readonly Char[][], letters: st
 		// The ends belong together, whatever is before them.
 		const { kept, added, edits } = changesOf(old.slice(0, -1), now.slice(0, -1), budget);
 		const first = starts[match.from]!;
-		for (const { start, end, text } of edits) {
-			allEdits.push({ start: start + first, end: end + first, text });
+		for (const item of added.values()) {
+			item.by = item.by.map((index) => index + allEdits.length);
+		}
+		for (const { start, end, text, toStart } of edits) {
+			const items = now.slice(toStart, toStart + text.length);
+			allEdits.push({ start: start + first, end: end + first, text, items });
 		}
 		budget = Math.max(budget - (old.length + now.length), 0);
 		kept.push(now.at(-1));
@@ -190,23 +197,35 @@ export function rebaseTextSegments(
 	const result: Char[] = [];
 	/** Spaces and paragraph ends since the last character that only the other version took out. */
 	let left: { own?: Char | undefined; other?: Char | undefined } = {};
+	let isApart = false;
 	const add = (item: Char): void => {
 		const last = result.at(-1);
 		if (left.own && left.other && last && isReadable(last) && isReadable(item)) {
 			// Each took out a word with the space on another side of it. A paragraph end that is gone was
 			// meant to go.
 			result.push(left.own.char === lastEnd.char ? left.other : left.own);
+		} else if (isApart && last && /\S/u.test(last.char) && isReadable(item)) {
+			result.push({ ...item, char: ' ' });
 		}
-		left = {};
+		[left, isApart] = [{}, false];
 		result.push(item);
 	};
 	const push = (items: readonly Char[] | undefined): void => items?.forEach(add);
+	const pushAdded = (added: Added | undefined): void => {
+		isApart ||= added?.isApart ?? false;
+		push(added?.items);
+		isApart ||= added?.isApart ?? false;
+	};
 	for (let index = 0; index <= old.length; index++) {
 		const [own, other] = [mine[index]!, theirs[index]!];
 		push(other.before);
 		push(own.before);
 		const chars = old[index];
 		if (!chars || isGone(index)) {
+			// What was put back is no part of the paragraph.
+			for (const { added } of chars ? [other, own] : []) {
+				added.forEach((item) => item.isApart && pushAdded(item));
+			}
 			continue;
 		}
 		const last = chars.length - 1;
@@ -215,14 +234,14 @@ export function rebaseTextSegments(
 			if (theirOwn && myOwn) {
 				const isMineFirst = myOwn.order < theirOwn.order;
 				const [first, second] = isMineFirst ? [myOwn, theirOwn] : [theirOwn, myOwn];
-				push(first.items);
+				pushAdded(first);
 				if (runTogether(textOf(first.items), textOf(second.items))) {
 					add({ ...second.items[0]!, char: ' ' });
 				}
-				push(second.items);
+				pushAdded(second);
 			} else {
-				push(theirOwn?.items);
-				push(myOwn?.items);
+				pushAdded(theirOwn);
+				pushAdded(myOwn);
 			}
 			const [a, b] = [own.kept[at], other.kept[at]];
 			if (a && b) {

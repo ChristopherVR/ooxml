@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { diffWordsFirst, wordParts } from './words-first';
+import { changedWordAt, diffWordsFirst, isSplitInto, wordParts } from './words-first';
 
 const apply = (base: string, next: string): string => {
 	let [text, end] = ['', 0];
@@ -20,6 +20,50 @@ describe('diffWordsFirst', () => {
 		]);
 	});
 
+	it.each([
+		// Spaces that are still there were not changed.
+		['one ', 'one  two', [[4, 4, ' two']]],
+		// More words, and fewer, beside a word that changed.
+		[
+			'gamma',
+			'new gamme',
+			[
+				[0, 0, 'new '],
+				[0, 5, 'gamme'],
+			],
+		],
+		[
+			'150',
+			'125 units',
+			[
+				[0, 3, '125'],
+				[3, 3, ' units'],
+			],
+		],
+		[
+			'beta 2024',
+			'20712',
+			[
+				[0, 5, ''],
+				[5, 9, '20712'],
+			],
+		],
+		[
+			'50%',
+			'60% off',
+			[
+				[0, 3, '60%'],
+				[3, 3, ' off'],
+			],
+		],
+		// Which one it is cannot be told, or all of them are.
+		['gamma', 'one two', [[0, 5, 'one two']]],
+		['two\nthree', 'twothree', [[0, 9, 'twothree']]],
+	])('tells a changed word from what is beside it: %j to %j', (base, next, expected) => {
+		const changes = diffWordsFirst(base, next);
+		expect(changes.map(({ start, end, text }) => [start, end, text])).toStrictEqual(expected);
+	});
+
 	it('keeps more words than spaces', () => {
 		// By letters and spaces alone, two spaces staying are as good as one word staying.
 		const kept = diffWordsFirst('a  b  c', 'x a b c').every(
@@ -36,6 +80,22 @@ describe('diffWordsFirst', () => {
 		['\n\n', '\n one \n'],
 	])('makes the other text: %j to %j', (base, next) => {
 		expect(apply(base, next)).toBe(next);
+	});
+});
+
+describe('changedWordAt', () => {
+	it.each([
+		['epsilon', ['new', 'epsilom'], 1],
+		['2024', ['about', '19'], 1],
+		['gamma', ['12', 'delta'], 1],
+		['gamma', ['one', 'two'], -1],
+	])('finds which of the words %s became: %j', (old, words, place) => {
+		expect(changedWordAt(old, words)).toBe(place);
+	});
+
+	it('knows a word that was split', () => {
+		expect(isSplitInto('notebook', ['note', 'book'])).toBe(true);
+		expect(isSplitInto('notebook', ['note', 'page'])).toBe(false);
 	});
 });
 

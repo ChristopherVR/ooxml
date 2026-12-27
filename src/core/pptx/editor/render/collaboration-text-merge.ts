@@ -156,7 +156,12 @@ function changedSpans(from: string[], to: string[]): Span[] {
 			const last = changes.at(-1);
 			const toEnd = edit.toStart + edit.text.length;
 			const between = last && old.slice(last.end, edit.start);
-			const isInside = last && last.end > last.at && edit.end > edit.start;
+			const isInside =
+				last &&
+				last.end > last.at &&
+				last.toEnd > last.toAt &&
+				edit.end > edit.start &&
+				edit.text !== '';
 			if (last && isInside && !between!.includes('\n') && wordsOf(between!).length === 0) {
 				[last.end, last.toEnd] = [edit.end, toEnd];
 			} else {

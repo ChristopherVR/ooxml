@@ -7,28 +7,37 @@ import {
 	extendsText,
 	isUnspaced,
 	wordClashes,
+	wordsOf,
 	wordUnits,
 	type WordEdit,
 } from '../../../text/words';
+import { changedWordAt, isSplitInto } from '../../../text/words-first';
 import { type Char, EMPTY_RUN, INVISIBLE, lettersOf, textOf } from './collaboration-rebase-chars';
 
 /** What was put in at one place, and whether it goes with what is before or after that place. */
 export interface Added {
 	items: Char[];
+	/** The change that each of them belongs to, by its place in `Version.edits`. */
+	by: number[];
 	/** 0: the end of a changed word, 1: an insertion by itself, 2: the start of a changed word. */
 	order: number;
+	/** Not to be run together with what is around it. */
+	isApart?: boolean;
 }
 
 /** What one version did with some characters: what it kept of each, and what it added before it. */
 export interface Changes {
 	kept: (Char | undefined)[];
 	added: Map<number, Added>;
-	/** The same in whole words. */
-	edits: WordEdit[];
+}
+
+/** A change in whole words, with what it put in. */
+export interface VersionEdit extends WordEdit {
+	items: readonly Char[];
 }
 
 /** What a version did with one paragraph of the base. */
-export interface Part extends Omit<Changes, 'edits'> {
+export interface Part extends Changes {
 	/** New paragraphs in front of this one. */
 	before: Char[];
 	gone: boolean;
@@ -41,7 +50,7 @@ export interface Version {
 	/** The last one only has `before`. */
 	parts: Part[];
 	/** Its changes in whole words, by their place in the whole base. */
-	edits: WordEdit[];
+	edits: VersionEdit[];
 }
 
 /** Where each paragraph starts in the whole text. */
@@ -79,6 +88,38 @@ function isOnlyLess(old: string, next: string): boolean {
 	});
 }
 
+/**
+ * The words an edit put in the place of one word, or beside it, that are not that word changed but
+ * more of them (`changedWordAt`): those before it and those after it. They do not go with a version
+ * that is taken back.
+ */
+function extraWordsOf(old: string, { items, text }: VersionEdit): [Char[], Char[]] {
+	const [was, now] = [wordsOf(old), wordsOf(text)];
+	if (now.length <= was.length || [...text].some(isUnspaced)) {
+		return [[], []];
+	}
+	if (was.some((word) => isSplitInto(word, now))) {
+		return [[], []];
+	}
+	// Of several words it cannot be told either.
+	const changed = was.length === 1 ? changedWordAt(was[0]!, now) : -1;
+	/** With the signs that are part of it, and without the spaces around it. */
+	const part = (from: number, to: number): Char[] => {
+		const found = text.slice(from, to);
+		return items.slice(from + found.search(/\S|$/u), from + found.trimEnd().length);
+	};
+	if (changed < 0) {
+		return [[], part(0, text.length)];
+	}
+	let end = 0;
+	for (const word of now.slice(0, changed + 1)) {
+		end = text.indexOf(word, end) + word.length;
+	}
+	const start = text.slice(0, end - now[changed]!.length).search(/\S*$/u);
+	const next = end + text.slice(end).search(/\s|$/u);
+	return [part(0, start), part(next, text.length)];
+}
+
 /** One whole version stays of each word that both changed: the other's change to it is taken back. */
 export function settleWords(
 	old: readonly Char[][],
@@ -87,8 +128,9 @@ export function settleWords(
 	{ wins = 'local', isUndo = false, onLost }: RebaseTextOptions,
 ): void {
 	const starts = startsOf(old);
-	const takeBack = ({ parts }: Version, edits: readonly WordEdit[]): void => {
-		for (const { start, end } of edits) {
+	const takeBack = ({ parts, edits: all }: Version, edits: readonly VersionEdit[]): void => {
+		for (const edit of edits) {
+			const [{ start, end }, number] = [edit, all.indexOf(edit)];
 			let index = 0;
 			while (index + 1 < starts.length && starts[index + 1]! <= start) {
 				index++;
@@ -99,7 +141,15 @@ export function settleWords(
 					if (at >= old[index]!.length) {
 						break;
 					}
-					added.delete(at);
+					const item = added.get(at);
+					if (item) {
+						const stays = (_: unknown, place: number) => item.by[place] !== number;
+						const [items, by] = [item.items.filter(stays), item.by.filter(stays)];
+						added.delete(at);
+						if (items.length > 0) {
+							added.set(at, { ...item, items, by });
+						}
+					}
 					if (at < end - starts[index]!) {
 						kept[at] = old[index]![at];
 					}
@@ -148,6 +198,46 @@ export function settleWords(
 			}
 		});
 	}
+	/** Puts words back in at a place of the whole base. */
+	const putIn = ({ parts }: Version, place: number, items: Char[]): void => {
+		const index = starts.filter((start) => start <= place).length - 1;
+		const { added } = parts[index]!;
+		const before = added.get(place - starts[index]!);
+		const isJoined = before && runTogether(textOf(before.items), textOf(items));
+		const more = isJoined ? [{ ...items[0]!, char: ' ' }, ...items] : items;
+		added.set(place - starts[index]!, {
+			items: [...(before?.items ?? []), ...more],
+			by: [...(before?.by ?? []), ...more.map(() => -1)],
+			order: before?.order ?? 1,
+			isApart: true,
+		});
+	};
+	/** Whether a version of a word went that way, and not only words that could stay. */
+	const takeBackWords = (
+		version: Version,
+		edits: readonly VersionEdit[],
+		winner: { start: number; end: number; text: string },
+	) => {
+		const known = wordsOf(winner.text);
+		let isLost = false;
+		takeBack(version, edits);
+		for (const edit of edits) {
+			const [before, after] = extraWordsOf(base.slice(edit.start, edit.end), edit).map((items) =>
+				wordsOf(textOf(items)).every((word) => known.includes(word)) ? [] : items,
+			) as [Char[], Char[]];
+			if (before.length > 0) {
+				putIn(version, winner.start, before);
+			}
+			if (after.length > 0) {
+				// Not in the next paragraph, which may be gone.
+				const isEnd = winner.end > winner.start && starts.includes(winner.end);
+				putIn(version, isEnd ? winner.end - 1 : winner.end, after);
+			}
+			const stays = wordsOf(textOf([...before, ...after])).length;
+			isLost ||= stays < wordsOf(edit.text).length || (stays === 0 && edit.text.trim() !== '');
+		}
+		return isLost;
+	};
 	const isChange = (edit: WordEdit) => edit.end > edit.start || edit.text !== '';
 	const pick = (version: Version, edits: readonly WordEdit[]) => {
 		const kept = version.edits.filter((_edit, at) => isChange(edits[at]!));
@@ -185,8 +275,12 @@ export function settleWords(
 			const [isMineLess, isTheirsLess] = [isOnlyLess(was, a), isOnlyLess(was, b)];
 			// Something typed stays before something only taken out.
 			const isMine = isMineLess === isTheirsLess ? wins === 'local' : isTheirsLess;
-			(isMine ? dropTheirs : dropMine)();
-			if (!isMineLess && !isTheirsLess) {
+			const [version, edits, words] = isMine
+				? ([theirs, otherEdits, otherWords] as const)
+				: ([mine, ownEdits, ownWords] as const);
+			const losing = edits.filter((_edit, at) => clash.edits.includes(words[at]!));
+			const isLost = takeBackWords(version, losing, { ...clash, text: isMine ? a : b });
+			if (isLost && !isMineLess && !isTheirsLess) {
 				onLost?.();
 			}
 		}

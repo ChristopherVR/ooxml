@@ -505,6 +505,15 @@ describe('typing by two people in one paragraph', () => {
 		// The same words put in by both are there once, and different ones both stay.
 		['Meet Ann', 'Meet Ann and Bob', 'Meet Ann and Bob today', 'Meet Ann and Bob today', false],
 		['Meet Ann', 'Meet Ann and Bob', 'Meet Ann at one', 'Meet Ann at one and Bob', false],
+		// Words typed beside a changed one stay when that one does not.
+		['by epsilon', 'by new epsilom', 'by upsilon', 'by new upsilon', true],
+		['Total 150 euro', 'Total 125 units euro', 'Total 175 euro', 'Total 175 units euro', true],
+		['beta 150 off', '175 off', 'better 150 off', 'better 175 off', false],
+		['at 2024 on', 'at noon 19 on', 'at 3 on', 'at noon 3 on', true],
+		// Which one is the changed one cannot be told: nothing goes.
+		['a b c', 'x y z c', 'a six c', 'x six y z c', false],
+		['a gamma d', 'a one two d', 'a six d', 'a six one two d', false],
+		['note ', 'note  mine', 'note b', 'note b mine', false],
 		// What one typed stays in the words that the other took out.
 		['note', '', 'note more', 'note more', false],
 		['note', 'note more', '', 'note more', false],

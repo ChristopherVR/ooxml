@@ -46,6 +46,33 @@ describe('two people change one word at the same moment', () => {
 		expect(result(ann, bob)).toBe('alpha better 150\ngamma delta');
 	});
 
+	it('keeps the words that were written beside a changed one', () => {
+		const [ann, bob] = room(START) as [Person, Person];
+		ann.publish('alpha beta 150\ngamma new delto');
+		bob.publish('alpha beta 150\ngamma Xelta');
+		expect(result(ann, bob)).toMatch(/^alpha beta 150\ngamma new (delto|Xelta)$/u);
+	});
+
+	it('takes one word in place of two for one of them changed', () => {
+		const [ann, bob] = room(START) as [Person, Person];
+		ann.publish('alpha 175\ngamma delta');
+		bob.publish('alpha better 150\ngamma delta');
+		expect(result(ann, bob)).toBe('alpha better 175\ngamma delta');
+		expect([ann.isTold, bob.isTold]).toStrictEqual([false, false]);
+	});
+
+	it('keeps a word that is put in front of one somebody has just begun', () => {
+		const [ann, bob] = room(START) as [Person, Person];
+		ann.type(0, 'b', 5);
+		meet(ann, bob);
+		bob.publish('new b beta 150\ngamma delta');
+		expect(result(ann, bob)).toBe('new b beta 150\ngamma delta');
+		// Also what is written after that, without the new word beside it.
+		bob.publish('one new b beta 150\ngamma delta');
+		expect(result(ann, bob)).toBe('one new b beta 150\ngamma delta');
+		expect([ann.isTold, bob.isTold]).toStrictEqual([false, false]);
+	});
+
 	it('merges what they did to the other words', () => {
 		const [ann, bob] = room(START) as [Person, Person];
 		ann.publish('alpha one beta 175\ngamma delta');

@@ -2,6 +2,7 @@
  * word-changes.ts: what one page did to the words of a text in one transaction, and the words it
  * therefore writes again as a whole (see word-notes.ts).
  */
+import { changedWordAt, isSplitInto } from '../../../../text/words-first';
 import type { NoteKind, WordNote } from './word-notes';
 import { wordStarts } from './words-ahead';
 import {
@@ -74,7 +75,9 @@ export function wordChanges(
 	const notes: { kind: NoteKind; range: Range; targets: readonly Range[] }[] = [];
 	const replaced = new Set<Word>();
 	let edge: Edge | undefined;
-	for (const word of wordsAt(units, after, starts)) {
+	const now = wordsAt(units, after, starts);
+	const extra = extraWords(units, now, wordOf);
+	for (const word of now) {
 		const places = word.at;
 		const typed = places.filter((place) => units[place]!.isNew);
 		const kept = places.filter((place) => !units[place]!.isNew);
@@ -82,11 +85,19 @@ export function wordChanges(
 		if (typed.length === 0 && was.length === 1 && was[0]!.at.length === kept.length) {
 			continue;
 		}
+		if (extra.has(word)) {
+			continue;
+		}
 		if (kept.length === 0) {
-			const gone = goneAround(units, word, wordOf, replaced);
+			const around = goneAround(units, word, wordOf, replaced);
+			// Written in the place of several words, it is one of them changed, and the others are gone.
+			const texts = around.map(({ text }) => text);
+			const at = changedWordAt(word.text, texts);
+			const isOne = around.length < 2 || isSplitInto(word.text, texts);
+			const gone = isOne ? around : around.slice(at, at < 0 ? 0 : at + 1);
 			let targets: readonly Range[] = rangesOf(gone.flatMap(letters));
 			gone.forEach((item) => replaced.add(item));
-			if (targets.length === 0) {
+			if (around.length === 0) {
 				targets = deletedBefore(units, word, own, noted);
 			}
 			if (targets.length > 0) {
@@ -121,6 +132,44 @@ export function wordChanges(
 		rewrites.push({ word, targets });
 	}
 	return { rewrites, notes, edge, ...goneFrom(units, wordOf, replaced) };
+}
+
+/**
+ * Of several words written at once in the place of one, those that are not that word changed. When
+ * it cannot be told which one is, all: then the old word is just gone, and nothing that was written
+ * is lost to somebody else's version of it.
+ */
+function extraWords(
+	units: readonly Unit[],
+	words: readonly Word[],
+	wordOf: ReadonlyMap<number, Word>,
+): ReadonlySet<Word> {
+	const extra = new Set<Word>();
+	const isNew = (from: number, to: number): boolean =>
+		units.slice(from, to + 1).every((unit) => !unit.alive || unit.isNew);
+	for (let first = 0; first < words.length; first++) {
+		const start = words[first]!.at[0]!;
+		let last = first;
+		if (!isNew(start, words[first]!.at.at(-1)!)) {
+			continue;
+		}
+		while (words[last + 1] && isNew(words[last]!.at[0]!, words[last + 1]!.at.at(-1)!)) {
+			last++;
+		}
+		const group = words.slice(first, last + 1);
+		first = last;
+		if (group.length === 1) {
+			continue;
+		}
+		const none: ReadonlySet<Word> = new Set();
+		const gone = [...new Set(group.flatMap((word) => goneAround(units, word, wordOf, none)))];
+		const texts = group.map(({ text }) => text);
+		if (gone.length === 1 && !isSplitInto(gone[0]!.text, texts)) {
+			const changed = changedWordAt(gone[0]!.text, texts);
+			group.forEach((word, at) => at !== changed && extra.add(word));
+		}
+	}
+	return extra;
 }
 
 /** The words that went at the place of `word`, all of them. */

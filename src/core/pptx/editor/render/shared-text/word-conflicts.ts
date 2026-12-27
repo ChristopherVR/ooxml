@@ -6,6 +6,7 @@
  * nothing more. And of any two versions the same one always goes, whatever else a page knows, so
  * two pages that each know a part cannot take out all of them.
  */
+import { KnownWords } from './known-words';
 import { Places } from './letter-places';
 import { isLetter, isWithin, overlaps, type Range, type Unit } from './text-units';
 import { keyOf } from './text-page';
@@ -65,6 +66,7 @@ class ConflictSearch implements Conflicts {
 	/** The letters that have a note of their own. */
 	readonly #written: ReadonlySet<number>;
 	readonly #ahead: ReadonlyMap<number, WordNote>;
+	#known: KnownWords | undefined;
 	#steps = MAX_STEPS;
 
 	constructor(units: readonly Unit[], notes: readonly WordNote[], { members, gaps }: RoomWords) {
@@ -189,7 +191,8 @@ class ConflictSearch implements Conflicts {
 			client !== note.client &&
 			this.#members.has(client) &&
 			!this.#written.has(place) &&
-			!isAheadOf(this.#ahead.get(place), note)
+			!isAheadOf(this.#ahead.get(place), note) &&
+			!(this.#known ??= new KnownWords(this.#units)).has(this.#units[place]!, note)
 		);
 	}
 
