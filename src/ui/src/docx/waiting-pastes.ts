@@ -4,13 +4,18 @@ import { Slice } from 'prosemirror-model';
 import { TextSelection, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { COPY_ATTRIBUTE, keepReceived, loadPasteTools } from './copied-parts';
+import { pasteOptionsFor } from './paste-options';
 
 interface Place {
 	from: number;
 	to: number;
 }
 
-export function waitingPastes(host: { source(): object }) {
+export function waitingPastes(host: {
+	source(): object;
+	/** The code did not load, so a paste is only of text. */
+	incomplete(): void;
+}) {
 	/** Where they go, as the text changes. */
 	const places = new Set<Place>();
 	let last: Promise<void> = Promise.resolve();
@@ -18,7 +23,7 @@ export function waitingPastes(host: { source(): object }) {
 		const place = TextSelection.between(tr.doc.resolve(from), tr.doc.resolve(to));
 		if (tr.docChanged || !tr.selection.eq(place)) view.dispatch(tr.setSelection(place));
 	};
-	const put = (view: EditorView, html: string, event: ClipboardEvent, at: Place) => {
+	const put = (view: EditorView, html: string, text: string, event: ClipboardEvent, at: Place) => {
 		const { doc, selection, tr } = view.state;
 		const { from: caret, to } = selection;
 		const later = caret > at.to;
@@ -32,6 +37,8 @@ export function waitingPastes(host: { source(): object }) {
 		if (later && !typed.size) places.add(now);
 		if (typed.size) tr.delete(at.to, caret);
 		select(view, at, tr);
+		// Its own, not those of a paste that was made since.
+		pasteOptionsFor(view, { html, text });
 		try {
 			view.pasteHTML(html, event);
 		} catch {
@@ -45,7 +52,13 @@ export function waitingPastes(host: { source(): object }) {
 				for (const { place, from, to } of behind)
 					if (from >= at.to && to <= caret)
 						Object.assign(place, { from: from + moved, to: to + moved });
-			} else if (places.delete(now)) select(view, now);
+			} else {
+				// A paste that was made at the same place goes behind this one, not in front of it.
+				const end = view.state.selection.from;
+				for (const { place, from, to } of behind)
+					if (from === at.from && to === at.to) Object.assign(place, { from: end, to: end });
+				if (places.delete(now)) select(view, now);
+			}
 		}
 	};
 	return {
@@ -63,14 +76,16 @@ export function waitingPastes(host: { source(): object }) {
 			const { from, to } = view.state.selection;
 			const at = { from, to };
 			const source = host.source();
+			const text = event.clipboardData?.getData('text/plain') ?? '';
 			places.add(at);
 			const run = async () => {
 				const tools = await loadPasteTools();
+				if (!tools) host.incomplete();
 				const parts = sent && (await tools?.readCopy(sent));
 				if (parts) keepReceived(html, parts);
 				places.delete(at);
 				if (!view.isDestroyed && view.editable && host.source() === source)
-					put(view, html, event, at);
+					put(view, html, text, event, at);
 			};
 			// In their order, whatever takes longer; one that fails is reported and stops no other.
 			last = last.then(run, run);

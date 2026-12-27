@@ -182,7 +182,20 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 		return dom;
 	};
 	let dragged = false;
-	const waiting = waitingPastes(host);
+	const waiting = waitingPastes({
+		source: () => host.source(),
+		incomplete: () =>
+			host.reportError(
+				new Error(
+					translate(
+						host.locale(),
+						'Notes, comments and pictures could not be pasted: check your network connection, then paste again.',
+					),
+				),
+			),
+	});
+	/** Whether the code of a paste was asked for ahead of it. */
+	let asked = false;
 	return new Plugin({
 		pasteMedia: media,
 		pasteSource: () => host.source(),
@@ -209,8 +222,13 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 				destroy: () => {
 					for (const type of events) view.dom.removeEventListener(type, send);
 				},
-				// Text is selected before it is copied: the code for that is then there.
-				update: ({ state }) => void (state.selection.empty || pasteTools() || loadPasteTools()),
+				// Text is selected before it is copied: the code for that is then there. Offline, only a
+				// copy or a paste asks for it again.
+				update: ({ state }) => {
+					if (asked || state.selection.empty) return;
+					asked = true;
+					void loadPasteTools();
+				},
 			};
 		},
 		props: {

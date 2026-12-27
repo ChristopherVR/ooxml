@@ -157,6 +157,15 @@ const formatStrings = {
 		'図を貼り付けられませんでした。もう一度コピーしてください。',
 		'그림을 붙여넣을 수 없습니다. 다시 복사하세요.',
 	],
+	'Notes, comments and pictures could not be pasted: check your network connection, then paste again.':
+		[
+			'Les notes, les commentaires et les images n’ont pas pu être collés : vérifiez votre connexion réseau, puis collez à nouveau.',
+			'Notizen, Kommentare und Bilder konnten nicht eingefügt werden: Überprüfen Sie Ihre Netzwerkverbindung, und fügen Sie erneut ein.',
+			'No se pudieron pegar las notas, los comentarios ni las imágenes: compruebe la conexión de red y vuelva a pegar.',
+			'无法粘贴注释、批注和图片：请检查网络连接，然后重新粘贴。',
+			'注、コメント、図を貼り付けられませんでした。ネットワーク接続を確認してから、もう一度貼り付けてください。',
+			'각주, 메모 및 그림을 붙여넣을 수 없습니다. 네트워크 연결을 확인한 다음 다시 붙여넣으세요.',
+		],
 	'A drawing could not be pasted: this editor cannot make a complete copy of it.': [
 		'Un dessin n’a pas pu être collé : cet éditeur ne peut pas en faire une copie complète.',
 		'Eine Zeichnung konnte nicht eingefügt werden: Dieser Editor kann sie nicht vollständig kopieren.',

@@ -313,6 +313,12 @@ const controllerOf = (view: EditorView): PasteController | undefined =>
 	(pasteOptionsKey.get(view.state)?.spec as { controller?: PasteController } | undefined)
 		?.controller;
 
+/** Says what the paste that follows is of, when it was not made by the last paste event. */
+export function pasteOptionsFor(view: EditorView, payload: PastePayload): void {
+	const controller = controllerOf(view);
+	if (controller) controller.payload = payload;
+}
+
 /** Pastes `payload` as `option` at the selection, recording it for Paste Options. */
 export function pastePayload(
 	view: EditorView,

@@ -7,6 +7,7 @@ import { copyText, placeOf, sourcePackage, targetPackage } from './__fixtures__/
 import { openPackage, setUpEditors } from './__fixtures__/picture-stories';
 import { COPY_ATTRIBUTE, COPY_FORMAT, copiedParts } from './copied-parts';
 import { packCopy } from './copied-transfer';
+import { pastedRange } from './paste-options';
 
 setUpEditors();
 
@@ -16,12 +17,13 @@ async function open() {
 	const { view, errors } = await openPackage(await targetPackage());
 	const html = copyText(from.view, 'First', ' second');
 	const data = packCopy(copiedParts(html)!, from.view.state.selection.content())!;
-	const paste = () => {
+	/** Pastes the copied text with `mark` behind it, which is its plain text too. */
+	const paste = (mark = '') => {
 		const formats: Record<string, string> = {
-			'text/html': html.replace(
-				new RegExp(`${COPY_ATTRIBUTE}="[^"]+"`),
-				`${COPY_ATTRIBUTE}="7-7-${++windows}"`,
-			),
+			'text/html': html
+				.replace(new RegExp(`${COPY_ATTRIBUTE}="[^"]+"`), `${COPY_ATTRIBUTE}="7-7-${++windows}"`)
+				.replace(/<\/p>$/, `${mark}</p>`),
+			'text/plain': mark,
 			[COPY_FORMAT]: data,
 		};
 		const clipboardData = { getData: (format: string) => formats[format] ?? '', files: [] };
@@ -69,3 +71,23 @@ it('does not replace what was typed over the selection', async () => {
 	type(view, 'Q');
 	await expect.poll(() => lastLines(view)).toBe('First3 secondQ end');
 });
+
+it.each([
+	['at the caret', 'Target end'.length, 'Target endFirst3 second!First4 second?'],
+	['over a selection', 0, 'First3 second!First4 second?'],
+])(
+	'puts a paste behind one that waits %s, as text goes on after both',
+	async (_name, at, lines) => {
+		const { view, errors, paste } = await open();
+		const start = placeOf(view, 'Target end');
+		select(view, start + at, start + 'Target end'.length);
+		paste('!');
+		paste('?');
+		await expect.poll(() => lastLines(view)).toBe(lines);
+		// Paste Options are for the last of them.
+		expect(pastedRange(view)?.payload.text).toBe('?');
+		type(view, '.');
+		expect(lastLines(view)).toBe(`${lines}.`);
+		expect(errors).toEqual([]);
+	},
+);
