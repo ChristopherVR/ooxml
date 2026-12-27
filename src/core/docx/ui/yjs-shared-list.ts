@@ -203,6 +203,15 @@ export class SharedList {
 			.filter(({ was, is }) => was !== is);
 	}
 
+	/** The entries of `previous`, by key, that `next` lacks. */
+	missingIn(next: unknown, previous: unknown): Map<string, string> {
+		return new Map(
+			this.changedBetween(previous, next).flatMap(({ key, was, is }) =>
+				was !== undefined && is === undefined ? [[key, was] as const] : [],
+			),
+		);
+	}
+
 	/** Stores an edit: the entries that differ between `previous` and `next`. */
 	store(previous: unknown, next: unknown): void {
 		this.write(() => {

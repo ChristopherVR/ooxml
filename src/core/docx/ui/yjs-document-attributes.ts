@@ -5,6 +5,7 @@ import type * as Y from 'yjs';
 import { ySyncPluginKey } from 'y-prosemirror';
 import { isJson, jsonOf } from './json-values';
 import { pageCorrections } from './section-part-data';
+import { restoreReferencedNotes } from './note-parts';
 import type { SharedList, StoryStore } from './yjs-shared-list';
 
 /**
@@ -134,6 +135,17 @@ export function wordYjsDocumentAttributes(
 					// brought back can bring its note back. The body is in the room by now.
 					const moved = canWrite() && noteReferencesChanged(previous.doc, next.state.doc);
 					store(next, previous);
+					const notes = listOf('noteParts');
+					const [was, is] = [previous.doc.attrs.noteParts, next.state.doc.attrs.noteParts];
+					const lost = notes && was !== is && canWrite() ? notes.missingIn(is, was) : undefined;
+					// Who undoes a paste takes its notes away, also of text that someone else has moved
+					// since. Whether text still refers to one is known when the whole update is in.
+					if (lost?.size)
+						queueMicrotask(() => {
+							const { state, isDestroyed } = view;
+							const step = !isDestroyed && canWrite() && restoreReferencedNotes(state.doc, lost);
+							if (step) view.dispatch(state.tr.step(step).setMeta('addToHistory', false));
+						});
 					if (moved) changed();
 				},
 				destroy: () => {

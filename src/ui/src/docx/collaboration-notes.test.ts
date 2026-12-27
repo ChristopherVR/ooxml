@@ -182,6 +182,26 @@ async function savedNotes(editor: DocxEditorElement, kind: NoteKind): Promise<st
 	});
 }
 
+it('keep a note in a Yjs room whose text someone else moved before its author undoes it', async () => {
+	const { a, b, meet } = yjsPair();
+	meet();
+	const id = addNote(a, 'footnote', 10, 'from Ada');
+	await Promise.resolve();
+	const view = viewOf(b);
+	let at = -1;
+	view.state.doc.descendants((node, pos) => {
+		if (node.type.name === 'noteReference' && node.attrs.id === id) at = pos;
+	});
+	const moved = view.state.doc.slice(at, at + 1);
+	view.dispatch(view.state.tr.delete(at, at + 1));
+	view.dispatch(view.state.tr.replace(2, 2, moved));
+	await Promise.resolve();
+	while (editorBindings['Mod-z']!(viewOf(a).state, viewOf(a).dispatch, viewOf(a)));
+	await Promise.resolve();
+	for (const editor of [a, b])
+		expect((await savedNotes(editor, 'footnote')).sort()).toEqual(['Shared', 'from Ada']);
+});
+
 for (const [name, pair] of [
 	['Yjs room', yjsPair],
 	['step session', stepPair],

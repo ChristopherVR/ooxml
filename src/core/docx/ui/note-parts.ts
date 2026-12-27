@@ -1,4 +1,4 @@
-import type { DocumentModel } from '../model';
+import type { DocumentModel, Note } from '../model';
 import { createDocument } from '../model';
 import {
 	acceptAllRevisions,
@@ -46,6 +46,24 @@ function references(doc: Node): Set<string> {
 		if (reference) ids.add(`${reference.kind}:${reference.id}`);
 	});
 	return ids;
+}
+
+/** Puts those of `notes` (`footnotes:id` and their JSON) back that the text of `doc` refers to. */
+export function restoreReferencedNotes(
+	doc: Node,
+	notes: ReadonlyMap<string, string>,
+): NotePartsStep | undefined {
+	const parts = { ...restoreNoteParts(doc.attrs.noteParts, {}) };
+	const used = references(doc);
+	let changed = false;
+	for (const [name, json] of notes) {
+		const [key, id] = name.split(/:(.*)/s) as ['footnotes' | 'endnotes', string];
+		const list = parts[key] ?? [];
+		if (!used.has(`${key.slice(0, -1)}:${id}`) || list.some((note) => note.id === id)) continue;
+		parts[key] = [...list, JSON.parse(json) as Note];
+		changed = true;
+	}
+	return changed ? new NotePartsStep(notePartsJson(parts)) : undefined;
 }
 
 /** Resolve before dispatch so a failed note restoration cannot partially resolve the body. */
