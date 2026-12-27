@@ -96,10 +96,7 @@ function silhouettes(
 					[shape.width, shape.height],
 				)
 			: color;
-	const result: SVGElement[] = [];
-	// The glow casts a shadow with the shape.
-	if (glow && !glowsWhole(shape))
-		result.push(...(inGroup ? memberGlow(context, drawn, color) : [glow.draw(color)]));
+	let result: SVGElement[] = [];
 	for (const source of sources) {
 		const d = source.getAttribute('d') ?? '';
 		// A shape's own shadow is drawn once; only the copies in groups can multiply.
@@ -134,6 +131,21 @@ function silhouettes(
 			if (stroked) add(false, true, cast.line);
 		}
 	}
+	if (drawn.soft && result.length) {
+		const box = moveVisioBox(ownBox(shape, context, true), world);
+		const area = effectArea(context, box, style.softEdges ?? 0);
+		if (!inGroup) context.shade += area;
+		// A copy in the shadow of a group keeps its edges sharp once the page has no room for more.
+		if (!inGroup || admitEffect(context, { area }, OMITTED)) {
+			const soft = svgElement('g');
+			soft.setAttribute('filter', drawn.soft);
+			soft.append(...result);
+			result = [soft];
+		}
+	}
+	// The glow casts a shadow with the shape.
+	if (glow && !glowsWhole(shape))
+		result.unshift(...(inGroup ? memberGlow(context, drawn, color) : [glow.draw(color)]));
 	// Its own shadow is drawn inside the wrapper that turns the shape; a copy brings its own.
 	if (!inGroup || !turned?.hasAttribute('transform') || !result.length) return result;
 	const wrapper = svgElement('g');

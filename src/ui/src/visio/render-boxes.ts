@@ -24,6 +24,8 @@ export interface Drawn {
 	reach?: number;
 	text?: SVGElement;
 	glow?: Halo;
+	/** The filter that softens its edges, for the shadow too. */
+	soft?: string;
 	boxes?: DrawnBoxes;
 }
 export type DrawnShapes = Map<VisioShape, Drawn>;

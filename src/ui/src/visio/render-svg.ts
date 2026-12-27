@@ -401,6 +401,7 @@ function drawOwn(
 	drawing.reach = Math.max(0, ...reaches.map((box) => (box ? box[2] - box[0] : 0)));
 	for (const [path, glyphs] of arrows) note(path, { arrows: glyphs });
 	const effects = renderShapeEffects(shape, outlines, defs, world, arrows, context);
+	if (effects.geometryFilter) drawing.soft = effects.geometryFilter;
 	const glow = effects.glow?.draw(safeColor(shape.style.glow!.color, '#000000'));
 	if (glow) {
 		drawing.glow = effects.glow!;
