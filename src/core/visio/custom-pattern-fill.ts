@@ -82,7 +82,7 @@ export function fillPatternPaints(
 	const [i0, i1] = [first(box[0] - left, reach[2], w), last(box[2] - left, reach[0], w)];
 	const [j0, j1] = [first(box[1] - bottom, reach[3], h), last(box[3] - bottom, reach[1], h)];
 	const count = Math.max(0, i1 - i0 + 1) * Math.max(0, j1 - j0 + 1);
-	if (!(count * source.nodes <= budget.nodes)) throw new PatternLimit();
+	if (!(count * source.nodes <= Math.min(budget.nodes, budget.work))) throw new PatternLimit();
 	const places: Placement[] = [];
 	for (let j = j0; j <= j1; j++)
 		for (let i = i0; i <= i1; i++)

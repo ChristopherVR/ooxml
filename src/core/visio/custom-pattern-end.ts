@@ -1,7 +1,8 @@
 import { layoutVisioArrowPath, visioArrowPlacement } from './arrow-path';
 import type { VisioFilledArrow } from './filled-arrow';
 import type { VisioGeometry, VisioPatternPaint } from './model';
-import type { PatternBudget } from './custom-pattern-budget';
+import { parsePath } from '../geometry/absolute-svg-path';
+import { spend, type PatternBudget } from './custom-pattern-budget';
 import { patternPaints, type PatternInks } from './custom-pattern-paint';
 import { lineRows } from './custom-pattern-path';
 import type { PatternSource } from './custom-pattern-source';
@@ -34,6 +35,10 @@ function crossedLine(
 	end: number,
 	budget: PatternBudget,
 ): string | undefined {
+	const segments = parsePath(path) ?? [];
+	spend(budget, 'work', Math.ceil(segments.length / 8));
+	// A long curve is not sampled only to learn that it is no straight line.
+	if (segments.filter(({ t }) => t !== 'M').length !== 1) return undefined;
 	const [row, ...more] = lineRows(path, budget);
 	if (!row?.straight || more.length || start + end < row.length) return undefined;
 	const { p0, o0 } = row.intervals[0]!;

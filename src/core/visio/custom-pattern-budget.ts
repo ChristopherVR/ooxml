@@ -3,12 +3,16 @@ import { VisioPackageError } from './package';
 
 /** A pattern takes too much. `shared` when it is the drawing as a whole that has no room left. */
 export class PatternLimit extends Error {
-	constructor(readonly shared = false) {
+	constructor(
+		readonly shared = false,
+		/** What there was too much of, where it was counted. */
+		readonly kind?: keyof PatternBudget,
+	) {
 		super();
 	}
 }
 /** What the custom patterns of one shape may still take. */
-export interface PatternBudget extends Omit<VisioPatternUse, 'omitted'> {
+export interface PatternBudget extends Omit<VisioPatternUse, 'omitted' | 'plain'> {
 	/** Path commands drawn. */
 	nodes: number;
 	/** The size of the page as SVG, as its export estimates it (`visioShapeSvgBytes`). */
@@ -22,7 +26,7 @@ export function spend(
 	kind: Exclude<keyof PatternBudget, 'checkTime' | 'chargeHeap'>,
 	amount: number,
 ): void {
-	if (!(amount <= budget[kind])) throw new PatternLimit();
+	if (!(amount <= budget[kind])) throw new PatternLimit(false, kind);
 	budget[kind] -= amount;
 	if (kind === 'nodes') spend(budget, 'work', amount);
 	else budget.checkTime();

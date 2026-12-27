@@ -10,6 +10,8 @@ const marker: VisioDiagnostic = {
 /** Bound retained strings before constructing deduplication keys. */
 export function diagnosticCollector(maxCount: number): {
 	report: Report;
+	/** Keeps the place after what is reported so far, for something that is only known later. */
+	later: () => Report;
 	/** The diagnostics, with `first` (when given) ahead of the others and within the count. */
 	finish: (first?: VisioDiagnostic) => VisioDiagnostic[];
 } {
@@ -22,7 +24,10 @@ export function diagnosticCollector(maxCount: number): {
 		truncated = true;
 		return value.slice(0, max - 1) + '…';
 	};
-	const report: Report = (code, message, context = {}) => {
+	/** Places kept for later, in the order of the list. */
+	const places: { at: number }[] = [];
+	const add = (place: { at: number } | undefined, ...given: Parameters<Report>) => {
+		const [code, message, context = {}] = given;
 		if (diagnostics.length >= maxCount) {
 			truncated = true;
 			return;
@@ -44,10 +49,18 @@ export function diagnosticCollector(maxCount: number): {
 		}
 		characters += size;
 		keys.add(key);
-		diagnostics.push(item);
+		if (!place) return void diagnostics.push(item);
+		diagnostics.splice(place.at, 0, item);
+		for (let index = places.indexOf(place); index < places.length; index++) places[index]!.at++;
 	};
+	const report: Report = (...given) => add(undefined, ...given);
 	return {
 		report,
+		later: () => {
+			const place = { at: diagnostics.length };
+			places.push(place);
+			return (...given) => add(place, ...given);
+		},
 		finish: (first) => {
 			if (first) {
 				if (diagnostics.length >= maxCount) {

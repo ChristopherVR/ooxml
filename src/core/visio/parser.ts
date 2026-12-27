@@ -327,7 +327,7 @@ export async function parseVsdxWithSheets(
 	const fieldProperties = await readVisioFieldProperties(pkg);
 	const now = visioWallClock(new Date());
 	let editCells = 0;
-	let patterns: import('./custom-patterns').CustomPatterns | undefined;
+	const patterned: import('./custom-patterns').PatternedPage[] = [];
 	for (const page of pageNodes) {
 		const id = metadata(attribute(page, 'ID') ?? '', 256, 'Page ID');
 		if (!id || pageIds.has(id))
@@ -473,19 +473,14 @@ export async function parseVsdxWithSheets(
 		};
 		pages.push(result);
 		if (context.patterned?.size && !sheetOf) {
-			patterns ??= (await loadOnDemand().catch(() => undefined))?.customPatterns(
-				masterRecords,
-				context,
-			);
-			if (patterns) patterns.draw(result, context.patterned, localReport);
-			else
-				localReport(
-					'unsupported-custom-pattern',
-					'Custom patterns are not drawn: that part of the app could not be loaded.',
-				);
+			const later = diagnosticState.later();
+			patterned.push({
+				page: result,
+				cells: context.patterned,
+				report: (code, message, extra) => later(code, message, { part, pageId: id, ...extra }),
+			});
 		}
 	}
-	patterns?.finish(pages, report);
 	checkTime();
 	if (!only) validateBackgrounds(pages, report);
 	const tooLargeToEdit = only
@@ -539,6 +534,16 @@ export async function parseVsdxWithSheets(
 			))
 			? await verifyVisioSignatures(pkg)
 			: undefined;
+	if (patterned.length) {
+		const load = await loadOnDemand().catch(() => undefined);
+		if (load) load.drawCustomPatterns(patterned, pages, masterRecords, context);
+		else
+			for (const { report: onPage } of patterned)
+				onPage(
+					'unsupported-custom-pattern',
+					'Custom patterns are not drawn: that part of the app could not be loaded.',
+				);
+	}
 	// The caller keeps the model, not the XML, unless a document cache holds on to its parts.
 	if (!cache) pkg.releaseXml();
 	return {

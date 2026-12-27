@@ -9,7 +9,7 @@ import { shapeLayers, type LayerBudget } from './layers';
 import { VISIO_METADATA_TEXT_LIMIT } from './edit-metadata-commands';
 import { VISIO_LOCK_CELLS, VISIO_LOCKS } from './shape-locks';
 import { layerPaintSheet } from './layer-paint';
-import { hasCustomPattern } from './custom-pattern-cells';
+import { customPatternCells, hasCustomPattern } from './custom-pattern-cells';
 import type { VisioGeometry, VisioLayer, VisioShape } from './model';
 import { shapeTransformDetails, geometryPaths } from './geometry';
 import { composeAffine, IDENTITY_AFFINE, type AffineMatrix } from '../geometry/affine';
@@ -328,7 +328,7 @@ export function normalizeShapes(
 						: undefined,
 			);
 			if (context.patterned && hasCustomPattern(paintSheet.cells))
-				context.patterned.set(geometry, paintSheet.cells);
+				context.patterned.set(geometry, customPatternCells(paintSheet.cells));
 			let hasGeometry = false;
 			for (const s of sheet.sections.values()) {
 				if (s.name === 'Geometry') {

@@ -67,6 +67,9 @@ export interface VisioPatternUse {
 	paints: number;
 	stops: number;
 	characters: number;
+	/** The size of the page as SVG without its patterns, and what they add to it. */
+	plain: number;
+	output: number;
 	/** A pattern was left out: it is too much for one shape or page, or for the drawing as a whole. */
 	omitted?: 'page' | 'drawing';
 }

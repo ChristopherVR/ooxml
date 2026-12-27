@@ -1,5 +1,5 @@
 import type { VisioPatternPaint } from './model';
-import { PatternLimit, type PatternBudget } from './custom-pattern-budget';
+import { PatternLimit, spend, type PatternBudget } from './custom-pattern-budget';
 import { firstAbove, type Placement } from './custom-pattern-outline';
 import { patternPaints, type PatternInks } from './custom-pattern-paint';
 import { lineRows, lineStrips, type Strip } from './custom-pattern-path';
@@ -43,9 +43,10 @@ export function linePatternPaints(
 	const corners = mode === STRETCH ? 'join' : mode === 0 ? 'trim' : 'pass';
 	for (const strip of lineStrips(lineRows(path, budget), half * scale, corners)) {
 		const count = mode === STRETCH ? 1 : repeats(strip.length, width * scale);
-		if (!((places.length + count) * Math.max(1, source.nodes) <= budget.nodes))
-			throw new PatternLimit();
-		budget.checkTime();
+		const room = Math.min(budget.nodes, budget.work);
+		if (!((places.length + count) * Math.max(1, source.nodes) <= room)) throw new PatternLimit();
+		// Paid before they are made: a later stretch may still be too much for the shape.
+		spend(budget, 'work', count);
 		const step = strip.length / count;
 		const rigid = mode === TILE || mode === ANNOTATE;
 		if (rigid && step < width * scale * 0.999) overlapping = true;

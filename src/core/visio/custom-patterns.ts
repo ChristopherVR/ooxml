@@ -1,6 +1,7 @@
 // Patterns a drawing defines itself: line patterns, line ends and fill patterns whose cell names a
 // master with USE("name"). Read on demand, since few drawings have one. The result is plain outlines
 // on the geometry of each shape, so every way of drawing a page shows them the same.
+import { getSubstituteFontFamily } from '../text';
 import { PatternLimit, type PatternBudget } from './custom-pattern-budget';
 import {
 	CUSTOM_PATTERN_CELLS,
@@ -15,7 +16,15 @@ import {
 	readPatternSource,
 	type PatternSource,
 } from './custom-pattern-source';
-import { LIMITS, PATTERN_BUDGET, patternsFitScene, SHAPE_BUDGET } from './custom-pattern-use';
+import {
+	EXPORT_BYTES,
+	fitsExport,
+	LIMITS,
+	PATTERN_BUDGET,
+	patternOutputs,
+	patternsFitScene,
+	SHAPE_BUDGET,
+} from './custom-pattern-use';
 import { visioLineJumpPaths } from './line-jumps';
 import type { MasterRecord } from './master-list';
 import type { VisioGeometry, VisioPage, VisioPatternUse, VisioShape } from './model';
@@ -32,49 +41,100 @@ const FALLBACK: Record<CustomPatternCell, readonly [code: string, name: string, 
 	EndArrow: ['unsupported-custom-line-end', 'line end', 'the line is shown without it'],
 };
 const TOO_OFTEN = 'it repeats too often',
-	NO_ROOM = 'the drawing has too many custom patterns';
+	NO_ROOM = 'the drawing has too many custom patterns',
+	TOO_LARGE = 'the page would be too large to export';
+const NOTHING = { work: 0, paints: 0, stops: 0, characters: 0, plain: 0, output: 0 };
 
-const MEGABYTE = 1024 * 1024;
-/** What an SVG export allows a page, and the part of it kept for what is not counted here. */
-const EXPORT = 16 * MEGABYTE;
-const RESERVE = 1.5 * MEGABYTE;
-/** The most a page's patterns may take of it, so that the page stays quick to draw. */
-const PAGE_OUTPUT = 10 * MEGABYTE;
+/** The most a page's patterns may add to its SVG, so that the page stays quick to draw. */
+const PAGE_OUTPUT = 10 * 1024 * 1024;
 /** The size of one notice in the export, and how many a page can have before they are cut off. */
 const NOTICE = 4500;
 const MAX_NOTICES = 1000;
-/** The longest list of substitutes painted after a font's own name. */
-export const FONT_LIST = 160;
 
-/**
- * What the patterns of a page may add to its SVG after everything else on it. A background is drawn
- * with the page before it, so each of the two only counts on half.
- */
-function outputRoom(page: VisioPage, patterned: number): number {
-	let own = RESERVE + Math.min(patterned, MAX_NOTICES) * NOTICE;
+/** The size of a page as SVG without its custom patterns, as its export estimates it. */
+function plainBytes(page: VisioPage, patterned = 0): number {
+	let bytes = Math.min(patterned, MAX_NOTICES) * NOTICE;
 	const images = new Map<Uint8Array, Set<string>>();
+	const fonts = new Map<string, number>();
+	const fontLength = (family: string) => {
+		let length = fonts.get(family);
+		if (length === undefined) fonts.set(family, (length = getSubstituteFontFamily(family).length));
+		return length;
+	};
 	const stack = [...page.shapes];
 	while (stack.length) {
 		const shape = stack.pop()!;
 		if (shape.hidden && visioHidesMembers(shape)) continue;
-		own += visioShapeSvgBytes(shape, images, (family) => family.length + FONT_LIST);
+		bytes += visioShapeSvgBytes(shape, images, fontLength);
 		for (const child of shape.children) stack.push(child);
 	}
-	const shared = page.isBackground || page.backgroundPageId !== undefined;
-	return Math.max(0, Math.min(PAGE_OUTPUT, EXPORT / (shared ? 2 : 1) - own));
+	return bytes;
 }
 
-export interface CustomPatterns {
-	/** Adds the patterns to the shapes of a page whose geometry is in page inches. */
-	draw(page: VisioPage, patterned: ReadonlyMap<VisioGeometry[], Cells>, report: Report): void;
-	/** Takes the patterns off the last pages again where the drawing as a whole became too large. */
-	finish(pages: readonly VisioPage[], report: Report): void;
+/** A page with custom patterns whose geometry is in page inches, and the cells that name them. */
+export interface PatternedPage {
+	page: VisioPage;
+	cells: ReadonlyMap<VisioGeometry[], Cells>;
+	report: Report;
 }
 
-export function customPatterns(
+/**
+ * Adds custom patterns to the shapes of a drawing. This comes after everything else in it is read:
+ * what the patterns take can then not keep the rest from opening.
+ */
+export function drawCustomPatterns(
+	uses: readonly PatternedPage[],
+	pages: readonly VisioPage[],
 	records: readonly MasterRecord[],
 	context: ShapeContext,
-): CustomPatterns {
+): void {
+	const draw = patternDrawer(records, context);
+	for (const use of uses) draw(use);
+	const reports = new Map(uses.map(({ page, report }) => [page, report]));
+	/** Takes the patterns off a page again. */
+	const strip = (page: VisioPage, reason: string) => {
+		const { plain } = page.patternUse!;
+		page.patternUse = { ...NOTHING, plain, omitted: 'drawing' };
+		const stack: VisioShape[] = [...page.shapes];
+		while (stack.length) {
+			const shape = stack.pop()!;
+			for (const geometry of shape.geometry) delete geometry.pattern;
+			for (const child of shape.children) stack.push(child);
+		}
+		reports.get(page)!('unsupported-custom-pattern', `Custom patterns are not drawn: ${reason}.`);
+	};
+	for (let at = uses.length - 1; at >= 0 && !patternsFitScene(pages, context.maxShapes); at--)
+		strip(uses[at]!.page, NO_ROOM);
+	// A background is drawn with every page before it, so together they can be too large to export.
+	const byId = new Map(pages.map((page) => [page.id, page]));
+	const layersOf = (page: VisioPage) => {
+		const layers = new Set<VisioPage>();
+		for (let at: VisioPage | undefined = page; at && !layers.has(at);) {
+			layers.add(at);
+			at = byId.get(at.backgroundPageId ?? '');
+		}
+		return [...layers];
+	};
+	for (const [page, { plain, output }] of patternOutputs(pages))
+		if (output && Number.isNaN(plain))
+			for (const layer of layersOf(page))
+				layer.patternUse ??= { ...NOTHING, plain: plainBytes(layer) };
+	for (;;) {
+		context.checkTime();
+		const [large] = [...patternOutputs(pages)].find(([, sum]) => !fitsExport(sum)) ?? [];
+		if (!large) return;
+		const output = (page: VisioPage) => page.patternUse!.output;
+		strip(
+			layersOf(large).reduce((most, page) => (output(page) > output(most) ? page : most)),
+			TOO_LARGE,
+		);
+	}
+}
+
+function patternDrawer(
+	records: readonly MasterRecord[],
+	context: ShapeContext,
+): (use: PatternedPage) => void {
 	const known = new Map<string, { source: PatternSource | string; work: number }>();
 	const total = { ...PATTERN_BUDGET };
 	const readSource = (name: string, cell: CustomPatternCell) => {
@@ -94,8 +154,9 @@ export function customPatterns(
 		return found;
 	};
 
-	const draw: CustomPatterns['draw'] = (page, patterned, report) => {
-		const use: VisioPatternUse = { work: 0, paints: 0, stops: 0, characters: 0 };
+	return ({ page, cells: patterned, report }) => {
+		const plain = plainBytes(page, patterned.size);
+		const use: VisioPatternUse = { ...NOTHING, plain };
 		page.patternUse = use;
 		const take = (key: (typeof LIMITS)[number], amount: number) => {
 			use[key] += amount;
@@ -122,7 +183,8 @@ export function customPatterns(
 			seen.add(found);
 			return found.source;
 		};
-		let output = outputRoom(page, patterned.size);
+		const room = plain > EXPORT_BYTES ? PAGE_OUTPUT : Math.min(PAGE_OUTPUT, EXPORT_BYTES - plain);
+		let output = room;
 		let jumps: ReturnType<typeof visioLineJumpPaths> | undefined;
 		const pending = [...page.shapes];
 		/** Members of a group turned in 3-D, which are projected with it. */
@@ -175,29 +237,14 @@ export function customPatterns(
 					const shared = limit.shared || short;
 					if (shared) use.omitted = 'drawing';
 					use.omitted ??= 'page';
-					fail(cell, shared ? NO_ROOM : TOO_OFTEN);
+					const large = limit.kind === 'output' && room < PAGE_OUTPUT;
+					fail(cell, shared ? NO_ROOM : large ? TOO_LARGE : TOO_OFTEN);
 				},
 				() => about('A custom pattern holds a gradient that is only drawn approximately.'),
 			);
 			({ output } = left);
 			for (const key of LIMITS) take(key, given[key] - left[key]);
 		}
+		use.output = room - output;
 	};
-	const finish: CustomPatterns['finish'] = (pages, report) => {
-		for (let at = pages.length - 1; at >= 0 && !patternsFitScene(pages, context.maxShapes); at--) {
-			const page = pages[at]!;
-			if (!page.patternUse) continue;
-			page.patternUse = { work: 0, paints: 0, stops: 0, characters: 0, omitted: 'drawing' };
-			const stack: VisioShape[] = [...page.shapes];
-			while (stack.length) {
-				const shape = stack.pop()!;
-				for (const geometry of shape.geometry) delete geometry.pattern;
-				for (const child of shape.children) stack.push(child);
-			}
-			report('unsupported-custom-pattern', `Custom patterns are not drawn: ${NO_ROOM}.`, {
-				pageId: page.id,
-			});
-		}
-	};
-	return { draw, finish };
 }

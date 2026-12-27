@@ -1,8 +1,11 @@
 import { visioRenderedGradientStopCount } from './native-gradient-stops';
 import type { VisioFillGradient, VisioPage, VisioPatternUse } from './model';
 
+export const LIMITS = ['work', 'paints', 'stops', 'characters'] as const;
+type PatternTotals = Pick<VisioPatternUse, (typeof LIMITS)[number]>;
+
 /** What all custom patterns of a drawing may take, well inside the limits of a scene. */
-export const PATTERN_BUDGET: VisioPatternUse = {
+export const PATTERN_BUDGET: PatternTotals = {
 	work: 2_000_000,
 	paints: 5000,
 	stops: 60_000,
@@ -12,14 +15,16 @@ export const PATTERN_BUDGET: VisioPatternUse = {
 const SCENE = { shapes: 25_000, geometry: 100_000, characters: 16_000_000, stops: 100_000 };
 
 /** The most one shape may take: more would be slow to draw. `work` also counts samples of its lines. */
-export const SHAPE_BUDGET: VisioPatternUse & { nodes: number } = {
+export const SHAPE_BUDGET: PatternTotals & { nodes: number } = {
 	nodes: 60_000,
 	work: 150_000,
 	paints: 2500,
 	stops: 20_000,
 	characters: 2_000_000,
 };
-export const LIMITS = ['work', 'paints', 'stops', 'characters'] as const;
+
+/** What an SVG export allows a page, less what is not counted here. */
+export const EXPORT_BYTES = 14.5 * 1024 * 1024;
 
 /** A gradient's stops as they are painted, in each of its parts. */
 export const paintedStops = (gradient: VisioFillGradient | undefined): number =>
@@ -58,6 +63,35 @@ export function patternsFitScene(
 	);
 }
 
+/** The SVG sizes of each page together with the backgrounds drawn behind it; NaN where not known. */
+export function patternOutputs(
+	pages: readonly VisioPage[],
+): Map<VisioPage, { plain: number; output: number }> {
+	const byId = new Map(pages.map((page) => [page.id, page]));
+	const sums: ReturnType<typeof patternOutputs> = new Map();
+	for (const page of pages) {
+		const chain: VisioPage[] = [];
+		let at: VisioPage | undefined = page;
+		for (; at && !sums.has(at); at = byId.get(at.backgroundPageId ?? '')) {
+			// Backgrounds that go round in a circle end here.
+			sums.set(at, { plain: 0, output: 0 });
+			chain.push(at);
+		}
+		let { plain, output } = (at && sums.get(at)) ?? { plain: 0, output: 0 };
+		while (chain.length) {
+			const here = chain.pop()!;
+			const use = here.patternUse;
+			plain += use?.plain ?? NaN;
+			output += use?.output ?? 0;
+			sums.set(here, { plain, output });
+		}
+	}
+	return sums;
+}
+/** A page too large to export without any pattern loses nothing by them. */
+export const fitsExport = ({ plain, output }: { plain: number; output: number }): boolean =>
+	!output || plain > EXPORT_BYTES || plain + output <= EXPORT_BYTES;
+
 /**
  * Whether pages that were read apart hold the custom patterns that one read of the drawing would give
  * them. That read must have room for every pattern drawn, and, for a pattern left out, as much as the
@@ -71,6 +105,7 @@ export function patternsMerge(pages: readonly VisioPage[], maxShapes?: number): 
 			(key) =>
 				usedBy(pages, key) <= PATTERN_BUDGET[key] - (omitted.has('page') ? SHAPE_BUDGET[key] : 0),
 		) &&
-		patternsFitScene(pages, maxShapes)
+		patternsFitScene(pages, maxShapes) &&
+		[...patternOutputs(pages).values()].every(fitsExport)
 	);
 }

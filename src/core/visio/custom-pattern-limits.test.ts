@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mergeVisioPages, parseVsdxPages } from './parse-incremental';
-import { FONT_SUBSTITUTION_MAP, getSubstituteFontFamily } from '../text';
+import { getSubstituteFontFamily } from '../text';
 import { PATTERN_BUDGET } from './custom-pattern-use';
-import { FONT_LIST } from './custom-patterns';
 import { visioPatternShapes } from './pattern-shapes';
 import { visioShapeSvgBytes } from './ui/svg-estimate';
 import type { VisioPage } from './model';
@@ -137,7 +136,8 @@ describe('limits of custom patterns', () => {
 		const size = page!.shapes
 			.flatMap((item) => [item, ...visioPatternShapes(item)])
 			.reduce(
-				(sum, item) => sum + visioShapeSvgBytes(item, images, (font) => font.length + FONT_LIST),
+				(sum, item) =>
+					sum + visioShapeSvgBytes(item, images, (font) => getSubstituteFontFamily(font).length),
 				0,
 			);
 		const notices = model.diagnostics.reduce(
@@ -146,12 +146,11 @@ describe('limits of custom patterns', () => {
 		);
 		expect(size + notices).toBeLessThan(16 * 1024 * 1024 - 100_000);
 	});
-	it('counts on the longest list of substitute fonts', () => {
-		for (const [font, substitutes] of Object.entries(FONT_SUBSTITUTION_MAP)) {
-			expect(getSubstituteFontFamily(font).length).toBeLessThan(font.length + FONT_LIST);
-			for (const other of substitutes)
-				expect(getSubstituteFontFamily(other).length).toBeLessThan(other.length + FONT_LIST);
-		}
+	it('keeps a custom end on a line of very many arcs', async () => {
+		const pen = cell('LineWeight', 0.1) + cell('EndArrow', 254, use('dots'));
+		const open = manyArcs(3001, pen).replace('IX="0">', `IX="0">${cell('NoFill', 1)}`);
+		const { pattern, notices } = await draw(open, [{ name: 'dots', flags: 2 }]);
+		expect([pattern!.over!.length, notices]).toEqual([1, []]);
 	});
 	it('takes both custom ends off a line where one is too much', async () => {
 		const huge = many(400, (id) => shape(String(id + 4), box(0.2) + rectangle));
@@ -214,6 +213,85 @@ describe('custom patterns on several pages', () => {
 		const previous = { ...whole, pages: [{ ...page, patternUse: near }, whole.pages[1]!] };
 		const partial = { ...whole, pages: [whole.pages[1]!], diagnostics: [] };
 		expect(mergeVisioPages(previous, partial, ['1'])).toBeUndefined();
+	});
+	const captions = (count: number, characters: number, size = 1) =>
+		many(count, (id) =>
+			shape(
+				String(id),
+				box(size) +
+					(id <= 5 ? cell('FillPattern', 254, use('dots')) : cell('FillPattern', 1)) +
+					rectangle +
+					`<Text>${'words '.repeat(20).slice(0, characters)}</Text>`,
+			),
+		);
+	const onBackground = (front: string, back: string, size = 0.2) =>
+		fixture({
+			pages: [
+				{ id: '0', contents: `<Shapes>${front}</Shapes>`, attributes: 'BackPage="1"' },
+				{ id: '1', contents: `<Shapes>${back}</Shapes>`, attributes: 'Background="1"' },
+			],
+			masters: patternMasters([{ name: 'dots', flags: 4, size }]),
+		});
+	it('draws the patterns of a page with much text and a background', async () => {
+		const model = await parseVsdx(await onBackground(captions(180, 25), ''));
+		expect([patterned(model.pages[0]!), patternNotices(model)]).toEqual([5, []]);
+		// Such a page is too large to export with or without them.
+		const { model: large } = await draw(captions(600, 25), [{ name: 'dots', flags: 4 }]);
+		expect([patterned(large.pages[0]!), patternNotices(large)]).toEqual([5, []]);
+	});
+	it('takes patterns off where only a page and its background together are too large', async () => {
+		const fills = (count: number) => many(count, (id) => filled(id, 'dots', 8));
+		const bytes = await onBackground(fills(30), fills(30), 0.2);
+		const model = await parseVsdx(bytes);
+		expect(model.pages.map(patterned)).toEqual([0, 30]);
+		expect(patternNotices(model)).toEqual([
+			{
+				code: 'unsupported-custom-pattern',
+				message: 'Custom patterns are not drawn: the page would be too large to export.',
+				shapeId: undefined,
+			},
+		]);
+		// A page read apart cannot tell, so the whole drawing is read again.
+		expect(await parseVsdxPages(bytes, model, ['0'])).toBeUndefined();
+	});
+	it('reads one of two pages again where one is the background of the other', async () => {
+		const bytes = await onBackground(captions(8, 5), captions(6, 5));
+		const whole = await parseVsdx(bytes);
+		expect(whole.pages.map(patterned)).toEqual([5, 5]);
+		for (const id of ['0', '1']) expect(await parseVsdxPages(bytes, whole, [id])).toEqual(whole);
+	});
+	it('leaves the memory a later page needs, and keeps the notices of each page together', async () => {
+		const pages = (pattern: number) =>
+			fixture({
+				pages: [
+					many(20, (id) => filled(id, 'fine', 8)) + filled(21, 'gone', 1),
+					many(300, (id) => shape(String(id))) + filled(301, 'gone', 1),
+				].map((contents, index) => ({
+					id: String(index),
+					contents: `<Shapes>${contents.replaceAll('254', String(pattern))}</Shapes>`,
+				})),
+				masters: patternMasters([{ name: 'fine', flags: 4, size: 0.2 }]),
+			});
+		const [plain, custom] = [await pages(1), await pages(254)];
+		const read = (bytes: Uint8Array, maxXmlHeapBytes: number) =>
+			parseVsdx(bytes, { limits: { maxXmlHeapBytes } });
+		let [low, high] = [0, 64 * 1024 * 1024];
+		while (high - low > 1024) {
+			const middle = Math.floor((low + high) / 2);
+			const opens = await read(plain, middle).then(
+				() => true,
+				() => false,
+			);
+			if (opens) high = middle;
+			else low = middle;
+		}
+		// The formulas that name the patterns take a little themselves.
+		const model = await read(custom, high + 200_000);
+		expect(patterned(model.pages[0]!)).toBe(20);
+		const { diagnostics } = await read(custom, 64 * 1024 * 1024);
+		const ids = diagnostics.flatMap(({ pageId }) => pageId ?? []);
+		expect(ids).toEqual([...ids].sort());
+		expect(new Set(ids)).toEqual(new Set(['0', '1']));
 	});
 	it('takes patterns off again where the drawing would hold too many outlines', async () => {
 		const bytes = await fixture({
