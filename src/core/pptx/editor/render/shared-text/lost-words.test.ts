@@ -36,6 +36,14 @@ describe('next to a word that lost', () => {
 		expect([winner.isTold, loser.isTold]).toStrictEqual([false, true]);
 	});
 
+	it('keeps it also when its author had changed that word twice', () => {
+		const { loser, winner } = changeBoth('Total 120 euro');
+		loser.finish();
+		loser.type(6, '180', 3);
+		loser.type(6, 'about ');
+		expect(result(winner, loser)).toMatch(/^Total (725 about|about 725) +euro$/u);
+	});
+
 	it('takes a letter out with it that was only put in front of it', () => {
 		const { loser, winner } = changeBoth('Total 120 euro');
 		loser.type(6, '9');

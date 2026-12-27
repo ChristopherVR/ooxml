@@ -130,7 +130,7 @@ class ConflictSearch implements Conflicts {
 	}
 
 	/** The living letters of a version, with what its author added to the word since. */
-	#wordAt(note: WordNote): number[] {
+	#wordAt(note: WordNote, isReplaced: boolean): number[] {
 		const all = this.#places.of(note);
 		const alive = new Set(all.filter((place) => this.#units[place]!.alive));
 		if (all.length === 0) {
@@ -138,6 +138,9 @@ class ConflictSearch implements Conflicts {
 		}
 		// Somebody may have taken the word out while its author went on with it.
 		const isGone = alive.size === 0;
+		if (isGone && isReplaced) {
+			return [];
+		}
 		const isAdded = (place: number): boolean => {
 			const { client, origin, rightOrigin } = this.#units[place]!;
 			const ids = [origin, rightOrigin].flatMap((id) => id ?? []);
@@ -170,8 +173,18 @@ class ConflictSearch implements Conflicts {
 
 	/** Take out all but one version of each word; returns those that stay. */
 	#keepBest(notes: readonly WordNote[]): Word[] {
-		const words = versionsOf(notes)
-			.map((version) => ({ ...version, at: this.#wordAt(version.note) }))
+		const versions = versionsOf(notes);
+		// What its author made another word of: nothing beside it belongs to it any more.
+		const replaced = new Set(
+			versions.flatMap(({ note, path }) =>
+				path.filter((item) => item !== note && item.client === note.client),
+			),
+		);
+		const words = versions
+			.map((version) => ({
+				...version,
+				at: this.#wordAt(version.note, replaced.has(version.note)),
+			}))
 			.filter(({ at }) => at.length > 0)
 			.sort(compareVersions);
 		const textOf = ({ at }: Word): string => at.map((place) => this.#units[place]!.char).join('');
