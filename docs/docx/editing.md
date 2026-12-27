@@ -103,7 +103,8 @@ Word. **Keep Text Only** pastes the number of a note as text.
 A section break is not copied, only the text around it. A list never joins one of the other
 document, a picture bullet becomes a character, and a control loses its link to data stored in the
 file it came from. While several people edit one document, a style that it does not have is not added,
-and its text is plain.
+and its text is plain. A table whose table style the document does not have keeps the formatting of its own
+cells only.
 
 Between tabs, and after the page is loaded again, use Ctrl+C and Ctrl+V (Command on a Mac): the
 ribbon's Paste button pastes the text there, with a note reference as its number and without comments,
