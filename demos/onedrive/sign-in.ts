@@ -90,7 +90,7 @@ export function createDemoOneDriveSignIn(): DemoOneDriveSignIn {
 			.catch(() => null));
 
 	let lastError: string | undefined;
-	async function signIn(): Promise<CloudAccount> {
+	async function askAndSignIn(): Promise<CloudAccount> {
 		const config = configured();
 		try {
 			if (config.fromEnv) {
@@ -130,6 +130,12 @@ export function createDemoOneDriveSignIn(): DemoOneDriveSignIn {
 		ownDrive = null;
 		return { name: session.account };
 	}
+	/** A second click while the first one is still asking joins it. */
+	let pending: Promise<CloudAccount> | undefined;
+	const signIn = () =>
+		(pending ??= askAndSignIn().finally(() => {
+			pending = undefined;
+		}));
 
 	return {
 		getAccessToken,

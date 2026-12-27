@@ -145,9 +145,9 @@ async function openModel(model: ReturnType<typeof createDocument>, fileName: str
 get('onedrive').addEventListener('click', (event) => {
 	event.stopPropagation();
 	void (async () => {
-		const file = await pickCloudFile(oneDrive, ['docx']);
-		if (!file) return;
 		try {
+			const file = await pickCloudFile(oneDrive, ['docx']);
+			if (!file) return;
 			await (await showEditor()).openCloudFile(file);
 		} catch (error) {
 			get('workspace').hidden = true;

@@ -113,11 +113,12 @@ export function createWorkspace(doc: Document = document): Workspace {
 	async function openFromOneDrive(): Promise<void> {
 		const provider = fileProviders[0];
 		if (!provider) return;
-		const file = await pickCloudFile(provider, ['vsdx']);
-		if (!file || !viewer) return;
-		const request = ++requestId;
-		errorBox.hidden = true;
+		let request = requestId;
 		try {
+			const file = await pickCloudFile(provider, ['vsdx']);
+			if (!file || !viewer) return;
+			request = ++requestId;
+			errorBox.hidden = true;
 			await viewer.element.openCloudFile(file);
 			if (request !== requestId) return;
 			fileName.textContent = file.fileName;

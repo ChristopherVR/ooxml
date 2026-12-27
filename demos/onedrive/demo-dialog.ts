@@ -20,8 +20,10 @@ export abstract class DemoDialog<Result> extends OfficeElement {
 	static override styles = controlStyles(css);
 	protected result: Result | undefined;
 
+	/** Resolves undefined when the user closes it, or when it is already open (a second click). */
 	async ask(): Promise<Result | undefined> {
 		await defineOfficeCloudDialog();
+		if (document.querySelector(this.localName)) return undefined;
 		this.classList.toggle('dark-page', prefersDark());
 		return new Promise((resolve) => {
 			this.addEventListener('office-dialog-closed', () => {

@@ -4,7 +4,7 @@
  * reads saved only once the upload landed; a failed upload leaves it unsaved; a file on another
  * drive opens read-only.
  */
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { clickInEditor, openSample, saveButton, saveStateLabel, fileNameLabel } from './helpers';
 import { savedDocument } from './saved-document';
 import { ONEDRIVE_TEST_TOKEN, routeOneDriveGraph, type DoubleFile } from './support/onedrive-graph';
@@ -157,4 +157,49 @@ test('This device keeps the Browse button', async ({ page }) => {
 		.locator('.dve-backstage .item', { hasText: /^Open$/ })
 		.click();
 	await expect(editor(page).getByRole('button', { name: 'Browse…' })).toBeVisible();
+});
+
+test('start page: one dialog for two clicks while its code loads, and again after it failed', async ({
+	page,
+}) => {
+	await page.goto('/?framework=vanilla');
+	await page.locator('html[data-demo-ready="true"]').waitFor({ state: 'attached' });
+	let requests = 0;
+	let answer = (route: Route) => route.abort();
+	await page.route(/\/cloud-dialog/, (route) => {
+		requests++;
+		return answer(route);
+	});
+	const dialog = page.locator('ooxml-demo-cloud-picker');
+	await page.locator('#onedrive').click();
+	await expect(page.locator('#landing-error')).toBeVisible();
+	await expect(dialog).toHaveCount(0);
+	expect(requests).toBe(1);
+
+	answer = async (route) => {
+		await new Promise((resolve) => setTimeout(resolve, 400));
+		await route.continue();
+	};
+	await page.locator('#onedrive').click();
+	await page.locator('#onedrive').click();
+	await expect(dialog.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+	await page.waitForTimeout(500);
+	await expect(dialog).toHaveCount(1);
+});
+
+test('says that the files cannot be shown when their code does not load, and tries again', async ({
+	page,
+}) => {
+	await openSample(page, 'vanilla');
+	let offline = true;
+	await page.route(/\/cloud-files/, (route) => (offline ? route.abort() : route.continue()));
+	await openOneDrivePlace(page);
+	const places = editor(page).locator('office-ui-open-places');
+	await expect(places.getByRole('alert')).toHaveText(
+		'Your files could not be shown. Check your connection.',
+	);
+	offline = false;
+	await places.getByRole('button', { name: 'Try again' }).click();
+	await expect(cloud(page).getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+	await expect(places.getByRole('tab', { name: 'OneDrive' })).toBeFocused();
 });

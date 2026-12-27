@@ -50,9 +50,6 @@ select {
 	font: inherit;
 	font-weight: 400;
 }
-input[aria-invalid='true'] {
-	border-color: var(--office-danger);
-}
 input:focus-visible,
 select:focus-visible,
 summary:focus-visible {

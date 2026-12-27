@@ -144,9 +144,9 @@ get('blank').addEventListener('click', (event) => {
 get('onedrive').addEventListener('click', (event) => {
 	event.stopPropagation();
 	void (async () => {
-		const file = await pickCloudFile(oneDrive, ['xlsx']);
-		if (!file) return;
 		try {
+			const file = await pickCloudFile(oneDrive, ['xlsx']);
+			if (!file) return;
 			await (await showEditor()).openCloudFile(file);
 			setLoading(false);
 		} catch (error) {
