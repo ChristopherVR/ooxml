@@ -76,8 +76,8 @@ export class TypedVersion {
 		this.#open = { textId, text, ranges, targets, timer: this.#timer(), isEmpty: false };
 	}
 
-	#note(textId: string, clock: number, targets: readonly Range[]): Range {
-		const range = { client: this.#page.clientID, clock, length: MAX_OPEN };
+	#note(textId: string, clock: number, targets: readonly Range[], length = MAX_OPEN): Range {
+		const range = { client: this.#page.clientID, clock, length };
 		this.#page.notes.add(textId, { kind: 'changing', ...range, targets });
 		return range;
 	}
@@ -88,10 +88,9 @@ export class TypedVersion {
 		if (open) {
 			const { ranges, targets, textId } = open;
 			const last = ranges.at(-1)!;
-			const length = Math.max(clock - last.clock, 1);
-			this.#page.notes.add(textId, { kind: 'changed', ...last, length, targets });
+			const closed = this.#note(textId, last.clock, targets, Math.max(clock - last.clock, 1));
 			const next = this.#note(textId, this.#page.clock(), targets);
-			this.#open = { ...open, ranges: [...ranges.slice(0, -1), { ...last, length }, next] };
+			this.#open = { ...open, ranges: [...ranges.slice(0, -1), closed, next] };
 		}
 	}
 
@@ -145,8 +144,15 @@ export class TypedVersion {
 		clearTimeout(open.timer);
 		this.#open = undefined;
 		const { ranges, targets, text, textId } = open;
+		const { notes, clientID } = this.#page;
 		const range = ranges.at(-1)!;
+		// Where a repair cut it, or put its first letters again (`TypedWords.rejoin`).
+		for (const note of notes.of(textId)) {
+			if (note.kind === 'changing' && note.client === clientID && note.clock !== range.clock) {
+				notes.add(textId, { ...note, kind: 'changed' });
+			}
+		}
 		const length = lastOf(units ?? unitsOf(text) ?? [], range) + 1 - range.clock;
-		this.#page.notes.add(textId, { kind: 'changed', ...range, length, targets });
+		notes.add(textId, { kind: 'changed', ...range, length, targets });
 	}
 }

@@ -2,6 +2,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { leaveAll, meet, type Person, room } from './test-support/shared-people';
+import { YDOC_TEXTS_KEY } from './word-notes';
+
+/** What the room has for a word that is still being typed. */
+const CHANGING = 6;
 
 afterEach(() => {
 	leaveAll();
@@ -51,6 +55,23 @@ describe('next to a word that lost', () => {
 		vi.advanceTimersByTime(20_000);
 		meet(ann, bob);
 		expect([ann.text, bob.text]).toStrictEqual(['Total 725 euro', 'Total 725 euro']);
+	});
+});
+
+describe('a word that is moved while it is typed', () => {
+	it('is written once its author is done, with all its parts', () => {
+		const [bob, ann] = room('Total 120 euro') as [Person, Person];
+		const typing = ann.typing(6, '725', 3);
+		typing.next();
+		meet(bob, ann);
+		bob.type(7, ' net');
+		typing.next();
+		meet(bob, ann);
+		typing.next();
+		expect(result(bob, ann)).toMatch(/^Total +(725 +net|net +725) +euro$/u);
+		const notes = Object.values(ann.doc.getMap(YDOC_TEXTS_KEY).toJSON()).filter(Array.isArray);
+		expect(notes.length).toBeGreaterThan(1);
+		expect(notes.map(([kind]) => kind)).not.toContain(CHANGING);
 	});
 });
 
