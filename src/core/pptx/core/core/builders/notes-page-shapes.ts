@@ -6,8 +6,9 @@
  * of the part stays as it is, including the objects the model does not hold (tables, groups,
  * charts).
  */
-import type { PptxElement, XmlObject } from '../../types';
+import type { PptxElement, PptxSlide, XmlObject } from '../../types';
 import { notesTextBoxBody, notesTextBoxText } from '../../utils/notes-text-box';
+import { isSharedSlide } from '../../utils/shared-model';
 import { notesShapeRole } from '../runtime/notes-body-shapes';
 import {
 	asObject,
@@ -17,6 +18,7 @@ import {
 	isAddedNotesShape,
 	missingNode,
 	nodeIdOf,
+	nonVisual,
 	placeNotesShape,
 	textBoxNode,
 } from './notes-page-shape-nodes';
@@ -113,6 +115,32 @@ const keptIds = (
 	new Set(
 		elements ? entries.values() : [...(known?.keys() ?? [])].filter((id) => !isAddedNotesId(id)),
 	);
+
+/**
+ * The objects that only the file of another person in a shared deck has. `tree` is the page as it is
+ * here, if there is one; the slide picture and the notes are on every page.
+ */
+export function foreignNotesShapes(
+	slide: PptxSlide,
+	known?: KnownNotesShapes,
+	tree?: XmlObject,
+): PptxElement[] {
+	if (!slide.notesShapes || !isSharedSlide(slide)) return [];
+	const entries = entryIds(slide.notesShapes, known);
+	const here = new Set(
+		tree && [...nodesOf(tree, 'p:sp'), ...nodesOf(tree, 'p:pic')].map((node) => nodeIdOf(node)),
+	);
+	return slide.notesShapes.filter((element) => {
+		const id = nodeIdOf(element.rawXml);
+		return (
+			id !== '' &&
+			!isAddedNotesShape(element) &&
+			!isPageHolder(element.rawXml!) &&
+			!known?.has(entries.get(element)!) &&
+			!here.has(id)
+		);
+	});
+}
 
 /** Whether `elements` say something else than the part does. */
 export function notesShapesChanged(
@@ -232,11 +260,15 @@ function highestId(value: unknown): number {
 	return highest;
 }
 
-/** Bring `tree` (the part's `p:spTree`) in line with `elements`, and return what it now holds. */
+/**
+ * Bring `tree` (the part's `p:spTree`) in line with `elements`, and return what it now holds.
+ * `foreign` is the markup for {@link foreignNotesShapes}.
+ */
 export function writeNotesPageShapes(
 	tree: XmlObject,
 	elements: readonly PptxElement[] | undefined,
 	known: KnownNotesShapes | undefined,
+	foreign?: ReadonlyMap<PptxElement, XmlObject>,
 ): KnownNotesShapes {
 	const next: KnownNotesShapes = new Map(known);
 	const lists = { 'p:sp': nodesOf(tree, 'p:sp'), 'p:pic': nodesOf(tree, 'p:pic') };
@@ -267,14 +299,18 @@ export function writeNotesPageShapes(
 		const added = isAddedNotesShape(element);
 		const entryId = entries.get(element)!;
 		const entry = next.get(entryId);
-		if (!entry && !added) continue;
+		const brought = foreign?.get(element);
+		// The place somebody gave the slide picture or the notes on a page that is new here.
+		const holder =
+			!known && !added && authoredFrame(element.rawXml ?? {}) && isPageHolder(element.rawXml!);
+		if (!entry && !added && !brought && !holder) continue;
 		const key = shapeKey(element);
 		// An object that comes back gets its former id again, unless that is taken.
 		let nodeId = entry && (entry.present || !byId.has(entry.nodeId)) ? entry.nodeId : undefined;
 		let node = entry?.present ? byId.get(entry.nodeId) : undefined;
-		if (!node && added && element.placeholderType) {
+		if (!node && (holder || (added && element.placeholderType))) {
 			// The part has this placeholder already, in its master's place.
-			const role = element.placeholderType.toLowerCase();
+			const role = element.placeholderType?.toLowerCase() || 'body';
 			node = lists['p:sp'].find((shape) =>
 				role === 'body' ? notesShapeRole(shape) === 'body' : placeholderType(shape) === role,
 			);
@@ -283,8 +319,9 @@ export function writeNotesPageShapes(
 		if (node && entry?.key === key) continue;
 		if (!node) {
 			nodeId ??= String((free += 1));
-			node = missingNode(element, nodeId);
+			node = brought ?? missingNode(element, nodeId);
 			if (!node) continue;
+			if (brought) nonVisual(node)!['@_id'] = nodeId;
 			lists[node['p:nvPicPr'] ? 'p:pic' : 'p:sp'].push(node);
 		} else if (added && !element.placeholderType && nodeId) {
 			node['p:txBody'] = textBoxNode(nodeId, element)['p:txBody'];

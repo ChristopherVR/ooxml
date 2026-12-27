@@ -5,6 +5,7 @@ import { xmlAttr, xmlAttrBool, xmlChild } from '../../utils/xml-access';
 import { nodeIdOf } from '../builders/notes-page-shape-nodes';
 import { knownNotesShapes } from '../builders/notes-page-shapes';
 import { notesContentKey, parseNotesPart } from '../builders/PptxSlideNotesPartUpdater';
+import { recordRelationshipSource } from './element-relationship-ids';
 import { selectNotesBodyShapes } from './notes-body-shapes';
 import { EQUATION_TAGS, equationSegment } from './paragraph-equation';
 import { paragraphContentEntries } from './paragraph-sibling-order';
@@ -449,6 +450,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				parsedShapes.push(parsed);
 			}
 		}
+		recordRelationshipSource(parsedShapes, notesPath);
 		// Per-notes-slide colour-map override (`<p:clrMapOvr>`). Captured as
 		// a plain `bg1: dk1` mapping when an `<a:overrideClrMapping>` is
 		// present; absent/`<a:masterClrMapping/>` yields no override.
