@@ -10,7 +10,7 @@ import { buildXml, elements } from '../../xml/index';
 import type { ThemePalette } from '../model';
 import type { OfficeWordArt } from '../model-shapes';
 import { officeWordArtStyle } from '../office-word-art';
-import { loadedXlsxShapePaintKit } from './shape-paint-engine';
+import { paintShapeEffects } from './shape-effects';
 import { shapeStroke } from './shape-paint';
 import { escapeSvg } from './svg-escape';
 
@@ -69,15 +69,6 @@ export function officeWordArtPaint(
 		attributes: ` data-letters="" fill="${fill}"${opacity < 1 ? ` fill-opacity="${opacity}"` : ''}${line}`,
 		cased: (text) => (look.caps ? text.toLocaleUpperCase() : text),
 		wrap: (content, box) =>
-			loadedXlsxShapePaintKit()?.paintShapeEffects(
-				content,
-				box,
-				look.effects ?? [],
-				`${id}text`,
-				scale,
-				theme,
-				defs,
-				true,
-			) ?? content,
+			paintShapeEffects(content, box, look.effects ?? [], `${id}text`, scale, theme, defs, true),
 	};
 }

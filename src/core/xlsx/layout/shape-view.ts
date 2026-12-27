@@ -24,7 +24,6 @@ import type { ThemePalette } from '../model';
 import type { ShapeNode } from '../model-shapes';
 import { drawingSchemeColors } from '../drawing-theme';
 import { resolveThemeTypeface, workbookFontFamily } from './font-stack';
-import { officeWordArtPaint } from './office-word-art-view';
 import {
 	EMU_PER_PX,
 	shapeColor,
@@ -164,7 +163,7 @@ function textSvg(
 	const colors = { scheme: (name: string) => drawingSchemeColors(ctx.theme)[name] };
 	const paint =
 		look &&
-		officeWordArtPaint(look, {
+		loadedXlsxShapePaintKit()?.officeWordArtPaint(look, {
 			...{ theme: ctx.theme, colors, scale: ctx.scale, defs: ctx.defs, id: wordArtId },
 			aspect: (Math.max(...texts.map((text) => text.length), 1) * 0.52) / 1.2,
 		});

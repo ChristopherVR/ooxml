@@ -1,6 +1,7 @@
 // BrtDrawing ([MS-XLSB] 2.4.354) names a DrawingML part. The XML drawing
 // reader and writer can use it unchanged. Give them only its local drawing
 // dependencies, never the binary sheet or the binary workbook's relationships.
+import { prepareXlsxWordArt } from '../layout/shape-paint-engine';
 import { CHART_COLOR_STYLE_CONTENT_TYPE, CHART_COLOR_STYLE_REL } from '../../chart/color-style';
 import { CHART_EX_PART_CONTENT_TYPE, CHART_EX_RELATIONSHIP_TYPE } from '../../chart/ex/new-part';
 import { CHART_STYLE_CONTENT_TYPE, CHART_STYLE_REL } from '../../chart/ex/style-part';
@@ -242,4 +243,5 @@ export async function loadBinaryDrawings(
 	}
 	parts.set('[Content_Types].xml', encoder.encode(buildContentTypesXml(contentTypes)));
 	await resolveSmartArt(workbook.sheets, projected, warn);
+	await prepareXlsxWordArt(workbook);
 }

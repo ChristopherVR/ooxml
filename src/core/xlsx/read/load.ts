@@ -1,3 +1,4 @@
+import { prepareXlsxWordArt } from '../layout/shape-paint-engine';
 import {
 	RELATIONSHIP_TYPES,
 	isOversizedPropertyPart,
@@ -253,5 +254,6 @@ export async function loadXlsx(
 	if (prepared) await prepared;
 	// Shapes, SmartArt and shaped pictures are drawn with the preset geometry: it loads only here.
 	await prepareXlsxGeometryEngine(workbook);
+	await prepareXlsxWordArt(workbook);
 	return workbook;
 }

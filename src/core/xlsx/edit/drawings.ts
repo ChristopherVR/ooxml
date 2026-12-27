@@ -17,7 +17,7 @@ import {
 } from '../../drawingml/word-art';
 import type { ShapeNode } from '../model-shapes';
 import { drawingSchemeColors } from '../drawing-theme';
-import { patchOfficeWordArt } from './office-word-art';
+import { xlsxShapePaintKit } from '../layout/shape-paint-engine';
 import { patchWordArtShape, wordArtBody, wordArtShape } from '../word-art';
 
 function drawingAt(ctx: EditContext, s: number, index: number): DrawingObject {
@@ -109,7 +109,7 @@ export function editOfficeWordArt(
 	const source = drawing.sourceXml ?? shape.sourceShapeXml;
 	const colors = drawingSchemeColors(ctx.workbook.theme);
 	const theme = { scheme: (name: string) => colors[name] };
-	const patched = source && patchOfficeWordArt(source, shape, value, theme);
+	const patched = source && xlsxShapePaintKit().patchOfficeWordArt(source, shape, value, theme);
 	if (!patched) return;
 	ctx.run(
 		'Edit WordArt',
