@@ -9,6 +9,7 @@ import {
 } from '../../drawingml/text-warp';
 import { officeFontVerticalMetrics } from '../../text/font-metrics/vertical-metrics';
 import type { TextSegment, TextStyle } from '../core/types/text';
+import { svgAttributes as attrs } from './svg-xml';
 import { measureSvgTextRun, svgTextLines, type SvgTextMeasurer } from './svg-text-lines';
 
 interface Options {
@@ -76,7 +77,7 @@ function renderGlyph(
 	const splits = warp.clip?.splitsX ?? [];
 	let source: string | undefined;
 	const use = () => {
-		source ??= define((id) => `<g id="${id}">${text}</g>`);
+		source ??= define((id) => `<g${attrs({ id })}>${text}</g>`);
 		return `<use href="#${source}" xlink:href="#${source}"/>`;
 	};
 	const pieces: string[] = [];
@@ -123,13 +124,13 @@ function renderGlyph(
 				].join(' ');
 				const clip = define(
 					(id) =>
-						`<clipPath id="${id}"><polygon shape-rendering="crispEdges" points="${points}"/></clipPath>`,
+						`<clipPath${attrs({ id })}><polygon shape-rendering="crispEdges" points="${points}"/></clipPath>`,
 				);
-				return `<g clip-path="url(#${clip})"><g transform="${transform}">${use()}</g></g>`;
+				return `<g clip-path="url(#${clip})"><g${attrs({ transform })}>${use()}</g></g>`;
 			})
 			.join('');
 		const region = regions[i];
-		pieces.push(region ? `<g clip-path="url(#${region})">${part}</g>` : part);
+		pieces.push(region ? `<g${attrs({ 'clip-path': `url(#${region})` })}>${part}</g>` : part);
 	}
 	return pieces.join('');
 }
@@ -168,7 +169,7 @@ export function renderSvgEnvelope(options: Options): string | undefined {
 				region &&
 				define(
 					(id) =>
-						`<clipPath id="${id}"><polygon points="${region.map((p) => p.x + ',' + p.y).join(' ')}"/></clipPath>`,
+						`<clipPath${attrs({ id })}><polygon points="${region.map((p) => p.x + ',' + p.y).join(' ')}"/></clipPath>`,
 				),
 		) ?? [];
 	const markup: string[] = [];

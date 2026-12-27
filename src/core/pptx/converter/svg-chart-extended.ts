@@ -1,5 +1,6 @@
 import type { ChartPptxElement } from '../core/types/elements';
 import { at } from '../../geometry/indexed';
+import { finiteNumberText } from '../../units/finite';
 
 const DEFAULT_COLORS = ['#4472C4', '#ED7D31', '#A5A5A5', '#FFC000', '#5B9BD5', '#70AD47'];
 
@@ -45,7 +46,7 @@ export function renderFunnelChartSvg(
 				`${center + bottomWidth / 2},${bottom}`,
 				`${center - bottomWidth / 2},${bottom}`,
 			].join(' ');
-			return `<polygon data-chart-mark="funnel" data-chart-point="${index}" points="${points}" fill="${esc(fill)}" />`;
+			return `<polygon data-chart-mark="funnel" data-chart-point="${finiteNumberText(index)}" points="${points}" fill="${esc(fill)}" />`;
 		})
 		.join('');
 }

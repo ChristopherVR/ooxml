@@ -37,7 +37,7 @@ export function svgPictureFill(options: PictureFillOptions): string | undefined 
 	const tiles = { ...frame, tileScaleX: tileScaleX ?? 1, tileScaleY: tileScaleY ?? 1 };
 	const pattern = tiled && svgBackgroundTilePattern(`${id}_tile`, tiles, url, image, tileSize);
 	if (pattern) define(pattern);
-	define(`<clipPath id="${id}"><path${attrs({ d: outline, 'clip-rule': 'evenodd' })} /></clipPath>`);
+	define(`<clipPath${attrs({ id })}><path${attrs({ d: outline, 'clip-rule': 'evenodd' })} /></clipPath>`);
 	const picture = pattern
 		? `<rect${attrs({ width, height, fill: `url(#${id}_tile)` })} />`
 		: wrapSvgBackgroundImage(frame, image);

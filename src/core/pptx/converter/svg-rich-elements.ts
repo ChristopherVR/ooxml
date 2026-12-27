@@ -6,6 +6,7 @@ import { evaluatePresetShape } from '../../geometry/preset-shape-evaluator';
 import { officeFontVerticalMetrics } from '../../text/font-metrics/vertical-metrics';
 import { wrapStyledRuns } from '../../text/wrap-styled-runs';
 import { EMU_PER_PIXEL, EMU_PER_POINT } from '../../units/constants';
+import { finiteNumberText as num } from '../../units/finite';
 import { customGeometryPathsInPixels } from '../core/geometry/custom-geometry';
 import type { PptxChartSeries } from '../core/types/chart';
 import type {
@@ -59,12 +60,14 @@ function renderBars(element: ChartPptxElement, x: number, y: number, w: number, 
 	);
 	const clusterWidth = w / categoryCount;
 	const barWidth = (clusterWidth * 0.72) / Math.max(data.series.length, 1);
-	const parts = [`<line x1="${x}" y1="${zeroY}" x2="${x + w}" y2="${zeroY}" stroke="#666666" />`];
+	const parts = [
+		`<line x1="${num(x)}" y1="${num(zeroY)}" x2="${num(x + w)}" y2="${num(zeroY)}" stroke="#666666" />`,
+	];
 	data.series.forEach((series, seriesIndex) => {
 		series.values.forEach((value, categoryIndex) => {
 			const valueY = y + ((max - value) / span) * h;
 			parts.push(
-				`<rect data-chart-mark="bar" x="${x + categoryIndex * clusterWidth + clusterWidth * 0.14 + seriesIndex * barWidth}" y="${Math.min(valueY, zeroY)}" width="${Math.max(barWidth - 1, 1)}" height="${Math.max(Math.abs(zeroY - valueY), 0.5)}" fill="${esc(color(series, seriesIndex))}" />`,
+				`<rect data-chart-mark="bar" x="${num(x + categoryIndex * clusterWidth + clusterWidth * 0.14 + seriesIndex * barWidth)}" y="${Math.min(valueY, zeroY)}" width="${Math.max(barWidth - 1, 1)}" height="${Math.max(Math.abs(zeroY - valueY), 0.5)}" fill="${esc(color(series, seriesIndex))}" />`,
 			);
 		});
 	});
@@ -119,7 +122,7 @@ function renderPie(element: ChartPptxElement, x: number, y: number, w: number, h
 			const [sx, sy] = polar(cx, cy, radius, angle);
 			const [ex, ey] = polar(cx, cy, radius, angle + sweep);
 			const pointColor = series.dataPoints?.find((point) => point.idx === index)?.spPr?.fillColor;
-			const path = `<path data-chart-mark="slice" d="M ${cx} ${cy} L ${sx} ${sy} A ${radius} ${radius} 0 ${sweep > 180 ? 1 : 0} 1 ${ex} ${ey} Z" fill="${esc(color({ ...series, color: pointColor ?? series.color }, index))}" />`;
+			const path = `<path data-chart-mark="slice" d="M ${num(cx)} ${num(cy)} L ${sx} ${sy} A ${radius} ${radius} 0 ${sweep > 180 ? 1 : 0} 1 ${ex} ${ey} Z" fill="${esc(color({ ...series, color: pointColor ?? series.color }, index))}" />`;
 			angle += sweep;
 			return path;
 		})
@@ -151,7 +154,7 @@ export function renderChartSvg(element: ChartPptxElement): string | null {
 	const title = data.title
 		? `<text x="${element.width / 2}" y="${Math.max(titleHeight * 0.75, 14)}" text-anchor="middle" font-family="Arial" font-size="14" fill="#222222">${esc(data.title)}</text>`
 		: '';
-	return `<g data-pptx-element="chart" data-chart-type="${esc(data.chartType)}"><rect width="${element.width}" height="${element.height}" fill="#FFFFFF" />${title}${marks}</g>`;
+	return `<g data-pptx-element="chart" data-chart-type="${esc(data.chartType)}"><rect width="${num(element.width)}" height="${num(element.height)}" fill="#FFFFFF" />${title}${marks}</g>`;
 }
 
 function smartArtGeometry(shape: PptxSmartArtDrawingShape, fill: string, stroke: string): string {
@@ -161,7 +164,7 @@ function smartArtGeometry(shape: PptxSmartArtDrawingShape, fill: string, stroke:
 	const strokeWidth =
 		shape.strokeWidth === undefined ? 1 : shape.strokeWidth * (EMU_PER_POINT / EMU_PER_PIXEL);
 	const paint = (color: string, line: string) =>
-		`fill="${esc(color)}"${fillOpacityAttr} stroke="${esc(line)}" stroke-width="${strokeWidth}"`;
+		`fill="${esc(color)}"${fillOpacityAttr} stroke="${esc(line)}" stroke-width="${num(strokeWidth, 1)}"`;
 	const customPaths = shape.customGeometryPaths;
 	if (customPaths?.length) {
 		const paths = customGeometryPathsInPixels(customPaths, width, height);
@@ -179,7 +182,7 @@ function smartArtGeometry(shape: PptxSmartArtDrawingShape, fill: string, stroke:
 		shape.shapeAdjustments,
 	);
 	if (!geometry?.paths.length)
-		return `<rect width="${width}" height="${height}" ${paint(fill, stroke)} />`;
+		return `<rect width="${num(width)}" height="${num(height)}" ${paint(fill, stroke)} />`;
 	return geometry.paths
 		.map(
 			({ d, fill: mode, stroke: hasStroke }) =>
@@ -232,14 +235,14 @@ function renderSmartArtShape(
 	const stroke = shape.strokeColor ?? 'none';
 	const { x, y, width, height } = shape;
 	const transform = shape.rotation
-		? ` transform="rotate(${shape.rotation} ${x + width / 2} ${y + height / 2})"`
+		? ` transform="rotate(${num(shape.rotation)} ${num(x + width / 2)} ${num(y + height / 2)})"`
 		: '';
 	const flip =
 		shape.flipHorizontal || shape.flipVertical
-			? ` translate(${shape.flipHorizontal ? width : 0} ${shape.flipVertical ? height : 0}) scale(${shape.flipHorizontal ? -1 : 1} ${shape.flipVertical ? -1 : 1})`
+			? ` translate(${num(shape.flipHorizontal ? width : 0)} ${num(shape.flipVertical ? height : 0)}) scale(${shape.flipHorizontal ? -1 : 1} ${shape.flipVertical ? -1 : 1})`
 			: '';
 	const geometry = smartArtGeometry(shape, fill, stroke);
-	const body = `<g transform="translate(${x} ${y})${flip}">${metrics.paintShape?.(geometry, shape) ?? geometry}</g>`;
+	const body = `<g transform="translate(${num(x)} ${num(y)})${flip}">${metrics.paintShape?.(geometry, shape) ?? geometry}</g>`;
 	const color = shape.fontColor ?? drawingShapeLabelColor(shape, shapes, index, fill, '#000000');
 	const text = renderSmartArtLabel(shape, shape.fontFamily ?? defaultFontFamily, color, metrics);
 	const defs = gradient ? `<defs>${gradient}</defs>` : '';
@@ -248,7 +251,7 @@ function renderSmartArtShape(
 		return `<g data-smartart-shape="${esc(shape.id)}"${transform}>${defs}${body}${text}</g>`;
 	// A text frame of its own is on the canvas, outside the shape's turn, with its own.
 	const turn = shape.textFrameRotation
-		? ` transform="rotate(${shape.textFrameRotation} ${frame.x + frame.width / 2} ${frame.y + frame.height / 2})"`
+		? ` transform="rotate(${num(shape.textFrameRotation)} ${num(frame.x + frame.width / 2)} ${num(frame.y + frame.height / 2)})"`
 		: '';
 	return `<g data-smartart-shape="${esc(shape.id)}">${defs}<g${transform}>${body}</g>${turn ? `<g${turn}>${text}</g>` : text}</g>`;
 }
@@ -264,7 +267,8 @@ function renderSmartArtLabel(
 	const bullets = renderSmartArtBulletLabel(shape, frame, fontFamily, color, substituteTextWidth);
 	if (bullets !== undefined) return bullets;
 	const fontSize = shape.fontSize ?? 12;
-	const fontWeight = shape.fontWeight === undefined ? '' : ` font-weight="${shape.fontWeight}"`;
+	const fontWeight =
+		shape.fontWeight === undefined ? '' : ` font-weight="${num(shape.fontWeight, 400)}"`;
 	const italic = shape.fontStyle === 'italic';
 	const fontStyle = italic ? ' font-style="italic"' : '';
 	const fontOptions = {
@@ -299,7 +303,7 @@ function renderSmartArtLabel(
 	return lines
 		.map(
 			(line, index) =>
-				`<text x="${x}" y="${top + baseline + index * pitch}" text-anchor="${anchor}" font-family="${esc(fontFamily)}" font-size="${fontSize}"${fontWeight}${fontStyle}${fallbackAdvanceAttribute(substituteTextWidth, line, fontOptions)} fill="${esc(color)}">${esc(line)}</text>`,
+				`<text x="${num(x)}" y="${num(top + baseline + index * pitch)}" text-anchor="${anchor}" font-family="${esc(fontFamily)}" font-size="${num(fontSize, 12)}"${fontWeight}${fontStyle}${fallbackAdvanceAttribute(substituteTextWidth, line, fontOptions)} fill="${esc(color)}">${esc(line)}</text>`,
 		)
 		.join('');
 }
@@ -377,7 +381,7 @@ function renderSmartArtBulletLabel(
 				bold: false,
 				italic: false,
 			});
-			return `<text x="${x + indent}" y="${baseline}" text-anchor="${align}" font-family="${esc(fontFamily)}" font-size="${size}"${advance} fill="${esc(color)}">${esc(text)}</text>`;
+			return `<text x="${num(x + indent)}" y="${num(baseline)}" text-anchor="${align}" font-family="${esc(fontFamily)}" font-size="${num(size, 12)}"${advance} fill="${esc(color)}">${esc(text)}</text>`;
 		})
 		.join('');
 }
@@ -403,7 +407,7 @@ export function renderSmartArtSvg(
 		isSpatial(data.quickStyle?.scene3d) ||
 		shapes.some((shape) => isSpatial(shape.scene3d) || shape.shape3d || shape.text3d);
 	const background = chrome?.backgroundColor
-		? `<rect width="${element.width}" height="${element.height}" fill="${esc(chrome.backgroundColor)}" stroke="${esc(chrome.outlineColor ?? 'none')}" stroke-width="${chrome.outlineWidth ?? 0}" />`
+		? `<rect width="${num(element.width)}" height="${num(element.height)}" fill="${esc(chrome.backgroundColor)}" stroke="${esc(chrome.outlineColor ?? 'none')}" stroke-width="${num(chrome.outlineWidth)}" />`
 		: '';
 	const drawing = shapes
 		.map((shape, index) =>
@@ -429,7 +433,7 @@ function previewImage(
 	if (!source || !source.startsWith('data:image/')) {
 		return null;
 	}
-	return `<image data-pptx-element="${kind}" width="${width}" height="${height}" preserveAspectRatio="none" href="${esc(source)}" />`;
+	return `<image data-pptx-element="${esc(kind)}" width="${num(width)}" height="${num(height)}" preserveAspectRatio="none" href="${esc(source)}" />`;
 }
 
 export function renderMediaPreviewSvg(element: MediaPptxElement): string | null {
@@ -461,7 +465,7 @@ export function renderContentPartSvg(element: ContentPartPptxElement): string | 
 	const strokes = element.inkStrokes
 		.map(
 			(stroke) =>
-				`<path data-content-part="ink" d="${esc(stroke.path)}" fill="none" stroke="${esc(stroke.color)}" stroke-width="${stroke.width}" stroke-opacity="${stroke.opacity}" stroke-linecap="round" stroke-linejoin="round" />`,
+				`<path data-content-part="ink" d="${esc(stroke.path)}" fill="none" stroke="${esc(stroke.color)}" stroke-width="${num(stroke.width, 1)}" stroke-opacity="${num(stroke.opacity, 1)}" stroke-linecap="round" stroke-linejoin="round" />`,
 		)
 		.join('');
 	return `<g data-pptx-element="contentPart">${strokes}</g>`;

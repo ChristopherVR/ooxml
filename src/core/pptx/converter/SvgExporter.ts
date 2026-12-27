@@ -88,6 +88,7 @@ import type { SvgObjects } from './svg-objects';
 import { svgShadowOffset } from './svg-shadow-offset';
 import { svgDropShadowElement } from '../../drawingml/drawing-shadow';
 import { EMU_PER_PIXEL } from '../../units/constants';
+import { finiteNumberText } from '../../units/finite';
 import { isEastAsianChar } from '../../text/east-asian';
 import { isXfrmEmuUnchanged } from '../core/utils/xfrm-emu-resolution';
 import { MAX_ELEMENT_DEPTH } from '../core/utils/flatten-elements';
@@ -1795,7 +1796,7 @@ function renderTable(
 			height: spanHeight(span),
 		};
 		const place = (markup: string, charged?: boolean) =>
-			add(`<g transform="translate(${box.x} ${box.y})">${markup}</g>`, charged);
+			add(`<g${attrs({ transform: `translate(${box.x} ${box.y})` })}>${markup}</g>`, charged);
 		const fill = cellFill(cell.style, ctx);
 		// Without the deck's table styles a thin grid shows where the cells are.
 		const grid = !defaults.physicalTextSize && !hasSvgCellBorders(cell.style);
@@ -2388,7 +2389,10 @@ export class SvgExporter {
 			throw new RangeError('An SVG id namespace may hold only letters, digits, "_" and "-"');
 		const defaults = resolveDefaults(options);
 		// Without a namespace from the caller, the element count is a stable slide-local one.
-		const ctx = createRenderContext(options?.idNamespace ?? slide.elements.length, options?.limits);
+		const ctx = createRenderContext(
+			options?.idNamespace ?? finiteNumberText(slide.elements.length),
+			options?.limits,
+		);
 
 		const bodyParts: string[] = [];
 		if (!options?.transparentBackground)

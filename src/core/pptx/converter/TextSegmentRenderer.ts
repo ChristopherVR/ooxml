@@ -180,7 +180,7 @@ export class TextSegmentRenderer {
 		const align = group.segments[0]?.style.align;
 		if (!options.disableAlignment && !options.inlineMode && align && align !== 'left') {
 			return {
-				text: `<p align="${align}">${rawText}</p>`,
+				text: `<p align="${escapeHtmlAttr(align)}">${rawText}</p>`,
 				isListItem: false,
 			};
 		}

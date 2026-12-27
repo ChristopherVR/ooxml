@@ -144,6 +144,14 @@ const box = (attributes: string): SvgBox => ({
 	height: size(attributes, 'height'),
 });
 
+/** The words between the tags of markup, a letter for each reference. An attribute holds no `>`. */
+const wordsOf = (markup: string): string =>
+	markup
+		.split('<')
+		.map((piece, index) => (index ? piece.slice(piece.indexOf('>') + 1) : piece))
+		.join('')
+		.replace(/&\w+;/gu, '.');
+
 /** The lines of a `<text>` and its placed parts, by the usual width of a letter. */
 function textEdges(attributes: string, content: string, matrix: AffineMatrix, edges: Edges): void {
 	const em = size(attributes, 'font-size', 16);
@@ -157,16 +165,10 @@ function textEdges(attributes: string, content: string, matrix: AffineMatrix, ed
 		if (words.trim()) boxEdges({ x: x - start, y, width, height }, matrix, edges);
 	};
 	const parts = content.split('<tspan');
-	place(attributes, (parts[0] ?? '').replace(/&\w+;/gu, '.'));
+	place(attributes, wordsOf(parts[0] ?? ''));
 	for (const part of parts.slice(1)) {
 		const close = part.indexOf('>');
-		place(
-			part.slice(0, close),
-			part
-				.slice(close + 1)
-				.replace(/<[^>]*>/gu, '')
-				.replace(/&\w+;/gu, '.'),
-		);
+		place(part.slice(0, close), wordsOf(part.slice(close + 1)));
 	}
 }
 
