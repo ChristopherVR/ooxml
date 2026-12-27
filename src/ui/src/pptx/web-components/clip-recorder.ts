@@ -154,7 +154,10 @@ export function createClipRecorder(options: ClipRecorderOptions): HTMLButtonElem
 			control.textContent = t('pptx.record.stopAndInsert');
 			status.textContent = t('pptx.export.recording');
 		} catch {
-			if (current()) fail(opened);
+			if (current()) return fail(opened);
+			// The slide went away meanwhile: the device must not stay on for it.
+			release();
+			dialog.close();
 		}
 	});
 	return control;

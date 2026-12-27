@@ -57,6 +57,10 @@ it('saves the clip and the Cameo after it with their style and effects, and no s
 	authored.elements.push(cameo('cam'), box('top'));
 	authored.animations = [
 		{ elementId: 'cam', entrance: 'fadeIn', durationMs: 500, order: 0, trigger: 'onClick' },
+		{
+			...{ elementId: 'top', emphasis: 'spin', durationMs: 500, order: 1 },
+			...{ trigger: 'onShapeClick', triggerShapeId: 'cam' },
+		},
 	];
 	data.slides.push(authored);
 	const read = async (bytes: Uint8Array) => {
@@ -71,12 +75,17 @@ it('saves the clip and the Cameo after it with their style and effects, and no s
 	const recorded = await read(await before.from.save([placed]));
 	expect(recorded.slide.elements[0]).toMatchObject({ ...PLACE, type: 'media', autoPlay: true });
 	expect(recorded.slide.elements[0]).toMatchObject({ shapeStyle: { strokeWidth: 4 } });
-	expect(recorded.slide.animations).toMatchObject([{ entrance: 'fadeIn' }]);
+	const effects = ({ elements, animations }: PptxSlide) => [
+		must(animations)[0]?.elementId === elements[0]?.id,
+		must(animations)[0]?.entrance,
+		must(animations)[1]?.triggerShapeId === elements[0]?.id,
+	];
+	expect(effects(recorded.slide)).toStrictEqual([true, 'fadeIn', true]);
 	expect(recorded.xml).toContain('<p:video');
 
 	const back = clipsToCameo(recorded.slide, () => cameo('new'));
 	const reset = await read(await recorded.from.save([back]));
 	expect(reset.slide.elements[0]).toMatchObject({ ...PLACE, type: 'picture', liveFeed: true });
-	expect(reset.slide.animations).toMatchObject([{ entrance: 'fadeIn' }]);
+	expect(effects(reset.slide)).toStrictEqual([true, 'fadeIn', true]);
 	expect(reset.xml).not.toMatch(/<p:video|mediacall/u);
 });

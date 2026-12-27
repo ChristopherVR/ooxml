@@ -30,9 +30,9 @@ it('uses the timings and clicks of the slide in any other show', () => {
 it('ends after the last slide although the show is set to loop', () => {
 	const forward = () =>
 		resolveShowForward({
-			currentIndex: 0,
+			currentIndex: 1,
 			currentSlide: slide,
-			showOrder: [0],
+			showOrder: [0, 1],
 			endOfShow: false,
 			loop: true,
 			endWithBlackSlide: true,

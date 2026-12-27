@@ -1,4 +1,5 @@
 import { clipInCameo, findCameo } from 'ooxml-core/pptx/editor/render/cameo-clip';
+import { roomSpace } from 'ooxml-core/pptx/editor/render/collaboration-sync';
 import { CAMERA_CLIP_EXTENSION } from 'ooxml-core/pptx/editor/render/slide-operations';
 import { showOfficeServiceDialog } from '../../dialog/office-service-dialog';
 import type { OfficeUiCheckbox } from '../../form/checkbox';
@@ -43,7 +44,8 @@ export function recordCameraClip(
 		return;
 	}
 
-	const cameo = initial.commitSlides && findCameo(initial.slides[initial.slideIndex]!.elements);
+	const slide = initial.slides[initial.slideIndex]!;
+	const cameo = initial.commitSlides && findCameo(slide.elements);
 	const ratio = cameo && cameo.width / cameo.height;
 	const hint = doc.createElement('p');
 	hint.textContent = cameo ? t('pptx.record.intoCameo') : '';
@@ -65,9 +67,14 @@ export function recordCameraClip(
 	mic.setAttribute('aria-label', micCaption);
 	const micLabel = doc.createElement('label');
 	micLabel.append(mic, ` ${micCaption}`);
+	/** A recording lasts, and in a shared session others may edit the slides meanwhile. */
 	const isCurrent = () => {
 		const live = target();
-		return live?.slides === initial.slides && live.slideIndex === initial.slideIndex;
+		return (
+			!!live &&
+			live.slides[live.slideIndex]?.id === slide.id &&
+			(live.slides === initial.slides || !!roomSpace(live.slides))
+		);
 	};
 	const control = createClipRecorder({
 		host,
@@ -100,7 +107,7 @@ export function recordCameraClip(
 			const placed = cameo && clipInCameo(live.slides[live.slideIndex]!, recordedClip);
 			if (placed && live.commitSlides)
 				live.commitSlides(
-					live.slides.map((slide, index) => (index === live.slideIndex ? placed : slide)),
+					live.slides.map((other, index) => (index === live.slideIndex ? placed : other)),
 				);
 			else live.insert(recordedClip);
 			return true;

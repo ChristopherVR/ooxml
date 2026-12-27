@@ -64,14 +64,18 @@ function replaceFirst(
 		...slide,
 		elements,
 		...(slide.animations && {
-			animations: slide.animations.map((animation) =>
-				animation.elementId === from ? { ...animation, elementId: to } : animation,
-			),
+			animations: slide.animations.map((animation) => ({
+				...animation,
+				...(animation.elementId === from && { elementId: to }),
+				...(animation.triggerShapeId === from && { triggerShapeId: to }),
+			})),
 		}),
 		...(slide.nativeAnimations && {
-			nativeAnimations: slide.nativeAnimations.map((animation) =>
-				animation.targetId === from ? { ...animation, targetId: to } : animation,
-			),
+			nativeAnimations: slide.nativeAnimations.map((animation) => ({
+				...animation,
+				...(animation.targetId === from && { targetId: to }),
+				...(animation.triggerShapeId === from && { triggerShapeId: to }),
+			})),
 		}),
 		isDirty: true,
 	};
