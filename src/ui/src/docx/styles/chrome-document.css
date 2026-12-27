@@ -160,6 +160,12 @@
 .dve-picture-selected ::selection {
 	background: transparent;
 }
+@media (forced-colors: active) {
+	.dve-picture-selected ::selection {
+		forced-color-adjust: none;
+		background: transparent;
+	}
+}
 .dve-picture-handle {
 	position: absolute;
 	right: -5px;
