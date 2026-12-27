@@ -81,9 +81,11 @@ for (const layout of ['draft', 'print'] as const)
 		await expect(saveStateLabel(page)).toHaveText('Saved to OneDrive', ARRIVES);
 		const last = surface(page).locator('p').last();
 		const caret = layout === 'print' ? editor(page).locator('.dve-print-caret') : last;
-		const top = async () => (await caret.boundingBox())!.y;
+		// The caret is drawn anew with the page, and is briefly not there.
+		const top = async () => (await caret.boundingBox())?.y ?? Number.NaN;
 		// The text the user works in stays where it is on screen, at the top of the page and below it.
 		for (const title of ['Title by Eve', 'Title by Ann']) {
+			await expect(caret).toBeVisible();
 			const before = await top();
 			await changeXml(graph, (xml) =>
 				xml

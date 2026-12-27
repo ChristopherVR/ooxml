@@ -286,6 +286,8 @@ for (const [name, pair] of [
 			const { a, b } = both;
 			type(a, 'headers', ' and more');
 			await agree(both, 'headers', 'headers text and more');
+			// Two edits within half a second are one step to undo.
+			await new Promise((resolve) => setTimeout(resolve, 600));
 			type(b, 'headers', 'Bob ', true);
 			type(b, 'headers', '!');
 			rewrite(a, 'headers', () => [paragraph('h1', 'headers and more')]);
