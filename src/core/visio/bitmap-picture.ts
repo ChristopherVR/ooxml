@@ -8,9 +8,10 @@ const MASKS = 12;
 
 /**
  * The bitmap as the PNG Visio itself exports it as: the same pixels, with the fourth byte of an
- * uncompressed 32-bit pixel as straight alpha, which browsers ignore in a BMP. A bitmap with colour
- * masks is opaque; Visio saves those with a pixel offset that leaves out the masks. Undefined for a
- * bitmap that cannot be decoded.
+ * uncompressed 32-bit pixel as straight alpha, which browsers ignore in a BMP, whatever the version
+ * of its header. A bitmap with three colour masks is opaque; Visio saves those with a pixel offset
+ * that leaves out the masks. One with a mask for alpha, which Visio neither saves nor shows, is
+ * drawn as the file says. Undefined for a bitmap that cannot be decoded.
  */
 export function visioBitmapToPng(
 	bytes: Uint8Array,
@@ -18,10 +19,10 @@ export function visioBitmapToPng(
 	if (bytes.length < HEADERS || bytes.length > VISIO_BITMAP_MAX_BYTES) return undefined;
 	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 	const start = view.getUint32(10, true);
-	const plainHeader = view.getUint32(14, true) === 40;
-	const compression = plainHeader ? view.getUint32(30, true) : undefined;
+	const header = view.getUint32(14, true);
+	const compression = header >= 40 ? view.getUint32(30, true) : undefined;
 	let source = bytes;
-	if (compression === 3 && start === HEADERS) {
+	if (compression === 3 && header === 40 && start === HEADERS) {
 		source = bytes.slice();
 		new DataView(source.buffer).setUint32(10, HEADERS + MASKS, true);
 	}
@@ -31,7 +32,7 @@ export function visioBitmapToPng(
 	});
 	if (!raster) return undefined;
 	const { width, height, rgb } = raster;
-	let alpha: Uint8Array | undefined;
+	let { alpha } = raster;
 	if (compression === 0 && view.getUint16(28, true) === 32) {
 		const topDown = view.getInt32(22, true) < 0;
 		let translucent = false;
