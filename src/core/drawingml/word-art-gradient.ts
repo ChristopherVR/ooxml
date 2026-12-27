@@ -269,7 +269,7 @@ export function wordArtGradientLine(
 ): [x1: number, y1: number, x2: number, y2: number] {
 	const turn = (angle / 10800000) * Math.PI;
 	const [x, y] = [Math.cos(turn) * aspect, Math.sin(turn)];
-	const half = (Math.abs(x) + Math.abs(y)) / (x * x + y * y) / 2;
+	const half = (Math.abs(x) + Math.abs(y)) / (x * x + y * y || 1) / 2;
 	const at = (value: number) => Math.round((0.5 + value * half) * 1e6) / 1e6 + 0;
 	return [at(-x), at(-y), at(x), at(y)];
 }
