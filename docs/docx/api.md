@@ -252,6 +252,8 @@ The package exports the typed event map (`DocxEditorEventMap`) and the runtime l
 
 Generated documents also raise `file-command` with `{ command, fileName, bytes }`.
 Review > Compare uses `openComparedDocument`. Mail Merge uses `openMergedDocument`.
+An embedded Office file uses `openEmbeddedDocument`, with `update(bytes)` to store what your editor
+saves ([Office files inside a document](../shared/embedding.md#office-files-inside-a-document)).
 Cancel the event to open `bytes` (a `Uint8Array`) in a separate session. Otherwise the browser
 downloads the document.
 

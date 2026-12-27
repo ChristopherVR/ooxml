@@ -248,6 +248,7 @@ Das Paket exportiert die typisierte Ereigniszuordnung (`DocxEditorEventMap`) und
 
 Erzeugte Dokumente lösen außerdem `file-command` mit `{ command, fileName, bytes }` aus.
 Überprüfen > Vergleichen verwendet `openComparedDocument`. Sendungen verwendet `openMergedDocument`.
+Eine eingebettete Office-Datei verwendet `openEmbeddedDocument` mit `update(bytes)`, um das Ergebnis Ihres Editors zu speichern.
 Brechen Sie das Ereignis ab, um `bytes` (ein `Uint8Array`) in einer separaten Sitzung zu öffnen. Andernfalls
 lädt der Browser das Dokument herunter.
 

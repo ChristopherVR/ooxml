@@ -156,9 +156,14 @@ style-linked numbering.
 Insert > 3D Models adds a local GLB, OBJ, STL, PLY or 3MF model and a static preview. For an OBJ,
 select its MTL file and pictures with it. A model that is not a GLB is converted to one in the
 browser, and that GLB is what the DOCX holds; FBX is not supported. Insert > Object
-embeds a local .docx, .xlsx or .pptx as an icon. The native payloads stay in the DOCX on save.
-Desktop Word can rotate the model and activate the object. The browser displays the available
-preview or a placeholder, including for legacy OLE objects with unsupported previews.
+creates a new worksheet, presentation, document or Visio drawing, or embeds a local .xlsx, .pptx,
+.docx or .vsdx. The object shows its content or, with Display as icon, an icon with its name. The
+native payloads stay in the DOCX on save. A new object opens for editing at once, and any embedded
+.xlsx, .pptx, .docx or .vsdx with a double-click or Edit Object, in an editor that the
+[host supplies](../shared/embedding.md#office-files-inside-a-document); without one you can save a
+copy. Linking to a file is not offered. Desktop Word can rotate the model and activate the object.
+The browser displays the available preview or a placeholder, including for legacy OLE objects with
+unsupported previews.
 
 ## Known limits of the guarantee
 

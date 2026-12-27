@@ -1466,6 +1466,7 @@ Use the customization prop/input/option or `setCustomization` / `updateCustomiza
 | `duplicate`              | Duplicate            |
 | `edit-text`              | Edit Text            |
 | `edit-points`            | Edit Points          |
+| `edit-object`            | Edit Object          |
 | `bring-forward`          | Bring Forward        |
 | `send-backward`          | Send Backward        |
 | `bring-front`            | Bring to Front       |

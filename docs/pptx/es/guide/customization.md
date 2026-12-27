@@ -1464,6 +1464,7 @@ Use la prop, entrada u opción `customization`, o `setCustomization` / `updateCu
 | `duplicate`              | Duplicar                        |
 | `edit-text`              | Editar texto                    |
 | `edit-points`            | Editar puntos                   |
+| `edit-object`            | Editar objeto                   |
 | `bring-forward`          | Traer adelante                  |
 | `send-backward`          | Enviar atrás                    |
 | `bring-front`            | Traer al frente                 |

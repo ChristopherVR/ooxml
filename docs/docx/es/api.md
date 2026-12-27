@@ -253,6 +253,7 @@ El paquete exporta el mapa de eventos tipado (`DocxEditorEventMap`) y la lista e
 
 Los documentos generados también emiten `file-command` con `{ command, fileName, bytes }`.
 Revisar > Comparar usa `openComparedDocument`. Correspondencia usa `openMergedDocument`.
+Un archivo de Office incrustado usa `openEmbeddedDocument`, con `update(bytes)` para guardar el resultado de su editor.
 Cancele el evento para abrir `bytes` (un `Uint8Array`) en una sesión aparte. De lo contrario, el navegador
 descarga el documento.
 

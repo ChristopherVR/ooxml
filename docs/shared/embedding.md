@@ -306,6 +306,41 @@ const tabs: RibbonAddInTab[] = [
 PowerPoint's ribbon has no drop-down for host commands (a command with `items` is drawn as its
 items), and host tabs show in the desktop ribbon only. `hiddenActions` does not apply to host tabs.
 
+## Office files inside a document
+
+Word, Excel and PowerPoint show the Office files embedded in a document. Insert > Object creates a
+new one (a worksheet, a presentation, a document or a Visio drawing) or embeds a file. A page has
+no other program to start, so your page supplies the editor. The editor element raises the
+cancelable `file-command` event with `command: 'openEmbeddedDocument'` when a new object is
+inserted, when an object is double-clicked and for Edit Object. The event bubbles out of shadow
+roots, also from PowerPoint, which has no other file command. Its detail
+(`OpenEmbeddedDocumentDetail` in `ooxml-core/embedding`):
+
+| Field      | Meaning                                                                                         |
+| ---------- | ----------------------------------------------------------------------------------------------- |
+| `path`     | The part that holds the file, such as `word/embeddings/object1.xlsx`                            |
+| `fileName` | Its name with the extension of its format (`.xlsx`, `.pptx`, `.docx` or `.vsdx`)                |
+| `bytes`    | A copy of the file                                                                              |
+| `update`   | Stores the file your editor saves; absent when the document is read-only, protected or a viewer |
+
+```js
+page.addEventListener('file-command', (event) => {
+	if (event.detail.command !== 'openEmbeddedDocument') return;
+	event.preventDefault();
+	const { bytes, fileName, update } = event.detail;
+	openInMyEditor({ bytes, fileName, onSave: update });
+});
+```
+
+Each `update(bytes)` replaces the file and its picture as one undo step. It rejects, with a message
+to show, when the object was deleted or changed meanwhile or when the bytes are not a file of the
+same format without macros, up to 32 MB. If nothing calls `preventDefault()`, the editor says that
+the page has no editor for the object and offers to save a copy.
+
+The file comes from the document, so treat it as untrusted: open it as you open any other file. It
+can hold objects of its own, which raise the same event from the editor you open it in; the Office
+app of this repository stops at three levels.
+
 ## Host-owned storage
 
 Every document editor accepts a `storage` (a property of the element, a prop or input of each
@@ -577,7 +612,8 @@ toolbar actions need UI you render; see
 
 - No region replacement outside PowerPoint: Word, Excel and Visio cannot swap their panes, dialogs or
   built-in File tab pages (host File tab pages, ribbon tabs and menu commands work).
-- PowerPoint has no `file-command` event; use `storage` and `onOpenFile`.
+- PowerPoint raises `file-command` only for [embedded Office files](#office-files-inside-a-document);
+  use `storage` and `onOpenFile` for the rest.
 - Word and Excel offer AutoRecover for named files opened through the editor's file loader. Excel
   skips recovery for password-protected workbooks.
 - Exports (CSV, text, image) and Print still use the browser; `storage` covers Save, Save As and Open.

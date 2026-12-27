@@ -249,6 +249,7 @@ console.log(report.pages, report.fontMeasurement, report.notes);
 
 生成的文档还会触发带有 `{ command, fileName, bytes }` 的 `file-command`。
 “审阅 > 比较”使用 `openComparedDocument`。邮件使用 `openMergedDocument`。
+嵌入的 Office 文件使用 `openEmbeddedDocument`，并通过 `update(bytes)` 保存你的编辑器的结果。
 取消该事件即可在单独的会话中打开 `bytes`（一个 `Uint8Array`）。否则浏览器
 会下载该文档。
 

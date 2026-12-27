@@ -253,6 +253,7 @@ Le paquet exporte la table typée des événements (`DocxEditorEventMap`) et la 
 
 Les documents générés émettent aussi `file-command` avec `{ command, fileName, bytes }`.
 Révision > Comparer utilise `openComparedDocument`. Publipostage utilise `openMergedDocument`.
+Un fichier Office incorporé utilise `openEmbeddedDocument`, avec `update(bytes)` pour enregistrer le résultat de votre éditeur.
 Annulez l'événement pour ouvrir `bytes` (un `Uint8Array`) dans une session distincte. Sinon, le navigateur
 télécharge le document.
 

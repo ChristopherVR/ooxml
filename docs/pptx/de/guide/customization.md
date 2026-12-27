@@ -1702,6 +1702,7 @@ Verwenden Sie die Prop, den Input oder die Option `customization` oder `setCusto
 | `duplicate`              | Duplizieren                    |
 | `edit-text`              | Text bearbeiten                |
 | `edit-points`            | Punkte bearbeiten              |
+| `edit-object`            | Objekt bearbeiten              |
 | `bring-forward`          | Eine Ebene nach vorne          |
 | `send-backward`          | Eine Ebene nach hinten         |
 | `bring-front`            | In den Vordergrund             |

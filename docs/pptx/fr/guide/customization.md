@@ -1668,6 +1668,7 @@ Utilisez la prop/entrée/option customization ou `setCustomization` / `updateCus
 | `duplicate`              | Dupliquer                            |
 | `edit-text`              | Modifier le texte                    |
 | `edit-points`            | Modifier les points                  |
+| `edit-object`            | Modifier l’objet                     |
 | `bring-forward`          | Avancer                              |
 | `send-backward`          | Reculer                              |
 | `bring-front`            | Premier plan                         |
