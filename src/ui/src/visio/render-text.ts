@@ -108,6 +108,16 @@ const linesPath = ({ lines, top }: ParagraphLayout, size: number): string =>
 const spacesIn = (runs: readonly VisioTextRun[]): number =>
 	runs.reduce((count, run) => count + (run.text.match(/\s/gu)?.length ?? 0), 0);
 
+/**
+ * The place of a stretched text element, whose letters start at 0. It is a group around the element,
+ * not a transform of the element itself, which a glow repeats by reference with its transform.
+ */
+function stretchedAt(x: number, y: number | string, scale: number): SVGElement {
+	const place = svgElement('g');
+	place.setAttribute('transform', `translate(${x} ${y}) scale(${scale} 1)`);
+	return place;
+}
+
 interface ScaledRow {
 	/** The left edge and the baseline. */
 	x: number;
@@ -157,10 +167,11 @@ function scaledRow(
 		}
 		appendRuns(row, part.runs, text);
 		const stretched = node.cloneNode(false) as SVGElement;
-		stretched.setAttribute('transform', `translate(${left} ${y}) scale(${part.scale} 1)`);
 		stretched.append(row);
 		const frame = () => visioBoxPath([0, -0.65 * text.fontSize, advance / part.scale, 0]);
-		result.push(note(stretched, { frame }));
+		const place = stretchedAt(left, y, part.scale);
+		place.append(note(stretched, { frame }));
+		result.push(place);
 		left += advance;
 	}
 	return result;
@@ -324,9 +335,11 @@ export function renderText(
 			// A right-to-left paragraph has its bullet at the other side.
 			const rtl = line.direction === 'rtl';
 			const at = rtl ? left + line.width + gap : (tabbed?.[0]?.x ?? left) - gap;
-			if (fontScale)
-				bullet.setAttribute('transform', `translate(${at} ${lineY}) scale(${fontScale} 1)`);
-			else {
+			let place: SVGElement = behind;
+			if (fontScale) {
+				place = stretchedAt(at, lineY, fontScale);
+				behind.append(place);
+			} else {
 				bullet.setAttribute('x', String(at));
 				bullet.setAttribute('y', lineY);
 			}
@@ -337,7 +350,7 @@ export function renderText(
 			bullet.setAttribute('fill-opacity', String(line.bullet.opacity ?? 1));
 			if (line.bullet.bold) bullet.setAttribute('font-weight', 'bold');
 			if (line.bullet.italic) bullet.setAttribute('font-style', 'italic');
-			behind.append(bullet);
+			place.append(bullet);
 		}
 	}
 	warnings.add(
