@@ -5,7 +5,6 @@ import type { Node } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import { focusView } from './focus-view';
 import { pickOfficeIcon, pickOfficeSymbol } from './insert-pickers';
-import { insertPlainText } from './insert-text-commands';
 import { translate, type EditorLocale, type LocalizationKey } from './localization';
 import { pictureOf, selectedPicturePos, setGraphicsFillAt } from './picture-format-commands';
 
@@ -31,7 +30,7 @@ export async function insertSymbol(view: EditorView, host: InsertPickHost): Prom
 		font: t('Font'),
 	});
 	if (symbol && current(view, host)) {
-		insertPlainText(view, symbol);
+		view.dispatch(view.state.tr.insertText(symbol).scrollIntoView());
 		focusView(view);
 	}
 }
