@@ -502,6 +502,7 @@
 	"shapeShadow",
 	"shapeStroke",
 	"shapeSvg",
+	"shapeWordArtStyle",
 	"sheetByName",
 	"sheetPageBreaks",
 	"sheetSparklineGroups",
