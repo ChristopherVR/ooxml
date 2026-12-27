@@ -60,6 +60,7 @@ test('inserts and reopens a 3D model and Office object from the phone ribbon', a
 	await host.getByRole('button', { name: 'Symbols', exact: true }).tap();
 	await host.getByRole('button', { name: 'Object', exact: true }).tap();
 	const source = await saveXlsx(createWorkbook());
+	await picker.getByRole('tab', { name: 'Create from File' }).tap();
 	await picker.locator('input[type="file"]').setInputFiles({
 		name: 'Source.xlsx',
 		mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

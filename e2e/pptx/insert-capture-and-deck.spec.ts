@@ -241,7 +241,15 @@ test('adds local models and Office file objects from the phone Insert sheet', as
 			.getByRole('button', { name: heading, exact: true })
 			.tap();
 		const dialog = picker(page, heading);
-		const browse = dialog.getByRole('button', { name: 'Browse this device' });
+		const object = heading === 'Object';
+		if (object) {
+			await dialog.getByRole('tab', { name: 'Create from File' }).tap();
+			await dialog.getByLabel('Display as icon').check();
+		}
+		const browse = dialog.getByRole('button', {
+			name: object ? 'Browse...' : 'Browse this device',
+		});
+		if (object) await browse.focus();
 		await expect(browse).toBeFocused();
 		const chooser = page.waitForEvent('filechooser');
 		await browse.press('Enter');

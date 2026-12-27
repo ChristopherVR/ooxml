@@ -39,6 +39,7 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 			await reveal(editor, button);
 			await button.tap();
 			const picker = dialogByHeading(editor, heading);
+			if (heading === 'Object') await picker.getByRole('tab', { name: 'Create from File' }).tap();
 			await picker.locator('input[type=file]').setInputFiles(file);
 			await picker.getByRole('button', { name: 'Insert', exact: true }).tap();
 			await expect(body.locator(`img[alt="${file.name}"]`)).toBeVisible();
