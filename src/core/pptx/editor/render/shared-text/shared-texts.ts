@@ -30,7 +30,7 @@ import { TypedVersion } from './typed-version';
 import { TypedWords } from './typed-words';
 import { UnfinishedWords } from './unfinished-words';
 import { undoneSpaces, undoneWords } from './undone-words';
-import { type WordChanges, wordChanges } from './word-changes';
+import { partedAgain, type WordChanges, wordChanges } from './word-changes';
 import { wordConflicts } from './word-conflicts';
 import { type NotesMap, type WordNote, WordNotes, YDOC_TEXTS_KEY } from './word-notes';
 
@@ -418,6 +418,9 @@ class RoomTexts implements SharedTexts, TextPage {
 		}
 		this.#breaks.note(text, units);
 		this.#typed.note(units);
+		for (const note of partedAgain(units, this.clientID, this.notes.of(textId))) {
+			this.notes.add(textId, { ...note, kind: 'deleted' });
+		}
 		if (isTyping && this.#version.follow(textId, units)) {
 			return false;
 		}

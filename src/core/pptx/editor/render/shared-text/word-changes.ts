@@ -89,6 +89,12 @@ export function wordChanges(
 		if (extra.has(word)) {
 			continue;
 		}
+		// No letter came or went, only what is between words. A space often goes on its own before a
+		// break is put there: that did not make one word of the two, nor two of one.
+		const isWhole = was.every((item) => letters(item).every(({ alive }) => alive));
+		if (isTyping && typed.length === 0 && isWhole) {
+			continue;
+		}
 		// A sign in front of it can have been typed first.
 		const isSign = (unit: Unit): boolean => unit.client === own && !isLetter(unit);
 		if (was.length === 0 && kept.every((place) => isSign(units[place]!))) {
@@ -228,6 +234,32 @@ export function goneFrom(
 	});
 	deleted!.push(...gone);
 	return { deleted: goneRangesOf(deleted!), joined: goneRangesOf(joined!) };
+}
+
+/**
+ * The notes of this page's own that say two words are one, where it now put a break, a space or a
+ * sign between them after all.
+ */
+export function partedAgain(
+	units: readonly Unit[],
+	own: number,
+	noted: readonly WordNote[],
+): WordNote[] {
+	const joined = noted.filter(({ kind, client }) => kind === 'joined' && client === own);
+	const between = new Set<Unit>();
+	units.forEach((unit, at) => {
+		if (joined.length === 0 || !unit.isNew || !unit.alive || isLetter(unit)) {
+			return;
+		}
+		for (const step of [-1, 1]) {
+			for (let place = at + step; units[place] && !units[place]!.alive; place += step) {
+				between.add(units[place]!);
+			}
+		}
+	});
+	return joined.filter(({ targets }) =>
+		[...between].some((unit) => targets.some((range) => range.isGap && isWithin(range, unit))),
+	);
 }
 
 /** What this page deleted just where `word` was typed: selected and deleted, then typed again. */
