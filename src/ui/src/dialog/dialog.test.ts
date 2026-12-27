@@ -59,6 +59,41 @@ describe('office-ui-dialog', () => {
 		expect(document.activeElement).toBe(opener);
 	});
 
+	it('leaves the keys to a native modal dialog on top of it', () => {
+		const { dialog, opener } = mount();
+		dialog.show();
+		const closed = vi.fn();
+		dialog.addEventListener('office-dialog-closed', closed);
+		// Also one in a shadow root, which a query of the document does not find.
+		const host = document.body.appendChild(document.createElement('div'));
+		host.attachShadow({ mode: 'open' }).innerHTML = '<dialog open><button>Yes</button></dialog>';
+		const native = host.shadowRoot!.querySelector('dialog')!;
+		const modal = vi.spyOn(native, 'matches').mockReturnValue(true);
+		const button = native.querySelector('button')!;
+		for (const target of [button, document.body])
+			for (const name of ['Tab', 'Escape']) expect(key(target, name), name).toBe(true);
+		expect(closed).not.toHaveBeenCalled();
+		// Not modal, so the dialog is still in front of it; and one the dialog is part of.
+		modal.mockReturnValue(false);
+		opener.focus();
+		expect(key(document.body, 'Tab')).toBe(false);
+		modal.mockReturnValue(true);
+		native.append(dialog);
+		dialog.show();
+		expect(key(dialog.querySelector('#field')!, 'Escape')).toBe(false);
+		expect(dialog.open).toBe(false);
+	});
+
+	it('stays open for the second click of the double click that opened it', () => {
+		const { dialog } = mount();
+		dialog.show();
+		const backdrop = dialog.shadowRoot!.querySelector('.backdrop')!;
+		backdrop.dispatchEvent(new MouseEvent('click', { detail: 2 }));
+		expect(dialog.open).toBe(true);
+		backdrop.dispatchEvent(new MouseEvent('click', { detail: 1 }));
+		expect(dialog.open).toBe(false);
+	});
+
 	it('Escape emits a cancelable office-dialog-close and closes unless prevented', () => {
 		const { dialog, opener } = mount();
 		dialog.show();

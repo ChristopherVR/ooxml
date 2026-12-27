@@ -3,7 +3,12 @@ import { OfficeElement, controlStyles, flag } from '../base';
 import { glyph } from '../glyph';
 import { definer } from '../registry';
 import css from './dialog.css?raw';
-import { containsComposed, modalActiveElement, modalFocusableElements } from './focus';
+import {
+	containsComposed,
+	isBehindNativeModal,
+	modalActiveElement,
+	modalFocusableElements,
+} from './focus';
 
 export type OfficeDialogCloseReason = 'escape' | 'close-button' | 'backdrop' | 'api';
 /** Cancelable: `preventDefault()` keeps the dialog open. */
@@ -19,7 +24,7 @@ const openDialogs: OfficeUiDialog[] = [];
  * and the backdrop emit a cancelable `office-dialog-close` and close unless prevented. Focus moves
  * in on open and returns to the previously focused element before `office-dialog-closed` fires.
  * While open, Tab and Shift+Tab stay inside and Escape works wherever focus has ended up; a nested
- * dialog takes both over.
+ * dialog, or a native `<dialog>` shown over this one, takes both over.
  */
 export class OfficeUiDialog extends OfficeElement {
 	static override styles = controlStyles(css);
@@ -54,6 +59,11 @@ export class OfficeUiDialog extends OfficeElement {
 	/** Programmatic close; still emits `office-dialog-close` (reason `api`). */
 	close(): void {
 		this.requestClose('api');
+	}
+
+	/** The second click of the double click that opened the dialog lands here and is not meant for it. */
+	private onBackdrop(event: MouseEvent): void {
+		if (event.detail < 2) this.requestClose('backdrop');
 	}
 
 	private requestClose(reason: OfficeDialogCloseReason): void {
@@ -140,11 +150,14 @@ export class OfficeUiDialog extends OfficeElement {
 
 	private onKey(event: KeyboardEvent): void {
 		if (!this.open || event.defaultPrevented || openDialogs.at(-1) !== this) return;
+		if (event.key !== 'Escape' && event.key !== 'Tab') return;
+		// A `<dialog>.showModal()` of the host opened over this one: these keys are for it.
+		if (isBehindNativeModal(this)) return;
 		if (event.key === 'Escape') {
 			event.preventDefault();
 			event.stopPropagation();
 			this.requestClose('escape');
-		} else if (event.key === 'Tab') {
+		} else {
 			this.onTab(event);
 		}
 	}
@@ -185,7 +198,7 @@ export class OfficeUiDialog extends OfficeElement {
 
 	protected override render() {
 		return html`
-			<div class="backdrop" @click=${() => this.requestClose('backdrop')}></div>
+			<div class="backdrop" @click=${this.onBackdrop}></div>
 			<div
 				class="box"
 				part="box"

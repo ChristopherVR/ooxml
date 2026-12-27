@@ -79,6 +79,24 @@ export function isModalFocused(doc: Document): boolean {
 	return false;
 }
 
+/** Every open native modal dialog under `root`, also inside open shadow roots. */
+function* nativeModals(root: Document | ShadowRoot): Generator<Element> {
+	for (const dialog of root.querySelectorAll('dialog[open]')) {
+		if (dialog.matches(':modal')) yield dialog;
+	}
+	for (const { shadowRoot } of root.querySelectorAll('*')) {
+		if (shadowRoot) yield* nativeModals(shadowRoot);
+	}
+}
+
+/** Whether a native modal dialog is on top of `panel`: the browser then makes `panel` inert. */
+export function isBehindNativeModal(panel: Element): boolean {
+	for (const modal of nativeModals(panel.ownerDocument)) {
+		if (!containsComposed(modal, panel)) return true;
+	}
+	return false;
+}
+
 /** `panel.contains` across shadow boundaries and slots. */
 export function containsComposed(panel: Element, node: Node | null): boolean {
 	let current: Node | null = node;
