@@ -9,7 +9,7 @@ import { twips } from 'ooxml-core/units';
 import { syncRuler, watchRulerSurface, type PrintedPageLookup } from './ruler-sync';
 import { keymap } from 'prosemirror-keymap';
 import { INSERT_LINK_BINDING } from './binding-labels';
-import type { Plugin } from 'prosemirror-state';
+import { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type {
 	ClockFieldDefaults,
@@ -137,6 +137,8 @@ export interface InsertControllerHost {
 	stories?: NonNullable<PictureCompressHost['document']>;
 }
 
+/** The files of copied objects, loaded with the first copy of one. */
+let objectCopy: typeof import('./object-copy') | undefined;
 /** Crop's handles, loaded with the first Crop. */
 let cropMode: typeof import('./drawing-overlays') | undefined;
 const endCropMode = () => cropMode?.endCropMode();
@@ -476,6 +478,25 @@ export class InsertController {
 		});
 	}
 
+	/** A copied object or 3D model keeps its file, with code that loads with the first copy. */
+	private objectCopy(): Plugin {
+		return new Plugin({
+			props: {
+				transformCopied: (slice) => {
+					let held = false;
+					slice.content.descendants(({ attrs }) => void (held ||= !!attrs.payload));
+					if (held)
+						void import('./object-copy').then((loaded) =>
+							(objectCopy = loaded).keepFiles(slice, this.openDocument, this.host),
+						);
+					return slice;
+				},
+				transformPasted: (slice) =>
+					objectCopy?.withFiles(slice, this.openDocument, this.host, this.stage) ?? slice,
+			},
+		});
+	}
+
 	/** Ctrl+K opens the link dialog; Ctrl/Cmd+Click follows a link like Word. */
 	plugins(): Plugin[] {
 		return [
@@ -487,6 +508,7 @@ export class InsertController {
 				const pictures = stageWordPictures(view, html, fallback) ?? [];
 				pastePayload(view, { html, text, pictures }, 'source');
 			}),
+			this.objectCopy(),
 			this.pictureCopy(),
 			pictureClipboardPlugin(
 				(view) => view === this.host.view(),
@@ -553,21 +575,22 @@ export class InsertController {
 		return this.pendingMedia.get(partName)?.bytes ?? loaded?.get(partName);
 	}
 
+	private readonly stage = (name: string, part: PendingMediaPart): void => {
+		this.host.stageMedia?.(name, part);
+		this.pendingMedia.set(name, part);
+	};
+
 	/** Inserts an object, or opens the selected one, with code that loads on first use. */
 	private async withObjects(command: 'insertOfficeObject' | 'openEmbeddedObject'): Promise<void> {
 		const view = this.host.view();
 		if (!view || (command === 'insertOfficeObject' && !view.editable)) return;
 		const { selection } = view.state;
-		const stage = (name: string, part: PendingMediaPart) => {
-			this.host.stageMedia?.(name, part);
-			this.pendingMedia.set(name, part);
-		};
 		try {
 			const objects = await import('./embedded-object');
 			if (view.isDestroyed || !view.state.selection.eq(selection)) return;
 			await (command === 'insertOfficeObject'
-				? objects.insertOfficeObject(view, this.locale, this.host, stage)
-				: objects.openEmbeddedObject(view, selection.from, this.locale, this.host, stage));
+				? objects.insertOfficeObject(view, this.locale, this.host, this.stage)
+				: objects.openEmbeddedObject(view, selection.from, this.locale, this.host, this.stage));
 		} catch (error) {
 			this.host.reportError(error instanceof Error ? error : new Error(String(error)));
 		}

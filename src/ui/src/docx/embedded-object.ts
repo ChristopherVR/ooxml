@@ -14,6 +14,7 @@ import {
 import { focusView } from './focus-view';
 import type { InsertControllerHost } from './insert-controller';
 import { translate, type EditorLocale } from './localization';
+import { payloadBytes } from './object-copy';
 import { insertPicture, newPicturePartName } from './picture-commands';
 import { editableTargets, locatePicture, showRefusal, sourceAttrs } from './picture-image-edit';
 
@@ -108,13 +109,10 @@ export async function openEmbeddedObject(
 	let target = { node, pos };
 	let { doc } = view.state;
 	const editable = view.editable && editableTargets(view.state, [target]).length > 0;
-	const { embeddedInDocument, OFFICE_OBJECT_KINDS } = await import('ooxml-core/office-object');
+	const { OFFICE_OBJECT_KINDS } = await import('ooxml-core/office-object');
 	const { progId, partName, showContent } = file;
 	const kind = OFFICE_OBJECT_KINDS.find((each) => partName.toLowerCase().endsWith(`.${each}`));
-	const loaded = host.loadedModel?.();
-	const bytes =
-		host.mediaBytes?.(partName) ??
-		(loaded && (await embeddedInDocument(loaded, partName).catch(() => undefined)));
+	const bytes = await payloadBytes(host, partName);
 	/** The object where it is now: the document can change while the object is being edited. */
 	const place = () => {
 		if (view.isDestroyed || !view.editable) return undefined;
