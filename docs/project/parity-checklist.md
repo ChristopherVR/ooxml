@@ -1815,11 +1815,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (both reported), lines inside the edge of a shape (`algn="in"`), the black borders of tables
       without a style, double lines in table styles, a word wider than its line in horizontal text
       (PowerPoint breaks it, which can make a table row higher), table rows that look one line too
-      low in a font without measured widths, and JPEG XR pictures; in the PDF also right-to-left
-      text (written from left to right, unjoined), shapes whose text has characters no font has,
-      tiled pictures (stretched) and tiled picture fills, the shadow of groups with see-through
-      pictures and arrow heads in scaled shadows. EMF and WMF pictures are drawn as pixels, not as
-      vectors.
+      low in a font without measured widths, and JPEG XR pictures; in the PDF also Syriac and N'Ko
+      letters (in order, not joined), shapes whose text has characters no font has, a tiled picture
+      in a table cell (left out with a note), the shadow of groups with see-through pictures and
+      arrow heads in scaled shadows. EMF and WMF pictures are drawn as pixels, not as vectors.
       Pictures that fill text are drawn, stretched over the line of text (not compared with
       PowerPoint) or tiled; the text of a table cell in a file has only its plain colours there, as
       in the editors, because the loader reads no gradient, pattern or picture fill of a cell's
@@ -1853,6 +1852,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       The CLI tests cover BMP scaling, offsets and truncated input. PowerPoint 16 PNG and headless
       Chromium SVG rasterizations matched solid interior probes on scaled, offset, mirrored PNG test
       slides, with and without a source crop.
+- [ ] **P3** A tiled picture takes 96 pixels to the inch in PowerPoint PDFs, where PowerPoint uses
+      the resolution the file states.
+- [ ] **P3** In a right-to-left paragraph PowerPoint keeps a sign at the end of an English run at
+      its right; the viewers, SVG and PDF put it at the left.
+- [ ] **P3** Arabic letters on curved WordArt are not joined in PDFs made from the page's drawing.
 
 - [ ] **P2** A headless object model shaped after the public PowerPoint JavaScript API
       (`RequestContext`/`load`/`sync`) covers slides, layouts, shapes, text ranges, table cells with
@@ -2370,9 +2374,10 @@ installed Visio 16 build is used to check that saved files open without repair.
       Arial and Segoe UI for every font, where Calibri and Times New Roman have their own; character
       scale (`Char.FontScale`) is not read; and the text of a group is drawn behind its members, so
       a member with a fill hides it, where Visio draws it in front (seen in organization chart, BPMN
-      and UML class shapes); in a left-to-right paragraph Visio puts Hebrew words in order from the
-      left, where the browser runs them from the right; and the PDF export writes the letters of
-      Hebrew and Arabic text from the left (`pdf/write/pdf-svg-text.ts` does not reorder them).
+      and UML class shapes); and in a left-to-right paragraph Visio puts Hebrew words in order from
+      the left, where the browser runs them from the right.
+- [ ] **P3** Somebody who joins a shared Visio drawing whose master part names have gaps can get
+      masters under names its pages do not use.
 
 - [ ] **P2** A drawing's own rule sets run in the core (`checkVisioValidationRules`): RuleFilter and
       RuleTest with Microsoft's validation functions, agreeing with Visio 16 on every rule and
@@ -2390,12 +2395,6 @@ installed Visio 16 build is used to check that saved files open without repair.
       and Import Rules From copies the rule sets of another drawing. Visio's built-in Flowchart rule
       set is not offered.
 
-- [ ] **P2** The Print flag of a layer and a shape's own `NonPrinting` are not applied to printing,
-      SVG or PDF, which keep to what shows on screen. Visio 16 leaves a shape out of its PNG export
-      when none of its layers prints or its own flag is set, and its PDF export goes by the print
-      flags alone, so shapes on a hidden layer that prints are in it
-      (`src/core/visio/__fixtures__/layer-visibility-native.md`).
-
 - [ ] **P3** A picture whose clip outline has geometry rows the viewer cannot draw, or passes the
       limits in `picture-clip.ts`, keeps its rectangular frame, with a notice. Corners that cannot be
       rounded are clipped sharp, also with a notice.
@@ -2403,12 +2402,6 @@ installed Visio 16 build is used to check that saved files open without repair.
 - [ ] **P3** A metafile picture that clips its own contents is drawn as an image in a Visio PDF, not
       as vectors: the writer refuses a clip path with a `transform`, which the converted metafile
       always writes, even for the identity (`#clip` in `src/core/pdf/write/pdf-svg.ts`).
-
-- [ ] **P2** A group whose layers are hidden while a member shows is only partly editable. A click on
-      the member selects the group; it can be deleted, with members that do not show, but moving,
-      formatting, grouping and ungrouping it are refused, and so is Fit to Drawing on its page, where
-      Visio 16 moves the hidden group too. Snapping and AutoConnect do not see its visible members.
-      What a click on such a member selects in Visio is not recorded.
 
 ### Editing and behaviour
 

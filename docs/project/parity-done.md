@@ -4609,6 +4609,13 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Editing and slide show
 
+- [x] **P1** Hebrew and Arabic in the PDFs of PowerPoint and Visio are written in the order they are
+      shown, with joined letters and mirrored brackets, in the text layer too, so a search finds
+      them. Which side a sign at the end of a line takes was measured in PowerPoint 16. Evidence:
+      `pdf/write/pdf-svg-directed.test.ts`, `pptx/pdf-export/right-to-left.test.ts`,
+      `pptx/converter/svg-line-direction.test.ts` (2026-12-27).
+- [x] **P2** Tiled pictures and tiled picture fills repeat in PowerPoint PDFs, outside table cells,
+      instead of being stretched. Evidence: `picture-tiles.test.ts` (2026-12-27).
 - [x] **P1** Slide-show narration and camera clips in a Cameo. Record > From Beginning and From
       Current Slide record the microphone for each slide while the show runs (pause, continue,
       stop); keeping it puts a hidden sound marked `p:audio/@isNarration` and the time of the slide
@@ -5788,6 +5795,15 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Editing and behaviour
 
+- [x] **P2** Visio's Print flag of a layer and a shape's own `NonPrinting` apply to print, its
+      preview, PDF and PNG; SVG follows the screen. A shape on a hidden layer that prints is on
+      paper, as in Visio 16. Evidence: `visio/print-flags-native.test.ts` (2026-12-27).
+- [x] **P2** A Visio group whose layers are hidden can be moved, formatted, grouped and ungrouped
+      while a member shows, and Fit to Drawing counts it; a group with anything on a locked layer
+      stays together, as in Visio. Evidence: `visio/hidden-groups-native.test.ts`,
+      `visio/edit-group.test.ts` (2026-12-27).
+- [x] **P1** A shared Visio drawing opens for those who join it, whatever they had open: 52 of 57
+      test drawings did not. Evidence: `visio/collab/join.test.ts` (2026-12-27).
 - [x] **P1** Region gradients in a Visio PDF are drawn as one clipped axial shading for each region,
       in fills and outlines, instead of turning the page into a picture (`pdf-svg-regions.ts`; at
       most 1024 regions). A page that is still a picture (a pattern that cannot be decoded, or text
