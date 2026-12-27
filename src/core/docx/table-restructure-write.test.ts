@@ -112,6 +112,24 @@ describe('saving restructured merged tables', () => {
 		]);
 	});
 
+	it('writes the gap of a row once when a new row copies the row and fills it', async () => {
+		const { loaded, table } = await open(SIMPLE);
+		const [first, second] = must(insertRow(table, 0, 'below', newId), 'the new row').rows;
+		const saved = await apply(loaded, table, {
+			...table,
+			// The first row ends short now; the one after it reaches the edge.
+			rows: [[must(first?.[0], 'a cell')], must(second, 'a row'), must(table.rows[1], 'a row')],
+			rowProperties: [{ gridAfter: 1 }, {}, {}],
+		});
+		const all = rows(await xmlOf(saved));
+		expect(all.map((row) => row.includes('<w:gridAfter w:val="1"/>'))).toEqual([
+			true,
+			false,
+			false,
+		]);
+		await reread(saved);
+	});
+
 	it('deletes the row that starts a vertical merge and promotes the next row', async () => {
 		const { loaded, table } = await open(MERGED);
 		const saved = await apply(loaded, table, deleteRow(table, 0));

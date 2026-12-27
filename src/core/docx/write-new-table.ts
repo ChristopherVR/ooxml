@@ -58,7 +58,8 @@ export function createTable(
 			);
 			// Inside the block controls around them, as the body's are.
 			placeControlledById(doc, tc, [], blocks, nodes, null);
-			if (!cell.paragraphs.length) tc.appendChild(makeW(doc, 'p'));
+			// Word requires a paragraph at the end of a cell, also after a table in it.
+			if (blocks.at(-1)?.type !== 'paragraph') tc.appendChild(makeW(doc, 'p'));
 			tr.appendChild(tc);
 			placeTableControl(doc, tc, cell.contentControl, undefined);
 		}

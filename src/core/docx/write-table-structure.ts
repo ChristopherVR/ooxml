@@ -184,6 +184,13 @@ export function writeRestructuredTable(
 		return sourceRow;
 	});
 	const copiedRows = rowSources(table, base, sourceRows);
+	// Copied before the source rows take their own changes.
+	const newRows = sourceRows.map((source, rowIndex) => {
+		const copied = copiedRows[rowIndex];
+		return source === undefined
+			? newRowFrom(doc, copied === undefined ? undefined : oldRows[copied])
+			: undefined;
+	});
 	// The source cell each result cell keeps, worked out first: the controls around the paragraphs
 	// of a cell the edit drops (a merge) stop holding their ids, so the paragraphs that move out of
 	// it keep their control's id in the cell they join.
@@ -202,9 +209,9 @@ export function writeRestructuredTable(
 		const sourceRow = sourceRows[rowIndex];
 		const copied = copiedRows[rowIndex];
 		const tr =
-			sourceRow === undefined
-				? newRowFrom(doc, copied === undefined ? undefined : oldRows[copied])
-				: (oldRows[sourceRow] ?? makeW(doc, 'tr'));
+			newRows[rowIndex] ??
+			(sourceRow === undefined ? undefined : oldRows[sourceRow]) ??
+			makeW(doc, 'tr');
 		patchRowProperties(
 			doc,
 			tr,
