@@ -7,6 +7,7 @@ import type { EditorView } from 'prosemirror-view';
 import { closeHistory } from 'prosemirror-history';
 import type { WordArtText } from 'ooxml-core/drawingml';
 import {
+	changedText,
 	editOfficeWordArt,
 	officeWordArt,
 	shapeOf,
@@ -57,11 +58,7 @@ function recordedText(
 	const doc = plugin && modelToDoc({ ...createDocument(), blocks: content.blocks });
 	if (!doc) return undefined;
 	const before = officeWordArt(content)?.text ?? '';
-	let start = 0;
-	while (start < Math.min(before.length, text.length) && before[start] === text[start]) start++;
-	let end = 0;
-	const most = Math.min(before.length, text.length) - start;
-	while (end < most && before.at(-1 - end) === text.at(-1 - end)) end++;
+	const { start, end } = changedText(before, text);
 	const state = EditorState.create({ doc, plugins: [plugin] });
 	const from = textPosition(doc, start);
 	const to = Math.max(from, textPosition(doc, before.length - end));

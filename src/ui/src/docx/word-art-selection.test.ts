@@ -78,6 +78,30 @@ describe('WordArt made in Word', () => {
 		]);
 	});
 
+	it('records a changed emoji as a whole character', async () => {
+		const { view, selected, save } = await openWordArt('<w:trackRevisions/>');
+		selected().apply(view, { text: 'Style \u{1F600}', style: selected().style });
+		selected().apply(view, { text: 'Style \u{1F601}', style: selected().style });
+		const { model } = await save();
+		const [paragraph] = imageOf(model.blocks).textBoxContent!.blocks as Paragraph[];
+		const text = paragraph!.runs.map((run) => run.text).join('');
+		expect(text).toBe('Style 1\u{1F601}');
+	});
+
+	it('says why its dialog does not open in a protected document', async () => {
+		const { core, root } = await openWordArt(
+			'<w:documentProtection w:edit="readOnly" w:enforcement="1"/>',
+		);
+		await core.inserts.openWordArt(true);
+		const notice = await vi.waitFor(() => {
+			const found = root.querySelector('.dve-protection-notice');
+			if (!found) throw new Error('Nothing is said.');
+			return found;
+		});
+		expect(notice.textContent).toBeTruthy();
+		expect(root.querySelector('office-ui-dialog[open] textarea')).toBeNull();
+	});
+
 	it('opens its dialog on a double-click in Draft, where the second press keeps it selected', async () => {
 		const { view, root, at } = await openWordArt();
 		const target = view.nodeDOM(at) as HTMLElement;

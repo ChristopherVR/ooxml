@@ -280,6 +280,7 @@ function editWrapPoints(
 					: undefined,
 			canvas: core.shell.canvas,
 			locale: core.locale,
+			protection: core.model.protection,
 			change(at, placement) {
 				const change = view.state.tr;
 				applyPlacement(change, at, placement);

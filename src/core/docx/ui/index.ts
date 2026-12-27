@@ -80,6 +80,7 @@ export { runFormatFromData } from './run-properties-data';
 export { isSharedDocument, sharedNoteId } from './shared-document';
 export * from './inline-content-schema';
 export * from './picture-float-style';
+export { changedText } from '../../drawingml/text-spread';
 export * from './office-word-art';
 export * from '../wrap-outline';
 export { chartNodeSpec, nodeChart, svgMarkupSpec } from './chart-spec';

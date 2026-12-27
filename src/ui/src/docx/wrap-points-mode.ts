@@ -2,11 +2,12 @@
 // shape. A corner is dragged, a drag of the line between two adds one, and Ctrl+click removes one.
 // Each corner is a button: arrow keys move it, Insert adds one after it, Delete removes it. Every
 // change is written at once, as one undo step; Escape, Enter or a press elsewhere ends the mode.
-import type { DrawingTransform, PicturePlacement } from 'ooxml-core/docx';
+import type { DocumentModel, DrawingTransform, PicturePlacement } from 'ooxml-core/docx';
 import { drawingField } from 'ooxml-core/docx/ui';
 import { interpolate } from 'ooxml-core/i18n';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
+import { refusesDrawingChange } from './drawing-refusal';
 import { focusView } from './focus-view';
 import { translate, type EditorLocale } from './localization';
 import { wrapPointStrings } from './locales/wrap-points';
@@ -33,6 +34,8 @@ export interface WrapPointsHost {
 	/** The scrolled area the document is in, which the outline stays inside. */
 	canvas: HTMLElement | undefined;
 	locale: EditorLocale;
+	/** The restriction of the document, which can refuse every change. */
+	protection?: DocumentModel['protection'];
 	change(pos: number, placement: PicturePlacement): void;
 }
 
@@ -68,6 +71,7 @@ export function startWrapPoints(host: WrapPointsHost): boolean {
 	};
 	const root = view.dom.getRootNode();
 	const framed = pages ?? view.dom.closest<HTMLElement>('.dve-print-pages');
+	if (refusesDrawingChange(view, pos, host.protection, locale)) return false;
 	if (!followsPoints(node) || !drawn()) return false;
 	const doc = view.dom.ownerDocument;
 	const place = { xPx: 0, yPx: 0, widthPx: 1, heightPx: 1 };
@@ -155,8 +159,9 @@ export function startWrapPoints(host: WrapPointsHost): boolean {
 	const write = (next: WrapPoint[]) => {
 		const placement = node && parsePlacement(node.attrs.placement);
 		if (!placement || view.isDestroyed || !view.editable) return;
-		points = next;
 		host.change(pos, withWrapPoints(placement, next));
+		// A change that was refused leaves the points as the document has them.
+		read();
 		adopt();
 	};
 
@@ -168,7 +173,6 @@ export function startWrapPoints(host: WrapPointsHost): boolean {
 	const drag = (event: PointerEvent, from: WrapPoint[], index: number) => {
 		const start = at(event);
 		const grabbed = from[index]!;
-		const before = points;
 		let moved = false;
 		dragging = true;
 		const move = (moveEvent: PointerEvent) => {
@@ -187,7 +191,7 @@ export function startWrapPoints(host: WrapPointsHost): boolean {
 			if (active !== end) return;
 			if (moved && stopEvent.type === 'pointerup') write(points);
 			else {
-				points = before;
+				read();
 				draw();
 			}
 			corners[index]?.focus();
