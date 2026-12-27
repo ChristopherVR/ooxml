@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeWordClipboardHtml, readTablesOfHtml } from './index';
+import { normalizeWordClipboardHtml } from './index';
+import { readTablesOfHtml } from './page-tables';
 import {
 	CELL_DATA,
 	ROW_DATA,

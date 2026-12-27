@@ -27,6 +27,26 @@ export * from './defined';
 export * from './dirty-state';
 export * from './field-atomic';
 export { pastedFieldSlice } from './field-clipboard';
+// The readers of a pasted table's look: for the editor, not part of the stable `ooxml-core/docx`.
+export { readTablesOfHtml } from '../clipboard/page-tables';
+export {
+	pastedTable,
+	type PastedCell,
+	type PastedRow,
+	type PastedTable,
+} from '../clipboard/pasted-table';
+export {
+	CELL_DATA,
+	ROW_DATA,
+	TABLE_DATA,
+	parseClipboardData,
+	readClipboardCell,
+	readClipboardRow,
+	readClipboardTable,
+	type ClipboardCell,
+	type ClipboardRow,
+	type ClipboardTable,
+} from '../clipboard/table-data';
 export * from './field-guard';
 export * from './table-structure-guard';
 export { cellKeyOf, keysOf, slotsOf, type Slot } from './table-slots';

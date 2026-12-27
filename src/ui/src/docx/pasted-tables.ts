@@ -1,19 +1,17 @@
 /**
  * A pasted table is built anew from what `table-clipboard.ts` read: only what the readers of
- * `ooxml-core/docx` clipboard/table-data know comes through, however it got into the slice, its
+ * `ooxml-core/docx/ui` clipboard/table-data know comes through, however it got into the slice, its
  * rows fit one grid of Word's size, and it shows what the document it goes into makes of it.
  */
-import {
-	readClipboardCell,
-	readClipboardRow,
-	readClipboardTable,
-	pastedTable,
-	type DocumentModel,
-} from 'ooxml-core/docx';
+import type { DocumentModel } from 'ooxml-core/docx';
 import {
 	controlFromData,
 	isSharedDocument,
 	MAX_TABLE_COLUMNS,
+	pastedTable,
+	readClipboardCell,
+	readClipboardRow,
+	readClipboardTable,
 	RESTRUCTURE_TABLE_META,
 	tableCellViews,
 } from 'ooxml-core/docx/ui';

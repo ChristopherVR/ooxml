@@ -7,7 +7,6 @@
 import {
 	createListDefinition,
 	normalizeWordClipboardHtml,
-	readTablesOfHtml,
 	styleCatalogsOf,
 	WordPasteStyles,
 	type DocumentModel,
@@ -18,7 +17,7 @@ import {
 import { Fragment, Slice, type Node } from 'prosemirror-model';
 import { Plugin, PluginKey, type EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { isSharedDocument, NotePartsStep } from 'ooxml-core/docx/ui';
+import { isSharedDocument, NotePartsStep, readTablesOfHtml } from 'ooxml-core/docx/ui';
 import { knownLists } from './known-lists';
 import { pasteBlocksInCell, settlePastedTables } from './pasted-tables';
 import { PastedWordNotes } from './word-paste-notes';

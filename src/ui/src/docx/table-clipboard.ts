@@ -1,18 +1,18 @@
 /**
- * The attributes that carry the look of a table through the clipboard (`ooxml-core/docx`
+ * The attributes that carry the look of a table through the clipboard (`ooxml-core/docx/ui`
  * clipboard/table-data): written into a copy, read from a paste. `pasted-tables.ts` builds the
  * pasted table from what is read here.
  */
 import {
 	CELL_DATA,
+	MAX_TABLE_COLUMNS,
 	ROW_DATA,
 	TABLE_DATA,
 	parseClipboardData,
 	readClipboardCell,
 	readClipboardRow,
 	readClipboardTable,
-} from 'ooxml-core/docx';
-import { MAX_TABLE_COLUMNS } from 'ooxml-core/docx/ui';
+} from 'ooxml-core/docx/ui';
 import type { DOMOutputSpec, Node } from 'prosemirror-model';
 
 type Attrs = Node['attrs'];
