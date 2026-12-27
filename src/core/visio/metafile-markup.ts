@@ -2,7 +2,6 @@
 
 /** Limits of one metafile kept as an SVG picture. The parsing worker's deadline bounds the whole document. */
 export const VISIO_METAFILE_IMAGE_LIMITS = Object.freeze({
-	maxInputBytes: 16 * 1024 * 1024,
 	maxMarkup: 8 * 1024 * 1024,
 	maxNodes: 200_000,
 	maxDepth: 256,

@@ -3,6 +3,7 @@ import type { VisioMetafileTreeConverter } from './convert-metafile';
 import { metafileMarkup, VISIO_METAFILE_IMAGE_LIMITS, type TreeNode } from './metafile-markup';
 import { emfFrameSize, isEmf, playedMetafile } from './metafile-played';
 import { metafileDrawing } from './metafile-work';
+import { VISIO_METAFILE_BYTES } from './picture-memory';
 
 /**
  * Gradients without an SVG counterpart are painted as pixels. At the own size of an icon, perhaps 20
@@ -58,7 +59,7 @@ export async function convertMetafileToImage(
 	timeoutMs = 2000,
 ): Promise<{ image: VisioImage } | { failure: MetafileFailure }> {
 	const limits = VISIO_METAFILE_IMAGE_LIMITS;
-	if (bytes.length > limits.maxInputBytes) return { failure: 'size' };
+	if (bytes.length > VISIO_METAFILE_BYTES) return { failure: 'size' };
 	if (!isMetafile(bytes)) return { failure: 'unreadable' };
 	const played = playedMetafile(bytes);
 	const drawing = metafileDrawing(played);

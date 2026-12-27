@@ -12,6 +12,9 @@ export const VISIO_PICTURE_TIME = Object.freeze({
 	bitmapMs: 2000,
 });
 
+/** The most bytes of one metafile that is drawn. */
+export const VISIO_METAFILE_BYTES = 16 * 1024 * 1024;
+
 /**
  * Pictures of the last read by the part they came from. An editor reads the drawing again after
  * every change, and without this every metafile and bitmap was converted again.

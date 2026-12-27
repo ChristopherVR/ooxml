@@ -2,9 +2,13 @@ import { convertVisioMetafile, type VisioMetafileTreeConverter } from './convert
 import type { VisioForeignVector } from './foreign-vector';
 import { NS } from '../xml/index';
 import { inspectVisioEmfAdmission } from './emf-admission';
-import { convertMetafileToImage, type MetafileFailure } from './metafile-image';
-import { VISIO_METAFILE_IMAGE_LIMITS } from './metafile-markup';
-import { keptPicture, pictureMemory, VISIO_PICTURE_TIME } from './picture-memory';
+import type { MetafileFailure } from './metafile-image';
+import {
+	keptPicture,
+	pictureMemory,
+	VISIO_METAFILE_BYTES,
+	VISIO_PICTURE_TIME,
+} from './picture-memory';
 import type { VisioImage } from './model';
 import type { VisioPackage } from './package';
 import { children, type Report } from './sheet';
@@ -175,13 +179,15 @@ async function drawPart(
 	const prepared = await inspectPart(pkg, part, state, converter);
 	if (prepared.vector) return { prepared, tried: true };
 	const size = pkg.getPartByteLength(part);
-	if (size > VISIO_METAFILE_IMAGE_LIMITS.maxInputBytes)
-		return { prepared: failed('size'), tried: true };
+	if (size > VISIO_METAFILE_BYTES) return { prepared: failed('size'), tried: true };
 	const clock = pictureMemory(pkg);
 	const timeoutMs = Math.min(VISIO_PICTURE_TIME.metafileMs, VISIO_PICTURE_TIME.totalMs - clock.ms);
 	if (size > VISIO_METAFILE_PICTURE_LIMITS.maxTotalBytes - state.pictureBytes || timeoutMs <= 0)
 		return { prepared: failed('budget'), tried: false };
+	let convert: typeof import('./metafile-image').convertMetafileToImage;
 	try {
+		// Most drawings have no metafile, so this code loads with the converter's.
+		({ convertMetafileToImage: convert } = await import('./metafile-image'));
 		await converter.load?.();
 	} catch {
 		return { prepared: failed('converter'), tried: false };
@@ -189,7 +195,7 @@ async function drawPart(
 	state.pictureBytes += size;
 	const bytes = await pkg.readBytes(part);
 	const started = Date.now();
-	const result = await convertMetafileToImage(bytes, converter, timeoutMs);
+	const result = await convert(bytes, converter, timeoutMs);
 	clock.ms += Date.now() - started;
 	if ('failure' in result)
 		return {
