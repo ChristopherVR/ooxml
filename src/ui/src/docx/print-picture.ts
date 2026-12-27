@@ -210,12 +210,7 @@ export function pictureElement(
 				letters = textBoxContentElement(object.textBox, model, object.chart.textColor, pictureUrl);
 			element.append(letters);
 			const { widthPx, heightPx, chart } = object;
-			drawWordArt(
-				letters,
-				object.textBox,
-				{ widthPx, heightPx, rotation: chart.rotation },
-				model,
-			);
+			drawWordArt(letters, object.textBox, { widthPx, heightPx, rotation: chart.rotation }, model);
 		}
 		if (object.chart.svg && object.chart.shape && object.groupTextBoxes?.length && textBoxLayer) {
 			for (const child of object.groupTextBoxes) {
