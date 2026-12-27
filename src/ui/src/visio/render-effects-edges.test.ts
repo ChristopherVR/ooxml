@@ -106,6 +106,36 @@ describe('the filter of a group', () => {
 	});
 });
 
+describe('the glow around a reflection', () => {
+	const legs = 'M 0 0 L 0.2 0 L 0.2 0.8 L 0.5 0.8 L 0.5 0 L 0.7 0 L 0.7 1.2 L 0 1.2 Z';
+	const reflected = (path: string) => {
+		const found = only('group glow, half reflection');
+		const member = found.shape.children[0]!;
+		member.geometry = [{ ...member.geometry[0]!, path }];
+		return { ...found, member };
+	};
+	it('leaves the gap between two legs open where it ends', () => {
+		const { all } = draw(reflected(legs));
+		const outlines = all('[data-glow] g:not([transform]) > path').map((path) =>
+			path.getAttribute('d')!,
+		);
+		expect(outlines).toHaveLength(1);
+		expect(outlines[0]!.match(/M/g)).toHaveLength(2);
+	});
+	it('follows no more curves than a page can take', () => {
+		const { model, shape, member } = reflected(
+			`M 0 0${' A 9 9 0 1 1 0 0.5 A 9 9 0 1 1 0.5 0'.repeat(550)} Z`,
+		);
+		shape.children = Array.from({ length: 100 }, (_, index) => ({ ...member, id: `m${index}` }));
+		const { svg, all } = draw({ model });
+		expect(all('[data-glow] g:not([transform]) > path').length).toBeGreaterThan(0);
+		// The rest is clipped there.
+		expect(all('[data-glow] [clip-path]').length).toBeGreaterThan(90);
+		const own = shape.children.length * member.geometry[0]!.path.length;
+		expect(svg.outerHTML.length).toBeLessThan(own * 3 + 4_000_000);
+	});
+});
+
 describe('the paint budget of a page', () => {
 	it('keeps room for a glow after any number of soft shadows', () => {
 		const { model, shape } = only('soft edges, soft shadow');

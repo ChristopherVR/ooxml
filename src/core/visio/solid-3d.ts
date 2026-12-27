@@ -124,7 +124,7 @@ export function flattenPath(d: string): FlatSubpath[] | undefined {
 }
 
 const fixed = (value: number) => String(Math.round(value * 1e5) / 1e5);
-const polygonData = (points: readonly Point2[], closed: boolean) =>
+export const polygonData = (points: readonly Point2[], closed: boolean) =>
 	`${points.map((p, i) => `${i ? 'L' : 'M'} ${fixed(p.x)} ${fixed(p.y)}`).join(' ')}${closed ? ' Z' : ''}`;
 /** The path projected point by point, as polylines; curves are flattened. */
 export function projectPathData(d: string, projection: Projection): string | undefined {

@@ -15,6 +15,7 @@ const budget = (shade = 0): EffectBudget => ({
 	castCost: 0,
 	area: 0,
 	shade,
+	cut: 0,
 });
 
 describe('what the effects of a page may cost', () => {

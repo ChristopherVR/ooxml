@@ -34,6 +34,8 @@ export interface EffectBudget {
 	area: number;
 	/** The same of shadows, which are never left out. */
 	shade: number;
+	/** Characters of the outlines that end where a reflection does. */
+	cut: number;
 }
 /** Everything painted so far, copies included. */
 export const spentSoFar = ({ nodes, copied, castCost, area, shade }: EffectBudget) => ({

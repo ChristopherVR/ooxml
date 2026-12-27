@@ -200,6 +200,7 @@ function renderPageCore(
 		copied: 0,
 		area: 0,
 		shade: 0,
+		cut: 0,
 	};
 	try {
 		for (const layer of pages) {
