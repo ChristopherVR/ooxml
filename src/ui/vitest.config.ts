@@ -50,6 +50,26 @@ for (const file of testFiles) {
 // Component styles are `.css?raw` text; return the real CSS so tests can read it.
 const css = { include: [/\.css\?raw$/] };
 
+/** The names by which core's source imports its own modules that are loaded once per page. */
+const CORE_INTERNALS = [
+	{ find: /^#xpath-runtime$/, replacement: `${coreSource}/xml/xpath-runtime.ts` },
+	{
+		find: /^#list-number-formats$/,
+		replacement: `${coreSource}/docx/numbering-word-formats.ts`,
+	},
+	{ find: /^#live-runtime$/, replacement: `${coreSource}/embedding/live-runtime.ts` },
+	{ find: /^#moved-drawings$/, replacement: `${coreSource}/docx/moved-drawings.ts` },
+	{ find: /^#section-binding$/, replacement: `${coreSource}/docx/section-binding.ts` },
+	{
+		find: /^#inkml-runtime$/,
+		replacement: `${coreSource}/drawingml/inkml/runtime.ts`,
+	},
+	{
+		find: /^#embedded-workbook-chart$/,
+		replacement: `${coreSource}/xlsx/ui/dialogs/embedded-chart-entry.ts`,
+	},
+];
+
 const AREAS = {
 	// happy-dom is the default DOM (about twice as fast to set up); the files that need jsdom
 	// behaviour (shadow-root focus, global confirm, and similar) say so with
@@ -61,22 +81,7 @@ const AREAS = {
 				// loads from this area too.
 				{ find: /^ooxml-core\/pptx\/(.+)$/, replacement: `${coreSource}/pptx/$1` },
 				{ find: /^ooxml-core\/xml$/, replacement: `${coreSource}/xml/public.ts` },
-				{ find: /^#xpath-runtime$/, replacement: `${coreSource}/xml/xpath-runtime.ts` },
-				{
-					find: /^#list-number-formats$/,
-					replacement: `${coreSource}/docx/numbering-word-formats.ts`,
-				},
-				{ find: /^#live-runtime$/, replacement: `${coreSource}/embedding/live-runtime.ts` },
-				{ find: /^#moved-drawings$/, replacement: `${coreSource}/docx/moved-drawings.ts` },
-				{ find: /^#section-binding$/, replacement: `${coreSource}/docx/section-binding.ts` },
-				{
-					find: /^#inkml-runtime$/,
-					replacement: `${coreSource}/drawingml/inkml/runtime.ts`,
-				},
-				{
-					find: /^#embedded-workbook-chart$/,
-					replacement: `${coreSource}/xlsx/ui/dialogs/embedded-chart-entry.ts`,
-				},
+				...CORE_INTERNALS,
 				// The VBA entry is a file, not an area folder.
 				{ find: /^ooxml-core\/opc\/vba$/, replacement: `${coreSource}/opc/vba.ts` },
 				{
@@ -130,7 +135,7 @@ const AREAS = {
 	pptx: {
 		resolve: {
 			alias: [
-				{ find: /^#live-runtime$/, replacement: `${coreSource}/embedding/live-runtime.ts` },
+				...CORE_INTERNALS,
 				{ find: /^ooxml-core\/(.+)$/, replacement: `${coreSource}/$1` },
 				// The viewer's locale dictionaries import the chart format pane strings by package name;
 				// resolve them to source so the tests never depend on a build of this package.
