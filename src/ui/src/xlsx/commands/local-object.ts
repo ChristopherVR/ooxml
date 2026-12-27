@@ -82,6 +82,8 @@ export function localObjectCommands(): Command[] {
 			label: 'Object',
 			icon: 'open',
 			lock: 'objects',
+			unavailable: (ctx) =>
+				sheetLocked(ctx, 'objects') ? 'This sheet or workbook is protected.' : undefined,
 			run: async (ctx) => (await loadObjects(ctx))?.insertOfficeObject(ctx),
 		}),
 		{

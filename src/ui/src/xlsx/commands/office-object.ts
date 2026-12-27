@@ -10,6 +10,7 @@ import {
 import { sheetLocked, target, type EditorContext } from 'ooxml-core/xlsx/ui';
 import {
 	fittedObjectSize,
+	objectText,
 	openOfficeObject,
 	pickOfficeObject,
 	type EditedObject,
@@ -50,6 +51,12 @@ export async function insertOfficeObject(ctx: EditorContext): Promise<void> {
 		anchor: pictureAnchorAt(current.active, width, height),
 	});
 	ctx.selection.set({ drawing });
+	// A room does not carry embedded files.
+	if (ctx.isCollaborating?.())
+		ctx.toast(
+			objectText(ctx.locale())('This object is only on this device. Collaborators do not see it.'),
+			'warning',
+		);
 	const object = current.ws.drawings[drawing];
 	if (picked.created && object?.kind === 'embeddedObject') await openEmbeddedObject(ctx, object);
 }

@@ -14,3 +14,4 @@ export {
 } from './object-preview';
 export { fittedObjectSize } from './object-size';
 export { openOfficeObject, type OpenOfficeObject } from './open-object';
+export { objectText } from './strings';
