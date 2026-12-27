@@ -5,9 +5,11 @@
 // Loaded when a pointer first reaches a table.
 import { loadWordTableTools, type ColumnDragMode, type WordTableTools } from 'ooxml-core/docx/ui';
 import { twipsFromPixels } from 'ooxml-core/units';
+import { TextSelection } from 'prosemirror-state';
 import type { EditorCore } from './editor-core';
 import { focusView } from './focus-view';
 import { translate, type LocalizationKey } from './localization';
+import { posInCell } from './table-gap-click';
 import {
 	applyColumnMove,
 	applyRowHeight,
@@ -26,6 +28,7 @@ const MIN_DRAG_PX = 2;
 /** Another row's cell edge this near the pointer (CSS pixels) takes the border. */
 const SNAP_PX = 3;
 const NOTE_MS = 6000;
+const MULTI_CLICK_MS = 500;
 
 const tableOf = ({ hit }: TableBorder): TableAt => ({
 	table: hit.table,
@@ -61,6 +64,48 @@ function rowHeight({ hit, index, at, scale }: TableBorder): number {
 	const height = twipsFromPixels((drawn?.height ?? 0) / scale);
 	const own = Number(hit.table.maybeChild(index)?.attrs.properties?.heightTwips) || 0;
 	return own && Math.abs(height - own) <= around + 30 ? own : Math.max(1, height - around);
+}
+
+/** Presses that the handles give back to the text, and so must not take again. */
+const given = new WeakSet<Event>();
+
+/**
+ * Gives the text a press on a border that turned out to be a click: the caret goes where it would
+ * have gone without the handles.
+ */
+function clickText(
+	core: EditorCore,
+	canvas: HTMLElement,
+	press: PointerEvent,
+	{ hit }: TableBorder,
+): void {
+	const { clientX, clientY, shiftKey } = press;
+	const root = canvas.getRootNode() as Document | ShadowRoot;
+	const target = root.elementFromPoint(clientX, clientY);
+	if (!target || !canvas.contains(target)) return;
+	const send = (type: string, to: EventTarget) => {
+		const event = new PointerEvent(type, press);
+		given.add(event);
+		return to.dispatchEvent(event);
+	};
+	// The drawn pages take it from here.
+	const ours = send('pointerdown', target);
+	send('pointerup', window);
+	const { view } = core;
+	if (!ours || !view || core.pages.viewMode === 'print') return;
+	// Between the cells, and on the lines where they meet, the border's own cell is the nearest.
+	const between = target.closest('table') && hit.element.isConnected ? hit.element : undefined;
+	const cell = target.closest('td') ?? between;
+	const pos = cell
+		? posInCell(view, cell, clientX, clientY)
+		: view.posAtCoords({ left: clientX, top: clientY })?.pos;
+	if (pos === undefined) return;
+	const { doc, selection, tr } = view.state;
+	const { $head } = TextSelection.near(doc.resolve(pos));
+	view.dispatch(
+		tr.setSelection(TextSelection.between(shiftKey ? selection.$anchor : $head, $head)),
+	);
+	view.focus();
 }
 
 /** Starts the handles on the canvas; `first` is the pointer that reached the table. */
@@ -100,9 +145,11 @@ export async function startTableResize(
 	};
 
 	let abort: (() => void) | undefined;
+	/** When a press was last given to the text. */
+	let clicked = -Infinity;
 
 	/** Follows one pointer from a press on `border` to its release. */
-	const begin = (event: PointerEvent, border: TableBorder) => {
+	const begin = (event: PointerEvent, border: TableBorder, grip: boolean) => {
 		abort?.();
 		const start = { x: event.clientX, y: event.clientY };
 		const session = new AbortController();
@@ -137,7 +184,12 @@ export async function startTableResize(
 			(end) => {
 				if (end.pointerId !== event.pointerId) return;
 				finish();
-				if (!moved) return;
+				if (!moved) {
+					if (grip) return;
+					clicked = end.timeStamp;
+					clickText(core, canvas, event, border);
+					return;
+				}
 				const at = core.view && presentTable(core.view.state.doc, tableOf(border));
 				if (!at || !drag.apply(travel(end), dragMode(end), at))
 					say('tableTab.resizeLocked', end.clientX, end.clientY);
@@ -161,16 +213,16 @@ export async function startTableResize(
 	};
 
 	/** A press on `border`: false when its table cannot be resized, and the press is the text's. */
-	const press = (event: PointerEvent, border: TableBorder, always = false): boolean => {
+	const press = (event: PointerEvent, border: TableBorder, grip = false): boolean => {
 		const reason = tableResizeReason(core, border.hit.table);
 		if (reason) {
-			if (always || reason !== 'tableTab.resizeLocked') say(reason, event.clientX, event.clientY);
+			if (grip || reason !== 'tableTab.resizeLocked') say(reason, event.clientX, event.clientY);
 			return false;
 		}
 		say(undefined);
 		event.preventDefault();
 		event.stopImmediatePropagation();
-		begin(event, border);
+		begin(event, border, grip);
 		return true;
 	};
 
@@ -189,9 +241,12 @@ export async function startTableResize(
 		'pointerdown',
 		(event) => {
 			// A finger scrolls and selects: it has its own grips.
-			if (event.button !== 0 || event.pointerType === 'touch') return;
+			if (event.button !== 0 || event.pointerType === 'touch' || given.has(event)) return;
 			const border = under(event);
-			if (border) press(event, border);
+			// A second and third press select the word and the paragraph beside a row's border.
+			if (border?.kind === 'row' && event.timeStamp - clicked < MULTI_CLICK_MS)
+				clicked = event.timeStamp;
+			else if (border) press(event, border);
 		},
 		{ capture: true },
 	);

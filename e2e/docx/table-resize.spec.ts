@@ -1,8 +1,14 @@
 import { expect, test, type Locator } from '@playwright/test';
-import { insertTableOfSize, newDocument } from './helpers';
+import { clickInEditor, insertTableOfSize, newDocument } from './helpers';
 import { savedDocument } from './saved-document';
 
-const boxOf = async (cell: Locator) => (await cell.boundingBox())!;
+/** The box of a cell; none is read of a page that a drag replaces while the cell is looked up. */
+async function boxOf(cell: Locator) {
+	for (;;) {
+		const box = await cell.boundingBox();
+		if (box) return box;
+	}
+}
 
 for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'])
 	test(`${framework}: a column and a row border follow the mouse`, async ({ page }) => {
@@ -67,4 +73,59 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 		await page.keyboard.press('Control+z');
 		await page.keyboard.press('Control+z');
 		await expect.poll(async () => (await boxOf(cells.first())).width).toBeCloseTo(first.width, 0);
+	});
+
+for (const view of ['Print Layout', 'Draft'])
+	test(`${view}: a press on a border without a drag puts the caret in the cell`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 1500, height: 960 });
+		await page.goto('/?framework=vanilla');
+		await newDocument(page);
+		await insertTableOfSize(page, 2, 2);
+		const editor = page.locator('docx-editor');
+		const text = editor.locator('.ProseMirror td');
+		await clickInEditor(text.first().locator('p'));
+		await page.keyboard.type('Left');
+		await clickInEditor(text.nth(1).locator('p'));
+		await page.keyboard.type('Right');
+		// A cell that is much higher than its text.
+		await page.keyboard.press('Enter');
+		await page.keyboard.press('Enter');
+		await page.keyboard.press('Enter');
+		await editor.getByRole('tab', { name: 'View', exact: true }).click();
+		await editor.getByRole('button', { name: view, exact: true }).click();
+		const cells = view === 'Draft' ? text : editor.locator('.dve-print-pages .dve-print-cell');
+		await expect(cells).toHaveCount(4);
+		const canvas = editor.locator('.dve-canvas');
+		const press = async (x: number, y: number) => {
+			await expect(async () => {
+				await page.mouse.move(x - 9, y);
+				await page.mouse.move(x, y);
+				await expect(canvas).toHaveAttribute('data-table-resize', /column|row/, { timeout: 500 });
+			}).toPass();
+			await page.mouse.down();
+			await page.mouse.up();
+		};
+		const left = await boxOf(cells.first());
+		const right = await boxOf(cells.nth(1));
+
+		await press(right.x + 2, right.y + 10);
+		await page.keyboard.type('1');
+		await expect(text.nth(1)).toHaveText('1Right');
+		await press(left.x + 1, left.y + left.height / 2);
+		await page.keyboard.type('2');
+		await expect(text.first()).toHaveText('2Left');
+		await press(left.x + left.width - 2, left.y + 10);
+		await page.keyboard.type('3');
+		await expect(text.first()).toHaveText('2Left3');
+		await press(right.x + right.width - 2, right.y + 10);
+		await page.keyboard.type('4');
+		await expect(text.nth(1)).toHaveText('1Right4');
+		await press(left.x + 12, left.y + left.height - 2);
+		await page.keyboard.press('End');
+		await page.keyboard.type('5');
+		await expect(text.first()).toHaveText('2Left35');
+		// Nothing was resized.
+		expect((await boxOf(cells.first())).width).toBeCloseTo(left.width, 0);
 	});
