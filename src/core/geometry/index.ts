@@ -80,7 +80,7 @@ export * from './shape-definitions-extended';
 export * from './shape-definitions-primary';
 export * from './shape-gallery-catalog';
 export { at } from './indexed';
-export { cubicRange } from './cubic-range';
+export { cubicRange } from './svg-path-curves';
 export * from './svg-path-flatten';
 export * from './svg-path-segments';
 export * from './svg-path-tokens';

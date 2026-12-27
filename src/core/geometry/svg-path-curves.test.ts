@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cubicRange } from './cubic-range';
+import { cubicRange } from './svg-path-curves';
 
 describe('cubicRange', () => {
 	it('reaches as far as the curve and not as far as its control points', () => {

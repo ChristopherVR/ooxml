@@ -1,4 +1,4 @@
-import { cubicRange } from '../geometry/cubic-range';
+import { cubicRange } from '../geometry/svg-path-curves';
 
 /** A point in any consistent planar coordinate system (inches). */
 export interface VisioPathPoint {

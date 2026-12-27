@@ -1,6 +1,6 @@
 import type { VisioMatrix } from '../model';
 import { parsePath } from '../../geometry/absolute-svg-path';
-import { cubicRange } from '../../geometry/cubic-range';
+import { cubicRange } from '../../geometry/svg-path-curves';
 
 /** A box in inches, y up. */
 export type VisioBox = readonly [left: number, bottom: number, right: number, top: number];

@@ -72,6 +72,7 @@ export * from './resize-snap';
 export * from './geometry-expectation';
 export * from './draw-plan';
 export * from './draw-path-plan';
+export * from './dashed-path';
 export * from './line-dash';
 export * from './shape-formatting';
 export * from './shape-effects';
