@@ -89,7 +89,7 @@ it('refuses what is no such file, and says when the object is gone', async () =>
 	const apply = vi.fn(() => false);
 	await openOfficeObject(host, object(bytes, { apply }));
 	await expect(taken[0]!.update!(await createOfficeObject('docx'))).rejects.toThrow('file type');
-	await expect(taken[0]!.update!(new Uint8Array())).rejects.toThrow('too large');
+	await expect(taken[0]!.update!(new Uint8Array())).rejects.toThrow('could not be stored');
 	expect(apply).not.toHaveBeenCalled();
 	await expect(taken[0]!.update!(bytes)).rejects.toThrow('Save a copy to keep your edits.');
 });

@@ -4,7 +4,7 @@ import {
 	type OpenEmbeddedDocumentDetail,
 } from 'ooxml-core/embedding';
 import type { OfficeObjectKind } from 'ooxml-core/office-object';
-import { MAX_LOCAL_OBJECT_BYTES, readEmbeddableOfficePackage } from 'ooxml-core/opc';
+import { readEmbeddableOfficePackage } from 'ooxml-core/opc';
 import { alertDialog, confirmDialog } from '../dialog/message-dialogs';
 import { displayLanguageFor } from '../language-scope';
 import { editedObject, type EditedObject } from './object-preview';
@@ -63,16 +63,23 @@ export async function openOfficeObject(host: HTMLElement, object: OpenOfficeObje
 		await alertDialog({
 			host,
 			title: name,
-			message: t('The object could not be opened. The file inside it may be damaged or too large.'),
+			message: t(
+				'The object could not be opened. Its file has macros, is damaged or too large, or has no editor here.',
+			),
 		});
 		return;
 	}
 	const update: EmbeddedDocumentUpdate | undefined =
 		apply &&
 		(async (saved) => {
-			if (!saved.length || saved.length > MAX_LOCAL_OBJECT_BYTES)
-				throw new RangeError('The object is too large to embed.');
-			await readEmbeddableOfficePackage(saved, kind);
+			await readEmbeddableOfficePackage(saved, kind).catch((cause: unknown) => {
+				throw new RangeError(
+					t(
+						'The object could not be stored. Its file has macros, is over 32 MB or is no longer of the same file type. Save a copy to keep your edits.',
+					),
+					{ cause },
+				);
+			});
 			const edited = await editedObject(current, saved, kind, name, asIcon);
 			if (!(await apply(edited)))
 				throw new Error(

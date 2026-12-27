@@ -3,7 +3,7 @@ import { createDocument, type PendingMediaPart } from 'ooxml-core/docx';
 import type { OpenEmbeddedDocumentDetail } from 'ooxml-core/embedding';
 import { createEditSession, loadXlsx, saveXlsx } from 'ooxml-core/xlsx';
 import { history, redo, undo } from 'prosemirror-history';
-import { EditorState, NodeSelection, TextSelection, type Selection } from 'prosemirror-state';
+import { EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, expect, it, vi } from 'vitest';
 import { selectObjectAt } from './arrange-selection';
@@ -68,8 +68,7 @@ function editor() {
 	const object = () => view.state.doc.nodeAt(2);
 	const file = () => parts.get(officePackageOf(object())?.partName ?? '')?.bytes;
 	const open = () => openEmbeddedObject(view, 2, 'en', host, stage);
-	const run = (selection: Selection) =>
-		runObjectCommand('open', view, selection, 'en', host, stage);
+	const run = () => runObjectCommand('open', view, 'en', host, stage);
 	const lock = () => view.setProps({ editable: () => false });
 	return { view, errors, opened, insert, object, file, open, run, lock };
 }
@@ -120,15 +119,32 @@ it('stores an edit where the object is now, and refuses it once it is deleted', 
 	view.destroy();
 });
 
-it('opens the selected object, unless another selection was made meanwhile', async () => {
+it('opens the selected object, and nothing when none is selected', async () => {
 	const { view, opened, insert, run } = editor();
 	await insert();
-	const object = NodeSelection.create(view.state.doc, 2);
-	await run(object);
+	await run();
 	expect(opened).toHaveLength(1);
-	view.dispatch(view.state.tr.setSelection(object));
-	await run(view.state.selection);
+	view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 2)));
+	await run();
 	expect(opened).toHaveLength(2);
+	view.destroy();
+});
+
+it('inserts and stores an object although others edit the document meanwhile', async () => {
+	const { view, errors, opened, insert } = editor();
+	const inserted = insert();
+	view.dispatch(view.state.tr.insertText('new ', 1));
+	await inserted;
+	expect(errors).toEqual([]);
+	expect(officePackageOf(view.state.doc.nodeAt(6))).toBeDefined();
+	// Moved and resized, it is still the object that is open.
+	const node = view.state.doc.nodeAt(6)!;
+	const wide = node.type.create({ ...node.attrs, widthPx: 100 }, null, node.marks);
+	view.dispatch(view.state.tr.delete(6, 7).insert(1, wide));
+	await opened[0]!.update!(await withText(opened[0]!.bytes, 'First'));
+	expect(officePackageOf(view.state.doc.nodeAt(1))?.partName).not.toBe(
+		officePackageOf(node)?.partName,
+	);
 	view.destroy();
 });
 

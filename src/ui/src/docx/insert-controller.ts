@@ -290,7 +290,8 @@ export class InsertController {
 		} else if (action.type === 'insertIcon') {
 			if (view?.editable) this.pick((picks, host) => picks.insertIcon(view, host));
 		} else if (action.type === 'insertLocalDrawing') {
-			if (action.kind === 'object') void this.withObjects('insert');
+			if (action.kind === 'object')
+				this.pick((_picks, { view: asked }) => this.withObjects('insert', asked));
 			else if (view?.editable)
 				this.pick(async (_picks, { view: asked }) => {
 					const { insertLocalDrawing } = await import('./insert-local-drawing');
@@ -298,7 +299,7 @@ export class InsertController {
 					await insertLocalDrawing(view, this.locale, host, this.pendingMedia);
 				});
 		} else if (action.type === 'openObject') {
-			void this.withObjects('open');
+			void this.withObjects('open', this.host.view);
 		} else if (action.type === 'insertWordArt') {
 			void this.openWordArt();
 		} else if (action.type === 'pictureBullet') {
@@ -581,12 +582,17 @@ export class InsertController {
 	};
 
 	/** Inserts an object, or opens the selected one, with code that loads on first use. */
-	private async withObjects(command: 'insert' | 'open'): Promise<void> {
+	private async withObjects(
+		command: 'insert' | 'open',
+		current: InsertControllerHost['view'],
+	): Promise<void> {
 		const view = this.host.view();
-		const selection = view?.state.selection;
+		const source = this.openDocument;
 		try {
 			const { runObjectCommand } = await import('./embedded-object');
-			await runObjectCommand(command, view, selection, this.locale, this.host, this.stage);
+			const isOpen = () => this.openDocument === source;
+			const host = { ...this.host, view: current, isOpen };
+			await runObjectCommand(command, view, this.locale, host, this.stage);
 		} catch (error) {
 			this.host.reportError(error as Error);
 		}

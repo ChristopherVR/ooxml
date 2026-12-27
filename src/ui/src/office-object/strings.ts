@@ -189,15 +189,26 @@ const TEXT = {
 		'コピーを保存',
 		'복사본 저장',
 	],
-	'The object could not be opened. The file inside it may be damaged or too large.': [
-		'The object could not be opened. The file inside it may be damaged or too large.',
-		"L'objet n'a pas pu être ouvert. Le fichier qu'il contient est peut-être endommagé ou trop volumineux.",
-		'Das Objekt konnte nicht geöffnet werden. Die enthaltene Datei ist möglicherweise beschädigt oder zu groß.',
-		'No se pudo abrir el objeto. Es posible que el archivo que contiene esté dañado o sea demasiado grande.',
-		'无法打开该对象。其中的文件可能已损坏或过大。',
-		'オブジェクトを開けませんでした。中のファイルが破損しているか、大きすぎる可能性があります。',
-		'개체를 열 수 없습니다. 안에 있는 파일이 손상되었거나 너무 클 수 있습니다.',
-	],
+	'The object could not be opened. Its file has macros, is damaged or too large, or has no editor here.':
+		[
+			'The object could not be opened. Its file has macros, is damaged or too large, or has no editor here.',
+			"L'objet n'a pas pu être ouvert. Son fichier contient des macros, est endommagé ou trop volumineux, ou n'a pas d'éditeur ici.",
+			'Das Objekt konnte nicht geöffnet werden. Seine Datei enthält Makros, ist beschädigt oder zu groß oder hat hier keinen Editor.',
+			'No se pudo abrir el objeto. Su archivo contiene macros, está dañado, es demasiado grande o no tiene un editor aquí.',
+			'无法打开该对象。其文件包含宏、已损坏、过大，或此处没有可用的编辑器。',
+			'オブジェクトを開けませんでした。ファイルにマクロが含まれている、破損している、大きすぎる、またはここで使えるエディターがありません。',
+			'개체를 열 수 없습니다. 파일에 매크로가 있거나, 손상되었거나, 너무 크거나, 여기에 편집기가 없습니다.',
+		],
+	'The object could not be stored. Its file has macros, is over 32 MB or is no longer of the same file type. Save a copy to keep your edits.':
+		[
+			'The object could not be stored. Its file has macros, is over 32 MB or is no longer of the same file type. Save a copy to keep your edits.',
+			"L'objet n'a pas pu être enregistré. Son fichier contient des macros, dépasse 32 Mo ou n'est plus du même type. Enregistrez une copie pour conserver vos modifications.",
+			'Das Objekt konnte nicht gespeichert werden. Seine Datei enthält Makros, ist größer als 32 MB oder hat nicht mehr denselben Dateityp. Speichern Sie eine Kopie, um Ihre Änderungen zu behalten.',
+			'No se pudo guardar el objeto. Su archivo contiene macros, supera los 32 MB o ya no es del mismo tipo. Guarde una copia para conservar los cambios.',
+			'无法存储该对象。其文件包含宏、超过 32 MB，或文件类型已改变。请保存副本以保留你的编辑。',
+			'オブジェクトを保存できませんでした。ファイルにマクロが含まれている、32 MB を超えている、またはファイルの種類が変わっています。編集内容を残すには、コピーを保存してください。',
+			'개체를 저장할 수 없습니다. 파일에 매크로가 있거나, 32MB를 초과하거나, 파일 형식이 달라졌습니다. 편집한 내용을 유지하려면 복사본을 저장하세요.',
+		],
 	'The object was deleted or changed meanwhile. Save a copy to keep your edits.': [
 		'The object was deleted or changed meanwhile. Save a copy to keep your edits.',
 		"L'objet a été supprimé ou modifié entre-temps. Enregistrez une copie pour conserver vos modifications.",
