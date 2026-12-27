@@ -12,7 +12,7 @@ const tree = (attrs: Record<string, unknown>, tag = 'path') => ({
 });
 
 it('reads back what it wrote', () => {
-	const markup = metafileMarkup({
+	const drawn = metafileMarkup({
 		tag: 'svg',
 		attrs: { xmlns: 'http://www.w3.org/2000/svg', width: 4, height: 2 },
 		children: [
@@ -20,9 +20,11 @@ it('reads back what it wrote', () => {
 			{ tag: 'image', attrs: { href: 'data:image/png;base64,AAAA' } },
 		],
 	});
-	expect(inspectMetafileImage(new TextEncoder().encode(markup as string))).toEqual({
+	if ('failure' in drawn) throw new Error(drawn.failure);
+	expect(inspectMetafileImage(new TextEncoder().encode(drawn.markup))).toEqual({
 		pixelWidth: 4,
 		pixelHeight: 2,
+		pixels: 0,
 	});
 });
 

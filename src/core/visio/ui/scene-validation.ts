@@ -1,6 +1,7 @@
 import { assertVisioFillGradient } from './gradient-details';
 import { isDrawnMetafile, VISIO_METAFILE_PAGE_BYTES } from '../metafile-drawing';
 import { inspectMetafileImage } from '../metafile-markup';
+import { VISIO_METAFILE_PIXELS } from '../picture-memory';
 import { inspectVisioRasterImage, inspectVisioPicture, VISIO_RASTER_IMAGE_LIMITS } from '../media';
 import { VISIO_COMMENT_LIMIT, VISIO_COMMENT_TEXT_LIMIT } from '../comments';
 import type { VisioDocument, VisioShape, VisioImage } from '../model';
@@ -467,8 +468,12 @@ export function assertViewableDocument(model: VisioDocument): void {
 	// Raw host scenes bypass package parsing. Reuse canonical format checks before any
 	// browser decoding/export. Validate each shared resource once per pass, after cheap
 	// aggregate checks. Never cache by byte identity across calls: typed arrays can mutate.
+	let metafilePixels = 0;
 	for (const image of imageResources.values()) {
 		const drawn = isDrawnMetafile(image) ? inspectMetafileImage(image.bytes) : undefined;
+		metafilePixels += drawn?.pixels ?? 0;
+		if (metafilePixels > VISIO_METAFILE_PIXELS.document)
+			throw new Error('The scene exceeds aggregate decoded image limits.');
 		const actual: ReturnType<typeof inspectVisioPicture> = drawn
 			? { ...drawn, mimeType: 'image/svg+xml' }
 			: inspectVisioPicture(image.bytes);

@@ -1,5 +1,6 @@
 // Generated metafiles only; no bytes of a converter or of a sample file.
 import { record } from './emf-admission.test-fixtures';
+import { fixture, relations, shape } from './test-fixtures';
 
 /** Points that cross each other everywhere, the slowest figure to draw. */
 export const tangle = (count: number, side = 100): [number, number][] => {
@@ -77,3 +78,35 @@ export function wmfCarrying(
 	bytes.set(wmf, 22);
 	return bytes;
 }
+
+/** A drawing of `files`, with a shape for each index of `placed`. */
+export const metafileDrawing = (files: Uint8Array[], placed = files.map((_, index) => index)) =>
+	fixture({
+		pages: [
+			{
+				id: '0',
+				contents: `<Shapes>${placed
+					.map((file, index) =>
+						shape(
+							String(index + 1),
+							`<ForeignData ForeignType="EnhMetaFile"><Rel r:id="m${file}"/></ForeignData>`,
+						),
+					)
+					.join('')}</Shapes>`,
+			},
+		],
+		edit: (zip) => {
+			zip.file(
+				'visio/pages/_rels/page1.xml.rels',
+				relations(
+					files
+						.map(
+							(_, index) =>
+								`<Relationship Id="m${index}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${index}.emf"/>`,
+						)
+						.join(''),
+				),
+			);
+			files.forEach((bytes, index) => zip.file(`visio/media/${index}.emf`, bytes));
+		},
+	});

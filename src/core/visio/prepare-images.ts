@@ -32,6 +32,7 @@ export async function prepareImages(
 				);
 				if (drawn?.vector) shape.foreignVector = drawn.vector;
 				if (drawn?.image) shape.image = drawn.image;
+				if (drawn?.leftOut) shape.leftOut = true;
 			} else if (type === 'Object') {
 				const equation = await readEmbeddedEquationPreview(
 					pkg,

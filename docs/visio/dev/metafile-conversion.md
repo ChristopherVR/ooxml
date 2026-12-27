@@ -21,21 +21,22 @@ writes none.
 
 Limits: 16 MiB and 500,000 records of input and 8 MiB of markup per metafile; 1,024 metafiles, 64 MiB of input and 32 MiB of
 markup per document; 64 MiB of markup per page, each placement counted, which bounds the time a page takes to draw. These
-pictures do not count as decoded pixels, since their size says nothing about their cost.
+pictures do not count as decoded pixels by their own size, which says nothing about their cost.
 
-**Time.** A metafile may take two seconds and all pictures of a drawing four, saved previews and bitmaps included; loading the
-converter does not count. The converter looks at the clock between two records only, so `metafile-work.ts` first refuses what
-one record could keep it busy with. The limits were measured at 1,500 by 1,500 pixels:
+**Pixels.** The different raster pictures inside one metafile may have 32 million pixels together, and those of all metafiles
+of a document 64 million (`metafile-pixels.ts`). They are counted from the header of each picture, when the markup is written
+and again when a scene is validated.
 
-- 256 KiB of coordinates for a plain figure, 32 KiB for one with a dashed line
-- 8 KiB (about 2,000 points) for a clip path, a hatch or pattern, or a figure with a raster operation, whose time grows with the
-  square of the points
-- 64 triangles in a gradient fill. A path gradient with many points is painted at a lower resolution, down to 512 pixels a side
-- 4 MiB for a metafile inside a picture, all of it counted as one figure
-- Raster operations are worked out exactly up to 25 million pixels times figures; past that the browser mixes the colours
+**Time.** All pictures of a drawing share four seconds, saved previews and bitmaps included; loading the converter does not
+count. A metafile may take two seconds of that, but never more than half of what is left, so an ordinary metafile behind
+several slow ones is still drawn. One that failed with its full two seconds is not tried again after an edit; one that was
+cut short is. `emf-converter` looks at the clock inside its long loops as well as between records, clips every shape to the
+picture before it works on it, and bounds the pixels it decodes. So there is no estimate of the work beforehand.
 
-A metafile past any limit is left out and stays in the file. The notice says why: `emf-picture-size`, `-work`, `-time`,
-`-unreadable`, `-output`, `-content`, `-converter` or `-budget`, or `emf-page-limit`.
+A metafile past any limit is left out and stays in the file. The notice says why: `emf-picture-size`, `-time`,
+`-unreadable`, `-output`, `-pixels`, `-content`, `-converter` or `-budget`, or `emf-page-limit`.
+
+An inserted EMF is placed at the size of its frame in millimetres, whatever screen it was recorded on, as Visio does.
 
 The picture covers the frame in the EMF header, as in Visio, not the bounds of what is drawn. The same holds for the vector
 path below. A WMF that carries the EMF it was made from, as Office writes them, is drawn from that EMF.

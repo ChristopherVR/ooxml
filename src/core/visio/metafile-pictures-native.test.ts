@@ -58,7 +58,11 @@ it('keeps nothing active from a converter', async () => {
 		);
 	const image = await convert({ tag: 'text', attrs: { fill: 'url(#a)' }, text: '<b>&"' });
 	if (!('image' in image)) throw new Error(image.failure);
-	expect(inspectMetafileImage(image.image.bytes)).toEqual({ pixelWidth: 4, pixelHeight: 2 });
+	expect(inspectMetafileImage(image.image.bytes)).toEqual({
+		pixelWidth: 4,
+		pixelHeight: 2,
+		pixels: 0,
+	});
 	for (const child of [
 		{ tag: 'script', attrs: {} },
 		{ tag: 'foreignObject', attrs: {} },

@@ -1,11 +1,10 @@
 import { isMetafilePicture, METAFILE_PICTURE_OPTIONS } from '../drawingml/metafile-picture';
 import { inspectRasterImageStructure, RASTER_IMAGE_LIMITS } from '../drawingml/raster-image';
 import type { VisioMetafileTreeConverter } from './convert-metafile';
-import { isCheapMetafile } from './metafile-cost';
 import { playedMetafile } from './metafile-played';
 import type { VisioImage } from './model';
 import type { VisioPackage } from './package';
-import { keptPicture, pictureMemory, VISIO_PICTURE_TIME } from './picture-memory';
+import { keptPicture, metafileShare, pictureMemory, VISIO_PICTURE_TIME } from './picture-memory';
 
 /**
  * What drawing the saved previews of one document may cost, beside the time all its pictures share
@@ -28,21 +27,31 @@ interface State {
 }
 const states = new WeakMap<VisioPackage, State>();
 
+/**
+ * No image when this preview cannot be drawn. Undefined when that is not certain, so that the next
+ * read tries again: the converter did not load, or the others left it too little time.
+ */
 async function draw(
 	pkg: VisioPackage,
 	part: string,
+	converter: VisioMetafileTreeConverter,
 	toPng: NonNullable<VisioMetafileTreeConverter['toPng']>,
 	state: State,
-): Promise<VisioImage | undefined> {
+): Promise<{ image?: VisioImage } | undefined> {
 	const limits = VISIO_METAFILE_PREVIEW_LIMITS;
 	const size = pkg.getPartByteLength(part);
-	const timeoutMs = Math.floor(VISIO_PICTURE_TIME.totalMs - pictureMemory(pkg).ms);
-	if (size > limits.maxAssetBytes || state.bytes + size > limits.maxTotalBytes || timeoutMs <= 0)
-		return undefined;
+	if (size > limits.maxAssetBytes) return {};
+	const timeoutMs = metafileShare(pkg);
+	if (state.bytes + size > limits.maxTotalBytes || !timeoutMs) return undefined;
 	const stored = await pkg.readBytes(part);
 	state.bytes += stored.byteLength;
 	const bytes = playedMetafile(stored);
-	if (!isMetafilePicture(bytes) || !isCheapMetafile(bytes)) return undefined;
+	if (!isMetafilePicture(bytes)) return {};
+	try {
+		await converter.load?.();
+	} catch {
+		return undefined;
+	}
 	const start = performance.now();
 	try {
 		const png = await toPng(Uint8Array.from(bytes), {
@@ -50,17 +59,19 @@ async function draw(
 			dpiScale: SCALE,
 			timeoutMs,
 		});
-		if (!png) return undefined;
+		if (!png) return {};
 		const { mimeType, pixelWidth, pixelHeight } = inspectRasterImageStructure(
 			png,
 			RASTER_IMAGE_LIMITS,
 		);
 		state.pixels += pixelWidth * pixelHeight;
-		if (mimeType !== 'image/png' || state.pixels > limits.maxPixels) return undefined;
-		return { mimeType, pixelWidth, pixelHeight, bytes: png };
+		if (state.pixels > limits.maxPixels) return undefined;
+		return mimeType === 'image/png'
+			? { image: { mimeType, pixelWidth, pixelHeight, bytes: png } }
+			: {};
 	} catch {
-		// Damaged, over budget or out of time: the caller shows a file icon.
-		return undefined;
+		// Damaged, too large or out of time: the caller shows a file icon.
+		return performance.now() - start >= VISIO_PICTURE_TIME.metafileMs ? {} : undefined;
 	} finally {
 		pictureMemory(pkg).ms += performance.now() - start;
 	}
@@ -86,9 +97,12 @@ export async function drawMetafilePreview(
 	let result = current.results.get(part);
 	if (!result) {
 		if (current.results.size >= VISIO_METAFILE_PREVIEW_LIMITS.maxAssets) return undefined;
-		result = current.tail.then(() =>
-			keptPicture(pkg, 'preview', part, () => draw(pkg, part, toPng, current)),
-		);
+		result = current.tail.then(async () => {
+			const kept = await keptPicture(pkg, 'preview', part, () =>
+				draw(pkg, part, converter, toPng, current),
+			);
+			return kept?.image;
+		});
 		current.results.set(part, result);
 		current.tail = result.catch(() => undefined);
 	}

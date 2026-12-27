@@ -253,7 +253,8 @@ describe('opt-in isolated package converter integration', () => {
 			expect(model.pages).toHaveLength(1);
 			expect(model.pages[0]!.shapes[0]!.foreignVector).toBeUndefined();
 			expect(JSON.stringify(model)).not.toContain('private converter detail');
-			expect(codes(model)).toContain('unsupported-foreign-object');
+			expect(codes(model).join()).toMatch(/emf-picture-(?:unreadable|content)/u);
+			expect(codes(model)).not.toContain('unsupported-foreign-object');
 		},
 	);
 	it('shares one validated conversion across repeated references and bounds unique asset attempts', async () => {

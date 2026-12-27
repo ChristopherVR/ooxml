@@ -5654,8 +5654,8 @@ An item here works within the scope it describes. It is not a claim of Office pa
       kept beside it. Visio 16 opens the file without a repair and shows the PNG; this editor draws
       the SVG, also after a merge. Run-length, JPEG and PNG BMP files and the first image of a
       multi-image TIFF are accepted. WMF and richer EMF previews of embedded objects are drawn in
-      the parser worker within limits per drawing and per figure. Evidence:
-      `edit-picture-formats.test.ts`, `collab/merge-svg-pictures.test.ts`, `metafile-cost.test.ts`,
+      the parser worker within limits per drawing. Evidence:
+      `edit-picture-formats.test.ts`, `collab/merge-svg-pictures.test.ts`, `metafile-limits.test.ts`,
       the security corpus case in `visio-ole-objects.ts`, `picture-format-insertion.spec.ts`,
       `object-preview.spec.ts`.
 
@@ -6306,7 +6306,7 @@ An item here works within the scope it describes. It is not a claim of Office pa
       Visio drawing, on the page, in SVG and in PDF, in the frame their header declares, as in Visio 16;
       so are the simple ones drawn as shapes, whose ink used to fill the whole shape. 0.2 to 1.2% of the
       pixels differ from Visio's PNG. Evidence: `src/core/visio/metafile-pictures-native.test.ts`,
-      `metafile-adjustments-native.test.ts` and `metafile-drawing.test.ts`, recorded from Visio 16
+      `metafile-adjustments-native.test.ts`, `metafile-limits.test.ts` and `metafile-drawing.test.ts`, recorded from Visio 16
       (`metafile-pictures-native.md`), `convert-metafile.test.ts` and the security corpus
       (`cases/visio-metafiles.ts`).
 

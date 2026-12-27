@@ -3,9 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { VisioMetafileTreeConverter } from './convert-metafile';
 import { emf, polygon16, record } from './emf-admission.test-fixtures';
 import { VISIO_METAFILE_PAGE_BYTES } from './metafile-drawing';
-import { tangle } from './metafile-test-fixtures';
+import { metafileDrawing as drawing } from './metafile-test-fixtures';
 import { parseVsdx, type VisioDocumentCache } from './index';
-import { fixture, relations, shape } from './test-fixtures';
 import { assertViewableDocument } from './ui/scene-validation';
 
 const metafileConverter = convertMetafileToSvgTree as VisioMetafileTreeConverter;
@@ -15,37 +14,6 @@ const triangle = polygon16([
 	[90, 0],
 	[0, 90],
 ]);
-/** A drawing of `files`, with a shape for each index of `placed`. */
-const drawing = (files: Uint8Array[], placed = files.map((_, index) => index)) =>
-	fixture({
-		pages: [
-			{
-				id: '0',
-				contents: `<Shapes>${placed
-					.map((file, index) =>
-						shape(
-							String(index + 1),
-							`<ForeignData ForeignType="EnhMetaFile"><Rel r:id="m${file}"/></ForeignData>`,
-						),
-					)
-					.join('')}</Shapes>`,
-			},
-		],
-		edit: (zip) => {
-			zip.file(
-				'visio/pages/_rels/page1.xml.rels',
-				relations(
-					files
-						.map(
-							(_, index) =>
-								`<Relationship Id="m${index}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${index}.emf"/>`,
-						)
-						.join(''),
-				),
-			);
-			files.forEach((bytes, index) => zip.file(`visio/media/${index}.emf`, bytes));
-		},
-	});
 /** A metafile whose frame is 2,100 by 1,500 pixels, as large as Visio saves for a screenshot. */
 function large(index: number): Uint8Array {
 	const bytes = emf([text, record(39, [1, 0, index, 0]), triangle]);
@@ -99,16 +67,6 @@ describe('metafiles that Visio saves', () => {
 });
 
 describe('a metafile that takes too long', () => {
-	const slow = emf([record(59), polygon16(tangle(4000)), record(60), record(67, [1]), triangle]);
-
-	it('is left out with the reason, and the others are drawn', async () => {
-		const model = await parseVsdx(await drawing([slow, large(1)]), { metafileConverter });
-		expect(model.pages[0]!.shapes.map((item) => !!item.image)).toEqual([false, true]);
-		expect(notices(model)).toEqual(['emf-picture-work', 'emf-picture-rendering']);
-		expect(model.diagnostics[0]!.message).toBe(
-			'This metafile is not shown: one of its figures would take too long to draw here.',
-		);
-	});
 	it('takes neither the time of the others nor of the drawing', async () => {
 		const now = vi.spyOn(Date, 'now');
 		let clock = 1_000_000;
@@ -122,12 +80,12 @@ describe('a metafile that takes too long', () => {
 		try {
 			const input = await drawing([0, 1, 2, 3].map(large));
 			const model = await parseVsdx(input, { metafileConverter: converter });
-			expect(timeouts).toEqual([2000, 1900]);
+			expect(timeouts).toEqual([2000, 950, 425, 162]);
 			expect(notices(model)).toEqual([
 				'emf-picture-time',
 				'emf-picture-time',
-				'emf-picture-budget',
-				'emf-picture-budget',
+				'emf-picture-time',
+				'emf-picture-time',
 			]);
 		} finally {
 			now.mockRestore();

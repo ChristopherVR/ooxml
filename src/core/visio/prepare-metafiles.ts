@@ -5,8 +5,10 @@ import { inspectVisioEmfAdmission } from './emf-admission';
 import type { MetafileFailure } from './metafile-image';
 import {
 	keptPicture,
+	metafileShare,
 	pictureMemory,
 	VISIO_METAFILE_BYTES,
+	VISIO_METAFILE_PIXELS,
 	VISIO_PICTURE_TIME,
 } from './picture-memory';
 import type { VisioImage } from './model';
@@ -33,8 +35,14 @@ export const VISIO_METAFILE_PICTURE_LIMITS = Object.freeze({
 export interface VisioDrawnMetafile {
 	vector?: VisioForeignVector;
 	image?: VisioImage;
+	/** A notice says why there is neither. */
+	leftOut?: true;
 }
-type Prepared = { notes: readonly Note[] } & VisioDrawnMetafile;
+type Prepared = {
+	notes: readonly Note[];
+	/** Of the pictures inside `image`. */
+	pixels?: number;
+} & VisioDrawnMetafile;
 type Note = { code: string; message: string };
 interface State {
 	bytes: number;
@@ -44,6 +52,7 @@ interface State {
 	conversionBytes: number;
 	pictureBytes: number;
 	pictureOutput: number;
+	picturePixels: number;
 	tail: Promise<void>;
 }
 const states = new WeakMap<VisioPackage, State>();
@@ -93,6 +102,7 @@ export async function inspectVisioMetafilePart(
 			conversionBytes: 0,
 			pictureBytes: 0,
 			pictureOutput: 0,
+			picturePixels: 0,
 			results: new Map(),
 			tail: Promise.resolve(),
 		};
@@ -109,7 +119,7 @@ export async function inspectVisioMetafilePart(
 				'Additional metafile parts were not inspected because the document asset limit was reached.',
 				{ part: rel.target },
 			);
-			return;
+			return converter && { leftOut: true };
 		}
 		const current = state;
 		pending = current.tail.then(() => prepare(pkg, rel.target, current, converter));
@@ -129,10 +139,10 @@ type Failure = MetafileFailure | 'budget' | 'converter';
 /** What the notice says about a metafile that is not drawn. The file keeps it in every case. */
 const FAILURES: Readonly<Record<Failure, readonly [string, string]>> = {
 	size: ['emf-picture-size', 'it is larger than 16 MiB'],
-	work: ['emf-picture-work', 'one of its figures would take too long to draw here'],
 	time: ['emf-picture-time', 'drawing it took too long'],
 	unreadable: ['emf-picture-unreadable', 'it could not be read'],
 	output: ['emf-picture-output', 'drawn as SVG it would be too large'],
+	pixels: ['emf-picture-pixels', 'the pictures in it have too many pixels'],
 	content: ['emf-picture-content', 'it became more than a still picture'],
 	converter: [
 		'emf-picture-converter',
@@ -145,7 +155,7 @@ const FAILURES: Readonly<Record<Failure, readonly [string, string]>> = {
 };
 const failed = (failure: Failure): Prepared => {
 	const [code, reason] = FAILURES[failure];
-	return { notes: [{ code, message: `This metafile is not shown: ${reason}.` }] };
+	return { notes: [{ code, message: `This metafile is not shown: ${reason}.` }], leftOut: true };
 };
 
 /** Draws a part, or takes it from the last read of a drawing that is being edited. */
@@ -164,9 +174,14 @@ async function prepare(
 		return tried ? prepared : undefined;
 	});
 	const size = kept?.image?.bytes.length ?? 0;
-	if (size > VISIO_METAFILE_PICTURE_LIMITS.maxTotalOutput - state.pictureOutput)
+	const pixels = kept?.pixels ?? 0;
+	if (
+		size > VISIO_METAFILE_PICTURE_LIMITS.maxTotalOutput - state.pictureOutput ||
+		pixels > VISIO_METAFILE_PIXELS.document - state.picturePixels
+	)
 		return failed('budget');
 	state.pictureOutput += size;
+	state.picturePixels += pixels;
 	return kept ?? refused!;
 }
 
@@ -180,9 +195,8 @@ async function drawPart(
 	if (prepared.vector) return { prepared, tried: true };
 	const size = pkg.getPartByteLength(part);
 	if (size > VISIO_METAFILE_BYTES) return { prepared: failed('size'), tried: true };
-	const clock = pictureMemory(pkg);
-	const timeoutMs = Math.min(VISIO_PICTURE_TIME.metafileMs, VISIO_PICTURE_TIME.totalMs - clock.ms);
-	if (size > VISIO_METAFILE_PICTURE_LIMITS.maxTotalBytes - state.pictureBytes || timeoutMs <= 0)
+	const timeoutMs = metafileShare(pkg);
+	if (size > VISIO_METAFILE_PICTURE_LIMITS.maxTotalBytes - state.pictureBytes || !timeoutMs)
 		return { prepared: failed('budget'), tried: false };
 	let convert: typeof import('./metafile-image').convertMetafileToImage;
 	try {
@@ -194,9 +208,7 @@ async function drawPart(
 	}
 	state.pictureBytes += size;
 	const bytes = await pkg.readBytes(part);
-	const started = Date.now();
-	const result = await convert(bytes, converter, timeoutMs);
-	clock.ms += Date.now() - started;
+	const result = await timed(pkg, () => convert(bytes, converter, timeoutMs));
 	if ('failure' in result)
 		return {
 			prepared: failed(result.failure),
@@ -212,9 +224,20 @@ async function drawPart(
 				},
 			],
 			image: result.image,
+			pixels: result.pixels,
 		},
 		tried: true,
 	};
+}
+
+/** Counts what `work` takes towards the time of the pictures. */
+async function timed<T>(pkg: VisioPackage, work: () => Promise<T>): Promise<T> {
+	const started = Date.now();
+	try {
+		return await work();
+	} finally {
+		pictureMemory(pkg).ms += Date.now() - started;
+	}
 }
 
 async function inspectPart(
@@ -275,9 +298,11 @@ async function inspectPart(
 					],
 				};
 			}
+			const timeoutMs = metafileShare(pkg);
+			if (!timeoutMs) return failed('budget');
 			state.conversionAssets++;
 			state.conversionBytes += bytes.byteLength;
-			const converted = await convertVisioMetafile(bytes, converter);
+			const converted = await timed(pkg, () => convertVisioMetafile(bytes, converter, timeoutMs));
 			if (converted.status === 'ok')
 				return {
 					notes: [

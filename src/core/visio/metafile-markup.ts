@@ -1,4 +1,5 @@
 // The SVG form of a metafile: written here, and checked again before it is shown.
+import { MetafilePixels } from './metafile-pixels';
 
 /** Limits of one metafile kept as an SVG picture. The parsing worker's deadline bounds the whole document. */
 export const VISIO_METAFILE_IMAGE_LIMITS = Object.freeze({
@@ -65,15 +66,21 @@ const inert = (name: string, value: string): boolean =>
 				? PICTURE.test(value) || LOCAL.test(value)
 				: !/url\s*\((?!\s*#)|\bsrc\s*\(|@import|image-set|\\/iu.test(value));
 
-/** Markup of the converter's tree, or why there is none: too large, or more than a still picture. */
-export function metafileMarkup(root: TreeNode): string | { failure: 'output' | 'content' } {
+/** Why there is no markup: too large, too many pixels, or more than a still picture. */
+type MarkupFailure = 'output' | 'pixels' | 'content';
+
+/** Markup of the converter's tree, with the pixels of the pictures in it, or why there is none. */
+export function metafileMarkup(
+	root: TreeNode,
+): { markup: string; pixels: number } | { failure: MarkupFailure } {
 	const limits = VISIO_METAFILE_IMAGE_LIMITS;
 	const parts: string[] = [];
 	let nodes = 0,
 		length = 0,
-		failure: 'output' | 'content' = 'output';
-	const refuse = (): false => {
-		failure = 'content';
+		failure: MarkupFailure = 'output';
+	const pictures = new MetafilePixels();
+	const refuse = (reason: MarkupFailure = 'content'): false => {
+		failure = reason;
 		return false;
 	};
 	const write = (text: string): boolean => {
@@ -88,6 +95,7 @@ export function metafileMarkup(root: TreeNode): string | { failure: 'output' | '
 		for (const [name, raw] of Object.entries((node.attrs ?? {}) as Record<string, unknown>)) {
 			const value = String(raw);
 			if (!inert(name, value)) return refuse();
+			if (!pictures.add(value)) return refuse('pixels');
 			start += ` ${name}="${escape(value)}"`;
 		}
 		if (!write(`${start}>`)) return false;
@@ -96,7 +104,7 @@ export function metafileMarkup(root: TreeNode): string | { failure: 'output' | '
 			for (const child of node.children) if (!visit(child as TreeNode, depth + 1)) return false;
 		return write(`</${node.tag}>`);
 	};
-	return visit(root, 0) ? parts.join('') : { failure };
+	return visit(root, 0) ? { markup: parts.join(''), pixels: pictures.total } : { failure };
 }
 
 /** What stands between `<` and `>`. The text and the attributes we write never contain either. */
@@ -113,12 +121,13 @@ const unescape = (value: string): string =>
 /** Check the bytes `metafileMarkup` wrote, after they crossed a worker or a host. */
 export function inspectMetafileImage(
 	bytes: Uint8Array,
-): { pixelWidth: number; pixelHeight: number } | undefined {
+): { pixelWidth: number; pixelHeight: number; pixels: number } | undefined {
 	const limits = VISIO_METAFILE_IMAGE_LIMITS;
 	if (bytes.length > limits.maxMarkup) return undefined;
 	const markup = new TextDecoder().decode(bytes);
 	const open: string[] = [];
 	const size: Record<string, number> = {};
+	const pictures = new MetafilePixels();
 	let nodes = 0;
 	for (let at = 0; at < markup.length;) {
 		if (markup[at] !== '<') {
@@ -141,6 +150,7 @@ export function inspectMetafileImage(
 			if (++nodes > limits.maxNodes || open.length > limits.maxDepth) return undefined;
 			for (const [, name, value] of attributes!.matchAll(ATTRIBUTE)) {
 				if (ENTITY.test(value!) || !inert(name!, unescape(value!))) return undefined;
+				if (!pictures.add(value!)) return undefined;
 				if (tag === 'svg') size[name!] = Number(value);
 			}
 			open.push(tag!);
@@ -149,6 +159,6 @@ export function inspectMetafileImage(
 	const pixelWidth = Math.ceil(size.width ?? 0),
 		pixelHeight = Math.ceil(size.height ?? 0);
 	return !open.length && pixelWidth >= 1 && pixelHeight >= 1
-		? { pixelWidth, pixelHeight }
+		? { pixelWidth, pixelHeight, pixels: pictures.total }
 		: undefined;
 }

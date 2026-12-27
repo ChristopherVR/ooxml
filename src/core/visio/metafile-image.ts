@@ -1,8 +1,7 @@
 import type { VisioImage } from './model';
 import type { VisioMetafileTreeConverter } from './convert-metafile';
 import { metafileMarkup, VISIO_METAFILE_IMAGE_LIMITS, type TreeNode } from './metafile-markup';
-import { emfFrameSize, isEmf, playedMetafile } from './metafile-played';
-import { metafileDrawing } from './metafile-work';
+import { playedMetafile } from './metafile-played';
 import { VISIO_METAFILE_BYTES } from './picture-memory';
 
 /**
@@ -19,14 +18,6 @@ function rasterScale(bytes: Uint8Array): number {
 	return longest > 0 ? Math.min(4, Math.max(1, Math.floor(256 / longest))) : 1;
 }
 
-/** At least the pixels of the picture: those of the frame, or of the largest one drawn. */
-function framePixels(bytes: Uint8Array, scale: number, side: number): number {
-	const frame = isEmf(bytes) ? emfFrameSize(bytes) : undefined;
-	return frame
-		? Math.min(side, frame.width * scale) * Math.min(side, frame.height * scale)
-		: side * side;
-}
-
 /** True for an enhanced metafile and for a Windows metafile, which Visio also stores as `.emf`. */
 export function isMetafile(bytes: Uint8Array): boolean {
 	if (bytes.length < 18) return false;
@@ -38,13 +29,13 @@ export function isMetafile(bytes: Uint8Array): boolean {
 
 /** Why a metafile is not drawn. */
 export type MetafileFailure =
-	/** The file is too large, or one figure in it would keep the converter busy. */
+	/** The file is too large. */
 	| 'size'
-	| 'work'
 	| 'time'
 	| 'unreadable'
-	/** The picture it became is too large, or holds more than a still picture. */
+	/** The picture it became is too large, holds too many pixels, or more than a still picture. */
 	| 'output'
+	| 'pixels'
 	| 'content';
 
 /**
@@ -57,25 +48,21 @@ export async function convertMetafileToImage(
 	bytes: Uint8Array,
 	converter: VisioMetafileTreeConverter,
 	timeoutMs = 2000,
-): Promise<{ image: VisioImage } | { failure: MetafileFailure }> {
+): Promise<{ image: VisioImage; pixels: number } | { failure: MetafileFailure }> {
 	const limits = VISIO_METAFILE_IMAGE_LIMITS;
 	if (bytes.length > VISIO_METAFILE_BYTES) return { failure: 'size' };
 	if (!isMetafile(bytes)) return { failure: 'unreadable' };
 	const played = playedMetafile(bytes);
-	const drawing = metafileDrawing(played);
-	if (!drawing) return { failure: 'work' };
-	const { side } = drawing;
-	const dpiScale = rasterScale(played);
+	const side = limits.maxDimension;
 	const started = Date.now();
 	try {
 		const tree = (await converter(played.slice().buffer, {
 			viewport: 'frame',
-			dpiScale,
+			dpiScale: rasterScale(played),
 			maxWidth: side,
 			maxHeight: side,
 			maxCanvasDimension: side,
 			maxRecords: limits.maxRecords,
-			exactRasterOps: drawing.exactRaster(framePixels(played, dpiScale, side)),
 			timeoutMs,
 			includeSize: true,
 			idPrefix: 'visio-metafile-',
@@ -88,9 +75,9 @@ export async function convertMetafileToImage(
 		if (Math.max(pixelWidth, pixelHeight) > limits.maxDimension) return { failure: 'output' };
 		// The shape stretches the picture, as it does any other.
 		attrs.preserveAspectRatio = 'none';
-		const markup = metafileMarkup(tree);
-		if (typeof markup !== 'string') return markup;
-		const picture = new TextEncoder().encode(markup);
+		const drawn = metafileMarkup(tree);
+		if ('failure' in drawn) return drawn;
+		const picture = new TextEncoder().encode(drawn.markup);
 		if (picture.length > limits.maxMarkup) return { failure: 'output' };
 		return {
 			image: {
@@ -100,6 +87,7 @@ export async function convertMetafileToImage(
 				pixelHeight,
 				bytes: picture,
 			},
+			pixels: drawn.pixels,
 		};
 	} catch (error) {
 		const late = (error as Error | undefined)?.name === 'TimeoutError';

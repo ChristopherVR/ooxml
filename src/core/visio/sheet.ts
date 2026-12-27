@@ -77,6 +77,8 @@ export interface RawShape extends Sheet {
 	embeddedObject?: VisioEmbeddedObject;
 	oleObject?: VisioOleObject;
 	foreignVector?: VisioForeignVector;
+	/** A notice already says why its picture is not drawn. */
+	leftOut?: true;
 	deleted: boolean;
 }
 export type Report = (code: string, message: string, context?: Partial<VisioDiagnostic>) => void;

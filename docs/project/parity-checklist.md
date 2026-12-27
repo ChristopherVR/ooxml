@@ -2331,8 +2331,7 @@ installed Visio 16 build is used to check that saved files open without repair.
       unsupported previews use a file icon. Native reopen of an embedded document and edit-back
       remain unverified. In-place activation, Convert, links and binary OLE editing remain open. A
       saved WMF or EMF preview is drawn, but shows the file icon when it is damaged, passes the
-      limits for a drawing, has a figure of more than 16 KiB of coordinates, or holds another
-      metafile or an oversized bitmap. With the fonts of the host, previews are drawn again
+      limits for a drawing or takes too long. With the fonts of the host, previews are drawn again
       on every edit. An SVG is not turned into grouped shapes as Visio does, and desktop Visio drops
       the kept SVG when it saves. Only an EMF of classic vector records can be inserted; a WMF, an EMF+
       or an EMF with text or bitmaps cannot, though a saved one is drawn.
@@ -2488,13 +2487,11 @@ installed Visio 16 build is used to check that saved files open without repair.
       lines are two or more of its pixels wide. A dashed line of a tenth of a point or so is drawn
       thin and pale, where Visio draws it nearly solid.
 
-- [ ] **P2** A metafile picture is left out of a Visio drawing, with a notice, when one of its figures
-      would keep the converter busy: a clip path, hatch, pattern or raster operation of more than about
-      2,000 points, a gradient of more than 64 triangles, or a picture
-      file of too many pixels (`src/core/visio/metafile-work.ts`, `docs/visio/dev/metafile-conversion.md`).
-      `emf-converter` looks at its deadline between two records only; once it also does so inside a
-      clip path, while it works out raster operations and in a metafile inside a picture, the limits
-      can go. A drawing gives its pictures four seconds, so some of very many slow ones are left out.
+- [ ] **P3** A metafile picture is left out of a Visio drawing, with a notice, when it takes longer than
+      two seconds to draw (tens of thousands of points in a clip path or a hatch), when it becomes more
+      than 8 MiB of SVG, or when the pictures in it have more than 32 million pixels. A drawing gives its
+      pictures four seconds, so some of very many slow ones are left out
+      (`docs/visio/dev/metafile-conversion.md`).
 
 - [ ] **P2** Thin lines of a metafile that is kept as an SVG picture (one with text, bitmaps, EMF+ or
       more than 512 records, or a WMF) fade when it is shown smaller than it was drawn, where Visio 16

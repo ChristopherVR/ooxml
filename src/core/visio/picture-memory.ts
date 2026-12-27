@@ -6,14 +6,27 @@ import type { VisioPackage } from './package';
  */
 export const VISIO_PICTURE_TIME = Object.freeze({
 	totalMs: 4000,
-	/** One metafile, so that a slow one leaves time for the others. */
+	/** One metafile. The converter stops at it, also within a record. */
 	metafileMs: 2000,
+	/** What a metafile may take at least while there is time left. */
+	leastMs: 50,
 	/** All bitmaps. Those past it are shown as they are stored. */
 	bitmapMs: 2000,
 });
 
 /** The most bytes of one metafile that is drawn. */
 export const VISIO_METAFILE_BYTES = 16 * 1024 * 1024;
+
+/**
+ * The pixels of the pictures inside metafiles. A small file can hold a very large one, so they
+ * count beside the bytes of the markup.
+ */
+export const VISIO_METAFILE_PIXELS = Object.freeze({
+	/** The different pictures of one metafile, together. */
+	metafile: 32_000_000,
+	/** Those of all metafiles of a document, each metafile counted once. */
+	document: 64_000_000,
+});
 
 /**
  * Pictures of the last read by the part they came from. An editor reads the drawing again after
@@ -36,6 +49,16 @@ export function pictureMemory(pkg: VisioPackage): Memory {
 	let memory = memories.get(pkg);
 	if (!memory) memories.set(pkg, (memory = { ms: 0, bitmapMs: 0 }));
 	return memory;
+}
+
+/**
+ * The time the next metafile may take, or 0 when none is left. It is at most half of what is left,
+ * so that however many slow ones come first, an ordinary one behind them is still drawn.
+ */
+export function metafileShare(pkg: VisioPackage): number {
+	const { totalMs, metafileMs, leastMs } = VISIO_PICTURE_TIME;
+	const left = totalMs - pictureMemory(pkg).ms;
+	return left > 0 ? Math.floor(Math.min(metafileMs, Math.max(leastMs, left / 2))) : 0;
 }
 
 /** Lets a read of `pkg` take over the pictures of the read before it, and keep its own. */

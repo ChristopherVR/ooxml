@@ -64,6 +64,7 @@ export type VisioMetafileConversionResult =
 export async function convertVisioMetafile(
 	input: Uint8Array,
 	converter: VisioMetafileTreeConverter,
+	timeoutMs = 2000,
 ): Promise<VisioMetafileConversionResult> {
 	const source = emfInputView(input);
 	if (!source)
@@ -104,6 +105,7 @@ export async function convertVisioMetafile(
 			maxHeight: maxDimension,
 			maxCanvasDimension: maxDimension,
 			exactRasterOps: false,
+			timeoutMs,
 			includeSize: true,
 			idPrefix: 'visio-emf-',
 		});
