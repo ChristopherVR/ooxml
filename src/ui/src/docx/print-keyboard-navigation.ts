@@ -14,6 +14,8 @@ interface Options {
 	scrollContainer: HTMLElement;
 	/** Affinity of the current caret. */
 	affinity(): CaretAffinity;
+	/** Draws edits that the pages do not show yet. */
+	settle?: (() => void) | undefined;
 }
 export function printKeyboardNavigation(options: Options): (event: KeyboardEvent) => void {
 	const { active, getView, index, position, select, resolveHit, scrollContainer, affinity } =
@@ -49,6 +51,8 @@ export function printKeyboardNavigation(options: Options): (event: KeyboardEvent
 			verticalX = undefined;
 			return;
 		}
+		// The lines drawn before the last edit end where the text ended then.
+		options.settle?.();
 		index.update(view.state.doc);
 		const head = view.state.selection.head;
 		const paragraph = index.at(head);

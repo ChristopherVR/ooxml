@@ -453,6 +453,7 @@ function attachPrintEditing(core: EditorCore): void {
 		shell.canvas,
 		(id, offset) => shell.printLayout?.ensureBlock(id, offset),
 		shadedRanges(core),
+		() => shell.printLayout?.settle(),
 	);
 	shell.printEditing.setActive(core.pages.viewMode === 'print');
 	const { printLayout } = shell;

@@ -38,6 +38,28 @@ describe('createPrintLayoutController', () => {
 		}
 	});
 
+	it('draws a waiting edit at once when a key needs the lines, and only once', () => {
+		vi.useFakeTimers();
+		const controller = createPrintLayoutController(document.createElement('div'), () => {});
+		try {
+			controller.setActive(true);
+			controller.relayoutNow(model());
+			controller.settle();
+			expect(controller.layoutVersion()).toBe(1);
+			const typed = model();
+			typed.blocks = [{ type: 'paragraph', id: 'p1', runs: [{ text: 'Typed last' }] }];
+			controller.scheduleRelayout(typed);
+			expect(controller.element.textContent).not.toContain('Typed last');
+			controller.settle();
+			expect(controller.element.textContent).toContain('Typed last');
+			vi.runAllTimers();
+			expect(controller.layoutVersion()).toBe(2);
+		} finally {
+			controller.disconnect();
+			vi.useRealTimers();
+		}
+	});
+
 	it('draws an edit that is still waiting when one story closes and the next one opens', () => {
 		vi.useFakeTimers();
 		const controller = createPrintLayoutController(document.createElement('div'), () => {});

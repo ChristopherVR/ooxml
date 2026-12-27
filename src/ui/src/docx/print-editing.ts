@@ -61,6 +61,8 @@ export function createPrintEditingBridge(
 	 * fields, a host's decorations), each box with the range's class and CSS part, in order.
 	 */
 	shadedRanges?: () => readonly ShadedRange[],
+	/** Draws edits that the pages do not show yet, before a key goes by their lines. */
+	settle?: () => void,
 ): PrintEditingBridge {
 	let active = false;
 	let destroyed = false;
@@ -432,6 +434,7 @@ export function createPrintEditingBridge(
 			resolveHit,
 			scrollContainer,
 			affinity: () => (currentHead() === affinityHead ? affinity : 'downstream'),
+			settle,
 		}),
 		{ capture: true, signal: listeners.signal },
 	);

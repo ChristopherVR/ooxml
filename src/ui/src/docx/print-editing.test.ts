@@ -17,7 +17,7 @@ afterEach(() => {
 	vi.useRealTimers();
 	document.body.replaceChildren();
 });
-function setup(count = 1, shaded?: () => ShadedRange[]) {
+function setup(count = 1, shaded?: () => ShadedRange[], settle?: (line: HTMLElement) => void) {
 	vi.useFakeTimers();
 	const paper = document.createElement('div'),
 		pages = document.createElement('div');
@@ -51,6 +51,7 @@ function setup(count = 1, shaded?: () => ShadedRange[]) {
 		undefined,
 		undefined,
 		shaded,
+		() => settle?.(line),
 	);
 	bridge.setActive(true);
 	return { bridge, paper, pages, view };
@@ -321,6 +322,18 @@ describe('ProseMirror print input bridge', () => {
 		expect(view.state.selection.head).toBe(5992);
 		expect(nextScan).toHaveBeenCalledTimes(1);
 		expect(query).toHaveBeenCalledTimes(1);
+		bridge.destroy();
+		view.destroy();
+	});
+	it('takes End to the end of text that the pages do not show yet', () => {
+		const { bridge, paper, view } = setup(1, undefined, (line) => {
+			for (const drawn of [line, line.querySelector('span')!]) drawn.dataset.sourceEnd = '6';
+		});
+		view.dispatch(view.state.tr.insertText('XX', 1));
+		paper.dispatchEvent(
+			new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }),
+		);
+		expect(view.state.selection.head).toBe(7);
 		bridge.destroy();
 		view.destroy();
 	});

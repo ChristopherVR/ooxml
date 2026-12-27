@@ -46,6 +46,8 @@ export interface PrintLayoutController {
 	reset(): void;
 	/** Lays out now, dropping a pending debounced layout. */
 	relayoutNow(model: DocumentModel): void;
+	/** Lays out what still waits for its turn, for a key that goes by the lines on the page. */
+	settle(): void;
 	/** Measures again from scratch, as when a web font arrives (also after its stylesheet left). */
 	remeasure(): void;
 	/** Recomputes which page is most visible; call on the scroll container's `scroll` event. */
@@ -270,6 +272,14 @@ export function createPrintLayoutController(
 		onLayout?.();
 	}
 
+	function settle() {
+		clearTimeout(timer);
+		timer = undefined;
+		const latest = pendingModel;
+		pendingModel = null;
+		if (latest) relayout(latest);
+	}
+
 	function onClick(event: MouseEvent) {
 		if (isEditing() || !handle || !(event.target instanceof Element)) return;
 		const hit = handle.resolveClick(event.target, event.clientX);
@@ -355,13 +365,9 @@ export function createPrintLayoutController(
 			pendingModel = model;
 			if (timer !== undefined) return;
 			// Keep displaying input during continuous typing instead of waiting for a typing pause.
-			timer = setTimeout(() => {
-				timer = undefined;
-				const latest = pendingModel;
-				pendingModel = null;
-				if (latest) relayout(latest);
-			}, RELAYOUT_DELAY_MS);
+			timer = setTimeout(settle, RELAYOUT_DELAY_MS);
 		},
+		settle,
 		holdLayout(value, page) {
 			held = value;
 			editorPage = value ? page : undefined;
