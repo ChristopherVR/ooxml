@@ -139,7 +139,8 @@ async function edited(name: string, edit: (data: PptxSmartArtData) => PptxSmartA
 	return { deck, before, data: saved.get('data')!, reopened };
 }
 
-const literal = (id: string) => id.replace(/[{}]/gu, '\\$&');
+/** `id` as a regular expression reads it: every character that means something there escaped. */
+const literal = (id: string) => id.replace(/[\\^$.*+?()[\]{}|]/gu, '\\$&');
 const pointCount = (data: string) => data.match(/<dgm:pt /gu)!.length;
 
 describe('a SmartArt edit on the presentation points PowerPoint saved', () => {

@@ -170,7 +170,7 @@ async function scrubTo(page: Page, fraction: number): Promise<void> {
 async function paintedOpacity(page: Page, elementId: string): Promise<number> {
 	return page.evaluate(
 		([stage, overlay, id]) => {
-			const escaped = id.replace(/"/gu, '\\"');
+			const escaped = id.replace(/[\\"]/gu, '\\$&');
 			const markers = [
 				`[data-element-id="${escaped}"]`,
 				`[data-pptx-morph-outgoing="${escaped}"]`,

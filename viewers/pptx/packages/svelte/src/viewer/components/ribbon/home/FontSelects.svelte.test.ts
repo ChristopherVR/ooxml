@@ -93,7 +93,7 @@ describe('shared font controls in Svelte', () => {
 				`[data-ribbon-control="home.font.${control}"]`,
 			)!;
 			expect(button.disabled).toBeTruthy();
-			expect(button.querySelector('svg')?.innerHTML.replace(/<!---->/g, '')).toBe(
+			expect(button.querySelector('svg')?.innerHTML.replaceAll('<!---->', '')).toBe(
 				createRibbonControlIcon(document, `home.font.${control}`).innerHTML,
 			);
 			expect(button.parentElement?.dataset.pptxChrome).toBe('control-cluster');

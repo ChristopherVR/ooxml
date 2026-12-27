@@ -1,9 +1,9 @@
 # Manual acceptance check for the xlsx writer (not run in CI; needs desktop Excel on Windows).
 #
-#   pwsh -File scripts/xlsx-excel-acceptance.ps1 [-OutDir <folder>] [-SkipBuild] [-Only <pattern>] [-Describe]
+#   pwsh -File scripts/xlsx-excel-acceptance.ps1 [-OutDir <folder>] [-SkipBuild] [-Only <names>] [-Describe]
 #
 # -SkipBuild opens whatever .xlsx files are already in -OutDir (handy for checking a file by hand).
-# -Only builds and opens the workbooks whose name matches the pattern (a regular expression).
+# -Only builds and opens the workbooks whose name holds the text; separate several with |.
 # -Describe also writes seen.json (what Excel's object model says of each workbook) and saves each
 # workbook from Excel to <OutDir>/saved, which `bun scripts/xlsx-acceptance-reopen.ts <OutDir>`
 # loads again and compares with what we wrote.
@@ -24,6 +24,8 @@ param(
 	[switch]$Describe
 )
 $ErrorActionPreference = 'Stop'
+# Read as plain text, as the build script does (`name-filter.ts`).
+$asked = ($Only -split '\|' | ForEach-Object { [regex]::Escape($_) }) -join '|'
 . (Join-Path $PSScriptRoot 'xlsx/excel-own-instance.ps1')
 . (Join-Path $PSScriptRoot 'xlsx/excel-describe.ps1')
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
@@ -99,7 +101,7 @@ if ($Describe) { New-Item -ItemType Directory -Force $savedDir | Out-Null }
 $failures = @()
 $results = @()
 try {
-	foreach ($file in Get-ChildItem $OutDir -Filter '*.xlsx' | Where-Object Name -Match $Only | Sort-Object Name) {
+	foreach ($file in Get-ChildItem $OutDir -Filter '*.xlsx' | Where-Object Name -CMatch $asked | Sort-Object Name) {
 		$status = 'ok'
 		$detail = ''
 		$wb = $null

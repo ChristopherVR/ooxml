@@ -196,7 +196,7 @@ async function copiesOf(
 ): Promise<{ opacity: number; animation: string }[]> {
 	return page.evaluate(
 		([stage, overlay, id]) => {
-			const escaped = id.replace(/"/gu, '\\"');
+			const escaped = id.replace(/[\\"]/gu, '\\$&');
 			// The address of a copy differs by binding: four re-render the ghost as
 			// an ordinary slide element and keep its `data-element-id`; React
 			// deliberately does not expose the id twice and marks its overlay copies

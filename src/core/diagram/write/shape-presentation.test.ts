@@ -56,8 +56,10 @@ describe('withShapePresentations', () => {
 		const standIn =
 			/modelId="([^"]+)" type="pres"><dgm:prSet presAssocID="doc" presName="relayout"/u;
 		const root = standIn.exec(dataXml)![1]!;
-		expect(dataXml).toContain(`type="presParOf" srcId="${root}" destId="root" srcOrd="0"`);
-		expect(dataXml).toContain(`type="presParOf" srcId="${root}" destId="${bound[1]}" srcOrd="1"`);
+		const placedUnder = /type="presParOf" srcId="([^"]+)" destId="([^"]+)" srcOrd="(\d+)"/gu;
+		const links = [...dataXml.matchAll(placedUnder)].map(([, ...link]) => link);
+		expect(links).toContainEqual([root, 'root', '0']);
+		expect(links).toContainEqual([root, bound[1], '1']);
 		// The layout's own root keeps the direction, and nothing hangs under it.
 		expect(dataXml).toContain('presName="hierChild1"><dgm:presLayoutVars><dgm:dir val="rev"/>');
 		expect(dataXml).not.toContain('srcId="top"');

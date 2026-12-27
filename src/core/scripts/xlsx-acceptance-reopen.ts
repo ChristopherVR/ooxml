@@ -1,7 +1,7 @@
 // Loads what Excel saved from the acceptance workbooks (`xlsx-excel-acceptance.ps1 -Describe`) and
 // prints where it differs from what we wrote: cells, hidden rows, tables, rules, views, slicers
 // and PivotTables as this library reads them.
-// Usage: bun scripts/xlsx-acceptance-reopen.ts <OutDir> [name pattern]
+// Usage: bun scripts/xlsx-acceptance-reopen.ts <OutDir> [text in the names, several with |]
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { formatAddress, formatRange } from '../xlsx/address';
@@ -10,9 +10,10 @@ import { readConnections } from '../xlsx/links/connections-read';
 import type { Workbook } from '../xlsx/model';
 import { loadXlsx } from '../xlsx/read/index';
 import { slicerItems } from '../xlsx/slicer/items';
+import { nameFilter } from './name-filter';
 
 const [directory, only] = process.argv.slice(2);
-if (!directory) throw new Error('Usage: bun scripts/xlsx-acceptance-reopen.ts <OutDir> [pattern]');
+if (!directory) throw new Error('Usage: bun scripts/xlsx-acceptance-reopen.ts <OutDir> [names]');
 
 /** Keys that only name or place a thing in its file, which Excel numbers anew. */
 const FILE_ONLY =
@@ -59,7 +60,7 @@ function lines(wb: Workbook): string[] {
 await loadXlsxChartEngine();
 const saved = resolve(directory, 'saved');
 let failed = false;
-for (const file of readdirSync(saved).filter((name) => new RegExp(only ?? '').test(name))) {
+for (const file of readdirSync(saved).filter(nameFilter(only))) {
 	try {
 		const [ours, theirs] = [
 			await loadXlsx(readFileSync(join(resolve(directory), file))),

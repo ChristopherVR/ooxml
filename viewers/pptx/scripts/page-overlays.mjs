@@ -34,6 +34,7 @@ const COMMENTS = /\/\*[\s\S]*?\*\/|(?<=^|[\s;{}])\/\/[^\n]*|<!--[\s\S]*?-->/gu;
  * @returns {string[]}
  */
 export function findPageOverlays(source) {
+	// oxlint-disable-next-line security/no-regex-markup-removal -- source code read for names; nothing renders it
 	const code = source.replace(COMMENTS, '');
 	return MOUNTS.flatMap((pattern) => [...code.matchAll(pattern)].map((match) => match[1]));
 }

@@ -142,6 +142,7 @@ describe('pasting from Word', () => {
 		for (const html of [
 			field('DDEAUTO cmd "/c calc"', 'result'),
 			field('INCLUDEPICTURE "https://example.com/a.png"', 'result'),
+			// oxlint-disable-next-line security/no-regex-markup-removal -- cuts the end off a field on purpose
 			field('PAGE', 'result').replace(/<!--(?:(?!-->).)*field-end(?:(?!-->).)*-->/, ''),
 		]) {
 			const { view, model } = editor();
