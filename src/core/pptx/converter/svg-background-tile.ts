@@ -1,7 +1,7 @@
 import { decodeBase64 } from '../../digest/base64';
 import { inspectBmp } from '../../drawingml/bmp-inspection';
 import { inspectRasterImage, RASTER_IMAGE_LIMITS } from '../../drawingml/raster-image';
-import { pictureTileGeometry } from '../../geometry/picture-tile';
+import { isTiledPicture, pictureTileGeometry } from '../../geometry/picture-tile';
 import { parseDataUrlHeader } from '../../opc/safe-resource-url';
 import { EMU_PER_PIXEL } from '../../units/constants';
 import type { PptxImageProperties } from '../core/types/image';
@@ -9,6 +9,12 @@ import { wrapSvgImageCrop } from './svg-image-crop';
 import { svgAttributes as attrs } from './svg-xml';
 
 type Frame = PptxImageProperties & { width: number; height: number };
+
+/** The size in pixels of a picture that repeats, or `undefined` for one that cannot. */
+export type SvgTileSize = (
+	href: string,
+	tile: PptxImageProperties,
+) => { width: number; height: number } | undefined;
 
 function embeddedRasterSize(href: string): { width: number; height: number } | undefined {
 	const header = parseDataUrlHeader(href);
@@ -39,24 +45,24 @@ export function svgBackgroundTilePattern(
 	frame: Frame,
 	href: string,
 	renderImage: (width: number, height: number, stretch: boolean) => string,
+	/** Default: from the picture's own header. */
+	sizeOf: SvgTileSize = embeddedRasterSize,
 ): string | undefined {
-	if (frame.tileScaleX === undefined && frame.tileScaleY === undefined) return undefined;
-	const raster = embeddedRasterSize(href);
-	if (!raster) return undefined;
-
-	const cell = pictureTileGeometry(frame, raster, {
-		...(frame.tileScaleX !== undefined && { scaleX: frame.tileScaleX }),
-		...(frame.tileScaleY !== undefined && { scaleY: frame.tileScaleY }),
-		offsetXEmu: (frame.tileOffsetX ?? 0) * EMU_PER_PIXEL,
-		offsetYEmu: (frame.tileOffsetY ?? 0) * EMU_PER_PIXEL,
-		...(frame.tileAlignment !== undefined && { alignment: frame.tileAlignment }),
-		...(frame.tileFlip !== undefined && { flip: frame.tileFlip }),
-	});
-	if (!cell) return undefined;
+	if (!isTiledPicture(frame)) return undefined;
+	const raster = sizeOf(href, frame);
+	const cell =
+		raster &&
+		pictureTileGeometry(frame, raster, {
+			scaleX: frame.tileScaleX,
+			scaleY: frame.tileScaleY,
+			offsetXEmu: (frame.tileOffsetX ?? 0) * EMU_PER_PIXEL,
+			offsetYEmu: (frame.tileOffsetY ?? 0) * EMU_PER_PIXEL,
+			alignment: frame.tileAlignment,
+			flip: frame.tileFlip,
+		});
+	if (!cell || ![cell.x, cell.y, cell.width * 2, cell.height * 2].every(Number.isFinite))
+		return undefined;
 	const { width, height, x, y, columns, rows } = cell;
-	const patternWidth = width * columns;
-	const patternHeight = height * rows;
-	if (![x, y, patternWidth, patternHeight].every(Number.isFinite)) return undefined;
 	const imageId = `${id}_image`;
 	const image = wrapSvgImageCrop({ ...frame, width, height }, () =>
 		renderImage(width, height, true),
@@ -71,8 +77,8 @@ export function svgBackgroundTilePattern(
 		id,
 		x,
 		y,
-		width: patternWidth,
-		height: patternHeight,
+		width: width * columns,
+		height: height * rows,
 		patternUnits: 'userSpaceOnUse',
 	});
 	return `<g${attrs({ id: imageId })}>${image}</g><pattern${patternAttrs}>${copies.join('')}</pattern>`;

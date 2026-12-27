@@ -16,16 +16,36 @@ export function pictureTileAlignment(alignment?: string): { x: number; y: number
 	const [x, y] = (Object.hasOwn(values, key) ? values[key] : undefined) ?? [0, 0];
 	return { x, y };
 }
+/**
+ * Whether these placement fields are those of a picture that repeats (`a:tile`). Any of them tells:
+ * `<a:tile flip="xy"/>` and `<a:tile algn="ctr"/>` carry no scale, which is then 100%.
+ */
+export function isTiledPicture(tile: {
+	tileScaleX?: number | undefined;
+	tileScaleY?: number | undefined;
+	tileOffsetX?: number | undefined;
+	tileOffsetY?: number | undefined;
+	tileFlip?: string | undefined;
+	tileAlignment?: string | undefined;
+}): boolean {
+	const said =
+		tile.tileScaleX ??
+		tile.tileScaleY ??
+		tile.tileOffsetX ??
+		tile.tileOffsetY ??
+		tile.tileAlignment;
+	return said !== undefined || (tile.tileFlip ?? 'none') !== 'none';
+}
 export function pictureTileGeometry(
 	frame: { width: number; height: number },
 	source: { width: number; height: number },
 	tile: {
-		scaleX?: number;
-		scaleY?: number;
+		scaleX?: number | undefined;
+		scaleY?: number | undefined;
 		offsetXEmu?: number;
 		offsetYEmu?: number;
-		alignment?: string;
-		flip?: string;
+		alignment?: string | undefined;
+		flip?: string | undefined;
 	},
 	dpi = 96,
 ):

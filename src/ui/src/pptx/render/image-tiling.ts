@@ -1,4 +1,4 @@
-import { pictureTileAlignment } from 'ooxml-core/geometry';
+import { isTiledPicture, pictureTileAlignment } from 'ooxml-core/geometry';
 /**
  * `a:blipFill/a:tile`: a picture painted as a repeating TEXTURE rather than one
  * stretched copy.
@@ -30,25 +30,10 @@ import type { NativeImageSize } from './image-native-size';
 import { escapeSvgAttr } from './visual-effects';
 
 /**
- * Whether this element paints its bitmap as a repeating tile.
- *
- * Any `a:tile` attribute that survived parsing is taken as proof of the tile
- * element itself: `<a:tile flip="xy"/>` and `<a:tile algn="tl"/>` are legal and
- * carry no scale, and gating on `@sx`/`@sy` alone (as React did) rendered those
- * as a single stretched copy.
+ * Whether this element paints its bitmap as a repeating tile (`isTiledPicture`).
  */
 export function isImageTiled(element: PptxElement): boolean {
-	if (!isImageLikeElement(element)) {
-		return false;
-	}
-	return (
-		typeof element.tileScaleX === 'number' ||
-		typeof element.tileScaleY === 'number' ||
-		typeof element.tileOffsetX === 'number' ||
-		typeof element.tileOffsetY === 'number' ||
-		(element.tileFlip !== undefined && element.tileFlip !== 'none') ||
-		element.tileAlignment !== undefined
-	);
+	return isImageLikeElement(element) && isTiledPicture(element);
 }
 
 /**

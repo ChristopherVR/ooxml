@@ -24,7 +24,7 @@ import type { TextSegment, TextStyle } from '../core/types/text';
 import { POWERPOINT_SINGLE_LINE_PITCH } from '../core/utils/powerpoint-baseline';
 import { textBodyTurnDegrees } from '../core/utils/text-body-rotation';
 import { wrapSvgBackgroundImage, wrapSvgImageCrop } from './svg-image-crop';
-import { svgBackgroundTilePattern } from './svg-background-tile';
+import { svgBackgroundTilePattern, type SvgTileSize } from './svg-background-tile';
 import { escapeSvgXml as escXml, svgAttributes as attrs, withSafeSvgValues } from './svg-xml';
 import { buildImageEffectsFilter, splitImageEffectsOpacity } from './svg-image-effects';
 import { svgBulletSegments } from './svg-bullet-markers';
@@ -78,6 +78,7 @@ import {
 import { buildChartGradientDef, chartGradientMarkup } from '../../drawingml';
 import { dashPatternUnits } from '../../drawingml/dash-pattern';
 import { at } from '../../geometry/indexed';
+import { isTiledPicture } from '../../geometry/picture-tile';
 import { evaluatePresetShape } from '../../geometry/preset-shape-evaluator';
 import { getRoundRectRadiusPx, getShapeType } from '../core/geometry/shape-geometry';
 import { getPatternTile } from '../../drawingml/preset-pattern-tile';
@@ -119,6 +120,8 @@ export interface SvgExportOptions {
 	transparentBackground?: boolean;
 	/** The PDF writer places background picture tiles separately. */
 	backgroundPictureTiling?: boolean;
+	/** Knows the pictures of the PDF writer, whose tiled ones repeat only with this. */
+	tileSize?: SvgTileSize;
 	/** Default font size in CSS pixels when the element does not specify one. */
 	defaultFontSize?: number | undefined;
 	/** Optional host font metrics. Headless exports fall back to measured font tables. */
@@ -217,6 +220,7 @@ function resolveDefaults(opts?: SvgExportOptions) {
 		textPaths: opts?.textPaths !== false,
 		hyperlinkColor: opts?.hyperlinkColor,
 		forBrowser: opts?.forBrowser === true,
+		tileSize: opts?.tileSize,
 		equation: opts?.placedLine && opts.physicalTextSize ? opts.equation : undefined,
 		decorationStyle: opts?.decorationStyle,
 		placedLine: opts?.placedLine,
@@ -1349,6 +1353,7 @@ function renderShapeBody(
 			outline: outlinePath(el) || `M0 0H${el.width}V${el.height}H0Z`,
 			id: `picture-fill-${ctx.slideIndex}-${ctx.pictureClipCounter++}`,
 			define: (markup) => ctx.defs.push(markup),
+			tileSize: defaults.tileSize,
 		});
 		if (filled) {
 			picture = filled;
@@ -1523,7 +1528,7 @@ function renderImageElement(
 	ctx: RenderContext,
 	defaults: ReturnType<typeof resolveDefaults>,
 ): string {
-	const { onPlaceholder, forBrowser } = defaults;
+	const { onPlaceholder, forBrowser, tileSize } = defaults;
 	const imageData = el.imageData;
 	if (!imageData) {
 		onPlaceholder?.(el.type);
@@ -1553,11 +1558,11 @@ function renderImageElement(
 		})} href="${escXml(imageData)}"${more} />`;
 	const clip = outlinePath(el);
 	const id = `picture-clip-${ctx.slideIndex}-${ctx.pictureClipCounter++}`;
-	const tiled = (el.tileScaleX ?? el.tileScaleY) !== undefined;
+	const tiled = isTiledPicture(el);
 	const tile =
 		tiled &&
-		forBrowser &&
-		svgBackgroundTilePattern(`${id}_tile`, el, imageData, (width, height) => image(width, height));
+		(forBrowser || tileSize) &&
+		svgBackgroundTilePattern(`${id}_tile`, el, imageData, (w, h) => image(w, h), tileSize);
 	if (tile) ctx.defs.push(tile);
 	else if (tiled) defaults.onUnpainted?.('A tiled picture is stretched.', 'approximated');
 	const cropped = tile
@@ -1811,6 +1816,7 @@ function renderTable(
 				outline: `M0 0H${box.width}V${box.height}H0Z`,
 				id: `picture-fill-${ctx.slideIndex}-${ctx.pictureClipCounter++}`,
 				define: (markup) => ctx.defs.push(markup),
+				tileSize: defaults.tileSize,
 			});
 			if (picture) place(picture);
 			else defaults.onUnpainted?.('A picture fill was left out.');

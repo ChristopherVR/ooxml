@@ -89,8 +89,10 @@ describe('what the slide SVG draws when the file leaves it to PowerPoint', () =>
 		const picture = { type: 'picture', imageData: 'data:image/png;base64,AAAA', tileScaleX: 1 };
 		const { warnings } = await exportDeckSvg(deck(picture));
 		expect(warnings.map(({ message }) => message)).toEqual(['A tiled picture is stretched.']);
-		const { report } = await exportPptxPdf(deck({ ...picture, imageData: PIXEL }));
+		const { report } = await exportPptxPdf(deck(picture));
 		expect(report.notes).toEqual(['A tiled picture is stretched.']);
+		const repeated = await exportPptxPdf(deck({ ...picture, imageData: PIXEL }));
+		expect(repeated.report.notes).toEqual([]);
 	});
 
 	it('names fonts that stand in for the font of a SmartArt drawing', async () => {

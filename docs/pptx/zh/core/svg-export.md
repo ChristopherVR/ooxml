@@ -45,6 +45,7 @@ class SvgExporter {
 | `defaultFontSize`         | `number`                           | `18`           | 元素未指定字号时的回退值，单位为 CSS 像素。                             |
 | `transparentBackground`   | `boolean`                          | `false`        | 省略幻灯片背景，用于透明的 Zoom 预览。                                  |
 | `backgroundPictureTiling` | `boolean`                          | `false`        | 将背景图片平铺块写成独立元素，与 PDF 写入器的预期一致。                 |
+| `tileSize`                | `SvgTileSize`                      | `undefined`    | 提供 PDF 写入器中图片的尺寸；只有设置后，平铺的图片和图片填充才会重复。 |
 | `hyperlinkColor`          | `string`                           | 主题颜色       | 没有显式颜色覆盖的超链接文本所用的颜色。                                |
 | `wrapSmartArtLabels`      | `boolean`                          | `false`        | 当宿主提供演示文稿字体时，在 SmartArt 原有框内重新排列文本。            |
 | `physicalTextSize`        | `boolean`                          | `false`        | 应用文本框的内边距和缩小以适应，用于物理尺寸导出。                      |

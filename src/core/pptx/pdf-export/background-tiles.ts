@@ -1,4 +1,4 @@
-import { pictureTileAlignment } from '../../geometry/picture-tile';
+import { isTiledPicture, pictureTileAlignment } from '../../geometry/picture-tile';
 import { IDENTITY, pdfDataPictureResource, type PdfImageResource } from '../../pdf/write';
 import type { ImageItem } from '../../pdf/write/pdf-scene-model';
 import { pictureSourceViewport } from '../converter/svg-image-crop';
@@ -17,8 +17,7 @@ export function backgroundTiles(
 ): ImageItem[] | undefined {
 	const href = slide.backgroundImage;
 	const props = slide.backgroundImageProperties;
-	if (!href || !props || (props.tileScaleX === undefined && props.tileScaleY === undefined))
-		return undefined;
+	if (!href || !props || !isTiledPicture(props)) return undefined;
 	const image = images.get(href) ?? pdfDataPictureResource(href);
 	if (!image) return undefined;
 	const tileWidth = image.width * (props.tileScaleX ?? 1);

@@ -23,7 +23,12 @@ import {
 	readFadeMask,
 	readShapeEffects,
 } from './pdf-svg-effects';
-import { paintSvgShadow, readShadowFilter, type CollectContext } from './pdf-svg-shadow';
+import {
+	paintSvgShadow,
+	readShadowFilter,
+	repeatedId,
+	type CollectContext,
+} from './pdf-svg-shadow';
 import { viewBoxMatrix } from './pdf-svg-viewbox';
 import {
 	hrefOf,
@@ -66,9 +71,12 @@ const SKIPPED = new Set([
 /** Every distinct image `href` (data URL) the page draws, for the caller to decode. */
 export function collectSvgImages(svg: Element): string[] {
 	const found = new Set<string>();
+	const ids = new Map<string, Element>();
+	for (const node of descendantElements(svg))
+		if (node.hasAttribute('id') && !ids.has(elementId(node))) ids.set(elementId(node), node);
 	for (const node of descendantElements(svg)) {
 		if (node.localName !== 'use' && node.localName !== 'image') continue;
-		const image = imageHref(svg, node);
+		const image = imageHref(svg, node, (id) => ids.get(id));
 		if (image) found.add(image);
 	}
 	return [...found];
@@ -80,11 +88,15 @@ function elementById(root: Element, id: string): Element | undefined {
 	return undefined;
 }
 
-function imageHref(root: Element, node: Element): string | undefined {
+function imageHref(
+	root: Element,
+	node: Element,
+	byId = (id: string) => elementById(root, id),
+): string | undefined {
 	const href = hrefOf(node);
 	if (!href) return undefined;
 	if (!href.startsWith('#')) return href;
-	const target = elementById(root, href.slice(1));
+	const target = byId(href.slice(1));
 	const image =
 		target?.localName === 'image'
 			? target
@@ -123,11 +135,14 @@ class Converter {
 		}
 		return this.#ids.get(id);
 	}
-	/** Office preset geometry or a single image covering the entire repeating tile. */
+	/** Office preset geometry, a single image covering the entire repeating tile, or a tiled picture. */
 	#pattern(value: string | null): { tile: PdfVectorPage; matrices: AffineMatrix[] } | undefined {
 		if (!this.allowPatterns) return undefined;
 		const pattern = this.#byId(urlId(value));
-		if (pattern?.localName !== 'pattern' || !pattern.hasAttribute('data-office-pattern'))
+		if (
+			pattern?.localName !== 'pattern' ||
+			!(pattern.hasAttribute('data-office-pattern') || repeatedId(pattern))
+		)
 			return undefined;
 		const width = number(pattern.getAttribute('width'));
 		const height = number(pattern.getAttribute('height'));
@@ -147,6 +162,27 @@ class Converter {
 			return { tile, matrices };
 		}
 		const tile = new PdfVectorPage(width, height);
+		if (!pattern.hasAttribute('data-office-pattern')) {
+			// A picture that repeats, with copies of it mirrored in place.
+			const converter = new Converter(
+				this.root,
+				tile,
+				this.images,
+				undefined,
+				undefined,
+				true,
+				false,
+			);
+			for (const copy of childElements(pattern)) {
+				tile.save();
+				for (const matrix of parseTransform(copy.getAttribute('transform'))) tile.concat(matrix);
+				converter.walk(this.#byId(repeatedId(pattern)) ?? copy, 1);
+				tile.restore();
+			}
+			const [x, y] = ['x', 'y'].map((side) => number(pattern.getAttribute(side)));
+			matrices.push([1, 0, 0, 1, x!, y!]);
+			return { tile, matrices };
+		}
 		const converter = new Converter(pattern, tile, new Map(), undefined, undefined, true, false);
 		for (const child of childElements(pattern)) {
 			if (!['defs', 'rect', 'circle', 'line', 'polygon', 'path'].includes(child.localName))

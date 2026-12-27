@@ -15,7 +15,15 @@ import { parsePath, type PathSegment } from './pdf-path';
 import { childElements } from './pdf-svg-dom';
 import { gradientPaint, isGradient, pathBounds, type GradientPaint } from './pdf-svg-gradient';
 import { basicShapePath } from './pdf-svg-shapes';
-import { number, parseColor, parseTransform, PdfFallback, urlId, type Rgba } from './pdf-svg-style';
+import {
+	hrefOf,
+	number,
+	parseColor,
+	parseTransform,
+	PdfFallback,
+	urlId,
+	type Rgba,
+} from './pdf-svg-style';
 import { drawSvgText, type SvgFontFamilyMapper } from './pdf-svg-text';
 import { PdfVectorPage, type PdfTextSpacing } from './pdf-vector';
 
@@ -218,6 +226,12 @@ const pictureIn = (element: Element): Element | undefined => {
 	return undefined;
 };
 
+/** The id of what a pattern repeats, when it is made of copies (`svg-background-tile.ts`). */
+export function repeatedId(pattern: Element): string | undefined {
+	const [copy] = childElements(pattern);
+	return copy?.localName === 'use' ? hrefOf(copy)?.slice(1) : undefined;
+}
+
 /** The outline of a clip path's single shape, or `undefined` for anything else. */
 function clipOutline(
 	element: Element,
@@ -310,6 +324,11 @@ export function collect(
 	const segments = d === undefined ? [] : parsePath(d);
 	if (!segments) throw new PdfFallback('path data');
 	if (!segments.length) return true;
+	// A tiled picture is as see-through as its picture.
+	const tile = resolve?.(urlId(element.getAttribute('fill')));
+	const source = tile?.localName === 'pattern' && resolve?.(repeatedId(tile));
+	const repeated = source ? pictureIn(source) : undefined;
+	if (repeated && !context.opaque?.(repeated)) return false;
 	const paint = (value: string | null): Rgba | GradientPaint | 'other' | null => {
 		const id = urlId(value);
 		if (id || value?.trim().startsWith('url(')) {

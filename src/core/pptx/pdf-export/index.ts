@@ -14,9 +14,10 @@ import {
 	type StaticPdfFontOptions,
 } from '../../pdf/write';
 import { assertWholePresentation } from '../core/core/runtime/slide-selection';
-import type { PptxData, PptxElement, PptxSlide } from '../core/types';
+import type { PptxData, PptxElement, PptxImageLayout, PptxSlide } from '../core/types';
 import { buildFieldSubstitutionContext } from '../core/utils/field-context';
 import { flattenElementsDeep } from '../core/utils/flatten-elements';
+import { isTiledPicture } from '../../geometry/picture-tile';
 import { designTextWidthEm } from '../../text/font-metrics/advance-width';
 import { usesStaticChart } from '../converter/static-chart-types';
 import { mayHaveObjectEffects } from '../converter/svg-object-needs';
@@ -118,8 +119,7 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 				slide.backgroundImage?.startsWith('blob:') ||
 				(slide.backgroundImage?.startsWith('data:') &&
 					slide.backgroundImageProperties?.imageEffects !== undefined) ||
-				slide.backgroundImageProperties?.tileScaleX !== undefined ||
-				slide.backgroundImageProperties?.tileScaleY !== undefined
+				isTiledPicture(slide.backgroundImageProperties ?? {})
 			);
 		}) ||
 		hasElement(
@@ -168,17 +168,21 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 		return em === undefined ? undefined : em * style.size;
 	};
 	const notes = new Set<string>();
-	if (
-		hasElement(
-			(element) =>
-				(element.type === 'image' || element.type === 'picture') &&
-				(element.tileScaleX ?? element.tileScaleY) !== undefined,
-		)
-	)
-		notes.add('A tiled picture is stretched.');
 	const omitted = new Map<string, PptxPdfReport['omitted'][number]>();
 	const images = new Map<string, PdfImageResource>();
 	const optimizedHrefs = new Set<string>();
+	const tileSize = (href: string, tile: PptxImageLayout) => {
+		const image = images.get(href) ?? pdfDataPictureResource(href);
+		if (image) {
+			images.set(href, image);
+			const width = image.width * (tile.tileScaleX ?? 1);
+			const height = image.height * (tile.tileScaleY ?? 1);
+			// The numbers of a PDF pattern have four decimals.
+			if (Math.min(width, height) > 0.05 && Number.isFinite(width * height)) return image;
+		}
+		notes.add('A tiled picture is stretched.');
+		return undefined;
+	};
 	let downsampledPictures = 0;
 	const metafileDrawings = new Map<string, Element>();
 	const preparePictures = pictures?.presentationPictures(
@@ -233,6 +237,7 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 				SvgExporter.exportSlide(styled ?? prepared, data.width, data.height, {
 					...(tiles?.length && { transparentBackground: true }),
 					backgroundPictureTiling: false,
+					tileSize,
 					...(data.theme?.fontScheme?.minorFont?.latin && {
 						defaultFontFamily: data.theme.fontScheme.minorFont.latin,
 					}),
