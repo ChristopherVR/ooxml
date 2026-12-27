@@ -51,14 +51,20 @@ export async function insertOfficeObject(ctx: EditorContext): Promise<void> {
 		anchor: pictureAnchorAt(current.active, width, height),
 	});
 	ctx.selection.set({ drawing });
-	// A room does not carry embedded files.
-	if (ctx.isCollaborating?.())
-		ctx.toast(
-			objectText(ctx.locale())('This object is only on this device. Collaborators do not see it.'),
-			'warning',
-		);
+	const shared = tellShared(ctx);
 	const object = current.ws.drawings[drawing];
-	if (picked.created && object?.kind === 'embeddedObject') await openEmbeddedObject(ctx, object);
+	if (picked.created && object?.kind === 'embeddedObject')
+		await openEmbeddedObject(ctx, object, shared);
+}
+
+/** A room does not carry embedded files: whether the person was told so. */
+function tellShared(ctx: EditorContext): boolean {
+	if (!ctx.isCollaborating?.()) return false;
+	ctx.toast(
+		objectText(ctx.locale())('This object is only on this device. Collaborators do not see it.'),
+		'warning',
+	);
+	return true;
 }
 
 /** Where `object` is now; a copy of it that shares its package is not mistaken for it. */
@@ -80,6 +86,7 @@ function placeOf(workbook: Workbook, object: EmbeddedDocumentObject) {
 export async function openEmbeddedObject(
 	ctx: EditorContext,
 	object: EmbeddedDocumentObject,
+	told = false,
 ): Promise<void> {
 	const session = ctx.session();
 	if (!session) return;
@@ -103,6 +110,7 @@ export async function openEmbeddedObject(
 		});
 		const next = session.workbook.sheets[s]?.drawings[index];
 		if (next?.kind === 'embeddedObject') shown = next;
+		told ||= tellShared(ctx);
 		return true;
 	};
 	await openOfficeObject(ctx.host, {

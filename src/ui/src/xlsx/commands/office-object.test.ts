@@ -77,16 +77,20 @@ it('refuses an edit once the object is deleted', async () => {
 	);
 });
 
-it('says that a new object is not shared', async () => {
-	const { ctx, insert } = editor();
+it('says once that a new or edited object is not shared', async () => {
+	const { ctx, insert, object, opened } = editor();
+	const told = {
+		message: 'This object is only on this device. Collaborators do not see it.',
+		kind: 'warning',
+	};
 	ctx.isCollaborating = () => true;
 	await insert();
-	expect(ctx.toasts).toEqual([
-		{
-			message: 'This object is only on this device. Collaborators do not see it.',
-			kind: 'warning',
-		},
-	]);
+	await opened[0]!.update!(await withText(opened[0]!.bytes, 'First'));
+	expect(ctx.toasts).toEqual([told]);
+	await openEmbeddedObject(ctx, object());
+	expect(ctx.toasts).toEqual([told]);
+	await opened[1]!.update!(await withText(opened[1]!.bytes, 'Second'));
+	expect(ctx.toasts).toEqual([told, told]);
 });
 
 it('refuses a new object on a protected sheet, and opens an old one as a copy', async () => {
