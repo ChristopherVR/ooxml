@@ -581,6 +581,20 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 - [ ] **P2** Printing goes through the browser, so native printer metrics (the printable area and
       minimum margins of a printer driver) are not modelled; out of scope for a web editor.
+- [ ] **P2** Shared workbooks: ActiveX controls, 3D models, extended charts and linked pictures are
+      not shared, nor are page breaks of custom views and theme effects with pictures. Links and
+      macros of shapes, connector attachments, effect graphs, custom SmartArt definitions and the
+      formatting of single SmartArt nodes stay with their author. Form controls received from others
+      lose their move and size setting and sit above other drawings. Two people who group one shape
+      at once leave it in both groups. A text box's formula link does not follow inserted rows
+      (`docs/shared/collab.md`).
+- [ ] **P2** Shared workbooks: undoing the adding, deleting or renaming of a sheet can leave people
+      with different sheets. Two people who delete the last two sheets at once empty the room's
+      list, which is then ignored, so each keeps another sheet. In a room begun by an earlier
+      version, undoing a sheet deletion while another person sets its background can leave the
+      background with one person.
+- [ ] **P2** TIFF pictures do not show in the grid of Excel and the page of Word in the browser
+      (PowerPoint shows them).
 
 ### Ribbon
 
@@ -1500,11 +1514,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       in the dialog); the reflection of bent WordArt and the dashes of an outline are saved but not
       drawn; `rect` and `shape` path gradients are drawn as an ellipse; pattern and picture fills of
       the letters are kept but not drawn; WordArt inside an Excel group is drawn but not edited;
-      Excel WordArt is not shared in a live session; when two people edit one Word WordArt at the
-      same time the last change wins without a notice; handle places are ours, not measured in
-      Office, and the arch-pour start angle and turned objects have none; the object redraws on
-      release, not during the drag; the wrapping and insets of the envelope are not measured in
-      Excel; and the PDF still sets the letters of the arch family along a path.
+      When two people edit one Word WordArt at the same time the last change wins without a notice;
+      handle places are ours, not measured in Office, and the arch-pour start angle and turned
+      objects have none; the object redraws on release, not during the drag; the wrapping and insets
+      of the envelope are not measured in Excel; and the PDF still sets the letters of the arch
+      family along a path.
 
 - [ ] **P2** Signing: no `ValidSigLnImg`/`InvalidSigLnImg` pictures (unverified how Word draws the signed
       line), no XAdES-T timestamps, ECDSA keys on P-256 and P-384 only, and the suite has no

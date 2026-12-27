@@ -1565,6 +1565,15 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Editing and behaviour
 
+- [x] **P1** Shared workbooks carry shapes, text boxes, WordArt, lines, groups with their pictures
+      and charts, built-in SmartArt, form controls with their linked cells, drawing order, theme,
+      named cell styles, calculation and outline settings, sheet backgrounds, header and footer
+      pictures and custom views. Before, each stayed with the person who made it. Evidence:
+      `share-*.test.ts` and `older-room.test.ts` in `src/core/xlsx/collab`; random sessions of two
+      and three people, also with an earlier version in the room; saved files opened in Excel
+      without repair (2026-12-27).
+- [x] **P1** Everybody in a shared workbook can save after a sheet with a table was duplicated in it
+      (`xlsx/collab/table-ids.test.ts`).
 - [x] **P1** Recorded Excel macros: copy, cut, paste, insert, delete, clear, borders, alignment,
       sizes, theme and palette fonts, sort, filter, fill, replace, and adding, copying, moving and
       deleting sheets run through the editor's own commands, each call one undo step, within sheet
