@@ -12,6 +12,7 @@ import {
 	applyColumnMove,
 	applyRowHeight,
 	columnEdit,
+	presentTable,
 	tableResizeReason,
 	type ColumnDrag,
 	type TableAt,
@@ -136,10 +137,9 @@ export async function startTableResize(
 			(end) => {
 				if (end.pointerId !== event.pointerId) return;
 				finish();
-				// Someone else's change can have moved the table: what was measured is gone then.
-				const same = core.view?.state.doc.nodeAt(border.hit.tablePos) === border.hit.table;
-				if (!moved || !same) return;
-				if (!drag.apply(travel(end), dragMode(end)))
+				if (!moved) return;
+				const at = core.view && presentTable(core.view.state.doc, tableOf(border));
+				if (!at || !drag.apply(travel(end), dragMode(end), at))
 					say('tableTab.resizeLocked', end.clientX, end.clientY);
 				// The keyboard goes on in the document (undo); a touch would bring up its keyboard.
 				else if (end.pointerType !== 'touch') focusView(core.view);
@@ -217,17 +217,17 @@ export async function startTableResize(
 function dragOf(core: EditorCore, tools: WordTableTools, border: TableBorder) {
 	const { scale, hit, index } = border;
 	const twips = (px: number) => Math.round((px / scale) * 15);
-	const at = tableOf(border);
 	if (border.kind === 'row') {
 		const height = rowHeight(border);
 		return {
 			guide: (px: number) => Math.max(px, (-height / 15) * scale),
-			apply: (px: number) => applyRowHeight(core, tools, at, index, height + twips(px)),
+			apply: (px: number, _mode: ColumnDragMode, now: TableAt) =>
+				applyRowHeight(core, tools, now, index, height + twips(px)),
 		};
 	}
 	// The columns of a right-to-left table grow to the left.
 	const direction = hit.rtl ? -1 : 1;
-	const edit = columnEdit(core, tools, at);
+	const edit = columnEdit(core, tools, tableOf(border));
 	const widths = core.view && drawnColumns(core.view, border);
 	const drag = (px: number, mode: ColumnDragMode): ColumnDrag => ({
 		edge: index,
@@ -239,7 +239,8 @@ function dragOf(core: EditorCore, tools: WordTableTools, border: TableBorder) {
 	return {
 		guide: (px: number, mode: ColumnDragMode) =>
 			(edit.travel(drag(px, mode)) / 15) * scale * direction,
-		apply: (px: number, mode: ColumnDragMode) => applyColumnMove(core, tools, at, drag(px, mode)),
+		apply: (px: number, mode: ColumnDragMode, now: TableAt) =>
+			applyColumnMove(core, tools, now, drag(px, mode)),
 	};
 }
 

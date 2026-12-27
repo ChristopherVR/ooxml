@@ -15,6 +15,7 @@ import { dragMode } from './table-resize';
 import {
 	applyColumnMove,
 	applyRowHeight,
+	presentTable,
 	tableResizeReason,
 	type TableAt,
 } from './table-resize-edit';
@@ -167,6 +168,19 @@ describe('a dragged column border', () => {
 		expect(applyColumnMove(core, tools, at(), drag)).toBe(true);
 		expect(gridOf(at().table)[0]).toBe(first! + 200);
 		expect(await saved(element)).toContain(`<w:gridCol w:w="${first! + 200}"/>`);
+	});
+
+	it('goes on in a table that someone types in or before meanwhile', async () => {
+		const { core, at, tools } = await open('plain');
+		const { view } = core;
+		const pressed = at();
+		view!.dispatch(view!.state.tr.insertText('typed ', 1));
+		const now = presentTable(view!.state.doc, pressed)!;
+		expect(now.tablePos).toBe(pressed.tablePos + 6);
+		applyColumnMove(core, tools, now, { edge: 1, deltaTwips: 500, mode: 'neighbour' });
+		expect(gridOf(at().table)).toEqual([2500, 2500]);
+		// Not in one whose columns are others now.
+		expect(presentTable(view!.state.doc, pressed)).toBeUndefined();
 	});
 
 	it('moves the indent with the left edge', async () => {

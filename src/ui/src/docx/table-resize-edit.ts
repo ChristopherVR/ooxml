@@ -3,6 +3,7 @@
 // shared document too, and Track Changes records one formatting change of the table.
 import type { Table } from 'ooxml-core/docx';
 import {
+	cellKeyOf,
 	isSharedDocument,
 	RESTRUCTURE_TABLE_META,
 	type ColumnDragMode,
@@ -33,6 +34,28 @@ export interface ColumnDrag {
 
 /** The narrowest a cell gets by dragging, past its side margins. */
 const BARE_CELL_TWIPS = 60;
+
+/**
+ * The table of a drag as the document has it now: someone else can have typed before or in it since.
+ * Undefined when its rows and columns are no longer those that were dragged.
+ */
+export function presentTable(doc: ProseMirrorNode, at: TableAt): TableAt | undefined {
+	if (doc.nodeAt(at.tablePos) === at.table) return at;
+	const frame = ({ attrs, children }: ProseMirrorNode) =>
+		JSON.stringify([
+			attrs.grid,
+			children.map((row) =>
+				row.children.map((cell) => [cellKeyOf(cell), cell.attrs.colspan, cell.attrs.rowspan]),
+			),
+		]);
+	let found: TableAt | undefined;
+	doc.descendants((node, tablePos) => {
+		if (node.type === at.table.type && node.attrs.id === at.table.attrs.id)
+			found ??= { ...at, table: node, tablePos };
+		return !found && !node.isTextblock;
+	});
+	return found && frame(found.table) === frame(at.table) ? found : undefined;
+}
 
 /** Why the borders of `table` cannot be dragged now. */
 export function tableResizeReason(
