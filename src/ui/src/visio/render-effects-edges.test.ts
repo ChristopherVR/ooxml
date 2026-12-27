@@ -131,3 +131,23 @@ describe('the shadow of a group with a reflected member', () => {
 		expect(warnings.join()).toMatch(/omitted/);
 	});
 });
+
+describe('glows around each other', () => {
+	it('start where the last of the one inside is seen', () => {
+		const { all, target } = draw(only('three glows'));
+		const widest = all('[data-glow]').map((glow) => {
+			const [shown] = glow.children;
+			const outline = shown!.localName === 'use' ? target(shown!) : shown!;
+			return Math.max(
+				...[...outline.querySelectorAll('path')].map((path) =>
+					Number(path.getAttribute('stroke-width')),
+				),
+			);
+		});
+		expect(widest).toHaveLength(3);
+		// Visio: 7.87 pt from one 9 pt glow to the next.
+		for (const [index, wide] of widest.slice(1).entries())
+			expect(((widest[index]! - wide) / 2) * 72).toBeCloseTo(7.87, 0);
+		expect(((widest[0]! - widest[2]!) / 2) * 72).toBeGreaterThan(15.5);
+	});
+});

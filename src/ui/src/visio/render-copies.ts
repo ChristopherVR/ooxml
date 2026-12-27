@@ -17,6 +17,7 @@ import {
 	append,
 	bounds,
 	effectGroup,
+	FAINTEST,
 	GLOW,
 	glowsWhole,
 	scale,
@@ -80,7 +81,7 @@ export function renderGroupGlow(
 		const halo = effectGroup('glow');
 		setAttributes(halo, { opacity: glow.opacity, filter: `url(#${filter.id})` });
 		halo.append(shown);
-		return note(halo, { reach: 2 * GLOW.blur * size, surrounds: [...nodes] });
+		return note(halo, { reach: FAINTEST * GLOW.blur * size, surrounds: [...nodes] });
 	};
 	drawn.glow = { draw, area };
 	// Under the group's own text too, wherever that lies.

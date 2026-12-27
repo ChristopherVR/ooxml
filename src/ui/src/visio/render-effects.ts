@@ -19,6 +19,8 @@ import { matrix, svgElement, uniqueId } from './render-svg';
  * to 40 pt at 300 and 600 dpi): the silhouette is widened or shrunk, then blurred.
  */
 export const GLOW = { spread: 0.45, blur: 1 / 6 };
+/** Deviations of a blur until less than one part in 255 is left, which a glow around it still sees. */
+export const FAINTEST = 2.65;
 const SOFT = { shrink: 0.86, blur: 1 / 3 };
 
 /** The shape's box in local inches with every outline drawn outside it (a bulging arc). */
@@ -197,7 +199,7 @@ export function renderShapeEffects(
 			const group = effectGroup('glow');
 			setAttributes(group, { opacity: glow.opacity, filter: `url(#${filter.id})` });
 			group.append(...glowOutlines(paths, (path) => arrows.get(path) ?? [], color, spread));
-			return note(group, { reach: 2 * sigma, surrounds: paths });
+			return note(group, { reach: FAINTEST * sigma, surrounds: paths });
 		};
 		const area = budget
 			? effectArea(budget, moveVisioBox(padVisioBox(box, reach), world), glow.size)
