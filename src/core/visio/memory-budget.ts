@@ -4,7 +4,14 @@ import { DEFAULTS, fail, type VisioPackageLimits } from './package-common';
  * Measured heap the read's model keeps for a shape (its cells, style and an outline of a few
  * segments), each further geometry command, text run, character and paragraph.
  */
-export const MODEL_HEAP = { shape: 3072, geometry: 16, run: 200, char: 2, paragraph: 200 } as const;
+export const MODEL_HEAP = {
+	shape: 3072,
+	geometry: 16,
+	run: 200,
+	paint: 64,
+	char: 2,
+	paragraph: 200,
+} as const;
 /** Heap a read may take however small its file (see `maxXmlHeapPerInputByte`). */
 const SMALL_FILE_BUDGET = 64 * 1024 * 1024;
 /**

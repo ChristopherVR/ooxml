@@ -187,7 +187,9 @@ et signale la troncature ; l'API autorise au plus 25 000 remplacements
 à l'échelle du document. Les exports et les artefacts d'impression continuent d'utiliser ce que le dessin a
 enregistré : voir [Ce qu'un export omet](#what-an-export-leaves-out). Les
 formes sont peintes dans la couleur de leurs calques comme dans Visio ; la modification de cette couleur
-n'est pas implémentée.
+n'est pas implémentée. Pour une telle forme, `style` et `text`
+contiennent la couleur du calque. Pour lire sa propre mise en forme, par exemple afin de la réécrire
+avec `format-shape`, utilisez `visioOwnPaint(shape)` de `ooxml-core/visio/ui`.
 
 ## Onglets de compléments du ruban {#ribbon-add-in-tabs}
 

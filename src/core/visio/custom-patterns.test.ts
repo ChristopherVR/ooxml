@@ -186,6 +186,9 @@ describe('custom patterns', () => {
 		);
 		const empty = await draw(filled, [{ name: 'it', flags: 4, shapes: blank }]);
 		expect([empty.pattern, empty.notices]).toEqual([{ fill: [] }, []]);
+		const bare = await draw(filled, [{ name: 'it', flags: 4, shapes: '' }]);
+		expect(bare.pattern).toBeUndefined();
+		expect(bare.notices[0]!.message).toContain('its master is empty');
 	});
 	it('leaves a shape turned in 3-D as it was, with a notice', async () => {
 		const { pattern, notices } = await draw(

@@ -228,7 +228,8 @@ be revealed by a layer override. The accessible panel shows at most 200 unique
 layers and announces truncation; the API allows at most 25,000 document-scoped
 overrides. Exports and print artifacts continue to use what the drawing has saved: see
 [What an export leaves out](#what-an-export-leaves-out). Shapes are painted
-in the color of their layers as in Visio; changing that color is not implemented.
+in the color of their layers as in Visio; changing that color is not implemented. On such a shape `style` and `text` hold the layer's color. To read its own formatting,
+for example to write it back with `format-shape`, use `visioOwnPaint(shape)` from `ooxml-core/visio/ui`.
 
 ## Ribbon add-in tabs
 

@@ -146,7 +146,10 @@ function patternDrawer(
 			const { source, work } = { source: undefined, ...read };
 			found = { source: 'its master is missing', work };
 			if (master) found.source = source ?? 'its master is too large to repeat';
-			// An empty master draws nothing in Visio as well.
+			// A master whose shapes paint nothing draws nothing in Visio as well, but one without any
+			// shape counts as missing (recorded for fills).
+			if (cell === 'FillPattern' && master && !master.record.shapes.length)
+				found.source = 'its master is empty';
 			if (source?.pictures && !source.items.length)
 				found.source = 'its master only holds a picture';
 			known.set(key, found);

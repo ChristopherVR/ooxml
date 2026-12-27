@@ -3,11 +3,14 @@ import JSZip from 'jszip';
 import { expect, it } from 'vitest';
 import { editVsdx } from '../edit';
 import type { VisioEdit } from '../edit-commands';
+import type { VisioShape, VisioStyle } from '../model';
+import { normalizeVisioPageGeometry } from '../page-scale';
 import { parseVsdx } from '../parser';
 import { visioDataGraphicEdits, visioRemoveDataGraphicEdits } from './data-graphics';
 import { visioFormatPainterEdits, visioFormatPainterSnapshot } from './format-painter';
 import { visioFormatTargetShape, visioTextFormattingState } from './formatting';
 import { visioOwnPaint } from './own-paint';
+import { assertViewableDocument, demoDocument } from './index';
 import { visioShapeFormattingState } from './shape-formatting';
 import { visioTextDialogValues } from './text-dialog';
 
@@ -119,4 +122,41 @@ it('reads a text background from the own cells, and no layer from a shape withou
 	expect(backgroundColor).not.toBe('#ffffff');
 	expect(plain.ownPaint).toBeUndefined();
 	expect(visioOwnPaint(plain)).toBe(plain);
+});
+
+it('scales the own gradient of a shape with its page, once', () => {
+	const gradient = () => ({
+		type: 'linear' as const,
+		start: [0, 0] as const,
+		end: [4, 2] as const,
+		stops: [
+			{ offset: 0, color: '#000000', opacity: 1 },
+			{ offset: 1, color: '#ffffff', opacity: 1 },
+		],
+	});
+	const document = structuredClone(demoDocument);
+	const [own, shared] = document.pages[0]!.shapes as [VisioShape, VisioShape];
+	const paint = (shape: VisioShape, style: VisioStyle) => ({
+		style,
+		text: { color: '#000000' },
+		runs: shape.text.runs.map(() => ({ color: '#000000' })),
+	});
+	own.ownPaint = paint(own, { ...own.style, fillGradient: gradient() });
+	shared.style.fillGradient = gradient();
+	shared.ownPaint = paint(shared, { ...shared.style });
+	assertViewableDocument(document);
+	normalizeVisioPageGeometry([own, shared], 0.5, () => {});
+	expect(own.ownPaint.style.fillGradient).toMatchObject({ end: [2, 1] });
+	expect(shared.style.fillGradient).toMatchObject({ end: [2, 1] });
+});
+
+it('refuses a scene whose own paint does not go with its text', () => {
+	const document = structuredClone(demoDocument);
+	const shape = document.pages[0]!.shapes[0]!;
+	const text = { color: '#000000' };
+	const runs = [...shape.text.runs.map(() => text), text];
+	for (const wrong of [{}, 5, { style: shape.style, text, runs }]) {
+		Object.assign(shape, { ownPaint: wrong });
+		expect(() => assertViewableDocument(document)).toThrow('own paint');
+	}
 });

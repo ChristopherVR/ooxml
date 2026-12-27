@@ -326,6 +326,12 @@ export function assertViewableDocument(model: VisioDocument): void {
 			++runCount;
 			finite(run.fontSize, 'run font size', 0, 100);
 		}
+		if (shape.ownPaint !== undefined) {
+			const { style, text, runs } = shape.ownPaint ?? {};
+			if (!style || !text || !Array.isArray(runs) || runs.length !== shape.text.runs.length)
+				throw new Error('The scene has an invalid own paint of a shape.');
+			for (const paint of [text, ...runs]) label(paint.color, 256);
+		}
 		if (!Array.isArray(shape.geometry) || geometryCount + shape.geometry.length > 100_000)
 			throw new Error('The scene exceeds safe geometry limits or has an invalid geometry list.');
 		for (const geometry of shape.geometry) {

@@ -81,7 +81,9 @@ export function normalizeVisioPageGeometry(
 			check();
 			geometry.path = scaleVisioGeometryPath(geometry.path, ratio);
 		}
-		for (const gradient of [shape.style.fillGradient, shape.style.lineGradient]) {
+		const styles = [shape.style, shape.ownPaint?.style];
+		// The own paint of a shape can share a gradient with what is painted.
+		for (const gradient of new Set(styles.flatMap((s) => [s?.fillGradient, s?.lineGradient]))) {
 			if (gradient?.type === 'linear' && gradient.boundingBoxAngle === undefined) {
 				gradient.start = [distance(gradient.start[0], ratio), distance(gradient.start[1], ratio)];
 				gradient.end = [distance(gradient.end[0], ratio), distance(gradient.end[1], ratio)];

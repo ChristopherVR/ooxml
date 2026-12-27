@@ -68,11 +68,14 @@ function combinedStyleSheet(shape: RawShape, context: ShapeContext): Sheet {
 }
 
 type TextBudget = Pick<ShapeContext, 'consumeText' | 'consumeParagraph'>;
-/** The text of a shape on a colored layer is read twice, but counts once toward the text limits. */
+/**
+ * The text of a shape on a colored layer is read twice, but counts once toward the text limits. Of
+ * the second reading only the paint of each run stays.
+ */
 const ownPaintBudget = ({ checkTime, chargeHeap }: ShapeContext): TextBudget => ({
 	consumeText: () => {
 		checkTime();
-		chargeHeap(MODEL_HEAP.run);
+		chargeHeap(MODEL_HEAP.paint);
 	},
 	consumeParagraph: checkTime,
 });

@@ -187,7 +187,9 @@ mostrarse mediante una anulación de capa. El panel accesible muestra como máxi
 y anuncia el truncamiento; la API permite como máximo 25 000 anulaciones con alcance de documento.
 Las exportaciones y los artefactos de impresión siguen usando lo que el dibujo tiene guardado: véase
 [Qué omite una exportación](#what-an-export-leaves-out). Las
-formas se pintan con el color de sus capas como en Visio; cambiar ese color no está implementado.
+formas se pintan con el color de sus capas como en Visio; cambiar ese color no está implementado. En esas formas, `style` y `text` contienen el color de la capa. Para leer su propio
+formato, por ejemplo para volver a escribirlo con `format-shape`, use `visioOwnPaint(shape)` de
+`ooxml-core/visio/ui`.
 
 ## Pestañas de complementos de la cinta {#ribbon-add-in-tabs}
 

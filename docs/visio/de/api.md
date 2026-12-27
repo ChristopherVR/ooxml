@@ -210,7 +210,9 @@ meldet eine Kürzung; die API erlaubt höchstens 25.000 dokumentbezogene
 Überschreibungen. Exporte und Druckartefakte verwenden weiterhin, was die Zeichnung
 gespeichert hat: siehe [Was ein Export auslässt](#what-an-export-leaves-out). Formen
 werden wie in Visio in der Farbe ihrer Ebenen gezeichnet; das Ändern dieser Farbe ist nicht
-implementiert.
+implementiert. Bei einer solchen Form
+enthalten `style` und `text` die Farbe der Ebene. Ihre eigene Formatierung, etwa um sie mit
+`format-shape` zurückzuschreiben, liefert `visioOwnPaint(shape)` aus `ooxml-core/visio/ui`.
 
 ## Add-in-Registerkarten im Menüband {#ribbon-add-in-tabs}
 
