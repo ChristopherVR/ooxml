@@ -18,9 +18,11 @@ const BULLET_GLYPHS: Record<number, { text: string; fontFamily: string }> = {
 	6: { text: 'Ø', fontFamily: 'Wingdings' },
 	7: { text: 'ü', fontFamily: 'Wingdings' },
 };
+/** A bullet larger than this, in inches, is damaged data. */
+export const MAX_BULLET_SIZE = 100;
 /** BulletFontSize: a length, a negative share of the first character's size, or 0 for 1 pt. */
 const bulletFontSize = (size: number, fontSize: number): number =>
-	size > 0 ? size : size < 0 ? -size * fontSize : 1 / 72;
+	Math.min(MAX_BULLET_SIZE, size > 0 ? size : size < 0 ? -size * fontSize : 1 / 72);
 function paragraphStyle(
 	cells: Cells,
 	fontFamily: string,

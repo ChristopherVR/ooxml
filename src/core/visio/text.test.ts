@@ -116,14 +116,25 @@ describe('cached Visio paragraph and text styles', () => {
 		expect(bullets[2]!.glyph).toBeUndefined();
 		expect(text.defaultTabStop).toBe(0.25);
 	});
-	it('reads the character scale and leaves out 100% and values that are none', async () => {
-		const rows = [0.7, 1, 0, -1].map((scale, index) => row(index, '', cell('FontScale', scale)));
+	it('reads the character scale and takes what Visio does not read for 100%', async () => {
+		// The width of each text in Visio 16: a negative scale, or one above 6.5535, changes nothing.
+		const scales = [0.7, 1, -1, 6.5535, 6.554, 1e9];
+		const rows = scales.map((scale, index) => row(index, '', cell('FontScale', scale)));
 		const text = await parseText(
 			section('Character', rows.join('')),
-			'<cp IX="0"/>a<cp IX="1"/>b<cp IX="2"/>c<cp IX="3"/>d',
+			scales.map((_, index) => `<cp IX="${index}"/>${'abcdef'[index]}`).join(''),
 			'',
 		);
-		expect(text.runs.map((run) => run.fontScale)).toEqual([0.7, undefined, undefined, undefined]);
+		expect(text.runs.map((run) => run.fontScale ?? 1)).toEqual([0.7, 1, 1, 6.5535, 1, 1]);
+	});
+	it('keeps letters without a width wide enough to divide by', async () => {
+		const rows = [0, 1e-310].map((scale, index) => row(index, '', cell('FontScale', scale)));
+		const text = await parseText(
+			section('Character', rows.join('')),
+			'<cp IX="0"/>a<cp IX="1"/>b',
+			'',
+		);
+		expect(new Set(text.runs.map((run) => run.fontScale))).toEqual(new Set([0.01]));
 	});
 	it('inherits default DocumentSheet styles and implicit style zero', async () => {
 		const styles = `<StyleSheets><StyleSheet ID="0">${section('Character', row(0, '', cell('Font', 'Georgia') + cell('Size', 0.3)))}</StyleSheet><StyleSheet ID="2">${section('Character', row(0, '', cell('Font', 'Verdana')))}</StyleSheet></StyleSheets>`;

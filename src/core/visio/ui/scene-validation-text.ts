@@ -1,5 +1,5 @@
 import type { VisioText, VisioTextRun } from '../model';
-import { MAX_FONT_SCALE } from '../text-character';
+import { MAX_FONT_SCALE, MIN_FONT_SCALE } from '../text-character';
 
 const fail = (label: string): never => {
 	throw new Error(`The scene has an invalid ${label}.`);
@@ -26,7 +26,10 @@ export function assertRunExtras(run: RunExtras): void {
 		(!Number.isFinite(run.letterSpacing) || Math.abs(run.letterSpacing) > 22)
 	)
 		fail('letter spacing');
-	if (run.fontScale !== undefined && !(run.fontScale > 0 && run.fontScale <= MAX_FONT_SCALE))
+	if (
+		run.fontScale !== undefined &&
+		!(run.fontScale >= MIN_FONT_SCALE && run.fontScale <= MAX_FONT_SCALE)
+	)
 		fail('character scale');
 	if (run.position !== undefined && !['superscript', 'subscript'].includes(run.position))
 		fail('text position');
