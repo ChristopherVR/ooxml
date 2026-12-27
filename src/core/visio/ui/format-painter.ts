@@ -1,6 +1,7 @@
 import type { VisioDocument, VisioPage } from '../model';
 import type { VisioShapeFormatEdit, VisioTextFormatEdit } from '../edit-formatting-commands';
 import { visioFontFamilies, visioStyleFormattingShape } from './formatting';
+import { visioOwnPaint } from './own-paint';
 import { visioShapeFormattingState } from './shape-formatting';
 
 type Patch<T> = Omit<T, 'type' | 'pageId' | 'shapeId'>;
@@ -28,8 +29,9 @@ export function visioFormatPainterSnapshot(
 	page: VisioPage,
 	shapeId: string,
 ): VisioFormatPainterSnapshot | undefined {
-	const source = visioStyleFormattingShape(page, shapeId);
-	if (!source) return undefined;
+	const found = visioStyleFormattingShape(page, shapeId);
+	if (!found) return undefined;
+	const source = visioOwnPaint(found);
 	const style = source.style,
 		paint = visioShapeFormattingState([source]),
 		skipped: string[] = [];

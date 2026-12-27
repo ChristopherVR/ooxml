@@ -2409,10 +2409,8 @@ installed Visio 16 build is used to check that saved files open without repair.
 - [ ] **P3** Gamma and Transparency of a Visio picture have no control in Picture Format, only their
       ShapeSheet cells.
 
-- [ ] **P3** On a shape painted in the color of its layer, the Format Shape pane, the Text dialog and
-      Format Painter read that color, not the shape's own, which Visio keeps in its cells. Nothing is
-      written until one of them is changed or painted onto another shape. The color of a layer cannot be
-      changed (`src/core/visio/__fixtures__/layer-paint-native.md` has what Visio 16 paints).
+- [ ] **P3** The color of a layer cannot be changed. Shapes are painted in it
+      (`src/core/visio/__fixtures__/layer-paint-native.md`).
 
 - [ ] **P3** The shadow of a half transparent shape is even here; Visio 16 casts the fill and the line
       one over the other, so that it is darker where they overlap. The reflection of such a shape is as

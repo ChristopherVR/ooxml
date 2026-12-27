@@ -1,6 +1,7 @@
 import type { VisioDocument, VisioPage, VisioShape, VisioText, VisioTextRun } from '../model';
 import type { VisioTextFormatEdit } from '../edit-formatting-commands';
 import { visioShows } from '../visibility';
+import { visioOwnPaint } from './own-paint';
 import { hasLockedLayer, subShapeEntry, uniqueTopShape } from './page-shape-index';
 
 /**
@@ -72,9 +73,13 @@ export function visioStencilSubShape(page: VisioPage, shapeId: string): VisioSha
 		? found.node
 		: undefined;
 }
-/** A shape a fill, line or text formatting command may target, sub-selected parts included. */
+/**
+ * A shape a fill, line or text formatting command may target, sub-selected parts included, with the
+ * paint of its own cells: a command changes those, whatever color its layer gives it.
+ */
 export function visioFormatTargetShape(page: VisioPage, shapeId: string): VisioShape | undefined {
-	return visioStyleFormattingShape(page, shapeId) ?? visioStencilSubShape(page, shapeId);
+	const shape = visioStyleFormattingShape(page, shapeId) ?? visioStencilSubShape(page, shapeId);
+	return shape && visioOwnPaint(shape);
 }
 /**
  * A top-level shape dropped from a stencil that whole-shape commands (Duplicate, Copy, Group,

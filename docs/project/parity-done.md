@@ -5828,7 +5828,9 @@ An item here works within the scope it describes. It is not a claim of Office pa
       groups, pictures, connectors and stencil shapes included: on several layers of the same color,
       black behind white on a white layer, white behind text that has a background, and in the parts
       of a fill pattern the drawing defines. View, SVG, PDF and print share it (`layer-paint.ts`;
-      `layer-paint-native.test.ts` with a drawing from `record-visio-layer-paint.ps1`).
+      `layer-paint-native.test.ts` with a drawing from `record-visio-layer-paint.ps1`). Formatting
+      is read from the shape's own cells, so Color by Value, Format Painter, the Format Shape pane and
+      the Text dialog never take the color of the layer for the shape's (`ui/own-paint.test.ts`).
 
 - [x] **P2** Pictures are clipped to the outline their `ClippingPath` cell names, such as the round
       portraits of Visio's org charts: raster and metafile pictures, with rotation, flips, crop and

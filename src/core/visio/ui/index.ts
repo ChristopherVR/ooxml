@@ -48,6 +48,7 @@ export * from './shape-rotation';
 export * from './shape-order';
 export * from './shape-change';
 export * from './formatting';
+export * from './own-paint';
 export * from './shape-arrange';
 
 export * from './selection';

@@ -1,4 +1,5 @@
 import type { VisioMasterFormat, VisioShape } from 'ooxml-core/visio';
+import { visioOwnPaint } from 'ooxml-core/visio/ui';
 import { ViewerDialog } from './viewer-dialog';
 
 type Translate = (text: string) => string;
@@ -70,7 +71,7 @@ export async function askMasterEdit(
 ) {
 	const shape = await pickShape(pane, root, t);
 	if (!shape) return;
-	const format = await askMasterFormat(pane, shape, t, note, shape !== root);
+	const format = await askMasterFormat(pane, visioOwnPaint(shape), t, note, shape !== root);
 	if (format && Object.keys(format).length) return { shapeId: shape.id, format };
 }
 

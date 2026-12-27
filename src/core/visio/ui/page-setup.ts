@@ -21,6 +21,7 @@ import {
 	visioPageSizeState,
 	type VisioPageOrientation,
 } from './page-size';
+import { visioOwnPaint } from './own-paint';
 
 export { VISIO_PAPER_SIZES, visioPaperSize, visioPrintTile } from '../paper-sizes';
 export type { VisioPaperSize } from '../paper-sizes';
@@ -167,12 +168,11 @@ export function visioPageDecorationState(
 	let border: { style?: VisioBorderStyle; title?: string } | undefined;
 	for (const shape of backgroundPage.shapes) {
 		const found = visioDecorationName(shape.name);
+		const { fill } = visioOwnPaint(shape).style;
 		if (found?.kind === 'background' && found.style)
 			background = {
 				style: found.style,
-				...(/^#[0-9a-f]{6}$/i.test(shape.style.fill)
-					? { color: shape.style.fill.toUpperCase() }
-					: {}),
+				...(/^#[0-9a-f]{6}$/i.test(fill) ? { color: fill.toUpperCase() } : {}),
 			};
 		if (found?.kind === 'border' && 'style' in found && found.style)
 			border = { ...border, style: found.style };

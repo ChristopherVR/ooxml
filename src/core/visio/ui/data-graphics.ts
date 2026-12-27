@@ -2,6 +2,7 @@ import type { VisioPage } from '../model';
 import type { VisioEdit } from '../edit-commands';
 import type { VisioShapeDataFields } from '../edit-shape-data-commands';
 import { visioShapePageBox } from './marquee';
+import { visioOwnPaint } from './own-paint';
 import { visioNextShapeId } from './shape-id';
 import {
 	VISIO_DATA_GRAPHIC_FILL_ROW,
@@ -303,7 +304,7 @@ export function visioDataGraphicEdits(
 					pageId: page.id,
 					shapeId: shape.id,
 					row: VISIO_DATA_GRAPHIC_FILL_ROW,
-					data: hidden(options.field, shape.style.fill),
+					data: hidden(options.field, visioOwnPaint(shape).style.fill),
 				});
 			edits.push({
 				...target,
