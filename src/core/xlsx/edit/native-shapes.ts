@@ -136,7 +136,8 @@ export function setTextBoxText(ctx: EditContext, s: number, index: number, text:
 	editDrawings(ctx, s, 'Edit text box', () => {
 		if (drawing.shape.sourceShapeXml)
 			drawing.shape.sourceShapeXml = patchShapeText(drawing.shape.sourceShapeXml, text);
-		drawing.shape.text = plainText(text);
+		// Only the paragraphs are new: the text keeps its place in the box, as its markup does.
+		drawing.shape.text = { ...drawing.shape.text, ...plainText(text) };
 		if (drawing.sourceXml) drawing.shapeEdit = { ...drawing.shapeEdit, text: true };
 	});
 }

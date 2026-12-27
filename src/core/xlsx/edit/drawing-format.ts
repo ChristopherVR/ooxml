@@ -309,6 +309,7 @@ export function formatDrawing(
 		else if (format?.line === null) delete shape.line;
 		if (format?.fill) shape.fill = format.fill;
 		else if (format?.fill === null) delete shape.fill;
+		if (format?.fill !== undefined) delete shape.fillPicture;
 		if (format?.style) shape.style = format.style;
 		if (format) {
 			updateFrameEffects(shape, format);
