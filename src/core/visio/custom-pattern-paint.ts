@@ -56,7 +56,8 @@ function itemPaints(
 		startArrow: 0,
 		endArrow: 0,
 	};
-	const all = { path: parts.map((part) => part.path).join(''), style: base };
+	const rule = item.evenOdd ? { evenOdd: true } : {};
+	const all = { path: parts.map((part) => part.path).join(''), ...rule, style: base };
 	if (!fill) return [all];
 	const index = style.fillPatternIndex ?? 1;
 	const own = style.fillGradient;
@@ -70,6 +71,7 @@ function itemPaints(
 			if (approximate) inks.approximate();
 			return {
 				path: some.map((part) => part.path).join(''),
+				...rule,
 				style: {
 					...base,
 					...(classic && painted ? { fillOpacity: 1 } : {}),

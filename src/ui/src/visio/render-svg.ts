@@ -2,6 +2,7 @@ import {
 	getVisioPageLayers,
 	projectPathData,
 	resolveVisioPageVisibility,
+	visioFillOutline,
 	type VisioDocument,
 	type VisioPage,
 	type VisioShape,
@@ -361,12 +362,12 @@ function drawOwn(
 	// Visio fills all geometry sections of a shape as one area: where they overlap they cut holes.
 	// The area is painted first and every section keeps its own stroke, on top of all fills.
 	const filled = shape.geometry.flatMap((geometry, index) =>
-		geometry.fill ? [pathData(geometry, index)] : [],
+		geometry.fill ? [visioFillOutline(pathData(geometry, index))] : [],
 	);
 	const compound =
 		fill !== 'none' &&
 		filled.length > 0 &&
-		shape.geometry.length > 1 &&
+		(shape.geometry.length > 1 || filled[0] !== pathData(shape.geometry[0]!, 0)) &&
 		!shape.geometry.some((geometry) => geometry.pattern?.fill);
 	if (compound) {
 		context.nodes++;

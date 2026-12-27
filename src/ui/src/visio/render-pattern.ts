@@ -1,4 +1,10 @@
-import type { VisioGeometry, VisioMatrix, VisioPatternPaint, VisioStyle } from 'ooxml-core/visio';
+import {
+	visioFillOutline,
+	type VisioGeometry,
+	type VisioMatrix,
+	type VisioPatternPaint,
+	type VisioStyle,
+} from 'ooxml-core/visio';
 import type { VisioLineContext } from 'ooxml-core/visio/ui';
 import { fillPaint } from './render-fill';
 import { outlinePath } from './render-outline';
@@ -44,15 +50,17 @@ export function drawPattern(
 	if (!pattern) return { paths: [base], outlines: [base], shadow: [base], line: [] };
 	const { defs, resources, pageHeight } = context;
 	const draw = (paints: readonly VisioPatternPaint[] = []) =>
-		paints.map(({ path: d, style: own }) =>
-			outlinePath(
+		paints.map(({ path: d, evenOdd, style: own }) => {
+			const node = outlinePath(
 				d,
 				own,
 				fillPaint(own, defs, resources, world, pageHeight),
 				own.linePattern ? safeColor(own.lineColor) : 'none',
 				context,
-			),
-		);
+			);
+			if (evenOdd) node.setAttribute('fill-rule', 'evenodd');
+			return node;
+		});
 	const below = draw(pattern.fill),
 		above = [...draw(pattern.line), ...draw(pattern.over)];
 	const outlines = [base, ...above];
@@ -60,7 +68,8 @@ export function drawPattern(
 		const clip = svgElement('clipPath');
 		clip.id = uniqueId('visio-pattern');
 		const edge = svgElement('path');
-		edge.setAttribute('d', path);
+		edge.setAttribute('d', visioFillOutline(path));
+		edge.setAttribute('clip-rule', 'evenodd');
 		clip.append(edge);
 		defs.append(clip);
 		for (const [index, node] of below.entries()) {

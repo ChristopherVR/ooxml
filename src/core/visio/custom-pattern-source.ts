@@ -2,6 +2,7 @@ import { composeAffine, IDENTITY_AFFINE, type AffineMatrix } from '../geometry/a
 import { parsePath, type PathSegment } from '../geometry/absolute-svg-path';
 import { keepHeap } from './custom-pattern-budget';
 import type { CustomPatternCell } from './custom-pattern-cells';
+import { visioFillOutline } from './fill-outline';
 import { createLayerBudget } from './layers';
 import type { MasterRecord } from './master-list';
 import type { VisioShape, VisioStyle } from './model';
@@ -16,6 +17,8 @@ export interface PatternItem {
 	segments: PathSegment[];
 	/** The outline is filled, or drawn with a pen. */
 	fill: boolean;
+	/** Several outlines are filled as one area, with holes where they overlap. */
+	evenOdd?: boolean;
 	stroke: boolean;
 	style: VisioStyle;
 	/** The item's own size and cells, for its classic gradient or hatch. */
@@ -172,18 +175,25 @@ function addItems(
 	cells: Cells = new Map(),
 ): void {
 	const { style, width, height } = shape;
-	for (const geometry of shape.geometry) {
-		const fill = geometry.fill && style.fill !== 'none';
-		// Visio draws nothing for a line inside a pattern that has a custom pattern itself.
-		const stroke = geometry.stroke && style.linePattern !== 0 && style.linePattern !== 254;
-		if (!fill && !stroke) continue;
-		const segments = mapSegments(parsePath(geometry.path) ?? [], ([x, y]) => [
+	const add = (path: string, paint: Pick<PatternItem, 'fill' | 'stroke' | 'evenOdd'>) => {
+		const segments = mapSegments(parsePath(path) ?? [], ([x, y]) => [
 			matrix[0] * x + matrix[2] * y + matrix[4],
 			matrix[1] * x + matrix[3] * y + matrix[5],
 		]);
-		if (!segments.length) continue;
+		if (!segments.length) return;
 		source.nodes += segments.length;
-		source.items.push({ segments, fill, stroke, style, width, height, cells });
+		source.items.push({ segments, ...paint, style, width, height, cells });
+	};
+	// As outside a pattern, all sections of a shape are filled as one area, below its lines.
+	const filled = shape.geometry.filter((geometry) => geometry.fill && style.fill !== 'none');
+	const area = filled.map(({ path }) => visioFillOutline(path)).join(' ');
+	const whole = filled.length > 1 || (filled.length === 1 && area !== filled[0]!.path);
+	if (whole) add(area, { fill: true, stroke: false, evenOdd: true });
+	for (const geometry of shape.geometry) {
+		const fill = !whole && filled.includes(geometry);
+		// Visio draws nothing for a line inside a pattern that has a custom pattern itself.
+		const stroke = geometry.stroke && style.linePattern !== 0 && style.linePattern !== 254;
+		if (fill || stroke) add(geometry.path, { fill, stroke });
 	}
 }
 
