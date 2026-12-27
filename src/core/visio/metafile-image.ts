@@ -102,7 +102,8 @@ function serialize(root: TreeNode): string | undefined {
 	return visit(root, 0) ? parts.join('') : undefined;
 }
 
-const TOKEN = /<(\/?)([A-Za-z]+)((?: [\w:-]+="[^"<>]*")*)>|([^<>]+)/uy;
+/** What stands between `<` and `>`. The text and the attributes we write never contain either. */
+const TAG = /^(\/?)([A-Za-z]+)((?: [\w:-]+="[^"<>]*")*)$/u;
 const ATTRIBUTE = / ([\w:-]+)="([^"]*)"/gu;
 const unescape = (value: string): string =>
 	value.replace(
@@ -120,15 +121,22 @@ export function inspectMetafileImage(
 	const open: string[] = [];
 	const size: Record<string, number> = {};
 	let nodes = 0;
-	for (TOKEN.lastIndex = 0; TOKEN.lastIndex < markup.length;) {
-		const token = TOKEN.exec(markup);
+	for (let at = 0; at < markup.length;) {
+		if (markup[at] !== '<') {
+			const next = markup.indexOf('<', at);
+			const text = markup.slice(at, next < 0 ? undefined : next);
+			if (!open.length || text.includes('>')) return undefined;
+			at += text.length;
+			continue;
+		}
+		const end = markup.indexOf('>', at);
+		const token = end < 0 ? null : TAG.exec(markup.slice(at + 1, end));
 		if (!token) return undefined;
-		const [, closing, tag, attributes, text] = token;
-		if (text !== undefined) {
-			if (!open.length) return undefined;
-		} else if (closing) {
+		at = end + 1;
+		const [, closing, tag, attributes] = token;
+		if (closing) {
 			if (attributes || open.pop() !== tag) return undefined;
-			if (!open.length && TOKEN.lastIndex < markup.length) return undefined;
+			if (!open.length && at < markup.length) return undefined;
 		} else {
 			if (!ELEMENTS.has(tag!) || (tag === 'svg') !== !open.length) return undefined;
 			if (++nodes > limits.maxNodes || open.length > limits.maxDepth) return undefined;

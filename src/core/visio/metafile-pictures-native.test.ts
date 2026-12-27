@@ -71,4 +71,14 @@ it('keeps nothing active from a converter', async () => {
 	expect(text('<svg width="4" height="2"><g></svg>')).toBeUndefined();
 	expect(text('<svg width="4" height="2"></svg><svg></svg>')).toBeUndefined();
 	expect(text('<!DOCTYPE svg><svg width="4" height="2"></svg>')).toBeUndefined();
+	for (const odd of [
+		'<script \n></script \n>',
+		"<g id='a'></g>",
+		'<g\t></g>',
+		'<g></g >',
+		'<!-- -->',
+		'a > b',
+	])
+		expect(text(`<svg width="4" height="2">${odd}</svg>`), odd).toBeUndefined();
+	expect(text('<svg width="4" height="2"><text>a &gt; b</text></svg>')).toBeDefined();
 });
