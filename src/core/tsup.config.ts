@@ -6,6 +6,7 @@ import { defineConfig, type Options } from 'tsup';
 import { withLazyEntries } from './scripts/lazy-entries';
 import { withSharedAreaEntries } from './scripts/shared-area-entries';
 import { staticInnerImports } from './scripts/static-inner-imports';
+import { stripComments } from './scripts/strip-comments';
 import {
 	vbaEntries,
 	vbaExcelEntry,
@@ -72,7 +73,7 @@ const pdfWriteOnDemand: NonNullable<Options['esbuildPlugins']>[number] = {
 	setup(build) {
 		build.onResolve({ filter: /^\.\/pdf-/ }, (args) =>
 			args.path !== './pdf-visual-text' &&
-			/[\\/]pdf[\\/]write[\\/]pdf-svg-(?:regions|text-layer)\.ts$/.test(args.importer)
+			/[\\/]pdf[\\/]write[\\/]pdf-svg-(?:letters|regions|text-layer)\.ts$/.test(args.importer)
 				? { path: 'ooxml-core/pdf/write', external: true }
 				: undefined,
 		);
@@ -490,17 +491,6 @@ const lazyHintedFaces = (entry: string): NonNullable<Options['esbuildPlugins']>[
 	},
 });
 
-/**
- * The comments that name the source file of each part say nothing to who reads the bundle, and with
- * one for each of the 400 files of Word's editor they are 3 KiB of the download.
- */
-const noSourcePaths: NonNullable<Options['plugins']>[number] = {
-	name: 'no-source-paths',
-	renderChunk: (code) => ({
-		code: code.replace(/^\/\/ [\w./@-]+\.(?:ts|js|mjs|json)\n/gm, ''),
-	}),
-};
-
 // Word's model, embedded and loader entries each split their own ESM build, so a part only some
 // documents need (the signature verifier) is a chunk loaded on first use instead of code every
 // consumer downloads.
@@ -515,8 +505,7 @@ const ownChunks = (
 	entry: { [name]: file },
 	format: ['esm'],
 	splitting: true,
-	esbuildPlugins: [...shared.esbuildPlugins, ...plugins],
-	plugins: [noSourcePaths],
+	esbuildPlugins: [...shared.esbuildPlugins, ...plugins, stripComments],
 	esbuildOptions(options) {
 		options.chunkNames = `${chunks}/[name]-[hash]`;
 		options.minifySyntax = minifySyntax;
@@ -534,15 +523,14 @@ const configs: Options[] = [
 		},
 		format: ['esm'],
 		splitting: false,
-		esbuildPlugins: [staticInnerImports, ...shared.esbuildPlugins],
+		esbuildPlugins: [staticInnerImports, ...shared.esbuildPlugins, stripComments],
 	},
 	{
 		...shared,
 		entry: { 'docx/layout/index': docxLayout, 'docx/chart-paint': 'docx/chart-paint.ts' },
 		format: ['esm'],
 		splitting: false,
-		esbuildPlugins: [layoutSharedAreas, ...docxChartPainterApart],
-		plugins: [noSourcePaths],
+		esbuildPlugins: [layoutSharedAreas, ...docxChartPainterApart, stripComments],
 	},
 	// The automation entry splits its ESM build, so what its operations import on first use (the
 	// chart, SmartArt and geometry kits, the package writers, the image decoders) are chunks of
@@ -654,8 +642,11 @@ const configs: Options[] = [
 		entry: { 'docx/content-controls/index': contentControls },
 		format: ['esm'],
 		splitting: false,
+		esbuildPlugins: [...shared.esbuildPlugins, stripComments],
 		esbuildOptions(options) {
 			options.minifySyntax = true;
+			// Its run formatting holds the gradients of WordArt; only a smaller spelling of it fits.
+			options.minifyWhitespace = true;
 		},
 	},
 	{
@@ -752,6 +743,7 @@ const configs: Options[] = [
 		entry: { 'drawingml/index': drawingml },
 		format: ['esm'],
 		splitting: true,
+		esbuildPlugins: [...shared.esbuildPlugins, stripComments],
 		esbuildOptions(options) {
 			options.chunkNames = 'drawingml/chunks/[name]-[hash]';
 			options.minifySyntax = true;
@@ -778,6 +770,7 @@ const configs: Options[] = [
 		},
 		format: ['esm'],
 		splitting: true,
+		esbuildPlugins: [...shared.esbuildPlugins, stripComments],
 		esbuildOptions(options) {
 			options.chunkNames = 'xlsx/loader-chunks/[name]-[hash]';
 			options.minifySyntax = true;
@@ -793,6 +786,7 @@ const configs: Options[] = [
 		esbuildPlugins: [xlsxCommandLocales, sharedPdfWriter],
 		esbuildOptions(options) {
 			options.chunkNames = 'xlsx/chunks/[name]-[hash]';
+			options.minifySyntax = true;
 		},
 	},
 	{
@@ -802,6 +796,7 @@ const configs: Options[] = [
 		splitting: true,
 		esbuildOptions(options) {
 			options.chunkNames = 'xlsx/xlsb/chunks/[name]-[hash]';
+			options.minifySyntax = true;
 		},
 	},
 	{
@@ -842,6 +837,7 @@ const configs: Options[] = [
 		esbuildPlugins: [siblingEntries, sharedPdfWriter, pdfWriteOnDemand],
 		esbuildOptions(options) {
 			options.chunkNames = 'pdf/write/chunks/[name]-[hash]';
+			options.minifySyntax = true;
 		},
 	},
 	{

@@ -5,7 +5,7 @@
 		"package/ooxml-core/ai": 3072,
 		"package/ooxml-core/automation": 1743872,
 		"package/ooxml-core/automation/add-ins": 22528,
-		"package/ooxml-core/automation/node": 9216,
+		"package/ooxml-core/automation/node": 8192,
 		"package/ooxml-core/chart": 270336,
 		"package/ooxml-core/chart/region-map": 13312,
 		"package/ooxml-core/collab": 24576,
