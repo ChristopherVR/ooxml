@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { openDemo } from './demo-page';
+import { fileBackstage } from './ribbon';
 
 const fixtures = new URL('../../src/core/visio/__fixtures__/', import.meta.url);
 const read = (name: string) => readFile(new URL(name, fixtures));
@@ -10,22 +11,24 @@ const read = (name: string) => readFile(new URL(name, fixtures));
  * in Chromium, but no more than half way to where they are without the glow of a group and without
  * reflections, and for bevels with a black reflection. `text box, reflection` is too faint for that,
  * and pages of soft edges, single shapes and groups without an effect only hold what they were. Text
- * has some room, since fonts differ between machines. A case with `null` is painted differently in
+ * has some room, since fonts differ between machines. The `edges` page has a limit half way to where
+ * its cases were before they were fixed. A case with `null` is painted differently in
  * Visio, which `group-effects-native.md` says.
  */
 const limits = JSON.parse(
 	await readFile(new URL('./group-effects-limits.json', import.meta.url), 'utf8'),
 ) as Record<string, Record<string, number | null>>;
 
-for (const name of ['glow', 'reflection', 'soft', 'mixed', 'more', 'theme']) {
+for (const name of ['glow', 'reflection', 'soft', 'mixed', 'more', 'theme', 'edges']) {
 	test(`paints the ${name} page of the group effects as Visio 16 does`, async ({ page }) => {
-		const recorded = JSON.parse(await read('group-effects-native.json').then(String)) as {
+		const kind = name === 'edges' ? 'group-effects-edges-native' : 'group-effects-native';
+		const recorded = JSON.parse(await read(`${kind}.json`).then(String)) as {
 			cases: { page: string; name: string; left: number; bottom: number }[];
 		};
 		const cases = recorded.cases.filter((entry) => entry.page === name);
 		expect(Object.keys(limits[name]!).sort()).toEqual(cases.map((entry) => entry.name).sort());
 		await openDemo(page);
-		const file = name === 'theme' ? 'group-effects-theme-native.vsdx' : 'group-effects-native.vsdx';
+		const file = name === 'theme' ? 'group-effects-theme-native.vsdx' : `${kind}.vsdx`;
 		await page.locator('#file').setInputFiles({
 			name: file,
 			mimeType: 'application/vnd.ms-visio.drawing',
@@ -121,7 +124,9 @@ for (const name of ['glow', 'reflection', 'soft', 'mixed', 'more', 'theme']) {
 			{
 				name,
 				cases,
-				png: (await read(`group-effects-native-${name}.png`)).toString('base64'),
+				png: (await read(name === 'edges' ? `${kind}.png` : `${kind}-${name}.png`)).toString(
+					'base64',
+				),
 			},
 		);
 		expect(new Set(results.map((result) => result.name)).size).toBe(cases.length);
@@ -133,6 +138,25 @@ for (const name of ['glow', 'reflection', 'soft', 'mixed', 'more', 'theme']) {
 			expect.soft(difference, `${entry} (${view})`).toBeLessThan(limits[name]![entry] ?? Infinity);
 	});
 }
+
+test('a pdf blurs the effects around text and pictures too', async ({ page }) => {
+	await page.setViewportSize({ width: 1600, height: 1000 });
+	await openDemo(page);
+	await page.locator('#file').setInputFiles({
+		name: 'group-effects-native.vsdx',
+		mimeType: 'application/vnd.ms-visio.drawing',
+		buffer: await read('group-effects-native.vsdx'),
+	});
+	await expect(page.locator('#file-name')).toHaveText('group-effects-native.vsdx');
+	const viewer = page.locator('visio-viewer');
+	await fileBackstage(viewer, 'export');
+	const downloading = page.waitForEvent('download');
+	await viewer.locator('[data-backstage-action="export-pdf"]').first().click();
+	await downloading;
+	const report = viewer.locator('[data-pdf-report]');
+	await expect(report).toContainText('PDF created: 5 page(s)');
+	await expect(report).not.toContainText(/not blurred|not applied/);
+});
 
 test('a reflection takes no clicks, and a shape that has one still shows its state', async ({
 	page,
