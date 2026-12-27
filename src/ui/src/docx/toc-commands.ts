@@ -20,6 +20,7 @@ import type { Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { modelToDoc } from './model-adapter';
 import { pageNumbers } from './print-header-footer';
+import type { RibbonAction } from './ribbon';
 
 /** Word page number text of the page where each top-level block starts, from Print Layout pagination. */
 export function blockPageNumbers(
@@ -192,4 +193,25 @@ export function removeTableOfContents(
 		: view.state.tr.delete(from, to);
 	view.dispatch(closeHistory(tr).scrollIntoView());
 	return true;
+}
+
+/** References > Table of Contents and Table of Figures; throws what could not be done, and why. */
+export function runTocAction(
+	view: EditorView,
+	model: () => DocumentModel,
+	{ key, levels, label }: Extract<RibbonAction, { type: 'toc' }>,
+): void {
+	if (key === 'figures') insertTableOfContents(view, model(), undefined, 3, label ?? 'Figure');
+	else if (key === 'updateFigures') {
+		// Each update rebuilds the model from the view, so re-read it between labels.
+		const updated = (label ? [label] : ['Figure', 'Table', 'Equation']).filter((each) =>
+			updateTableOfContents(view, model(), undefined, each),
+		);
+		if (!updated.length) throw new Error('This document has no table of figures to update.');
+	} else if (key === 'insert') insertTableOfContents(view, model(), undefined, levels ?? 3);
+	else if (key === 'remove') {
+		if (!removeTableOfContents(view, model()))
+			throw new Error('This document has no table of contents to remove.');
+	} else if (key === 'update' && !updateTableOfContents(view, model()))
+		throw new Error('This document has no table of contents to update.');
 }

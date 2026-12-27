@@ -46,9 +46,7 @@ import { applyPictureBulletList } from './list-commands';
 import {
 	canReplaceSelected,
 	cropPictureToAspectAt,
-	pictureOf,
 	selectedPicturePos,
-	setGraphicsFillAt,
 	setPictureShapeAt,
 	formatPictureAt,
 	setPictureWrap,
@@ -61,8 +59,7 @@ import { EquationController } from './equation-controller';
 import type { RibbonAction } from './ribbon';
 import { translate, translateUiText, type EditorLocale } from './localization';
 import type { WordFieldFileSource } from './included-files';
-import { insertPlainText } from './insert-text-commands';
-import { insertLocalDrawing } from './insert-local-drawing';
+import type { InsertPickHost } from './insert-picks';
 import { captureScreenshotFile } from '../form/display-clipping';
 import { openOfficeAddIns } from '../ribbon/add-in-dialog';
 import { syncInstalledRibbonTabs } from '../ribbon/add-in-tabs';
@@ -77,7 +74,6 @@ import type { PictureLookDialogHost } from './picture-look-dialog';
 import { pictureCopyPlugin } from './picture-copy';
 import { lazyDialog } from './lazy-dialog';
 import type { FormatDialog } from './font-dialog';
-import { updateBodyFields } from './body-fields';
 import { editTo, recordIncomingModel } from './apply-model';
 import { docToModel, modelToDoc } from './model-adapter';
 import {
@@ -87,11 +83,6 @@ import {
 	selectedPictureControl,
 } from './repeating-item-state';
 import { fieldPlugins, selectedFields } from './field-commands';
-import {
-	insertTableOfContents,
-	removeTableOfContents,
-	updateTableOfContents,
-} from './toc-commands';
 
 export interface InsertControllerHost {
 	view(): EditorView | undefined;
@@ -278,7 +269,7 @@ export class InsertController {
 		} else if (action.type === 'insertScreenshot') {
 			if (view?.editable) void this.insertScreenshot(view, action.clip);
 		} else if (action.type === 'openSymbolGallery') {
-			if (view?.editable) this.insertSymbol(view).catch((error) => this.host.reportError(error));
+			if (view?.editable) this.pick((picks) => picks.insertSymbol(view, this.pickHost()));
 		} else if (action.type === 'officeAddIns') {
 			const toolbar = this.host.toolbar();
 			const root = toolbar?.getRootNode();
@@ -294,10 +285,14 @@ export class InsertController {
 				);
 			}
 		} else if (action.type === 'insertIcon') {
-			if (view?.editable) this.insertIcon(view).catch((error) => this.host.reportError(error));
+			if (view?.editable) this.pick((picks) => picks.insertIcon(view, this.pickHost()));
 		} else if (action.type === 'insertLocalDrawing') {
 			if (view?.editable)
-				void insertLocalDrawing(view, action.kind, this.locale, this.host, this.pendingMedia);
+				import('./insert-local-drawing')
+					.then(({ insertLocalDrawing }) =>
+						insertLocalDrawing(view, action.kind, this.locale, this.host, this.pendingMedia),
+					)
+					.catch((error) => this.host.reportError(error));
 		} else if (action.type === 'insertWordArt') {
 			void this.openWordArt();
 		} else if (action.type === 'pictureBullet') {
@@ -427,8 +422,11 @@ export class InsertController {
 				endCropMode();
 				formatPictureAt(view, pos, action.edit);
 				focusView(view);
-			} else if (action.key === 'graphicsFill') void this.graphicsFill(view, pos);
-			else if (action.key === 'wrap') {
+			} else if (action.key === 'graphicsFill') {
+				const node = view.state.doc.nodeAt(pos);
+				if (node?.attrs.svgPartName)
+					this.pick((picks) => picks.graphicsFill(view, pos, node, this.pickHost()));
+			} else if (action.key === 'wrap') {
 				setPictureWrap(view, action.value as DrawingWrap);
 				focusView(view);
 			}
@@ -447,29 +445,15 @@ export class InsertController {
 			this.syncPaper();
 		} else if (action.type === 'toc') {
 			if (!view || !editable) return true;
-			try {
-				if (action.key === 'figures')
-					insertTableOfContents(view, this.host.model(), undefined, 3, action.label ?? 'Figure');
-				else if (action.key === 'updateFigures') {
-					const labels = action.label ? [action.label] : ['Figure', 'Table', 'Equation'];
-					// Each update rebuilds the model from the view, so re-read it between labels.
-					const updated = labels.filter((label) =>
-						updateTableOfContents(view, this.host.model(), undefined, label),
-					);
-					if (!updated.length)
-						this.host.reportError(new Error('This document has no table of figures to update.'));
-				} else if (action.key === 'insert')
-					insertTableOfContents(view, this.host.model(), undefined, action.levels ?? 3);
-				else if (action.key === 'remove') {
-					if (!removeTableOfContents(view, this.host.model()))
-						this.host.reportError(new Error('This document has no table of contents to remove.'));
-				} else if (action.key === 'fields') {
-					void this.updateFields(view, action.selection ? selectedFields(view.state) : undefined);
-				} else if (!updateTableOfContents(view, this.host.model()))
-					this.host.reportError(new Error('This document has no table of contents to update.'));
-			} catch (error) {
-				this.host.reportError(error instanceof Error ? error : new Error(String(error)));
-			}
+			if (action.key === 'fields')
+				void this.updateFields(view, action.selection ? selectedFields(view.state) : undefined);
+			else
+				import('./toc-commands')
+					.then(({ runTocAction }) => {
+						if (this.host.view() === view && view.editable)
+							runTocAction(view, () => this.host.model(), action);
+					})
+					.catch((error) => this.host.reportError(error));
 			focusView(view);
 		} else return false;
 		return true;
@@ -526,7 +510,14 @@ export class InsertController {
 	}
 
 	/** Update Field for `fields` of `view`, or for every field of the body. */
-	updateFields(view: EditorView, fields?: readonly EditorField[]): Promise<void> {
+	async updateFields(view: EditorView, fields?: readonly EditorField[]): Promise<void> {
+		const { doc } = view.state;
+		const { updateBodyFields } = await import('./body-fields');
+		// `fields` are places in the document as it was when the command started.
+		if (fields && view.state.doc !== doc) {
+			this.host.reportError(new Error(translate(this.locale, 'fieldUpdate.changed')));
+			return;
+		}
 		const source = this.host.fieldFileSource?.();
 		const host = source
 			? {
@@ -725,63 +716,19 @@ export class InsertController {
 		this.syncPaper();
 	}
 
-	private async insertSymbol(view: EditorView): Promise<void> {
-		const host = this.host.toolbar();
-		if (!host) return;
-		const { pickOfficeSymbol } = await import('./insert-pickers');
-		if (!host.isConnected) return;
-		const symbol = await pickOfficeSymbol(host, {
-			heading: translate(this.locale, 'Symbol'),
-			close: translate(this.locale, 'Close'),
-			font: translate(this.locale, 'Font'),
-		});
-		if (symbol && this.host.view() === view && view.editable) {
-			insertPlainText(view, symbol);
-			focusView(view);
-		}
+	private pick(run: (picks: typeof import('./insert-picks')) => Promise<void>): void {
+		import('./insert-picks').then(run).catch((error) => this.host.reportError(error));
 	}
 
-	private async insertIcon(view: EditorView): Promise<void> {
-		const host = this.host.toolbar();
-		if (!host) return;
-		const t = (label: import('./localization').LocalizationKey) => translate(this.locale, label);
-		const { pickOfficeIcon } = await import('./insert-pickers');
-		if (!host.isConnected) return;
-		const icons = await pickOfficeIcon(host, {
-			heading: t('Icons'),
-			search: t('Search icons'),
-			color: t('Icon color'),
-			empty: t('No matching icons.'),
-			cancel: t('Cancel'),
-			insert: t('Insert'),
-			close: t('Close'),
-		});
-		if (this.host.view() === view && view.editable) {
-			await this.insertPictureFiles(
-				icons.map((icon) => new File([icon.svg], `${icon.name}.svg`, { type: 'image/svg+xml' })),
-			);
-		}
-	}
-
-	private async graphicsFill(view: EditorView, pos: number): Promise<void> {
-		const host = this.host.toolbar();
-		const node = view.state.doc.nodeAt(pos);
-		if (!host || !node?.attrs.svgPartName) return;
-		const t = (label: import('./localization').LocalizationKey) => translate(this.locale, label);
-		const { pickGraphicsFill } = await import('../form/graphics-fill');
-		if (this.host.view() !== view || !view.editable) return;
-		const patch = await pickGraphicsFill(host, pictureOf(node).pictureFill?.effects, {
-			heading: t('Graphics Fill'),
+	/** What Insert > Symbol, Insert > Icons and Graphics Fill need, loaded with the first of them. */
+	private pickHost(): InsertPickHost {
+		return {
+			view: () => this.host.view(),
+			toolbar: () => this.host.toolbar(),
+			theme: () => this.host.model().theme,
 			locale: this.locale,
-			theme: diagramColorTheme(this.host.model().theme),
-			reset: t('No Recolor'),
-			cancel: t('Cancel'),
-			close: t('Close'),
-			apply: t('OK'),
-		});
-		if (!patch || this.host.view() !== view || !view.editable) return;
-		if (selectedPicturePos(view.state) === pos && view.state.doc.nodeAt(pos) === node)
-			setGraphicsFillAt(view, pos, patch);
+			insertFiles: (files) => this.insertPictureFiles(files),
+		};
 	}
 
 	/** The WordArt dialog: for the selected WordArt, or for new one unless `edit`. */

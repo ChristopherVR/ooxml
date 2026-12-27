@@ -1,7 +1,7 @@
 import type { DocumentStorage } from 'ooxml-core/embedding';
 import { createRecoveryScheduler } from '../recovery-scheduler';
 import type { OfficeOptionValues } from '../dialog/options-dialog';
-import { RecoverDialog } from './recover-dialog';
+import type { RecoverDialog } from './recover-dialog';
 import { DEFAULT_RECOVERY_OPTIONS, recoverMinutes } from './recovery-options';
 import type { RestoredCopy } from './restored-save';
 import {
@@ -274,6 +274,8 @@ export class FileRecovery {
 			return;
 		}
 		if (!current() || !root) return;
+		const { RecoverDialog } = await import('./recover-dialog');
+		if (!current()) return;
 		this.#dialog ??= new RecoverDialog(
 			root,
 			this.host.report,

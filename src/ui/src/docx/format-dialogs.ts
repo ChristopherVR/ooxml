@@ -1,5 +1,4 @@
-import { loadWordTableTools } from 'ooxml-core/docx/ui';
-import { loadDocxChartPainter, type DocumentModel, type ThemeCatalog } from 'ooxml-core/docx';
+import type { DocumentModel, ThemeCatalog } from 'ooxml-core/docx';
 import { lazyDialog } from './lazy-dialog';
 import type { EditorView } from 'prosemirror-view';
 import type { FormatDialog } from './font-dialog';
@@ -12,54 +11,48 @@ import type { LineNumberHost } from './line-number-dialog';
 import type { ConvertNotesHost } from './convert-notes-dialog';
 import type { ColumnsHost } from './columns-dialog';
 import { selectedTextBox } from './text-box-commands';
-import { blockPageNumbers } from './toc-commands';
-import { focusView } from './focus-view';
 import type { FormattingRestrictionsHost } from './formatting-restrictions-dialog';
 import type { RestrictEditingHost } from './restrict-editing-pane';
 import type { BookmarkStories } from './story-bookmarks';
 import type { DocumentInspectorHost } from './document-inspector-dialog';
 
-/** The dialogs most documents open some of, as one module. */
-const loadSet = () => import('./format-dialog-set');
-
-/** The chart dialogs, once the chart painter has loaded (the chart they insert paints at once). */
-const chartDialogs = () =>
-	Promise.all([import('./chart-dialogs'), loadDocxChartPainter()]).then(([dialogs]) => dialogs);
-
-export type FormatDialogKind =
-	| 'font'
-	| 'phoneticGuide'
-	| 'textEffects'
-	| 'paragraph'
-	| 'bookmark'
-	| 'pageSetup'
-	| 'caption'
-	| 'crossReference'
-	| 'zoom'
-	| 'borders'
-	| 'tableProperties'
-	| 'splitCells'
-	| 'deleteCells'
-	| 'insertCells'
-	| 'lineNumbers'
-	| 'textBox'
-	| 'contentControl'
-	| 'equation'
-	| 'shapeText'
-	| 'pageBorders'
-	| 'watermark'
-	| 'dropCap'
-	| 'convertNotes'
-	| 'columns'
-	| 'multilevelList'
-	| 'tracking'
-	| 'restrictEditing'
-	| 'formattingRestrictions'
-	| 'insertChart'
-	| 'changeChartType'
-	| 'chartData'
-	| 'pasteSpecial'
-	| 'inspectDocument';
+/** In the order their elements have in the editor. */
+const KINDS = [
+	'font',
+	'paragraph',
+	'bookmark',
+	'caption',
+	'crossReference',
+	'zoom',
+	'pageSetup',
+	'borders',
+	'tableProperties',
+	'splitCells',
+	'deleteCells',
+	'insertCells',
+	'pasteSpecial',
+	'watermark',
+	'pageBorders',
+	'textBox',
+	'contentControl',
+	'equation',
+	'shapeText',
+	'lineNumbers',
+	'dropCap',
+	'convertNotes',
+	'columns',
+	'multilevelList',
+	'insertChart',
+	'changeChartType',
+	'chartData',
+	'restrictEditing',
+	'formattingRestrictions',
+	'inspectDocument',
+	'phoneticGuide',
+	'textEffects',
+	'tracking',
+] as const;
+export type FormatDialogKind = (typeof KINDS)[number];
 
 export interface FormatDialogsHost {
 	view(): EditorView | undefined;
@@ -103,240 +96,22 @@ export class FormatDialogs {
 	private readonly dialogs: Record<FormatDialogKind, FormatDialog>;
 
 	constructor(private readonly host: FormatDialogsHost) {
-		const charts = { view: () => host.view(), theme: () => host.theme?.() };
-		const failed = (error: Error) => host.reportError?.(error);
-		// Each dialog is built on first open from a module loaded then, so an editor that never
-		// opens one does not download it. `lazyDialog` holds the open while the module loads.
-		const lazy = (load: () => Promise<FormatDialog>) => lazyDialog(load, failed);
-		const restoreFocus = () => focusView(host.view());
-		this.dialogs = {
-			font: lazy(() =>
-				loadSet().then((m) =>
-					m.createFontDialog(
-						() => host.view(),
-						() => host.historyView?.() ?? host.view(),
-						() => host.fontFamilies?.(),
-					),
+		// Each dialog is made on first open, by a module loaded then, so an editor that never opens
+		// one does not download it. `lazyDialog` holds the open while the module loads.
+		this.dialogs = Object.fromEntries(
+			KINDS.map((kind) => [
+				kind,
+				lazyDialog(
+					() =>
+						import('./format-dialog-makers').then((makers) =>
+							makers.makeFormatDialog(kind, host, (other, opener) =>
+								this.dialogs[other].open(opener),
+							),
+						),
+					(error) => host.reportError?.(error),
 				),
-			),
-			paragraph: lazy(() =>
-				loadSet().then((m) =>
-					m.createParagraphDialog(
-						() => host.view(),
-						() => host.model(),
-					),
-				),
-			),
-			bookmark: lazy(() =>
-				Promise.all([loadSet(), host.bookmarks?.()]).then(([m, stories]) =>
-					m.createBookmarkDialog(() => host.view(), stories),
-				),
-			),
-			caption: lazy(() =>
-				loadSet().then((m) =>
-					m.createCaptionDialog(
-						() => host.view(),
-						() => host.model(),
-					),
-				),
-			),
-			crossReference: lazy(() =>
-				loadSet().then((m) =>
-					m.createCrossReferenceDialog(
-						() => host.view(),
-						() => host.model(),
-						(id) => blockPageNumbers(host.model()).get(id),
-					),
-				),
-			),
-			zoom: lazy(() =>
-				loadSet().then((m) =>
-					m.createZoomDialog({
-						...(host.zoom ?? {
-							percent: () => 100,
-							setPercent: () => {},
-							fitPercent: () => 100,
-							fit: () => {},
-						}),
-						restoreFocus,
-					}),
-				),
-			),
-			pageSetup: lazy(() =>
-				loadSet().then((m) =>
-					m.createPageSetupDialog({
-						...(host.pageSetup ?? {
-							section: () => undefined,
-							canEdit: () => false,
-							apply: () => {},
-						}),
-						restoreFocus,
-					}),
-				),
-			),
-			borders: lazy(() => loadSet().then((m) => m.createBordersDialog(() => host.view()))),
-			tableProperties: lazy(() =>
-				Promise.all([loadSet(), loadWordTableTools()]).then(([m, tools]) =>
-					m.createTablePropertiesDialog(
-						() => host.view(),
-						() => host.model(),
-						tools,
-					),
-				),
-			),
-			splitCells: lazy(() => loadSet().then((m) => m.createSplitCellsDialog(() => host.view()))),
-			deleteCells: lazy(() =>
-				loadSet().then((m) => m.createCellsDialog('delete', () => host.view())),
-			),
-			insertCells: lazy(() =>
-				loadSet().then((m) => m.createCellsDialog('insert', () => host.view())),
-			),
-			pasteSpecial: lazy(() =>
-				loadSet().then((m) => m.createPasteSpecialDialog(() => host.view(), host.insertPicture)),
-			),
-			watermark: lazy(() =>
-				import('./watermark-dialog').then((m) =>
-					m.createWatermarkDialog({
-						...(host.watermark ?? {
-							current: () => undefined,
-							canEdit: () => false,
-							apply: () => {},
-						}),
-						restoreFocus,
-					}),
-				),
-			),
-			pageBorders: lazy(() =>
-				loadSet().then((m) =>
-					m.createPageBordersDialog({
-						...(host.pageBorders ?? {
-							section: () => undefined,
-							canEdit: () => false,
-							apply: () => {},
-						}),
-						restoreFocus,
-					}),
-				),
-			),
-			textBox: lazy(() => loadSet().then((m) => m.createTextBoxDialog(() => host.view()))),
-			contentControl: lazy(() =>
-				loadSet().then((m) => m.createContentControlDialog(() => host.view())),
-			),
-			equation: lazy(() =>
-				loadSet().then((m) => m.createEquationDialog(() => host.view(), host.reportError)),
-			),
-			shapeText: lazy(() => loadSet().then((m) => m.createShapeTextDialog(() => host.view()))),
-			lineNumbers: lazy(() =>
-				loadSet().then((m) =>
-					m.createLineNumberDialog({
-						...(host.lineNumbers ?? {
-							section: () => undefined,
-							canEdit: () => false,
-							apply: () => {},
-						}),
-						restoreFocus,
-					}),
-				),
-			),
-			dropCap: lazy(() => loadSet().then((m) => m.createDropCapDialog(() => host.view()))),
-			convertNotes: lazy(() =>
-				loadSet().then((m) =>
-					m.createConvertNotesDialog({
-						...(host.convertNotes ?? {
-							counts: () => ({ footnotes: 0, endnotes: 0 }),
-							canEdit: () => false,
-							apply: () => {},
-						}),
-						restoreFocus,
-					}),
-				),
-			),
-			columns: lazy(() =>
-				loadSet().then((m) =>
-					m.createColumnsDialog({
-						...(host.columns ?? {
-							section: () => undefined,
-							canEdit: () => false,
-							apply: () => {},
-						}),
-						gutterAtTop: () => host.model()?.gutterAtTop,
-						restoreFocus,
-					}),
-				),
-			),
-			multilevelList: lazy(() =>
-				loadSet().then((m) =>
-					m.createMultilevelListDialog(
-						() => host.view(),
-						() => host.model(),
-						() => host.canDefineList?.() ?? true,
-					),
-				),
-			),
-			// The chart dialogs, and the painter of the chart they insert, load on first use.
-			insertChart: lazy(() => chartDialogs().then((m) => m.createChartTypeDialog(charts, false))),
-			changeChartType: lazy(() =>
-				chartDialogs().then((m) => m.createChartTypeDialog(charts, true)),
-			),
-			chartData: lazy(() => chartDialogs().then((m) => m.createChartDataDialog(charts))),
-			restrictEditing: lazy(() =>
-				import('./restrict-editing-pane').then((m) =>
-					m.createRestrictEditingPane({
-						view: () => (host.reviewView ? host.reviewView() : host.view()),
-						protection: () => host.restrictEditing?.protection(),
-						apply: (protection) => host.restrictEditing?.apply(protection),
-						user: () => host.restrictEditing?.user(),
-						chooseStyles: (opener) => this.dialogs.formattingRestrictions.open(opener),
-						highlight: () => host.restrictEditing?.highlight() ?? true,
-						setHighlight: (on) => host.restrictEditing?.setHighlight(on),
-					}),
-				),
-			),
-			formattingRestrictions: lazy(() =>
-				import('./formatting-restrictions-dialog').then((m) =>
-					m.createFormattingRestrictionsDialog({
-						view: () => host.view(),
-						model: () => host.model(),
-						...(host.formattingRestrictions ?? { canEdit: () => false, store: () => {} }),
-					}),
-				),
-			),
-			inspectDocument: lazyDialog(
-				() =>
-					Promise.all([import('./document-inspector-dialog'), host.inspector?.()]).then(
-						([m, inspector]) =>
-							m.createDocumentInspectorDialog({
-								model: () => host.model(),
-								...(inspector ?? { blocked: () => 'readOnly', remove: () => false }),
-								restoreFocus: () => focusView(host.view()),
-							}),
-					),
-				failed,
-			),
-			phoneticGuide: lazy(() =>
-				import('./text-dialog-set').then((m) =>
-					m.createPhoneticGuideDialog(
-						() => host.view(),
-						() => host.historyView?.() ?? host.view(),
-						() => host.fontFamilies?.(),
-						() => host.recordsChanges?.() ?? false,
-					),
-				),
-			),
-			textEffects: lazy(() =>
-				import('./text-dialog-set').then((m) =>
-					m.createTextEffectsDialog(
-						() => host.view(),
-						() => host.historyView?.() ?? host.view(),
-					),
-				),
-			),
-			tracking: lazy(() =>
-				loadSet().then((m) =>
-					m.createReviewOptionsDialog(() => (host.reviewView ? host.reviewView() : host.view())),
-				),
-			),
-		};
+			]),
+		) as Record<FormatDialogKind, FormatDialog>;
 	}
 
 	/** The Restrict Editing pane docks beside the page; the shell mounts it, not the frame. */
