@@ -6,6 +6,7 @@
 // writer puts the markers back at them (range-markers.ts). Comment ranges are not anchors: the
 // runs they cover carry them (`commentIds`), and the editor keeps them as marks.
 import { runPositions } from './inline-marker-positions';
+import type { Paragraph } from './model-paragraph';
 import type { TextRun } from './model-run';
 
 /** One edge of a named range, at a character position of its paragraph. */
@@ -59,6 +60,21 @@ export function anchorsCurrent(
 	anchors: ParagraphAnchors | undefined,
 ): anchors is ParagraphAnchors {
 	return anchors !== undefined && anchors.basis === anchorBasis(runs);
+}
+
+/**
+ * `paragraph` with `runs` that differ in the ids they name alone, not in their text: the anchors
+ * stay where they are and hold for the new runs too.
+ */
+export function withRenumberedRuns(paragraph: Paragraph, runs: TextRun[]): Paragraph {
+	const { bookmarkAnchors } = paragraph;
+	return {
+		...paragraph,
+		runs,
+		...(anchorsCurrent(paragraph.runs, bookmarkAnchors) && {
+			bookmarkAnchors: { ...bookmarkAnchors, basis: anchorBasis(runs) },
+		}),
+	};
 }
 
 /**

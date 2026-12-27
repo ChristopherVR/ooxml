@@ -4,6 +4,7 @@ import {
 	mapBlockParagraphs,
 	mapDocumentParagraphs,
 } from './document-paragraphs';
+import { withRenumberedRuns } from './text-anchors';
 
 const WORD_MOVE_NAME = /^move([1-9]\d{0,8})$/;
 
@@ -20,13 +21,14 @@ export function numberMoveNames(model: DocumentModel): DocumentModel {
 	let next =
 		Math.max(0, ...[...names].map((name) => Number(WORD_MOVE_NAME.exec(name)?.[1] ?? 0))) + 1;
 	const renamed = new Map(invalid.map((name) => [name, `move${next++}`]));
-	const paragraph = (block: Paragraph): Paragraph => ({
-		...block,
-		runs: block.runs.map((run) => {
-			const move = run.revision?.move;
-			const name = move && renamed.get(move.name);
-			return name ? { ...run, revision: { ...run.revision!, move: { ...move!, name } } } : run;
-		}),
-	});
+	const paragraph = (block: Paragraph): Paragraph =>
+		withRenumberedRuns(
+			block,
+			block.runs.map((run) => {
+				const move = run.revision?.move;
+				const name = move && renamed.get(move.name);
+				return name ? { ...run, revision: { ...run.revision!, move: { ...move!, name } } } : run;
+			}),
+		);
 	return mapDocumentParagraphs(model, paragraph);
 }

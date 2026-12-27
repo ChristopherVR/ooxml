@@ -3,6 +3,7 @@
 // touches and one w:commentRangeEnd (plus its reference) in the last; move ranges
 // (w:moveFromRangeStart/w:moveToRangeStart) work the same way.
 import type { Block, Comment, DocumentModel, Paragraph, TextRun } from './model';
+import { withRenumberedRuns } from './text-anchors';
 
 /** Range keys a run belongs to: `comment:<id>` and, for moved text, `moveFrom:<name>`/`moveTo:<name>`. */
 export function rangeKeys(run: TextRun): string[] {
@@ -80,12 +81,13 @@ export function numberCommentIds(
 		if (!DECIMAL_ID.test(comment.id) && !renamed.has(comment.id))
 			renamed.set(comment.id, String(next++));
 	const rename = (id: string) => renamed.get(id) ?? id;
-	const paragraph = (block: Paragraph): Paragraph => ({
-		...block,
-		runs: block.runs.map((run) =>
-			run.commentIds ? { ...run, commentIds: run.commentIds.map(rename) } : run,
-		),
-	});
+	const paragraph = (block: Paragraph): Paragraph =>
+		withRenumberedRuns(
+			block,
+			block.runs.map((run) =>
+				run.commentIds ? { ...run, commentIds: run.commentIds.map(rename) } : run,
+			),
+		);
 	const blocks = model.blocks.map((block) =>
 		block.type === 'paragraph'
 			? paragraph(block)

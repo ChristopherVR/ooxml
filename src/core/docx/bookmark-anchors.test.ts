@@ -76,6 +76,40 @@ const anchor = (name: string, edge: 'start' | 'end', offset: number): TextAnchor
 	offset,
 });
 
+it('ends a bookmark where a tracked paste took its end', async () => {
+	const loaded = await load(
+		`<w:p>${run('One ')}${start(1, 'mark')}${run('two')}${end(1)}${run(' end')}</w:p>`,
+	);
+	const first = expectParagraph(loaded.model.blocks[0]!);
+	const revision = {
+		kind: 'insert',
+		id: 'dve-1',
+		author: 'A',
+		date: '2024-01-01T00:00:00Z',
+	} as const;
+	const part = (id: string, runs: Paragraph['runs'], anchors: TextAnchor[]): Paragraph => ({
+		type: 'paragraph',
+		id,
+		runs,
+		bookmarkAnchors: paragraphAnchors(runs, anchors),
+	});
+	// The save gives the change a number, which the anchors have to follow.
+	const blocks = [
+		part(
+			first.id,
+			[{ text: 'One t' }, { text: 'new', revision }],
+			[{ name: 'mark', edge: 'start', offset: 4 }],
+		),
+		part(
+			'added',
+			[{ text: 'lines', revision }, { text: 'wo end' }],
+			[{ name: 'mark', edge: 'end', offset: 7 }],
+		),
+	];
+	const xml = await savedBody(loaded, { ...loaded.model, blocks });
+	expect(bracketed(xml)).toEqual(['One [marktnew', 'lineswomark] end']);
+});
+
 describe('bookmark anchors', () => {
 	it('reads each bookmark edge at its character position', async () => {
 		const loaded = await load(

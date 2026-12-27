@@ -4,6 +4,7 @@
 // copies of their own.
 import { mapStoryBlocks } from './cell-blocks';
 import type { DocumentModel, Note, TextRun } from './model';
+import { withRenumberedRuns } from './text-anchors';
 
 type Reference = NonNullable<TextRun['noteReference']>;
 
@@ -30,7 +31,7 @@ export function numberNoteIds(model: DocumentModel, base?: DocumentModel): Docum
 					changed = true;
 					return { ...run, noteReference: next };
 				});
-				return changed ? { ...paragraph, runs } : paragraph;
+				return changed ? withRenumberedRuns(paragraph, runs) : paragraph;
 			});
 		eachReference((reference) => (references.push(reference.id), reference));
 		if (references.length === new Set(references).size && notes.every((note) => writable(note.id)))

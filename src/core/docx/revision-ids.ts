@@ -7,6 +7,7 @@ import {
 	mapDocumentRevisionParagraphs,
 } from './document-paragraphs';
 import { tablePropertyRevisions } from './property-revisions';
+import { withRenumberedRuns } from './text-anchors';
 
 const DECIMAL_ID = /^\d{1,9}$/;
 
@@ -54,17 +55,19 @@ export function numberRevisionIds(model: DocumentModel, reservedMax = -1): Docum
 			? { ...revision, id: renamed.get(revision.id)! }
 			: revision;
 	const paragraph = (block: Paragraph): Paragraph => ({
-		...block,
+		...withRenumberedRuns(
+			block,
+			block.runs.map((run) => ({
+				...run,
+				...(run.revision ? { revision: rename(run.revision) } : {}),
+				...(run.insertion ? { insertion: rename(run.insertion) } : {}),
+				...(run.formatRevision ? { formatRevision: rename(run.formatRevision) } : {}),
+			})),
+		),
 		...(block.markRevision ? { markRevision: rename(block.markRevision) } : {}),
 		...(block.markInsertion ? { markInsertion: rename(block.markInsertion) } : {}),
 		...(block.formatRevision ? { formatRevision: rename(block.formatRevision) } : {}),
 		...(block.numberingRevision ? { numberingRevision: rename(block.numberingRevision) } : {}),
-		runs: block.runs.map((run) => ({
-			...run,
-			...(run.revision ? { revision: rename(run.revision) } : {}),
-			...(run.insertion ? { insertion: rename(run.insertion) } : {}),
-			...(run.formatRevision ? { formatRevision: rename(run.formatRevision) } : {}),
-		})),
 	});
 	const result = mapDocumentRevisionParagraphs(model, paragraph);
 	// mapDocumentRevisionParagraphs copies every table, so its row properties can be replaced in place.
