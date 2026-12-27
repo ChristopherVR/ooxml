@@ -55,7 +55,6 @@ export function fillPaint(
 		pattern.setAttribute('width', '1');
 		pattern.setAttribute('height', '1');
 		const shapeCoordinates = paint.coordinateSpace === 'shape';
-		if (!shapeCoordinates) pattern.setAttribute('patternTransform', 'scale(1 -1)');
 		for (const region of paint.regions) {
 			const path = svgElement('path');
 			// Shared triangle edges must not expose antialiased transparent seams.
@@ -63,10 +62,7 @@ export function fillPaint(
 			path.setAttribute(
 				'd',
 				region.points
-					.map(
-						(point, index) =>
-							`${index ? 'L' : 'M'} ${point[0]} ${shapeCoordinates ? point[1] : 1 - point[1]}`,
-					)
+					.map((point, index) => `${index ? 'L' : 'M'} ${point[0]} ${point[1]}`)
 					.join(' ') + ' z',
 			);
 			path.setAttribute(
@@ -82,7 +78,8 @@ export function fillPaint(
 					defs,
 					resources,
 					!shapeCoordinates,
-					shapeCoordinates ? undefined : region.angle,
+					// The angle is clockwise in the picture, and the shape counts up from below.
+					shapeCoordinates ? undefined : -region.angle,
 				),
 			);
 			pattern.append(path);
@@ -99,7 +96,7 @@ export function linePaint(
 	resources: RenderResources,
 	world: VisioMatrix,
 	pageHeight: number,
-	size: readonly [width: number, height: number, x?: number, y?: number],
+	size: readonly [number, number],
 ): string {
 	const gradient = visioStrokeGradient(style.lineGradient, style.lineWidth, size);
 	if (!gradient) return safeColor(style.lineColor);
@@ -127,7 +124,7 @@ function gradientPaint(
 	}
 	const place =
 		paint.type === 'radial'
-			? ['r', paint.coordinateSpace, ...paint.center, paint.radius]
+			? ['r', paint.coordinateSpace, ...paint.center, paint.radius, paint.radiusY]
 			: ['l', normalized, ...paint.start, ...paint.end, rotation];
 	const colors = sampled
 		? [visioSampledStopsKey(paint)]
@@ -145,6 +142,14 @@ function gradientPaint(
 		gradient.setAttribute('cx', String(paint.center[0]));
 		gradient.setAttribute('cy', String(paint.center[1]));
 		gradient.setAttribute('r', String(paint.radius));
+		if (paint.radiusY !== undefined && paint.radiusY !== paint.radius) {
+			const [x, y] = paint.center;
+			const ratio = paint.radiusY / paint.radius;
+			gradient.setAttribute(
+				'gradientTransform',
+				`translate(${x} ${y}) scale(1 ${ratio}) translate(${-x} ${-y})`,
+			);
+		}
 	} else {
 		gradient.setAttribute('gradientUnits', normalized ? 'objectBoundingBox' : 'userSpaceOnUse');
 		gradient.setAttribute('x1', String(paint.start[0]));

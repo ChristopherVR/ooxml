@@ -1,5 +1,7 @@
-import type { VisioFillGradient, VisioLinearGradient, VisioGeometry } from './model';
-import { placeGradient, visioGradientArea, type VisioGradientArea } from './gradient-area';
+import type { VisioFillGradient, VisioLinearGradient, VisioGeometry, VisioMatrix } from './model';
+import { IDENTITY_AFFINE } from '../geometry/affine';
+import { invertAffine } from '../geometry/affine-point';
+import { placeGradient, visioGradientArea } from './gradient-area';
 import { pathFillGradient } from './path-fill-gradient';
 import { radialFillGradient } from './radial-fill-gradient';
 import { regionFillGradient } from './region-fill-gradient';
@@ -13,6 +15,9 @@ import { canUseVisioSigmaInterpolation } from './native-gradient-stops';
  * shape that are saved nowhere have Visio's defaults, 0 and 1. Theme and
  * root-style substitution happen before this function; missing caches are not
  * inferred from formulas, legacy pattern numbers, or an unrelated theme.
+ * A gradient that does not turn with its shape keeps its direction on the page, whatever turns or
+ * mirrors the shape or the groups it is in (`toPage`), and spans the upright bounds of the outline
+ * there. Its geometry is given in the shape's own coordinates all the same.
  * https://learn.microsoft.com/en-us/office/client-developer/visio/fill-gradient-section
  * https://learn.microsoft.com/en-us/openspecs/sharepoint_protocols/ms-vsdx/e19c498a-5277-4add-9953-8b85cb2af250
  * https://learn.microsoft.com/en-us/openspecs/sharepoint_protocols/ms-vsdx/64030657-ec1c-4bcd-adbb-701bb24004fa
@@ -25,6 +30,7 @@ export function savedShapeGradient(
 	report: Report,
 	geometry: readonly VisioGeometry[] = [],
 	paint: 'Fill' | 'Line' = 'Fill',
+	toPage: VisioMatrix = IDENTITY_AFFINE,
 ): VisioFillGradient | undefined {
 	const cells = sheet.cells;
 	if (number(cells, `${paint}GradientEnabled`, NaN) !== 1) return undefined;
@@ -56,13 +62,13 @@ export function savedShapeGradient(
 	// normalized angles until the renderer supplies the physical line-width margin.
 	const quarter = Math.round(wrapped / (Math.PI / 2));
 	const orthogonal = Math.abs(wrapped - quarter * (Math.PI / 2)) < 1e-12;
-	const turned =
-		number(cells, 'Angle', 0) !== 0 ||
-		number(cells, 'FlipX', 0) !== 0 ||
-		number(cells, 'FlipY', 0) !== 0;
-	const upright = turned && turns === 0;
-	const part = paint === 'Fill' ? 'fill' : 'stroke';
-	const area = visioGradientArea(geometry, part, shapeWidth, shapeHeight),
+	// A gradient along a line turns with it all the same, and direction 13 follows the outline.
+	const turn = paint === 'Fill' && turns === 0 && direction !== 13 ? turnOf(toPage) : undefined;
+	const back = turn && invertAffine(turn);
+	// Next to a fill gradient, a line gradient leaves out the sections without a line and its width.
+	const beside = paint === 'Line' && number(cells, 'FillGradientEnabled', 0) === 1;
+	const sections = paint === 'Fill' ? 'fill' : beside ? 'stroke' : 'all';
+	const area = visioGradientArea(geometry, sections, shapeWidth, shapeHeight, turn),
 		{ width, height } = area;
 	if (
 		!Number.isFinite(width) ||
@@ -76,7 +82,7 @@ export function savedShapeGradient(
 		direction > 13 ||
 		(paint === 'Line' && direction !== 0) ||
 		![0, 1].includes(turns) ||
-		(upright && direction >= 8 && direction !== 13) ||
+		(turn && (direction >= 8 || !back)) ||
 		number(cells, 'UseGroupGradient', NaN) !== 0
 	)
 		return reject();
@@ -104,7 +110,7 @@ export function savedShapeGradient(
 		if (!color) return reject();
 		stops.push({ offset, color, opacity: 1 - transparency });
 	}
-	let gradient: VisioFillGradient | undefined =
+	const shaped: VisioFillGradient | undefined =
 		direction === 13
 			? pathFillGradient(geometry, width, height, stops)
 			: direction >= 8
@@ -123,57 +129,21 @@ export function savedShapeGradient(
 										start: [0, 1] as const,
 										end: [1, 1] as const,
 										boundingBoxAngle: -Math.round((wrapped * 180 * 1e10) / Math.PI) / 1e10,
+										bounds: [area.x, area.y, width, height] as const,
 									}),
+							...(beside && width > 0 && height > 0 && { inside: true }),
 							stops,
 						};
-	if (!gradient) return reject();
-	gradient = placeGradient(gradient, area);
-	if (upright && paint === 'Fill') placeUpright(gradient, cells, geometry, area, wrapped);
+	if (!shaped) return reject();
+	const gradient = placeGradient(shaped, area, back);
 	if (canUseVisioSigmaInterpolation(gradient)) gradient.interpolation = 'sigma-gamma22';
 	return gradient;
 }
 
-/**
- * A gradient that does not turn with its shape keeps its direction on the page and spans the upright
- * bounds of the turned outline. Its geometry is given in the shape's own coordinates all the same.
- */
-function placeUpright(
-	gradient: VisioFillGradient,
-	cells: Cells,
-	geometry: readonly VisioGeometry[],
-	shape: VisioGradientArea,
-	angle: number,
-): void {
-	const turn = number(cells, 'Angle', 0);
-	const cos = Math.cos(turn),
-		sin = Math.sin(turn);
-	const flipX = number(cells, 'FlipX', 0) ? -1 : 1,
-		flipY = number(cells, 'FlipY', 0) ? -1 : 1;
-	const { x, y, width, height } = visioGradientArea(
-		geometry,
-		'fill',
-		shape.width,
-		shape.height,
-		(px, py) => [flipX * px * cos - flipY * py * sin, flipX * px * sin + flipY * py * cos],
-	);
-	const local = ([px, py]: readonly [number, number]): [number, number] => [
-		flipX * (px * cos + py * sin),
-		flipY * (py * cos - px * sin),
-	];
-	if (gradient.type === 'linear') {
-		const degrees = (angle * 180 * 60_000) / Math.PI;
-		const { start, end } = linearGradientEndpoints(width, height, degrees);
-		gradient.start = local([x + start[0], y + start[1]]);
-		gradient.end = local([x + end[0], y + end[1]]);
-	} else if (gradient.type === 'radial' && gradient.coordinateSpace === 'local') {
-		const across = (gradient.center[0] - shape.x) / shape.width,
-			up = (gradient.center[1] - shape.y) / shape.height;
-		gradient.center = local([x + across * width, y + up * height]);
-		gradient.radius = Math.hypot(
-			Math.max(across, 1 - across) * width,
-			Math.max(up, 1 - up) * height,
-		);
-	}
+/** Where a shape is turned to on the page, without its place; undefined when it is not. */
+function turnOf([a, b, c, d]: VisioMatrix): VisioMatrix | undefined {
+	const same = [a - 1, b, c, d - 1].every((value) => Math.abs(value) < 1e-9);
+	return same ? undefined : [a, b, c, d, 0, 0];
 }
 
 /**

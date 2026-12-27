@@ -1,0 +1,168 @@
+{
+	"classic linear, part without a fill": [
+		{"at": [0.05, 0.05], "color": "#fd0028"},
+		{"at": [0.05, 0.5], "color": "#fd0028"},
+		{"at": [0.2, 0.1], "color": "#f00064"},
+		{"at": [0.2, 0.5], "color": "#f00064"},
+		{"at": [0.12, 0.3], "color": "#f90044"}
+	],
+	"classic radial, part without a fill": [
+		{"at": [0.05, 0.05], "color": "#1600e9"},
+		{"at": [0.05, 0.5], "color": "#d3002c"},
+		{"at": [0.2, 0.1], "color": "#2300dc"},
+		{"at": [0.2, 0.5], "color": "#b60049"},
+		{"at": [0.12, 0.3], "color": "#7b0084"}
+	],
+	"classic rectangular, part without a fill": [
+		{"at": [0.05, 0.05], "color": "#4f00f6"},
+		{"at": [0.05, 0.5], "color": "#8400e2"},
+		{"at": [0.2, 0.1], "color": "#8800e0"},
+		{"at": [0.2, 0.5], "color": "#8400e2"},
+		{"at": [0.12, 0.3], "color": "#fe0021"}
+	],
+	"classic radial, narrower": [
+		{"at": [0.15, 0.2], "color": "#0000ff"},
+		{"at": [0.75, 0.5], "color": "#0000ff"},
+		{"at": [0.45, 0.35], "color": "#fd0002"},
+		{"at": [0.3, 0.45], "color": "#5700a8"},
+		{"at": [0.6, 0.25], "color": "#5800a7"},
+		{"at": [0.2, 0.35], "color": "#4a00b5"}
+	],
+	"classic rectangular, two parts": [
+		{"at": [0.05, 0.05], "color": "#3200fc"},
+		{"at": [0.05, 0.5], "color": "#f7004c"},
+		{"at": [0.2, 0.1], "color": "#4e00f6"},
+		{"at": [0.2, 0.5], "color": "#f00064"},
+		{"at": [0.12, 0.3], "color": "#ba00ba"},
+		{"at": [0.5, 0.15], "color": "#6a00ed"},
+		{"at": [0.8, 0.45], "color": "#2800fd"},
+		{"at": [0.65, 0.3], "color": "#6300f0"},
+		{"at": [0.5, 0.4], "color": "#9f00d1"},
+		{"at": [0.8, 0.2], "color": "#2800fd"}
+	],
+	"rectangular, narrower": [
+		{"at": [0.15, 0.2], "color": "#3f00c0"},
+		{"at": [0.75, 0.5], "color": "#3b00c4"},
+		{"at": [0.45, 0.35], "color": "#fff800"},
+		{"at": [0.3, 0.45], "color": "#d1002e"},
+		{"at": [0.6, 0.25], "color": "#d80027"},
+		{"at": [0.2, 0.35], "color": "#7b0084"}
+	],
+	"rectangular, two parts": [
+		{"at": [0.05, 0.05], "color": "#1800e7"},
+		{"at": [0.05, 0.5], "color": "#1800e7"},
+		{"at": [0.2, 0.1], "color": "#63009c"},
+		{"at": [0.2, 0.5], "color": "#4500ba"},
+		{"at": [0.12, 0.3], "color": "#3b00c4"},
+		{"at": [0.5, 0.15], "color": "#f90006"},
+		{"at": [0.8, 0.45], "color": "#690096"},
+		{"at": [0.65, 0.3], "color": "#d3002c"},
+		{"at": [0.5, 0.4], "color": "#8d0072"},
+		{"at": [0.8, 0.2], "color": "#ff2900"}
+	],
+	"rectangular, part without a fill": [
+		{"at": [0.05, 0.05], "color": "#4a00b5"},
+		{"at": [0.05, 0.5], "color": "#8b0074"},
+		{"at": [0.2, 0.1], "color": "#91006e"},
+		{"at": [0.2, 0.5], "color": "#8b0074"},
+		{"at": [0.12, 0.3], "color": "#ffdd00"}
+	],
+	"line, part without a line": [
+		{"at": [0.45, 0.3], "color": "#c90036"},
+		{"at": [0.65, 0.1], "color": "#6b0094"},
+		{"at": [0.65, 0.5], "color": "#6b0094"},
+		{"at": [0.85, 0.3], "color": "#0e00f1"},
+		{"at": [0.55, 0.1], "color": "#9a0065"}
+	],
+	"line, fill gradient": [
+		{"at": [0.45, 0.3], "color": "#fffc00"},
+		{"at": [0.65, 0.1], "color": "#d4002b"},
+		{"at": [0.65, 0.5], "color": "#d4002b"},
+		{"at": [0.85, 0.3], "color": "#0200fd"},
+		{"at": [0.55, 0.1], "color": "#ff5e00"}
+	],
+	"line, fill gradient without a fill": [
+		{"at": [0.45, 0.3], "color": "#fffc00"},
+		{"at": [0.65, 0.1], "color": "#d3002c"},
+		{"at": [0.65, 0.5], "color": "#d3002c"},
+		{"at": [0.85, 0.3], "color": "#0200fd"},
+		{"at": [0.55, 0.1], "color": "#ff5d00"}
+	],
+	"slanted line, part without a line": [
+		{"at": [0.45, 0.3], "color": "#cd0032"},
+		{"at": [0.65, 0.1], "color": "#63009c"},
+		{"at": [0.65, 0.5], "color": "#ba0045"},
+		{"at": [0.85, 0.3], "color": "#5100ae"},
+		{"at": [0.55, 0.1], "color": "#82007d"}
+	],
+	"slanted line, fill gradient": [
+		{"at": [0.45, 0.3], "color": "#ff7c00"},
+		{"at": [0.65, 0.1], "color": "#7d0082"},
+		{"at": [0.65, 0.5], "color": "#ff4400"},
+		{"at": [0.85, 0.3], "color": "#5800a7"},
+		{"at": [0.55, 0.1], "color": "#bc0043"}
+	],
+	"upright, turned group": [
+		{"at": [0.1, 0.1], "color": "#d60029"},
+		{"at": [0.8, 0.1], "color": "#680097"},
+		{"at": [0.45, 0.3], "color": "#d5002a"},
+		{"at": [0.1, 0.5], "color": "#ff6300"},
+		{"at": [0.8, 0.5], "color": "#d4002b"}
+	],
+	"upright, mirrored group": [
+		{"at": [0.2, 0.15], "color": "#2300dc"},
+		{"at": [0.7, 0.15], "color": "#ff3c00"},
+		{"at": [0.25, 0.6], "color": "#92006d"},
+		{"at": [0.35, 0.25], "color": "#84007b"},
+		{"at": [0.2, 0.4], "color": "#5300ac"}
+	],
+	"upright, turned in a turned group": [
+		{"at": [0.1, 0.1], "color": "#9a0065"},
+		{"at": [0.8, 0.1], "color": "#85007a"},
+		{"at": [0.45, 0.3], "color": "#d4002b"},
+		{"at": [0.1, 0.5], "color": "#ff3700"},
+		{"at": [0.8, 0.5], "color": "#ff1700"}
+	],
+	"upright, mirrored in a mirrored group": [
+		{"at": [0.2, 0.15], "color": "#fa0b05"},
+		{"at": [0.7, 0.15], "color": "#ff7000"},
+		{"at": [0.25, 0.6], "color": "#5400ab"},
+		{"at": [0.35, 0.25], "color": "#ee0011"},
+		{"at": [0.2, 0.4], "color": "#9d0062"}
+	],
+	"upright, nested groups": [
+		{"at": [0.1, 0.1], "color": "#3300cc"},
+		{"at": [0.8, 0.1], "color": "#ff5e00"},
+		{"at": [0.45, 0.3], "color": "#d5002a"},
+		{"at": [0.1, 0.5], "color": "#6b0094"},
+		{"at": [0.8, 0.5], "color": "#ffb000"}
+	],
+	"upright, turned back": [
+		{"at": [0.1, 0.1], "color": "#ff5f00"},
+		{"at": [0.8, 0.1], "color": "#3400cb"},
+		{"at": [0.45, 0.3], "color": "#d5002a"},
+		{"at": [0.1, 0.5], "color": "#ffb100"},
+		{"at": [0.8, 0.5], "color": "#6b0094"}
+	],
+	"upright radial, turned group": [
+		{"at": [0.1, 0.1], "color": "#e4001b"},
+		{"at": [0.8, 0.1], "color": "#fc0003"},
+		{"at": [0.45, 0.3], "color": "#d5002a"},
+		{"at": [0.1, 0.5], "color": "#83007c"},
+		{"at": [0.8, 0.5], "color": "#93006c"}
+	],
+	"turning, turned group": [
+		{"at": [0.1, 0.1], "color": "#ff5f00"},
+		{"at": [0.8, 0.1], "color": "#3400cb"},
+		{"at": [0.45, 0.3], "color": "#d5002a"},
+		{"at": [0.1, 0.5], "color": "#ffb100"},
+		{"at": [0.8, 0.5], "color": "#6b0094"}
+	],
+	"upright line, turned group": [
+		{"at": [0, 0.3], "color": "#ffec00"},
+		{"at": [0.45, 0], "color": "#d5002a"},
+		{"at": [0.9, 0.3], "color": "#0e00f1"},
+		{"at": [0.45, 0.6], "color": "#d60029"},
+		{"at": [0.2, 0], "color": "#ff6700"}
+	]
+}

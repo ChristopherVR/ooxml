@@ -334,7 +334,7 @@ export function normalizeShapes(
 				context.patterned.set(geometry, customPatternCells(paintSheet.cells));
 			const readPaint = (from: Sheet, note: Report, budget: TextBudget) => ({
 				style: shadowScope(
-					shapeStyle(from, context.resources, note, width, height, geometry),
+					shapeStyle(from, context.resources, note, width, height, geometry, toPage),
 					from.cells,
 					type === 'Group' || shape.children.length > 0,
 					depth > 0,

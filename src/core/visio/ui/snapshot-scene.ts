@@ -145,13 +145,22 @@ export function copySnapshotScene(model: VisioDocument): VisioDocument {
 							...(gradient.boundingBoxAngle === undefined
 								? {}
 								: { boundingBoxAngle: gradient.boundingBoxAngle }),
+							...(gradient.inside && { inside: true }),
+							...(gradient.bounds && {
+								bounds: [
+									gradient.bounds[0],
+									gradient.bounds[1],
+									gradient.bounds[2],
+									gradient.bounds[3],
+								] as const,
+							}),
 						}
 					: gradient.type === 'radial'
 						? {
 								type: 'radial' as const,
 								center: [gradient.center[0], gradient.center[1]] as const,
 								radius: gradient.radius,
-								...fields(gradient, ['coordinateSpace']),
+								...fields(gradient, ['coordinateSpace', 'radiusY']),
 							}
 						: {
 								type: 'regions' as const,

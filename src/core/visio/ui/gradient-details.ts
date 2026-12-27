@@ -31,6 +31,11 @@ export function assertVisioFillGradient(
 	if (gradient.type === 'linear') {
 		if (gradient.boundingBoxAngle !== undefined)
 			finite(gradient.boundingBoxAngle, 'gradient bounding-box angle', -360, 360);
+		if (gradient.bounds) {
+			if (gradient.bounds.length !== 4) throw new Error('The scene has invalid gradient bounds.');
+			for (const [index, value] of gradient.bounds.entries())
+				finite(value, 'gradient bounds', index < 2 ? -20_000 : 0, 40_000);
+		}
 		if (gradient.start.length !== 2 || gradient.end.length !== 2)
 			throw new Error('The scene has invalid gradient endpoints.');
 		for (const value of [...gradient.start, ...gradient.end])
@@ -51,7 +56,9 @@ export function assertVisioFillGradient(
 				gradient.coordinateSpace === 'local' ? -20_000 : 0,
 				gradient.coordinateSpace === 'local' ? 20_000 : 1,
 			);
-		finite(gradient.radius, 'gradient radius', Number.MIN_VALUE, 20_000);
+		finite(gradient.radius, 'gradient radius', Number.MIN_VALUE, 40_000);
+		if (gradient.radiusY !== undefined)
+			finite(gradient.radiusY, 'gradient radius', Number.MIN_VALUE, 40_000);
 	} else {
 		if (gradient.coordinateSpace !== undefined && gradient.coordinateSpace !== 'shape')
 			throw new Error('The scene has invalid region gradient coordinates.');

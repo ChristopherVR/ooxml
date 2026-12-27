@@ -58,16 +58,20 @@ export function visioSampledStopsKey(paint: VisioGradientPaint): string {
 export function visioStrokeGradient(
 	source: VisioFillGradient | undefined,
 	lineWidth: number,
-	/** Width and height of the stroked bounds and, unless it is 0, 0, their lower left corner. */
-	size?: readonly [width: number, height: number, x?: number, y?: number],
+	/** The shape's size, for a gradient that does not say what it spans. */
+	size?: readonly [number, number],
 ): VisioFillGradient | undefined {
 	let gradient = source;
-	if (gradient?.type === 'linear' && gradient.boundingBoxAngle !== undefined && size) {
-		const { boundingBoxAngle, ...physical } = gradient;
-		const [left, bottom] = [(size[2] ?? 0) - lineWidth / 2, (size[3] ?? 0) - lineWidth / 2];
+	const margin = gradient?.type === 'linear' && gradient.inside ? 0 : lineWidth / 2;
+	const spanned =
+		gradient?.type === 'linear' ? (gradient.bounds ?? (size && [0, 0, ...size])) : undefined;
+	if (gradient?.type === 'linear' && gradient.boundingBoxAngle !== undefined && spanned) {
+		const { boundingBoxAngle, bounds: _, ...physical } = gradient;
+		const [x, y, width, height] = spanned;
+		const [left, bottom] = [x! - margin, y! - margin];
 		const endpoints = linearGradientEndpoints(
-			size[0] + lineWidth,
-			size[1] + lineWidth,
+			width! + 2 * margin,
+			height! + 2 * margin,
 			-boundingBoxAngle * 60_000,
 		);
 		return {
@@ -80,8 +84,7 @@ export function visioStrokeGradient(
 		// Native stroke paint spans the stroke's outer bounds, including its physical half-width.
 		const dx = gradient.end[0] - gradient.start[0],
 			dy = gradient.end[1] - gradient.start[1],
-			length = Math.hypot(dx, dy),
-			margin = lineWidth / 2;
+			length = Math.hypot(dx, dy);
 		if (length > 0)
 			gradient = {
 				...gradient,

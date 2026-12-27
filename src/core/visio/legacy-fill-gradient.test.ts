@@ -126,10 +126,14 @@ it('retains native radial centers, independent alpha and normalized radii throug
 	const reopened = await parseVsdx(saved.bytes);
 	const snapshot = copySnapshotScene(document);
 	for (const [index, center] of centers.entries()) {
+		// The ellipse that fills the outline, 2 by 1 inches on a sheet drawn at half its size.
+		const radius = index === 4 ? 0.73 : 1.4;
 		const expected = {
 			type: 'radial',
-			center,
-			radius: index === 4 ? 0.73 : 1.4,
+			coordinateSpace: 'local',
+			center: [center[0], center[1]! / 2],
+			radius,
+			radiusY: radius / 2,
 			stops: [
 				{ offset: 0, color: '#00ff00', opacity: 0.75 },
 				{ offset: 1, color: '#0000ff', opacity: 0.4 },
