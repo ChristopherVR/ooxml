@@ -21,16 +21,19 @@ export async function prepareImages(
 		const localReport: Report = (code, message, extra) =>
 			report(code, message, { part: sourcePart, shapeId: shape.id, ...extra });
 		if (shape.foreignData) {
-			if (shape.foreignData.getAttribute('ForeignType') === 'EnhMetaFile') {
-				const vector = await inspectEmbeddedVisioMetafile(
+			const type = shape.foreignData.getAttribute('ForeignType');
+			if (type === 'EnhMetaFile' || type === 'MetaFile') {
+				const drawn = await inspectEmbeddedVisioMetafile(
 					pkg,
 					sourcePart,
 					shape.foreignData,
 					localReport,
 					converter,
 				);
-				if (vector) shape.foreignVector = vector;
-			} else if (shape.foreignData.getAttribute('ForeignType') === 'Object') {
+				if (drawn?.vector) shape.foreignVector = drawn.vector;
+				if (drawn?.image) shape.image = drawn.image;
+				if (drawn?.leftOut) shape.leftOut = true;
+			} else if (type === 'Object') {
 				const equation = await readEmbeddedEquationPreview(
 					pkg,
 					sourcePart,

@@ -214,13 +214,27 @@ describe('opt-in isolated package converter integration', () => {
 		expect(codes(model)).not.toContain('emf-rendering-disabled');
 		expect(codes(model)).not.toContain('unsupported-foreign-object');
 	});
-	it.each([new Uint8Array([1]), emf([record(34, [-1])]), emf([record(70, [4, 0x2b464d45])])])(
-		'never converts unsupported or malformed parts',
+	it('never converts a part that is no metafile', async () => {
+		const converter = vi.fn(async () => inertTree());
+		const model = await parseVsdx(await build(new Uint8Array([1])), {
+			metafileConverter: converter,
+		});
+		expect(converter).not.toHaveBeenCalled();
+		expect(model.pages[0]!.shapes[0]).not.toHaveProperty('foreignVector');
+		expect(model.pages[0]!.shapes[0]).not.toHaveProperty('image');
+	});
+	it.each([emf([record(34, [-1])]), emf([record(70, [4, 0x2b464d45])])])(
+		'keeps a metafile outside the admitted subset as a picture',
 		async (bytes) => {
 			const converter = vi.fn(async () => inertTree());
 			const model = await parseVsdx(await build(bytes), { metafileConverter: converter });
-			expect(converter).not.toHaveBeenCalled();
-			expect(model.pages[0]!.shapes[0]!.foreignVector).toBeUndefined();
+			expect(converter).toHaveBeenCalledOnce();
+			expect(model.pages[0]!.shapes[0]).not.toHaveProperty('foreignVector');
+			expect(model.pages[0]!.shapes[0]!.image).toMatchObject({
+				mimeType: 'image/svg+xml',
+				sourceMimeType: 'image/x-emf',
+			});
+			expect(codes(model)).toContain('emf-picture-rendering');
 		},
 	);
 	it.each([
@@ -239,7 +253,8 @@ describe('opt-in isolated package converter integration', () => {
 			expect(model.pages).toHaveLength(1);
 			expect(model.pages[0]!.shapes[0]!.foreignVector).toBeUndefined();
 			expect(JSON.stringify(model)).not.toContain('private converter detail');
-			expect(codes(model)).toContain('unsupported-foreign-object');
+			expect(codes(model).join()).toMatch(/emf-picture-(?:unreadable|content)/u);
+			expect(codes(model)).not.toContain('unsupported-foreign-object');
 		},
 	);
 	it('shares one validated conversion across repeated references and bounds unique asset attempts', async () => {
@@ -264,12 +279,55 @@ describe('opt-in isolated package converter integration', () => {
 			},
 		});
 		const model = await parseVsdx(input, { metafileConverter: converter });
-		expect(converter).toHaveBeenCalledTimes(8);
-		expect(codes(model)).toContain('emf-conversion-document-limit');
+		expect(converter).toHaveBeenCalledTimes(10);
 		expect(model.pages[0]!.shapes[0]!.foreignVector!.vector).toBe(
 			model.pages[0]!.shapes[10]!.foreignVector!.vector,
 		);
+		// Past the vector budget a metafile is kept as a picture.
 		expect(model.pages[0]!.shapes[8]!.foreignVector).toBeUndefined();
+		expect(model.pages[0]!.shapes[8]!.image).toMatchObject({ sourceMimeType: 'image/x-emf' });
+	});
+	it('leaves metafiles out once their time is used up, and still opens the drawing', async () => {
+		const now = vi.spyOn(Date, 'now');
+		let clock = 1_000_000;
+		now.mockImplementation(() => clock);
+		const text = record(70, [4, 0x2b464d45]);
+		const converter = vi.fn(async () => {
+			clock += 10_000;
+			return inertTree();
+		});
+		try {
+			const input = await fixture({
+				pages: [
+					{
+						id: '0',
+						contents: `<Shapes>${['a', 'b'].map((id) => shape(id, data.replace('media', id))).join('')}</Shapes>`,
+					},
+				],
+				edit: (zip) => {
+					zip.file(
+						'visio/pages/_rels/page1.xml.rels',
+						relations(
+							['a', 'b']
+								.map((id) =>
+									relation().replace('Id="media"', `Id="${id}"`).replace('item.emf', `${id}.emf`),
+								)
+								.join(''),
+						),
+					);
+					zip.file('visio/media/a.emf', emf([text]));
+					zip.file('visio/media/b.emf', emf([text]));
+				},
+			});
+			const { pages } = await parseVsdx(input, {
+				metafileConverter: converter,
+				limits: { maxRuntimeMs: 60_000 },
+			});
+			expect(converter).toHaveBeenCalledOnce();
+			expect(pages[0]!.shapes.map((item) => !!item.image)).toEqual([true, false]);
+		} finally {
+			now.mockRestore();
+		}
 	});
 	it('does not run a converter for external relationships', async () => {
 		const converter = vi.fn();
@@ -300,7 +358,8 @@ it('inherits converted master media and suppresses it when a local foreign objec
 		y: 0.3,
 		width: 2,
 		height: 1,
-		opacity: 0.75,
+		// Visio leaves metafiles opaque, whatever their Transparency cell says.
+		opacity: 1,
 	});
 	expect(model.pages[0]!.shapes[1]!.foreignVector).toBeUndefined();
 });

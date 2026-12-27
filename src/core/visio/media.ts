@@ -5,6 +5,7 @@ import { inspectPicture, inspectPictureInput, type VisioPictureInfo } from './pi
 import { svgPictureBytes } from '../drawingml/static-svg-picture';
 import { svgRelationshipId } from './svg-original';
 import type { VisioImage } from './model';
+import { keptPicture, pictureMemory, VISIO_BITMAP_MS } from './picture-memory';
 
 export type { VisioPictureInfo } from './picture-inspection';
 
@@ -24,6 +25,11 @@ export type { RasterImageErrorCode as VisioImageErrorCode } from '../drawingml/r
 type ImageLimits = Required<VisioImageOptions>;
 const IMAGE = `${NS.r}/image`;
 export const VISIO_RASTER_IMAGE_LIMITS = RASTER_IMAGE_LIMITS;
+/**
+ * Sixteen million pixels, the raster limit, take 64 MB in the uncompressed bitmaps Visio stores. A
+ * package part may take 16 MiB unless the caller raises `maxEntryBytes`.
+ */
+export const VISIO_BITMAP_MAX_BYTES = 64 * 1024 * 1024;
 export class VisioImageError extends Error {
 	constructor(
 		public readonly code: VisioImageErrorCode,
@@ -50,7 +56,14 @@ export function inspectVisioPicture(bytes: Uint8Array): VisioPictureInfo {
 	try {
 		const { mimeType, pixelWidth, pixelHeight, ...info } = inspectPictureInput(bytes);
 		const decode = 'decode' in info && info.decode;
-		return { mimeType, pixelWidth, pixelHeight, ...(decode && { decode }) };
+		const inches = 'inches' in info ? info.inches : undefined;
+		return {
+			mimeType,
+			pixelWidth,
+			pixelHeight,
+			...(decode && { decode }),
+			...(inches && { inches }),
+		};
 	} catch (error) {
 		if (error instanceof RasterImageError) throw new VisioImageError(error.code, error.message);
 		throw error;
@@ -124,10 +137,15 @@ export async function readVisioImagePart(
 		report(code, message, { part: sourcePart });
 		return undefined;
 	};
-	if (pkg.getPartByteLength(target) > limits.maxImageBytes)
+	// Uncompressed bitmaps are kept as PNG, so only that has to fit the limit.
+	const maxBytes =
+		options.maxImageBytes === undefined && target.toLowerCase().endsWith('.bmp')
+			? VISIO_BITMAP_MAX_BYTES
+			: limits.maxImageBytes;
+	if (pkg.getPartByteLength(target) > maxBytes)
 		return omit('image-limit', 'Raster image bytes exceed the configured limit before inflation.');
 	const bytes = await pkg.readBytes(target);
-	if (bytes.length > limits.maxImageBytes)
+	if (bytes.length > maxBytes)
 		return omit('image-limit', 'Raster image bytes exceed the configured limit.');
 	let cache = validationCache.get(pkg);
 	if (!cache) {
@@ -137,7 +155,7 @@ export async function readVisioImagePart(
 	const key = `${target}\0${limits.maxImageBytes}/${limits.maxPixels}/${limits.maxDimension}`;
 	let pending = cache.assets.get(key);
 	if (!pending) {
-		pending = prepareImage(bytes, limits, cache, target);
+		pending = prepareImage(pkg, bytes, limits, cache, target, report);
 		cache.assets.set(key, pending);
 	}
 	try {
@@ -146,6 +164,20 @@ export async function readVisioImagePart(
 		if (error instanceof RasterImageError) return omit(error.code, error.message);
 		throw error;
 	}
+}
+
+/** A stored bitmap as a PNG, unless it cannot be read or the time for bitmaps is used up. */
+async function bitmapPicture(pkg: VisioPackage, bytes: Uint8Array) {
+	const clock = pictureMemory(pkg);
+	if (clock.bitmapMs >= VISIO_BITMAP_MS) return undefined;
+	// The converter loads with the first bitmap; a drawing without one never downloads it.
+	const { visioBitmapToPng } = await import('./bitmap-picture');
+	const started = Date.now();
+	const png = visioBitmapToPng(bytes);
+	const elapsed = Date.now() - started;
+	clock.bitmapMs += elapsed;
+	clock.ms += elapsed;
+	return png;
 }
 
 interface ImageCache {
@@ -157,11 +189,31 @@ interface ImageCache {
 const validationCache = new WeakMap<VisioPackage, ImageCache>();
 
 async function prepareImage(
+	pkg: VisioPackage,
 	bytes: Uint8Array,
 	limits: ImageLimits,
 	cache: ImageCache,
 	target: string,
+	report: Report,
 ): Promise<VisioImage> {
+	if (bytes[0] === 0x42 && bytes[1] === 0x4d) {
+		const png = await keptPicture(pkg, 'bitmap', target, () => bitmapPicture(pkg, bytes));
+		if (!png && pictureMemory(pkg).bitmapMs >= VISIO_BITMAP_MS)
+			report(
+				'bitmap-not-converted',
+				'The bitmaps of this drawing take long to convert; this one is shown as it is stored, without transparency.',
+				{ part: target },
+			);
+		if (
+			png &&
+			png.bytes.length <= limits.maxImageBytes &&
+			png.pixelWidth * png.pixelHeight <= limits.maxPixels &&
+			Math.max(png.pixelWidth, png.pixelHeight) <= limits.maxDimension
+		)
+			return { ...png, sourceMimeType: 'image/bmp' };
+		if (bytes.length > limits.maxImageBytes)
+			throw new RasterImageError('image-limit', 'Raster image bytes exceed the configured limit.');
+	}
 	const info = inspectPicture(bytes, limits, false);
 	const { pixelWidth, pixelHeight } = info;
 	if (info.mimeType === 'image/svg+xml') {

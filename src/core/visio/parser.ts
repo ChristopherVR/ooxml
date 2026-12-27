@@ -32,6 +32,7 @@ import {
 } from './shape-metadata';
 import { readDataRecordsets, type VisioDataRecordset } from './data-recordsets';
 import { VisioPackage, VisioPackageError, type VisioPackageLimits } from './package';
+import { pictureMemory, usePictureCache } from './picture-memory';
 import { editCellCount, editSizeRefusal, MODEL_HEAP, withOperationMemory } from './memory-budget';
 import { DEFAULTS } from './package-common';
 import { normalizeShapes, type ShapeContext } from './shapes';
@@ -55,12 +56,16 @@ import {
 } from './sheet';
 import { listVisioMasters } from './master-list';
 import { adoptSwimlaneContents } from './swimlane-membership';
+import { limitMetafileDrawing } from './metafile-drawing';
 import { readVisioStencilWindows } from './stencil-windows';
 import { readVisioFieldProperties } from './text-field-context';
 import { visioWallClock } from './text-fields';
 
 export interface ParseVsdxOptions {
-	/** Trusted converter package injection. Only supply inside a disposable, externally timed worker. */
+	/**
+	 * Trusted converter package injection. Only supply inside a disposable, externally timed worker:
+	 * its time does not count towards `limits.maxRuntimeMs`, so a read may take up to 90% longer.
+	 */
 	metafileConverter?: VisioMetafileTreeConverter;
 	limits?: Partial<VisioPackageLimits>;
 	images?: VisioImageOptions;
@@ -136,7 +141,7 @@ export async function parseVsdxWithSheets(
 ): Promise<VisioDocument> {
 	const deadline = Date.now() + (options.limits?.maxRuntimeMs ?? 10_000);
 	const checkTime = () => {
-		if (Date.now() >= deadline)
+		if (Date.now() >= deadline + pkg.pausedMs)
 			throw new VisioPackageError('LIMIT_RUNTIME', 'Visio parsing deadline exceeded.');
 	};
 	const maxShapes = option(options.maxShapes, 25_000),
@@ -202,6 +207,8 @@ export async function parseVsdxWithSheets(
 		}
 	}
 	const cache = options.documentCache;
+	if (cache && !sheetOf) usePictureCache(pkg, (cache.pictures ??= {}));
+	if (options.pages) pictureMemory(pkg).pages = options.pages;
 	const cached = cacheMatches(cache?.entry, pkg, options) ? cache!.entry : undefined;
 	const stopRecording = cache && !cached ? pkg.record() : undefined;
 	let level: DocumentLevel;
@@ -300,11 +307,14 @@ export async function parseVsdxWithSheets(
 			metadataBudget: createMetadataBudget(options.metadata),
 			layerBudget: createLayerBudget(),
 		});
-		if (cache && stopRecording)
+		const reads = stopRecording?.();
+		const { open } = pictureMemory(pkg);
+		// A master whose picture the next read tries again is read again with it.
+		if (cache && reads && !reads.some(([part]) => open?.has(part)))
 			cache.entry = {
 				options: optionsKey(options),
 				converter: options.metafileConverter,
-				reads: stopRecording(),
+				reads,
 				level: { ...level, resources: { ...resources } },
 				listed: {
 					documentMasters,
@@ -407,6 +417,7 @@ export async function parseVsdxWithSheets(
 		delete context.visitSheet;
 		normalizeVisioPageGeometry(shapes, drawingToPageScale, checkTime);
 		adoptSwimlaneContents(shapes);
+		limitMetafileDrawing(shapes, localReport);
 		const seen = new Set<string>();
 		const visit = (items: typeof shapes): void => {
 			for (const shape of items) {

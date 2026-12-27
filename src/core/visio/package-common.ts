@@ -29,7 +29,10 @@ export interface VisioPackageLimits {
 	 * expand into a large heap.
 	 */
 	maxXmlHeapPerInputByte: number;
-	/** Elapsed time from open(), including all subsequent reads. */
+	/**
+	 * Elapsed time from open(), including all subsequent reads, but not the time a host's
+	 * `metafileConverter` takes. That adds up to nine tenths of this, and at most nine seconds.
+	 */
 	maxRuntimeMs: number;
 }
 

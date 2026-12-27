@@ -1,3 +1,4 @@
+import { convertMetafileToSvgTree } from 'emf-converter';
 import { describe, expect, it, vi } from 'vitest';
 import { convertVisioMetafile, type VisioMetafileTreeConverter } from './convert-metafile';
 import { emf, record, setWord } from './emf-admission.test-fixtures';
@@ -53,12 +54,24 @@ describe('bounded package conversion adapter', () => {
 	});
 	it.each([
 		null,
-		{ ...tree(), attrs: { ...tree().attrs, width: 99, viewBox: '0 0 99 100' } },
+		{ ...tree(), attrs: { ...tree().attrs, width: 90, viewBox: '0 0 90 100' } },
 		{ ...tree(), children: [{ tag: 'script', attrs: {}, children: [] }] },
 	])('rejects null, wrong dimensions and active output', async (output) => {
 		expect((await convertVisioMetafile(emf([]), async () => output)).status).toBe(
 			'conversion-failed',
 		);
+	});
+	it('places the drawing in the frame the header declares, as Visio does', async () => {
+		// The rectangle takes a fifth of a frame of 1000 by 500 pixels. Visio 16 shows it as a fifth of
+		// the shape, and not over all of it.
+		const bytes = emf([record(43, [200, 100, 400, 300])]);
+		const view = new DataView(bytes.buffer);
+		[200, 100, 400, 300, 0, 0, 10_000, 5000].forEach((n, i) => view.setInt32(8 + i * 4, n, true));
+		const result = await convertVisioMetafile(
+			bytes,
+			convertMetafileToSvgTree as VisioMetafileTreeConverter,
+		);
+		expect(result).toMatchObject({ status: 'ok', vector: { width: 1000, height: 500 } });
 	});
 	it.each([setWord(emf([]), 16, 2048), emf(Array.from({ length: 511 }, () => record(27, [0, 0])))])(
 		'rejects excessive dimensions or records before package execution',

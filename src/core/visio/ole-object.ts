@@ -160,8 +160,12 @@ export async function readEmbeddedOleObject(
 	if (emf || target.endsWith('.wmf')) {
 		const notes: Parameters<Report>[] = [];
 		const keep: Report = (...note) => void notes.push(note);
-		const vector = emf && (await inspectVisioMetafilePart(pkg, preview.target, keep, converter));
-		if (!vector && converter?.toPng) {
+		const drawn =
+			emf || converter
+				? await inspectVisioMetafilePart(pkg, preview.target, keep, converter)
+				: undefined;
+		const { vector, image: picture } = drawn ?? {};
+		if (!vector && !picture && converter?.toPng) {
 			const { drawMetafilePreview } = await import('./metafile-preview');
 			const image = await drawMetafilePreview(pkg, preview.target, converter);
 			if (image) {
@@ -173,9 +177,9 @@ export async function readEmbeddedOleObject(
 			}
 		}
 		for (const note of notes) report(...note);
-		if (!emf)
+		if (!emf && !picture)
 			report('ole-object-wmf-preview', 'The saved WMF preview is preserved. A file icon is shown.');
-		return vector ? { object, vector } : { object };
+		return { object, ...(vector ? { vector } : {}), ...(picture ? { image: picture } : {}) };
 	}
 	const image = await readVisioImagePart(pkg, preview.target, report, options);
 	return image ? { object, image } : { object };

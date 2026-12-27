@@ -2336,10 +2336,10 @@ installed Visio 16 build is used to check that saved files open without repair.
       unsupported previews use a file icon. Native reopen of an embedded document and edit-back
       remain unverified. In-place activation, Convert, links and binary OLE editing remain open. A
       saved WMF or EMF preview is drawn, but shows the file icon when it is damaged, passes the
-      limits for a drawing, has a figure of more than 16 KiB of coordinates, or holds another
-      metafile or an oversized bitmap. Previews are drawn again on every edit. An SVG is not turned
-      into grouped shapes as Visio does, and desktop Visio drops the kept SVG when it saves. EMF
-      pictures cover classic vector records only; WMF and EMF+ pictures cannot be inserted.
+      limits for a drawing or takes too long. With the fonts of the host, previews are drawn again
+      on every edit. An SVG is not turned into grouped shapes as Visio does, and desktop Visio drops
+      the kept SVG when it saves. Only an EMF of classic vector records can be inserted; a WMF, an EMF+
+      or an EMF with text or bitmaps cannot, though a saved one is drawn.
 
 - [ ] **P2** Glow, soft edges and arrowheads, measured against Visio 16 on 2026-12-27
       (`glow-soft-edges-native.md`, `arrow-sizes-native.md`): two arrowheads that overlap on
@@ -2506,11 +2506,6 @@ installed Visio 16 build is used to check that saved files open without repair.
       limits in `picture-clip.ts`, keeps its rectangular frame, with a notice. Corners that cannot be
       rounded are clipped sharp, also with a notice.
 
-- [ ] **P2** A metafile picture is fitted to its shape by the extent of its ink, where Visio fits the
-      frame its header declares: one whose frame is larger than its ink comes out too large and
-      shifted. `emf-converter` 5.1.0 has the option for it (`viewport: 'frame'`); the check of the
-      converted size in `src/core/visio/convert-metafile.ts` has to follow.
-
 - [ ] **P3** Lines of 1 to 1.5 pixels are drawn as wide as they are, where Visio 16 draws them one
       pixel wide (`metafile-lines-native.md`), in shapes and in metafile pictures. Presentation mode
       and stencil icons have no least width of a line yet. A metafile pen of width 0 grows with an
@@ -2519,10 +2514,31 @@ installed Visio 16 build is used to check that saved files open without repair.
       lines are two or more of its pixels wide. A dashed line of a tenth of a point or so is drawn
       thin and pale, where Visio draws it nearly solid.
 
-- [ ] **P2** An EMF picture of more than 512 records is left out of a Visio drawing, with a warning, as
-      is one with text, bitmaps or EMF+ records, one with dashed, dotted or inside-frame pens and one
-      that sets a world transform (`src/core/visio/emf-admission.ts`). A detailed device front passes
-      512 records easily.
+- [ ] **P3** A metafile picture is left out of a Visio drawing, with a notice, when it takes longer than
+      two seconds to draw (tens of thousands of points in a clip path or a hatch), when it becomes more
+      than 8 MiB of SVG, or when the pictures in it have more than 32 million pixels. A drawing gives its
+      pictures nine seconds, the quick ones first, so of more than about four slow ones the others are
+      left out, and quick ones only behind some 80 of them. A computer four times slower than ours may also
+      leave out some of six 24-bit photos of two million pixels (`docs/visio/dev/metafile-conversion.md`).
+
+- [ ] **P3** Hatches in a metafile picture look finer and paler than in the picture Visio 16 exports of
+      the same page.
+
+- [ ] **P2** Thin lines of a metafile that is kept as an SVG picture (one with text, bitmaps, EMF+ or
+      more than 512 records, or a WMF) fade when it is shown smaller than it was drawn, where Visio 16
+      draws them a pixel wide: a line that is black there comes out as light as 218 of 255 at 96 pixels
+      per inch. The width depends on each placement and on the zoom, and an image takes neither from
+      the page. Simple metafiles, drawn as shapes, are right (`metafile-lines-native.md`).
+
+- [ ] **P3** A metafile picture cannot be cropped in Picture Format; the command says so. A crop saved
+      in the file is shown.
+
+- [ ] **P3** A Visio drawing with a picture part of more than 16 MiB, such as an uncompressed bitmap of
+      2,400 by 2,400 pixels, is refused as a whole; Visio opens it. The limit is that of the package
+      (`maxEntryBytes`), read before the part is known to be a picture.
+
+- [ ] **P3** Bitmaps Visio 16 shows as nothing are drawn as the file says: rows stored from the top, RLE8,
+      and V4 or V5 headers with colour masks (`BI_BITFIELDS`). Only output was measured.
 
 - [ ] **P3** The saved preview of an embedded object that is drawn as pixels (a WMF, or an EMF with
       text or pictures) shows its thin lines pale when it is much smaller than its natural size: it is

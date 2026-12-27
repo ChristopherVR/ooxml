@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { VisioDocument, VisioPage, VisioShape } from '../model';
 import type { VisioHyperlink } from '../shape-metadata';
+import { emf, record } from '../emf-admission.test-fixtures';
+import { inspectVisioPicture } from '../media';
 import {
 	normalizeVisioHyperlinkAddress,
 	visioFollowTarget,
@@ -66,6 +68,25 @@ describe('picture placement', () => {
 		const big = visioPictureInsertCommand(page(), { pixelWidth: 9600, pixelHeight: 4800 }, image);
 		expect(big.width).toBeCloseTo(6.8);
 		expect(big.width / big.height).toBeCloseTo(2);
+	});
+	it('takes the size a metafile was made for, not the pixels of the screen it was recorded on', () => {
+		// 80 by 50 mm, recorded on a screen of 3,840 pixels and 597 mm.
+		const bytes = emf([record(43, [0, 0, 90, 90])]);
+		const view = new DataView(bytes.buffer);
+		for (const [at, value] of [
+			[32, 8000],
+			[36, 5000],
+			[72, 3840],
+			[76, 2160],
+			[80, 597],
+			[84, 336],
+		])
+			view.setInt32(at!, value!, true);
+		const info = inspectVisioPicture(bytes);
+		expect([info.pixelWidth, info.pixelHeight]).toEqual([515, 321]);
+		const { width, height } = visioPictureInsertCommand(page(), info, bytes);
+		expect(width).toBeCloseTo(3.1496, 4);
+		expect(height).toBeCloseTo(1.9685, 4);
 	});
 	it('converts to drawing inches on scaled pages and allocates a free shape ID', () => {
 		const shapes = [{ id: '7', children: [] } as unknown as VisioShape];

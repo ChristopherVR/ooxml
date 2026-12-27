@@ -46,6 +46,14 @@ export class ViewerPictureFormat {
 			return 'Select an embedded PNG, JPEG, GIF or TIFF picture.';
 		return undefined;
 	}
+	/** Visio draws a metafile the same whatever its picture cells say, and we cannot crop one. */
+	private bitmapReason(state: ViewerState, use: 'adjust' | 'crop'): string | undefined {
+		const shape = selectedShape(state.document, state.selectedShape, state.pageIndex);
+		if (shape?.image?.sourceMimeType !== 'image/x-emf') return undefined;
+		return use === 'crop'
+			? 'A metafile picture cannot be cropped here.'
+			: 'Brightness and contrast do not change a metafile picture.';
+	}
 	run(action: VisioPictureAction): void {
 		const state = this.controller.state;
 		const target = selectedPicture(state);
@@ -62,6 +70,7 @@ export class ViewerPictureFormat {
 			);
 			return;
 		}
+		if (this.bitmapReason(state, action.type === 'picture-crop' ? 'crop' : 'adjust')) return;
 		const edit: VisioEdit =
 			action.type === 'picture-crop'
 				? { type: 'crop-picture', ...target, crop: action.crop }
@@ -81,11 +90,12 @@ export class ViewerPictureFormat {
 	}
 	render(state: ViewerState): void {
 		const reason = this.reason(state);
+		const adjustReason = reason ?? this.bitmapReason(state, 'adjust');
 		const rasterReason = reason ?? this.rasterReason(state);
 		for (const [selector, disabled] of [
-			['[data-menu="picture-brightness"]', reason],
-			['[data-menu="picture-contrast"]', reason],
-			['[data-menu="picture-crop"]', reason],
+			['[data-menu="picture-brightness"]', adjustReason],
+			['[data-menu="picture-contrast"]', adjustReason],
+			['[data-menu="picture-crop"]', reason ?? this.bitmapReason(state, 'crop')],
 			['[data-menu="picture-compression"]', rasterReason],
 			['[command="picture-auto-balance"]', rasterReason],
 		] as const) {

@@ -40,8 +40,8 @@ export interface EditWorkerLike {
 const EDIT_WORKER_IDLE_MS = 15_000;
 
 /**
- * An editor that keeps a successful worker briefly for another edit. Cancellation, failure,
- * host fonts, and metafile conversion all end the worker.
+ * An editor that keeps a successful worker briefly for another edit. Cancellation, failure
+ * and host fonts end the worker.
  */
 export function createWorkerEditor(
 	factory?: () => EditWorkerLike,

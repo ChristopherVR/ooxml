@@ -1,5 +1,6 @@
 import { inspectVisioEmfAdmission } from './emf-admission';
 import { emfInputView } from './emf-admission-input';
+import { emfFrameSize } from './metafile-played';
 import {
 	VISIO_EMF_CONVERSION_LIMITS,
 	VISIO_EMF_CONVERSION_MAX_DIMENSION,
@@ -18,15 +19,21 @@ export interface VisioMetafileTreeConverter {
 	(
 		bytes: ArrayBuffer,
 		options: {
+			/** What an EMF covers: its drawing (the default) or the frame its header declares. */
+			viewport?: 'bounds' | 'frame';
 			dpiScale: number;
 			maxWidth: number;
 			maxHeight: number;
 			maxCanvasDimension: number;
-			exactRasterOps: false;
+			exactRasterOps?: boolean;
+			maxRecords?: number;
+			timeoutMs?: number;
 			includeSize: true;
 			idPrefix: string;
 		},
 	): Promise<unknown>;
+	/** Loads the converter, so that waiting for the network is not taken for a slow picture. */
+	load?(): Promise<unknown>;
 	/**
 	 * Draws an EMF or WMF as a PNG, normally emf-converter's `convertMetafile`; null when it cannot
 	 * be read. Used for the saved preview of an embedded object that has no admitted vector form.
@@ -57,6 +64,7 @@ export type VisioMetafileConversionResult =
 export async function convertVisioMetafile(
 	input: Uint8Array,
 	converter: VisioMetafileTreeConverter,
+	timeoutMs = 2000,
 ): Promise<VisioMetafileConversionResult> {
 	const source = emfInputView(input);
 	if (!source)
@@ -90,11 +98,14 @@ export async function convertVisioMetafile(
 		};
 	try {
 		const tree = await converter(bytes.buffer, {
+			// Visio stretches the frame over the shape, with whatever margin it has around the drawing.
+			viewport: 'frame',
 			dpiScale: 1,
 			maxWidth: maxDimension,
 			maxHeight: maxDimension,
 			maxCanvasDimension: maxDimension,
 			exactRasterOps: false,
+			timeoutMs,
 			includeSize: true,
 			idPrefix: 'visio-emf-',
 		});
@@ -113,11 +124,17 @@ export async function convertVisioMetafile(
 			maxExpandedOperands: 20000,
 			maxExpandedCommands: 10000,
 		});
-		if (vector.width !== header.pixelWidth || vector.height !== header.pixelHeight)
+		const frame = emfFrameSize(bytes) ?? { width: header.pixelWidth, height: header.pixelHeight };
+		const fit = Math.min(1, maxDimension / Math.max(frame.width, frame.height));
+		// The converter rounds the frame, which is saved in hundredths of a millimeter, to pixels.
+		if (
+			Math.abs(vector.width - frame.width * fit) > 2 ||
+			Math.abs(vector.height - frame.height * fit) > 2
+		)
 			return {
 				status: 'conversion-failed',
 				code: 'dimension-mismatch',
-				message: 'Converter output differs from inclusive EMF bounds.',
+				message: 'Converter output differs from the frame of the EMF.',
 			};
 		return { status: 'ok', vector };
 	} catch (error) {

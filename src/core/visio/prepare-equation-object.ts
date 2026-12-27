@@ -26,6 +26,8 @@ export async function readEmbeddedEquationPreview(
 	const rel = id ? (await pkg.relationships(source)).get(id) : undefined;
 	if (rel?.mode !== 'Internal' || rel.type !== `${NS.r}/package` || !/\.docx$/i.test(rel.target))
 		return;
+	// Noted for a read that is recorded, also when the equations were drawn before.
+	pkg.has(rel.target);
 	let cache = previews.get(pkg);
 	if (!cache) previews.set(pkg, (cache = new Map()));
 	let pending = cache.get(rel.target);

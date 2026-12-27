@@ -61,14 +61,14 @@ describe('Visio picture format round trips', () => {
 			]);
 			const image = copySnapshotScene(await parseVsdx(resized.bytes)).pages[0]?.shapes[0]?.image;
 			expect(image).toMatchObject({
-				mimeType: extension === 'tiff' ? 'image/png' : mime,
+				mimeType: extension === 'svg' ? mime : 'image/png',
 				pixelWidth: 2,
 				pixelHeight: 1,
 				width: 4,
 				height: 2,
 			});
+			if (extension !== 'svg') expect(image?.sourceMimeType).toBe(mime);
 			if (extension === 'tiff') {
-				expect(image?.sourceMimeType).toBe('image/tiff');
 				expect(decodePng(image!.bytes)?.rgb).toEqual(Uint8Array.of(255, 0, 0, 0, 255, 0));
 			}
 			const reopened = await VisioPackage.open(resized.bytes);
