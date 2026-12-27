@@ -164,6 +164,26 @@ describe('clipboard data that another page wrote', () => {
 		expect(await lists({ numFmt: 'decimal' })).toBeUndefined();
 	});
 
+	it('has each comment once, and replies only to one that is none', async () => {
+		const comment = (id: string, parentId?: string) => ({ id, author: 'A', text: id, parentId });
+		const comments = [
+			comment('1'),
+			comment('1'),
+			comment('2', '1'),
+			comment('3', '3'),
+			comment('4', '2'),
+			comment('5', '9'),
+		];
+		const read = await readCopy(JSON.stringify({ version: 1, comments }));
+		expect(read?.comments?.map(({ id, parentId }) => [id, parentId])).toEqual([
+			['1', undefined],
+			['2', '1'],
+			['3', undefined],
+			['4', undefined],
+			['5', undefined],
+		]);
+	});
+
 	it('is pasted only with the copy it came with', async () => {
 		const { from, to } = await open();
 		const sent = send(from.view, 'First', ' done.');

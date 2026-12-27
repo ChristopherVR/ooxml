@@ -33,22 +33,30 @@ import {
 } from './transfer-data';
 
 function readComments(value: unknown): Comment[] {
-	return listOf(value).flatMap((each) => {
-		if (!isFields(each)) return [];
-		const { id, author, text, initials, date, resolved, parentId } = each;
-		if (![id, author, text].every(isText)) return [];
-		return [
-			{
-				id: id as string,
-				author: author as string,
-				text: text as string,
-				...(isText(initials) && { initials }),
-				...(isText(date) && !Number.isNaN(Date.parse(date)) && { date }),
-				...(typeof resolved === 'boolean' && { resolved }),
-				...(isText(parentId) && { parentId }),
-			},
-		];
+	const comments = new Map<string, Comment>();
+	for (const each of listOf(value).flatMap(readComment)) comments.set(each.id, each);
+	// Two with one id, or replies to each other, make a document that cannot be saved.
+	return [...comments.values()].map(({ parentId, ...each }) => {
+		const parent = parentId !== undefined && comments.get(parentId);
+		return parent && parent.parentId === undefined ? { ...each, parentId: parent.id } : each;
 	});
+}
+
+function readComment(each: unknown): Comment[] {
+	if (!isFields(each)) return [];
+	const { id, author, text, initials, date, resolved, parentId } = each;
+	if (![id, author, text].every(isText)) return [];
+	return [
+		{
+			id: id as string,
+			author: author as string,
+			text: text as string,
+			...(isText(initials) && { initials }),
+			...(isText(date) && !Number.isNaN(Date.parse(date)) && { date }),
+			...(typeof resolved === 'boolean' && { resolved }),
+			...(isText(parentId) && { parentId }),
+		},
+	];
 }
 
 /** The bookmarks, each with a start and an end in the text. */
