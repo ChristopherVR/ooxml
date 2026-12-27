@@ -872,7 +872,7 @@ const configs: Options[] = [
 		format: ['esm'],
 		splitting: true,
 		external: [...shared.external, 'ooxml-core/xml'],
-		esbuildPlugins: [siblingEntries, sharedPdfWriter, pdfWriteOnDemand],
+		esbuildPlugins: [siblingEntries, sharedPdfWriter, pdfWriteOnDemand, stripComments],
 		esbuildOptions(options) {
 			options.chunkNames = 'pdf/write/chunks/[name]-[hash]';
 			options.minifySyntax = true;
