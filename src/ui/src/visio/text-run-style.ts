@@ -1,8 +1,13 @@
 import { visioSmallCapsRuns, type VisioTextRun } from 'ooxml-core/visio';
 
-/** Visio's default superscript/subscript size (Document Properties) and baseline offset. */
-const POSITION_SIZE = 2 / 3;
-const POSITION_OFFSET = 1 / 3;
+/**
+ * Superscript and subscript as shares of the font size. Visio 16 takes both from the font
+ * (`OS/2` `ySuperscriptYSize`, `ySuperscriptYOffset` and `ySubscriptYOffset`), which a browser
+ * cannot read; these are the values of Arial and Segoe UI.
+ */
+const POSITION_SIZE = 0.65;
+const SUPERSCRIPT_OFFSET = 0.477;
+const SUBSCRIPT_OFFSET = 0.14;
 
 /** Displayed font size: super- and subscript runs shrink. */
 export const runDisplaySize = (run: VisioTextRun): number =>
@@ -11,9 +16,9 @@ export const runDisplaySize = (run: VisioTextRun): number =>
 /** Baseline shift in text units, down-positive (the text group is y-down). */
 export const runBaselineShift = (run: VisioTextRun): number =>
 	run.position === 'superscript'
-		? -run.fontSize * POSITION_OFFSET
+		? -run.fontSize * SUPERSCRIPT_OFFSET
 		: run.position === 'subscript'
-			? run.fontSize * POSITION_OFFSET
+			? run.fontSize * SUBSCRIPT_OFFSET
 			: 0;
 
 /** Displayed characters for Char.Case; the stored text keeps its own case. */
