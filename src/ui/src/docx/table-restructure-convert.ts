@@ -148,8 +148,10 @@ export function convertRestructuredTable(
 			const width = slot.cell.attrs.widthTwips as TableCell['widthTwips'] | null;
 			if (width != null) cell.widthTwips = width;
 			else delete cell.widthTwips;
+			// An older editor of the room does not say; an undone drag gives the share back.
 			const { widthPercent } = slot.cell.attrs;
-			if (!base && widthPercent > 0) cell.widthPercent = widthPercent;
+			if (!base || node.attrs.tablePropertiesKnown) delete cell.widthPercent;
+			if (width == null && widthPercent > 0) cell.widthPercent = widthPercent;
 			if (slot.offset > 0) {
 				cell.verticalMerge = 'continue';
 				if (!cell.paragraphs.length)
@@ -203,6 +205,7 @@ export function convertRestructuredTable(
 		);
 	const grid = gridOf(node);
 	if (grid) updated.grid = grid as NonNullable<Table['grid']>;
+	else if (node.attrs.tablePropertiesKnown) delete updated.grid;
 	const properties: NonNullable<Table['rowProperties']> = [];
 	node.forEach((row) => properties.push(structuredClone(row.attrs.properties ?? {})));
 	if (properties.some((entry) => Object.keys(entry).length)) updated.rowProperties = properties;

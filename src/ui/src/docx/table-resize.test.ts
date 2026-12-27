@@ -6,7 +6,7 @@ import { loadWordTableTools } from 'ooxml-core/docx/ui';
 import { undo } from 'prosemirror-history';
 import type { Node } from 'prosemirror-model';
 import { ReplaceStep } from 'prosemirror-transform';
-import type { Transaction } from 'prosemirror-state';
+import { TextSelection, type Transaction } from 'prosemirror-state';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { docx } from '../../../core/docx/test-support/compare-docs';
 import type { EditorCore } from './editor-core';
@@ -40,6 +40,13 @@ const TABLES = {
 			tc(2000, p('C')) + tc(1000, p('D')) + tc(2000, '<w:p/>', '<w:vMerge/>'),
 		],
 	),
+	shares: tbl(
+		[2000, 3000],
+		[
+			tc(2000, p('A')) + tc(3000, p('B'), '<w:vMerge w:val="restart"/>'),
+			tc(2000, p('C')) + tc(3000, '<w:p/>', '<w:vMerge/>'),
+		],
+	).replaceAll(/(?<=<w:tcW [^>]*)w:type="dxa"/g, 'w:type="pct"'),
 	nested: tbl(
 		[5000],
 		[tc(5000, tbl([1000, 1500], [tc(1000, p('A')) + tc(1500, p('B'))]) + p('C'))],
@@ -130,6 +137,36 @@ describe('a dragged column border', () => {
 		applyColumnMove(core, tools, at(), { edge: 1, deltaTwips: 200, mode: 'table' });
 		const xml = await saved(element);
 		expect(widths(xml)).toEqual([5000, 1200, 1500]);
+	});
+
+	it('saves the shares of the cells again when it is undone', async () => {
+		const { element, core, at, tools } = await open('shares');
+		applyColumnMove(core, tools, at(), { edge: 1, deltaTwips: 300, mode: 'neighbour' });
+		expect(await saved(element)).not.toContain('w:type="pct"');
+		undo(core.view!.state, core.view!.dispatch);
+		const xml = await saved(element);
+		expect(xml.match(/<w:tcW [^>]*w:type="pct"/g)).toHaveLength(4);
+		expect(widths(xml)).toEqual([2000, 3000, 2000, 3000]);
+	});
+
+	it('moves in a table pasted into a cell of a table with merged cells', async () => {
+		const { element, core, at, tools } = await open('merged');
+		const { view } = core;
+		let end = 0;
+		view!.state.doc.descendants((node, pos) => {
+			if (node.text === 'A') end = pos + 1;
+		});
+		view!.dispatch(view!.state.tr.setSelection(TextSelection.create(view!.state.doc, end)));
+		view!.pasteHTML(
+			'<table width=200><tr><td>1</td><td>2</td></tr></table>',
+			new Event('paste') as ClipboardEvent,
+		);
+		expect(at().nested).toBe(true);
+		const [first] = gridOf(at().table);
+		const drag = { edge: 1, deltaTwips: 200, mode: 'neighbour' } as const;
+		expect(applyColumnMove(core, tools, at(), drag)).toBe(true);
+		expect(gridOf(at().table)[0]).toBe(first! + 200);
+		expect(await saved(element)).toContain(`<w:gridCol w:w="${first! + 200}"/>`);
 	});
 
 	it('moves the indent with the left edge', async () => {

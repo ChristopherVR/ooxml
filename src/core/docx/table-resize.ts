@@ -213,7 +213,9 @@ function settleTable(
 	{ grown, start }: { grown: number; start: number },
 ): void {
 	if (table.widthTwips) next.widthTwips = twips(Math.max(1, table.widthTwips + grown));
-	else if (table.widthPercent !== undefined) next.widthPercent = table.widthPercent * share;
+	// In the steps of the file.
+	else if (table.widthPercent !== undefined)
+		next.widthPercent = Math.round(table.widthPercent * share * 5000) / 5000;
 	const styled = resolveTableLevelProperties(table.style ? { style: table.style } : {}, styles);
 	const alignment = table.alignment ?? styled.alignment;
 	// A centred or right-aligned table has no indent: it is placed again by its new width.
