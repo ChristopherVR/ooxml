@@ -334,7 +334,8 @@ page.addEventListener('file-command', (event) => {
 
 Each `update(bytes)` replaces the file and its picture as one undo step. It rejects, with a message
 to show, when the object was deleted or changed meanwhile or when the bytes are not a file of the
-same format without macros, up to 32 MB. If nothing calls `preventDefault()`, the editor says that
+same format without macros, up to 32 MB. PowerPoint looks for the object on the current slide only,
+so open your editor over the deck: after a change of slide, `update` rejects. If nothing calls `preventDefault()`, the editor says that
 the page has no editor for the object and offers to save a copy.
 
 The file comes from the document, so treat it as untrusted: open it as you open any other file. It
