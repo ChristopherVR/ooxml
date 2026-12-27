@@ -2281,14 +2281,15 @@ installed Visio 16 build is used to check that saved files open without repair.
       (`fills-shadows-native.md` has the recorded behaviour). The text of a shape with fill pattern 0
       casts a shadow in Visio and none here, and so does a picture, around what is opaque in it. The shadow
       of a group leaves out the text, pictures and arrowheads of its members. Oblique and scaled shadows are drawn as plain offset shadows, and
-      inner shadows are left out. A hatched fill casts an even shadow, where Visio casts the hatch
-      itself in the shadow color. A group whose `DisplayMode` comes from a style draws its own
+      inner shadows are left out. A group whose `DisplayMode` comes from a style draws its own
       geometry behind its members, not in front. A line gradient that is on without stops of its own is drawn in the line color, where
       Visio paints it white in a drawing without a theme, and nothing when only one stop is left. In
-      a PDF, a blurred member shadow inside a group's shadow has a hard edge.
+      a PDF, a blurred member shadow inside a group's shadow has a hard edge, and the blurred shadow of
+      a hatch is even.
 
 - [ ] **P2** Theme looks that still differ from Visio 16 (`theme-paint-native.md` has the recorded
-      behaviour). A gradient that does not turn with its shape (`RotateGradientWithShape` 0) and a
+      behaviour). A rectangular gradient that stays upright in a turned shape
+      (`FillGradientDir` 8 to 12 with `RotateGradientWithShape` 0) and a
       theme line gradient with a direction are not drawn as gradients. A line thinner than a pixel is
       drawn paler than Visio's export draws it. The Format Shape pane reads the theme of a group
       member from the page, not from its group. Visio paints its own

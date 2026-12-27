@@ -5,14 +5,19 @@ colours were shifted, and a shape whose width and height are 0 lost its gradient
 
 | | Area |
 |---|---|
-| Fill gradient | the bounds of all geometry sections with a fill, together |
-| Line gradient | the bounds of all sections with a line, half a line width larger on every side |
-| Sections without the fill or line, or hidden by `NoShow` | do not count |
+| Fill gradient (`FillGradientEnabled` 1) | the bounds of all geometry sections with a fill, together |
+| Classic gradient, linear or radial (`FillPattern` 25 to 30 and 36 to 40) | the bounds of all sections, with a fill or not |
+| Classic gradient, rectangular (`FillPattern` 31 to 35) | the bounds of all sections with a fill |
+| Line gradient | the bounds of all sections, with a line or not, half a line width larger on every side |
+| Line gradient of a shape whose fill gradient is on | the bounds of all sections with a line, without the width of the line |
+| Sections hidden by `NoShow` | never count |
 | Curves | their outline, not their control points |
-| `RotateGradientWithShape` 0 on a turned or mirrored shape | the upright bounds of the turned outline, not of its turned box |
+| `RotateGradientWithShape` 0 on a turned or mirrored shape, or in such a group | the bounds of the outline as it lies upright on the page; a line gradient turns all the same |
 
-This holds for linear, radial and path gradients and for those of a theme. The classic gradient patterns 25 to 40 follow it as
-well; their colours between the ends still differ from Visio's.
+The rules on sections and groups were recorded with [another drawing](gradient-sections-native.md). They hold for linear, radial,
+rectangular and path gradients and for those of a theme. A rectangular gradient that has to stay upright in a turned shape is
+still filled with its foreground colour. The classic gradients follow Visio's SVG export between their ends; its PNG export
+blends them differently.
 
 ![Visio 16, the renderer before the fix and after it](gradient-area-native.png)
 
