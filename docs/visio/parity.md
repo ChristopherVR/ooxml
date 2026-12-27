@@ -1451,7 +1451,7 @@ writing a doubtful size:
 - A line that fits or overflows by less than the tolerance (0.05% with the
   built-in tables).
 - Bulleted paragraphs, and superscript and subscript in a font whose numbers are not known
-  (`visio-font-measures.generated.ts` has those of the common ones) or with letter spacing. Small caps, all caps
+  (`visio-font-measures.generated.ts` has those of the common ones). Small caps, all caps
   and initial capitals are measured as they are drawn.
 - A size formula that needs more than arithmetic around the two text
   functions, another shape whose formulas read the resized shape, and a glued
