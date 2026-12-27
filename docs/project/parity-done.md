@@ -6088,6 +6088,13 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `src/ui/src/visio/viewer-text-features.ts`). Evidence:
       `src/ui/src/visio/viewer-inline-text.test.ts`.
 
+- [x] **P1** Fill, line, text and effect cells that follow the theme take the value Visio 16 gives
+      them, cell by cell: Quick Style colors, matrices and variants, pattern fills, gradients with an
+      angle, direction or stop of their own, line weight, cap, pattern, rounding and line ends, and
+      the scheme of the group a shape is in. A fill style passes on glow, soft edges, reflection and
+      bevel. Evidence: `src/core/visio/theme-paint-native.test.ts`, recorded from Visio 16
+      (`theme-paint-native.md`).
+
 ## Review history
 
 - 2026-10-30: first edition, from a fan-out code review of all four products and the shared

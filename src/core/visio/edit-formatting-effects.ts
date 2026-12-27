@@ -12,7 +12,7 @@ import type { FormattingWrite } from './edit-formatting';
 import { assertFormattingText } from './edit-formatting-rows';
 import { formattingRowContext, type FormattingRowContext } from './edit-style-admission';
 import { shapeThemeContext } from './edit-formatting-theme-context';
-import { themeColor } from './theme-resolve';
+import { themePaint } from './theme-paint';
 
 /** Theme colour slots offered by the gallery: 0 is Dark 1, 2-7 are Accent 1-6. */
 export const VISIO_QUICK_STYLE_COLORS = [0, 2, 3, 4, 5, 6, 7] as const;
@@ -166,10 +166,8 @@ export async function quickStyleWrites(
 	];
 	const cells: Cells = new Map(sheet.cells);
 	for (const [name, value] of selectors) cells.set(name, { value: String(value) });
-	const ignore = () => {};
-	const themed = ['FillForegnd', 'LineColor', 'Color'].every(
-		(name) => themeColor(cells, name, resources, ignore, true) !== undefined,
-	);
+	const theme = themePaint(cells, resources);
+	const themed = !!theme.fill?.color && !!theme.line?.color && !!theme.font?.color;
 	for (const [name, value, category] of selectors) add(name, value, category);
 	const fallback = visioFallbackQuickStyle(style);
 	const paint = (name: string, category: FormattingWrite['category'], color: string) =>

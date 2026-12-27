@@ -2245,10 +2245,16 @@ installed Visio 16 build is used to check that saved files open without repair.
       arrowheads of its members. Oblique and scaled shadows are drawn as plain offset shadows, and
       inner shadows are left out. A hatched fill casts an even shadow, where Visio casts the hatch
       itself in the shadow color. A group whose `DisplayMode` comes from a style draws its own
-      geometry behind its members, not in front. A theme gradient with an angle, direction or stop of its own falls back to its base
-      color. A line gradient that is on without stops of its own is drawn in the line color, where
+      geometry behind its members, not in front. A line gradient that is on without stops of its own is drawn in the line color, where
       Visio paints it white in a drawing without a theme, and nothing when only one stop is left. In
       a PDF, a blurred member shadow inside a group's shadow has a hard edge.
+
+- [ ] **P2** Theme looks that still differ from Visio 16 (`theme-paint-native.md` has the recorded
+      behaviour). A gradient that does not turn with its shape (`RotateGradientWithShape` 0) and a
+      theme line gradient with a direction are not drawn as gradients. The reflection of a group is
+      not drawn for its members. A line thinner than a pixel is drawn paler than Visio's export
+      draws it. A layer's color does not replace the colors of its shapes. The Format Shape pane
+      reads the theme of a group member from the page, not from its group.
 
 - [ ] **P1** Legacy `.vsd` is preview only (no groups, masters, styles, connections, layers or
       text formats; no conversion or editing). `.vdx` opens as a read-only preview
@@ -2491,8 +2497,7 @@ installed Visio 16 build is used to check that saved files open without repair.
 - [ ] **P1** Embellishment writes the page's EmbellishmentIndex (Low, Medium, High as 1, 2, 3,
       the `embellishment` values of the theme's variants); Visio 16 resolves no shape cell from it,
       so there is nothing to draw, but what its Embellishment gallery does to the variant index is
-      unverified. Themed arrowheads are read from the connector line style (Visio 16's own themes
-      carry none). Visio's own schemes other than our six built-in themes cannot be picked; Visio
+      unverified. Visio's own schemes other than our six built-in themes cannot be picked; Visio
       does not name our scheme IDs.
 
 - [ ] **P1** Local add-in manifests cannot be installed in Visio; the controls say why. The manifest

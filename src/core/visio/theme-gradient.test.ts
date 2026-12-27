@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseVsdx } from './parser';
 import { linearGradientEndpoints } from './theme-gradient';
-import { generatedTheme, themeFixture } from './theme-fixtures';
+import { generatedTheme, placeholder, themeFixture } from './theme-fixtures';
 import { cell, row, section } from './test-fixtures';
 
 const stop = (position: number, color = '<a:schemeClr val="phClr"/>') =>
@@ -33,6 +33,7 @@ describe('normalized Visio theme gradients', () => {
 			type: 'linear',
 			start: [2, 2],
 			end: [2, 0],
+			interpolation: 'sigma-gamma22',
 			stops: [
 				{ offset: 0, color: '#123456', opacity: 1 },
 				{ offset: 1, color: '#ffffff', opacity: 1 },
@@ -90,17 +91,11 @@ describe('normalized Visio theme gradients', () => {
 		expect(result.shape.style.fillGradient?.stops.map((item) => item.offset)).toEqual([0, 0, 0.82]);
 	});
 	it.each([
-		gradient({ angle: '21600000' }),
 		gradient({ angle: '5bad' }),
-		gradient({ linear: '<a:path path="circle"/>' }),
-		gradient().replace('rotWithShape="1"', 'rotWithShape="0"'),
 		gradient({ stops: stop(0) }),
-		gradient({ stops: stop(80000) + stop(20000) }),
 		gradient({ stops: stop(0) + stop(100001) }),
-		gradient({ stops: stop(0).repeat(33) }),
 		gradient({
-			stops:
-				stop(0) + stop(100000, '<a:schemeClr val="phClr"><a:satMod val="50000"/></a:schemeClr>'),
+			stops: stop(0) + stop(100000, '<a:schemeClr val="phClr"><a:gray/></a:schemeClr>'),
 		}),
 	])('leaves unsupported gradients as diagnosed solid fallbacks', async (fill) => {
 		const result = await parse(fill);
@@ -110,17 +105,60 @@ describe('normalized Visio theme gradients', () => {
 			true,
 		);
 	});
-	it.each([
-		cell('FillGradientAngle', 0),
-		cell('Width', 0),
-		section('FillGradient', row(0, '', cell('GradientStopColor', '#ff0000'))),
-	])('does not overwrite saved local gradient overrides', async (contents) => {
-		const result = await parse(gradient(), contents);
-		expect(result.shape.style.fillGradient).toBeUndefined();
-		expect(result.diagnostics.some((item) => item.code === 'unsupported-theme-gradient')).toBe(
-			true,
-		);
+	it('lets the angle, direction and stops of the shape override the theme one by one', async () => {
+		expect(
+			(await parse(gradient(), cell('FillGradientAngle', 0))).shape.style.fillGradient,
+		).toEqual(expect.objectContaining({ type: 'linear', start: [0, 1], end: [4, 1] }));
+		expect(
+			(await parse(gradient(), cell('FillGradientDir', 3))).shape.style.fillGradient,
+		).toMatchObject({ type: 'radial', center: [2, 1] });
+		const themed = row(1, '', cell('GradientStopColor', 'Themed'));
+		const own = section('FillGradient', row(0, '', cell('GradientStopColor', '#ff0000')) + themed);
+		expect((await parse(gradient(), own)).shape.style.fillGradient?.stops).toEqual([
+			{ offset: 0, color: '#ff0000', opacity: 1 },
+			{ offset: 1, color: '#ffffff', opacity: 1 },
+		]);
 	});
+	it.each([
+		['circle', undefined, 'radial'],
+		['circle', '50000,130000,50000,-30000', 'radial'],
+		['rect', '50000,50000,50000,50000', 'regions'],
+		['shape', '50000,50000,50000,50000', 'regions'],
+		['circle', '10000,20000,30000,40000', 'linear'],
+	])('reads the path gradient %s %s', async (path, rect, type) => {
+		const [l, t, r, b] = rect?.split(',') ?? [];
+		const inner = rect ? `<a:fillToRect l="${l}" t="${t}" r="${r}" b="${b}"/>` : '';
+		const result = await parse(gradient({ linear: `<a:path path="${path}">${inner}</a:path>` }));
+		expect(result.shape.style.fillGradient?.type).toBe(type);
+	});
+	it('counts the rows up to the first that lies before the one above it', async () => {
+		const read = async (stops: string) => (await parse(gradient({ stops }))).shape.style;
+		expect(
+			(await read(stop(0) + stop(70000) + stop(30000))).fillGradient?.stops.map((s) => s.offset),
+		).toEqual([0, 0.7]);
+		const nothing = await read(stop(80000) + stop(20000));
+		expect(nothing.fillGradient).toBeUndefined();
+		expect(nothing.fill).toBe('none');
+	});
+	it.each([0, 1])('is on when the cell is themed, over fill pattern %s', async (pattern) => {
+		const { shape } = await parse(
+			gradient(),
+			cell('FillPattern', pattern) + cell('FillGradientEnabled', 'Themed'),
+		);
+		expect(shape.style.fillGradient?.stops).toHaveLength(2);
+	});
+	it.each([0, 1])(
+		'paints the white stop of the root when only the shape turns a gradient on (pattern %s)',
+		async (pattern) => {
+			const contents =
+				cell('FillPattern', pattern) +
+				cell('FillForegnd', '#112233') +
+				cell('FillGradientEnabled', 1);
+			const { shape } = await parse(placeholder, contents);
+			expect(shape.style.fillGradient).toBeUndefined();
+			expect(shape.style.fill).toBe('#ffffff');
+		},
+	);
 	it('honors cached disabled gradients and solid literal overrides', async () => {
 		expect(
 			(await parse(gradient(), cell('FillGradientEnabled', 0))).shape.style.fillGradient,

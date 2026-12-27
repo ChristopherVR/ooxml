@@ -3,15 +3,9 @@ import { onlyFillStop, savedShapeGradient } from './saved-fill-gradient';
 import { legacyFillGradient } from './legacy-fill-gradient';
 import { cachedFillPattern } from './fill-pattern';
 import { clampUnitInterval } from '../color/color-primitives';
-import { themeLinearGradient } from './theme-gradient';
 import { themeEffects } from './theme-effects';
 import { themeFontFamily } from './theme-font';
-import {
-	themeLineWeight,
-	reportThemeEffects,
-	themeSolidLinePattern,
-	themeArrow,
-} from './theme-line';
+import { reportThemeEffects } from './theme-line';
 import { lineCap } from './line-style';
 import { linePattern } from './line-pattern';
 import { sourcePaint } from './source-paint';
@@ -26,7 +20,7 @@ import {
 } from './bevel-3d';
 import { isUndrawnBevelMaterial } from './bevel-shading';
 import { themeSolid } from './theme-solid';
-import { rootThemeSelected, themeColor, type ThemeResources } from './theme-resolve';
+import { rootThemeSelected, type ThemeResources } from './theme-resolve';
 import { textBackground } from './text-background';
 import { characterExtras } from './text-character';
 import { textFieldDisplay } from './text-field-display';
@@ -75,8 +69,6 @@ export function color(
 	fallback: string,
 	resources: Resources,
 	report: Report,
-	themeCells: Cells = cells,
-	gradientRendered = false,
 ): string {
 	const value = cells.get(name)?.value;
 	if (value === undefined) return fallback;
@@ -84,10 +76,6 @@ export function color(
 	if (/^\d+$/.test(value)) {
 		const entry = resources.colors.get(value) ?? PALETTE[Number(value)];
 		if (entry && /^#[0-9a-f]{6}$/i.test(entry)) return entry;
-	}
-	if (value === 'Themed') {
-		const resolved = themeColor(themeCells, name, resources, report, gradientRendered);
-		if (resolved) return resolved;
 	}
 	report('unsupported-color', `Cell ${name} uses an unresolved color; a default was used.`);
 	return fallback;
@@ -116,8 +104,7 @@ export function shapeStyle(
 	const legacyGradient = savedGradient
 		? undefined
 		: legacyFillGradient(cells, width, height, (name) => color(cells, name, '', resources, report));
-	const fillGradient =
-		savedGradient ?? legacyGradient ?? themeLinearGradient(sheet, resources, width, height, report);
+	const fillGradient = savedGradient ?? legacyGradient;
 	const onlyStop =
 		fillGradient || !rootThemeSelected(cells, resources) ? undefined : onlyFillStop(sheet);
 	const unfilled =
@@ -205,9 +192,7 @@ export function shapeStyle(
 			'unsupported-bevel',
 			'Bottom bevels are not drawn (Visio 16 shows no change on the front of a shape).',
 		);
-	const themedBegin = themeArrow(cells, resources, 'Begin');
-	const themedEnd = themeArrow(cells, resources, 'End');
-	const cap = lineCap(cells, resources, report);
+	const cap = lineCap(cells, report);
 	// The geometry reader reports a bad value; here it is only shown to the user.
 	const rounding = number(cells, 'Rounding', 0, () => {});
 	return {
@@ -215,25 +200,23 @@ export function shapeStyle(
 			? 'none'
 			: onlyStop
 				? color(onlyStop, 'GradientStopColor', '#ffffff', resources, report)
-				: color(cells, 'FillForegnd', '#ffffff', resources, report, cells, !!fillGradient),
+				: color(cells, 'FillForegnd', '#ffffff', resources, report),
 		...(fillGradient ? { fillGradient } : {}),
 		...(fillPattern ? { fillPattern } : {}),
 		...sourcePaint(cells, (name, fallback) => color(cells, name, fallback, resources, () => {})),
 		lineColor: color(cells, 'LineColor', '#000000', resources, report),
 		...(lineGradient ? { lineGradient } : {}),
-		lineWidth:
-			themeLineWeight(cells, resources, report) ??
-			Math.max(0, number(cells, 'LineWeight', 0.01, report)),
+		lineWidth: Math.max(0, number(cells, 'LineWeight', 0.01, report)),
 		...(cap === undefined ? {} : { lineCap: cap }),
-		...(themeSolidLinePattern(cells, resources) ?? linePattern(cells, report, cap)),
+		...linePattern(cells, report, cap),
 		// The stops of a gradient carry their own transparency: Visio ignores FillForegndTrans.
 		fillOpacity:
 			fillGradient || fillPattern ? 1 : opacity(number(cells, 'FillForegndTrans', 0, report)),
 		lineOpacity: lineGradient ? 1 : opacity(number(cells, 'LineColorTrans', 0, report)),
-		startArrow: themedBegin?.code ?? number(cells, 'BeginArrow', 0, report),
-		endArrow: themedEnd?.code ?? number(cells, 'EndArrow', 0, report),
-		startArrowSize: themedBegin?.size ?? number(cells, 'BeginArrowSize', 2, report),
-		endArrowSize: themedEnd?.size ?? number(cells, 'EndArrowSize', 2, report),
+		startArrow: number(cells, 'BeginArrow', 0, report),
+		endArrow: number(cells, 'EndArrow', 0, report),
+		startArrowSize: number(cells, 'BeginArrowSize', 2, report),
+		endArrowSize: number(cells, 'EndArrowSize', 2, report),
 		...(rounding > 0 && rounding <= 100 ? { rounding } : {}),
 		...(shadow ? { shadow } : {}),
 		...effects,
@@ -298,7 +281,7 @@ function runStyle(
 	return {
 		fontFamily: fontOf(cells, resources, themeCells).family,
 		fontSize: Math.max(0.001, number(cells, 'Size', 10 / 72, report)),
-		color: color(cells, 'Color', '#000000', resources, report, themeCells),
+		color: color(cells, 'Color', '#000000', resources, report),
 		...(transparency > 0 ? { opacity: 1 - Math.round(transparency * 255) / 255 } : {}),
 		bold: !!(bits & 1),
 		italic: !!(bits & 2),

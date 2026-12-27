@@ -135,7 +135,7 @@ describe('Visio cached line-pattern normalization', () => {
 		]);
 	});
 	it.each(['solid', 'sysDash'])(
-		'resolves saved solid theme dashes but leaves %s spacing unresolved',
+		'draws a themed line solid whatever its prstDash, as Visio does (%s)',
 		async (dash) => {
 			const theme = generatedTheme().replaceAll(
 				'<a:ln>',
@@ -147,9 +147,7 @@ describe('Visio cached line-pattern normalization', () => {
 				);
 				expect(doc.pages[0]!.shapes[0]!.style.lineDash).toBeUndefined();
 				expect(doc.pages[0]!.shapes[0]!.style.linePattern).toBe(1);
-				expect(doc.diagnostics.some(({ code }) => code === 'unresolved-line-pattern')).toBe(
-					dash !== 'solid',
-				);
+				expect(doc.diagnostics.map(({ code }) => code)).not.toContain('unresolved-line-pattern');
 			}
 		},
 	);

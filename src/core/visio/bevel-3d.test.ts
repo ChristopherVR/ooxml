@@ -9,7 +9,6 @@ import { assertViewableDocument } from './ui/scene-validation';
 import { attribute, children } from './sheet';
 import { cell, fixture, shape, rectangle } from './test-fixtures';
 import { themeFixture } from './theme-fixtures';
-import { themeArrow } from './theme-line';
 
 const target = { type: 'format-shape' as const, pageId: '0', shapeId: '1' };
 const plain = (extra = '') =>
@@ -87,6 +86,5 @@ describe('Theme arrowheads', () => {
 	it('keeps a literal arrowhead and ignores a non-themed cell', async () => {
 		const bytes = await themeFixture({ contents: cell('EndArrow', 4) });
 		expect((await read(bytes)).style.endArrow).toBe(4);
-		expect(themeArrow(new Map([['EndArrow', { value: '4' }]]), {} as never, 'End')).toBeUndefined();
 	});
 });

@@ -2,12 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { lineCap } from './line-style';
 import { parseVsdx } from './parser';
 import type { Cells } from './sheet';
-import type { ThemeResources } from './theme-resolve';
 import { generatedTheme, themeFixture } from './theme-fixtures';
 import { cell, fixture, shape } from './test-fixtures';
 
 const caps = (value: string): Cells => new Map([['LineCap', { value }]]);
-const resources: ThemeResources = {};
 async function themed(cap: string | undefined, contents = cell('LineCap', 'Themed')) {
 	const theme = generatedTheme().replaceAll(
 		'<a:ln>',
@@ -24,17 +22,17 @@ describe('Visio normalized line caps', () => {
 		['2', 'square'],
 	] as const)('matches native cached %s to %s', (value, expected) => {
 		const report = vi.fn();
-		expect(lineCap(caps(value), resources, report)).toBe(expected);
+		expect(lineCap(caps(value), report)).toBe(expected);
 		expect(report).not.toHaveBeenCalled();
 	});
 	it('leaves absent caps undefined instead of manufacturing a ShapeSheet default', () => {
 		const report = vi.fn();
-		expect(lineCap(new Map(), resources, report)).toBeUndefined();
+		expect(lineCap(new Map(), report)).toBeUndefined();
 		expect(report).not.toHaveBeenCalled();
 	});
 	it.each(['3', '-1', '0.5', '255'])('diagnoses out-of-range cached %s', (value) => {
 		const report = vi.fn();
-		expect(lineCap(caps(value), resources, report)).toBeUndefined();
+		expect(lineCap(caps(value), report)).toBeUndefined();
 		expect(report).toHaveBeenCalledWith('invalid-line-cap', expect.any(String));
 	});
 	it.each([
@@ -48,12 +46,12 @@ describe('Visio normalized line caps', () => {
 		'0' + ' '.repeat(129),
 	])('rejects unusable cached %s', (value) => {
 		const report = vi.fn();
-		expect(lineCap(caps(value), resources, report)).toBeUndefined();
+		expect(lineCap(caps(value), report)).toBeUndefined();
 		expect(report).toHaveBeenCalledWith('missing-cached-value', expect.any(String));
 	});
 	it('does not evaluate formula-only cells', () => {
 		const report = vi.fn();
-		expect(lineCap(new Map([['LineCap', { formula: '1+1' }]]), resources, report)).toBeUndefined();
+		expect(lineCap(new Map([['LineCap', { formula: '1+1' }]]), report)).toBeUndefined();
 		expect(report).toHaveBeenCalledWith('missing-cached-value', expect.any(String));
 	});
 	it.each([
@@ -82,7 +80,7 @@ describe('Visio normalized line caps', () => {
 		async (cap) => {
 			const result = await themed(cap);
 			expect(result.style.lineCap).toBeUndefined();
-			expect(result.codes).toContain('unsupported-theme-line-cap');
+			expect(result.codes).toContain('unresolved-line-cap');
 		},
 	);
 	it('leaves unresolved themed cap absent without selecting a guessed theme', async () => {
@@ -98,12 +96,12 @@ describe('Visio normalized line caps', () => {
 			cell('LineCap', 0, 'THEMEVAL()') + cell('LineWeight', 'Themed'),
 		);
 		expect(result.style.lineCap).toBe('round');
-		expect(result.codes).not.toContain('unsupported-theme-line-cap');
+		expect(result.codes).not.toContain('unresolved-line-cap');
 	});
 	it('does not import theme caps when only line width is themed', async () => {
 		const result = await themed('unknown', cell('LineWeight', 'Themed'));
 		expect(result.style.lineCap).toBeUndefined();
-		expect(result.codes).not.toContain('unsupported-theme-line-cap');
+		expect(result.codes).not.toContain('unresolved-line-cap');
 	});
 	it('honors style, master and local cached inheritance including F=Inh', async () => {
 		const bytes = await fixture({

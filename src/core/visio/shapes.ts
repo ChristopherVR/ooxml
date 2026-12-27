@@ -1,4 +1,6 @@
 import { rootThemeSheet } from './theme-root';
+import { memberResources } from './theme-resolve';
+import { themeSheet } from './theme-sheet';
 import { styleSheet, type StyleContext } from './style-inheritance';
 import { metadata } from './metadata';
 import { shapeMetadata, type VisioMetadataBudget } from './shape-metadata';
@@ -138,6 +140,24 @@ function cloneInherited(shape: RawShape, parentId: string, context: ShapeContext
 		children: shape.children.map((child) => cloneInherited(child, id, context)),
 	};
 }
+/** The members of a group, which inherit the theme indices it sets. */
+function memberShapes(
+	raw: RawShape[],
+	group: Sheet,
+	context: ShapeContext,
+	depth: number,
+	masterStack: readonly string[],
+	toPage: AffineMatrix,
+): VisioShape[] {
+	if (!raw.length) return [];
+	const { resources } = context;
+	context.resources = memberResources(group.cells, resources);
+	try {
+		return normalizeShapes(raw, context, depth, masterStack, toPage);
+	} finally {
+		context.resources = resources;
+	}
+}
 export function normalizeShapes(
 	raw: RawShape[],
 	context: ShapeContext,
@@ -265,15 +285,16 @@ export function normalizeShapes(
 						)
 					: undefined;
 			const membership = shapeLayers(sheet, context.layers, report, context.layerBudget);
-			const paintSheet = layerPaintSheet(sheet, membership.layerIds, context.layers);
-			if (paintSheet !== sheet && (shape.image || shape.foreignVector))
+			const themedSheet = themeSheet(sheet, context.resources, report);
+			const paintSheet = layerPaintSheet(themedSheet, membership.layerIds, context.layers);
+			if (paintSheet !== themedSheet && (shape.image || shape.foreignVector))
 				report(
 					'unverified-layer-foreign-paint',
 					'Colored-layer rendering of embedded images and foreign vectors has not been verified against Visio.',
 				);
 			const textBackdrop = sheet.cells.get('TextBkgnd')?.value;
 			if (
-				paintSheet !== sheet &&
+				paintSheet !== themedSheet &&
 				(type === 'Group' ||
 					shape.children.length ||
 					(textBackdrop !== undefined && textBackdrop !== '0' && textBackdrop !== '255'))
@@ -286,7 +307,7 @@ export function normalizeShapes(
 			const nonPrinting = number(sheet.cells, 'NonPrinting', NaN);
 			const toPage = composeAffine(parentToPage, transformDetails.transform);
 			const geometry = geometryPaths(
-				sheet,
+				themedSheet,
 				width,
 				height,
 				report,
@@ -384,7 +405,7 @@ export function normalizeShapes(
 				layerIds: membership.layerIds,
 				...shapeLocks(sheet),
 				...specialOf(sheet, shape.data),
-				children: normalizeShapes(shape.children, context, depth + 1, stack, toPage),
+				children: memberShapes(shape.children, sheet, context, depth + 1, stack, toPage),
 				...(masterId === undefined ? {} : { masterId }),
 				...(shape.foreignVector
 					? {

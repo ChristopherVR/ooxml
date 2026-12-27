@@ -1,0 +1,2855 @@
+{
+  "application": "Microsoft Visio",
+  "version": "16.0",
+  "build": 20625,
+  "common": {
+    "FillForegnd": "#4080c0",
+    "FillBkgnd": "#b3cde6",
+    "LineColor": "#316599",
+    "Char.Color": "#202428",
+    "GlowColor": "#ffffff",
+    "FillPattern": 1.0,
+    "FillForegndTrans": 0.0,
+    "FillGradientEnabled": 0.0,
+    "FillGradientDir": 0.0,
+    "FillGradientAngle": 1.570796,
+    "LineColorTrans": 0.0,
+    "LineWeight": 0.013889,
+    "LinePattern": 1.0,
+    "LineCap": 1.0,
+    "Rounding": 0.0,
+    "BeginArrow": 0.0,
+    "BeginArrowSize": 2.0,
+    "EndArrow": 0.0,
+    "EndArrowSize": 2.0,
+    "LineGradientEnabled": 0.0,
+    "LineGradientAngle": 1.570796,
+    "Char.Style": 0.0,
+    "GlowSize": 0.0,
+    "GlowColorTrans": 0.0,
+    "SoftEdgesSize": 0.0,
+    "ReflectionSize": 0.0,
+    "ReflectionTrans": 0.0,
+    "ReflectionDist": 0.0,
+    "ReflectionBlur": 0.0,
+    "BevelTopType": 0.0,
+    "ShdwPattern": 0.0,
+    "FillStops": [
+      [
+        "#ffffff",
+        0.0,
+        0.0
+      ],
+      [
+        "#ffffff",
+        0.0,
+        0.0
+      ],
+      [
+        "#ffffff",
+        0.0,
+        0.0
+      ],
+      [
+        "#ffffff",
+        0.0,
+        0.0
+      ]
+    ],
+    "LineStops": [
+      [
+        "#ffffff",
+        0.0,
+        0.0
+      ],
+      [
+        "#ffffff",
+        0.0,
+        0.0
+      ],
+      [
+        "#ffffff",
+        0.0,
+        0.0
+      ],
+      [
+        "#ffffff",
+        0.0,
+        0.0
+      ]
+    ]
+  },
+  "cases": [
+    {
+      "name": "type 2 matrix 1",
+      "cells": {
+        "FillForegnd": "#7b9ab8"
+      },
+      "pixels": {
+        "top": "#7b9ab8",
+        "middle": "#7b9ab8",
+        "bottom": "#7b9ab8",
+        "right": "#7b9ab8"
+      }
+    },
+    {
+      "name": "type 2 matrix 2",
+      "cells": {
+        "LineColor": "#264d74",
+        "Char.Color": "#27537f",
+        "FillGradientEnabled": 1.0,
+        "FillGradientAngle": 0.872665,
+        "LineColorTrans": 0.5,
+        "LineWeight": 0.03125,
+        "LinePattern": 10.0,
+        "LineCap": 2.0,
+        "Rounding": 0.1,
+        "Char.Style": 1.0,
+        "FillStops": [
+          [
+            "#ced8e8",
+            0.0,
+            0.0
+          ],
+          [
+            "#4080c0",
+            0.0,
+            1.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ]
+        ]
+      },
+      "pixels": {
+        "top": "#c9d4e6",
+        "middle": "#b7c6df",
+        "bottom": "#95aed3",
+        "right": "#799ccb"
+      }
+    },
+    {
+      "name": "type 2 matrix 3",
+      "cells": {
+        "LineColor": "#4080c0",
+        "Char.Color": "#ffffff",
+        "FillGradientEnabled": 1.0,
+        "FillGradientDir": 5.0,
+        "LineWeight": 0.003472,
+        "LineCap": 0.0,
+        "Char.Style": 2.0,
+        "FillStops": [
+          [
+            "#8db3d9",
+            0.0,
+            0.0
+          ],
+          [
+            "#4080c0",
+            0.0,
+            0.6
+          ],
+          [
+            "#2c7e8c",
+            0.0,
+            1.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ]
+        ]
+      },
+      "pixels": {
+        "top": "#357fa3",
+        "middle": "#4684c2",
+        "bottom": "#6196cb",
+        "right": "#4684c2"
+      }
+    },
+    {
+      "name": "type 2 matrix 4",
+      "cells": {
+        "FillBkgnd": "#dce3ee",
+        "LineColor": "#4080c0",
+        "FillPattern": 5.0,
+        "LineWeight": 0.0625,
+        "LineGradientEnabled": 1.0,
+        "Char.Style": 4.0,
+        "LineStops": [
+          [
+            "#c0cde2",
+            0.0,
+            0.0
+          ],
+          [
+            "#2c5c8c",
+            0.0,
+            1.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ]
+        ]
+      },
+      "pixels": {
+        "top": "#dce3ee",
+        "middle": "#dce3ee",
+        "bottom": "#b5cae2",
+        "right": "#dce3ee"
+      }
+    },
+    {
+      "name": "type 2 matrix 5",
+      "cells": {
+        "LineColor": "#4080c0",
+        "Char.Color": "#f2f2f2",
+        "FillForegndTrans": 0.55,
+        "LineWeight": 0.01,
+        "LineCap": 0.0
+      },
+      "pixels": {
+        "top": "#a9c6e3",
+        "middle": "#a9c6e3",
+        "bottom": "#a9c6e3",
+        "right": "#a9c6e3"
+      }
+    },
+    {
+      "name": "type 2 matrix 6",
+      "cells": {
+        "FillForegnd": "#fafaf5",
+        "LineColor": "#f4f4f4",
+        "LineWeight": 0.020833,
+        "LinePattern": 23.0
+      },
+      "pixels": {
+        "top": "#fafaf5",
+        "middle": "#fafaf5",
+        "bottom": "#fafaf5",
+        "right": "#fafaf5"
+      }
+    },
+    {
+      "name": "type 3 matrix 1",
+      "cells": {
+        "FillForegnd": "#e2e8f1",
+        "LineColor": "#356ca4",
+        "Char.Color": "#c00000",
+        "LineWeight": 0.017361,
+        "LineCap": 0.0,
+        "EndArrow": 4.0,
+        "Char.Style": 1.0
+      },
+      "pixels": {
+        "top": "#e2e8f1",
+        "middle": "#e2e8f1",
+        "bottom": "#e2e8f1",
+        "right": "#e2e8f1"
+      }
+    },
+    {
+      "name": "type 3 matrix 2",
+      "cells": {
+        "LineColor": "#66809a",
+        "Char.Color": "#4080c0",
+        "FillPattern": 0.0,
+        "LineWeight": 0.006944,
+        "LinePattern": 9.0,
+        "LineCap": 2.0,
+        "BeginArrow": 10.0,
+        "BeginArrowSize": 1.0,
+        "EndArrow": 5.0,
+        "EndArrowSize": 3.0,
+        "Char.Style": 2.0
+      },
+      "pixels": {
+        "top": "#ffffff",
+        "middle": "#ffffff",
+        "bottom": "#ffffff",
+        "right": "#ffffff"
+      }
+    },
+    {
+      "name": "type 3 matrix 3",
+      "cells": {
+        "FillBkgnd": "#dce3ee",
+        "LineColor": "#4080c0",
+        "FillPattern": 2.0,
+        "LineWeight": 0.027778,
+        "LinePattern": 16.0,
+        "Rounding": 0.05,
+        "BeginArrow": 22.0,
+        "EndArrow": 3.0,
+        "EndArrowSize": 4.0
+      },
+      "pixels": {
+        "top": "#b5cae2",
+        "middle": "#b5cae2",
+        "bottom": "#dce3ee",
+        "right": "#dce3ee"
+      }
+    },
+    {
+      "name": "type 3 matrix 4",
+      "cells": {
+        "LineColor": "#4080c0",
+        "Char.Color": "#4080c0",
+        "LineWeight": 0.01,
+        "LineCap": 0.0
+      },
+      "pixels": {
+        "top": "#4080c0",
+        "middle": "#4080c0",
+        "bottom": "#4080c0",
+        "right": "#4080c0"
+      }
+    },
+    {
+      "name": "type 3 matrix 5",
+      "cells": {
+        "LineColor": "#4080c0",
+        "Char.Color": "#4080c0",
+        "LineWeight": 0.01,
+        "LineCap": 0.0
+      },
+      "pixels": {
+        "top": "#4080c0",
+        "middle": "#4080c0",
+        "bottom": "#4080c0",
+        "right": "#4080c0"
+      }
+    },
+    {
+      "name": "type 3 matrix 6",
+      "cells": {
+        "LineColor": "#4080c0",
+        "Char.Color": "#4080c0",
+        "LineWeight": 0.01,
+        "LineCap": 0.0
+      },
+      "pixels": {
+        "top": "#4080c0",
+        "middle": "#4080c0",
+        "bottom": "#4080c0",
+        "right": "#4080c0"
+      }
+    },
+    {
+      "name": "type 1 matrix 1",
+      "cells": {
+        "FillForegnd": "#e2e8f1",
+        "LineColor": "#356ca4",
+        "Char.Color": "#c00000",
+        "LineWeight": 0.017361,
+        "LineCap": 0.0,
+        "Char.Style": 1.0
+      },
+      "pixels": {
+        "top": "#e2e8f1",
+        "middle": "#e2e8f1",
+        "bottom": "#e2e8f1",
+        "right": "#e2e8f1"
+      }
+    },
+    {
+      "name": "type 1 matrix 2",
+      "cells": {
+        "LineColor": "#66809a",
+        "Char.Color": "#4080c0",
+        "FillPattern": 0.0,
+        "LineWeight": 0.006944,
+        "LinePattern": 9.0,
+        "LineCap": 2.0,
+        "Char.Style": 2.0
+      },
+      "pixels": {
+        "top": "#ffffff",
+        "middle": "#ffffff",
+        "bottom": "#ffffff",
+        "right": "#ffffff"
+      }
+    },
+    {
+      "name": "type 1 matrix 3",
+      "cells": {
+        "FillBkgnd": "#dce3ee",
+        "LineColor": "#4080c0",
+        "FillPattern": 2.0,
+        "LineWeight": 0.027778,
+        "LinePattern": 16.0,
+        "Rounding": 0.05
+      },
+      "pixels": {
+        "top": "#dce3ee",
+        "middle": "#b5cae2",
+        "bottom": "#dce3ee",
+        "right": "#dce3ee"
+      }
+    },
+    {
+      "name": "type 1 matrix 4",
+      "cells": {
+        "LineColor": "#4080c0",
+        "Char.Color": "#4080c0",
+        "LineWeight": 0.01,
+        "LineCap": 0.0
+      },
+      "pixels": {
+        "top": "#4080c0",
+        "middle": "#4080c0",
+        "bottom": "#4080c0",
+        "right": "#4080c0"
+      }
+    },
+    {
+      "name": "type 1 matrix 5",
+      "cells": {
+        "LineColor": "#4080c0",
+        "Char.Color": "#4080c0",
+        "LineWeight": 0.01,
+        "LineCap": 0.0
+      },
+      "pixels": {
+        "top": "#4080c0",
+        "middle": "#4080c0",
+        "bottom": "#4080c0",
+        "right": "#4080c0"
+      }
+    },
+    {
+      "name": "type 1 matrix 6",
+      "cells": {
+        "LineColor": "#4080c0",
+        "Char.Color": "#4080c0",
+        "LineWeight": 0.01,
+        "LineCap": 0.0
+      },
+      "pixels": {
+        "top": "#4080c0",
+        "middle": "#4080c0",
+        "bottom": "#4080c0",
+        "right": "#4080c0"
+      }
+    },
+    {
+      "name": "matrix 0",
+      "cells": {
+        "FillForegnd": "#c06020",
+        "FillBkgnd": "#ecb38d",
+        "LineColor": "#c06020",
+        "Char.Color": "#c06020",
+        "LineWeight": 0.01,
+        "LineCap": 0.0
+      },
+      "pixels": {
+        "top": "#c06020",
+        "middle": "#c06020",
+        "bottom": "#c06020",
+        "right": "#c06020"
+      }
+    },
+    {
+      "name": "matrix 7",
+      "cells": {
+        "FillForegnd": "#ba7c53",
+        "FillBkgnd": "#ecb38d",
+        "LineColor": "#994b17"
+      },
+      "pixels": {
+        "top": "#ba7c53",
+        "middle": "#ba7c53",
+        "bottom": "#ba7c53",
+        "right": "#ba7c53"
+      }
+    },
+    {
+      "name": "matrix 100",
+      "cells": {
+        "FillForegnd": "#ba7c53",
+        "FillBkgnd": "#ecb38d",
+        "LineColor": "#994b17"
+      },
+      "pixels": {
+        "top": "#ba7c53",
+        "middle": "#ba7c53",
+        "bottom": "#ba7c53",
+        "right": "#ba7c53"
+      }
+    },
+    {
+      "name": "matrix 101",
+      "cells": {
+        "FillForegnd": "#c06020",
+        "FillBkgnd": "#ecb38d",
+        "LineColor": "#733a13",
+        "Char.Color": "#7f3d11",
+        "FillGradientEnabled": 1.0,
+        "FillGradientAngle": 0.872665,
+        "LineColorTrans": 0.5,
+        "LineWeight": 0.03125,
+        "LinePattern": 10.0,
+        "LineCap": 2.0,
+        "Rounding": 0.1,
+        "Char.Style": 1.0,
+        "FillStops": [
+          [
+            "#e8d2cc",
+            0.0,
+            0.0
+          ],
+          [
+            "#c06020",
+            0.0,
+            1.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ]
+        ]
+      },
+      "pixels": {
+        "top": "#e6cdc6",
+        "middle": "#dfbdb3",
+        "bottom": "#d3a08f",
+        "right": "#cb876e"
+      }
+    },
+    {
+      "name": "matrix 102",
+      "cells": {
+        "FillForegnd": "#c06020",
+        "FillBkgnd": "#ecb38d",
+        "LineColor": "#c06020",
+        "Char.Color": "#ffffff",
+        "FillGradientEnabled": 1.0,
+        "FillGradientDir": 5.0,
+        "LineWeight": 0.003472,
+        "LineCap": 0.0,
+        "Char.Style": 2.0,
+        "FillStops": [
+          [
+            "#e38f57",
+            0.0,
+            0.0
+          ],
+          [
+            "#c06020",
+            0.0,
+            0.6
+          ],
+          [
+            "#8c4014",
+            0.0,
+            1.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ]
+        ]
+      },
+      "pixels": {
+        "top": "#a34e19",
+        "middle": "#c36525",
+        "bottom": "#d07538",
+        "right": "#c36425"
+      }
+    },
+    {
+      "name": "matrix 103",
+      "cells": {
+        "FillForegnd": "#c06020",
+        "FillBkgnd": "#eedfda",
+        "LineColor": "#c06020",
+        "FillPattern": 5.0,
+        "LineWeight": 0.0625,
+        "LineGradientEnabled": 1.0,
+        "Char.Style": 4.0,
+        "LineStops": [
+          [
+            "#e2c5bd",
+            0.0,
+            0.0
+          ],
+          [
+            "#8c4414",
+            0.0,
+            1.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ]
+        ]
+      },
+      "pixels": {
+        "top": "#e2bfab",
+        "middle": "#eedfda",
+        "bottom": "#eedfda",
+        "right": "#e2bfab"
+      }
+    },
+    {
+      "name": "style variant 1 matrix 101",
+      "cells": {
+        "FillForegnd": "#c06020",
+        "FillBkgnd": "#ecb38d",
+        "LineColor": "#c06020",
+        "Char.Color": "#ffffff",
+        "FillGradientEnabled": 1.0,
+        "FillGradientDir": 5.0,
+        "LineWeight": 0.003472,
+        "LineCap": 0.0,
+        "Char.Style": 2.0,
+        "FillStops": [
+          [
+            "#e38f57",
+            0.0,
+            0.0
+          ],
+          [
+            "#c06020",
+            0.0,
+            0.6
+          ],
+          [
+            "#8c4014",
+            0.0,
+            1.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ]
+        ]
+      },
+      "pixels": {
+        "top": "#a34e19",
+        "middle": "#c36425",
+        "bottom": "#cf7438",
+        "right": "#c36425"
+      }
+    },
+    {
+      "name": "style variant 3 matrix 101",
+      "cells": {
+        "FillForegnd": "#c06020",
+        "FillBkgnd": "#ecb38d",
+        "LineColor": "#c06020",
+        "Char.Color": "#f2f2f2",
+        "FillForegndTrans": 0.55,
+        "LineWeight": 0.01,
+        "LineCap": 0.0
+      },
+      "pixels": {
+        "top": "#e3b79a",
+        "middle": "#e3b79a",
+        "bottom": "#e3b79a",
+        "right": "#e3b79a"
+      }
+    },
+    {
+      "name": "style variant 4 matrix 101",
+      "cells": {
+        "FillForegnd": "#ba7c53",
+        "FillBkgnd": "#ecb38d",
+        "LineColor": "#994b17"
+      },
+      "pixels": {
+        "top": "#ba7c53",
+        "middle": "#ba7c53",
+        "bottom": "#ba7c53",
+        "right": "#ba7c53"
+      }
+    },
+    {
+      "name": "color 0",
+      "cells": {
+        "FillForegnd": "#282b2e",
+        "FillBkgnd": "#64707d",
+        "LineColor": "#171a1e"
+      },
+      "pixels": {
+        "top": "#282b2e",
+        "middle": "#282b2e",
+        "bottom": "#282b2e",
+        "right": "#282b2e"
+      }
+    },
+    {
+      "name": "color 1",
+      "cells": {
+        "FillForegnd": "#ffffff",
+        "FillBkgnd": "#ffffff",
+        "LineColor": "#cbcbcb"
+      },
+      "pixels": {
+        "top": "#ffffff",
+        "middle": "#ffffff",
+        "bottom": "#ffffff",
+        "right": "#ffffff"
+      }
+    },
+    {
+      "name": "color 7",
+      "cells": {
+        "FillForegnd": "#3d8383",
+        "FillBkgnd": "#61d8d8",
+        "LineColor": "#176565"
+      },
+      "pixels": {
+        "top": "#3d8383",
+        "middle": "#3d8383",
+        "bottom": "#3d8383",
+        "right": "#3d8383"
+      }
+    },
+    {
+      "name": "color 8",
+      "cells": {
+        "FillForegnd": "#ffffff",
+        "FillBkgnd": "#ffffff",
+        "LineColor": "#cbcbcb"
+      },
+      "pixels": {
+        "top": "#ffffff",
+        "middle": "#ffffff",
+        "bottom": "#ffffff",
+        "right": "#ffffff"
+      }
+    },
+    {
+      "name": "color 50",
+      "cells": {
+        "FillForegnd": "#7b9ab8"
+      },
+      "pixels": {
+        "top": "#7b9ab8",
+        "middle": "#7b9ab8",
+        "bottom": "#7b9ab8",
+        "right": "#7b9ab8"
+      }
+    },
+    {
+      "name": "color 100",
+      "cells": {
+        "FillForegnd": "#9a8dc3",
+        "FillBkgnd": "#cec4ed",
+        "LineColor": "#563e9f"
+      },
+      "pixels": {
+        "top": "#9a8dc3",
+        "middle": "#9a8dc3",
+        "bottom": "#9a8dc3",
+        "right": "#9a8dc3"
+      }
+    },
+    {
+      "name": "color 106",
+      "cells": {
+        "FillForegnd": "#af9d71",
+        "FillBkgnd": "#e0d0a9",
+        "LineColor": "#8c7231"
+      },
+      "pixels": {
+        "top": "#af9d71",
+        "middle": "#af9d71",
+        "bottom": "#af9d71",
+        "right": "#af9d71"
+      }
+    },
+    {
+      "name": "color 200",
+      "cells": {
+        "FillForegnd": "#9a8dc3",
+        "FillBkgnd": "#cec4ed",
+        "LineColor": "#563e9f"
+      },
+      "pixels": {
+        "top": "#9a8dc3",
+        "middle": "#9a8dc3",
+        "bottom": "#9a8dc3",
+        "right": "#9a8dc3"
+      }
+    },
+    {
+      "name": "color 206",
+      "cells": {
+        "FillForegnd": "#af9d71",
+        "FillBkgnd": "#e0d0a9",
+        "LineColor": "#8c7231"
+      },
+      "pixels": {
+        "top": "#af9d71",
+        "middle": "#af9d71",
+        "bottom": "#af9d71",
+        "right": "#af9d71"
+      }
+    },
+    {
+      "name": "color 300",
+      "cells": {
+        "FillForegnd": "#7b9ab8"
+      },
+      "pixels": {
+        "top": "#7b9ab8",
+        "middle": "#7b9ab8",
+        "bottom": "#7b9ab8",
+        "right": "#7b9ab8"
+      }
+    },
+    {
+      "name": "color variant 1 101",
+      "cells": {
+        "FillForegnd": "#7b7bb8",
+        "FillBkgnd": "#b3b3e6",
+        "LineColor": "#313199"
+      },
+      "pixels": {
+        "top": "#7b7bb8",
+        "middle": "#7b7bb8",
+        "bottom": "#7b7bb8",
+        "right": "#7b7bb8"
+      }
+    },
+    {
+      "name": "color variant 1 106",
+      "cells": {
+        "FillForegnd": "#8a735c",
+        "FillBkgnd": "#c8ad91",
+        "LineColor": "#654b31"
+      },
+      "pixels": {
+        "top": "#8a735c",
+        "middle": "#8a735c",
+        "bottom": "#8a735c",
+        "right": "#8a735c"
+      }
+    },
+    {
+      "name": "color variant 3 101",
+      "cells": {
+        "FillForegnd": "#9fceba",
+        "FillBkgnd": "#d6f3e7",
+        "LineColor": "#4ba57f"
+      },
+      "pixels": {
+        "top": "#9fceba",
+        "middle": "#9fceba",
+        "bottom": "#9fceba",
+        "right": "#9fceba"
+      }
+    },
+    {
+      "name": "color variant 3 106",
+      "cells": {
+        "FillForegnd": "#babac6",
+        "FillBkgnd": "#e9e9f0",
+        "LineColor": "#72728c"
+      },
+      "pixels": {
+        "top": "#babac6",
+        "middle": "#babac6",
+        "bottom": "#babac6",
+        "right": "#babac6"
+      }
+    },
+    {
+      "name": "color variant 4 101",
+      "cells": {
+        "FillForegnd": "#ba7c53",
+        "FillBkgnd": "#ecb38d",
+        "LineColor": "#994b17"
+      },
+      "pixels": {
+        "top": "#ba7c53",
+        "middle": "#ba7c53",
+        "bottom": "#ba7c53",
+        "right": "#ba7c53"
+      }
+    },
+    {
+      "name": "color variant 4 106",
+      "cells": {
+        "FillForegnd": "#282b2e",
+        "FillBkgnd": "#64707d",
+        "LineColor": "#171a1e"
+      },
+      "pixels": {
+        "top": "#282b2e",
+        "middle": "#282b2e",
+        "bottom": "#282b2e",
+        "right": "#282b2e"
+      }
+    },
+    {
+      "name": "variation 2 pale",
+      "cells": {
+        "FillForegnd": "#ffffff",
+        "FillBkgnd": "#ffffff",
+        "LineColor": "#cbcbcb"
+      },
+      "pixels": {
+        "top": "#ffffff",
+        "middle": "#ffffff",
+        "bottom": "#ffffff",
+        "right": "#ffffff"
+      }
+    },
+    {
+      "name": "variation 2 matrix 6",
+      "cells": {
+        "FillForegnd": "#fafaf5",
+        "LineColor": "#f4f4f4",
+        "LineWeight": 0.020833,
+        "LinePattern": 23.0
+      },
+      "pixels": {
+        "top": "#fafaf5",
+        "middle": "#fafaf5",
+        "bottom": "#fafaf5",
+        "right": "#fafaf5"
+      }
+    },
+    {
+      "name": "variation 2 dark fill",
+      "cells": {
+        "FillForegnd": "#7b9ab8",
+        "LineColor": "#f4f4f4",
+        "Char.Color": "#7b9ab8",
+        "LineWeight": 0.020833,
+        "LinePattern": 23.0
+      },
+      "pixels": {
+        "top": "#7b9ab8",
+        "middle": "#7b9ab8",
+        "bottom": "#7b9ab8",
+        "right": "#7b9ab8"
+      }
+    },
+    {
+      "name": "variation 2 own fill",
+      "cells": {
+        "FillForegnd": "#803010",
+        "LineColor": "#f4f4f4",
+        "LineWeight": 0.020833,
+        "LinePattern": 23.0
+      },
+      "pixels": {
+        "top": "#803010",
+        "middle": "#803010",
+        "bottom": "#803010",
+        "right": "#803010"
+      }
+    },
+    {
+      "name": "variation 4 pale",
+      "cells": {
+        "FillForegnd": "#ffffff",
+        "FillBkgnd": "#ffffff",
+        "LineColor": "#cbcbcb"
+      },
+      "pixels": {
+        "top": "#ffffff",
+        "middle": "#ffffff",
+        "bottom": "#ffffff",
+        "right": "#ffffff"
+      }
+    },
+    {
+      "name": "variation 4 matrix 6",
+      "cells": {
+        "FillForegnd": "#fafaf5",
+        "LineColor": "#f4f4f4",
+        "LineWeight": 0.020833,
+        "LinePattern": 23.0
+      },
+      "pixels": {
+        "top": "#fafaf5",
+        "middle": "#fafaf5",
+        "bottom": "#fafaf5",
+        "right": "#fafaf5"
+      }
+    },
+    {
+      "name": "variation 4 dark fill",
+      "cells": {
+        "FillForegnd": "#7b9ab8",
+        "LineColor": "#7b9ab8",
+        "Char.Color": "#f2f2f2",
+        "LineWeight": 0.020833,
+        "LinePattern": 23.0
+      },
+      "pixels": {
+        "top": "#7b9ab8",
+        "middle": "#7b9ab8",
+        "bottom": "#7b9ab8",
+        "right": "#7b9ab8"
+      }
+    },
+    {
+      "name": "variation 4 own fill",
+      "cells": {
+        "FillForegnd": "#803010",
+        "LineColor": "#f4f4f4",
+        "LineWeight": 0.020833,
+        "LinePattern": 23.0
+      },
+      "pixels": {
+        "top": "#803010",
+        "middle": "#803010",
+        "bottom": "#803010",
+        "right": "#803010"
+      }
+    },
+    {
+      "name": "variation 8 pale",
+      "cells": {
+        "FillForegnd": "#cbcbcb",
+        "FillBkgnd": "#ffffff",
+        "LineColor": "#cbcbcb"
+      },
+      "pixels": {
+        "top": "#cbcbcb",
+        "middle": "#cbcbcb",
+        "bottom": "#cbcbcb",
+        "right": "#cbcbcb"
+      }
+    },
+    {
+      "name": "variation 8 matrix 6",
+      "cells": {
+        "FillForegnd": "#f4f4f4",
+        "LineColor": "#f4f4f4",
+        "LineWeight": 0.020833,
+        "LinePattern": 23.0
+      },
+      "pixels": {
+        "top": "#f4f4f4",
+        "middle": "#f4f4f4",
+        "bottom": "#f4f4f4",
+        "right": "#f4f4f4"
+      }
+    },
+    {
+      "name": "variation 8 dark fill",
+      "cells": {
+        "FillForegnd": "#7b9ab8",
+        "LineColor": "#f4f4f4",
+        "Char.Color": "#f2f2f2",
+        "LineWeight": 0.020833,
+        "LinePattern": 23.0
+      },
+      "pixels": {
+        "top": "#7b9ab8",
+        "middle": "#7b9ab8",
+        "bottom": "#7b9ab8",
+        "right": "#7b9ab8"
+      }
+    },
+    {
+      "name": "variation 8 own fill",
+      "cells": {
+        "FillForegnd": "#803010",
+        "LineColor": "#f4f4f4",
+        "LineWeight": 0.020833,
+        "LinePattern": 23.0
+      },
+      "pixels": {
+        "top": "#803010",
+        "middle": "#803010",
+        "bottom": "#803010",
+        "right": "#803010"
+      }
+    },
+    {
+      "name": "variation 14 pale",
+      "cells": {
+        "FillForegnd": "#cbcbcb",
+        "FillBkgnd": "#ffffff",
+        "LineColor": "#cbcbcb"
+      },
+      "pixels": {
+        "top": "#cbcbcb",
+        "middle": "#cbcbcb",
+        "bottom": "#cbcbcb",
+        "right": "#cbcbcb"
+      }
+    },
+    {
+      "name": "variation 14 matrix 6",
+      "cells": {
+        "FillForegnd": "#f4f4f4",
+        "LineColor": "#f4f4f4",
+        "LineWeight": 0.020833,
+        "LinePattern": 23.0
+      },
+      "pixels": {
+        "top": "#f4f4f4",
+        "middle": "#f4f4f4",
+        "bottom": "#f4f4f4",
+        "right": "#f4f4f4"
+      }
+    },
+    {
+      "name": "variation 14 dark fill",
+      "cells": {
+        "FillForegnd": "#7b9ab8",
+        "LineColor": "#7b9ab8",
+        "Char.Color": "#7b9ab8",
+        "LineWeight": 0.020833,
+        "LinePattern": 23.0
+      },
+      "pixels": {
+        "top": "#7b9ab8",
+        "middle": "#7b9ab8",
+        "bottom": "#7b9ab8",
+        "right": "#7b9ab8"
+      }
+    },
+    {
+      "name": "variation 14 own fill",
+      "cells": {
+        "FillForegnd": "#803010",
+        "LineColor": "#f4f4f4",
+        "LineWeight": 0.020833,
+        "LinePattern": 23.0
+      },
+      "pixels": {
+        "top": "#803010",
+        "middle": "#803010",
+        "bottom": "#803010",
+        "right": "#803010"
+      }
+    },
+    {
+      "name": "gradient own angle",
+      "cells": {
+        "LineColor": "#264d74",
+        "Char.Color": "#27537f",
+        "FillGradientEnabled": 1.0,
+        "FillGradientAngle": 0.0,
+        "LineColorTrans": 0.5,
+        "LineWeight": 0.03125,
+        "LinePattern": 10.0,
+        "LineCap": 2.0,
+        "Rounding": 0.1,
+        "Char.Style": 1.0,
+        "FillStops": [
+          [
+            "#ced8e8",
+            0.0,
+            0.0
+          ],
+          [
+            "#4080c0",
+            0.0,
+            1.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ]
+        ]
+      },
+      "pixels": {
+        "top": "#c8d4e6",
+        "middle": "#c8d4e6",
+        "bottom": "#c8d4e6",
+        "right": "#5187c3"
+      }
+    },
+    {
+      "name": "gradient own direction",
+      "cells": {
+        "LineColor": "#264d74",
+        "Char.Color": "#27537f",
+        "FillGradientEnabled": 1.0,
+        "FillGradientDir": 3.0,
+        "FillGradientAngle": 0.872665,
+        "LineColorTrans": 0.5,
+        "LineWeight": 0.03125,
+        "LinePattern": 10.0,
+        "LineCap": 2.0,
+        "Rounding": 0.1,
+        "Char.Style": 1.0,
+        "FillStops": [
+          [
+            "#ced8e8",
+            0.0,
+            0.0
+          ],
+          [
+            "#4080c0",
+            0.0,
+            1.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ]
+        ]
+      },
+      "pixels": {
+        "top": "#7097c9",
+        "middle": "#9bb3d5",
+        "bottom": "#6f96c9",
+        "right": "#9db4d6"
+      }
+    },
+    {
+      "name": "gradient own first stop",
+      "cells": {
+        "LineColor": "#264d74",
+        "Char.Color": "#27537f",
+        "FillGradientEnabled": 1.0,
+        "FillGradientAngle": 0.872665,
+        "LineColorTrans": 0.5,
+        "LineWeight": 0.03125,
+        "LinePattern": 10.0,
+        "LineCap": 2.0,
+        "Rounding": 0.1,
+        "Char.Style": 1.0,
+        "FillStops": [
+          [
+            "#00c000",
+            0.0,
+            0.0
+          ],
+          [
+            "#4080c0",
+            0.0,
+            1.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ]
+        ]
+      },
+      "pixels": {
+        "top": "#12bd36",
+        "middle": "#22b366",
+        "bottom": "#31a093",
+        "right": "#3893a8"
+      }
+    },
+    {
+      "name": "gradient own two stops",
+      "cells": {
+        "LineColor": "#4080c0",
+        "Char.Color": "#ffffff",
+        "FillGradientEnabled": 1.0,
+        "FillGradientDir": 5.0,
+        "LineWeight": 0.003472,
+        "LineCap": 0.0,
+        "Char.Style": 2.0,
+        "FillStops": [
+          [
+            "#00c000",
+            0.0,
+            0.0
+          ],
+          [
+            "#e000e0",
+            0.0,
+            1.0
+          ],
+          [
+            "#2c7e8c",
+            0.0,
+            1.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ]
+        ]
+      },
+      "pixels": {
+        "top": "#b823b8",
+        "middle": "#7a577a",
+        "bottom": "#4d7e4d",
+        "right": "#7a577a"
+      }
+    },
+    {
+      "name": "gradient own two stops only",
+      "cells": {
+        "LineColor": "#4080c0",
+        "Char.Color": "#ffffff",
+        "FillGradientEnabled": 1.0,
+        "FillGradientDir": 5.0,
+        "LineWeight": 0.003472,
+        "LineCap": 0.0,
+        "Char.Style": 2.0,
+        "FillStops": [
+          [
+            "#00c000",
+            0.0,
+            0.0
+          ],
+          [
+            "#e000e0",
+            0.0,
+            1.0
+          ]
+        ]
+      },
+      "pixels": {
+        "top": "#d73ed7",
+        "middle": "#ae82ae",
+        "bottom": "#77a977",
+        "right": "#ae82ae"
+      }
+    },
+    {
+      "name": "gradient own color",
+      "cells": {
+        "FillForegnd": "#803010",
+        "LineColor": "#264d74",
+        "Char.Color": "#27537f",
+        "FillGradientEnabled": 1.0,
+        "FillGradientAngle": 0.872665,
+        "LineColorTrans": 0.5,
+        "LineWeight": 0.03125,
+        "LinePattern": 10.0,
+        "LineCap": 2.0,
+        "Rounding": 0.1,
+        "Char.Style": 1.0,
+        "FillStops": [
+          [
+            "#ced8e8",
+            0.0,
+            0.0
+          ],
+          [
+            "#4080c0",
+            0.0,
+            1.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ]
+        ]
+      },
+      "pixels": {
+        "top": "#c9d4e6",
+        "middle": "#b7c6df",
+        "bottom": "#95aed3",
+        "right": "#789ccb"
+      }
+    },
+    {
+      "name": "gradient over pattern 0",
+      "cells": {
+        "LineColor": "#264d74",
+        "Char.Color": "#27537f",
+        "FillPattern": 0.0,
+        "FillGradientEnabled": 1.0,
+        "FillGradientAngle": 0.872665,
+        "LineColorTrans": 0.5,
+        "LineWeight": 0.03125,
+        "LinePattern": 10.0,
+        "LineCap": 2.0,
+        "Rounding": 0.1,
+        "Char.Style": 1.0,
+        "FillStops": [
+          [
+            "#ced8e8",
+            0.0,
+            0.0
+          ],
+          [
+            "#4080c0",
+            0.0,
+            1.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ]
+        ]
+      },
+      "pixels": {
+        "top": "#c9d4e6",
+        "middle": "#b6c6df",
+        "bottom": "#95aed3",
+        "right": "#779bcb"
+      }
+    },
+    {
+      "name": "gradient off",
+      "cells": {
+        "LineColor": "#264d74",
+        "Char.Color": "#27537f",
+        "FillGradientAngle": 0.872665,
+        "LineColorTrans": 0.5,
+        "LineWeight": 0.03125,
+        "LinePattern": 10.0,
+        "LineCap": 2.0,
+        "Rounding": 0.1,
+        "Char.Style": 1.0,
+        "FillStops": [
+          [
+            "#ced8e8",
+            0.0,
+            0.0
+          ],
+          [
+            "#4080c0",
+            0.0,
+            1.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ]
+        ]
+      },
+      "pixels": {
+        "top": "#4080c0",
+        "middle": "#4080c0",
+        "bottom": "#4080c0",
+        "right": "#4080c0"
+      }
+    },
+    {
+      "name": "gradient on over a solid",
+      "cells": {
+        "FillForegnd": "#7b9ab8",
+        "FillGradientEnabled": 1.0
+      },
+      "pixels": {
+        "top": "#ffffff",
+        "middle": "#ffffff",
+        "bottom": "#ffffff",
+        "right": "#ffffff"
+      }
+    },
+    {
+      "name": "gradient on over a solid, pattern 0",
+      "cells": {
+        "FillForegnd": "#7b9ab8",
+        "FillPattern": 0.0,
+        "FillGradientEnabled": 1.0
+      },
+      "pixels": {
+        "top": "#ffffff",
+        "middle": "#ffffff",
+        "bottom": "#ffffff",
+        "right": "#ffffff"
+      }
+    },
+    {
+      "name": "gradient on over a solid, own color",
+      "cells": {
+        "FillForegnd": "#803010",
+        "FillGradientEnabled": 1.0
+      },
+      "pixels": {
+        "top": "#ffffff",
+        "middle": "#ffffff",
+        "bottom": "#ffffff",
+        "right": "#ffffff"
+      }
+    },
+    {
+      "name": "gradient on over a solid, two stops",
+      "cells": {
+        "FillForegnd": "#7b9ab8",
+        "FillGradientEnabled": 1.0,
+        "FillStops": [
+          [
+            "#00c000",
+            0.0,
+            0.0
+          ],
+          [
+            "#e000e0",
+            0.0,
+            1.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ]
+        ]
+      },
+      "pixels": {
+        "top": "#40ba40",
+        "middle": "#a48ca4",
+        "bottom": "#da36da",
+        "right": "#a48ca4"
+      }
+    },
+    {
+      "name": "gradient on, stop past the next",
+      "cells": {
+        "LineColor": "#4080c0",
+        "Char.Color": "#ffffff",
+        "FillGradientEnabled": 1.0,
+        "FillGradientDir": 5.0,
+        "LineWeight": 0.003472,
+        "LineCap": 0.0,
+        "Char.Style": 2.0,
+        "FillStops": [
+          [
+            "#00c000",
+            0.0,
+            0.7
+          ],
+          [
+            "#4080c0",
+            0.0,
+            0.6
+          ],
+          [
+            "#2c7e8c",
+            0.0,
+            1.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ]
+        ]
+      },
+      "pixels": {
+        "top": "#ffffff",
+        "middle": "#ffffff",
+        "bottom": "#ffffff",
+        "right": "#ffffff"
+      }
+    },
+    {
+      "name": "hatch own pattern",
+      "cells": {
+        "FillBkgnd": "#dce3ee",
+        "LineColor": "#4080c0",
+        "FillPattern": 3.0,
+        "LineWeight": 0.0625,
+        "LineGradientEnabled": 1.0,
+        "Char.Style": 4.0,
+        "LineStops": [
+          [
+            "#c0cde2",
+            0.0,
+            0.0
+          ],
+          [
+            "#2c5c8c",
+            0.0,
+            1.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ]
+        ]
+      },
+      "pixels": {
+        "top": "#4080c0",
+        "middle": "#4080c0",
+        "bottom": "#4080c0",
+        "right": "#dce3ee"
+      }
+    },
+    {
+      "name": "hatch own color",
+      "cells": {
+        "FillForegnd": "#803010",
+        "FillBkgnd": "#dce3ee",
+        "LineColor": "#4080c0",
+        "FillPattern": 5.0,
+        "LineWeight": 0.0625,
+        "LineGradientEnabled": 1.0,
+        "Char.Style": 4.0,
+        "LineStops": [
+          [
+            "#c0cde2",
+            0.0,
+            0.0
+          ],
+          [
+            "#2c5c8c",
+            0.0,
+            1.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ]
+        ]
+      },
+      "pixels": {
+        "top": "#873f23",
+        "middle": "#dce3ee",
+        "bottom": "#dce3ee",
+        "right": "#c5b6b6"
+      }
+    },
+    {
+      "name": "own transparency",
+      "cells": {
+        "FillForegnd": "#7b9ab8",
+        "FillForegndTrans": 0.5
+      },
+      "pixels": {
+        "top": "#bdcddc",
+        "middle": "#bdcddc",
+        "bottom": "#bdcddc",
+        "right": "#bdcddc"
+      }
+    },
+    {
+      "name": "line own color",
+      "cells": {
+        "FillForegnd": "#7b9ab8",
+        "LineColor": "#e00000"
+      },
+      "pixels": {
+        "top": "#7b9ab8",
+        "middle": "#7b9ab8",
+        "bottom": "#7b9ab8",
+        "right": "#7b9ab8"
+      }
+    },
+    {
+      "name": "line own weight",
+      "cells": {
+        "LineColor": "#264d74",
+        "Char.Color": "#27537f",
+        "FillGradientEnabled": 1.0,
+        "FillGradientAngle": 0.872665,
+        "LineColorTrans": 0.5,
+        "LineWeight": 0.08,
+        "LinePattern": 10.0,
+        "LineCap": 2.0,
+        "Rounding": 0.1,
+        "Char.Style": 1.0,
+        "FillStops": [
+          [
+            "#ced8e8",
+            0.0,
+            0.0
+          ],
+          [
+            "#4080c0",
+            0.0,
+            1.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ]
+        ]
+      },
+      "pixels": {
+        "top": "#c9d4e6",
+        "middle": "#b6c6df",
+        "bottom": "#95aed3",
+        "right": "#779bcb"
+      }
+    },
+    {
+      "name": "line own pattern",
+      "cells": {
+        "LineColor": "#264d74",
+        "Char.Color": "#27537f",
+        "FillGradientEnabled": 1.0,
+        "FillGradientAngle": 0.872665,
+        "LineColorTrans": 0.5,
+        "LineWeight": 0.03125,
+        "LineCap": 2.0,
+        "Rounding": 0.1,
+        "Char.Style": 1.0,
+        "FillStops": [
+          [
+            "#ced8e8",
+            0.0,
+            0.0
+          ],
+          [
+            "#4080c0",
+            0.0,
+            1.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ]
+        ]
+      },
+      "pixels": {
+        "top": "#c9d4e6",
+        "middle": "#b6c6df",
+        "bottom": "#94aed3",
+        "right": "#779bcb"
+      }
+    },
+    {
+      "name": "line own corners",
+      "cells": {
+        "LineColor": "#264d74",
+        "Char.Color": "#27537f",
+        "FillGradientEnabled": 1.0,
+        "FillGradientAngle": 0.872665,
+        "LineColorTrans": 0.5,
+        "LineWeight": 0.03125,
+        "LinePattern": 10.0,
+        "LineCap": 2.0,
+        "Char.Style": 1.0,
+        "FillStops": [
+          [
+            "#ced8e8",
+            0.0,
+            0.0
+          ],
+          [
+            "#4080c0",
+            0.0,
+            1.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ]
+        ]
+      },
+      "pixels": {
+        "top": "#c9d4e6",
+        "middle": "#b6c6df",
+        "bottom": "#95aed3",
+        "right": "#779bcb"
+      }
+    },
+    {
+      "name": "line gradient own angle",
+      "cells": {
+        "FillBkgnd": "#dce3ee",
+        "LineColor": "#4080c0",
+        "FillPattern": 5.0,
+        "LineWeight": 0.0625,
+        "LineGradientEnabled": 1.0,
+        "LineGradientAngle": 0.0,
+        "Char.Style": 4.0,
+        "LineStops": [
+          [
+            "#c0cde2",
+            0.0,
+            0.0
+          ],
+          [
+            "#2c5c8c",
+            0.0,
+            1.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ]
+        ]
+      },
+      "pixels": {
+        "top": "#b5cae2",
+        "middle": "#dce3ee",
+        "bottom": "#dce3ee",
+        "right": "#dce3ee"
+      }
+    },
+    {
+      "name": "line gradient on over a solid",
+      "cells": {
+        "FillForegnd": "#7b9ab8",
+        "LineWeight": 0.08,
+        "LineGradientEnabled": 1.0
+      },
+      "pixels": {
+        "top": "#7b9ab8",
+        "middle": "#7b9ab8",
+        "bottom": "#7b9ab8",
+        "right": "#7b9ab8"
+      }
+    },
+    {
+      "name": "text own color",
+      "cells": {
+        "LineColor": "#264d74",
+        "Char.Color": "#e00000",
+        "FillGradientEnabled": 1.0,
+        "FillGradientAngle": 0.872665,
+        "LineColorTrans": 0.5,
+        "LineWeight": 0.03125,
+        "LinePattern": 10.0,
+        "LineCap": 2.0,
+        "Rounding": 0.1,
+        "Char.Style": 1.0,
+        "FillStops": [
+          [
+            "#ced8e8",
+            0.0,
+            0.0
+          ],
+          [
+            "#4080c0",
+            0.0,
+            1.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ]
+        ]
+      },
+      "pixels": {
+        "top": "#c9d4e6",
+        "middle": "#b6c6de",
+        "bottom": "#94aed3",
+        "right": "#779bca"
+      }
+    },
+    {
+      "name": "effects matrix 2",
+      "cells": {
+        "FillForegnd": "#7b9ab8",
+        "GlowColor": "#1080f0",
+        "GlowSize": 0.111111,
+        "GlowColorTrans": 0.6
+      },
+      "pixels": {
+        "top": "#7b9ab8",
+        "middle": "#7b9ab8",
+        "bottom": "#7b9ab8",
+        "right": "#7b9ab8"
+      }
+    },
+    {
+      "name": "effects matrix 3",
+      "cells": {
+        "FillForegnd": "#7b9ab8",
+        "SoftEdgesSize": 0.069444
+      },
+      "pixels": {
+        "top": "#7b9ab8",
+        "middle": "#7b9ab8",
+        "bottom": "#7b9ab8",
+        "right": "#7b9ab8"
+      }
+    },
+    {
+      "name": "effects matrix 4",
+      "cells": {
+        "FillForegnd": "#7b9ab8",
+        "ReflectionSize": 0.4,
+        "ReflectionTrans": 0.5,
+        "ReflectionDist": 0.013889,
+        "ReflectionBlur": 0.006944
+      },
+      "pixels": {
+        "top": "#7b9ab8",
+        "middle": "#7b9ab8",
+        "bottom": "#7b9ab8",
+        "right": "#7b9ab8"
+      }
+    },
+    {
+      "name": "effects matrix 5",
+      "cells": {
+        "FillForegnd": "#7b9ab8",
+        "ShdwPattern": 1.0
+      },
+      "pixels": {
+        "top": "#7b9ab8",
+        "middle": "#7b9ab8",
+        "bottom": "#7b9ab8",
+        "right": "#7b9ab8"
+      }
+    },
+    {
+      "name": "glow of the FillStyle",
+      "cells": {
+        "FillForegnd": "#7b9ab8",
+        "GlowColor": "#00a000",
+        "GlowSize": 0.12,
+        "GlowColorTrans": 0.3
+      },
+      "pixels": {
+        "top": "#7b9ab8",
+        "middle": "#7b9ab8",
+        "bottom": "#7b9ab8",
+        "right": "#7b9ab8"
+      }
+    },
+    {
+      "name": "glow of the LineStyle",
+      "cells": {
+        "FillForegnd": "#7b9ab8"
+      },
+      "pixels": {
+        "top": "#7b9ab8",
+        "middle": "#7b9ab8",
+        "bottom": "#7b9ab8",
+        "right": "#7b9ab8"
+      }
+    },
+    {
+      "name": "soft edge of the FillStyle",
+      "cells": {
+        "FillForegnd": "#7b9ab8",
+        "SoftEdgesSize": 0.09
+      },
+      "pixels": {
+        "top": "#7b9ab8",
+        "middle": "#7b9ab8",
+        "bottom": "#7c9ab8",
+        "right": "#7b9ab8"
+      }
+    },
+    {
+      "name": "soft edge of the LineStyle",
+      "cells": {
+        "FillForegnd": "#7b9ab8"
+      },
+      "pixels": {
+        "top": "#7b9ab8",
+        "middle": "#7b9ab8",
+        "bottom": "#7b9ab8",
+        "right": "#7b9ab8"
+      }
+    },
+    {
+      "name": "reflection of the FillStyle",
+      "cells": {
+        "FillForegnd": "#7b9ab8",
+        "ReflectionSize": 0.5,
+        "ReflectionTrans": 0.4,
+        "ReflectionDist": 0.02,
+        "ReflectionBlur": 0.01
+      },
+      "pixels": {
+        "top": "#7b9ab8",
+        "middle": "#7b9ab8",
+        "bottom": "#7b9ab8",
+        "right": "#7b9ab8"
+      }
+    },
+    {
+      "name": "reflection of the LineStyle",
+      "cells": {
+        "FillForegnd": "#7b9ab8"
+      },
+      "pixels": {
+        "top": "#7b9ab8",
+        "middle": "#7b9ab8",
+        "bottom": "#7b9ab8",
+        "right": "#7b9ab8"
+      }
+    },
+    {
+      "name": "bevel of the FillStyle",
+      "cells": {
+        "FillForegnd": "#7b9ab8",
+        "BevelTopType": 1.0
+      },
+      "pixels": {
+        "top": "#80a0bf",
+        "middle": "#80a0bf",
+        "bottom": "#80a0bf",
+        "right": "#80a0bf"
+      }
+    },
+    {
+      "name": "bevel of the LineStyle",
+      "cells": {
+        "FillForegnd": "#7b9ab8"
+      },
+      "pixels": {
+        "top": "#7b9ab8",
+        "middle": "#7b9ab8",
+        "bottom": "#7b9ab8",
+        "right": "#7b9ab8"
+      }
+    },
+    {
+      "name": "connector matrix 1",
+      "cells": {
+        "FillForegnd": "#e2e8f1",
+        "LineColor": "#356ca4",
+        "Char.Color": "#c00000",
+        "LineWeight": 0.017361,
+        "LineCap": 0.0,
+        "EndArrow": 4.0,
+        "Char.Style": 1.0
+      },
+      "pixels": {
+        "top": "#ffffff",
+        "middle": "#356ca4",
+        "bottom": "#ffffff",
+        "right": "#356ca4"
+      }
+    },
+    {
+      "name": "connector matrix 2",
+      "cells": {
+        "LineColor": "#66809a",
+        "Char.Color": "#4080c0",
+        "FillPattern": 0.0,
+        "LineWeight": 0.006944,
+        "LinePattern": 9.0,
+        "LineCap": 2.0,
+        "BeginArrow": 10.0,
+        "BeginArrowSize": 1.0,
+        "EndArrow": 5.0,
+        "EndArrowSize": 3.0,
+        "Char.Style": 2.0
+      },
+      "pixels": {
+        "top": "#ffffff",
+        "middle": "#d4dbe2",
+        "bottom": "#ffffff",
+        "right": "#8da0b4"
+      }
+    },
+    {
+      "name": "connector matrix 3",
+      "cells": {
+        "FillBkgnd": "#dce3ee",
+        "LineColor": "#4080c0",
+        "FillPattern": 2.0,
+        "LineWeight": 0.027778,
+        "LinePattern": 16.0,
+        "Rounding": 0.05,
+        "BeginArrow": 22.0,
+        "EndArrow": 3.0,
+        "EndArrowSize": 4.0
+      },
+      "pixels": {
+        "top": "#ffffff",
+        "middle": "#ffffff",
+        "bottom": "#ffffff",
+        "right": "#ffffff"
+      }
+    },
+    {
+      "name": "connector matrix 4",
+      "cells": {
+        "LineColor": "#4080c0",
+        "Char.Color": "#4080c0",
+        "LineWeight": 0.01,
+        "LineCap": 0.0
+      },
+      "pixels": {
+        "top": "#ffffff",
+        "middle": "#ffffff",
+        "bottom": "#ffffff",
+        "right": "#ffffff"
+      }
+    },
+    {
+      "name": "connector type 1",
+      "cells": {
+        "LineColor": "#66809a",
+        "Char.Color": "#4080c0",
+        "FillPattern": 0.0,
+        "LineWeight": 0.006944,
+        "LinePattern": 9.0,
+        "LineCap": 2.0,
+        "Char.Style": 2.0
+      },
+      "pixels": {
+        "top": "#ffffff",
+        "middle": "#ffffff",
+        "bottom": "#ffffff",
+        "right": "#ffffff"
+      }
+    },
+    {
+      "name": "connector type 2",
+      "cells": {
+        "LineColor": "#264d74",
+        "Char.Color": "#27537f",
+        "FillGradientEnabled": 1.0,
+        "FillGradientAngle": 0.872665,
+        "LineColorTrans": 0.5,
+        "LineWeight": 0.03125,
+        "LinePattern": 10.0,
+        "LineCap": 2.0,
+        "Rounding": 0.1,
+        "Char.Style": 1.0,
+        "FillStops": [
+          [
+            "#ced8e8",
+            0.0,
+            0.0
+          ],
+          [
+            "#4080c0",
+            0.0,
+            1.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ]
+        ]
+      },
+      "pixels": {
+        "top": "#ffffff",
+        "middle": "#ffffff",
+        "bottom": "#ffffff",
+        "right": "#93a6ba"
+      }
+    },
+    {
+      "name": "connector type 3",
+      "cells": {
+        "LineColor": "#66809a",
+        "Char.Color": "#4080c0",
+        "FillPattern": 0.0,
+        "LineWeight": 0.006944,
+        "LinePattern": 9.0,
+        "LineCap": 2.0,
+        "BeginArrow": 10.0,
+        "BeginArrowSize": 1.0,
+        "EndArrow": 5.0,
+        "EndArrowSize": 3.0,
+        "Char.Style": 2.0
+      },
+      "pixels": {
+        "top": "#ffffff",
+        "middle": "#ffffff",
+        "bottom": "#ffffff",
+        "right": "#ffffff"
+      }
+    },
+    {
+      "name": "connector object 0",
+      "cells": {
+        "LineColor": "#66809a",
+        "Char.Color": "#4080c0",
+        "FillPattern": 0.0,
+        "LineWeight": 0.006944,
+        "LinePattern": 9.0,
+        "LineCap": 2.0,
+        "Char.Style": 2.0
+      },
+      "pixels": {
+        "top": "#ffffff",
+        "middle": "#ffffff",
+        "bottom": "#ffffff",
+        "right": "#ffffff"
+      }
+    },
+    {
+      "name": "connector object 1",
+      "cells": {
+        "LineColor": "#66809a",
+        "Char.Color": "#4080c0",
+        "FillPattern": 0.0,
+        "LineWeight": 0.006944,
+        "LinePattern": 9.0,
+        "LineCap": 2.0,
+        "Char.Style": 2.0
+      },
+      "pixels": {
+        "top": "#ffffff",
+        "middle": "#ffffff",
+        "bottom": "#ffffff",
+        "right": "#ffffff"
+      }
+    },
+    {
+      "name": "connector object 4",
+      "cells": {
+        "LineColor": "#66809a",
+        "Char.Color": "#4080c0",
+        "FillPattern": 0.0,
+        "LineWeight": 0.006944,
+        "LinePattern": 9.0,
+        "LineCap": 2.0,
+        "Char.Style": 2.0
+      },
+      "pixels": {
+        "top": "#ffffff",
+        "middle": "#ffffff",
+        "bottom": "#ffffff",
+        "right": "#ffffff"
+      }
+    },
+    {
+      "name": "connector object 6",
+      "cells": {
+        "LineColor": "#66809a",
+        "Char.Color": "#4080c0",
+        "FillPattern": 0.0,
+        "LineWeight": 0.006944,
+        "LinePattern": 9.0,
+        "LineCap": 2.0,
+        "BeginArrow": 10.0,
+        "BeginArrowSize": 1.0,
+        "EndArrow": 5.0,
+        "EndArrowSize": 3.0,
+        "Char.Style": 2.0
+      },
+      "pixels": {
+        "top": "#ffffff",
+        "middle": "#ffffff",
+        "bottom": "#ffffff",
+        "right": "#ffffff"
+      }
+    },
+    {
+      "name": "other theme color 2",
+      "cells": {
+        "FillForegnd": "#7b9ab8",
+        "LinePattern": 23.0
+      },
+      "pixels": {
+        "top": "#7b9ab8",
+        "middle": "#7b9ab8",
+        "bottom": "#7b9ab8",
+        "right": "#7b9ab8"
+      }
+    },
+    {
+      "name": "other theme color 100",
+      "cells": {
+        "FillForegnd": "#ceba9f",
+        "FillBkgnd": "#f3e7d6",
+        "LineColor": "#a57f4b",
+        "LinePattern": 23.0
+      },
+      "pixels": {
+        "top": "#ceba9f",
+        "middle": "#ceba9f",
+        "bottom": "#ceba9f",
+        "right": "#ceba9f"
+      }
+    },
+    {
+      "name": "other theme color 102",
+      "cells": {
+        "FillForegnd": "#ceba9f",
+        "FillBkgnd": "#f3e7d6",
+        "LineColor": "#a57f4b",
+        "LinePattern": 23.0
+      },
+      "pixels": {
+        "top": "#ceba9f",
+        "middle": "#ceba9f",
+        "bottom": "#ceba9f",
+        "right": "#ceba9f"
+      }
+    },
+    {
+      "name": "other theme color 202",
+      "cells": {
+        "FillForegnd": "#ba9fce",
+        "FillBkgnd": "#e7d6f3",
+        "LineColor": "#7f4ba5",
+        "LinePattern": 23.0
+      },
+      "pixels": {
+        "top": "#ba9fce",
+        "middle": "#ba9fce",
+        "bottom": "#ba9fce",
+        "right": "#ba9fce"
+      }
+    },
+    {
+      "name": "other theme matrix 1",
+      "cells": {
+        "FillForegnd": "#fafaf5",
+        "LineColor": "#f4f4f4",
+        "LineWeight": 0.020833
+      },
+      "pixels": {
+        "top": "#fafaf5",
+        "middle": "#fafaf5",
+        "bottom": "#fafaf5",
+        "right": "#fafaf5"
+      }
+    },
+    {
+      "name": "other effects matrix 1",
+      "cells": {
+        "FillForegnd": "#fafaf5",
+        "LineColor": "#f4f4f4",
+        "LineWeight": 0.020833
+      },
+      "pixels": {
+        "top": "#fafaf5",
+        "middle": "#fafaf5",
+        "bottom": "#fafaf5",
+        "right": "#fafaf5"
+      }
+    },
+    {
+      "name": "other theme matrix 2",
+      "cells": {
+        "LineColor": "#4080c0",
+        "Char.Color": "#27537f",
+        "FillForegndTrans": 0.55,
+        "LineWeight": 0.01,
+        "LinePattern": 10.0,
+        "LineCap": 0.0,
+        "Rounding": 0.1,
+        "Char.Style": 1.0
+      },
+      "pixels": {
+        "top": "#a9c6e3",
+        "middle": "#a9c6e3",
+        "bottom": "#a9c6e3",
+        "right": "#a9c6e3"
+      }
+    },
+    {
+      "name": "other effects matrix 2",
+      "cells": {
+        "LineColor": "#4080c0",
+        "Char.Color": "#27537f",
+        "FillForegndTrans": 0.55,
+        "LineWeight": 0.01,
+        "LinePattern": 10.0,
+        "LineCap": 0.0,
+        "Rounding": 0.1,
+        "Char.Style": 1.0
+      },
+      "pixels": {
+        "top": "#a9c6e3",
+        "middle": "#a9c6e3",
+        "bottom": "#a9c6e3",
+        "right": "#a9c6e3"
+      }
+    },
+    {
+      "name": "other theme matrix 6",
+      "cells": {
+        "FillForegnd": "#7b9ab8",
+        "LinePattern": 23.0
+      },
+      "pixels": {
+        "top": "#7b9ab8",
+        "middle": "#7b9ab8",
+        "bottom": "#7b9ab8",
+        "right": "#7b9ab8"
+      }
+    },
+    {
+      "name": "other effects matrix 6",
+      "cells": {
+        "FillForegnd": "#7b9ab8",
+        "LinePattern": 23.0
+      },
+      "pixels": {
+        "top": "#7b9ab8",
+        "middle": "#7b9ab8",
+        "bottom": "#7b9ab8",
+        "right": "#7b9ab8"
+      }
+    },
+    {
+      "name": "other theme matrix 101",
+      "cells": {
+        "LineColor": "#264d74",
+        "Char.Color": "#f2f2f2",
+        "FillGradientEnabled": 1.0,
+        "FillGradientAngle": 0.872665,
+        "LineColorTrans": 0.5,
+        "LineWeight": 0.03125,
+        "LineCap": 2.0,
+        "FillStops": [
+          [
+            "#ced8e8",
+            0.0,
+            0.0
+          ],
+          [
+            "#4080c0",
+            0.0,
+            1.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ]
+        ]
+      },
+      "pixels": {
+        "top": "#c8d4e6",
+        "middle": "#b6c6df",
+        "bottom": "#93add3",
+        "right": "#779bcb"
+      }
+    },
+    {
+      "name": "other effects matrix 101",
+      "cells": {
+        "LineColor": "#4080c0",
+        "Char.Color": "#27537f",
+        "FillForegndTrans": 0.55,
+        "LineWeight": 0.01,
+        "LinePattern": 10.0,
+        "LineCap": 0.0,
+        "Rounding": 0.1,
+        "Char.Style": 1.0
+      },
+      "pixels": {
+        "top": "#a9c6e3",
+        "middle": "#a9c6e3",
+        "bottom": "#a9c6e3",
+        "right": "#a9c6e3"
+      }
+    },
+    {
+      "name": "without a theme index, matrix 101",
+      "cells": {
+        "FillForegnd": "#7b9ab8"
+      },
+      "pixels": {
+        "top": "#7b9ab8",
+        "middle": "#7b9ab8",
+        "bottom": "#7b9ab8",
+        "right": "#7b9ab8"
+      }
+    },
+    {
+      "name": "other theme index, matrix 101",
+      "cells": {
+        "LineColor": "#4080c0",
+        "Char.Color": "#f2f2f2",
+        "FillForegndTrans": 0.55,
+        "LineWeight": 0.01,
+        "LineCap": 0.0
+      },
+      "pixels": {
+        "top": "#a9c6e3",
+        "middle": "#a9c6e3",
+        "bottom": "#a9c6e3",
+        "right": "#a9c6e3"
+      }
+    },
+    {
+      "name": "member of a group with nothing",
+      "cells": {
+        "FillForegnd": "#20a0c0",
+        "FillBkgnd": "#8dd9ec",
+        "LineColor": "#136073",
+        "Char.Color": "#11697f",
+        "FillGradientEnabled": 1.0,
+        "FillGradientAngle": 0.872665,
+        "LineColorTrans": 0.5,
+        "LineWeight": 0.03125,
+        "LinePattern": 10.0,
+        "LineCap": 2.0,
+        "Rounding": 0.1,
+        "Char.Style": 1.0,
+        "FillStops": [
+          [
+            "#ccdfe8",
+            0.0,
+            0.0
+          ],
+          [
+            "#20a0c0",
+            0.0,
+            1.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ]
+        ]
+      },
+      "pixels": {
+        "top": "#c6dce6",
+        "middle": "#b2d1de",
+        "bottom": "#8dbfd3",
+        "right": "#6db1ca"
+      }
+    },
+    {
+      "name": "member of a group with the other theme",
+      "cells": {
+        "FillForegnd": "#d0a060",
+        "FillBkgnd": "#f3e7d6",
+        "LineColor": "#8d622a",
+        "Char.Color": "#f2f2f2",
+        "FillGradientEnabled": 1.0,
+        "FillGradientAngle": 0.872665,
+        "LineColorTrans": 0.5,
+        "LineWeight": 0.03125,
+        "LineCap": 2.0,
+        "FillStops": [
+          [
+            "#eedfd2",
+            0.0,
+            0.0
+          ],
+          [
+            "#d0a060",
+            0.0,
+            1.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ]
+        ]
+      },
+      "pixels": {
+        "top": "#ecdccd",
+        "middle": "#e7d1bd",
+        "bottom": "#debfa0",
+        "right": "#d8b287"
+      }
+    },
+    {
+      "name": "member of a group with the other colors",
+      "cells": {
+        "FillForegnd": "#d0a060",
+        "FillBkgnd": "#f3e7d6",
+        "LineColor": "#8d622a",
+        "Char.Color": "#8a693d",
+        "FillGradientEnabled": 1.0,
+        "FillGradientAngle": 0.872665,
+        "LineColorTrans": 0.5,
+        "LineWeight": 0.03125,
+        "LinePattern": 10.0,
+        "LineCap": 2.0,
+        "Rounding": 0.1,
+        "Char.Style": 1.0,
+        "FillStops": [
+          [
+            "#eedfd2",
+            0.0,
+            0.0
+          ],
+          [
+            "#d0a060",
+            0.0,
+            1.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ]
+        ]
+      },
+      "pixels": {
+        "top": "#ecdccd",
+        "middle": "#e7d1bd",
+        "bottom": "#debf9f",
+        "right": "#d8b287"
+      }
+    },
+    {
+      "name": "member of a group with the other effects",
+      "cells": {
+        "FillForegnd": "#20a0c0",
+        "FillBkgnd": "#8dd9ec",
+        "LineColor": "#20a0c0",
+        "Char.Color": "#11697f",
+        "FillForegndTrans": 0.55,
+        "LineWeight": 0.01,
+        "LinePattern": 10.0,
+        "LineCap": 0.0,
+        "Rounding": 0.1,
+        "Char.Style": 1.0
+      },
+      "pixels": {
+        "top": "#9ad4e3",
+        "middle": "#9ad4e3",
+        "bottom": "#9ad4e3",
+        "right": "#9ad4e3"
+      }
+    },
+    {
+      "name": "member of a group with a variant",
+      "cells": {
+        "FillForegnd": "#a06010",
+        "FillBkgnd": "#e8dfda",
+        "LineColor": "#a06010",
+        "FillPattern": 5.0,
+        "LineWeight": 0.0625,
+        "LineGradientEnabled": 1.0,
+        "Char.Style": 4.0,
+        "LineStops": [
+          [
+            "#d6c5bc",
+            0.0,
+            0.0
+          ],
+          [
+            "#744409",
+            0.0,
+            1.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ]
+        ]
+      },
+      "pixels": {
+        "top": "#e8dfda",
+        "middle": "#e8dfda",
+        "bottom": "#a66a21",
+        "right": "#e8dfda"
+      }
+    },
+    {
+      "name": "member of a group with a variant of the other theme",
+      "cells": {
+        "FillForegnd": "#fafaf5",
+        "FillBkgnd": "#b3b3e6",
+        "LineColor": "#f4f4f4",
+        "LineWeight": 0.020833
+      },
+      "pixels": {
+        "top": "#fafaf5",
+        "middle": "#fafaf5",
+        "bottom": "#fafaf5",
+        "right": "#fafaf5"
+      }
+    },
+    {
+      "name": "member of a group with the other theme, against its own",
+      "cells": {
+        "FillForegnd": "#20a0c0",
+        "FillBkgnd": "#8dd9ec",
+        "LineColor": "#136073",
+        "Char.Color": "#11697f",
+        "FillGradientEnabled": 1.0,
+        "FillGradientAngle": 0.872665,
+        "LineColorTrans": 0.5,
+        "LineWeight": 0.03125,
+        "LinePattern": 10.0,
+        "LineCap": 2.0,
+        "Rounding": 0.1,
+        "Char.Style": 1.0,
+        "FillStops": [
+          [
+            "#ccdfe8",
+            0.0,
+            0.0
+          ],
+          [
+            "#20a0c0",
+            0.0,
+            1.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ],
+          [
+            "#ffffff",
+            0.0,
+            0.0
+          ]
+        ]
+      },
+      "pixels": {
+        "top": "#c6dce6",
+        "middle": "#b2d1de",
+        "bottom": "#8ebfd3",
+        "right": "#6db1ca"
+      }
+    },
+    {
+      "name": "member of a group with no theme",
+      "cells": {
+        "FillForegnd": "#ffffff",
+        "FillBkgnd": "#000000",
+        "LineColor": "#000000",
+        "Char.Color": "#000000",
+        "LineWeight": 0.01,
+        "LineCap": 0.0
+      },
+      "pixels": {
+        "top": "#ffffff",
+        "middle": "#ffffff",
+        "bottom": "#ffffff",
+        "right": "#ffffff"
+      }
+    },
+    {
+      "name": "connector own end",
+      "cells": {
+        "LineColor": "#66809a",
+        "Char.Color": "#4080c0",
+        "FillPattern": 0.0,
+        "LineWeight": 0.006944,
+        "LinePattern": 9.0,
+        "LineCap": 2.0,
+        "BeginArrow": 10.0,
+        "BeginArrowSize": 1.0,
+        "EndArrowSize": 3.0,
+        "Char.Style": 2.0
+      },
+      "pixels": {
+        "top": "#ffffff",
+        "middle": "#ffffff",
+        "bottom": "#ffffff",
+        "right": "#ffffff"
+      }
+    }
+  ]
+}

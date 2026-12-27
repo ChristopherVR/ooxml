@@ -43,10 +43,50 @@ describe('Visio theme colors', () => {
 		const result = await parse({ contents: cell('QuickStyleFillColor', index) });
 		expect(result.shape.style.fill).toBe(expected);
 	});
-	it('reports the observed 200-series variant-color extension', async () => {
-		const result = await parse({ contents: cell('QuickStyleFillColor', 202) });
-		expect(result.shape.style.fill).toBe('#214365');
-		expect(result.diagnostics.some((item) => item.code === 'theme-color-extension')).toBe(true);
+	it('reads 200-206 as variant colors and any other index as the first accent', async () => {
+		const fill = async (contents: string) => (await parse({ contents })).shape.style.fill;
+		expect(await fill(cell('QuickStyleFillColor', 201))).toBe('#f0e0d0');
+		expect(await fill(cell('QuickStyleFillColor', 999))).toBe('#214365');
+		expect(await fill(cell('QuickStyleFillColor', 50))).toBe('#214365');
+		expect(await fill(cell('VariationColorIndex', 5))).toBe('#214365');
+	});
+	it('takes the first format for a matrix there is none of', async () => {
+		const result = await parse({ contents: cell('QuickStyleFillMatrix', 99) });
+		expect(result.shape.style.fill).toBe('#ffffff');
+	});
+	it('gives a connector matrix past its three formats the plain Quick Style color', async () => {
+		const contents = cell('QuickStyleFillMatrix', 5) + cell('QuickStyleType', 3);
+		const result = await parse({ contents, pageCells: cell('ConnectorSchemeIndex', 42) });
+		expect(result.shape.style.fill).toBe('#123456');
+	});
+	it('fades a solid theme fill by its alpha', async () => {
+		const { shape } = await parse({
+			theme: generatedTheme({
+				fill: '<a:solidFill><a:schemeClr val="phClr"><a:alpha val="60000"/></a:schemeClr></a:solidFill>',
+			}),
+			contents: cell('FillForegndTrans', 'Themed'),
+		});
+		expect(shape.style.fill).toBe('#123456');
+		expect(shape.style.fillOpacity).toBeCloseTo(0.6);
+	});
+	it('keeps the colors QuickStyleVariation names apart from the background', async () => {
+		// The theme's background is FFEEDD; its second color (F0E0D0) hardly shows on it.
+		const colors = ['Fill', 'Line', 'Font'].map((kind) => cell(`QuickStyle${kind}Color`, 1));
+		const read = async (contents: string) => {
+			const { style, text } = (await parse({ contents: colors.join('') + contents })).shape;
+			return [style.fill, style.lineColor, text.color];
+		};
+		expect(await read('')).toEqual(['#f0e0d0', '#f0e0d0', '#f0e0d0']);
+		expect(await read(cell('QuickStyleLineColor', 0) + cell('QuickStyleVariation', 10))).toEqual([
+			'#102030',
+			'#102030',
+			'#102030',
+		]);
+		expect(await read(cell('QuickStyleFillColor', 0) + cell('QuickStyleVariation', 4))).toEqual([
+			'#102030',
+			'#102030',
+			'#f0e0d0',
+		]);
 	});
 	it('keeps saved literal colors authoritative without evaluating formulas', async () => {
 		const result = await parse({
@@ -78,26 +118,13 @@ describe('Visio theme colors', () => {
 	});
 	it.each([
 		{ omitTheme: true },
-		{ theme: generatedTheme({ fill: '<a:noFill/>' }) },
 		{ external: true },
-		{ contents: cell('QuickStyleFillColor', 999) },
 		{ contents: cell('ColorSchemeIndex', 65535) },
 		{ contents: cell('EffectSchemeIndex', 0) },
-		{ contents: cell('VariationColorIndex', 5) },
-		{ contents: cell('QuickStyleFillMatrix', 99) },
 		{ contents: cell('QuickStyleFillMatrix', 'Themed', '1+3') },
-		{ contents: cell('QuickStyleVariation', 8) },
-		{ contents: cell('QuickStyleVariation', 'Themed') },
 		{ contents: cell('QuickStyleType', 'Themed') },
-		{ contents: cell('QuickStyleType', 4) },
 		{ contents: cell('ColorSchemeIndex', 'oops') },
-		{ pageCells: cell('VariationColorIndex', 'oops') },
 		{ pageCells: cell('ColorSchemeIndex', 65534) },
-		{
-			theme: generatedTheme({
-				fill: '<a:solidFill><a:schemeClr val="phClr"><a:alpha val="50000"/></a:schemeClr></a:solidFill>',
-			}),
-		},
 	])('retains unresolved diagnostics for unsupported theme cases (%j)', async (options) => {
 		const result = await parse(options);
 		expect(result.shape.style.fill).toBe('#ffffff');
@@ -126,7 +153,7 @@ describe('Visio theme colors', () => {
 		});
 		expect(result.shape.style.fill).toBe('#123456');
 	});
-	it('fails closed when a component ID is ambiguous between theme parts', async () => {
+	it('takes the last of theme parts that repeat a component ID', async () => {
 		const zip = await JSZip.loadAsync(await themeFixture());
 		const rels = await zip.file('visio/_rels/document.xml.rels')!.async('string');
 		zip.file(
@@ -136,10 +163,9 @@ describe('Visio theme colors', () => {
 				`<Relationship Id="theme2" Type="${themeRelationship}" Target="theme/theme2.xml"/></Relationships>`,
 			),
 		);
-		zip.file('visio/theme/theme2.xml', generatedTheme());
+		zip.file('visio/theme/theme2.xml', generatedTheme().replaceAll('123456', '654321'));
 		const document = await parseVsdx(await zip.generateAsync({ type: 'uint8array' }));
-		expect(document.pages[0]!.shapes[0]!.style.fill).toBe('#ffffff');
-		expect(document.diagnostics.some((item) => item.code === 'unsupported-color')).toBe(true);
+		expect(document.pages[0]!.shapes[0]!.style.fill).toBe('#654321');
 	});
 	it('charges theme XML against the package node budget', async () => {
 		await expect(
@@ -169,7 +195,6 @@ describe('bounded DrawingML color choices', () => {
 	it('rejects unknown, invalid and excessive transforms', () => {
 		for (const contents of [
 			'<a:shade val="50000oops"/>',
-			'<a:tint val="100001"/>',
 			'<a:invert/>',
 			'<a:tint val="100000"/>'.repeat(33),
 		])
@@ -190,7 +215,7 @@ describe('bounded DrawingML color choices', () => {
 			`<a:schemeClr xmlns:a="${drawingNamespace}" val="accent1"><a:shade val="50000"/><a:hueMod val="90000"/></a:schemeClr>`,
 		).documentElement;
 		const accent = { kind: 'srgb' as const, value: '4472C4', transforms: [] };
-		expect(drawingColor(scheme, new Map([['accent1', accent]]))).toBe('#2f528f');
+		expect(drawingColor(scheme, new Map([['accent1', accent]]))).toBe('#2f758f');
 		const translucent = {
 			kind: 'srgb' as const,
 			value: '4472C4',

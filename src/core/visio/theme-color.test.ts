@@ -39,7 +39,7 @@ describe('drawingPaint', () => {
 	});
 
 	it('remembers a colour it cannot resolve as unresolved', () => {
-		const unsupported = srgb('336699', ['lumMod', '50000']);
+		const unsupported = srgb('336699', ['gray', '']);
 		const colors = new Map<string, DrawingColor>();
 		expect(drawingPaint(unsupported, colors)).toBeUndefined();
 		expect(drawingPaint(unsupported, colors)).toBeUndefined();

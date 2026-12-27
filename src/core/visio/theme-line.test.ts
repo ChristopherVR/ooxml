@@ -25,10 +25,20 @@ describe('Visio theme line widths and unresolved effects', () => {
 		expect((await parse({ contents: cell('LineWeight', 0.02) })).style.lineWidth).toBe(0.02);
 	});
 	it('resolves connector theme widths using the saved Quick Style type', async () => {
-		expect((await parse({ contents: cell('QuickStyleType', 3) })).style.lineWidth).toBeCloseTo(
-			1 / 72,
-			14,
-		);
+		for (const [type, matrix, width] of [
+			[1, 1, 1 / 72],
+			[3, 3, 1 / 72],
+			// Visio reads three formats of a connector scheme; past them a line is 0.75 pt wide.
+			[3, 4, 0.75 / 72],
+			[2, 4, 1 / 72],
+		] as const)
+			expect(
+				(
+					await parse({
+						contents: cell('QuickStyleType', type) + cell('QuickStyleLineMatrix', matrix),
+					})
+				).style.lineWidth,
+			).toBeCloseTo(width, 14);
 	});
 	it.each(['bad', '-1', '20116801', '12345.67'])(
 		'retains cached-value diagnostics for invalid line width %s',
@@ -42,16 +52,14 @@ describe('Visio theme line widths and unresolved effects', () => {
 			).toBe(true);
 		},
 	);
-	it('resolves supported caps and reports unsupported compound strokes separately', async () => {
+	it('resolves caps and draws a compound theme line as the single stroke Visio draws', async () => {
 		const result = await parse({
 			line: 'cap="rnd" cmpd="dbl"',
 			contents: cell('LineCap', 'Themed'),
 		});
 		expect(result.style.lineCap).toBe('round');
-		expect(result.diagnostics.map((item) => item.code)).not.toContain('unsupported-theme-line-cap');
-		expect(result.diagnostics.map((item) => item.code)).toContain(
-			'unsupported-theme-line-compound',
-		);
+		expect(result.diagnostics.map((item) => item.code)).not.toContain('unresolved-line-cap');
+		expect(result.diagnostics.some((item) => item.code.startsWith('unsupported-'))).toBe(false);
 	});
 	it('reports actual selected shadow effects without fabricating empty effects', async () => {
 		const contents = cell('QuickStyleEffectsMatrix', 1) + cell('ShdwPattern', 'Themed');
@@ -67,21 +75,45 @@ describe('Visio theme line widths and unresolved effects', () => {
 	});
 });
 
-describe('bounded selected solid theme lines', () => {
-	it.each([
-		'',
-		'<a:prstDash/>',
-		'<a:prstDash val="other"/>',
-		'<a:prstDash val="solid"/><a:prstDash val="solid"/>',
-		'<a:prstDash val="solid"/><a:custDash/>',
-		'<v:prstDash val="solid"/>',
-	])('keeps missing, malformed or ambiguous dash definitions unresolved (%s)', async (dash) => {
-		const document = await parseVsdx(
-			await themeFixture({
-				theme: generatedTheme().replaceAll('<a:ln>', `<a:ln>${dash}`),
-				contents: cell('LinePattern', 'Themed'),
-			}),
+describe('what a theme adds to its lines', () => {
+	const style = (rounding: number, start: number, end: number, pattern: number) =>
+		`<v:lineStyle><v:lineEx rndg="${rounding}" start="${start}" startSize="1" end="${end}" endSize="3" pattern="${pattern}"/></v:lineStyle>`;
+	const theme = generatedTheme().replace(
+		'<v:fontStylesGroup>',
+		`<v:lineStyles><v:fmtConnectorSchemeLineStyles>${style(0, 0, 0, 1)}${style(91440, 10, 4, 10)}</v:fmtConnectorSchemeLineStyles><v:fmtSchemeLineStyles>${style(0, 0, 0, 1)}${style(45720, 0, 0, 23)}</v:fmtSchemeLineStyles></v:lineStyles><v:fontStylesGroup>`,
+	);
+	const themed = ['LinePattern', 'Rounding', 'BeginArrow', 'BeginArrowSize', 'EndArrow'].map(
+		(name) => cell(name, 'Themed'),
+	);
+	const read = async (contents: string) =>
+		(
+			await parseVsdx(
+				await themeFixture({
+					theme,
+					contents: themed.join('') + cell('QuickStyleLineMatrix', 1) + contents,
+				}),
+			)
+		).pages[0]!.shapes[0]!.style;
+	it('reads the dash, corners and arrowheads of the matrix, counted from 0', async () => {
+		expect(await read(cell('QuickStyleType', 2))).toMatchObject({
+			linePattern: 23,
+			rounding: 0.05,
+			startArrow: 0,
+			endArrow: 0,
+		});
+		expect(await read(cell('QuickStyleType', 3))).toMatchObject({
+			linePattern: 10,
+			rounding: 0.1,
+			startArrow: 10,
+			startArrowSize: 1,
+			endArrow: 4,
+			endArrowSize: 2,
+		});
+	});
+	it('gives way to each cell the shape sets itself', async () => {
+		const own = await read(
+			cell('QuickStyleType', 3) + cell('LinePattern', 2) + cell('EndArrow', 0),
 		);
-		expect(document.diagnostics.map((item) => item.code)).toContain('unresolved-line-pattern');
+		expect(own).toMatchObject({ linePattern: 2, rounding: 0.1, startArrow: 10, endArrow: 0 });
 	});
 });

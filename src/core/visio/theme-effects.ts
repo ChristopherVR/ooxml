@@ -7,7 +7,7 @@
 import type { VisioGlow, VisioReflection, VisioShadow } from './model';
 import type { Cells } from './sheet';
 import { colorChoice, drawingPaint, themeChild, themeChildren } from './theme-color';
-import { themeFormat, themeShadowColors, type ThemeResources } from './theme-resolve';
+import { themeBaseColor, themeFormat, type ThemeResources } from './theme-resolve';
 
 export interface ThemeEffects {
 	shadow?: VisioShadow;
@@ -22,8 +22,6 @@ const measure = (node: Element, name: string, fallback = 0): number => {
 	const raw = node.getAttribute(name);
 	return raw !== null && /^-?\d{1,10}$/.test(raw) ? Number(raw) : fallback;
 };
-const paint = (node: Element) => drawingPaint(colorChoice(node), new Map());
-
 /** The effects of the selected theme effect style, or undefined when none is selected. */
 export function themeEffects(cells: Cells, resources: ThemeResources): ThemeEffects | undefined {
 	const style = themeFormat(cells, 'Effects', resources);
@@ -31,8 +29,10 @@ export function themeEffects(cells: Cells, resources: ThemeResources): ThemeEffe
 	if (!list) return undefined;
 	const result: ThemeEffects = {};
 	const shadow = themeChildren(list, 'outerShdw')[0];
-	const context = shadow && themeShadowColors(cells, resources);
-	const shadowPaint = context && drawingPaint(colorChoice(shadow), context.colors, context.base);
+	// `phClr` is the Quick Style shadow colour, in a glow too.
+	const context = themeBaseColor(cells, 'Shadow', resources);
+	const paint = (node: Element) => drawingPaint(colorChoice(node), context.colors, context.base);
+	const shadowPaint = shadow && paint(shadow);
 	if (shadow && shadowPaint) {
 		const distance = clamp(measure(shadow, 'dist'), 0, 100 * EMU) / EMU;
 		const angle = (measure(shadow, 'dir') / 60_000) * (Math.PI / 180);

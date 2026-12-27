@@ -713,8 +713,7 @@ Design > Variants > More > Embellishment offers Low, Medium and High. Each write
 `EmbellishmentIndex` cell (Low 1, Medium 2, High 3, the values in
 `VISIO_EMBELLISHMENT_INDEX`), alone in its own edit. Visio 16 accepts the cell and keeps it
 through a save. The level-to-index mapping is not checked against Visio's gallery, and the
-embellishment geometry is not drawn. Theme connector arrowheads are not themed from the connector
-scheme.
+embellishment geometry is not drawn.
 
 ## Picture adjust, crop and container options, 2026-10-30
 
@@ -2338,7 +2337,8 @@ mapped through the shape's rotation and flips; oblique and scaled shadows are
 diagnosed and drawn as plain offset shadows. Since 2026-12-27 each themed shadow
 cell is read from the theme on its own, `ShapeShdwShow` is followed for groups and
 their members, and a clear or translucent fill casts no more shadow than it covers
-(`fills-shadows-native.test.ts`, recorded from Visio 16). Bevel and 3-D Rotation stay disabled
+(`fills-shadows-native.test.ts`, recorded from Visio 16). The other themed fill, line, text and
+effect cells are read one by one too (`theme-paint-native.test.ts`). Bevel and 3-D Rotation stay disabled
 with their reasons (Glow, Soft Edges and Reflection: see above).
 
 Both edits use the existing admission: local, unlayered, ungrouped non-master
@@ -2866,10 +2866,9 @@ export ignores both effects.
   its Embellishment gallery is used could not be driven headlessly.
 - Theme arrowheads: the installed Visio 16 themes carry no `a:headEnd` or `a:tailEnd` in the
   connector scheme and the arrow cells of a themed connector are literal numbers. A `Themed`
-  `BeginArrow` or `EndArrow` is now read from the selected connector line style (`themeArrow`:
-  triangle to code 4, stealth 5, arrow 3, sizes sm, med, lg to 1, 2, 3); diamond and oval ends have
-  no measured glyph and stay unthemed. That mapping is unverified against a real theme that
-  carries arrowheads and has no unit test beyond the literal-cell case.
+  `BeginArrow` or `EndArrow` takes the code and size of the theme's `vt:lineEx`, on routed
+  connectors and for `QuickStyleType` 3 only; Visio ignores `a:headEnd` and `a:tailEnd` (measured
+  2026-12-27, `src/core/visio/__fixtures__/theme-paint-native.md`).
 
 ## Perspective, extrusion, contour and themed bevels, 2026-10-31
 

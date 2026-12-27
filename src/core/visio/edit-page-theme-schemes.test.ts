@@ -41,7 +41,7 @@ async function drawing(): Promise<Uint8Array> {
 	);
 	// The line (shape 2) takes its weight and its quick style matrix from the connector scheme.
 	xml = xml.replace(/(<Shape ID="2"[^>]*>)/, '$1<Cell N="LineWeight" V="Themed" F="THEMEVAL()"/>');
-	xml = xml.replace(/(<Cell N="QuickStyleLineMatrix" V=")1"/, '$14"');
+	xml = xml.replace(/(<Cell N="QuickStyleLineMatrix" V=")1"/, '$13"');
 	zip.file('visio/pages/page1.xml', xml);
 	return zip.generateAsync({ type: 'uint8array' });
 }
@@ -154,9 +154,9 @@ describe('theme connectors', () => {
 		const cells = await pageSheet(bytes);
 		expect(cells.get('ConnectorSchemeIndex')).toBe(id('harbor'));
 		expect(cells.get('EffectSchemeIndex')).toBeUndefined();
-		expect((await line(bytes)).style.lineWidth).toBeCloseTo(2.25 / 72, 5);
+		expect((await line(bytes)).style.lineWidth).toBeCloseTo(1.5 / 72, 5);
 		bytes = await apply(bytes, { connectors: 'office' });
-		expect((await line(bytes)).style.lineWidth).toBeCloseTo(1 / 72, 5);
+		expect((await line(bytes)).style.lineWidth).toBeCloseTo(0.75 / 72, 5);
 		expect((await parseVsdx(bytes)).pages[0]!.themeSchemes).toEqual({ connectors: 'office' });
 	});
 });

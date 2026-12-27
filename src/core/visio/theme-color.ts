@@ -49,8 +49,23 @@ export function parsedColorChoice(node: Element | undefined): DrawingColor | und
 	return visioColor(colorChoice(node));
 }
 
-// MS-VSDX 2.3.4.2.22 declares hueMod unused in dynamic themes; the rest stay unresolved.
-const SUPPORTED_TRANSFORMS = new Set(['shade', 'tint', 'alpha']);
+/**
+ * The transforms the shared resolver applies exactly as Visio 16 does, in any order. MS-VSDX
+ * 2.3.4.2.22 declares hueMod unused, but Visio applies it. `gray` and `inv` differ and stay out.
+ */
+const SUPPORTED_TRANSFORMS = new Set([
+	'shade',
+	'tint',
+	'alpha',
+	'lumMod',
+	'lumOff',
+	'satMod',
+	'satOff',
+	'hueMod',
+	'hueOff',
+]);
+/** A percentage or an angle in DrawingML's integer units, possibly negative or above 100%. */
+const TRANSFORM_VALUE = /^-?\d{1,8}$/;
 
 export interface DrawingPaint {
 	color: string;
@@ -65,9 +80,9 @@ const paints = new WeakMap<object, WeakMap<object, Map<string, DrawingPaint | nu
 
 /**
  * Bounded DrawingML color choices; unsupported transforms never silently disappear. The colour is
- * read and its tint, shade and alpha applied (linear light, document order) by `drawingml`; this
- * guard keeps Visio's limits: srgb, saved system and scheme colours only, at most 32 transforms,
- * shade/tint/alpha as integers up to 100000, and scheme references at most 8 deep.
+ * read and its transforms applied in document order by `drawingml`; this guard keeps Visio's
+ * limits: srgb, saved system and scheme colours only, at most 32 transforms with integer values,
+ * and scheme references at most 8 deep.
  */
 export function drawingPaint(
 	node: ThemeColorSource | undefined,
@@ -95,12 +110,11 @@ function resolvePaint(
 	if (depth > 8) return undefined;
 	const color = visioColor(node);
 	if (!color || color.transforms.length > 32) return undefined;
-	const transforms = color.transforms.filter((transform) => transform.name !== 'hueMod');
+	const { transforms } = color;
 	if (
 		transforms.some(
 			(transform) =>
-				!SUPPORTED_TRANSFORMS.has(transform.name) ||
-				(integer(transform.value) ?? 100_001) > 100_000,
+				!SUPPORTED_TRANSFORMS.has(transform.name) || !TRANSFORM_VALUE.test(transform.value ?? ''),
 		)
 	)
 		return undefined;

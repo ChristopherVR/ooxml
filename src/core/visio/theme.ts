@@ -6,7 +6,7 @@
  */
 import { parseThemeColorScheme, parseThemeFontScheme, type DrawingColor } from '../drawingml/index';
 import type { VisioPackage } from './package';
-import type { Report } from './sheet';
+import { yes, type Report } from './sheet';
 import {
 	DRAWING_NS,
 	extension,
@@ -29,11 +29,15 @@ export interface VisioTheme {
 	majorFont?: string;
 	minorFont?: string;
 	effectId: number | undefined;
+	/** The theme as a whole, which the style variants belong to. */
+	themeId: number | undefined;
 	connectorId: number | undefined;
 	/** Scheme slots (`dk1`, `lt1`, `accent1`-`accent6`) and the Visio `bkgnd` extension colour. */
 	colors: Map<string, DrawingColor>;
 	/** Visio variation colours `varColor1`-`varColor7`, keyed `1`-`7`. */
 	variants: Map<string, DrawingColor>[];
+	/** Whether a variant shows its first colour for all of 100-106; 200-206 still tell them apart. */
+	monotone: boolean[];
 	variationStyles: Element[][];
 	fills: Element[];
 	lines: Element[];
@@ -43,6 +47,17 @@ export interface VisioTheme {
 	connectorLines: Element[];
 	connectorFonts: Element[];
 	connectorEffects: Element[];
+	/** FillPattern of each fill format (`vt:fillProps`), whatever the kind of the fill. */
+	fillPatterns: number[];
+	/** What `vt:lineEx` adds to the line formats, by matrix: the first entry is for matrix 0. */
+	lineStyles: ThemeLineStyle[];
+	connectorLineStyles: ThemeLineStyle[];
+}
+export interface ThemeLineStyle {
+	pattern: number;
+	/** Corner radius in EMU. */
+	rounding: number;
+	arrows: { begin: number; beginSize: number; end: number; endSize: number };
 }
 const VISIO_SCHEME_SLOTS = [
 	'dk1',
@@ -87,23 +102,23 @@ export async function loadVisioThemes(
 		}
 		const background = parsedColorChoice(extension(palette, 'bkgnd'));
 		if (background) colors.set('bkgnd', background);
-		const variants = themeChildren(
+		const variantNodes = themeChildren(
 			extension(palette, 'variationClrSchemeLst'),
 			'variationClrScheme',
 			THEME_NS,
-		)
-			.slice(0, 4)
-			.map((variant) => {
-				const entries = new Map<string, DrawingColor>();
-				for (let index = 1; index <= 7; index++) {
-					const choice = parsedColorChoice(themeChild(variant, `varColor${index}`, THEME_NS));
-					if (choice) entries.set(String(index), choice);
-				}
-				return entries;
-			});
+		).slice(0, 4);
+		const variants = variantNodes.map((variant) => {
+			const entries = new Map<string, DrawingColor>();
+			for (let index = 1; index <= 7; index++) {
+				const choice = parsedColorChoice(themeChild(variant, `varColor${index}`, THEME_NS));
+				if (choice) entries.set(String(index), choice);
+			}
+			return entries;
+		});
 		const format = themeChild(base, 'fmtScheme');
 		const connector = extension(base, 'fmtConnectorScheme');
 		const fonts = extension(base, 'fontStylesGroup');
+		const lineStyles = extension(base, 'lineStyles');
 		const name = root.getAttribute('name');
 		const fontScheme = parseThemeFontScheme(themeChild(base ?? root, 'fontScheme'));
 		const fontId = integer(
@@ -120,10 +135,12 @@ export async function loadVisioThemes(
 			...(major ? { majorFont: major } : {}),
 			...(minor ? { minorFont: minor } : {}),
 			colorId: integer(extension(palette, 'schemeID')?.getAttribute('schemeEnum')),
+			themeId: componentId(extension(base, 'themeScheme')),
 			effectId: componentId(extension(base, 'fmtSchemeEx')),
 			connectorId: componentId(extension(base, 'fmtConnectorSchemeEx')),
 			colors,
 			variants,
+			monotone: variantNodes.map((node) => yes(node.getAttribute('monotone') ?? undefined)),
 			variationStyles: themeChildren(
 				extension(base, 'variationStyleSchemeLst'),
 				'variationStyleScheme',
@@ -149,9 +166,32 @@ export async function loadVisioThemes(
 				'fontProps',
 				THEME_NS,
 			).slice(0, 6),
+			fillPatterns: themeChildren(extension(base, 'fillStyles'), 'fillProps', THEME_NS)
+				.slice(0, 6)
+				.map((props) => integer(props.getAttribute('pattern')) ?? 1),
+			lineStyles: lineStyleList(lineStyles, 'fmtSchemeLineStyles'),
+			connectorLineStyles: lineStyleList(lineStyles, 'fmtConnectorSchemeLineStyles'),
 		});
 	}
 	return result;
+}
+function lineStyleList(parent: Element | undefined, name: string): ThemeLineStyle[] {
+	return themeChildren(themeChild(parent, name, THEME_NS), 'lineStyle', THEME_NS)
+		.slice(0, 7)
+		.map((style) => {
+			const more = themeChild(style, 'lineEx', THEME_NS);
+			const read = (key: string, fallback: number) => integer(more?.getAttribute(key)) ?? fallback;
+			return {
+				pattern: read('pattern', 1),
+				rounding: read('rndg', 0),
+				arrows: {
+					begin: read('start', 0),
+					beginSize: read('startSize', 2),
+					end: read('end', 0),
+					endSize: read('endSize', 2),
+				},
+			};
+		});
 }
 function formatList(parent: Element | undefined, name: string): Element[] {
 	const list = themeChild(parent, name);

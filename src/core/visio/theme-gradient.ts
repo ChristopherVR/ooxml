@@ -1,14 +1,12 @@
 import { elements } from '../xml/index';
 import type { VisioLinearGradient } from './model';
-import { number, sectionRows, type Cells, type Report, type Sheet } from './sheet';
-import { themePaintContext, type ThemeResources } from './theme-resolve';
 import {
 	colorChoice,
 	drawingPaint,
-	DRAWING_NS,
 	integer,
 	themeChild,
 	themeChildren,
+	type ThemeColorSource,
 } from './theme-color';
 
 /**
@@ -34,85 +32,84 @@ export function linearGradientEndpoints(
 		end: [width / 2 + dx * half, height / 2 + dy * half],
 	};
 }
-/** On, or left to a theme whose fill then decides. */
-const fillGradientOn = (cells: Cells): boolean =>
-	cells.get('FillGradientEnabled')?.value === 'Themed' ||
-	number(cells, 'FillGradientEnabled', 0) === 1;
-/** Only complete, unscaled, shape-rotating linear themes are normalized. */
-export function themeLinearGradient(
-	sheet: Sheet,
-	resources: ThemeResources,
-	width: number,
-	height: number,
-	report: Report,
-): VisioLinearGradient | undefined {
-	const cells = sheet.cells;
-	// A gradient that is on covers the fill color and pattern, whatever they are. Without the cell
-	// only a themed solid fill can stand for the theme's gradient.
-	if (cells.has('FillGradientEnabled')) {
-		if (!fillGradientOn(cells)) return undefined;
-	} else if (cells.get('FillForegnd')?.value !== 'Themed' || number(cells, 'FillPattern', 1) !== 1)
-		return undefined;
-	const context = themePaintContext(cells, 'Fill', resources, report);
-	if (!context || context.selected.localName !== 'gradFill') return undefined;
-	const reject = () => {
-		report(
-			'unsupported-theme-gradient',
-			'The theme gradient has unsupported settings or overrides; its base color is used.',
-		);
-		return undefined;
-	};
-	if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0)
-		return reject();
-	if (
-		['FillGradientDir', 'FillGradientAngle', 'RotateGradientWithShape', 'UseGroupGradient'].some(
-			(key) => cells.has(key) && cells.get(key)?.value !== 'Themed',
-		)
-	)
-		return reject();
-	if (
-		sectionRows(sheet, 'FillGradient').some((row) =>
-			[...row.cells.values()].some((cell) => cell.value !== 'Themed'),
-		)
-	)
-		return reject();
-	const fill = context.selected;
-	const lin = themeChild(fill, 'lin');
-	const rawAngle = lin?.getAttribute('ang') ?? '0';
-	const angle = /^\d{1,8}$/.test(rawAngle) ? Number(rawAngle) : NaN;
-	if (
-		!lin ||
-		!Number.isInteger(angle) ||
-		angle < 0 ||
-		angle >= 21_600_000 ||
-		!['1', 'true'].includes(fill.getAttribute('rotWithShape') ?? '1') ||
-		elements(fill).some(
-			(node) =>
-				node.namespaceURI !== DRAWING_NS || !['gsLst', 'lin', 'tileRect'].includes(node.localName),
-		) ||
-		themeChildren(fill, 'lin').length !== 1 ||
-		themeChildren(fill, 'gsLst').length !== 1
-	)
-		return reject();
-	const nodes = themeChildren(themeChild(fill, 'gsLst'), 'gs');
-	if (
-		nodes.length < 2 ||
-		nodes.length > 32 ||
-		elements(themeChild(fill, 'gsLst')!).length !== nodes.length
-	)
-		return reject();
-	const stops: VisioLinearGradient['stops'] = [];
+
+/** A theme gradient in the terms of the FillGradient (or LineGradient) cells. */
+export interface ThemeGradient {
+	/** FillGradientDir: 0 linear, 1-7 radial, 8-12 rectangular, 13 path. */
+	direction: number;
+	/** FillGradientAngle in radians. */
+	angle: number;
+	rotates: boolean;
+	stops: { color: string; transparency: number; position: number }[];
+}
+/** Visio's gradient sections have ten rows. */
+export const GRADIENT_ROWS = 10;
+
+/** FillGradientDir by the `a:fillToRect` (left, top, right, bottom in percent) of a path. */
+const CENTRES: Readonly<Record<string, Readonly<Record<string, number>>>> = {
+	circle: {
+		'50,50,50,50': 3,
+		'0,0,100,100': 7,
+		'100,100,0,0': 1,
+		'100,0,0,100': 6,
+		'0,100,100,0': 2,
+		'50,-80,50,180': 4,
+		'50,130,50,-30': 5,
+	},
+	rect: {
+		'50,50,50,50': 10,
+		'0,0,100,100': 12,
+		'100,100,0,0': 8,
+		'100,0,0,100': 11,
+		'0,100,100,0': 9,
+	},
+};
+function pathDirection(path: Element): number {
+	const kind = path.getAttribute('path') ?? '';
+	if (kind === 'shape') return 13;
+	const rect = themeChild(path, 'fillToRect');
+	if (!rect) return kind === 'circle' ? 3 : 0;
+	const key = ['l', 't', 'r', 'b']
+		.map((side) => {
+			const value = rect.getAttribute(side) ?? '0';
+			return /^-?\d{1,7}$/.test(value) ? Number(value) / 1000 : NaN;
+		})
+		.join(',');
+	const centres = Object.hasOwn(CENTRES, kind) ? CENTRES[kind]! : {};
+	return Object.hasOwn(centres, key) ? centres[key]! : 0;
+}
+
+/** Undefined when a stop has no place or a colour that is not understood. */
+export function themeGradient(
+	fill: Element,
+	colors: ReadonlyMap<string, ThemeColorSource>,
+	base: string | undefined,
+): ThemeGradient | undefined {
+	const list = themeChild(fill, 'gsLst');
+	const nodes = themeChildren(list, 'gs').slice(0, GRADIENT_ROWS);
+	// Visio does not read a theme that has a gradient of one stop.
+	if (nodes.length < 2 || elements(list!).some((node) => node.localName !== 'gs')) return undefined;
+	const stops: ThemeGradient['stops'] = [];
 	for (const node of nodes) {
 		const position = integer(node.getAttribute('pos'));
-		const paint = drawingPaint(colorChoice(node), context.colors, context.base);
-		if (
-			position === undefined ||
-			position > 100_000 ||
-			!paint ||
-			position / 100_000 < (stops.at(-1)?.offset ?? 0)
-		)
-			return reject();
-		stops.push({ offset: position / 100_000, ...paint });
+		const paint = drawingPaint(colorChoice(node), colors, base);
+		if (position === undefined || position > 100_000 || !paint) return undefined;
+		stops.push({
+			color: paint.color,
+			transparency: 1 - paint.opacity,
+			position: position / 100_000,
+		});
 	}
-	return { type: 'linear', ...linearGradientEndpoints(width, height, angle), stops };
+	const lin = themeChild(fill, 'lin'),
+		path = themeChild(fill, 'path');
+	const raw = lin?.getAttribute('ang') ?? '0';
+	if (!/^\d{1,8}$/.test(raw)) return undefined;
+	// A path has the angle its cells would have unset: 90 degrees.
+	const degrees = path ? 90 : (Number(raw) / 60_000) % 360;
+	return {
+		direction: path ? pathDirection(path) : 0,
+		angle: (degrees * Math.PI) / 180,
+		rotates: !['0', 'false'].includes(fill.getAttribute('rotWithShape') ?? '1'),
+		stops,
+	};
 }
