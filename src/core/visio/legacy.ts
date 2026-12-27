@@ -172,6 +172,8 @@ function normalizeLegacyVsd(
 				name: `Shape ${shapeId}`,
 				kind: shape.kind === 'guide' ? 'shape' : shape.kind,
 				rotation: { pinX: t.pinX, pinY: t.pinY, angle: t.angle },
+				...(t.flipX && { flipX: true }),
+				...(t.flipY && { flipY: true }),
 				width: t.width,
 				height: t.height,
 				transform: matrix,

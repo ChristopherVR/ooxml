@@ -98,6 +98,31 @@ describe('paragraph layout', () => {
 		// A letter wider than the box leaves it on the left.
 		expect(place(hebrew, 'right', 0.5)).toEqual(['end', 0.5, 1]);
 	});
+	it('keeps a stretched right-to-left line in its box, and one without a space as it is', () => {
+		const text = structuredClone(demoDocument.pages[0]!.shapes[0]!.text);
+		text.runs = [];
+		text.margins = { left: 0, right: 0, top: 0, bottom: 0 };
+		text.width = 8;
+		const place = (
+			plain: string,
+			horizontalAlign: 'justify' | 'distributed',
+			direction: 'ltr' | 'rtl' = 'rtl',
+		) => {
+			text.plainText = plain;
+			const range = { ...paragraph, end: plain.length, indentLeft: 0, indentFirst: 0 };
+			text.paragraphs = [{ ...range, direction, horizontalAlign }];
+			const [line] = layoutParagraphs(text, (s) => s.length).lines;
+			return [line!.anchor, line!.x, line!.width, line!.span];
+		};
+		const hebrew = '\u05d0\u05d1 \u05d2\u05d3 \u05d4\u05d5\u05d6\u05d7';
+		expect(place(hebrew, 'justify')).toEqual(['end', 8, 6, 8]);
+		expect(place(hebrew, 'distributed')).toEqual(['end', 8, 6, 8]);
+		expect(place('aa bb cccc', 'justify')).toEqual(['start', 0, 6, 8]);
+		// Visio 16 aligns the first line of these to the side its paragraph starts from.
+		expect(place('aaaaa bbbbb', 'justify')).toEqual(['start', 2, 6, 6]);
+		expect(place('aaaaa bbbbb', 'justify', 'ltr')).toEqual(['start', 0, 5, 5]);
+		expect(place('aaaaa bbbbb', 'distributed')).toEqual(['start', 0, 6, 8]);
+	});
 	it('preserves mixed run styles, direction and bullets in layout', () => {
 		const text = structuredClone(demoDocument.pages[0]!.shapes[0]!.text);
 		text.plainText = 'abc';

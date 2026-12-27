@@ -11,6 +11,7 @@ export type VisioTextMeasureStyle = Pick<
 	| 'bold'
 	| 'italic'
 	| 'letterSpacing'
+	| 'fontScale'
 	| 'position'
 	| 'positionSize'
 	| 'textCase'
@@ -39,7 +40,7 @@ export const designTextMeasurer: VisioTextMeasurer = {
 		const em = designTextWidthEm(text, style.fontFamily, style.bold);
 		return em === undefined
 			? undefined
-			: em * style.fontSize + (style.letterSpacing ?? 0) * text.length;
+			: em * style.fontSize * (style.fontScale ?? 1) + (style.letterSpacing ?? 0) * text.length;
 	},
 };
 

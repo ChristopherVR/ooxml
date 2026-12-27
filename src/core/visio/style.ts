@@ -29,6 +29,7 @@ import type { VisioFieldContext } from './text-fields';
 import { PAGE_NAME } from './background-fields';
 import { eastAsian } from './run-measures';
 import { textParagraphs, type ParagraphMarker } from './paragraphs';
+import { VISIO_DEFAULT_TAB_SPACING } from './tab-stops';
 import { decodeVisioPlainText } from './plain-text';
 import type {
 	VisioGeometry,
@@ -429,6 +430,7 @@ export function shapeText(
 		]),
 	);
 	const outline = decoration.get('ooxmltextoutline');
+	const tabSpacing = number(cells, 'DefaultTabStop', VISIO_DEFAULT_TAB_SPACING, report);
 	const result: VisioText = {
 		plainText,
 		...(number(cells, 'HideText', 0, report) ? { hidden: true } : {}),
@@ -453,11 +455,12 @@ export function shapeText(
 			number(cells, 'TxtAngle', 0, report),
 		),
 		margins: {
-			left: number(cells, 'LeftMargin', 0.04, report),
-			right: number(cells, 'RightMargin', 0.04, report),
-			top: number(cells, 'TopMargin', 0.04, report),
-			bottom: number(cells, 'BottomMargin', 0.04, report),
+			left: number(cells, 'LeftMargin', 0, report),
+			right: number(cells, 'RightMargin', 0, report),
+			top: number(cells, 'TopMargin', 0, report),
+			bottom: number(cells, 'BottomMargin', 0, report),
 		},
+		...(tabSpacing !== VISIO_DEFAULT_TAB_SPACING ? { defaultTabStop: tabSpacing } : {}),
 	};
 	if ([defaultCells, ...used].some((item) => fontOf(item, resources, cells).assumed))
 		assumedFonts.add(result);

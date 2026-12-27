@@ -11,7 +11,7 @@ import type {
 import { ForeignVectorBudget } from './foreign-vector-budget';
 import { VISIO_PAGE_LAYOUT_DEFAULTS } from '../page-layout';
 import type { VisioPageLayout } from '../page-layout';
-const RUN_EXTRAS = ['letterSpacing', 'position', 'textCase', 'language'] as const;
+const RUN_EXTRAS = ['letterSpacing', 'fontScale', 'position', 'textCase', 'language'] as const;
 const RUN_MEASURES = [
 	'ascent',
 	'hanAscent',
@@ -267,7 +267,14 @@ export function copySnapshotScene(model: VisioDocument): VisioDocument {
 		]),
 		lineSpacing: fields(source.lineSpacing, ['kind', 'value']),
 		...(source.bullet
-			? { bullet: fields(source.bullet, ['text', 'fontFamily', 'fontSize', 'offset']) }
+			? {
+					bullet: {
+						...fields(source.bullet, ['text', 'fontFamily', 'fontSize', 'offset']),
+						...(source.bullet.glyph
+							? { glyph: fields(source.bullet.glyph, ['text', 'fontFamily']) }
+							: {}),
+					},
+				}
 			: {}),
 	});
 	const text = (source: VisioText): VisioText => ({
@@ -288,6 +295,7 @@ export function copySnapshotScene(model: VisioDocument): VisioDocument {
 			'verticalAlign',
 			'width',
 			'height',
+			'defaultTabStop',
 			...RUN_EXTRAS,
 		]),
 		transform: matrix(source.transform),
@@ -344,6 +352,8 @@ export function copySnapshotScene(model: VisioDocument): VisioDocument {
 					'alternativeText',
 					'kind',
 					'groupDisplayMode',
+					'flipX',
+					'flipY',
 					'width',
 					'height',
 					'hidden',

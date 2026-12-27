@@ -1,4 +1,4 @@
-import { visioBoxPath } from 'ooxml-core/visio/ui';
+import { visioBoxPath, visioScaleParts } from 'ooxml-core/visio/ui';
 import { visioCasedPieces, type VisioText, type VisioTextRun } from 'ooxml-core/visio';
 import { visioFontStack } from './font-stack';
 import { note } from './render-silhouette';
@@ -29,7 +29,9 @@ function appendRuns(
 			span.textContent = piece.text;
 			span.setAttribute('font-family', visioFontStack(run.fontFamily));
 			span.setAttribute('font-size', String(runDisplaySize(run) * piece.scale));
-			if (run.letterSpacing) span.setAttribute('letter-spacing', String(run.letterSpacing));
+			// The letters of a scaled run are drawn in a stretched text element, the spacing is not scaled.
+			if (run.letterSpacing)
+				span.setAttribute('letter-spacing', String(run.letterSpacing / (run.fontScale ?? 1)));
 			// Super/subscript: relative dy moves the baseline and the next run moves it back.
 			const target = runBaselineShift(run);
 			if (target !== shift) span.setAttribute('dy', String(target - shift));
@@ -50,30 +52,30 @@ function appendRuns(
 }
 
 /** Letters that a browser can place in another order than they are stored in. */
-const RTL = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/;
+const RTL = /[\u200f\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/;
 
-/** Draws the runs of a row that starts at `x`, and in `under` the lines that `levelUnderlines` finds. */
-function appendUnderlinedRuns(
-	row: SVGElement,
+/**
+ * Draws in `under` the lines that `levelUnderlines` finds for a row that starts at `x`, and returns
+ * the runs that need no line of their own.
+ */
+function joinUnderlines(
 	runs: readonly VisioTextRun[],
 	text: VisioText,
 	under: SVGElement,
 	budget: TextLayoutBudget,
 	{ x, y, wordSpacing, edge }: { x: number; y: number; wordSpacing?: number; edge: number },
-): void {
+): ReadonlySet<VisioTextRun> | undefined {
 	if (!runs.some((run) => run.underline && run.position) || runs.some((run) => RTL.test(run.text)))
-		return appendRuns(row, runs, text);
+		return undefined;
 	let level: ReturnType<typeof levelUnderlines>;
 	try {
 		const measure: MeasureText = (value, run) => budget.measure(value, run, measureBrowserText);
 		level = levelUnderlines(runs, measure, wordSpacing, edge);
 	} catch {
 		// Without room to measure, the letters keep their own lines.
-		return appendRuns(row, runs, text);
+		return undefined;
 	}
-	const { covered, rectangles } = level;
-	appendRuns(row, runs, text, covered);
-	for (const { run, ...box } of rectangles) {
+	for (const { run, ...box } of level.rectangles) {
 		const line = svgElement('rect');
 		line.setAttribute('class', 'underline');
 		line.setAttribute('x', String(x + box.x));
@@ -84,14 +86,13 @@ function appendUnderlinedRuns(
 		line.setAttribute('fill-opacity', String(run.opacity ?? text.opacity ?? 1));
 		under.append(line);
 	}
+	return level.covered;
 }
 
 /** Where a line of text begins and ends. */
 function lineEnds(line: ParagraphLayout['lines'][number]): [start: number, end: number] {
-	const filled = line.align === 'distributed' || (line.align === 'justify' && !line.last);
-	const width = filled ? line.availableWidth : line.width;
-	const x = line.x - { start: 0, middle: width / 2, end: width }[line.anchor];
-	return [x, x + width];
+	const x = line.x - { start: 0, middle: line.span / 2, end: line.span }[line.anchor];
+	return [x, x + line.span];
 }
 
 /** The boxes of the letters of each line, about as high as they are, as path data. */
@@ -102,6 +103,82 @@ const linesPath = ({ lines, top }: ParagraphLayout, size: number): string =>
 			return visioBoxPath([start, top + line.y - 0.65 * size, end, top + line.y]);
 		})
 		.join(' ');
+
+const spacesIn = (runs: readonly VisioTextRun[]): number =>
+	runs.reduce((count, run) => count + (run.text.match(/\s/gu)?.length ?? 0), 0);
+
+/**
+ * The place of a stretched text element, whose letters start at 0. It is a group around the element,
+ * not a transform of the element itself, which a glow repeats by reference with its transform.
+ */
+function stretchedAt(x: number, y: number | string, scale: number): SVGElement {
+	const place = svgElement('g');
+	place.setAttribute('transform', `translate(${x} ${y}) scale(${scale} 1)`);
+	return place;
+}
+
+interface ScaledRow {
+	/** The left edge and the baseline. */
+	x: number;
+	y: number;
+	/** The width of a right-to-left line, which counts the spaces that hang at its end. */
+	width?: number;
+	direction: 'ltr' | 'rtl';
+	wordSpacing?: number;
+	/** The width to spread the characters over (distributed text). */
+	fill?: number;
+	/** The runs whose underline is drawn already. */
+	underlined?: ReadonlySet<VisioTextRun> | undefined;
+}
+/**
+ * A row with condensed or expanded letters (Char.FontScale). SVG can only stretch a whole text
+ * element, so neighbouring runs of one scale get an element of their own, a copy of `node`.
+ */
+function scaledRow(
+	node: SVGElement,
+	runs: readonly VisioTextRun[],
+	text: VisioText,
+	{ x, y, width = 0, direction, wordSpacing = 0, fill, underlined }: ScaledRow,
+): SVGElement[] {
+	const parts = visioScaleParts(runs, direction).map((part) => ({
+		...part,
+		width: part.runs.reduce((sum, run) => sum + measureBrowserText(run.text, run), 0),
+		characters: part.runs.reduce((sum, run) => sum + Array.from(run.text).length, 0),
+	}));
+	const total = (key: 'width' | 'characters') => parts.reduce((sum, part) => sum + part[key], 0);
+	const spread =
+		fill === undefined ? 0 : (fill - total('width')) / Math.max(1, total('characters'));
+	const advances = parts.map(
+		(part) => part.width + spacesIn(part.runs) * wordSpacing + part.characters * spread,
+	);
+	// The spaces that hang come last in reading order: left of letters that run from the right.
+	const hanging = Math.max(0, width - advances.reduce((sum, advance) => sum + advance, 0));
+	const last = runs.reduce((sum, run) => sum + run.text.length, 0);
+	let left = x;
+	return parts.map((part, index) => {
+		const advance = advances[index]!;
+		if (part.rtl && part.end === last) left += hanging;
+		const row = svgElement('tspan');
+		row.setAttribute('x', String(part.rtl ? advance / part.scale : 0));
+		row.setAttribute('y', '0');
+		row.setAttribute('text-anchor', 'start');
+		if (wordSpacing) row.setAttribute('word-spacing', String(wordSpacing / part.scale));
+		if (fill !== undefined) {
+			row.setAttribute('textLength', String(advance / part.scale));
+			row.setAttribute('lengthAdjust', 'spacing');
+		}
+		appendRuns(row, part.runs, text, underlined);
+		const stretched = node.cloneNode(false) as SVGElement;
+		// On the element itself: a space at the end goes by the direction of that, not of the row.
+		stretched.setAttribute('direction', part.rtl ? 'rtl' : 'ltr');
+		stretched.append(row);
+		const frame = () => visioBoxPath([0, -0.65 * text.fontSize, advance / part.scale, 0]);
+		const place = stretchedAt(left, y, part.scale);
+		place.append(note(stretched, { frame }));
+		left += advance + (!part.rtl && part.end === last ? hanging : 0);
+		return place;
+	});
+}
 
 /** One rectangle behind the whole block: as wide as its widest line, all its lines high. */
 function appendBackground(
@@ -121,17 +198,27 @@ function appendBackground(
 	rectangle.setAttribute('fill-opacity', String(text.backgroundOpacity ?? 1));
 	group.append(rectangle);
 }
+/** The flips of a shape and all groups around it. */
+export interface TextFlip {
+	x: boolean;
+	y: boolean;
+}
+export const NO_FLIP: TextFlip = { x: false, y: false };
 
 /** Browser-font layout is approximate until compared with the licensed Visio reference corpus. */
 export function renderText(
 	text: VisioText,
 	warnings: Set<string>,
 	budget: TextLayoutBudget = createTextLayoutBudget(),
+	flip: TextFlip = NO_FLIP,
 ): SVGGElement {
 	const group = svgElement('g');
+	// The text block moves with a flipped shape, its letters do not: they are flipped back about its middle.
+	const across = flip.x ? `${text.width}` : '0',
+		down = flip.y ? '0' : `${text.height}`;
 	group.setAttribute(
 		'transform',
-		`${matrix(text.transform)} translate(0 ${text.height}) scale(1 -1)`,
+		`${matrix(text.transform)} translate(${across} ${down}) scale(${flip.x ? -1 : 1} ${flip.y ? 1 : -1})`,
 	);
 	const behind = svgElement('g');
 	// Hidden and left out wherever `text` is (`task-pane.css`, `shapes-document.ts`).
@@ -166,27 +253,60 @@ export function renderText(
 		warnings.add('Text was omitted because it exceeded the safe layout complexity limit.');
 		return group;
 	}
+	const stretched: SVGElement[] = [];
 	const y = layout.top;
-	if (text.backgroundColor) appendBackground(group, text, layout);
+	if (text.backgroundColor) appendBackground(behind, text, layout);
 	for (const line of layout.lines) {
 		const tabbed = layoutTabbedLine(line);
 		const lineY = String(y + line.y);
 		// Only a left-aligned line keeps the spaces at its end, and Visio draws no line below those.
 		const edge = line.align === 'left' && line.direction === 'ltr' ? line.x + line.width : Infinity;
+		const [left, right] = lineEnds(line);
+		const scaled = line.runs.some((run) => run.fontScale !== undefined);
+		const spaces = line.align === 'justify' && !line.last ? spacesIn(line.runs) : 0;
+		const wordSpacing = spaces ? Math.max(0, (line.availableWidth - line.width) / spaces) : 0;
+		// The browser spreads the letters of a distributed line itself, so it draws their lines too.
+		const underlined =
+			tabbed || line.align === 'distributed'
+				? undefined
+				: joinUnderlines(line.runs, text, underlines, budget, {
+						x: left,
+						y: y + line.y,
+						wordSpacing,
+						edge: edge - left,
+					});
 		if (tabbed) {
 			for (const part of tabbed) {
+				const underlined = joinUnderlines(part.runs, text, underlines, budget, {
+					x: part.x,
+					y: y + line.y,
+					edge: edge - part.x,
+				});
+				if (scaled) {
+					const row: ScaledRow = { x: part.x, y: y + line.y, direction: 'ltr', underlined };
+					stretched.push(...scaledRow(node, part.runs, text, row));
+					continue;
+				}
 				const segment = svgElement('tspan');
 				segment.setAttribute('x', String(part.x));
 				segment.setAttribute('y', lineY);
 				segment.setAttribute('direction', 'ltr');
 				segment.setAttribute('text-anchor', 'start');
-				appendUnderlinedRuns(segment, part.runs, text, underlines, budget, {
-					x: part.x,
-					y: y + line.y,
-					edge: edge - part.x,
-				});
+				appendRuns(segment, part.runs, text, underlined);
 				node.append(segment);
 			}
+		} else if (scaled) {
+			stretched.push(
+				...scaledRow(node, line.runs, text, {
+					x: left,
+					y: y + line.y,
+					...(line.direction === 'rtl' ? { width: line.span } : {}),
+					direction: line.direction,
+					wordSpacing,
+					underlined,
+					...(line.align === 'distributed' ? { fill: line.availableWidth } : {}),
+				}),
+			);
 		} else {
 			const row = svgElement('tspan');
 			row.setAttribute('x', String(line.x));
@@ -195,38 +315,19 @@ export function renderText(
 			row.setAttribute('direction', 'ltr');
 			row.setAttribute('unicode-bidi', 'plaintext');
 			row.setAttribute('text-anchor', line.anchor);
-			let wordSpacing = 0;
-			if (line.align === 'justify' && !line.last) {
-				const content = line.runs.map((run) => run.text).join('');
-				const spaces = content.trimEnd().match(/\s/gu)?.length;
-				if (spaces) {
-					wordSpacing = Math.max(0, (line.availableWidth - line.width) / spaces);
-					row.setAttribute('word-spacing', String(wordSpacing));
-				}
-			}
+			if (spaces) row.setAttribute('word-spacing', String(wordSpacing));
 			if (line.align === 'distributed') {
 				row.setAttribute('textLength', String(line.availableWidth));
 				row.setAttribute('lengthAdjust', 'spacing');
 			}
-			// The browser spreads the letters of a distributed line itself, so it draws their lines too.
-			if (line.align === 'distributed') appendRuns(row, line.runs, text);
-			else {
-				const x = line.x - { start: 0, middle: line.width / 2, end: line.width }[line.anchor];
-				appendUnderlinedRuns(row, line.runs, text, underlines, budget, {
-					x,
-					y: y + line.y,
-					wordSpacing,
-					edge: edge - x,
-				});
-			}
+			appendRuns(row, line.runs, text, underlined);
 			node.append(row);
 			if (line.trimmed) {
 				// A place of its own keeps it out of the alignment; without it a copy, a search or a
 				// screen reader joins the words on both sides of the break.
 				const space = svgElement('tspan');
 				space.textContent = ' ';
-				const right = { start: line.width, middle: line.width / 2, end: 0 }[line.anchor];
-				space.setAttribute('x', String(line.x + right));
+				space.setAttribute('x', String(right));
 				space.setAttribute('y', lineY);
 				space.setAttribute('text-anchor', 'start');
 				node.append(space);
@@ -235,13 +336,27 @@ export function renderText(
 		if (line.bullet) {
 			const bullet = svgElement('text');
 			bullet.textContent = line.bullet.text;
-			bullet.setAttribute('x', String(line.bullet.x));
-			bullet.setAttribute('y', String(y + line.y));
+			bullet.style.fontKerning = 'none';
+			const { gap, fontScale } = line.bullet;
+			// A right-to-left paragraph has its bullet at the other side.
+			const rtl = line.direction === 'rtl';
+			const at = rtl ? right + gap : (tabbed?.[0]?.x ?? left) - gap;
+			let place: SVGElement = behind;
+			if (fontScale) {
+				place = stretchedAt(at, lineY, fontScale);
+				behind.append(place);
+			} else {
+				bullet.setAttribute('x', String(at));
+				bullet.setAttribute('y', lineY);
+			}
+			if (rtl) bullet.setAttribute('text-anchor', 'end');
 			bullet.setAttribute('font-family', visioFontStack(line.bullet.fontFamily));
 			bullet.setAttribute('font-size', String(line.bullet.fontSize));
-			bullet.setAttribute('fill', safeColor(text.color));
-			bullet.setAttribute('fill-opacity', String(text.opacity ?? 1));
-			behind.append(bullet);
+			bullet.setAttribute('fill', safeColor(line.bullet.color));
+			bullet.setAttribute('fill-opacity', String(line.bullet.opacity ?? 1));
+			if (line.bullet.bold) bullet.setAttribute('font-weight', 'bold');
+			if (line.bullet.italic) bullet.setAttribute('font-style', 'italic');
+			place.append(bullet);
 		}
 	}
 	warnings.add(
@@ -250,6 +365,6 @@ export function renderText(
 	if (layout.overflows) warnings.add('Text exceeds its saved text-box height.');
 	group.append(behind);
 	if (underlines.firstChild) group.append(underlines);
-	group.append(note(node, { frame: () => linesPath(layout, text.fontSize) }));
+	group.append(note(node, { frame: () => linesPath(layout, text.fontSize) }), ...stretched);
 	return group;
 }

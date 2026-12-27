@@ -41,7 +41,7 @@ import {
 	visioSvgStrokeStyle,
 } from 'ooxml-core/visio/ui';
 import { createTextLayoutBudget, type TextLayoutBudget } from './text-layout';
-import { renderText } from './render-text';
+import { NO_FLIP, renderText, type TextFlip } from './render-text';
 import { outlinePath } from './render-outline';
 import { drawFillPattern, drawPattern, takePointer } from './render-pattern';
 import { renderShadow, type ShadowContext } from './render-shadow';
@@ -250,6 +250,7 @@ function drawShape(
 	pageId: string,
 	parentTransform: VisioMatrix = VISIO_IDENTITY_TRANSFORM,
 	scene?: Scene,
+	parentFlip: TextFlip = NO_FLIP,
 ): void {
 	if (!hasVisibleShapeContent(shape, context.visible, context.renderable)) return;
 	if (!admitNodes(context)) return;
@@ -288,21 +289,24 @@ function drawShape(
 	}
 	parent.append(group);
 	const world = composeVisioTransform(parentTransform, shape.transform);
+	// A flip in a flipped group cancels out.
+	const flip = { x: parentFlip.x !== !!shape.flipX, y: parentFlip.y !== !!shape.flipY };
 	const own = () => {
-		if (shown) drawOwn(shape, group, context, world, scene);
+		if (shown) drawOwn(shape, group, context, world, scene, flip);
 	};
 	const children = () => {
 		// The members of a group turned in 3-D are one scene with one camera.
 		const inner = childScene(shape, world, scene);
 		for (const child of drawingOrder(shape, inner))
-			drawShape(child, group, context, pageId, world, inner);
+			drawShape(child, group, context, pageId, world, inner, flip);
 	};
 	context.drawn.set(shape, { paths: [], shown });
 	const before = spentSoFar(context);
-	const mode = shape.kind === 'group' ? shape.groupDisplayMode : undefined;
-	if (mode === 0 || mode === 2) children();
+	// A group without its own DisplayMode takes Visio's default, 2: its shape and text go in front.
+	const mode = shape.kind === 'group' ? (shape.groupDisplayMode ?? 2) : 1;
+	if (mode !== 1) children();
 	if (mode !== 0) own();
-	if (mode !== 0 && mode !== 2) children();
+	if (mode === 1) children();
 	// Visio paints nothing at all of a group with an effect and DisplayMode 0; its members stay here.
 	const whole = shown && mode !== 0;
 	if (whole) renderGroupGlow(shape, group, world, context, childScene(shape, world, scene));
@@ -317,6 +321,7 @@ function drawOwn(
 	context: RenderContext,
 	world: VisioMatrix,
 	scene: Scene | undefined,
+	flip: TextFlip,
 ): void {
 	const { warnings, defs, resources } = context;
 	// A 3-D rotation turns the shape's own drawing (and its text, unless kept flat) as one unit.
@@ -487,7 +492,7 @@ function drawOwn(
 	const vector = renderForeignVectorShape(shape, context.vectorBudget, context);
 	if (vector) flat.append(vector);
 	if (!shape.text.hidden && shape.text.plainText) {
-		drawing.text = renderText(shape.text, warnings, context.textBudget);
+		drawing.text = renderText(shape.text, warnings, context.textBudget, flip);
 		(upright ? outer : flat).append(drawing.text);
 	}
 	if (

@@ -1,4 +1,5 @@
 import type { VisioDocument } from 'ooxml-core/visio';
+import { symbolTextFallback } from 'ooxml-core/text';
 import { loadOpenTypeReader, PdfFontSet, type PdfFontFile } from 'ooxml-core/pdf/write';
 import {
 	buildVectorPdf,
@@ -155,6 +156,12 @@ async function exportPages(
 		const source = model.pages[index]!;
 		const exported = writePageSvg(model, index, { output: 'print' }, 0);
 		const parsed = new DOMParser().parseFromString(exported.svg, 'image/svg+xml').documentElement;
+		// A bullet in Symbol or Wingdings needs its Unicode sign in the fonts a PDF has.
+		for (const node of parsed.querySelectorAll('text[font-family]')) {
+			const family = drawingFontFamily(node.getAttribute('font-family')!);
+			if (node.childElementCount || fontSet.has(family)) continue;
+			node.textContent = symbolTextFallback(family, node.textContent) ?? node.textContent;
+		}
 		const images = new Map<string, PdfImageResource>();
 		const unfiltered: string[] = [];
 		if (parsed.querySelector('[data-picture-filter]')) {

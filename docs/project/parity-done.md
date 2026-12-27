@@ -5650,6 +5650,20 @@ An item here works within the scope it describes. It is not a claim of Office pa
       lines. The baselines in the SVG and PDF exports of 35 of the texts were compared by hand (within 0.1 pt) and
       have no test of their own.
 
+- [x] **P2** Visio text in its place. Bullets and the text after them stand where Visio 16 puts them, with
+      the bullet's own font, size and colour, and `DefaultTabStop` spaces the tabs; `Char.FontScale`
+      condenses and expands letters, with the lines broken for it; letters stay readable in flipped shapes and
+      groups, also where a group is flipped vertically; a group without `DisplayMode` draws its text and
+      geometry in front of its members, and in a custom pattern a group draws only its members; text margins that
+      nobody saved are 0; and a font that is not installed is drawn in Calibri. The glow of scaled letters is around them,
+      the underline below raised letters is one line at any scale, and lines that mix scales and directions have
+      Visio's order (only right-to-left letters run from the right, spaces, punctuation and digits from the left) and
+      stay in their shape where they are justified. Limits: those of the text item in the checklist. Evidence, all recorded from Visio 16:
+      `bullet-positions-native`, `character-scale-native`, `flipped-text-native`, `group-text-order-native`,
+      `missing-font-native`, `missing-font-position-native`, `missing-margin-native` and
+      `theme-shared-font-native` in `src/core/visio/__fixtures__/`, with the tests of the same names in
+      `src/core/visio/` and `src/ui/src/visio/`; `scale-parts.test.ts`, `font-stack.test.ts` and
+      "leaves out the geometry of a group" in `custom-patterns.test.ts`.
 - [x] **P1** Visio pictures and object previews. An inserted SVG is stored as a PNG with the SVG
       kept beside it. Visio 16 opens the file without a repair and shows the PNG; this editor draws
       the SVG, also after a merge. Run-length, JPEG and PNG BMP files and the first image of a

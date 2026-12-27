@@ -198,6 +198,25 @@ describe('custom patterns', () => {
 		expect(pattern).toBeUndefined();
 		expect(notices[0]!.message).toContain('3-D rotation');
 	});
+	it.each(['', 0, 1, 2])('leaves out the geometry of a group (DisplayMode %j)', async (mode) => {
+		// Visio 16 paints only the members, for a line, a fill and a line end alike.
+		const own = cell('FillForegnd', '#ffc800') + cell('LinePattern', 0);
+		const member = shape('6', box(0.1) + cell('FillForegnd', '#ff0000') + rectangle);
+		const group = shape(
+			'5',
+			box(0.4) +
+				own +
+				(mode === '' ? '' : cell('DisplayMode', mode)) +
+				rectangle +
+				`<Shapes>${member}</Shapes>`,
+			'Type="Group"',
+		);
+		const { pattern } = await draw(
+			shape('1', box(1) + cell('FillPattern', 254, use('group')) + rectangle),
+			[{ name: 'group', flags: 4, shapes: group }],
+		);
+		expect(pattern!.fill!.map(({ style }) => style.fill)).toEqual(['#ff0000']);
+	});
 	it('leaves the members of a group turned in 3-D as they were, with a notice', async () => {
 		const member = shape('2', box(1) + cell('FillPattern', 254, use('dots')) + rectangle);
 		const group = (cells: string) =>

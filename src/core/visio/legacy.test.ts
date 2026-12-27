@@ -139,7 +139,10 @@ describe('legacy VSD scene adapter', () => {
 			flipX: true,
 			flipY: false,
 		};
-		const matrix = normalizeLegacyVsd(drawing({ transform })).pages[0]!.shapes[0]!.transform;
+		const shape = normalizeLegacyVsd(drawing({ transform })).pages[0]!.shapes[0]!;
+		// The renderer keeps the letters of a flipped shape readable with these.
+		expect([shape.flipX, shape.flipY]).toEqual([true, undefined]);
+		const matrix = shape.transform;
 		expect(matrix[0]).toBeCloseTo(0);
 		expect(matrix[1]).toBeCloseTo(-1);
 		expect(matrix[2]).toBeCloseTo(-1);

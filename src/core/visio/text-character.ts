@@ -6,6 +6,10 @@ import { number, type Cells, type Report } from './sheet';
 const CASES = [undefined, 'all-caps', 'initial-caps'] as const;
 /** `Char.Style` bit of Small caps (Visio 16: TEXTWIDTH and its PDF export), which wins over `Case`. */
 const SMALL_CAPS_BIT = 8;
+/** The widest letters Visio 16 reads from a file: it takes any larger scale, or a negative one, for 100%. */
+export const MAX_FONT_SCALE = 6.5535;
+/** The narrowest letters its dialog offers. Below that a file has no letters to see in Visio either. */
+export const MIN_FONT_SCALE = 0.01;
 const POSITIONS = [undefined, 'superscript', 'subscript'] as const;
 
 /** `Char.LangID` as a Windows language identifier: Visio 16 saves the tag (`ja-JP`), older files the number. */
@@ -22,8 +26,9 @@ function languageOf(cells: Cells, report: Report): number {
 export function characterExtras(
 	cells: Cells,
 	report: Report,
-): Pick<VisioTextRun, 'letterSpacing' | 'position' | 'textCase' | 'language'> {
+): Pick<VisioTextRun, 'letterSpacing' | 'fontScale' | 'position' | 'textCase' | 'language'> {
 	const spacing = number(cells, 'Letterspace', 0, report);
+	const scale = number(cells, 'FontScale', 1, report);
 	const textCase =
 		number(cells, 'Style', 0, report) & SMALL_CAPS_BIT
 			? 'small-caps'
@@ -32,6 +37,9 @@ export function characterExtras(
 	const language = languageOf(cells, report);
 	return {
 		...(spacing && Math.abs(spacing) <= 22 ? { letterSpacing: spacing } : {}),
+		...(scale >= 0 && scale <= MAX_FONT_SCALE && scale !== 1
+			? { fontScale: Math.max(scale, MIN_FONT_SCALE) }
+			: {}),
 		...(textCase ? { textCase } : {}),
 		...(position ? { position } : {}),
 		...(Number.isSafeInteger(language) && language > 0 && language <= 0xffff ? { language } : {}),

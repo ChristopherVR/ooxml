@@ -213,6 +213,8 @@ export interface VisioTextRun {
 	strikethrough?: boolean;
 	/** Char.Letterspace in inches; omitted when zero. */
 	letterSpacing?: number;
+	/** Char.FontScale, the width of the letters as a share of their own; omitted at 1. */
+	fontScale?: number;
 	/** Char.Pos; omitted for normal baseline text. */
 	position?: 'superscript' | 'subscript';
 	/** Char.Case display transform; the stored text keeps its own case. */
@@ -262,7 +264,18 @@ export interface VisioParagraph {
 	/** Exact values are inches; multiples scale the largest font size on the line. */
 	lineSpacing: { kind: 'multiple' | 'exact'; value: number };
 	direction: 'ltr' | 'rtl';
-	bullet?: { text: string; fontFamily: string; fontSize: number; offset: number };
+	bullet?: {
+		text: string;
+		fontFamily: string;
+		fontSize: number;
+		/** TextPosAfterBullet in inches: a tab stop for the text, measured from the left margin. */
+		offset: number;
+		/**
+		 * The character and font Visio draws a built-in bullet with; `text` is its Unicode likeness.
+		 * Unlike a character of the user's own, it is never bold or italic.
+		 */
+		glyph?: { text: string; fontFamily: string };
+	};
 	/** Tab stops of the Tabs row in effect, sorted by position; absent when the row has none. */
 	tabs?: VisioTabStop[];
 }
@@ -278,6 +291,7 @@ export interface VisioText {
 	strikethrough?: boolean;
 	/** Default character extras (Char row 0), as on VisioTextRun. */
 	letterSpacing?: number;
+	fontScale?: number;
 	position?: 'superscript' | 'subscript';
 	textCase?: 'all-caps' | 'initial-caps' | 'small-caps';
 	language?: number;
@@ -303,6 +317,8 @@ export interface VisioText {
 	width: number;
 	height: number;
 	margins: { left: number; right: number; top: number; bottom: number };
+	/** DefaultTabStop in inches; omitted when it is Visio's 0.5. */
+	defaultTabStop?: number;
 }
 export interface VisioPlacedForeignVector {
 	vector: VisioForeignVector;
@@ -450,6 +466,9 @@ export interface VisioShape {
 	 * Optional for older/manually constructed scenes; never infer a pin from a bounds center.
 	 */
 	rotation?: { pinX: number; pinY: number; angle: number };
+	/** Saved flips. `transform` includes them; the letters of the text are not mirrored by them. */
+	flipX?: boolean;
+	flipY?: boolean;
 	geometry: VisioGeometry[];
 	style: VisioStyle;
 	text: VisioText;

@@ -326,7 +326,8 @@ function validationCost(model: VisioDocument): {
 			}
 			for (const paragraph of shape.text.paragraphs ?? []) {
 				work += 16;
-				if (paragraph.bullet) strings(paragraph.bullet.text, paragraph.bullet.fontFamily);
+				for (const part of [paragraph.bullet, paragraph.bullet?.glyph])
+					if (part) strings(part.text, part.fontFamily);
 			}
 			for (const rows of [shape.shapeData ?? [], shape.hyperlinks ?? []])
 				for (const row of rows) {

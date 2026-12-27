@@ -30,6 +30,7 @@ export { visioShadowCast } from '../shadow';
 export { closedOutline, visioFillOutline } from '../fill-outline';
 export { visioGradientInstances } from './gradient-details';
 export { visioPatternShapes } from '../pattern-shapes';
+export { visioScaleParts, type VisioScalePart } from '../scale-parts';
 export {
 	childScene,
 	drawingOrder,

@@ -134,28 +134,32 @@ describe('line ends', () => {
 });
 
 describe('group paint ordering', () => {
-	it.each([0, 1, 2] as const)('honors DisplayMode %s for the group shape and text', (mode) => {
-		const model = structuredClone(demoDocument);
-		const group = model.pages[0]!.shapes[0]!;
-		group.kind = 'group';
-		group.groupDisplayMode = mode;
-		group.children = [{ ...model.pages[0]!.shapes[2]!, id: 'child' }];
-		model.pages[0]!.shapes = [group];
-		const result = renderPage(model, model.pages[0]!);
-		const element = result.svg.querySelector('[data-shape-id="s1"]')!;
-		const own = element.querySelector(':scope > [data-geometry]');
-		const child = element.querySelector(':scope > [data-shape-id="child"]');
-		expect(child).not.toBeNull();
-		if (mode === 0) expect(own).toBeNull();
-		else if (mode === 1)
-			expect(Array.from(element.children).indexOf(own!)).toBeLessThan(
-				Array.from(element.children).indexOf(child!),
-			);
-		else
-			expect(Array.from(element.children).indexOf(own!)).toBeGreaterThan(
-				Array.from(element.children).indexOf(child!),
-			);
-	});
+	it.each([0, 1, 2, undefined] as const)(
+		'honors DisplayMode %s for the group shape and text',
+		(mode) => {
+			const model = structuredClone(demoDocument);
+			const group = model.pages[0]!.shapes[0]!;
+			group.kind = 'group';
+			if (mode === undefined) delete group.groupDisplayMode;
+			else group.groupDisplayMode = mode;
+			group.children = [{ ...model.pages[0]!.shapes[2]!, id: 'child' }];
+			model.pages[0]!.shapes = [group];
+			const result = renderPage(model, model.pages[0]!);
+			const element = result.svg.querySelector('[data-shape-id="s1"]')!;
+			const own = element.querySelector(':scope > [data-geometry]');
+			const child = element.querySelector(':scope > [data-shape-id="child"]');
+			expect(child).not.toBeNull();
+			if (mode === 0) expect(own).toBeNull();
+			else if (mode === 1)
+				expect(Array.from(element.children).indexOf(own!)).toBeLessThan(
+					Array.from(element.children).indexOf(child!),
+				);
+			else
+				expect(Array.from(element.children).indexOf(own!)).toBeGreaterThan(
+					Array.from(element.children).indexOf(child!),
+				);
+		},
+	);
 });
 
 describe('portable SVG serialization', () => {

@@ -171,10 +171,11 @@ describe('the glow of a group', () => {
 	});
 	it('leaves soft edges to the geometry of the group', () => {
 		const { all } = draw(only('soft', 'own geometry'));
+		// A group without a saved DisplayMode draws its own geometry after its members.
 		expect(all('[data-geometry]').map((path) => path.hasAttribute('filter'))).toEqual([
+			false,
+			false,
 			true,
-			false,
-			false,
 		]);
 	});
 });
