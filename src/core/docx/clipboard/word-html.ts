@@ -69,6 +69,14 @@ interface Open {
 	props: PastedRunProperties;
 }
 
+/** Where an element is; kept with it, so that no token goes through everything open around it. */
+interface Place {
+	/** The table cell, which its entry identifies, or `body` outside tables. */
+	cell: Open | 'body';
+	/** Whether a paragraph is open. */
+	paragraph: boolean;
+}
+
 /** Whether the tokens hold text alone, as a copy from inside a sentence may: no block to be in. */
 const inlineOnly = (tokens: readonly HtmlToken[]) =>
 	!tokens.some(
@@ -77,18 +85,6 @@ const inlineOnly = (tokens: readonly HtmlToken[]) =>
 
 /** Tags nested deeper than this give their text alone: Word closes what it opens. */
 const MAX_OPEN = 2000;
-
-/**
- * The table cell an open paragraph is in (`body` outside tables), or undefined when no paragraph
- * is open. A fragment of text alone (`inline`) is one paragraph's content.
- */
-function openCell(stack: readonly Open[], inline: boolean): Open | 'body' | undefined {
-	if (inline) return 'body';
-	if (!stack.some((entry) => PARAGRAPHS.test(entry.source))) return undefined;
-	let cell: Open | 'body' = 'body';
-	for (const entry of stack) if (entry.source === 'td' || entry.source === 'th') cell = entry;
-	return cell;
-}
 
 /** The paragraph attributes the editor reads, for one Word paragraph. */
 function paragraphAttributes(
@@ -237,12 +233,14 @@ function normalizeTokens(
 	const numIds = new Map<string, number | undefined>();
 	for (const [key, list] of scanWordLists(tokens, sheet)) numIds.set(key, options.numId?.(list));
 	let out = '';
-	const stack: Open[] = [];
+	const stack: (Open & { place: Place })[] = [];
 	const hidden: boolean[] = [];
 	const fields = new FieldTracker();
 	const inline = inlineOnly(tokens);
 	let picture = 0;
 	const props = (): PastedRunProperties => stack.at(-1)?.props ?? {};
+	// A fragment of text alone is one paragraph's content.
+	const place = (): Place => stack.at(-1)?.place ?? { cell: 'body', paragraph: inline };
 	const close = (entry: Open) => {
 		out += entry.closing;
 	};
@@ -258,7 +256,8 @@ function normalizeTokens(
 		}
 		if (hidden.includes(true)) continue;
 		if (token.kind === 'comment') {
-			fields.comment(token.text, out.length, openCell(stack, inline));
+			const { cell, paragraph } = place();
+			fields.comment(token.text, out.length, paragraph ? cell : undefined);
 			continue;
 		}
 		if (token.kind === 'text') {
@@ -392,7 +391,14 @@ function normalizeTokens(
 			// Word's wrappers (`div`, `font`, `o:`/`w:`/`v:` tags) carry nothing the editor reads.
 			entry = { source: name, closing: '', props: props() };
 		}
-		stack.push(entry);
+		const { cell, paragraph } = place();
+		stack.push({
+			...entry,
+			place: {
+				cell: name === 'td' || name === 'th' ? entry : cell,
+				paragraph: paragraph || PARAGRAPHS.test(name),
+			},
+		});
 	}
 	while (stack.length) close(stack.pop()!);
 	return fields.finish(out).trim();
