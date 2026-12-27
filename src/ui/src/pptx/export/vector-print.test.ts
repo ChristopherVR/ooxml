@@ -119,12 +119,13 @@ describe('vectorPrintDocument', () => {
 				{},
 				{ capture },
 			)) ?? '';
-		expect(capture.mock.calls).toStrictEqual([[1], [2], [3], [4]]);
+		expect(capture.mock.calls).toStrictEqual([[1], [2], [4]]);
 		expect(html.match(/class="print-slide-page"/gu)).toHaveLength(6);
-		expect(html.split(PIXEL)).toHaveLength(5);
+		expect(html.split(PIXEL)).toHaveLength(4);
 		expect(html).toContain('Drawn');
+		expect(html).toContain('\u6587');
 		expect(html).not.toContain('example.com');
-		expect(warn).toHaveBeenCalledTimes(4);
+		expect(warn).toHaveBeenCalledTimes(3);
 	});
 
 	it('prints what was drawn when a slide cannot be captured, and never an empty page', async () => {
