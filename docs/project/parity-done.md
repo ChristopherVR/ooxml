@@ -6095,6 +6095,9 @@ An item here works within the scope it describes. It is not a claim of Office pa
       bevel. Evidence: `src/core/visio/theme-paint-native.test.ts`, recorded from Visio 16
       (`theme-paint-native.md`).
 
+- [x] **P1** Visio 16 follows our six built-in themes in a drawing made here (fill and line colors
+      read back through COM). Evidence: `src/core/visio/edit-page-theme.test.ts`.
+
 ## Review history
 
 - 2026-10-30: first edition, from a fan-out code review of all four products and the shared

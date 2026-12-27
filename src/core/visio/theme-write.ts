@@ -1,8 +1,9 @@
 /**
  * Write a built-in theme as a Visio theme part: a DrawingML `a:theme` from the shared writer with
  * the Visio 2012 theme extensions the reader (`theme.ts`) and MS-VSDX 2.2.7.4 describe: scheme IDs,
- * the background colour, four variant colour schemes, the connector format scheme, font styles
- * and variant style schemes.
+ * the background colour, four variant colour schemes, the connector format scheme, fill, line and
+ * font styles and variant style schemes. Visio 16 takes no notice of a theme without all of them,
+ * nor of one whose variant style schemes lack `embellishment` or whose font styles lack `style`.
  * https://learn.microsoft.com/en-us/openspecs/sharepoint_protocols/ms-vsdx/cd5bb66b-7f2f-49b5-a630-9ae976bbdb26
  * MS-VSDX does not list the extension URIs; they are the ones the theme parts Visio saves use
  * (`__fixtures__/cross-functional-native-*.vsdx`), so Visio reads the extensions.
@@ -20,6 +21,9 @@ const EXTENSIONS = {
 	connectorScheme: '{1342405F-259F-4C95-8CDF-A9DCE2D418A2}',
 	fontStyles: '{EBE24D50-EC5C-4D6F-A1A3-C5F0A18B936A}',
 	variantStyles: '{494CE47F-D151-47DC-95E8-85652EA8A67E}',
+	fillStyles: '{56243398-1771-4C39-BF73-A5702A9C147F}',
+	lineStyles: '{6CAB99AB-0A78-4BAB-B597-526D62367CB4}',
+	themeId: '{D75FF423-9257-4291-A4FE-1B2448832E17}',
 	/** The font scheme ID extension of `a:fontScheme`. */
 	fontSchemeId: '{B3C0788F-89CC-4CDB-A57D-0664CFDA821B}',
 } as const;
@@ -77,9 +81,17 @@ const fontProps = () =>
 	[1, 2, 3, 4, 5, 6]
 		.map(
 			(matrix) =>
-				`<vt:fontProps><vt:color><a:schemeClr val="${matrix < 4 ? 'dk1' : 'lt1'}"/></vt:color></vt:fontProps>`,
+				`<vt:fontProps style="0"><vt:color><a:schemeClr val="${matrix < 4 ? 'dk1' : 'lt1'}"/></vt:color></vt:fontProps>`,
 		)
 		.join('');
+
+const BACKGROUNDS = `<a:bgFillStyleLst>${solid(placeholder()).repeat(3)}</a:bgFillStyleLst>`;
+/** What DrawingML has no place for: solid fills, and solid lines without corners or line ends. */
+const FILL_STYLES = `<vt:fillStyles>${'<vt:fillProps pattern="1"/>'.repeat(6)}</vt:fillStyles>`;
+const lineStyles = (name: string, count: number) =>
+	`<vt:${name}>${'<vt:lineStyle><vt:lineEx rndg="0" start="0" startSize="2" end="0" endSize="2" pattern="1"/></vt:lineStyle>'.repeat(count)}</vt:${name}>`;
+/** One line style for each matrix, 0 included. */
+const LINE_STYLES = `<vt:lineStyles>${lineStyles('fmtConnectorSchemeLineStyles', 7)}${lineStyles('fmtSchemeLineStyles', 7)}</vt:lineStyles>`;
 
 /** The complete theme part XML for one built-in theme. */
 export function visioThemeXml(source: VisioBuiltInTheme): string {
@@ -110,7 +122,7 @@ export function visioThemeXml(source: VisioBuiltInTheme): string {
 	const styles = [0, 1, 2, 3]
 		.map(
 			() =>
-				`<vt:variationStyleScheme>${[1, 2, 4, 6]
+				`<vt:variationStyleScheme embellishment="1">${[1, 2, 4, 6]
 					.map(
 						(matrix) =>
 							`<vt:varStyle fillIdx="${matrix}" lineIdx="${matrix}" effectIdx="${matrix}" fontIdx="${matrix}"/>`,
@@ -121,7 +133,7 @@ export function visioThemeXml(source: VisioBuiltInTheme): string {
 	return drawingThemeXml(theme, {
 		namespaces: { vt: THEME_NS },
 		fontSchemeExtensions: { [EXTENSIONS.fontSchemeId]: id },
-		formatScheme: `<a:fmtScheme name="${source.name}">${lists(source, true)}<a:bgFillStyleLst>${solid(placeholder()).repeat(3)}</a:bgFillStyleLst></a:fmtScheme>`,
+		formatScheme: `<a:fmtScheme name="${source.name}">${lists(source, true)}${BACKGROUNDS}</a:fmtScheme>`,
 		colorSchemeExtensions: {
 			[EXTENSIONS.schemeId]: id,
 			[EXTENSIONS.background]: `<vt:bkgnd>${srgb(source.colors[1]!)}</vt:bkgnd>`,
@@ -130,7 +142,10 @@ export function visioThemeXml(source: VisioBuiltInTheme): string {
 		themeElementsExtensions: {
 			[EXTENSIONS.formatId]: `<vt:fmtSchemeEx>${id}</vt:fmtSchemeEx>`,
 			[EXTENSIONS.connectorId]: `<vt:fmtConnectorSchemeEx>${id}</vt:fmtConnectorSchemeEx>`,
-			[EXTENSIONS.connectorScheme]: `<vt:fmtConnectorScheme name="${source.name}">${lists(source)}</vt:fmtConnectorScheme>`,
+			[EXTENSIONS.connectorScheme]: `<vt:fmtConnectorScheme name="${source.name}">${lists(source)}${BACKGROUNDS}</vt:fmtConnectorScheme>`,
+			[EXTENSIONS.fillStyles]: FILL_STYLES,
+			[EXTENSIONS.lineStyles]: LINE_STYLES,
+			[EXTENSIONS.themeId]: `<vt:themeScheme>${id}</vt:themeScheme>`,
 			[EXTENSIONS.fontStyles]: `<vt:fontStylesGroup><vt:connectorFontStyles>${fontProps()}</vt:connectorFontStyles><vt:fontStyles>${fontProps()}</vt:fontStyles></vt:fontStylesGroup>`,
 			[EXTENSIONS.variantStyles]: `<vt:variationStyleSchemeLst>${styles}</vt:variationStyleSchemeLst>`,
 		},

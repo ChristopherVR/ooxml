@@ -90,6 +90,14 @@ function documentPart(font: string): Element {
 		TextBkgnd: 0,
 		TextBkgndTrans: 0,
 		DefaultTabStop: 0.5,
+		// 65534 follows the page. Without it Visio keeps every shape out of the page's theme.
+		ColorSchemeIndex: 65534,
+		EffectSchemeIndex: 65534,
+		ConnectorSchemeIndex: 65534,
+		FontSchemeIndex: 65534,
+		ThemeIndex: 65534,
+		VariationColorIndex: 65534,
+		VariationStyleIndex: 65534,
 	});
 	const character = element(element(style, 'Section', { N: 'Character' }), 'Row', { IX: '0' });
 	cells(character, { Font: 0, Color: 0, Style: 0, Size: 12 / 72, ColorTrans: 0 });

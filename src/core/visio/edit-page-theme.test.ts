@@ -60,6 +60,20 @@ describe('built-in theme parts', () => {
 		for (const key of written.keys()) expect(visio.has(key), key).toBe(true);
 	});
 
+	it('writes all that Visio 16 wants before it takes notice of a theme', async () => {
+		const xml = visioThemeXml(visioBuiltInTheme('harbor'));
+		for (const name of ['fillStyles', 'lineStyles', 'themeScheme', 'fontStylesGroup'])
+			expect(xml).toContain(`<vt:${name}>`);
+		expect(xml).not.toMatch(/<vt:variationStyleScheme>|<vt:fontProps>/);
+		// Shapes of a drawing made here follow the page.
+		const root = await (await VisioPackage.open(await createVsdx())).readXml('visio/document.xml');
+		const style = child(child(root, 'StyleSheets'), 'StyleSheet');
+		const indices = children(style, 'Cell').filter((cell) =>
+			/SchemeIndex$|^(Theme|Variation\w+)Index$/.test(attribute(cell, 'N')!),
+		);
+		expect(indices.map((cell) => attribute(cell, 'V'))).toEqual(Array(7).fill('65534'));
+	});
+
 	it('writes a DrawingML theme with the Visio extensions the reader understands', async () => {
 		const source = visioBuiltInTheme('harbor');
 		const xml = visioThemeXml(source);
