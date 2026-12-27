@@ -51,6 +51,17 @@ export const cases: readonly SecurityCase[] = [
 		expected: { bounded: true, text: 20_000 },
 	},
 	{
+		// Every tag of a Word fragment went through all the tags still open around it.
+		name: 'cells that never close do not make a pasted Word table slow',
+		limits: { ms: 4000, heapMb: 256 },
+		run() {
+			const cells = '<td>a<!--[if x]>y<![endif]-->'.repeat(40_000);
+			const html = `<html xmlns:w="urn:schemas-microsoft-com:office:word"><body><table><tr>${cells}`;
+			return (normalizeWordClipboardHtml(html) ?? '').split('a').length > 40_000;
+		},
+		expected: true,
+	},
+	{
 		// A table in the slice of a page came into the document with whatever its attributes held,
 		// and spans of any size: both are read again and cut to what Word can hold.
 		name: 'a pasted table brings only known properties, and no cells beyond its source',

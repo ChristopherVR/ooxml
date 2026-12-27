@@ -75,6 +75,9 @@ const inlineOnly = (tokens: readonly HtmlToken[]) =>
 		(token) => token.kind === 'open' && (PARAGRAPHS.test(token.name) || STRUCTURE.has(token.name)),
 	);
 
+/** Tags nested deeper than this give their text alone: Word closes what it opens. */
+const MAX_OPEN = 2000;
+
 /**
  * The table cell an open paragraph is in (`body` outside tables), or undefined when no paragraph
  * is open. A fragment of text alone (`inline`) is one paragraph's content.
@@ -270,7 +273,7 @@ function normalizeTokens(
 		}
 		if (token.kind === 'close') {
 			tables?.close(token.name);
-			const at = stack.map((entry) => entry.source).lastIndexOf(token.name);
+			const at = stack.findLastIndex((entry) => entry.source === token.name);
 			if (at < 0) continue;
 			while (stack.length > at) close(stack.pop()!);
 			continue;
@@ -348,7 +351,7 @@ function normalizeTokens(
 				});
 			continue;
 		}
-		if (token.selfClosing) continue;
+		if (token.selfClosing || stack.length >= MAX_OPEN) continue;
 		if (tables?.placeholder(token)) {
 			index = elementEnd(tokens, index) - 1;
 			continue;
