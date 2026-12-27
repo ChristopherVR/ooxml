@@ -1403,10 +1403,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       the line whole. How Word's own PDF conversion treats clipped artwork is unmeasured.
 
 - [ ] **P1** Pagination is approximate (no Word-rendered page corpus yet); caret placement at line
-      and page boundaries is heuristic; no kerning or complex-script shaping. Single line heights
-      come from the browser's
-      font box without the font's line gap: Arial 11 pt lines are 16 px apart in Chromium against
-      Word 16's 16.87 px (measured in text boxes), so a box or page can take one more line than Word.
+      and page boundaries is heuristic; no kerning or complex-script shaping.
 
 ### Ribbon
 

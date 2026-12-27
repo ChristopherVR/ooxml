@@ -3389,6 +3389,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Layout and rendering
 
+- [x] **P1** Single lines are as high as in Word: Print Layout adds the font's leading to the
+      browser's font box (`office-font-leading.generated.ts`, `canvas-measurer.ts`). Arial 11 pt
+      lines are 16.86 px apart on the page and in a text box, against 16.87 in Word 16, and a Letter
+      page with one-inch margins holds 51 of them. Evidence: measured in the Word demo (2026-12-27);
+      `canvas-measurer.test.ts`.
 - [x] **P1** A drawing turned onto its side takes the room Word 16 gives it; it sat up to 36 pt too
       high. Evidence: `docx/layout/turned-frame.test.ts` (2026-12-27).
 - [x] **P2** Right-to-left tables (`w:bidiVisual`) are mirrored in the editing view, Print Layout,
