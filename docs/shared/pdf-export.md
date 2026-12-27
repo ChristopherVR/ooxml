@@ -278,6 +278,12 @@ An equation with a character that none of them has is written as `[Equation]`, a
 it. PDF/A takes characters from the supplied fonts only, so supply a font with mathematical
 characters there. Text highlights are painted behind their text.
 
+Hebrew, Arabic and other right-to-left text is written in the order the slide shows it, with Arabic
+letters joined, numbers readable and brackets the right way round, in slides, tables, charts, notes
+and outlines. Supply a font that has the letters: without one the drawing with such text is left out
+and the report says so. As in the Word and Excel PDFs, letter spacing is not added between joined
+letters or before vowel marks.
+
 Use `loadImage` for images, media posters and OLE previews when the loaded model contains archive
 paths. The exporter reads raster parts only for slides it exports and reuses repeated parts. It reads
 embedded PNG or JPEG data URLs directly from model elements and combines fixed picture opacity with

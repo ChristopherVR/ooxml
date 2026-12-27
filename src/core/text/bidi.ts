@@ -31,7 +31,7 @@ const MIRROR_PAIRS: Readonly<Record<string, string>> = {
 };
 
 const RTL_RE =
-	/[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF\u200F\u202B\u202E]|[\ud802\ud803\ud83a\ud83b][\udc00-\udfff]/;
+	/[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF\u200F\u202B\u202E\u2067]|[\ud802\ud803\ud83a\ud83b][\udc00-\udfff]/;
 
 /** True when `text` contains any strong RTL character or explicit RTL control. */
 export function hasRtlCharacters(text: string): boolean {
@@ -278,6 +278,7 @@ export function visualBidiText(text: string, direction: BidiDirection, override 
 	if (direction !== 'rtl' || text.length === 0) return text;
 	// Letters and digits of the other direction keep their order; a bracket alone is mirrored.
 	if (!override && /[\p{L}\p{N}]/u.test(text) && !hasRtlCharacters(text)) return text;
+	if (text.length === 1) return MIRROR_PAIRS[text] ?? text;
 	return graphemesOf(text)
 		.reverse()
 		.map((cluster) => {

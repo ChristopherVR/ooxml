@@ -62,6 +62,7 @@ import {
 	type SvgTextMeasurer,
 	type SvgTextWidthOverride,
 } from './svg-text-lines';
+import type { markLineDirections } from './svg-line-direction';
 import type { drawPlacedLine } from './svg-placed-line';
 import type { SvgVerticalText } from './svg-vertical-text';
 import { layoutSvgParagraphs, type SvgPhysicalTextLine } from './svg-text-paragraphs';
@@ -144,14 +145,19 @@ export interface SvgExportOptions {
 	/** Supplies the chart's local SVG markup. An omitted result uses the default drawing. */
 	chartSvg?: (element: ChartPptxElement) => string | undefined;
 	/**
-	 * The markup is for a browser, not for the PDF writer: text carries its direction and line
-	 * styles, lines keep their gradients, and link targets are left out. Default `false`.
+	 * The markup is for a browser, not for the PDF writer: text carries its line styles, lines keep
+	 * their gradients, and link targets are left out. Default `false`.
 	 */
 	forBrowser?: boolean;
 	/** CSS for underline and strike styles that `text-decoration` alone cannot name. */
 	decorationStyle?: (style: TextStyle, underline: boolean) => string | undefined;
 	/** Draws a line that holds highlights or equations. */
 	placedLine?: typeof drawPlacedLine;
+	/**
+	 * Tells lines of right-to-left text what stands beside them (`svg-line-direction.ts`), loaded by
+	 * the caller when a drawing has such text.
+	 */
+	markDirections?: typeof markLineDirections | undefined;
 	/** Lays out East Asian vertical and stacked text; without it such text is drawn horizontally. */
 	verticalText?: SvgVerticalText | undefined;
 	/** Draws the effects of text, compound lines and picture bullets. */
@@ -196,6 +202,7 @@ const XLINK_NS = 'http://www.w3.org/1999/xlink';
 // Resolved defaults
 // ────────────────────────────────────────────────────────────────────
 
+// A drawn equation has to be placed in its line; otherwise its stand-in text is written.
 function resolveDefaults(opts?: SvgExportOptions) {
 	return {
 		defaultFontFamily: opts?.defaultFontFamily ?? 'Arial',
@@ -210,10 +217,10 @@ function resolveDefaults(opts?: SvgExportOptions) {
 		textPaths: opts?.textPaths !== false,
 		hyperlinkColor: opts?.hyperlinkColor,
 		forBrowser: opts?.forBrowser === true,
-		// A drawn equation has to be placed in its line; otherwise its stand-in text is written.
 		equation: opts?.placedLine && opts.physicalTextSize ? opts.equation : undefined,
 		decorationStyle: opts?.decorationStyle,
 		placedLine: opts?.placedLine,
+		markDirections: opts?.markDirections,
 		verticalText: opts?.verticalText,
 		effects: opts?.effects,
 		objects: opts?.objects,
@@ -842,6 +849,7 @@ function renderText(
 	const spacing = style?.columnSpacing;
 	const gap = spacing !== undefined && spacing > 0 && Number.isFinite(spacing) ? spacing : 0;
 	const columnWidth = Math.max(1, (width - left - right - gap * (columns - 1)) / columns);
+	// No direction marks in vertical text: one would take a place of its own among the characters.
 	const physicalLines = (fontScale: number) =>
 		layoutSvgParagraphs({
 			segments: renderedSegments,
@@ -856,6 +864,7 @@ function renderText(
 			measure,
 			breakWords: !!vertical,
 			stacked: vertical?.stacked,
+			markDirections: vertical ? undefined : defaults.markDirections,
 		});
 	const fontScale = fitted
 		? (style?.autoFitFontScale ??
@@ -887,12 +896,12 @@ function renderText(
 		textX = width - right;
 	}
 
-	const openText = (x: number | undefined, anchor: string, y?: number, rtl = false) =>
+	// In right-to-left text the start of a line is its right end.
+	const openText = (x: number | undefined, anchor: string, rtl = false, y?: number) =>
 		`<text${attrs(
 			{
 				x,
 				y,
-				// In right-to-left text the start of a line is its right end.
 				direction: rtl ? 'rtl' : undefined,
 				'text-anchor': rtl && anchor !== 'middle' ? (anchor === 'start' ? 'end' : 'start') : anchor,
 				'font-family': fontStack(fontFamily),
@@ -1039,7 +1048,8 @@ function renderText(
 			fontSize,
 			measure: defaults.measureText,
 			segments: prepare(renderedSegments, fontScale),
-			text: (run, x, y, advance) => openText(x, 'start', y) + span(run, false, advance) + '</text>',
+			text: (run, x, y, advance) =>
+				openText(x, 'start', false, y) + span(run, false, advance) + '</text>',
 			define(markup) {
 				const id = `warp_${ctx.slideIndex}_${++ctx.textPathCounter}`;
 				ctx.defs.push(markup(id));
@@ -1083,7 +1093,7 @@ function renderText(
 				shift = next;
 				return markup;
 			});
-			return openText(x, anchor, baseline, rtl) + spans.join('') + '</text>';
+			return openText(x, anchor, rtl, baseline) + spans.join('') + '</text>';
 		};
 		const drawRuns: typeof drawPlainRuns = (runs, x, anchor, baseline, rtl) => {
 			const draw = (shown: readonly TextSegment[]) =>
@@ -1098,28 +1108,20 @@ function renderText(
 			return effects.text(runs, draw, line, host);
 		};
 		const drawLine = (line: SvgPhysicalTextLine, baseline: number) => {
-			const { runs, x, anchor } = line;
-			const rtl = defaults.forBrowser && line.rtl;
+			const { runs } = line;
+			const placed = { ...line, baseline, fontSize, color };
 			if (vertical)
-				return vertical.draw(
-					{ runs, x, anchor, baseline, rtl: line.rtl, fontSize, color },
-					{
-						fontFamily,
-						measure: measureRun,
-						drawRuns,
-						placed: defaults.placedLine,
-						linkColor,
-						rtl: !!rtl,
-					},
-				);
+				return vertical.draw(placed, {
+					fontFamily,
+					measure: measureRun,
+					drawRuns,
+					placed: defaults.placedLine,
+					linkColor,
+				});
 			return defaults.placedLine &&
 				runs.some((run) => run.style.highlightColor || (run as SvgTextSegment).drawing)
-				? defaults.placedLine(
-						{ runs, x, anchor, baseline, rtl, fontSize, color },
-						runs.map(measureRun),
-						drawRuns,
-					)
-				: drawRuns(runs, x, anchor, baseline, rtl);
+				? defaults.placedLine(placed, measureRun, drawRuns)
+				: drawRuns(runs, line.x, line.anchor, baseline, line.rtl);
 		};
 		return orient(
 			lines
@@ -1153,7 +1155,7 @@ function renderText(
 	);
 	if (lines.every((line) => !line.length)) return '';
 	return orient(
-		openText(textX, textAnchor) +
+		openText(textX, textAnchor, style?.rtl) +
 			lines.flatMap((line) => line.map((run, index) => span(run, index === 0))).join('') +
 			'</text>',
 	);

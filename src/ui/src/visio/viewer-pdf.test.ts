@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { demoDocument } from 'ooxml-core/visio/ui';
 import { exportPageSvg } from './export-svg';
 import { buildVectorPdf, PdfVectorPage } from 'ooxml-core/pdf/write';
@@ -8,6 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { exportDocumentPdfDetailed, pdfPageIndexes } from './viewer-pdf';
 import { drawingFontFamily } from './font-stack';
+import { syntheticTrueType } from '../../../core/text/truetype/test-support/synthetic-truetype';
 
 const latin1 = (bytes: Uint8Array) => String.fromCharCode(...bytes);
 /** Each stream of a PDF: its dictionary, and its bytes inflated when the filter is FlateDecode. */
@@ -273,6 +274,34 @@ describe('exportDocumentPdfDetailed', () => {
 		expect(text).toContain('/Filter /FlateDecode');
 		expect(shown(streamText(bytes))).toContain('Framework-neutral rendering');
 		expect(text).toMatch(/\/BaseFont \/Helvetica /);
+	});
+
+	it('writes Hebrew in the order the drawing shows it', async () => {
+		const model = scene();
+		model.pages[0]!.shapes[0]!.text.plainText = '\u05D0\u05D1 ab';
+		const pieces: { x: number; text: string }[] = [];
+		const spy = vi.spyOn(PdfVectorPage.prototype, 'embeddedText');
+		const latin = vi.spyOn(PdfVectorPage.prototype, 'text');
+		try {
+			const data = syntheticTrueType([
+				[0x5d0, 1],
+				[0x5d1, 2],
+			]);
+			const { pages } = await exportDocumentPdfDetailed(document, model, {
+				scope: 'current',
+				pageIndex: 0,
+				fonts: [{ family: 'Hebrew', data }],
+			});
+			expect(pages.map(({ mode }) => mode)).toEqual(['vector']);
+			for (const [, , x, , text] of [...spy.mock.calls, ...latin.mock.calls])
+				if (/^\s*(?:[\u05D0\u05D1]+|ab)\s*$/u.test(text)) pieces.push({ x, text });
+		} finally {
+			spy.mockRestore();
+			latin.mockRestore();
+		}
+		// The first word stands right of the second, with its last letter first.
+		pieces.sort((left, right) => left.x - right.x);
+		expect(pieces.map(({ text }) => text.trim())).toEqual(['ab', '\u05D1\u05D0']);
 	});
 
 	it('honours the current-page and range options', async () => {

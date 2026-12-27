@@ -3,6 +3,7 @@ import { PdfVectorPage, staticPdfText, wrapPdfText } from '../../pdf/write';
 // a host's own PdfFontSet (a class with private fields) is the same type.
 import type { PdfFontSet, PdfOutlineItem, PdfStructElement } from 'ooxml-core/pdf/write';
 import type { PptxCoreProperties } from '../core/types';
+import { directions, lineWidth } from './directions';
 import { finishPresentationPdf } from './write-pages';
 
 interface OutlineSlide {
@@ -12,7 +13,8 @@ interface OutlineSlide {
 }
 
 /** Flow the viewer's outline paragraphs onto paper. Keep the slide numbers
- * from the original deck even for ranges and reordered shows. */
+ * from the original deck even for ranges and reordered shows. Right-to-left text needs
+ * `preparePptxPdfOutline` first. */
 export function writePptxPdfOutline(options: {
 	slides: Iterable<OutlineSlide>;
 	fonts: PdfFontSet;
@@ -26,6 +28,7 @@ export function writePptxPdfOutline(options: {
 	onMissingGlyphs(index: number): void;
 }) {
 	const { fonts, width, height } = options;
+	const directed = directions();
 	if (!Number.isFinite(width + height) || Math.min(width, height) < 144)
 		throw new RangeError('Invalid outline paper size.');
 	const pages: PdfVectorPage[] = [];
@@ -56,19 +59,17 @@ export function writePptxPdfOutline(options: {
 			const style = { family: 'Calibri', size: heading ? 15 : 12, bold: heading };
 			const pitch = heading ? 21 : 16;
 			const x = margin + Math.min(indent, (width - 2 * margin) / 2);
-			const lines = wrapPdfText(
-				value,
-				width - x - margin,
-				(text) => staticPdfText(text, style, fonts).width,
-			);
+			const lines = wrapPdfText(value, width - x - margin, (text) => lineWidth(text, style, fonts));
+			const rtl = directed?.firstStrongDirection(value) === 'rtl';
+			const lineOf = directed?.bidiPdfLines(value, rtl ? 'rtl' : 'ltr', fonts);
 			const role = heading ? 'H1' : 'P';
 			const item: PdfStructElement = { type: role, kids: [] };
 			if (structure) section.kids.push(item);
 			for (const line of lines) {
 				const page = pageFor(pitch);
-				const run = staticPdfText(line, style, fonts);
+				const run = lineOf?.(line, style) ?? staticPdfText(line, style, fonts);
 				if (structure) item.kids.push({ page, mcid: page.beginMarked(role) });
-				run.paint(page, x, y + style.size);
+				run.paint(page, rtl ? width - x - run.width : x, y + style.size);
 				if (structure) page.endMarked();
 				if (run.missingGlyphs) options.onMissingGlyphs(slide.index);
 				y += pitch;

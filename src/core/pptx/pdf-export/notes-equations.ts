@@ -3,6 +3,7 @@ import type { PdfFontSet, PdfVectorPage } from 'ooxml-core/pdf/write';
 import { getOmmlMathFontSize } from '../../math/omml-color';
 import type { SvgEquationDrawing } from '../converter/svg-text-runs';
 import type { PptxSlide, TextSegment } from '../core/types';
+import { loadDirections } from './directions';
 import { POINTS_PER_PIXEL } from './page-layout';
 
 /** The size in pixels an equation without a size of its own is drawn at, to be scaled. */
@@ -20,13 +21,21 @@ interface PdfNotesEquation {
 /** The drawn equations of a slide's notes, by the tree of each. */
 export type PdfNotesEquations = ReadonlyMap<object, PdfNotesEquation>;
 
-/** Draws the equations in a slide's notes, for `paintPptxPdfNotes`. */
+/**
+ * Draws the equations in a slide's notes, for `paintPptxPdfNotes`, and loads what right-to-left
+ * notes need.
+ */
 export async function readPptxPdfNotesEquations(
-	slide: Pick<PptxSlide, 'notesSegments'>,
+	slide: Pick<PptxSlide, 'notes' | 'notesSegments'>,
 ): Promise<PdfNotesEquations> {
+	const segments = slide.notesSegments ?? [];
+	await loadDirections(
+		(slide.notes ?? '') + segments.map(({ text }) => text).join(''),
+		segments.some(({ paragraphProperties, style }) => paragraphProperties?.rtl ?? style.rtl),
+	);
 	const equations = new Map<object, PdfNotesEquation>();
 	const sources = new Set<NonNullable<TextSegment['equationXml']>>();
-	for (const { equationXml } of slide.notesSegments ?? [])
+	for (const { equationXml } of segments)
 		if (equationXml && sources.size < MAX_EQUATIONS) sources.add(equationXml);
 	if (!sources.size) return equations;
 	const { drawPptxEquation } = await import('../converter/static-equation');

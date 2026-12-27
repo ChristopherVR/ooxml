@@ -5,7 +5,7 @@
  */
 import type { PdfFontSet } from './pdf-embedded-font';
 import { descendantElements } from './pdf-svg-dom';
-import type { SvgFontFamilyMapper } from './pdf-svg-text';
+import { prepareSvgText, type SvgFontFamilyMapper } from './pdf-svg-text';
 import type { PdfVectorPage } from './pdf-vector';
 
 /** What paints a fill or outline made of several gradients. */
@@ -48,6 +48,7 @@ export async function drawSvgTextLayer(
 	fonts: PdfFontSet,
 	familyOf?: SvgFontFamilyMapper,
 ): Promise<void> {
+	await prepareSvgText(svg, fonts, familyOf);
 	const { paintSvgTextLayer } = await import('./pdf-svg-text-layer');
 	paintSvgTextLayer(page, svg, fonts, familyOf);
 }

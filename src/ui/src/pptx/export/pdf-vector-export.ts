@@ -12,6 +12,7 @@ import { collectLocalFontFiles } from '../../export/pdf-font-faces';
 import { PdfFontSet, type PdfFontFile } from 'ooxml-core/pdf/write';
 import {
 	paintPptxPdfNotes,
+	preparePptxPdfOutline,
 	readPptxPdfNotesEquations,
 	writePptxPdfOutline,
 	writePptxPdfPages,
@@ -139,9 +140,11 @@ export async function exportSlidesVectorPdf(
 		}
 		options.onProgress?.(indexes.length, indexes.length);
 	}
-	const { bytes, pages, level } = publication?.outline
+	const outline = publication?.outline && [...outlineSlides()];
+	if (outline) await preparePptxPdfOutline(outline);
+	const { bytes, pages, level } = outline
 		? writePptxPdfOutline({
-				slides: outlineSlides(),
+				slides: outline,
 				fonts,
 				width: (publication.paper?.width ?? 816) * 0.75,
 				height: (publication.paper?.height ?? 1056) * 0.75,

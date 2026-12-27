@@ -19,6 +19,7 @@ import {
 	type PptxPdfPageSize,
 	type SlideBox,
 } from './page-layout';
+import { withDirectedText } from './scene-text';
 import { selectPptxPdfSlides } from './selection';
 
 type PdfSlideMetadata = Partial<Pick<PptxSlide, 'elements' | 'hidden' | 'name' | 'notesShapes'>>;
@@ -98,7 +99,8 @@ export async function writePptxPdfPages(options: PptxPdfPagesOptions) {
 			checkAbort(signal);
 			onProgress?.(start + slot, indexes.length);
 			checkAbort(signal);
-			const scene = await options.prepareSlide(index);
+			const prepared = await options.prepareSlide(index);
+			const scene = prepared && (await withDirectedText(prepared));
 			checkAbort(signal);
 			if (!scene) continue;
 			if (!painted) {

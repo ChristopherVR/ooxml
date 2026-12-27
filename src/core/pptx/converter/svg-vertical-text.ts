@@ -37,9 +37,9 @@ interface LineTools {
 	/** The width of a run along the line. */
 	measure: (run: TextSegment) => number;
 	drawRuns: DrawRuns;
-	placed?: ((line: SvgPlacedLine, widths: readonly number[], draw: DrawRuns) => string) | undefined;
-	/** The line runs from right to left and the reader orders its words. */
-	rtl: boolean;
+	placed?:
+		| ((line: SvgPlacedLine, measure: (run: TextSegment) => number, draw: DrawRuns) => string)
+		| undefined;
 	/** The colour of a run that is a link and names no colour of its own. */
 	linkColor: (style: TextStyle) => string | undefined;
 }
@@ -182,7 +182,7 @@ const drawLine =
 	(stacked: boolean): SvgVerticalLayout['draw'] =>
 	(line, tools) => {
 		const { runs, anchor, baseline: centre, fontSize, color } = line;
-		const { fontFamily, measure, drawRuns, placed, linkColor, rtl } = tools;
+		const { fontFamily, measure, drawRuns, placed, linkColor } = tools;
 		const widths = runs.map(measure);
 		const total = widths.reduce((sum, width) => sum + width, 0);
 		const from = line.x - (anchor === 'middle' ? total / 2 : anchor === 'end' ? total : 0);
@@ -203,10 +203,10 @@ const drawLine =
 			runs.some(({ text }) => line.rtl || needsBidi(text))
 		) {
 			const middle = Math.max(...runs.map((run) => cellOf(run, fontSize, fontFamily).middle));
-			const whole = { ...line, baseline: centre + middle, rtl };
+			const whole = { ...line, baseline: centre + middle };
 			return placed && runs.some(({ style }) => style.highlightColor)
-				? placed(whole, runs.map(measure), drawRuns)
-				: drawRuns(runs, line.x, anchor, whole.baseline, rtl);
+				? placed(whole, measure, drawRuns)
+				: drawRuns(runs, line.x, anchor, whole.baseline, line.rtl);
 		}
 		const behind: string[] = [];
 		const front: string[] = [];
@@ -222,7 +222,7 @@ const drawLine =
 				front.push(
 					placed?.(
 						{ ...line, runs: [run], x: start, anchor: 'start', baseline: across },
-						[width],
+						() => width,
 						drawRuns,
 					) ?? '',
 				);

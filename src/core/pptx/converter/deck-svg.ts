@@ -1,4 +1,5 @@
 import { at } from '../../geometry/indexed';
+import { needsBidi } from '../../text/bidi-scan';
 import { designTextWidthEm } from '../../text/font-metrics/advance-width';
 import { assertWholePresentation } from '../core/core/runtime/slide-selection';
 import type { ChartPptxElement, PptxElement } from '../core/types/elements';
@@ -126,6 +127,8 @@ export async function exportDeckSvg(
 		characters: options.limits?.characters ?? DECK_CHARACTERS,
 	};
 	const svgs: string[] = [];
+	/** Loaded with the first slide that has right-to-left text. */
+	let directions: typeof import('./svg-line-direction') | undefined;
 	let slideNumber = 0;
 	const warn = (message: string, kind: SvgWarningKind = 'missing'): undefined => {
 		const entry = warnings.get(message) ?? { message, kind, slides: [] };
@@ -166,64 +169,75 @@ export async function exportDeckSvg(
 			firstSlideNumber: data.firstSlideNumber,
 			now,
 		});
-		const svg = SvgExporter.exportSlide(slide, data.width, data.height, {
-			defaultFontFamily: options.defaultFontFamily ?? theme?.fontScheme?.minorFont?.latin,
-			defaultFontSize: options.defaultFontSize,
-			hyperlinkColor: theme?.colorScheme?.hlink ?? data.themeColorMap?.hlink,
-			physicalTextSize: true,
-			forBrowser: true,
-			decorationStyle: svgDecorationStyle,
-			placedLine: drawPlacedLine,
-			verticalText: svgVerticalText,
-			effects: svgEffects,
-			objects,
-			outOfTime,
-			...(equations && {
-				equation: (source, size, scale) =>
-					equations.drawPptxEquation(source, size, scale) ??
-					warn('An equation could not be drawn.'),
-			}),
-			idNamespace: namespace,
-			wrapSmartArtLabels: true,
-			// NaN (a font or character without measured advances) keeps the exporter's own tables.
-			measureText: (text, { family, size, bold }) => {
-				lookAtClock();
-				return (designTextWidthEm(text, family.split(',')[0] ?? '', bold) ?? Number.NaN) * size;
-			},
-			// The measured advances are those of the upright faces.
-			knowsTextWidth: (text, { family, bold, italic }) =>
-				!italic && designTextWidthEm(text, family.split(',')[0] ?? '', bold) !== undefined,
-			fieldText: (segment) =>
-				substituteFieldText(segment.text, segment.fieldType, fields, segment.style.language),
-			chartSvg: (element: ChartPptxElement) => {
-				if (!charts || !usesStaticChart(element))
-					return warn('A chart is drawn in a simplified form.');
-				// The painter numbers its paints across the process; the same slide should always
-				// give the same file, so its charts are numbered within the slide.
-				const chart = `$1chart-${namespace}-${++charted}-`;
-				let svg: string | undefined;
-				try {
-					svg = charts.renderStaticChart(element, theme);
-				} catch {
-					// The exporter's own plain drawing follows.
-				}
-				if (svg === undefined) return warn('A chart is drawn in a simplified form.');
-				return svg.replace(/(\bid="|url\(#)xlsx-chart-\d+-/gu, chart);
-			},
-			limits: {
-				elements: Math.min(SLIDE_ELEMENTS, left.elements),
-				characters: Math.min(SLIDE_CHARACTERS, left.characters),
-			},
-			onUsed: ({ elements, characters }) => {
-				left.elements -= elements;
-				left.characters -= characters;
-			},
-			onPlaceholder: (kind) => warn(`A placeholder stands in for an object (${kind}).`),
-			onUnpainted: warn,
-			onElement: (element) => {
-				for (const { message, kind } of unpaintedFormatting(element)) warn(message, kind);
-			},
-		});
+		let used = { elements: 0, characters: 0 };
+		const draw = () =>
+			SvgExporter.exportSlide(slide, data.width, data.height, {
+				defaultFontFamily: options.defaultFontFamily ?? theme?.fontScheme?.minorFont?.latin,
+				defaultFontSize: options.defaultFontSize,
+				hyperlinkColor: theme?.colorScheme?.hlink ?? data.themeColorMap?.hlink,
+				physicalTextSize: true,
+				forBrowser: true,
+				decorationStyle: svgDecorationStyle,
+				placedLine: (line, measure, drawRuns) =>
+					drawPlacedLine(line, measure, drawRuns, directions?.displayOrder),
+				markDirections: directions?.markLineDirections,
+				verticalText: svgVerticalText,
+				effects: svgEffects,
+				objects,
+				outOfTime,
+				...(equations && {
+					equation: (source, size, scale) =>
+						equations.drawPptxEquation(source, size, scale) ??
+						warn('An equation could not be drawn.'),
+				}),
+				idNamespace: namespace,
+				wrapSmartArtLabels: true,
+				// NaN (a font or character without measured advances) keeps the exporter's own tables.
+				measureText: (text, { family, size, bold }) => {
+					lookAtClock();
+					return (designTextWidthEm(text, family.split(',')[0] ?? '', bold) ?? Number.NaN) * size;
+				},
+				// The measured advances are those of the upright faces.
+				knowsTextWidth: (text, { family, bold, italic }) =>
+					!italic && designTextWidthEm(text, family.split(',')[0] ?? '', bold) !== undefined,
+				fieldText: (segment) =>
+					substituteFieldText(segment.text, segment.fieldType, fields, segment.style.language),
+				chartSvg: (element: ChartPptxElement) => {
+					if (!charts || !usesStaticChart(element))
+						return warn('A chart is drawn in a simplified form.');
+					// The painter numbers its paints across the process; the same slide should always
+					// give the same file, so its charts are numbered within the slide.
+					const chart = `$1chart-${namespace}-${++charted}-`;
+					let svg: string | undefined;
+					try {
+						svg = charts.renderStaticChart(element, theme);
+					} catch {
+						// The exporter's own plain drawing follows.
+					}
+					if (svg === undefined) return warn('A chart is drawn in a simplified form.');
+					return svg.replace(/(\bid="|url\(#)xlsx-chart-\d+-/gu, chart);
+				},
+				limits: {
+					elements: Math.min(SLIDE_ELEMENTS, left.elements),
+					characters: Math.min(SLIDE_CHARACTERS, left.characters),
+				},
+				onUsed: (taken) => {
+					used = taken;
+				},
+				onPlaceholder: (kind) => warn(`A placeholder stands in for an object (${kind}).`),
+				onUnpainted: warn,
+				onElement: (element) => {
+					for (const { message, kind } of unpaintedFormatting(element)) warn(message, kind);
+				},
+			});
+		let svg = draw();
+		if (!directions && (needsBidi(svg) || svg.includes('direction="rtl"'))) {
+			directions = await import('./svg-line-direction');
+			charted = 0;
+			svg = draw();
+		}
+		left.elements -= used.elements;
+		left.characters -= used.characters;
 		// Charts and equations write their own text.
 		svgs.push(withoutIllegalXml(svg));
 	}

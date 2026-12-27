@@ -13,6 +13,7 @@ import {
 	convertSvgPage,
 	drawSvgTextLayer,
 	loadSvgRegions,
+	prepareSvgText,
 	type SvgPageConversion,
 } from 'ooxml-core/pdf/write';
 import { rasterizePage } from './viewer-export';
@@ -140,17 +141,19 @@ export async function exportDocumentPdfDetailed(
 		}
 		// Typefaces of the page that no supplied font is named for.
 		const missing = new Set<string>();
+		const familyOf = (value: string) => {
+			const family = drawingFontFamily(value);
+			if (!fontSet.has(family)) missing.add(primaryFontFamily(family) || 'sans-serif');
+			return family;
+		};
+		await prepareSvgText(parsed, fontSet, familyOf);
 		let converted = convertSvgPage(
 			parsed,
 			exported.width,
 			exported.height,
 			images,
 			fontSet,
-			(value) => {
-				const family = drawingFontFamily(value);
-				if (!fontSet.has(family)) missing.add(primaryFontFamily(family) || 'sans-serif');
-				return family;
-			},
+			familyOf,
 			await loadSvgRegions(parsed),
 		);
 		if (options.pdfA) converted = archivedPage(converted, [...missing]);

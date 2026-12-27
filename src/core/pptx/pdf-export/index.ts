@@ -9,7 +9,6 @@ import {
 	pdfCssTextWidth,
 	pdfDataPictureResource,
 	staticPdfFonts,
-	staticPdfText,
 	type PdfImageResource,
 	type PdfOptimizeOptions,
 	type StaticPdfFontOptions,
@@ -18,7 +17,6 @@ import { assertWholePresentation } from '../core/core/runtime/slide-selection';
 import type { PptxData, PptxElement, PptxSlide } from '../core/types';
 import { buildFieldSubstitutionContext } from '../core/utils/field-context';
 import { flattenElementsDeep } from '../core/utils/flatten-elements';
-import { needsBidi } from '../../text/bidi-scan';
 import { designTextWidthEm } from '../../text/font-metrics/advance-width';
 import { usesStaticChart } from '../converter/static-chart-types';
 import { mayHaveObjectEffects } from '../converter/svg-object-needs';
@@ -26,6 +24,7 @@ import { drawPlacedLine } from '../converter/svg-placed-line';
 import { usesSvgVerticalText } from '../converter/svg-text-runs';
 import type { SvgTextMeasurer } from '../converter/svg-text-lines';
 import { substituteFieldText } from '../core/utils/text-field-substitution';
+import { directions, drawDirected, lineWidth } from './directions';
 import { pptxPdfPictureKind } from './picture-mime';
 import type { PptxPdfImageLoader } from './pictures';
 import type { PptxPdfLayout } from './page-layout';
@@ -38,6 +37,7 @@ const firstFamily = (family: string) =>
 export { writePptxPdfPages } from './write-pages';
 export { paintPptxPdfNotes, readPptxPdfNotesEquations } from './notes-pages';
 export { writePptxPdfOutline } from './outline';
+export { preparePptxPdfOutline } from './directions';
 export { exportPptxFilePdf } from './file-export';
 export type { PptxPdfLayout } from './page-layout';
 export type { PptxPdfSelection } from './selection';
@@ -229,55 +229,59 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 			const styled = tableStyler?.withStaticTableStyles(prepared, data, (message) =>
 				notes.add(message),
 			);
-			const markup = SvgExporter.exportSlide(styled ?? prepared, data.width, data.height, {
-				...(tiles?.length && { transparentBackground: true }),
-				backgroundPictureTiling: false,
-				...(data.theme?.fontScheme?.minorFont?.latin && {
-					defaultFontFamily: data.theme.fontScheme.minorFont.latin,
-				}),
-				measureText: (text, style) =>
-					substituteTextWidth(text, style) ?? staticPdfText(text, style, fonts).width,
-				substituteTextWidth,
-				knowsTextWidth: (text, style) =>
-					// Not a font that only stands in for the deck's (`fontSubstitutions`).
-					fonts.fonts.some(
-						({ family }) => family.toLowerCase() === firstFamily(style.family).toLowerCase(),
-					) || substituteTextWidth(text, style) !== undefined,
-				hasSymbolGlyph(family, character) {
-					const code = character.codePointAt(0);
-					if (code === undefined || !fonts.has(family)) return false;
-					const face = fonts.pick(family, false, false, character);
-					return face?.family.toLowerCase() === family.toLowerCase() && Boolean(face.glyphOf(code));
-				},
-				wrapSmartArtLabels: !!options.fonts?.length,
-				physicalTextSize: true,
-				placedLine: drawPlacedLine,
-				...(vertical && { verticalText: vertical.svgVerticalText }),
-				objects: objectEffects?.pdfObjects(data, (reason) =>
-					reportOmitted('effect', reason, index),
-				),
-				...(equation && { equation }),
-				textPaths: false,
-				hyperlinkColor: data.theme?.colorScheme?.hlink ?? data.themeColorMap?.hlink,
-				fieldText: (segment) =>
-					substituteFieldText(segment.text, segment.fieldType, fields, segment.style.language),
-				...(chartPainter && {
-					chartSvg: (element) => {
-						if (!usesStaticChart(element)) return undefined;
-						const markup = chartPainter.renderStaticChart(
-							element,
-							data.theme,
-							pdfCssTextWidth(fonts),
+			const markup = await drawDirected(() =>
+				SvgExporter.exportSlide(styled ?? prepared, data.width, data.height, {
+					...(tiles?.length && { transparentBackground: true }),
+					backgroundPictureTiling: false,
+					...(data.theme?.fontScheme?.minorFont?.latin && {
+						defaultFontFamily: data.theme.fontScheme.minorFont.latin,
+					}),
+					measureText: (text, style) =>
+						substituteTextWidth(text, style) ?? lineWidth(text, style, fonts),
+					substituteTextWidth,
+					knowsTextWidth: (text, style) =>
+						// Not a font that only stands in for the deck's (`fontSubstitutions`).
+						fonts.fonts.some(
+							({ family }) => family.toLowerCase() === firstFamily(style.family).toLowerCase(),
+						) || substituteTextWidth(text, style) !== undefined,
+					hasSymbolGlyph(family, character) {
+						const code = character.codePointAt(0);
+						if (code === undefined || !fonts.has(family)) return false;
+						const face = fonts.pick(family, false, false, character);
+						return (
+							face?.family.toLowerCase() === family.toLowerCase() && Boolean(face.glyphOf(code))
 						);
-						if (markup) notes.add('Chart layout and formatting can differ from PowerPoint.');
-						return markup;
 					},
+					wrapSmartArtLabels: !!options.fonts?.length,
+					physicalTextSize: true,
+					placedLine: (line, measure, drawRuns) =>
+						drawPlacedLine(line, measure, drawRuns, directions()?.displayOrder),
+					markDirections: directions()?.markLineDirections,
+					...(vertical && { verticalText: vertical.svgVerticalText }),
+					objects: objectEffects?.pdfObjects(data, (reason) =>
+						reportOmitted('effect', reason, index),
+					),
+					...(equation && { equation }),
+					textPaths: false,
+					hyperlinkColor: data.theme?.colorScheme?.hlink ?? data.themeColorMap?.hlink,
+					fieldText: (segment) =>
+						substituteFieldText(segment.text, segment.fieldType, fields, segment.style.language),
+					...(chartPainter && {
+						chartSvg: (element) => {
+							if (!usesStaticChart(element)) return undefined;
+							const markup = chartPainter.renderStaticChart(
+								element,
+								data.theme,
+								pdfCssTextWidth(fonts),
+							);
+							if (markup) notes.add('Chart layout and formatting can differ from PowerPoint.');
+							return markup;
+						},
+					}),
+					onPlaceholder: (kind) => reportOmitted(kind, 'Only a placeholder was available.', index),
 				}),
-				onPlaceholder: (kind) => reportOmitted(kind, 'Only a placeholder was available.', index),
-			});
+			);
 			const svg = await parseSvgMarkup(markup);
-			if (needsBidi(markup))
-				reportOmitted('text', 'Right-to-left text is drawn from left to right.', index);
 			if (!svg) {
 				reportOmitted('slide', 'The slide SVG could not be read.', index);
 				return { items: [] };

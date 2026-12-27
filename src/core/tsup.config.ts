@@ -72,8 +72,7 @@ const pdfWriteOnDemand: NonNullable<Options['esbuildPlugins']>[number] = {
 	name: 'pdf-write-on-demand',
 	setup(build) {
 		build.onResolve({ filter: /^\.\/pdf-/ }, (args) =>
-			args.path !== './pdf-visual-text' &&
-			/[\\/]pdf[\\/]write[\\/]pdf-svg-(?:letters|regions|text-layer)\.ts$/.test(args.importer)
+			/[\\/]pdf[\\/]write[\\/]pdf-svg-(?:directed|letters|regions|text-layer)\.ts$/.test(args.importer)
 				? { path: 'ooxml-core/pdf/write', external: true }
 				: undefined,
 		);

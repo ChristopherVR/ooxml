@@ -2,11 +2,13 @@ import { PdfVectorPage as NotesPage, parseColor, staticPdfText } from '../../pdf
 // Public types from the entry, as in write-pages.ts: the declaration bundle keeps them as imports, so
 // the pages and fonts a host passes in are the same types as its own.
 import type { PdfFontSet, PdfStructElement, PdfVectorPage } from 'ooxml-core/pdf/write';
-import type { PptxNotesMaster, PptxSlide } from '../core/types';
+import type { PptxNotesMaster, PptxSlide, TextSegment } from '../core/types';
+import { isParagraphSeparatorSegment } from '../core/utils/text-segment-paragraph-break';
 import { svgTextLines } from '../converter/svg-text-lines';
 import { svgBulletSegments } from '../converter/svg-bullet-markers';
 import { svgEquationSegments, type SvgTextSegment } from '../converter/svg-text-runs';
 import { POWERPOINT_SINGLE_LINE_PITCH } from '../core/utils/powerpoint-baseline';
+import { directions, lineWidth } from './directions';
 import {
 	notesEquationDrawing,
 	paintNotesEquation,
@@ -33,6 +35,24 @@ interface PaintNotesOptions {
 	section?: PdfStructElement | undefined;
 }
 
+/** The runs of each paragraph; a line break inside one (`a:br`) stays in it. */
+function paragraphsOf(segments: readonly TextSegment[]): TextSegment[][] {
+	let last: TextSegment[] = [];
+	const paragraphs = [last];
+	for (const segment of segments) {
+		const parts = segment.isLineBreak
+			? [segment.text]
+			: isParagraphSeparatorSegment(segment)
+				? ['', '']
+				: segment.text.split(/\r\n|[\r\n]/u);
+		for (const [index, text] of parts.entries()) {
+			if (index) paragraphs.push((last = []));
+			if (text || segment.isLineBreak) last.push({ ...segment, text });
+		}
+	}
+	return paragraphs;
+}
+
 /** Place selectable speaker notes in the authored master body, preserving overflow pages. */
 export function paintPptxPdfNotes({
 	page,
@@ -50,6 +70,7 @@ export function paintPptxPdfNotes({
 		.trim();
 	const notes = slide.notes ?? richNotes;
 	if (!notes) return [];
+	const directed = directions();
 	const continuations: PdfVectorPage[] = [];
 	const frame = notesPlaceholderBox(master, 'body', slide);
 	const body = master?.elements?.find(
@@ -126,17 +147,21 @@ export function paintPptxPdfNotes({
 					};
 				})
 			: [{ text: notes, style: { bold: style.bold, italic: style.italic } }];
-	const lines = svgTextLines(
+	const paragraphs = paragraphsOf(
 		svgEquationSegments(svgBulletSegments(segments), size, 1, (source, runSize) =>
 			notesEquationDrawing(equations, source, runSize),
 		),
-		width,
-		size,
-		style.family,
-		(text, font) => staticPdfText(text, font, fonts).width,
 	);
-	const layout = lines.map((line) => {
-		const paragraph = line[0]?.style;
+	const lines = paragraphs.flatMap((segments) => {
+		const rtl = segments[0]?.paragraphProperties?.rtl ?? segments[0]?.style.rtl ?? false;
+		const lines = svgTextLines(segments, width, size, style.family, (text, font) =>
+			lineWidth(text, font, fonts),
+		);
+		const styles = lines.map((line) => line[0]?.style);
+		directed?.markLineDirections(lines, rtl);
+		return lines.map((line, index) => ({ line, rtl, paragraph: styles[index] }));
+	});
+	const layout = lines.map(({ line, rtl, paragraph }) => {
 		const lineSize = line.reduce(
 			(largest, run) => Math.max(largest, run.style.fontSize ?? size),
 			size,
@@ -156,7 +181,7 @@ export function paintPptxPdfNotes({
 			over = Math.max(over, drawing.heightPx - drawing.descentPx - lineSize);
 			under = Math.max(under, drawing.descentPx - (pitch - lineSize));
 		}
-		return { line, ascent: over + lineSize, pitch: over + pitch + under };
+		return { line, rtl, paragraph, ascent: over + lineSize, pitch: over + pitch + under };
 	});
 	let y = frame ? frame.y + top : slideBox.y + slideBox.height + 24 - size;
 	let lastBaseline = frame
@@ -171,7 +196,7 @@ export function paintPptxPdfNotes({
 		);
 		y += anchor === 'bottom' ? room : room / 2;
 	}
-	for (const { line, ascent, pitch } of layout) {
+	for (const { line, rtl, paragraph: paraStyle, ascent, pitch } of layout) {
 		if (y + ascent > lastBaseline) {
 			sheet = new NotesPage(page.width, page.height);
 			sheet.concat([1, 0, 0, -1, 0, sheet.height]);
@@ -179,10 +204,11 @@ export function paintPptxPdfNotes({
 			y = PDF_SLIDE_MARGIN;
 			lastBaseline = sheet.height - PDF_SLIDE_MARGIN;
 		}
-		const runs = line.map((run) => ({
+		const pieces = directed?.displayOrder(line, rtl) ?? line.map((run) => ({ run, rtl: false }));
+		const runs = pieces.map(({ run, rtl }) => ({
 			drawing: (run as SvgTextSegment).drawing,
 			equation: run.equationXml && equations?.get(run.equationXml),
-			text: staticPdfText(
+			text: (directed?.pdfTextPiece ?? staticPdfText)(
 				(run as SvgTextSegment).drawing ? '' : run.text,
 				{
 					family: run.style.fontFamily ?? style.family,
@@ -191,6 +217,7 @@ export function paintPptxPdfNotes({
 					...(run.style.italic && { italic: true }),
 				},
 				fonts,
+				rtl,
 			),
 			size: run.style.fontSize ?? size,
 			underline: Boolean(run.style.underline),
@@ -201,8 +228,7 @@ export function paintPptxPdfNotes({
 			(total, run) => total + (run.drawing?.widthPx ?? run.text.width),
 			0,
 		);
-		const paraStyle = line[0]?.style;
-		const align = paraStyle?.align ?? level?.alignment;
+		const align = paraStyle?.align ?? level?.alignment ?? (rtl ? 'right' : undefined);
 		const marginLeft =
 			paraStyle?.paragraphMarginLeft !== undefined && Number.isFinite(paraStyle.paragraphMarginLeft)
 				? Math.max(0, paraStyle.paragraphMarginLeft * POINTS_PER_PIXEL)
@@ -210,7 +236,8 @@ export function paintPptxPdfNotes({
 		const availWidth = Math.max(1, width - marginLeft);
 		let cursor =
 			x +
-			marginLeft +
+			// Right-to-left text keeps its margin on the right.
+			(rtl ? 0 : marginLeft) +
 			(align === 'right'
 				? availWidth - textWidth
 				: align === 'center'

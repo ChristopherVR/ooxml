@@ -21,6 +21,8 @@ const PROPERTIES = [
 	'font-weight',
 	'font-style',
 	'text-anchor',
+	'direction',
+	'unicode-bidi',
 	'dominant-baseline',
 	'text-decoration',
 	'letter-spacing',

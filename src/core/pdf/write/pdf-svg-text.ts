@@ -1,3 +1,4 @@
+import { hasRtlCharacters } from '../../text/index';
 import { deviceGlyphAdjustments } from './pdf-static-text';
 import type { PdfVectorPage } from './pdf-vector';
 import type { PdfFontSet } from './pdf-embedded-font';
@@ -5,7 +6,7 @@ import type { SvgTextLayer } from './pdf-svg-text-layer';
 import { PDF_SYMBOL_FONT, pdfTextWidth } from './pdf-fonts';
 import { resolvePdfTextFont, type PdfTextFont } from './pdf-drawing-font';
 import { paintPdfText, type PdfPaintedText } from './pdf-drawing';
-import { childElements } from './pdf-svg-dom';
+import { childElements, descendantElements } from './pdf-svg-dom';
 import {
 	inherited,
 	number,
@@ -30,11 +31,49 @@ interface Run {
 	letterSpacing: number;
 	kerning?: number[];
 	glyphPlacements?: number[];
+	/** How many glyphs letter spacing follows. */
+	count: number;
+	spaces: number;
 	width: number;
 	glyphScale: number;
 	link: string | null;
-	/** A run in the Symbol font: its own text, and the lean of an italic, which that font lacks. */
-	symbol?: { replacementText: { index: number; text: string }[]; skew?: number };
+	/**
+	 * A run in the Symbol font: its own text, and the lean of an italic, which that font lacks. Or
+	 * the glyphs of a run that is right to left or shaped.
+	 */
+	own?:
+		| { replacementText: { index: number; text: string }[]; skew?: number }
+		| ShapedSpan['spacing']
+		| undefined;
+}
+
+/** The glyphs of a span that is right to left or shaped. */
+export interface ShapedSpan {
+	font: PdfTextFont;
+	spacing: { glyphs: readonly { glyph: number; text: string }[] };
+	/** In em. */
+	width: number;
+	/** How many glyphs letter spacing follows: none in joined letters, which would come apart. */
+	count: number;
+}
+
+const shapedSpans = new WeakMap<Element, ShapedSpan>();
+
+/**
+ * Gets `svg` ready for text that is not simply written from left to right: Hebrew, Arabic and the
+ * like are put in display order and joined, with the `fonts` and `familyOf` the page is drawn with.
+ * Does nothing, and loads nothing, for other text.
+ */
+export async function prepareSvgText(
+	svg: Element,
+	fonts?: PdfFontSet,
+	familyOf: SvgFontFamilyMapper = asWritten,
+): Promise<void> {
+	if (
+		hasRtlCharacters(svg.textContent ?? '') ||
+		descendantElements(svg).some((node) => node.getAttribute('direction') === 'rtl')
+	)
+		(await import('./pdf-svg-directed')).directSvgText(svg, shapedSpans, fonts, familyOf);
 }
 
 /** The slope that stands in for an italic. */
@@ -53,6 +92,9 @@ function symbolFont(span: Element): PdfTextFont | undefined {
 }
 
 const MAX_RUNS = 100_000;
+
+const tspansOf = (element: Element) =>
+	childElements(element).filter((child) => child.localName === 'tspan');
 
 /** Maps a `font-family` value to the family the PDF matches fonts by (default: as written). */
 export type SvgFontFamilyMapper = (value: string) => string;
@@ -97,52 +139,39 @@ export function drawSvgText(
 	layer?: SvgTextLayer,
 	letters?: SvgRunPainter,
 ): void {
-	const rows = childElements(text).filter((child) => child.localName === 'tspan');
-	if (!rows.length) {
-		if (text.textContent)
-			drawRow(page, text, [text], alpha, fonts, familyOf, undefined, layer, letters);
-		return;
-	}
-	if (rows.every((row) => !childElements(row).some((child) => child.localName === 'tspan'))) {
-		drawFlatSpans(page, text, rows, alpha, fonts, familyOf, layer);
-		return;
-	}
 	let count = 0;
-	for (const row of rows) {
-		const spans = childElements(row).filter((child) => child.localName === 'tspan');
-		count += spans.length || 1;
+	const draw = (row: Element, spans: Element[], origin?: { x: number; y: number }) => {
+		count += spans.length;
 		if (count > MAX_RUNS) throw new PdfFallback('too much text');
-		drawRow(page, row, spans.length ? spans : [row], alpha, fonts, familyOf, undefined, layer);
+		drawRow(page, row, spans, alpha, fonts, familyOf, origin, layer, letters);
+	};
+	const rows = tspansOf(text);
+	if (!rows.length) {
+		if (text.textContent) draw(text, [text]);
+		return;
 	}
-}
-
-function drawFlatSpans(
-	page: PdfVectorPage,
-	text: Element,
-	spans: Element[],
-	alpha: number,
-	fonts: PdfFontSet | undefined,
-	familyOf: SvgFontFamilyMapper,
-	layer: SvgTextLayer | undefined,
-): void {
-	if (spans.length > MAX_RUNS) throw new PdfFallback('too much text');
-	let x = number(text.getAttribute('x'), 0);
-	let y = number(text.getAttribute('y'), 0);
+	if (rows.some((row) => tspansOf(row).length)) {
+		for (const row of rows) {
+			const spans = tspansOf(row);
+			draw(row, spans.length ? spans : [row]);
+		}
+		return;
+	}
+	// Runs that follow each other until one has a place.
+	let x = number(text.getAttribute('x'));
+	let y = number(text.getAttribute('y'));
 	let line: Element[] = [];
-	const paint = () => drawRow(page, text, line, alpha, fonts, familyOf, { x, y }, layer);
-	for (const span of spans) {
+	for (const span of rows) {
 		if (span.hasAttribute('x') || span.hasAttribute('y')) {
-			if (line.length) {
-				paint();
-				for (const run of line) y += number(run.getAttribute('dy'));
-			}
+			if (line.length) draw(text, line, { x, y });
+			for (const run of line) y += number(run.getAttribute('dy'));
 			line = [];
 			x = number(span.getAttribute('x'), x);
 			y = number(span.getAttribute('y'), y);
 		}
 		line.push(span);
 	}
-	if (line.length) paint();
+	draw(text, line, { x, y });
 }
 
 function linkInkBounds(run: Run): [ascent: number, descent: number, left: number] {
@@ -174,7 +203,8 @@ function paintRotatedGlyphs(
 	deviceFontSize: number,
 	rotation: number,
 ): boolean {
-	if (run.font?.kind !== 'embedded' || run.underline || run.strike || run.link) return false;
+	if (run.font?.kind !== 'embedded' || run.own || run.underline || run.strike || run.link)
+		return false;
 	const [a, b, c, d, e, f] = page.currentTransform();
 	const scale = Math.hypot(a, b);
 	const determinant = a * d - b * c;
@@ -252,15 +282,17 @@ function drawRow(
 		const bold = weight === 'bold' || number(weight) >= 600;
 		const italic = (inherited(span, 'font-style') ?? '') === 'italic';
 		const symbols = symbolFont(span);
-		const font = symbols ?? resolvePdfTextFont(raw, family, bold, italic, fonts);
+		const shaped = shapedSpans.get(span);
+		const font = symbols ?? shaped?.font ?? resolvePdfTextFont(raw, family, bold, italic, fonts);
 		if (!font && !layer) throw new PdfFallback('text outside the WinAnsi character set');
 		const letterSpacing = number(span.getAttribute('letter-spacing'));
 		const decoration = inherited(span, 'text-decoration') ?? '';
 		const encoded = font?.kind === 'standard' ? font.encoded : raw;
 		const characters = [...encoded];
+		const count = shaped?.count ?? characters.length;
 		const face = font?.kind === 'embedded' ? font.font : undefined;
 		const pairAdjustments =
-			face && inherited(span, 'font-kerning') === 'normal'
+			face && !shaped && inherited(span, 'font-kerning') === 'normal'
 				? characters.slice(1).map((right, i) => face.kern(characters[i]!, right) * 1000)
 				: undefined;
 		// Device advances carry the line layout. Legacy kerning still offsets the second glyph.
@@ -270,9 +302,10 @@ function drawRow(
 				: undefined;
 		const kerning = glyphPlacements ? undefined : pairAdjustments;
 		const glyphWidth =
-			(font?.kind === 'standard'
-				? pdfTextWidth(encoded, font.baseFont)
-				: (face ?? layer!.font).width(raw)) *
+			(shaped?.width ??
+				(font?.kind === 'standard'
+					? pdfTextWidth(encoded, font.baseFont)
+					: (face ?? layer!.font).width(raw))) *
 				size +
 			((kerning?.reduce((sum, value) => sum + value, 0) ?? 0) * size) / 1000;
 		const requestedWidth =
@@ -283,10 +316,11 @@ function drawRow(
 			? number(span.getAttribute('data-pdf-symbol-scale'), 1)
 			: requestedWidth / glyphWidth;
 		const glyphScale = requestedScale >= 0.01 && requestedScale <= 100 ? requestedScale : 1;
-		const width = glyphWidth * glyphScale + letterSpacing * characters.length;
+		const width = glyphWidth * glyphScale + letterSpacing * count;
 		total += width;
-		chars += characters.length;
-		spaces += (encoded.match(/ /g) ?? []).length;
+		chars += count;
+		const blanks = encoded.split(' ').length - 1;
+		spaces += blanks;
 		runs.push({
 			text: encoded,
 			source: raw,
@@ -300,11 +334,14 @@ function drawRow(
 			letterSpacing,
 			...(kerning && { kerning }),
 			...(glyphPlacements && { glyphPlacements }),
+			own: shaped?.spacing,
+			count,
+			spaces: blanks,
 			width,
 			glyphScale,
 			link: span.getAttribute('data-pdf-text-link'),
 			...(symbols && {
-				symbol: {
+				own: {
 					replacementText: [...raw].map((text, index) => ({ index, text })),
 					...(italic && { skew: OBLIQUE }),
 				},
@@ -349,10 +386,7 @@ function drawRow(
 	else if (anchor === 'end') x -= total;
 	for (const run of runs) {
 		const baseline = y + run.shift;
-		const advance =
-			run.width +
-			wordSpacing * (run.text.match(/ /g) ?? []).length +
-			distribute * [...run.text].length;
+		const advance = run.width + wordSpacing * run.spaces + distribute * run.count;
 		if (layer) {
 			layer.paint(page, { source: run.source, size: run.size, x, baseline, advance });
 			x += advance;
@@ -369,7 +403,7 @@ function drawRow(
 			continue;
 		}
 		const adjustments =
-			deviceFontSize > 0 && font.kind === 'embedded'
+			deviceFontSize > 0 && font.kind === 'embedded' && !run.own
 				? deviceGlyphAdjustments(
 						font.font,
 						run.text,
@@ -403,14 +437,15 @@ function drawRow(
 			decorationThickness: run.size * 0.06,
 			spacing: {
 				word: wordSpacing / run.glyphScale,
-				character: proportional
-					? 0
-					: (run.letterSpacing + (adjustments ? 0 : distribute)) / run.glyphScale,
+				character:
+					proportional || !run.count
+						? 0
+						: (run.letterSpacing + (adjustments ? 0 : distribute)) / run.glyphScale,
 				...(proportional && { drawSize: run.size }),
 				...(run.glyphScale * deviceScale !== 1 && { scale: run.glyphScale * deviceScale * 100 }),
 				...(run.kerning && { kerning: run.kerning }),
 				...(adjustments && { adjustments }),
-				...run.symbol,
+				...run.own,
 			},
 		};
 		if (own && letters) letters(page, row, painted);

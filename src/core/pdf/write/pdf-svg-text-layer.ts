@@ -5,11 +5,11 @@
  * Loaded only for such a page (`drawSvgTextLayer`).
  */
 import { composeAffine, IDENTITY_AFFINE, type AffineMatrix } from '../../geometry/affine';
+import { withoutBidiControls } from '../../text/bidi-scan';
 import { childElements } from './pdf-svg-dom';
 import { drawSvgText, type SvgFontFamilyMapper } from './pdf-svg-text';
 import { parseTransform, PdfFallback } from './pdf-svg-style';
 import { viewBoxMatrix } from './pdf-svg-viewbox';
-import { visualText } from './pdf-visual-text';
 import type { PdfFontSet } from './pdf-embedded-font';
 import type { PdfTextLayerFont } from './pdf-text-layer-font';
 import type { PdfVectorPage } from './pdf-vector';
@@ -29,6 +29,9 @@ export interface SvgTextLayer {
 	paint(page: PdfVectorPage, run: LayerRun): void;
 }
 
+/** Characters that PDF/A does not let a font map back to: a byte order mark and noncharacters. */
+const UNMAPPED = /[\0\uFEFF\uFFFE\uFFFF]/gu;
+
 /** Past this many elements the rest of the page keeps its picture only. */
 const MAX_NODES = 250_000;
 
@@ -44,11 +47,14 @@ function childMatrix(element: Element, matrix: AffineMatrix): AffineMatrix | und
 	return composeAffine(composeAffine(own, [1, 0, 0, 1, x, y]), view);
 }
 
-/** Invisible text in the order it is drawn, stretched to the width of the visible text. */
+/**
+ * Invisible text in the order it is drawn, stretched to the width of the visible text. Readers put
+ * right-to-left words back into reading order themselves.
+ */
 const textLayer = (font: PdfTextLayerFont): SvgTextLayer => ({
 	font,
 	paint(page, { source, size, x, baseline, advance }) {
-		const text = visualText(source);
+		const text = withoutBidiControls(source.replace(UNMAPPED, ''));
 		const natural = font.width(text) * size;
 		if (!text || !(natural > 0)) return;
 		const scale = advance > 0 ? Math.min(400, Math.max(25, (advance / natural) * 100)) : 100;

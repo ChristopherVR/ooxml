@@ -1,7 +1,9 @@
 // A line of text whose parts run in different directions, measured and painted in display order.
 import type { TextPiece } from '../text/bidi-runs';
-import { visualPieces } from '../text/bidi-runs';
-import { withoutBidiControls } from '../text/bidi-scan';
+import { visualBidiText, type BidiDirection } from '../text/bidi';
+import { bidiLevels, firstStrongDirection } from '../text/bidi-levels';
+import { textLevels, visualPieces } from '../text/bidi-runs';
+import { needsBidi, withoutBidiControls } from '../text/bidi-scan';
 import { directedPdfText, needsDirectedText } from './directed-text';
 import type { PdfFontSet } from './write/pdf-embedded-font';
 import { encodeWinAnsi, pdfBaseFont, pdfTextWidth } from './write/pdf-fonts';
@@ -43,4 +45,37 @@ export function bidiPdfText(
 			}
 		},
 	};
+}
+
+/** Lays out the lines broken from `source`, given in their order. */
+export function bidiPdfLines(
+	source: string,
+	base: BidiDirection,
+	fonts: PdfFontSet,
+): (line: string, style: StaticPdfTextStyle) => ReturnType<typeof bidiPdfText> {
+	const levels = textLevels(source, base);
+	let from = 0;
+	return (text, style) => {
+		const at = Math.max(from, source.indexOf(text, from));
+		from = at + text.length;
+		return bidiPdfText({ text, at }, style, fonts, levels);
+	};
+}
+
+/** The painted width of a line of its own, with its Arabic letters joined, whatever its order. */
+export const pdfLineWidth = (text: string, style: StaticPdfTextStyle, fonts: PdfFontSet): number =>
+	needsBidi(text)
+		? bidiPdfText({ text, at: 0 }, style, fonts, textLevels(text, 'ltr')).width
+		: pdfTextPiece(text, style, fonts, false).width;
+
+/**
+ * `text` in the order it is drawn from left to right, for invisible text over a picture: readers
+ * take glyphs in that order and put right-to-left words back into reading order themselves.
+ */
+export function visualPdfText(text: string): string {
+	if (!needsBidi(text)) return text;
+	const levels = bidiLevels(text, firstStrongDirection(text) ?? 'ltr');
+	return visualPieces([{ text, at: 0 }], levels)
+		.map((piece) => visualBidiText(withoutBidiControls(piece.text), piece.rtl ? 'rtl' : 'ltr'))
+		.join('');
 }

@@ -3,7 +3,6 @@ import {
 	parseSvgMarkup,
 	pdfDataPictureResource,
 	renderPdfSlideScene,
-	staticPdfText,
 	type PdfFontSet,
 	type PdfImageResource,
 	type PdfVectorPage,
@@ -14,7 +13,9 @@ import type { PptxData, PptxSlide } from '../core/types';
 import { buildFieldSubstitutionContext } from '../core/utils/field-context';
 import { printPageElements } from '../core/utils/print-page-elements';
 import { substituteFieldText } from '../core/utils/text-field-substitution';
+import { directions, drawDirected, lineWidth } from './directions';
 import { POINTS_PER_PIXEL } from './page-layout';
+import { withDirectedText } from './scene-text';
 
 interface PrintFieldOptions {
 	page: PdfVectorPage;
@@ -63,29 +64,32 @@ export async function paintPptxPrintFields({
 		delete fields.firstSlideNumber;
 	}
 	const svg = await parseSvgMarkup(
-		SvgExporter.exportSlide(
-			printableSlide,
-			page.width / POINTS_PER_PIXEL,
-			page.height / POINTS_PER_PIXEL,
-			{
-				physicalTextSize: true,
-				textPaths: false,
-				measureText: (text, style) => staticPdfText(text, style, fonts).width,
-				fieldText: (segment) => {
-					// This field stores the last display value, rather than a fixed date.
-					// Keep the unambiguous ISO picture PowerPoint recorded on the master.
-					if (segment.fieldType?.toLowerCase() === 'datetimefigureout')
-						return /^\d{4}-\d{2}-\d{2}$/u.test(segment.text)
-							? formatDatePicture(now, 'yyyy-MM-dd')
-							: now.toLocaleDateString(segment.style.language);
-					return substituteFieldText(
-						segment.text,
-						segment.fieldType,
-						fields,
-						segment.style.language,
-					);
+		await drawDirected(() =>
+			SvgExporter.exportSlide(
+				printableSlide,
+				page.width / POINTS_PER_PIXEL,
+				page.height / POINTS_PER_PIXEL,
+				{
+					physicalTextSize: true,
+					textPaths: false,
+					measureText: (text, style) => lineWidth(text, style, fonts),
+					markDirections: directions()?.markLineDirections,
+					fieldText: (segment) => {
+						// This field stores the last display value, rather than a fixed date.
+						// Keep the unambiguous ISO picture PowerPoint recorded on the master.
+						if (segment.fieldType?.toLowerCase() === 'datetimefigureout')
+							return /^\d{4}-\d{2}-\d{2}$/u.test(segment.text)
+								? formatDatePicture(now, 'yyyy-MM-dd')
+								: now.toLocaleDateString(segment.style.language);
+						return substituteFieldText(
+							segment.text,
+							segment.fieldType,
+							fields,
+							segment.style.language,
+						);
+					},
 				},
-			},
+			),
 		),
 	);
 	if (!svg) return;
@@ -96,7 +100,7 @@ export async function paintPptxPrintFields({
 			if (resource) images.set(href, resource);
 		}
 	}
-	const report = renderPdfSlideScene(page, {
+	const scene = await withDirectedText({
 		fonts,
 		items: [
 			{
@@ -110,5 +114,5 @@ export async function paintPptxPrintFields({
 			},
 		],
 	});
-	for (const reason of report.omitted) onOmitted(reason);
+	for (const reason of renderPdfSlideScene(page, scene).omitted) onOmitted(reason);
 }

@@ -60,7 +60,10 @@ describe('the invisible text layer of a page SVG', () => {
 		const spy = vi.spyOn(PdfVectorPage.prototype, 'embeddedText');
 		try {
 			await layer('<text x="0" y="1">ab \u05D0\u05D1\u05D2 12</text>');
-			expect(spy.mock.calls[0]![4]).toBe('ab 12 \u05D2\u05D1\u05D0');
+			expect(spy.mock.calls.map((call) => call[4]).join('')).toBe('ab 12 \u05D2\u05D1\u05D0');
+			// Every piece starts where the one before it ends.
+			const starts = spy.mock.calls.map((call) => call[2]);
+			expect(starts).toEqual([...starts].sort((a, b) => a - b));
 		} finally {
 			spy.mockRestore();
 		}

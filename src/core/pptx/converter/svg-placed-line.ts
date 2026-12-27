@@ -1,7 +1,7 @@
 // Its own module: only the deck export needs it, which is loaded on demand.
-import { at } from '../../geometry/indexed';
 import type { TextSegment } from '../core/types/text';
 import { POWERPOINT_SINGLE_LINE_PITCH } from '../core/utils/powerpoint-baseline';
+import type { displayOrder } from './svg-line-direction';
 import type { SvgTextSegment } from './svg-text-runs';
 import { svgAttributes as attrs } from './svg-xml';
 
@@ -24,35 +24,31 @@ type DrawRuns = (
 	rtl: boolean,
 ) => string;
 
-const isRightToLeft = (text: string) =>
-	/[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/u.test(
-		text,
-	);
-
 /**
  * A line with highlights or equations. They are not text, so they are placed by the measured
- * advances of the runs (`widths`).
+ * advances of the runs. Right-to-left text also needs `order` (`svg-line-direction.ts`).
  */
 export function drawPlacedLine(
 	{ runs, x, anchor, baseline, rtl, fontSize, color }: SvgPlacedLine,
-	widths: readonly number[],
+	measure: (run: TextSegment) => number,
 	drawRuns: DrawRuns,
+	order?: typeof displayOrder,
 ): string {
-	const total = widths.reduce((sum, width) => sum + width, 0);
-	const from = anchor === 'middle' ? x - total / 2 : anchor === 'end' ? x - total : x;
-	let before = 0;
-	const lefts = widths.map((width) => {
-		const left = rtl ? from + total - before - width : from + before;
-		before += width;
-		return left;
+	let total = 0;
+	const pieces = (order?.(runs, rtl) ?? runs.map((run) => ({ run, rtl }))).map((piece) => {
+		const before = total;
+		const width = measure(piece.run);
+		total += width;
+		return { ...piece, before, width };
 	});
-	const highlights = runs.map((run, index) => {
+	const from = anchor === 'middle' ? x - total / 2 : anchor === 'end' ? x - total : x;
+	const highlights = pieces.map(({ run, before, width }) => {
 		const size = run.style.fontSize ?? fontSize;
 		return run.style.highlightColor && run.text
 			? `<rect${attrs({
-					x: lefts[index],
+					x: from + before,
 					y: baseline - size * 0.95,
-					width: widths[index],
+					width,
 					height: size * POWERPOINT_SINGLE_LINE_PITCH,
 					fill: run.style.highlightColor,
 				})} />`
@@ -60,15 +56,12 @@ export function drawPlacedLine(
 	});
 	if (!runs.some((run) => (run as SvgTextSegment).drawing))
 		return highlights.join('') + drawRuns(runs, x, anchor, baseline, rtl);
-	const pieces = runs.map((run, index) => {
+	const parts = pieces.map(({ run, rtl, before }) => {
 		const { drawing } = run as SvgTextSegment;
-		const left = at(lefts, index);
-		if (!drawing)
-			return run.text
-				? drawRuns([run], left, 'start', baseline, rtl && isRightToLeft(run.text))
-				: '';
+		const left = from + before;
+		if (!drawing) return run.text ? drawRuns([run], left, 'start', baseline, rtl) : '';
 		const top = baseline + drawing.descentPx - drawing.heightPx;
 		return `<g${attrs({ transform: `translate(${left} ${top})`, color: drawing.color ?? run.style.color ?? color })}>${drawing.svg}</g>`;
 	});
-	return highlights.join('') + pieces.join('');
+	return highlights.join('') + parts.join('');
 }
