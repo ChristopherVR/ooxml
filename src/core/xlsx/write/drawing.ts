@@ -12,6 +12,7 @@ import type {
 	ChartObject,
 	DrawingAnchor,
 	DrawingObject,
+	DrawingPlacement,
 	EmbeddedDocumentObject,
 	ImageObject,
 	ThemePalette,
@@ -49,11 +50,17 @@ export { relativeTarget };
 const marker = (name: string, m: DrawingAnchor['from']) =>
 	`<xdr:${name}><xdr:col>${m.col}</xdr:col><xdr:colOff>${Math.round(m.colOffset)}</xdr:colOff><xdr:row>${m.row}</xdr:row><xdr:rowOff>${Math.round(m.rowOffset)}</xdr:rowOff></xdr:${name}>`;
 
-function anchorXml(anchor: DrawingAnchor, content: string, editAs?: string): string {
+function anchorXml(
+	anchor: DrawingAnchor,
+	content: string,
+	editAs?: string,
+	{ locked, printed }: DrawingPlacement = {},
+): string {
+	const client = `<xdr:clientData${locked === false ? ' fLocksWithSheet="0"' : ''}${printed === false ? ' fPrintsWithSheet="0"' : ''}/>`;
 	if (anchor.to)
-		return `<xdr:twoCellAnchor${editAs ? ` editAs="${editAs}"` : ''}>${marker('from', anchor.from)}${marker('to', anchor.to)}${content}<xdr:clientData/></xdr:twoCellAnchor>`;
+		return `<xdr:twoCellAnchor${editAs ? ` editAs="${editAs}"` : ''}>${marker('from', anchor.from)}${marker('to', anchor.to)}${content}${client}</xdr:twoCellAnchor>`;
 	const ext = anchor.ext ?? { cx: 914400, cy: 914400 };
-	return `<xdr:oneCellAnchor>${marker('from', anchor.from)}<xdr:ext cx="${Math.round(ext.cx)}" cy="${Math.round(ext.cy)}"/>${content}<xdr:clientData/></xdr:oneCellAnchor>`;
+	return `<xdr:oneCellAnchor>${marker('from', anchor.from)}<xdr:ext cx="${Math.round(ext.cx)}" cy="${Math.round(ext.cy)}"/>${content}${client}</xdr:oneCellAnchor>`;
 }
 
 /** Rewrites the position of a kept anchor element to the model's (moved) anchor. */
@@ -230,6 +237,12 @@ export function writeDrawing(
 		return lastId;
 	};
 	let body = '';
+	const pictureLink = (part: Pick<ImageObject, 'partName' | 'contentType'>): string => {
+		const bytes = source?.bytes(part.partName);
+		if (!bytes?.length) throw new Error(`Cannot save the missing image ${part.partName}.`);
+		if (!writer.has(part.partName)) writer.add(part.partName, bytes, part.contentType);
+		return rels.ensure(RELATIONSHIP_TYPES.image, relativeTarget(partName, part.partName));
+	};
 	const writeOne = (object: DrawingObject): string => {
 		const cacheContext =
 			object.kind === 'smartArt'
@@ -322,10 +335,15 @@ export function writeDrawing(
 				: object.shape;
 			return anchorXml(
 				object.anchor,
-				nativeShapeXml(shape, newId, (member, id) =>
-					member.member ? groupMemberXml(writeOne(member.member), member, id) : '',
+				nativeShapeXml(
+					shape,
+					newId,
+					(member, id) =>
+						member.member ? groupMemberXml(writeOne(member.member), member, id) : '',
+					pictureLink,
 				),
-				object.shape.kind === 'group' ? undefined : 'oneCell',
+				object.placement?.editAs ?? (object.shape.kind === 'group' ? undefined : 'oneCell'),
+				object.placement,
 			);
 		}
 		if (object.kind === 'unsupported' && object.shape?.wordArt) {
@@ -399,13 +417,7 @@ export function writeDrawing(
 			return '';
 		}
 		if (object.kind === 'image') {
-			const bytes = source?.bytes(object.partName);
-			if (!bytes?.length) throw new Error(`Cannot save the missing image ${object.partName}.`);
-			if (!writer.has(object.partName)) writer.add(object.partName, bytes, object.contentType);
-			const relId = rels.ensure(
-				RELATIONSHIP_TYPES.image,
-				relativeTarget(partName, object.partName),
-			);
+			const relId = pictureLink(object);
 			const xml =
 				object.sourceXml && sourceDrawing
 					? reanchor(object.sourceXml, object.anchor)

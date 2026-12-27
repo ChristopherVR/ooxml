@@ -1,6 +1,6 @@
 // Shared document to model, in place: only what a transaction touched is re-read, the sheet
-// objects the views hold stay the same, and everything the shared schema does not carry (shapes,
-// form controls, zoom and scroll position, theme, calculation settings) is left as it was.
+// objects the views hold stay the same, and everything the shared schema does not carry (form
+// controls, zoom and scroll position, theme, calculation settings) is left as it was.
 import { type CellRange, formatAddress, parseAddress } from '../address';
 import { deleteCell, forEachCell, getCell, isSpilledCell, putCell } from '../cells';
 import { moveAddedSheetBinding } from '../vba-source-state';
@@ -30,7 +30,8 @@ import { applyBook } from './book';
 import { applySlicers } from './slicer-spec';
 import { holdTables, separateTables, tablesInFormulas } from './table-ids';
 import { applyViews } from './view-spec';
-import { partHost, slicerHost } from './write';
+import { partHost, slicerHost, stackHost } from './write';
+import { applyStack, isDrawnList } from './stack';
 import type { LeftOutValue } from '../../collab/refusal';
 
 import { type SheetEntry, type SheetKeys, sheetEntries } from './sheets';
@@ -85,7 +86,13 @@ export function applyShared(
 	/** The sheets whose views are matched to the tables and the AutoFilter again. */
 	const viewed = new Set<string>();
 	let reports = false;
-	const visit = dirty.all ? entries.map((e) => e.key) : [...dirty.sheets.keys()];
+	/** Parts of a sheet that came before its entry was whole were passed over: it is read in full. */
+	const added = new Set<string>();
+	for (const [key, index] of indexOf)
+		if (!listBefore.includes(workbook.sheets[index]!)) added.add(key);
+	const visit = dirty.all
+		? entries.map((e) => e.key)
+		: [...new Set([...dirty.sheets.keys(), ...added])];
 	for (const key of visit) {
 		const index = indexOf.get(key);
 		const sheet = index === undefined ? undefined : workbook.sheets[index];
@@ -95,7 +102,7 @@ export function applyShared(
 		// we can save for them are workbook-level tab properties.
 		if (sheet.carriedSheet) continue;
 		const part = dirty.sheets.get(key);
-		const full = dirty.all || !part || part.full;
+		const full = dirty.all || !part || part.full || added.has(key);
 		const rows = childMap(map, 'rows');
 		if (rows && (full || part.rows.size)) {
 			applyRows(sheet, rows, styles.idOf, full ? undefined : part.rows);
@@ -210,11 +217,20 @@ export function applyShared(
 		)
 			sheetsTouched.add(index);
 	}
-	const slicers = shares(shared, 'slicers') && touches(dirty, 'slicers', 'tables', 'pivots');
+	const slicers =
+		shares(shared, 'slicers') && (added.size > 0 || touches(dirty, 'slicers', 'tables', 'pivots'));
 	if (slicers) {
 		const sheetKeys = workbook.sheets.map((sheet) => keys.find(sheet, entries));
 		for (const index of applySlicers(workbook, slicerHost(shared, keys, sheetKeys, refuse), unsent))
 			sheetsTouched.add(index);
+	}
+	for (const [key, index] of indexOf) {
+		const part = dirty.sheets.get(key);
+		const lists = [...(part?.parts ?? [])];
+		const drawn = lists.some((list) => list === 'stack' || isDrawnList(list));
+		const sheet = workbook.sheets[index]!;
+		if (!sheet.carriedSheet && (dirty.all || part?.full || added.has(key) || slicers || drawn))
+			if (applyStack(sheet, stackHost(shared, keys, key))) sheetsTouched.add(index);
 	}
 	if (reports || slicers) followSharedReports(workbook);
 	let namesChanged = false;

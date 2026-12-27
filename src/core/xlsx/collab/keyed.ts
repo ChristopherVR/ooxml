@@ -50,6 +50,8 @@ export interface PartSpec<T extends object> {
 	follow?: (item: T, encoded: unknown, raw: unknown) => boolean;
 	/** Carries what only the local package knows (a part name) onto a decoded item. */
 	adopt?: (decoded: T, local: T | undefined) => void;
+	/** An item that comes back (an undone delete) is adopted from the one it was here. */
+	recall?: boolean;
 }
 
 /** The name of an encoded item, as its natural key. */
@@ -107,16 +109,60 @@ export class PrefixStore {
 		this.map.delete(this.prefix + key);
 	}
 
+	get(key: string): unknown {
+		return this.map.get(this.prefix + key);
+	}
+
 	/** Sets `key` only when its JSON value differs. */
 	setIfChanged(key: string, value: unknown): void {
 		if (!jsonEqual(this.map.get(this.prefix + key), value)) this.map.set(this.prefix + key, value);
 	}
 }
 
+const PLACE = '@';
+
+/**
+ * A list of drawings with two values per item: `key` what it is, `key@` its place `{ i, a }` (the
+ * order and the anchor). Someone moves a drawing, or inserts rows above it, while another person
+ * changes its text: both stay. Without its place an item is not there, so a delete wins over an
+ * edit made at the same time.
+ */
+export class PlacedStore extends PrefixStore {
+	override *entries(): IterableIterator<[string, unknown]> {
+		for (const [key, content] of super.entries()) {
+			const place = key.endsWith(PLACE) ? undefined : this.get(key + PLACE);
+			if (isRecord(place) && isRecord(content))
+				yield [key, { i: place.i, d: { ...content, anchor: place.a } }];
+		}
+	}
+
+	override has(key: string): boolean {
+		return super.has(key) || super.has(key + PLACE);
+	}
+
+	override delete(key: string): void {
+		super.delete(key);
+		super.delete(key + PLACE);
+	}
+
+	override setIfChanged(key: string, value: unknown): void {
+		const { i, d } = value as { i: number; d: Record<string, unknown> };
+		const { anchor, ...content } = d;
+		super.setIfChanged(key, content);
+		super.setIfChanged(key + PLACE, { i, a: anchor });
+	}
+}
+
+/** Entries that were read and left out here: written by a later build, malformed or too many. */
+export const unreadEntries = (store: PrefixStore, ids: PartIds): ReadonlySet<string> =>
+	new Set(ids.read ? store.keys().filter((key) => !ids.byKey.has(key)) : []);
+
 /** Item identity of one part of one sheet. */
 export class PartIds {
 	readonly byItem = new WeakMap<object, string>();
 	readonly byKey = new Map<string, object>();
+	/** Items that left the list, for `recall`. */
+	readonly gone = new Map<string, object>();
 	/** The entries were read: one that is not in `byKey` is left out here, not deleted here. */
 	read = false;
 
@@ -378,12 +424,17 @@ export function readKeyed<T extends object>(
 				refuse?.('entry');
 				continue;
 			}
-			spec.adopt?.(item, counterpart);
+			spec.adopt?.(
+				item,
+				counterpart ??
+					(spec.recall ? ((ids.byKey.get(key) ?? ids.gone.get(key)) as T | undefined) : undefined),
+			);
 		}
 		if (counterpart) unclaimed.delete(counterpart);
 		keep.set(key, item);
 		next.push(item);
 	}
+	if (spec.recall) for (const [key, item] of ids.byKey) if (!keep.has(key)) ids.gone.set(key, item);
 	ids.byKey.clear();
 	for (const [key, item] of keep) ids.set(item, key);
 	for (const item of local)

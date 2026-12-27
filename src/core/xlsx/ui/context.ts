@@ -143,6 +143,11 @@ export interface EditorContext {
 	dataSources?(): import('../../embedding/index').DataSourceCustomization | undefined;
 	/** Whether the current edit session is bound to a shared workbook. */
 	collaborationActive?(): boolean;
+	/**
+	 * While shared: whether everybody keeps seeing these drawings of a sheet when they are grouped or
+	 * ungrouped (not when somebody uses an older version, or for a drawing that is not shared).
+	 */
+	canGroupShared?(sheet: number, drawings: readonly number[]): boolean;
 	/** English text is the key, like the Word editor. */
 	t(key: string, vars?: Record<string, string | number>): string;
 	readonly commands: CommandRegistry;

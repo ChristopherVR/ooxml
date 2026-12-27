@@ -507,6 +507,21 @@ const lazyHintedFaces = (entry: string): NonNullable<Options['esbuildPlugins']>[
 	},
 });
 
+/**
+ * The automation entry edits files and never joins a room itself (a live workbook is the host's
+ * own session, from the Excel entry), so its edit session leaves out what a shared workbook needs
+ * to carry shapes (`xlsx/share/kit.ts`).
+ */
+const withoutDrawingShare: NonNullable<Options['esbuildPlugins']>[number] = {
+	name: 'xlsx-without-drawing-share',
+	setup(build) {
+		build.onLoad({ filter: /[\\/]xlsx[\\/]share[\\/]kit\.ts$/ }, () => ({
+			contents: 'export const registerDrawingShare = () => {};',
+			loader: 'ts',
+		}));
+	},
+};
+
 // Word's model, embedded and loader entries each split their own ESM build, so a part only some
 // documents need (the signature verifier) is a chunk loaded on first use instead of code every
 // consumer downloads.
@@ -564,6 +579,7 @@ const configs: Options[] = [
 			zodInEnglish,
 			// PDF export uses the writer that the other entries share.
 			sharedPdfWriter,
+			withoutDrawingShare,
 		],
 		esbuildOptions(options) {
 			options.chunkNames = 'automation/[name]-[hash]';

@@ -34,9 +34,10 @@ import {
 	sheetPart,
 	shares,
 	stampOf,
+	canShare,
 } from './schema';
 import { type SheetEntry, type SheetKeys, reorder, sheetEntries } from './sheets';
-import { PrefixStore } from './keyed';
+import { PlacedStore, PrefixStore } from './keyed';
 import { type PartHost, writeSheetParts } from './sheet-parts';
 import type { PictureMedia } from './picture-spec';
 import { isRange } from './setting-checks';
@@ -44,7 +45,12 @@ import { hasSettings, writeSettings } from './settings';
 import { type SlicerHost, writeSlicers } from './slicer-spec';
 import { hasBook, writeBook } from './book';
 import { noteNames } from './table-ids';
+import { isDrawnList, type StackHost, writeStack } from './stack';
 import { StyleBridge, sharedStyleKey } from './styles';
+
+/** The entries of a list of one sheet. */
+const listStore = (shared: SharedWorkbook, part: ListPart, sheetKey: string): PrefixStore =>
+	new (part === 'shapes' ? PlacedStore : PrefixStore)(shared.parts[part], sheetKey);
 
 /** Item identity and key minting of one sheet's keyed parts; `refuse` hears values left out. */
 export const partHost = (
@@ -54,11 +60,22 @@ export const partHost = (
 	media: PictureMedia,
 	refuse?: (value: LeftOutValue) => void,
 ): PartHost => ({
-	store: (part) => new PrefixStore(shared.parts[part], sheetKey),
+	store: (part) => listStore(shared, part, sheetKey),
 	ids: (part) => keys.ids(sheetKey, part),
 	mint: () => keys.mint(),
 	media,
 	...(refuse && { refuse: (part, field) => refuse({ part, field }) }),
+});
+
+/** What the order of a sheet's drawings needs. */
+export const stackHost = (
+	shared: SharedWorkbook,
+	keys: SheetKeys,
+	sheetKey: string,
+): StackHost => ({
+	stack: new PrefixStore(shared.stack, sheetKey),
+	store: (part) => listStore(shared, part, sheetKey),
+	ids: (part) => keys.ids(sheetKey, part),
 });
 
 /** What reading and writing the slicers needs; `sheetKeys` follows the sheets of the workbook. */
@@ -139,7 +156,7 @@ export function deleteSharedCells(
 /** Says that the room shares everything: a whole workbook is about to be written into it. */
 export function shareAll({ meta }: SharedWorkbook): void {
 	setIfChanged(meta, 'v', SCHEMA_VERSION);
-	for (const stamp of STAMPS) setIfChanged(meta, stamp, 1);
+	for (const stamp of STAMPS) if (canShare(stamp)) setIfChanged(meta, stamp, 1);
 }
 
 /**
@@ -156,9 +173,9 @@ export function beginSharing(
 	bare: boolean,
 ): void {
 	// A trial in a room of its own: what gets no entry there cannot be shared.
-	const { parts, media } = sharedWorkbook(new Y.Doc());
+	const { parts, media, stack } = sharedWorkbook(new Y.Doc());
 	const lists = new Set(stamps.filter((stamp) => stamp !== 'settings'));
-	writeOwnItems({ ...shared, parts, media }, keys, workbook, lists);
+	writeOwnItems({ ...shared, parts, media, stack }, keys, workbook, lists);
 	const own = stamps.filter(
 		(stamp) =>
 			LIST_PARTS.some((part) => stampOf(part) === stamp && parts[part].size > 0) ||
@@ -190,10 +207,12 @@ function writeOwnItems(
 	if (settings) writeBook(shared.book, workbook, true);
 	if (stamps.has('slicers'))
 		writeSlicers(workbook, { ...slicerHost(shared, keys, known), own: true });
+	if (LIST_PARTS.some((part) => isDrawnList(part) && stamps.has(stampOf(part))))
+		writeStacks(shared, keys, workbook, known);
 }
 
 /** A cell-range edit (typing, paste, format) cannot change these. */
-const DRAWN: ReadonlySet<ListPart> = new Set(['charts', 'ink', 'pivots', 'pictures']);
+const DRAWN: ReadonlySet<ListPart> = new Set(['charts', 'ink', 'pivots', 'pictures', 'shapes']);
 
 /** Positions a range covers are probed one by one up to this size; larger ranges scan. */
 const PROBE_LIMIT = 4096;
@@ -232,9 +251,9 @@ export function writeWorkbook(
 		const live = new Set(keyList);
 		keys.keepOnly(live);
 		for (const key of [...sheets.keys()]) if (!live.has(key)) sheets.delete(key);
-		for (const part of LIST_PARTS)
-			for (const key of [...shared.parts[part].keys()])
-				if (!live.has(key.slice(0, key.indexOf('/')))) shared.parts[part].delete(key);
+		for (const map of [...LIST_PARTS.map((part) => shared.parts[part]), shared.stack])
+			for (const key of [...map.keys()])
+				if (!live.has(key.slice(0, key.indexOf('/')))) map.delete(key);
 	}
 	workbook.sheets.forEach((sheet, index) => {
 		const key = keyList[index];
@@ -282,9 +301,32 @@ export function writeWorkbook(
 	const cellsOnly = !full && scope.kind === 'sheet' && scope.ranges !== undefined;
 	if (!cellsOnly && shares(shared, 'slicers'))
 		writeSlicers(workbook, slicerHost(shared, keys, keyList));
+	if (!cellsOnly)
+		writeStacks(
+			shared,
+			keys,
+			workbook,
+			keyList,
+			!full && scope.kind === 'sheet' ? scope.sheet : undefined,
+		);
 	writeOrder(sheets, keyList, entries);
 	writeNames(shared.names, workbook.definedNames, (index) => keyList[index]);
 	if (!cellsOnly) noteNames({ shared, keys });
+}
+
+/** Writes the order of the drawings, of every sheet or of one. */
+function writeStacks(
+	shared: SharedWorkbook,
+	keys: SheetKeys,
+	workbook: Workbook,
+	sheetKeys: readonly (string | undefined)[],
+	only?: number,
+): void {
+	workbook.sheets.forEach((sheet, index) => {
+		const key = sheetKeys[index];
+		if (key !== undefined && (only === undefined || only === index))
+			writeStack(sheet, stackHost(shared, keys, key));
+	});
 }
 
 function writeProps(map: Y.Map<unknown>, sheet: Worksheet, settings: boolean): void {

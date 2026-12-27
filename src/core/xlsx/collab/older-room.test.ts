@@ -257,6 +257,21 @@ describe('a room of an older build', () => {
 			(workbook) => workbook.sheets[1]!.pivotTables?.map(({ name }) => name),
 		],
 		[
+			'shapes',
+			'shapes',
+			(edit) =>
+				edit.addShape(
+					1,
+					{
+						from: { row: 20, col: 1, rowOffset: 0, colOffset: 0 },
+						ext: { cx: 900000, cy: 500000 },
+					},
+					{ kind: 'textBox', text: 'mine', name: 'Box' },
+				),
+			(workbook) =>
+				workbook.sheets[1]!.drawings.map((d) => d.kind === 'unsupported' && d.shape?.text?.text),
+		],
+		[
 			'frozen panes',
 			'settings',
 			(edit) => edit.setFreeze(1, { rows: 2, cols: 0 }),

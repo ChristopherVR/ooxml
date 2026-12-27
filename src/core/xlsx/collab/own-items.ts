@@ -11,6 +11,8 @@ const DRAWN: Partial<Record<DrawingObject['kind'], Stamp>> = {
 	image: 'settings',
 	slicer: 'slicers',
 	timeline: 'slicers',
+	// Other drawings that nobody can share are of this kind too: holding those does no harm.
+	unsupported: 'shapes',
 };
 
 function* itemsOf(sheet: Worksheet, stamp: Stamp): Generator<unknown> {

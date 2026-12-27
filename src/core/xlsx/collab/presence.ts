@@ -18,6 +18,8 @@ export interface XlsxPresence {
 	 * seeding to a writer that joined before it, so a guest never replaces that writer's workbook.
 	 */
 	joined?: number;
+	/** This build reads the shapes and groups of a room; older ones know neither. */
+	groups?: true;
 }
 
 /** A collaborator's selection resolved against the local workbook. */
@@ -38,8 +40,9 @@ const SHEET_KEY = /^[a-z0-9]{1,16}-[a-z0-9]{1,16}$/;
  */
 export function sanitizeXlsxPresence(raw: Record<string, unknown>): XlsxPresence {
 	const out: XlsxPresence = {};
-	const { sheet, range, joined, more } = raw;
+	const { sheet, range, joined, more, groups } = raw;
 	if (typeof joined === 'number' && Number.isFinite(joined) && joined > 0) out.joined = joined;
+	if (groups === true) out.groups = true;
 	if (typeof sheet !== 'string' || !SHEET_KEY.test(sheet)) return out;
 	if (typeof range !== 'string' || range.length > 32) return out;
 	const parsed = parseRange(range);

@@ -3,6 +3,7 @@
 // session through `applyExternal` (outside its history). Undo is a Y.UndoManager tracking only
 // local edits, so it never reverts a collaborator's work: route Ctrl+Z through the binding.
 import * as Y from 'yjs';
+import { isInRoom } from './stack';
 import type { LeftOutValue } from '../../collab/refusal';
 import type { CollabSession } from '../../collab/session';
 import type { CellRange } from '../address';
@@ -82,6 +83,11 @@ export interface WorkbookBinding {
 	/** The shared key of a local sheet, and back. */
 	sheetKey: (sheet: number) => string | undefined;
 	sheetIndex: (key: string) => number | undefined;
+	/**
+	 * Whether these drawings can be grouped or ungrouped without one vanishing for somebody: each is
+	 * in the room (or is a group) and nobody is there with a build that does not read groups.
+	 */
+	canGroup: (sheet: number, drawings: readonly number[]) => boolean;
 	dispose: () => void;
 }
 
@@ -137,10 +143,12 @@ export function bindWorkbookSession(
 	/** The panes of further windows that each undo step moved with its rows and columns. */
 	const panes = new WeakMap<UndoneStep, readonly PaneMove[]>();
 	let dirty = emptyDirty();
+	/** A picture was named whose bytes, sent by somebody else, are still on their way. */
+	let awaiting = false;
 	/** The room was empty but an earlier writer is present: wait for its workbook, then adopt. */
 	let waiting = false;
 	const joined = Date.now();
-	host.updatePresence({ joined });
+	host.updatePresence({ joined, groups: true });
 	/** A writer that joined before this binding (ties broken by client id) and will seed the room. */
 	const earlierWriter = (): boolean =>
 		host
@@ -279,6 +287,9 @@ export function bindWorkbookSession(
 		} catch (error) {
 			options.onError?.(error);
 		}
+		awaiting = leftOut.some(
+			({ part, field }) => part === 'pictures' || part === 'shapes' || field === 'picture',
+		);
 		if (leftOut.length) options.onLeftOut?.(leftOut);
 		publishRedrawn(redrawn);
 		if (host.canWrite()) {
@@ -329,6 +340,11 @@ export function bindWorkbookSession(
 		type.observeDeep(observer);
 		return () => type.unobserveDeep(observer);
 	});
+	const onMedia = (): void => {
+		if (awaiting) dirty.all = true;
+	};
+	shared.media.observe(onMedia);
+	observers.push(() => shared.media.unobserve(onMedia));
 	const afterTransaction = (transaction: Y.Transaction): void => {
 		const { origin } = transaction;
 		if (disposed || origin === XLSX_EDIT_ORIGIN || origin === XLSX_SYNC_ORIGIN) return;
@@ -481,6 +497,22 @@ export function bindWorkbookSession(
 		remoteSelections: () => resolveSelections(host.peers(), sheetIndex, workbook),
 		sheetKey,
 		sheetIndex,
+		canGroup: (sheet, drawings) => {
+			const key = sheetKey(sheet);
+			const list = workbook.sheets[sheet]?.drawings;
+			return (
+				key !== undefined &&
+				host.peers().every((peer) => peer.joined === undefined || peer.groups) &&
+				drawings.every((index) => {
+					const drawing = list?.[index];
+					return (
+						!!drawing &&
+						((drawing.kind === 'unsupported' && drawing.shape?.kind === 'group') ||
+							isInRoom(drawing, (part) => keys.ids(key, part)))
+					);
+				})
+			);
+		},
 		dispose,
 	};
 }

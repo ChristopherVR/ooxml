@@ -7,14 +7,19 @@
 //   xlsx:comments, xlsx:replies, xlsx:cf, xlsx:dv, xlsx:links, xlsx:tables, xlsx:charts, xlsx:ink,
 //   xlsx:pivots (PivotTables, see pivot-spec.ts), xlsx:pictures (floating pictures, picture-spec.ts),
 //   xlsx:views (named sheet views by id, view-spec.ts), xlsx:slicers (slicers and timelines, by the
-//   sheet that draws them, slicer-spec.ts)
+//   sheet that draws them, slicer-spec.ts), xlsx:shapes (shapes, text boxes, WordArt, connectors
+//   and groups, share/shape-share.ts)
 //                `${sheetKey}/${item key}` -> { i, d } (keyed object lists, see part-specs.ts)
+//                xlsx:shapes has two values per item: the shape, and under `${item key}@` its place
+//                `{ i, a }` (`PlacedStore`), so moving one and changing it are two changes
+//   xlsx:stack   `${sheetKey}/${list}:${item key}` -> number, the order in which the drawings of a
+//                sheet lie on each other, whatever list they are in (stack.ts)
 //   xlsx:book    workbook settings: document properties, structure protection (book.ts)
 //   `meta.parts = 1` stamps rooms whose writers share the lists; `meta.ink = 1` those that also
 //   share ink (written by a later build), so ink of an older room's peers is never dropped;
 //   `meta.settings = 1` those that share sheet and workbook settings and floating pictures;
-//   `meta.views = 1` those that share named sheet views; `meta.slicers = 1` slicers and timelines
-//   (see `STAMPS`).
+//   `meta.views = 1` those that share named sheet views; `meta.slicers = 1` slicers and timelines;
+//   `meta.shapes = 1` shapes (see `STAMPS`).
 // A sheet key is a stable id minted by the peer that added the sheet (never its name or index).
 // Inside a sheet: `props` (Y.Map: name, sheetId, order, state, tab, rh, cw and the settings of
 // settings.ts), `cells` (`A1` ->
@@ -22,6 +27,7 @@
 // `merges` (`A1:B2` -> true). Entries are plain JSON, so a cell is replaced atomically.
 // A `cache:A1` entry in `cells` can overlay a settled calculation on a matching base cell.
 import * as Y from 'yjs';
+import { drawingShareState } from '../engine-state';
 
 export const SCHEMA_VERSION = 1;
 
@@ -29,6 +35,7 @@ export const META = 'xlsx:meta';
 export const STYLES = 'xlsx:styles';
 export const NAMES = 'xlsx:names';
 export const SHEETS = 'xlsx:sheets';
+export const STACK = 'xlsx:stack';
 /** In-cell picture bytes by content hash (cell-pictures.ts); kept out of undo, never deleted. */
 export const MEDIA = 'xlsx:media';
 /** Workbook settings: document properties and structure protection (book.ts). */
@@ -54,6 +61,7 @@ export const LIST_PARTS = [
 	'pictures',
 	'views',
 	'slicers',
+	'shapes',
 ] as const;
 export type ListPart = (typeof LIST_PARTS)[number];
 export type SheetPart = (typeof SHEET_PARTS)[number];
@@ -63,19 +71,23 @@ export type SheetPart = (typeof SHEET_PARTS)[number];
  * a stamp leaves what each peer has of it alone, and a peer that sees one appear publishes what it
  * has of its own (see `bind.ts`): the room says nothing about those items yet.
  */
-export const STAMPS = ['parts', 'ink', 'pivots', 'settings', 'views', 'slicers'] as const;
+export const STAMPS = ['parts', 'ink', 'pivots', 'settings', 'views', 'slicers', 'shapes'] as const;
 export type Stamp = (typeof STAMPS)[number];
 
-/** Whether the room's writers share what `stamp` stands for. */
+/** Whether this peer can share `stamp`: shapes need the workbook entry (`share/kit.ts`). */
+export const canShare = (stamp: Stamp): boolean =>
+	stamp !== 'shapes' || drawingShareState.kit !== undefined;
+
+/** Whether the room's writers, and this one, share what `stamp` stands for. */
 export const shares = (shared: SharedWorkbook, stamp: Stamp): boolean =>
-	shared.meta.get(stamp) === 1;
+	shared.meta.get(stamp) === 1 && canShare(stamp);
 
 /** The lists of `LIST_PARTS` that came with a stamp of their own; the others came with `parts`. */
 export const stampOf = (part: ListPart): Stamp =>
 	part === 'pictures'
 		? 'settings'
-		: part === 'ink' || part === 'pivots' || part === 'views' || part === 'slicers'
-			? part
+		: (STAMPS as readonly string[]).includes(part)
+			? (part as Stamp)
 			: 'parts';
 
 export interface SharedWorkbook {
@@ -84,6 +96,8 @@ export interface SharedWorkbook {
 	names: Y.Map<unknown>;
 	sheets: Y.Map<unknown>;
 	parts: Record<ListPart, Y.Map<unknown>>;
+	/** The stacking order of a sheet's drawings of every kind (stack.ts). */
+	stack: Y.Map<unknown>;
 	media: Y.Map<unknown>;
 	book: Y.Map<unknown>;
 }
@@ -98,6 +112,7 @@ export function sharedWorkbook(doc: Y.Doc): SharedWorkbook {
 		parts: Object.fromEntries(
 			LIST_PARTS.map((part) => [part, doc.getMap<unknown>(`xlsx:${part}`)]),
 		) as Record<ListPart, Y.Map<unknown>>,
+		stack: doc.getMap<unknown>(STACK),
 		media: doc.getMap<unknown>(MEDIA),
 		book: doc.getMap<unknown>(BOOK),
 	};
@@ -113,11 +128,20 @@ export const sharedTypes = (shared: SharedWorkbook): Y.Map<unknown>[] => [
 	shared.names,
 	shared.sheets,
 	...LIST_PARTS.map((part) => shared.parts[part]),
+	shared.stack,
 	shared.book,
 ];
 
 /** The name of each map of `sharedTypes`, in the same order. */
-export const SHARED_TOPS = ['meta', 'styles', 'names', 'sheets', ...LIST_PARTS, 'book'] as const;
+export const SHARED_TOPS = [
+	'meta',
+	'styles',
+	'names',
+	'sheets',
+	...LIST_PARTS,
+	'stack',
+	'book',
+] as const;
 export type SharedTop = (typeof SHARED_TOPS)[number];
 
 /** A nested map, or undefined when the entry is missing or malformed. */

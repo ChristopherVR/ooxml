@@ -120,7 +120,14 @@ export class SheetKeys {
 						putCell(saved, row, col, cell);
 				}
 			}
-			if (sheet.partName || sheet.codeName || sheet.carriedSheet || saved.rows.size)
+			if (
+				sheet.partName ||
+				sheet.codeName ||
+				sheet.carriedSheet ||
+				// Drawings of a copied sheet name parts of the sheet it was made from.
+				sheet.preserved.has('source:copiedSheet') ||
+				saved.rows.size
+			)
 				this.removed.set(key, saved);
 		}
 	}

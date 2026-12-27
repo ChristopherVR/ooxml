@@ -1,0 +1,39 @@
+// Checks of what a peer sent of a drawing. A leaf module: the workbook entry, which has the readers
+// and writers these objects need, must not load Yjs.
+import type { DrawingAnchor } from '../model';
+
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
+	typeof value === 'object' && value !== null && !Array.isArray(value);
+
+export const isNumber = (v: unknown, min: number, max: number): v is number =>
+	typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
+
+export const isWhole = (v: unknown, min: number, max: number): v is number =>
+	isNumber(v, min, max) && Number.isInteger(v);
+
+const MAX_OFFSET = 1e9;
+const isMarker = (raw: unknown): boolean =>
+	isRecord(raw) &&
+	isWhole(raw.row, 0, 1_048_575) &&
+	isWhole(raw.col, 0, 16_383) &&
+	isNumber(raw.colOffset, -MAX_OFFSET, MAX_OFFSET) &&
+	isNumber(raw.rowOffset, -MAX_OFFSET, MAX_OFFSET);
+
+/** A place on a sheet and nothing else. */
+export const isAnchor = (raw: unknown): raw is DrawingAnchor =>
+	isRecord(raw) &&
+	Object.keys(raw).every((key) => key === 'from' || key === 'to' || key === 'ext') &&
+	isMarker(raw.from) &&
+	(raw.to === undefined || isMarker(raw.to)) &&
+	(raw.ext === undefined ||
+		(isRecord(raw.ext) && isNumber(raw.ext.cx, 0, 1e12) && isNumber(raw.ext.cy, 0, 1e12)));
+
+/** Whether every field of `raw` is one of `fields`, each with its check. */
+export const hasOnly = (
+	raw: Record<string, unknown>,
+	fields: Record<string, (value: unknown) => boolean>,
+): boolean =>
+	Object.entries(raw).every(([key, value]) => Object.hasOwn(fields, key) && fields[key]!(value));
+
+export const sameJson = (a: unknown, b: unknown): boolean =>
+	a === b || JSON.stringify(a) === JSON.stringify(b);

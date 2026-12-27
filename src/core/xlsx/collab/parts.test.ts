@@ -70,6 +70,8 @@ describe('presence', () => {
 			sheet: 'k1-0',
 			range: 'B2:C4',
 		});
+		expect(sanitizeXlsxPresence({ joined: 5, groups: true })).toEqual({ joined: 5, groups: true });
+		expect(sanitizeXlsxPresence({ groups: 'yes' })).toEqual({});
 		expect(sanitizeXlsxPresence({ sheet: '<img>', range: 'A1' })).toEqual({});
 		expect(sanitizeXlsxPresence({ sheet: 'k1-0', range: 'nope' })).toEqual({});
 		const peers = [

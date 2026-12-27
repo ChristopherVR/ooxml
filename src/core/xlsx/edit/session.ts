@@ -54,6 +54,7 @@ import * as sparklineGrouping from './sparkline-grouping';
 import * as docProps from './doc-properties';
 import * as themeEdits from './theme';
 import { setSheetBackground } from './background';
+import { registerDrawingShare } from '../share/kit';
 import * as nativeShapes from './native-shapes';
 import { setShapeEquation } from './equations';
 import * as ink from './ink';
@@ -782,6 +783,7 @@ export function createEditSession(
 		},
 	});
 	Object.defineProperty(session, REDRAW_PIVOTS, { value: redrawPivots });
+	registerDrawingShare();
 	if (options.calculationSlice !== undefined) slices.guard(session);
 	return session;
 }

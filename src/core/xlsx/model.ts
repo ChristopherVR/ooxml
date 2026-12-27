@@ -899,10 +899,20 @@ export interface LinkedPicture {
 	frame?: PictureFrameLook;
 }
 
+/** How a drawing without its own anchor markup goes with the cells and the sheet. */
+export interface DrawingPlacement {
+	editAs?: 'twoCell' | 'oneCell' | 'absolute';
+	/** Not locked when the sheet is protected. */
+	locked?: false;
+	/** Left out of a printed page. */
+	printed?: false;
+}
+
 /** A shape or object the model does not draw; reported so the UI can say so honestly. */
 export interface UnsupportedDrawingObject {
 	kind: 'unsupported';
 	anchor: DrawingAnchor;
+	placement?: DrawingPlacement;
 	/** A frame without a shape model hidden in the Selection Pane (also set in `sourceXml`). */
 	hidden?: boolean;
 	/** What it is (`shape`, `smartArt`, `ole`, `form control`, ...). */
