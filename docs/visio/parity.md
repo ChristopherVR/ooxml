@@ -2201,8 +2201,8 @@ shape master and its automatic page-name synchronisation are not reproduced.
   top-level shapes and can add new layers to the page's Layer section in the same
   transaction (`assign-layers`). Mixed memberships stay per shape. Groups, locked
   layers, formula-driven membership and formulas reading `LayerMember` are refused.
-  Layered shapes on unlocked layers can now be moved; formatting, resizing,
-  duplication, grouping and ordering of layered shapes are still refused.
+  Layered shapes on unlocked layers can be moved, grouped and ungrouped; formatting,
+  resizing, duplication and ordering of layered shapes drawn here are still refused.
 - **Home > Editing > Select > Select by Type...** selects by shape type (shapes,
   groups, connectors and lines, text-only shapes, pictures and objects), by layer
   or by master ID (master names are not modelled; an instance name labels each).

@@ -2,7 +2,7 @@ import type { VisioGroupShapesEdit, VisioUngroupShapeEdit } from './edit-group-c
 import { attribute, children } from './sheet';
 import { fail } from './package-common';
 import { cells, numeric, setCell, editableCell, protectedShape } from './edit-geometry-admission';
-import { assertShapeLocks, assertUnlayeredShape } from './edit-style-admission';
+import { assertResolvedLayerMember, assertShapeLocks } from './edit-style-admission';
 import { applyShapeCreationStyles } from './edit-shape-create';
 import {
 	assertFollowedGlueTree,
@@ -40,11 +40,11 @@ function topLevel(root: Element): Element[] {
 function ownerId(owner: Element | undefined): string | undefined {
 	return owner ? attribute(owner, 'ID') : undefined;
 }
-/** Shared sheet admission: locks (including LockGroup) and the ordinary layer scope. */
+/** Shared sheet admission: locks (including LockGroup). The caller checks the locks of the layers. */
 function assertGroupable(shape: Element, document: Element): void {
 	protectedShape(shape, document);
 	assertShapeLocks(shape, document, ['LockGroup']);
-	assertUnlayeredShape(shape, document);
+	assertResolvedLayerMember(shape, document);
 }
 const transformOf = (shape: Element, instances: Instances = NONE) => {
 	// A stencil instance keeps most transform cells in its master; its view has them in effect.

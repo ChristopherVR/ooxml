@@ -209,8 +209,8 @@ describe('group-shapes and ungroup-shape', () => {
 			ungroup,
 		],
 		[
-			'layer member',
-			`<Shapes>${box('1', 1, 1, 1, 1, cell('LayerMember', 0))}${box('2', 3, 3, 1, 1)}</Shapes>`,
+			'computed layer member',
+			`<Shapes>${box('1', 1, 1, 1, 1, cell('LayerMember', 0, 'User.layer'))}${box('2', 3, 3, 1, 1)}</Shapes>`,
 		],
 		[
 			'master instance',
@@ -269,6 +269,32 @@ describe('group-shapes and ungroup-shape', () => {
 			),
 		).rejects.toThrow();
 		expect(source).toEqual(original);
+	});
+
+	it('groups and ungroups shapes on a layer, unless it is locked', async () => {
+		const layered = (lock: number) =>
+			fixture({
+				pages: [
+					{
+						id: '0',
+						pageCells: `<Section N="Layer"><Row IX="0">${cell('Name', 'Plan')}${cell('Lock', lock)}</Row></Section>`,
+						contents: `<Shapes>${box('1', 1, 1, 1, 1, cell('LayerMember', '0'))}${box('2', 3, 3, 1, 1)}${shape('5', groupCells + cell('LayerMember', '0') + `<Shapes>${box('6', 1, 1, 1, 1)}</Shapes>`, 'Type="Group"')}</Shapes>`,
+					},
+				],
+			});
+		const together = {
+			type: 'group-shapes',
+			pageId: '0',
+			shapeId: '9',
+			memberIds: ['1', '2'],
+		} as const;
+		const apart = { type: 'ungroup-shape', pageId: '0', shapeId: '5' } as const;
+		const page = (await parseVsdx((await editVsdx(await layered(0), [together, apart])).bytes))
+			.pages[0]!;
+		expect(page.shapes.map((item) => item.id)).toEqual(['9', '6']);
+		expect(page.shapes[0]!.children.map((item) => item.layerIds)).toEqual([['0'], []]);
+		for (const edit of [together, apart])
+			await expect(editVsdx(await layered(1), [edit])).rejects.toThrow(/locked layer/);
 	});
 
 	it('validates command shape', async () => {

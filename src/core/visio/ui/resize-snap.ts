@@ -1,6 +1,7 @@
 import { computeSnap, type SnapBox, type SnapGuide } from '../../geometry/snap-guides';
 import type { VisioEdit } from '../edit-commands';
 import type { VisioPage } from '../model';
+import { visioShows } from '../visibility';
 import { visioShapeSnapBox, visioSnapTargets } from './guides';
 import type { VisioPagePoint } from './shape-move';
 import {
@@ -67,7 +68,7 @@ export function visioResizeSizeMatches(
 	const moving = new Set(ids);
 	const matches: VisioResizeSizeMatch[] = [];
 	for (const shape of page.shapes) {
-		if (moving.has(shape.id) || shape.hidden || shape.visibility?.guide) continue;
+		if (moving.has(shape.id) || !visioShows(shape) || shape.visibility?.guide) continue;
 		const other = visioShapeSnapBox(shape);
 		if (!other || !overlapsWithin(box, other, NEARBY)) continue;
 		if (Math.abs(shape.width - frame.width) <= SAME_LENGTH)

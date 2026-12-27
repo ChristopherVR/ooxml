@@ -1,4 +1,5 @@
 import type { VisioEdit } from './edit-commands';
+import { isVisioGroupEdit, type VisioGroupEdit } from './edit-group-commands';
 import { assertInstanceLayersUnlocked } from './edit-instance-format';
 import type { VisioPackage } from './package';
 import { markPlannedMemberCell, markStencilMember } from './edit-group-rotation';
@@ -132,6 +133,24 @@ async function memberTemplate(shape: Element, template: MasterTemplate): Promise
 	}
 }
 
+/** Visio selects nothing on a locked layer, so such a shape is not grouped and such a group kept. */
+async function assertGroupingLayersUnlocked(
+	pkg: VisioPackage,
+	roots: ReadonlyMap<string, Element>,
+	command: VisioGroupEdit,
+): Promise<void> {
+	const root = roots.get(command.pageId);
+	const ids = new Set(command.type === 'group-shapes' ? command.memberIds : [command.shapeId]);
+	const memberships = new Set<string>();
+	for (const shape of root ? children(children(root, 'Shapes')[0], 'Shape') : []) {
+		if (!ids.has(attribute(shape, 'ID') ?? '')) continue;
+		const layers = children(shape, 'Cell').find((cell) => attribute(cell, 'N') === 'LayerMember');
+		memberships.add(attribute(layers, 'V') ?? '');
+	}
+	for (const membership of memberships)
+		await assertInstanceLayersUnlocked(pkg, command.pageId, membership);
+}
+
 /**
  * Resizing a group, or deleting one drawn here, is refused while any member sits on a locked layer,
  * as the same edit of that member on its own would be. Layer membership does not otherwise touch geometry.
@@ -144,6 +163,10 @@ export async function assertGroupMemberLayersUnlocked(
 	check: () => void,
 ): Promise<void> {
 	for (const command of commands) {
+		if (isVisioGroupEdit(command)) {
+			await assertGroupingLayersUnlocked(pkg, roots, command);
+			continue;
+		}
 		if (command.type !== 'resize-shape' && command.type !== 'delete-shape') continue;
 		const root = roots.get(command.pageId);
 		const top = root

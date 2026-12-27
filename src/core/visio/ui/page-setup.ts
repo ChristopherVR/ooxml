@@ -12,6 +12,7 @@ import {
 	type VisioBackgroundStyle,
 	type VisioBorderStyle,
 } from '../page-decoration';
+import { visioHidesMembers } from '../visibility';
 import { visioShapePageBox } from './marquee';
 import { visioMoveCommands, visioMovementShape } from './shape-move';
 import {
@@ -65,10 +66,17 @@ export function visioMatchingPaperSize(page: VisioPage): VisioPaperSize | undefi
 
 /**
  * Design > Size > Fit to Drawing: the page shrinks or grows to the extent of its top-level
- * shapes and every movable shape shifts so that extent starts at the page origin. Returns the
+ * shapes and every movable shape shifts so that extent starts at the page origin. Shapes that only
+ * their layers hide count and move too, as in Visio 16 (`hidden-groups-native.md`). Returns the
  * reason when a shape cannot be moved (glued connectors follow their shapes).
  */
-export function visioFitToDrawingEdits(page: VisioPage): VisioEdit[] | string {
+export function visioFitToDrawingEdits(source: VisioPage): VisioEdit[] | string {
+	const page: VisioPage = {
+		...source,
+		shapes: source.shapes.map((shape) =>
+			shape.hidden && !visioHidesMembers(shape) ? { ...shape, hidden: false } : shape,
+		),
+	};
 	if (!visioPageSizeState(page)) return 'The page size is not usable.';
 	const boxes = page.shapes
 		.filter((shape) => !shape.hidden)

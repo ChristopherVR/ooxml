@@ -1,6 +1,7 @@
 import type { VisioEdit } from '../edit';
 import { connectionPointIndex, followsGroupTransform } from '../edit-connector-glue';
 import type { VisioPage, VisioShape } from '../model';
+import { visioShows } from '../visibility';
 import { visioStencilInstanceShape } from './formatting';
 import { connectorsFromShape, hasLockedLayer, topShapeById } from './page-shape-index';
 /**
@@ -16,7 +17,7 @@ export function visioLocalRotationShape(
 	followGlue = false,
 ): VisioShape | undefined {
 	const shape = topShapeById(page, shapeId);
-	if (!shape || shape.hidden) return undefined;
+	if (!shape || !visioShows(shape)) return undefined;
 	const pending = [shape],
 		ids = new Set<string>(),
 		internal = new Set<string>();
@@ -70,7 +71,9 @@ export function visioLocalRotationShape(
 						if (siblings!.has(row.toShapeId)) return false;
 						if (row.toShapeId === shapeId || ids.has(row.toShapeId)) return true;
 						const target = topShapeById(page, row.toShapeId);
-						return !target || target.hidden || (target.kind !== 'shape' && target.kind !== 'group');
+						return (
+							!target || !visioShows(target) || (target.kind !== 'shape' && target.kind !== 'group')
+						);
 					})
 				)
 					return undefined;

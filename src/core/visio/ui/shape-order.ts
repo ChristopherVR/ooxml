@@ -1,4 +1,5 @@
 import type { VisioPage, VisioShape } from '../model';
+import { visioShows } from '../visibility';
 import { hasLockedLayer, topShapeById } from './page-shape-index';
 
 /**
@@ -9,7 +10,7 @@ import { hasLockedLayer, topShapeById } from './page-shape-index';
  */
 export function visioOrderingShape(page: VisioPage, shapeId: string): VisioShape | undefined {
 	const shape = topShapeById(page, shapeId);
-	if (!shape || shape.hidden) return undefined;
+	if (!shape || !visioShows(shape)) return undefined;
 	if (shape.masterId) return hasLockedLayer(page, shape) ? undefined : shape;
 	return shape.kind === 'shape' &&
 		!shape.children.length &&

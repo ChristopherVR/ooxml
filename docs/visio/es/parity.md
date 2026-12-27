@@ -1652,8 +1652,8 @@ de Visio y su sincronización automática del nombre de página no se reproducen
   las formas de nivel superior y puede añadir capas nuevas a la sección Layer de la página en la misma
   transacción (`assign-layers`). Las pertenencias mixtas se mantienen por forma. Se rechazan los grupos, las capas
   bloqueadas, la pertenencia dirigida por fórmula y las fórmulas que leen `LayerMember`.
-  Las formas en capas desbloqueadas ya se pueden mover; el formato, el cambio de tamaño,
-  la duplicación, la agrupación y la ordenación de formas en capas siguen rechazándose.
+  Las formas en capas desbloqueadas se pueden mover, agrupar y desagrupar; el formato, el cambio de tamaño,
+  la duplicación y la ordenación de formas en capas dibujadas aquí siguen rechazándose.
 - **Home > Editing > Select > Select by Type...** selecciona por tipo de forma (formas,
   grupos, conectores y líneas, formas de solo texto, imágenes y objetos), por capa
   o por ID de patrón (los nombres de patrón no se modelan; el nombre de una instancia rotula cada una).

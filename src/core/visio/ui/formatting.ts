@@ -1,5 +1,6 @@
 import type { VisioDocument, VisioPage, VisioShape, VisioText, VisioTextRun } from '../model';
 import type { VisioTextFormatEdit } from '../edit-formatting-commands';
+import { visioShows } from '../visibility';
 import { hasLockedLayer, subShapeEntry, uniqueTopShape } from './page-shape-index';
 
 /**
@@ -48,7 +49,7 @@ export function visioStencilInstanceShape(
 	const shape = uniqueTopShape(page, shapeId);
 	if (
 		!shape?.masterId ||
-		shape.hidden ||
+		!visioShows(shape) ||
 		(shape.kind === 'group' ? !shape.children.length : shape.kind !== 'shape') ||
 		(shape.kind === 'shape' && shape.children.length > 0) ||
 		holdsForeign(shape) ||
@@ -66,7 +67,7 @@ export function visioStencilSubShape(page: VisioPage, shapeId: string): VisioSha
 	const found = subShapeEntry(page, shapeId);
 	if (!found) return undefined;
 	return visioStencilInstanceShape(page, found.top.id) &&
-		!found.node.hidden &&
+		visioShows(found.node) &&
 		found.node.kind !== 'connector'
 		? found.node
 		: undefined;
@@ -88,7 +89,7 @@ export function visioStencilShape(
 	const shape = uniqueTopShape(page, shapeId);
 	if (
 		!shape?.masterId ||
-		shape.hidden ||
+		!visioShows(shape) ||
 		(shape.kind !== 'shape' &&
 			shape.kind !== 'group' &&
 			!(allowConnector && shape.kind === 'connector')) ||

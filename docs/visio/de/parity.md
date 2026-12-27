@@ -1800,8 +1800,8 @@ Mastershape und seine automatische Synchronisierung des Seitennamens werden nich
   Formen der obersten Ebene und kann in derselben Transaktion neue Ebenen zum Abschnitt „Layer“ der Seite hinzufügen
   (`assign-layers`). Gemischte Zugehörigkeiten bleiben je Form erhalten. Gruppen, gesperrte
   Ebenen, formelgesteuerte Zugehörigkeit und Formeln, die `LayerMember` lesen, werden abgelehnt.
-  Formen auf entsperrten Ebenen lassen sich jetzt verschieben; Formatieren, Skalieren,
-  Duplizieren, Gruppieren und Anordnen von Formen auf Ebenen werden weiterhin abgelehnt.
+  Formen auf entsperrten Ebenen lassen sich verschieben, gruppieren und ihre Gruppen aufheben; Formatieren,
+  Skalieren, Duplizieren und Anordnen hier gezeichneter Formen auf Ebenen werden weiterhin abgelehnt.
 - **Start > Bearbeiten > Auswählen > Nach Typ auswählen...** wählt nach Formtyp (Formen,
   Gruppen, Verbinder und Linien, reine Textformen, Bilder und Objekte), nach Ebene
   oder nach Master-ID (Mastershape-Namen sind nicht modelliert; ein Instanzname beschriftet jeden).

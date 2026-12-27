@@ -7,6 +7,7 @@ import {
 	visioAddConnectionPointCommand,
 	visioConnectableShape,
 	VISIO_IDENTITY_TRANSFORM,
+	visioShows,
 } from 'ooxml-core/visio/ui';
 import type { ViewerController, ViewerState } from './controller';
 import { pagePoint } from './viewer-page-point';
@@ -112,7 +113,7 @@ export class ViewerConnectionPoints {
 		const scale = svg.getScreenCTM?.()?.a || 96 * state.zoom;
 		const size = MARKER_PX / scale;
 		for (const { shape, world } of placedShapes(page).values()) {
-			if (shape.hidden) continue;
+			if (!visioShows(shape)) continue;
 			for (const point of shape.connectionPoints ?? []) {
 				const x = world[0] * point.x + world[2] * point.y + world[4];
 				const y = page.height - (world[1] * point.x + world[3] * point.y + world[5]);

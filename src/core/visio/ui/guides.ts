@@ -1,6 +1,7 @@
 import { computeSnap, type SnapBox, type SnapGuide } from '../../geometry/snap-guides';
 import type { VisioGuideEdit } from '../edit-guide-commands';
 import type { VisioPage, VisioShape } from '../model';
+import { visioShows } from '../visibility';
 import { visioNextShapeId } from './shape-id';
 import { visioMovementShape, type VisioPagePoint } from './shape-move';
 
@@ -111,7 +112,7 @@ export function visioSnapTargets(
 	const others: SnapBox[] = [];
 	if (options.shapes)
 		for (const shape of page.shapes) {
-			if (moving.has(shape.id) || shape.hidden || shape.visibility?.guide) continue;
+			if (moving.has(shape.id) || !visioShows(shape) || shape.visibility?.guide) continue;
 			const other = visioShapeSnapBox(shape);
 			if (other && (other.width > 0 || other.height > 0)) others.push(other);
 		}

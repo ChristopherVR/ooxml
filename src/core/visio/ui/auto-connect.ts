@@ -1,6 +1,7 @@
 import type { VisioConnectorRoute } from '../edit-commands';
 import type { VisioPage, VisioShape } from '../model';
 import type { VisioOutlineShape } from '../stencil-shapes';
+import { visioShows } from '../visibility';
 import { visioGlueableShape } from './connection-points';
 import type { VisioEdit } from '../edit-commands';
 import { visioBuiltInMaster } from '../stencil-masters';
@@ -151,7 +152,7 @@ export function visioAutoConnectPlacement(
 	const along = horizontal(direction) ? size.width : size.height;
 	const start = visioAutoConnectSidePoint(from, direction, VISIO_AUTO_CONNECT_GAP + along / 2);
 	const others = page.shapes.flatMap((candidate) => {
-		if (candidate.hidden || candidate.kind === 'connector') return [];
+		if (!visioShows(candidate) || candidate.kind === 'connector') return [];
 		const box = visioShapePageBox(page, candidate);
 		return box ? [box] : [];
 	});

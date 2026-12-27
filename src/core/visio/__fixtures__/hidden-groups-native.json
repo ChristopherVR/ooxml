@@ -1,0 +1,236 @@
+{
+	"source": {
+		"page": [10, 8],
+		"shapes": [
+			{ "name": "plain", "pin": [4.5, 3.5], "size": [1, 1] },
+			{ "name": "hidden-plain", "pin": [8.5, 1.5], "size": [1, 1], "layers": "0" },
+			{ "name": "group", "pin": [2, 5.75], "size": [2, 1.5], "layers": "0" },
+			{ "name": "shows", "parent": "group", "pin": [0.5, 0.5], "size": [1, 1] },
+			{ "name": "hides", "parent": "group", "pin": [1.75, 1.25], "size": [0.5, 0.5], "layers": "0" }
+		]
+	},
+	"select": {
+		"note": 1,
+		"page": [10, 8],
+		"shapes": [
+			{ "name": "plain", "pin": [4.5, 3.5], "size": [1, 1] },
+			{ "name": "hidden-plain", "pin": [8.5, 1.5], "size": [1, 1], "layers": "0" },
+			{ "name": "group", "pin": [2, 5.75], "size": [2, 1.5], "layers": "0" },
+			{ "name": "shows", "parent": "group", "pin": [0.5, 0.5], "size": [1, 1] },
+			{ "name": "hides", "parent": "group", "pin": [1.75, 1.25], "size": [0.5, 0.5], "layers": "0" }
+		]
+	},
+	"select-hidden-plain": {
+		"note": 1,
+		"page": [10, 8],
+		"shapes": [
+			{ "name": "plain", "pin": [4.5, 3.5], "size": [1, 1] },
+			{ "name": "hidden-plain", "pin": [8.5, 1.5], "size": [1, 1], "layers": "0" },
+			{ "name": "group", "pin": [2, 5.75], "size": [2, 1.5], "layers": "0" },
+			{ "name": "shows", "parent": "group", "pin": [0.5, 0.5], "size": [1, 1] },
+			{ "name": "hides", "parent": "group", "pin": [1.75, 1.25], "size": [0.5, 0.5], "layers": "0" }
+		]
+	},
+	"window-select": {
+		"note": "1 all:1",
+		"page": [10, 8],
+		"shapes": [
+			{ "name": "plain", "pin": [4.5, 3.5], "size": [1, 1] },
+			{ "name": "hidden-plain", "pin": [8.5, 1.5], "size": [1, 1], "layers": "0" },
+			{ "name": "group", "pin": [2, 5.75], "size": [2, 1.5], "layers": "0" },
+			{ "name": "shows", "parent": "group", "pin": [0.5, 0.5], "size": [1, 1] },
+			{ "name": "hides", "parent": "group", "pin": [1.75, 1.25], "size": [0.5, 0.5], "layers": "0" }
+		]
+	},
+	"move": {
+		"page": [10, 8],
+		"shapes": [
+			{ "name": "plain", "pin": [4.5, 3.5], "size": [1, 1] },
+			{ "name": "hidden-plain", "pin": [8.5, 1.5], "size": [1, 1], "layers": "0" },
+			{ "name": "group", "pin": [3, 6.25], "size": [2, 1.5], "layers": "0" },
+			{ "name": "shows", "parent": "group", "pin": [0.5, 0.5], "size": [1, 1] },
+			{ "name": "hides", "parent": "group", "pin": [1.75, 1.25], "size": [0.5, 0.5], "layers": "0" }
+		]
+	},
+	"fill-style": {
+		"page": [10, 8],
+		"shapes": [
+			{ "name": "plain", "pin": [4.5, 3.5], "size": [1, 1] },
+			{ "name": "hidden-plain", "pin": [8.5, 1.5], "size": [1, 1], "layers": "0" },
+			{ "name": "group", "pin": [2, 5.75], "size": [2, 1.5], "layers": "0", "fillPattern": "0" },
+			{ "name": "shows", "parent": "group", "pin": [0.5, 0.5], "size": [1, 1], "fillPattern": "0" },
+			{ "name": "hides", "parent": "group", "pin": [1.75, 1.25], "size": [0.5, 0.5], "layers": "0", "fillPattern": "0" }
+		]
+	},
+	"group": {
+		"note": 2,
+		"page": [10, 8],
+		"shapes": [
+			{ "name": "hidden-plain", "pin": [8.5, 1.5], "size": [1, 1], "layers": "0" },
+			{ "name": "outer", "pin": [3, 4.75], "size": [4, 3.5] },
+			{ "name": "plain", "parent": "outer", "pin": [3.5, 0.5], "size": [1, 1] },
+			{ "name": "group", "parent": "outer", "pin": [1, 2.75], "size": [2, 1.5], "layers": "0" },
+			{ "name": "shows", "parent": "group", "pin": [0.5, 0.5], "size": [1, 1] },
+			{ "name": "hides", "parent": "group", "pin": [1.75, 1.25], "size": [0.5, 0.5], "layers": "0" }
+		]
+	},
+	"group-hidden-plain": {
+		"note": 2,
+		"page": [10, 8],
+		"shapes": [
+			{ "name": "group", "pin": [2, 5.75], "size": [2, 1.5], "layers": "0" },
+			{ "name": "shows", "parent": "group", "pin": [0.5, 0.5], "size": [1, 1] },
+			{ "name": "hides", "parent": "group", "pin": [1.75, 1.25], "size": [0.5, 0.5], "layers": "0" },
+			{ "name": "outer", "pin": [6.5, 2.5], "size": [5, 3] },
+			{ "name": "plain", "parent": "outer", "pin": [0.5, 2.5], "size": [1, 1] },
+			{ "name": "hidden-plain", "parent": "outer", "pin": [4.5, 0.5], "size": [1, 1], "layers": "0" }
+		]
+	},
+	"ungroup": {
+		"page": [10, 8],
+		"shapes": [
+			{ "name": "plain", "pin": [4.5, 3.5], "size": [1, 1] },
+			{ "name": "hidden-plain", "pin": [8.5, 1.5], "size": [1, 1], "layers": "0" },
+			{ "name": "shows", "pin": [1.5, 5.5], "size": [1, 1] },
+			{ "name": "hides", "pin": [2.75, 6.25], "size": [0.5, 0.5], "layers": "0" }
+		]
+	},
+	"rotate": {
+		"page": [10, 8],
+		"shapes": [
+			{ "name": "plain", "pin": [4.5, 3.5], "size": [1, 1] },
+			{ "name": "hidden-plain", "pin": [8.5, 1.5], "size": [1, 1], "layers": "0" },
+			{ "name": "group", "pin": [2, 5.75], "size": [2, 1.5], "angle": 1.5708, "layers": "0" },
+			{ "name": "shows", "parent": "group", "pin": [0.5, 0.5], "size": [1, 1] },
+			{ "name": "hides", "parent": "group", "pin": [1.75, 1.25], "size": [0.5, 0.5], "layers": "0" }
+		]
+	},
+	"flip": {
+		"page": [10, 8],
+		"shapes": [
+			{ "name": "plain", "pin": [4.5, 3.5], "size": [1, 1] },
+			{ "name": "hidden-plain", "pin": [8.5, 1.5], "size": [1, 1], "layers": "0" },
+			{ "name": "group", "pin": [2, 5.75], "size": [2, 1.5], "flipX": 1, "layers": "0" },
+			{ "name": "shows", "parent": "group", "pin": [0.5, 0.5], "size": [1, 1] },
+			{ "name": "hides", "parent": "group", "pin": [1.75, 1.25], "size": [0.5, 0.5], "layers": "0" }
+		]
+	},
+	"front": {
+		"page": [10, 8],
+		"shapes": [
+			{ "name": "hidden-plain", "pin": [8.5, 1.5], "size": [1, 1], "layers": "0" },
+			{ "name": "plain", "pin": [4.5, 3.5], "size": [1, 1] },
+			{ "name": "group", "pin": [2, 5.75], "size": [2, 1.5], "layers": "0" },
+			{ "name": "shows", "parent": "group", "pin": [0.5, 0.5], "size": [1, 1] },
+			{ "name": "hides", "parent": "group", "pin": [1.75, 1.25], "size": [0.5, 0.5], "layers": "0" }
+		]
+	},
+	"back": {
+		"page": [10, 8],
+		"shapes": [
+			{ "name": "group", "pin": [2, 5.75], "size": [2, 1.5], "layers": "0" },
+			{ "name": "shows", "parent": "group", "pin": [0.5, 0.5], "size": [1, 1] },
+			{ "name": "hides", "parent": "group", "pin": [1.75, 1.25], "size": [0.5, 0.5], "layers": "0" },
+			{ "name": "plain", "pin": [4.5, 3.5], "size": [1, 1] },
+			{ "name": "hidden-plain", "pin": [8.5, 1.5], "size": [1, 1], "layers": "0" }
+		]
+	},
+	"align": {
+		"page": [10, 8],
+		"shapes": [
+			{ "name": "plain", "pin": [4.5, 3.5], "size": [1, 1] },
+			{ "name": "hidden-plain", "pin": [8.5, 1.5], "size": [1, 1], "layers": "0" },
+			{ "name": "group", "pin": [5, 5.75], "size": [2, 1.5], "layers": "0" },
+			{ "name": "shows", "parent": "group", "pin": [0.5, 0.5], "size": [1, 1] },
+			{ "name": "hides", "parent": "group", "pin": [1.75, 1.25], "size": [0.5, 0.5], "layers": "0" }
+		]
+	},
+	"duplicate": {
+		"page": [10, 8],
+		"shapes": [
+			{ "name": "plain", "pin": [4.5, 3.5], "size": [1, 1] },
+			{ "name": "hidden-plain", "pin": [8.5, 1.5], "size": [1, 1], "layers": "0" },
+			{ "name": "group", "pin": [2, 5.75], "size": [2, 1.5], "layers": "0" },
+			{ "name": "shows", "parent": "group", "pin": [0.5, 0.5], "size": [1, 1] },
+			{ "name": "hides", "parent": "group", "pin": [1.75, 1.25], "size": [0.5, 0.5], "layers": "0" },
+			{ "name": "group", "pin": [2.3, 5.45], "size": [2, 1.5], "layers": "0" },
+			{ "name": "shows", "parent": "group", "pin": [0.5, 0.5], "size": [1, 1] },
+			{ "name": "hides", "parent": "group", "pin": [1.75, 1.25], "size": [0.5, 0.5], "layers": "0" }
+		]
+	},
+	"fit": {
+		"page": [8.5104, 6.0104],
+		"shapes": [
+			{ "name": "plain", "pin": [3.7552, 2.7552], "size": [1, 1] },
+			{ "name": "hidden-plain", "pin": [7.7552, 0.7552], "size": [1, 1], "layers": "0" },
+			{ "name": "group", "pin": [1.2552, 5.0052], "size": [2, 1.5], "layers": "0" },
+			{ "name": "shows", "parent": "group", "pin": [0.5, 0.5], "size": [1, 1] },
+			{ "name": "hides", "parent": "group", "pin": [1.75, 1.25], "size": [0.5, 0.5], "layers": "0" }
+		]
+	},
+	"fit-without-plain": {
+		"page": [2.5104, 2.0104],
+		"shapes": [
+			{ "name": "group", "pin": [1.2552, 1.0052], "size": [2, 1.5], "layers": "0" },
+			{ "name": "shows", "parent": "group", "pin": [0.5, 0.5], "size": [1, 1] },
+			{ "name": "hides", "parent": "group", "pin": [1.75, 1.25], "size": [0.5, 0.5], "layers": "0" }
+		]
+	},
+	"fit-only-hidden": {
+		"page": [8.5104, 6.0104],
+		"shapes": [
+			{ "name": "plain", "pin": [3.7552, 2.7552], "size": [1, 1] },
+			{ "name": "hidden-plain", "pin": [7.7552, 0.7552], "size": [1, 1], "layers": "0" },
+			{ "name": "group", "pin": [1.2552, 5.0052], "size": [2, 1.5], "layers": "0" },
+			{ "name": "shows", "parent": "group", "pin": [0.5, 0.5], "size": [1, 1], "layers": "0" },
+			{ "name": "hides", "parent": "group", "pin": [1.75, 1.25], "size": [0.5, 0.5], "layers": "0" }
+		]
+	},
+	"glue": {
+		"note": 2,
+		"page": [10, 8],
+		"shapes": [
+			{ "name": "plain", "pin": [4.5, 3.5], "size": [1, 1] },
+			{ "name": "hidden-plain", "pin": [8.5, 1.5], "size": [1, 1], "layers": "0" },
+			{ "name": "group", "pin": [2, 5.75], "size": [2, 1.5], "layers": "0" },
+			{ "name": "shows", "parent": "group", "pin": [0.5, 0.5], "size": [1, 1] },
+			{ "name": "hides", "parent": "group", "pin": [1.75, 1.25], "size": [0.5, 0.5], "layers": "0" },
+			{ "name": "line", "pin": [3, 4.25], "size": [2, -1.5], "layers": "2" }
+		]
+	},
+	"auto-connect": {
+		"note": 2,
+		"page": [10, 8],
+		"shapes": [
+			{ "name": "plain", "pin": [4.5, 3.5], "size": [1, 1] },
+			{ "name": "hidden-plain", "pin": [8.5, 1.5], "size": [1, 1], "layers": "0" },
+			{ "name": "group", "pin": [2, 5.75], "size": [2, 1.5], "layers": "0" },
+			{ "name": "shows", "parent": "group", "pin": [0.5, 0.5], "size": [1, 1] },
+			{ "name": "hides", "parent": "group", "pin": [1.75, 1.25], "size": [0.5, 0.5], "layers": "0" },
+			{ "name": "Dynamic connector", "pin": [3.25, 4.875], "size": [-2.5, 1.75], "layers": "2" }
+		]
+	},
+	"auto-connect-from": {
+		"note": 2,
+		"page": [10, 8],
+		"shapes": [
+			{ "name": "plain", "pin": [2, 4.125], "size": [1, 1] },
+			{ "name": "hidden-plain", "pin": [8.5, 1.5], "size": [1, 1], "layers": "0" },
+			{ "name": "group", "pin": [2, 5.75], "size": [2, 1.5], "layers": "0" },
+			{ "name": "shows", "parent": "group", "pin": [0.5, 0.5], "size": [1, 1] },
+			{ "name": "hides", "parent": "group", "pin": [1.75, 1.25], "size": [0.5, 0.5], "layers": "0" },
+			{ "name": "Dynamic connector", "pin": [2, 4.8125], "size": [0.25, -0.375], "layers": "2" }
+		]
+	},
+	"spatial": {
+		"note": "shows:group between: hides:group hidden-plain:hidden-plain",
+		"page": [10, 8],
+		"shapes": [
+			{ "name": "plain", "pin": [4.5, 3.5], "size": [1, 1] },
+			{ "name": "hidden-plain", "pin": [8.5, 1.5], "size": [1, 1], "layers": "0" },
+			{ "name": "group", "pin": [2, 5.75], "size": [2, 1.5], "layers": "0" },
+			{ "name": "shows", "parent": "group", "pin": [0.5, 0.5], "size": [1, 1] },
+			{ "name": "hides", "parent": "group", "pin": [1.75, 1.25], "size": [0.5, 0.5], "layers": "0" }
+		]
+	}
+}

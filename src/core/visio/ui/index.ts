@@ -51,7 +51,7 @@ export * from './formatting';
 export * from './shape-arrange';
 
 export * from './selection';
-export { visioHidesMembers } from '../visibility';
+export { visioHidesMembers, visioShows } from '../visibility';
 export { FORMATTING_COMPUTED } from '../edit-formatting-commands';
 export {
 	PROTECTED_BACKGROUNDS,

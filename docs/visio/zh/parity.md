@@ -1551,8 +1551,8 @@ Process > Create New 会在当前页面之后插入一个页面，并用页面�
 - **Home > Arrange > Position > Auto Align & Space** 把形状中心聚成行和列，把每个簇对齐到共同的中心线，并均匀分隔行和列（至少 0.25 英寸）。
   它不像 Visio 的命令那样跟随连接线流向。
 - **Home > Editing > Layers > Assign to Layer...** 在顶层形状上写入 `LayerMember`，并可在同一事务中向页面的 Layer 节添加新图层（`assign-layers`）。
-  混合成员关系按形状保留。组、锁定的图层、由公式驱动的成员关系以及读取 `LayerMember` 的公式会被拒绝。位于未锁定图层上的分层形状现在可以移动；
-  分层形状的格式设置、调整大小、复制、分组和排序仍被拒绝。
+  混合成员关系按形状保留。组、锁定的图层、由公式驱动的成员关系以及读取 `LayerMember` 的公式会被拒绝。位于未锁定图层上的分层形状可以移动、组合和取消组合；
+  在此绘制的分层形状的格式设置、调整大小、复制和排序仍被拒绝。
 - **Home > Editing > Select > Select by Type...** 按形状类型（形状、组、连接线和线条、纯文本形状、图片和对象）、按图层或按母版 ID 进行选择
   （母版名称未建模；以实例名称标示各项）。
 - **Home > Paste Special...**：Visio shapes（查看器自己的形状剪贴板）、Unformatted text（新建文本框）和 Picture（通过图片插入编辑插入 PNG、JPEG 或 GIF）。

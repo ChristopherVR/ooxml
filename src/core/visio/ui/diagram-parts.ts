@@ -6,6 +6,7 @@ import {
 	VISIO_CONTAINER_MARGIN,
 } from '../edit-diagram-parts-commands';
 import { listPosition } from '../container-relationships';
+import { visioShows } from '../visibility';
 import { visioPageEditToDrawing } from './page-edit';
 import type {
 	VisioCalloutStyle,
@@ -71,7 +72,7 @@ export function visioContainerCommand(
 ): VisioInsertContainerEdit | undefined {
 	if (shapeIds.length > 1000 || new Set(shapeIds).size !== shapeIds.length) return undefined;
 	const members = shapeIds.map((id) => topLevel(page, id));
-	if (members.some((shape) => !shape || shape.hidden)) return undefined;
+	if (members.some((shape) => !shape || !visioShows(shape))) return undefined;
 	const list = style === 'vertical-list' || style === 'horizontal-list';
 	if (
 		list &&
@@ -186,7 +187,7 @@ export function visioCalloutCommand(
 ): VisioInsertCalloutEdit | undefined {
 	if (shapeIds.length !== 1) return undefined;
 	const target = topLevel(page, shapeIds[0]!);
-	if (!target || target.hidden || target.kind === 'connector' || !(target.width > 0))
+	if (!target || !visioShows(target) || target.kind === 'connector' || !(target.width > 0))
 		return undefined;
 	if (!(target.height > 0)) return undefined;
 	let shapeId: string;

@@ -60,6 +60,14 @@ export function visioHidesMembers(shape: VisioShape): boolean {
 }
 
 /**
+ * Whether the shape or something in it shows. A group its layers hide is still there while a member
+ * shows: Visio moves, formats, groups and connects it (`hidden-groups-native.md`).
+ */
+export function visioShows(shape: VisioShape): boolean {
+	return !shape.hidden || (!visioHidesMembers(shape) && shape.children.some(visioShows));
+}
+
+/**
  * Resolve saved display visibility, optionally replacing page-local layer Visible flags.
  * Returns frozen preorder records in a frozen array. The source references stay live.
  *

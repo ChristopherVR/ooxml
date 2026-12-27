@@ -2,6 +2,7 @@ import type { VisioMatrix, VisioPage, VisioShape } from '../model';
 import type { VisioGeometryEdit } from '../edit-commands';
 import type { VisioConnectorRoute } from '../edit-connector-commands';
 import { localPoint } from '../edit-connector-world';
+import { visioShows } from '../visibility';
 
 /** A point in the scene's y-up page coordinates (physical page inches). */
 export interface VisioScenePoint {
@@ -35,7 +36,7 @@ export function visioGlueableShape(shape: VisioShape | undefined): shape is Visi
 		!!shape &&
 		((shape.kind === 'shape' && !shape.children.length) ||
 			(shape.kind === 'group' && !shape.masterId && shape.children.length > 0)) &&
-		!shape.hidden &&
+		visioShows(shape) &&
 		shape.width > 0 &&
 		shape.height > 0
 	);

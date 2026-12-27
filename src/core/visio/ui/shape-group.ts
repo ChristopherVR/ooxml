@@ -1,18 +1,19 @@
 import type { VisioPage, VisioShape } from '../model';
 import type { VisioGroupShapesEdit, VisioUngroupShapeEdit } from '../edit-group-commands';
+import { visioShows } from '../visibility';
 import { visioShapePageBounds } from './diagram-parts';
 import { visioStencilShape } from './formatting';
 import { connectorsFromShape, hasLockedLayer, topShapeById } from './page-shape-index';
 import { visioLocalRotationShape } from './shape-rotation';
 import { visioNextShapeId } from './shape-id';
 
-/** Model-level scope of Group and Ungroup: visible, unlayered, local 2D trees and 2D stencil
- * shapes, which stay instances of their master inside the group. Connectors may be glued to them.
+/** Model-level scope of Group and Ungroup: local 2D trees and 2D stencil shapes of which
+ * something shows, off locked layers. Stencil shapes stay instances of their master inside the group. Connectors may be glued to them.
  * Source locks, formulas and glue remain authoritative in core admission.
  */
 function groupable(page: VisioPage, id: string): VisioShape | undefined {
 	const shape = visioLocalRotationShape(page, id, true, true);
-	if (shape) return shape.layerIds?.length ? undefined : shape;
+	if (shape) return hasLockedLayer(page, shape) ? undefined : shape;
 	const stencil = visioStencilShape(page, id);
 	return stencil &&
 		stencil.width > 0 &&
@@ -42,7 +43,7 @@ function groupableConnector(page: VisioPage, id: string, members: ReadonlySet<st
 			if (row.fromCell !== 'BeginX' && row.fromCell !== 'EndX') return false;
 			if (members.has(row.toShapeId)) return !!groupable(page, row.toShapeId);
 			const target = topShapeById(page, row.toShapeId);
-			return !!target && !target.hidden && (target.kind === 'shape' || target.kind === 'group');
+			return !!target && visioShows(target) && (target.kind === 'shape' || target.kind === 'group');
 		}) &&
 		!page.connectors.some((row) => row.toShapeId === id)
 	);

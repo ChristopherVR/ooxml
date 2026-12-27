@@ -1648,8 +1648,8 @@ et sa synchronisation automatique du nom de page ne sont pas reproduits.
   formes de premier niveau et peut ajouter de nouveaux calques à la section Layer de la page dans la même
   transaction (`assign-layers`). Les appartenances mixtes restent par forme. Les groupes, les calques
   verrouillés, l'appartenance pilotée par formule et les formules lisant `LayerMember` sont refusés.
-  Les formes en calque sur des calques déverrouillés peuvent désormais être déplacées ; la mise en forme, le redimensionnement,
-  la duplication, le regroupement et l'ordre des formes en calque sont toujours refusés.
+  Les formes sur des calques déverrouillés peuvent être déplacées, groupées et dissociées ; la mise en forme, le redimensionnement,
+  la duplication et l'ordre des formes en calque dessinées ici sont toujours refusés.
 - **Home > Editing > Select > Select by Type...** sélectionne par type de forme (formes,
   groupes, connecteurs et lignes, formes de texte seul, images et objets), par calque
   ou par ID de masque (les noms de masque ne sont pas modélisés ; un nom d'instance étiquette chacun).
