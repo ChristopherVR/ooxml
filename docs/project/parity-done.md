@@ -4568,6 +4568,17 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Editing and slide show
 
+- [x] **P1** Slide-show narration and camera clips in a Cameo. Record > From Beginning and From
+      Current Slide record the microphone for each slide while the show runs (pause, continue,
+      stop); keeping it puts a hidden sound marked `p:audio/@isNarration` and the time of the slide
+      on each slide, in one undo step. Clear Recording clears timings or narrations on one slide or
+      all, never a sound without the mark. Record camera clip takes the place, shape, outline,
+      shadow, order and animations of the slide's Cameo, and Reset to Cameo turns it back. In all
+      five bindings and on phones; `disabledFeatures: ['recordNarration']` keeps the microphone out.
+      PowerPoint 16 opened the files without repair, read the sounds, times and clip, and kept the
+      mark when it saved them; recording was tried in Chromium with a generated sound and picture
+      only (`narration.test.ts`, `cameo-clip.test.ts`, `record-narration.spec.ts`,
+      `record-cameo.spec.ts`, 2026-12-27).
 - [x] **P2** Rehearse with Coach (Slide Show tab, all five bindings): a start dialog, tips during
       the show and in Presenter View, and a report. Pauses, pitch and loudness are measured from the
       sound on the device, which is never recorded. Filler words, repeats, wording, reading from the

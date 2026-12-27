@@ -1876,9 +1876,16 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       storage of its host (16 MiB in all, about six minutes; far less from browser to browser) stays with
       its author, and a recording that cannot be converted or inserted is lost
       (`web-components/clip-recorder.ts`).
-- [ ] **P1** Slide-show narration, recording directly into a styled Cameo and native PowerPoint
-      recording interoperability remain open. A sound recorded with Insert > Audio > Record Audio is
-      an ordinary embedded WAV file, up to ten minutes long; it was not played in desktop PowerPoint.
+- [ ] **P2** Recording a slide show keeps the voice and the time of each slide. Open: the camera is
+      not recorded while the show runs, nor are the pen, the laser pointer and the moments of
+      clicks; a free-form Cameo frame becomes a rectangle for its clip; the editors do not draw the
+      icon of a sound, so a narration is not seen on its slide; two people who record the same slide
+      of a shared session at once can leave two narrations on it. Nobody has listened to a recorded
+      file in PowerPoint, nor to a sound of Insert > Audio > Record Audio (an ordinary embedded WAV
+      file, up to ten minutes long).
+- [ ] **P2** Somebody who joins a browser-to-browser session without the file cannot save the
+      presentation while a picture of it has not reached them: saving stops with "missing local
+      image part" instead of keeping the rest and saying which picture is missing.
 
 - [ ] **P2** Start changes stay refused, with the reason in the Start field, for On Click and
       for the first effect of a triggered (interactive) sequence, for interactive sequences with
