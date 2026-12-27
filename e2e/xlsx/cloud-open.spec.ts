@@ -84,8 +84,9 @@ for (const framework of FRAMEWORKS)
 		const graph = await graphDouble(page);
 		await openLanding(page, framework);
 		await page.locator('#onedrive').click();
-		const dialog = page.getByRole('dialog', { name: 'Open from OneDrive' });
+		const dialog = page.locator('ooxml-demo-cloud-picker');
 		await dialog.getByRole('button', { name: 'Sign in', exact: true }).click();
+		await page.getByText('Quick personal test').click();
 		await page.getByLabel('Access token').fill('test-token');
 		await page.getByRole('button', { name: 'Continue' }).click();
 		await dialog.locator('[data-view="files"]').click();

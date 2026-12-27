@@ -55,6 +55,7 @@ async function openPlan(page: Page, path: string, driveId?: string): Promise<One
 	await fileBackstage(viewer, 'open');
 	await viewer.locator('office-ui-open-places').getByRole('tab', { name: 'OneDrive' }).click();
 	await viewer.getByRole('button', { name: 'Sign in', exact: true }).click();
+	await page.getByText('Quick personal test').click();
 	await page.getByLabel('Access token').fill(ONEDRIVE_TEST_TOKEN);
 	await page.getByRole('button', { name: 'Continue', exact: true }).click();
 	await viewer.getByRole('button', { name: 'Recent', exact: true }).click();

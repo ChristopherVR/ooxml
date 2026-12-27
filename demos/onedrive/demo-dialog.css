@@ -1,0 +1,96 @@
+/* The Office colours (docs/suite/pages-design.md) for both dialogs: the page of a demo sets none. */
+:host {
+	display: contents;
+	color-scheme: light;
+}
+:host(.dark-page) {
+	color-scheme: dark;
+}
+.frame {
+	--office-font: 'Segoe UI', system-ui, sans-serif;
+	--office-background: light-dark(#ffffff, #202228);
+	--office-popover: light-dark(#ffffff, #202228);
+	--office-surface: light-dark(#f7f8fa, #2a2d34);
+	--office-selected: light-dark(#e7eef8, #29384c);
+	--office-border: light-dark(#e3e6eb, #34383f);
+	--office-control-border: light-dark(#8a8886, #8a8f99);
+	--office-foreground: light-dark(#242424, #f0f0f0);
+	--office-popover-foreground: light-dark(#242424, #f0f0f0);
+	--office-muted-foreground: light-dark(#616161, #b5b5b5);
+	--office-accent: light-dark(#0f6cbd, #479ef5);
+	--office-accent-hover: light-dark(#115ea3, #62abf5);
+	--office-accent-ink: light-dark(#0f6cbd, #479ef5);
+	--office-accent-foreground: light-dark(#ffffff, #0a0a0a);
+	--office-ring: light-dark(#0f6cbd, #479ef5);
+	--office-danger: light-dark(#b4233c, #ff8585);
+	--office-overlay: rgb(0 0 0 / 45%);
+}
+form {
+	display: grid;
+	gap: var(--office-space-4);
+}
+p {
+	margin: 0;
+}
+label {
+	display: grid;
+	gap: var(--office-space-1-5);
+	font-weight: var(--office-font-weight-bold);
+}
+input,
+select {
+	box-sizing: border-box;
+	width: 100%;
+	height: var(--office-field-height-lg);
+	padding: 0 var(--office-space-3);
+	border: var(--office-border-width) solid var(--office-control-border);
+	border-radius: var(--office-radius);
+	background: var(--office-background);
+	color: inherit;
+	font: inherit;
+	font-weight: 400;
+}
+input[aria-invalid='true'] {
+	border-color: var(--office-danger);
+}
+input:focus-visible,
+select:focus-visible,
+summary:focus-visible {
+	outline: var(--office-focus-width) solid var(--office-ring);
+	outline-offset: calc(-1 * var(--office-border-width));
+}
+small,
+.lead {
+	color: var(--office-muted-foreground);
+	font-weight: 400;
+}
+small {
+	font-size: var(--office-font-size);
+}
+.error {
+	color: var(--office-danger);
+}
+.error:empty {
+	display: none;
+}
+details {
+	border-radius: var(--office-radius-md);
+	background: var(--office-surface);
+}
+summary {
+	padding: var(--office-space-2-5) var(--office-space-3);
+	border-radius: inherit;
+	color: var(--office-accent-ink);
+	font-weight: var(--office-font-weight-bold);
+	cursor: pointer;
+}
+details label {
+	padding: var(--office-space-1) var(--office-space-3) var(--office-space-3);
+}
+@media (max-width: 640px) {
+	input,
+	select {
+		height: var(--office-target-size-touch);
+		font-size: var(--office-font-size-touch);
+	}
+}

@@ -49,9 +49,9 @@ async function openStored(page: Page): Promise<OneDriveGraphDouble> {
 		.click();
 	const cloud = editor(page).locator('office-ui-cloud-files');
 	await cloud.getByRole('button', { name: 'Sign in', exact: true }).click();
-	const dialog = page.getByRole('dialog', { name: 'Connect OneDrive (demo)' });
-	await dialog.getByLabel('Access token').fill(ONEDRIVE_TEST_TOKEN);
-	await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
+	await page.getByText('Quick personal test').click();
+	await page.getByLabel('Access token').fill(ONEDRIVE_TEST_TOKEN);
+	await page.getByRole('button', { name: 'Continue', exact: true }).click();
 	await cloud.locator('[data-view="recent"]').click();
 	await cloud.getByRole('option', { name: /Plan\.docx/ }).click();
 	await expect(fileNameLabel(page)).toHaveText('Plan.docx', { timeout: 30_000 });

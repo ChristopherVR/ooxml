@@ -64,9 +64,9 @@ export async function openReview(page: Page, { isLive = true } = {}): Promise<On
 	await backstage.locator('[data-pptx-backstage-nav-item]', { hasText: /^\s*Open\s*$/u }).click();
 	await backstage.getByRole('tab', { name: 'OneDrive', exact: true }).click();
 	await backstage.getByRole('button', { name: 'Sign in', exact: true }).click();
-	const signIn = page.getByRole('dialog', { name: 'Connect OneDrive (demo)' });
-	await signIn.getByLabel('Access token').fill(ONEDRIVE_TEST_TOKEN);
-	await signIn.getByRole('button', { name: 'Continue', exact: true }).click();
+	await page.getByText('Quick personal test').click();
+	await page.getByLabel('Access token').fill(ONEDRIVE_TEST_TOKEN);
+	await page.getByRole('button', { name: 'Continue', exact: true }).click();
 	await backstage.getByRole('option', { name: /Quarterly review/iu }).click();
 	await expect(backstage).toBeHidden({ timeout: 30_000 });
 	await expect

@@ -177,6 +177,7 @@ export async function openCloudPlace(page: Page) {
 
 export async function signIn(page: Page) {
 	await editor(page).getByRole('button', { name: 'Sign in', exact: true }).first().click();
+	await page.getByText('Quick personal test').click();
 	await page.getByLabel('Access token').fill('test-token');
 	await page.getByRole('button', { name: 'Continue' }).click();
 	await expect(editor(page).locator('office-ui-cloud-files [data-entry]').first()).toBeVisible();

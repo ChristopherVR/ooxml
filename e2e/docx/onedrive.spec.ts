@@ -29,9 +29,9 @@ async function openOneDrivePlace(page: Page): Promise<void> {
 
 async function signIn(page: Page): Promise<void> {
 	await cloud(page).getByRole('button', { name: 'Sign in', exact: true }).click();
-	const dialog = page.getByRole('dialog', { name: 'Connect OneDrive (demo)' });
-	await dialog.getByLabel('Access token').fill(ONEDRIVE_TEST_TOKEN);
-	await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
+	await page.getByText('Quick personal test').click();
+	await page.getByLabel('Access token').fill(ONEDRIVE_TEST_TOKEN);
+	await page.getByRole('button', { name: 'Continue', exact: true }).click();
 	await expect(cloud(page).locator('[data-view="recent"]')).toBeVisible();
 }
 
@@ -91,11 +91,11 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 		await page.goto(`/?framework=${framework}`);
 		await page.locator('html[data-demo-ready="true"]').waitFor({ state: 'attached' });
 		await page.locator('#onedrive').click();
-		const dialog = page.getByRole('dialog', { name: 'Open from OneDrive' });
+		const dialog = page.locator('ooxml-demo-cloud-picker');
 		await dialog.getByRole('button', { name: 'Sign in', exact: true }).click();
-		const signInDialog = page.getByRole('dialog', { name: 'Connect OneDrive (demo)' });
-		await signInDialog.getByLabel('Access token').fill(ONEDRIVE_TEST_TOKEN);
-		await signInDialog.getByRole('button', { name: 'Continue', exact: true }).click();
+		await page.getByText('Quick personal test').click();
+		await page.getByLabel('Access token').fill(ONEDRIVE_TEST_TOKEN);
+		await page.getByRole('button', { name: 'Continue', exact: true }).click();
 		await dialog.locator('[data-view="recent"]').click();
 		await dialog.getByRole('option', { name: /Plan\.docx/ }).click();
 		await expect(dialog).toBeHidden();

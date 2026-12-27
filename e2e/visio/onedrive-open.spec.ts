@@ -36,6 +36,7 @@ async function showCloud(page: Page): Promise<void> {
 	await fileBackstage(viewer, 'open');
 	await viewer.locator('office-ui-open-places').getByRole('tab', { name: 'OneDrive' }).click();
 	await viewer.getByRole('button', { name: 'Sign in', exact: true }).click();
+	await page.getByText('Quick personal test').click();
 	await page.getByLabel('Access token').fill(ONEDRIVE_TEST_TOKEN);
 	await page.getByRole('button', { name: 'Continue', exact: true }).click();
 	await expect(viewer.getByRole('button', { name: 'Recent', exact: true })).toBeVisible();
@@ -169,8 +170,9 @@ for (const [framework, path] of Object.entries(paths))
 		const cloud = await routeOneDriveGraph(page, await seeds());
 		await page.goto(path.replace('?sample=1', ''));
 		await page.locator('#start-onedrive').click();
-		const dialog = page.getByRole('dialog', { name: 'Open from OneDrive' });
+		const dialog = page.locator('ooxml-demo-cloud-picker');
 		await dialog.getByRole('button', { name: 'Sign in', exact: true }).click();
+		await page.getByText('Quick personal test').click();
 		await page.getByLabel('Access token').fill(ONEDRIVE_TEST_TOKEN);
 		await page.getByRole('button', { name: 'Continue', exact: true }).click();
 		await dialog.getByRole('button', { name: 'My files', exact: true }).click();

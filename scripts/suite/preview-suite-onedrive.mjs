@@ -39,6 +39,21 @@ const built = await Bun.build({
 	minify: true,
 	outdir: resolve(OUT, 'demo-onedrive'),
 	naming: { entry: 'index.js', chunk: '[name]-[hash].js' },
+	plugins: [
+		{
+			name: 'raw-css',
+			setup(build) {
+				build.onResolve({ filter: /\.css\?raw$/ }, ({ path, importer }) => ({
+					path: resolve(dirname(importer), path.slice(0, -'?raw'.length)),
+					namespace: 'raw-css',
+				}));
+				build.onLoad({ filter: /\.css$/, namespace: 'raw-css' }, async ({ path }) => ({
+					contents: `export default ${JSON.stringify(await readFile(path, 'utf8'))};`,
+					loader: 'js',
+				}));
+			},
+		},
+	],
 });
 if (!built.success) {
 	for (const log of built.logs) console.error(log);

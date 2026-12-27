@@ -57,7 +57,7 @@ them itself. A host that removes the `open` capability hides the page and the pl
 The Word demo passes `createDemoOneDriveProvider` from `demos/onedrive` by default. Sign in from
 File > Open > OneDrive: set `VITE_ONEDRIVE_CLIENT_ID` (and optionally `VITE_ONEDRIVE_AUTHORITY`) in
 `demos/docx/demo-vanilla/.env.local` to use your own Entra app registration through MSAL, enter a client ID in the
-demo dialog, or paste a Graph Explorer token into its "Access token" field. Register the demo's origin
+demo dialog, or paste a Graph Explorer token under "Quick personal test with an access token". Register the demo's origin
 (with a trailing slash) as a single-page application redirect URI. The demo edits only files on the
 signed-in user's own drive; other files open read-only.
 

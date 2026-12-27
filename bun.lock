@@ -53,6 +53,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@azure/msal-browser": "5.31.2",
+        "lit": "^3.3.3",
         "ooxml-core": "workspace:*",
         "ooxml-ui": "workspace:*",
       },

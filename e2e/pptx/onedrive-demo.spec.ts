@@ -46,9 +46,9 @@ async function openInBackstage(page: Page, name: string): Promise<void> {
 	await expect(signIn.or(options)).toBeVisible();
 	if (await signIn.isVisible()) {
 		await signIn.click();
-		const dialog = page.getByRole('dialog', { name: 'Connect OneDrive (demo)' });
-		await dialog.getByLabel('Access token').fill(ONEDRIVE_TEST_TOKEN);
-		await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
+		await page.getByText('Quick personal test').click();
+		await page.getByLabel('Access token').fill(ONEDRIVE_TEST_TOKEN);
+		await page.getByRole('button', { name: 'Continue', exact: true }).click();
 	}
 	await backstage.getByRole('option', { name: new RegExp(name, 'iu') }).click();
 	// Opening closes File and replaces the deck that was showing (the title bar names the file).
