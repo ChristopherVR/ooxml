@@ -92,7 +92,7 @@ function changesOf(
 				added.set(start, {
 					items: [...(before?.items ?? []), ...items],
 					by: [...(before?.by ?? []), ...by],
-					order: before?.order ?? order,
+					order: [...(before?.order ?? []), ...items.map(() => order)],
 				});
 			}
 			offset = edit.toStart + change.toEnd - end;
@@ -150,6 +150,14 @@ function versionOf(base: readonly Char[][], next: readonly Char[][], letters: st
 	}
 	parts.at(-1)!.before = next.slice(place).flat();
 	return { parts, edits: allEdits };
+}
+
+/** What one version put in at a place that belongs there in that `order`. */
+function pieceOf(added: Added, order: number): Added {
+	if (added.isApart) {
+		return added.order[0] === order ? added : { ...added, items: [] };
+	}
+	return { ...added, items: added.items.filter((_item, at) => added.order[at] === order) };
 }
 
 const isReadable = ({ char }: Char): boolean => /[\p{L}\p{N}]/u.test(char);
@@ -232,13 +240,22 @@ export function rebaseTextSegments(
 		for (let at = 0; at <= last; at++) {
 			const [theirOwn, myOwn] = [other.added.get(at), own.added.get(at)];
 			if (theirOwn && myOwn) {
-				const isMineFirst = myOwn.order < theirOwn.order;
-				const [first, second] = isMineFirst ? [myOwn, theirOwn] : [theirOwn, myOwn];
-				pushAdded(first);
-				if (runTogether(textOf(first.items), textOf(second.items))) {
-					add({ ...second.items[0]!, char: ' ' });
+				// A word put in by one goes before the word that the other changed, not into it.
+				let last: { by: Added; items: Char[] } | undefined;
+				for (const order of [0, 1, 2]) {
+					for (const by of [theirOwn, myOwn]) {
+						const piece = pieceOf(by, order);
+						const { items } = piece;
+						if (items.length === 0) {
+							continue;
+						}
+						if (last && last.by !== by && runTogether(textOf(last.items), textOf(items))) {
+							add({ ...items[0]!, char: ' ' });
+						}
+						pushAdded(piece);
+						last = { by, items };
+					}
 				}
-				pushAdded(second);
 			} else {
 				pushAdded(theirOwn);
 				pushAdded(myOwn);

@@ -510,6 +510,10 @@ describe('typing by two people in one paragraph', () => {
 		['Total 150 euro', 'Total 125 units euro', 'Total 175 euro', 'Total 175 units euro', true],
 		['beta 150 off', '175 off', 'better 150 off', 'better 175 off', false],
 		['at 2024 on', 'at noon 19 on', 'at 3 on', 'at noon 3 on', true],
+		// Where a word was put in before the changed one, the other's goes there too, not into that one.
+		['2024 net', 'Ann 2024 net', 'about 78720 net', 'about Ann 78720 net', false],
+		['2024 net', 'about 78720 net', 'Ann 2024 net', 'Ann about 78720 net', false],
+		['house net', 'red house net', 'big mouse net', 'big red mouse net', false],
 		// Which one is the changed one cannot be told: nothing goes.
 		['a b c', 'x y z c', 'a six c', 'x six y z c', false],
 		['a gamma d', 'a one two d', 'a six d', 'a six one two d', false],

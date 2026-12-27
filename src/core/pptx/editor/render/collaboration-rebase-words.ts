@@ -19,8 +19,8 @@ export interface Added {
 	items: Char[];
 	/** The change that each of them belongs to, by its place in `Version.edits`. */
 	by: number[];
-	/** 0: the end of a changed word, 1: an insertion by itself, 2: the start of a changed word. */
-	order: number;
+	/** Of each. 0: the end of a changed word, 1: an insertion by itself, 2: the start of a changed word. */
+	order: number[];
 	/** Not to be run together with what is around it. */
 	isApart?: boolean;
 }
@@ -145,9 +145,10 @@ export function settleWords(
 					if (item) {
 						const stays = (_: unknown, place: number) => item.by[place] !== number;
 						const [items, by] = [item.items.filter(stays), item.by.filter(stays)];
+						const order = item.order.filter(stays);
 						added.delete(at);
 						if (items.length > 0) {
-							added.set(at, { ...item, items, by });
+							added.set(at, { ...item, items, by, order });
 						}
 					}
 					if (at < end - starts[index]!) {
@@ -208,7 +209,7 @@ export function settleWords(
 		added.set(place - starts[index]!, {
 			items: [...(before?.items ?? []), ...more],
 			by: [...(before?.by ?? []), ...more.map(() => -1)],
-			order: before?.order ?? 1,
+			order: [...(before?.order ?? []), ...more.map(() => before?.order.at(-1) ?? 1)],
 			isApart: true,
 		});
 	};
