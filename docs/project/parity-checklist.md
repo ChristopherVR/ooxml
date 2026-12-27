@@ -2458,6 +2458,11 @@ installed Visio 16 build is used to check that saved files open without repair.
       it is the only such cell. Visio 16 changes 2 to 7 percent of its pixels, by a rule that is not
       known: 2 to 3 of 255 levels off in noise, and 25 with the rule of other pictures (`src/core/visio/__fixtures__/picture-adjust-native.md`).
 
+- [ ] **P2** In WebKit (Safari) a Visio picture smaller than an inch with another Brightness, Contrast or
+      Gamma can be missing on the page: WebKit rounds what a filter takes in down to whole units, which
+      are inches there. Glows, shadows and soft edges are drawn in smaller units for this
+      (`applyFilter` in `src/ui/src/visio/render-effects.ts`); pictures are not yet.
+
 - [ ] **P3** Gamma and Transparency of a Visio picture have no control in Picture Format, only their
       ShapeSheet cells.
 

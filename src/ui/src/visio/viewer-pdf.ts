@@ -166,10 +166,10 @@ async function exportPages(
 			// Those of the last page were kept till now, since this one often has them too.
 			if (held.length > 1) held.shift()!();
 		}
-		// Effects show what is in the pictures, so these have their filters by now.
 		// Without a font to embed, text makes the page a picture, which has its effects.
 		const archived =
 			options.pdfA && !fontSet.fonts.length && !!parsed.querySelector('text')?.textContent.trim();
+		// After the filters above, since a glow or a reflection shows what is in a picture.
 		const simpler = !archived && (await bakeEffects(doc, parsed, images, fontSet));
 		await bakePictureTones(doc, parsed, images);
 		const hrefs = collectSvgImages(parsed).slice(0, MAX_IMAGES_PER_PAGE);
