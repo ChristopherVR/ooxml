@@ -2,13 +2,14 @@
 // Keys at the edges of table cells and over text selected across them: the cells stay, in tables
 // with merged cells too, and what is typed in them is saved.
 import JSZip from 'jszip';
-import { loadDocx } from 'ooxml-core/docx';
+import { loadDocx, type Block } from 'ooxml-core/docx';
 import { undo } from 'prosemirror-history';
 import type { Node } from 'prosemirror-model';
 import { TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it } from 'vitest';
 import { docx } from '../../../core/docx/test-support/compare-docs';
+import { openBlocksEditor } from './header-footer-editor';
 import { DocxEditorElement, registerDocxEditor } from './index';
 
 registerDocxEditor();
@@ -153,4 +154,31 @@ describe.each([false, true])('the cells of a table (merged: %s)', (merged) => {
 		expect(shape(view)).toEqual(whole.slice(1));
 		expect(view.state.selection.$from.parent.textContent).toBe('A1');
 	});
+});
+
+it('keeps the cells in a header too, whose text goes on being stored', () => {
+	const [slot, body] = [document.createElement('div'), document.createElement('div')];
+	slot.append(body);
+	document.body.append(slot);
+	let view!: EditorView;
+	let stored: Block[] = [];
+	openBlocksEditor(
+		slot,
+		body,
+		[{ type: 'paragraph', id: 'h', runs: [{ text: 'Head' }] }],
+		(blocks) => (stored = blocks),
+		{ activate: (active) => (view = active) },
+	);
+	select(view, 'Head', 4);
+	view.pasteHTML(
+		'<table><tr><td>a1</td><td>b1</td></tr><tr><td>a2</td><td>b2</td></tr></table>',
+		new Event('paste') as ClipboardEvent,
+	);
+	select(view, 'a1', 1, 'b2');
+	press(view, 'Delete');
+	select(view, 'Head', 4);
+	view.dispatch(view.state.tr.insertText(' later'));
+	const [first, table] = stored;
+	expect(first).toMatchObject({ runs: [{ text: 'Head later' }] });
+	expect(table?.type === 'table' && table.rows.map((row) => row.length)).toEqual([2, 2]);
 });

@@ -11,8 +11,13 @@ import {
 	type ReviewDisplayMode,
 	type StyleCatalogs,
 } from 'ooxml-core/docx';
-import { pastedFieldsPlugin, positionalTabInputPlugin } from 'ooxml-core/docx/ui';
-import { CARRIES_ANCHORS_META, staleTextblocks } from 'ooxml-core/docx/ui';
+import {
+	CARRIES_ANCHORS_META,
+	cellTextSelectionPlugin,
+	pastedFieldsPlugin,
+	positionalTabInputPlugin,
+	staleTextblocks,
+} from 'ooxml-core/docx/ui';
 import { BOOKMARK_ANCHORS } from './bookmark-anchors';
 import { REMOTE_TRANSACTION_META } from './track-changes-mode';
 import { assignMissingParagraphIds, docToModel, modelToDoc } from './model-adapter';
@@ -144,6 +149,7 @@ export function openBlocksEditor(
 			plugins: [
 				history(),
 				keyboardCaretPlugin(),
+				cellTextSelectionPlugin(),
 				paragraphDropPlugin(),
 				wordPastePlugin(
 					() => options.contextModel?.() ?? model,
