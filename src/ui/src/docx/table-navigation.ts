@@ -46,6 +46,29 @@ function positionsAround($pos: ResolvedPos): number[] {
 	return depth < 0 ? [] : cellPositions($pos.node(depth), $pos.start(depth));
 }
 
+/**
+ * Backspace at the start of a cell and Delete at its end leave the cell as it is, and so does either
+ * beside a table: they would join the cell's text with what is around it. Delete in an empty
+ * paragraph before a table takes the paragraph away, as in Word.
+ */
+export function keepCells(direction: 1 | -1): Command {
+	return ({ doc, selection, tr }, dispatch) => {
+		const { $head, empty } = selection;
+		const { parent } = $head;
+		const forward = direction === 1;
+		if (!empty || !parent.isTextblock || $head.parentOffset !== (forward ? parent.content.size : 0))
+			return false;
+		const [from, to] = [$head.before(), $head.after()];
+		const next = forward ? doc.resolve(to).nodeAfter : doc.resolve(from).nodeBefore;
+		if (next ? next.type.name !== 'table' : $head.node(-1).type.name !== 'tableCell') return false;
+		if (next && forward && !parent.childCount && dispatch) {
+			tr.delete(from, to);
+			dispatch(tr.setSelection(Selection.near(tr.doc.resolve(from))).scrollIntoView());
+		}
+		return true;
+	};
+}
+
 /** Select the whole text of the cell that starts at `pos`, as Word does when Tab enters a cell. */
 function selectCell(state: EditorState, pos: number): TextSelection {
 	const cell = state.doc.nodeAt(pos)!;

@@ -17,6 +17,7 @@ import {
 	formFieldGuardPlugin,
 	positionalTabInputPlugin,
 	symbolFontPlugin,
+	cellTextSelectionPlugin,
 	tableStructureGuardPlugin,
 } from 'ooxml-core/docx/ui';
 import { contentControlViewPlugin } from './content-control-view';
@@ -121,6 +122,7 @@ export function bodyPlugins(host: BodyPluginHost): Plugin[] {
 		fieldGuardPlugin(() => host.atomicFields?.() ?? false),
 		...(host.fieldSelect ? [fieldSelectPlugin(host.fieldSelect)] : []),
 		tableStructureGuardPlugin(),
+		cellTextSelectionPlugin(),
 		tableCellSelectionPlugin(),
 		matchSelectionPlugin(),
 		contentControlPlugin(() => host.contentLockAllowsFormatting?.() ?? false),

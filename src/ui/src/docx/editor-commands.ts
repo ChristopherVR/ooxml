@@ -21,7 +21,7 @@ import {
 import { applyHighlight, toggleVerticalAlign } from './inline-commands';
 import { applyFontFormat, toggleCharacterBorder } from './font-format';
 import { executeTableCommand } from './table-commands';
-import { cellTab, cellVertical } from './table-navigation';
+import { cellTab, cellVertical, keepCells } from './table-navigation';
 import { insertHardBreak } from './hard-break-command';
 import { insertPageBreak, insertColumnBreak, insertBreakCommand } from './page-break-command';
 import { INSERT_COLUMN_BREAK_BINDING } from './binding-labels';
@@ -117,7 +117,13 @@ export function editorKeymap(showSearch: () => void, getModel?: () => DocumentMo
 	const shortcuts = Object.fromEntries(
 		Object.entries({ ...baseKeymap, ...editorBindings }).map(([key, command]) => [
 			key,
-			editable(command),
+			editable(
+				command === baseKeymap.Backspace
+					? chainCommands(keepCells(-1), command)
+					: command === baseKeymap.Delete
+						? chainCommands(keepCells(1), command)
+						: command,
+			),
 		]),
 	);
 	return keymap({
