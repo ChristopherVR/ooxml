@@ -274,8 +274,14 @@ export class FileRecovery {
 			return;
 		}
 		if (!current() || !root) return;
-		const { RecoverDialog } = await import('./recover-dialog');
+		const loaded = await import('./recover-dialog').catch(() => undefined);
 		if (!current()) return;
+		if (!loaded) {
+			// The copy is kept: nothing replaces one that was not offered.
+			this.host.report(this.host.t('Reopen the file to restore the recovery copy.'), true);
+			return;
+		}
+		const { RecoverDialog } = loaded;
 		this.#dialog ??= new RecoverDialog(
 			root,
 			this.host.report,

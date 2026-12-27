@@ -271,7 +271,7 @@ export class InsertController {
 		} else if (action.type === 'insertScreenshot') {
 			if (view?.editable) void this.insertScreenshot(view, action.clip);
 		} else if (action.type === 'openSymbolGallery') {
-			if (view?.editable) this.pick((picks) => picks.insertSymbol(view, this.pickHost()));
+			if (view?.editable) this.pick((picks, host) => picks.insertSymbol(view, host));
 		} else if (action.type === 'officeAddIns') {
 			const toolbar = this.host.toolbar();
 			const root = toolbar?.getRootNode();
@@ -287,14 +287,14 @@ export class InsertController {
 				);
 			}
 		} else if (action.type === 'insertIcon') {
-			if (view?.editable) this.pick((picks) => picks.insertIcon(view, this.pickHost()));
+			if (view?.editable) this.pick((picks, host) => picks.insertIcon(view, host));
 		} else if (action.type === 'insertLocalDrawing') {
 			if (view?.editable)
-				import('./insert-local-drawing')
-					.then(({ insertLocalDrawing }) =>
-						insertLocalDrawing(view, action.kind, this.locale, this.host, this.pendingMedia),
-					)
-					.catch((error) => this.host.reportError(error));
+				this.pick(async (_picks, { view: asked }) => {
+					const { insertLocalDrawing } = await import('./insert-local-drawing');
+					const host = { ...this.host, view: asked };
+					await insertLocalDrawing(view, action.kind, this.locale, host, this.pendingMedia);
+				});
 		} else if (action.type === 'insertWordArt') {
 			void this.openWordArt();
 		} else if (action.type === 'pictureBullet') {
@@ -427,7 +427,7 @@ export class InsertController {
 			} else if (action.key === 'graphicsFill') {
 				const node = view.state.doc.nodeAt(pos);
 				if (node?.attrs.svgPartName)
-					this.pick((picks) => picks.graphicsFill(view, pos, node, this.pickHost()));
+					this.pick((picks, host) => picks.graphicsFill(view, pos, node, host));
 			} else if (action.key === 'wrap') {
 				setPictureWrap(view, action.value as DrawingWrap);
 				focusView(view);
@@ -720,19 +720,25 @@ export class InsertController {
 		this.syncPaper();
 	}
 
-	private pick(run: (picks: typeof import('./insert-picks')) => Promise<void>): void {
-		import('./insert-picks').then(run).catch((error) => this.host.reportError(error));
-	}
+	/** The last picker that was asked for: a double click opens one, however long the code loads. */
+	private picks = 0;
 
-	/** What Insert > Symbol, Insert > Icons and Graphics Fill need, loaded with the first of them. */
-	private pickHost(): InsertPickHost {
-		return {
-			view: () => this.host.view(),
+	/** Runs a command of Insert > Symbol, Insert > Icons and the like with the code they share. */
+	private pick(
+		run: (picks: typeof import('./insert-picks'), host: InsertPickHost) => Promise<void>,
+	): void {
+		const asked = ++this.picks;
+		const isLast = () => asked === this.picks;
+		const host: InsertPickHost = {
+			view: () => (isLast() ? this.host.view() : undefined),
 			toolbar: () => this.host.toolbar(),
 			theme: () => this.host.model().theme,
 			locale: this.locale,
 			insertFiles: (files) => this.insertPictureFiles(files),
 		};
+		import('./insert-picks')
+			.then((picks) => (isLast() ? run(picks, host) : undefined))
+			.catch((error) => this.host.reportError(error));
 	}
 
 	/** The WordArt dialog: for the selected WordArt, or for new one unless `edit`. */
