@@ -273,7 +273,8 @@ function normalizeTokens(
 		}
 		if (token.kind === 'close') {
 			tables?.close(token.name);
-			const at = stack.findLastIndex((entry) => entry.source === token.name);
+			let at = stack.length - 1;
+			while (at >= 0 && stack[at]!.source !== token.name) at--;
 			if (at < 0) continue;
 			while (stack.length > at) close(stack.pop()!);
 			continue;
