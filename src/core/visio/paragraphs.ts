@@ -20,6 +20,8 @@ const BULLET_GLYPHS: Record<number, { text: string; fontFamily: string }> = {
 };
 /** A bullet larger than this, in inches, is damaged data. */
 export const MAX_BULLET_SIZE = 100;
+/** A line spacing larger than this, in inches or times the size of the letters, is damaged data. */
+export const MAX_LINE_SPACING = 100;
 /** BulletFontSize: a length, a negative share of the first character's size, or 0 for 1 pt. */
 const bulletFontSize = (size: number, fontSize: number): number =>
 	Math.min(MAX_BULLET_SIZE, size > 0 ? size : size < 0 ? -size * fontSize : 1 / 72);
@@ -59,7 +61,10 @@ function paragraphStyle(
 		indentFirst: number(cells, 'IndFirst', 0, report),
 		spaceBefore: number(cells, 'SpBefore', 0, report),
 		spaceAfter: number(cells, 'SpAfter', 0, report),
-		lineSpacing: { kind: spacing < 0 ? 'multiple' : 'exact', value: Math.abs(spacing) },
+		lineSpacing: {
+			kind: spacing < 0 ? 'multiple' : 'exact',
+			value: Math.min(MAX_LINE_SPACING, Math.abs(spacing)),
+		},
 		direction: number(cells, 'Flags', 0, report) === 1 ? 'rtl' : 'ltr',
 		...(bulletText
 			? {

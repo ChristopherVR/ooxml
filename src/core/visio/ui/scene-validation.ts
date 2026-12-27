@@ -1,6 +1,6 @@
 import { assertVisioFillGradient } from './gradient-details';
 import { inspectVisioRasterImage, inspectVisioPicture, VISIO_RASTER_IMAGE_LIMITS } from '../media';
-import { MAX_BULLET_SIZE } from '../paragraphs';
+import { MAX_BULLET_SIZE, MAX_LINE_SPACING } from '../paragraphs';
 import { VISIO_COMMENT_LIMIT, VISIO_COMMENT_TEXT_LIMIT } from '../comments';
 import type { VisioDocument, VisioShape, VisioImage } from '../model';
 import { visioPatternShapes } from '../pattern-shapes';
@@ -392,7 +392,7 @@ export function assertViewableDocument(model: VisioDocument): void {
 				paragraph.spaceAfter,
 			])
 				finite(value, 'paragraph position');
-			finite(paragraph.lineSpacing.value, 'line spacing', 0, 100);
+			finite(paragraph.lineSpacing.value, 'line spacing', 0, MAX_LINE_SPACING);
 			if (paragraph.bullet) {
 				label(paragraph.bullet.text, 1024);
 				label(paragraph.bullet.fontFamily, 1024);
