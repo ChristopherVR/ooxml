@@ -23,19 +23,6 @@ async function useHostFonts(scope: DedicatedWorkerGlobalScope, fonts: WorkerFont
 export function createEditWorkerHandler(worker: DedicatedWorkerGlobalScope) {
 	let last: { bytes: Uint8Array; document: VisioDocument } | undefined;
 	const documentCache: VisioDocumentCache = {};
-	let usedMetafile = false;
-	const metafileConverter: typeof convertVisioMetafile = Object.assign(
-		(...args: Parameters<typeof convertVisioMetafile>) => {
-			usedMetafile = true;
-			return convertVisioMetafile(...args);
-		},
-		{
-			toPng: (...args: Parameters<typeof convertVisioMetafile.toPng>) => {
-				usedMetafile = true;
-				return convertVisioMetafile.toPng(...args);
-			},
-		},
-	);
 	/** Answers the page's reply to `{ needs }` (characters the page's advances lacked). */
 	let reply: ((advances: readonly FaceAdvances[]) => void) | undefined;
 	const ask = (needs: string[]) =>
@@ -53,7 +40,6 @@ export function createEditWorkerHandler(worker: DedicatedWorkerGlobalScope) {
 			const source = new Uint8Array(data.bytes);
 			const previous = last && sameBytes(last.bytes, source) ? last : undefined;
 			if (!previous) delete documentCache.entry;
-			usedMetafile = false;
 			// Keep font measurements bounded to one request even when the worker is reused.
 			installBrowserTextMeasurer();
 			const measurer = await useHostFonts(worker, data.fonts);
@@ -61,10 +47,14 @@ export function createEditWorkerHandler(worker: DedicatedWorkerGlobalScope) {
 			const document =
 				previous && sameBytes(previous.bytes, result.bytes)
 					? previous.document
-					: await parseVsdx(result.bytes, { metafileConverter, documentCache });
-			// A caller may terminate the worker any time. Metafile decoding and host fonts still
-			// use a disposable worker; neither of their state lives past this result.
-			const keepAlive = !data.fonts && !usedMetafile;
+					: await parseVsdx(result.bytes, {
+							metafileConverter: convertVisioMetafile,
+							documentCache,
+						});
+			// A caller may terminate the worker any time. Host fonts still use a disposable worker, and
+			// none of their state lives past this result. The converted metafiles and bitmaps stay in
+			// the cache of the document, so the next edit does not convert them again.
+			const keepAlive = !data.fonts;
 			last = keepAlive ? { bytes: result.bytes.slice(), document } : undefined;
 			worker.postMessage({ ok: true, ...result, document, keepAlive }, [result.bytes.buffer]);
 		} catch (cause) {
