@@ -92,7 +92,7 @@ export async function checkCustomStorage({ browser, base, bytes }) {
 		await page.goto(`${base}/#/`);
 		await page.getByRole('button', { name: 'Open from Company Files', exact: true }).click();
 		await page.locator('#onedrive-link').fill('company:report');
-		await page.locator('#onedrive-open-form button').click();
+		await page.locator('#onedrive-open-submit').click();
 		await expect(page.locator('#save-state')).toHaveText('Saved to Company Files');
 		const editor = page.locator('.document-host:not([hidden]) docx-editor');
 		await editor.locator('[contenteditable=true]').first().click();

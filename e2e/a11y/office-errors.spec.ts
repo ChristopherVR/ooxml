@@ -1682,11 +1682,13 @@ test('connected file open and share report failures in their dialogs and keep re
 	);
 	await openHome(page);
 	await page.getByRole('button', { name: 'Open from OneDrive', exact: true }).click();
-	const openDialog = page.getByRole('dialog', { name: 'Open from OneDrive' });
+	await expect(page.getByRole('dialog', { name: 'Open from OneDrive' })).toBeVisible();
+	// Its fields are slotted into the dialog, so they are found through the element.
+	const openDialog = page.locator('office-ui-cloud-link');
 	const reference = openDialog.getByRole('textbox', { name: 'OneDrive sharing link' });
 	const link = 'https://example.invalid/files/demo';
 	await reference.fill(link);
-	const submit = openDialog.getByRole('button', { name: 'Open from OneDrive' });
+	const submit = openDialog.getByRole('button', { name: 'Open', exact: true });
 	await submit.click();
 	await expect(openDialog.getByRole('alert')).toHaveText(
 		'OneDrive could not open this file. Check sign-in, the link and your access.',
@@ -1694,7 +1696,7 @@ test('connected file open and share report failures in their dialogs and keep re
 	await expect(reference).toHaveValue(link);
 	await expect(submit).toBeEnabled();
 	await submit.click();
-	await expect(openDialog).toBeHidden();
+	await expect(openDialog).toHaveCount(0);
 	await expect(page.locator('docx-editor .ProseMirror').first()).toContainText('Annual report');
 
 	await page.locator('docx-editor').getByRole('button', { name: 'Share', exact: true }).click();

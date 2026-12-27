@@ -78,6 +78,7 @@ const cloud = mountOneDrive({
 		renderTabs();
 		history.replaceState(null, '', '#/onedrive');
 	},
+	openLocal: openLocalFilePicker,
 });
 sessions.remote = cloud;
 function openLocalFilePicker() {
@@ -879,9 +880,14 @@ document.addEventListener('keydown', (event) => {
 		!event.ctrlKey &&
 		!event.metaKey &&
 		!event.altKey &&
-		!event.target.closest(
-			'input, textarea, [contenteditable], docx-editor, xlsx-editor, visio-viewer, teams-app, .pptxv',
-		)
+		// Also inside the shadow root of a shared control, and behind an open dialog.
+		!event
+			.composedPath()
+			.some((node) =>
+				node.matches?.(
+					'input, textarea, [contenteditable], [aria-modal], docx-editor, xlsx-editor, visio-viewer, teams-app, .pptxv',
+				),
+			)
 	) {
 		event.preventDefault();
 		if (mobileSearchVisible()) setMobileSearch(true);

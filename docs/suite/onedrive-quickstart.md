@@ -423,9 +423,8 @@ It shows the same file browser as the products:
   link filled in, for the user to confirm. Set `launchLinks: false` to turn this off, or
   `launchLinks: { param, accept }` to rename the parameter or choose which links are accepted.
 
-Without `ooxmlOneDriveOptions`, the app explains that sign-in has not been connected:
-
-![The OneDrive notice when no sign-in is configured](images/onedrive/suite-not-configured.png)
+Without `ooxmlOneDriveOptions`, the app hides its OneDrive buttons, ignores links shared to it and
+opens files from the device only.
 
 ## Configure or replace anything
 
@@ -498,8 +497,8 @@ to sign in, which a real application does itself:
   (`demos/pptx/demo-react`, `demos/docx/demo-vanilla`, `demos/xlsx/demo-vanilla`, `demos/visio`).
   Register each address you use from the table as a single-page application redirect URI, with the
   trailing slash: the demos send `location.origin + '/'`.
-- **A Graph Explorer token**: the same dialog accepts a token as described in the next section.
-  Nothing is registered, and the token is kept only in memory.
+- **A Graph Explorer token**: open **Quick personal test with an access token** in the same dialog
+  and paste a token, as described in the next section. Nothing is registered, and the token is kept only in memory.
 
 The Word, Excel and Visio demos' start pages also have an **Open from OneDrive** button. The
 Office app preview serves a copy of the app with this demo sign-in, so **OneDrive** in its left

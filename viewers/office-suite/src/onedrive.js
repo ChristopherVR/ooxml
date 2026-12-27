@@ -1,5 +1,4 @@
 import { SuiteOneDrive } from './cloud-files.js';
-import { mountCloudBrowser } from './cloud-browser.js';
 import { resolveCloudOptions } from './cloud-options.js';
 import { takeLaunchLink } from './launch-link.js';
 import { reportSuiteError } from './errors.js';
@@ -37,7 +36,7 @@ function cloudFormFeedback(form) {
 }
 
 /** Shared shell controls for Word, Excel, PowerPoint and Visio, including standalone apps. */
-export function mountOneDrive({ store, sessions, open, refresh, showView, isActive }) {
+export function mountOneDrive({ store, sessions, open, refresh, showView, isActive, openLocal }) {
 	const options = resolveCloudOptions();
 	const label = options.label;
 	const message = (text) => text.replaceAll('OneDrive', () => label);
@@ -89,49 +88,11 @@ export function mountOneDrive({ store, sessions, open, refresh, showView, isActi
 				({ liveStorage }) => liveStorage(cloud, sessions, session),
 				() => ({}),
 			);
-	cloud.showOpen = ({ link = '' } = {}) => {
-		const content = document.createElement('form');
-		content.id = 'onedrive-open-form';
-		content.innerHTML = cloud.configured()
-			? `<p>Open a Word, Excel, PowerPoint or Visio file using your Microsoft access. ${options.live ? 'Edits save as you work, and changes by others appear.' : 'Save updates the connected file.'}</p><label>OneDrive sharing link<input id="onedrive-link" name="link" type="url" required autocomplete="off" spellcheck="false" /></label><button id="onedrive-open-submit" class="primary">Open from OneDrive</button>`
-			: '<p>Microsoft sign-in has not been connected by your host or administrator. Ask them to enable OneDrive access. You can continue opening files from this device.</p>';
-		if (options.id !== 'onedrive' && cloud.configured())
-			content.innerHTML =
-				'<p>Open a connected Office document. Save updates the same file.</p><label>File link or reference<input id="onedrive-link" name="link" required autocomplete="off" spellcheck="false" /></label><button class="primary">Open</button>';
-		content.innerHTML = html(content.innerHTML);
-		const input = content.querySelector('#onedrive-link');
-		if (input && link) input.value = link;
-		if (input) {
-			const feedback = cloudFormFeedback(content);
-			content.onsubmit = (event) => {
-				event.preventDefault();
-				const button = content.querySelector('button');
-				if (button.disabled) return;
-				button.disabled = true;
-				feedback.clear();
-				void task(async () => {
-					let doc;
-					try {
-						doc = await cloud.open(input.value.trim());
-					} catch (error) {
-						feedback.failed(
-							error,
-							message(
-								'OneDrive could not open this file. Check sign-in, the link and your access.',
-							),
-						);
-						return;
-					} finally {
-						button.disabled = false;
-					}
-					if (feedback.isCurrent()) $('dialog').close();
-					await open(doc.id, undefined, { focus: true });
-					await refresh();
-				});
-			};
-		}
-		choose(message('Open from OneDrive'), content);
-	};
+	cloud.showOpen = ({ link = '' } = {}) =>
+		task(async () => {
+			const { showCloudLink } = await import('./cloud-open.js');
+			showCloudLink({ cloud, options, link, open, refresh, openLocal });
+		});
 	cloud.showShare = (doc, { unsaved = false } = {}) => {
 		const content = document.createElement('form');
 		content.id = 'onedrive-share-form';
@@ -186,18 +147,18 @@ export function mountOneDrive({ store, sessions, open, refresh, showView, isActi
 		};
 		choose(message('Share in OneDrive'), content);
 	};
-	const browser = options.fileProvider
-		? mountCloudBrowser({ cloud, options, open, refresh })
-		: undefined;
+	cloud.hasBrowser = Boolean(options.fileProvider);
 	/** The browsing view when the host can list files; otherwise the link dialog (or its notice). */
 	cloud.showFiles = async () => {
-		if (!browser) return cloud.showOpen();
+		if (!cloud.hasBrowser) return cloud.showOpen();
 		await showView();
-		await browser.show();
+		const { mountCloudBrowser } = await import('./cloud-open.js');
+		if (!$('cloud-files')) mountCloudBrowser({ cloud, options, open, refresh });
 	};
-	cloud.hasBrowser = Boolean(browser);
 	$('open-onedrive').hidden = !cloud.configured();
-	$('open-onedrive').textContent = message(browser ? 'Browse OneDrive' : 'Open from OneDrive');
+	$('open-onedrive').textContent = message(
+		cloud.hasBrowser ? 'Browse OneDrive' : 'Open from OneDrive',
+	);
 	$('open-onedrive').onclick = () => void task(cloud.showFiles);
 	openLaunchLink(options, cloud, message);
 	mountConnectedServices(options.fileProvider);

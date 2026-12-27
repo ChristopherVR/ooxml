@@ -68,6 +68,10 @@ async function newPage({ configured }) {
 	const context = await browser.newContext({ viewport, serviceWorkers: 'block' });
 	await context.addInitScript((configured) => {
 		globalThis.ooxmlSkipStart = true;
+		// The pictures show the ribbon; the app's own default is Simple view.
+		try {
+			localStorage.setItem('ooxml-suite-settings', JSON.stringify({ layout: 'office' }));
+		} catch {}
 		if (configured)
 			globalThis.ooxmlOneDriveOptions = {
 				getAccessToken: async () => 'test-only-token',
@@ -107,7 +111,7 @@ try {
 		await host.getByRole('button', { name: 'New Slide', exact: true }).click();
 		await host.getByRole('button', { name: 'Save', exact: true }).first().click();
 		await expect(page.locator('#save-state')).toContainText('Saved to OneDrive');
-		await host.getByText('Quarterly review').first().click();
+		await host.getByText('Quarterly review').filter({ visible: true }).first().click();
 		await page.waitForTimeout(1500);
 		await page.screenshot({ path: out('suite-powerpoint-saved.png') });
 
@@ -138,16 +142,6 @@ try {
 			.locator('office-ui-save-conflict dialog')
 			.screenshot({ path: out('suite-conflict.png') });
 		await context.close();
-
-		const plain = await newPage({ configured: false });
-		await plain.page.goto(`${SUITE}/#/`);
-		await plain.page.locator('#open-onedrive').click();
-		const notice = plain.page.locator('#dialog');
-		await plain.page.waitForTimeout(800);
-		await ((await notice.isVisible()) ? notice : plain.page.locator('#cloud-view')).screenshot({
-			path: out('suite-not-configured.png'),
-		});
-		await plain.context.close();
 		console.log('suite screenshots written');
 	}
 
@@ -186,9 +180,9 @@ try {
 		await backstage.getByRole('button', { name: 'Open', exact: true }).click();
 		await backstage.getByRole('tab', { name: 'OneDrive', exact: true }).click();
 		await backstage.getByRole('button', { name: 'Sign in', exact: true }).click();
-		const signIn = page.getByRole('dialog', { name: 'Connect OneDrive (demo)' });
-		await signIn.getByLabel('Access token').fill('test-only-token');
-		await signIn.getByRole('button', { name: 'Continue', exact: true }).click();
+		await page.getByText('Quick personal test').click();
+		await page.getByLabel('Access token').fill('test-only-token');
+		await page.getByRole('button', { name: 'Continue', exact: true }).click();
 		// The Graph double keeps PowerPoint files in the Projects folder.
 		await backstage.getByRole('button', { name: 'My files', exact: true }).click();
 		await backstage.getByRole('option', { name: /Projects/u }).click();

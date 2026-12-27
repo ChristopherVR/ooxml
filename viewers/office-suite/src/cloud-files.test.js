@@ -399,3 +399,28 @@ test('a cloud file is found through the bytes-free index and reuses its library 
 	assert.equal(second.id, first.id);
 	assert.equal(listed, 0, 'opening never loads every stored document');
 });
+
+test('closing the open dialog during the download adds nothing to the library', async () => {
+	const controller = new AbortController();
+	const { cloud, library } = harness('docx');
+	const { client } = cloud;
+	let transfer;
+	cloud.client = {
+		...client,
+		open: async (link, options) => {
+			transfer = options;
+			const opened = await client.open(link);
+			controller.abort();
+			return opened;
+		},
+	};
+	const onProgress = () => {};
+	await assert.rejects(
+		cloud.open('https://1drv.ms/input', { signal: controller.signal, onProgress }),
+		{
+			name: 'AbortError',
+		},
+	);
+	assert.equal(transfer.onProgress, onProgress);
+	assert.deepEqual(await library.list(), []);
+});

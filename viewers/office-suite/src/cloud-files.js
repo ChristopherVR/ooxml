@@ -61,9 +61,12 @@ export class SuiteCloudStorage {
 		);
 		return match ? this.store.get(match.id) : undefined;
 	}
-	async open(link) {
+	/** `transfer` is `{ signal, onProgress }`; an aborted open adds nothing to the library. */
+	async open(link, transfer) {
 		if (!this.client) throw this.error('OneDrive sign-in is not configured by this host.');
-		return this.adopt(await this.client.open(link));
+		const opened = await this.client.open(link, transfer);
+		transfer?.signal?.throwIfAborted();
+		return this.adopt(opened);
 	}
 	/** Adds an opened cloud file ({ file, bytes }) to the library, or reuses its existing document. */
 	async adopt(opened) {
