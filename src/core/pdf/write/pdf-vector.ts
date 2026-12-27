@@ -232,8 +232,10 @@ type PdfPattern = { matrix: AffineMatrix } & (
 	| { shading: PdfShading }
 );
 
-function pdfShadings(shadings: ReadonlyMap<string, PdfShading>): string {
-	return [...shadings].map(([name, shading]) => `/${name} ${shadingDict(shading)}`).join(' ');
+function pdfShadings(shadings: ReadonlyMap<string, PdfShading>, functions: ColorFunctions): string {
+	return [...shadings]
+		.map(([name, shading]) => `/${name} ${shadingDict(shading, functions)}`)
+		.join(' ');
 }
 
 function pdfAlphaStates(states: ReadonlyMap<string, PdfAlphaState>): string {
@@ -675,7 +677,30 @@ const latin1 = (text: string): Uint8Array => {
 	return bytes;
 };
 
-function shadingDict(shading: PdfShading, opacity = false): string {
+/** Shorter lists of stops stand in their shading. */
+const SHARED_STOPS = 32;
+
+/** The functions of long lists of stops, each written once for all the shadings that use it. */
+class ColorFunctions {
+	readonly #ids = new Map<string, number>();
+	constructor(
+		readonly allocate: () => number,
+		readonly object: ObjectWriter,
+	) {}
+	/** What to write for `fn` in a shading: itself or a reference. */
+	place(fn: string, stops: number): string {
+		if (stops <= SHARED_STOPS) return fn;
+		let id = this.#ids.get(fn);
+		if (id === undefined) {
+			id = this.allocate();
+			this.#ids.set(fn, id);
+			this.object(id, fn);
+		}
+		return `${id} 0 R`;
+	}
+}
+
+function shadingDict(shading: PdfShading, functions: ColorFunctions, opacity = false): string {
 	const stops = shading.stops.length ? shading.stops : [{ offset: 0, r: 0, g: 0, b: 0 }];
 	const colour = (s: PdfShading['stops'][number]) =>
 		opacity ? `[${num(s.a ?? 1)}]` : `[${num(s.r)} ${num(s.g)} ${num(s.b)}]`;
@@ -692,11 +717,15 @@ function shadingDict(shading: PdfShading, opacity = false): string {
 						.slice(1, -1)
 						.map((s) => num(Math.min(1, Math.max(0, s.offset))))
 						.join(' ')}] /Encode [${pairs.map(() => '0 1').join(' ')}] >>`;
-	return `<< /ShadingType ${shading.kind === 'axial' ? 2 : 3} /ColorSpace /${opacity ? 'DeviceGray' : 'DeviceRGB'} /Coords [${shading.coords.map(num).join(' ')}] /Function ${fn} /Extend [true true] >>`;
+	return `<< /ShadingType ${shading.kind === 'axial' ? 2 : 3} /ColorSpace /${opacity ? 'DeviceGray' : 'DeviceRGB'} /Coords [${shading.coords.map(num).join(' ')}] /Function ${functions.place(fn, stops.length)} /Extend [true true] >>`;
 }
 
 /** A luminosity mask in path space mirrors the colour shading, including all its transforms. */
-function graphicsStates(page: PdfVectorPage, sink: PdfObjectSink): string {
+function graphicsStates(
+	page: PdfVectorPage,
+	sink: PdfObjectSink,
+	functions: ColorFunctions,
+): string {
 	const states = [pdfAlphaStates(page.alphas)];
 	for (const [name, shading] of page.shadings) {
 		if (!shading.opacityMask) continue;
@@ -709,7 +738,7 @@ function graphicsStates(page: PdfVectorPage, sink: PdfObjectSink): string {
 		const ops = matrices.map((matrix) => `${matrix.map(num).join(' ')} cm`);
 		sink.stream(
 			id,
-			`/Type /XObject /Subtype /Form /BBox [${box}] /Group << /S /Transparency /CS /DeviceGray /I true >> /Resources << /Shading << /Alpha ${shadingDict(shading, true)} >> >>`,
+			`/Type /XObject /Subtype /Form /BBox [${box}] /Group << /S /Transparency /CS /DeviceGray /I true >> /Resources << /Shading << /Alpha ${shadingDict(shading, functions, true)} >> >>`,
 			latin1([...ops, '/Alpha sh'].join('\n')),
 		);
 		states.push(`/${name}Mask << /SMask << /S /Luminosity /G ${id} 0 R >> >>`);
@@ -865,6 +894,7 @@ export function buildVectorPdfChunks(
 		imageIds.set(image, id);
 		return id;
 	};
+	const functions = new ColorFunctions(() => next++, object);
 	const imageResources = (page: PdfVectorPage) =>
 		[...page.images].map(([name, image]) => `/${name} ${imageObject(image)} 0 R`).join(' ');
 	/** The masked groups of a page as form XObjects and the states that install their masks. */
@@ -889,7 +919,7 @@ export function buildVectorPdfChunks(
 							`${[mask.width, 0, 0, -mask.height, mask.x, mask.y + mask.height].map(num).join(' ')} cm\n/Mask Do`,
 						]
 					: [
-							`/Shading << /Mask ${shadingDict(mask.shading, true)} >>`,
+							`/Shading << /Mask ${shadingDict(mask.shading, functions, true)} >>`,
 							[...mask.matrices.map((m) => `${m.map(num).join(' ')} cm`), '/Mask sh'].join('\n'),
 						];
 			stream(
@@ -940,15 +970,15 @@ export function buildVectorPdfChunks(
 			}
 			fontEntries.push(`/${name} ${id} 0 R`);
 		}
-		const shadings = pdfShadings(page.shadings);
-		let states = graphicsStates(page, sink);
+		const shadings = pdfShadings(page.shadings, functions);
+		let states = graphicsStates(page, sink, functions);
 		const patterns = [...page.patterns].map(([name, pattern]) => {
 			const id = next++;
 			const { matrix } = pattern;
 			if (pattern.shading) {
 				object(
 					id,
-					`<< /Type /Pattern /PatternType 2 /Matrix [${matrix.map(num).join(' ')}] /Shading ${shadingDict(pattern.shading)} >>`,
+					`<< /Type /Pattern /PatternType 2 /Matrix [${matrix.map(num).join(' ')}] /Shading ${shadingDict(pattern.shading, functions)} >>`,
 				);
 				return `/${name} ${id} 0 R`;
 			}
@@ -957,7 +987,7 @@ export function buildVectorPdfChunks(
 			const h = num(tile.height);
 			stream(
 				id,
-				`/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${w} ${h}] /XStep ${w} /YStep ${h} /Matrix [${matrix.map(num).join(' ')}] /Resources << /ExtGState << ${graphicsStates(tile, sink)} >> /Shading << ${pdfShadings(tile.shadings)} >> /XObject << ${imageResources(tile)} >> >>`,
+				`/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${w} ${h}] /XStep ${w} /YStep ${h} /Matrix [${matrix.map(num).join(' ')}] /Resources << /ExtGState << ${graphicsStates(tile, sink, functions)} >> /Shading << ${pdfShadings(tile.shadings, functions)} >> /XObject << ${imageResources(tile)} >> >>`,
 				latin1(tile.content),
 			);
 			return `/${name} ${id} 0 R`;

@@ -106,7 +106,7 @@ export function regionPaint(
 		// A region without an area paints nothing.
 		if (!box || !(box[2] > 0 && box[3] > 0)) continue;
 		const paint = isGradient(gradient)
-			? gradientPaint(gradient, box)
+			? gradientPaint(gradient, box, resolve)
 			: id
 				? undefined
 				: flatPaint(fill);

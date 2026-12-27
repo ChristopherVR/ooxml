@@ -251,7 +251,9 @@ export function collect(
 	if (depth > 64) return false;
 	// The root's own opacity is in the caller's `opacity` already.
 	const own = depth ? alpha * number(element.getAttribute('opacity'), 1) : alpha;
-	const picture = pictureIn(element, resolve);
+	// The even colour our own drawings give for a tile, which has no pixels here.
+	const even = element.getAttribute('data-even-fill');
+	const picture = even ? undefined : pictureIn(element, resolve);
 	const outline = (segments: PathSegment[], at = matrix) => {
 		into.parts.push({ segments, fill: 'nonzero', matrix: at });
 		return into.paints.push({ fill: 'other', stroke: undefined }) > 0;
@@ -318,7 +320,8 @@ export function collect(
 		const id = urlId(value);
 		if (id || value?.trim().startsWith('url(')) {
 			const target = resolve?.(id);
-			const gradient = isGradient(target) && gradientPaint(target, pathBounds(segments));
+			const gradient =
+				resolve && isGradient(target) && gradientPaint(target, pathBounds(segments), resolve);
 			if (!gradient) return 'other';
 			const stops = gradient.shading.stops.map((stop) => ({ ...stop, a: (stop.a ?? 1) * own }));
 			return { ...gradient, shading: { ...gradient.shading, stops } };
@@ -326,7 +329,7 @@ export function collect(
 		const color = parseColor(value);
 		return color && { ...color, a: color.a * own };
 	};
-	const fill = name === 'line' ? null : paint(element.getAttribute('fill') ?? '#000000');
+	const fill = name === 'line' ? null : paint(even ?? element.getAttribute('fill') ?? '#000000');
 	const stroke = paint(element.getAttribute('stroke'));
 	const width = number(element.getAttribute('stroke-width'), 1);
 	const part: SilhouettePart = { segments, matrix };

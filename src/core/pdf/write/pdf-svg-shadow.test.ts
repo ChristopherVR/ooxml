@@ -20,6 +20,15 @@ function drawnBy(element: Element, resolve: (id: string | undefined) => Element 
 }
 
 describe('soft shadows in the SVG converter', () => {
+	it('blurs the even colour our drawings give for a tile', async () => {
+		const { page, notes, content } = await draw(
+			`<svg ${SVG}><defs><filter id="f"><feGaussianBlur stdDeviation="4"/></filter><image id="i" width="1" height="1" href="data:,"/><pattern id="p" width="8" height="8" data-office-pattern="image"><use href="#i"/></pattern></defs>` +
+				`<g data-shadow="" filter="url(#f)"><path d="M 10 10 L 90 10 L 90 60 Z" fill="url(#p)" data-even-fill="#33669980"/></g></svg>`,
+		);
+		expect(notes).toEqual([]);
+		expect(content).toContain('/Im0 Do');
+		expect(page.patterns.size).toBe(0);
+	});
 	it('draws a blurred shadow group (Visio) as one soft-masked picture instead of hard paths', async () => {
 		const { page, notes, content } = await draw(
 			`<svg ${SVG}><defs><filter id="f" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="4"/></filter></defs>` +

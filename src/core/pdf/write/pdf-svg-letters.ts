@@ -35,7 +35,11 @@ export function paintSvgLetters(
 	// The line of the run, as the box of its `<text>` is in a browser.
 	const gradient =
 		isGradient(target) &&
-		gradientPaint(target, frame ? [...frame.box] : [x, baseline - size * 0.93, width, size * 1.17]);
+		gradientPaint(
+			target,
+			frame ? [...frame.box] : [x, baseline - size * 0.93, width, size * 1.17],
+			byId,
+		);
 	let written = false;
 	if (gradient) {
 		page.save();
