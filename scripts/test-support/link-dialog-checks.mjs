@@ -123,6 +123,8 @@ async function checkHostDialog({ page, editor, openLink }) {
 /** Edits on this device that the storage never got, and a newer version there. */
 async function openWithPendingEdits({ page, editor, question, openLink, publish }) {
 	await openLink('report');
+	// Until the file is in, the editor shows an empty page, and what is typed there is replaced.
+	await expect(page.locator('#save-state')).toHaveText('Saved to Linked Files');
 	await editor.locator('[contenteditable=true]').first().click();
 	await page.keyboard.press('Control+End');
 	await page.keyboard.type(' Kept on this device.');
