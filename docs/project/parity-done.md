@@ -3389,6 +3389,8 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Layout and rendering
 
+- [x] **P1** A drawing turned onto its side takes the room Word 16 gives it; it sat up to 36 pt too
+      high. Evidence: `docx/layout/turned-frame.test.ts` (2026-12-27).
 - [x] **P2** Right-to-left tables (`w:bidiVisual`) are mirrored in the editing view, Print Layout,
       PDF and print. The texts of 135 of 143 tables are within 0.6 pt of Word 16 (57 of the 60 held
       out while it was built). The setting has no effect in a table style, as in Word
@@ -4077,6 +4079,23 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Ribbon
 
+- [x] **P1** Pictures in Word headers, footers, footnotes and endnotes: Picture Format, crop, size,
+      position, arrow keys and wrapping work in Draft and Print Layout, one undo step each, and are
+      saved in their own part. Pictures in notes stay in line, as in Word 16. The crop handles turn
+      with a rotated or flipped picture. Evidence: `docx/note-pictures.test.ts`,
+      `src/ui/src/docx/print-story-floats.test.ts`, `e2e/docx/print-picture-stories.spec.ts`
+      (2026-12-27).
+- [x] **P1** Wrap Text > Edit Wrap Points: points are moved, added and removed by mouse, touch and
+      keyboard, saved as `wp:wrapPolygon edited="1"`, and text follows them in the editor, Print
+      Layout and PDF. Refused in protected documents. Evidence:
+      `src/ui/src/docx/wrap-points.test.ts`, `docx/layout/tight-contour-steps.test.ts`, security
+      corpus `docx-wrap-points` (2026-12-27).
+- [x] **P2** WordArt made in Word or Excel opens for editing: text, fill, outline, shadow, effects
+      and transform. An edit writes only what changed, in the Choice and the Fallback, and keeps the
+      rest. Gradients run from corner to corner or in rings, with transparency, on the page and in
+      the PDF. Files edited here were opened in Word 16 and Excel 16. Evidence:
+      `docx/office-word-art.test.ts`, `xlsx/edit/office-word-art.test.ts`,
+      `drawingml/word-art-gradient.test.ts` (2026-12-27).
 - [x] **P1** Mailings: Start Mail Merge (letters, directory), Select Recipients (local CSV, TSV
       or `.xlsx`, or the host's `mailMergeDataSource`), Edit Recipient List, merge fields and
       Rules, Match Fields, Preview Results, Check for Errors and Finish & Merge to a document or

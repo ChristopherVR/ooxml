@@ -752,9 +752,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       match native pagination when the export host supplies Word's font; unmatched fallback
       metrics can still move the following paragraph to a different page.
 
-- [ ] **P2** Verify generated and rotated wrap contours and the gaps between disjoint parts of a
-      polygon. Remaining geometry and drawing differences in `tdf143760_ContourToWrapOff` still
-      change the raster.
+- [ ] **P2** Verify the gaps between disjoint parts of a wrap polygon. Rotated and flipped contours,
+      and the room a drawing on its side takes, are measured in Word 16
+      (`docx/layout/turned-frame.test.ts`). Remaining geometry and drawing differences in
+      `tdf143760_ContourToWrapOff` still change the raster.
 
 - [ ] **P2** Audit Strict-specific values and native validation of edited Strict packages beyond
       the namespace round trip and universal measures.
@@ -1095,12 +1096,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       shared bevel profiles (`drawingml/bevel-shading.ts`) and warps a turned picture through
       PowerPoint's measured camera homography (`drawingml/camera-homography.ts`), its box within 1.5
       pt of Word 16's (`docx/pdf-export/pdf-picture-3d.ts`). Open: the bevel's lighting is
-      approximate and a turned picture is not lit, wrap polygon editing (Tight and Through follow
-      the authored polygon), wrap and crop for VML pictures (absolute VML pictures float and save
-      size, position, wrap and stacking edits since #345; crop, inline conversion, rotation, flips
-      and alt text are disabled for them with a reason). Floating pictures in footnotes and endnotes
-      are not drawn in a page's note area, so Wrap Text is disabled there with a reason; Word's own
-      behaviour is not checked.
+      approximate and a turned picture is not lit; crop, inline conversion, rotation, flips, alt
+      text and wrap points for VML pictures (absolute VML pictures float and save size, position,
+      wrap and stacking edits since #345; the rest is disabled with a reason); in Draft the arrow
+      keys do not move a floating picture of the body.
 
 - [ ] **P2** Inspect Document (File > Info > Check for Issues) inspects and undoably removes
       comments and revisions, document properties and personal information (setting and honouring
@@ -1485,22 +1484,20 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Word and Excel WordArt: the WordArt dialog edits a linear gradient of up to ten stops
       (position, angle, plain and theme colours with their lighter and darker variants, saved as
       `schemeClr`), a solid fill takes a theme colour in the dialog and in Excel's Text Fill, and a
-      recolour changes only the colour, so the font, size and outline of WordArt from Office stay;
-      a transform has draggable adjustment handles in the dialog, on the selected
-      object in Word's Draft and Print Layout and on the sheet, also worked with the arrow keys.
-      The transforms with two curves bend the letters themselves on screen, with the glyph envelope
-      PowerPoint uses (`src/ui/src/text-warp`, loaded with the first such WordArt; gradients then
-      run across the whole text). Still
-      open: 3-D effects; gradients along a path or with transparency,
-      an outline or shadow in a theme colour (kept, not shown in the dialog), and a multi-stop
-      gradient or theme-coloured fill in another font, size or alignment, or with other effects than
-      this editor writes, so most WordArt made in Word or Excel (such text keeps its markup and is
-      not offered for editing as WordArt; WordArt from Office given such a fill here is saved with
-      its font and size, but cannot be edited again once the file is reopened); handle places are ours, not measured in Office, and the
-      arch-pour start angle and turned objects have none; the object itself redraws on release, not
-      during the drag; the wrapping and insets of the envelope are measured in Word and PowerPoint
-      but not in Excel; and PDF export of gradient WordArt in Word, and of WordArt in Excel, still
-      sets the letters along a path.
+      recolour changes only the colour, so the font, size and outline of WordArt from Office stay; a
+      transform has draggable adjustment handles in the dialog, on the selected object in Word's
+      Draft and Print Layout and on the sheet, also worked with the arrow keys. The transforms with
+      two curves bend the letters themselves on screen, with the glyph envelope PowerPoint uses
+      (`src/ui/src/text-warp`, loaded with the first such WordArt; gradients then run across the
+      whole text). Still open: 3-D effects; an outline or shadow in a theme colour (kept, not shown
+      in the dialog); the reflection of bent WordArt and the dashes of an outline are saved but not
+      drawn; `rect` and `shape` path gradients are drawn as an ellipse; pattern and picture fills of
+      the letters are kept but not drawn; WordArt inside an Excel group is drawn but not edited;
+      Excel WordArt is not shared in a live session; when two people edit one Word WordArt at the
+      same time the last change wins without a notice; handle places are ours, not measured in
+      Office, and the arch-pour start angle and turned objects have none; the object redraws on
+      release, not during the drag; the wrapping and insets of the envelope are not measured in
+      Excel; and the PDF still sets the letters of the arch family along a path.
 
 - [ ] **P2** Signing: no `ValidSigLnImg`/`InvalidSigLnImg` pictures (unverified how Word draws the signed
       line), no XAdES-T timestamps, ECDSA keys on P-256 and P-384 only, and the suite has no
