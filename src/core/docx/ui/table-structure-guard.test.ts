@@ -12,7 +12,11 @@ const schema = new Schema({
 		table: {
 			group: 'block',
 			content: 'tableRow+',
-			attrs: { id: { default: 't0' }, structureEditable: { default: false } },
+			attrs: {
+				id: { default: 't0' },
+				structureEditable: { default: false },
+				restructurable: { default: false },
+			},
 		},
 		tableRow: { content: 'tableCell+' },
 		tableCell: {
@@ -116,6 +120,22 @@ describe('nested table transaction boundary', () => {
 		expect(edited.state.doc.textContent).toContain('Inner!');
 		const split = state.applyTransaction(state.tr.split(pos));
 		expect(split.transactions).toEqual([]);
+	});
+	it('takes paragraphs in the cells of a table that is built again, and keeps the cells', () => {
+		const cell = (id: string) =>
+			schema.node('tableCell', { sourceCellKey: id }, [paragraph(id, 'Text')]);
+		const state = EditorState.create({
+			doc: schema.node('doc', null, [
+				schema.node('table', { restructurable: true }, [
+					schema.node('tableRow', null, [cell('a'), cell('b')]),
+				]),
+			]),
+			plugins: [tableStructureGuardPlugin()],
+		});
+		// Cell a is 2 to 10 with its text from 4 to 8, and the text of cell b starts at 12.
+		expect(state.applyTransaction(state.tr.split(6)).transactions).toHaveLength(1);
+		expect(state.applyTransaction(state.tr.delete(2, 10)).transactions).toEqual([]);
+		expect(state.applyTransaction(state.tr.delete(5, 13)).transactions).toEqual([]);
 	});
 	it("takes a co-author's edit, which their own guard let through", () => {
 		const state = create();

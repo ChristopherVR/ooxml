@@ -3,7 +3,7 @@
 // model does not hold); spans, merges, widths and the grid come from the edited node.
 import type { Block, ContentControl, Paragraph, Table, TableCell } from 'ooxml-core/docx';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import { rowSpanOf, tableGrid } from 'ooxml-core/docx/ui';
+import { cellKeyOf, rowSpanOf, tableGrid } from 'ooxml-core/docx/ui';
 import { gridOf, slotsOf } from './table-restructure';
 
 const keyOf = (cell: TableCell): string => cell.paragraphs[0]?.id ?? '';
@@ -72,6 +72,29 @@ export function carryMergeBorders(
 	}
 }
 
+/**
+ * Finds the cell of `rows` that a cell in the editor was, by its name: the first paragraph it had
+ * when it was made. Paragraphs put before that one, or taken away, leave the others to know it by.
+ */
+export function sourceCells(rows: Table['rows']): (cell: ProseMirrorNode) => TableCell | undefined {
+	const byFirst = new Map<string, TableCell>();
+	const byAny = new Map<string, TableCell>();
+	for (const cell of rows.flat()) {
+		byFirst.set(keyOf(cell), cell);
+		for (const { id } of cell.paragraphs) byAny.set(id, cell);
+	}
+	return (node) => {
+		const key = cellKeyOf(node);
+		const ids = node.children.flatMap(({ type, attrs }) =>
+			type.name === 'paragraph' ? String(attrs.id) : [],
+		);
+		const named = byFirst.get(key);
+		// A new cell of a split one is named by its own first paragraph: it has no source.
+		if (named || key === ids[0]) return named;
+		return byFirst.get(ids.find((id) => byFirst.has(id)) ?? '') ?? byAny.get(ids[0] ?? '');
+	};
+}
+
 /** A table in a cell back to the model, from `prior`, the one it was, when the document had it. */
 export type NestedConverter = (node: ProseMirrorNode, prior?: Table) => Table;
 
@@ -138,10 +161,11 @@ export function convertRestructuredTable(
 	for (const entry of before?.rows.flat() ?? [])
 		if (entry.cell.verticalMerge === 'restart')
 			merged.set(keyOf(entry.cell), rowSpanOf(before!, entry));
+	const sourceOf = sourceCells(prior.rows);
 	const slots = slotsOf(node);
 	updated.rows = slots.map((row) =>
 		row.map((slot): TableCell => {
-			const base = sources.get(slot.key);
+			const base = slot.offset ? sources.get(slot.key) : sourceOf(slot.cell);
 			const cell: TableCell = base ? structuredClone(base) : { paragraphs: [] };
 			if (slot.span > 1) cell.gridSpan = slot.span;
 			else delete cell.gridSpan;
@@ -162,7 +186,7 @@ export function convertRestructuredTable(
 			// A merge start with nothing merged into it that the source already had stays as it was.
 			else if (
 				updated.structureEditable ||
-				!(base?.verticalMerge === 'restart' && (merged.get(slot.key) ?? 1) === 1)
+				!(base?.verticalMerge === 'restart' && (merged.get(keyOf(base)) ?? 1) === 1)
 			)
 				delete cell.verticalMerge;
 			setCellContent(cell, slot.cell, convertParagraph, convertNested, known);
@@ -188,19 +212,19 @@ export function convertRestructuredTable(
 		}),
 	);
 	const continuations = new Map<ProseMirrorNode, TableCell[]>();
-	const starts: { cell: TableCell; node: ProseMirrorNode; key: string }[] = [];
+	const starts: { cell: TableCell; node: ProseMirrorNode }[] = [];
 	slots.forEach((row, r) =>
 		row.forEach((slot, index) => {
 			const cell = updated.rows[r]?.[index];
 			if (!cell) return;
-			if (!slot.offset) starts.push({ cell, node: slot.cell, key: slot.key });
+			if (!slot.offset) starts.push({ cell, node: slot.cell });
 			else continuations.set(slot.cell, [...(continuations.get(slot.cell) ?? []), cell]);
 		}),
 	);
 	for (const start of starts)
 		carryMergeBorders(
 			start.cell,
-			sources.get(start.key)?.borders,
+			sourceOf(start.node)?.borders,
 			continuations.get(start.node) ?? [],
 		);
 	const grid = gridOf(node);

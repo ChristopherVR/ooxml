@@ -27,6 +27,19 @@ export function tableStructureGuardPlugin(): Plugin {
 		cache.set(node, result);
 		return result;
 	};
+	/** Whether two cells hold the same tables; their paragraphs may differ. */
+	const sameTables = (before: Node, after: Node): boolean => {
+		const others = (cell: Node) => cell.children.filter((child) => !child.isTextblock);
+		const now = others(after);
+		return (
+			others(before).length === now.length &&
+			others(before).every(
+				(child, index) =>
+					child.sameMarkup(now[index]!) &&
+					(child.type.name !== 'table' || sameStructure(child, now[index]!)),
+			)
+		);
+	};
 	const sameStructure = (before: Node, after: Node): boolean => {
 		if (before.childCount !== after.childCount) return false;
 		for (let rowIndex = 0; rowIndex < before.childCount; rowIndex++) {
@@ -36,9 +49,15 @@ export function tableStructureGuardPlugin(): Plugin {
 			for (let cellIndex = 0; cellIndex < row.childCount; cellIndex++) {
 				const cell = row.child(cellIndex),
 					target = next.child(cellIndex);
-				if (cell.type !== target.type || cell.childCount !== target.childCount) return false;
+				if (cell.type !== target.type) return false;
 				for (const attr of ['sourceCellKey', 'colspan', 'rowspan', 'widthTwips'])
 					if (cell.attrs[attr] !== target.attrs[attr]) return false;
+				// The cells of a table that is built again when it is saved take paragraphs like any others.
+				if (before.attrs.restructurable && after.attrs.restructurable) {
+					if (!sameTables(cell, target)) return false;
+					continue;
+				}
+				if (cell.childCount !== target.childCount) return false;
 				for (let i = 0; i < cell.childCount; i++) {
 					const child = cell.child(i),
 						other = target.child(i);

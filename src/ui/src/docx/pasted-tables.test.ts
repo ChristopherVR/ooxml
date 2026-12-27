@@ -222,6 +222,27 @@ it.each(['a', 'd'])(
 	},
 );
 
+it('keeps the look of a cell that Enter starts with a new paragraph', async () => {
+	const { editor, view } = await open(p('end'));
+	select(view, 'end', 'end', 0, 0);
+	paste(
+		view,
+		'<table><tr><td rowspan=2 style="background:#ffff00">a</td><td>b</td></tr><tr><td>d</td></tr></table>',
+	);
+	select(view, 'a', 'a', 0, 0);
+	const enter = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
+	view.someProp('handleKeyDown', (handle) => handle(view, enter));
+	// The next edit starts from what the first one left.
+	view.dispatch(view.state.tr.insertText('1'));
+	const [first] = (await saved(editor)).table.rows[0]!;
+	expect(first!.paragraphs.map(({ runs }) => runs.map(({ text }) => text).join(''))).toEqual([
+		'',
+		'1a',
+	]);
+	expect(first!.shadingFill).toBe('#FFFF00');
+	expect(first!.verticalMerge).toBe('restart');
+});
+
 it('ends every cell with a paragraph, also one that ends with a table on the page', async () => {
 	const { editor, view } = await open(p('end'));
 	select(view, 'end', 'end', 0, 0);

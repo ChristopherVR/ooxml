@@ -21,6 +21,7 @@ import { Fragment, Slice, type Node } from 'prosemirror-model';
 import { Selection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { cellFormatAttrs, rowFormatAttrs, tableFormatAttrs } from './table-model-adapter';
+import { schema } from './schema';
 import { cellData, spanOf, tableData } from './table-clipboard';
 
 /** The control around a cell, as far as it is one: a slice can hold anything. */
@@ -60,7 +61,7 @@ function settledTable(node: Node, model: DocumentModel, nested: boolean): Node {
 			nodes.tableRow!.create(
 				rowFormatAttrs(table.rowProperties?.[index]),
 				views.map(({ cell, colspan, rowspan, attrs }) => {
-					const content = sources.get(cell)?.content;
+					const content = settledContent(sources.get(cell)?.content ?? [], model);
 					return nodes.tableCell!.create(
 						{
 							...cellFormatAttrs(cell, attrs),
@@ -71,14 +72,27 @@ function settledTable(node: Node, model: DocumentModel, nested: boolean): Node {
 							continueKeys:
 								rowspan > 1 ? JSON.stringify(Array.from({ length: rowspan - 1 }, newId)) : null,
 							contentControl: cell.contentControl ?? null,
+							// What the cell is known by, whatever comes before its text.
+							sourceCellKey: content.find(({ type }) => type === nodes.paragraph)?.attrs.id ?? '',
 						},
-						content?.length
-							? settledFragment(Fragment.from(content), model, true)
-							: nodes.paragraph!.create(),
+						content,
 					);
 				}),
 			),
 		),
+	);
+}
+
+/** The content of a cell, whose first paragraph has the id that names it. */
+function settledContent(content: readonly Node[], model: DocumentModel): Node[] {
+	const { paragraph } = schema.nodes;
+	const first = content.find(({ type }) => type === paragraph);
+	const nodes = settledFragment(Fragment.from(content), model, true).content;
+	if (!nodes.length) return [paragraph.create({ id: newId() })];
+	return nodes.map((node) =>
+		node === first
+			? paragraph.create({ ...node.attrs, id: newId() }, node.content, node.marks)
+			: node,
 	);
 }
 
@@ -117,14 +131,15 @@ export function settlePastedTables(
 ): Slice {
 	const slice = copiedHere ? withoutCell(pasted) : pasted;
 	const { firstChild, lastChild } = slice.content;
-	const isTable = (node: Node | null) => node?.type.name === 'table';
+	const isTable = (node: Node | null | undefined) => node?.type.name === 'table';
 	const { parent } = $to;
 	const after =
 		isTable(lastChild) &&
 		parent.isTextblock &&
 		($from.parentOffset > 0 || $to.parentOffset === parent.content.size) &&
 		parent.type.create({ ...parent.attrs, id: '' });
-	const content = settledFragment(slice.content, model);
+	const inCell = Array.from({ length: $from.depth }, (_, at) => $from.node(at)).some(isTable);
+	const content = settledFragment(slice.content, model, inCell);
 	return new Slice(
 		after ? content.addToEnd(after) : content,
 		isTable(firstChild) ? 0 : slice.openStart,

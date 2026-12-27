@@ -32,11 +32,12 @@ import {
 	convertRestructuredTable,
 	editedBorders,
 	setCellContent,
+	sourceCells,
 	structureChanged,
 	tablesInCells,
 	type NestedConverter,
 } from './table-restructure-convert';
-import { cellKeyOf, gridOf, keysOf } from './table-restructure';
+import { gridOf, keysOf } from './table-restructure';
 import { tableRevisionAttribute } from './table-revision-model';
 
 function cellKey(cell: TableCell): string {
@@ -275,15 +276,14 @@ export function convertSimpleTable(
 	}
 	// Preserve untouched descriptors by source cell identity; direct border, shading and margin edits use
 	// node attributes so editing text never flattens inherited table-style formatting.
-	const priorCells = new Map<string, TableCell>();
-	for (const row of prior?.rows ?? []) for (const cell of row) priorCells.set(cellKey(cell), cell);
+	const sourceOf = sourceCells(prior?.rows ?? []);
 	const known = tablesInCells(prior);
 	const legacy = !node.attrs.tablePropertiesKnown;
 	const rows: Table['rows'] = [];
 	node.forEach((row) => {
 		const cells: Table['rows'][number] = [];
 		row.forEach((cell) => {
-			const source = priorCells.get(String(cell.attrs.sourceCellKey || ''));
+			const source = sourceOf(cell);
 			const {
 				borders: _borders,
 				margins: _margins,
@@ -358,9 +358,13 @@ export function convertMergedTable(
 		const control = own?.contentControl;
 		if (control) properties.contentControl = structuredClone(control);
 	});
+	const targetOf = sourceCells(updated.rows);
+	const targets = new Map(
+		node.children.flatMap((row) => row.children.map((cell) => [cell, targetOf(cell)] as const)),
+	);
 	node.forEach((row) =>
 		row.forEach((cellNode) => {
-			const target = cellByKey.get(cellKeyOf(cellNode));
+			const target = targets.get(cellNode);
 			if (!target) return;
 			setCellContent(target, cellNode, convertParagraph, convertNested, known);
 			const borders = editedBorders(cellNode);
