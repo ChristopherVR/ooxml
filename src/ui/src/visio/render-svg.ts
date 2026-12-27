@@ -52,9 +52,10 @@ const NS = 'http://www.w3.org/2000/svg';
 export function svgElement<K extends keyof SVGElementTagNameMap>(name: K): SVGElementTagNameMap[K] {
 	return document.createElementNS(NS, name);
 }
-// An id has to differ from those of another export too: two SVG files in one HTML page share theirs.
+// Two pages in one document share their ids, wherever each of them was drawn (`export-svg.ts`).
 let lastId = 1e11 + Math.floor(Math.random() * 8e11);
 export const uniqueId = (name: string): string => `${name}-${++lastId}`;
+export const lastUniqueId = (): number => lastId;
 export function safeColor(value: string, fallback = '#273c46'): string {
 	return /^(#[\da-f]{3,8}|[a-z]+|(?:rgb|hsl)a?\([\d.,%\s+-]+\))$/i.test(value) ? value : fallback;
 }

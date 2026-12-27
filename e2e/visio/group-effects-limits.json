@@ -30,7 +30,8 @@
 		"from a style": 4.6,
 		"line member": 4.3,
 		"member outside the box": 5.1,
-		"text, picture, arrow": 8.1
+		"text, picture, arrow": 8.1,
+		"hidden member": null
 	},
 	"soft": {
 		"single": 0.6,
@@ -83,7 +84,8 @@
 		"from a style": 1.4,
 		"line member": 0.46,
 		"member outside the box": 1.3,
-		"text, picture, arrow": 1.4
+		"text, picture, arrow": 1.4,
+		"hidden member": null
 	},
 	"mixed": {
 		"glow and reflection": 6.4,
@@ -93,7 +95,7 @@
 		"glow and soft shadow": 8.6,
 		"text does not glow": 7.7,
 		"text is reflected": 3.8,
-		"blurred reflection": 2.1,
+		"blurred reflection": 1.2,
 		"thick line": 1.8,
 		"upside down": 2.0,
 		"turned oval": 1.6,
@@ -106,7 +108,11 @@
 		"see-through glow": 2.6,
 		"hidden member, no effect": 0.76,
 		"group itself hidden, no effect": 1.1,
-		"picture glow": 3.7
+		"picture glow": 3.7,
+		"group shadow, reflected member": null,
+		"hidden member, shadow": null,
+		"group itself hidden, glow": null,
+		"soft edges and shadow": null
 	},
 	"more": {
 		"own shadow": 2.8,
@@ -131,6 +137,8 @@
 		"text, large glow": 6.8,
 		"reflected member, soft shadow, glow": 10.8,
 		"extruded member, glow": 4.7,
-		"picture, large glow": 8.3
+		"picture, large glow": 8.3,
+		"own shadow, soft edges": null,
+		"picture, shadow": null
 	}
 }

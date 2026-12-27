@@ -5,6 +5,7 @@ import { parseVsdx, type VisioDocument, type VisioShape } from 'ooxml-core/visio
 import { exportPageSvg } from './export-svg';
 import { withCopies } from './pdf-copies';
 import { renderPage } from './render-svg';
+import { exportDocumentPdfDetailed } from './viewer-pdf';
 import recorded from '../../../core/visio/__fixtures__/group-effects-native.json';
 
 const fixtures = resolve(process.cwd(), '../core/visio/__fixtures__');
@@ -179,6 +180,32 @@ describe('the glow of a group', () => {
 });
 
 describe('a reflection', () => {
+	it('is blurred by a third of the distance Visio saves', () => {
+		const { model, shape } = only('mixed', 'blurred reflection');
+		const { all, find } = draw({ model });
+		const [blurred] = all('[data-reflection] > [filter]');
+		const filter = find(blurred!.getAttribute('filter'));
+		expect(Number(filter.firstElementChild!.getAttribute('stdDeviation'))).toBeCloseTo(
+			shape.style.reflection!.blur / 3,
+			6,
+		);
+	});
+	it('glows no further than it is seen', () => {
+		const { all, find } = draw(only('mixed', 'group glow, reflected member'));
+		const [clipped] = all('[data-glow] [clip-path]');
+		const { y1, y2 } = Object.fromEntries(
+			[...find(all('mask rect')[0]!.getAttribute('fill')).attributes].map(({ name, value }) => [
+				name,
+				Number(value),
+			]),
+		);
+		const d = find(clipped!.getAttribute('clip-path')).querySelector('path')!.getAttribute('d')!;
+		const [, bottom, , top] = d.match(/-?[\d.]+(?:e-?\d+)?/g)!.map(Number);
+		// The band the reflection fades over, wider by the glow on both sides.
+		expect(bottom).toBeLessThan(y2!);
+		expect(top! - bottom!).toBeGreaterThan(y1! - y2!);
+		expect(top! - bottom!).toBeLessThan(y1! - y2! + 0.6);
+	});
 	const size = 0.6,
 		distance = 6 / 72,
 		line = 1 / 72;
@@ -392,6 +419,14 @@ describe('the limits of repeated drawing', () => {
 });
 
 describe('the page for the PDF writer', () => {
+	it('says that the glow around text in a standard font is not blurred', async () => {
+		const notes = async (name: string) => {
+			const { pages } = await exportDocumentPdfDetailed(document, only('glow', name).model);
+			return pages[0]!.degraded.join();
+		};
+		expect(await notes('filled member with text')).toMatch(/not blurred around text/);
+		expect(await notes('group text')).not.toMatch(/not blurred/);
+	});
 	const page = (group: string, name: string) => {
 		const { svg } = exportPageSvg(only(group, name).model, 0);
 		return new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
@@ -426,14 +461,15 @@ describe('the page for the PDF writer', () => {
 		// Two dashes, each with a dot on both ends.
 		expect(starts).toEqual([6]);
 	});
-	it('gives two files ids of their own', () => {
-		const ids = (root: Element) => [...root.querySelectorAll('[id]')].map((node) => node.id);
-		const [one, other] = [
-			page('mixed', 'glow and reflection'),
-			page('mixed', 'glow and reflection'),
-		];
+	it('gives two pages ids of their own and a page the same ones each time', () => {
+		const file = (name: string) => exportPageSvg(only('mixed', name).model, 0).svg;
+		const ids = (svg: string) => [...svg.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id!);
+		const [one, other] = [file('glow and reflection'), file('glow, reflection and shadow')];
 		expect(ids(one).length).toBeGreaterThan(3);
+		expect(new Set(ids(one)).size).toBe(ids(one).length);
 		expect(ids(one).filter((id) => ids(other).includes(id))).toEqual([]);
+		expect(file('glow and reflection')).toBe(one);
+		for (const [, id] of one.matchAll(/(?:url\(|href=")#([^)"]+)/g)) expect(ids(one)).toContain(id);
 	});
 	it('writes a reflection out as it is drawn', () => {
 		const after = withCopies(page('reflection', 'apart'));

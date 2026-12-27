@@ -73,6 +73,8 @@ export interface PdfExportResult {
 const MAX_PAGES = 2000;
 const MAX_IMAGES_PER_PAGE = 500;
 const MAX_NAMED_FONTS = 10;
+const SHARP_GLOW =
+	'The glow of a group is not blurred around text in a standard font, whose outlines are not known.';
 
 /** The foreground page indexes a PDF export covers. */
 export function pdfPageIndexes(model: VisioDocument, options: PdfExportOptions = {}): number[] {
@@ -151,8 +153,9 @@ export async function exportDocumentPdfDetailed(
 			return family;
 		};
 		await prepareSvgText(parsed, fontSet, familyOf);
+		const drawn = withCopies(parsed);
 		let converted = convertSvgPage(
-			withCopies(parsed),
+			drawn,
 			exported.width,
 			exported.height,
 			images,
@@ -160,6 +163,8 @@ export async function exportDocumentPdfDetailed(
 			familyOf,
 			await loadSvgRegions(parsed),
 		);
+		if (converted.page?.fonts.size && drawn.querySelector('[data-glow] text'))
+			converted = { ...converted, degraded: [...converted.degraded, SHARP_GLOW] };
 		if (options.pdfA) converted = archivedPage(converted, [...missing]);
 		if (converted.page) {
 			pages.push(converted.page);

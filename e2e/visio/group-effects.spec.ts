@@ -10,12 +10,12 @@ const read = (name: string) => readFile(new URL(name, fixtures));
  * in Chromium, but no more than half way to where they are without the glow of a group and without
  * reflections, and for bevels with a black reflection. `text box, reflection` is too faint for that,
  * and pages of soft edges, single shapes and groups without an effect only hold what they were. Text
- * has some room, since fonts differ between machines. A case that is not in the list is painted
- * differently in Visio and says so in `group-effects-native.md`.
+ * has some room, since fonts differ between machines. A case with `null` is painted differently in
+ * Visio, which `group-effects-native.md` says.
  */
 const limits = JSON.parse(
 	await readFile(new URL('./group-effects-limits.json', import.meta.url), 'utf8'),
-) as Record<string, Record<string, number>>;
+) as Record<string, Record<string, number | null>>;
 
 for (const name of ['glow', 'reflection', 'soft', 'mixed', 'more', 'theme']) {
 	test(`paints the ${name} page of the group effects as Visio 16 does`, async ({ page }) => {
@@ -23,6 +23,7 @@ for (const name of ['glow', 'reflection', 'soft', 'mixed', 'more', 'theme']) {
 			cases: { page: string; name: string; left: number; bottom: number }[];
 		};
 		const cases = recorded.cases.filter((entry) => entry.page === name);
+		expect(Object.keys(limits[name]!).sort()).toEqual(cases.map((entry) => entry.name).sort());
 		await openDemo(page);
 		const file = name === 'theme' ? 'group-effects-theme-native.vsdx' : 'group-effects-native.vsdx';
 		await page.locator('#file').setInputFiles({

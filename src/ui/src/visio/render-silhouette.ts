@@ -92,9 +92,6 @@ export class Silhouette {
 	) {
 		this.#skipped = new Set(skipped);
 	}
-	get complete(): boolean {
-		return this.nodes <= this.room;
-	}
 	add(
 		node: Element,
 		spread: number,

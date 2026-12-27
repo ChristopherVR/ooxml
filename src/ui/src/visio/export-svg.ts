@@ -13,7 +13,7 @@ import {
 	visioPatternShapes,
 } from 'ooxml-core/visio/ui';
 import { visioFontStack } from './font-stack';
-import { renderPage, svgElement } from './render-svg';
+import { lastUniqueId, renderPage, svgElement } from './render-svg';
 import { assertViewableDocument } from 'ooxml-core/visio/ui';
 import { visioHidesMembers, visioShapeSvgBytes } from 'ooxml-core/visio/ui';
 
@@ -67,6 +67,7 @@ export function exportPageSvg(
 	estimatePageSvgBytes(model, page, maxBytes);
 	if (typeof document === 'undefined' || typeof XMLSerializer === 'undefined')
 		throw new Error('SVG export requires a browser DOM and XMLSerializer.');
+	const firstId = lastUniqueId();
 	const rendered = renderPage(model, page, { static: true });
 	try {
 		const { svg } = rendered;
@@ -100,7 +101,7 @@ export function exportPageSvg(
 		svg.append(metadata);
 		// Count the DOM before allocating the serialized string, including escaped attribute values.
 		assertSerializedBudget(svg, maxBytes);
-		const output = new XMLSerializer().serializeToString(svg);
+		const output = settleIds(new XMLSerializer().serializeToString(svg), firstId);
 		const byteLength = new TextEncoder().encode(output).byteLength;
 		if (byteLength > maxBytes) throw limitError();
 		return {
@@ -115,6 +116,24 @@ export function exportPageSvg(
 	} finally {
 		rendered.dispose();
 	}
+}
+
+/**
+ * The ids of a page count on from a random number, which keeps two pages in one document apart. In
+ * a file they start with a digest of it instead, so that the same page gives the same file each time.
+ */
+function settleIds(svg: string, first: number): string {
+	const count = lastUniqueId() - first;
+	const number = (start: string) =>
+		svg.replace(/(visio-[a-z-]{2,24}-)(\d{12})/g, (id, name: string, digits: string) => {
+			const index = Number(digits) - first;
+			return index > 0 && index <= count ? name + start + String(index).padStart(6, '0') : id;
+		});
+	const plain = number('');
+	let digest = 0;
+	for (let index = 0; index < plain.length; index++)
+		digest = Math.imul(digest ^ plain.charCodeAt(index), 16777619) + 1;
+	return number(String((digest >>> 0) % 1e6).padStart(6, '0'));
 }
 
 /** @internal Call only after canonical scene validation. Shared conservative allocation preflight. */

@@ -2330,7 +2330,10 @@ installed Visio 16 build is used to check that saved files open without repair.
       glow or text in a standard font. The effects of a page may paint 20,000 weighted square inches and
       repeat 20,000 nodes (`src/ui/src/visio/render-budget.ts`); past that a glow or reflection is left out,
       with a notice. Within a glow, more than some thousand letters, or fewer if the glow is wide, glow as
-      lines and not as letters, and so do pictures of many parts as their frame.
+      lines and not as letters, and so do pictures of many parts as their frame. Soft shadows count
+      towards that and are never left out, so that a glow after some 3,800 of them is. The glow around the
+      reflection of a member ends in square corners, and the outermost of three glows inside each other is
+      a few pixels narrower than Visio's.
 
 - [ ] **P2** Patterns a drawing defines itself (`USE("name")`), measured against Visio 16 on 2026-12-27
       (`custom-patterns-native.md`), are drawn; what is left: pictures inside a pattern are not drawn,
@@ -2417,8 +2420,7 @@ installed Visio 16 build is used to check that saved files open without repair.
       result than a read of the whole drawing, and larger pictures could push an SVG or PDF export
       past 16 MiB. It has to happen when a picture is painted, off the main thread, for the page that
       is shown, limited by pixels and JPEG scans known before decoding and not by time. SVG export is
-      synchronous today (`exportPageSvg`, `exportSvg` in every binding) and could not wait for it, and
-      the suite has about 2 KB of its JavaScript budget left.
+      synchronous today (`exportPageSvg`, `exportSvg` in every binding) and could not wait for it.
 
 - [ ] **P3** Gamma and Transparency of a Visio picture have no control in Picture Format, only their
       ShapeSheet cells.
