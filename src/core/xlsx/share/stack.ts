@@ -5,6 +5,7 @@
 // list of pictures only: among the drawings of one kind that list decides.
 import type { DrawingObject, Worksheet } from '../model';
 import type { PartIds, PrefixStore } from '../collab/keyed';
+import type { XlsxPresence } from '../collab/presence';
 import { isRecord } from './checks';
 import { DRAWN_LISTS, type DrawnList } from './drawn';
 
@@ -18,10 +19,24 @@ export interface StackHost {
 }
 
 /** Whether the room has this drawing. */
-export const isInRoom = (drawing: DrawingObject, ids: StackHost['ids']): boolean => {
+const isInRoom = (drawing: DrawingObject, ids: StackHost['ids']): boolean => {
 	const list = DRAWN_LISTS[drawing.kind];
 	return list !== undefined && ids(list).byItem.has(drawing);
 };
+
+/** Whether no drawing is lost to somebody when these are grouped, or this group is taken apart. */
+export const canGroup = (
+	drawings: readonly (DrawingObject | undefined)[],
+	peers: readonly Pick<XlsxPresence, 'joined' | 'groups'>[],
+	ids: StackHost['ids'],
+): boolean =>
+	peers.every((peer) => peer.joined === undefined || peer.groups) &&
+	drawings.every(
+		(drawing) =>
+			!!drawing &&
+			((drawing.kind === 'unsupported' && drawing.shape?.kind === 'group') ||
+				isInRoom(drawing, ids)),
+	);
 
 interface Placed {
 	drawing: DrawingObject;

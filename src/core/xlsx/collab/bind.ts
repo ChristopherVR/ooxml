@@ -519,15 +519,11 @@ export function bindWorkbookSession(
 			const list = workbook.sheets[sheet]?.drawings;
 			return (
 				key !== undefined &&
-				host.peers().every((peer) => peer.joined === undefined || peer.groups) &&
-				drawings.every((index) => {
-					const drawing = list?.[index];
-					return (
-						!!drawing &&
-						((drawing.kind === 'unsupported' && drawing.shape?.kind === 'group') ||
-							!!drawingShareState.kit?.isInRoom(drawing, (part) => keys.ids(key, part)))
-					);
-				})
+				!!drawingShareState.kit?.canGroup(
+					drawings.map((index) => list?.[index]),
+					host.peers(),
+					(part) => keys.ids(key, part),
+				)
 			);
 		},
 		dispose,
