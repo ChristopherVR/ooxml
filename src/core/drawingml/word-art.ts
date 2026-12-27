@@ -68,7 +68,7 @@ export function wordArtPaintEquals(a: WordArtStyle, b: WordArtStyle): boolean {
 		const { fill, outline, shadow, gradient: g, glow, reflection } = style;
 		const solid = !g && normalizeWordArtColor(style.fillColor);
 		// The fill of a theme colour is a stand-in, which each reader may take from another theme.
-		const colors = [solid || fill, outline, shadow, g?.end, g?.angle, g?.stops];
+		const colors = [solid || fill, outline, shadow, g?.end, g?.angle, g?.stops, g?.path, g?.focus];
 		return JSON.stringify([...colors, glow, reflection]);
 	};
 	return paint(a) === paint(b);

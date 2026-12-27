@@ -9,8 +9,10 @@ import {
 	mixHex,
 	wordArtGradientFrom,
 	wordArtGradientStops,
+	wordArtOpacity,
 	wordArtSolidFill,
 	wordArtSrgb,
+	type WordArtGradientPath,
 } from 'ooxml-core/drawingml/word-art-edit';
 import { createGradientStopTrack } from './gradient-stop-track';
 import { createWordArtColorGrid } from './word-art-color-grid';
@@ -28,6 +30,14 @@ export interface WordArtGradientEditorOptions {
 /** Office's gradient editor stops at ten; a file with more keeps them until one is added. */
 const MAX_STOPS = 10;
 const DEFAULT_ANGLE = 5400000;
+/** A colour picked for one that is partly transparent stays so, as in Office. */
+const withOpacity = (color: DrawingColor, opacity: number): DrawingColor => ({
+	...color,
+	transforms: [
+		...color.transforms,
+		...(opacity < 1 ? [{ name: 'alpha', value: String(Math.round(opacity * 100000)) }] : []),
+	],
+});
 /**
  * The colour of a WordArt fill, or the stops, angle and colours of its gradient, for the WordArt
  * dialog of Word and Excel.
@@ -43,6 +53,8 @@ export function createWordArtGradientEditor(doc: Document, options: WordArtGradi
 	const { rgb, hexOf } = grid;
 	let stops: WordArtGradientStop[] = [];
 	let angle = DEFAULT_ANGLE;
+	/** The path of a gradient of the file, which is kept; there is no field for it. */
+	let along: WordArtGradientPath = {};
 	let selected = 0;
 
 	const element = doc.createElement('div');
@@ -111,6 +123,8 @@ export function createWordArtGradientEditor(doc: Document, options: WordArtGradi
 		position.value = String(Math.round(current.position / 10) / 100);
 		position.step = 'any';
 		turn.value = String(Math.round(angle / 600) / 100);
+		// A gradient along a path has no angle.
+		turn.parentElement!.hidden = along.path !== undefined;
 		add.disabled = stops.length >= MAX_STOPS;
 		remove.disabled = stops.length <= 2;
 		grid.update(current.color, 'color');
@@ -119,7 +133,7 @@ export function createWordArtGradientEditor(doc: Document, options: WordArtGradi
 		render();
 		const [first] = stops;
 		const paint = toggle.checked
-			? wordArtGradientFrom(stops, angle, rgb)
+			? wordArtGradientFrom(stops, angle, rgb, along)
 			: first && wordArtSolidFill(first.color, rgb);
 		if (paint) options.onChange(paint);
 	};
@@ -143,11 +157,12 @@ export function createWordArtGradientEditor(doc: Document, options: WordArtGradi
 	};
 	const recolor = (color: DrawingColor) => {
 		const stop = stops[selected];
-		if (stop) replace(selected, { ...stop, color });
+		if (stop) replace(selected, { ...stop, color: withOpacity(color, wordArtOpacity(stop.color)) });
 	};
 
 	toggle.addEventListener('change', () => {
 		if (!toggle.checked) {
+			along = {};
 			stops = [{ position: 0, color: stops[0]?.color ?? wordArtSrgb('26374A') }];
 			selected = 0;
 			changed();
@@ -179,7 +194,10 @@ export function createWordArtGradientEditor(doc: Document, options: WordArtGradi
 		const to = stops[at + 1]!;
 		const stop: WordArtGradientStop = {
 			position: Math.round((from.position + to.position) / 2),
-			color: wordArtSrgb(mixHex(hexOf(from.color), hexOf(to.color), 0.5).replace(/^#/, '')),
+			color: withOpacity(
+				wordArtSrgb(mixHex(hexOf(from.color), hexOf(to.color), 0.5).replace(/^#/, '')),
+				(wordArtOpacity(from.color) + wordArtOpacity(to.color)) / 2,
+			),
 		};
 		stops = [...stops.slice(0, at + 1), stop, ...stops.slice(at + 1)];
 		selected = at + 1;
@@ -196,7 +214,9 @@ export function createWordArtGradientEditor(doc: Document, options: WordArtGradi
 		element,
 		/** Shows a style's fill, such as a gallery style just chosen. */
 		update(style: Paint): void {
-			({ stops } = wordArtGradientStops(style));
+			const shown = wordArtGradientStops(style);
+			({ stops } = shown);
+			along = shown;
 			angle = style.gradient?.angle ?? DEFAULT_ANGLE;
 			toggle.checked = !!style.gradient;
 			selected = 0;

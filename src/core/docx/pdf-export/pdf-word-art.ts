@@ -1,7 +1,7 @@
 /**
  * WordArt for the Word PDF export, drawn as Print Layout draws it (`renderWordArtSvg`, through the
  * shared `wordArtLayout`): each line centred on its warp path in bold Arial, with its fill or
- * two-stop gradient, outline and soft shadow. With an embedded font the glyph outlines are bent
+ * gradient, outline and soft shadow. With an embedded font the glyph outlines are bent
  * along the warp and filled and stroked as paths, with the text written invisibly over them so it
  * still selects, searches and copies; without one each letter is real text in a standard font,
  * placed and turned along the warp. DOM-free.
@@ -140,6 +140,7 @@ function outlineLines(page: PdfVectorPage, font: PdfEmbeddedFont, layout: WordAr
 		const gradient = layout.gradient && bounds;
 		const fill = rgb(layout.fill);
 		if (!gradient) page.fillColor(fill.r, fill.g, fill.b);
+		if (layout.opacity < 1) page.alpha(layout.opacity);
 		for (const op of ops) page.op(op);
 		if (gradient) {
 			page.op('W n');

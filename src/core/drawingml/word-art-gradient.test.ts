@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NS, buildXml, parseXml } from '../xml/index';
+import { NS, buildXml, elements, parseXml } from '../xml/index';
 import {
 	MAX_WORD_ART_GRADIENT_STOPS,
 	normalizeWordArtGradient,
@@ -7,10 +7,12 @@ import {
 	wordArtGradientFrom,
 	wordArtSrgb,
 	type WordArtGradientStop,
+	wordArtGradientCss,
 	wordArtGradientPaint,
+	wordArtOpacity,
 } from './word-art-gradient';
 import { resolveWordArtTheme, wordArtColors } from './word-art-theme';
-import { wordArtFillElement } from './word-art-write';
+import { keepGradientFrame, wordArtFillElement } from './word-art-write';
 import { wordArtPaintEquals } from './word-art';
 import { renderWordArtSvg } from './word-art-svg';
 
@@ -99,7 +101,6 @@ describe('WordArt gradients', () => {
 	});
 
 	it.each([
-		'<a:gs pos="0"><a:srgbClr val="112233"><a:alpha val="50000"/></a:srgbClr></a:gs>',
 		'<a:gs pos="0"><a:prstClr val="red"/></a:gs>',
 		'<a:gs pos="0"><a:schemeClr val="phClr"/></a:gs>',
 		'<a:gs pos="-1"><a:srgbClr val="112233"/></a:gs>',
@@ -108,6 +109,73 @@ describe('WordArt gradients', () => {
 	])('leaves a gradient it cannot write back to its source: %s', (stop) => {
 		const xml = `<a:rPr xmlns:a="${NS.a}"><a:gradFill><a:gsLst>${stop}<a:gs pos="100000"><a:srgbClr val="CCDDEE"/></a:gs></a:gsLst><a:lin ang="0"/></a:gradFill></a:rPr>`;
 		expect(readWordArtFill(parseXml(xml).documentElement!, NS.a)).toBeUndefined();
+	});
+
+	const readFill = (inner: string, prefix: 'a' | 'w14' = 'a') => {
+		const xml = `<x xmlns:a="${NS.a}" xmlns:w14="${W14}">${inner}</x>`;
+		return readWordArtFill(parseXml(xml).documentElement!, prefix === 'a' ? NS.a : W14);
+	};
+
+	it('reads and writes a gradient along a path with a transparent stop', () => {
+		const source =
+			'<a:gradFill rotWithShape="1"><a:gsLst><a:gs pos="0"><a:srgbClr val="112233"/></a:gs>' +
+			'<a:gs pos="100000"><a:srgbClr val="CCDDEE"><a:alpha val="40000"/></a:srgbClr></a:gs></a:gsLst>' +
+			'<a:path path="circle"><a:fillToRect l="50000" t="50000" r="50000" b="50000"/></a:path></a:gradFill>';
+		const read = readFill(source)!;
+		expect(read.gradient).toMatchObject({ path: 'circle', focus: [50000, 50000, 50000, 50000] });
+		expect(wordArtOpacity(read.gradient!.stops![1]!.color)).toBe(0.4);
+		const xml = buildXml(wordArtFillElement(parseXml('<x/>'), read, NS.a, 'a'));
+		expect(xml).toContain('path="circle"');
+		expect(xml).toContain('l="50000"');
+		expect(xml).toContain('<a:alpha val="40000"/>');
+		expect(xml).not.toContain(':lin');
+	});
+
+	it('turns the transparency of Word over into opacity, and back', () => {
+		const read = readFill(
+			'<w14:gradFill><w14:gsLst><w14:gs w14:pos="0"><w14:srgbClr w14:val="112233"><w14:alpha w14:val="30000"/></w14:srgbClr></w14:gs>' +
+				'<w14:gs w14:pos="100000"><w14:srgbClr w14:val="CCDDEE"/></w14:gs></w14:gsLst><w14:lin w14:ang="5400000" w14:scaled="0"/></w14:gradFill>',
+			'w14',
+		)!;
+		expect(wordArtOpacity(read.gradient!.stops![0]!.color)).toBe(0.7);
+		const xml = buildXml(wordArtFillElement(parseXml('<x/>'), read, W14, 'w14'));
+		expect(xml).toContain('<w14:alpha w14:val="30000"/>');
+	});
+
+	it('keeps what a gradient had beside its stops', () => {
+		const [old] = elements(
+			parseXml(
+				`<x xmlns:a="${NS.a}"><a:gradFill flip="x" rotWithShape="1"><a:gsLst/><a:lin ang="0"/><a:tileRect l="1"/></a:gradFill></x>`,
+			).documentElement!,
+		);
+		const next = wordArtFillElement(
+			parseXml('<x/>'),
+			wordArtGradientFrom(stops, 0, wordArtColors())!,
+			NS.a,
+			'a',
+		);
+		keepGradientFrame(next, old);
+		const xml = buildXml(next);
+		expect(xml).toContain('flip="x"');
+		expect(xml).toContain('rotWithShape="1"');
+		expect(xml).toContain('<a:tileRect l="1"/>');
+		expect(xml).not.toContain('scaled');
+	});
+
+	it('paints a path gradient round its focus, in SVG and in CSS', () => {
+		const along = { path: 'circle' as const, focus: [0, 0, 100000, 100000] as const };
+		const style = resolveWordArtTheme(
+			wordArtGradientFrom(stops, 0, wordArtColors(), along)!,
+			undefined,
+		);
+		const paint = wordArtGradientPaint(style)!;
+		expect(paint.center).toEqual({ x: 0, y: 0, circle: true });
+		expect(wordArtGradientCss(paint)).toContain('radial-gradient(');
+		const svg = renderWordArtSvg({
+			...{ id: 'g', style, lines: ['Sales'], width: 200, height: 80, fontPx: 30 },
+		});
+		expect(svg).toContain('<radialGradient');
+		expect(svg).not.toContain('<linearGradient');
 	});
 
 	it('bounds the number of stops and rejects bad transforms', () => {

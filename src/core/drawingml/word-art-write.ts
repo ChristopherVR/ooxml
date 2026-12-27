@@ -9,7 +9,12 @@ import {
 	type WordArtGlow,
 	type WordArtReflection,
 } from './word-art';
-import { wordArtGradientStops, type GradientPaintSource } from './word-art-gradient';
+import {
+	SIDES,
+	wordArtColorIn,
+	wordArtGradientStops,
+	type GradientPaintSource,
+} from './word-art-gradient';
 import { writeDrawingTextWarp } from './write-text-body';
 
 /** Takes the changes other than opacity off a colour that is given another value. */
@@ -77,6 +82,27 @@ export function wordArtReflectionElement(
 	return maker(doc, namespace, prefix)('reflection', Object.fromEntries(attributes) as Attributes);
 }
 
+/** Keeps what a gradient has beside its stops and its line or path when it is written again. */
+export function keepGradientFrame(next: XmlElement, old: XmlElement | undefined): void {
+	if (next.localName !== 'gradFill' || !old) return;
+	const copy = (from: XmlElement, to: XmlElement) => {
+		for (const { name, namespaceURI, localName, value } of Array.from(from.attributes))
+			if (!to.hasAttributeNS(namespaceURI, localName)) to.setAttributeNS(namespaceURI, name, value);
+	};
+	copy(old, next);
+	for (const name of ['lin', 'tileRect', 'extLst']) {
+		const [was, now] = [old, next].map((node) =>
+			elements(node).find((child) => child.localName === name),
+		);
+		if (was && now) {
+			// `scaled` is only there when it was.
+			for (const { name: key, localName } of Array.from(now.attributes))
+				if (localName === 'scaled') now.removeAttribute(key);
+			copy(was, now);
+		} else if (was && name !== 'lin') next.appendChild(was.cloneNode(true));
+	}
+}
+
 export function wordArtFillElement(
 	doc: XmlDocument,
 	style: GradientPaintSource,
@@ -84,14 +110,21 @@ export function wordArtFillElement(
 	prefix: 'a' | 'w14',
 ): XmlElement {
 	const make = maker(doc, namespace, prefix);
-	const { angle, stops } = wordArtGradientStops(style);
+	const { angle, stops, path, focus } = wordArtGradientStops(style);
 	const nodes = stops.map(({ position, color }) => {
-		const changes = color.transforms.map(({ name, value }) => make(name, { val: value }));
+		const changes = wordArtColorIn(color, namespace).transforms.map(({ name, value }) =>
+			make(name, { val: value }),
+		);
 		const name = color.kind === 'scheme' ? 'schemeClr' : 'srgbClr';
 		const node = make(name, { val: color.value }, ...changes);
 		return angle === undefined ? make('solidFill', {}, node) : make('gs', { pos: position }, node);
 	});
 	if (angle === undefined) return nodes[0]!;
-	const line = make('lin', { ang: angle, scaled: '0' });
+	const rect =
+		focus &&
+		make('fillToRect', Object.fromEntries(SIDES.map((side, index) => [side, focus[index]])));
+	const line = path
+		? make('path', { path }, ...(rect ? [rect] : []))
+		: make('lin', { ang: angle, scaled: '0' });
 	return make('gradFill', {}, make('gsLst', {}, ...nodes), line);
 }

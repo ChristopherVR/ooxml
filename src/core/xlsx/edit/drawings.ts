@@ -15,6 +15,9 @@ import {
 	wordArtRgb,
 	type WordArtText,
 } from '../../drawingml/word-art';
+import type { ShapeNode } from '../model-shapes';
+import { drawingSchemeColors } from '../drawing-theme';
+import { patchOfficeWordArt } from './office-word-art';
 import { patchWordArtShape, wordArtBody, wordArtShape } from '../word-art';
 
 function drawingAt(ctx: EditContext, s: number, index: number): DrawingObject {
@@ -95,11 +98,44 @@ export function addWordArt(
 	);
 }
 
+/** WordArt made in Excel is changed in its markup, where only what is different is written. */
+export function editOfficeWordArt(
+	ctx: EditContext,
+	s: number,
+	drawing: Extract<DrawingObject, { kind: 'unsupported' }>,
+	shape: ShapeNode,
+	value: WordArtText,
+): void {
+	const source = drawing.sourceXml ?? shape.sourceShapeXml;
+	const colors = drawingSchemeColors(ctx.workbook.theme);
+	const theme = { scheme: (name: string) => colors[name] };
+	const patched = source && patchOfficeWordArt(source, shape, value, theme);
+	if (!patched) return;
+	ctx.run(
+		'Edit WordArt',
+		'annotations',
+		[{ kind: 'parts', sheet: s, parts: ['drawings'] }],
+		() => {
+			drawing.shape = patched.shape;
+			if (drawing.sourceXml) drawing.sourceXml = patched.xml;
+			else patched.shape.sourceShapeXml = patched.xml;
+		},
+		{ sheet: s },
+	);
+}
+
 export function editWordArt(ctx: EditContext, s: number, index: number, value: WordArtText): void {
 	const drawing = drawingAt(ctx, s, index);
 	if (drawing.kind !== 'unsupported' || !drawing.shape?.wordArt) return;
 	const next = normalizeWordArt(value);
 	const shape = drawing.shape;
+	if (shape.officeWordArt) {
+		const { glow, reflection } = value.style;
+		return editOfficeWordArt(ctx, s, drawing, shape, {
+			text: value.text === shape.text?.text ? value.text : next.text,
+			style: { ...next.style, ...(glow && { glow }), ...(reflection && { reflection }) },
+		});
+	}
 	if (shape.text?.text === value.text) next.text = value.text;
 	if (
 		shape.text?.text === next.text &&

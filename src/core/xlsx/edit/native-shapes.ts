@@ -6,7 +6,7 @@ import type { DrawingAnchor, DrawingObject, UnsupportedDrawingObject } from '../
 import type { ShapeNode } from '../model-shapes';
 import { type EditContext, sheetAt, sheetDrawingAt } from './context';
 import { patchShapeText } from '../write/native-shape';
-import { checkAnchor } from './drawings';
+import { checkAnchor, editOfficeWordArt } from './drawings';
 import { parseShapeEquation, type ShapeEquation } from '../shape-equations';
 
 export type NewDrawingShape =
@@ -119,6 +119,12 @@ export function isWorksheetShape(
 
 export function setTextBoxText(ctx: EditContext, s: number, index: number, text: string): void {
 	const drawing = sheetDrawingAt(ctx.workbook, s, index);
+	// Its letters keep their look, run by run.
+	if (isWorksheetShape(drawing) && drawing.shape.textBox && drawing.shape.officeWordArt)
+		return editOfficeWordArt(ctx, s, drawing, drawing.shape, {
+			text,
+			style: drawing.shape.wordArt!,
+		});
 	if (
 		!isWorksheetShape(drawing) ||
 		!drawing.shape.textBox ||

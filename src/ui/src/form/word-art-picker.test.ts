@@ -60,6 +60,40 @@ describe('WordArt gradient editor', () => {
 		expect(onChange).toHaveBeenLastCalledWith({ fill: 'FF0000' });
 	});
 
+	it('keeps the path and the transparent stops of a gradient of Office', () => {
+		const srgb = (value: string, alpha?: string) => ({
+			...{ kind: 'srgb' as const, value },
+			transforms: alpha ? [{ name: 'alpha', value: alpha }] : [],
+		});
+		const { control, onChange } = editor({
+			fill: '000000',
+			gradient: {
+				...{ end: 'FFFFFF', angle: 0, path: 'circle', focus: [50000, 50000, 50000, 50000] },
+				stops: [
+					{ position: 0, color: srgb('000000', '40000') },
+					{ position: 100000, color: srgb('FFFFFF') },
+				],
+			},
+		});
+		const [position, angle] =
+			control.element.querySelectorAll<HTMLInputElement>('input[type=number]');
+		expect(angle!.parentElement!.hidden).toBe(true);
+		const grid = control.element.querySelector<OfficeUiColorGrid>('office-ui-color-grid')!;
+		grid.dispatchEvent(
+			new CustomEvent('office-color-pick', {
+				detail: { color: '#ff0000', source: 'standard', label: 'Red' },
+			}),
+		);
+		position!.value = '10';
+		position!.dispatchEvent(new Event('change'));
+		expect(onChange.mock.lastCall?.[0]).toMatchObject({
+			gradient: {
+				...{ path: 'circle', focus: [50000, 50000, 50000, 50000] },
+				stops: [{ position: 10000, color: srgb('FF0000', '40000') }, { position: 100000 }],
+			},
+		});
+	});
+
 	it('adds a stop between two others and moves it', () => {
 		const { control, onChange } = editor({
 			fill: '000000',

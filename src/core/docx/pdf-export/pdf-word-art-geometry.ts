@@ -6,6 +6,7 @@
  */
 import type { TextBoxContent } from '../index';
 import type { WordArtLayout, WordArtLayoutLine } from '../../drawingml/index';
+import { wordArtGradientRadii } from '../../drawingml/word-art-gradient';
 import type { GlyphPointMap } from '../../pdf/write/pdf-glyph-outlines';
 import { parsePath, type PathSegment } from '../../pdf/write/pdf-path';
 import { pathSampler, type PathPoint } from '../../pdf/write/pdf-path-sampler';
@@ -16,6 +17,8 @@ import { cssRgba } from './pdf-css-color';
 /** Arial's line box, for the gradient's bounding box when no font file gives it. */
 export const ASCENT = 0.905;
 export const DESCENT = 0.212;
+
+type PdfShadingMatrices = NonNullable<Parameters<PdfVectorPage['paintShading']>[1]>[number][];
 
 export interface Slot {
 	char: string;
@@ -112,13 +115,26 @@ export function paintGradient(
 	const angle = (gradient.angle / 10800000) * Math.PI;
 	const dx = Math.cos(angle) / 2;
 	const dy = Math.sin(angle) / 2;
-	page.concat([bounds[2] || 1, 0, 0, bounds[3] || 1, bounds[0], bounds[1]]);
-	page.paintShading({
-		kind: 'axial',
-		coords: [0.5 - dx, 0.5 - dy, 0.5 + dx, 0.5 + dy],
-		stops: stops.map(({ offset, color }) => {
-			const { r, g, b } = rgb(color);
-			return { offset, r, g, b };
-		}),
-	});
+	const [width, height] = [bounds[2] || 1, bounds[3] || 1];
+	const matrices: PdfShadingMatrices = [[width, 0, 0, height, bounds[0], bounds[1]]];
+	const { center } = gradient;
+	if (center) {
+		const { rx, ry } = wordArtGradientRadii(center, width / height);
+		matrices.push([rx, 0, 0, ry, center.x, center.y]);
+	}
+	page.paintShading(
+		{
+			...(center
+				? { kind: 'radial', coords: [0, 0, 0, 0, 0, 1] }
+				: { kind: 'axial', coords: [0.5 - dx, 0.5 - dy, 0.5 + dx, 0.5 + dy] }),
+			stops: stops.map(({ offset, color, opacity = 1 }) => {
+				const { r, g, b } = rgb(color);
+				return { offset, r, g, b, a: opacity };
+			}),
+			...(stops.some(({ opacity }) => opacity !== undefined) && {
+				opacityMask: { bounds, matrices },
+			}),
+		},
+		matrices,
+	);
 }

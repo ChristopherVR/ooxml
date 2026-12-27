@@ -38,7 +38,9 @@ shapes and pictures. These workbook edits can be undone.
 Picture Format offers brightness and contrast, grayscale, local replacement, PNG and JPEG
 compression, reset, crop, frame styles, solid borders, drop shadow, alt text and size.
 Shape Format offers preset geometry, text boxes, theme-accent styles, solid fills and outlines,
-drop shadow, alt text and size. Text fill, outline and shadow apply to supported WordArt text boxes.
+drop shadow, alt text and size. WordArt can be edited wherever it was made: a double-click opens its text, fill, gradient and
+transform, and Text Fill, Text Outline and Text Effects change the letters. WordArt made in Excel
+keeps its fonts, sizes, outline widths, gradient paths and other parts these commands do not show.
 Both tabs include Arrange. Artistic effects and background removal authoring remain open.
 
 ## Grid and formatting

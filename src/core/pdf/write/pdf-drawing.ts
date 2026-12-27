@@ -86,7 +86,7 @@ export function paintPdfImage(
 	page.drawImage(image);
 }
 
-interface PdfPaintedText {
+export interface PdfPaintedText {
 	font: PdfTextFont;
 	text: string;
 	size: number;

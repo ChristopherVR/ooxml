@@ -98,8 +98,8 @@ export function readWordArtShape(body: XmlElement | undefined): ShapeNode['wordA
 		a(a(a(props, 'effectLst'), 'outerShdw'), 'srgbClr')?.getAttribute('val'),
 	);
 	const centred = a(paragraph, 'pPr')?.getAttribute('algn') === 'ctr';
-	if ((paint?.gradient?.stops || paint?.fillColor) && !(centred && isOwnRun(props)))
-		return undefined;
+	// In another font, size or place, or with other effects, it is WordArt of Office.
+	if (!centred || !isOwnRun(props)) return undefined;
 	const warp = readWordArtWarp(bodyProperties);
 	return paint && (!line || outline)
 		? {

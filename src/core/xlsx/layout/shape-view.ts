@@ -5,6 +5,7 @@ import { turnedAbout } from '../../geometry/turned-rect';
 import { drawingPathData } from '../../drawingml/path-data';
 import { resolveDrawingOuterShadow, svgDropShadowElement } from '../../drawingml/drawing-shadow';
 import { resolveWordArtTheme } from '../../drawingml/word-art-theme';
+import { WARP_PATH_GENERATORS } from '../../drawingml/text-warp-path';
 import { renderWordArtSvg } from '../../drawingml/word-art-svg';
 import {
 	CALC_DRAWING_UNIT,
@@ -23,6 +24,7 @@ import type { ThemePalette } from '../model';
 import type { ShapeNode } from '../model-shapes';
 import { drawingSchemeColors } from '../drawing-theme';
 import { resolveThemeTypeface, workbookFontFamily } from './font-stack';
+import { officeWordArtPaint } from './office-word-art-view';
 import {
 	EMU_PER_PX,
 	shapeColor,
@@ -112,6 +114,13 @@ function paragraphText(body: DrawingTextBody, paragraph: DrawingTextParagraph) {
 	};
 }
 
+/** A shape without a typeface draws in the theme's minor font (Excel's `fontRef` default). */
+const textFamily = (typeface: string | undefined, node: ShapeNode, ctx: Context): string =>
+	workbookFontFamily(
+		resolveThemeTypeface(typeface, ctx.theme) ??
+			(node.style?.font?.idx === 'major' ? ctx.theme?.majorFont : ctx.theme?.minorFont),
+	);
+
 function calcRotatedTextOrigin(box: Box, rotation: number): { x: number; y: number } {
 	const unit = CALC_DRAWING_UNIT;
 	const width = Math.round(box.w / unit);
@@ -144,18 +153,45 @@ function textSvg(
 	const fallback = ctx.equations ? undefined : node.equationFallbackText;
 	const body = fallback?.body ?? node.text;
 	if (!body) return '';
-	if (node.wordArt) {
-		return renderWordArtSvg({
-			id: `${ctx.prefix}word-art-${ctx.counter.n++}`,
-			style: resolveWordArtTheme(node.wordArt, {
-				scheme: (name) => drawingSchemeColors(ctx.theme)[name],
-			}),
-			lines: body.paragraphs.map((paragraph) => paragraph.runs.map((run) => run.text).join('')),
+	const look = node.officeWordArt;
+	const wordArtId = `${ctx.prefix}word-art-${node.wordArt ? ctx.counter.n++ : ''}`;
+	const texts = body.paragraphs.flatMap((paragraph) =>
+		paragraph.runs
+			.map((run) => run.text)
+			.join('')
+			.split('\n'),
+	);
+	const colors = { scheme: (name: string) => drawingSchemeColors(ctx.theme)[name] };
+	const paint =
+		look &&
+		officeWordArtPaint(look, {
+			...{ theme: ctx.theme, colors, scale: ctx.scale, defs: ctx.defs, id: wordArtId },
+			aspect: (Math.max(...texts.map((text) => text.length), 1) * 0.52) / 1.2,
+		});
+	const bent =
+		!!node.wordArt?.warp && Object.hasOwn(WARP_PATH_GENERATORS, node.wordArt.warp.preset);
+	if (node.wordArt && (bent || !paint)) {
+		const first = body.paragraphs.find((paragraph) => paragraph.runs.some((run) => run.text));
+		const info = first && paragraphText(body, first);
+		const drawn = renderWordArtSvg({
+			id: wordArtId,
+			style: paint?.style ?? resolveWordArtTheme(node.wordArt, colors),
+			lines: paint ? texts.map(paint.cased) : texts,
+			...(paint &&
+				info && {
+					font: {
+						family: textFamily(info.typeface, node, ctx),
+						bold: info.bold,
+						italic: info.italic,
+					},
+					outlinePx: ((look?.line?.widthEmu ?? 12700) / EMU_PER_PX) * ctx.scale,
+				}),
 			width: rect.w,
 			height: rect.h,
 			x: rect.x,
 			y: rect.y,
-			fontPx: (body.paragraphs[0]?.runs[0]?.sizePt ?? 30) * POINT_PX * ctx.scale,
+			fontPx:
+				((paint ? info?.sizePt : body.paragraphs[0]?.runs[0]?.sizePt) ?? 30) * POINT_PX * ctx.scale,
 			insets: {
 				left: ((body.insetsEmu?.left ?? 91_440) / EMU_PER_PX) * ctx.scale,
 				top: ((body.insetsEmu?.top ?? 45_720) / EMU_PER_PX) * ctx.scale,
@@ -165,6 +201,7 @@ function textSvg(
 			wrap: node.wrapText !== false,
 			scale: ctx.scale,
 		});
+		return paint ? paint.wrap(drawn, rect) : drawn;
 	}
 	// Calc's drawing defaults are 2.5 mm on either side and 1.25 mm vertically.
 	const defaultHorizontal = ctx.calcPrint ? 90_000 : 91_440;
@@ -212,12 +249,8 @@ function textSvg(
 			shapeColor(info.color, ctx.theme, ctx.calcPrint) ??
 			shapeColor(node.style?.font?.color, ctx.theme, ctx.calcPrint) ??
 			'#000000';
-		// A shape without a typeface draws in the theme's minor font (Excel's `fontRef` default).
-		const family = workbookFontFamily(
-			resolveThemeTypeface(info.typeface, ctx.theme) ??
-				(node.style?.font?.idx === 'major' ? ctx.theme?.majorFont : ctx.theme?.minorFont),
-		);
-		const authoredLines = info.text.split(/\r\n|\r|\n/u);
+		const family = textFamily(info.typeface, node, ctx);
+		const authoredLines = (paint?.cased(info.text) ?? info.text).split(/\r\n|\r|\n/u);
 		const wrapped = (fallback ? fallback.noWrap : node.wrapText === false)
 			? authoredLines
 			: authoredLines.flatMap((line) => wrapShapeLine(line, innerW, fontPx, spacingPx));
@@ -257,11 +290,13 @@ function textSvg(
 	// Calc expands the unwrapped fallback text box to fit its authored equation line.
 	const expandedFallback = ctx.calcPrint && fallback?.autoFit && fallback.noWrap;
 	const calcRotation = ctx.calcPrint ? node.rotation : undefined;
-	const clip = expandedFallback ? undefined : `${ctx.prefix}c${ctx.counter.n++}`;
+	const unclipped = expandedFallback || (paint && node.wrapText === false);
+	const clip = unclipped ? undefined : `${ctx.prefix}c${ctx.counter.n++}`;
 	if (clip)
 		ctx.defs.push(
 			`<clipPath id="${escapeSvg(clip)}"><rect x="${round(rect.x)}" y="${round(rect.y)}" width="${round(rect.w)}" height="${round(rect.h)}"/></clipPath>`,
 		);
+	let lastBaseline = y;
 	const spans = lines.map((line) => {
 		const x =
 			line.align === 'ctr'
@@ -272,6 +307,7 @@ function textSvg(
 		const anchorAttr = line.align === 'ctr' ? 'middle' : line.align === 'r' ? 'end' : 'start';
 		const ascent = ctx.textAscent?.(line.family, line.bold, line.italic);
 		const baseline = y + line.before + line.fontPx * (ascent ?? 0.96);
+		lastBaseline = baseline;
 		const printer = ctx.textDevice;
 		const pixelHeight = printer?.pixelHeight;
 		const size = pixelHeight
@@ -299,9 +335,18 @@ function textSvg(
 			? ` transform="translate(${x} 0) scale(${printer.widthScale} 1) translate(${-x} 0)"`
 			: '';
 		y += line.before + line.height + line.after;
-		return `<text x="${textX}" y="${textY}" font-family="${escapeSvg(line.family)}" font-size="${size}" fill="${escapeSvg(line.color)}" text-anchor="${anchorAttr}"${grid}${rotationGrid}${stretch}${line.spacingPx ? ` letter-spacing="${round(line.spacingPx)}"` : ''}${line.kerning ? ` font-kerning="${line.kerning}"` : ''}${line.bold ? ' font-weight="bold"' : ''}${line.italic ? ' font-style="italic"' : ''}>${escapeSvg(line.text)}</text>`;
+		return `<text x="${textX}" y="${textY}" font-family="${escapeSvg(line.family)}" font-size="${size}"${paint?.attributes ?? ` fill="${escapeSvg(line.color)}"`} text-anchor="${anchorAttr}"${grid}${rotationGrid}${stretch}${line.spacingPx ? ` letter-spacing="${round(line.spacingPx)}"` : ''}${line.kerning ? ` font-kerning="${line.kerning}"` : ''}${line.bold ? ' font-weight="bold"' : ''}${line.italic ? ' font-style="italic"' : ''}>${escapeSvg(line.text)}</text>`;
 	});
-	return clip ? `<g clip-path="url(#${escapeSvg(clip)})">${spans.join('')}</g>` : spans.join('');
+	// A reflection starts at the foot of the letters.
+	const drawn = paint
+		? paint.wrap(spans.join(''), {
+				x: rect.x,
+				y: y - total,
+				w: rect.w,
+				h: lastBaseline - y + total,
+			})
+		: spans.join('');
+	return clip ? `<g clip-path="url(#${escapeSvg(clip)})">${drawn}</g>` : drawn;
 }
 
 function markerDef(

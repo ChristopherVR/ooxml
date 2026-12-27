@@ -10,6 +10,7 @@ import type { AffineMatrix } from '../../geometry/affine';
 import { PdfVectorPage, type PdfImageResource } from './pdf-vector';
 import { isRectanglePath, pathEnds, pathOperators, parsePath, type PathSegment } from './pdf-path';
 import { mapShading, paintPdfImage, paintPdfPath, type PdfPathPaintOptions } from './pdf-drawing';
+import { drawSvgTextOnPath, paintSvgLetters } from './pdf-svg-letters';
 import { drawSvgText, type SvgFontFamilyMapper } from './pdf-svg-text';
 import { gradientPaint, isGradient, pathBounds, type GradientPaint } from './pdf-svg-gradient';
 import type { SvgRegions } from './pdf-svg-on-demand';
@@ -309,7 +310,7 @@ class Converter {
 				this.#path(element, element.getAttribute('d') ?? '', opacity);
 				break;
 			case 'text':
-				drawSvgText(this.page, element, opacity, this.fonts, this.familyOf);
+				this.#text(element, opacity);
 				break;
 			case 'rect':
 			case 'circle':
@@ -328,6 +329,17 @@ class Converter {
 			default:
 				throw new PdfFallback(`<${element.localName}> element`);
 		}
+	}
+	#text(element: Element, opacity: number): void {
+		const { page, fonts, familyOf } = this;
+		const byId = (id: string | undefined) => this.#byId(id);
+		const onPath = drawSvgTextOnPath(page, element, opacity, fonts, familyOf, byId, (run, frame) =>
+			paintSvgLetters(page, element, run, byId, frame),
+		);
+		if (onPath) return;
+		drawSvgText(page, element, opacity, fonts, familyOf, undefined, (target, text, run) =>
+			paintSvgLetters(target, text, run, byId),
+		);
 	}
 	#nestedSvg(element: Element, opacity: number): void {
 		const x = Number(element.getAttribute('x') ?? 0);

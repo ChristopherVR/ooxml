@@ -50,7 +50,7 @@ export function isWritableShape(drawing: DrawingObject): drawing is WritableShap
 		!(line && shape.text?.text) &&
 		!slanted &&
 		!shape.paths &&
-		!shape.wordArt &&
+		(!shape.wordArt || !!shape.officeWordArt) &&
 		!shape.equationParagraphs
 	);
 }

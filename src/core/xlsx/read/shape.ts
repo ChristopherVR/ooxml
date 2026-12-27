@@ -9,6 +9,7 @@ import { readScene3DValues } from '../../drawingml/read-3d-values';
 import { DOM_3D_READER, parseDrawingTextShape3D } from '../../drawingml/read-text-3d';
 import { NS, elements, first, type XmlElement } from '../../xml/index';
 import type { ShapeNode } from '../model-shapes';
+import { officeWordArtStyle, readOfficeWordArt } from '../office-word-art';
 import { readWordArtShape } from '../word-art';
 import { equationShapeBranches, readEquationParagraphs } from '../shape-equations';
 import { att, boolAttr, selfContainedXml } from './xml-util';
@@ -165,6 +166,13 @@ export function readShapeNode(
 		if (text && (text.text || equations)) node.text = text;
 		const wordArt = node.textBox && readWordArtShape(body);
 		if (wordArt) node.wordArt = wordArt;
+		else if (local === 'sp' && ns === NS.xdr && node.text && !equations) {
+			const look = readOfficeWordArt(body, style?.font?.color);
+			if (look) {
+				node.officeWordArt = look;
+				node.wordArt = officeWordArtStyle(look);
+			}
+		}
 		return node;
 	}
 	const childFrame = parseFrameOf(first(xfrm, 'chOff', NS.a), first(xfrm, 'chExt', NS.a));

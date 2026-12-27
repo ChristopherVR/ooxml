@@ -5,6 +5,8 @@
  * hard-edged. A subtree holding pictures that show what is behind them is left to the caller,
  * which reports it.
  */
+import { paintPdfText } from './pdf-drawing';
+import { drawSvgTextOnPath } from './pdf-svg-letters';
 import { drawBlurredSilhouette, type SilhouettePart } from './pdf-blur-mask';
 import type { PdfCidFont } from './pdf-cid-font';
 import { PdfEmbeddedFont, type PdfFontSet } from './pdf-embedded-font';
@@ -171,8 +173,10 @@ class SvgTextRecorder extends PdfVectorPage {
 		y: number;
 		text: string;
 		spacing: PdfTextSpacing;
+		/** Where a letter on a path lies. */
+		place: readonly number[];
 	}[] = [];
-	readonly standard: Omit<StandardTextRun, 'matrix'>[] = [];
+	readonly standard: (Omit<StandardTextRun, 'matrix'> & { place: readonly number[] })[] = [];
 	constructor() {
 		super(1, 1);
 	}
@@ -184,7 +188,8 @@ class SvgTextRecorder extends PdfVectorPage {
 		text: string,
 		spacing: PdfTextSpacing = {},
 	): void {
-		if (text.trim()) this.standard.push({ font, size, x, y, text, spacing });
+		const place = this.currentTransform();
+		if (text.trim()) this.standard.push({ font, size, x, y, text, spacing, place });
 	}
 	override embeddedText(
 		font: PdfCidFont,
@@ -195,7 +200,10 @@ class SvgTextRecorder extends PdfVectorPage {
 		spacing: PdfTextSpacing = {},
 	): void {
 		if (font instanceof PdfEmbeddedFont && text.trim())
-			this.embedded.push({ font, size, x, y, text, spacing });
+			this.embedded.push({
+				...{ font, size, x, y, text, spacing },
+				place: this.currentTransform(),
+			});
 	}
 }
 
@@ -267,21 +275,29 @@ export function collect(
 	}
 	if (name === 'text') {
 		const recorder = new SvgTextRecorder();
-		drawSvgText(recorder, element, own, fonts, familyOf);
-		const color = parseColor(element.getAttribute('fill') ?? '#000000');
+		const byId = resolve ?? (() => undefined);
+		if (
+			!drawSvgTextOnPath(recorder, element, own, fonts, familyOf, byId, (run) =>
+				paintPdfText(recorder, run),
+			)
+		)
+			drawSvgText(recorder, element, own, fonts, familyOf);
+		const value = element.getAttribute('fill') ?? '#000000';
+		const color = urlId(value) ? null : parseColor(value);
 		if (color) into.colors.push({ ...color, a: color.a * own });
 		// The outlines of a font embedded whole are not read, so its text has nothing to blur.
 		if (recorder.embedded.some((run) => run.font.whole)) return false;
 		for (const run of recorder.embedded) {
 			const segments = runOutlines(run.font, run.size, run.x, run.y, run.text, run.spacing);
 			if (!segments.length) continue;
-			into.parts.push({ segments, fill: 'nonzero', matrix });
+			into.parts.push(letterPart(element, segments, compose(matrix, run.place)));
 			into.paints.push({
 				fill: color ? { ...color, a: color.a * own } : 'other',
 				stroke: undefined,
 			});
 		}
-		for (const run of recorder.standard) into.standardText.push({ ...run, matrix });
+		for (const run of recorder.standard)
+			into.standardText.push({ ...run, matrix: compose(matrix, run.place) });
 		return true;
 	}
 	let d: string | undefined;
@@ -319,6 +335,16 @@ export function collect(
 	for (const used of [part.fill ? fill : null, part.stroke ? stroke : null])
 		if (used && used !== 'other' && !('shading' in used)) into.colors.push(used);
 	return true;
+}
+
+/** The silhouette of letters: hollow ones (`data-letters`) are only their outline. */
+function letterPart(text: Element, segments: PathSegment[], matrix: readonly number[]) {
+	const part: SilhouettePart = { segments, matrix };
+	const own = text.hasAttribute('data-letters');
+	const outline = own && !!parseColor(text.getAttribute('stroke'));
+	if (outline) part.stroke = number(text.getAttribute('stroke-width'), 1);
+	if (!outline || number(text.getAttribute('fill-opacity'), 1) > 0) part.fill = 'nonzero';
+	return part;
 }
 
 const sameColor = (a: Rgba, b: Rgba) =>

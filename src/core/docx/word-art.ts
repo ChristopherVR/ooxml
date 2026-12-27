@@ -165,7 +165,10 @@ export function readWordArtStyle(box: XmlElement | undefined): WordArtStyle | un
 	) {
 		return undefined;
 	}
-	if ((paint.gradient?.stops || (fills.length && paint.fillColor)) && !isOwnWordArt(box))
+	if (
+		(paint.gradient?.stops || paint.gradient?.path || (fills.length && paint.fillColor)) &&
+		!isOwnWordArt(box)
+	)
 		return undefined;
 	const warp = readWordArtWarp(bodies[0]);
 	return {

@@ -22,6 +22,7 @@ export type {
 } from './rich-values';
 export { MAX_SHARED_CELL_PICTURE_BYTES } from './media-part';
 export { drawingSchemeColors } from './drawing-theme';
+export { shapeWordArtStyle } from './office-word-art';
 export { shapeEquationTargets } from './shape-equations';
 export {
 	boundingStart,

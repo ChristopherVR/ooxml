@@ -7,7 +7,7 @@ import { EMU_PER_PIXEL } from './drawing';
 import { drawingEffectExtent } from './write-drawing-wrap';
 import { first } from '../xml/index';
 import { isElement, makeNS, makeW, type XmlDocument, type XmlElement } from './xml';
-import { lineSources } from './text-box-lines';
+import { lineSources } from '../drawingml/text-lines';
 import { patchWordArtRun, wordArtRunProperties } from './write-word-art';
 import { wordArtPaintEquals, type WordArtStyle } from '../drawingml/word-art';
 import { applyWordArtWarp } from '../drawingml/word-art-write';

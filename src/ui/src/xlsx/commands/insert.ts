@@ -3,6 +3,7 @@ import { canCaptureDisplay } from '../../form/display-capture';
 import { captureScreenshotFile } from '../../form/display-clipping';
 import {
 	drawingSchemeColors,
+	shapeWordArtStyle,
 	getCell,
 	IMAGE_EXTENSIONS,
 	pictureAnchorAt,
@@ -118,11 +119,12 @@ async function wordArtDialog(ctx: EditorContext, edit: boolean): Promise<void> {
 	const index = ctx.selection.get().drawing;
 	const drawing = edit && index !== undefined ? current.ws.drawings[index] : undefined;
 	const shape = drawing?.kind === 'unsupported' ? drawing.shape : undefined;
-	const initial =
-		shape?.wordArt && shape.text ? { text: shape.text.text, style: shape.wordArt } : undefined;
+	const scheme = drawingSchemeColors(current.session.workbook.theme);
+	const theme = { scheme: (name: string) => scheme[name] };
+	const style = shape && shapeWordArtStyle(shape, theme);
+	const initial = style && shape.text ? { text: shape.text.text, style } : undefined;
 	if (edit && !initial) return;
 	const t = (label: string) => ctx.t(label);
-	const scheme = drawingSchemeColors(current.session.workbook.theme);
 	const loaded = await loadDialog(ctx, () => import('../../form/word-art-picker'));
 	if (
 		!loaded ||
@@ -146,7 +148,7 @@ async function wordArtDialog(ctx: EditorContext, edit: boolean): Promise<void> {
 			close: t('Close'),
 		},
 		initial,
-		{ scheme: (name) => scheme[name] },
+		theme,
 	);
 	const live = target(ctx);
 	if (!value || ctx.readOnly() || current.session !== live?.session || current.ws !== live.ws)

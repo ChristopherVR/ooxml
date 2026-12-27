@@ -61,10 +61,22 @@ export interface ShapeNode {
 	equationParagraphs?: import('./shape-equations').EquationParagraphs;
 	/** The authored text body in the alternate branch for consumers that do not paint Office Math. */
 	equationFallbackText?: { body: DrawingTextBody; autoFit?: true; noWrap?: true };
+	/** WordArt: what the WordArt commands show and change of it. */
 	wordArt?: import('../drawingml/word-art').WordArtStyle;
+	/** How WordArt made in Excel looks; without it, WordArt is as this editor draws and writes it. */
+	officeWordArt?: OfficeWordArt;
 	/** A group's children and the child coordinate space they are drawn in. */
 	children?: ShapeNode[];
 	childFrame?: DrawingFrame;
+}
+
+/** The paint of WordArt made in Excel, which its markup keeps. */
+export interface OfficeWordArt {
+	fill?: DrawingFill;
+	line?: DrawingLine;
+	effects?: import('../drawingml/effect-model').DrawingEffect[];
+	caps?: 'all' | 'small';
+	warp?: import('../drawingml/text-model').DrawingTextWarp;
 }
 
 /**

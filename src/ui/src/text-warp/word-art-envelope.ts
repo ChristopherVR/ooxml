@@ -27,7 +27,13 @@ export function bendWordArtSvg(svg: SVGSVGElement): boolean {
 	const group = Array.from(svg.children).find((child) => child.localName === 'g');
 	if (!group || svg.hasAttribute('data-word-art-bent') || !hasGlyphEnvelope(preset)) return false;
 	const [, , boxWidth = 0, boxHeight = 0] = numbers(svg.getAttribute('viewBox'));
-	const { warp, insets, fontPx, wrap } = JSON.parse(
+	const {
+		warp,
+		insets,
+		fontPx,
+		wrap,
+		font: own,
+	} = JSON.parse(
 		svg.getAttribute('data-word-art-envelope') ?? '{}',
 	) as Partial<WordArtSvgOptions> & { warp?: DrawingTextWarp };
 	const { left, top, right, bottom } = insets ?? { left: 0, top: 0, right: 0, bottom: 0 };
@@ -38,7 +44,12 @@ export function bendWordArtSvg(svg: SVGSVGElement): boolean {
 	const lines = Array.from(group.querySelectorAll('textPath'), (line) => line.textContent ?? '');
 	if (lines.reduce((sum, line) => sum + line.length, 0) > MAX_LETTERS) return false;
 	const [adjust, adjust2] = readWarpAdjustments(warp);
-	const font = { fontFamily: `${WORD_ART_FONT}, sans-serif`, fontSizePx, bold: true };
+	const font = {
+		fontFamily: own?.family ?? `${WORD_ART_FONT}, sans-serif`,
+		fontSizePx,
+		bold: own?.bold !== false,
+		italic: own?.italic === true,
+	};
 	const glyphs = buildGlyphEnvelopeBlock(
 		preset,
 		lines.map((text) => [{ text, font, segmentIndex: 0 }]),

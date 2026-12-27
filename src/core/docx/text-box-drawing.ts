@@ -10,7 +10,7 @@ import {
 	WORD_ART_SIZE_PT,
 	type WordArtStyle,
 } from '../drawingml/word-art';
-import { lineSources } from './text-box-lines';
+import { lineSources } from '../drawingml/text-lines';
 import type { TextEffectColor } from './text-effects';
 
 const solid = (value: string): DrawingFill => ({

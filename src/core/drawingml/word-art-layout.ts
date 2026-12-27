@@ -8,7 +8,11 @@ import { clampUnitInterval } from '../color/color-primitives';
 import { EMU_PER_PIXEL } from '../units/constants';
 import { buildWarpPath, WARP_PATH_GENERATORS } from './text-warp-path';
 import { WORD_ART_OUTLINE_EMU, WORD_ART_SHADOW, wordArtRgb, type WordArtStyle } from './word-art';
-import { wordArtGradientPaint, type WordArtGradientPaint } from './word-art-gradient';
+import {
+	wordArtGradientPaint,
+	wordArtOpacity,
+	type WordArtGradientPaint,
+} from './word-art-gradient';
 
 /** WordArt's outer shadow in pixels: offset, CSS blur radius (twice the deviation) and alpha. */
 export interface WordArtShadowGeometry {
@@ -98,7 +102,11 @@ export interface WordArtLayout {
 	lines: WordArtLayoutLine[];
 	/** `RRGGBB`. */
 	fill: string;
+	/** Of a solid fill, 0 to 1. */
+	opacity: number;
 	gradient: WordArtGradientPaint | undefined;
+	/** About how many times as wide as high the text is, for a gradient of round rings. */
+	aspect: number;
 	outline: { color: string; width: number } | undefined;
 	shadow: WordArtShadowGeometry | undefined;
 	glow: WordArtGlowGeometry | undefined;
@@ -136,7 +144,9 @@ export function wordArtLayout(options: WordArtLayoutOptions): WordArtLayout | un
 		size,
 		preset: usePath ? preset : undefined,
 		fill: wordArtRgb(style.fill) ?? '26374A',
+		opacity: style.gradient ? 1 : wordArtOpacity(style.fillColor),
 		gradient: wordArtGradientPaint(style),
+		aspect: usePath ? width / height : (longest * 0.61) / (lines.length * 1.15),
 		outline: outline ? { color: outline, width: px(WORD_ART_OUTLINE_EMU, scale) } : undefined,
 		shadow: wordArtShadowGeometry(style, scale),
 		glow: wordArtGlowGeometry(style, scale),

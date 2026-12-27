@@ -4,7 +4,14 @@ import {
 	WORD_ART_STYLES,
 	wordArtRgb,
 } from 'ooxml-core/drawingml';
-import { anchorToPixelBox, createGridMetrics, shapeColor, turnedBox } from 'ooxml-core/xlsx';
+import {
+	anchorToPixelBox,
+	createGridMetrics,
+	drawingSchemeColors,
+	shapeColor,
+	shapeWordArtStyle,
+	turnedBox,
+} from 'ooxml-core/xlsx';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { checkbox, field, numberInput, textArea } from '../dialogs/fields';
 import { showDialog } from '../dialogs/frame';
@@ -145,7 +152,10 @@ export async function runDrawingFormat(
 		case 'drawing.text-outline':
 		case 'drawing.text-effects': {
 			if (selected.kind !== 'shape' || !selected.shape.wordArt || !selected.shape.text) return;
-			const { wordArt: previous, text } = selected.shape;
+			const { text } = selected.shape;
+			const colors = drawingSchemeColors(workbook.theme);
+			const previous = shapeWordArtStyle(selected.shape, { scheme: (name) => colors[name] });
+			if (!previous) return;
 			let style = { ...previous };
 			if (id === 'drawing.word-art-style') {
 				const preset = WORD_ART_STYLES[presetIndex(arg)];

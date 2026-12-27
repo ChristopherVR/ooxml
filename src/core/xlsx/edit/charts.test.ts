@@ -102,28 +102,11 @@ describe('charts and pictures', () => {
 		expect(await partText(await saveXlsx(loaded), name)).toContain('val="accent2"');
 		session.editWordArt(0, 0, { text: 'Sales', style: { fill: 'C00000' } });
 		expect(await partText(await saveXlsx(loaded), name)).not.toContain('schemeClr');
-		// In another font it is Excel's own, and stays as it is.
+		// In another font it is Excel's own, and its colour is still a theme colour.
 		const zip = await JSZip.loadAsync(saved);
 		zip.file(name, source.replace('typeface="Arial"', 'typeface="Impact"'));
 		const foreign = await loadXlsx(await zip.generateAsync({ type: 'uint8array' }));
-		expect(styleOf(foreign)).toBeUndefined();
-	});
-
-	it('does not offer WordArt with a line break for editing, and keeps the break', async () => {
-		const workbook = createWorkbook();
-		createEditSession(workbook).addWordArt(
-			0,
-			{ from: anchor.from, ext: { cx: 2100000, cy: 600000 } },
-			{ text: 'Summer', style: { fill: '1769A5' } },
-		);
-		const saved = await saveXlsx(workbook);
-		const name = 'xl/drawings/drawing1.xml';
-		const zip = await JSZip.loadAsync(saved);
-		zip.file(name, (await partText(saved, name))!.replace('</a:r></a:p>', '</a:r><a:br/></a:p>'));
-		const loaded = await loadXlsx(await zip.generateAsync({ type: 'uint8array' }));
-		const [drawing] = loaded.sheets[0]!.drawings;
-		expect(drawing?.kind === 'unsupported' && drawing.shape?.wordArt).toBeUndefined();
-		expect(await partText(await saveXlsx(loaded), name)).toContain('<a:br/>');
+		expect(styleOf(foreign)?.fillColor).toEqual(fillColor);
 	});
 
 	it('recolours WordArt from Excel in its own font, size, outline width and shadow', async () => {
@@ -160,48 +143,6 @@ describe('charts and pictures', () => {
 		expect(xml).not.toContain('val="45460D"');
 		expect(xml).not.toContain('lumMod');
 		expect(xml).toContain('<a:alpha');
-	});
-
-	it('leaves multi-stop WordArt in another font or with other effects as it is', async () => {
-		const workbook = createWorkbook();
-		const srgb = (value: string) => ({ kind: 'srgb' as const, value, transforms: [] });
-		const style = {
-			fill: '1769A5',
-			gradient: {
-				end: 'B7DDF5',
-				angle: 5400000,
-				stops: ['1769A5', 'FFFFFF', 'B7DDF5'].map((value, i) => ({
-					position: i * 50000,
-					color: srgb(value),
-				})),
-			},
-		};
-		createEditSession(workbook).addWordArt(
-			0,
-			{ from: anchor.from, ext: { cx: 2100000, cy: 600000 } },
-			{ text: 'Sales', style },
-		);
-		const saved = await saveXlsx(workbook);
-		const name = 'xl/drawings/drawing1.xml';
-		const read = async (edit: (xml: string) => string) => {
-			const zip = await JSZip.loadAsync(saved);
-			zip.file(name, edit((await partText(saved, name))!));
-			const [drawing] = (await loadXlsx(await zip.generateAsync({ type: 'uint8array' }))).sheets[0]!
-				.drawings;
-			return drawing?.kind === 'unsupported' ? drawing.shape?.wordArt : undefined;
-		};
-		expect(await read((xml) => xml)).toEqual(style);
-		expect(await read((xml) => xml.replace('typeface="Arial"', 'typeface="Impact"'))).toBe(
-			undefined,
-		);
-		expect(
-			await read((xml) =>
-				xml.replace('<a:latin', '<a:effectLst><a:glow rad="1"/></a:effectLst><a:latin'),
-			),
-		).toBeUndefined();
-		// WordArt is drawn centred.
-		expect(await read((xml) => xml.replace('algn="ctr"', 'algn="l"'))).toBeUndefined();
-		expect(await read((xml) => xml.replace('<a:pPr algn="ctr"/>', ''))).toBeUndefined();
 	});
 
 	it('adds a chart and a picture to a new workbook that survive a round trip', async () => {

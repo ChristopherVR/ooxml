@@ -4,9 +4,16 @@ import type { PdfFontSet } from './pdf-embedded-font';
 import type { SvgTextLayer } from './pdf-svg-text-layer';
 import { PDF_SYMBOL_FONT, pdfTextWidth } from './pdf-fonts';
 import { resolvePdfTextFont, type PdfTextFont } from './pdf-drawing-font';
-import { paintPdfText } from './pdf-drawing';
+import { paintPdfText, type PdfPaintedText } from './pdf-drawing';
 import { childElements } from './pdf-svg-dom';
-import { inherited, number, parseColor, PdfFallback, resolveCurrentColor } from './pdf-svg-style';
+import {
+	inherited,
+	number,
+	parseColor,
+	PdfFallback,
+	resolveCurrentColor,
+	urlId,
+} from './pdf-svg-style';
 
 interface Run {
 	text: string;
@@ -50,6 +57,9 @@ const MAX_RUNS = 100_000;
 /** Maps a `font-family` value to the family the PDF matches fonts by (default: as written). */
 export type SvgFontFamilyMapper = (value: string) => string;
 
+/** Paints a run of the `<text>` or `tspan` row it is in. */
+export type SvgRunPainter = (page: PdfVectorPage, row: Element, run: PdfPaintedText) => void;
+
 const asWritten: SvgFontFamilyMapper = (value) => value;
 
 /** Baseline offset, in em, for a `dominant-baseline` other than the alphabetic default. */
@@ -76,6 +86,7 @@ function baselineShift(value: string | null): number {
  * and anchor; their `tspan` children are the styled runs). The page space is y-down, so each
  * run uses a flipped text matrix. Positions inside a row use approximate standard-font widths.
  * With `layer` the same text is written invisibly in that font (`pdf-svg-text-layer.ts`).
+ * `letters` paints text marked `data-letters` (`pdf-svg-letters.ts`).
  */
 export function drawSvgText(
 	page: PdfVectorPage,
@@ -84,10 +95,12 @@ export function drawSvgText(
 	fonts?: PdfFontSet,
 	familyOf: SvgFontFamilyMapper = asWritten,
 	layer?: SvgTextLayer,
+	letters?: SvgRunPainter,
 ): void {
 	const rows = childElements(text).filter((child) => child.localName === 'tspan');
 	if (!rows.length) {
-		if (text.textContent) drawRow(page, text, [text], alpha, fonts, familyOf, undefined, layer);
+		if (text.textContent)
+			drawRow(page, text, [text], alpha, fonts, familyOf, undefined, layer, letters);
 		return;
 	}
 	if (rows.every((row) => !childElements(row).some((child) => child.localName === 'tspan'))) {
@@ -216,7 +229,9 @@ function drawRow(
 	familyOf: SvgFontFamilyMapper,
 	origin?: { x: number; y: number },
 	layer?: SvgTextLayer,
+	letters?: SvgRunPainter,
 ): void {
+	const own = row.hasAttribute('data-letters');
 	let shift = 0;
 	const pairPlacement = row.getAttribute('data-pdf-pair-placement') === 'true';
 	let total = 0;
@@ -227,7 +242,9 @@ function drawRow(
 		const raw = span.textContent ?? '';
 		shift += number(span.getAttribute('dy'));
 		if (!raw) continue;
-		const color = parseColor(resolveCurrentColor(span, inherited(span, 'fill') ?? '#000000'));
+		const value = resolveCurrentColor(span, inherited(span, 'fill') ?? '#000000');
+		// The colour of a gradient is that of `letters`.
+		const color = own && urlId(value) ? { r: 0, g: 0, b: 0, a: 1 } : parseColor(value);
 		if (!color) continue;
 		const size = number(inherited(span, 'font-size'), 12);
 		const weight = inherited(span, 'font-weight') ?? '';
@@ -376,7 +393,7 @@ function drawRow(
 						millipoint(baseline, drawTransform[3], drawTransform[5]),
 					]
 				: [x, baseline];
-		paintPdfText(page, {
+		const painted: PdfPaintedText = {
 			...run,
 			font,
 			size: proportional ? run.size * ratio : run.size,
@@ -395,7 +412,9 @@ function drawRow(
 				...(adjustments && { adjustments }),
 				...run.symbol,
 			},
-		});
+		};
+		if (own && letters) letters(page, row, painted);
+		else paintPdfText(page, painted);
 		page.restore();
 		if (run.link && run.alpha > 0 && advance > 0) {
 			const [ascent, descent, left] = linkInkBounds(run);

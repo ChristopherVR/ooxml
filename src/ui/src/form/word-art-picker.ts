@@ -9,7 +9,11 @@ import {
 	type WordArtStyle,
 	type WordArtText,
 } from 'ooxml-core/drawingml';
-import { resolveWordArtTheme, wordArtGradientPaint } from 'ooxml-core/drawingml/word-art-edit';
+import {
+	resolveWordArtTheme,
+	wordArtGradientCss,
+	wordArtGradientPaint,
+} from 'ooxml-core/drawingml/word-art-edit';
 import { defineDialog, type OfficeUiDialog } from '../dialog/dialog';
 import { defineDialogFooter, type OfficeDialogFooterState } from '../dialog/dialog-footer';
 import { bendWordArt } from '../word-art-envelope';
@@ -194,7 +198,7 @@ export function pickWordArt(
 			button.style.color = `#${themed.fill}`;
 			const shown = wordArtGradientPaint(themed);
 			if (shown) {
-				button.style.backgroundImage = `linear-gradient(${shown.angle / 60000 + 90}deg, ${shown.stops.map((stop) => `#${stop.color} ${stop.offset * 100}%`).join(', ')})`;
+				button.style.backgroundImage = wordArtGradientCss(shown);
 				button.style.backgroundClip = 'text';
 				button.style.webkitTextFillColor = 'transparent';
 			}
